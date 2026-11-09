@@ -1,3 +1,86 @@
+function installChartTouchOverlays(root = document) {
+  if (!window.matchMedia('(hover: none), (pointer: coarse), (any-pointer: coarse)').matches) return;
+  const overlays = new WeakMap();
+
+  function removeOverlay(canvas) {
+    const state = overlays.get(canvas);
+    if (!state) return;
+    state.overlay.remove();
+    state.resizeObserver?.disconnect();
+    window.removeEventListener('resize', state.syncPosition);
+    overlays.delete(canvas);
+  }
+
+  function addOverlay(canvas) {
+    if (overlays.has(canvas) || !canvas.parentElement) return;
+    const parent = canvas.parentElement;
+    if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'chart-touch-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    parent.appendChild(overlay);
+
+    const syncPosition = () => {
+      const rect = canvas.getBoundingClientRect();
+      const parentRect = parent.getBoundingClientRect();
+      const scaleX = parent.offsetWidth ? parentRect.width / parent.offsetWidth : 1;
+      const scaleY = parent.offsetHeight ? parentRect.height / parent.offsetHeight : 1;
+      overlay.style.left = `${(rect.left - parentRect.left - parent.clientLeft + parent.scrollLeft) / scaleX}px`;
+      overlay.style.top = `${(rect.top - parentRect.top - parent.clientTop + parent.scrollTop) / scaleY}px`;
+      overlay.style.width = `${rect.width / scaleX}px`;
+      overlay.style.height = `${rect.height / scaleY}px`;
+    };
+
+    let start = null;
+    overlay.addEventListener('touchstart', event => {
+      if (event.touches.length !== 1) { start = null; return; }
+      const touch = event.touches[0];
+      start = { x: touch.clientX, y: touch.clientY, time: performance.now(), moved: false };
+    }, { passive: true });
+    overlay.addEventListener('touchmove', event => {
+      if (!start || !event.touches.length) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
+      if (dx * dx + dy * dy >= 100) start.moved = true;
+    }, { passive: true });
+    overlay.addEventListener('touchend', () => {
+      if (start && !start.moved && performance.now() - start.time < 300) removeOverlay(canvas);
+      start = null;
+    }, { passive: true });
+    overlay.addEventListener('touchcancel', () => { start = null; }, { passive: true });
+
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncPosition) : null;
+    if (resizeObserver) {
+      resizeObserver.observe(canvas);
+      resizeObserver.observe(parent);
+    }
+    window.addEventListener('resize', syncPosition, { passive: true });
+    syncPosition();
+    overlays.set(canvas, { overlay, resizeObserver, syncPosition });
+  }
+
+  root.querySelectorAll('canvas').forEach(addOverlay);
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(records => {
+      records.forEach(record => {
+        record.removedNodes.forEach(node => {
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          if (node.matches('canvas')) removeOverlay(node);
+          node.querySelectorAll('canvas').forEach(removeOverlay);
+        });
+        record.addedNodes.forEach(node => {
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          if (node.matches('canvas')) addOverlay(node);
+          node.querySelectorAll('canvas').forEach(addOverlay);
+        });
+      });
+    }).observe(root, { childList: true, subtree: true });
+  }
+}
+
+installChartTouchOverlays();
+
 function applyChartDefaults() {
   if (typeof Chart === 'undefined') return;
   Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
