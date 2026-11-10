@@ -84,15 +84,7 @@ class IdxFinancialParserService
 
         $currencyRaw = strtolower((string)($data['currency'] ?? 'IDR'));
         $isUsd = str_contains($currencyRaw, 'usd') || str_contains($currencyRaw, 'dollar');
-        $getUsdRate = function ($year) {
-            $y = (int)$year;
-            if ($y >= 2025) return 16000.0;
-            if ($y === 2024) return 15800.0;
-            if ($y === 2023) return 15400.0;
-            if ($y === 2022) return 15000.0;
-            return 14500.0;
-        };
-        $rate = $isUsd ? $getUsdRate($year) : 1.0;
+        $rate = $isUsd ? \App\Services\FinancialScalingService::getHistoricalUsdRate((int)$year, $quarter, $period ?? null) : 1.0;
 
         $toFullIdr = function ($val, $isAssetsOrRev = false) use ($isUsd, $rate, $data) {
             if ($val === null) return null;

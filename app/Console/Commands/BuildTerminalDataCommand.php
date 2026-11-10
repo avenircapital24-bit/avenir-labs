@@ -728,14 +728,8 @@ class BuildTerminalDataCommand extends Command
             ? ($targetEquity / 1e9) 
             : (isset($stock->market_cap) && (float)$stock->market_cap > 0 ? (float)$stock->market_cap : null);
 
-        $getUsdRate = function ($year = null) {
-            $y = (int)$year;
-            if ($y >= 2025) return 16000.0;
-            if ($y === 2024) return 15800.0;
-            if ($y === 2023) return 15400.0;
-            if ($y === 2022) return 15000.0;
-            if ($y === 2021) return 14300.0;
-            return 16000.0;
+        $getUsdRate = function ($year = null, $quarter = null, $period = null) {
+            return \App\Services\FinancialScalingService::getHistoricalUsdRate((int)$year, $quarter, $period);
         };
 
         $convertRecordFields = function ($fClone) use ($getUsdRate, $expectedCapOrEquity) {
