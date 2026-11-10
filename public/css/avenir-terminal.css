@@ -978,16 +978,7 @@ footer b,.foot b{color:var(--text-dim)}
 }
 @media (hover: none), (pointer: coarse) {
   .info-btn[data-tooltip]::after {
-    left: var(--mobile-tooltip-left, 0px);
-    width: var(--mobile-tooltip-width, calc(100vw - 32px));
-    max-width: var(--mobile-tooltip-width, calc(100vw - 32px));
-    box-sizing: border-box;
-    transform: translateY(-4px);
-  }
-  .info-btn[data-tooltip].mobile-tooltip-visible::after {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
+    display: none;
   }
 }
 .srcline{font-family:var(--mono);font-size:10px;color:var(--text-dimmer);letter-spacing:.02em;
