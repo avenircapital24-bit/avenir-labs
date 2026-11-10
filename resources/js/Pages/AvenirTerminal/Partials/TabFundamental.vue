@@ -10,8 +10,6 @@ let switchedListener = null;
 let finLoadingListener = null;
 let finLoadedListener = null;
 let fbodyObserver = null;
-let mobileChartTooltipObserver = null;
-let mobileTooltipResizeObserver = null;
 
 function checkFbodyReady() {
   const fbody = document.getElementById('fbody');
@@ -69,44 +67,6 @@ onMounted(() => {
     fbodyObserver.observe(fbody, { childList: true, subtree: true });
   }
 
-  if (window.matchMedia('(hover: none), (pointer: coarse)').matches && typeof IntersectionObserver !== 'undefined') {
-    const updateTooltipBounds = (card) => {
-      const infoButton = card.querySelector('.info-btn');
-      if (!infoButton) return;
-      const style = getComputedStyle(card);
-      const paddingLeft = parseFloat(style.paddingLeft) || 0;
-      const paddingRight = parseFloat(style.paddingRight) || 0;
-      const buttonRect = infoButton.getBoundingClientRect();
-      const cardRect = card.getBoundingClientRect();
-      const contentWidth = card.clientWidth - paddingLeft - paddingRight;
-      const contentLeft = cardRect.left + card.clientLeft + paddingLeft;
-      infoButton.style.setProperty('--mobile-tooltip-width', `${contentWidth}px`);
-      infoButton.style.setProperty('--mobile-tooltip-left', `${contentLeft - buttonRect.left}px`);
-    };
-
-    mobileChartTooltipObserver = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        const infoButton = entry.target.closest('.card')?.querySelector('.info-btn');
-        infoButton?.classList.toggle('mobile-tooltip-visible', entry.isIntersecting);
-      });
-    }, { threshold: 0.1 });
-    if (typeof ResizeObserver !== 'undefined') {
-      mobileTooltipResizeObserver = new ResizeObserver(entries => {
-        entries.forEach(entry => updateTooltipBounds(entry.target));
-      });
-    }
-
-    document.querySelectorAll('#v-financial .info-btn').forEach(infoButton => {
-      const card = infoButton.closest('.card');
-      const chart = card?.querySelector('.rsk-cw, #sankeyChartContainer');
-      if (card && chart) {
-        updateTooltipBounds(card);
-        mobileChartTooltipObserver.observe(chart);
-        mobileTooltipResizeObserver?.observe(card);
-      }
-    });
-  }
-
   // Safety fallback timeout
   setTimeout(() => {
     isTabLoading.value = false;
@@ -120,8 +80,6 @@ onUnmounted(() => {
   if (finLoadingListener) window.removeEventListener('emiten-financials-loading', finLoadingListener);
   if (finLoadedListener) window.removeEventListener('emiten-financials-loaded', finLoadedListener);
   if (fbodyObserver) fbodyObserver.disconnect();
-  if (mobileChartTooltipObserver) mobileChartTooltipObserver.disconnect();
-  if (mobileTooltipResizeObserver) mobileTooltipResizeObserver.disconnect();
 });
 
 function scrollCard(targetId, direction) {
@@ -564,4 +522,3 @@ function showFullSummaryModal() {
     </div>
   </div>
 </template>
-
