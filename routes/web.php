@@ -450,6 +450,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     // Admin Only Routes
     Route::middleware(['auth', 'role:admin'])->group(function () {
+        // Kurs Valuta USD/IDR (Frankfurter API & Manual Edit)
+        Route::get('/exchange-rates', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'index'])->name('exchange-rates.index');
+        Route::post('/exchange-rates', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'store'])->name('exchange-rates.store');
+        Route::put('/exchange-rates/{id}', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'update'])->name('exchange-rates.update');
+        Route::post('/exchange-rates/sync-frankfurter', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'syncFrankfurter'])->name('exchange-rates.sync');
+
         // AI Logs (Audit)
         Route::get('/ai-logs', [\App\Http\Controllers\Admin\AILogController::class, 'index'])->name('ai-logs.index');
 

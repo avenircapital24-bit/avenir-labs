@@ -184,6 +184,7 @@ const navigationGroups = [
       { name: 'Master Emiten', href: route('admin.master-stock.index'), icon: Building2, current: route().current('admin.master-stock.*'), roles: ['admin'] },
       { name: 'EOD Uploads', href: route('admin.eod-uploads.index'), icon: Upload, current: route().current('admin.eod-uploads.*'), roles: ['admin', 'tim_internal'] },
       { name: 'Financial Ratios', href: route('admin.financial-ratios.index'), icon: Database, current: route().current('admin.financial-ratios.*'), roles: ['admin', 'tim_internal'] },
+      { name: 'Kurs Valuta (USD/IDR)', href: route('admin.exchange-rates.index'), icon: Coins, current: route().current('admin.exchange-rates.*'), roles: ['admin'] },
       { name: 'MCP & Sektor Engine', href: route('admin.mcp-connector.index'), icon: BrainCircuit, current: route().current('admin.mcp-connector.*'), roles: ['admin', 'tim_internal'] },
       { name: 'Web Settings', href: route('admin.settings.index'), icon: SettingsIcon, current: route().current('admin.settings.index'), roles: ['admin'] },
     ]
