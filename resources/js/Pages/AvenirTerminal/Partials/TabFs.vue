@@ -264,19 +264,22 @@ function fmtVal(val, isPercentMode = false, baseRev = null) {
   }
 
   const abs = Math.abs(num);
-  // Jika nilai >= 1000 Miliar (1 Triliun), format sebagai Triliun (T) dengan 2 digit desimal (misal 1,14 T)
+  const isUsd = (rawData.value?.currency === 'USD');
+  // Jika nilai >= 1000 Miliar / Juta USD, format sebagai Triliun (T) atau Miliar USD (B)
   if (abs >= 1000) {
     const inT = num / 1000;
     const absT = Math.abs(inT).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return inT < 0 ? `(${absT} T)` : `${absT} T`;
+    const suffix = isUsd ? 'B' : 'T';
+    return inT < 0 ? `(${absT} ${suffix})` : `${absT} ${suffix}`;
   }
 
-  // Format currency dalam Miliar (B) dengan desimal yang terjaga
+  // Format currency dalam Miliar (B) atau Juta USD (M) dengan desimal yang terjaga
   const absFormatted = abs.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const suffix = isUsd ? 'M' : 'B';
   if (num < 0) {
-    return `(${absFormatted} B)`;
+    return `(${absFormatted} ${suffix})`;
   }
-  return `${absFormatted} B`;
+  return `${absFormatted} ${suffix}`;
 }
 
 // Chart rendering using Chart.js
@@ -515,7 +518,7 @@ onMounted(() => {
       <div class="chd" style="margin-bottom:14px">
         <div class="chd-left">
           <div class="t">Laporan Keuangan {{ currentTicker }}</div>
-          <div class="h">{{ subTab.toUpperCase() }} &middot; {{ periodType }} &middot; {{ mode === 'currency' ? 'Miliar IDR' : 'Persentase' }}</div>
+          <div class="h">{{ subTab.toUpperCase() }} &middot; {{ periodType }} &middot; {{ mode === 'currency' ? (rawData?.currency === 'USD' ? 'Juta USD' : 'Miliar IDR') : 'Persentase' }}</div>
         </div>
         <div class="chd-scroll-arrows" v-if="viewMode === 'table'">
           <button @click="scrollFsTable('left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
@@ -539,7 +542,7 @@ onMounted(() => {
           <table class="fs-table">
             <thead>
               <tr>
-                <th class="col-item">Komponen (Miliar IDR)</th>
+                <th class="col-item">Komponen ({{ rawData?.currency === 'USD' ? 'Juta USD' : 'Miliar IDR' }})</th>
                 <th v-for="c in columns" :key="c.id || c.year + c.period" class="col-val">
                   {{ periodType === 'Annual' ? `12M ${c.year}` : `${c.period || 'Q'} ${c.year}` }}
                 </th>

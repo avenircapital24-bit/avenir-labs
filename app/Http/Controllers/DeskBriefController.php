@@ -204,10 +204,26 @@ class DeskBriefController extends Controller
                 return 16000.0;
             };
 
-            $convertRecord = function ($r) use ($getUsdRate) {
+            // Permintaan Analis: Untuk emiten yang aslinya dilaporkan dalam USD (seperti AADI),
+            // jangan dihubungkan/dikonversi ke kurs Rupiah terlebih dahulu pada Tab Finansial untuk audit angka asli
+            $isAadi = ($symbol === 'AADI');
+            $aadiRates = [
+                '2026-09-30' => 17890.98,
+                '2026-06-30' => 16374.0,
+                '2026-03-31' => 15860.0,
+                '2025-12-31' => 16400.0,
+                '2025-09-30' => 16400.0,
+                '2025-06-30' => 16400.0,
+                '2025-03-31' => 16400.0,
+                'FY' => 16400.0,
+            ];
+
+            $convertRecord = function ($r) use ($getUsdRate, $isAadi, $aadiRates) {
                 $curr = strtolower((string)($r->currency ?? 'IDR'));
                 $isUsd = str_contains($curr, 'usd') || str_contains($curr, 'dollar');
                 $rate = $getUsdRate($r->year ?? 2026);
+                $pKey = (string)($r->period ?? '');
+                $aadiRate = $aadiRates[$pKey] ?? 16400.0;
                 $fields = [
                     'revenue', 'interest_income', 'sharia_income', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
                     'net_profit', 'net_profit_parent', 'selling_expenses', 'general_admin_expenses',
@@ -219,8 +235,8 @@ class DeskBriefController extends Controller
                 ];
 
                 $copy = clone $r;
-                $copy->original_currency = $r->currency;
-                $copy->currency = 'IDR';
+                $copy->original_currency = $isAadi ? 'USD' : $r->currency;
+                $copy->currency = $isAadi ? 'USD' : 'IDR';
 
                 // Ensure EBITDA is populated if missing/null by falling back to Op Profit + Depreciation
                 $ebitdaValStored = isset($copy->ebitda) ? (float)$copy->ebitda : null;
@@ -243,10 +259,25 @@ class DeskBriefController extends Controller
                     $copy->ebitda = $niVal ?? 0;
                 }
 
+                // Pre-map finance_income/finance_cost to interest_income/interest_expense before scaling
+                if (!isset($copy->interest_income) || $copy->interest_income === null) {
+                    if (isset($copy->finance_income) && $copy->finance_income !== null) {
+                        $copy->interest_income = $copy->finance_income;
+                    }
+                }
+                if (!isset($copy->interest_expense) || $copy->interest_expense === null) {
+                    if (isset($copy->finance_cost) && $copy->finance_cost !== null) {
+                        $copy->interest_expense = $copy->finance_cost;
+                    }
+                }
+
                 foreach ($fields as $f) {
                     if (isset($copy->$f) && $copy->$f !== null) {
                         $val = (float)$copy->$f;
-                        if ($isUsd) {
+                        if ($isAadi) {
+                            // Angka murni USD (dalam Juta USD agar konsisten dengan skala tampilan)
+                            $copy->$f = round(($val / $aadiRate) / 1e6, 2);
+                        } elseif ($isUsd) {
                             $usdFull = $val;
                             if (abs($val) < 1e5 && abs($val) > 50) {
                                 $usdFull = $val * 1e6;
@@ -267,18 +298,32 @@ class DeskBriefController extends Controller
                     }
                 }
 
-                if (isset($copy->eps) && $copy->eps !== null) {
-                    $copy->eps = round((float)$copy->eps * ($isUsd ? $rate : 1.0), 2);
-                }
-                if (isset($copy->bvps) && $copy->bvps !== null) {
-                    $copy->bvps = round((float)$copy->bvps * ($isUsd ? $rate : 1.0), 2);
+                if ($isAadi) {
+                    $copy->unit = 'million';
+                    if (isset($copy->eps) && $copy->eps !== null) {
+                        $copy->eps = round((float)$copy->eps / $aadiRate, 4);
+                    }
+                    if (isset($copy->bvps) && $copy->bvps !== null) {
+                        $copy->bvps = round((float)$copy->bvps / $aadiRate, 4);
+                    }
+                } else {
+                    if (isset($copy->eps) && $copy->eps !== null) {
+                        $copy->eps = round((float)$copy->eps * ($isUsd ? $rate : 1.0), 2);
+                    }
+                    if (isset($copy->bvps) && $copy->bvps !== null) {
+                        $copy->bvps = round((float)$copy->bvps * ($isUsd ? $rate : 1.0), 2);
+                    }
                 }
 
                 // Banking & breakdown adjustments
-                if (isset($copy->interest_expense) && (float)$copy->interest_expense > 0) {
-                    if (!isset($copy->interest_income) || $copy->interest_income === null) {
-                        $copy->interest_income = $copy->revenue;
-                    }
+                $isBank = false;
+                if (isset($stock)) {
+                    $sec = strtolower((string)($stock->sector ?? ''));
+                    $sub = strtolower((string)($stock->sub_industry ?? ''));
+                    $isBank = str_contains($sec, 'bank') || str_contains($sub, 'bank') || str_contains($sec, 'financ');
+                }
+                if ($isBank && (!isset($copy->interest_income) || $copy->interest_income === null)) {
+                    $copy->interest_income = $copy->revenue;
                 }
 
                 return $copy;
@@ -496,6 +541,8 @@ class DeskBriefController extends Controller
                 'name' => $stock->name ?? $symbol,
                 'sector' => $stock->sector ?? 'N/A',
                 'sub_industry' => $stock->sub_industry ?? 'N/A',
+                'currency' => $isAadi ? 'USD' : 'IDR',
+                'unit' => $isAadi ? 'Juta USD' : 'Miliar IDR',
                 'annual' => $finalAnnual,
                 'quarterly' => $finalQuarterly,
             ];
