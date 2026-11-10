@@ -10331,7 +10331,7 @@ function indCompute(ind, D){
     }
     case 'indpe': {
       const F=getOrBuildFinData(active); if(!F||!F.ss||!INDDATA||!INDDATA.ind||!INDDATA.periods||!INDDATA.market) return {lines:[]};
-      const IN=INDDATA.ind[F.ss]; if(!IN) return {lines:[]};
+      const IN=INDDATA.ind[F.ss]; if(!IN || !Array.isArray(IN.pe)) return {lines:[]};
       const av=INDDATA.periods.map((p,i)=>({t:Date.parse(p)+75*864e5,v:IN.pe[i],m:INDDATA.market.per[i]}))
         .filter(x=>x.v!=null);
       let k=-1;
@@ -11655,15 +11655,16 @@ function drawFundAnalysis(code) {
     const SEC = (typeof INDDATA !== 'undefined' && INDDATA && INDDATA.ind && secCode) ? INDDATA.ind[secCode] : null;
     if (!IN) $('faPeer').innerHTML = '<tr><td class="lt" colspan="5">Rasio sub-sektor tidak tersedia.</td></tr>';
     else {
-      const li = (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })();
+      const inPe = (IN && Array.isArray(IN.pe)) ? IN.pe : [];
+      const li = (() => { for (let i = inPe.length - 1; i >= 0; i--) if (inPe[i] != null) return i; return -1; })();
       const mk = (typeof INDDATA !== 'undefined' && INDDATA.market) ? INDDATA.market : { per: [], pbv: [] };
       const met = [['pe', 'P/E', '×', -1], ['pbv', 'P/BV', '×', -1], ['der', 'D/E', '×', -1], ['eps', 'EPS', ' IDR', 1]];
-      let t = `<tr><th class="lt">Metrik</th><th>${code}</th><th>${IN.n}</th><th>${SEC ? SEC.n : 'Sektor'}</th><th>Pasar</th><th>Posisi</th></tr>`;
+      let t = `<tr><th class="lt">Metrik</th><th>${code}</th><th>${IN.n || 'Sub-sektor'}</th><th>${SEC ? (SEC.n || 'Sektor') : 'Sektor'}</th><th>Pasar</th><th>Posisi</th></tr>`;
       met.forEach(([k, nama, u, dir]) => {
         const own = fnLast(F[k === 'pbv' ? 'pbv' : k]);
         const me = own ? own.v : null;
-        const sub = li >= 0 ? IN[k][li] : null;
-        const sec = (SEC && li >= 0) ? SEC[k][li] : null;
+        const sub = (li >= 0 && IN && Array.isArray(IN[k])) ? IN[k][li] : null;
+        const sec = (SEC && li >= 0 && Array.isArray(SEC[k])) ? SEC[k][li] : null;
         const pasar = k === 'pe' ? mk.per[li] : k === 'pbv' ? mk.pbv[li] : null;
         if (me == null || sub == null) {
           t += `<tr><td class="lt">${nama}</td><td class="v">${nf(me, 2)}</td><td class="v">${nf(sub, 2)}</td>` +
@@ -14645,29 +14646,38 @@ function drawIndustry(code) {
     return j < 0 ? null : ownArr[j];
   });
   const ownFilled = [...own];
-  const series = [
-    { type: 'line', data: IN[m], color: '#4dd0e1' },
-  ];
-  if (SEC) series.push({ type: 'line', data: SEC[m], color: '#b794f6' });
-  if (mk) series.push({ type: 'line', data: mk, color: '#7a808c' });
+  const inData = (IN && Array.isArray(IN[m])) ? IN[m] : [];
+  const secData = (SEC && Array.isArray(SEC[m])) ? SEC[m] : [];
+  const series = [];
+  if (inData.length) series.push({ type: 'line', data: inData, color: '#4dd0e1' });
+  if (secData.length) series.push({ type: 'line', data: secData, color: '#b794f6' });
+  if (mk && Array.isArray(mk)) series.push({ type: 'line', data: mk, color: '#7a808c' });
   if (ownFilled.some(x => x != null)) series.push({ type: 'line', data: ownFilled, color: '#e0a940' });
   FCH.ix.set(L, series);
-  let li = -1; for (let i = IN[m].length - 1; i >= 0; i--) if (IN[m][i] != null) { li = i; break; }
+  let li = -1;
+  for (let i = inData.length - 1; i >= 0; i--) if (inData[i] != null) { li = i; break; }
+  if (li < 0 && secData.length) {
+    for (let i = secData.length - 1; i >= 0; i--) if (secData[i] != null) { li = i; break; }
+  }
+  if (li < 0 && ownFilled.length) {
+    for (let i = ownFilled.length - 1; i >= 0; i--) if (ownFilled[i] != null) { li = i; break; }
+  }
   FCH._ix = (idx) => {
     if (!hd) return;
-    const k = (idx != null && IN[m][idx] != null) ? idx : li;
+    const k = (idx != null && ((inData[idx] != null) || (secData[idx] != null) || (own[idx] != null))) ? idx : li;
     if (k < 0) { hd.innerHTML = '<span class="ft-val">—</span>'; return; }
     const u = (m === 'eps' || m === 'bv') ? ' IDR' : '×';
-    hd.innerHTML = 
-      `<span class="ft-yoy" style="color:#4dd0e1">${IN.n} ${_nf(IN[m][k], 2)}</span>` +
-      (SEC ? `<span class="ft-yoy" style="color:#b794f6">${SEC.n} ${_nf(SEC[m][k], 2)}</span>` : '') +
-      (mk && mk[k] != null ? `<span class="ft-yoy" style="color:#7a808c">Pasar ${_nf(mk[k], 2)}</span>` : '') +
-      (own[k] != null ? `<span class="ft-yoy" style="color:#e0a940">${code} ${_nf(own[k], 2)}</span>` : '') +
-      `<span class="ft-lbl">${L[k]}</span>`;
+    let html = '';
+    if (IN && inData[k] != null) html += `<span class="ft-yoy" style="color:#4dd0e1">${IN.n || 'Sub-sektor'} ${_nf(inData[k], 2)}</span>`;
+    if (SEC && secData[k] != null) html += `<span class="ft-yoy" style="color:#b794f6">${SEC.n || 'Sektor'} ${_nf(secData[k], 2)}</span>`;
+    if (mk && mk[k] != null) html += `<span class="ft-yoy" style="color:#7a808c">Pasar ${_nf(mk[k], 2)}</span>`;
+    if (own[k] != null) html += `<span class="ft-yoy" style="color:#e0a940">${code} ${_nf(own[k], 2)}</span>`;
+    html += `<span class="ft-lbl">${L[k]}</span>`;
+    hd.innerHTML = html || '<span class="ft-val">—</span>';
   };
   FCH._ix(null);
-  if (nt) nt.innerHTML = `Garis biru = sub-sektor <b>${F.ss || 'Sub-sektor'} ${IN.n}</b>` +
-    (SEC ? `, garis ungu = sektor <b>${SEC.n}</b>` : '') + (mk ? ', garis abu = <b>IHSG</b>' : '') +
+  if (nt) nt.innerHTML = `Garis biru = sub-sektor <b>${F.ss || 'Sub-sektor'} ${(IN && IN.n) ? IN.n : ''}</b>` +
+    (SEC ? `, garis ungu = sektor <b>${SEC.n || ''}</b>` : '') + (mk ? ', garis abu = <b>IHSG</b>' : '') +
     (own.some(x => x != null) ? `, garis kuning = <b>${code}</b>` : '') +
     ` &middot; Metode: <b>Free Float Weighted Aggregate</b> (Seluruh Konstituen Terdaftar &middot; Auto-Updated)` +
     (mk ? '' : ' &middot; acuan pasar hanya tersedia untuk P/E dan P/BV');
