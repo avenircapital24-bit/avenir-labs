@@ -429,13 +429,26 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
       - Angka mentah laporan keuangan IDX wajib diskalakan mengikuti lembar `1000000` (`Ribuan` $\times 10^3$, `Jutaan` $\times 10^6$, `Miliar` $\times 10^9$, `Penuh` $\times 1$). Dilarang menerapkan asumsi pembagian naif pada angka mentah tanpa mempertimbangkan satuan pelaporan resmi emiten.
 
 27. **Aturan Baku Panel Valuasi & Metodologi Perhitungan EPS (Single Source of Truth Income Statement):**
-    - **Filosofi & Single Source of Truth EPS TTM**:
-      - Sesuai metodologi baku pasar modal dan platform acuan (Stockbit / Bloomberg), metrik **EPS TTM emiten WAJIB dihitung dari akumulasi riil 4 kuartal berjalan (Trailing 12-Month)**:
-        $$\text{EPS TTM} = \frac{\text{Net Profit Parent TTM (skala penuh)}}{\text{Jumlah Lembar Saham Beredar (Listed Shares)}}$$
-      - **DILARANG KERAS mengalikan EPS kuartal tunggal dengan faktor pengali statis naif** ($Q1 \times 4$, $Q2 \times 2$, $Q3 \times 1,33$, $Q4 \times 1$). Pengali statis terbukti menimbulkan anomali lonjakan hiperbola dan jurang *cliff-jump* vertikal hingga 70%–80% saat kuartal berpindah (seperti kasus AADI melompat ke 35x di Q4 lalu terjun ke 8x di Q1).
-      - Dengan EPS TTM berbasis 4 kuartal berjalan, saat kuartal baru terbit, hanya 1 kuartal tertua yang gugur dan 1 kuartal baru yang masuk, sehingga pergeseran EPS TTM berjalan sangat wajar dan natural persis seperti grafik Stockbit tanpa jurang anomali.
-      - **Fallback Chain**: Jika Net Profit Parent TTM bernilai NULL, sistem diizinkan fallback ke EPS resmi Income Statement XBRL IDX.
-    - **Konversi Mata Uang Asing (USD)**:
+    - **Filosofi & Single Source of Truth EPS**:
+      - Sesuai arahan analis (Mas Wisnu & Mas Martha) dan standar pasar modal, metrik EPS emiten di Avenir Terminal WAJIB mengambil nilai EPS per lembar saham dasar langsung dari baris Income Statement XBRL resmi IDX (`Laba (rugi) per saham dasar dari operasi yang dilanjutkan` pada sheet `13xxxxx`, `23xxxxx`, atau `33xxxxx`).
+      - DILARANG KERAS membagi laba bersih secara manual jika EPS resmi per lembar saham telah tercantum di laporan keuangan, guna menghindari distorsi unit pelaporan (Rupiah penuh vs ribuan/jutaan/miliar) dan deviasi dari rata-rata tertimbang saham beredar (*weighted average shares* vs *listed shares*).
+    - **Konversi Mata Uang Asing (USD / Asing ke IDR Berbasis JISDOR Kuartalan)**:
+      - Seluruh laporan keuangan emiten yang dilaporkan dalam mata uang asing (seperti USD pada AADI, ADRO, MEDC, ITMG, BYAN, dsb.) WAJIB dinormalisasi ke IDR menggunakan kurs penutupan transaksi **JISDOR (Jakarta Interbank Spot Dollar Rate) / Bank Indonesia** pada periode laporan bersangkutan sebelum dihitung ke metrik valuasi IDR.
+      - Pos neraca, laba rugi, dan arus kas dinormalisasi ke standar **Miliar IDR**, sedangkan metrik per lembar saham ($\text{EPS}$ dan $\text{BVPS}$) dikonversi ke **Rupiah Penuh** ($\text{EPS}_{\text{IDR}} = \text{EPS}_{\text{USD}} \times \text{Kurs JISDOR}$).
+      - Nilai kurs JISDOR kuartalan dikelola dan diperbarui secara dinamis melalui tabel `exchange_rates` via perintah:
+        ```bash
+        php artisan currency:sync-jisdor
+        ```
+      - Jika koneksi luar terputus, sistem menggunakan tabel nilai historis fallback di `App\Services\FinancialScalingService::getHistoricalUsdRate()`.
+    - **Annualisasi Kuartal untuk Trailing 12-Bulan (EPS TTM)**:
+      - Rasio annualisasi resmi kuartalan IDX/Terminal:
+        * Kuartal I ($Q1$ / 3 Bulan): $\text{EPS TTM} = \text{EPS}_{Q1} \times 4,0$
+        * Kuartal II ($Q2$ / 6 Bulan): $\text{EPS TTM} = \text{EPS}_{Q2} \times 2,0$
+        * Kuartal III ($Q3$ / 9 Bulan): $\text{EPS TTM} = \text{EPS}_{Q3} \times \frac{4}{3} \approx 1,333\times$
+        * Tahunan ($FY$ / $Q4$ / 12 Bulan): $\text{EPS TTM} = \text{EPS}_{FY} \times 1,0$
+      - **Fallback Chain**: Hanya jika kolom `eps` bernilai `NULL` (data arsip lama pra-XBRL), sistem diizinkan fallback ke kalkulasi:
+        $$\text{EPS TTM}_{\text{fallback}} = \frac{\text{Net Profit Parent TTM (skala penuh)}}{\text{Listed / Outstanding Shares}}$$
+    - **Metrik Panel Valuasi (Tab Fundamental)**:
       1. **P/E TTM Emiten**:
          $$\text{P/E TTM} = \frac{\text{Harga Penutupan Terakhir (Close)}}{\text{EPS TTM}}$$
          - Emiten merugi ($\text{EPS TTM} \le 0$): Nilai P/E negatif dicatat apa adanya (sesuai Pasal 18) dan status valuasi ditandai `Rugi`.
