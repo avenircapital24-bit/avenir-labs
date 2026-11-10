@@ -281,15 +281,14 @@ function fmtVal(val, isPercentMode = false, baseRev = null) {
 
   const abs = Math.abs(num);
   const isUsd = (selectedCurrency.value === 'USD' || rawData.value?.currency === 'USD');
-  // Jika nilai >= 1000 Miliar / Juta USD, format sebagai Triliun (T) atau Miliar USD (B)
-  if (abs >= 1000) {
+  // Jika dalam IDR dan nilai >= 1000 Miliar, format sebagai Triliun (T). Untuk USD tetap gunakan Juta USD (M) sesuai standar Stockbit
+  if (!isUsd && abs >= 1000) {
     const inT = num / 1000;
     const absT = Math.abs(inT).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const suffix = isUsd ? 'B' : 'T';
-    return inT < 0 ? `(${absT} ${suffix})` : `${absT} ${suffix}`;
+    return inT < 0 ? `(${absT} T)` : `${absT} T`;
   }
 
-  // Format currency dalam Miliar (B) atau Juta USD (M) dengan desimal yang terjaga
+  // Format currency dalam Miliar (B) untuk IDR atau Juta USD (M) untuk USD
   const absFormatted = abs.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   const suffix = isUsd ? 'M' : 'B';
   if (num < 0) {

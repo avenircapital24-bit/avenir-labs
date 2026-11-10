@@ -133,3 +133,4 @@ class ExchangeRateController extends Controller
         return redirect()->back()->with('success', "Kurs {$year} Q{$q} berhasil ditambahkan/disimpan.");
     }
 }
+
