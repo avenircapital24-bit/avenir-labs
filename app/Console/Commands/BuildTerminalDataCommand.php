@@ -1628,7 +1628,8 @@ class BuildTerminalDataCommand extends Command
                 $pe = $stk['pe'] ?? null;
                 if ($eps !== null && is_finite($eps)) {
                     // Estimasi shares dari MC / Close atau langsung hitung agregat
-                    $shares = ($mc && $mc > 0 && $pe && $pe != 0) ? ($mc / ($pe * abs($eps))) : ($mc ? $mc / 1000 : 1);
+                    $denom = ($pe && $pe != 0 && $eps != 0) ? abs($pe * $eps) : 0;
+                    $shares = ($mc && $mc > 0 && $denom > 0) ? ($mc / $denom) : ($mc ? $mc / 1000 : 1);
                     $totalProfit += ($eps * $shares);
                     $totalShares += $shares;
                     $valid = true;
@@ -1893,7 +1894,8 @@ class BuildTerminalDataCommand extends Command
             $existingJs = @file_get_contents($dataPath);
             $jsonStr = trim(preg_replace('/^window\.__TERMINAL_DB\s*=\s*/', '', rtrim((string)$existingJs, ";\n\r ")));
             $existingDb = json_decode($jsonStr, true);
-            if (is_array($existingDb) && isset($existingDb['iss'])) {
+            // Proteksi krusial: jangan pernah overwrite seluruh file dengan single-ticker jika file existing gagal di-decode atau < 100 emiten
+            if (is_array($existingDb) && isset($existingDb['iss']) && count($existingDb['iss']) >= 100) {
                 $newIss = $issList[0] ?? null;
                 if ($newIss) {
                     $found = false;
@@ -1907,18 +1909,34 @@ class BuildTerminalDataCommand extends Command
                     if (!$found) $existingDb['iss'][] = $newIss;
                 }
                 // Pastikan PYTHON_EPS disuntikkan bahkan saat update single ticker
-                $existingDb['PYTHON_EPS'] = $pythonEpsMap;
-                $existingDb['PE_DAILY'] = $peDaily;
+                if (!empty($pythonEpsMap)) {
+                    $existingDb['PYTHON_EPS'] = array_merge($existingDb['PYTHON_EPS'] ?? [], $pythonEpsMap);
+                }
+                if (!empty($peDaily)) {
+                    $existingDb['PE_DAILY'] = $peDaily;
+                }
                 $existingDb['updated_at'] = date('Y-m-d H:i:s');
                 $coreJsContent = "window.__TERMINAL_DB = " . json_encode($existingDb, JSON_UNESCAPED_SLASHES) . ";\n";
-                file_put_contents($dataPath, $coreJsContent);
+                
+                // Tulis secara atomic via temporary file + rename agar aman dari race condition multi-queue
+                $tempPath = $dataPath . '.tmp.' . uniqid((string)getmypid(), true);
+                if (@file_put_contents($tempPath, $coreJsContent, LOCK_EX) !== false) {
+                    @rename($tempPath, $dataPath);
+                } else {
+                    @file_put_contents($dataPath, $coreJsContent, LOCK_EX);
+                }
             } else {
-                $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
-                file_put_contents($dataPath, $coreJsContent);
+                $this->warn("PERINGATAN: File {$dataPath} tidak terbaca atau jumlah emiten < 100 saat update single ticker [{$targetTicker}]. Penulisan core dibatalkan demi menjaga keutuhan seluruh emiten.");
             }
-        } else {
+        } elseif (empty($targetTicker)) {
             $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
-            file_put_contents($dataPath, $coreJsContent);
+            // Tulis secara atomic via temporary file + rename
+            $tempPath = $dataPath . '.tmp.' . uniqid((string)getmypid(), true);
+            if (@file_put_contents($tempPath, $coreJsContent, LOCK_EX) !== false) {
+                @rename($tempPath, $dataPath);
+            } else {
+                @file_put_contents($dataPath, $coreJsContent, LOCK_EX);
+            }
         }
     }
 }
