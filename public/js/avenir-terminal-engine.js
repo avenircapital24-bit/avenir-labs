@@ -11743,10 +11743,10 @@ function drawFundAnalysis(code) {
     const subCodeSum = getSubIndCode(F.sec, F.ss);
     const IN = (typeof INDDATA !== 'undefined' && INDDATA && INDDATA.ind && subCodeSum) ? INDDATA.ind[subCodeSum] : null;
     const pe = fnLast(F.pe);
-    if (IN && pe) {
+    if (IN && Array.isArray(IN.pe) && pe) {
       const li = (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })();
-      const sub = li >= 0 ? IN.pe[li] : null, mk = (li >= 0 && typeof INDDATA !== 'undefined' && INDDATA.market && INDDATA.market.per) ? INDDATA.market.per[li] : null;
-      if (sub != null) s += `<p><b>Valuasi terhadap kelompoknya.</b> P/E ${nf(pe.v, 2)}× berbanding sub-sektor ${IN.n} ${nf(sub, 2)}×` +
+      const sub = li >= 0 ? IN.pe[li] : null, mk = (li >= 0 && typeof INDDATA !== 'undefined' && INDDATA.market && Array.isArray(INDDATA.market.per)) ? INDDATA.market.per[li] : null;
+      if (sub != null) s += `<p><b>Valuasi terhadap kelompoknya.</b> P/E ${nf(pe.v, 2)}× berbanding sub-sektor ${IN.n || 'Sub-sektor'} ${nf(sub, 2)}×` +
         (mk != null ? ` dan pasar ${nf(mk, 2)}×` : '') +
         ` — ${pe.v < sub ? 'lebih murah dari sub-sektornya' : 'lebih mahal dari sub-sektornya'}.</p>`;
     }
@@ -15811,21 +15811,21 @@ function ivRel(code) {
 
   // 1. Pembanding Sub-Sektor
   if (IN) {
-    if (IN.pe) add('P/E sub-sektor ' + IN.n, IN.pe[j], eps, 'laba per saham');
-    if (IN.pbv) add('P/BV sub-sektor ' + IN.n, IN.pbv[j], bvps, 'nilai buku per saham');
-    if (IN.ps) add('P/S sub-sektor ' + IN.n, IN.ps[j], sps, 'penjualan per saham');
+    if (IN.pe && Array.isArray(IN.pe)) add('P/E sub-sektor ' + (IN.n || ''), IN.pe[j], eps, 'laba per saham');
+    if (IN.pbv && Array.isArray(IN.pbv)) add('P/BV sub-sektor ' + (IN.n || ''), IN.pbv[j], bvps, 'nilai buku per saham');
+    if (IN.ps && Array.isArray(IN.ps)) add('P/S sub-sektor ' + (IN.n || ''), IN.ps[j], sps, 'penjualan per saham');
   }
   // 2. Pembanding Sektor Utama
   if (SEC && SEC !== IN) {
-    if (SEC.pe) add('P/E sektor ' + SEC.n, SEC.pe[j], eps, 'laba per saham');
-    if (SEC.pbv) add('P/BV sektor ' + SEC.n, SEC.pbv[j], bvps, 'nilai buku per saham');
-    if (SEC.ps) add('P/S sektor ' + SEC.n, SEC.ps[j], sps, 'penjualan per saham');
+    if (SEC.pe && Array.isArray(SEC.pe)) add('P/E sektor ' + (SEC.n || ''), SEC.pe[j], eps, 'laba per saham');
+    if (SEC.pbv && Array.isArray(SEC.pbv)) add('P/BV sektor ' + (SEC.n || ''), SEC.pbv[j], bvps, 'nilai buku per saham');
+    if (SEC.ps && Array.isArray(SEC.ps)) add('P/S sektor ' + (SEC.n || ''), SEC.ps[j], sps, 'penjualan per saham');
   }
   // 3. Pembanding Pasar (IHSG)
   if (typeof INDDATA !== 'undefined' && INDDATA.market) {
-    if (INDDATA.market.per) add('P/E pasar IDX', INDDATA.market.per[j], eps, 'laba per saham');
-    if (INDDATA.market.pbv) add('P/BV pasar IDX', INDDATA.market.pbv[j], bvps, 'nilai buku per saham');
-    if (INDDATA.market.ps || INDDATA.market.psr) add('P/S pasar IDX', (INDDATA.market.ps ? INDDATA.market.ps[j] : INDDATA.market.psr[j]), sps, 'penjualan per saham');
+    if (INDDATA.market.per && Array.isArray(INDDATA.market.per)) add('P/E pasar IDX', INDDATA.market.per[j], eps, 'laba per saham');
+    if (INDDATA.market.pbv && Array.isArray(INDDATA.market.pbv)) add('P/BV pasar IDX', INDDATA.market.pbv[j], bvps, 'nilai buku per saham');
+    if ((INDDATA.market.ps || INDDATA.market.psr) && Array.isArray(INDDATA.market.ps || INDDATA.market.psr)) add('P/S pasar IDX', (INDDATA.market.ps ? INDDATA.market.ps[j] : INDDATA.market.psr[j]), sps, 'penjualan per saham');
   }
 
   if (!out.length) return null;
