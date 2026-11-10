@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="bg-[#090b0a]">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -109,14 +109,14 @@
         @vite(['resources/js/app.js'])
         <style>
             html, body {
-                background-color: #090b0a !important;
-                color: #f8fafc;
+                background-color: var(--brand-paper, #090b0a) !important;
+                color: var(--brand-ink, #f8fafc);
                 margin: 0;
                 padding: 0;
             }
             #app {
                 min-height: 100vh;
-                background-color: #090b0a;
+                background-color: var(--brand-paper, #090b0a);
             }
             #app-pre-loader {
                 min-height: 100vh;
@@ -124,8 +124,8 @@
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                background-color: #090b0a;
-                color: #f8fafc;
+                background-color: var(--brand-paper, #090b0a);
+                color: var(--brand-ink, #f8fafc);
                 font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
                 padding: 24px;
                 box-sizing: border-box;
@@ -167,15 +167,15 @@
                 font-weight: 800;
                 letter-spacing: 0.16em;
                 text-transform: uppercase;
-                color: #f8fafc;
+                color: var(--brand-ink, #f8fafc);
                 margin-bottom: 6px;
             }
             .pre-loader-brand span {
-                color: #10b981;
+                color: var(--brand-emerald, #10b981);
             }
             .pre-loader-sub {
                 font-size: 11px;
-                color: #64748b;
+                color: var(--brand-muted, #64748b);
                 letter-spacing: 0.05em;
                 margin-bottom: 22px;
             }
@@ -216,7 +216,7 @@
             };
         </script>
     </head>
-    <body class="font-sans antialiased bg-[#090b0a] text-slate-100 min-h-screen">
+    <body class="font-sans antialiased bg-brand-paper text-brand-ink min-h-screen">
         <div id="app" data-page="{{ json_encode($page) }}">
             @if($isCrawler)
                 @include('partials.crawler-prerender', ['page' => $page])

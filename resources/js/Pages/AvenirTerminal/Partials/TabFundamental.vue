@@ -92,21 +92,53 @@ function scrollCard(targetId, direction) {
   }
 }
 
+function getThemePalette() {
+  const isLightTheme = document.documentElement.dataset.theme === 'light';
+
+  if (isLightTheme) {
+    return {
+      popupBg: '#ffffff',
+      text: '#0f172a',
+      muted: '#475569',
+      border: 'rgba(15, 23, 42, 0.12)',
+      accent: '#0f766e',
+      accentSoft: 'rgba(15, 118, 110, 0.12)'
+    };
+  }
+
+  return {
+    popupBg: '#0d111a',
+    text: '#f8fafc',
+    muted: '#cbd5e1',
+    border: 'rgba(148, 163, 184, 0.28)',
+    accent: '#10b981',
+    accentSoft: 'rgba(16, 185, 129, 0.22)'
+  };
+}
+
 function openCardInfo(title, content) {
   let cleanContent = content || '';
   if (typeof cleanContent === 'string') {
     cleanContent = cleanContent.replace(/\(undefined\)/g, '(Periode Terbaru)').replace(/undefined/g, 'terbaru');
   }
 
+  const palette = getThemePalette();
+
   Swal.fire({
     title: title || 'Penjelasan Analisis',
-    html: `<div style="text-align:left; font-size:13px; line-height:1.7; color:#cbd5e1;">${cleanContent}</div>`,
-    background: '#0d111a',
-    color: '#f8fafc',
-    confirmButtonColor: '#10b981',
+    html: `<div style="text-align:left; font-size:13px; line-height:1.7; color:${palette.muted};">${cleanContent}</div>`,
+    background: palette.popupBg,
+    color: palette.text,
+    confirmButtonColor: palette.accent,
     confirmButtonText: 'Tutup',
     customClass: {
-      popup: 'border border-slate-700 shadow-2xl rounded-xl text-left'
+      popup: 'border shadow-2xl rounded-xl text-left'
+    },
+    didOpen: () => {
+      const popup = document.querySelector('.swal2-popup');
+      if (popup) {
+        popup.style.borderColor = palette.border;
+      }
     }
   });
 }
@@ -122,68 +154,68 @@ function showFullSummaryModal() {
 </script>
 
 <template>
-  <div class="view relative min-h-[400px]" id="v-financial">
+  <div class="tab-fundamental-theme view relative min-h-[400px]" id="v-financial">
     <div class="!grid grid-cols-1 lg:grid-cols-3 gap-4">
       <!-- Fundamental Tab Skeleton Loader (Document Ready & Tab Load Overlay) -->
       <Transition name="fade">
-        <div v-if="isTabLoading" class="fa-loader-wrapper absolute inset-0 z-30 p-5 space-y-5 bg-[#08120e]/95 border border-emerald-500/30 rounded-none backdrop-blur-lg shadow-2xl overflow-hidden min-h-[500px]">
+        <div v-if="isTabLoading" class="fa-loader-wrapper absolute inset-0 z-30 p-5 space-y-5 rounded-none backdrop-blur-lg shadow-2xl overflow-hidden min-h-[500px]">
           <!-- Top Banner Skeleton -->
-          <div class="p-6 bg-[#0e1c16] border border-emerald-500/20 rounded-none animate-pulse space-y-4">
+          <div class="fa-loader-panel p-6 rounded-none animate-pulse space-y-4">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-3">
-                <div class="h-7 w-7 rounded-none bg-emerald-500/30"></div>
-                <div class="h-6 w-60 bg-emerald-500/20 rounded-none"></div>
+                <div class="h-7 w-7 rounded-none fa-loader-bar"></div>
+                <div class="h-6 w-60 fa-loader-soft rounded-none"></div>
               </div>
-              <div class="h-5 w-28 bg-emerald-500/10 rounded-none"></div>
+              <div class="h-5 w-28 fa-loader-soft rounded-none"></div>
             </div>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2">
-              <div class="h-20 bg-[#152720] rounded-none border border-emerald-500/10 p-3 flex flex-col justify-between">
-                <div class="h-3 w-16 bg-emerald-500/20 rounded-none"></div>
-                <div class="h-6 w-24 bg-emerald-500/30 rounded-none"></div>
+              <div class="fa-loader-stat h-20 rounded-none p-3 flex flex-col justify-between">
+                <div class="h-3 w-16 fa-loader-soft rounded-none"></div>
+                <div class="h-6 w-24 fa-loader-bar rounded-none"></div>
               </div>
-              <div class="h-20 bg-[#152720] rounded-none border border-emerald-500/10 p-3 flex flex-col justify-between">
-                <div class="h-3 w-16 bg-emerald-500/20 rounded-none"></div>
-                <div class="h-6 w-24 bg-emerald-500/30 rounded-none"></div>
+              <div class="fa-loader-stat h-20 rounded-none p-3 flex flex-col justify-between">
+                <div class="h-3 w-16 fa-loader-soft rounded-none"></div>
+                <div class="h-6 w-24 fa-loader-bar rounded-none"></div>
               </div>
-              <div class="h-20 bg-[#152720] rounded-none border border-emerald-500/10 p-3 flex flex-col justify-between">
-                <div class="h-3 w-16 bg-emerald-500/20 rounded-none"></div>
-                <div class="h-6 w-24 bg-emerald-500/30 rounded-none"></div>
+              <div class="fa-loader-stat h-20 rounded-none p-3 flex flex-col justify-between">
+                <div class="h-3 w-16 fa-loader-soft rounded-none"></div>
+                <div class="h-6 w-24 fa-loader-bar rounded-none"></div>
               </div>
-              <div class="h-20 bg-[#152720] rounded-none border border-emerald-500/10 p-3 flex flex-col justify-between">
-                <div class="h-3 w-16 bg-emerald-500/20 rounded-none"></div>
-                <div class="h-6 w-24 bg-emerald-500/30 rounded-none"></div>
+              <div class="fa-loader-stat h-20 rounded-none p-3 flex flex-col justify-between">
+                <div class="h-3 w-16 fa-loader-soft rounded-none"></div>
+                <div class="h-6 w-24 fa-loader-bar rounded-none"></div>
               </div>
             </div>
           </div>
           <!-- Cards Grid Skeleton -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="h-64 bg-[#0e1c16] border border-slate-800/80 rounded-none p-5 animate-pulse flex flex-col justify-between">
+            <div class="fa-loader-card h-64 rounded-none p-5 animate-pulse flex flex-col justify-between">
               <div class="flex items-center justify-between">
-                <div class="h-5 w-44 bg-slate-800 rounded-none"></div>
-                <div class="h-4 w-20 bg-slate-800/60 rounded-none"></div>
+                <div class="h-5 w-44 fa-loader-soft rounded-none"></div>
+                <div class="h-4 w-20 fa-loader-soft rounded-none"></div>
               </div>
-              <div class="h-44 bg-slate-800/30 rounded-none flex items-center justify-center border border-slate-800/40">
+              <div class="fa-loader-soft h-44 rounded-none flex items-center justify-center border border-transparent">
                 <div class="flex items-center gap-2">
-                  <svg class="animate-spin w-4 h-4 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <svg class="animate-spin w-4 h-4 fa-loader-spinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
-                  <span class="text-xs font-mono text-emerald-300">Menyiapkan Income Statement...</span>
+                  <span class="text-xs font-mono fa-loader-copy">Menyiapkan Income Statement...</span>
                 </div>
               </div>
             </div>
-            <div class="h-64 bg-[#0e1c16] border border-slate-800/80 rounded-none p-5 animate-pulse flex flex-col justify-between">
+            <div class="fa-loader-card h-64 rounded-none p-5 animate-pulse flex flex-col justify-between">
               <div class="flex items-center justify-between">
-                <div class="h-5 w-44 bg-slate-800 rounded-none"></div>
-                <div class="h-4 w-20 bg-slate-800/60 rounded-none"></div>
+                <div class="h-5 w-44 fa-loader-soft rounded-none"></div>
+                <div class="h-4 w-20 fa-loader-soft rounded-none"></div>
               </div>
-              <div class="h-44 bg-slate-800/30 rounded-none flex items-center justify-center border border-slate-800/40">
+              <div class="fa-loader-soft h-44 rounded-none flex items-center justify-center border border-transparent">
                 <div class="flex items-center gap-2">
-                  <svg class="animate-spin w-4 h-4 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <svg class="animate-spin w-4 h-4 fa-loader-spinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
-                  <span class="text-xs font-mono text-emerald-300">Menyiapkan Balance Sheet...</span>
+                  <span class="text-xs font-mono fa-loader-copy">Menyiapkan Balance Sheet...</span>
                 </div>
               </div>
             </div>
@@ -200,11 +232,11 @@ function showFullSummaryModal() {
               <div class="t">Ringkasan Fundamental</div>
               <div class="h">pembacaan angka kuartalan</div>
             </div>
-            <button @click="showFullSummaryModal" class="px-3 py-1 text-xs font-semibold rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500 hover:text-black transition">
+            <button @click="showFullSummaryModal" class="theme-accent-button px-3 py-1 text-xs font-semibold rounded border transition">
               📄 Pop-up Rincian Analisis
             </button>
           </div>
-          <div id="faSummary" class="text-xs text-slate-300 leading-relaxed max-h-36 overflow-y-auto"></div>
+          <div id="faSummary" class="fa-summary-text text-xs leading-relaxed max-h-36 overflow-y-auto"></div>
         </div>
         
       <!-- ROW 1: Income Statement & Balance Sheet -->
@@ -220,9 +252,11 @@ function showFullSummaryModal() {
               <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-            <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Revenue</button><button data-m="gp_q">Gross Profit</button><button data-m="ni_q">Net Profit</button><button data-m="ebitda_q">EBITDA</button></span>
-            <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
+          <div class="ft-controls">
+            <div class="ft-control-tabs">
+              <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Revenue</button><button data-m="gp_q">Gross Profit</button><button data-m="ni_q">Net Profit</button><button data-m="ebitda_q">EBITDA</button></span>
+              <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
+            </div>
             <div class="ft-head" id="isHead"></div>
           </div>
         </div>  
@@ -242,10 +276,12 @@ function showFullSummaryModal() {
                 <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
               </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-              <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
+            <div class="ft-controls">
+              <div class="ft-control-tabs">
+                <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
+              </div>
+              <div class="ft-head" id="bsHead"></div>
             </div>
-            <div class="ft-head" id="bsHead"></div>
           </div>
           <div class="rsk-cw h-[280px]"><canvas id="bsChart"></canvas></div>
           <div class="srcline" id="bsNote"></div>
@@ -265,10 +301,12 @@ function showFullSummaryModal() {
               <div class="h">basis TTM &middot; sumber IDX</div>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-            <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
+          <div class="ft-controls">
+            <div class="ft-control-tabs">
+              <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
+            </div>
+            <div class="ft-head" id="ftHead"></div>
           </div>
-          <div class="ft-head" id="ftHead"></div>
         </div>
         <div class="rsk-cw h-[280px]"><canvas id="ftChart"></canvas></div>
         <div class="srcline" id="ftNote"></div>
@@ -284,10 +322,12 @@ function showFullSummaryModal() {
             <div class="h">rasio agregat IDX &middot; kuartalan</div>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-          <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
+        <div class="ft-controls">
+          <div class="ft-control-tabs">
+            <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
+          </div>
+          <div class="ft-head" id="ixHead"></div>
         </div>
-        <div class="ft-head" id="ixHead"></div>
         <div class="rsk-cw h-[300px]"><canvas id="ixChart"></canvas></div>
         <div class="srcline" id="ixNote"></div>
       </div>
@@ -303,11 +343,13 @@ function showFullSummaryModal() {
             <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-          <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi/Investasi/Pendanaan</button><button data-m="cfo">Arus Kas Operasi</button><button data-m="fcf">FCF</button></span>
-          <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
+        <div class="ft-controls">
+          <div class="ft-control-tabs">
+            <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi/Investasi/Pendanaan</button><button data-m="cfo">Arus Kas Operasi</button><button data-m="fcf">FCF</button></span>
+            <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
+          </div>
+          <div class="ft-head" id="cfHead"></div>
         </div>
-        <div class="ft-head" id="cfHead"></div>
         <div class="rsk-cw h-[300px]"><canvas id="cfChart"></canvas></div>
         <div class="srcline" id="cfNote"></div>
       </div>
@@ -522,3 +564,92 @@ function showFullSummaryModal() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.tab-fundamental-theme {
+  --fa-loader-bg: rgba(7, 15, 12, 0.92);
+  --fa-loader-panel: #0e1c16;
+  --fa-loader-card: #0f1d18;
+  --fa-loader-stat: #152720;
+  --fa-loader-line: rgba(16, 185, 129, 0.2);
+  --fa-loader-bar: rgba(16, 185, 129, 0.24);
+  --fa-loader-soft: rgba(16, 185, 129, 0.12);
+  --fa-loader-copy: #d7fdea;
+  --fa-loader-spinner: #34d399;
+  --fa-accent: #10b981;
+  --fa-accent-soft: rgba(16, 185, 129, 0.16);
+  --fa-accent-border: rgba(16, 185, 129, 0.32);
+  --fa-summary-text: #cbd5e1;
+}
+
+html[data-theme='light'] .tab-fundamental-theme {
+  --fa-loader-bg: rgba(255, 255, 255, 0.88);
+  --fa-loader-panel: #f4faf6;
+  --fa-loader-card: #f1f7f3;
+  --fa-loader-stat: #e7f3ee;
+  --fa-loader-line: rgba(15, 118, 110, 0.18);
+  --fa-loader-bar: rgba(15, 118, 110, 0.16);
+  --fa-loader-soft: rgba(15, 118, 110, 0.08);
+  --fa-loader-copy: #134e4a;
+  --fa-loader-spinner: #0f766e;
+  --fa-accent: #0f766e;
+  --fa-accent-soft: rgba(15, 118, 110, 0.12);
+  --fa-accent-border: rgba(15, 118, 110, 0.22);
+  --fa-summary-text: #475569;
+}
+
+.fa-loader-wrapper {
+  background: var(--fa-loader-bg);
+  border: 1px solid var(--fa-loader-line);
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.12);
+}
+
+.fa-loader-panel,
+.fa-loader-card,
+.fa-loader-stat {
+  border: 1px solid var(--fa-loader-line);
+}
+
+.fa-loader-panel {
+  background: var(--fa-loader-panel);
+}
+
+.fa-loader-card {
+  background: var(--fa-loader-card);
+}
+
+.fa-loader-stat {
+  background: var(--fa-loader-stat);
+}
+
+.fa-loader-bar {
+  background: var(--fa-loader-bar);
+}
+
+.fa-loader-soft {
+  background: var(--fa-loader-soft);
+}
+
+.fa-loader-copy {
+  color: var(--fa-loader-copy);
+}
+
+.fa-loader-spinner {
+  color: var(--fa-loader-spinner);
+}
+
+.fa-summary-text {
+  color: var(--fa-summary-text);
+}
+
+.theme-accent-button {
+  background: var(--fa-accent-soft);
+  color: var(--fa-accent);
+  border-color: var(--fa-accent-border);
+}
+
+.theme-accent-button:hover {
+  background: var(--fa-accent);
+  color: #ffffff;
+}
+</style>
