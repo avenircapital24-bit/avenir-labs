@@ -300,10 +300,11 @@ class DeskBriefController extends Controller
                                 $copy->$f = round(($val * $rateToUse) / 1e9, 2);
                             }
                         } elseif ($isOriginallyUsd) {
-                            // Emiten aslinya USD tetapi data historis di DB sempat tersimpan dalam IDR
+                            // Emiten aslinya USD tetapi data historis di DB sempat tersimpan dalam IDR (legacy uploader mengalikan 16.000)
+                            $legacyRate = 16000.0;
                             if ($targetCurrency === 'USD') {
                                 // Kembalikan ke angka murni USD dalam Juta USD
-                                $copy->$f = round(($val / $rateToUse) / 1e6, 2);
+                                $copy->$f = round(($val / $legacyRate) / 1e6, 2);
                             } else {
                                 // Tampilkan dalam Miliar IDR
                                 $copy->$f = round($val / 1e9, 2);
@@ -336,7 +337,8 @@ class DeskBriefController extends Controller
                         $epsVal = (float)$copy->eps;
                         // Jika tersimpan dalam IDR, bagi kurs rata-rata
                         if (!$isRecordStoredUsd) {
-                            $copy->eps = round($epsVal / $avgRate, 4);
+                            $divRate = $isOriginallyUsd ? 16000.0 : $avgRate;
+                            $copy->eps = round($epsVal / $divRate, 4);
                         } else {
                             $copy->eps = round($epsVal, 4);
                         }
@@ -345,7 +347,8 @@ class DeskBriefController extends Controller
                         $bvpsVal = (float)$copy->bvps;
                         // Jika tersimpan dalam IDR, bagi kurs penutupan
                         if (!$isRecordStoredUsd) {
-                            $copy->bvps = round($bvpsVal / $closingRate, 4);
+                            $divRate = $isOriginallyUsd ? 16000.0 : $closingRate;
+                            $copy->bvps = round($bvpsVal / $divRate, 4);
                         } else {
                             $copy->bvps = round($bvpsVal, 4);
                         }
