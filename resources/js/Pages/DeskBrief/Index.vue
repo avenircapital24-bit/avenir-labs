@@ -42,6 +42,7 @@ const props = defineProps({
   macroHistory: { type: Object, default: () => ({}) },
   macroCycle: { type: Object, default: null },
   fearGreed: { type: Object, default: null },
+  riskData: { type: Object, default: () => ({}) },
   processingStatus: { type: Object, default: () => ({ is_processing: false }) },
   bare: { type: Boolean, default: false },
 });

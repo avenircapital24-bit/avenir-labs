@@ -128,16 +128,17 @@ const isToday = (d) => {
 const allEvents = computed(() => {
   return activeCatalysts.value.map(c => {
     let parsedDate = null;
-    if (c.date) {
-      if (typeof c.date === 'string' && c.date.match(/^\d{4}-\d{2}-\d{2}/)) {
-        const parts = c.date.split('T')[0].split('-');
+    const dStr = c.raw_date || c.date;
+    if (dStr) {
+      if (typeof dStr === 'string' && dStr.match(/^\d{4}-\d{2}-\d{2}/)) {
+        const parts = dStr.split('T')[0].split('-');
         parsedDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
       } else {
         try {
-          if (c.date.length <= 6) {
-            parsedDate = new Date(`${c.date} ${viewYear.value}`);
+          if (dStr.length <= 6) {
+            parsedDate = new Date(`${dStr} ${viewYear.value}`);
           } else {
-            parsedDate = new Date(c.date);
+            parsedDate = new Date(dStr);
           }
         } catch(e) {}
       }
