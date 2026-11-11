@@ -360,7 +360,7 @@ function showFullSummaryModal() {
       <div id="vlBody" class="contents">
         
         <!-- Nilai Intrinsik -->
-        <div class="card lg:col-span-1">
+        <!-- <div class="card lg:col-span-1">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
@@ -377,10 +377,10 @@ function showFullSummaryModal() {
             <div id="ivBody"></div>
           </div>
           <div class="srcline" id="ivNote"></div>
-        </div>
+        </div> -->
 
         <!-- Valuasi -->
-        <div class="card lg:col-span-2">
+        <div class="card lg:col-span-3">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
