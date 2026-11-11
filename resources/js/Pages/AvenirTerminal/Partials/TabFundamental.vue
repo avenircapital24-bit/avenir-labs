@@ -287,30 +287,29 @@ function showFullSummaryModal() {
           <div class="srcline" id="bsNote"></div>
         </div>
 
-      <!-- ROW 2: Cash Flow & Financial Indicators -->
-
-      <!-- Financial Indicators -->
+ 
+      <!-- Cash Flow -->
       <div class="card">
-        <div class="h-[160px]">
-          <div class="chd">
-            <div class="chd-left">
-              <div class="t">
-                Financial Indicators
-                <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" data-tooltip="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM." aria-label="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.">ⓘ</button>
-              </div>
-              <div class="h">basis TTM &middot; sumber IDX</div>
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">
+              Cash Flow
+              <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" data-tooltip="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF)." aria-label="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).">ⓘ</button>
             </div>
-          </div>
-          <div class="ft-controls">
-            <div class="ft-control-tabs">
-              <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
-            </div>
-            <div class="ft-head" id="ftHead"></div>
+            <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
           </div>
         </div>
-        <div class="rsk-cw h-[280px]"><canvas id="ftChart"></canvas></div>
-        <div class="srcline" id="ftNote"></div>
+        <div class="ft-controls">
+          <div class="ft-control-tabs">
+            <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi/Investasi/Pendanaan</button><button data-m="cfo">Arus Kas Operasi</button><button data-m="fcf">FCF</button></span>
+            <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
+          </div>
+          <div class="ft-head" id="cfHead"></div>
+        </div>
+        <div class="rsk-cw h-[300px]"><canvas id="cfChart"></canvas></div>
+        <div class="srcline" id="cfNote"></div>
       </div>
+
       <!-- Pasar, Sektor & Sub-Sektor -->
       <div class="card lg:col-span-2">
         <div class="chd">
@@ -332,27 +331,28 @@ function showFullSummaryModal() {
         <div class="srcline" id="ixNote"></div>
       </div>
       
-      <!-- Cash Flow -->
-      <div class="card lg:col-span-1">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">
-              Cash Flow
-              <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" data-tooltip="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF)." aria-label="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).">ⓘ</button>
+      <!-- Financial Indicators -->
+      <div class="card">
+        <div class="h-[160px]">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">
+                Financial Indicators
+                <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" data-tooltip="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM." aria-label="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.">ⓘ</button>
+              </div>
+              <div class="h">basis TTM &middot; sumber IDX</div>
             </div>
-            <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
+          </div>
+          <div class="ft-controls">
+            <div class="ft-control-tabs">
+              <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
+            </div>
+            <div class="ft-head" id="ftHead"></div>
           </div>
         </div>
-        <div class="ft-controls">
-          <div class="ft-control-tabs">
-            <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi/Investasi/Pendanaan</button><button data-m="cfo">Arus Kas Operasi</button><button data-m="fcf">FCF</button></span>
-            <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
-          </div>
-          <div class="ft-head" id="cfHead"></div>
-        </div>
-        <div class="rsk-cw h-[300px]"><canvas id="cfChart"></canvas></div>
-        <div class="srcline" id="cfNote"></div>
-      </div>
+        <div class="rsk-cw h-[280px]"><canvas id="ftChart"></canvas></div>
+        <div class="srcline" id="ftNote"></div>
+      </div>     
 
       <!-- Valuasi & Nilai Intrinsik -->
       <div class="chd lg:col-span-3"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Valuasi &amp; Nilai Intrinsik</div></div>
