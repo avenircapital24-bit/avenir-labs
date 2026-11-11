@@ -252,11 +252,9 @@ function showFullSummaryModal() {
               <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
             </div>
           </div>
-          <div class="ft-controls">
-            <div class="ft-control-tabs">
-              <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Revenue</button><button data-m="gp_q">Gross Profit</button><button data-m="ni_q">Net Profit</button><button data-m="ebitda_q">EBITDA</button></span>
-              <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
-            </div>
+          <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+            <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Revenue</button><button data-m="gp_q">Gross Profit</button><button data-m="ni_q">Net Profit</button><button data-m="ebitda_q">EBITDA</button></span>
+            <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
             <div class="ft-head" id="isHead"></div>
           </div>
         </div>  
@@ -276,12 +274,10 @@ function showFullSummaryModal() {
                 <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
               </div>
             </div>
-            <div class="ft-controls">
-              <div class="ft-control-tabs">
-                <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
-              </div>
-              <div class="ft-head" id="bsHead"></div>
+            <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+              <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
             </div>
+            <div class="ft-head" id="bsHead"></div>
           </div>
           <div class="rsk-cw h-[280px]"><canvas id="bsChart"></canvas></div>
           <div class="srcline" id="bsNote"></div>
@@ -301,12 +297,10 @@ function showFullSummaryModal() {
               <div class="h">basis TTM &middot; sumber IDX</div>
             </div>
           </div>
-          <div class="ft-controls">
-            <div class="ft-control-tabs">
-              <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
-            </div>
-            <div class="ft-head" id="ftHead"></div>
+          <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+            <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
           </div>
+          <div class="ft-head" id="ftHead"></div>
         </div>
         <div class="rsk-cw h-[280px]"><canvas id="ftChart"></canvas></div>
         <div class="srcline" id="ftNote"></div>
@@ -322,12 +316,10 @@ function showFullSummaryModal() {
             <div class="h">rasio agregat IDX &middot; kuartalan</div>
           </div>
         </div>
-        <div class="ft-controls">
-          <div class="ft-control-tabs">
-            <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
-          </div>
-          <div class="ft-head" id="ixHead"></div>
+        <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+          <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
         </div>
+        <div class="ft-head" id="ixHead"></div>
         <div class="rsk-cw h-[300px]"><canvas id="ixChart"></canvas></div>
         <div class="srcline" id="ixNote"></div>
       </div>
@@ -343,11 +335,9 @@ function showFullSummaryModal() {
             <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
           </div>
         </div>
-        <div class="ft-controls">
-          <div class="ft-control-tabs">
-            <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi/Investasi/Pendanaan</button><button data-m="cfo">Arus Kas Operasi</button><button data-m="fcf">FCF</button></span>
-            <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
-          </div>
+        <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+          <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi/Investasi/Pendanaan</button><button data-m="cfo">Arus Kas Operasi</button><button data-m="fcf">FCF</button></span>
+          <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
           <div class="ft-head" id="cfHead"></div>
         </div>
         <div class="rsk-cw h-[300px]"><canvas id="cfChart"></canvas></div>
