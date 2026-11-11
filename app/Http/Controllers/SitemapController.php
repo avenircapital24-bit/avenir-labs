@@ -7,6 +7,7 @@ use App\Models\News;
 use App\Models\Page;
 use App\Models\Research;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 class SitemapController extends Controller
 {
@@ -181,12 +182,13 @@ class SitemapController extends Controller
     }
 
     /**
-     * News sitemap: Prioritize high-quality in-house, featured, or substantial news.
+     * News sitemap: Google News-compliant XML sitemap.
+     * Prioritizes high-quality in-house, featured, or substantial news.
      * Excludes thin syndicated RSS snippets and duplicate redirected slugs to protect crawl budget and indexing score.
      */
     private function newsSitemap(string $baseUrl): Response
     {
-        $newsItems = News::select(['slug', 'updated_at', 'published_at', 'author_id', 'is_paid', 'content'])
+        $newsItems = News::select(['id', 'title', 'slug', 'updated_at', 'published_at', 'author_id', 'is_paid', 'content'])
             ->where('status', 'published')
             ->whereNotNull('slug')
             ->where('slug', '!=', '')
@@ -215,7 +217,8 @@ class SitemapController extends Controller
             ->take(500);
 
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
-        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . PHP_EOL;
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . PHP_EOL;
+        $xml .= '        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' . PHP_EOL;
 
         $seenNewsSlugs = [];
         foreach ($newsItems as $news) {
@@ -226,13 +229,125 @@ class SitemapController extends Controller
             $lastmod = $news->updated_at
                 ? $news->updated_at->toAtomString()
                 : ($news->published_at ? $news->published_at->toAtomString() : now()->toAtomString());
-            $xml .= $this->urlEntry($baseUrl . '/news/' . $news->slug, $lastmod, 'daily', '0.8');
+            $pubDate = $news->published_at ? $news->published_at->toAtomString() : $lastmod;
+            $title = htmlspecialchars($news->title ?? 'Berita Pasar Modal Avenir', ENT_XML1, 'UTF-8');
+            $loc = htmlspecialchars($baseUrl . '/news/' . $news->slug, ENT_XML1, 'UTF-8');
+
+            $xml .= "  <url>\n";
+            $xml .= "    <loc>{$loc}</loc>\n";
+            $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
+            $xml .= "    <changefreq>daily</changefreq>\n";
+            $xml .= "    <priority>0.8</priority>\n";
+            $xml .= "    <news:news>\n";
+            $xml .= "      <news:publication>\n";
+            $xml .= "        <news:name>Avenir News</news:name>\n";
+            $xml .= "        <news:language>id</news:language>\n";
+            $xml .= "      </news:publication>\n";
+            $xml .= "      <news:publication_date>{$pubDate}</news:publication_date>\n";
+            $xml .= "      <news:title>{$title}</news:title>\n";
+            $xml .= "    </news:news>\n";
+            $xml .= "  </url>\n";
         }
 
         $xml .= '</urlset>';
 
         return response($xml, 200, [
             'Content-Type' => 'application/xml; charset=utf-8',
+            'Cache-Control' => 'public, max-age=1800, s-maxage=1800',
+        ]);
+    }
+
+    /**
+     * Generate RSS 2.0 Feed for Google Publisher Center and RSS aggregators.
+     */
+    public function newsFeed(): Response
+    {
+        $baseUrl = $this->getBaseUrl();
+
+        $newsItems = News::with('author:id,name')
+            ->select(['id', 'title', 'slug', 'category', 'excerpt', 'content', 'cover_image', 'author_id', 'published_at', 'updated_at', 'is_paid'])
+            ->where('status', 'published')
+            ->whereNotNull('slug')
+            ->where('slug', '!=', '')
+            ->where(function ($query) {
+                $query->whereNotNull('author_id')
+                    ->orWhere('is_paid', 1)
+                    ->orWhereRaw('LENGTH(content) >= 300');
+            })
+            ->latest('published_at')
+            ->limit(100)
+            ->get()
+            ->filter(function ($news) {
+                if (empty($news->slug) || preg_match('/-\d+$/', $news->slug)) {
+                    return false;
+                }
+                $rawContent = (string) ($news->content ?? '');
+                $cleanText = trim(strip_tags($rawContent));
+                $isThin = empty($news->author_id) && ! $news->is_paid && mb_strlen($cleanText) < 300;
+                return ! $isThin;
+            })
+            ->values()
+            ->take(60);
+
+        $latestItem = $newsItems->first();
+        $buildDate = $latestItem && $latestItem->published_at
+            ? $latestItem->published_at->toRssString()
+            : now()->toRssString();
+
+        $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
+        $xml .= '<rss version="2.0"' . PHP_EOL;
+        $xml .= '     xmlns:content="http://purl.org/rss/1.0/modules/content/"' . PHP_EOL;
+        $xml .= '     xmlns:dc="http://purl.org/dc/elements/1.1/"' . PHP_EOL;
+        $xml .= '     xmlns:media="http://search.yahoo.com/mrss/"' . PHP_EOL;
+        $xml .= '     xmlns:atom="http://www.w3.org/2005/Atom">' . PHP_EOL;
+        $xml .= "  <channel>\n";
+        $xml .= "    <title>Avenir News - Riset &amp; Pasar Modal</title>\n";
+        $xml .= "    <link>{$baseUrl}/news</link>\n";
+        $xml .= "    <description>Portal Berita, Analisis Fundamental, dan Riset Pasar Modal Indonesia dari Avenir.</description>\n";
+        $xml .= "    <language>id</language>\n";
+        $xml .= "    <lastBuildDate>{$buildDate}</lastBuildDate>\n";
+        $xml .= "    <atom:link href=\"{$baseUrl}/feed/news\" rel=\"self\" type=\"application/rss+xml\" />\n";
+
+        foreach ($newsItems as $news) {
+            $link = $baseUrl . '/news/' . $news->slug;
+            $title = htmlspecialchars($news->title ?? 'Berita Pasar Modal Avenir', ENT_XML1, 'UTF-8');
+            $pubDate = ($news->published_at ?? $news->created_at ?? now())->toRssString();
+            $authorName = htmlspecialchars($news->author?->name ?? 'Avenir Editorial Team', ENT_XML1, 'UTF-8');
+            $category = htmlspecialchars($news->category ?? 'Pasar Modal', ENT_XML1, 'UTF-8');
+
+            $excerptText = strip_tags($news->excerpt ?? Str::limit(strip_tags($news->content ?? ''), 280));
+            $excerpt = htmlspecialchars($excerptText, ENT_XML1, 'UTF-8');
+            $cleanContent = $news->content ?? $news->excerpt ?? '';
+            // Strip harmful scripts but keep text paragraphs
+            $cleanContent = strip_tags($cleanContent, '<p><br><strong><em><b><i><a><ul><ol><li><blockquote>');
+
+            $xml .= "    <item>\n";
+            $xml .= "      <title>{$title}</title>\n";
+            $xml .= "      <link>{$link}</link>\n";
+            $xml .= "      <guid isPermaLink=\"true\">{$link}</guid>\n";
+            $xml .= "      <pubDate>{$pubDate}</pubDate>\n";
+            $xml .= "      <dc:creator>{$authorName}</dc:creator>\n";
+            $xml .= "      <category>{$category}</category>\n";
+            $xml .= "      <description>{$excerpt}</description>\n";
+            $xml .= "      <content:encoded><![CDATA[{$cleanContent}]]></content:encoded>\n";
+
+            if (! empty($news->cover_image)) {
+                $imgUrl = str_starts_with($news->cover_image, 'http')
+                    ? $news->cover_image
+                    : $baseUrl . '/' . ltrim($news->cover_image, '/');
+                $imgUrlEscaped = htmlspecialchars($imgUrl, ENT_XML1, 'UTF-8');
+                $xml .= "      <enclosure url=\"{$imgUrlEscaped}\" length=\"0\" type=\"image/jpeg\" />\n";
+                $xml .= "      <media:content url=\"{$imgUrlEscaped}\" medium=\"image\" />\n";
+            }
+
+            $xml .= "    </item>\n";
+        }
+
+        $xml .= "  </channel>\n";
+        $xml .= '</rss>';
+
+        return response($xml, 200, [
+            'Content-Type' => 'application/rss+xml; charset=utf-8',
             'Cache-Control' => 'public, max-age=1800, s-maxage=1800',
         ]);
     }
