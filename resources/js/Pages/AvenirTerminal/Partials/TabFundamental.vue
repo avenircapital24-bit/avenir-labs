@@ -470,7 +470,7 @@ function showFullSummaryModal() {
       </div>
 
       <!-- Analisis Fundamental -->
-      <div class="chd lg:col-span-3" style="margin:26px 0 8px"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div>
+      <div class="chd lg:col-span-3"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div>
       <div id="faWarn" class="lg:col-span-3"></div>
       <div id="faBody" class="contents">
         
