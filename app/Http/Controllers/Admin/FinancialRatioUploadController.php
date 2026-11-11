@@ -666,13 +666,8 @@ class FinancialRatioUploadController extends Controller
             return [];
         }
 
-        $getUsdRate = function ($year) {
-            $y = (int)$year;
-            if ($y >= 2025) return 16000.0;
-            if ($y === 2024) return 15800.0;
-            if ($y === 2023) return 15400.0;
-            if ($y === 2022) return 15000.0;
-            return 14500.0;
+        $getUsdRate = function ($year, $quarter = null, $period = null) {
+            return \App\Services\FinancialScalingService::getHistoricalUsdRate((int)$year, $quarter, $period);
         };
 
         $fields = [

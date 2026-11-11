@@ -159,6 +159,33 @@ class FinancialScalingService
     }
 
     /**
+     * Dapatkan kurs referensi USD ke IDR berdasarkan tahun dan kuartal/periode.
+     * Mengembalikan Kurs Penutupan (Closing) untuk kompatibilitas.
+     */
+    public static function getHistoricalUsdRate(?int $year = null, $quarter = null, ?string $period = null): float
+    {
+        return self::getHistoricalUsdClosingRate($year, $quarter, $period);
+    }
+
+    /**
+     * Dapatkan Kurs Penutupan (Closing Rate) USD ke IDR (untuk Neraca / Balance Sheet).
+     */
+    public static function getHistoricalUsdClosingRate(?int $year = null, $quarter = null, ?string $period = null): float
+    {
+        $rates = CurrencyExchangeService::getQuarterRates((int)($year ?: 2026), $quarter, $period);
+        return (float)$rates['closing'];
+    }
+
+    /**
+     * Dapatkan Kurs Rata-Rata (Average Rate) USD ke IDR (untuk Laba Rugi / Income Statement & Arus Kas / Cash Flow).
+     */
+    public static function getHistoricalUsdAvgRate(?int $year = null, $quarter = null, ?string $period = null): float
+    {
+        $rates = CurrencyExchangeService::getQuarterRates((int)($year ?: 2026), $quarter, $period);
+        return (float)$rates['avg'];
+    }
+
+    /**
      * Konversi seluruh atribut keuangan objek record ke satuan MILIAR IDR.
      */
     public static function convertRecord(object $record, ?callable $getUsdRate = null, ?float $expectedCapOrEquity = null): object
@@ -167,6 +194,8 @@ class FinancialScalingService
         $curr = $fClone->currency ?? 'IDR';
         $unit = $fClone->unit ?? null;
         $year = $fClone->year ?? null;
+        $quarter = $fClone->quarter ?? null;
+        $period = $fClone->period ?? null;
         $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
 
         $anchorVal = abs((float)($fClone->total_assets ?: ($fClone->total_equity ?: ($fClone->revenue ?: 0))));
@@ -187,6 +216,27 @@ class FinancialScalingService
             'capex', 'free_cash_flow'
         ];
 
+        $qRates = CurrencyExchangeService::getQuarterRates((int)$year, $quarter, $period);
+        $resolvedUsdClosingRate = $qRates['closing'];
+        $resolvedUsdAvgRate = $qRates['avg'];
+
+        if ($getUsdRate !== null) {
+            $userRate = $getUsdRate($year, $quarter, $period);
+            if ($userRate !== null && $userRate > 0) {
+                $resolvedUsdClosingRate = (float)$userRate;
+                $resolvedUsdAvgRate = (float)$userRate;
+            }
+        } elseif (isset($fClone->exchange_rate) && (float)$fClone->exchange_rate > 0) {
+            $resolvedUsdClosingRate = (float)$fClone->exchange_rate;
+            $resolvedUsdAvgRate = (float)$fClone->exchange_rate;
+        }
+
+        $balanceSheetFields = [
+            'total_assets', 'cash_and_equivalents', 'inventory', 'accounts_receivable', 'receivables',
+            'current_assets', 'non_current_assets', 'total_liabilities', 'short_term_liabilities',
+            'long_term_liabilities', 'interest_bearing_debt', 'total_equity'
+        ];
+
         foreach ($fieldsToConvert as $fld) {
             if (isset($fClone->$fld) && $fClone->$fld !== null) {
                 $f = (float)$fClone->$fld;
@@ -196,17 +246,10 @@ class FinancialScalingService
                 }
 
                 if ($isUsd) {
-                    $defaultRate = 16000.0;
-                    if ($getUsdRate !== null) {
-                        $rate = $getUsdRate($year);
-                    } elseif (isset($fClone->exchange_rate) && (float)$fClone->exchange_rate > 0) {
-                        $rate = (float)$fClone->exchange_rate;
-                    } else {
-                        $rate = $defaultRate;
-                    }
-
+                    // Neraca -> kurs penutupan (closing), Laba Rugi & Arus Kas -> kurs rata-rata (avg)
+                    $rateToUse = in_array($fld, $balanceSheetFields, true) ? $resolvedUsdClosingRate : $resolvedUsdAvgRate;
                     $usdFull = ($rowScale > 0) ? ($f / $rowScale) : $f;
-                    $fClone->$fld = round(($usdFull * $rate) / 1e9, 2);
+                    $fClone->$fld = round(($usdFull * $rateToUse) / 1e9, 2);
                 } else {
                     $valInBillion = ($rowScale > 0) ? ($f / $rowScale) : $f;
 
@@ -225,6 +268,17 @@ class FinancialScalingService
                     $fClone->$fld = round($valInBillion, 2);
                 }
             }
+        }
+
+        // Konversi per-share metrics (EPS & BVPS) jika mata uang asing (USD)
+        if ($isUsd) {
+            if (isset($fClone->eps) && $fClone->eps !== null && is_numeric($fClone->eps)) {
+                $fClone->eps = round((float)$fClone->eps * $resolvedUsdAvgRate, 4);
+            }
+            if (isset($fClone->bvps) && $fClone->bvps !== null && is_numeric($fClone->bvps)) {
+                $fClone->bvps = round((float)$fClone->bvps * $resolvedUsdClosingRate, 4);
+            }
+            $fClone->is_usd_converted = true;
         }
 
         // Tandai bahwa record ini sudah dinormalisasi ke standar Miliar IDR

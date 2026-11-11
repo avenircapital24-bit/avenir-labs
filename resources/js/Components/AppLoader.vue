@@ -203,7 +203,7 @@ const emit = defineEmits(['retry']);
 }
 
 .pct-text {
-  font-family: monospace;
+  font-family: system-ui;
   font-weight: 700;
   color: #46C46E;
 }

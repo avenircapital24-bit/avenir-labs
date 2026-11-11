@@ -246,7 +246,7 @@ const formattedDate = computed(() => {
 }
 
 .ticker {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 13px;
   font-weight: 700;
   color: #fff;
@@ -262,7 +262,7 @@ const formattedDate = computed(() => {
 }
 
 .rcard-title {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-weight: 600;
   color: #fff;
   line-height: 1.4;
@@ -295,7 +295,7 @@ const formattedDate = computed(() => {
 }
 
 .meta-val {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 13px;
   font-weight: 600;
   color: #fff;

@@ -6,6 +6,7 @@ const subTab = ref('income'); // 'income' | 'balance' | 'cashflow'
 const periodType = ref('Annual'); // 'Annual' | 'Quarterly'
 const mode = ref('currency'); // 'currency' | 'percent'
 const viewMode = ref('table'); // 'table' | 'chart'
+const selectedCurrency = ref(null); // 'USD' | 'IDR'
 const loading = ref(false);
 const rawData = ref(null);
 const currentTicker = ref('—');
@@ -59,17 +60,26 @@ const isBanking = computed(() => {
 });
 
 // Fetch financial statement data
-async function loadFinancialData(ticker) {
+async function loadFinancialData(ticker, currencyOverride = null) {
   if (!ticker) return;
   currentTicker.value = ticker.toUpperCase();
   loading.value = true;
 
+  if (currencyOverride) {
+    selectedCurrency.value = currencyOverride;
+  }
+
+  const currParam = selectedCurrency.value ? `?currency=${selectedCurrency.value}` : '';
+
   try {
-    const res = await fetch(`/api/emiten/${currentTicker.value}/financials`);
+    const res = await fetch(`/api/emiten/${currentTicker.value}/financials${currParam}`);
     if (res.ok) {
       const json = await res.json();
       if (json && (json.annual?.length || json.quarterly?.length)) {
         rawData.value = json;
+        if (!selectedCurrency.value || !currencyOverride) {
+          selectedCurrency.value = json.currency || 'IDR';
+        }
         loading.value = false;
         renderChartIfNeeded();
         return;
@@ -91,6 +101,12 @@ async function loadFinancialData(ticker) {
   }
   loading.value = false;
   renderChartIfNeeded();
+}
+
+function switchCurrency(targetCurr) {
+  if (selectedCurrency.value === targetCurr) return;
+  selectedCurrency.value = targetCurr;
+  loadFinancialData(currentTicker.value, targetCurr);
 }
 
 function formatQrealFallback(qData) {
@@ -264,19 +280,21 @@ function fmtVal(val, isPercentMode = false, baseRev = null) {
   }
 
   const abs = Math.abs(num);
-  // Jika nilai >= 1000 Miliar (1 Triliun), format sebagai Triliun (T) dengan 2 digit desimal (misal 1,14 T)
-  if (abs >= 1000) {
+  const isUsd = (selectedCurrency.value === 'USD' || rawData.value?.currency === 'USD');
+  // Jika dalam IDR dan nilai >= 1000 Miliar, format sebagai Triliun (T). Untuk USD tetap gunakan Juta USD (M) sesuai standar Stockbit
+  if (!isUsd && abs >= 1000) {
     const inT = num / 1000;
     const absT = Math.abs(inT).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return inT < 0 ? `(${absT} T)` : `${absT} T`;
   }
 
-  // Format currency dalam Miliar (B) dengan desimal yang terjaga
+  // Format currency dalam Miliar (B) untuk IDR atau Juta USD (M) untuk USD
   const absFormatted = abs.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const suffix = isUsd ? 'M' : 'B';
   if (num < 0) {
-    return `(${absFormatted} B)`;
+    return `(${absFormatted} ${suffix})`;
   }
-  return `${absFormatted} B`;
+  return `${absFormatted} ${suffix}`;
 }
 
 // Chart rendering using Chart.js
@@ -404,7 +422,7 @@ function renderChartIfNeeded() {
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { labels: { color: '#9aa0a6', font: { family: 'ui-monospace, monospace', size: 11 } } },
+          legend: { labels: { color: '#9aa0a6', font: { family: 'ui-system-ui, system-ui', size: 11 } } },
           tooltip: {
             backgroundColor: '#181e29',
             borderColor: '#2e3646',
@@ -446,7 +464,10 @@ onMounted(() => {
   // Global window handler for tab switching engine
   window.renderFs = function() {
     const activeTk = document.getElementById('tlTicker')?.innerText || (typeof window !== 'undefined' ? window.active : null) || '—';
-    if (activeTk && activeTk !== '—') loadFinancialData(activeTk);
+    if (activeTk && activeTk !== '—') {
+      if (activeTk !== currentTicker.value) selectedCurrency.value = null;
+      loadFinancialData(activeTk);
+    }
   };
 
   // Initial load
@@ -459,6 +480,7 @@ onMounted(() => {
     const observer = new MutationObserver(() => {
       const newTk = tickerEl.innerText.trim();
       if (newTk && newTk !== currentTicker.value) {
+        selectedCurrency.value = null;
         loadFinancialData(newTk);
       }
     });
@@ -497,8 +519,14 @@ onMounted(() => {
             <option value="Quarterly">Quarterly</option>
           </select>
 
+          <!-- Currency Toggle: USD | IDR (Stockbit Style) -->
+          <div class="fs-toggle-grp" title="Pilih Mata Uang (USD / IDR)">
+            <button class="fs-btn" :class="{ active: (selectedCurrency === 'USD' || (!selectedCurrency && rawData?.currency === 'USD')) }" @click="switchCurrency('USD')">USD</button>
+            <button class="fs-btn" :class="{ active: (selectedCurrency === 'IDR' || (!selectedCurrency && rawData?.currency === 'IDR')) }" @click="switchCurrency('IDR')">IDR</button>
+          </div>
+
           <div class="fs-toggle-grp">
-            <button class="fs-btn" :class="{ active: mode === 'currency' }" @click="mode = 'currency'" title="Nominal IDR Miliar">$</button>
+            <button class="fs-btn" :class="{ active: mode === 'currency' }" @click="mode = 'currency'" :title="rawData?.currency === 'USD' ? 'Nominal Juta USD' : 'Nominal IDR Miliar'">$</button>
             <button class="fs-btn" :class="{ active: mode === 'percent' }" @click="mode = 'percent'" title="Persentase YoY / Margin">%</button>
           </div>
 
@@ -515,7 +543,7 @@ onMounted(() => {
       <div class="chd" style="margin-bottom:14px">
         <div class="chd-left">
           <div class="t">Laporan Keuangan {{ currentTicker }}</div>
-          <div class="h">{{ subTab.toUpperCase() }} &middot; {{ periodType }} &middot; {{ mode === 'currency' ? 'Miliar IDR' : 'Persentase' }}</div>
+          <div class="h">{{ subTab.toUpperCase() }} &middot; {{ periodType }} &middot; {{ mode === 'currency' ? (rawData?.unit || (rawData?.currency === 'USD' ? 'Juta USD' : 'Miliar IDR')) : 'Persentase' }}</div>
         </div>
         <div class="chd-scroll-arrows" v-if="viewMode === 'table'">
           <button @click="scrollFsTable('left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
@@ -539,7 +567,7 @@ onMounted(() => {
           <table class="fs-table">
             <thead>
               <tr>
-                <th class="col-item">Komponen (Miliar IDR)</th>
+                <th class="col-item">Komponen ({{ rawData?.unit || (rawData?.currency === 'USD' ? 'Juta USD' : 'Miliar IDR') }})</th>
                 <th v-for="c in columns" :key="c.id || c.year + c.period" class="col-val">
                   {{ periodType === 'Annual' ? `12M ${c.year}` : `${c.period || 'Q'} ${c.year}` }}
                 </th>
@@ -1139,7 +1167,7 @@ onMounted(() => {
   border-collapse: collapse;
   font-size: 12.5px;
   color: #e8eaed;
-  font-family: var(--mono, monospace);
+  font-family: var(--mono, system-ui);
 }
 .fs-table th, .fs-table td {
   padding: 9px 12px;

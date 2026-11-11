@@ -175,8 +175,24 @@ class DeskBriefController extends Controller
     public function emitenFinancials(string $symbol)
     {
         $symbol = strtoupper(trim($symbol));
+        $requestedCurrency = strtoupper(trim((string)request()->query('currency', '')));
 
-        $cachedData = Cache::remember("emiten_financials_{$symbol}", 3600, function () use ($symbol) {
+        // Tentukan mata uang pelaporan asli emiten (USD vs IDR)
+        $hasUsdRecord = DB::table('emiten_financials')
+            ->where('kode', $symbol)
+            ->where(function ($q) {
+                $q->where('currency', 'USD')
+                  ->orWhere('currency', 'LIKE', '%USD%')
+                  ->orWhere('currency', 'LIKE', '%dollar%');
+            })
+            ->exists();
+
+        $primaryReportingCurrency = ($hasUsdRecord || $symbol === 'AADI') ? 'USD' : 'IDR';
+        $targetCurrency = in_array($requestedCurrency, ['USD', 'IDR']) ? $requestedCurrency : $primaryReportingCurrency;
+
+        $cacheKey = "emiten_financials_{$symbol}_{$targetCurrency}";
+
+        $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol, $primaryReportingCurrency, $targetCurrency) {
             $annualRaw = DB::table('emiten_financials')
                 ->where('kode', $symbol)
                 ->where('period_type', 'Annual')
@@ -194,33 +210,53 @@ class DeskBriefController extends Controller
                 ->where('code', $symbol)
                 ->first();
 
-            $getUsdRate = function ($year) {
-                $y = (int)$year;
-                if ($y >= 2025) return 16000.0;
-                if ($y === 2024) return 15800.0;
-                if ($y === 2023) return 15400.0;
-                if ($y === 2022) return 15000.0;
-                if ($y === 2021) return 14300.0;
-                return 16000.0;
-            };
+            $isOriginallyUsd = ($primaryReportingCurrency === 'USD');
 
-            $convertRecord = function ($r) use ($getUsdRate) {
-                $curr = strtolower((string)($r->currency ?? 'IDR'));
-                $isUsd = str_contains($curr, 'usd') || str_contains($curr, 'dollar');
-                $rate = $getUsdRate($r->year ?? 2026);
-                $fields = [
-                    'revenue', 'interest_income', 'sharia_income', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
-                    'net_profit', 'net_profit_parent', 'selling_expenses', 'general_admin_expenses',
-                    'interest_expense', 'sharia_expense', 'depreciation', 'total_assets', 'cash_and_equivalents',
-                    'receivables', 'inventory', 'current_assets', 'non_current_assets',
-                    'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
-                    'interest_bearing_debt', 'total_equity', 'operating_cash_flow',
-                    'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow'
-                ];
+            $balanceSheetFields = [
+                'total_assets', 'cash_and_equivalents', 'receivables', 'inventory',
+                'current_assets', 'non_current_assets', 'total_liabilities',
+                'short_term_liabilities', 'long_term_liabilities', 'interest_bearing_debt',
+                'total_equity'
+            ];
+
+            $incomeStatementFields = [
+                'revenue', 'interest_income', 'sharia_income', 'gross_profit', 'operating_profit',
+                'ebitda', 'profit_before_tax', 'net_profit', 'net_profit_parent',
+                'selling_expenses', 'general_admin_expenses', 'interest_expense', 'sharia_expense',
+                'depreciation', 'other_operating_income', 'other_operating_expenses',
+                'finance_income', 'finance_cost'
+            ];
+
+            $cashFlowFields = [
+                'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow',
+                'capex', 'free_cash_flow'
+            ];
+
+            $convertRecord = function ($r) use ($stock, $isOriginallyUsd, $targetCurrency, $balanceSheetFields, $incomeStatementFields, $cashFlowFields) {
+                $curr = strtoupper((string)($r->currency ?? 'IDR'));
+                $isRecordStoredUsd = str_contains($curr, 'USD') || str_contains($curr, 'DOLLAR');
+
+                $year = (int)($r->year ?? 2026);
+                $quarter = $r->quarter ?? 'Q4';
+                $period = $r->period ?? '';
+
+                // Ambil kurs kuartal: Closing rate untuk Neraca, Average rate untuk Laba Rugi & Arus Kas (PSAK 10 / IAS 21)
+                $rates = \App\Services\CurrencyExchangeService::getQuarterRates($year, $quarter, $period);
+                $closingRate = $rates['closing'] ?: 16000.0;
+                $avgRate = $rates['avg'] ?: $closingRate;
 
                 $copy = clone $r;
-                $copy->original_currency = $r->currency;
-                $copy->currency = 'IDR';
+                $copy->original_currency = $isOriginallyUsd ? 'USD' : ($isRecordStoredUsd ? 'USD' : 'IDR');
+                $copy->currency = $targetCurrency;
+
+                // Pre-populate operating_profit if missing but gross_profit and opex exist
+                if (!isset($copy->operating_profit) || $copy->operating_profit === null) {
+                    if (isset($copy->gross_profit) && $copy->gross_profit !== null && (isset($copy->selling_expenses) || isset($copy->general_admin_expenses))) {
+                        $sExp = isset($copy->selling_expenses) ? abs((float)$copy->selling_expenses) : 0;
+                        $gaExp = isset($copy->general_admin_expenses) ? abs((float)$copy->general_admin_expenses) : 0;
+                        $copy->operating_profit = (float)$copy->gross_profit - $sExp - $gaExp;
+                    }
+                }
 
                 // Ensure EBITDA is populated if missing/null by falling back to Op Profit + Depreciation
                 $ebitdaValStored = isset($copy->ebitda) ? (float)$copy->ebitda : null;
@@ -243,42 +279,120 @@ class DeskBriefController extends Controller
                     $copy->ebitda = $niVal ?? 0;
                 }
 
-                foreach ($fields as $f) {
+                // Pre-map finance_income/finance_cost to interest_income/interest_expense before scaling
+                if (!isset($copy->interest_income) || $copy->interest_income === null) {
+                    if (isset($copy->finance_income) && $copy->finance_income !== null) {
+                        $copy->interest_income = $copy->finance_income;
+                    }
+                }
+                if (!isset($copy->interest_expense) || $copy->interest_expense === null) {
+                    if (isset($copy->finance_cost) && $copy->finance_cost !== null) {
+                        $copy->interest_expense = $copy->finance_cost;
+                    }
+                }
+
+                $allNumericFields = array_merge($balanceSheetFields, $incomeStatementFields, $cashFlowFields);
+
+                foreach ($allNumericFields as $f) {
                     if (isset($copy->$f) && $copy->$f !== null) {
                         $val = (float)$copy->$f;
-                        if ($isUsd) {
-                            $usdFull = $val;
-                            if (abs($val) < 1e5 && abs($val) > 50) {
-                                $usdFull = $val * 1e6;
-                            } elseif (abs($val) < 1e8 && abs($val) >= 1e5) {
-                                $usdFull = $val * 1e3;
-                            }
-                            $copy->$f = round(($usdFull * $rate) / 1e9, 2);
-                        } else {
-                            $abs = abs($val);
-                            if ($abs >= 1e8) {
-                                $copy->$f = round($val / 1e9, 2);
-                            } elseif ($abs >= 1e4) {
-                                $copy->$f = round($val / 1e3, 2);
+                        $isBs = in_array($f, $balanceSheetFields);
+                        $rateToUse = $isBs ? $closingRate : $avgRate;
+
+                        if ($isRecordStoredUsd) {
+                            // Record tersimpan dalam mata uang USD mentah
+                            if ($targetCurrency === 'USD') {
+                                // Tampilkan dalam Juta USD (skala 1e6)
+                                $copy->$f = round($val / 1e6, 2);
                             } else {
-                                $copy->$f = round($val, 2);
+                                // Konversi ke IDR: kalikan kurs penutupan (Neraca) atau rata-rata (Laba Rugi/Arus Kas) dalam Miliar IDR (1e9)
+                                $copy->$f = round(($val * $rateToUse) / 1e9, 2);
+                            }
+                        } elseif ($isOriginallyUsd) {
+                            // Emiten aslinya USD tetapi data historis di DB sempat tersimpan dalam IDR (legacy uploader mengalikan 16.000)
+                            $legacyRate = 16000.0;
+                            if ($targetCurrency === 'USD') {
+                                // Kembalikan ke angka murni USD dalam Juta USD
+                                $copy->$f = round(($val / $legacyRate) / 1e6, 2);
+                            } else {
+                                // Tampilkan dalam Miliar IDR
+                                $copy->$f = round($val / 1e9, 2);
+                            }
+                        } else {
+                            // Emiten normal IDR (misal BBCA, TLKM)
+                            if ($targetCurrency === 'USD') {
+                                // Konversi dari IDR ke Juta USD
+                                $valFull = (abs($val) < 1e8 && abs($val) > 1e4) ? ($val * 1e6) : $val;
+                                $copy->$f = round(($valFull / $rateToUse) / 1e6, 2);
+                            } else {
+                                // Tampilkan dalam Miliar IDR
+                                $abs = abs($val);
+                                if ($abs >= 1e8) {
+                                    $copy->$f = round($val / 1e9, 2);
+                                } elseif ($abs >= 1e4) {
+                                    $copy->$f = round($val / 1e3, 2);
+                                } else {
+                                    $copy->$f = round($val, 2);
+                                }
                             }
                         }
                     }
                 }
 
-                if (isset($copy->eps) && $copy->eps !== null) {
-                    $copy->eps = round((float)$copy->eps * ($isUsd ? $rate : 1.0), 2);
-                }
-                if (isset($copy->bvps) && $copy->bvps !== null) {
-                    $copy->bvps = round((float)$copy->bvps * ($isUsd ? $rate : 1.0), 2);
+                // EPS & BVPS Scaling
+                if ($targetCurrency === 'USD') {
+                    $copy->unit = 'Juta USD';
+                    if (isset($copy->eps) && $copy->eps !== null) {
+                        $epsVal = (float)$copy->eps;
+                        // Jika tersimpan dalam IDR, bagi kurs rata-rata
+                        if (!$isRecordStoredUsd) {
+                            $divRate = $isOriginallyUsd ? 16000.0 : $avgRate;
+                            $copy->eps = round($epsVal / $divRate, 4);
+                        } else {
+                            $copy->eps = round($epsVal, 4);
+                        }
+                    }
+                    if (isset($copy->bvps) && $copy->bvps !== null) {
+                        $bvpsVal = (float)$copy->bvps;
+                        // Jika tersimpan dalam IDR, bagi kurs penutupan
+                        if (!$isRecordStoredUsd) {
+                            $divRate = $isOriginallyUsd ? 16000.0 : $closingRate;
+                            $copy->bvps = round($bvpsVal / $divRate, 4);
+                        } else {
+                            $copy->bvps = round($bvpsVal, 4);
+                        }
+                    }
+                } else {
+                    $copy->unit = 'Miliar IDR';
+                    if (isset($copy->eps) && $copy->eps !== null) {
+                        $epsVal = (float)$copy->eps;
+                        // Jika tersimpan dalam USD, kalikan kurs rata-rata
+                        if ($isRecordStoredUsd) {
+                            $copy->eps = round($epsVal * $avgRate, 2);
+                        } else {
+                            $copy->eps = round($epsVal, 2);
+                        }
+                    }
+                    if (isset($copy->bvps) && $copy->bvps !== null) {
+                        $bvpsVal = (float)$copy->bvps;
+                        // Jika tersimpan dalam USD, kalikan kurs penutupan
+                        if ($isRecordStoredUsd) {
+                            $copy->bvps = round($bvpsVal * $closingRate, 2);
+                        } else {
+                            $copy->bvps = round($bvpsVal, 2);
+                        }
+                    }
                 }
 
                 // Banking & breakdown adjustments
-                if (isset($copy->interest_expense) && (float)$copy->interest_expense > 0) {
-                    if (!isset($copy->interest_income) || $copy->interest_income === null) {
-                        $copy->interest_income = $copy->revenue;
-                    }
+                $isBank = false;
+                if (isset($stock)) {
+                    $sec = strtolower((string)($stock->sector ?? ''));
+                    $sub = strtolower((string)($stock->sub_industry ?? ''));
+                    $isBank = str_contains($sec, 'bank') || str_contains($sub, 'bank') || str_contains($sec, 'financ');
+                }
+                if ($isBank && (!isset($copy->interest_income) || $copy->interest_income === null)) {
+                    $copy->interest_income = $copy->revenue;
                 }
 
                 return $copy;
@@ -333,66 +447,157 @@ class DeskBriefController extends Controller
             $flowFields = [
                 'revenue', 'interest_income', 'sharia_income', 'gross_profit', 'interest_expense', 'sharia_expense',
                 'selling_expenses', 'general_admin_expenses', 'operating_profit', 'ebitda', 'profit_before_tax',
-                'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
+                'net_profit', 'net_profit_parent', 'depreciation', 'other_operating_income', 'other_operating_expenses',
+                'finance_income', 'finance_cost', 'operating_cash_flow', 'investing_cash_flow',
                 'financing_cash_flow', 'capex', 'free_cash_flow'
             ];
 
+            // Jika emiten aslinya dilaporkan dalam USD (misal AADI), hitung kuartal diskrit (standalone)
+            // dalam mata uang USD mentah terlebih dahulu, kemudian konversikan ke IDR dengan kurs rata-rata (rate_avg) kuartal masing-masing.
+            // Hal ini mencegah kesalahan distorsi akumulatif (misal 9M dikonversi dengan kurs Q3 lalu dikurangi 6M kurs lama).
             $standaloneApiMap = [];
-            foreach ($qMapByYear as $year => $qDict) {
-                $annRec = $annMapByYear[$year] ?? null;
 
-                foreach ($flowFields as $fld) {
-                    $v1Raw = isset($qDict[1]->$fld) && $qDict[1]->$fld !== null ? (float)$qDict[1]->$fld : null;
-                    $v2Raw = isset($qDict[2]->$fld) && $qDict[2]->$fld !== null ? (float)$qDict[2]->$fld : null;
-                    $v3Raw = isset($qDict[3]->$fld) && $qDict[3]->$fld !== null ? (float)$qDict[3]->$fld : null;
-                    $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
-                    $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
+            if ($isOriginallyUsd) {
+                // Ekstraksi nilai pure USD mentah (dalam Juta USD)
+                $usdRawByYear = [];
+                foreach ($quarterlyRaw as $qRec) {
+                    $y = (int)$qRec->year;
+                    $qNum = $getQuarterNum($qRec);
+                    $isRecUsd = strtoupper((string)($qRec->currency ?? '')) === 'USD';
 
-                    $s1 = $v1Raw;
-                    if ($s1 !== null) {
-                        $standaloneApiMap[$year][1][$fld] = round($s1, 2);
+                    $derivedOp = $qRec->operating_profit;
+                    if ($derivedOp === null && isset($qRec->gross_profit) && (isset($qRec->selling_expenses) || isset($qRec->general_admin_expenses))) {
+                        $sExp = isset($qRec->selling_expenses) ? abs((float)$qRec->selling_expenses) : 0;
+                        $gaExp = isset($qRec->general_admin_expenses) ? abs((float)$qRec->general_admin_expenses) : 0;
+                        $derivedOp = (float)$qRec->gross_profit - $sExp - $gaExp;
                     }
 
-                    $s2 = null;
-                    if ($v2Raw !== null) {
-                        $s2 = ($s1 !== null) ? ($v2Raw - $s1) : $v2Raw;
-                        $standaloneApiMap[$year][2][$fld] = round($s2, 2);
+                    foreach ($flowFields as $fld) {
+                        $rawVal = ($fld === 'operating_profit' && $qRec->operating_profit === null) ? $derivedOp : ($qRec->$fld ?? null);
+                        if ($rawVal !== null) {
+                            $val = (float)$rawVal;
+                            $valUsd = $isRecUsd ? ($val / 1e6) : ($val / 16000.0 / 1e6);
+                            $usdRawByYear[$y][$qNum][$fld] = $valUsd;
+                        }
                     }
+                }
 
-                    $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
-                    $hasCum12 = ($s1 !== null || $s2 !== null);
+                // Hitung kuartal diskrit dalam USD
+                $discreteUsdMap = [];
+                foreach ($usdRawByYear as $year => $qDict) {
+                    foreach ($flowFields as $fld) {
+                        $v1 = $qDict[1][$fld] ?? null;
+                        $v2 = $qDict[2][$fld] ?? null;
+                        $v3 = $qDict[3][$fld] ?? null;
+                        $v4 = $qDict[4][$fld] ?? null;
 
-                    $s3 = null;
-                    if ($v3Raw !== null) {
-                        if ($hasCum12) {
-                            if ($v3Raw > $cum12 && $cum12 > 0) {
-                                $s3 = $v3Raw - $cum12;
+                        $s1 = $v1;
+                        $discreteUsdMap[$year][1][$fld] = $s1;
+
+                        $s2 = null;
+                        if ($v2 !== null) {
+                            $s2 = ($s1 !== null) ? ($v2 - $s1) : $v2;
+                            $discreteUsdMap[$year][2][$fld] = $s2;
+                        }
+
+                        $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
+                        $hasCum12 = ($s1 !== null || $s2 !== null);
+
+                        $s3 = null;
+                        if ($v3 !== null) {
+                            if ($hasCum12 && $v3 > $cum12 && $cum12 > 0) {
+                                $s3 = $v3 - $cum12;
+                            } else {
+                                $s3 = $v3;
+                            }
+                            $discreteUsdMap[$year][3][$fld] = $s3;
+                        }
+
+                        $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
+                        $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
+
+                        $s4 = null;
+                        if ($v4 !== null) {
+                            $s4 = $hasCum123 ? ($v4 - $cum123) : $v4;
+                            $discreteUsdMap[$year][4][$fld] = $s4;
+                        }
+                    }
+                }
+
+                // Petakan ke standaloneApiMap sesuai targetCurrency
+                foreach ($discreteUsdMap as $year => $qDict) {
+                    foreach ($qDict as $qNum => $fieldVals) {
+                        $rates = \App\Services\CurrencyExchangeService::getQuarterRates($year, $qNum);
+                        $rateAvg = $rates['avg'] ?: 16000.0;
+
+                        foreach ($fieldVals as $fld => $valUsd) {
+                            if ($valUsd === null) continue;
+                            if ($targetCurrency === 'USD') {
+                                $standaloneApiMap[$year][$qNum][$fld] = round($valUsd, 2);
+                            } else {
+                                // Konversi ke Miliar IDR menggunakan kurs rata-rata kuartal tersebut (PSAK 10 / IAS 21)
+                                $standaloneApiMap[$year][$qNum][$fld] = round(($valUsd * $rateAvg) / 1000.0, 2);
+                            }
+                        }
+                    }
+                }
+            } else {
+                foreach ($qMapByYear as $year => $qDict) {
+                    $annRec = $annMapByYear[$year] ?? null;
+
+                    foreach ($flowFields as $fld) {
+                        $v1Raw = isset($qDict[1]->$fld) && $qDict[1]->$fld !== null ? (float)$qDict[1]->$fld : null;
+                        $v2Raw = isset($qDict[2]->$fld) && $qDict[2]->$fld !== null ? (float)$qDict[2]->$fld : null;
+                        $v3Raw = isset($qDict[3]->$fld) && $qDict[3]->$fld !== null ? (float)$qDict[3]->$fld : null;
+                        $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
+                        $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
+
+                        $s1 = $v1Raw;
+                        if ($s1 !== null) {
+                            $standaloneApiMap[$year][1][$fld] = round($s1, 2);
+                        }
+
+                        $s2 = null;
+                        if ($v2Raw !== null) {
+                            $s2 = ($s1 !== null) ? ($v2Raw - $s1) : $v2Raw;
+                            $standaloneApiMap[$year][2][$fld] = round($s2, 2);
+                        }
+
+                        $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
+                        $hasCum12 = ($s1 !== null || $s2 !== null);
+
+                        $s3 = null;
+                        if ($v3Raw !== null) {
+                            if ($hasCum12) {
+                                if ($v3Raw > $cum12 && $cum12 > 0) {
+                                    $s3 = $v3Raw - $cum12;
+                                } else {
+                                    $s3 = $v3Raw;
+                                }
                             } else {
                                 $s3 = $v3Raw;
                             }
-                        } else {
-                            $s3 = $v3Raw;
+                            $standaloneApiMap[$year][3][$fld] = round($s3, 2);
                         }
-                        $standaloneApiMap[$year][3][$fld] = round($s3, 2);
-                    }
 
-                    $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
-                    $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
+                        $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
+                        $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
 
-                    $fullYearTotal = $v4Raw ?? $annVal;
-                    $s4 = null;
-                    if ($fullYearTotal !== null) {
-                        if ($hasCum123) {
-                            $s4 = $fullYearTotal - $cum123;
-                        } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {
-                            $s4 = $fullYearTotal - $v3Raw;
-                        } else {
-                            $s4 = $fullYearTotal;
+                        $fullYearTotal = $v4Raw ?? $annVal;
+                        $s4 = null;
+                        if ($fullYearTotal !== null) {
+                            if ($hasCum123) {
+                                $s4 = $fullYearTotal - $cum123;
+                            } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {
+                                $s4 = $fullYearTotal - $v3Raw;
+                            } else {
+                                $s4 = $fullYearTotal;
+                            }
+                            $standaloneApiMap[$year][4][$fld] = round($s4, 2);
+                        } elseif ($v4Raw !== null) {
+                            $s4 = $v4Raw;
+                            $standaloneApiMap[$year][4][$fld] = round($s4, 2);
                         }
-                        $standaloneApiMap[$year][4][$fld] = round($s4, 2);
-                    } elseif ($v4Raw !== null) {
-                        $s4 = $v4Raw;
-                        $standaloneApiMap[$year][4][$fld] = round($s4, 2);
                     }
                 }
             }
@@ -496,6 +701,9 @@ class DeskBriefController extends Controller
                 'name' => $stock->name ?? $symbol,
                 'sector' => $stock->sector ?? 'N/A',
                 'sub_industry' => $stock->sub_industry ?? 'N/A',
+                'reporting_currency' => $primaryReportingCurrency,
+                'currency' => $targetCurrency,
+                'unit' => $targetCurrency === 'USD' ? 'Juta USD' : 'Miliar IDR',
                 'annual' => $finalAnnual,
                 'quarterly' => $finalQuarterly,
             ];
@@ -508,7 +716,7 @@ class DeskBriefController extends Controller
                 !is_array($cachedData['quarterly'])
             )
         ) {
-            Cache::forget("emiten_financials_{$symbol}");
+            Cache::forget($cacheKey);
             return $this->emitenFinancials($symbol);
         }
 

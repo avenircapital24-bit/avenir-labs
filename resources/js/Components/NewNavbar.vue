@@ -117,7 +117,7 @@ const requestAuth = (tab = 'login') => {
 </template>
 
 <style scoped>
-.new-site-header { --emerald:#008f5a; --ink:#111713; --paper:#fff; position:relative; z-index:20; border-bottom:1px solid var(--ink); background:var(--paper); color:var(--ink); font-family:'Roboto',Arial,sans-serif; }
+.new-site-header { --emerald:#008f5a; --ink:#111713; --paper:#fff; position:relative; z-index:20; border-bottom:1px solid var(--ink); background:var(--paper); color:var(--ink); font-family:system-ui; }
 .new-shell { width:min(100% - 48px,1440px); margin-inline:auto; }
 .new-masthead { min-height:72px; display:grid; grid-template-columns:240px minmax(0,1fr) auto; align-items:center; gap:32px; }
 .new-wordmark { display:inline-flex; width:fit-content; text-decoration:none; }

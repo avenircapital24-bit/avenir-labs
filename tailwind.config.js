@@ -54,8 +54,8 @@ export default {
                 },
             },
             fontFamily: {
-                sans: ['Arimo', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
-                mono: ['IBM Plex Mono', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+                sans: ['Inter', 'sans-serif'],
+                mono: ['Inter', 'sans-serif'],
             },
         },
     },

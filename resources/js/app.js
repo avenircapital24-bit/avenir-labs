@@ -18,19 +18,35 @@ const hasWindowsDisplayScaling = isWindows && window.devicePixelRatio > 1.1;
 document.documentElement.classList.toggle('windows-dpi-scaled', hasWindowsDisplayScaling);
 
 // Auto reload page if dynamic Vite chunk fails to load after deployment
+window.addEventListener('vite:preloadError', (event) => {
+    console.warn('Vite preload error detected, reloading page to get fresh assets...');
+    window.location.reload();
+});
+
 window.addEventListener('error', (e) => {
-    if (e.message && (
-        e.message.includes('Failed to fetch dynamically imported module') ||
-        e.message.includes('Importing a module script failed') ||
-        e.message.includes('Loading chunk')
-    )) {
+    const msg = (e && e.message) ? e.message.toLowerCase() : '';
+    if (
+        msg.includes('dynamically imported module') ||
+        msg.includes('failed to fetch dynamically imported module') ||
+        msg.includes('error loading dynamically imported module') ||
+        msg.includes('importing a module script failed') ||
+        msg.includes('loading chunk')
+    ) {
         console.warn('Chunk load error detected, reloading page to get fresh assets...');
         window.location.reload();
     }
 }, true);
 
+window.addEventListener('unhandledrejection', (e) => {
+    const reason = e?.reason?.message || String(e?.reason || '');
+    if (reason && /dynamically imported module/i.test(reason)) {
+        console.warn('Unhandled dynamic import rejection detected, reloading...');
+        window.location.reload();
+    }
+});
+
 router.on('exception', (event) => {
-    if (event.detail.error?.message?.includes('dynamically imported module')) {
+    if (event.detail.error?.message && /dynamically imported module/i.test(event.detail.error.message)) {
         window.location.reload();
     }
 });

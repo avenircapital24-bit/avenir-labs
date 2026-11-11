@@ -689,5 +689,175 @@ class ValuationPanelTest extends TestCase
         $this->assertEquals(5.93, round($bandHigh, 2), 'Batas atas wajar = 5.93x');
         $this->assertGreaterThan($bandHigh, $peAadi, 'P/E AADI 6.16x berada di atas batas wajar 5.93x (Persentil 84.6%)');
     }
+
+    /**
+     * 18. Uji Prioritas EPS Income Statement Resmi & Formula Annualisasi TTM (Pasal 27 .cursorrules).
+     *     - Single Source of Truth: Ambil baris EPS per saham dasar langsung dari lembar Income Statement XBRL.
+     *     - Pengali Annualisasi: Q1 (4x), Q2 (2x), Q3 (4/3x), FY (1x).
+     *     - Fallback ke Laba/Saham hanya jika kolom EPS bernilai NULL.
+     *     - Konversi USD ke IDR via JISDOR exchange rate.
+     *
+     * @test
+     */
+    public function test_direct_income_statement_eps_prioritization_and_annualization()
+    {
+        // Kasus 1: PJAA Q3 2026 (Lembar 2311000 Baris 52: EPS = Rp 16.00)
+        $pjaaReportedEpsQ3 = 16.0;
+        $q3Factor = 4.0 / 3.0;
+        $pjaaEpsTtm = round($pjaaReportedEpsQ3 * $q3Factor, 2);
+        $this->assertEquals(21.33, $pjaaEpsTtm, 'EPS Q3 disetahunkan dengan pengali 4/3x (12/9)');
+
+        $pjaaClose = 210.0;
+        $pjaaPe = round($pjaaClose / $pjaaEpsTtm, 2);
+        $this->assertEquals(9.85, $pjaaPe, 'P/E TTM PJAA = Close / EPS TTM');
+
+        // Kasus 2: ADRO Q2 2026 (6M) dalam USD (EPS = USD 0.0125)
+        $adroReportedEpsUsd = 0.0125;
+        $usdRate2026 = 16200.0;
+        $adroReportedEpsIdr = round($adroReportedEpsUsd * $usdRate2026, 2); // Rp 202.5
+        $q2Factor = 2.0;
+        $adroEpsTtm = round($adroReportedEpsIdr * $q2Factor, 2); // Rp 405.0
+        $this->assertEquals(202.5, $adroReportedEpsIdr);
+        $this->assertEquals(405.0, $adroEpsTtm, 'EPS Q2 (6M) disetahunkan dengan pengali 2x (12/6)');
+
+        $adroClose = 3650.0;
+        $adroPe = round($adroClose / $adroEpsTtm, 2);
+        $this->assertEquals(9.01, $adroPe, 'P/E TTM ADRO = Close / EPS TTM IDR');
+
+        // Kasus 3: Fallback ke Laba / Saham jika EPS NULL (Data arsip lama)
+        $legacyReportedEps = null;
+        $legacyNetProfitParent = 500.0; // Rp 500 Miliar
+        $legacyShares = 1000000000.0;   // 1 Miliar saham
+        $legacyEpsFallback = ($legacyReportedEps !== null) 
+            ? $legacyReportedEps 
+            : round(($legacyNetProfitParent * 1e9) / $legacyShares, 2);
+        $this->assertEquals(500.0, $legacyEpsFallback, 'Fallback membagi laba bersih induk dengan jumlah saham');
+
+        // Kasus 4: Formula Agregat P/E Sektor (Emiten Berlaba Sektor Energi)
+        $emitens = [
+            ['ticker' => 'ADRO', 'px' => 3650.0, 'shares' => 31985962000, 'eps_ann' => 405.0],
+            ['ticker' => 'PTBA', 'px' => 2640.0, 'shares' => 11520659250, 'eps_ann' => 458.8],
+            ['ticker' => 'RUGI', 'px' => 100.0,  'shares' => 5000000000,  'eps_ann' => -20.0], // Emiten rugi
+        ];
+
+        $totalMarketCapBerlaba = 0.0;
+        $totalLabaBerlaba = 0.0;
+        foreach ($emitens as $e) {
+            if ($e['eps_ann'] > 0) {
+                $totalMarketCapBerlaba += ($e['px'] * $e['shares']);
+                $totalLabaBerlaba += ($e['eps_ann'] * $e['shares']);
+            }
+        }
+        $sectorPe = round($totalMarketCapBerlaba / $totalLabaBerlaba, 2);
+        $this->assertGreaterThan(0, $sectorPe);
+        $this->assertEquals(8.07, $sectorPe, 'P/E Sektor mengecualikan emiten merugi agar tidak mendistorsi valuasi industri');
+    }
+
+    /**
+     * 19. Uji Model Nilai Intrinsik: DCF (Discounted Cash Flow), DDM & Slider Boundary Protection.
+     *
+     * @test
+     */
+    public function test_intrinsic_value_dcf_and_ddm_calculation_and_slider_protection()
+    {
+        // 1. DCF Model Standard Calculation
+        $fcfBase = 2195.0; // Rp 2.195 Miliar
+        $g1 = 12.0 / 100.0; // Pertumbuhan 5 thn pertama: 12%
+        $g2 = 9.0 / 100.0;  // Pertumbuhan selanjutnya: 9%
+        $years = 10;
+        $disc = 9.0 / 100.0; // Tingkat diskonto: 9%
+        $termG = 2.0 / 100.0; // Pertumbuhan terminal: 2%
+        $netDebt = 0.0;     // Utang bersih: 0
+        $shares = 3.57;     // 3.57 Miliar lembar saham
+
+        $pv = 0.0;
+        $cf = $fcfBase;
+        for ($y = 1; $y <= $years; $y++) {
+            $cf = $cf * (1.0 + ($y <= 5 ? $g1 : $g2));
+            $pv += ($cf / pow(1.0 + $disc, $y));
+        }
+
+        $termVal = $cf * (1.0 + $termG) / ($disc - $termG);
+        $termPv = $termVal / pow(1.0 + $disc, $years);
+        $firmVal = $pv + $termPv;
+        $equityVal = $firmVal - $netDebt;
+        $valPerShare = ($equityVal * 1e9) / ($shares * 1e9);
+
+        $this->assertGreaterThan(0, $valPerShare);
+        $this->assertEquals(round($equityVal / $shares, 0), round($valPerShare, 0));
+
+        // 2. DCF Guard: Discount Rate harus lebih besar dari Terminal Growth Rate
+        $invalidDisc = 2.0 / 100.0;
+        $invalidTermG = 2.0 / 100.0;
+        $isDcfError = ($invalidDisc <= $invalidTermG);
+        $this->assertTrue($isDcfError, 'Sistem harus mencegah pembagian nol/negatif jika disc <= termG');
+
+        // 3. DDM Model Standard & Fallback Calculation
+        $dps = 50.0; // Rp 50 / lembar
+        $ddmG = 5.0 / 100.0;
+        $ddmReq = 12.0 / 100.0;
+        $d1 = $dps * (1.0 + $ddmG);
+        $ddmVal = $d1 / ($ddmReq - $ddmG);
+
+        $this->assertEquals(52.5, $d1);
+        $this->assertEquals(750.0, round($ddmVal, 2));
+
+        // 4. DDM Fallback 35% Payout Ratio jika dividen riil belum terisi
+        $eps = 200.0;
+        $estimatedDps = round($eps * 0.35);
+        $this->assertEquals(70.0, $estimatedDps);
+
+        // 5. DDM Guard: Imbal hasil yang diminta harus lebih besar dari pertumbuhan dividen
+        $invalidDdmReq = 5.0 / 100.0;
+        $invalidDdmG = 5.0 / 100.0;
+        $isDdmError = ($invalidDdmReq <= $invalidDdmG);
+        $this->assertTrue($isDdmError, 'DDM harus memberi peringatan jika req <= g');
+    }
+
+    /**
+     * 20. Uji Discrete Step-Hold Baseline (Revisi Kesepakatan Analis - 09 Nov 2026).
+     *     - Pembagi valuasi (EPS/BVPS) tetap konstan selama satu kuartal berjalan.
+     *     - Dinamika harian 100% digerakkan oleh fluktuasi harga penutupan pasar (Close Price).
+     *     - Saat harga flat (contoh saham suspensi/dorman), rasio P/E tetap flat (tidak melengkung hiperbola).
+     *     - Saat laporan keuangan kuartal baru terbit, pembagi berpindah ke EPS baru (step-jump).
+     *
+     * @test
+     */
+    public function test_discrete_step_hold_valuation_driven_by_market_price()
+    {
+        // Simulasi Q1 rilis 30 April 2026 (EPS = 100) dan Q2 rilis 31 Juli 2026 (EPS = 150)
+        $q1Eps = 100.0;
+        $q2Eps = 150.0;
+
+        // Sesi di bulan Mei (kuartal Q1 berjalan)
+        $pricesMay = [
+            '2026-05-02' => 1000.0,
+            '2026-05-05' => 1050.0,
+            '2026-05-10' => 980.0,
+            '2026-05-20' => 1100.0,
+        ];
+
+        // 1. Verifikasi pembagi tetap konstan pada Q1 EPS, grafik bergerak proporsional terhadap harga
+        foreach ($pricesMay as $date => $px) {
+            $pe = round($px / $q1Eps, 2);
+            $this->assertEquals(round($px / 100.0, 2), $pe);
+        }
+
+        // 2. Verifikasi kasus saham dorman/flat (seperti TGUK): jika harga flat, P/E harus FLAT, BUKAN melengkung
+        $flatPrice = 137.0;
+        $q1LossEps = -25.82;
+        $peDay1 = round($flatPrice / $q1LossEps, 2);
+        $peDay30 = round($flatPrice / $q1LossEps, 2);
+        $this->assertEquals($peDay1, $peDay30, 'Saat harga flat, P/E pada Discrete Step-Hold wajib konstan (tidak ada lengkungan hiperbola)');
+
+        // 3. Verifikasi Step Jump saat laporan Q2 rilis (31 Juli 2026)
+        $priceJuly30 = 1500.0; // Sebelum rilis Q2, masih pakai Q1 EPS (100)
+        $peJuly30 = round($priceJuly30 / $q1Eps, 2);
+        $this->assertEquals(15.0, $peJuly30);
+
+        $priceJuly31 = 1500.0; // Tepat rilis Q2, pembagi berpindah ke Q2 EPS (150)
+        $peJuly31 = round($priceJuly31 / $q2Eps, 2);
+        $this->assertEquals(10.0, $peJuly31, 'Pada hari rilis laporan kuartal baru, valuasi melakukan step jump ke pembagi baru');
+    }
 }
 

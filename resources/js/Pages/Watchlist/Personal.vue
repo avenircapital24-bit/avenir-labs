@@ -24,8 +24,8 @@ const removeWatchlist = (tickerId) => {
         cancelButtonColor: '#1e293b',
         confirmButtonText: 'Ya, Hapus',
         cancelButtonText: 'Batal',
-        background: '#121614',
-        color: '#f8fafc',
+        background: document.documentElement.dataset.theme === 'light' ? '#ffffff' : '#121614',
+        color: document.documentElement.dataset.theme === 'light' ? '#17211c' : '#f8fafc',
     }).then((result) => {
         if (result.isConfirmed) {
             router.post(route('watchlist.toggle', tickerId));
@@ -36,7 +36,7 @@ const removeWatchlist = (tickerId) => {
 
 <template>
     <AppLayout v-if="!bare" title="Watchlist Saya · Saham Favorit">
-        <div class="min-h-screen bg-[#090b0a] text-slate-100 px-6 md:px-10 py-8 transition-all duration-300">
+        <div class="personal-watchlist-page min-h-screen bg-[#090b0a] text-slate-100 px-6 md:px-10 py-8 transition-all duration-300">
             <div class="max-w-7xl mx-auto space-y-8">
                 
                 <!-- Page Title Header -->
@@ -142,7 +142,7 @@ const removeWatchlist = (tickerId) => {
             </div>
         </div>
     </AppLayout>
-    <div v-else class="min-h-screen bg-[#090b0a] text-slate-100 px-6 md:px-10 py-8 transition-all duration-300">
+    <div v-else class="personal-watchlist-page min-h-screen bg-[#090b0a] text-slate-100 px-6 md:px-10 py-8 transition-all duration-300">
         <div class="max-w-7xl mx-auto space-y-8">
             
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-emerald-950/20">
@@ -205,3 +205,44 @@ const removeWatchlist = (tickerId) => {
         </div>
     </div>
 </template>
+
+<style>
+html[data-theme='light'] .personal-watchlist-page {
+    background: var(--brand-paper) !important;
+    color: var(--brand-ink);
+}
+
+html[data-theme='light'] .personal-watchlist-page [class~="bg-[#121614]"],
+html[data-theme='light'] .personal-watchlist-page [class~="bg-[#090b0a]"],
+html[data-theme='light'] .personal-watchlist-page [class~="bg-slate-900"] {
+    background: var(--brand-surface) !important;
+    border-color: var(--brand-border) !important;
+}
+
+html[data-theme='light'] .personal-watchlist-page [class~="text-white"],
+html[data-theme='light'] .personal-watchlist-page [class~="text-slate-100"],
+html[data-theme='light'] .personal-watchlist-page [class~="text-slate-200"],
+html[data-theme='light'] .personal-watchlist-page [class~="text-slate-300"] {
+    color: var(--brand-ink) !important;
+}
+
+html[data-theme='light'] .personal-watchlist-page [class~="text-slate-400"],
+html[data-theme='light'] .personal-watchlist-page [class~="text-slate-500"],
+html[data-theme='light'] .personal-watchlist-page [class~="text-slate-600"] {
+    color: var(--brand-muted) !important;
+}
+
+html[data-theme='light'] .personal-watchlist-page [class~="text-emerald-400"] {
+    color: var(--brand-emerald) !important;
+}
+
+html[data-theme='light'] .personal-watchlist-page [class*="border-emerald-"],
+html[data-theme='light'] .personal-watchlist-page [class*="border-slate-"],
+html[data-theme='light'] .personal-watchlist-page [class*="border-white/"] {
+    border-color: var(--brand-border) !important;
+}
+
+html[data-theme='light'] .personal-watchlist-page a[class*="bg-gradient-to-r"] {
+    color: #ffffff !important;
+}
+</style>

@@ -2253,8 +2253,8 @@ const insertManualChart = () => {
           </h1>
 
           <!-- Excerpt -->
-          <p v-if="form.excerpt" class="text-base text-slate-300 italic border-l-4 border-emerald-500 pl-4 py-1 bg-emerald-950/20 rounded-r-xl">
-            {{ form.excerpt }}
+          <p v-if="form.excerpt" class="text-base text-slate-300 border-l-4 border-emerald-500 pl-4 py-1 bg-emerald-950/20 rounded-r-xl">
+            <em>{{ form.excerpt }}</em>
           </p>
 
           <!-- Cover Image -->

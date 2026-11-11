@@ -418,7 +418,7 @@ const topSectors = computed(() => {
 .katalog-dashboard {
   background-color: #090b0a;
   color: #cbd5e1;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;

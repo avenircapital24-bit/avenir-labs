@@ -241,7 +241,7 @@ const activeLayout = computed(() => {
 .profile-dark-wrapper {
   background-color: #090b0a;
   color: #cbd5e1;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
@@ -303,7 +303,7 @@ const activeLayout = computed(() => {
 }
 
 .profile-hero h1 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: clamp(28px, 4vw, 36px);
   font-weight: 700;
   color: #ffffff;

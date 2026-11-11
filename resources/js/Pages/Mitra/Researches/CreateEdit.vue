@@ -2533,8 +2533,8 @@ const insertManualChart = () => {
           </div>
 
           <!-- Subtitle / Short Summary -->
-          <p v-if="form.subtitle" class="text-base text-slate-300 italic border-l-4 border-emerald-500 pl-4 py-1 bg-emerald-950/20 rounded-r-xl">
-            {{ form.subtitle }}
+          <p v-if="form.subtitle" class="text-base text-slate-300 border-l-4 border-emerald-500 pl-4 py-1 bg-emerald-950/20 rounded-r-xl">
+            <em>{{ form.subtitle }}</em>
           </p>
 
           <!-- Cover Image -->

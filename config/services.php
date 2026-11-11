@@ -65,6 +65,8 @@ return [
     'invezgo' => [
         'api_key' => env('INVEZGO_API_KEY'),
         'base_url' => env('INVEZGO_BASE_URL', 'https://api.invezgo.com'),
+        'monthly_limit' => (int) env('INVEZGO_MONTHLY_LIMIT', 30000),
+        'admin_alert_email' => env('INVEZGO_ALERT_EMAIL', 'avenircapital24@gmail.com'),
     ],
 
     'telegram' => [

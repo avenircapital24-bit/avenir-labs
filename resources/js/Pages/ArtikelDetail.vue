@@ -509,7 +509,7 @@ const jsonLdSchema = computed(() => {
   padding: 30px 28px 70px;
   background: var(--bg);
   color: var(--text);
-  font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 17.5px;
   line-height: 1.95;
   border-radius: 12px;
@@ -533,7 +533,7 @@ const jsonLdSchema = computed(() => {
 .bf-pov, .ss-pov { margin: 36px 0; padding: 22px 26px; border-left: 2px solid rgba(240, 199, 101, 0.22); background: rgba(255, 255, 255, 0.022); color: #e6efe9; font-size: 17.5px; line-height: 1.88; text-align: left; }
 .bf-pov p, .ss-pov p { margin: 0; text-align: left; }
 .bf-quote, .ss-quote { position: relative; margin: 46px auto; padding: 34px 34px 30px 62px; max-width: 900px; border: 1px solid rgba(240, 199, 101, 0.22); border-left: 4px solid #f0c765; border-radius: 3px; background: linear-gradient(135deg, rgba(240, 199, 101, 0.10), rgba(255, 255, 255, 0.02)); }
-.bf-quote::before, .ss-quote::before { content: "\201C"; position: absolute; left: 16px; top: -2px; color: #f0c765; opacity: 0.55; font-size: 74px; line-height: 1; font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.bf-quote::before, .ss-quote::before { content: "\201C"; position: absolute; left: 16px; top: -2px; color: #f0c765; opacity: 0.55; font-size: 74px; line-height: 1; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 .bf-quote p, .ss-quote p { margin: 0; color: #fff; font-size: 20px; line-height: 1.6; font-weight: 640; letter-spacing: -0.01em; font-style: italic; text-align: left; }
 .bf-quote cite, .ss-quote cite { display: block; margin-top: 16px; color: #f0c765; font-size: 12px; font-style: normal; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; }
 .bf-take, .ss-take { margin: 48px 0 30px; padding: 28px 30px; border: 1px solid rgba(240, 199, 101, 0.22); background: linear-gradient(135deg, rgba(240, 199, 101, 0.08), rgba(255, 255, 255, 0.015)); }
@@ -649,7 +649,7 @@ const jsonLdSchema = computed(() => {
 }
 
 .gl-title {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 32px;
   font-weight: 700;
   color: #ffffff;
@@ -860,7 +860,7 @@ const jsonLdSchema = computed(() => {
 /* ── Dynamic Content Styles Overrides ── */
 .article-detail-page .art-page {
   padding: 0 0 80px;
-  font-family: 'Roboto', sans-serif !important;
+  font-family: system-ui !important;
 }
 
 .article-detail-page .art-label {
@@ -879,7 +879,7 @@ const jsonLdSchema = computed(() => {
 }
 
 .article-detail-page .art-title {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: clamp(30px, 5vw, 48px) !important;
   font-weight: 700 !important;
   line-height: 1.2 !important;
@@ -943,7 +943,7 @@ const jsonLdSchema = computed(() => {
 
 .article-detail-page .guest-lock-content h2,
 .article-detail-page .db-content h2 {
-  font-family: 'Roboto', sans-serif !important;
+  font-family: system-ui !important;
   font-size: 28px !important;
   font-weight: 600 !important;
   color: #ffffff;
@@ -954,7 +954,7 @@ const jsonLdSchema = computed(() => {
 
 .article-detail-page .guest-lock-content h3,
 .article-detail-page .db-content h3 {
-  font-family: 'Roboto', sans-serif !important;
+  font-family: system-ui !important;
   font-size: 20px !important;
   font-weight: 600 !important;
   color: #ffffff;
@@ -1047,7 +1047,7 @@ const jsonLdSchema = computed(() => {
 }
 
 .article-detail-page .art-stat .sv {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 24px !important;
   font-weight: 700 !important;
   color: #10B981 !important;
@@ -1070,7 +1070,7 @@ const jsonLdSchema = computed(() => {
 }
 
 .article-detail-page .art-toc h4 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 11px !important;
   font-weight: 700 !important;
   letter-spacing: .12em !important;
@@ -1122,7 +1122,7 @@ const jsonLdSchema = computed(() => {
   background: #090b0a !important;
   color: #10B981 !important;
   border: 1px solid rgba(16, 185, 129, 0.15) !important;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 14px !important;
   font-weight: 700 !important;
   width: 36px !important;
@@ -1145,7 +1145,7 @@ const jsonLdSchema = computed(() => {
 /* ── Dynamic Header for DB-seeded articles ── */
 .db-article-header {
   margin-bottom: 40px;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   position: relative;
   z-index: 5;
 }
@@ -1166,7 +1166,7 @@ const jsonLdSchema = computed(() => {
 }
 
 .db-article-title {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: clamp(30px, 5vw, 48px) !important;
   font-weight: 700 !important;
   line-height: 1.2 !important;
@@ -1192,7 +1192,7 @@ const jsonLdSchema = computed(() => {
 }
 
 .db-article-meta .date {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
 }
 
 .db-article-meta .meta-sep {
@@ -1233,7 +1233,7 @@ const jsonLdSchema = computed(() => {
 }
 
 .article-detail-page .guest-lock-content.db-content h2 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 28px !important;
   font-weight: 600 !important;
   color: #ffffff !important;
@@ -1243,7 +1243,7 @@ const jsonLdSchema = computed(() => {
 }
 
 .article-detail-page .guest-lock-content.db-content h3 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 20px !important;
   font-weight: 600 !important;
   color: #ffffff !important;

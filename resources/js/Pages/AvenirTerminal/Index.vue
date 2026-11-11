@@ -293,7 +293,7 @@ function initTerminalApp(loadScriptFn) {
     />
 
     <div class="terminal-page-wrapper" :class="{ 'is-ready': !isTerminalLoading }">
-      <div id="app" class="av-app shell">
+      <div class="av-app shell">
         <!-- Incomplete Data Warning Banner if dataset didn't fully finish -->
         <div v-if="dataWarning" class="p-3 mb-4 bg-amber-500/10 border border-amber-500/30 rounded-none flex items-center justify-between text-xs text-amber-300 shadow-lg">
           <div class="flex items-center gap-2">
@@ -342,9 +342,9 @@ function initTerminalApp(loadScriptFn) {
 .terminal-page-wrapper {
   width: 100%;
   min-height: calc(100vh - 80px);
-  background: radial-gradient(1400px 700px at 60% -20%, #173023 0%, #08100d 35%, #070b0a 100%);
-  background-color: #070b0a;
-  color: #e7efe9;
+  background: var(--terminal-shell-bg, var(--bg));
+  background-color: var(--bg);
+  color: var(--text);
   padding: 24px 28px 60px;
   opacity: 0;
   transition: opacity 0.35s ease-out;

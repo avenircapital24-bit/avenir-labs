@@ -39,7 +39,7 @@ import { Link } from '@inertiajs/vue3';
 </template>
 
 <style scoped>
-.new-site-footer { --emerald:#008f5a; --ink:#111713; --paper:#fff; padding:34px 0; border-top:1px solid var(--ink); background:var(--paper); color:var(--ink); font-family:'Roboto',Arial,sans-serif; }
+.new-site-footer { --emerald:#008f5a; --ink:#111713; --paper:#fff; padding:34px 0; border-top:1px solid var(--ink); background:var(--paper); color:var(--ink); font-family:system-ui; }
 .new-footer-shell { width:min(100% - 48px,1440px); margin-inline:auto; }
 .new-footer-grid { display:grid; grid-template-columns:1fr auto; align-items:end; gap:48px; }
 .new-footer-wordmark { font-size:20px; font-weight:900; letter-spacing:-.03em; }

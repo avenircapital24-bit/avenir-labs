@@ -1133,7 +1133,7 @@ const jsonLdSchema = computed(() => {
   min-height: calc(100vh - 52px);
   position: relative;
   overflow: hidden;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
 }
 
 .kdp-glow {

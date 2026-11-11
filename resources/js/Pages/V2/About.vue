@@ -173,7 +173,7 @@ const openLogin = () => {
   overflow-x: clip;
   background: var(--paper);
   color: var(--ink);
-  font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;

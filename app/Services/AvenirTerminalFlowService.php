@@ -128,10 +128,14 @@ class AvenirTerminalFlowService
      * Hitung dataset lengkap Smart Money (Lapis A + B, Kohort Asing/Ritel, Harga, dan Flow mentah)
      * persis sesuai formula PRD Avenir Smart Money v4.2.
      */
-    public function getFlowSmeData(string $symbol): array
+    public function getFlowSmeData(string $symbol, bool $fresh = false): array
     {
         $code = strtoupper(trim(str_replace(['.JK', '.jk'], '', $symbol)));
         $cacheKey = "avenir_flow_sme_v4_{$code}";
+
+        if ($fresh) {
+            Cache::forget($cacheKey);
+        }
 
         // Simpan cache selama 24 jam (86400 detik) karena data EOD bursa diperbarui harian
         return Cache::remember($cacheKey, 86400, function () use ($code) {

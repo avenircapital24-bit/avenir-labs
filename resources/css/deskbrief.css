@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
 :root{
   --bg:#090B0A; --bg2:#0E0E0E; --card:#151515; --card2:#1A1A1A; --inset:#101010;
   --line:#242424; --line2:#2E2E2E; --line3:#383838;
@@ -5,8 +7,10 @@
   --green:#46C46E; --green2:#2E9E55; --greend:#1C6B3C; --greensoft:rgba(70,196,110,.12);
   --red:#E2705C; --redsoft:rgba(226,112,92,.12); --reddim:#9A4438;
   --amber:#D99B3E; --gold:#C9A227; --blue:#5FA0D8;
-  --sans:'Liberation Sans',Arial,'DejaVu Sans',sans-serif;
-  --mono:'Liberation Mono','DejaVu Sans Mono',monospace;
+  --font-sans:'Inter',sans-serif;
+  --font-mono:var(--font-sans);
+  --sans: var(--font-sans);
+  --mono: var(--font-mono);
   
 }
 
@@ -496,4 +500,3 @@ b, strong { font-weight: 700 !important; }
 /* calendar impact subline */
 .imp-sub{font-size:9px;color:var(--muted);margin-top:3px;line-height:1.35}
 .imp-sub b{color:#7FB98C;font-weight:600}
-

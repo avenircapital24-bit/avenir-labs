@@ -54,9 +54,6 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
             if k and v is not None:
                 info_map[k] = v
 
-    if tmp_file and os.path.exists(tmp_file):
-        os.remove(tmp_file)
-
     # Extract ticker, year, quarter from info_map or filename fallback
     ticker = ticker_from_fn or info_map.get('Kode entitas') or info_map.get('Kode emiten')
     
@@ -412,6 +409,12 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     except Exception:
         pass
 
+    if tmp_file and os.path.exists(tmp_file):
+        try:
+            os.remove(tmp_file)
+        except Exception:
+            pass
+
     return {
         'ticker': str(ticker).upper() if ticker else None,
         'year': year,
@@ -441,6 +444,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'ebitda_reported': ebitda_reported,
         'net_profit': net_profit,
         'net_profit_parent': net_profit_parent,
+        'eps': eps,
         'selling_expenses': selling_expenses,
         'general_admin_expenses': general_admin_expenses,
         'total_assets': total_assets,

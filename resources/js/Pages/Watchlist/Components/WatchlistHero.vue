@@ -168,7 +168,7 @@ const nFundScreeners = computed(() => {
 .big {
     font-size: 28px;
     font-weight: 700;
-    font-family: var(--font-mono, 'IBM Plex Mono', monospace);
+    font-family: var(--font-mono, system-ui);
     margin-top: 9px;
     line-height: 1.06;
     letter-spacing: -.01em;
@@ -214,7 +214,7 @@ const nFundScreeners = computed(() => {
 .hs .v {
     font-size: 22px;
     font-weight: 700;
-    font-family: var(--font-mono, 'IBM Plex Mono', monospace);
+    font-family: var(--font-mono, system-ui);
     margin-top: 6px;
     letter-spacing: -.01em;
     color: #EAEAE7;

@@ -728,14 +728,8 @@ class BuildTerminalDataCommand extends Command
             ? ($targetEquity / 1e9) 
             : (isset($stock->market_cap) && (float)$stock->market_cap > 0 ? (float)$stock->market_cap : null);
 
-        $getUsdRate = function ($year = null) {
-            $y = (int)$year;
-            if ($y >= 2025) return 16000.0;
-            if ($y === 2024) return 15800.0;
-            if ($y === 2023) return 15400.0;
-            if ($y === 2022) return 15000.0;
-            if ($y === 2021) return 14300.0;
-            return 16000.0;
+        $getUsdRate = function ($year = null, $quarter = null, $period = null) {
+            return \App\Services\FinancialScalingService::getHistoricalUsdRate((int)$year, $quarter, $period);
         };
 
         $convertRecordFields = function ($fClone) use ($getUsdRate, $expectedCapOrEquity) {
@@ -1175,6 +1169,7 @@ class BuildTerminalDataCommand extends Command
 
         // Hitung Indikator Finansial Dinamis: Unified EPS TTM & Discrete EPS
         for ($k = 0; $k < count($rev); $k++) {
+            $fCurr = $allFinConverted[$k] ?? null;
             $netProfitTTM = $poTTM[$k] ?? ($niTTM[$k] ?? null);
             $discreteNetProfit = $po[$k] ?? ($ni[$k] ?? null);
             $shCount = $shArr[$k] ?? ($shares > 0 ? $shares : null);
@@ -1182,12 +1177,53 @@ class BuildTerminalDataCommand extends Command
                 $shCount = round(($eq[$k] * 1e9) / (float)$stock->book_value);
             }
 
-            // 1. EPS TTM (Unified across all quarters)
-            $epsTTMVal = ($shCount > 0 && $netProfitTTM !== null) ? round(($netProfitTTM * 1e9) / $shCount, 2) : null;
-            $epsArr[$k] = $epsTTMVal;
+            // 1. EPS TTM Utama: Trailing 12-Month Net Profit dibagi Jumlah Saham Beredar
+            // Standar baku pasar modal / Stockbit: TTM adalah akumulasi 4 kuartal berjalan.
+            // DILARANG mengalikan EPS kuartal tunggal dengan faktor statis (4x/2x/1.33x) karena di Q4 sering berisi EPS 1 kuartal
+            // yang menyebabkan lonjakan hiperbola dan jurang cliff-jump patah vertikal (Pasal 27 .cursorrules).
+            if ($shCount > 0 && $netProfitTTM !== null) {
+                $epsTTMVal = round(($netProfitTTM * 1e9) / $shCount, 2);
+            } else {
+                $rawEps = (isset($fCurr->eps) && $fCurr->eps !== null && is_numeric($fCurr->eps)) ? (float)$fCurr->eps : null;
+                if ($rawEps !== null && empty($fCurr->is_usd_converted) && isset($fCurr->currency) && str_contains(strtolower((string)$fCurr->currency), 'usd')) {
+                    $rawEps = round($rawEps * $getUsdRate($fCurr->year ?? null), 4);
+                }
+                $qNum = $fCurr ? $getQuarterNum($fCurr) : 1;
+                $isAnnual = isset($fCurr->period_type) && strtolower((string)$fCurr->period_type) === 'annual';
+                $annualFactor = $isAnnual ? 1.0 : ($qNum === 2 ? 2.0 : ($qNum === 3 ? (4.0 / 3.0) : ($qNum === 4 ? 1.0 : 4.0)));
+                $epsTTMVal = $rawEps !== null ? round($rawEps * $annualFactor, 2) : null;
+            }
 
-            // 2. Discrete EPS (Per Kuartal)
-            $epsQVal = ($shCount > 0 && $discreteNetProfit !== null) ? round(($discreteNetProfit * 1e9) / $shCount, 2) : null;
+            // 2. Discrete EPS per kuartal
+            $rawEpsDiscrete = (isset($fCurr->eps) && $fCurr->eps !== null && is_numeric($fCurr->eps)) ? (float)$fCurr->eps : null;
+            if ($rawEpsDiscrete !== null && empty($fCurr->is_usd_converted) && isset($fCurr->currency) && str_contains(strtolower((string)$fCurr->currency), 'usd')) {
+                $rawEpsDiscrete = round($rawEpsDiscrete * $getUsdRate($fCurr->year ?? null), 4);
+            }
+            $qNum = $fCurr ? $getQuarterNum($fCurr) : 1;
+
+            if ($rawEpsDiscrete !== null) {
+                $prevQuarterRawEps = null;
+                if ($k > 0 && isset($allFinConverted[$k - 1]) && ($allFinConverted[$k - 1]->year ?? null) == ($fCurr->year ?? null)) {
+                    $prevItem = $allFinConverted[$k - 1];
+                    if (isset($prevItem->eps) && $prevItem->eps !== null && is_numeric($prevItem->eps)) {
+                        $pEps = (float)$prevItem->eps;
+                        if (empty($prevItem->is_usd_converted) && isset($prevItem->currency) && str_contains(strtolower((string)$prevItem->currency), 'usd')) {
+                            $pEps = round($pEps * $getUsdRate($prevItem->year ?? null), 4);
+                        }
+                        $prevQuarterRawEps = $pEps;
+                    }
+                }
+
+                if ($qNum === 1 || $prevQuarterRawEps === null) {
+                    $epsQVal = $qNum > 1 ? round($rawEpsDiscrete / $qNum, 2) : $rawEpsDiscrete;
+                } else {
+                    $epsQVal = round($rawEpsDiscrete - $prevQuarterRawEps, 2);
+                }
+            } else {
+                $epsQVal = ($shCount > 0 && $discreteNetProfit !== null) ? round(($discreteNetProfit * 1e9) / $shCount, 2) : null;
+            }
+
+            $epsArr[$k] = $epsTTMVal;
             $epsQArr[$k] = $epsQVal;
 
             if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
@@ -1233,7 +1269,7 @@ class BuildTerminalDataCommand extends Command
             $af = $convertRecordFields(clone $afRaw);
             $annLabels[] = "FY " . substr((string)$af->year, -2);
             $annCurr = $af->currency ?? 'IDR';
-            $annRate = (str_contains(strtolower((string)$annCurr), 'usd')) ? $getUsdRate($af->year) : 1.0;
+            $annRate = (!empty($af->is_usd_converted)) ? 1.0 : ((str_contains(strtolower((string)$annCurr), 'usd')) ? $getUsdRate($af->year) : 1.0);
 
             $annRev[] = $af->revenue;
             $annGp[] = $af->gross_profit;
@@ -1556,11 +1592,53 @@ class BuildTerminalDataCommand extends Command
             return $count % 2 != 0 ? round($vals[$mid], 2) : round(($vals[$mid] + $vals[$mid + 1]) / 2, 2);
         };
 
-        // Standard Institutional Method: Median P/E dari emiten berlaba (1 <= PE <= 300) tahan pencilan
+        // Standard Institutional Method: Free Float / Market Cap Weighted Aggregate & Median Fallback
         $calcWeightedPe = function ($stockList) use ($calcMedian) {
             if (empty($stockList)) return null;
+            $totalMc = 0.0;
+            $totalProfit = 0.0;
+            $hasProfit = false;
+            foreach ($stockList as $stk) {
+                $mc = $stk['mc'] ?? null;
+                $eps = $stk['eps'] ?? null;
+                $pe = $stk['pe'] ?? null;
+                if ($mc && $mc > 0 && $pe && $pe > 0 && $pe <= 300) {
+                    $profit = $mc / $pe;
+                    $totalMc += $mc;
+                    $totalProfit += $profit;
+                    $hasProfit = true;
+                }
+            }
+            if ($hasProfit && $totalProfit > 0) {
+                return round($totalMc / $totalProfit, 2);
+            }
             $pes = array_filter(array_column($stockList, 'pe'), fn($x) => $x !== null && $x >= 1.0 && $x <= 300.0);
             return $calcMedian($pes, 1);
+        };
+
+        // Standard Institutional Method: Free Float / Market Cap Weighted EPS (mencakup seluruh konstituen termasuk emiten rugi)
+        $calcWeightedEps = function ($stockList) use ($calcMedian) {
+            if (empty($stockList)) return null;
+            $totalProfit = 0.0;
+            $totalShares = 0.0;
+            $valid = false;
+            foreach ($stockList as $stk) {
+                $eps = $stk['eps'] ?? null;
+                $mc = $stk['mc'] ?? null;
+                $pe = $stk['pe'] ?? null;
+                if ($eps !== null && is_finite($eps)) {
+                    // Estimasi shares dari MC / Close atau langsung hitung agregat
+                    $denom = ($pe && $pe != 0 && $eps != 0) ? abs($pe * $eps) : 0;
+                    $shares = ($mc && $mc > 0 && $denom > 0) ? ($mc / $denom) : ($mc ? $mc / 1000 : 1);
+                    $totalProfit += ($eps * $shares);
+                    $totalShares += $shares;
+                    $valid = true;
+                }
+            }
+            if ($valid && $totalShares > 0) {
+                return round($totalProfit / $totalShares, 2);
+            }
+            return $calcMedian(array_column($stockList, 'eps'), 1);
         };
 
         $calcWeightedPbv = function ($stockList) use ($calcMedian) {
@@ -1642,7 +1720,7 @@ class BuildTerminalDataCommand extends Command
                 $processed['pe'][] = $finalIndPe;
                 $processed['pbv'][] = $calcWeightedPbv($pStocks);
                 $processed['ps'][] = $calcWeightedPs($pStocks);
-                $processed['eps'][] = $calcMedian($data['eps'][$p] ?? [], 1);
+                $processed['eps'][] = $calcWeightedEps($pStocks);
                 $processed['der'][] = $calcMedian($data['der'][$p] ?? [], 1);
                 $processed['bv'][] = $calcMedian($data['bv'][$p] ?? [], 1);
             }
@@ -1816,7 +1894,8 @@ class BuildTerminalDataCommand extends Command
             $existingJs = @file_get_contents($dataPath);
             $jsonStr = trim(preg_replace('/^window\.__TERMINAL_DB\s*=\s*/', '', rtrim((string)$existingJs, ";\n\r ")));
             $existingDb = json_decode($jsonStr, true);
-            if (is_array($existingDb) && isset($existingDb['iss'])) {
+            // Proteksi krusial: jangan pernah overwrite seluruh file dengan single-ticker jika file existing gagal di-decode atau < 100 emiten
+            if (is_array($existingDb) && isset($existingDb['iss']) && count($existingDb['iss']) >= 100) {
                 $newIss = $issList[0] ?? null;
                 if ($newIss) {
                     $found = false;
@@ -1830,18 +1909,34 @@ class BuildTerminalDataCommand extends Command
                     if (!$found) $existingDb['iss'][] = $newIss;
                 }
                 // Pastikan PYTHON_EPS disuntikkan bahkan saat update single ticker
-                $existingDb['PYTHON_EPS'] = $pythonEpsMap;
-                $existingDb['PE_DAILY'] = $peDaily;
+                if (!empty($pythonEpsMap)) {
+                    $existingDb['PYTHON_EPS'] = array_merge($existingDb['PYTHON_EPS'] ?? [], $pythonEpsMap);
+                }
+                if (!empty($peDaily)) {
+                    $existingDb['PE_DAILY'] = $peDaily;
+                }
                 $existingDb['updated_at'] = date('Y-m-d H:i:s');
                 $coreJsContent = "window.__TERMINAL_DB = " . json_encode($existingDb, JSON_UNESCAPED_SLASHES) . ";\n";
-                file_put_contents($dataPath, $coreJsContent);
+                
+                // Tulis secara atomic via temporary file + rename agar aman dari race condition multi-queue
+                $tempPath = $dataPath . '.tmp.' . uniqid((string)getmypid(), true);
+                if (@file_put_contents($tempPath, $coreJsContent, LOCK_EX) !== false) {
+                    @rename($tempPath, $dataPath);
+                } else {
+                    @file_put_contents($dataPath, $coreJsContent, LOCK_EX);
+                }
             } else {
-                $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
-                file_put_contents($dataPath, $coreJsContent);
+                $this->warn("PERINGATAN: File {$dataPath} tidak terbaca atau jumlah emiten < 100 saat update single ticker [{$targetTicker}]. Penulisan core dibatalkan demi menjaga keutuhan seluruh emiten.");
             }
-        } else {
+        } elseif (empty($targetTicker)) {
             $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
-            file_put_contents($dataPath, $coreJsContent);
+            // Tulis secara atomic via temporary file + rename
+            $tempPath = $dataPath . '.tmp.' . uniqid((string)getmypid(), true);
+            if (@file_put_contents($tempPath, $coreJsContent, LOCK_EX) !== false) {
+                @rename($tempPath, $dataPath);
+            } else {
+                @file_put_contents($dataPath, $coreJsContent, LOCK_EX);
+            }
         }
     }
 }

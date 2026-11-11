@@ -34,7 +34,7 @@ Tolong buatkan template email marketing/edukasi lengkap dalam format SINGLE FILE
 ========================================
 - Menggunakan struktur Table Layout (bukan div flexbox/grid) dengan inline CSS agar kompatibel 100% di Gmail, Apple Mail, dan Outlook.
 - Max-width kontainer utama: 600px, background body: #0b0f0d, background kontainer kartu: #121815, border kontainer: 1px solid #1f2e26.
-- Typography font stack: Arial, Arimo, Helvetica, sans-serif (sesuai standar desain portal Avenir).
+- Typography font stack: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif (sesuai standar desain portal Avenir).
 - Warna Aksen: Hijau Emerald (#10b981), Teks Judul (#ffffff), Teks Body (#cbd5e1 atau #e2e8f0), Teks Muted (#94a3b8), Garis Pembatas (#1f2e26).
 
 ========================================

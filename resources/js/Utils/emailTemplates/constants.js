@@ -3,7 +3,7 @@
  * Compliant with Google Postmaster & RFC deliverability standards.
  */
 
-export const EMAIL_FONT_FAMILY = "Arial, Arimo, Helvetica, sans-serif";
+export const EMAIL_FONT_FAMILY = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 
 export const EMAIL_THEMES = {
   dark: {

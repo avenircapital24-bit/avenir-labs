@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\InvezgoApiService;
+use App\Services\InvezgoQuotaNotificationService;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 
@@ -32,7 +33,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
 
     protected $description = 'Sync data Broker Summary dari Invezgo API ke tabel broker_summaries.';
 
-    public function handle(InvezgoApiService $invezgoApi): int
+    public function handle(InvezgoApiService $invezgoApi, InvezgoQuotaNotificationService $quotaNotifier): int
     {
         $tickerInput = trim($this->option('ticker') ?? '');
         $date        = $this->option('date');
@@ -175,6 +176,14 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $totalRequests++;
             $bar->advance();
 
+            // Proteksi Kuota Habis: Hentikan loop jika terkena 429 berturut-turut
+            if ($invezgoApi->getConsecutive429Count() >= 3) {
+                $this->newLine();
+                $this->error("🚨 TERDETEKSI HTTP 429: Kuota Token Invezgo API telah habis!");
+                $this->warn("Menghentikan loop penarikan data lebih awal untuk menghemat resource server.");
+                break;
+            }
+
             try {
                 $rows = $invezgoApi->fetchBrokerSummary($code, $dStr, $dStr, 'all', $market);
 
@@ -228,16 +237,23 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             ]
         );
 
-        // ── Catat ke api_sync_logs untuk pemantauan sisa kuota Invezgo ────────
+        // ── Invalidate Cache Flow Terminal agar langsung muncul di web ──────────
+        if ($inserted > 0) {
+            $uniqueTickers = array_unique(array_column($tasks, 'code'));
+            $this->info("Membersihkan cache Flow Terminal (" . count($uniqueTickers) . " emiten)...");
+            foreach ($uniqueTickers as $c) {
+                Cache::forget("avenir_flow_sme_v4_{$c}");
+            }
+        }
+
+        // ── Catat ringkasan batch ke api_sync_logs (tanpa double-count credits) ──
         if ($totalRequests > 0) {
             try {
-                // 1 token per request API (Pasar Reguler)
-                $creditsUsed = $totalRequests;
                 DB::table('api_sync_logs')->insert([
                     'provider'     => 'invezgo',
-                    'endpoint'     => '/analysis/summary/stock',
-                    'status'       => 'success',
-                    'credits_used' => $creditsUsed,
+                    'endpoint'     => '/analysis/summary/stock/batch',
+                    'status'       => ($invezgoApi->getConsecutive429Count() > 0) ? 'rate_limited' : 'success',
+                    'credits_used' => 0, // Credits per request sudah tercatat di InvezgoApiService
                     'started_at'   => Carbon::parse($startDate)->startOfDay(),
                     'completed_at' => now(),
                     'created_at'   => now(),
@@ -245,6 +261,35 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                 ]);
             } catch (\Throwable $e) {
                 Log::warning("Gagal menyimpan api_sync_logs Invezgo: " . $e->getMessage());
+            }
+        }
+
+        // ── Evaluasi Sisa Kuota & Kirim Notifikasi Multi-Channel ──────────────────
+        $hit429 = ($invezgoApi->getConsecutive429Count() > 0) || ($invezgoApi->getLastResponseStatus() === 429);
+        $quotaStatus = $quotaNotifier->getQuotaStatus($hit429);
+
+        $this->newLine();
+        $this->info("=== Status Kuota Invezgo API ===");
+        $this->table(
+            ['Metrik Kuota', 'Nilai'],
+            [
+                ['Sisa Kuota Token',          number_format($quotaStatus['remaining'], 0, ',', '.') . ' Token'],
+                ['Terpakai Bulan Ini',        number_format($quotaStatus['used_this_month'], 0, ',', '.') . ' Token'],
+                ['Batas Kuota Bulanan',       number_format($quotaStatus['monthly_limit'], 0, ',', '.') . ' Token'],
+                ['Estimasi Kebutuhan Harian', '~' . number_format($quotaStatus['daily_requirement'], 0, ',', '.') . ' Token / hari bursa'],
+                ['Daya Tahan Kuota',          '± ' . $quotaStatus['days_remaining'] . ' Hari Kerja Bursa'],
+                ['Cukup untuk Hari Kerja Besok?', $quotaStatus['is_sufficient_for_tomorrow'] ? '✅ YA (CUKUP)' : '❌ TIDAK (KURANG / HABIS)'],
+                ['Status Kuota',              $quotaStatus['status_label']],
+            ]
+        );
+
+        // Kirim alert jika kuota tidak cukup untuk besok atau status warning/critical/exhausted
+        if (!$quotaStatus['is_sufficient_for_tomorrow'] || $quotaStatus['status'] !== 'safe') {
+            $contextMsg = "Sync Broker Summary: {$success} emiten sukses, {$errors} error, {$totalRequests} request.";
+            $notifyRes = $quotaNotifier->checkAndNotify($hit429, force: false, context: $contextMsg);
+            if ($notifyRes['notified']) {
+                $ch = $notifyRes['channels'];
+                $this->warn("📢 Notifikasi Alert Terkirim: Telegram=" . ($ch['telegram'] ? 'OK' : 'FAIL') . ", Email=" . ($ch['email'] ? 'OK' : 'FAIL') . ", Sistem=" . ($ch['system'] ? 'OK' : 'FAIL'));
             }
         }
 

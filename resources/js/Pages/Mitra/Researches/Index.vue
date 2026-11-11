@@ -39,8 +39,8 @@ const handleDelete = async (item) => {
     cancelButtonColor: '#ef4444',
     confirmButtonText: 'Ya, hapus!',
     cancelButtonText: 'Batal',
-    background: '#121614',
-    color: '#cbd5e1'
+    background: document.documentElement.dataset.theme === 'light' ? '#ffffff' : '#121614',
+    color: document.documentElement.dataset.theme === 'light' ? '#17211c' : '#cbd5e1'
   });
 
   if (result.isConfirmed) {
@@ -59,8 +59,8 @@ const handleBulkDelete = async () => {
     cancelButtonColor: '#ef4444',
     confirmButtonText: 'Ya, hapus!',
     cancelButtonText: 'Batal',
-    background: '#121614',
-    color: '#cbd5e1'
+    background: document.documentElement.dataset.theme === 'light' ? '#ffffff' : '#121614',
+    color: document.documentElement.dataset.theme === 'light' ? '#17211c' : '#cbd5e1'
   });
 
   if (result.isConfirmed) {

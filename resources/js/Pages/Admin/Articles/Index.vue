@@ -510,7 +510,7 @@ const handleBulkDelete = async () => {
 
             <div v-if="reviewingArticle.excerpt" class="p-4 bg-emerald-950/20 border border-emerald-500/20 rounded-xl">
               <span class="text-[10px] font-extrabold text-emerald-400 uppercase tracking-wider block mb-1">Ringkasan Short Excerpt:</span>
-              <p class="text-xs text-slate-300 italic leading-relaxed">{{ reviewingArticle.excerpt }}</p>
+              <p class="text-xs text-slate-300 leading-relaxed"><em>{{ reviewingArticle.excerpt }}</em></p>
             </div>
 
             <!-- Full Rendered Body -->

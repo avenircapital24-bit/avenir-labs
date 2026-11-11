@@ -21,8 +21,15 @@ import math
 import datetime
 import collections
 import statistics as st
+import tempfile
+import shutil
 from pathlib import Path
 from typing import Optional, List, Dict, Any
+
+try:
+    import openpyxl
+except ImportError:
+    openpyxl = None
 
 # Load environment variables dari root .env Laravel jika ada
 try:
@@ -721,6 +728,261 @@ def tool_run_safe_select_query(query: str) -> str:
         return json.dumps({"status": "error", "message": str(e)})
 
 
+def tool_read_financial_xlsx(ticker: str, year: Optional[int] = None, quarter: Optional[str] = None, upload_id: Optional[int] = None, filename: Optional[str] = None) -> str:
+    """Membaca file asli laporan keuangan IDX (.xlsx / zip stream) untuk mengaudit nilai Laba Bersih yang Diatribusikan ke Pemilik Entitas Induk dan EPS (Earnings Per Share) secara transparan beserta nama worksheet, koordinat sel, satuan pembulatan resmi (Ribuan/Jutaan/Penuh), mata uang, dan nilai konversi IDR tanpa distorsi tabel database."""
+    if not openpyxl:
+        return json.dumps({"status": "error", "message": "Library 'openpyxl' belum terinstall."})
+    
+    t_clean = str(ticker).strip().upper()
+    if not t_clean:
+        return json.dumps({"status": "error", "message": "Parameter 'ticker' wajib diisi (misal: 'ADRO', 'AKRA', 'PTBA')."})
+
+    try:
+        conn = get_db_connection()
+        with conn.cursor() as cursor:
+            query = "SELECT id, filename, file_path, status FROM financial_ratio_uploads WHERE "
+            params = []
+            if upload_id:
+                query += "id = %s "
+                params.append(upload_id)
+            elif filename:
+                query += "filename LIKE %s "
+                params.append(f"%{filename}%")
+            else:
+                query += "filename LIKE %s "
+                params.append(f"%{t_clean}%")
+                if year:
+                    query += "AND filename LIKE %s "
+                    params.append(f"%{year}%")
+                if quarter:
+                    q_norm = str(quarter).upper().strip()
+                    if q_norm in ('1', 'Q1'):
+                        q_tag = '-I-'
+                    elif q_norm in ('2', 'Q2', '6M', '6M26'):
+                        q_tag = '-II-'
+                    elif q_norm in ('3', 'Q3', '9M', '9M26'):
+                        q_tag = '-III-'
+                    elif q_norm in ('4', 'Q4', 'FY', 'TAHUNAN'):
+                        q_tag = 'Tahunan'
+                    else:
+                        q_tag = q_norm
+                    query += "AND filename LIKE %s "
+                    params.append(f"%{q_tag}%")
+
+            query += "ORDER BY id DESC"
+            cursor.execute(query, tuple(params))
+            candidates = cursor.fetchall()
+        conn.close()
+    except Exception as e:
+        return json.dumps({"status": "error", "message": f"Database error: {str(e)}"})
+
+    if not candidates:
+        return json.dumps({
+            "status": "error",
+            "ticker": t_clean,
+            "message": f"Dokumen laporan keuangan untuk ticker '{t_clean}' tidak ditemukan dalam database upload."
+        })
+
+    # Cari file fisik yang ada di disk
+    base_dir = Path(__file__).resolve().parent.parent.parent
+    check_roots = [
+        base_dir / "storage" / "app" / "private",
+        base_dir / "storage" / "app",
+        base_dir,
+        Path("/home/avenir/live_html/storage/app/private"),
+        Path("/home/avenir/live_html/storage/app"),
+        Path("/home/avenir/public_html/storage/app/private"),
+    ]
+
+    valid_upload = None
+    found_path = None
+    for cand in candidates:
+        rel = cand["file_path"].lstrip("/")
+        for r in check_roots:
+            p = r / rel
+            if p.exists() and p.is_file():
+                valid_upload = cand
+                found_path = p
+                break
+        if valid_upload:
+            break
+
+    if not valid_upload or not found_path:
+        return json.dumps({
+            "status": "error",
+            "ticker": t_clean,
+            "candidates_count": len(candidates),
+            "latest_candidate_id": candidates[0]["id"] if candidates else None,
+            "latest_filename": candidates[0]["filename"] if candidates else None,
+            "message": f"File fisik laporan keuangan '{t_clean}' belum tersedia atau telah diarsipkan ke R2 storage."
+        })
+
+    temp_path = None
+    try:
+        if str(found_path).lower().endswith(".zip"):
+            with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
+                temp_path = tmp.name
+            shutil.copyfile(found_path, temp_path)
+            load_target = temp_path
+        else:
+            load_target = str(found_path)
+
+        wb = openpyxl.load_workbook(load_target, data_only=True)
+        sheet_names = wb.sheetnames
+
+        # 1. Ekstrak info sheet 1000000
+        rounding = "Penuh"
+        currency = "IDR"
+        entity_name = t_clean
+        conversion_rate = None
+
+        if "1000000" in sheet_names:
+            s_info = wb["1000000"]
+            for r in s_info.iter_rows(values_only=True):
+                line = " ".join([str(c) for c in r if c is not None])
+                line_lower = line.lower()
+                if "pembulatan" in line_lower:
+                    for c in r:
+                        if c and any(w in str(c).lower() for w in ("ribu", "thousand", "juta", "million", "miliar", "billion", "penuh", "full")):
+                            rounding = str(c).strip()
+                if "mata uang pelaporan" in line_lower:
+                    for c in r:
+                        if c and any(w in str(c).lower() for w in ("idr", "usd", "rupiah", "dollar", "dolar")):
+                            currency = str(c).strip()
+                if "kurs konversi" in line_lower:
+                    for c in r:
+                        try:
+                            val_f = float(c)
+                            if val_f > 1000:
+                                conversion_rate = val_f
+                        except (ValueError, TypeError):
+                            pass
+                if "nama entitas" in line_lower:
+                    for c in r:
+                        if c and "nama entitas" not in str(c).lower() and "entity name" not in str(c).lower():
+                            entity_name = str(c).strip()
+                            break
+
+        is_usd = any(w in currency.lower() for w in ("usd", "dollar", "dolar"))
+        fx_rate = (conversion_rate or 16200.0) if is_usd else 1.0
+
+        scale_mult = 1.0
+        r_lower = rounding.lower()
+        if "ribu" in r_lower or "thousand" in r_lower:
+            scale_mult = 1e3
+        elif "juta" in r_lower or "million" in r_lower:
+            scale_mult = 1e6
+        elif "miliar" in r_lower or "billion" in r_lower:
+            scale_mult = 1e9
+
+        profit_data = None
+        eps_data = None
+        checked_sheets = []
+
+        for sname in sheet_names:
+            if sname.startswith("13") or "laba" in sname.lower() or "profit" in sname.lower():
+                checked_sheets.append(sname)
+                s = wb[sname]
+                rows = list(s.iter_rows(values_only=True))
+                period_header = "CurrentPeriod"
+                if len(rows) >= 4 and len(rows[3]) > 1 and rows[3][1]:
+                    period_header = str(rows[3][1]).strip()
+
+                for r_idx, r_cols in enumerate(rows, start=1):
+                    if not r_cols or not r_cols[0]:
+                        continue
+                    label = str(r_cols[0]).strip()
+                    label_l = label.lower()
+
+                    # Laba Bersih Atribusi Entitas Induk
+                    if profit_data is None and ("entitas induk" in label_l or "parent entity" in label_l) and ("laba" in label_l or "profit" in label_l) and "komprehensif" not in label_l and "per saham" not in label_l:
+                        raw_val = None
+                        cell_coord = f"B{r_idx}"
+                        if len(r_cols) > 1 and isinstance(r_cols[1], (int, float)):
+                            raw_val = float(r_cols[1])
+                            cell_coord = f"B{r_idx}"
+                        elif len(r_cols) > 2 and isinstance(r_cols[2], (int, float)):
+                            raw_val = float(r_cols[2])
+                            cell_coord = f"C{r_idx}"
+
+                        if raw_val is not None:
+                            nominal_org = raw_val * scale_mult
+                            nominal_idr = nominal_org * fx_rate
+                            profit_data = {
+                                "worksheet": sname,
+                                "cell": cell_coord,
+                                "account_name": label,
+                                "raw_value": raw_val,
+                                "unit": rounding,
+                                "currency": currency,
+                                "period": period_header,
+                                "fx_rate": fx_rate,
+                                "net_profit_parent_original": nominal_org,
+                                "net_profit_parent_idr": nominal_idr,
+                                "net_profit_parent_miliar": round(nominal_idr / 1e9, 2)
+                            }
+
+                    # EPS Dasar
+                    if eps_data is None and ("per saham dasar" in label_l or "basic earnings" in label_l) and "dilusian" not in label_l and "dihentikan" not in label_l:
+                        raw_eps = None
+                        eps_coord = f"B{r_idx}"
+                        if len(r_cols) > 1 and isinstance(r_cols[1], (int, float)):
+                            raw_eps = float(r_cols[1])
+                            eps_coord = f"B{r_idx}"
+                        elif len(r_cols) > 2 and isinstance(r_cols[2], (int, float)):
+                            raw_eps = float(r_cols[2])
+                            eps_coord = f"C{r_idx}"
+
+                        if raw_eps is not None:
+                            eps_idr = raw_eps
+                            if is_usd:
+                                eps_idr = raw_eps * fx_rate
+                            elif scale_mult == 1000.0 and abs(raw_eps) < 1.0:
+                                eps_idr = raw_eps * 1000.0
+                            eps_data = {
+                                "worksheet": sname,
+                                "cell": eps_coord,
+                                "account_name": label,
+                                "raw_eps": raw_eps,
+                                "eps_idr": round(eps_idr, 4),
+                                "period": period_header,
+                                "unit": "USD / share" if is_usd else "IDR / share"
+                            }
+
+                    if profit_data is not None and eps_data is not None:
+                        break
+                if profit_data is not None and eps_data is not None:
+                    break
+
+        wb.close()
+
+        res = {
+            "status": "success",
+            "ticker": t_clean,
+            "entity_name": entity_name,
+            "document_id": int(valid_upload["id"]),
+            "filename": valid_upload["filename"],
+            "file_type": Path(valid_upload["filename"]).suffix.lower().replace(".", ""),
+            "available_sheets": sheet_names,
+            "checked_income_sheets": checked_sheets,
+            "currency": currency,
+            "unit": rounding,
+            "fx_rate": fx_rate,
+            "data": profit_data or {"note": "Baris laba atribusi induk tidak ditemukan pada sheet laba rugi terdeteksi."},
+            "eps_data": eps_data or {"note": "Baris EPS tidak ditemukan pada sheet laba rugi terdeteksi."},
+            "audit_note": "Nilai dibaca langsung dari sel fisik file IDX tanpa melalui agregasi database."
+        }
+        return json.dumps(res, indent=2)
+    except Exception as e:
+        return json.dumps({"status": "error", "ticker": t_clean, "message": f"Gagal membaca Excel: {str(e)}"})
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except OSError:
+                pass
+
+
 if mcp:
     mcp.tool()(tool_list_sectors)
     mcp.tool()(tool_get_sector_pe_distribution)
@@ -731,6 +993,7 @@ if mcp:
     mcp.tool()(tool_query_financials)
     mcp.tool()(tool_update_terminal_sector_data)
     mcp.tool()(tool_run_safe_select_query)
+    mcp.tool()(tool_read_financial_xlsx)
 
 
 if __name__ == "__main__":
