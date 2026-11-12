@@ -1384,7 +1384,6 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .soon{font-size:8px;color:var(--amber);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-left:auto;border:1px solid rgba(217,155,62,.35);padding:2px 6px;border-radius:4px}
 
 /* ===== hero (stance / headline / macro) ===== */
-.dh{grid-template-columns:236px 1fr 372px !important}
 .mstance .lab{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .mstance .big{font-size:28px;font-weight:700;color:var(--green);margin-top:9px;line-height:1.06;letter-spacing:-.01em}
 .mstance .meta{margin-top:15px;display:flex;flex-direction:column;gap:8px}
@@ -1508,7 +1507,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .mvr .ch{font-weight:700;width:62px;text-align:right;flex-shrink:0}
 
 /* what changed ribbon */
-.changed{display:flex;align-items:stretch;background:linear-gradient(90deg,var(--ribbon-start),var(--ribbon-end));border:1px solid var(--line2);border-radius:10px;padding:11px 4px;overflow:hidden}
+.changed{display:flex;align-items:stretch;background:linear-gradient(90deg,var(--ribbon-start),var(--ribbon-end));border:none;border-radius:0;padding:11px 4px;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .changed .lab{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--green);font-weight:700;padding:0 16px;border-right:1px solid var(--line);white-space:nowrap;display:flex;align-items:center;gap:7px}
 .changed .lab .pulse{width:7px;height:7px;border-radius:50%;background:var(--green)}
 .chg{display:flex;flex-direction:column;gap:3px;padding:0 17px;border-right:1px solid var(--line);justify-content:center}
@@ -1632,41 +1631,12 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 
 @media screen and (max-width: 1024px) {
-  .hero, .dh {
-    grid-template-columns: 1fr !important;
-    gap: 20px;
-  }
-  .grid {
-    display: flex;
-    flex-direction: column;
-  }
   .span3, .span4, .span5, .span6, .span7, .span8, .span12 {
-    grid-column: span 12;
+    grid-column: 1 / -1;
     width: 100%;
-  }
-  .idx3, .oa, .intern, .smstats, .sheat {
-    grid-template-columns: repeat(2, 1fr);
   }
   .movers {
     grid-template-columns: 1fr;
-  }
-  .phead {
-    flex-direction: column;
-    gap: 16px;
-  }
-  .phead .right {
-    align-items: flex-start;
-    text-align: left;
-  }
-  .macros {
-    border-left: none;
-    border-top: 1px solid var(--line);
-    padding-left: 0;
-    padding-top: 20px;
-  }
-  .hero-stats {
-    border-left: none;
-    padding-left: 0;
   }
   .conf, .cal2 {
     display: block;
@@ -1677,32 +1647,60 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
   }
 }
 
-@media screen and (max-width: 640px) {
-  .card, .hero {
-    background: transparent !important;
-    border: none !important;
-    border-radius: 0 !important;
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-    box-shadow: none !important;
-    border-bottom: 8px solid var(--line) !important;
-    margin-bottom: 16px !important;
-    padding-bottom: 24px !important;
+@media screen and (max-width: 859px) {
+  .span3, .span4, .span5, .span6, .span7, .span8, .span12 {
+    grid-column: 1 / -1;
+    width: 100%;
   }
-  .card:last-child, .hero:last-child {
-    border-bottom: none !important;
-  }
-  .idx3, .oa, .intern, .smstats, .sheat {
-    grid-template-columns: 1fr;
-  }
-  .changed {
+  .phead {
+    padding: 10px 12px;
     flex-direction: column;
     gap: 10px;
-    padding: 15px;
   }
-  .changed .lab, .chg {
-    border-right: none;
-    padding: 5px 0;
+  .phead .right {
+    text-align: left;
+    align-items: flex-start;
+  }
+  .hero, .hero.dh {
+    display: block !important;
+    padding: 12px !important;
+  }
+  .hero-stats, .macros {
+    border-left: none;
+    padding-left: 0;
+    margin-top: 12px;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  .macros {
+    display: block;
+  }
+  .hero-head h2 {
+    font-size: 17px;
+  }
+  .hero-head p {
+    font-size: 12.5px;
+  }
+  .mstance .m {
+    display: block;
+  }
+  .mstance .m .v {
+    display: block;
+    text-align: left;
+    margin-top: 3px;
+  }
+  .idx3, .oa, .intern, .smstats, .sheat {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .deskbrief-page :deep(.stmap-head),
+  .deskbrief-page :deep(.p6bar),
+  .deskbrief-page :deep(.p4range-sel) {
+    flex-wrap: wrap;
+  }
+  .deskbrief-page :deep(.stmap-head .seg),
+  .deskbrief-page :deep(.p6range) {
+    margin-left: 0;
+    text-align: left;
   }
 }
 

@@ -308,4 +308,20 @@ const noteText = computed(() => {
   display: block;
   margin-top: 1px;
 }
+@media (max-width: 859px) {
+  .p5head {
+    display: block;
+  }
+  .conf {
+    font-size: 11px;
+  }
+  .conf th, .conf td {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+  .confscore {
+    padding: 4px 5px;
+    font-size: 8px;
+  }
+}
 </style>
