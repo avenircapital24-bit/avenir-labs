@@ -367,8 +367,8 @@ const OFFICIAL_11_SECTORS = [
 ];
 
 function getColor(c) {
-  if (c > 0.05) return d3.scaleLinear().domain([0, 1, 3, 5]).range(["#13291E", "#166534", "#15803D", "#16A34A"]).clamp(true)(c);
-  if (c < -0.05) return d3.scaleLinear().domain([-5, -3, -1, 0]).range(["#DC2626", "#B91C1C", "#6E2834", "#1F161B"]).clamp(true)(c);
+  if (c > 0.05) return d3.scaleLinear().domain([0, 1, 3, 5]).range(["#34A867", "#1E7E4A", "#125732", "#06361D"]).clamp(true)(c);
+  if (c < -0.05) return d3.scaleLinear().domain([-5, -3, -1, 0]).range(["#450A0A", "#7F1D1D", "#B91C1C", "#E05252"]).clamp(true)(c);
   return '#CA8A04';
 }
 
