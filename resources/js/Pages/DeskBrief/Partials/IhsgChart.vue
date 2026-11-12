@@ -225,11 +225,11 @@ const chartOptions = computed(() => ({
     <div class="hidden md:flex flex-row justify-between items-center mb-6">
       <div>
         <div class="flex items-center gap-3">
-          <h2 class="text-xl font-bold tracking-tight" style="margin:0;color:var(--ink)">IHSG</h2>
+          <h2 class="text-lg font-bold tracking-tight" style="margin:0;color:var(--ink)">IHSG</h2>
           <span class="text-xs font-semibold" style="color:var(--muted); background:var(--bg2); padding:3px 8px; border-radius:4px">Indeks Harga Saham Gabungan</span>
         </div>
         <div class="mt-2 flex items-baseline gap-3">
-          <span class="text-3xl font-bold" style="font-variant-numeric:tabular-nums;color:var(--ink)">{{ displayData ? parseFloat(displayData.value).toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2}) : '0' }}</span>
+          <span class="text-2xl font-bold" style="font-variant-numeric:tabular-nums;color:var(--ink)">{{ displayData ? parseFloat(displayData.value).toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2}) : '0' }}</span>
           <span :class="['text-sm font-semibold flex items-center']" :style="{ color: displayIsUp ? 'var(--green)' : 'var(--red)' }">
             <svg v-if="displayIsUp" class="w-4 h-4 mr-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
             <svg v-else class="w-4 h-4 mr-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0v-8m0 8l-8-8-4 4-6-6" /></svg>

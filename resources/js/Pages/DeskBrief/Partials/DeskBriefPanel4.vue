@@ -44,13 +44,13 @@
 
           <!-- Latest Value & Subtitle Info -->
           <div class="mt-2 flex items-baseline gap-2.5 flex-wrap">
-            <span class="font-bold text-[var(--brand-header-text)]" style="font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums">
+            <span class="font-bold text-[var(--brand-header-text)]" style="font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums">
               {{ chartStats.current }}
             </span>
-            <span class="font-semibold px-2 py-0.5 rounded-md" style="font-size:10px" :style="{ color: chartColor, background: 'var(--inset)', border: '1px solid var(--line2)' }">
+            <span class="font-semibold px-2 py-0.5 rounded-md" style="font-size:10.5px" :style="{ color: chartColor, background: 'var(--inset)', border: '1px solid var(--line2)' }">
               {{ chartStats.lvl }}
             </span>
-            <span class="font-medium" style="font-size:10px;color:var(--muted)">
+            <span class="font-medium" style="font-size:10.5px;color:var(--muted)">
               {{ sourceDesc }}
             </span>
           </div>
@@ -158,10 +158,10 @@
 
             <!-- Score & Phase Label Moved Below Pivot to Prevent Needle Overlap -->
             <div class="text-center mt-1">
-              <div class="font-extrabold font-mono tracking-tight leading-none" style="font-size:24px" :style="{ color: fgColor }">
+              <div class="font-extrabold font-mono tracking-tight leading-none" style="font-size:22px" :style="{ color: fgColor }">
                 {{ currentFgScore }}
               </div>
-              <div class="font-bold tracking-widest uppercase mt-1" style="font-size:10px" :style="{ color: fgColor }">
+              <div class="font-bold tracking-widest uppercase mt-1" style="font-size:10.5px" :style="{ color: fgColor }">
                 {{ fgPhaseLabel }}
               </div>
             </div>
@@ -882,9 +882,9 @@ const macroChartOptions = computed(() => {
 
 .smstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
 .sms { background: var(--inset); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
-.sms .k { font-size: 8.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
-.sms .v { font-size: 16px; font-weight: 700; margin-top: 4px; }
-.sms .s { font-size: 9.5px; color: var(--faint); margin-top: 2px; }
+.sms .k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.sms .v { font-size: 15.5px; font-weight: 700; margin-top: 4px; }
+.sms .s { font-size: 10px; color: var(--faint); margin-top: 2px; }
 
 .span-4a { grid-column: span 12; }
 .span-4bc { grid-column: span 12; }
