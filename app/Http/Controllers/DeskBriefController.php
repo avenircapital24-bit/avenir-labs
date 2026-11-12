@@ -924,12 +924,22 @@ class DeskBriefController extends Controller
         $advSnap = MarketSnapshot::where('date', $date)->where('symbol_or_metric', 'ADVANCERS')->value('value');
         $decSnap = MarketSnapshot::where('date', $date)->where('symbol_or_metric', 'DECLINERS')->value('value');
 
+        $todayAdv = $advSnap !== null ? (int)$advSnap : 458;
+        $todayDec = $decSnap !== null ? (int)$decSnap : 220;
+        $breadthStats = $this->buildMarketBreadthData($date, $todayAdv, $todayDec);
+
         $internalsData = [
-            'advances' => $advSnap !== null ? (int)$advSnap : 113,
-            'declines' => $decSnap !== null ? (int)$decSnap : 618,
+            'advances' => $todayAdv,
+            'declines' => $todayDec,
             'above_200dma' => 58,
             'new_highs' => 24,
             'new_lows' => 10,
+            'mcclellan' => $breadthStats['mcclellan_latest'],
+            'ad_line_latest' => $breadthStats['ad_line_latest'],
+            'ad_line' => $breadthStats['ad_line'],
+            'dates' => $breadthStats['dates'],
+            'trough_date' => $breadthStats['trough_date'],
+            'trough_value' => $breadthStats['trough_value'],
         ];
 
         $periodConclusionEngine = app(\App\Services\MarketIntelligence\PeriodConclusionEngine::class);
@@ -2271,5 +2281,86 @@ class DeskBriefController extends Controller
                 'fearGreed' => $fgData,
             ];
         });
+    }
+
+    /**
+     * Hitung AD Line Kumulatif (22 sesi terakhir) dan McClellan Oscillator (EMA19 - EMA39 net A/D)
+     * dari histori MarketSnapshot ADVANCERS/DECLINERS.
+     */
+    private function buildMarketBreadthData(string $date, int $todayAdv, int $todayDec): array
+    {
+        $rows = MarketSnapshot::whereIn('symbol_or_metric', ['ADVANCERS', 'DECLINERS'])
+            ->where('date', '<=', $date)
+            ->orderBy('date', 'asc')
+            ->get(['date', 'symbol_or_metric', 'value']);
+
+        $byDate = [];
+        foreach ($rows as $row) {
+            $d = substr((string)$row->date, 0, 10);
+            $byDate[$d][$row->symbol_or_metric] = (int)$row->value;
+        }
+        if (!isset($byDate[$date])) {
+            $byDate[$date] = ['ADVANCERS' => $todayAdv, 'DECLINERS' => $todayDec];
+        }
+        ksort($byDate);
+
+        $allDates = array_keys($byDate);
+        if (count($allDates) < 2) {
+            $net = $todayAdv - $todayDec;
+            return [
+                'dates' => [$date],
+                'ad_line' => [$net],
+                'mcclellan_latest' => round($net * 0.1, 1),
+                'ad_line_latest' => $net,
+                'trough_date' => $date,
+                'trough_value' => $net,
+            ];
+        }
+
+        // Ambil maksimal 45 sesi terakhir untuk akurasi EMA39 McClellan Oscillator
+        $recentDates = array_slice($allDates, -45);
+        $ema19 = null;
+        $ema39 = null;
+        $k19 = 2 / (19 + 1);
+        $k39 = 2 / (39 + 1);
+
+        $seriesDates = [];
+        $cumAd = 0;
+        $adSeries = [];
+        $mcSeries = [];
+
+        foreach ($recentDates as $d) {
+            $adv = $byDate[$d]['ADVANCERS'] ?? 0;
+            $dec = $byDate[$d]['DECLINERS'] ?? 0;
+            $net = $adv - $dec;
+            $cumAd += $net;
+
+            $ema19 = ($ema19 === null) ? (float)$net : ($net * $k19 + $ema19 * (1 - $k19));
+            $ema39 = ($ema39 === null) ? (float)$net : ($net * $k39 + $ema39 * (1 - $k39));
+
+            $seriesDates[] = $d;
+            $adSeries[] = $cumAd;
+            $mcSeries[] = round($ema19 - $ema39, 1);
+        }
+
+        // Tampilkan 22 sesi terakhir pada grafik AD Line Kumulatif
+        $sliceStart = max(0, count($seriesDates) - 22);
+        $displayDates = array_slice($seriesDates, $sliceStart);
+        $displayAd = array_slice($adSeries, $sliceStart);
+
+        // Re-base AD Line pada window atau gunakan nilai kumulatif penuh?
+        // Gunakan nilai kumulatif 22 sesi agar trough & pemulihan terbaca jelas
+        $troughVal = min($displayAd);
+        $troughIdx = array_search($troughVal, $displayAd, true);
+        $troughDate = $displayDates[$troughIdx !== false ? $troughIdx : 0];
+
+        return [
+            'dates' => $displayDates,
+            'ad_line' => $displayAd,
+            'mcclellan_latest' => end($mcSeries) !== false ? (float)end($mcSeries) : 0.0,
+            'ad_line_latest' => end($displayAd) !== false ? (int)end($displayAd) : 0,
+            'trough_date' => $troughDate,
+            'trough_value' => (int)$troughVal,
+        ];
     }
 }

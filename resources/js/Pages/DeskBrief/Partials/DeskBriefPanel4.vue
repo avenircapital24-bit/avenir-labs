@@ -6,9 +6,9 @@
       <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-3 gap-4">
         <div>
           <div class="flex items-center gap-3 flex-wrap">
-            <h2 class="text-[var(--brand-header-text)] text-xl font-bold tracking-tight m-0">
-              <span style="color:#888; font-weight:700; margin-right:6px">4a.</span>REGIME &amp; FLOW
-            </h2>
+            <div class="chd" style="border:none;padding:0;margin:0">
+              <div class="t"><b>4a.</b>REGIME &amp; FLOW</div>
+            </div>
 
             <!-- Dropdown chart selector for 4a -->
             <div class="p4dd" :class="{ open: ddOpen }" @click.stop="ddOpen = !ddOpen">
@@ -43,14 +43,14 @@
           </div>
 
           <!-- Latest Value & Subtitle Info -->
-          <div class="mt-2 flex items-baseline gap-3 flex-wrap">
-            <span class="text-3xl font-bold text-[var(--brand-header-text)]" style="font-variant-numeric:tabular-nums">
+          <div class="mt-2 flex items-baseline gap-2.5 flex-wrap">
+            <span class="font-bold text-[var(--brand-header-text)]" style="font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums">
               {{ chartStats.current }}
             </span>
-            <span class="text-sm font-semibold px-2.5 py-1 rounded-md" :style="{ color: chartColor, background: 'var(--inset)', border: '1px solid var(--line2)' }">
+            <span class="font-semibold px-2 py-0.5 rounded-md" style="font-size:10px" :style="{ color: chartColor, background: 'var(--inset)', border: '1px solid var(--line2)' }">
               {{ chartStats.lvl }}
             </span>
-            <span class="text-xs font-medium" style="color:var(--muted)">
+            <span class="font-medium" style="font-size:10px;color:var(--muted)">
               {{ sourceDesc }}
             </span>
           </div>
@@ -62,8 +62,8 @@
             v-for="tf in timeframes" 
             :key="tf"
             @click="activeTimeframe = tf"
-            :class="['px-3 py-1 text-xs font-medium rounded-md transition-colors', activeTimeframe === tf ? 'text-[var(--brand-ink)] shadow-sm' : 'hover:text-white']"
-            :style="activeTimeframe === tf ? 'background:var(--card)' : 'color:var(--muted)'"
+            :class="['px-2.5 py-1 font-semibold rounded-md transition-colors', activeTimeframe === tf ? 'text-[var(--brand-ink)] shadow-sm' : 'hover:text-white']"
+            :style="activeTimeframe === tf ? 'font-size:10px;background:var(--card)' : 'font-size:10px;color:var(--muted)'"
           >
             {{ tf }}
           </button>
@@ -114,19 +114,17 @@
     </div>
 
     <!-- ==================== DUAL CARDS 4b & 4c ==================== -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
       
-      <!-- 4c. FEAR & GREED IDX (ORDER 1 ON NARROW / MOBILE, RIGHT COL 4 ON DESKTOP) -->
-      <div class="lg:col-span-4 lg:order-2 order-1 bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4c">
+      <!-- 4c. FEAR & GREED IDX (ORDER 1 ON NARROW / MOBILE, RIGHT COL 6 ON DESKTOP - EQUAL SPACE) -->
+      <div class="lg:col-span-6 lg:order-2 order-1 h-full bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4c">
         <div>
           <!-- Header 4c -->
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-sm font-bold text-[var(--brand-header-text)] tracking-wide uppercase flex items-center gap-2">
-              <span class="text-emerald-400 font-mono font-extrabold">4c.</span> FEAR &amp; GREED IDX
-            </h3>
-            <span class="text-[10px] font-mono text-[var(--muted)]">0 – 100</span>
+          <div class="chd" style="margin-bottom:8px;padding-bottom:8px">
+            <div class="t"><b>4c.</b>FEAR &amp; GREED IDX</div>
+            <div class="meta">0 – 100</div>
           </div>
-          <p class="text-[11px] text-[var(--muted)] mb-4">
+          <p class="mb-3" style="font-size:10px;color:var(--muted)">
             {{ fgMeta.emitenCount || '957' }} emiten · 5 komponen · data {{ fgMeta.dataDate || '28 Agu 2026' }}
           </p>
 
@@ -160,10 +158,10 @@
 
             <!-- Score & Phase Label Moved Below Pivot to Prevent Needle Overlap -->
             <div class="text-center mt-1">
-              <div class="text-3xl font-extrabold font-mono tracking-tight leading-none" :style="{ color: fgColor }">
+              <div class="font-extrabold font-mono tracking-tight leading-none" style="font-size:24px" :style="{ color: fgColor }">
                 {{ currentFgScore }}
               </div>
-              <div class="text-xs font-bold tracking-widest uppercase mt-1" :style="{ color: fgColor }">
+              <div class="font-bold tracking-widest uppercase mt-1" style="font-size:10px" :style="{ color: fgColor }">
                 {{ fgPhaseLabel }}
               </div>
             </div>
@@ -195,35 +193,30 @@
         </div>
       </div>
 
-      <!-- 4b. SIKLUS MAKRO (ORDER 2 ON NARROW / MOBILE, LEFT COL 8 ON DESKTOP) -->
-      <div class="lg:col-span-8 lg:order-1 order-2 bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4b">
+      <!-- 4b. SIKLUS MAKRO (ORDER 2 ON NARROW / MOBILE, LEFT COL 6 ON DESKTOP - EQUAL SPACE) -->
+      <div class="lg:col-span-6 lg:order-1 order-2 h-full bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4b">
         <div>
           <!-- Header 4b -->
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-3 gap-2">
-            <div>
-              <h3 class="text-sm font-bold text-[var(--brand-header-text)] tracking-wide uppercase flex items-center gap-2">
-                <span class="text-blue-400 font-mono font-extrabold">4b.</span> SIKLUS MAKRO
-              </h3>
-              <div class="flex items-baseline gap-2 mt-1 flex-wrap">
-                <span class="text-xl font-extrabold tracking-tight" :style="{ color: macroPhaseColor }">
-                  {{ macroPhaseName }}
-                </span>
-                <span class="text-xs text-[var(--muted)] font-mono">
-                  sejak {{ macroPhaseSince }} · skor {{ macroZScoreStr }}
-                </span>
-              </div>
-            </div>
-
-            <!-- Timeframe selector -->
-            <div class="flex items-center gap-1 bg-[var(--bg2)] p-1 rounded-md text-xs">
+          <div class="chd" style="margin-bottom:8px;padding-bottom:8px">
+            <div class="t"><b>4b.</b>SIKLUS MAKRO</div>
+            <div class="flex items-center gap-1 bg-[var(--bg2)] p-0.5 rounded-md">
               <button 
                 v-for="tf in macroTimeframes" 
                 :key="tf"
                 @click="activeMacroTf = tf"
-                :class="['px-2.5 py-0.5 rounded font-mono font-bold transition-all', activeMacroTf === tf ? 'bg-blue-600 text-[var(--brand-header-text)] shadow' : 'text-gray-400 hover:text-white']">
+                :class="['px-2 py-0.5 rounded font-mono font-bold transition-all', activeMacroTf === tf ? 'bg-blue-600 text-[var(--brand-header-text)] shadow' : 'text-gray-400 hover:text-white']"
+                style="font-size:9.5px">
                 {{ tf }}
               </button>
             </div>
+          </div>
+          <div class="flex items-baseline gap-2 mb-3 flex-wrap">
+            <span class="font-extrabold tracking-tight" style="font-size:18px" :style="{ color: macroPhaseColor }">
+              {{ macroPhaseName }}
+            </span>
+            <span class="font-mono" style="font-size:10px;color:var(--muted)">
+              sejak {{ macroPhaseSince }} · skor {{ macroZScoreStr }}
+            </span>
           </div>
 
           <!-- Main Bar Chart Container (Historical Z-Score Bar Chart + Index Line) -->

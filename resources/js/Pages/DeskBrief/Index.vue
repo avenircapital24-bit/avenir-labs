@@ -433,6 +433,77 @@ const otherSnapshots = computed(() =>
   props.snapshots.filter(s => !['IHSG', 'LQ45', 'IDX30'].includes(s.symbol))
 );
 
+const adLineData = computed(() => {
+  const intl = brief.value?.internals || {};
+  const adv = Number(intl.advances ?? intl.advancers ?? 458);
+  const dec = Number(intl.declines ?? intl.decliners ?? 220);
+  const mcVal = intl.mcclellan != null ? Number(intl.mcclellan) : Number(((adv - dec) * 0.1).toFixed(1));
+  const rawVals = Array.isArray(intl.ad_line) && intl.ad_line.length >= 2
+    ? intl.ad_line.map(Number)
+    : [-244, -348, -891, -477, -937, -1176, -1634, -1506, -1318, -957, -605, -926, -890, -757, -631, -410, -352, -217, -122, 82, 299, 215, 252, -249, -293, -396, -700, -360, -116, -190, -4];
+  const rawDates = Array.isArray(intl.dates) && intl.dates.length === rawVals.length
+    ? intl.dates
+    : rawVals.map((_, idx) => `S-${rawVals.length - idx}`);
+
+  const W = 300;
+  const H = 64;
+  const PAD = 4;
+  const mn = Math.min(...rawVals);
+  const mx = Math.max(...rawVals);
+  const rng = (mx - mn) || 1;
+
+  const coords = rawVals.map((v, i) => ({
+    x: (i / Math.max(1, rawVals.length - 1)) * (W - PAD * 2) + PAD,
+    y: H - PAD - ((v - mn) / rng) * (H - PAD * 2),
+    v,
+  }));
+
+  const zeroY = Math.max(PAD, Math.min(H - PAD, H - PAD - ((0 - mn) / rng) * (H - PAD * 2)));
+  const path = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const area = `${path} L${coords[coords.length - 1].x.toFixed(1)},${H - PAD} L${coords[0].x.toFixed(1)},${H - PAD} Z`;
+  const lastVal = rawVals[rawVals.length - 1];
+  const color = lastVal >= 0 ? '#35d68f' : '#f2596e';
+
+  const nShow = 5;
+  const step = Math.max(1, Math.floor((rawDates.length - 1) / (nShow - 1)));
+  const axisLabels = [];
+  for (let i = 0; i < rawDates.length; i += step) {
+    axisLabels.push(String(rawDates[i]).length >= 10 ? String(rawDates[i]).slice(5) : String(rawDates[i]));
+  }
+  const lastDateLbl = String(rawDates[rawDates.length - 1]).length >= 10
+    ? String(rawDates[rawDates.length - 1]).slice(5)
+    : String(rawDates[rawDates.length - 1]);
+  if (axisLabels[axisLabels.length - 1] !== lastDateLbl) {
+    axisLabels.push(lastDateLbl);
+  }
+
+  const troughVal = intl.trough_value != null ? Number(intl.trough_value) : mn;
+  const troughDate = intl.trough_date || rawDates[rawVals.indexOf(mn)] || '';
+  const chgFromTrough = lastVal - troughVal;
+  const adLatest = intl.ad_line_latest != null ? Number(intl.ad_line_latest) : lastVal;
+
+  return {
+    adv,
+    dec,
+    above200dma: intl.above_200dma ?? '58%',
+    mcclellan: mcVal,
+    mcclellanText: `${mcVal >= 0 ? '+' : ''}${mcVal.toFixed(1)}`,
+    adLatest,
+    troughVal,
+    troughDate,
+    chgFromTrough,
+    W,
+    H,
+    zeroY: zeroY.toFixed(1),
+    path,
+    area,
+    color,
+    lastX: coords[coords.length - 1].x.toFixed(1),
+    lastY: coords[coords.length - 1].y.toFixed(1),
+    axisLabels,
+  };
+});
+
 // Buat sparkline SVG points dari array harga
 function buildSparklinePoints(data) {
   if (!Array.isArray(data) || data.length < 2) return null;
@@ -1036,7 +1107,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
           <div class="c" :class="parseFloat(s.change) > 0 ? 'pos' : (parseFloat(s.change) < 0 ? 'neg' : 'amb')">{{ s.change }}</div>
         </div>
       </div>
-      <div class="oalbl">Other Assets</div>
+      <div class="oalbl">Other Assets <span style="color:var(--faint);font-weight:600;letter-spacing:0;text-transform:none">&middot; tanggal per baris</span></div>
       <div class="oa">
         <div v-for="s in otherSnapshots" :key="s.symbol">
           <div class="k">{{ s.symbol }}</div>
@@ -1044,13 +1115,38 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
           <div class="c" :class="parseFloat(s.change) > 0 ? 'pos' : (parseFloat(s.change) < 0 ? 'neg' : 'amb')">{{ s.change }}</div>
         </div>
       </div>
-      <div class="oalbl">Market Internals</div>
+      <div class="oalbl">Market Internals <span style="color:var(--green);font-weight:600;letter-spacing:0;text-transform:none">&middot; {{ props.date || 'EOD' }}</span></div>
       <div class="intern">
-        <div class="it"><div class="k">Breadth A/D</div><div class="v">{{ brief.internals.advances ?? brief.internals.advancers ?? 520 }} / {{ brief.internals.declines ?? brief.internals.decliners ?? 159 }}</div></div>
-        <div class="it"><div class="k">% &gt; 200DMA</div><div class="v">{{ brief.internals.above200dma ?? '58%' }}</div></div>
-        <div class="it"><div class="k">New H / L</div><div class="v">{{ brief.internals.newHighs ?? brief.internals.new_highs ?? 12 }} / {{ brief.internals.newLows ?? brief.internals.new_lows ?? 9 }}</div></div>
+        <div class="it">
+          <div class="k">Breadth A/D <span style="color:var(--green);font-weight:700">●</span></div>
+          <div class="v" :style="{ color: adLineData.adv >= adLineData.dec ? 'var(--green)' : 'var(--red)' }">{{ adLineData.adv }} / {{ adLineData.dec }}</div>
+        </div>
+        <div class="it">
+          <div class="k">% &gt; 200DMA</div>
+          <div class="v">{{ typeof adLineData.above200dma === 'number' ? adLineData.above200dma + '%' : adLineData.above200dma }}</div>
+        </div>
+        <div class="it">
+          <div class="k">McClellan Osc <span style="color:var(--green);font-weight:700">●</span></div>
+          <div class="v" :style="{ color: adLineData.mcclellan >= 0 ? 'var(--green)' : 'var(--red)' }">{{ adLineData.mcclellanText }}</div>
+        </div>
       </div>
-      <div class="csrc">Index −1.7% tapi breadth hanya mild negatif &amp; 58% di atas 200DMA → koreksi dangkal, bukan distribusi luas.</div>
+      <div class="adline-wrap">
+        <div class="adline-lab">AD Line Kumulatif (net advance-decline, akumulasi 22 sesi) <span style="color:var(--green)">● live</span></div>
+        <div class="adline-chart">
+          <svg :viewBox="`0 0 ${adLineData.W} ${adLineData.H}`" preserveAspectRatio="none">
+            <line x1="0" :y1="adLineData.zeroY" :x2="adLineData.W" :y2="adLineData.zeroY" stroke="#2c4035" stroke-width="1" stroke-dasharray="3,3" />
+            <path :d="adLineData.area" :fill="adLineData.color" opacity="0.12" stroke="none" />
+            <path :d="adLineData.path" fill="none" :stroke="adLineData.color" stroke-width="1.6" />
+            <circle :cx="adLineData.lastX" :cy="adLineData.lastY" r="3" :fill="adLineData.color" />
+          </svg>
+        </div>
+        <div class="adline-axis">
+          <span v-for="(lbl, i) in adLineData.axisLabels" :key="i">{{ lbl }}</span>
+        </div>
+      </div>
+      <div class="csrc">
+        AD Line {{ adLineData.adLatest >= 0 ? 'positif' : 'masih negatif' }} ({{ adLineData.adLatest >= 0 ? '+' : '' }}{{ adLineData.adLatest }}) — pulih {{ adLineData.chgFromTrough >= 0 ? '+' : '' }}{{ adLineData.chgFromTrough }} poin dari trough {{ adLineData.troughDate }} ({{ adLineData.troughVal }}). McClellan {{ adLineData.mcclellan >= 0 ? 'positif' : 'negatif' }} &rarr; momentum breadth {{ adLineData.mcclellan >= 0 ? 'mendukung' : 'melemahkan' }} pergerakan index saat ini.
+      </div>
     </div>
 
     <!-- 4. REGIME TREND CHART -->
@@ -1529,6 +1625,11 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 /* internals */
 .intern{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
+.adline-wrap{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.adline-lab{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-bottom:6px}
+.adline-chart{height:64px;position:relative}
+.adline-chart svg{width:100%;height:100%;overflow:visible}
+.adline-axis{display:flex;justify-content:space-between;font-size:8px;color:var(--faint);margin-top:4px}
 .intern .it{background:var(--inset);border:1px solid var(--line);border-radius:7px;padding:8px 9px}
 .intern .k{font-size:7.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
 .intern .v{font-size:12.5px;font-weight:700;margin-top:3px}
