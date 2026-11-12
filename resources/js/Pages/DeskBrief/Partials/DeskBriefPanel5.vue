@@ -5,7 +5,27 @@
       <div class="meta" id="p5Meta">{{ metaText }}</div>
     </div>
     <div class="p5head" id="p5Head" v-html="headText"></div>
-    <div class="table-responsive">
+    <div v-if="canScrollLeft || canScrollRight" class="p5scroll-bar">
+      <button
+        type="button"
+        class="p5scroll-btn"
+        aria-label="Geser tabel ke kiri"
+        :disabled="!canScrollLeft"
+        @click="scrollTable(-1)"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <button
+        type="button"
+        class="p5scroll-btn"
+        aria-label="Geser tabel ke kanan"
+        :disabled="!canScrollRight"
+        @click="scrollTable(1)"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+    <div ref="tableWrapRef" class="table-responsive" @scroll="updateScrollState">
     <table class="conf">
       <thead>
         <tr>
@@ -46,12 +66,40 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { CONF } from './MockDataPanel567.js';
 
 const props = defineProps({
   date: { type: String, default: null },
   confData: { type: Object, default: null }
+});
+
+const tableWrapRef = ref(null);
+const canScrollLeft = ref(false);
+const canScrollRight = ref(false);
+
+const updateScrollState = () => {
+  const el = tableWrapRef.value;
+  if (!el) return;
+  const maxScroll = el.scrollWidth - el.clientWidth;
+  canScrollLeft.value = el.scrollLeft > 2;
+  canScrollRight.value = maxScroll > 2 && el.scrollLeft < maxScroll - 2;
+};
+
+const scrollTable = (dir) => {
+  const el = tableWrapRef.value;
+  if (!el) return;
+  const step = Math.max(180, Math.round(el.clientWidth * 0.65));
+  el.scrollBy({ left: dir * step, behavior: 'smooth' });
+};
+
+onMounted(() => {
+  nextTick(updateScrollState);
+  window.addEventListener('resize', updateScrollState);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', updateScrollState);
 });
 
 const conf = computed(() => {
@@ -64,6 +112,7 @@ const conf = computed(() => {
   return CONF;
 });
 const rows = computed(() => conf.value.rows || []);
+watch(rows, () => nextTick(updateScrollState));
 const dates = computed(() => {
   const list = [...(conf.value.dates || [])];
   if (props.date && !list.includes(props.date)) {
@@ -208,6 +257,35 @@ const noteText = computed(() => {
 .num { font-variant-numeric: tabular-nums; }
 .span6 { grid-column: span 6; }
 
+.p5scroll-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.p5scroll-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--card2, #13201B);
+  border: 1px solid var(--line2, #24382D);
+  color: var(--ink, #E6EFE9);
+  cursor: pointer;
+  transition: background .15s, border-color .15s, opacity .15s;
+}
+.p5scroll-btn:hover:not(:disabled) {
+  background: var(--surface-selected, #192A23);
+  border-color: var(--line3, #2C4435);
+}
+.p5scroll-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .table-responsive {
   display: block;
   width: 100%;
@@ -322,8 +400,11 @@ const noteText = computed(() => {
     display: block;
   }
   .conf {
-    min-width: 540px;
+    min-width: 580px;
     font-size: 11px;
+  }
+  .conf th {
+    white-space: nowrap;
   }
 }
 </style>
