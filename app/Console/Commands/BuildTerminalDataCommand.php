@@ -1461,7 +1461,12 @@ class BuildTerminalDataCommand extends Command
         $latestLb = end($lb) ?: null;
         $latestEq = end($eq) ?: null;
         $latestRev = end($revTTM) ?: (end($rev) ?: null);
-        $latestNi = end($niTTM) ?: (end($ni) ?: null);
+        $latestPo = end($poTTM);
+        $latestNiTtm = end($niTTM);
+        $latestNiQ = end($ni);
+        $latestNi = ($latestPo !== false && $latestPo !== null)
+            ? $latestPo
+            : (($latestNiTtm !== false && $latestNiTtm !== null) ? $latestNiTtm : (($latestNiQ !== false) ? $latestNiQ : null));
 
         // P/E TTM Emiten: hitung riil apa adanya (positif maupun negatif untuk emiten rugi sesuai Pasal 18 .cursorrules)
         $latestPer = ($latestPx > 0 && $latestEps !== null && $latestEps != 0) 
