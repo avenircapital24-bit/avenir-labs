@@ -369,7 +369,7 @@ const OFFICIAL_11_SECTORS = [
 function getColor(c) {
   if (c > 0.05) return d3.scaleLinear().domain([0, 1, 3, 5]).range(["#13291E", "#1F9E68", "#2BBF7E", "#35D68F"])(c);
   if (c < -0.05) return d3.scaleLinear().domain([-5, -3, -1, 0]).range(["#F2596E", "#C44256", "#6E2834", "#1F161B"])(c);
-  return '#1D2E26';
+  return '#CA8A04';
 }
 
 function getStocksForSector(secName) {
@@ -682,13 +682,13 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
 .seg button.on { background: var(--card2); color: var(--green); box-shadow: inset 0 -2px 0 var(--green); }
 .seg-view button.on { color: var(--green); box-shadow: inset 0 -2px 0 var(--green); }
 
-#stmap { width: 100%; min-height: 480px; height: 540px; position: relative; border-radius: 8px; overflow: hidden; background: var(--inset); border: 1px solid var(--line2); }
+#stmap { width: 100%; min-height: 480px; height: 540px; position: relative; border-radius: 0px; overflow: hidden; background: var(--inset); border: 1px solid var(--line2); }
 
 .stmap-tiles-wrap { position: relative; width: 100%; height: 100%; }
 
 .stmap-tile { 
   position: absolute;
-  border-radius: 6px;
+  border-radius: 0px;
   border-style: solid;
   border-width: 1px;
   box-sizing: border-box;
