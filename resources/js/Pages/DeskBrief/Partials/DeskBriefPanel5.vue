@@ -281,12 +281,17 @@ const noteText = computed(() => {
 }
 .p5head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
+  column-gap: 14px;
+  row-gap: 2px;
   margin-bottom: 9px;
   font-size: 9px;
   color: var(--faint);
   line-height: 1.5;
+}
+.p5head > * {
+  flex: 0 0 auto;
 }
 .p5head b {
   color: var(--ink2);

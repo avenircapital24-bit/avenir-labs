@@ -390,20 +390,20 @@ function getAvatarBg(symbol) {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--green, #46C46E);
+  color: var(--green, #35D68F);
   font-weight: 600;
 }
 .live .d {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--green, #46C46E);
-  box-shadow: 0 0 6px var(--green, #46C46E);
+  background: var(--green, #35D68F);
+  box-shadow: 0 0 6px var(--green, #35D68F);
 }
 
 /* Tabs */
 .movers-tabs-wrapper {
-  border-bottom: 1px solid var(--line, #242424);
+  border-bottom: 1px solid var(--line, #1D2E26);
   margin-bottom: 12px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -433,7 +433,7 @@ function getAvatarBg(symbol) {
   color: var(--ink, #eaeae7);
 }
 .tab-btn.active {
-  color: var(--green, #46C46E);
+  color: var(--green, #35D68F);
   font-weight: 700;
 }
 .tab-btn.active::after {
@@ -443,7 +443,7 @@ function getAvatarBg(symbol) {
   left: 0;
   right: 0;
   height: 2px;
-  background: var(--green, #46C46E);
+  background: var(--green, #35D68F);
   border-radius: 2px 2px 0 0;
 }
 
@@ -581,10 +581,10 @@ function getAvatarBg(symbol) {
   white-space: nowrap;
 }
 .change-text.pos {
-  color: var(--green, #46C46E);
+  color: var(--green, #35D68F);
 }
 .change-text.neg {
-  color: var(--red, #E2705C);
+  color: var(--red, #F2596E);
 }
 
 .metric-value-text {
@@ -596,10 +596,10 @@ function getAvatarBg(symbol) {
   color: var(--ink, #eaeae7);
 }
 .metric-value-text.pos {
-  color: var(--green, #46C46E);
+  color: var(--green, #35D68F);
 }
 .metric-value-text.neg {
-  color: var(--red, #E2705C);
+  color: var(--red, #F2596E);
 }
 
 .empty-state {
@@ -617,7 +617,7 @@ function getAvatarBg(symbol) {
 .expand-btn {
   background: transparent;
   border: none;
-  color: var(--green, #46C46E);
+  color: var(--green, #35D68F);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
