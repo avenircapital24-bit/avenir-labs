@@ -1,7 +1,7 @@
 <template>
-  <div class="span12 mb-6" id="p4Card">
+  <div class="contents" id="p4Card">
     <!-- ==================== 4a. REGIME & FLOW CARD ==================== -->
-    <div class="card span12 p-6 mb-6 block bg-[var(--card)] border border-[var(--line2)] rounded-xl shadow-lg" id="card4a">
+    <div class="card span-4a p-5 md:p-6 bg-[var(--card)] border border-[var(--line2)] rounded-xl shadow-lg" id="card4a">
       <!-- DESKTOP / MOBILE HEADER -->
       <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-3 gap-4">
         <div>
@@ -79,7 +79,7 @@
       </div>
 
       <!-- MAIN CHART AREA FOR 4a -->
-      <div class="h-72 w-full relative">
+      <div class="h-72 flex-1 min-h-[260px] w-full relative">
         <VueApexCharts
           v-if="chartSeries.length && filteredHistoricalScores.length"
           :key="selectedChart + '_' + activeTimeframe"
@@ -114,7 +114,7 @@
     </div>
 
     <!-- ==================== DUAL CARDS 4b & 4c ==================== -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+    <div class="span-4bc mt-4 mb-6 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
       
       <!-- 4c. FEAR & GREED IDX (ORDER 1 ON NARROW / MOBILE, RIGHT COL 6 ON DESKTOP - EQUAL SPACE) -->
       <div class="lg:col-span-6 lg:order-2 order-1 h-full bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4c">
@@ -885,4 +885,16 @@ const macroChartOptions = computed(() => {
 .sms .k { font-size: 8.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
 .sms .v { font-size: 16px; font-weight: 700; margin-top: 4px; }
 .sms .s { font-size: 9.5px; color: var(--faint); margin-top: 2px; }
+
+.span-4a { grid-column: span 12; }
+.span-4bc { grid-column: span 12; }
+@media screen and (max-width: 1280px) {
+  .span-4a { grid-column: span 6; }
+}
+@media screen and (max-width: 1024px) {
+  .span-4a, .span-4bc { grid-column: 1 / -1; width: 100%; }
+}
+@media screen and (max-width: 640px) {
+  .smstats { grid-template-columns: 1fr; }
+}
 </style>
