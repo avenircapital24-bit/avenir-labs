@@ -345,7 +345,7 @@ function initTerminalApp(loadScriptFn) {
   background: var(--terminal-shell-bg, var(--bg));
   background-color: var(--bg);
   color: var(--text);
-  padding: 24px 28px 60px;
+  padding: 24px 24px 60px;
   opacity: 0;
   transition: opacity 0.35s ease-out;
 }
@@ -356,6 +356,11 @@ function initTerminalApp(loadScriptFn) {
   max-width: 100%;
   margin: 0 auto;
   padding: 0;
+}
+@media (min-width: 860px) {
+  .av-app.shell {
+    padding-left: calc(var(--terminal-nav-w, 186px) + var(--terminal-nav-gap, 24px));
+  }
 }
 @media (max-width: 767px) {
   .terminal-page-wrapper {

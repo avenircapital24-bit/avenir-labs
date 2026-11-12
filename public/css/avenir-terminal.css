@@ -1,146 +1,71 @@
 /* =========================================
    LIGHT THEME (Default & Data-Theme Light)
    ========================================= */
-html[data-theme='light'], :root {
-  color-scheme: light;
-  --terminal-shell-bg: #f4f6f4;
+html[data-theme='light'],
+html[data-theme='dark'],
+:root {
+  color-scheme: dark;
+
   /* Background & Surface */
-  --bg: #f4f6f4;
-  --panel: #ffffff;
-  --panel-alt: #f0f4f2;
+  --bg: #0E1714 !important;
+  --panel: #13201B !important;
+  --panel-alt: #17291F !important;
+  --terminal-shell-bg: #0E1714 !important;
 
   /* Border */
-  --border: #cbd3cd;
-  --border-soft: rgba(203, 211, 205, 0.6);
+  --border: #24362C !important;
+  --border-soft: #1A2823 !important;
 
   /* Text */
-  --text: #101411;
-  --text-dim: #4a5450;
-  --text-dimmer: #78847f;
+  --text: #E6EFE9 !important;
+  --text-dim: #8DA79A !important;
+  --text-dimmer: #5A7268 !important;
 
-  /* Accents (Disesuaikan agar kontras di background putih) */
-  --green: #007a4d;
-  --green-soft: rgba(0, 122, 77, 0.12);
+  /* Accent — samakan dengan palet hijau lama */
+  --green: #35D68F !important;
+  --green-soft: rgba(53, 214, 143, 0.14) !important;
+  --red: #F2596E !important;
+  --red-soft: rgba(242, 89, 110, 0.14) !important;
+  --amber: #E9B44C !important;
+  --amber-soft: rgba(233, 180, 76, 0.14) !important;
+  --blue: #4FB8A4 !important;
+  --blue-soft: rgba(79, 184, 164, 0.14) !important;
+  --pur: #8FD6A8 !important;
 
-  --red: #dc2626;
-  --red-soft: rgba(220, 38, 38, 0.1);
-
-  --amber: #d97706;
-  --amber-soft: rgba(217, 119, 6, 0.1);
-
-  --blue: #2563eb;
-  --blue-soft: rgba(37, 99, 235, 0.1);
-
-  --pur: #7c3aed;
-
-  /* Fonts */
-  --mono: var(--font-mono);
-  --sans: var(--font-sans);
-
-  /* Alias kompatibilitas kode lama */
+  /* Alias lama */
   --bg2: var(--panel-alt);
   --card: var(--panel);
   --line: var(--border);
   --line2: var(--border);
-
   --ink: var(--text);
   --ink2: var(--text-dim);
   --muted: var(--text-dim);
   --faint: var(--text-dimmer);
-
   --grn: var(--green);
   --grn2: var(--green);
   --gs: var(--green-soft);
-
   --rs: var(--red-soft);
   --amb: var(--amber);
   --as: var(--amber-soft);
-
   --blu: var(--blue);
   --bs: var(--blue-soft);
   --cyn: var(--blue);
-
-  --overlay-hover: rgba(0, 0, 0, 0.04);
-  --overlay-active: rgba(0, 0, 0, 0.08);
-  --backdrop: rgba(0, 0, 0, 0.5);
-  --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.05);
-  --shadow-popover: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
-
-  --font-regular: var(--font-sans);
-  --font-bold:    var(--font-sans);
-  --font-light:   var(--font-sans);
-
 }
 
-/* =========================================
-   DARK THEME (Data-Theme Dark)
-   ========================================= */
+/* 2. Override V2 brand tokens — supaya Navbar V2 ikut palette */
+:root,
+html[data-theme='light'],
 html[data-theme='dark'] {
-  color-scheme: dark;
-  --terminal-shell-bg: radial-gradient(1400px 700px at 60% -20%, #173023 0%, #08100d 35%, #070b0a 100%);
-  /* Background & Surface */
-  --bg: #070b0a;
-  --panel: #101816;
-  --panel-alt: #0d1413;
-
-  /* Border */
-  --border: #23322d;
-  --border-soft: rgba(35, 50, 45, 0.6);
-
-  /* Text */
-  --text: #e7efe9;
-  --text-dim: #cdd8d4;
-  --text-dimmer: #8fa09a;
-
-  /* Accents (Warna Neon/Gelap) */
-  --green: #35d06f;
-  --green-soft: rgba(53, 208, 111, 0.14);
-
-  --red: #ff5c67;
-  --red-soft: rgba(255, 92, 103, 0.14);
-
-  --amber: #f6c247;
-  --amber-soft: rgba(246, 194, 71, 0.14);
-
-  --blue: #3aa0ff;
-  --blue-soft: rgba(58, 160, 255, 0.14);
-
-  --pur: #9b6cff;
-
-  /* Fonts */
-  --mono: var(--font-sans);
-  --sans: var(--font-sans);
-  --font-sans:   --sans:'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
-  --font-mono: var(--font-sans);
-
-  /* Alias kompatibilitas kode lama */
-  --bg2: var(--panel-alt);
-  --card: var(--panel);
-  --line: var(--border);
-  --line2: var(--border);
-
-  --ink: var(--text);
-  --ink2: var(--text-dim);
-  --muted: var(--text-dim);
-  --faint: var(--text-dimmer);
-
-  --grn: var(--green);
-  --grn2: var(--green);
-  --gs: var(--green-soft);
-
-  --rs: var(--red-soft);
-  --amb: var(--amber);
-  --as: var(--amber-soft);
-
-  --blu: var(--blue);
-  --bs: var(--blue-soft);
-  --cyn: var(--blue);
-
-  --overlay-hover: rgba(255, 255, 255, 0.04);
-  --overlay-active: rgba(255, 255, 255, 0.08);
-  --backdrop: rgba(0, 0, 0, 0.75);
-  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.25);
-  --shadow-popover: 0 10px 25px -5px rgba(0, 0, 0, 0.8);
+  --brand-ink: #E6EFE9 !important;
+  --brand-paper: #0E1714 !important;
+  --brand-emerald: #35D68F !important;
+  --brand-nav: #8DA79A !important;
+  --brand-muted: #8DA79A !important;
+  --brand-border: #24362C !important;
+  --brand-surface: #13201B !important;
+  --brand-soft: #17291F !important;
+  --brand-header: #0E1714 !important;
+  --brand-header-text: #E6EFE9 !important;
 }
 
 /* =========================================
@@ -153,7 +78,7 @@ body, button, input, select, textarea, .av-app, .av-app *, table, th, td, div, s
 .av-app{font-family:var(--font-sans);font-size:14px;color:var(--text)}
 .av-app.shell{background:var(--terminal-shell-bg,var(--bg))}
 ::selection{background:var(--amber);color:var(--bg)}
-.av-app .num,.av-app .tk,.av-app .hero-sub,.av-app .hero-right{font-family:var(--font-mono, system-ui);font-variant-numeric:tabular-nums}
+.av-app .num,.av-app .tk,.av-app .hero-sub,.av-app .hero-right{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
 .up{color:var(--green)}.dn{color:var(--red)}.mut{color:var(--text-dim)}
 
 /* ===== SHELL: topline / tape / hero / tabnav ===== */
@@ -250,10 +175,6 @@ html:has(.terminal-page-wrapper) button[aria-label^="Buka menu akun"] {
   background: var(--panel-alt);
   border: 1px solid var(--border);
   color: var(--text-dim);
-    --mono:var(--font-sans);
-    --sans:var(--font-sans);
-    --font-sans:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-mono:var(--font-sans);
   transition: all 0.18s ease;
   padding: 0;
     font-family: var(--font-sans); 
@@ -283,7 +204,7 @@ html:has(.terminal-page-wrapper) button[aria-label^="Buka menu akun"] {
 .tabnav {
   display: flex;
   gap: 6px;
-  margin: 0;
+  margin: 1px;
   border-bottom: none;
   overflow-x: auto;
   scrollbar-width: none;
@@ -397,7 +318,7 @@ html:has(.terminal-page-wrapper) button[aria-label^="Buka menu akun"] {
   transition: all 0.2s ease;
   padding: 0;
   line-height: 1;
-  font-family: var(--mono, system-ui);
+  font-family: var(--mono);
 }
 .info-icon-btn:hover {
   background: #F5AE28;
@@ -596,7 +517,7 @@ select:focus,input.rng:focus{border-color:var(--amber)}
   background: transparent !important;
   border: none !important;
   color: var(--text-dimmer, #7a808c) !important;
-  font-family: var(--mono, system-ui) !important;
+  font-family: var(--mono) !important;
   font-size: 11px !important;
   cursor: pointer !important;
   display: inline-flex !important;
@@ -1315,7 +1236,7 @@ body.fx-lock{overflow:hidden}
 
 .select2-container--default .select2-selection--single .select2-selection__rendered {
   color: var(--text, #e7efe9) !important;
-  font-family: var(--mono, system-ui) !important;
+  font-family: var(--mono) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   padding-left: 10px !important;
@@ -1361,7 +1282,7 @@ body.fx-lock{overflow:hidden}
   border: 1px solid var(--border, #23322d) !important;
   border-radius: 4px !important;
   padding: 6px 10px !important;
-  font-family: var(--mono, system-ui) !important;
+  font-family: var(--mono) !important;
   font-size: 12px !important;
   outline: none !important;
 }
@@ -1384,7 +1305,7 @@ body.fx-lock{overflow:hidden}
 .terminal-select2-dropdown .select2-results__option {
   color: var(--text-dim, #cdd8d4) !important;
   background-color: var(--panel-alt) !important;
-  font-family: var(--mono, system-ui) !important;
+  font-family: var(--mono) !important;
   font-size: 12px !important;
   padding: 8px 12px !important;
   border-bottom: 1px solid var(--border-soft, rgba(255, 255, 255, 0.05)) !important;
@@ -1709,7 +1630,7 @@ body.fx-lock{overflow:hidden}
 .fl-broker-item{display:flex;align-items:center;width:100%;padding:10px 12px;background:transparent;border:none;border-radius:8px;color:#e2e8f0;font-size:13px;text-align:left;cursor:pointer;transition:background .12s ease}
 .fl-broker-item:hover{background:rgba(255,255,255,.05)}
 .fl-broker-item.selected{background:rgba(34,201,141,.08)}
-.fl-bi-code{font-family:var(--mono,system-ui);font-weight:700;font-size:13px;min-width:38px;letter-spacing:.03em}
+.fl-bi-code{font-family:var(--mono);font-weight:700;font-size:13px;min-width:38px;letter-spacing:.03em}
 .fl-bi-name{flex:1;font-size:12.5px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px}
 .fl-bi-check{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
 
@@ -1738,7 +1659,7 @@ body.fx-lock{overflow:hidden}
 .fl-period-arrow{background:transparent;border:none;color:#94a3b8;font-size:15px;padding:2px 6px;cursor:pointer;border-radius:4px;line-height:1}
 .fl-period-arrow:hover:not(:disabled){background:rgba(255,255,255,.08);color:#fff}
 .fl-period-arrow:disabled{opacity:.3;cursor:default}
-.fl-period-date-val{font-family:var(--mono,system-ui);font-size:11.5px;color:#f1f5f9;font-weight:600;cursor:pointer}
+.fl-period-date-val{font-family:var(--mono);font-size:11.5px;color:#f1f5f9;font-weight:600;cursor:pointer}
 .fl-period-apply-btn{width:100%;padding:11px 0;background:#22c98d;border:none;border-radius:10px;color:#0b0f14;font-weight:700;font-size:14px;cursor:pointer;transition:all .15s ease;letter-spacing:.01em}
 .fl-period-apply-btn:hover{background:#1eb57e;box-shadow:0 4px 16px rgba(34,201,141,.25)}
 
@@ -2165,7 +2086,7 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
   .tabnav {
     gap: 4px !important;
     padding: 2px 28px !important;
-    margin: 0 !important;
+    margin: 1px !important;
     scrollbar-width: none !important;
   }
   .tabnav::-webkit-scrollbar {
@@ -2596,5 +2517,187 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
 .sme-leg i.putus{height:0;width:13px;border-top:2px dashed;background:none;border-radius:0;vertical-align:3px}
 .sme-legpop .sme-fase-leg{margin:4px 0 10px}
 .sme-legpop .sme-baca{margin-top:6px}
-.smi-kosong{font-family:var(--mono,system-ui);font-size:12px;color:var(--text-dim,#7a808c);padding:32px 16px;text-align:center;display:flex;align-items:center;justify-content:center;min-height:220px}
+.smi-kosong{font-family:var(--mono);font-size:12px;color:var(--text-dim,#7a808c);padding:32px 16px;text-align:center;display:flex;align-items:center;justify-content:center;min-height:220px}
 .smi-kosong[hidden]{display:none !important}
+
+/* ===== SIDEBAR NAV (desktop ≥860px) ===== */
+/* Nav tab pindah ke sidebar kiri. Mobile tetap horizontal scroll. */
+
+:root {
+  --terminal-nav-top: 68px;   /* ← sesuaikan tinggi topbar AppLayout */
+  --terminal-nav-left: 0px;   /* ← isi lebar sidebar AppLayout (0 jika tidak ada) */
+  --terminal-nav-w: 186px;    /* lebar sidebar terminal */
+  --terminal-nav-gap: 24px;   /* jarak sidebar ke konten */
+}
+
+@media (min-width: 860px) {
+
+  /* (a) Wrapper sticky lama jadi "tembus pandang" — tidak lagi ambil ruang */
+  .tabnav-wrapper {
+    display: contents !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* (b) Panah scroll (kiri/kanan) hanya untuk mobile */
+  .tabnav-arrow-btn { display: none !important; }
+
+  /* (c) Tabnav jadi sidebar vertikal fixed */
+  .tabnav {
+    position: fixed !important;
+    top: var(--terminal-nav-top) !important;
+    left: var(--terminal-nav-left) !important;
+    bottom: 0 !important;
+    width: var(--terminal-nav-w) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    margin: 1px !important;
+    padding: 8px 8px 14px !important;
+    background: var(--bg) !important;
+    border: none !important;
+    border-right: 1px solid var(--border) !important;
+    border-radius: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    z-index: 80 !important;
+    scrollbar-width: none;
+  }
+  .tabnav::-webkit-scrollbar { display: none !important; }
+
+  /* (d) Item menu jadi baris vertikal, rata kiri */
+  .tabnav .fk {
+    width: 100% !important;
+    text-align: left !important;
+    margin: 0 !important;
+    padding: 10px 12px !important;
+    border-radius: 8px !important;
+    font-family: var(--sans) !important;
+    font-size: 12.5px !important;
+    letter-spacing: .03em !important;
+    text-transform: none !important;
+    font-weight: 600 !important;
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+    background: transparent !important;
+    color: var(--text-dim) !important;
+  }
+
+  /* (e) Matikan underline indicator lama (.fk::after) */
+  .tabnav .fk::after { display: none !important; }
+
+  /* (f) Hover & aktif */
+  .tabnav .fk:hover {
+    color: var(--text) !important;
+    background: var(--panel-alt) !important;
+  }
+  .tabnav .fk.on {
+    color: var(--text) !important;
+    font-weight: 700 !important;
+    background: var(--panel-alt) !important;
+    box-shadow: inset 3px 0 0 var(--green) !important;
+  }
+
+  /* (g) Tag kecil rata kanan */
+  .tabnav .fk .tag {
+    float: right !important;
+    margin: 1px 0 0 !important;
+    background: transparent !important;
+  }
+  .tabnav .fk.on .tag { color: var(--amber) !important; }
+}
+/* ===== END SIDEBAR NAV ===== */
+
+/* ===== Terminal full-width (netralkan wrapper AppLayout) ===== */
+/* Hanya aktif saat terminal tampil karena file ini load-nya per-halaman terminal */
+
+section:has(.terminal-page-wrapper),
+main:has(.terminal-page-wrapper) {
+  max-width: none !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-inline: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+}
+
+/* Kalau wrapper di atas section juga punya max-width/padding */
+:is(div, main):has(> section:has(.terminal-page-wrapper)) {
+  max-width: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+/* ===== END full-width ===== */
+
+/* ===== Navbar full-width saat terminal ===== */
+body:has(.terminal-page-wrapper) [data-app-topbar] {
+  padding-right: 0 !important;   /* kanan: full flush */
+}
+
+/* Mobile & tablet: kiri juga tanpa padding (tidak ada sidebar) */
+@media (max-width: 1023px) {
+  body:has(.terminal-page-wrapper) [data-app-topbar] {
+    padding-left: 0 !important;
+  }
+}
+
+/* Desktop ≥1024px: biarkan lg:pl-20 / lg:pl-72 bekerja */
+/* (offset sidebar app — BUKAN padding dekoratif) */
+/* ===== END Navbar full-width ===== */
+/* ===== Align topbar V2 + tabnav (terminal only) ===== */
+:root {
+  --terminal-gutter: 24px;
+}
+
+/* Topbar V2: full-width, kiri-kanan dapat gutter */
+body:has(.terminal-page-wrapper) [data-app-topbar] {
+  max-width: none !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
+
+@media (min-width: 640px) {
+  body:has(.terminal-page-wrapper) [data-app-topbar] {
+    padding-left: var(--terminal-gutter) !important;
+    padding-right: var(--terminal-gutter) !important;
+  }
+}
+
+/* Wrapper konten (section max-w-[1440px] di AppLayout) juga full-width */
+section:has(.terminal-page-wrapper),
+main:has(.terminal-page-wrapper) {
+  max-width: none !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+}
+
+/* Tabnav: gutter sama dengan topbar */
+body:has(.terminal-page-wrapper) .tabnav {
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
+
+@media (min-width: 640px) {
+  body:has(.terminal-page-wrapper) .tabnav {
+    padding-left: var(--terminal-gutter) !important;
+    padding-right: var(--terminal-gutter) !important;
+  }
+}
+/* ===== END align ===== */
