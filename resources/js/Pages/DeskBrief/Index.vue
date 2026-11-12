@@ -1638,7 +1638,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
   .movers {
     grid-template-columns: 1fr;
   }
-  .conf, .cal2 {
+  .cal2 {
     display: block;
     width: 100%;
     overflow-x: auto;

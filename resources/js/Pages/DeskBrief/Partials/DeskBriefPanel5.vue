@@ -5,6 +5,7 @@
       <div class="meta" id="p5Meta">{{ metaText }}</div>
     </div>
     <div class="p5head" id="p5Head" v-html="headText"></div>
+    <div class="table-responsive">
     <table class="conf">
       <thead>
         <tr>
@@ -39,6 +40,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
     <div class="note" id="p5Note" v-html="noteText"></div>
   </div>
 </template>
@@ -206,6 +208,13 @@ const noteText = computed(() => {
 .num { font-variant-numeric: tabular-nums; }
 .span6 { grid-column: span 6; }
 
+.table-responsive {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .conf {
   width: 100%;
   border-collapse: collapse;
@@ -313,15 +322,8 @@ const noteText = computed(() => {
     display: block;
   }
   .conf {
+    min-width: 540px;
     font-size: 11px;
-  }
-  .conf th, .conf td {
-    padding-left: 2px;
-    padding-right: 2px;
-  }
-  .confscore {
-    padding: 4px 5px;
-    font-size: 8px;
   }
 }
 </style>
