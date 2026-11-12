@@ -1065,17 +1065,14 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
     <!-- 7. SECTOR ROTATION -->
     <DeskBriefPanel7 :rrg-sector="props.rrgSector" :rrg-stocks="props.rrgStocks" />
 
-    <!-- 8 & 9 LEFT CONTAINER: CATALYST CALENDAR (TOP) + RISK MONITOR (BOTTOM) -->
-    <div class="span5 flex flex-col gap-[14px]">
-      <!-- 8. CATALYST CALENDAR -->
-      <DeskBriefCalendar :catalysts="brief.catalysts" />
+    <!-- 8. CATALYST CALENDAR (LEFT COLUMN) -->
+    <DeskBriefCalendar class="span6" :catalysts="brief.catalysts" />
 
-      <!-- 9. RISK MONITOR -->
-      <DeskBriefPanel9 :risk-data="props.riskData" />
-    </div>
+    <!-- 9. RISK MONITOR (RIGHT COLUMN) -->
+    <DeskBriefPanel9 class="span6" :risk-data="props.riskData" />
 
-    <!-- 10. ANALYST TAKEAWAY (RIGHT WIDE COLUMN) -->
-    <div class="card span7">
+    <!-- 10. ANALYST TAKEAWAY (FULL WIDTH) -->
+    <div class="card span12">
       <div class="chd"><div class="t"><b>10.</b>ANALYST TAKEAWAY</div></div>
       <div class="analyst-takeaway-content rich-text-content" style="font-size:13px;line-height:1.65;color:var(--ink2);text-align:justify;" v-html="cleanAnalystQuote"></div>
       <div class="byline" style="margin-top:16px">
