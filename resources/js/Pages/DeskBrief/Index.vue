@@ -904,7 +904,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
     <div class="hero-head">
       <div class="eye">Desk Brief Headline</div>
       <h2>{{ brief.headline }}</h2>
-      <div class="rich-text-content hero-subheadline" style="font-size:14px;line-height:1.6;color:var(--ink2);margin-top:6px;" v-html="cleanSubHeadline"></div>
+      <div class="rich-text-content hero-subheadline" style="font-size:12.5px;line-height:1.6;color:var(--ink2);margin-top:6px;" v-html="cleanSubHeadline"></div>
       
 
       <div class="chips">
@@ -1481,7 +1481,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 /* ===== hero (stance / headline / macro) ===== */
 .mstance .lab{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:600}
-.mstance .big{font-size:28px;font-weight:700;color:var(--green);margin-top:9px;line-height:1.06;letter-spacing:-.01em}
+.mstance .big{font-size:22px;font-weight:700;color:var(--green);margin-top:8px;line-height:1.15;letter-spacing:-.01em}
 .mstance .meta{margin-top:15px;display:flex;flex-direction:column;gap:8px}
 .mstance .m{display:flex;justify-content:space-between;font-size:11.5px;border-bottom:1px solid var(--line);padding-bottom:8px}
 .mstance .m:last-child{border-bottom:none}.mstance .k{color:var(--muted)}.mstance .v{color:var(--ink);font-weight:600}
@@ -1776,11 +1776,21 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
   .macros {
     display: block;
   }
-  .hero-head h2 {
+  .ptitle {
+    font-size: 20px;
+  }
+  .mstance .big {
+    font-size: 20px;
+  }
+  .macro .v {
     font-size: 17px;
   }
-  .hero-head p {
-    font-size: 12.5px;
+  .hero-head h2 {
+    font-size: 16px;
+  }
+  .hero-head p,
+  .hero-subheadline {
+    font-size: 12px !important;
   }
   .mstance .m {
     display: block;
