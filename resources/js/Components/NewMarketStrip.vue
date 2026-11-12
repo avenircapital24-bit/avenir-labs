@@ -66,10 +66,10 @@ onUnmounted(() => {
 .marquee-container { overflow:hidden; white-space:nowrap; background:#101411; color:#f4f6f2; mask-image:linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent); }
 .marquee-content { width:max-content; display:flex; animation:market-marquee 42s linear infinite; }
 .marquee-content:hover { animation-play-state:paused; }
-.ticker-item { min-width:168px; display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:7px 16px; border-left:1px solid #39453e; font-variant-numeric:tabular-nums; }
+.ticker-item { min-width:168px; display:grid; grid-template-columns:1fr auto; align-items:center; gap:2px 12px; padding:7px 16px; border-left:1px solid #39453e; font-variant-numeric:tabular-nums; }
 .ticker-item strong,.ticker-item>span { font-family:system-ui; font-size:12px; }
 .ticker-item>span { font-weight:700; }
-.ticker-item small { grid-column:1 / -1; font-family:system-ui; font-size:10px; }
+.ticker-item small { grid-column:2; font-family:system-ui; font-size:10px; text-align:right; }
 .ticker-item .up { color:var(--emerald); }
 .ticker-item .down { color:#f18b87; }
 @keyframes market-marquee { to { transform:translateX(-50%); } }
