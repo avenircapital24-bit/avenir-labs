@@ -728,12 +728,26 @@ class BuildTerminalDataCommand extends Command
             ? ($targetEquity / 1e9) 
             : (isset($stock->market_cap) && (float)$stock->market_cap > 0 ? (float)$stock->market_cap : null);
 
-        $getUsdRate = function ($year = null, $quarter = null, $period = null) {
-            return \App\Services\FinancialScalingService::getHistoricalUsdRate((int)$year, $quarter, $period);
+        $usdCount = $allFinancials->filter(function ($item) {
+            $c = strtolower(trim((string)($item->currency ?? '')));
+            return str_contains($c, 'usd') || str_contains($c, 'dollar');
+        })->count();
+        $isOriginallyUsd = $usdCount > 0;
+
+        $populateOperatingProfit = function ($rec) {
+            if ((!isset($rec->operating_profit) || $rec->operating_profit === null)
+                && isset($rec->gross_profit) && $rec->gross_profit !== null
+                && (isset($rec->selling_expenses) || isset($rec->general_admin_expenses))) {
+                $sExp = isset($rec->selling_expenses) ? abs((float)$rec->selling_expenses) : 0.0;
+                $gaExp = isset($rec->general_admin_expenses) ? abs((float)$rec->general_admin_expenses) : 0.0;
+                $rec->operating_profit = (float)$rec->gross_profit - $sExp - $gaExp;
+            }
+            return $rec;
         };
 
-        $convertRecordFields = function ($fClone) use ($getUsdRate, $expectedCapOrEquity) {
-            return \App\Services\FinancialScalingService::convertRecord($fClone, $getUsdRate, $expectedCapOrEquity);
+        $convertRecordFields = function ($fClone) use ($expectedCapOrEquity, $populateOperatingProfit) {
+            $populateOperatingProfit($fClone);
+            return \App\Services\FinancialScalingService::convertRecord($fClone, null, $expectedCapOrEquity);
         };
 
         $allFinConverted = [];
@@ -774,87 +788,105 @@ class BuildTerminalDataCommand extends Command
         ];
 
         $standaloneMap = [];
-        foreach ($qByYear as $year => $quarters) {
-            // Pre-pass: Resolve missing interim D&A if annual or subsequent YTD D&A is available
-            $annDa = isset($annByYear[$year]->da_total) && $annByYear[$year]->da_total !== null
-                ? (float)$annByYear[$year]->da_total
-                : (isset($quarters[4]->da_total) && $quarters[4]->da_total !== null ? (float)$quarters[4]->da_total : null);
-            $q3Da = isset($quarters[3]->da_total) && $quarters[3]->da_total !== null ? (float)$quarters[3]->da_total : null;
-            $q2Da = isset($quarters[2]->da_total) && $quarters[2]->da_total !== null ? (float)$quarters[2]->da_total : null;
-            $q1Da = isset($quarters[1]->da_total) && $quarters[1]->da_total !== null ? (float)$quarters[1]->da_total : null;
-
-            if ($q1Da === null) {
-                if ($q2Da !== null) $q1Da = round($q2Da / 2, 2);
-                elseif ($q3Da !== null) $q1Da = round($q3Da / 3, 2);
-                elseif ($annDa !== null) $q1Da = round($annDa / 4, 2);
-                if ($q1Da !== null && isset($quarters[1])) {
-                    $quarters[1]->da_total = $q1Da;
-                    $quarters[1]->depreciation = $q1Da;
-                }
+        if ($isOriginallyUsd) {
+            $qByYearRaw = [];
+            foreach ($allFinancials as $fRaw) {
+                $qNum = $getQuarterNum($fRaw);
+                $qByYearRaw[$fRaw->year][$qNum] = $populateOperatingProfit(clone $fRaw);
             }
-            if ($q2Da === null) {
-                if ($q3Da !== null) $q2Da = round(($q3Da / 3) * 2, 2);
-                elseif ($annDa !== null) $q2Da = round(($annDa / 4) * 2, 2);
-                elseif ($q1Da !== null) $q2Da = round($q1Da * 2, 2);
-                if ($q2Da !== null && isset($quarters[2])) {
-                    $quarters[2]->da_total = $q2Da;
-                    $quarters[2]->depreciation = $q2Da;
-                }
+            $annByYearRaw = [];
+            foreach ($annualItemsForCode as $aRaw) {
+                $annByYearRaw[$aRaw->year] = $populateOperatingProfit(clone $aRaw);
             }
-            if ($q3Da === null) {
-                if ($annDa !== null) $q3Da = round(($annDa / 4) * 3, 2);
-                elseif ($q2Da !== null && $q1Da !== null) $q3Da = round($q2Da + ($q2Da - $q1Da), 2);
-                elseif ($q1Da !== null) $q3Da = round($q1Da * 3, 2);
-                if ($q3Da !== null && isset($quarters[3])) {
-                    $quarters[3]->da_total = $q3Da;
-                    $quarters[3]->depreciation = $q3Da;
+            $standaloneMap = \App\Services\FinancialScalingService::buildDiscreteUsdStandaloneMap(
+                $qByYearRaw,
+                $annByYearRaw,
+                $flowFieldsToUnaccumulate,
+                $expectedCapOrEquity
+            );
+        } else {
+            foreach ($qByYear as $year => $quarters) {
+                // Pre-pass: Resolve missing interim D&A if annual or subsequent YTD D&A is available
+                $annDa = isset($annByYear[$year]->da_total) && $annByYear[$year]->da_total !== null
+                    ? (float)$annByYear[$year]->da_total
+                    : (isset($quarters[4]->da_total) && $quarters[4]->da_total !== null ? (float)$quarters[4]->da_total : null);
+                $q3Da = isset($quarters[3]->da_total) && $quarters[3]->da_total !== null ? (float)$quarters[3]->da_total : null;
+                $q2Da = isset($quarters[2]->da_total) && $quarters[2]->da_total !== null ? (float)$quarters[2]->da_total : null;
+                $q1Da = isset($quarters[1]->da_total) && $quarters[1]->da_total !== null ? (float)$quarters[1]->da_total : null;
+
+                if ($q1Da === null) {
+                    if ($q2Da !== null) $q1Da = round($q2Da / 2, 2);
+                    elseif ($q3Da !== null) $q1Da = round($q3Da / 3, 2);
+                    elseif ($annDa !== null) $q1Da = round($annDa / 4, 2);
+                    if ($q1Da !== null && isset($quarters[1])) {
+                        $quarters[1]->da_total = $q1Da;
+                        $quarters[1]->depreciation = $q1Da;
+                    }
                 }
-            }
-            if (isset($quarters[4]) && ($quarters[4]->da_total === null) && $annDa !== null) {
-                $quarters[4]->da_total = $annDa;
-                $quarters[4]->depreciation = $annDa;
-            }
-
-            foreach ($flowFieldsToUnaccumulate as $fld) {
-                $v1Raw = isset($quarters[1]->$fld) && $quarters[1]->$fld !== null ? (float)$quarters[1]->$fld : null;
-                $v2Raw = isset($quarters[2]->$fld) && $quarters[2]->$fld !== null ? (float)$quarters[2]->$fld : null;
-                $v3Raw = isset($quarters[3]->$fld) && $quarters[3]->$fld !== null ? (float)$quarters[3]->$fld : null;
-                $v4Raw = isset($quarters[4]->$fld) && $quarters[4]->$fld !== null ? (float)$quarters[4]->$fld : null;
-                $annVal = isset($annByYear[$year]->$fld) && $annByYear[$year]->$fld !== null ? (float)$annByYear[$year]->$fld : null;
-
-                if ($v1Raw === null && $v2Raw !== null) $v1Raw = round($v2Raw / 2, 2);
-                elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = round($v3Raw / 3, 2);
-                elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = round(($v4Raw ?: $annVal) / 4, 2);
-
-                if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = round($v1Raw + ($v3Raw - $v1Raw) / 2, 2);
-                elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = round((($v4Raw ?: $annVal) / 4) * 2, 2);
-
-                if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = round($v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2, 2);
-
-                $s1 = $v1Raw;
-                if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0;
-                if ($s1 !== null) $standaloneMap[$year][1][$fld] = round($s1, 2);
-
-                $s2 = null;
-                if ($v2Raw !== null && $v1Raw !== null) $s2 = $v2Raw - $v1Raw;
-                if ($fld === 'revenue' && $s2 !== null && $s2 < 0) $s2 = 0;
-                if ($s2 !== null) $standaloneMap[$year][2][$fld] = round($s2, 2);
-
-                $s3 = null;
-                if ($v3Raw !== null && $v2Raw !== null) $s3 = $v3Raw - $v2Raw;
-                if ($fld === 'revenue' && $s3 !== null && $s3 < 0) $s3 = 0;
-                if ($s3 !== null) $standaloneMap[$year][3][$fld] = round($s3, 2);
-
-                $s4 = null;
-                if ($v4Raw !== null && $v3Raw !== null) {
-                    $s4 = $v4Raw - $v3Raw;
-                } elseif ($annVal !== null && $v3Raw !== null) {
-                    $s4 = $annVal - $v3Raw;
-                } elseif ($annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
-                    $s4 = $annVal - ($s1 + $s2 + $s3);
+                if ($q2Da === null) {
+                    if ($q3Da !== null) $q2Da = round(($q3Da / 3) * 2, 2);
+                    elseif ($annDa !== null) $q2Da = round(($annDa / 4) * 2, 2);
+                    elseif ($q1Da !== null) $q2Da = round($q1Da * 2, 2);
+                    if ($q2Da !== null && isset($quarters[2])) {
+                        $quarters[2]->da_total = $q2Da;
+                        $quarters[2]->depreciation = $q2Da;
+                    }
                 }
-                if ($fld === 'revenue' && $s4 !== null && $s4 < 0) $s4 = 0;
-                if ($s4 !== null) $standaloneMap[$year][4][$fld] = round($s4, 2);
+                if ($q3Da === null) {
+                    if ($annDa !== null) $q3Da = round(($annDa / 4) * 3, 2);
+                    elseif ($q2Da !== null && $q1Da !== null) $q3Da = round($q2Da + ($q2Da - $q1Da), 2);
+                    elseif ($q1Da !== null) $q3Da = round($q1Da * 3, 2);
+                    if ($q3Da !== null && isset($quarters[3])) {
+                        $quarters[3]->da_total = $q3Da;
+                        $quarters[3]->depreciation = $q3Da;
+                    }
+                }
+                if (isset($quarters[4]) && ($quarters[4]->da_total === null) && $annDa !== null) {
+                    $quarters[4]->da_total = $annDa;
+                    $quarters[4]->depreciation = $annDa;
+                }
+
+                foreach ($flowFieldsToUnaccumulate as $fld) {
+                    $v1Raw = isset($quarters[1]->$fld) && $quarters[1]->$fld !== null ? (float)$quarters[1]->$fld : null;
+                    $v2Raw = isset($quarters[2]->$fld) && $quarters[2]->$fld !== null ? (float)$quarters[2]->$fld : null;
+                    $v3Raw = isset($quarters[3]->$fld) && $quarters[3]->$fld !== null ? (float)$quarters[3]->$fld : null;
+                    $v4Raw = isset($quarters[4]->$fld) && $quarters[4]->$fld !== null ? (float)$quarters[4]->$fld : null;
+                    $annVal = isset($annByYear[$year]->$fld) && $annByYear[$year]->$fld !== null ? (float)$annByYear[$year]->$fld : null;
+
+                    if ($v1Raw === null && $v2Raw !== null) $v1Raw = round($v2Raw / 2, 2);
+                    elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = round($v3Raw / 3, 2);
+                    elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = round(($v4Raw ?: $annVal) / 4, 2);
+
+                    if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = round($v1Raw + ($v3Raw - $v1Raw) / 2, 2);
+                    elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = round((($v4Raw ?: $annVal) / 4) * 2, 2);
+
+                    if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = round($v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2, 2);
+
+                    $s1 = $v1Raw;
+                    if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0;
+                    if ($s1 !== null) $standaloneMap[$year][1][$fld] = round($s1, 2);
+
+                    $s2 = null;
+                    if ($v2Raw !== null && $v1Raw !== null) $s2 = $v2Raw - $v1Raw;
+                    if ($fld === 'revenue' && $s2 !== null && $s2 < 0) $s2 = 0;
+                    if ($s2 !== null) $standaloneMap[$year][2][$fld] = round($s2, 2);
+
+                    $s3 = null;
+                    if ($v3Raw !== null && $v2Raw !== null) $s3 = $v3Raw - $v2Raw;
+                    if ($fld === 'revenue' && $s3 !== null && $s3 < 0) $s3 = 0;
+                    if ($s3 !== null) $standaloneMap[$year][3][$fld] = round($s3, 2);
+
+                    $s4 = null;
+                    if ($v4Raw !== null && $v3Raw !== null) {
+                        $s4 = $v4Raw - $v3Raw;
+                    } elseif ($annVal !== null && $v3Raw !== null) {
+                        $s4 = $annVal - $v3Raw;
+                    } elseif ($annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
+                        $s4 = $annVal - ($s1 + $s2 + $s3);
+                    }
+                    if ($fld === 'revenue' && $s4 !== null && $s4 < 0) $s4 = 0;
+                    if ($s4 !== null) $standaloneMap[$year][4][$fld] = round($s4, 2);
+                }
             }
         }
 
@@ -1181,46 +1213,67 @@ class BuildTerminalDataCommand extends Command
             // Standar baku pasar modal / Stockbit: TTM adalah akumulasi 4 kuartal berjalan.
             // DILARANG mengalikan EPS kuartal tunggal dengan faktor statis (4x/2x/1.33x) karena di Q4 sering berisi EPS 1 kuartal
             // yang menyebabkan lonjakan hiperbola dan jurang cliff-jump patah vertikal (Pasal 27 .cursorrules).
+            $qNum = $fCurr ? $getQuarterNum($fCurr) : 1;
+            $qRateAvg = (float)(\App\Services\CurrencyExchangeService::getQuarterRates((int)($fCurr->year ?? 2026), $qNum)['avg'] ?: 16000.0);
+
             if ($shCount > 0 && $netProfitTTM !== null) {
                 $epsTTMVal = round(($netProfitTTM * 1e9) / $shCount, 2);
             } else {
                 $rawEps = (isset($fCurr->eps) && $fCurr->eps !== null && is_numeric($fCurr->eps)) ? (float)$fCurr->eps : null;
                 if ($rawEps !== null && empty($fCurr->is_usd_converted) && isset($fCurr->currency) && str_contains(strtolower((string)$fCurr->currency), 'usd')) {
-                    $rawEps = round($rawEps * $getUsdRate($fCurr->year ?? null), 4);
+                    $rawEps = round($rawEps * $qRateAvg, 4);
                 }
-                $qNum = $fCurr ? $getQuarterNum($fCurr) : 1;
                 $isAnnual = isset($fCurr->period_type) && strtolower((string)$fCurr->period_type) === 'annual';
                 $annualFactor = $isAnnual ? 1.0 : ($qNum === 2 ? 2.0 : ($qNum === 3 ? (4.0 / 3.0) : ($qNum === 4 ? 1.0 : 4.0)));
                 $epsTTMVal = $rawEps !== null ? round($rawEps * $annualFactor, 2) : null;
             }
 
-            // 2. Discrete EPS per kuartal
-            $rawEpsDiscrete = (isset($fCurr->eps) && $fCurr->eps !== null && is_numeric($fCurr->eps)) ? (float)$fCurr->eps : null;
-            if ($rawEpsDiscrete !== null && empty($fCurr->is_usd_converted) && isset($fCurr->currency) && str_contains(strtolower((string)$fCurr->currency), 'usd')) {
-                $rawEpsDiscrete = round($rawEpsDiscrete * $getUsdRate($fCurr->year ?? null), 4);
+            // 2. Discrete EPS per kuartal (jika USD, selisihkan dalam USD mentah dulu lalu kalikan rate_avg kuartal tersebut)
+            $rawFinCurr = $allFinancials[$k] ?? null;
+            $rawFinPrev = ($k > 0 && isset($allFinancials[$k - 1]) && ($allFinancials[$k - 1]->year ?? null) == ($fCurr->year ?? null)) ? $allFinancials[$k - 1] : null;
+            $rawEpsUsdCurr = ($isOriginallyUsd && $rawFinCurr && isset($rawFinCurr->eps) && is_numeric($rawFinCurr->eps)) ? (float)$rawFinCurr->eps : null;
+            if ($rawEpsUsdCurr !== null && !str_contains(strtolower((string)($rawFinCurr->currency ?? '')), 'usd')) {
+                $rawEpsUsdCurr = $rawEpsUsdCurr / 16000.0;
             }
-            $qNum = $fCurr ? $getQuarterNum($fCurr) : 1;
 
-            if ($rawEpsDiscrete !== null) {
-                $prevQuarterRawEps = null;
-                if ($k > 0 && isset($allFinConverted[$k - 1]) && ($allFinConverted[$k - 1]->year ?? null) == ($fCurr->year ?? null)) {
-                    $prevItem = $allFinConverted[$k - 1];
-                    if (isset($prevItem->eps) && $prevItem->eps !== null && is_numeric($prevItem->eps)) {
-                        $pEps = (float)$prevItem->eps;
-                        if (empty($prevItem->is_usd_converted) && isset($prevItem->currency) && str_contains(strtolower((string)$prevItem->currency), 'usd')) {
-                            $pEps = round($pEps * $getUsdRate($prevItem->year ?? null), 4);
-                        }
-                        $prevQuarterRawEps = $pEps;
-                    }
+            if ($isOriginallyUsd && $rawEpsUsdCurr !== null) {
+                $rawEpsUsdPrev = ($rawFinPrev && isset($rawFinPrev->eps) && is_numeric($rawFinPrev->eps)) ? (float)$rawFinPrev->eps : null;
+                if ($rawEpsUsdPrev !== null && !str_contains(strtolower((string)($rawFinPrev->currency ?? '')), 'usd')) {
+                    $rawEpsUsdPrev = $rawEpsUsdPrev / 16000.0;
                 }
-
-                if ($qNum === 1 || $prevQuarterRawEps === null) {
-                    $epsQVal = $qNum > 1 ? round($rawEpsDiscrete / $qNum, 2) : $rawEpsDiscrete;
-                } else {
-                    $epsQVal = round($rawEpsDiscrete - $prevQuarterRawEps, 2);
-                }
+                $discUsdEps = ($qNum === 1 || $rawEpsUsdPrev === null)
+                    ? ($qNum > 1 ? ($rawEpsUsdCurr / $qNum) : $rawEpsUsdCurr)
+                    : ($rawEpsUsdCurr - $rawEpsUsdPrev);
+                $epsQVal = round($discUsdEps * $qRateAvg, 2);
             } else {
-                $epsQVal = ($shCount > 0 && $discreteNetProfit !== null) ? round(($discreteNetProfit * 1e9) / $shCount, 2) : null;
+                $rawEpsDiscrete = (isset($fCurr->eps) && $fCurr->eps !== null && is_numeric($fCurr->eps)) ? (float)$fCurr->eps : null;
+                if ($rawEpsDiscrete !== null && empty($fCurr->is_usd_converted) && isset($fCurr->currency) && str_contains(strtolower((string)$fCurr->currency), 'usd')) {
+                    $rawEpsDiscrete = round($rawEpsDiscrete * $qRateAvg, 4);
+                }
+
+                if ($rawEpsDiscrete !== null) {
+                    $prevQuarterRawEps = null;
+                    if ($k > 0 && isset($allFinConverted[$k - 1]) && ($allFinConverted[$k - 1]->year ?? null) == ($fCurr->year ?? null)) {
+                        $prevItem = $allFinConverted[$k - 1];
+                        if (isset($prevItem->eps) && $prevItem->eps !== null && is_numeric($prevItem->eps)) {
+                            $pEps = (float)$prevItem->eps;
+                            if (empty($prevItem->is_usd_converted) && isset($prevItem->currency) && str_contains(strtolower((string)$prevItem->currency), 'usd')) {
+                                $prevQNum = $getQuarterNum($prevItem);
+                                $prevAvg = (float)(\App\Services\CurrencyExchangeService::getQuarterRates((int)($prevItem->year ?? 2026), $prevQNum)['avg'] ?: 16000.0);
+                                $pEps = round($pEps * $prevAvg, 4);
+                            }
+                            $prevQuarterRawEps = $pEps;
+                        }
+                    }
+
+                    if ($qNum === 1 || $prevQuarterRawEps === null) {
+                        $epsQVal = $qNum > 1 ? round($rawEpsDiscrete / $qNum, 2) : $rawEpsDiscrete;
+                    } else {
+                        $epsQVal = round($rawEpsDiscrete - $prevQuarterRawEps, 2);
+                    }
+                } else {
+                    $epsQVal = ($shCount > 0 && $discreteNetProfit !== null) ? round(($discreteNetProfit * 1e9) / $shCount, 2) : null;
+                }
             }
 
             $epsArr[$k] = $epsTTMVal;
@@ -1269,7 +1322,10 @@ class BuildTerminalDataCommand extends Command
             $af = $convertRecordFields(clone $afRaw);
             $annLabels[] = "FY " . substr((string)$af->year, -2);
             $annCurr = $af->currency ?? 'IDR';
-            $annRate = (!empty($af->is_usd_converted)) ? 1.0 : ((str_contains(strtolower((string)$annCurr), 'usd')) ? $getUsdRate($af->year) : 1.0);
+            $annRates = \App\Services\CurrencyExchangeService::getQuarterRates((int)$af->year, 4);
+            $needsUsdAnnConv = empty($af->is_usd_converted) && str_contains(strtolower((string)$annCurr), 'usd');
+            $annAvgRate = $needsUsdAnnConv ? (float)($annRates['avg'] ?: 16000.0) : 1.0;
+            $annClosingRate = $needsUsdAnnConv ? (float)($annRates['closing'] ?: 16000.0) : 1.0;
 
             $annRev[] = $af->revenue;
             $annGp[] = $af->gross_profit;
@@ -1285,8 +1341,8 @@ class BuildTerminalDataCommand extends Command
             $annCfi[] = $af->investing_cash_flow;
             $annCff[] = $af->financing_cash_flow;
             $annCapex[] = $af->capex;
-            $annEps[] = (isset($af->eps) && $af->eps !== null) ? round((float)$af->eps * $annRate, 2) : null;
-            $annBvps[] = (isset($af->bvps) && $af->bvps !== null) ? round((float)$af->bvps * $annRate, 2) : null;
+            $annEps[] = (isset($af->eps) && $af->eps !== null) ? round((float)$af->eps * $annAvgRate, 2) : null;
+            $annBvps[] = (isset($af->bvps) && $af->bvps !== null) ? round((float)$af->bvps * $annClosingRate, 2) : null;
 
             $rB = end($annRev) ?: null;
             $nB = end($annNi) ?: null;
@@ -1405,7 +1461,12 @@ class BuildTerminalDataCommand extends Command
         $latestLb = end($lb) ?: null;
         $latestEq = end($eq) ?: null;
         $latestRev = end($revTTM) ?: (end($rev) ?: null);
-        $latestNi = end($niTTM) ?: (end($ni) ?: null);
+        $latestPo = end($poTTM);
+        $latestNiTtm = end($niTTM);
+        $latestNiQ = end($ni);
+        $latestNi = ($latestPo !== false && $latestPo !== null)
+            ? $latestPo
+            : (($latestNiTtm !== false && $latestNiTtm !== null) ? $latestNiTtm : (($latestNiQ !== false) ? $latestNiQ : null));
 
         // P/E TTM Emiten: hitung riil apa adanya (positif maupun negatif untuk emiten rugi sesuai Pasal 18 .cursorrules)
         $latestPer = ($latestPx > 0 && $latestEps !== null && $latestEps != 0) 

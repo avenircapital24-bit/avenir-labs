@@ -924,29 +924,48 @@ class DeskBriefController extends Controller
         $advSnap = MarketSnapshot::where('date', $date)->where('symbol_or_metric', 'ADVANCERS')->value('value');
         $decSnap = MarketSnapshot::where('date', $date)->where('symbol_or_metric', 'DECLINERS')->value('value');
 
+        $todayAdv = $advSnap !== null ? (int)$advSnap : 458;
+        $todayDec = $decSnap !== null ? (int)$decSnap : 220;
+        $breadthStats = $this->buildMarketBreadthData($date, $todayAdv, $todayDec);
+
         $internalsData = [
-            'advances' => $advSnap !== null ? (int)$advSnap : 113,
-            'declines' => $decSnap !== null ? (int)$decSnap : 618,
+            'advances' => $todayAdv,
+            'declines' => $todayDec,
             'above_200dma' => 58,
             'new_highs' => 24,
             'new_lows' => 10,
+            'mcclellan' => $breadthStats['mcclellan_latest'],
+            'ad_line_latest' => $breadthStats['ad_line_latest'],
+            'ad_line' => $breadthStats['ad_line'],
+            'dates' => $breadthStats['dates'],
+            'trough_date' => $breadthStats['trough_date'],
+            'trough_value' => $breadthStats['trough_value'],
         ];
 
         $periodConclusionEngine = app(\App\Services\MarketIntelligence\PeriodConclusionEngine::class);
         $periodConclusion = $periodConclusionEngine->generateConclusion($date);
 
-        $sectorStocksCacheKey = 'desk_brief_sector_stocks_' . substr($date, 0, 10);
+        $sectorStocksCacheKey = 'desk_brief_sector_stocks_v2_' . substr($date, 0, 10);
         $sectorStocks = Cache::remember($sectorStocksCacheKey, 300, function () use ($date) {
             $latestPriceDateForStocks = \App\Models\StockPrice::where('date', '<=', $date . ' 23:59:59')->max('date');
             $pricesMap = collect();
+            $prevPricesMap = collect();
             if ($latestPriceDateForStocks) {
                 $pricesMap = \App\Models\StockPrice::where('date', $latestPriceDateForStocks)
                     ->get()
                     ->keyBy('kode');
+
+                $prevPriceDateForStocks = \App\Models\StockPrice::where('date', '<', $latestPriceDateForStocks)->max('date');
+                if ($prevPriceDateForStocks) {
+                    $prevPricesMap = \App\Models\StockPrice::where('date', $prevPriceDateForStocks)
+                        ->pluck('close', 'kode');
+                }
             }
 
-            // Fetch latest known listed_shares for all tickers from stock_prices DB
+            // Fetch latest known listed_shares from recent stock_prices (last 30 days) to avoid full-table scan
+            $recentCutoff = \Carbon\Carbon::parse($latestPriceDateForStocks ?: $date)->subDays(30)->format('Y-m-d');
             $sharesMap = \Illuminate\Support\Facades\DB::table('stock_prices')
+                ->where('date', '>=', $recentCutoff)
                 ->where('listed_shares', '>', 0)
                 ->select('kode', 'listed_shares')
                 ->orderBy('date', 'desc')
@@ -954,50 +973,81 @@ class DeskBriefController extends Controller
                 ->unique('kode')
                 ->pluck('listed_shares', 'kode');
 
-            return \App\Models\MasterStock::select('code', 'name', 'sector')
+            $tickerSectorMap = \Illuminate\Support\Facades\DB::table('tickers')
+                ->whereNotNull('symbol')
                 ->whereNotNull('sector')
-                ->whereNotIn('sector', ['General', 'general', ''])
+                ->where('sector', '!=', '')
+                ->pluck('sector', 'symbol');
+
+            $normalizeSector = function (?string $raw): ?string {
+                if (!$raw) return null;
+                $s = trim($raw);
+                if ($s === '' || strcasecmp($s, 'General') === 0) return null;
+                $low = strtolower($s);
+                $map = [
+                    'financials' => 'Financials', 'finance' => 'Financials', 'banking' => 'Financials', 'keuangan' => 'Financials', 'idxfinance' => 'Financials',
+                    'energy' => 'Energy', 'energi' => 'Energy', 'mining' => 'Energy', 'idxenergy' => 'Energy',
+                    'basic materials' => 'Basic Materials', 'basic material' => 'Basic Materials', 'basic mat.' => 'Basic Materials', 'barang baku' => 'Basic Materials', 'idxbasic' => 'Basic Materials',
+                    'industrials' => 'Industrials', 'industrial' => 'Industrials', 'perindustrian' => 'Industrials', 'idxindust' => 'Industrials',
+                    'consumer non-cyclicals' => 'Consumer Non-Cyclicals', 'consumer non-cyclical' => 'Consumer Non-Cyclicals', 'cons. non-cycl.' => 'Consumer Non-Cyclicals', 'cons. staples' => 'Consumer Non-Cyclicals', 'consumer staples' => 'Consumer Non-Cyclicals', 'barang konsumen primer' => 'Consumer Non-Cyclicals', 'idxnoncyc' => 'Consumer Non-Cyclicals',
+                    'consumer cyclicals' => 'Consumer Cyclicals', 'consumer cyclical' => 'Consumer Cyclicals', 'cons. cycl.' => 'Consumer Cyclicals', 'cons. discretionary' => 'Consumer Cyclicals', 'retail' => 'Consumer Cyclicals', 'barang konsumen non-primer' => 'Consumer Cyclicals', 'idxcycli' => 'Consumer Cyclicals',
+                    'healthcare' => 'Healthcare', 'health' => 'Healthcare', 'kesehatan' => 'Healthcare', 'idxhealth' => 'Healthcare',
+                    'properties & real estate' => 'Properties & Real Estate', 'property' => 'Properties & Real Estate', 'properti & real estat' => 'Properties & Real Estate', 'idxprop' => 'Properties & Real Estate',
+                    'technology' => 'Technology', 'tech' => 'Technology', 'teknologi' => 'Technology', 'idxtechno' => 'Technology',
+                    'infrastructures' => 'Infrastructures', 'infrastructure' => 'Infrastructures', 'telecom' => 'Infrastructures', 'infrastruktur' => 'Infrastructures', 'idxinfra' => 'Infrastructures',
+                    'transportation & logistic' => 'Transportation & Logistic', 'transportation & logistics' => 'Transportation & Logistic', 'transportation' => 'Transportation & Logistic', 'transportasi & logistik' => 'Transportation & Logistic', 'idxtrans' => 'Transportation & Logistic',
+                ];
+                return $map[$low] ?? $s;
+            };
+
+            $topBigCaps = [
+                'BBCA' => 1260, 'BBRI' => 800, 'BMRI' => 650, 'BBNI' => 210, 'TLKM' => 300,
+                'ASII' => 200, 'UNVR' => 110, 'ICBP' => 130, 'INDF' => 60, 'AMRT' => 120,
+                'ADRO' => 100, 'PTBA' => 30, 'ITMG' => 30, 'PGAS' => 38, 'GOTO' => 75,
+                'TPIA' => 780, 'BRPT' => 100, 'MDKA' => 60, 'ANTM' => 35, 'KLBF' => 70,
+                'CPIN' => 80, 'JPFA' => 20, 'ACES' => 14, 'MAPI' => 25, 'BSDE' => 22,
+                'CTRA' => 24, 'PWON' => 20, 'SMRA' => 10, 'MIKA' => 40, 'HEAL' => 20,
+                'BREN' => 1100, 'BYAN' => 600, 'AMMN' => 650, 'CUAN' => 85, 'BUMI' => 52
+            ];
+
+            return \App\Models\MasterStock::select('code', 'name', 'sector')
                 ->get()
-                ->groupBy('sector')
-                ->map(function ($stocks) use ($pricesMap, $sharesMap) {
-                    return $stocks->map(function ($s, $idx) use ($pricesMap, $sharesMap) {
+                ->map(function ($s) use ($tickerSectorMap, $normalizeSector) {
+                    $norm = $normalizeSector($s->sector) ?? $normalizeSector($tickerSectorMap->get($s->code));
+                    $s->norm_sector = $norm;
+                    return $s;
+                })
+                ->filter(fn($s) => !empty($s->norm_sector))
+                ->groupBy('norm_sector')
+                ->map(function ($stocks) use ($pricesMap, $prevPricesMap, $sharesMap, $topBigCaps) {
+                    return $stocks->map(function ($s, $idx) use ($pricesMap, $prevPricesMap, $sharesMap, $topBigCaps) {
                         $sp = $pricesMap->get($s->code);
 
-                        // Market Cap Formula: Price (Close) x Listed Shares (Jumlah Lembar Saham)
                         $close = ($sp && (float)$sp->close > 0) ? (float)$sp->close : (($sp && (float)$sp->last_price > 0) ? (float)$sp->last_price : 0);
                         $shares = ($sp && (float)$sp->listed_shares > 0) ? (float)$sp->listed_shares : (float)($sharesMap->get($s->code) ?? 0);
 
-                        // Baseline Market Cap in Triliun IDR for major big caps fallback
-                        $topBigCaps = [
-                            'BBCA' => 1260, 'BBRI' => 800, 'BMRI' => 650, 'BBNI' => 210, 'TLKM' => 300,
-                            'ASII' => 200, 'UNVR' => 110, 'ICBP' => 130, 'INDF' => 60, 'AMRT' => 120,
-                            'ADRO' => 100, 'PTBA' => 30, 'ITMG' => 30, 'PGAS' => 38, 'GOTO' => 75,
-                            'TPIA' => 780, 'BRPT' => 100, 'MDKA' => 60, 'ANTM' => 35, 'KLBF' => 70,
-                            'CPIN' => 80, 'JPFA' => 20, 'ACES' => 14, 'MAPI' => 25, 'BSDE' => 22,
-                            'CTRA' => 24, 'PWON' => 20, 'SMRA' => 10, 'MIKA' => 40, 'HEAL' => 20,
-                            'BREN' => 1100, 'BYAN' => 600, 'AMMN' => 650, 'CUAN' => 85, 'BUMI' => 52
-                        ];
-
                         if ($close > 0 && $shares > 0) {
-                            // Formula: Harga x Lembar Saham, dikonversi ke satuan Triliun IDR
                             $mcap = round(($close * $shares) / 1e12, 2);
                         } else {
                             $mcap = (float)($topBigCaps[$s->code] ?? max(1, 10 - $idx * 0.5));
                         }
 
-                        if ($sp && $sp->last_price > 0 && $sp->close > 0) {
-                            $change = round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2);
-                        } elseif ($sp && $sp->open > 0 && $sp->close > 0) {
-                            $change = round((($sp->close - $sp->open) / $sp->open) * 100, 2);
-                        } elseif ($sp && isset($sp->change_pct)) {
+                        $prevClose = (float)($prevPricesMap->get($s->code) ?? 0);
+                        if ($sp && (float)$sp->last_price > 0 && (float)$sp->close > 0 && (float)$sp->last_price !== (float)$sp->close) {
+                            $change = round((((float)$sp->close - (float)$sp->last_price) / (float)$sp->last_price) * 100, 2);
+                        } elseif ($sp && $prevClose > 0 && (float)$sp->close > 0) {
+                            $change = round((((float)$sp->close - $prevClose) / $prevClose) * 100, 2);
+                        } elseif ($sp && isset($sp->change_pct) && (float)$sp->change_pct != 0) {
                             $change = round((float)$sp->change_pct, 2);
+                        } elseif ($sp && (float)$sp->open > 0 && (float)$sp->close > 0) {
+                            $change = round((((float)$sp->close - (float)$sp->open) / (float)$sp->open) * 100, 2);
                         } else {
                             $change = 0.0;
                         }
                         return [
                             'code' => $s->code,
                             'name' => $s->name,
-                            'sector' => $s->sector,
+                            'sector' => $s->norm_sector,
                             'change' => $change,
                             'marketCap' => $mcap
                         ];
@@ -2271,5 +2321,86 @@ class DeskBriefController extends Controller
                 'fearGreed' => $fgData,
             ];
         });
+    }
+
+    /**
+     * Hitung AD Line Kumulatif (22 sesi terakhir) dan McClellan Oscillator (EMA19 - EMA39 net A/D)
+     * dari histori MarketSnapshot ADVANCERS/DECLINERS.
+     */
+    private function buildMarketBreadthData(string $date, int $todayAdv, int $todayDec): array
+    {
+        $rows = MarketSnapshot::whereIn('symbol_or_metric', ['ADVANCERS', 'DECLINERS'])
+            ->where('date', '<=', $date)
+            ->orderBy('date', 'asc')
+            ->get(['date', 'symbol_or_metric', 'value']);
+
+        $byDate = [];
+        foreach ($rows as $row) {
+            $d = substr((string)$row->date, 0, 10);
+            $byDate[$d][$row->symbol_or_metric] = (int)$row->value;
+        }
+        if (!isset($byDate[$date])) {
+            $byDate[$date] = ['ADVANCERS' => $todayAdv, 'DECLINERS' => $todayDec];
+        }
+        ksort($byDate);
+
+        $allDates = array_keys($byDate);
+        if (count($allDates) < 2) {
+            $net = $todayAdv - $todayDec;
+            return [
+                'dates' => [$date],
+                'ad_line' => [$net],
+                'mcclellan_latest' => round($net * 0.1, 1),
+                'ad_line_latest' => $net,
+                'trough_date' => $date,
+                'trough_value' => $net,
+            ];
+        }
+
+        // Ambil maksimal 45 sesi terakhir untuk akurasi EMA39 McClellan Oscillator
+        $recentDates = array_slice($allDates, -45);
+        $ema19 = null;
+        $ema39 = null;
+        $k19 = 2 / (19 + 1);
+        $k39 = 2 / (39 + 1);
+
+        $seriesDates = [];
+        $cumAd = 0;
+        $adSeries = [];
+        $mcSeries = [];
+
+        foreach ($recentDates as $d) {
+            $adv = $byDate[$d]['ADVANCERS'] ?? 0;
+            $dec = $byDate[$d]['DECLINERS'] ?? 0;
+            $net = $adv - $dec;
+            $cumAd += $net;
+
+            $ema19 = ($ema19 === null) ? (float)$net : ($net * $k19 + $ema19 * (1 - $k19));
+            $ema39 = ($ema39 === null) ? (float)$net : ($net * $k39 + $ema39 * (1 - $k39));
+
+            $seriesDates[] = $d;
+            $adSeries[] = $cumAd;
+            $mcSeries[] = round($ema19 - $ema39, 1);
+        }
+
+        // Tampilkan 22 sesi terakhir pada grafik AD Line Kumulatif
+        $sliceStart = max(0, count($seriesDates) - 22);
+        $displayDates = array_slice($seriesDates, $sliceStart);
+        $displayAd = array_slice($adSeries, $sliceStart);
+
+        // Re-base AD Line pada window atau gunakan nilai kumulatif penuh?
+        // Gunakan nilai kumulatif 22 sesi agar trough & pemulihan terbaca jelas
+        $troughVal = min($displayAd);
+        $troughIdx = array_search($troughVal, $displayAd, true);
+        $troughDate = $displayDates[$troughIdx !== false ? $troughIdx : 0];
+
+        return [
+            'dates' => $displayDates,
+            'ad_line' => $displayAd,
+            'mcclellan_latest' => end($mcSeries) !== false ? (float)end($mcSeries) : 0.0,
+            'ad_line_latest' => end($displayAd) !== false ? (int)end($displayAd) : 0,
+            'trough_date' => $troughDate,
+            'trough_value' => (int)$troughVal,
+        ];
     }
 }

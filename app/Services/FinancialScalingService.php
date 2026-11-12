@@ -362,4 +362,182 @@ class FinancialScalingService
 
         return $issues;
     }
+
+    /**
+     * Normalisasi nilai field mentah record (USD atau legacy IDR basis 16.000) ke satuan Full USD.
+     */
+    private static function toFullUsdValue(object $record, string $field, ?float $expectedCapOrEquity = null): ?float
+    {
+        if (!isset($record->$field) || $record->$field === null) {
+            return null;
+        }
+        $val = (float)$record->$field;
+        if ($val == 0.0) {
+            return 0.0;
+        }
+
+        $curr = (string)($record->currency ?? 'USD');
+        $unit = $record->unit ?? null;
+        $isRecUsd = str_contains(strtolower($curr), 'usd') || str_contains(strtolower($curr), 'dollar');
+        $anchorVal = abs((float)($record->total_assets ?: ($record->total_equity ?: ($record->revenue ?: 0))));
+
+        if ($isRecUsd) {
+            $rowScale = self::determineScaleFactor($unit, $curr, $anchorVal, $expectedCapOrEquity);
+            return ($rowScale > 0) ? ($val / $rowScale) : $val;
+        }
+
+        // Legacy record berlabel IDR yang sebelumnya tersimpan hasil konversi basis 16.000
+        $idrScale = self::determineScaleFactor($unit, $curr, $anchorVal, $expectedCapOrEquity);
+        $valInBillionIdr = ($idrScale > 0) ? ($val / $idrScale) : $val;
+        return ($valInBillionIdr * 1e9) / 16000.0;
+    }
+
+    /**
+     * Hitung kuartal diskrit (standalone) dalam mata uang USD mentah terlebih dahulu,
+     * lalu konversikan setiap kuartal ke Miliar IDR menggunakan kurs rata-rata (rate_avg) kuartal masing-masing (PSAK 10 / IAS 21).
+     *
+     * @param array<int, array<int, object>> $qByYearRaw
+     * @param array<int, object> $annByYearRaw
+     * @param array<int, string> $flowFields
+     * @param float|null $expectedCapOrEquity
+     * @param callable|null $rateResolver fn(int $year, int $quarter): array{closing?: float, avg?: float}
+     * @return array<int, array<int, array<string, float>>>
+     */
+    public static function buildDiscreteUsdStandaloneMap(
+        array $qByYearRaw,
+        array $annByYearRaw,
+        array $flowFields,
+        ?float $expectedCapOrEquity = null,
+        ?callable $rateResolver = null
+    ): array {
+        $standaloneMap = [];
+
+        foreach ($qByYearRaw as $year => $quarters) {
+            $annRec = $annByYearRaw[$year] ?? null;
+
+            // Ekstrak seluruh field arus kas & laba rugi ke Full USD per kuartal (kumulatif YTD)
+            $usdByQ = [];
+            foreach ([1, 2, 3, 4] as $qIdx) {
+                if (!isset($quarters[$qIdx])) {
+                    continue;
+                }
+                foreach ($flowFields as $fld) {
+                    $usdVal = self::toFullUsdValue($quarters[$qIdx], $fld, $expectedCapOrEquity);
+                    if ($usdVal !== null) {
+                        $usdByQ[$qIdx][$fld] = $usdVal;
+                    }
+                }
+            }
+
+            $annUsd = [];
+            if ($annRec) {
+                foreach ($flowFields as $fld) {
+                    $usdVal = self::toFullUsdValue($annRec, $fld, $expectedCapOrEquity);
+                    if ($usdVal !== null) {
+                        $annUsd[$fld] = $usdVal;
+                    }
+                }
+            }
+
+            // Pre-pass D&A dalam USD mentah jika interim hilang
+            $annDa = $annUsd['da_total'] ?? ($usdByQ[4]['da_total'] ?? null);
+            $q3Da = $usdByQ[3]['da_total'] ?? null;
+            $q2Da = $usdByQ[2]['da_total'] ?? null;
+            $q1Da = $usdByQ[1]['da_total'] ?? null;
+
+            if ($q1Da === null && isset($quarters[1])) {
+                if ($q2Da !== null) $q1Da = $q2Da / 2;
+                elseif ($q3Da !== null) $q1Da = $q3Da / 3;
+                elseif ($annDa !== null) $q1Da = $annDa / 4;
+                if ($q1Da !== null) {
+                    $usdByQ[1]['da_total'] = $q1Da;
+                    $usdByQ[1]['depreciation'] = $q1Da;
+                }
+            }
+            if ($q2Da === null && isset($quarters[2])) {
+                if ($q3Da !== null) $q2Da = ($q3Da / 3) * 2;
+                elseif ($annDa !== null) $q2Da = ($annDa / 4) * 2;
+                elseif ($q1Da !== null) $q2Da = $q1Da * 2;
+                if ($q2Da !== null) {
+                    $usdByQ[2]['da_total'] = $q2Da;
+                    $usdByQ[2]['depreciation'] = $q2Da;
+                }
+            }
+            if ($q3Da === null && isset($quarters[3])) {
+                if ($annDa !== null) $q3Da = ($annDa / 4) * 3;
+                elseif ($q2Da !== null && $q1Da !== null) $q3Da = $q2Da + ($q2Da - $q1Da);
+                elseif ($q1Da !== null) $q3Da = $q1Da * 3;
+                if ($q3Da !== null) {
+                    $usdByQ[3]['da_total'] = $q3Da;
+                    $usdByQ[3]['depreciation'] = $q3Da;
+                }
+            }
+            if (isset($quarters[4]) && !isset($usdByQ[4]['da_total']) && $annDa !== null) {
+                $usdByQ[4]['da_total'] = $annDa;
+                $usdByQ[4]['depreciation'] = $annDa;
+            }
+
+            // Ambil rate_avg per kuartal (1..4)
+            $rateAvgByQ = [];
+            foreach ([1, 2, 3, 4] as $qIdx) {
+                $rates = $rateResolver
+                    ? $rateResolver((int)$year, $qIdx)
+                    : CurrencyExchangeService::getQuarterRates((int)$year, $qIdx);
+                $rateAvgByQ[$qIdx] = (float)($rates['avg'] ?? $rates['closing'] ?? 16000.0) ?: 16000.0;
+            }
+
+            // Hitung kuartal diskrit dalam Full USD terlebih dahulu, lalu konversi ke Miliar IDR dengan rate_avg
+            foreach ($flowFields as $fld) {
+                $v1Raw = $usdByQ[1][$fld] ?? null;
+                $v2Raw = $usdByQ[2][$fld] ?? null;
+                $v3Raw = $usdByQ[3][$fld] ?? null;
+                $v4Raw = $usdByQ[4][$fld] ?? null;
+                $annVal = $annUsd[$fld] ?? null;
+
+                if ($v1Raw === null && $v2Raw !== null) $v1Raw = $v2Raw / 2;
+                elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = $v3Raw / 3;
+                elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = ($v4Raw ?: $annVal) / 4;
+
+                if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = $v1Raw + ($v3Raw - $v1Raw) / 2;
+                elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = (($v4Raw ?: $annVal) / 4) * 2;
+
+                if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = $v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2;
+
+                $s1 = $v1Raw;
+                if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0.0;
+                if ($s1 !== null) {
+                    $standaloneMap[$year][1][$fld] = round(($s1 * $rateAvgByQ[1]) / 1e9, 2);
+                }
+
+                $s2 = null;
+                if ($v2Raw !== null && $v1Raw !== null) $s2 = $v2Raw - $v1Raw;
+                if ($fld === 'revenue' && $s2 !== null && $s2 < 0) $s2 = 0.0;
+                if ($s2 !== null) {
+                    $standaloneMap[$year][2][$fld] = round(($s2 * $rateAvgByQ[2]) / 1e9, 2);
+                }
+
+                $s3 = null;
+                if ($v3Raw !== null && $v2Raw !== null) $s3 = $v3Raw - $v2Raw;
+                if ($fld === 'revenue' && $s3 !== null && $s3 < 0) $s3 = 0.0;
+                if ($s3 !== null) {
+                    $standaloneMap[$year][3][$fld] = round(($s3 * $rateAvgByQ[3]) / 1e9, 2);
+                }
+
+                $s4 = null;
+                if ($v4Raw !== null && $v3Raw !== null) {
+                    $s4 = $v4Raw - $v3Raw;
+                } elseif ($annVal !== null && $v3Raw !== null) {
+                    $s4 = $annVal - $v3Raw;
+                } elseif ($annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
+                    $s4 = $annVal - ($s1 + $s2 + $s3);
+                }
+                if ($fld === 'revenue' && $s4 !== null && $s4 < 0) $s4 = 0.0;
+                if ($s4 !== null) {
+                    $standaloneMap[$year][4][$fld] = round(($s4 * $rateAvgByQ[4]) / 1e9, 2);
+                }
+            }
+        }
+
+        return $standaloneMap;
+    }
 }

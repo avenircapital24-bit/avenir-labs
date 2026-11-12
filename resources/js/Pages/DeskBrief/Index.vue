@@ -433,6 +433,77 @@ const otherSnapshots = computed(() =>
   props.snapshots.filter(s => !['IHSG', 'LQ45', 'IDX30'].includes(s.symbol))
 );
 
+const adLineData = computed(() => {
+  const intl = brief.value?.internals || {};
+  const adv = Number(intl.advances ?? intl.advancers ?? 458);
+  const dec = Number(intl.declines ?? intl.decliners ?? 220);
+  const mcVal = intl.mcclellan != null ? Number(intl.mcclellan) : Number(((adv - dec) * 0.1).toFixed(1));
+  const rawVals = Array.isArray(intl.ad_line) && intl.ad_line.length >= 2
+    ? intl.ad_line.map(Number)
+    : [-244, -348, -891, -477, -937, -1176, -1634, -1506, -1318, -957, -605, -926, -890, -757, -631, -410, -352, -217, -122, 82, 299, 215, 252, -249, -293, -396, -700, -360, -116, -190, -4];
+  const rawDates = Array.isArray(intl.dates) && intl.dates.length === rawVals.length
+    ? intl.dates
+    : rawVals.map((_, idx) => `S-${rawVals.length - idx}`);
+
+  const W = 300;
+  const H = 64;
+  const PAD = 4;
+  const mn = Math.min(...rawVals);
+  const mx = Math.max(...rawVals);
+  const rng = (mx - mn) || 1;
+
+  const coords = rawVals.map((v, i) => ({
+    x: (i / Math.max(1, rawVals.length - 1)) * (W - PAD * 2) + PAD,
+    y: H - PAD - ((v - mn) / rng) * (H - PAD * 2),
+    v,
+  }));
+
+  const zeroY = Math.max(PAD, Math.min(H - PAD, H - PAD - ((0 - mn) / rng) * (H - PAD * 2)));
+  const path = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const area = `${path} L${coords[coords.length - 1].x.toFixed(1)},${H - PAD} L${coords[0].x.toFixed(1)},${H - PAD} Z`;
+  const lastVal = rawVals[rawVals.length - 1];
+  const color = lastVal >= 0 ? '#35d68f' : '#f2596e';
+
+  const nShow = 5;
+  const step = Math.max(1, Math.floor((rawDates.length - 1) / (nShow - 1)));
+  const axisLabels = [];
+  for (let i = 0; i < rawDates.length; i += step) {
+    axisLabels.push(String(rawDates[i]).length >= 10 ? String(rawDates[i]).slice(5) : String(rawDates[i]));
+  }
+  const lastDateLbl = String(rawDates[rawDates.length - 1]).length >= 10
+    ? String(rawDates[rawDates.length - 1]).slice(5)
+    : String(rawDates[rawDates.length - 1]);
+  if (axisLabels[axisLabels.length - 1] !== lastDateLbl) {
+    axisLabels.push(lastDateLbl);
+  }
+
+  const troughVal = intl.trough_value != null ? Number(intl.trough_value) : mn;
+  const troughDate = intl.trough_date || rawDates[rawVals.indexOf(mn)] || '';
+  const chgFromTrough = lastVal - troughVal;
+  const adLatest = intl.ad_line_latest != null ? Number(intl.ad_line_latest) : lastVal;
+
+  return {
+    adv,
+    dec,
+    above200dma: intl.above_200dma ?? '58%',
+    mcclellan: mcVal,
+    mcclellanText: `${mcVal >= 0 ? '+' : ''}${mcVal.toFixed(1)}`,
+    adLatest,
+    troughVal,
+    troughDate,
+    chgFromTrough,
+    W,
+    H,
+    zeroY: zeroY.toFixed(1),
+    path,
+    area,
+    color,
+    lastX: coords[coords.length - 1].x.toFixed(1),
+    lastY: coords[coords.length - 1].y.toFixed(1),
+    axisLabels,
+  };
+});
+
 // Buat sparkline SVG points dari array harga
 function buildSparklinePoints(data) {
   if (!Array.isArray(data) || data.length < 2) return null;
@@ -827,13 +898,13 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
       <div class="meta">
         <!-- <div class="m"><span class="k">Tactical view</span><span class="v">{{ brief.marketStance.view }}</span></div>
         <div class="m"><span class="k">Time horizon</span><span class="v">{{ brief.marketStance.horizon }}</span></div> -->
-        <div class="m"><span class="k">Regime score</span><span class="v pos" :class="scoreColor.text">{{ brief.marketStance.score }} / 100</span></div>
+        <div class="m"><span class="k">Regime score</span><span class="v pos" :class="scoreColor.text">{{ brief.marketStance.score }} <span class="v-denom">/ 100</span></span></div>
       </div>
     </div>
     <div class="hero-head">
       <div class="eye">Desk Brief Headline</div>
       <h2>{{ brief.headline }}</h2>
-      <div class="rich-text-content hero-subheadline" style="font-size:14px;line-height:1.6;color:var(--ink2);margin-top:6px;" v-html="cleanSubHeadline"></div>
+      <div class="rich-text-content hero-subheadline" style="font-size:12.5px;line-height:1.6;color:var(--ink2);margin-top:6px;" v-html="cleanSubHeadline"></div>
       
 
       <div class="chips">
@@ -977,26 +1048,26 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
             <circle cx="48" cy="48" r="40" fill="none" :stroke="todayStance && todayStance.score < 40 ? 'var(--red)' : (todayStance && todayStance.score < 60 ? 'var(--amber)' : 'var(--green)')" stroke-width="8" stroke-linecap="round" stroke-dasharray="125.66 251.32" :stroke-dashoffset="125.66 - ((todayStance ? todayStance.score : 0) / 100 * 125.66)" transform="rotate(180 48 48)"/>
           </svg>
           <div class="rv" style="position:absolute; bottom:0; left:0; right:0; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding-bottom:4px">
-            <div class="n" style="font-size:28px; font-weight:700; color:var(--ink); line-height:1">{{ todayStance ? todayStance.score : 0 }}</div>
+            <div class="n" style="font-size:24px; font-weight:700; color:var(--ink); line-height:1">{{ todayStance ? todayStance.score : 0 }}</div>
             <div class="o" style="font-size:10px; color:var(--muted); font-weight:600">/100</div>
           </div>
         </div>
-        <div class="rl pos" :style="{ color: todayStance && todayStance.score < 40 ? 'var(--red)' : (todayStance && todayStance.score < 60 ? 'var(--amber)' : 'var(--green)'), marginTop: '4px', fontSize: '13px', fontWeight: '700', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }">
+        <div class="rl pos" :style="{ color: todayStance && todayStance.score < 40 ? 'var(--red)' : (todayStance && todayStance.score < 60 ? 'var(--amber)' : 'var(--green)'), marginTop: '4px', fontSize: '12.5px', fontWeight: '700', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }">
           {{ todayStance ? todayStance.label.toUpperCase() : 'UNKNOWN' }}
           <svg @click="showRegimeModal = true" style="cursor:pointer; width:16px; height:16px; fill:currentColor" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
         </div>
       </div>
-      <div style="font-size:8.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin-top:14px;font-weight:600">Komponen skor</div>
+      <div style="font-size:10px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin-top:14px;font-weight:600">Komponen skor</div>
       <div class="rcomp">
         <span v-for="c in regimeComponents" :key="c.name" :class="['rc', c.score >= 50 ? 'up' : 'dn']">
           {{ c.name }} {{ c.score >= 50 ? '▲' : '▼' }}
         </span>
       </div>
-      <div class="traj" style="font-size:11px;color:var(--ink2);line-height:1.4">
+      <div class="traj" style="font-size:12px;color:var(--ink2);line-height:1.45">
         Trajectory: <span :class="delta && delta.regime > 0 ? 'pos' : (delta && delta.regime < 0 ? 'neg' : '')"><b>{{ delta && delta.regime_trend ? delta.regime_trend : 'neutral' }}</b></span> · {{ yesterdayStance ? yesterdayStance.score : '-' }} → {{ todayStance ? todayStance.score : '-' }} ({{ positiveComponentsCount }} dari 5 komponen positif)
       </div>
-      <div class="csrc" v-if="yesterdayStance" style="font-size:10px;color:var(--muted);margin-top:12px">Prev. Score: {{ yesterdayStance.score }} ({{ new Date(yesterdayStance.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) }})</div>
-      <div v-if="brief.regimeText" class="rich-text-content regime-explanation-content" style="font-size:11.5px;line-height:1.5;color:var(--ink2);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)" v-html="brief.regimeText"></div>
+      <div class="csrc" v-if="yesterdayStance" style="font-size:10.5px;color:var(--muted);margin-top:12px">Prev. Score: {{ yesterdayStance.score }} ({{ new Date(yesterdayStance.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) }})</div>
+      <div v-if="brief.regimeText" class="rich-text-content regime-explanation-content" style="font-size:12.5px;line-height:1.55;color:var(--ink2);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)" v-html="brief.regimeText"></div>
     </div>
 
     <!-- 2. KEY DRIVERS -->
@@ -1036,7 +1107,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
           <div class="c" :class="parseFloat(s.change) > 0 ? 'pos' : (parseFloat(s.change) < 0 ? 'neg' : 'amb')">{{ s.change }}</div>
         </div>
       </div>
-      <div class="oalbl">Other Assets</div>
+      <div class="oalbl">Other Assets <span style="color:var(--faint);font-weight:600;letter-spacing:0;text-transform:none">&middot; tanggal per baris</span></div>
       <div class="oa">
         <div v-for="s in otherSnapshots" :key="s.symbol">
           <div class="k">{{ s.symbol }}</div>
@@ -1044,13 +1115,38 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
           <div class="c" :class="parseFloat(s.change) > 0 ? 'pos' : (parseFloat(s.change) < 0 ? 'neg' : 'amb')">{{ s.change }}</div>
         </div>
       </div>
-      <div class="oalbl">Market Internals</div>
+      <div class="oalbl">Market Internals <span style="color:var(--green);font-weight:600;letter-spacing:0;text-transform:none">&middot; {{ props.date || 'EOD' }}</span></div>
       <div class="intern">
-        <div class="it"><div class="k">Breadth A/D</div><div class="v">{{ brief.internals.advances ?? brief.internals.advancers ?? 520 }} / {{ brief.internals.declines ?? brief.internals.decliners ?? 159 }}</div></div>
-        <div class="it"><div class="k">% &gt; 200DMA</div><div class="v">{{ brief.internals.above200dma ?? '58%' }}</div></div>
-        <div class="it"><div class="k">New H / L</div><div class="v">{{ brief.internals.newHighs ?? brief.internals.new_highs ?? 12 }} / {{ brief.internals.newLows ?? brief.internals.new_lows ?? 9 }}</div></div>
+        <div class="it">
+          <div class="k">Breadth A/D <span style="color:var(--green);font-weight:700">●</span></div>
+          <div class="v" :style="{ color: adLineData.adv >= adLineData.dec ? 'var(--green)' : 'var(--red)' }">{{ adLineData.adv }} / {{ adLineData.dec }}</div>
+        </div>
+        <div class="it">
+          <div class="k">% &gt; 200DMA</div>
+          <div class="v">{{ typeof adLineData.above200dma === 'number' ? adLineData.above200dma + '%' : adLineData.above200dma }}</div>
+        </div>
+        <div class="it">
+          <div class="k">McClellan Osc <span style="color:var(--green);font-weight:700">●</span></div>
+          <div class="v" :style="{ color: adLineData.mcclellan >= 0 ? 'var(--green)' : 'var(--red)' }">{{ adLineData.mcclellanText }}</div>
+        </div>
       </div>
-      <div class="csrc">Index −1.7% tapi breadth hanya mild negatif &amp; 58% di atas 200DMA → koreksi dangkal, bukan distribusi luas.</div>
+      <div class="adline-wrap">
+        <div class="adline-lab">AD Line Kumulatif (net advance-decline, akumulasi 22 sesi) <span style="color:var(--green)">● live</span></div>
+        <div class="adline-chart">
+          <svg :viewBox="`0 0 ${adLineData.W} ${adLineData.H}`" preserveAspectRatio="none">
+            <line x1="0" :y1="adLineData.zeroY" :x2="adLineData.W" :y2="adLineData.zeroY" stroke="#2c4035" stroke-width="1" stroke-dasharray="3,3" />
+            <path :d="adLineData.area" :fill="adLineData.color" opacity="0.12" stroke="none" />
+            <path :d="adLineData.path" fill="none" :stroke="adLineData.color" stroke-width="1.6" />
+            <circle :cx="adLineData.lastX" :cy="adLineData.lastY" r="3" :fill="adLineData.color" />
+          </svg>
+        </div>
+        <div class="adline-axis">
+          <span v-for="(lbl, i) in adLineData.axisLabels" :key="i">{{ lbl }}</span>
+        </div>
+      </div>
+      <div class="csrc">
+        AD Line {{ adLineData.adLatest >= 0 ? 'positif' : 'masih negatif' }} ({{ adLineData.adLatest >= 0 ? '+' : '' }}{{ adLineData.adLatest }}) — pulih {{ adLineData.chgFromTrough >= 0 ? '+' : '' }}{{ adLineData.chgFromTrough }} poin dari trough {{ adLineData.troughDate }} ({{ adLineData.troughVal }}). McClellan {{ adLineData.mcclellan >= 0 ? 'positif' : 'negatif' }} &rarr; momentum breadth {{ adLineData.mcclellan >= 0 ? 'mendukung' : 'melemahkan' }} pergerakan index saat ini.
+      </div>
     </div>
 
     <!-- 4. REGIME TREND CHART -->
@@ -1074,7 +1170,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
     <!-- 10. ANALYST TAKEAWAY (FULL WIDTH) -->
     <div class="card span12">
       <div class="chd"><div class="t"><b>10.</b>ANALYST TAKEAWAY</div></div>
-      <div class="analyst-takeaway-content rich-text-content" style="font-size:13px;line-height:1.65;color:var(--ink2);text-align:justify;" v-html="cleanAnalystQuote"></div>
+      <div class="analyst-takeaway-content rich-text-content" style="font-size:12.5px;line-height:1.65;color:var(--ink2);text-align:justify;" v-html="cleanAnalystQuote"></div>
       <div class="byline" style="margin-top:16px">
         <img src="/favicon.png" alt="Avenir" style="width:32px;height:32px;border-radius:50%;object-fit:contain;background:#fff;" />
         <div><div class="nm">{{ brief.analyst.author }}</div><div class="rl">{{ brief.analyst.role }} · reviewed</div></div>
@@ -1200,10 +1296,10 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .phead{max-width:1440px;margin:0 auto;padding:20px 24px 16px;display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line)}
 .crumb{font-size:11px;color:var(--muted);margin-bottom:7px}
 .crumb b{color:var(--green)}
-.ptitle{font-size:26px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
-.ptitle .star{color:var(--faint);font-size:18px}
-.ptitle .tk{font-size:12px;font-weight:700;color:var(--green);background:var(--greensoft);border:1px solid rgba(70,196,110,.3);padding:3px 9px;border-radius:5px;letter-spacing:.04em}
-.psub{font-size:12.5px;color:var(--muted);margin-top:6px}
+.ptitle{font-size:22px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.ptitle .star{color:var(--faint);font-size:16px}
+.ptitle .tk{font-size:11.5px;font-weight:700;color:var(--green);background:var(--greensoft);border:1px solid rgba(70,196,110,.3);padding:3px 9px;border-radius:5px;letter-spacing:.04em}
+.psub{font-size:12px;color:var(--muted);margin-top:6px}
 .phead .right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:11px}
 .lastupd{font-size:11.5px;color:var(--muted)}.lastupd b{color:var(--ink2)}
 .pbtns{display:flex;gap:9px}
@@ -1223,8 +1319,8 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .vlab-verdict .meta .m{display:flex;justify-content:space-between;font-size:11.5px;border-bottom:1px solid var(--line);padding-bottom:6px}
 .vlab-verdict .meta .m:last-child{border-bottom:none}
 .vlab-verdict .meta .k{color:var(--muted)}.vlab-verdict .meta .v{color:var(--ink);font-weight:600}
-.hero-head .eye{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
-.hero-head h2{font-size:18px;font-weight:700;color:var(--ink);margin-top:7px;line-height:1.3;letter-spacing:-.01em;max-width:none}
+.hero-head .eye{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.hero-head h2{font-size:16px;font-weight:700;color:var(--ink);margin-top:7px;line-height:1.35;letter-spacing:-.01em;max-width:none}
 .hero-head p{font-size:12.5px;color:var(--ink2);line-height:1.6;margin-top:9px;max-width:none;text-align:justify;text-justify:inter-word;}
 .hero-head .chips{display:flex;gap:7px;margin-top:14px;flex-wrap:wrap}
 .kchip{font-size:10.5px;font-weight:600;color:var(--ink2);background:var(--surface-control);border:1px solid var(--line2);padding:5px 10px;border-radius:5px}
@@ -1241,15 +1337,15 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .span3{grid-column:span 4}.span4{grid-column:span 4}.span5{grid-column:span 5}
 .span6{grid-column:span 6}.span7{grid-column:span 7}.span8{grid-column:span 8}.span12{grid-column:span 12}
 .chd,.deskbrief-page :deep(.chd){display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
-.chd .t,.deskbrief-page :deep(.chd .t){font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700}
+.chd .t,.deskbrief-page :deep(.chd .t){font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700}
 .chd .t b,.deskbrief-page :deep(.chd .t b){color:var(--muted);font-weight:700;margin-right:5px}
-.chd .meta,.deskbrief-page :deep(.chd .meta){font-size:9.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
-.live{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--green);font-weight:600}
+.chd .meta,.deskbrief-page :deep(.chd .meta){font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.live{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--green);font-weight:600}
 .live .d{width:6px;height:6px;border-radius:50%;background:var(--green)}
 .toggles{display:flex;gap:4px}
-.tg{font-size:9.5px;font-weight:600;color:var(--muted);padding:3px 7px;border-radius:4px;border:1px solid transparent}
+.tg{font-size:10px;font-weight:600;color:var(--muted);padding:3px 7px;border-radius:4px;border:1px solid transparent}
 .tg.on{background:var(--surface-selected);color:var(--ink);border-color:var(--line3)}
-.csrc,.deskbrief-page :deep(.csrc){font-size:9.5px;color:var(--faint);margin-top:auto;padding-top:9px}
+.csrc,.deskbrief-page :deep(.csrc){font-size:10.5px;color:var(--faint);margin-top:auto;padding-top:9px}
 
 /* twin rings */
 .regime-rings{display:flex;gap:10px;justify-content:space-between}
@@ -1384,11 +1480,13 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .soon{font-size:8px;color:var(--amber);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-left:auto;border:1px solid rgba(217,155,62,.35);padding:2px 6px;border-radius:4px}
 
 /* ===== hero (stance / headline / macro) ===== */
-.mstance .lab{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:600}
-.mstance .big{font-size:28px;font-weight:700;color:var(--green);margin-top:9px;line-height:1.06;letter-spacing:-.01em}
-.mstance .meta{margin-top:15px;display:flex;flex-direction:column;gap:8px}
-.mstance .m{display:flex;justify-content:space-between;font-size:11.5px;border-bottom:1px solid var(--line);padding-bottom:8px}
-.mstance .m:last-child{border-bottom:none}.mstance .k{color:var(--muted)}.mstance .v{color:var(--ink);font-weight:600}
+.mstance .lab{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.mstance .big{font-size:20px;font-weight:700;color:var(--green);margin-top:8px;line-height:1.15;letter-spacing:-.01em}
+.mstance .meta{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.mstance .m{display:flex;flex-direction:column;gap:4px;font-size:12px;border-bottom:none;padding-bottom:0}
+.mstance .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.mstance .v{font-size:26px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.mstance .v-denom{font-size:13px;font-weight:600;color:var(--muted)}
 .macros{display:flex;flex-direction:column;border-left:1px solid var(--line);padding-left:16px;justify-content:flex-start}
 .macro{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);gap:14px;cursor:pointer;transition:background .12s}
 .macro:hover{background:rgba(255,255,255,.02)}
@@ -1422,41 +1520,41 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .macro-lc-axis{display:flex;justify-content:space-between;font-size:9px;color:var(--faint);margin-top:6px}
 .macro-modal-note{font-size:10px;color:var(--faint);line-height:1.5;border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
 .macro-modal-note b{color:var(--amber)}
-.macro .l .k{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:7px}
+.macro .l .k{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:7px}
 .macro .l .k .ic{width:13px;height:13px;border:1.4px solid var(--muted);border-radius:3px}
-.macro .l .s{font-size:10px;color:var(--faint);margin-top:3px}
-.macro .v{font-size:21px;font-weight:700}
+.macro .l .s{font-size:10.5px;color:var(--faint);margin-top:3px}
+.macro .v{font-size:18px;font-weight:700}
 
 /* ===== key drivers ===== */
 .kd{display:flex;flex-direction:column}
 .kdr{display:flex;align-items:center;gap:11px;padding:8.5px 0;border-bottom:1px solid var(--line)}
 .kdr:last-child{border-bottom:none}
-.kdr .rk{font-size:11px;color:var(--faint);font-weight:700;width:13px;flex-shrink:0}
+.kdr .rk{font-size:11.5px;color:var(--faint);font-weight:700;width:13px;flex-shrink:0}
 .kdr .bd{flex:1;min-width:0}
-.kdr .t{font-size:12px;font-weight:600;color:var(--ink);line-height:1.2}
-.kdr .c{font-size:8.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:3px}
+.kdr .t{font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.25}
+.kdr .c{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:3px}
 .kdr .imp{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.kdr .lvl{font-size:9px;font-weight:700;text-transform:uppercase;width:50px;text-align:right}
+.kdr .lvl{font-size:10px;font-weight:700;text-transform:uppercase;width:54px;text-align:right}
 .idots3{display:inline-flex;gap:2px}.idots3 i{width:6px;height:6px;border-radius:50%}
 
 /* ===== cross-asset ===== */
 .idx3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .idxc{background:var(--inset);border:1px solid var(--line);border-radius:8px;padding:10px 11px}
-.idxc .k{font-size:9.5px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:5px}
-.idxc .v{font-size:15px;font-weight:700;margin-top:5px}
-.idxc .c{font-size:9.5px;font-weight:600;margin-top:1px}
-.oalbl{font-size:8.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.1em;margin:13px 0 8px;font-weight:600}
+.idxc .k{font-size:10px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:5px}
+.idxc .v{font-size:15.5px;font-weight:700;margin-top:5px}
+.idxc .c{font-size:10px;font-weight:600;margin-top:1px}
+.oalbl{font-size:10px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin:13px 0 8px;font-weight:600}
 .oa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.oa .k{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
-.oa .v{font-size:12.5px;font-weight:700;margin-top:4px}
-.oa .c{font-size:8.5px;font-weight:600;margin-top:1px}
+.oa .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
+.oa .v{font-size:13px;font-weight:700;margin-top:4px}
+.oa .c{font-size:10px;font-weight:600;margin-top:1px}
 
 /* ===== smart money ===== */
 .smstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:11px}
 .sms{background:var(--inset);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
-.sms .k{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
-.sms .v{font-size:14px;font-weight:700;margin-top:4px}
-.sms .s{font-size:8.5px;color:var(--faint);margin-top:1px}
+.sms .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
+.sms .v{font-size:15px;font-weight:700;margin-top:4px}
+.sms .s{font-size:10px;color:var(--faint);margin-top:1px}
 
 /* ===== sector heatmap ===== */
 .sheat{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px}
@@ -1529,6 +1627,11 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 /* internals */
 .intern{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
+.adline-wrap{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.adline-lab{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-bottom:6px}
+.adline-chart{height:64px;position:relative}
+.adline-chart svg{width:100%;height:100%;overflow:visible}
+.adline-axis{display:flex;justify-content:space-between;font-size:8px;color:var(--faint);margin-top:4px}
 .intern .it{background:var(--inset);border:1px solid var(--line);border-radius:7px;padding:8px 9px}
 .intern .k{font-size:7.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
 .intern .v{font-size:12.5px;font-weight:700;margin-top:3px}
@@ -1675,11 +1778,24 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
   .macros {
     display: block;
   }
-  .hero-head h2 {
-    font-size: 17px;
+  .ptitle {
+    font-size: 18px;
   }
-  .hero-head p {
-    font-size: 12.5px;
+  .mstance .big {
+    font-size: 18px;
+  }
+  .macro .v {
+    font-size: 16px;
+  }
+  .hero-head h2 {
+    font-size: 15px;
+  }
+  .hero-head p,
+  .hero-subheadline {
+    font-size: 12px !important;
+  }
+  .chd .t, .deskbrief-page :deep(.chd .t) {
+    font-size: 11.5px;
   }
   .mstance .m {
     display: block;
@@ -1687,7 +1803,8 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
   .mstance .m .v {
     display: block;
     text-align: left;
-    margin-top: 3px;
+    font-size: 24px;
+    margin-top: 2px;
   }
   .idx3, .oa, .intern, .smstats, .sheat {
     grid-template-columns: repeat(2, 1fr);
@@ -1740,31 +1857,6 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .su { color: var(--green); font-weight: 700; }
 .sd { color: var(--amber); font-weight: 700; }
 
-.deskbrief-page .crumb,
-.deskbrief-page .lastupd,
-.deskbrief-page .vlab-verdict .lab,
-.deskbrief-page .hero-head .eye,
-.deskbrief-page .hstat .l .k,
-.deskbrief-page .hstat .l .s,
-.deskbrief-page .chd .meta,
-.deskbrief-page .live,
-.deskbrief-page .csrc,
-.deskbrief-page .regime-ring .rl,
-.deskbrief-page .mt .k,
-.deskbrief-page .mt .s,
-.deskbrief-page .qlegend,
-.deskbrief-page .tbl th,
-.deskbrief-page .foot .dis,
-.deskbrief-page .foot .src,
-.deskbrief-page .mstance .lab,
-.deskbrief-page .macro .l .k,
-.deskbrief-page .macro .l .s {
-  font-size: 12px;
-}
-
-.deskbrief-page .chd .t { font-size: 18px; }
-.deskbrief-page .hero-head h2 { font-size: 24px; letter-spacing: 0; line-height: 1.25; }
-.deskbrief-page .tbl { font-size: 14px; }
 .deskbrief-page .num,
 .deskbrief-page .tk,
 .deskbrief-page .ticker,

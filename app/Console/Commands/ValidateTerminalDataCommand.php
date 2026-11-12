@@ -83,7 +83,7 @@ class ValidateTerminalDataCommand extends Command
             } elseif ($per !== null && $per > 500) {
                 $warnings[] = "[{$code}] P/E TTM sangat tinggi: {$per}x (Micro-cap dengan laba bersih kecil).";
             }
-            if ($per !== null && (($netProfit !== null && $netProfit <= 0) || ($eps !== null && $eps <= 0))) {
+            if ($per !== null && $per > 0 && (($netProfit !== null && $netProfit <= 0) || ($eps !== null && $eps <= 0))) {
                 $errors[] = "[{$code}] P/E TTM bernilai positif ({$per}x) padahal emiten berstatus Rugi.";
                 $hasIssue = true;
             }
