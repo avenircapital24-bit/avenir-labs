@@ -1885,56 +1885,49 @@ class DeskBriefController extends Controller
 
     /**
      * Get economic events formatted with isPast evaluated dynamically relative to the brief date.
+     * Includes automated projection of recurring macro releases so calendar is never empty.
      */
     private function getEconomicEvents(string $date): array
     {
+        $currentCarbon = \Carbon\Carbon::parse($date);
         $dbEvents = EconomicEvent::orderBy('date', 'asc')->get();
 
-        if ($dbEvents->isEmpty()) {
-            $defaultEvents = [
-                ['date' => '2026-06-01', 'event' => 'Indonesia Nikkei Manufacturing PMI', 'impact' => 'Low', 'region' => 'ID'],
-                ['date' => '2026-06-02', 'event' => 'Indonesia Inflation May', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-06-05', 'event' => 'US Non-Farm Payrolls May', 'impact' => 'High', 'region' => 'US'],
-                ['date' => '2026-06-08', 'event' => 'Indonesia Consumer Confidence May', 'impact' => 'Medium', 'region' => 'ID'],
-                ['date' => '2026-06-10', 'event' => 'US CPI Inflation May', 'impact' => 'High', 'region' => 'US'],
-                ['date' => '2026-06-11', 'event' => 'US FOMC Rate Decision', 'impact' => 'High', 'region' => 'US'],
-                ['date' => '2026-06-15', 'event' => 'Indonesia Trade Balance May', 'impact' => 'Medium', 'region' => 'ID'],
-                ['date' => '2026-06-17', 'event' => 'BI Board of Governors Meeting', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-06-23', 'event' => 'Indonesia GDP 1Q26 (Final)', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-06-25', 'event' => 'US GDP Growth Q1 (Final)', 'impact' => 'Medium', 'region' => 'US'],
-                ['date' => '2026-06-27', 'event' => 'US Durable Goods Orders', 'impact' => 'Medium', 'region' => 'US'],
-                ['date' => '2026-07-01', 'event' => 'Indonesia Nikkei Manufacturing PMI Jun', 'impact' => 'Medium', 'region' => 'ID'],
-                ['date' => '2026-07-01', 'event' => 'China Caixin Manufacturing PMI', 'impact' => 'Medium', 'region' => 'CN'],
-                ['date' => '2026-07-03', 'event' => 'Indonesia FX Reserves Jun', 'impact' => 'Low', 'region' => 'ID'],
-                ['date' => '2026-07-08', 'event' => 'BI Board of Governors Meeting', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-07-10', 'event' => 'China CPI Inflation Jun', 'impact' => 'Medium', 'region' => 'CN'],
-                ['date' => '2026-07-15', 'event' => 'Indonesia Trade Balance Jun', 'impact' => 'Medium', 'region' => 'ID'],
-                ['date' => '2026-07-17', 'event' => 'US Retail Sales Jun', 'impact' => 'Medium', 'region' => 'US'],
-                ['date' => '2026-07-22', 'event' => 'BI Rate Decision & Press Conference', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-07-23', 'event' => 'US S&P Global Flash PMI Jul', 'impact' => 'Low', 'region' => 'US'],
-                ['date' => '2026-07-24', 'event' => 'Indonesia M2 Money Supply Jun', 'impact' => 'Medium', 'region' => 'ID'],
-                ['date' => '2026-07-29', 'event' => 'US FOMC Rate Decision', 'impact' => 'High', 'region' => 'US'],
-                ['date' => '2026-07-31', 'event' => 'China Official Manufacturing PMI Jul', 'impact' => 'Medium', 'region' => 'CN'],
-                ['date' => '2026-08-03', 'event' => 'Indonesia Inflation Jul', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-08-05', 'event' => 'Indonesia GDP Q2 2026', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-08-07', 'event' => 'US Non-Farm Payrolls Jul', 'impact' => 'High', 'region' => 'US'],
-                ['date' => '2026-08-19', 'event' => 'BI Rate Decision Aug', 'impact' => 'High', 'region' => 'ID'],
-            ];
+        // Cek apakah ada cukup event mendatang (upcoming >= $date)
+        $upcomingCount = $dbEvents->filter(function ($e) use ($date) {
+            $eDate = $e->date ? (is_string($e->date) ? substr($e->date, 0, 10) : $e->date->toDateString()) : '';
+            return $eDate >= $date;
+        })->count();
 
-            return array_map(function ($ev) use ($date) {
-                $isPast = $ev['date'] < $date;
-                return array_merge($ev, [
-                    'isPast' => $isPast,
-                    'is_past' => $isPast,
-                ]);
-            }, $defaultEvents);
+        // Jika event mendatang di database kurang dari 6, lengkapi dengan proyeksi siklus event makro rutin
+        if ($upcomingCount < 6) {
+            $recurring = $this->generateRecurringEconomicEvents($currentCarbon, 3);
+            foreach ($recurring as $item) {
+                $exists = $dbEvents->contains(function ($e) use ($item) {
+                    $eDate = $e->date ? (is_string($e->date) ? substr($e->date, 0, 10) : $e->date->toDateString()) : '';
+                    return $eDate === $item['date'] && (
+                        stripos((string)$e->event, substr($item['event'], 0, 10)) !== false ||
+                        stripos($item['event'], substr((string)$e->event, 0, 10)) !== false
+                    );
+                });
+                if (!$exists) {
+                    $dbEvents->push((object)[
+                        'id' => null,
+                        'date' => $item['date'],
+                        'event' => $item['event'],
+                        'impact' => $item['impact'],
+                        'region' => $item['region'],
+                        'is_past' => $item['date'] < $date,
+                    ]);
+                }
+            }
+            $dbEvents = $dbEvents->sortBy('date')->values();
         }
 
         return $dbEvents->map(function ($event) use ($date) {
             $eventDate = $event->date ? (is_string($event->date) ? substr($event->date, 0, 10) : $event->date->toDateString()) : '';
-            $isPast = $eventDate ? ($eventDate < $date) : (bool)$event->is_past;
+            $isPast = $eventDate ? ($eventDate < $date) : (bool)($event->is_past ?? false);
             
-            // Format display date like "01 Sep" or "15 Sep"
+            // Format display date like "01 Sep" or "15 Nov"
             $displayDate = $eventDate;
             if ($eventDate) {
                 try {
@@ -1943,8 +1936,8 @@ class DeskBriefController extends Controller
             }
 
             return [
-                'id' => $event->id,
-                'date' => $displayDate ?: $event->date,
+                'id' => $event->id ?? null,
+                'date' => $displayDate ?: ($event->date ?? ''),
                 'raw_date' => $eventDate,
                 'event' => $event->title ?? $event->event ?? 'Event',
                 'impact' => $event->impact ?? 'Medium',
@@ -1956,11 +1949,70 @@ class DeskBriefController extends Controller
     }
 
     /**
+     * Proyeksikan jadwal rilis ekonomi rutin (BPS, BI, FOMC, US Labor) untuk mencegah kalender kosong.
+     */
+    private function generateRecurringEconomicEvents(\Carbon\Carbon $startCarbon, int $monthsAhead = 3): array
+    {
+        $events = [];
+        $indonesianMonths = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
+            7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'
+        ];
+
+        for ($i = 0; $i <= $monthsAhead; $i++) {
+            $target = $startCarbon->copy()->addMonths($i);
+            $y = $target->year;
+            $m = $target->month;
+
+            $prevTarget = $target->copy()->subMonth();
+            $prevMName = $indonesianMonths[$prevTarget->month] ?? $prevTarget->format('M');
+
+            // 1. Tanggal 01: PMI & Inflasi BPS
+            $d1 = sprintf('%04d-%02d-01', $y, $m);
+            $events[] = ['date' => $d1, 'event' => "Indonesia S&P Global Manufacturing PMI {$prevMName}", 'impact' => 'Medium', 'region' => 'ID'];
+            $events[] = ['date' => $d1, 'event' => "Indonesia Inflation {$prevMName} (BPS)", 'impact' => 'High', 'region' => 'ID'];
+
+            // 2. Jumat Pertama: US Non-Farm Payrolls
+            $firstDay = \Carbon\Carbon::createFromDate($y, $m, 1);
+            $firstFriday = $firstDay->isFriday() ? $firstDay : $firstDay->next(\Carbon\Carbon::FRIDAY);
+            $events[] = ['date' => $firstFriday->toDateString(), 'event' => "US Non-Farm Payrolls & Unemployment {$prevMName}", 'impact' => 'High', 'region' => 'US'];
+
+            // 3. Tanggal 07: Cadangan Devisa RI (BI)
+            $d7 = sprintf('%04d-%02d-07', $y, $m);
+            $events[] = ['date' => $d7, 'event' => "Cadangan Devisa RI {$prevMName} (BI)", 'impact' => 'Low', 'region' => 'ID'];
+
+            // 4. Tanggal 11-12: US CPI Inflation
+            $d11 = sprintf('%04d-%02d-11', $y, $m);
+            $events[] = ['date' => $d11, 'event' => "US CPI Inflation {$prevMName}", 'impact' => 'High', 'region' => 'US'];
+
+            // 5. Tanggal 15: Neraca Perdagangan RI (BPS)
+            $d15 = sprintf('%04d-%02d-15', $y, $m);
+            $events[] = ['date' => $d15, 'event' => "Neraca Perdagangan RI {$prevMName} (BPS)", 'impact' => 'Medium', 'region' => 'ID'];
+
+            // 6. Pekan ke-3 (Rabu/Kamis): Rapat Dewan Gubernur (RDG) BI
+            $thirdWednesday = $firstDay->copy()->nthOfMonth(3, \Carbon\Carbon::WEDNESDAY);
+            $events[] = ['date' => $thirdWednesday->toDateString(), 'event' => 'BI Board of Governors (RDG) Rate Decision', 'impact' => 'High', 'region' => 'ID'];
+
+            // 7. Tanggal 24: Uang Beredar M2 RI (BI)
+            $d24 = sprintf('%04d-%02d-24', $y, $m);
+            $events[] = ['date' => $d24, 'event' => "Pertumbuhan Uang Beredar (M2) RI {$prevMName} (BI)", 'impact' => 'Medium', 'region' => 'ID'];
+
+            // 8. FOMC: Siklus bulan 3, 5, 6, 7, 9, 11, 12
+            if (in_array($m, [3, 5, 6, 7, 9, 11, 12])) {
+                $thirdWed = $firstDay->copy()->nthOfMonth(3, \Carbon\Carbon::WEDNESDAY);
+                $events[] = ['date' => $thirdWed->toDateString(), 'event' => 'US FOMC Rate Decision & Economic Projections', 'impact' => 'High', 'region' => 'US'];
+            }
+        }
+
+        return $events;
+    }
+
+    /**
      * Dynamically compute Risk Monitor (Panel 9) data
      */
     private function buildRiskMonitorData(string $date, $todayStance): array
     {
-        $stanceScore = $todayStance?->score ?? 60;
+        $stanceScore = $todayStance?->score ?? 50;
         $compositeRiskIndex = (int) round(min(100, max(0, 100 - $stanceScore)));
         if ($todayStance?->market_stress_composite !== null) {
             $compositeRiskIndex = (int) round($todayStance->market_stress_composite);
@@ -1983,25 +2035,80 @@ class DeskBriefController extends Controller
         }
 
         if (empty($items)) {
-            $usdIdrSnap = MarketSnapshot::where('symbol_or_metric', 'IDR=X')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
-            $idrRate = $usdIdrSnap?->value ?: 15850;
-            $idrSeverity = $idrRate >= 16200 ? 'High' : ($idrRate >= 15700 ? 'Medium' : 'Low');
+            // Ambil data stance kemarin untuk menghitung delta tren per indikator (▲ / ▼)
+            $yesterdayStance = \App\Models\MarketStanceDaily::where('date', '<', $todayStance?->date ?? $date)
+                ->orderBy('date', 'desc')
+                ->first();
+
+            // 1. USD/IDR Volatility (Kurs Rupiah)
+            $rateRow = \Illuminate\Support\Facades\DB::table('exchange_rates')
+                ->where('currency', 'USD')
+                ->where('target_currency', 'IDR')
+                ->where('period_date', '<=', $date . ' 23:59:59')
+                ->orderBy('period_date', 'desc')
+                ->first();
+            $idrRate = (float)($rateRow?->rate_closing ?? $rateRow?->rate ?? 16250);
+            if ($idrRate < 1000) {
+                $idrRate = 16250;
+            }
+            $rupiahScore = (float)($todayStance?->rupiah_score ?? 50);
+            $prevRupiahScore = (float)($yesterdayStance?->rupiah_score ?? 50);
+            $idrSeverity = ($idrRate >= 16500 || $rupiahScore < 40) ? 'High' : (($idrRate >= 15800 || $rupiahScore < 60) ? 'Medium' : 'Low');
+            $idrTrend = ($rupiahScore < $prevRupiahScore || $idrRate >= 16500) ? '▲' : (($rupiahScore > $prevRupiahScore) ? '▼' : '');
+
+            // 2. Market Stress Composite
+            $stressComp = (float)($todayStance?->market_stress_composite ?? (100 - $stanceScore * 0.8));
+            $prevStressComp = (float)($yesterdayStance?->market_stress_composite ?? 50);
+            $stressSeverity = $stressComp >= 65 ? 'High' : ($stressComp >= 45 ? 'Medium' : 'Low');
+            $stressTrend = $stressComp > $prevStressComp ? '▲' : ($stressComp < $prevStressComp ? '▼' : '');
+
+            // 3. Flow & Internal Liquidity Pressure
+            $flowStress = (float)($todayStance?->flow_internal_stress ?? (100 - $stanceScore * 0.85));
+            $prevFlowStress = (float)($yesterdayStance?->flow_internal_stress ?? 50);
+            $flowSeverity = $flowStress >= 65 ? 'High' : ($flowStress >= 45 ? 'Medium' : 'Low');
+            $flowTrend = $flowStress > $prevFlowStress ? '▲' : ($flowStress < $prevFlowStress ? '▼' : '');
+
+            // 4. Macro & Economic Stress
+            $macroStress = (float)($todayStance?->macro_stress ?? (100 - $stanceScore * 0.7));
+            $prevMacroStress = (float)($yesterdayStance?->macro_stress ?? 50);
+            $macroSeverity = $macroStress >= 65 ? 'High' : ($macroStress >= 45 ? 'Medium' : 'Low');
+            $macroTrend = $macroStress > $prevMacroStress ? '▲' : ($macroStress < $prevMacroStress ? '▼' : '');
+
+            // 5. Momentum & Trend Degradation
+            $momentumScore = (float)($todayStance?->momentum_score ?? 50);
+            $prevMomentumScore = (float)($yesterdayStance?->momentum_score ?? 50);
+            $momentumSeverity = $momentumScore < 40 ? 'High' : ($momentumScore < 60 ? 'Medium' : 'Low');
+            $momentumTrend = $momentumScore < $prevMomentumScore ? '▲' : ($momentumScore > $prevMomentumScore ? '▼' : '');
+
+            // 6. Market Breadth Risk (Advancers vs Decliners)
+            $breadthScore = (float)($todayStance?->breadth_score ?? 50);
+            $prevBreadthScore = (float)($yesterdayStance?->breadth_score ?? 50);
+            $breadthSeverity = $breadthScore < 40 ? 'High' : ($breadthScore < 60 ? 'Medium' : 'Low');
+            $breadthTrend = $breadthScore < $prevBreadthScore ? '▲' : ($breadthScore > $prevBreadthScore ? '▼' : '');
+
+            // 7. Reversal & Volatility Probability
+            $reversalProb = (float)($todayStance?->reversal_probability ?? ($stanceScore * 0.9 + 5));
+            $prevReversalProb = (float)($yesterdayStance?->reversal_probability ?? 50);
+            $reversalSeverity = $reversalProb >= 65 ? 'High' : ($reversalProb >= 45 ? 'Medium' : 'Low');
+            $reversalTrend = $reversalProb > $prevReversalProb ? '▲' : ($reversalProb < $prevReversalProb ? '▼' : '');
 
             $items = [
-                ['name' => 'US Policy / Rates Shock', 'severity' => 'High', 'trend' => '▲'],
-                ['name' => 'Geopolitical Tension', 'severity' => 'High', 'trend' => ''],
-                ['name' => 'Global Recession Risk', 'severity' => 'Medium', 'trend' => ''],
-                ['name' => 'China Growth Slowdown', 'severity' => 'Medium', 'trend' => ''],
-                ['name' => 'Commodity Price Shock', 'severity' => 'Medium', 'trend' => ''],
-                ['name' => 'IDR Volatility (Rp' . number_format($idrRate, 0, ',', '.') . ')', 'severity' => $idrSeverity, 'trend' => $idrRate >= 16000 ? '▲' : ''],
-                ['name' => 'Domestic Policy Risk', 'severity' => 'Low', 'trend' => ''],
+                ['name' => 'Market Stress Composite', 'severity' => $stressSeverity, 'trend' => $stressTrend],
+                ['name' => 'Flow & Liquidity Pressure', 'severity' => $flowSeverity, 'trend' => $flowTrend],
+                ['name' => 'Macro & Economic Stress', 'severity' => $macroSeverity, 'trend' => $macroTrend],
+                ['name' => 'IDR Volatility (Rp' . number_format($idrRate, 0, ',', '.') . ')', 'severity' => $idrSeverity, 'trend' => $idrTrend],
+                ['name' => 'Momentum & Trend Exhaustion', 'severity' => $momentumSeverity, 'trend' => $momentumTrend],
+                ['name' => 'Breadth & Distribution Risk', 'severity' => $breadthSeverity, 'trend' => $breadthTrend],
+                ['name' => 'Reversal / Volatility Probability', 'severity' => $reversalSeverity, 'trend' => $reversalTrend],
             ];
         }
 
         $trend = $compositeRiskIndex >= 60 ? 'rising' : ($compositeRiskIndex <= 40 ? 'easing' : 'stable');
         $transitionWatch = $compositeRiskIndex >= 60
             ? "Transition watch: Composite Risk High ({$compositeRiskIndex}/100) → prioritaskan Defensive & Cash Preservation."
-            : "Transition watch: yield SBN > 7.0% atau DXY break → naikkan ke Defensive.";
+            : ($compositeRiskIndex <= 40
+                ? "Transition watch: Composite Risk Low ({$compositeRiskIndex}/100) → lingkungan kondusif untuk Risk-On."
+                : "Transition watch: Composite Risk Moderat ({$compositeRiskIndex}/100) → yield SBN > 7.0% atau DXY break pantau rotasi.");
 
         return [
             'riskIndex' => $compositeRiskIndex,

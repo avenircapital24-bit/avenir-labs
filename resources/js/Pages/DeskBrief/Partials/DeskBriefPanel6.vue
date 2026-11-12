@@ -163,4 +163,9 @@ const noteText = computed(() => {
 .mvr .ff{font-size:10px;font-weight:700;width:14px;text-align:center;flex-shrink:0}
 .ff-ok{color:var(--green)}.ff-warn{color:var(--amber)}
 .pos{color:var(--green)}.neg{color:var(--red)}.amb{color:var(--amber)}
+@media (max-width: 859px){
+  .p6bar{flex-wrap:wrap}
+  .p6range{margin-left:0;text-align:left}
+  .smlrow{flex-wrap:wrap;gap:4px 8px}
+}
 </style>

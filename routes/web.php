@@ -17,6 +17,10 @@ use App\Http\Controllers\SitemapController;
 // SEO & Legal Routes
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 Route::get('/sitemap-{type}.xml', [SitemapController::class, 'section'])->where('type', '[a-zA-Z0-9_-]+')->name('sitemap.section');
+Route::get('/feed/news', [SitemapController::class, 'newsFeed'])->name('feed.news');
+Route::get('/news/feed', [SitemapController::class, 'newsFeed'])->name('news.feed');
+Route::get('/feed', [SitemapController::class, 'newsFeed'])->name('feed');
+Route::get('/rss', [SitemapController::class, 'newsFeed'])->name('rss');
 Route::get('/og-thumb', [\App\Http\Controllers\OgImageController::class, 'show'])->name('og.thumb');
 Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('privacy-policy');
 Route::get('/syarat-penggunaan', [HomeController::class, 'syaratPenggunaan'])->name('syarat-penggunaan');

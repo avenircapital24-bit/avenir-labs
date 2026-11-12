@@ -35,7 +35,7 @@ onUnmounted(() => {
 });
 
 const chartTheme = computed(() => isDarkTheme.value
-  ? { up: '#46C46E', down: '#E2705C', label: '#9ca3af', grid: '#374151', annotation: '#6b7280' }
+  ? { up: '#35D68F', down: '#F2596E', label: '#8DA79A', grid: '#1D2E26', annotation: '#5A7268' }
   : { up: '#16723A', down: '#B83A2B', label: '#536157', grid: '#D3DDD4', annotation: '#93A397' });
 
 // Helper to get cutoff date based on timeframe

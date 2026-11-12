@@ -977,10 +977,7 @@ class HomeController extends Controller
                 'is_paid' => (bool) $item->is_paid,
             ]);
 
-        $isThinContent = empty($news->author_id) && ! $news->is_paid && mb_strlen(trim(strip_tags($content ?? ''))) < 300;
-        $robotsDirective = $isThinContent
-            ? 'noindex, follow, max-snippet:-1, max-image-preview:large'
-            : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+        $robotsDirective = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
 
         return Inertia::render('V2/NewsDetail', [
             'news' => [

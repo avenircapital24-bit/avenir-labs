@@ -128,16 +128,17 @@ const isToday = (d) => {
 const allEvents = computed(() => {
   return activeCatalysts.value.map(c => {
     let parsedDate = null;
-    if (c.date) {
-      if (typeof c.date === 'string' && c.date.match(/^\d{4}-\d{2}-\d{2}/)) {
-        const parts = c.date.split('T')[0].split('-');
+    const dStr = c.raw_date || c.date;
+    if (dStr) {
+      if (typeof dStr === 'string' && dStr.match(/^\d{4}-\d{2}-\d{2}/)) {
+        const parts = dStr.split('T')[0].split('-');
         parsedDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
       } else {
         try {
-          if (c.date.length <= 6) {
-            parsedDate = new Date(`${c.date} ${viewYear.value}`);
+          if (dStr.length <= 6) {
+            parsedDate = new Date(`${dStr} ${viewYear.value}`);
           } else {
-            parsedDate = new Date(c.date);
+            parsedDate = new Date(dStr);
           }
         } catch(e) {}
       }
@@ -221,15 +222,15 @@ const closeBubble = () => {
 <style>
 /* ===== calendar modal (grid bulanan) - unscoped for Teleport ===== */
 .calmodal, .calbubble {
-  --bg:#090B0A; --bg2:#0E0E0E; --card:#151515; --card2:#1A1A1A; --inset:#101010;
-  --line:#242424; --line2:#2E2E2E; --line3:#383838;
-  --ink:#EAEAE7; --ink2:#B6B6B0; --muted:#7C7C76; --faint:#565651;
-  --green:#46C46E; --green2:#2E9E55; --greend:#1C6B3C; --greensoft:rgba(70,196,110,.12);
-  --red:#E2705C; --redsoft:rgba(226,112,92,.12); --reddim:#9A4438;
-  --amber:#D99B3E; --gold:#C9A227; --blue:#5FA0D8;
-  --surface-control:#161616; --surface-selected:#1E1E1E; --modal-surface-hover:#131313;
+  --bg:#070E0B; --bg2:#0B1310; --card:#0E1714; --card2:#13201B; --inset:#0B1310;
+  --line:#1D2E26; --line2:#24382D; --line3:#2C4435;
+  --ink:#E6EFE9; --ink2:#A3BBAE; --muted:#8DA79A; --faint:#5A7268;
+  --green:#35D68F; --green2:#2BBF7E; --greend:#1F9E68; --greensoft:rgba(53,214,143,.12);
+  --red:#F2596E; --redsoft:rgba(242,89,110,.12); --reddim:#A32F43;
+  --amber:#E9B44C; --gold:#C9A227; --blue:#4EA8C9;
+  --surface-control:#13201B; --surface-selected:#192A23; --modal-surface-hover:#111B17;
   --modal-overlay:rgba(0,0,0,.72); --modal-shadow:rgba(0,0,0,.6); --bubble-shadow:rgba(0,0,0,.65);
-  --sans:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --sans:'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
   --mono:var(--sans);
 }
 

@@ -150,7 +150,7 @@
                           class="w-full h-full object-contain p-0.5"
                           @error="failedLogos[stk.code] = true"
                         />
-                        <span v-else class="text-[10px] font-bold text-[#46C46E]">
+                        <span v-else class="text-[10px] font-bold text-[#35D68F]">
                           {{ (stk.code || stk.name).slice(0, 2) }}
                         </span>
                       </div>
@@ -171,7 +171,7 @@
                     Rp {{ formatNum(stk.mcap || stk.marketCap || 50) }} T
                   </td>
                   <td class="text-right font-mono font-bold text-[12px]">
-                    <span :class="stk.wret >= 0 ? 'text-[#46C46E]' : 'text-[#E2705C]'">
+                    <span :class="stk.wret >= 0 ? 'text-[#35D68F]' : 'text-[#F2596E]'">
                       {{ stk.wret >= 0 ? '+' : '' }}{{ (stk.wret || 0).toFixed(2) }}%
                     </span>
                   </td>
@@ -367,9 +367,9 @@ const OFFICIAL_11_SECTORS = [
 ];
 
 function getColor(c) {
-  if (c > 0.05) return d3.scaleLinear().domain([0, 1, 3, 5]).range(["#183021", "#2E9E55", "#3FB36B", "#46C46E"])(c);
-  if (c < -0.05) return d3.scaleLinear().domain([-5, -3, -1, 0]).range(["#E2705C", "#B8503F", "#6E332A", "#241a1d"])(c);
-  return '#222222';
+  if (c > 0.05) return d3.scaleLinear().domain([0, 1, 3, 5]).range(["#13291E", "#1F9E68", "#2BBF7E", "#35D68F"])(c);
+  if (c < -0.05) return d3.scaleLinear().domain([-5, -3, -1, 0]).range(["#F2596E", "#C44256", "#6E2834", "#1F161B"])(c);
+  return '#1D2E26';
 }
 
 function getStocksForSector(secName) {

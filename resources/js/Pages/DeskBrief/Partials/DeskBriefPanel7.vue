@@ -49,7 +49,7 @@
             <div v-for="(item, i) in legendItems" :key="item.s.key" :class="['rrgli', mode === 'stock' ? 'stk' : '', off.has(item.originalIndex) ? 'off' : '']" :title="item.title" @click="toggleItem(item.originalIndex)" @mouseenter="hover = item.originalIndex" @mouseleave="hover = -1">
               <span class="dot" :style="{ background: item.s.color }"></span>
               <span :class="mode === 'stock' ? 'cd' : 'nm'">{{ item.s.lbl }}</span>
-              <span v-if="mode === 'stock'" class="ch" :style="{ color: item.s.chg >= 0 ? '#46C46E' : '#E2705C' }">{{ item.s.chg >= 0 ? '+' : '' }}{{ item.s.chg.toFixed(1) }}%</span>
+              <span v-if="mode === 'stock'" class="ch" :style="{ color: item.s.chg >= 0 ? '#35D68F' : '#F2596E' }">{{ item.s.chg >= 0 ? '+' : '' }}{{ item.s.chg.toFixed(1) }}%</span>
               <span :class="['q', item.qc]">{{ item.qs }}</span>
               <span v-if="item.ev" :class="['rotbadge', item.ev.status]">{{ item.ev.status === 'fresh' ? 'BARU' : '✓ ' + item.ev.dwell + 'x' }}</span>
             </div>
@@ -109,11 +109,11 @@ const activeRotev = computed(() => {
   return { sector: sectorEv, stock: stockEv };
 });
 
-const PAL = ['#C9A227', '#E2705C', '#46C46E', '#D99B3E', '#5FA0D8', '#8FD4A8', '#A98BD0', '#6BC5C0', '#D08BA8', '#7C9BE0', '#B0B0A8', '#E09A6B', '#79C7E8', '#C4A6E0', '#8FBF7A', '#E0728F', '#6FAFD0', '#D4C06A', '#9AD0B0', '#C08BB0'];
+const PAL = ['#C9A227', '#F2596E', '#35D68F', '#E9B44C', '#4EA8C9', '#8FD4A8', '#A98BD0', '#6BC5C0', '#D08BA8', '#7C9BE0', '#B0B0A8', '#E09A6B', '#79C7E8', '#C4A6E0', '#8FBF7A', '#E0728F', '#6FAFD0', '#D4C06A', '#9AD0B0', '#C08BB0'];
 const PAD = { l: 52, r: 16, t: 16, b: 34 };
-const QC = { LEADING: ['q-lead', '#46C46E'], WEAKENING: ['q-weak', '#D99B3E'], LAGGING: ['q-lag', '#E2705C'], IMPROVING: ['q-imp', '#5FA0D8'] };
+const QC = { LEADING: ['q-lead', '#35D68F'], WEAKENING: ['q-weak', '#E9B44C'], LAGGING: ['q-lag', '#F2596E'], IMPROVING: ['q-imp', '#4EA8C9'] };
 const QS = { LEADING: 'Lead', WEAKENING: 'Weak', LAGGING: 'Lag', IMPROVING: 'Impr' };
-const QARR = { LEADING: '#46C46E', WEAKENING: '#D99B3E', LAGGING: '#E2705C', IMPROVING: '#5FA0D8' };
+const QARR = { LEADING: '#35D68F', WEAKENING: '#E9B44C', LAGGING: '#F2596E', IMPROVING: '#4EA8C9' };
 
 let ctx = null;
 let W = 1096, H = 470, PW = 0, PH = 0;
@@ -251,20 +251,20 @@ const draw = () => {
   B = bounds();
   ctx.clearRect(0, 0, W, H);
   const x100 = sx(100), y100 = sy(100);
-  [['#46C46E', x100, PAD.t, PAD.l + PW - x100, y100 - PAD.t],
-  ['#D99B3E', x100, y100, PAD.l + PW - x100, PAD.t + PH - y100],
-  ['#E2705C', PAD.l, y100, x100 - PAD.l, PAD.t + PH - y100],
-  ['#5FA0D8', PAD.l, PAD.t, x100 - PAD.l, y100 - PAD.t]]
+  [['#35D68F', x100, PAD.t, PAD.l + PW - x100, y100 - PAD.t],
+  ['#E9B44C', x100, y100, PAD.l + PW - x100, PAD.t + PH - y100],
+  ['#F2596E', PAD.l, y100, x100 - PAD.l, PAD.t + PH - y100],
+  ['#4EA8C9', PAD.l, PAD.t, x100 - PAD.l, y100 - PAD.t]]
     .forEach(([c, x, y, w, h]) => { if (w > 0 && h > 0) { ctx.fillStyle = c + '0D'; ctx.fillRect(x, y, w, h); } });
   
   ctx.font = isMobile ? '700 11px system-ui' : '700 9px system-ui'; 
   ctx.textBaseline = 'top';
-  [['LEADING', '#46C46E', PAD.l + PW - 8, PAD.t + 6, 'right'],
-  ['WEAKENING', '#D99B3E', PAD.l + PW - 8, PAD.t + PH - (isMobile ? 20 : 16), 'right'],
-  ['LAGGING', '#E2705C', PAD.l + 8, PAD.t + PH - (isMobile ? 20 : 16), 'left'],
-  ['IMPROVING', '#5FA0D8', PAD.l + 8, PAD.t + 6, 'left']]
+  [['LEADING', '#35D68F', PAD.l + PW - 8, PAD.t + 6, 'right'],
+  ['WEAKENING', '#E9B44C', PAD.l + PW - 8, PAD.t + PH - (isMobile ? 20 : 16), 'right'],
+  ['LAGGING', '#F2596E', PAD.l + 8, PAD.t + PH - (isMobile ? 20 : 16), 'left'],
+  ['IMPROVING', '#4EA8C9', PAD.l + 8, PAD.t + 6, 'left']]
     .forEach(([t, c, x, y, al]) => { ctx.fillStyle = c + 'aa'; ctx.textAlign = al; ctx.fillText(t, x, y); });
-  ctx.strokeStyle = '#242424'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+  ctx.strokeStyle = '#1D2E26'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
   const spX = B.x1 - B.x0, stepX = spX > 10 ? 4 : spX > 5 ? 2 : spX > 2 ? 1 : spX > 0.8 ? 0.2 : 0.1;
   const spY = B.y1 - B.y0, stepY = spY > 10 ? 4 : spY > 5 ? 2 : spY > 2 ? 1 : spY > 0.8 ? 0.2 : 0.1;
   for (let v = Math.ceil(B.x0 / stepX) * stepX; v < B.x1; v += stepX) {
@@ -544,9 +544,9 @@ const handlePointerPos = (clientX, clientY) => {
     html += `<div class="tr"><span>RS-Ratio</span><b>${L.x.toFixed(2)}</b></div>
              <div class="tr"><span>RS-Mom</span><b>${L.y.toFixed(2)}</b></div>
              <div class="tr"><span>Kuadran</span><b style="color:${QC[q][1]}">${q}</b></div>`;
-    if (s.chg != null) html += `<div class="tr"><span>Chg 11 sesi</span><b style="color:${s.chg >= 0 ? '#46C46E' : '#E2705C'}">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}%</b></div>`;
+    if (s.chg != null) html += `<div class="tr"><span>Chg 11 sesi</span><b style="color:${s.chg >= 0 ? '#35D68F' : '#F2596E'}">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}%</b></div>`;
     if (s.val != null) html += `<div class="tr"><span>Nilai/hari</span><b>${s.val.toFixed(1)} M</b></div>`;
-    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${s.flow >= 0 ? '#46C46E' : '#E2705C'}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} M</b></div>`;
+    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${s.flow >= 0 ? '#35D68F' : '#F2596E'}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} M</b></div>`;
     tipHtml.value = html;
     tipOpacity.value = '1';
 
@@ -634,10 +634,10 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .rrgli .dot{width:8px;height:8px;border-radius:50%}
 .rrgli .nm{color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rrgli .q{font-size:8px;font-weight:700;letter-spacing:.04em;padding:1px 4px;border-radius:3px;position:relative}
-.q-lead{background:rgba(70,196,110,.16);color:#46C46E}
-.q-weak{background:rgba(217,155,62,.16);color:#D99B3E}
-.q-lag{background:rgba(226,112,92,.16);color:#E2705C}
-.q-imp{background:rgba(95,160,216,.16);color:#5FA0D8}
+.q-lead{background:rgba(70,196,110,.16);color:#35D68F}
+.q-weak{background:rgba(217,155,62,.16);color:#E9B44C}
+.q-lag{background:rgba(226,112,92,.16);color:#F2596E}
+.q-imp{background:rgba(95,160,216,.16);color:#4EA8C9}
 .rrgli .cd{font-family:var(--mono);font-weight:700;font-size:9.5px;color:var(--ink2)}
 .rrgli .ch{font-size:9px;font-variant-numeric:tabular-nums;text-align:right}
 .rrgli.stk{grid-template-columns:9px 40px 1fr auto}
@@ -652,8 +652,8 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .rotbadge{font-size:7.5px;font-weight:700;letter-spacing:.03em;padding:1px 4px;border-radius:3px;margin-left:5px;white-space:nowrap}
 :deep(.rotbadge.fresh){background:rgba(217,155,62,.18);color:var(--amber);border:1px solid rgba(217,155,62,.4)}
 .rotbadge.fresh{background:rgba(217,155,62,.18);color:var(--amber);border:1px solid rgba(217,155,62,.4)}
-:deep(.rotbadge.confirmed){background:rgba(70,196,110,.14);color:#46C46E;border:1px solid rgba(70,196,110,.32)}
-.rotbadge.confirmed{background:rgba(70,196,110,.14);color:#46C46E;border:1px solid rgba(70,196,110,.32)}
+:deep(.rotbadge.confirmed){background:rgba(70,196,110,.14);color:#35D68F;border:1px solid rgba(70,196,110,.32)}
+.rotbadge.confirmed{background:rgba(70,196,110,.14);color:#35D68F;border:1px solid rgba(70,196,110,.32)}
 :deep(.rrgnarr-empty){color:var(--faint);font-style:italic}
 .rrgbadge{font-size:8.5px;font-weight:700;letter-spacing:.08em;padding:2px 6px;border-radius:3px;background:rgba(217,155,62,.14);color:var(--amber);border:1px solid rgba(217,155,62,.3)}
 

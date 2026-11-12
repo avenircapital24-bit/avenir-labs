@@ -19,7 +19,7 @@
               <div class="p4dd-menu">
                 <div class="p4dd-item" :class="{ on: selectedChart === 'regime' }" @click.stop="selectChart('regime')">
                   <div style="display:flex;align-items:center;gap:10px">
-                    <span class="p4dd-dot" style="background:#5FA0D8"></span>
+                    <span class="p4dd-dot" style="background:#4EA8C9"></span>
                     <span>Regime Score</span>
                   </div>
                   <span class="p4dd-check">✓</span>
@@ -359,7 +359,7 @@ const selectedChartLabel = computed(() => {
 });
 
 const chartColor = computed(() => {
-  if (selectedChart.value === 'regime') return '#5FA0D8';
+  if (selectedChart.value === 'regime') return '#4EA8C9';
   if (selectedChart.value === 'momentum') return '#FFFFFF';
   if (selectedChart.value === 'stress') return '#FFFFFF';
   return '#FFFFFF';
@@ -517,10 +517,10 @@ const chartOptions = computed(() => ({
     animations: { enabled: false },
   },
   colors: selectedChart.value === 'regime'
-    ? ['#5FA0D8']
+    ? ['#4EA8C9']
     : (selectedChart.value === 'momentum'
-      ? ['#FFFFFF', '#46C46E', '#E2705C']
-      : ['#FFFFFF', '#46C46E', '#E2705C']),
+      ? ['#FFFFFF', '#35D68F', '#F2596E']
+      : ['#FFFFFF', '#35D68F', '#F2596E']),
   annotations: {
     yaxes: [
       {
@@ -632,16 +632,16 @@ const endValues = computed(() => {
   if (selectedChart.value === 'momentum') {
     return [
       { label: 'Flow Momentum', value: (last.flow_momentum_v2_score ?? 50).toFixed(1), color: '#FFFFFF' },
-      { label: 'Flow Exhaustion', value: (last.flow_exhaustion_score ?? 20).toFixed(1), color: '#46C46E' },
-      { label: 'Reversal Prob', value: (last.reversal_probability ?? 50).toFixed(1) + '%', color: '#E2705C' },
+      { label: 'Flow Exhaustion', value: (last.flow_exhaustion_score ?? 20).toFixed(1), color: '#35D68F' },
+      { label: 'Reversal Prob', value: (last.reversal_probability ?? 50).toFixed(1) + '%', color: '#F2596E' },
     ];
   }
 
   if (selectedChart.value === 'stress') {
     return [
       { label: 'Composite Stress', value: (last.market_stress_composite ?? 50).toFixed(1), color: '#FFFFFF' },
-      { label: 'Macro Stress', value: (last.macro_stress ?? 50).toFixed(1), color: '#46C46E' },
-      { label: 'Flow & Internal', value: (last.flow_internal_stress ?? 50).toFixed(1), color: '#E2705C' },
+      { label: 'Macro Stress', value: (last.macro_stress ?? 50).toFixed(1), color: '#35D68F' },
+      { label: 'Flow & Internal', value: (last.flow_internal_stress ?? 50).toFixed(1), color: '#F2596E' },
     ];
   }
 
