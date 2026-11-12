@@ -1337,9 +1337,9 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .span3{grid-column:span 4}.span4{grid-column:span 4}.span5{grid-column:span 5}
 .span6{grid-column:span 6}.span7{grid-column:span 7}.span8{grid-column:span 8}.span12{grid-column:span 12}
 .chd,.deskbrief-page :deep(.chd){display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
-.chd .t,.deskbrief-page :deep(.chd .t){font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700}
+.chd .t,.deskbrief-page :deep(.chd .t){font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700}
 .chd .t b,.deskbrief-page :deep(.chd .t b){color:var(--muted);font-weight:700;margin-right:5px}
-.chd .meta,.deskbrief-page :deep(.chd .meta){font-size:9.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.chd .meta,.deskbrief-page :deep(.chd .meta){font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px}
 .live{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--green);font-weight:600}
 .live .d{width:6px;height:6px;border-radius:50%;background:var(--green)}
 .toggles{display:flex;gap:4px}
@@ -1841,31 +1841,6 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .su { color: var(--green); font-weight: 700; }
 .sd { color: var(--amber); font-weight: 700; }
 
-.deskbrief-page .crumb,
-.deskbrief-page .lastupd,
-.deskbrief-page .vlab-verdict .lab,
-.deskbrief-page .hero-head .eye,
-.deskbrief-page .hstat .l .k,
-.deskbrief-page .hstat .l .s,
-.deskbrief-page .chd .meta,
-.deskbrief-page .live,
-.deskbrief-page .csrc,
-.deskbrief-page .regime-ring .rl,
-.deskbrief-page .mt .k,
-.deskbrief-page .mt .s,
-.deskbrief-page .qlegend,
-.deskbrief-page .tbl th,
-.deskbrief-page .foot .dis,
-.deskbrief-page .foot .src,
-.deskbrief-page .mstance .lab,
-.deskbrief-page .macro .l .k,
-.deskbrief-page .macro .l .s {
-  font-size: 12px;
-}
-
-.deskbrief-page .chd .t { font-size: 18px; }
-.deskbrief-page .hero-head h2 { font-size: 24px; letter-spacing: 0; line-height: 1.25; }
-.deskbrief-page .tbl { font-size: 14px; }
 .deskbrief-page .num,
 .deskbrief-page .tk,
 .deskbrief-page .ticker,
