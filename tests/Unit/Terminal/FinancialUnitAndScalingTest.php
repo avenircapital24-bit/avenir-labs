@@ -165,4 +165,101 @@ class FinancialUnitAndScalingTest extends TestCase
         $bbcaIssues = FinancialScalingService::auditSanity('BBCA', 1200000.0, 1400000.0, 100000.0);
         $this->assertEmpty($bbcaIssues, 'BBCA tidak boleh memicu false alarm 1000x');
     }
+
+    /**
+     * 8. Uji PSAK 10 / IAS 21 Discrete USD-First:
+     * Kuartal diskrit (Q2 = 6M - Q1, Q3 = 9M - 6M) wajib dihitung dalam USD mentah terlebih dahulu,
+     * baru dikalikan kurs rata-rata (rate_avg) kuartal masing-masing.
+     * Mencegah lonjakan palsu akibat selisih kurs antar kuartal (misal AADI Q3 2026: 25,22 T vs 30,09 T).
+     *
+     * @test
+     */
+    public function test_discrete_usd_first_prevents_fx_distortion_across_cumulative_quarters()
+    {
+        // Simulasi kumulatif USD (Full USD): Q1 = $1.0B, 6M = $2.6B (Q2 diskrit = $1.6B), 9M = $4.1B (Q3 diskrit = $1.5B)
+        $qByYearRaw = [
+            2026 => [
+                1 => (object)[
+                    'currency' => 'USD', 'unit' => null, 'year' => 2026, 'quarter' => 'Q1',
+                    'revenue' => 1000000000.0, 'gross_profit' => 300000000.0, 'net_profit' => 180000000.0,
+                    'total_assets' => 5000000000.0,
+                ],
+                2 => (object)[
+                    'currency' => 'USD', 'unit' => null, 'year' => 2026, 'quarter' => 'Q2',
+                    'revenue' => 2600000000.0, 'gross_profit' => 850000000.0, 'net_profit' => 560000000.0,
+                    'total_assets' => 5200000000.0,
+                ],
+                3 => (object)[
+                    'currency' => 'USD', 'unit' => null, 'year' => 2026, 'quarter' => 'Q3',
+                    'revenue' => 4100000000.0, 'gross_profit' => 1300000000.0, 'net_profit' => 810000000.0,
+                    'total_assets' => 5400000000.0,
+                ],
+            ],
+        ];
+
+        $rateResolver = function (int $year, int $q) {
+            return match ($q) {
+                1 => ['avg' => 16000.0, 'closing' => 16100.0],
+                2 => ['avg' => 16300.0, 'closing' => 16400.0],
+                3 => ['avg' => 16800.0, 'closing' => 17500.0], // Lonjakan kurs di Q3 tidak boleh mendistorsi akumulasi 6M!
+                default => ['avg' => 16500.0, 'closing' => 16600.0],
+            };
+        };
+
+        $standalone = FinancialScalingService::buildDiscreteUsdStandaloneMap(
+            $qByYearRaw,
+            [],
+            ['revenue', 'gross_profit', 'net_profit'],
+            null,
+            $rateResolver
+        );
+
+        // Q3 diskrit dalam USD = 4.1B - 2.6B = $1.5B -> dikali rate_avg Q3 (16.800) = 25.200 Miliar IDR (25,20 T)
+        $this->assertEquals(25200.0, $standalone[2026][3]['revenue']);
+        // Jika salah (konversi kumulatif pakai closing rate dulu baru diselisihkan: 4.1*17500 - 2.6*16400 = 29.110 Miliar IDR)
+        $this->assertNotEquals(29110.0, $standalone[2026][3]['revenue']);
+
+        // Q2 diskrit dalam USD = 2.6B - 1.0B = $1.6B -> dikali rate_avg Q2 (16.300) = 26.080 Miliar IDR
+        $this->assertEquals(26080.0, $standalone[2026][2]['revenue']);
+        // Q1 diskrit dalam USD = $1.0B -> dikali rate_avg Q1 (16.000) = 16.000 Miliar IDR
+        $this->assertEquals(16000.0, $standalone[2026][1]['revenue']);
+        // Net Profit Q3 diskrit = (0.81B - 0.56B) * 16.800 = 4.200 Miliar IDR
+        $this->assertEquals(4200.0, $standalone[2026][3]['net_profit']);
+    }
+
+    /**
+     * 9. Uji Fallback Legacy Record IDR Basis 16.000 pada Emiten Pelapor USD.
+     *
+     * @test
+     */
+    public function test_discrete_usd_first_handles_legacy_16k_idr_records_mixed_with_usd()
+    {
+        $qByYearRaw = [
+            2025 => [
+                // Record Q1 legacy tersimpan sebagai IDR (sudah dikali 16.000: $1B = 16.000 Miliar Full IDR)
+                1 => (object)[
+                    'currency' => 'IDR', 'unit' => 'full', 'year' => 2025, 'quarter' => 'Q1',
+                    'revenue' => 16000000000000.0, 'total_assets' => 80000000000000.0,
+                ],
+                // Record Q2 baru tersimpan mentah sebagai USD ($2.2B)
+                2 => (object)[
+                    'currency' => 'USD', 'unit' => null, 'year' => 2025, 'quarter' => 'Q2',
+                    'revenue' => 2200000000.0, 'total_assets' => 5100000000.0,
+                ],
+            ],
+        ];
+
+        $rateResolver = fn(int $y, int $q) => ['avg' => $q === 2 ? 16500.0 : 16000.0, 'closing' => 16500.0];
+
+        $standalone = FinancialScalingService::buildDiscreteUsdStandaloneMap(
+            $qByYearRaw,
+            [],
+            ['revenue'],
+            null,
+            $rateResolver
+        );
+
+        // Q2 diskrit USD = 2.2B - 1.0B = $1.2B * 16.500 = 19.800 Miliar IDR
+        $this->assertEquals(19800.0, $standalone[2025][2]['revenue']);
+    }
 }

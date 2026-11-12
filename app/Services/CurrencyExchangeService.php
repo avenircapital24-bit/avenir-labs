@@ -173,8 +173,16 @@ class CurrencyExchangeService
             }
         } catch (\Throwable $e) {}
 
-        // Fallback default in-memory jika belum di-sync
-        $defaultClosing = \App\Services\FinancialScalingService::getHistoricalUsdRate($year, $q, $period);
+        // Fallback default in-memory jika belum di-sync atau DB tidak tersedia (hindari circular call ke FinancialScalingService)
+        $fallbackByYear = [
+            2021 => 14269.0,
+            2022 => 15731.0,
+            2023 => 15416.0,
+            2024 => 16162.0,
+            2025 => 16200.0,
+            2026 => 16000.0,
+        ];
+        $defaultClosing = $fallbackByYear[$year] ?? 16000.0;
         return [
             'closing' => $defaultClosing,
             'avg' => $defaultClosing,
