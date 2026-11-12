@@ -224,8 +224,8 @@ const noteText = computed(() => {
   margin-bottom: 14px;
 }
 .chd .t {
-  font-size: 11px;
-  letter-spacing: .1em;
+  font-size: 12px;
+  letter-spacing: .08em;
   text-transform: uppercase;
   color: var(--ink2);
   font-weight: 700;
@@ -236,7 +236,7 @@ const noteText = computed(() => {
   margin-right: 5px;
 }
 .chd .meta {
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--muted);
   display: flex;
   align-items: center;
@@ -244,7 +244,7 @@ const noteText = computed(() => {
 }
 
 .note {
-  font-size: 10.5px;
+  font-size: 11.5px;
   line-height: 1.55;
   color: var(--ink2);
   margin-top: 14px;
@@ -300,7 +300,7 @@ const noteText = computed(() => {
 }
 .conf th {
   text-align: center;
-  font-size: 8.5px;
+  font-size: 10px;
   letter-spacing: .03em;
   text-transform: uppercase;
   color: var(--muted);
@@ -323,7 +323,7 @@ const noteText = computed(() => {
 .conf .sct small {
   display: block;
   color: var(--faint);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 400;
 }
 .conf .sig {
@@ -333,7 +333,7 @@ const noteText = computed(() => {
 .conf td.sig { cursor: help; }
 .conf .sct b {
   display: block;
-  font-size: 8.5px;
+  font-size: 10px;
   color: var(--faint);
   font-weight: 400;
   letter-spacing: 0;
@@ -346,7 +346,7 @@ const noteText = computed(() => {
 :deep(.sig-neu) { color: var(--muted) !important; }
 
 :deep(.confscore) {
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: .03em;
   text-transform: uppercase;
@@ -373,7 +373,7 @@ const noteText = computed(() => {
   column-gap: 14px;
   row-gap: 2px;
   margin-bottom: 9px;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--faint);
   line-height: 1.5;
 }
@@ -390,7 +390,7 @@ const noteText = computed(() => {
   margin-left: 5px;
 }
 :deep(.vtr) {
-  font-size: 8.5px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
   display: block;
   margin-top: 1px;

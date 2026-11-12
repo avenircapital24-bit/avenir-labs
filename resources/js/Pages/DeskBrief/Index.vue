@@ -898,7 +898,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
       <div class="meta">
         <!-- <div class="m"><span class="k">Tactical view</span><span class="v">{{ brief.marketStance.view }}</span></div>
         <div class="m"><span class="k">Time horizon</span><span class="v">{{ brief.marketStance.horizon }}</span></div> -->
-        <div class="m"><span class="k">Regime score</span><span class="v pos" :class="scoreColor.text">{{ brief.marketStance.score }} / 100</span></div>
+        <div class="m"><span class="k">Regime score</span><span class="v pos" :class="scoreColor.text">{{ brief.marketStance.score }} <span class="v-denom">/ 100</span></span></div>
       </div>
     </div>
     <div class="hero-head">
@@ -1482,9 +1482,11 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 /* ===== hero (stance / headline / macro) ===== */
 .mstance .lab{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .mstance .big{font-size:20px;font-weight:700;color:var(--green);margin-top:8px;line-height:1.15;letter-spacing:-.01em}
-.mstance .meta{margin-top:15px;display:flex;flex-direction:column;gap:8px}
-.mstance .m{display:flex;justify-content:space-between;font-size:12px;border-bottom:1px solid var(--line);padding-bottom:8px}
-.mstance .m:last-child{border-bottom:none}.mstance .k{color:var(--muted)}.mstance .v{color:var(--ink);font-weight:600}
+.mstance .meta{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.mstance .m{display:flex;flex-direction:column;gap:4px;font-size:12px;border-bottom:none;padding-bottom:0}
+.mstance .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.mstance .v{font-size:26px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.mstance .v-denom{font-size:13px;font-weight:600;color:var(--muted)}
 .macros{display:flex;flex-direction:column;border-left:1px solid var(--line);padding-left:16px;justify-content:flex-start}
 .macro{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);gap:14px;cursor:pointer;transition:background .12s}
 .macro:hover{background:rgba(255,255,255,.02)}
@@ -1801,7 +1803,8 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
   .mstance .m .v {
     display: block;
     text-align: left;
-    margin-top: 3px;
+    font-size: 24px;
+    margin-top: 2px;
   }
   .idx3, .oa, .intern, .smstats, .sheat {
     grid-template-columns: repeat(2, 1fr);
