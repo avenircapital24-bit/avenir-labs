@@ -11578,10 +11578,10 @@ function drawFundAnalysis(code) {
   const L = F.labels;
   const rev_q = F.rev_q || F.rev || [];
   const ebt_q = F.ebt_q || F.ebt || [];
-  const ni_q = F.ni_q || F.ni || [];
+  const ni_q = F.po_q || F.po || F.ni_q || F.ni || [];
   const po_q = F.po_q || F.po || [];
 
-  const lastRev = fnLast(rev_q), lastNi = fnLast(ni_q);
+  const lastRev = fnLast(rev_q), lastNi = fnLast(po_q.length ? po_q : ni_q);
   const iRev = lastRev ? lastRev.i : -1;
 
   /* ---------- 1. pertumbuhan ---------- */
@@ -14373,7 +14373,7 @@ function drawIncome(code) {
   const M = {
     rev_q: ['Revenue', F.rev_q ?? F.rev ?? null],
     gp_q: ['Gross Profit', F.gp_q ?? F.gp ?? null],
-    ni_q: ['Net Profit', F.ni_q ?? F.ni ?? F.po_q ?? F.po ?? null],
+    ni_q: ['Net Profit', F.po_q ?? F.po ?? F.ni_q ?? F.ni ?? null],
     ebitda_q: ['EBITDA', F.ebitda_q ?? F.ebitda ?? null]
   }[FCH.isM] || ['Revenue', F.rev_q ?? F.rev ?? null];
 
@@ -14723,7 +14723,7 @@ function drawSankey(code) {
   const gp  = getLatestVal(F.gp_q  || F.gp,  F.gp_ttm);
   const op  = getLatestVal(F.op_q  || F.op,  null);
   const ebt = getLatestVal(F.ebt_q || F.ebt, null);
-  const ni  = getLatestVal(F.ni_q  || F.ni,  F.ni_ttm);
+  const ni  = getLatestVal(F.po_q  || F.po || F.ni_q || F.ni,  F.ni_ttm);
 
   const isGpNeg  = gp < 0;
   const isOpNeg  = op < 0;

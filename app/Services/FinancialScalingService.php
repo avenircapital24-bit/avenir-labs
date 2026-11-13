@@ -64,12 +64,17 @@ class FinancialScalingService
                 }
 
                 if ($anchorVal > 0 && $anchorVal < 1e9) {
-                    if ($anchorVal >= 1e5) {
-                        return 1e3; // Angka puluhan/ratusan juta (misal 31.000.000) adalah Jutaan IDR
+                    if ($anchorVal >= 1e7) {
+                        return 1e6; // Puluhan juta (misal 50.000.000) adalah Ribuan IDR (50 Triliun)
+                    } elseif ($anchorVal >= 5e5) {
+                        return 1e3; // Ratusan ribu s.d. jutaan (misal 600.000 s.d. 50.000.000) -> Jutaan IDR
                     } elseif ($anchorVal >= 1e3) {
-                        return 1e3; // Aslinya Jutaan IDR
-                    } else {
+                        // Ambang 1.000 s.d. 500.000: Ini adalah rentang khas emiten Miliar IDR (1 Triliun s.d. 500 Triliun IDR).
+                        // Contoh: ASII aset 514.517 Miliar IDR, TLKM aset 287.042 Miliar IDR, BMRI aset 2.100.000 Miliar IDR.
+                        // Jika dibagi 1e3, aset ASII menjadi 514 Miliar (salah total).
                         return 1.0; // Aslinya Miliar IDR
+                    } else {
+                        return 1.0; // Aslinya Miliar IDR (< 1.000 Miliar)
                     }
                 }
                 return 1e9; // 1 Miliar = 1.000.000.000 Rupiah Penuh

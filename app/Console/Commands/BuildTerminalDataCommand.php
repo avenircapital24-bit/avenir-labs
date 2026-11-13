@@ -1352,6 +1352,8 @@ class BuildTerminalDataCommand extends Command
         $qrealCodePayload = [
             'real' => true,
             'ticker' => $code,
+            'currency' => $isOriginallyUsd ? 'USD' : 'IDR',
+            'report_currency' => $isOriginallyUsd ? 'USD' : 'IDR',
             'annual' => [
                 'labels' => $annLabels,
                 'rev' => $annRev,
