@@ -257,8 +257,8 @@ const chartOptions = computed(() => ({
     <div class="flex md:hidden flex-col mb-4">
       <div class="text-xs font-medium" style="color:var(--muted); margin-bottom:4px">Indeks Harga Saham Gabungan</div>
       <div class="flex justify-between items-center">
-        <div class="text-4xl font-bold tracking-tight" style="font-variant-numeric:tabular-nums;color:var(--ink)">{{ displayData ? parseFloat(displayData.value).toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2}) : '0' }}</div>
-        <img src="/favicon.png" alt="Logo" class="w-10 h-10 rounded-full object-contain bg-white p-1" />
+        <div class="text-2xl font-bold tracking-tight" style="font-variant-numeric:tabular-nums;color:var(--ink)">{{ displayData ? parseFloat(displayData.value).toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2}) : '0' }}</div>
+        <img src="/favicon.png" alt="Logo" class="w-8 h-8 rounded-full object-contain bg-white p-1" />
       </div>
       <div class="mt-1 flex items-center text-sm font-semibold" :style="{ color: displayIsUp ? 'var(--green)' : 'var(--red)' }">
         <svg v-if="displayIsUp" class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7M17 7H7M17 7V17" /></svg>

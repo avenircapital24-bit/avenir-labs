@@ -203,19 +203,19 @@ const closeBubble = () => {
 
 <style scoped>
 .chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.chd .t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700}
+.chd .t{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700}
 .chd .t b{color:var(--muted);font-weight:700;margin-right:5px}
-.chd .meta{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.chd .meta{font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
 .caltabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin-bottom:6px}
-.caltab{font-size:11px;font-weight:600;color:var(--muted);padding-bottom:8px;cursor:pointer}
+.caltab{font-size:11.5px;font-weight:600;color:var(--muted);padding-bottom:8px;cursor:pointer}
 .caltab.on{color:var(--green);border-bottom:2px solid var(--green)}
-.cal2{width:100%;border-collapse:collapse;font-size:11px}
-.cal2 th{text-align:left;font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600;padding:6px 5px}
+.cal2{width:100%;border-collapse:collapse;font-size:12px}
+.cal2 th{text-align:left;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600;padding:6px 5px}
 .cal2 th:last-child,.cal2 td:last-child{text-align:right}
 .cal2 td{padding:8px 5px;border-top:1px solid var(--line);color:var(--ink2)}
-.cal2 .dt{color:var(--muted);white-space:nowrap;font-size:10px}
+.cal2 .dt{color:var(--muted);white-space:nowrap;font-size:10.5px}
 .cal2 .ev{color:var(--ink);font-weight:500}
-.viewall{font-size:11px;color:var(--green);font-weight:600;margin-top:11px}
+.viewall{font-size:11.5px;color:var(--green);font-weight:600;margin-top:11px}
 
 </style>
 

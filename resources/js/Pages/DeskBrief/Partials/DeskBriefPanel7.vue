@@ -606,10 +606,10 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 <style scoped>
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 16px;min-width:0;display:flex;flex-direction:column}
 .chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.chd .t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700}
+.chd .t{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700}
 .chd .t b{color:#888888;font-weight:700;margin-right:5px}
-.chd .meta{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px}
-.note{font-size:11px;color:var(--muted);margin-top:14px;line-height:1.45}
+.chd .meta{font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.note{font-size:11.5px;color:var(--muted);margin-top:14px;line-height:1.45}
 .note.warn{border-left:2px solid var(--amber);padding-left:10px;color:var(--amber)}
 .num{font-variant-numeric:tabular-nums}
 .span12{grid-column:span 12}
