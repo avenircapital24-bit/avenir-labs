@@ -2595,7 +2595,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   /* (f) Hover & aktif */
   .tabnav .fk:hover {
     color: var(--text) !important;
-    background: var(--panel-alt) !important;
+    /* background: var(--panel-alt) !important; */
   }
   .tabnav .fk.on {
     color: var(--text) !important;
