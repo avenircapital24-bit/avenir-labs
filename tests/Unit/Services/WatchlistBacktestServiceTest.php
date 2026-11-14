@@ -87,3 +87,4 @@ class WatchlistBacktestServiceTest extends TestCase
         $this->assertCount(4, $result['chart']['buyhold_equity']);
     }
 }
+
