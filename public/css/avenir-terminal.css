@@ -1348,11 +1348,11 @@ body.fx-lock{overflow:hidden}
 
 /* ===== RESPONSIVE MOBILE STYLES (≤ 768px) ===== */
 @media (max-width: 768px) {
-  .shell, .av-app.shell {
+  /* .shell, .av-app.shell {
     padding-left: 10px !important;
     padding-right: 10px !important;
     padding-top: 14px !important;
-  }
+  } */
   .topline {
     display: none !important;
   }
@@ -2520,35 +2520,28 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
 .smi-kosong{font-family:var(--mono);font-size:12px;color:var(--text-dim,#7a808c);padding:32px 16px;text-align:center;display:flex;align-items:center;justify-content:center;min-height:220px}
 .smi-kosong[hidden]{display:none !important}
 
-/* ===== SIDEBAR NAV (desktop ≥860px) ===== */
-/* Nav tab pindah ke sidebar kiri. Mobile tetap horizontal scroll. */
+/* ==========================================
+   FINAL LAYOUT: SIDEBAR + GRID (BERSIH)
+   ========================================== */
 
 :root {
-  --terminal-nav-top: 68px;   /* ← sesuaikan tinggi topbar AppLayout */
-  --terminal-nav-left: 0px;   /* ← isi lebar sidebar AppLayout (0 jika tidak ada) */
-  --terminal-nav-w: 186px;    /* lebar sidebar terminal */
-  --terminal-nav-gap: 24px;   /* jarak sidebar ke konten */
+  --terminal-nav-top: 68px;   /* Tinggi topbar V2 */
+  --terminal-nav-left: 0px;
+  --terminal-nav-w: 186px;    /* Lebar sidebar kiri terminal */
+  --terminal-nav-gap: 24px;
 }
 
+/* ==========================================
+   1. DESKTOP VIEW (≥860px)
+   ========================================== */
 @media (min-width: 860px) {
-
-  /* (a) Wrapper sticky lama jadi "tembus pandang" — tidak lagi ambil ruang */
+  /* --- A. SIDEBAR KIRI --- */
   .tabnav-wrapper {
     display: contents !important;
-    position: static !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    background: none !important;
-    box-shadow: none !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
   }
-
-  /* (b) Panah scroll (kiri/kanan) hanya untuk mobile */
-  .tabnav-arrow-btn { display: none !important; }
-
-  /* (c) Tabnav jadi sidebar vertikal fixed */
+  .tabnav-arrow-btn {
+    display: none !important;
+  }
   .tabnav {
     position: fixed !important;
     top: var(--terminal-nav-top) !important;
@@ -2559,7 +2552,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     flex-direction: column !important;
     gap: 2px !important;
     margin: 1px !important;
-    padding: 8px 8px 14px !important;
+    padding: 12px 8px !important;
     background: var(--bg) !important;
     border: none !important;
     border-right: 1px solid var(--border) !important;
@@ -2567,17 +2560,14 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     overflow-x: hidden !important;
     overflow-y: auto !important;
     z-index: 80 !important;
-    scrollbar-width: none;
+    box-shadow: none !important;
   }
-  .tabnav::-webkit-scrollbar { display: none !important; }
-
-  /* (d) Item menu jadi baris vertikal, rata kiri */
   .tabnav .fk {
     width: 100% !important;
     text-align: left !important;
     margin: 0 !important;
     padding: 10px 12px !important;
-    border-radius: 8px !important;
+    border-radius: 0px !important;
     font-family: var(--sans) !important;
     font-size: 12.5px !important;
     letter-spacing: .03em !important;
@@ -2588,14 +2578,11 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     background: transparent !important;
     color: var(--text-dim) !important;
   }
-
-  /* (e) Matikan underline indicator lama (.fk::after) */
-  .tabnav .fk::after { display: none !important; }
-
-  /* (f) Hover & aktif */
+  .tabnav .fk::after {
+    display: none !important;
+  }
   .tabnav .fk:hover {
     color: var(--text) !important;
-    /* background: var(--panel-alt) !important; */
   }
   .tabnav .fk.on {
     color: var(--text) !important;
@@ -2603,101 +2590,266 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     background: var(--panel-alt) !important;
     box-shadow: inset 3px 0 0 var(--green) !important;
   }
-
-  /* (g) Tag kecil rata kanan */
   .tabnav .fk .tag {
     float: right !important;
     margin: 1px 0 0 !important;
     background: transparent !important;
   }
-  .tabnav .fk.on .tag { color: var(--amber) !important; }
+  .tabnav .fk.on .tag {
+    color: var(--amber) !important;
+  }
+
+  /* --- B. SHELL GRID --- */
+  .shell, .av-app.shell {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+    gap: 1px !important;
+    background: var(--border) !important;
+    align-items: stretch;
+    margin-left: var(--terminal-nav-w) !important;
+    margin-right: 0 !important;
+    max-width: none !important;
+    padding: 0 0 60px !important;
+    position: relative;
+  }
+
+  /* Wrapper Header (AADI, dll) agar membentang penuh */
+  .terminal-header-wrapper {
+    grid-column: 1 / -1 !important;
+    background: var(--bg) !important;
+    padding: 12px 16px 0 !important;
+  }
+
+  /* Tembus wrapper Tab agar kartu jadi item grid */
+  .page,
+  .view.on,
+  #riskBody, #vlBody, #faBody,
+  #skBody, #flowBody, #trxBody,
+  #paBody, #algBody, #qlBody, #pfBody {
+    display: contents !important;
+  }
+
+  /* Judul Seksi agar membentang penuh */
+  .view.on > .chd {
+    grid-column: 1 / -1 !important;
+    padding: 20px 12px 4px !important;
+    background: var(--bg) !important;
+  }
+
+  /* Gaya Kartu di dalam Grid */
+  .card, .panel, .fl-card, .rsk-card {
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 10px 12px 12px !important;
+    max-height: clamp(240px, 42dvh, 372px);
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .card > .chd, .card > .panel-title {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--panel) !important;
+    margin-bottom: 8px;
+  }
+
+  /* Kartu yang wajib Full-Width */
+  .tvcard, #chWrap, #smiCard, #sankeyCard, #fullRow,
+  .card:has(.qt-scroll), .card:has(.rsk-hm-scroll), .card:has(.skscroll),
+  .card:has(.table-scroll-wrapper), .card:has(.fl-sumwrap), .card:has(#sankeyChartContainer),
+  .rsk-badges,.srcline {
+    grid-column: 1 / -1 !important;
+  }
+  #fullRow {
+    margin: 26px 0px 8px !important;
+  }
+
+  /* Technical & Risk  */
+  /* 1. Paksa .srcline dan #badgeStrip mengambil 1 baris penuh */
+  .srcline,
+  #badgeStrip {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+  }
+
+  /* 2. Ubah layout badge menjadi 8 kolom sejajar */
+  #badgeStrip {
+    display: grid !important;
+    grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    gap: 1px !important;
+    background: var(--border) !important;
+    border: 1px solid var(--border) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* 3. Reset kotak pembungkus badge agar menyatu */
+  #badgeStrip > div {
+    background: var(--panel) !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 12px 16px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+  }
+
+  /* 4. Sesuaikan ukuran teks label (CAGR, VOL ANN, dll) */
+  #badgeStrip .k, 
+  #badgeStrip .lbl {
+    font-size: 9.5px !important;
+    letter-spacing: .06em !important;
+    color: var(--text-dimmer) !important;
+    text-transform: uppercase !important;
+    margin-bottom: 4px !important;
+    font-weight: 600 !important;
+  }
+
+  /* 5. Sesuaikan ukuran angka (9.5%, 45.6%, dll) */
+  #badgeStrip .v, 
+  #badgeStrip .val {
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    color: var(--text) !important;
+    font-family: var(--mono) !important;
+  }
+  /* Tv card berukuran lebih besar */
+  .tvcard {
+    min-height: 620px !important;
+  }
 }
-/* ===== END SIDEBAR NAV ===== */
 
-/* ===== Terminal full-width (netralkan wrapper AppLayout) ===== */
-/* Hanya aktif saat terminal tampil karena file ini load-nya per-halaman terminal */
-
-section:has(.terminal-page-wrapper),
-main:has(.terminal-page-wrapper) {
-  max-width: none !important;
-  width: 100% !important;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-  padding-inline: 0 !important;
-  border-left: 0 !important;
-  border-right: 0 !important;
+/* Breakpoint Layar Besar */
+@media (min-width: 1380px) {
+  .shell, .av-app.shell { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1800px) {
+  .shell, .av-app.shell { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 2400px) {
+  .shell, .av-app.shell { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* Kalau wrapper di atas section juga punya max-width/padding */
-:is(div, main):has(> section:has(.terminal-page-wrapper)) {
-  max-width: none !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
+/* ==========================================
+   2. MOBILE VIEW (≤859px)
+   ========================================== */
+@media (max-width: 859px) {
+  .shell, .av-app.shell {
+    display: block !important;
+    grid-template-columns: none !important;
+    gap: 0 !important;
+    background: transparent !important;
+    margin-left: 0 !important;
+  }
+  .page, .view.on {
+    display: block !important;
+  }
+  .card, .panel, .fl-card, .rsk-card {
+    margin: 0 0 12px !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 13px !important;
+    padding: 18px 20px 16px !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block;
+  }
 }
-/* ===== END full-width ===== */
 
-/* ===== Navbar full-width saat terminal ===== */
+/* ==========================================
+   CUSTOM SCROLLBAR (Hanya di dalam Shell Desktop)
+   ========================================== */
+@media (min-width: 860px) {
+  /* 1. Untuk Firefox */
+  .shell .card, 
+  .shell .panel,
+  .shell .qt-scroll,
+  .shell .skscroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border, #24362C) transparent;
+  }
+
+  /* 2. Untuk Chrome, Edge, Safari, Opera */
+  .shell .card::-webkit-scrollbar, 
+  .shell .panel::-webkit-scrollbar, 
+  .shell .qt-scroll::-webkit-scrollbar, 
+  .shell .skscroll::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  .shell .card::-webkit-scrollbar-thumb, 
+  .shell .panel::-webkit-scrollbar-thumb, 
+  .shell .qt-scroll::-webkit-scrollbar-thumb, 
+  .shell .skscroll::-webkit-scrollbar-thumb {
+    background: var(--border, #24362C);
+    border-radius: 4px; /* Membuat ujung scrollbar membulat */
+  }
+
+  .shell .card::-webkit-scrollbar-track, 
+  .shell .panel::-webkit-scrollbar-track,
+  .shell .qt-scroll::-webkit-scrollbar-track, 
+  .shell .skscroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* ==========================================
+   PERBAIKAN FOOTER (Agar tidak tertutup sidebar)
+   ========================================== */
+@media (min-width: 860px) {
+  /* 1. Geser footer ke kanan dan sesuaikan lebarnya */
+  body:has(.terminal-page-wrapper) footer {
+    margin-left: var(--terminal-nav-w, 186px) !important;
+    width: calc(100% - var(--terminal-nav-w, 186px)) !important;
+    background-color: var(--bg) !important; /* Warna background terminal */
+    border-top-color: var(--border) !important;
+  }
+
+  /* 2. Hapus batasan max-width 1440px agar sejajar full dengan kartu terminal */
+  body:has(.terminal-page-wrapper) footer > div {
+    max-width: none !important;
+    padding-left: 24px !important;
+    padding-right: 24px !important;
+  }
+
+  /* 3. Sesuaikan warna teks dan link agar mengikuti tema terminal */
+  body:has(.terminal-page-wrapper) footer p,
+  body:has(.terminal-page-wrapper) footer a,
+  body:has(.terminal-page-wrapper) footer address,
+  body:has(.terminal-page-wrapper) footer span {
+    color: var(--text-dim) !important;
+  }
+
+  /* Judul kolom footer (Produk, Market, dll) dibuat lebih terang */
+  body:has(.terminal-page-wrapper) footer p.text-slate-900,
+  body:has(.terminal-page-wrapper) footer p.dark\:text-slate-200 {
+    color: var(--text) !important;
+  }
+
+  /* Warna hover link menjadi hijau terminal */
+  body:has(.terminal-page-wrapper) footer a:hover {
+    color: var(--green) !important;
+  }
+
+  /* Sesuaikan border sosial media & garis copyright */
+  body:has(.terminal-page-wrapper) footer .border-t,
+  body:has(.terminal-page-wrapper) footer a.flex.h-8 {
+    border-color: var(--border) !important;
+  }
+}
+
+/* ==========================================
+   FIX NAVBAR ATAS (Hilangkan Gap Kiri-Kanan)
+   ========================================== */
 body:has(.terminal-page-wrapper) [data-app-topbar] {
-  padding-right: 0 !important;   /* kanan: full flush */
-}
-
-/* Mobile & tablet: kiri juga tanpa padding (tidak ada sidebar) */
-@media (max-width: 1023px) {
-  body:has(.terminal-page-wrapper) [data-app-topbar] {
-    padding-left: 0 !important;
-  }
-}
-
-/* Desktop ≥1024px: biarkan lg:pl-20 / lg:pl-72 bekerja */
-/* (offset sidebar app — BUKAN padding dekoratif) */
-/* ===== END Navbar full-width ===== */
-/* ===== Align topbar V2 + tabnav (terminal only) ===== */
-:root {
-  --terminal-gutter: 24px;
-}
-
-/* Topbar V2: full-width, kiri-kanan dapat gutter */
-body:has(.terminal-page-wrapper) [data-app-topbar] {
   max-width: none !important;
   width: 100% !important;
   margin-left: 0 !important;
   margin-right: 0 !important;
-  padding-left: 16px !important;
-  padding-right: 16px !important;
+  padding-left: 12px !important;
+  padding-right: 12px !important;
 }
-
-@media (min-width: 640px) {
-  body:has(.terminal-page-wrapper) [data-app-topbar] {
-    padding-left: var(--terminal-gutter) !important;
-    padding-right: var(--terminal-gutter) !important;
-  }
-}
-
-/* Wrapper konten (section max-w-[1440px] di AppLayout) juga full-width */
-section:has(.terminal-page-wrapper),
-main:has(.terminal-page-wrapper) {
-  max-width: none !important;
-  width: 100% !important;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-  border-left: 0 !important;
-  border-right: 0 !important;
-}
-
-/* Tabnav: gutter sama dengan topbar */
-body:has(.terminal-page-wrapper) .tabnav {
-  padding-left: 16px !important;
-  padding-right: 16px !important;
-}
-
-@media (min-width: 640px) {
-  body:has(.terminal-page-wrapper) .tabnav {
-    padding-left: var(--terminal-gutter) !important;
-    padding-right: var(--terminal-gutter) !important;
-  }
-}
-/* ===== END align ===== */

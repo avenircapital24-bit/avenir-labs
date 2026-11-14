@@ -155,7 +155,7 @@ function showFullSummaryModal() {
 
 <template>
   <div class="tab-fundamental-theme view relative min-h-[400px]" id="v-financial">
-    <div class="!grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="contents">
       <!-- Fundamental Tab Skeleton Loader (Document Ready & Tab Load Overlay) -->
       <Transition name="fade">
         <div v-if="isTabLoading" class="fa-loader-wrapper absolute inset-0 z-30 p-5 space-y-5 rounded-none backdrop-blur-lg shadow-2xl overflow-hidden min-h-[500px]">
@@ -188,7 +188,7 @@ function showFullSummaryModal() {
             </div>
           </div>
           <!-- Cards Grid Skeleton -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="contents">
             <div class="fa-loader-card h-64 rounded-none p-5 animate-pulse flex flex-col justify-between">
               <div class="flex items-center justify-between">
                 <div class="h-5 w-44 fa-loader-soft rounded-none"></div>
@@ -223,22 +223,8 @@ function showFullSummaryModal() {
         </div>
       </Transition>
 
-      <div id="fbody" :class="{ 'hidden': isTabLoading }" class="lg:col-span-3"></div>
+      <div id="fbody" :class="{ 'hidden': isTabLoading }" class="contents"></div>
 
-        <!-- Ringkasan Fundamental -->
-        <div class="card lg:col-span-3">
-          <div class="chd">
-            <div class="chd-left">
-              <div class="t">Ringkasan Fundamental</div>
-              <div class="h">pembacaan angka kuartalan</div>
-            </div>
-            <button @click="showFullSummaryModal" class="theme-accent-button px-3 py-1 text-xs font-semibold rounded border transition">
-              📄 Pop-up Rincian Analisis
-            </button>
-          </div>
-          <div id="faSummary" class="fa-summary-text text-xs leading-relaxed max-h-36 overflow-y-auto"></div>
-        </div>
-        
       <!-- ROW 1: Income Statement & Balance Sheet -->
         <!-- Income Statement -->
         <div class="card">
@@ -311,7 +297,7 @@ function showFullSummaryModal() {
       </div>
 
       <!-- Pasar, Sektor & Sub-Sektor -->
-      <div class="card lg:col-span-2">
+      <div class="card">
         <div class="chd">
           <div class="chd-left">
             <div class="t">
@@ -355,7 +341,12 @@ function showFullSummaryModal() {
       </div>     
 
       <!-- Valuasi & Nilai Intrinsik -->
-      <div class="chd lg:col-span-3"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Valuasi &amp; Nilai Intrinsik</div></div>
+      <div class="chd" id="fullRow">
+        <div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">
+          Valuasi &amp; Nilai Intrinsik
+
+        </div>
+      </div>
       <!-- <div id="vlWarn" class="lg:col-span-3"></div> -->
       <div id="vlBody" class="contents">
         
@@ -380,7 +371,7 @@ function showFullSummaryModal() {
         </div> -->
 
         <!-- Valuasi -->
-        <div class="card lg:col-span-3">
+        <div class="card">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
@@ -403,10 +394,7 @@ function showFullSummaryModal() {
           <div class="srcline" id="vlNote"></div>
         </div>
 
-        <div class="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <!-- Distribusi & Laba vs Harga -->
-        <div class="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4">
-          
+        <!-- Distribusi & Laba vs Harga -->          
           <!-- Distribusi Sektor -->
           <div class="card">
             <div class="chd">
@@ -445,11 +433,10 @@ function showFullSummaryModal() {
             <div class="rsk-cw h280"><canvas id="vlGrowthChart"></canvas></div>
           </div>
 
-        </div>
-        </div>
+
 
         <!-- Sankey Diagram Laba Rugi -->
-        <div class="card lg:col-span-3" id="sankeyCard">
+        <div class="card" id="sankeyCard">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
@@ -480,12 +467,12 @@ function showFullSummaryModal() {
       </div>
 
       <!-- Analisis Fundamental -->
-      <div class="chd lg:col-span-3"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div>
-      <div id="faWarn" class="lg:col-span-3"></div>
+      <div class="chd" id="fullRow"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div>
+      <div id="faWarn" class="contents    .shell, .av-app.shell {"></div>
       <div id="faBody" class="contents">
         
         <!-- Grid Analisis Fundamental -->
-        <div class="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4">
+
 
           <!-- Pertumbuhan -->
           <div class="card">
@@ -557,8 +544,19 @@ function showFullSummaryModal() {
             </div>
           </div>
 
-        </div>
-
+          <!-- Ringkasan Fundamental -->
+          <div class="card" id="fullRow">
+            <div class="chd">
+              <div class="chd-left">
+                <div class="t">Ringkasan Fundamental</div>
+                <div class="h">pembacaan angka kuartalan</div>
+              </div>
+              <button @click="showFullSummaryModal" class="theme-accent-button px-3 py-1 text-xs font-semibold rounded border transition">
+                📄 Pop-up Rincian Analisis
+              </button>
+            </div>
+            <div id="faSummary" class="fa-summary-text text-xs leading-relaxed max-h-36 overflow-y-auto"></div>
+          </div>
 
       </div>
     </div>

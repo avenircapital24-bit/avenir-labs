@@ -305,9 +305,10 @@ function initTerminalApp(loadScriptFn) {
           </button>
         </div>
 
-        <!-- Modular Header Component -->
-        <TerminalHeader />
-
+        <div class="terminal-header-wrapper">
+            <!-- Modular Header Component -->
+            <TerminalHeader />
+        </div>
         <!-- Modular Tab Components -->
         <div class="page relative min-h-[400px]">
           <!-- Inline Tab Loading Spinner Overlay -->
@@ -345,7 +346,7 @@ function initTerminalApp(loadScriptFn) {
   background: var(--terminal-shell-bg, var(--bg));
   background-color: var(--bg);
   color: var(--text);
-  padding: 24px 24px 60px;
+  /* padding: 24px 24px 60px; */
   opacity: 0;
   transition: opacity 0.35s ease-out;
 }
