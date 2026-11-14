@@ -14951,8 +14951,8 @@ function drawSankey(code) {
   const hEbt  = Math.max(8, Math.abs(ebt) * hScale);
   const hNi   = Math.max(8, Math.abs(ni) * hScale);
 
-  const nodeW = 120;
-  const gap = 160;
+  const nodeW = 148;
+  const gap = 165;
 
   // Column X Positions
   const xSeg  = 280;
@@ -14962,7 +14962,7 @@ function drawSankey(code) {
   const xEbt  = xOp + nodeW + gap;
   const xNi   = xEbt + nodeW + gap;
 
-  const totalW = xNi + 350;
+  const totalW = xNi + 380;
 
   let yRev = 30;
   let yCogs = yRev;
@@ -14975,17 +14975,29 @@ function drawSankey(code) {
   const hTax = Math.max(0, tax * hScale);
   let yNi = yEbt + hTax + 16;
 
+  // Check for Other Operating Income (if op > gp - sellEx - gaEx - opexRem)
+  const calcOpExpected = gp - sellEx - gaEx - (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
+  const otherOpInc = op > calcOpExpected + 1 ? (op - calcOpExpected) : 0;
+  const hOtherOp = Math.max(4, otherOpInc * hScale);
+
+  // Check for Finance & Non-Operating Income
+  const calcEbtExpected = op - (finAdj > 0 ? finAdj : 0);
+  const finInc = ebt > calcEbtExpected + 1 ? (ebt - calcEbtExpected) : 0;
+  const hFinInc = Math.max(4, finInc * hScale);
+
   // === TIGHT CONTENT BOUNDS ===
   // Sisi atas: node Revenue, atau side item yang digambar di atas GP
   const hasOpexSide = (sellEx > 0 || gaEx > 0 || (opexRem > 0 && sellEx === 0 && gaEx === 0));
   const sideTop = hasOpexSide ? (yGp - hOpexTotal - 50 - 15) : Infinity;
   const contentTop = Math.max(0, Math.min(yRev - 15, sideTop));
 
-  // Sisi bawah: node NI, atau teks side item di bawah OP/EBT (otherOpInc, finInc)
+  // Sisi bawah: pastikan ada cukup ruang bebas (safe padding) agar angka side text tidak terpotong
   const contentBottom = Math.max(
-    yNi + hNi + 20,
-    yOp + hOp + 55,
-    yEbt + hEbt + 55
+    yNi + hNi + 35,
+    yOp + hOp + 85,
+    yEbt + hEbt + 85,
+    (otherOpInc > 0 ? yOp + hOp + 45 + hOtherOp + 40 : 0),
+    (finInc > 0 ? yEbt + hEbt + 45 + hFinInc + 40 : 0)
   );
 
   const contentHeight = Math.max(140, Math.ceil(contentBottom - contentTop));
@@ -15011,27 +15023,27 @@ function drawSankey(code) {
   const drawNodeEdge = (x, y, h, isRed) => {
     const mh = Math.max(2, h);
     const col = isRed ? '#be123c' : '#047857';
-    return `<rect x="${x}" y="${y}" width="12" height="${mh}" rx="1.5" fill="${col}" opacity="0.95"/>`;
+    return `<rect x="${x}" y="${y}" width="14" height="${mh}" rx="2" fill="${col}" opacity="0.95"/>`;
   };
 
   const drawNodeBlock = (x, y, h, title, val, isRed, edgeType) => {
     const darkCol = isRed ? '#be123c' : '#047857';
     const lightCol = isRed ? '#f43f5e' : '#10b981';
-    const mh = Math.max(4, h);
-    const edgeW = 12;
+    const mh = Math.max(6, h);
+    const edgeW = 14;
     const cx = x + (nodeW / 2);
     const cy = y + mh / 2;
 
-    const cardW = 110;
-    const cardH = 34;
+    const cardW = 136;
+    const cardH = 36;
     const cardX = cx - (cardW / 2);
     const cardY = cy - (cardH / 2);
-    const bgCol = 'rgba(15, 23, 42, 0.7)';
-    const borderCol = isRed ? 'rgba(244, 63, 94, 0.4)' : 'rgba(255, 255, 255, 0.15)';
+    const bgCol = 'rgba(11, 19, 15, 0.9)';
+    const borderCol = isRed ? 'rgba(244, 63, 94, 0.45)' : 'rgba(16, 185, 129, 0.45)';
     const textCol = isRed ? '#fca5a5' : '#6ee7b7';
     
-    // Translucent block body for huge contrast against solid edges
-    let rects = `<rect x="${x}" y="${y}" width="${nodeW}" height="${mh}" rx="2" fill="${lightCol}" opacity="0.25"/>`;
+    // Translucent block body for contrast against solid edges
+    let rects = `<rect x="${x}" y="${y}" width="${nodeW}" height="${mh}" rx="2" fill="${lightCol}" opacity="0.22"/>`;
     
     if (edgeType === 'left' || edgeType === 'both') {
       rects += `<rect x="${x}" y="${y}" width="${edgeW}" height="${mh}" rx="2" fill="${darkCol}" opacity="1"/>`;
@@ -15042,9 +15054,9 @@ function drawSankey(code) {
 
     return rects +
            `<g transform="translate(${cardX}, ${cardY})">` +
-           `<rect width="${cardW}" height="${cardH}" rx="6" fill="${bgCol}" stroke="${borderCol}" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
-           `<text x="${cardW/2}" y="14" fill="#f8fafc" font-size="${fszTitle}" font-weight="600" text-anchor="middle">${title}</text>` +
-           `<text x="${cardW/2}" y="26" fill="${textCol}" font-size="${fszVal}" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
+           `<rect width="${cardW}" height="${cardH}" rx="6" fill="${bgCol}" stroke="${borderCol}" stroke-width="1.2" style="backdrop-filter:blur(4px);filter:drop-shadow(0 2px 4px rgba(0,0,0,0.5))"/>` +
+           `<text x="${cardW/2}" y="15" fill="#f8fafc" font-size="${fszTitle}" font-weight="600" text-anchor="middle">${title}</text>` +
+           `<text x="${cardW/2}" y="29" fill="${textCol}" font-size="${fszVal}" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
            `</g>`;
   };
 
@@ -15162,18 +15174,20 @@ function drawSankey(code) {
   }
 
   // Link to Operating Profit / Loss (Laba Usaha or Rugi Usaha)
-  svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hOp, hOp, isOpNeg, opLabel, op);
-
-  // Check for Other Operating Income (if op > gp - sellEx - gaEx)
-  const calcOpExpected = gp - sellEx - gaEx;
-  const otherOpInc = op > calcOpExpected + 1 ? (op - calcOpExpected) : 0;
   if (otherOpInc > 0) {
-    const hOtherOp = Math.max(4, otherOpInc * hScale);
-    const yOtherOpSrc = yOp + hOp + 40;
+    const valGpToOp = Math.max(0, op - otherOpInc);
+    const hGpToOp = Math.max(4, valGpToOp * hScale);
+    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hGpToOp, hGpToOp, isOpNeg, opLabel, valGpToOp);
+    
+    // Aliran dari Pendapatan Operasi Lain masuk persis menyambung di bawah aliran sisa Laba Bruto
+    const yOtherOpDst = yOp + hGpToOp;
+    const yOtherOpSrc = yOp + hOp + 45;
     const xOtherOpSrc = xOp - gap;
-    svg += drawSideText(xOtherOpSrc, yOtherOpSrc + Math.max(4, hOtherOp)/2, 'Pendapatan Operasi Lain', otherOpInc, 'left', false, true);
-    svg += drawLink(xOtherOpSrc, yOtherOpSrc, xOp, yOp + hOp, hOtherOp, hOtherOp, false, 'Pendapatan Operasi Lain', otherOpInc);
+    svg += drawSideText(xOtherOpSrc, yOtherOpSrc + hOtherOp / 2, 'Pendapatan Operasi Lain', otherOpInc, 'left', false, true);
+    svg += drawLink(xOtherOpSrc, yOtherOpSrc, xOp, yOtherOpDst, hOtherOp, hOtherOp, false, 'Pendapatan Operasi Lain', otherOpInc);
     svg += drawNodeEdge(xOtherOpSrc, yOtherOpSrc, hOtherOp, false);
+  } else {
+    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hOp, hOp, isOpNeg, opLabel, op);
   }
 
   // 4. Draw Laba/Rugi Usaha Node & Financial Expenses / Finance Income
@@ -15184,26 +15198,28 @@ function drawSankey(code) {
     const hFin = Math.max(4, finAdj * hScale);
     const yFinDst = yOp - hFin - 40;
     svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yFinDst, hFin, hFin, true, 'Beban Keuangan / Non-Op', finAdj);
-    svg += drawNodeEdge(xEbt - 12, yFinDst, hFin, true);
-    svg += drawSideText(xEbt, yFinDst + Math.max(4, hFin)/2, 'Beban Keuangan', finAdj, 'right', true, true);
+    svg += drawNodeEdge(xEbt - 14, yFinDst, hFin, true);
+    svg += drawSideText(xEbt, yFinDst + hFin / 2, 'Beban Keuangan', finAdj, 'right', true, true);
     yOpSrc += hFin;
   }
 
-  // Check for Finance & Non-Operating Income
-  const calcEbtExpected = op - (finAdj > 0 ? finAdj : 0);
-  const finInc = ebt > calcEbtExpected + 1 ? (ebt - calcEbtExpected) : 0;
-
-  // Link from Operating to EBT
-  svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hEbt, hEbt, isEbtNeg, ebtLabel, ebt);
-
-  // Draw Finance & Non-Operating Income entering EBT from bottom left
+  // Link from Operating to EBT & Finance / Non-Operating Income
   if (finInc > 0) {
-    const hFinInc = Math.max(4, finInc * hScale);
-    const yFinIncSrc = yEbt + hEbt + 40;
+    const valOpRemaining = Math.max(0, op - finAdj);
+    const hOpToEbt = Math.max(4, valOpRemaining * hScale);
+    
+    // Aliran dari sisa Laba Usaha masuk di bagian atas node EBT
+    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hOpToEbt, hOpToEbt, isEbtNeg, ebtLabel, valOpRemaining);
+    
+    // Aliran dari Pendapatan Keuangan & Non-Op masuk PERSIS menyambung di bawah aliran Laba Usaha
+    const yFinIncDst = yEbt + hOpToEbt;
+    const yFinIncSrc = yEbt + hEbt + 45;
     const xFinIncSrc = xEbt - gap;
-    svg += drawSideText(xFinIncSrc, yFinIncSrc + Math.max(4, hFinInc)/2, 'Pendapatan Keuangan & Non-Op', finInc, 'left', false, true);
-    svg += drawLink(xFinIncSrc, yFinIncSrc, xEbt, yEbt + hEbt, hFinInc, hFinInc, false, 'Pendapatan Keuangan & Non-Op', finInc);
+    svg += drawSideText(xFinIncSrc, yFinIncSrc + hFinInc / 2, 'Pendapatan Keuangan & Non-Op', finInc, 'left', false, true);
+    svg += drawLink(xFinIncSrc, yFinIncSrc, xEbt, yFinIncDst, hFinInc, hFinInc, false, 'Pendapatan Keuangan & Non-Op', finInc);
     svg += drawNodeEdge(xFinIncSrc, yFinIncSrc, hFinInc, false);
+  } else {
+    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hEbt, hEbt, isEbtNeg, ebtLabel, ebt);
   }
 
   // 5. Draw Laba/Rugi Sebelum Pajak Node & Tax Output
@@ -15214,8 +15230,8 @@ function drawSankey(code) {
     const hTax = Math.max(4, tax * hScale);
     const yTaxDst = yEbt - hTax - 40;
     svg += drawLink(xEbt + nodeW, yEbtSrc, xNi, yTaxDst, hTax, hTax, true, 'Pajak Penghasilan', tax);
-    svg += drawNodeEdge(xNi - 12, yTaxDst, hTax, true);
-    svg += drawSideText(xNi, yTaxDst + Math.max(4, hTax)/2, 'Pajak Penghasilan', tax, 'right', true, true);
+    svg += drawNodeEdge(xNi - 14, yTaxDst, hTax, true);
+    svg += drawSideText(xNi, yTaxDst + hTax / 2, 'Pajak Penghasilan', tax, 'right', true, true);
     yEbtSrc += hTax;
   }
 

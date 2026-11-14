@@ -457,7 +457,7 @@ function showFullSummaryModal() {
           </div>
           <div id="snkHead" class="vl-kpis"></div>
           <div id="sankeyChartContainer" class="w-full min-h-[280px] overflow-x-auto pb-2">
-            <div id="sankeyChart" class="min-w-[1450px] w-full h-[280px]"></div>
+            <div id="sankeyChart" class="min-w-[1580px] w-full h-[280px]"></div>
           </div>
           <div class="srcline" id="snkNote"></div>
         </div>
