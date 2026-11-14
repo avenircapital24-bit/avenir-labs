@@ -14,6 +14,15 @@ function installChartTouchOverlays(root = document) {
   function addOverlay(canvas) {
     if (overlays.has(canvas) || !canvas.parentElement) return;
     const parent = canvas.parentElement;
+
+    // JANGAN pasang overlay pada kanvas kartu fundamental (AvMini) atau kanvas di dalam .rsk-cw
+    const miniCharts = ['isChart', 'bsChart', 'cfChart', 'ftChart', 'ixChart'];
+    if (miniCharts.includes(canvas.id) || canvas.closest('.rsk-cw') || canvas.classList.contains('av-mini')) {
+      const existing = parent.querySelectorAll('.chart-touch-overlay');
+      existing.forEach(el => el.remove());
+      return;
+    }
+
     if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
 
     const overlay = document.createElement('div');
@@ -14222,6 +14231,8 @@ function AvMini(canvas, opt) {
         mode: 'pan',
         startX: x,
         startY: y,
+        lastX: x,
+        lastY: y,
         i0: S.i0,
         i1: S.i1,
         isHoriz: null
@@ -14249,16 +14260,20 @@ function AvMini(canvas, opt) {
       const dx = curX - touchDrag.startX;
       const dy = curY - touchDrag.startY;
 
-      // Deteksi arah geser user (Horizontal vs Vertikal)
+      touchDrag.lastX = curX;
+      touchDrag.lastY = curY;
+
+      // Deteksi fleksibel: jika pergerakan horizontal dominan
       if (touchDrag.isHoriz === null) {
-        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
-          touchDrag.isHoriz = Math.abs(dx) >= Math.abs(dy);
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+          touchDrag.isHoriz = Math.abs(dx) >= Math.abs(dy) * 0.55;
         }
       }
 
       if (touchDrag.isHoriz) {
         if (e.cancelable) e.preventDefault();
-        const di = -(curX - touchDrag.startX) / step();
+        // Sensitivitas geser: 1.35x agar tarikan jari enteng & responsif di mobile
+        const di = -(dx / step()) * 1.35;
         S.i0 = touchDrag.i0 + di;
         S.i1 = touchDrag.i1 + di;
         S.cross = curX;
@@ -14277,7 +14292,19 @@ function AvMini(canvas, opt) {
     }
   }, { passive: false });
 
-  cv.addEventListener('touchend', () => { touchDrag = null; });
+  cv.addEventListener('touchend', () => {
+    if (touchDrag && touchDrag.mode === 'pan') {
+      const moved = Math.hypot((touchDrag.lastX || touchDrag.startX) - touchDrag.startX, (touchDrag.lastY || touchDrag.startY) - touchDrag.startY);
+      // Jika sentuhan hanya berupa tap tanpa geser (gerakan < 8px), fokuskan bar kuartal yang ditekan
+      if (moved < 8) {
+        S.cross = touchDrag.startX;
+        const idx = Math.round(iAt(touchDrag.startX));
+        if (S.onInfo) S.onInfo(idx);
+        draw();
+      }
+    }
+    touchDrag = null;
+  });
   cv.addEventListener('touchcancel', () => { touchDrag = null; });
 
   cv.addEventListener('wheel', e => {
