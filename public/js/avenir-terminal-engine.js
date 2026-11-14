@@ -14163,6 +14163,9 @@ function AvMini(canvas, opt) {
     if (S.i1 < S.labels.length - 0.01) { ctx.fillStyle = CLR.text; ctx.textAlign = 'right'; ctx.fillText('›', W() - PAD.r - 2, PAD.t + 6); }
   }
 
+  // Pastikan canvas mendukung gesture swipe horizontal tanpa bentrok dengan scroll vertikal halaman
+  try { cv.style.touchAction = 'pan-y'; } catch (e) {}
+
   const pos = e => { const r = cv.getBoundingClientRect(); return e.clientX - r.left; };
   cv.addEventListener('mousedown', e => { S.drag = { x: pos(e), i0: S.i0, i1: S.i1 }; cv.style.cursor = 'grabbing'; });
   window.addEventListener('mouseup', () => { if (S.drag) { S.drag = null; cv.style.cursor = 'crosshair'; } });
@@ -14175,21 +14178,108 @@ function AvMini(canvas, opt) {
     }
     S.cross = x; draw();
   });
+
+  // Navigasi via klik chevron ‹ atau › pada desktop/mouse
+  cv.addEventListener('click', e => {
+    const x = pos(e);
+    const y = e.clientY - cv.getBoundingClientRect().top;
+    if (S.i0 > 0.01 && x <= PAD.l + 30 && y <= PAD.t + 30) {
+      S.i0 = Math.max(0, S.i0 - 2);
+      S.i1 = Math.max(0, S.i1 - 2);
+      clamp(); draw(); return;
+    }
+    if (S.i1 < S.labels.length - 0.01 && x >= W() - PAD.r - 30 && y <= PAD.t + 30) {
+      S.i0 = Math.min(S.labels.length, S.i0 + 2);
+      S.i1 = Math.min(S.labels.length, S.i1 + 2);
+      clamp(); draw(); return;
+    }
+  });
+
+  // Penanganan Touch Gesture Mobile yang Presisi & Anti-Macet
+  let touchDrag = null;
   cv.addEventListener('touchstart', e => {
+    const r = cv.getBoundingClientRect();
     if (e.touches && e.touches.length === 1) {
-      const t = e.touches[0]; const x = pos(t);
-      S.drag = { x, i0: S.i0, i1: S.i1 }; S.cross = x; draw();
+      const t = e.touches[0];
+      const x = t.clientX - r.left;
+      const y = t.clientY - r.top;
+
+      // Cek tap pada tombol chevron kiri/kanan di kanvas
+      if (S.i0 > 0.01 && x <= PAD.l + 32 && y <= PAD.t + 32) {
+        S.i0 = Math.max(0, S.i0 - 2);
+        S.i1 = Math.max(0, S.i1 - 2);
+        clamp(); draw();
+        return;
+      }
+      if (S.i1 < S.labels.length - 0.01 && x >= W() - PAD.r - 32 && y <= PAD.t + 32) {
+        S.i0 = Math.min(S.labels.length, S.i0 + 2);
+        S.i1 = Math.min(S.labels.length, S.i1 + 2);
+        clamp(); draw();
+        return;
+      }
+
+      touchDrag = {
+        mode: 'pan',
+        startX: x,
+        startY: y,
+        i0: S.i0,
+        i1: S.i1,
+        isHoriz: null
+      };
+      S.cross = x;
+      draw();
+    } else if (e.touches && e.touches.length === 2) {
+      const d = Math.max(10, Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY));
+      touchDrag = {
+        mode: 'zoom',
+        dist: d,
+        i0: S.i0,
+        i1: S.i1
+      };
     }
   }, { passive: true });
+
   cv.addEventListener('touchmove', e => {
-    if (S.drag && e.touches && e.touches.length === 1) {
-      const t = e.touches[0]; const x = pos(t);
-      const di = -(x - S.drag.x) / step();
-      S.i0 = S.drag.i0 + di; S.i1 = S.drag.i1 + di; S.cross = x;
-      clamp(); draw();
+    if (!touchDrag) return;
+    const r = cv.getBoundingClientRect();
+    if (touchDrag.mode === 'pan' && e.touches && e.touches.length === 1) {
+      const t = e.touches[0];
+      const curX = t.clientX - r.left;
+      const curY = t.clientY - r.top;
+      const dx = curX - touchDrag.startX;
+      const dy = curY - touchDrag.startY;
+
+      // Deteksi arah geser user (Horizontal vs Vertikal)
+      if (touchDrag.isHoriz === null) {
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+          touchDrag.isHoriz = Math.abs(dx) >= Math.abs(dy);
+        }
+      }
+
+      if (touchDrag.isHoriz) {
+        if (e.cancelable) e.preventDefault();
+        const di = -(curX - touchDrag.startX) / step();
+        S.i0 = touchDrag.i0 + di;
+        S.i1 = touchDrag.i1 + di;
+        S.cross = curX;
+        clamp();
+        draw();
+      }
+    } else if (touchDrag.mode === 'zoom' && e.touches && e.touches.length === 2) {
+      if (e.cancelable) e.preventDefault();
+      const d = Math.max(10, Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY));
+      const f = touchDrag.dist / d;
+      const mid = (touchDrag.i0 + touchDrag.i1) / 2;
+      S.i0 = mid - (mid - touchDrag.i0) * f;
+      S.i1 = mid + (touchDrag.i1 - mid) * f;
+      clamp();
+      draw();
     }
-  }, { passive: true });
-  cv.addEventListener('touchend', () => { S.drag = null; });
+  }, { passive: false });
+
+  cv.addEventListener('touchend', () => { touchDrag = null; });
+  cv.addEventListener('touchcancel', () => { touchDrag = null; });
+
   cv.addEventListener('wheel', e => {
     if (S.labels.length <= 2) return;
     e.preventDefault();
@@ -14197,25 +14287,6 @@ function AvMini(canvas, opt) {
     S.i0 = ia - (ia - S.i0) * f; S.i1 = ia + (S.i1 - ia) * f; clamp(); draw();
   }, { passive: false });
   cv.addEventListener('dblclick', () => { S.i1 = S.labels.length; S.i0 = 0; clamp(); draw(); });
-  let tc = null;
-  cv.addEventListener('touchstart', e => {
-    const r = cv.getBoundingClientRect();
-    if (e.touches.length === 1) tc = { m: 'p', x: e.touches[0].clientX - r.left, i0: S.i0, i1: S.i1 };
-    else if (e.touches.length === 2) tc = { m: 'z', d: Math.max(10, Math.abs(e.touches[0].clientX - e.touches[1].clientX)), i0: S.i0, i1: S.i1 };
-  }, { passive: true });
-  cv.addEventListener('touchmove', e => {
-    if (!tc) return; e.preventDefault();
-    const r = cv.getBoundingClientRect();
-    if (tc.m === 'p' && e.touches.length === 1) {
-      const di = -((e.touches[0].clientX - r.left) - tc.x) / step();
-      S.i0 = tc.i0 + di; S.i1 = tc.i1 + di; clamp(); draw();
-    } else if (tc.m === 'z' && e.touches.length === 2) {
-      const d = Math.max(10, Math.abs(e.touches[0].clientX - e.touches[1].clientX));
-      const f = tc.d / d, mid = (tc.i0 + tc.i1) / 2;
-      S.i0 = mid - (mid - tc.i0) * f; S.i1 = mid + (tc.i1 - mid) * f; clamp(); draw();
-    }
-  }, { passive: false });
-  cv.addEventListener('touchend', () => { tc = null; });
 
   window.addEventListener('resize', draw);
   const ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => draw()) : null;
@@ -14231,6 +14302,12 @@ function AvMini(canvas, opt) {
       S.i1 = labels.length; S.i0 = Math.max(0, labels.length - span);
       clamp(); draw();
     },
+    shift(delta) {
+      S.i0 += delta;
+      S.i1 += delta;
+      clamp();
+      draw();
+    },
     draw, state: S,
   };
 }
@@ -14238,6 +14315,20 @@ function AvMini(canvas, opt) {
 
 /* ---------- kartu Income Statement & Balance Sheet berbasis IDX ---------- */
 const FCH = { is: null, bs: null, ft: null, cf: null, isM: 'rev_q', bsM: 'comp', cfM: 'all', isB: 'q', cfB: 'q', ixM: 'pe', ix: null };
+
+window.shiftTerminalChart = function(chartId, dir) {
+  const chartMap = {
+    isChart: FCH.is,
+    bsChart: FCH.bs,
+    cfChart: FCH.cf,
+    ftChart: FCH.ft,
+    ixChart: FCH.ix
+  };
+  const ch = chartMap[chartId];
+  if (ch && typeof ch.shift === 'function') {
+    ch.shift(dir === 'left' ? -2 : 2);
+  }
+};
 
 function _finClearAll() {
   if (typeof FCH !== 'undefined') {

@@ -92,6 +92,12 @@ function scrollCard(targetId, direction) {
   }
 }
 
+function shiftFinChart(chartId, direction) {
+  if (typeof window !== 'undefined' && typeof window.shiftTerminalChart === 'function') {
+    window.shiftTerminalChart(chartId, direction);
+  }
+}
+
 function openCardInfo(title, content) {
   let cleanContent = content || '';
   if (typeof cleanContent === 'string') {
@@ -219,6 +225,10 @@ function showFullSummaryModal() {
               </div>
               <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
             </div>
+            <div class="chd-scroll-arrows">
+              <button type="button" @click="shiftFinChart('isChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+              <button type="button" @click="shiftFinChart('isChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
+            </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
             <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Revenue</button><button data-m="gp_q">Gross Profit</button><button data-m="ni_q">Net Profit</button><button data-m="ebitda_q">EBITDA</button></span>
@@ -240,6 +250,10 @@ function showFullSummaryModal() {
                   <button class="info-btn" @click="openCardInfo('Balance Sheet', 'Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.')" data-tooltip="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal." aria-label="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.">ⓘ</button>
                 </div>
                 <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
+              </div>
+              <div class="chd-scroll-arrows">
+                <button type="button" @click="shiftFinChart('bsChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+                <button type="button" @click="shiftFinChart('bsChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
@@ -264,6 +278,10 @@ function showFullSummaryModal() {
               </div>
               <div class="h">basis TTM &middot; sumber IDX</div>
             </div>
+            <div class="chd-scroll-arrows">
+              <button type="button" @click="shiftFinChart('ftChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+              <button type="button" @click="shiftFinChart('ftChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
+            </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
             <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
@@ -283,6 +301,10 @@ function showFullSummaryModal() {
             </div>
             <div class="h">rasio agregat IDX &middot; kuartalan</div>
           </div>
+          <div class="chd-scroll-arrows">
+            <button type="button" @click="shiftFinChart('ixChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+            <button type="button" @click="shiftFinChart('ixChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
+          </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
           <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
@@ -301,6 +323,10 @@ function showFullSummaryModal() {
               <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" data-tooltip="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF)." aria-label="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).">ⓘ</button>
             </div>
             <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button type="button" @click="shiftFinChart('cfChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+            <button type="button" @click="shiftFinChart('cfChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
