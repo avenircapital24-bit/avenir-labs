@@ -128,7 +128,7 @@ function scrollCard(targetId, direction) {
       <div class="card adh" id="histCard">
         <div class="chd">
           <div class="t">Distribusi Return Harian</div>
-          <span class="hr" id="histRange" role="group" aria-label="Periode">
+          <span class="cr" id="histRange" role="group" aria-label="Periode">
             <button type="button" data-b="63">3B</button>
             <button type="button" data-b="126">6B</button>
             <button type="button" data-b="252">1T</button>
@@ -198,7 +198,7 @@ function scrollCard(targetId, direction) {
       </div>
     
       <!-- Uji Sinyal Teknikal -->
-      <div class="card">
+      <div class="card" id="fullRow">
         <div class="chd">
           <div class="chd-left">
             <div class="t">Uji Sinyal Teknikal</div>
@@ -264,7 +264,7 @@ function scrollCard(targetId, direction) {
       </div>
 
       <!-- Peta Parameter MA Crossover -->
-      <div class="card">
+      <div class="card" id="fullRow">
         <div class="chd">
           <div class="chd-left">
             <div class="t">Peta Parameter MA Crossover</div>
@@ -297,7 +297,7 @@ function scrollCard(targetId, direction) {
 
         
       <!-- Support & Resistance -->
-      <div class="card min-h-[500px]">
+      <div class="card">
         <div class="chd">
           <div class="chd-left">
             <div class="t">Support &amp; Resistance</div>
@@ -333,7 +333,7 @@ function scrollCard(targetId, direction) {
       </div>
 
       <!-- Peta Musiman &middot; Return Bulanan -->
-      <div class="card">
+      <div class="card" id="fullRow">
         <div class="chd">
           <div class="chd-left">
             <div class="t">Peta Musiman &middot; Return Bulanan</div>
@@ -357,7 +357,7 @@ function scrollCard(targetId, direction) {
       </div>
 
       <!-- Trailing Returns & Drawdown Episodes -->
-      <div class="card">
+      <div class="card" >
         <div class="chd">
           <div class="chd-left">
             <div class="t">Trailing Returns</div>

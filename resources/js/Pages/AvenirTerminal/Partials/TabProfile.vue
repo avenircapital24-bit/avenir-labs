@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <div class="view" id="v-profile">
+  <div class="contents view" id="v-profile">
     <div id="pfAlertTop"></div>
     <div id="pfBody">
 
@@ -12,10 +12,10 @@
 
       <div class="strip" id="pfStrip"></div>
 
-      <div class="!grid grid-cols-1 lg:grid-cols-10 gap-4">
+      <div class="contents">
         
         <!-- 1. Identitas & Neraca -->
-        <div class="callout lg:col-span-6">
+        <div class="callout">
           <div class="col">
             <h3>Identitas &amp; Klasifikasi</h3>
             <div id="pfIdent"></div>
@@ -27,7 +27,7 @@
         </div>
 
         <!-- 2. Rasio Kunci (Indentasi Diperbaiki) -->
-        <div class="card lg:col-span-4">
+        <div class="card">
           <div class="chd">
             <div class="t">Rasio Kunci</div>
             <div class="h">TTM / kuartal terakhir</div>
@@ -36,7 +36,7 @@
         </div>
 
         <!-- 3. Skor Faktor (col-span disesuaikan agar pas 4+6=10) -->
-        <div class="card lg:col-span-4">
+        <div class="card">
           <div class="chd">
             <div class="t">Skor Faktor Kuantitatif</div>
             <div class="h">persentil vs universe (0–100)</div>
@@ -45,7 +45,7 @@
         </div>
 
         <!-- 4. Tren Fundamental (diubah dari 8 ke 6 agar tidak overflow) -->
-        <div class="card lg:col-span-6">
+        <div class="card">
           <div class="chd">
             <div class="t">Tren Fundamental Kuartalan</div>
             <div class="h">8 kuartal terakhir &middot; data riil</div>
@@ -54,7 +54,7 @@
         </div>
 
         <!-- 5. Profil Perusahaan -->
-        <div class="card lg:col-span-10">
+        <div class="card">
           <div class="chd">
             <div class="t">Profil Perusahaan</div>
             <div class="h" id="pfCoMeta">&mdash;</div>
@@ -63,7 +63,7 @@
         </div>
 
         <!-- 6. UBO (Ditambahkan col-span-4 agar berpasangan dengan Profil Perusahaan) -->
-        <div class="card lg:col-span-4" id="pfUboCard" style="display:none">
+        <div class="card" id="pfUboCard" style="display:none">
           <div class="chd">
             <div class="t">Pemilik Manfaat Akhir (UBO) &amp; Struktur Pengendali</div>
             <div class="h" id="pfUboMeta">Keterbukaan Informasi &amp; Admin Input</div>
@@ -72,7 +72,7 @@
         </div>
 
         <!-- 7. Struktur Pemegang Saham (Diberi col-span-10 agar full width) -->
-        <div class="card lg:col-span-10">
+        <div class="card">
           <div class="chd">
             <div class="t">Struktur Pemegang Saham</div>
             <div class="h" id="pfOwnAsof">&mdash;</div>
@@ -87,7 +87,7 @@
         </div>
 
         <!-- 8. Peer Sub-Industri (Diberi col-span-5 agar setengah layar) -->
-        <div class="card lg:col-span-5">
+        <div class="card">
           <div class="chd">
             <div class="t">Peer Sub-Industri</div>
             <div class="h">urut skor komposit</div>
@@ -96,7 +96,7 @@
         </div>
 
         <!-- 9. Posisi di Universe (Diberi col-span-5 agar setengah layar) -->
-        <div class="card lg:col-span-5">
+        <div class="card">
           <div class="chd">
             <div class="t">Posisi di Universe</div>
           </div>

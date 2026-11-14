@@ -475,7 +475,7 @@ function showFullSummaryModal() {
 
 
           <!-- Pertumbuhan -->
-          <div class="card">
+          <div class="card" id="fullRow">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">Pertumbuhan</div>
@@ -491,44 +491,45 @@ function showFullSummaryModal() {
             </div>
           </div>
 
-          <!-- Dekomposisi DuPont -->
-          <div class="card">
-            <div class="chd">
-              <div class="chd-left">
-                <div class="t">Dekomposisi DuPont</div>
-                <div class="h">dari mana ROE berasal</div>
+          <div class="grid-cols-1-2">
+            <!-- Dekomposisi DuPont -->
+            <div class="card">
+              <div class="chd">
+                <div class="chd-left">
+                  <div class="t">Dekomposisi DuPont</div>
+                  <div class="h">dari mana ROE berasal</div>
+                </div>
+                <div class="chd-scroll-arrows">
+                  <button @click="scrollCard('faDupont', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+                  <button @click="scrollCard('faDupont', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+                </div>
               </div>
-              <div class="chd-scroll-arrows">
-                <button @click="scrollCard('faDupont', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-                <button @click="scrollCard('faDupont', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+              <div class="table-scroll-wrapper">
+                <table class="rsk-stat" id="faDupont"></table>
               </div>
+              <div class="srcline" id="faDupontNote"></div>
             </div>
-            <div class="table-scroll-wrapper">
-              <table class="rsk-stat" id="faDupont"></table>
-            </div>
-            <div class="srcline" id="faDupontNote"></div>
-          </div>
 
-          <!-- Posisi vs Peer Sub-Industri -->
-          <div class="card">
-            <div class="chd">
-              <div class="chd-left">
-                <div class="t">Posisi vs Peer Sub-Industri</div>
-                <div class="h">median seluruh emiten IDX</div>
+            <!-- Posisi vs Peer Sub-Industri -->
+            <div class="card flex flex-col">
+              <div class="chd">
+                <div class="chd-left">
+                  <div class="t">Posisi vs Peer Sub-Industri</div>
+                  <div class="h">median seluruh emiten IDX</div>
+                </div>
+                <div class="chd-scroll-arrows">
+                  <button @click="scrollCard('faPeer', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+                  <button @click="scrollCard('faPeer', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+                </div>
               </div>
-              <div class="chd-scroll-arrows">
-                <button @click="scrollCard('faPeer', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-                <button @click="scrollCard('faPeer', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+              <div class="table-scroll-wrapper">
+                <table class="rsk-stat" id="faPeer"></table>
               </div>
+              <div class="srcline" id="faPeerNote"></div>
             </div>
-            <div class="table-scroll-wrapper">
-              <table class="rsk-stat" id="faPeer"></table>
-            </div>
-            <div class="srcline" id="faPeerNote"></div>
           </div>
-
           <!-- Kualitas Laba & Kesehatan Neraca -->
-          <div class="card">
+          <div class="card" id="fullRow">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">Kualitas Laba &amp; Kesehatan Neraca</div>

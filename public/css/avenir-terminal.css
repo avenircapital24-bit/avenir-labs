@@ -5,6 +5,10 @@ html[data-theme='light'],
 html[data-theme='dark'],
 :root {
   color-scheme: dark;
+  --font-sans: "Segoe UI", sans-serif !important;
+  --font-mono: var(--font-sans) !important;
+  --sans: var(--font-sans) !important;
+  --mono: var(--font-sans) !important;
 
   /* Background & Surface */
   --bg: #0E1714 !important;
@@ -122,10 +126,10 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .sg .it b{font-size:12px;color:var(--text)}
 .sg .it span{color:var(--text-dimmer);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}/* ===== STICKY TABNAV WRAPPER (SQUARE & CLEAN SPACING) ===== */
 /* ===== INSTITUTIONAL SQUARE PANELS (DESK BRIEF STYLE - NO ROUND / SLOP) ===== */
-.card, .panel, .fl-card, .rsk-card, .tvcard, #chWrap, #fbody .card, .tape, .note, .callout, .tw, .tip, .step,
+.panel, .fl-card, .rsk-card, .tvcard, #chWrap, #fbody, .tape, .note, .callout, .tw, .tip, .step,
 .sc, .rsk-bdg, .badge, .sg, .btn, .tog, .tog .sw, .tog .sw:after, select, input, .av-app button,
 .ch-grp, .ft-tabs, .tabs, .toggle-group, .fl-mtabs, .pills, .ft-pills, .own-toggle, .fs-btn, .cr, .cr button, .hb, .flag, .dec,
-.trk, .trk i, .hm-cell, .rsk-stat, .stat-table, .info-tooltip-card, .info-tooltip-guide,
+.trk, .trk i, .rsk-stat, .stat-table, .info-tooltip-card, .info-tooltip-guide,
 .tv-modal-content, .tv-modal-close, .tabnav-wrapper, .tabnav-arrow-btn, .pop, .popover,
 .modal-box, .dialog-box, .hero-search input, .hero-em-wrapper select,
 .ft-head, .ft-val, .ft-yoy, .ft-lbl, .ft-chip, .ft-pill, .badge-sq, .stat-pill, .tag,
@@ -252,7 +256,7 @@ html:has(.terminal-page-wrapper) button[aria-label^="Buka menu akun"] {
 .nav { display: none; }
 
 /* ===== SQUARE PANEL & CARD DESIGN (DESK BRIEF STYLE) ===== */
-.card, .panel, .tvcard, #chWrap, .tape, .step, .note, .callout, .tw, .tb, .finchips .tb, .tg, .fstat, .btn, .tog, select, input, .ch-grp, .ch-grp button, .ft-tabs, .ft-tabs button, .tabs, .tabs button, .toggle-group, .toggle-group button, .own-toggle, .own-toggle button, .fs-btn, .cr button, .tv-modal-content, .sg, .rsk-tab, .finlatest, .iv-in input, .iv-reset, .smi-st, .smi-grid, .smi-m, .tag, .stat-pill, .badge-sq, .tabnav-arrow-btn, .card-arrow-btn, .rsk-toggle, .rsk-toggle button, .presets, .fs-toggle-grp, .hb, .flag, .dec, .btn-terminal-sm, .btn-terminal-link, #fbody .card, #fbody div {
+.panel, .tvcard, #chWrap, .tape, .step, .note, .callout, .tw, .tb, .finchips .tb, .tg, .fstat, .btn, .tog, select, input, .ch-grp, .ch-grp button, .ft-tabs, .ft-tabs button, .tabs, .tabs button, .toggle-group, .toggle-group button, .own-toggle, .own-toggle button, .fs-btn, .cr button, .tv-modal-content, .sg, .rsk-tab, .finlatest, .iv-in input, .iv-reset, .smi-st, .smi-grid, .smi-m, .tag, .stat-pill, .badge-sq, .tabnav-arrow-btn, .card-arrow-btn, .rsk-toggle, .rsk-toggle button, .presets, .fs-toggle-grp, .hb, .flag, .dec, .btn-terminal-sm, .btn-terminal-link div {
   border-radius: 13px !important;
 }
 
@@ -268,10 +272,10 @@ html:has(.terminal-page-wrapper) button[aria-label^="Buka menu akun"] {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   overflow: hidden;
 }
-.chd,.panel-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:nowrap;gap:8px}
+.chd,.panel-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
 .chd-left{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.chd .t{font-family:var(--sans);font-size:18px;font-weight:600;letter-spacing:0;color:var(--text);text-transform:none}
-.chd .h{font-family:var(--mono);font-size:10px;color:var(--text-dimmer)}
+.chd .t{font-family:var(--sans);font-size:15px;font-weight:600;letter-spacing:0;color:var(--text);text-transform:none;flex:1}
+.chd .h{font-family:var(--mono);font-size:10px;color:var(--text-dimmer); width: 100%; order: 3; gap: 0px;}
 .chd-scroll-arrows{display:inline-flex;align-items:center;gap:5px;margin-left:auto;flex-shrink:0}
 .card-arrow-btn{width:26px;height:26px;border-radius:8px !important;background:var(--panel-alt);border:1px solid var(--border);color:var(--text-dim);font-size:15px;font-weight:bold;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all .18s ease;user-select:none}
 .card-arrow-btn:hover{background:var(--green);color:var(--bg);border-color:var(--green)}
@@ -738,7 +742,7 @@ tbody tr:hover td{background:var(--panel-alt)}
 .rsk-hm td,.heatmap td{padding:0;text-align:center;position:relative;border:none;width:auto;height:auto}
 .rsk-hm td.lbl,.heatmap td.year-lbl{font-size:11px;color:var(--text-dim);text-align:left;padding:0 10px 0 4px;
   font-weight:600;white-space:nowrap;background:transparent;border:none}
-.hm-cell{display:flex;align-items:center;justify-content:center;height:34px;margin:2px;border-radius:4px;
+.hm-cell{display:flex;align-items:center;justify-content:center;height:34px;margin:2px;border-radius:0px;
   cursor:default;font-size:10.5px;font-weight:500;transition:transform .1s;border:1px solid rgba(255,255,255,.04)}
 .hm-cell:hover{transform:scale(1.08);z-index:2;position:relative;border-color:rgba(255,255,255,.25)}
 .hm-cell.empty{background:var(--panel-alt);color:var(--text-dimmer);padding:0}
@@ -1664,7 +1668,7 @@ body.fx-lock{overflow:hidden}
 .fl-period-apply-btn:hover{background:#1eb57e;box-shadow:0 4px 16px rgba(34,201,141,.25)}
 
 .chd{position:relative}
-.chd-act{position:absolute;right:0;top:0}
+.chd-act{position:relative}
 .fl-actwrap{margin:14px 0 16px;padding-bottom:14px;border-bottom:1px solid var(--border-soft)}
 .fl-actlbl{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;
   color:var(--text-dim);margin-bottom:10px;letter-spacing:.03em}
@@ -2111,12 +2115,12 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     letter-spacing: .03em !important;
     white-space: nowrap !important;
   }
-  #fbody .card {
+  /* #fbody .card {
     padding: 8px 6px !important;
     margin-top: 3px !important;
     margin-bottom: 8px !important;
     border-radius: 13px !important;
-  }
+  } */
   .stat-table td, .rsk-stat td, .own-table td {
     padding: 4px 5px !important;
     font-size: 8.5px !important;
@@ -2324,7 +2328,7 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
 }
 
 /* Final Universal Square Polish for Mobile & Desktop */
-.card, .panel, .fl-card, .rsk-card, .tvcard, #chWrap, #fbody .card, .tape, .note, .callout, .tw,
+.panel, .fl-card, .rsk-card, .tvcard, #chWrap, .tape, .note, .callout, .tw,
 .sc, .rsk-bdg, .badge, .btn, .tog, select, input, button,
 .ch-grp, .ft-tabs, .tabs, .toggle-group, .fl-mtabs, .pills, .ft-pills, .own-toggle, .fs-btn, .cr button,
 .ft-yoy, .ft-lbl, .stat-pill, .tag, .tv-modal-content, .tabnav-wrapper, .tabnav-arrow-btn {
@@ -2552,7 +2556,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     flex-direction: column !important;
     gap: 2px !important;
     margin: 1px !important;
-    padding: 12px 8px !important;
+    padding: 12px 0px 12px 8px !important;
     background: var(--bg) !important;
     border: none !important;
     border-right: 1px solid var(--border) !important;
@@ -2610,7 +2614,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     margin-left: var(--terminal-nav-w) !important;
     margin-right: 0 !important;
     max-width: none !important;
-    padding: 0 0 60px !important;
+    padding: 0 0 0px !important;
     position: relative;
   }
 
@@ -2634,7 +2638,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   .view.on > .chd {
     grid-column: 1 / -1 !important;
     padding: 20px 12px 4px !important;
-    background: var(--bg) !important;
+    background: transparent !important;
   }
 
   /* Gaya Kartu di dalam Grid */
@@ -2653,31 +2657,33 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     position: sticky;
     top: 0;
     z-index: 2;
-    background: var(--panel) !important;
+    background: transparent !important;
     margin-bottom: 8px;
   }
 
   /* Kartu yang wajib Full-Width */
-  .tvcard, #chWrap, #smiCard, #sankeyCard, #fullRow,
-  .card:has(.qt-scroll), .card:has(.rsk-hm-scroll), .card:has(.skscroll),
-  .card:has(.table-scroll-wrapper), .card:has(.fl-sumwrap), .card:has(#sankeyChartContainer),
+  .tvcard, #chWrap, #smiCard, #sankeyCard, #fullRow, #paWarn, #algWarn, #qlWarn, #pfWarn,
+  .card:has(#sankeyChartContainer),
   .rsk-badges,.srcline {
     grid-column: 1 / -1 !important;
   }
   #fullRow {
-    margin: 26px 0px 8px !important;
+    margin: 0px 0px 0px !important;
+  }
+  .chd #fullRow {
+    margin: 12px 0px 8px !important;
   }
 
   /* Technical & Risk  */
   /* 1. Paksa .srcline dan #badgeStrip mengambil 1 baris penuh */
   .srcline,
-  #badgeStrip {
+  #badgeStrip, #trxBadges, #qlBadges, #flowBadges {
     grid-column: 1 / -1 !important;
     width: 100% !important;
   }
 
   /* 2. Ubah layout badge menjadi 8 kolom sejajar */
-  #badgeStrip {
+  #badgeStrip, #trxBadges, #qlBadges, #flowBadges {
     display: grid !important;
     grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
     gap: 1px !important;
@@ -2688,7 +2694,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   }
 
   /* 3. Reset kotak pembungkus badge agar menyatu */
-  #badgeStrip > div {
+  #badgeStrip > div, #trxBadges > div, #qlBadges > div, #flowBadges > div {
     background: var(--panel) !important;
     border: none !important;
     border-radius: 0 !important;
@@ -2699,8 +2705,8 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   }
 
   /* 4. Sesuaikan ukuran teks label (CAGR, VOL ANN, dll) */
-  #badgeStrip .k, 
-  #badgeStrip .lbl {
+  #badgeStrip .k, #trxBadges .k, #qlBadges .k, #flowBadges .k,
+  #badgeStrip .k, #trxBadges .lbl, #qlBadges .lbl, #flowBadges .lbl {
     font-size: 9.5px !important;
     letter-spacing: .06em !important;
     color: var(--text-dimmer) !important;
@@ -2711,7 +2717,13 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
 
   /* 5. Sesuaikan ukuran angka (9.5%, 45.6%, dll) */
   #badgeStrip .v, 
-  #badgeStrip .val {
+  #badgeStrip .val, 
+  #trxBadges .v, 
+  #trxBadges .val,
+  #qlBadges .v,
+  #qlBadges .val,
+  #flowBadges .v,
+  #flowBadges .val {
     font-size: 15px !important;
     font-weight: 700 !important;
     color: var(--text) !important;
@@ -2748,7 +2760,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   .page, .view.on {
     display: block !important;
   }
-  .card, .panel, .fl-card, .rsk-card {
+  .panel, .fl-card, .rsk-card {
     margin: 0 0 12px !important;
     border: 1px solid var(--border) !important;
     border-radius: 13px !important;
@@ -2852,4 +2864,52 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
   margin-right: 0 !important;
   padding-left: 12px !important;
   padding-right: 12px !important;
+}
+
+/* ==========================================
+   CUSTOM GRID: RASIO 1:2 UNTUK 2 TABEL
+   ========================================== */
+@media (min-width: 860px) {
+  /* Wrapper pembungkus 2 card */
+  .grid-cols-1-2 {
+    grid-column: 1 / -1 !important; /* Memenuhi lebar shell */
+    display: grid !important;
+    grid-template-columns: 1fr 2fr !important; /* Kolom kiri 1 bagian, kanan 2 bagian */
+    gap: 1px !important;
+    background: var(--border) !important;
+    align-items: stretch;
+  }
+
+  /* Paksa kartu tabel di dalam wrapper untuk mengabaikan aturan Full-Width */
+  .grid-cols-1-2 > .card,
+  .grid-cols-1-2 > .panel,
+  .grid-cols-1-2 > .rsk-card {
+    grid-column: auto !important; /* Batalkan paksaan 1 / -1 */
+    width: 100% !important;
+  }
+}
+
+/* Tampilan untuk Mobile (di bawah 860px) */
+@media (max-width: 859px) {
+  .grid-cols-1-2 {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+}
+
+/* ==========================================
+   FULL WIDTH & HEIGHT UNTUK SMART MONEY CARD
+   ========================================== */
+#smiCard {
+  grid-column: 1 / -1 !important; /* Pastikan Full Width di Grid Desktop */
+  width: 100% !important;
+  max-height: none !important;    /* Hapus batasan tinggi (clamp 240px - 372px) */
+  height: auto !important;        /* Biarkan tinggi mengikuti isi konten */
+  overflow: visible !important;   /* Jangan potong konten, biarkan memanjang ke bawah */
+}
+
+/* Opsional: Memastikan grafik di dalamnya juga ikut tinggi */
+#smiCard .rsk-cw.sme-satu {
+  height: 650px !important; /* Sesuaikan angka ini jika grafiknya kurang tinggi */
 }

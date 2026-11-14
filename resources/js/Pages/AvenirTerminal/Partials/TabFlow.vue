@@ -12,16 +12,20 @@ function scrollCard(targetId, direction) {
 
 <template>
   <div class="view" id="v-flow">
-  <div id="flowWarn"></div>
-  <div id="flowBody">
+  <div class="contents" id="flowWarn"></div>
+  <div class="contents" id="flowBody">
 
 
     <!-- <div class="fl-datenav" id="flDateNav"></div> -->
 
     <div class="card qpop" id="smiCard">
-      <div class="chd"><div class="t">Avenir Smart Money</div>
-        <span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="smeLeg" aria-expanded="false" aria-controls="smeLeg">&#9776; lapisan &amp; legenda</button><button type="button" class="vl-info adh-info" data-pop="smiInfo" aria-expanded="false" aria-controls="smiInfo">&#9432; keterangan</button>
-          <span class="chd-act" id="flSmeTF"></span></span>
+      <div class="chd">
+        <div class="t">Avenir Smart Money</div>
+        <span class="adh-alat">
+          <button type="button" class="vl-info adh-info" data-pop="smeLeg" aria-expanded="false" aria-controls="smeLeg">&#9776; lapisan &amp; legenda</button>
+          <button type="button" class="vl-info adh-info" data-pop="smiInfo" aria-expanded="false" aria-controls="smiInfo">&#9432; keterangan</button>
+          <button class="chd-act" id="flSmeTF"></button>
+        </span>
         <div class="adh-pop" id="smiInfo" role="dialog" aria-label="Keterangan Smart Money" hidden></div>
         <div class="adh-pop sme-legpop" id="smeLeg" role="dialog" aria-label="Lapisan dan legenda grafik" hidden>
           <div class="sme-leg-j">Lapisan grafik</div>
