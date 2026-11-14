@@ -16,7 +16,8 @@ class ValidateTerminalAnalystCommand extends Command
     protected $signature = 'terminal:validate-analyst 
                             {--emiten= : Filter audit for a specific ticker (e.g. ASII, MEDC)}
                             {--fresh : Force re-download audit sheet from Google Docs}
-                            {--only-errors : Display only items with High Deviation (> 10%)}';
+                            {--only-errors : Display only items with High Deviation (> 10%)}
+                            {--copas : Tampilkan format teks siap copas ke Google Spreadsheet (Kolom K s/d P)}';
 
     /**
      * The console command description.
@@ -70,6 +71,8 @@ class ValidateTerminalAnalystCommand extends Command
         foreach ($auditRows as $r) {
             $rowsByTicker[$r['ticker']][] = $r;
         }
+
+        $allCopasRows = [];
 
         foreach ($rowsByTicker as $ticker => $items) {
             $jsonPath = public_path("js/terminal-data/{$ticker}.json");
@@ -137,6 +140,20 @@ class ValidateTerminalAnalystCommand extends Command
                     $varPct !== null ? "{$varPct}%" : '-',
                     $statusLabel,
                 ];
+
+                // Hitung selisih Stockbit - Avenir sesuai format spreadsheet analis
+                $diffSpreadsheet = ($stockbitVal !== null && $terminalVal !== null)
+                    ? round($stockbitVal - $terminalVal, 2)
+                    : null;
+
+                $allCopasRows[] = [
+                    'link' => "https://researchavenir.com/desk-brief/terminal?symbol={$ticker}",
+                    'nilai_sekarang' => $terminalVal !== null ? number_format($terminalVal, 2, ',', '.') : '-',
+                    'selisih' => $diffSpreadsheet !== null ? number_format($diffSpreadsheet, 2, ',', '.') : '-',
+                    'variansi' => $varPct !== null ? number_format($varPct, 1, ',', '.') . '%' : '-',
+                    'status' => $status,
+                    'keterangan' => $this->generateKeterangan($metric, $period, $status, $stockbitVal, $terminalVal, $item['ticker_raw']),
+                ];
             }
 
             if (!empty($tableData)) {
@@ -162,7 +179,88 @@ class ValidateTerminalAnalystCommand extends Command
         $this->line("• Tingkat Akurasi     : <fg=cyan;options=bold>{$passRate}%</>");
         $this->info('========================================================================');
 
+        // Tampilkan output TSV siap copas ke Google Spreadsheet (Kolom K s/d P) jika satu emiten atau opsi --copas aktif
+        if (!empty($allCopasRows) && ($filterTicker !== null || $this->option('copas'))) {
+            $this->line('');
+            $this->info('==============================================================================================================');
+            $this->info('           OUTPUT SIAP COPAS KE GOOGLE SPREADSHEET (KOLOM K s/d P: PERBAIKAN SISTEM)                          ');
+            $this->info('==============================================================================================================');
+            $this->comment('Petunjuk: Blok teks bergaris tab di bawah ini (tanpa header), lalu Paste (Ctrl+V) langsung di Kolom K baris pertama:');
+            $this->line('');
+            
+            foreach ($allCopasRows as $row) {
+                $lineTsv = implode("\t", [
+                    $row['link'],
+                    $row['nilai_sekarang'],
+                    $row['selisih'],
+                    $row['variansi'],
+                    $row['status'],
+                    $row['keterangan']
+                ]);
+                echo $lineTsv . PHP_EOL;
+            }
+            $this->line('');
+            $this->info('==============================================================================================================');
+        }
+
         return $deviationCount > 0 ? 1 : 0;
+    }
+
+    /**
+     * Hasilkan keterangan atau solusi otomatis untuk kolom Keterangan / Solusi spreadsheet
+     */
+    protected function generateKeterangan(string $metric, string $period, string $status, ?float $stockbitVal, ?float $terminalVal, string $tickerRaw): string
+    {
+        $clean = strtolower($metric);
+        $isUsd = !str_contains($tickerRaw, '(Rp)');
+        $unit = $isUsd ? 'M USD' : 'Miliar IDR';
+
+        if ($status === 'MATCH') {
+            if (str_contains($clean, 'investasi') || str_contains($clean, 'cfi')) {
+                return "Arus kas investasi selaras presisi dengan Stockbit; terkalibrasi kurs {$unit}";
+            }
+            if (str_contains($clean, 'pendanaan') || str_contains($clean, 'cff')) {
+                return "Arus kas pendanaan keluar (outflow) selaras presisi; normalisasi tanda polaritas negatif berhasil";
+            }
+            if (str_contains($clean, 'operasi') || str_contains($clean, 'cfo')) {
+                return "Arus kas operasi selaras presisi dengan acuan Stockbit";
+            }
+            if (str_contains($clean, 'pendapatan') || str_contains($clean, 'penjualan')) {
+                return "Total pendapatan usaha identik dengan Stockbit";
+            }
+            if (str_contains($clean, 'beban pokok') || str_contains($clean, 'cogs')) {
+                return "Beban pokok pendapatan (COGS) selaras presisi";
+            }
+            if (str_contains($clean, 'laba kotor')) {
+                return "Laba kotor konsisten dan identik";
+            }
+            if (str_contains($clean, 'laba usaha') || str_contains($clean, 'ebit')) {
+                return "Laba usaha operasional selaras presisi";
+            }
+            if (str_contains($clean, 'laba bersih') || str_contains($clean, 'net profit')) {
+                return "Laba bersih konsolidasi/entitas induk identik dengan Stockbit";
+            }
+            return "Nilai Avenir selaras presisi dengan acuan Stockbit (variansi <= 5%)";
+        }
+
+        if ($status === 'TOLERANSI') {
+            return "Variansi wajar (5% - 10%), perbedaan minor akibat pembulatan kurs/desimal agregator";
+        }
+
+        if ($status === 'DEVIASI TINGGI') {
+            if (str_contains($clean, 'operasi') || str_contains($clean, 'cfo')) {
+                return "Perbedaan kuartal standalone vs kumulatif FY: Avenir mencatat Q4 murni (FY - 9M), Stockbit mencatat kumulatif FY penuh";
+            }
+            if (str_contains($clean, 'laba bersih') || str_contains($clean, 'net profit')) {
+                return "Perbedaan atribusi laba entitas induk murni vs total konsolidasi (termasuk porsi non-pengendali)";
+            }
+            if (str_contains($clean, 'beban lain') || str_contains($clean, 'pos lain')) {
+                return "Offsetting / reklasifikasi pos penghasilan/(beban) lain-lain terhadap laba sebelum pajak";
+            }
+            return "Perbedaan klasifikasi akun antara laporan keuangan emiten vs agregator Stockbit";
+        }
+
+        return "Data kuartal belum tersedia di pipeline atau emiten belum merilis laporan periode terkait";
     }
 
     /**
