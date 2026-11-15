@@ -33,6 +33,11 @@ class PatchFinancialAnomaliesCommand extends Command
         'ESSA_2023_Q4' => 5393000000000.00,  // Rp 5,39 Triliun Full IDR
         'PANI_2023_Q4' => 2123900000000.00,  // Rp 2,12 Triliun Full IDR
         'RALS_2024_Q1' => 873867000000.00,   // Rp 873,8 Miliar Full IDR
+        'ADRO_2023_Q4' => 100474643300000.00, // USD 6,51 Miliar (~Rp 100,47 Triliun)
+        'ITMG_2023_Q4' => 36582168000000.00,  // USD 2,37 Miliar (~Rp 36,58 Triliun)
+        'ADMR_2023_Q4' => 16741174776000.00,  // USD 1,08 Miliar (~Rp 16,74 Triliun)
+        'HEXA_2023_Q3' => 9434592000000.00,   // USD 612 Juta (~Rp 9,43 Triliun)
+        'GGRP_2023_Q4' => 10820000000000.00,  // Rp 10,82 Triliun Full IDR
     ];
 
     /**
