@@ -147,3 +147,4 @@ class PatchFinancialAnomaliesCommand extends Command
         return 0;
     }
 }
+
