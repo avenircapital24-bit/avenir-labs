@@ -14934,62 +14934,62 @@ function drawSankey(code) {
 
   const hasSeg = revSegments.length > 1;
 
-  // --- Dimension & Scaling ---
+  // --- Dynamic Container Dimension & Scaling ---
+  const scContainer = document.getElementById('sankeyChartContainer');
+  const measuredW = (scContainer ? scContainer.clientWidth : 0) || (container ? container.clientWidth : 0) || 1200;
+  // Lebar diagram dinamis mengisi kontainer secara proporsional (min 960px)
+  const totalW = Math.max(960, Math.floor(measuredW));
+
   const maxVal = Math.max(rev, Math.abs(gp), Math.abs(op), Math.abs(ebt), Math.abs(ni), 1);
-  const structuralCount = [
-    sellEx > 0, gaEx > 0,
-    (opexRem > 0 && sellEx === 0 && gaEx === 0),
-    finAdj > 0, tax > 0
-  ].filter(Boolean).length;
-  const hRevBase = 76;
+  const hRevBase = 72;
   const hScale = hRevBase / maxVal;
 
   const hRev  = Math.max(16, rev * hScale);
-  const hCogs = Math.max(6, cogs * hScale);
+  const hCogs = Math.max(8, cogs * hScale);
   const hGp   = Math.max(10, Math.abs(gp) * hScale);
   const hOp   = Math.max(10, Math.abs(op) * hScale);
   const hEbt  = Math.max(10, Math.abs(ebt) * hScale);
   const hNi   = Math.max(10, Math.abs(ni) * hScale);
 
   const nodeW = 16;
-  const cardW = 118;
-  const cardH = 32;
+  const cardW = 114;
+  const cardH = 30;
 
-  // Column X Positions
-  let xSeg, xRev, xGp, xOp, xEbt, xNi, totalW;
+  // Column X Positions (Dynamic & Proportional)
+  let xSeg, xRev, xGp, xOp, xEbt, xNi;
+  const leftMargin = hasSeg ? 260 : 130;
+  const rightMargin = 145;
+  const availableW = totalW - leftMargin - rightMargin;
+  const gap = Math.max(180, Math.floor(availableW / 4));
+
   if (hasSeg) {
     xSeg = 20;
-    xRev = 260;
-    const gap = 175;
-    xGp  = xRev + nodeW + gap;
-    xOp  = xGp + nodeW + gap;
-    xEbt = xOp + nodeW + gap;
-    xNi  = xEbt + nodeW + gap;
-    totalW = xNi + nodeW + 155;
-  } else {
-    xRev = 138;
-    const gap = 180;
-    xGp  = xRev + nodeW + gap;
-    xOp  = xGp + nodeW + gap;
-    xEbt = xOp + nodeW + gap;
-    xNi  = xEbt + nodeW + gap;
-    totalW = xNi + nodeW + 155;
   }
+  xRev = leftMargin;
+  xGp  = xRev + gap;
+  xOp  = xGp + gap;
+  xEbt = xOp + gap;
+  xNi  = xEbt + gap;
 
-  // Y Positions (Aligned smooth horizontal baseline, compact ~220-250px)
+  // Midpoints for expense endpoints (berhenti di tengah gap agar tidak menabrak pilar berikutnya)
+  const xOpexEnd = Math.floor((xGp + nodeW + xOp) / 2) - 15;
+  const xFinEnd  = Math.floor((xOp + nodeW + xEbt) / 2) - 15;
+  const xTaxEnd  = Math.floor((xEbt + nodeW + xNi) / 2) - 15;
+
+  // Y Positions (Aligned smooth horizontal baseline, compact)
   let yRev = 55;
   let yCogs = 20;
-  let yGp = yCogs + hCogs + 16;
+  let yGp = yCogs + hCogs + 22;
   
   const opexSum = sellEx + gaEx + (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
   const hOpexTotal = Math.max(0, opexSum * hScale);
-  let yOp = yGp + hOpexTotal * 0.35;
+  let yOp = yGp + Math.max(6, hOpexTotal * 0.25);
   
   const hFinEx = Math.max(0, (finAdj > 0 ? finAdj : 0) * hScale);
-  let yEbt = yOp + hFinEx * 0.3;
+  let yEbt = yOp + Math.max(4, hFinEx * 0.25);
   
   const hTax = Math.max(0, tax * hScale);
-  let yNi = yEbt + hTax * 0.3;
+  let yNi = yEbt + Math.max(4, hTax * 0.25);
 
   // Check for Other Operating Income
   const calcOpExpected = gp - sellEx - gaEx - (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
@@ -15001,23 +15001,22 @@ function drawSankey(code) {
   const finInc = ebt > calcEbtExpected + 1 ? (ebt - calcEbtExpected) : 0;
   const hFinInc = Math.max(4, finInc * hScale);
 
-  // Side destinations for expenses peeling upwards
-  let yOpexDst = Math.max(18, yGp - hOpexTotal - 28);
-  const yFinDst = Math.max(18, yOp - hFinEx - 28);
-  const yTaxDst = Math.max(18, yEbt - hTax - 28);
+  // Side destinations for expenses peeling upwards into the upper gap
+  let yOpexDst = 18;
+  const yFinDst = 18;
+  const yTaxDst = 18;
 
-  const contentTop = 8;
-  const contentBottom = Math.max(
-    yRev + hRev + 25,
-    yGp + hGp + 25,
-    yOp + hOp + 25,
-    yEbt + hEbt + 25,
-    yNi + hNi + 25,
-    (otherOpInc > 0 ? yOp + hOp + 35 + 28 : 0),
-    (finInc > 0 ? yEbt + hEbt + 35 + 28 : 0)
+  const maxBottom = Math.max(
+    yRev + hRev + (hasSeg ? cardH + 16 : 10),
+    yGp + hGp + cardH + 16,
+    yOp + hOp + cardH + 16,
+    yEbt + hEbt + cardH + 16,
+    yNi + hNi + 10,
+    (otherOpInc > 0 ? yOp + hOp + 58 : 0),
+    (finInc > 0 ? yEbt + hEbt + 58 : 0)
   );
 
-  const contentHeight = Math.max(220, Math.ceil(contentBottom - contentTop));
+  const contentHeight = Math.max(230, Math.ceil(maxBottom + 16));
 
   // Helper function to draw curved Sankey paths (Bezier links)
   const drawLink = (x0, y0, x1, y1, h0, h1, isRed, title, valOverride = null) => {
@@ -15040,18 +15039,26 @@ function drawSankey(code) {
   const drawNodeBlock = (x, y, h, title, val, isRed, cardPos = 'center') => {
     const darkCol = isRed ? '#be123c' : '#047857';
     const lightCol = isRed ? '#f43f5e' : '#10b981';
-    const mh = Math.max(8, h);
+    const mh = Math.max(10, h);
     const cy = y + mh / 2;
 
-    let cardX;
+    let cardX, cardY;
     if (cardPos === 'left') {
-      cardX = x - cardW - 10;
+      cardX = x - cardW - 8;
+      cardY = cy - (cardH / 2);
     } else if (cardPos === 'right') {
-      cardX = x + nodeW + 10;
+      cardX = x + nodeW + 8;
+      cardY = cy - (cardH / 2);
+    } else if (cardPos === 'top') {
+      cardX = x + (nodeW - cardW) / 2;
+      cardY = y - cardH - 6;
+    } else if (cardPos === 'bottom') {
+      cardX = x + (nodeW - cardW) / 2;
+      cardY = y + mh + 6;
     } else {
       cardX = x + (nodeW - cardW) / 2;
+      cardY = cy - (cardH / 2);
     }
-    const cardY = cy - (cardH / 2);
     const bgCol = 'rgba(11, 19, 15, 0.94)';
     const borderCol = isRed ? 'rgba(244, 63, 94, 0.55)' : 'rgba(16, 185, 129, 0.55)';
     const textCol = isRed ? '#fca5a5' : '#6ee7b7';
@@ -15059,31 +15066,31 @@ function drawSankey(code) {
     let bar = `<rect x="${x}" y="${y}" width="${nodeW}" height="${mh}" rx="3" fill="${darkCol}" stroke="${lightCol}" stroke-width="1.2" opacity="1"/>`;
     let badge = `<g transform="translate(${cardX}, ${cardY})">` +
            `<rect width="${cardW}" height="${cardH}" rx="5" fill="${bgCol}" stroke="${borderCol}" stroke-width="1.2" style="backdrop-filter:blur(4px);filter:drop-shadow(0 2px 5px rgba(0,0,0,0.65))"/>` +
-           `<text x="${cardW/2}" y="13" fill="#9ca3af" font-size="${fszTitle}" font-weight="600" text-anchor="middle">${title}</text>` +
-           `<text x="${cardW/2}" y="26" fill="${textCol}" font-size="${fszVal}" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
+           `<text x="${cardW/2}" y="12" fill="#9ca3af" font-size="${fszTitle}" font-weight="600" text-anchor="middle">${title}</text>` +
+           `<text x="${cardW/2}" y="24" fill="${textCol}" font-size="${fszVal}" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
            `</g>`;
 
     return bar + badge;
   };
 
   const drawExpenseBadge = (x, y, title, val) => {
-    const w = 140;
+    const w = 132;
     const h = 24;
-    const bx = x + 8;
+    const bx = x;
     const by = y - h / 2;
     return `<g transform="translate(${bx}, ${by})">` +
-           `<rect width="${w}" height="${h}" rx="4" fill="rgba(244, 63, 94, 0.14)" stroke="rgba(244, 63, 94, 0.5)" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
+           `<rect width="${w}" height="${h}" rx="4" fill="rgba(244, 63, 94, 0.16)" stroke="rgba(244, 63, 94, 0.55)" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
            `<text x="8" y="16" fill="#fca5a5" font-size="9" font-weight="600">${title}: <tspan fill="#ffffff" font-weight="700">${_fmtM(val)}</tspan></text>` +
            `</g>`;
   };
 
   const drawIncomeBadge = (x, y, title, val) => {
-    const w = 145;
+    const w = 136;
     const h = 24;
     const bx = x - w - 8;
     const by = y - h / 2;
     return `<g transform="translate(${bx}, ${by})">` +
-           `<rect width="${w}" height="${h}" rx="4" fill="rgba(16, 185, 129, 0.14)" stroke="rgba(16, 185, 129, 0.5)" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
+           `<rect width="${w}" height="${h}" rx="4" fill="rgba(16, 185, 129, 0.16)" stroke="rgba(16, 185, 129, 0.55)" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
            `<text x="8" y="16" fill="#34d399" font-size="9" font-weight="600">${title}: <tspan fill="#ffffff" font-weight="700">${_fmtM(val)}</tspan></text>` +
            `</g>`;
   };
@@ -15131,7 +15138,7 @@ function drawSankey(code) {
   let svg = `<svg width="100%" height="auto" data-base-w="${totalW}" ` +
     `viewBox="0 0 ${totalW} ${contentHeight}" ` +
     `preserveAspectRatio="xMidYMid meet" ` +
-    `style="width:100%; height:auto; max-height:360px; font-family:'system-ui',system-ui; background:transparent; display:block; margin:auto;">` +
+    `style="width:100%; height:auto; max-height:400px; font-family:'system-ui',system-ui; background:transparent; display:block; margin:auto;">` +
     `<defs>
       <linearGradient id="snkGrnGrad" x1="0%" y1="0%" x2="100%" y2="0%">
         <stop offset="0%" stop-color="#10b981" stop-opacity="0.85"/>
@@ -15168,35 +15175,35 @@ function drawSankey(code) {
   // 2. Draw Revenue Node & Outgoing Links to COGS & Laba/Rugi Bruto
   svg += drawLink(xRev + nodeW, yRev, xGp, yCogs, hCogs, hCogs, true, 'COGS / Beban Pokok', cogs);
   svg += drawLink(xRev + nodeW, yRev + hCogs, xGp, yGp, hGp, hGp, isGpNeg, gpLabel, gp);
-  svg += drawNodeBlock(xRev, yRev, hRev, 'Revenue', rev, false, hasSeg ? 'center' : 'left');
+  svg += drawNodeBlock(xRev, yRev, hRev, 'Revenue', rev, false, hasSeg ? 'bottom' : 'left');
 
   // 3. Draw COGS & Laba/Rugi Bruto Nodes & Expenses / Other Operating Income
   if (cogs > 0) {
     svg += drawNodeBlock(xGp, yCogs, hCogs, 'COGS', cogs, true, 'center');
   }
 
-  svg += drawNodeBlock(xGp, yGp, hGp, gpLabel, gp, isGpNeg, 'center');
+  svg += drawNodeBlock(xGp, yGp, hGp, gpLabel, gp, isGpNeg, 'bottom');
   
   let yGpSrc = yGp;
   
   if (sellEx > 0) {
     const hSell = Math.max(4, sellEx * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hSell, hSell, true, 'Beban Sales / SGA', sellEx);
-    svg += drawExpenseBadge(xOp, yOpexDst + Math.max(4, hSell)/2, 'Beban Sales / SGA', sellEx);
+    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hSell, hSell, true, 'Beban Sales / SGA', sellEx);
+    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hSell)/2, 'Beban Sales / SGA', sellEx);
     yGpSrc += hSell;
-    yOpexDst += hSell + 18;
+    yOpexDst += 32;
   }
   if (gaEx > 0) {
     const hGa = Math.max(4, gaEx * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hGa, hGa, true, 'Beban G&A', gaEx);
-    svg += drawExpenseBadge(xOp, yOpexDst + Math.max(4, hGa)/2, 'Beban G&A', gaEx);
+    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hGa, hGa, true, 'Beban G&A', gaEx);
+    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hGa)/2, 'Beban G&A', gaEx);
     yGpSrc += hGa;
-    yOpexDst += hGa + 18;
+    yOpexDst += 32;
   }
   if (opexRem > 0 && sellEx === 0 && gaEx === 0) {
     const hOpexR = Math.max(4, opexRem * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hOpexR, hOpexR, true, 'Beban Operasional', opexRem);
-    svg += drawExpenseBadge(xOp, yOpexDst + Math.max(4, hOpexR)/2, 'Beban Operasional', opexRem);
+    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hOpexR, hOpexR, true, 'Beban Operasional', opexRem);
+    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hOpexR)/2, 'Beban Operasional', opexRem);
     yGpSrc += hOpexR;
   }
 
@@ -15208,7 +15215,7 @@ function drawSankey(code) {
     
     // Aliran dari Pendapatan Operasi Lain masuk persis menyambung di bawah aliran sisa Laba Bruto
     const yOtherOpDst = yOp + hGpToOp;
-    const yOtherOpSrc = yOp + hOp + 30;
+    const yOtherOpSrc = yOp + hOp + 28;
     const xOtherOpSrc = xOp - 40;
     svg += drawIncomeBadge(xOtherOpSrc, yOtherOpSrc, 'Pendapatan Non-Op', otherOpInc);
     svg += drawLink(xOtherOpSrc, yOtherOpSrc, xOp, yOtherOpDst, hOtherOp, hOtherOp, false, 'Pendapatan Operasi Lain', otherOpInc);
@@ -15217,13 +15224,13 @@ function drawSankey(code) {
   }
 
   // 4. Draw Laba/Rugi Usaha Node & Financial Expenses / Finance Income
-  svg += drawNodeBlock(xOp, yOp, hOp, opLabel, op, isOpNeg, 'center');
+  svg += drawNodeBlock(xOp, yOp, hOp, opLabel, op, isOpNeg, 'bottom');
   let yOpSrc = yOp;
   
   if (finAdj > 0) {
     const hFin = Math.max(4, finAdj * hScale);
-    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yFinDst, hFin, hFin, true, 'Beban Keuangan', finAdj);
-    svg += drawExpenseBadge(xEbt, yFinDst + hFin / 2, 'Beban Keuangan', finAdj);
+    svg += drawLink(xOp + nodeW, yOpSrc, xFinEnd, yFinDst, hFin, hFin, true, 'Beban Keuangan', finAdj);
+    svg += drawExpenseBadge(xFinEnd, yFinDst + hFin / 2, 'Beban Keuangan', finAdj);
     yOpSrc += hFin;
   }
 
@@ -15246,13 +15253,13 @@ function drawSankey(code) {
   }
 
   // 5. Draw Laba/Rugi Sebelum Pajak Node & Tax Output
-  svg += drawNodeBlock(xEbt, yEbt, hEbt, ebtLabel, ebt, isEbtNeg, 'center');
+  svg += drawNodeBlock(xEbt, yEbt, hEbt, ebtLabel, ebt, isEbtNeg, 'bottom');
   let yEbtSrc = yEbt;
 
   if (tax > 0) {
     const hTax = Math.max(4, tax * hScale);
-    svg += drawLink(xEbt + nodeW, yEbtSrc, xNi, yTaxDst, hTax, hTax, true, 'Pajak Penghasilan', tax);
-    svg += drawExpenseBadge(xNi, yTaxDst + hTax / 2, 'Pajak Penghasilan', tax);
+    svg += drawLink(xEbt + nodeW, yEbtSrc, xTaxEnd, yTaxDst, hTax, hTax, true, 'Pajak Penghasilan', tax);
+    svg += drawExpenseBadge(xTaxEnd, yTaxDst + hTax / 2, 'Pajak Penghasilan', tax);
     yEbtSrc += hTax;
   }
 
@@ -15301,6 +15308,8 @@ function applySankeyZoom(lvl) {
   }
 }
 
+let snkResizeObs = null;
+
 function wireSankeyZoom() {
   const btnIn = document.getElementById('snkZoomIn');
   if (btnIn && !btnIn.dataset.wired) {
@@ -15319,6 +15328,24 @@ function wireSankeyZoom() {
       applySankeyZoom(1.0);
       document.getElementById('sankeyChartContainer')?.scrollTo({ left: 0, behavior: 'smooth' });
     });
+  }
+
+  // Automatic Dynamic Resize Observer
+  const scContainer = document.getElementById('sankeyChartContainer');
+  if (scContainer && !snkResizeObs && typeof ResizeObserver !== 'undefined') {
+    let lastW = scContainer.clientWidth;
+    snkResizeObs = new ResizeObserver(entries => {
+      for (let entry of entries) {
+        const curW = Math.floor(entry.contentRect.width);
+        if (Math.abs(curW - lastW) >= 30) {
+          lastW = curW;
+          if (typeof drawSankey === 'function' && typeof active !== 'undefined' && active) {
+            drawSankey(active);
+          }
+        }
+      }
+    });
+    snkResizeObs.observe(scContainer);
   }
 }
 
