@@ -313,6 +313,7 @@ const navigationGroups = computed(() => {
 
   <!-- PERSISTENT SIDEBAR FOR DESKTOP & DRAWER FOR MOBILE -->
   <aside 
+    data-app-sidebar
     :class="[
       isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
       isSidebarCollapsed ? 'lg:w-20' : 'lg:w-72',

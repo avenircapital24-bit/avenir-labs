@@ -12,16 +12,20 @@ function scrollCard(targetId, direction) {
 
 <template>
   <div class="view" id="v-flow">
-  <div id="flowWarn"></div>
-  <div id="flowBody">
+  <div class="contents" id="flowWarn"></div>
+  <div class="contents" id="flowBody">
 
 
     <!-- <div class="fl-datenav" id="flDateNav"></div> -->
 
     <div class="card qpop" id="smiCard">
-      <div class="chd"><div class="t">Avenir Smart Money</div>
-        <span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="smeLeg" aria-expanded="false" aria-controls="smeLeg">&#9776; lapisan &amp; legenda</button><button type="button" class="vl-info adh-info" data-pop="smiInfo" aria-expanded="false" aria-controls="smiInfo">&#9432; keterangan</button>
-          <span class="chd-act" id="flSmeTF"></span></span>
+      <div class="chd">
+        <div class="t">Avenir Smart Money</div>
+        <span class="adh-alat">
+          <button type="button" class="vl-info adh-info" data-pop="smeLeg" aria-expanded="false" aria-controls="smeLeg">&#9776; lapisan &amp; legenda</button>
+          <button type="button" class="vl-info adh-info" data-pop="smiInfo" aria-expanded="false" aria-controls="smiInfo">&#9432; keterangan</button>
+          <button class="chd-act" id="flSmeTF"></button>
+        </span>
         <div class="adh-pop" id="smiInfo" role="dialog" aria-label="Keterangan Smart Money" hidden></div>
         <div class="adh-pop sme-legpop" id="smeLeg" role="dialog" aria-label="Lapisan dan legenda grafik" hidden>
           <div class="sme-leg-j">Lapisan grafik</div>
@@ -67,15 +71,17 @@ function scrollCard(targetId, direction) {
       <div class="chd"><div class="t">Intensitas Broker</div>
         <span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="intInfo" aria-expanded="false" aria-controls="intInfo">&#9432; keterangan</button><span class="chd-act" id="flIntTF"></span></span>
         <div class="adh-pop" id="intInfo" role="dialog" aria-label="Keterangan intensitas broker" hidden></div></div>
-      <dl class="adh-kotak smk5" id="intKotak"></dl>
-      <div class="smi-cap">Peta intensitas <span>(sumbu x: porsi partisipasi, sumbu y: porsi beli, besar gelembung: ukuran tiket)</span></div>
-      <div class="rsk-cw h300 int"><canvas id="intPeta"></canvas></div>
-      <div class="smi-twrap"><table class="smi-t" id="intTab"></table></div>
+        <div class="chd">     
+          <dl class="adh-kotak smk5" id="intKotak"></dl>
+        </div>
+        <div class="smi-cap">Peta intensitas <span>(sumbu x: porsi partisipasi, sumbu y: porsi beli, besar gelembung: ukuran tiket)</span></div>
+        <div class="rsk-cw h300 int"><canvas id="intPeta"></canvas></div>
+        <div class="smi-twrap"><table class="smi-t" id="intTab"></table></div>
     </div>
 
     <div class="rsk-badges" id="flowBadges"></div>
 
-    <div class="card">
+    <div class="card card-span-2">
       <div class="chd">
           <div class="chd-left">
             <div class="t">Broker Summary</div>
@@ -146,7 +152,7 @@ function scrollCard(targetId, direction) {
 
 
 
-    <div class="card">
+    <div class="card card-span-2">
       <div class="chd">
           <div class="chd-left">
             <div class="t">Posisi &amp; P/L Broker</div>
@@ -170,25 +176,33 @@ function scrollCard(targetId, direction) {
       <div class="fl-sumwrap table-scroll-wrapper"><table class="rsk-stat fl-sum fl-pl1" id="flPL"></table></div>
     </div>
 
-    <div class="!grid grid-cols-1 lg:grid-cols-10 gap-4">
+    <div class="contents">
       
-      <div class="card lg:col-span-6"><div class="chd"><div class="t">Asing vs Domestik · Kumulatif</div><div class="h">akumulasi net sepanjang periode</div></div><div class="rsk-cw h260"><canvas id="flOriginChart"></canvas></div></div>
-      <div class="card lg:col-span-4"><div class="chd"><div class="t">Net per Golongan Broker</div><div class="h">institusi · ritel · campuran</div></div><div class="rsk-cw h260"><canvas id="flCohortChart"></canvas></div></div>
+      <div class="card"><div class="chd"><div class="t">Asing vs Domestik · Kumulatif</div><div class="h">akumulasi net sepanjang periode</div></div><div class="rsk-cw h260"><canvas id="flOriginChart"></canvas></div></div>
+      <div class="card"><div class="chd"><div class="t">Net per Golongan Broker</div><div class="h">institusi · ritel · campuran</div></div><div class="rsk-cw h260"><canvas id="flCohortChart"></canvas></div></div>
       
-      <div class="card lg:col-span-10">
+      <div class="card">
         <div class="chd"><div class="t">Net Flow vs Harga</div><div class="h">batang = net broker asing · garis = harga penutupan</div></div>
         <div class="rsk-cw h300"><canvas id="flNetPriceChart"></canvas></div>
       </div>
 
-      <div class="card lg:col-span-6"><div class="chd"><div class="t">Rotasi Broker</div><div class="h">berbalik arah antar paruh periode</div></div><table class="rsk-stat" id="flRotasi"></table></div>
-      <div class="card lg:col-span-4"><div class="chd"><div class="t">Mikrostruktur Aliran</div><div class="h">konsentrasi · momentum · lead-lag</div></div><table class="rsk-stat" id="flMicro"></table></div>
+      <div class="card"><div class="chd"><div class="t">Rotasi Broker</div><div class="h">berbalik arah antar paruh periode</div></div><table class="rsk-stat" id="flRotasi"></table></div>
+      <div class="card"><div class="chd"><div class="t">Mikrostruktur Aliran</div><div class="h">konsentrasi · momentum · lead-lag</div></div><table class="rsk-stat" id="flMicro"></table></div>
       
-      <div class="card lg:col-span-10" id="flowAnalysisCard">
+      <div class="card" id="flowAnalysisCard">
         <div class="chd"><div class="t">Analisis</div><div class="h">dibaca otomatis dari data broker dan aliran dana asing</div></div>
         <div id="flowAnalysis"></div>
       </div>
     </div>
-
   </div>
 </div>
 </template>
+
+<style scope>
+.adh-kotak.smk5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) !important;gap:1px;background:var(--border,#23322d);
+  border:1px solid var(--border,#23322d);border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
+.adh-kotak div{background:var(--panel-alt,#09100e);padding:3px 4px;margin:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
+.adh-kotak dt{font-family:var(--font-sans,system-ui);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer,#7a808c);margin:0 0 3px;justify-content: center;}
+.adh-kotak ddd{font-family:var(--font-sans,system-ui);font-size:14px;font-weight:600;color:var(--text,#e7efe9);margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+</style>
