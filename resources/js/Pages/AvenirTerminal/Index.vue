@@ -293,7 +293,7 @@ function initTerminalApp(loadScriptFn) {
     />
 
     <div class="terminal-page-wrapper" :class="{ 'is-ready': !isTerminalLoading }">
-      <div id="app" class="av-app shell">
+      <div class="av-app shell">
         <!-- Incomplete Data Warning Banner if dataset didn't fully finish -->
         <div v-if="dataWarning" class="p-3 mb-4 bg-amber-500/10 border border-amber-500/30 rounded-none flex items-center justify-between text-xs text-amber-300 shadow-lg">
           <div class="flex items-center gap-2">
