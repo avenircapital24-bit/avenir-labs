@@ -46,16 +46,23 @@ const formMonthly = useForm({
     file_monthly_1pct: null,
 });
 
+// IDX PDF Disclosures Upload Form
+const formPdf = useForm({
+    files_idx_pdf: [],
+});
+
 const isDraggingDaily = ref(false);
 const isDraggingType = ref(false);
 const isDraggingClass = ref(false);
 const isDragging1Pct = ref(false);
+const isDraggingPdf = ref(false);
 
 const handleDrop = (e, field, target = 'daily') => {
     isDraggingDaily.value = false;
     isDraggingType.value = false;
     isDraggingClass.value = false;
     isDragging1Pct.value = false;
+    isDraggingPdf.value = false;
     
     if (e.dataTransfer.files && e.dataTransfer.files.length) {
         if (target === 'daily') {
@@ -72,6 +79,9 @@ const handleDrop = (e, field, target = 'daily') => {
             } else {
                 formDaily.files_daily_5pct = combined;
             }
+        } else if (target === 'pdf') {
+            const added = Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+            formPdf.files_idx_pdf = [...formPdf.files_idx_pdf, ...added];
         } else {
             formMonthly[field] = e.dataTransfer.files[0];
         }
@@ -94,6 +104,9 @@ const handleFileSelect = (e, field, target = 'daily') => {
             } else {
                 formDaily.files_daily_5pct = combined;
             }
+        } else if (target === 'pdf') {
+            const added = Array.from(e.target.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+            formPdf.files_idx_pdf = [...formPdf.files_idx_pdf, ...added];
         } else {
             formMonthly[field] = e.target.files[0];
         }
@@ -102,6 +115,10 @@ const handleFileSelect = (e, field, target = 'daily') => {
 
 const removeDailyFile = (index) => {
     formDaily.files_daily_5pct.splice(index, 1);
+};
+
+const removePdfFile = (index) => {
+    formPdf.files_idx_pdf.splice(index, 1);
 };
 
 const submitDaily = () => {
@@ -176,6 +193,46 @@ const submitMonthly = () => {
                 icon: 'error',
                 title: 'Upload Gagal!',
                 text: errors.message || 'Gagal mengunggah file Bulanan KSEI.',
+                background: '#121614',
+                color: '#fff',
+                confirmButtonColor: '#dc2626'
+            });
+        }
+    });
+};
+
+const submitIdxPdf = () => {
+    if (!formPdf.files_idx_pdf || formPdf.files_idx_pdf.length === 0) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Berkas Kosong',
+            text: 'Silakan pilih minimal 1 file PDF Laporan Keterbukaan Informasi IDX.',
+            background: '#121614',
+            color: '#fff',
+            confirmButtonColor: '#dc2626'
+        });
+        return;
+    }
+    formPdf.post(route('admin.desk-brief.ownership.upload'), {
+        preserveScroll: true,
+        onSuccess: (page) => {
+            if (page.props.flash && page.props.flash.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil Diekstrak!',
+                    text: page.props.flash.success,
+                    background: '#121614',
+                    color: '#fff',
+                    confirmButtonColor: '#10b981'
+                });
+            }
+            formPdf.reset('files_idx_pdf');
+        },
+        onError: (errors) => {
+            Swal.fire({
+                icon: 'error',
+                title: 'Upload Gagal!',
+                text: errors.message || 'Gagal memproses berkas PDF IDX.',
                 background: '#121614',
                 color: '#fff',
                 confirmButtonColor: '#dc2626'
@@ -561,6 +618,62 @@ const loadBumiExample = () => {
                                 <Upload v-if="!formMonthly.processing" class="w-4 h-4" />
                                 <span v-else class="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin"></span>
                                 {{ formMonthly.processing ? 'Memproses Data Bulanan...' : 'Upload & Proses Data Bulanan KSEI' }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- IDX PDF Disclosures Upload Card Form -->
+                <form @submit.prevent="submitIdxPdf">
+                    <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 p-6 shadow-md mb-6">
+                        <h3 class="text-base font-bold text-white mb-1 flex items-center gap-2">
+                            <FileText class="w-5 h-5 text-amber-400" />
+                            Laporan Keterbukaan Informasi IDX (PDF)
+                        </h3>
+                        <p class="text-xs text-gray-400 mb-4">
+                            Unggah berkas PDF resmi keterbukaan informasi kepemilikan saham dari IDX (standar POJK 4/2024 dari direksi, komisaris, atau pengendali). Sistem akan mengekstrak otomatis nama pelapor, emiten, aksi beli/jual, harga, volume, serta menautkan dokumen PDF aslinya.
+                        </p>
+
+                        <!-- Drag & Drop Zone -->
+                        <label for="pdfUploadInput"
+                             class="border-2 border-dashed rounded-xl p-8 text-center transition-colors block cursor-pointer"
+                             :class="isDraggingPdf ? 'border-amber-500 bg-amber-950/20' : 'border-gray-800 hover:border-gray-700 bg-[#141414]'"
+                             @dragover.prevent="isDraggingPdf = true"
+                             @dragleave.prevent="isDraggingPdf = false"
+                             @drop.prevent="handleDrop($event, 'files_idx_pdf', 'pdf')">
+                            <input type="file" id="pdfUploadInput" multiple accept=".pdf" class="hidden" @change="handleFileSelect($event, 'files_idx_pdf', 'pdf')" />
+                            <div class="flex flex-col items-center justify-center pointer-events-none">
+                                <FileText class="w-8 h-8 text-gray-500 mb-2" />
+                                <p class="text-sm font-semibold text-gray-300">
+                                    Klik untuk pilih berkas atau tarik &amp; lepas file PDF ke sini
+                                </p>
+                                <p class="text-xs text-gray-500 mt-1">Mendukung banyak file PDF sekaligus (Format resmi .pdf dari IDX)</p>
+                            </div>
+                        </label>
+
+                        <!-- Selected PDF Files List -->
+                        <div v-if="formPdf.files_idx_pdf.length > 0" class="mt-4 space-y-2">
+                            <div class="flex justify-between items-center text-xs text-gray-400 px-1">
+                                <span>{{ formPdf.files_idx_pdf.length }} Berkas PDF Dipilih</span>
+                                <button type="button" @click="formPdf.files_idx_pdf = []" class="text-red-400 hover:underline">Hapus Semua</button>
+                            </div>
+                            <div v-for="(file, idx) in formPdf.files_idx_pdf" :key="idx" class="flex items-center justify-between bg-[#141414] border border-gray-800 px-3 py-2 rounded-lg text-xs">
+                                <div class="flex items-center gap-2 truncate">
+                                    <span class="text-amber-400 font-mono">#{{ idx + 1 }}</span>
+                                    <span class="text-gray-300 truncate font-medium">{{ file.name }}</span>
+                                    <span class="text-gray-500 font-mono">({{ (file.size / 1024 / 1024).toFixed(2) }} MB)</span>
+                                </div>
+                                <button type="button" @click="removePdfFile(idx)" class="text-gray-400 hover:text-red-400 p-1">
+                                    <X class="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end mt-4 pt-4 border-t border-gray-800">
+                            <button type="submit" :disabled="formPdf.processing" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold py-2.5 px-6 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50">
+                                <Upload v-if="!formPdf.processing" class="w-4 h-4" />
+                                <span v-else class="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin"></span>
+                                {{ formPdf.processing ? 'Memproses Berkas PDF...' : 'Upload & Ekstrak Laporan IDX (PDF)' }}
                             </button>
                         </div>
                     </div>
