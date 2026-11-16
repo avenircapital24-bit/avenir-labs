@@ -11,6 +11,8 @@ const changes = shallowRef([]);
 const audits = shallowRef({});
 const investorSummaries = shallowRef({});
 const stats = shallowRef({});
+export const rawOwnershipData = shallowRef(null);
+export const historyOwnershipData = shallowRef(null);
 
 const entityArr = shallowRef([]);
 const outEdges = shallowRef({});
@@ -74,6 +76,7 @@ export const relatedChanges = computed(() => {
 });
 
 export function setOwnershipData(DATA) {
+    rawOwnershipData.value = DATA;
     entities.value = DATA.entities || {};
     edges.value = Array.isArray(DATA.edges) ? DATA.edges : [];
     changes.value = Array.isArray(DATA.changes) ? DATA.changes : [];
@@ -207,6 +210,7 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
                 if (hRes.ok) return hRes.json();
                 throw new Error('History fetch failed');
             }).then(histData => {
+                historyOwnershipData.value = histData;
                 if (window.injectOwnershipHistory) {
                     window.injectOwnershipHistory(histData);
                 }

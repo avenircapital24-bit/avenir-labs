@@ -1,0 +1,1166 @@
+/* =====================================================================
+   AVENIR OWNERSHIP INTELLIGENCE V2
+   Selaras dengan Avenir Terminal dan Desk Brief: palet hijau gelap,
+   huruf Inter, panel rata bersekat garis 1px, tanpa sudut membulat
+   dan tanpa bayangan. Dirancang terintegrasi di dalam AppLayout sistem.
+   ===================================================================== */
+
+.oi-root {
+  --bg: #070E0B;
+  --bg2: #0B1310;
+  --card: #0E1714;
+  --card2: #13201B;
+  --inset: #0B1310;
+  --line: #1D2E26;
+  --line2: #24382D;
+  --line3: #2C4435;
+  --ink: #E6EFE9;
+  --ink2: #A3BBAE;
+  --muted: #8DA79A;
+  --faint: #5A7268;
+  --green: #35D68F;
+  --green2: #2BBF7E;
+  --greend: #1F9E68;
+  --greensoft: rgba(53, 214, 143, .12);
+  --red: #F2596E;
+  --redsoft: rgba(242, 89, 110, .12);
+  --reddim: #A32F43;
+  --amber: #E9B44C;
+  --gold: #C9A227;
+  --blue: #4EA8C9;
+  --sans: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --panel: #0E1714;
+  --panel2: #0B1310;
+  --text: #E6EFE9;
+  --text2: #A3BBAE;
+  --muted2: #5A7268;
+  --greenSoft: rgba(53, 214, 143, .12);
+  --brand: #35D68F;
+  --brandSoft: rgba(53, 214, 143, .12);
+  --redSoft: rgba(242, 89, 110, .12);
+  --amberSoft: rgba(233, 180, 76, .13);
+  --violet: #9b6cff;
+  --violetSoft: rgba(155, 108, 255, .14);
+  --teal: #2dd4bf;
+  --tealSoft: rgba(45, 212, 191, .12);
+  --cyan: #4EA8C9;
+  --shadow: none;
+  --shadowSm: none;
+  --radius: 0px;
+  --radiusSm: 0px;
+  --rail: 196px;
+
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  min-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+}
+
+.oi-root * {
+  box-sizing: border-box;
+}
+
+.oi-root .num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Shell: Rail Kiri + Konten Utama (di dalam AppLayout) ---------- */
+.oi-shell {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.oi-rail {
+  width: var(--rail);
+  flex-shrink: 0;
+  background: #0A120E;
+  border-right: 1px solid var(--line);
+}
+
+.subnav.nav-oi {
+  position: sticky;
+  top: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 12px 0 16px;
+  background: #0A120E;
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.subnav.nav-oi a,
+.subnav.nav-oi button.oi-nav-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-left: 2px solid transparent;
+  padding: 9px 14px;
+  font-size: 12.5px;
+  color: var(--ink2);
+  text-decoration: none;
+  cursor: pointer;
+  gap: 9px;
+  line-height: 1.3;
+  font-family: var(--sans);
+  transition: color .12s, background .12s, border-color .12s;
+}
+
+.subnav.nav-oi a:hover,
+.subnav.nav-oi button.oi-nav-btn:hover {
+  background: rgba(255, 255, 255, .028);
+  color: var(--ink);
+}
+
+.subnav.nav-oi a.active,
+.subnav.nav-oi button.oi-nav-btn.active {
+  color: var(--green);
+  font-weight: 600;
+  background: var(--greensoft);
+  border-left-color: var(--green);
+}
+
+.subnav.nav-oi .ic {
+  width: 15px;
+  text-align: center;
+  flex-shrink: 0;
+  opacity: .9;
+  font-size: 13px;
+}
+
+.subnav.nav-oi .grp {
+  padding: 13px 14px 5px;
+  font-size: 9px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-weight: 700;
+}
+
+.subnav.nav-oi .sep {
+  width: auto;
+  height: 1px;
+  background: var(--line);
+  margin: 9px 14px;
+}
+
+.oi-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+/* ---------- Page Header (.phead) ---------- */
+.oi-root .phead {
+  padding: 11px 18px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.oi-root .crumb {
+  font-size: 10px;
+  letter-spacing: .06em;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.oi-root .crumb b {
+  color: var(--green);
+}
+
+.oi-root .ptitle {
+  font-size: 19px;
+  letter-spacing: -.02em;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.oi-root .phead .right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.oi-root .lastupd {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.oi-root .lastupd b {
+  color: var(--ink2);
+}
+
+.oi-root .pbtns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.oi-root .oi-search-inline {
+  display: flex;
+  align-items: center;
+  background: var(--inset);
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  height: 27px;
+  padding: 0 9px;
+  gap: 6px;
+  width: 230px;
+}
+
+.oi-root .oi-search-inline input {
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--ink);
+  font-size: 11.5px;
+  width: 100%;
+  font-family: var(--sans);
+}
+
+.oi-root .oi-search-inline input::placeholder {
+  color: var(--faint);
+}
+
+.oi-root .btn {
+  height: 27px;
+  padding: 0 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-family: var(--sans);
+  background: var(--card2);
+  border: 1px solid var(--line2);
+  color: var(--ink2);
+  transition: border-color .12s, background .12s;
+}
+
+.oi-root .btn:hover {
+  border-color: var(--line3);
+  color: var(--ink);
+}
+
+.oi-root .btn.green {
+  background: transparent;
+  border: 1px solid var(--green2);
+  color: var(--green);
+}
+
+.oi-root .btn.green:hover {
+  background: var(--greensoft);
+}
+
+/* ---------- Selector Panel ---------- */
+.oi-root .selectorPanel {
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--card);
+  padding: 9px 18px;
+  margin: 0;
+}
+
+.oi-root .selectorGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px 118px 160px;
+  gap: 1px;
+  background: var(--line);
+  align-items: stretch;
+  border: 1px solid var(--line);
+}
+
+.oi-root .selectorGrid .field {
+  background: var(--card);
+  padding: 5px 10px;
+}
+
+.oi-root .selectorGrid label {
+  font-size: 9px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-weight: 700;
+  display: block;
+  margin-bottom: 2px;
+}
+
+.oi-root .selectorGrid input,
+.oi-root .selectorGrid select {
+  background: transparent;
+  border: none;
+  padding: 0;
+  height: 21px;
+  font-size: 12.5px;
+  color: var(--ink);
+  font-family: var(--sans);
+  width: 100%;
+  outline: none;
+}
+
+.oi-root .selectorGrid select option {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.oi-root .selectorGrid select {
+  cursor: pointer;
+}
+
+.oi-root .chips {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.oi-root .chip {
+  background: var(--card2);
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+  font-size: 11px;
+  padding: 3px 9px;
+  color: var(--ink2);
+  cursor: pointer;
+  font-weight: 600;
+  transition: all .12s;
+}
+
+.oi-root .chip:hover {
+  border-color: var(--green2);
+  color: var(--green);
+}
+
+.oi-root .chip.on {
+  border-color: var(--green);
+  background: var(--greensoft);
+  color: var(--green);
+}
+
+/* ---------- Main Area & Panes ---------- */
+.oi-main {
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+}
+
+.oi-pane-body {
+  padding: 14px 18px 24px;
+  background: var(--card);
+  min-height: 500px;
+}
+
+.oi-footerNote {
+  padding: 12px 18px;
+  color: var(--faint);
+  font-size: 11px;
+  border-top: 1px solid var(--line);
+  background: var(--bg2);
+}
+
+/* ---------- Panel & Tables ---------- */
+.oi-root .panel {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  margin: 0;
+}
+
+.oi-root .panelHead {
+  padding: 10px 16px 9px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.oi-root .panelHead h3 {
+  margin: 0;
+  font-size: 10.5px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.oi-root .muted { color: var(--muted); }
+.oi-root .small { font-size: 11.5px; }
+
+.oi-root .tableWrap {
+  overflow: auto;
+  max-height: 460px;
+  border: 1px solid var(--line);
+}
+
+.oi-root .tbl {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.oi-root .tbl th,
+.oi-root .tbl td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.oi-root .tbl th {
+  font-size: 9.5px;
+  letter-spacing: .07em;
+  background: var(--card2);
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--muted);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.oi-root .tbl td {
+  font-size: 11.5px;
+  color: var(--ink2);
+}
+
+.oi-root .tbl tr:hover td {
+  background: rgba(53, 214, 143, .05);
+}
+
+.oi-root .tbl tr:last-child td {
+  border-bottom: none;
+}
+
+/* ---------- Network SVG ---------- */
+.oi-root .networkWrap {
+  height: clamp(440px, 60vh, 660px);
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background: var(--panel2);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.oi-root .networkWrap:active { cursor: grabbing; }
+.oi-root .svgnet { width: 100%; height: 100%; display: block; user-select: none; }
+.oi-root .netlink { stroke: #7C7C76; stroke-width: 1.5; opacity: .62; fill: none; stroke-linejoin: round; stroke-linecap: butt; }
+.oi-root .netlink.lshadow { stroke: #b57bff; stroke-width: 1.5; opacity: .82; stroke-dasharray: 1 4; }
+.oi-root .netlink.lnew { stroke: var(--teal); opacity: .85; }
+.oi-root .netlink.lexit { stroke: var(--amber); opacity: .85; stroke-dasharray: 4 3; }
+.oi-root .netlink.lbuy { stroke: var(--green); opacity: .8; }
+.oi-root .netlink.lsell { stroke: var(--red); opacity: .78; }
+.oi-root .netlink.dim { opacity: .04; }
+.oi-root .netlink.hot { stroke: #46e07a; stroke-opacity: 1; stroke-width: 2.4; }
+.oi-root .netelabels .elabel { font-size: 10px; font-weight: 800; fill: #bfe8cf; text-anchor: middle; opacity: 0; paint-order: stroke; stroke: #04120b; stroke-width: 3.5px; transition: opacity .1s; pointer-events: none; }
+.oi-root .netelabels .elabel.show { opacity: 1; }
+.oi-root .netnode { cursor: grab; }
+.oi-root .netnode.grabbing { cursor: grabbing; }
+.oi-root .netnode circle { filter: drop-shadow(0 5px 12px rgba(0,0,0,.5)); transition: stroke-width .1s; }
+.oi-root .netnode:hover circle { stroke-width: 3.5px; }
+.oi-root .netnode.dim { opacity: .16; transition: opacity .12s; }
+.oi-root .netnode.hot circle { stroke-width: 3.5px; }
+.oi-root .netnode .ini { font-size: 11px; font-weight: 800; fill: #fff; text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: rgba(0,0,0,.3); stroke-width: 2px; }
+.oi-root .nodeLocal { fill: #155b34; stroke: #40e07a; }
+.oi-root .nodeForeign { fill: #5a1620; stroke: #ff5c67; }
+.oi-root .nodeIssuer { fill: #392261; stroke: #9b6cff; }
+.oi-root .nodeGov { fill: #5a4410; stroke: #f6c247; }
+.oi-root .nodeSelected { fill: #113f25; stroke: #77ff9d; }
+.oi-root .netlabels { pointer-events: none; }
+.oi-root .nlabel .ttl { font-size: 11.5px; font-weight: 700; fill: #eaf4ee; text-anchor: middle; paint-order: stroke; stroke: #05100b; stroke-width: 3.5px; }
+.oi-root .nlabel.center .ttl { font-size: 13px; fill: #fff; }
+.oi-root .nlabel.dim { opacity: .14; transition: opacity .12s; }
+.oi-root .netctrls { position: absolute; right: 14px; top: 14px; display: flex; flex-direction: column; gap: 7px; z-index: 6; }
+.oi-root .netbtn { width: 32px; height: 32px; border-radius: 0; background: var(--card2); border: 1px solid var(--line2); color: var(--text); font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.oi-root .netbtn:hover { border-color: var(--green2); color: #fff; }
+.oi-root .netlegend { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 12px; align-items: center; background: rgba(7, 14, 11, .86); border: 1px solid var(--line); border-radius: 0; padding: 7px 11px; font-size: 10px; color: var(--text); z-index: 6; flex-wrap: wrap; font-weight: 550; }
+.oi-root .netlegend .lg { display: flex; align-items: center; gap: 6px; }
+.oi-root .netlegend .dot { width: 8px; height: 8px; border-radius: 50%; }
+.oi-root .nethint { position: absolute; left: 14px; top: 14px; font-size: 10px; color: var(--muted); background: rgba(7, 14, 11, .84); padding: 6px 10px; border-radius: 0; border: 1px solid var(--line); z-index: 6; max-width: 62%; }
+.oi-root #netTip { position: absolute; pointer-events: none; background: #0c1411; border: 1px solid #25322b; border-radius: 4px; padding: 9px 12px; font-size: 12px; line-height: 1.5; color: #e8efe9; z-index: 40; display: none; max-width: 250px; }
+
+/* ---------- Strip Angka Rapat (.ovStrip) ---------- */
+.oi-root .ovStrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  margin: 0 0 14px;
+}
+
+.oi-root .ovKotak {
+  background: var(--card);
+  padding: 9px 14px 10px;
+}
+
+.oi-root .ovKotak .k {
+  font-size: 9px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-weight: 700;
+}
+
+.oi-root .ovKotak .v {
+  font-size: 19px;
+  font-weight: 700;
+  margin-top: 4px;
+  letter-spacing: -.02em;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.oi-root .ovKotak .n {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+/* ---------- Charts & Filter Bars ---------- */
+.oi-root .ovCharts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.oi-root .ovChart {
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 11px 14px 13px;
+  margin-bottom: 14px;
+}
+
+.oi-root .ovChartHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 9px;
+  font-size: 10.5px;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.oi-root .ovChartHead span {
+  font-size: 9.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 400;
+  color: var(--faint);
+  text-align: right;
+}
+
+.oi-root .kosongGrafik {
+  font-size: 11.5px;
+  color: var(--faint);
+  padding: 18px 0;
+}
+
+.oi-root .ovBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0 11px;
+  border-top: 1px solid var(--line);
+}
+
+.oi-root .ovCari {
+  flex: 1 1 220px;
+  min-width: 180px;
+  background: var(--inset);
+  border: 1px solid var(--line2);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 3px;
+  outline: none;
+}
+
+.oi-root .ovCari:focus {
+  border-color: var(--green2);
+}
+
+.oi-root .ovCari::placeholder {
+  color: var(--faint);
+}
+
+.oi-root .ovSel {
+  background: var(--inset);
+  border: 1px solid var(--line2);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12px;
+  padding: 6px 9px;
+  border-radius: 3px;
+  outline: none;
+}
+
+.oi-root .ovPil {
+  background: var(--card2);
+  border: 1px solid var(--line2);
+  color: var(--ink2);
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.oi-root .ovPil:hover {
+  border-color: var(--green2);
+  color: var(--ink);
+}
+
+.oi-root .ovPil.on {
+  background: var(--greensoft);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.oi-root .ovHasil {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.oi-root .ovNote {
+  font-size: 10.5px;
+  color: var(--faint);
+  line-height: 1.6;
+  padding: 10px 0 0;
+}
+
+.oi-root .ovTag {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 3px;
+  letter-spacing: .03em;
+}
+
+.oi-root .ovTag.t-INCREASE { background: rgba(53, 214, 143, .14); color: var(--green); }
+.oi-root .ovTag.t-DECREASE { background: rgba(242, 89, 110, .14); color: var(--red); }
+.oi-root .ovTag.t-NEW { background: rgba(78, 168, 201, .14); color: var(--blue); }
+.oi-root .ovTag.t-EXIT { background: rgba(233, 180, 76, .14); color: var(--amber); }
+
+/* ---------- Panel Pemegang Saham ---------- */
+.oi-root .shHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 0 11px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1px;
+}
+
+.oi-root .shTkr {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--green);
+  letter-spacing: -.02em;
+}
+
+.oi-root .shNama {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.oi-root .shTgl {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--faint);
+}
+
+.oi-root .shTabs {
+  display: flex;
+  gap: 1px;
+  background: var(--line);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.oi-root .shTab {
+  flex: 0 0 auto;
+  background: var(--card);
+  border: none;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 9px 16px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.oi-root .shTab:hover {
+  color: var(--ink);
+}
+
+.oi-root .shTab.on {
+  color: var(--green);
+  border-bottom-color: var(--green);
+  background: var(--card2);
+}
+
+.oi-root .shPanel {
+  padding: 14px 0 0;
+}
+
+.oi-root .shDonutRow {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+
+.oi-root .shDonut {
+  display: flex;
+  justify-content: center;
+}
+
+.oi-root .shLegend {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.oi-root .shLegRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(29, 46, 38, .6);
+}
+
+.oi-root .shLegRow:last-child {
+  border-bottom: none;
+}
+
+.oi-root .shLegRow .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.oi-root .shLegRow .nm {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ink2);
+}
+
+.oi-root .shLegRow .vl {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.oi-root .shLeg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 10px;
+  color: var(--ink2);
+  padding-top: 7px;
+}
+
+.oi-root .shLeg i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+
+.oi-root .shBadge {
+  display: inline-block;
+  font-size: 8.5px;
+  font-weight: 700;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: var(--greensoft);
+  color: var(--green);
+}
+
+.oi-root .shSub {
+  font-size: 9.5px;
+  color: var(--faint);
+}
+
+.oi-root .shFilter {
+  display: flex;
+  gap: 6px;
+  padding: 12px 0 10px;
+}
+
+.oi-root .shUni {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.oi-root .shUni span {
+  background: var(--card);
+  padding: 7px 12px 8px;
+  min-width: 0;
+}
+
+.oi-root .shUni i {
+  display: block;
+  font-style: normal;
+  font-size: 9px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-weight: 700;
+}
+
+.oi-root .shUni b {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink2);
+  font-weight: 600;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* ---------- Grup Konglomerasi ---------- */
+.oi-root .grpGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+.oi-root .grpCard {
+  background: var(--card);
+  padding: 12px 14px 13px;
+  cursor: pointer;
+}
+
+.oi-root .grpCard:hover {
+  background: var(--card2);
+}
+
+.oi-root .grpTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.oi-root .grpNama {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.oi-root .grpJml {
+  font-size: 10px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.oi-root .grpUbo {
+  font-size: 10.5px;
+  margin-top: 6px;
+  line-height: 1.4;
+  color: var(--ink2);
+}
+
+.oi-root .grpTier {
+  display: inline-block;
+  width: 15px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 9.5px;
+  border-radius: 2px;
+  padding: 1px 0;
+  margin-right: 3px;
+}
+
+.oi-root .grpUbo.tier-A .grpTier { background: rgba(53, 214, 143, .2); color: var(--green); }
+.oi-root .grpUbo.tier-B .grpTier { background: rgba(233, 180, 76, .2); color: var(--amber); }
+.oi-root .grpUbo.tier-C .grpTier { background: rgba(78, 168, 201, .2); color: var(--blue); }
+.oi-root .grpUbo.tier-D .grpTier { background: rgba(242, 89, 110, .16); color: var(--red); }
+.oi-root .grpUbo.tier-E .grpTier { background: var(--card2); color: var(--muted); }
+
+.oi-root .grpKat {
+  font-size: 9.5px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.oi-root .grpChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 9px;
+}
+
+.oi-root .grpChip {
+  display: inline-flex;
+  gap: 5px;
+  align-items: baseline;
+  font-size: 10px;
+  background: var(--inset);
+  border: 1px solid var(--line2);
+  padding: 2px 6px;
+  border-radius: 3px;
+  color: var(--ink2);
+}
+
+.oi-root .grpChip b { color: var(--ink); font-size: 10.5px; }
+.oi-root .grpChip i { font-style: normal; font-weight: 700; }
+.oi-root .grpChip.more { color: var(--faint); }
+.oi-root .grpChain { font-size: 9.5px; color: var(--amber); margin-top: 8px; }
+
+/* ---------- Insider Grid ---------- */
+.oi-root .insGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+.oi-root .insCard {
+  background: var(--card);
+  padding: 11px 14px 12px;
+  cursor: pointer;
+}
+
+.oi-root .insCard:hover {
+  background: var(--card2);
+}
+
+.oi-root .insTop {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 7px;
+}
+
+.oi-root .insTgl { font-size: 10.5px; color: var(--faint); }
+.oi-root .insAksi { font-size: 11.5px; font-weight: 700; }
+.oi-root .insArrow { margin-left: auto; color: var(--faint); font-size: 14px; line-height: 1; }
+
+.oi-root .insNama {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.4;
+  margin-bottom: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.oi-root .insTk {
+  background: var(--card2);
+  border: 1px solid var(--line2);
+  padding: 1px 6px;
+  font-size: 10.5px;
+  color: var(--green);
+}
+
+.oi-root .insDelta {
+  flex: 1 1 100%;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.oi-root .insRow2 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(29, 46, 38, .55);
+}
+
+.oi-root .insRow2:last-child { border-bottom: none; }
+.oi-root .insRow2 .k { color: var(--faint); }
+.oi-root .insRow2 .v { color: var(--ink2); text-align: right; font-variant-numeric: tabular-nums; }
+.oi-root .insSep { width: 1px; height: 18px; background: var(--line2); margin: 0 3px; }
+.oi-root .insMore { padding: 12px 0 0; text-align: center; }
+
+/* ---------- Batang Dua Arah Interaktif ---------- */
+.oi-root .brWrap { margin-top: 4px; }
+.oi-root .brTool { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 0 9px; }
+.oi-root .brToolLbl { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); font-weight: 700; }
+.oi-root .brPil { background: var(--card2); border: 1px solid var(--line2); color: var(--ink2); font-family: var(--sans); font-size: 10.5px; font-weight: 600; padding: 3px 9px; border-radius: 3px; cursor: pointer; }
+.oi-root .brPil:hover { border-color: var(--green2); color: var(--ink); }
+.oi-root .brPil.on { background: var(--greensoft); border-color: var(--green); color: var(--green); }
+.oi-root .brHit { margin-left: auto; font-size: 9.5px; color: var(--faint); }
+.oi-root .brList { display: flex; flex-direction: column; }
+.oi-root .brList.panjang { max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.oi-root .brRow { display: grid; grid-template-columns: minmax(96px, 200px) minmax(0, 1fr) 84px; align-items: center; gap: 12px; padding: 4px 6px; border-radius: 2px; outline: none; }
+.oi-root .brRow:hover, .oi-root .brRow:focus-visible { background: rgba(53, 214, 143, .07); }
+.oi-root .brRow.bisaKlik { cursor: pointer; }
+.oi-root .brLbl { min-width: 0; text-align: right; }
+.oi-root .brLbl b { display: block; font-size: 11px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oi-root .brLbl i { display: block; font-style: normal; font-size: 9px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.oi-root .brTrack { position: relative; height: 17px; background: rgba(29, 46, 38, .42); border-radius: 2px; }
+.oi-root .brZero { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--line3); }
+.oi-root .brBar { position: absolute; top: 2px; bottom: 2px; border-radius: 1px; transition: filter .12s; }
+.oi-root .brRow:hover .brBar { filter: brightness(1.25); }
+.oi-root .brVal { font-size: 10.5px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- Modal Rincian ---------- */
+.oi-root .ovModalBg {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .74);
+  z-index: 200;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 16px;
+  overflow-y: auto;
+}
+
+.oi-root .ovModal {
+  background: var(--card);
+  border: 1px solid var(--line2);
+  width: 860px;
+  max-width: 100%;
+  margin: auto;
+}
+
+.oi-root .ovModalHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  z-index: 2;
+}
+
+.oi-root .ovModalTitle { font-size: 13.5px; color: var(--ink2); }
+.oi-root .ovModalTitle b { color: var(--ink); font-size: 15px; }
+.oi-root .ovModalX { background: none; border: none; color: var(--faint); font-size: 16px; cursor: pointer; padding: 4px 7px; font-family: var(--sans); }
+.oi-root .ovModalX:hover { color: var(--ink); }
+.oi-root .ovModalBody { padding: 14px 16px 18px; }
+.oi-root .ovModalGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.oi-root .ovRinci { background: var(--card); padding: 8px 12px 9px; }
+.oi-root .ovRinci .k { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); font-weight: 700; }
+.oi-root .ovRinci .v { font-size: 12.5px; color: var(--ink); margin-top: 3px; font-weight: 600; line-height: 1.4; word-break: break-word; }
+
+.oi-root .inRow, .oi-root .in5Row { cursor: pointer; }
+.oi-root .inRow:hover td, .oi-root .in5Row:hover td { background: rgba(53, 214, 143, .055); }
+.oi-root .inChip { display: inline-block; font-size: 9.5px; font-weight: 700; color: var(--ink2); background: var(--inset); border: 1px solid var(--line2); padding: 1px 5px; margin: 1px 3px 1px 0; border-radius: 2px; }
+.oi-root .inChip.more { color: var(--faint); }
+.oi-root .inLbl { font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: var(--faint); font-weight: 700; }
+
+/* ---------- Responsive (Tablet / Mobile) ---------- */
+@media (max-width: 1060px) {
+  .oi-shell {
+    flex-direction: column;
+  }
+  .oi-rail {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .subnav.nav-oi {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    max-height: none;
+  }
+  .subnav.nav-oi a,
+  .subnav.nav-oi button.oi-nav-btn {
+    width: auto;
+    border-left: none;
+    border-bottom: 2px solid transparent;
+    padding: 11px 12px;
+  }
+  .subnav.nav-oi a.active,
+  .subnav.nav-oi button.oi-nav-btn.active {
+    border-left-color: transparent;
+    border-bottom-color: var(--green);
+    background: transparent;
+  }
+  .subnav.nav-oi .grp,
+  .subnav.nav-oi .sep {
+    display: none;
+  }
+  .oi-root .selectorGrid {
+    grid-template-columns: minmax(0, 1fr) 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .oi-root .selectorGrid {
+    grid-template-columns: 1fr;
+  }
+  .oi-root .shDonutRow {
+    grid-template-columns: 1fr;
+  }
+  .oi-root .ovCharts {
+    grid-template-columns: 1fr;
+  }
+  .oi-root .grpGrid {
+    grid-template-columns: 1fr;
+  }
+  .oi-root .brRow {
+    grid-template-columns: minmax(84px, 132px) minmax(0, 1fr) 68px;
+    gap: 8px;
+  }
+}
+
