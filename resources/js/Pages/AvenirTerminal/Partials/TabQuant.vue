@@ -20,7 +20,9 @@
           </span>
           <div class="adh-pop" id="qmcInfo" role="dialog" aria-label="Keterangan proyeksi Monte Carlo" hidden></div>
         </div>
-        <dl class="adh-kotak" id="qmcKotak"></dl>
+        <div class="chd">
+          <dl class="adh-kotak mc3" id="qmcKotak"></dl>
+        </div>
         <div class="rsk-cw h360 qmc-grafik"><canvas id="qlFanChart"></canvas></div>
         <div class="qmc-target"><label for="qmcTarget">Harga target</label><input id="qmcTarget" type="text" inputmode="numeric" autocomplete="off" aria-describedby="qmcHasil"><span class="qmc-hasil" id="qmcHasil" aria-live="polite"></span></div>
         <ul class="adh-legenda ql-legenda" id="qmcLegenda"><li><i style="background:#22c98d"></i><i style="background:#ff5c72;margin-left:-4px"></i>Candle harian 3 bulan</li><li><i class="garis" style="background:#22c98d"></i>P95</li><li><i class="garis" style="background:#8fdcbc"></i>P75</li><li><i class="garis" style="background:#4d9fff"></i>Median (P50)</li><li><i class="garis" style="background:#ffa3b0"></i>P25</li><li><i class="garis" style="background:#ff5c72"></i>P5</li><li><i style="background:rgba(255,255,255,.35)"></i>Lintasan simulasi</li><li><i style="background:rgba(255,255,255,.2)"></i>Sebaran harga akhir</li><li><i class="garis" style="background:#e0a940"></i>Harga target</li></ul>
@@ -36,12 +38,16 @@
 
       <div class="card qpop" id="qekCard">
         <div class="chd"><div class="t">Risiko Ekor</div><span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="qekInfo" aria-expanded="false" aria-controls="qekInfo">&#9432; keterangan</button></span><div class="adh-pop" id="qekInfo" role="dialog" aria-label="Keterangan risiko ekor" hidden></div></div>
-        <dl class="adh-kotak qk4" id="qekKotak"></dl>
+        <div class="chd">
+            <dl class="adh-kotak qk4" id="qekKotak"></dl>
+        </div>        
         <div class="rsk-cw h260"><canvas id="qlQQChart"></canvas></div>
       </div>
       <div class="card qpop" id="qrwCard">
         <div class="chd"><div class="t">Autokorelasi &amp; Uji Random Walk</div><span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="qrwInfo" aria-expanded="false" aria-controls="qrwInfo">&#9432; keterangan</button></span><div class="adh-pop" id="qrwInfo" role="dialog" aria-label="Keterangan autokorelasi dan uji random walk" hidden></div></div>
-        <dl class="adh-kotak qk4" id="qrwKotak"></dl>
+        <div class="chd">
+          <dl class="adh-kotak qk4" id="qrwKotak"></dl>
+        </div>
         <div class="rsk-cw h260"><canvas id="qlAcfChart"></canvas></div>
       </div>
 
@@ -72,3 +78,13 @@
 
 
 </template>
+<style scoped>
+.adh-kotak{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:1px;background:var(--border,#23322d);
+  border:1px solid var(--border,#23322d);border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
+.adh-kotak div{background:var(--panel-alt,#09100e);padding:3px 4px;margin:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
+.adh-kotak dt{font-family:var(--font-sans,system-ui);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer,#7a808c);margin:0 0 3px}
+.adh-kotak ddd{font-family:var(--font-sans,system-ui);font-size:14px;font-weight:600;color:var(--text,#e7efe9);margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.adh-kotak.mc3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:1px;background:var(--border,#23322d);
+  border:1px solid var(--border,#23322d);border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
+</style>

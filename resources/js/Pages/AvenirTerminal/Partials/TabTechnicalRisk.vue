@@ -138,7 +138,9 @@ function scrollCard(targetId, direction) {
           </span>
           <div class="h" id="histNote"></div>
         </div>
-        <dl class="adh-kotak" id="histKotak"></dl>
+        <div class="chd">
+          <dl class="adh-kotak" id="histKotak"></dl>
+        </div>
         <div class="rsk-cw h260 adh-grafik"><canvas id="histChart"></canvas></div>
         <ul class="adh-legenda"><li><i style="background:var(--adh-naik)"></i>Hari naik</li><li><i style="background:var(--adh-turun)"></i>Hari turun</li><li><i style="background:var(--adh-datar)"></i>Harga tidak berubah</li><li><i class="garis" style="background:var(--adh-normal)"></i>Distribusi normal</li><li><i class="garis" style="background:var(--adh-var)"></i>VaR 95%</li></ul>
       </div>
@@ -416,7 +418,7 @@ function scrollCard(targetId, direction) {
 <style>
 /* Kartu distribusi return harian — gaya mengikuti kartu terminal & PRD */
 .adh{--adh-naik:#1e9e6a;--adh-turun:#c0424f;--adh-datar:#6f7b77;--adh-normal:#e3b341;--adh-var:#e8834a}
-.adh .chd{position:relative;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:10px}
+.adh .chd{position:relative;margin-bottom:12px;display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;gap:10px}
 .adh-alat{display:inline-flex;align-items:center;gap:10px;margin-left:auto;flex-shrink:0}
 .adh .adh-info{padding:2px 4px}
 
@@ -441,10 +443,10 @@ function scrollCard(targetId, direction) {
 .adh-pop .kecil{font-family:var(--font-sans,system-ui);font-size:10px;color:var(--text-dimmer,#7a808c)}
 .adh-catatan{font-family:var(--font-sans,system-ui);font-size:10.5px;color:var(--text-dim,#8fa09a);margin:0 0 10px}
 .adh-catatan:empty{display:none}
-.adh-kotak{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--border,#23322d);
+.adh-kotak{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--border,#23322d);
   border:1px solid var(--border,#23322d);border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
-.adh-kotak div{background:var(--panel-alt,#09100e);padding:9px 12px;margin:0;display:flex;flex-direction:column;justify-content:space-between}
-.adh-kotak dt{font-family:var(--font-sans,system-ui);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer,#7a808c);margin:0 0 3px}
+.adh-kotak div{background:var(--panel-alt,#09100e);padding:3px 4px;margin:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
+.adh-kotak dt{font-family:var(--font-sans,system-ui);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer,#7a808c);margin:0 0 3px}
 .adh-kotak dd{font-family:var(--font-sans,system-ui);font-size:14px;font-weight:600;color:var(--text,#e7efe9);margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
 .adh-legenda{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:8px 0 0;padding:0;font-family:var(--font-sans,system-ui);font-size:9.5px;color:var(--text-dimmer,#7a808c)}
 .adh-legenda li{display:inline-flex;align-items:center;gap:6px}

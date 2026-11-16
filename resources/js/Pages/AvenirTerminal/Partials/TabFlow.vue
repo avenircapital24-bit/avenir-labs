@@ -71,10 +71,12 @@ function scrollCard(targetId, direction) {
       <div class="chd"><div class="t">Intensitas Broker</div>
         <span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="intInfo" aria-expanded="false" aria-controls="intInfo">&#9432; keterangan</button><span class="chd-act" id="flIntTF"></span></span>
         <div class="adh-pop" id="intInfo" role="dialog" aria-label="Keterangan intensitas broker" hidden></div></div>
-      <dl class="adh-kotak smk5" id="intKotak"></dl>
-      <div class="smi-cap">Peta intensitas <span>(sumbu x: porsi partisipasi, sumbu y: porsi beli, besar gelembung: ukuran tiket)</span></div>
-      <div class="rsk-cw h300 int"><canvas id="intPeta"></canvas></div>
-      <div class="smi-twrap"><table class="smi-t" id="intTab"></table></div>
+        <div class="chd">     
+          <dl class="adh-kotak smk5" id="intKotak"></dl>
+        </div>
+        <div class="smi-cap">Peta intensitas <span>(sumbu x: porsi partisipasi, sumbu y: porsi beli, besar gelembung: ukuran tiket)</span></div>
+        <div class="rsk-cw h300 int"><canvas id="intPeta"></canvas></div>
+        <div class="smi-twrap"><table class="smi-t" id="intTab"></table></div>
     </div>
 
     <div class="rsk-badges" id="flowBadges"></div>
@@ -195,3 +197,15 @@ function scrollCard(targetId, direction) {
   </div>
 </div>
 </template>
+
+<style scope>
+.adh-kotak.smk5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) !important;gap:1px;background:var(--border,#23322d);
+  border:1px solid var(--border,#23322d);border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
+
+.adh-kotak{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:1px;background:var(--border,#23322d);
+  border:1px solid var(--border,#23322d);border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
+.adh-kotak div{background:var(--panel-alt,#09100e);padding:3px 4px;margin:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
+.adh-kotak dt{font-family:var(--font-sans,system-ui);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer,#7a808c);margin:0 0 3px;justify-content: center;}
+.adh-kotak ddd{font-family:var(--font-sans,system-ui);font-size:14px;font-weight:600;color:var(--text,#e7efe9);margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+</style>
