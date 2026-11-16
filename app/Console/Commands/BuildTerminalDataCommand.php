@@ -918,8 +918,9 @@ class BuildTerminalDataCommand extends Command
                     $s3 = null;
                     if ($isQ3Standalone) {
                         $s3 = $v3Raw;
-                    } elseif ($v3Raw !== null && $v2Raw !== null) {
-                        $s3 = $v3Raw - $v2Raw;
+                    } elseif ($v3Raw !== null && ($isQ2Standalone || $v2Raw !== null)) {
+                        $cum6M = $isQ2Standalone ? (($s1 ?? 0) + ($s2 ?? 0)) : $v2Raw;
+                        $s3 = $v3Raw - $cum6M;
                     }
                     if (!$isQ3Standalone && $fld === 'revenue' && $s3 !== null && $s3 <= 0) {
                         $prevVals = array_filter([$s1, $s2], fn($v) => $v !== null && $v > 0);
