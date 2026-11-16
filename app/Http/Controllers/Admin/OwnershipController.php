@@ -48,6 +48,20 @@ class OwnershipController extends Controller
             }
         ];
 
+        $pdfRule = [
+            'nullable',
+            'file',
+            'max:20480',
+            function ($attribute, $value, $fail) {
+                if ($value) {
+                    $ext = strtolower($value->getClientOriginalExtension());
+                    if ($ext !== 'pdf') {
+                        $fail("File '{$value->getClientOriginalName()}' harus berformat .pdf.");
+                    }
+                }
+            }
+        ];
+
         $request->validate([
             'date_current' => 'nullable|date',
             'file_daily_5pct' => 'nullable',
@@ -56,6 +70,9 @@ class OwnershipController extends Controller
             'file_monthly_type' => $fileRule,
             'file_monthly_classification' => $fileRule,
             'file_monthly_1pct' => $fileRule,
+            'files_idx_pdf' => 'nullable|array|max:20',
+            'files_idx_pdf.*' => $pdfRule,
+            'file_idx_pdf' => $pdfRule,
         ]);
 
         $dailyFiles = [];
@@ -69,18 +86,52 @@ class OwnershipController extends Controller
             return back()->withErrors(['message' => 'Maksimal 10 file Harian (≥5%) yang dapat diunggah sekaligus.']);
         }
 
+        $pdfFiles = [];
+        if ($request->hasFile('files_idx_pdf')) {
+            $pdfFiles = $request->file('files_idx_pdf');
+        } elseif ($request->hasFile('file_idx_pdf')) {
+            $pdfFiles = is_array($request->file('file_idx_pdf')) ? $request->file('file_idx_pdf') : [$request->file('file_idx_pdf')];
+        }
+
         $hasDaily = count($dailyFiles) > 0;
         $hasMonthlyType = $request->hasFile('file_monthly_type');
         $hasMonthlyClass = $request->hasFile('file_monthly_classification');
         $hasMonthly1pct = $request->hasFile('file_monthly_1pct');
+        $hasPdf = count($pdfFiles) > 0;
 
-        if (!$hasDaily && !$hasMonthlyType && !$hasMonthlyClass && !$hasMonthly1pct) {
-            return back()->withErrors(['message' => 'Silakan unggah minimal satu file Excel.']);
+        if (!$hasDaily && !$hasMonthlyType && !$hasMonthlyClass && !$hasMonthly1pct && !$hasPdf) {
+            return back()->withErrors(['message' => 'Silakan unggah minimal satu file Excel atau berkas PDF Keterbukaan IDX.']);
         }
 
         try {
             $uploadedFileNames = [];
             $daily5pctPaths = [];
+
+            if ($hasPdf) {
+                $idxDir = storage_path('app/public/idx_pdfs');
+                if (!is_dir($idxDir)) {
+                    @mkdir($idxDir, 0775, true);
+                }
+                $pdfArgs = [];
+                foreach ($pdfFiles as $idx => $file) {
+                    $timePrefix = time() . '_' . $idx;
+                    $cleanName = preg_replace('/[^a-zA-Z0-9\._-]/', '_', $file->getClientOriginalName());
+                    $storedName = $timePrefix . '_' . $cleanName;
+                    $file->storeAs('idx_pdfs', $storedName, 'public');
+                    $fullPath = storage_path('app/public/idx_pdfs/' . $storedName);
+                    $publicUrl = '/storage/idx_pdfs/' . $storedName;
+                    $pdfArgs[] = escapeshellarg($fullPath . '::' . $publicUrl);
+                    $uploadedFileNames[] = 'PDF IDX: ' . $file->getClientOriginalName();
+                }
+
+                $scriptPath = base_path('scripts/parse_idx_pdf.py');
+                $command = "python3 " . escapeshellarg($scriptPath) . " " . implode(' ', $pdfArgs);
+                $parsedOutput = shell_exec($command);
+                $parsedResult = json_decode($parsedOutput, true);
+                if ($parsedResult && isset($parsedResult['status']) && $parsedResult['status'] === 'success') {
+                    $this->ingestIdxDisclosures($parsedResult['items'] ?? []);
+                }
+            }
 
             if ($hasDaily) {
                 foreach ($dailyFiles as $idx => $file) {
@@ -107,27 +158,30 @@ class OwnershipController extends Controller
             if ($hasMonthly1pct) $uploadedFileNames[] = '1%: ' . $request->file('file_monthly_1pct')->getClientOriginalName();
 
             $hasMonthly = $hasMonthlyType || $hasMonthlyClass || $hasMonthly1pct;
-            $snapshotType = ($hasDaily && $hasMonthly) ? 'Kombinasi' : ($hasMonthly ? 'Bulanan' : 'Harian (≥5%)');
+            $snapshotType = ($hasDaily && $hasMonthly) ? 'Kombinasi' : ($hasMonthly ? 'Bulanan' : ($hasDaily ? 'Harian (≥5%)' : 'Laporan IDX (PDF)'));
             $filesSummary = implode(', ', $uploadedFileNames);
 
             $periodDate = $request->date_current ?: date('Y-m-d');
 
-            // Store snapshot
+            // Store snapshot record
             $snapshotId = DB::table('ownership_snapshots')->insertGetId([
                 'period_date' => $periodDate,
                 'snapshot_type' => $snapshotType,
                 'files_summary' => $filesSummary,
-                'file_path' => null, // Will be updated by the Job to point to JSON
+                'file_path' => null, // Will be updated by the Job or retained
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
 
-            // Dispatch job to process the Excel files in background
-            $primaryDailyPath = count($daily5pctPaths) > 0 ? implode('|', $daily5pctPaths) : null;
-            ProcessOwnershipCsvJob::dispatch($snapshotId, $primaryDailyPath, $monthlyTypePath, $monthlyClassificationPath, $monthly1pctPath);
-            Log::info("ProcessOwnershipCsvJob Dispatched to Queue. Snapshot ID: $snapshotId, Daily files count: " . count($daily5pctPaths));
+            // Dispatch job to process the Excel files in background if Excel is present
+            if ($hasDaily || $hasMonthly) {
+                $primaryDailyPath = count($daily5pctPaths) > 0 ? implode('|', $daily5pctPaths) : null;
+                ProcessOwnershipCsvJob::dispatch($snapshotId, $primaryDailyPath, $monthlyTypePath, $monthlyClassificationPath, $monthly1pctPath);
+                Log::info("ProcessOwnershipCsvJob Dispatched to Queue. Snapshot ID: $snapshotId, Daily files count: " . count($daily5pctPaths));
+                return back()->with('success', ($hasDaily ? count($daily5pctPaths) . ' File Harian ' : '') . ($hasPdf ? count($pdfFiles) . ' PDF IDX ' : '') . 'berhasil diunggah. Sistem sedang memproses data di latar belakang.');
+            }
 
-            return back()->with('success', ($hasDaily ? count($daily5pctPaths) . ' ' : '') . 'File Excel KSEI berhasil diunggah. Sistem sedang memproses data di latar belakang. Silakan refresh halaman dalam 1 menit.');
+            return back()->with('success', count($pdfFiles) . ' Berkas Laporan Keterbukaan Informasi IDX (PDF) berhasil diunggah dan diekstrak.');
             
         } catch (\Exception $e) {
             Log::error("Error uploading ownership files: " . $e->getMessage());
@@ -353,5 +407,144 @@ class OwnershipController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'public, max-age=3600, stale-while-revalidate=86400',
         ]);
+    }
+
+    protected function ingestIdxDisclosures(array $items): int
+    {
+        $dir = storage_path('app/public/ownership_data');
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+
+        $coreFiles = glob($dir . '/ownership_data_*.json');
+        if (!$coreFiles) {
+            return 0;
+        }
+
+        usort($coreFiles, function ($a, $b) {
+            preg_match('/ownership_data_(\d+)\.json/', $a, $ma);
+            preg_match('/ownership_data_(\d+)\.json/', $b, $mb);
+            $ia = isset($ma[1]) ? (int)$ma[1] : 0;
+            $ib = isset($mb[1]) ? (int)$mb[1] : 0;
+            return $ib - $ia;
+        });
+
+        $latestCoreFile = $coreFiles[0];
+        $coreData = json_decode(file_get_contents($latestCoreFile), true);
+        if (!$coreData) {
+            return 0;
+        }
+
+        preg_match('/ownership_data_(\d+)\.json/', $latestCoreFile, $m);
+        $snapshotId = isset($m[1]) ? (int)$m[1] : null;
+
+        $historyFile = $snapshotId ? ($dir . '/ownership_history_' . $snapshotId . '.json') : null;
+        $historyData = ($historyFile && file_exists($historyFile)) ? json_decode(file_get_contents($historyFile), true) : null;
+
+        if (!isset($coreData['audits'])) $coreData['audits'] = [];
+        if (!isset($coreData['changes'])) $coreData['changes'] = [];
+
+        $ingestedCount = 0;
+        foreach ($items as $item) {
+            if (($item['status'] ?? '') !== 'success') continue;
+            $ticker = strtoupper(trim($item['ticker'] ?? ''));
+            if (!$ticker) continue;
+
+            $entityKey = 'E:' . $ticker;
+            $reporter = trim($item['reporter_name'] ?? '');
+            $sharesAfter = $item['shares_after'] ?? null;
+            $pctAfter = $item['pct_after'] ?? null;
+            $deltaShares = $item['delta_shares'] ?? 0;
+            $deltaPct = $item['delta_pct'] ?? null;
+            $action = strtoupper($item['action'] ?? 'BUY');
+            $pdfUrl = $item['pdf_url'] ?? null;
+            $date = $item['date'] ?? date('d-M-Y');
+            $position = $item['position'] ?? 'Pengendali / Direksi';
+
+            // 1. Update or create audits entry
+            if (!isset($coreData['audits'][$entityKey])) {
+                $coreData['audits'][$entityKey] = [
+                    'ticker' => $ticker,
+                    'issuer' => $ticker,
+                    'ubo' => $reporter,
+                    'controller' => [
+                        'name' => $reporter,
+                        'pct' => $pctAfter ?? 50,
+                        'type' => $position
+                    ],
+                    'pdfLink' => $pdfUrl,
+                    'pengendaliLangsung' => $reporter . ($pctAfter ? " ({$pctAfter}%)" : ''),
+                    'statusEkstraksi' => 'Berhasil'
+                ];
+            } else {
+                if ($pdfUrl) $coreData['audits'][$entityKey]['pdfLink'] = $pdfUrl;
+                if ($reporter) {
+                    $coreData['audits'][$entityKey]['ubo'] = $reporter;
+                    $coreData['audits'][$entityKey]['controller']['name'] = $reporter;
+                    if ($pctAfter) $coreData['audits'][$entityKey]['controller']['pct'] = $pctAfter;
+                    if ($position) $coreData['audits'][$entityKey]['controller']['type'] = $position;
+                    $coreData['audits'][$entityKey]['pengendaliLangsung'] = $reporter . ($pctAfter ? " ({$pctAfter}%)" : '');
+                }
+                $coreData['audits'][$entityKey]['statusEkstraksi'] = 'Berhasil';
+            }
+
+            // 2. Add to changes feed
+            $changeEntry = [
+                'from' => 'I:' . ($reporter ?: 'IDX-REPORTER'),
+                'to' => $entityKey,
+                'investor' => $reporter ?: 'Pengendali / Direksi',
+                'ticker' => $ticker,
+                'issuer' => $ticker,
+                'direction' => $action,
+                'latestPct' => $pctAfter,
+                'prevPct' => $item['pct_before'] ?? null,
+                'deltaPct' => $deltaPct,
+                'latestShares' => $sharesAfter,
+                'prevShares' => $item['shares_before'] ?? null,
+                'deltaShares' => $deltaShares,
+                'magnitude' => $deltaShares,
+                'localForeign' => 'L',
+                'classification' => 'Individual',
+                'isGovernment' => false,
+                'source' => 'Laporan IDX',
+                'pdfUrl' => $pdfUrl,
+                'date' => $date,
+                'avgPrice' => $item['avg_price'] ?? null,
+                'totalValue' => $item['total_value'] ?? null,
+                'position' => $position
+            ];
+
+            array_unshift($coreData['changes'], $changeEntry);
+
+            // 3. Inject into history insiderData if available
+            if ($historyData && isset($historyData['insiderData']['snapshots']) && count($historyData['insiderData']['snapshots']) > 0) {
+                $firstSnap = &$historyData['insiderData']['snapshots'][0];
+                if (!isset($firstSnap['issuers'][$ticker])) {
+                    $firstSnap['issuers'][$ticker] = [];
+                }
+                $firstSnap['issuers'][$ticker][] = [
+                    'investor' => $reporter,
+                    'sharesNow' => $sharesAfter,
+                    'sharesPrev' => $item['shares_before'] ?? null,
+                    'change' => ($action === 'BUY' ? 1 : -1) * $deltaShares,
+                    'pctNow' => $pctAfter,
+                    'pctPrev' => $item['pct_before'] ?? null,
+                    'source' => 'Laporan IDX',
+                    'lf' => 'L',
+                    'type' => $position,
+                    'pdfUrl' => $pdfUrl
+                ];
+            }
+
+            $ingestedCount++;
+        }
+
+        // Save updated JSON
+        file_put_contents($latestCoreFile, json_encode($coreData));
+        if ($historyFile && $historyData) {
+            file_put_contents($historyFile, json_encode($historyData));
+        }
+
+        return $ingestedCount;
     }
 }
