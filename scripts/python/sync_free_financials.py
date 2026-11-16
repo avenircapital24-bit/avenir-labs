@@ -201,7 +201,10 @@ def extract_statement_rows(
             else:
                 gp = nii_raw if nii_raw is not None else net_rev
 
-            if gp is not None and int_exp_raw is not None:
+            # Fallback bank menengah (seperti BBTN) ketika Non Interest Income digabung di Total Revenue
+            if non_int_inc == 0 and net_rev is not None and nii_raw is not None and net_rev > nii_raw and int_exp_raw is not None:
+                rev = net_rev + abs(int_exp_raw)
+            elif gp is not None and int_exp_raw is not None:
                 rev = gp + abs(int_exp_raw)
             else:
                 rev = int_inc_raw if int_inc_raw is not None else net_rev
