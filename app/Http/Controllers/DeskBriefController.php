@@ -32,7 +32,7 @@ class DeskBriefController extends Controller
                             
         $dataUrl = null;
         $historyUrl = null;
-        if ($latestSnapshot && $latestSnapshot->file_path) {
+        if ($latestSnapshot && $latestSnapshot->file_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($latestSnapshot->file_path)) {
             $dataUrl = '/storage/' . $latestSnapshot->file_path;
             $historyUrl = str_replace('ownership_data_', 'ownership_history_', $dataUrl);
         }
@@ -41,7 +41,8 @@ class DeskBriefController extends Controller
         if (!$dataUrl) {
             $files = \Illuminate\Support\Facades\Storage::disk('public')->files('ownership_data');
             $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak') && !str_contains($f, 'ownership_history_')));
-            rsort($jsonFiles);
+            natsort($jsonFiles);
+            $jsonFiles = array_reverse(array_values($jsonFiles));
             if (!empty($jsonFiles)) {
                 $dataUrl = '/storage/' . $jsonFiles[0];
                 $historyUrl = str_replace('ownership_data_', 'ownership_history_', $dataUrl);
@@ -945,8 +946,10 @@ class DeskBriefController extends Controller
         $periodConclusionEngine = app(\App\Services\MarketIntelligence\PeriodConclusionEngine::class);
         $periodConclusion = $periodConclusionEngine->generateConclusion($date);
 
-        $sectorStocksCacheKey = 'desk_brief_sector_stocks_v2_' . substr($date, 0, 10);
-        $sectorStocks = Cache::remember($sectorStocksCacheKey, 300, function () use ($date) {
+        $sectorStocksCacheKey = 'desk_brief_sector_stocks_v3_' . substr($date, 0, 10);
+        $sectorStocks = Cache::get($sectorStocksCacheKey);
+        if (empty($sectorStocks) || !is_array($sectorStocks)) {
+            $sectorStocks = (function () use ($date) {
             $latestPriceDateForStocks = \App\Models\StockPrice::where('date', '<=', $date . ' 23:59:59')->max('date');
             $pricesMap = collect();
             $prevPricesMap = collect();
@@ -1052,8 +1055,12 @@ class DeskBriefController extends Controller
                             'marketCap' => $mcap
                         ];
                     })->sortByDesc('marketCap')->values();
-                });
-        });
+                })->toArray();
+            })();
+            if (!empty($sectorStocks)) {
+                Cache::put($sectorStocksCacheKey, $sectorStocks, 300);
+            }
+        }
 
         // Auto-sync IHSG MarketSnapshot for $date if missing
         $ihsgToday = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')->whereDate('date', $date)->first();
