@@ -9,36 +9,115 @@ def parse_ownership_mapping_excel(file_path):
     import openpyxl
     if not file_path or not os.path.exists(file_path):
         return {}
+    
+    mapping = {}
+
+    def extract_from_wb(wb):
+        # 1. Legacy mapping sheet 'Financial Data and Ratio'
+        if 'Financial Data and Ratio' in wb.sheetnames:
+            sheet = wb['Financial Data and Ratio']
+            for row in sheet.iter_rows(values_only=True):
+                if not row or len(row) < 7:
+                    continue
+                code = str(row[5]).strip().upper() if row[5] else ""
+                if not code or code == 'CODE' or len(code) > 6:
+                    continue
+                ubo = str(row[8]).strip() if len(row) > 8 and row[8] else ""
+                pdf_link = str(row[9]).strip() if len(row) > 9 and row[9] else ""
+                pengendali = str(row[10]).strip() if len(row) > 10 and row[10] else ""
+                alamat = str(row[11]).strip() if len(row) > 11 and row[11] else ""
+                indikasi_proxy = str(row[12]).strip() if len(row) > 12 and row[12] else ""
+                status = str(row[13]).strip() if len(row) > 13 and row[13] else ""
+                
+                mapping[code] = {
+                    "ubo": ubo,
+                    "pdf_link": pdf_link,
+                    "pengendali": pengendali,
+                    "alamat": alamat,
+                    "indikasi_proxy": indikasi_proxy,
+                    "status": status
+                }
+
+        # 2. Integrated Research '10 Audit UBO 122'
+        if '10 Audit UBO 122' in wb.sheetnames:
+            sheet = wb['10 Audit UBO 122']
+            for row in sheet.iter_rows(min_row=2, values_only=True):
+                if not row or len(row) < 8:
+                    continue
+                grp_name = str(row[1]).strip() if row[1] else ''
+                ubo_name = str(row[2]).strip() if row[2] else ''
+                audit_lvl = str(row[3]).strip() if row[3] else ''
+                tickers_str = str(row[5]).strip() if row[5] else ''
+                pdf_link = str(row[7]).strip() if row[7] else ''
+                
+                tickers = [t.strip().upper() for t in tickers_str.split(',') if t.strip()]
+                for tkr in tickers:
+                    if len(tkr) <= 6:
+                        prev = mapping.get(tkr, {})
+                        mapping[tkr] = {
+                            "ubo": prev.get("ubo") or ubo_name,
+                            "pdf_link": prev.get("pdf_link") or pdf_link,
+                            "pengendali": prev.get("pengendali") or grp_name,
+                            "alamat": prev.get("alamat") or '',
+                            "indikasi_proxy": prev.get("indikasi_proxy") or audit_lvl,
+                            "status": prev.get("status") or ('Berhasil' if pdf_link else 'Audit Riset')
+                        }
+
+        # 3. Clean relations '02 Relasi Bersih'
+        if '02 Relasi Bersih' in wb.sheetnames:
+            sheet = wb['02 Relasi Bersih']
+            for row in sheet.iter_rows(min_row=5, values_only=True):
+                if not row or len(row) < 3:
+                    continue
+                grp_name = str(row[1]).strip() if row[1] else ''
+                tkr = str(row[2]).strip().upper() if row[2] else ''
+                if not tkr or len(tkr) > 6:
+                    continue
+                rel_url = str(row[8]).strip() if len(row) > 8 and row[8] else ''
+                ubo_name = str(row[10]).strip() if len(row) > 10 and row[10] else ''
+                audit_lvl = str(row[11]).strip() if len(row) > 11 and row[11] else ''
+                
+                if tkr not in mapping:
+                    mapping[tkr] = {
+                        "ubo": ubo_name,
+                        "pdf_link": rel_url if rel_url.endswith('.pdf') else '',
+                        "pengendali": grp_name,
+                        "alamat": '',
+                        "indikasi_proxy": audit_lvl,
+                        "status": 'Relasi Terintegrasi'
+                    }
+                else:
+                    if not mapping[tkr].get("ubo") and ubo_name:
+                        mapping[tkr]["ubo"] = ubo_name
+                    if not mapping[tkr].get("pengendali") and grp_name:
+                        mapping[tkr]["pengendali"] = grp_name
+                    if not mapping[tkr].get("pdf_link") and rel_url.endswith('.pdf'):
+                        mapping[tkr]["pdf_link"] = rel_url
+
     try:
         wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
-        sheet = wb['Financial Data and Ratio'] if 'Financial Data and Ratio' in wb.sheetnames else wb.active
-        mapping = {}
-        for row in sheet.iter_rows(values_only=True):
-            if not row or len(row) < 7:
-                continue
-            code = str(row[5]).strip().upper() if row[5] else ""
-            if not code or code == 'CODE' or len(code) > 6:
-                continue
-            ubo = str(row[8]).strip() if len(row) > 8 and row[8] else ""
-            pdf_link = str(row[9]).strip() if len(row) > 9 and row[9] else ""
-            pengendali = str(row[10]).strip() if len(row) > 10 and row[10] else ""
-            alamat = str(row[11]).strip() if len(row) > 11 and row[11] else ""
-            indikasi_proxy = str(row[12]).strip() if len(row) > 12 and row[12] else ""
-            status = str(row[13]).strip() if len(row) > 13 and row[13] else ""
-            
-            mapping[code] = {
-                "ubo": ubo,
-                "pdf_link": pdf_link,
-                "pengendali": pengendali,
-                "alamat": alamat,
-                "indikasi_proxy": indikasi_proxy,
-                "status": status
-            }
+        extract_from_wb(wb)
         wb.close()
+
+        # Merge secondary master file if present
+        alt_paths = [
+            "docs/PRD/ownership/Avenir_Master_Konglomerasi_TERINTEGRASI_RisetMendalam_15Nov2026.xlsx",
+            "docs/PRD/ownership/Ownership_Mapping-4.xlsx",
+            "storage/app/private/ownership_excel/Avenir_Master_Konglomerasi_TERINTEGRASI_RisetMendalam_15Nov2026.xlsx"
+        ]
+        for ap in alt_paths:
+            if os.path.exists(ap) and os.path.abspath(ap) != os.path.abspath(file_path):
+                try:
+                    alt_wb = openpyxl.load_workbook(ap, read_only=True, data_only=True)
+                    extract_from_wb(alt_wb)
+                    alt_wb.close()
+                except Exception:
+                    pass
+
         return mapping
     except Exception as e:
         sys.stderr.write(f"Warning: Failed to parse mapping excel: {e}\n")
-        return {}
+        return mapping
 
 
 def title_case(s):
@@ -888,7 +967,11 @@ def main():
     brokers_path = sys.argv[5]
     master_stocks_path = sys.argv[6]
 
-    default_mapping = "docs/PRD/ownership/Ownership_Mapping-4.xlsx"
+    default_mapping = "docs/PRD/ownership/Avenir_Master_Konglomerasi_TERINTEGRASI_RisetMendalam_15Nov2026.xlsx"
+    if not os.path.exists(default_mapping):
+        default_mapping = "storage/app/private/ownership_excel/Avenir_Master_Konglomerasi_TERINTEGRASI_RisetMendalam_15Nov2026.xlsx"
+    if not os.path.exists(default_mapping):
+        default_mapping = "docs/PRD/ownership/Ownership_Mapping-4.xlsx"
     if not os.path.exists(default_mapping):
         default_mapping = "docs/PRD/ownership/Ownership_Mapping-3.xlsx"
     mapping_path = sys.argv[7] if len(sys.argv) > 7 else default_mapping

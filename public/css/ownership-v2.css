@@ -472,7 +472,8 @@
 }
 
 .oi-root .networkWrap:active { cursor: grabbing; }
-.oi-root .svgnet { width: 100%; height: 100%; display: block; user-select: none; }
+.oi-root .svgnet { width: 100%; height: 100%; display: block; user-select: none; contain: layout paint; }
+.oi-root #netZoomG { will-change: transform; transform-origin: 0 0; }
 .oi-root .netlink { stroke: #7C7C76; stroke-width: 1.5; opacity: .62; fill: none; stroke-linejoin: round; stroke-linecap: butt; }
 .oi-root .netlink.lshadow { stroke: #b57bff; stroke-width: 1.5; opacity: .82; stroke-dasharray: 1 4; }
 .oi-root .netlink.lnew { stroke: var(--teal); opacity: .85; }
@@ -485,7 +486,7 @@
 .oi-root .netelabels .elabel.show { opacity: 1; }
 .oi-root .netnode { cursor: grab; }
 .oi-root .netnode.grabbing { cursor: grabbing; }
-.oi-root .netnode circle { filter: drop-shadow(0 5px 12px rgba(0,0,0,.5)); transition: stroke-width .1s; }
+.oi-root .netnode circle { transition: stroke-width .1s; }
 .oi-root .netnode:hover circle { stroke-width: 3.5px; }
 .oi-root .netnode.dim { opacity: .16; transition: opacity .12s; }
 .oi-root .netnode.hot circle { stroke-width: 3.5px; }

@@ -79,6 +79,41 @@ const allFeedItems = computed(() => {
     });
   });
 
+  // 3. Official IDX Disclosures & UBO Audit Reports (Laporan IDX & PDF)
+  const audits = data.audits || {};
+  Object.keys(audits).forEach((k) => {
+    const a = audits[k];
+    if (!a) return;
+    const ticker = a.ticker || k.replace(/^E:/, '');
+    const hasPdf = Boolean(a.pdfLink);
+    const investor = a.controller?.name || a.pengendaliLangsung || a.ubo;
+    if (!hasPdf && !investor) return;
+
+    out.push({
+      sumber: 'idx',
+      tanggal: latestDate,
+      _u: parseDateSortable(latestDate),
+      ticker: ticker,
+      investor: investor || 'Pengendali / Pemegang Utama',
+      broker: a.statusEkstraksi === 'Berhasil' ? 'Terverifikasi IDX' : (hasPdf ? 'Lampiran Resmi IDX' : 'Keterbukaan IDX'),
+      aksi: 'Buy',
+      saham: Math.round(((a.controller?.pct || a.top1 || 50) * 1000000)),
+      kini: Math.round(((a.controller?.pct || a.top1 || 50) * 1000000)),
+      kiniPct: a.controller?.pct || a.top1 || null,
+      lalu: null,
+      laluPct: null,
+      dPct: null,
+      nilai: null,
+      harga: null,
+      tipe: a.controller?.type || (a.ubo ? 'UBO / Controller' : 'Corporate'),
+      pdfUrl: a.pdfLink || null,
+      domisili: a.alamatPengendali || '',
+      ubo: a.ubo || '',
+      pengendaliLangsung: a.pengendaliLangsung || '',
+      keterangan: a.indikasiProxy || '',
+    });
+  });
+
   out.sort((a, b) => b._u.urut - a._u.urut || Math.abs(b.saham) - Math.abs(a.saham));
   return out;
 });
@@ -153,7 +188,7 @@ function jumpToIssuer(ticker) {
     <!-- Filter Bar -->
     <div class="ovBar">
       <button
-        v-for="src in [['all', 'Semua'], ['5%', 'KSEI 5%'], ['1%', 'KSEI 1%']]"
+        v-for="src in [['all', 'Semua'], ['idx', 'Laporan IDX'], ['5%', 'KSEI 5%'], ['1%', 'KSEI 1%']]"
         :key="src[0]"
         type="button"
         class="ovPil"
@@ -221,11 +256,14 @@ function jumpToIssuer(ticker) {
         <div class="insRow2">
           <span class="k">Previous</span>
           <span class="v">
-            {{ fmtNum(r.lalu) }}<template v-if="r.laluPct != null"> ({{ fmtPct(r.laluPct) }})</template>
+            <template v-if="r.lalu != null">
+              {{ fmtNum(r.lalu) }}<template v-if="r.laluPct != null"> ({{ fmtPct(r.laluPct) }})</template>
+            </template>
+            <template v-else>—</template>
           </span>
         </div>
         <div class="insRow2">
-          <span class="k">Broker</span>
+          <span class="k">Broker / Validasi</span>
           <span class="v">{{ r.broker || '—' }}</span>
         </div>
         <div class="insRow2">
@@ -234,7 +272,19 @@ function jumpToIssuer(ticker) {
         </div>
         <div class="insRow2">
           <span class="k">Source</span>
-          <span class="v">KSEI {{ r.sumber }}</span>
+          <span class="v">{{ r.sumber === 'idx' ? 'Laporan IDX' : `KSEI ${r.sumber}` }}</span>
+        </div>
+        <div v-if="r.pdfUrl" class="insRow2" style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,0.08);">
+          <span class="k">Dokumen</span>
+          <a :href="r.pdfUrl" target="_blank" rel="noopener noreferrer" class="pdfBadge" @click.stop>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 3px;">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+            PDF IDX ↗
+          </a>
         </div>
       </div>
     </div>
@@ -246,29 +296,52 @@ function jumpToIssuer(ticker) {
     </div>
 
     <div class="ovNote">
-      Buy dan Sell di sini mencerminkan perubahan posisi pemegang antara dua posisi berkas KSEI (5% harian dan 1% bulanan).
+      Buy dan Sell di sini mencerminkan pergerakan posisi pemegang saham KSEI (5% harian, 1% bulanan) serta Laporan Keterbukaan Informasi Kepemilikan Resmi IDX (termasuk UBO dan lampiran PDF).
     </div>
 
     <!-- Modal Rincian -->
     <OwnershipDetailModal
       :open="!!activeCard"
       :title="activeCard ? `${activeCard.ticker} · ${truncateText(activeCard.investor, 40)}` : ''"
-      :badge="activeCard?.aksi || ''"
+      :badge="activeCard?.sumber === 'idx' ? 'Laporan IDX' : activeCard?.aksi || ''"
       :badge-class="activeCard?.aksi === 'Buy' ? 't-INCREASE' : 't-DECREASE'"
       @close="activeCard = null"
     >
       <template v-if="activeCard">
         <div class="ovModalGrid">
           <div class="ovRinci"><div class="k">Tanggal</div><div class="v">{{ activeCard._u.label }}</div></div>
-          <div class="ovRinci"><div class="k">Sumber</div><div class="v">KSEI {{ activeCard.sumber }}</div></div>
+          <div class="ovRinci"><div class="k">Sumber</div><div class="v">{{ activeCard.sumber === 'idx' ? 'Laporan Resmi IDX' : `KSEI ${activeCard.sumber}` }}</div></div>
           <div class="ovRinci"><div class="k">Perubahan Saham</div><div class="v">{{ activeCard.saham > 0 ? '+' : '' }}{{ fmtNum(activeCard.saham) }}</div></div>
           <div class="ovRinci"><div class="k">Perubahan Porsi</div><div class="v">{{ activeCard.dPct != null ? `${activeCard.dPct >= 0 ? '+' : ''}${activeCard.dPct.toFixed(2)}%` : '—' }}</div></div>
           <div class="ovRinci"><div class="k">Posisi Kini</div><div class="v">{{ fmtNum(activeCard.kini) }} ({{ fmtPct(activeCard.kiniPct) }})</div></div>
-          <div class="ovRinci"><div class="k">Posisi Sebelumnya</div><div class="v">{{ fmtNum(activeCard.lalu) }} ({{ fmtPct(activeCard.laluPct) }})</div></div>
-          <div class="ovRinci"><div class="k">Broker</div><div class="v">{{ activeCard.broker || '—' }}</div></div>
+          <div class="ovRinci"><div class="k">Posisi Sebelumnya</div><div class="v">{{ activeCard.lalu != null ? `${fmtNum(activeCard.lalu)} (${fmtPct(activeCard.laluPct)})` : '—' }}</div></div>
+          <div class="ovRinci"><div class="k">Broker / Status</div><div class="v">{{ activeCard.broker || '—' }}</div></div>
           <div class="ovRinci"><div class="k">Tipe</div><div class="v">{{ activeCard.tipe || '—' }}</div></div>
+          <div v-if="activeCard.ubo" class="ovRinci" style="grid-column: 1 / -1;">
+            <div class="k">Ultimate Beneficial Owner (UBO)</div>
+            <div class="v" style="color: var(--amber); font-weight: 600;">{{ activeCard.ubo }}</div>
+          </div>
+          <div v-if="activeCard.pengendaliLangsung" class="ovRinci" style="grid-column: 1 / -1;">
+            <div class="k">Pengendali Langsung</div>
+            <div class="v">{{ activeCard.pengendaliLangsung }}</div>
+          </div>
+          <div v-if="activeCard.domisili" class="ovRinci" style="grid-column: 1 / -1;">
+            <div class="k">Alamat / Domisili</div>
+            <div class="v">{{ activeCard.domisili }}</div>
+          </div>
+          <div v-if="activeCard.pdfUrl" class="ovRinci" style="grid-column: 1 / -1;">
+            <div class="k">Dokumen Resmi IDX</div>
+            <div class="v">
+              <a :href="activeCard.pdfUrl" target="_blank" rel="noopener noreferrer" class="pdfBadge" style="font-size: 12px; padding: 4px 10px;">
+                Buka Lampiran Dokumen PDF Resmi IDX ↗
+              </a>
+            </div>
+          </div>
         </div>
-        <div style="display: flex; justify-content: flex-end;">
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px;">
+          <a v-if="activeCard.pdfUrl" :href="activeCard.pdfUrl" target="_blank" rel="noopener noreferrer" class="btn" style="background: rgba(53, 214, 143, 0.15); color: #35D68F; border: 1px solid rgba(53, 214, 143, 0.4);">
+            Unduh / Buka PDF ↗
+          </a>
           <button type="button" class="btn green" @click="jumpToIssuer(activeCard.ticker)">
             Lihat Pemegang Saham {{ activeCard.ticker }} →
           </button>
@@ -277,4 +350,25 @@ function jumpToIssuer(ticker) {
     </OwnershipDetailModal>
   </div>
 </template>
+
+<style scoped>
+.pdfBadge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #35D68F;
+  background: rgba(53, 214, 143, 0.12);
+  border: 1px solid rgba(53, 214, 143, 0.3);
+  padding: 2px 7px;
+  border-radius: 3px;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+.pdfBadge:hover {
+  background: rgba(53, 214, 143, 0.22);
+  border-color: #35D68F;
+  color: #fff;
+}
+</style>
 
