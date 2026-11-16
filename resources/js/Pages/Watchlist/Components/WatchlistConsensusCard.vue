@@ -34,7 +34,7 @@
                         {{ mainRet >= 0 ? '+' : '' }}{{ mainRet.toFixed(1) }}%
                     </span>
                 </div>
-                <div class="kk-card-footnote">Modal awal: 100.0 (Sesi #1)</div>
+                <div class="kk-card-footnote">Modal awal: 100.0 ({{ startDateStr }})</div>
             </div>
 
             <!-- 2. UNGGUL IHSG -->
@@ -113,8 +113,8 @@
         <!-- GRAFIK SVG EQUITY CURVE 4 GARIS -->
         <div class="kk-chart-box" v-if="_kkSiap">
             <div class="kk-chart-header">
-                <span class="kk-chart-title">Kurva Ekuitas Portofolio (Simulasi Backtest Sesi #1 – #{{ datesCount }})</span>
-                <span class="kk-chart-range">{{ startDateStr }} – {{ endDateStr }}</span>
+                <span class="kk-chart-title">Kurva Ekuitas Portofolio (Periode: {{ startDateStr }} – {{ endDateStr }})</span>
+                <span class="kk-chart-range">{{ sessionCount }} Sesi Bursa</span>
             </div>
 
             <!-- Area SVG Chart -->
@@ -179,6 +179,21 @@
                     >
                         <title>Jual: {{ t.symbol }} @ {{ formatNum(t.price) }} ({{ t.date }})</title>
                     </polygon>
+
+                    <!-- Penanda Tanggal Sumbu X -->
+                    <g class="kk-x-axis-ticks">
+                        <text 
+                            v-for="(tick, idx) in dateTicks" 
+                            :key="`dtick-${idx}`"
+                            :x="tick.x" 
+                            :y="svgH - 8" 
+                            fill="#6B7280" 
+                            font-size="9"
+                            :text-anchor="tick.anchor"
+                        >
+                            {{ tick.label }}
+                        </text>
+                    </g>
                 </svg>
             </div>
 
@@ -362,9 +377,10 @@ const alphaIhsg = computed(() => {
     return cons - ihsg;
 });
 
-const datesCount = computed(() => kinerja.value.chart?.dates?.length || 41);
-const startDateStr = computed(() => kinerja.value.chart?.dates?.[0] || 'Sesi #1');
-const endDateStr = computed(() => kinerja.value.chart?.dates?.[datesCount.value - 1] || 'Sesi #41');
+const datesCount = computed(() => kinerja.value.chart?.dates?.length || 0);
+const sessionCount = computed(() => kinerja.value.chart?.session_count || datesCount.value || 0);
+const startDateStr = computed(() => kinerja.value.chart?.start_date || kinerja.value.chart?.dates?.[0] || 'Awal Sesi');
+const endDateStr = computed(() => kinerja.value.chart?.end_date || kinerja.value.chart?.dates?.[datesCount.value - 1] || 'Akhir Sesi');
 
 // Dimensions for SVG Equity Curve
 const svgW = 800;
@@ -372,7 +388,43 @@ const svgH = 260;
 const paddingL = 35;
 const paddingR = 20;
 const paddingTop = 20;
-const paddingBottom = 25;
+const paddingBottom = 28;
+
+const dateTicks = computed(() => {
+    const dates = kinerja.value.chart?.dates || [];
+    if (!dates.length) return [];
+    const len = dates.length;
+    const drawW = svgW - paddingL - paddingR;
+
+    if (len <= 5) {
+        return dates.map((d, i) => ({
+            label: d,
+            x: paddingL + (i / Math.max(1, len - 1)) * drawW,
+            anchor: i === 0 ? 'start' : (i === len - 1 ? 'end' : 'middle'),
+        }));
+    }
+
+    // Ambil 5 titik tanggal merata di sepanjang kurva
+    const indices = [
+        0,
+        Math.floor(len * 0.25),
+        Math.floor(len * 0.5),
+        Math.floor(len * 0.75),
+        len - 1,
+    ];
+
+    return indices.map((idx, step) => {
+        const x = paddingL + (idx / Math.max(1, len - 1)) * drawW;
+        let anchor = 'middle';
+        if (step === 0) anchor = 'start';
+        if (step === indices.length - 1) anchor = 'end';
+        return {
+            label: dates[idx],
+            x,
+            anchor,
+        };
+    });
+});
 
 const minVal = computed(() => {
     const all = [

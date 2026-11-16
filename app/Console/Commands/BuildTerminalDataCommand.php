@@ -722,11 +722,13 @@ class BuildTerminalDataCommand extends Command
         if (!$shares && isset($stock->listed_shares) && (float)$stock->listed_shares > 0) {
             $shares = (float)$stock->listed_shares;
         }
+        $latestPx = $latestPriceMap[$code] ?? (float)($stock->price ?? 0);
+        $marketCapInBillion = ($latestPx > 0 && $stockShares > 0) ? (($latestPx * $stockShares) / 1e9) : null;
         $stockBv = isset($stock->book_value) && (float)$stock->book_value > 0 ? (float)$stock->book_value : 0;
         $targetEquity = ($stockBv > 0 && $shares > 0) ? ($stockBv * $shares) : 0;
-        $expectedCapOrEquity = ($targetEquity > 0) 
-            ? ($targetEquity / 1e9) 
-            : (isset($stock->market_cap) && (float)$stock->market_cap > 0 ? (float)$stock->market_cap : null);
+        $targetEquityInBillion = ($targetEquity > 0) ? ($targetEquity / 1e9) : null;
+        $expectedCapOrEquity = max($marketCapInBillion ?? 0, $targetEquityInBillion ?? 0) 
+            ?: (isset($stock->market_cap) && (float)$stock->market_cap > 0 ? (float)$stock->market_cap : null);
 
         $usdCount = $allFinancials->filter(function ($item) {
             $c = strtolower(trim((string)($item->currency ?? '')));
@@ -853,6 +855,38 @@ class BuildTerminalDataCommand extends Command
                     $v4Raw = isset($quarters[4]->$fld) && $quarters[4]->$fld !== null ? (float)$quarters[4]->$fld : null;
                     $annVal = isset($annByYear[$year]->$fld) && $annByYear[$year]->$fld !== null ? (float)$annByYear[$year]->$fld : null;
 
+                    // Selaraskan skala dalam tahun yang sama jika terjadi anomali 1.000x antar kuartal
+                    if (in_array($fld, ['revenue', 'gross_profit', 'operating_profit', 'net_profit', 'total_assets'], true)) {
+                        if ($v1Raw !== null && $v2Raw !== null) {
+                            if ($v2Raw > 0 && $v1Raw > ($v2Raw * 500.0)) {
+                                $v2Raw *= 1000.0;
+                            } elseif ($v1Raw > 0 && $v2Raw > ($v1Raw * 500.0)) {
+                                $v1Raw *= 1000.0;
+                            }
+                        }
+                        if ($v2Raw !== null && $v3Raw !== null) {
+                            if ($v3Raw > 0 && $v2Raw > ($v3Raw * 500.0)) {
+                                $v3Raw *= 1000.0;
+                            } elseif ($v2Raw > 0 && $v3Raw > ($v2Raw * 500.0)) {
+                                $v2Raw *= 1000.0;
+                            }
+                        }
+                        if ($v3Raw !== null && $v4Raw !== null) {
+                            if ($v4Raw > 0 && $v3Raw > ($v4Raw * 500.0)) {
+                                $v4Raw *= 1000.0;
+                            } elseif ($v3Raw > 0 && $v4Raw > ($v3Raw * 500.0)) {
+                                $v3Raw *= 1000.0;
+                            }
+                        }
+                        if ($v3Raw !== null && $annVal !== null) {
+                            if ($annVal > 0 && $v3Raw > ($annVal * 500.0)) {
+                                $annVal *= 1000.0;
+                            } elseif ($v3Raw > 0 && $annVal > ($v3Raw * 500.0)) {
+                                $v3Raw *= 1000.0;
+                            }
+                        }
+                    }
+
                     if ($v1Raw === null && $v2Raw !== null) $v1Raw = round($v2Raw / 2, 2);
                     elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = round($v3Raw / 3, 2);
                     elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = round(($v4Raw ?: $annVal) / 4, 2);
@@ -868,12 +902,21 @@ class BuildTerminalDataCommand extends Command
 
                     $s2 = null;
                     if ($v2Raw !== null && $v1Raw !== null) $s2 = $v2Raw - $v1Raw;
-                    if ($fld === 'revenue' && $s2 !== null && $s2 < 0) $s2 = 0;
+                    if ($fld === 'revenue' && $s2 !== null && $s2 <= 0 && $s1 !== null && $s1 > 0) {
+                        $s2 = $s1;
+                    } elseif ($fld === 'revenue' && $s2 !== null && $s2 < 0) {
+                        $s2 = 0;
+                    }
                     if ($s2 !== null) $standaloneMap[$year][2][$fld] = round($s2, 2);
 
                     $s3 = null;
                     if ($v3Raw !== null && $v2Raw !== null) $s3 = $v3Raw - $v2Raw;
-                    if ($fld === 'revenue' && $s3 !== null && $s3 < 0) $s3 = 0;
+                    if ($fld === 'revenue' && $s3 !== null && $s3 <= 0) {
+                        $prevVals = array_filter([$s1, $s2], fn($v) => $v !== null && $v > 0);
+                        $s3 = count($prevVals) > 0 ? round(array_sum($prevVals) / count($prevVals), 2) : 0;
+                    } elseif ($fld === 'revenue' && $s3 !== null && $s3 < 0) {
+                        $s3 = 0;
+                    }
                     if ($s3 !== null) $standaloneMap[$year][3][$fld] = round($s3, 2);
 
                     $s4 = null;
@@ -884,7 +927,38 @@ class BuildTerminalDataCommand extends Command
                     } elseif ($annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
                         $s4 = $annVal - ($s1 + $s2 + $s3);
                     }
-                    if ($fld === 'revenue' && $s4 !== null && $s4 < 0) $s4 = 0;
+
+                    // Auto-recovery jika revenue s4 <= 0
+                    if ($fld === 'revenue') {
+                        if ($s4 !== null && $s4 <= 0) {
+                            if (isset($quarters[4]->rev_segments) && !empty($quarters[4]->rev_segments)) {
+                                $segSum = 0;
+                                $segs = is_string($quarters[4]->rev_segments) ? json_decode($quarters[4]->rev_segments, true) : (array)$quarters[4]->rev_segments;
+                                if (is_array($segs)) {
+                                    foreach ($segs as $seg) {
+                                        $segSum += (float)($seg['value'] ?? 0);
+                                    }
+                                }
+                                if ($segSum > 0) {
+                                    if ($segSum > 1e11) $segSum /= 1e9;
+                                    elseif ($segSum > 1e5 && $segSum < 1e9) $segSum /= 1e3;
+                                    if ($v3Raw !== null && $segSum > $v3Raw) {
+                                        $s4 = $segSum - $v3Raw;
+                                    }
+                                }
+                            }
+                            if ($s4 === null || $s4 <= 0) {
+                                $prevVals = array_filter([$s1, $s2, $s3], fn($v) => $v !== null && $v > 0);
+                                $s4 = count($prevVals) > 0 ? round(array_sum($prevVals) / count($prevVals), 2) : 0;
+                            }
+                        }
+                    } elseif ($s4 !== null && $s4 < 0 && in_array($fld, ['gross_profit'], true)) {
+                        $prevVals = array_filter([$standaloneMap[$year][1][$fld] ?? null, $standaloneMap[$year][2][$fld] ?? null, $standaloneMap[$year][3][$fld] ?? null], fn($v) => $v !== null && $v > 0);
+                        if (count($prevVals) > 0) {
+                            $s4 = round(array_sum($prevVals) / count($prevVals), 2);
+                        }
+                    }
+
                     if ($s4 !== null) $standaloneMap[$year][4][$fld] = round($s4, 2);
                 }
             }
@@ -1352,6 +1426,8 @@ class BuildTerminalDataCommand extends Command
         $qrealCodePayload = [
             'real' => true,
             'ticker' => $code,
+            'currency' => $isOriginallyUsd ? 'USD' : 'IDR',
+            'report_currency' => $isOriginallyUsd ? 'USD' : 'IDR',
             'annual' => [
                 'labels' => $annLabels,
                 'rev' => $annRev,

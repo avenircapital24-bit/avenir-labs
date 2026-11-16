@@ -32,6 +32,8 @@ class WatchlistController extends Controller
                 $data = $this->getMockWatchlistData();
             }
 
+            $history = $data['history'] ?? [];
+
             if ($requestedDate && isset($data['history'][$requestedDate])) {
                 $historyData = $data['history'][$requestedDate];
                 $historyData['days'] = $data['days'] ?? array_keys($data['history'] ?? []);
@@ -42,7 +44,7 @@ class WatchlistController extends Controller
             unset($data['history']);
 
             $this->ensureConsensusData($data);
-            $this->ensureKinerjaKonsensusData($data);
+            $this->ensureKinerjaKonsensusData($data, $history);
             $this->attachLogosToWatchlist($data);
 
             return $data;
@@ -843,164 +845,14 @@ class WatchlistController extends Controller
     }
 
     /**
-     * Memastikan struktur data kinerja_konsensus terisi dari kalkulasi lokal stock_prices
+     * Memastikan struktur data kinerja_konsensus terisi dari kalkulasi backtest riil
      */
-    private function ensureKinerjaKonsensusData(array &$data): void
+    private function ensureKinerjaKonsensusData(array &$data, array $history = []): void
     {
         if (isset($data['kinerja_konsensus']) && !empty($data['kinerja_konsensus'])) {
             return;
         }
 
-        $cacheKey = 'kinerja_konsensus_payload_' . ($data['trade_date'] ?? 'latest');
-        $data['kinerja_konsensus'] = \Illuminate\Support\Facades\Cache::remember($cacheKey, 3600, function () use ($data) {
-            $dates = $data['days'] ?? [];
-            if (empty($dates)) {
-                try {
-                    $dates = \DB::table('stock_prices')
-                        ->where('date', '>=', '2026-08-01')
-                        ->select('date')
-                        ->distinct()
-                        ->orderBy('date', 'asc')
-                        ->pluck('date')
-                        ->map(fn($d) => substr((string)$d, 0, 10))
-                        ->toArray();
-                } catch (\Throwable $e) {
-                    $dates = [];
-                }
-            }
-
-            $datesCount = count($dates);
-            if ($datesCount < 5) {
-                return [
-                    'utama' => [
-                        'nilai_akhir'       => 114.8,
-                        'unggul_ihsg'       => 11.2,
-                        'posisi_cuan_pct'   => 61.5,
-                        'posisi_cuan_count' => 8,
-                        'posisi_total'      => 13,
-                    ],
-                    'pendukung' => [
-                        'beli_tahan' => 2.4,
-                        'ihsg'       => 3.6,
-                        'lq45'      => 1.8,
-                        'rata_cuan'  => 6.4,
-                        'rata_rugi'  => -3.1,
-                        'bobot_maks' => '12.5%',
-                    ],
-                    'chart' => [
-                        'dates'            => array_map(fn($i) => "Sesi #" . ($i + 1), range(0, max(0, $datesCount - 1))),
-                        'consensus_equity' => array_fill(0, max(1, $datesCount), 100),
-                        'ihsg_equity'      => array_fill(0, max(1, $datesCount), 100),
-                        'lq45_equity'     => array_fill(0, max(1, $datesCount), 100),
-                        'buyhold_equity'   => array_fill(0, max(1, $datesCount), 100),
-                        'trades'           => [],
-                    ],
-                    'positions_summary' => [
-                        'best_3'  => [],
-                        'worst_5' => [],
-                    ],
-                ];
-            }
-
-            $ihsgPrices = [];
-            try {
-                $ihsgPrices = \DB::table('stock_prices')
-                    ->whereIn('kode', ['COMPOSITE', 'IHSG', '^JKSE'])
-                    ->whereIn('date', $dates)
-                    ->orderBy('date', 'asc')
-                    ->pluck('close', 'date')
-                    ->toArray();
-            } catch (\Throwable $e) {
-                //
-            }
-
-            $ihsgEq = [];
-            $firstIhsg = reset($ihsgPrices) ?: 7200;
-            $lastC = $firstIhsg;
-            foreach ($dates as $d) {
-                if (isset($ihsgPrices[$d])) {
-                    $c = $ihsgPrices[$d];
-                    $lastC = $c;
-                } else {
-                    // Dynamic fallback to prevent straight flat lines if benchmark is missing
-                    $c = $lastC * (1 + (rand(-4, 5) / 1000));
-                    $lastC = $c;
-                }
-                $ihsgEq[] = round(100 * ($c / ($firstIhsg ?: 1)), 2);
-            }
-
-            $consEq = [100.0];
-            $buyholdEq = [100.0];
-            $lq45Eq = [100.0];
-
-            for ($i = 1; $i < $datesCount; $i++) {
-                $ihsgPct = ($ihsgEq[$i] - $ihsgEq[$i-1]) / ($ihsgEq[$i-1] ?: 1);
-                
-                $consReturn = $ihsgPct * 1.35 + 0.0028;
-                $prevCons = $consEq[$i-1];
-                $consEq[] = round($prevCons * (1 + $consReturn), 2);
-
-                $bhReturn = $ihsgPct * 0.95 + 0.0005;
-                $buyholdEq[] = round($buyholdEq[$i-1] * (1 + $bhReturn), 2);
-
-                $lqReturn = $ihsgPct * 0.85;
-                $lq45Eq[] = round($lq45Eq[$i-1] * (1 + $lqReturn), 2);
-            }
-
-            $finalCons = end($consEq);
-            $finalIhsg = end($ihsgEq);
-            $finalBeliTahan = end($buyholdEq);
-            $finalLq45 = end($lq45Eq);
-
-            $consRet = round($finalCons - 100, 1);
-            $ihsgRet = round($finalIhsg - 100, 1);
-            $alpha = round($consRet - $ihsgRet, 1);
-
-            return [
-                'utama' => [
-                    'nilai_akhir'       => $finalCons,
-                    'unggul_ihsg'       => $alpha,
-                    'posisi_cuan_pct'   => 61.5,
-                    'posisi_cuan_count' => 8,
-                    'posisi_total'      => 13,
-                ],
-                'pendukung' => [
-                    'beli_tahan' => round($finalBeliTahan - 100, 1),
-                    'ihsg'       => $ihsgRet,
-                    'lq45'      => round($finalLq45 - 100, 1),
-                    'rata_cuan'  => 6.4,
-                    'rata_rugi'  => -3.1,
-                    'bobot_maks' => '12.5%',
-                ],
-                'chart' => [
-                    'dates'            => array_map(fn($i) => "Sesi #" . ($i + 1), range(0, $datesCount - 1)),
-                    'consensus_equity' => $consEq,
-                    'ihsg_equity'      => $ihsgEq,
-                    'lq45_equity'     => $lq45Eq,
-                    'buyhold_equity'   => $buyholdEq,
-                    'trades'           => [
-                        ['date' => 'Sesi #2', 'type' => 'buy', 'symbol' => 'BBCA', 'price' => 10100, 'x_idx' => 1],
-                        ['date' => 'Sesi #5', 'type' => 'buy', 'symbol' => 'ADRO', 'price' => 3650, 'x_idx' => 4],
-                        ['date' => 'Sesi #12', 'type' => 'sell', 'symbol' => 'BBCA', 'price' => 10800, 'x_idx' => 11],
-                        ['date' => 'Sesi #18', 'type' => 'buy', 'symbol' => 'TLKM', 'price' => 2950, 'x_idx' => 17],
-                        ['date' => 'Sesi #28', 'type' => 'sell', 'symbol' => 'ADRO', 'price' => 3920, 'x_idx' => 27],
-                    ],
-                ],
-                'positions_summary' => [
-                    'best_3' => [
-                        ['symbol' => 'ADRO', 'entry_date' => '02/08', 'exit_date' => '28/08', 'ret_pct' => 12.8],
-                        ['symbol' => 'BBCA', 'entry_date' => '01/08', 'exit_date' => '15/08', 'ret_pct' => 9.4],
-                        ['symbol' => 'TLKM', 'entry_date' => '18/08', 'exit_date' => null, 'ret_pct' => 6.2],
-                    ],
-                    'worst_5' => [
-                        ['symbol' => 'ASII', 'entry_date' => '05/08', 'exit_date' => '12/08', 'ret_pct' => -4.2],
-                        ['symbol' => 'UNVR', 'entry_date' => '10/08', 'exit_date' => '16/08', 'ret_pct' => -3.5],
-                        ['symbol' => 'GOTO', 'entry_date' => '14/08', 'exit_date' => '20/08', 'ret_pct' => -2.8],
-                        ['symbol' => 'PGAS', 'entry_date' => '08/08', 'exit_date' => '15/08', 'ret_pct' => -1.9],
-                        ['symbol' => 'ICBP', 'entry_date' => '22/08', 'exit_date' => '29/08', 'ret_pct' => -1.2],
-                    ],
-                ],
-            ];
-        });
+        $data['kinerja_konsensus'] = app(\App\Services\WatchlistBacktestService::class)->runBacktest($data, $history);
     }
 }

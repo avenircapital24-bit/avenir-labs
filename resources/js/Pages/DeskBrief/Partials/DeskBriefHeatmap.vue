@@ -12,6 +12,18 @@
       </div>
       
       <div class="stmap-ctrls">
+        <!-- Back Button to Reset Sector Zoom (Moved outside #stmap) -->
+        <button
+          v-if="currentZoom"
+          type="button"
+          class="stmap-back-btn"
+          @click="resetZoom"
+        >
+          <span class="ar">←</span>
+          <span>Semua Sektor</span>
+          <span class="sub">({{ currentZoom }})</span>
+        </button>
+
         <!-- View Mode: Heatmap vs List -->
         <div class="seg seg-view">
           <button :class="{ on: viewType === 'heatmap' }" @click="viewType = 'heatmap'">
@@ -38,21 +50,18 @@
 
     <!-- Main Container -->
     <div id="stmap" ref="stmapContainer">
-      <!-- FAB Back Button to Reset Sector Zoom -->
-      <div class="stmap-fab" :class="{ show: currentZoom }" @click="resetZoom">
-        <span class="ar">←</span>
-        <span>SEMUA SEKTOR</span>
-        <span class="sub" v-if="currentZoom">({{ currentZoom }})</span>
-      </div>
-
       <!-- HEATMAP VIEW MODE -->
       <template v-if="viewType === 'heatmap'">
+        <div v-if="!layoutTiles.length" class="stmap-empty">
+          Belum ada data emiten untuk {{ currentZoom ? `sektor ${currentZoom}` : 'peta bursa' }}.
+        </div>
         <!-- HTML Treemap Tiles Overlay -->
-        <div class="stmap-tiles-wrap" :style="{ width: stageWidth + 'px', height: stageHeight + 'px' }">
+        <div v-else class="stmap-tiles-wrap" :style="{ width: stageWidth + 'px', height: stageHeight + 'px' }">
           <div 
             v-for="tile in layoutTiles" 
             :key="tile.id"
             class="stmap-tile"
+            :title="`${tile.name}: ${tile.retStr}`"
             :style="{
               left: tile.x + 'px',
               top: tile.y + 'px',
@@ -65,9 +74,13 @@
           >
             <!-- Sector Tile Content (Overview Mode) -->
             <template v-if="!currentZoom">
-              <div class="tile-content sector-tile">
+              <div
+                v-if="tile.showTitle"
+                class="tile-content sector-tile"
+                :class="{ 'is-vertical': tile.isVertical }"
+              >
                 <span class="sec-label" :style="{ fontSize: tile.titleFontSize + 'px' }">{{ tile.title }}</span>
-                <span class="sec-ret" :style="{ fontSize: tile.subFontSize + 'px' }">{{ tile.retStr }}</span>
+                <span v-if="tile.showSub" class="sec-ret" :style="{ fontSize: tile.subFontSize + 'px' }">{{ tile.retStr }}</span>
               </div>
             </template>
 
@@ -167,10 +180,10 @@
                   <td class="text-[11.5px] text-[var(--muted)] font-medium">
                     {{ stk.sector || currentZoom || 'Finance' }}
                   </td>
-                  <td class="text-right font-mono text-[12px] text-[var(--muted)]">
-                    Rp {{ formatNum(stk.mcap || stk.marketCap || 50) }} T
+                  <td class="text-right font-mono text-[12px] text-[var(--muted)] whitespace-nowrap">
+                    Rp {{ formatNum(stk.mcap || stk.marketCap || 0) }} T
                   </td>
-                  <td class="text-right font-mono font-bold text-[12px]">
+                  <td class="text-right font-mono font-bold text-[12px] whitespace-nowrap">
                     <span :class="stk.wret >= 0 ? 'text-[#35D68F]' : 'text-[#F2596E]'">
                       {{ stk.wret >= 0 ? '+' : '' }}{{ (stk.wret || 0).toFixed(2) }}%
                     </span>
@@ -188,11 +201,14 @@
       </template>
     </div>
 
-    <!-- Scale Legend -->
+    <!-- Scale Legend & Breadth Counter -->
     <div class="scale">
-      <span>−5%</span>
-      <span id="stmapScale" class="scale-bar"></span>
-      <span>+5%</span>
+      <span class="breadth-down">▼ {{ breadthStats.down }} Emiten Turun</span>
+      <div class="scale-center">
+        <span id="stmapScale" class="scale-bar"></span>
+        <span v-if="breadthStats.flat > 0" class="breadth-flat">{{ breadthStats.flat }} Tetap</span>
+      </div>
+      <span class="breadth-up">▲ {{ breadthStats.up }} Emiten Naik</span>
     </div>
   </div>
 </template>
@@ -273,85 +289,6 @@ const shortNameMap = {
   'Energy': { full: 'Energy', mid: 'Energy', short: 'Energy', micro: 'NRG' }
 };
 
-// Fallback stock dataset per sector to guarantee rich treemaps for all 11 IDX sectors
-const fallbackStockMap = {
-  'Financials': [
-    { code: 'BBCA', name: 'Bank Central Asia Tbk', change: 4.02, marketCap: 1000 },
-    { code: 'BBRI', name: 'Bank Rakyat Indonesia Tbk', change: 3.85, marketCap: 850 },
-    { code: 'BMRI', name: 'Bank Mandiri Tbk', change: 3.94, marketCap: 780 },
-    { code: 'BBNI', name: 'Bank Negara Indonesia Tbk', change: 2.29, marketCap: 450 },
-    { code: 'BRIS', name: 'Bank Syariah Indonesia Tbk', change: 9.77, marketCap: 220 },
-    { code: 'BDMN', name: 'Bank Danamon Indonesia Tbk', change: 1.18, marketCap: 150 },
-    { code: 'BBTN', name: 'Bank Tabungan Negara Tbk', change: 4.13, marketCap: 140 },
-    { code: 'PNBN', name: 'Bank Pan Indonesia Tbk', change: 2.81, marketCap: 130 },
-    { code: 'ARTO', name: 'Bank Jago Tbk', change: 6.44, marketCap: 160 },
-  ],
-  'Energy': [
-    { code: 'BYAN', name: 'Bayan Resources Tbk', change: 3.00, marketCap: 520 },
-    { code: 'ADRO', name: 'Adaro Energy Indonesia Tbk', change: 1.48, marketCap: 480 },
-    { code: 'PTBA', name: 'Bukit Asam Tbk', change: 2.10, marketCap: 280 },
-    { code: 'ITMG', name: 'Indo Tambangraya Megah Tbk', change: 1.85, marketCap: 240 },
-    { code: 'PGAS', name: 'Perusahaan Gas Negara Tbk', change: 0.67, marketCap: 290 },
-    { code: 'BUMI', name: 'Bumi Resources Tbk', change: 0.67, marketCap: 180 },
-  ],
-  'Consumer Non-Cyclicals': [
-    { code: 'UNVR', name: 'Unilever Indonesia Tbk', change: 0.89, marketCap: 450 },
-    { code: 'ICBP', name: 'Indofood CBP Sukses Makmur Tbk', change: 2.24, marketCap: 420 },
-    { code: 'INDF', name: 'Indofood Sukses Makmur Tbk', change: 1.15, marketCap: 380 },
-    { code: 'MYOR', name: 'Mayora Indah Tbk', change: 0.57, marketCap: 260 },
-    { code: 'AMRT', name: 'Sumber Alfaria Trijaya Tbk', change: 0.38, marketCap: 390 },
-    { code: 'CPIN', name: 'Charoen Pokphand Indonesia Tbk', change: 0.32, marketCap: 310 },
-    { code: 'JPFA', name: 'Japfa Comfeed Indonesia Tbk', change: 1.97, marketCap: 190 },
-  ],
-  'Consumer Cyclicals': [
-    { code: 'ACES', name: 'Aspirasi Hidup Indonesia Tbk', change: -0.60, marketCap: 210 },
-    { code: 'MAPI', name: 'Mitra Adiperkasa Tbk', change: -1.20, marketCap: 230 },
-    { code: 'MAPA', name: 'MAP Aktif Adiperkasa Tbk', change: -0.90, marketCap: 180 },
-    { code: 'FILM', name: 'MD Pictures Tbk', change: -3.22, marketCap: 160 },
-    { code: 'SCMA', name: 'Surya Citra Media Tbk', change: -1.90, marketCap: 120 },
-  ],
-  'Basic Materials': [
-    { code: 'AMMN', name: 'Amman Mineral Internasional Tbk', change: -0.50, marketCap: 720 },
-    { code: 'TPIA', name: 'Chandra Asri Pacific Tbk', change: -1.20, marketCap: 580 },
-    { code: 'BRPT', name: 'Barito Pacific Tbk', change: -0.80, marketCap: 380 },
-    { code: 'ANTM', name: 'Aneka Tambang Tbk', change: -0.32, marketCap: 270 },
-    { code: 'MDKA', name: 'Merdeka Copper Gold Tbk', change: -1.50, marketCap: 310 },
-    { code: 'INCO', name: 'Vale Indonesia Tbk', change: -1.01, marketCap: 240 },
-  ],
-  'Technology': [
-    { code: 'GOTO', name: 'GoTo Gojek Tokopedia Tbk', change: -1.80, marketCap: 450 },
-    { code: 'BUKA', name: 'Bukalapak.com Tbk', change: -0.92, marketCap: 160 },
-    { code: 'BELI', name: 'Global Digital Niaga Tbk (Blibli)', change: -1.52, marketCap: 210 },
-    { code: 'DCII', name: 'DCI Indonesia Tbk', change: -3.92, marketCap: 380 },
-  ],
-  'Infrastructures': [
-    { code: 'TLKM', name: 'Telkom Indonesia Tbk', change: 5.14, marketCap: 680 },
-    { code: 'TOWR', name: 'Sarana Menara Nusantara Tbk', change: 5.13, marketCap: 240 },
-    { code: 'ISAT', name: 'Indosat Tbk', change: 0.80, marketCap: 320 },
-    { code: 'JSMR', name: 'Jasa Marga Tbk', change: 0.73, marketCap: 190 },
-  ],
-  'Healthcare': [
-    { code: 'KLBF', name: 'Kalbe Farma Tbk', change: 5.56, marketCap: 380 },
-    { code: 'SILO', name: 'Siloam International Hospitals Tbk', change: 0.46, marketCap: 220 },
-    { code: 'MIKA', name: 'Mitra Keluarga Karyasehat Tbk', change: 1.25, marketCap: 260 },
-  ],
-  'Properties & Real Estate': [
-    { code: 'PANI', name: 'Pantai Indah Kapuk Dua Tbk', change: 1.64, marketCap: 340 },
-    { code: 'PWON', name: 'Pakuwon Jati Tbk', change: 1.50, marketCap: 210 },
-    { code: 'BSDE', name: 'Bumi Serpong Damai Tbk', change: 0.88, marketCap: 240 },
-    { code: 'CTRA', name: 'Ciputra Development Tbk', change: 0.60, marketCap: 260 },
-  ],
-  'Industrials': [
-    { code: 'ASII', name: 'Astra International Tbk', change: -0.20, marketCap: 620 },
-    { code: 'UNTR', name: 'United Tractors Tbk', change: -1.39, marketCap: 410 },
-  ],
-  'Transportation & Logistic': [
-    { code: 'GIAA', name: 'Garuda Indonesia Tbk', change: 3.85, marketCap: 185 },
-    { code: 'SMDR', name: 'Samudera Indonesia Tbk', change: 1.40, marketCap: 110 },
-    { code: 'BIRD', name: 'Blue Bird Tbk', change: 0.62, marketCap: 120 },
-  ]
-};
-
 const OFFICIAL_11_SECTORS = [
   'Financials',
   'Energy',
@@ -392,21 +329,13 @@ function getStocksForSector(secName) {
       code: s.code,
       name: s.name || s.code,
       wret: Number(s.change || 0),
-      mcap: Number(s.marketCap || s.mcap || 50),
-      value: Number(s.marketCap || s.mcap || 50),
-      sector: stdName
-    }));
-  } else {
-    const fallback = fallbackStockMap[stdName] || fallbackStockMap['Financials'];
-    list = fallback.map(s => ({
-      code: s.code,
-      name: s.name,
-      wret: Number(s.change || 0),
-      mcap: Number(s.marketCap || 50),
-      value: Number(s.marketCap || 50),
+      mcap: Number(s.marketCap || s.mcap || 0),
+      value: Number(s.marketCap || s.mcap || 0.1),
       sector: stdName
     }));
   }
+
+  if (!list.length) return [];
 
   if (sortMode.value === 'ret') {
     list.sort((a, b) => b.wret - a.wret);
@@ -433,7 +362,7 @@ function getStocksForSector(secName) {
 
 function getSectorMarketCap(secName) {
   const stocks = getStocksForSector(secName);
-  return stocks.reduce((sum, s) => sum + (s.mcap || s.value || 50), 0);
+  return stocks.reduce((sum, s) => sum + (s.mcap || s.value || 0), 0);
 }
 
 function getSectorData() {
@@ -447,31 +376,19 @@ function getSectorData() {
     }
   });
 
-  const defaultReturns = {
-    'Financials': 4.60,
-    'Healthcare': 3.80,
-    'Consumer Non-Cyclicals': 3.10,
-    'Energy': 1.70,
-    'Transportation & Logistic': 1.50,
-    'Properties & Real Estate': 0.80,
-    'Infrastructures': 0.60,
-    'Industrials': -0.20,
-    'Consumer Cyclicals': -0.60,
-    'Basic Materials': -1.20,
-    'Technology': -1.80,
-  };
-
   const result = OFFICIAL_11_SECTORS.map(secName => {
-    const wret = sectorReturnMap[secName] !== undefined ? sectorReturnMap[secName] : (defaultReturns[secName] || 0.0);
+    const wret = sectorReturnMap[secName] !== undefined ? sectorReturnMap[secName] : 0.0;
     const mcap = getSectorMarketCap(secName);
     return {
       name: secName,
       rawName: secName,
       wret: wret,
       mcap: mcap,
-      value: mcap
+      value: mcap > 0 ? mcap : 0.1
     };
-  });
+  }).filter(s => s.mcap > 0 || sectorReturnMap[s.name] !== undefined);
+
+  if (!result.length) return [];
 
   if (sortMode.value === 'ret') {
     result.sort((a, b) => b.wret - a.wret);
@@ -514,6 +431,20 @@ const activeListItems = computed(() => {
   }
 });
 
+// Breadth stats: number of stocks up / down / flat in current view
+const breadthStats = computed(() => {
+  const items = activeListItems.value || [];
+  let up = 0;
+  let down = 0;
+  let flat = 0;
+  for (const stk of items) {
+    if (stk.wret > 0.005) up++;
+    else if (stk.wret < -0.005) down++;
+    else flat++;
+  }
+  return { up, down, flat, total: items.length };
+});
+
 // Layout Tiles calculation via D3 Treemap engine
 const layoutTiles = ref([]);
 
@@ -526,23 +457,17 @@ function updateTreemapLayout() {
   stageWidth.value = W;
   stageHeight.value = H;
 
-  let root;
-  if (!currentZoom.value) {
-    const sectorData = getSectorData();
-    root = d3.hierarchy({ name: "IHSG", children: sectorData });
-    if (sortMode.value === 'ret') {
-      root.sum(d => d.retWeight || 0);
-    } else {
-      root.sum(d => d.mcap || d.value || 1);
-    }
+  const children = !currentZoom.value ? getSectorData() : getStocksForSector(currentZoom.value);
+  if (!children.length) {
+    layoutTiles.value = [];
+    return;
+  }
+
+  const root = d3.hierarchy({ name: currentZoom.value || 'IHSG', children });
+  if (sortMode.value === 'ret') {
+    root.sum(d => d.retWeight || 0);
   } else {
-    const stocks = getStocksForSector(currentZoom.value);
-    root = d3.hierarchy({ name: currentZoom.value, children: stocks });
-    if (sortMode.value === 'ret') {
-      root.sum(d => d.retWeight || 0);
-    } else {
-      root.sum(d => d.mcap || d.value || 1);
-    }
+    root.sum(d => d.mcap || d.value || 1);
   }
 
   root.sort((a, b) => b.value - a.value);
@@ -565,18 +490,49 @@ function updateTreemapLayout() {
     const entry = shortNameMap[name] || { full: name, mid: name, short: name, micro: name };
     const retStr = (wret > 0 ? '+' : '') + wret.toFixed(1) + '%';
 
-    let title = entry.full;
-    if (w < 165) title = entry.mid;
-    if (w < 115) title = entry.short;
-    if (w < 60) title = entry.micro;
+    // Detect tall & narrow tiles so we can rotate text vertically instead of clipping
+    const isVertical = !currentZoom.value && h >= 36 && w < 38 && h > w * 1.6;
+    const effW = isVertical ? h : w;
+    const effH = isVertical ? w : h;
 
-    let titleFontSize = Math.min(13, Math.max(8, w / 4.2));
-    let subFontSize = Math.min(11, Math.max(7, w / 5.2));
-    
-    // Prevent vertical overflow (padding is ~6px, line-height 1.15)
-    const requiredH = (titleFontSize * 1.15) + (subFontSize * 1.15) + 6;
-    if (requiredH > h) {
-      const scale = Math.max(0.4, h / requiredH);
+    const padW = effW < 30 ? 2 : 6;
+    const padH = effH < 20 ? 2 : 6;
+    const availW = Math.max(4, effW - padW);
+    const availH = Math.max(4, effH - padH);
+
+    // Choose best-fitting label tier against effective horizontal width
+    const candidates = currentZoom.value
+      ? [code]
+      : [entry.full, entry.mid, entry.short, entry.micro, entry.micro.slice(0, 2)];
+
+    let titleFontSize = Math.min(13, Math.max(7.5, effW / 5.5));
+    let title = candidates[candidates.length - 1];
+    if (currentZoom.value) {
+      title = code;
+    } else {
+      // Try fitting each tier at >= 8.5px before falling back to shorter micro label
+      const testSize = Math.min(titleFontSize, Math.max(8.5, availW / 8));
+      for (const cand of candidates) {
+        title = cand;
+        if (cand.length * testSize * 0.58 <= availW) break;
+      }
+    }
+
+    // Clamp font sizes to fit BOTH horizontal width and vertical height
+    const maxTitleByW = availW / Math.max(1, title.length * 0.6);
+    titleFontSize = Math.min(titleFontSize, maxTitleByW);
+
+    let subFontSize = Math.min(11, Math.max(6.5, effW / 6.5));
+    const maxSubByW = availW / Math.max(1, retStr.length * 0.6);
+    subFontSize = Math.min(subFontSize, maxSubByW);
+
+    const showTitle = effW >= 12 && effH >= 8 && titleFontSize >= 5.0;
+    const showSub = showTitle && effH >= 20 && subFontSize >= 5.5 && (titleFontSize * 1.15 + subFontSize * 1.15) <= availH;
+
+    // Prevent vertical overflow
+    const requiredH = (titleFontSize * 1.15) + (showSub ? subFontSize * 1.15 + 2 : 0);
+    if (requiredH > availH) {
+      const scale = Math.max(0.45, availH / requiredH);
       titleFontSize = titleFontSize * scale;
       subFontSize = subFontSize * scale;
     }
@@ -595,8 +551,11 @@ function updateTreemapLayout() {
       retStr: retStr,
       wret: wret,
       data: d.data,
-      titleFontSize: titleFontSize,
-      subFontSize: subFontSize,
+      titleFontSize: Number(titleFontSize.toFixed(1)),
+      subFontSize: Number(subFontSize.toFixed(1)),
+      showTitle,
+      showSub,
+      isVertical,
       logoSize: logoSize,
       bgColor: getColor(wret),
       borderColor: wret > 0 ? 'rgba(63, 179, 107, 0.4)' : (wret < 0 ? 'rgba(226, 112, 92, 0.4)' : 'rgba(255, 255, 255, 0.1)')
@@ -719,6 +678,10 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
   text-align: center;
   color: #ffffff;
 }
+.tile-content.is-vertical {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
 
 .sector-tile .sec-label { font-family: var(--sans); font-weight: 700; line-height: 1.15; }
 .sector-tile .sec-ret { font-family: var(--mono); font-weight: 700; margin-top: 2px; }
@@ -741,31 +704,37 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
 .stk-code { font-family: var(--sans); font-weight: 800; letter-spacing: -0.01em; }
 .stk-ret { font-family: var(--mono); font-weight: 700; opacity: 0.95; }
 
-/* FAB Back Button */
-.stmap-fab {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 30;
-  display: none;
-  width: max-content;
+/* Inline Back Button (outside #stmap) */
+.stmap-back-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  background: rgba(20,20,20,.96);
+  gap: 6px;
+  background: rgba(53, 214, 143, 0.1);
   border: 1px solid var(--green2);
-  border-radius: 20px;
-  padding: 8px 15px 8px 12px;
+  border-radius: 7px;
+  padding: 6px 12px;
   cursor: pointer;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
   color: var(--ink);
-  box-shadow: 0 6px 18px rgba(0,0,0,.5);
+  font-family: var(--sans);
   transition: all .15s ease;
 }
-.stmap-fab:hover { background: rgba(30,30,30,.98); border-color: var(--green); }
-.stmap-fab.show { display: flex; }
-.stmap-fab .ar { color: var(--green); font-size: 15px; font-weight: bold; }
-.stmap-fab .sub { font-size: 10.5px; color: var(--muted); font-weight: 400; font-family: var(--mono); }
+.stmap-back-btn:hover { background: rgba(53, 214, 143, 0.18); border-color: var(--green); }
+.stmap-back-btn .ar { color: var(--green); font-size: 13px; font-weight: bold; }
+.stmap-back-btn .sub { font-size: 10.5px; color: var(--muted); font-weight: 500; font-family: var(--mono); }
+
+.stmap-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 240px;
+  color: var(--muted);
+  font-size: 12.5px;
+  padding: 20px;
+  text-align: center;
+}
 
 /* List View Mode Styling */
 .stmap-list-wrap {
@@ -810,8 +779,12 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
   color: #000000;
 }
 
-.scale { display: flex; justify-content: space-between; align-items: center; font-size: 9px; color: var(--muted); margin-top: 11px; }
-.scale-bar { display: flex; height: 8px; width: 180px; border-radius: 3px; overflow: hidden; }
+.scale { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 11px; font-family: var(--mono); }
+.scale-center { display: flex; align-items: center; gap: 8px; }
+.scale-bar { display: flex; height: 8px; width: 160px; border-radius: 3px; overflow: hidden; }
+.breadth-down { color: #F2596E; white-space: nowrap; }
+.breadth-up { color: #35D68F; white-space: nowrap; }
+.breadth-flat { font-size: 10px; color: var(--muted); font-weight: 500; white-space: nowrap; }
 
 @media (max-width: 768px) {
   .stmap-head {
@@ -824,6 +797,10 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
     width: 100%;
     justify-content: space-between;
   }
+  .stmap-back-btn {
+    width: 100%;
+    justify-content: center;
+  }
   .seg { flex: 1; }
   .seg button { flex: 1; padding: 7px 8px; font-size: 10.5px; }
   #stmap {
@@ -831,5 +808,11 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
     min-height: 440px;
   }
   .sub-desc { display: none; }
+  .stmap-table th, .stmap-table td {
+    padding: 8px 8px;
+    font-size: 11px;
+  }
+  .scale { font-size: 10px; }
+  .scale-bar { width: 96px; }
 }
 </style>

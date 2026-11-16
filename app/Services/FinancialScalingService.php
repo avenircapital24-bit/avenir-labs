@@ -64,12 +64,14 @@ class FinancialScalingService
                 }
 
                 if ($anchorVal > 0 && $anchorVal < 1e9) {
-                    if ($anchorVal >= 1e5) {
-                        return 1e3; // Angka puluhan/ratusan juta (misal 31.000.000) adalah Jutaan IDR
+                    if ($anchorVal >= 5e5) {
+                        return 1e3; // Ratusan ribu s.d. ratusan juta (misal AMRT 63.812.732 atau BBCA 1.660.579.336) adalah Jutaan IDR -> bagi 1.000 untuk jadi Miliar IDR
                     } elseif ($anchorVal >= 1e3) {
-                        return 1e3; // Aslinya Jutaan IDR
-                    } else {
+                        // Ambang 1.000 s.d. 500.000: Ini adalah rentang khas emiten Miliar IDR (1 Triliun s.d. 500 Triliun IDR).
+                        // Contoh: ASII aset 514.517 Miliar IDR, TLKM aset 287.042 Miliar IDR, BMRI aset 2.100.000 Miliar IDR.
                         return 1.0; // Aslinya Miliar IDR
+                    } else {
+                        return 1.0; // Aslinya Miliar IDR (< 1.000 Miliar)
                     }
                 }
                 return 1e9; // 1 Miliar = 1.000.000.000 Rupiah Penuh
@@ -254,12 +256,12 @@ class FinancialScalingService
                     $valInBillion = ($rowScale > 0) ? ($f / $rowScale) : $f;
 
                     // Guardrail Anti-Overscale 1000x:
-                    // Jika nilai Aset / Revenue > 100.000 Miliar (100 Triliun) untuk emiten berkapitalisasi < 20.000 Miliar (< 20 T),
-                    // ATAU jika nilai > 100x dari expectedCapOrEquity dan > 25.000 Miliar,
-                    // ini adalah anomali pembagi salah skala 1000x ("ratusan M jadi ratusan T"). Otomatis koreksi dengan bagi 1000!
+                    // Hanya aktif jika emiten benar-benar small-cap (< 5.000 Miliar / 5 T)
+                    // dan nilai melebihi 25.000 Miliar SERTA > 50x kapitalisasi/ekuitasnya.
+                    // Jangan pernah memotong emiten mid-large cap (seperti AMRT, ASII, INDF) yang omzetnya memang > 100 T!
                     if (in_array($fld, ['total_assets', 'revenue', 'gross_profit'], true)) {
-                        if ($expectedCapOrEquity !== null && $expectedCapOrEquity < 20000.0) {
-                            if (abs($valInBillion) > 100000.0 || (abs($valInBillion) > 25000.0 && abs($valInBillion) > ($expectedCapOrEquity * 100.0))) {
+                        if ($expectedCapOrEquity !== null && $expectedCapOrEquity < 5000.0) {
+                            if (abs($valInBillion) > 25000.0 && abs($valInBillion) > ($expectedCapOrEquity * 50.0)) {
                                 $valInBillion = $valInBillion / 1000.0;
                             }
                         }

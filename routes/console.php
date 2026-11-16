@@ -68,6 +68,7 @@ Schedule::command('broker:sync-from-invezgo', [
     '--market' => 'RG'
 ])
     ->weekdays()
+    ->environments(['production'])
     ->everyFifteenMinutes()
     ->between('18:30', '21:00')
     ->timezone('Asia/Jakarta')

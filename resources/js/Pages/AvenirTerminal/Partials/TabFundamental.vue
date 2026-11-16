@@ -116,6 +116,12 @@ function getThemePalette() {
   };
 }
 
+function shiftFinChart(chartId, direction) {
+  if (typeof window !== 'undefined' && typeof window.shiftTerminalChart === 'function') {
+    window.shiftTerminalChart(chartId, direction);
+  }
+}
+
 function openCardInfo(title, content) {
   let cleanContent = content || '';
   if (typeof cleanContent === 'string') {
@@ -237,6 +243,10 @@ function showFullSummaryModal() {
               </div>
               <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
             </div>
+            <div class="chd-scroll-arrows">
+              <button type="button" @click="shiftFinChart('isChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+              <button type="button" @click="shiftFinChart('isChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
+            </div>
           </div>
           <div class="ft-controls">
             <div class="ft-control-tabs">
@@ -261,6 +271,10 @@ function showFullSummaryModal() {
                 </div>
                 <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
               </div>
+              <div class="chd-scroll-arrows">
+                <button type="button" @click="shiftFinChart('bsChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+                <button type="button" @click="shiftFinChart('bsChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
+              </div>
             </div>
             <div class="ft-controls">
               <div class="ft-control-tabs">
@@ -282,7 +296,6 @@ function showFullSummaryModal() {
               Cash Flow
               <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" data-tooltip="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF)." aria-label="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).">ⓘ</button>
             </div>
-            <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
           </div>
         </div>
         <div class="ft-controls">
@@ -305,6 +318,10 @@ function showFullSummaryModal() {
               <button class="info-btn" @click="openCardInfo('Pasar, Sektor & Sub-Sektor', 'Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.')" data-tooltip="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan." aria-label="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.">ⓘ</button>
             </div>
             <div class="h">rasio agregat IDX &middot; kuartalan</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button type="button" @click="shiftFinChart('ixChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+            <button type="button" @click="shiftFinChart('ixChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
           </div>
         </div>
         <div class="ft-controls">
@@ -334,6 +351,10 @@ function showFullSummaryModal() {
               <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
             </div>
             <div class="ft-head" id="ftHead"></div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button type="button" @click="shiftFinChart('cfChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+            <button type="button" @click="shiftFinChart('cfChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
           </div>
         </div>
         <div class="rsk-cw h-[280px]"><canvas id="ftChart"></canvas></div>
@@ -450,17 +471,32 @@ function showFullSummaryModal() {
             <span class="ch-grp ft-tabs" id="snkBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
             
             <div class="flex items-center gap-2">
-              <button class="fl-skbtn" title="Geser Kiri" onclick="document.getElementById('sankeyChartContainer')?.scrollBy({left:-380,behavior:'smooth'})">
+              <!-- Zoom Controls -->
+              <div class="flex items-center gap-1 bg-[#0b130f] px-1.5 py-0.5 rounded-md border border-[#1f2923]">
+                <button type="button" class="fl-skbtn !w-6 !h-6" id="snkZoomOut" title="Zoom Out (-)">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </button>
+                <span id="snkZoomVal" class="text-[11px] font-mono px-1 text-emerald-400 select-none min-w-[36px] text-center">100%</span>
+                <button type="button" class="fl-skbtn !w-6 !h-6" id="snkZoomIn" title="Zoom In (+)">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </button>
+                <button type="button" class="fl-skbtn !w-6 !h-6" id="snkZoomReset" title="Reset Zoom (Fit to Screen)">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><polyline points="3 3 3 8 8 8"></polyline></svg>
+                </button>
+              </div>
+
+              <!-- Panning Controls -->
+              <button class="fl-skbtn" title="Geser Kiri" onclick="document.getElementById('sankeyChartContainer')?.scrollBy({left:-300,behavior:'smooth'})">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
               </button>
-              <button class="fl-skbtn" title="Geser Kanan" onclick="document.getElementById('sankeyChartContainer')?.scrollBy({left:380,behavior:'smooth'})">
+              <button class="fl-skbtn" title="Geser Kanan" onclick="document.getElementById('sankeyChartContainer')?.scrollBy({left:300,behavior:'smooth'})">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
               </button>
             </div>
           </div>
           <div id="snkHead" class="vl-kpis"></div>
-          <div id="sankeyChartContainer" class="w-full min-h-[280px] overflow-x-auto pb-2">
-            <div id="sankeyChart" class="min-w-[1450px] w-full h-[280px]"></div>
+          <div id="sankeyChartContainer" class="w-full min-h-[260px] overflow-x-hidden pb-2 select-none">
+            <div id="sankeyChart" class="w-full min-h-[260px] transition-all duration-200"></div>
           </div>
           <div class="srcline" id="snkNote"></div>
         </div>

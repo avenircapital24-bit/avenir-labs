@@ -14,6 +14,15 @@ function installChartTouchOverlays(root = document) {
   function addOverlay(canvas) {
     if (overlays.has(canvas) || !canvas.parentElement) return;
     const parent = canvas.parentElement;
+
+    // JANGAN pasang overlay pada kanvas kartu fundamental (AvMini) atau kanvas di dalam .rsk-cw
+    const miniCharts = ['isChart', 'bsChart', 'cfChart', 'ftChart', 'ixChart'];
+    if (miniCharts.includes(canvas.id) || canvas.closest('.rsk-cw') || canvas.classList.contains('av-mini')) {
+      const existing = parent.querySelectorAll('.chart-touch-overlay');
+      existing.forEach(el => el.remove());
+      return;
+    }
+
     if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
 
     const overlay = document.createElement('div');
@@ -11578,10 +11587,10 @@ function drawFundAnalysis(code) {
   const L = F.labels;
   const rev_q = F.rev_q || F.rev || [];
   const ebt_q = F.ebt_q || F.ebt || [];
-  const ni_q = F.ni_q || F.ni || [];
+  const ni_q = F.po_q || F.po || F.ni_q || F.ni || [];
   const po_q = F.po_q || F.po || [];
 
-  const lastRev = fnLast(rev_q), lastNi = fnLast(ni_q);
+  const lastRev = fnLast(rev_q), lastNi = fnLast(po_q.length ? po_q : ni_q);
   const iRev = lastRev ? lastRev.i : -1;
 
   /* ---------- 1. pertumbuhan ---------- */
@@ -14163,6 +14172,9 @@ function AvMini(canvas, opt) {
     if (S.i1 < S.labels.length - 0.01) { ctx.fillStyle = CLR.text; ctx.textAlign = 'right'; ctx.fillText('›', W() - PAD.r - 2, PAD.t + 6); }
   }
 
+  // Pastikan canvas mendukung gesture swipe horizontal tanpa bentrok dengan scroll vertikal halaman
+  try { cv.style.touchAction = 'pan-y'; } catch (e) {}
+
   const pos = e => { const r = cv.getBoundingClientRect(); return e.clientX - r.left; };
   cv.addEventListener('mousedown', e => { S.drag = { x: pos(e), i0: S.i0, i1: S.i1 }; cv.style.cursor = 'grabbing'; });
   window.addEventListener('mouseup', () => { if (S.drag) { S.drag = null; cv.style.cursor = 'crosshair'; } });
@@ -14175,21 +14187,126 @@ function AvMini(canvas, opt) {
     }
     S.cross = x; draw();
   });
+
+  // Navigasi via klik chevron ‹ atau › pada desktop/mouse
+  cv.addEventListener('click', e => {
+    const x = pos(e);
+    const y = e.clientY - cv.getBoundingClientRect().top;
+    if (S.i0 > 0.01 && x <= PAD.l + 30 && y <= PAD.t + 30) {
+      S.i0 = Math.max(0, S.i0 - 2);
+      S.i1 = Math.max(0, S.i1 - 2);
+      clamp(); draw(); return;
+    }
+    if (S.i1 < S.labels.length - 0.01 && x >= W() - PAD.r - 30 && y <= PAD.t + 30) {
+      S.i0 = Math.min(S.labels.length, S.i0 + 2);
+      S.i1 = Math.min(S.labels.length, S.i1 + 2);
+      clamp(); draw(); return;
+    }
+  });
+
+  // Penanganan Touch Gesture Mobile yang Presisi & Anti-Macet
+  let touchDrag = null;
   cv.addEventListener('touchstart', e => {
+    const r = cv.getBoundingClientRect();
     if (e.touches && e.touches.length === 1) {
-      const t = e.touches[0]; const x = pos(t);
-      S.drag = { x, i0: S.i0, i1: S.i1 }; S.cross = x; draw();
+      const t = e.touches[0];
+      const x = t.clientX - r.left;
+      const y = t.clientY - r.top;
+
+      // Cek tap pada tombol chevron kiri/kanan di kanvas
+      if (S.i0 > 0.01 && x <= PAD.l + 32 && y <= PAD.t + 32) {
+        S.i0 = Math.max(0, S.i0 - 2);
+        S.i1 = Math.max(0, S.i1 - 2);
+        clamp(); draw();
+        return;
+      }
+      if (S.i1 < S.labels.length - 0.01 && x >= W() - PAD.r - 32 && y <= PAD.t + 32) {
+        S.i0 = Math.min(S.labels.length, S.i0 + 2);
+        S.i1 = Math.min(S.labels.length, S.i1 + 2);
+        clamp(); draw();
+        return;
+      }
+
+      touchDrag = {
+        mode: 'pan',
+        startX: x,
+        startY: y,
+        lastX: x,
+        lastY: y,
+        i0: S.i0,
+        i1: S.i1,
+        isHoriz: null
+      };
+      S.cross = x;
+      draw();
+    } else if (e.touches && e.touches.length === 2) {
+      const d = Math.max(10, Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY));
+      touchDrag = {
+        mode: 'zoom',
+        dist: d,
+        i0: S.i0,
+        i1: S.i1
+      };
     }
   }, { passive: true });
+
   cv.addEventListener('touchmove', e => {
-    if (S.drag && e.touches && e.touches.length === 1) {
-      const t = e.touches[0]; const x = pos(t);
-      const di = -(x - S.drag.x) / step();
-      S.i0 = S.drag.i0 + di; S.i1 = S.drag.i1 + di; S.cross = x;
-      clamp(); draw();
+    if (!touchDrag) return;
+    const r = cv.getBoundingClientRect();
+    if (touchDrag.mode === 'pan' && e.touches && e.touches.length === 1) {
+      const t = e.touches[0];
+      const curX = t.clientX - r.left;
+      const curY = t.clientY - r.top;
+      const dx = curX - touchDrag.startX;
+      const dy = curY - touchDrag.startY;
+
+      touchDrag.lastX = curX;
+      touchDrag.lastY = curY;
+
+      // Deteksi fleksibel: jika pergerakan horizontal dominan
+      if (touchDrag.isHoriz === null) {
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+          touchDrag.isHoriz = Math.abs(dx) >= Math.abs(dy) * 0.55;
+        }
+      }
+
+      if (touchDrag.isHoriz) {
+        if (e.cancelable) e.preventDefault();
+        // Sensitivitas geser: 1.35x agar tarikan jari enteng & responsif di mobile
+        const di = -(dx / step()) * 1.35;
+        S.i0 = touchDrag.i0 + di;
+        S.i1 = touchDrag.i1 + di;
+        S.cross = curX;
+        clamp();
+        draw();
+      }
+    } else if (touchDrag.mode === 'zoom' && e.touches && e.touches.length === 2) {
+      if (e.cancelable) e.preventDefault();
+      const d = Math.max(10, Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY));
+      const f = touchDrag.dist / d;
+      const mid = (touchDrag.i0 + touchDrag.i1) / 2;
+      S.i0 = mid - (mid - touchDrag.i0) * f;
+      S.i1 = mid + (touchDrag.i1 - mid) * f;
+      clamp();
+      draw();
     }
-  }, { passive: true });
-  cv.addEventListener('touchend', () => { S.drag = null; });
+  }, { passive: false });
+
+  cv.addEventListener('touchend', () => {
+    if (touchDrag && touchDrag.mode === 'pan') {
+      const moved = Math.hypot((touchDrag.lastX || touchDrag.startX) - touchDrag.startX, (touchDrag.lastY || touchDrag.startY) - touchDrag.startY);
+      // Jika sentuhan hanya berupa tap tanpa geser (gerakan < 8px), fokuskan bar kuartal yang ditekan
+      if (moved < 8) {
+        S.cross = touchDrag.startX;
+        const idx = Math.round(iAt(touchDrag.startX));
+        if (S.onInfo) S.onInfo(idx);
+        draw();
+      }
+    }
+    touchDrag = null;
+  });
+  cv.addEventListener('touchcancel', () => { touchDrag = null; });
+
   cv.addEventListener('wheel', e => {
     if (S.labels.length <= 2) return;
     e.preventDefault();
@@ -14197,25 +14314,6 @@ function AvMini(canvas, opt) {
     S.i0 = ia - (ia - S.i0) * f; S.i1 = ia + (S.i1 - ia) * f; clamp(); draw();
   }, { passive: false });
   cv.addEventListener('dblclick', () => { S.i1 = S.labels.length; S.i0 = 0; clamp(); draw(); });
-  let tc = null;
-  cv.addEventListener('touchstart', e => {
-    const r = cv.getBoundingClientRect();
-    if (e.touches.length === 1) tc = { m: 'p', x: e.touches[0].clientX - r.left, i0: S.i0, i1: S.i1 };
-    else if (e.touches.length === 2) tc = { m: 'z', d: Math.max(10, Math.abs(e.touches[0].clientX - e.touches[1].clientX)), i0: S.i0, i1: S.i1 };
-  }, { passive: true });
-  cv.addEventListener('touchmove', e => {
-    if (!tc) return; e.preventDefault();
-    const r = cv.getBoundingClientRect();
-    if (tc.m === 'p' && e.touches.length === 1) {
-      const di = -((e.touches[0].clientX - r.left) - tc.x) / step();
-      S.i0 = tc.i0 + di; S.i1 = tc.i1 + di; clamp(); draw();
-    } else if (tc.m === 'z' && e.touches.length === 2) {
-      const d = Math.max(10, Math.abs(e.touches[0].clientX - e.touches[1].clientX));
-      const f = tc.d / d, mid = (tc.i0 + tc.i1) / 2;
-      S.i0 = mid - (mid - tc.i0) * f; S.i1 = mid + (tc.i1 - mid) * f; clamp(); draw();
-    }
-  }, { passive: false });
-  cv.addEventListener('touchend', () => { tc = null; });
 
   window.addEventListener('resize', draw);
   const ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => draw()) : null;
@@ -14231,6 +14329,12 @@ function AvMini(canvas, opt) {
       S.i1 = labels.length; S.i0 = Math.max(0, labels.length - span);
       clamp(); draw();
     },
+    shift(delta) {
+      S.i0 += delta;
+      S.i1 += delta;
+      clamp();
+      draw();
+    },
     draw, state: S,
   };
 }
@@ -14238,6 +14342,20 @@ function AvMini(canvas, opt) {
 
 /* ---------- kartu Income Statement & Balance Sheet berbasis IDX ---------- */
 const FCH = { is: null, bs: null, ft: null, cf: null, isM: 'rev_q', bsM: 'comp', cfM: 'all', isB: 'q', cfB: 'q', ixM: 'pe', ix: null };
+
+window.shiftTerminalChart = function(chartId, dir) {
+  const chartMap = {
+    isChart: FCH.is,
+    bsChart: FCH.bs,
+    cfChart: FCH.cf,
+    ftChart: FCH.ft,
+    ixChart: FCH.ix
+  };
+  const ch = chartMap[chartId];
+  if (ch && typeof ch.shift === 'function') {
+    ch.shift(dir === 'left' ? -2 : 2);
+  }
+};
 
 function _finClearAll() {
   if (typeof FCH !== 'undefined') {
@@ -14373,7 +14491,7 @@ function drawIncome(code) {
   const M = {
     rev_q: ['Revenue', F.rev_q ?? F.rev ?? null],
     gp_q: ['Gross Profit', F.gp_q ?? F.gp ?? null],
-    ni_q: ['Net Profit', F.ni_q ?? F.ni ?? F.po_q ?? F.po ?? null],
+    ni_q: ['Net Profit', F.po_q ?? F.po ?? F.ni_q ?? F.ni ?? null],
     ebitda_q: ['EBITDA', F.ebitda_q ?? F.ebitda ?? null]
   }[FCH.isM] || ['Revenue', F.rev_q ?? F.rev ?? null];
 
@@ -14723,7 +14841,7 @@ function drawSankey(code) {
   const gp  = getLatestVal(F.gp_q  || F.gp,  F.gp_ttm);
   const op  = getLatestVal(F.op_q  || F.op,  null);
   const ebt = getLatestVal(F.ebt_q || F.ebt, null);
-  const ni  = getLatestVal(F.ni_q  || F.ni,  F.ni_ttm);
+  const ni  = getLatestVal(F.po_q  || F.po || F.ni_q || F.ni,  F.ni_ttm);
 
   const isGpNeg  = gp < 0;
   const isOpNeg  = op < 0;
@@ -14816,61 +14934,89 @@ function drawSankey(code) {
 
   const hasSeg = revSegments.length > 1;
 
-  // --- Dimension & Scaling ---
+  // --- Dynamic Container Dimension & Scaling ---
+  const scContainer = document.getElementById('sankeyChartContainer');
+  const measuredW = (scContainer ? scContainer.clientWidth : 0) || (container ? container.clientWidth : 0) || 1200;
+  // Lebar diagram dinamis mengisi kontainer secara proporsional (min 960px)
+  const totalW = Math.max(960, Math.floor(measuredW));
+
   const maxVal = Math.max(rev, Math.abs(gp), Math.abs(op), Math.abs(ebt), Math.abs(ni), 1);
-  const structuralCount = [
-    sellEx > 0, gaEx > 0,
-    (opexRem > 0 && sellEx === 0 && gaEx === 0),
-    finAdj > 0, tax > 0
-  ].filter(Boolean).length;
-  const hRevBase = 60 + Math.min(structuralCount, 5) * 20;
+  const hRevBase = 72;
   const hScale = hRevBase / maxVal;
 
-  const hRev  = Math.max(12, rev * hScale);
-  const hCogs = Math.max(4, cogs * hScale);
-  const hGp   = Math.max(8, Math.abs(gp) * hScale);
-  const hOp   = Math.max(8, Math.abs(op) * hScale);
-  const hEbt  = Math.max(8, Math.abs(ebt) * hScale);
-  const hNi   = Math.max(8, Math.abs(ni) * hScale);
+  const hRev  = Math.max(16, rev * hScale);
+  const hCogs = Math.max(8, cogs * hScale);
+  const hGp   = Math.max(10, Math.abs(gp) * hScale);
+  const hOp   = Math.max(10, Math.abs(op) * hScale);
+  const hEbt  = Math.max(10, Math.abs(ebt) * hScale);
+  const hNi   = Math.max(10, Math.abs(ni) * hScale);
 
-  const nodeW = 120;
-  const gap = 160;
+  const nodeW = 16;
+  const cardW = 114;
+  const cardH = 30;
 
-  // Column X Positions
-  const xSeg  = 280;
-  const xRev  = hasSeg ? xSeg + gap : 80;
-  const xGp   = xRev + nodeW + gap;
-  const xOp   = xGp + nodeW + gap;
-  const xEbt  = xOp + nodeW + gap;
-  const xNi   = xEbt + nodeW + gap;
+  // Column X Positions (Dynamic & Proportional)
+  let xSeg, xRev, xGp, xOp, xEbt, xNi;
+  const leftMargin = hasSeg ? 260 : 130;
+  const rightMargin = 145;
+  const availableW = totalW - leftMargin - rightMargin;
+  const gap = Math.max(180, Math.floor(availableW / 4));
 
-  const totalW = xNi + 350;
+  if (hasSeg) {
+    xSeg = 20;
+  }
+  xRev = leftMargin;
+  xGp  = xRev + gap;
+  xOp  = xGp + gap;
+  xEbt = xOp + gap;
+  xNi  = xEbt + gap;
 
-  let yRev = 30;
-  let yCogs = yRev;
-  let yGp = yCogs + hCogs + 16;
+  // Midpoints for expense endpoints (berhenti di tengah gap agar tidak menabrak pilar berikutnya)
+  const xOpexEnd = Math.floor((xGp + nodeW + xOp) / 2) - 15;
+  const xFinEnd  = Math.floor((xOp + nodeW + xEbt) / 2) - 15;
+  const xTaxEnd  = Math.floor((xEbt + nodeW + xNi) / 2) - 15;
+
+  // Y Positions (Aligned smooth horizontal baseline, compact)
+  let yRev = 55;
+  let yCogs = 20;
+  let yGp = yCogs + hCogs + 22;
+  
   const opexSum = sellEx + gaEx + (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
   const hOpexTotal = Math.max(0, opexSum * hScale);
-  let yOp = yGp + hOpexTotal + 16;
+  let yOp = yGp + Math.max(6, hOpexTotal * 0.25);
+  
   const hFinEx = Math.max(0, (finAdj > 0 ? finAdj : 0) * hScale);
-  let yEbt = yOp + hFinEx + 16;
+  let yEbt = yOp + Math.max(4, hFinEx * 0.25);
+  
   const hTax = Math.max(0, tax * hScale);
-  let yNi = yEbt + hTax + 16;
+  let yNi = yEbt + Math.max(4, hTax * 0.25);
 
-  // === TIGHT CONTENT BOUNDS ===
-  // Sisi atas: node Revenue, atau side item yang digambar di atas GP
-  const hasOpexSide = (sellEx > 0 || gaEx > 0 || (opexRem > 0 && sellEx === 0 && gaEx === 0));
-  const sideTop = hasOpexSide ? (yGp - hOpexTotal - 50 - 15) : Infinity;
-  const contentTop = Math.max(0, Math.min(yRev - 15, sideTop));
+  // Check for Other Operating Income
+  const calcOpExpected = gp - sellEx - gaEx - (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
+  const otherOpInc = op > calcOpExpected + 1 ? (op - calcOpExpected) : 0;
+  const hOtherOp = Math.max(4, otherOpInc * hScale);
 
-  // Sisi bawah: node NI, atau teks side item di bawah OP/EBT (otherOpInc, finInc)
-  const contentBottom = Math.max(
-    yNi + hNi + 20,
-    yOp + hOp + 55,
-    yEbt + hEbt + 55
+  // Check for Finance & Non-Operating Income
+  const calcEbtExpected = op - (finAdj > 0 ? finAdj : 0);
+  const finInc = ebt > calcEbtExpected + 1 ? (ebt - calcEbtExpected) : 0;
+  const hFinInc = Math.max(4, finInc * hScale);
+
+  // Side destinations for expenses peeling upwards into the upper gap
+  let yOpexDst = 18;
+  const yFinDst = 18;
+  const yTaxDst = 18;
+
+  const maxBottom = Math.max(
+    yRev + hRev + (hasSeg ? cardH + 16 : 10),
+    yGp + hGp + cardH + 16,
+    yOp + hOp + cardH + 16,
+    yEbt + hEbt + cardH + 16,
+    yNi + hNi + 10,
+    (otherOpInc > 0 ? yOp + hOp + 58 : 0),
+    (finInc > 0 ? yEbt + hEbt + 58 : 0)
   );
 
-  const contentHeight = Math.max(140, Math.ceil(contentBottom - contentTop));
+  const contentHeight = Math.max(230, Math.ceil(maxBottom + 16));
 
   // Helper function to draw curved Sankey paths (Bezier links)
   const drawLink = (x0, y0, x1, y1, h0, h1, isRed, title, valOverride = null) => {
@@ -14878,7 +15024,7 @@ function drawSankey(code) {
     if (h1 < 2) h1 = 2;
     const dx = (x1 - x0) * 0.48;
     const fillCol = isRed ? 'url(#snkRedGrad)' : 'url(#snkGrnGrad)';
-    const opacity = isRed ? '0.72' : '0.78';
+    const opacity = isRed ? '0.75' : '0.82';
     const displayVal = valOverride != null ? valOverride : ((h0 + h1)/2 / hScale);
     
     return `<path d="M ${x0} ${y0} ` +
@@ -14886,51 +15032,70 @@ function drawSankey(code) {
            `L ${x1} ${y1 + h1} ` +
            `C ${x1 - dx} ${y1 + h1}, ${x0 + dx} ${y0 + h0}, ${x0} ${y0 + h0} Z" ` +
            `fill="${fillCol}" opacity="${opacity}" style="cursor:pointer;transition:opacity .2s" ` +
-           `onmouseover="this.style.opacity=0.95" onmouseout="this.style.opacity='${opacity}'">` +
+           `onmouseover="this.style.opacity=0.98" onmouseout="this.style.opacity='${opacity}'">` +
            `<title>${title}: ${_fmtM(displayVal)}</title></path>`;
   };
 
-  const drawNodeEdge = (x, y, h, isRed) => {
-    const mh = Math.max(2, h);
-    const col = isRed ? '#be123c' : '#047857';
-    return `<rect x="${x}" y="${y}" width="12" height="${mh}" rx="1.5" fill="${col}" opacity="0.95"/>`;
-  };
-
-  const drawNodeBlock = (x, y, h, title, val, isRed, edgeType) => {
+  const drawNodeBlock = (x, y, h, title, val, isRed, cardPos = 'center') => {
     const darkCol = isRed ? '#be123c' : '#047857';
     const lightCol = isRed ? '#f43f5e' : '#10b981';
-    const mh = Math.max(4, h);
-    const edgeW = 12;
-    const cx = x + (nodeW / 2);
+    const mh = Math.max(10, h);
     const cy = y + mh / 2;
 
-    const cardW = 110;
-    const cardH = 34;
-    const cardX = cx - (cardW / 2);
-    const cardY = cy - (cardH / 2);
-    const bgCol = 'rgba(15, 23, 42, 0.7)';
-    const borderCol = isRed ? 'rgba(244, 63, 94, 0.4)' : 'rgba(255, 255, 255, 0.15)';
+    let cardX, cardY;
+    if (cardPos === 'left') {
+      cardX = x - cardW - 8;
+      cardY = cy - (cardH / 2);
+    } else if (cardPos === 'right') {
+      cardX = x + nodeW + 8;
+      cardY = cy - (cardH / 2);
+    } else if (cardPos === 'top') {
+      cardX = x + (nodeW - cardW) / 2;
+      cardY = y - cardH - 6;
+    } else if (cardPos === 'bottom') {
+      cardX = x + (nodeW - cardW) / 2;
+      cardY = y + mh + 6;
+    } else {
+      cardX = x + (nodeW - cardW) / 2;
+      cardY = cy - (cardH / 2);
+    }
+    const bgCol = 'rgba(11, 19, 15, 0.94)';
+    const borderCol = isRed ? 'rgba(244, 63, 94, 0.55)' : 'rgba(16, 185, 129, 0.55)';
     const textCol = isRed ? '#fca5a5' : '#6ee7b7';
     
-    // Translucent block body for huge contrast against solid edges
-    let rects = `<rect x="${x}" y="${y}" width="${nodeW}" height="${mh}" rx="2" fill="${lightCol}" opacity="0.25"/>`;
-    
-    if (edgeType === 'left' || edgeType === 'both') {
-      rects += `<rect x="${x}" y="${y}" width="${edgeW}" height="${mh}" rx="2" fill="${darkCol}" opacity="1"/>`;
-    }
-    if (edgeType === 'right' || edgeType === 'both') {
-      rects += `<rect x="${x + nodeW - edgeW}" y="${y}" width="${edgeW}" height="${mh}" rx="2" fill="${darkCol}" opacity="1"/>`;
-    }
+    let bar = `<rect x="${x}" y="${y}" width="${nodeW}" height="${mh}" rx="3" fill="${darkCol}" stroke="${lightCol}" stroke-width="1.2" opacity="1"/>`;
+    let badge = `<g transform="translate(${cardX}, ${cardY})">` +
+           `<rect width="${cardW}" height="${cardH}" rx="5" fill="${bgCol}" stroke="${borderCol}" stroke-width="1.2" style="backdrop-filter:blur(4px);filter:drop-shadow(0 2px 5px rgba(0,0,0,0.65))"/>` +
+           `<text x="${cardW/2}" y="12" fill="#9ca3af" font-size="${fszTitle}" font-weight="600" text-anchor="middle">${title}</text>` +
+           `<text x="${cardW/2}" y="24" fill="${textCol}" font-size="${fszVal}" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
+           `</g>`;
 
-    return rects +
-           `<g transform="translate(${cardX}, ${cardY})">` +
-           `<rect width="${cardW}" height="${cardH}" rx="6" fill="${bgCol}" stroke="${borderCol}" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
-           `<text x="${cardW/2}" y="14" fill="#f8fafc" font-size="${fszTitle}" font-weight="600" text-anchor="middle">${title}</text>` +
-           `<text x="${cardW/2}" y="26" fill="${textCol}" font-size="${fszVal}" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
+    return bar + badge;
+  };
+
+  const drawExpenseBadge = (x, y, title, val) => {
+    const w = 132;
+    const h = 24;
+    const bx = x;
+    const by = y - h / 2;
+    return `<g transform="translate(${bx}, ${by})">` +
+           `<rect width="${w}" height="${h}" rx="4" fill="rgba(244, 63, 94, 0.16)" stroke="rgba(244, 63, 94, 0.55)" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
+           `<text x="8" y="16" fill="#fca5a5" font-size="9" font-weight="600">${title}: <tspan fill="#ffffff" font-weight="700">${_fmtM(val)}</tspan></text>` +
            `</g>`;
   };
 
-  // Helper function to draw side text labels
+  const drawIncomeBadge = (x, y, title, val) => {
+    const w = 136;
+    const h = 24;
+    const bx = x - w - 8;
+    const by = y - h / 2;
+    return `<g transform="translate(${bx}, ${by})">` +
+           `<rect width="${w}" height="${h}" rx="4" fill="rgba(16, 185, 129, 0.16)" stroke="rgba(16, 185, 129, 0.55)" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
+           `<text x="8" y="16" fill="#34d399" font-size="9" font-weight="600">${title}: <tspan fill="#ffffff" font-weight="700">${_fmtM(val)}</tspan></text>` +
+           `</g>`;
+  };
+
+  // Helper function to draw side text labels for segments
   const drawSideText = (x, y, title, val, align = 'left', isRed = false, addLeader = false) => {
     const ta = align === 'left' ? 'end' : 'start';
     let tx = align === 'left' ? x - 8 : x + 8;
@@ -14965,20 +15130,23 @@ function drawSankey(code) {
   };
 
   // --- SVG Creation ---
-  container.style.height = contentHeight + 'px';
-  let svg = `<svg width="${totalW}" height="${contentHeight}" ` +
-    `viewBox="0 ${contentTop} ${totalW} ${contentHeight}" ` +
+  container.style.height = 'auto';
+  container.style.minHeight = contentHeight + 'px';
+  container.style.width = '100%';
+  container.style.minWidth = '0px';
+
+  let svg = `<svg width="100%" height="auto" data-base-w="${totalW}" ` +
+    `viewBox="0 0 ${totalW} ${contentHeight}" ` +
     `preserveAspectRatio="xMidYMid meet" ` +
-    `style="font-family:'system-ui',system-ui;background:transparent;` +
-    `min-width:${totalW}px;margin-top:10px;">` +
+    `style="width:100%; height:auto; max-height:400px; font-family:'system-ui',system-ui; background:transparent; display:block; margin:auto;">` +
     `<defs>
       <linearGradient id="snkGrnGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#10b981" stop-opacity="0.82"/>
-        <stop offset="100%" stop-color="#059669" stop-opacity="0.82"/>
+        <stop offset="0%" stop-color="#10b981" stop-opacity="0.85"/>
+        <stop offset="100%" stop-color="#059669" stop-opacity="0.85"/>
       </linearGradient>
       <linearGradient id="snkRedGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.82"/>
-        <stop offset="100%" stop-color="#e11d48" stop-opacity="0.82"/>
+        <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.85"/>
+        <stop offset="100%" stop-color="#e11d48" stop-opacity="0.85"/>
       </linearGradient>
     </defs>`;
 
@@ -14995,9 +15163,9 @@ function drawSankey(code) {
       const hSegSrc = segHeights[idx];
       const hSegDst = (seg.val / totalSegVal) * hRev;
       
-      svg += drawSideText(xSeg, ySeg + hSegSrc / 2, seg.name, seg.val, 'left', false, true);
-      svg += drawLink(xSeg, ySeg, xRev, yRevDst, hSegSrc, hSegDst, false, seg.name);
-      svg += drawNodeEdge(xSeg, ySeg, hSegSrc, false);
+      svg += drawSideText(xSeg + 120, ySeg + hSegSrc / 2, seg.name, seg.val, 'left', false, true);
+      svg += drawLink(xSeg + 120 + nodeW, ySeg, xRev, yRevDst, hSegSrc, hSegDst, false, seg.name);
+      svg += `<rect x="${xSeg + 120}" y="${ySeg}" width="${nodeW}" height="${hSegSrc}" rx="3" fill="#047857" stroke="#10b981" stroke-width="1.2"/>`;
       
       ySeg += hSegSrc + 35;
       yRevDst += hSegDst;
@@ -15007,111 +15175,179 @@ function drawSankey(code) {
   // 2. Draw Revenue Node & Outgoing Links to COGS & Laba/Rugi Bruto
   svg += drawLink(xRev + nodeW, yRev, xGp, yCogs, hCogs, hCogs, true, 'COGS / Beban Pokok', cogs);
   svg += drawLink(xRev + nodeW, yRev + hCogs, xGp, yGp, hGp, hGp, isGpNeg, gpLabel, gp);
-  svg += drawNodeBlock(xRev, yRev, hRev, 'Revenue', rev, false, 'left');
+  svg += drawNodeBlock(xRev, yRev, hRev, 'Revenue', rev, false, hasSeg ? 'bottom' : 'left');
 
   // 3. Draw COGS & Laba/Rugi Bruto Nodes & Expenses / Other Operating Income
   if (cogs > 0) {
-    svg += drawNodeBlock(xGp, yCogs, hCogs, 'COGS', cogs, true, 'right');
+    svg += drawNodeBlock(xGp, yCogs, hCogs, 'COGS', cogs, true, 'center');
   }
 
-  svg += drawNodeBlock(xGp, yGp, hGp, gpLabel, gp, isGpNeg, 'both');
+  svg += drawNodeBlock(xGp, yGp, hGp, gpLabel, gp, isGpNeg, 'bottom');
   
   let yGpSrc = yGp;
-  let yOpexDst = yGp - hOpexTotal - 50;
   
   if (sellEx > 0) {
     const hSell = Math.max(4, sellEx * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hSell, hSell, true, 'Beban Sales / SGA', sellEx);
-    svg += drawNodeEdge(xOp - 12, yOpexDst, hSell, true);
-    svg += drawSideText(xOp, yOpexDst + Math.max(4, hSell)/2, 'Beban Sales / SGA', sellEx, 'right', true, true);
+    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hSell, hSell, true, 'Beban Sales / SGA', sellEx);
+    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hSell)/2, 'Beban Sales / SGA', sellEx);
     yGpSrc += hSell;
-    yOpexDst += hSell + 20;
+    yOpexDst += 32;
   }
   if (gaEx > 0) {
     const hGa = Math.max(4, gaEx * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hGa, hGa, true, 'Beban G&A', gaEx);
-    svg += drawNodeEdge(xOp - 12, yOpexDst, hGa, true);
-    svg += drawSideText(xOp, yOpexDst + Math.max(4, hGa)/2, 'Beban G&A', gaEx, 'right', true, true);
+    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hGa, hGa, true, 'Beban G&A', gaEx);
+    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hGa)/2, 'Beban G&A', gaEx);
     yGpSrc += hGa;
-    yOpexDst += hGa + 20;
+    yOpexDst += 32;
   }
   if (opexRem > 0 && sellEx === 0 && gaEx === 0) {
     const hOpexR = Math.max(4, opexRem * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hOpexR, hOpexR, true, 'Beban Operasional', opexRem);
-    svg += drawNodeEdge(xOp - 12, yOpexDst, hOpexR, true);
-    svg += drawSideText(xOp, yOpexDst + Math.max(4, hOpexR)/2, 'Beban Operasional', opexRem, 'right', true, true);
+    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hOpexR, hOpexR, true, 'Beban Operasional', opexRem);
+    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hOpexR)/2, 'Beban Operasional', opexRem);
     yGpSrc += hOpexR;
   }
 
   // Link to Operating Profit / Loss (Laba Usaha or Rugi Usaha)
-  svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hOp, hOp, isOpNeg, opLabel, op);
-
-  // Check for Other Operating Income (if op > gp - sellEx - gaEx)
-  const calcOpExpected = gp - sellEx - gaEx;
-  const otherOpInc = op > calcOpExpected + 1 ? (op - calcOpExpected) : 0;
   if (otherOpInc > 0) {
-    const hOtherOp = Math.max(4, otherOpInc * hScale);
-    const yOtherOpSrc = yOp + hOp + 40;
-    const xOtherOpSrc = xOp - gap;
-    svg += drawSideText(xOtherOpSrc, yOtherOpSrc + Math.max(4, hOtherOp)/2, 'Pendapatan Operasi Lain', otherOpInc, 'left', false, true);
-    svg += drawLink(xOtherOpSrc, yOtherOpSrc, xOp, yOp + hOp, hOtherOp, hOtherOp, false, 'Pendapatan Operasi Lain', otherOpInc);
-    svg += drawNodeEdge(xOtherOpSrc, yOtherOpSrc, hOtherOp, false);
+    const valGpToOp = Math.max(0, op - otherOpInc);
+    const hGpToOp = Math.max(4, valGpToOp * hScale);
+    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hGpToOp, hGpToOp, isOpNeg, opLabel, valGpToOp);
+    
+    // Aliran dari Pendapatan Operasi Lain masuk persis menyambung di bawah aliran sisa Laba Bruto
+    const yOtherOpDst = yOp + hGpToOp;
+    const yOtherOpSrc = yOp + hOp + 28;
+    const xOtherOpSrc = xOp - 40;
+    svg += drawIncomeBadge(xOtherOpSrc, yOtherOpSrc, 'Pendapatan Non-Op', otherOpInc);
+    svg += drawLink(xOtherOpSrc, yOtherOpSrc, xOp, yOtherOpDst, hOtherOp, hOtherOp, false, 'Pendapatan Operasi Lain', otherOpInc);
+  } else {
+    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hOp, hOp, isOpNeg, opLabel, op);
   }
 
   // 4. Draw Laba/Rugi Usaha Node & Financial Expenses / Finance Income
-  svg += drawNodeBlock(xOp, yOp, hOp, opLabel, op, isOpNeg, 'both');
+  svg += drawNodeBlock(xOp, yOp, hOp, opLabel, op, isOpNeg, 'bottom');
   let yOpSrc = yOp;
   
   if (finAdj > 0) {
     const hFin = Math.max(4, finAdj * hScale);
-    const yFinDst = yOp - hFin - 40;
-    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yFinDst, hFin, hFin, true, 'Beban Keuangan / Non-Op', finAdj);
-    svg += drawNodeEdge(xEbt - 12, yFinDst, hFin, true);
-    svg += drawSideText(xEbt, yFinDst + Math.max(4, hFin)/2, 'Beban Keuangan', finAdj, 'right', true, true);
+    svg += drawLink(xOp + nodeW, yOpSrc, xFinEnd, yFinDst, hFin, hFin, true, 'Beban Keuangan', finAdj);
+    svg += drawExpenseBadge(xFinEnd, yFinDst + hFin / 2, 'Beban Keuangan', finAdj);
     yOpSrc += hFin;
   }
 
-  // Check for Finance & Non-Operating Income
-  const calcEbtExpected = op - (finAdj > 0 ? finAdj : 0);
-  const finInc = ebt > calcEbtExpected + 1 ? (ebt - calcEbtExpected) : 0;
-
-  // Link from Operating to EBT
-  svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hEbt, hEbt, isEbtNeg, ebtLabel, ebt);
-
-  // Draw Finance & Non-Operating Income entering EBT from bottom left
+  // Link from Operating to EBT & Finance / Non-Operating Income
   if (finInc > 0) {
-    const hFinInc = Math.max(4, finInc * hScale);
-    const yFinIncSrc = yEbt + hEbt + 40;
-    const xFinIncSrc = xEbt - gap;
-    svg += drawSideText(xFinIncSrc, yFinIncSrc + Math.max(4, hFinInc)/2, 'Pendapatan Keuangan & Non-Op', finInc, 'left', false, true);
-    svg += drawLink(xFinIncSrc, yFinIncSrc, xEbt, yEbt + hEbt, hFinInc, hFinInc, false, 'Pendapatan Keuangan & Non-Op', finInc);
-    svg += drawNodeEdge(xFinIncSrc, yFinIncSrc, hFinInc, false);
+    const valOpRemaining = Math.max(0, op - finAdj);
+    const hOpToEbt = Math.max(4, valOpRemaining * hScale);
+    
+    // Aliran dari sisa Laba Usaha masuk di bagian atas node EBT
+    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hOpToEbt, hOpToEbt, isEbtNeg, ebtLabel, valOpRemaining);
+    
+    // Aliran dari Pendapatan Keuangan & Non-Op masuk PERSIS menyambung di bawah aliran Laba Usaha
+    const yFinIncDst = yEbt + hOpToEbt;
+    const yFinIncSrc = yEbt + hEbt + 28;
+    const xFinIncSrc = xEbt - 40;
+    svg += drawIncomeBadge(xFinIncSrc, yFinIncSrc, 'Pendapatan Fin', finInc);
+    svg += drawLink(xFinIncSrc, yFinIncSrc, xEbt, yFinIncDst, hFinInc, hFinInc, false, 'Pendapatan Keuangan & Non-Op', finInc);
+  } else {
+    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hEbt, hEbt, isEbtNeg, ebtLabel, ebt);
   }
 
   // 5. Draw Laba/Rugi Sebelum Pajak Node & Tax Output
-  svg += drawNodeBlock(xEbt, yEbt, hEbt, ebtLabel, ebt, isEbtNeg, 'both');
+  svg += drawNodeBlock(xEbt, yEbt, hEbt, ebtLabel, ebt, isEbtNeg, 'bottom');
   let yEbtSrc = yEbt;
 
   if (tax > 0) {
     const hTax = Math.max(4, tax * hScale);
-    const yTaxDst = yEbt - hTax - 40;
-    svg += drawLink(xEbt + nodeW, yEbtSrc, xNi, yTaxDst, hTax, hTax, true, 'Pajak Penghasilan', tax);
-    svg += drawNodeEdge(xNi - 12, yTaxDst, hTax, true);
-    svg += drawSideText(xNi, yTaxDst + Math.max(4, hTax)/2, 'Pajak Penghasilan', tax, 'right', true, true);
+    svg += drawLink(xEbt + nodeW, yEbtSrc, xTaxEnd, yTaxDst, hTax, hTax, true, 'Pajak Penghasilan', tax);
+    svg += drawExpenseBadge(xTaxEnd, yTaxDst + hTax / 2, 'Pajak Penghasilan', tax);
     yEbtSrc += hTax;
   }
 
   // Link from EBT to Net Income / Loss
   svg += drawLink(xEbt + nodeW, yEbtSrc, xNi, yNi, hNi, hNi, isNiNeg, niLabel, ni);
 
-  // 6. Draw Laba/Rugi Bersih Node & Card at Bottom Right
-  svg += drawNodeBlock(xNi, yNi, hNi, niLabel, ni, isNiNeg, 'left');
+  // 6. Draw Laba/Rugi Bersih Node & Card at Right
+  svg += drawNodeBlock(xNi, yNi, hNi, niLabel, ni, isNiNeg, 'right');
 
   svg += `</svg>`;
   container.innerHTML = svg;
+
+  // Re-apply zoom state if active
+  if (typeof applySankeyZoom === 'function') {
+    applySankeyZoom(snkZoomLevel || 1.0);
+  }
 }
 
+let snkZoomLevel = 1.0;
 
+function applySankeyZoom(lvl) {
+  snkZoomLevel = Math.max(1.0, Math.min(2.5, Math.round(lvl * 100) / 100));
+  const valEl = document.getElementById('snkZoomVal');
+  if (valEl) valEl.textContent = Math.round(snkZoomLevel * 100) + '%';
+  
+  const sc = document.getElementById('sankeyChart');
+  const scContainer = document.getElementById('sankeyChartContainer');
+  const svg = sc ? sc.querySelector('svg') : null;
+  if (!sc || !svg) return;
+  
+  const baseW = parseFloat(svg.dataset.baseW) || 1120;
+  
+  if (snkZoomLevel <= 1.0) {
+    sc.style.width = '100%';
+    sc.style.minWidth = '0px';
+    svg.style.width = '100%';
+    svg.style.minWidth = '0px';
+    if (scContainer) scContainer.style.overflowX = 'hidden';
+  } else {
+    const targetW = Math.round(baseW * snkZoomLevel);
+    sc.style.width = (snkZoomLevel * 100) + '%';
+    sc.style.minWidth = targetW + 'px';
+    svg.style.width = (snkZoomLevel * 100) + '%';
+    svg.style.minWidth = targetW + 'px';
+    if (scContainer) scContainer.style.overflowX = 'auto';
+  }
+}
+
+let snkResizeObs = null;
+
+function wireSankeyZoom() {
+  const btnIn = document.getElementById('snkZoomIn');
+  if (btnIn && !btnIn.dataset.wired) {
+    btnIn.dataset.wired = '1';
+    btnIn.addEventListener('click', () => applySankeyZoom(snkZoomLevel + 0.25));
+  }
+  const btnOut = document.getElementById('snkZoomOut');
+  if (btnOut && !btnOut.dataset.wired) {
+    btnOut.dataset.wired = '1';
+    btnOut.addEventListener('click', () => applySankeyZoom(snkZoomLevel - 0.25));
+  }
+  const btnReset = document.getElementById('snkZoomReset');
+  if (btnReset && !btnReset.dataset.wired) {
+    btnReset.dataset.wired = '1';
+    btnReset.addEventListener('click', () => {
+      applySankeyZoom(1.0);
+      document.getElementById('sankeyChartContainer')?.scrollTo({ left: 0, behavior: 'smooth' });
+    });
+  }
+
+  // Automatic Dynamic Resize Observer
+  const scContainer = document.getElementById('sankeyChartContainer');
+  if (scContainer && !snkResizeObs && typeof ResizeObserver !== 'undefined') {
+    let lastW = scContainer.clientWidth;
+    snkResizeObs = new ResizeObserver(entries => {
+      for (let entry of entries) {
+        const curW = Math.floor(entry.contentRect.width);
+        if (Math.abs(curW - lastW) >= 30) {
+          lastW = curW;
+          if (typeof drawSankey === 'function' && typeof active !== 'undefined' && active) {
+            drawSankey(active);
+          }
+        }
+      }
+    });
+    snkResizeObs.observe(scContainer);
+  }
+}
 
 function wireFinCards() {
   const bind = (id, key, fn) => {
@@ -15143,6 +15379,7 @@ function wireFinCards() {
     if (typeof VAL !== 'undefined') VAL.fmMetric = FCH.ftM;
     drawFinTTM(active);
   });
+  wireSankeyZoom();
 }
 
 /* ==================== INDIKATOR TAMBAHAN ====================
