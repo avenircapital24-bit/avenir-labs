@@ -332,7 +332,7 @@ class DeskBriefController extends Controller
                                     $copy->$f = round($val, 2);
                                 } else {
                                     $abs = abs($val);
-                                    if ($abs >= 1e8) {
+                                    if ($abs >= 1e10) {
                                         $copy->$f = round($val / 1e9, 2);
                                     } elseif ($abs >= 1e4) {
                                         $copy->$f = round($val / 1e3, 2);
