@@ -900,18 +900,28 @@ class BuildTerminalDataCommand extends Command
                     if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0;
                     if ($s1 !== null) $standaloneMap[$year][1][$fld] = round($s1, 2);
 
+                    $isQ2Standalone = isset($quarters[2]) && ($quarters[2]->data_source ?? '') === 'yfinance_tv';
                     $s2 = null;
-                    if ($v2Raw !== null && $v1Raw !== null) $s2 = $v2Raw - $v1Raw;
-                    if ($fld === 'revenue' && $s2 !== null && $s2 <= 0 && $s1 !== null && $s1 > 0) {
+                    if ($isQ2Standalone) {
+                        $s2 = $v2Raw;
+                    } elseif ($v2Raw !== null && $v1Raw !== null) {
+                        $s2 = $v2Raw - $v1Raw;
+                    }
+                    if (!$isQ2Standalone && $fld === 'revenue' && $s2 !== null && $s2 <= 0 && $s1 !== null && $s1 > 0) {
                         $s2 = $s1;
                     } elseif ($fld === 'revenue' && $s2 !== null && $s2 < 0) {
                         $s2 = 0;
                     }
                     if ($s2 !== null) $standaloneMap[$year][2][$fld] = round($s2, 2);
 
+                    $isQ3Standalone = isset($quarters[3]) && ($quarters[3]->data_source ?? '') === 'yfinance_tv';
                     $s3 = null;
-                    if ($v3Raw !== null && $v2Raw !== null) $s3 = $v3Raw - $v2Raw;
-                    if ($fld === 'revenue' && $s3 !== null && $s3 <= 0) {
+                    if ($isQ3Standalone) {
+                        $s3 = $v3Raw;
+                    } elseif ($v3Raw !== null && $v2Raw !== null) {
+                        $s3 = $v3Raw - $v2Raw;
+                    }
+                    if (!$isQ3Standalone && $fld === 'revenue' && $s3 !== null && $s3 <= 0) {
                         $prevVals = array_filter([$s1, $s2], fn($v) => $v !== null && $v > 0);
                         $s3 = count($prevVals) > 0 ? round(array_sum($prevVals) / count($prevVals), 2) : 0;
                     } elseif ($fld === 'revenue' && $s3 !== null && $s3 < 0) {
@@ -919,8 +929,11 @@ class BuildTerminalDataCommand extends Command
                     }
                     if ($s3 !== null) $standaloneMap[$year][3][$fld] = round($s3, 2);
 
+                    $isQ4Standalone = isset($quarters[4]) && ($quarters[4]->data_source ?? '') === 'yfinance_tv';
                     $s4 = null;
-                    if ($v4Raw !== null && $v3Raw !== null) {
+                    if ($isQ4Standalone) {
+                        $s4 = $v4Raw;
+                    } elseif ($v4Raw !== null && $v3Raw !== null) {
                         $s4 = $v4Raw - $v3Raw;
                     } elseif ($annVal !== null && $v3Raw !== null) {
                         $s4 = $annVal - $v3Raw;
