@@ -1323,11 +1323,11 @@ function moomooChart(svgId, labels, bars, line, o){
     g+=`<text x="${pL+2}" y="${(y-2).toFixed(1)}" fill="#4A5058" font-size="8.5" font-family="system-ui">${o.axFmt?o.axFmt(val):fmt(val, Math.abs(bMax)>=1000?2:1)}</text>`;
   }
   if(bMin<0&&bMax>0)g+=`<line x1="${pL}" y1="${zeroY}" x2="${W-pR}" y2="${zeroY}" stroke="#3A424B" stroke-width="1.1"/>`;
-  const nb=(bars||[]).length, groupW=slot*0.60, bw=groupW/(nb||1);
+  const nb=(bars||[]).length, groupW=slot*0.20, bw=groupW/(nb||1);
   (bars||[]).forEach((b,bi)=>{((b&&b.vals)||[]).forEach((v,k)=>{if(v==null||!isFinite(v))return;
     const cx=pL+slot*k+slot/2, x=cx-groupW/2+bi*bw;
     const y=v>=0?bY(v):zeroY, hgt=Math.abs(bY(v)-zeroY);
-    g+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw-3).toFixed(1)}" height="${Math.max(hgt,1).toFixed(1)}" rx="2" fill="${b.col}" opacity="${b.op??0.9}"/>`;});});
+    g+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(bw-2, 4).toFixed(1)}" height="${Math.max(hgt,1).toFixed(1)}" rx="2" fill="${b.col}" opacity="${b.op??0.9}"/>`;});});
   if(line&&line.vals){let p='',st=false;
     line.vals.forEach((v,k)=>{if(v==null||!isFinite(v)){st=false;return;}const cx=pL+slot*k+slot/2;p+=(st?'L':'M')+cx.toFixed(1)+' '+lY(v).toFixed(1)+' ';st=true;});
     g+=`<path d="${p}" fill="none" stroke="${line.col}" stroke-width="2" stroke-linejoin="round"/>`;
@@ -14362,13 +14362,13 @@ function drawIncome(code) {
     FCH._is = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span>';
-    if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%', onInfo: i => { if (FCH._is) FCH._is(i); } });
+    if (!FCH.is) FCH.is = AvMini(cv, { minBar: 34, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%', onInfo: i => { if (FCH._is) FCH._is(i); } });
     FCH.is.set([], []);
     const ctx = cv.getContext('2d');
     if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
     return;
   }
-  if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
+  if (!FCH.is) FCH.is = AvMini(cv, { minBar: 34, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._is) FCH._is(i); } });
   const M = {
     rev_q: ['Revenue', F.rev_q ?? F.rev ?? null],
@@ -14409,7 +14409,7 @@ function drawIncome(code) {
     : calcYoYSeries(a);
 
   FCH.is.set(F.labels, [
-    { type: 'bar', data: a, color: 'rgba(77,208,225,.8)', name: M[0] },
+    { type: 'bar', data: a, color: 'rgba(62,201,143,.8)', name: M[0] },
     { type: 'line', data: yoy, color: '#e0a940', axis: 'y1', name: 'YoY' },
   ]);
   // header mengikuti titik yang sedang ditunjuk, bukan selalu kuartal terakhir

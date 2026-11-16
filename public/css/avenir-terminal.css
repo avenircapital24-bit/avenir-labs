@@ -264,7 +264,7 @@ html:has(.terminal-page-wrapper) button[aria-label^="Buka menu akun"] {
 .view{display:none;opacity:0;transform:translateY(6px);transition:opacity .18s ease-out,transform .18s ease-out;will-change:opacity,transform}
 .view.on{display:block;opacity:1;transform:translateY(0)}
 .card,.panel{
-  background: linear-gradient(180deg, rgba(16, 24, 22, 0.92), rgba(9, 14, 13, 0.94));
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 13px !important;
   padding: 18px 20px 15px;
@@ -453,7 +453,7 @@ select:focus,input.rng:focus{border-color:var(--amber)}
 .tog.on .sw:after{left:14px}
 
 /* ===== ROUNDED SEGMENTED CONTROLS (DESK BRIEF STYLE) ===== */
-.ch-grp, .ft-tabs, .tabs, .rsk-toggle, .toggle-group, .presets, .own-toggle, .fs-toggle-grp, .cr {
+.ch-grp, .ft-tabs, .tabs, .rsk-toggle, .toggle-group, .presets, .own-toggle, .cr {
   display: inline-flex !important;
   align-items: center !important;
   gap: 1px !important;
@@ -504,7 +504,7 @@ select:focus,input.rng:focus{border-color:var(--amber)}
   color: var(--bg) !important;
   font-weight: 700 !important;
   box-shadow: 0 1px 2px rgba(0,0,0,0.2) !important;
-  border-radius: 6px !important;
+  border-radius: 10px !important;
 }
 
 /* Accent basis toggles (TTM / Kuartal / Range / Periods / Levels) */
@@ -513,7 +513,7 @@ select:focus,input.rng:focus{border-color:var(--amber)}
   color: var(--bg) !important;
   font-weight: 700 !important;
   box-shadow: 0 1px 2px rgba(0,0,0,0.2) !important;
-  border-radius: 6px !important;
+  border-radius: 10px !important;
 }
 
 /* ===== HR & VL-INFO CONTROLS (QUANT & DISTRIBUTION CARDS) ===== */
@@ -1591,11 +1591,11 @@ body.fx-lock{overflow:hidden}
 
 .fl-bfbar{display:flex;align-items:center;justify-content:space-between;gap:10px;
   flex-wrap:wrap;margin:2px 0 10px}
-.fl-seg{display:inline-flex;background:var(--panel-alt);border:1px solid var(--border);
+.fl-seg{display:inline-flex;
   border-radius:8px;overflow:hidden}
-.fl-seg button{background:transparent;border:none;color:var(--text-dim);cursor:pointer;
-  font-family:var(--mono);font-size:11px;padding:6px 12px;line-height:1.2;white-space:nowrap}
-.fl-seg button+button{border-left:1px solid var(--border)}
+.fl-seg button{background:transparent;border:1px solid var(--border);color:var(--text-dim);cursor:pointer;
+  font-family:var(--mono);font-size:11px;padding:6px 12px;line-height:1.2;white-space:nowrap; margin:2px; }
+.fl-seg button+button{border-left:none}
 .fl-seg button.on{background:rgba(34,201,141,.14);color:#22c98d;font-weight:700}
 .fl-seg button:hover:not(.on){color:var(--text)}
 
@@ -2657,7 +2657,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     position: sticky;
     top: 0;
     z-index: 2;
-    background: transparent !important;
+    background: var(--bg) !important;
     margin-bottom: 8px;
   }
 
@@ -2677,7 +2677,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   /* Technical & Risk  */
   /* 1. Paksa .srcline dan #badgeStrip mengambil 1 baris penuh */
   .srcline,
-  #badgeStrip, #trxBadges, #qlBadges, #flowBadges {
+  #badgeStrip, #trxBadges, #qlBadges, #flowBadges, #pfStrip {
     grid-column: 1 / -1 !important;
     width: 100% !important;
   }
@@ -2693,8 +2693,18 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     padding: 0 !important;
   }
 
+  #pfStrip {
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 1px !important;
+    background: var(--border) !important;
+    border: 1px solid var(--border) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }pfStrip
+
   /* 3. Reset kotak pembungkus badge agar menyatu */
-  #badgeStrip > div, #trxBadges > div, #qlBadges > div, #flowBadges > div {
+  #badgeStrip > div, #trxBadges > div, #qlBadges > div, #flowBadges > div, #pfStrip > div {
     background: var(--panel) !important;
     border: none !important;
     border-radius: 0 !important;
@@ -2705,8 +2715,8 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   }
 
   /* 4. Sesuaikan ukuran teks label (CAGR, VOL ANN, dll) */
-  #badgeStrip .k, #trxBadges .k, #qlBadges .k, #flowBadges .k,
-  #badgeStrip .k, #trxBadges .lbl, #qlBadges .lbl, #flowBadges .lbl {
+  #badgeStrip .k, #trxBadges .k, #qlBadges .k, #flowBadges .k, #pfStrip .k,
+  #badgeStrip .k, #trxBadges .lbl, #qlBadges .lbl, #flowBadges .lbl, #pfStrip .lbl {
     font-size: 9.5px !important;
     letter-spacing: .06em !important;
     color: var(--text-dimmer) !important;
@@ -2723,7 +2733,9 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   #qlBadges .v,
   #qlBadges .val,
   #flowBadges .v,
-  #flowBadges .val {
+  #flowBadges .val,
+  #pfStrip .v,
+  #pfStrip .val {
     font-size: 15px !important;
     font-weight: 700 !important;
     color: var(--text) !important;
@@ -2901,7 +2913,7 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
 /* ==========================================
    FULL WIDTH & HEIGHT UNTUK SMART MONEY CARD
    ========================================== */
-#smiCard {
+#smiCard, #sankeyCard, #flowAnalysisCard {
   grid-column: 1 / -1 !important; /* Pastikan Full Width di Grid Desktop */
   width: 100% !important;
   max-height: none !important;    /* Hapus batasan tinggi (clamp 240px - 372px) */
@@ -2912,4 +2924,122 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
 /* Opsional: Memastikan grafik di dalamnya juga ikut tinggi */
 #smiCard .rsk-cw.sme-satu {
   height: 650px !important; /* Sesuaikan angka ini jika grafiknya kurang tinggi */
+}
+
+/* ==========================================
+   UTILITY: CARD MENGAMBIL 2 SLOT (RESPONSIVE)
+   ========================================== */
+
+/* 1. Tampilan HP / Mobile (di bawah 860px) */
+@media (max-width: 859px) {
+  /* Di HP, grid dimatikan (display: block). 
+     Card akan otomatis menumpuk 1 kolom penuh. */
+  .contents > .card-span-2,
+  .contents > .panel-span-2 {
+    width: 100% !important;
+    display: block !important;
+  }
+}
+
+/* 2. Tampilan Desktop & Tablet (di atas 860px) */
+@media (min-width: 860px) {
+  /* Card akan mengambil 2 slot dari total kolom yang tersedia */
+  .contents > .card-span-2,
+  .contents > .panel-span-2 {
+    grid-column: span 2 !important;
+  }
+  
+  /* Opsional: Jika grid Anda memiliki 3 atau 4 kolom (layar lebar), 
+     pastikan card tidak terpotong jika posisinya di ujung */
+  @media (min-width: 1380px) {
+    .contents > .card-span-2,
+    .contents > .panel-span-2 {
+      grid-column: span 2 !important; 
+    }
+  }
+}
+
+/* ==========================================
+   PAKSA TOMBOL OWNERSHIP TERBUKA PENUH
+   ========================================== */
+#pfOwnToggle {
+  display: flex !important;
+  align-items: stretch !important;
+  height: auto !important;
+  overflow: visible !important; 
+  gap: 8px !important;
+}
+
+#pfOwnToggle button {
+  /* Hancurkan semua batasan tinggi */
+  height: auto !important;
+  min-height: 36px !important;
+  max-height: none !important;
+  overflow: visible !important; 
+  
+  /* Beri ruang bernapas */
+  padding: 8px 16px !important;
+  line-height: 1.5 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 12px !important;
+}
+
+/* Perbaiki posisi angka kecil di dalam <em> */
+#pfOwnToggle button em {
+  font-size: 10px !important;
+  line-height: normal !important;
+  display: inline-block !important;
+  margin-left: 6px !important;
+  position: relative !important;
+  top: 0 !important; /* Hilangkan efek naik/turun yang bikin terpotong */
+  transform: none !important;
+}
+
+/* ==========================================
+   FIX LAYOUT VALUASI (2 BARIS / 3 KOLOM)
+   ========================================== */
+
+/* Untuk Desktop & Tablet */
+@media (min-width: 768px) {
+  #vlHead {
+    /* Memaksa grid menjadi 3 kolom (3x2 = 6 kotak) */
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Untuk HP (Mobile) */
+@media (max-width: 767px) {
+  #vlHead {
+    /* Di HP, biasanya lebih rapi jika 2 kolom (2x3) */
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* ==========================================
+   KHUSUS CARD VALUASI (Hanya ini yang ada scroll)
+   ========================================== */
+@media (min-width: 860px) {
+  /* Target card yang memiliki #vlChartContainer di dalamnya */
+  .card:has(#vlChartContainer) {
+    max-height: 500 px !important; /* Batas tinggi card (bisa diubah) */
+    overflow-y: auto !important;  /* Paksa munculkan scrollbar vertikal */
+    overflow-x: hidden !important; /* Sembunyikan scroll horizontal yang tidak perlu */
+  }
+}
+
+/* ==========================================
+   FIX WARNA ANGKA 10 & 3 SAAT TOMBOL AKTIF
+   ========================================== */
+
+/* Saat tombol tidak aktif, biarkan abu-abu */
+#pfOwnToggle button em {
+  color: var(--text-dimmer) !important;
+}
+
+/* Saat tombol aktif (.on), paksa warnanya gelap agar terlihat di atas background hijau */
+#pfOwnToggle button.on em {
+  color: var(--bg) !important; /* Mengikuti warna teks utama tombol */
+  opacity: 0.8 !important;     /* Sedikit transparan agar terlihat seperti angka sekunder */
 }

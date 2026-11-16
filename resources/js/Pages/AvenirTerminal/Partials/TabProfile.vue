@@ -3,11 +3,11 @@
 </script>
 
 <template>
-  <div class="contents view" id="v-profile">
+  <div class="view" id="v-profile">
+    <div class="tags" id="pfTags" style="margin-bottom:16px; padding:0 10px"></div>
     <div id="pfAlertTop"></div>
-    <div id="pfBody">
-
-      <div class="tags" id="pfTags" style="margin-bottom:16px"></div>
+    <div class="contents" id="pfBody">
+       
       <div id="pfAlert"></div>
 
       <div class="strip" id="pfStrip"></div>

@@ -342,8 +342,8 @@ function showFullSummaryModal() {
 
       <!-- Valuasi & Nilai Intrinsik -->
       <div class="chd" id="fullRow">
-        <div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">
-          Valuasi &amp; Nilai Intrinsik
+        <div class="t" style="padding:0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">
+          Valuasi
 
         </div>
       </div>
@@ -386,8 +386,8 @@ function showFullSummaryModal() {
             <span class="ch-grp ft-tabs" id="vlPeriodTabs"><button data-p="1y">1Y</button><button data-p="3y">3Y</button><button data-p="5y">5Y</button><button data-p="all" class="on">Semua</button></span>
           </div>
           <div class="vl-kpis" id="vlHead"></div>
-          <div class="rsk-cw h300 scroll-wrapper" style="overflow-x: auto; overflow-y: hidden;">
-            <div id="vlChartContainer" style="height: 100%; min-width: 100%;">
+          <div class="rsk-cw scroll-wrapper">
+            <div id="vlChartContainer" style="height: 300px; min-width: 100%;">
               <canvas id="vlChart"></canvas>
             </div>
           </div>
@@ -467,7 +467,7 @@ function showFullSummaryModal() {
       </div>
 
       <!-- Analisis Fundamental -->
-      <div class="chd" id="fullRow"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div>
+      <div class="chd" id="fullRow"><div class="t" style="padding:0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div>
       <div id="faWarn" class="contents    .shell, .av-app.shell {"></div>
       <div id="faBody" class="contents">
         

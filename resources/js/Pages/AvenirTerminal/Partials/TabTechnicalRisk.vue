@@ -196,21 +196,6 @@ function scrollCard(targetId, direction) {
         </div>
         <div class="rsk-cw h300"><canvas id="hAcfChart"></canvas></div>
       </div>
-    
-      <!-- Uji Sinyal Teknikal -->
-      <div class="card" id="fullRow">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">Uji Sinyal Teknikal</div>
-            <div class="h">selisih return vs baseline &middot; t-stat terkoreksi overlap &middot; * = |t| &ge; 2</div>
-          </div>
-          <div class="chd-scroll-arrows">
-            <button @click="scrollCard('qtEvent', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-            <button @click="scrollCard('qtEvent', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
-          </div>
-        </div>
-        <div class="table-scroll-wrapper qt-scroll"><table class="rsk-stat qt-table" id="qtEvent"></table></div>
-      </div>
 
       <!-- Return 5 Hari per Level RSI -->
       <div class="card">
@@ -228,6 +213,21 @@ function scrollCard(targetId, direction) {
           <div class="h">posisi dalam band</div>
         </div>
         <div class="rsk-cw h260"><canvas id="qtPbBucket"></canvas></div>
+      </div>
+    
+      <!-- Uji Sinyal Teknikal -->
+      <div class="card" id="fullRow">
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Uji Sinyal Teknikal</div>
+            <div class="h">selisih return vs baseline &middot; t-stat terkoreksi overlap &middot; * = |t| &ge; 2</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('qtEvent', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('qtEvent', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper qt-scroll"><table class="rsk-stat qt-table" id="qtEvent"></table></div>
       </div>
     
       <!-- Return 5 Hari per Kekuatan Tren -->
@@ -294,8 +294,6 @@ function scrollCard(targetId, direction) {
         <div class="table-scroll-wrapper"><table class="rsk-stat" id="qtStruct"></table></div>
       </div>
 
-
-        
       <!-- Support & Resistance -->
       <div class="card">
         <div class="chd">
@@ -396,7 +394,7 @@ function scrollCard(targetId, direction) {
       </div>
 
       <!-- Drawdown Episodes -->
-      <div class="card">
+      <div class="card" id="fullRow">
         <div class="chd">
           <div class="chd-left">
             <div class="t">Drawdown Episodes</div>

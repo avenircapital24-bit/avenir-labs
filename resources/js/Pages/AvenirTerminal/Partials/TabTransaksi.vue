@@ -16,7 +16,7 @@ function scrollCard(targetId, direction) {
     <div class="contents" id="trxBody">
       <div class="srcline">Sumber: OHLCV harian &middot; turnover = close &times; volume &middot; VWAP = typical price tertimbang volume</div>
 
-      <div class="trx-hero" id="fullRow" style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+      <div class="trx-hero" id="fullRow" style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;padding:0px 10px">
         <span id="trxTicker" style="font-weight:700;font-size:18px;color:var(--ink)"></span>
         <span id="trxName" style="color:var(--ink2);font-size:13px"></span>
         <span id="trxVwap" style="margin-left:auto;font-size:12px;color:var(--faint)"></span>

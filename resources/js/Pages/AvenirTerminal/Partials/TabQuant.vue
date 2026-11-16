@@ -51,10 +51,10 @@
         <div><div class="qms-sub">Return harian per hari bursa</div><div class="rsk-cw h240"><canvas id="qlHariChart"></canvas></div></div></div>
       </div>
 
-      <div class="card"><div class="chd"><div class="t">Parameter Model</div><div class="h">GARCH vs GJR-GARCH</div></div><table class="rsk-stat" id="qlModel"></table></div>
+      <div class="card card-span-2"><div class="chd"><div class="t">Parameter Model</div><div class="h">GARCH vs GJR-GARCH</div></div><table class="rsk-stat" id="qlModel"></table></div>
       <div class="card"><div class="chd"><div class="t">Deteksi Rezim Volatilitas</div><div class="h">tenang vs bergejolak</div></div><table class="rsk-stat" id="qlRegime"></table></div>
 
-      <div class="card">
+      <div class="card card-span-2">
         <div class="chd"><div class="t">Validasi Model &mdash; Backtest Kupiec</div><div class="h">proportion of failures · p &gt; 0,05 = terkalibrasi</div></div>
         <table class="rsk-stat" id="qlValid"></table>
       </div>
