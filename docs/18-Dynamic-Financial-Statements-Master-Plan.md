@@ -121,3 +121,4 @@ npm run build
 git add -A && git commit -m "..." && git push origin master
 ```
 Lalu pull & build di Demo VPS (`/home/avenir/public_html`) dan lakukan UAT di `https://demo.researchavenir.com/avenir-terminal` sebelum mengajukan *merge* ke `live`.
+
