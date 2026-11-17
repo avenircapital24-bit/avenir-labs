@@ -102,14 +102,29 @@ const isBanking = computed(() => {
 });
 
 // Fetch dynamic XLSX-faithful financial statement (PRD v2.0)
-async function loadDynamicFinancialData(ticker) {
+async function loadDynamicFinancialData(ticker, allowAutoSwitch = true) {
   if (!ticker || ticker === '—') return;
+  const upperTk = ticker.toUpperCase();
   try {
-    const res = await fetch(`/api/emiten/${ticker.toUpperCase()}/dynamic-financials?statement=${subTab.value}&mode=${periodType.value}&unit=${dynamicUnit.value}`);
+    const res = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=${periodType.value}&unit=${dynamicUnit.value}`);
     if (res.ok) {
       const json = await res.json();
-      dynamicData.value = (json && json.has_dynamic_data) ? json : null;
-      return;
+      if (json && json.has_dynamic_data) {
+        dynamicData.value = json;
+        return;
+      }
+      // Jika Annual belum ada di fs_* tapi Quarterly ada (contoh AALI/AADI), otomatis alihkan ke Quarterly
+      if (allowAutoSwitch && periodType.value === 'Annual') {
+        const qRes = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=Quarterly&unit=${dynamicUnit.value}`);
+        if (qRes.ok) {
+          const qJson = await qRes.json();
+          if (qJson && qJson.has_dynamic_data) {
+            periodType.value = 'Quarterly';
+            dynamicData.value = qJson;
+            return;
+          }
+        }
+      }
     }
   } catch (err) {
     console.warn('Dynamic Financials API fetch error:', err);
@@ -529,7 +544,7 @@ function scrollFsTable(direction) {
 
 watch([subTab, periodType, viewMode], () => {
   if (currentTicker.value && currentTicker.value !== '—') {
-    loadDynamicFinancialData(currentTicker.value);
+    loadDynamicFinancialData(currentTicker.value, false);
   }
   renderChartIfNeeded();
 });
