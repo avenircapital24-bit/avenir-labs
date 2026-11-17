@@ -50,11 +50,24 @@ class ProcessFinancialRatioUploadJob implements ShouldQueue
                 $idxParser = new \App\Services\IdxFinancialParserService();
                 $parseResult = $idxParser->parseAndStore($this->fullPath, $this->filename);
                 if ($parseResult['status'] === 'success') {
+                    $dynamicNote = '';
+                    try {
+                        $dynRes = app(\App\Services\DynamicFinancialStatementService::class)
+                            ->ingestXlsx($this->fullPath, $this->filename, $upload->user_id ?? null, true);
+                        if (($dynRes['status'] ?? '') === 'ok') {
+                            $dynamicNote = " | Dynamic FS #{$dynRes['filing_id']} (PUBLISHED)";
+                        } elseif (($dynRes['status'] ?? '') === 'exists') {
+                            $dynamicNote = " | Dynamic FS sudah ada (#{$dynRes['filing_id']})";
+                        }
+                    } catch (\Throwable $dynEx) {
+                        Log::warning("DynamicFinancialStatementService error for {$this->filename}: " . $dynEx->getMessage());
+                    }
+
                     $upload->update([
                         'status'        => 'completed',
                         'upload_type'   => 'laporan_keuangan',
                         'total_records' => 1,
-                        'log_message'   => "Berhasil memproses Laporan Keuangan XBRL IDX emiten {$parseResult['ticker']} ({$parseResult['year']} {$parseResult['quarter']}).",
+                        'log_message'   => "Berhasil memproses Laporan Keuangan XBRL IDX emiten {$parseResult['ticker']} ({$parseResult['year']} {$parseResult['quarter']}){$dynamicNote}.",
                     ]);
                     
                     RebuildTerminalDataJob::dispatch('financial_ratio_upload', $parseResult['ticker'] ?? null);
