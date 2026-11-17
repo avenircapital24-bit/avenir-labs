@@ -271,10 +271,12 @@ def extract_statement_lines(
 
     order_idx = 0
     for row_no, cells in rows:
-        if row_no <= 5:
+        if row_no <= 4:
             continue
         label_id = (cells.get("A", ("", ""))[0]).strip()
         if not label_id:
+            continue
+        if row_no == 5 and "B" not in cells and "C" not in cells:
             continue
         label_en = (cells.get("D", ("", ""))[0]).strip() or (cells.get("C", ("", ""))[0] if cells.get("C", ("", "string"))[1] == "string" else "").strip()
 
