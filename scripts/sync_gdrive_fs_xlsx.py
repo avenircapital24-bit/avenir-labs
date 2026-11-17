@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""
+Sync public Google Drive financial statement folders (and 1-level subfolders)
+into a local directory for Dynamic Financial Statement ingestion.
+Uses pure Python stdlib (no gdown required).
+"""
+
+import argparse
+import json
+import re
+import time
+import urllib.request
+from pathlib import Path
+from typing import Dict, List, Set, Tuple
+
+
+def extract_folder_id(val: str) -> str:
+    m = re.search(r"/folders/([a-zA-Z0-9_-]+)", val)
+    return m.group(1) if m else val.strip()
+
+
+def fetch_html(url: str) -> str:
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return resp.read().decode("utf-8", "ignore")
+
+
+def parse_drive_folder(folder_id: str) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
+    """Return (subfolders, xlsx_files) as lists of (id, name)."""
+    html = fetch_html(f"https://drive.google.com/drive/folders/{folder_id}")
+
+    subfolders: List[Tuple[str, str]] = []
+    seen_folders: Set[str] = set()
+    for fid, name in re.findall(r'data-id="([a-zA-Z0-9_-]{20,})".*?data-tooltip="([^"]+)"', html, re.S):
+        if fid not in seen_folders and not name.lower().endswith((".xlsx", ".zip", ".pdf")):
+            seen_folders.add(fid)
+            subfolders.append((fid, name))
+
+    xlsx_files: List[Tuple[str, str]] = []
+    seen_files: Set[str] = set()
+    for fid, fname in re.findall(r'data-id="([a-zA-Z0-9_-]{20,})".*?>(FinancialStatement-[^<]+\.xlsx)', html, re.S):
+        if fid not in seen_files:
+            seen_files.add(fid)
+            xlsx_files.append((fid, fname.strip()))
+
+    if not xlsx_files:
+        for fid, fname in re.findall(r'"([a-zA-Z0-9_-]{28,35})",\["[^"]*"\],"(FinancialStatement-[^"]+\.xlsx)"', html):
+            if fid not in seen_files:
+                seen_files.add(fid)
+                xlsx_files.append((fid, fname.strip()))
+
+    return subfolders, xlsx_files
+
+
+def download_file(file_id: str, dest: Path) -> bool:
+    url = f"https://drive.google.com/uc?export=download&id={file_id}"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"},
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = resp.read()
+    # Verify XLSX (ZIP PK header) and size > 1KB
+    if len(data) < 1024 or not data[:2] == b"PK":
+        return False
+    dest.write_bytes(data)
+    return True
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", help="Google Drive folder ID or URL")
+    parser.add_argument("--out", required=True, help="Output directory")
+    parser.add_argument("--limit", type=int, default=0, help="Max subfolders to process (0 = all)")
+    parser.add_argument("--ticker", default="", help="Optional ticker filter (e.g. BBKP)")
+    args = parser.parse_args()
+
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    root_id = extract_folder_id(args.folder)
+    ticker_filter = args.ticker.strip().upper()
+
+    subfolders, root_files = parse_drive_folder(root_id)
+    downloaded: List[str] = []
+    skipped: List[str] = []
+    failed: List[str] = []
+
+    targets: List[Tuple[str, str]] = list(root_files)
+    if subfolders:
+        if ticker_filter:
+            subfolders = [sf for sf in subfolders if ticker_filter in sf[1].upper()]
+        if args.limit > 0:
+            subfolders = subfolders[: args.limit]
+        for sf_id, _ in subfolders:
+            try:
+                _, sf_files = parse_drive_folder(sf_id)
+                targets.extend(sf_files)
+                time.sleep(0.2)
+            except Exception as e:
+                failed.append(f"folder:{sf_id}:{e}")
+
+    for file_id, fname in targets:
+        if ticker_filter and f"-{ticker_filter}." not in fname.upper():
+            continue
+        dest = out_dir / fname
+        if dest.exists() and dest.stat().st_size > 1024:
+            skipped.append(str(dest))
+            continue
+        try:
+            if download_file(file_id, dest):
+                downloaded.append(str(dest))
+            else:
+                failed.append(f"{fname}:invalid_or_html")
+            time.sleep(0.15)
+        except Exception as e:
+            failed.append(f"{fname}:{e}")
+
+    print(json.dumps({
+        "status": "ok",
+        "subfolders_found": len(subfolders),
+        "downloaded": downloaded,
+        "skipped": skipped,
+        "failed": failed,
+    }, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
