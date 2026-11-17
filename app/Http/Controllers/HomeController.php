@@ -1422,7 +1422,7 @@ class HomeController extends Controller
      */
     private function getTrialResearchIds(): array
     {
-        $trialLimit = max(0, (int) \App\Models\Setting::getValue('trial_riset_limit', 3));
+        $trialLimit = max(0, (int) \App\Models\Setting::getValue('trial_riset_limit', 999));
 
         return Research::where('is_premium', true)
             ->whereNotNull('pdf_path')

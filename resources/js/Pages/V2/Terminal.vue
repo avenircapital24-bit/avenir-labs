@@ -11,7 +11,7 @@ defineProps({
   <PublicLayout active="terminal">
     <section
       aria-label="Avenir Terminal"
-      class="mx-auto min-w-0 w-full max-w-[1440px] overflow-x-clip border-x border-brand-border bg-brand-paper text-brand-ink"
+      class="mx-auto min-w-0 w-full overflow-x-clip border-x border-brand-border bg-brand-paper text-brand-ink"
     >
       <AvenirTerminalIndex :symbol="symbol" bare />
     </section>
