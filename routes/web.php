@@ -53,6 +53,7 @@ Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
 Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
+Route::get('/api/emiten/{symbol}/dynamic-financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenDynamicFinancials'])->name('api.emiten.dynamic-financials');
 // Legacy /market URL 301 Redirect to Avenir Terminal
 Route::get('/market', function (\Illuminate\Http\Request $request) {
     $sym = $request->query('search', $request->query('symbol', $request->query('s', $request->query('ticker', $request->query('code', $request->query('q', ''))))));

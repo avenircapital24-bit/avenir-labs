@@ -9,6 +9,9 @@ const viewMode = ref('table'); // 'table' | 'chart'
 const selectedCurrency = ref(null); // 'USD' | 'IDR'
 const loading = ref(false);
 const rawData = ref(null);
+const dynamicData = ref(null);
+const dynamicUnit = ref('billion');
+const selectedSourceCell = ref(null);
 const currentTicker = ref('—');
 
 // Chart instance reference
@@ -59,11 +62,40 @@ const isBanking = computed(() => {
   return s.includes('bank') || s.includes('financial') || s.includes('keuangan') || sub.includes('bank') || bankTickers.includes(currentTicker.value);
 });
 
+// Fetch dynamic XLSX-faithful financial statement (PRD v2.0)
+async function loadDynamicFinancialData(ticker) {
+  if (!ticker || ticker === '—') return;
+  try {
+    const res = await fetch(`/api/emiten/${ticker.toUpperCase()}/dynamic-financials?statement=${subTab.value}&mode=${periodType.value}&unit=${dynamicUnit.value}`);
+    if (res.ok) {
+      const json = await res.json();
+      dynamicData.value = (json && json.has_dynamic_data) ? json : null;
+      return;
+    }
+  } catch (err) {
+    console.warn('Dynamic Financials API fetch error:', err);
+  }
+  dynamicData.value = null;
+}
+
+function formatDynamicCell(cell) {
+  if (!cell || cell.fact_status === 'NULL_EMPTY' || cell.value === null || cell.value === undefined) return '—';
+  if (cell.fact_status === 'ERROR') return 'ERR';
+  if (cell.fact_status === 'EXPLICIT_ZERO' || cell.value === 0) return '0';
+  const num = Number(cell.value);
+  const absFormatted = Math.abs(num).toLocaleString('id-ID', {
+    minimumFractionDigits: cell.unit_family === 'EPS' ? 2 : 2,
+    maximumFractionDigits: cell.unit_family === 'EPS' ? 4 : 2,
+  });
+  return num < 0 ? `(${absFormatted})` : absFormatted;
+}
+
 // Fetch financial statement data
 async function loadFinancialData(ticker, currencyOverride = null) {
   if (!ticker) return;
   currentTicker.value = ticker.toUpperCase();
   loading.value = true;
+  loadDynamicFinancialData(currentTicker.value);
 
   if (currencyOverride) {
     selectedCurrency.value = currencyOverride;
@@ -457,7 +489,16 @@ function scrollFsTable(direction) {
 }
 
 watch([subTab, periodType, viewMode], () => {
+  if (currentTicker.value && currentTicker.value !== '—') {
+    loadDynamicFinancialData(currentTicker.value);
+  }
   renderChartIfNeeded();
+});
+
+watch(dynamicUnit, () => {
+  if (currentTicker.value && currentTicker.value !== '—') {
+    loadDynamicFinancialData(currentTicker.value);
+  }
 });
 
 onMounted(() => {
@@ -520,6 +561,13 @@ onMounted(() => {
               <option value="Quarterly">Quarterly</option>
             </select>
 
+            <select v-if="dynamicData?.has_dynamic_data" v-model="dynamicUnit" class="fs-select" title="Satuan Tampilan">
+              <option value="raw">Satuan Penuh</option>
+              <option value="million">Juta</option>
+              <option value="billion">Miliar</option>
+              <option value="trillion">Triliun</option>
+            </select>
+
             <!-- Currency Toggle: USD | IDR (Stockbit Style) -->
             <div class="fs-toggle-grp" title="Pilih Mata Uang (USD / IDR)">
               <button class="fs-btn" :class="{ active: (selectedCurrency === 'USD' || (!selectedCurrency && rawData?.currency === 'USD')) }" @click="switchCurrency('USD')">USD</button>
@@ -555,6 +603,63 @@ onMounted(() => {
         <div v-if="loading" class="fs-loading">
           <div class="fs-spinner"></div>
           <span>Memuat Laporan Keuangan {{ currentTicker }}...</span>
+        </div>
+
+        <!-- Dynamic Source-Faithful Table (PRD v2.0) -->
+        <div v-else-if="viewMode === 'table' && dynamicData?.has_dynamic_data" class="fs-table-wrapper">
+          <table class="fs-table">
+            <thead>
+              <tr>
+                <th class="col-item">
+                  Akun ({{ dynamicData.currency }} · {{ dynamicUnit === 'raw' ? 'Penuh' : dynamicUnit === 'million' ? 'Juta' : dynamicUnit === 'trillion' ? 'Triliun' : 'Miliar' }})
+                </th>
+                <th v-for="p in dynamicData.periods" :key="p.period_key" class="col-val">
+                  <div>{{ p.period_key }}</div>
+                  <div style="font-size:10px;opacity:0.7;font-weight:500;">
+                    {{ p.period_end }} · {{ p.audit_status }}
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="row in dynamicData.rows"
+                :key="row.row_key"
+                :class="{
+                  'fs-row-total': row.line_role === 'TOTAL',
+                  'fs-row-heading': row.line_role === 'HEADING'
+                }"
+              >
+                <td class="col-item" :style="row.line_role === 'TOTAL' ? 'font-weight:700;' : ''">
+                  {{ row.label_id }}
+                  <span v-if="row.is_historical_only" style="font-size:10px;opacity:0.6;margin-left:4px;">(historis)</span>
+                </td>
+                <td
+                  v-for="p in dynamicData.periods"
+                  :key="p.period_key"
+                  class="col-val"
+                  :class="{
+                    'neg': (row.cells[p.period_key]?.value ?? 0) < 0,
+                    'clickable-cell': !!row.cells[p.period_key]?.source_cell
+                  }"
+                  :style="row.line_role === 'TOTAL' ? 'font-weight:700;' : ''"
+                  @click="row.cells[p.period_key]?.source_cell && (selectedSourceCell = { label: row.label_id, period: p.period_key, ...row.cells[p.period_key] })"
+                  :title="row.cells[p.period_key]?.source_cell ? `Sumber: ${row.cells[p.period_key].source_cell} (klik untuk detail)` : ''"
+                >
+                  {{ formatDynamicCell(row.cells[p.period_key]) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <!-- Source Provenance Drawer/Modal -->
+          <div v-if="selectedSourceCell" style="margin-top:12px;padding:12px 14px;border-radius:10px;border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.08);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;">
+            <div>
+              <strong>Sumber Fakta — {{ selectedSourceCell.label }} ({{ selectedSourceCell.period }})</strong><br/>
+              <span>File: <code>{{ selectedSourceCell.filename }}</code> · Sel: <code>{{ selectedSourceCell.source_cell }}</code> · Basis: <code>{{ selectedSourceCell.period_basis }}</code> · Raw: <code>{{ selectedSourceCell.raw_numeric }}</code> (Skala ×{{ selectedSourceCell.source_scale }})</span>
+            </div>
+            <button @click="selectedSourceCell = null" class="fs-btn-outline" style="padding:4px 10px;">Tutup</button>
+          </div>
         </div>
 
         <div v-else-if="!columns || columns.length === 0" class="nodata">

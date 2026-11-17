@@ -173,6 +173,15 @@ class DeskBriefController extends Controller
         ], 404);
     }
 
+    public function emitenDynamicFinancials(string $symbol, \App\Services\DynamicFinancialStatementService $service)
+    {
+        $statement = (string)request()->query('statement', 'income');
+        $mode = (string)request()->query('mode', 'Quarterly');
+        $unit = (string)request()->query('unit', 'billion');
+
+        return response()->json($service->getStatementPayload($symbol, $statement, $mode, $unit));
+    }
+
     public function emitenFinancials(string $symbol)
     {
         $symbol = strtoupper(trim($symbol));
