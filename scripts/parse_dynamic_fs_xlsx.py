@@ -19,20 +19,16 @@ MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 NS = {"m": MAIN_NS, "r": REL_NS}
 
-# IDX XBRL sheet code prefixes by statement type (General, Infrastructure, Finance/Bank, Property, Insurance, Securities)
+# IDX XBRL sheet code prefixes by statement type across all sectors (1..8)
 STATEMENT_PREFIXES = {
     "balance": [
-        "1210000", "1220000", "2210000", "3210000", "4210000",
-        "5210000", "6210000", "7210000", "8210000",
+        f"{s}{p}" for s in range(1, 9) for p in ("210000", "220000")
     ],
     "income": [
-        "1321000", "1311000", "1312000", "1322000",
-        "2310000", "2320000", "3321000", "3310000",
-        "4310000", "4320000", "5310000", "6310000", "7310000", "8310000",
+        f"{s}{p}" for s in range(1, 9) for p in ("321000", "311000", "312000", "322000", "310000", "320000")
     ],
     "cashflow": [
-        "1510000", "1520000", "2510000", "3510000",
-        "4510000", "5510000", "6510000", "7510000", "8510000",
+        f"{s}{p}" for s in range(1, 9) for p in ("510000", "520000")
     ],
 }
 
