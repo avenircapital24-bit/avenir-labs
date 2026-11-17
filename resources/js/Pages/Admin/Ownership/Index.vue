@@ -44,6 +44,7 @@ const snapshotTotal = computed(() => (Array.isArray(props.recentSnapshots) ? pro
 const classificationTabs = [
     { key: 'all', label: 'Semua' },
     { key: 'Harian (≥5%)', label: 'Harian (≥5%)' },
+    { key: 'Bulanan (1%)', label: 'Bulanan (1%)' },
     { key: 'Bulanan', label: 'Bulanan' },
     { key: 'Laporan IDX (PDF)', label: 'Laporan IDX (PDF)' },
     { key: 'Kombinasi', label: 'Kombinasi' },
@@ -53,7 +54,7 @@ function applySnapshotFilter(newType = null) {
     if (newType !== null) {
         snapType.value = newType;
     }
-    router.get(route('desk-brief.ownership.index'), {
+    router.get(route('admin.desk-brief.ownership.index'), {
         search: snapSearch.value || undefined,
         type: snapType.value !== 'all' ? snapType.value : undefined,
     }, {
@@ -784,7 +785,8 @@ const loadBumiExample = () => {
                             <div class="min-w-0 flex-1">
                                 <div class="text-sm font-bold text-white flex flex-wrap items-center gap-2">
                                     <span>{{ snap.period_date }}</span>
-                                    <span v-if="snap.snapshot_type === 'Bulanan'" class="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-mono">Bulanan</span>
+                                    <span v-if="snap.snapshot_type === 'Bulanan (1%)'" class="text-[10px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded font-mono">Bulanan (1%)</span>
+                                    <span v-else-if="snap.snapshot_type === 'Bulanan'" class="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-mono">Bulanan</span>
                                     <span v-else-if="snap.snapshot_type === 'Kombinasi'" class="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded font-mono">Kombinasi (Harian &amp; Bulanan)</span>
                                     <span v-else-if="snap.snapshot_type === 'Laporan IDX (PDF)'" class="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded font-mono">Laporan IDX (PDF)</span>
                                     <span v-else class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono">{{ snap.snapshot_type || 'Harian (≥5%)' }}</span>

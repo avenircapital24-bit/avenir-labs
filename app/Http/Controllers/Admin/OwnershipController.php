@@ -25,16 +25,31 @@ class OwnershipController extends Controller
             ->pluck('total', 'snapshot_type')
             ->toArray();
 
+        $count1Pct = (int) DB::table('ownership_snapshots')
+            ->where(function ($q) {
+                $q->where('snapshot_type', 'Bulanan (1%)')
+                  ->orWhere('files_summary', 'LIKE', '%1%:%')
+                  ->orWhere('files_summary', 'LIKE', '%satu-persen%');
+            })
+            ->count();
+
         $snapshotCounts = [
             'all' => array_sum($countsRaw),
             'Harian (≥5%)' => (int) ($countsRaw['Harian (≥5%)'] ?? 0),
+            'Bulanan (1%)' => $count1Pct,
             'Bulanan' => (int) ($countsRaw['Bulanan'] ?? 0),
             'Laporan IDX (PDF)' => (int) ($countsRaw['Laporan IDX (PDF)'] ?? 0),
             'Kombinasi' => (int) ($countsRaw['Kombinasi'] ?? 0),
         ];
 
         $query = DB::table('ownership_snapshots');
-        if ($type !== '' && $type !== 'all') {
+        if ($type === 'Bulanan (1%)') {
+            $query->where(function ($q) {
+                $q->where('snapshot_type', 'Bulanan (1%)')
+                  ->orWhere('files_summary', 'LIKE', '%1%:%')
+                  ->orWhere('files_summary', 'LIKE', '%satu-persen%');
+            });
+        } elseif ($type !== '' && $type !== 'all') {
             $query->where('snapshot_type', $type);
         }
         if ($search !== '') {
@@ -194,7 +209,17 @@ class OwnershipController extends Controller
             if ($hasMonthly1pct) $uploadedFileNames[] = '1%: ' . $request->file('file_monthly_1pct')->getClientOriginalName();
 
             $hasMonthly = $hasMonthlyType || $hasMonthlyClass || $hasMonthly1pct;
-            $snapshotType = ($hasDaily && $hasMonthly) ? 'Kombinasi' : ($hasMonthly ? 'Bulanan' : ($hasDaily ? 'Harian (≥5%)' : 'Laporan IDX (PDF)'));
+            if ($hasDaily && ($hasMonthly || $hasPdf)) {
+                $snapshotType = 'Kombinasi';
+            } elseif ($hasMonthly1pct && !$hasMonthlyType && !$hasMonthlyClass && !$hasDaily && !$hasPdf) {
+                $snapshotType = 'Bulanan (1%)';
+            } elseif ($hasMonthly) {
+                $snapshotType = 'Bulanan';
+            } elseif ($hasDaily) {
+                $snapshotType = 'Harian (≥5%)';
+            } else {
+                $snapshotType = 'Laporan IDX (PDF)';
+            }
             $filesSummary = implode(', ', $uploadedFileNames);
 
             $periodDate = $request->date_current ?: date('Y-m-d');
