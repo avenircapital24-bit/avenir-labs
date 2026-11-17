@@ -12563,14 +12563,73 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     };
   }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
 
+  // [FORMULA VALUASI ANALIS - ILUSTRASI PE]
+  // 1. Hitung Laba Tahunan (Annual) per tahun kalender penuh & Laba TTM (4 kuartal terakhir) untuk tahun berjalan
+  const niArr = (F.ni || []);
+  const annualNiByYear = {};
+  const qCountByYear = {};
+  const sharesByYear = {};
+  let latestShares = null;
+  for (let i = 0; i < periods.length; i++) {
+    const pStr = String(periods[i] || '');
+    const yr = parseInt(pStr.slice(0, 4), 10);
+    if (!yr || isNaN(yr)) continue;
+    const niVal = (niArr[i] != null && isFinite(niArr[i])) ? Number(niArr[i]) : null;
+    if (niVal !== null) {
+      annualNiByYear[yr] = (annualNiByYear[yr] || 0) + niVal;
+      qCountByYear[yr] = (qCountByYear[yr] || 0) + 1;
+    }
+    if (shSeries[i] != null && isFinite(shSeries[i]) && Number(shSeries[i]) > 0) {
+      sharesByYear[yr] = Number(shSeries[i]);
+      latestShares = Number(shSeries[i]);
+    }
+  }
+  const locIssRef = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss)
+    ? window.__TERMINAL_DB.iss.find(x => x.c === code)
+    : null;
+  if (!latestShares && locIssRef && locIssRef.sh > 0) {
+    latestShares = Number(locIssRef.sh);
+  }
+
+  let latestTtmNi = null;
+  if (niArr.length >= 4) {
+    const last4 = niArr.slice(-4).filter(v => v != null && isFinite(v));
+    if (last4.length === 4) {
+      latestTtmNi = last4.reduce((a, b) => a + Number(b), 0);
+    }
+  }
+  const fullYears = Object.keys(qCountByYear).map(Number).filter(y => qCountByYear[y] >= 4);
+  const maxFullYear = fullYears.length > 0 ? Math.max(...fullYears) : 0;
+
   for (let i = 0; i < dates.length; i++) {
-    const dt = Date.parse(dates[i]);
+    const dtStr = String(dates[i] || '');
+    const dt = Date.parse(dtStr);
+    const dtYear = parseInt(dtStr.slice(0, 4), 10);
     const p = pxs[i];
     if (p == null || p <= 0) {
       arr.push(null);
       continue;
     }
-    
+
+    // Khusus P/E: Terapkan rumus Market Cap / Laba Tahunan (Annual untuk tahun penuh, TTM 4Q untuk tahun berjalan)
+    if (metricKey === 'pe' || metricKey === 'per') {
+      const sh = sharesByYear[dtYear] || latestShares;
+      let targetLabaB = null;
+      if (qCountByYear[dtYear] >= 4 && annualNiByYear[dtYear] != null) {
+        targetLabaB = annualNiByYear[dtYear];
+      } else if (dtYear > maxFullYear && latestTtmNi != null) {
+        targetLabaB = latestTtmNi;
+      }
+
+      if (targetLabaB != null && targetLabaB !== 0 && sh && sh > 0) {
+        const marketCap = p * sh;
+        const labaFullIdr = targetLabaB * 1e9;
+        const peVal = Math.round((marketCap / labaFullIdr) * 100) / 100;
+        arr.push((peVal >= -350 && peVal <= 350 && peVal !== 0) ? peVal : null);
+        continue;
+      }
+    }
+
     let activeVal = null;
     if (avail.length > 0) {
       if (dt <= avail[0].t) {
@@ -12633,11 +12692,13 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
   if (arr.length > 0 && locIss) {
     if (metricKey === 'pe' || metricKey === 'per') {
-      const lastP = (pxs && pxs.length > 0) ? pxs[pxs.length - 1] : (locIss.px || 0);
-      if (locIss.eps != null && locIss.eps !== 0) {
-        arr[arr.length - 1] = Math.round((lastP / locIss.eps) * 100) / 100;
-      } else if (locIss.per != null && locIss.per !== 0) {
-        arr[arr.length - 1] = locIss.per;
+      if (arr[arr.length - 1] == null) {
+        const lastP = (pxs && pxs.length > 0) ? pxs[pxs.length - 1] : (locIss.px || 0);
+        if (locIss.eps != null && locIss.eps !== 0) {
+          arr[arr.length - 1] = Math.round((lastP / locIss.eps) * 100) / 100;
+        } else if (locIss.per != null && locIss.per !== 0) {
+          arr[arr.length - 1] = locIss.per;
+        }
       }
     } else if (metricKey === 'pb' || metricKey === 'pbv') {
       if ((locIss.bv != null && locIss.bv <= 0) || (locIss.eq != null && locIss.eq <= 0) || (locIss.pbv != null && locIss.pbv <= 0)) {
