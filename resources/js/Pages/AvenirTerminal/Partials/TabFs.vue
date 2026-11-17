@@ -1244,6 +1244,11 @@ onMounted(() => {
 .fs-content-card {
   padding: 16px;
 }
+@media (min-width: 860px) {
+  .card.fs-content-card {
+    max-height: clamp(500px, calc(100dvh - 230px), 960px) !important;
+  }
+}
 .fs-loading {
   display: flex;
   align-items: center;
