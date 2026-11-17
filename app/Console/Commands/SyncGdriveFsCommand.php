@@ -66,3 +66,4 @@ class SyncGdriveFsCommand extends Command
         return self::SUCCESS;
     }
 }
+
