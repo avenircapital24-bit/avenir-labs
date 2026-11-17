@@ -19,17 +19,11 @@ MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 NS = {"m": MAIN_NS, "r": REL_NS}
 
-# IDX XBRL sheet code prefixes by statement type across all sectors (1..8)
-STATEMENT_PREFIXES = {
-    "balance": [
-        f"{s}{p}" for s in range(1, 9) for p in ("210000", "220000")
-    ],
-    "income": [
-        f"{s}{p}" for s in range(1, 9) for p in ("321000", "311000", "312000", "322000", "310000", "320000")
-    ],
-    "cashflow": [
-        f"{s}{p}" for s in range(1, 9) for p in ("510000", "520000")
-    ],
+# IDX XBRL sheet code regexes by statement type across all 8 taxonomies (1..8)
+STATEMENT_PATTERNS = {
+    "balance": re.compile(r"^[1-8]2\d{5}$"),
+    "income": re.compile(r"^[1-8]3\d{5}$"),
+    "cashflow": re.compile(r"^[1-8]5\d{5}$"),
 }
 
 ERROR_TOKENS = {"#NAME?", "#VALUE!", "#REF!", "#DIV/0!", "#N/A", "#NUM!", "#NULL!"}
@@ -352,11 +346,10 @@ def parse_xlsx(file_path: Path) -> Dict[str, Any]:
         meta = extract_metadata(meta_rows)
 
         statements: Dict[str, Any] = {}
-        for stmt_type, prefixes in STATEMENT_PREFIXES.items():
+        for stmt_type, pattern in STATEMENT_PATTERNS.items():
             candidates = []
-            for pfx in prefixes:
-                s_info = by_name.get(pfx)
-                if not s_info:
+            for s_name, s_info in by_name.items():
+                if not pattern.match(s_name):
                     continue
                 s_rows = read_sheet_rows(zf, s_info["target"], shared_strings)
                 lines, num_count = extract_statement_lines(s_rows, s_info["name"], stmt_type, meta, style_indents)
