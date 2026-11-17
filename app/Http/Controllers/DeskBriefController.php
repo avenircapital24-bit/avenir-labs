@@ -178,8 +178,9 @@ class DeskBriefController extends Controller
         $statement = (string)request()->query('statement', 'income');
         $mode = (string)request()->query('mode', 'Quarterly');
         $unit = (string)request()->query('unit', 'billion');
+        $basis = (string)request()->query('basis', 'standalone');
 
-        return response()->json($service->getStatementPayload($symbol, $statement, $mode, $unit));
+        return response()->json($service->getStatementPayload($symbol, $statement, $mode, $unit, $basis));
     }
 
     public function emitenFinancials(string $symbol)

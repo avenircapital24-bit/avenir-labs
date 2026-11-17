@@ -220,7 +220,8 @@ class DynamicFinancialStatementService
         string $kode,
         string $statementType = 'income',
         string $mode = 'Quarterly',
-        string $unit = 'billion'
+        string $unit = 'billion',
+        string $basis = 'standalone'
     ): array {
         $kode = strtoupper(trim($kode));
         $statementType = in_array($statementType, ['income', 'balance', 'cashflow']) ? $statementType : 'income';
@@ -239,10 +240,14 @@ class DynamicFinancialStatementService
             $filingsQuery->where('f.quarter', 'FY');
         }
 
+        $isStandaloneMode = strcasecmp($mode, 'Quarterly') === 0
+            && $statementType !== 'balance'
+            && strcasecmp($basis, 'standalone') === 0;
+
         $filings = $filingsQuery
             ->orderByDesc('f.fiscal_year')
             ->orderByRaw("FIELD(f.quarter, 'FY', 'Q3', 'Q2', 'Q1')")
-            ->limit(8)
+            ->limit($isStandaloneMode ? 12 : 8)
             ->get([
                 'f.id as filing_id',
                 'f.kode',
@@ -369,6 +374,10 @@ class DynamicFinancialStatementService
             }
         }
 
+        if ($isStandaloneMode) {
+            [$periods, $rowsByIdentity] = $this->deriveStandaloneQuarters($periods, $rowsByIdentity, $unitDivisor);
+        }
+
         // Visible rows algorithm (PRD 6.2 + FR-009 Include Ancestors + hide all-zero/all-null rows across displayed periods)
         $visibleKeys = [];
         foreach ($rowsByIdentity as $idKey => $row) {
@@ -422,12 +431,129 @@ class DynamicFinancialStatementService
             'kode' => $kode,
             'statement_type' => $statementType,
             'mode' => $mode,
+            'basis' => $isStandaloneMode ? 'standalone' : 'ytd',
             'unit' => $unit,
             'currency' => $anchor->currency,
             'anchor_period' => "{$anchor->fiscal_year}-{$anchor->quarter}",
             'periods' => $periods,
             'rows' => $visibleRows,
         ];
+    }
+
+    private function deriveStandaloneQuarters(array $periods, array $rowsByIdentity, float $unitDivisor): array
+    {
+        $periodKeysSet = [];
+        foreach ($periods as $p) {
+            $periodKeysSet[$p['period_key']] = true;
+        }
+
+        $prevMap = [
+            'Q2' => 'Q1',
+            'Q3' => 'Q2',
+            'FY' => 'Q3',
+        ];
+
+        $newPeriods = [];
+        $keyRename = [];
+        foreach ($periods as $p) {
+            $yr = $p['fiscal_year'];
+            $q = $p['quarter'];
+            $oldKey = $p['period_key'];
+            $displayQ = ($q === 'FY') ? 'Q4' : $q;
+            $newKey = "{$yr}-{$displayQ}";
+            $keyRename[$oldKey] = $newKey;
+
+            $pCopy = $p;
+            $pCopy['period_key'] = $newKey;
+            $pCopy['quarter'] = $displayQ;
+            $pCopy['period_basis'] = ($q === 'Q1') ? 'REPORTED_YTD' : 'DERIVED_QUARTER';
+            $newPeriods[] = $pCopy;
+        }
+
+        foreach ($rowsByIdentity as &$row) {
+            $oldCells = $row['cells'];
+            $newCells = [];
+
+            foreach ($periods as $p) {
+                $yr = $p['fiscal_year'];
+                $q = $p['quarter'];
+                $oldKey = $p['period_key'];
+                $newKey = $keyRename[$oldKey];
+                $currCell = $oldCells[$oldKey] ?? null;
+
+                if ($q === 'Q1') {
+                    if ($currCell) {
+                        $newCells[$newKey] = $currCell;
+                    }
+                    continue;
+                }
+
+                $prevQ = $prevMap[$q] ?? null;
+                $prevOldKey = $prevQ ? "{$yr}-{$prevQ}" : null;
+                $hasPrevFiling = $prevOldKey && isset($periodKeysSet[$prevOldKey]);
+
+                if (!$hasPrevFiling) {
+                    if ($currCell) {
+                        $newCells[$newKey] = [
+                            'value' => null,
+                            'raw_numeric' => null,
+                            'normalized_numeric' => null,
+                            'unit_family' => $currCell['unit_family'] ?? 'MONETARY',
+                            'source_scale' => $currCell['source_scale'] ?? 1,
+                            'fact_status' => 'UNAVAILABLE',
+                            'period_basis' => 'DERIVED_QUARTER',
+                            'source_cell' => $currCell['source_cell'],
+                            'derived_from' => "{$currCell['source_cell']} (butuh {$prevOldKey})",
+                            'filename' => $currCell['filename'],
+                            'version_no' => $currCell['version_no'],
+                        ];
+                    }
+                    continue;
+                }
+
+                $prevCell = $oldCells[$prevOldKey] ?? null;
+                if (!$currCell || !in_array($currCell['fact_status'], ['VALID', 'EXPLICIT_ZERO'], true)) {
+                    if ($currCell) {
+                        $newCells[$newKey] = $currCell;
+                    }
+                    continue;
+                }
+
+                $unitFamily = $currCell['unit_family'] ?? 'MONETARY';
+                if (!in_array($unitFamily, ['MONETARY', 'EPS'], true)) {
+                    $newCells[$newKey] = $currCell;
+                    continue;
+                }
+
+                $currNorm = (float)($currCell['normalized_numeric'] ?? 0.0);
+                $prevNorm = ($prevCell && in_array($prevCell['fact_status'], ['VALID', 'EXPLICIT_ZERO'], true))
+                    ? (float)($prevCell['normalized_numeric'] ?? 0.0)
+                    : 0.0;
+
+                $diffNorm = $currNorm - $prevNorm;
+                $displayVal = ($unitFamily === 'MONETARY') ? ($diffNorm / $unitDivisor) : $diffNorm;
+                $prevSrc = $prevCell ? $prevCell['source_cell'] : "{$prevOldKey}:0";
+
+                $newCells[$newKey] = [
+                    'value' => $displayVal,
+                    'raw_numeric' => $diffNorm / max(1.0, (float)($currCell['source_scale'] ?? 1)),
+                    'normalized_numeric' => $diffNorm,
+                    'unit_family' => $unitFamily,
+                    'source_scale' => $currCell['source_scale'],
+                    'fact_status' => ($diffNorm == 0.0) ? 'EXPLICIT_ZERO' : 'VALID',
+                    'period_basis' => 'DERIVED_QUARTER',
+                    'source_cell' => $currCell['source_cell'],
+                    'derived_from' => "{$currCell['source_cell']} ({$oldKey}) − {$prevSrc} ({$prevOldKey})",
+                    'filename' => $currCell['filename'],
+                    'version_no' => $currCell['version_no'],
+                ];
+            }
+
+            $row['cells'] = $newCells;
+        }
+        unset($row);
+
+        return [$newPeriods, $rowsByIdentity];
     }
 
     private function formatCell(object $line, object $filing, float $unitDivisor): array

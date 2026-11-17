@@ -11,6 +11,7 @@ const loading = ref(false);
 const rawData = ref(null);
 const dynamicData = ref(null);
 const dynamicUnit = ref('billion');
+const dynamicBasis = ref('standalone');
 const selectedSourceCell = ref(null);
 const currentTicker = ref('—');
 
@@ -106,7 +107,7 @@ async function loadDynamicFinancialData(ticker, allowAutoSwitch = true) {
   if (!ticker || ticker === '—') return;
   const upperTk = ticker.toUpperCase();
   try {
-    const res = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=${periodType.value}&unit=${dynamicUnit.value}`);
+    const res = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=${periodType.value}&unit=${dynamicUnit.value}&basis=${dynamicBasis.value}`);
     if (res.ok) {
       const json = await res.json();
       if (json && json.has_dynamic_data) {
@@ -115,7 +116,7 @@ async function loadDynamicFinancialData(ticker, allowAutoSwitch = true) {
       }
       // Jika Annual belum ada di fs_* tapi Quarterly ada (contoh AALI/AADI), otomatis alihkan ke Quarterly
       if (allowAutoSwitch && periodType.value === 'Annual') {
-        const qRes = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=Quarterly&unit=${dynamicUnit.value}`);
+        const qRes = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=Quarterly&unit=${dynamicUnit.value}&basis=${dynamicBasis.value}`);
         if (qRes.ok) {
           const qJson = await qRes.json();
           if (qJson && qJson.has_dynamic_data) {
@@ -549,9 +550,9 @@ watch([subTab, periodType, viewMode], () => {
   renderChartIfNeeded();
 });
 
-watch(dynamicUnit, () => {
+watch([dynamicUnit, dynamicBasis], () => {
   if (currentTicker.value && currentTicker.value !== '—') {
-    loadDynamicFinancialData(currentTicker.value);
+    loadDynamicFinancialData(currentTicker.value, false);
   }
 });
 
@@ -613,6 +614,11 @@ onMounted(() => {
             <select v-model="periodType" class="fs-select">
               <option value="Annual">Annual</option>
               <option value="Quarterly">Quarterly</option>
+            </select>
+
+            <select v-if="dynamicData?.has_dynamic_data && periodType === 'Quarterly' && subTab !== 'balance'" v-model="dynamicBasis" class="fs-select" title="Basis Kuartalan">
+              <option value="standalone">Standalone (Q)</option>
+              <option value="ytd">Reported YTD</option>
             </select>
 
             <select v-if="dynamicData?.has_dynamic_data" v-model="dynamicUnit" class="fs-select" title="Satuan Tampilan">
@@ -724,7 +730,7 @@ onMounted(() => {
           <div v-if="selectedSourceCell" style="margin-top:12px;padding:12px 14px;border-radius:10px;border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.08);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;">
             <div>
               <strong>Sumber Fakta — {{ selectedSourceCell.label }} ({{ selectedSourceCell.period }})</strong><br/>
-              <span>File: <code>{{ selectedSourceCell.filename }}</code> · Sel: <code>{{ selectedSourceCell.source_cell }}</code> · Basis: <code>{{ selectedSourceCell.period_basis }}</code> · Raw: <code>{{ selectedSourceCell.raw_numeric }}</code> (Skala ×{{ selectedSourceCell.source_scale }})</span>
+              <span>File: <code>{{ selectedSourceCell.filename }}</code> · Sel: <code>{{ selectedSourceCell.source_cell }}</code> · Basis: <code>{{ selectedSourceCell.period_basis }}</code> · Raw: <code>{{ selectedSourceCell.raw_numeric }}</code> (Skala ×{{ selectedSourceCell.source_scale }})<template v-if="selectedSourceCell.derived_from"> · Derivasi: <code>{{ selectedSourceCell.derived_from }}</code></template></span>
             </div>
             <button @click="selectedSourceCell = null" class="fs-btn-outline" style="padding:4px 10px;">Tutup</button>
           </div>
