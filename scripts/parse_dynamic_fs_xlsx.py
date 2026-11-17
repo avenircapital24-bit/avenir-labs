@@ -201,7 +201,7 @@ def extract_metadata(rows: List[Tuple[int, Dict[str, Tuple[str, str]]]]) -> Dict
             meta["raw_scale"] = parse_scale(val)
         elif "satu entitas atau suatu kelompok" in low:
             meta["consolidation"] = "PARENT_ONLY" if "induk" in val.lower() or "individual" in val.lower() else "CONSOLIDATED"
-        elif "status audit" in low or "opini auditor" in low:
+        elif "jenis laporan atas laporan keuangan" in low or "status audit" in low or "opini auditor" in low:
             if "tidak diaudit" in val.lower() or "unaudited" in val.lower():
                 meta["audit_status"] = "UNAUDITED"
             elif "diaudit" in val.lower() or "audited" in val.lower():
