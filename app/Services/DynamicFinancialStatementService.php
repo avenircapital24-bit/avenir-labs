@@ -129,6 +129,7 @@ class DynamicFinancialStatementService
                     'updated_at' => $now,
                 ]);
 
+                $rowToLineId = [];
                 foreach ($chosen['lines'] as $line) {
                     $stableKey = $line['stable_key'] ?: ('row_' . $line['source_row']);
                     $identity = DB::table('fs_account_identities')
@@ -153,6 +154,9 @@ class DynamicFinancialStatementService
                         $identityId = $identity->id;
                     }
 
+                    $parentSrcRow = $line['parent_source_row'] ?? null;
+                    $parentLineId = ($parentSrcRow !== null && isset($rowToLineId[$parentSrcRow])) ? $rowToLineId[$parentSrcRow] : null;
+
                     $lineId = DB::table('fs_source_lines')->insertGetId([
                         'filing_sheet_id' => $sheetId,
                         'source_row' => (int)$line['source_row'],
@@ -160,11 +164,13 @@ class DynamicFinancialStatementService
                         'original_label_id' => mb_substr($line['original_label_id'], 0, 512),
                         'original_label_en' => $line['original_label_en'] ? mb_substr($line['original_label_en'], 0, 512) : null,
                         'line_role' => $line['line_role'] ?? 'DETAIL',
-                        'raw_indent' => 0,
+                        'raw_indent' => (int)($line['raw_indent'] ?? 0),
+                        'parent_line_id' => $parentLineId,
                         'account_identity_id' => $identityId,
                         'created_at' => $now,
                         'updated_at' => $now,
                     ]);
+                    $rowToLineId[(int)$line['source_row']] = $lineId;
 
                     foreach ($line['facts'] ?? [] as $fact) {
                         DB::table('fs_fact_values')->insert([
@@ -283,6 +289,8 @@ class DynamicFinancialStatementService
                 'l.original_label_id',
                 'l.original_label_en',
                 'l.line_role',
+                'l.raw_indent',
+                'l.parent_line_id',
                 'l.account_identity_id',
                 'v.period_key',
                 'v.period_basis',
@@ -307,19 +315,28 @@ class DynamicFinancialStatementService
             'filename' => $f->original_filename,
         ])->values()->all();
 
+        // Build line_id -> row_key lookup for parent resolution
+        $lineIdToRowKey = [];
+        foreach ($allLines as $line) {
+            $lineIdToRowKey[$line->line_id] = $line->account_identity_id ? "id_{$line->account_identity_id}" : "row_{$line->line_id}";
+        }
+
         // Build row map anchored on latest published filing, then union historical-only rows
         $rowsByIdentity = [];
         $anchorLines = $allLines->where('filing_sheet_id', $anchor->sheet_id);
 
         foreach ($anchorLines as $line) {
-            $idKey = $line->account_identity_id ? "id_{$line->account_identity_id}" : "row_{$line->line_id}";
+            $idKey = $lineIdToRowKey[$line->line_id];
             if (!isset($rowsByIdentity[$idKey])) {
+                $parentKey = ($line->parent_line_id && isset($lineIdToRowKey[$line->parent_line_id])) ? $lineIdToRowKey[$line->parent_line_id] : null;
                 $rowsByIdentity[$idKey] = [
                     'row_key' => $idKey,
+                    'parent_key' => $parentKey,
                     'account_identity_id' => $line->account_identity_id,
                     'label_id' => $line->original_label_id,
                     'label_en' => $line->original_label_en,
                     'line_role' => $line->line_role,
+                    'raw_indent' => (int)($line->raw_indent ?? 0),
                     'source_order' => (int)$line->source_order,
                     'is_historical_only' => false,
                     'cells' => [],
@@ -331,14 +348,17 @@ class DynamicFinancialStatementService
         }
 
         foreach ($allLines->where('filing_sheet_id', '!=', $anchor->sheet_id) as $line) {
-            $idKey = $line->account_identity_id ? "id_{$line->account_identity_id}" : "row_{$line->line_id}";
+            $idKey = $lineIdToRowKey[$line->line_id];
             if (!isset($rowsByIdentity[$idKey])) {
+                $parentKey = ($line->parent_line_id && isset($lineIdToRowKey[$line->parent_line_id])) ? $lineIdToRowKey[$line->parent_line_id] : null;
                 $rowsByIdentity[$idKey] = [
                     'row_key' => $idKey,
+                    'parent_key' => $parentKey,
                     'account_identity_id' => $line->account_identity_id,
                     'label_id' => $line->original_label_id,
                     'label_en' => $line->original_label_en,
                     'line_role' => $line->line_role,
+                    'raw_indent' => (int)($line->raw_indent ?? 0),
                     'source_order' => 100000 + (int)$line->source_order,
                     'is_historical_only' => true,
                     'cells' => [],
@@ -349,15 +369,50 @@ class DynamicFinancialStatementService
             }
         }
 
-        // Visible rows algorithm (PRD 6.2): keep rows with at least 1 valid/explicit-zero fact
-        $visibleRows = array_values(array_filter($rowsByIdentity, function ($row) {
+        // Visible rows algorithm (PRD 6.2 + FR-009 Include Ancestors)
+        $visibleKeys = [];
+        foreach ($rowsByIdentity as $idKey => $row) {
             foreach ($row['cells'] as $cell) {
                 if (in_array($cell['fact_status'], ['VALID', 'EXPLICIT_ZERO'], true)) {
-                    return true;
+                    $visibleKeys[$idKey] = true;
+                    // Walk up parent_key ancestors so group headings are preserved
+                    $currParent = $row['parent_key'] ?? null;
+                    $guard = 0;
+                    while ($currParent && isset($rowsByIdentity[$currParent]) && $guard < 12) {
+                        $visibleKeys[$currParent] = true;
+                        $currParent = $rowsByIdentity[$currParent]['parent_key'] ?? null;
+                        $guard++;
+                    }
+                    break;
                 }
             }
-            return false;
-        }));
+        }
+
+        $visibleRows = [];
+        foreach ($rowsByIdentity as $idKey => $row) {
+            if (!isset($visibleKeys[$idKey])) {
+                continue;
+            }
+            // Compute normalized depth
+            $depth = 0;
+            $curr = $row['parent_key'] ?? null;
+            while ($curr && isset($visibleKeys[$curr]) && $depth < 10) {
+                $depth++;
+                $curr = $rowsByIdentity[$curr]['parent_key'] ?? null;
+            }
+            $row['depth'] = $depth;
+            $row['has_children'] = false;
+            $visibleRows[$idKey] = $row;
+        }
+
+        foreach ($visibleRows as $row) {
+            $pk = $row['parent_key'] ?? null;
+            if ($pk && isset($visibleRows[$pk])) {
+                $visibleRows[$pk]['has_children'] = true;
+            }
+        }
+
+        $visibleRows = array_values($visibleRows);
 
         usort($visibleRows, fn ($a, $b) => $a['source_order'] <=> $b['source_order']);
 

@@ -38,11 +38,50 @@ function toggleSection(key) {
   expandedSections.value[key] = !expandedSections.value[key];
 }
 
+const collapsedDynamicGroups = ref({});
+
+function toggleDynamicGroup(rowKey) {
+  collapsedDynamicGroups.value[rowKey] = !collapsedDynamicGroups.value[rowKey];
+}
+
+const visibleDynamicRows = computed(() => {
+  const rows = dynamicData.value?.rows || [];
+  if (!rows.length) return [];
+  const byKey = {};
+  for (const r of rows) {
+    byKey[r.row_key] = r;
+  }
+  return rows.filter((r) => {
+    let pKey = r.parent_key;
+    let guard = 0;
+    while (pKey && byKey[pKey] && guard < 12) {
+      if (collapsedDynamicGroups.value[pKey]) return false;
+      pKey = byKey[pKey].parent_key;
+      guard++;
+    }
+    return true;
+  });
+});
+
 const allExpanded = computed(() => {
+  if (dynamicData.value?.has_dynamic_data) {
+    return Object.values(collapsedDynamicGroups.value).every(v => !v);
+  }
   return Object.values(expandedSections.value).every(Boolean);
 });
 
 function toggleAllSections() {
+  if (dynamicData.value?.has_dynamic_data) {
+    const shouldCollapse = allExpanded.value;
+    const next = {};
+    for (const r of (dynamicData.value?.rows || [])) {
+      if (r.has_children) {
+        next[r.row_key] = shouldCollapse;
+      }
+    }
+    collapsedDynamicGroups.value = next;
+    return;
+  }
   const target = !allExpanded.value;
   for (const key in expandedSections.value) {
     expandedSections.value[key] = target;
@@ -623,15 +662,29 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr
-                v-for="row in dynamicData.rows"
+                v-for="row in visibleDynamicRows"
                 :key="row.row_key"
                 :class="{
                   'fs-row-total': row.line_role === 'TOTAL',
                   'fs-row-heading': row.line_role === 'HEADING'
                 }"
               >
-                <td class="col-item" :style="row.line_role === 'TOTAL' ? 'font-weight:700;' : ''">
-                  {{ row.label_id }}
+                <td
+                  class="col-item"
+                  :style="{
+                    paddingLeft: `${12 + (row.depth || 0) * 18}px`,
+                    fontWeight: (row.line_role === 'TOTAL' || row.line_role === 'HEADING') ? '700' : '400',
+                    color: row.line_role === 'HEADING' ? '#a7f3d0' : undefined,
+                    cursor: row.has_children ? 'pointer' : 'default'
+                  }"
+                  @click="row.has_children && toggleDynamicGroup(row.row_key)"
+                >
+                  <span
+                    v-if="row.has_children"
+                    style="display:inline-block;width:14px;margin-right:4px;color:#34d399;font-size:11px;"
+                  >{{ collapsedDynamicGroups[row.row_key] ? '▸' : '▾' }}</span>
+                  <span v-else-if="(row.depth || 0) > 0" style="display:inline-block;width:14px;margin-right:4px;opacity:0.35;">·</span>
+                  <span>{{ row.label_id }}</span>
                   <span v-if="row.is_historical_only" style="font-size:10px;opacity:0.6;margin-left:4px;">(historis)</span>
                 </td>
                 <td

@@ -77,6 +77,21 @@ def resolve_sheets(zf: zipfile.ZipFile) -> List[Dict[str, str]]:
     return sheets
 
 
+def load_style_indents(zf: zipfile.ZipFile) -> Dict[int, int]:
+    if "xl/styles.xml" not in zf.namelist():
+        return {}
+    root = ET.fromstring(zf.read("xl/styles.xml"))
+    indents: Dict[int, int] = {}
+    for idx, xf in enumerate(root.findall(".//m:cellXfs/m:xf", NS)):
+        al = xf.find("m:alignment", NS)
+        if al is not None and "indent" in al.attrib:
+            try:
+                indents[idx] = int(al.attrib["indent"])
+            except ValueError:
+                pass
+    return indents
+
+
 def read_sheet_rows(zf: zipfile.ZipFile, target: str, shared_strings: List[str]) -> List[Tuple[int, Dict[str, Tuple[str, str]]]]:
     if target not in zf.namelist():
         return []
@@ -117,6 +132,8 @@ def read_sheet_rows(zf: zipfile.ZipFile, target: str, shared_strings: List[str])
 
             if val is not None and str(val).strip() != "":
                 cells[col] = (str(val), raw_type)
+            if col == "A" and "s" in c_el.attrib:
+                cells["_A_style"] = (c_el.attrib["s"], "style")
         if cells:
             rows.append((row_no, cells))
     return rows
@@ -241,9 +258,12 @@ def extract_statement_lines(
     sheet_name: str,
     statement_type: str,
     meta: Dict[str, Any],
+    style_indents: Optional[Dict[int, int]] = None,
 ) -> Tuple[List[Dict[str, Any]], int]:
     lines: List[Dict[str, Any]] = []
     numeric_count = 0
+    style_indents = style_indents or {}
+    heading_stack: List[Tuple[int, int]] = []  # (source_row, raw_indent)
     raw_scale = int(meta.get("raw_scale") or 1)
     period_kind = "INSTANT" if statement_type == "balance" else "DURATION"
     if statement_type == "balance":
@@ -278,6 +298,13 @@ def extract_statement_lines(
         line_role, unit_family = classify_line(label_id, label_en, b_status != "NULL_EMPTY", c_status != "NULL_EMPTY")
         scale_applied = 1 if unit_family != "MONETARY" else raw_scale
 
+        style_idx = int(cells.get("_A_style", ("0", "style"))[0]) if "_A_style" in cells else 0
+        raw_indent = style_indents.get(style_idx, 0)
+
+        while heading_stack and heading_stack[-1][1] >= raw_indent:
+            heading_stack.pop()
+        parent_source_row = heading_stack[-1][0] if heading_stack else None
+
         order_idx += 1
         facts = []
         if b_status != "NULL_EMPTY" or has_b:
@@ -301,8 +328,13 @@ def extract_statement_lines(
             "original_label_en": label_en or None,
             "stable_key": slugify_label(label_id),
             "line_role": line_role,
+            "raw_indent": raw_indent,
+            "parent_source_row": parent_source_row,
             "facts": facts,
         })
+
+        if line_role == "HEADING":
+            heading_stack.append((row_no, raw_indent))
 
     return lines, numeric_count
 
@@ -311,6 +343,7 @@ def parse_xlsx(file_path: Path) -> Dict[str, Any]:
     sha256 = compute_sha256(file_path)
     with zipfile.ZipFile(file_path, "r") as zf:
         shared_strings = load_shared_strings(zf)
+        style_indents = load_style_indents(zf)
         sheets = resolve_sheets(zf)
         by_name = {s["name"]: s for s in sheets}
 
@@ -328,7 +361,7 @@ def parse_xlsx(file_path: Path) -> Dict[str, Any]:
                 if not s_info:
                     continue
                 s_rows = read_sheet_rows(zf, s_info["target"], shared_strings)
-                lines, num_count = extract_statement_lines(s_rows, s_info["name"], stmt_type, meta)
+                lines, num_count = extract_statement_lines(s_rows, s_info["name"], stmt_type, meta, style_indents)
                 candidates.append({
                     "sheet_name": s_info["name"],
                     "worksheet_path": s_info["target"],
