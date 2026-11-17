@@ -103,9 +103,10 @@ class SyncGdriveFsCommand extends Command
             $tmpPath = sys_get_temp_dir() . '/fs_gdrive_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $fid) . '.xlsx';
 
             try {
+                usleep(250_000); // Jeda ringan agar tidak kena limit HTTP 503 dari Google Drive
                 $resp = Http::withHeaders([
                     'User-Agent' => 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36',
-                ])->timeout(60)->get($gdriveUrl);
+                ])->timeout(60)->retry(3, 1500)->get($gdriveUrl);
 
                 if (!$resp->successful()) {
                     $err++;
