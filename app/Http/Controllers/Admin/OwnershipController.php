@@ -603,17 +603,30 @@ class OwnershipController extends Controller
             }
         }
 
-        // Save updated JSON
-        if (file_put_contents($latestCoreFile, json_encode($coreData)) === false) {
-            throw new \RuntimeException("Gagal menulis {$latestCoreFile}. Periksa izin file.");
-        }
-        @chmod($latestCoreFile, 0664);
+        // Save updated JSON atomically (mengatasi kendala file lock / permission dari worker)
+        $writeAtomicJson = function (string $targetPath, string $jsonContent) {
+            $tmpPath = $targetPath . '.tmp_' . uniqid();
+            if (@file_put_contents($tmpPath, $jsonContent) === false) {
+                if (@file_put_contents($targetPath, $jsonContent) === false) {
+                    throw new \RuntimeException("Gagal menulis {$targetPath}. Periksa izin file.");
+                }
+                @chmod($targetPath, 0664);
+                return;
+            }
+            @chmod($tmpPath, 0664);
+            if (!@rename($tmpPath, $targetPath)) {
+                @unlink($tmpPath);
+                if (@file_put_contents($targetPath, $jsonContent) === false) {
+                    throw new \RuntimeException("Gagal menulis {$targetPath}. Periksa izin file.");
+                }
+                @chmod($targetPath, 0664);
+            }
+        };
+
+        $writeAtomicJson($latestCoreFile, json_encode($coreData));
 
         if ($historyFile && $historyData) {
-            if (file_put_contents($historyFile, json_encode($historyData)) === false) {
-                throw new \RuntimeException("Gagal menulis {$historyFile}. Periksa izin file.");
-            }
-            @chmod($historyFile, 0664);
+            $writeAtomicJson($historyFile, json_encode($historyData));
         }
 
         return $ingestedCount;
