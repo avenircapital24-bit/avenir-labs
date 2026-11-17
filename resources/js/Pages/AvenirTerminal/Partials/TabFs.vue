@@ -1363,7 +1363,12 @@ onMounted(() => {
 }
 .fs-table .col-item {
   text-align: left;
-  min-width: 280px;
+  min-width: 220px;
+  max-width: 310px;
+  width: 300px;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.35;
   position: sticky;
   left: 0;
   background: #0c1311;
@@ -1375,12 +1380,14 @@ onMounted(() => {
     left: auto !important;
     top: auto !important;
     min-width: 160px !important;
+    max-width: 210px !important;
     background: transparent !important;
   }
 }
 .fs-table .col-val {
   text-align: right;
-  min-width: 110px;
+  min-width: 96px;
+  white-space: nowrap;
 }
 .fs-table tbody tr:hover {
   background: rgba(255, 255, 255, 0.03);

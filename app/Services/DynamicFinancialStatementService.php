@@ -369,11 +369,12 @@ class DynamicFinancialStatementService
             }
         }
 
-        // Visible rows algorithm (PRD 6.2 + FR-009 Include Ancestors)
+        // Visible rows algorithm (PRD 6.2 + FR-009 Include Ancestors + hide all-zero/all-null rows across displayed periods)
         $visibleKeys = [];
         foreach ($rowsByIdentity as $idKey => $row) {
             foreach ($row['cells'] as $cell) {
-                if (in_array($cell['fact_status'], ['VALID', 'EXPLICIT_ZERO'], true)) {
+                $isNonZero = ($cell['fact_status'] ?? '') === 'VALID' && abs((float)($cell['normalized_numeric'] ?? 0)) > 0.0;
+                if ($isNonZero) {
                     $visibleKeys[$idKey] = true;
                     // Walk up parent_key ancestors so group headings are preserved
                     $currParent = $row['parent_key'] ?? null;
