@@ -11,7 +11,8 @@ class DynamicFinancialStatementService
         string $filePath,
         ?string $originalFilename = null,
         ?int $userId = null,
-        bool $autoPublish = false
+        bool $autoPublish = false,
+        ?string $externalStorageUri = null
     ): array {
         if (!file_exists($filePath)) {
             return ['status' => 'error', 'message' => "File tidak ditemukan: {$filePath}"];
@@ -53,8 +54,13 @@ class DynamicFinancialStatementService
 
         $periodKey = "{$fiscalYear}-{$quarter}";
         $origName = $originalFilename ?: basename($filePath);
-        $storageUri = "fs-immutable/{$kode}/{$periodKey}/{$sha256}.xlsx";
-        Storage::disk('local')->put($storageUri, file_get_contents($filePath));
+        if ($externalStorageUri !== null && $externalStorageUri !== '') {
+            // Google Drive / External Storage mode: simpan link eksternal tanpa menduplikasi file fisik ke server
+            $storageUri = $externalStorageUri;
+        } else {
+            $storageUri = "fs-immutable/{$kode}/{$periodKey}/{$sha256}.xlsx";
+            Storage::disk('local')->put($storageUri, file_get_contents($filePath));
+        }
 
         return DB::transaction(function () use (
             $kode, $sha256, $origName, $storageUri, $parsed, $meta,

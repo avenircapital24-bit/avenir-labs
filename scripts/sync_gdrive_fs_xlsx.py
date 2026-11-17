@@ -73,18 +73,58 @@ def download_file(file_id: str, dest: Path) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", help="Google Drive folder ID or URL")
-    parser.add_argument("--out", required=True, help="Output directory")
+    parser.add_argument("--out", default="", help="Output directory")
     parser.add_argument("--limit", type=int, default=0, help="Max subfolders to process (0 = all)")
     parser.add_argument("--ticker", default="", help="Optional ticker filter (e.g. BBKP)")
+    parser.add_argument("--stream-list", action="store_true", help="Stream discovered files as NDJSON lines without downloading")
     args = parser.parse_args()
-
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
 
     root_id = extract_folder_id(args.folder)
     ticker_filter = args.ticker.strip().upper()
 
     subfolders, root_files = parse_drive_folder(root_id)
+
+    if args.stream_list:
+        if subfolders:
+            if ticker_filter:
+                subfolders = [sf for sf in subfolders if ticker_filter in sf[1].upper()]
+            if args.limit > 0:
+                subfolders = subfolders[: args.limit]
+
+        print(json.dumps({"type": "meta", "subfolders": len(subfolders)}), flush=True)
+
+        for fid, fname in root_files:
+            if ticker_filter and f"-{ticker_filter}." not in fname.upper():
+                continue
+            print(json.dumps({
+                "type": "file",
+                "id": fid,
+                "name": fname,
+                "url": f"https://drive.google.com/uc?export=download&id={fid}",
+            }, ensure_ascii=False), flush=True)
+
+        for sf_id, sf_name in subfolders:
+            try:
+                _, sf_files = parse_drive_folder(sf_id)
+                for fid, fname in sf_files:
+                    if ticker_filter and f"-{ticker_filter}." not in fname.upper():
+                        continue
+                    print(json.dumps({
+                        "type": "file",
+                        "id": fid,
+                        "name": fname,
+                        "folder": sf_name,
+                        "url": f"https://drive.google.com/uc?export=download&id={fid}",
+                    }, ensure_ascii=False), flush=True)
+                time.sleep(0.15)
+            except Exception as e:
+                print(json.dumps({"type": "error", "folder": sf_name, "message": str(e)}), flush=True)
+        return 0
+
+    if not args.out:
+        raise ValueError("--out is required when not using --stream-list")
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
     downloaded: List[str] = []
     skipped: List[str] = []
     failed: List[str] = []
