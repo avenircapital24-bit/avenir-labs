@@ -14,16 +14,52 @@ use App\Jobs\ProcessOwnershipCsvJob;
 
 class OwnershipController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $search = trim((string) $request->query('search', ''));
+        $type = trim((string) $request->query('type', 'all'));
+
+        $countsRaw = DB::table('ownership_snapshots')
+            ->select('snapshot_type', DB::raw('COUNT(*) as total'))
+            ->groupBy('snapshot_type')
+            ->pluck('total', 'snapshot_type')
+            ->toArray();
+
+        $snapshotCounts = [
+            'all' => array_sum($countsRaw),
+            'Harian (≥5%)' => (int) ($countsRaw['Harian (≥5%)'] ?? 0),
+            'Bulanan' => (int) ($countsRaw['Bulanan'] ?? 0),
+            'Laporan IDX (PDF)' => (int) ($countsRaw['Laporan IDX (PDF)'] ?? 0),
+            'Kombinasi' => (int) ($countsRaw['Kombinasi'] ?? 0),
+        ];
+
+        $query = DB::table('ownership_snapshots');
+        if ($type !== '' && $type !== 'all') {
+            $query->where('snapshot_type', $type);
+        }
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('files_summary', 'LIKE', "%{$search}%")
+                  ->orWhere('period_date', 'LIKE', "%{$search}%");
+            });
+        }
+
+        $recentSnapshots = $query
+            ->orderBy('period_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->paginate(15)
+            ->withQueryString();
+
         $issuers = MasterStock::select('code', 'name')->orderBy('code')->get();
         $manualInputs = OwnershipManualInput::orderBy('updated_at', 'desc')->get();
 
         return Inertia::render('Admin/Ownership/Index', [
-            'recentSnapshots' => DB::table('ownership_snapshots')
-                                    ->orderBy('period_date', 'desc')
-                                    ->take(10)
-                                    ->get(),
+            'recentSnapshots' => $recentSnapshots,
+            'snapshotCounts' => $snapshotCounts,
+            'filters' => [
+                'search' => $search,
+                'type' => $type ?: 'all',
+            ],
             'issuers' => $issuers,
             'manualInputs' => $manualInputs,
         ]);
@@ -514,7 +550,24 @@ class OwnershipController extends Controller
                 'position' => $position
             ];
 
-            array_unshift($coreData['changes'], $changeEntry);
+            $changeKey = implode('|', [$date, $ticker, $reporter ?: 'Pengendali / Direksi', $action, (string) $sharesAfter]);
+            $alreadyInChanges = false;
+            foreach ($coreData['changes'] as $existing) {
+                $exKey = implode('|', [
+                    $existing['date'] ?? '',
+                    $existing['ticker'] ?? '',
+                    $existing['investor'] ?? '',
+                    $existing['direction'] ?? '',
+                    (string) ($existing['latestShares'] ?? ''),
+                ]);
+                if ($exKey === $changeKey) {
+                    $alreadyInChanges = true;
+                    break;
+                }
+            }
+            if (!$alreadyInChanges) {
+                array_unshift($coreData['changes'], $changeEntry);
+            }
 
             // 3. Inject into history insiderData if available
             if ($historyData && isset($historyData['insiderData']['snapshots']) && count($historyData['insiderData']['snapshots']) > 0) {
@@ -522,27 +575,45 @@ class OwnershipController extends Controller
                 if (!isset($firstSnap['issuers'][$ticker])) {
                     $firstSnap['issuers'][$ticker] = [];
                 }
-                $firstSnap['issuers'][$ticker][] = [
-                    'investor' => $reporter,
-                    'sharesNow' => $sharesAfter,
-                    'sharesPrev' => $item['shares_before'] ?? null,
-                    'change' => ($action === 'BUY' ? 1 : -1) * $deltaShares,
-                    'pctNow' => $pctAfter,
-                    'pctPrev' => $item['pct_before'] ?? null,
-                    'source' => 'Laporan IDX',
-                    'lf' => 'L',
-                    'type' => $position,
-                    'pdfUrl' => $pdfUrl
-                ];
+                $alreadyInHistory = false;
+                foreach ($firstSnap['issuers'][$ticker] as $exH) {
+                    if (($exH['investor'] ?? '') === $reporter && (string) ($exH['sharesNow'] ?? '') === (string) $sharesAfter && ($exH['pdfUrl'] ?? '') === $pdfUrl) {
+                        $alreadyInHistory = true;
+                        break;
+                    }
+                }
+                if (!$alreadyInHistory) {
+                    $firstSnap['issuers'][$ticker][] = [
+                        'investor' => $reporter,
+                        'sharesNow' => $sharesAfter,
+                        'sharesPrev' => $item['shares_before'] ?? null,
+                        'change' => ($action === 'BUY' ? 1 : -1) * $deltaShares,
+                        'pctNow' => $pctAfter,
+                        'pctPrev' => $item['pct_before'] ?? null,
+                        'source' => 'Laporan IDX',
+                        'lf' => 'L',
+                        'type' => $position,
+                        'pdfUrl' => $pdfUrl
+                    ];
+                }
             }
 
-            $ingestedCount++;
+            if (!$alreadyInChanges) {
+                $ingestedCount++;
+            }
         }
 
         // Save updated JSON
-        file_put_contents($latestCoreFile, json_encode($coreData));
+        if (file_put_contents($latestCoreFile, json_encode($coreData)) === false) {
+            throw new \RuntimeException("Gagal menulis {$latestCoreFile}. Periksa izin file.");
+        }
+        @chmod($latestCoreFile, 0664);
+
         if ($historyFile && $historyData) {
-            file_put_contents($historyFile, json_encode($historyData));
+            if (file_put_contents($historyFile, json_encode($historyData)) === false) {
+                throw new \RuntimeException("Gagal menulis {$historyFile}. Periksa izin file.");
+            }
+            @chmod($historyFile, 0664);
         }
 
         return $ingestedCount;
