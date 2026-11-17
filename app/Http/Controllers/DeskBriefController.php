@@ -319,14 +319,16 @@ class DeskBriefController extends Controller
                                 $copy->$f = round(($val * $rateToUse) / 1e9, 2);
                             }
                         } elseif ($isOriginallyUsd) {
-                            // Emiten aslinya USD tetapi data historis di DB sempat tersimpan dalam IDR (legacy uploader mengalikan 16.000)
-                            $legacyRate = 16000.0;
+                            // Emiten aslinya USD tetapi data di DB tersimpan dalam IDR (bisa sudah satuan Miliar/billion atau Full IDR)
+                            $isAlreadyBillion = strtolower((string)($r->unit ?? '')) === 'billion' || ($r->data_source ?? '') === 'yfinance_tv';
+                            $valFull = $isAlreadyBillion ? ($val * 1e9) : $val;
+                            $rateForUsd = $isAlreadyBillion ? $rateToUse : 16000.0;
                             if ($targetCurrency === 'USD') {
                                 // Kembalikan ke angka murni USD dalam Juta USD
-                                $copy->$f = round(($val / $legacyRate) / 1e6, 2);
+                                $copy->$f = round(($valFull / $rateForUsd) / 1e6, 2);
                             } else {
                                 // Tampilkan dalam Miliar IDR
-                                $copy->$f = round($val / 1e9, 2);
+                                $copy->$f = round($valFull / 1e9, 2);
                             }
                         } else {
                             // Emiten normal IDR (misal BBCA, TLKM)
