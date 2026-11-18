@@ -263,6 +263,9 @@ function initTerminalApp(loadScriptFn) {
         const vCache = Date.now();
         fetchScript(`/js/avenir-terminal-data.js?v=${vCache}`, 'avenir-terminal-data-script')
             .then(() => fetchScript(`/js/avenir-terminal-engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
+            .then(() => fetchScript(`/js/tv-main-chart.js?v=${vCache}`, 'tv-main-chart-script').catch((err) => {
+                console.warn('TradingView main chart adapter failed to load; using AvChart.', err);
+            }))
             .then(() => {
                 setTimeout(() => {
                     if (typeof window['bootTerminal'] === 'function') {

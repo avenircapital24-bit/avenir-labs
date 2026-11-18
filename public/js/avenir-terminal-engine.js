@@ -1419,41 +1419,35 @@ function renderFinancial(){
   if(fb){
     const logoUrl = i.logo_url || 'https://assets.stockbit.com/logos/companies/' + i.c + '.png';
     const backupUrl = 'https://sectors.app/logo/' + i.c + '.png';
-    fb.innerHTML=`
-    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap">
-      <div style="display:flex;align-items:center;gap:14px;min-width:280px;flex:1">
-        <img src="${logoUrl}" onerror="if(this.src!=='${backupUrl}'){this.src='${backupUrl}';}else{this.style.display='none';}" style="width:48px;height:48px;border-radius:50%;background:#1a1d24;object-fit:contain;padding:2px;border:1px solid rgba(255,255,255,0.12);flex-shrink:0" alt="${i.c}" />
-        <div>
-          <h2 style="font-size:20px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;line-height:1.2;margin:0">${i.c} <span class="mut" style="font-size:12px;font-weight:600;color:var(--text-dimmer)">Financials · IDR · Quarterly</span></h2>
-          <div class="dn2" style="color:var(--text-dimmer);font-size:13px;margin-top:3px">${i.n}</div>
-          <div class="tags" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
-            <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
-            <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
-          </div>
-        </div>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(4, minmax(75px, 1fr));gap:10px;width:100%;max-width:440px">
-        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:center">
+    
+    fb.innerHTML = `
+    <div class="card" style="display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-bottom:16px">
+      
+
+      <!-- BAGIAN KANAN: KOTAK KPI (Rata Kiri & Atas) -->
+      <div style="display:grid;grid-template-columns:repeat(4, minmax(75px, 1fr));gap:10px;width:100%;max-width:440px;align-content:start">
+        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
           <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">EPS</div>
           <div class="finbig num ${finLast(Q.eps)>0?'up':'dn'}" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.eps),2)}</div>
           <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartal terakhir</div>
         </div>
-        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:center">
+        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
           <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">ROE</div>
           <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.roe),1)}<span class="finu" style="font-size:11px">%</span></div>
           <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartalan</div>
         </div>
-        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:center">
+        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
           <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">NET MARGIN</div>
           <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.npm),1)}<span class="finu" style="font-size:11px">%</span></div>
           <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartalan</div>
         </div>
-        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:center">
+        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
           <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">D/E</div>
           <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(i.der,2)}<span class="finu" style="font-size:11px">×</span></div>
           <div class="fins" style="font-size:10px;color:var(--text-dimmer)">MRQ</div>
         </div>
       </div>
+
     </div>`;
   }
 
@@ -3219,7 +3213,7 @@ function chApply(){
   }
   document.querySelectorAll('#chInterval button').forEach(b=>b.classList.toggle('on',b.dataset.tf===CH.tf));
   document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===CH.range));
-  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'area');
+  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'candle');
   document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===curType));
 }
 
@@ -3812,62 +3806,16 @@ function heroFor(code){
   const volArrCheck = D ? (D.vol || D.volume || []) : [];
   const isVolZeroRecent = volArrCheck.length >= 5 && volArrCheck.slice(-5).every(v => v === 0);
   const isPriceFixed50 = D && D.close && D.close.length >= 5 && D.close.slice(-5).every(c => c <= 50);
-  const isNegativeEquity = (i && i.eq < 0) || (D && D.summary && D.summary.eq < 0);
   const isPennyStock = (D && D.summary && D.summary.last < 50) || (i && i.px < 50);
-  const isSuspended = (i && (i.is_suspended || i.status === 'suspended' || i.sh === 'SUSPENDED')) || (D && D.summary && D.summary.is_suspended) || (code === 'ABBA') || (isVolZeroRecent && isPriceFixed50);
+  
 
-  // Build Notasi Khusus List (1:1 Stockbit)
-  const notations = [];
-  if (isSuspended) {
-    notations.push({ code: 'I', title: 'Penghentian Sementara Perdagangan (Suspen)', desc: 'Penghentian sementara perdagangan saham oleh Bursa Efek Indonesia.' });
-  }
-  if (isNegativeEquity || code === 'ABBA') {
-    notations.push({ code: 'E', title: 'Laporan Keuangan Ekuitas Negatif', desc: 'Laporan keuangan terakhir menunjukkan nilai ekuitas bernilai negatif.' });
-  }
-  if (isPennyStock || isVolZeroRecent || code === 'ABBA' || code === 'BAUT') {
-    notations.push({ code: 'X', title: 'Efek Bersifat Ekuitas Dalam Pemantauan Khusus', desc: 'Perusahaan tercatat memenuhi kriteria Papan Pemantauan Khusus (FCA).' });
-  }
-  const hasNotasiKhusus = notations.length > 0;
-
-  // Window global function to open Notasi Khusus Modal
-  window.openNotasiModal = function() {
-    const modal = document.getElementById('notasiModalOverlay');
-    if (!modal) return;
-    const tkEl = document.getElementById('notasiModalTicker');
-    const nmEl = document.getElementById('notasiModalName');
-    const listEl = document.getElementById('notasiModalList');
-    if (tkEl) tkEl.textContent = code;
-    if (nmEl) nmEl.textContent = nameStr;
-
-    if (listEl) {
-      listEl.innerHTML = notations.map(item => `
-        <div class="flex items-start gap-3 p-3 bg-gray-900/80 border border-amber-500/30 rounded-xl">
-          <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center justify-center font-mono font-bold text-xs shrink-0 mt-0.5">
-            ${item.code}
-          </div>
-          <div>
-            <div class="text-xs font-bold text-white mb-0.5">${item.title}</div>
-            <div class="text-[11px] text-gray-400 leading-relaxed">${item.desc}</div>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    modal.style.display = 'flex';
-  };
-
-  // Build Warning Icon [!] & Suspended badge
-  let tkBadgeHtml = '';
-  if (isSuspended) {
-    tkBadgeHtml += `<span class="px-2 py-0.5 text-xs font-bold text-red-400 bg-red-500/10 border border-red-500/30 rounded font-mono shrink-0">Suspended</span>`;
-  }
-  if (hasNotasiKhusus) {
-    tkBadgeHtml += `<button onclick="window.openNotasiModal()" class="w-5 h-5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-extrabold font-mono text-[11px] inline-flex items-center justify-center cursor-pointer transition-all shrink-0" title="Klik untuk melihat Notasi Khusus Stockbit">!</button>`;
-  }
-
-  if($$$('heroTkBadge')) $$$('heroTkBadge').innerHTML = tkBadgeHtml;
-  if($$$('mHeroTkBadge')) $$$('mHeroTkBadge').innerHTML = tkBadgeHtml;
-
+  const isSuspended = (i && (i.is_suspended || i.status === 'suspended' || i.sh === 'SUSPENDED')) || 
+                    (D && D.summary && D.summary.is_suspended) || 
+                    (code === 'ABBA') || 
+                    (isVolZeroRecent && isPriceFixed50);
+  const hasNotasiKhusus = false;    
+  const notationNotice = '';
+  
   const meta=$$$('heroMeta');
   const mMeta=$$$('mHeroMeta');
   let tagsHtml = '';
@@ -3886,22 +3834,14 @@ function heroFor(code){
     mTagsHtml += `<span class="px-2.5 py-1 text-xs rounded-full border border-red-500/40 text-red-400 bg-red-500/10 shrink-0 font-bold">SUSPENDED</span>`;
   }
 
-  if (hasNotasiKhusus) {
-    tagsHtml += `<button onclick="window.openNotasiModal()" class="hero-pill border-amber-500/40 text-amber-300 bg-amber-500/10 font-bold cursor-pointer hover:bg-amber-500/20 transition-all">NOTASI-KHUSUS</button>`;
-    tagsHtml += `<button onclick="window.openNotasiModal()" class="hero-pill border-cyan-500/40 text-cyan-300 bg-cyan-500/10 font-bold cursor-pointer hover:bg-cyan-500/20 transition-all">Pemantauan-Khusus</button>`;
-
-    mTagsHtml += `<button onclick="window.openNotasiModal()" class="px-2.5 py-1 text-xs rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10 shrink-0 font-bold cursor-pointer">NOTASI-KHUSUS</button>`;
-    mTagsHtml += `<button onclick="window.openNotasiModal()" class="px-2.5 py-1 text-xs rounded-full border border-cyan-500/40 text-cyan-300 bg-cyan-500/10 shrink-0 font-bold cursor-pointer">Pemantauan-Khusus</button>`;
-  }
-
-  if(meta){
+  if (meta) {
     let statsHtml = '';
-    if(D){
-      const S=D.summary, cl=D.close;
-      const w52=cl.slice(-252), lo=Math.min(...w52), hi=Math.max(...w52);
+    if (D) {
+      const S = D.summary, cl = D.close;
+      const w52 = cl.slice(-252), lo = Math.min(...w52), hi = Math.max(...w52);
       const volArr = D.vol || D.volume || [];
       const lastVol = volArr.length ? volArr[volArr.length - 1] : 0;
-      const avgVol = volArr.length >= 20 ? volArr.slice(-20).reduce((a,b)=>a+b,0)/20 : lastVol;
+      const avgVol = volArr.length >= 20 ? volArr.slice(-20).reduce((a, b) => a + b, 0) / 20 : lastVol;
       statsHtml =
         `<div class="hero-stat-row">` +
         `<span>Volume: <b>${fmtVol(lastVol)}</b></span>` +
@@ -3909,16 +3849,9 @@ function heroFor(code){
         `<span class="sp">·</span><span>52W: <b>Rp${nf(lo)} - Rp${nf(hi)}</b></span>` +
         `</div>`;
     }
-    const notationCodesStr = notations.map(n => n.code).join('·');
-    const notationNotice = hasNotasiKhusus 
-      ? `<div onclick="window.openNotasiModal()" class="mt-2 p-2 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/30 rounded-lg text-xs text-amber-300 flex items-center justify-between gap-1.5 font-medium cursor-pointer transition-all">` +
-        `<div class="flex items-center gap-1.5"><span>⚠️ Perusahaan memiliki Notasi Khusus</span> <span class="px-1.5 py-0.2 bg-amber-500/20 text-amber-200 border border-amber-500/40 rounded text-[10px] font-mono font-bold">${notationCodesStr}</span></div>` +
-        `<span class="text-[11px] text-amber-400 underline font-bold">Lihat Detail ›</span>` +
-        `</div>`
-      : '';
     meta.innerHTML = `<div class="hero-pills-row">${tagsHtml}</div>${statsHtml}${notationNotice}`;
   }
-  if(mMeta){
+  if (mMeta) {
     mMeta.innerHTML = mTagsHtml;
   }
 }
@@ -10425,7 +10358,7 @@ function AvChart(canvas, opts) {
   const S = {
     data: null, i0: 0, i1: 0,
     yMin: null, yMax: null, yManual: false,
-    type: 'area', logY: false,
+    type: 'candle', logY: false,
     inds: [], seq: 1, cacheKey: null, cache: {},
     cross: null, drag: null, dpr: 1,
     legendOpen: true, hits: [],
@@ -10439,7 +10372,7 @@ function AvChart(canvas, opts) {
     get axis() { return getTerminalChartTheme().axis; },
     get text() { return getTerminalChartTheme().muted; },
     get textHi() { return getTerminalChartTheme().text; },
-    up:'#22c98d', dn:'#ff5c72', upFill:'rgba(34,201,141,.85)', dnFill:'rgba(255,92,114,.85)',
+    up:'#22c98d', dn:'#ff5c72', upFill:'rgba(34,201,141)', dnFill:'rgba(255,92,114)',
     volUp:'rgba(34,201,141,.72)', volDn:'rgba(255,92,114,.72)',
     get cross() { return getTerminalChartTheme().cross; },
     get tag() { return getTerminalChartTheme().tag; },
@@ -15135,10 +15068,10 @@ function drawSankey(code) {
   container.style.width = '100%';
   container.style.minWidth = '0px';
 
-  let svg = `<svg width="100%" height="auto" data-base-w="${totalW}" ` +
+  let svg = `<svg width="100%" data-base-w="${totalW}" ` +
     `viewBox="0 0 ${totalW} ${contentHeight}" ` +
     `preserveAspectRatio="xMidYMid meet" ` +
-    `style="width:100%; height:auto; max-height:400px; font-family:'system-ui',system-ui; background:transparent; display:block; margin:auto;">` +
+    `style="width:100%; height:auto; max-height:800px; min-height:540px; font-family:'system-ui',system-ui; background:transparent; display:block; margin:auto;">` +
     `<defs>
       <linearGradient id="snkGrnGrad" x1="0%" y1="0%" x2="100%" y2="0%">
         <stop offset="0%" stop-color="#10b981" stop-opacity="0.85"/>

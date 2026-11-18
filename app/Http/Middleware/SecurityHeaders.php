@@ -46,7 +46,7 @@ class SecurityHeaders
             "font-src 'self' https://fonts.gstatic.com data:{$localDevSources}",
             "img-src 'self' data: blob: https:{$localDevSources}",
             "connect-src 'self' https: wss: ws:{$localDevSources}",
-            "frame-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://*.tradingview.com",
+            "frame-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://*.tradingview.com https://*.tradingview-widget.com",
             "object-src 'none'",
             "base-uri 'self'",
         ];

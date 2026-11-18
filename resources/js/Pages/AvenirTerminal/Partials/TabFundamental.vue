@@ -582,7 +582,7 @@ function showFullSummaryModal() {
           </div>
 
           <!-- Ringkasan Fundamental -->
-          <div class="card" id="fullRow">
+          <!-- <div class="card" id="fullRow">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">Ringkasan Fundamental</div>
@@ -593,7 +593,7 @@ function showFullSummaryModal() {
               </button>
             </div>
             <div id="faSummary" class="fa-summary-text text-xs leading-relaxed max-h-36 overflow-y-auto"></div>
-          </div>
+          </div> -->
 
       </div>
     </div>
