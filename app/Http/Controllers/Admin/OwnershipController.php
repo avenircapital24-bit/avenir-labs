@@ -522,22 +522,25 @@ class OwnershipController extends Controller
             $date = $item['date'] ?? date('d-M-Y');
             $position = $item['position'] ?? 'Pengendali / Direksi';
 
-            // 1. Update or create audits entry
+            $isController = !empty($item['is_controller']);
+            $isCorporate = (bool) preg_match('/^(PT|CV|UD|Yayasan|Koperasi|Limited|Ltd|Corp|Inc)\b/i', $reporter);
+
+            // 1. Update or create audits entry (hanya timpa UBO/Controller jika pelapor berstatus Pengendali)
             if (!isset($coreData['audits'][$entityKey])) {
                 $coreData['audits'][$entityKey] = [
                     'ticker' => $ticker,
                     'issuer' => $ticker,
-                    'ubo' => $reporter,
+                    'ubo' => $isController ? $reporter : '',
                     'controller' => [
-                        'name' => $reporter,
-                        'pct' => $pctAfter ?? 50,
+                        'name' => $isController ? $reporter : '',
+                        'pct' => $isController ? ($pctAfter ?? 50) : null,
                         'type' => $position
                     ],
                     'pdfLink' => $pdfUrl,
-                    'pengendaliLangsung' => $reporter . ($pctAfter ? " ({$pctAfter}%)" : ''),
+                    'pengendaliLangsung' => $isController ? ($reporter . ($pctAfter ? " ({$pctAfter}%)" : '')) : '',
                     'statusEkstraksi' => 'Berhasil'
                 ];
-            } else {
+            } elseif ($isController) {
                 if ($pdfUrl) $coreData['audits'][$entityKey]['pdfLink'] = $pdfUrl;
                 if ($reporter) {
                     $coreData['audits'][$entityKey]['ubo'] = $reporter;
@@ -551,7 +554,7 @@ class OwnershipController extends Controller
 
             // 2. Add to changes feed
             $changeEntry = [
-                'from' => 'I:' . ($reporter ?: 'IDX-REPORTER'),
+                'from' => ($isCorporate ? 'C:' : 'I:') . ($reporter ?: 'IDX-REPORTER'),
                 'to' => $entityKey,
                 'investor' => $reporter ?: 'Pengendali / Direksi',
                 'ticker' => $ticker,
@@ -565,7 +568,7 @@ class OwnershipController extends Controller
                 'deltaShares' => $deltaShares,
                 'magnitude' => $deltaShares,
                 'localForeign' => 'L',
-                'classification' => 'Individual',
+                'classification' => $isCorporate ? 'Corporate' : 'Individual',
                 'isGovernment' => false,
                 'source' => 'Laporan IDX',
                 'pdfUrl' => $pdfUrl,
