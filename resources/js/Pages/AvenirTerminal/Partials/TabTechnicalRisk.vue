@@ -347,15 +347,6 @@ function scrollCard(targetId, direction) {
         <div class="table-scroll-wrapper rsk-hm-scroll"><table class="rsk-hm" id="heatmapTable"></table></div>
       </div>
 
-      <!-- Ringkasan Kuantitatif -->
-      <div class="card">
-        <div class="chd">
-          <div class="t">Ringkasan Kuantitatif</div>
-          <div class="h">apa yang lolos uji, apa yang tidak</div>
-        </div>
-        <div id="qtSummary"></div>
-      </div>
-
       <!-- Trailing Returns & Drawdown Episodes -->
       <div class="card" >
         <div class="chd">

@@ -42,13 +42,6 @@ function scrollCard(targetId, direction) {
         <div class="table-scroll-wrapper qt-scroll"><table class="rsk-stat qt-table" id="paList"></table></div>
         <div class="srcline" id="paListNote"></div>
       </div>
-      <div class="card" id="fullRow">
-        <div class="chd">
-          <div class="t">Ringkasan</div>
-          <div class="h">pembacaan hasil uji pola</div>
-        </div>
-        <div id="paSummary"></div>
-      </div>
     </div>
   </div>
 </template>

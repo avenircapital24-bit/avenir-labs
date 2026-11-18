@@ -64,12 +64,6 @@
         <div class="chd"><div class="t">Validasi Model &mdash; Backtest Kupiec</div><div class="h">proportion of failures · p &gt; 0,05 = terkalibrasi</div></div>
         <table class="rsk-stat" id="qlValid"></table>
       </div>
-      
-      <div class="card">
-        <div class="chd"><div class="t">Ringkasan Model</div><div class="h">pembacaan hasil estimasi</div></div>
-        <div id="qlSummary"></div>
-      </div>  
-
 
     </div>
 

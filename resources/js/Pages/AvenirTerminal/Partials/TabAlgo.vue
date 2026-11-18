@@ -31,16 +31,6 @@
           <div class="srcline" id="algEquityNote"></div>
         </div>
 
-        <div class="card">
-          <div class="chd">
-            <div class="chd-left">
-              <div class="t">Ringkasan Backtest</div>
-              <div class="h">pembacaan hasil uji</div>
-            </div>
-          </div>
-          <div id="algSummary"></div>
-        </div>
-
         <div class="card" id="fullRow">
           <div class="chd">
             <div class="chd-left">

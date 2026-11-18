@@ -501,8 +501,8 @@ function showFullSummaryModal() {
             </div>
           </div>
           <div id="snkHead" class="vl-kpis"></div>
-          <div id="sankeyChartContainer" class="w-full min-h-[260px] overflow-x-hidden pb-2 select-none">
-            <div id="sankeyChart" class="w-full min-h-[260px] transition-all duration-200"></div>
+          <div id="sankeyChartContainer" class="w-full min-h-[360px] overflow-x-hidden pb-2 select-none">
+            <div id="sankeyChart" class="w-full min-h-[360px] transition-all duration-200"></div>
           </div>
           <div class="srcline" id="snkNote"></div>
         </div>
@@ -585,20 +585,6 @@ function showFullSummaryModal() {
             <div class="table-scroll-wrapper">
               <table class="rsk-stat" id="faQuality"></table>
             </div>
-          </div>
-
-          <!-- Ringkasan Fundamental -->
-          <div class="card" id="fullRow">
-            <div class="chd">
-              <div class="chd-left">
-                <div class="t">Ringkasan Fundamental</div>
-                <div class="h">pembacaan angka kuartalan</div>
-              </div>
-              <button @click="showFullSummaryModal" class="theme-accent-button px-3 py-1 text-xs font-semibold rounded border transition">
-                📄 Pop-up Rincian Analisis
-              </button>
-            </div>
-            <div id="faSummary" class="fa-summary-text text-xs leading-relaxed max-h-36 overflow-y-auto"></div>
           </div>
 
       </div>

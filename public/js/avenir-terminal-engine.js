@@ -14971,7 +14971,7 @@ function drawSankey(code) {
   const totalW = Math.max(960, Math.floor(measuredW));
 
   const maxVal = Math.max(rev, Math.abs(gp), Math.abs(op), Math.abs(ebt), Math.abs(ni), 1);
-  const hRevBase = 72;
+  const hRevBase = isMobile ? 160 : 210;
   const hScale = hRevBase / maxVal;
 
   const hRev  = Math.max(16, rev * hScale);
@@ -15006,20 +15006,20 @@ function drawSankey(code) {
   const xFinEnd  = Math.floor((xOp + nodeW + xEbt) / 2) - 15;
   const xTaxEnd  = Math.floor((xEbt + nodeW + xNi) / 2) - 15;
 
-  // Y Positions (Aligned smooth horizontal baseline, compact)
-  let yRev = 55;
-  let yCogs = 20;
-  let yGp = yCogs + hCogs + 22;
+  // Y Positions (Dynamic vertical expansion like Stockbit/reference Sankey)
+  let yCogs = 28;
+  let yRev = yCogs + Math.max(24, Math.round(hCogs * 0.35));
+  let yGp = yCogs + hCogs + 36;
   
   const opexSum = sellEx + gaEx + (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
   const hOpexTotal = Math.max(0, opexSum * hScale);
-  let yOp = yGp + Math.max(6, hOpexTotal * 0.25);
+  let yOp = yGp + Math.max(18, Math.round(hOpexTotal * 0.35));
   
   const hFinEx = Math.max(0, (finAdj > 0 ? finAdj : 0) * hScale);
-  let yEbt = yOp + Math.max(4, hFinEx * 0.25);
+  let yEbt = yOp + Math.max(14, Math.round(hFinEx * 0.35));
   
   const hTax = Math.max(0, tax * hScale);
-  let yNi = yEbt + Math.max(4, hTax * 0.25);
+  let yNi = yEbt + Math.max(14, Math.round(hTax * 0.35));
 
   // Check for Other Operating Income
   const calcOpExpected = gp - sellEx - gaEx - (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
@@ -15032,21 +15032,43 @@ function drawSankey(code) {
   const hFinInc = Math.max(4, finInc * hScale);
 
   // Side destinations for expenses peeling upwards into the upper gap
-  let yOpexDst = 18;
-  const yFinDst = 18;
-  const yTaxDst = 18;
+  let yOpexDst = 24;
+  const yFinDst = 24;
+  const yTaxDst = 24;
+
+  // Account for multi-segment stack height if present
+  let segStackExtraBottom = 0;
+  if (hasSeg) {
+    const totalSegValTmp = revSegments.reduce((s, x) => s + x.val, 0) || rev;
+    const segHeightsTmp = revSegments.map(s => Math.max(14, (s.val / totalSegValTmp) * hRev));
+    const totalSegStackHTmp = segHeightsTmp.reduce((a, b) => a + b, 0) + (revSegments.length - 1) * 35;
+    if (totalSegStackHTmp > hRev) {
+      const shift = Math.ceil((totalSegStackHTmp - hRev) / 2);
+      if (yRev - shift < 24) {
+        const pushDown = 24 - (yRev - shift);
+        yCogs += pushDown;
+        yRev += pushDown;
+        yGp += pushDown;
+        yOp += pushDown;
+        yEbt += pushDown;
+        yNi += pushDown;
+      }
+      segStackExtraBottom = yRev + hRev / 2 + totalSegStackHTmp / 2 + 24;
+    }
+  }
 
   const maxBottom = Math.max(
-    yRev + hRev + (hasSeg ? cardH + 16 : 10),
-    yGp + hGp + cardH + 16,
-    yOp + hOp + cardH + 16,
-    yEbt + hEbt + cardH + 16,
-    yNi + hNi + 10,
-    (otherOpInc > 0 ? yOp + hOp + 58 : 0),
-    (finInc > 0 ? yEbt + hEbt + 58 : 0)
+    yRev + hRev + (hasSeg ? cardH + 24 : 20),
+    yGp + hGp + cardH + 24,
+    yOp + hOp + cardH + 24,
+    yEbt + hEbt + cardH + 24,
+    yNi + hNi + 24,
+    segStackExtraBottom,
+    (otherOpInc > 0 ? yOp + hOp + 72 : 0),
+    (finInc > 0 ? yEbt + hEbt + 72 : 0)
   );
 
-  const contentHeight = Math.max(230, Math.ceil(maxBottom + 16));
+  const contentHeight = Math.max(360, Math.ceil(maxBottom + 24));
 
   // Helper function to draw curved Sankey paths (Bezier links)
   const drawLink = (x0, y0, x1, y1, h0, h1, isRed, title, valOverride = null) => {
@@ -15168,7 +15190,7 @@ function drawSankey(code) {
   let svg = `<svg width="100%" height="auto" data-base-w="${totalW}" ` +
     `viewBox="0 0 ${totalW} ${contentHeight}" ` +
     `preserveAspectRatio="xMidYMid meet" ` +
-    `style="width:100%; height:auto; max-height:400px; font-family:'system-ui',system-ui; background:transparent; display:block; margin:auto;">` +
+    `style="width:100%; height:auto; font-family:'system-ui',system-ui; background:transparent; display:block; margin:auto;">` +
     `<defs>
       <linearGradient id="snkGrnGrad" x1="0%" y1="0%" x2="100%" y2="0%">
         <stop offset="0%" stop-color="#10b981" stop-opacity="0.85"/>
