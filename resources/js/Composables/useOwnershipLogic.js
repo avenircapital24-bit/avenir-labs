@@ -21,7 +21,7 @@ const changeByFrom = shallowRef({});
 const changeByTo = shallowRef({});
 
 // Reactive UI state
-export const selectedKey = ref('E:BRPT');
+export const selectedKey = ref('E:BREN');
 export const minPct = ref(1);
 export const depth = ref(2);
 export const directionMode = ref('both');
@@ -55,6 +55,9 @@ export const edgeClass = (e) => e.direction === 'BUY' ? 'buy' : e.direction === 
 export function setSelected(k) {
     if (!entities.value[k]) return;
     selectedKey.value = k;
+    if (typeof window !== 'undefined' && typeof window.setSelected === 'function' && window._vanillaSelectedKey !== k) {
+        window.setSelected(k);
+    }
 }
 
 if (typeof window !== 'undefined') {
@@ -94,7 +97,7 @@ export function setOwnershipData(DATA) {
     }
     dataEmpty.value = false;
     
-    if (entities.value['E:BRPT']) selectedKey.value = 'E:BRPT';
+    if (entities.value['E:BREN']) selectedKey.value = 'E:BREN';
     else selectedKey.value = (stats.value && stats.value.defaultKey) || Object.keys(entities.value)[0] || '';
 
     const oEdges = {};

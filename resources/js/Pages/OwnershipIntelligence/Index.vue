@@ -107,7 +107,8 @@ function handleNavigateIssuer() {
 }
 
 function handleReset() {
-  const defKey = rawOwnershipData.value?.stats?.defaultKey || 'E:BRPT';
+  const entities = rawOwnershipData.value?.entities || {};
+  const defKey = entities['E:BREN'] ? 'E:BREN' : (rawOwnershipData.value?.stats?.defaultKey || 'E:BRPT');
   setSelected(defKey);
   switchNavTab('shPane');
 }
