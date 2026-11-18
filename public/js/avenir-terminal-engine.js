@@ -12565,7 +12565,15 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
 
   // [FORMULA VALUASI ANALIS - ILUSTRASI PE]
   // 1. Hitung Laba Tahunan (Annual) per tahun kalender penuh & Laba TTM (4 kuartal terakhir) untuk tahun berjalan
-  const niArr = (F.ni || []);
+  // Prioritaskan Laba Entitas Induk (F.po / net_profit_parent) sesuai standar Stockbit, fallback ke F.ni jika null
+  const rawPo = (F.po || []);
+  const rawNi = (F.ni || []);
+  const niArr = periods.map((_, idx) => {
+    const pVal = rawPo[idx];
+    if (pVal != null && isFinite(pVal)) return Number(pVal);
+    const nVal = rawNi[idx];
+    return (nVal != null && isFinite(nVal)) ? Number(nVal) : null;
+  });
   const annualNiByYear = {};
   const qCountByYear = {};
   const sharesByYear = {};
