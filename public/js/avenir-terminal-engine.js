@@ -10433,7 +10433,7 @@ function AvChart(canvas, opts) {
     get axis() { return getTerminalChartTheme().axis; },
     get text() { return getTerminalChartTheme().muted; },
     get textHi() { return getTerminalChartTheme().text; },
-    up:'#22c98d', dn:'#ff5c72', upFill:'rgba(34,201,141,.100)', dnFill:'rgba(255,92,114,.100)',
+    up:'#22c98d', dn:'#ff5c72', upFill:'rgba(34,201,141)', dnFill:'rgba(255,92,114)',
     volUp:'rgba(34,201,141,.72)', volDn:'rgba(255,92,114,.72)',
     get cross() { return getTerminalChartTheme().cross; },
     get tag() { return getTerminalChartTheme().tag; },
