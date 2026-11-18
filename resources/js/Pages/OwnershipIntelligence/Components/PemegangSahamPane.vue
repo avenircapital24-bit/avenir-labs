@@ -2,6 +2,7 @@
 import { ref, computed, nextTick } from 'vue';
 import {
   rawOwnershipData,
+  historyOwnershipData,
   selectedKey,
   setSelected,
 } from '@/Composables/useOwnershipLogic';
@@ -147,7 +148,7 @@ const donutPaths = computed(() => {
 // Institutional Analysis (from monthlyData.klas)
 const instAnalysis = computed(() => {
   const data = rawOwnershipData.value;
-  const klasSeries = data?.monthlyData?.klas || [];
+  const klasSeries = data?.monthlyData?.klas || historyOwnershipData.value?.monthlyData?.klas || [];
   const tkr = activeTicker.value;
   if (!klasSeries.length || !(klasSeries[klasSeries.length - 1]?.issuers || {})[tkr]) {
     return null;

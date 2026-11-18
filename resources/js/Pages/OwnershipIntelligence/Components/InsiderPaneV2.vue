@@ -26,7 +26,7 @@ const allFeedItems = computed(() => {
   const latestDate = data.stats?.latestDate || '—';
 
   // 1. KSEI 5% daily snapshots
-  const snaps = data.insiderData?.snapshots || historyOwnershipData.value?.snapshots || [];
+  const snaps = data.insiderData?.snapshots || historyOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.snapshots || [];
   snaps.forEach((s) => {
     const tgl = s.dateNow || s.date || latestDate;
     Object.keys(s.issuers || {}).forEach((tkr) => {

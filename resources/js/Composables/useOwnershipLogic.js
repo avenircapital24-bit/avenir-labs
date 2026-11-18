@@ -211,6 +211,13 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
                 throw new Error('History fetch failed');
             }).then(histData => {
                 historyOwnershipData.value = histData;
+                if (rawOwnershipData.value && histData && typeof histData === 'object') {
+                    rawOwnershipData.value = {
+                        ...rawOwnershipData.value,
+                        ...(histData.monthlyData ? { monthlyData: histData.monthlyData } : {}),
+                        ...(histData.insiderData ? { insiderData: histData.insiderData } : {}),
+                    };
+                }
                 if (window.injectOwnershipHistory) {
                     window.injectOwnershipHistory(histData);
                 }

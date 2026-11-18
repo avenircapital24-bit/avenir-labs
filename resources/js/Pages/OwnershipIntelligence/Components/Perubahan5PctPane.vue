@@ -13,7 +13,7 @@ import BidirectionalBar from './BidirectionalBar.vue';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
 
 const snapshots5 = computed(() => {
-  return rawOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.snapshots || [];
+  return rawOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.snapshots || [];
 });
 
 const selectedRange = ref('0>0');
