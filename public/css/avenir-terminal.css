@@ -2696,6 +2696,19 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     margin-bottom: 12px !important;
     border-bottom: 1px solid var(--border-soft) !important;
   }
+  .card > .rsk-cw:not(.sme-satu),
+  .card > .fcwrap {
+    flex: 1 1 auto !important;
+    min-height: 280px !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .card > .rsk-cw:not(.sme-satu) > canvas,
+  .card > .rsk-cw:not(.sme-satu) > #vlChartContainer {
+    flex: 1 1 auto !important;
+    min-height: 280px !important;
+  }
 
   /* Kartu yang wajib Full-Width */
   .tvcard, #chWrap, #smiCard, #sankeyCard, #fullRow, #paWarn, #algWarn, #qlWarn, #pfWarn,
