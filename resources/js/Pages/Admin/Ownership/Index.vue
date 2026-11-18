@@ -23,10 +23,60 @@ import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
 const props = defineProps({
-    recentSnapshots: { type: Array, default: () => [] },
+    recentSnapshots: { type: [Object, Array], default: () => ({ data: [], links: [], total: 0 }) },
+    snapshotCounts: { type: Object, default: () => ({ all: 0 }) },
+    filters: { type: Object, default: () => ({ search: '', type: 'all' }) },
     issuers: { type: Array, default: () => [] },
     manualInputs: { type: Array, default: () => [] },
 });
+
+const snapSearch = ref(props.filters?.search || '');
+const snapType = ref(props.filters?.type || 'all');
+const expandedSnapFiles = ref({});
+
+const snapshotList = computed(() => {
+    if (Array.isArray(props.recentSnapshots)) return props.recentSnapshots;
+    return props.recentSnapshots?.data || [];
+});
+const snapshotLinks = computed(() => (Array.isArray(props.recentSnapshots) ? [] : (props.recentSnapshots?.links || [])));
+const snapshotTotal = computed(() => (Array.isArray(props.recentSnapshots) ? props.recentSnapshots.length : (props.recentSnapshots?.total ?? 0)));
+
+const classificationTabs = [
+    { key: 'all', label: 'Semua' },
+    { key: 'Harian (≥5%)', label: 'Harian (≥5%)' },
+    { key: 'Bulanan (1%)', label: 'Bulanan (1%)' },
+    { key: 'Bulanan', label: 'Bulanan' },
+    { key: 'Laporan IDX (PDF)', label: 'Laporan IDX (PDF)' },
+    { key: 'Kombinasi', label: 'Kombinasi' },
+];
+
+function applySnapshotFilter(newType = null) {
+    if (newType !== null) {
+        snapType.value = newType;
+    }
+    router.get(route('admin.desk-brief.ownership.index'), {
+        search: snapSearch.value || undefined,
+        type: snapType.value !== 'all' ? snapType.value : undefined,
+    }, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+}
+
+function goToSnapshotPage(url) {
+    if (!url) return;
+    router.visit(url, { preserveState: true, preserveScroll: true });
+}
+
+function parseFilesList(summary) {
+    if (!summary) return [];
+    return summary.split(',').map(s => s.trim()).filter(Boolean);
+}
+
+function toggleSnapFiles(id) {
+    expandedSnapFiles.value[id] = !expandedSnapFiles.value[id];
+}
 
 const activeTab = ref('excel'); // 'excel' | 'manual' | 'backup'
 const searchIssuer = ref('');
@@ -681,28 +731,115 @@ const loadBumiExample = () => {
 
                 <!-- Snapshot History Table -->
                 <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 overflow-hidden shadow-md">
-                    <div class="p-4 bg-[#222] border-b border-gray-800 flex justify-between items-center">
-                        <h4 class="text-sm font-bold text-white uppercase tracking-wider">Snapshot Tersimpan ({{ props.recentSnapshots.length }})</h4>
+                    <div class="p-4 bg-[#222] border-b border-gray-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <h4 class="text-sm font-bold text-white uppercase tracking-wider">
+                            Snapshot Tersimpan ({{ snapshotTotal }})
+                        </h4>
+                        <div class="flex items-center gap-2">
+                            <input
+                                v-model="snapSearch"
+                                @keyup.enter="applySnapshotFilter()"
+                                type="text"
+                                placeholder="Cari tanggal / nama file..."
+                                class="bg-[#141414] border border-gray-700 text-gray-200 text-xs rounded-lg px-3 py-1.5 w-56 focus:border-emerald-500 focus:outline-none"
+                            />
+                            <button
+                                @click="applySnapshotFilter()"
+                                type="button"
+                                class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors"
+                            >
+                                Cari
+                            </button>
+                            <button
+                                v-if="snapSearch || snapType !== 'all'"
+                                @click="snapSearch = ''; applySnapshotFilter('all')"
+                                type="button"
+                                class="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs rounded-lg transition-colors"
+                            >
+                                Reset
+                            </button>
+                        </div>
                     </div>
+
+                    <!-- Classification Filter Tabs -->
+                    <div class="px-4 py-2.5 bg-[#181818] border-b border-gray-800 flex flex-wrap gap-2">
+                        <button
+                            v-for="tab in classificationTabs"
+                            :key="tab.key"
+                            type="button"
+                            @click="applySnapshotFilter(tab.key)"
+                            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 border"
+                            :class="snapType === tab.key
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                                : 'bg-[#222] text-gray-400 border-gray-700/70 hover:text-gray-200'"
+                        >
+                            <span>{{ tab.label }}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-black/30 text-[10px] font-mono">
+                                {{ props.snapshotCounts?.[tab.key] ?? 0 }}
+                            </span>
+                        </button>
+                    </div>
+
                     <div class="divide-y divide-gray-800">
-                        <div v-for="snap in props.recentSnapshots" :key="snap.id" class="p-4 flex items-center justify-between hover:bg-white/5 transition-colors">
-                            <div>
-                                <div class="text-sm font-bold text-white flex items-center gap-2">
-                                    {{ snap.period_date }}
-                                    <span v-if="snap.snapshot_type === 'Bulanan'" class="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-mono">Bulanan</span>
+                        <div v-for="snap in snapshotList" :key="snap.id" class="p-4 flex items-start justify-between gap-4 hover:bg-white/5 transition-colors">
+                            <div class="min-w-0 flex-1">
+                                <div class="text-sm font-bold text-white flex flex-wrap items-center gap-2">
+                                    <span>{{ snap.period_date }}</span>
+                                    <span v-if="snap.snapshot_type === 'Bulanan (1%)'" class="text-[10px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded font-mono">Bulanan (1%)</span>
+                                    <span v-else-if="snap.snapshot_type === 'Bulanan'" class="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-mono">Bulanan</span>
                                     <span v-else-if="snap.snapshot_type === 'Kombinasi'" class="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded font-mono">Kombinasi (Harian &amp; Bulanan)</span>
+                                    <span v-else-if="snap.snapshot_type === 'Laporan IDX (PDF)'" class="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded font-mono">Laporan IDX (PDF)</span>
                                     <span v-else class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono">{{ snap.snapshot_type || 'Harian (≥5%)' }}</span>
                                 </div>
-                                <div v-if="snap.files_summary" class="text-xs text-gray-300 mt-1 font-mono break-all">{{ snap.files_summary }}</div>
-                                <div class="text-xs text-gray-500 mt-0.5">Diunggah: {{ new Date(snap.created_at).toLocaleString('id-ID') }}</div>
+
+                                <div v-if="parseFilesList(snap.files_summary).length" class="mt-2 flex flex-wrap gap-1.5">
+                                    <span
+                                        v-for="(fname, fIdx) in (expandedSnapFiles[snap.id] ? parseFilesList(snap.files_summary) : parseFilesList(snap.files_summary).slice(0, 3))"
+                                        :key="fIdx"
+                                        class="text-[11px] text-gray-300 bg-[#252525] border border-gray-700/80 px-2 py-0.5 rounded font-mono break-all"
+                                    >
+                                        {{ fname }}
+                                    </span>
+                                    <button
+                                        v-if="parseFilesList(snap.files_summary).length > 3"
+                                        type="button"
+                                        @click="toggleSnapFiles(snap.id)"
+                                        class="text-[11px] text-emerald-400 hover:text-emerald-300 underline px-1.5 py-0.5"
+                                    >
+                                        {{ expandedSnapFiles[snap.id] ? 'Tutup' : `+${parseFilesList(snap.files_summary).length - 3} file lainnya` }}
+                                    </button>
+                                </div>
+
+                                <div class="text-xs text-gray-500 mt-1.5">Diunggah: {{ new Date(snap.created_at).toLocaleString('id-ID') }}</div>
                             </div>
-                            <button @click="deleteSnapshot(snap.id)" class="text-xs text-gray-400 hover:text-red-400 border border-gray-700 hover:border-red-500 px-3 py-1.5 rounded-md transition-colors flex items-center gap-1">
+                            <button @click="deleteSnapshot(snap.id)" class="shrink-0 text-xs text-gray-400 hover:text-red-400 border border-gray-700 hover:border-red-500 px-3 py-1.5 rounded-md transition-colors flex items-center gap-1">
                                 <Trash2 class="w-3.5 h-3.5" />
                                 Hapus
                             </button>
                         </div>
-                        <div v-if="!props.recentSnapshots.length" class="p-8 text-center text-xs text-gray-500 italic">
-                            Belum ada snapshot tersimpan.
+                        <div v-if="!snapshotList.length" class="p-8 text-center text-xs text-gray-500 italic">
+                            Tidak ada snapshot yang cocok dengan filter.
+                        </div>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div v-if="snapshotLinks.length > 3" class="p-3 bg-[#181818] border-t border-gray-800 flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-xs text-gray-400">
+                            Menampilkan {{ props.recentSnapshots?.from || 0 }}–{{ props.recentSnapshots?.to || 0 }} dari {{ snapshotTotal }} snapshot
+                        </div>
+                        <div class="flex flex-wrap gap-1">
+                            <button
+                                v-for="(link, idx) in snapshotLinks"
+                                :key="idx"
+                                type="button"
+                                :disabled="!link.url"
+                                @click="goToSnapshotPage(link.url)"
+                                class="px-2.5 py-1 rounded text-xs border transition-colors"
+                                :class="link.active
+                                    ? 'bg-emerald-600 text-white border-emerald-500 font-bold'
+                                    : (link.url ? 'bg-[#222] text-gray-300 border-gray-700 hover:bg-gray-800' : 'bg-[#1a1a1a] text-gray-600 border-gray-800 cursor-not-allowed')"
+                                v-html="link.label"
+                            />
                         </div>
                     </div>
                 </div>

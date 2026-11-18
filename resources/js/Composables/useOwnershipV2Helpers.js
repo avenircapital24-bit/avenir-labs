@@ -92,25 +92,37 @@ export function normalizeInvestorName(t) {
 }
 
 const BULAN_MAP = {
-  JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06',
-  JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12',
+  JAN: '01', JANUARI: '01', JANUARY: '01',
+  FEB: '02', FEBRUARI: '02', FEBRUARY: '02',
+  MAR: '03', MARET: '03', MARCH: '03',
+  APR: '04', APRIL: '04',
+  MAY: '05', MEI: '05',
+  JUN: '06', JUNI: '06', JUNE: '06',
+  JUL: '07', JULI: '07', JULY: '07',
+  AUG: '08', AGU: '08', AGUSTUS: '08', AUGUST: '08',
+  SEP: '09', SEPT: '09', SEPTEMBER: '09',
+  OCT: '10', OKT: '10', OKTOBER: '10', OCTOBER: '10',
+  NOV: '11', NOVEMBER: '11',
+  DEC: '12', DES: '12', DESEMBER: '12', DECEMBER: '12',
 };
 const BULAN_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 export function parseDateSortable(t) {
   const s = String(t || '').trim();
-  const parts = s.split('-');
+  const parts = s.includes('-') ? s.split('-') : s.split(/\s+/);
   if (parts.length === 3 && BULAN_MAP[parts[1]?.toUpperCase()]) {
+    const dd = parts[0].padStart(2, '0');
     const bl = BULAN_MAP[parts[1].toUpperCase()];
+    const yyyy = parts[2];
     return {
-      urut: Number(`${parts[2]}${bl}${parts[0]}`),
-      label: `${parts[0]} ${BULAN_NAMES[Number(bl) - 1]} ${parts[2].slice(2)}`,
+      urut: Number(`${yyyy}${bl}${dd}`),
+      label: `${Number(dd)} ${BULAN_NAMES[Number(bl) - 1]} ${yyyy.slice(2)}`,
     };
   }
   if (parts.length === 3 && parts[0].length === 4) {
     return {
       urut: Number(`${parts[0]}${parts[1]}${parts[2]}`),
-      label: `${parts[2]} ${BULAN_NAMES[Number(parts[1]) - 1] || parts[1]} ${parts[0].slice(2)}`,
+      label: `${Number(parts[2])} ${BULAN_NAMES[Number(parts[1]) - 1] || parts[1]} ${parts[0].slice(2)}`,
     };
   }
   return { urut: 0, label: s || '—' };
