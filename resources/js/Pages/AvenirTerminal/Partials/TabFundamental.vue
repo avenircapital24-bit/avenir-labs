@@ -13,13 +13,17 @@ let fbodyObserver = null;
 
 function checkFbodyReady() {
   const fbody = document.getElementById('fbody');
-  if (fbody && fbody.children && fbody.children.length > 0 && fbody.textContent.trim().length > 20) {
+  const isChart = document.getElementById('isChart');
+  const faBody = document.getElementById('faBody');
+  const hasFbodyMsg = fbody && fbody.children && fbody.children.length > 0 && fbody.textContent.trim().length > 20;
+  const hasChartOrSummary = (isChart && isChart.children && isChart.children.length > 0) || (faBody && faBody.children && faBody.children.length > 0);
+  if (hasFbodyMsg || hasChartOrSummary) {
     isTabLoading.value = false;
   }
 }
 
 onMounted(() => {
-  // Check if fbody is already populated
+  // Check if fbody or charts are already populated
   checkFbodyReady();
 
   bootListener = () => {
@@ -29,8 +33,10 @@ onMounted(() => {
   switchListener = (e) => {
     const view = e.detail?.view || '';
     if (!view || view === 'financial') {
+      const isChart = document.getElementById('isChart');
       const fbody = document.getElementById('fbody');
-      if (!fbody || !fbody.children || fbody.children.length === 0) {
+      const ready = (isChart && isChart.children && isChart.children.length > 0) || (fbody && fbody.children && fbody.children.length > 0);
+      if (!ready) {
         isTabLoading.value = true;
       } else {
         isTabLoading.value = false;

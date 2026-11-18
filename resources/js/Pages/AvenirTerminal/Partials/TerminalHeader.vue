@@ -146,14 +146,16 @@ function handleCloseTvModal() {
 
     <header class="hero rounded-xl border border-[#24362C] bg-[#13201B] px-4 py-3 flex flex-wrap items-center justify-between gap-4" style="margin-bottom:4px">
       <div class="hero-left flex items-center gap-3.5 min-w-0 flex-1">
-        <div class="w-12 h-12 rounded-lg bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
-          <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-md" />
-          <div id="heroLogoFallback" class="w-full h-full rounded-md bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
-            {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
-          </div>
-        </div>
         <div class="min-w-0">
-          <h1 class="flex items-center gap-2 flex-wrap"><span id="heroTk">—</span> <span id="heroTkBadge"></span> <span class="name" id="heroName">—</span></h1>
+          <div class="flex items-center gap-3 flex-wrap">
+            <h1 class="flex items-center gap-2 flex-wrap"><span id="heroTk">—</span> <span id="heroTkBadge"></span> <span class="name" id="heroName">—</span></h1>
+            <div class="w-10 h-10 rounded-lg bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
+              <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-md" />
+              <div id="heroLogoFallback" class="w-full h-full rounded-md bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
+                {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
+              </div>
+            </div>
+          </div>
           <div class="price-row">
             <span class="price-now" id="heroPx">—</span>
             <span class="price-chg" id="heroChg">—</span>
