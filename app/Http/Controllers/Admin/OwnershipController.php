@@ -14,16 +14,67 @@ use App\Jobs\ProcessOwnershipCsvJob;
 
 class OwnershipController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $search = trim((string) $request->query('search', ''));
+        $type = trim((string) $request->query('type', 'all'));
+
+        $countsRaw = DB::table('ownership_snapshots')
+            ->select('snapshot_type', DB::raw('COUNT(*) as total'))
+            ->groupBy('snapshot_type')
+            ->pluck('total', 'snapshot_type')
+            ->toArray();
+
+        $count1Pct = (int) DB::table('ownership_snapshots')
+            ->where(function ($q) {
+                $q->where('snapshot_type', 'Bulanan (1%)')
+                  ->orWhere('files_summary', 'LIKE', '%1%:%')
+                  ->orWhere('files_summary', 'LIKE', '%satu-persen%');
+            })
+            ->count();
+
+        $snapshotCounts = [
+            'all' => array_sum($countsRaw),
+            'Harian (≥5%)' => (int) ($countsRaw['Harian (≥5%)'] ?? 0),
+            'Bulanan (1%)' => $count1Pct,
+            'Bulanan' => (int) ($countsRaw['Bulanan'] ?? 0),
+            'Laporan IDX (PDF)' => (int) ($countsRaw['Laporan IDX (PDF)'] ?? 0),
+            'Kombinasi' => (int) ($countsRaw['Kombinasi'] ?? 0),
+        ];
+
+        $query = DB::table('ownership_snapshots');
+        if ($type === 'Bulanan (1%)') {
+            $query->where(function ($q) {
+                $q->where('snapshot_type', 'Bulanan (1%)')
+                  ->orWhere('files_summary', 'LIKE', '%1%:%')
+                  ->orWhere('files_summary', 'LIKE', '%satu-persen%');
+            });
+        } elseif ($type !== '' && $type !== 'all') {
+            $query->where('snapshot_type', $type);
+        }
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('files_summary', 'LIKE', "%{$search}%")
+                  ->orWhere('period_date', 'LIKE', "%{$search}%");
+            });
+        }
+
+        $recentSnapshots = $query
+            ->orderBy('period_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->paginate(15)
+            ->withQueryString();
+
         $issuers = MasterStock::select('code', 'name')->orderBy('code')->get();
         $manualInputs = OwnershipManualInput::orderBy('updated_at', 'desc')->get();
 
         return Inertia::render('Admin/Ownership/Index', [
-            'recentSnapshots' => DB::table('ownership_snapshots')
-                                    ->orderBy('period_date', 'desc')
-                                    ->take(10)
-                                    ->get(),
+            'recentSnapshots' => $recentSnapshots,
+            'snapshotCounts' => $snapshotCounts,
+            'filters' => [
+                'search' => $search,
+                'type' => $type ?: 'all',
+            ],
             'issuers' => $issuers,
             'manualInputs' => $manualInputs,
         ]);
@@ -158,7 +209,17 @@ class OwnershipController extends Controller
             if ($hasMonthly1pct) $uploadedFileNames[] = '1%: ' . $request->file('file_monthly_1pct')->getClientOriginalName();
 
             $hasMonthly = $hasMonthlyType || $hasMonthlyClass || $hasMonthly1pct;
-            $snapshotType = ($hasDaily && $hasMonthly) ? 'Kombinasi' : ($hasMonthly ? 'Bulanan' : ($hasDaily ? 'Harian (≥5%)' : 'Laporan IDX (PDF)'));
+            if ($hasDaily && ($hasMonthly || $hasPdf)) {
+                $snapshotType = 'Kombinasi';
+            } elseif ($hasMonthly1pct && !$hasMonthlyType && !$hasMonthlyClass && !$hasDaily && !$hasPdf) {
+                $snapshotType = 'Bulanan (1%)';
+            } elseif ($hasMonthly) {
+                $snapshotType = 'Bulanan';
+            } elseif ($hasDaily) {
+                $snapshotType = 'Harian (≥5%)';
+            } else {
+                $snapshotType = 'Laporan IDX (PDF)';
+            }
             $filesSummary = implode(', ', $uploadedFileNames);
 
             $periodDate = $request->date_current ?: date('Y-m-d');
@@ -461,22 +522,25 @@ class OwnershipController extends Controller
             $date = $item['date'] ?? date('d-M-Y');
             $position = $item['position'] ?? 'Pengendali / Direksi';
 
-            // 1. Update or create audits entry
+            $isController = !empty($item['is_controller']);
+            $isCorporate = (bool) preg_match('/^(PT|CV|UD|Yayasan|Koperasi|Limited|Ltd|Corp|Inc)\b/i', $reporter);
+
+            // 1. Update or create audits entry (hanya timpa UBO/Controller jika pelapor berstatus Pengendali)
             if (!isset($coreData['audits'][$entityKey])) {
                 $coreData['audits'][$entityKey] = [
                     'ticker' => $ticker,
                     'issuer' => $ticker,
-                    'ubo' => $reporter,
+                    'ubo' => $isController ? $reporter : '',
                     'controller' => [
-                        'name' => $reporter,
-                        'pct' => $pctAfter ?? 50,
+                        'name' => $isController ? $reporter : '',
+                        'pct' => $isController ? ($pctAfter ?? 50) : null,
                         'type' => $position
                     ],
                     'pdfLink' => $pdfUrl,
-                    'pengendaliLangsung' => $reporter . ($pctAfter ? " ({$pctAfter}%)" : ''),
+                    'pengendaliLangsung' => $isController ? ($reporter . ($pctAfter ? " ({$pctAfter}%)" : '')) : '',
                     'statusEkstraksi' => 'Berhasil'
                 ];
-            } else {
+            } elseif ($isController) {
                 if ($pdfUrl) $coreData['audits'][$entityKey]['pdfLink'] = $pdfUrl;
                 if ($reporter) {
                     $coreData['audits'][$entityKey]['ubo'] = $reporter;
@@ -490,7 +554,7 @@ class OwnershipController extends Controller
 
             // 2. Add to changes feed
             $changeEntry = [
-                'from' => 'I:' . ($reporter ?: 'IDX-REPORTER'),
+                'from' => ($isCorporate ? 'C:' : 'I:') . ($reporter ?: 'IDX-REPORTER'),
                 'to' => $entityKey,
                 'investor' => $reporter ?: 'Pengendali / Direksi',
                 'ticker' => $ticker,
@@ -504,7 +568,7 @@ class OwnershipController extends Controller
                 'deltaShares' => $deltaShares,
                 'magnitude' => $deltaShares,
                 'localForeign' => 'L',
-                'classification' => 'Individual',
+                'classification' => $isCorporate ? 'Corporate' : 'Individual',
                 'isGovernment' => false,
                 'source' => 'Laporan IDX',
                 'pdfUrl' => $pdfUrl,
@@ -514,7 +578,24 @@ class OwnershipController extends Controller
                 'position' => $position
             ];
 
-            array_unshift($coreData['changes'], $changeEntry);
+            $changeKey = implode('|', [$date, $ticker, $reporter ?: 'Pengendali / Direksi', $action, (string) $sharesAfter]);
+            $alreadyInChanges = false;
+            foreach ($coreData['changes'] as $existing) {
+                $exKey = implode('|', [
+                    $existing['date'] ?? '',
+                    $existing['ticker'] ?? '',
+                    $existing['investor'] ?? '',
+                    $existing['direction'] ?? '',
+                    (string) ($existing['latestShares'] ?? ''),
+                ]);
+                if ($exKey === $changeKey) {
+                    $alreadyInChanges = true;
+                    break;
+                }
+            }
+            if (!$alreadyInChanges) {
+                array_unshift($coreData['changes'], $changeEntry);
+            }
 
             // 3. Inject into history insiderData if available
             if ($historyData && isset($historyData['insiderData']['snapshots']) && count($historyData['insiderData']['snapshots']) > 0) {
@@ -522,27 +603,58 @@ class OwnershipController extends Controller
                 if (!isset($firstSnap['issuers'][$ticker])) {
                     $firstSnap['issuers'][$ticker] = [];
                 }
-                $firstSnap['issuers'][$ticker][] = [
-                    'investor' => $reporter,
-                    'sharesNow' => $sharesAfter,
-                    'sharesPrev' => $item['shares_before'] ?? null,
-                    'change' => ($action === 'BUY' ? 1 : -1) * $deltaShares,
-                    'pctNow' => $pctAfter,
-                    'pctPrev' => $item['pct_before'] ?? null,
-                    'source' => 'Laporan IDX',
-                    'lf' => 'L',
-                    'type' => $position,
-                    'pdfUrl' => $pdfUrl
-                ];
+                $alreadyInHistory = false;
+                foreach ($firstSnap['issuers'][$ticker] as $exH) {
+                    if (($exH['investor'] ?? '') === $reporter && (string) ($exH['sharesNow'] ?? '') === (string) $sharesAfter && ($exH['pdfUrl'] ?? '') === $pdfUrl) {
+                        $alreadyInHistory = true;
+                        break;
+                    }
+                }
+                if (!$alreadyInHistory) {
+                    $firstSnap['issuers'][$ticker][] = [
+                        'investor' => $reporter,
+                        'sharesNow' => $sharesAfter,
+                        'sharesPrev' => $item['shares_before'] ?? null,
+                        'change' => ($action === 'BUY' ? 1 : -1) * $deltaShares,
+                        'pctNow' => $pctAfter,
+                        'pctPrev' => $item['pct_before'] ?? null,
+                        'source' => 'Laporan IDX',
+                        'lf' => 'L',
+                        'type' => $position,
+                        'pdfUrl' => $pdfUrl
+                    ];
+                }
             }
 
-            $ingestedCount++;
+            if (!$alreadyInChanges) {
+                $ingestedCount++;
+            }
         }
 
-        // Save updated JSON
-        file_put_contents($latestCoreFile, json_encode($coreData));
+        // Save updated JSON atomically (mengatasi kendala file lock / permission dari worker)
+        $writeAtomicJson = function (string $targetPath, string $jsonContent) {
+            $tmpPath = $targetPath . '.tmp_' . uniqid();
+            if (@file_put_contents($tmpPath, $jsonContent) === false) {
+                if (@file_put_contents($targetPath, $jsonContent) === false) {
+                    throw new \RuntimeException("Gagal menulis {$targetPath}. Periksa izin file.");
+                }
+                @chmod($targetPath, 0664);
+                return;
+            }
+            @chmod($tmpPath, 0664);
+            if (!@rename($tmpPath, $targetPath)) {
+                @unlink($tmpPath);
+                if (@file_put_contents($targetPath, $jsonContent) === false) {
+                    throw new \RuntimeException("Gagal menulis {$targetPath}. Periksa izin file.");
+                }
+                @chmod($targetPath, 0664);
+            }
+        };
+
+        $writeAtomicJson($latestCoreFile, json_encode($coreData));
+
         if ($historyFile && $historyData) {
-            file_put_contents($historyFile, json_encode($historyData));
+            $writeAtomicJson($historyFile, json_encode($historyData));
         }
 
         return $ingestedCount;

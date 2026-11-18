@@ -28,14 +28,155 @@ def extract_text_from_pdf(pdf_path):
 
     return ""
 
+def parse_id_number(val_str):
+    if not val_str:
+        return None
+    s = val_str.strip()
+    # Format Indonesia: 208.149.999 atau 4,34
+    if ',' in s and '.' in s:
+        s = s.replace('.', '').replace(',', '.')
+    elif ',' in s:
+        s = s.replace(',', '.')
+    else:
+        # Hanya titik (pemisah ribuan seperti 208.149.999)
+        parts = s.split('.')
+        if len(parts) > 1 and all(len(p) == 3 for p in parts[1:]):
+            s = s.replace('.', '')
+    try:
+        return float(s)
+    except Exception:
+        return None
+
+
+def parse_material_fact_pdf(text, pdf_path, web_url=None):
+    # Ambil bagian bahasa Indonesia terlebih dahulu agar tidak tercampur bagian English
+    id_section = text.split('Go To Indonesian Page')[0] if 'Go To Indonesian Page' in text else text
+
+    m_ticker = re.search(r'Kode Emiten\s+([A-Z0-9]{4,5})\b', id_section)
+    ticker = m_ticker.group(1).upper() if m_ticker else ''
+    if not ticker:
+        return None
+
+    m_comp = re.search(r'Nama Perusahaan\s+([^\n\r]+)', id_section)
+    company_name = re.sub(r'\s+', ' ', m_comp.group(1)).strip() if m_comp else ''
+
+    m_num = re.search(r'Nomor Surat\s+([^\n\r]+)', id_section)
+    letter_num = re.sub(r'\s+', ' ', m_num.group(1)).strip() if m_num else ''
+
+    # Ekstrak blok Uraian Informasi atau Fakta Material sampai sebelum "Dampak kejadian"
+    m_desc = re.search(
+        r'Uraian Informasi atau Fakta Material\s+(.*?)(?=\n\s*Dampak kejadian|\Z)',
+        id_section,
+        re.DOTALL | re.IGNORECASE
+    )
+    desc_raw = m_desc.group(1) if m_desc else id_section
+    desc = re.sub(r'\s+', ' ', desc_raw).strip()
+
+    # Pihak pelapor / pembeli / penjual
+    reporter_name = ''
+    m_rep = re.search(
+        r'\boleh\s+([A-Za-z0-9\.\,\-\&\s]{3,100}?)\s+(?:mencakup|telah|melakukan|sebagai|atas)\b',
+        desc
+    )
+    if m_rep:
+        reporter_name = m_rep.group(1).strip(' ,.')
+
+    # Aksi Buy / Sell
+    action = 'Buy'
+    if re.search(r'\b(penjualan|pengurangan|melepas|pelepasan)\b', desc, re.IGNORECASE):
+        action = 'Sell'
+    elif re.search(r'\b(pembelian|penambahan|mengakuisisi)\b', desc, re.IGNORECASE):
+        action = 'Buy'
+
+    # Tanggal transaksi -> fallback ke Tanggal Kejadian -> Tanggal dan Waktu
+    m_tx_date = re.search(r'tertanggal\s+(\d{1,2}\s+[A-Za-z]+\s+\d{4})', desc, re.IGNORECASE)
+    m_ev_date = re.search(r'Tanggal Kejadian\s+(\d{1,2}\s+[A-Za-z]+\s+\d{4})', id_section, re.IGNORECASE)
+    m_rep_dt = re.search(r'Tanggal dan Waktu\s+(\d{2}-\d{2}-\d{4})', id_section)
+    date_str = (
+        m_tx_date.group(1) if m_tx_date
+        else (m_ev_date.group(1) if m_ev_date else (m_rep_dt.group(1) if m_rep_dt else ''))
+    )
+
+    # Saham & persentase sebelum transaksi
+    m_bef = re.search(
+        r'(?:posisi semula|sebelumnya|sebelum transaksi)(?:\s+sebanyak)?\s+([\d\.]+)\s*(?:\([^)]*\))?\s*lembar saham.*?(?:setara dengan|sebesar)\s+([\d,]+)%',
+        desc,
+        re.IGNORECASE
+    )
+    shares_before = parse_id_number(m_bef.group(1)) if m_bef else None
+    pct_before = parse_id_number(m_bef.group(2)) if m_bef else None
+
+    # Perubahan / delta saham & persentase
+    m_del = re.search(
+        r'(?:penambahan|pengurangan)\s+kepemilikan\s+(?:sebesar|sebanyak)\s+([\d\.]+)\s*(?:\([^)]*\))?\s*lembar saham.*?(?:porsi|sebesar|dengan)\s+([\d,]+)%',
+        desc,
+        re.IGNORECASE
+    )
+    delta_shares_parsed = parse_id_number(m_del.group(1)) if m_del else None
+    delta_pct_parsed = parse_id_number(m_del.group(2)) if m_del else None
+
+    # Saham & persentase setelah transaksi
+    m_aft = re.search(
+        r'(?:kepemilikan akhir\s+menjadi|total kepemilikan\s+menjadi|menjadi)\s+([\d\.]+)\s*(?:\([^)]*\))?(?:\s*lembar saham)?.*?(?:porsi|sebesar|dengan)\s+([\d,]+)%',
+        desc,
+        re.IGNORECASE
+    )
+    shares_after = parse_id_number(m_aft.group(1)) if m_aft else None
+    pct_after = parse_id_number(m_aft.group(2)) if m_aft else None
+
+    delta_shares = None
+    if shares_after is not None and shares_before is not None:
+        delta_shares = abs(shares_after - shares_before)
+    elif delta_shares_parsed is not None:
+        delta_shares = abs(delta_shares_parsed)
+
+    delta_pct = None
+    if pct_after is not None and pct_before is not None:
+        delta_pct = round(pct_after - pct_before, 4)
+    elif delta_pct_parsed is not None:
+        delta_pct = round((-1 if action == 'Sell' else 1) * delta_pct_parsed, 4)
+
+    is_corp = bool(re.match(r'^(PT|CV|UD|Yayasan|Koperasi)\b', reporter_name, re.IGNORECASE))
+    position = 'Pemegang Saham (Korporasi)' if is_corp else 'Pemegang Saham'
+
+    return {
+        'status': 'success',
+        'format': 'fakta_material',
+        'file_name': os.path.basename(pdf_path),
+        'pdf_url': web_url or f"/storage/idx_pdfs/{os.path.basename(pdf_path)}",
+        'ticker': ticker,
+        'company_name': company_name,
+        'reporter_name': reporter_name,
+        'position': position,
+        'is_controller': False,
+        'action': action,
+        'date': date_str,
+        'letter_num': letter_num,
+        'delta_shares': delta_shares or 0,
+        'shares_before': shares_before,
+        'pct_before': pct_before,
+        'shares_after': shares_after,
+        'pct_after': pct_after,
+        'delta_pct': delta_pct,
+        'avg_price': 0,
+        'total_value': 0,
+        'tx_count': 1 if delta_shares else 0
+    }
+
+
 def parse_single_pdf(pdf_path, web_url=None):
     text = extract_text_from_pdf(pdf_path)
     if not text:
         return {'status': 'error', 'message': f'Cannot extract text from {pdf_path}'}
 
-    # 1. Ticker & Issuer Name
+    # 1. Ticker & Issuer Name (Format POJK 4/2024)
     m_ticker = re.search(r'(?:Nama Perusahaan Tbk|Issuer)\s*:\s*([A-Z0-9]{4,5})\s*[-–—]', text, re.IGNORECASE)
     ticker = m_ticker.group(1).upper() if m_ticker else ''
+
+    if not ticker and re.search(r'Kode Emiten\s+[A-Z0-9]{4,5}', text):
+        parsed_mf = parse_material_fact_pdf(text, pdf_path, web_url)
+        if parsed_mf:
+            return parsed_mf
     
     m_comp = re.search(r'(?:Nama Perusahaan Tbk|Issuer)\s*:\s*([^\n\r]+)', text, re.IGNORECASE)
     company_name = m_comp.group(1).strip() if m_comp else ''
