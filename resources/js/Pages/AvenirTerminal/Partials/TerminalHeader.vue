@@ -165,11 +165,11 @@ function handleCloseTvModal() {
             <span class="price-chg" id="heroChg">—</span>
           </div>
           <div class="hero-meta" id="heroMeta"></div>
-        </div>
-      </div>
-      <div class="hero-right">
-        <div class="hero-em-wrapper" v-once>
-          <select id="emSel" style="width:100%"></select>
+            <div class="hero-right">
+              <div class="hero-em-wrapper" v-once>
+              <select id="emSel" style="width:100%"></select>
+            </div>        
+          </div>
         </div>
       </div>
     </header>
