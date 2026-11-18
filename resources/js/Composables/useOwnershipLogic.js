@@ -125,8 +125,6 @@ export function setOwnershipData(DATA) {
     dataLoaded.value = true;
     
     nextTick(() => {
-        // Initialize Vanilla PRD Logic after DOM is ready
-        initVanillaLogic(DATA, DATA);
         window.onVanillaSelectedKey = (key) => {
             selectedKey.value = key;
         };
@@ -136,6 +134,11 @@ export function setOwnershipData(DATA) {
         window.onVanillaSwitchTab = (tab) => {
             activeTab.value = tab;
         };
+        // Initialize Vanilla PRD Logic after DOM is ready
+        initVanillaLogic(DATA, DATA);
+        if (selectedKey.value) {
+            setSelected(selectedKey.value);
+        }
     });
 
     // Sync Vue state changes back to vanilla

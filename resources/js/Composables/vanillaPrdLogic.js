@@ -677,7 +677,7 @@ function initControls(){
   const dSel = document.getElementById('depthSel'); if(dSel) dSel.onchange=e=>{depth=+e.target.value;renderAll()};
   const mSel = document.getElementById('minPctSel'); if(mSel) mSel.onchange=e=>{minPct=+e.target.value;renderAll()};
   const dirSel = document.getElementById('dirSel'); if(dirSel) dirSel.onchange=e=>{directionMode=e.target.value;renderAll()};
-  const rBtn = document.getElementById('resetBtn'); if(rBtn) rBtn.onclick=()=>setSelected(stats.defaultKey);
+  const rBtn = document.getElementById('resetBtn'); if(rBtn) rBtn.onclick=()=>setSelected(entities['E:BREN'] ? 'E:BREN' : stats.defaultKey);
   const fBtn = document.getElementById('fitBtn'); if(fBtn) fBtn.onclick=()=>renderNetwork(true);
   const eCsv = document.getElementById('exportCsv'); if(eCsv) eCsv.onclick=exportChanges;
   document.querySelectorAll('.tabbar button').forEach(btn=>btn.onclick=()=>switchTab(btn.dataset.tab));
@@ -686,8 +686,8 @@ function initControls(){
   switchMode('detail');
   const chips=['E:BREN','E:BRPT','E:BBCA','E:TPIA','E:ADRO','E:BBRI','E:TLKM','E:ASII'];
   const qChips = document.getElementById('quickChips');
-  if(qChips) {
-    qChips.innerHTML=chips.filter(k=>entities[k]).map(k=>`<span class="chip" data-key="${k}">${entities[k].ticker||shortLabel(entities[k].label,18)}</span>`).join('');
+  if(qChips && !qChips.children.length) {
+    qChips.innerHTML=chips.filter(k=>entities[k]).map(k=>`<span class="chip${k===window._vanillaSelectedKey?' on':''}" data-key="${k}">${entities[k].ticker||shortLabel(entities[k].label,18)}</span>`).join('');
     document.querySelectorAll('.chip[data-key]').forEach(c=>c.onclick=()=>setSelected(c.dataset.key));
   }
 }
