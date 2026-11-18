@@ -141,7 +141,7 @@ function handleCloseTvModal() {
 <template>
   <!-- ================= DESKTOP HEADER COMPONENT (md:block) ================= -->
   <div class="hidden md:block">
-    <span id="tlTicker" style="display:none">{{ currentTicker }}</span>
+    <span id="tlTicker" style="display:none">{{ currentTicker }}</span> 
     <span id="tlDemo" style="display:none"></span>
 
     <header class="hero" style="margin-bottom:16px">
