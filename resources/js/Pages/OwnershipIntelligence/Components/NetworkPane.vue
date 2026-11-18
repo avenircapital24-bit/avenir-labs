@@ -25,20 +25,6 @@
         </div>
       </div>
     </div>
-    <div class="netInsightRow">
-      <div class="cards" id="insightCards"></div>
-      <div class="cards" id="insightCards2"></div>
-    </div>
-    <div class="twoCols" style="padding:16px 18px 18px">
-      <div class="panel" style="box-shadow:none">
-        <div class="panelHead"><h3>Owners of selected issuer</h3><span class="muted small" id="ownersMeta"></span></div>
-        <div class="tableWrap"><table class="tbl" id="ownersTable"></table></div>
-      </div>
-      <div class="panel" style="box-shadow:none">
-        <div class="panelHead"><h3>Holdings by selected entity</h3><span class="muted small" id="holdingsMeta"></span></div>
-        <div class="tableWrap"><table class="tbl" id="holdingsTable"></table></div>
-      </div>
-    </div>
   </div>
 </template>
 
