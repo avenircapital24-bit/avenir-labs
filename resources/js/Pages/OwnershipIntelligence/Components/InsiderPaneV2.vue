@@ -28,6 +28,7 @@ const allFeedItems = computed(() => {
   const latestDate = data.stats?.latestDate || '—';
 
   const seenIdxKeys = new Set();
+  const seen5PctKeys = new Set();
 
   // 1. KSEI 5% daily snapshots (dan entri Laporan IDX historis jika ada di snapshot)
   const snaps = data.insiderData?.snapshots || historyOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.snapshots || [];
@@ -41,6 +42,10 @@ const allFeedItems = computed(() => {
           const dedupKey = `${tkr}|${r.investor || ''}|${tgl}|${r.change}`;
           if (seenIdxKeys.has(dedupKey)) return;
           seenIdxKeys.add(dedupKey);
+        } else {
+          const k5 = `${tkr}|${String(r.investor || '').toUpperCase()}|${tgl}|${r.change}`;
+          if (seen5PctKeys.has(k5)) return;
+          seen5PctKeys.add(k5);
         }
         out.push({
           sumber: isIdx ? 'idx' : '5%',
@@ -66,7 +71,7 @@ const allFeedItems = computed(() => {
     });
   });
 
-  // 2. KSEI 1% monthly changes & Laporan IDX (PDF) resmi yang diunggah
+  // 2. KSEI 5% changes terbaru & Laporan IDX (PDF) resmi yang diunggah
   (data.changes || []).forEach((c) => {
     if (!c.deltaShares) return;
     const isIdx = c.source === 'Laporan IDX' || Boolean(c.pdfUrl);
@@ -78,10 +83,14 @@ const allFeedItems = computed(() => {
       const dedupKey = `${c.ticker || ''}|${c.investor || ''}|${tgl}|${signedDelta}`;
       if (seenIdxKeys.has(dedupKey)) return;
       seenIdxKeys.add(dedupKey);
+    } else {
+      const k5 = `${c.ticker || ''}|${String(c.investor || '').toUpperCase()}|${tgl}|${signedDelta}`;
+      if (seen5PctKeys.has(k5)) return;
+      seen5PctKeys.add(k5);
     }
 
     out.push({
-      sumber: isIdx ? 'idx' : '1%',
+      sumber: isIdx ? 'idx' : '5%',
       tanggal: tgl,
       _u: parseDateSortable(tgl),
       ticker: c.ticker || '—',
@@ -194,7 +203,7 @@ function jumpToIssuer(ticker) {
     <!-- Filter Bar -->
     <div class="ovBar">
       <button
-        v-for="src in [['all', 'Semua'], ['idx', 'Laporan IDX'], ['5%', 'KSEI 5%'], ['1%', 'KSEI 1%']]"
+        v-for="src in [['all', 'Semua'], ['idx', 'Laporan IDX'], ['5%', 'KSEI 5%']]"
         :key="src[0]"
         type="button"
         class="ovPil"
