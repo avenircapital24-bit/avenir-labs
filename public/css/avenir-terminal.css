@@ -2638,7 +2638,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     grid-auto-flow: row dense;
     gap: 12px !important;
     background: var(--bg) !important;
-    align-items: start;
+    align-items: stretch;
     margin-left: var(--terminal-nav-w) !important;
     margin-right: 0 !important;
     max-width: none !important;
@@ -2670,7 +2670,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     background: transparent !important;
   }
 
-  /* Gaya Kartu di dalam Grid: fluid height, tidak kaku/terjepit 372px */
+  /* Gaya Kartu di dalam Grid: tinggi selaras per baris (stretch) & rapi */
   .card, .panel, .fl-card, .rsk-card {
     margin: 0 !important;
     background: var(--panel) !important;
@@ -2678,7 +2678,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     border-radius: 10px !important;
     box-shadow: none !important;
     padding: 14px 16px 16px !important;
-    height: auto !important;
+    height: 100% !important;
     max-height: none !important;
     overflow: visible !important;
     display: flex;
@@ -2969,7 +2969,7 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
     grid-template-columns: 1fr !important; /* Stack di tablet 860-1099px agar tabel tidak sempit */
     gap: 12px !important;
     background: transparent !important;
-    align-items: start;
+    align-items: stretch;
   }
 
   /* Paksa kartu tabel di dalam wrapper untuk mengabaikan aturan Full-Width */
