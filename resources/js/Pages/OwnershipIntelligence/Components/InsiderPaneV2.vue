@@ -8,6 +8,7 @@ import {
   fmtRupiahShort,
   truncateText,
   parseDateSortable,
+  normalizeInvestorName,
 } from '@/Composables/useOwnershipV2Helpers';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
 import PeriodPickerModal from '@/Components/PeriodPickerModal.vue';
@@ -176,6 +177,64 @@ function jumpToIssuer(ticker) {
   setSelected(`E:${ticker}`);
   emit('navigate-issuer', ticker);
 }
+
+const activeCardHistorySvg = computed(() => {
+  const card = activeCard.value;
+  if (!card) return null;
+  const data = rawOwnershipData.value;
+  const snaps = data?.insiderData?.snapshots || historyOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.snapshots || [];
+  const normInv = normalizeInvestorName(card.investor);
+  const pts = [];
+
+  snaps.forEach((s) => {
+    const tgl = s.dateNow || s.date || '';
+    const rows = (s.issuers || {})[card.ticker] || [];
+    const matched = rows.filter((r) => normalizeInvestorName(r.investor) === normInv);
+    if (matched.length) {
+      const pct = matched.reduce((acc, r) => acc + (Number(r.pctNow ?? r.pct) || 0), 0);
+      pts.push({
+        label: parseDateSortable(tgl).label,
+        urut: parseDateSortable(tgl).urut,
+        val: pct,
+      });
+    }
+  });
+
+  pts.sort((a, b) => a.urut - b.urut);
+  const tailPts = pts.slice(-14);
+  if (!tailPts.length) return null;
+
+  const W = 540, H = 160, left = 44, right = 18, top = 16, bottom = 28;
+  const pw = W - left - right;
+  const ph = H - top - bottom;
+  const ys = tailPts.map((p) => p.val);
+  let mn = Math.min(...ys);
+  let mx = Math.max(...ys);
+  if (mn === mx) {
+    mn = Math.max(0, mn - 0.5);
+    mx += 0.5;
+  } else {
+    const pad = (mx - mn) * 0.2;
+    mn = Math.max(0, mn - pad);
+    mx += pad;
+  }
+  const X = (i) => (tailPts.length === 1 ? left + pw / 2 : left + (i / (tailPts.length - 1)) * pw);
+  const Y = (v) => top + ph - ((v - mn) / (mx - mn || 1)) * ph;
+  const color = card.aksi === 'Buy' ? OI_COLORS.green : OI_COLORS.red;
+
+  const grid = [0, 1, 2, 3].map((g) => {
+    const val = mn + ((mx - mn) * g) / 3;
+    return { y: Y(val), label: `${val.toFixed(1)}%` };
+  });
+  const coords = tailPts.map((p, i) => ({
+    x: X(i),
+    y: Y(p.val),
+    label: p.label,
+    val: p.val,
+  }));
+  const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  return { W, H, left, right, color, grid, coords, linePath, count: pts.length };
+});
 </script>
 
 <template>
@@ -196,6 +255,11 @@ function jumpToIssuer(ticker) {
         <div class="k">Sell</div>
         <div class="v num" :style="{ color: OI_COLORS.red }">{{ fmtNum(summary.sell) }}</div>
         <div class="n">posisi berkurang</div>
+      </div>
+      <div class="ovKotak">
+        <div class="k">Taksiran nilai</div>
+        <div class="v num">{{ summary.totalVal ? fmtRupiahShort(summary.totalVal) : '—' }}</div>
+        <div class="n">berdasarkan harga posisi</div>
       </div>
       <div class="ovKotak">
         <div class="k">Aktivitas terakhir</div>
@@ -383,6 +447,50 @@ function jumpToIssuer(ticker) {
               </a>
             </div>
           </div>
+        </div>
+        <div v-if="activeCardHistorySvg" class="ovChart" style="margin-top: 12px;">
+          <div class="ovChartHead">
+            Posisi pemegang ini antarwaktu
+            <span>berkas {{ activeCard.sumber === 'idx' ? 'IDX' : activeCard.sumber }} · {{ activeCardHistorySvg.count }} posisi</span>
+          </div>
+          <svg :viewBox="`0 0 ${activeCardHistorySvg.W} ${activeCardHistorySvg.H}`" style="width: 100%; height: auto; display: block;">
+            <g v-for="(g, gi) in activeCardHistorySvg.grid" :key="gi">
+              <line
+                :x1="activeCardHistorySvg.left"
+                :x2="activeCardHistorySvg.W - activeCardHistorySvg.right"
+                :y1="g.y"
+                :y2="g.y"
+                stroke="rgba(255,255,255,0.07)"
+                stroke-dasharray="2 3"
+              />
+              <text
+                :x="activeCardHistorySvg.left - 6"
+                :y="g.y + 3"
+                text-anchor="end"
+                fill="#7d8f86"
+                font-size="9.5"
+                class="num"
+              >{{ g.label }}</text>
+            </g>
+            <path :d="activeCardHistorySvg.linePath" fill="none" :stroke="activeCardHistorySvg.color" stroke-width="2.2" />
+            <g v-for="(c, ci) in activeCardHistorySvg.coords" :key="ci">
+              <circle :cx="c.x" :cy="c.y" r="3.5" :fill="activeCardHistorySvg.color" stroke="#070E0B" stroke-width="1.5">
+                <title>{{ c.label }}: {{ fmtPct(c.val) }}</title>
+              </circle>
+              <text
+                v-if="ci === 0 || ci === activeCardHistorySvg.coords.length - 1 || ci % Math.max(1, Math.floor(activeCardHistorySvg.coords.length / 5)) === 0"
+                :x="c.x"
+                :y="activeCardHistorySvg.H - 8"
+                :text-anchor="ci === 0 ? 'start' : ci === activeCardHistorySvg.coords.length - 1 ? 'end' : 'middle'"
+                fill="#7d8f86"
+                font-size="9"
+                class="num"
+              >{{ c.label }}</text>
+            </g>
+          </svg>
+        </div>
+        <div v-if="activeCard.nilai" class="ovNote" style="margin-top: 8px;">
+          Taksiran nilai memakai harga penutupan (T-2 untuk KSEI) dan mengasumsikan seluruh perubahan terjadi di harga itu.
         </div>
         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px;">
           <a v-if="activeCard.pdfUrl" :href="activeCard.pdfUrl" target="_blank" rel="noopener noreferrer" class="btn" style="background: rgba(53, 214, 143, 0.15); color: #35D68F; border: 1px solid rgba(53, 214, 143, 0.4);">

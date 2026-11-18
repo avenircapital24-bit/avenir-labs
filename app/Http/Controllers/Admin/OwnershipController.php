@@ -433,7 +433,7 @@ class OwnershipController extends Controller
         return response()->file($filePath, [
             'Content-Type' => 'application/json; charset=utf-8',
             'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'public, max-age=3600, stale-while-revalidate=86400',
+            'Cache-Control' => 'no-cache, must-revalidate',
         ]);
     }
 
@@ -466,7 +466,7 @@ class OwnershipController extends Controller
         return response()->file($filePath, [
             'Content-Type' => 'application/json; charset=utf-8',
             'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'public, max-age=3600, stale-while-revalidate=86400',
+            'Cache-Control' => 'no-cache, must-revalidate',
         ]);
     }
 
