@@ -2776,7 +2776,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   }
   /* Tv card berukuran lebih besar */
   .tvcard {
-    min-height: 800px !important;
+    min-height: 520px !important;
   }
 }
 
