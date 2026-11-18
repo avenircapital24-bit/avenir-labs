@@ -237,3 +237,4 @@ class ImportOwnershipConglomerates extends Command
         $this->info('Synced ' . count($newGroups) . ' groups to ' . basename($targetPath));
     }
 }
+

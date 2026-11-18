@@ -252,3 +252,4 @@ class EnrichOwnershipInsiderValues extends Command
         return null;
     }
 }
+

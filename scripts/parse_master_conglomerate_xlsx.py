@@ -221,3 +221,4 @@ if __name__ == '__main__':
         print(json.dumps({'status': 'error', 'message': 'Missing xlsx path'}))
         sys.exit(1)
     print(json.dumps(parse_excel(sys.argv[1])))
+

@@ -71,3 +71,4 @@ return new class extends Migration
         Schema::dropIfExists('ownership_conglomerate_groups');
     }
 };
+
