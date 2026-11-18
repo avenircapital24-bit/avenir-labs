@@ -1172,7 +1172,7 @@ body.fx-lock{overflow:hidden}
 .ch-mi.on i{color:var(--amber)}
 
 /* toolbar gambar */
-#chWrap{position:relative;height:520px;margin-top:6px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#111318}
+#chWrap{position:relative;height:800px;margin-top:6px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#111318}
 .ch-tools{display:none;position:absolute;top:50%;transform:translateY(-50%);left:6px;z-index:30;flex-direction:column;gap:2px;
   background:rgba(17,19,24,.92);border:1px solid var(--border);border-radius:7px;padding:4px;max-height:82%;overflow-y:auto}
 .ch-tools.open{display:flex}
@@ -1240,7 +1240,8 @@ body.fx-lock{overflow:hidden}
 .ch-grp button.on.ma50{background:#4d9fff;border-color:#4d9fff}
 .ch-grp button.on.ma200{background:#b794f6;border-color:#b794f6}
 
-.hero-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.hero-right{
+  display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:5px 0 0 0;}
 
 /* ===== SELECT2 THEME UNTUK TERMINAL ===== */
 .select2-container--default .select2-selection--single {
@@ -1448,6 +1449,7 @@ body.fx-lock{overflow:hidden}
     width: 100%;
     align-items: stretch;
     gap: 8px;
+    padding:2px 0 0 0;
   }
   .hero-em-wrapper {
     width: 100% !important;
@@ -1479,7 +1481,7 @@ body.fx-lock{overflow:hidden}
   }
   #chWrap {
     order: 2;
-    height: 380px;
+    height: 800px;
     margin-top: 0;
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -2673,6 +2675,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     display: flex;
     flex-direction: column;
   }
+
   .card > .chd, .card > .panel-title {
     position: sticky;
     top: 0;
@@ -2772,7 +2775,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   }
   /* Tv card berukuran lebih besar */
   .tvcard {
-    min-height: 620px !important;
+    min-height: 800px !important;
   }
 }
 

@@ -3213,7 +3213,7 @@ function chApply(){
   }
   document.querySelectorAll('#chInterval button').forEach(b=>b.classList.toggle('on',b.dataset.tf===CH.tf));
   document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===CH.range));
-  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'area');
+  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'candle');
   document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===curType));
 }
 
@@ -10419,7 +10419,7 @@ function AvChart(canvas, opts) {
   const S = {
     data: null, i0: 0, i1: 0,
     yMin: null, yMax: null, yManual: false,
-    type: 'area', logY: false,
+    type: 'candle', logY: false,
     inds: [], seq: 1, cacheKey: null, cache: {},
     cross: null, drag: null, dpr: 1,
     legendOpen: true, hits: [],
@@ -10433,7 +10433,7 @@ function AvChart(canvas, opts) {
     get axis() { return getTerminalChartTheme().axis; },
     get text() { return getTerminalChartTheme().muted; },
     get textHi() { return getTerminalChartTheme().text; },
-    up:'#22c98d', dn:'#ff5c72', upFill:'rgba(34,201,141,.85)', dnFill:'rgba(255,92,114,.85)',
+    up:'#22c98d', dn:'#ff5c72', upFill:'rgba(34,201,141,.100)', dnFill:'rgba(255,92,114,.100)',
     volUp:'rgba(34,201,141,.72)', volDn:'rgba(255,92,114,.72)',
     get cross() { return getTerminalChartTheme().cross; },
     get tag() { return getTerminalChartTheme().tag; },
