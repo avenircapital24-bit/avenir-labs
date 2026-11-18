@@ -105,8 +105,8 @@ body, button, input, select, textarea, .av-app, .av-app *, table, th, td, div, s
 .tk.up .tk-c,.tk.up .tk-v{color:var(--green)}
 .tk.dn .tk-c,.tk.dn .tk-v{color:var(--red)}
 
-header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:20px;
-  padding:18px 0 22px;border-bottom:1px solid var(--border);margin-bottom:0}
+header.hero{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:20px;
+  padding:16px 20px;background:var(--panel);border:1px solid var(--border);border-radius:10px;margin-bottom:0}
 .hero-left h1{font-family:var(--mono);font-weight:600;font-size:40px;letter-spacing:0;
   display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 .hero-left h1 .name{font-family:var(--sans);font-weight:400;font-size:15px;color:var(--text-dim)}
