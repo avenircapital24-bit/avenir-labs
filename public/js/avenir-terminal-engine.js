@@ -3823,32 +3823,32 @@ function heroFor(code){
   }
   const hasNotasiKhusus = notations.length > 0;
 
-  // Window global function to open Notasi Khusus Modal
-  window.openNotasiModal = function() {
-    const modal = document.getElementById('notasiModalOverlay');
-    if (!modal) return;
-    const tkEl = document.getElementById('notasiModalTicker');
-    const nmEl = document.getElementById('notasiModalName');
-    const listEl = document.getElementById('notasiModalList');
-    if (tkEl) tkEl.textContent = code;
-    if (nmEl) nmEl.textContent = nameStr;
+  // // Window global function to open Notasi Khusus Modal
+  // window.openNotasiModal = function() {
+  //   const modal = document.getElementById('notasiModalOverlay');
+  //   if (!modal) return;
+  //   const tkEl = document.getElementById('notasiModalTicker');
+  //   const nmEl = document.getElementById('notasiModalName');
+  //   const listEl = document.getElementById('notasiModalList');
+  //   if (tkEl) tkEl.textContent = code;
+  //   if (nmEl) nmEl.textContent = nameStr;
 
-    if (listEl) {
-      listEl.innerHTML = notations.map(item => `
-        <div class="flex items-start gap-3 p-3 bg-gray-900/80 border border-amber-500/30 rounded-xl">
-          <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center justify-center font-mono font-bold text-xs shrink-0 mt-0.5">
-            ${item.code}
-          </div>
-          <div>
-            <div class="text-xs font-bold text-white mb-0.5">${item.title}</div>
-            <div class="text-[11px] text-gray-400 leading-relaxed">${item.desc}</div>
-          </div>
-        </div>
-      `).join('');
-    }
+  //   if (listEl) {
+  //     listEl.innerHTML = notations.map(item => `
+  //       <div class="flex items-start gap-3 p-3 bg-gray-900/80 border border-amber-500/30 rounded-xl">
+  //         <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center justify-center font-mono font-bold text-xs shrink-0 mt-0.5">
+  //           ${item.code}
+  //         </div>
+  //         <div>
+  //           <div class="text-xs font-bold text-white mb-0.5">${item.title}</div>
+  //           <div class="text-[11px] text-gray-400 leading-relaxed">${item.desc}</div>
+  //         </div>
+  //       </div>
+  //     `).join('');
+  //   }
 
-    modal.style.display = 'flex';
-  };
+  //   modal.style.display = 'flex';
+  // };
 
   // Build Warning Icon [!] & Suspended badge
   let tkBadgeHtml = '';
