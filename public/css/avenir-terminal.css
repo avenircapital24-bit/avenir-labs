@@ -2555,11 +2555,17 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   --terminal-nav-gap: 24px;
 }
 
+@media (min-width: 860px) and (max-width: 1199px) {
+  :root {
+    --terminal-nav-w: 162px;
+  }
+}
+
 /* ==========================================
-   1. DESKTOP VIEW (≥860px)
+   1. DESKTOP & TABLET LANDSCAPE VIEW (≥860px)
    ========================================== */
 @media (min-width: 860px) {
-  /* --- A. SIDEBAR KIRI --- */
+  /* --- A. SIDEBAR KIRI (Stockbit-inspired sleek rail) --- */
   .tabnav-wrapper {
     display: contents !important;
   }
@@ -2574,9 +2580,9 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     width: var(--terminal-nav-w) !important;
     display: flex !important;
     flex-direction: column !important;
-    gap: 2px !important;
-    margin: 1px !important;
-    padding: 12px 0px 12px 8px !important;
+    gap: 4px !important;
+    margin: 0 !important;
+    padding: 14px 10px !important;
     background: var(--bg) !important;
     border: none !important;
     border-right: 1px solid var(--border) !important;
@@ -2590,28 +2596,30 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     width: 100% !important;
     text-align: left !important;
     margin: 0 !important;
-    padding: 10px 12px !important;
-    border-radius: 0px !important;
+    padding: 9px 12px !important;
+    border-radius: 8px !important;
     font-family: var(--sans) !important;
     font-size: 12.5px !important;
-    letter-spacing: .03em !important;
+    letter-spacing: .02em !important;
     text-transform: none !important;
     font-weight: 600 !important;
     white-space: nowrap !important;
     flex: 0 0 auto !important;
     background: transparent !important;
     color: var(--text-dim) !important;
+    transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease !important;
   }
   .tabnav .fk::after {
     display: none !important;
   }
   .tabnav .fk:hover {
     color: var(--text) !important;
+    background: rgba(53, 214, 143, 0.06) !important;
   }
   .tabnav .fk.on {
-    color: var(--text) !important;
+    color: var(--green) !important;
     font-weight: 700 !important;
-    background: var(--panel-alt) !important;
+    background: var(--green-soft) !important;
     box-shadow: inset 3px 0 0 var(--green) !important;
   }
   .tabnav .fk .tag {
@@ -2623,26 +2631,27 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     color: var(--amber) !important;
   }
 
-  /* --- B. SHELL GRID --- */
+  /* --- B. SHELL GRID (Fluid, breathable Stockbit-like workspace) --- */
   .shell, .av-app.shell {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: row dense;
-    gap: 1px !important;
-    background: var(--border) !important;
-    align-items: stretch;
+    gap: 12px !important;
+    background: var(--bg) !important;
+    align-items: start;
     margin-left: var(--terminal-nav-w) !important;
     margin-right: 0 !important;
     max-width: none !important;
-    padding: 0 0 0px !important;
+    padding: 12px 16px 36px !important;
     position: relative;
   }
 
   /* Wrapper Header (AADI, dll) agar membentang penuh */
   .terminal-header-wrapper {
     grid-column: 1 / -1 !important;
-    background: var(--bg) !important;
-    padding: 12px 16px 0 !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin-bottom: 2px !important;
   }
 
   /* Tembus wrapper Tab agar kartu jadi item grid */
@@ -2657,86 +2666,97 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   /* Judul Seksi agar membentang penuh */
   .view.on > .chd {
     grid-column: 1 / -1 !important;
-    padding: 20px 12px 4px !important;
+    padding: 14px 4px 4px !important;
     background: transparent !important;
   }
 
-  /* Gaya Kartu di dalam Grid */
+  /* Gaya Kartu di dalam Grid: fluid height, tidak kaku/terjepit 372px */
   .card, .panel, .fl-card, .rsk-card {
     margin: 0 !important;
-    border: none !important;
-    border-radius: 0 !important;
+    background: var(--panel) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 10px !important;
     box-shadow: none !important;
-    padding: 10px 12px 12px !important;
-    max-height: clamp(240px, 42dvh, 372px);
-    overflow: auto;
+    padding: 14px 16px 16px !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
     display: flex;
     flex-direction: column;
+    min-width: 0 !important;
+    transition: border-color 0.18s ease !important;
+  }
+  .card:hover, .panel:hover, .fl-card:hover, .rsk-card:hover {
+    border-color: rgba(53, 214, 143, 0.28) !important;
   }
   .card > .chd, .card > .panel-title {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    background: var(--bg) !important;
-    margin-bottom: 8px;
+    position: static !important;
+    background: transparent !important;
+    padding-bottom: 10px !important;
+    margin-bottom: 12px !important;
+    border-bottom: 1px solid var(--border-soft) !important;
   }
 
   /* Kartu yang wajib Full-Width */
   .tvcard, #chWrap, #smiCard, #sankeyCard, #fullRow, #paWarn, #algWarn, #qlWarn, #pfWarn,
   .card:has(#sankeyChartContainer),
-  .rsk-badges,.srcline {
+  .rsk-badges, .srcline {
     grid-column: 1 / -1 !important;
   }
   #fullRow {
-    margin: 0px 0px 0px !important;
+    margin: 0 !important;
   }
   .chd #fullRow {
-    margin: 12px 0px 8px !important;
+    margin: 12px 0 8px !important;
   }
 
-  /* Technical & Risk  */
-  /* 1. Paksa .srcline dan #badgeStrip mengambil 1 baris penuh */
+  /* Technical & Risk */
   .srcline,
   #badgeStrip, #trxBadges, #qlBadges, #flowBadges, #pfStrip {
     grid-column: 1 / -1 !important;
     width: 100% !important;
   }
 
-  /* 2. Ubah layout badge menjadi 8 kolom sejajar */
+  /* Badge Strip: 4 kolom di tablet/small laptop (860-1199px), 8 kolom di desktop (>=1200px) */
   #badgeStrip, #trxBadges, #qlBadges, #flowBadges {
     display: grid !important;
-    grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 1px !important;
     background: var(--border) !important;
     border: 1px solid var(--border) !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
   #pfStrip {
     display: grid !important;
-    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 1px !important;
     background: var(--border) !important;
     border: 1px solid var(--border) !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
     margin: 0 !important;
     padding: 0 !important;
-  }pfStrip
+  }
 
-  /* 3. Reset kotak pembungkus badge agar menyatu */
+  /* Kotak pembungkus badge */
   #badgeStrip > div, #trxBadges > div, #qlBadges > div, #flowBadges > div, #pfStrip > div {
     background: var(--panel) !important;
     border: none !important;
     border-radius: 0 !important;
-    padding: 12px 16px !important;
+    padding: 12px 14px !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: center !important;
+    min-width: 0 !important;
   }
 
-  /* 4. Sesuaikan ukuran teks label (CAGR, VOL ANN, dll) */
+  /* Label badge */
   #badgeStrip .k, #trxBadges .k, #qlBadges .k, #flowBadges .k, #pfStrip .k,
-  #badgeStrip .k, #trxBadges .lbl, #qlBadges .lbl, #flowBadges .lbl, #pfStrip .lbl {
+  #badgeStrip .lbl, #trxBadges .lbl, #qlBadges .lbl, #flowBadges .lbl, #pfStrip .lbl {
     font-size: 9.5px !important;
     letter-spacing: .06em !important;
     color: var(--text-dimmer) !important;
@@ -2745,10 +2765,10 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     font-weight: 600 !important;
   }
 
-  /* 5. Sesuaikan ukuran angka (9.5%, 45.6%, dll) */
-  #badgeStrip .v, 
-  #badgeStrip .val, 
-  #trxBadges .v, 
+  /* Angka badge */
+  #badgeStrip .v,
+  #badgeStrip .val,
+  #trxBadges .v,
   #trxBadges .val,
   #qlBadges .v,
   #qlBadges .val,
@@ -2761,45 +2781,88 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     color: var(--text) !important;
     font-family: var(--mono) !important;
   }
+
   /* Tv card berukuran lebih besar */
   .tvcard {
     min-height: 620px !important;
   }
 }
 
-/* Breakpoint Layar Besar */
-@media (min-width: 1380px) {
+/* Breakpoint Layar Lebar (Ultrawide) */
+@media (min-width: 1680px) {
   .shell, .av-app.shell { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@media (min-width: 1800px) {
+@media (min-width: 2200px) {
   .shell, .av-app.shell { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (min-width: 2400px) {
-  .shell, .av-app.shell { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 /* ==========================================
-   2. MOBILE VIEW (≤859px)
+   2. MOBILE & TABLET PORTRAIT VIEW (≤859px)
    ========================================== */
 @media (max-width: 859px) {
   .shell, .av-app.shell {
-    display: block !important;
-    grid-template-columns: none !important;
-    gap: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
     background: transparent !important;
     margin-left: 0 !important;
+    padding: 8px 10px 32px !important;
+    overflow-x: clip !important;
   }
   .page, .view.on {
-    display: block !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
   }
-  .panel, .fl-card, .rsk-card {
-    margin: 0 0 12px !important;
+  .tabnav-wrapper {
+    position: sticky !important;
+    top: 56px !important;
+    z-index: 60 !important;
+    background: rgba(14, 23, 20, 0.92) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    border-top: 1px solid var(--border-soft) !important;
+    border-bottom: 1px solid var(--border) !important;
+    margin: 0 -10px 4px !important;
+    padding: 4px 28px !important;
+  }
+  .tabnav {
+    padding: 2px 4px 6px !important;
+    gap: 4px !important;
+  }
+  .tabnav .fk {
+    padding: 7px 12px !important;
+    font-size: 11.5px !important;
+    border-radius: 7px !important;
+  }
+  .tabnav .fk.on {
+    background: var(--green-soft) !important;
+    color: var(--green) !important;
+  }
+  .tabnav .fk.on::after {
+    bottom: -5px !important;
+  }
+  .card, .panel, .fl-card, .rsk-card {
+    margin: 0 !important;
+    background: var(--panel) !important;
     border: 1px solid var(--border) !important;
-    border-radius: 13px !important;
-    padding: 18px 20px 16px !important;
+    border-radius: 10px !important;
+    padding: 14px !important;
     max-height: none !important;
     overflow: visible !important;
-    display: block;
+    display: flex !important;
+    flex-direction: column !important;
+    min-width: 0 !important;
+  }
+  .card > .chd, .card > .panel-title {
+    padding-bottom: 8px !important;
+    margin-bottom: 10px !important;
+    border-bottom: 1px solid var(--border-soft) !important;
+  }
+  #badgeStrip, #trxBadges, #qlBadges, #flowBadges, #pfStrip {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
   }
 }
 
@@ -2906,10 +2969,10 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
   .grid-cols-1-2 {
     grid-column: 1 / -1 !important; /* Memenuhi lebar shell */
     display: grid !important;
-    grid-template-columns: 1fr 2fr !important; /* Kolom kiri 1 bagian, kanan 2 bagian */
-    gap: 1px !important;
-    background: var(--border) !important;
-    align-items: stretch;
+    grid-template-columns: 1fr !important; /* Stack di tablet 860-1099px agar tabel tidak sempit */
+    gap: 12px !important;
+    background: transparent !important;
+    align-items: start;
   }
 
   /* Paksa kartu tabel di dalam wrapper untuk mengabaikan aturan Full-Width */
@@ -2918,6 +2981,21 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
   .grid-cols-1-2 > .rsk-card {
     grid-column: auto !important; /* Batalkan paksaan 1 / -1 */
     width: 100% !important;
+  }
+}
+
+@media (min-width: 1100px) {
+  .grid-cols-1-2 {
+    grid-template-columns: 1fr 2fr !important; /* Kolom kiri 1 bagian, kanan 2 bagian di desktop */
+  }
+}
+
+@media (min-width: 1200px) {
+  #badgeStrip, #trxBadges, #qlBadges, #flowBadges {
+    grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+  }
+  #pfStrip {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
   }
 }
 
@@ -3038,14 +3116,12 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
 }
 
 /* ==========================================
-   KHUSUS CARD VALUASI (Hanya ini yang ada scroll)
+   KHUSUS CARD VALUASI (Responsif tanpa batas tinggi kaku)
    ========================================== */
 @media (min-width: 860px) {
-  /* Target card yang memiliki #vlChartContainer di dalamnya */
   .card:has(#vlChartContainer) {
-    max-height: 500 px !important; /* Batas tinggi card (bisa diubah) */
-    overflow-y: auto !important;  /* Paksa munculkan scrollbar vertikal */
-    overflow-x: hidden !important; /* Sembunyikan scroll horizontal yang tidak perlu */
+    max-height: none !important;
+    overflow: visible !important;
   }
 }
 

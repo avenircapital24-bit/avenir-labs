@@ -144,15 +144,15 @@ function handleCloseTvModal() {
     <span id="tlTicker" style="display:none">{{ currentTicker }}</span>
     <span id="tlDemo" style="display:none"></span>
 
-    <header class="hero" style="margin-bottom:16px">
-      <div class="hero-left flex items-center gap-3.5">
-        <div class="w-12 h-12 rounded-none bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
-          <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-none" />
-          <div id="heroLogoFallback" class="w-full h-full rounded-none bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
+    <header class="hero rounded-xl border border-[#24362C] bg-[#13201B] px-4 py-3 flex flex-wrap items-center justify-between gap-4" style="margin-bottom:4px">
+      <div class="hero-left flex items-center gap-3.5 min-w-0 flex-1">
+        <div class="w-12 h-12 rounded-lg bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
+          <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-md" />
+          <div id="heroLogoFallback" class="w-full h-full rounded-md bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
             {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
           </div>
         </div>
-        <div>
+        <div class="min-w-0">
           <h1 class="flex items-center gap-2 flex-wrap"><span id="heroTk">—</span> <span id="heroTkBadge"></span> <span class="name" id="heroName">—</span></h1>
           <div class="price-row">
             <span class="price-now" id="heroPx">—</span>
@@ -161,7 +161,7 @@ function handleCloseTvModal() {
           <div class="hero-meta" id="heroMeta"></div>
         </div>
       </div>
-      <div class="hero-right">
+      <div class="hero-right shrink-0">
         <div class="hero-em-wrapper" v-once>
           <select id="emSel" style="width:100%"></select>
         </div>
@@ -186,9 +186,9 @@ function handleCloseTvModal() {
         <p class="text-[11px] text-gray-400 mt-0.5 leading-tight" id="mHeroName">—</p>
       </div>
 
-      <div class="w-9 h-9 rounded-none bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="mHeroLogoWrap">
-        <img id="mHeroLogo" src="" alt="" class="w-full h-full object-contain rounded-none" />
-        <div id="mHeroLogoFallback" class="w-full h-full rounded-none bg-emerald-900/80 text-emerald-300 font-bold text-[10px] items-center justify-center font-mono uppercase hidden">
+      <div class="w-9 h-9 rounded-lg bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="mHeroLogoWrap">
+        <img id="mHeroLogo" src="" alt="" class="w-full h-full object-contain rounded-md" />
+        <div id="mHeroLogoFallback" class="w-full h-full rounded-md bg-emerald-900/80 text-emerald-300 font-bold text-[10px] items-center justify-center font-mono uppercase hidden">
           {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
         </div>
       </div>
