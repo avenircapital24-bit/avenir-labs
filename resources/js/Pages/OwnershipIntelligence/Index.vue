@@ -304,42 +304,44 @@ onUnmounted(() => {
 
         <div class="ovModalSec">
           <h4>Ringkasan Dokumen</h4>
-          <table class="tbl">
-            <thead>
-              <tr>
-                <th>Sumber Data</th>
-                <th>Cakupan</th>
-                <th>Peran di Terminal</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><b>KSEI 1%</b></td>
-                <td>Snapshot bulanan investor ≥ 1%</td>
-                <td>Baseline Perubahan 1% &amp; Pemegang Saham ({{ sumberSummary.prevDate }} → {{ sumberSummary.latestDate }})</td>
-              </tr>
-              <tr>
-                <td><b>KSEI 5%</b></td>
-                <td>Posisi harian ≥ 5% / rekening efek</td>
-                <td>Baseline Perubahan 5% &amp; Insider Activity</td>
-              </tr>
-              <tr>
-                <td><b>Investor Type &amp; Class</b></td>
-                <td>Tipe &amp; klasifikasi investor</td>
-                <td>Rotasi kelas investor pada Perubahan 1% &amp; tab Institusi</td>
-              </tr>
-              <tr>
-                <td><b>Kepemilikan IDX</b></td>
-                <td>Keterbukaan transaksi terlapor (PDF)</td>
-                <td>Dibedakan eksplisit dari perubahan saldo KSEI</td>
-              </tr>
-              <tr>
-                <td><b>Master Groups</b></td>
-                <td>Master Konglomerasi Avenir</td>
-                <td>Afiliasi grup, emiten jangkar, dan tingkat bukti (Tier A–E)</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="tableWrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Sumber Data</th>
+                  <th>Cakupan</th>
+                  <th>Peran di Terminal</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>KSEI 1%</b></td>
+                  <td>Snapshot bulanan investor ≥ 1%</td>
+                  <td>Baseline Perubahan 1% &amp; Pemegang Saham ({{ sumberSummary.prevDate }} → {{ sumberSummary.latestDate }})</td>
+                </tr>
+                <tr>
+                  <td><b>KSEI 5%</b></td>
+                  <td>Posisi harian ≥ 5% / rekening efek</td>
+                  <td>Baseline Perubahan 5% &amp; Insider Activity</td>
+                </tr>
+                <tr>
+                  <td><b>Investor Type &amp; Class</b></td>
+                  <td>Tipe &amp; klasifikasi investor</td>
+                  <td>Rotasi kelas investor pada Perubahan 1% &amp; tab Institusi</td>
+                </tr>
+                <tr>
+                  <td><b>Kepemilikan IDX</b></td>
+                  <td>Keterbukaan transaksi terlapor (PDF)</td>
+                  <td>Dibedakan eksplisit dari perubahan saldo KSEI</td>
+                </tr>
+                <tr>
+                  <td><b>Master Groups</b></td>
+                  <td>Master Konglomerasi Avenir</td>
+                  <td>Afiliasi grup, emiten jangkar, dan tingkat bukti (Tier A–E)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="ovModalSec">

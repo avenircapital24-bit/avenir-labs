@@ -1074,6 +1074,8 @@
   width: 860px;
   max-width: 100%;
   margin: auto;
+  overflow-x: hidden;
+  border-radius: 6px;
 }
 
 .oi-root .ovModalHead {
@@ -1093,9 +1095,14 @@
 .oi-root .ovModalTitle b { color: var(--ink); font-size: 15px; }
 .oi-root .ovModalX { background: none; border: none; color: var(--faint); font-size: 16px; cursor: pointer; padding: 4px 7px; font-family: var(--sans); }
 .oi-root .ovModalX:hover { color: var(--ink); }
-.oi-root .ovModalBody { padding: 14px 16px 18px; }
-.oi-root .ovModalGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: 14px; }
-.oi-root .ovRinci { background: var(--card); padding: 8px 12px 9px; }
+.oi-root .ovModalBody { padding: 14px 16px 18px; min-width: 0; overflow-x: hidden; }
+.oi-root .ovModalGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); margin-bottom: 14px; }
+.oi-root .ovModalBox { background: var(--card); padding: 9px 12px 10px; min-width: 0; }
+.oi-root .ovModalBox .k { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); font-weight: 700; }
+.oi-root .ovModalBox .v { font-size: 16px; color: var(--ink); margin-top: 3px; font-weight: 700; line-height: 1.2; }
+.oi-root .ovModalSec { margin-top: 14px; min-width: 0; }
+.oi-root .ovModalSec h4 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); font-weight: 700; margin: 0 0 8px; }
+.oi-root .ovRinci { background: var(--card); padding: 8px 12px 9px; min-width: 0; }
 .oi-root .ovRinci .k { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); font-weight: 700; }
 .oi-root .ovRinci .v { font-size: 12.5px; color: var(--ink); margin-top: 3px; font-weight: 600; line-height: 1.4; word-break: break-word; }
 
@@ -1206,7 +1213,25 @@
     font-size: 9.5px;
   }
   .oi-root .ovModalBg {
-    padding: 16px 10px;
+    padding: 12px 8px;
+  }
+  .oi-root .ovModalHead {
+    padding: 10px 12px;
+  }
+  .oi-root .ovModalBody {
+    padding: 12px;
+  }
+  .oi-root .ovModalGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .oi-root .ovModalGrid > *:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .oi-root .tableWrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }
 
