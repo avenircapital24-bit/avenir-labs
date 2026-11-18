@@ -3851,13 +3851,13 @@ function heroFor(code){
   // };
 
   // Build Warning Icon [!] & Suspended badge
-  let tkBadgeHtml = '';
-  if (isSuspended) {
-    tkBadgeHtml += `<span class="px-2 py-0.5 text-xs font-bold text-red-400 bg-red-500/10 border border-red-500/30 rounded font-mono shrink-0">Suspended</span>`;
-  }
-  if (hasNotasiKhusus) {
-    tkBadgeHtml += `<button onclick="window.openNotasiModal()" class="w-5 h-5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-extrabold font-mono text-[11px] inline-flex items-center justify-center cursor-pointer transition-all shrink-0" title="Klik untuk melihat Notasi Khusus Stockbit">!</button>`;
-  }
+  // let tkBadgeHtml = '';
+  // if (isSuspended) {
+  //   tkBadgeHtml += `<span class="px-2 py-0.5 text-xs font-bold text-red-400 bg-red-500/10 border border-red-500/30 rounded font-mono shrink-0">Suspended</span>`;
+  // }
+  // if (hasNotasiKhusus) {
+  //   tkBadgeHtml += `<button onclick="window.openNotasiModal()" class="w-5 h-5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-extrabold font-mono text-[11px] inline-flex items-center justify-center cursor-pointer transition-all shrink-0" title="Klik untuk melihat Notasi Khusus Stockbit">!</button>`;
+  // }
 
   if($$$('heroTkBadge')) $$$('heroTkBadge').innerHTML = tkBadgeHtml;
   if($$$('mHeroTkBadge')) $$$('mHeroTkBadge').innerHTML = tkBadgeHtml;
