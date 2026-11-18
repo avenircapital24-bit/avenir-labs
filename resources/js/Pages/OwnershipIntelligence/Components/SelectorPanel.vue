@@ -1,18 +1,4 @@
 <script setup>
-import { computed } from 'vue';
-import { rawOwnershipData, selectedKey, setSelected } from '@/Composables/useOwnershipLogic';
-
-const quickTickers = ['E:BREN', 'E:BRPT', 'E:BBCA', 'E:TPIA', 'E:ADRO', 'E:BBRI', 'E:TLKM', 'E:ASII'];
-
-const availableChips = computed(() => {
-  const entities = rawOwnershipData.value?.entities || {};
-  return quickTickers
-    .filter((k) => entities[k])
-    .map((k) => ({
-      key: k,
-      label: entities[k].ticker || entities[k].label || k,
-    }));
-});
 </script>
 
 <template>
@@ -66,18 +52,6 @@ const availableChips = computed(() => {
           <option value="down">Holdings only</option>
         </select>
       </div>
-    </div>
-
-    <div v-if="availableChips.length" class="chips" id="quickChips">
-      <span
-        v-for="ch in availableChips"
-        :key="ch.key"
-        class="chip"
-        :class="{ on: selectedKey === ch.key }"
-        @click="setSelected(ch.key)"
-      >
-        {{ ch.label }}
-      </span>
     </div>
   </section>
 </template>

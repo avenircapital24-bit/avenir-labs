@@ -415,33 +415,6 @@ const arusSvg = computed(() => {
 
 <template>
   <div>
-    <!-- Kepala Emiten Terpilih -->
-    <div class="shHead">
-      <div class="shTkr">{{ activeTicker }}</div>
-      <div class="shNama">{{ issuerEntity.label || activeTicker }}</div>
-      <div class="shTgl">Posisi {{ latestDate }} · berkas KSEI 1%</div>
-    </div>
-
-    <!-- Baris Ringkasan Audit Emiten (Bilah Rapat) -->
-    <div v-if="issuerAudit" class="shUni">
-      <span>
-        <i>Cakupan Terdisclose</i>
-        <b>{{ fmtPct(issuerAudit.coverage, 2) }} ({{ fmtNum(issuerEdges.length) }} pemegang ≥1%)</b>
-      </span>
-      <span>
-        <i>Konsentrasi Top 1</i>
-        <b>{{ fmtPct(issuerAudit.top1, 2) }} · {{ issuerAudit.controlLabel || '—' }}</b>
-      </span>
-      <span>
-        <i>Kepemilikan Asing</i>
-        <b>{{ fmtPct(issuerAudit.foreignPct, 2) }}</b>
-      </span>
-      <span>
-        <i>Kepemilikan Pemerintah</i>
-        <b>{{ fmtPct(issuerAudit.govPct, 2) }}</b>
-      </span>
-    </div>
-
     <!-- Sub-tabbar: Peta Jaringan | Pemegang Saham | Institusi | Insider -->
     <div class="shTabs">
       <button type="button" class="shTab" :class="{ on: activeSubTab === 'net' }" @click="switchSubTab('net')">
