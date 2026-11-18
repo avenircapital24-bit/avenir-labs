@@ -11,6 +11,7 @@ const loading = ref(false);
 const rawData = ref(null);
 const dynamicData = ref(null);
 const dynamicUnit = ref('billion');
+const userChangedDynamicUnit = ref(false);
 const dynamicBasis = ref('standalone');
 const selectedSourceCell = ref(null);
 const currentTicker = ref('—');
@@ -111,6 +112,15 @@ async function loadDynamicFinancialData(ticker, allowAutoSwitch = true) {
     if (res.ok) {
       const json = await res.json();
       if (json && json.has_dynamic_data) {
+        const idealUnit = json.currency === 'USD' ? 'million' : 'billion';
+        if (allowAutoSwitch && !userChangedDynamicUnit.value && dynamicUnit.value !== idealUnit) {
+          dynamicUnit.value = idealUnit;
+          const uRes = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=${periodType.value}&unit=${idealUnit}&basis=${dynamicBasis.value}`);
+          if (uRes.ok) {
+            dynamicData.value = await uRes.json();
+            return;
+          }
+        }
         dynamicData.value = json;
         return;
       }
@@ -121,6 +131,15 @@ async function loadDynamicFinancialData(ticker, allowAutoSwitch = true) {
           const qJson = await qRes.json();
           if (qJson && qJson.has_dynamic_data) {
             periodType.value = 'Quarterly';
+            const idealUnit = qJson.currency === 'USD' ? 'million' : 'billion';
+            if (!userChangedDynamicUnit.value && dynamicUnit.value !== idealUnit) {
+              dynamicUnit.value = idealUnit;
+              const uqRes = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=Quarterly&unit=${idealUnit}&basis=${dynamicBasis.value}`);
+              if (uqRes.ok) {
+                dynamicData.value = await uqRes.json();
+                return;
+              }
+            }
             dynamicData.value = qJson;
             return;
           }
@@ -148,7 +167,11 @@ function formatDynamicCell(cell) {
 // Fetch financial statement data
 async function loadFinancialData(ticker, currencyOverride = null) {
   if (!ticker) return;
-  currentTicker.value = ticker.toUpperCase();
+  const upperTk = ticker.toUpperCase();
+  if (upperTk !== currentTicker.value) {
+    userChangedDynamicUnit.value = false;
+  }
+  currentTicker.value = upperTk;
   loading.value = true;
   loadDynamicFinancialData(currentTicker.value);
 
@@ -621,7 +644,7 @@ onMounted(() => {
               <option value="ytd">Reported YTD</option>
             </select>
 
-            <select v-if="dynamicData?.has_dynamic_data" v-model="dynamicUnit" class="fs-select" title="Satuan Tampilan">
+            <select v-if="dynamicData?.has_dynamic_data" v-model="dynamicUnit" @change="userChangedDynamicUnit = true" class="fs-select" title="Satuan Tampilan">
               <option value="raw">Satuan Penuh</option>
               <option value="million">Juta</option>
               <option value="billion">Miliar</option>
