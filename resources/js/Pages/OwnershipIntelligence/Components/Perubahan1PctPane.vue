@@ -472,6 +472,7 @@ function openTickerModal(jenis, r) {
               v-for="(g, i) in analysis.geser.slice(0, 40)"
               :key="i"
               class="inRow"
+              data-t="geser"
               @click="openTickerModal('geser', g)"
             >
               <td>
@@ -521,6 +522,7 @@ function openTickerModal(jenis, r) {
               v-for="(s, i) in analysis.senyap.slice(0, 30)"
               :key="i"
               class="inRow"
+              data-t="senyap"
               @click="openTickerModal('senyap', s)"
             >
               <td>
@@ -566,6 +568,7 @@ function openTickerModal(jenis, r) {
             v-for="(l, i) in analysis.lintas.slice(0, 30)"
             :key="i"
             class="inRow"
+            data-t="lintas"
             @click="openLintasModal(l)"
           >
             <td>

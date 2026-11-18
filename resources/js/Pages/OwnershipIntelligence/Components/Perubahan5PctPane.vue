@@ -238,7 +238,7 @@ const activeKonsRow = ref(null);
         Net pergerakan per rekening efek
         <span>12 teratas menurut besaran</span>
       </div>
-      <BidirectionalBar :items="brokerBarItems" :limit="12" />
+      <BidirectionalBar :items="brokerBarItems" :limit="10" :limit-options="[10, 25]" :allow-name-sort="true" />
     </div>
 
     <!-- Tabel 1: Lintas Ambang 5% -->
