@@ -1241,7 +1241,8 @@ body.fx-lock{overflow:hidden}
 .ch-grp button.on.ma200{background:#b794f6;border-color:#b794f6}
 
 .hero-right{
-  display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:5px 0 0 0;}
+  display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:5px 0 0 0;
+}
 
 /* ===== SELECT2 THEME UNTUK TERMINAL ===== */
 .select2-container--default .select2-selection--single {
