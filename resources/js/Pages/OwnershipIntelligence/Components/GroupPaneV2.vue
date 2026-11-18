@@ -51,6 +51,7 @@ const allGroupsList = computed(() => {
       issuers,
       jumlah: issuers.length,
       bobot: totalWeight,
+      claims: Array.isArray(g.claims) ? g.claims : (Array.isArray(g.holdings) ? g.holdings : []),
       rantai: Array.isArray(g.rantai) ? g.rantai : [],
     };
   });
@@ -246,8 +247,14 @@ function jumpToIssuer(ticker) {
         <div class="ovModalGrid">
           <div class="ovRinci"><div class="k">Identitas terkait</div><div class="v">{{ activeModalGroup.ubo }}</div></div>
           <div class="ovRinci"><div class="k">Tingkat bukti</div><div class="v">{{ activeModalGroup.statusUbo }}</div></div>
+          <div class="ovRinci"><div class="k">Jenis</div><div class="v">{{ activeModalGroup.jenisUbo || '—' }}</div></div>
           <div class="ovRinci"><div class="k">Emiten jangkar</div><div class="v">{{ activeModalGroup.jangkar || '—' }}</div></div>
-          <div class="ovRinci"><div class="k">Jumlah emiten</div><div class="v">{{ activeModalGroup.jumlah }}</div></div>
+          <div class="ovRinci"><div class="k">Kategori</div><div class="v">{{ activeModalGroup.kategori || '—' }}</div></div>
+          <div class="ovRinci"><div class="k">Prioritas verifikasi</div><div class="v">{{ activeModalGroup.prioritas || '—' }}</div></div>
+          <div v-if="activeModalGroup.catatanUbo" class="ovRinci" style="grid-column: 1 / -1;">
+            <div class="k">Catatan UBO / Rantai</div>
+            <div class="v" style="font-weight: 400; font-size: 12px;">{{ activeModalGroup.catatanUbo }}</div>
+          </div>
         </div>
 
         <div class="ovChart">
@@ -261,6 +268,38 @@ function jumpToIssuer(ticker) {
             :clickable="true"
             @select="(item) => { if (item.meta) jumpToIssuer(item.meta.ticker); }"
           />
+        </div>
+
+        <div v-if="activeModalGroup.claims && activeModalGroup.claims.length" class="ovChart" style="margin-top: 12px;">
+          <div class="ovChartHead">
+            Klaim kepemilikan bersumber &amp; chain of control
+            <span>{{ activeModalGroup.claims.length }} catatan riset</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; padding: 6px 0;">
+            <div
+              v-for="(c, cIdx) in activeModalGroup.claims"
+              :key="cIdx"
+              style="display: grid; grid-template-columns: 64px minmax(140px, 1.4fr) 74px 92px minmax(110px, 1fr) minmax(160px, 1.5fr); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 6px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.06); font-size: 11px; cursor: pointer;"
+              @click="jumpToIssuer(c.ticker)"
+            >
+              <b :style="{ color: OI_COLORS.green }">{{ c.ticker }}</b>
+              <span style="color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                {{ c.legalHolder || '—' }}
+              </span>
+              <span class="num" style="text-align: right; font-weight: 700; color: #f8fafc;">
+                {{ c.pct != null ? fmtPct(c.pct) : '—' }}
+              </span>
+              <span class="num" style="color: #94a3b8; font-size: 10px;">
+                {{ c.date || '—' }}
+              </span>
+              <span style="color: #cbd5e1;">
+                {{ c.relationType || '—' }}
+              </span>
+              <span style="color: #94a3b8; font-size: 10px; line-height: 1.3;">
+                {{ truncateText(c.auditStatus || c.chainNote || c.sourceSheet || '—', 72) }}
+              </span>
+            </div>
+          </div>
         </div>
 
         <div class="tableWrap">
