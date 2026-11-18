@@ -10,11 +10,13 @@ import {
   parseDateSortable,
 } from '@/Composables/useOwnershipV2Helpers';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
+import PeriodPickerModal from '@/Components/PeriodPickerModal.vue';
 
 const emit = defineEmits(['navigate-issuer']);
 
 const filterSource = ref('all'); // 'all' | '5%' | '1%'
 const filterAction = ref('all'); // 'all' | 'Buy' | 'Sell'
+const periodFilter = ref({ preset: 'all', start: '', end: '' });
 const searchQuery = ref('');
 const displayLimit = ref(60);
 const activeCard = ref(null);
@@ -104,11 +106,29 @@ const allFeedItems = computed(() => {
   return out;
 });
 
+const anchorIsoDate = computed(() => {
+  const firstUrut = allFeedItems.value.find((r) => r._u?.urut > 0)?._u?.urut;
+  if (firstUrut) {
+    const s = String(firstUrut);
+    if (s.length === 8) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  }
+  return new Date().toISOString().slice(0, 10);
+});
+
 const filteredItems = computed(() => {
   const q = searchQuery.value.trim().toUpperCase();
+  const startNum = periodFilter.value.start ? Number(periodFilter.value.start.replace(/-/g, '')) : 0;
+  const endNum = periodFilter.value.end ? Number(periodFilter.value.end.replace(/-/g, '')) : 0;
+
   return allFeedItems.value.filter((r) => {
     if (filterSource.value !== 'all' && r.sumber !== filterSource.value) return false;
     if (filterAction.value !== 'all' && r.aksi !== filterAction.value) return false;
+    if (startNum || endNum) {
+      const urut = r._u?.urut || 0;
+      if (!urut) return false;
+      if (startNum && urut < startNum) return false;
+      if (endNum && urut > endNum) return false;
+    }
     if (q) {
       const hay = `${r.ticker} ${r.investor} ${r.broker}`.toUpperCase();
       if (!hay.includes(q)) return false;
@@ -194,6 +214,12 @@ function jumpToIssuer(ticker) {
       >
         {{ act[1] }}
       </button>
+      <span class="insSep"></span>
+      <PeriodPickerModal
+        v-model="periodFilter"
+        :anchor-date="anchorIsoDate"
+        @apply="displayLimit = 60"
+      />
       <input
         v-model="searchQuery"
         class="ovCari"

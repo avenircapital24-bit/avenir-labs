@@ -4453,26 +4453,10 @@ function rngPop(chip, kunci, tk, sesudah) {
   };
 
   const presets = [
+    { id: 'last_1d', label: 'Last 1 Day', calc: (d, ei) => ({ s: ei, e: ei }) },
+    { id: 'last_3d', label: 'Last 3 Days', calc: (d, ei) => ({ s: Math.max(0, ei - 2), e: ei }) },
     { id: 'last_7d', label: 'Last 7 Days', calc: (d, ei) => ({ s: Math.max(0, ei - 4), e: ei }) },
-    { id: 'this_month', label: 'This Month', calc: (d, ei) => {
-      const ym = d[ei].slice(0, 7);
-      let s = ei;
-      while (s > 0 && d[s - 1].slice(0, 7) === ym) s--;
-      return { s, e: ei };
-    }},
-    { id: 'prev_month', label: 'Previous Month', calc: (d, ei) => {
-      const curYm = d[ei].slice(0, 7);
-      let e = ei;
-      while (e >= 0 && d[e].slice(0, 7) === curYm) e--;
-      if (e < 0) e = 0;
-      const prevYm = d[e].slice(0, 7);
-      let s = e;
-      while (s > 0 && d[s - 1].slice(0, 7) === prevYm) s--;
-      return { s, e };
-    }},
     { id: 'last_1m', label: 'Last 1 Month', calc: (d, ei) => ({ s: Math.max(0, ei - 19), e: ei }) },
-    { id: 'last_3m', label: 'Last 3 Months', calc: (d, ei) => ({ s: Math.max(0, ei - 59), e: ei }) },
-    { id: 'last_6m', label: 'Last 6 Months', calc: (d, ei) => ({ s: Math.max(0, ei - 119), e: ei }) },
     { id: 'ytd', label: 'Year to Date', calc: (d, ei) => {
       const yr = d[ei].slice(0, 4);
       let s = ei;
@@ -4481,6 +4465,8 @@ function rngPop(chip, kunci, tk, sesudah) {
     }},
     { id: 'last_1y', label: 'Last 1 Year', calc: (d, ei) => ({ s: Math.max(0, ei - 249), e: ei }) },
   ];
+
+  const calSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#94a3b8;flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
 
   let wrap = document.getElementById('flPeriodModalWrap');
   if (!wrap) {
@@ -4493,7 +4479,8 @@ function rngPop(chip, kunci, tk, sesudah) {
       `<div class="fl-period-modal-sheet" id="flPeriodSheet">` +
         `<div class="fl-modal-handle"></div>` +
         `<div class="fl-modal-header">` +
-          `<div class="fl-modal-title">Start Date</div>` +
+          `<span style="width:28px"></span>` +
+          `<div class="fl-modal-title" style="text-align:center;flex:1">Periode</div>` +
           `<button type="button" class="fl-modal-close" id="flPeriodClose">✕</button>` +
         `</div>` +
         `<div class="fl-period-list" id="flPeriodList"></div>` +
@@ -4503,15 +4490,16 @@ function rngPop(chip, kunci, tk, sesudah) {
               `<div class="fl-period-col-title">Start</div>` +
               `<div class="fl-period-date-box">` +
                 `<button type="button" class="fl-period-arrow" id="flStartPrev">&lsaquo;</button>` +
-                `<span class="fl-period-date-val" id="flStartVal">—</span>` +
+                `<span class="fl-period-date-val" id="flStartVal" style="display:inline-flex;align-items:center;gap:6px">—</span>` +
                 `<button type="button" class="fl-period-arrow" id="flStartNext">&rsaquo;</button>` +
               `</div>` +
             `</div>` +
+            `<span class="fl-period-dash">-</span>` +
             `<div>` +
               `<div class="fl-period-col-title">End</div>` +
               `<div class="fl-period-date-box">` +
                 `<button type="button" class="fl-period-arrow" id="flEndPrev">&lsaquo;</button>` +
-                `<span class="fl-period-date-val" id="flEndVal">—</span>` +
+                `<span class="fl-period-date-val" id="flEndVal" style="display:inline-flex;align-items:center;gap:6px">—</span>` +
                 `<button type="button" class="fl-period-arrow" id="flEndNext">&rsaquo;</button>` +
               `</div>` +
             `</div>` +
@@ -4534,8 +4522,8 @@ function rngPop(chip, kunci, tk, sesudah) {
   const checkSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0f1115" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
   const updateDisplay = () => {
-    startValEl.textContent = fmtD(ds[activeStartIdx]);
-    endValEl.textContent = fmtD(ds[activeEndIdx]);
+    startValEl.innerHTML = `<span>${fmtD(ds[activeStartIdx])}</span>${calSvg}`;
+    endValEl.innerHTML = `<span>${fmtD(ds[activeEndIdx])}</span>${calSvg}`;
     startPrev.disabled = activeStartIdx <= 0;
     startNext.disabled = activeStartIdx >= activeEndIdx;
     endPrev.disabled = activeEndIdx <= activeStartIdx;
