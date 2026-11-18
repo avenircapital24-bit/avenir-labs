@@ -260,12 +260,25 @@ const instChartSvg = computed(() => {
 const issuerInsider = computed(() => {
   const data = rawOwnershipData.value;
   const tkr = activeTicker.value;
-  const insEdges = issuerEdges.value.filter((e) => e.controller);
+  const satu = data?.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || [];
+
+  // 1. Prefer explicit controller flag if present; otherwise infer controlling/major (>=20% or top holder >=10%) + IDX insider names
+  let insEdges = issuerEdges.value.filter((e) => e.controller);
+  if (!insEdges.length && issuerEdges.value.length) {
+    const idxRows = (data?.insiderData?.idxRows || historyOwnershipData.value?.insiderData?.idxRows || [])
+      .filter((r) => String(r.ticker || '').toUpperCase() === tkr);
+    const idxNames = new Set(idxRows.map((r) => normalizeInvestorName(r.investor || r.nama || '')));
+    insEdges = issuerEdges.value.filter((e, idx) =>
+      (e.pct || 0) >= 20
+      || (idx === 0 && (e.pct || 0) >= 10)
+      || idxNames.has(normalizeInvestorName(e.investor))
+    );
+  }
   if (!insEdges.length) return { insEdges: [], rows: [], arus: [], net: 0 };
 
   const names = new Set(insEdges.map((e) => normalizeInvestorName(e.investor)));
-  const satu = data?.monthlyData?.satu || [];
   const arus = [];
+  const latestDeltaByName = {};
 
   for (let i = 1; i < satu.length; i++) {
     const lalu = {};
@@ -285,6 +298,9 @@ const issuerInsider = computed(() => {
       const d = (kini[k] || 0) - (lalu[k] || 0);
       if (d > 0) beli += d;
       else jual += d;
+      if (i === satu.length - 1) {
+        latestDeltaByName[k] = d;
+      }
     });
     arus.push({
       label: `${String(satu[i - 1].date || '').slice(5)}→${String(satu[i].date || '').slice(5)}`,
@@ -296,10 +312,11 @@ const issuerInsider = computed(() => {
 
   const net = arus.reduce((acc, a) => acc + a.net, 0);
   const rows = insEdges.map((e) => {
-    const ds = e.delta_shares || 0;
+    const norm = normalizeInvestorName(e.investor);
+    const ds = e.delta_shares != null ? e.delta_shares : (latestDeltaByName[norm] || 0);
     const aksi = ds > 0 ? 'Buy' : ds < 0 ? 'Sell' : 'Tetap';
     const warna = ds > 0 ? OI_COLORS.green : ds < 0 ? OI_COLORS.red : OI_COLORS.muted;
-    return { e, aksi, warna };
+    return { e: { ...e, delta_shares: ds }, aksi, warna };
   });
 
   return {
