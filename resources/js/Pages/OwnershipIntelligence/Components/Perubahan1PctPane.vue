@@ -14,6 +14,7 @@ import {
 } from '@/Composables/useOwnershipV2Helpers';
 import BidirectionalBar from './BidirectionalBar.vue';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
+import SnapshotRangePickerModal from '@/Components/SnapshotRangePickerModal.vue';
 
 const satuSeries = computed(() => rawOwnershipData.value?.monthlyData?.satu || []);
 
@@ -395,11 +396,13 @@ function openTickerModal(jenis, r) {
 <template>
   <div v-if="analysis">
     <!-- Pemilih Periode -->
-    <div v-if="periodOptions.length" class="ovBar" style="border-top: none; padding-top: 0;">
+    <div v-if="satuSeries.length >= 2" class="ovBar" style="border-top: none; padding-top: 0;">
       <span class="inLbl">Periode pembanding</span>
-      <select v-model="selectedPair" class="ovSel">
-        <option v-for="opt in periodOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-      </select>
+      <SnapshotRangePickerModal
+        v-model="selectedPair"
+        :dates="satuSeries.map((s) => s.date)"
+        mode="monthly"
+      />
       <span class="ovHasil">{{ satuSeries.length }} posisi berkas 1% tersedia</span>
     </div>
 

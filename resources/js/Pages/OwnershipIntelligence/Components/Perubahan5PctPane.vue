@@ -11,6 +11,7 @@ import {
 } from '@/Composables/useOwnershipV2Helpers';
 import BidirectionalBar from './BidirectionalBar.vue';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
+import SnapshotRangePickerModal from '@/Components/SnapshotRangePickerModal.vue';
 
 const snapshots5 = computed(() => {
   return rawOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.snapshots || [];
@@ -195,11 +196,13 @@ const activeKonsRow = ref(null);
 <template>
   <div>
     <!-- Rentang Posisi -->
-    <div v-if="rangeOptions.length" class="ovBar" style="border-top: none; padding-top: 0;">
+    <div v-if="snapshots5.length" class="ovBar" style="border-top: none; padding-top: 0;">
       <span class="inLbl">Rentang posisi</span>
-      <select v-model="selectedRange" class="ovSel">
-        <option v-for="opt in rangeOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-      </select>
+      <SnapshotRangePickerModal
+        v-model="selectedRange"
+        :dates="snapshots5.map((s, idx) => s.dateNow || s.date || `Posisi ${idx + 1}`)"
+        mode="daily"
+      />
       <span class="ovHasil">{{ snapshots5.length }} posisi harian tersedia</span>
     </div>
 
