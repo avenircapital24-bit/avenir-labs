@@ -155,19 +155,40 @@ const instAnalysis = computed(() => {
   }
 
   const summarizeKlas = (rec) => {
-    const out = { total: rec?.total || 0, inst: 0, instF: 0, jenis: 0, rinci: [] };
+    const comp = rec?.comp || {};
+    let total = rec?.total || comp['Total Scripless'] || comp['TOTAL SCRIPLESS'] || 0;
+    if (!total) {
+      for (const k of Object.keys(comp)) {
+        if (/total\s*scripless/i.test(k)) continue;
+        total += Number(comp[k]) || 0;
+      }
+    }
+    const out = { total, inst: 0, instF: 0, jenis: 0, rinci: [] };
     if (!rec?.comp) return out;
-    for (const k of Object.keys(rec.comp)) {
+    const grouped = {};
+    for (const k of Object.keys(comp)) {
+      if (/total\s*scripless/i.test(k)) continue;
       if (!isInstitutionalClass(k)) continue;
-      const v = rec.comp[k] || 0;
+      const v = Number(comp[k]) || 0;
       if (v <= 0) continue;
-      const f = (rec.compF || {})[k] || 0;
+      const base = k.replace(/^(Local|Foreign)_/i, '').trim().toUpperCase();
+      let f = 0;
+      if (/^Foreign_/i.test(k)) {
+        f = v;
+      } else if (/^Local_/i.test(k)) {
+        f = 0;
+      } else {
+        f = Number((rec.compF || {})[k]) || 0;
+      }
+      if (!grouped[base]) grouped[base] = { k: base, v: 0, f: 0, l: 0 };
+      grouped[base].v += v;
+      grouped[base].f += f;
+      grouped[base].l += (v - f);
       out.inst += v;
       out.instF += f;
-      out.jenis++;
-      out.rinci.push({ k, v, f, l: v - f });
     }
-    out.rinci.sort((a, b) => b.v - a.v);
+    out.rinci = Object.values(grouped).sort((a, b) => b.v - a.v);
+    out.jenis = out.rinci.length;
     return out;
   };
 
@@ -279,6 +300,9 @@ const issuerInsider = computed(() => {
   const names = new Set(insEdges.map((e) => normalizeInvestorName(e.investor)));
   const arus = [];
   const latestDeltaByName = {};
+  const lastNonZeroDeltaByName = {};
+  const totalBuyByName = {};
+  const totalSellByName = {};
 
   for (let i = 1; i < satu.length; i++) {
     const lalu = {};
@@ -296,8 +320,14 @@ const issuerInsider = computed(() => {
     let jual = 0;
     allKeys.forEach((k) => {
       const d = (kini[k] || 0) - (lalu[k] || 0);
-      if (d > 0) beli += d;
-      else jual += d;
+      if (d > 0) {
+        beli += d;
+        totalBuyByName[k] = (totalBuyByName[k] || 0) + d;
+      } else {
+        jual += d;
+        if (d < 0) totalSellByName[k] = (totalSellByName[k] || 0) + d;
+      }
+      if (d !== 0) lastNonZeroDeltaByName[k] = d;
       if (i === satu.length - 1) {
         latestDeltaByName[k] = d;
       }
@@ -313,10 +343,17 @@ const issuerInsider = computed(() => {
   const net = arus.reduce((acc, a) => acc + a.net, 0);
   const rows = insEdges.map((e) => {
     const norm = normalizeInvestorName(e.investor);
-    const ds = e.delta_shares != null ? e.delta_shares : (latestDeltaByName[norm] || 0);
+    const latestD = latestDeltaByName[norm] || 0;
+    const ds = e.delta_shares != null ? e.delta_shares : (latestD !== 0 ? latestD : (lastNonZeroDeltaByName[norm] || 0));
     const aksi = ds > 0 ? 'Buy' : ds < 0 ? 'Sell' : 'Tetap';
     const warna = ds > 0 ? OI_COLORS.green : ds < 0 ? OI_COLORS.red : OI_COLORS.muted;
-    return { e: { ...e, delta_shares: ds }, aksi, warna };
+    return {
+      e: { ...e, delta_shares: ds },
+      aksi,
+      warna,
+      totalBuy: totalBuyByName[norm] || 0,
+      totalSell: totalSellByName[norm] || 0,
+    };
   });
 
   return {
@@ -331,6 +368,16 @@ const issuerInsider = computed(() => {
 
 const filteredInsiderRows = computed(() => {
   if (insFilter.value === 'all') return issuerInsider.value.rows;
+  if (insFilter.value === 'Buy') {
+    return issuerInsider.value.rows
+      .filter((r) => r.aksi === 'Buy' || r.totalBuy > 0)
+      .map((r) => (r.aksi === 'Buy' ? r : { ...r, aksi: 'Buy', warna: OI_COLORS.green, e: { ...r.e, delta_shares: r.totalBuy } }));
+  }
+  if (insFilter.value === 'Sell') {
+    return issuerInsider.value.rows
+      .filter((r) => r.aksi === 'Sell' || r.totalSell < 0)
+      .map((r) => (r.aksi === 'Sell' ? r : { ...r, aksi: 'Sell', warna: OI_COLORS.red, e: { ...r.e, delta_shares: r.totalSell } }));
+  }
   return issuerInsider.value.rows.filter((r) => r.aksi === insFilter.value);
 });
 

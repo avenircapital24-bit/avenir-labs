@@ -23,7 +23,12 @@ export const INST_CLASSES = [
 ];
 
 export function isInstitutionalClass(cls) {
-  return INST_CLASSES.includes(String(cls || '').trim().toUpperCase());
+  const normalized = String(cls || '')
+    .trim()
+    .replace(/^(Local|Foreign)_/i, '')
+    .trim()
+    .toUpperCase();
+  return INST_CLASSES.includes(normalized);
 }
 
 export function fmtNum(v, decimals = 0) {
