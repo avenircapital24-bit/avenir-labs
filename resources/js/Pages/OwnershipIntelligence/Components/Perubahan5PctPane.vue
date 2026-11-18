@@ -8,6 +8,7 @@ import {
   fmtSharesShort,
   truncateText,
   normalizeInvestorName,
+  parseDateSortable,
 } from '@/Composables/useOwnershipV2Helpers';
 import BidirectionalBar from './BidirectionalBar.vue';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
@@ -59,6 +60,7 @@ const analysis = computed(() => {
     const tgl = s.dateNow || s.date || '—';
     Object.keys(s.issuers || {}).forEach((tkr) => {
       (s.issuers[tkr] || []).forEach((r) => {
+        if (r.source === 'Laporan IDX' || r.pdfUrl) return;
         const key = `${tkr}|${normalizeInvestorName(r.investor)}`;
         if (r.pctPrev != null && r.pctNow != null && r.change) {
           if (r.pctPrev < 5 && r.pctNow >= 5) {
@@ -125,6 +127,12 @@ const analysis = computed(() => {
     });
   });
 
+  lintas.sort((a, b) =>
+    parseDateSortable(b.tanggal).urut - parseDateSortable(a.tanggal).urut
+    || a.ticker.localeCompare(b.ticker)
+    || a.investor.localeCompare(b.investor)
+  );
+
   const konsisten = Object.values(runtun)
     .filter((o) => o.hari >= 2 && (o.naik === 0 || o.turun === 0))
     .sort((a, b) => b.hari - a.hari || Math.abs(b.net) - Math.abs(a.net));
@@ -140,12 +148,34 @@ const analysis = computed(() => {
     .sort((a, b) => b.abs - a.abs);
 
   const ch1 = {};
-  (rawOwnershipData.value?.changes || []).forEach((c) => {
-    const k = normalizeInvestorName(c.investor);
-    if (!ch1[k]) ch1[k] = { net: 0, n: 0, nama: c.investor };
-    ch1[k].net += c.deltaShares || 0;
-    ch1[k].n++;
-  });
+  const satuSeries = rawOwnershipData.value?.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || [];
+  if (satuSeries.length >= 2) {
+    const prevSnap = satuSeries[satuSeries.length - 2];
+    const curSnap = satuSeries[satuSeries.length - 1];
+    const mapByKey = {};
+    Object.keys(prevSnap.issuers || {}).forEach((tkr) => {
+      (prevSnap.issuers[tkr] || []).forEach((x) => {
+        const k = `${tkr}|${normalizeInvestorName(x.investor)}`;
+        if (!mapByKey[k]) mapByKey[k] = { nama: x.investor, prev: 0, now: 0 };
+        mapByKey[k].prev += Number(x.shares) || 0;
+      });
+    });
+    Object.keys(curSnap.issuers || {}).forEach((tkr) => {
+      (curSnap.issuers[tkr] || []).forEach((x) => {
+        const k = `${tkr}|${normalizeInvestorName(x.investor)}`;
+        if (!mapByKey[k]) mapByKey[k] = { nama: x.investor, prev: 0, now: 0 };
+        mapByKey[k].now += Number(x.shares) || 0;
+      });
+    });
+    Object.values(mapByKey).forEach((row) => {
+      const delta = row.now - row.prev;
+      if (!delta) return;
+      const invK = normalizeInvestorName(row.nama);
+      if (!ch1[invK]) ch1[invK] = { net: 0, n: 0, nama: row.nama };
+      ch1[invK].net += delta;
+      ch1[invK].n++;
+    });
+  }
 
   const silang = [];
   Object.keys(perPasangan).forEach((k) => {
@@ -191,6 +221,45 @@ const brokerBarItems = computed(() => {
 });
 
 const activeKonsRow = ref(null);
+
+const konsChartSvg = computed(() => {
+  const row = activeKonsRow.value;
+  const pts = row?.seri || [];
+  if (!pts.length) return null;
+  const W = 540, H = 180, left = 44, right = 18, top = 16, bottom = 30;
+  const pw = W - left - right;
+  const ph = H - top - bottom;
+  const ys = pts.map((p) => Number(p.y) || 0);
+  let mn = Math.min(...ys);
+  let mx = Math.max(...ys);
+  if (mn === mx) {
+    mn = Math.max(0, mn - 1);
+    mx += 1;
+  } else {
+    const pad = (mx - mn) * 0.15;
+    mn = Math.max(0, mn - pad);
+    mx += pad;
+  }
+  const X = (i) => (pts.length === 1 ? left + pw / 2 : left + (i / (pts.length - 1)) * pw);
+  const Y = (v) => top + ph - ((v - mn) / (mx - mn || 1)) * ph;
+  const color = row.turun === 0 ? OI_COLORS.green : OI_COLORS.red;
+
+  const grid = [0, 1, 2, 3].map((g) => {
+    const val = mn + ((mx - mn) * g) / 3;
+    return { y: Y(val), label: `${val.toFixed(2)}%` };
+  });
+  const coords = pts.map((p, i) => ({
+    x: X(i),
+    y: Y(Number(p.y) || 0),
+    label: p.x,
+    val: Number(p.y) || 0,
+  }));
+  const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const areaPath = coords.length > 1
+    ? `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${(top + ph).toFixed(1)} L${coords[0].x.toFixed(1)},${(top + ph).toFixed(1)} Z`
+    : '';
+  return { W, H, left, right, top, ph, color, grid, coords, linePath, areaPath };
+});
 </script>
 
 <template>
@@ -250,7 +319,7 @@ const activeKonsRow = ref(null);
       <span>kepemilikan yang melewati batas wajib lapor</span>
     </div>
     <div v-if="!analysis.lintas.length" class="kosongGrafik">
-      Semua pemegang pada rentang posisi ini tidak ada yang melintas batas 5%.
+      {{ analysis.snapsCount <= 1 ? 'Rentang hanya memuat satu posisi; belum ada pergerakan lintas ambang yang dapat dibandingkan.' : 'Belum ada pemegang pada rentang posisi ini yang melintas batas 5%.' }}
     </div>
     <div v-else class="tableWrap">
       <table class="tbl">
@@ -268,7 +337,7 @@ const activeKonsRow = ref(null);
           <tr v-for="(x, i) in analysis.lintas" :key="i">
             <td>{{ x.tanggal }}</td>
             <td><b>{{ x.ticker }}</b></td>
-            <td>{{ truncateText(x.investor, 36) }}</td>
+            <td :title="x.investor">{{ truncateText(x.investor, 36) }}</td>
             <td style="font-weight: 700;" :style="{ color: x.arah === 'Masuk' ? OI_COLORS.green : OI_COLORS.red }">
               {{ x.arah }}
             </td>
@@ -309,7 +378,7 @@ const activeKonsRow = ref(null);
             @click="activeKonsRow = o"
           >
             <td><b>{{ o.ticker }}</b></td>
-            <td>{{ truncateText(o.investor, 36) }}</td>
+            <td :title="o.investor">{{ truncateText(o.investor, 36) }}</td>
             <td class="num" style="text-align: right; font-weight: 700;">{{ o.hari }}</td>
             <td style="font-weight: 700;" :style="{ color: o.turun === 0 ? OI_COLORS.green : OI_COLORS.red }">
               {{ o.turun === 0 ? 'Akumulasi' : 'Distribusi' }}
@@ -343,7 +412,7 @@ const activeKonsRow = ref(null);
         </thead>
         <tbody>
           <tr v-for="(s, i) in analysis.silang.slice(0, 25)" :key="i">
-            <td><b>{{ truncateText(s.nama, 40) }}</b></td>
+            <td :title="s.nama"><b>{{ truncateText(s.nama, 40) }}</b></td>
             <td class="num" style="text-align: right;" :style="{ color: s.net5 >= 0 ? OI_COLORS.green : OI_COLORS.red }">
               {{ fmtSharesShort(s.net5) }} <span class="shSub">· {{ s.n5 }} baris</span>
             </td>
@@ -378,6 +447,48 @@ const activeKonsRow = ref(null);
           <div class="ovRinci"><div class="k">Net saham</div><div class="v">{{ fmtSharesShort(activeKonsRow.net) }}</div></div>
           <div class="ovRinci"><div class="k">Porsi terakhir</div><div class="v">{{ fmtPct(activeKonsRow.pct) }}</div></div>
           <div class="ovRinci"><div class="k">Posisi terakhir</div><div class="v">{{ activeKonsRow.akhir }}</div></div>
+        </div>
+        <div v-if="konsChartSvg" class="ovChart" style="margin-bottom: 12px;">
+          <div class="ovChartHead">
+            Porsi Antarposisi
+            <span>{{ activeKonsRow.seri.length }} titik posisi</span>
+          </div>
+          <svg :viewBox="`0 0 ${konsChartSvg.W} ${konsChartSvg.H}`" style="width: 100%; height: auto; display: block;">
+            <g v-for="(g, gi) in konsChartSvg.grid" :key="gi">
+              <line
+                :x1="konsChartSvg.left"
+                :x2="konsChartSvg.W - konsChartSvg.right"
+                :y1="g.y"
+                :y2="g.y"
+                stroke="rgba(255,255,255,0.07)"
+                stroke-dasharray="2 3"
+              />
+              <text
+                :x="konsChartSvg.left - 6"
+                :y="g.y + 3"
+                text-anchor="end"
+                fill="#7d8f86"
+                font-size="9.5"
+                class="num"
+              >{{ g.label }}</text>
+            </g>
+            <path v-if="konsChartSvg.areaPath" :d="konsChartSvg.areaPath" :fill="konsChartSvg.color" fill-opacity="0.12" />
+            <path :d="konsChartSvg.linePath" fill="none" :stroke="konsChartSvg.color" stroke-width="2.2" />
+            <g v-for="(c, ci) in konsChartSvg.coords" :key="ci">
+              <circle :cx="c.x" :cy="c.y" r="3.5" :fill="konsChartSvg.color" stroke="#070E0B" stroke-width="1.5">
+                <title>{{ c.label }}: {{ fmtPct(c.val) }}</title>
+              </circle>
+              <text
+                v-if="ci === 0 || ci === konsChartSvg.coords.length - 1 || ci === Math.floor(konsChartSvg.coords.length / 2)"
+                :x="c.x"
+                :y="konsChartSvg.H - 8"
+                :text-anchor="ci === 0 ? 'start' : ci === konsChartSvg.coords.length - 1 ? 'end' : 'middle'"
+                fill="#7d8f86"
+                font-size="9"
+                class="num"
+              >{{ c.label }}</text>
+            </g>
+          </svg>
         </div>
         <div class="tableWrap">
           <table class="tbl">
