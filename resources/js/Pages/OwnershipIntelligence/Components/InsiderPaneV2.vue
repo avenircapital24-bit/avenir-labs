@@ -25,20 +25,28 @@ const allFeedItems = computed(() => {
   const out = [];
   const latestDate = data.stats?.latestDate || '—';
 
-  // 1. KSEI 5% daily snapshots
+  const seenIdxKeys = new Set();
+
+  // 1. KSEI 5% daily snapshots (dan entri Laporan IDX historis jika ada di snapshot)
   const snaps = data.insiderData?.snapshots || historyOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.snapshots || [];
   snaps.forEach((s) => {
     const tgl = s.dateNow || s.date || latestDate;
     Object.keys(s.issuers || {}).forEach((tkr) => {
       (s.issuers[tkr] || []).forEach((r) => {
         if (!r.change) return;
+        const isIdx = r.source === 'Laporan IDX' || Boolean(r.pdfUrl);
+        if (isIdx) {
+          const dedupKey = `${tkr}|${r.investor || ''}|${tgl}|${r.change}`;
+          if (seenIdxKeys.has(dedupKey)) return;
+          seenIdxKeys.add(dedupKey);
+        }
         out.push({
-          sumber: '5%',
+          sumber: isIdx ? 'idx' : '5%',
           tanggal: tgl,
           _u: parseDateSortable(tgl),
           ticker: tkr,
           investor: r.investor || '—',
-          broker: r.broker || '',
+          broker: r.broker || (isIdx ? (r.type || 'Keterbukaan IDX') : ''),
           aksi: r.change > 0 ? 'Buy' : 'Sell',
           saham: r.change,
           kini: r.sharesNow,
@@ -46,71 +54,49 @@ const allFeedItems = computed(() => {
           lalu: r.sharesPrev,
           laluPct: r.pctPrev,
           dPct: r.pctNow != null && r.pctPrev != null ? r.pctNow - r.pctPrev : null,
-          nilai: null,
-          harga: null,
-          tipe: r.lf === 'F' ? 'Foreign' : r.lf === 'L' ? 'Domestic' : '',
+          nilai: r.totalValue || null,
+          harga: r.avgPrice || null,
+          tipe: isIdx ? (r.type || 'Insider / Pengendali') : (r.lf === 'F' ? 'Foreign' : r.lf === 'L' ? 'Domestic' : ''),
           domisili: r.domicile || '',
+          pdfUrl: r.pdfUrl || null,
         });
       });
     });
   });
 
-  // 2. KSEI 1% monthly changes
+  // 2. KSEI 1% monthly changes & Laporan IDX (PDF) resmi yang diunggah
   (data.changes || []).forEach((c) => {
     if (!c.deltaShares) return;
+    const isIdx = c.source === 'Laporan IDX' || Boolean(c.pdfUrl);
+    const tgl = (isIdx && c.date) ? c.date : latestDate;
+    const isSell = c.direction === 'SELL' || c.deltaShares < 0;
+    const signedDelta = isSell ? -Math.abs(c.deltaShares) : Math.abs(c.deltaShares);
+
+    if (isIdx) {
+      const dedupKey = `${c.ticker || ''}|${c.investor || ''}|${tgl}|${signedDelta}`;
+      if (seenIdxKeys.has(dedupKey)) return;
+      seenIdxKeys.add(dedupKey);
+    }
+
     out.push({
-      sumber: '1%',
-      tanggal: latestDate,
-      _u: parseDateSortable(latestDate),
+      sumber: isIdx ? 'idx' : '1%',
+      tanggal: tgl,
+      _u: parseDateSortable(tgl),
       ticker: c.ticker || '—',
       investor: c.investor || '—',
-      broker: '',
-      aksi: c.deltaShares > 0 ? 'Buy' : 'Sell',
-      saham: c.deltaShares,
+      broker: isIdx ? (c.position || 'Keterbukaan IDX') : '',
+      aksi: isSell ? 'Sell' : 'Buy',
+      saham: signedDelta,
       kini: c.latestShares,
       kiniPct: c.latestPct,
       lalu: c.prevShares,
       laluPct: c.prevPct,
       dPct: c.deltaPct,
-      nilai: null,
-      harga: null,
-      tipe: c.localForeign === 'F' ? 'Foreign' : c.localForeign === 'L' ? 'Domestic' : '',
+      nilai: c.totalValue || null,
+      harga: c.avgPrice || null,
+      tipe: isIdx ? (c.position || 'Insider / Pengendali') : (c.localForeign === 'F' ? 'Foreign' : c.localForeign === 'L' ? 'Domestic' : ''),
       arah: c.direction,
-    });
-  });
-
-  // 3. Official IDX Disclosures & UBO Audit Reports (Laporan IDX & PDF)
-  const audits = data.audits || {};
-  Object.keys(audits).forEach((k) => {
-    const a = audits[k];
-    if (!a) return;
-    const ticker = a.ticker || k.replace(/^E:/, '');
-    const hasPdf = Boolean(a.pdfLink);
-    const investor = a.controller?.name || a.pengendaliLangsung || a.ubo;
-    if (!hasPdf && !investor) return;
-
-    out.push({
-      sumber: 'idx',
-      tanggal: latestDate,
-      _u: parseDateSortable(latestDate),
-      ticker: ticker,
-      investor: investor || 'Pengendali / Pemegang Utama',
-      broker: a.statusEkstraksi === 'Berhasil' ? 'Terverifikasi IDX' : (hasPdf ? 'Lampiran Resmi IDX' : 'Keterbukaan IDX'),
-      aksi: 'Buy',
-      saham: Math.round(((a.controller?.pct || a.top1 || 50) * 1000000)),
-      kini: Math.round(((a.controller?.pct || a.top1 || 50) * 1000000)),
-      kiniPct: a.controller?.pct || a.top1 || null,
-      lalu: null,
-      laluPct: null,
-      dPct: null,
-      nilai: null,
-      harga: null,
-      tipe: a.controller?.type || (a.ubo ? 'UBO / Controller' : 'Corporate'),
-      pdfUrl: a.pdfLink || null,
-      domisili: a.alamatPengendali || '',
-      ubo: a.ubo || '',
-      pengendaliLangsung: a.pengendaliLangsung || '',
-      keterangan: a.indikasiProxy || '',
+      pdfUrl: c.pdfUrl || null,
     });
   });
 
