@@ -340,15 +340,58 @@ const issuerInsider = computed(() => {
     });
   }
 
-  const net = arus.reduce((acc, a) => acc + a.net, 0);
+  const netBase = arus.reduce((acc, a) => acc + a.net, 0);
+
+  // 2. Sinkronkan dengan transaksi Laporan IDX resmi terbaru di data.changes
+  const idxChanges = (data?.changes || []).filter(
+    (c) => String(c.ticker || '').toUpperCase() === tkr && (c.source === 'Laporan IDX' || c.pdfUrl)
+  );
+  const latestIdxByName = {};
+  let idxNetDelta = 0;
+  idxChanges.forEach((c) => {
+    const norm = normalizeInvestorName(c.investor);
+    const rawDelta = Math.abs(Number(c.deltaShares ?? c.magnitude ?? 0));
+    if (!rawDelta) return;
+    const signedDelta = String(c.direction || '').toUpperCase() === 'SELL' ? -rawDelta : rawDelta;
+    // Ambil transaksi IDX terbaru per investor (data.changes diurutkan terbaru di depan)
+    if (!latestIdxByName[norm]) {
+      latestIdxByName[norm] = {
+        delta: signedDelta,
+        latestShares: c.latestShares != null ? Number(c.latestShares) : null,
+        latestPct: c.latestPct != null ? Number(c.latestPct) : null,
+        date: c.date || '',
+      };
+    }
+    if (signedDelta > 0) totalBuyByName[norm] = (totalBuyByName[norm] || 0) + signedDelta;
+    else totalSellByName[norm] = (totalSellByName[norm] || 0) + signedDelta;
+    idxNetDelta += signedDelta;
+  });
+
+  if (idxChanges.length && idxNetDelta !== 0) {
+    const idxBeli = idxNetDelta > 0 ? idxNetDelta : 0;
+    const idxJual = idxNetDelta < 0 ? idxNetDelta : 0;
+    arus.push({
+      label: `IDX (${idxChanges[0]?.date || 'Terbaru'})`,
+      beli: idxBeli,
+      jual: idxJual,
+      net: idxNetDelta,
+    });
+  }
+
+  const net = netBase + idxNetDelta;
   const rows = insEdges.map((e) => {
     const norm = normalizeInvestorName(e.investor);
+    const idxOverride = latestIdxByName[norm];
     const latestD = latestDeltaByName[norm] || 0;
-    const ds = e.delta_shares != null ? e.delta_shares : (latestD !== 0 ? latestD : (lastNonZeroDeltaByName[norm] || 0));
+    const ds = idxOverride
+      ? idxOverride.delta
+      : (e.delta_shares != null ? e.delta_shares : (latestD !== 0 ? latestD : (lastNonZeroDeltaByName[norm] || 0)));
     const aksi = ds > 0 ? 'Buy' : ds < 0 ? 'Sell' : 'Tetap';
     const warna = ds > 0 ? OI_COLORS.green : ds < 0 ? OI_COLORS.red : OI_COLORS.muted;
+    const updatedShares = idxOverride?.latestShares != null ? idxOverride.latestShares : e.shares;
+    const updatedPct = idxOverride?.latestPct != null ? idxOverride.latestPct : e.pct;
     return {
-      e: { ...e, delta_shares: ds },
+      e: { ...e, shares: updatedShares, pct: updatedPct, delta_shares: ds },
       aksi,
       warna,
       totalBuy: totalBuyByName[norm] || 0,
@@ -361,7 +404,7 @@ const issuerInsider = computed(() => {
     rows,
     arus,
     net,
-    combinedPct: insEdges.reduce((acc, e) => acc + (e.pct || 0), 0),
+    combinedPct: rows.reduce((acc, r) => acc + (r.e.pct || 0), 0),
     firstDate: satu.length ? satu[0].date : prevDate.value,
   };
 });

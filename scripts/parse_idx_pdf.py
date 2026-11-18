@@ -182,12 +182,14 @@ def parse_single_pdf(pdf_path, web_url=None):
     company_name = m_comp.group(1).strip() if m_comp else ''
 
     # 2. Reporter Name
-    m_name = re.search(r'(?:Nama|Name)\s*\([^)]*SID[^)]*\)\s*:\s*([^\n\r]+)', text, re.IGNORECASE)
+    m_name = re.search(r'(?:Nama|Name)\s*\([^)]*SID[^)]*\)[ \t]*:[ \t]*([^\n\r]*)', text, re.IGNORECASE)
     reporter_name = m_name.group(1).strip() if m_name else ''
 
     # 3. Position / Jabatan
-    m_pos = re.search(r'(?:Jabatan|Position)\s*:\s*([^\n\r]+)', text, re.IGNORECASE)
+    m_pos = re.search(r'(?:Jabatan|Position)[ \t]*:[ \t]*([^\n\r]*)', text, re.IGNORECASE)
     position = m_pos.group(1).strip() if m_pos else ''
+    if not position or position.lower().startswith('alamat'):
+        position = 'Pemegang Saham / Pelapor'
 
     # 4. Controlling status
     is_controller = bool(
