@@ -151,6 +151,11 @@ class ProcessOwnershipCsvJob implements ShouldQueue
             ]);
 
         Log::info("Successfully built JSON for snapshot {$this->snapshotId}");
+        try {
+            \Artisan::call('ownership:enrich-values');
+        } catch (\Throwable $e) {
+            Log::warning("ownership:enrich-values skipped: " . $e->getMessage());
+        }
         @unlink($brokersFile);
         @unlink($masterStocksFile);
     }

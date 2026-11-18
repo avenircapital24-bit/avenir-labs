@@ -61,8 +61,10 @@ const allFeedItems = computed(() => {
           lalu: r.sharesPrev,
           laluPct: r.pctPrev,
           dPct: r.pctNow != null && r.pctPrev != null ? r.pctNow - r.pctPrev : null,
-          nilai: r.totalValue || null,
+          nilai: r.totalValue || r.estValue || null,
+          estPrice: r.estPrice || null,
           harga: r.avgPrice || null,
+          tujuan: r.purpose || '',
           tipe: isIdx ? (r.type || 'Insider / Pengendali') : (r.lf === 'F' ? 'Foreign' : r.lf === 'L' ? 'Domestic' : ''),
           domisili: r.domicile || '',
           pdfUrl: r.pdfUrl || null,
@@ -103,8 +105,10 @@ const allFeedItems = computed(() => {
       lalu: c.prevShares,
       laluPct: c.prevPct,
       dPct: c.deltaPct,
-      nilai: c.totalValue || null,
+      nilai: c.totalValue || c.estValue || null,
+      estPrice: c.estPrice || null,
       harga: c.avgPrice || null,
+      tujuan: c.purpose || '',
       tipe: isIdx ? (c.position || 'Insider / Pengendali') : (c.localForeign === 'F' ? 'Foreign' : c.localForeign === 'L' ? 'Domestic' : ''),
       arah: c.direction,
       pdfUrl: c.pdfUrl || null,
@@ -283,6 +287,16 @@ function jumpToIssuer(ticker) {
             <template v-else>—</template>
           </span>
         </div>
+        <div v-if="r.sumber === 'idx' && r.harga" class="insRow2">
+          <span class="k">Price</span>
+          <span class="v num">{{ fmtNum(Math.round(r.harga)) }}</span>
+        </div>
+        <div v-if="r.nilai" class="insRow2">
+          <span class="k">{{ r.sumber === 'idx' ? 'Value' : 'Est. Value' }}</span>
+          <span class="v num" :style="{ color: r.aksi === 'Buy' ? OI_COLORS.green : OI_COLORS.red }">
+            {{ fmtRupiahShort(r.nilai) }}
+          </span>
+        </div>
         <div class="insRow2">
           <span class="k">Broker / Validasi</span>
           <span class="v">{{ r.broker || '—' }}</span>
@@ -290,6 +304,10 @@ function jumpToIssuer(ticker) {
         <div class="insRow2">
           <span class="k">Type</span>
           <span class="v">{{ r.tipe || '—' }}</span>
+        </div>
+        <div v-if="r.tujuan" class="insRow2">
+          <span class="k">Tujuan</span>
+          <span class="v">{{ truncateText(r.tujuan, 32) }}</span>
         </div>
         <div class="insRow2">
           <span class="k">Source</span>
@@ -338,6 +356,13 @@ function jumpToIssuer(ticker) {
           <div class="ovRinci"><div class="k">Posisi Sebelumnya</div><div class="v">{{ activeCard.lalu != null ? `${fmtNum(activeCard.lalu)} (${fmtPct(activeCard.laluPct)})` : '—' }}</div></div>
           <div class="ovRinci"><div class="k">Broker / Status</div><div class="v">{{ activeCard.broker || '—' }}</div></div>
           <div class="ovRinci"><div class="k">Tipe</div><div class="v">{{ activeCard.tipe || '—' }}</div></div>
+          <div v-if="activeCard.harga" class="ovRinci"><div class="k">Price</div><div class="v num">{{ fmtNum(Math.round(activeCard.harga)) }}</div></div>
+          <div v-if="activeCard.estPrice" class="ovRinci"><div class="k">Closing Price (T-2)</div><div class="v num">{{ fmtNum(Math.round(activeCard.estPrice)) }}</div></div>
+          <div v-if="activeCard.nilai" class="ovRinci">
+            <div class="k">{{ activeCard.sumber === 'idx' ? 'Value' : 'Est. Value (T-2)' }}</div>
+            <div class="v num" :style="{ color: activeCard.aksi === 'Buy' ? OI_COLORS.green : OI_COLORS.red }">{{ fmtRupiahShort(activeCard.nilai) }}</div>
+          </div>
+          <div v-if="activeCard.tujuan" class="ovRinci"><div class="k">Tujuan Transaksi</div><div class="v">{{ activeCard.tujuan }}</div></div>
           <div v-if="activeCard.ubo" class="ovRinci" style="grid-column: 1 / -1;">
             <div class="k">Ultimate Beneficial Owner (UBO)</div>
             <div class="v" style="color: var(--amber); font-weight: 600;">{{ activeCard.ubo }}</div>

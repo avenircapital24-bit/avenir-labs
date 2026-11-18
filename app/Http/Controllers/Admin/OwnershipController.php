@@ -575,6 +575,7 @@ class OwnershipController extends Controller
                 'date' => $date,
                 'avgPrice' => $item['avg_price'] ?? null,
                 'totalValue' => $item['total_value'] ?? null,
+                'purpose' => !empty($item['purpose']) ? $item['purpose'] : null,
                 'position' => $position
             ];
 
@@ -621,6 +622,9 @@ class OwnershipController extends Controller
                         'source' => 'Laporan IDX',
                         'lf' => 'L',
                         'type' => $position,
+                        'purpose' => !empty($item['purpose']) ? $item['purpose'] : null,
+                        'avgPrice' => $item['avg_price'] ?? null,
+                        'totalValue' => $item['total_value'] ?? null,
                         'pdfUrl' => $pdfUrl
                     ];
                 }

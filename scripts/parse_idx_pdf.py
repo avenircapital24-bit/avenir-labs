@@ -160,6 +160,7 @@ def parse_material_fact_pdf(text, pdf_path, web_url=None):
         'delta_pct': delta_pct,
         'avg_price': 0,
         'total_value': 0,
+        'purpose': '',
         'tx_count': 1 if delta_shares else 0
     }
 
@@ -232,20 +233,74 @@ def parse_single_pdf(pdf_path, web_url=None):
     m_rep_date = re.search(r'(\d{1,2}\s+[A-Za-z]+\s+\d{4})', text)
     date_str = m_tx_date.group(1) if m_tx_date else (m_rep_date.group(1) if m_rep_date else '')
 
-    # 7. Extract transaction prices and values from table lines
-    lines = [l.strip() for l in text.split('\n') if l.strip().startswith('Pembelian') or l.strip().startswith('Penjualan')]
+    # 7. Extract transaction prices, values, and Tujuan Transaksi from table lines
+    raw_lines = text.split('\n')
+    purpose_col = None
+    for rl in raw_lines:
+        if ('Tujuan' in rl and ('Transaksi' in rl or 'Tanggal' in rl or 'Harga' in rl)) or ('Purpose' in rl and 'Transaction' in rl):
+            idx_t = rl.find('Tujuan')
+            if idx_t < 0:
+                idx_t = rl.find('Purpose')
+            if idx_t >= 0:
+                purpose_col = max(0, idx_t)
+                break
+
+    lines = [l.strip() for l in raw_lines if l.strip().startswith('Pembelian') or l.strip().startswith('Penjualan') or l.strip().startswith('Purchase') or l.strip().startswith('Sale')]
     total_val = 0
     total_tx_shares = 0
-    for l in lines:
-        nums = re.findall(r'([\d\.]+,\d{2})', l)
-        if len(nums) >= 2:
-            try:
-                q = float(nums[0].replace('.', '').replace(',', '.'))
-                p = float(nums[1].replace('.', '').replace(',', '.'))
-                total_val += (q * p)
-                total_tx_shares += q
-            except Exception:
-                pass
+    purposes = []
+    seen_purposes = set()
+
+    for idx_line, rl in enumerate(raw_lines):
+        st = rl.strip()
+        if st.startswith('Pembelian') or st.startswith('Penjualan') or st.startswith('Purchase') or st.startswith('Sale'):
+            nums = re.findall(r'([\d\.]+,\d{2})', st)
+            if len(nums) >= 2:
+                try:
+                    q = float(nums[0].replace('.', '').replace(',', '.'))
+                    p = float(nums[1].replace('.', '').replace(',', '.'))
+                    total_val += (q * p)
+                    total_tx_shares += q
+                except Exception:
+                    pass
+
+            if purpose_col is not None:
+                p_parts = []
+                for offset in range(0, 4):
+                    if idx_line + offset >= len(raw_lines):
+                        break
+                    cand = raw_lines[idx_line + offset]
+                    cand_st = cand.strip()
+                    if offset > 0 and (
+                        not cand_st
+                        or cand_st.startswith('Pembelian')
+                        or cand_st.startswith('Penjualan')
+                        or cand_st.startswith('Purchase')
+                        or cand_st.startswith('Sale')
+                        or cand_st.startswith('Jumlah ')
+                        or 'Tujuan' in cand_st
+                        or cand_st.startswith('\x0c')
+                    ):
+                        break
+                    seg = cand[purpose_col:].strip() if len(cand) > purpose_col else ''
+                    # Buang fragmen tanggal/bulan/tahun jika ikut masuk di margin kiri
+                    seg = re.sub(r'^(?:\d{1,2}-)?(?:Jan|Feb|Mar|Apr|Mei|May|Jun|Jul|Agu|Aug|Sep|Okt|Oct|Nov|Des|Dec)-?(?:\d{2,4})?\s*', '', seg, flags=re.IGNORECASE).strip()
+                    seg = re.sub(r'^[A-Za-z0-9]{1,5}-\s+', '', seg).strip()
+                    seg = re.sub(r'^\d{4}\s*', '', seg).strip()
+                    if seg and not re.fullmatch(r'[\d\-]+', seg):
+                        p_parts.append(seg)
+                if p_parts:
+                    joined = re.sub(r'\s+', ' ', ' '.join(p_parts)).strip()
+                    if joined and joined.lower() not in seen_purposes:
+                        seen_purposes.add(joined.lower())
+                        purposes.append(joined)
+
+    if not purposes:
+        m_purp = re.search(r'(?:Tujuan Transaksi|Purpose of Transaction)\s*:\s*([^\n\r]+)', text, re.IGNORECASE)
+        if m_purp:
+            purposes.append(m_purp.group(1).strip())
+
+    purpose_str = ', '.join(purposes)
 
     final_delta_shares = abs(delta_shares) if delta_shares is not None else total_tx_shares
     avg_price = (total_val / total_tx_shares) if total_tx_shares > 0 else 0
@@ -271,6 +326,7 @@ def parse_single_pdf(pdf_path, web_url=None):
         'delta_pct': delta_pct,
         'avg_price': round(avg_price, 2),
         'total_value': round(final_total_val, 2),
+        'purpose': purpose_str,
         'tx_count': len(lines)
     }
 
