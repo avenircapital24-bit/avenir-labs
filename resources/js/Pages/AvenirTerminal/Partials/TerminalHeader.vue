@@ -146,14 +146,20 @@ function handleCloseTvModal() {
 
     <header class="hero" style="margin-bottom:16px">
       <div class="hero-left flex items-center gap-3.5">
-        <div class="w-12 h-12 rounded-none bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
-          <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-none" />
-          <div id="heroLogoFallback" class="w-full h-full rounded-none bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
-            {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
-          </div>
-        </div>
         <div>
-          <h1 class="flex items-center gap-2 flex-wrap"><span id="heroTk">—</span> <span id="heroTkBadge"></span> <span class="name" id="heroName">—</span></h1>
+          <!-- LOGO DIPINDAH KE DALAM H1 -->
+          <h1 class="flex items-center gap-2 flex-wrap">
+            <span id="heroTk">—</span>
+            <div class="w-10 h-10 rounded-none overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
+              <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-none" />
+              <div id="heroLogoFallback" class="w-full h-full rounded-none bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
+                {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
+              </div>
+            </div>
+            <span id="heroTkBadge"></span> 
+            <span class="name" id="heroName">—</span>
+          </h1>
+          
           <div class="price-row">
             <span class="price-now" id="heroPx">—</span>
             <span class="price-chg" id="heroChg">—</span>
@@ -214,9 +220,8 @@ function handleCloseTvModal() {
   </div>
 
 
-
   <!-- Stockbit 1:1 Notasi Khusus Popover Modal -->
-  <div id="notasiModalOverlay" class="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 transition-all duration-200" style="display:none">
+  <!-- <div id="notasiModalOverlay" class="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 transition-all duration-200" style="display:none">
     <div class="bg-[#121824] border border-amber-500/40 rounded-none p-5 max-w-md w-full shadow-2xl relative">
       <button onclick="document.getElementById('notasiModalOverlay').style.display='none'" class="absolute top-4 right-4 text-gray-400 hover:text-white p-1 rounded-none transition-colors" title="Tutup">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -230,9 +235,9 @@ function handleCloseTvModal() {
 
       <p class="text-xs font-semibold text-gray-300 mb-3 pb-2 border-b border-gray-800">Perusahaan memiliki Notasi Khusus sebagai berikut:</p>
 
-      <div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1" id="notasiModalList">
+      <div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1" id="notasiModalList"> -->
         <!-- Notasi Khusus items rendered dynamically -->
-      </div>
+      <!-- </div>
 
       <div class="mt-5 pt-3 border-t border-gray-800 flex justify-end">
         <button onclick="document.getElementById('notasiModalOverlay').style.display='none'" class="px-4 py-2 text-xs font-bold bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40 rounded-none transition-all cursor-pointer">
@@ -240,7 +245,7 @@ function handleCloseTvModal() {
         </button>
       </div>
     </div>
-  </div>
+  </div> -->
 
   <!-- Fullscreen TradingView Modal Container -->
   <div id="tvModalOverlay" class="tv-modal-overlay" style="display:none">
