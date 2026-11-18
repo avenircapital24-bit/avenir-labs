@@ -448,10 +448,10 @@ const konsChartSvg = computed(() => {
           <div class="ovRinci"><div class="k">Porsi terakhir</div><div class="v">{{ fmtPct(activeKonsRow.pct) }}</div></div>
           <div class="ovRinci"><div class="k">Posisi terakhir</div><div class="v">{{ activeKonsRow.akhir }}</div></div>
         </div>
-        <div v-if="konsChartSvg" class="ovChart" style="margin-bottom: 12px;">
+        <div v-if="konsChartSvg" class="ovChart" style="margin-bottom: 4px;">
           <div class="ovChartHead">
             Porsi Antarposisi
-            <span>{{ activeKonsRow.seri.length }} titik posisi</span>
+            <span>{{ activeKonsRow.seri.length }} titik</span>
           </div>
           <svg :viewBox="`0 0 ${konsChartSvg.W} ${konsChartSvg.H}`" style="width: 100%; height: auto; display: block;">
             <g v-for="(g, gi) in konsChartSvg.grid" :key="gi">
@@ -479,32 +479,26 @@ const konsChartSvg = computed(() => {
                 <title>{{ c.label }}: {{ fmtPct(c.val) }}</title>
               </circle>
               <text
-                v-if="ci === 0 || ci === konsChartSvg.coords.length - 1 || ci === Math.floor(konsChartSvg.coords.length / 2)"
+                v-if="konsChartSvg.coords.length <= 12 || ci === 0 || ci === konsChartSvg.coords.length - 1 || ci % Math.ceil(konsChartSvg.coords.length / 8) === 0"
+                :x="c.x"
+                :y="c.y - 8"
+                :text-anchor="ci === 0 ? 'start' : ci === konsChartSvg.coords.length - 1 ? 'end' : 'middle'"
+                fill="#e2e8f0"
+                font-size="9"
+                font-weight="600"
+                class="num"
+              >{{ fmtPct(c.val) }}</text>
+              <text
+                v-if="konsChartSvg.coords.length <= 12 || ci === 0 || ci === konsChartSvg.coords.length - 1 || ci % Math.ceil(konsChartSvg.coords.length / 8) === 0"
                 :x="c.x"
                 :y="konsChartSvg.H - 8"
                 :text-anchor="ci === 0 ? 'start' : ci === konsChartSvg.coords.length - 1 ? 'end' : 'middle'"
                 fill="#7d8f86"
-                font-size="9"
+                font-size="8.5"
                 class="num"
               >{{ c.label }}</text>
             </g>
           </svg>
-        </div>
-        <div class="tableWrap">
-          <table class="tbl">
-            <thead>
-              <tr>
-                <th>Tanggal</th>
-                <th style="text-align: right;">Porsi Kepemilikan</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(pt, pi) in activeKonsRow.seri" :key="pi">
-                <td>{{ pt.x }}</td>
-                <td class="num" style="text-align: right; font-weight: 700;">{{ fmtPct(pt.y) }}</td>
-              </tr>
-            </tbody>
-          </table>
         </div>
       </template>
     </OwnershipDetailModal>
