@@ -871,7 +871,7 @@ class WatchlistController extends Controller
         if (File::exists($uniPath)) {
             $uni = json_decode(File::get($uniPath), true);
         }
-        if (!is_array($uni) || empty($uni['d']) || empty($uni['s'])) {
+        if (!is_array($uni) || empty($uni['days']) || empty($uni['e'])) {
             $uni = $service->buildUniJson(130, 'watchlist_uni_full.json');
         }
 
@@ -879,7 +879,7 @@ class WatchlistController extends Controller
         if (File::exists($snapPath)) {
             $snapshot = json_decode(File::get($snapPath), true);
         }
-        if (!is_array($snapshot) || empty($snapshot['rows'])) {
+        if (!is_array($snapshot) || empty($snapshot['stocks'])) {
             $snapshot = $service->buildAiSnapshotJson($uni);
         }
 
