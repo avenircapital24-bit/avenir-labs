@@ -773,19 +773,54 @@ function initModule() {
     return el;
   }
 
+  let runTimer = null;
+  function runWithLoading(override) {
+    const btn = $('aiRun');
+    if (!btn) { run(override); return; }
+    if (runTimer) clearTimeout(runTimer);
+    btn.disabled = true;
+    btn.innerHTML = '<span class="ai-spin"></span> Menyaring…';
+    runTimer = setTimeout(() => {
+      run(override);
+      btn.disabled = !$('aiQuery').value.trim();
+      btn.innerHTML = 'Jalankan screener <span aria-hidden="true">↗</span>';
+      const resEl = document.querySelector('.ai-result');
+      if (resEl) {
+        resEl.classList.remove('ai-flash');
+        void resEl.offsetWidth;
+        resEl.classList.add('ai-flash');
+      }
+      runTimer = null;
+    }, 180);
+  }
+
   async function assistAsk(raw) {
     const q = String(raw || '').trim();
     if (!q || assistBusy) return;
     assistBusy = true;
     $('aiaSend').disabled = true;
+    $('aiaSend').innerHTML = '<span class="ai-spin"></span> Menganalisis…';
     $('aiaInput').value = '';
     $('aiaSugs').hidden = true;
     assistAppend('user', esc(q));
-    const box = assistAppend('bot', '<span class="aia-wait">Menganalisis snapshot…</span>');
+    const box = assistAppend('bot', '<span class="aia-wait"><span class="ai-spin"></span> Menganalisis snapshot &amp; menyusun jawaban…</span>');
     try {
       const { data } = await window.axios.post('/api/watchlist/ai-assist', { question: q, context: assistContext(), history: assistHistory.slice(-6) }, { timeout: 90000 });
       let html = assistMd(data.answer || '(tidak ada jawaban)');
-      if (data.screener_query) html += `<div class="aia-apply"><code>${esc(data.screener_query)}</code><button type="button" class="ai-tool" data-aia-apply="${esc(data.screener_query)}">Terapkan ke screener ↗</button></div>`;
+      if (data.screener_query) {
+        const parsed = parse(data.screener_query);
+        if (!parsed.errors.length && parsed.rules.length) {
+          $('aiQuery').value = data.screener_query;
+          state.search = '';
+          $('aiFind').value = '';
+          run();
+          const resEl = document.querySelector('.ai-result');
+          if (resEl) { resEl.classList.remove('ai-flash'); void resEl.offsetWidth; resEl.classList.add('ai-flash'); }
+          html += `<div class="aia-apply"><span class="aia-applied">✓ Filter diterapkan otomatis ke tabel (${num(state.rows.length, 0)} saham)</span><code>${esc(data.screener_query)}</code><button type="button" class="ai-tool" data-aia-scroll>Lihat hasil ↓</button></div>`;
+        } else {
+          html += `<div class="aia-apply"><code>${esc(data.screener_query)}</code><button type="button" class="ai-tool" data-aia-apply="${esc(data.screener_query)}">Terapkan ke screener ↗</button></div>`;
+        }
+      }
       if (typeof data.remaining === 'number') html += `<div class="aia-quota">Sisa ${data.remaining} pertanyaan hari ini</div>`;
       box.innerHTML = html;
       assistHistory.push({ role: 'user', text: q }, { role: 'assistant', text: data.answer || '' });
@@ -794,6 +829,7 @@ function initModule() {
     }
     assistBusy = false;
     $('aiaSend').disabled = false;
+    $('aiaSend').innerHTML = 'Tanya ↗';
     $('aiaLog').scrollTop = $('aiaLog').scrollHeight;
   }
 
@@ -802,12 +838,16 @@ function initModule() {
     $('aiaInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); assistAsk($('aiaInput').value); } });
     $('aiaSugs').onclick = (e) => { const b = e.target.closest('.aia-sug'); if (b) assistAsk(b.textContent); };
     $('aiaLog').addEventListener('click', (e) => {
+      if (e.target.closest('[data-aia-scroll]')) {
+        document.querySelector('.ai-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
       const b = e.target.closest('[data-aia-apply]');
       if (!b) return;
       $('aiQuery').value = b.dataset.aiaApply;
       state.search = '';
       $('aiFind').value = '';
-      run();
+      runWithLoading();
       document.querySelector('.ai-parse')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     $('aiaClear').onclick = () => { assistHistory = []; $('aiaLog').innerHTML = ''; $('aiaSugs').hidden = false; };
@@ -834,7 +874,7 @@ function initModule() {
   host.onclick = (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.hasAttribute('data-preset')) { const p = PRESETS[Number(b.dataset.preset)]; if (p) { $('aiQuery').value = p.query; state.search = ''; $('aiFind').value = ''; run(); } return; }
+    if (b.hasAttribute('data-preset')) { const p = PRESETS[Number(b.dataset.preset)]; if (p) { $('aiQuery').value = p.query; state.search = ''; $('aiFind').value = ''; runWithLoading(); } return; }
     if (b.hasAttribute('data-remove')) { state.rules.splice(Number(b.dataset.remove), 1); manualRun(); return; }
     if (b.hasAttribute('data-edit')) { openRule(Number(b.dataset.edit)); return; }
     if (b.hasAttribute('data-add')) { openRule(null); return; }
@@ -846,9 +886,9 @@ function initModule() {
     if (b.hasAttribute('data-reset-search')) { $('aiFind').value = ''; state.search = ''; renderResults(); }
   };
 
-  $('aiQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
+  $('aiQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runWithLoading(); } });
   $('aiQuery').addEventListener('input', () => { state.dirty = true; $('aiParseTitle').textContent = 'Kalimat diubah · jalankan untuk menerapkan'; $('aiRun').disabled = !$('aiQuery').value.trim(); });
-  $('aiRun').addEventListener('click', () => run());
+  $('aiRun').addEventListener('click', () => runWithLoading());
   $('aiFind').addEventListener('input', () => { state.search = $('aiFind').value; state.page = 0; renderResults(); });
   $('aiSort').addEventListener('change', () => { state.sort = $('aiSort').value; state.sortDir = ['pe', 'symbol', 'volatility20', 'rsi14'].includes(state.sort) ? 1 : -1; state.page = 0; renderResults(); });
   $('aiSave').addEventListener('click', openSave);
@@ -1045,10 +1085,15 @@ onUnmounted(cleanupDialogs);
 .aia-msg p + p, .aia-msg ul { margin-top: 6px; }
 .aia-msg ul { padding-left: 18px; list-style: disc; }
 .aia-sym { background: #142018; border: 1px solid #2a4733; color: var(--green); border-radius: 5px; padding: 0 5px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
-.aia-wait { color: var(--muted); font-style: italic; }
+.aia-wait { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-style: italic; }
 .aia-err { color: #f0a48f; }
 .aia-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding-top: 9px; border-top: 1px solid #232b24; }
+.aia-applied { font-size: 11px; color: var(--green); font-weight: 600; }
 .aia-apply code { font-size: 11px; color: #a5dbb5; background: #15251b; border-radius: 5px; padding: 4px 7px; }
+.ai-spin { display: inline-block; width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: aiSpin .65s linear infinite; vertical-align: -2px; }
+@keyframes aiSpin { to { transform: rotate(360deg); } }
+.ai-flash { animation: aiFlash .75s ease-out; }
+@keyframes aiFlash { 0% { border-color: var(--green); box-shadow: 0 0 0 2px rgba(70, 196, 110, .25); } 100% { border-color: var(--line2); box-shadow: none; } }
 .aia-quota { margin-top: 6px; font-size: 10px; color: var(--faint); }
 .aia-sugs { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
 .aia-sugs[hidden] { display: none; }
