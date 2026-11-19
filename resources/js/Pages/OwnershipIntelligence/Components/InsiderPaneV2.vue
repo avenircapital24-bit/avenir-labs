@@ -37,14 +37,26 @@ const allFeedItems = computed(() => {
     const tgl = s.dateNow || s.date || latestDate;
     Object.keys(s.issuers || {}).forEach((tkr) => {
       (s.issuers[tkr] || []).forEach((r) => {
-        if (!r.change) return;
         const isIdx = r.source === 'Laporan IDX' || Boolean(r.pdfUrl);
+        const hasFullPos = !isIdx && r.sharesNow != null && r.sharesPrev != null;
+        const effectiveChange = hasFullPos ? (r.sharesNow - r.sharesPrev) : (r.change || 0);
+        if (!effectiveChange) return;
+
+        let computedNilai = r.totalValue || r.estValue || null;
+        if (hasFullPos && effectiveChange !== r.change) {
+          if (r.estPrice) {
+            computedNilai = Math.round(Math.abs(effectiveChange) * r.estPrice);
+          } else if (r.estValue && r.change) {
+            computedNilai = Math.round((r.estValue / Math.abs(r.change)) * Math.abs(effectiveChange));
+          }
+        }
+
         if (isIdx) {
-          const dedupKey = `${tkr}|${r.investor || ''}|${tgl}|${r.change}`;
+          const dedupKey = `${tkr}|${r.investor || ''}|${tgl}|${effectiveChange}`;
           if (seenIdxKeys.has(dedupKey)) return;
           seenIdxKeys.add(dedupKey);
         } else {
-          const k5 = `${tkr}|${String(r.investor || '').toUpperCase()}|${tgl}|${r.change}`;
+          const k5 = `${tkr}|${String(r.investor || '').toUpperCase()}|${tgl}|${effectiveChange}`;
           if (seen5PctKeys.has(k5)) return;
           seen5PctKeys.add(k5);
         }
@@ -55,14 +67,14 @@ const allFeedItems = computed(() => {
           ticker: tkr,
           investor: r.investor || '—',
           broker: r.broker || (isIdx ? (r.type || 'Keterbukaan IDX') : ''),
-          aksi: r.change > 0 ? 'Buy' : 'Sell',
-          saham: r.change,
+          aksi: effectiveChange > 0 ? 'Buy' : 'Sell',
+          saham: effectiveChange,
           kini: r.sharesNow,
           kiniPct: r.pctNow,
           lalu: r.sharesPrev,
           laluPct: r.pctPrev,
           dPct: r.pctNow != null && r.pctPrev != null ? r.pctNow - r.pctPrev : null,
-          nilai: r.totalValue || r.estValue || null,
+          nilai: computedNilai,
           estPrice: r.estPrice || null,
           harga: r.avgPrice || null,
           tujuan: r.purpose || '',
@@ -76,11 +88,23 @@ const allFeedItems = computed(() => {
 
   // 2. KSEI 5% changes terbaru & Laporan IDX (PDF) resmi yang diunggah
   (data.changes || []).forEach((c) => {
-    if (!c.deltaShares) return;
     const isIdx = c.source === 'Laporan IDX' || Boolean(c.pdfUrl);
+    const hasFullPos = !isIdx && c.latestShares != null && c.prevShares != null;
+    const rawDelta = hasFullPos ? (c.latestShares - c.prevShares) : (c.deltaShares || 0);
+    if (!rawDelta) return;
+
     const tgl = (isIdx && c.date) ? c.date : latestDate;
-    const isSell = c.direction === 'SELL' || c.deltaShares < 0;
-    const signedDelta = isSell ? -Math.abs(c.deltaShares) : Math.abs(c.deltaShares);
+    const isSell = hasFullPos ? rawDelta < 0 : (c.direction === 'SELL' || rawDelta < 0);
+    const signedDelta = isSell ? -Math.abs(rawDelta) : Math.abs(rawDelta);
+
+    let computedNilai = c.totalValue || c.estValue || null;
+    if (hasFullPos && Math.abs(rawDelta) !== Math.abs(c.deltaShares || 0)) {
+      if (c.estPrice) {
+        computedNilai = Math.round(Math.abs(signedDelta) * c.estPrice);
+      } else if (c.estValue && c.deltaShares) {
+        computedNilai = Math.round((c.estValue / Math.abs(c.deltaShares)) * Math.abs(signedDelta));
+      }
+    }
 
     if (isIdx) {
       const dedupKey = `${c.ticker || ''}|${c.investor || ''}|${tgl}|${signedDelta}`;
@@ -106,7 +130,7 @@ const allFeedItems = computed(() => {
       lalu: c.prevShares,
       laluPct: c.prevPct,
       dPct: c.deltaPct,
-      nilai: c.totalValue || c.estValue || null,
+      nilai: computedNilai,
       estPrice: c.estPrice || null,
       harga: c.avgPrice || null,
       tujuan: c.purpose || '',

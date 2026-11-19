@@ -191,8 +191,22 @@ def get_entity_key(kind, ticker_or_name, master_stocks=None):
 
 def num(v):
     if v == '' or v is None: return None
+    if isinstance(v, (int, float)):
+        return float(v) if not math.isnan(v) else None
     try:
-        s = str(v).replace(',', '').strip()
+        s = str(v).strip()
+        if not s or s == '-':
+            return None
+        # Handle Indonesian thousands-separator strings like "800.000", "-590.000", "1.737.847.400"
+        if re.match(r'^-?\d{1,3}(\.\d{3})+$', s):
+            s = s.replace('.', '')
+        elif '.' in s and ',' in s:
+            if s.rfind(',') > s.rfind('.'):
+                s = s.replace('.', '').replace(',', '.')
+            else:
+                s = s.replace(',', '')
+        else:
+            s = s.replace(',', '')
         n = float(s)
         return n if not math.isnan(n) else None
     except ValueError:
@@ -363,6 +377,9 @@ def parse_ksei_workbook(file_path):
         sharesPrev = cur['sharesPrev']
         if sharesPrev is None and cur['sharesNow'] is not None:
             sharesPrev = cur['sharesNow'] - totchg
+
+        # Prefer net investor change (sharesNow - sharesPrev) when both exist to avoid per-broker transfer / scaling artifacts
+        net_chg = (cur['sharesNow'] - sharesPrev) if (cur['sharesNow'] is not None and sharesPrev is not None) else totchg
             
         if cur['ticker'] not in issuers:
             issuers[cur['ticker']] = []
@@ -370,7 +387,7 @@ def parse_ksei_workbook(file_path):
         issuers[cur['ticker']].append({
             'investor': cur['investor'],
             'broker': broker,
-            'change': totchg,
+            'change': net_chg,
             'pctNow': cur['pctNow'],
             'pctPrev': cur['pctPrev'],
             'sharesNow': cur['sharesNow'],
