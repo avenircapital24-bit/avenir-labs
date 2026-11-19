@@ -893,8 +893,8 @@ class WatchlistController extends Controller
 
         return response()->json([
             'uni' => $uni,
-            'snapshot' => $snapshot,
-            'bench' => $bench,
+            'screenData' => $snapshot,
+            'benchmarks' => $bench,
         ]);
     }
 }
