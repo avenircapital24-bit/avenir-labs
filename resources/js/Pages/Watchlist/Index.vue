@@ -142,7 +142,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, defineAsyncComponent } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import WatchlistHeader from './Components/WatchlistHeader.vue';
@@ -153,7 +153,30 @@ import WatchlistScreenerCard from './Components/WatchlistScreenerCard.vue';
 import WatchlistStockModal from './Components/WatchlistStockModal.vue';
 import WatchlistFootnote from './Components/WatchlistFootnote.vue';
 import WatchlistAiScreener from './Components/WatchlistAiScreener.vue';
-import WatchlistPicks from './Components/WatchlistPicks.vue';
+
+const WatchlistPicks = defineAsyncComponent({
+    loader: () => import('./Components/WatchlistPicks.vue'),
+    loadingComponent: {
+        template: `
+            <div class="ap-lazy-container">
+                <div class="ap-lazy-skeleton">
+                    <div class="ap-lazy-head">
+                        <div class="ap-skel-title"></div>
+                        <div class="ap-skel-subtitle"></div>
+                    </div>
+                    <div class="ap-lazy-cards">
+                        <div class="ap-skel-card" v-for="i in 5" :key="i"></div>
+                    </div>
+                    <div class="ap-lazy-chart">
+                        <div class="ap-skel-spin"></div>
+                        <span>Memuat Avenir Picks &amp; engine portofolio…</span>
+                    </div>
+                </div>
+            </div>
+        `
+    },
+    delay: 0,
+});
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -379,6 +402,79 @@ const handlePrint = () => {
     animation: spin360 0.7s linear infinite;
 }
 @keyframes spin360 { to { transform: rotate(360deg); } }
+
+.ap-lazy-container {
+    max-width: 1460px;
+    margin: 8px auto 0;
+    padding: 28px;
+    background: #121212;
+    border: 1px solid #2E2E2E;
+    border-radius: 18px;
+}
+.ap-lazy-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+.ap-lazy-head {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ap-skel-title {
+    width: 240px;
+    height: 32px;
+    background: #1c1c1c;
+    border-radius: 6px;
+    animation: apPulse 1.2s ease-in-out infinite;
+}
+.ap-skel-subtitle {
+    width: 360px;
+    height: 16px;
+    background: #171717;
+    border-radius: 4px;
+    animation: apPulse 1.2s ease-in-out infinite;
+}
+.ap-lazy-cards {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+}
+.ap-skel-card {
+    height: 90px;
+    background: #171717;
+    border: 1px solid #242424;
+    border-radius: 12px;
+    animation: apPulse 1.2s ease-in-out infinite;
+}
+.ap-lazy-chart {
+    height: 320px;
+    background: #151515;
+    border: 1px solid #262626;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: #8E8E88;
+    font-size: 13.5px;
+}
+.ap-skel-spin {
+    width: 24px;
+    height: 24px;
+    border: 2.5px solid #2A2A2A;
+    border-top-color: #46C46E;
+    border-radius: 50%;
+    animation: spin360 0.75s linear infinite;
+}
+@keyframes apPulse {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 0.25; }
+}
+@media (max-width: 900px) {
+    .ap-lazy-cards { grid-template-columns: repeat(2, 1fr); }
+}
 .ai-picks-error {
     background: #2a1a17;
     border: 1px solid #614034;

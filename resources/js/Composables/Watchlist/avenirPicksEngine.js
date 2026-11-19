@@ -650,6 +650,11 @@ export function createAvenirBenchmarks(BENCH) {
     return new Date(Date.UTC(y, m - 1 - n, Math.min(d, last))).toISOString().slice(0, 10);
   }
 
+  function startOfYear(date) {
+    const y = date.split('-')[0];
+    return `${y}-01-01`;
+  }
+
   function analyze(all, { range = '1m', asOf } = {}) {
     if (!Array.isArray(all) || !all.length) return { rows: [], stats: {}, quality: { valid: false, reason: 'Riwayat portofolio belum tersedia.' } };
     for (let i = 0; i < all.length; i++) {
@@ -660,12 +665,19 @@ export function createAvenirBenchmarks(BENCH) {
       if (asOf && p.date > asOf) throw new Error('Riwayat mengandung tanggal setelah cut-off.');
     }
     const end = all.at(-1);
-    const months = RANGE_MONTHS[range];
-    const target = months ? monthsBefore(end.date, months) : all[0].date;
+    let target = all[0].date;
     let base = 0;
-    if (months) {
-      const i = all.findLastIndex((p) => p.date <= target);
+    if (range === 'ytd') {
+      target = startOfYear(end.date);
+      const i = all.findIndex((p) => p.date >= target);
       base = i >= 0 ? i : 0;
+    } else {
+      const months = RANGE_MONTHS[range];
+      target = months ? monthsBefore(end.date, months) : all[0].date;
+      if (months) {
+        const i = all.findLastIndex((p) => p.date <= target);
+        base = i >= 0 ? i : 0;
+      }
     }
     const points = all.slice(base);
     const first = points[0];
