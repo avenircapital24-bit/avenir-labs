@@ -726,13 +726,100 @@ function initModule() {
     toast(`${a.length} saham diekspor ke CSV.`);
   }
 
+  const ASSIST_SUGGESTIONS = ['Saham mana yang skor AI-nya tertinggi hari ini, dan apa alasannya?', 'Ringkas kondisi pasar hari ini dari data snapshot', 'Cari bank dengan PBV rendah, ROE tinggi, dan skor AI di atas rata-rata', 'Saham apa yang polanya mirip BBCA?', 'Seberapa akurat model AI ini?'];
+  const ASSIST_FIELDS = ['symbol', 'name', 'sector', 'price', 'change_pct', 'ai_prob', 'anomaly', 'pe', 'pbv', 'roe', 'profit_growth_ttm', 'traded_value', 'market_cap', 'volume_ratio', 'foreign_net5_shares', 'rsi14', 'return20', 'konsensus'];
+  let assistHistory = [];
+  let assistBusy = false;
+
+  function assistMd(t) {
+    let h = esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    h = h.split(/\n{2,}/).map((b) => {
+      const L = b.split('\n');
+      if (L.every((l) => /^\s*[-•*]\s+/.test(l))) return `<ul>${L.map((l) => `<li>${l.replace(/^\s*[-•*]\s+/, '')}</li>`).join('')}</ul>`;
+      return `<p>${b.replace(/\n/g, '<br>')}</p>`;
+    }).join('');
+    const symbols = new Set(D.stocks.map((r) => r.symbol));
+    return h.replace(/\b([A-Z]{4})\b/g, (m) => (symbols.has(m) ? `<button type="button" class="aia-sym" data-detail="${m}">${m}</button>` : m));
+  }
+
+  function assistContext() {
+    const pick = (r) => Object.fromEntries(ASSIST_FIELDS.filter((k) => r[k] !== null && r[k] !== undefined).map((k) => [k, typeof r[k] === 'number' ? Math.round(r[k] * 100) / 100 : r[k]]));
+    const chg = D.stocks.map((r) => r.change_pct).filter((v) => typeof v === 'number');
+    const topAi = [...D.stocks].filter((r) => typeof r.ai_prob === 'number').sort((a, b) => b.ai_prob - a.ai_prob).slice(0, 10);
+    let t = {};
+    try { const M = ML && ML.run(); t = (M && M.test) || {}; } catch { t = {}; }
+    return {
+      as_of: D.as_of,
+      summary: {
+        total_saham: D.stocks.length,
+        naik: chg.filter((v) => v > 0).length,
+        turun: chg.filter((v) => v < 0).length,
+        tetap: chg.filter((v) => v === 0).length,
+        skor_ai_tertinggi: topAi.map((r) => `${r.symbol}:${Math.round(r.ai_prob)}`),
+        model_auc: t.auc, model_top20_hit_rate: t.top20, model_base_rate: t.base,
+      },
+      current_query: state.query,
+      rows: [...state.rows].sort((a, b) => (b.ai_prob ?? -1) - (a.ai_prob ?? -1)).slice(0, 30).map(pick),
+      examples: PRESETS.map((p) => p.query),
+    };
+  }
+
+  function assistAppend(role, html) {
+    const el = document.createElement('div');
+    el.className = `aia-msg ${role}`;
+    el.innerHTML = html;
+    $('aiaLog').appendChild(el);
+    $('aiaLog').scrollTop = $('aiaLog').scrollHeight;
+    return el;
+  }
+
+  async function assistAsk(raw) {
+    const q = String(raw || '').trim();
+    if (!q || assistBusy) return;
+    assistBusy = true;
+    $('aiaSend').disabled = true;
+    $('aiaInput').value = '';
+    $('aiaSugs').hidden = true;
+    assistAppend('user', esc(q));
+    const box = assistAppend('bot', '<span class="aia-wait">Menganalisis snapshot…</span>');
+    try {
+      const { data } = await window.axios.post('/api/watchlist/ai-assist', { question: q, context: assistContext(), history: assistHistory.slice(-6) }, { timeout: 90000 });
+      let html = assistMd(data.answer || '(tidak ada jawaban)');
+      if (data.screener_query) html += `<div class="aia-apply"><code>${esc(data.screener_query)}</code><button type="button" class="ai-tool" data-aia-apply="${esc(data.screener_query)}">Terapkan ke screener ↗</button></div>`;
+      if (typeof data.remaining === 'number') html += `<div class="aia-quota">Sisa ${data.remaining} pertanyaan hari ini</div>`;
+      box.innerHTML = html;
+      assistHistory.push({ role: 'user', text: q }, { role: 'assistant', text: data.answer || '' });
+    } catch (e) {
+      box.innerHTML = `<span class="aia-err">${esc(e?.response?.data?.message || 'Analis AI gagal merespons. Coba lagi.')}</span>`;
+    }
+    assistBusy = false;
+    $('aiaSend').disabled = false;
+    $('aiaLog').scrollTop = $('aiaLog').scrollHeight;
+  }
+
+  function initAssist() {
+    $('aiaSend').onclick = () => assistAsk($('aiaInput').value);
+    $('aiaInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); assistAsk($('aiaInput').value); } });
+    $('aiaSugs').onclick = (e) => { const b = e.target.closest('.aia-sug'); if (b) assistAsk(b.textContent); };
+    $('aiaLog').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-aia-apply]');
+      if (!b) return;
+      $('aiQuery').value = b.dataset.aiaApply;
+      state.search = '';
+      $('aiFind').value = '';
+      run();
+      document.querySelector('.ai-parse')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('aiaClear').onclick = () => { assistHistory = []; $('aiaLog').innerHTML = ''; $('aiaSugs').hidden = false; };
+  }
+
   // Render Shell
   host.innerHTML = `<section class="ai" aria-label="AI Screener Avenir">
     <div class="ai-head"><div><div class="ai-eyebrow"><span class="ai-dot"></span>Avenir · AI Screener <span style="color:#8d9f90;letter-spacing:.03em">/ live data</span></div><h1>Screener bertenaga AI.</h1><p class="ai-intro">Model machine learning menilai peluang tiap saham mengungguli pasar, mendeteksi transaksi tidak biasa, dan mencari saham berpola mirip. Tulis kriteria dalam bahasa Indonesia atau gunakan preset.</p></div><div class="ai-snapshot"><b>${date(D.as_of)}</b>Penutupan Avenir Research ID<span>Snapshot · ${num(D.stocks.length, 0)} saham</span></div></div>
     <div class="ai-workspace"><div><div class="ai-compose"><label class="ai-composer-label" for="aiQuery"><span class="ai-orbit" aria-hidden="true">✧</span> Mau cari saham seperti apa?</label><textarea id="aiQuery" maxlength="700" spellcheck="false" placeholder="Contoh: PE di bawah 15, ROE di atas 15%, nilai transaksi minimal 100 juta"></textarea><div class="ai-compose-bottom"><span class="ai-keyboard">Ctrl / ⌘ + Enter untuk menjalankan</span><button class="ai-run" id="aiRun" type="button">Jalankan screener <span aria-hidden="true">↗</span></button></div></div>
     <div class="ai-presets"><div class="ai-small-label">Mulai dari contoh</div><div class="ai-preset-wrap">${PRESETS.map((p, i) => `<button type="button" class="ai-preset" data-preset="${i}" title="${esc(p.query)}">${esc(p.name)} <span aria-hidden="true" style="color:#6f8f77;margin-left:5px">↗</span></button>`).join('')}</div></div></div>
-    <aside class="ai-side"><h2><span style="color:var(--green)" aria-hidden="true">▤</span> Pencarian tersimpan</h2><div id="aiSavedList" class="ai-save-list"></div><div class="ai-how"><b>Kalimat → filter → hasil</b><br>Kotak kriteria memakai pengurai kalimat lokal. Skor AI, saham mirip, dan anomali berasal dari model ML yang dilatih langsung di browser pada riwayat harian database Avenir.</div></aside></div>
-    <div id="aiAssist" class="aia off"><div class="aia-head"><div><div class="aia-title"><span class="aia-spark">✦</span> Analis AI <span class="aia-badge">mode lokal</span></div><p>Gunakan pengurai kalimat bahasa Indonesia di atas untuk menyaring saham secara instan. Skor AI, deteksi anomali, dan kemiripan pola tetap aktif penuh.</p></div></div></div>
+    <aside class="ai-side"><h2><span style="color:var(--green)" aria-hidden="true">▤</span> Pencarian tersimpan</h2><div id="aiSavedList" class="ai-save-list"></div><div class="ai-how"><b>Kalimat → filter → hasil</b><br>Kotak kriteria memakai pengurai kalimat lokal; Analis AI (Gemini) membantu menyusun kriteria & menjelaskan hasil. Skor AI, saham mirip, dan anomali berasal dari model ML yang dilatih langsung di browser pada riwayat harian database Avenir.</div></aside></div>
+    <div id="aiAssist" class="aia"><div class="aia-head"><div><div class="aia-title"><span class="aia-spark">✦</span> Analis AI <span class="aia-badge on" id="aiaBadge">Gemini · aktif</span></div><p>Tanya dalam bahasa bebas. Analis AI membaca snapshot & hasil screener aktif, menjelaskan alasannya, dan bisa menyusun filter untuk tabel di bawah.</p></div><button type="button" class="ai-tool" id="aiaClear">Percakapan baru</button></div><div class="aia-log" id="aiaLog"></div><div class="aia-sugs" id="aiaSugs">${ASSIST_SUGGESTIONS.map((q) => `<button type="button" class="aia-sug">${esc(q)}</button>`).join('')}</div><div class="aia-input"><textarea id="aiaInput" rows="2" maxlength="1200" placeholder="Contoh: carikan saham konsumer yang sedang diakumulasi asing tapi belum naik banyak"></textarea><button type="button" class="ai-run" id="aiaSend">Tanya ↗</button></div></div>
     <div id="aiModel" class="aim"></div>
     <div class="ai-parse"><div class="ai-parse-head"><div class="ai-parse-title" id="aiParseTitle">Filter yang digunakan</div><div class="ai-logic">SEMUA SYARAT · DAN</div></div><div id="aiChips" class="ai-chips"></div><div id="aiFeedback" class="ai-feedback" role="status" aria-live="polite"></div></div>
     <div id="aiMetrics" class="ai-metrics"></div>
@@ -778,6 +865,7 @@ function initModule() {
   readSaved();
   renderSaved();
   renderModel();
+  initAssist();
   $('aiQuery').value = PRESETS[0].query;
   run();
 }
@@ -949,6 +1037,26 @@ onUnmounted(cleanupDialogs);
 .aia-spark { color: var(--green); }
 .aia-badge { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px; border: 1px solid #33443a; color: var(--muted); }
 .aia-badge.on { color: var(--green); border-color: var(--green2); background: var(--greensoft); }
+.aia-log { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; margin-top: 12px; }
+.aia-log:empty { display: none; }
+.aia-msg { font-size: 12.5px; line-height: 1.65; border-radius: 10px; padding: 10px 13px; max-width: 92%; }
+.aia-msg.user { align-self: flex-end; background: #173020; border: 1px solid #2a5436; color: #d6eedd; }
+.aia-msg.bot { align-self: flex-start; background: #0d100d; border: 1px solid #232b24; color: var(--ink2); }
+.aia-msg p + p, .aia-msg ul { margin-top: 6px; }
+.aia-msg ul { padding-left: 18px; list-style: disc; }
+.aia-sym { background: #142018; border: 1px solid #2a4733; color: var(--green); border-radius: 5px; padding: 0 5px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.aia-wait { color: var(--muted); font-style: italic; }
+.aia-err { color: #f0a48f; }
+.aia-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding-top: 9px; border-top: 1px solid #232b24; }
+.aia-apply code { font-size: 11px; color: #a5dbb5; background: #15251b; border-radius: 5px; padding: 4px 7px; }
+.aia-quota { margin-top: 6px; font-size: 10px; color: var(--faint); }
+.aia-sugs { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.aia-sugs[hidden] { display: none; }
+.aia-sug { border: 1px solid var(--line2); border-radius: 999px; padding: 6px 11px; background: #131513; color: var(--ink2); font-size: 11px; text-align: left; }
+.aia-sug:hover { color: var(--green); border-color: #366747; }
+.aia-input { display: flex; gap: 10px; align-items: flex-end; margin-top: 12px; }
+.aia-input textarea { flex: 1; min-height: 46px; font-size: 13px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 8px; background: #0d100d; }
+@media (max-width: 600px) { .aia-input { flex-direction: column; align-items: stretch; } }
 .aim-grid { display: grid; grid-template-columns: repeat(3, minmax(0, .7fr)) minmax(0, 1.6fr); gap: 10px; margin-top: 12px; }
 .aim-stat { border: 1px solid #232b24; border-radius: 9px; background: #0d100d; padding: 10px 12px; }
 .aim-stat span, .aim-top > span, .aim-lab { display: block; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }

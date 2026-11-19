@@ -46,6 +46,13 @@ return [
         'default_model' => env('CHATGPT_DEFAULT_MODEL', 'gpt-4o'),
     ],
 
+    'gemini' => [
+        'api_key'       => env('GEMINI_API_KEY'),
+        'default_model' => env('GEMINI_DEFAULT_MODEL', 'gemini-3.8-flash'),
+        'fallback_models' => env('GEMINI_FALLBACK_MODELS', 'gemini-3.1-flash-lite,gemini-flash-latest'),
+        'daily_limit'   => (int) env('GEMINI_ASSIST_DAILY_LIMIT', 20),
+    ],
+
     'sectors' => [
         'key' => env('SECTOR_API_KEY'),
     ],
