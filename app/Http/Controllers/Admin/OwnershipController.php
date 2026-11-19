@@ -242,6 +242,12 @@ class OwnershipController extends Controller
                 return back()->with('success', ($hasDaily ? count($daily5pctPaths) . ' File Harian ' : '') . ($hasPdf ? count($pdfFiles) . ' PDF IDX ' : '') . 'berhasil diunggah. Sistem sedang memproses data di latar belakang.');
             }
 
+            try {
+                \Artisan::call('ownership:enrich-values');
+            } catch (\Throwable $e) {
+                Log::warning("ownership:enrich-values after PDF upload skipped: " . $e->getMessage());
+            }
+
             return back()->with('success', count($pdfFiles) . ' Berkas Laporan Keterbukaan Informasi IDX (PDF) berhasil diunggah dan diekstrak.');
             
         } catch (\Exception $e) {

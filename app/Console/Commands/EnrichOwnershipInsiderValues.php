@@ -111,7 +111,12 @@ class EnrichOwnershipInsiderValues extends Command
                 }
             } else {
                 $tkr = strtoupper(trim((string) ($c['ticker'] ?? '')));
-                $delta = abs((float) ($c['deltaShares'] ?? $c['magnitude'] ?? 0));
+                $rawDelta = !empty($c['deltaShares'])
+                    ? (float) $c['deltaShares']
+                    : (!empty($c['magnitude'])
+                        ? (float) $c['magnitude']
+                        : ((float) ($c['latestShares'] ?? 0) - (float) ($c['prevShares'] ?? 0)));
+                $delta = abs($rawDelta);
                 $docIso = $this->toIsoDate($c['date'] ?? '') ?: $latestIso;
                 if ($tkr && $delta > 0 && $docIso) {
                     $t2Close = $this->getT2ClosingPrice($tkr, $docIso);
@@ -149,7 +154,10 @@ class EnrichOwnershipInsiderValues extends Command
                                 }
                             }
                         } else {
-                            $delta = abs((float) ($r['change'] ?? 0));
+                            $rawChg = !empty($r['change'])
+                                ? (float) $r['change']
+                                : ((float) ($r['sharesNow'] ?? 0) - (float) ($r['sharesPrev'] ?? 0));
+                            $delta = abs($rawChg);
                             if ($delta > 0 && $docIso) {
                                 $t2Close = $this->getT2ClosingPrice(strtoupper((string) $tkr), $docIso);
                                 if ($t2Close !== null && $t2Close > 0) {
