@@ -251,9 +251,11 @@ function showFullSummaryModal() {
           <div class="ft-controls">
             <div class="ft-control-tabs">
               <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Revenue</button><button data-m="gp_q">Gross Profit</button><button data-m="ni_q">Net Profit</button><button data-m="ebitda_q">EBITDA</button></span>
-              <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
             </div>
-            <div class="ft-head" id="isHead"></div>
+            <div class="is-head-row">
+              <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
+              <div class="ft-head justify-end" id="isHead"></div>
+            </div>
           </div>
         </div>  
           <div class="rsk-cw h-[280px]"><canvas id="isChart"></canvas></div>
@@ -333,33 +335,6 @@ function showFullSummaryModal() {
         <div class="rsk-cw h-[300px]"><canvas id="ixChart"></canvas></div>
         <div class="srcline" id="ixNote"></div>
       </div>
-      
-      <!-- Financial Indicators -->
-      <div class="card">
-        <div class="h-[160px]">
-          <div class="chd">
-            <div class="chd-left">
-              <div class="t">
-                Financial Indicators
-                <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" data-tooltip="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM." aria-label="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.">ⓘ</button>
-              </div>
-              <div class="h">basis TTM &middot; sumber IDX</div>
-            </div>
-          </div>
-          <div class="ft-controls">
-            <div class="ft-control-tabs">
-              <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
-            </div>
-            <div class="ft-head" id="ftHead"></div>
-          </div>
-          <div class="chd-scroll-arrows">
-            <button type="button" @click="shiftFinChart('cfChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
-            <button type="button" @click="shiftFinChart('cfChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
-          </div>
-        </div>
-        <div class="rsk-cw h-[280px]"><canvas id="ftChart"></canvas></div>
-        <div class="srcline" id="ftNote"></div>
-      </div>     
 
       <!-- Valuasi & Nilai Intrinsik -->
       <div class="chd" id="fullRow">
@@ -392,7 +367,7 @@ function showFullSummaryModal() {
         </div> -->
 
         <!-- Valuasi -->
-        <div class="card">
+        <div class="card g-col-2 g-row-2">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
@@ -415,29 +390,8 @@ function showFullSummaryModal() {
           <div class="srcline" id="vlNote"></div>
         </div>
 
-        <!-- Distribusi & Laba vs Harga -->          
-          <!-- Distribusi Sektor -->
-          <div class="card">
-            <div class="chd">
-              <div class="chd-left">
-                <div class="t">
-                  Distribusi Sektor
-                  <button class="info-btn" @click="openCardInfo('Distribusi Sektor', 'Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.')" data-tooltip="Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama." aria-label="Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.">ⓘ</button>
-                </div>
-                <div class="h">posisi kompetitif</div>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3 max-w-full overflow-x-auto">
-              <span class="ch-grp ft-tabs" id="vlIndTabs"><button data-m="pe" class="on">P/E</button><button data-m="pb">P/BV</button><button data-m="ps">P/S</button></span>
-              <span class="ch-grp ft-tabs" id="vlIndLevelTabs"><button data-lvl="sub" class="on">Sub Sektor</button><button data-lvl="sec">Sektor</button></span>
-            </div>
-            <div class="vl-kpis" id="vlRank" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));"></div>
-            <div class="rsk-cw h300"><canvas id="vlScatter"></canvas></div>
-            <div class="srcline" id="vlScatterNote"></div>
-          </div>
-
           <!-- Laba vs Harga -->
-          <div class="card">
+          <div class="card g-col-2 g-row-2">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">
@@ -457,7 +411,7 @@ function showFullSummaryModal() {
 
 
         <!-- Sankey Diagram Laba Rugi -->
-        <div class="card" id="sankeyCard">
+        <div class="card g-col-3 g-row-2" id="sankeyCard">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
@@ -502,6 +456,54 @@ function showFullSummaryModal() {
         </div>
       </div>
 
+        <!-- Distribusi & Laba vs Harga -->
+          <!-- Distribusi Sektor -->
+          <div class="card vl-industry-card">
+            <div class="chd">
+              <div class="chd-left">
+                <div class="t">
+                  Distribusi Sektor
+                  <button class="info-btn" @click="openCardInfo('Distribusi Sektor', 'Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.')" data-tooltip="Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama." aria-label="Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.">ⓘ</button>
+                </div>
+                <div class="h">posisi kompetitif</div>
+              </div>
+            </div>
+            <div class="vl-ind-controls">
+              <span class="ch-grp ft-tabs" id="vlIndTabs"><button data-m="pe" class="on">P/E</button><button data-m="pb">P/BV</button><button data-m="ps">P/S</button></span>
+              <span class="ch-grp ft-tabs" id="vlIndLevelTabs"><button data-lvl="sub" class="on">Sub Sektor</button><button data-lvl="sec">Sektor</button></span>
+            </div>
+            <div class="vl-kpis" id="vlRank"></div>
+            <div class="rsk-cw"><canvas id="vlScatter"></canvas></div>
+            <div class="srcline" id="vlScatterNote"></div>
+          </div>
+
+      <!-- Financial Indicators -->
+      <div class="card">
+        <div class="h-[160px]">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">
+                Financial Indicators
+                <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" data-tooltip="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM." aria-label="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.">ⓘ</button>
+              </div>
+              <div class="h">basis TTM &middot; sumber IDX</div>
+            </div>
+          </div>
+          <div class="ft-controls">
+            <div class="ft-control-tabs">
+              <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
+            </div>
+            <div class="ft-head" id="ftHead"></div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button type="button" @click="shiftFinChart('cfChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+            <button type="button" @click="shiftFinChart('cfChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="rsk-cw h-[280px]"><canvas id="ftChart"></canvas></div>
+        <div class="srcline" id="ftNote"></div>
+      </div>
+
       <!-- Analisis Fundamental -->
       <div class="chd" id="fullRow"><div class="t" style="padding:0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div>
       <div id="faWarn" class="contents    .shell, .av-app.shell {"></div>
@@ -509,9 +511,8 @@ function showFullSummaryModal() {
         
         <!-- Grid Analisis Fundamental -->
 
-
           <!-- Pertumbuhan -->
-          <div class="card" id="fullRow">
+          <div class="card g-col-2">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">Pertumbuhan</div>
@@ -527,9 +528,8 @@ function showFullSummaryModal() {
             </div>
           </div>
 
-          <div class="grid-cols-1-2">
-            <!-- Dekomposisi DuPont -->
-            <div class="card">
+          <!-- Dekomposisi DuPont -->
+            <div class="card g-col-2">
               <div class="chd">
                 <div class="chd-left">
                   <div class="t">Dekomposisi DuPont</div>
@@ -547,7 +547,7 @@ function showFullSummaryModal() {
             </div>
 
             <!-- Posisi vs Peer Sub-Industri -->
-            <div class="card flex flex-col">
+            <div class="card g-col-2">
               <div class="chd">
                 <div class="chd-left">
                   <div class="t">Posisi vs Peer Sub-Industri</div>
@@ -563,9 +563,10 @@ function showFullSummaryModal() {
               </div>
               <div class="srcline" id="faPeerNote"></div>
             </div>
-          </div>
+
+
           <!-- Kualitas Laba & Kesehatan Neraca -->
-          <div class="card" id="fullRow">
+          <div class="card g-col-2">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">Kualitas Laba &amp; Kesehatan Neraca</div>

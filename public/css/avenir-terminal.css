@@ -1059,7 +1059,41 @@ footer b,.foot b{color:var(--text-dim)}
 .ft-head{display:flex;align-items:baseline;gap:14px;margin-bottom:10px}
 .ft-val{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--text)}
 .ft-yoy{font-family:var(--mono);font-size:13px;font-weight:600}
-.vl-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:12px;align-items:stretch}
+.vl-kpis{
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:8px;
+  margin-bottom:12px;
+  align-items:flex-end;
+}
+.vl-industry-card > .chd,
+.vl-industry-card > .vl-ind-controls,
+.vl-industry-card > #vlRank,
+.vl-industry-card > .rsk-cw,
+.vl-industry-card > .srcline {
+  flex: 0 0 auto;
+}
+.vl-ind-controls {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  max-width:100%;
+  margin-bottom:12px;
+}
+.vl-ind-controls > .ch-grp {
+  max-width:100%;
+  margin:0 !important;
+}
+.vl-industry-card > #vlRank {
+  grid-template-columns:minmax(0,1fr);
+  align-items:stretch;
+}
+.vl-industry-card > .rsk-cw {
+  flex:0 0 300px;
+  min-height:240px;
+}
 @media (max-width:1200px) and (min-width:769px){
   .vl-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 }
@@ -2359,6 +2393,22 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
 }
 
 .select2-hidden-accessible { display: none !important; }
+
+.is-head-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.is-head-row > #isBasis {
+  flex: 0 0 auto;
+  margin: 0 !important;
+}
+.is-head-row > #isHead {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
 /* Smart Money Engine */
 .rsk-cw.h200{height:200px}.rsk-cw.h150{height:150px}
 .sme-dte{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:6px;overflow:hidden;margin:8px 0 2px}
@@ -2631,7 +2681,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: row dense;
-    gap: 1px !important;
+    gap: 3px !important;
     background: var(--border) !important;
     align-items: stretch;
     margin-left: var(--terminal-nav-w) !important;
@@ -2686,11 +2736,14 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   }
 
   /* Kartu yang wajib Full-Width */
-  .tvcard, #chWrap, #smiCard, #sankeyCard, #fullRow, #paWarn, #algWarn, #qlWarn, #pfWarn,
+  .tvcard, #chWrap, #smiCard, #fullRow, #paWarn, #algWarn, #qlWarn, #pfWarn,
   .card:has(#sankeyChartContainer),
   .rsk-badges,.srcline {
     grid-column: 1 / -1 !important;
   }
+
+  #sankeyCard.g-col-3 { grid-column: span 3 !important; }
+
   #fullRow {
     margin: 0px 0px 0px !important;
   }
@@ -2946,7 +2999,7 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
 /* ==========================================
    FULL WIDTH & HEIGHT UNTUK SMART MONEY CARD
    ========================================== */
-#smiCard, #sankeyCard, #flowAnalysisCard {
+#smiCard, #flowAnalysisCard {
   grid-column: 1 / -1 !important; /* Pastikan Full Width di Grid Desktop */
   width: 100% !important;
   max-height: none !important;    /* Hapus batasan tinggi (clamp 240px - 372px) */
@@ -3056,7 +3109,7 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
 @media (min-width: 860px) {
   /* Target card yang memiliki #vlChartContainer di dalamnya */
   .card:has(#vlChartContainer) {
-    max-height: 500 px !important; /* Batas tinggi card (bisa diubah) */
+    max-height: 500px !important; /* Batas tinggi card (bisa diubah) */
     overflow-y: auto !important;  /* Paksa munculkan scrollbar vertikal */
     overflow-x: hidden !important; /* Sembunyikan scroll horizontal yang tidak perlu */
   }
@@ -3075,4 +3128,44 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
 #pfOwnToggle button.on em {
   color: var(--bg) !important; /* Mengikuti warna teks utama tombol */
   opacity: 0.8 !important;     /* Sedikit transparan agar terlihat seperti angka sekunder */
+}
+
+/* ==========================================
+   GRID UTILITY CLASSES (Bisa dipakai di semua tab)
+   ========================================== */
+
+/* 1. LAYAR PC BESAR (≥1380px) - 3 atau 4 Kolom */
+@media (min-width: 1380px) {
+  .g-col-2 { grid-column: span 2 !important; }
+  .g-col-3 { grid-column: span 3 !important; }
+  .g-col-4 { grid-column: 1 / -1 !important; } /* Full Width */
+
+  .g-row-2 {
+    grid-row: span 2 !important;
+    max-height: none !important; /* Hilangkan batas tinggi default */
+    height: 100% !important;     /* Rentangkan memenuhi 2 baris */
+    overflow: auto !important;   /* Tetap beri scroll di dalam */
+  }
+}
+
+/* 2. LAYAR TABLET (860px - 1379px) - 2 Kolom */
+@media (min-width: 860px) and (max-width: 1379px) {
+  /* Paksa SEMUA card menjadi 100% lebar (mengambil 2 kolom) agar rapi */
+  .contents > .card {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* Paksa semua card memiliki batas tinggi yang sama & scrollbar */
+  .contents > .card,
+  .g-row-2 {
+    grid-row: auto !important; /* Matikan row-span */
+    height: auto !important;
+    max-height: clamp(240px, 42dvh, 372px) !important; /* Kembalikan batas tinggi default */
+    overflow: auto !important; /* Munculkan scroll agar tidak menimpa card bawahnya */
+  }
+
+  /* Netralkan class g-col agar tidak bentrok di tablet */
+  .g-col-2, .g-col-3, .g-col-4 {
+    grid-column: 1 / -1 !important;
+  }
 }
