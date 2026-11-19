@@ -48,13 +48,15 @@
                 </div>
 
                 <WatchlistAiScreener
-                    v-if="currentMode === 'ai' && aiPicksData"
+                    v-if="mountedTabs.ai && aiPicksData"
+                    v-show="currentMode === 'ai'"
                     :uni="aiPicksData.uni"
                     :screen-data="aiPicksData.screenData"
                 />
 
                 <WatchlistPicks
-                    v-if="currentMode === 'picks' && aiPicksData"
+                    v-if="mountedTabs.picks && aiPicksData"
+                    v-show="currentMode === 'picks'"
                     :uni="aiPicksData.uni"
                     :benchmarks="aiPicksData.benchmarks"
                 />
@@ -221,12 +223,15 @@ const handleChangeDate = (newDate) => {
     });
 };
 
+const mountedTabs = ref({ ai: false, picks: false });
+
 const switchMode = (mode) => {
     currentMode.value = mode;
     activeSection.value = 'all';
     const hashMap = { trading: '#trading', investing: '#investing', ai: '#ai-screener', picks: '#avenir-picks' };
     try { history.replaceState(null, '', hashMap[mode] || '#trading'); } catch {}
     if (mode === 'ai' || mode === 'picks') {
+        mountedTabs.value[mode] = true;
         loadAiPicksData();
     }
 };

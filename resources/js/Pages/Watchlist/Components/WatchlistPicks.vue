@@ -8,7 +8,16 @@
   Disinkronkan 1:1 dengan PRD-Avenir-AI-Avenir-Picks & Avenir · Watchlist.html.
 -->
 <template>
-  <div ref="hostEl" id="avenirPicks" class="ap at"></div>
+  <div>
+    <div v-if="isComputing" class="ap-lazy-loading">
+      <div class="ap-lazy-spinner"></div>
+      <div>
+        <strong>Menyiapkan Avenir Picks…</strong>
+        <span>Menghitung simulasi portofolio 130 hari &amp; perbandingan benchmark IHSG/LQ45</span>
+      </div>
+    </div>
+    <div v-show="!isComputing" ref="hostEl" id="avenirPicks" class="ap at"></div>
+  </div>
 </template>
 
 <script setup>
@@ -26,6 +35,8 @@ const props = defineProps({
 });
 
 const hostEl = ref(null);
+const isComputing = ref(true);
+let initTimer = null;
 const dialogIds = ['apLevelDialog', 'apProofDialog', 'apStockDialog', 'atSettings', 'atTradeDialog', 'atBenchmarkDialog'];
 
 function cleanupDialogs() {
@@ -590,12 +601,55 @@ function initModule() {
   update();
 }
 
-onMounted(initModule);
-watch(() => [props.uni, props.benchmarks], initModule);
-onUnmounted(cleanupDialogs);
+function scheduleInit() {
+  if (initTimer) clearTimeout(initTimer);
+  isComputing.value = true;
+  requestAnimationFrame(() => {
+    initTimer = setTimeout(() => {
+      try {
+        initModule();
+      } finally {
+        isComputing.value = false;
+        initTimer = null;
+      }
+    }, 30);
+  });
+}
+
+onMounted(scheduleInit);
+watch(() => [props.uni, props.benchmarks], scheduleInit);
+onUnmounted(() => {
+  if (initTimer) clearTimeout(initTimer);
+  cleanupDialogs();
+});
 </script>
 
 <style>
+.ap-lazy-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 260px;
+  margin-top: 8px;
+  padding: 28px;
+  border: 1px solid #2E2E2E;
+  border-radius: 18px;
+  background: #121212;
+  color: #EAEAE7;
+}
+.ap-lazy-loading strong { display: block; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.ap-lazy-loading span { display: block; font-size: 12.5px; color: #8E8E88; }
+.ap-lazy-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid #2E2E2E;
+  border-top-color: #46C46E;
+  border-radius: 50%;
+  animation: apSpin .75s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes apSpin { to { transform: rotate(360deg); } }
 .ap.at {
   --ap-green: #46C46E; --ap-red: #E2705C; --ap-ink: #EAEAE7; --ap-muted: #8E8E88; --ap-line: #2E2E2E;
   --sans: Arial, Arimo, 'Liberation Sans', 'DejaVu Sans', sans-serif;
