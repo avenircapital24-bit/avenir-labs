@@ -855,4 +855,46 @@ class WatchlistController extends Controller
 
         $data['kinerja_konsensus'] = app(\App\Services\WatchlistBacktestService::class)->runBacktest($data, $history);
     }
+
+    /**
+     * Endpoint API internal untuk tab AI Screener & Avenir Picks (GET /api/watchlist/ai-picks-data)
+     */
+    public function aiPicksData(Request $request)
+    {
+        $uniPath = storage_path('app/watchlist_uni_full.json');
+        $snapPath = storage_path('app/watchlist_ai_snapshot.json');
+        $benchPath = storage_path('app/watchlist_benchmarks.json');
+
+        $service = app(\App\Services\WatchlistAiPicksService::class);
+
+        $uni = null;
+        if (File::exists($uniPath)) {
+            $uni = json_decode(File::get($uniPath), true);
+        }
+        if (!is_array($uni) || empty($uni['d']) || empty($uni['s'])) {
+            $uni = $service->buildUniJson(130, 'watchlist_uni_full.json');
+        }
+
+        $snapshot = null;
+        if (File::exists($snapPath)) {
+            $snapshot = json_decode(File::get($snapPath), true);
+        }
+        if (!is_array($snapshot) || empty($snapshot['rows'])) {
+            $snapshot = $service->buildAiSnapshotJson($uni);
+        }
+
+        $bench = null;
+        if (File::exists($benchPath)) {
+            $bench = json_decode(File::get($benchPath), true);
+        }
+        if (!is_array($bench) || empty($bench['ihsg']['d'])) {
+            $bench = $service->buildBenchmarksJson();
+        }
+
+        return response()->json([
+            'uni' => $uni,
+            'snapshot' => $snapshot,
+            'bench' => $bench,
+        ]);
+    }
 }

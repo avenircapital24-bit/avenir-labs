@@ -513,3 +513,33 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
         ```bash
         php artisan invezgo:check-quota --notify
         ```
+
+29. **Aturan Migrasi & Pengembangan Watchlist v2: Avenir AI & Avenir Picks (Update 19 November 2026):**
+    - **Status Branch**: Diimplementasikan terlebih dahulu di branch `master` (Demo: `demo.researchavenir.com`, `/home/avenir/public_html`). Belum di-deploy ke `live` (`/home/avenir/live_html`).
+    - **Sinkronisasi Data Live -> Demo (2026-11-19)**:
+      - Database `db_avenir_live` telah di-sync ke `db_avenir` (backup demo tersimpan di `/tmp/demo_backup_20261119.sql.gz`), dengan sanitasi email user non-tim menjadi `user_<id>@demo-avenir.test`.
+      - Storage `/home/avenir/live_html/storage/app/` telah di-rsync ke `/home/avenir/public_html/storage/app/` (`--update`, exclude `webmail_db.sqlite`).
+    - **File Baru & Modifikasi**:
+      - Backend Service: `app/Services/WatchlistAiPicksService.php` (`buildUniJson(130, 'watchlist_uni_full.json')`, `buildAiSnapshotJson($uniData)`, `buildBenchmarksJson()`).
+      - Baseline Benchmark: `resources/data/watchlist_benchmarks_baseline.json` (211 sesi IHSG & LQ45 `2026-01-02` s.d. `2026-11-18`, di-extend otomatis dari tabel `market_snapshots`).
+      - Artisan Command: `app/Console/Commands/CalculateWatchlistCommand.php` (otomatis membangun `watchlist_uni_full.json`, `watchlist_ai_snapshot.json`, dan `watchlist_benchmarks.json` saat `php artisan watchlist:calculate`).
+      - Controller & Route: `WatchlistController::aiPicksData` pada `GET /api/watchlist/ai-picks-data` (middleware `['auth', 'verified', 'premium:watchlist']`).
+      - Frontend Engines:
+        - `resources/js/Composables/Watchlist/avenirScreenerDefinitions.js` (36 Trading screeners, `csaStruct`, `skorPeluang`, `dayRows`, `netAt`, `levels`)
+        - `resources/js/Composables/Watchlist/avenirMlEngine.js` (21-fitur Logistic Regression L2 λ=0.02, Adam optimizer 260 iter, walk-forward validation, `explain`, `similar`)
+        - `resources/js/Composables/Watchlist/avenirPicksEngine.js` (`createAvenirPicksEngine`, `createAvenirBenchmarks`, `createAvenirTradingEngine`, `AvenirPicksChart`)
+      - Frontend Components:
+        - `resources/js/Pages/Watchlist/Components/WatchlistAiScreener.vue` (Tab `AI Screener` NEW)
+        - `resources/js/Pages/Watchlist/Components/WatchlistPicks.vue` (Tab `Avenir Picks` NEW)
+        - `resources/js/Pages/Watchlist/Index.vue` (4 tab: `Trading`, `Investing`, `AI Screener`, `Avenir Picks`; deep-link `#trading`, `#investing`, `#ai-screener`, `#avenir-picks`; lazy fetch `/api/watchlist/ai-picks-data`)
+    - **Checklist Migrasi ke Branch `live` (Saat Siap Rilis)**:
+      1. Merge branch `master` ke `live` (atau cherry-pick commit Watchlist v2: AI Screener & Avenir Picks).
+      2. Pastikan `resources/data/watchlist_benchmarks_baseline.json` ikut ter-deploy.
+      3. Jalankan `npm run build` di `/home/avenir/live_html` agar bundle Vite terbaru aktif.
+      4. Jalankan `php artisan watchlist:calculate` di `/home/avenir/live_html` untuk men-generate 3 file JSON di `storage/app/`:
+         - `storage/app/watchlist_uni_full.json`
+         - `storage/app/watchlist_ai_snapshot.json`
+         - `storage/app/watchlist_benchmarks.json`
+      5. Pastikan permission `chown -R avenir:avenir storage/` dan jalankan `php artisan optimize:clear`.
+      6. Verifikasi tab `#ai-screener` dan `#avenir-picks` di `/desk-brief/watchlist`, serta cek response `GET /api/watchlist/ai-picks-data`.
+      7. **Catatan Integrasi Claude API (Opsional)**: Panel "Analis AI" di `WatchlistAiScreener.vue` berjalan dalam mode lokal secara default. Jika ke depan ingin mengaktifkan narasi LLM, tambahkan endpoint backend proxy (jangan menaruh API key di frontend).

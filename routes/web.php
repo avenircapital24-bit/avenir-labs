@@ -160,6 +160,9 @@ Route::get('/desk-brief/watchlist', [\App\Http\Controllers\WatchlistController::
 Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistController::class, 'showStock'])
     ->middleware(['auth', 'verified', 'premium:watchlist'])
     ->name('watchlist.api.stock');
+Route::get('/api/watchlist/ai-picks-data', [\App\Http\Controllers\WatchlistController::class, 'aiPicksData'])
+    ->middleware(['auth', 'verified', 'premium:watchlist'])
+    ->name('watchlist.api.ai-picks-data');
 
 Route::middleware(['auth', 'verified', 'premium:ownership'])->group(function () {
     Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');

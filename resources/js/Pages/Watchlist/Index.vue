@@ -25,11 +25,41 @@
             />
 
             <div class="wrap">
-                <!-- Mode Switcher Tabs Trading vs Investing -->
+                <!-- Mode Switcher Tabs: Trading, Investing, AI Screener, Avenir Picks -->
                 <div class="tabs" id="mode">
                     <button :class="{ on: currentMode === 'trading' }" @click="switchMode('trading')">Trading</button>
                     <button :class="{ on: currentMode === 'investing' }" @click="switchMode('investing')">Investing</button>
+                    <button :class="{ on: currentMode === 'ai' }" @click="switchMode('ai')">
+                        AI Screener <span class="ai-new">NEW</span>
+                    </button>
+                    <button :class="{ on: currentMode === 'picks' }" @click="switchMode('picks')">
+                        Avenir Picks <span class="ai-new">NEW</span>
+                    </button>
                 </div>
+
+                <!-- AI Screener & Avenir Picks Lazy Loading State -->
+                <div v-if="(currentMode === 'ai' || currentMode === 'picks') && aiPicksLoading" class="ai-picks-loading">
+                    <span class="spin"></span>
+                    <span>Memuat dataset riwayat harian &amp; benchmark…</span>
+                </div>
+                <div v-else-if="(currentMode === 'ai' || currentMode === 'picks') && aiPicksError" class="ai-picks-error">
+                    <p>{{ aiPicksError }}</p>
+                    <button type="button" class="retry-btn" @click="loadAiPicksData(true)">Coba lagi</button>
+                </div>
+
+                <WatchlistAiScreener
+                    v-if="currentMode === 'ai' && aiPicksData"
+                    :uni="aiPicksData.uni"
+                    :screen-data="aiPicksData.screenData"
+                />
+
+                <WatchlistPicks
+                    v-if="currentMode === 'picks' && aiPicksData"
+                    :uni="aiPicksData.uni"
+                    :benchmarks="aiPicksData.benchmarks"
+                />
+
+                <template v-if="currentMode === 'trading' || currentMode === 'investing'">
 
                 <!-- Historical Archive Notice Banner -->
                 <div v-if="isHistoricalDate" class="arsip">
@@ -92,6 +122,7 @@
                         Tidak ada screener yang memenuhi kriteria pada kategori ini.
                     </div>
                 </div>
+                </template>
             </div>
 
             <!-- Footer Disclaimer -->
@@ -109,7 +140,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import WatchlistHeader from './Components/WatchlistHeader.vue';
@@ -119,6 +150,8 @@ import WatchlistSectionNav from './Components/WatchlistSectionNav.vue';
 import WatchlistScreenerCard from './Components/WatchlistScreenerCard.vue';
 import WatchlistStockModal from './Components/WatchlistStockModal.vue';
 import WatchlistFootnote from './Components/WatchlistFootnote.vue';
+import WatchlistAiScreener from './Components/WatchlistAiScreener.vue';
+import WatchlistPicks from './Components/WatchlistPicks.vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -132,6 +165,29 @@ const props = defineProps({
 const currentMode = ref('trading');
 const activeSection = ref('all');
 const selectedDate = ref(props.watchlist?.trade_date || '');
+const aiPicksData = ref(null);
+const aiPicksLoading = ref(false);
+const aiPicksError = ref('');
+
+async function loadAiPicksData(force = false) {
+    if (aiPicksData.value && !force) return;
+    if (aiPicksLoading.value) return;
+    aiPicksLoading.value = true;
+    aiPicksError.value = '';
+    try {
+        const res = await fetch('/api/watchlist/ai-picks-data', { credentials: 'same-origin' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (!json?.uni?.days?.length || !json?.screenData?.stocks?.length) {
+            throw new Error('Dataset AI Screener & Avenir Picks belum tersedia.');
+        }
+        aiPicksData.value = json;
+    } catch (err) {
+        aiPicksError.value = `Gagal memuat dataset AI & Picks: ${err.message}`;
+    } finally {
+        aiPicksLoading.value = false;
+    }
+}
 
 const latestDate = computed(() => {
     if (props.watchlist?.days && props.watchlist.days.length) {
@@ -157,7 +213,19 @@ const handleChangeDate = (newDate) => {
 const switchMode = (mode) => {
     currentMode.value = mode;
     activeSection.value = 'all';
+    const hashMap = { trading: '#trading', investing: '#investing', ai: '#ai-screener', picks: '#avenir-picks' };
+    try { history.replaceState(null, '', hashMap[mode] || '#trading'); } catch {}
+    if (mode === 'ai' || mode === 'picks') {
+        loadAiPicksData();
+    }
 };
+
+onMounted(() => {
+    const h = window.location.hash;
+    if (h === '#ai-screener') switchMode('ai');
+    else if (h === '#avenir-picks') switchMode('picks');
+    else if (h === '#investing') switchMode('investing');
+});
 
 const currentSectionsData = computed(() => {
     if (currentMode.value === 'investing') {
@@ -248,6 +316,7 @@ const handlePrint = () => {
     display: flex;
     gap: 8px;
     margin-bottom: 14px;
+    flex-wrap: wrap;
 }
 .tabs button {
     background: #161616;
@@ -259,11 +328,59 @@ const handlePrint = () => {
     border-radius: 8px;
     cursor: pointer;
     transition: all 0.15s;
+    white-space: nowrap;
 }
 .tabs button.on {
     background: rgba(70, 196, 110, 0.12);
     border-color: #2E9E55;
     color: #46C46E;
+}
+.ai-new {
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    border: 1px solid #376b47;
+    color: #46C46E;
+    border-radius: 4px;
+    padding: 2px 5px;
+    margin-left: 6px;
+    vertical-align: middle;
+}
+.ai-picks-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 60px 20px;
+    color: #B6B6B0;
+    font-size: 13px;
+}
+.spin {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #2E2E2E;
+    border-top-color: #46C46E;
+    border-radius: 50%;
+    animation: spin360 0.7s linear infinite;
+}
+@keyframes spin360 { to { transform: rotate(360deg); } }
+.ai-picks-error {
+    background: #2a1a17;
+    border: 1px solid #614034;
+    color: #f0a48f;
+    padding: 20px;
+    border-radius: 10px;
+    text-align: center;
+    margin: 20px 0;
+}
+.retry-btn {
+    margin-top: 12px;
+    background: #155d3e;
+    color: #fff;
+    border: 1px solid #2E9E55;
+    border-radius: 7px;
+    padding: 8px 16px;
+    font-size: 12.5px;
+    cursor: pointer;
 }
 .arsip {
     background: rgba(62, 168, 217, 0.12);
