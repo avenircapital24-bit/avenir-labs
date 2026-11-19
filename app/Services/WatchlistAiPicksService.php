@@ -349,9 +349,9 @@ class WatchlistAiPicksService
                     ->where('symbol_or_metric', $sym)
                     ->where('date', '>', $lastDate)
                     ->orderBy('date', 'asc')
-                    ->get(['date', 'close', 'value']);
+                    ->get(['date', 'value']);
                 foreach ($rows as $r) {
-                    $px = (float)($r->close ?: $r->value);
+                    $px = (float)($r->value ?? 0);
                     $dStr = substr((string)$r->date, 0, 10);
                     if ($px > 0 && $dStr && !in_array($dStr, $bench[$key]['d'], true)) {
                         $bench[$key]['d'][] = $dStr;
