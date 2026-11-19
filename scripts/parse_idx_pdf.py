@@ -245,7 +245,8 @@ def parse_single_pdf(pdf_path, web_url=None):
                 purpose_col = max(0, idx_t)
                 break
 
-    lines = [l.strip() for l in raw_lines if l.strip().startswith('Pembelian') or l.strip().startswith('Penjualan') or l.strip().startswith('Purchase') or l.strip().startswith('Sale')]
+    tx_prefixes = ('Pembelian', 'Penjualan', 'Purchase', 'Sale', 'Pengalihan', 'Transfer')
+    lines = [l.strip() for l in raw_lines if l.strip().startswith(tx_prefixes)]
     total_val = 0
     total_tx_shares = 0
     purposes = []
@@ -253,7 +254,7 @@ def parse_single_pdf(pdf_path, web_url=None):
 
     for idx_line, rl in enumerate(raw_lines):
         st = rl.strip()
-        if st.startswith('Pembelian') or st.startswith('Penjualan') or st.startswith('Purchase') or st.startswith('Sale'):
+        if st.startswith(tx_prefixes):
             nums = re.findall(r'([\d\.]+,\d{2})', st)
             if len(nums) >= 2:
                 try:
@@ -278,6 +279,7 @@ def parse_single_pdf(pdf_path, web_url=None):
 
             if purpose_col is not None:
                 p_parts = []
+                tx_prefixes_stop = ('Pembelian', 'Penjualan', 'Purchase', 'Sale', 'Pengalihan', 'Transfer', 'Jumlah ')
                 for offset in range(0, 4):
                     if idx_line + offset >= len(raw_lines):
                         break
@@ -285,11 +287,7 @@ def parse_single_pdf(pdf_path, web_url=None):
                     cand_st = cand.strip()
                     if offset > 0 and (
                         not cand_st
-                        or cand_st.startswith('Pembelian')
-                        or cand_st.startswith('Penjualan')
-                        or cand_st.startswith('Purchase')
-                        or cand_st.startswith('Sale')
-                        or cand_st.startswith('Jumlah ')
+                        or cand_st.startswith(tx_prefixes_stop)
                         or 'Tujuan' in cand_st
                         or cand_st.startswith('\x0c')
                     ):
@@ -316,7 +314,11 @@ def parse_single_pdf(pdf_path, web_url=None):
 
     final_delta_shares = abs(delta_shares) if delta_shares is not None else total_tx_shares
     avg_price = (total_val / total_tx_shares) if total_tx_shares > 0 else 0
-    final_total_val = total_val if total_val > 0 else (final_delta_shares * avg_price if avg_price > 0 else 0)
+    if final_delta_shares > 0 and avg_price > 0 and total_tx_shares > (final_delta_shares * 1.5):
+        # Hindari double-count tabel halaman Bahasa Indonesia + Bahasa Inggris
+        final_total_val = final_delta_shares * avg_price
+    else:
+        final_total_val = total_val if total_val > 0 else (final_delta_shares * avg_price if avg_price > 0 else 0)
 
     return {
         'status': 'success',
