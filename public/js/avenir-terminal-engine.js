@@ -4436,6 +4436,145 @@ function rngChip(kunci, tk) {
     `<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg></button>`;
 }
 
+function dpOpen(ds, curDate, onPick, titleText = 'Pilih Tanggal') {
+  if (!Array.isArray(ds) || !ds.length) return;
+  const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const yearsSet = new Set(ds.map(d => Number(String(d).slice(0, 4))).filter(Boolean));
+  const curY = new Date().getFullYear();
+  yearsSet.add(curY);
+  const years = Array.from(yearsSet).sort((a, b) => a - b);
+
+  const seed = (curDate && /^\d{4}-\d{2}-\d{2}/.test(curDate)) ? String(curDate).slice(0, 10) : String(ds[ds.length - 1]).slice(0, 10);
+  let selY = Number(seed.slice(0, 4)) || years[years.length - 1];
+  let selM = Number(seed.slice(5, 7)) || 1;
+  let selD = Number(seed.slice(8, 10)) || 1;
+
+  let back = document.getElementById('avdpBack');
+  let sheet = document.getElementById('avdpSheet');
+  if (!back) {
+    back = document.createElement('div');
+    back.id = 'avdpBack';
+    back.className = 'avdp-back';
+    back.style.zIndex = '10020';
+    document.body.appendChild(back);
+  }
+  if (!sheet) {
+    sheet = document.createElement('div');
+    sheet.id = 'avdpSheet';
+    sheet.className = 'avdp-sheet';
+    sheet.style.zIndex = '10021';
+    sheet.innerHTML =
+      `<div class="avdp-grab"></div>` +
+      `<div class="avdp-hd">` +
+        `<button type="button" class="avdp-x" id="avdpBackBtn" aria-label="Kembali">&lsaquo;</button>` +
+        `<span id="avdpTitle">Pilih Tanggal</span>` +
+      `</div>` +
+      `<div class="avdp-input">` +
+        `<input type="text" id="avdpInput" placeholder="DD/MM/YYYY" style="background:transparent;border:none;outline:none;color:var(--text,#f1f5f9);font-size:13px;text-align:center;width:130px;font-family:var(--sans)" />` +
+        `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>` +
+      `</div>` +
+      `<div class="avdp-wheels">` +
+        `<div class="avdp-hl"></div>` +
+        `<div class="avdp-w" id="avdpDayW"></div>` +
+        `<div class="avdp-w" id="avdpMonW"></div>` +
+        `<div class="avdp-w" id="avdpYrW"></div>` +
+      `</div>` +
+      `<button type="button" class="avdp-ok" id="avdpOkBtn">Selesai</button>`;
+    document.body.appendChild(sheet);
+  }
+
+  const titleEl = sheet.querySelector('#avdpTitle');
+  const inpEl = sheet.querySelector('#avdpInput');
+  const dayW = sheet.querySelector('#avdpDayW');
+  const monW = sheet.querySelector('#avdpMonW');
+  const yrW = sheet.querySelector('#avdpYrW');
+  if (titleEl) titleEl.textContent = titleText;
+
+  const syncInp = () => {
+    if (inpEl) inpEl.value = `${String(selD).padStart(2, '0')}/${String(selM).padStart(2, '0')}/${selY}`;
+  };
+
+  const renderDays = () => {
+    const maxD = new Date(selY, selM, 0).getDate();
+    if (selD > maxD) selD = maxD;
+    dayW.innerHTML = `<div class="avdp-pad"></div>` +
+      Array.from({ length: maxD }, (_, i) => `<div class="avdp-i${i + 1 === selD ? ' on' : ''}" data-v="${i + 1}">${i + 1}</div>`).join('') +
+      `<div class="avdp-pad"></div>`;
+  };
+  const renderMons = () => {
+    monW.innerHTML = `<div class="avdp-pad"></div>` +
+      MONTHS.map((m, i) => `<div class="avdp-i${i + 1 === selM ? ' on' : ''}" data-v="${i + 1}">${m}</div>`).join('') +
+      `<div class="avdp-pad"></div>`;
+  };
+  const renderYrs = () => {
+    yrW.innerHTML = `<div class="avdp-pad"></div>` +
+      years.map(y => `<div class="avdp-i${y === selY ? ' on' : ''}" data-v="${y}">${y}</div>`).join('') +
+      `<div class="avdp-pad"></div>`;
+  };
+
+  const scrollWheels = (smooth = false) => {
+    const opt = { behavior: smooth ? 'smooth' : 'auto' };
+    dayW.scrollTo({ top: (selD - 1) * 44, ...opt });
+    monW.scrollTo({ top: (selM - 1) * 44, ...opt });
+    const yi = Math.max(0, years.indexOf(selY));
+    yrW.scrollTo({ top: yi * 44, ...opt });
+  };
+
+  const refreshActive = () => {
+    dayW.querySelectorAll('.avdp-i').forEach(el => el.classList.toggle('on', Number(el.dataset.v) === selD));
+    monW.querySelectorAll('.avdp-i').forEach(el => el.classList.toggle('on', Number(el.dataset.v) === selM));
+    yrW.querySelectorAll('.avdp-i').forEach(el => el.classList.toggle('on', Number(el.dataset.v) === selY));
+    syncInp();
+  };
+
+  renderDays(); renderMons(); renderYrs(); syncInp();
+
+  let tD, tM, tY;
+  dayW.onscroll = () => { clearTimeout(tD); tD = setTimeout(() => { const maxD = new Date(selY, selM, 0).getDate(); selD = Math.max(1, Math.min(maxD, Math.round(dayW.scrollTop / 44) + 1)); refreshActive(); }, 60); };
+  monW.onscroll = () => { clearTimeout(tM); tM = setTimeout(() => { selM = Math.max(1, Math.min(12, Math.round(monW.scrollTop / 44) + 1)); renderDays(); refreshActive(); }, 60); };
+  yrW.onscroll = () => { clearTimeout(tY); tY = setTimeout(() => { const yi = Math.max(0, Math.min(years.length - 1, Math.round(yrW.scrollTop / 44))); selY = years[yi]; renderDays(); refreshActive(); }, 60); };
+
+  dayW.onclick = e => { const it = e.target.closest('.avdp-i'); if (it) { selD = Number(it.dataset.v); refreshActive(); scrollWheels(true); } };
+  monW.onclick = e => { const it = e.target.closest('.avdp-i'); if (it) { selM = Number(it.dataset.v); renderDays(); refreshActive(); scrollWheels(true); } };
+  yrW.onclick = e => { const it = e.target.closest('.avdp-i'); if (it) { selY = Number(it.dataset.v); renderDays(); refreshActive(); scrollWheels(true); } };
+
+  if (inpEl) {
+    inpEl.onchange = () => {
+      const raw = inpEl.value.trim();
+      let m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (m) { selD = Number(m[1]); selM = Number(m[2]); selY = Number(m[3]); }
+      else if ((m = raw.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/))) { selY = Number(m[1]); selM = Number(m[2]); selD = Number(m[3]); }
+      if (!years.includes(selY)) selY = years[years.length - 1];
+      selM = Math.max(1, Math.min(12, selM));
+      renderDays(); refreshActive(); scrollWheels(true);
+    };
+  }
+
+  const closeDp = () => {
+    back.classList.remove('on');
+    sheet.classList.remove('on');
+  };
+  back.onclick = closeDp;
+  sheet.querySelector('#avdpBackBtn').onclick = closeDp;
+  sheet.querySelector('#avdpOkBtn').onclick = () => {
+    const targetIso = `${selY}-${String(selM).padStart(2, '0')}-${String(selD).padStart(2, '0')}`;
+    let best = ds[0];
+    let bestDiff = Infinity;
+    const tMs = Date.parse(targetIso) || 0;
+    for (let i = 0; i < ds.length; i++) {
+      const dMs = Date.parse(String(ds[i]).slice(0, 10)) || 0;
+      const diff = Math.abs(dMs - tMs);
+      if (diff < bestDiff) { bestDiff = diff; best = ds[i]; }
+    }
+    closeDp();
+    if (typeof onPick === 'function') onPick(best);
+  };
+
+  back.classList.add('on');
+  sheet.classList.add('on');
+  requestAnimationFrame(() => scrollWheels(false));
+}
+
 function rngPop(chip, kunci, tk, sesudah) {
   const ds = flowDates(tk);
   if (!ds.length) return;
@@ -4569,7 +4708,7 @@ function rngPop(chip, kunci, tk, sesudah) {
       dpOpen(ds, ds[activeStartIdx], t => {
         const idx = ds.indexOf(t);
         if (idx >= 0 && idx <= activeEndIdx) { activeStartIdx = idx; updateDisplay(); }
-      });
+      }, 'Start Date');
     }
   };
   endValEl.onclick = () => {
@@ -4577,7 +4716,7 @@ function rngPop(chip, kunci, tk, sesudah) {
       dpOpen(ds, ds[activeEndIdx], t => {
         const idx = ds.indexOf(t);
         if (idx >= 0 && idx >= activeStartIdx) { activeEndIdx = idx; updateDisplay(); }
-      });
+      }, 'End Date');
     }
   };
 

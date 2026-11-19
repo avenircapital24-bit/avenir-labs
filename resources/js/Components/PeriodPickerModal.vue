@@ -1,6 +1,6 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
-import { Calendar, ChevronDown, Check, X } from 'lucide-vue-next';
+import { ref, computed, watch, nextTick } from 'vue';
+import { Calendar, ChevronDown, ChevronLeft, Check, X } from 'lucide-vue-next';
 
 const props = defineProps({
   modelValue: {
@@ -23,10 +23,23 @@ const isOpen = ref(false);
 const draftPreset = ref(props.modelValue?.preset || 'all');
 const draftStart = ref(props.modelValue?.start || '');
 const draftEnd = ref(props.modelValue?.end || '');
-const startInputRef = ref(null);
-const endInputRef = ref(null);
+
+// Sub-sheet Wheel Date Picker state (Start Date / End Date — Gambar 3)
+const wheelTarget = ref(null); // null | 'start' | 'end'
+const wheelDay = ref(1);
+const wheelMonth = ref(1);
+const wheelYear = ref(new Date().getFullYear());
+const wheelInputText = ref('');
+
+const dayWheelRef = ref(null);
+const monthWheelRef = ref(null);
+const yearWheelRef = ref(null);
 
 const BULAN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const BULAN_LONG = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
 
 const presets = [
   { id: 'all', label: 'Semua Periode' },
@@ -37,6 +50,42 @@ const presets = [
   { id: 'ytd', label: 'Year to Date' },
   { id: '1y', label: 'Last 1 Year' },
 ];
+
+const wheelYears = computed(() => {
+  const curY = new Date().getFullYear();
+  const minY = 2020;
+  const maxY = Math.max(curY + 2, wheelYear.value + 2);
+  const arr = [];
+  for (let y = minY; y <= maxY; y++) arr.push(y);
+  return arr;
+});
+
+const daysInSelectedMonth = computed(() => {
+  return new Date(wheelYear.value, wheelMonth.value, 0).getDate();
+});
+
+const wheelDays = computed(() => {
+  const count = daysInSelectedMonth.value;
+  const arr = [];
+  for (let d = 1; d <= count; d++) arr.push(d);
+  return arr;
+});
+
+watch(daysInSelectedMonth, (maxD) => {
+  if (wheelDay.value > maxD) {
+    wheelDay.value = maxD;
+  }
+});
+
+function syncWheelInputText() {
+  const dd = String(wheelDay.value).padStart(2, '0');
+  const mm = String(wheelMonth.value).padStart(2, '0');
+  wheelInputText.value = `${dd}/${mm}/${wheelYear.value}`;
+}
+
+watch([wheelDay, wheelMonth, wheelYear], () => {
+  if (wheelTarget.value) syncWheelInputText();
+});
 
 function getAnchorIso() {
   if (props.anchorDate && /^\d{4}-\d{2}-\d{2}$/.test(props.anchorDate)) {
@@ -115,6 +164,7 @@ function openModal() {
     draftStart.value = r.start;
     draftEnd.value = r.end;
   }
+  wheelTarget.value = null;
   isOpen.value = true;
 }
 
@@ -125,24 +175,99 @@ function selectPreset(id) {
   draftEnd.value = r.end;
 }
 
-function onCustomDateChange() {
+function scrollWheelToValues(smooth = false) {
+  const itemH = 44;
+  const behavior = smooth ? 'smooth' : 'auto';
+  if (dayWheelRef.value) {
+    dayWheelRef.value.scrollTo({ top: (wheelDay.value - 1) * itemH, behavior });
+  }
+  if (monthWheelRef.value) {
+    monthWheelRef.value.scrollTo({ top: (wheelMonth.value - 1) * itemH, behavior });
+  }
+  if (yearWheelRef.value) {
+    const yIdx = Math.max(0, wheelYears.value.indexOf(wheelYear.value));
+    yearWheelRef.value.scrollTo({ top: yIdx * itemH, behavior });
+  }
+}
+
+function openWheelPicker(target) {
+  const currentIso = target === 'start' ? draftStart.value : draftEnd.value;
+  const seedIso = (currentIso && /^\d{4}-\d{2}-\d{2}$/.test(currentIso)) ? currentIso : getAnchorIso();
+  const [y, m, d] = seedIso.split('-').map(Number);
+  wheelYear.value = y;
+  wheelMonth.value = m;
+  wheelDay.value = d;
+  wheelTarget.value = target;
+  syncWheelInputText();
+  nextTick(() => scrollWheelToValues(false));
+}
+
+let wheelTimers = {};
+function onWheelScroll(type, el) {
+  if (!el) return;
+  clearTimeout(wheelTimers[type]);
+  wheelTimers[type] = setTimeout(() => {
+    const idx = Math.round(el.scrollTop / 44);
+    if (type === 'day') {
+      const clamped = Math.max(0, Math.min(wheelDays.value.length - 1, idx));
+      wheelDay.value = wheelDays.value[clamped];
+    } else if (type === 'month') {
+      const clamped = Math.max(0, Math.min(11, idx));
+      wheelMonth.value = clamped + 1;
+    } else if (type === 'year') {
+      const clamped = Math.max(0, Math.min(wheelYears.value.length - 1, idx));
+      wheelYear.value = wheelYears.value[clamped];
+    }
+  }, 60);
+}
+
+function pickWheelItem(type, val) {
+  if (type === 'day') wheelDay.value = val;
+  else if (type === 'month') wheelMonth.value = val;
+  else if (type === 'year') wheelYear.value = val;
+  nextTick(() => scrollWheelToValues(true));
+}
+
+function onWheelInputChange() {
+  const raw = wheelInputText.value.trim();
+  let y, m, d;
+  let match = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (match) {
+    d = Number(match[1]);
+    m = Number(match[2]);
+    y = Number(match[3]);
+  } else if ((match = raw.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/))) {
+    y = Number(match[1]);
+    m = Number(match[2]);
+    d = Number(match[3]);
+  }
+  if (y && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+    wheelYear.value = y;
+    wheelMonth.value = m;
+    const maxD = new Date(y, m, 0).getDate();
+    wheelDay.value = Math.min(d, maxD);
+    nextTick(() => scrollWheelToValues(true));
+  }
+}
+
+function confirmWheelDate() {
+  const dd = String(wheelDay.value).padStart(2, '0');
+  const mm = String(wheelMonth.value).padStart(2, '0');
+  const pickedIso = `${wheelYear.value}-${mm}-${dd}`;
+  if (wheelTarget.value === 'start') {
+    draftStart.value = pickedIso;
+    if (!draftEnd.value) draftEnd.value = getAnchorIso();
+  } else {
+    draftEnd.value = pickedIso;
+    if (!draftStart.value) draftStart.value = pickedIso;
+  }
   draftPreset.value = 'custom';
   if (draftStart.value && draftEnd.value && draftStart.value > draftEnd.value) {
     const tmp = draftStart.value;
     draftStart.value = draftEnd.value;
     draftEnd.value = tmp;
   }
-}
-
-function openNativePicker(inputRef) {
-  const el = inputRef?.value;
-  if (!el) return;
-  if (typeof el.showPicker === 'function') {
-    el.showPicker();
-  } else {
-    el.focus();
-    el.click();
-  }
+  wheelTarget.value = null;
 }
 
 function applySelection() {
@@ -201,32 +326,18 @@ function applySelection() {
             <div class="av-pm-range">
               <div class="av-pm-col">
                 <div class="av-pm-lbl">Start</div>
-                <div class="av-pm-datebox" @click="openNativePicker(startInputRef)">
+                <button type="button" class="av-pm-datebox" @click="openWheelPicker('start')">
                   <span class="av-pm-dateval">{{ fmtLong(draftStart) }}</span>
                   <Calendar class="w-4 h-4 text-slate-400 shrink-0" />
-                  <input
-                    ref="startInputRef"
-                    v-model="draftStart"
-                    type="date"
-                    class="av-pm-hidden-input"
-                    @change="onCustomDateChange"
-                  />
-                </div>
+                </button>
               </div>
               <span class="av-pm-dash">-</span>
               <div class="av-pm-col">
                 <div class="av-pm-lbl">End</div>
-                <div class="av-pm-datebox" @click="openNativePicker(endInputRef)">
+                <button type="button" class="av-pm-datebox" @click="openWheelPicker('end')">
                   <span class="av-pm-dateval">{{ fmtLong(draftEnd) }}</span>
                   <Calendar class="w-4 h-4 text-slate-400 shrink-0" />
-                  <input
-                    ref="endInputRef"
-                    v-model="draftEnd"
-                    type="date"
-                    class="av-pm-hidden-input"
-                    @change="onCustomDateChange"
-                  />
-                </div>
+                </button>
               </div>
             </div>
 
@@ -234,6 +345,80 @@ function applySelection() {
               Apply
             </button>
           </div>
+        </div>
+
+        <!-- Wheel Date Picker Sub-Sheet (Gambar 3 Stockbit Style) -->
+        <div v-if="wheelTarget" class="av-pm-wheel-sheet" role="dialog" aria-modal="true" :aria-label="wheelTarget === 'start' ? 'Start Date' : 'End Date'">
+          <div class="av-pm-handle"></div>
+          <div class="av-pm-header">
+            <button type="button" class="av-pm-close" @click="wheelTarget = null" aria-label="Kembali">
+              <ChevronLeft class="w-5 h-5" />
+            </button>
+            <h3 class="av-pm-title">{{ wheelTarget === 'start' ? 'Start Date' : 'End Date' }}</h3>
+            <span class="av-pm-spacer"></span>
+          </div>
+
+          <div class="av-pm-wheel-input-wrap">
+            <input
+              v-model="wheelInputText"
+              type="text"
+              placeholder="DD/MM/YYYY"
+              class="av-pm-wheel-input"
+              @change="onWheelInputChange"
+              @keyup.enter="onWheelInputChange"
+            />
+            <Calendar class="w-4 h-4 text-[#22c98d] shrink-0" />
+          </div>
+
+          <div class="av-pm-wheels">
+            <div class="av-pm-hl"></div>
+            <div ref="dayWheelRef" class="av-pm-wheel" @scroll="onWheelScroll('day', dayWheelRef)">
+              <div class="av-pm-pad"></div>
+              <button
+                v-for="d in wheelDays"
+                :key="d"
+                type="button"
+                class="av-pm-witem"
+                :class="{ on: d === wheelDay }"
+                @click="pickWheelItem('day', d)"
+              >
+                {{ d }}
+              </button>
+              <div class="av-pm-pad"></div>
+            </div>
+            <div ref="monthWheelRef" class="av-pm-wheel" @scroll="onWheelScroll('month', monthWheelRef)">
+              <div class="av-pm-pad"></div>
+              <button
+                v-for="(mName, idx) in BULAN_LONG"
+                :key="mName"
+                type="button"
+                class="av-pm-witem"
+                :class="{ on: idx + 1 === wheelMonth }"
+                @click="pickWheelItem('month', idx + 1)"
+              >
+                {{ mName }}
+              </button>
+              <div class="av-pm-pad"></div>
+            </div>
+            <div ref="yearWheelRef" class="av-pm-wheel" @scroll="onWheelScroll('year', yearWheelRef)">
+              <div class="av-pm-pad"></div>
+              <button
+                v-for="y in wheelYears"
+                :key="y"
+                type="button"
+                class="av-pm-witem"
+                :class="{ on: y === wheelYear }"
+                @click="pickWheelItem('year', y)"
+              >
+                {{ y }}
+              </button>
+              <div class="av-pm-pad"></div>
+            </div>
+          </div>
+
+          <button type="button" class="av-pm-apply" @click="confirmWheelDate">
+            Selesai
+          </button>
         </div>
       </div>
     </Teleport>
@@ -412,13 +597,17 @@ function applySelection() {
 }
 .av-pm-datebox {
   position: relative;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 8px 4px;
+  background: transparent;
+  border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.16);
   cursor: pointer;
+  text-align: left;
 }
 .av-pm-datebox:hover {
   border-bottom-color: #22c98d;
@@ -427,14 +616,6 @@ function applySelection() {
   font-size: 13px;
   color: #f1f5f9;
   font-weight: 500;
-}
-.av-pm-hidden-input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  width: 100%;
-  height: 100%;
 }
 .av-pm-apply {
   width: 100%;
@@ -450,6 +631,92 @@ function applySelection() {
 }
 .av-pm-apply:hover {
   background: #0ea572;
+}
+.av-pm-wheel-sheet {
+  position: fixed;
+  z-index: 10002;
+  width: min(440px, 100vw);
+  background: #1f2228;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px 18px 14px 14px;
+  padding: 10px 18px 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.av-pm-wheel-input-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+}
+.av-pm-wheel-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f1f5f9;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+.av-pm-wheels {
+  position: relative;
+  display: grid;
+  grid-template-columns: 0.9fr 1.4fr 1fr;
+  height: 220px;
+  overflow: hidden;
+  user-select: none;
+}
+.av-pm-hl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 88px;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 999px;
+  pointer-events: none;
+}
+.av-pm-wheel {
+  height: 220px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  position: relative;
+  z-index: 1;
+}
+.av-pm-wheel::-webkit-scrollbar {
+  display: none;
+}
+.av-pm-pad {
+  height: 88px;
+}
+.av-pm-witem {
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  scroll-snap-align: center;
+  background: transparent;
+  border: none;
+  color: #64748b;
+  font-size: 14.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.12s ease, font-size 0.12s ease;
+}
+.av-pm-witem.on {
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 16px;
 }
 </style>
 
