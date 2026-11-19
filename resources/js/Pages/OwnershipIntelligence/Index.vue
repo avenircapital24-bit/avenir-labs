@@ -13,7 +13,7 @@ import {
   selectedKey,
   setSelected,
 } from '@/Composables/useOwnershipLogic';
-import { OI_COLORS, fmtNum, fmtPct } from '@/Composables/useOwnershipV2Helpers';
+import { OI_COLORS, fmtNum, fmtPct, parseDateSortable } from '@/Composables/useOwnershipV2Helpers';
 
 import SelectorPanel from './Components/SelectorPanel.vue';
 import PemegangSahamPane from './Components/PemegangSahamPane.vue';
@@ -70,8 +70,21 @@ const sumberSummary = computed(() => {
     .sort((a, b) => a.tier.localeCompare(b.tier) || b.emitenCount - a.emitenCount)
     .slice(0, 25);
 
+  const kseiDate = stats.latestDate || '—';
+  let bestDate = kseiDate;
+  let bestUrut = parseDateSortable(kseiDate).urut || 0;
+  (data.changes || []).forEach((c) => {
+    if (!c?.date) return;
+    const u = parseDateSortable(c.date);
+    if (u.urut > bestUrut) {
+      bestUrut = u.urut;
+      bestDate = u.label.toUpperCase().replace(/\s+/g, '-');
+    }
+  });
+
   return {
-    latestDate: stats.latestDate || '—',
+    latestDate: bestDate,
+    kseiLatestDate: kseiDate,
     prevDate: stats.prevDate || '—',
     issuerCount: stats.issuers || auditList.length || 0,
     investorCount: stats.investors || Object.keys(data.investorSummaries || {}).length || 0,
@@ -224,7 +237,7 @@ onUnmounted(() => {
               <div class="ptitle">Ownership Intelligence</div>
             </div>
             <div class="right">
-              <div class="lastupd">Latest source: <b id="sideDate">-</b></div>
+              <div class="lastupd">Latest source: <b id="sideDate">{{ sumberSummary.latestDate }}</b></div>
               <div class="pbtns">
                 <div class="oi-search-inline">
                   <span style="color: var(--muted); font-size: 12px;">⌕</span>
