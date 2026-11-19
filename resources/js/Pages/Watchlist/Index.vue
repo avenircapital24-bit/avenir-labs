@@ -175,8 +175,19 @@ async function loadAiPicksData(force = false) {
     aiPicksLoading.value = true;
     aiPicksError.value = '';
     try {
-        const res = await fetch('/api/watchlist/ai-picks-data', { credentials: 'same-origin' });
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 45000);
+        const res = await fetch('/api/watchlist/ai-picks-data', {
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
+            signal: ctrl.signal,
+        });
+        clearTimeout(timer);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+            throw new Error('Respons server bukan JSON (sesi login mungkin berakhir, silakan muat ulang halaman).');
+        }
         const json = await res.json();
         if (!json?.uni?.days?.length || !json?.screenData?.stocks?.length) {
             throw new Error('Dataset AI Screener & Avenir Picks belum tersedia.');

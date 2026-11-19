@@ -867,6 +867,20 @@ class WatchlistController extends Controller
 
         $service = app(\App\Services\WatchlistAiPicksService::class);
 
+        $hasAllCached = File::exists($uniPath) && File::exists($snapPath) && File::exists($benchPath)
+            && File::size($uniPath) > 1000 && File::size($snapPath) > 500 && File::size($benchPath) > 100;
+
+        if ($hasAllCached) {
+            $payload = '{"uni":' . File::get($uniPath)
+                . ',"screenData":' . File::get($snapPath)
+                . ',"benchmarks":' . File::get($benchPath) . '}';
+
+            return response($payload, 200, [
+                'Content-Type' => 'application/json; charset=utf-8',
+                'Cache-Control' => 'public, max-age=300, stale-while-revalidate=3600',
+            ]);
+        }
+
         $uni = null;
         if (File::exists($uniPath)) {
             $uni = json_decode(File::get($uniPath), true);
