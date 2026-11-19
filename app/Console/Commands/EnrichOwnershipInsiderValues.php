@@ -168,6 +168,13 @@ class EnrichOwnershipInsiderValues extends Command
                                 }
                             }
                         } else {
+                            if (isset($r['sharesNow'], $r['sharesPrev']) && $r['sharesNow'] != $r['sharesPrev']) {
+                                $expected = (float) $r['sharesNow'] - (float) $r['sharesPrev'];
+                                $curChg = (float) ($r['change'] ?? 0);
+                                if ($curChg == 0 || abs(abs($curChg) * 1000 - abs($expected)) <= 10) {
+                                    $r['change'] = $expected;
+                                }
+                            }
                             $rawChg = !empty($r['change'])
                                 ? (float) $r['change']
                                 : ((float) ($r['sharesNow'] ?? 0) - (float) ($r['sharesPrev'] ?? 0));
