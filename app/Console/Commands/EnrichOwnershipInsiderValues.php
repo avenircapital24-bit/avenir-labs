@@ -71,7 +71,9 @@ class EnrichOwnershipInsiderValues extends Command
 
         foreach ($coreData['changes'] ?? [] as $c) {
             if (($c['source'] ?? '') === 'Laporan IDX' || !empty($c['pdfUrl'])) {
-                if (empty($c['purpose']) && !empty($c['pdfUrl'])) {
+                $badPrice = (!empty($c['avgPrice']) && (float) $c['avgPrice'] > 500000)
+                    || (!empty($c['totalValue']) && (float) $c['totalValue'] > 5e13);
+                if ((empty($c['purpose']) || $badPrice) && !empty($c['pdfUrl'])) {
                     $collectPdf($c['pdfUrl']);
                 }
             }
@@ -96,16 +98,22 @@ class EnrichOwnershipInsiderValues extends Command
         foreach ($coreData['changes'] as &$c) {
             $isIdx = ($c['source'] ?? '') === 'Laporan IDX' || !empty($c['pdfUrl']);
             if ($isIdx) {
+                $badPrice = (!empty($c['avgPrice']) && (float) $c['avgPrice'] > 500000)
+                    || (!empty($c['totalValue']) && (float) $c['totalValue'] > 5e13);
                 $meta = !empty($c['pdfUrl']) ? ($pdfMetaByUrl[$c['pdfUrl']] ?? null) : null;
+                if ($badPrice) {
+                    $c['avgPrice'] = ($meta && !empty($meta['avg_price']) && (float) $meta['avg_price'] <= 500000) ? $meta['avg_price'] : null;
+                    $c['totalValue'] = ($meta && !empty($meta['total_value']) && (float) $meta['total_value'] <= 5e13) ? $meta['total_value'] : null;
+                }
                 if ($meta) {
                     if (empty($c['purpose']) && !empty($meta['purpose'])) {
                         $c['purpose'] = $meta['purpose'];
                         $idxUpdated++;
                     }
-                    if (empty($c['avgPrice']) && !empty($meta['avg_price'])) {
+                    if (empty($c['avgPrice']) && !empty($meta['avg_price']) && (float) $meta['avg_price'] <= 500000) {
                         $c['avgPrice'] = $meta['avg_price'];
                     }
-                    if (empty($c['totalValue']) && !empty($meta['total_value'])) {
+                    if (empty($c['totalValue']) && !empty($meta['total_value']) && (float) $meta['total_value'] <= 5e13) {
                         $c['totalValue'] = $meta['total_value'];
                     }
                 }
@@ -141,15 +149,21 @@ class EnrichOwnershipInsiderValues extends Command
                     foreach ($rows as &$r) {
                         $isIdx = ($r['source'] ?? '') === 'Laporan IDX' || !empty($r['pdfUrl']);
                         if ($isIdx) {
+                            $badPrice = (!empty($r['avgPrice']) && (float) $r['avgPrice'] > 500000)
+                                || (!empty($r['totalValue']) && (float) $r['totalValue'] > 5e13);
                             $meta = !empty($r['pdfUrl']) ? ($pdfMetaByUrl[$r['pdfUrl']] ?? null) : null;
+                            if ($badPrice) {
+                                $r['avgPrice'] = ($meta && !empty($meta['avg_price']) && (float) $meta['avg_price'] <= 500000) ? $meta['avg_price'] : null;
+                                $r['totalValue'] = ($meta && !empty($meta['total_value']) && (float) $meta['total_value'] <= 5e13) ? $meta['total_value'] : null;
+                            }
                             if ($meta) {
                                 if (empty($r['purpose']) && !empty($meta['purpose'])) {
                                     $r['purpose'] = $meta['purpose'];
                                 }
-                                if (empty($r['avgPrice']) && !empty($meta['avg_price'])) {
+                                if (empty($r['avgPrice']) && !empty($meta['avg_price']) && (float) $meta['avg_price'] <= 500000) {
                                     $r['avgPrice'] = $meta['avg_price'];
                                 }
-                                if (empty($r['totalValue']) && !empty($meta['total_value'])) {
+                                if (empty($r['totalValue']) && !empty($meta['total_value']) && (float) $meta['total_value'] <= 5e13) {
                                     $r['totalValue'] = $meta['total_value'];
                                 }
                             }

@@ -258,9 +258,21 @@ def parse_single_pdf(pdf_path, web_url=None):
             if len(nums) >= 2:
                 try:
                     q = float(nums[0].replace('.', '').replace(',', '.'))
-                    p = float(nums[1].replace('.', '').replace(',', '.'))
-                    total_val += (q * p)
-                    total_tx_shares += q
+                    # Kolom Harga (Rp) berada setelah kata 'Biasa'/'Common' atau angka kedua jika <= 500.000
+                    p_cand = float(nums[-1].replace('.', '').replace(',', '.')) if len(nums) > 2 else float(nums[1].replace('.', '').replace(',', '.'))
+                    if p_cand > 500000:
+                        # Cari kandidat angka wajar harga saham (0 < x <= 500.000) dari nums[1:]
+                        valid_ps = []
+                        for n_str in nums[1:]:
+                            v = float(n_str.replace('.', '').replace(',', '.'))
+                            if 0 < v <= 500000:
+                                valid_ps.append(v)
+                        p = valid_ps[0] if valid_ps else 0
+                    else:
+                        p = p_cand
+                    if p > 0:
+                        total_val += (q * p)
+                        total_tx_shares += q
                 except Exception:
                     pass
 
