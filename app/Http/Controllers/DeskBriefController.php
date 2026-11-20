@@ -33,8 +33,9 @@ class DeskBriefController extends Controller
         $dataUrl = null;
         $historyUrl = null;
         if ($latestSnapshot && $latestSnapshot->file_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($latestSnapshot->file_path)) {
-            $dataUrl = '/storage/' . $latestSnapshot->file_path;
-            $historyUrl = str_replace('ownership_data_', 'ownership_history_', $dataUrl);
+            $ver = @filemtime(\Illuminate\Support\Facades\Storage::disk('public')->path($latestSnapshot->file_path)) ?: time();
+            $dataUrl = '/storage/' . $latestSnapshot->file_path . '?v=' . $ver;
+            $historyUrl = str_replace('ownership_data_', 'ownership_history_', '/storage/' . $latestSnapshot->file_path) . '?v=' . $ver;
         }
 
         // Automatic Fallback: Find latest JSON file in storage/app/public/ownership_data
@@ -44,8 +45,9 @@ class DeskBriefController extends Controller
             natsort($jsonFiles);
             $jsonFiles = array_reverse(array_values($jsonFiles));
             if (!empty($jsonFiles)) {
-                $dataUrl = '/storage/' . $jsonFiles[0];
-                $historyUrl = str_replace('ownership_data_', 'ownership_history_', $dataUrl);
+                $ver = @filemtime(\Illuminate\Support\Facades\Storage::disk('public')->path($jsonFiles[0])) ?: time();
+                $dataUrl = '/storage/' . $jsonFiles[0] . '?v=' . $ver;
+                $historyUrl = str_replace('ownership_data_', 'ownership_history_', '/storage/' . $jsonFiles[0]) . '?v=' . $ver;
             }
         }
 

@@ -9,7 +9,7 @@ use App\Jobs\ProcessOwnershipCsvJob;
 
 class BuildOwnershipDataCommand extends Command
 {
-    protected $signature = 'ownership:build {--date= : Tanggal periode (YYYY-MM-DD)} {--force : Paksa generate ulang snapshot baru}';
+    protected $signature = 'ownership:build {--date= : Tanggal periode (YYYY-MM-DD)} {--snapshot-id= : Gunakan Snapshot ID spesifik} {--force : Paksa generate ulang snapshot baru}';
     protected $description = 'Membangun file JSON ownership_data dan ownership_history (Insider & Grup) dari file Excel KSEI yang ada';
 
     public function handle(): int
@@ -41,9 +41,12 @@ class BuildOwnershipDataCommand extends Command
         // 2. Ambil snapshot terakhir atau buat snapshot baru
         $periodDate = $this->option('date') ?: date('Y-m-d');
         $force = $this->option('force');
+        $explicitId = $this->option('snapshot-id');
 
         $latestSnapshot = null;
-        if (!$force) {
+        if ($explicitId) {
+            $latestSnapshot = DB::table('ownership_snapshots')->find((int) $explicitId);
+        } elseif (!$force) {
             $latestSnapshot = DB::table('ownership_snapshots')
                 ->orderBy('period_date', 'desc')
                 ->orderBy('id', 'desc')

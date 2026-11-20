@@ -237,8 +237,15 @@ class OwnershipController extends Controller
             // Dispatch job to process the Excel files in background if Excel is present
             if ($hasDaily || $hasMonthly) {
                 $primaryDailyPath = count($daily5pctPaths) > 0 ? implode('|', $daily5pctPaths) : null;
-                ProcessOwnershipCsvJob::dispatch($snapshotId, $primaryDailyPath, $monthlyTypePath, $monthlyClassificationPath, $monthly1pctPath);
-                Log::info("ProcessOwnershipCsvJob Dispatched to Queue. Snapshot ID: $snapshotId, Daily files count: " . count($daily5pctPaths));
+                if (config('queue.default') === 'sync') {
+                    $artisan = base_path('artisan');
+                    $cmd = 'nohup php ' . escapeshellarg($artisan) . ' ownership:build --snapshot-id=' . (int) $snapshotId . ' > /dev/null 2>&1 &';
+                    @exec($cmd);
+                    Log::info("Spawned background ownership:build for Snapshot ID: $snapshotId (sync queue fallback)");
+                } else {
+                    ProcessOwnershipCsvJob::dispatch($snapshotId, $primaryDailyPath, $monthlyTypePath, $monthlyClassificationPath, $monthly1pctPath);
+                    Log::info("ProcessOwnershipCsvJob Dispatched to Queue. Snapshot ID: $snapshotId, Daily files count: " . count($daily5pctPaths));
+                }
                 return back()->with('success', ($hasDaily ? count($daily5pctPaths) . ' File Harian ' : '') . ($hasPdf ? count($pdfFiles) . ' PDF IDX ' : '') . 'berhasil diunggah. Sistem sedang memproses data di latar belakang.');
             }
 
@@ -604,9 +611,10 @@ class OwnershipController extends Controller
                 array_unshift($coreData['changes'], $changeEntry);
             }
 
-            // 3. Inject into history insiderData if available
+            // 3. Inject into history insiderData if available (latest snapshot is at the end of array)
             if ($historyData && isset($historyData['insiderData']['snapshots']) && count($historyData['insiderData']['snapshots']) > 0) {
-                $firstSnap = &$historyData['insiderData']['snapshots'][0];
+                $lastSnapIdx = count($historyData['insiderData']['snapshots']) - 1;
+                $firstSnap = &$historyData['insiderData']['snapshots'][$lastSnapIdx];
                 if (!isset($firstSnap['issuers'][$ticker])) {
                     $firstSnap['issuers'][$ticker] = [];
                 }
