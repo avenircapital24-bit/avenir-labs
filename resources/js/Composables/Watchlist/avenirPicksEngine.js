@@ -873,7 +873,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     return null;
   }
 
-  function simulate({ days, market, signalAt, benchmark = {}, first = 25, end = days.length - 1, config = {} }) {
+  function createSimulation({ days, market, signalAt, benchmark = {}, first = 25, end = days.length - 1, config = {} }) {
     const cfg = settings(config);
     const buyFee = cfg.buyFee / 100;
     const sellFee = cfg.sellFee / 100;
@@ -1013,11 +1013,11 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     }
 
     snapshot(first);
-    for (let i = first + 1; i <= end; i++) {
+    function step(i) {
       const missing = Array.from(positions.keys()).find((s) => !validBar(bar(market, s, i)));
       if (missing) {
         problem = { symbol: missing, date: days[i], reason: 'OHLC posisi aktif tidak lengkap' };
-        break;
+        return false;
       }
       const signalDate = days[i - 1];
       const signals = signalAt(i - 1) || [];
@@ -1172,20 +1172,50 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
         if (hit) sell(p, p.qty, hit.price, hit.reason, i, null);
       }
       snapshot(i);
+      return true;
     }
 
-    const last = points.at(-1);
-    const gains = completed.reduce((s, c) => s + Math.max(c.pnl, 0), 0);
-    const losses = -completed.reduce((s, c) => s + Math.min(c.pnl, 0), 0);
-    return {
-      config: cfg, points, orders, realizations, completed, skipped, complete: last.at === end, problem,
-      first: days[first], asOf: last.date, active: last.active, cash: last.cash, nav: last.nav,
-      realized: last.realized, unrealized: last.unrealized, fees: last.fees, totalReturn: last.totalReturn,
-      maxDrawdown: Math.min(...points.map((p) => p.drawdown)),
-      winRate: completed.length ? (100 * completed.filter((c) => c.pnl > 0).length) / completed.length : null,
-      profitFactor: losses > 0 ? gains / losses : null,
-      risk: last.risk,
-    };
+    function finish() {
+      const last = points.at(-1);
+      const gains = completed.reduce((s, c) => s + Math.max(c.pnl, 0), 0);
+      const losses = -completed.reduce((s, c) => s + Math.min(c.pnl, 0), 0);
+      return {
+        config: cfg, points, orders, realizations, completed, skipped, complete: last.at === end, problem,
+        first: days[first], asOf: last.date, active: last.active, cash: last.cash, nav: last.nav,
+        realized: last.realized, unrealized: last.unrealized, fees: last.fees, totalReturn: last.totalReturn,
+        maxDrawdown: Math.min(...points.map((p) => p.drawdown)),
+        winRate: completed.length ? (100 * completed.filter((c) => c.pnl > 0).length) / completed.length : null,
+        profitFactor: losses > 0 ? gains / losses : null,
+        risk: last.risk,
+      };
+    }
+
+    return { first, end, step, finish };
+  }
+
+  function simulate(opts) {
+    const sim = createSimulation(opts);
+    for (let i = sim.first + 1; i <= sim.end; i++) {
+      if (!sim.step(i)) break;
+    }
+    return sim.finish();
+  }
+
+  async function simulateAsync(opts, { onProgress = null, shouldAbort = null } = {}) {
+    const sim = createSimulation(opts);
+    const total = Math.max(1, sim.end - sim.first);
+    let sliceStart = performance.now();
+    for (let i = sim.first + 1; i <= sim.end; i++) {
+      if (shouldAbort && shouldAbort()) return null;
+      if (!sim.step(i)) break;
+      if (performance.now() - sliceStart >= 14) {
+        if (onProgress) onProgress(i - sim.first, total);
+        await new Promise((r) => setTimeout(r, 0));
+        sliceStart = performance.now();
+      }
+    }
+    if (onProgress) onProgress(total, total);
+    return sim.finish();
   }
 
   function run(end, config = {}) {
@@ -1202,8 +1232,22 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     });
   }
 
+  async function runAsync(end, config = {}, callbacks = {}) {
+    const cfg = settings(config);
+    const benchmark = Object.fromEntries((BENCH?.ihsg?.d || []).map((d, i) => [d, BENCH.ihsg.c[i]]));
+    return simulateAsync({
+      days: UNI.days,
+      market: executionMarket(),
+      signalAt: (at) => (cfg.mode === 'rank' ? picksEngine.rankPicks(at, cfg) : picksEngine.candidates(at, cfg)),
+      benchmark,
+      first: 25,
+      end,
+      config: cfg,
+    }, callbacks);
+  }
+
   return {
-    DEFAULTS, settings, simulate, run, trigger, validBar,
+    DEFAULTS, settings, simulate, simulateAsync, run, runAsync, trigger, validBar,
     repairMetadata: { count: REPAIRS.length, source: 'Avenir Research ID · stock_prices', upstream: 'yfinance', checked: UNI.days.at(-1) || '' },
   };
 }

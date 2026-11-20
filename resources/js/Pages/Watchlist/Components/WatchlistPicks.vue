@@ -12,7 +12,7 @@
     <div v-if="isComputing" class="ap-lazy-loading">
       <div class="ap-lazy-spinner"></div>
       <div>
-        <strong>Menyiapkan Avenir Picks…</strong>
+        <strong>Menyiapkan Avenir Picks… ({{ computeProgress }}%)</strong>
         <span>Menghitung simulasi portofolio 130 hari &amp; perbandingan benchmark IHSG/LQ45</span>
       </div>
     </div>
@@ -36,6 +36,7 @@ const props = defineProps({
 
 const hostEl = ref(null);
 const isComputing = ref(true);
+const computeProgress = ref(0);
 let initTimer = null;
 const dialogIds = ['apLevelDialog', 'apProofDialog', 'apStockDialog', 'atSettings', 'atTradeDialog', 'atBenchmarkDialog'];
 
@@ -368,7 +369,7 @@ function initModule() {
     renderTable();
   }
 
-  function update(recalc = true) {
+  async function update(recalc = true) {
     const token = ++state.token;
     state.regime = E.regime(state.at, config());
     const cf = T.settings(config());
@@ -390,21 +391,29 @@ function initModule() {
     }
     el('apIndex').textContent = '…';
     el('apTableNote').textContent = 'Menghitung kas, posisi, dan transaksi dari awal periode…';
-    setTimeout(() => {
+    computeProgress.value = 0;
+    try {
+      const history = await T.runAsync(state.at, config(), {
+        onProgress: (done, total) => {
+          if (token === state.token) {
+            computeProgress.value = Math.min(100, Math.round((done / total) * 100));
+          }
+        },
+        shouldAbort: () => token !== state.token,
+      });
+      if (token !== state.token || !history) return;
+      state.history = history;
+      render();
+    } catch (err) {
       if (token !== state.token) return;
-      try {
-        state.history = T.run(state.at, config());
-        render();
-      } catch (err) {
-        el('atDataIssue').hidden = false;
-        el('atDataIssue').textContent = `Simulasi belum dapat dihitung: ${err.message}`;
-        el('apIndex').textContent = '—';
-      } finally {
-        if (token === state.token) {
-          isComputing.value = false;
-        }
+      el('atDataIssue').hidden = false;
+      el('atDataIssue').textContent = `Simulasi belum dapat dihitung: ${err.message}`;
+      el('apIndex').textContent = '—';
+    } finally {
+      if (token === state.token) {
+        isComputing.value = false;
       }
-    }, 20);
+    }
   }
 
   function showProof(symbol, triggerBtn) {
