@@ -6,17 +6,17 @@ from pathlib import Path
 
 # Color and short name mappings for Sectors
 SECTOR_CONFIG = {
-    "Basic Materials": {"short": "Basic Mat.", "color": "#C9A227"},
-    "Consumer Cyclicals": {"short": "Cons. Cycl.", "color": "#E2705C"},
-    "Consumer Non-Cyclicals": {"short": "Cons. Non-Cycl.", "color": "#46C46E"},
-    "Energy": {"short": "Energy", "color": "#D99B3E"},
-    "Financials": {"short": "Financials", "color": "#5FA0D8"},
-    "Healthcare": {"short": "Healthcare", "color": "#8FD4A8"},
-    "Industrials": {"short": "Industrials", "color": "#A98BD0"},
-    "Infrastructures": {"short": "Infrastruct.", "color": "#6BC5C0"},
-    "Properties & Real Estate": {"short": "Property", "color": "#D08BA8"},
-    "Technology": {"short": "Technology", "color": "#7C9BE0"},
-    "Transportation & Logistic": {"short": "Transport", "color": "#B0B0A8"}
+    "Basic Materials": {"short": "Barang Baku", "color": "#C9A227"},
+    "Consumer Cyclicals": {"short": "Konsumen Siklikal", "color": "#E2705C"},
+    "Consumer Non-Cyclicals": {"short": "Konsumen Primer", "color": "#46C46E"},
+    "Energy": {"short": "Energi", "color": "#D99B3E"},
+    "Financials": {"short": "Keuangan", "color": "#5FA0D8"},
+    "Healthcare": {"short": "Kesehatan", "color": "#8FD4A8"},
+    "Industrials": {"short": "Industri", "color": "#A98BD0"},
+    "Infrastructures": {"short": "Infrastruktur", "color": "#6BC5C0"},
+    "Properties & Real Estate": {"short": "Properti", "color": "#D08BA8"},
+    "Technology": {"short": "Teknologi", "color": "#7C9BE0"},
+    "Transportation & Logistic": {"short": "Transportasi", "color": "#B0B0A8"}
 }
 
 def get_quadrant(x, y):
@@ -25,7 +25,9 @@ def get_quadrant(x, y):
     else:
         return "IMPROVING" if y >= 100 else "LAGGING"
 
-def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, W=100, L=10, span=8):
+def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, W=100, L=10, span=8, lag=None):
+    if lag is not None:
+        L = lag
     """
     Computes RS-Ratio and RS-Momentum according to PRD-Avenir-Makro.pdf Section 7.3:
     LANGKAH 1 — Kekuatan relatif mentah:
@@ -53,16 +55,22 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
     # 1. Raw Relative Strength: RS(s,t) = 100 * Sekt(s,t) / Bench(t)
     rs_df = merged[target_cols].div(bench, axis=0) * 100.0
     
-    # 2. RS-Ratio raw: 100 * RS(s,t) / MA(RS(s), t, W) with W = 100 (min 60% window)
-    min_p = max(1, int(0.6 * W))
+    # 2. RS-Ratio raw: 100 * RS(s,t) / MA(RS(s), t, W) with W = 100
+    min_p = max(1, int(0.4 * W))
     ma_rs = rs_df.rolling(window=W, min_periods=min_p).mean()
     rs_ratio_raw = (rs_df / ma_rs) * 100.0
     
-    # 3. EMA Smoothing (EMA-8)
-    R_df = rs_ratio_raw.ewm(span=span, adjust=False).mean()
+    # 3. Cross-sectional centering (JdK RRG standard) so mean across entities is 100
+    ratio_mean = rs_ratio_raw.mean(axis=1)
+    rs_ratio_norm = 100.0 + (rs_ratio_raw.sub(ratio_mean, axis=0))
     
-    # 4. RS-Momentum: 100 + [ R(s,t) - R(s, t-L) ] with L = 10
-    RS_Mom_df = 100.0 + (R_df - R_df.shift(L))
+    # 4. EMA Smoothing (EMA-8)
+    R_df = rs_ratio_norm.ewm(span=span, adjust=False).mean()
+    
+    # 5. RS-Momentum: 100 + [ R(s,t) - R(s, t-L) ] cross-sectionally centered around 100 (PRD Sec 7.3)
+    raw_mom = R_df - R_df.shift(L)
+    mom_mean = raw_mom.mean(axis=1)
+    RS_Mom_df = 100.0 + (raw_mom.sub(mom_mean, axis=0))
             
     return R_df, RS_Mom_df, dates
 
@@ -105,28 +113,33 @@ def main():
     
     fallback_sector_index_series = merged_prices.groupby(['date', 'sector'])['cap_value'].sum().reset_index()
 
-    # Use official sector prices if available
+    # Use official sector prices if available and up to date
     use_official_sector_prices = False
     if args.sector_prices and Path(args.sector_prices).exists():
         try:
             sec_p_df = pd.read_csv(args.sector_prices)
             if not sec_p_df.empty and 'date' in sec_p_df.columns and 'close' in sec_p_df.columns:
                 sec_p_df['date'] = pd.to_datetime(sec_p_df['date']).dt.strftime('%Y-%m-%d')
-                sec_col = 'sector_name' if 'sector_name' in sec_p_df.columns else ('sector' if 'sector' in sec_p_df.columns else None)
-                if sec_col:
-                    sec_p_df = sec_p_df.rename(columns={sec_col: 'sector', 'close': 'cap_value'})
-                    sec_p_df['cap_value'] = pd.to_numeric(sec_p_df['cap_value'], errors='coerce')
-                    sec_p_df = sec_p_df.dropna(subset=['date', 'sector', 'cap_value'])
-                    
-                    # Supplement missing sectors (e.g. Properties & Real Estate) from fallback
-                    missing_sectors = [s for s in SECTOR_CONFIG.keys() if s not in sec_p_df['sector'].unique()]
-                    if missing_sectors:
-                        fallback_missing = fallback_sector_index_series[fallback_sector_index_series['sector'].isin(missing_sectors)]
-                        sector_index_series = pd.concat([sec_p_df[['date', 'sector', 'cap_value']], fallback_missing[['date', 'sector', 'cap_value']]], ignore_index=True)
-                    else:
-                        sector_index_series = sec_p_df[['date', 'sector', 'cap_value']]
-                    
-                    use_official_sector_prices = True
+                latest_sec_date = sec_p_df['date'].max()
+                latest_fallback_date = fallback_sector_index_series['date'].max() if not fallback_sector_index_series.empty else ''
+                
+                # Only use official sector prices if it covers up to the latest stock prices date
+                if latest_sec_date >= latest_fallback_date:
+                    sec_col = 'sector_name' if 'sector_name' in sec_p_df.columns else ('sector' if 'sector' in sec_p_df.columns else None)
+                    if sec_col:
+                        sec_p_df = sec_p_df.rename(columns={sec_col: 'sector', 'close': 'cap_value'})
+                        sec_p_df['cap_value'] = pd.to_numeric(sec_p_df['cap_value'], errors='coerce')
+                        sec_p_df = sec_p_df.dropna(subset=['date', 'sector', 'cap_value'])
+                        
+                        # Supplement missing sectors (e.g. Properties & Real Estate) from fallback
+                        missing_sectors = [s for s in SECTOR_CONFIG.keys() if s not in sec_p_df['sector'].unique()]
+                        if missing_sectors:
+                            fallback_missing = fallback_sector_index_series[fallback_sector_index_series['sector'].isin(missing_sectors)]
+                            sector_index_series = pd.concat([sec_p_df[['date', 'sector', 'cap_value']], fallback_missing[['date', 'sector', 'cap_value']]], ignore_index=True)
+                        else:
+                            sector_index_series = sec_p_df[['date', 'sector', 'cap_value']]
+                        
+                        use_official_sector_prices = True
         except Exception as e:
             pass
 
@@ -137,9 +150,10 @@ def main():
     
     # ----------------------------------------------------
     # Sector level RRG Calculation (Benchmark = IHSG)
+    # PRD-Avenir-Makro.pdf Sec 7.3 & 7.8: W=100, span=8 (EMA-8), lag=10
     # ----------------------------------------------------
     rs_ratio_sec, rs_mom_sec, dates = calculate_rrg_metrics(
-        sector_index_series, benchmark, available_sectors, 'sector', 'cap_value', lag=8, span=8
+        sector_index_series, benchmark, available_sectors, 'sector', 'cap_value', lag=10, span=8, W=100
     )
     
     # Filter for valid dates where momentum is defined
@@ -151,11 +165,18 @@ def main():
     for sec in available_sectors:
         pts = []
         for d in vis_dates:
-            pts.append({
-                "d": d,
-                "x": round(float(rs_ratio_sec.loc[d, sec]), 3),
-                "y": round(float(rs_mom_sec.loc[d, sec]), 3)
-            })
+            if d in rs_ratio_sec.index and sec in rs_ratio_sec.columns:
+                x_val = float(rs_ratio_sec.loc[d, sec])
+                y_val = float(rs_mom_sec.loc[d, sec])
+                if not np.isnan(x_val) and not np.isnan(y_val) and not np.isinf(x_val) and not np.isinf(y_val):
+                    pts.append({
+                        "d": d,
+                        "x": round(x_val, 3),
+                        "y": round(y_val, 3)
+                    })
+        
+        if not pts:
+            continue
         
         cfg = SECTOR_CONFIG[sec]
         sector_series.append({
@@ -165,7 +186,8 @@ def main():
             "pts": pts
         })
         
-        # Calculate rotation event (rotev)
+        # Calculate rotation event (rotev) according to PRD Sec 7.5 & 7.8:
+        # Rotation is recorded ONLY if new quadrant persists for >= 3 consecutive sessions
         current_q = get_quadrant(pts[-1]["x"], pts[-1]["y"])
         dwell = 1
         frm = None
@@ -176,17 +198,17 @@ def main():
             else:
                 frm = q
                 break
-        if frm is not None and frm != current_q:
+        if frm is not None and frm != current_q and dwell >= 3:
             rotev_sector[sec] = {
                 "frm": frm,
                 "to": current_q,
                 "dwell": dwell,
-                "status": "fresh" if dwell == 1 else "confirmed"
+                "status": "confirmed"
             }
         
     rrg_sector = {
         "dates": vis_dates,
-        "lag": 8,
+        "lag": 10,
         "series": sector_series,
         "rotev": rotev_sector,
         "meta": {
@@ -217,14 +239,14 @@ def main():
             continue
             
         try:
-            # Benchmark is respective Sector Index
-            sector_bench = sector_index_series[sector_index_series['sector'] == sec][['date', 'cap_value']].rename(columns={'cap_value': 'value'})
-            
+            # Benchmark is IHSG Resmi according to PRD 7.3 & .cursorrules line 60
             rs_ratio_stk, rs_mom_stk, stk_dates = calculate_rrg_metrics(
-                sec_prices[sec_prices['code'].isin(top_stocks)], sector_bench, top_stocks, 'code', 'close', lag=8, span=8
+                sec_prices[sec_prices['code'].isin(top_stocks)], benchmark, top_stocks, 'code', 'close', lag=10, span=8, W=100
             )
             
             stk_valid_dates = [d for d in stk_dates if not pd.isna(rs_mom_stk.loc[d].iloc[0])]
+            if not stk_valid_dates:
+                continue
             stk_vis_dates = stk_valid_dates[-15:] if len(stk_valid_dates) >= 15 else stk_valid_dates
             
             stock_series = []
@@ -233,12 +255,18 @@ def main():
                 pts = []
                 for d in stk_vis_dates:
                     if d in rs_ratio_stk.index and stk in rs_ratio_stk.columns:
-                        pts.append({
-                            "d": d,
-                            "x": round(float(rs_ratio_stk.loc[d, stk]), 3),
-                            "y": round(float(rs_mom_stk.loc[d, stk]), 3)
-                        })
+                        x_val = float(rs_ratio_stk.loc[d, stk])
+                        y_val = float(rs_mom_stk.loc[d, stk])
+                        if not np.isnan(x_val) and not np.isnan(y_val) and not np.isinf(x_val) and not np.isinf(y_val):
+                            pts.append({
+                                "d": d,
+                                "x": round(x_val, 3),
+                                "y": round(y_val, 3)
+                            })
                 
+                if not pts:
+                    continue
+
                 # Find company name
                 stk_rows = sec_prices[sec_prices['code'] == stk]
                 name = stk_rows.iloc[0]['name'] if 'name' in sec_prices.columns and not stk_rows.empty else stk
@@ -251,7 +279,7 @@ def main():
                     "val": round(float(sec_prices[(sec_prices['code'] == stk) & (sec_prices['date'] == stk_vis_dates[-1])]['value'].iloc[0]) / 1e9, 2) if not sec_prices[(sec_prices['code'] == stk) & (sec_prices['date'] == stk_vis_dates[-1])].empty else 0.0
                 })
                 
-                # Calculate stock rotation event
+                # Calculate stock rotation event (PRD Sec 7.5 & 7.8: dwell >= 3)
                 if len(pts) > 1:
                     current_q = get_quadrant(pts[-1]["x"], pts[-1]["y"])
                     dwell = 1
@@ -263,12 +291,12 @@ def main():
                         else:
                             frm = q
                             break
-                    if frm is not None and frm != current_q:
+                    if frm is not None and frm != current_q and dwell >= 3:
                         rotev_stock[stk] = {
                             "frm": frm,
                             "to": current_q,
                             "dwell": dwell,
-                            "status": "fresh" if dwell == 1 else "confirmed"
+                            "status": "confirmed"
                         }
                 
             rrg_stocks["sectors"][sec] = {

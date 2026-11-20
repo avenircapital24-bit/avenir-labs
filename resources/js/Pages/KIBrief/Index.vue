@@ -17,7 +17,7 @@ function formatDate(dateStr) {
 <template>
     <Head title="KI Brief - Keterbukaan Informasi AI Summary" />
     <AppLayout>
-        <div class="min-h-screen bg-[#090b0a] pt-24 pb-12">
+        <div class="ki-brief-page min-h-screen bg-[#090b0a] pt-24 pb-12">
             <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
                 
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
@@ -37,7 +37,7 @@ function formatDate(dateStr) {
                             <!-- Ticker Info -->
                             <div class="md:w-32 flex-shrink-0">
                                 <Link 
-                                    :href="route('emiten.show', brief.disclosure.ticker.symbol)"
+                                    :href="'/desk-brief/terminal?symbol=' + brief.disclosure.ticker.symbol"
                                     class="inline-block px-4 py-2 bg-emerald-900/20 text-emerald-400 border border-emerald-800/40 rounded-xl text-lg font-black hover:bg-emerald-900/40 transition-colors"
                                 >
                                     {{ brief.disclosure.ticker.symbol }}
@@ -53,7 +53,7 @@ function formatDate(dateStr) {
                             <!-- Content -->
                             <div class="flex-1">
                                 <h2 class="text-xl font-bold text-white mb-3 group-hover:text-emerald-400 transition-colors">
-                                    {{ brief.disclosure.title }}
+                                    {{ $formatEditorialTitle(brief.disclosure.title) }}
                                 </h2>
                                 
                                 <div class="bg-emerald-900/10 border border-emerald-500/10 rounded-xl p-5 mb-4">
@@ -76,9 +76,9 @@ function formatDate(dateStr) {
                                         </div>
                                     </div>
 
-                                    <div v-if="brief.impact" class="text-xs text-emerald-400/80 italic border-t border-emerald-500/10 pt-3">
-                                        <span class="font-bold uppercase not-italic mr-2">Impact:</span>
-                                        {{ brief.impact }}
+                                    <div v-if="brief.impact" class="text-xs text-emerald-400/80 border-t border-emerald-500/10 pt-3">
+                                        <span class="font-bold uppercase mr-2">Impact:</span>
+                                        <em>{{ brief.impact }}</em>
                                     </div>
                                 </div>
 
@@ -92,7 +92,7 @@ function formatDate(dateStr) {
                                         Sumber: IDX/Emiten <ChevronRight class="w-3 h-3" />
                                     </a>
                                     <Link 
-                                        :href="route('emiten.show', brief.disclosure.ticker.symbol)"
+                                        :href="'/desk-brief/terminal?symbol=' + brief.disclosure.ticker.symbol"
                                         class="text-xs font-bold text-emerald-500 hover:underline"
                                     >
                                         Lihat Analisis Lengkap &rarr;
@@ -131,3 +131,51 @@ function formatDate(dateStr) {
         </div>
     </AppLayout>
 </template>
+
+<style>
+html[data-theme='light'] .ki-brief-page {
+    background: var(--brand-paper) !important;
+    color: var(--brand-ink);
+}
+
+html[data-theme='light'] .ki-brief-page [class~="bg-[#121614]"],
+html[data-theme='light'] .ki-brief-page [class~="bg-[#090b0a]"] {
+    background: var(--brand-surface) !important;
+    border-color: var(--brand-border) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class~="bg-slate-900"],
+html[data-theme='light'] .ki-brief-page [class~="bg-slate-800"] {
+    background: var(--brand-soft) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class~="text-white"],
+html[data-theme='light'] .ki-brief-page [class~="text-slate-100"],
+html[data-theme='light'] .ki-brief-page [class~="text-slate-300"],
+html[data-theme='light'] .ki-brief-page [class~="text-slate-400"] {
+    color: var(--brand-ink) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class~="text-slate-500"],
+html[data-theme='light'] .ki-brief-page [class~="text-slate-600"] {
+    color: var(--brand-muted) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class~="text-emerald-400"],
+html[data-theme='light'] .ki-brief-page [class~="text-emerald-500"] {
+    color: var(--brand-emerald) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class*="border-emerald-"],
+html[data-theme='light'] .ki-brief-page [class*="border-white/"] {
+    border-color: var(--brand-border) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class*="hover:bg-[#"]:hover {
+    background: var(--brand-soft) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class*="hover:text-white"]:hover {
+    color: var(--brand-ink) !important;
+}
+</style>

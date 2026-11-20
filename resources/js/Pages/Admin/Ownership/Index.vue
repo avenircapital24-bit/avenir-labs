@@ -23,10 +23,60 @@ import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
 const props = defineProps({
-    recentSnapshots: { type: Array, default: () => [] },
+    recentSnapshots: { type: [Object, Array], default: () => ({ data: [], links: [], total: 0 }) },
+    snapshotCounts: { type: Object, default: () => ({ all: 0 }) },
+    filters: { type: Object, default: () => ({ search: '', type: 'all' }) },
     issuers: { type: Array, default: () => [] },
     manualInputs: { type: Array, default: () => [] },
 });
+
+const snapSearch = ref(props.filters?.search || '');
+const snapType = ref(props.filters?.type || 'all');
+const expandedSnapFiles = ref({});
+
+const snapshotList = computed(() => {
+    if (Array.isArray(props.recentSnapshots)) return props.recentSnapshots;
+    return props.recentSnapshots?.data || [];
+});
+const snapshotLinks = computed(() => (Array.isArray(props.recentSnapshots) ? [] : (props.recentSnapshots?.links || [])));
+const snapshotTotal = computed(() => (Array.isArray(props.recentSnapshots) ? props.recentSnapshots.length : (props.recentSnapshots?.total ?? 0)));
+
+const classificationTabs = [
+    { key: 'all', label: 'Semua' },
+    { key: 'Harian (≥5%)', label: 'Harian (≥5%)' },
+    { key: 'Bulanan (1%)', label: 'Bulanan (1%)' },
+    { key: 'Bulanan', label: 'Bulanan' },
+    { key: 'Laporan IDX (PDF)', label: 'Laporan IDX (PDF)' },
+    { key: 'Kombinasi', label: 'Kombinasi' },
+];
+
+function applySnapshotFilter(newType = null) {
+    if (newType !== null) {
+        snapType.value = newType;
+    }
+    router.get(route('admin.desk-brief.ownership.index'), {
+        search: snapSearch.value || undefined,
+        type: snapType.value !== 'all' ? snapType.value : undefined,
+    }, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+}
+
+function goToSnapshotPage(url) {
+    if (!url) return;
+    router.visit(url, { preserveState: true, preserveScroll: true });
+}
+
+function parseFilesList(summary) {
+    if (!summary) return [];
+    return summary.split(',').map(s => s.trim()).filter(Boolean);
+}
+
+function toggleSnapFiles(id) {
+    expandedSnapFiles.value[id] = !expandedSnapFiles.value[id];
+}
 
 const activeTab = ref('excel'); // 'excel' | 'manual' | 'backup'
 const searchIssuer = ref('');
@@ -46,16 +96,23 @@ const formMonthly = useForm({
     file_monthly_1pct: null,
 });
 
+// IDX PDF Disclosures Upload Form
+const formPdf = useForm({
+    files_idx_pdf: [],
+});
+
 const isDraggingDaily = ref(false);
 const isDraggingType = ref(false);
 const isDraggingClass = ref(false);
 const isDragging1Pct = ref(false);
+const isDraggingPdf = ref(false);
 
 const handleDrop = (e, field, target = 'daily') => {
     isDraggingDaily.value = false;
     isDraggingType.value = false;
     isDraggingClass.value = false;
     isDragging1Pct.value = false;
+    isDraggingPdf.value = false;
     
     if (e.dataTransfer.files && e.dataTransfer.files.length) {
         if (target === 'daily') {
@@ -72,6 +129,9 @@ const handleDrop = (e, field, target = 'daily') => {
             } else {
                 formDaily.files_daily_5pct = combined;
             }
+        } else if (target === 'pdf') {
+            const added = Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+            formPdf.files_idx_pdf = [...formPdf.files_idx_pdf, ...added];
         } else {
             formMonthly[field] = e.dataTransfer.files[0];
         }
@@ -94,6 +154,9 @@ const handleFileSelect = (e, field, target = 'daily') => {
             } else {
                 formDaily.files_daily_5pct = combined;
             }
+        } else if (target === 'pdf') {
+            const added = Array.from(e.target.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+            formPdf.files_idx_pdf = [...formPdf.files_idx_pdf, ...added];
         } else {
             formMonthly[field] = e.target.files[0];
         }
@@ -102,6 +165,10 @@ const handleFileSelect = (e, field, target = 'daily') => {
 
 const removeDailyFile = (index) => {
     formDaily.files_daily_5pct.splice(index, 1);
+};
+
+const removePdfFile = (index) => {
+    formPdf.files_idx_pdf.splice(index, 1);
 };
 
 const submitDaily = () => {
@@ -176,6 +243,46 @@ const submitMonthly = () => {
                 icon: 'error',
                 title: 'Upload Gagal!',
                 text: errors.message || 'Gagal mengunggah file Bulanan KSEI.',
+                background: '#121614',
+                color: '#fff',
+                confirmButtonColor: '#dc2626'
+            });
+        }
+    });
+};
+
+const submitIdxPdf = () => {
+    if (!formPdf.files_idx_pdf || formPdf.files_idx_pdf.length === 0) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Berkas Kosong',
+            text: 'Silakan pilih minimal 1 file PDF Laporan Keterbukaan Informasi IDX.',
+            background: '#121614',
+            color: '#fff',
+            confirmButtonColor: '#dc2626'
+        });
+        return;
+    }
+    formPdf.post(route('admin.desk-brief.ownership.upload'), {
+        preserveScroll: true,
+        onSuccess: (page) => {
+            if (page.props.flash && page.props.flash.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil Diekstrak!',
+                    text: page.props.flash.success,
+                    background: '#121614',
+                    color: '#fff',
+                    confirmButtonColor: '#10b981'
+                });
+            }
+            formPdf.reset('files_idx_pdf');
+        },
+        onError: (errors) => {
+            Swal.fire({
+                icon: 'error',
+                title: 'Upload Gagal!',
+                text: errors.message || 'Gagal memproses berkas PDF IDX.',
                 background: '#121614',
                 color: '#fff',
                 confirmButtonColor: '#dc2626'
@@ -566,30 +673,173 @@ const loadBumiExample = () => {
                     </div>
                 </form>
 
+                <!-- IDX PDF Disclosures Upload Card Form -->
+                <form @submit.prevent="submitIdxPdf">
+                    <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 p-6 shadow-md mb-6">
+                        <h3 class="text-base font-bold text-white mb-1 flex items-center gap-2">
+                            <FileText class="w-5 h-5 text-amber-400" />
+                            Laporan Keterbukaan Informasi IDX (PDF)
+                        </h3>
+                        <p class="text-xs text-gray-400 mb-4">
+                            Unggah berkas PDF resmi keterbukaan informasi kepemilikan saham dari IDX (standar POJK 4/2024 dari direksi, komisaris, atau pengendali). Sistem akan mengekstrak otomatis nama pelapor, emiten, aksi beli/jual, harga, volume, serta menautkan dokumen PDF aslinya.
+                        </p>
+
+                        <!-- Drag & Drop Zone -->
+                        <label for="pdfUploadInput"
+                             class="border-2 border-dashed rounded-xl p-8 text-center transition-colors block cursor-pointer"
+                             :class="isDraggingPdf ? 'border-amber-500 bg-amber-950/20' : 'border-gray-800 hover:border-gray-700 bg-[#141414]'"
+                             @dragover.prevent="isDraggingPdf = true"
+                             @dragleave.prevent="isDraggingPdf = false"
+                             @drop.prevent="handleDrop($event, 'files_idx_pdf', 'pdf')">
+                            <input type="file" id="pdfUploadInput" multiple accept=".pdf" class="hidden" @change="handleFileSelect($event, 'files_idx_pdf', 'pdf')" />
+                            <div class="flex flex-col items-center justify-center pointer-events-none">
+                                <FileText class="w-8 h-8 text-gray-500 mb-2" />
+                                <p class="text-sm font-semibold text-gray-300">
+                                    Klik untuk pilih berkas atau tarik &amp; lepas file PDF ke sini
+                                </p>
+                                <p class="text-xs text-gray-500 mt-1">Mendukung banyak file PDF sekaligus (Format resmi .pdf dari IDX)</p>
+                            </div>
+                        </label>
+
+                        <!-- Selected PDF Files List -->
+                        <div v-if="formPdf.files_idx_pdf.length > 0" class="mt-4 space-y-2">
+                            <div class="flex justify-between items-center text-xs text-gray-400 px-1">
+                                <span>{{ formPdf.files_idx_pdf.length }} Berkas PDF Dipilih</span>
+                                <button type="button" @click="formPdf.files_idx_pdf = []" class="text-red-400 hover:underline">Hapus Semua</button>
+                            </div>
+                            <div v-for="(file, idx) in formPdf.files_idx_pdf" :key="idx" class="flex items-center justify-between bg-[#141414] border border-gray-800 px-3 py-2 rounded-lg text-xs">
+                                <div class="flex items-center gap-2 truncate">
+                                    <span class="text-amber-400 font-mono">#{{ idx + 1 }}</span>
+                                    <span class="text-gray-300 truncate font-medium">{{ file.name }}</span>
+                                    <span class="text-gray-500 font-mono">({{ (file.size / 1024 / 1024).toFixed(2) }} MB)</span>
+                                </div>
+                                <button type="button" @click="removePdfFile(idx)" class="text-gray-400 hover:text-red-400 p-1">
+                                    <X class="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end mt-4 pt-4 border-t border-gray-800">
+                            <button type="submit" :disabled="formPdf.processing" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold py-2.5 px-6 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50">
+                                <Upload v-if="!formPdf.processing" class="w-4 h-4" />
+                                <span v-else class="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin"></span>
+                                {{ formPdf.processing ? 'Memproses Berkas PDF...' : 'Upload & Ekstrak Laporan IDX (PDF)' }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
                 <!-- Snapshot History Table -->
                 <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 overflow-hidden shadow-md">
-                    <div class="p-4 bg-[#222] border-b border-gray-800 flex justify-between items-center">
-                        <h4 class="text-sm font-bold text-white uppercase tracking-wider">Snapshot Tersimpan ({{ props.recentSnapshots.length }})</h4>
+                    <div class="p-4 bg-[#222] border-b border-gray-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <h4 class="text-sm font-bold text-white uppercase tracking-wider">
+                            Snapshot Tersimpan ({{ snapshotTotal }})
+                        </h4>
+                        <div class="flex items-center gap-2">
+                            <input
+                                v-model="snapSearch"
+                                @keyup.enter="applySnapshotFilter()"
+                                type="text"
+                                placeholder="Cari tanggal / nama file..."
+                                class="bg-[#141414] border border-gray-700 text-gray-200 text-xs rounded-lg px-3 py-1.5 w-56 focus:border-emerald-500 focus:outline-none"
+                            />
+                            <button
+                                @click="applySnapshotFilter()"
+                                type="button"
+                                class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors"
+                            >
+                                Cari
+                            </button>
+                            <button
+                                v-if="snapSearch || snapType !== 'all'"
+                                @click="snapSearch = ''; applySnapshotFilter('all')"
+                                type="button"
+                                class="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs rounded-lg transition-colors"
+                            >
+                                Reset
+                            </button>
+                        </div>
                     </div>
+
+                    <!-- Classification Filter Tabs -->
+                    <div class="px-4 py-2.5 bg-[#181818] border-b border-gray-800 flex flex-wrap gap-2">
+                        <button
+                            v-for="tab in classificationTabs"
+                            :key="tab.key"
+                            type="button"
+                            @click="applySnapshotFilter(tab.key)"
+                            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 border"
+                            :class="snapType === tab.key
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                                : 'bg-[#222] text-gray-400 border-gray-700/70 hover:text-gray-200'"
+                        >
+                            <span>{{ tab.label }}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-black/30 text-[10px] font-mono">
+                                {{ props.snapshotCounts?.[tab.key] ?? 0 }}
+                            </span>
+                        </button>
+                    </div>
+
                     <div class="divide-y divide-gray-800">
-                        <div v-for="snap in props.recentSnapshots" :key="snap.id" class="p-4 flex items-center justify-between hover:bg-white/5 transition-colors">
-                            <div>
-                                <div class="text-sm font-bold text-white flex items-center gap-2">
-                                    {{ snap.period_date }}
-                                    <span v-if="snap.snapshot_type === 'Bulanan'" class="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-mono">Bulanan</span>
+                        <div v-for="snap in snapshotList" :key="snap.id" class="p-4 flex items-start justify-between gap-4 hover:bg-white/5 transition-colors">
+                            <div class="min-w-0 flex-1">
+                                <div class="text-sm font-bold text-white flex flex-wrap items-center gap-2">
+                                    <span>{{ snap.period_date }}</span>
+                                    <span v-if="snap.snapshot_type === 'Bulanan (1%)'" class="text-[10px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded font-mono">Bulanan (1%)</span>
+                                    <span v-else-if="snap.snapshot_type === 'Bulanan'" class="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-mono">Bulanan</span>
                                     <span v-else-if="snap.snapshot_type === 'Kombinasi'" class="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded font-mono">Kombinasi (Harian &amp; Bulanan)</span>
+                                    <span v-else-if="snap.snapshot_type === 'Laporan IDX (PDF)'" class="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded font-mono">Laporan IDX (PDF)</span>
                                     <span v-else class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono">{{ snap.snapshot_type || 'Harian (≥5%)' }}</span>
                                 </div>
-                                <div v-if="snap.files_summary" class="text-xs text-gray-300 mt-1 font-mono break-all">{{ snap.files_summary }}</div>
-                                <div class="text-xs text-gray-500 mt-0.5">Diunggah: {{ new Date(snap.created_at).toLocaleString('id-ID') }}</div>
+
+                                <div v-if="parseFilesList(snap.files_summary).length" class="mt-2 flex flex-wrap gap-1.5">
+                                    <span
+                                        v-for="(fname, fIdx) in (expandedSnapFiles[snap.id] ? parseFilesList(snap.files_summary) : parseFilesList(snap.files_summary).slice(0, 3))"
+                                        :key="fIdx"
+                                        class="text-[11px] text-gray-300 bg-[#252525] border border-gray-700/80 px-2 py-0.5 rounded font-mono break-all"
+                                    >
+                                        {{ fname }}
+                                    </span>
+                                    <button
+                                        v-if="parseFilesList(snap.files_summary).length > 3"
+                                        type="button"
+                                        @click="toggleSnapFiles(snap.id)"
+                                        class="text-[11px] text-emerald-400 hover:text-emerald-300 underline px-1.5 py-0.5"
+                                    >
+                                        {{ expandedSnapFiles[snap.id] ? 'Tutup' : `+${parseFilesList(snap.files_summary).length - 3} file lainnya` }}
+                                    </button>
+                                </div>
+
+                                <div class="text-xs text-gray-500 mt-1.5">Diunggah: {{ new Date(snap.created_at).toLocaleString('id-ID') }}</div>
                             </div>
-                            <button @click="deleteSnapshot(snap.id)" class="text-xs text-gray-400 hover:text-red-400 border border-gray-700 hover:border-red-500 px-3 py-1.5 rounded-md transition-colors flex items-center gap-1">
+                            <button @click="deleteSnapshot(snap.id)" class="shrink-0 text-xs text-gray-400 hover:text-red-400 border border-gray-700 hover:border-red-500 px-3 py-1.5 rounded-md transition-colors flex items-center gap-1">
                                 <Trash2 class="w-3.5 h-3.5" />
                                 Hapus
                             </button>
                         </div>
-                        <div v-if="!props.recentSnapshots.length" class="p-8 text-center text-xs text-gray-500 italic">
-                            Belum ada snapshot tersimpan.
+                        <div v-if="!snapshotList.length" class="p-8 text-center text-xs text-gray-500 italic">
+                            Tidak ada snapshot yang cocok dengan filter.
+                        </div>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div v-if="snapshotLinks.length > 3" class="p-3 bg-[#181818] border-t border-gray-800 flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-xs text-gray-400">
+                            Menampilkan {{ props.recentSnapshots?.from || 0 }}–{{ props.recentSnapshots?.to || 0 }} dari {{ snapshotTotal }} snapshot
+                        </div>
+                        <div class="flex flex-wrap gap-1">
+                            <button
+                                v-for="(link, idx) in snapshotLinks"
+                                :key="idx"
+                                type="button"
+                                :disabled="!link.url"
+                                @click="goToSnapshotPage(link.url)"
+                                class="px-2.5 py-1 rounded text-xs border transition-colors"
+                                :class="link.active
+                                    ? 'bg-emerald-600 text-white border-emerald-500 font-bold'
+                                    : (link.url ? 'bg-[#222] text-gray-300 border-gray-700 hover:bg-gray-800' : 'bg-[#1a1a1a] text-gray-600 border-gray-800 cursor-not-allowed')"
+                                v-html="link.label"
+                            />
                         </div>
                     </div>
                 </div>

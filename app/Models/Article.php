@@ -13,7 +13,7 @@ class Article extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'published_at' => 'date:d M Y',
+        'published_at' => 'datetime',
         'is_paid' => 'boolean',
     ];
 
@@ -61,5 +61,10 @@ class Article extends Model
     public function shares()
     {
         return $this->morphMany(AppShare::class, 'shareable');
+    }
+
+    public function bookmarks()
+    {
+        return $this->hasMany(ArticleBookmark::class);
     }
 }

@@ -7,6 +7,7 @@ use Inertia\Inertia;
 use App\Models\Research;
 use App\Models\Article;
 use App\Models\News;
+use App\Models\Ticker;
 
 class HomeController extends Controller
 {
@@ -17,14 +18,16 @@ class HomeController extends Controller
     {
         // 1. Fetch Research as Research Desk
         $dbResearches = \App\Models\Research::with('emiten')
+            ->whereNotNull('ticker')
+            ->where('ticker', '!=', '')
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->take(15)
+            ->take(9)
             ->get();
 
         $risetUnggulan = [];
         foreach ($dbResearches as $r) {
-            $rating = strtoupper($r->recommendation);
+            $rating = strtoupper($r->recommendation ?? '');
             if (empty($rating)) {
                 $rating = 'BUY';
             }
@@ -32,16 +35,14 @@ class HomeController extends Controller
             $upsideVal = floatval($r->upside);
 
             $risetUnggulan[] = [
-                'ticker' => $r->ticker ?? 'N/A',
+                'ticker' => $r->ticker,
                 'name' => $r->emiten ? $r->emiten->company_name : $r->title,
-                'headline' => $r->title ?? ($r->emiten ? $r->emiten->company_name : 'Analisis Fundamental & Valuasi Saham'),
-                'sector' => $r->sector ?? 'Perbankan',
+                'sector' => $r->sector ?? 'Financials',
                 'targetPrice' => 'Rp ' . number_format((float) $r->target_price, 0, ',', '.'),
                 'upside' => ($upsideVal >= 0 ? '+' : '') . number_format($upsideVal, 1) . '%',
                 'rating' => $rating,
                 'date' => $r->date ? \Carbon\Carbon::parse($r->date)->format('d M Y') : ($r->created_at ? $r->created_at->format('d M Y') : now()->format('d M Y')),
-                'slug' => $r->slug,
-                'image' => $r->cover_image ?? null,
+                'slug' => $r->slug
             ];
         }
 
@@ -85,134 +86,19 @@ class HomeController extends Controller
                 ->get();
         }
 
-        $headlinesPasar = [];
-        foreach ($dbNews as $news) {
-            $tickerTag = 'AVENIR';
-            if (preg_match('/^[A-Z]{4}/', $news->title, $match)) {
-                $tickerTag = $match[0];
-            } else {
-                $tickerRelation = \Illuminate\Support\Facades\DB::table('article_ticker')
-                    ->join('tickers', 'article_ticker.ticker_id', '=', 'tickers.id')
-                    ->where('article_ticker.article_id', $news->id)
-                    ->first();
-                if ($tickerRelation) {
-                    $tickerTag = $tickerRelation->symbol;
-                }
-            }
-
-            $headlinesPasar[] = [
-                'ticker' => $tickerTag,
-                'text' => $news->title,
-                'slug' => $news->slug,
-                'time' => $news->published_at ? $news->published_at->format('H:i') : $news->created_at->format('H:i'),
-                'cover_image' => $news->cover_image
-            ];
-        }
-
-        $user = auth()->user();
-        $isEligibleForTrial = false;
-        if ($user) {
-            $profile = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $user->id)->first();
-            if (!$profile || $profile->subscription_ends_at === null) {
-                $isEligibleForTrial = true;
-            }
-        }
-
-        return Inertia::render('Home', [
-            'risetUnggulan' => $risetUnggulan,
-            'insightTerbaru' => $insightTerbaru,
-            'headlinesPasar' => $headlinesPasar,
-            'isEligibleForTrial' => $isEligibleForTrial
-        ])->withViewData([
-                    'meta' => [
-                        'title' => 'Avenir Research | Platform Riset Ekuitas Indonesia',
-                        'description' => 'Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman.',
-                    ]
-                ]);
-    }
-
-    /**
-     * Render V2 landing page (Tailwind CSS refactored).
-     */
-    public function indexV2()
-    {
-        $dbResearches = \App\Models\Research::with('emiten')
-            ->orderBy('date', 'desc')
-            ->orderBy('created_at', 'desc')
-            ->take(9)
-            ->get();
-
-        $risetUnggulan = [];
-        foreach ($dbResearches as $r) {
-            $rating = strtoupper($r->recommendation);
-            if (empty($rating)) {
-                $rating = 'BUY';
-            }
-
-            $upsideVal = floatval($r->upside);
-
-            $risetUnggulan[] = [
-                'ticker' => $r->ticker ?? 'N/A',
-                'name' => $r->emiten ? $r->emiten->company_name : $r->title,
-                'sector' => $r->sector ?? 'Financials',
-                'targetPrice' => 'Rp ' . number_format((float) $r->target_price, 0, ',', '.'),
-                'upside' => ($upsideVal >= 0 ? '+' : '') . number_format($upsideVal, 1) . '%',
-                'rating' => $rating,
-                'date' => $r->date ? \Carbon\Carbon::parse($r->date)->format('d M Y') : ($r->created_at ? $r->created_at->format('d M Y') : now()->format('d M Y')),
-                'slug' => $r->slug
-            ];
-        }
-
-        $dbArticles = \App\Models\Article::select(['id', 'title', 'slug', 'cover_image', 'published_at', 'created_at'])
-            ->where('category', '!=', 'news')
-            ->where('status', 'published')
-            ->latest()
-            ->take(5)
-            ->get();
-        $insightTerbaru = [];
-        $gradients = [
-            'from-blue-950/60 to-emerald-950/60',
-            'from-cyan-950/60 to-blue-950/60',
-            'from-teal-950/60 to-emerald-950/60'
-        ];
-        foreach ($dbArticles as $index => $art) {
-            $insightTerbaru[] = [
-                'title' => $art->title,
-                'slug' => $art->slug,
-                'date' => $art->published_at ? $art->published_at->format('d M Y') : $art->created_at->format('d M Y'),
-                'gradient' => $gradients[$index % count($gradients)],
-                'image' => $art->cover_image,
-            ];
-        }
-
-        $dbNews = \App\Models\News::select(['id', 'title', 'slug', 'published_at', 'created_at', 'cover_image'])
-            ->where('status', 'published')
-            ->whereNull('source_url')
-            ->latest()
-            ->take(5)
-            ->get();
-
-        if ($dbNews->isEmpty()) {
-            $dbNews = \App\Models\Article::select(['id', 'title', 'slug', 'published_at', 'created_at', 'cover_image'])
-                ->where('status', 'published')
-                ->latest()
-                ->take(5)
-                ->get();
-        }
+        $newsIds = $dbNews->pluck('id');
+        $tickerMap = \Illuminate\Support\Facades\DB::table('article_ticker')
+            ->join('tickers', 'article_ticker.ticker_id', '=', 'tickers.id')
+            ->whereIn('article_ticker.article_id', $newsIds)
+            ->pluck('tickers.symbol', 'article_ticker.article_id');
 
         $headlinesPasar = [];
         foreach ($dbNews as $news) {
             $tickerTag = 'AVENIR';
             if (preg_match('/^[A-Z]{4}/', $news->title, $match)) {
                 $tickerTag = $match[0];
-            } else {
-                $tickerRelation = \Illuminate\Support\Facades\DB::table('article_ticker')
-                    ->join('tickers', 'article_ticker.ticker_id', '=', 'tickers.id')
-                    ->where('article_ticker.article_id', $news->id)
-                    ->first();
-                if ($tickerRelation) {
-                    $tickerTag = $tickerRelation->symbol;
-                }
+            } elseif (isset($tickerMap[$news->id])) {
+                $tickerTag = $tickerMap[$news->id];
             }
 
             $headlinesPasar[] = [
@@ -239,11 +125,11 @@ class HomeController extends Controller
             'headlinesPasar' => $headlinesPasar,
             'isEligibleForTrial' => $isEligibleForTrial
         ])->withViewData([
-            'meta' => [
-                'title' => 'Avenir Research | Platform Riset Ekuitas Indonesia',
-                'description' => 'Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman.',
-            ]
-        ]);
+                    'meta' => [
+                        'title' => 'Avenir Research | Platform Riset Ekuitas Indonesia',
+                        'description' => 'Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman.',
+                    ]
+                ]);
     }
 
     /**
@@ -251,7 +137,7 @@ class HomeController extends Controller
      */
     public function katalog()
     {
-        $researches = Research::with(['author', 'emiten'])->select([
+        $researchCollection = Research::with(['author', 'emiten'])->select([
             'id',
             'title',
             'ticker',
@@ -277,28 +163,44 @@ class HomeController extends Controller
             'created_at',
             'updated_at'
         ])->withCount(['likes', 'polyComments', 'comments', 'shares'])
-        ->orderBy('updated_at', 'desc')->orderBy('created_at', 'desc')->get()->map(function ($r) {
+        ->orderBy('updated_at', 'desc')->orderBy('created_at', 'desc')->get();
+
+        $authorIds = $researchCollection->pluck('author_id')->filter()->unique();
+        $authorPositions = \Illuminate\Support\Facades\DB::table('user_profiles')
+            ->whereIn('user_id', $authorIds)
+            ->pluck('position', 'user_id');
+
+        $researches = $researchCollection->map(function ($r) use ($authorPositions) {
             $r->company_name = $r->emiten ? $r->emiten->company_name : null;
             $r->comments_count = $r->poly_comments_count + $r->comments_count;
             
-            $authorProfilePos = null;
-            if ($r->author_id) {
-                $authorProfilePos = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $r->author_id)->value('position');
-            }
-            $r->author_role = $authorProfilePos ?: ($r->author_role ?: ($r->author && $r->author->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst'));
+            $authorProfilePos = $r->author_id ? ($authorPositions[$r->author_id] ?? null) : null;
+            $r->author_role = $authorProfilePos ?: ($r->author_role ?: ($r->author && $r->author->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst'));
 
             return $r;
         });
-        $unlockedTickers = auth()->check()
+        $user = auth()->user();
+        $isActiveTrial = $user
+            && $user->activeSubscriptionPackageId() === 'trial'
+            && $user->hasActivePremium()
+            && ! $user->hasAnyRole(['admin', 'tim_internal'])
+            && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
+        $hasResearchAccess = (bool) ($user && ! $isActiveTrial && $user->hasAccessTo('research_desk'));
+        $unlockedTickers = $user
             ? \Illuminate\Support\Facades\DB::table('unlocked_research')
-                ->where('user_id', auth()->id())
+                ->where('user_id', $user->id)
                 ->pluck('ticker')
                 ->toArray()
+            : [];
+        $trialResearchIds = $isActiveTrial
+            ? $this->getTrialResearchIds()
             : [];
 
         return Inertia::render('V2/Dashboard', [
             'researches' => $researches,
-            'unlockedTickers' => $unlockedTickers
+            'hasResearchAccess' => $hasResearchAccess,
+            'unlockedTickers' => $unlockedTickers,
+            'trialResearchIds' => $trialResearchIds,
         ])->withViewData([
                     'meta' => [
                         'title' => 'Katalog Riset | Avenir Research',
@@ -333,32 +235,41 @@ class HomeController extends Controller
         }
 
         if (!$research) {
+            $ticker = Ticker::where('symbol', strtoupper($slug))->first();
+            if ($ticker) {
+                return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($ticker->symbol), 301);
+            }
+
+            $article = Article::where('slug', $slug)->where('status', 'published')->first();
+            if ($article) {
+                return redirect()->route('artikel.detail', ['slug' => $article->slug], 301);
+            }
+
             abort(404);
         }
 
         // Cek apakah user punya akses
         $isSubscriber = false;
-        $isUnlocked = false;
+        $isUnlocked = ! $research->is_premium;
         if (auth()->check()) {
-            $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
-                ->where('user_id', auth()->id())
-                ->first();
-            if (auth()->user()->hasActivePremium() || auth()->user()->hasRole("admin")) {
+            $user = auth()->user();
+            $isActiveTrial = $user->activeSubscriptionPackageId() === 'trial'
+                && $user->hasActivePremium()
+                && ! $user->hasAnyRole(['admin', 'tim_internal'])
+                && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
+
+            if (! $isActiveTrial && $user->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
-            }
-            if (!$isUnlocked && $research->ticker) {
+            } elseif (! $isActiveTrial && $research->is_premium && $research->ticker) {
                 $isUnlocked = \Illuminate\Support\Facades\DB::table('unlocked_research')
-                    ->where('user_id', auth()->id())
+                    ->where('user_id', $user->id)
                     ->where('ticker', $research->ticker)
                     ->exists();
             }
 
-            // Trial limit: non-subscriber only gets access to N newest research
-            if (!$isSubscriber && !$isUnlocked) {
-                $trialLimit = (int) \App\Models\Setting::getValue('trial_riset_limit', 3);
-                $allowedIds = Research::orderByDesc('date')->take($trialLimit)->pluck('id');
-                $isUnlocked = $allowedIds->contains($research->id);
+            if ($isActiveTrial && $research->is_premium) {
+                $isUnlocked = in_array((int) $research->id, $this->getTrialResearchIds(), true);
             }
         }
 
@@ -419,9 +330,39 @@ class HomeController extends Controller
         if ($research->author_id) {
             $authorProfilePos = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $research->author_id)->value('position');
         }
-        $authorRole = $authorProfilePos ?: ($research->author_role ?: ($research->author && $research->author->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst'));
+        $authorRole = $authorProfilePos ?: ($research->author_role ?: ($research->author && $research->author->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst'));
 
-        return Inertia::render('KatalogDetail', [
+        $content = $research->content;
+        if (!$isUnlocked && $research->is_premium) {
+            $content = $this->truncateForGuest($content);
+        }
+        $content = $this->cleanHtmlForDarkMode($content);
+
+        $relatedResearches = Research::where('id', '!=', $research->id)
+            ->when($research->sector, function ($q) use ($research) {
+                $q->orderByRaw('CASE WHEN sector = ? THEN 0 ELSE 1 END', [$research->sector]);
+            })
+            ->latest('date')
+            ->latest('id')
+            ->take(3)
+            ->get(['id', 'title', 'slug', 'ticker', 'recommendation', 'target_price', 'upside', 'sector', 'date', 'image', 'is_premium'])
+            ->map(function ($r) {
+                return [
+                    'id' => $r->id,
+                    'title' => $r->title,
+                    'slug' => $r->slug,
+                    'ticker' => $r->ticker,
+                    'recommendation' => $r->recommendation,
+                    'target_price' => $r->target_price,
+                    'upside' => $r->upside,
+                    'sector' => $r->sector,
+                    'date' => $r->date ? \Carbon\Carbon::parse($r->date)->translatedFormat('d M Y') : null,
+                    'image' => $r->image,
+                    'is_premium' => (bool) $r->is_premium,
+                ];
+            });
+
+        return Inertia::render('V2/KatalogDetail', [
             'research' => [
                 'id' => $research->id,
                 'title' => $research->title,
@@ -435,19 +376,19 @@ class HomeController extends Controller
                 'patmi' => $research->patmi,
                 'sales' => $research->sales,
                 'price' => $research->price,
-                'date' => $research->date,
+                'date' => $research->date ? \Carbon\Carbon::parse($research->date)->translatedFormat('d F Y') : ($research->created_at ? $research->created_at->translatedFormat('d F Y') : null),
                 'image' => $research->image,
                 'recommendation' => $research->recommendation,
                 'target_price' => $research->target_price,
                 'upside' => $research->upside,
                 'report_type' => $research->report_type,
-                'is_premium' => $research->is_premium,
+                'is_premium' => (bool) $research->is_premium,
                 'pdf_path' => $isUnlocked ? $research->pdf_path : null,
-                'content' => $research->content,
+                'content' => $content,
                 'author' => $research->author,
                 'author_role' => $authorRole,
-                'created_at' => $research->created_at,
-                'is_paid' => $research->is_premium,
+                'created_at' => $research->created_at ? $research->created_at->translatedFormat('d F Y') : null,
+                'is_paid' => (bool) $research->is_premium,
                 'is_unlocked' => $isUnlocked,
                 'comments' => $comments,
                 // Stats realtime
@@ -458,6 +399,7 @@ class HomeController extends Controller
                 'is_liked' => $isLiked,
                 'is_bookmarked' => $isBookmarked,
             ],
+            'relatedResearches' => $relatedResearches,
         ])->withViewData([
                     'meta' => [
                         'title' => $research->resolved_seo_title . ' | Avenir Research',
@@ -539,6 +481,18 @@ class HomeController extends Controller
      */
     public function artikelDetail($slug)
     {
+        // Normalisasi slug duplikat (misal: ...-2) yang identik dengan artikel utama
+        if (preg_match('/^(.*)-(\d+)$/', $slug, $matches)) {
+            $baseSlug = $matches[1];
+            $baseArticle = Article::where('slug', $baseSlug)->where('status', 'published')->first();
+            if ($baseArticle) {
+                $currentArticle = Article::where('slug', $slug)->first();
+                if (!$currentArticle || trim($currentArticle->title) === trim($baseArticle->title)) {
+                    return redirect()->route('artikel.detail', ['slug' => $baseSlug], 301);
+                }
+            }
+        }
+
         $article = Article::with('author')->where('slug', $slug)
             ->first();
         // dd($article->author());
@@ -553,6 +507,26 @@ class HomeController extends Controller
         }
 
         if (!$article) {
+            // Fallback 1: Cek apakah slug ini sebenarnya Research di katalog (e.g. /artikel/dewa -> /katalog/dewa)
+            $research = Research::where('slug', $slug)
+                ->orWhere('ticker', strtoupper($slug))
+                ->first();
+            if ($research && !empty($research->slug)) {
+                return redirect()->route('katalog.detail', ['slug' => $research->slug], 301);
+            }
+
+            // Fallback 2: Cek apakah slug ini kode Ticker Emiten (e.g. /artikel/dewa -> /desk-brief/terminal?symbol=DEWA)
+            $ticker = Ticker::where('symbol', strtoupper($slug))->first();
+            if ($ticker) {
+                return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($ticker->symbol), 301);
+            }
+
+            // Fallback 3: Cek apakah slug ini sebenarnya News
+            $news = News::where('slug', $slug)->where('status', 'published')->first();
+            if ($news) {
+                return redirect()->route('news.detail', ['slug' => $news->slug], 301);
+            }
+
             abort(404);
         }
 
@@ -568,15 +542,26 @@ class HomeController extends Controller
         $isUnlocked = false;
 
         if ($isLoggedIn) {
-            $isSubscriber = auth()->user()->hasActivePremium() || auth()->user()->hasRole('admin');
+            $isSubscriber = auth()->user()->hasAccessTo('articles');
             $isUnlocked = $isSubscriber;
         }
 
-        $content = $this->getArticleContent($article->slug) ?? $article->content;
+        $content = $article->content;
 
-        // Semua artikel hanya untuk subscriber
-        if (!$isUnlocked) {
-            $content = $this->truncateForGuest($content);
+        $isPaid = (bool) ($article->is_paid ?? false);
+
+        // Access logic:
+        // Free articles (is_paid === false) are 100% unlocked for public, guests, and search/AdSense bots.
+        // Paid articles require an active subscription; otherwise show a generous preview.
+        if ($isPaid) {
+            if ($isSubscriber) {
+                $isUnlocked = true;
+            } else {
+                $content = $this->truncateForGuest($content);
+                $isUnlocked = false;
+            }
+        } else {
+            $isUnlocked = true;
         }
 
         $content = $this->cleanHtmlForDarkMode($content);
@@ -604,8 +589,6 @@ class HomeController extends Controller
             ]);
         }
 
-        $content = $this->cleanHtmlForDarkMode($content);
-
         // ── Stats: hitung views, comments, likes, shares ──────────────────────────
         $viewsCount = \App\Models\ArticleViewLog::where('article_id', $article->id)->count();
         $commentsCount = $article->comments()->count();
@@ -620,6 +603,10 @@ class HomeController extends Controller
             }
         })->exists();
 
+        $isBookmarked = $userId
+            ? \App\Models\ArticleBookmark::where('article_id', $article->id)->where('user_id', $userId)->exists()
+            : false;
+
         $comments = $article->comments()->with('user:id,name')->latest()->get()->map(function ($comment) {
             return [
                 'id' => $comment->id,
@@ -629,6 +616,22 @@ class HomeController extends Controller
             ];
         });
 
+        $relatedArticles = Article::query()
+            ->where('status', 'published')
+            ->whereKeyNot($article->getKey())
+            ->when($article->category, fn ($query, $category) => $query
+                ->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [$category]))
+            ->orderByDesc('published_at')
+            ->limit(3)
+            ->get(['id', 'title', 'slug', 'category', 'published_at'])
+            ->map(fn ($item) => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'slug' => $item->slug,
+                'category' => $item->category,
+                'published_at' => $item->published_at?->format('d M Y'),
+            ]);
+
         return Inertia::render('V2/ArtikelDetail', [
             'article' => [
                 'id' => $article->id,
@@ -637,13 +640,14 @@ class HomeController extends Controller
                 'status' => $article->status,
                 'category' => $article->category,
                 'badge' => $article->badge,
+                'sentiment' => $article->sentiment,
                 'excerpt' => $article->excerpt,
                 'cover_image' => $article->cover_image,
                 'author' => $article->getRelation('author'),
                 'published_at' => $article->published_at
                     ? $article->published_at->format('d M Y')
                     : null,
-                'is_paid' => true, // Force true as backend truncates all articles
+                'is_paid' => $isPaid,
                 'is_unlocked' => $isUnlocked,
                 'content' => $content,
                 'comments' => $comments,
@@ -652,7 +656,9 @@ class HomeController extends Controller
                 'likes_count' => $likesCount,
                 'shares_count' => $sharesCount,
                 'is_liked' => $isLiked,
-            ]
+                'is_bookmarked' => $isBookmarked,
+            ],
+            'relatedArticles' => $relatedArticles,
         ])->withViewData([
                     'meta' => [
                         'title' => $article->resolved_seo_title . ' | Avenir Research',
@@ -668,39 +674,6 @@ class HomeController extends Controller
                 ]);
     }
 
-    /**
-     * Read static HTML file for article content if exists.
-     */
-    private function getArticleContent($slug)
-    {
-        $filePath = storage_path("app/website/artikel-{$slug}.html");
-        if (!file_exists($filePath)) {
-            return null;
-        }
-
-        $html = file_get_contents($filePath);
-
-        $startToken = '<div class="guest-lock-content">';
-        $endToken = '<div class="guest-lock-overlay"';
-
-        $startPos = strpos($html, $startToken);
-        if ($startPos !== false) {
-            $startPos += strlen($startToken);
-            $endPos = strpos($html, $endToken, $startPos);
-            if ($endPos !== false) {
-                return trim(substr($html, $startPos, $endPos - $startPos));
-            }
-        }
-
-        // Fallback: search for <div class="art-page">
-        $startToken = '<div class="art-page">';
-        $startPos = strpos($html, $startToken);
-        if ($startPos !== false) {
-            return trim(substr($html, $startPos));
-        }
-
-        return null;
-    }
 
     /**
      * Truncate article body for non-authenticated guest users.
@@ -711,26 +684,49 @@ class HomeController extends Controller
             return $content;
         }
 
+        // Previews contain the first 3-4 readable paragraphs or ~1200+ characters
+        // so readers and search/AdSense crawlers receive substantial context before the lock.
+        $previewBlocksEnd = function ($html, $minChars = 1200, $maxBlocks = 4) {
+            $offset = 0;
+            $blocks = 0;
+            $lastEnd = null;
+
+            while ($blocks < $maxBlocks) {
+                $pPos = stripos($html, '</p>', $offset);
+                $liPos = stripos($html, '</li>', $offset);
+
+                if ($pPos === false && $liPos === false) {
+                    break;
+                }
+
+                if ($pPos !== false && $liPos !== false) {
+                    $nextEnd = min($pPos + 4, $liPos + 5);
+                } elseif ($pPos !== false) {
+                    $nextEnd = $pPos + 4;
+                } else {
+                    $nextEnd = $liPos + 5;
+                }
+
+                $lastEnd = $nextEnd;
+                $offset = $nextEnd;
+                $blocks++;
+
+                if ($lastEnd >= $minChars) {
+                    break;
+                }
+            }
+
+            return $lastEnd;
+        };
+
         $bodyToken = '<div class="art-body">';
         $pos = strpos($content, $bodyToken);
         if ($pos !== false) {
             $afterBody = substr($content, $pos + strlen($bodyToken));
-
-            // Find the second paragraph closing tag </p>
-            $pPos = -1;
-            for ($i = 0; $i < 2; $i++) {
-                $nextP = strpos($afterBody, '</p>', $pPos + 1);
-                if ($nextP !== false) {
-                    $pPos = $nextP;
-                } else {
-                    break;
-                }
-            }
-            if ($pPos !== false && $pPos > 0) {
-                $truncatedBody = substr($afterBody, 0, $pPos + 4);
+            $blockEnd = $previewBlocksEnd($afterBody);
+            if ($blockEnd !== null) {
+                $truncatedBody = substr($afterBody, 0, $blockEnd);
                 $beforeBody = substr($content, 0, $pos + strlen($bodyToken));
-
-                // Add a nice fade gradient and close the art-body div
                 return $beforeBody . $truncatedBody . '</div>';
             }
         }
@@ -741,24 +737,12 @@ class HomeController extends Controller
             $contentOffset = strlen($matches[0]);
         }
 
-        $minLen = $contentOffset + 1500;
-        if (strlen($content) <= $minLen) {
-            return $content;
+        $cutPos = $previewBlocksEnd(substr($content, $contentOffset));
+        if ($cutPos !== null) {
+            $cutPos += $contentOffset;
         }
 
-        $pPos = strpos($content, '</p>', $minLen);
-        $divPos = strpos($content, '</div>', $minLen);
-        
-        $cutPos = false;
-        if ($pPos !== false && $divPos !== false) {
-            $cutPos = min($pPos + 4, $divPos + 6);
-        } elseif ($pPos !== false) {
-            $cutPos = $pPos + 4;
-        } elseif ($divPos !== false) {
-            $cutPos = $divPos + 6;
-        }
-
-        if ($cutPos !== false) {
+        if ($cutPos !== null) {
             $truncated = substr($content, 0, $cutPos);
             // Ensure main container wrapper is closed if opened
             $openDivs = substr_count($truncated, '<div');
@@ -770,7 +754,7 @@ class HomeController extends Controller
         }
 
         // Fallback to strip_tags if no safe HTML boundary is found
-        return '<p>' . \Illuminate\Support\Str::limit(strip_tags($content), 2000) . '</p>';
+        return '<p>' . \Illuminate\Support\Str::limit(strip_tags($content), 800) . '</p>';
     }
 
     /**
@@ -786,7 +770,16 @@ class HomeController extends Controller
             ->whereNotNull('author_id')
             ->orderBy('published_at', 'desc')
             ->orderBy('id', 'desc')
-            ->take(200)
+            ->take(100)
+            ->get();
+
+        $paidNews = News::with('author')
+            ->select($selectCols)
+            ->where('status', 'published')
+            ->where('is_paid', 1)
+            ->orderBy('published_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->take(50)
             ->get();
 
         $rssNews = News::with('author')
@@ -795,10 +788,10 @@ class HomeController extends Controller
             ->whereNull('author_id')
             ->orderBy('published_at', 'desc')
             ->orderBy('id', 'desc')
-            ->take(200)
+            ->take(100)
             ->get();
 
-        $newsList = $inHouseNews->concat($rssNews)
+        $newsList = $inHouseNews->concat($paidNews)->concat($rssNews)
             ->unique('id')
             ->sortByDesc(function ($n) {
                 return $n->published_at ? $n->published_at->timestamp : 0;
@@ -852,16 +845,55 @@ class HomeController extends Controller
      */
     public function newsDetail($slug)
     {
-        $news = News::with(['author', 'tickers'])->where('slug', $slug)
+        // Normalisasi slug duplikat (misal: ...-2) yang identik dengan artikel utama
+        if (preg_match('/^(.*)-(\d+)$/', $slug, $matches)) {
+            $baseSlug = $matches[1];
+            $baseNews = News::where('slug', $baseSlug)->where('status', 'published')->first();
+            if ($baseNews) {
+                $currentNews = News::where('slug', $slug)->first();
+                if (!$currentNews || trim($currentNews->title) === trim($baseNews->title)) {
+                    return redirect()->route('news.detail', ['slug' => $baseSlug], 301);
+                }
+            }
+        }
+
+        $news = News::with('author')->where('slug', $slug)
             ->where('status', 'published')
-            ->firstOrFail();
+            ->first();
+
+        // Fallback: jika slug tidak ketemu, coba cari by ID (untuk URL lama)
+        if (!$news && is_numeric($slug)) {
+            $news = News::with('author')->find((int) $slug);
+            if ($news && $news->slug && $news->status === 'published') {
+                return redirect()->route('news.detail', ['slug' => $news->slug], 301);
+            }
+        }
+
+        if (!$news) {
+            $article = Article::where('slug', $slug)->where('status', 'published')->first();
+            if ($article) {
+                return redirect()->route('artikel.detail', ['slug' => $article->slug], 301);
+            }
+
+            $research = Research::where('slug', $slug)->first();
+            if ($research && !empty($research->slug)) {
+                return redirect()->route('katalog.detail', ['slug' => $research->slug], 301);
+            }
+
+            $ticker = Ticker::where('symbol', strtoupper($slug))->first();
+            if ($ticker) {
+                return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($ticker->symbol), 301);
+            }
+
+            abort(404);
+        }
 
         $isLoggedIn = auth()->check();
         $isSubscriber = false;
         $isUnlocked = false;
 
         if ($isLoggedIn) {
-            $isSubscriber = auth()->user()->hasActivePremium() || auth()->user()->hasRole('admin');
+            $isSubscriber = auth()->user()->hasAccessTo('market_news');
         }
 
         $content = $news->content;
@@ -883,6 +915,51 @@ class HomeController extends Controller
 
         $content = $this->cleanHtmlForDarkMode($content);
 
+        $ip = request()->ip();
+        $userId = auth()->id();
+        $alreadyViewed = \App\Models\NewsViewLog::where('news_id', $news->id)
+            ->where(function ($query) use ($userId, $ip) {
+                if ($userId) {
+                    $query->where('user_id', $userId);
+                } else {
+                    $query->where('ip_address', $ip)->whereNull('user_id');
+                }
+            })
+            ->where('created_at', '>=', now()->subHours(24))
+            ->exists();
+
+        if (! $alreadyViewed) {
+            \App\Models\NewsViewLog::create([
+                'news_id' => $news->id,
+                'user_id' => $userId,
+                'ip_address' => $userId ? null : $ip,
+            ]);
+        }
+
+        $commentsCount = $news->comments()->count();
+        $comments = $news->comments()->latest()->get()->map(function ($comment) {
+            return [
+                'id' => $comment->id,
+                'author_name' => $comment->guest_name ?: 'Guest',
+                'content' => $comment->content,
+                'date' => $comment->created_at->diffForHumans(),
+            ];
+        });
+        $viewsCount = \App\Models\NewsViewLog::where('news_id', $news->id)->count();
+        $likesCount = $news->likes()->count();
+        $sharesCount = $news->shares()->count();
+        $isLiked = $news->likes()->where(function ($query) use ($userId, $ip) {
+            if ($userId) {
+                $query->where('user_id', $userId);
+            } else {
+                $query->where('guest_ip', $ip)->whereNull('user_id');
+            }
+        })->exists();
+
+        $isBookmarked = $userId
+            ? \App\Models\NewsBookmark::where('news_id', $news->id)->where('user_id', $userId)->exists()
+            : false;
+
         $relatedNews = News::query()
             ->where('status', 'published')
             ->whereKeyNot($news->getKey())
@@ -900,36 +977,30 @@ class HomeController extends Controller
                 'is_paid' => (bool) $item->is_paid,
             ]);
 
+        $robotsDirective = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+
         return Inertia::render('V2/NewsDetail', [
             'news' => [
+                'id' => $news->id,
                 'title' => $news->title,
                 'slug' => $news->slug,
                 'category' => $news->category,
                 'source' => $news->source,
                 'source_url' => $news->source_url,
-                'excerpt' => $news->excerpt,
                 'sentiment' => $news->sentiment,
                 'published_at' => $news->published_at ? $news->published_at->format('d M Y') : null,
-                'created_at' => $news->created_at ? $news->created_at->format('d M Y H:i') : null,
                 'content' => $content,
                 'cover_image' => $news->cover_image,
                 'author' => $news->author,
                 'is_paid' => $isPaid,
                 'is_unlocked' => $isUnlocked,
-                'is_featured' => (bool) $news->is_featured,
-                'tickers' => $news->tickers->map(fn ($ticker) => [
-                    'symbol' => $ticker->symbol,
-                    'name' => $ticker->company_name,
-                ])->values(),
-                'seo_title' => $news->seo_title,
-                'meta_description' => $news->meta_description,
-                'seo_keywords' => $news->seo_keywords,
-                'canonical_url' => $news->canonical_url,
-                'og_title' => $news->og_title,
-                'og_description' => $news->og_description,
-                'og_image' => $news->og_image,
-                'schema_type' => $news->schema_type,
-                'structured_data' => $news->structured_data,
+                'comments' => $comments,
+                'comments_count' => $commentsCount,
+                'views_count' => $viewsCount,
+                'likes_count' => $likesCount,
+                'shares_count' => $sharesCount,
+                'is_liked' => $isLiked,
+                'is_bookmarked' => $isBookmarked,
             ],
             'relatedNews' => $relatedNews,
         ])->withViewData([
@@ -938,6 +1009,7 @@ class HomeController extends Controller
                         'description' => $news->resolved_meta_description,
                         'keywords' => $news->resolved_seo_keywords,
                         'canonical' => $news->resolved_canonical_url,
+                        'robots' => $robotsDirective,
                         'og_title' => $news->resolved_og_title,
                         'og_description' => $news->resolved_og_description,
                         'image' => $news->resolved_og_image,
@@ -963,7 +1035,7 @@ class HomeController extends Controller
      */
     public function tentang()
     {
-        return Inertia::render('About')->withViewData([
+        return Inertia::render('V2/About')->withViewData([
             'meta' => [
                 'title' => 'Tentang Kami | Avenir Research',
                 'description' => 'Pelajari lebih lanjut tentang visi, misi, dan tim profesional di balik Avenir Research.',
@@ -976,46 +1048,104 @@ class HomeController extends Controller
      */
     public function mitra()
     {
-        $contributors = \App\Models\Partner::with(['user' => function($q) {
-            $q->withCount([
-                'articles as articles_count' => function ($query) {
-                    $query->where('status', 'published');
-                },
-                'researches as researches_count'
-            ]);
-        }])->where('is_verified', true)->get()->map(function ($partner) {
-            $user = $partner->user;
-            $kanal = [];
-            if ($user->researches_count > 0) {
-                $kanal[] = 'Katalog';
-            }
-            if ($user->articles_count > 0) {
-                $kanal[] = 'Artikel';
-            }
-            $kanalStr = empty($kanal) ? '-' : implode(' & ', $kanal);
-            
-            $specializations = is_array($partner->specializations) 
-                                ? $partner->specializations 
-                                : (json_decode($partner->specializations, true) ?? []);
-                                
-            return [
-                'id' => $user->id,
-                'name' => $user->name,
-                'avatar' => $user->profile_photo_url,
-                'role' => 'Contributor Research',
-                'specializations' => $specializations,
-                'konten_terbit' => $user->articles_count + $user->researches_count,
-                'kanal' => $kanalStr,
-            ];
-        });
+        $contributors = \App\Models\Partner::whereHas('user')
+            ->with(['user' => function($q) {
+                $q->withCount([
+                    'articles as articles_count' => function ($query) {
+                        $query->where('status', 'published');
+                    },
+                    'researches as researches_count'
+                ]);
+            }])
+            ->where('is_verified', true)
+            ->get()
+            ->filter(fn ($partner) => $partner->user !== null)
+            ->map(function ($partner) {
+                $user = $partner->user;
+                $kanal = [];
+                $researchesCount = $user->researches_count ?? 0;
+                $articlesCount = $user->articles_count ?? 0;
 
-        return Inertia::render('Partners', [
+                if ($researchesCount > 0) {
+                    $kanal[] = 'Katalog';
+                }
+                if ($articlesCount > 0) {
+                    $kanal[] = 'Artikel';
+                }
+                $kanalStr = empty($kanal) ? '-' : implode(' & ', $kanal);
+                
+                $specializations = is_array($partner->specializations) 
+                                    ? $partner->specializations 
+                                    : (json_decode($partner->specializations, true) ?? []);
+                                    
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'avatar' => $user->profile_photo_url,
+                    'profile_url' => route('mitra.profile.public', $user->id),
+                    'role' => 'Research Partner',
+                    'specializations' => $specializations,
+                    'konten_terbit' => $articlesCount + $researchesCount,
+                    'kanal' => $kanalStr,
+                ];
+            })
+            ->values();
+
+        return Inertia::render('V2/Partners', [
             'contributors' => $contributors
         ])->withViewData([
             'meta' => [
                 'title' => 'Mitra Analis Avenir Research - Bangun Reputasi Riset dan Monetisasi Insight Pasar Modal',
                 'description' => 'Bergabung sebagai Mitra Analis Avenir Research. Terbitkan riset pasar modal, bangun reputasi analis, dan berpartisipasi dalam sistem insentif berbasis kualitas riset serta kontribusi ke paid member.',
             ]
+        ]);
+    }
+
+    /**
+     * Render a verified contributor's public profile and published work.
+     */
+    public function mitraProfile(string $contributor)
+    {
+        $user = \App\Models\User::with(['partner' => function ($query) {
+                $query->where('is_verified', true);
+            }])
+            ->findOrFail($contributor);
+
+        abort_unless($user->partner && $user->hasAnyRole(['mitra', 'kontributor']), 404);
+
+        $researches = Research::query()
+            ->where('author_id', $user->id)
+            ->orderByDesc('date')
+            ->orderByDesc('created_at')
+            ->get(['id', 'title', 'slug', 'ticker', 'sector', 'recommendation', 'date', 'created_at', 'image']);
+
+        $articles = Article::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'published')
+            ->orderByDesc('published_at')
+            ->orderByDesc('created_at')
+            ->get(['id', 'title', 'slug', 'excerpt', 'cover_image', 'published_at', 'created_at']);
+
+        $position = \Illuminate\Support\Facades\DB::table('user_profiles')
+            ->where('user_id', $user->id)
+            ->value('position');
+
+        return Inertia::render('V2/PartnerProfile', [
+            'contributor' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'avatar' => $user->profile_photo_url,
+                'role' => $position ?: 'Research Partner',
+                'certification' => $user->partner->certification,
+                'specializations' => $user->partner->specializations ?? [],
+            ],
+            'researches' => $researches,
+            'articles' => $articles,
+        ])->withViewData([
+            'meta' => [
+                'title' => $user->name . ' | Kontributor Avenir Research',
+                'description' => 'Profil dan publikasi riset ' . $user->name . ' di Avenir Research.',
+            ],
         ]);
     }
 
@@ -1027,6 +1157,8 @@ class HomeController extends Controller
         $status = 'free'; // default
         $pendingSubmission = null;
         $isSubscriber = false;
+        $activeSubscriptionKey = null;
+        $activeSubscriptionPackageId = null;
 
         $isEligibleForTrial = true;
         if (auth()->check()) {
@@ -1041,9 +1173,17 @@ class HomeController extends Controller
                 $isEligibleForTrial = false;
             }
 
-            if (auth()->user()->hasActivePremium() || auth()->user()->hasRole("admin")) {
+            $hasActiveSubscription = $user->hasActivePremium();
+
+            if ($hasActiveSubscription || $user->hasRole("admin")) {
                 $isSubscriber = true;
                 $status = 'active';
+                if ($hasActiveSubscription) {
+                    $activeSubscriptionPackageId = $user->activeSubscriptionPackageId();
+                    $activeSubscriptionKey = $profile?->subscription_ends_at
+                        ? \Carbon\Carbon::parse($profile->subscription_ends_at)->toIso8601String()
+                        : 'permanent';
+                }
             }
 
             // Check if there is a pending payment submission
@@ -1103,11 +1243,13 @@ class HomeController extends Controller
             ]);
         }
 
-        return Inertia::render('Subscription', [
+        return Inertia::render('V2/Subscription', [
             'status' => $status,
             'isSubscriber' => $isSubscriber,
+            'activeSubscriptionKey' => $activeSubscriptionKey,
+            'activeSubscriptionPackageId' => $activeSubscriptionPackageId,
             'packages' => $packages,
-            'bankAccountInfo' => \App\Models\Setting::getValue('bank_account_info', 'Marta Fikri 3370748356 bank BCA'),
+            'bankAccountInfo' => \App\Models\Setting::getValue('bank_account_info', '6282774352 A.N Avenir Fortuna Corporindo Bank BCA'),
             'pendingSubmission' => $pendingSubmission ? [
                 'paket' => $pendingSubmission->paket,
                 'nominal' => $pendingSubmission->nominal,
@@ -1140,6 +1282,7 @@ class HomeController extends Controller
             ['user_id' => $user->id],
             [
                 'is_subscriber' => true,
+                'subscription_package_id' => 'trial',
                 'subscription_ends_at' => now()->addDays(7),
                 'updated_at' => now(),
             ]
@@ -1153,6 +1296,23 @@ class HomeController extends Controller
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
         ]);
+
+        $startDateFormatted = now()->translatedFormat('d F Y');
+        $endDateFormatted = now()->addDays(7)->translatedFormat('d F Y');
+
+        try {
+            \Illuminate\Support\Facades\Mail::to($user->email)->send(
+                new \App\Mail\TrialActivatedNotification(
+                    $user->name,
+                    $user->email,
+                    $startDateFormatted,
+                    $endDateFormatted,
+                    7
+                )
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error("Gagal mengirim email aktivasi trial ke {$user->email}: " . $e->getMessage());
+        }
 
         return redirect()->back()->with('success', 'Trial 7 hari berhasil diaktifkan. Selamat menikmati akses premium!');
     }
@@ -1219,8 +1379,8 @@ class HomeController extends Controller
         ]);
 
         // Send notification email to admin for verification
-        $adminEmail = env('ADMIN_NOTIFICATION_EMAIL', 'admin@avenirresearch.app');
-        $ccEmail = env('ADMIN_CC_EMAIL', 'avenircapital24@gmail.com');
+        $adminEmail = env('ADMIN_NOTIFICATION_EMAIL');
+        $ccEmail = env('ADMIN_CC_EMAIL'); // default null (disabled for development unless explicitly configured in .env)
 
         if (!empty($adminEmail)) {
             try {
@@ -1248,49 +1408,32 @@ class HomeController extends Controller
     }
 
     /**
-     * Cleans up dark inline text colors from statically exported HTML
-     * if they are not inside a light-colored background box.
+     * Preserves raw HTML and SVG graphics content intact for rich rendering.
      */
     private function cleanHtmlForDarkMode($html)
     {
-        if (empty($html))
-            return $html;
+        return $html;
+    }
 
-        $dom = new \DOMDocument();
-        @$dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+    /**
+     * Resolve the premium PDF reports available during a trial.
+     *
+     * @return array<int, int>
+     */
+    private function getTrialResearchIds(): array
+    {
+        $trialLimit = max(0, (int) \App\Models\Setting::getValue('trial_riset_limit', 999));
 
-        $xpath = new \DOMXPath($dom);
-        $elements = $xpath->query('//*[@style]');
-
-        foreach ($elements as $el) {
-            $style = $el->getAttribute('style');
-
-            $hasLightBg = false;
-            $current = $el;
-            while ($current !== null && $current->nodeType === XML_ELEMENT_NODE) {
-                if ($current->hasAttribute('style')) {
-                    $currStyle = $current->getAttribute('style');
-                    if (preg_match('/background(-color)?\s*:\s*(#[eEfF][a-zA-Z0-9]{2,5}|rgba?\([^)]+,\s*0\.[0-9]+\s*\))/i', $currStyle)) {
-                        $hasLightBg = true;
-                        break;
-                    }
-                }
-                $current = $current->parentNode;
-            }
-
-            if (!$hasLightBg) {
-                $style = preg_replace('/color\s*:\s*#(1f2937|0f172a|374151|475569|000000|111827|1a1a1a|080D09|4b5563|6b7280|64748b|333333|222222)\s*;?/i', '', $style);
-                if (trim($style) === '' || trim($style) === ';') {
-                    $el->removeAttribute('style');
-                } else {
-                    $el->setAttribute('style', $style);
-                }
-            }
-        }
-
-        $cleaned = $dom->saveHTML();
-        $cleaned = str_replace('<?xml encoding="UTF-8">', '', $cleaned);
-        return trim($cleaned);
+        return Research::where('is_premium', true)
+            ->whereNotNull('pdf_path')
+            ->where('pdf_path', '!=', '')
+            ->orderByRaw("COALESCE(NULLIF(date, ''), created_at) DESC")
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->take($trialLimit)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 
     /**
@@ -1304,13 +1447,26 @@ class HomeController extends Controller
         $isUnlocked = false;
 
         if (auth()->check()) {
-            if (auth()->user()->hasActivePremium() || auth()->user()->hasRole("admin")) {
+            $user = auth()->user();
+            $isActiveTrial = $user->activeSubscriptionPackageId() === 'trial'
+                && $user->hasActivePremium()
+                && ! $user->hasAnyRole(['admin', 'tim_internal'])
+                && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
+
+            if ($isActiveTrial && $research->is_premium) {
+                $isUnlocked = in_array((int) $research->id, $this->getTrialResearchIds(), true);
+            } elseif (! $isActiveTrial && $user->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
+            } elseif (! $isActiveTrial && $research->is_premium && $research->ticker) {
+                $isUnlocked = \Illuminate\Support\Facades\DB::table('unlocked_research')
+                    ->where('user_id', $user->id)
+                    ->where('ticker', $research->ticker)
+                    ->exists();
             }
         }
 
-        if ($research->is_paid && !$isSubscriber && !$isUnlocked) {
+        if ($research->is_premium && !$isSubscriber && !$isUnlocked) {
             abort(403, 'Anda belum memiliki akses untuk mengunduh laporan ini.');
         }
 
@@ -1387,7 +1543,7 @@ class HomeController extends Controller
             'type'        => 'website',
         ];
 
-        return \Inertia\Inertia::render('PrivacyPolicy', compact('meta'));
+        return \Inertia\Inertia::render('V2/PrivacyPolicy', compact('meta'));
     }
 
     /**
@@ -1401,6 +1557,48 @@ class HomeController extends Controller
             'type'        => 'website',
         ];
 
-        return \Inertia\Inertia::render('SyaratPenggunaan', compact('meta'));
+        return \Inertia\Inertia::render('V2/SyaratPenggunaan', compact('meta'));
+    }
+
+    /**
+     * Disclaimer page.
+     */
+    public function disclaimer()
+    {
+        $meta = [
+            'title'       => 'Penafian (Disclaimer) | Avenir Research',
+            'description' => 'Penafian resmi dan peringatan risiko Avenir Research. Seluruh riset, analisis emiten, data pasar, dan konten adalah sarana edukasi serta informasi, bukan ajakan membeli atau menjual efek.',
+            'type'        => 'website',
+        ];
+
+        return \Inertia\Inertia::render('V2/Disclaimer', compact('meta'));
+    }
+
+    /**
+     * Code of Ethics for Analysts page.
+     */
+    public function kodeEtikAnalis()
+    {
+        $meta = [
+            'title'       => 'Kode Etik Analis & Pedoman Riset | Avenir Research',
+            'description' => 'Kode Etik Analis dan Pedoman Riset Avenir Research. Standar integritas, independensi, pengungkapan benturan kepentingan (position disclosure), dan tata kelola analisis pasar modal.',
+            'type'        => 'website',
+        ];
+
+        return \Inertia\Inertia::render('V2/KodeEtikAnalis', compact('meta'));
+    }
+
+    /**
+     * Contact Us page (essential for Google AdSense compliance).
+     */
+    public function kontak()
+    {
+        $meta = [
+            'title'       => 'Kontak Kami | Avenir Research',
+            'description' => 'Hubungi tim riset dan redaksi Avenir Research untuk pertanyaan riset ekuitas, kerja sama institusional, bantuan langganan, dan korespondensi redaksi.',
+            'type'        => 'website',
+        ];
+
+        return \Inertia\Inertia::render('V2/Contact', compact('meta'));
     }
 }

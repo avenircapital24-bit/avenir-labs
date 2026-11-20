@@ -1,0 +1,1 @@
+import{I as e,N as t,U as n,x as r}from"./app-DSWuLaqq.js";import{n as i}from"./useOwnershipLogic-ftiTrmvs.js";var a={class:`panelBody`,id:`auditBody`},o={__name:`IssuerAuditPane`,setup(o){return t(()=>{window.renderAudit&&window.renderAudit()}),n(i,e=>{e===`auditPane`&&window.renderAudit&&setTimeout(()=>window.renderAudit(),50)}),(t,n)=>(e(),r(`div`,a))}};export{o as default};

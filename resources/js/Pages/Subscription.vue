@@ -1,9 +1,10 @@
 <script setup>
 import { Head, Link, useForm, usePage, router } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
+import AppLayout from '@/Layouts/AppLayout.vue';
+import { authStore } from '@/Stores/authStore';
+import { ref, computed, watch } from 'vue';
 import Swal from 'sweetalert2';
-import Footer from '@/Components/V2/Footer.vue';
-import Navbar from '@/Components/V2/Navbar.vue';
+import { MessageCircle } from 'lucide-vue-next';
 
 const props = defineProps({
   status: {
@@ -14,13 +15,21 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  activeSubscriptionKey: {
+    type: String,
+    default: null
+  },
+  activeSubscriptionPackageId: {
+    type: String,
+    default: null
+  },
   pendingSubmission: {
     type: Object,
     default: null
   },
   bankAccountInfo: {
     type: String,
-    default: 'Marta Fikri 3370748356 bank BCA'
+    default: '6282774352 A.N Avenir Fortuna Corporindo Bank BCA'
   },
   packages: {
     type: Array,
@@ -29,257 +38,35 @@ const props = defineProps({
 });
 
 const page = usePage();
-const user = computed(() => page.props.auth?.user);
-const isLoggedIn = computed(() => !!user.value);
+const isLoggedIn = computed(() => !!page.props.auth?.user);
 
-const openAuth = (tab = 'login') => {
-  router.visit(tab === 'register' ? '/register' : '/login');
-};
+const billingCycle = ref(
+  props.activeSubscriptionPackageId?.endsWith('_tahun') ? 'tahun' : 'bulan',
+); // 'bulan' or 'tahun'
 
-const billingCycle = ref('bulan'); // 'bulan' or 'tahun'
-
-const defaultMonthlyPackages = [
-  {
-    id: 'trial',
-    name: 'Free Tier',
-    badge: '7 hari gratis',
-    price: 0,
-    priceStr: '0',
-    active_price: 0,
-    activePriceStr: '0',
-    has_active_discount: false,
-    period: 'akses premium',
-    durationDays: 7,
-    isTrial: true,
-    saveText: 'Coba akses premium selama 7 hari tanpa biaya.',
-  },
-  {
-    id: 'pro_bulan',
-    name: 'Avenir Pro',
-    badge: 'Pro',
-    price: 99000,
-    priceStr: '99.000',
-    active_price: 59400,
-    activePriceStr: '59.400',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ bulan',
-    durationDays: 30,
-    saveText: 'Akses Research Desk, Artikel, & Market News',
-  },
-  {
-    id: 'plat_bulan',
-    name: 'Avenir Platinum',
-    badge: 'Platinum',
-    price: 149000,
-    priceStr: '149.000',
-    active_price: 89400,
-    activePriceStr: '89.400',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ bulan',
-    durationDays: 30,
-    saveText: 'Akses Desk Brief, Ownership, & Terminal',
-  },
-  {
-    id: 'bundle_bulan',
-    name: 'Avenir Pro + Platinum',
-    badge: 'All-in-One',
-    price: 249000,
-    priceStr: '249.000',
-    active_price: 124500,
-    activePriceStr: '124.500',
-    has_active_discount: true,
-    discount_percent: 50,
-    period: '/ bulan',
-    durationDays: 30,
-    saveText: 'Akses Penuh Seluruh Fitur Avenir',
-  },
-];
-
-const defaultAnnualPackages = [
-  {
-    id: 'pro_tahun',
-    name: 'Avenir Pro',
-    badge: 'Pro',
-    price: 999000,
-    priceStr: '999.000',
-    active_price: 599400,
-    activePriceStr: '599.400',
-    monthlyPriceStr: '49.950',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ tahun',
-    perMonth: '≈ Rp 49.950 / bulan',
-    durationDays: 365,
-    saveText: 'Hemat 40% untuk langganan 1 tahun',
-  },
-  {
-    id: 'plat_tahun',
-    name: 'Avenir Platinum',
-    badge: 'Platinum',
-    price: 1422000,
-    priceStr: '1.422.000',
-    active_price: 853200,
-    activePriceStr: '853.200',
-    monthlyPriceStr: '71.100',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ tahun',
-    perMonth: '≈ Rp 71.100 / bulan',
-    durationDays: 365,
-    saveText: 'Hemat 40% untuk langganan 1 tahun',
-  },
-  {
-    id: 'bundle_tahun',
-    name: 'Avenir Pro + Platinum',
-    badge: 'Paling Populer',
-    price: 2229000,
-    priceStr: '2.229.000',
-    active_price: 1114500,
-    activePriceStr: '1.114.500',
-    monthlyPriceStr: '92.875',
-    has_active_discount: true,
-    discount_percent: 50,
-    period: '/ tahun',
-    perMonth: '≈ Rp 92.875 / bulan',
-    durationDays: 365,
-    saveText: 'Hemat 50% untuk akses penuh seluruh fitur',
-  },
-];
-
-const monthlyConfig = {
-  pro_bulan: {
-    name: 'Avenir Pro',
-    price: 99000,
-    priceStr: '99.000',
-    active_price: 59400,
-    activePriceStr: '59.400',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ bulan',
-  },
-  plat_bulan: {
-    name: 'Avenir Platinum',
-    price: 149000,
-    priceStr: '149.000',
-    active_price: 89400,
-    activePriceStr: '89.400',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ bulan',
-  },
-  bundle_bulan: {
-    name: 'Avenir Pro + Platinum',
-    price: 249000,
-    priceStr: '249.000',
-    active_price: 124500,
-    activePriceStr: '124.500',
-    has_active_discount: true,
-    discount_percent: 50,
-    period: '/ bulan',
-  },
-};
-
-const monthlyPackageOrder = ['pro_bulan', 'plat_bulan', 'bundle_bulan'];
-const annualPackageOrder = ['pro_tahun', 'plat_tahun', 'bundle_tahun'];
-
-const sortPackages = (packages, order) => [...packages].sort((a, b) => {
-  const aIndex = order.indexOf(a.id);
-  const bIndex = order.indexOf(b.id);
-  return (aIndex === -1 ? order.length : aIndex) - (bIndex === -1 ? order.length : bIndex);
-});
-
-const annualConfig = {
-  pro_tahun: {
-    name: 'Avenir Pro',
-    price: 999000,
-    priceStr: '999.000',
-    active_price: 599400,
-    activePriceStr: '599.400',
-    monthlyPriceStr: '49.950',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ tahun',
-    perMonth: '≈ Rp 49.950 / bulan',
-    durationDays: 365,
-  },
-  plat_tahun: {
-    name: 'Avenir Platinum',
-    price: 1422000,
-    priceStr: '1.422.000',
-    active_price: 853200,
-    activePriceStr: '853.200',
-    monthlyPriceStr: '71.100',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ tahun',
-    perMonth: '≈ Rp 71.100 / bulan',
-    durationDays: 365,
-  },
-  bundle_tahun: {
-    name: 'Avenir Pro + Platinum',
-    price: 2229000,
-    priceStr: '2.229.000',
-    active_price: 1114500,
-    activePriceStr: '1.114.500',
-    monthlyPriceStr: '92.875',
-    has_active_discount: true,
-    discount_percent: 50,
-    period: '/ tahun',
-    perMonth: '≈ Rp 92.875 / bulan',
-    durationDays: 365,
-  },
-};
-
-const monthlyPackages = computed(() => {
-  if (!props.packages || props.packages.length === 0) {
-    return defaultMonthlyPackages.filter((p) => !p.isTrial);
+const activePackages = computed(() => {
+  if (!props.packages || props.packages.length === 0) return [];
+  if (billingCycle.value === 'bulan') {
+    return props.packages.filter(p => p.id === 'trial' || p.id.endsWith('_bulan') || p.period?.includes('bulan'));
+  } else {
+    return props.packages.filter(p => p.id.endsWith('_tahun') || p.period?.includes('tahun'));
   }
-
-  const filtered = props.packages.filter(
-    (p) => p.id.endsWith('_bulan') || p.period?.toLowerCase().includes('bulan')
-  );
-  if (filtered.length === 0) return defaultMonthlyPackages.filter((p) => !p.isTrial);
-
-  return sortPackages(filtered.map((p) => monthlyConfig[p.id] ? {
-    ...p,
-    ...monthlyConfig[p.id],
-  } : p), monthlyPackageOrder);
 });
 
-const annualPackages = computed(() => {
-  if (!props.packages || props.packages.length === 0) {
-    return defaultAnnualPackages;
-  }
+const isActivePackage = (pkg) => pkg.id === props.activeSubscriptionPackageId;
 
-  const filtered = props.packages.filter(
-    (p) => p.id.endsWith('_tahun') || p.period?.toLowerCase().includes('tahun')
-  );
-  if (filtered.length === 0) return defaultAnnualPackages;
-
-  return sortPackages(filtered.map((p) => {
-    if (annualConfig[p.id]) {
-      return {
-        ...p,
-        ...annualConfig[p.id],
-        monthlyPriceStr: annualConfig[p.id].monthlyPriceStr || new Intl.NumberFormat('id-ID').format(Math.round((annualConfig[p.id].active_price || p.active_price || 0) / 12)),
-      };
-    }
-    return {
-      ...p,
-      monthlyPriceStr: p.monthlyPriceStr || new Intl.NumberFormat('id-ID').format(Math.round((p.active_price || p.price || 0) / 12)),
-    };
-  }), annualPackageOrder);
+const activePackageName = computed(() => {
+  return props.packages.find((pkg) => isActivePackage(pkg))?.name ?? null;
 });
 
-const activePackages = computed(() => (
-  billingCycle.value === 'bulan' ? monthlyPackages.value : annualPackages.value
-));
+const packageButtonLabel = (pkg) => {
+  if (isActivePackage(pkg)) return 'PAKET AKTIF';
+  return props.activeSubscriptionPackageId ? 'GANTI / PERPANJANG PAKET' : 'PILIH PAKET INI';
+};
 
 // Payment Modal State
 const isModalOpen = ref(false);
-const isTrialInfoOpen = ref(!props.isSubscriber && !['pending', 'active'].includes(props.status));
+const isPrivateGroupModalOpen = ref(false);
 const activeStep = ref(1); // 1: Bank Info, 2: Upload Proof, 3: Success
 const selectedPackage = ref(null);
 const fileInput = ref(null);
@@ -295,12 +82,12 @@ const form = useForm({
 
 const getPaketLabel = (key) => {
   const map = {
-    'pro_bulan': 'Avenir Pro (Bulanan)',
-    'pro_tahun': 'Avenir Pro (Tahunan)',
-    'plat_bulan': 'Avenir Platinum (Bulanan)',
-    'plat_tahun': 'Avenir Platinum (Tahunan)',
-    'bundle_bulan': 'Avenir Pro + Platinum (Bulanan)',
-    'bundle_tahun': 'Avenir Pro + Platinum (Tahunan)',
+    'pro_bulan': 'Avenir Basic (Bulanan)',
+    'pro_tahun': 'Avenir Basic (Tahunan)',
+    'plat_bulan': 'Avenir Pro (Bulanan)',
+    'plat_tahun': 'Avenir Pro (Tahunan)',
+    'bundle_bulan': 'Avenir Platinum (Bulanan)',
+    'bundle_tahun': 'Avenir Platinum (Tahunan)',
     '1bulan': 'Bulanan',
     '3bulan': '3 Bulan',
     '6bulan': '6 Bulan',
@@ -311,41 +98,48 @@ const getPaketLabel = (key) => {
 
 const handleSelectPackage = (pkg) => {
   if (!isLoggedIn.value) {
-    openAuth('login');
+    authStore.open('login');
+    return;
+  }
+
+  if (isActivePackage(pkg)) {
     return;
   }
 
   if (pkg.id === 'trial') {
-    form.post('/langganan/trial', {
-      onSuccess: () => {
-        Swal.fire({
-          ...getAlertTheme(),
-          title: 'Trial berhasil diaktifkan',
-          text: 'Akses premium Anda aktif selama 7 hari.',
-          icon: 'success',
-          confirmButtonColor: '#008f5a'
-        });
-      },
-      onError: (errors) => {
-        Swal.fire({
-          ...getAlertTheme(),
-          title: 'Trial belum dapat diaktifkan',
-          text: errors.error || 'Terjadi kesalahan. Silakan coba lagi.',
-          icon: 'error',
-          confirmButtonColor: '#008f5a'
-        });
-      }
-    });
-    return;
+      form.post('/langganan/trial', {
+          onSuccess: () => {
+              Swal.fire({
+                title: 'Berhasil!',
+                text: 'Trial 7 hari Anda telah aktif. Selamat menikmati akses premium!',
+                icon: 'success',
+                background: '#121614',
+                color: '#cbd5e1',
+                confirmButtonColor: '#10b981'
+              });
+          },
+          onError: (errors) => {
+              Swal.fire({
+                title: 'Oops',
+                text: errors.error || 'Terjadi kesalahan. Silakan coba lagi.',
+                icon: 'error',
+                background: '#121614',
+                color: '#cbd5e1',
+                confirmButtonColor: '#10b981'
+              });
+          }
+      });
+      return;
   }
 
   if (props.status === 'pending') {
     Swal.fire({
-      ...getAlertTheme(),
       title: 'Menunggu Verifikasi',
       text: 'Anda masih memiliki submission yang sedang diverifikasi. Tunggu sampai admin memprosesnya.',
       icon: 'info',
-      confirmButtonColor: '#008f5a'
+      background: '#121614',
+      color: '#cbd5e1',
+      confirmButtonColor: '#10b981'
     });
     return;
   }
@@ -361,19 +155,6 @@ const handleSelectPackage = (pkg) => {
   isModalOpen.value = true;
 };
 
-const startTrial = () => {
-  isTrialInfoOpen.value = false;
-  handleSelectPackage(defaultMonthlyPackages[0]);
-};
-
-const getAlertTheme = () => {
-  const dark = document.documentElement.dataset.theme === 'dark';
-  return {
-    background: dark ? '#18211d' : '#ffffff',
-    color: dark ? '#e8eee9' : '#111713',
-  };
-};
-
 // Clipboard copying utility
 const copyBtnText = ref({
   rek: 'Copy',
@@ -381,7 +162,36 @@ const copyBtnText = ref({
 });
 
 const handleCopy = (text, type) => {
-  navigator.clipboard.writeText(text).then(() => {
+  let contentToCopy = text;
+  if (type === 'rek') {
+    const match = String(text || '').match(/\d{6,}/);
+    if (match) {
+      contentToCopy = match[0];
+    }
+  }
+
+  const doCopy = (val) => {
+    if (navigator?.clipboard?.writeText) {
+      return navigator.clipboard.writeText(val);
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        const el = document.createElement('textarea');
+        el.value = val;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+        resolve();
+      } catch (err) {
+        reject(err);
+      }
+    });
+  };
+
+  doCopy(contentToCopy).then(() => {
     copyBtnText.value[type] = '✓ Copied';
     setTimeout(() => {
       copyBtnText.value[type] = 'Copy';
@@ -436,600 +246,1620 @@ const handleCloseModal = () => {
   selectedPackage.value = null;
   form.reset();
 };
+
+const waGroupLink = 'https://chat.whatsapp.com/FIlXOsCcXkc6DTMSKU3wmT';
+const waGroupQR = ref(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(waGroupLink)}`);
+const qrLoadFailed = ref(false);
+
+const openPrivateGroupInvite = () => {
+  qrLoadFailed.value = false;
+  isPrivateGroupModalOpen.value = true;
+};
+
+const postponePrivateGroupInvite = () => {
+  isPrivateGroupModalOpen.value = false;
+};
+
+const privateGroupInviteKey = computed(() => {
+  const userId = page.props.auth?.user?.id;
+  return userId && props.activeSubscriptionKey
+    ? `avenir:private-whatsapp-invite:v1:${userId}:${props.activeSubscriptionKey}`
+    : null;
+});
+
+const showPrivateGroupInvite = () => {
+  if (props.status !== 'active' || !privateGroupInviteKey.value) {
+    return;
+  }
+
+  if (localStorage.getItem(privateGroupInviteKey.value)) {
+    return;
+  }
+
+  openPrivateGroupInvite();
+};
+
+const confirmPrivateGroupJoin = () => {
+  if (privateGroupInviteKey.value) {
+    localStorage.setItem(privateGroupInviteKey.value, 'joined');
+  }
+
+  isPrivateGroupModalOpen.value = false;
+};
+
+const handleQRLoadError = () => {
+  qrLoadFailed.value = true;
+};
+
+watch(
+  () => [props.status, props.activeSubscriptionKey],
+  showPrivateGroupInvite,
+  { immediate: true },
+);
 </script>
 
 <template>
-  <Head>
-    <title>Paket Langganan | Avenir Research</title>
-    <meta name="description" content="Pilih akses Avenir Research untuk riset ekuitas, berita pasar, Desk Brief, dan Avenir Terminal." />
-    <meta property="og:title" content="Paket Langganan | Avenir Research" />
-    <meta property="og:description" content="Akses riset dan intelijen pasar modal Indonesia dalam satu langganan." />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="/images/avenir-editorial-desk.webp" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="language" content="id-ID" />
-  </Head>
+    <Head>
+        <title>Subscription | Avenir</title>
+        <meta name="description" content="Avenir - Platform riset dan direktori pasar modal Indonesia yang komprehensif." />
+        <meta property="og:title" content="Subscription | Avenir" />
+        <meta property="og:description" content="Avenir - Platform riset dan direktori pasar modal Indonesia yang komprehensif." />
+        <meta property="og:type" content="website" />
+        <meta name="twitter:card" content="summary_large_image" />
+        
+        <!-- GEO Tags -->
+        <meta name="geo.region" content="ID" />
+        <meta name="geo.placename" content="Indonesia" />
+        <meta name="geo.position" content="-0.789275;113.921327" />
+        <meta name="ICBM" content="-0.789275, 113.921327" />
+        <meta name="language" content="id-ID" />
+    </Head>
 
-  <div class="avenir-v2 subscription-home">
-    <a href="#main-content" class="public-skip-link">Lewati ke konten utama</a>
-    <Navbar :user="user" active="subscription" @auth-request="openAuth" />
+  <Head title="Langganan Premium" />
 
-    <main id="main-content" tabindex="-1">
-      <section class="briefing-strip" aria-label="Informasi langganan Avenir">
-        <div class="shell briefing-inner">
-          <strong>AVENIR ACCESS PLANS</strong>
-          <span>Pilih akses untuk Research Desk, Desk Brief, Ownership Intelligence, Terminal, dan Watchlist.</span>
-          <a href="#pricing-title">Lihat paket →</a>
-        </div>
-      </section>
+  <AppLayout>
+    <div class="sub-dark-wrapper">
+      <!-- Glow Backdrops -->
+      <div class="radial-glow glow-top-right"></div>
+      <div class="radial-glow glow-bottom-left"></div>
 
-      <section class="hero shell" aria-labelledby="subscription-title">
-        <div class="hero-copy">
-          <p class="eyebrow">PAKET LANGGANAN</p>
-          <h1 id="subscription-title">Konteks yang lebih jernih untuk setiap keputusan.</h1>
-          <p>Baca riset ekuitas, berita pasar, dan perangkat analisis Avenir dalam satu akses. Bayar satu kali, tanpa perpanjangan otomatis.</p>
-        </div>
-        <aside class="hero-note" aria-label="Ringkasan proses langganan">
-          <span class="note-index">01—03</span>
-          <h2>Tiga langkah, tanpa proses yang rumit.</h2>
-          <p>Pilih paket, lakukan transfer, lalu unggah bukti pembayaran. Verifikasi selesai paling lambat 1×24 jam.</p>
-        </aside>
-      </section>
-
-      <section v-if="status === 'guest' || status === 'pending' || status === 'active'" class="status-section shell" aria-live="polite">
-        <div v-if="status === 'guest'" class="status-banner">
-          <div><span class="banner-label">STATUS AKUN</span><strong>Masuk untuk memilih paket</strong></div>
-          <p>Gunakan akun Avenir Anda atau buat akun baru sebelum melanjutkan pembayaran.</p>
-          <button class="banner-action" type="button" @click="openAuth('login')">MASUK / DAFTAR</button>
+      <div class="sub-page">
+        <!-- Header -->
+        <div class="sub-header">
+          <div class="sub-tag">◆ LANGGANAN</div>
+          <h1>Pilih Paket <span class="hl">Langganan</span></h1>
+          <p class="sub-lead">
+            Akses penuh ke seluruh katalog riset dan artikel Avenir Research. Pembayaran via transfer bank, diaktivasi maksimal 1×24 jam setelah verifikasi.
+          </p>
         </div>
 
-        <div v-else-if="status === 'pending' && pendingSubmission" class="status-banner pending-banner">
-          <div><span class="banner-label">MENUNGGU VERIFIKASI</span><strong>{{ getPaketLabel(pendingSubmission.paket) }}</strong></div>
-          <p>Bukti pembayaran Rp {{ pendingSubmission.nominal.toLocaleString('id-ID') }} sudah terkirim. Tim kami akan memverifikasinya maksimal 1×24 jam.</p>
-        </div>
-
-        <div v-else-if="status === 'active'" class="status-banner active-banner">
-          <div><span class="banner-label">LANGGANAN AKTIF</span><strong>Akses premium Anda sudah terbuka</strong></div>
-          <p>Seluruh konten riset premium dan komunitas VIP Discord dapat Anda akses selama masa langganan.</p>
-          <a class="banner-action" href="https://discord.gg/J2YHTNVm" target="_blank" rel="noopener noreferrer">GABUNG DISCORD VIP</a>
-        </div>
-      </section>
-
-      <section class="pricing-section shell" aria-labelledby="pricing-title">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">PILIH AKSES</p>
-            <h2 id="pricing-title">Pilih akses yang Anda perlukan.</h2>
+        <!-- Status Banner -->
+        <div class="status-banner-container">
+          <!-- Guest status -->
+          <div v-if="status === 'guest'" class="status-banner lg-guest">
+            <div class="banner-lbl">⚠ BELUM LOGIN</div>
+            <div class="banner-msg">
+              Anda perlu <strong>login terlebih dahulu</strong> sebelum berlangganan. Silakan masuk ke akun Anda atau daftar baru.
+            </div>
+            <Link :href="route('login')" class="banner-cta">
+              LOGIN / DAFTAR →
+            </Link>
           </div>
-          <div class="billing-toggle-wrap">
-            <span class="billing-saving-badge">HEMAT S/D 50%</span>
-            <div class="billing-toggle" aria-label="Pilih periode tagihan">
-              <button type="button" :class="{ active: billingCycle === 'bulan' }" :aria-pressed="billingCycle === 'bulan'" @click="billingCycle = 'bulan'">Bulanan</button>
-              <button type="button" :class="{ active: billingCycle === 'tahun' }" :aria-pressed="billingCycle === 'tahun'" @click="billingCycle = 'tahun'">Tahunan</button>
+
+          <!-- Pending status -->
+          <div v-else-if="status === 'pending' && pendingSubmission" class="status-banner lg-pending">
+            <div class="banner-lbl">⏳ MENUNGGU VERIFIKASI</div>
+            <div class="banner-msg">
+              Submission Anda untuk paket <strong>{{ getPaketLabel(pendingSubmission.paket) }}</strong> 
+              (Rp {{ pendingSubmission.nominal.toLocaleString('id-ID') }}) telah terkirim. Admin akan melakukan verifikasi bukti transfer maksimal 1×24 jam.
+            </div>
+          </div>
+
+          <!-- Active status -->
+          <div v-else-if="status === 'active'" class="status-banner lg-active active-subscription-banner">
+            <div class="active-subscription-content">
+              <div>
+                <div class="banner-lbl">✓ LANGGANAN AKTIF</div>
+                <div class="banner-msg active-subscription-message">
+                  <template v-if="activePackageName">Paket aktif Anda: <strong>{{ activePackageName }}</strong>.</template>
+                  Anda memiliki akses ke fitur yang termasuk dalam paket serta grup diskusi privat WhatsApp.
+                </div>
+              </div>
+              <button type="button" class="private-group-banner-button" @click="openPrivateGroupInvite">
+                <MessageCircle :size="17" aria-hidden="true" />
+                Buka Grup WhatsApp VIP
+              </button>
             </div>
           </div>
         </div>
 
-        <div class="pricing-cycle-summary" aria-live="polite">
-          <strong>{{ billingCycle === 'bulan' ? 'Paket Bulanan' : 'Paket Tahunan' }}</strong>
-          <span>{{ billingCycle === 'bulan' ? 'Bayar untuk akses 30 hari.' : 'Bayar sekali untuk akses 1 tahun dengan biaya efektif per bulan yang lebih rendah.' }}</span>
+        <!-- Billing Cycle Toggle -->
+        <div class="billing-cycle-toggle-container">
+          <div class="billing-toggle-pill">
+            <button 
+              @click="billingCycle = 'bulan'" 
+              class="toggle-btn"
+              :class="{ active: billingCycle === 'bulan' }"
+            >
+              Bulanan
+            </button>
+            <button 
+              @click="billingCycle = 'tahun'" 
+              class="toggle-btn"
+              :class="{ active: billingCycle === 'tahun' }"
+            >
+              Tahunan <span class="discount-pill">Hemat s/d 24%</span>
+            </button>
+          </div>
         </div>
 
-        <div v-if="activePackages.length" :key="billingCycle" class="pricing-grid">
-          <article
-            v-for="pkg in activePackages"
-            :key="pkg.id"
+        <!-- Pricing Card Grid -->
+        <div class="pricing-grid">
+          <div 
+            v-for="pkg in activePackages" 
+            :key="pkg.id" 
             class="pricing-card"
-            :class="{
-              'featured-tier': pkg.badge?.includes('Populer') || pkg.badge?.includes('All-in-One') || pkg.badge?.includes('Best Value'),
-              'free-tier': pkg.isTrial,
+            :class="{ 
+              'active-package-tier': isActivePackage(pkg),
+              'popular-tier': pkg.badge?.includes('Populer') || pkg.badge?.includes('All-in-One'), 
+              'best-value-tier': pkg.badge?.includes('Best Value'),
+              'most-saving-tier': pkg.badge?.includes('Hemat')
             }"
           >
-            <div class="plan-body">
-              <span class="plan-label" :class="{ 'plan-label-placeholder': !pkg.badge }">{{ pkg.badge || 'Paket' }}</span>
-              <h3>{{ pkg.name }}</h3>
-              <div class="original-price" :class="{ 'price-placeholder': !pkg.has_active_discount }">
-                <template v-if="pkg.isTrial"><span>AKSES PERKENALAN</span></template>
-                <template v-else-if="pkg.has_active_discount"><del>Rp {{ pkg.priceStr }}</del><span>DISKON {{ pkg.discount_percent }}%</span></template>
-                <span v-else>HARGA REGULER</span>
-              </div>
-              <div class="price-row">
-                <span>Rp</span><strong>{{ pkg.has_active_discount ? pkg.activePriceStr : pkg.priceStr }}</strong><small>{{ pkg.durationDays > 31 ? '/ tahun' : '/ bulan' }}</small>
-              </div>
-              <p v-if="pkg.durationDays > 31" class="annual-total"><span>Setara per bulan</span><strong>Rp {{ pkg.monthlyPriceStr }}</strong><small>/ bulan</small></p>
-              <p v-if="pkg.durationDays > 31" class="monthly-note">Dibayar satu kali untuk akses selama 1 tahun.</p>
-              <p v-else class="monthly-note">Harga transparan per bulan.</p>
-              <button type="button" class="plan-button" @click="handleSelectPackage(pkg)">PILIH PAKET</button>
-              <small class="save-note">{{ pkg.saveText }}</small>
+            <!-- Badge -->
+            <div v-if="pkg.badge" class="card-badge" :class="pkg.badge.toLowerCase().replace(/\s/g, '-')">
+              {{ pkg.badge }}
             </div>
-          </article>
-        </div>
-        <div v-else class="empty-packages" role="status">
-          <strong>Paket belum tersedia.</strong>
-          <span>Silakan kembali beberapa saat lagi atau hubungi tim Avenir.</span>
-        </div>
-      </section>
 
-      <section class="comparison-section" aria-labelledby="comparison-title">
-        <div class="shell">
-          <div class="comparison-heading">
-            <div>
-              <p class="eyebrow">CAKUPAN AKSES</p>
-              <h2 id="comparison-title">Cakupan setiap paket.</h2>
+            <!-- Cover Image -->
+            <div class="plan-card-cover">
+              <img :src="pkg.image" :alt="pkg.name" loading="lazy" />
+              <div class="plan-card-cover-overlay" />
             </div>
-            <p>Pro berfokus pada bacaan riset. Platinum membuka perangkat pemantauan. Paket gabungan mencakup keduanya.</p>
+
+            <!-- Card Content -->
+            <div class="plan-card-body">
+              <h3 class="plan-title">{{ pkg.name }}</h3>
+              
+              <div class="price-box">
+                <span class="currency">Rp</span>
+                <div class="price-stack">
+                  <div v-if="pkg.has_active_discount" class="original-price">
+                    <del>Rp {{ pkg.priceStr }}</del> 
+                    <span class="discount-badge">Diskon {{ pkg.discount_percent }}%</span>
+                  </div>
+                  <span class="amount">{{ pkg.has_active_discount ? pkg.activePriceStr : pkg.priceStr }}</span>
+                </div>
+                <span class="period">{{ pkg.period }}</span>
+              </div>
+              
+              <div v-if="pkg.perMonth && pkg.durationDays > 31" class="per-month-hint">
+                {{ pkg.perMonth }}
+              </div>
+
+              <!-- Action Button -->
+              <button 
+                @click="handleSelectPackage(pkg)" 
+                :disabled="isActivePackage(pkg)"
+                class="plan-btn"
+                :class="{ 
+                  'btn-solid': pkg.badge?.includes('Populer') || pkg.badge?.includes('All-in-One'),
+                  'btn-gold-solid': pkg.badge?.includes('Best Value'),
+                  'btn-outline': !pkg.badge || pkg.badge?.includes('Hemat') || pkg.badge === 'Pro' || pkg.badge === 'Platinum'
+                }"
+              >
+                {{ packageButtonLabel(pkg) }}
+              </button>
+
+              <div class="card-save-text">
+                {{ pkg.saveText }}
+              </div>
+            </div>
           </div>
-          <div class="table-wrap">
-            <table class="comparison-table">
-              <thead><tr><th>Fitur</th><th>Avenir Pro</th><th>Avenir Platinum</th><th>Pro + Platinum</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">Beranda</th><td>✓</td><td>✓</td><td>✓</td></tr>
-                <tr><th scope="row">Desk Brief</th><td>—</td><td>✓</td><td>✓</td></tr>
-                <tr><th scope="row">Ownership Intelligence</th><td>—</td><td>✓</td><td>✓</td></tr>
-                <tr><th scope="row">Avenir Terminal</th><td>—</td><td>✓</td><td>✓</td></tr>
-                <tr><th scope="row">Research Desk</th><td>✓</td><td>—</td><td>✓</td></tr>
-                <tr><th scope="row">Artikel</th><td>✓</td><td>—</td><td>✓</td></tr>
-                <tr><th scope="row">Market News</th><td>✓</td><td>—</td><td>✓</td></tr>
+        </div>
+
+        <!-- Features Comparison Matrix Table (Matching Image 1) -->
+        <div class="features-matrix-section mt-12 mb-16">
+          <h2 class="matrix-title">Tabel Perbandingan Fitur</h2>
+          <p class="matrix-subtitle">Pilih paket yang paling sesuai dengan kebutuhan analisis &amp; riset investasi Anda.</p>
+
+          <div class="table-glass-container overflow-x-auto">
+            <table class="matrix-table w-full text-left border-collapse">
+              <thead>
+                <tr>
+                  <th class="p-4 bg-slate-900/60 text-slate-300 font-semibold border-b border-slate-800">Fitur &amp; Benefit</th>
+                  <th class="p-4 bg-slate-900/80 text-emerald-400 font-bold border-b border-slate-800 text-center">Avenir Basic</th>
+                  <th class="p-4 bg-slate-900/80 text-cyan-400 font-bold border-b border-slate-800 text-center">Avenir Pro</th>
+                  <th class="p-4 bg-gradient-to-r from-emerald-950/80 to-teal-950/80 text-amber-300 font-bold border-b border-slate-800 text-center">Avenir Platinum</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60">
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Beranda &amp; Preview Publik</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Research Desk (Laporan Emiten)</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Artikel Premium</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Market News Premium</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Desk Brief (Market Insights)</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Ownership Intelligence</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Avenir Terminal</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Watchlist Saham</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">WhatsApp Group Premium Avenir</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Monthly Exclusive Webinar</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
               </tbody>
             </table>
           </div>
         </div>
-      </section>
 
-      <section class="faq-section shell" aria-labelledby="faq-title">
-        <div class="faq-intro">
-          <p class="eyebrow">SEBELUM BERLANGGANAN</p>
-          <h2 id="faq-title">Sebelum memilih.</h2>
-          <p>Ringkasan aktivasi, masa akses, dan pembayaran.</p>
-        </div>
-        <div class="faq-list">
-          <article><h3>Berapa lama proses aktivasi?</h3><p>Setelah bukti transfer diunggah, tim kami melakukan verifikasi maksimal <strong>1×24 jam</strong>, dan umumnya lebih cepat pada hari kerja.</p></article>
-          <article><h3>Apa yang saya dapatkan?</h3><p>Akses mengikuti cakupan paket yang dipilih, termasuk katalog riset, artikel, Desk Brief, atau perangkat analisis Avenir.</p></article>
-          <article><h3>Apakah ada perpanjangan otomatis?</h3><p>Tidak. Pembayaran dilakukan satu kali melalui transfer. Akun kembali ke akses gratis setelah masa paket berakhir.</p></article>
-          <article><h3>Bagaimana jika bukti transfer ditolak?</h3><p>Kami akan mengirim alasan penolakan melalui email. Anda dapat mengunggah kembali bukti yang lebih jelas atau nominal yang sesuai.</p></article>
-          <article><h3>Apakah harga paket sudah final?</h3><p>Harga pada saat pembayaran berlaku sampai masa paket Anda berakhir, sekalipun ada penyesuaian harga setelahnya.</p></article>
-        </div>
-      </section>
-    </main>
-
-    <Footer />
-
-    <Transition name="fade">
-      <div v-if="isTrialInfoOpen" class="trial-overlay" role="dialog" aria-modal="true" aria-labelledby="trial-title" @click.self="isTrialInfoOpen = false">
-        <div class="trial-box">
-          <button class="trial-close" type="button" aria-label="Tutup informasi trial" @click="isTrialInfoOpen = false">TUTUP</button>
-          <p class="eyebrow">AKSES PERKENALAN</p>
-          <h2 id="trial-title">Coba akses premium selama 7 hari.</h2>
-          <p>Baca riset dan gunakan perangkat Avenir tanpa biaya selama masa trial. Tidak ada perpanjangan otomatis.</p>
-          <div class="trial-points"><span>7 HARI</span><span>GRATIS</span><span>TANPA KOMITMEN</span></div>
-          <div class="trial-actions">
-            <button type="button" class="primary-action" @click="startTrial">MULAI TRIAL GRATIS</button>
-            <button type="button" class="secondary-action" @click="isTrialInfoOpen = false">LIHAT PAKET</button>
-          </div>
-        </div>
-      </div>
-    </Transition>
-
-    <Transition name="fade">
-      <div v-if="isModalOpen" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="payment-title" @click.self="handleCloseModal">
-        <div class="modal-box">
-          <button class="modal-close" type="button" aria-label="Tutup dialog pembayaran" @click="handleCloseModal">TUTUP</button>
-
-          <div v-if="activeStep === 1" class="modal-step">
-            <div class="step-progress" aria-label="Langkah 1 dari 3"><span class="active">01</span><span>02</span><span>03</span></div>
-            <h2 id="payment-title">Transfer ke rekening berikut.</h2>
-            <p class="modal-subtitle">Pastikan nominal transfer sesuai agar verifikasi berjalan lebih cepat.</p>
-            <div class="selected-package"><span>PAKET DIPILIH</span><strong>{{ selectedPackage?.name }}</strong></div>
-            <div class="bank-details">
-              <div class="account-detail"><span>REKENING TUJUAN</span><strong>{{ bankAccountInfo }}</strong><button type="button" :class="{ copied: copyBtnText.rek.includes('✓') }" @click="handleCopy(bankAccountInfo, 'rek')">{{ copyBtnText.rek.includes('✓') ? 'TERSALIN' : 'SALIN REKENING' }}</button></div>
-              <div class="amount-detail"><span>NOMINAL TRANSFER</span><strong>Rp {{ (selectedPackage?.active_price || selectedPackage?.price || 0).toLocaleString('id-ID') }}</strong><button type="button" :class="{ copied: copyBtnText.nominal.includes('✓') }" @click="handleCopy(String(selectedPackage?.active_price || selectedPackage?.price), 'nominal')">{{ copyBtnText.nominal }}</button></div>
+        <!-- FAQ Section -->
+        <div class="faq-section">
+          <h2>Pertanyaan Umum</h2>
+          
+          <div class="faq-accordion">
+            <div class="faq-card">
+              <h3>Berapa lama proses aktivasi?</h3>
+              <p>Setelah Anda mengunggah bukti transfer, tim admin kami akan melakukan verifikasi manual dalam waktu maksimal <strong>1×24 jam</strong> (umumnya lebih cepat pada hari kerja). Anda akan menerima email konfirmasi begitu akun diaktifkan.</p>
             </div>
-            <p class="info-note"><strong>Catatan:</strong> Simpan struk atau tangkapan layar pembayaran untuk langkah berikutnya.</p>
-            <div class="modal-actions"><button type="button" class="primary-action" @click="activeStep = 2">SAYA SUDAH TRANSFER</button><button type="button" class="secondary-action" @click="handleCloseModal">Batal</button></div>
-          </div>
-
-          <div v-if="activeStep === 2" class="modal-step">
-            <div class="step-progress" aria-label="Langkah 2 dari 3"><span class="complete">01</span><span class="active">02</span><span>03</span></div>
-            <h2 id="payment-title">Unggah bukti transfer.</h2>
-            <p class="modal-subtitle">Gunakan file JPG, PNG, atau WEBP dengan ukuran maksimal 3 MB.</p>
-            <div v-if="uploadError" class="upload-error" role="alert">{{ uploadError }}</div>
-            <input ref="fileInput" class="hidden-file-input" type="file" accept="image/jpeg,image/png,image/webp" @change="handleFileChange" />
-            <button type="button" class="upload-zone" :class="{ 'has-file': filePreview }" @click="triggerFileInput">
-              <span v-if="!filePreview" class="upload-placeholder"><strong>PILIH BUKTI PEMBAYARAN</strong><small>JPG, PNG, WEBP · MAKS. 3 MB</small></span>
-              <span v-else class="upload-preview"><img :src={filePreview} alt="Pratinjau bukti transfer" /><small>{{ form.bukti_transfer?.name }}</small></span>
-            </button>
-            <div class="modal-actions"><button type="button" class="primary-action" :disabled="form.processing || !form.bukti_transfer" @click="handleSubmit">{{ form.processing ? 'MENGIRIM…' : 'KIRIM BUKTI PEMBAYARAN' }}</button><button type="button" class="secondary-action" :disabled="form.processing" @click="activeStep = 1">Kembali</button></div>
-          </div>
-
-          <div v-if="activeStep === 3" class="modal-step success-step">
-            <div class="step-progress" aria-label="Langkah 3 dari 3"><span class="complete">01</span><span class="complete">02</span><span class="active">03</span></div>
-            <div class="success-mark">✓</div>
-            <h2 id="payment-title">Bukti pembayaran terkirim.</h2>
-            <p class="modal-subtitle">Tim kami akan memverifikasi pembayaran maksimal 1×24 jam. Konfirmasi akses dikirim ke <strong>{{ user?.email }}</strong>.</p>
-            <div class="modal-actions"><button type="button" class="primary-action" @click="handleCloseModal">TUTUP</button></div>
+            <div class="faq-card">
+              <h3>Apa yang saya dapatkan dengan berlangganan?</h3>
+              <p>Akses penuh tanpa batas ke <strong>seluruh katalog riset</strong> Avenir Research (Deep Dive Saham, Macro &amp; Sectoral Insight, Valuation Model) serta update berkala emiten yang Anda pantau selama masa langganan aktif.</p>
+            </div>
+            <div class="faq-card">
+              <h3>Apakah bisa membatalkan langganan kapan saja?</h3>
+              <p>Ya. Sistem kami menggunakan model transfer manual sekali bayar tanpa perpanjangan otomatis (no auto-renew). Setelah masa langganan berakhir, akun Anda kembali menjadi akun free biasa dan Anda dapat memilih berlangganan kembali kapan pun dibutuhkan.</p>
+            </div>
+            <div class="faq-card">
+              <h3>Bagaimana jika bukti transfer saya ditolak?</h3>
+              <p>Admin akan mengirimkan email pemberitahuan beserta alasan penolakan (misal gambar kurang jelas atau nominal transfer tidak sesuai). Anda dapat mengunggah ulang bukti transfer baru yang valid melalui menu ini.</p>
+            </div>
+            <div class="faq-card">
+              <h3>Apakah harga paket langganan sudah final?</h3>
+              <p>Harga yang tertera adalah harga promo rilis. Bagi pengguna yang sudah memiliki paket aktif, harga berlangganan Anda akan tetap sama sampai masa berlaku paket tersebut habis sekalipun ada penyesuaian harga di kemudian hari.</p>
+            </div>
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- ════ PAYMENT MODAL ════ -->
+    <Transition name="fade">
+      <div v-if="isModalOpen" class="modal-overlay" @click.self="handleCloseModal">
+        <div class="modal-box">
+          <button class="modal-close-btn" @click="handleCloseModal">✕</button>
+
+          <!-- STEP 1: Bank details -->
+          <div v-if="activeStep === 1" class="modal-step-content">
+            <div class="step-progress">
+              <span class="dot active"></span>
+              <span class="dot"></span>
+              <span class="dot"></span>
+            </div>
+            <h2>Transfer ke Rekening Berikut</h2>
+            <p class="modal-subtitle">Silakan lakukan transfer sesuai dengan detail nominal paket di bawah ini. Pastikan nominal pas agar verifikasi berjalan cepat.</p>
+
+            <div class="selected-package-badge">
+              <span class="lbl">Paket Dipilih:</span>
+              <span class="val">{{ selectedPackage?.name }}</span>
+            </div>
+
+            <div class="bank-details-card">
+              <div class="detail-row" style="flex-direction: column; align-items: flex-start; gap: 12px;">
+                <span class="lbl">Informasi Rekening Tujuan</span>
+                <div class="val font-mono" style="white-space: pre-wrap; line-height: 1.5;">{{ bankAccountInfo }}</div>
+                <button @click="handleCopy(bankAccountInfo, 'rek')" class="copy-btn" :class="{ copied: copyBtnText.rek.includes('✓') }" style="align-self: flex-start; margin-top: 4px;">
+                  {{ copyBtnText.rek.includes('✓') ? '✓ Norek Tersalin' : 'Salin Nomor Rekening' }}
+                </button>
+              </div>
+              <div class="detail-row highlight-row">
+                <span class="lbl">Nominal Transfer</span>
+                <span class="val price-val">Rp {{ (selectedPackage?.active_price || selectedPackage?.price).toLocaleString('id-ID') }}</span>
+                <button @click="handleCopy(String(selectedPackage?.active_price || selectedPackage?.price), 'nominal')" class="copy-btn" :class="{ copied: copyBtnText.nominal.includes('✓') }">
+                  {{ copyBtnText.nominal }}
+                </button>
+              </div>
+            </div>
+
+            <div class="info-alert">
+              💡 <strong>Tips:</strong> Simpan bukti transfer Anda (struk/screenshot) untuk diunggah pada langkah berikutnya.
+            </div>
+
+            <div class="modal-actions">
+              <button @click="activeStep = 2" class="modal-primary-btn">SAYA SUDAH TRANSFER →</button>
+              <button @click="handleCloseModal" class="modal-secondary-btn">Batal</button>
+            </div>
+          </div>
+
+          <!-- STEP 2: Upload Proof -->
+          <div v-if="activeStep === 2" class="modal-step-content">
+            <div class="step-progress">
+              <span class="dot completed"></span>
+              <span class="dot active"></span>
+              <span class="dot"></span>
+            </div>
+            <h2>Upload Bukti Transfer</h2>
+            <p class="modal-subtitle">Unggah screenshot atau foto bukti pembayaran Anda. Kami mendukung file berekstensi JPG, PNG, atau WEBP dengan ukuran maks 3MB.</p>
+
+            <div v-if="uploadError" class="upload-error-box">
+              {{ uploadError }}
+            </div>
+
+            <input 
+              type="file" 
+              ref="fileInput" 
+              @change="handleFileChange" 
+              class="hidden-file-input" 
+              accept="image/*"
+            />
+
+            <!-- Drag & Drop Box -->
+            <div 
+              @click="triggerFileInput" 
+              class="upload-drop-zone"
+              :class="{ 'zone-has-file': filePreview }"
+            >
+              <div v-if="!filePreview" class="zone-placeholder">
+                <span class="upload-icon">📸</span>
+                <span class="upload-title">Ketuk untuk Memilih File</span>
+                <span class="upload-subtitle">Format: JPG, PNG, WEBP (Maks 3MB)</span>
+              </div>
+              <div v-else class="zone-preview">
+                <img :src="filePreview" alt="Preview Bukti Transfer" />
+                <span class="file-name">{{ form.bukti_transfer?.name }}</span>
+              </div>
+            </div>
+
+            <div class="modal-actions">
+              <button 
+                @click="handleSubmit" 
+                :disabled="form.processing || !form.bukti_transfer" 
+                class="modal-primary-btn"
+              >
+                {{ form.processing ? 'MENGIRIM...' : 'KIRIM BUKTI PEMBAYARAN →' }}
+              </button>
+              <button @click="activeStep = 1" :disabled="form.processing" class="modal-secondary-btn">Kembali</button>
+            </div>
+          </div>
+
+          <!-- STEP 3: Success -->
+          <div v-if="activeStep === 3" class="modal-step-content text-center">
+            <div class="success-glow">
+              <div class="success-icon">✓</div>
+            </div>
+            <h2 class="mt-6">Terima Kasih!</h2>
+            <p class="modal-subtitle text-center mt-2 max-w-sm mx-auto">
+              Bukti transfer Anda telah berhasil dikirim ke sistem kami. Tim admin akan memverifikasi pembayaran Anda dalam waktu 1x24 jam.
+            </p>
+            <p class="modal-subtitle text-center mt-1">
+              Email konfirmasi akan dikirimkan ke <strong>{{ page.props.auth.user.email }}</strong> begitu akses premium diaktifkan.
+            </p>
+
+            <div class="modal-actions justify-center mt-6">
+              <button @click="handleCloseModal" class="modal-primary-btn px-10">TUTUP</button>
+            </div>
+
+            <div v-if="status === 'active'" class="wa-group-invite-card" @click="openPrivateGroupInvite">
+              <span class="wa-label">💬 Gabung Grup WhatsApp Komunitas</span>
+              <span class="wa-sub">Diskusi & update eksklusif</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
     </Transition>
-  </div>
+
+    <!-- ════ PRIVATE WHATSAPP GROUP INVITATION ════ -->
+    <Transition name="fade">
+      <div v-if="isPrivateGroupModalOpen" class="modal-overlay" @click.self="postponePrivateGroupInvite">
+        <div class="modal-box private-group-modal" role="dialog" aria-modal="true" aria-labelledby="private-group-title" aria-describedby="private-group-description">
+          <header class="private-group-header">
+            <h2 id="private-group-title">Gabung Grup Diskusi Private</h2>
+            <p id="private-group-description">Otomatis keluar bila masa berlangganan berakhir</p>
+          </header>
+
+          <a
+            :href="waGroupLink"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="private-group-qr-card"
+            aria-label="Buka grup WhatsApp Avenir VIP"
+          >
+            <div class="private-group-brand">
+              <img src="/favicon.png" alt="" />
+            </div>
+            <div class="private-group-qr-panel">
+              <strong>Avenir VIP</strong>
+              <span>WhatsApp group</span>
+
+              <img
+                v-if="!qrLoadFailed"
+                :src="waGroupQR"
+                alt="QR code untuk bergabung ke grup WhatsApp Avenir VIP"
+                class="private-group-qr"
+                @error="handleQRLoadError"
+              />
+              <div v-else class="private-group-qr-fallback">
+                QR tidak dapat dimuat.<br />Ketuk kartu ini untuk membuka WhatsApp.
+              </div>
+            </div>
+          </a>
+
+          <div class="private-group-actions">
+            <button type="button" class="private-group-button private-group-later" @click="postponePrivateGroupInvite">Belum</button>
+            <button type="button" class="private-group-button private-group-done" @click="confirmPrivateGroupJoin">Sudah</button>
+          </div>
+
+          <p class="private-group-help">Scan QR untuk bergabung grup</p>
+        </div>
+      </div>
+    </Transition>
+  </AppLayout>
 </template>
 
 <style scoped>
-:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #ffffff !important; }
-:global(body) { margin: 0; background: #ffffff !important; }
 
-.subscription-home {
-  --emerald: #008f5a;
-  --ink: #111713;
-  --paper: #ffffff;
-  --muted: #667069;
-  min-height: 100dvh;
-  overflow-x: clip;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: 'Roboto', Arial, sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-.subscription-home *, .subscription-home *::before, .subscription-home *::after { box-sizing: border-box; border-radius: 0 !important; }
-.subscription-home a, .subscription-home button { color: inherit; }
-.subscription-home button { font-family: inherit; }
-.subscription-home a:focus-visible, .subscription-home button:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
-.shell { width: min(100% - 48px, 1440px); margin-inline: auto; }
 
-.briefing-strip {
-  background: var(--ink);
-  color: var(--paper);
+.sub-dark-wrapper {
+  background-color: #090b0a;
+  color: #cbd5e1;
+  font-family: system-ui;
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+  padding-top: 40px;
 }
-.briefing-inner {
-  min-height: 46px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+
+/* Glowing Background Vectors */
+.radial-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(140px);
+  pointer-events: none;
+  z-index: 1;
+}
+.glow-top-right {
+  top: -10%;
+  right: -10%;
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, rgba(9, 11, 10, 0) 70%);
+}
+.glow-bottom-left {
+  bottom: -10%;
+  left: -10%;
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.06) 0%, rgba(9, 11, 10, 0) 70%);
+}
+
+.sub-page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 40px 24px 100px;
+  position: relative;
+  z-index: 2;
+}
+
+.private-group-modal {
+  max-width: 390px;
+  text-align: center;
+  padding: 28px 20px 20px;
+  border-color: rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+  background: #1a1b1a;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.72);
+}
+
+.private-group-header h2 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.private-group-header p {
+  margin: 7px 0 18px;
+  color: #85898f;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.private-group-qr-card {
+  display: block;
+  width: min(250px, 100%);
+  margin: 0 auto;
+  padding: 28px 11px 12px;
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 17px;
+  background: #030403;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.private-group-qr-card:hover {
+  border-color: rgba(65, 105, 225, 0.65);
+  transform: translateY(-2px);
+}
+
+.private-group-brand {
+  width: 39px;
+  height: 39px;
+  padding: 4px;
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+  background: #080a09;
+}
+
+.private-group-brand img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+.private-group-qr-panel {
+  min-height: 218px;
+  padding: 27px 18px 17px;
+  border-radius: 7px;
+  background: #12151a;
+  display: flex;
+  flex-direction: column;
   align-items: center;
+}
+
+.private-group-qr-panel strong {
+  color: #e5e7eb;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.private-group-qr-panel span {
+  margin: 2px 0 10px;
+  color: #676b72;
+  font-size: 8px;
+}
+
+.private-group-qr {
+  width: 154px;
+  height: 154px;
+  padding: 7px;
+  border-radius: 9px;
+  background: #ffffff;
+  object-fit: contain;
+}
+
+.private-group-qr-fallback {
+  width: 154px;
+  min-height: 154px;
+  padding: 16px;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #353941;
+  font-size: 11px;
+  line-height: 1.6;
+  display: grid;
+  place-items: center;
+}
+
+.private-group-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.private-group-button {
+  min-height: 43px;
+  border-radius: 11px;
+  font-family: system-ui;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.private-group-button:active {
+  transform: translateY(1px);
+}
+
+.private-group-later {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #333533;
+  color: #d7d9dd;
+}
+
+.private-group-later:hover {
+  background: #3c3e3c;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.private-group-done {
+  border: 1px solid #4169e1;
+  background: #4169e1;
+  color: #ffffff;
+}
+
+.private-group-done:hover {
+  background: #5278e7;
+  border-color: #5278e7;
+}
+
+.private-group-help {
+  margin: 14px 0 0;
+  color: #61656b;
+  font-size: 9px;
+}
+
+.sub-header {
+  text-align: center;
+  margin-bottom: 48px;
+}
+
+.sub-tag {
+  display: inline-block;
+  background: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 6px 14px;
+  border-radius: 50px;
+  margin-bottom: 20px;
+}
+
+.sub-header h1 {
+  font-family: system-ui;
+  font-size: clamp(28px, 5vw, 44px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: #ffffff;
+  margin-bottom: 20px;
+}
+
+.sub-header h1 .hl {
+  color: #10b981;
+  background: linear-gradient(120deg, #10b981 0%, #34d399 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.sub-lead {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #94a3b8;
+  max-width: 650px;
+  margin: 0 auto;
+}
+
+/* Status Banner styles */
+.status-banner-container {
+  margin-bottom: 40px;
+}
+
+.status-banner {
+  background: #121614;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.lg-guest {
+  border-color: rgba(239, 68, 68, 0.25);
+  background: linear-gradient(to right, rgba(239, 68, 68, 0.03), rgba(18, 22, 20, 0.9));
+}
+
+.lg-guest .banner-lbl {
+  color: #ef4444;
+}
+
+.lg-pending {
+  border-color: rgba(245, 158, 11, 0.3);
+  background: linear-gradient(to right, rgba(245, 158, 11, 0.03), rgba(18, 22, 20, 0.9));
+}
+
+.lg-pending .banner-lbl {
+  color: #f59e0b;
+}
+
+.lg-active {
+  border-color: rgba(16, 185, 129, 0.3);
+  background: linear-gradient(to right, rgba(16, 185, 129, 0.04), rgba(18, 22, 20, 0.9));
+}
+
+.lg-active .banner-lbl {
+  color: #10b981;
+}
+
+.active-subscription-banner {
+  align-items: flex-start;
+}
+
+.active-subscription-content {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 20px;
+  flex-wrap: wrap;
+}
+
+.active-subscription-message {
+  margin-top: 4px;
+}
+
+.private-group-banner-button {
+  min-height: 42px;
+  padding: 10px 17px;
+  border: 1px solid rgba(37, 211, 102, 0.38);
+  border-radius: 9px;
+  background: #25d366;
+  color: #06170d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: system-ui;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(37, 211, 102, 0.18);
+  transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.private-group-banner-button:hover {
+  background: #3be078;
+  box-shadow: 0 10px 24px rgba(37, 211, 102, 0.25);
+  transform: translateY(-1px);
+}
+
+.private-group-banner-button:active {
+  transform: translateY(0);
+}
+
+.banner-lbl {
+  font-family: system-ui;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.banner-msg {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #94a3b8;
+}
+
+.banner-msg strong {
+  color: #ffffff;
+}
+
+.banner-cta {
+  align-self: flex-start;
+  background: #ef4444;
+  color: #ffffff;
+  border: none;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 8px 18px;
+  border-radius: 50px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.banner-cta:hover {
+  background: #dc2626;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
+}
+
+/* Pricing Grid Layout */
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 20px;
+  margin-bottom: 64px;
+}
+
+.pricing-card {
+  background: #121614;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 20px;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.25s ease;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+}
+
+.pricing-card.active-package-tier {
+  border-color: rgba(16, 185, 129, 0.9);
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.18), 0 16px 35px rgba(16, 185, 129, 0.12);
+}
+
+.pricing-card.active-package-tier::after {
+  content: 'PAKET ANDA SAAT INI';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  border-radius: 999px;
+  background: #10b981;
+  color: #052e24;
+  padding: 5px 9px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* Plan Card Cover Image */
+.plan-card-cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  position: relative;
+  background: #0d1110;
+  flex-shrink: 0;
+}
+
+.plan-card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pricing-card:hover .plan-card-cover img {
+  transform: scale(1.06);
+}
+
+.plan-card-cover-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 30%, rgba(18, 22, 20, 0.85) 100%);
+}
+
+/* Plan Card Body */
+.plan-card-body {
+  padding: 28px 24px 32px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+
+.pricing-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(16, 185, 129, 0.3);
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4), 0 0 20px rgba(16, 185, 129, 0.03);
+}
+
+/* Specific Card overrides */
+.popular-tier {
+  border-color: rgba(16, 185, 129, 0.3);
+  background: linear-gradient(180deg, #121614 0%, rgba(16, 185, 129, 0.03) 100%);
+}
+.popular-tier:hover {
+  border-color: #10b981;
+}
+
+.best-value-tier {
+  border-color: rgba(139, 105, 20, 0.3);
+  background: linear-gradient(180deg, #121614 0%, rgba(139, 105, 20, 0.03) 100%);
+}
+.best-value-tier:hover {
+  border-color: #a8820f;
+}
+
+.card-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  font-family: system-ui;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 3px 10px;
+  border-radius: 50px;
+  text-transform: uppercase;
+}
+
+.card-badge.populer {
+  background: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.card-badge.nilai-terbaik {
+  background: rgba(139, 105, 20, 0.1);
+  color: #e8c96b;
+  border: 1px solid rgba(139, 105, 20, 0.25);
+}
+
+.card-badge.paling-hemat {
+  background: rgba(16, 92, 155, 0.1);
+  color: #60a5fa;
+  border: 1px solid rgba(16, 92, 155, 0.25);
+}
+
+.trial-header {
+  font-size: 9px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.08em;
+  margin-bottom: 12px;
+}
+
+.plan-title {
+  font-family: system-ui;
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 20px;
+}
+
+.price-box {
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 4px;
+}
+
+.currency {
+  font-size: 16px;
+  font-weight: 600;
+  color: #10b981;
+  margin-right: 4px;
+  margin-bottom: 4px;
+}
+
+.price-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.original-price {
+  font-size: 12px;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.original-price del {
+  text-decoration-color: #ef4444;
+}
+
+.discount-badge {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.amount {
+  font-family: system-ui;
+  font-size: 32px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.period {
+  font-size: 13px;
+  color: #64748b;
+  margin-left: 4px;
+  margin-bottom: 4px;
+}
+
+.per-month-hint {
+  font-size: 11px;
+  color: #10b981;
+  margin-bottom: 24px;
+  font-weight: 500;
+}
+
+.plan-btn {
+  width: 100%;
+  padding: 12px;
+  border-radius: 50px;
+  font-family: system-ui;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+  border: 1px solid transparent;
+  margin-top: auto;
+}
+
+.btn-solid {
+  background: #10b981;
+  color: #090b0a;
+}
+.btn-solid:hover {
+  background: #34d399;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
+  transform: translateY(-1px);
+}
+
+.btn-gold-solid {
+  background: #854d0e;
+  color: #ffffff;
+}
+.btn-gold-solid:hover {
+  background: #a16207;
+  box-shadow: 0 4px 14px rgba(161, 98, 7, 0.25);
+  transform: translateY(-1px);
+}
+
+.btn-outline {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #d1d5db;
+}
+.btn-outline:hover {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.card-save-text {
+  font-size: 10.5px;
+  color: #64748b;
+  text-align: center;
+  margin-top: 14px;
+}
+
+/* FAQ Accordion Styling */
+.faq-section {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 56px;
+}
+
+.faq-section h2 {
+  font-family: system-ui;
+  font-size: 24px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 36px;
+  text-align: center;
+}
+
+.faq-accordion {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.faq-card {
+  background: #121614;
+  border: 1px solid rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.faq-card h3 {
+  font-family: system-ui;
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 10px;
+}
+
+.faq-card p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #94a3b8;
+  margin: 0;
+}
+
+/* ════ MODAL STYLING ════ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(8, 13, 9, 0.85);
+  backdrop-filter: blur(16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal-box {
+  background: #0d110f;
+  border: 1px solid rgba(16, 185, 129, 0.2);
+  border-radius: 24px;
+  padding: 36px;
+  width: 100%;
+  max-width: 480px;
+  position: relative;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+}
+
+.modal-close-btn {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border: none;
+  color: #94a3b8;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
   font-size: 12px;
 }
-.briefing-inner > strong {
-  color: var(--emerald);
-  letter-spacing: .1em;
+
+.modal-close-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
-.briefing-inner a {
-  color: var(--emerald);
+
+.step-progress {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.step-progress .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.step-progress .dot.active {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+}
+
+.step-progress .dot.completed {
+  background: rgba(16, 185, 129, 0.4);
+}
+
+.modal-step-content h2 {
+  font-family: system-ui;
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.modal-subtitle {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #64748b;
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.selected-package-badge {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.selected-package-badge .lbl {
+  color: #64748b;
+}
+
+.selected-package-badge .val {
+  color: #10b981;
+  font-weight: 600;
+}
+
+.bank-details-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+
+.detail-row .lbl {
+  color: #64748b;
+}
+
+.detail-row .val {
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.detail-row .copy-btn {
+  background: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.2);
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.detail-row .copy-btn:hover {
+  background: #10b981;
+  color: #090b0a;
+}
+
+.detail-row .copy-btn.copied {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: #10b981;
+  color: #ffffff;
+}
+
+.highlight-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+
+.highlight-row .price-val {
+  font-family: system-ui;
+  font-size: 16px;
+  font-weight: 700;
+  color: #10b981;
+}
+
+.info-alert {
+  background: rgba(245, 158, 11, 0.05);
+  border: 1px solid rgba(245, 158, 11, 0.15);
+  color: rgba(245, 158, 11, 0.85);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-primary-btn {
+  background: #10b981;
+  color: #090b0a;
+  border: none;
+  font-family: system-ui;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 14px;
+  border-radius: 50px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+
+.modal-primary-btn:hover:not(:disabled) {
+  background: #34d399;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.modal-primary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.modal-secondary-btn {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #64748b;
+  font-family: system-ui;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 12px;
+  border-radius: 50px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+
+.modal-secondary-btn:hover {
+  background: rgba(255, 255, 255, 0.02);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.upload-error-box {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin-bottom: 18px;
+}
+
+.hidden-file-input {
+  display: none;
+}
+
+.upload-drop-zone {
+  border: 2px dashed rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 32px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: rgba(255, 255, 255, 0.01);
+  margin-bottom: 24px;
+}
+
+.upload-drop-zone:hover {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.02);
+}
+
+.zone-has-file {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.02);
+  padding: 16px;
+}
+
+.zone-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.upload-icon {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+
+.upload-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.upload-subtitle {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+.zone-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.zone-preview img {
+  max-width: 100%;
+  max-height: 180px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.zone-preview .file-name {
+  font-size: 11.5px;
+  color: #64748b;
+  font-family: system-ui;
+  word-break: break-all;
+}
+
+/* Success Step Glow */
+.success-glow {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.1);
+  border: 2px solid #10b981;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+}
+
+.success-icon {
+  font-size: 32px;
+  font-weight: 700;
+  color: #10b981;
+}
+
+/* Fade animation */
+.fade-enter-active, .fade-leave-active {
+  transition: opacity 0.25s ease;
+}
+.fade-enter-from, .fade-leave-to {
+  opacity: 0;
+}
+
+/* WA Invite Card in Step 3 */
+.wa-group-invite-card {
+  margin-top: 20px;
+  padding: 14px 18px;
+  background: rgba(37, 211, 102, 0.06);
+  border: 1px solid rgba(37, 211, 102, 0.2);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.wa-group-invite-card:hover {
+  background: rgba(37, 211, 102, 0.1);
+  border-color: rgba(37, 211, 102, 0.4);
+}
+
+.wa-group-invite-card .wa-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+.wa-group-invite-card .wa-sub {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+/* BILLING CYCLE TOGGLE */
+.billing-cycle-toggle-container {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 32px;
+}
+.billing-toggle-pill {
+  display: inline-flex;
+  padding: 4px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
+  backdrop-filter: blur(8px);
+}
+.toggle-btn {
+  padding: 8px 24px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #94a3b8;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toggle-btn.active {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+.discount-pill {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: rgba(234, 179, 8, 0.2);
+  color: #facc15;
+  font-size: 10px;
   font-weight: 800;
-  text-decoration: none;
-}
-.briefing-inner a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  border: 1px solid rgba(234, 179, 8, 0.3);
 }
 
-.hero { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); border-inline: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
-.hero-copy { min-height: 430px; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(36px, 4vw, 56px); border-right: 1px solid var(--ink); }
-.eyebrow { margin: 0 0 16px; color: var(--emerald); font-size: 11px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
-.hero h1 { margin: 0 0 24px; font-size: clamp(38px, 4.4vw, 70px); font-weight: 900; letter-spacing: -.055em; line-height: .98; text-wrap: balance; }
-.hero-copy > p:not(.eyebrow) { max-width: 58ch; margin: 0; font-size: 17px; line-height: 1.6; }
-.hero-note { min-height: 430px; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(30px, 3.2vw, 48px); background: #f7faf8; }
-.note-index { color: var(--muted); font-size: 12px; font-weight: 900; letter-spacing: .12em; }
-.hero-note h2 { margin: 0 0 16px; font-size: clamp(24px, 2.2vw, 34px); font-weight: 900; letter-spacing: -.04em; line-height: 1.1; }
-.hero-note p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
-
-.status-section { padding-top: 32px; }
-.status-banner { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 18px 24px; border: 1px solid var(--ink); background: var(--paper); }
-.status-banner > div { display: flex; flex-direction: column; gap: 4px; }
-.status-banner strong { font-size: 15px; font-weight: 900; }
-.banner-label { color: var(--emerald); font-size: 10px; font-weight: 900; letter-spacing: .1em; }
-.status-banner p { margin: 0; color: var(--muted); font-size: 13px; }
-.active-banner { background: #f0f8f4; border-color: var(--emerald); }
-.active-banner .banner-label { color: var(--emerald); }
-.banner-action { padding: 9px 16px; border: 1px solid var(--ink); background: var(--ink); color: var(--paper) !important; font-size: 11px; font-weight: 900; letter-spacing: .08em; text-decoration: none; cursor: pointer; transition: background-color 160ms ease; }
-.banner-action:hover { background: var(--emerald); border-color: var(--emerald); }
-
-.pricing-section { padding-block: clamp(56px, 7vw, 92px); }
-.section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; flex-wrap: wrap; margin-bottom: 36px; }
-.section-heading .eyebrow { margin-bottom: 10px; }
-.section-heading h2, .comparison-heading h2, .faq-intro h2 { margin: 0; font-size: clamp(30px, 3.4vw, 50px); font-weight: 900; letter-spacing: -.05em; line-height: 1.02; }
-.billing-toggle-wrap { position: relative; flex: none; padding-top: 22px; }
-.billing-saving-badge { position: absolute; top: 0; right: 0; padding: 3px 7px; background: var(--emerald); color: var(--paper); font-size: 9px; font-weight: 900; letter-spacing: .07em; line-height: 1; }
-.billing-toggle { display: flex; flex: none; border: 1px solid var(--ink); }
-.billing-toggle button { min-height: 46px; display: inline-flex; align-items: center; gap: 10px; padding: 0 18px; border: 0; border-right: 1px solid var(--ink); background: var(--paper); font-size: 12px; font-weight: 800; cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
-.billing-toggle button:last-child { border-right: 0; }
-.billing-toggle button.active { background: var(--ink); color: var(--paper); }
-.pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; border-left: 1px solid var(--ink); }
-.pricing-cycle-summary { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px; color: var(--muted); font-size: 12px; }
-.pricing-cycle-summary strong { color: var(--ink); font-size: 12px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
-.pricing-card { position: relative; min-width: 0; display: flex; flex-direction: column; min-height: 100%; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: var(--paper); transition: transform 180ms ease, background-color 180ms ease; }
-.pricing-card:hover { transform: translateY(-3px); }
-.pricing-card.featured-tier { background: #f0f8f4; }
-.plan-cover { aspect-ratio: 16 / 8.5; overflow: hidden; border-bottom: 1px solid var(--ink); background: var(--ink); }
-.plan-cover img { width: 100%; height: 100%; display: block; object-fit: cover; filter: grayscale(1) contrast(1.08); transition: transform 400ms ease, filter 250ms ease; }
-.pricing-card:hover .plan-cover img { transform: scale(1.02); filter: grayscale(.35) contrast(1.08); }
-.plan-body { min-height: 390px; height: 100%; display: flex; flex-direction: column; padding: clamp(24px, 3vw, 38px); }
-.plan-label { width: fit-content; margin-bottom: 18px; padding: 5px 8px; background: var(--emerald); color: var(--paper); font-size: 9px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
-.plan-label-placeholder { visibility: hidden; }
-.plan-body h3 { min-height: 2.1em; margin: 0 0 30px; font-size: clamp(24px, 2.4vw, 36px); font-weight: 900; letter-spacing: -.04em; line-height: 1.05; text-wrap: balance; }
-.original-price { min-height: 25px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.original-price span { color: var(--emerald); font-size: 9px; font-weight: 900; letter-spacing: .06em; }
-.original-price.price-placeholder span { color: var(--muted); }
-.price-row { display: flex; align-items: end; flex-wrap: wrap; gap: 4px 6px; font-variant-numeric: tabular-nums; }
-.price-row > span { margin-bottom: 5px; color: var(--emerald); font-size: 14px; font-weight: 900; }
-.price-row strong { font-size: clamp(34px, 3.5vw, 52px); font-weight: 900; letter-spacing: -.055em; line-height: .9; }
-.price-row small { margin-bottom: 4px; color: var(--muted); font-size: 12px; }
-.price-row.is-free strong { color: var(--emerald); font-size: clamp(30px, 3vw, 42px); letter-spacing: -.04em; }
-.free-tier { border-top: 4px solid var(--emerald); }
-.free-tier .plan-label { background: var(--ink); }
-.annual-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid rgba(17, 23, 19, .18); font-variant-numeric: tabular-nums; }
-.annual-total span { width: 100%; color: var(--muted); font-size: 10px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
-.annual-total strong { font-size: 16px; font-weight: 900; letter-spacing: -.02em; }
-.annual-total small { color: var(--muted); font-size: 11px; }
-.monthly-note { min-height: 22px; margin: 14px 0 30px; color: var(--muted); font-size: 12px; }
-.plan-button { width: 100%; min-height: 50px; margin-top: auto; border: 1px solid var(--ink); background: var(--ink); color: var(--paper) !important; font-size: 11px; font-weight: 900; letter-spacing: .08em; cursor: pointer; transition: background-color 160ms ease, color 160ms ease, transform 160ms ease; }
-.featured-tier .plan-button { background: var(--emerald); border-color: var(--emerald); }
-.plan-button:hover { background: var(--emerald); border-color: var(--emerald); }
-.plan-button:active, .banner-action:active, .primary-action:active { transform: translateY(1px); }
-.save-note { min-height: 16px; margin-top: 13px; color: var(--muted); font-size: 10px; text-align: center; }
-.empty-packages { min-height: 220px; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 32px; border: 1px solid var(--ink); }
-.empty-packages strong { font-size: 24px; font-weight: 900; }
-
-.comparison-section { border-block: 1px solid var(--ink); background: #f7faf8; padding-block: clamp(56px, 7vw, 84px); }
-.comparison-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; flex-wrap: wrap; margin-bottom: 36px; }
-.comparison-heading .eyebrow { margin-bottom: 8px; }
-.comparison-heading > p { max-width: 48ch; margin: 0; color: var(--muted); font-size: 15px; }
-.table-wrap { overflow-x: auto; border: 1px solid var(--ink); background: var(--paper); }
-.comparison-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.comparison-table th, .comparison-table td { padding: 16px 20px; border-bottom: 1px solid var(--ink); text-align: left; }
-.comparison-table thead th { background: #f0f4f1; font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
-.comparison-table thead th:first-child { width: 34%; }
-.comparison-table tbody th { font-weight: 700; }
-.comparison-table td { color: var(--muted); font-weight: 800; text-align: center; }
-.comparison-table td:nth-child(4), .comparison-table thead th:nth-child(4) { background: rgba(0, 143, 90, 0.05); color: var(--emerald); }
-
-.faq-section { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); gap: clamp(32px, 5vw, 64px); padding-block: clamp(56px, 7vw, 92px); }
-.faq-intro { position: sticky; top: 32px; align-self: start; }
-.faq-intro > p:last-child { margin: 12px 0 0; color: var(--muted); font-size: 15px; line-height: 1.6; }
-.faq-list article { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid rgba(17, 23, 19, 0.15); }
-.faq-list article:first-child { padding-top: 0; }
-.faq-list h3 { margin: 0 0 10px; font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
-.faq-list p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
-
-
-.modal-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(17, 23, 19, 0.72); backdrop-filter: blur(4px); }
-.modal-box { position: relative; width: min(100%, 540px); max-height: 90dvh; overflow-y: auto; background: var(--paper); border: 2px solid var(--ink); padding: clamp(28px, 4vw, 44px); box-shadow: 12px 12px 0 var(--emerald); }
-.modal-close { position: absolute; top: 18px; right: 18px; border: 1px solid var(--ink); background: transparent; padding: 6px 10px; font-size: 10px; font-weight: 900; letter-spacing: .08em; cursor: pointer; }
-.step-progress { display: flex; gap: 8px; margin-bottom: 22px; }
-.step-progress span { width: 32px; height: 4px; background: #e0e5e2; font-size: 0; }
-.step-progress span.active { background: var(--emerald); }
-.step-progress span.complete { background: var(--ink); }
-.modal-step h2 { margin: 0 0 8px; font-size: clamp(20px, 2.2vw, 26px); font-weight: 900; letter-spacing: -.03em; line-height: 1.15; }
-.modal-subtitle { margin: 0 0 24px; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.selected-package { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border: 1px solid var(--ink); background: #f0f8f4; margin-bottom: 16px; }
-.selected-package span, .bank-details span { color: var(--muted); font-size: 10px; font-weight: 900; letter-spacing: .08em; }
-.selected-package strong { font-size: 14px; font-weight: 900; }
-.bank-details { display: grid; gap: 10px; margin-bottom: 16px; }
-.account-detail, .amount-detail { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; padding: 14px 16px; border: 1px solid var(--ink); }
-.account-detail { background: #f7faf8; }
-.account-detail > span, .account-detail > strong { grid-column: 1; }
-.account-detail strong { font-size: 14px; font-weight: 900; letter-spacing: .02em; }
-.amount-detail { background: var(--paper); border-color: var(--emerald); }
-.amount-detail strong { font-size: 20px; font-weight: 900; color: var(--emerald); }
-.bank-details button { grid-column: 2; grid-row: 1 / span 2; padding: 8px 12px; border: 1px solid var(--ink); background: var(--paper); font-size: 10px; font-weight: 900; letter-spacing: .06em; cursor: pointer; white-space: nowrap; transition: background-color 140ms ease; }
-.bank-details button:hover, .bank-details button.copied { background: var(--ink); color: var(--paper) !important; }
-.info-note { margin: 0 0 24px; padding: 10px 14px; background: #fffbe6; border-left: 3px solid #d4a017; color: #5a4500; font-size: 12px; line-height: 1.5; }
-.modal-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.primary-action, .secondary-action { flex: 1; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; font-size: 11px; font-weight: 900; letter-spacing: .08em; cursor: pointer; transition: background-color 160ms ease, opacity 160ms ease; }
-.primary-action { border: 1px solid var(--emerald); background: var(--emerald); color: var(--paper) !important; }
-.primary-action:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); }
-.primary-action:disabled { opacity: .5; cursor: not-allowed; }
-.secondary-action { border: 1px solid var(--ink); background: transparent; color: var(--ink); }
-.secondary-action:hover:not(:disabled) { background: #f0f4f1; }
-.hidden-file-input { display: none; }
-.upload-error { margin-bottom: 12px; padding: 10px 14px; border: 1px solid #d9383a; background: #fff0f0; color: #d9383a; font-size: 12px; font-weight: 700; }
-.upload-zone { width: 100%; min-height: 160px; display: flex; align-items: center; justify-content: center; padding: 20px; border: 2px dashed var(--ink); background: #f7faf8; cursor: pointer; margin-bottom: 20px; transition: border-color 160ms ease, background-color 160ms ease; }
-.upload-zone:hover, .upload-zone.has-file { border-color: var(--emerald); background: #f0f8f4; }
-.upload-placeholder, .upload-preview { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.upload-placeholder strong { font-size: 12px; font-weight: 900; letter-spacing: .06em; }
-.upload-placeholder small, .upload-preview small { color: var(--muted); font-size: 11px; }
-.upload-preview img { max-height: 140px; max-width: 100%; object-fit: contain; border: 1px solid var(--ink); margin-bottom: 6px; }
-.success-step { text-align: center; }
-.success-step .step-progress { justify-content: center; }
-.success-mark { width: 56px; height: 56px; margin: 0 auto 16px; border: 2px solid var(--emerald); background: #f0f8f4; color: var(--emerald); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; }
-.success-step h2, .success-step .modal-subtitle { text-align: center; }
-
-.trial-overlay { position: fixed; inset: 0; z-index: 101; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(17, 23, 19, .72); backdrop-filter: blur(4px); }
-.trial-box { position: relative; width: min(100%, 500px); padding: clamp(30px, 5vw, 52px); border: 2px solid var(--ink); background: var(--paper); box-shadow: 12px 12px 0 var(--emerald); }
-.trial-box .eyebrow { margin-bottom: 14px; }
-.trial-box h2 { max-width: 12ch; margin: 0 0 16px; font-size: clamp(30px, 4vw, 44px); font-weight: 900; letter-spacing: -.05em; line-height: 1; }
-.trial-box > p:not(.eyebrow) { max-width: 42ch; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
-.trial-close { position: absolute; top: 18px; right: 18px; border: 1px solid var(--ink); background: transparent; padding: 6px 10px; font-size: 10px; font-weight: 900; letter-spacing: .08em; cursor: pointer; }
-.trial-points { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0; }
-.trial-points span { padding: 6px 8px; border: 1px solid var(--ink); font-size: 10px; font-weight: 900; letter-spacing: .07em; }
-.trial-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-
-.fade-enter-active, .fade-leave-active { transition: opacity 200ms ease; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
-
-@media (max-width: 1100px) {
-  .hero { grid-template-columns: 1fr; }
-  .hero-copy { min-height: auto; border-right: 0; border-bottom: 1px solid var(--ink); }
+/* MATRIX TABLE SECTION */
+.features-matrix-section {
+  text-align: center;
 }
-
-@media (max-width: 820px) {
-  .shell { width: min(100% - 32px, 1440px); }
-  .hero { border-inline: 0; }
-  .hero-copy { padding: 40px 24px; }
-  .hero-note { min-height: auto; padding: 32px 24px; }
-  .status-banner { flex-direction: column; align-items: flex-start; }
-  .banner-action { width: 100%; text-align: center; }
-  .section-heading { align-items: flex-start; flex-direction: column; }
-  .pricing-cycle-summary { align-items: flex-start; flex-direction: column; gap: 3px; }
-  .pricing-grid { grid-template-columns: 1fr; border-left: 0; }
-  .pricing-card { border-left: 1px solid var(--ink); }
-  .comparison-heading, .faq-section { grid-template-columns: 1fr; }
-  .faq-section { gap: 54px; }
-  .faq-intro { position: static; }
+.matrix-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 6px;
 }
-
-@media (max-width: 560px) {
-  .shell { width: min(100% - 24px, 1440px); }
-  .briefing-inner { grid-template-columns: 1fr; gap: 6px; padding: 10px 0; }
-  .hero-copy { min-height: 480px; padding: 44px 20px; }
-  .hero h1 { font-size: clamp(43px, 13vw, 60px); }
-  .hero-copy > p:not(.eyebrow) { font-size: 16px; }
-  .hero-note { min-height: 280px; padding: 32px 20px; }
-  .status-section { width: 100%; padding-top: 0; }
-  .status-banner { border-inline: 0; }
-  .pricing-section { padding-top: 66px; padding-bottom: 74px; }
-  .billing-toggle-wrap { width: 100%; }
-  .billing-toggle { width: 100%; }
-  .billing-toggle button { flex: 1; justify-content: center; padding-inline: 10px; }
-  .plan-body { min-height: 360px; }
-  .comparison-section { padding-block: 64px 70px; }
-  .comparison-heading { gap: 28px; }
-  .faq-section { padding-top: 72px; padding-bottom: 78px; }
-  .modal-overlay { padding: 12px; }
-  .modal-box { max-height: calc(100dvh - 24px); padding: 42px 22px 24px; box-shadow: 8px 8px 0 var(--emerald); }
-  .trial-overlay { padding: 12px; }
-  .trial-box { padding: 44px 22px 26px; box-shadow: 8px 8px 0 var(--emerald); }
-  .account-detail, .amount-detail { grid-template-columns: 1fr; }
-  .amount-detail strong { grid-column: auto; }
+.matrix-subtitle {
+  font-size: 13px;
+  color: #94a3b8;
+  margin-bottom: 24px;
 }
-
-/* Editorial refinement: quieter hierarchy, wider measure, fewer card effects. */
-.hero { grid-template-columns: minmax(0, 2.2fr) minmax(260px, .8fr); }
-.hero-copy { min-height: 390px; padding: clamp(44px, 6vw, 84px); }
-.hero h1 { max-width: 14ch; font-size: clamp(42px, 5.1vw, 74px); line-height: .96; }
-.hero-copy > p:not(.eyebrow) { max-width: 55ch; font-size: clamp(16px, 1.25vw, 18px); line-height: 1.65; }
-.hero-note { min-height: 390px; background: var(--paper); border-left: 0; }
-.hero-note h2 { max-width: 13ch; text-wrap: balance; }
-.hero-note p { max-width: 38ch; font-size: 16px; }
-.section-heading h2, .comparison-heading h2, .faq-intro h2 { max-width: 18ch; text-wrap: balance; }
-.pricing-grid { border-top: 1px solid var(--ink); }
-.pricing-card { border-bottom-color: var(--ink); }
-.pricing-card:hover { transform: none; background: #f7faf8; }
-.pricing-card.featured-tier { background: var(--ink); color: var(--paper); }
-.featured-tier .original-price,
-.featured-tier .monthly-note,
-.featured-tier .save-note { color: #b8c1bb; }
-.featured-tier .plan-label { background: var(--paper); color: var(--ink); }
-.featured-tier .plan-button { border-color: var(--paper); }
-.plan-body { min-height: 370px; }
-.plan-body h3 { min-height: 2.1em; max-width: 13ch; margin-bottom: 42px; }
-.save-note { max-width: 34ch; margin-inline: auto; line-height: 1.45; }
-.comparison-heading > p,
-.faq-intro > p:last-child,
-.faq-list p { font-size: 16px; line-height: 1.65; }
-.faq-list h3 { font-size: 19px; }
-
-@media (max-width: 1100px) {
-  .hero { grid-template-columns: 1fr; }
-  .hero-note { border-top: 1px solid var(--ink); }
+.table-glass-container {
+  background: rgba(15, 23, 42, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
 }
-
-@media (max-width: 560px) {
-  .hero-copy { min-height: auto; padding-block: 64px 72px; }
-  .hero h1 { font-size: clamp(38px, 11.5vw, 52px); }
-  .hero-note { min-height: 0; gap: 48px; }
-  .plan-body { min-height: 340px; }
-  .comparison-table th, .comparison-table td { padding: 15px 14px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .subscription-home *, .subscription-home *::before, .subscription-home *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
-}
-
-:global(html[data-theme='dark']),
-:global(html[data-theme='dark'] body) {
-  background: #111613 !important;
-}
-
-:global(html[data-theme='dark']) .subscription-home {
-  --ink: #e8eee9;
-  --paper: #111613;
-  --muted: #a6b2aa;
-  --emerald: #25a873;
-  color-scheme: dark;
-  font-family: 'Roboto', Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  text-rendering: optimizeLegibility;
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card {
-  background: #18211d;
-  border-color: rgba(232, 238, 233, .28);
-  color: var(--ink);
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card:hover {
-  background: #1d2a23;
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier {
-  background: #23352b;
-  color: #e8eee9;
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card.free-tier {
-  background: #18211d;
-  border-top-color: var(--emerald);
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card.free-tier .plan-label {
-  background: var(--emerald);
-  color: #0f1712;
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier h3,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .price-row strong {
-  color: #e8eee9;
-}
-
-:global(html[data-theme='dark']) .subscription-home .plan-label,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .plan-label {
-  background: var(--emerald);
-  color: #0f1712;
-}
-
-:global(html[data-theme='dark']) .subscription-home .original-price,
-:global(html[data-theme='dark']) .subscription-home .monthly-note,
-:global(html[data-theme='dark']) .subscription-home .annual-total span,
-:global(html[data-theme='dark']) .subscription-home .annual-total small,
-:global(html[data-theme='dark']) .subscription-home .save-note,
-:global(html[data-theme='dark']) .subscription-home .price-row small,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .original-price,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .monthly-note,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .save-note {
-  color: #a6b2aa;
-}
-
-:global(html[data-theme='dark']) .subscription-home .annual-total {
-  border-top-color: rgba(232, 238, 233, .26);
-}
-
-:global(html[data-theme='dark']) .subscription-home .plan-button {
-  background: #e8eee9;
-  border-color: #e8eee9;
-  color: #111613 !important;
-}
-
-:global(html[data-theme='dark']) .subscription-home .plan-button:hover,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .plan-button {
-  background: var(--emerald);
-  border-color: var(--emerald);
-  color: #0f1712 !important;
-}
-
-:global(html[data-theme='dark']) .subscription-home .billing-toggle button {
-  background: #18211d;
-  color: var(--ink);
-}
-
-:global(html[data-theme='dark']) .subscription-home .billing-toggle button.active {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-:global(html[data-theme='dark']) .subscription-home .billing-toggle button span {
-  color: var(--emerald);
+.matrix-table th {
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.5px;
 }
 </style>

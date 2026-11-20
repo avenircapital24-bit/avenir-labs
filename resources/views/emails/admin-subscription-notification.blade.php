@@ -3,165 +3,204 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verifikasi Pembayaran Langganan Baru</title>
+    <title>Verifikasi Pembayaran Langganan Baru - Research Avenir</title>
     <style>
         body {
             margin: 0;
             padding: 0;
-            background-color: #0b0f19;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #090b0a;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             color: #e2e8f0;
-            -webkit-font-smoothing: antialiased;
+            -webkit-text-size-adjust: 100%;
+            -ms-text-size-adjust: 100%;
         }
-        .container {
-            max-width: 580px;
-            margin: 0 auto;
-            padding: 40px 20px;
+        table {
+            border-collapse: collapse;
+            mso-table-lspace: 0pt;
+            mso-table-rspace: 0pt;
         }
-        .card {
-            background-color: #111827;
-            border: 1px solid #1f2937;
+        td {
+            padding: 0;
+        }
+        img {
+            border: 0;
+            outline: none;
+            text-decoration: none;
+            display: block;
+        }
+        .main-card {
+            background-color: #121614;
+            border: 1px solid #1e2922;
             border-radius: 16px;
-            padding: 40px 36px;
-            box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.5);
         }
-        .header-title {
+        .btn-cta {
+            display: inline-block;
+            background-color: #10b981;
+            color: #090b0a !important;
+            font-weight: 700;
+            font-size: 15px;
+            padding: 14px 28px;
+            border-radius: 10px;
+            text-decoration: none;
             text-align: center;
-            margin-bottom: 24px;
         }
         .badge-pending {
             display: inline-block;
             background-color: rgba(245, 158, 11, 0.15);
-            color: #f59e0b;
-            font-size: 12px;
-            font-weight: 700;
-            padding: 6px 14px;
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            padding: 4px 14px;
             border-radius: 20px;
-            letter-spacing: 0.5px;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
             text-transform: uppercase;
-            border: 1px solid rgba(245, 158, 11, 0.3);
-            margin-bottom: 12px;
-        }
-        h1 {
-            font-size: 22px;
-            font-weight: 700;
-            color: #ffffff;
-            margin: 0;
-            letter-spacing: -0.3px;
-        }
-        p {
-            font-size: 15px;
-            line-height: 1.65;
-            color: #9ca3af;
-            margin-bottom: 24px;
         }
         .details-table {
             width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 28px;
-            background-color: #1f2937;
+            background-color: #18201b;
+            border: 1px solid #27382e;
             border-radius: 12px;
+            margin-bottom: 24px;
             overflow: hidden;
         }
         .details-table td {
-            padding: 14px 18px;
-            font-size: 14px;
-            border-bottom: 1px solid #374151;
+            padding: 12px 16px;
+            font-size: 13px;
+            border-bottom: 1px solid #222f27;
         }
         .details-table tr:last-child td {
             border-bottom: none;
         }
-        .details-label {
-            color: #9ca3af;
-            font-weight: 500;
-            width: 38%;
-        }
-        .details-val {
-            color: #f3f4f6;
-            font-weight: 600;
-        }
-        .details-val-highlight {
-            color: #10b981;
-            font-weight: 700;
-            font-size: 16px;
-        }
-        .btn-container {
-            text-align: center;
-            margin: 32px 0 16px 0;
-        }
-        .btn {
-            display: inline-block;
-            background-color: #10b981;
-            color: #ffffff !important;
-            font-weight: 600;
-            font-size: 15px;
-            padding: 14px 36px;
-            border-radius: 10px;
-            text-decoration: none;
-            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
-            letter-spacing: 0.2px;
-        }
         .btn-proof {
             display: inline-block;
-            color: #60a5fa !important;
+            color: #38bdf8 !important;
             text-decoration: underline;
-            font-weight: 500;
+            font-weight: 600;
         }
-        .footer {
-            text-align: center;
-            margin-top: 28px;
-            font-size: 12px;
-            color: #4b5563;
+        @media only screen and (max-width: 600px) {
+            .wrapper-table {
+                width: 100% !important;
+                padding: 12px !important;
+            }
+            .content-padding {
+                padding: 24px 16px !important;
+            }
+            .btn-cta {
+                display: block !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+                padding: 14px 16px !important;
+            }
+            .header-title {
+                font-size: 20px !important;
+                line-height: 28px !important;
+            }
         }
     </style>
 </head>
-<body>
-    <div class="container">
-        <div class="card">
-            <div class="header-title">
-                <span class="badge-pending">VERIFIKASI DIPERLUKAN</span>
-                <h1>Permintaan Langganan Baru</h1>
-            </div>
+<body style="margin: 0; padding: 0; background-color: #090b0a;">
+    <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #090b0a;">
+        <tr>
+            <td align="center" style="padding: 36px 12px;" class="wrapper-table">
+                <!-- Wrapper 600px -->
+                <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; width: 100%; table-layout: fixed;">
+                    
+                    <!-- Header Logo -->
+                    <tr>
+                        <td align="center" style="padding-bottom: 24px;">
+                            <a href="{{ config('app.url') }}" target="_blank" style="text-decoration: none; display: inline-block;">
+                                <img src="{{ isset($message) ? $message->embed(public_path('images/logo.png')) : url('images/logo.png') }}" alt="Research Avenir" width="160" style="height: 36px; max-width: 180px; object-fit: contain; display: block; margin: 0 auto; border: 0;" />
+                            </a>
+                        </td>
+                    </tr>
 
-            <p>Halo Admin, seorang pengguna baru saja mengirimkan bukti pembayaran langganan di platform <strong>Research Avenir</strong>. Mohon lakukan verifikasi pembayaran berikut:</p>
+                    <!-- Main Container Card -->
+                    <tr>
+                        <td class="main-card content-padding" style="padding: 32px 28px; background-color: #121614; border: 1px solid #1e2922; border-radius: 16px;">
+                            
+                            <!-- Badge Status -->
+                            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td align="center" style="padding-bottom: 16px;">
+                                        <span class="badge-pending">VERIFIKASI DIPERLUKAN</span>
+                                    </td>
+                                </tr>
+                            </table>
 
-            <table class="details-table">
-                <tr>
-                    <td class="details-label">Nama Pengguna</td>
-                    <td class="details-val">{{ $userNama }}</td>
-                </tr>
-                <tr>
-                    <td class="details-label">Email Pengguna</td>
-                    <td class="details-val">{{ $userEmail }}</td>
-                </tr>
-                <tr>
-                    <td class="details-label">Paket Langganan</td>
-                    <td class="details-val">{{ $packageName }}</td>
-                </tr>
-                <tr>
-                    <td class="details-label">Nominal Transfer</td>
-                    <td class="details-val-highlight">{{ $nominalFormatted }}</td>
-                </tr>
-                <tr>
-                    <td class="details-label">Waktu Pengiriman</td>
-                    <td class="details-val">{{ $submittedAt }}</td>
-                </tr>
-                <tr>
-                    <td class="details-label">Bukti Transfer</td>
-                    <td class="details-val">
-                        <a href="{{ $buktiUrl }}" target="_blank" class="btn-proof">Lihat Bukti Transfer &rarr;</a>
-                    </td>
-                </tr>
-            </table>
+                            <!-- Greeting & Title -->
+                            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td align="center" style="padding-bottom: 12px;">
+                                        <h1 class="header-title" style="margin: 0; font-size: 24px; font-weight: 800; color: #ffffff; line-height: 32px;">
+                                            Permintaan Langganan Baru
+                                        </h1>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td align="center" style="padding-bottom: 20px;">
+                                        <p style="margin: 0; font-size: 14px; line-height: 22px; color: #94a3b8;">
+                                            Halo Admin, terdapat bukti transfer baru yang dikirimkan oleh pengguna di platform <strong>Research Avenir</strong>. Mohon lakukan verifikasi pembayaran berikut:
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
 
-            <div class="btn-container">
-                <a href="{{ $verifyUrl }}" target="_blank" class="btn">Proses Verifikasi di Admin Panel</a>
-            </div>
-        </div>
+                            <!-- Details Table -->
+                            <table role="presentation" class="details-table" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td style="color: #94a3b8; width: 40%;">Nama Pengguna</td>
+                                    <td style="color: #ffffff; font-weight: 700; text-align: right;">{{ $userNama }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #94a3b8;">Email</td>
+                                    <td style="color: #f1f5f9; font-weight: 600; text-align: right;">{{ $userEmail }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #94a3b8;">Paket</td>
+                                    <td style="color: #ffffff; font-weight: 700; text-align: right;">{{ $packageName }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #94a3b8;">Nominal Transfer</td>
+                                    <td style="color: #10b981; font-weight: 700; text-align: right;">{{ $nominalFormatted }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #94a3b8;">Waktu Kirim</td>
+                                    <td style="color: #f1f5f9; font-weight: 600; text-align: right;">{{ $submittedAt }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #94a3b8;">Bukti Transfer</td>
+                                    <td style="text-align: right;">
+                                        <a href="{{ $buktiUrl }}" target="_blank" class="btn-proof">Lihat Bukti Transfer &rarr;</a>
+                                    </td>
+                                </tr>
+                            </table>
 
-        <div class="footer">
-            &copy; {{ date('Y') }} Research Avenir. System Notification Email.
-        </div>
-    </div>
+                            <!-- CTA Button -->
+                            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td align="center" style="padding-top: 8px; padding-bottom: 12px;">
+                                        <a href="{{ $verifyUrl }}" target="_blank" class="btn-cta">
+                                            Proses Verifikasi di Admin Panel →
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+
+                        </td>
+                    </tr>
+
+                    <!-- Footer -->
+                    <tr>
+                        <td align="center" style="padding-top: 24px; font-size: 12px; color: #64748b; line-height: 18px;">
+                            <p style="margin: 0 0 6px 0;">&copy; {{ date('Y') }} Research Avenir. Platform Riset & Analisis Pasar Modal Indonesia.</p>
+                            <p style="margin: 0;">Email notifikasi sistem internal Research Avenir.</p>
+                        </td>
+                    </tr>
+
+                </table>
+            </td>
+        </tr>
+    </table>
 </body>
 </html>

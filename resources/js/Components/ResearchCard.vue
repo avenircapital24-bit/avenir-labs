@@ -50,7 +50,7 @@ const formattedDate = computed(() => {
         </div>
         <LazyImage v-if="data.image" :src="data.image" :alt="data.title" class="w-full h-full" />
         <div v-else class="rcard-cover-placeholder">
-          <span class="placeholder-icon" aria-hidden="true">AR</span>
+          <span class="placeholder-icon">📊</span>
         </div>
         <div class="rcard-cover-overlay"></div>
       </div>
@@ -76,7 +76,7 @@ const formattedDate = computed(() => {
         </div>
 
         <!-- Title -->
-        <h2 class="rcard-title" :class="isFeatured ? 'text-2xl' : 'text-base'">{{ data.title }}</h2>
+        <h2 class="rcard-title" :class="isFeatured ? 'text-2xl' : 'text-base'">{{ $formatEditorialTitle(data.title) }}</h2>
         <p v-if="isFeatured && data.subtitle" class="rcard-desc text-sm text-slate-400 mt-2 line-clamp-2" v-html="data.subtitle"></p>
 
         <!-- Meta Grid -->
@@ -120,7 +120,7 @@ const formattedDate = computed(() => {
             <div class="flex items-center gap-2 mt-1">
               <div class="w-8 h-8 rounded-full bg-slate-800 overflow-hidden flex items-center justify-center border border-white/10">
                 <img v-if="data.author?.profile_photo_url" :src="data.author.profile_photo_url" :alt="data.author?.name" class="w-full h-full object-cover" />
-                <span v-else class="analyst-initials">AR</span>
+                <span v-else class="text-xs">🧑‍💼</span>
               </div>
               <div class="flex flex-col">
                 <span class="text-sm font-semibold text-white">{{ data.author?.name || 'Tim Avenir' }}</span>
@@ -156,7 +156,7 @@ const formattedDate = computed(() => {
           <div class="analyst-info-sm ml-auto flex items-center gap-2">
             <div class="w-5 h-5 rounded-full bg-slate-800 overflow-hidden flex items-center justify-center border border-white/10">
               <img v-if="data.author?.profile_photo_url" :src="data.author.profile_photo_url" :alt="data.author?.name" class="w-full h-full object-cover" />
-              <span v-else class="analyst-initials analyst-initials-sm">AR</span>
+              <span v-else class="text-[8px]">🧑‍💼</span>
             </div>
             <span class="text-xs text-slate-400 font-medium">{{ data.author?.name || 'Tim Avenir' }}</span>
           </div>
@@ -176,26 +176,26 @@ const formattedDate = computed(() => {
 
 .rcard {
   display: flex;
-  background: #fff;
-  border: 1px solid #111713;
-  border-radius: 0;
+  background: #111413;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
   overflow: hidden;
   height: 100%;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .rcard:hover {
-  border-color: #008f5a;
-  transform: translateY(-2px);
-  box-shadow: 7px 7px 0 #111713;
+  border-color: rgba(16, 185, 129, 0.3);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4), 0 0 20px rgba(16, 185, 129, 0.05);
 }
 
 .rcard-cover {
   width: 140px;
   flex-shrink: 0;
   position: relative;
-  background: #111713;
-  border-right: 1px solid #111713;
+  background: #0d1110;
+  border-right: 1px solid rgba(255, 255, 255, 0.04);
 }
 
 .rcard-cover img {
@@ -211,20 +211,18 @@ const formattedDate = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #111713;
+  background: linear-gradient(135deg, #111413 0%, #161c1a 100%);
 }
 
 .placeholder-icon {
-  color: #008f5a;
   font-size: 24px;
-  font-weight: 900;
-  letter-spacing: -.06em;
+  opacity: 0.2;
 }
 
 .rcard-cover-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, transparent 55%, rgba(21, 33, 28, 0.22) 100%);
+  background: linear-gradient(to bottom, rgba(17, 20, 19, 0) 50%, rgba(17, 20, 19, 0.8) 100%);
 }
 
 .rcard-body {
@@ -248,27 +246,26 @@ const formattedDate = computed(() => {
 }
 
 .ticker {
-  font-family: 'Roboto', Arial, sans-serif;
+  font-family: system-ui;
   font-size: 13px;
   font-weight: 700;
-  color: #111713;
+  color: #fff;
 }
 
 .rec-badge {
   font-size: 9px;
   font-weight: 800;
   padding: 3px 8px;
-  border-radius: 0;
+  border-radius: 4px;
   border: 1px solid transparent;
   letter-spacing: 0.05em;
 }
 
 .rcard-title {
-  font-family: 'Roboto', Arial, sans-serif;
-  font-weight: 900;
-  color: #111713;
-  line-height: 1.16;
-  letter-spacing: -.025em;
+  font-family: system-ui;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1.4;
   margin-bottom: 16px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -277,7 +274,7 @@ const formattedDate = computed(() => {
 }
 
 .rcard:hover .rcard-title {
-  color: #008f5a;
+  color: #10b981;
 }
 
 .rcard-meta {
@@ -294,23 +291,20 @@ const formattedDate = computed(() => {
 
 .meta-lbl {
   font-size: 10px;
-  color: #657068;
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  color: #64748b;
 }
 
 .meta-val {
-  font-family: 'Roboto', Arial, sans-serif;
+  font-family: system-ui;
   font-size: 13px;
   font-weight: 600;
-  color: #15211c;
+  color: #fff;
 }
 
 .rcard-footer {
   margin-top: 20px;
   padding-top: 12px;
-  border-top: 1px solid #111713;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
   display: flex;
   align-items: center;
 }
@@ -330,17 +324,14 @@ const formattedDate = computed(() => {
   gap: 4px;
   font-size: 10px;
   font-weight: 700;
-  color: #008f5a;
+  color: #10b981;
 }
 
 /* ── Featured Card Overrides ── */
 .rcard-featured {
-  background: #111713;
-  border-color: #111713;
+  background: #0d1110;
+  border-color: rgba(16, 185, 129, 0.15);
 }
-.rcard-featured .ticker, .rcard-featured .rcard-title, .rcard-featured .meta-val,
-.rcard-featured :deep(.text-white), .rcard-featured :deep(.text-slate-300) { color: #fff !important; }
-.rcard-featured :deep(.text-slate-400), .rcard-featured :deep(.text-slate-500), .rcard-featured .meta-lbl { color: #aab5ae !important; }
 
 .rcard-featured .rcard-cover {
   width: 35%;
@@ -352,16 +343,16 @@ const formattedDate = computed(() => {
   top: 16px;
   left: 16px;
   z-index: 10;
-  background: #008f5a;
+  background: #10b981;
   color: #fff;
   font-size: 10px;
   font-weight: 800;
   padding: 4px 10px;
-  border-radius: 0;
+  border-radius: 4px;
   display: flex;
   align-items: center;
   gap: 6px;
-  box-shadow: none;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 }
 
 .rcard-featured .rcard-body {
@@ -378,14 +369,8 @@ const formattedDate = computed(() => {
   background: rgba(245, 158, 11, 0.1);
   border: 1px solid rgba(245, 158, 11, 0.2);
   padding: 4px 12px;
-  border-radius: 0;
+  border-radius: 6px;
 }
-
-.rcard:not(.rcard-featured) :deep(.text-white), .rcard:not(.rcard-featured) :deep(.text-slate-300) { color: #111713 !important; }
-.rcard:not(.rcard-featured) :deep(.text-slate-400), .rcard:not(.rcard-featured) :deep(.text-slate-500) { color: #657068 !important; }
-.rcard-link:focus-visible { outline: 3px solid #008f5a; outline-offset: 4px; }
-.analyst-initials { color: #008f5a; font-size: 9px; font-weight: 900; }
-.analyst-initials-sm { font-size: 7px; }
 
 @media (max-width: 640px) {
   .rcard {

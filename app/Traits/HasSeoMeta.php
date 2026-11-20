@@ -48,11 +48,10 @@ trait HasSeoMeta
      */
     public function getResolvedCanonicalUrlAttribute(): string
     {
-        if (!empty($this->canonical_url)) {
-            return $this->canonical_url;
-        }
-
-        return url()->current();
+        $url = !empty($this->canonical_url) ? $this->canonical_url : url()->current();
+        $url = preg_replace('#^https?://(www\.)?researchavenir\.com#i', 'https://researchavenir.com', $url);
+        $url = rtrim($url, '/');
+        return ($url === 'https://researchavenir.com') ? 'https://researchavenir.com/' : $url;
     }
 
     /**
@@ -80,7 +79,7 @@ trait HasSeoMeta
 
         if (empty($rawImage)) {
             $defaultOg = \App\Models\Setting::getValue('default_og_image');
-            $rawImage = $defaultOg ?: 'images/hero_laptop.png';
+            $rawImage = $defaultOg ?: 'images/hero_laptop.webp';
         }
 
         return \App\Helpers\OgImageHelper::getOptimizedOgUrl($rawImage);

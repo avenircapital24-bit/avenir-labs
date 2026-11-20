@@ -12,7 +12,7 @@ class News extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'published_at' => 'date',
+        'published_at' => 'datetime',
         'is_paid' => 'boolean',
     ];
 
@@ -24,5 +24,30 @@ class News extends Model
     public function tickers()
     {
         return $this->belongsToMany(Ticker::class, 'news_ticker');
+    }
+
+    public function comments()
+    {
+        return $this->morphMany(AppComment::class, 'commentable');
+    }
+
+    public function likes()
+    {
+        return $this->morphMany(AppLike::class, 'likeable');
+    }
+
+    public function shares()
+    {
+        return $this->morphMany(AppShare::class, 'shareable');
+    }
+
+    public function views()
+    {
+        return $this->hasMany(NewsViewLog::class);
+    }
+
+    public function bookmarks()
+    {
+        return $this->hasMany(NewsBookmark::class);
     }
 }

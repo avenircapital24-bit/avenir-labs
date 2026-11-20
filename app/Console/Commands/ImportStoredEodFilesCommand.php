@@ -72,8 +72,17 @@ class ImportStoredEodFilesCommand extends Command
                 $flowUpserts  = [];
                 $detectedDate = null;
 
+                // Coba ambil tanggal dari eod_uploads database jika file tersimpan dengan nama acak
+                $dbUpload = DB::table('eod_uploads')
+                    ->where('filepath', 'like', "%{$filename}%")
+                    ->orWhere('filename', $filename)
+                    ->first();
+                if ($dbUpload && $dbUpload->trading_date) {
+                    $detectedDate = $dbUpload->trading_date;
+                }
+
                 // Coba ekstrak tanggal YYYYMMDD dari nama file jika ada
-                if (preg_match('/\d{8}/', $filename, $m)) {
+                if (!$detectedDate && preg_match('/\d{8}/', $filename, $m)) {
                     $dStr = $m[0];
                     $y = (int)substr($dStr, 0, 4);
                     if ($y >= 2020 && $y <= 2030) {

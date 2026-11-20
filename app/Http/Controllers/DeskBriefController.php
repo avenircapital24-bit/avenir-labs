@@ -31,17 +31,23 @@ class DeskBriefController extends Controller
                             ->first();
                             
         $dataUrl = null;
-        if ($latestSnapshot && $latestSnapshot->file_path) {
-            $dataUrl = \Illuminate\Support\Facades\Storage::url($latestSnapshot->file_path);
+        $historyUrl = null;
+        if ($latestSnapshot && $latestSnapshot->file_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($latestSnapshot->file_path)) {
+            $ver = @filemtime(\Illuminate\Support\Facades\Storage::disk('public')->path($latestSnapshot->file_path)) ?: time();
+            $dataUrl = '/storage/' . $latestSnapshot->file_path . '?v=' . $ver;
+            $historyUrl = str_replace('ownership_data_', 'ownership_history_', '/storage/' . $latestSnapshot->file_path) . '?v=' . $ver;
         }
 
         // Automatic Fallback: Find latest JSON file in storage/app/public/ownership_data
         if (!$dataUrl) {
             $files = \Illuminate\Support\Facades\Storage::disk('public')->files('ownership_data');
-            $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak')));
-            rsort($jsonFiles);
+            $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak') && !str_contains($f, 'ownership_history_')));
+            natsort($jsonFiles);
+            $jsonFiles = array_reverse(array_values($jsonFiles));
             if (!empty($jsonFiles)) {
-                $dataUrl = \Illuminate\Support\Facades\Storage::url($jsonFiles[0]);
+                $ver = @filemtime(\Illuminate\Support\Facades\Storage::disk('public')->path($jsonFiles[0])) ?: time();
+                $dataUrl = '/storage/' . $jsonFiles[0] . '?v=' . $ver;
+                $historyUrl = str_replace('ownership_data_', 'ownership_history_', '/storage/' . $jsonFiles[0]) . '?v=' . $ver;
             }
         }
 
@@ -49,7 +55,8 @@ class DeskBriefController extends Controller
 
         return Inertia::render('V2/OwnershipIntelligence', [
             'dataUrl' => $dataUrl,
-            'manualInputs' => $manualInputs,
+            'historyUrl' => $historyUrl,
+            'manualInputs' => $manualInputs
         ]);
     }
 
@@ -58,9 +65,12 @@ class DeskBriefController extends Controller
         return Inertia::render('OwnershipIntelligence/IndexMockup');
     }
 
-    public function terminal()
+    public function terminal(\Illuminate\Http\Request $request)
     {
-        return Inertia::render('V2/Terminal');
+        $symbol = strtoupper(trim($request->query('symbol', $request->query('s', $request->query('search', $request->query('ticker', $request->query('code', $request->query('q', ''))))))));
+        return Inertia::render('V2/Terminal', [
+            'symbol' => $symbol
+        ]);
     }
 
     public function realtimeChart(string $symbol, \Illuminate\Http\Request $request, \App\Services\MarketDataService $marketService)
@@ -75,7 +85,7 @@ class DeskBriefController extends Controller
         // 1. Check stock_prices table first
         $dbPrices = DB::table('stock_prices')
             ->where('kode', $symbol)
-            ->orderBy('tanggal', 'asc')
+            ->orderBy('date', 'asc')
             ->get();
 
         if ($dbPrices->count() >= 5) {
@@ -87,7 +97,7 @@ class DeskBriefController extends Controller
             $vol = [];
 
             foreach ($dbPrices as $p) {
-                $dates[] = $p->tanggal;
+                $dates[] = $p->date;
                 $open[] = (float)$p->open;
                 $high[] = (float)$p->high;
                 $low[] = (float)$p->low;
@@ -165,11 +175,37 @@ class DeskBriefController extends Controller
         ], 404);
     }
 
+    public function emitenDynamicFinancials(string $symbol, \App\Services\DynamicFinancialStatementService $service)
+    {
+        $statement = (string)request()->query('statement', 'income');
+        $mode = (string)request()->query('mode', 'Quarterly');
+        $unit = (string)request()->query('unit', 'billion');
+        $basis = (string)request()->query('basis', 'standalone');
+
+        return response()->json($service->getStatementPayload($symbol, $statement, $mode, $unit, $basis));
+    }
+
     public function emitenFinancials(string $symbol)
     {
         $symbol = strtoupper(trim($symbol));
+        $requestedCurrency = strtoupper(trim((string)request()->query('currency', '')));
 
-        return Cache::remember("emiten_financials_{$symbol}", 3600, function () use ($symbol) {
+        // Tentukan mata uang pelaporan asli emiten (USD vs IDR)
+        $hasUsdRecord = DB::table('emiten_financials')
+            ->where('kode', $symbol)
+            ->where(function ($q) {
+                $q->where('currency', 'USD')
+                  ->orWhere('currency', 'LIKE', '%USD%')
+                  ->orWhere('currency', 'LIKE', '%dollar%');
+            })
+            ->exists();
+
+        $primaryReportingCurrency = ($hasUsdRecord || $symbol === 'AADI') ? 'USD' : 'IDR';
+        $targetCurrency = in_array($requestedCurrency, ['USD', 'IDR']) ? $requestedCurrency : $primaryReportingCurrency;
+
+        $cacheKey = "emiten_financials_{$symbol}_{$targetCurrency}";
+
+        $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol, $primaryReportingCurrency, $targetCurrency) {
             $annualRaw = DB::table('emiten_financials')
                 ->where('kode', $symbol)
                 ->where('period_type', 'Annual')
@@ -187,62 +223,196 @@ class DeskBriefController extends Controller
                 ->where('code', $symbol)
                 ->first();
 
-            $getUsdRate = function ($year) {
-                $y = (int)$year;
-                if ($y >= 2025) return 16000.0;
-                if ($y === 2024) return 15800.0;
-                if ($y === 2023) return 15400.0;
-                if ($y === 2022) return 15000.0;
-                if ($y === 2021) return 14300.0;
-                return 16000.0;
-            };
+            $isOriginallyUsd = ($primaryReportingCurrency === 'USD');
 
-            $convertRecord = function ($r) use ($getUsdRate) {
-                $curr = strtolower((string)($r->currency ?? 'IDR'));
-                $isUsd = str_contains($curr, 'usd') || str_contains($curr, 'dollar');
-                $rate = $getUsdRate($r->year ?? 2026);
-                $fields = [
-                    'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
-                    'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents',
-                    'receivables', 'inventory', 'current_assets', 'non_current_assets',
-                    'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
-                    'interest_bearing_debt', 'total_equity', 'operating_cash_flow',
-                    'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow'
-                ];
+            $balanceSheetFields = [
+                'total_assets', 'cash_and_equivalents', 'receivables', 'inventory',
+                'current_assets', 'non_current_assets', 'total_liabilities',
+                'short_term_liabilities', 'long_term_liabilities', 'interest_bearing_debt',
+                'total_equity'
+            ];
+
+            $incomeStatementFields = [
+                'revenue', 'interest_income', 'sharia_income', 'gross_profit', 'operating_profit',
+                'ebitda', 'profit_before_tax', 'net_profit', 'net_profit_parent',
+                'selling_expenses', 'general_admin_expenses', 'interest_expense', 'sharia_expense',
+                'depreciation', 'other_operating_income', 'other_operating_expenses',
+                'finance_income', 'finance_cost'
+            ];
+
+            $cashFlowFields = [
+                'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow',
+                'capex', 'free_cash_flow'
+            ];
+
+            $convertRecord = function ($r) use ($stock, $isOriginallyUsd, $targetCurrency, $balanceSheetFields, $incomeStatementFields, $cashFlowFields) {
+                $curr = strtoupper((string)($r->currency ?? 'IDR'));
+                $isRecordStoredUsd = str_contains($curr, 'USD') || str_contains($curr, 'DOLLAR');
+
+                $year = (int)($r->year ?? 2026);
+                $quarter = $r->quarter ?? 'Q4';
+                $period = $r->period ?? '';
+
+                // Ambil kurs kuartal: Closing rate untuk Neraca, Average rate untuk Laba Rugi & Arus Kas (PSAK 10 / IAS 21)
+                $rates = \App\Services\CurrencyExchangeService::getQuarterRates($year, $quarter, $period);
+                $closingRate = $rates['closing'] ?: 16000.0;
+                $avgRate = $rates['avg'] ?: $closingRate;
 
                 $copy = clone $r;
-                $copy->original_currency = $r->currency;
-                $copy->currency = 'IDR';
+                $copy->original_currency = $isOriginallyUsd ? 'USD' : ($isRecordStoredUsd ? 'USD' : 'IDR');
+                $copy->currency = $targetCurrency;
 
-                foreach ($fields as $f) {
+                // Pre-populate operating_profit if missing but gross_profit and opex exist
+                if (!isset($copy->operating_profit) || $copy->operating_profit === null) {
+                    if (isset($copy->gross_profit) && $copy->gross_profit !== null && (isset($copy->selling_expenses) || isset($copy->general_admin_expenses))) {
+                        $sExp = isset($copy->selling_expenses) ? abs((float)$copy->selling_expenses) : 0;
+                        $gaExp = isset($copy->general_admin_expenses) ? abs((float)$copy->general_admin_expenses) : 0;
+                        $copy->operating_profit = (float)$copy->gross_profit - $sExp - $gaExp;
+                    }
+                }
+
+                // Ensure EBITDA is populated if missing/null by falling back to Op Profit + Depreciation
+                $ebitdaValStored = isset($copy->ebitda) ? (float)$copy->ebitda : null;
+                $opVal = isset($copy->operating_profit) ? (float)$copy->operating_profit : null;
+                $ebtValRaw = isset($copy->profit_before_tax) ? (float)$copy->profit_before_tax : null;
+                $niVal = isset($copy->net_profit) ? (float)$copy->net_profit : null;
+                $ebtVal = $ebtValRaw !== null ? $ebtValRaw : ($opVal !== null ? $opVal : $niVal);
+                $interestExpense = isset($copy->interest_expense) ? abs((float)$copy->interest_expense) : 0;
+                $depreciationVal = isset($copy->depreciation) ? abs((float)$copy->depreciation) : 0;
+
+                $baseForEbitda = ($opVal !== null && $opVal != 0)
+                    ? $opVal
+                    : (($ebtVal !== null && $ebtVal != 0) ? ($ebtVal + $interestExpense) : ($niVal ?? 0));
+                
+                if ($ebitdaValStored !== null && $ebitdaValStored != 0) {
+                    $copy->ebitda = $ebitdaValStored;
+                } else if ($opVal !== null || $ebtVal !== null) {
+                    $copy->ebitda = round($baseForEbitda + $depreciationVal, 2);
+                } else {
+                    $copy->ebitda = $niVal ?? 0;
+                }
+
+                // Pre-map finance_income/finance_cost to interest_income/interest_expense before scaling
+                if (!isset($copy->interest_income) || $copy->interest_income === null) {
+                    if (isset($copy->finance_income) && $copy->finance_income !== null) {
+                        $copy->interest_income = $copy->finance_income;
+                    }
+                }
+                if (!isset($copy->interest_expense) || $copy->interest_expense === null) {
+                    if (isset($copy->finance_cost) && $copy->finance_cost !== null) {
+                        $copy->interest_expense = $copy->finance_cost;
+                    }
+                }
+
+                $allNumericFields = array_merge($balanceSheetFields, $incomeStatementFields, $cashFlowFields);
+
+                foreach ($allNumericFields as $f) {
                     if (isset($copy->$f) && $copy->$f !== null) {
                         $val = (float)$copy->$f;
-                        if ($isUsd) {
-                            $usdFull = $val;
-                            if (abs($val) < 1e5 && abs($val) > 50) {
-                                $usdFull = $val * 1e6;
-                            } elseif (abs($val) < 1e8 && abs($val) >= 1e5) {
-                                $usdFull = $val * 1e3;
-                            }
-                            $copy->$f = round(($usdFull * $rate) / 1e9, 2);
-                        } else {
-                            $abs = abs($val);
-                            if ($abs >= 1e8) {
-                                $copy->$f = round($val / 1e9, 2);
-                            } elseif ($abs >= 1e5) {
+                        $isBs = in_array($f, $balanceSheetFields);
+                        $rateToUse = $isBs ? $closingRate : $avgRate;
+
+                        if ($isRecordStoredUsd) {
+                            // Record tersimpan dalam mata uang USD mentah
+                            if ($targetCurrency === 'USD') {
+                                // Tampilkan dalam Juta USD (skala 1e6)
                                 $copy->$f = round($val / 1e6, 2);
                             } else {
-                                $copy->$f = round($val, 2);
+                                // Konversi ke IDR: kalikan kurs penutupan (Neraca) atau rata-rata (Laba Rugi/Arus Kas) dalam Miliar IDR (1e9)
+                                $copy->$f = round(($val * $rateToUse) / 1e9, 2);
+                            }
+                        } elseif ($isOriginallyUsd) {
+                            // Emiten aslinya USD tetapi data di DB tersimpan dalam IDR (bisa sudah satuan Miliar/billion atau Full IDR)
+                            $isAlreadyBillion = strtolower((string)($r->unit ?? '')) === 'billion' || ($r->data_source ?? '') === 'yfinance_tv';
+                            $valFull = $isAlreadyBillion ? ($val * 1e9) : $val;
+                            $rateForUsd = $isAlreadyBillion ? $rateToUse : 16000.0;
+                            if ($targetCurrency === 'USD') {
+                                // Kembalikan ke angka murni USD dalam Juta USD
+                                $copy->$f = round(($valFull / $rateForUsd) / 1e6, 2);
+                            } else {
+                                // Tampilkan dalam Miliar IDR
+                                $copy->$f = round($valFull / 1e9, 2);
+                            }
+                        } else {
+                            // Emiten normal IDR (misal BBCA, TLKM)
+                            $isAlreadyBillion = strtolower((string)($r->unit ?? '')) === 'billion' || ($r->data_source ?? '') === 'yfinance_tv';
+                            if ($targetCurrency === 'USD') {
+                                // Konversi dari IDR ke Juta USD
+                                $valFull = $isAlreadyBillion ? ($val * 1e9) : ((abs($val) < 1e8 && abs($val) > 1e4) ? ($val * 1e6) : $val);
+                                $copy->$f = round(($valFull / $rateToUse) / 1e6, 2);
+                            } else {
+                                // Tampilkan dalam Miliar IDR
+                                if ($isAlreadyBillion) {
+                                    $copy->$f = round($val, 2);
+                                } else {
+                                    $abs = abs($val);
+                                    if ($abs >= 1e10) {
+                                        $copy->$f = round($val / 1e9, 2);
+                                    } elseif ($abs >= 1e4) {
+                                        $copy->$f = round($val / 1e3, 2);
+                                    } else {
+                                        $copy->$f = round($val, 2);
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
-                if (isset($copy->eps) && $copy->eps !== null) {
-                    $copy->eps = round((float)$copy->eps * ($isUsd ? $rate : 1.0), 2);
+                // EPS & BVPS Scaling
+                if ($targetCurrency === 'USD') {
+                    $copy->unit = 'Juta USD';
+                    if (isset($copy->eps) && $copy->eps !== null) {
+                        $epsVal = (float)$copy->eps;
+                        // Jika tersimpan dalam IDR, bagi kurs rata-rata
+                        if (!$isRecordStoredUsd) {
+                            $divRate = $isOriginallyUsd ? 16000.0 : $avgRate;
+                            $copy->eps = round($epsVal / $divRate, 4);
+                        } else {
+                            $copy->eps = round($epsVal, 4);
+                        }
+                    }
+                    if (isset($copy->bvps) && $copy->bvps !== null) {
+                        $bvpsVal = (float)$copy->bvps;
+                        // Jika tersimpan dalam IDR, bagi kurs penutupan
+                        if (!$isRecordStoredUsd) {
+                            $divRate = $isOriginallyUsd ? 16000.0 : $closingRate;
+                            $copy->bvps = round($bvpsVal / $divRate, 4);
+                        } else {
+                            $copy->bvps = round($bvpsVal, 4);
+                        }
+                    }
+                } else {
+                    $copy->unit = 'Miliar IDR';
+                    if (isset($copy->eps) && $copy->eps !== null) {
+                        $epsVal = (float)$copy->eps;
+                        // Jika tersimpan dalam USD, kalikan kurs rata-rata
+                        if ($isRecordStoredUsd) {
+                            $copy->eps = round($epsVal * $avgRate, 2);
+                        } else {
+                            $copy->eps = round($epsVal, 2);
+                        }
+                    }
+                    if (isset($copy->bvps) && $copy->bvps !== null) {
+                        $bvpsVal = (float)$copy->bvps;
+                        // Jika tersimpan dalam USD, kalikan kurs penutupan
+                        if ($isRecordStoredUsd) {
+                            $copy->bvps = round($bvpsVal * $closingRate, 2);
+                        } else {
+                            $copy->bvps = round($bvpsVal, 2);
+                        }
+                    }
                 }
-                if (isset($copy->bvps) && $copy->bvps !== null) {
-                    $copy->bvps = round((float)$copy->bvps * ($isUsd ? $rate : 1.0), 2);
+
+                // Banking & breakdown adjustments
+                $isBank = false;
+                if (isset($stock)) {
+                    $sec = strtolower((string)($stock->sector ?? ''));
+                    $sub = strtolower((string)($stock->sub_industry ?? ''));
+                    $isBank = str_contains($sec, 'bank') || str_contains($sub, 'bank') || str_contains($sec, 'financ');
+                }
+                if ($isBank && (!isset($copy->interest_income) || $copy->interest_income === null)) {
+                    $copy->interest_income = $copy->revenue;
                 }
 
                 return $copy;
@@ -250,6 +420,29 @@ class DeskBriefController extends Controller
 
             $annual = $annualRaw->map($convertRecord);
             $quarterlyConverted = $quarterlyRaw->map($convertRecord);
+
+            // Resilient fallback: If $annual is missing entries for certain years, synthesize from Q4 (cumulative 12M) records
+            $existingAnnualYears = $annual->pluck('year')->map(fn($y) => (int)$y)->toArray();
+            $q4Records = $quarterlyRaw->filter(function ($r) {
+                $qStr = strtoupper(trim((string)($r->quarter ?? $r->period ?? '')));
+                return str_contains($qStr, 'Q4') || str_contains($qStr, '-12-') || str_contains($qStr, 'FY');
+            });
+
+            $synthesizedAnnual = collect();
+            foreach ($q4Records as $q4) {
+                $y = (int)$q4->year;
+                if (!in_array($y, $existingAnnualYears)) {
+                    $cloned = clone $q4;
+                    $cloned->period_type = 'Annual';
+                    $cloned->quarter = 'FY';
+                    $synthesizedAnnual->push($cloned);
+                    $existingAnnualYears[] = $y;
+                }
+            }
+
+            if ($synthesizedAnnual->count() > 0) {
+                $annual = $annual->concat($synthesizedAnnual->map($convertRecord))->sortByDesc('year')->values();
+            }
 
             $getQuarterNum = function ($rec) {
                 $qStr = strtoupper(trim((string)($rec->quarter ?? $rec->period ?? '')));
@@ -272,67 +465,167 @@ class DeskBriefController extends Controller
             }
 
             $flowFields = [
-                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
-                'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
+                'revenue', 'interest_income', 'sharia_income', 'gross_profit', 'interest_expense', 'sharia_expense',
+                'selling_expenses', 'general_admin_expenses', 'operating_profit', 'ebitda', 'profit_before_tax',
+                'net_profit', 'net_profit_parent', 'depreciation', 'other_operating_income', 'other_operating_expenses',
+                'finance_income', 'finance_cost', 'operating_cash_flow', 'investing_cash_flow',
                 'financing_cash_flow', 'capex', 'free_cash_flow'
             ];
 
+            // Jika emiten aslinya dilaporkan dalam USD (misal AADI), hitung kuartal diskrit (standalone)
+            // dalam mata uang USD mentah terlebih dahulu, kemudian konversikan ke IDR dengan kurs rata-rata (rate_avg) kuartal masing-masing.
+            // Hal ini mencegah kesalahan distorsi akumulatif (misal 9M dikonversi dengan kurs Q3 lalu dikurangi 6M kurs lama).
             $standaloneApiMap = [];
-            foreach ($qMapByYear as $year => $qDict) {
-                $annRec = $annMapByYear[$year] ?? null;
 
-                foreach ($flowFields as $fld) {
-                    $v1Raw = isset($qDict[1]->$fld) && $qDict[1]->$fld !== null ? (float)$qDict[1]->$fld : null;
-                    $v2Raw = isset($qDict[2]->$fld) && $qDict[2]->$fld !== null ? (float)$qDict[2]->$fld : null;
-                    $v3Raw = isset($qDict[3]->$fld) && $qDict[3]->$fld !== null ? (float)$qDict[3]->$fld : null;
-                    $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
-                    $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
+            if ($isOriginallyUsd) {
+                // Ekstraksi nilai pure USD mentah (dalam Juta USD)
+                $usdRawByYear = [];
+                foreach ($quarterlyRaw as $qRec) {
+                    $y = (int)$qRec->year;
+                    $qNum = $getQuarterNum($qRec);
+                    $isRecUsd = strtoupper((string)($qRec->currency ?? '')) === 'USD';
 
-                    $s1 = $v1Raw;
-                    if ($s1 !== null) {
-                        $standaloneApiMap[$year][1][$fld] = round($s1, 2);
+                    $derivedOp = $qRec->operating_profit;
+                    if ($derivedOp === null && isset($qRec->gross_profit) && (isset($qRec->selling_expenses) || isset($qRec->general_admin_expenses))) {
+                        $sExp = isset($qRec->selling_expenses) ? abs((float)$qRec->selling_expenses) : 0;
+                        $gaExp = isset($qRec->general_admin_expenses) ? abs((float)$qRec->general_admin_expenses) : 0;
+                        $derivedOp = (float)$qRec->gross_profit - $sExp - $gaExp;
                     }
 
-                    $s2 = null;
-                    if ($v2Raw !== null) {
-                        $s2 = ($s1 !== null) ? ($v2Raw - $s1) : $v2Raw;
-                        $standaloneApiMap[$year][2][$fld] = round($s2, 2);
+                    foreach ($flowFields as $fld) {
+                        $rawVal = ($fld === 'operating_profit' && $qRec->operating_profit === null) ? $derivedOp : ($qRec->$fld ?? null);
+                        if ($rawVal !== null) {
+                            $val = (float)$rawVal;
+                            $valUsd = $isRecUsd ? ($val / 1e6) : ($val / 16000.0 / 1e6);
+                            $usdRawByYear[$y][$qNum][$fld] = $valUsd;
+                        }
                     }
+                }
 
-                    $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
-                    $hasCum12 = ($s1 !== null || $s2 !== null);
+                // Hitung kuartal diskrit dalam USD
+                $discreteUsdMap = [];
+                foreach ($usdRawByYear as $year => $qDict) {
+                    foreach ($flowFields as $fld) {
+                        $v1 = $qDict[1][$fld] ?? null;
+                        $v2 = $qDict[2][$fld] ?? null;
+                        $v3 = $qDict[3][$fld] ?? null;
+                        $v4 = $qDict[4][$fld] ?? null;
 
-                    $s3 = null;
-                    if ($v3Raw !== null) {
-                        if ($hasCum12) {
-                            if ($v3Raw > $cum12 && $cum12 > 0) {
-                                $s3 = $v3Raw - $cum12;
+                        $s1 = $v1;
+                        $discreteUsdMap[$year][1][$fld] = $s1;
+
+                        $s2 = null;
+                        if ($v2 !== null) {
+                            $s2 = ($s1 !== null) ? ($v2 - $s1) : $v2;
+                            $discreteUsdMap[$year][2][$fld] = $s2;
+                        }
+
+                        $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
+                        $hasCum12 = ($s1 !== null || $s2 !== null);
+
+                        $s3 = null;
+                        if ($v3 !== null) {
+                            if ($hasCum12 && $v3 > $cum12 && $cum12 > 0) {
+                                $s3 = $v3 - $cum12;
+                            } else {
+                                $s3 = $v3;
+                            }
+                            $discreteUsdMap[$year][3][$fld] = $s3;
+                        }
+
+                        $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
+                        $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
+
+                        $s4 = null;
+                        if ($v4 !== null) {
+                            $s4 = $hasCum123 ? ($v4 - $cum123) : $v4;
+                            $discreteUsdMap[$year][4][$fld] = $s4;
+                        }
+                    }
+                }
+
+                // Petakan ke standaloneApiMap sesuai targetCurrency
+                foreach ($discreteUsdMap as $year => $qDict) {
+                    foreach ($qDict as $qNum => $fieldVals) {
+                        $rates = \App\Services\CurrencyExchangeService::getQuarterRates($year, $qNum);
+                        $rateAvg = $rates['avg'] ?: 16000.0;
+
+                        foreach ($fieldVals as $fld => $valUsd) {
+                            if ($valUsd === null) continue;
+                            if ($targetCurrency === 'USD') {
+                                $standaloneApiMap[$year][$qNum][$fld] = round($valUsd, 2);
+                            } else {
+                                // Konversi ke Miliar IDR menggunakan kurs rata-rata kuartal tersebut (PSAK 10 / IAS 21)
+                                $standaloneApiMap[$year][$qNum][$fld] = round(($valUsd * $rateAvg) / 1000.0, 2);
+                            }
+                        }
+                    }
+                }
+            } else {
+                foreach ($qMapByYear as $year => $qDict) {
+                    $annRec = $annMapByYear[$year] ?? null;
+
+                    foreach ($flowFields as $fld) {
+                        $v1Raw = isset($qDict[1]->$fld) && $qDict[1]->$fld !== null ? (float)$qDict[1]->$fld : null;
+                        $v2Raw = isset($qDict[2]->$fld) && $qDict[2]->$fld !== null ? (float)$qDict[2]->$fld : null;
+                        $v3Raw = isset($qDict[3]->$fld) && $qDict[3]->$fld !== null ? (float)$qDict[3]->$fld : null;
+                        $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
+                        $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
+
+                        $s1 = $v1Raw;
+                        if ($s1 !== null) {
+                            $standaloneApiMap[$year][1][$fld] = round($s1, 2);
+                        }
+
+                        $isQ2Standalone = isset($qDict[2]) && ($qDict[2]->data_source ?? '') === 'yfinance_tv';
+                        $s2 = null;
+                        if ($v2Raw !== null) {
+                            $s2 = $isQ2Standalone ? $v2Raw : (($s1 !== null) ? ($v2Raw - $s1) : $v2Raw);
+                            $standaloneApiMap[$year][2][$fld] = round($s2, 2);
+                        }
+
+                        $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
+                        $hasCum12 = ($s1 !== null || $s2 !== null);
+
+                        $isQ3Standalone = isset($qDict[3]) && ($qDict[3]->data_source ?? '') === 'yfinance_tv';
+                        $s3 = null;
+                        if ($v3Raw !== null) {
+                            if ($isQ3Standalone) {
+                                $s3 = $v3Raw;
+                            } elseif ($hasCum12) {
+                                if ($v3Raw > $cum12 && $cum12 > 0) {
+                                    $s3 = $v3Raw - $cum12;
+                                } else {
+                                    $s3 = $v3Raw;
+                                }
                             } else {
                                 $s3 = $v3Raw;
                             }
-                        } else {
-                            $s3 = $v3Raw;
+                            $standaloneApiMap[$year][3][$fld] = round($s3, 2);
                         }
-                        $standaloneApiMap[$year][3][$fld] = round($s3, 2);
-                    }
 
-                    $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
-                    $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
+                        $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
+                        $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
 
-                    $fullYearTotal = $v4Raw ?? $annVal;
-                    $s4 = null;
-                    if ($fullYearTotal !== null) {
-                        if ($hasCum123) {
-                            $s4 = $fullYearTotal - $cum123;
-                        } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {
-                            $s4 = $fullYearTotal - $v3Raw;
-                        } else {
-                            $s4 = $fullYearTotal;
+                        $isQ4Standalone = isset($qDict[4]) && ($qDict[4]->data_source ?? '') === 'yfinance_tv';
+                        $fullYearTotal = $v4Raw ?? $annVal;
+                        $s4 = null;
+                        if ($isQ4Standalone && $v4Raw !== null) {
+                            $s4 = $v4Raw;
+                            $standaloneApiMap[$year][4][$fld] = round($s4, 2);
+                        } elseif ($fullYearTotal !== null) {
+                            if ($hasCum123) {
+                                $s4 = $fullYearTotal - $cum123;
+                            } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {
+                                $s4 = $fullYearTotal - $v3Raw;
+                            } else {
+                                $s4 = $fullYearTotal;
+                            }
+                            $standaloneApiMap[$year][4][$fld] = round($s4, 2);
+                        } elseif ($v4Raw !== null) {
+                            $s4 = $v4Raw;
+                            $standaloneApiMap[$year][4][$fld] = round($s4, 2);
                         }
-                        $standaloneApiMap[$year][4][$fld] = round($s4, 2);
-                    } elseif ($v4Raw !== null) {
-                        $s4 = $v4Raw;
-                        $standaloneApiMap[$year][4][$fld] = round($s4, 2);
                     }
                 }
             }
@@ -360,7 +653,8 @@ class DeskBriefController extends Controller
 
                 if ($annRec) {
                     $fieldsToRec = [
-                        'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                        'revenue', 'interest_income', 'sharia_income', 'gross_profit', 'interest_expense', 'sharia_expense',
+                        'selling_expenses', 'general_admin_expenses', 'operating_profit', 'ebitda', 'profit_before_tax',
                         'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
                         'financing_cash_flow', 'capex', 'free_cash_flow'
                     ];
@@ -413,22 +707,55 @@ class DeskBriefController extends Controller
                 }
             }
 
+            $finalQuarterly = ($reconciledQuarterly->count() > 0 ? $reconciledQuarterly : $quarterly)
+                ->sort(function ($a, $b) use ($getQuarterNum) {
+                    $yA = (int)($a->year ?? 0);
+                    $yB = (int)($b->year ?? 0);
+                    if ($yA !== $yB) {
+                        return $yB <=> $yA; // Tahun terbaru lebih dulu
+                    }
+                    return $getQuarterNum($b) <=> $getQuarterNum($a); // Kuartal terbaru lebih dulu (Q4 -> Q1)
+                })
+                ->values()
+                ->all();
+
+            $finalAnnual = ($annual instanceof \Illuminate\Support\Collection ? $annual : collect($annual))
+                ->sortByDesc('year')
+                ->values()
+                ->all();
+
             return [
                 'symbol' => $symbol,
                 'name' => $stock->name ?? $symbol,
                 'sector' => $stock->sector ?? 'N/A',
                 'sub_industry' => $stock->sub_industry ?? 'N/A',
-                'annual' => $annual,
-                'quarterly' => $reconciledQuarterly->count() > 0 ? $reconciledQuarterly : $quarterly,
+                'reporting_currency' => $primaryReportingCurrency,
+                'currency' => $targetCurrency,
+                'unit' => $targetCurrency === 'USD' ? 'Juta USD' : 'Miliar IDR',
+                'annual' => $finalAnnual,
+                'quarterly' => $finalQuarterly,
             ];
         });
+
+        // Defensive check: Jika cache sebelumnya ter-serialize sebagai __PHP_Incomplete_Class_Name atau bukan array, bersihkan cache
+        if (
+            isset($cachedData['quarterly']) && (
+                $cachedData['quarterly'] instanceof \__PHP_Incomplete_Class_Name ||
+                !is_array($cachedData['quarterly'])
+            )
+        ) {
+            Cache::forget($cacheKey);
+            return $this->emitenFinancials($symbol);
+        }
+
+        return $cachedData;
     }
 
     public function emitenProfileOwnership(string $symbol)
     {
         $symbol = strtoupper(trim($symbol));
 
-        return Cache::remember("emiten_profile_ownership_{$symbol}", 3600, function () use ($symbol) {
+        $cachedData = Cache::remember("emiten_profile_ownership_{$symbol}", 3600, function () use ($symbol) {
             $stock = DB::table('master_stocks')->where('code', $symbol)->first();
 
             $manual = DB::table('ownership_manual_inputs')->where('ticker', $symbol)->first();
@@ -552,11 +879,13 @@ class DeskBriefController extends Controller
                     });
             }
 
+            $peersArr = $peers instanceof \Illuminate\Support\Collection ? $peers->values()->all() : (array)$peers;
+
             return [
                 'symbol' => $symbol,
                 'stock' => $stock,
                 'manualInput' => $manualData,
-                'peers' => $peers,
+                'peers' => $peersArr,
                 'ownership' => [
                     'asof' => $asof,
                     'holders' => $holders,
@@ -565,6 +894,18 @@ class DeskBriefController extends Controller
                 ],
             ];
         });
+
+        if (
+            isset($cachedData['peers']) && (
+                $cachedData['peers'] instanceof \__PHP_Incomplete_Class_Name ||
+                !is_array($cachedData['peers'])
+            )
+        ) {
+            Cache::forget("emiten_profile_ownership_{$symbol}");
+            return $this->emitenProfileOwnership($symbol);
+        }
+
+        return $cachedData;
     }
 
     public function index(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
@@ -611,60 +952,142 @@ class DeskBriefController extends Controller
         $advSnap = MarketSnapshot::where('date', $date)->where('symbol_or_metric', 'ADVANCERS')->value('value');
         $decSnap = MarketSnapshot::where('date', $date)->where('symbol_or_metric', 'DECLINERS')->value('value');
 
+        $todayAdv = $advSnap !== null ? (int)$advSnap : 458;
+        $todayDec = $decSnap !== null ? (int)$decSnap : 220;
+        $breadthStats = $this->buildMarketBreadthData($date, $todayAdv, $todayDec);
+
         $internalsData = [
-            'advances' => $advSnap !== null ? (int)$advSnap : 113,
-            'declines' => $decSnap !== null ? (int)$decSnap : 618,
+            'advances' => $todayAdv,
+            'declines' => $todayDec,
             'above_200dma' => 58,
             'new_highs' => 24,
             'new_lows' => 10,
+            'mcclellan' => $breadthStats['mcclellan_latest'],
+            'ad_line_latest' => $breadthStats['ad_line_latest'],
+            'ad_line' => $breadthStats['ad_line'],
+            'dates' => $breadthStats['dates'],
+            'trough_date' => $breadthStats['trough_date'],
+            'trough_value' => $breadthStats['trough_value'],
         ];
 
         $periodConclusionEngine = app(\App\Services\MarketIntelligence\PeriodConclusionEngine::class);
         $periodConclusion = $periodConclusionEngine->generateConclusion($date);
 
-        $latestPriceDateForStocks = \App\Models\StockPrice::where('date', '<=', $date . ' 23:59:59')->max('date');
-        $pricesMap = collect();
-        if ($latestPriceDateForStocks) {
-            $pricesMap = \App\Models\StockPrice::where('date', $latestPriceDateForStocks)
-                ->get()
-                ->keyBy('kode');
-        }
+        $sectorStocksCacheKey = 'desk_brief_sector_stocks_v3_' . substr($date, 0, 10);
+        $sectorStocks = Cache::get($sectorStocksCacheKey);
+        if (empty($sectorStocks) || !is_array($sectorStocks)) {
+            $sectorStocks = (function () use ($date) {
+            $latestPriceDateForStocks = \App\Models\StockPrice::where('date', '<=', $date . ' 23:59:59')->max('date');
+            $pricesMap = collect();
+            $prevPricesMap = collect();
+            if ($latestPriceDateForStocks) {
+                $pricesMap = \App\Models\StockPrice::where('date', $latestPriceDateForStocks)
+                    ->get()
+                    ->keyBy('kode');
 
-        $sectorStocks = \App\Models\MasterStock::select('code', 'name', 'sector')
-            ->whereNotNull('sector')
-            ->whereNotIn('sector', ['General', 'general', ''])
-            ->get()
-            ->groupBy('sector')
-            ->map(function ($stocks) use ($pricesMap) {
-                return $stocks->map(function ($s, $idx) use ($pricesMap) {
-                    $sp = $pricesMap->get($s->code);
-                    $topBigCaps = [
-                        'BBCA' => 1000, 'BBRI' => 850, 'BMRI' => 750, 'BBNI' => 450, 'TLKM' => 600,
-                        'ASII' => 500, 'UNVR' => 350, 'ICBP' => 300, 'INDF' => 280, 'AMRT' => 270,
-                        'ADRO' => 320, 'PTBA' => 180, 'ITMG' => 160, 'PGAS' => 200, 'GOTO' => 400,
-                        'TPIA' => 550, 'BRPT' => 300, 'MDKA' => 250, 'ANTM' => 220, 'KLBF' => 240,
-                        'CPIN' => 260, 'JPFA' => 190, 'ACES' => 170, 'MAPI' => 180, 'BSDE' => 190,
-                        'CTRA' => 200, 'PWON' => 160, 'SMRA' => 140, 'MIKA' => 180, 'HEAL' => 150,
-                    ];
-                    $mcap = ($sp && $sp->value > 0) ? (float)$sp->value : ($topBigCaps[$s->code] ?? max(10, 100 - $idx * 3));
-                    if ($sp && $sp->last_price > 0 && $sp->close > 0) {
-                        $change = round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2);
-                    } elseif ($sp && $sp->open > 0 && $sp->close > 0) {
-                        $change = round((($sp->close - $sp->open) / $sp->open) * 100, 2);
-                    } elseif ($sp && isset($sp->change_pct)) {
-                        $change = round((float)$sp->change_pct, 2);
-                    } else {
-                        $change = 0.0;
-                    }
-                    return [
-                        'code' => $s->code,
-                        'name' => $s->name,
-                        'sector' => $s->sector,
-                        'change' => $change,
-                        'marketCap' => $mcap
-                    ];
-                })->sortByDesc('marketCap')->values();
-            });
+                $prevPriceDateForStocks = \App\Models\StockPrice::where('date', '<', $latestPriceDateForStocks)->max('date');
+                if ($prevPriceDateForStocks) {
+                    $prevPricesMap = \App\Models\StockPrice::where('date', $prevPriceDateForStocks)
+                        ->pluck('close', 'kode');
+                }
+            }
+
+            // Fetch latest known listed_shares from recent stock_prices (last 30 days) to avoid full-table scan
+            $recentCutoff = \Carbon\Carbon::parse($latestPriceDateForStocks ?: $date)->subDays(30)->format('Y-m-d');
+            $sharesMap = \Illuminate\Support\Facades\DB::table('stock_prices')
+                ->where('date', '>=', $recentCutoff)
+                ->where('listed_shares', '>', 0)
+                ->select('kode', 'listed_shares')
+                ->orderBy('date', 'desc')
+                ->get()
+                ->unique('kode')
+                ->pluck('listed_shares', 'kode');
+
+            $tickerSectorMap = \Illuminate\Support\Facades\DB::table('tickers')
+                ->whereNotNull('symbol')
+                ->whereNotNull('sector')
+                ->where('sector', '!=', '')
+                ->pluck('sector', 'symbol');
+
+            $normalizeSector = function (?string $raw): ?string {
+                if (!$raw) return null;
+                $s = trim($raw);
+                if ($s === '' || strcasecmp($s, 'General') === 0) return null;
+                $low = strtolower($s);
+                $map = [
+                    'financials' => 'Financials', 'finance' => 'Financials', 'banking' => 'Financials', 'keuangan' => 'Financials', 'idxfinance' => 'Financials',
+                    'energy' => 'Energy', 'energi' => 'Energy', 'mining' => 'Energy', 'idxenergy' => 'Energy',
+                    'basic materials' => 'Basic Materials', 'basic material' => 'Basic Materials', 'basic mat.' => 'Basic Materials', 'barang baku' => 'Basic Materials', 'idxbasic' => 'Basic Materials',
+                    'industrials' => 'Industrials', 'industrial' => 'Industrials', 'perindustrian' => 'Industrials', 'idxindust' => 'Industrials',
+                    'consumer non-cyclicals' => 'Consumer Non-Cyclicals', 'consumer non-cyclical' => 'Consumer Non-Cyclicals', 'cons. non-cycl.' => 'Consumer Non-Cyclicals', 'cons. staples' => 'Consumer Non-Cyclicals', 'consumer staples' => 'Consumer Non-Cyclicals', 'barang konsumen primer' => 'Consumer Non-Cyclicals', 'idxnoncyc' => 'Consumer Non-Cyclicals',
+                    'consumer cyclicals' => 'Consumer Cyclicals', 'consumer cyclical' => 'Consumer Cyclicals', 'cons. cycl.' => 'Consumer Cyclicals', 'cons. discretionary' => 'Consumer Cyclicals', 'retail' => 'Consumer Cyclicals', 'barang konsumen non-primer' => 'Consumer Cyclicals', 'idxcycli' => 'Consumer Cyclicals',
+                    'healthcare' => 'Healthcare', 'health' => 'Healthcare', 'kesehatan' => 'Healthcare', 'idxhealth' => 'Healthcare',
+                    'properties & real estate' => 'Properties & Real Estate', 'property' => 'Properties & Real Estate', 'properti & real estat' => 'Properties & Real Estate', 'idxprop' => 'Properties & Real Estate',
+                    'technology' => 'Technology', 'tech' => 'Technology', 'teknologi' => 'Technology', 'idxtechno' => 'Technology',
+                    'infrastructures' => 'Infrastructures', 'infrastructure' => 'Infrastructures', 'telecom' => 'Infrastructures', 'infrastruktur' => 'Infrastructures', 'idxinfra' => 'Infrastructures',
+                    'transportation & logistic' => 'Transportation & Logistic', 'transportation & logistics' => 'Transportation & Logistic', 'transportation' => 'Transportation & Logistic', 'transportasi & logistik' => 'Transportation & Logistic', 'idxtrans' => 'Transportation & Logistic',
+                ];
+                return $map[$low] ?? $s;
+            };
+
+            $topBigCaps = [
+                'BBCA' => 1260, 'BBRI' => 800, 'BMRI' => 650, 'BBNI' => 210, 'TLKM' => 300,
+                'ASII' => 200, 'UNVR' => 110, 'ICBP' => 130, 'INDF' => 60, 'AMRT' => 120,
+                'ADRO' => 100, 'PTBA' => 30, 'ITMG' => 30, 'PGAS' => 38, 'GOTO' => 75,
+                'TPIA' => 780, 'BRPT' => 100, 'MDKA' => 60, 'ANTM' => 35, 'KLBF' => 70,
+                'CPIN' => 80, 'JPFA' => 20, 'ACES' => 14, 'MAPI' => 25, 'BSDE' => 22,
+                'CTRA' => 24, 'PWON' => 20, 'SMRA' => 10, 'MIKA' => 40, 'HEAL' => 20,
+                'BREN' => 1100, 'BYAN' => 600, 'AMMN' => 650, 'CUAN' => 85, 'BUMI' => 52
+            ];
+
+            return \App\Models\MasterStock::select('code', 'name', 'sector')
+                ->get()
+                ->map(function ($s) use ($tickerSectorMap, $normalizeSector) {
+                    $norm = $normalizeSector($s->sector) ?? $normalizeSector($tickerSectorMap->get($s->code));
+                    $s->norm_sector = $norm;
+                    return $s;
+                })
+                ->filter(fn($s) => !empty($s->norm_sector))
+                ->groupBy('norm_sector')
+                ->map(function ($stocks) use ($pricesMap, $prevPricesMap, $sharesMap, $topBigCaps) {
+                    return $stocks->map(function ($s, $idx) use ($pricesMap, $prevPricesMap, $sharesMap, $topBigCaps) {
+                        $sp = $pricesMap->get($s->code);
+
+                        $close = ($sp && (float)$sp->close > 0) ? (float)$sp->close : (($sp && (float)$sp->last_price > 0) ? (float)$sp->last_price : 0);
+                        $shares = ($sp && (float)$sp->listed_shares > 0) ? (float)$sp->listed_shares : (float)($sharesMap->get($s->code) ?? 0);
+
+                        if ($close > 0 && $shares > 0) {
+                            $mcap = round(($close * $shares) / 1e12, 2);
+                        } else {
+                            $mcap = (float)($topBigCaps[$s->code] ?? max(1, 10 - $idx * 0.5));
+                        }
+
+                        $prevClose = (float)($prevPricesMap->get($s->code) ?? 0);
+                        if ($sp && (float)$sp->last_price > 0 && (float)$sp->close > 0 && (float)$sp->last_price !== (float)$sp->close) {
+                            $change = round((((float)$sp->close - (float)$sp->last_price) / (float)$sp->last_price) * 100, 2);
+                        } elseif ($sp && $prevClose > 0 && (float)$sp->close > 0) {
+                            $change = round((((float)$sp->close - $prevClose) / $prevClose) * 100, 2);
+                        } elseif ($sp && isset($sp->change_pct) && (float)$sp->change_pct != 0) {
+                            $change = round((float)$sp->change_pct, 2);
+                        } elseif ($sp && (float)$sp->open > 0 && (float)$sp->close > 0) {
+                            $change = round((((float)$sp->close - (float)$sp->open) / (float)$sp->open) * 100, 2);
+                        } else {
+                            $change = 0.0;
+                        }
+                        return [
+                            'code' => $s->code,
+                            'name' => $s->name,
+                            'sector' => $s->norm_sector,
+                            'change' => $change,
+                            'marketCap' => $mcap
+                        ];
+                    })->sortByDesc('marketCap')->values();
+                })->toArray();
+            })();
+            if (!empty($sectorStocks)) {
+                Cache::put($sectorStocksCacheKey, $sectorStocks, 300);
+            }
+        }
 
         // Auto-sync IHSG MarketSnapshot for $date if missing
         $ihsgToday = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')->whereDate('date', $date)->first();
@@ -757,11 +1180,11 @@ class DeskBriefController extends Controller
             }
 
             if (!$foundFallback) {
-                // Slow-path: Export CSV & run Python script ONCE
-                $pricesCsv = $bridge->exportPricesCsv($rrgDate, 25);
-                $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 25);
+                // Slow-path: Export CSV & run Python script ONCE (180 days history for 100-session rolling window)
+                $pricesCsv = $bridge->exportPricesCsv($rrgDate, 180);
+                $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 180);
                 $secCsv = $bridge->exportSectorMasterCsv($rrgDate);
-                $secPricesCsv = $bridge->exportSectorPricesCsv($rrgDate, 25);
+                $secPricesCsv = $bridge->exportSectorPricesCsv($rrgDate, 180);
 
                 $payload = $bridge->run('rrg_jdk.py', [
                     '--prices' => $pricesCsv,
@@ -1040,7 +1463,7 @@ class DeskBriefController extends Controller
                         $item->macro_stress = $item->macro_stress !== null ? (float)$item->macro_stress : round(min(100, max(0, 100 - $item->score * 0.7)), 1);
                         $item->flow_internal_stress = $item->flow_internal_stress !== null ? (float)$item->flow_internal_stress : round(min(100, max(0, 100 - $item->score * 0.85)), 1);
                         return $item;
-                    });
+                    })->toArray();
             }),
             'ihsgHistory' => \Illuminate\Support\Facades\Cache::remember("ihsg_history_{$date}_v4", 300, function () use ($date) {
                 return \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
@@ -1056,6 +1479,7 @@ class DeskBriefController extends Controller
             'apiStatus' => $this->getApiStatus(),
             'sectorBias' => $sectorBiasData,
             'riskAlerts' => RiskAlert::whereDate('date', $date)->get(),
+            'riskData' => $this->buildRiskMonitorData($date, $todayStance),
             'smartMoney' => SmartMoneyFlow::whereDate('date', $date)->first(),
             'internals' => $internalsData,
             'events' => $eventsList,
@@ -1095,7 +1519,7 @@ class DeskBriefController extends Controller
             $delta['flow_flipped'] = false;
         }
 
-        return Inertia::render('DeskBrief/WhatChanged', [
+        return Inertia::render('V2/WhatChanged', [
             'delta' => $delta,
             'todayStance' => $todayStance,
             'yesterdayStance' => $yesterdayStance,
@@ -1545,60 +1969,237 @@ class DeskBriefController extends Controller
 
     /**
      * Get economic events formatted with isPast evaluated dynamically relative to the brief date.
+     * Includes automated projection of recurring macro releases so calendar is never empty.
      */
     private function getEconomicEvents(string $date): array
     {
+        $currentCarbon = \Carbon\Carbon::parse($date);
         $dbEvents = EconomicEvent::orderBy('date', 'asc')->get();
 
-        if ($dbEvents->isEmpty()) {
-            $defaultEvents = [
-                ['date' => '2026-06-01', 'event' => 'Indonesia Nikkei Manufacturing PMI', 'impact' => 'Low', 'region' => 'ID'],
-                ['date' => '2026-06-02', 'event' => 'Indonesia Inflation May', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-06-05', 'event' => 'US Non-Farm Payrolls May', 'impact' => 'High', 'region' => 'US'],
-                ['date' => '2026-06-08', 'event' => 'Indonesia Consumer Confidence May', 'impact' => 'Medium', 'region' => 'ID'],
-                ['date' => '2026-06-10', 'event' => 'US CPI Inflation May', 'impact' => 'High', 'region' => 'US'],
-                ['date' => '2026-06-11', 'event' => 'US FOMC Rate Decision', 'impact' => 'High', 'region' => 'US'],
-                ['date' => '2026-06-15', 'event' => 'Indonesia Trade Balance May', 'impact' => 'Medium', 'region' => 'ID'],
-                ['date' => '2026-06-17', 'event' => 'BI Board of Governors Meeting', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-06-23', 'event' => 'Indonesia GDP 1Q26 (Final)', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-06-25', 'event' => 'US GDP Growth Q1 (Final)', 'impact' => 'Medium', 'region' => 'US'],
-                ['date' => '2026-06-27', 'event' => 'US Durable Goods Orders', 'impact' => 'Medium', 'region' => 'US'],
-                ['date' => '2026-07-01', 'event' => 'Indonesia Nikkei Manufacturing PMI Jun', 'impact' => 'Medium', 'region' => 'ID'],
-                ['date' => '2026-07-01', 'event' => 'China Caixin Manufacturing PMI', 'impact' => 'Medium', 'region' => 'CN'],
-                ['date' => '2026-07-03', 'event' => 'Indonesia FX Reserves Jun', 'impact' => 'Low', 'region' => 'ID'],
-                ['date' => '2026-07-08', 'event' => 'BI Board of Governors Meeting', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-07-10', 'event' => 'China CPI Inflation Jun', 'impact' => 'Medium', 'region' => 'CN'],
-                ['date' => '2026-07-15', 'event' => 'Indonesia Trade Balance Jun', 'impact' => 'Medium', 'region' => 'ID'],
-                ['date' => '2026-07-17', 'event' => 'US Retail Sales Jun', 'impact' => 'Medium', 'region' => 'US'],
-                ['date' => '2026-07-22', 'event' => 'BI Rate Decision & Press Conference', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-07-23', 'event' => 'US S&P Global Flash PMI Jul', 'impact' => 'Low', 'region' => 'US'],
-                ['date' => '2026-07-24', 'event' => 'Indonesia M2 Money Supply Jun', 'impact' => 'Medium', 'region' => 'ID'],
-                ['date' => '2026-07-29', 'event' => 'US FOMC Rate Decision', 'impact' => 'High', 'region' => 'US'],
-                ['date' => '2026-07-31', 'event' => 'China Official Manufacturing PMI Jul', 'impact' => 'Medium', 'region' => 'CN'],
-                ['date' => '2026-08-03', 'event' => 'Indonesia Inflation Jul', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-08-05', 'event' => 'Indonesia GDP Q2 2026', 'impact' => 'High', 'region' => 'ID'],
-                ['date' => '2026-08-07', 'event' => 'US Non-Farm Payrolls Jul', 'impact' => 'High', 'region' => 'US'],
-                ['date' => '2026-08-19', 'event' => 'BI Rate Decision Aug', 'impact' => 'High', 'region' => 'ID'],
-            ];
+        // Cek apakah ada cukup event mendatang (upcoming >= $date)
+        $upcomingCount = $dbEvents->filter(function ($e) use ($date) {
+            $eDate = $e->date ? (is_string($e->date) ? substr($e->date, 0, 10) : $e->date->toDateString()) : '';
+            return $eDate >= $date;
+        })->count();
 
-            return array_map(function ($ev) use ($date) {
-                $isPast = $ev['date'] < $date;
-                return array_merge($ev, [
-                    'isPast' => $isPast,
-                    'is_past' => $isPast,
-                ]);
-            }, $defaultEvents);
+        // Jika event mendatang di database kurang dari 6, lengkapi dengan proyeksi siklus event makro rutin
+        if ($upcomingCount < 6) {
+            $recurring = $this->generateRecurringEconomicEvents($currentCarbon, 3);
+            foreach ($recurring as $item) {
+                $exists = $dbEvents->contains(function ($e) use ($item) {
+                    $eDate = $e->date ? (is_string($e->date) ? substr($e->date, 0, 10) : $e->date->toDateString()) : '';
+                    return $eDate === $item['date'] && (
+                        stripos((string)$e->event, substr($item['event'], 0, 10)) !== false ||
+                        stripos($item['event'], substr((string)$e->event, 0, 10)) !== false
+                    );
+                });
+                if (!$exists) {
+                    $dbEvents->push((object)[
+                        'id' => null,
+                        'date' => $item['date'],
+                        'event' => $item['event'],
+                        'impact' => $item['impact'],
+                        'region' => $item['region'],
+                        'is_past' => $item['date'] < $date,
+                    ]);
+                }
+            }
+            $dbEvents = $dbEvents->sortBy('date')->values();
         }
 
         return $dbEvents->map(function ($event) use ($date) {
-            $eventDate = $event->date ? substr((string)$event->date, 0, 10) : '';
-            $isPast = $eventDate ? ($eventDate < $date) : (bool)$event->is_past;
+            $eventDate = $event->date ? (is_string($event->date) ? substr($event->date, 0, 10) : $event->date->toDateString()) : '';
+            $isPast = $eventDate ? ($eventDate < $date) : (bool)($event->is_past ?? false);
+            
+            // Format display date like "01 Sep" or "15 Nov"
+            $displayDate = $eventDate;
+            if ($eventDate) {
+                try {
+                    $displayDate = \Carbon\Carbon::parse($eventDate)->translatedFormat('d M');
+                } catch (\Exception $e) {}
+            }
+
             return [
-                'id' => $event->id,
-                'date' => $eventDate ?: $event->date,
+                'id' => $event->id ?? null,
+                'date' => $displayDate ?: ($event->date ?? ''),
+                'raw_date' => $eventDate,
                 'event' => $event->title ?? $event->event ?? 'Event',
+                'impact' => $event->impact ?? 'Medium',
+                'region' => $event->region ?? 'ID',
+                'isPast' => $isPast,
+                'is_past' => $isPast,
             ];
         })->toArray();
+    }
+
+    /**
+     * Proyeksikan jadwal rilis ekonomi rutin (BPS, BI, FOMC, US Labor) untuk mencegah kalender kosong.
+     */
+    private function generateRecurringEconomicEvents(\Carbon\Carbon $startCarbon, int $monthsAhead = 3): array
+    {
+        $events = [];
+        $indonesianMonths = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
+            7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'
+        ];
+
+        for ($i = 0; $i <= $monthsAhead; $i++) {
+            $target = $startCarbon->copy()->addMonths($i);
+            $y = $target->year;
+            $m = $target->month;
+
+            $prevTarget = $target->copy()->subMonth();
+            $prevMName = $indonesianMonths[$prevTarget->month] ?? $prevTarget->format('M');
+
+            // 1. Tanggal 01: PMI & Inflasi BPS
+            $d1 = sprintf('%04d-%02d-01', $y, $m);
+            $events[] = ['date' => $d1, 'event' => "Indonesia S&P Global Manufacturing PMI {$prevMName}", 'impact' => 'Medium', 'region' => 'ID'];
+            $events[] = ['date' => $d1, 'event' => "Indonesia Inflation {$prevMName} (BPS)", 'impact' => 'High', 'region' => 'ID'];
+
+            // 2. Jumat Pertama: US Non-Farm Payrolls
+            $firstDay = \Carbon\Carbon::createFromDate($y, $m, 1);
+            $firstFriday = $firstDay->isFriday() ? $firstDay : $firstDay->next(\Carbon\Carbon::FRIDAY);
+            $events[] = ['date' => $firstFriday->toDateString(), 'event' => "US Non-Farm Payrolls & Unemployment {$prevMName}", 'impact' => 'High', 'region' => 'US'];
+
+            // 3. Tanggal 07: Cadangan Devisa RI (BI)
+            $d7 = sprintf('%04d-%02d-07', $y, $m);
+            $events[] = ['date' => $d7, 'event' => "Cadangan Devisa RI {$prevMName} (BI)", 'impact' => 'Low', 'region' => 'ID'];
+
+            // 4. Tanggal 11-12: US CPI Inflation
+            $d11 = sprintf('%04d-%02d-11', $y, $m);
+            $events[] = ['date' => $d11, 'event' => "US CPI Inflation {$prevMName}", 'impact' => 'High', 'region' => 'US'];
+
+            // 5. Tanggal 15: Neraca Perdagangan RI (BPS)
+            $d15 = sprintf('%04d-%02d-15', $y, $m);
+            $events[] = ['date' => $d15, 'event' => "Neraca Perdagangan RI {$prevMName} (BPS)", 'impact' => 'Medium', 'region' => 'ID'];
+
+            // 6. Pekan ke-3 (Rabu/Kamis): Rapat Dewan Gubernur (RDG) BI
+            $thirdWednesday = $firstDay->copy()->nthOfMonth(3, \Carbon\Carbon::WEDNESDAY);
+            $events[] = ['date' => $thirdWednesday->toDateString(), 'event' => 'BI Board of Governors (RDG) Rate Decision', 'impact' => 'High', 'region' => 'ID'];
+
+            // 7. Tanggal 24: Uang Beredar M2 RI (BI)
+            $d24 = sprintf('%04d-%02d-24', $y, $m);
+            $events[] = ['date' => $d24, 'event' => "Pertumbuhan Uang Beredar (M2) RI {$prevMName} (BI)", 'impact' => 'Medium', 'region' => 'ID'];
+
+            // 8. FOMC: Siklus bulan 3, 5, 6, 7, 9, 11, 12
+            if (in_array($m, [3, 5, 6, 7, 9, 11, 12])) {
+                $thirdWed = $firstDay->copy()->nthOfMonth(3, \Carbon\Carbon::WEDNESDAY);
+                $events[] = ['date' => $thirdWed->toDateString(), 'event' => 'US FOMC Rate Decision & Economic Projections', 'impact' => 'High', 'region' => 'US'];
+            }
+        }
+
+        return $events;
+    }
+
+    /**
+     * Dynamically compute Risk Monitor (Panel 9) data
+     */
+    private function buildRiskMonitorData(string $date, $todayStance): array
+    {
+        $stanceScore = $todayStance?->score ?? 50;
+        $compositeRiskIndex = (int) round(min(100, max(0, 100 - $stanceScore)));
+        if ($todayStance?->market_stress_composite !== null) {
+            $compositeRiskIndex = (int) round($todayStance->market_stress_composite);
+        }
+
+        $dbAlerts = RiskAlert::whereDate('date', '<=', $date)
+            ->orderBy('date', 'desc')
+            ->take(7)
+            ->get();
+
+        $items = [];
+        if ($dbAlerts->isNotEmpty()) {
+            foreach ($dbAlerts as $alert) {
+                $items[] = [
+                    'name' => $alert->indicator ?: $alert->risk_type ?: 'Market Risk',
+                    'severity' => ucfirst(strtolower($alert->severity ?: 'Medium')),
+                    'trend' => str_contains(strtolower($alert->impact ?: ''), 'up') || str_contains(strtolower($alert->impact ?: ''), 'rising') ? '▲' : '',
+                ];
+            }
+        }
+
+        if (empty($items)) {
+            // Ambil data stance kemarin untuk menghitung delta tren per indikator (▲ / ▼)
+            $yesterdayStance = \App\Models\MarketStanceDaily::where('date', '<', $todayStance?->date ?? $date)
+                ->orderBy('date', 'desc')
+                ->first();
+
+            // 1. USD/IDR Volatility (Kurs Rupiah)
+            $rateRow = \Illuminate\Support\Facades\DB::table('exchange_rates')
+                ->where('currency', 'USD')
+                ->where('target_currency', 'IDR')
+                ->where('period_date', '<=', $date . ' 23:59:59')
+                ->orderBy('period_date', 'desc')
+                ->first();
+            $idrRate = (float)($rateRow?->rate_closing ?? $rateRow?->rate ?? 16250);
+            if ($idrRate < 1000) {
+                $idrRate = 16250;
+            }
+            $rupiahScore = (float)($todayStance?->rupiah_score ?? 50);
+            $prevRupiahScore = (float)($yesterdayStance?->rupiah_score ?? 50);
+            $idrSeverity = ($idrRate >= 16500 || $rupiahScore < 40) ? 'High' : (($idrRate >= 15800 || $rupiahScore < 60) ? 'Medium' : 'Low');
+            $idrTrend = ($rupiahScore < $prevRupiahScore || $idrRate >= 16500) ? '▲' : (($rupiahScore > $prevRupiahScore) ? '▼' : '');
+
+            // 2. Market Stress Composite
+            $stressComp = (float)($todayStance?->market_stress_composite ?? (100 - $stanceScore * 0.8));
+            $prevStressComp = (float)($yesterdayStance?->market_stress_composite ?? 50);
+            $stressSeverity = $stressComp >= 65 ? 'High' : ($stressComp >= 45 ? 'Medium' : 'Low');
+            $stressTrend = $stressComp > $prevStressComp ? '▲' : ($stressComp < $prevStressComp ? '▼' : '');
+
+            // 3. Flow & Internal Liquidity Pressure
+            $flowStress = (float)($todayStance?->flow_internal_stress ?? (100 - $stanceScore * 0.85));
+            $prevFlowStress = (float)($yesterdayStance?->flow_internal_stress ?? 50);
+            $flowSeverity = $flowStress >= 65 ? 'High' : ($flowStress >= 45 ? 'Medium' : 'Low');
+            $flowTrend = $flowStress > $prevFlowStress ? '▲' : ($flowStress < $prevFlowStress ? '▼' : '');
+
+            // 4. Macro & Economic Stress
+            $macroStress = (float)($todayStance?->macro_stress ?? (100 - $stanceScore * 0.7));
+            $prevMacroStress = (float)($yesterdayStance?->macro_stress ?? 50);
+            $macroSeverity = $macroStress >= 65 ? 'High' : ($macroStress >= 45 ? 'Medium' : 'Low');
+            $macroTrend = $macroStress > $prevMacroStress ? '▲' : ($macroStress < $prevMacroStress ? '▼' : '');
+
+            // 5. Momentum & Trend Degradation
+            $momentumScore = (float)($todayStance?->momentum_score ?? 50);
+            $prevMomentumScore = (float)($yesterdayStance?->momentum_score ?? 50);
+            $momentumSeverity = $momentumScore < 40 ? 'High' : ($momentumScore < 60 ? 'Medium' : 'Low');
+            $momentumTrend = $momentumScore < $prevMomentumScore ? '▲' : ($momentumScore > $prevMomentumScore ? '▼' : '');
+
+            // 6. Market Breadth Risk (Advancers vs Decliners)
+            $breadthScore = (float)($todayStance?->breadth_score ?? 50);
+            $prevBreadthScore = (float)($yesterdayStance?->breadth_score ?? 50);
+            $breadthSeverity = $breadthScore < 40 ? 'High' : ($breadthScore < 60 ? 'Medium' : 'Low');
+            $breadthTrend = $breadthScore < $prevBreadthScore ? '▲' : ($breadthScore > $prevBreadthScore ? '▼' : '');
+
+            // 7. Reversal & Volatility Probability
+            $reversalProb = (float)($todayStance?->reversal_probability ?? ($stanceScore * 0.9 + 5));
+            $prevReversalProb = (float)($yesterdayStance?->reversal_probability ?? 50);
+            $reversalSeverity = $reversalProb >= 65 ? 'High' : ($reversalProb >= 45 ? 'Medium' : 'Low');
+            $reversalTrend = $reversalProb > $prevReversalProb ? '▲' : ($reversalProb < $prevReversalProb ? '▼' : '');
+
+            $items = [
+                ['name' => 'Market Stress Composite', 'severity' => $stressSeverity, 'trend' => $stressTrend],
+                ['name' => 'Flow & Liquidity Pressure', 'severity' => $flowSeverity, 'trend' => $flowTrend],
+                ['name' => 'Macro & Economic Stress', 'severity' => $macroSeverity, 'trend' => $macroTrend],
+                ['name' => 'IDR Volatility (Rp' . number_format($idrRate, 0, ',', '.') . ')', 'severity' => $idrSeverity, 'trend' => $idrTrend],
+                ['name' => 'Momentum & Trend Exhaustion', 'severity' => $momentumSeverity, 'trend' => $momentumTrend],
+                ['name' => 'Breadth & Distribution Risk', 'severity' => $breadthSeverity, 'trend' => $breadthTrend],
+                ['name' => 'Reversal / Volatility Probability', 'severity' => $reversalSeverity, 'trend' => $reversalTrend],
+            ];
+        }
+
+        $trend = $compositeRiskIndex >= 60 ? 'rising' : ($compositeRiskIndex <= 40 ? 'easing' : 'stable');
+        $transitionWatch = $compositeRiskIndex >= 60
+            ? "Transition watch: Composite Risk High ({$compositeRiskIndex}/100) → prioritaskan Defensive & Cash Preservation."
+            : ($compositeRiskIndex <= 40
+                ? "Transition watch: Composite Risk Low ({$compositeRiskIndex}/100) → lingkungan kondusif untuk Risk-On."
+                : "Transition watch: Composite Risk Moderat ({$compositeRiskIndex}/100) → yield SBN > 7.0% atau DXY break pantau rotasi.");
+
+        return [
+            'riskIndex' => $compositeRiskIndex,
+            'trend' => $trend,
+            'items' => $items,
+            'transitionWatch' => $transitionWatch,
+        ];
     }
 
     private function getMacroAndFearGreed(string $date): array
@@ -1754,5 +2355,86 @@ class DeskBriefController extends Controller
                 'fearGreed' => $fgData,
             ];
         });
+    }
+
+    /**
+     * Hitung AD Line Kumulatif (22 sesi terakhir) dan McClellan Oscillator (EMA19 - EMA39 net A/D)
+     * dari histori MarketSnapshot ADVANCERS/DECLINERS.
+     */
+    private function buildMarketBreadthData(string $date, int $todayAdv, int $todayDec): array
+    {
+        $rows = MarketSnapshot::whereIn('symbol_or_metric', ['ADVANCERS', 'DECLINERS'])
+            ->where('date', '<=', $date)
+            ->orderBy('date', 'asc')
+            ->get(['date', 'symbol_or_metric', 'value']);
+
+        $byDate = [];
+        foreach ($rows as $row) {
+            $d = substr((string)$row->date, 0, 10);
+            $byDate[$d][$row->symbol_or_metric] = (int)$row->value;
+        }
+        if (!isset($byDate[$date])) {
+            $byDate[$date] = ['ADVANCERS' => $todayAdv, 'DECLINERS' => $todayDec];
+        }
+        ksort($byDate);
+
+        $allDates = array_keys($byDate);
+        if (count($allDates) < 2) {
+            $net = $todayAdv - $todayDec;
+            return [
+                'dates' => [$date],
+                'ad_line' => [$net],
+                'mcclellan_latest' => round($net * 0.1, 1),
+                'ad_line_latest' => $net,
+                'trough_date' => $date,
+                'trough_value' => $net,
+            ];
+        }
+
+        // Ambil maksimal 45 sesi terakhir untuk akurasi EMA39 McClellan Oscillator
+        $recentDates = array_slice($allDates, -45);
+        $ema19 = null;
+        $ema39 = null;
+        $k19 = 2 / (19 + 1);
+        $k39 = 2 / (39 + 1);
+
+        $seriesDates = [];
+        $cumAd = 0;
+        $adSeries = [];
+        $mcSeries = [];
+
+        foreach ($recentDates as $d) {
+            $adv = $byDate[$d]['ADVANCERS'] ?? 0;
+            $dec = $byDate[$d]['DECLINERS'] ?? 0;
+            $net = $adv - $dec;
+            $cumAd += $net;
+
+            $ema19 = ($ema19 === null) ? (float)$net : ($net * $k19 + $ema19 * (1 - $k19));
+            $ema39 = ($ema39 === null) ? (float)$net : ($net * $k39 + $ema39 * (1 - $k39));
+
+            $seriesDates[] = $d;
+            $adSeries[] = $cumAd;
+            $mcSeries[] = round($ema19 - $ema39, 1);
+        }
+
+        // Tampilkan 22 sesi terakhir pada grafik AD Line Kumulatif
+        $sliceStart = max(0, count($seriesDates) - 22);
+        $displayDates = array_slice($seriesDates, $sliceStart);
+        $displayAd = array_slice($adSeries, $sliceStart);
+
+        // Re-base AD Line pada window atau gunakan nilai kumulatif penuh?
+        // Gunakan nilai kumulatif 22 sesi agar trough & pemulihan terbaca jelas
+        $troughVal = min($displayAd);
+        $troughIdx = array_search($troughVal, $displayAd, true);
+        $troughDate = $displayDates[$troughIdx !== false ? $troughIdx : 0];
+
+        return [
+            'dates' => $displayDates,
+            'ad_line' => $displayAd,
+            'mcclellan_latest' => end($mcSeries) !== false ? (float)end($mcSeries) : 0.0,
+            'ad_line_latest' => end($displayAd) !== false ? (int)end($displayAd) : 0,
+            'trough_date' => $troughDate,
+            'trough_value' => (int)$troughVal,
+        ];
     }
 }

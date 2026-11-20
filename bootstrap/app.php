@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -16,17 +17,31 @@ return Application::configure(basePath: dirname(__DIR__))
         __DIR__.'/../app/Console/Commands',
     ])
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->redirectGuestsTo(function (Request $request) {
+            $request->session()->flash('error', 'Silakan masuk ke akun Anda terlebih dahulu untuk mengakses halaman ini.');
+            return route('login');
+        });
+
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\CheckMaintenanceMode::class,
             \App\Http\Middleware\TrackWebsiteTraffic::class,
             \App\Http\Middleware\SecurityHeaders::class,
+
         ]);
 
         $middleware->validateCsrfTokens(except: [
             'admin/emitens/generate-ai',
             '/admin/emitens/generate-ai',
+            'api/mcp/*',
+            '/api/mcp/*',
+            'api/mcp',
+            '/api/mcp',
+            'oauth/*',
+            '/oauth/*',
+            '.well-known/*',
+            '/.well-known/*',
         ]);
 
         $middleware->alias([
@@ -38,7 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->is('admin/emitens/generate-ai'),
+            fn (Request $request) => $request->is('api/*') || $request->is('.well-known/*') || $request->is('admin/emitens/generate-ai'),
         );
         // Handle PostTooLargeException globally
         $exceptions->render(function (\Illuminate\Http\Exceptions\PostTooLargeException $e, Request $request) {
@@ -50,14 +65,14 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
             if ($response->getStatusCode() === 503) {
-                return \Inertia\Inertia::render('Error', ['status' => 503])
+                return \Inertia\Inertia::render('V2/Error', ['status' => 503])
                     ->toResponse($request)
                     ->setStatusCode(503);
             }
             
             // For other HTTP errors, only render in production/staging to allow local debug stacktraces
             if (! app()->environment(['local', 'testing']) && in_array($response->getStatusCode(), [500, 404, 403])) {
-                return \Inertia\Inertia::render('Error', ['status' => $response->getStatusCode()])
+                return \Inertia\Inertia::render('V2/Error', ['status' => $response->getStatusCode()])
                     ->toResponse($request)
                     ->setStatusCode($response->getStatusCode());
             }
@@ -65,7 +80,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
             // Always render 404 and 403 locally too, because they are user-facing errors
             if (app()->environment(['local']) && in_array($response->getStatusCode(), [404, 403])) {
-                return \Inertia\Inertia::render('Error', ['status' => $response->getStatusCode()])
+                return \Inertia\Inertia::render('V2/Error', ['status' => $response->getStatusCode()])
                     ->toResponse($request)
                     ->setStatusCode($response->getStatusCode());
             }

@@ -1,6 +1,6 @@
 <script setup>
 import { Head, usePage, Link, useForm, router } from '@inertiajs/vue3';
-import PublicLayout from '@/Layouts/PublicLayout.vue';
+import AppLayout from '@/Layouts/AppLayout.vue';
 import Paywall from '@/Components/Paywall.vue';
 import { computed, ref, onMounted, watch, nextTick } from 'vue';
 
@@ -61,12 +61,44 @@ const executeEmbeddedScripts = async () => {
     }
 };
 
+const wrapTablesInScrollContainer = () => {
+    nextTick(() => {
+        const container = researchRef.value || document.querySelector('.guest-lock-content') || document.querySelector('.summary-card');
+        if (!container) return;
+
+        const tables = container.querySelectorAll('table');
+        tables.forEach(table => {
+            let parent = table.parentElement;
+            const pClass = parent ? (parent.getAttribute('class') || '') : '';
+
+            if (parent && (
+                parent.classList.contains('table-responsive-wrapper') ||
+                parent.classList.contains('art-table-wrap') ||
+                pClass.includes('tblwrap')
+            )) {
+                parent.style.cssText = 'width: 100% !important; max-width: 100% !important; min-width: 0px !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; display: block !important; margin: 1.5rem 0 !important;';
+                table.style.minWidth = '650px';
+                return;
+            }
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'table-responsive-wrapper';
+            wrapper.style.cssText = 'width: 100% !important; max-width: 100% !important; min-width: 0px !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; margin: 1.5rem 0 !important; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); background: #090b0a; display: block !important;';
+            table.style.minWidth = '650px';
+            table.parentNode.insertBefore(wrapper, table);
+            wrapper.appendChild(table);
+        });
+    });
+};
+
 onMounted(() => {
     executeEmbeddedScripts();
+    wrapTablesInScrollContainer();
 });
 
 watch(() => props.research?.content, () => {
     executeEmbeddedScripts();
+    wrapTablesInScrollContainer();
 });
 
 const page = usePage();
@@ -75,12 +107,26 @@ const isLoggedIn = computed(() => !!page.props.auth?.user);
 // Terkunci jika is_paid dan tidak unlocked
 const isLocked = computed(() => props.research.is_paid && !props.research.is_unlocked);
 
-// Konten mengandung HTML kustom dari file website jika ada class art-page, av-ai-institutional, atau style tag
 const hasCustomHtml = computed(() => {
-    return props.research.content && (
-        props.research.content.includes('art-page') || 
-        props.research.content.includes('av-ai-institutional') ||
-        props.research.content.includes('<style')
+    if (!props.research?.content) return false;
+    const content = props.research.content;
+    return (
+        content.includes('art-page') ||
+        content.includes('av-') ||
+        content.includes('-facts') ||
+        content.includes('-fact') ||
+        content.includes('-deck') ||
+        content.includes('-eyebrow') ||
+        content.includes('-cap') ||
+        content.includes('-fig') ||
+        content.includes('av-ai-institutional') ||
+        content.includes('dcf-box') ||
+        content.includes('<style') ||
+        content.includes('<table') ||
+        content.includes('<section') ||
+        content.includes('<svg') ||
+        content.includes('<iframe') ||
+        content.includes('class=')
     );
 });
 
@@ -332,32 +378,32 @@ const jsonLdSchema = computed(() => {
         <meta v-if="seoKeywords" name="keywords" :content="seoKeywords" />
         <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
         <link rel="canonical" :href="pageUrl" />
-        
+
         <meta property="og:title" :content="ogTitle" />
         <meta property="og:description" :content="ogDescription" />
         <meta property="og:type" content="article" />
         <meta property="og:url" :content="pageUrl" />
         <meta property="og:image" :content="seoImage" />
-        
+
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" :content="ogTitle" />
         <meta name="twitter:description" :content="ogDescription" />
         <meta name="twitter:image" :content="seoImage" />
-        
+
         <!-- GEO Tags -->
         <meta name="geo.region" content="ID" />
         <meta name="geo.placename" content="Indonesia" />
         <meta name="geo.position" content="-0.789275;113.921327" />
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
-        
+
         <!-- JSON-LD Article Schema -->
         <component :is="'script'" type="application/ld+json">
             {{ JSON.stringify(jsonLdSchema) }}
         </component>
     </Head>
 
-  <PublicLayout active="research">
+  <AppLayout>
     <div :id="'page-' + research.slug" class="kdp-page" :class="{ 'has-custom-content': isHtmlFormat || hasCustomHtml || hasCustomHero }">
       <!-- Background glows -->
       <div class="kdp-glow kdp-glow-tr hidden md:block"></div>
@@ -409,7 +455,7 @@ const jsonLdSchema = computed(() => {
             </div>
 
             <!-- Title -->
-            <h1 class="kdp-h1-modern">{{ research.title }}</h1>
+            <h1 class="kdp-h1-modern">{{ $formatEditorialTitle(research.title) }}</h1>
 
             <!-- Meta Row -->
             <div class="kdp-meta-modern">
@@ -493,7 +539,7 @@ const jsonLdSchema = computed(() => {
       <div v-show="showComments" class="kdp-container mt-4 mb-8">
         <div class="comments-card w-full">
           <h3 class="comments-title">Komentar</h3>
-          
+
           <form @submit.prevent="submitComment" class="comment-form mb-8">
             <div v-if="!isLoggedIn" class="mb-4">
               <input v-model="commentForm.guest_name" type="text" placeholder="Nama Anda (Guest)" class="w-full bg-[#1e293b] text-white border border-slate-700 rounded-lg px-4 py-2 focus:outline-none focus:border-emerald-500" />
@@ -567,15 +613,18 @@ const jsonLdSchema = computed(() => {
             </div>
           </div>
 
-          <!-- Actions -->
+          <!-- Posisi download konsisten; state terkunci ditutup oleh access layer -->
           <div class="ac-actions">
-            <template v-if="isLocked">
-              <Link :href="route('login')" class="ac-btn-download">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                  Login untuk Mengunduh PDF
-              </Link>
-              <p class="text-[10px] text-center text-slate-500 mt-3 px-2">Anda memerlukan akses Premium untuk mengunduh laporan ini.</p>
-            </template>
+            <div v-if="isLocked" class="ac-download-lock">
+              <button type="button" disabled class="ac-btn-download ac-btn-download--blurred" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Unduh PDF Lengkap
+              </button>
+              <span class="ac-download-gate" aria-label="Unduhan khusus pelanggan premium">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                Khusus premium
+              </span>
+            </div>
             <template v-else>
               <a v-if="research.pdf_path" :href="`/katalog/${research.id}/download`" target="_blank" download class="ac-btn-download shadow-lg shadow-emerald-500/20">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
@@ -592,10 +641,10 @@ const jsonLdSchema = computed(() => {
       <!-- ─── MAIN CONTENT AREA ──────────────────────────────── -->
       <div class="kdp-content-area" :class="{ 'is-custom': isHtmlFormat || hasCustomHero }">
         <div class="kdp-container">
-          
+
           <!-- Full HTML Content (Format HTML Interaktif / Legacy Custom HTML) -->
           <div v-if="isHtmlFormat || hasCustomHero" class="guest-lock-wrap my-6" :class="{ 'is-guest': isLocked }">
-            
+
             <!-- Custom Breadcrumb for Legacy Custom Hero Pages -->
             <div v-if="hasCustomHero" class="kdp-custom-breadcrumb">
               <a href="/katalog" class="kdp-bc-link-custom">
@@ -604,14 +653,14 @@ const jsonLdSchema = computed(() => {
               </a>
             </div>
 
-            <div ref="researchRef" class="guest-lock-content db-content" v-html="research.content" />
+            <div ref="researchRef" class="guest-lock-content" :class="{ 'db-content': !isHtmlFormat && !hasCustomHtml }" v-html="research.content" />
             <Paywall v-if="isLocked" />
           </div>
 
           <!-- Standard PDF-Centric Layout -->
           <div v-else class="summary-card w-full">
             <div class="guest-lock-wrap" :class="{ 'is-guest': isLocked }">
-              <div class="guest-lock-content db-content">
+              <div class="guest-lock-content" :class="{ 'db-content': !isHtmlFormat && !hasCustomHtml }">
                 <div v-if="research.content" v-html="research.content"></div>
                 <div v-else-if="research.subtitle" v-html="research.subtitle"></div>
                 <div v-else class="empty-summary text-slate-400">
@@ -626,14 +675,8 @@ const jsonLdSchema = computed(() => {
       </div>
 
       <!-- Sticky Bottom Action Bar (Mobile Only - Hanya untuk Format PDF) -->
-      <div v-if="research.format_type === 'pdf'" class="kdp-sticky-bottom block md:hidden">
-         <template v-if="isLocked">
-            <Link :href="route('login')" class="ac-btn-download w-full">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Login untuk Mengunduh PDF
-            </Link>
-         </template>
-         <template v-else>
+      <div v-if="research.format_type === 'pdf' && !isLocked" class="kdp-sticky-bottom block md:hidden">
+         <template>
             <a v-if="research.pdf_path" :href="`/katalog/${research.id}/download`" target="_blank" download class="ac-btn-download w-full shadow-lg shadow-emerald-500/20">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
               Unduh PDF Lengkap
@@ -645,7 +688,7 @@ const jsonLdSchema = computed(() => {
       </div>
 
     </div>
-  </PublicLayout>
+  </AppLayout>
 </template>
 
 <style>
@@ -1011,6 +1054,38 @@ const jsonLdSchema = computed(() => {
   transform: translateY(-2px);
 }
 
+.ac-download-lock {
+  position: relative;
+  width: 100%;
+  min-height: 50px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #0d1512;
+}
+.ac-btn-download--blurred {
+  filter: blur(3px);
+  opacity: 0.34;
+  pointer-events: none;
+  transform: scale(1.015);
+}
+.ac-download-gate {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #ecfdf5;
+  background: rgba(9, 18, 14, 0.64);
+  border: 1px solid rgba(52, 211, 153, 0.26);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(3px);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
 .ac-btn-disabled {
   display: flex;
   align-items: center;
@@ -1058,7 +1133,7 @@ const jsonLdSchema = computed(() => {
   min-height: calc(100vh - 52px);
   position: relative;
   overflow: hidden;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
 }
 
 .kdp-glow {
@@ -1258,6 +1333,76 @@ const jsonLdSchema = computed(() => {
   transform: translateX(-50%) translateY(10px);
 }
 
+/* Responsive Scrollable Table Container for Readers */
+.table-responsive-wrapper,
+.art-table-wrap,
+.ss-tblwrap,
+.bf-tblwrap,
+[class*="-tblwrap"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  margin: 1.5rem 0 !important;
+  display: block !important;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
 
+.katalog-detail-page table,
+.summary-card table,
+.guest-lock-content table,
+.db-content table {
+  width: 100% !important;
+  min-width: 550px !important;
+  border-collapse: collapse !important;
+  margin: 0 !important;
+  background-color: #090b0a !important;
+  border-radius: 0.75rem !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4) !important;
+  display: table !important;
+}
+
+.katalog-detail-page tr,
+.summary-card tr,
+.guest-lock-content tr,
+.db-content tr {
+  display: table-row !important;
+}
+
+.katalog-detail-page th,
+.summary-card th,
+.guest-lock-content th,
+.db-content th {
+  display: table-cell !important;
+  background-color: rgba(6, 78, 59, 0.85) !important;
+  color: #6ee7b7 !important;
+  font-weight: 700 !important;
+  padding: 12px 16px !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  text-align: left !important;
+  min-width: 120px !important;
+  white-space: nowrap !important;
+}
+
+.katalog-detail-page td,
+.summary-card td,
+.guest-lock-content td,
+.db-content td {
+  display: table-cell !important;
+  padding: 12px 16px !important;
+  border: 1px solid rgba(16, 185, 129, 0.2) !important;
+  color: #e2e8f0 !important;
+  background-color: #0d110f !important;
+  min-width: 120px !important;
+}
+
+.katalog-detail-page tr:nth-child(even) td,
+.summary-card tr:nth-child(even) td,
+.guest-lock-content tr:nth-child(even) td,
+.db-content tr:nth-child(even) td {
+  background-color: #121614 !important;
+}
 
 </style>

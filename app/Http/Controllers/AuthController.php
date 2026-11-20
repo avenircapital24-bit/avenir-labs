@@ -19,15 +19,30 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         try {
+            // Auto-merge fname and lname into name if name is not explicitly passed (e.g. from AuthModal)
+            if (!$request->filled('name') && ($request->filled('fname') || $request->filled('lname'))) {
+                $request->merge([
+                    'name' => trim(($request->fname ?? '') . ' ' . ($request->lname ?? ''))
+                ]);
+            }
+
             $request->validate([
                 'name' => 'required|string|max:255',
                 'email' => 'required|string|email|max:255|unique:users',
                 'password' => 'required|string|min:8|confirmed',
+            ], [
+                'name.required' => 'Nama lengkap / nama depan wajib diisi.',
+                'email.required' => 'Alamat email wajib diisi.',
+                'email.email' => 'Format alamat email tidak valid.',
+                'email.unique' => 'Alamat email ini sudah terdaftar. Silakan masuk.',
+                'password.required' => 'Password wajib diisi.',
+                'password.min' => 'Password minimal harus 8 karakter.',
+                'password.confirmed' => 'Konfirmasi password tidak cocok.',
             ]);
 
             $nameParts = explode(' ', trim($request->name), 2);
-            $fname = $nameParts[0];
-            $lname = isset($nameParts[1]) ? $nameParts[1] : '';
+            $fname = $request->fname ?: $nameParts[0];
+            $lname = $request->lname ?: (isset($nameParts[1]) ? $nameParts[1] : '');
 
             $user = new User();
             $user->name = trim($request->name);
@@ -49,10 +64,13 @@ class AuthController extends Controller
                 'updated_at' => now(),
             ]);
 
-            // Log in user (Tanpa otomatis kirim email aktivasi, user harus klik kirim aktivasi)
+            // Login user
             Auth::login($user);
 
-            return redirect()->route('verification.notice');
+            // Kirim email verifikasi otomatis
+            $user->sendEmailVerificationNotification();
+
+            return redirect()->route('verification.notice', ['status' => 'verification-link-sent'])->with('success', 'Pendaftaran akun berhasil! Email aktivasi telah dikirim ke ' . $user->email . '. Silakan cek inbox atau folder spam.');
         } catch (\Illuminate\Validation\ValidationException $e) {
             return redirect()->back()->withErrors($e->validator)->withInput();
         } catch (\Exception $e) {
@@ -102,11 +120,12 @@ class AuthController extends Controller
                 'user_agent' => $request->userAgent(),
             ]);
 
-            if (!$user->hasVerifiedEmail()) {
-                return redirect()->route('verification.notice');
+            if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+                return redirect()->route('admin.dashboard')
+                    ->with('success', 'Selamat datang kembali, ' . ($user->name ?? 'Pengguna') . '!');
             }
 
-            return redirect()->back();
+            return redirect()->to('/')->with('success', 'Selamat datang kembali, ' . ($user->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
         } else {
             if (Auth::attempt($request->only('email', 'password'), true)) {
                 $request->session()->regenerate();
@@ -120,11 +139,17 @@ class AuthController extends Controller
                     'user_agent' => $request->userAgent(),
                 ]);
 
-                if (!$loggedInUser->hasVerifiedEmail()) {
-                    return redirect()->route('verification.notice');
+                if ($loggedInUser->hasAnyRole(['admin', 'tim_internal'])) {
+                    return redirect()->route('admin.dashboard')
+                        ->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '!');
                 }
 
-                return redirect()->back();
+                if (! $loggedInUser->hasVerifiedEmail()) {
+                    return redirect()->route('verification.notice')
+                        ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
+                }
+
+                return redirect()->intended('/')->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
             }
         }
 

@@ -14,11 +14,13 @@ class EmailVerificationNotificationController extends Controller
     public function store(Request $request): RedirectResponse
     {
         if ($request->user()->hasVerifiedEmail()) {
-            return redirect()->intended(route('dashboard', absolute: false));
+            return redirect()->intended('/');
         }
 
         $request->user()->sendEmailVerificationNotification();
 
-        return back()->with('status', 'verification-link-sent');
+        return back()
+            ->with('status', 'verification-link-sent')
+            ->with('success', 'Email aktivasi berhasil dikirim! Silakan periksa kotak masuk atau folder spam email Anda.');
     }
 }

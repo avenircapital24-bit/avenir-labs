@@ -18,7 +18,6 @@ const debounce = (fn, delay) => {
 };
 
 const props = defineProps({
-    bare: { type: Boolean, default: false },
     tickers: Object,
     sectors: Array,
     filters: Object,
@@ -146,7 +145,7 @@ const getDummyChange = (id) => {
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
     </Head>
-    <component :is="bare ? 'div' : AppLayout">
+    <AppLayout>
         <div class="min-h-screen bg-[#090b0a] pt-24 pb-12 font-sans text-slate-300">
             <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
                 
@@ -243,7 +242,7 @@ const getDummyChange = (id) => {
                                 <p class="text-sm text-slate-400 leading-relaxed mb-4">
                                     BBRI merupakan bank komersial milik negara terbesar di Indonesia dengan fokus pada segmen UMKM. Memiliki jaringan terluas dengan lebih dari 10.000 unit kerja di seluruh Indonesia.
                                 </p>
-                                <Link :href="route('emiten.show', 'BBRI')" class="text-emerald-500 text-sm font-medium hover:text-emerald-400 flex items-center gap-1">
+                                <Link href="/desk-brief/terminal?symbol=BBRI" class="text-emerald-500 text-sm font-medium hover:text-emerald-400 flex items-center gap-1">
                                     Lihat Profil Lengkap <ArrowRight class="w-4 h-4" />
                                 </Link>
                             </div>
@@ -343,7 +342,7 @@ const getDummyChange = (id) => {
                                         <tr v-for="(ticker, index) in tickers.data" :key="ticker.id" class="border-b border-white/5 hover:bg-white/5 transition-all duration-300 group cursor-pointer hover:-translate-y-0.5">
                                             <td class="px-4 py-3 text-slate-500">{{ (tickers.current_page - 1) * tickers.per_page + index + 1 }}</td>
                                             <td class="px-4 py-3">
-                                                <Link :href="route('emiten.show', ticker.symbol)" class="font-bold text-emerald-500 hover:underline">{{ ticker.symbol }}</Link>
+                                                <Link :href="'/desk-brief/terminal?symbol=' + ticker.symbol" class="font-bold text-emerald-500 hover:underline">{{ ticker.symbol }}</Link>
                                             </td>
                                             <td class="px-4 py-3 font-medium text-slate-300 truncate max-w-[200px]">{{ ticker.company_name }}</td>
                                             <td class="px-4 py-3 text-slate-400">{{ ticker.sector || '-' }}</td>
@@ -458,7 +457,7 @@ const getDummyChange = (id) => {
                                 <div class="text-slate-500 text-xs text-right">Vol (T)</div>
 
                                 <template v-for="gainer in activeMoverData" :key="gainer.ticker">
-                                    <div class="font-bold text-white"><Link :href="route('emiten.show', gainer.ticker)" class="hover:text-emerald-400">{{ gainer.ticker }}</Link></div>
+                                    <div class="font-bold text-white"><Link :href="'/desk-brief/terminal?symbol=' + gainer.ticker" class="hover:text-emerald-400">{{ gainer.ticker }}</Link></div>
                                     <div class="text-slate-300 text-right">{{ gainer.price }}</div>
                                     <div :class="activeMoverTab === 'gainers' ? 'text-emerald-500' : 'text-red-500'" class="text-right">{{ gainer.d1 }}</div>
                                     <div class="text-slate-400 text-right">{{ gainer.vol }}</div>
@@ -510,7 +509,7 @@ const getDummyChange = (id) => {
                         <Link href="#" class="text-sm text-emerald-500 hover:text-emerald-400">Lihat Semua <ChevronRight class="w-4 h-4 inline" /></Link>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <Link v-for="card in featuredCards" :key="card.ticker" :href="route('emiten.show', card.ticker)" class="bg-[#121614]/70 backdrop-blur-md border border-white/5 rounded-xl p-4 hover:-translate-y-1 hover:shadow-lg hover:shadow-emerald-500/10 hover:border-emerald-500/30 transition-all duration-300 cursor-pointer block">
+                        <Link v-for="card in featuredCards" :key="card.ticker" :href="'/desk-brief/terminal?symbol=' + card.ticker" class="bg-[#121614]/70 backdrop-blur-md border border-white/5 rounded-xl p-4 hover:-translate-y-1 hover:shadow-lg hover:shadow-emerald-500/10 hover:border-emerald-500/30 transition-all duration-300 cursor-pointer block">
                             <div class="flex justify-between items-start mb-2">
                                 <div class="flex items-center gap-3">
                                     <div class="w-10 h-10 bg-slate-800 rounded flex items-center justify-center font-bold text-white">
@@ -566,7 +565,7 @@ const getDummyChange = (id) => {
                 </div>
             </div>
         </div>
-    </component>
+    </AppLayout>
 </template>
 
 <style scoped>

@@ -1,15 +1,18 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { Check, Clock3, Crown, ShieldCheck, Trash2, Upload, UserRound } from 'lucide-vue-next';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Check, ChevronRight, Clock3, Crown, ExternalLink, Lock, MessageCircle, MessageSquare, ShieldCheck, Sparkles, Trash2, Upload, UserRound, Users } from 'lucide-vue-next';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
+import { useToast } from '@/Composables/useToast';
 
 const props = defineProps({
   mustVerifyEmail: { type: Boolean, default: false },
   status: { type: String, default: null },
   hasActivePremium: { type: Boolean, default: false },
+  isPaidSubscriber: { type: Boolean, default: false },
   activePackage: { type: String, default: null },
   subscriptionEndsAt: { type: String, default: null },
+  canActivateTrial: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -22,12 +25,74 @@ const initials = computed(() => (user.value.name || 'Avenir User')
   .map((part) => part[0]?.toUpperCase())
   .join(''));
 
+const activeSection = ref('section-identity');
+let observer = null;
+
+onMounted(() => {
+  const sections = document.querySelectorAll('section[id^="section-"]');
+  if ('IntersectionObserver' in window && sections.length > 0) {
+    observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          activeSection.value = entry.target.id;
+        }
+      });
+    }, {
+      rootMargin: '-80px 0px -60% 0px',
+      threshold: 0,
+    });
+
+    sections.forEach((sec) => observer.observe(sec));
+  }
+});
+
+onUnmounted(() => {
+  if (observer) {
+    observer.disconnect();
+  }
+});
+
+const scrollToSection = (id) => {
+  activeSection.value = id;
+  const el = document.getElementById(id);
+  if (el) {
+    const yOffset = -90;
+    const y = el.getBoundingClientRect().top + window.pageYOffset + yOffset;
+    window.scrollTo({ top: y, behavior: 'smooth' });
+  }
+};
+
 const photoInput = ref(null);
 const photoPreview = ref(null);
 const passwordInput = ref(null);
 const currentPasswordInput = ref(null);
 const deletePasswordInput = ref(null);
 const showDeleteConfirmation = ref(false);
+
+const { success: toastSuccess, warning: toastWarning } = useToast();
+
+const activatingTrial = ref(false);
+const activateTrial = () => {
+  activatingTrial.value = true;
+  router.post(route('langganan.trial'), {}, {
+    preserveScroll: true,
+    onSuccess: () => {
+      toastSuccess({
+        title: 'Trial 7 Hari Aktif!',
+        message: 'Masa percobaan 7 hari berhasil diaktifkan. Selamat menikmati akses penuh Avenir Research.',
+      });
+    },
+    onError: (errors) => {
+      toastWarning({
+        title: 'Aktivasi Trial',
+        message: errors.error || 'Masa percobaan tidak dapat diaktifkan saat ini.',
+      });
+    },
+    onFinish: () => {
+      activatingTrial.value = false;
+    },
+  });
+};
 
 const profileForm = useForm({
   name: user.value.name || '',
@@ -96,6 +161,13 @@ const deleteAccount = () => {
   });
 };
 
+const auth = computed(() => usePage().props.auth ?? {});
+const isPlatinumSubscriber = computed(() => {
+  const roles = auth.value.user?.roles || [];
+  if (roles.some((r) => ['admin', 'tim_internal'].includes(r.name))) return true;
+  return auth.value.tierName === 'Platinum';
+});
+
 const inputClass = 'mt-2 block min-h-12 w-full border border-brand-border bg-brand-surface px-4 text-[14px] text-brand-ink outline-none transition-colors placeholder:text-brand-muted/70 focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20 disabled:cursor-not-allowed disabled:bg-brand-soft disabled:text-brand-muted';
 const labelClass = 'block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-brand-muted';
 const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap-2 bg-brand-emerald px-5 font-mono text-[11px] font-black uppercase tracking-[0.1em] text-white transition-colors hover:bg-brand-ink focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-brand-emerald disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-white dark:hover:text-black';
@@ -154,31 +226,108 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
               <dd class="text-right font-bold" :class="isEmailVerified ? 'text-brand-emerald' : 'text-amber-700 dark:text-amber-300'">{{ isEmailVerified ? 'Aktif' : 'Tertunda' }}</dd>
             </div>
           </dl>
+
+          <!-- Trial Activation Banner -->
+          <div v-if="canActivateTrial" class="mt-6 border border-brand-emerald bg-brand-surface p-5 transition-all">
+            <div class="flex items-center gap-2 text-brand-emerald">
+              <Sparkles :size="15" aria-hidden="true" />
+              <span class="font-mono text-[10px] font-black uppercase tracking-wider">Trial 7 Hari Tersedia</span>
+            </div>
+            <p class="mt-2 text-xs leading-5 text-brand-muted">
+              Uji seluruh riset mendalam, valuasi emiten, dan workstation kami secara gratis.
+            </p>
+            <button
+              type="button"
+              @click="activateTrial"
+              :disabled="activatingTrial"
+              class="mt-4 flex min-h-10 w-full items-center justify-center gap-2 border border-brand-emerald bg-brand-emerald px-4 font-mono text-[10px] font-black uppercase tracking-[0.1em] text-white transition-colors hover:bg-brand-ink disabled:opacity-50"
+            >
+              {{ activatingTrial ? 'Mengaktifkan...' : 'Aktifkan Trial Sekarang →' }}
+            </button>
+          </div>
         </aside>
       </section>
 
       <section class="grid lg:grid-cols-[280px_minmax(0,1fr)]" aria-label="Pengaturan akun">
-        <aside class="border-b border-brand-border py-8 lg:border-b-0 lg:border-r lg:px-8 lg:py-12">
-          <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-emerald">Ringkasan</p>
-          <div class="mt-6 space-y-px bg-brand-border">
-            <div class="bg-brand-surface p-5">
-              <div class="flex items-center gap-2 text-brand-ink"><UserRound :size="16" aria-hidden="true" /><strong class="text-sm">Identitas</strong></div>
-              <p class="mt-2 text-xs leading-5 text-brand-muted">Nama, email, dan foto profil.</p>
-            </div>
-            <div class="bg-brand-surface p-5">
-              <div class="flex items-center gap-2 text-brand-ink"><ShieldCheck :size="16" aria-hidden="true" /><strong class="text-sm">Keamanan</strong></div>
-              <p class="mt-2 text-xs leading-5 text-brand-muted">Kata sandi dan verifikasi akun.</p>
-            </div>
-            <div class="bg-brand-surface p-5">
-              <div class="flex items-center gap-2 text-brand-ink"><Crown :size="16" aria-hidden="true" /><strong class="text-sm">Langganan</strong></div>
-              <p class="mt-2 text-xs leading-5 text-brand-muted">{{ hasActivePremium ? 'Akses premium Anda aktif.' : 'Akun Anda menggunakan akses reguler.' }}</p>
-            </div>
+        <!-- Sticky Sidebar Navigation Menu -->
+        <aside class="border-b border-brand-border py-8 lg:sticky lg:top-[76px] lg:h-fit lg:border-b-0 lg:border-r lg:px-8 lg:py-12" aria-label="Menu navigasi profil">
+          <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-emerald">Navigasi Halaman</p>
+          <nav class="mt-5 space-y-2" aria-label="Menu pintas profil">
+            <button
+              type="button"
+              @click="scrollToSection('section-identity')"
+              class="group flex w-full items-center justify-between border border-brand-border bg-brand-surface p-3.5 text-left transition-all hover:border-brand-emerald hover:bg-brand-soft"
+              :class="activeSection === 'section-identity' ? 'border-brand-emerald bg-brand-soft text-brand-emerald' : 'text-brand-ink'"
+            >
+              <div class="flex items-center gap-2.5">
+                <UserRound :size="15" aria-hidden="true" class="shrink-0 group-hover:text-brand-emerald" />
+                <div>
+                  <strong class="block text-xs font-bold">01. Identitas</strong>
+                  <span class="block text-[10px] text-brand-muted">Nama & foto profil</span>
+                </div>
+              </div>
+              <ChevronRight :size="13" class="text-brand-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-emerald" />
+            </button>
+
+            <button
+              type="button"
+              @click="scrollToSection('section-security')"
+              class="group flex w-full items-center justify-between border border-brand-border bg-brand-surface p-3.5 text-left transition-all hover:border-brand-emerald hover:bg-brand-soft"
+              :class="activeSection === 'section-security' ? 'border-brand-emerald bg-brand-soft text-brand-emerald' : 'text-brand-ink'"
+            >
+              <div class="flex items-center gap-2.5">
+                <ShieldCheck :size="15" aria-hidden="true" class="shrink-0 group-hover:text-brand-emerald" />
+                <div>
+                  <strong class="block text-xs font-bold">02. Keamanan</strong>
+                  <span class="block text-[10px] text-brand-muted">Kata sandi akun</span>
+                </div>
+              </div>
+              <ChevronRight :size="13" class="text-brand-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-emerald" />
+            </button>
+
+            <button
+              type="button"
+              @click="scrollToSection('section-community')"
+              class="group flex w-full items-center justify-between border border-brand-border bg-brand-surface p-3.5 text-left transition-all hover:border-brand-emerald hover:bg-brand-soft"
+              :class="activeSection === 'section-community' ? 'border-brand-emerald bg-brand-soft text-brand-emerald' : 'text-brand-ink'"
+            >
+              <div class="flex items-center gap-2.5">
+                <Users :size="15" aria-hidden="true" class="shrink-0 group-hover:text-brand-emerald" />
+                <div>
+                  <strong class="block text-xs font-bold">03. Komunitas VIP</strong>
+                  <span class="block text-[10px] text-brand-muted">Discord & WhatsApp</span>
+                </div>
+              </div>
+              <ChevronRight :size="13" class="text-brand-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-emerald" />
+            </button>
+
+            <button
+              type="button"
+              @click="scrollToSection('section-danger')"
+              class="group flex w-full items-center justify-between border border-brand-border bg-brand-surface p-3.5 text-left transition-all hover:border-red-500 hover:bg-red-500/5"
+              :class="activeSection === 'section-danger' ? 'border-red-500 bg-red-500/5 text-red-500' : 'text-brand-ink'"
+            >
+              <div class="flex items-center gap-2.5">
+                <Trash2 :size="15" aria-hidden="true" class="shrink-0 group-hover:text-red-500" />
+                <div>
+                  <strong class="block text-xs font-bold text-red-600 dark:text-red-400">04. Zona Bahaya</strong>
+                  <span class="block text-[10px] text-brand-muted">Hapus akun permanen</span>
+                </div>
+              </div>
+              <ChevronRight :size="13" class="text-brand-muted transition-transform group-hover:translate-x-0.5 group-hover:text-red-500" />
+            </button>
+          </nav>
+
+          <div class="mt-6 border-t border-brand-border pt-4">
+            <Link v-if="!hasActivePremium" href="/langganan" class="inline-flex font-mono text-[10px] font-black uppercase tracking-[0.1em] text-brand-emerald hover:underline">
+              Lihat paket langganan →
+            </Link>
           </div>
-          <Link v-if="!hasActivePremium" href="/langganan" class="mt-5 inline-flex font-mono text-[10px] font-black uppercase tracking-[0.1em] text-brand-emerald hover:underline">Lihat paket langganan →</Link>
         </aside>
 
         <div class="divide-y divide-brand-border lg:px-12">
-          <section class="py-10 lg:py-12" aria-labelledby="identity-title">
+          <!-- 01. Identitas -->
+          <section id="section-identity" class="scroll-mt-24 py-10 lg:py-12" aria-labelledby="identity-title">
             <div class="grid gap-8 xl:grid-cols-[260px_minmax(0,1fr)] xl:gap-14">
               <header>
                 <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-emerald">01 / Identitas</p>
@@ -229,7 +378,8 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
             </div>
           </section>
 
-          <section class="py-10 lg:py-12" aria-labelledby="security-title">
+          <!-- 02. Keamanan -->
+          <section id="section-security" class="scroll-mt-24 py-10 lg:py-12" aria-labelledby="security-title">
             <div class="grid gap-8 xl:grid-cols-[260px_minmax(0,1fr)] xl:gap-14">
               <header>
                 <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-emerald">02 / Keamanan</p>
@@ -263,10 +413,126 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
             </div>
           </section>
 
-          <section class="py-10 lg:py-12" aria-labelledby="delete-title">
+          <!-- 03. Komunitas & Perks -->
+          <section id="section-community" class="scroll-mt-24 py-10 lg:py-12" aria-labelledby="community-title">
             <div class="grid gap-8 xl:grid-cols-[260px_minmax(0,1fr)] xl:gap-14">
               <header>
-                <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-red-600 dark:text-red-400">03 / Zona sensitif</p>
+                <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-emerald">03 / Komunitas & Perks</p>
+                <h2 id="community-title" class="mt-3 text-2xl font-black tracking-[-.035em]">VIP Member Lounge</h2>
+                <p class="mt-3 text-sm leading-6 text-brand-muted">Akses ke grup diskusi eksklusif dan channel riset harian bersama tim analis Avenir.</p>
+              </header>
+
+              <div class="space-y-4">
+                <!-- Discord VIP Card (Tersedia untuk Member Langganan / Trial) -->
+                <div class="border border-brand-border bg-brand-surface p-5 transition-colors hover:border-brand-emerald sm:p-6">
+                  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-start gap-4">
+                      <div class="grid size-11 shrink-0 place-items-center border border-brand-border bg-[#5865F2]/10 text-[#5865F2]">
+                        <MessageSquare :size="20" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <strong class="text-base font-black text-brand-ink">Discord VIP Server</strong>
+                          <span
+                            class="inline-flex items-center border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider"
+                            :class="hasActivePremium
+                              ? 'border-brand-emerald/40 bg-brand-emerald/10 text-brand-emerald'
+                              : 'border-brand-border bg-brand-soft text-brand-muted'"
+                          >
+                            {{ hasActivePremium ? 'Akses Terbuka' : 'Member / Trial' }}
+                          </span>
+                        </div>
+                        <p class="mt-1 text-xs leading-5 text-brand-muted">
+                          Diskusi pasar modal harian, channel riset saham IHSG, dan ruang tanya jawab langsung dengan tim riset Avenir.
+                        </p>
+                      </div>
+                    </div>
+                    <a
+                      href="https://discord.gg/J2YHTNVm"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 font-mono text-[10px] font-black uppercase tracking-[0.08em] text-brand-paper transition-colors hover:border-brand-emerald hover:bg-brand-emerald"
+                    >
+                      Buka Discord VIP <ExternalLink :size="12" />
+                    </a>
+                  </div>
+                </div>
+
+                <!-- WhatsApp VIP Card -->
+                <div
+                  class="border p-5 transition-colors sm:p-6"
+                  :class="isPlatinumSubscriber
+                    ? 'border-brand-emerald/40 bg-brand-emerald/5'
+                    : 'border-brand-border/80 bg-brand-soft/60'"
+                >
+                  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-start gap-4">
+                      <div
+                        class="grid size-11 shrink-0 place-items-center border"
+                        :class="isPlatinumSubscriber
+                          ? 'border-brand-border bg-[#25D366]/10 text-[#25D366]'
+                          : 'border-brand-border bg-brand-soft text-brand-muted'"
+                      >
+                        <MessageCircle :size="20" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <strong class="text-base font-black text-brand-ink">WhatsApp VIP Group</strong>
+                          <span
+                            class="inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider"
+                            :class="isPlatinumSubscriber
+                              ? 'border-brand-emerald/40 bg-brand-emerald/10 text-brand-emerald'
+                              : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'"
+                          >
+                            <Check v-if="isPlatinumSubscriber" :size="10" />
+                            <Lock v-else :size="10" />
+                            {{ isPlatinumSubscriber ? 'Akses Platinum Aktif' : 'Khusus Member Platinum' }}
+                          </span>
+                        </div>
+                        <p class="mt-1 text-xs leading-5 text-brand-muted">
+                          {{ isPlatinumSubscriber
+                            ? 'Pemberitahuan kilat rilis artikel, ringkasan sentimen pagi, breaking context, dan diskusi privat langsung di aplikasi WhatsApp Anda.'
+                            : 'Eksklusif bagi member dengan paket Platinum aktif. Member paket Basic dan Pro dapat melakukan upgrade untuk membuka akses grup ini.'
+                          }}
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Button: Link WA jika Platinum, atau tombol Upgrade jika bukan Platinum -->
+                    <a
+                      v-if="isPlatinumSubscriber"
+                      href="https://chat.whatsapp.com/FIlXOsCcXkc6DTMSKU3wmT"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 border border-brand-emerald bg-brand-emerald px-4 font-mono text-[10px] font-black uppercase tracking-[0.08em] text-white transition-colors hover:bg-brand-ink"
+                    >
+                      Gabung WhatsApp <ExternalLink :size="12" />
+                    </a>
+                    <Link
+                      v-else
+                      href="/langganan"
+                      class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 border border-amber-500/40 bg-amber-500/10 px-4 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-amber-700 transition-colors hover:bg-amber-500 hover:text-white dark:text-amber-300"
+                    >
+                      <Lock :size="12" /> Upgrade ke Platinum →
+                    </Link>
+                  </div>
+                </div>
+
+                <!-- Guidance note -->
+                <div v-if="!isPlatinumSubscriber" class="border-l-2 border-brand-emerald bg-brand-soft p-4 text-xs leading-5 text-brand-muted">
+                  <p>
+                    <strong class="text-brand-ink">Ketentuan Komunitas:</strong> Akses grup WhatsApp VIP memerlukan paket langganan <strong>Platinum</strong> aktif. Pengguna paket Basic dan Pro dapat meng-upgrade paket melalui halaman Langganan.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 04. Zona Bahaya -->
+          <section id="section-danger" class="scroll-mt-24 py-10 lg:py-12" aria-labelledby="delete-title">
+            <div class="grid gap-8 xl:grid-cols-[260px_minmax(0,1fr)] xl:gap-14">
+              <header>
+                <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-red-600 dark:text-red-400">04 / Zona sensitif</p>
                 <h2 id="delete-title" class="mt-3 text-2xl font-black tracking-[-.035em]">Hapus akun</h2>
               </header>
               <div class="border border-red-500/30 bg-red-500/5 p-5 sm:p-6">

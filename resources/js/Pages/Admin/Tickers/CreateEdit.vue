@@ -512,14 +512,14 @@ const copyPrompt = async () => {
                         <div class="bg-[#121614] border border-emerald-950/40 rounded-2xl p-6">
                             <h3 class="text-base font-bold text-white mb-4">Relasi Riset & Artikel</h3>
                             <select v-model="form.article_ids" multiple class="w-full h-48 bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2 text-sm text-white focus:ring-1 focus:ring-emerald-500/50">
-                                <option v-for="article in articles" :key="article.id" :value="article.id">{{ article.title }}</option>
+                                <option v-for="article in articles" :key="article.id" :value="article.id">{{ $formatEditorialTitle(article.title) }}</option>
                             </select>
                             <p class="text-xs text-slate-500 mt-2">Tahan tombol Ctrl/Cmd untuk memilih banyak.</p>
                         </div>
                         <div class="bg-[#121614] border border-emerald-950/40 rounded-2xl p-6">
                             <h3 class="text-base font-bold text-white mb-4">Relasi Disclosures</h3>
                             <select v-model="form.disclosure_ids" multiple class="w-full h-48 bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2 text-sm text-white focus:ring-1 focus:ring-emerald-500/50">
-                                <option v-for="disclosure in disclosures" :key="disclosure.id" :value="disclosure.id">{{ disclosure.title }}</option>
+                                <option v-for="disclosure in disclosures" :key="disclosure.id" :value="disclosure.id">{{ $formatEditorialTitle(disclosure.title) }}</option>
                             </select>
                         </div>
                     </div>

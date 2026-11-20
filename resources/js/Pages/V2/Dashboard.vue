@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   Grid2X2,
   List,
   LockKeyhole,
@@ -17,11 +18,18 @@ import NewMarketStrip from '@/Components/NewMarketStrip.vue';
 
 const props = defineProps({
   researches: { type: Array, default: () => [] },
+  hasResearchAccess: { type: Boolean, default: false },
   unlockedTickers: { type: Array, default: () => [] },
+  trialResearchIds: { type: Array, default: () => [] },
 });
 
 const page = usePage();
-const user = computed(() => page.props.auth?.user ?? null);
+const auth = computed(() => page.props.auth ?? {});
+const user = computed(() => auth.value.user ?? null);
+const hasActivePremium = computed(() => Boolean(auth.value.hasActivePremium));
+const isTrial = computed(() => Boolean(auth.value.isTrial));
+const isPaidSubscriber = computed(() => Boolean(auth.value.isPaidSubscriber));
+
 const openAuth = (tab = 'login') => router.visit(tab === 'register' ? '/register' : '/login');
 
 const searchQuery = ref('');
@@ -33,7 +41,7 @@ const selectedYear = ref('Semua');
 const sortOrder = ref('Terbaru');
 const viewMode = ref('grid');
 const currentPage = ref(1);
-const itemsPerPage = 9;
+const itemsPerPage = 10;
 
 const cleanValues = (values) => ['Semua', ...new Set(values.filter(Boolean).map((value) => String(value).trim()))];
 const uniqueSectors = computed(() => cleanValues(props.researches.map((item) => item.sector)));
@@ -62,8 +70,8 @@ const filteredResearches = computed(() => {
       return true;
     })
     .sort((first, second) => {
-      const firstDate = new Date(first.created_at || first.date || 0).getTime();
-      const secondDate = new Date(second.created_at || second.date || 0).getTime();
+      const firstDate = new Date(first.date || first.created_at || 0).getTime();
+      const secondDate = new Date(second.date || second.created_at || 0).getTime();
       return sortOrder.value === 'Terbaru' ? secondDate - firstDate : firstDate - secondDate;
     });
 });
@@ -97,6 +105,11 @@ const topSectors = computed(() => {
 
 const reportHref = (item) => item?.slug ? `/katalog/${item.slug}` : `/katalog/${item?.id}`;
 const reportImage = (item) => item?.image || '/images/avenir-editorial-desk.webp';
+const displayTicker = (item) => {
+  const ticker = String(item?.ticker ?? '').trim();
+  if (ticker && ticker.toUpperCase() !== 'N/A') return ticker;
+  return item?.company_name || item?.title || '—';
+};
 const formatPrice = (value) => {
   if (value === null || value === undefined || value === '') return '-';
   if (Number.isNaN(Number(value))) return value;
@@ -109,7 +122,23 @@ const formatDate = (item) => {
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 };
-const isUnlocked = (item) => !item?.is_premium || props.unlockedTickers.includes(item?.ticker);
+const isUnlocked = (item) => {
+  if (!item?.is_premium) return true;
+  if (props.hasResearchAccess) return true;
+  if (isTrial.value) return props.trialResearchIds.includes(Number(item?.id));
+  if (props.unlockedTickers.includes(item?.ticker)) return true;
+  return false;
+};
+const reportAccessLabel = (item) => {
+  if (
+    item?.is_premium
+    && isTrial.value
+    && !props.trialResearchIds.includes(Number(item.id))
+  ) {
+    return 'Premium';
+  }
+  return isUnlocked(item) ? 'Akses terbuka' : 'Premium';
+};
 const selectSector = (sector) => {
   selectedSector.value = sector;
   currentPage.value = 1;
@@ -130,6 +159,31 @@ const changePage = (nextPage) => {
   currentPage.value = nextPage;
   document.querySelector('#research-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
+
+const featuredCta = computed(() => {
+  if (isPaidSubscriber.value) {
+    return {
+      label: 'Baca Riset Lengkap',
+      href: reportHref(featuredReport.value),
+    };
+  }
+  if (isTrial.value) {
+    return {
+      label: 'Upgrade ke Paket Penuh',
+      href: '/langganan',
+    };
+  }
+  if (user.value) {
+    return {
+      label: 'Mulai Trial 7 Hari',
+      href: '/langganan',
+    };
+  }
+  return {
+    label: 'Daftar & Mulai Trial',
+    href: '/register',
+  };
+});
 
 watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, selectedYear, sortOrder], () => {
   currentPage.value = 1;
@@ -157,7 +211,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
         <div class="flex min-h-[390px] flex-col justify-center px-4 py-12 sm:px-6 sm:py-16 lg:min-h-[520px] lg:px-12 lg:py-20">
           <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-emerald">Research Desk</p>
           <h1 class="mt-4 max-w-[9ch] text-[clamp(3rem,7vw,6.6rem)] font-black leading-[0.88] tracking-[-0.065em]">
-            Riset yang terukur.
+            Riset yang Terukur.
           </h1>
           <p class="mt-6 max-w-[52ch] text-[15px] leading-7 text-brand-muted">
             Tesis investasi, valuasi, dan risiko emiten Indonesia yang dapat Anda uji kembali.
@@ -176,16 +230,16 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
               <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">Laporan unggulan</p>
               <Link :href="reportHref(featuredReport)" class="group mt-4 block">
                 <h2 class="max-w-[18ch] text-[clamp(1.8rem,3.2vw,3.2rem)] font-black leading-[0.96] tracking-[-0.045em] group-hover:text-emerald-300">
-                  {{ featuredReport.title }}
+                  {{ $formatEditorialTitle(featuredReport.title) }}
                 </h2>
                 <div class="mt-5 grid grid-cols-2 gap-4 border-t border-white/20 pt-4 font-mono text-[10px] text-white/65 sm:grid-cols-3">
-                  <span><b class="block text-white">{{ featuredReport.ticker || 'N/A' }}</b>Ticker</span>
+                  <span><b class="block text-white">{{ displayTicker(featuredReport) }}</b>Ticker</span>
                   <span><b class="block text-white">{{ featuredReport.recommendation || '-' }}</b>Rekomendasi</span>
                   <span><b class="block text-white">{{ featuredReport.upside || '-' }}</b>Upside</span>
                 </div>
               </Link>
-              <Link href="/langganan" class="v2-cta-button mt-7 inline-flex min-h-11 items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
-                Mulai trial 7 hari
+              <Link :href="featuredCta.href" class="v2-cta-button mt-7 inline-flex min-h-11 items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
+                {{ featuredCta.label }}
                 <ArrowRight :size="15" :stroke-width="2" aria-hidden="true" />
               </Link>
             </div>
@@ -199,11 +253,11 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
       <section class="grid border-b border-brand-border sm:grid-cols-3" aria-label="Ringkasan katalog">
         <div class="border-b border-brand-border px-5 py-5 sm:border-b-0 sm:border-r lg:px-8">
           <strong class="font-mono text-2xl font-black">{{ researches.length }}</strong>
-          <span class="ml-2 text-xs text-brand-muted">laporan tersedia</span>
+          <span class="ml-2 text-xs text-brand-muted">laporan Tersedia</span>
         </div>
         <div class="border-b border-brand-border px-5 py-5 sm:border-b-0 sm:border-r lg:px-8">
           <strong class="font-mono text-2xl font-black">{{ totalPremium }}</strong>
-          <span class="ml-2 text-xs text-brand-muted">laporan premium</span>
+          <span class="ml-2 text-xs text-brand-muted">laporan Premium</span>
         </div>
         <div class="px-5 py-5 lg:px-8">
           <strong class="font-mono text-2xl font-black">{{ uniqueSectors.length - 1 }}</strong>
@@ -213,7 +267,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
 
       <section id="research-catalog" class="scroll-mt-36 px-4 py-10 sm:px-6 sm:py-14 lg:px-12 lg:py-20">
         <div class="mb-8 max-w-[680px]">
-          <h2 class="text-[clamp(2rem,4vw,3.8rem)] font-black leading-none tracking-[-0.055em]">Katalog riset</h2>
+          <h2 class="text-[clamp(2rem,4vw,3.8rem)] font-black leading-none tracking-[-0.055em]">Katalog Riset</h2>
           <p class="mt-4 max-w-[56ch] text-sm leading-6 text-brand-muted">Cari berdasarkan emiten, sektor, rekomendasi, jenis laporan, analis, atau tahun terbit.</p>
         </div>
 
@@ -226,35 +280,50 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
                 <input v-model="searchQuery" type="search" placeholder="Ticker, perusahaan, atau topik" class="h-11 w-full border border-brand-border bg-brand-paper pl-9 pr-3 text-sm text-brand-ink outline-none placeholder:text-brand-muted focus:border-brand-emerald">
               </span>
             </label>
-            <label class="grid gap-2">
+            <label class="grid min-w-0 gap-2">
               <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Sektor</span>
-              <select v-model="selectedSector" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                <option v-for="option in uniqueSectors" :key="option">{{ option }}</option>
-              </select>
+              <span class="relative block min-w-0">
+                <select v-model="selectedSector" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option v-for="option in uniqueSectors" :key="option">{{ option }}</option>
+                </select>
+                <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
-            <label class="grid gap-2">
+            <label class="grid min-w-0 gap-2">
               <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Rekomendasi</span>
-              <select v-model="selectedRec" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                <option v-for="option in uniqueRecs" :key="option">{{ option }}</option>
-              </select>
+              <span class="relative block min-w-0">
+                <select v-model="selectedRec" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option v-for="option in uniqueRecs" :key="option">{{ option }}</option>
+                </select>
+                <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
-            <label class="grid gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Jenis laporan</span>
-              <select v-model="selectedType" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                <option v-for="option in uniqueTypes" :key="option">{{ option }}</option>
-              </select>
+            <label class="grid min-w-0 gap-2">
+              <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Jenis Laporan</span>
+              <span class="relative block min-w-0">
+                <select v-model="selectedType" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option v-for="option in uniqueTypes" :key="option">{{ option }}</option>
+                </select>
+                <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
-            <label class="grid gap-2">
+            <label class="grid min-w-0 gap-2">
               <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Analis</span>
-              <select v-model="selectedAnalyst" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                <option v-for="option in uniqueAnalysts" :key="option">{{ option }}</option>
-              </select>
+              <span class="relative block min-w-0">
+                <select v-model="selectedAnalyst" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option v-for="option in uniqueAnalysts" :key="option">{{ option }}</option>
+                </select>
+                <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
-            <label class="grid gap-2">
+            <label class="grid min-w-0 gap-2">
               <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Tahun</span>
-              <select v-model="selectedYear" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                <option v-for="option in uniqueYears" :key="option">{{ option }}</option>
-              </select>
+              <span class="relative block min-w-0">
+                <select v-model="selectedYear" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option v-for="option in uniqueYears" :key="option">{{ option }}</option>
+                </select>
+                <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
             <button type="button" class="mt-auto inline-flex h-11 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
               <SlidersHorizontal :size="14" aria-hidden="true" />
@@ -265,21 +334,25 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
 
         <div class="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1fr)_270px] lg:gap-14">
           <div id="research-results" class="min-w-0 scroll-mt-36">
-            <div class="flex flex-wrap items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
+            <div class="grid gap-4 border-b-2 border-brand-ink pb-4 sm:flex sm:items-end sm:justify-between">
               <div>
-                <h3 class="text-[clamp(1.5rem,3vw,2.5rem)] font-black leading-none tracking-[-0.045em]">Semua laporan</h3>
+                <h3 class="text-[clamp(1.5rem,3vw,2.5rem)] font-black leading-none tracking-[-0.045em]">Semua Laporan</h3>
                 <p class="mt-2 font-mono text-[10px] text-brand-muted">{{ filteredResearches.length }} hasil ditemukan</p>
               </div>
-              <div class="flex items-center gap-3">
-                <select v-model="sortOrder" aria-label="Urutkan laporan" class="h-9 border border-brand-border bg-brand-paper px-3 text-xs font-bold text-brand-ink outline-none focus:border-brand-emerald">
-                  <option>Terbaru</option>
-                  <option>Terlama</option>
-                </select>
-                <div class="flex border border-brand-border" aria-label="Mode tampilan">
-                  <button type="button" class="grid size-9 place-items-center transition-colors" :class="viewMode === 'grid' ? 'bg-brand-ink text-brand-paper' : 'text-brand-muted hover:text-brand-ink'" aria-label="Tampilan grid" :aria-pressed="viewMode === 'grid'" @click="viewMode = 'grid'">
+              <div class="flex min-w-0 items-center justify-between gap-3 sm:justify-end">
+                <label class="relative block min-w-0 flex-1 sm:flex-none sm:min-w-[140px]">
+                  <span class="sr-only">Urutkan laporan</span>
+                  <select v-model="sortOrder" aria-label="Urutkan laporan" class="h-10 w-full appearance-none border border-brand-border bg-brand-paper px-3 pr-9 text-xs font-bold text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                    <option>Terbaru</option>
+                    <option>Terlama</option>
+                  </select>
+                  <ChevronDown :size="15" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+                </label>
+                <div class="hidden sm:flex border border-brand-border" aria-label="Mode tampilan">
+                  <button type="button" class="grid size-9 place-items-center transition-colors cursor-pointer" :class="viewMode === 'grid' ? 'bg-brand-ink text-brand-paper' : 'text-brand-muted hover:text-brand-ink'" aria-label="Tampilan grid" :aria-pressed="viewMode === 'grid'" @click="viewMode = 'grid'">
                     <Grid2X2 :size="14" aria-hidden="true" />
                   </button>
-                  <button type="button" class="grid size-9 place-items-center border-l border-brand-border transition-colors" :class="viewMode === 'list' ? 'bg-brand-ink text-brand-paper' : 'text-brand-muted hover:text-brand-ink'" aria-label="Tampilan daftar" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'">
+                  <button type="button" class="grid size-9 place-items-center border-l border-brand-border transition-colors cursor-pointer" :class="viewMode === 'list' ? 'bg-brand-ink text-brand-paper' : 'text-brand-muted hover:text-brand-ink'" aria-label="Tampilan daftar" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'">
                     <List :size="15" aria-hidden="true" />
                   </button>
                 </div>
@@ -290,13 +363,13 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
               <Link v-for="report in paginatedReports" :key="report.id" :href="reportHref(report)" class="group flex min-h-[270px] flex-col bg-brand-surface p-5 transition-colors hover:bg-brand-soft sm:p-6" :class="viewMode === 'list' ? 'sm:min-h-0 sm:flex-row sm:items-center sm:gap-7' : ''">
                 <div class="flex items-start justify-between gap-4" :class="viewMode === 'list' ? 'sm:w-[28%] sm:shrink-0' : ''">
                   <div>
-                    <p class="font-mono text-[11px] font-black text-brand-emerald">{{ report.ticker || 'N/A' }}</p>
+                    <p class="font-mono text-[11px] font-black text-brand-emerald">{{ displayTicker(report) }}</p>
                     <p class="mt-1 line-clamp-1 text-[11px] text-brand-muted">{{ report.company_name || report.sector || 'Emiten Indonesia' }}</p>
                   </div>
                   <span class="border px-2 py-1 font-mono text-[9px] font-bold uppercase" :class="report.recommendation?.toUpperCase() === 'SELL' ? 'border-rose-500/50 text-rose-500' : 'border-brand-border text-brand-ink'">{{ report.recommendation || 'Riset' }}</span>
                 </div>
                 <div class="mt-7 flex-1" :class="viewMode === 'list' ? 'sm:mt-0' : ''">
-                  <h4 class="line-clamp-3 text-[20px] font-black leading-tight tracking-[-0.03em] group-hover:text-brand-emerald">{{ report.title }}</h4>
+                  <h4 class="line-clamp-3 text-[20px] font-black leading-tight tracking-[-0.03em] group-hover:text-brand-emerald">{{ $formatEditorialTitle(report.title) }}</h4>
                   <p class="mt-3 line-clamp-2 text-xs leading-5 text-brand-muted">{{ report.subtitle || report.report_type || 'Analisis fundamental dan valuasi dari tim Avenir Research.' }}</p>
                 </div>
                 <div class="mt-7 grid grid-cols-3 gap-3 border-t border-brand-border pt-4 font-mono text-[9px] text-brand-muted" :class="viewMode === 'list' ? 'sm:mt-0 sm:w-[34%] sm:shrink-0' : ''">
@@ -315,7 +388,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
             </div>
 
             <div v-else class="border-b border-brand-border py-16 text-center">
-              <h3 class="text-xl font-black">Laporan tidak ditemukan</h3>
+              <h3 class="text-xl font-black">Laporan Tidak Ditemukan</h3>
               <p class="mt-2 text-sm text-brand-muted">Ubah kata pencarian atau kosongkan filter untuk melihat katalog.</p>
               <button type="button" class="mt-5 border border-brand-ink px-5 py-3 text-xs font-bold hover:bg-brand-ink hover:text-brand-paper" @click="resetFilters">Reset filter</button>
             </div>
@@ -335,7 +408,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
 
           <aside class="min-w-0 lg:sticky lg:top-32 lg:self-start" aria-label="Ringkasan dan akses premium">
             <section class="border-t-4 border-brand-ink pb-7 pt-4">
-              <h3 class="text-xl font-black tracking-[-0.03em]">Sektor teratas</h3>
+              <h3 class="text-xl font-black tracking-[-0.03em]">Sektor Teratas</h3>
               <div class="mt-4 flex flex-wrap gap-2">
                 <button v-for="sector in topSectors" :key="sector.name" type="button" class="inline-flex min-h-9 items-center gap-2 border px-3 font-mono text-[10px] font-bold transition-colors" :class="selectedSector === sector.name ? 'border-brand-ink bg-brand-ink text-brand-paper' : 'border-brand-border text-brand-ink hover:border-brand-emerald hover:text-brand-emerald'" @click="selectSector(sector.name)">
                   {{ sector.name }}
@@ -355,13 +428,17 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
             </section>
 
             <section class="relative overflow-hidden bg-[#101713] p-5 text-white">
-              <img src="/images/news/financial-analysis.webp" alt="Analis menelaah data finansial" class="absolute inset-0 h-full w-full object-cover opacity-20" loading="lazy">
+              <img src="/images/avenir-editorial-desk.webp" alt="Analis menelaah data finansial" class="absolute inset-0 h-full w-full object-cover opacity-20" loading="lazy">
               <span class="absolute inset-0 bg-[#101713]/80" aria-hidden="true"></span>
               <div class="relative">
-                <h3 class="max-w-[12ch] text-2xl font-black leading-[0.98] tracking-[-0.04em]">Pilih akses yang sesuai.</h3>
-                <p class="mt-3 text-[13px] leading-6 text-white/65">Lihat perbedaan durasi dan akses pada setiap paket Avenir.</p>
-                <Link href="/langganan" class="v2-cta-button mt-5 inline-flex min-h-10 w-full items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
-                  Bandingkan paket
+                <h3 class="max-w-[14ch] text-2xl font-black leading-[0.98] tracking-[-0.04em]">
+                  {{ isPaidSubscriber ? 'Kelola langganan Anda.' : (isTrial ? 'Tingkatkan paket Anda.' : 'Pilih akses yang sesuai.') }}
+                </h3>
+                <p class="mt-3 text-[13px] leading-6 text-white/65">
+                  {{ isPaidSubscriber ? 'Periksa status masa aktif dan detail fasilitas paket Anda.' : (isTrial ? 'Upgrade ke langganan berbayar untuk membuka akses WhatsApp VIP dan model Excel.' : 'Lihat perbedaan durasi dan akses pada setiap paket Avenir.') }}
+                </p>
+                <Link :href="isPaidSubscriber ? '/profile' : '/langganan'" class="v2-cta-button mt-5 inline-flex min-h-10 w-full items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
+                  {{ isPaidSubscriber ? 'Pengaturan Profil & Paket' : (isTrial ? 'Upgrade Langganan Sekarang' : 'Bandingkan Paket') }}
                   <ArrowRight :size="14" aria-hidden="true" />
                 </Link>
               </div>

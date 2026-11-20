@@ -46,6 +46,13 @@ return [
         'default_model' => env('CHATGPT_DEFAULT_MODEL', 'gpt-4o'),
     ],
 
+    'gemini' => [
+        'api_key'       => env('GEMINI_API_KEY'),
+        'default_model' => env('GEMINI_DEFAULT_MODEL', 'gemini-3.8-flash'),
+        'fallback_models' => env('GEMINI_FALLBACK_MODELS', 'gemini-3.1-flash-lite,gemini-flash-latest'),
+        'daily_limit'   => (int) env('GEMINI_ASSIST_DAILY_LIMIT', 20),
+    ],
+
     'sectors' => [
         'key' => env('SECTOR_API_KEY'),
     ],
@@ -54,6 +61,24 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URL'),
+    ],
+
+    'brevo' => [
+        'api_key' => env('BREVO_API_KEY'),
+        'sender_email' => env('BREVO_SENDER_EMAIL'),
+        'sender_name' => env('BREVO_SENDER_NAME'),
+    ],
+
+    'invezgo' => [
+        'api_key' => env('INVEZGO_API_KEY'),
+        'base_url' => env('INVEZGO_BASE_URL', 'https://api.invezgo.com'),
+        'monthly_limit' => (int) env('INVEZGO_MONTHLY_LIMIT', 30000),
+        'admin_alert_email' => env('INVEZGO_ALERT_EMAIL', 'avenircapital24@gmail.com'),
+    ],
+
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_MONITORING_BOT_TOKEN', '8576860546:AAFUnFYRs9bttwsxgKBMyYvh5LJ4B9LCads'),
+        'chat_id' => env('TELEGRAM_MONITORING_CHAT_ID', '-1004413785531'),
     ],
 
 ];

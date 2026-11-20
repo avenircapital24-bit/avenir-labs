@@ -9,36 +9,115 @@ def parse_ownership_mapping_excel(file_path):
     import openpyxl
     if not file_path or not os.path.exists(file_path):
         return {}
+    
+    mapping = {}
+
+    def extract_from_wb(wb):
+        # 1. Legacy mapping sheet 'Financial Data and Ratio'
+        if 'Financial Data and Ratio' in wb.sheetnames:
+            sheet = wb['Financial Data and Ratio']
+            for row in sheet.iter_rows(values_only=True):
+                if not row or len(row) < 7:
+                    continue
+                code = str(row[5]).strip().upper() if row[5] else ""
+                if not code or code == 'CODE' or len(code) > 6:
+                    continue
+                ubo = str(row[8]).strip() if len(row) > 8 and row[8] else ""
+                pdf_link = str(row[9]).strip() if len(row) > 9 and row[9] else ""
+                pengendali = str(row[10]).strip() if len(row) > 10 and row[10] else ""
+                alamat = str(row[11]).strip() if len(row) > 11 and row[11] else ""
+                indikasi_proxy = str(row[12]).strip() if len(row) > 12 and row[12] else ""
+                status = str(row[13]).strip() if len(row) > 13 and row[13] else ""
+                
+                mapping[code] = {
+                    "ubo": ubo,
+                    "pdf_link": pdf_link,
+                    "pengendali": pengendali,
+                    "alamat": alamat,
+                    "indikasi_proxy": indikasi_proxy,
+                    "status": status
+                }
+
+        # 2. Integrated Research '10 Audit UBO 122'
+        if '10 Audit UBO 122' in wb.sheetnames:
+            sheet = wb['10 Audit UBO 122']
+            for row in sheet.iter_rows(min_row=2, values_only=True):
+                if not row or len(row) < 8:
+                    continue
+                grp_name = str(row[1]).strip() if row[1] else ''
+                ubo_name = str(row[2]).strip() if row[2] else ''
+                audit_lvl = str(row[3]).strip() if row[3] else ''
+                tickers_str = str(row[5]).strip() if row[5] else ''
+                pdf_link = str(row[7]).strip() if row[7] else ''
+                
+                tickers = [t.strip().upper() for t in tickers_str.split(',') if t.strip()]
+                for tkr in tickers:
+                    if len(tkr) <= 6:
+                        prev = mapping.get(tkr, {})
+                        mapping[tkr] = {
+                            "ubo": prev.get("ubo") or ubo_name,
+                            "pdf_link": prev.get("pdf_link") or pdf_link,
+                            "pengendali": prev.get("pengendali") or grp_name,
+                            "alamat": prev.get("alamat") or '',
+                            "indikasi_proxy": prev.get("indikasi_proxy") or audit_lvl,
+                            "status": prev.get("status") or ('Berhasil' if pdf_link else 'Audit Riset')
+                        }
+
+        # 3. Clean relations '02 Relasi Bersih'
+        if '02 Relasi Bersih' in wb.sheetnames:
+            sheet = wb['02 Relasi Bersih']
+            for row in sheet.iter_rows(min_row=5, values_only=True):
+                if not row or len(row) < 3:
+                    continue
+                grp_name = str(row[1]).strip() if row[1] else ''
+                tkr = str(row[2]).strip().upper() if row[2] else ''
+                if not tkr or len(tkr) > 6:
+                    continue
+                rel_url = str(row[8]).strip() if len(row) > 8 and row[8] else ''
+                ubo_name = str(row[10]).strip() if len(row) > 10 and row[10] else ''
+                audit_lvl = str(row[11]).strip() if len(row) > 11 and row[11] else ''
+                
+                if tkr not in mapping:
+                    mapping[tkr] = {
+                        "ubo": ubo_name,
+                        "pdf_link": rel_url if rel_url.endswith('.pdf') else '',
+                        "pengendali": grp_name,
+                        "alamat": '',
+                        "indikasi_proxy": audit_lvl,
+                        "status": 'Relasi Terintegrasi'
+                    }
+                else:
+                    if not mapping[tkr].get("ubo") and ubo_name:
+                        mapping[tkr]["ubo"] = ubo_name
+                    if not mapping[tkr].get("pengendali") and grp_name:
+                        mapping[tkr]["pengendali"] = grp_name
+                    if not mapping[tkr].get("pdf_link") and rel_url.endswith('.pdf'):
+                        mapping[tkr]["pdf_link"] = rel_url
+
     try:
         wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
-        sheet = wb['Financial Data and Ratio'] if 'Financial Data and Ratio' in wb.sheetnames else wb.active
-        mapping = {}
-        for row in sheet.iter_rows(values_only=True):
-            if not row or len(row) < 7:
-                continue
-            code = str(row[5]).strip().upper() if row[5] else ""
-            if not code or code == 'CODE' or len(code) > 6:
-                continue
-            ubo = str(row[8]).strip() if len(row) > 8 and row[8] else ""
-            pdf_link = str(row[9]).strip() if len(row) > 9 and row[9] else ""
-            pengendali = str(row[10]).strip() if len(row) > 10 and row[10] else ""
-            alamat = str(row[11]).strip() if len(row) > 11 and row[11] else ""
-            indikasi_proxy = str(row[12]).strip() if len(row) > 12 and row[12] else ""
-            status = str(row[13]).strip() if len(row) > 13 and row[13] else ""
-            
-            mapping[code] = {
-                "ubo": ubo,
-                "pdf_link": pdf_link,
-                "pengendali": pengendali,
-                "alamat": alamat,
-                "indikasi_proxy": indikasi_proxy,
-                "status": status
-            }
+        extract_from_wb(wb)
         wb.close()
+
+        # Merge secondary master file if present
+        alt_paths = [
+            "docs/PRD/ownership/Avenir_Master_Konglomerasi_TERINTEGRASI_RisetMendalam_15Nov2026.xlsx",
+            "docs/PRD/ownership/Ownership_Mapping-4.xlsx",
+            "storage/app/private/ownership_excel/Avenir_Master_Konglomerasi_TERINTEGRASI_RisetMendalam_15Nov2026.xlsx"
+        ]
+        for ap in alt_paths:
+            if os.path.exists(ap) and os.path.abspath(ap) != os.path.abspath(file_path):
+                try:
+                    alt_wb = openpyxl.load_workbook(ap, read_only=True, data_only=True)
+                    extract_from_wb(alt_wb)
+                    alt_wb.close()
+                except Exception:
+                    pass
+
         return mapping
     except Exception as e:
         sys.stderr.write(f"Warning: Failed to parse mapping excel: {e}\n")
-        return {}
+        return mapping
 
 
 def title_case(s):
@@ -112,18 +191,136 @@ def get_entity_key(kind, ticker_or_name, master_stocks=None):
 
 def num(v):
     if v == '' or v is None: return None
+    if isinstance(v, (int, float)):
+        return float(v) if not math.isnan(v) else None
     try:
-        s = str(v).replace(',', '').strip()
+        s = str(v).strip()
+        if not s or s == '-':
+            return None
+        # Handle Indonesian thousands-separator strings like "800.000", "-590.000", "1.737.847.400"
+        if re.match(r'^-?\d{1,3}(\.\d{3})+$', s):
+            s = s.replace('.', '')
+        elif '.' in s and ',' in s:
+            if s.rfind(',') > s.rfind('.'):
+                s = s.replace('.', '').replace(',', '.')
+            else:
+                s = s.replace(',', '')
+        else:
+            s = s.replace(',', '')
         n = float(s)
         return n if not math.isnan(n) else None
     except ValueError:
         return None
 
+def parse_ksei_txt_file(file_path):
+    if not file_path or not os.path.exists(file_path):
+        return None
+    try:
+        issuers = {}
+        date_now = ""
+        with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            for line in f:
+                line_str = line.strip()
+                if not line_str:
+                    continue
+                parts = [p.strip() for p in line_str.split('|')]
+                if len(parts) < 15:
+                    parts = [p.strip() for p in line_str.split(',')]
+                if len(parts) < 15:
+                    continue
+                
+                if 'Code' in parts[1] or 'Date' in parts[0] or 'EQUITY' not in parts[2].upper():
+                    continue
+                
+                raw_date = parts[0]
+                ticker = parts[1].upper()
+                if not ticker or len(ticker) > 6:
+                    continue
+                
+                if not date_now and raw_date:
+                    try:
+                        d_parsed = pd.to_datetime(raw_date)
+                        date_now = d_parsed.strftime('%Y-%m-%d')
+                    except:
+                        date_now = raw_date
+
+                sec_num = num(parts[3]) if len(parts) > 3 else 0
+                price = num(parts[4]) if len(parts) > 4 else 0
+                local_total = num(parts[14]) if len(parts) > 14 else 0
+                foreign_total = num(parts[24]) if len(parts) > 24 else 0
+
+                rows = []
+                if local_total and local_total > 0:
+                    pct_loc = round((local_total / sec_num * 100), 2) if sec_num else 50.0
+                    rows.append({
+                        'investor': 'INVESTOR LOKAL (KSEI)',
+                        'broker': '-',
+                        'change': 0,
+                        'pctNow': pct_loc,
+                        'pctPrev': pct_loc,
+                        'sharesNow': local_total,
+                        'sharesPrev': local_total,
+                        'type': 'Lokal',
+                        'domicile': 'LOCAL',
+                        'brokerCount': 1,
+                        'pct': pct_loc,
+                        'shares': local_total,
+                        'prev': pct_loc,
+                        'lf': 'L',
+                        'cls': 'Lokal'
+                    })
+                if foreign_total and foreign_total > 0:
+                    pct_for = round((foreign_total / sec_num * 100), 2) if sec_num else 50.0
+                    rows.append({
+                        'investor': 'INVESTOR ASING (KSEI)',
+                        'broker': '-',
+                        'change': 0,
+                        'pctNow': pct_for,
+                        'pctPrev': pct_for,
+                        'sharesNow': foreign_total,
+                        'sharesPrev': foreign_total,
+                        'type': 'Asing',
+                        'domicile': 'FOREIGN',
+                        'brokerCount': 1,
+                        'pct': pct_for,
+                        'shares': foreign_total,
+                        'prev': pct_for,
+                        'lf': 'F',
+                        'cls': 'Asing'
+                    })
+
+                if rows:
+                    issuers[ticker] = rows
+
+        return {
+            'kind': 'tipe',
+            'date': date_now or '2026-08-31',
+            'dateNow': date_now or '2026-08-31',
+            'datePrev': '',
+            'issuers': issuers,
+            'source': 'KSEI Balancepos Text'
+        }
+    except Exception as e:
+        sys.stderr.write(f"Warning: Failed to parse txt file: {e}\n")
+        return None
+
 def parse_ksei_workbook(file_path):
     if not file_path or file_path == 'none' or not os.path.exists(file_path):
         return {'dateNow': '', 'datePrev': '', 'issuers': {}}
-    import openpyxl
-    wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+    
+    if file_path.lower().endswith('.txt') or file_path.lower().endswith('.csv'):
+        txt_res = parse_ksei_txt_file(file_path)
+        if txt_res:
+            return txt_res
+
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+    except Exception as e:
+        txt_res = parse_ksei_txt_file(file_path)
+        if txt_res:
+            return txt_res
+        raise e
     ws = wb.active
     row_iter = ws.iter_rows(values_only=True)
     
@@ -180,6 +377,9 @@ def parse_ksei_workbook(file_path):
         sharesPrev = cur['sharesPrev']
         if sharesPrev is None and cur['sharesNow'] is not None:
             sharesPrev = cur['sharesNow'] - totchg
+
+        # Prefer net investor change (sharesNow - sharesPrev) when both exist to avoid per-broker transfer / scaling artifacts
+        net_chg = (cur['sharesNow'] - sharesPrev) if (cur['sharesNow'] is not None and sharesPrev is not None) else totchg
             
         if cur['ticker'] not in issuers:
             issuers[cur['ticker']] = []
@@ -187,7 +387,7 @@ def parse_ksei_workbook(file_path):
         issuers[cur['ticker']].append({
             'investor': cur['investor'],
             'broker': broker,
-            'change': totchg,
+            'change': net_chg,
             'pctNow': cur['pctNow'],
             'pctPrev': cur['pctPrev'],
             'sharesNow': cur['sharesNow'],
@@ -263,8 +463,20 @@ def date_from_rows(rows, startIdx, col):
 def parse_monthly_workbook(file_path):
     if not file_path or file_path == 'none' or not os.path.exists(file_path):
         return {'kind': 'unknown', 'date': '', 'issuers': {}}
-    import openpyxl
-    wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+    
+    if file_path.lower().endswith('.txt') or file_path.lower().endswith('.csv'):
+        txt_res = parse_ksei_txt_file(file_path)
+        if txt_res:
+            return txt_res
+
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+    except Exception as e:
+        txt_res = parse_ksei_txt_file(file_path)
+        if txt_res:
+            return txt_res
+        raise e
     ws = wb.active
     row_iter = ws.iter_rows(values_only=True)
     
@@ -300,37 +512,83 @@ def parse_monthly_workbook(file_path):
     if 'INVESTOR_NAME' in flat or 'INVESTOR NAME' in flat:
         h = find_header_in_buffer('SHARE_CODE')
         if h < 0: h = find_header_in_buffer('SHARE CODE')
-        hi = h if h >= 0 else 5
+        if h < 0: h = find_header_in_buffer('KODE EFEK')
+        hi = h if h >= 0 else 4
         date = get_date_from_buffer(hi+1, 0)
         
+        # Dynamic header mapping across KSEI format revisions
+        hdr = buffer[hi] if hi < len(buffer) else []
+        col_map = {}
+        for c_idx, cell in enumerate(hdr):
+            if cell is not None and str(cell).strip():
+                clean_name = re.sub(r'[^A-Z0-9%]', '', str(cell).strip().upper())
+                col_map[clean_name] = c_idx
+
+        c_ticker = col_map.get('SHARECODE', col_map.get('KODEEFEK', col_map.get('STOCKCODE', 1)))
+        c_inv = col_map.get('INVESTORNAME', col_map.get('NAMAPEMEGANGSAHAM', 3))
+        c_cls = col_map.get('INVESTORCLASSIFICATION', col_map.get('INVESTORTYPE', col_map.get('KLASIFIKASI', 4)))
+        c_ctrl = col_map.get('CONTROLLERORAFFILIATE', col_map.get('STATUSPENGENDALI', -1))
+        c_lf = col_map.get('LOCALFOREIGN', col_map.get('STATUSLOKALASING', (5 if c_ctrl < 0 else 6)))
+        c_dom = col_map.get('DOMICILE', col_map.get('DOMISILI', (7 if c_ctrl < 0 else 8)))
+        c_shares = col_map.get('TOTALHOLDINGSHARES', col_map.get('TOTALSHARES', col_map.get('JUMLAHSAHAM', (10 if c_ctrl < 0 else 11))))
+        c_pct = col_map.get('PERCENTAGE', col_map.get('PERSENTASE', col_map.get('%', (11 if c_ctrl < 0 else 12))))
+
+        def parse_satu_row(r):
+            if len(r) <= max(c_ticker, c_inv) or not r[c_ticker]:
+                return None, None
+            t = str(r[c_ticker]).strip()
+            if not t or t.upper() in ['SHARE_CODE', 'SHARE CODE', 'KODE EFEK']:
+                return None, None
+
+            inv = str(r[c_inv]).strip() if len(r) > c_inv and r[c_inv] is not None else ''
+            cls_val = str(r[c_cls]).strip() if len(r) > c_cls and r[c_cls] is not None else ''
+            ctrl_val = str(r[c_ctrl]).strip() if c_ctrl >= 0 and len(r) > c_ctrl and r[c_ctrl] is not None else ''
+            raw_lf = str(r[c_lf]).strip().upper() if len(r) > c_lf and r[c_lf] is not None else ''
+            dom = str(r[c_dom]).strip() if len(r) > c_dom and r[c_dom] is not None else ''
+
+            if raw_lf in ['L', 'LOCAL', 'LOKAL']:
+                lf_val = 'L'
+            elif raw_lf in ['F', 'A', 'FOREIGN', 'ASING']:
+                lf_val = 'F'
+            else:
+                lf_val = 'L' if ('LOCAL' in dom.upper() or 'INDONESIA' in dom.upper()) else ('F' if dom else 'L')
+
+            shares_val = num(r[c_shares]) if len(r) > c_shares else None
+            pct_val = num(r[c_pct]) if len(r) > c_pct else None
+
+            # Critical guardrail: Percentage must be <= 100%
+            if pct_val is not None and pct_val > 100:
+                for col_cand in range(len(r) - 1, -1, -1):
+                    cand_v = num(r[col_cand])
+                    if cand_v is not None and 0 < cand_v <= 100:
+                        if shares_val is None or shares_val == 0 or shares_val < cand_v:
+                            shares_val = pct_val
+                        pct_val = cand_v
+                        break
+
+            return t, {
+                'investor': inv,
+                'cls': cls_val,
+                'ctrl': ctrl_val,
+                'lf': lf_val,
+                'domicile': dom,
+                'shares': shares_val,
+                'pct': pct_val
+            }
+
         issuers = {}
         for i in range(hi+1, len(buffer)):
-            r = buffer[i]
-            if len(r) < 2 or r[1] == '': continue
-            t = str(r[1]).strip()
-            if t not in issuers: issuers[t] = []
-            issuers[t].append({
-                'investor': str(r[3]).strip() if len(r) > 3 else '',
-                'cls': str(r[4]).strip() if len(r) > 4 else '',
-                'lf': str(r[5]).strip() if len(r) > 5 else '',
-                'domicile': str(r[7]).strip() if len(r) > 7 else '',
-                'shares': num(r[10]) if len(r) > 10 else None,
-                'pct': num(r[11]) if len(r) > 11 else None
-            })
+            t, item = parse_satu_row(buffer[i])
+            if t and item:
+                if t not in issuers: issuers[t] = []
+                issuers[t].append(item)
         
         for r_raw in row_iter:
             r = ["" if x is None else x for x in r_raw]
-            if len(r) < 2 or r[1] == '': continue
-            t = str(r[1]).strip()
-            if t not in issuers: issuers[t] = []
-            issuers[t].append({
-                'investor': str(r[3]).strip() if len(r) > 3 else '',
-                'cls': str(r[4]).strip() if len(r) > 4 else '',
-                'lf': str(r[5]).strip() if len(r) > 5 else '',
-                'domicile': str(r[7]).strip() if len(r) > 7 else '',
-                'shares': num(r[10]) if len(r) > 10 else None,
-                'pct': num(r[11]) if len(r) > 11 else None
-            })
+            t, item = parse_satu_row(r)
+            if t and item:
+                if t not in issuers: issuers[t] = []
+                issuers[t].append(item)
         wb.close()
         return {'kind': 'satu', 'date': date, 'issuers': issuers}
         
@@ -619,6 +877,101 @@ def collect_all_monthly(primary_path, target_kind):
     sorted_dates = sorted(results.keys(), key=parse_date_sort_key)
     return [results[d] for d in sorted_dates]
 
+def load_master_conglomerates(file_path, audits=None, edges=None):
+    import openpyxl
+    if not file_path or not os.path.exists(file_path):
+        return {}
+    try:
+        wb = openpyxl.load_workbook(file_path, data_only=True, read_only=True)
+        ws_idx = wb['Indeks 132 Jaringan'] if 'Indeks 132 Jaringan' in wb.sheetnames else None
+        ws_claim = wb['63 Klaim Okt26 Audit'] if '63 Klaim Okt26 Audit' in wb.sheetnames else None
+        if not ws_idx:
+            wb.close()
+            return {}
+
+        claims = {}
+        if ws_claim:
+            for i, r in enumerate(ws_claim.iter_rows(values_only=True)):
+                if i >= 4 and len(r) > 4 and r[3] and r[4]:
+                    t = str(r[3]).strip().upper()
+                    try:
+                        pct = float(r[4])
+                        claims[t] = {'pct': pct, 'holder': str(r[2]).strip() if r[2] else ''}
+                    except Exception:
+                        pass
+
+        groups = {}
+        for i, r in enumerate(ws_idx.iter_rows(values_only=True)):
+            if i < 4 or not r or len(r) < 2 or not r[1]:
+                continue
+            name = str(r[1]).strip()
+            parent = str(r[2]).strip() if len(r) > 2 and r[2] else name
+            kategori = str(r[3]).strip() if len(r) > 3 and r[3] else ''
+            core_str = str(r[4]).strip() if len(r) > 4 and r[4] and str(r[4]) != 'None' else ''
+            minor_str = str(r[5]).strip() if len(r) > 5 and r[5] and str(r[5]) != 'None' else ''
+
+            core_tickers = [t.strip().upper() for t in core_str.split(',') if t.strip()]
+            minor_tickers = [t.strip().upper() for t in minor_str.split(',') if t.strip()]
+
+            issuers = []
+            for t in core_tickers:
+                ek = f"E:{t}"
+                pct = claims.get(t, {}).get('pct')
+                if pct is None and audits and ek in audits:
+                    audit = audits[ek]
+                    pct = audit.get('top1') or (audit.get('controller', {}).get('pct') if audit.get('controller') else None)
+                if pct is None and edges:
+                    edge_t = next((e for e in edges if e.get('ticker') == t and e.get('pct')), None)
+                    if edge_t:
+                        pct = edge_t['pct']
+                if pct is None:
+                    pct = 50.0
+
+                issuers.append({
+                    'key': ek,
+                    'ticker': t,
+                    'controllerPct': round(float(pct), 2)
+                })
+
+            holdings = []
+            for t in minor_tickers:
+                ek = f"E:{t}"
+                pct = claims.get(t, {}).get('pct')
+                if pct is None and audits and ek in audits:
+                    audit = audits[ek]
+                    pct = audit.get('top3', 10.0)
+                if pct is None:
+                    pct = 10.0
+                if pct > 25:
+                    pct = 15.0
+
+                holdings.append({
+                    'key': ek,
+                    'ticker': t,
+                    'pct': round(float(pct), 2),
+                    'holder': parent,
+                    'controlling': False
+                })
+
+            clean_anchor = re.sub(r'[^A-Z0-9\s]', ' ', parent.upper()).strip()
+            anchors = [{'key': f'I:{clean_anchor}', 'label': parent, 'kind': 'investor'}]
+
+            groups[name] = {
+                'label': name,
+                'kategori': kategori,
+                'issuerCount': len(issuers),
+                'issuers': issuers,
+                'holdings': holdings,
+                'suspected': [],
+                'anchors': anchors,
+                'totalPct': round(sum(i['controllerPct'] for i in issuers), 2)
+            }
+        wb.close()
+        return groups
+    except Exception as e:
+        sys.stderr.write(f"Warning: Failed to load conglomerates excel: {e}\n")
+        return {}
+
 def main():
     if len(sys.argv) < 7:
         print("Usage: python3 build_ownership_excel.py <daily5pct.xlsx> <type.xlsx> <klasifikasi.xlsx> <1pct.xlsx> <brokers.json> <master_stocks.json>")
@@ -631,7 +984,11 @@ def main():
     brokers_path = sys.argv[5]
     master_stocks_path = sys.argv[6]
 
-    default_mapping = "docs/PRD/ownership/Ownership_Mapping-4.xlsx"
+    default_mapping = "docs/PRD/ownership/Avenir_Master_Konglomerasi_TERINTEGRASI_RisetMendalam_15Nov2026.xlsx"
+    if not os.path.exists(default_mapping):
+        default_mapping = "storage/app/private/ownership_excel/Avenir_Master_Konglomerasi_TERINTEGRASI_RisetMendalam_15Nov2026.xlsx"
+    if not os.path.exists(default_mapping):
+        default_mapping = "docs/PRD/ownership/Ownership_Mapping-4.xlsx"
     if not os.path.exists(default_mapping):
         default_mapping = "docs/PRD/ownership/Ownership_Mapping-3.xlsx"
     mapping_path = sys.argv[7] if len(sys.argv) > 7 else default_mapping
@@ -725,7 +1082,22 @@ def main():
             
             pct_val = h.get('pctNow') if 'pctNow' in h else h.get('pct')
             shares_val = h.get('sharesNow') if 'sharesNow' in h else h.get('shares')
-            lf_val = h.get('lf') if 'lf' in h else ("L" if "LOCAL" in str(h.get('domicile','')).upper() else "F")
+
+            # Guardrail: pct_val must not exceed 100%
+            if pct_val and pct_val > 100:
+                if shares_val is None or shares_val == 0 or shares_val < pct_val:
+                    shares_val = pct_val
+                pct_val = h.get('percentage') or h.get('pctReal')
+                if pct_val is not None and pct_val > 100:
+                    pct_val = None
+
+            raw_lf = str(h.get('lf', '')).strip().upper()
+            if raw_lf in ['L', 'LOCAL', 'LOKAL']:
+                lf_val = 'L'
+            elif raw_lf in ['F', 'A', 'FOREIGN', 'ASING']:
+                lf_val = 'F'
+            else:
+                lf_val = "L" if "LOCAL" in str(h.get('domicile','')).upper() or "INDONESIA" in str(h.get('domicile','')).upper() else "F"
             cls_val = h.get('cls') or h.get('type') or ''
 
             # Map Edge
@@ -950,38 +1322,55 @@ def main():
     }
 
     # -----------------------------------------------------------
-    # Build groups (investor yang memegang >= 2 emiten)
+    # Build groups (Master 132 Jaringan Konglomerasi BEI)
     # -----------------------------------------------------------
-    for ik, summary in investorSummaries.items():
-        if summary['nIssuers'] >= 2:
-            ctrl_issuers = []
-            minor_holdings = []
-            for i in summary['issuers']:
-                ek = f"E:{i['ticker']}"
-                if i['pct'] >= 20:
-                    ctrl_issuers.append({
-                        'key': ek,
-                        'ticker': i['ticker'],
-                        'controllerPct': round(i['pct'], 2)
-                    })
-                elif i['pct'] >= 1:
-                    minor_holdings.append({
-                        'key': ek,
-                        'ticker': i['ticker'],
-                        'pct': round(i['pct'], 2),
-                        'holder': summary['label'],
-                        'controlling': False
-                    })
-            if ctrl_issuers or minor_holdings:
-                groups[ik] = {
-                    'label': summary['label'],
-                    'issuerCount': len(ctrl_issuers),
-                    'issuers': ctrl_issuers,
-                    'holdings': minor_holdings,
-                    'suspected': [],
-                    'anchors': [{'key': ik, 'label': summary['label'], 'kind': 'investor'}],
-                    'totalPct': summary['totalPct']
-                }
+    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+    conglom_candidates = [
+        os.path.join(base_dir, "docs/PRD/ownership/Avenir_Master_Konglomerasi_BEI_132_Jaringan_Nov2026.xlsx"),
+        os.path.join(base_dir, "storage/app/private/ownership_excel/Avenir_Master_Konglomerasi_BEI_132_Jaringan_Nov2026.xlsx"),
+        "/home/hasanarofid/Downloads/Avenir_Master_Konglomerasi_BEI_132_Jaringan_Nov2026.xlsx",
+        "docs/PRD/ownership/Avenir_Master_Konglomerasi_BEI_132_Jaringan_Nov2026.xlsx"
+    ]
+    conglom_file = next((p for p in conglom_candidates if os.path.exists(p)), None)
+    if conglom_file:
+        groups = load_master_conglomerates(conglom_file, audits, edges)
+
+    # Heuristic fallback if master excel is not present
+    if not groups:
+        for ik, summary in investorSummaries.items():
+            if summary['nIssuers'] >= 2:
+                lbl_up = summary['label'].upper()
+                # Exclude custodian, nominee, and pension/social security funds from conglomerates
+                if any(w in lbl_up for w in ['BANK', 'SEKURITAS', 'SECURITIES', 'NOMINEE', 'CUSTODIAN', 'KUSTODIAN', 'DJS KETENAGAKERJAAN', 'BPJS']):
+                    continue
+                ctrl_issuers = []
+                minor_holdings = []
+                for i in summary['issuers']:
+                    ek = f"E:{i['ticker']}"
+                    if i['pct'] >= 20:
+                        ctrl_issuers.append({
+                            'key': ek,
+                            'ticker': i['ticker'],
+                            'controllerPct': round(i['pct'], 2)
+                        })
+                    elif i['pct'] >= 1:
+                        minor_holdings.append({
+                            'key': ek,
+                            'ticker': i['ticker'],
+                            'pct': round(i['pct'], 2),
+                            'holder': summary['label'],
+                            'controlling': False
+                        })
+                if ctrl_issuers or minor_holdings:
+                    groups[ik] = {
+                        'label': summary['label'],
+                        'issuerCount': len(ctrl_issuers),
+                        'issuers': ctrl_issuers,
+                        'holdings': minor_holdings,
+                        'suspected': [],
+                        'anchors': [{'key': ik, 'label': summary['label'], 'kind': 'investor'}],
+                        'totalPct': summary['totalPct']
+                    }
 
     # -----------------------------------------------------------
     # Build shadow network (sharedHolders across issuers >= 2)

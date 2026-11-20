@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Mitra;
 
 use App\Http\Controllers\Controller;
 use App\Models\Research;
+use App\Services\ImageService; //Convert image to webp
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
@@ -46,7 +47,7 @@ class ResearchController extends Controller
     {
         $authorPosition = DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
         if (!$authorPosition) {
-            $authorPosition = 'Contributor Research';
+            $authorPosition = 'Research Partner';
         }
 
         return Inertia::render('Mitra/Researches/CreateEdit', [
@@ -90,7 +91,7 @@ class ResearchController extends Controller
         $validated['author_id'] = auth()->id();
         if (empty($validated['author_role'])) {
             $profilePos = DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
-            $validated['author_role'] = $profilePos ?: 'Contributor Research';
+            $validated['author_role'] = $profilePos ?: 'Research Partner';
         }
 
         if ($request->hasFile('pdf_path')) {
@@ -98,7 +99,7 @@ class ResearchController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $validated['image'] = '/storage/' . $request->file('image')->store('covers', 'public');
+            $validated['image'] = '/storage/' . ImageService::uploadAsWebP($request->file('image'), 'covers', 80, 1600);
         }
 
         // Mitra riset tidak langsung published, melainkan pending_approval kecuali disimpan sebagai draft
@@ -133,7 +134,7 @@ class ResearchController extends Controller
             $authorPosition = $research->author_role;
         }
         if (!$authorPosition) {
-            $authorPosition = 'Contributor Research';
+            $authorPosition = 'Research Partner';
         }
 
         return Inertia::render('Mitra/Researches/CreateEdit', [
@@ -205,7 +206,7 @@ class ResearchController extends Controller
                     Storage::disk('public')->delete($oldPath);
                 }
             }
-            $validated['image'] = '/storage/' . $request->file('image')->store('covers', 'public');
+            $validated['image'] = '/storage/' . ImageService::uploadAsWebP($request->file('image'), 'covers', 80, 1600);
         } elseif ($request->has('image') && $request->image === null) {
             $validated['image'] = null; // Allow clearing
         } else {

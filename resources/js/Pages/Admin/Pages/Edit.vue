@@ -80,7 +80,7 @@ const removeTestimonialItem = (index) => {
         </Link>
         <div>
           <div class="flex items-center gap-2">
-            <h2 class="text-3xl font-extrabold tracking-tight text-white">{{ page.title }}</h2>
+            <h2 class="text-3xl font-extrabold tracking-tight text-white">{{ $formatEditorialTitle(page.title) }}</h2>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold" :class="page.is_active ? 'bg-emerald-500/10 text-emerald-450 border border-emerald-500/20' : 'bg-slate-800 text-slate-500 border border-slate-700'">
               {{ page.is_active ? 'Aktif' : 'Non-aktif' }}
             </span>
@@ -164,7 +164,7 @@ const removeTestimonialItem = (index) => {
               >
                 <div class="flex items-center gap-2">
                   <Layout class="w-4 h-4" />
-                  <span class="text-sm font-semibold">{{ section.title }}</span>
+                  <span class="text-sm font-semibold">{{ $formatEditorialTitle(section.title) }}</span>
                 </div>
                 <span class="text-xxs px-2 py-0.5 bg-[#121614] text-slate-500 rounded border border-emerald-950/25 uppercase tracking-wider font-bold">
                   {{ section.key }}
@@ -195,7 +195,7 @@ const removeTestimonialItem = (index) => {
             <form @submit.prevent="updateSection(activeSectionId)" class="p-6 md:p-8 space-y-6">
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="space-y-1">
-                  <label class="text-xs font-bold text-slate-450 uppercase tracking-wider">Judul Section (Robotonal)</label>
+                  <label class="text-xs font-bold text-slate-450 uppercase tracking-wider">Judul Section (system-uinal)</label>
                   <input 
                     v-model="sectionForm.title"
                     type="text" 

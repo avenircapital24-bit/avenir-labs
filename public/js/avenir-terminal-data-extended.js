@@ -1,1 +1,0 @@
-(function(){ var ext = { QREAL:{}, RISKDATA:{}, FLOWDATA:{}, SMIDATA:{} }; window.__TERMINAL_DB = Object.assign(window.__TERMINAL_DB || {}, ext); if(window.FINDATA && typeof window.FINDATA.sync === "function") window.FINDATA.sync(); })();

@@ -9,6 +9,7 @@ use App\Models\Article;
 use App\Models\Partner;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
+use App\Services\ImageService; //Convert image to webp
 
 class MitraController extends Controller
 {
@@ -76,17 +77,25 @@ class MitraController extends Controller
     {
         /** @var \App\Models\User $user */
         $user = Auth::user();
+        if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+            return redirect()->route('admin.dashboard');
+        }
+
         if ($user->partner) {
             if ($user->partner->is_verified) {
                 return redirect()->route('mitra.dashboard');
             }
             return redirect('/profile')->with('info', 'Anda sudah melakukan pengajuan pendaftaran mitra.');
         }
-        return Inertia::render('Mitra/Register');
+        return Inertia::render('V2/Mitra/Register');
     }
 
     public function store(Request $request)
     {
+        if (Auth::user()->hasAnyRole(['admin', 'tim_internal'])) {
+            return redirect()->route('admin.dashboard');
+        }
+
         if (Auth::user()->partner) {
             return redirect('/profile')->with('info', 'Anda sudah melakukan pengajuan pendaftaran mitra.');
         }
@@ -123,7 +132,8 @@ class MitraController extends Controller
                 if ($user->profile_photo_path) {
                     \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_photo_path);
                 }
-                $user->profile_photo_path = $request->file('profile_photo')->store('profile-photos', 'public');
+                $path = ImageService::uploadAsWebP($request->file('profile_photo'), 'profile-photos', 85, 400);
+                $user->profile_photo_path = $path;
                 $user->save();
             }
 

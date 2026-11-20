@@ -11,6 +11,8 @@ const changes = shallowRef([]);
 const audits = shallowRef({});
 const investorSummaries = shallowRef({});
 const stats = shallowRef({});
+export const rawOwnershipData = shallowRef(null);
+export const historyOwnershipData = shallowRef(null);
 
 const entityArr = shallowRef([]);
 const outEdges = shallowRef({});
@@ -19,7 +21,7 @@ const changeByFrom = shallowRef({});
 const changeByTo = shallowRef({});
 
 // Reactive UI state
-export const selectedKey = ref('E:BRPT');
+export const selectedKey = ref('E:BREN');
 export const minPct = ref(1);
 export const depth = ref(2);
 export const directionMode = ref('both');
@@ -53,6 +55,17 @@ export const edgeClass = (e) => e.direction === 'BUY' ? 'buy' : e.direction === 
 export function setSelected(k) {
     if (!entities.value[k]) return;
     selectedKey.value = k;
+    if (typeof window !== 'undefined' && typeof window.setSelected === 'function' && window._vanillaSelectedKey !== k) {
+        window.setSelected(k);
+    }
+}
+
+if (typeof window !== 'undefined') {
+  window.openTerminal = function(code) {
+    if (!code) return;
+    const sym = String(code).replace(/^[EIUBO]+:/, '').toUpperCase().trim();
+    window.location.href = `/desk-brief/terminal?symbol=${sym}`;
+  };
 }
 
 export const filteredInEdges = computed(() => (inEdges.value[selectedKey.value] || []).filter(e => e.pct >= minPct.value));
@@ -66,6 +79,7 @@ export const relatedChanges = computed(() => {
 });
 
 export function setOwnershipData(DATA) {
+    rawOwnershipData.value = DATA;
     entities.value = DATA.entities || {};
     edges.value = Array.isArray(DATA.edges) ? DATA.edges : [];
     changes.value = Array.isArray(DATA.changes) ? DATA.changes : [];
@@ -83,7 +97,7 @@ export function setOwnershipData(DATA) {
     }
     dataEmpty.value = false;
     
-    if (entities.value['E:BRPT']) selectedKey.value = 'E:BRPT';
+    if (entities.value['E:BREN']) selectedKey.value = 'E:BREN';
     else selectedKey.value = (stats.value && stats.value.defaultKey) || Object.keys(entities.value)[0] || '';
 
     const oEdges = {};
@@ -111,8 +125,6 @@ export function setOwnershipData(DATA) {
     dataLoaded.value = true;
     
     nextTick(() => {
-        // Initialize Vanilla PRD Logic after DOM is ready
-        initVanillaLogic(DATA, DATA);
         window.onVanillaSelectedKey = (key) => {
             selectedKey.value = key;
         };
@@ -122,6 +134,11 @@ export function setOwnershipData(DATA) {
         window.onVanillaSwitchTab = (tab) => {
             activeTab.value = tab;
         };
+        // Initialize Vanilla PRD Logic after DOM is ready
+        initVanillaLogic(DATA, DATA);
+        if (selectedKey.value) {
+            setSelected(selectedKey.value);
+        }
     });
 
     // Sync Vue state changes back to vanilla
@@ -146,7 +163,7 @@ export function setOwnershipData(DATA) {
 }
 
 // Async Load Data
-export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', force = false) {
+export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', historyUrl = null, force = false) {
     if (dataLoaded.value && !force) return;
     loadError.value = null;
     // Reset if force-loading (e.g. mockup vs production)
@@ -158,7 +175,20 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
             dataLoaded.value = true;
             return;
         }
-        const DATA = await res.json();
+        const text = await res.text();
+        let DATA;
+        try {
+            DATA = JSON.parse(text);
+        } catch (e) {
+            console.warn('JSON parse warning, attempting trim of trailing content:', e);
+            const lastBrace = text.lastIndexOf('}');
+            if (lastBrace > 0) {
+                const cleanText = text.substring(0, lastBrace + 1);
+                DATA = JSON.parse(cleanText);
+            } else {
+                throw e;
+            }
+        }
 
         // Also fetch master stocks for sector icons & logos
         try {
@@ -178,6 +208,29 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
         }
 
         setOwnershipData(DATA);
+
+        // Fetch history data asynchronously if available
+        const effectiveHistoryUrl = historyUrl || (url && url.includes('ownership_data_') ? url.replace('ownership_data_', 'ownership_history_') : '/desk-brief/ownership-intelligence/history');
+        if (effectiveHistoryUrl) {
+            fetch(effectiveHistoryUrl).then(hRes => {
+                if (hRes.ok) return hRes.json();
+                throw new Error('History fetch failed');
+            }).then(histData => {
+                historyOwnershipData.value = histData;
+                if (rawOwnershipData.value && histData && typeof histData === 'object') {
+                    rawOwnershipData.value = {
+                        ...rawOwnershipData.value,
+                        ...(histData.monthlyData ? { monthlyData: histData.monthlyData } : {}),
+                        ...(histData.insiderData ? { insiderData: histData.insiderData } : {}),
+                    };
+                }
+                if (window.injectOwnershipHistory) {
+                    window.injectOwnershipHistory(histData);
+                }
+            }).catch(err => {
+                console.warn('Failed to load ownership history data:', err);
+            });
+        }
     } catch (err) {
         console.error('Failed to load ownership data:', err);
         loadError.value = err.message || 'Gagal memuat data.';

@@ -69,10 +69,10 @@ import { Link } from '@inertiajs/vue3';
           <div class="space-y-4">
             <h4 class="text-xs font-bold text-slate-300 uppercase tracking-widest">MARKET</h4>
             <ul class="space-y-2.5 text-[13px] text-slate-500">
-              <li><Link href="/desk-brief" class="hover:text-emerald-400 transition-colors">Desk Brief</Link></li>
-              <li><Link href="/desk-brief/ownership-intelligence" class="hover:text-emerald-400 transition-colors">Ownership Intel</Link></li>
-              <li><Link href="/desk-brief/terminal" class="hover:text-emerald-400 transition-colors">Avenir Terminal</Link></li>
-              <li><Link href="/desk-brief/watchlist" class="hover:text-emerald-400 transition-colors">Watchlist</Link></li>
+              <li><Link href="/desk-brief" rel="nofollow" class="hover:text-emerald-400 transition-colors">Desk Brief</Link></li>
+              <li><Link href="/desk-brief/ownership-intelligence" rel="nofollow" class="hover:text-emerald-400 transition-colors">Ownership Intel</Link></li>
+              <li><Link href="/desk-brief/terminal" rel="nofollow" class="hover:text-emerald-400 transition-colors">Avenir Terminal</Link></li>
+              <li><Link href="/desk-brief/watchlist" rel="nofollow" class="hover:text-emerald-400 transition-colors">Watchlist</Link></li>
             </ul>
           </div>
 
@@ -82,8 +82,8 @@ import { Link } from '@inertiajs/vue3';
             <ul class="space-y-2.5 text-[13px] text-slate-500">
               <li><Link href="/tentang" class="hover:text-emerald-400 transition-colors">Tentang Kami</Link></li>
               <li><Link href="/mitra" class="hover:text-emerald-400 transition-colors">Tim Analis</Link></li>
-              <li><Link href="/langganan" class="hover:text-emerald-400 transition-colors">Karir</Link></li>
-              <li><Link href="/tentang" class="hover:text-emerald-400 transition-colors">Kontak</Link></li>
+              <li><Link href="/langganan" class="hover:text-emerald-400 transition-colors">Langganan</Link></li>
+              <li><Link href="/kontak" class="hover:text-emerald-400 transition-colors">Kontak Kami</Link></li>
             </ul>
           </div>
 
@@ -93,8 +93,8 @@ import { Link } from '@inertiajs/vue3';
             <ul class="space-y-2.5 text-[13px] text-slate-500">
               <li><Link href="/syarat-penggunaan" class="hover:text-emerald-400 transition-colors">Syarat &amp; Ketentuan</Link></li>
               <li><Link href="/privacy-policy" class="hover:text-emerald-400 transition-colors">Kebijakan Privasi</Link></li>
-              <li><Link href="/syarat-penggunaan" class="hover:text-emerald-400 transition-colors">Disclaimer</Link></li>
-              <li><Link href="/langganan" class="hover:text-emerald-400 transition-colors">Kode Etik Analis</Link></li>
+              <li><Link href="/disclaimer" class="hover:text-emerald-400 transition-colors">Disclaimer</Link></li>
+              <li><Link href="/kode-etik-analis" class="hover:text-emerald-400 transition-colors">Kode Etik Analis</Link></li>
             </ul>
           </div>
         </div>
@@ -109,14 +109,14 @@ import { Link } from '@inertiajs/vue3';
                 <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
                 <polyline points="22,6 12,13 2,6"></polyline>
               </svg>
-              <a href="mailto:info@avenir.co.id" class="hover:text-emerald-400 transition-colors">info@avenir.co.id</a>
+              <a href="mailto:admin@researchavenir.com" class="hover:text-emerald-400 transition-colors">admin@researchavenir.com</a>
             </li>
-            <!-- Phone -->
+            <!-- Redaksi -->
             <li class="flex items-center gap-2.5">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-slate-600">
-                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
               </svg>
-              <a href="tel:+622130001234" class="hover:text-emerald-400 transition-colors">+62 21 3000 1234</a>
+              <Link href="/kontak" class="hover:text-emerald-400 transition-colors">Formulir Kontak Redaksi &rarr;</Link>
             </li>
             <!-- Location -->
             <li class="flex items-start gap-2.5">

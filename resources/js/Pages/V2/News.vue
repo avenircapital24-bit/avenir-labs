@@ -1,10 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowRight, Search, SlidersHorizontal } from 'lucide-vue-next';
+import { ArrowRight, ChevronDown, Search, SlidersHorizontal } from 'lucide-vue-next';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
 import NewMarketStrip from '@/Components/NewMarketStrip.vue';
+import HeaderTrialBanner from '@/Components/V2/HeaderTrialBanner.vue';
 
 const props = defineProps({
   newsList: { type: Array, default: () => [] },
@@ -28,9 +29,9 @@ const activeTab = ref('all');
 const sortOrder = ref('Terbaru');
 const visibleCount = ref(10);
 const editorialImages = [
-  '/images/news/market-chart.webp',
-  '/images/news/corporate-boardroom.webp',
-  '/images/news/financial-analysis.webp',
+  '/images/market-chart.webp',
+  '/images/avenir-editorial-desk.webp',
+  '/images/home/jakarta-business.webp',
 ];
 
 const uniqueCategories = computed(() => [...new Set(props.newsList.map((item) => item.category).filter(Boolean))]);
@@ -167,49 +168,27 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
     <NewMarketStrip />
 
     <main id="news-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
-      <header class="grid gap-8 border-b border-brand-border px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(260px,0.78fr)_minmax(0,1.9fr)] lg:items-stretch lg:gap-16 lg:px-12 lg:py-20">
-        <div class="lg:col-start-2 lg:row-start-1 lg:self-center">
+      <header class="grid gap-8 border-b border-brand-border px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,1.9fr)_minmax(260px,0.78fr)] lg:items-stretch lg:gap-16 lg:px-12 lg:py-20">
+        <div class="lg:col-start-1 lg:row-start-1 lg:self-center">
           <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-emerald">Avenir newsroom</p>
-          <h1 class="max-w-[12ch] text-[clamp(2.8rem,7vw,6.8rem)] font-black leading-[0.9] tracking-[-0.065em] text-brand-ink">
-            Berita pasar, tanpa kebisingan.
+          <h1 class="max-w-[16ch] text-[clamp(2.8rem,7vw,6.8rem)] font-black leading-[0.9] tracking-[-0.065em] text-brand-ink">
+            Berita Pasar, Tanpa Kebisingan.
           </h1>
           <p class="mt-6 max-w-[54ch] text-[15px] leading-7 text-brand-muted">
             Perkembangan emiten, ekonomi, dan pasar modal yang dipilih untuk membantu Anda memahami apa yang berubah.
           </p>
         </div>
 
-        <aside class="relative overflow-hidden bg-[#101713] p-6 text-white sm:p-7 lg:col-start-1 lg:row-start-1 lg:flex lg:min-h-[360px] lg:flex-col lg:justify-between" aria-label="Penawaran trial Avenir Research">
-          <span class="pointer-events-none absolute -right-2 -top-8 select-none font-mono text-[8.5rem] font-bold leading-none tracking-[-0.12em] text-white/[0.055] sm:text-[10rem]" aria-hidden="true">07</span>
-
-          <div class="relative">
-            <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-400">Akses premium / 7 hari</p>
-            <h2 class="mt-5 max-w-[11ch] text-[clamp(1.75rem,2.5vw,2.5rem)] font-black leading-[0.98] tracking-[-0.045em] text-white">
-              Uji risetnya. Baru putuskan.
-            </h2>
-            <p class="mt-4 max-w-[34ch] text-[13px] leading-6 text-white/65">
-              Buka Research Desk, Desk Brief, Terminal, dan seluruh artikel premium tanpa biaya.
-            </p>
-          </div>
-
-          <div class="relative mt-8">
-            <div class="mb-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-white/15 pt-4 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-white/55">
-              <span>Tanpa kartu kredit</span>
-              <span>Tidak diperpanjang otomatis</span>
-            </div>
-            <Link
-              href="/langganan"
-              class="v2-cta-button group inline-flex min-h-11 w-full items-center justify-between bg-emerald-400 px-4 text-[12px] font-black text-[#07110b] transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white active:translate-y-px"
-            >
-              <span>Mulai trial gratis</span>
-              <ArrowRight :size="15" :stroke-width="2" class="transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
-            </Link>
-          </div>
-        </aside>
+        <HeaderTrialBanner
+          default-title="Uji risetnya. Baru putuskan."
+          default-description="Buka Research Desk, Desk Brief, Terminal, dan seluruh artikel premium tanpa biaya."
+          class="lg:col-start-2 lg:row-start-1"
+        />
       </header>
 
       <section class="px-4 py-10 sm:px-6 sm:py-14 lg:px-12 lg:py-20" aria-labelledby="featured-title">
         <div class="mb-7 flex items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
-          <h2 id="featured-title" class="text-[clamp(1.8rem,3.5vw,3.4rem)] font-black leading-none tracking-[-0.055em]">Pilihan redaksi</h2>
+          <h2 id="featured-title" class="text-[clamp(1.8rem,3.5vw,3.4rem)] font-black leading-none tracking-[-0.055em]">Pilihan Redaksi</h2>
           <span class="font-mono text-[11px] text-brand-muted">{{ featuredNews.length }} berita</span>
         </div>
 
@@ -252,7 +231,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
               </div>
               <div class="min-w-0">
                 <p class="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-brand-emerald">{{ item.category || 'Pasar' }}</p>
-                <h3 class="mt-2 line-clamp-3 text-[15px] font-bold leading-5 group-hover:text-brand-emerald">{{ cleanCopy(item.title) }}</h3>
+                <h3 class="mt-2 line-clamp-3 text-[15px] font-bold leading-5 group-hover:text-brand-emerald">{{ $formatEditorialTitle(cleanCopy(item.title)) }}</h3>
                 <time class="mt-2 block font-mono text-[10px] text-brand-muted">{{ item.published_at || 'Baru saja' }}</time>
               </div>
             </component>
@@ -266,7 +245,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
           <div class="mb-8 border border-brand-border bg-brand-soft/35 p-4 sm:p-5">
             <div class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-brand-border pb-4">
               <div>
-                <h2 class="text-base font-black tracking-[-0.02em]">Filter berita</h2>
+                <h2 class="text-base font-black tracking-[-0.02em]">Filter Berita</h2>
                 <p class="mt-1 text-xs text-brand-muted">Persempit berita berdasarkan topik, sumber, atau periode.</p>
               </div>
               <span class="font-mono text-[10px] uppercase tracking-[0.08em] text-brand-muted">{{ activeFilterCount }} filter aktif</span>
@@ -279,13 +258,16 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
                   <input v-model="searchQuery" type="search" placeholder="Emiten, sektor, atau topik" class="h-11 w-full border border-brand-border bg-brand-paper pl-9 pr-3 text-sm text-brand-ink outline-none placeholder:text-brand-muted focus:border-brand-emerald">
                 </span>
               </label>
-              <label class="grid gap-2">
+              <label class="grid min-w-0 gap-2">
                 <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Tahun</span>
-                <select v-model="selectedYear" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                  <option v-for="year in years" :key="year" :value="year">{{ year }}</option>
-                </select>
+                <span class="relative block min-w-0">
+                  <select v-model="selectedYear" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                    <option v-for="year in years" :key="year" :value="year">{{ year }}</option>
+                  </select>
+                  <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+                </span>
               </label>
-              <button type="button" class="inline-flex h-11 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
+              <button type="button" class="inline-flex h-11 min-w-0 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
                 <SlidersHorizontal :size="14" aria-hidden="true" />
                 Atur ulang
               </button>
@@ -308,18 +290,21 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
             </div>
           </div>
 
-          <div class="flex flex-wrap items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
-            <div class="flex gap-5">
+          <div class="grid gap-4 border-b-2 border-brand-ink pb-4 sm:flex sm:items-end sm:justify-between">
+            <div class="flex min-w-0 gap-5 overflow-x-auto">
               <button v-for="tab in [{ key: 'all', label: 'Semua' }, { key: 'free', label: 'Terbuka' }, { key: 'premium', label: 'Premium' }]" :key="tab.key" type="button" class="border-b-2 pb-1 text-sm font-bold" :class="activeTab === tab.key ? 'border-brand-emerald text-brand-ink' : 'border-transparent text-brand-muted'" @click="setTab(tab.key)">
                 {{ tab.label }}
               </button>
             </div>
-            <label class="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-brand-muted">
-              Urutkan
-              <select v-model="sortOrder" class="bg-transparent font-sans text-xs font-bold normal-case tracking-normal text-brand-ink outline-none">
-                <option>Terbaru</option>
-                <option>Terpopuler</option>
-              </select>
+            <label class="grid min-w-0 gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-brand-muted sm:flex sm:items-center">
+              <span>Urutkan</span>
+              <span class="relative block min-w-0 sm:min-w-[150px]">
+                <select v-model="sortOrder" class="h-10 w-full appearance-none border border-brand-border bg-brand-paper px-3 pr-9 font-sans text-xs font-bold normal-case tracking-normal text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option>Terbaru</option>
+                  <option>Terpopuler</option>
+                </select>
+                <ChevronDown :size="15" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
           </div>
 
@@ -338,7 +323,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
                   {{ item.category || 'Pasar' }}
                   <span class="ml-2 text-brand-muted">{{ item.is_paid ? 'Premium' : 'Terbuka' }}</span>
                 </p>
-                <h3 class="mt-2 max-w-[38ch] text-[20px] font-black leading-tight tracking-[-0.025em] group-hover:text-brand-emerald">{{ cleanCopy(item.title) }}</h3>
+                <h3 class="mt-2 max-w-[38ch] text-[20px] font-black leading-tight tracking-[-0.025em] group-hover:text-brand-emerald">{{ $formatEditorialTitle(cleanCopy(item.title)) }}</h3>
                 <p v-if="item.excerpt" class="mt-2 line-clamp-2 text-sm leading-6 text-brand-muted">{{ cleanCopy(item.excerpt) }}</p>
                 <time class="mt-3 block font-mono text-[10px] text-brand-muted">{{ item.source || item.author?.name || 'Avenir Research' }} / {{ item.created_at || 'Baru saja' }}</time>
               </div>
@@ -354,7 +339,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
         <aside class="min-w-0" aria-label="Ringkasan pasar dan berita populer">
           <section class="border-t-4 border-brand-ink pb-8 pt-4">
             <div class="flex items-baseline justify-between gap-3">
-              <h2 class="text-xl font-black tracking-[-0.03em]">Sentimen pasar</h2>
+              <h2 class="text-xl font-black tracking-[-0.03em]">Sentimen Pasar</h2>
               <span class="font-mono text-[10px] text-brand-muted">24 jam</span>
             </div>
             <p class="mt-3 text-sm leading-6 text-brand-muted">Ringkasan nada pemberitaan pasar Indonesia.</p>
@@ -401,7 +386,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
           </section>
 
           <section class="border-t-4 border-brand-ink py-6">
-            <div class="flex items-baseline justify-between gap-3"><h2 class="text-xl font-black tracking-[-0.03em]">Paling banyak dibaca</h2><span class="font-mono text-[10px] text-brand-muted">24 jam</span></div>
+            <div class="flex items-baseline justify-between gap-3"><h2 class="text-xl font-black tracking-[-0.03em]">Paling Banyak Dibaca</h2><span class="font-mono text-[10px] text-brand-muted">24 jam</span></div>
             <ol class="mt-3 divide-y divide-brand-border">
               <li v-for="(item, index) in mostRead" :key="item.id || index" class="grid grid-cols-[25px_1fr] gap-2 py-3">
                 <span class="font-mono text-[10px] font-bold text-brand-emerald">{{ String(index + 1).padStart(2, '0') }}</span>
@@ -411,9 +396,12 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
           </section>
 
           <section class="border-t-4 border-brand-ink py-6">
-            <div class="flex items-baseline justify-between gap-3"><h2 class="text-xl font-black tracking-[-0.03em]">Dalam pantauan</h2><Link href="/market" class="text-xs font-bold text-brand-emerald hover:underline">Buka market</Link></div>
+            <div class="flex items-baseline justify-between gap-3">
+              <h2 class="text-xl font-black tracking-[-0.03em]">Dalam Pantauan</h2>
+              <Link href="/desk-brief/terminal" class="text-xs font-bold text-brand-emerald hover:underline">Buka terminal</Link>
+            </div>
             <div class="mt-3 divide-y divide-brand-border">
-              <a v-for="item in watchlistNews" :key="item.ticker" :href="item.source_url || (item.slug ? `/news/${item.slug}` : '/market')" class="grid grid-cols-[48px_1fr] gap-3 py-3 hover:text-brand-emerald">
+              <a v-for="item in watchlistNews" :key="item.ticker" :href="item.source_url || (item.slug ? `/news/${item.slug}` : `/desk-brief/terminal?symbol=${item.ticker}`)" class="grid grid-cols-[48px_1fr] gap-3 py-3 hover:text-brand-emerald">
                 <strong class="font-mono text-xs">{{ item.ticker }}</strong>
                 <span class="text-[13px] leading-5">{{ cleanCopy(item.title) }}</span>
               </a>
@@ -421,9 +409,9 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
           </section>
 
           <section v-if="trendingTickers.length" class="border-t-4 border-brand-ink py-6">
-            <h2 class="text-xl font-black tracking-[-0.03em]">Ticker ramai</h2>
+            <h2 class="text-xl font-black tracking-[-0.03em]">Ticker Ramai</h2>
             <div class="mt-4 flex flex-wrap gap-x-4 gap-y-2">
-              <Link v-for="ticker in trendingTickers" :key="ticker" :href="`/market?search=${ticker}`" class="font-mono text-xs font-bold text-brand-emerald hover:underline">{{ ticker }}</Link>
+              <Link v-for="ticker in trendingTickers" :key="ticker" :href="`/desk-brief/terminal?symbol=${ticker}`" class="font-mono text-xs font-bold text-brand-emerald hover:underline">{{ ticker }}</Link>
             </div>
           </section>
         </aside>

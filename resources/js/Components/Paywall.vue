@@ -27,6 +27,21 @@ const displayPrice = computed(() => {
     const dynamicPrice = page.props.starting_subscription_price || 'Rp 99.000 / bulan';
     return `Mulai dari <strong>${dynamicPrice}</strong>`;
 });
+
+const displayTitle = computed(() => {
+    if (props.title !== 'Daftar Gratis untuk Mulai Akses') return props.title;
+    return user.value ? 'Lanjutkan dengan berlangganan' : 'Daftar gratis untuk mulai membaca';
+});
+
+const displaySubtitle = computed(() => {
+    if (props.subtitle !== 'Daftar sekarang dan dapatkan akses ke seluruh katalog riset ekuitas, scenario analysis, dan investment thesis Avenir Research.') {
+        return props.subtitle;
+    }
+
+    return user.value
+        ? 'Pilih paket berlangganan untuk membuka laporan lengkap dan seluruh riset premium Avenir Research.'
+        : 'Buat akun gratis untuk memulai, lalu pilih paket yang sesuai saat Anda ingin membuka seluruh riset premium.';
+});
 </script>
 
 <template>
@@ -37,29 +52,29 @@ const displayPrice = computed(() => {
                 <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
         </div>
-        <h2 class="pw-title">{{ title }}</h2>
-        <p class="pw-sub">{{ subtitle }}</p>
+        <h2 class="pw-title">{{ displayTitle }}</h2>
+        <p class="pw-sub">{{ displaySubtitle }}</p>
         
         <div class="pw-price" v-html="displayPrice"></div>
         
         <div class="pw-actions">
             <template v-if="!user">
                 <Link :href="route('register')" class="pw-btn-primary text-center">
-                    Mulai Trial 7 Hari
+                    Daftar gratis
                 </Link>
                 <Link :href="route('login')" class="pw-btn-secondary text-center">
-                    Sudah Punya Akun
+                    Sudah punya akun? Masuk
                 </Link>
             </template>
             <template v-else>
-                <Link href="/langganan" class="pw-btn-primary text-center">
-                    Tingkatkan ke Premium
+                <Link :href="route('langganan')" class="pw-btn-primary text-center">
+                    Mulai berlangganan
                 </Link>
             </template>
         </div>
         
         <div class="pw-link" v-if="!user">
-            <Link href="/langganan">Lihat detail paket</Link>
+            <Link :href="route('langganan')">Lihat detail paket</Link>
         </div>
     </div>
 </template>

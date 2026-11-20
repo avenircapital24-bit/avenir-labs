@@ -7,6 +7,8 @@ import shutil
 import tempfile
 import openpyxl
 
+import zipfile
+
 def parse_idx_xbrl_file(filepath, original_filename=None):
     if not os.path.exists(filepath):
         return {"error": f"File not found: {filepath}"}
@@ -16,7 +18,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         return {"error": f"File Excel corrupt / terpotong (ukuran file hanya {file_size} bytes). Silakan download ulang file resmi dari website IDX."}
         
     filename_to_match = original_filename or os.path.basename(filepath)
-    match = re.search(r'FinancialStatement-(\d{4})-([I|II|III|IV|1|2|3|4]+)-([A-Z0-9]+)\.xlsx', filename_to_match, re.IGNORECASE)
+    match = re.search(r'FinancialStatement-(\d{4})-(III|IV|II|I|1|2|3|4|TAHUNAN|FY)-([A-Z0-9]+)\.xlsx', filename_to_match, re.IGNORECASE)
     
     year_from_fn = int(match.group(1)) if match else None
     q_raw_fn = match.group(2).upper() if match else None
@@ -25,7 +27,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     q_map = {'I': 'Q1', '1': 'Q1', 'II': 'Q2', '2': 'Q2', 'III': 'Q3', '3': 'Q3', 'IV': 'Q4', '4': 'Q4', 'TAHUNAN': 'Q4', 'FY': 'Q4'}
     quarter_from_fn = q_map.get(q_raw_fn) if q_raw_fn else None
 
-    # Handle openpyxl extension issue by copying to a temp file ending in .xlsx if needed
+    # Handle openpyxl extension issue: openpyxl requires file path ending in .xlsx
     tmp_file = None
     target_path = filepath
     if not filepath.lower().endswith('.xlsx'):
@@ -35,7 +37,8 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         target_path = tmp_file
 
     try:
-        wb = openpyxl.load_workbook(target_path, data_only=True, read_only=False)
+        # Optimized read_only=True & keep_links=False for maximum speed and minimum memory
+        wb = openpyxl.load_workbook(target_path, data_only=True, read_only=True, keep_links=False)
     except Exception as e:
         if tmp_file and os.path.exists(tmp_file):
             os.remove(tmp_file)
@@ -44,14 +47,12 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     info_map = {}
     if '1000000' in wb.sheetnames:
         ws = wb['1000000']
-        for r in range(1, ws.max_row+1):
-            k = str(ws.cell(r, 1).value or '').strip()
-            v = ws.cell(r, 2).value
+        for row in ws.iter_rows(values_only=True):
+            if not row or not row[0]: continue
+            k = str(row[0]).strip()
+            v = row[1] if len(row) > 1 else None
             if k and v is not None:
                 info_map[k] = v
-
-    if tmp_file and os.path.exists(tmp_file):
-        os.remove(tmp_file)
 
     # Extract ticker, year, quarter from info_map or filename fallback
     ticker = ticker_from_fn or info_map.get('Kode entitas') or info_map.get('Kode emiten')
@@ -64,12 +65,12 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     # Quarter from Periode penyampaian laporan keuangan or quarter_from_fn
     period_str = str(info_map.get('Periode penyampaian laporan keuangan') or '').lower()
     quarter = quarter_from_fn or 'Q1'
-    if 'kuartal ii' in period_str or 'second quarter' in period_str:
-        quarter = 'Q2'
-    elif 'kuartal iii' in period_str or 'third quarter' in period_str:
+    if 'kuartal iii' in period_str or 'third quarter' in period_str:
         quarter = 'Q3'
     elif 'tahunan' in period_str or 'kuartal iv' in period_str or 'fourth quarter' in period_str:
         quarter = 'Q4'
+    elif 'kuartal ii' in period_str or 'second quarter' in period_str:
+        quarter = 'Q2'
     elif 'kuartal i' in period_str or 'first quarter' in period_str:
         quarter = 'Q1'
 
@@ -90,49 +91,330 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         for sname in wb.sheetnames:
             if any(sname.startswith(p) for p in sheet_prefix_list):
                 ws = wb[sname]
-                for r in range(1, ws.max_row+1):
-                    lbl_id = str(ws.cell(r, 1).value or '').strip()
-                    val_curr = ws.cell(r, 2).value
-                    val_prior = ws.cell(r, 3).value
-                    lbl_en = str(ws.cell(r, 4).value or '').strip()
+                for row in ws.iter_rows(values_only=True):
+                    if not row: continue
+                    lbl_id = str(row[0] or '').strip()
+                    val_curr = row[1] if len(row) > 1 else None
+                    val_prior = row[2] if len(row) > 2 else None
+                    lbl_en = str(row[3] or '').strip() if len(row) > 3 else ''
                     if lbl_id and (isinstance(val_curr, (int, float)) or isinstance(val_prior, (int, float))):
                         items[lbl_id] = {'curr': val_curr, 'prior': val_prior, 'en': lbl_en}
         return items
 
-    bs_items = extract_sheet_items(['1210000'])
-    is_items = extract_sheet_items(['1311', '1312', '1321', '1322'])
-    cf_items = extract_sheet_items(['1510000', '1520000'])
+    bs_prefixes = [f'{i}21' for i in range(1, 10)] + [f'{i}22' for i in range(1, 10)]
+    is_prefixes = [f'{i}31' for i in range(1, 10)] + [f'{i}32' for i in range(1, 10)]
+    cf_prefixes = [f'{i}51' for i in range(1, 10)] + [f'{i}52' for i in range(1, 10)]
+
+    bs_items = extract_sheet_items(bs_prefixes)
+    is_items = extract_sheet_items(is_prefixes)
+    cf_items = extract_sheet_items(cf_prefixes)
     
-    def get_val_exact(items_dict, exact_list, is_curr=True):
+    def get_val_raw(items_dict, exact_list, is_curr=True):
         for k in exact_list:
             if k in items_dict:
                 v = items_dict[k]['curr'] if is_curr else items_dict[k]['prior']
                 if isinstance(v, (int, float)):
-                    return float(v) * unit_multiplier
+                    return float(v)
         # Fallback substring search
         for k in exact_list:
             for item_k, item_v in items_dict.items():
                 if k.lower() in item_k.lower():
                     v = item_v['curr'] if is_curr else item_v['prior']
                     if isinstance(v, (int, float)):
-                        return float(v) * unit_multiplier
+                        return float(v)
         return None
 
-    revenue = get_val_exact(is_items, ['Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional'])
-    gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto'])
-    op_profit = get_val_exact(is_items, ['Jumlah laba (rugi) sebelum pajak penghasilan', 'Laba (rugi) sebelum pajak penghasilan', 'Jumlah laba (rugi) dari operasi yang dilanjutkan'])
-    net_profit = get_val_exact(is_items, ['Jumlah laba (rugi) periode berjalan', 'Jumlah laba (rugi)'])
-    net_profit_parent = get_val_exact(is_items, ['Laba (rugi) yang dapat diatribusikan ke entitas induk', 'Laba (rugi) yang dapat diatribusikan kepada pemilik entitas induk']) or net_profit
+    def get_val_exact(items_dict, exact_list, is_curr=True):
+        raw = get_val_raw(items_dict, exact_list, is_curr)
+        return (raw * unit_multiplier) if raw is not None else None
+
+    # Banking / Financial specific extraction (Interest Income, Sharia Income, and Net Interest & Sharia Income)
+    interest_income = get_val_exact(is_items, [
+        'Jumlah pendapatan bunga dan syariah', 'Jumlah pendapatan bunga',
+        'Pendapatan bunga dan syariah', 'Pendapatan bunga',
+        'Interest and sharia income', 'Interest income'
+    ])
+    sharia_income = get_val_exact(is_items, [
+        'Pendapatan pengelolaan dana oleh bank sebagai mudharib',
+        'Pendapatan pengelolaan dana sebagai mudharib',
+        'Pendapatan bagi hasil', 'Pendapatan usaha syariah',
+        'Pendapatan pembiayaan syariah', 'Pendapatan syariah',
+        'Income from fund management as mudharib', 'Sharia income'
+    ])
+    interest_expense = get_val_exact(is_items, [
+        'Jumlah beban bunga dan syariah', 'Jumlah beban bunga',
+        'Beban bunga dan syariah', 'Beban bunga',
+        'Interest and sharia expense', 'Interest expense', 'Beban bunga dan keuangan'
+    ])
+    sharia_expense = get_val_exact(is_items, [
+        'Hak pihak ketiga atas bagi hasil dana syirkah temporer',
+        'Hak pihak ketiga atas bagi hasil',
+        'Beban bagi hasil dana syirkah temporer',
+        'Beban bagi hasil syariah', 'Beban syariah',
+        'Third party share of temporary syirkah funds return'
+    ])
+
+    total_bank_income = (interest_income or 0) + (sharia_income or 0)
+    total_bank_expense = abs(interest_expense or 0) + abs(sharia_expense or 0)
+
+    std_revenue = get_val_exact(is_items, [
+        'Jumlah pendapatan operasional', 'Jumlah pendapatan',
+        'Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional',
+        'Total operating income', 'Total revenue', 'Operating income', 'Penjualan', 'Sales and revenue'
+    ])
+    std_gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto', 'Total gross profit', 'Gross profit'])
+
+    if std_revenue is not None and std_revenue > 0:
+        revenue = std_revenue
+        gross_profit = std_gross_profit
+    elif total_bank_income > 0:
+        revenue = total_bank_income
+        gross_profit = total_bank_income - total_bank_expense
+        if interest_expense is None and total_bank_expense > 0:
+            interest_expense = total_bank_expense
+    else:
+        revenue = std_revenue
+        gross_profit = std_gross_profit
+
+    op_profit = get_val_exact(is_items, [
+        'Jumlah laba operasional', 'Jumlah laba (rugi) operasional', 'Jumlah laba (rugi) usaha',
+        'Laba (rugi) usaha', 'Laba (rugi) operasional', 'Laba operasional', 'Operating profit', 'Operating income'
+    ])
+    profit_before_tax = get_val_exact(is_items, ['Jumlah laba (rugi) sebelum pajak penghasilan', 'Laba (rugi) sebelum pajak penghasilan', 'Jumlah laba (rugi) sebelum pajak', 'Laba (rugi) sebelum pajak', 'Profit (loss) before tax'])
+    if profit_before_tax is None and op_profit is not None:
+        profit_before_tax = op_profit
+        
+    net_profit = get_val_exact(is_items, ['Jumlah laba (rugi) periode berjalan', 'Jumlah laba (rugi)', 'Laba (rugi) periode berjalan', 'Jumlah laba (rugi) dari operasi yang dilanjutkan'])
+    net_profit_parent = get_val_exact(is_items, ['Laba (rugi) yang dapat diatribusikan ke entitas induk', 'Laba (rugi) yang dapat diatribusikan kepada pemilik entitas induk', 'Jumlah laba yang diatribusikan kepada entitas induk']) or net_profit
     
-    total_assets = get_val_exact(bs_items, ['Jumlah aset'])
-    total_liab = get_val_exact(bs_items, ['Jumlah liabilitas'])
-    total_eq = get_val_exact(bs_items, ['Jumlah ekuitas'])
-    total_eq_parent = get_val_exact(bs_items, ['Jumlah ekuitas yang diatribusikan kepada pemilik entitas induk']) or total_eq
+    # Financial / Banking sector adjustment fallback
+    if op_profit is not None and op_profit > 0 and (revenue is None or revenue <= 0):
+        revenue = op_profit
+
+    # EPS: Read raw per-share amount without unit_multiplier (supports positive & negative values)
+    eps = get_val_raw(is_items, [
+        'Laba (rugi) per saham dasar dari operasi yang dilanjutkan',
+        'Laba (rugi) per saham dasar',
+        'Laba per saham dasar diatribusikan kepada pemilik entitas induk',
+        'Laba (rugi) per saham', 'Earnings per share', 'Basic earnings per share'
+    ])
     
-    cfo = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas operasi'])
-    cfi = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas investasi'])
-    cff = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan'])
+    selling_expenses = get_val_exact(is_items, ['Beban penjualan', 'Beban pemasaran', 'Selling expenses', 'Marketing expenses'])
+    general_admin_expenses = get_val_exact(is_items, ['Beban umum dan administrasi', 'General and administrative expenses', 'Administrative expenses'])
+    other_operating_income = get_val_exact(is_items, ['Pendapatan lainnya', 'Pendapatan operasi lainnya', 'Other operating income', 'Other income'])
+    other_operating_expenses = get_val_exact(is_items, ['Beban lainnya', 'Beban operasi lainnya', 'Other operating expenses', 'Other expenses'])
+
+    finance_income = get_val_exact(is_items, ['Pendapatan keuangan', 'Finance income', 'Pendapatan bunga', 'Interest income', 'Pendapatan investasi'])
+    finance_cost = get_val_exact(is_items, ['Beban bunga dan keuangan', 'Interest and finance costs', 'Finance costs', 'Beban keuangan', 'Beban bunga', 'Beban pendanaan'])
+    if interest_expense is None:
+        interest_expense = finance_cost
+
+    share_profit_associate = get_val_exact(is_items, [
+        'Bagian atas laba (rugi) entitas asosiasi yang dicatat dengan menggunakan metode ekuitas',
+        'Bagian atas laba (rugi) entitas asosiasi',
+        'Share of profit (loss) of associates accounted for using equity method',
+        'Share of profit (loss) of associates'
+    ])
+    share_profit_jv = get_val_exact(is_items, [
+        'Bagian atas laba (rugi) entitas ventura bersama yang dicatat menggunakan metode ekuitas',
+        'Bagian atas laba (rugi) entitas ventura bersama',
+        'Share of profit (loss) of joint ventures accounted for using equity method',
+        'Share of profit (loss) of joint ventures'
+    ])
+    final_tax_expense = get_val_exact(is_items, ['Beban pajak final', 'Final tax expenses'])
+    other_non_operating_income = get_val_exact(is_items, ['Pendapatan non-operasional lainnya', 'Other non-operating income'])
+    other_non_operating_expense = get_val_exact(is_items, ['Beban non-operasional lainnya', 'Other non-operating expenses'])
+
+    # Operating Profit / EBIT hierarchy:
+    if op_profit is None and gross_profit is not None:
+        sell_val = abs(selling_expenses or 0)
+        ga_val = abs(general_admin_expenses or 0)
+        op_inc_val = abs(other_operating_income or 0)
+        op_exp_val = abs(other_operating_expenses or 0)
+        if (selling_expenses is not None or general_admin_expenses is not None):
+            op_profit = gross_profit - sell_val - ga_val + (op_inc_val if other_operating_income is not None else 0) - (op_exp_val if other_operating_expenses is not None else 0)
+
+    if op_profit is None and profit_before_tax is not None:
+        op_profit = profit_before_tax + abs(interest_expense or 0)
     
+    # D&A Extraction (PPE + ROU + Amortization + Cash Flow)
+    dep_ppe = 0.0
+    dep_rou = 0.0
+    dep_amort = 0.0
+    found_notes_da = False
+
+    def get_sheet_addition(ws, exact_labels):
+        in_accum = False
+        for row in ws.iter_rows(values_only=True):
+            if not row: continue
+            r0 = str(row[0] if len(row)>0 and row[0] is not None else '').strip().lower()
+            r1 = str(row[1] if len(row)>1 and row[1] is not None else '').strip().lower()
+            if 'akumulasi depresiasi' in r0 or 'akumulasi penyusutan' in r0:
+                in_accum = True
+                continue
+            if in_accum and ('nilai perolehan' in r0 or 'carrying amount' in r0 or 'nilai tercatat' in r0):
+                in_accum = False
+            if in_accum:
+                for el in exact_labels:
+                    if r0 == el or r1 == el:
+                        nums = [v for v in row if isinstance(v, (int, float))]
+                        if len(nums) >= 2:
+                            return float(nums[1])
+        return 0.0
+
+    for sname in wb.sheetnames:
+        sname_upper = sname.upper()
+        if 'PY' in sname_upper or 'PRIOR' in sname_upper:
+            continue
+        if any(p in sname for p in ['1611000', '3611000']):
+            v = get_sheet_addition(wb[sname], ['dimiliki langsung', 'aset tetap', 'jumlah', 'total'])
+            if v > 0:
+                dep_ppe = v
+                found_notes_da = True
+        elif any(p in sname for p in ['1612000', '3612000']):
+            v = get_sheet_addition(wb[sname], ['aset hak guna', 'jumlah', 'total'])
+            if v > 0:
+                dep_rou = v
+                found_notes_da = True
+        elif any(p in sname for p in ['1613000', '3613000']):
+            v = get_sheet_addition(wb[sname], ['aset takberwujud', 'aset tidak berwujud', 'jumlah', 'total'])
+            if v > 0:
+                dep_amort = v
+                found_notes_da = True
+
+    # Check Cash Flow for D&A
+    cf_dep_sum = 0.0
+    found_cf_dep = False
+    if cf_items:
+        for item_k, item_v in cf_items.items():
+            ik_lower = item_k.lower()
+            if any(kw in ik_lower for kw in ['penyusutan', 'depresiasi', 'depreciation', 'amortisasi', 'amortisation']):
+                v = item_v['curr'] if isinstance(item_v, dict) and 'curr' in item_v else None
+                if isinstance(v, (int, float)) and v != 0:
+                    cf_dep_sum += abs(float(v))
+                    found_cf_dep = True
+
+    if found_notes_da:
+        depreciation_ppe = dep_ppe * unit_multiplier if dep_ppe > 0 else None
+        depreciation_rou = dep_rou * unit_multiplier if dep_rou > 0 else None
+        amortization_intangible = dep_amort * unit_multiplier if dep_amort > 0 else None
+        da_total = (dep_ppe + dep_rou + dep_amort) * unit_multiplier
+        depreciation = da_total
+    elif found_cf_dep and cf_dep_sum > 0:
+        da_total = cf_dep_sum * unit_multiplier
+        depreciation = da_total
+        depreciation_ppe = da_total
+        depreciation_rou = None
+        amortization_intangible = None
+    else:
+        raw_cf_dep = get_val_exact(cf_items, ['Penyusutan dan amortisasi', 'Beban penyusutan', 'Penyusutan aset tetap', 'Depresiasi', 'Depreciation and amortization', 'Depreciation of property, plant and equipment'])
+        depreciation = raw_cf_dep
+        da_total = raw_cf_dep
+        depreciation_ppe = raw_cf_dep
+        depreciation_rou = None
+        amortization_intangible = None
+
+    # EBITDA Reported vs Calculated
+    parsed_ebitda = get_val_exact(is_items, ['EBITDA', 'Laba sebelum bunga pajak depresiasi'])
+    ebitda_reported = parsed_ebitda
+    base_op_for_ebitda = op_profit if op_profit is not None else (profit_before_tax if profit_before_tax is not None else net_profit)
+    ebitda_calc = (base_op_for_ebitda + abs(da_total)) if (base_op_for_ebitda is not None and da_total is not None) else None
+    ebitda = ebitda_calc if ebitda_calc is not None else ebitda_reported
+
+    total_assets = get_val_exact(bs_items, ['Jumlah aset', 'Total aset'])
+    total_liab = get_val_exact(bs_items, ['Jumlah liabilitas', 'Total liabilitas'])
+    total_eq = get_val_exact(bs_items, ['Jumlah ekuitas', 'Total ekuitas'])
+    total_eq_parent = get_val_exact(bs_items, ['Jumlah ekuitas yang diatribusikan kepada pemilik entitas induk', 'Ekuitas yang diatribusikan kepada pemilik entitas induk']) or total_eq
+    
+    cfo = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas operasi', 'Jumlah arus kas bersih dari (untuk) aktivitas operasi', 'Kas diperoleh dari (digunakan untuk) operasi'])
+    cfi = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas investasi', 'Jumlah arus kas bersih dari (untuk) aktivitas investasi'])
+    cff = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan', 'Jumlah arus kas bersih dari (untuk) aktivitas pendanaan'])
+    
+    # Revenue Breakdown for Sankey Diagram (Target: Revenue By Type / Product / Segment reporting)
+    rev_segments = []
+    ignore_labels = [
+        'service or product name', 'nama produk atau jasa', 'party name', 'nama pihak',
+        'type of revenue', 'catatan untuk tipe pendapatan', 'related parties', 'pihak berelasi',
+        'third parties', 'pihak ketiga', 'tipe pihak', 'type of parties', 'sales and revenue',
+        'penjualan dan pendapatan usaha', 'total', 'jumlah', 'subtotal', 'eliminasi',
+        'tipe pendapatan', 'catatan untuk tipe pendapatan', 'pendapatan dari jasa',
+        'pendapatan dari produk', 'pendapatan jasa', 'pendapatan produk', 'jumlah pendapatan',
+        'total revenue', 'jumlah tipe pendapatan', 'total tipe pendapatan'
+    ]
+
+    company_name_patterns = [
+        'pt.', 'pt ', 'inc', 'corp', 'ltd', 'pte', 'sdn. bhd.', 'co.', 'tbk'
+    ]
+
+    target_sheets = []
+    # 1. First pass: look specifically for "Revenue By Type" or "Jenis/Tipe Pendapatan" sheets (e.g. 1617000, 3617000, 1618000, 3618000)
+    for sname in wb.sheetnames:
+        if 'party' in sname.lower() or 'pihak' in sname.lower() or '10%' in sname.lower():
+            continue
+        if any(p in sname for p in ['1617', '3617', '1618', '3618', '5617', '6617', '7617', '8617']):
+            target_sheets.append(sname)
+
+    # 2. Second pass fallback: general revenue breakdown sheets excluding party sheets
+    if not target_sheets:
+        for sname in wb.sheetnames:
+            if 'party' in sname.lower() or 'pihak' in sname.lower() or '10%' in sname.lower():
+                continue
+            if '1616' in sname or '3616' in sname or '1619' in sname or '3619' in sname:
+                continue
+            if any(p in sname for p in ['1615', '3615', '5615', '6615']):
+                target_sheets.append(sname)
+
+    for sname in target_sheets:
+        ws = wb[sname]
+        rows = list(ws.iter_rows(values_only=True))
+        # Detect if table has explicit Column B for itemized product/service names
+        has_col_b_header = False
+        for r_hdr in range(min(10, len(rows))):
+            row = rows[r_hdr]
+            c2_str = str(row[1] if len(row) > 1 else '').lower()
+            if 'nama produk' in c2_str or 'service or product' in c2_str or 'produk' in c2_str or 'jasa' in c2_str:
+                has_col_b_header = True
+                break
+
+        for row in rows:
+            cell_a = row[0] if len(row) > 0 else None
+            cell_b = row[1] if len(row) > 1 else None
+            cell_c = row[2] if len(row) > 2 else None
+            
+            # Summary rows in XBRL have Column B empty when Column A is category tag
+            if has_col_b_header and not cell_b:
+                continue
+
+            name_val = cell_b if has_col_b_header else (cell_b or cell_a)
+            amt_val = cell_c if has_col_b_header else (cell_c or cell_b)
+            
+            if name_val and isinstance(amt_val, (int, float)) and amt_val > 0:
+                name_str = str(name_val).strip()
+                name_lower = name_str.lower()
+                
+                # Exclude header labels, party labels, company names, and total/summary rows
+                if name_lower in ignore_labels or name_lower.startswith('pihak ') or name_lower.startswith('party ') or name_lower.startswith('catatan '):
+                    continue
+                if name_lower in ['tipe pendapatan', 'pendapatan dari jasa', 'pendapatan dari produk', 'pendapatan jasa', 'pendapatan produk']:
+                    continue
+                if any(cp in name_lower for cp in company_name_patterns) and not ('penjualan' in name_lower or 'pendapatan' in name_lower or 'jasa' in name_lower):
+                    continue
+                    
+                rev_segments.append({'name': name_str, 'value': float(amt_val) * unit_multiplier})
+        if rev_segments:
+            break
+
+    try:
+        wb.close()
+    except Exception:
+        pass
+
+    if tmp_file and os.path.exists(tmp_file):
+        try:
+            os.remove(tmp_file)
+        except Exception:
+            pass
+
     return {
         'ticker': str(ticker).upper() if ticker else None,
         'year': year,
@@ -142,8 +424,29 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'revenue': revenue,
         'gross_profit': gross_profit,
         'operating_profit': op_profit,
+        'profit_before_tax': profit_before_tax,
+        'interest_expense': interest_expense,
+        'depreciation': depreciation,
+        'depreciation_ppe': depreciation_ppe,
+        'depreciation_rou': depreciation_rou,
+        'amortization_intangible': amortization_intangible,
+        'da_total': da_total,
+        'other_operating_income': other_operating_income,
+        'other_operating_expenses': other_operating_expenses,
+        'finance_income': finance_income,
+        'finance_cost': finance_cost,
+        'share_profit_associate': share_profit_associate,
+        'share_profit_jv': share_profit_jv,
+        'final_tax_expense': final_tax_expense,
+        'other_non_operating_income': other_non_operating_income,
+        'other_non_operating_expense': other_non_operating_expense,
+        'ebitda': ebitda,
+        'ebitda_reported': ebitda_reported,
         'net_profit': net_profit,
         'net_profit_parent': net_profit_parent,
+        'eps': eps,
+        'selling_expenses': selling_expenses,
+        'general_admin_expenses': general_admin_expenses,
         'total_assets': total_assets,
         'total_liabilities': total_liab,
         'total_equity': total_eq,
@@ -151,6 +454,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'operating_cash_flow': cfo,
         'investing_cash_flow': cfi,
         'financing_cash_flow': cff,
+        'rev_segments': rev_segments,
     }
 
 if __name__ == '__main__':

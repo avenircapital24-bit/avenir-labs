@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Upload, Trash2, Pencil, X, Search, Building2, RefreshCw, FileText, BarChart3, ChevronRight } from '@lucide/vue';
+import { Upload, Trash2, Pencil, X, Search, Building2, RefreshCw, FileText, BarChart3, ChevronRight, ExternalLink } from '@lucide/vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -32,6 +32,9 @@ const openDetailModal = async (stock) => {
         if (json.status === 'success') {
             financialRecords.value = json.records || [];
             apiLogs.value = json.logs || [];
+            if (json.audit) {
+                selectedStock.value = { ...selectedStock.value, audit: json.audit };
+            }
         }
     } catch (err) {
         console.error('Failed to load financial records:', err);
@@ -251,11 +254,13 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                         <RefreshCw :class="['w-4 h-4', syncingLogos && 'animate-spin']" />
                         Sync Logo IDX
                     </button>
+                    <!-- Hidden: Sync Sectors API (100% 1-Direction from Excel Upload)
                     <button @click="syncFinancials()" :disabled="syncingFinancials"
                         class="btn flex items-center gap-2 text-sm bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/50">
                         <RefreshCw :class="['w-4 h-4', syncingFinancials && 'animate-spin']" />
                         Sync Keuangan (Sectors API)
                     </button>
+                    -->
                 </div>
             </div>
 
@@ -275,36 +280,36 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                     :class="{ 'border-emerald-500 bg-emerald-950/20': completenessFilter === 'complete' }"
                     @click="completenessFilter = 'complete'; page = 1">
                     <div class="statLabel text-xs text-emerald-400 uppercase font-semibold flex items-center gap-1">
-                        <span>🟢</span> Data Lengkap
+                        <span>🟢</span> Data Lengkap (18/18 Q)
                     </div>
                     <div class="statNum text-2xl font-bold text-emerald-400 mt-1">
                         {{ stocks.filter(s => s.completeness_status === 'complete').length }}
                     </div>
-                    <div class="text-[11px] text-emerald-300/70 mt-1">EOD & Keuangan Ter-sync</div>
+                    <div class="text-[11px] text-emerald-300/70 mt-1">Q1 2022 - Q2 2026 (18 Periode)</div>
                 </div>
 
                 <div class="statCard cursor-pointer hover:border-amber-500/50 transition-all"
-                    :class="{ 'border-amber-500 bg-amber-950/20': completenessFilter === 'needs_financials' }"
-                    @click="completenessFilter = 'needs_financials'; page = 1">
+                    :class="{ 'border-amber-500 bg-amber-950/20': completenessFilter === 'incomplete' }"
+                    @click="completenessFilter = 'incomplete'; page = 1">
                     <div class="statLabel text-xs text-amber-400 uppercase font-semibold flex items-center gap-1">
-                        <span>🟡</span> Perlu Sync Keuangan
+                        <span>🟡</span> Belum Lengkap (&lt;18 Q)
                     </div>
                     <div class="statNum text-2xl font-bold text-amber-400 mt-1">
-                        {{ stats.needs_financials }}
+                        {{ stocks.filter(s => s.completeness_status === 'incomplete').length }}
                     </div>
-                    <div class="text-[11px] text-amber-300/70 mt-1">Laporan 5 Thn Belum Sync</div>
+                    <div class="text-[11px] text-amber-300/70 mt-1">Ada Data tapi &lt;18 Periode</div>
                 </div>
 
                 <div class="statCard cursor-pointer hover:border-rose-500/50 transition-all"
-                    :class="{ 'border-rose-500 bg-rose-950/20': completenessFilter === 'stale_eod' }"
-                    @click="completenessFilter = 'stale_eod'; page = 1">
+                    :class="{ 'border-rose-500 bg-rose-950/20': completenessFilter === 'needs_financials' }"
+                    @click="completenessFilter = 'needs_financials'; page = 1">
                     <div class="statLabel text-xs text-rose-400 uppercase font-semibold flex items-center gap-1">
-                        <span>🔴</span> EOD Stale / Bolong
+                        <span>🔴</span> Belum Ada Data (0 Q)
                     </div>
                     <div class="statNum text-2xl font-bold text-rose-400 mt-1">
-                        {{ stats.stale_or_missing_eod }}
+                        {{ stocks.filter(s => s.completeness_status === 'needs_financials').length }}
                     </div>
-                    <div class="text-[11px] text-rose-300/70 mt-1">Tertinggal >7 Hari Bursa</div>
+                    <div class="text-[11px] text-rose-300/70 mt-1">Belum Ada Keuangan Ter-load</div>
                 </div>
             </div>
 
@@ -353,9 +358,9 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                     <select v-model="completenessFilter" @change="page = 1"
                         class="bg-[#111] border border-[var(--line)] rounded-lg text-sm text-white px-3 py-2 focus:border-[#42e579] outline-none">
                         <option value="">Semua Status Kelengkapan</option>
-                        <option value="complete">🟢 Lengkap (EOD & Keuangan)</option>
-                        <option value="needs_financials">🟡 Perlu Sync Keuangan (Sectors API)</option>
-                        <option value="stale_eod">🔴 EOD Stale / Data Bolong</option>
+                        <option value="complete">🟢 Lengkap (18/18 Q1 2022 - Q2 2026)</option>
+                        <option value="incomplete">🟡 Belum Lengkap (1–17 Kuartal)</option>
+                        <option value="needs_financials">🔴 Belum Ada Data (0 Kuartal)</option>
                     </select>
                     <select v-model="sectorFilter" @change="page = 1"
                         class="bg-[#111] border border-[var(--line)] rounded-lg text-sm text-white px-3 py-2 focus:border-[#42e579] outline-none">
@@ -406,16 +411,18 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                 </td>
                                 <td>
                                     <span v-if="stock.completeness_status === 'complete'"
-                                        class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 font-medium">
-                                        🟢 Lengkap
+                                        class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 font-medium"
+                                        title="Lengkap 18/18 periode (Q1 2022 - Q2 2026)">
+                                        🟢 Lengkap (18/18)
                                     </span>
-                                    <span v-else-if="stock.completeness_status === 'needs_financials'"
-                                        class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-amber-950/80 text-amber-400 border border-amber-800/60 font-medium">
-                                        🟡 Belum Sync FS
+                                    <span v-else-if="stock.completeness_status === 'incomplete'"
+                                        class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-amber-950/80 text-amber-400 border border-amber-800/60 font-medium"
+                                        :title="`Terisi ${stock.fin_q_count || 0} dari 18 periode baseline`">
+                                        🟡 Belum Lengkap ({{ stock.fin_q_count || 0 }}/18)
                                     </span>
                                     <span v-else
                                         class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-rose-950/80 text-rose-400 border border-rose-800/60 font-medium">
-                                        🔴 EOD Stale
+                                        🔴 Belum Ada Data (0/18)
                                     </span>
                                 </td>
                                 <!-- Periode LK -->
@@ -466,12 +473,17 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                 <!-- Aksi -->
                                 <td>
                                     <div class="flex justify-end gap-1">
+                                        <a :href="`/desk-brief/terminal?symbol=${stock.code}`" target="_blank" class="miniBtn flex items-center gap-1 bg-[#182a22] text-[#6dff9d] border-[#1ea95b]/40 hover:bg-[#1ea95b]/20" title="Buka Avenir Terminal di Tab Baru">
+                                            <ExternalLink class="w-3 h-3" /> Terminal
+                                        </a>
                                         <button @click="openDetailModal(stock)" class="miniBtn flex items-center gap-1 bg-cyan-950/40 text-cyan-300 border-cyan-800/50 hover:bg-cyan-900/60" title="Buka Detail LK 5-Tahun untuk pencocokan data">
                                             <FileText class="w-3 h-3" /> Detail LK
                                         </button>
+                                        <!-- Hidden: Sync FS (Sectors API)
                                         <button @click="syncFinancials(stock.code)" class="miniBtn flex items-center gap-1 bg-emerald-950/40 text-emerald-300 border-emerald-800/50 hover:bg-emerald-900/60" title="Sync data keuangan 5 tahun dari Sectors API">
                                             <RefreshCw class="w-3 h-3" /> Sync FS
                                         </button>
+                                        -->
                                         <button @click="openEdit(stock)" class="miniBtn flex items-center gap-1">
                                             <Pencil class="w-3 h-3" /> Edit
                                         </button>
@@ -602,14 +614,63 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
 
                     <!-- TAB 1: FINANCIALS -->
                     <div v-else-if="activeModalTab === 'financials'">
+                        <!-- Audit Baseline Card Q1 2022 - Q2 2026 -->
+                        <div v-if="selectedStock?.audit" class="p-4 rounded-xl bg-[#08100d] border border-emerald-500/20 space-y-3 mb-4">
+                            <div class="flex items-center justify-between flex-wrap gap-2">
+                                <div class="flex items-center gap-2">
+                                    <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                                        Audit Kelengkapan Keuangan (Q1 2022 – Q2 2026)
+                                    </h4>
+                                    <span :class="[
+                                        'text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-wider',
+                                        selectedStock.audit.status === 'complete' ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' :
+                                        selectedStock.audit.status === 'incomplete' ? 'bg-amber-950 text-amber-300 border border-amber-800' :
+                                        'bg-rose-950 text-rose-300 border border-rose-800'
+                                    ]">
+                                        {{ selectedStock.audit.status === 'complete' ? 'Lengkap (18/18)' : selectedStock.audit.status === 'incomplete' ? `Belum Lengkap (${selectedStock.audit.found_count}/18)` : 'Belum Ada Data (0/18)' }}
+                                    </span>
+                                </div>
+                                <div class="text-xs text-[var(--muted)] font-mono">
+                                    Acuan: <b class="text-white">18 Kuartal Baseline</b>
+                                </div>
+                            </div>
+
+                            <!-- 18 Period Badge Grid -->
+                            <div class="grid grid-cols-6 sm:grid-cols-9 gap-1.5 pt-1">
+                                <div
+                                    v-for="p in selectedStock.audit.details"
+                                    :key="p.key"
+                                    :class="[
+                                        'p-1.5 rounded text-center text-[10px] font-mono font-semibold border flex flex-col items-center justify-center transition-all',
+                                        p.exists 
+                                            ? 'bg-emerald-950/60 border-emerald-700/60 text-emerald-300' 
+                                            : 'bg-rose-950/40 border-rose-900/60 text-rose-400 opacity-80'
+                                    ]"
+                                    :title="p.exists ? `Ada di database: ${p.label}` : `BELUM UPLOAD / KOSONG: ${p.label}`"
+                                >
+                                    <span class="text-[10px] text-[var(--muted)]">{{ p.year }}</span>
+                                    <span class="font-bold flex items-center gap-0.5">
+                                        <span v-if="p.exists" class="text-emerald-400">✓</span>
+                                        <span v-else class="text-rose-500">✗</span>
+                                        Q{{ p.quarter }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div v-if="selectedStock.audit.missing_periods?.length" class="text-[11px] text-amber-300/90 pt-1 flex items-start gap-1">
+                                <span class="font-semibold text-amber-400 flex-shrink-0">Periode Belum Ada ({{ selectedStock.audit.missing_periods.length }}):</span>
+                                <span class="font-mono text-amber-200/70">{{ selectedStock.audit.missing_periods.join(', ') }}</span>
+                            </div>
+                        </div>
+
                         <div v-if="!financialRecords.length" class="py-12 text-center">
                             <p class="text-amber-400 font-semibold">Belum ada rekaman laporan keuangan di database.</p>
-                            <p class="text-xs text-[var(--muted)] mt-1">Klik tombol <b class="text-emerald-400">Sync FS</b> di tabel untuk menarik 5 tahun data keuangan dari Sectors API.</p>
+                            <p class="text-xs text-[var(--muted)] mt-1">Unggah file Excel Laporan Keuangan di menu <b class="text-emerald-400">Upload Excel Rasio Keuangan</b> (/admin/financial-ratios) untuk mengisikan data emiten ini.</p>
                         </div>
 
                         <div v-else class="space-y-4">
                             <div class="text-xs text-[var(--muted)] flex justify-between items-center bg-[#0b1210] p-3 rounded-lg border border-[var(--line)]">
-                                <span>Total Rekaman: <b class="text-emerald-400">{{ financialRecords.length }} Laporan Periode</b></span>
+                                <span>Total Rekaman DB: <b class="text-emerald-400">{{ financialRecords.length }} Laporan Periode</b></span>
                                 <span>Sektor: <b class="text-white">{{ selectedStock?.sector }}</b></span>
                             </div>
 

@@ -30,7 +30,13 @@ const tabs = [
   { id: 'net_sell', name: 'Top Net Sell Foreign' }
 ];
 
-const getStockLogo = (symbol) => `https://assets.stockbit.com/logos/companies/${symbol}.png`;
+const getStockLogo = (symbol) => `https://assets.stockbit.com/logos/companies/${symbol ? symbol.toUpperCase() : ''}.png`;
+
+function openTerminal(item) {
+  const code = item.code || item.symbol;
+  if (!code) return;
+  window.location.href = `/desk-brief/terminal?symbol=${code.toUpperCase()}`;
+}
 
 const currentItems = computed(() => {
   let list = [];
@@ -283,6 +289,7 @@ function getAvatarBg(symbol) {
         v-for="(item, idx) in currentItems"
         :key="(item.code || item.symbol) + idx"
         class="mover-row"
+        @click="openTerminal(item)"
       >
         <!-- Left: Logo + Symbol & Badge + Name -->
         <div class="mover-left">
@@ -383,20 +390,20 @@ function getAvatarBg(symbol) {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--green, #46C46E);
+  color: var(--green, #35D68F);
   font-weight: 600;
 }
 .live .d {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--green, #46C46E);
-  box-shadow: 0 0 6px var(--green, #46C46E);
+  background: var(--green, #35D68F);
+  box-shadow: 0 0 6px var(--green, #35D68F);
 }
 
 /* Tabs */
 .movers-tabs-wrapper {
-  border-bottom: 1px solid var(--line, #242424);
+  border-bottom: 1px solid var(--line, #1D2E26);
   margin-bottom: 12px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -426,7 +433,7 @@ function getAvatarBg(symbol) {
   color: var(--ink, #eaeae7);
 }
 .tab-btn.active {
-  color: var(--green, #46C46E);
+  color: var(--green, #35D68F);
   font-weight: 700;
 }
 .tab-btn.active::after {
@@ -436,7 +443,7 @@ function getAvatarBg(symbol) {
   left: 0;
   right: 0;
   height: 2px;
-  background: var(--green, #46C46E);
+  background: var(--green, #35D68F);
   border-radius: 2px 2px 0 0;
 }
 
@@ -449,16 +456,18 @@ function getAvatarBg(symbol) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 4px;
+  padding: 12px 6px;
   border-bottom: 1px solid var(--line, #1f1f1f);
-  transition: background 0.1s ease;
+  transition: background 0.15s ease;
   min-width: 0;
+  cursor: pointer;
+  border-radius: 6px;
 }
 .mover-row:last-child {
   border-bottom: none;
 }
 .mover-row:hover {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 /* Mover Left */
@@ -572,10 +581,10 @@ function getAvatarBg(symbol) {
   white-space: nowrap;
 }
 .change-text.pos {
-  color: var(--green, #46C46E);
+  color: var(--green, #35D68F);
 }
 .change-text.neg {
-  color: var(--red, #E2705C);
+  color: var(--red, #F2596E);
 }
 
 .metric-value-text {
@@ -587,10 +596,10 @@ function getAvatarBg(symbol) {
   color: var(--ink, #eaeae7);
 }
 .metric-value-text.pos {
-  color: var(--green, #46C46E);
+  color: var(--green, #35D68F);
 }
 .metric-value-text.neg {
-  color: var(--red, #E2705C);
+  color: var(--red, #F2596E);
 }
 
 .empty-state {
@@ -608,7 +617,7 @@ function getAvatarBg(symbol) {
 .expand-btn {
   background: transparent;
   border: none;
-  color: var(--green, #46C46E);
+  color: var(--green, #35D68F);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;

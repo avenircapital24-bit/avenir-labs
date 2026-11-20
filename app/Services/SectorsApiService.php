@@ -546,6 +546,7 @@ class SectorsApiService
                         'free_cash_flow'       => $row['free_cash_flow'] ?? null,
                         'shares_outstanding'   => $row['outstanding_shares'] ?? null,
                         'validation_status'    => 'Validated',
+                        'data_source'          => 'api',
                         'updated_at'           => now(),
                     ]
                 );
@@ -570,6 +571,15 @@ class SectorsApiService
                 ->update($updateData);
         }
 
+        $fallbackShares = null;
+        if (isset($report['overview']) && is_array($report['overview'])) {
+            $mCap = (float)($report['overview']['market_cap'] ?? 0);
+            $cPrice = (float)($report['overview']['last_close_price'] ?? 0);
+            if ($mCap > 0 && $cPrice > 0) {
+                $fallbackShares = round($mCap / $cPrice);
+            }
+        }
+
         // 2. Quarterly Financials (last 20 quarters / 5 years)
         $quarterlyData = $this->fetchCompanyQuarterlyFinancials($cleanSymbol, 20);
         if (is_array($quarterlyData)) {
@@ -591,9 +601,21 @@ class SectorsApiService
                     $qCode = 'Q4';
                 }
 
-                $qBvps = $qRow['bvps'] ?? (!empty($qRow['outstanding_shares']) && !empty($qRow['total_equity'])
-                    ? ((float)$qRow['total_equity'] / (float)$qRow['outstanding_shares'])
+                $shares = $qRow['outstanding_shares'] ?? $qRow['total_shares'] ?? $fallbackShares;
+
+                $netProfit = $qRow['earnings'] ?? null;
+                $minorities = $qRow['minorities'] ?? 0;
+                $netProfitParent = $netProfit !== null ? ($netProfit - $minorities) : ($qRow['earnings_parent'] ?? $qRow['net_profit_parent'] ?? null);
+
+                $qBvps = $qRow['bvps'] ?? (!empty($shares) && !empty($qRow['total_equity'])
+                    ? ((float)$qRow['total_equity'] / (float)$shares)
                     : null);
+
+                $qEps = $qRow['eps'] ?? (!empty($shares) && $netProfitParent !== null
+                    ? ((float)$netProfitParent / (float)$shares)
+                    : null);
+
+                $capex = $qRow['capital_expenditure'] ?? $qRow['capex'] ?? null;
 
                 \Illuminate\Support\Facades\DB::table('emiten_financials')->updateOrInsert(
                     [
@@ -611,22 +633,24 @@ class SectorsApiService
                         'operating_profit'     => $qRow['operating_pnl'] ?? $qRow['ebit'] ?? null,
                         'ebitda'               => $qRow['ebitda'] ?? null,
                         'profit_before_tax'    => $qRow['earnings_before_tax'] ?? null,
-                        'net_profit'           => $qRow['earnings'] ?? null,
-                        'net_profit_parent'    => $qRow['earnings_parent'] ?? $qRow['net_profit_parent'] ?? null,
+                        'net_profit'           => $netProfit,
+                        'net_profit_parent'    => $netProfitParent,
+                        'eps'                  => $qEps,
                         'total_assets'         => $qRow['total_assets'] ?? null,
                         'cash_and_equivalents' => $qRow['cash_and_short_term_investments'] ?? $qRow['cash_only'] ?? null,
                         'inventory'            => $qRow['inventory'] ?? null,
                         'total_liabilities'    => $qRow['total_liabilities'] ?? null,
-                        'interest_bearing_debt'=> $qRow['interest_bearing_debt'] ?? $qRow['debt'] ?? null,
+                        'interest_bearing_debt'=> $qRow['total_debt'] ?? $qRow['interest_bearing_debt'] ?? $qRow['debt'] ?? null,
                         'total_equity'         => $qRow['total_equity'] ?? null,
                         'bvps'                 => $qBvps,
                         'operating_cash_flow'  => $qRow['operating_cash_flow'] ?? null,
                         'investing_cash_flow'  => $qRow['investing_cash_flow'] ?? null,
                         'financing_cash_flow'  => $qRow['financing_cash_flow'] ?? null,
-                        'capex'                => $qRow['capex'] ?? null,
+                        'capex'                => $capex,
                         'free_cash_flow'       => $qRow['free_cash_flow'] ?? null,
-                        'shares_outstanding'   => $qRow['outstanding_shares'] ?? null,
+                        'shares_outstanding'   => $shares,
                         'validation_status'    => 'Validated',
+                        'data_source'          => 'api',
                         'updated_at'           => now(),
                     ]
                 );
@@ -737,6 +761,97 @@ class SectorsApiService
 
             return ['success' => false, 'symbol' => $yahooSymbol, 'candles' => []];
         });
+    }
+
+    /**
+     * Fetch broker summary for a specific stock/emiten from Sectors API.
+     *
+     * Endpoint: GET /v2/broker-summary/{symbol}/?start=YYYY-MM-DD&end=YYYY-MM-DD
+     * Max window per request: 14 days (API constraint).
+     * Auto-chunks date range if > 14 days.
+     *
+     * @param  string $symbol  Kode emiten (e.g. "ACES"), WITHOUT ".JK" suffix
+     * @param  string $start   Start date (YYYY-MM-DD)
+     * @param  string $end     End date (YYYY-MM-DD)
+     * @return array  Flat array of rows ready for broker_summaries upsert:
+     *                [['kode'=>'ACES','date'=>'...','broker_code'=>'YP','buy_value'=>..., ...], ...]
+     */
+    public function fetchBrokerSummaryBySymbol(string $symbol, string $start, string $end): array
+    {
+        $symbol = strtoupper(trim($symbol));
+        $startCarbon = Carbon::parse($start);
+        $endCarbon   = Carbon::parse($end);
+
+        // API accepts max 14-day windows — chunk the range
+        $chunks = [];
+        $cursor = $startCarbon->copy();
+        while ($cursor->lte($endCarbon)) {
+            $chunkEnd = $cursor->copy()->addDays(13); // 14-day window inclusive
+            if ($chunkEnd->gt($endCarbon)) {
+                $chunkEnd = $endCarbon->copy();
+            }
+            $chunks[] = [$cursor->toDateString(), $chunkEnd->toDateString()];
+            $cursor->addDays(14);
+        }
+
+        $allRows = [];
+
+        foreach ($chunks as [$chunkStart, $chunkEnd]) {
+            $apiSymbol = "{$symbol}.JK";
+            $startedAt = now();
+
+            try {
+                $response = $this->executeWithRotation(function () use ($apiSymbol, $chunkStart, $chunkEnd) {
+                    return Http::withHeaders($this->headers())
+                        ->timeout(15)
+                        ->get("{$this->baseUrl}/broker-summary/{$apiSymbol}/", [
+                            'start' => $chunkStart,
+                            'end'   => $chunkEnd,
+                        ]);
+                });
+
+                if (!$response || !$response->successful()) {
+                    $errBody = $response ? $response->body() : 'no response';
+                    Log::warning("fetchBrokerSummaryBySymbol [{$symbol}] {$chunkStart}→{$chunkEnd}: HTTP error — {$errBody}");
+                    $this->logSync("broker-summary/{$symbol}", 'error', 1, $startedAt, $errBody);
+                    continue;
+                }
+
+                $body = $response->json();
+                // Response shape: { "symbol": "ACES.JK", "start": "...", "end": "...", "data": [ { "date": "...", "summary": [...] } ] }
+                $dataByDate = $body['data'] ?? [];
+
+                foreach ($dataByDate as $dayEntry) {
+                    $date    = $dayEntry['date'] ?? null;
+                    $summary = $dayEntry['summary'] ?? [];
+                    if (!$date || !is_array($summary)) continue;
+
+                    foreach ($summary as $broker) {
+                        $allRows[] = [
+                            'kode'       => $symbol,
+                            'date'       => $date,
+                            'broker_code'=> $broker['broker_code'] ?? '',
+                            'buy_value'  => $broker['bval']  ?? 0,
+                            'buy_lot'    => $broker['blot']  ?? 0,
+                            'buy_freq'   => $broker['bfreq'] ?? 0,
+                            'buy_avg'    => $broker['bavg_per_share'] ?? null,
+                            'sell_value' => $broker['sval']  ?? 0,
+                            'sell_lot'   => $broker['slot']  ?? 0,
+                            'sell_freq'  => $broker['sfreq'] ?? 0,
+                            'sell_avg'   => $broker['savg_per_share'] ?? null,
+                        ];
+                    }
+                }
+
+                $this->logSync("broker-summary/{$symbol}", 'success', 1, $startedAt);
+
+            } catch (\Throwable $e) {
+                Log::error("fetchBrokerSummaryBySymbol [{$symbol}] exception: " . $e->getMessage());
+                $this->logSync("broker-summary/{$symbol}", 'error', 0, $startedAt, $e->getMessage());
+            }
+        }
+
+        return $allRows;
     }
 
     /**

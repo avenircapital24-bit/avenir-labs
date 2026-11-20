@@ -1,0 +1,26 @@
+﻿=== COMMIT as-arthur TANGGAL 2026-11-16 ===
+
+
+=== WORKING TREE (belum di-commit) ===
+ M public/css/avenir-terminal.css
+ M public/js/avenir-terminal-engine.js
+ M resources/js/Pages/AvenirTerminal/Partials/TabFlow.vue
+ M resources/js/Pages/AvenirTerminal/Partials/TabFundamental.vue
+ M resources/js/Pages/AvenirTerminal/Partials/TabProfile.vue
+ M resources/js/Pages/AvenirTerminal/Partials/TabQuant.vue
+ M resources/js/Pages/AvenirTerminal/Partials/TabTechnicalRisk.vue
+ M resources/js/Pages/AvenirTerminal/Partials/TabTransaksi.vue
+?? changes-as-arthur-2026-11-16.txt
+
+=== DIFF STAT (unstaged) ===
+ public/css/avenir-terminal.css                     | 160 +++++++++++++++++++--
+ public/js/avenir-terminal-engine.js                |  10 +-
+ .../js/Pages/AvenirTerminal/Partials/TabFlow.vue   |  19 ++-
+ .../AvenirTerminal/Partials/TabFundamental.vue     |  10 +-
+ .../Pages/AvenirTerminal/Partials/TabProfile.vue   |   8 +-
+ .../js/Pages/AvenirTerminal/Partials/TabQuant.vue  |   4 +-
+ .../AvenirTerminal/Partials/TabTechnicalRisk.vue   |  34 +++--
+ .../Pages/AvenirTerminal/Partials/TabTransaksi.vue |   2 +-
+ 8 files changed, 187 insertions(+), 60 deletions(-)
+
+=== DIFF STAT (staged) ===

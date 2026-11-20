@@ -14,9 +14,18 @@ import TabQuant from './Partials/TabQuant.vue';
 import TabFlow from './Partials/TabFlow.vue';
 import TabProfile from './Partials/TabProfile.vue';
 
-defineProps({
+const props = defineProps({
+  symbol: { type: String, default: '' },
   bare: { type: Boolean, default: false },
 });
+
+if (typeof window !== 'undefined') {
+  if (props.symbol) {
+    window['__INITIAL_SYMBOL__'] = props.symbol.toUpperCase().trim();
+  } else {
+    window['__INITIAL_SYMBOL__'] = null;
+  }
+}
 
 const isTerminalLoading = ref(true);
 const isTabLoading = ref(false);
@@ -27,15 +36,15 @@ const dataWarning = ref(null);
 const loaderSubtitle = ref('Menyiapkan 9 Modul Analisis, Engine Grafik, & Master Dataset Emiten');
 
 const tabNameMap = {
-  financial: 'Fundamental (FA)',
-  fs: 'Finansial (FS)',
-  risk: 'Technical & Risk (TA)',
-  trx: 'Transaksi (TX)',
-  pola: 'Pola (PT)',
-  algo: 'Algo (AL)',
-  quant: 'Quant (QT)',
-  flow: 'Flow (FL)',
-  profile: 'Profile (PF)'
+  financial: 'Fundamental',
+  fs: 'Finansial',
+  risk: 'Technical & Risk',
+  trx: 'Transaksi',
+  pola: 'Pola',
+  algo: 'Algo',
+  quant: 'Quant',
+  flow: 'Flow',
+  profile: 'Profile'
 };
 
 let progressInterval = null;
@@ -50,7 +59,7 @@ function reloadTerminal() {
 
 function verifyDataLoaded() {
     return (
-        typeof window.bootTerminal === 'function' &&
+        typeof window['bootTerminal'] === 'function' &&
         (
             (typeof window.EMLIST !== 'undefined' && Array.isArray(window.EMLIST) && window.EMLIST.length > 0) ||
             (typeof window.__TERMINAL_DB !== 'undefined' && window.__TERMINAL_DB && Array.isArray(window.__TERMINAL_DB.iss) && window.__TERMINAL_DB.iss.length > 0)
@@ -59,15 +68,16 @@ function verifyDataLoaded() {
 }
 
 function markComplete(timer) {
-    if (!verifyDataLoaded()) {
-        return;
-    }
     if (timer) clearTimeout(timer);
     loadProgress.value = 100;
     if (progressInterval) clearInterval(progressInterval);
     setTimeout(() => {
         isTerminalLoading.value = false;
-        dataWarning.value = null;
+        if (!verifyDataLoaded()) {
+            dataWarning.value = 'Dataset emiten belum fully ready. Silakan klik Muat Ulang jika data belum lengkap.';
+        } else {
+            dataWarning.value = null;
+        }
     }, 300);
 }
 
@@ -79,12 +89,7 @@ onMounted(() => {
     }, 150);
 
     bootedListener = () => {
-        if (verifyDataLoaded()) {
-            markComplete(maxTimeoutTimer);
-        }
-        if (!document.getElementById('avenir-terminal-data-ext-script')) {
-            loadScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
-        }
+        markComplete(maxTimeoutTimer);
     };
     window.addEventListener('terminal-booted', bootedListener, { once: true });
 
@@ -101,6 +106,19 @@ onMounted(() => {
     window.addEventListener('terminal-tab-switching', tabSwitchingListener);
     window.addEventListener('terminal-tab-switched', tabSwitchedListener);
 
+    const emitenSwitchingListener = (e) => {
+        const code = e.detail?.code || '';
+        activeTabName.value = `Emiten ${code}`;
+        isTabLoading.value = true;
+    };
+    const emitenSwitchedListener = () => {
+        setTimeout(() => {
+            isTabLoading.value = false;
+        }, 300);
+    };
+    window.addEventListener('emiten-switching', emitenSwitchingListener);
+    window.addEventListener('emiten-switched', emitenSwitchedListener);
+
     maxTimeoutTimer = setTimeout(() => {
         if (isTerminalLoading.value) {
             if (verifyDataLoaded()) {
@@ -111,20 +129,18 @@ onMounted(() => {
         }
     }, 120000);
 
-    // Force purge stale in-memory datasets when mounting or updating versions
-    const CURRENT_VERSION = '3.2.0';
-    if (window.__TERMINAL_VERSION !== CURRENT_VERSION) {
-        window.__TERMINAL_VERSION = CURRENT_VERSION;
-        try {
-            if (window.__TERMINAL_DB) delete window.__TERMINAL_DB;
-        } catch (e) {}
-    }
+    // Force purge stale in-memory datasets on every mount
+    try {
+        if (window.__TERMINAL_DB) delete window.__TERMINAL_DB;
+        const oldDataScript = document.getElementById('avenir-terminal-data-script');
+        if (oldDataScript) oldDataScript.remove();
+    } catch (e) {}
 
     const cssLink = document.getElementById('avenir-terminal-css') || document.createElement('link');
+    cssLink.rel = 'stylesheet';
+    cssLink.href = '/css/avenir-terminal.css?v=' + Date.now();
+    cssLink.id = 'avenir-terminal-css';
     if (!cssLink.parentNode) {
-        cssLink.rel = 'stylesheet';
-        cssLink.href = '/css/avenir-terminal.css?v=3.2.0';
-        cssLink.id = 'avenir-terminal-css';
         document.head.appendChild(cssLink);
     }
     if (!document.getElementById('select2-css')) {
@@ -135,76 +151,89 @@ onMounted(() => {
         document.head.appendChild(s2Css);
     }
 
-    const loadScript = (src, id) => new Promise((resolve, reject) => {
-        const existing = document.getElementById(id);
-        if (existing) {
-            if (
-                existing.getAttribute('data-loaded') === 'true' ||
-                (id === 'jquery-script' && window.jQuery) ||
-                (id === 'chartjs-script' && window.Chart) ||
-                (id === 'select2-js' && window.jQuery?.fn?.select2) ||
-                (id === 'avenir-terminal-data-script' && (window.EMLIST || window.__TERMINAL_DB || window.ISS)) ||
-                (id === 'avenir-terminal-engine-script' && typeof window.bootTerminal === 'function') ||
-                existing.readyState === 'complete' ||
-                existing.readyState === 'loaded'
-            ) {
-                return resolve();
+    const loadScriptWithFallback = (urls, id) => {
+        const urlArray = Array.isArray(urls) ? urls : [urls];
+        return new Promise((resolve, reject) => {
+            const existing = document.getElementById(id);
+            if (existing) {
+                if (existing.getAttribute('data-loaded') === 'true' || (id === 'jquery-script' && window.jQuery) || (id === 'chartjs-script' && window.Chart)) {
+                    return resolve();
+                }
             }
-            let resolved = false;
-            const timer = setTimeout(() => {
-                if (!resolved) {
-                    resolved = true;
-                    resolve();
-                }
-            }, 300);
-            existing.addEventListener('load', () => {
-                if (!resolved) {
-                    resolved = true;
-                    clearTimeout(timer);
-                    existing.setAttribute('data-loaded', 'true');
-                    resolve();
-                }
-            }, { once: true });
-            existing.addEventListener('error', (err) => {
-                if (!resolved) {
-                    resolved = true;
-                    clearTimeout(timer);
-                    reject(err);
-                }
-            }, { once: true });
-            return;
-        }
-        const s = document.createElement('script');
-        s.src = src;
-        s.id = id;
-        s.async = false;
-        s.onload = () => {
-            s.setAttribute('data-loaded', 'true');
-            resolve();
-        };
-        s.onerror = (err) => {
-            s.setAttribute('data-failed', 'true');
-            reject(err);
-        };
-        document.head.appendChild(s);
-    });
 
-    // Load jQuery first, then load Select2 + Chart.js + TradingView tv.js concurrently in parallel, then data.js and engine.js sequentially
-    loadScript('https://code.jquery.com/jquery-3.7.1.min.js', 'jquery-script')
+            let attemptIndex = 0;
+            const tryNext = () => {
+                if (attemptIndex >= urlArray.length) {
+                    return reject(new Error('Failed to load ' + id + ' from all sources'));
+                }
+                const currentUrl = urlArray[attemptIndex++];
+                const prev = document.getElementById(id);
+                if (prev) prev.remove();
+
+                const s = document.createElement('script');
+                s.src = currentUrl;
+                s.id = id;
+                s.onload = () => {
+                    s.setAttribute('data-loaded', 'true');
+                    resolve();
+                };
+                s.onerror = () => {
+                    s.remove();
+                    tryNext();
+                };
+                document.head.appendChild(s);
+            };
+            tryNext();
+        });
+    };
+
+    // Load jQuery first (with cdnjs & jsdelivr fallbacks)
+    loadScriptWithFallback([
+        'https://code.jquery.com/jquery-3.7.1.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js',
+        'https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js'
+    ], 'jquery-script')
         .then(() => Promise.all([
-            loadScript('https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js', 'select2-js'),
-            loadScript('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js', 'chartjs-script'),
-            loadScript('https://s3.tradingview.com/tv.js', 'tradingview-tv-js').catch(() => {})
+            loadScriptWithFallback([
+                'https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js',
+                'https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js',
+                'https://unpkg.com/select2@4.0.13/dist/js/select2.min.js'
+            ], 'select2-js').catch(() => {}),
+            loadScriptWithFallback([
+                '/js/chart.umd.min.js?v=20260905',
+                'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js',
+                'https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js',
+                'https://unpkg.com/chart.js@4.5.0/dist/chart.umd.js'
+            ], 'chartjs-script')
+            .then(() => loadScriptWithFallback([
+                'https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js'
+            ], 'hammerjs-script'))
+            .then(() => loadScriptWithFallback([
+                'https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.0.1/chartjs-plugin-zoom.min.js'
+            ], 'chartjs-zoom-script'))
+            .catch(() => {}),
+            loadScriptWithFallback([
+                'https://s3.tradingview.com/tv.js',
+                'https://charting-library.tradingview.com/tv.js'
+            ], 'tradingview-tv-js').catch(() => {})
         ]))
         .then(() => {
-            initTerminalApp(loadScript);
+            initTerminalApp(loadScriptWithFallback);
         })
         .catch((err) => {
-            loadError.value = 'Gagal mengunduh library dependency Terminal (jQuery/Select2/Chart.js)';
+            console.warn('Script loading error:', err);
+            if (window.jQuery || typeof window['bootTerminal'] === 'function') {
+                initTerminalApp(loadScriptWithFallback);
+            } else {
+                loadError.value = 'Gagal mengunduh library dependency Terminal (jQuery/Select2/Chart.js). Periksa koneksi internet atau adblocker Anda.';
+            }
         });
 });
 
 onUnmounted(() => {
+    if (typeof window !== 'undefined') {
+        window.__TERMINAL_BOOTED__ = false;
+    }
     if (progressInterval) clearInterval(progressInterval);
     if (maxTimeoutTimer) clearTimeout(maxTimeoutTimer);
     if (bootedListener) window.removeEventListener('terminal-booted', bootedListener);
@@ -212,44 +241,37 @@ onUnmounted(() => {
     if (tabSwitchedListener) window.removeEventListener('terminal-tab-switched', tabSwitchedListener);
     const cssLink = document.getElementById('avenir-terminal-css');
     if (cssLink) cssLink.remove();
+    ['flPeriodModalWrap', 'flBrokerModalWrap'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.remove();
+    });
 });
 
 function initTerminalApp(loadScriptFn) {
     requestAnimationFrame(() => {
-        if (typeof window.bootTerminal === 'function' && verifyDataLoaded()) {
-            setTimeout(() => {
-                window.bootTerminal();
-                markComplete(maxTimeoutTimer);
-            }, 50);
-            return;
-        }
-
         loaderSubtitle.value = 'Menyiapkan Master Dataset Emiten BEI & Engine Grafik...';
         
-        const fetchScript = loadScriptFn || loadScript;
+        const fetchScript = loadScriptFn || ((src, id) => new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = src;
+            s.id = id;
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+        }));
 
-        fetchScript('/js/avenir-terminal-data.js?v=3.2.0', 'avenir-terminal-data-script')
-            .then(() => fetchScript('/js/avenir-terminal-engine.js?v=3.2.0', 'avenir-terminal-engine-script'))
+        const vCache = Date.now();
+        fetchScript(`/js/avenir-terminal-data.js?v=${vCache}`, 'avenir-terminal-data-script')
+            .then(() => fetchScript(`/js/avenir-terminal-engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
             .then(() => {
                 setTimeout(() => {
-                    if (typeof window.bootTerminal === 'function') {
-                        window.bootTerminal();
+                    if (typeof window['bootTerminal'] === 'function') {
+                        window['bootTerminal']();
                     }
-                    if (verifyDataLoaded()) {
-                        markComplete(maxTimeoutTimer);
-                    } else {
-                        setTimeout(() => {
-                            if (typeof window.bootTerminal === 'function') window.bootTerminal();
-                            markComplete(maxTimeoutTimer);
-                        }, 200);
-                    }
+                    markComplete(maxTimeoutTimer);
                 }, 50);
-                if (!document.getElementById('avenir-terminal-data-ext-script')) {
-                    fetchScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
-                }
             })
-            .catch((err) => {
-                console.error('Failed to load terminal scripts:', err);
+            .catch(() => {
                 loadError.value = 'Gagal mengunduh script Avenir Terminal Engine atau Dataset.';
             });
     });
@@ -271,27 +293,28 @@ function initTerminalApp(loadScriptFn) {
     />
 
     <div class="terminal-page-wrapper" :class="{ 'is-ready': !isTerminalLoading }">
-      <div id="app" class="av-app shell">
+      <div class="av-app shell">
         <!-- Incomplete Data Warning Banner if dataset didn't fully finish -->
-        <div v-if="dataWarning" class="p-3 mb-4 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center justify-between text-xs text-amber-300 shadow-lg">
+        <div v-if="dataWarning" class="p-3 mb-4 bg-amber-500/10 border border-amber-500/30 rounded-none flex items-center justify-between text-xs text-amber-300 shadow-lg">
           <div class="flex items-center gap-2">
             <span class="text-base">⚠️</span>
             <span>{{ dataWarning }}</span>
           </div>
-          <button @click="reloadTerminal" class="px-3.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 rounded-lg text-xs font-bold transition-all cursor-pointer">
+          <button @click="reloadTerminal" class="px-3.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 rounded-none text-xs font-bold transition-all cursor-pointer">
             🔄 Muat Ulang Data
           </button>
         </div>
 
-        <!-- Modular Header Component -->
-        <TerminalHeader />
-
+        <div class="terminal-header-wrapper">
+            <!-- Modular Header Component -->
+            <TerminalHeader />
+        </div>
         <!-- Modular Tab Components -->
         <div class="page relative min-h-[400px]">
           <!-- Inline Tab Loading Spinner Overlay -->
           <Transition name="fade">
-            <div v-if="isTabLoading" class="absolute inset-0 z-30 flex items-start justify-center pt-20 bg-[#070b0a]/80 backdrop-blur-md rounded-2xl">
-              <div class="flex items-center gap-3 px-6 py-3.5 bg-[#101816] border border-emerald-500/40 rounded-full shadow-2xl">
+            <div v-if="isTabLoading" class="absolute inset-0 z-30 flex items-start justify-center pt-20 bg-[#070b0a]/80 backdrop-blur-md rounded-none">
+              <div class="flex items-center gap-3 px-6 py-3.5 bg-[#101816] border border-emerald-500/40 rounded-none shadow-2xl">
                 <svg class="animate-spin w-5 h-5 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -320,10 +343,10 @@ function initTerminalApp(loadScriptFn) {
 .terminal-page-wrapper {
   width: 100%;
   min-height: calc(100vh - 80px);
-  background: radial-gradient(1400px 700px at 60% -20%, #173023 0%, #08100d 35%, #070b0a 100%);
-  background-color: #070b0a;
-  color: #e7efe9;
-  padding: 24px 28px 60px;
+  background: var(--terminal-shell-bg, var(--bg));
+  background-color: var(--bg);
+  color: var(--text);
+  /* padding: 24px 24px 60px; */
   opacity: 0;
   transition: opacity 0.35s ease-out;
 }
@@ -337,7 +360,7 @@ function initTerminalApp(loadScriptFn) {
 }
 @media (max-width: 767px) {
   .terminal-page-wrapper {
-    padding: 10px 10px 40px !important;
+    padding: 0 !important;
   }
 }
 </style>

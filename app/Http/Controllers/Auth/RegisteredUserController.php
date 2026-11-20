@@ -21,7 +21,7 @@ class RegisteredUserController extends Controller
      */
     public function create(): Response
     {
-        return Inertia::render('Auth/Register');
+        return Inertia::render('V2/Auth/Register');
     }
 
     /**
@@ -52,6 +52,12 @@ class RegisteredUserController extends Controller
             'google2fa_secret' => $secret,
             'recovery_codes' => $recoveryCodes,
         ]);
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error("Gagal mengirim email verifikasi ke {$user->email}: " . $e->getMessage());
+        }
 
         // JANGAN langsung login. Simpan ID ke session untuk setup 2FA
         $request->session()->put('2fa:user:id', $user->id);

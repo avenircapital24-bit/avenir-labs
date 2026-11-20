@@ -49,7 +49,7 @@
             <div v-for="(item, i) in legendItems" :key="item.s.key" :class="['rrgli', mode === 'stock' ? 'stk' : '', off.has(item.originalIndex) ? 'off' : '']" :title="item.title" @click="toggleItem(item.originalIndex)" @mouseenter="hover = item.originalIndex" @mouseleave="hover = -1">
               <span class="dot" :style="{ background: item.s.color }"></span>
               <span :class="mode === 'stock' ? 'cd' : 'nm'">{{ item.s.lbl }}</span>
-              <span v-if="mode === 'stock'" class="ch" :style="{ color: item.s.chg >= 0 ? '#46C46E' : '#E2705C' }">{{ item.s.chg >= 0 ? '+' : '' }}{{ item.s.chg.toFixed(1) }}%</span>
+              <span v-if="mode === 'stock'" class="ch" :style="{ color: item.s.chg >= 0 ? '#35D68F' : '#F2596E' }">{{ item.s.chg >= 0 ? '+' : '' }}{{ item.s.chg.toFixed(1) }}%</span>
               <span :class="['q', item.qc]">{{ item.qs }}</span>
               <span v-if="item.ev" :class="['rotbadge', item.ev.status]">{{ item.ev.status === 'fresh' ? 'BARU' : '✓ ' + item.ev.dwell + 'x' }}</span>
             </div>
@@ -75,7 +75,7 @@ const isDropdownOpen = ref(false);
 const mode = ref('sector');
 const cur = ref(null);
 const ddLabel = ref('Semua Sektor');
-const tail = ref(15);
+const tail = ref(12);
 const hover = ref(-1);
 const off = ref(new Set());
 
@@ -109,11 +109,11 @@ const activeRotev = computed(() => {
   return { sector: sectorEv, stock: stockEv };
 });
 
-const PAL = ['#C9A227', '#E2705C', '#46C46E', '#D99B3E', '#5FA0D8', '#8FD4A8', '#A98BD0', '#6BC5C0', '#D08BA8', '#7C9BE0', '#B0B0A8', '#E09A6B', '#79C7E8', '#C4A6E0', '#8FBF7A', '#E0728F', '#6FAFD0', '#D4C06A', '#9AD0B0', '#C08BB0'];
+const PAL = ['#C9A227', '#F2596E', '#35D68F', '#E9B44C', '#4EA8C9', '#8FD4A8', '#A98BD0', '#6BC5C0', '#D08BA8', '#7C9BE0', '#B0B0A8', '#E09A6B', '#79C7E8', '#C4A6E0', '#8FBF7A', '#E0728F', '#6FAFD0', '#D4C06A', '#9AD0B0', '#C08BB0'];
 const PAD = { l: 52, r: 16, t: 16, b: 34 };
-const QC = { LEADING: ['q-lead', '#46C46E'], WEAKENING: ['q-weak', '#D99B3E'], LAGGING: ['q-lag', '#E2705C'], IMPROVING: ['q-imp', '#5FA0D8'] };
+const QC = { LEADING: ['q-lead', '#35D68F'], WEAKENING: ['q-weak', '#E9B44C'], LAGGING: ['q-lag', '#F2596E'], IMPROVING: ['q-imp', '#4EA8C9'] };
 const QS = { LEADING: 'Lead', WEAKENING: 'Weak', LAGGING: 'Lag', IMPROVING: 'Impr' };
-const QARR = { LEADING: '#46C46E', WEAKENING: '#D99B3E', LAGGING: '#E2705C', IMPROVING: '#5FA0D8' };
+const QARR = { LEADING: '#35D68F', WEAKENING: '#E9B44C', LAGGING: '#F2596E', IMPROVING: '#4EA8C9' };
 
 let ctx = null;
 let W = 1096, H = 470, PW = 0, PH = 0;
@@ -129,7 +129,8 @@ const quad = (x, y) => x >= 100 ? (y >= 100 ? 'LEADING' : 'WEAKENING') : (y >= 1
 const evFor = (key) => {
   const s = S.find(x => x.key === key || x.lbl === key);
   if (!s || !s.pts || s.pts.length < 2) {
-    return mode.value === 'stock' ? (activeRotev.value.stock[cur.value] || {})[key] : activeRotev.value.sector[key];
+    const rawEv = mode.value === 'stock' ? (activeRotev.value.stock[cur.value] || {})[key] : activeRotev.value.sector[key];
+    return (rawEv && rawEv.dwell >= 3) ? rawEv : null;
   }
   const current_q = quad(s.pts[s.pts.length - 1].x, s.pts[s.pts.length - 1].y);
   let dwell = 1;
@@ -143,12 +144,12 @@ const evFor = (key) => {
       break;
     }
   }
-  if (frm && frm !== current_q) {
+  if (frm && frm !== current_q && dwell >= 3) {
     return {
       frm,
       to: current_q,
       dwell,
-      status: dwell === 1 ? 'fresh' : 'confirmed'
+      status: 'confirmed'
     };
   }
   return null;
@@ -174,7 +175,7 @@ const scopeText = computed(() => {
   const r = activeRrg.value;
   const rs = activeRrgs.value;
   return mode.value === 'sector'
-    ? `Benchmark: <b>IHSG resmi</b> · ${r.meta?.universe || 959} emiten, index sektor cap-weighted · RS-Ratio <b>EMA-8</b>, momentum lag <b>8 sesi</b> (proporsional, standar JdK)`
+    ? `Benchmark: <b>IHSG resmi</b> · ${r.meta?.universe || 959} emiten, index sektor cap-weighted · RS-Ratio <b>EMA-8</b>, momentum lag <b>10 sesi</b> (proporsional, standar JdK)`
     : `Benchmark: <b>index ${rs.short[cur.value]}</b> · 20 emiten teraktif (median nilai transaksi)`;
 });
 
@@ -183,12 +184,26 @@ const tipLeft = ref(0);
 const tipTop = ref(0);
 const tipHtml = ref('');
 
+const INDO_SECTOR_SHORT = {
+  "Basic Materials": "Barang Baku",
+  "Consumer Cyclicals": "Konsumen Siklikal",
+  "Consumer Non-Cyclicals": "Konsumen Primer",
+  "Energy": "Energi",
+  "Financials": "Keuangan",
+  "Healthcare": "Kesehatan",
+  "Industrials": "Industri",
+  "Infrastructures": "Infrastruktur",
+  "Properties & Real Estate": "Properti",
+  "Technology": "Teknologi",
+  "Transportation & Logistic": "Transportasi"
+};
+
 const load = () => {
   const r = activeRrg.value;
   const rs = activeRrgs.value;
   if (mode.value === 'sector') {
     S = r.series.map(s => ({
-      key: s.name, lbl: s.short, full: s.name, color: s.color, pts: s.pts,
+      key: s.name, lbl: INDO_SECTOR_SHORT[s.name] || s.short, full: s.name, color: s.color, pts: s.pts,
       chg: null, val: null, flow: s.flow ? s.flow[s.flow.length - 1] : null
     }));
   } else {
@@ -215,11 +230,19 @@ const bounds = () => {
   let a = [], b = [];
   S.forEach((s, i) => { if (off.value.has(i)) return; s.pts.slice(-tail.value).forEach(p => { a.push(p.x); b.push(p.y); }); });
   if (!a.length) { a = [98, 102]; b = [98, 102]; }
-  let x0 = Math.min(...a, 99.2), x1 = Math.max(...a, 100.8), y0 = Math.min(...b, 99.2), y1 = Math.max(...b, 100.8);
-  const mx = (x1 - x0) * 0.14 || 0.4, my = (y1 - y0) * 0.14 || 0.4;
-  x0 -= mx; x1 += mx; y0 -= my; y1 += my;
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = Math.max(x1 - x0, y1 - y0) / 2;
-  return { x0: cx - r, x1: cx + r, y0: cy - r, y1: cy + r };
+  
+  // PRD 7.7: Sumbu simetris terhadap 100, bentang = maksimum simpangan * 1.18, minimal +-2
+  let devX = Math.max(...a.map(x => Math.abs(x - 100)), 2.0);
+  let devY = Math.max(...b.map(y => Math.abs(y - 100)), 2.0);
+  let maxDev = Math.max(devX, devY);
+  let r = maxDev * 1.18;
+
+  return {
+    x0: 100 - r,
+    x1: 100 + r,
+    y0: 100 - r,
+    y1: 100 + r
+  };
 };
 
 const draw = () => {
@@ -228,26 +251,27 @@ const draw = () => {
   B = bounds();
   ctx.clearRect(0, 0, W, H);
   const x100 = sx(100), y100 = sy(100);
-  [['#46C46E', x100, PAD.t, PAD.l + PW - x100, y100 - PAD.t],
-  ['#D99B3E', x100, y100, PAD.l + PW - x100, PAD.t + PH - y100],
-  ['#E2705C', PAD.l, y100, x100 - PAD.l, PAD.t + PH - y100],
-  ['#5FA0D8', PAD.l, PAD.t, x100 - PAD.l, y100 - PAD.t]]
+  [['#35D68F', x100, PAD.t, PAD.l + PW - x100, y100 - PAD.t],
+  ['#E9B44C', x100, y100, PAD.l + PW - x100, PAD.t + PH - y100],
+  ['#F2596E', PAD.l, y100, x100 - PAD.l, PAD.t + PH - y100],
+  ['#4EA8C9', PAD.l, PAD.t, x100 - PAD.l, y100 - PAD.t]]
     .forEach(([c, x, y, w, h]) => { if (w > 0 && h > 0) { ctx.fillStyle = c + '0D'; ctx.fillRect(x, y, w, h); } });
   
-  ctx.font = isMobile ? '700 11px Arial' : '700 9px Arial'; 
+  ctx.font = isMobile ? '700 11px system-ui' : '700 9px system-ui'; 
   ctx.textBaseline = 'top';
-  [['LEADING', '#46C46E', PAD.l + PW - 8, PAD.t + 6, 'right'],
-  ['WEAKENING', '#D99B3E', PAD.l + PW - 8, PAD.t + PH - (isMobile ? 20 : 16), 'right'],
-  ['LAGGING', '#E2705C', PAD.l + 8, PAD.t + PH - (isMobile ? 20 : 16), 'left'],
-  ['IMPROVING', '#5FA0D8', PAD.l + 8, PAD.t + 6, 'left']]
+  [['LEADING', '#35D68F', PAD.l + PW - 8, PAD.t + 6, 'right'],
+  ['WEAKENING', '#E9B44C', PAD.l + PW - 8, PAD.t + PH - (isMobile ? 20 : 16), 'right'],
+  ['LAGGING', '#F2596E', PAD.l + 8, PAD.t + PH - (isMobile ? 20 : 16), 'left'],
+  ['IMPROVING', '#4EA8C9', PAD.l + 8, PAD.t + 6, 'left']]
     .forEach(([t, c, x, y, al]) => { ctx.fillStyle = c + 'aa'; ctx.textAlign = al; ctx.fillText(t, x, y); });
-  ctx.strokeStyle = '#242424'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
-  const sp = B.x1 - B.x0, step = sp > 6 ? 2 : sp > 3 ? 1 : 0.5;
-  for (let v = Math.ceil(B.x0 / step) * step; v < B.x1; v += step) {
+  ctx.strokeStyle = '#1D2E26'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+  const spX = B.x1 - B.x0, stepX = spX > 10 ? 4 : spX > 5 ? 2 : spX > 2 ? 1 : spX > 0.8 ? 0.2 : 0.1;
+  const spY = B.y1 - B.y0, stepY = spY > 10 ? 4 : spY > 5 ? 2 : spY > 2 ? 1 : spY > 0.8 ? 0.2 : 0.1;
+  for (let v = Math.ceil(B.x0 / stepX) * stepX; v < B.x1; v += stepX) {
     if (Math.abs(v - 100) < 1e-9) continue;
     const X = Math.round(sx(v)) + .5; ctx.beginPath(); ctx.moveTo(X, PAD.t); ctx.lineTo(X, PAD.t + PH); ctx.stroke();
   }
-  for (let v = Math.ceil(B.y0 / step) * step; v < B.y1; v += step) {
+  for (let v = Math.ceil(B.y0 / stepY) * stepY; v < B.y1; v += stepY) {
     if (Math.abs(v - 100) < 1e-9) continue;
     const Y = Math.round(sy(v)) + .5; ctx.beginPath(); ctx.moveTo(PAD.l, Y); ctx.lineTo(PAD.l + PW, Y); ctx.stroke();
   }
@@ -255,36 +279,39 @@ const draw = () => {
   ctx.strokeStyle = '#3A3A3A'; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(Math.round(x100) + .5, PAD.t); ctx.lineTo(Math.round(x100) + .5, PAD.t + PH); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(PAD.l, Math.round(y100) + .5); ctx.lineTo(PAD.l + PW, Math.round(y100) + .5); ctx.stroke();
-  ctx.font = isMobile ? '10px Arial' : '9px Arial'; ctx.fillStyle = '#565651';
+  ctx.font = isMobile ? '10px system-ui' : '9px system-ui'; ctx.fillStyle = '#565651';
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  for (let v = Math.ceil(B.x0 / step) * step; v < B.x1; v += step) ctx.fillText(v.toFixed(step < 1 ? 1 : 0), sx(v), PAD.t + PH + 7);
+  for (let v = Math.ceil(B.x0 / stepX) * stepX; v < B.x1; v += stepX) ctx.fillText(v.toFixed(stepX < 1 ? 1 : 0), sx(v), PAD.t + PH + 7);
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  for (let v = Math.ceil(B.y0 / step) * step; v < B.y1; v += step) ctx.fillText(v.toFixed(step < 1 ? 1 : 0), PAD.l - 8, sy(v));
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#7C7C76'; ctx.font = isMobile ? '700 10px Arial' : '700 9px Arial';
+  for (let v = Math.ceil(B.y0 / stepY) * stepY; v < B.y1; v += stepY) ctx.fillText(v.toFixed(stepY < 1 ? 1 : 0), PAD.l - 8, sy(v));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#7C7C76'; ctx.font = isMobile ? '700 10px system-ui' : '700 9px system-ui';
   ctx.fillText('RS-RATIO  →  kekuatan relatif', PAD.l + PW / 2, PAD.t + PH + 18);
   ctx.save(); ctx.translate(13, PAD.t + PH / 2); ctx.rotate(-Math.PI / 2);
   ctx.textBaseline = 'top'; ctx.fillText('RS-MOMENTUM  →  arah', 0, 0); ctx.restore();
 
   const many = S.length > 14;
+  const labelList = [];
   S.forEach((s, i) => {
     if (off.value.has(i)) return;
     const pts = s.pts.slice(-tail.value); if (!pts.length) return;
+    const L = pts[pts.length - 1], X = sx(L.x), Y = sy(L.y);
+    const renderColor = s.color;
+
     const hl = hover.value === i, dim = hover.value >= 0 && !hl;
     ctx.lineWidth = hl ? (isMobile ? 3.2 : 2.4) : (isMobile ? 2.2 : 1.5); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (let k = 1; k < pts.length; k++) {
       const a = (k / (pts.length - 1)) * 0.55 + 0.18;
-      ctx.strokeStyle = s.color + Math.round((dim ? a * 0.22 : a) * 255).toString(16).padStart(2, '0');
+      ctx.strokeStyle = renderColor + Math.round((dim ? a * 0.22 : a) * 255).toString(16).padStart(2, '0');
       ctx.beginPath(); ctx.moveTo(sx(pts[k - 1].x), sy(pts[k - 1].y)); ctx.lineTo(sx(pts[k].x), sy(pts[k].y)); ctx.stroke();
     }
     for (let k = 0; k < pts.length - 1; k++) {
-      ctx.fillStyle = s.color + Math.round((dim ? 0.12 : 0.4) * 255).toString(16).padStart(2, '0');
+      ctx.fillStyle = renderColor + Math.round((dim ? 0.12 : 0.4) * 255).toString(16).padStart(2, '0');
       ctx.beginPath(); ctx.arc(sx(pts[k].x), sy(pts[k].y), hl ? 3 : 2.2, 0, 6.284); ctx.fill();
     }
-    const L = pts[pts.length - 1], X = sx(L.x), Y = sy(L.y);
     ctx.globalAlpha = dim ? 0.28 : 1;
 
     // Outer background stroke for point clarity
-    ctx.fillStyle = s.color;
+    ctx.fillStyle = renderColor;
     ctx.beginPath();
     ctx.arc(X, Y, hl ? (isMobile ? 8 : 6) : (isMobile ? 6 : 4.5), 0, 6.284);
     ctx.fill();
@@ -292,31 +319,63 @@ const draw = () => {
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
+    s._hx = X; s._hy = Y;
     if (!many || hl || !dim) {
-      ctx.font = (hl ? '700 ' : '600 ') + (isMobile ? '11px sans-serif' : '9.5px sans-serif');
-      const isRight = X >= x100;
-      const isTop = Y <= y100;
-      const offsetX = isRight ? 12 : -12;
-      const offsetY = isTop ? -8 : 8;
-      const lx = X + offsetX;
-      const ly = Y + offsetY;
-
-      // Angled pointer line extending from point outwards
-      ctx.strokeStyle = s.color + 'bb';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(X, Y);
-      ctx.lineTo(lx - (isRight ? 2 : -2), ly);
-      ctx.stroke();
-
-      ctx.textAlign = isRight ? 'left' : 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = hl ? '#FFFFFF' : '#E5E7EB';
-      ctx.fillText(s.lbl, lx, ly);
+      labelList.push({ s, X, Y, hl, dim, renderColor, isRight: X >= x100 });
     }
     ctx.globalAlpha = 1;
-    s._hx = X; s._hy = Y;
   });
+
+  // Vertical Collision Avoidance Layout for Labels (PRD Sec 7.7)
+  const layoutGroup = group => {
+    group.sort((a, b) => a.Y - b.Y);
+    const minGap = isMobile ? 16 : 14;
+    for (let i = 0; i < group.length; i++) {
+      group[i].targetY = group[i].Y;
+    }
+    for (let i = 1; i < group.length; i++) {
+      if (group[i].targetY < group[i - 1].targetY + minGap) {
+        group[i].targetY = group[i - 1].targetY + minGap;
+      }
+    }
+    const maxAllowedY = PAD.t + PH - (isMobile ? 12 : 8);
+    if (group.length && group[group.length - 1].targetY > maxAllowedY) {
+      const shift = group[group.length - 1].targetY - maxAllowedY;
+      for (let i = 0; i < group.length; i++) {
+        group[i].targetY -= shift;
+      }
+    }
+    for (let i = group.length - 2; i >= 0; i--) {
+      if (group[i].targetY > group[i + 1].targetY - minGap) {
+        group[i].targetY = group[i + 1].targetY - minGap;
+      }
+    }
+    group.forEach(item => {
+      ctx.globalAlpha = item.dim ? 0.28 : 1;
+      ctx.font = (item.hl ? '700 ' : '600 ') + (isMobile ? '11px sans-serif' : '9.5px sans-serif');
+      const offsetX = item.isRight ? (isMobile ? 18 : 14) : (isMobile ? -18 : -14);
+      const lx = item.X + offsetX;
+      const ly = item.targetY;
+
+      // Elbow pointer line extending from dot outwards
+      ctx.strokeStyle = (item.renderColor || item.s.color) + 'aa';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(item.X, item.Y);
+      ctx.lineTo(item.X + (item.isRight ? 8 : -8), ly);
+      ctx.lineTo(lx - (item.isRight ? 2 : -2), ly);
+      ctx.stroke();
+
+      ctx.textAlign = item.isRight ? 'left' : 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = item.hl ? '#FFFFFF' : '#E5E7EB';
+      ctx.fillText(item.s.lbl, lx, ly);
+      ctx.globalAlpha = 1;
+    });
+  };
+
+  layoutGroup(labelList.filter(l => !l.isRight));
+  layoutGroup(labelList.filter(l => l.isRight));
 };
 
 const legendItems = computed(() => {
@@ -341,14 +400,43 @@ const legendItems = computed(() => {
 
 const noteHtml = computed(() => {
   sVersion.value;
+  if (!S.length) return '—';
   const cnt = { LEADING: 0, WEAKENING: 0, LAGGING: 0, IMPROVING: 0 };
-  S.forEach(s => { const L = s.pts[s.pts.length - 1]; cnt[quad(L.x, L.y)]++; });
-  const top = [...S].sort((a, b) => b.pts[b.pts.length - 1].x - a.pts[a.pts.length - 1].x);
-  if(!top.length) return '—';
+  
+  const scored = S.map(s => {
+    const L = s.pts[s.pts.length - 1];
+    const q = quad(L.x, L.y);
+    cnt[q]++;
+    const dist = Math.hypot(L.x - 100, L.y - 100);
+    const score = (L.x - 100) + (L.y - 100);
+    return { s, L, q, dist, score };
+  });
+
+  const leaders = scored.filter(x => x.q === 'LEADING').sort((a, b) => b.score - a.score);
+  const laggards = scored.filter(x => x.q === 'LAGGING').sort((a, b) => a.score - b.score);
+
+  let leadText = '';
+  if (leaders.length >= 2) {
+    leadText = `<b>${leaders[0].s.lbl}</b> &amp; <b>${leaders[1].s.lbl}</b> memimpin`;
+  } else if (leaders.length === 1) {
+    leadText = `<b>${leaders[0].s.lbl}</b> memimpin`;
+  } else {
+    const topOverall = [...scored].sort((a, b) => b.score - a.score)[0];
+    leadText = `<b>${topOverall.s.lbl}</b> unggul relatif`;
+  }
+
+  let lagText = '';
+  if (laggards.length >= 1) {
+    lagText = `<b>${laggards[0].s.lbl}</b> paling tertinggal`;
+  } else {
+    const bottomOverall = [...scored].sort((a, b) => a.score - b.score)[0];
+    lagText = `<b>${bottomOverall.s.lbl}</b> terlemah`;
+  }
+
   const r = activeRrg.value;
   const sessions = r.meta?.sessions || r.dates.length;
-  const lag = r.lag || 3;
-  return `<b>${top[0].lbl}</b> &amp; <b>${top[1].lbl}</b> memimpin; <b>${top[top.length - 1].lbl}</b> paling tertinggal.<br>${cnt.LEADING} leading · ${cnt.IMPROVING} improving · ${cnt.WEAKENING} weakening · ${cnt.LAGGING} lagging.<br><span style="color:var(--amber)">⚠</span> Basis ${sessions} sesi harian (bukan mingguan). Momentum lag ${lag} sesi — arah ekor masih sensitif terhadap data baru.`;
+  const lag = r.lag || 10;
+  return `${leadText}; ${lagText}.<br>${cnt.LEADING} leading · ${cnt.IMPROVING} improving · ${cnt.WEAKENING} weakening · ${cnt.LAGGING} lagging.<br><span style="color:var(--amber)">⚠</span> Basis ${sessions} sesi harian (bukan mingguan). Momentum lag ${lag} sesi — arah ekor masih sensitif terhadap data baru.`;
 });
 
 const narrativeHtml = computed(() => {
@@ -361,14 +449,13 @@ const narrativeHtml = computed(() => {
   confirmed.sort((a, b) => b.ev.dwell - a.ev.dwell);
   fresh.sort((a, b) => b.s.pts[b.s.pts.length - 1].x - a.s.pts[a.s.pts.length - 1].x);
 
-  let html = `<div class="hd"><b>⟳ Rotasi Kuadran${mode.value === 'stock' ? ' — ' + activeRrgs.value.short[cur.value] : ''}</b></div>`;
   if (!confirmed.length && !fresh.length) {
-    html += '<div class="rrgnarr-empty">Belum ada rotasi kuadran pada rentang data ini.</div>';
-  } else {
-    const mkEv = (s, ev) => `<div class="ev"><span style="color:${s.color};font-weight:700">${s.lbl}</span><span class="arr">${ev.frm} → </span><b style="color:${QARR[ev.to]}">${ev.to}</b>${ev.status === 'confirmed' ? `<span class="rotbadge confirmed">bertahan ${ev.dwell} sesi</span>` : '<span class="rotbadge fresh">baru, awasi</span>'}</div>`;
-    if (confirmed.length) html += confirmed.slice(0, 4).map(({ s, ev }) => mkEv(s, ev)).join('');
-    if (fresh.length) html += fresh.slice(0, 3).map(({ s, ev }) => mkEv(s, ev)).join('');
+    return '';
   }
+  let html = `<div class="hd"><b>⟳ Rotasi Kuadran${mode.value === 'stock' ? ' — ' + activeRrgs.value.short[cur.value] : ''}</b></div>`;
+  const mkEv = (s, ev) => `<div class="ev"><span style="color:${s.color};font-weight:700">${s.lbl}</span><span class="arr">${ev.frm} → </span><b style="color:${QARR[ev.to]}">${ev.to}</b>${ev.status === 'confirmed' ? `<span class="rotbadge confirmed">bertahan ${ev.dwell} sesi</span>` : '<span class="rotbadge fresh">baru, awasi</span>'}</div>`;
+  if (confirmed.length) html += confirmed.slice(0, 4).map(({ s, ev }) => mkEv(s, ev)).join('');
+  if (fresh.length) html += fresh.slice(0, 3).map(({ s, ev }) => mkEv(s, ev)).join('');
   return html;
 });
 
@@ -457,9 +544,9 @@ const handlePointerPos = (clientX, clientY) => {
     html += `<div class="tr"><span>RS-Ratio</span><b>${L.x.toFixed(2)}</b></div>
              <div class="tr"><span>RS-Mom</span><b>${L.y.toFixed(2)}</b></div>
              <div class="tr"><span>Kuadran</span><b style="color:${QC[q][1]}">${q}</b></div>`;
-    if (s.chg != null) html += `<div class="tr"><span>Chg 11 sesi</span><b style="color:${s.chg >= 0 ? '#46C46E' : '#E2705C'}">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}%</b></div>`;
+    if (s.chg != null) html += `<div class="tr"><span>Chg 11 sesi</span><b style="color:${s.chg >= 0 ? '#35D68F' : '#F2596E'}">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}%</b></div>`;
     if (s.val != null) html += `<div class="tr"><span>Nilai/hari</span><b>${s.val.toFixed(1)} M</b></div>`;
-    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${s.flow >= 0 ? '#46C46E' : '#E2705C'}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} M</b></div>`;
+    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${s.flow >= 0 ? '#35D68F' : '#F2596E'}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} M</b></div>`;
     tipHtml.value = html;
     tipOpacity.value = '1';
 
@@ -519,10 +606,10 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 <style scoped>
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 16px;min-width:0;display:flex;flex-direction:column}
 .chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.chd .t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700}
+.chd .t{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700}
 .chd .t b{color:#888888;font-weight:700;margin-right:5px}
-.chd .meta{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px}
-.note{font-size:11px;color:var(--muted);margin-top:14px;line-height:1.45}
+.chd .meta{font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.note{font-size:11.5px;color:var(--muted);margin-top:14px;line-height:1.45}
 .note.warn{border-left:2px solid var(--amber);padding-left:10px;color:var(--amber)}
 .num{font-variant-numeric:tabular-nums}
 .span12{grid-column:span 12}
@@ -547,16 +634,16 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .rrgli .dot{width:8px;height:8px;border-radius:50%}
 .rrgli .nm{color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rrgli .q{font-size:8px;font-weight:700;letter-spacing:.04em;padding:1px 4px;border-radius:3px;position:relative}
-.q-lead{background:rgba(70,196,110,.16);color:#46C46E}
-.q-weak{background:rgba(217,155,62,.16);color:#D99B3E}
-.q-lag{background:rgba(226,112,92,.16);color:#E2705C}
-.q-imp{background:rgba(95,160,216,.16);color:#5FA0D8}
+.q-lead{background:rgba(70,196,110,.16);color:#35D68F}
+.q-weak{background:rgba(217,155,62,.16);color:#E9B44C}
+.q-lag{background:rgba(226,112,92,.16);color:#F2596E}
+.q-imp{background:rgba(95,160,216,.16);color:#4EA8C9}
 .rrgli .cd{font-family:var(--mono);font-weight:700;font-size:9.5px;color:var(--ink2)}
 .rrgli .ch{font-size:9px;font-variant-numeric:tabular-nums;text-align:right}
 .rrgli.stk{grid-template-columns:9px 40px 1fr auto}
-.rrgnote{font-size:9px;color:var(--faint);line-height:1.55;padding:8px 10px;background:#121212;border:1px solid var(--line);border-radius:7px}
+.rrgnote{font-size:9px;color:var(--faint);line-height:1.55;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:7px}
 :deep(.rrgnote b){color:var(--ink2);font-weight:600}
-.rrgnarr{background:linear-gradient(180deg,#171512,#141210);border:1px solid rgba(217,155,62,.28);border-radius:8px;padding:10px 12px;margin-bottom:11px;font-size:10.5px;line-height:1.6;color:var(--ink2)}
+.rrgnarr{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid rgba(217,155,62,.28);border-radius:8px;padding:10px 12px;margin-bottom:11px;font-size:10.5px;line-height:1.6;color:var(--ink2)}
 :deep(.rrgnarr .hd){display:flex;align-items:center;gap:7px;margin-bottom:6px}
 :deep(.rrgnarr .hd b){font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--amber);font-weight:700}
 :deep(.rrgnarr .ev){display:flex;align-items:baseline;gap:6px;padding:3px 0}
@@ -565,15 +652,15 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .rotbadge{font-size:7.5px;font-weight:700;letter-spacing:.03em;padding:1px 4px;border-radius:3px;margin-left:5px;white-space:nowrap}
 :deep(.rotbadge.fresh){background:rgba(217,155,62,.18);color:var(--amber);border:1px solid rgba(217,155,62,.4)}
 .rotbadge.fresh{background:rgba(217,155,62,.18);color:var(--amber);border:1px solid rgba(217,155,62,.4)}
-:deep(.rotbadge.confirmed){background:rgba(70,196,110,.14);color:#46C46E;border:1px solid rgba(70,196,110,.32)}
-.rotbadge.confirmed{background:rgba(70,196,110,.14);color:#46C46E;border:1px solid rgba(70,196,110,.32)}
+:deep(.rotbadge.confirmed){background:rgba(70,196,110,.14);color:#35D68F;border:1px solid rgba(70,196,110,.32)}
+.rotbadge.confirmed{background:rgba(70,196,110,.14);color:#35D68F;border:1px solid rgba(70,196,110,.32)}
 :deep(.rrgnarr-empty){color:var(--faint);font-style:italic}
 .rrgbadge{font-size:8.5px;font-weight:700;letter-spacing:.08em;padding:2px 6px;border-radius:3px;background:rgba(217,155,62,.14);color:var(--amber);border:1px solid rgba(217,155,62,.3)}
 
 
-.p4dd-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:150px;background:#161616;border:1px solid var(--line3);border-radius:10px;padding:5px;z-index:40;opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .14s,transform .14s;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+.p4dd-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:150px;background:var(--card);border:1px solid var(--line3);border-radius:10px;padding:5px;z-index:40;opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .14s,transform .14s;box-shadow:0 14px 40px rgba(0,0,0,.6)}
 .p4dd-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:7px;font-size:11.5px;color:var(--ink2);cursor:pointer}
-.p4dd-item:hover{background:#1F1F1F;color:var(--ink)}
+.p4dd-item:hover{background:var(--card);color:var(--ink)}
 .p4dd-item.on{color:var(--green)}
 .p4dd-item .p4dd-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
 .p4dd-item .p4dd-check{font-size:11px;opacity:0}
@@ -585,9 +672,9 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .p7dd{position:relative}
 .p7dd .p4dd-menu{left:0;right:auto;min-width:196px;max-height:326px;overflow-y:auto}
 .p7dd.open .p4dd-menu{opacity:1;visibility:visible;transform:translateY(0)}
-.p7dd-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1E1E1E;border:1px solid var(--line3);color:var(--ink);padding:7px 11px;border-radius:7px;font-size:11.5px;font-weight:600;cursor:pointer;min-width:186px;transition:border-color .14s,background .14s}
-.p7dd-btn:hover{background:#252525;border-color:var(--green2)}
-.p7dd.open .p7dd-btn{border-color:var(--green2);background:#252525}
+.p7dd-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line3);color:var(--ink);padding:7px 11px;border-radius:7px;font-size:11.5px;font-weight:600;cursor:pointer;min-width:186px;transition:border-color .14s,background .14s}
+.p7dd-btn:hover{background:var(--card);border-color:var(--green2)}
+.p7dd.open .p7dd-btn{border-color:var(--green2);background:var(--card)}
 .p7dd-btn .arw{font-size:9px;color:var(--muted);transition:transform .18s}
 .p7dd.open .arw{transform:rotate(180deg)}
 .p7dd-hint{font-size:9.5px;color:var(--muted);flex-shrink:0}

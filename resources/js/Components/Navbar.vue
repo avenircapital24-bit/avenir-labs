@@ -23,6 +23,10 @@ const hasRole = (roleName) => {
 
 const isAdmin = computed(() => hasRole('admin') || hasRole('tim_internal'));
 const isMitra = computed(() => hasRole('mitra'));
+const isEmailVerified = computed(() => {
+    if (isAdmin.value) return true;
+    return !!(user.value?.email_verified_at || user.value?.has_verified_email);
+});
 
 const dropdownOpen = ref(false);
 const notifOpen = ref(false);
@@ -259,15 +263,6 @@ const navigationGroups = computed(() => {
             ]
         },
         {
-            title: 'MARKET INTELLIGENCE',
-            items: [
-                { name: 'Desk Brief', href: '/desk-brief', icon: '⚡' },
-                { name: 'Ownership Intel', href: '/desk-brief/ownership-intelligence', icon: '🕸️' },
-                { name: 'Avenir Terminal', href: '/desk-brief/terminal', icon: '💻' },
-                { name: 'Watchlist (BEI)', href: '/desk-brief/watchlist', icon: '🔍' }
-            ]
-        },
-        {
             title: 'RESEARCH & BERITA',
             items: [
                 { name: 'Katalog Riset', href: '/katalog', icon: '📑' },
@@ -280,7 +275,7 @@ const navigationGroups = computed(() => {
             items: [
                 { name: 'Paket Langganan', href: '/langganan', icon: '🎟️' },
                 { name: 'Tentang Avenir', href: '/tentang', icon: '🏢' },
-                { name: 'Contributor Research', href: '/mitra', icon: '🤝' }
+                { name: 'Research Partner', href: '/mitra', icon: '🤝' }
             ]
         }
     ];
@@ -318,6 +313,7 @@ const navigationGroups = computed(() => {
 
   <!-- PERSISTENT SIDEBAR FOR DESKTOP & DRAWER FOR MOBILE -->
   <aside 
+    data-app-sidebar
     :class="[
       isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
       isSidebarCollapsed ? 'lg:w-20' : 'lg:w-72',
@@ -343,19 +339,7 @@ const navigationGroups = computed(() => {
         </button>
       </div>
 
-      <!-- Search input in sidebar (when expanded) -->
-      <div v-if="!isSidebarCollapsed" class="px-4 pt-4 pb-2">
-        <div 
-          @click="navigateTo('/katalog')"
-          class="flex items-center gap-2 px-3.5 py-2.5 bg-[#090b0a] border border-white/10 rounded-xl text-xs text-slate-400 cursor-pointer hover:border-emerald-500/50 hover:text-slate-200 transition-colors"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <span class="truncate">Cari Emiten / Riset...</span>
-        </div>
-      </div>
+
 
       <!-- Navigation Links Groups -->
       <nav class="flex-1 px-3 py-4 space-y-5 overflow-y-auto custom-scrollbar">
@@ -447,7 +431,15 @@ const navigationGroups = computed(() => {
           <span v-else>{{ userInitial }}</span>
         </div>
         <div :class="[isSidebarCollapsed ? 'lg:hidden' : 'block', 'flex-1 min-w-0 transition-opacity duration-300']">
-          <p class="text-xs font-bold text-slate-200 truncate">{{ user.name }}</p>
+          <div class="flex items-center gap-1.5">
+            <p class="text-xs font-bold text-slate-200 truncate">{{ user.name }}</p>
+            <span v-if="isEmailVerified" title="Akun Terverifikasi" class="text-emerald-400 shrink-0">
+              <svg class="w-3.5 h-3.5 inline" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+            </span>
+            <span v-else title="Email Belum Diaktivasi" class="text-amber-400 shrink-0">
+              <svg class="w-3.5 h-3.5 inline" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+            </span>
+          </div>
           <p class="text-[11px] text-slate-500 truncate">{{ user.email }}</p>
         </div>
         <button 
@@ -511,24 +503,8 @@ const navigationGroups = computed(() => {
         </svg>
       </button>
       
-      <!-- Floating Search Bar -->
-      <div class="relative w-full hidden sm:block">
-        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-        </span>
-        <input 
-          type="text" 
-          placeholder="Ketik '/' untuk mencari riset atau emiten..."
-          @click="navigateTo('/katalog')"
-          class="w-full bg-[#090b0a] border border-[#090b0a] rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-250 placeholder-slate-550 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors cursor-pointer"
-        />
-        <span class="absolute right-3.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-slate-800 text-[10px] font-bold text-slate-500 rounded border border-slate-700">
-          /
-        </span>
-      </div>
+      <!-- Floating Search Bar removed as per revision request -->
+      <div class="relative w-full hidden sm:block"></div>
     </div>
 
     <!-- Right Header Elements -->
@@ -573,7 +549,7 @@ const navigationGroups = computed(() => {
         <div class="relative" ref="userMenuRef">
           <button 
             @click="dropdownOpen = !dropdownOpen"
-            class="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#121614] border border-transparent hover:border-emerald-950/20 transition-all text-slate-200"
+            class="profile-menu-trigger flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#121614] border border-transparent hover:border-emerald-950/20 transition-all text-slate-200"
           >
             <div class="w-7 h-7 rounded-lg bg-emerald-600/10 border border-emerald-500/20 text-emerald-450 font-bold flex items-center justify-center text-xs overflow-hidden">
               <img v-if="hasCustomAvatar" :src="userAvatarUrl" :alt="user.name" class="w-full h-full object-cover" @error="handleAvatarError" />
@@ -588,8 +564,22 @@ const navigationGroups = computed(() => {
           <!-- Profile Dropdown Popup -->
           <div 
             v-if="dropdownOpen" 
-            class="absolute right-0 mt-2 w-52 rounded-2xl bg-[#121614] border border-emerald-950/20 shadow-xl shadow-slate-950/60 py-1.5 z-50 overflow-hidden"
+            class="absolute right-0 mt-2 w-56 rounded-2xl bg-[#121614] border border-emerald-950/20 shadow-xl shadow-slate-950/60 py-1.5 z-50 overflow-hidden"
           >
+            <!-- User Status Header inside Dropdown -->
+            <div class="px-4 py-2.5 border-b border-white/5 bg-slate-950/40">
+              <p class="text-xs font-bold text-slate-200 truncate">{{ user.name }}</p>
+              <div class="flex items-center gap-1 mt-0.5">
+                <span v-if="isEmailVerified" class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                  Terverifikasi
+                </span>
+                <span v-else class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 8v4m0 4h.01"/></svg>
+                  Belum Aktivasi
+                </span>
+              </div>
+            </div>
             <a v-if="user?.is_subscriber" href="https://discord.gg/J2YHTNVm" target="_blank" rel="noopener noreferrer" class="block px-4 py-2.5 text-xs font-bold text-indigo-400 hover:bg-slate-900 transition-colors border-b border-white/5" @click="dropdownOpen = false">
               💬 Discord VIP Member
             </a>
@@ -658,7 +648,7 @@ const navigationGroups = computed(() => {
                   class="inline-block text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border mb-1"
                   :style="{ background: catStyle(notif.category).bg, color: catStyle(notif.category).color, borderColor: catStyle(notif.category).border }"
                 >{{ notif.category }}</span>
-                <p class="text-xs font-semibold text-slate-200 line-clamp-2 leading-snug">{{ notif.title }}</p>
+                <p class="text-xs font-semibold text-slate-200 line-clamp-2 leading-snug">{{ $formatEditorialTitle(notif.title) }}</p>
                 <span class="text-[10px] text-slate-500 mt-1 block">{{ formatDate(notif.published_at) }}</span>
               </a>
             </template>
@@ -677,14 +667,14 @@ const navigationGroups = computed(() => {
     background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--brand-muted) 24%, transparent);
     border-radius: 4px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: color-mix(in srgb, var(--brand-muted) 38%, transparent);
 }
 .custom-scrollbar {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+    scrollbar-color: color-mix(in srgb, var(--brand-muted) 24%, transparent) transparent;
 }
 </style>

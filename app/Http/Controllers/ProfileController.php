@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\ImageService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
+
 
 class ProfileController extends Controller
 {
@@ -22,9 +24,9 @@ class ProfileController extends Controller
         $hasActivePremium = $user->hasActivePremium() || $user->hasRole('admin');
         $subscriptionEndsAt = null;
         $activePackage = null;
+        $profile = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $user->id)->first();
 
         if ($hasActivePremium) {
-            $profile = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $user->id)->first();
             $subscriptionEndsAt = $profile ? $profile->subscription_ends_at : null;
             
             $latestPayment = \Illuminate\Support\Facades\DB::table('payment_submissions')
@@ -32,35 +34,61 @@ class ProfileController extends Controller
                 ->where('status', 'verified')
                 ->orderBy('verified_at', 'desc')
                 ->first();
-                
-            if ($latestPayment) {
-                $activePackage = $latestPayment->paket;
-                // Translate package name
-                if ($activePackage === '1bulan') $activePackage = 'Langganan 1 Bulan';
-                elseif ($activePackage === '3bulan') $activePackage = 'Langganan 3 Bulan';
-                elseif ($activePackage === '6bulan') $activePackage = 'Langganan 6 Bulan';
-                elseif ($activePackage === '12bulan') $activePackage = 'Langganan 1 Tahun';
+
+            $pkgId = $profile ? $profile->subscription_package_id : null;
+            if (!$pkgId && $latestPayment) {
+                $pkgId = $latestPayment->paket;
+            }
+
+            if ($user->hasRole('admin')) {
+                $activePackage = 'Platinum (Administrator)';
+            } elseif ($user->hasRole('tim_internal')) {
+                $activePackage = 'Platinum (Tim Internal)';
+            } elseif ($profile && $profile->subscription_package_id === 'trial') {
+                $activePackage = 'Trial 7 Hari';
+            } elseif ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified) {
+                $activePackage = 'Mitra Analis (Pro)';
+            } elseif ($pkgId) {
+                $pkgIdLower = strtolower($pkgId);
+                if (str_starts_with($pkgIdLower, 'pro_')) {
+                    $period = str_contains($pkgIdLower, 'tahun') ? ' (Tahunan)' : (str_contains($pkgIdLower, 'bulan') ? ' (Bulanan)' : '');
+                    $activePackage = 'Basic' . $period;
+                } elseif (str_starts_with($pkgIdLower, 'plat_')) {
+                    $period = str_contains($pkgIdLower, 'tahun') ? ' (Tahunan)' : (str_contains($pkgIdLower, 'bulan') ? ' (Bulanan)' : '');
+                    $activePackage = 'Pro' . $period;
+                } elseif (str_starts_with($pkgIdLower, 'bundle_') || $pkgIdLower === 'permanent') {
+                    $period = str_contains($pkgIdLower, 'tahun') ? ' (Tahunan)' : (str_contains($pkgIdLower, 'bulan') ? ' (Bulanan)' : '');
+                    $activePackage = 'Platinum' . $period;
+                } elseif ($pkgId === '1bulan' || $pkgId === '3bulan' || $pkgId === '6bulan' || $pkgId === '12bulan') {
+                    $activePackage = 'Basic (Legacy)';
+                } else {
+                    $activePackage = ucfirst($pkgId);
+                }
             } else {
-                $activePackage = $user->hasRole('admin') ? 'Akses Administrator' : 'Akses Premium Khusus';
+                $activePackage = 'Platinum';
             }
             
             if ($subscriptionEndsAt) {
                 $subscriptionEndsAt = \Carbon\Carbon::parse($subscriptionEndsAt)->translatedFormat('d F Y');
+            } else if ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified) {
+                $subscriptionEndsAt = 'Akses Mitra Aktif';
             } else if (!$user->hasRole('admin')) {
                 $subscriptionEndsAt = 'Akses Seumur Hidup';
             }
         }
 
-        $profilePage = $user->hasRole('admin') || $user->hasRole('tim_internal') || $user->hasRole('mitra')
-            ? 'Profile/Edit'
-            : 'V2/Profile';
+        $canActivateTrial = !$hasActivePremium && (!$profile || $profile->subscription_ends_at === null);
+        $isTrial = ($profile && $profile->subscription_package_id === 'trial') || ($activePackage === 'Masa Percobaan (Trial 7 Hari)');
+        $isPaidSubscriber = $user->hasAnyRole(['admin', 'tim_internal', 'mitra', 'kontributor']) || ($hasActivePremium && !$isTrial);
 
-        return Inertia::render($profilePage, [
+        return Inertia::render('V2/Profile', [
             'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
             'hasActivePremium' => $hasActivePremium,
+            'isPaidSubscriber' => $isPaidSubscriber,
             'subscriptionEndsAt' => $subscriptionEndsAt,
             'activePackage' => $activePackage,
+            'canActivateTrial' => $canActivateTrial,
         ]);
     }
 
@@ -80,7 +108,7 @@ class ProfileController extends Controller
             if ($user->profile_photo_path && !str_starts_with($user->profile_photo_path, 'http')) {
                 \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_photo_path);
             }
-            $path = $request->file('photo')->store('profile-photos', 'public');
+            $path = ImageService::uploadAsWebP($request->file('profile_photo'), 'profile-photos', 85, 400);
             $user->profile_photo_path = $path;
         }
 

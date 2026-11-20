@@ -3,7 +3,7 @@
   Halaman Utama Fitur Watchlist Screener 1:1 Avenir-Watchlist-8.html
 -->
 <template>
-    <Head>
+    <Head v-if="!bare">
         <title>Watchlist Screener Harian BEI · Avenir Research</title>
         <meta name="description" content="Screener harian saham Bursa Efek Indonesia (BEI) berbasis 29 strategi teknikal dan fundamental laporan keuangan kuartalan oleh Avenir Research." />
     </Head>
@@ -25,11 +25,43 @@
             />
 
             <div class="wrap">
-                <!-- Mode Switcher Tabs Trading vs Investing -->
+                <!-- Mode Switcher Tabs: Trading, Investing, AI Screener, Avenir Picks -->
                 <div class="tabs" id="mode">
                     <button :class="{ on: currentMode === 'trading' }" @click="switchMode('trading')">Trading</button>
                     <button :class="{ on: currentMode === 'investing' }" @click="switchMode('investing')">Investing</button>
+                    <button :class="{ on: currentMode === 'ai' }" @click="switchMode('ai')">
+                        AI Screener <span class="ai-new">NEW</span>
+                    </button>
+                    <button :class="{ on: currentMode === 'picks' }" @click="switchMode('picks')">
+                        Avenir Picks <span class="ai-new">NEW</span>
+                    </button>
                 </div>
+
+                <!-- AI Screener & Avenir Picks Lazy Loading State -->
+                <div v-if="(currentMode === 'ai' || currentMode === 'picks') && aiPicksLoading" class="ai-picks-loading">
+                    <span class="spin"></span>
+                    <span>Memuat dataset riwayat harian &amp; benchmark…</span>
+                </div>
+                <div v-else-if="(currentMode === 'ai' || currentMode === 'picks') && aiPicksError" class="ai-picks-error">
+                    <p>{{ aiPicksError }}</p>
+                    <button type="button" class="retry-btn" @click="loadAiPicksData(true)">Coba lagi</button>
+                </div>
+
+                <WatchlistAiScreener
+                    v-if="mountedTabs.ai && aiPicksData"
+                    v-show="currentMode === 'ai'"
+                    :uni="aiPicksData.uni"
+                    :screen-data="aiPicksData.screenData"
+                />
+
+                <WatchlistPicks
+                    v-if="mountedTabs.picks && aiPicksData"
+                    v-show="currentMode === 'picks'"
+                    :uni="aiPicksData.uni"
+                    :benchmarks="aiPicksData.benchmarks"
+                />
+
+                <template v-if="currentMode === 'trading' || currentMode === 'investing'">
 
                 <!-- Historical Archive Notice Banner -->
                 <div v-if="isHistoricalDate" class="arsip">
@@ -48,10 +80,11 @@
                     :fundamental-sections="watchlist?.fundamental_sections || []"
                 />
 
-                <!-- Top Confirmations Consensus Grid -->
+                <!-- Top Confirmations Consensus Grid & Portfolio Simulation Card -->
                 <WatchlistConsensus 
                     :mode="currentMode"
                     :consensus="watchlist?.consensus || { active: [], removed: [] }"
+                    :kinerja-data="watchlist?.kinerja_konsensus"
                     :sections="currentSectionsData"
                     :track-days="watchlist?.track_days || 41"
                     :is-historical="isHistoricalDate"
@@ -91,6 +124,7 @@
                         Tidak ada screener yang memenuhi kriteria pada kategori ini.
                     </div>
                 </div>
+                </template>
             </div>
 
             <!-- Footer Disclaimer -->
@@ -108,7 +142,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, defineAsyncComponent } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import WatchlistHeader from './Components/WatchlistHeader.vue';
@@ -118,22 +152,78 @@ import WatchlistSectionNav from './Components/WatchlistSectionNav.vue';
 import WatchlistScreenerCard from './Components/WatchlistScreenerCard.vue';
 import WatchlistStockModal from './Components/WatchlistStockModal.vue';
 import WatchlistFootnote from './Components/WatchlistFootnote.vue';
+import WatchlistAiScreener from './Components/WatchlistAiScreener.vue';
+
+const WatchlistPicks = defineAsyncComponent({
+    loader: () => import('./Components/WatchlistPicks.vue'),
+    loadingComponent: {
+        template: `
+            <div class="ap-lazy-container">
+                <div class="ap-lazy-skeleton">
+                    <div class="ap-lazy-head">
+                        <div class="ap-skel-title"></div>
+                        <div class="ap-skel-subtitle"></div>
+                    </div>
+                    <div class="ap-lazy-cards">
+                        <div class="ap-skel-card" v-for="i in 5" :key="i"></div>
+                    </div>
+                    <div class="ap-lazy-chart">
+                        <div class="ap-skel-spin"></div>
+                        <span>Memuat Avenir Picks &amp; engine portofolio…</span>
+                    </div>
+                </div>
+            </div>
+        `
+    },
+    delay: 0,
+});
 import Swal from 'sweetalert2';
 
 const props = defineProps({
-    bare: {
-        type: Boolean,
-        default: false,
-    },
     watchlist: {
         type: Object,
         default: () => ({}),
     },
+    bare: { type: Boolean, default: false },
 });
 
 const currentMode = ref('trading');
 const activeSection = ref('all');
 const selectedDate = ref(props.watchlist?.trade_date || '');
+const aiPicksData = ref(null);
+const aiPicksLoading = ref(false);
+const aiPicksError = ref('');
+
+async function loadAiPicksData(force = false) {
+    if (aiPicksData.value && !force) return;
+    if (aiPicksLoading.value) return;
+    aiPicksLoading.value = true;
+    aiPicksError.value = '';
+    try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 45000);
+        const res = await fetch('/api/watchlist/ai-picks-data', {
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
+            signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+            throw new Error('Respons server bukan JSON (sesi login mungkin berakhir, silakan muat ulang halaman).');
+        }
+        const json = await res.json();
+        if (!json?.uni?.days?.length || !json?.screenData?.stocks?.length) {
+            throw new Error('Dataset AI Screener & Avenir Picks belum tersedia.');
+        }
+        aiPicksData.value = json;
+    } catch (err) {
+        aiPicksError.value = `Gagal memuat dataset AI & Picks: ${err.message}`;
+    } finally {
+        aiPicksLoading.value = false;
+    }
+}
 
 const latestDate = computed(() => {
     if (props.watchlist?.days && props.watchlist.days.length) {
@@ -156,10 +246,25 @@ const handleChangeDate = (newDate) => {
     });
 };
 
+const mountedTabs = ref({ ai: false, picks: false });
+
 const switchMode = (mode) => {
     currentMode.value = mode;
     activeSection.value = 'all';
+    const hashMap = { trading: '#trading', investing: '#investing', ai: '#ai-screener', picks: '#avenir-picks' };
+    try { history.replaceState(null, '', hashMap[mode] || '#trading'); } catch {}
+    if (mode === 'ai' || mode === 'picks') {
+        mountedTabs.value[mode] = true;
+        loadAiPicksData();
+    }
 };
+
+onMounted(() => {
+    const h = window.location.hash;
+    if (h === '#ai-screener') switchMode('ai');
+    else if (h === '#avenir-picks') switchMode('picks');
+    else if (h === '#investing') switchMode('investing');
+});
 
 const currentSectionsData = computed(() => {
     if (currentMode.value === 'investing') {
@@ -237,8 +342,8 @@ const handlePrint = () => {
     background: #0A0A0A;
     min-height: 100vh;
     color: #EAEAE7;
-    font-family: Arial, Arimo, 'Liberation Sans', sans-serif;
-    font-size: 13px;
+    font-family: var(--font-sans, system-ui, sans-serif);
+    font-size: 14px;
     -webkit-font-smoothing: antialiased;
 }
 .wrap {
@@ -250,6 +355,7 @@ const handlePrint = () => {
     display: flex;
     gap: 8px;
     margin-bottom: 14px;
+    flex-wrap: wrap;
 }
 .tabs button {
     background: #161616;
@@ -261,16 +367,137 @@ const handlePrint = () => {
     border-radius: 8px;
     cursor: pointer;
     transition: all 0.15s;
+    white-space: nowrap;
 }
 .tabs button.on {
     background: rgba(70, 196, 110, 0.12);
     border-color: #2E9E55;
     color: #46C46E;
 }
+.ai-new {
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    border: 1px solid #376b47;
+    color: #46C46E;
+    border-radius: 4px;
+    padding: 2px 5px;
+    margin-left: 6px;
+    vertical-align: middle;
+}
+.ai-picks-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 60px 20px;
+    color: #B6B6B0;
+    font-size: 13px;
+}
+.spin {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #2E2E2E;
+    border-top-color: #46C46E;
+    border-radius: 50%;
+    animation: spin360 0.7s linear infinite;
+}
+@keyframes spin360 { to { transform: rotate(360deg); } }
+
+.ap-lazy-container {
+    max-width: 1460px;
+    margin: 8px auto 0;
+    padding: 28px;
+    background: #121212;
+    border: 1px solid #2E2E2E;
+    border-radius: 18px;
+}
+.ap-lazy-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+.ap-lazy-head {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ap-skel-title {
+    width: 240px;
+    height: 32px;
+    background: #1c1c1c;
+    border-radius: 6px;
+    animation: apPulse 1.2s ease-in-out infinite;
+}
+.ap-skel-subtitle {
+    width: 360px;
+    height: 16px;
+    background: #171717;
+    border-radius: 4px;
+    animation: apPulse 1.2s ease-in-out infinite;
+}
+.ap-lazy-cards {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+}
+.ap-skel-card {
+    height: 90px;
+    background: #171717;
+    border: 1px solid #242424;
+    border-radius: 12px;
+    animation: apPulse 1.2s ease-in-out infinite;
+}
+.ap-lazy-chart {
+    height: 320px;
+    background: #151515;
+    border: 1px solid #262626;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: #8E8E88;
+    font-size: 13.5px;
+}
+.ap-skel-spin {
+    width: 24px;
+    height: 24px;
+    border: 2.5px solid #2A2A2A;
+    border-top-color: #46C46E;
+    border-radius: 50%;
+    animation: spin360 0.75s linear infinite;
+}
+@keyframes apPulse {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 0.25; }
+}
+@media (max-width: 900px) {
+    .ap-lazy-cards { grid-template-columns: repeat(2, 1fr); }
+}
+.ai-picks-error {
+    background: #2a1a17;
+    border: 1px solid #614034;
+    color: #f0a48f;
+    padding: 20px;
+    border-radius: 10px;
+    text-align: center;
+    margin: 20px 0;
+}
+.retry-btn {
+    margin-top: 12px;
+    background: #155d3e;
+    color: #fff;
+    border: 1px solid #2E9E55;
+    border-radius: 7px;
+    padding: 8px 16px;
+    font-size: 12.5px;
+    cursor: pointer;
+}
 .arsip {
-    background: rgba(217, 155, 62, 0.12);
-    border: 1px solid rgba(217, 155, 62, 0.32);
-    color: #D99B3E;
+    background: rgba(62, 168, 217, 0.12);
+    border: 1px solid rgba(62, 85, 217, 0.32);
+    color: rgb(62, 85, 217);
     font-size: 12px;
     line-height: 1.6;
     padding: 12px 16px;
@@ -288,9 +515,9 @@ const handlePrint = () => {
     flex-wrap: wrap;
 }
 .sechd h2 {
-    font-size: 15px;
+    font-size: 24px;
     font-weight: 700;
-    letter-spacing: -.01em;
+    letter-spacing: 0;
     color: #EAEAE7;
 }
 .sechd .s {
@@ -333,5 +560,304 @@ const handlePrint = () => {
         padding-left: 14px;
         padding-right: 14px;
     }
+}
+</style>
+
+<style>
+html[data-theme='light'] .page-container {
+    --watchlist-bg: #f4f6f4;
+    --watchlist-surface: #ffffff;
+    --watchlist-surface-alt: #f0f4f2;
+    --watchlist-border: #cbd3cd;
+    --watchlist-ink: #101411;
+    --watchlist-secondary: #4a5450;
+    --watchlist-muted: #78847f;
+    --watchlist-green: #007a4d;
+    --watchlist-green-soft: rgba(0, 122, 77, 0.12);
+    --watchlist-red: #dc2626;
+    --watchlist-amber: #b45309;
+    --watchlist-amber-soft: rgba(217, 119, 6, 0.1);
+    color-scheme: light;
+    background: var(--watchlist-bg) !important;
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] section[aria-label='Watchlist Screener Harian'] {
+    background: #f4f6f4 !important;
+    border-color: #cbd3cd !important;
+}
+
+html[data-theme='light'] .page-container .kk-rules-box,
+html[data-theme='light'] .page-container .kk-pos-card {
+    background: var(--watchlist-surface-alt) !important;
+    border-color: var(--watchlist-border) !important;
+}
+
+html[data-theme='light'] .page-container .kk-rules-title,
+html[data-theme='light'] .page-container .kk-rule-item {
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .kk-rule-badge {
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .kk-pos-row {
+    background: var(--watchlist-surface) !important;
+}
+
+html[data-theme='light'] .page-container .kk-pos-row .text-white,
+html[data-theme='light'] .page-container .kk-pos-row .text-gray-400 {
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .kk-pos-title.text-emerald-400 {
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .kk-pos-title.text-rose-400 {
+    color: var(--watchlist-red) !important;
+}
+
+html[data-theme='light'] .page-container .phead,
+html[data-theme='light'] .page-container .foot,
+html[data-theme='light'] .page-container .secnav,
+html[data-theme='light'] .page-container .tabs button,
+html[data-theme='light'] .page-container .btn,
+html[data-theme='light'] .page-container .dsel,
+html[data-theme='light'] .page-container .konsnote,
+html[data-theme='light'] .page-container .conf,
+html[data-theme='light'] .page-container .mmet,
+html[data-theme='light'] .page-container .mgrp,
+html[data-theme='light'] .page-container .kk-sub-card,
+html[data-theme='light'] .page-container .kk-main-card,
+html[data-theme='light'] .page-container .kk-chart-box,
+html[data-theme='light'] .page-container .kk-svg-wrapper,
+html[data-theme='light'] .page-container .hs,
+html[data-theme='light'] .page-container .card,
+html[data-theme='light'] .page-container .kcard,
+html[data-theme='light'] .page-container .kk-card-container,
+html[data-theme='light'] .page-container .mbox,
+html[data-theme='light'] .page-container .mprice,
+html[data-theme='light'] .page-container .kk-header {
+    background-color: var(--watchlist-surface) !important;
+    border-color: var(--watchlist-border) !important;
+}
+
+html[data-theme='light'] .page-container .secnav button {
+    background: var(--watchlist-surface) !important;
+    border-color: var(--watchlist-border) !important;
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .secnav button:hover {
+    border-color: var(--watchlist-green) !important;
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .hero,
+html[data-theme='light'] .page-container .tabs button,
+html[data-theme='light'] .page-container .secnav,
+html[data-theme='light'] .page-container .foot,
+html[data-theme='light'] .page-container .kk-header,
+html[data-theme='light'] .page-container .mhd,
+html[data-theme='light'] .page-container .mfoot,
+html[data-theme='light'] .page-container .tbl th,
+html[data-theme='light'] .page-container .lvl,
+html[data-theme='light'] .page-container .b-tunggu,
+html[data-theme='light'] .page-container .p2 {
+    background: var(--watchlist-surface-alt) !important;
+    border-color: var(--watchlist-border) !important;
+}
+
+html[data-theme='light'] .page-container .ptitle,
+html[data-theme='light'] .page-container .sechd h2,
+html[data-theme='light'] .page-container .cname,
+html[data-theme='light'] .page-container .tkr,
+html[data-theme='light'] .page-container .kk-title,
+html[data-theme='light'] .page-container .kk-chart-title,
+html[data-theme='light'] .page-container .kk-card-label,
+html[data-theme='light'] .page-container .kk-val-large,
+html[data-theme='light'] .page-container .hs .v,
+html[data-theme='light'] .page-container .tbl td,
+html[data-theme='light'] .page-container .mmet .v,
+html[data-theme='light'] .page-container .mtkr,
+html[data-theme='light'] .page-container .mprice .p,
+html[data-theme='light'] .page-container .kk-val-sub,
+html[data-theme='light'] .page-container .sechd,
+html[data-theme='light'] .page-container .kp .v {
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .cd,
+html[data-theme='light'] .page-container .cnt,
+html[data-theme='light'] .page-container .mech,
+html[data-theme='light'] .page-container .rec,
+html[data-theme='light'] .page-container .sechd .s,
+html[data-theme='light'] .page-container .lab,
+html[data-theme='light'] .page-container .hmeta .k,
+html[data-theme='light'] .page-container .hmeta .v,
+html[data-theme='light'] .page-container .hs .k,
+html[data-theme='light'] .page-container .hs .s,
+html[data-theme='light'] .page-container .kn,
+html[data-theme='light'] .page-container .kentry,
+html[data-theme='light'] .page-container .konsnote,
+html[data-theme='light'] .page-container .tbl th,
+html[data-theme='light'] .page-container .mmet .k,
+html[data-theme='light'] .page-container .mnm,
+html[data-theme='light'] .page-container .kk-sub-label,
+html[data-theme='light'] .page-container .kk-sub-desc,
+html[data-theme='light'] .page-container .kk-card-footnote,
+html[data-theme='light'] .page-container .kk-val-sub,
+html[data-theme='light'] .page-container .foot,
+html[data-theme='light'] .page-container .star,
+html[data-theme='light'] .page-container .p2,
+html[data-theme='light'] .page-container .empty-list {
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .konsnote b {
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .tabs button,
+html[data-theme='light'] .page-container .btn,
+html[data-theme='light'] .page-container .dsel,
+html[data-theme='light'] .page-container .secnav button,
+html[data-theme='light'] .page-container .mmet,
+html[data-theme='light'] .page-container .tbl,
+html[data-theme='light'] .page-container .tbl th,
+html[data-theme='light'] .page-container .tbl td,
+html[data-theme='light'] .page-container .kk-sub-card,
+html[data-theme='light'] .page-container .kk-main-card,
+html[data-theme='light'] .page-container .card,
+html[data-theme='light'] .page-container .kcard,
+html[data-theme='light'] .page-container .kk-card-container,
+html[data-theme='light'] .page-container .mbox,
+html[data-theme='light'] .page-container .foot,
+html[data-theme='light'] .page-container .mprice,
+html[data-theme='light'] .page-container .mgrp,
+html[data-theme='light'] .page-container .lvl {
+    border-color: var(--watchlist-border) !important;
+}
+
+html[data-theme='light'] .page-container .tabs button,
+html[data-theme='light'] .page-container .btn,
+html[data-theme='light'] .page-container .dsel,
+html[data-theme='light'] .page-container .secnav button {
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .tabs button.on,
+html[data-theme='light'] .page-container .btn.green,
+html[data-theme='light'] .page-container .secnav button.on {
+    background: var(--watchlist-green-soft) !important;
+    border-color: var(--watchlist-green) !important;
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .up,
+html[data-theme='light'] .page-container .p1,
+html[data-theme='light'] .page-container .b-menarik,
+html[data-theme='light'] .page-container .conf.hi,
+html[data-theme='light'] .page-container .lv-ok {
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .conf.hi {
+    background: var(--watchlist-green-soft) !important;
+}
+
+html[data-theme='light'] .page-container .dn,
+html[data-theme='light'] .page-container .p3,
+html[data-theme='light'] .page-container .b-hindari,
+html[data-theme='light'] .page-container .conf.neg,
+html[data-theme='light'] .page-container .lv-far {
+    color: var(--watchlist-red) !important;
+}
+
+html[data-theme='light'] .page-container .conf.neg {
+    background: rgba(220, 38, 38, 0.1) !important;
+}
+
+html[data-theme='light'] .page-container .amber,
+html[data-theme='light'] .page-container .b-tunggu,
+html[data-theme='light'] .page-container .lv-mid {
+    color: var(--watchlist-amber) !important;
+}
+
+html[data-theme='light'] .page-container .b-tunggu {
+    background: var(--watchlist-amber-soft) !important;
+}
+
+html[data-theme='light'] .page-container .lv {
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .lvtag.lv-mid {
+    background: var(--watchlist-amber-soft) !important;
+    border-color: rgba(180, 83, 9, 0.3) !important;
+    color: var(--watchlist-amber) !important;
+}
+
+html[data-theme='light'] .page-container .lvnote {
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .ks-chip.tier-1 {
+    background: var(--watchlist-green-soft) !important;
+    border-color: var(--watchlist-green) !important;
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .ks-chip.tier-2,
+html[data-theme='light'] .page-container .mchip,
+html[data-theme='light'] .page-container .mchip.c2 {
+    background: var(--watchlist-surface-alt) !important;
+    border-color: var(--watchlist-border) !important;
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .ks-chip.tier-3,
+html[data-theme='light'] .page-container .mchip.c3 {
+    background: var(--watchlist-amber-soft) !important;
+    border-color: rgba(180, 83, 9, 0.3) !important;
+    color: var(--watchlist-amber) !important;
+}
+
+html[data-theme='light'] .page-container .mchip.c1 {
+    background: var(--watchlist-green-soft) !important;
+    border-color: var(--watchlist-green) !important;
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .mchip i {
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .mmets {
+    background: var(--watchlist-border) !important;
+    border-color: var(--watchlist-border) !important;
+}
+
+html[data-theme='light'] .page-container .arsip {
+    background: rgba(37, 99, 235, 0.08) !important;
+    border-color: rgba(37, 99, 235, 0.24) !important;
+    color: #1d4ed8 !important;
+}
+
+html[data-theme='light'] .page-container .arsip b {
+    color: #1e3a8a !important;
+}
+
+html[data-theme='light'] .page-container input,
+html[data-theme='light'] .page-container select {
+    background-color: var(--watchlist-surface) !important;
+    border-color: var(--watchlist-border) !important;
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .modal {
+    background: rgba(16, 20, 17, 0.45) !important;
 }
 </style>

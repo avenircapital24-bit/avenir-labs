@@ -366,7 +366,7 @@ const submit = () => {
                   v-model="form.bank_account_info"
                   rows="3"
                   class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-550 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all duration-250 resize-none"
-                  placeholder="Misal: Marta Fikri 3370748356 bank BCA"
+                  placeholder="Misal: 6282774352 A.N Avenir Fortuna Corporindo Bank BCA"
                 ></textarea>
                 <div v-if="form.errors.bank_account_info" class="text-xs text-rose-500 font-semibold mt-1">
                   {{ form.errors.bank_account_info }}

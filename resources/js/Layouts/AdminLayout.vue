@@ -2,15 +2,15 @@
 import { ref, watch, onMounted, computed } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import Swal from 'sweetalert2';
-import { 
-  LayoutDashboard, 
-  Settings as SettingsIcon, 
-  FileText, 
+import {
+  LayoutDashboard,
+  Settings as SettingsIcon,
+  FileText,
   Newspaper,
-  Users, 
-  Menu, 
-  X, 
-  LogOut, 
+  Users,
+  Menu,
+  X,
+  LogOut,
   Layers,
   LibraryBig,
   ChevronDown,
@@ -29,18 +29,47 @@ import {
   ShieldAlert,
   Coins,
   Building2,
-  Upload
+  Upload,
+  FileSpreadsheet,
+  Download,
+  Mail
 } from '@lucide/vue';
+import axios from 'axios';
 
 const page = usePage();
 const user = page.props.auth.user;
+const unreadIdxReportsCount = computed(() => page.props.admin_unread_idx_reports_count || 0);
+
+const isNotificationsOpen = ref(false);
+const recentIdxReports = ref([]);
+
+const fetchRecentUnread = async () => {
+  try {
+    const res = await axios.get(route('admin.idx-financial-reports.recent-unread'));
+    recentIdxReports.value = res.data.reports || [];
+  } catch (e) {
+    console.error(e);
+  }
+};
+
+const toggleNotifications = () => {
+  isNotificationsOpen.value = !isNotificationsOpen.value;
+  if (isNotificationsOpen.value) {
+    fetchRecentUnread();
+  }
+};
 
 const showToast = (icon, title, text) => {
+    let defaultTitle = 'Berhasil';
+    if (icon === 'error') defaultTitle = 'Error';
+    else if (icon === 'info') defaultTitle = 'Informasi';
+    else if (icon === 'warning') defaultTitle = 'Peringatan';
+
     Swal.mixin({
         toast: true,
         position: 'top-end',
         showConfirmButton: false,
-        timer: 3000,
+        timer: 4000,
         timerProgressBar: true,
         background: '#121614',
         color: '#f1f5f9',
@@ -50,7 +79,7 @@ const showToast = (icon, title, text) => {
         }
     }).fire({
         icon: icon,
-        title: title || (icon === 'success' ? 'Berhasil' : 'Error'),
+        title: title || defaultTitle,
         text: text
     });
 };
@@ -58,11 +87,15 @@ const showToast = (icon, title, text) => {
 onMounted(() => {
     if (page.props.flash?.success) showToast('success', null, page.props.flash.success);
     if (page.props.flash?.error) showToast('error', null, page.props.flash.error);
+    if (page.props.flash?.info) showToast('info', 'Informasi', page.props.flash.info);
+    if (page.props.flash?.warning) showToast('warning', 'Peringatan', page.props.flash.warning);
 });
 
 watch(() => page.props.flash, (flash) => {
     if (flash?.success) showToast('success', null, flash.success);
     if (flash?.error) showToast('error', null, flash.error);
+    if (flash?.info) showToast('info', 'Informasi', flash.info);
+    if (flash?.warning) showToast('warning', 'Peringatan', flash.warning);
 }, { deep: true });
 
 const isSidebarOpen = ref(false);
@@ -112,16 +145,16 @@ const navigationGroups = [
       { name: 'Artikel Edukasi', href: route('admin.articles.index'), icon: LibraryBig, current: route().current('admin.articles.*') },
     ]
   },
-  {
-    title: 'AVENIR AI ENGINES',
-    roles: ['admin', 'tim_internal'],
-    items: [
-      { name: 'Research AI', href: route('admin.research-generator.index'), icon: BrainCircuit, current: route().current('admin.research-generator.*') },
-      { name: 'News AI Generator', href: route('admin.news-generator.index'), icon: Globe, current: route().current('admin.news-generator.*') },
-      { name: 'AI Logs (Audit)', href: route('admin.ai-logs.index'), icon: Activity, current: route().current('admin.ai-logs.*'), roles: ['admin'] },
-      { name: 'Activity Logs', href: route('admin.activity-logs.index'), icon: ShieldAlert, current: route().current('admin.activity-logs.*'), roles: ['admin'] },
-    ]
-  },
+  // {
+  //   title: 'AVENIR AI ENGINES',
+  //   roles: ['admin', 'tim_internal'],
+  //   items: [
+  //     { name: 'Research AI', href: route('admin.research-generator.index'), icon: BrainCircuit, current: route().current('admin.research-generator.*') },
+  //     { name: 'News AI Generator', href: route('admin.news-generator.index'), icon: Globe, current: route().current('admin.news-generator.*') },
+  //     { name: 'AI Logs (Audit)', href: route('admin.ai-logs.index'), icon: Activity, current: route().current('admin.ai-logs.*'), roles: ['admin'] },
+  //     { name: 'Activity Logs', href: route('admin.activity-logs.index'), icon: ShieldAlert, current: route().current('admin.activity-logs.*'), roles: ['admin'] },
+  //   ]
+  // },
   {
     title: 'COMMUNITY & FINANCE',
     roles: ['admin'],
@@ -132,7 +165,15 @@ const navigationGroups = [
       { name: 'Mitra Analis', href: route('admin.mitra.index'), icon: UserCheck, current: route().current('admin.mitra.*') },
       { name: 'Tim Internal', href: route('admin.tim-internal.index'), icon: Users, current: route().current('admin.tim-internal.*') },
       { name: 'Subscriber', href: route('admin.users.index'), icon: Users, current: route().current('admin.users.*') },
-      { name: 'Notifikasi & Blast', href: route('admin.notifications.index'), icon: Bell, current: route().current('admin.notifications.*') },
+      { name: 'Email Marketing', href: route('admin.email-blasts.index'), icon: Mail, current: route().current('admin.email-blasts.*'), roles: ['admin', 'tim_internal'] },
+      // { name: 'Notifikasi & Blast', href: route('admin.notifications.index'), icon: Bell, current: route().current('admin.notifications.*') },
+    ]
+  },
+    {
+    title: 'IDX MONITORING',
+    roles: ['admin', 'tim_internal'],
+    items: [
+      { name: 'Lapkeu IDX', href: route('admin.idx-financial-reports.index'), icon: FileSpreadsheet, current: route().current('admin.idx-financial-reports.*') },
     ]
   },
   {
@@ -143,6 +184,8 @@ const navigationGroups = [
       { name: 'Master Emiten', href: route('admin.master-stock.index'), icon: Building2, current: route().current('admin.master-stock.*'), roles: ['admin'] },
       { name: 'EOD Uploads', href: route('admin.eod-uploads.index'), icon: Upload, current: route().current('admin.eod-uploads.*'), roles: ['admin', 'tim_internal'] },
       { name: 'Financial Ratios', href: route('admin.financial-ratios.index'), icon: Database, current: route().current('admin.financial-ratios.*'), roles: ['admin', 'tim_internal'] },
+      { name: 'Kurs Valuta (USD/IDR)', href: route('admin.exchange-rates.index'), icon: Coins, current: route().current('admin.exchange-rates.*'), roles: ['admin'] },
+      { name: 'MCP & Sektor Engine', href: route('admin.mcp-connector.index'), icon: BrainCircuit, current: route().current('admin.mcp-connector.*'), roles: ['admin', 'tim_internal'] },
       { name: 'Web Settings', href: route('admin.settings.index'), icon: SettingsIcon, current: route().current('admin.settings.index'), roles: ['admin'] },
     ]
   }
@@ -169,16 +212,16 @@ const logout = () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#090b0a] text-slate-100 font-sans antialiased relative overflow-hidden">
+  <div class="admin-layout min-h-screen bg-[#090b0a] text-slate-100 font-sans antialiased relative overflow-hidden">
     <!-- Mobile Sidebar Backdrop -->
-    <div 
-      v-if="isSidebarOpen" 
-      @click="isSidebarOpen = false" 
+    <div
+      v-if="isSidebarOpen"
+      @click="isSidebarOpen = false"
       class="fixed inset-0 z-40 bg-[#090b0a]/80 lg:hidden transition-opacity"
     ></div>
 
     <!-- Sidebar for Mobile and Desktop -->
-    <aside 
+    <aside
       :class="[
         isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
         isSidebarCollapsed ? 'lg:w-20' : 'lg:w-72',
@@ -194,8 +237,8 @@ const logout = () => {
               <h1 class="text-xs font-bold tracking-tight text-white uppercase">Admin Panel</h1>
             </div>
           </Link>
-          <button 
-            @click="isSidebarOpen = false" 
+          <button
+            @click="isSidebarOpen = false"
             class="p-2 text-slate-400 rounded-lg hover:bg-slate-800 hover:text-white lg:hidden"
           >
             <X class="w-5 h-5" />
@@ -208,26 +251,26 @@ const logout = () => {
               {{ group.title }}
             </h3>
             <div class="space-y-1.5">
-              <Link 
-                v-for="item in group.items" 
-                :key="item.name" 
+              <Link
+                v-for="item in group.items"
+                :key="item.name"
                 :href="item.href"
                 :class="[
-                  item.current 
-                    ? 'bg-gradient-to-r from-emerald-600/15 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500' 
+                  item.current
+                    ? 'bg-gradient-to-r from-emerald-600/15 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500'
                     : 'text-slate-450 hover:bg-emerald-900/55 hover:text-slate-200 border-l-4 border-transparent',
                   isSidebarCollapsed ? 'lg:justify-center lg:px-0' : 'px-4',
                   'group flex items-center py-3.5 text-sm font-semibold rounded-r-xl transition-all duration-300'
                 ]"
                 :title="isSidebarCollapsed ? item.name : ''"
               >
-                <component 
-                  :is="item.icon" 
+                <component
+                  :is="item.icon"
                   :class="[
                     item.current ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-350',
                     isSidebarCollapsed ? 'lg:mr-0' : 'mr-3',
                     'h-5 w-5 flex-shrink-0 transition-transform duration-300 group-hover:scale-105'
-                  ]" 
+                  ]"
                 />
                 <span :class="[isSidebarCollapsed ? 'lg:hidden' : 'block', 'whitespace-nowrap']">{{ item.name }}</span>
               </Link>
@@ -238,16 +281,11 @@ const logout = () => {
 
       <!-- Sidebar Footer / Template Owner & Profile -->
       <div :class="[isSidebarCollapsed ? 'lg:p-2' : 'p-4', 'border-t border-emerald-950/20 bg-[#121614]/50']">
-        <!-- Template Owner & Collapse Toggle Row -->
-        <div :class="[isSidebarCollapsed ? 'lg:px-0 lg:justify-center' : 'px-2 justify-between', 'mb-4 flex items-center text-xxs text-slate-500 font-bold uppercase tracking-wider transition-opacity duration-300']">
-          <div v-if="!isSidebarCollapsed" class="flex items-center gap-1">
-            <Link href="/" target="_blank" class="text-emerald-400 hover:text-emerald-300 transition-colors normal-case">
-              Halaman Depan
-            </Link>
-          </div>
+        <!-- Collapse Toggle Row -->
+        <div :class="[isSidebarCollapsed ? 'lg:px-0 lg:justify-center' : 'px-2 justify-end', 'mb-4 flex items-center transition-opacity duration-300']">
           <!-- Collapse Toggle for Desktop -->
           <div class="hidden lg:block">
-            <button 
+            <button
               @click="isSidebarCollapsed = !isSidebarCollapsed"
               class="p-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg text-slate-400 hover:text-white transition-colors cursor-pointer"
             >
@@ -266,9 +304,9 @@ const logout = () => {
             <p class="text-sm font-semibold text-slate-200 truncate">{{ user.name }}</p>
             <p class="text-xs text-slate-550 truncate">{{ user.email }}</p>
           </div>
-          <button 
+          <button
             :class="[isSidebarCollapsed ? 'lg:hidden' : 'block']"
-            @click="logout" 
+            @click="logout"
             title="Keluar"
             class="p-2 text-slate-500 rounded-lg hover:bg-slate-900 hover:text-rose-400 transition-colors"
           >
@@ -279,7 +317,7 @@ const logout = () => {
     </aside>
 
     <!-- Main Content Wrapper -->
-    <div 
+    <div
       :class="[
         isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-72',
         'flex flex-col min-h-screen transition-all duration-300 ease-in-out'
@@ -288,20 +326,20 @@ const logout = () => {
       <!-- Top header bar (Sticky Glassmorphic) -->
       <header class="flex items-center justify-between h-20 px-6 md:px-8 border-b border-emerald-950/20 bg-[#121614]/40 backdrop-blur sticky top-0 z-30">
         <div class="flex items-center gap-6 flex-1 max-w-md">
-          <button 
-            @click="isSidebarOpen = true" 
+          <button
+            @click="isSidebarOpen = true"
             class="p-2 text-slate-400 rounded-lg hover:bg-slate-800 hover:text-white lg:hidden"
           >
             <Menu class="w-6 h-6" />
           </button>
-          
+
           <!-- Floating search bar -->
           <div class="relative w-full hidden sm:block">
             <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
               <Search class="w-4 h-4" />
             </span>
-            <input 
-              type="text" 
+            <input
+              type="text"
               placeholder="Ketik '/' untuk mencari..."
               class="w-full bg-[#090b0a] border border-[#090b0a] rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-250 placeholder-slate-550 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors"
             />
@@ -312,16 +350,112 @@ const logout = () => {
         </div>
 
         <!-- Right Header Elements -->
-        <div class="flex items-center gap-6">
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- IDX Financial Reports Notification Bell Dropdown -->
+          <div class="relative">
+            <button
+              @click="toggleNotifications"
+              class="relative p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+              title="Notifikasi Laporan Keuangan IDX"
+              aria-label="Notifikasi Laporan Keuangan IDX"
+            >
+              <Bell class="w-5 h-5" />
+              <span
+                v-if="unreadIdxReportsCount > 0"
+                class="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-black text-slate-950 animate-pulse"
+              >
+                {{ unreadIdxReportsCount > 99 ? '99+' : unreadIdxReportsCount }}
+              </span>
+            </button>
+
+            <!-- Dropdown Backdrop -->
+            <div
+              v-if="isNotificationsOpen"
+              @click="isNotificationsOpen = false"
+              class="fixed inset-0 z-40"
+            ></div>
+
+            <!-- Dropdown Popover -->
+            <div
+              v-if="isNotificationsOpen"
+              class="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-[#121614] border border-emerald-950/50 shadow-2xl shadow-slate-950/90 p-3 z-50 overflow-hidden transform origin-top-right transition-all"
+            >
+              <div class="flex items-center justify-between border-b border-emerald-950/30 pb-2.5 px-2">
+                <div class="flex items-center gap-2">
+                  <FileSpreadsheet class="w-4 h-4 text-emerald-400" />
+                  <h4 class="text-xs font-bold text-white uppercase tracking-wider">Lapkeu IDX Terbaru</h4>
+                </div>
+                <span v-if="unreadIdxReportsCount > 0" class="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md">
+                  {{ unreadIdxReportsCount }} Baru
+                </span>
+              </div>
+
+              <div class="py-2 max-h-72 overflow-y-auto space-y-1.5 custom-scrollbar">
+                <div
+                  v-for="rep in recentIdxReports"
+                  :key="rep.id"
+                  class="p-2.5 rounded-xl bg-[#090b0a] border border-emerald-950/20 hover:border-emerald-500/30 transition-colors flex items-start justify-between gap-2.5"
+                >
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-mono text-[10px] font-black text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                        {{ rep.ticker }}
+                      </span>
+                      <span class="text-[10px] font-semibold text-slate-400">
+                        {{ rep.period }} {{ rep.year }}
+                      </span>
+                    </div>
+                    <p class="text-xs font-bold text-slate-200 truncate mt-1">{{ rep.emiten_name }}</p>
+                  </div>
+                  <a
+                    v-if="rep.xlsx_file_url"
+                    :href="rep.xlsx_file_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="shrink-0 p-1.5 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white border border-emerald-500/25 rounded-lg text-emerald-400 text-[10px] font-bold inline-flex items-center gap-1 transition-colors"
+                    title="Download XLSX"
+                  >
+                    <Download class="w-3 h-3" /> XLSX
+                  </a>
+                </div>
+
+                <div v-if="recentIdxReports.length === 0" class="text-center py-6 text-slate-500 text-xs">
+                  <p>Tidak ada laporan baru yang belum dibaca.</p>
+                </div>
+              </div>
+
+              <div class="border-t border-emerald-950/30 pt-2 px-1">
+                <Link
+                  :href="route('admin.idx-financial-reports.index')"
+                  @click="isNotificationsOpen = false"
+                  class="w-full inline-flex items-center justify-center py-2 text-xs font-bold text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 rounded-xl transition-colors"
+                >
+                  Buka Monitoring Lapkeu IDX →
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact return action: icon-only on small screens -->
+          <Link
+            :href="route('home')"
+            title="Kembali ke halaman utama"
+            aria-label="Kembali ke halaman utama"
+            class="group inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-500/15 bg-emerald-500/[0.06] px-2.5 text-xs font-semibold text-slate-300 transition-all duration-200 hover:-translate-y-px hover:border-emerald-500/35 hover:bg-emerald-500/10 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 active:translate-y-0 active:scale-[0.98] sm:px-3"
+          >
+            <Globe class="h-4 w-4 shrink-0 text-emerald-500 transition-transform duration-200 group-hover:-rotate-6" />
+            <span class="hidden md:inline">View Site</span>
+          </Link>
+
           <!-- Server Status Indicator -->
-          <div class="flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-[10px] font-bold text-emerald-450 uppercase tracking-wider">
+          <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-[10px] font-bold text-emerald-450 uppercase tracking-wider">
             <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping"></span>
             Server: Online
           </div>
 
           <!-- Profile dropdown -->
           <div class="relative">
-            <button 
+            <button
               @click="isUserMenuOpen = !isUserMenuOpen"
               class="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#121614] border border-transparent hover:border-emerald-950/20 transition-all text-slate-200"
             >
@@ -332,23 +466,23 @@ const logout = () => {
               <span class="text-xs font-semibold hidden md:inline-block">{{ user.name }}</span>
               <ChevronDown class="w-4 h-4 text-slate-500 transition-transform duration-200" :class="{ 'rotate-180': isUserMenuOpen }" />
             </button>
-            <div 
-              v-if="isUserMenuOpen" 
-              @click="isUserMenuOpen = false" 
+            <div
+              v-if="isUserMenuOpen"
+              @click="isUserMenuOpen = false"
               class="fixed inset-0 z-10"
             ></div>
-            <div 
-              v-if="isUserMenuOpen" 
+            <div
+              v-if="isUserMenuOpen"
               class="absolute right-0 mt-2 w-48 rounded-2xl bg-[#121614] border border-emerald-950/20 shadow-xl shadow-slate-950/50 py-1.5 z-20 overflow-hidden transform origin-top-right transition-all"
             >
-              <Link 
-                :href="route('profile.edit')" 
+              <Link
+                :href="route('profile.edit')"
                 class="block px-4 py-2.5 text-xs font-semibold text-slate-350 hover:bg-slate-900 transition-colors"
               >
                 Profile Settings
               </Link>
-              <button 
-                @click="logout" 
+              <button
+                @click="logout"
                 class="w-full text-left block px-4 py-2.5 text-xs font-bold text-rose-400 hover:bg-slate-900 transition-colors border-t border-slate-850"
               >
                 Sign Out
@@ -374,15 +508,15 @@ const logout = () => {
     background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--brand-muted) 24%, transparent);
     border-radius: 4px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: color-mix(in srgb, var(--brand-muted) 38%, transparent);
 }
 .custom-scrollbar {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+    scrollbar-color: color-mix(in srgb, var(--brand-muted) 24%, transparent) transparent;
 }
 
 .scrollbar-hide::-webkit-scrollbar {

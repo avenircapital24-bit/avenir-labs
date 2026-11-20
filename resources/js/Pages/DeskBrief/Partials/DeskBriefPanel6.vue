@@ -133,34 +133,39 @@ const noteText = computed(() => {
 <style scoped>
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 16px;min-width:0;display:flex;flex-direction:column}
 .chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.chd .t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700}
+.chd .t{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700}
 .chd .t b{color:#888888;font-weight:700;margin-right:5px}
-.chd .meta{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px}
-.note{font-size:11px;color:var(--muted);margin-top:14px;line-height:1.45}
+.chd .meta{font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.note{font-size:11.5px;color:var(--muted);margin-top:14px;line-height:1.45}
 .note.warn{border-left:2px solid var(--amber);padding-left:10px;color:var(--amber)}
 .num{font-variant-numeric:tabular-nums}
 .span6{grid-column:span 6}
 
 .smlens{display:flex;flex-direction:column;gap:13px}
-.smlblock .h{font-size:9.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;margin-bottom:7px;display:flex;align-items:center;gap:7px}
-.smlrow{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--line);font-size:11.5px}
+.smlblock .h{font-size:10px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;margin-bottom:7px;display:flex;align-items:center;gap:7px}
+.smlrow{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
 .smlrow:last-child{border-bottom:none}
 .smlrow .tk{font-weight:700;color:var(--ink);width:46px}
-.smlrow .px{width:56px;text-align:right;font-variant-numeric:tabular-nums;font-size:11px}
-.smlrow .fl{flex:1;text-align:right;font-size:10.5px;font-weight:600}
-.smlrow .nt{font-size:9px;color:var(--muted);width:84px;text-align:right}
+.smlrow .px{width:56px;text-align:right;font-variant-numeric:tabular-nums;font-size:11.5px}
+.smlrow .fl{flex:1;text-align:right;font-size:11px;font-weight:600}
+.smlrow .nt{font-size:10px;color:var(--muted);width:84px;text-align:right}
 .p6bar{display:flex;align-items:center;gap:8px;margin-bottom:11px}
 .p6seg{display:flex;background:var(--inset);border:1px solid var(--line2);border-radius:7px;padding:2px;gap:2px}
-.p6seg button{background:transparent;border:0;color:var(--muted);font-size:10px;font-weight:600;padding:5px 11px;border-radius:5px;cursor:pointer;transition:background .13s,color .13s;font-family:inherit}
+.p6seg button{background:transparent;border:0;color:var(--muted);font-size:10.5px;font-weight:600;padding:5px 11px;border-radius:5px;cursor:pointer;transition:background .13s,color .13s;font-family:inherit}
 .p6seg button:hover{color:var(--ink2)}
-.p6seg button.on{background:#242424;color:var(--ink)}
-.p6range{font-size:9px;color:var(--faint);margin-left:auto;text-align:right;line-height:1.5}
+.p6seg button.on{background:var(--card);color:var(--ink)}
+.p6range{font-size:10px;color:var(--faint);margin-left:auto;text-align:right;line-height:1.5}
 .p6range b{color:var(--ink2);font-weight:600}
-.p6agg{display:flex;align-items:baseline;gap:6px;font-size:9.5px;color:var(--muted);padding:7px 10px;background:#121212;border:1px solid var(--line);border-radius:6px;margin-bottom:11px}
-.p6agg .big{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
-.smlrow .sc{font-size:8.5px;color:var(--faint);width:76px;text-align:right}
-.smlrow .in{width:52px;text-align:right;font-size:9.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.p6agg{display:flex;align-items:baseline;gap:6px;font-size:10px;color:var(--muted);padding:7px 10px;background:var(--card);border:1px solid var(--line);border-radius:6px;margin-bottom:11px}
+.p6agg .big{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.smlrow .sc{font-size:10px;color:var(--faint);width:76px;text-align:right}
+.smlrow .in{width:52px;text-align:right;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
 .mvr .ff{font-size:10px;font-weight:700;width:14px;text-align:center;flex-shrink:0}
 .ff-ok{color:var(--green)}.ff-warn{color:var(--amber)}
 .pos{color:var(--green)}.neg{color:var(--red)}.amb{color:var(--amber)}
+@media (max-width: 859px){
+  .p6bar{flex-wrap:wrap}
+  .p6range{margin-left:0;text-align:left}
+  .smlrow{flex-wrap:wrap;gap:4px 8px}
+}
 </style>

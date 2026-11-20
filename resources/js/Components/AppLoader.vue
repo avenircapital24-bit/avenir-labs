@@ -1,50 +1,13 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
-
 const props = defineProps({
   show: { type: Boolean, default: true },
   title: { type: String, default: 'Memuat Intelijen Pasar Avenir...' },
-  subtitle: { type: String, default: 'Mengunduh dataset & engine analisis modul' },
+  subtitle: { type: String, default: 'Menyiapkan Engine Analisis Modul...' },
   progress: { type: Number, default: 0 },
   error: { type: String, default: null }
 });
 
 const emit = defineEmits(['retry']);
-
-const networkInfo = ref({
-  isSlow: false,
-  effectiveType: '',
-  rtt: null,
-  downlink: null
-});
-
-let slowTimer = null;
-
-function checkNetwork() {
-  if ('connection' in navigator) {
-    const conn = navigator.connection;
-    networkInfo.value.effectiveType = conn.effectiveType || '';
-    networkInfo.value.rtt = conn.rtt || null;
-    networkInfo.value.downlink = conn.downlink || null;
-
-    if (conn.effectiveType === '2g' || conn.effectiveType === '3g' || (conn.rtt && conn.rtt > 300)) {
-      networkInfo.value.isSlow = true;
-    }
-  }
-}
-
-onMounted(() => {
-  checkNetwork();
-  slowTimer = setTimeout(() => {
-    if (props.show) {
-      networkInfo.value.isSlow = true;
-    }
-  }, 2500);
-});
-
-onUnmounted(() => {
-  if (slowTimer) clearTimeout(slowTimer);
-});
 </script>
 
 <template>
@@ -86,17 +49,6 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Slow Network Warning Badge -->
-        <div v-if="networkInfo.isSlow && !error" class="slow-net-warning">
-          <div class="warn-head">
-            <span class="net-icon">⚡</span>
-            <span>KONEKSI INTERNET LAMBAT TERDETEKSI</span>
-          </div>
-          <p class="warn-body">
-            Dataset modul analisis cukup masif (~4.5 MB). Mohon tunggu sejenak, data sedang diproses...
-            <span v-if="networkInfo.rtt">(Ping Latency: {{ networkInfo.rtt }}ms)</span>
-          </p>
-        </div>
       </div>
     </div>
   </Transition>
@@ -251,7 +203,7 @@ onUnmounted(() => {
 }
 
 .pct-text {
-  font-family: monospace;
+  font-family: system-ui;
   font-weight: 700;
   color: #46C46E;
 }
@@ -293,33 +245,6 @@ onUnmounted(() => {
   opacity: 0.9;
 }
 
-/* Slow Network Warning */
-.slow-net-warning {
-  margin-top: 20px;
-  background: rgba(217, 155, 62, 0.1);
-  border: 1px solid rgba(217, 155, 62, 0.25);
-  border-radius: 10px;
-  padding: 12px 14px;
-  text-align: left;
-  width: 100%;
-}
-
-.warn-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #D99B3E;
-  letter-spacing: 0.03em;
-}
-
-.warn-body {
-  font-size: 11.5px;
-  color: #c4cbd4;
-  margin-top: 4px;
-  line-height: 1.45;
-}
 
 /* Transition */
 .fade-loader-enter-active,

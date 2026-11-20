@@ -3,7 +3,7 @@ import { ref, watch, computed } from 'vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import DataTable from '@/Components/DataTable.vue';
 import { Head, router } from '@inertiajs/vue3';
-import { Users, Trash2, FileSpreadsheet, Download, CheckCircle2, AlertCircle } from 'lucide-vue-next';
+import { Users, Trash2, FileSpreadsheet, Clock, Crown, UserX } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 import Multiselect from '@vueform/multiselect';
 import '@vueform/multiselect/themes/default.css';
@@ -11,38 +11,72 @@ import '@vueform/multiselect/themes/default.css';
 const props = defineProps({
   users: Object,
   availableRoles: Array,
-  filters: Object
+  filters: Object,
+  tabCounts: {
+    type: Object,
+    default: () => ({})
+  }
 });
 
-const headers = [
-  { text: 'Nama', value: 'name' },
-  { text: 'Email', value: 'email' },
-  { text: 'Aktivasi', value: 'email_verified_at' },
-  { text: 'Jabatan / Posisi', value: 'position' },
-  { text: 'Status Sub', value: 'is_subscriber' },
-  { text: 'Masa Aktif', value: 'subscription_ends_at', type: 'date' },
-  { text: 'No HP', value: 'phone_number' },
-  { text: 'Role', value: 'roles' },
-  { text: 'Daftar Sejak', value: 'created_at', type: 'date' }
+const tabs = [
+  { key: 'subscriber_active', label: 'Subscriber', description: 'Paket berbayar yang masih aktif', icon: Crown },
+  { key: 'free', label: 'Gratis', description: 'Belum pernah memakai trial atau premium', icon: Users },
+  { key: 'trial_active', label: 'Trial', description: 'Akses uji coba yang masih berjalan', icon: Clock },
+  { key: 'non_active', label: 'Non aktif', description: 'Trial atau premium yang telah berakhir', icon: UserX },
 ];
+
+const activeTab = ref(props.filters?.tab || 'subscriber_active');
+
+const packageLabels = {
+  bundle_bulan: 'Pro + Platinum (Bulanan)',
+  bundle_tahun: 'Pro + Platinum (Tahunan)',
+  plat_bulan: 'Platinum (Bulanan)',
+  plat_tahun: 'Platinum (Tahunan)',
+  pro_bulan: 'Pro (Bulanan)',
+  pro_tahun: 'Pro (Tahunan)',
+};
+
+const headersMap = {
+  subscriber_active: [
+    { text: 'Subscriber', value: 'name' },
+    { text: 'Aktivasi', value: 'email_verified_at' },
+    { text: 'Paket & periode', value: 'subscription_package' },
+    { text: 'Akses hingga', value: 'subscription_ends_at' },
+    { text: 'No HP', value: 'phone_number' },
+    { text: 'Bergabung', value: 'created_at', type: 'date' }
+  ],
+  free: [
+    { text: 'Pengguna', value: 'name' },
+    { text: 'Aktivasi', value: 'email_verified_at' },
+    { text: 'Status akses', value: 'access_status' },
+    { text: 'No HP', value: 'phone_number' },
+    { text: 'Bergabung', value: 'created_at', type: 'date' }
+  ],
+  trial_active: [
+    { text: 'Pengguna', value: 'name' },
+    { text: 'Aktivasi', value: 'email_verified_at' },
+    { text: 'Mulai trial', value: 'trial_started_at' },
+    { text: 'Berakhir', value: 'subscription_ends_at' },
+    { text: 'No HP', value: 'phone_number' },
+    { text: 'Bergabung', value: 'created_at', type: 'date' }
+  ],
+  non_active: [
+    { text: 'Pengguna', value: 'name' },
+    { text: 'Aktivasi', value: 'email_verified_at' },
+    { text: 'Akses terakhir', value: 'subscription_package' },
+    { text: 'Berakhir', value: 'subscription_ends_at' },
+    { text: 'No HP', value: 'phone_number' },
+    { text: 'Bergabung', value: 'created_at', type: 'date' }
+  ]
+};
+
+const headers = computed(() => headersMap[activeTab.value] || headersMap.subscriber_active);
 
 const selectedItems = ref([]);
-const filterRole = ref(props.filters?.role || 'all');
-const filterStatus = ref(props.filters?.status || 'all');
 const filterActivation = ref(props.filters?.activation || 'all');
-
-const roleOptions = computed(() => {
-    return [
-        { value: 'all', label: 'Semua Role' },
-        ...props.availableRoles.map(r => ({ value: r, label: r }))
-    ];
-});
-
-const statusOptions = [
-    { value: 'all', label: 'Semua Sub' },
-    { value: 'subscriber', label: 'Premium (Subscriber)' },
-    { value: 'non_subscriber', label: 'Standard (Non-Subscriber)' }
-];
+const filterPackageTier = ref(props.filters?.package_tier || 'all');
+const filterPeriod = ref(props.filters?.period || 'all');
+const sortBy = ref(props.filters?.sort || 'newest');
 
 const activationOptions = [
     { value: 'all', label: 'Semua Aktivasi' },
@@ -50,46 +84,120 @@ const activationOptions = [
     { value: 'unverified', label: 'Belum Aktif' }
 ];
 
-const handleSearch = (searchQuery) => {
+const packageTierOptions = [
+  { value: 'all', label: 'Semua paket' },
+  { value: 'pro', label: 'Pro' },
+  { value: 'premium', label: 'Premium' },
+  { value: 'bundle', label: 'Bundle' },
+];
+
+const periodOptions = [
+  { value: 'all', label: 'Semua periode' },
+  { value: 'monthly', label: 'Bulanan' },
+  { value: 'yearly', label: 'Tahunan' },
+];
+
+const sortOptions = [
+  { value: 'newest', label: 'Terbaru bergabung' },
+  { value: 'package', label: 'Paket A–Z' },
+  { value: 'period', label: 'Periode terpendek' },
+  { value: 'expiry', label: 'Akses segera berakhir' },
+];
+
+const activeTabDetail = computed(() => tabs.find((tab) => tab.key === activeTab.value) || tabs[0]);
+
+const formatDate = (value) => value
+  ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value))
+  : null;
+
+const daysRemaining = (value) => {
+  if (!value) return null;
+  const difference = new Date(value).getTime() - Date.now();
+  const days = Math.ceil(difference / 86_400_000);
+  if (days < 0) return `${Math.abs(days)} hari lalu`;
+  if (days === 0) return 'Berakhir hari ini';
+  return `${days} hari lagi`;
+};
+
+const packageName = (item) => {
+  if (item.subscription_package_id === 'trial') return 'Trial gratis';
+  return item.subscription_package_name || packageLabels[item.subscription_package_id] || 'Premium';
+};
+
+const packagePeriod = (item) => {
+  if (item.subscription_package_id === 'trial') return '7 hari akses penuh';
+  if (item.subscription_period_text) return item.subscription_period_text;
+  if (item.subscription_duration_days) return `${item.subscription_duration_days} hari`;
+  return 'Akses premium';
+};
+
+const packageTier = (item) => {
+  const packageId = item.subscription_package_id || '';
+  if (packageId.startsWith('bundle_')) return 'Bundle';
+  if (packageId.startsWith('plat_')) return 'Premium';
+  if (packageId.startsWith('pro_')) return 'Pro';
+  if (packageId === 'trial') return 'Trial';
+  return 'Premium';
+};
+
+const packageTierClass = (item) => ({
+  Pro: 'bg-sky-500/10 text-sky-300 border-sky-400/25',
+  Premium: 'bg-amber-500/10 text-amber-300 border-amber-400/25',
+  Bundle: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30',
+  Trial: 'bg-violet-500/10 text-violet-300 border-violet-400/25',
+}[packageTier(item)] || 'bg-slate-800 text-slate-300 border-slate-700');
+
+const trialStartDate = (item) => {
+  if (item.trial_started_at) return item.trial_started_at;
+  if (!item.subscription_ends_at) return null;
+
+  const startedAt = new Date(item.subscription_ends_at);
+  startedAt.setDate(startedAt.getDate() - 7);
+  return startedAt;
+};
+
+const currentParams = (search = props.filters?.search || '') => ({
+  search,
+  tab: activeTab.value,
+  activation: filterActivation.value,
+  package_tier: filterPackageTier.value,
+  period: filterPeriod.value,
+  sort: sortBy.value,
+});
+
+const switchTab = (tab) => {
+  activeTab.value = tab;
+  selectedItems.value = [];
   router.get(
     route('admin.users.index'),
-    { 
-      search: searchQuery, 
-      role: filterRole.value, 
-      status: filterStatus.value,
-      activation: filterActivation.value
-    },
+    currentParams(),
     { preserveState: true, preserveScroll: true, replace: true }
   );
 };
 
-watch([filterRole, filterStatus, filterActivation], () => {
+const handleSearch = (searchQuery) => {
+  router.get(
+    route('admin.users.index'),
+    currentParams(searchQuery),
+    { preserveState: true, preserveScroll: true, replace: true }
+  );
+};
+
+watch([filterActivation, filterPackageTier, filterPeriod, sortBy], () => {
   handleSearch(props.filters?.search || '');
 });
 
 const handleExport = () => {
   const params = new URLSearchParams();
   if (props.filters?.search) params.append('search', props.filters.search);
-  if (filterRole.value && filterRole.value !== 'all') params.append('role', filterRole.value);
-  if (filterStatus.value && filterStatus.value !== 'all') params.append('status', filterStatus.value);
+  if (activeTab.value) params.append('tab', activeTab.value);
   if (filterActivation.value && filterActivation.value !== 'all') params.append('activation', filterActivation.value);
-  
+  if (filterPackageTier.value && filterPackageTier.value !== 'all') params.append('package_tier', filterPackageTier.value);
+  if (filterPeriod.value && filterPeriod.value !== 'all') params.append('period', filterPeriod.value);
+  if (sortBy.value && sortBy.value !== 'newest') params.append('sort', sortBy.value);
+
   const url = route('admin.users.export') + (params.toString() ? '?' + params.toString() : '');
   window.open(url, '_blank');
-};
-
-const updateRole = (userId, role) => {
-  if (confirm(`Apakah Anda yakin ingin mengubah role user ini menjadi ${role}?`)) {
-    router.put(route('admin.users.update-role', userId), { role: role }, {
-      preserveScroll: true
-    });
-  }
-};
-
-const updatePosition = (userId, position) => {
-  router.put(route('admin.users.update-position', userId), { position: position }, {
-    preserveScroll: true
-  });
 };
 
 const handleToggleActivation = async (item) => {
@@ -172,14 +280,14 @@ const handleBulkDelete = async () => {
         <div>
           <h2 class="text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
             <Users class="w-6 h-6 text-emerald-500" />
-            User Subscriber
+            Kelola akses pengguna
           </h2>
-          <p class="text-sm text-slate-400 mt-1">Daftar semua pengguna terdaftar, status aktivasi akun, status berlangganan, dan ekspor data ke Excel.</p>
+          <p class="text-sm text-slate-400 mt-1">Pantau paket, periode akses, dan status setiap akun dalam satu tabel.</p>
         </div>
-        
-        <div class="flex items-center gap-3">
-          <button 
-            @click="handleExport" 
+
+        <div class="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-start">
+          <button
+            @click="handleExport"
             class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-lg transition-all shadow-lg shadow-emerald-600/20 active:scale-95 cursor-pointer"
             title="Export Data Terfilter ke File Excel"
           >
@@ -193,13 +301,38 @@ const handleBulkDelete = async () => {
         </div>
       </div>
 
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 gap-1 bg-[#090b0a] border border-emerald-950/30 rounded-xl p-1.5 sm:flex sm:w-fit">
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          @click="switchTab(tab.key)"
+          class="inline-flex min-w-0 items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer sm:gap-2 sm:px-3.5"
+          :class="activeTab === tab.key
+            ? 'bg-emerald-600/20 text-emerald-400 shadow-sm'
+            : 'text-slate-400 hover:text-slate-200 hover:bg-emerald-900/20'"
+        >
+          <component :is="tab.icon" class="w-3.5 h-3.5" />
+          {{ tab.label }}
+          <span class="min-w-5 px-1.5 py-0.5 rounded-md text-[10px] font-mono text-center"
+            :class="activeTab === tab.key ? 'bg-emerald-400/15 text-emerald-300' : 'bg-slate-800/70 text-slate-400'"
+          >{{ tabCounts[tab.key] || 0 }}</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs text-slate-400 -mt-3 px-1">
+        <component :is="activeTabDetail.icon" class="w-3.5 h-3.5 text-emerald-500" />
+        <span>{{ activeTabDetail.description }}</span>
+      </div>
+
       <!-- DataTable -->
-      <DataTable 
-        :items="users.data" 
-        :headers="headers" 
+      <DataTable
+        :items="users.data"
+        :headers="headers"
         :pagination="users.links"
         :server-search="true"
         :initial-search="filters?.search || ''"
+        mobile-card
         selectable
         v-model:selectedItems="selectedItems"
         search-placeholder="Cari nama, email, atau no HP..."
@@ -211,8 +344,8 @@ const handleBulkDelete = async () => {
             @click="handleToggleActivation(item)"
             type="button"
             class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer border shadow-sm active:scale-95"
-            :class="item.email_verified_at 
-              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20' 
+            :class="item.email_verified_at
+              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
               : 'bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20'"
             :title="item.email_verified_at ? 'Klik untuk menonaktifkan akun' : 'Klik untuk mengaktifkan akun (bila URL aktivasi kadalwarsa)'"
           >
@@ -221,34 +354,45 @@ const handleBulkDelete = async () => {
           </button>
         </template>
 
-        <template #cell(position)="{ item }">
-          <input 
-            type="text"
-            :value="item.position || ''"
-            @blur="updatePosition(item.id, $event.target.value)"
-            @keyup.enter="$event.target.blur()"
-            placeholder="Set Jabatan..."
-            class="bg-[#090b0a] border border-emerald-950/50 text-slate-200 text-xs rounded-lg px-2 py-1 w-[140px] focus:outline-none focus:border-emerald-500"
-          />
+        <template #cell(name)="{ item }">
+          <div class="min-w-0 sm:min-w-[13rem]">
+            <div class="font-semibold text-slate-100 leading-tight">{{ item.name }}</div>
+            <div class="mt-1 text-xs text-slate-500 truncate max-w-[15rem]">{{ item.email }}</div>
+          </div>
         </template>
-        
-        <template #cell(roles)="{ item }">
-          <select 
-            class="bg-[#090b0a] border border-emerald-950/50 text-slate-300 text-xs rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block w-[120px] p-1.5"
-            @change="updateRole(item.id, $event.target.value)"
-            :disabled="item.roles.includes('admin')"
-            :class="{'opacity-50 cursor-not-allowed': item.roles.includes('admin')}"
-          >
-            <option value="">-- Pilih Role --</option>
-            <option v-for="role in availableRoles" :key="role" :value="role" :selected="item.roles.includes(role)">
-              {{ role }}
-            </option>
-          </select>
+
+        <template #cell(subscription_package)="{ item }">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="inline-flex px-1.5 py-0.5 text-[10px] font-bold tracking-wide rounded border" :class="packageTierClass(item)">
+                {{ packageTier(item) }}
+              </span>
+
+            </div>
+            <div class="mt-1 text-[11px] text-slate-500">{{ packagePeriod(item) }}</div>
+          </div>
         </template>
-        
-        <template #cell(is_subscriber)="{ item }">
-            <span v-if="item.is_subscriber" class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Premium</span>
-            <span v-else class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/30">Standard</span>
+
+        <template #cell(subscription_ends_at)="{ item }">
+          <div v-if="item.subscription_ends_at" class="tabular-nums">
+            <div class="text-sm font-medium text-slate-200">{{ formatDate(item.subscription_ends_at) }}</div>
+            <div class="mt-1 text-[11px]" :class="daysRemaining(item.subscription_ends_at)?.includes('lagi') ? 'text-emerald-400' : 'text-rose-400'">
+              {{ daysRemaining(item.subscription_ends_at) }}
+            </div>
+          </div>
+          <span v-else class="text-xs font-medium text-emerald-400">Akses tanpa batas</span>
+        </template>
+
+        <template #cell(trial_started_at)="{ item }">
+          <div v-if="trialStartDate(item)">
+            <div class="text-sm text-slate-200">{{ formatDate(trialStartDate(item)) }}</div>
+            <div class="mt-1 text-[11px] text-slate-500">Trial 7 hari</div>
+          </div>
+          <span v-else class="text-slate-500">—</span>
+        </template>
+
+        <template #cell(access_status)>
+          <span class="inline-flex px-2 py-0.5 text-[10px] font-bold rounded-md bg-slate-800 text-slate-300 border border-slate-700">Akses gratis</span>
         </template>
 
         <template #cell(phone_number)="{ item }">
@@ -257,9 +401,9 @@ const handleBulkDelete = async () => {
 
         <template #actions="{ item }">
           <div class="flex items-center justify-end gap-2">
-            <button 
-              v-if="!item.roles.includes('admin')"
-              @click="handleDelete(item)" 
+            <button
+              v-if="!item.roles?.includes('admin')"
+              @click="handleDelete(item)"
               class="p-2 text-rose-400 hover:bg-rose-600/10 rounded-lg transition-colors"
               title="Hapus"
             >
@@ -268,10 +412,26 @@ const handleBulkDelete = async () => {
             <span v-else class="text-emerald-500/50 text-[10px] font-bold tracking-wider px-2">PROTECTED</span>
           </div>
         </template>
-        
+
         <template #actions-header>
-          <div class="flex items-center gap-2 mr-2">
-            <div class="w-[150px] z-20">
+          <div class="grid w-full grid-cols-2 gap-2 md:flex md:w-auto md:flex-wrap md:items-center md:gap-2">
+            <div class="z-20 w-full md:w-[145px]">
+              <Multiselect
+                v-model="filterPackageTier"
+                :options="packageTierOptions"
+                :searchable="false"
+                class="w-full text-sm"
+              />
+            </div>
+            <div class="z-20 w-full md:w-[155px]">
+              <Multiselect
+                v-model="filterPeriod"
+                :options="periodOptions"
+                :searchable="false"
+                class="w-full text-sm"
+              />
+            </div>
+            <div class="z-20 w-full md:w-[150px]">
               <Multiselect
                 v-model="filterActivation"
                 :options="activationOptions"
@@ -280,26 +440,16 @@ const handleBulkDelete = async () => {
                 class="w-full text-sm"
               />
             </div>
-            <div class="w-[160px] z-20">
+            <div class="z-20 w-full md:w-[185px]">
               <Multiselect
-                v-model="filterStatus"
-                :options="statusOptions"
+                v-model="sortBy"
+                :options="sortOptions"
                 :searchable="false"
-                placeholder="Status Berlangganan"
-                class="w-full text-sm"
-              />
-            </div>
-            <div class="w-[150px] z-20">
-              <Multiselect
-                v-model="filterRole"
-                :options="roleOptions"
-                :searchable="true"
-                placeholder="Filter Role"
                 class="w-full text-sm"
               />
             </div>
           </div>
-          <button 
+          <button
             v-if="selectedItems.length > 0"
             @click="handleBulkDelete"
             class="inline-flex items-center px-4 py-2 bg-rose-600 hover:bg-rose-700 text-sm font-semibold text-white rounded-lg shadow-lg shadow-rose-600/20 transition-all cursor-pointer"

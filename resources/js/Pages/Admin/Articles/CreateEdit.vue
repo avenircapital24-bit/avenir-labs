@@ -40,6 +40,7 @@ const form = useForm({
   title: props.article?.title || '',
   category: props.article?.category || 'Edukasi',
   badge: props.article?.badge || '',
+  sentiment: props.article?.sentiment || '',
   excerpt: props.article?.excerpt || '',
   content: props.article?.content || '',
   is_paid: props.article?.is_paid ? true : false,
@@ -64,7 +65,8 @@ const isFormValid = computed(() => {
 });
 
 const hasRawHtmlTags = (str) => {
-  return typeof str === 'string' && (
+  if (typeof str !== 'string' || !str) return false;
+  return (
     str.includes('<!DOCTYPE') ||
     str.includes('<html') ||
     str.includes('<style') ||
@@ -72,7 +74,11 @@ const hasRawHtmlTags = (str) => {
     str.includes('<section') ||
     str.includes('<svg') ||
     str.includes('<iframe') ||
-    str.includes('class=')
+    str.includes('class=') ||
+    str.includes('av-ss') ||
+    str.includes('ss-facts') ||
+    str.includes('art-page') ||
+    str.includes('av-ai-institutional')
   );
 };
 
@@ -96,6 +102,13 @@ const handleHtmlFileUpload = (e) => {
     const rawHtml = event.target.result;
     form.content = rawHtml;
     isRawHtmlMode.value = true;
+
+    if (!form.title || form.title.trim() === '') {
+      const match = rawHtml.match(/<title[^>]*>(.*?)<\/title>/i) || rawHtml.match(/<h1[^>]*>(.*?)<\/h1>/i);
+      if (match && match[1]) {
+        form.title = match[1].replace(/<[^>]*>/g, '').trim();
+      }
+    }
   };
   reader.readAsText(file);
 };
@@ -126,7 +139,7 @@ const saveAsDraftAndPreview = () => {
   
   const previewWindow = window.open('', '_blank');
   if (previewWindow) {
-    previewWindow.document.write('<div style="font-family:sans-serif;padding:2rem;text-align:center;">Menyimpan draft dan menyiapkan pratinjau...</div>');
+    previewWindow.document.write('<div style="font-family:system-ui;padding:2rem;text-align:center;">Menyimpan draft dan menyiapkan pratinjau...</div>');
   }
 
   submit((page) => {
@@ -186,7 +199,10 @@ const processBase64ImagesInContent = async (htmlContent) => {
 };
 
 const submit = async (onSuccessCb = null, onErrorCb = null) => {
-  let html = (quillInstance.value && !isRawHtmlMode.value) ? quillInstance.value.root.innerHTML : form.content;
+  let html = form.content;
+  if (!isRawHtmlMode.value && quillInstance.value?.root) {
+    html = quillInstance.value.root.innerHTML;
+  }
   if (html && html.includes('data:image/')) {
     html = await processBase64ImagesInContent(html);
   }
@@ -569,6 +585,38 @@ const onEditorReady = (quill) => {
     }
   }
 
+  // Automatic Clipboard Paste Sanitizer: Strip inline dark text colors, white backgrounds & squashed margins
+  if (quill.clipboard && typeof quill.clipboard.addMatcher === 'function') {
+    try {
+      quill.clipboard.addMatcher(Node.ELEMENT_NODE, (node, delta) => {
+        if (node && node.style) {
+          node.style.removeProperty('margin');
+          node.style.removeProperty('margin-top');
+          node.style.removeProperty('margin-bottom');
+          node.style.removeProperty('padding');
+          node.style.removeProperty('line-height');
+        }
+        delta.ops.forEach(op => {
+          if (op.attributes) {
+            if (op.attributes.color) {
+              const col = String(op.attributes.color).toLowerCase();
+              if (col === '#000000' || col === '#000' || col === 'black' || col.includes('0, 0, 0') || col.includes('33, 37, 41') || col.includes('rgb(0,') || col.includes('rgb(17,') || col.includes('rgb(21,')) {
+                delete op.attributes.color;
+              }
+            }
+            if (op.attributes.background) {
+              const bg = String(op.attributes.background).toLowerCase();
+              if (bg === '#ffffff' || bg === '#fff' || bg === 'white' || bg.includes('255, 255, 255')) {
+                delete op.attributes.background;
+              }
+            }
+          }
+        });
+        return delta;
+      });
+    } catch (e) {}
+  }
+
   quill.on('selection-change', (range) => {
     if (range && typeof range.index === 'number') {
       if (pendingInsertIndex.value === null) {
@@ -764,17 +812,19 @@ const handleEditorPaste = async (e) => {
 
   const htmlData = clipboardData.getData('text/html');
 
-  // Handle pasted article content with external images (Detik, CNBC, Kompas, etc.)
-  if (htmlData && htmlData.includes('<img')) {
+  // Handle pasted article content from web pages (Detik, CNBC, Kompas, etc.)
+  if (htmlData && (htmlData.includes('<img') || htmlData.includes('<p') || htmlData.includes('<h'))) {
     try {
       const parser = new DOMParser();
       const doc = parser.parseFromString(htmlData, 'text/html');
+      
+      // Clean up & fix external images
       const imgs = doc.querySelectorAll('img');
-
       imgs.forEach(img => {
         let realSrc = img.getAttribute('data-src') || 
                       img.getAttribute('data-original') || 
                       img.getAttribute('data-lazy-src') || 
+                      img.getAttribute('data-actualsrc') ||
                       img.getAttribute('src');
 
         if (realSrc) {
@@ -802,15 +852,80 @@ const handleEditorPaste = async (e) => {
         }
       });
 
+      // Strip inline squashed spacing & font colors from Word/Docs/Websites
+      const allStyledElements = doc.querySelectorAll('*');
+      allStyledElements.forEach(el => {
+        if (el.style) {
+          el.style.removeProperty('margin');
+          el.style.removeProperty('margin-top');
+          el.style.removeProperty('margin-bottom');
+          el.style.removeProperty('padding');
+          el.style.removeProperty('line-height');
+          
+          const col = String(el.style.color || '').toLowerCase();
+          if (col.includes('rgb(0,') || col.includes('rgb(17,') || col.includes('rgb(33,') || col === 'black' || col === '#000' || col === '#000000') {
+            el.style.removeProperty('color');
+          }
+          const bg = String(el.style.backgroundColor || '').toLowerCase();
+          if (bg.includes('255, 255, 255') || bg === 'white' || bg === '#fff' || bg === '#ffffff') {
+            el.style.removeProperty('background-color');
+            el.style.removeProperty('background');
+          }
+        }
+        if (el.tagName === 'DIV' && !el.classList.contains('custom-table-wrapper') && !el.classList.contains('chart-embed-wrapper')) {
+          const p = doc.createElement('p');
+          p.innerHTML = el.innerHTML;
+          el.parentNode?.replaceChild(p, el);
+        }
+      });
+
+      // Convert double <br> into separate paragraphs
+      const pElements = doc.querySelectorAll('p');
+      pElements.forEach(p => {
+        if (p.innerHTML.includes('<br><br>') || p.innerHTML.includes('<br/><br/>')) {
+          const parts = p.innerHTML.split(/(?:<br\s*\/?>\s*){2,}/gi);
+          if (parts.length > 1) {
+            const frag = doc.createDocumentFragment();
+            parts.forEach(part => {
+              if (part.trim()) {
+                const newP = doc.createElement('p');
+                newP.innerHTML = part.trim();
+                frag.appendChild(newP);
+              }
+            });
+            p.parentNode?.replaceChild(frag, p);
+          }
+        }
+      });
+
       const cleanedHtml = doc.body.innerHTML;
       if (cleanedHtml && cleanedHtml.trim()) {
         e.preventDefault();
+        e.stopPropagation();
         lockInsertIndex();
         insertHtmlSnippet(cleanedHtml);
         return;
       }
     } catch (pasteErr) {
       console.warn('HTML Paste cleaning error:', pasteErr);
+    }
+  }
+
+  // Handle plain text paste with multiple line breaks (e.g. from Word/Notepad/PDF)
+  const plainText = clipboardData.getData('text/plain');
+  if (!htmlData && plainText && plainText.includes('\n')) {
+    const paragraphs = plainText.split(/\r?\n\r?\n+/);
+    if (paragraphs.length > 1) {
+      e.preventDefault();
+      e.stopPropagation();
+      const formattedHtml = paragraphs
+        .map(p => p.trim())
+        .filter(p => p.length > 0)
+        .map(p => `<p>${p.replace(/\r?\n/g, '<br>')}</p>`)
+        .join('');
+      lockInsertIndex();
+      insertHtmlSnippet(formattedHtml);
+      return;
     }
   }
 
@@ -821,6 +936,7 @@ const handleEditorPaste = async (e) => {
       const item = items[i];
       if (item.type.indexOf('image') !== -1) {
         e.preventDefault();
+        e.stopPropagation();
         const file = item.getAsFile();
         if (file) {
           lockInsertIndex();
@@ -934,6 +1050,22 @@ const openPreviewModal = () => {
     form.content = quillInstance.value.root.innerHTML;
   }
   showPreviewModal.value = true;
+};
+
+const formatParagraphSpacing = () => {
+  if (!quillInstance.value || !quillInstance.value.root) return;
+  const root = quillInstance.value.root;
+  const paras = root.querySelectorAll('p, div:not(.custom-table-wrapper)');
+  paras.forEach(p => {
+    if (p.style) {
+      p.style.removeProperty('margin');
+      p.style.removeProperty('margin-top');
+      p.style.removeProperty('margin-bottom');
+      p.style.removeProperty('padding');
+      p.style.removeProperty('line-height');
+    }
+  });
+  form.content = root.innerHTML;
 };
 
 
@@ -1830,6 +1962,16 @@ const insertDivider = () => {
               />
             </div>
 
+            <div class="space-y-1">
+              <label for="sentiment" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Sentimen</label>
+              <select id="sentiment" v-model="form.sentiment" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all">
+                <option value="">Tidak ditampilkan</option>
+                <option value="positive">Positif</option>
+                <option value="neutral">Netral</option>
+                <option value="negative">Negatif</option>
+              </select>
+            </div>
+
             <!-- Status -->
             <div class="space-y-1">
               <label for="status" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Status Artikel</label>
@@ -2009,6 +2151,17 @@ const insertDivider = () => {
               >
                 <BarChart3 class="w-3.5 h-3.5 text-emerald-400" />
                 + Buat Grafik Riset
+              </button>
+
+              <!-- Rapikan Paragraf Button -->
+              <button 
+                type="button" 
+                @click="formatParagraphSpacing" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Rapikan spasi dan jarak antar paragraf yang rapat setelah copy-paste"
+              >
+                <AlignLeft class="w-3.5 h-3.5 text-emerald-400" />
+                Rapikan Paragraf
               </button>
 
               <!-- Insert Valuation Table -->
@@ -2217,7 +2370,7 @@ const insertDivider = () => {
               v-if="!isRawHtmlMode" 
               @paste="handleQuillPaste" 
               :class="[
-                'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner',
+                'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper article-editor-preview shadow-inner',
                 isFullscreenEditor ? 'flex-1 flex flex-col min-h-[calc(100vh-200px)]' : ''
               ]"
             >
@@ -2765,8 +2918,10 @@ const insertDivider = () => {
   padding: 20px !important;
 }
 
-.quill-wrapper .ql-editor p {
-  margin-bottom: 1rem;
+.quill-wrapper .ql-editor p,
+.quill-wrapper .ql-editor div:not(.custom-table-wrapper):not(.chart-embed-wrapper) {
+  margin-bottom: 1.25rem !important;
+  line-height: 1.75 !important;
 }
 
 .quill-wrapper .ql-editor h1,

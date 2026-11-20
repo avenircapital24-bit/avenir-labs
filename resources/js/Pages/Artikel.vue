@@ -1,12 +1,8 @@
 <script setup>
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import AppLayout from '@/Layouts/AppLayout.vue';
+import { Head, Link } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import LazyImage from '@/Components/LazyImage.vue';
-import Navbar from '@/Components/V2/Navbar.vue';
-import NewMarketStrip from '@/Components/NewMarketStrip.vue';
-import Footer from '@/Components/V2/Footer.vue';
-
-
 
 const props = defineProps({
     articles: Array,
@@ -14,14 +10,6 @@ const props = defineProps({
     trendingArticles: Array,
     populerTopics: Array,
 });
-
-const page = usePage();
-const user = computed(() => page.props.auth?.user);
-const menuOpen = ref(false);
-const openAuth = (tab = 'login') => {
-    menuOpen.value = false;
-    router.visit(tab === 'register' ? '/register' : '/login');
-};
 
 const categories = computed(() => {
     let result = ['Semua'];
@@ -41,23 +29,23 @@ const displayCount = ref(5);
 
 const filteredArticles = computed(() => {
     let result = props.articles || [];
-
+    
     if (selectedCategory.value !== 'Semua') {
         result = result.filter(a => a.badge && a.badge.toLowerCase() === selectedCategory.value.toLowerCase());
     }
-
+    
     if (searchQuery.value) {
         const q = searchQuery.value.toLowerCase();
         result = result.filter(a => (a.title && a.title.toLowerCase().includes(q)) || (a.excerpt && a.excerpt.toLowerCase().includes(q)));
     }
-
+    
     // Sort logic
     if (sortOrder.value === 'Terbaru') {
         result = result.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     } else {
         result = result.sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
     }
-
+    
     return result;
 });
 
@@ -84,53 +72,47 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
     <meta name="description" content="Kumpulan artikel, edukasi investasi, dan analisis mendalam dari tim riset Avenir untuk membantu Anda memahami dinamika pasar modal Indonesia." />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://researchavenir.com/artikel" />
-
+    
     <meta property="og:title" content="Artikel & Insight | Avenir Research" />
     <meta property="og:description" content="Kumpulan artikel, edukasi investasi, dan analisis mendalam pasar modal." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://researchavenir.com/artikel" />
     <meta property="og:image" content="https://researchavenir.com/favicon.png" />
-
+    
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Artikel & Insight | Avenir Research" />
     <meta name="twitter:description" content="Kumpulan artikel, edukasi investasi, dan analisis mendalam pasar modal." />
   </Head>
 
-  <div class="artikel-page">
-    <Navbar :user="user" active="articles" @auth-request="openAuth" />
-    <NewMarketStrip />
-
-    <main class="artikel-dashboard">
+  <AppLayout>
+    <div class="artikel-dashboard">
       <!-- Glow Backdrops -->
       <div class="radial-glow glow-top-left"></div>
       <div class="radial-glow glow-bottom-right"></div>
 
       <div class="dashboard-container">
-        <header class="article-hero">
-          <p class="eyebrow">JURNAL AVENIR</p>
-          <div>
-            <h1>Gagasan untuk membaca pasar lebih jernih.</h1>
-            <p>Analisis, edukasi investasi, dan perspektif yang memberi konteks di balik pergerakan pasar.</p>
+        
+        <!-- Header area spans full width of container, before layout split -->
+        <div class="header-section">
+          <h1 class="hero-title">Artikel</h1>
+          <p class="hero-desc">Analisis mendalam, edukasi investasi, dan perspektif pasar.</p>
+          
+          <div class="categories-row">
+            <button 
+              v-for="cat in categories" 
+              :key="cat"
+              :class="['category-pill', selectedCategory === cat ? 'active' : '']"
+              @click="selectedCategory = cat"
+            >
+              {{ cat }}
+            </button>
           </div>
-        </header>
-
-
-        <nav class="categories-row" aria-label="Filter kategori artikel">
-          <button
-            v-for="cat in categories"
-            :key="cat"
-            :class="['category-pill', selectedCategory === cat ? 'active' : '']"
-            :aria-pressed="selectedCategory === cat"
-            @click="selectedCategory = cat"
-          >
-            {{ cat }}
-          </button>
-        </nav>
+        </div>
 
         <div class="main-layout">
           <!-- ==================== LEFT COLUMN ==================== -->
           <div class="main-column">
-
+            
             <!-- Featured Article -->
             <div v-if="featuredArticle" class="featured-article">
               <Link :href="'/artikel/' + featuredArticle.slug" class="featured-inner">
@@ -144,9 +126,9 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                     Artikel Unggulan
                   </div>
-                  <h2 class="featured-title">{{ featuredArticle.title }}</h2>
+                  <h2 class="featured-title">{{ $formatEditorialTitle(featuredArticle.title) }}</h2>
                   <p class="featured-excerpt">{{ featuredArticle.excerpt }}</p>
-
+                  
                   <div class="author-meta">
                     <div class="author-avatar rounded-full overflow-hidden flex items-center justify-center bg-slate-800">
                       <img v-if="featuredArticle.author?.profile_photo_url" :src="featuredArticle.author.profile_photo_url" loading="lazy" alt="Author" class="w-full h-full object-cover" />
@@ -157,7 +139,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                       <div class="author-role">Tim Riset Avenir</div>
                     </div>
                   </div>
-
+                  
                   <div class="article-meta-bottom">
                     <span>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -199,8 +181,8 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
             </div>
 
             <div class="recent-grid">
-              <Link
-                v-for="article in recentArticles"
+              <Link 
+                v-for="article in recentArticles" 
                 :key="article.id"
                 :href="'/artikel/' + article.slug"
                 class="recent-card"
@@ -211,9 +193,9 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                   <div class="badge-cat" v-if="article.badge">{{ article.badge.toUpperCase() }}</div>
                 </div>
                 <div class="recent-content">
-                  <h3 class="recent-title">{{ article.title }}</h3>
+                  <h3 class="recent-title">{{ $formatEditorialTitle(article.title) }}</h3>
                   <p class="recent-excerpt">{{ article.excerpt }}</p>
-
+                  
                   <div class="author-meta-small">
                     <div class="w-[28px] h-[28px] rounded-full overflow-hidden flex items-center justify-center bg-slate-800 shrink-0">
                       <img v-if="article.author?.profile_photo_url" :src="article.author.profile_photo_url" loading="lazy" alt="Author" class="w-full h-full object-cover" />
@@ -224,7 +206,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                       <div class="author-role">Analis Avenir</div>
                     </div>
                   </div>
-
+                  
                   <div class="article-meta-bottom small mt-auto">
                     <span>
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -272,8 +254,8 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                 </div>
               </div>
               <div class="editor-picks-grid">
-                <Link
-                  v-for="article in editorPicks"
+                <Link 
+                  v-for="article in editorPicks" 
                   :key="'editor-' + article.id"
                   :href="'/artikel/' + article.slug"
                   class="editor-pick-card"
@@ -284,7 +266,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                   </div>
                   <div class="editor-pick-content">
                     <div class="badge-cat-text" v-if="article.badge">{{ article.badge.toUpperCase() }}</div>
-                    <h3 class="editor-pick-title">{{ article.title }}</h3>
+                    <h3 class="editor-pick-title">{{ $formatEditorialTitle(article.title) }}</h3>
                     <div class="editor-pick-meta">{{ getReadTime(article) }} min read</div>
                   </div>
                 </Link>
@@ -295,7 +277,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
 
           <!-- ==================== RIGHT COLUMN (SIDEBAR) ==================== -->
           <div class="sidebar-column">
-
+            
             <!-- Search -->
             <div class="search-input-wrapper">
               <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -309,8 +291,8 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                 Trending Artikel
               </h3>
               <div class="trending-list">
-                <Link
-                  v-for="(article, index) in trendingArticles"
+                <Link 
+                  v-for="(article, index) in trendingArticles" 
                   :key="'trend-' + article.id"
                   :href="'/artikel/' + article.slug"
                   class="trending-item"
@@ -321,7 +303,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                      <div v-else class="placeholder-img"></div>
                   </div>
                   <div class="trending-content">
-                    <h4>{{ article.title }}</h4>
+                    <h4>{{ $formatEditorialTitle(article.title) }}</h4>
                     <div class="trending-meta">{{ getReadTime(article) }} min read &middot; {{ article.published_at || 'Baru Saja' }}</div>
                   </div>
                 </Link>
@@ -342,13 +324,13 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
             </div>
 
             <!-- Newsletter -->
-            <div class="sidebar-box newsletter-box">
+            <div class="sidebar-box">
               <h3 class="text-[15px] font-bold text-white flex items-center gap-2 mb-3">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                 Newsletter Avenir
               </h3>
               <p class="text-[13px] text-slate-400 leading-relaxed mb-5">Dapatkan analisis pasar, artikel eksklusif, dan insight terbaru langsung ke inbox Anda.</p>
-
+              
               <form @submit.prevent="subscribeNewsletter" class="flex gap-2 mb-4">
                 <input type="email" v-model="newsletterEmail" placeholder="Masukkan email Anda" required class="flex-1 bg-transparent border border-white/10 text-white px-3 py-2 rounded-lg text-[13px] focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 h-[40px] w-full placeholder:text-slate-500" />
                 <button type="submit" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 rounded-lg text-[13px] font-semibold transition-colors h-[40px] flex items-center justify-center whitespace-nowrap">Berlangganan</button>
@@ -359,16 +341,15 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
           </div>
         </div>
       </div>
-    </main>
-    <Footer />
-  </div>
+    </div>
+  </AppLayout>
 </template>
 
 <style scoped>
 .artikel-dashboard {
   background-color: #090b0a;
   color: #cbd5e1;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
@@ -404,6 +385,21 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
   margin: 0 auto;
   position: relative;
   z-index: 10;
+}
+
+.header-section {
+  margin-bottom: 32px;
+}
+.hero-title {
+  font-size: 36px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 8px;
+}
+.hero-desc {
+  font-size: 14px;
+  color: #94a3b8;
+  margin-bottom: 24px;
 }
 
 .categories-row {
@@ -920,110 +916,6 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
 .topic-count {
   color: #64748b;
   font-size: 11px;
-}
-
-/* Editorial surface and shared public navigation. */
-:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; }
-:global(html[data-theme='light']) { background: #fff !important; }
-:global(html[data-theme='dark']) { background: #111613 !important; color-scheme: dark; }
-:global(body) { margin: 0; }
-:global(html[data-theme='light'] body) { background: #fff !important; }
-:global(html[data-theme='dark'] body) { background: #111613 !important; }
-.artikel-page { --ink: #111713; --paper: #fff; --muted: #667069; --emerald: #008f5a; min-height: 100dvh; overflow-x: clip; background: var(--paper); color: var(--ink); font-family: 'Roboto', Arial, sans-serif; font-size: 16px; line-height: 1.6; }
-.artikel-page *, .artikel-page *::before, .artikel-page *::after { box-sizing: border-box; border-radius: 0 !important; }
-.artikel-page a { color: inherit; }.artikel-page button, .artikel-page input, .artikel-page select { font: inherit; }
-.artikel-page a:focus-visible, .artikel-page button:focus-visible, .artikel-page input:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
-.shell { width: min(100% - 48px, 1440px); margin-inline: auto; }
-.site-header { position: relative; z-index: 20; background: var(--paper); border-bottom: 1px solid var(--ink); }
-.masthead { min-height: 72px; display: grid; grid-template-columns: 240px minmax(0, 1fr) auto; align-items: center; gap: 32px; }
-.wordmark { display: inline-flex; align-items: baseline; gap: 9px; width: fit-content; text-decoration: none; letter-spacing: -.05em; }.wordmark span { font-size: 27px; font-weight: 900; line-height: 1; }.wordmark small { color: var(--emerald); font-size: 9px; font-weight: 800; letter-spacing: .14em; }
-.corporate-nav, .header-actions, .section-nav, .primary-links, .tool-links { display: flex; align-items: center; }.corporate-nav { gap: clamp(18px, 2vw, 34px); }.corporate-nav a, .login-link { border: 0; background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }.corporate-nav a:hover, .login-link:hover, .section-nav a:hover, .site-footer a:hover { color: var(--emerald); text-decoration: underline; text-underline-offset: 4px; }.header-actions { gap: 18px; }
-.subscribe-button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0 18px; background: var(--emerald); color: var(--paper) !important; font-size: 12px; font-weight: 900; letter-spacing: .08em; text-decoration: none; }.subscribe-button:hover { background: var(--ink); }.menu-toggle { display: none; border: 0; background: transparent; font-size: 12px; font-weight: 900; letter-spacing: .08em; cursor: pointer; }
-.section-nav-wrap { border-top: 1px solid var(--ink); }.section-nav { min-height: 46px; justify-content: space-between; }.primary-links, .tool-links { gap: 28px; }.section-nav a { color: var(--ink); font-size: 14px; font-weight: 800; text-decoration: none; }.section-nav a[aria-current='page'] { color: var(--emerald); text-decoration: underline; text-underline-offset: 5px; }.tool-links > span { color: var(--emerald); font-size: 10px; font-weight: 900; letter-spacing: .12em; }.mobile-menu { display: none; }
-.artikel-dashboard { min-height: auto; padding: 0 24px clamp(72px, 8vw, 112px); background: var(--paper); color: var(--ink); }
-.radial-glow { display: none; }.dashboard-container { max-width: 1440px; }
-.article-hero { display: grid; grid-template-columns: .46fr 1.54fr; gap: clamp(40px, 8vw, 140px); padding: clamp(72px, 9vw, 128px) clamp(24px, 5vw, 72px); border-inline: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
-.eyebrow { margin: 0; color: var(--emerald); font-size: 11px; font-weight: 900; letter-spacing: .13em; }
-.article-hero h1 { max-width: 13ch; margin: 0; color: var(--ink); font-size: clamp(48px, 6.6vw, 96px); font-weight: 900; letter-spacing: -.06em; line-height: .92; text-wrap: balance; }
-.article-hero div > p { max-width: 56ch; margin: 28px 0 0; color: var(--ink); font-size: clamp(17px, 1.4vw, 20px); line-height: 1.65; }
-.categories-row { gap: 8px 20px; margin-bottom: clamp(58px, 8vw, 100px); padding: 22px 0; border-bottom: 4px solid var(--ink); }.category-pill { padding: 0 0 3px; border: 0; border-bottom: 1px solid transparent; background: transparent; color: var(--muted); font-size: 13px; }.category-pill:hover, .category-pill.active { border-color: var(--emerald); background: transparent; color: var(--emerald); }
-.main-layout { grid-template-columns: minmax(0, 1fr) 330px; gap: clamp(44px, 6vw, 84px); }.main-column { gap: 72px; }.placeholder-img { background: #eef2ef; }
-.featured-inner { display: grid; grid-template-columns: 1.15fr .85fr; border: 1px solid var(--ink); background: var(--paper); }.featured-inner:hover { transform: none; border-color: var(--ink); }.featured-image { min-height: 420px; }.badge-cat { background: var(--emerald); color: var(--paper); border: 0; }.featured-content { padding: clamp(30px, 4vw, 54px); }.featured-title { color: var(--ink); font-size: clamp(30px, 3.2vw, 46px); letter-spacing: -.04em; line-height: 1.03; text-wrap: balance; }.featured-excerpt { max-width: 55ch; color: var(--muted); font-size: 16px; line-height: 1.65; }.author-name { color: var(--ink); }.author-role, .article-meta-bottom { color: var(--muted); }
-.section-header { padding-bottom: 15px; border-bottom: 4px solid var(--ink); }.section-header h2 { color: var(--ink); font-size: clamp(30px, 3vw, 44px); letter-spacing: -.04em; }.sort-group label { color: var(--muted); }.sort-group select { color: var(--ink); }
-.recent-grid { gap: 0; border-top: 1px solid var(--ink); border-left: 1px solid var(--ink); }.recent-card { border: 0; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: var(--paper); }.recent-card:hover { transform: none; background: #f7faf8; }.recent-title { color: var(--ink); font-size: 21px; letter-spacing: -.025em; line-height: 1.18; }.recent-excerpt { color: var(--muted); font-size: 15px; line-height: 1.6; }.load-more-btn { width: 100%; justify-content: center; border-color: var(--ink); background: var(--paper); color: var(--ink); }
-.editor-picks-wrapper { padding: 30px 0 0; border: 0; border-top: 4px solid var(--ink); background: var(--paper); }.crown-icon { display: none; }.editor-picks-header h2 { color: var(--ink); font-size: 28px; }.editor-picks-header p { color: var(--muted); font-size: 15px; }.editor-picks-grid { gap: 0; }.editor-pick-card { padding: 16px; border-color: var(--ink); background: var(--paper); }.editor-pick-title, .trending-content h4 { color: var(--ink); }.sidebar-box { padding: 22px 0; border: 0; border-top: 4px solid var(--ink); background: var(--paper); }.sidebar-title, .sidebar-box h3 { color: var(--ink) !important; }.search-input { border-color: var(--ink); background: var(--paper); color: var(--ink); }.trending-item { padding-bottom: 14px; border-bottom: 1px solid rgba(17,23,19,.2); }.topic-pill { border-color: var(--ink); background: var(--paper); color: var(--ink); }.sidebar-box input[type='email'] { border-color: var(--ink) !important; color: var(--ink) !important; }.sidebar-box p { color: var(--muted) !important; }
-.site-footer { padding: 34px 0; border-top: 1px solid var(--ink); }.footer-grid { display: grid; grid-template-columns: 1fr auto auto; align-items: end; gap: 48px; }.footer-wordmark { font-size: 20px; font-weight: 900; letter-spacing: -.03em; }.site-footer p { margin: 6px 0 0; font-size: 12px; }.site-footer nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 24px; }.site-footer nav a { font-size: 12px; font-weight: 700; text-decoration: none; }.copyright { white-space: nowrap; }
-@media (max-width: 1100px) { .masthead { grid-template-columns: 210px minmax(0,1fr) auto; gap: 18px; }.corporate-nav { gap: 16px; }.main-layout { grid-template-columns: 1fr; }.footer-grid { grid-template-columns: 1fr auto; }.copyright { grid-column: 1 / -1; } }
-@media (max-width: 820px) { .shell { width: min(100% - 32px, 1440px); }.masthead { min-height: 64px; grid-template-columns: 1fr auto; }.corporate-nav, .login-link, .section-nav-wrap { display: none; }.menu-toggle { display: inline-block; }.mobile-menu { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--ink); }.mobile-menu a, .mobile-menu button { min-height: 50px; display: flex; align-items: center; padding: 0 16px; border: 0; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 800; text-decoration: none; }.featured-inner { grid-template-columns: 1fr; }.footer-grid { grid-template-columns: 1fr; align-items: start; gap: 26px; }.site-footer nav { justify-content: start; }.copyright { grid-column: auto; } }
-@media (max-width: 680px) { .article-hero { width: 100%; grid-template-columns: 1fr; gap: 30px; padding: 58px 16px 66px; border-inline: 0; }.article-hero h1 { font-size: clamp(42px, 13vw, 60px); }.categories-row { margin-bottom: 58px; overflow-x: auto; flex-wrap: nowrap; }.category-pill { flex: none; } }
-@media (max-width: 560px) { .shell { width: min(100% - 24px, 1440px); }.wordmark span { font-size: 23px; }.subscribe-button { min-height: 36px; padding-inline: 12px; font-size: 10px; }.artikel-dashboard { padding-inline: 12px; }.featured-image { min-height: 260px; }.recent-grid { grid-template-columns: 1fr; }.editor-picks-grid { grid-template-columns: 1fr; } }
-
-:global(html[data-theme='dark'] .artikel-page) {
-  --ink: #e8eee9;
-  --paper: #111613;
-  --muted: #a6b2aa;
-  --emerald: #25a873;
-  color-scheme: dark;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-:global(html[data-theme='dark'] .artikel-dashboard),
-:global(html[data-theme='dark'] .featured-inner),
-:global(html[data-theme='dark'] .recent-card),
-:global(html[data-theme='dark'] .editor-picks-wrapper),
-:global(html[data-theme='dark'] .editor-pick-card),
-:global(html[data-theme='dark'] .sidebar-box) {
-  background: var(--paper);
-}
-:global(html[data-theme='dark'] .placeholder-img),
-:global(html[data-theme='dark'] .featured-image) {
-  background: #1b2520;
-}
-:global(html[data-theme='dark'] .recent-card:hover) {
-  background: #18211d;
-}
-:global(html[data-theme='dark'] .trending-item) {
-  border-bottom-color: rgba(232, 238, 233, .2);
-}
-:global(html[data-theme='dark'] .search-input),
-:global(html[data-theme='dark'] .sidebar-box input[type='email']) {
-  background: #18211d;
-  color: var(--ink) !important;
-}
-:global(html[data-theme='dark'] .artikel-page .sidebar-box .text-white) {
-  color: var(--ink) !important;
-}
-:global(html[data-theme='dark'] .artikel-page .sidebar-box .text-slate-400) {
-  color: var(--muted) !important;
-}
-:global(html[data-theme='dark'] .artikel-page .sidebar-box .text-slate-500) {
-  color: #8f9d94 !important;
-}
-:global(html[data-theme='dark'] .search-input::placeholder),
-:global(html[data-theme='dark'] .sidebar-box input[type='email']::placeholder) {
-  color: #8f9d94;
-}
-:global(html[data-theme='dark'] .topic-pill) {
-  background: #18211d;
-}
-:global(html[data-theme='dark'] .artikel-page .newsletter-box),
-:global(html[data-theme='dark'] .artikel-page .newsletter-box input) {
-  background: #18211d !important;
-  color: var(--ink) !important;
-  border-color: rgba(232, 238, 233, .28) !important;
-}
-:global(html[data-theme='dark'] .artikel-page .newsletter-box input::placeholder) {
-  color: #8f9d94 !important;
-}
-:global(html[data-theme='dark'] .artikel-page .newsletter-box button) {
-  background: var(--emerald) !important;
-  color: #0f1712 !important;
-}
-:global(html[data-theme='dark'] .artikel-page .featured-title),
-:global(html[data-theme='dark'] .artikel-page .recent-title),
-:global(html[data-theme='dark'] .artikel-page .editor-pick-title),
-:global(html[data-theme='dark'] .artikel-page .trending-content h4) {
-  color: var(--ink);
 }
 
 </style>

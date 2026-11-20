@@ -230,11 +230,48 @@ const submit = () => {
 .partners-dark-wrapper {
   background-color: #090b0a;
   color: #cbd5e1;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
   padding-top: 40px;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper {
+  background: var(--brand-paper) !important;
+  color: var(--brand-ink) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .register-form-box {
+  background: var(--brand-surface) !important;
+  border-color: var(--brand-border) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .register-hero h1,
+:global(html[data-theme='light']) .partners-dark-wrapper .form-group label {
+  color: var(--brand-ink) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .register-hero p,
+:global(html[data-theme='light']) .partners-dark-wrapper .form-group .hint,
+:global(html[data-theme='light']) .partners-dark-wrapper .back-link {
+  color: var(--brand-muted) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .form-input,
+:global(html[data-theme='light']) .partners-dark-wrapper select,
+:global(html[data-theme='light']) .partners-dark-wrapper textarea {
+  background: var(--brand-paper) !important;
+  border-color: var(--brand-border) !important;
+  color: var(--brand-ink) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .form-input::placeholder {
+  color: var(--brand-muted) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .divider-line {
+  background: var(--brand-border) !important;
 }
 
 /* Glowing Background Vectors */
@@ -295,7 +332,7 @@ const submit = () => {
   margin-bottom: 20px;
 }
 .register-hero h1 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: clamp(28px, 4vw, 36px);
   font-weight: 700;
   line-height: 1.15;
@@ -316,7 +353,7 @@ const submit = () => {
 }
 
 .form-header {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -363,7 +400,7 @@ const submit = () => {
   padding: 14px 16px;
   font-size: 14px;
   color: #f8fafc;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   transition: all 0.2s;
 }
 .form-input::placeholder {

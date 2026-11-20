@@ -1,6 +1,6 @@
 # Aturan Pengembangan - Project: avenir
 
-Untuk mencegah halusinasi dan menjaga standar kualitas kode pada platform Research Equity (Katalog Riset Saham) ini, SEMUA aturan pengembangan, spesifikasi, dan arsitektur telah dipecah ke dalam folder `docs/` di root proyek ini. 
+Untuk mencegah halusinasi dan menjaga standar kualitas kode pada platform Research Equity (Katalog Riset Saham) ini, SEMUA aturan pengembangan, spesifikasi, dan arsitektur telah dipecah ke dalam folder `docs/` di root proyek ini.
 
 Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research Analyst**, DIWAJIBKAN untuk membaca file-file berikut sesuai dengan konteks tugas yang sedang Anda kerjakan:
 
@@ -10,16 +10,17 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 - **`docs/04-Database-Architecture.md`**: Baca ini SEBELUM membuat query atau asumsi tabel database. Anda dilarang berasumsi struktur database tanpa memeriksa skema aslinya.
 - **`docs/05-Admin-Panel-Specification.md`**: Baca ini jika Anda mengubah logika Admin Panel, khususnya yang berhubungan dengan QuillEditor dan integrasi HTML lama.
 - **`docs/06-REST-API-Specification.md`**: Baca ini untuk aturan seputar endpoint API internal (Inertia) vs eksternal (Sanctum).
-- **`docs/07-Engineering-Guidelines.md`**: Baca ini untuk pedoman *Clean Code*, aturan penamaan, dan tata bahasa AI (singkat, padat, profesional).
+- **`docs/07-Engineering-Guidelines.md`**: Baca ini untuk pedoman _Clean Code_, aturan penamaan, dan tata bahasa AI (singkat, padat, profesional).
 - **`docs/08-Laravel-Project-Blueprint.md`**: Baca ini untuk konvensi framework Laravel dan aturan styling menggunakan Tailwind CSS v4.
 - **`docs/09-Automation-Scripts.md`**: Baca ini jika Anda butuh melakukan otomasi (misal mem-parsing HTML, ekstraksi data, atau perbaikan CSS massal) untuk melihat daftar skrip Python/utilitas yang sudah pernah kita buat di `prd-testing/scripts/` agar tidak membuat ulang dari nol.
 - **`docs/10-EOD-Data-Upload-Specification.md`**: Baca ini untuk spesifikasi upload dan pemrosesan data EOD Stock Summary (Excel), pembuatan grafik historis emiten, perhitungan regime score, integrasi master sektor, serta penggunaannya untuk halaman berita.
-- **`docs/13-Cloudflare-Storage-Specification.md`**: Baca ini untuk panduan penggunaan Cloudflare R2 sebagai *storage system*, konfigurasi environment, serta cara migrasi/sinkronisasi file antar-environment (Demo & Live) melalui GitHub Actions.
-- **`docs/14-Development-Workflow-Rules.md`**: Baca ini untuk panduan letak file *scratch*, SOP pengujian skrip (PHP/Python/Node), serta larangan keras meletakkan file eksperimental dan output sementara di *root directory*.
+- **`docs/13-Cloudflare-Storage-Specification.md`**: Baca ini untuk panduan penggunaan Cloudflare R2 sebagai _storage system_, konfigurasi environment, serta cara migrasi/sinkronisasi file antar-environment (Demo & Live) melalui GitHub Actions.
+- **`docs/14-Development-Workflow-Rules.md`**: Baca ini untuk panduan letak file _scratch_, SOP pengujian skrip (PHP/Python/Node), serta larangan keras meletakkan file eksperimental dan output sementara di _root directory_.
 - **`docs/15-Authentication-System-Guide.md`**: Baca ini untuk panduan terkait logika sistem otentikasi di proyek ini.
 - **`docs/16-Ownership-Intelligence-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan fitur **Ownership Intelligence** (upload data KSEI, pipeline Python, halaman `/desk-brief/ownership-intelligence`, atau panel admin `/admin/desk-brief/ownership`). Dokumen ini berisi arsitektur data, referensi file backend/frontend/route, dan aturan pengembangan khusus fitur ini.
+- **`docs/17-Email-Blast-Specification.md`**: Baca ini untuk panduan optimalisasi _deliverability_ email blast agar masuk ke _Primary Inbox_ (bukan _Promotions_), penanganan limitasi SMTP Brevo (300/hari), dan sistem _drip-feeding_ via Laravel Jobs.
 - **`docs/17-Database-and-Storage-Migration-Guide.md`**: Baca ini WAJIB jika Anda melakukan migrasi atau sinkronisasi data **Database** maupun **Storage (Cloudflare R2)** antara environment Demo (`https://demo.researchavenir.com/`) dan Live (`https://researchavenir.com/`).
-- **`docs/18-Katalog-Riset-Dual-Format-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Katalog Riset** (Admin & Frontend). Dokumen ini berisi aturan *Dual-Format* (`pdf` vs `html` interaktif), batasan role (`admin` & `tim_internal` vs `contributor`), spesifikasi skema database `research`, serta jaminan *zero breaking changes* pada proses CRUD katalog existing.
+- **`docs/18-Katalog-Riset-Dual-Format-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Katalog Riset** (Admin & Frontend). Dokumen ini berisi aturan _Dual-Format_ (`pdf` vs `html` interaktif), batasan role (`admin` & `tim_internal` vs `contributor`), spesifikasi skema database `research`, serta jaminan _zero breaking changes_ pada proses CRUD katalog existing.
 - **`docs/19-Panel-5-Signal-Confluence-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Desk Brief Intelligence — Panel 5 (Signal Confluence)**. Berisi arsitektur data, formula matematis, filter outlier PRD 5.4, baseline rasio industri, serta instruksi pipeline backend & frontend.
 - **`docs/PRD/rules-panel-5-6-7-sync.md`**: Baca ini WAJIB jika mengerjakan atau merubah fitur **Desk Brief Intelligence (Panel 5, 6 & 7 RRG)**. Berisi standarisasi parameter RRG, optimasi Fast-Path JSON, aturan import data EOD, dan sinkronisasi tanggal.
 - **`docs/PRD/ownership/rules-ownership-intelligence.md`**: Baca ini WAJIB jika mengerjakan atau merubah fitur **Ownership Intelligence & Jaringan Kepemilikan (`NetworkPane.vue`)**. Berisi spesifikasi UI/UX acuan `Avenir-OwnershipIntelligence-35-deskbrief-ui.html`, data mapping `Ownership_Mapping-3.xlsx`, integrasi icon master sektor `/admin/master-stock`, serta baseline database `db_avenir_live_backup_2026-07-30.sql`.
@@ -28,94 +29,535 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 - **`docs/PRD/watchlist/PRD-Avenir-Watchlist.pdf` & `docs/PRD/watchlist/Avenir-Watchlist-4.html`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Watchlist** (`/watchlist`). Dokumen ini berisi arsitektur 29 screener otomatis, struktur data 4 menu platform, spesifikasi UI/UX, dan evaluasi rekam jejak.
 - **`docs/PRD/310826/PRD-Avenir-Makro.pdf`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Desk Brief (Seksi 4b Siklus Makro, Seksi 4c Fear & Greed Speedometer Gauge, dan Panel 7 RRG Sector Rotation)** (Versi 31 Agustus 2026).
 - **`docs/PRD/310826/PRD-Avenir-Kinerja.pdf`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Watchlist (Simulasi Portofolio & Kartu Kinerja Konsensus)** (Versi 29 Agustus 2026).
+- **`docs/PRD/avenir-terminal/quant/PRD_Tab_Quant_Avenir_Terminal-1.pdf`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Avenir Terminal Tab Quant (`/desk-brief/terminal` tab QT)**. Dokumen ini berisi spesifikasi proyeksi Monte Carlo, volatilitas, risiko ekor, uji random walk, pola musiman, serta rumus GARCH-t dan UI/UX acuan.
+- **`docs/PRD/avenir-terminal/technical-dan-risk/PRD_Distribusi_Return_Harian-1.pdf`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Avenir Terminal Tab Technical & Risk (Kartu Distribusi Return Harian)**. Dokumen ini berisi spesifikasi histogram, perhitungan return harian, penanganan aksi korporasi, kurva normal pembanding, serta UI/UX acuan.
+- **`docs/PRD/avenir-terminal/flow/PRD_Avenir_Smart_Money_dan_Intensitas_Broker_v4.pdf` & `docs/PRD/avenir-terminal/flow/Avenir-Terminal-72.html`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Avenir Terminal Tab Flow (Smart Money & Intensitas Broker)**. Dokumen ini berisi spesifikasi SME v4.2 (Pakem Big Money Lapis A + B, LPM = Net kelompok big money ditambah net institusi asing dikurangi net broker ritel, Wyckoff Phase Engine 7 Fase, Dow Theory Swing, Lensa Sisi Lawan, B1T 12 Emiten) dan Intensitas Transaksi beserta UI/UX acuan.
 
+- **`docs/22-Avenir-Terminal-Data-Mapping.md`**: Baca ini WAJIB jika Anda mengerjakan atau memverifikasi fitur **Avenir Terminal** (`/desk-brief/terminal`). Dokumen ini berisi pemetaan lengkap 1-arah setiap modul/komponen Avenir Terminal terhadap tabel database MySQL (`emiten_financials`, `stock_prices`, `foreign_flow_daily`, `master_stocks`) dan asal halaman/file upload Excel di Panel Admin (`/admin/master-stock`, `/admin/financial-ratios`, `/admin/eod-uploads`).
+- **`docs/23-MCP-Server-and-Sector-Indexing-Specification.md`**: Baca ini WAJIB jika Anda memodifikasi atau mengembangkan integrasi **Model Context Protocol (MCP)** dan engine **Indeks Sektoral IDX-IC** (Capped Free Float 9% Market Cap Weighted).
+- **`.agents/rules/terminal-data-governance.md`**: Baca ini WAJIB jika Anda memodifikasi atau memperbaiki logika _Terminal Data_ (EBITDA, TTM, scaling nilai Miliar/Ribuan). Dokumen ini berisi aturan _Financial Data Integrity_ dan _Automated Testing Workflow_ (kewajiban menjalankan `terminal:validate-data`).
 
 ---
 
 ### 📌 Ringkasan Aturan Khusus 4 Menu Utama Platform (Desk Brief, Ownership, Terminal, Watchlist):
 
 1. **4 Menu Utama Platform Navigasi Header**:
-   - Menu navigasi utama platform Avenir secara konsisten terdiri dari 4 fitur:
-     1. **Desk Brief** (`/desk-brief`)
-     2. **Ownership Intelligence** (`/desk-brief/ownership-intelligence`)
-     3. **Avenir Terminal** (`/desk-brief/terminal`)
-     4. **Watchlist** (`/watchlist`)
+    - Menu navigasi utama platform Avenir secara konsisten terdiri dari 4 fitur:
+        1. **Desk Brief** (`/desk-brief`)
+        2. **Ownership Intelligence** (`/desk-brief/ownership-intelligence`)
+        3. **Avenir Terminal** (`/desk-brief/terminal`)
+        4. **Watchlist** (`/watchlist`)
 
 2. **Aturan Pengembangan Fitur Watchlist (`/desk-brief/watchlist` & `/watchlist`)**:
-   - **Pemisahan 2 Route Utama**: 
-     - `/desk-brief/watchlist` ➔ `WatchlistController@index` (Market Intelligence Screener - 29 Strategi Trading & Investing dengan Fast-Path JSON `storage/app/watchlist_latest.json`).
-     - `/watchlist` ➔ `WatchlistController@myWatchlist` (Personal User Watchlist / Saham Favorit Pilihan Pengguna dengan Dark Navbar).
-   - **Arsitektur Komponen Vue 3 Modular**: Seluruh UI Watchlist wajib dipecah ke dalam komponen-komponen terisolasi di `resources/js/Pages/Watchlist/Components/` (`WatchlistHeader`, `WatchlistHero`, `WatchlistConsensus`, `WatchlistSectionNav`, `WatchlistScreenerCard`, `WatchlistScreenerTable`, `WatchlistStockModal`, `WatchlistFootnote`). Setiap komponen wajib diberi komentar dokumentasi yang jelas.
-   - **Multi-Card 3-Column Grid Layout**: Kartu-kartu screener disajikan dalam grid 3 kolom per baris (`grid-template-columns: repeat(auto-fit, minmax(430px, 1fr))`) presisi 1:1 sesuai desain `Avenir-Watchlist-5.html`.
-   - **Fast-Path Caching (< 50ms)**: Data screener harian disimpan di `storage/app/watchlist_latest.json` untuk pembacaan langsung tanpa overhead database query.
-   - **Otomasi Backend Screener Engine & DB Sync**: Perintah `php artisan watchlist:calculate` (Python Engine) selain memperbarui `watchlist_latest.json`, WAJIB secara otomatis meng-insert/upsert data evaluasi rekam jejak sinyal ke dalam tabel database MySQL `screener_outcome` dan `market_outcome` (horizon 1, 3, 5 hari bursa). DILARANG membuat CMS CRUD manual per-screener di admin panel.
+    - **Pemisahan 2 Route Utama**:
+        - `/desk-brief/watchlist` ➔ `WatchlistController@index` (Market Intelligence Screener - 29 Strategi Trading & Investing dengan Fast-Path JSON `storage/app/watchlist_latest.json`).
+        - `/watchlist` ➔ `WatchlistController@myWatchlist` (Personal User Watchlist / Saham Favorit Pilihan Pengguna dengan Dark Navbar).
+    - **Arsitektur Komponen Vue 3 Modular**: Seluruh UI Watchlist wajib dipecah ke dalam komponen-komponen terisolasi di `resources/js/Pages/Watchlist/Components/` (`WatchlistHeader`, `WatchlistHero`, `WatchlistConsensus`, `WatchlistSectionNav`, `WatchlistScreenerCard`, `WatchlistScreenerTable`, `WatchlistStockModal`, `WatchlistFootnote`). Setiap komponen wajib diberi komentar dokumentasi yang jelas.
+    - **Multi-Card 3-Column Grid Layout**: Kartu-kartu screener disajikan dalam grid 3 kolom per baris (`grid-template-columns: repeat(auto-fit, minmax(430px, 1fr))`) presisi 1:1 sesuai desain `Avenir-Watchlist-5.html`.
+    - **Fast-Path Caching (< 50ms)**: Data screener harian disimpan di `storage/app/watchlist_latest.json` untuk pembacaan langsung tanpa overhead database query.
+    - **Otomasi Backend Screener Engine & DB Sync**: Perintah `php artisan watchlist:calculate` (Python Engine) selain memperbarui `watchlist_latest.json`, WAJIB secara otomatis meng-insert/upsert data evaluasi rekam jejak sinyal ke dalam tabel database MySQL `screener_outcome` dan `market_outcome` (horizon 1, 3, 5 hari bursa). DILARANG membuat CMS CRUD manual per-screener di admin panel.
 
 ### 📌 Ringkasan Aturan Khusus Desk Brief, Makro, Fear/Greed & RRG (Panel 4b, 4c, 5, 6 & 7):
 
 1. **Perbaikan Total RRG (Panel 7 - Sector Rotation)**:
-   - **Normalisasi Rasio (DILARANG MENGGUNAKAN SKOR-Z)**: Normalisasi RRG WAJIB menggunakan **Rasio terhadap Rata-rata Bergerak (Moving Average Ratio)** `RS-Ratio(s,t) = 100 * RS(s,t) / MA(RS(s), t, W)` dengan `W = 100 sesi` (dihitung bila jendela terisi ≥ 60%). Normalisasi skor-z DILARANG KERAS karena menyebabkan sebaran RRG menyempit nyaris nol (~1.87) dan 10 sektor berimpit di garis $x=100.0$.
-   - **EMA Perataan & Jeda Momentum 10 Sesi**: `R(s,t) = EMA(RS-Ratio(s), 8)`, `RS-Mom(s,t) = 100 + [ R(s,t) - R(s, t-L) ]` dengan `L = 10 sesi` (**Gunakan SELISIH R, BUKAN RASIO** agar kedua sumbu bersatuan sebanding dan kuadran simetris).
-   - **Kuadran & Syarat Rotasi Sah**: Kuadran dipotong pada $(100, 100)$ (`Leading`, `Weakening`, `Lagging`, `Improving`). Titik kuadran baru **WAJIB bertahan ≥ 3 sesi berturut-turut** untuk menyaring getaran semu di sekitar garis 100.
-   - **Benchmark Acak/Official**: Acuan RRG WAJIB menggunakan **IHSG Resmi**, BUKAN rata-rata sektor.
-   - **Visual & Penghindaran Tabrakan Label**: Sumbu simetris terhadap 100 (bentang = maks simpangan $\times 1.18$, minimal $\pm 2$). Label sektor menempel di titik terkini **tanpa kotak latar**, garis penunjuk menyiku, mengarah keluar dari pusat (titik di kanan 100 label ke kanan, titik di kiri 100 label ke kiri) agar tidak menutupi titik. Ekor memekat menuju titik terkini (5–20 sesi).
+    - **Normalisasi Rasio (DILARANG MENGGUNAKAN SKOR-Z)**: Normalisasi RRG WAJIB menggunakan **Rasio terhadap Rata-rata Bergerak (Moving Average Ratio)** `RS-Ratio(s,t) = 100 * RS(s,t) / MA(RS(s), t, W)` dengan `W = 100 sesi` (dihitung bila jendela terisi ≥ 60%). Normalisasi skor-z DILARANG KERAS karena menyebabkan sebaran RRG menyempit nyaris nol (~1.87) dan 10 sektor berimpit di garis $x=100.0$.
+    - **EMA Perataan & Jeda Momentum 10 Sesi**: `R(s,t) = EMA(RS-Ratio(s), 8)`, `RS-Mom(s,t) = 100 + [ R(s,t) - R(s, t-L) ]` dengan `L = 10 sesi` (**Gunakan SELISIH R, BUKAN RASIO** agar kedua sumbu bersatuan sebanding dan kuadran simetris).
+    - **Kuadran & Syarat Rotasi Sah**: Kuadran dipotong pada $(100, 100)$ (`Leading`, `Weakening`, `Lagging`, `Improving`). Titik kuadran baru **WAJIB bertahan ≥ 3 sesi berturut-turut** untuk menyaring getaran semu di sekitar garis 100.
+    - **Benchmark Acak/Official**: Acuan RRG WAJIB menggunakan **IHSG Resmi**, BUKAN rata-rata sektor.
+    - **Visual & Penghindaran Tabrakan Label**: Sumbu simetris terhadap 100 (bentang = maks simpangan $\times 1.18$, minimal $\pm 2$). Label sektor menempel di titik terkini **tanpa kotak latar**, garis penunjuk menyiku, mengarah keluar dari pusat (titik di kanan 100 label ke kanan, titik di kiri 100 label ke kiri) agar tidak menutupi titik. Ekor memekat menuju titik terkini (5–20 sesi).
 
 2. **Spesifikasi Kartu Dual Makro (Seksi 4b & 4c)**:
-   - **Seksi 4b - Siklus Makro**: Menjawab posisi pasar dalam siklus panjang. Menggunakan **Skor-Z 6 Komponen** (`K1` Keluasan MA200, `K2` Posisi Indeks Rata-rata Rasio harga/sesi dasar non-IHSG, `K3` Jarak Puncak `idx/max(idx)`, `K4` Net Foreign/Vol, `K5` Order Book `(BV-OV)/(BV+OV)` weighted transactions, `K6` Partisipasi `median{F/MA(F,20)}`). 5 Fase Persentil: Extreme Bear (<q10), Bear (q10–q35), Early Bull (q35–q55), Bull (q55–q85), Overheated Bull (≥q85).
-   - **Seksi 4c - Fear & Greed**: Menjawab tingkat ketakutan/kepanasan pasar harian. Menggunakan **Speedometer Gauge 180°** (0 di 180°/kiri, 100 di 0°/kanan, 1,8°/poin). **Rata-rata Persentil 5 Komponen** (F1 Kekuatan Harga 20-sesi 2% tolerance, F2 Keluasan Volume Transaksi, F3 Volatilitas Dibalik `-median{sd}`, F4 Foreign Flow K4, F5 Order Book K5). 5 Pita Batas Tetap: Extreme Fear (<25), Fear (25–45), Neutral (45–55), Greed (55–75), Extreme Greed (≥75).
-   - **Responsive Layout**: Layar $\ge 900\text{px}$ berdampingan (Siklus 8 kolom, Gauge 4 kolom). Layar $< 900\text{px}$ **bertumpuk dengan Gauge 4c di ATAS dan Siklus Makro 4b di BAWAH** (karena gauge 4c lebih cepat dibaca dalam satu pandangan).
+    - **Seksi 4b - Siklus Makro**: Menjawab posisi pasar dalam siklus panjang. Menggunakan **Skor-Z 6 Komponen** (`K1` Keluasan MA200, `K2` Posisi Indeks Rata-rata Rasio harga/sesi dasar non-IHSG, `K3` Jarak Puncak `idx/max(idx)`, `K4` Net Foreign/Vol, `K5` Order Book `(BV-OV)/(BV+OV)` weighted transactions, `K6` Partisipasi `median{F/MA(F,20)}`). 5 Fase Persentil: Extreme Bear (<q10), Bear (q10–q35), Early Bull (q35–q55), Bull (q55–q85), Overheated Bull (≥q85).
+    - **Seksi 4c - Fear & Greed**: Menjawab tingkat ketakutan/kepanasan pasar harian. Menggunakan **Speedometer Gauge 180°** (0 di 180°/kiri, 100 di 0°/kanan, 1,8°/poin). **Rata-rata Persentil 5 Komponen** (F1 Kekuatan Harga 20-sesi 2% tolerance, F2 Keluasan Volume Transaksi, F3 Volatilitas Dibalik `-median{sd}`, F4 Foreign Flow K4, F5 Order Book K5). 5 Pita Batas Tetap: Extreme Fear (<25), Fear (25–45), Neutral (45–55), Greed (55–75), Extreme Greed (≥75).
+    - **Responsive Layout**: Layar $\ge 900\text{px}$ berdampingan (Siklus 8 kolom, Gauge 4 kolom). Layar $< 900\text{px}$ **bertumpuk dengan Gauge 4c di ATAS dan Siklus Makro 4b di BAWAH** (karena gauge 4c lebih cepat dibaca dalam satu pandangan).
 
-2. **Otomasi Import Data EOD (Stock Summary)**:
-   - Gunakan `php artisan eod:import-stored-files` untuk memindai dan meng-import semua file Excel fisik di `storage/app/private/` ke tabel `stock_prices` dan `foreign_flow_daily`.
-   - Jalankan `php artisan queue:work` agar pemrosesan file Excel EOD tidak mengendap di tabel `jobs`.
+3. **Otomasi Import Data EOD (Stock Summary)**:
+    - Gunakan `php artisan eod:import-stored-files` untuk memindai dan meng-import semua file Excel fisik di `storage/app/private/` ke tabel `stock_prices` dan `foreign_flow_daily`.
+    - Jalankan `php artisan queue:work` agar pemrosesan file Excel EOD tidak mengendap di tabel `jobs`.
 
-3. **Deploy CI/CD via GitHub Actions (`deploy-live.yml`)**:
-   - Guna mencegah error `git ref lock` di VPS saat push cepat beruntun, gunakan perintah `git fetch origin live --prune || (git remote prune origin && git fetch origin live)` diikuti `git reset --hard origin/live`.
-   - **Prinsip CI/CD Fast Deployment (< 1 menit)**: DILARANG KERAS meletakkan command penarikan/rebuild data berat masif (seperti `deskbrief:rebuild-foreign-flow`, `sectors:sync`, `market:fetch`) di dalam script deployment CI/CD (`deploy-live.yml`). Command data berat WAJIB di-comment/dijalankan via Cronjob/Scheduler background VPS. Deployment CI/CD hanya bertugas pull code, composer, npm build, migration, clear cache, queue restart, dan fast-path dataset rebuild (`terminal:build-data`, `watchlist:calculate`).
+4. **Deploy CI/CD via GitHub Actions (`deploy-live.yml`)**:
+    - Guna mencegah error `git ref lock` di VPS saat push cepat beruntun, gunakan perintah `git fetch origin live --prune || (git remote prune origin && git fetch origin live)` diikuti `git reset --hard origin/live`.
+    - **Prinsip CI/CD Fast Deployment (< 1 menit)**: DILARANG KERAS meletakkan command penarikan/rebuild data berat masif (seperti `deskbrief:rebuild-foreign-flow`, `sectors:sync`, `market:fetch`) di dalam script deployment CI/CD (`deploy-live.yml`). Command data berat WAJIB di-comment/dijalankan via Cronjob/Scheduler background VPS. Deployment CI/CD hanya bertugas pull code, composer, npm build, migration, clear cache, queue restart, dan fast-path dataset rebuild (`terminal:build-data`, `watchlist:calculate`).
 
-4. **Manajemen VPS & Penanganan Error Webuzo 50X (File Upload & Timeout)**:
-   - **Koneksi SSH Server**: Akses root VPS menggunakan port `50008` (`ssh root@101.50.1.12 -p 50008`).
-   - **Lokasi Konfigurasi PHP Webuzo**: PHP versi 8.2 yang digunakan oleh web live berada di `/usr/local/apps/php82/etc/php.d/custom.ini`.
-   - **Batas Minimum File Upload Excel KSEI (Agar tidak Error 50X)**:
-     - `upload_max_filesize = 100M`
-     - `post_max_size = 100M`
-     - `max_execution_time = 300`
-     - `max_input_time = 300`
-     - `memory_limit = 1024M`
-   - **Penanganan Jika PHP-FPM / Server Stale**:
-     - Restart daemon PHP 8.2: `/etc/init.d/php-fpm82 start` atau `systemctl restart php-fpm82.service`.
-     - Jika servis gagal restart karena port/socket sibuk (*unit process remains running*): jalankan `pkill -9 -f php-fpm`, lalu jalankan `/etc/init.d/php-fpm82 start`.
+5. **Manajemen VPS & Penanganan Error Webuzo 50X (File Upload & Timeout)**:
+    - **Koneksi SSH Server**: Akses root VPS menggunakan port `50008` (`ssh root@101.50.1.12 -p 50008`).
+    - **Lokasi Konfigurasi PHP Webuzo**: PHP versi 8.2 yang digunakan oleh web live berada di `/usr/local/apps/php82/etc/php.d/custom.ini`.
+    - **Batas Minimum File Upload Excel KSEI (Agar tidak Error 50X)**:
+        - `upload_max_filesize = 100M`
+        - `post_max_size = 100M`
+        - `max_execution_time = 300`
+        - `max_input_time = 300`
+        - `memory_limit = 1024M`
+    - **Penanganan Jika PHP-FPM / Server Stale**:
+        - Restart daemon PHP 8.2: `/etc/init.d/php-fpm82 start` atau `systemctl restart php-fpm82.service`.
+        - Jika servis gagal restart karena port/socket sibuk (_unit process remains running_): jalankan `pkill -9 -f php-fpm`, lalu jalankan `/etc/init.d/php-fpm82 start`.
 
-5. **Integrasi Sectors.app API (`https://api.sectors.app/v2`) & Pemisahan Menu Admin**:
-   - **Penggunaan `SectorsApiService`**: SEMUA panggilan ke `api.sectors.app` wajib menggunakan `App\Services\SectorsApiService` yang sudah dilengkapi rotasi otomatis 3 API key (`SECTOR_API_KEY`, `SECTOR_API_KEY_2`, `SECTOR_API_KEY_3`) saat kena rate limit (HTTP 429 / monthly limit exceeded).
-   - **Pemisahan Menu CMS Admin**:
-     - **`/admin/master-stock`** (`MasterStockController`): Tempat pengelolaan data master emiten (`master_stocks`), profil, sektor, rasio keuangan, serta penarikan/sinkronisasi laporan keuangan emiten 5 tahun ke tabel `emiten_financials`.
-     - **`/admin/eod-uploads`** (`EodUploadController`): Khusus mengunggah dan memproses file Excel harian *Stock Summary IDX* ke tabel `stock_prices` dan `foreign_flow_daily`. DILARANG mencampur logika sync API emiten ke menu ini.
+6. **Integrasi Sectors.app API (`https://api.sectors.app/v2`) & Pemisahan Menu Admin**:
+    - **Penggunaan `SectorsApiService`**: SEMUA panggilan ke `api.sectors.app` wajib menggunakan `App\Services\SectorsApiService` yang sudah dilengkapi rotasi otomatis 3 API key (`SECTOR_API_KEY`, `SECTOR_API_KEY_2`, `SECTOR_API_KEY_3`) saat kena rate limit (HTTP 429 / monthly limit exceeded).
+    - **Pemisahan Menu CMS Admin**:
+        - **`/admin/master-stock`** (`MasterStockController`): Tempat pengelolaan data master emiten (`master_stocks`), profil, sektor, rasio keuangan, serta penarikan/sinkronisasi laporan keuangan emiten 5 tahun ke tabel `emiten_financials`.
+        - **`/admin/eod-uploads`** (`EodUploadController`): Khusus mengunggah dan memproses file Excel harian _Stock Summary IDX_ ke tabel `stock_prices` dan `foreign_flow_daily`. DILARANG mencampur logika sync API emiten ke menu ini.
 
-6. **Aturan Pengembangan Avenir Terminal (`/desk-brief/terminal` atau `/avenir-terminal`)**:
-   - **9 Modul Analisis**: Fundamental (`FA`), Finansial Mentahan (`FS` — disebelah kanan Fundamental), Technical & Risk (`TA`), Transaksi (`TX`), Pola (`PT`), Algo (`AL`), Quant (`QT`), Flow (`FL`), Profile (`PF`).
-   - **Prinsip P1–P7**: P1 No Data Fabrication (`null` jika tidak ada, bukan 0/forward-fill), P2 Mandatory Dummy Labeling (`is_dummy: true` & badge demo), P3 Python Single Source of Truth, P4 Anomali Ditandai (EPS negatif & P/E laba rugi `null`), P5 Random Benchmark Gate (sinyal live wajib lolos benchmark acak), P6 Regular Market Foreign Flow (pasar reguler saja, dilarang mencampur pasar negosiasi), P7 Ownership Labeling Boundaries (scripless KSEI ≥5% berstatus `partial: true` dilarang melabeli sisa persentase sebagai "masyarakat").
-   - **Arsitektur API**: Domain `api.avenir.internal/v1` pada PRD client adalah placeholder konseptual. Aplikasi berbasis Monolitik Laravel 13 + Vue 3 (Inertia v2), sehingga seluruh endpoint dilayani via relative path Laravel internal (`/api/emiten/{symbol}/*` di `routes/web.php`).
-   - **Ukuran Assets**: Footprint HTML/JS < 500 KB, data dilayani via internal API endpoints.
-   - **Parser CSV**: Mendukung eksplisit format Indonesia (`DD/MM/YYYY`, desimal koma) dan Inggris (`MM/DD/YYYY`, desimal titik). DILARANG MENEBAK format agar harga dan tanggal tidak terdistorsi.
-   - **Konversi Wajib USD ke IDR (Rupiah)**: Seluruh data laporan keuangan yang ber-denominasi USD (seperti emiten AADI, ADRO, dsb.) WAJIB dikonversi ke Rupiah (IDR) menggunakan kurs USD/IDR (~16.000 IDR/USD atau kurs periode terkait) pada pipeline backend/parser/command agar seluruh grafik dan tabel di Avenir Terminal konsisten dalam satuan Miliar IDR (Rp).
-   - **Modul Nilai Intrinsik (Tab Fundamental `FA`)**: Kartu Nilai Intrinsik WAJIB dimuat langsung dari data riil laporan keuangan (`emiten_financials` & `QREAL`), DILARANG KERAS menggunakan data dummy/hardcoded. Perhitungan DCF (Arus Kas Diskonto), Pembanding Industri (Relative Valuation), dan Diskonto Dividen (DDM) harus secara dinamis mengambil basis FCF, CFO, CFI, Utang Bersih, EPS, BVPS, dan DPS dari database riil yang dibangun via `php artisan terminal:build-data`.
-   - **Integrasi Yahoo Finance Real-time (RapidAPI)**: Penarikan candlestick intraday (`1m`, `5m`, `15m`, `1d`) untuk saham IDX (`SYMBOL.JK`) dan IHSG (`^JKSE`) dilayani via endpoint `/api/terminal/realtime-chart/{symbol}` berbasis RapidAPI Yahoo Finance (`yahoo-finance166.p.rapidapi.com`) dengan caching `60-180s` untuk efisiensi kuota dan sinkronisasi harga jam bursa.
-   - **Jaminan Distribusi Dataset Extended (Zero Data Hole)**: Perintah `php artisan terminal:build-data` WAJIB menyimpan file `avenir-terminal-data-extended.js` secara ganda ke `public/js/` DAN `storage/app/terminal/`. Route `/js/avenir-terminal-data-extended.js` wajib memiliki *resilient fallback* agar 100% emiten di 9 modul analisis dapat dimuat secara konsisten tanpa ada area/kartu yang berlubang atau kosong.
+7. **Aturan Pengembangan Avenir Terminal (`/desk-brief/terminal` atau `/avenir-terminal`)**:
+    - **9 Modul Analisis**: Fundamental (`FA`), Finansial Mentahan (`FS` — disebelah kanan Fundamental), Technical & Risk (`TA`), Transaksi (`TX`), Pola (`PT`), Algo (`AL`), Quant (`QT`), Flow (`FL`), Profile (`PF`).
+    - **Prinsip P1–P7**: P1 No Data Fabrication (`null` jika tidak ada, bukan 0/forward-fill), P2 Mandatory Dummy Labeling (`is_dummy: true` & badge demo), P3 Python Single Source of Truth, P4 Anomali Ditandai (P/E negatif dan EPS negatif ditampilkan riil apa adanya sebagai data esensial investor, DILARANG null/NA), P5 Random Benchmark Gate (sinyal live wajib lolos benchmark acak), P6 Regular Market Foreign Flow (pasar reguler saja, dilarang mencampur pasar negosiasi), P7 Ownership Labeling Boundaries (scripless KSEI ≥5% berstatus `partial: true` dilarang melabeli sisa persentase sebagai "masyarakat").
+    - **Arsitektur API**: Domain `api.avenir.internal/v1` pada PRD client adalah placeholder konseptual. Aplikasi berbasis Monolitik Laravel 13 + Vue 3 (Inertia v2), sehingga seluruh endpoint dilayani via relative path Laravel internal (`/api/emiten/{symbol}/*` di `routes/web.php`).
+    - **Ukuran Assets**: Footprint HTML/JS < 500 KB, data dilayani via internal API endpoints.
+    - **Parser CSV**: Mendukung eksplisit format Indonesia (`DD/MM/YYYY`, desimal koma) dan Inggris (`MM/DD/YYYY`, desimal titik). DILARANG MENEBAK format agar harga dan tanggal tidak terdistorsi.
+    - **Konversi Wajib USD ke IDR (Rupiah)**: Seluruh data laporan keuangan yang ber-denominasi USD (seperti emiten AADI, ADRO, dsb.) WAJIB dikonversi ke Rupiah (IDR) menggunakan kurs USD/IDR (~16.000 IDR/USD atau kurs periode terkait) pada pipeline backend/parser/command agar seluruh grafik dan tabel di Avenir Terminal konsisten dalam satuan Miliar IDR (Rp).
+    - **Modul Nilai Intrinsik (Tab Fundamental `FA`)**: Kartu Nilai Intrinsik WAJIB dimuat langsung dari data riil laporan keuangan (`emiten_financials` & `QREAL`), DILARANG KERAS menggunakan data dummy/hardcoded. Perhitungan DCF (Arus Kas Diskonto), Pembanding Industri (Relative Valuation), dan Diskonto Dividen (DDM) harus secara dinamis mengambil basis FCF, CFO, CFI, Utang Bersih, EPS, BVPS, dan DPS dari database riil yang dibangun via `php artisan terminal:build-data`.
+    - **Integrasi Yahoo Finance Real-time (RapidAPI)**: Penarikan candlestick intraday (`1m`, `5m`, `15m`, `1d`) untuk saham IDX (`SYMBOL.JK`) dan IHSG (`^JKSE`) dilayani via endpoint `/api/terminal/realtime-chart/{symbol}` berbasis RapidAPI Yahoo Finance (`yahoo-finance166.p.rapidapi.com`) dengan caching `60-180s` untuk efisiensi kuota dan sinkronisasi harga jam bursa.
+    - **Jaminan Distribusi Dataset Extended (Zero Data Hole)**: Perintah `php artisan terminal:build-data` WAJIB menyimpan file `avenir-terminal-data-extended.js` secara ganda ke `public/js/` DAN `storage/app/terminal/`. Route `/js/avenir-terminal-data-extended.js` wajib memiliki _resilient fallback_ agar 100% emiten di 9 modul analisis dapat dimuat secara konsisten tanpa ada area/kartu yang berlubang atau kosong.
 
-7. **Penggunaan SweetAlert2 (`Swal.fire`) untuk Notifikasi & Dialog Konfirmasi**:
-   - Selalu gunakan SweetAlert2 (`Swal.fire`) untuk semua dialog konfirmasi (seperti konfirmasi hapus data) dan alert pesan sukses/error di seluruh komponen Admin Panel maupun Frontend. DILARANG MENGGUNAKAN `window.confirm()` atau `window.alert()` bawaan browser.
+8. **Penggunaan SweetAlert2 (`Swal.fire`) untuk Notifikasi & Dialog Konfirmasi**:
+    - Selalu gunakan SweetAlert2 (`Swal.fire`) untuk semua dialog konfirmasi (seperti konfirmasi hapus data) dan alert pesan sukses/error di seluruh komponen Admin Panel maupun Frontend. DILARANG MENGGUNAKAN `window.confirm()` atau `window.alert()` bawaan browser.
 
-8. **Aturan Standar Optimasi SEO CMS (Artikel, News, & Katalog Riset)**:
-   - **10 Kolom Wajib SEO**: Setiap pembacaan dan pengolahan data konten (`articles`, `news`, `research`) WAJIB mendukung 10 parameter SEO: `title` (Headline), `seo_title`, `meta_description`, `seo_keywords`, `slug`, `canonical_url`, `og_title`, `og_description`, `og_image`, `schema_type` (`Article`/`NewsArticle`/`Report`), dan `structured_data` (JSON-LD).
-   - **Prinsip Smart Fallback**: DILARANG KERAS membiarkan tag meta kosong jika kolom SEO opsional di database dikosongkan. Gunakan Trait `App\Traits\HasSeoMeta` untuk secara otomatis menurunkan nilai fallback dari `title`, `excerpt/subtitle`, `cover_image/image`, dan URL publik halaman.
-   - **Form CMS & JSON-LD**: Setiap perubahan form Admin (`CreateEdit.vue`) wajib menyertakan komponen `SeoFormAccordion.vue` yang menampilkan live preview Google Search, kartu Open Graph, indikator jumlah karakter (60 & 160 huruf), dan pratinjau JSON-LD Schema.org.
+9. **Aturan Standar Optimasi SEO CMS (Artikel, News, & Katalog Riset)**:
+    - **10 Kolom Wajib SEO**: Setiap pembacaan dan pengolahan data konten (`articles`, `news`, `research`) WAJIB mendukung 10 parameter SEO: `title` (Headline), `seo_title`, `meta_description`, `seo_keywords`, `slug`, `canonical_url`, `og_title`, `og_description`, `og_image`, `schema_type` (`Article`/`NewsArticle`/`Report`), dan `structured_data` (JSON-LD).
+    - **Prinsip Smart Fallback**: DILARANG KERAS membiarkan tag meta kosong jika kolom SEO opsional di database dikosongkan. Gunakan Trait `App\Traits\HasSeoMeta` untuk secara otomatis menurunkan nilai fallback dari `title`, `excerpt/subtitle`, `cover_image/image`, dan URL publik halaman.
+    - **Form CMS & JSON-LD**: Setiap perubahan form Admin (`CreateEdit.vue`) wajib menyertakan komponen `SeoFormAccordion.vue` yang menampilkan live preview Google Search, kartu Open Graph, indikator jumlah karakter (60 & 160 huruf), dan pratinjau JSON-LD Schema.org.
 
-9. **Aturan Khusus Desk Brief Panel 4 (4a Regime & Flow, 4b Siklus Makro, 4c Fear & Greed)**:
-   - **4a Filter Tanggal per Tipe Grafik**:
-     - Tipe **`Regime Score`**: WAJIB dibatasi mulai tanggal **1 Juli 2026** (`2026-07-01`) agar garis datar awal 50 sebelum Juli 2026 tidak muncul di grafik.
-     - Tipe **`Market Stress Engine`** & **`Foreign Flow Momentum`**: DILARANG KERAS dipotong dari bulan Juli 2026. Keduanya WAJIB menampilkan riwayat historis real sejak **1 Januari 2025** (`2025-01-01`), sekaligus membuang garis datar dummy 50 periode 2020-2024.
-   - **4b (Siklus Makro) & 4c (Fear & Greed) Data Real**:
-     - DILARANG KERAS membiarkan Panel 4b & 4c me-render nilai fallback hardcoded dummy (Skor F&G 43 Fear atau Z-Score Makro -1,26 Bear) pada lingkungan live.
-     - Datanya WAJIB dihitung dan di-pass secara dinamis dari database (`MarketStanceDaily`, `MarketSnapshot`, `StockPrice`, `MasterStock`) via `DeskBriefController.php` dan `macro_fear_greed_engine.py`.
+10. **Aturan Khusus Desk Brief Panel 4 (4a Regime & Flow, 4b Siklus Makro, 4c Fear & Greed)**:
+    - **4a Filter Tanggal per Tipe Grafik**:
+        - Tipe **`Regime Score`**: WAJIB dibatasi mulai tanggal **1 Juli 2026** (`2026-07-01`) agar garis datar awal 50 sebelum Juli 2026 tidak muncul di grafik.
+        - Tipe **`Market Stress Engine`** & **`Foreign Flow Momentum`**: DILARANG KERAS dipotong dari bulan Juli 2026. Keduanya WAJIB menampilkan riwayat historis real sejak **1 Januari 2025** (`2025-01-01`), sekaligus membuang garis datar dummy 50 periode 2020-2024.
+    - **4b (Siklus Makro) & 4c (Fear & Greed) Data Real**:
+        - DILARANG KERAS membiarkan Panel 4b & 4c me-render nilai fallback hardcoded dummy (Skor F&G 43 Fear atau Z-Score Makro -1,26 Bear) pada lingkungan live.
+        - Datanya WAJIB dihitung dan di-pass secara dinamis dari database (`MarketStanceDaily`, `MarketSnapshot`, `StockPrice`, `MasterStock`) via `DeskBriefController.php` dan `macro_fear_greed_engine.py`.
+
+11. **Aturan Pemetaan Data Komponen Avenir Terminal (`/desk-brief/terminal`)**:
+    - **Header & Profile Emiten**: Dimuat dari tabel `master_stocks` (Diisi via Upload Excel / Form CMS di **`/admin/master-stock`**).
+    - **Tab Fundamental (`FA`) & Finansial Mentahan (`FS`)**: Dimuat dari tabel `emiten_financials` (Diisi via Upload Excel Financial Statement di **`/admin/financial-ratios`**).
+    - **Tab Technical & Risk (`TA`), Transaksi (`TX`), & Pola (`PT`)**: Dimuat dari tabel `stock_prices` (Diisi via Upload Excel Stock Summary Harian IDX di **`/admin/eod-uploads`**).
+    - **Tab Flow (`FL`) — Broker Summary**: Dimuat dari tabel `broker_summaries` (Diisi via **Invezgo API otomatis** `GET https://api.invezgo.com/analysis/summary/stock/{code}` menggunakan command `broker:sync-from-invezgo` via `InvezgoApiService`, **BUKAN upload Excel manual**) serta `foreign_flow_daily` & `stock_prices` (Upload Excel Stock Summary di **`/admin/eod-uploads`**).
+    - **Tab Algo (`AL`) & Quant (`QT`)**: Dimuat dari kombinasi `stock_prices` & `emiten_financials` (Diisi via Upload Excel EOD di **`/admin/eod-uploads`** & Excel Keuangan di **`/admin/financial-ratios`**).
+12. **Aturan Perhitungan Standar Rasio Keuangan & Konversi Kuartalan (Standard Financial Ratio & Discrete Quarter Rules - Stockbit Baseline)**:
+    - **P/E Ratio (TTM Baseline)**: P/E Ratio WAJIB dihitung dari `Harga_Saham / EPS_TTM` (Jumlah EPS 4 Kuartal Terakhir). DILARANG MEMBAGI HARGA DENGAN EPS KUARTAL TUNGGAL (yang menyebabkan P/E melonjak 4x lipat seperti ACES 38.91 padahal acuan Stockbit adalah 8.00).
+    - **Ekstraksi Discrete 3-Month Kuartalan**: Laporan Keuangan IDX XBRL yang bersifat kumulatif (Q2 6-bulan, Q3 9-bulan, FY 12-bulan) WAJIB dikonversi menjadi angka **Discrete 3-Bulanan Murni** (`Q2_discrete = Q2_cumulative - Q1`, `Q3_discrete = Q3_cumulative - Q2_cumulative`, `Q4_discrete = FY - Q3_cumulative`) agar tidak terjadi deviasi/anomali angka negatif pada kuartal akhir.
+    - **Keseragaman Visual Grafik & Legenda**: Komponen perbandingan Sektor & Sub-Industri di Avenir Terminal WAJIB menggunakan **Line Chart** yang konsisten dengan legenda warna yang terpadu di seluruh modul.
+
+13. **Aturan Pengembangan Watchlist — Kartu Kinerja Konsensus & Simulasi Portofolio (`PRD-Avenir-Kinerja.pdf`)**:
+    - **SUMBER DATA WAJIB DARI EXCEL ADMIN PANEL (NO EXTERNAL API)**: Seluruh data harga saham, IHSG, LQ45, volume, dan data historis untuk kalkulasi Watchlist Screener & Simulasi Portofolio Kinerja Konsensus **WAJIB bersumber 100% dari database lokal MySQL (`stock_prices`, `master_stocks`, `emiten_financials`) yang di-upload via Excel di Panel Admin (`/admin/eod-uploads` & `/admin/financial-ratios`)**. DILARANG KERAS menggunakan API eksternal apapun untuk fitur Watchlist ini.
+    - **Parameter Simulasi Backtest Realistis**:
+        - `KK_MULAI = 25` (sesi awal), `KK_MAKS = 8` (kapasitas slot posisi aktif), `KK_FEEB = 0.0015` (0,15% fee beli), `KK_FEES = 0.0025` (0,25% fee jual + pajak), `KONS_MIN = +4` (skor konsensus minimum), `KONS_RNG = 10%` (rentang batas harian maksimum), Modal Awal = 100.
+        - **Aturan Beli (Entry)**: Saham ber-skor konsensus $\ge +4$, rentang harian $\le 10\%$, belum dimiliki, dan slot tersedia ($\le 8$). Pembelian pada harga `close` sesi sinyal. Kandidat tidak terisi langsung dibuang (tidak diantrekan).
+        - **Aturan Jual (Exit)**: Posisi ditahan minimal $\ge 3$ sesi. Dijual pada harga `close` jika $P < P_{entry}$ (posisi rugi) ATAU skor konsensus $< +4$.
+        - **Pembobotan Proporsional Kas**: $NAV = Kas + \sum Posisi$, $Target = NAV / 8$, $Nilai = \min(Target, Kas) \times 0,98$, $Lembar = Nilai / (P \times 1,0015)$.
+    - **Desain UI Kartu Kinerja Konsensus**:
+        - **Tiga (3) Metrik Utama (Baris Atas, Border 15pt Warna)**: NILAI AKHIR (border hijau jika $>100$, merah jika $<100$), UNGGUL IHSG (border hijau/merah), POSISI CUAN (border netral).
+        - **Enam (6) Metrik Pendukung (Baris Kedua, Grid 2x3, Border 8.5pt Abu-abu)**: BELI-TAHAN, IHSG, LQ45, RATA CUAN, RATA RUGI, BOBOT MAKS.
+        - **DILARANG KERAS MENGGUNAKAN 11 KOTAK SERAGAM**: Layout kartu WAJIB dibedakan secara hirarkis antara 3 metrik utama dan 6 metrik pendukung.
+        - **Grafik SVG Equity Curve 4 Garis**: Line chart SVG dengan 4 garis konsisten: IHSG (biru #3B82F6 1.3px), LQ45 (oranye #F97316 1.3px), Beli-Tahan (abu-abu #6B7280 1.2px), dan Konsensus (hijau #10B981 2.0px di paling atas dengan gradien transparan hijau di bawahnya).
+        - **Penanda Transaksi (Triangle Markers)**: Segitiga hijau menghadap atas ($\Delta$) pada titik beli dan segitiga merah menghadap bawah ($\nabla$) pada titik jual di sepanjang garis Konsensus.
+        - **Posisi Legenda Di Bawah Chart**: Legenda warna 4 garis WAJIB diletakkan horizontal di BAWAH area grafik SVG, DILARANG mengapung di dalam area grafik.
+        - **Ketahanan Rendering & Asinkron**: Render ditunda 60ms dengan guard `_kkSiap` dan pembungkus `try/catch` agar pembacaan array aman (`console.warn('KINERJA:', e)`).
+
+14. **Aturan Data Broker Summary (Tab FL — Avenir Terminal) — Invezgo API sebagai Sumber Utama**:
+    - **FLOW UTAMA — Invezgo API**: Data Broker Summary di tabel `broker_summaries` WAJIB diambil otomatis dari Invezgo API menggunakan endpoint `GET https://api.invezgo.com/analysis/summary/stock/{code}?from=YYYY-MM-DD&to=YYYY-MM-DD&investor=all&market=RG`. DILARANG MENGAMBIL DATA LAIN DARI INVEZGO API SELAIN BROKER SUMMARY.
+    - **Service Wajib Digunakan**: Semua panggilan ke endpoint Invezgo API WAJIB melalui class service `App\Services\InvezgoApiService` dengan Authorization Header `Bearer {INVEZGO_API_KEY}`.
+    - **Command Wajib**: `php artisan broker:sync-from-invezgo`. Options: `--ticker=BBCA` (single emiten), `--date=YYYY-MM-DD` (1 hari), `--start` & `--end` (range tanggal), `--fresh` (hapus data lama sebelum re-fetch). Command ini di-register di `app/Console/Commands/SyncBrokerSummaryFromInvezgoCommand.php`.
+    - **Field Mapping Invezgo API → broker_summaries**:
+        - `code` (kode broker) → `broker_code`
+        - `buy_value` (Rupiah) → `buy_value`
+        - `buy_volume` (Lembar Saham) / 100 → `buy_lot` (dikonversi ke Lot)
+        - `buy_freq` → `buy_freq`
+        - `buy_avg` → `buy_avg`
+        - `sell_value` (Rupiah) → `sell_value`
+        - `sell_volume` (Lembar Saham) / 100 → `sell_lot` (dikonversi ke Lot)
+        - `sell_freq` → `sell_freq`
+        - `sell_avg` → `sell_avg`
+        - `{code}` emiten path → `kode`, query param `from`/`to` (atau tanggal respon) → `date`
+    - **Pengelolaan Kuota & Rate Limit**: Invezgo menggunakan _Hard Monthly Quota_ (30.000 requests/bulan). Sync otomatis terjadwal hanya menarik emiten aktif / watchlist atau single emiten on-demand agar kuota terjaga hemat dan efisien.
+    - **Scheduler Harian (Otomatis)**: `broker:sync-from-invezgo` dijadwalkan setiap hari bursa jam 18:30 WIB via Laravel Scheduler di `routes/console.php`. Berjalan di background dengan `withoutOverlapping()`.
+    - **Excel Upload sebagai Fallback**: Form upload Excel Stockbit di Tab 3 Admin EOD Upload (`/admin/eod-uploads`) DIPERTAHANKAN sebagai fallback opsional jika API sedang maintenance.
+    - **Controller Route**: `POST /admin/eod-uploads/sync-broker-api` → `EodUploadController::syncBrokerFromApi()` — untuk trigger sync single ticker atau background batch sync.
+
+15. **Aturan Baru Fitur Ownership Intelligence (`/desk-brief/ownership-intelligence`) — Arsitektur 3 Tab Utama**:
+    - **Penyederhanaan Tampilan (Tanpa Toggle Analisis Global/Detail)**: Tombol toggle mode `[Detail Emiten | Analisis Global]` DIHAPUS TOTAL. Navigasi Ownership Intelligence kini hanya terdiri dari **3 Tab Utama**:
+        1. **`Investor Networking`** (`networkPane`): Visualisasi graf jaringan kepemilikan entitas, 6 kartu KPI konsentrasi kepemilikan, dan filter pencarian (_Selected entity_, _Network depth_, _Minimum stake_). Dropdown _Direction_ dan _Quick Chips_ DIHAPUS.
+        2. **`Insider`** (`insiderPane`): Menggabungkan seluruh data pergerakan kepemilikan $\ge 5\%$ harian dan kepemilikan $1\%$ bulanan dari KSEI serta format keterbukaan informasi transaksi pemegang saham besar / direksi / komisaris (POJK 4/2024).
+        3. **`Grup Konglomerasi`** (`groupPane`): Pemetaan afiliasi kepemilikan emiten dalam kelompok konglomerat besar.
+    - **Tab Nonaktif yang Dihapus**: Tab _Profil Emiten_, _Investor Institusi_, _Jaringan Tersembunyi_, _Klasifikasi Investor_, _Domestik vs Asing_, _Penelusuran Proxy_, dan _Metodologi_ telah dihilangkan dari antarmuka pengguna demi efisiensi dan fokus analisis.
+
+16. **Aturan Spesifikasi PRD v4.3 (Avenir Smart Money & Intensitas Broker - `PRD_Avenir_Smart_Money_dan_Intensitas_Broker_v4_3-1.pdf` / SME v6.0)**:
+    - **Klasifikasi Big Money (Lapis A & Lapis B dengan Lot Blok)**:
+        - **Lapis A (Reguler 90 Hari)**: Broker dengan tiket rata-rata $\ge 3\tau_t^D$ dan kontribusi gross $\ge 5\% G_t^D$ dalam rolling window 90 hari.
+        - **Lapis B (Pendatang dengan Lot Blok)**: Broker non-ritel yang pada hari $t$ memenuhi $(\text{gross}/\text{freq} \ge 3\tau_t^D \land \text{gross} \ge 5\% G_t^D)$ ATAU memiliki total lot blok $(V_{i,t}^B + V_{i,t}^S \ge 5\% \text{Volume}_t)$.
+        - **Ukuran Transaksi Wajar Pasar**: $\ell_t = \frac{\sum_i \text{buy\_lot}_{i,t}}{\sum_i \text{buy\_freq}_{i,t}}$.
+        - **Lot Blok Transaksi**: $V_{i,t}^B = \max(0, \text{buy\_lot}_{i,t} - \text{buy\_freq}_{i,t} \cdot \ell_t)$ dan $V_{i,t}^S = \max(0, \text{sell\_lot}_{i,t} - \text{sell\_freq}_{i,t} \cdot \ell_t)$.
+        - **Lot Pindah Tangan Antar Big Money ($PT_t$)**: $PT_t = \min(\sum_{i \in K_t} V_{i,t}^B, \sum_{i \in K_t} V_{i,t}^S)$ di mana $K_t$ adalah himpunan broker Big Money hari $t$.
+    - **Rumus LPM Bobot Ukuran Transaksi (Transaction-Weighted LPM - Garis Toska Utama)**:
+        - **Bobot Ukuran Transaksi**: $w_{i,t} = \min(3, \max(0, \log_2(\frac{\text{gross}_{i,t}/\text{freq}_{i,t}}{\tau_t^D})))$.
+        - **Total Net Tertimbang**: $W_t = \sum_i w_{i,t} \cdot (\text{buy\_value}_{i,t} - \text{sell\_value}_{i,t})$.
+        - **Tekanan & Garis LPM**: $BP_t^W = W_t / ADV20_t \implies LPM_t = \text{EMA}_{10}(\sum \text{batas}(BP_k^W))$.
+    - **Days to Exhaustion (DTE / Rentang Waktu Distribusi)**:
+        - Dihitung dari rasio sisa inventory Big Money terhadap rata-rata outflow harian pada fase distribusi/markdown, dengan rentang estimasi realistis (misal $\pm 23$ hari [rentang 15–45 hari]).
+    - **Kontrol Chip Layer Grafik & Sumbu**:
+        - `LPM` (Bobot Ukuran Transaksi $W_t$, garis utuh toska 1.5px) — Default ON
+        - `LPM big money saja` (Varian 1 $N_t$, garis putus toska 1px) — Default OFF
+        - `Average cost` (Garis jingga 1px) — Default ON
+        - `Intensitas harian` (Panel logaritma 2-arah / volume & pindah tangan) — Default ON
+        - `MA 20/60` (MA20 kuning, MA60 ungu putus) — Default ON
+        - `Struktur Dow` (Label HH/HL/LH/LL swing terkonfirmasi) — Default ON
+        - `Asing & ritel` (Net kumulatif asing [biru] & ritel [ungu putus]) — Default OFF
+        - `Fase Wyckoff` (Pita 5px di tepi atas grafik) — Default ON
+    - **Mesin Fase Wyckoff (7 Fase dengan Konfirmasi 5 Sesi)**:
+        - 7 Fase Wyckoff: Distribusi, Akumulasi, Re-akumulasi, Re-distribusi, Markup, Markdown, Transisi.
+        - **Aturan Meredam Whipsaw**: Fase baru WAJIB bertahan selama **5 sesi berturut-turut** sebelum resmi berubah di judul dan grafik.
+    - **Kartu Sisi Lawan (Lensa Asing vs Ritel - Kartu 4)**:
+        - Menampilkan akumulasi 20-sesi komponen Asing, Ritel, dan Big Money (% ADV & Rp).
+        - Menampilkan indikator relasi (_searah_ / _berlawanan_) dan catatan kuning jika $|asing| \ge 50\%$ ADV dan berlawanan arah dengan Big Money.
+    - **Emiten B1T (Broker Summary 1 Tahun)**:
+        - 12 Emiten utama dengan data ditarik 1 tahun.
+        - Memiliki data broker summary 1 tahun penuh, harga dari Avenir, tab Flow dan Quant bekerja 100% penuh.
 
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.
+
+17. **Aturan Refactoring & Anti-AI-Slop Avenir Terminal (Tab Fundamental)**:
+    - **Isolasi Fungsi per Panel**: Seluruh fungsi panel di Tab Fundamental (seperti `drawIncome`, `drawBalance`, `drawCashflow`, `drawFinTTM`, `drawValuation`, dsb.) WAJIB terisolasi dan _Self-Contained_. DILARANG KERAS menggunakan variabel global bersama atau melakukan inisialisasi lintas-panel yang menyebabkan status/data saling senggol ("AI Slop").
+    - **Isolasi Kalkulasi P/E**: Perhitungan rasio valuasi seperti P/E pada panel Valuasi (kurva garis/pita) dan panel Financial Indicators (grafik batang) WAJIB menggunakan logika perhitungan yang dipisahkan secara murni di fungsi masing-masing.
+    - **Immutable Data Access (`getOrBuildFinData`)**: Saat menarik dataset via `const F = getOrBuildFinData(code)`, DILARANG KERAS memutasi objek referensi asli tersebut (contoh terlarang: `F.pe = F.pe || F.per`). Modifikasi data WAJIB dilakukan melalui salinan lokal (`.slice()` atau destrukturisasi) agar tidak merancukan hasil di panel lain.
+    - **SOP Maintenance Zero-Collision**: Jika Anda memperbaiki logika pada satu panel (misal `drawValuation`), pastikan perubahan Anda terlokalisasi sepenuhnya di dalam fungsi tersebut. Tambahkan _scoping variables_ (`const`, `let` lokal) dan jangan ubah utilitas yang diandalkan oleh panel lain tanpa mengujinya.
+
+18. **Aturan Integritas Data Tanpa Normalisasi (Zero-Normalization & Free Float Sector Baseline)**:
+    - **Larangan Keras Normalisasi / Manipulasi Nilai**: SEMUA data finansial, rasio keuangan, laba, EPS, dan P/E WAJIB ditampilkan murni **apa adanya** sesuai angka laporan keuangan kuartal bersangkutan. DILARANG KERAS menerapkan transformasi normalisasi buatan (seperti log-compression, transformasi absolut `Math.abs`, atau pengubahan nilai negatif menjadi positif).
+    - **Penanganan Emiten Rugi (EPS < 0 / Laba Negatif - P/E Negatif sebagai Data Riil Investor)**: Sesuai arahan client, P/E emiten rugi DILARANG KERAS diubah menjadi `N/A` atau `null`:
+        - **P/E Negatif adalah Data Esensial**: P/E negatif ($\frac{\text{Harga}}{\text{EPS}_{\text{TTM}}} < 0$) WAJIB dihitung secara presisi dan ditampilkan apa adanya (misal `-11,83x`, `-20,5x`, `-45,0x`) sebagai informasi riil bagi investor untuk mengukur besaran pembakaran modal (*capital burn*) dan valuasi pasar relatif terhadap defisit perusahaan.
+        - **DILARANG Normalisasi Palsu**: DILARANG mengubah P/E negatif menjadi nilai mutlak (`Math.abs`), menyembunyikannya menjadi `null` / `N/A`, atau melakukan pencarian mundur (_backward-fallback_) ke kuartal lampau yang positif.
+        - **Indikator Visual Status Rugi**: Angka P/E negatif tetap ditampilkan dengan warna merah khas rugi (`#ff5c72`) dan badge status **`Rugi`** agar investor langsung memahami konteks emiten yang sedang defisit tanpa menghilangkan data numerik P/E.
+        - **Pita Valuasi Historis**: Grafik P/E historis tetap mem-plot titik P/E negatif di bawah garis nol ($y < 0$) secara kontinu tanpa memotong/memutus garis grafik.
+        - **Pengecualian Agregat Sektor**: Pada perhitungan agregat bobot P/E industri/sektor, konstituen dengan laba negatif tetap dikecualikan dari pembagi agregat laba agar tidak mendistorsi kelipatan rata-rata industri yang sehat.
+    - **Basis Waktu EPS untuk Rasio P/E (TTM / Annualized 12-Bulan)**:
+        - Sesuai standar fundamental akuntansi pasar modal (BEI / IFRS / Bloomberg / FactSet), rasio P/E membandingkan harga saham (kapitalisasi perusahaan) dengan **laba 12 bulan (tahunan)**.
+        - Pembagian harga saham dengan laba 3 bulan (tanpa annualisasi) adalah cacat matematis fatal yang menggelembungkan P/E sebesar $4\times$ dan menciptakan tangga lonjakan vertikal (_cliff / square-wave_) pada grafik.
+        - Laporan keuangan kuartal interim WAJIB dihitung dalam basis tahunan 12 bulan: TTM riil 4 kuartal diskrit, atau _annualized factor_ ($EPS_{Q1} \times 4$, $EPS_{Q2} \times 2$, $EPS_{Q3} \times \frac{4}{3}$, $EPS_{FY} \times 1$). Angka laba dan EPS tetap apa adanya tanpa diubah esensinya, namun konsisten pada basis tahunan.
+    - **Pemisahan Perhitungan Price & P/E Sektor vs Sub-Sektor**:
+        - Sektor (Level 1) dan Sub-Sektor / Sub-Industri (Level 4) WAJIB dipisahkan perhitungannya secara independen, DILARANG meminjam pergerakan IHSG umum atau level target statis.
+        - Perhitungan pergerakan harga dan agregat P/E WAJIB menggunakan metode **Free Float Market Capitalization Weighted** dengan bobot saham publik `Weight For Index` dari file Ringkasan Saham BEI:
+          $$\text{P/E}_{\text{agregat}} = \frac{\sum (\text{Harga} \times \text{Free Float})}{\sum (\text{EPS Annualized} \times \text{Free Float})}$$
+          _(Hanya menghitung konstituen yang mencatatkan laba positif di kelompok bersangkutan)_.
+        - Saham dengan kapitalisasi _free float_ terbesar otomatis menjadi penggerak (_driver_) utama pergerakan sektor dan sub-sektor tersebut.
+
+19. **Aturan Standar Unit Testing & Validasi Kebenaran Data Avenir Terminal per Panel**:
+    - **Filosofi Data Integrity Testing**: Pengujian kebenaran data Avenir Terminal TIDAK BOLEH hanya menguji `200 OK`, melainkan WAJIB menguji **kebenaran matematis, konsistensi akuntansi, dan integritas data riil bursa IDX** secara terisolasi per panel (_Panel-by-Panel Unit Testing_).
+    - **Struktur Test Suite**: Semua unit test diletakkan terstruktur di `tests/Unit/Terminal/` dengan pemisahan kelas pengujian per modul:
+        1. `FundamentalPanelTest.php` (FA): Uji persamaan Neraca ($Aset = Liabilitas + Ekuitas \pm 5\%$), Formula EBITDA ($EBITDA \ge Laba\ Usaha$), Laba Bersih, Discrete Kuartalan ($Q2 = Q2_{cum} - Q1$, $Q3 = Q3_{cum} - Q2_{cum}$, $Q4 = FY - Q3_{cum}$), P/E TTM vs EPS Rugi (P/E negatif dihitung riil apa adanya $P/E = Harga / EPS_{TTM} < 0$, DILARANG null/NA), DCF/DDM Intrinsik dinamis.
+        2. `RawFinancialPanelTest.php` (FS): Uji normalisasi scaling mata uang (USD ke IDR kurs transaksi), konversi satuan (Jutaan $\div 10^3$, Full IDR $\div 10^9$ ke Miliar), zero-loss rounding.
+        3. `TechnicalRiskPanelTest.php` (TA): Uji kalkulasi Return Harian ($\ln(P_t/P_{t-1})$ atau $(P_t - P_{t-1})/P_{t-1}$), Histogram Distribusi Return, Skewness, Kurtosis, Value at Risk (VaR 95% & 99%), Moving Averages, Volatilitas Historis.
+        4. Tab Transaksi (`TX`): Dipecah terisolasi ke 5 test suite per panel:
+           - `TurnoverAndVwapPanelTest.php`: Nilai transaksi harian (Rp Miliar), SMA20 turnover, VWAP diskrit, dan deviasi harga vs VWAP.
+           - `VolumeIndicatorsPanelTest.php`: Volume ratio vs SMA20, OBV directional kumulatif, ADL, dan MFM boundary.
+           - `LiquidityAndTradingBehaviorPanelTest.php`: Rentang intraday, gap pembukaan, up/down volume ratio, dan ringkasan metrik likuiditas.
+           - `BrokerDailyActivityPanelTest.php`: Ranking Top Net Buyers/Sellers, rasio konsentrasi Top 1, Top 3, Top 5, dan evaluasi dominasi Big Money.
+           - `TopVolumeDaysPanelTest.php`: Sepuluh (10) hari volume terbesar, pengurutan tanggal kronologis terbalik (Date Descending), proteksi deduplikasi tanggal bursa, kalkulasi turnover Miliar & return %, serta klasifikasi akumulasi/distribusi/absorpsi.
+        5. `PatternPanelTest.php` (PT): Uji deteksi Dow Theory Swings (HH, HL, LH, LL) terkonfirmasi, boundary Support/Resistance, integritas deteksi formasi pola tanpa lookahead bias.
+        6. `AlgoPanelTest.php` (AL): Uji pembobotan skor regime, konsistensi sinyal backtest harian tanpa masa depan (_no future leakage_).
+        7. `QuantPanelTest.php` (QT): Uji model volatilitas GARCH-t, proyeksi Monte Carlo ($S_T = S_0 \exp(...)$), uji Random Walk (Variance Ratio test), pola musiman bulanan.
+        8. `FlowPanelTest.php` (FL): Uji klasifikasi Big Money Lapis A & B (Tiket $\ge 3\tau_t^D$, Lot Blok $V_{i,t} \ge 5\%$, Lot Pindah Tangan $PT_t$), Rumus LPM Bobot Ukuran Transaksi ($W_t$), Days to Exhaustion (DTE), 7 Fase Wyckoff (konfirmasi wajib 5 sesi berturut-turut), integrasi field mapping Invezgo API.
+        9. `ProfilePanelTest.php` (PF): Uji mapping sektor/sub-sektor IDX-IC, batas pemegang saham scripless KSEI $\ge 5\%$, bobot Free Float Market Cap Indexing.
+    - **Larangan Mocking Data Palsu (Anti-AI-Slop Test)**: Dilarang membuat unit test dengan data dummy sederhana 1 baris yang tidak merepresentasikan realitas laporan keuangan IDX. Test case WAJIB menguji skenario edge cases nyata:
+        - Emiten rugi operasional / EPS negatif (contoh: GOTO, BUKA).
+        - Emiten berdenominasi USD (contoh: AADI, ADRO, MEDC).
+        - Emiten skala kapitalisasi raksasa vs micro-cap.
+        - Laporan keuangan bolong/interim belum rilis.
+        - Periode libur bursa / suspensi saham.
+    - **Pipeline Otomasi Testing**: Sebelum commit/deploy, pengujian WAJIB dijalankan melalui `php artisan test --filter=Terminal` serta sinkronisasi dataset via `php artisan terminal:validate-data`.
+
+20. **Aturan Standar Satuan Finansial & Pencegahan Anomali Skala 1000x (Standard Financial Units & Scale Governance)**:
+    - **Single Source of Truth Satuan Internal**: Seluruh data laporan keuangan (`emiten_financials`, `terminal-data/*.json`, dan kalkulasi rasio) WAJIB dinormalisasi dan disimpan dalam satuan tunggal standar: **MILIAR IDR (Rp Miliar)** dengan basis numerik $1.0 = \text{Rp } 1.000.000.000$.
+    - **Pemberantasan Bug "Ratusan M Jadi Ratusan T" (1000x Overscale Bug)**:
+        - Ambang batas deteksi Full Rupiah diturunkan dari $10^{11}$ menjadi $\ge 10^9$ (Rp 1 Miliar). Emiten dengan aset/revenue Rp 5 Miliar s.d. Rp 99 Miliar Full Rupiah DILARANG KERAS jatuh ke pembagi Ribuan ($10^6$) yang menyebabkan nilainya meledak $1000\times$ menjadi puluhan/ratusan Triliun.
+        - Unit `'full'`, `'rupiah'`, `'idr'`, `'satuan'` WAJIB selalu dibagi $10^9$.
+        - Huruf unit `'m'` atau `'M'` pada konteks bursa Indonesia diakui sebagai **MILIAR** ($1.0$), BUKAN Million/Juta ($10^3$), kecuali angka mentahnya bernilai jutaan ($> 10^6$).
+    - **Standar Notasi Tampilan Frontend (B vs T)**:
+        - Nilai $< 1.000$ Miliar WAJIB ditampilkan dengan akhiran **`B`** (Billion / Miliar) atau kata **`Miliar`**. DILARANG KERAS menampilkan akhiran `T` (Triliun) pada nilai ratusan Miliar (contoh keliru: Revenue Rp 450 Miliar tertulis `450 T`; yang benar adalah **`450 B`** atau **`Rp 450 Miliar`**).
+        - Akhiran **`T`** (Triliun) HANYA BOLEH digunakan jika nilai $\ge 1.000$ Miliar (contoh: $2.500\text{ Miliar} \rightarrow \mathbf{2,50\text{ T}}$).
+    - **Guardrail Auto-Correction & Sanity Audit**:
+        - Jika emiten non-Big Cap (Market Cap $< 20.000$ Miliar) menghasilkan Aset atau Revenue $> 50.000$ Miliar ($50\text{ T}$), sistem otomatis memicu koreksi $1000\times$ via `FinancialScalingService::convertRecord`.
+        - Wajib diaudit secara massal menggunakan `php artisan terminal:validate-data` dan diuji secara matematis via `php artisan test --filter=FinancialUnitAndScalingTest`.
+
+21. **Aturan Standar Panel Header KPI Finansial & Panel Income Statement Chart (Kuartalan & TTM)**:
+    - **Panel 1 - Financial Summary Header (4 Kartu KPI Utama)**:
+        - **EPS (Kuartal Terakhir)**: Menampilkan EPS kuartalan terbaru dalam format IDR desimal (misal `1.654,6`). Arah pergerakan wajib diberi styling eksplisit: `up` (hijau `#22c98d`) jika $> 0$, dan `dn` (merah `#ff5c72`) jika $\le 0$. Subteks wajib: `kuartal terakhir`.
+        - **ROE (Kuartalan)**: Dihitung dari perbandingan laba bersih kuartalan terhadap ekuitas kuartal bersangkutan (annualized $\times 4$ atau discrete basis). Format: persentase satu desimal (misal `20,5%`). Jika ekuitas $\le 0$ (Defisiensi Modal), ROE WAJIB bernilai `null` / `N/A`. Subteks wajib: `kuartalan`.
+        - **NET MARGIN (Kuartalan)**: Dihitung dari $\frac{Net\ Profit_Q}{Revenue_Q} \times 100\%$. Format: persentase satu desimal (misal `24,7%`). Wajib memiliki proteksi pembagian nol (jika revenue $= 0$, nilai margin = `null`). Subteks wajib: `kuartalan`.
+        - **D/E MRQ (Debt-to-Equity Most Recent Quarter)**: Dihitung dari $\frac{Total\ Liabilities_{MRQ}}{Total\ Equity_{MRQ}}$. Format: rasio pengali dengan simbol 'x' (misal `0,61x`). Klasifikasi risiko: $< 1.5x$ konservatif (hijau), $1.5 - 3.0x$ moderat (kuning), $> 3.0x$ agresif (merah). Jika ekuitas $\le 0$, D/E wajib `null` guna mencegah rasio utang negatif semu. Subteks wajib: `MRQ`.
+        - **Metadata Emiten**: Header wajib menampilkan logo, ticker, nama resmi PT, tag sektor, sub-industri, serta tanggal laporan keuangan resmi (`FS MM/DD/YYYY`).
+    - **Panel 2 - Income Statement Chart (Fitur Kuartalan & TTM)**:
+        - **4 Metrik Utama**: Mendukung pemilihan 4 pos laba rugi: `Revenue` (`rev_q`), `Gross Profit` (`gp_q`), `Net Profit` (`ni_q`), dan `EBITDA` (`ebitda_q`).
+        - **2 Basis Waktu (Toggle TTM vs Per Kuartal)**:
+            - **Per Kuartal (Discrete 3-Bulanan)**: Angka discrete murni yang di-unaccumulate dari laporan keuangan kumulatif IDX ($Q1 = Q1_{cum}$, $Q2 = Q2_{cum} - Q1$, $Q3 = Q3_{cum} - Q2_{cum}$, $Q4 = FY - Q3_{cum}$).
+            - **TTM (Rolling 4 Kuartal Sum)**: Jumlah berjalan 4 kuartal berurutan ($\sum_{k=0}^3 Q_{i-k}$). Tiga (3) titik pertama WAJIB bernilai `null` karena membutuhkan minimal 4 kuartal berurutan.
+        - **Pertumbuhan YoY (Garis Oranye Sumbu Kanan)**:
+            - Dihitung dari persentase selisih terhadap periode yang sama 4 kuartal sebelumnya: $\frac{Val_t - Val_{t-4}}{|Val_{t-4}|} \times 100\%$.
+            - Wajib memiliki *zero-division guard*: jika nilai 4 kuartal lalu bernilai 0 atau tidak tersedia, hasil YoY wajib `null` (BUKAN `INF` atau `NaN`), dan header menampilkan *"YoY tidak tersedia"*.
+        - **Sanitasi Top-Line Non-Negatif**: Jika laporan tahunan disajikan ulang (restatement/spin-off) sehingga pendapatan kumulatif periode baru lebih kecil dari periode sebelumnya, hasil unaccumulate Revenue & Gross Profit yang bernilai negatif WAJIB di-clamp menjadi 0 agar tidak merusak kanvas visual grafik.
+        - **Integritas EBITDA**: $EBITDA \ge Operating\ Profit$ (Laba Usaha) jika biaya depresiasi & amortisasi $\ge 0$.
+        - **Header Chart Dinamis & Interaktif**:
+            - Format nominal angka wajib mematuhi standar $B$ vs $T$ ($< 1.000$ Miliar $\implies$ `B`, $\ge 1.000$ Miliar $\implies$ `T`, contoh AADI: `24,04T`).
+            - Header sinkron dengan titik hover kuartal yang ditunjuk oleh kursor pengguna (menampilkan nilai bar, persentase YoY, dan label periode seperti `24,04T +21.6% YoY 26 Q2`).
+    - **Pipeline Pengujian Wajib**:
+        - Kedua panel wajib diuji secara matematis melalui [FinancialSummaryHeaderPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/FinancialSummaryHeaderPanelTest.php) dan [IncomeStatementPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/IncomeStatementPanelTest.php) (`php artisan test --filter=Terminal`).
+        - Seluruh dataset 985 emiten wajib diaudit bebas error matematis via `php artisan terminal:validate-data`.
+
+22. **Aturan Standar Panel Valuasi Historis (P/E, P/BV, P/S & Kisaran Wajar)**:
+    - **Metrik 1 - P/E TTM (Price to Earnings)**:
+        - Dihitung dari $\frac{Harga}{EPS_{TTM}}$ berbasis laba 12 bulan berjalan (TTM murni).
+        - **Penanganan Emiten Rugi (P/E Negatif Riil)**: Jika $EPS < 0$ atau $Laba\ Bersih_{TTM} < 0$, rasio P/E WAJIB menampilkan nilai negatif riilnya (contoh: `-11,83x`, `-25,4x`), BUKAN `N/A (Rugi)` atau `null`. P/E negatif adalah data bernilai bagi investor untuk menganalisis risiko dan rasio rugi terhadap harga. Status valuasi ditandai **`Rugi`** berwarna merah (`#ff5c72`). DILARANG KERAS melakukan *backward-fallback* ke kuartal lampau atau mengubah nilainya menjadi positif semu.
+    - **Metrik 2 - P/BV (Price to Book Value)**:
+        - Dihitung dari $\frac{Harga}{BVPS}$ saat ekuitas perusahaan positif.
+        - **Proteksi Defisiensi Modal**: Jika Total Ekuitas $\le 0$ atau $BVPS \le 0$, rasio P/BV WAJIB bernilai `null`, status valuasi **`Defisiensi Modal`** (`#ff5c72`), dan KPI card menampilkan **`N/A (Defisiensi Modal)`**. Pita wajar (band) dilarang digambar melayang.
+    - **Metrik 3 - P/S (Price to Sales & Top-Line Champion)**:
+        - Dihitung dari $\frac{Market\ Cap}{Revenue_{TTM} \times 10^9}$ atau $\frac{Harga}{SPS}$.
+        - Wajib menggunakan Revenue TTM 4 kuartal berjalan diskrit (DILARANG annualisasi sederhana $Q1 \times 4$).
+        - Rentang batas outlier audit massal 985 emiten adalah $0,05\times - 30,0\times$.
+    - **Aturan UX Hierarki Fallback Otomatis**:
+        - Jika emiten mengalami krisis ganda ($P/E < 0$ Rugi DAN $P/BV \rightarrow \text{Defisiensi Modal}$), antarmuka Terminal tetap menyajikan angka P/E negatif riilnya, dan tab aktif dapat merekomendasikan **`P/S`** sebagai metrik pembanding positif (*top-line champion*).
+    - **Statistik Pita Wajar & Evaluasi 5-Tingkat**:
+        - Menggunakan **10% Trimmed Mean** (memotong 10% data tertinggi dan terendah) dan standar deviasi terkoreksi ($SD = \frac{SD_{trim}}{0,70}$).
+        - Kisaran Wajar: pita area $[Mean - SD, Mean + SD]$.
+        - 5 Tingkat Status: `Sangat Murah` ($< -2SD$), `Murah` ($< -1SD$), `Wajar` (rentang $Mean \pm 1SD$), `Mahal` ($> +1SD$), `Sangat Mahal` ($> +2SD$).
+    - **Absolute & Cyclical Valuation Guardrails**:
+        - $P/BV \le 1,05\times$ atau di bawah rata-rata industri/sektor, serta $P/S \le 0,60\times$ dilarang dicap *Mahal* (otomatis dikoreksi ke *Wajar*).
+        - Saham siklikal dengan $P/E \le 8,5\times$ atau di bawah rata-rata sektor/sub-industri dilarang dicap *Mahal*.
+    - **Point-in-Time Discrete Step-Hold Baseline (Revisi Kesepakatan Analis - 09 Nov 2026)**:
+        - Pembagi valuasi harian (EPS, BVPS, SPS) bersifat **tetap/konstan (fixed)** per kuartal berjalan mengikuti data laporan keuangan resmi terbaru yang telah rilis (*point-in-time filing release date*).
+        - **Dinamika Harian 100% Digerakkan Harga Pasar**: Satu-satunya variabel yang menggerakkan garis grafik P/E, P/BV, dan P/S setiap hari adalah fluktuasi harga penutupan saham ($P_t / \text{EPS}_{\text{fixed}}$).
+        - **Penghapusan Interpolasi Linier (Eliminasi Anomali Hiperbola)**: Logika *Rolling Linear Transition* lama resmi dihapus/digantikan karena terbukti menciptakan efek samping lengkungan hiperbola abnormal ($1/x$) saat harga saham stagnan/suspensi (seperti kasus TGUK).
+        - **Transparansi Lompatan Kuartal (*Earnings Shock*)**: Nilai pembagi baru mulai berlaku tepat pada tanggal rilis laporan keuangan kuartal bersangkutan. Perubahan nilai pembagi kuartal yang menghasilkan lompatan tangga vertikal (*step jump*) diakui sebagai peristiwa fundamental riil pasar modal yang transparan tanpa rekayasa *smoothing* buatan.
+        - Titik terakhir (live) wajib mengunci presisi pada data kuartal terbaru tanpa distorsi.
+    - **Pemisahan Sumbu Y Ganda (Dual-Axis Y-Scale - Instruksi Mutlak Client)**:
+        - Grafik valuasi historis (P/E, P/BV, P/S) WAJIB menggunakan **Sumbu Y Terpisah (Dual-Axis)**:
+            - **Sumbu Kiri (`yAxisID: 'y'`)**: Khusus untuk garis emiten dan batas wajar emiten (Mean dan Band Wajar), dengan skala adaptif fokus terhadap riwayat emiten itu sendiri.
+            - **Sumbu Kanan (`yAxisID: 'y1'`)**: Khusus untuk Benchmark (Sub-Industri, Sektor, dan IHSG) dengan skala independen.
+        - **DILARANG KERAS menyatukan seluruh metrik ke dalam sumbu tunggal** ketika emiten berada di level ekstrim atau negatif (seperti ACST rugi -52x atau ADMG turnaround -247x), karena penyatuan sumbu menyebabkan garis sektor dan industri tergencet gepeng menjadi "garis doang" di bagian atas kanvas grafik.
+        - Legend menampilkan label sumbu yang jelas dengan penanda `(kanan: ...)` pada metrik benchmark agar pembacaan investor transparan dan profesional.
+    - **Penskalaan Dinamis Y Adaptif (Adaptive Focused Y-Scale)**:
+        - Batas minimum dan maksimum sumbu Y dihitung secara adaptif dari seluruh data yang aktif ditampilkan di chart dengan margin ~15% ($yMin = \max(0, \lfloor minV \times 0,85 \rfloor)$, $yMax = \lceil maxV \times 1,15 \rceil$).
+        - DILARANG mematok batas atas artifisial tinggi (seperti memaksakan minimal 25x–30x) yang menyebabkan garis emiten berhimpitan dan terlihat mendatar/flat di dasar grafik (*"Udah sebulan ga ada perubahan"*).
+    - **Pencegahan Osilasi Sawtooth / Gigi Gergaji Benchmark**:
+        - Benchmark industri dan sektor wajib dilengkapi *sanity guardrails* (P/E industri $3,5\times$ s.d. $32,0\times$, P/BV $0,35\times$ s.d. $5,5\times$, P/S $0,15\times$ s.d. $5,0\times$).
+        - Respon elastisitas harian wajib diredam ($marketFactor \in [0,75, 1,35]$, $multiplier = 1,0 + 0,25 \times (marketFactor - 1,0)$) guna mengeliminasi lonjakan un-annualized kuartal hingga $61\times$ yang membentuk pola gigi gergaji segitiga.
+        - Alias mapping subsektor wajib lengkap mencakup subsektor multifinance (`G2` / `Consumer Financing` / `Pembiayaan Konsumen` / `Financing Service`) dan perbankan (`G1` / `Banks` / `Bank`).
+    - **Pipeline Pengujian Wajib**:
+        - Panel diuji secara matematis melalui [ValuationPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/ValuationPanelTest.php) (`php artisan test --filter=ValuationPanelTest`, 16 unit tests, 118 assertions).
+        - Seluruh dataset 985 emiten diaudit via `php artisan terminal:validate-data`.
+
+23. **Aturan Standar Panel Transaksi & Likuiditas Saham (Tab TX — Standard Transaction & Liquidity Rules - Stockbit Baseline)**:
+    - **Metrik 1 - Nilai Transaksi Harian (Turnover)**:
+        - Dihitung dari $Turnover = \frac{Harga \times Volume}{10^9}$ dalam satuan standar **Miliar IDR (Rp Miliar)**.
+        - Rata-rata bergerak turnover 20-sesi ($SMA_{20}(Turnover)$) ditampilkan sebagai garis pembanding likuiditas.
+        - Wajib menyajikan ringkasan likuiditas: Turnover Median, Turnover Rata-rata, Turnover Tertinggi, dan Volume Rata-rata lembar/hari.
+    - **Metrik 2 - Volume Ratio vs Rata-rata 20 Hari**:
+        - Dihitung dari $VolRatio_t = \frac{Volume_t}{SMA_{20}(Volume_t)}$.
+        - Nilai $> 1,0\times$ menandakan volume di atas normal (lonjakan aktivitas / anomali pasar), sedangkan $> 2,0\times$ menandakan lonjakan volume signifikan (*volume spike*).
+        - Wajib memiliki proteksi pembagian nol jika $SMA_{20}(Volume) = 0$ (saham suspensi / tidur) dengan fallback $1,0\times$.
+    - **Metrik 3 - On-Balance Volume (OBV Kumulatif)**:
+        - Dihitung secara diskrit: $OBV_t = OBV_{t-1} + Volume_t$ jika $C_t > C_{t-1}$; $OBV_t = OBV_{t-1} - Volume_t$ jika $C_t < C_{t-1}$; dan $OBV_t = OBV_{t-1}$ jika $C_t = C_{t-1}$.
+        - Ditampilkan dalam satuan **Juta Lembar Kumulatif** ($OBV / 10^6$) untuk mendeteksi divergensi volume terhadap harga (akumulasi diam-diam saat harga sideways).
+    - **Metrik 4 - Accumulation/Distribution Line (ADL) & Money Flow Multiplier (MFM)**:
+        - Money Flow Multiplier: $MFM = \frac{(Close - Low) - (High - Close)}{High - Low} = \frac{2 \times Close - High - Low}{High - Low}$.
+        - Batas rentang mutlak $MFM \in [-1,0, +1,0]$. Jika $High == Low$ (saham terkunci ARA/ARB atau tanpa pergerakan), $MFM$ WAJIB bernilai $0,0$ guna mencegah *divide-by-zero*.
+        - Money Flow Volume: $MFV = MFM \times Volume$. $ADL_t = ADL_{t-1} + MFV_t$ (satuan Juta Lembar).
+    - **Metrik 5 - Volume-Weighted Average Price (VWAP) & Jarak Harga**:
+        - Dihitung dari $VWAP = \frac{\sum (Close_i \times Volume_i)}{\sum Volume_i}$.
+        - Jarak harga penutupan terakhir terhadap VWAP: $\left(\frac{Close_{last}}{VWAP} - 1\right) \times 100\%$.
+        - Ditampilkan dengan styling eksplisit: hijau jika harga di atas VWAP (premi bullish), dan merah jika di bawah VWAP (diskon bearish).
+    - **Metrik 6 - Rentang Harian (High-Low) & Gap Pembukaan**:
+        - Rentang Harian: $\frac{High_t - Low_t}{Close_t} \times 100\%$ (selalu $\ge 0\%$ sebagai proxy volatilitas intraday).
+        - Gap Pembukaan: $\left(\frac{Open_t}{Close_{t-1}} - 1\right) \times 100\%$ dengan penghitungan total frekuensi Gap Up ($> 0$) vs Gap Down ($< 0$).
+    - **Metrik 7 - Rasio Volume Hari Naik vs Turun (Up/Down Volume Ratio)**:
+        - Dihitung dari $\frac{\sum Volume_{\text{Hari Naik}}}{\sum Volume_{\text{Hari Turun}}}$.
+        - Rasio $\ge 1,0$ menandakan dominasi volume pada hari-hari penguatan harga (indikasi kuat akumulasi pasar).
+    - **Metrik 8 - Aktivitas Broker Harian & Rasio Konsentrasi**:
+        - Menampilkan Top Buyer & Top Seller per kode broker dari database Broker Summary IDX.
+        - Rasio Konsentrasi Top 1, Top 3, dan Top 5 dihitung dari persentase nilai akumulasi terhadap total transaksi ($\frac{\sum_{i=1}^k Value_i}{TotalValue} \times 100\%$). Konsentrasi Top 3 $\ge 60\%$ menandakan pasar dikendalikan oleh bandar/institusi besar (*Big Money concentration*).
+    - **Metrik 9 - Sepuluh (10) Hari Volume Terbesar**:
+        - Menampilkan 10 sesi dengan volume perdagangan tertinggi beserta tanggal, volume (jt lembar), turnover (Rp Miliar), harga close, return harian (%), dan rentang intraday (%).
+    - **Pipeline Pengujian Wajib**:
+        - Seluruh modul Transaksi diuji secara matematis dan terisolasi melalui 5 test suite panel: [TurnoverAndVwapPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/TurnoverAndVwapPanelTest.php), [VolumeIndicatorsPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/VolumeIndicatorsPanelTest.php), [LiquidityAndTradingBehaviorPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/LiquidityAndTradingBehaviorPanelTest.php), [BrokerDailyActivityPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/BrokerDailyActivityPanelTest.php), dan [TopVolumeDaysPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/TopVolumeDaysPanelTest.php) (`php artisan test tests/Unit/Terminal/TurnoverAndVwapPanelTest.php tests/Unit/Terminal/VolumeIndicatorsPanelTest.php tests/Unit/Terminal/LiquidityAndTradingBehaviorPanelTest.php tests/Unit/Terminal/BrokerDailyActivityPanelTest.php tests/Unit/Terminal/TopVolumeDaysPanelTest.php`).
+
+24. **Aturan Metodologi Baku Benchmark Harian (Daily Price Benchmark ÷ EPS Aggregate — Client Ground Truth Baseline `PE_Daily_AADI_vs_Benchmark-2.xlsx`):**
+    - **Filosofi & Single Source of Truth**: Sesuai file acuan baku client `PE_Daily_AADI_vs_Benchmark-2.xlsx`, seluruh data benchmark harian (Sub-Sektor, Sektor, dan Pasar/IHSG) DILARANG KERAS menggunakan konstanta flat statis (misal mematok Coal 9.88x atau Energy 10.45x) yang menyebabkan pergerakan benchmark mendatar kaku ("garis doang").
+    - **Rumus Baku 2-Tahap**:
+      $$\text{Benchmark P/E}(t) = \frac{\text{Daily Price Benchmark}(t)}{\text{EPS Aggregate}(t)}$$
+    - **Tiga (3) Tingkatan Metodologi Benchmark**:
+      1. **Sub-Sektor (Level 4, contoh: Coal Production / A121)**:
+         - *Daily Price*: Total Market Capitalization harian seluruh konstituen sub-sektor ($\sum \text{Market Cap}_i(t)$ dalam Rp Miliar).
+         - *EPS Aggregate*: Total Laba Bersih Trailing 12-Bulan (TTM) seluruh konstituen sub-sektor ($\sum \text{Trailing Profit}_i$ dalam Rp Miliar).
+         - *Formula*: $\text{P/E}_{\text{sub}}(t) = \frac{\sum \text{Market Cap}_i(t)}{\sum \text{Trailing Profit}_i(t)}$.
+         - *Nilai Acuan Resmi Client*: Coal Production per 22 Oktober 2026 adalah **$14,89\times$** (Rp 991.291 Miliar $\div$ Rp 66.561 Miliar).
+      2. **Sektor (Level 1, contoh: Sektor Energi / A / IDX Energy)**:
+         - *Daily Price*: Nilai Indeks Sektoral Harian resmi BEI ($\text{Indeks}(t)$, contoh: 2.594,14).
+         - *EPS Aggregate*: Implied EPS bulanan dari PER resmi BEI:
+           $$\text{EPS Agregat Sektor} = \frac{\text{Indeks Akhir Bulan}}{\text{PER Resmi BEI Bulan Bersangkutan}}$$
+         - *Formula*: $\text{P/E}_{\text{sektor}}(t) = \frac{\text{Indeks Sektoral}(t)}{\text{EPS Agregat}}$.
+         - *Nilai Acuan Resmi Client*: Sektor Energi per 22 Oktober 2026 adalah **$11,36\times$** ($2.594,14 \div 228,27$).
+      3. **Pasar (IHSG / `__mkt`)**:
+         - *Daily Price*: Nilai penutupan IHSG harian resmi BEI (contoh: 5.388,10).
+         - *EPS Aggregate*: Implied Market EPS bulanan dari Market PER resmi BEI:
+           $$\text{EPS Agregat IHSG} = \frac{\text{IHSG Akhir Bulan}}{\text{Market PER Resmi Bulan Bersangkutan}}$$
+         - *Formula*: $\text{P/E}_{\text{ihsg}}(t) = \frac{\text{IHSG}(t)}{\text{EPS Agregat IHSG}}$.
+         - *Nilai Acuan Resmi Client*: IHSG per 22 Oktober 2026 adalah **$11,65\times$** ($5.388,10 \div 462,48$).
+    - **Metrik Valuasi Emiten (Kasus Baku AADI)**:
+      - P/E AADI terakhir per 22 Oktober 2026: **$6,16\times$** (Harga Rp 8.950 $\div$ EPS trailing Rp 1.452,4).
+      - Rata-rata sejak listing ($Mean$): **$4,59\times$** (Simpangan baku $SD = 1,34\times$).
+      - Kisaran Wajar ($Mean \pm 1SD$): **$3,25\times - 5,93\times$** (Persentil $84,6\%$).
+      - Diskon AADI vs Sub-Sektor Coal Production: **$-58,6\%$** ($\frac{6,16 - 14,89}{14,89}$).
+      - Diskon AADI vs Sektor Energi: **$-45,8\%$** ($\frac{6,16 - 11,36}{11,36}$).
+    - **Pipeline Pengujian Wajib**:
+      - Wajib diuji secara matematis melalui test case `test_client_benchmark_methodology_daily_price_div_eps_aggregate` di `ValuationPanelTest.php` (`php artisan test --filter=ValuationPanelTest`).
+
+25. **Aturan Baku Metodologi EPS & P/E Sektor di Tab Fundamental (Free Float Weighted Aggregate):**
+    - **Filosofi & Single Source of Truth**: Sesuai kesepakatan tim riset & analis Avenir, metrik EPS dan P/E Sektor/Industri pada Tab Fundamental (`TabFundamental.vue`, `drawFundAnalysis`, `drawIndustry`) DILARANG MENGGUNAKAN konstanta statis dari file Excel bulanan bursa yang terlambat update atau menimbulkan duplikasi tab pembanding yang membingungkan user.
+    - **Standar Perhitungan Utama (Tampilan Utama)**:
+      - Menggunakan metode **Free Float Weighted Aggregate** riil yang mencakup **seluruh konstituen terdaftar** (termasuk emiten dalam posisi laba maupun rugi/defisit) agar mencerminkan porsi likuiditas pasar dan kinerja konsolidasi yang sesungguhnya:
+        $$\text{EPS Sektor}_{\text{FF}} = \frac{\sum_{i=1}^{N} (\text{EPS}_i \times \text{Free Float Shares}_i)}{\sum_{i=1}^{N} \text{Free Float Shares}_i} = \frac{\text{Total Laba Bersih Free Float}}{\text{Total Saham Beredar Free Float}}$$
+        $$\text{P/E Sektor}_{\text{FF}} = \frac{\sum_{i=1}^{N} (\text{Close Price}_i \times \text{Free Float Shares}_i)}{\sum_{i=1}^{N} (\text{EPS}_i \times \text{Free Float Shares}_i)} = \frac{\text{Total Market Cap Free Float}}{\text{Total Laba Bersih Free Float}}$$
+      - Otomatis ter-update (*real-time auto-updated*) setiap kali ada rilis laporan keuangan kuartalan baru (Q1/Q2/Q3/FY) tanpa perlu menunggu publikasi statistik bulanan bursa.
+    - **Standar Catatan Kaki / Transparansi Riset**:
+      - Kartu industri dan tabel posisi peer (`faPeer`, `ixNote`, `faPeerNote`) wajib menyematkan catatan kaki (*footnote*) transparan:
+        *`Metode: Free Float Weighted Aggregate (Seluruh Konstituen Terdaftar) · Auto-Updated`*
+      - Hal ini memberikan landasan argumen matematis yang kuat bagi tim analis Avenir saat berdiskusi dengan klien atau pihak eksternal mengenai alasan selisih angka dibanding statistik bulanan bursa.
+
+26. **Konektor Audit MCP & Penyesuaian Skala Laporan Keuangan IDX (`read_financial_xlsx`):**
+    - **Akses Langsung Dokumen Asli IDX**:
+      - Untuk keperluan audit independen data laba bersih dan komponen keuangan tanpa terdistorsi oleh kesalahan pembulatan pada tabel database, MCP Avenir wajib menyediakan tool `read_financial_xlsx`.
+      - Tool ini wajib membaca langsung sel dari file laporan keuangan resmi IDX (OpenXML `.xlsx` maupun file berbungkus/berekstensi `.zip`), membaca unit pembulatan resmi di lembar Informasi Umum (`1000000`), dan mengekstrak baris Laba Bersih yang Diatribusikan kepada Pemilik Entitas Induk (lembar `1311000`/`1321000`/`1312000`/`1322000`).
+      - Mengembalikan secara transparan: `ticker`, `entity_name`, `worksheet`, `cell`, `currency`, `unit`, `raw_value`, `period`, serta nilai kalkulasi `net_profit_parent_idr` dan `net_profit_parent_miliar`.
+    - **Standar Skala & Satuan Pembulatan**:
+      - Angka mentah laporan keuangan IDX wajib diskalakan mengikuti lembar `1000000` (`Ribuan` $\times 10^3$, `Jutaan` $\times 10^6$, `Miliar` $\times 10^9$, `Penuh` $\times 1$). Dilarang menerapkan asumsi pembagian naif pada angka mentah tanpa mempertimbangkan satuan pelaporan resmi emiten.
+
+27. **Aturan Baku Panel Valuasi & Metodologi Perhitungan EPS (Single Source of Truth Income Statement):**
+    - **Filosofi & Single Source of Truth EPS**:
+      - Sesuai arahan analis (Mas Wisnu & Mas Martha) dan standar pasar modal, metrik EPS emiten di Avenir Terminal WAJIB mengambil nilai EPS per lembar saham dasar langsung dari baris Income Statement XBRL resmi IDX (`Laba (rugi) per saham dasar dari operasi yang dilanjutkan` pada sheet `13xxxxx`, `23xxxxx`, atau `33xxxxx`).
+      - DILARANG KERAS membagi laba bersih secara manual jika EPS resmi per lembar saham telah tercantum di laporan keuangan, guna menghindari distorsi unit pelaporan (Rupiah penuh vs ribuan/jutaan/miliar) dan deviasi dari rata-rata tertimbang saham beredar (*weighted average shares* vs *listed shares*).
+    - **Konversi Mata Uang Asing (USD / Asing ke IDR Berbasis JISDOR Kuartalan)**:
+      - Seluruh laporan keuangan emiten yang dilaporkan dalam mata uang asing (seperti USD pada AADI, ADRO, MEDC, ITMG, BYAN, dsb.) WAJIB dinormalisasi ke IDR menggunakan kurs penutupan transaksi **JISDOR (Jakarta Interbank Spot Dollar Rate) / Bank Indonesia** pada periode laporan bersangkutan sebelum dihitung ke metrik valuasi IDR.
+      - Pos neraca, laba rugi, dan arus kas dinormalisasi ke standar **Miliar IDR**, sedangkan metrik per lembar saham ($\text{EPS}$ dan $\text{BVPS}$) dikonversi ke **Rupiah Penuh** ($\text{EPS}_{\text{IDR}} = \text{EPS}_{\text{USD}} \times \text{Kurs JISDOR}$).
+      - Nilai kurs JISDOR kuartalan dikelola dan diperbarui secara dinamis melalui tabel `exchange_rates` via perintah:
+        ```bash
+        php artisan currency:sync-jisdor
+        ```
+      - Jika koneksi luar terputus, sistem menggunakan tabel nilai historis fallback di `App\Services\FinancialScalingService::getHistoricalUsdRate()`.
+    - **Annualisasi Kuartal untuk Trailing 12-Bulan (EPS TTM)**:
+      - Rasio annualisasi resmi kuartalan IDX/Terminal:
+        * Kuartal I ($Q1$ / 3 Bulan): $\text{EPS TTM} = \text{EPS}_{Q1} \times 4,0$
+        * Kuartal II ($Q2$ / 6 Bulan): $\text{EPS TTM} = \text{EPS}_{Q2} \times 2,0$
+        * Kuartal III ($Q3$ / 9 Bulan): $\text{EPS TTM} = \text{EPS}_{Q3} \times \frac{4}{3} \approx 1,333\times$
+        * Tahunan ($FY$ / $Q4$ / 12 Bulan): $\text{EPS TTM} = \text{EPS}_{FY} \times 1,0$
+      - **Fallback Chain**: Hanya jika kolom `eps` bernilai `NULL` (data arsip lama pra-XBRL), sistem diizinkan fallback ke kalkulasi:
+        $$\text{EPS TTM}_{\text{fallback}} = \frac{\text{Net Profit Parent TTM (skala penuh)}}{\text{Listed / Outstanding Shares}}$$
+    - **Metrik Panel Valuasi (Tab Fundamental)**:
+      1. **P/E TTM Emiten**:
+         $$\text{P/E TTM} = \frac{\text{Harga Penutupan Terakhir (Close)}}{\text{EPS TTM}}$$
+         - Emiten merugi ($\text{EPS TTM} \le 0$): Nilai P/E negatif dicatat apa adanya (sesuai Pasal 18) dan status valuasi ditandai `Rugi`.
+      2. **Rata-rata Wajar & Pita Valuasi ($Mean \pm 1SD$)**:
+         - Rata-rata wajar dihitung dari *10% Trimmed Mean* dari deret historis P/E harian emiten untuk mengeliminasi outlier ekstrem.
+         - Simpangan baku trimmed dikoreksi terhadap distribusi normal ($\sigma = \frac{SD_{\text{trimmed}}}{0,70}$).
+         - Kisaran Wajar: $[\text{Batas Bawah}, \text{Batas Atas}] = [\max(0,1, Mean - 1SD), Mean + 1SD]$.
+      3. **Persentil Valuasi**:
+         $$\text{Persentil} = \frac{\text{Jumlah hari dengan P/E} \le \text{P/E Saat Ini}}{\text{Total Hari Riwayat Historis (N)}} \times 100\%$$
+      4. **Klasifikasi Status Valuasi & Guardrails**:
+         - `Murah`: $\text{P/E} < Mean - 1SD$ (Persentil $< 20\%$)
+         - `Wajar`: $Mean - 1SD \le \text{P/E} \le Mean + 1SD$ (Persentil $20\% - 80\%$)
+         - `Mahal`: $\text{P/E} > Mean + 1SD$ (Persentil $> 80\%$)
+         - **Guardrail Siklikal & Absolut**: Jika status terdeteksi `Mahal`, namun $\text{P/E} \le 8,5\times$ ATAU $\text{P/E} \le \text{P/E Sektor}$, maka status WAJIB dikoreksi menjadi `Wajar` (mencegah saham berkinerja siklikal dengan valuasi murah dicap mahal).
+         - `Rugi`: Jika $\text{EPS TTM} \le 0$.
+         - `Defisiensi Modal`: Jika Ekuitas atau Book Value $\le 0$.
+      5. **P/E Sektor (Agregat Pasar Modal / Metodologi Analis Sektor)**:
+         - Formula agregat kapitalisasi pasar terhadap laba bersih emiten berlaba:
+           $$\text{P/E Sektor} = \frac{\sum_{i \in \text{Berlaba}} (\text{Harga}_i \times \text{Saham}_i)}{\sum_{i \in \text{Berlaba}} (\text{EPS Disetahunkan}_i \times \text{Saham}_i)}$$
+         - Alternatif formulasi analis (Wisnu/Marta):
+           $$\text{P/E Sektor} = \frac{\text{Price Index Sektor}}{\sum_{i \in \text{Berlaba}} \text{EPS}_i}$$
+           *(Emiten yang merugi dikeluarkan dari pembagi agar tidak mendistorsi valuasi sektor).*
+      6. **IHSG P/E**:
+         $$\text{P/E IHSG} = \frac{\text{Indeks IHSG}}{\text{EPS Agregat Pasar}}$$
+    - **Pipeline Pengujian Wajib**:
+      - Seluruh formula wajib tervalidasi lulus melalui test suite: `php artisan test tests/Unit/Terminal/ValuationPanelTest.php tests/Unit/Terminal/FundamentalPanelTest.php`.
+
+28. **Aturan Baku Pengelolaan Kuota Invezgo API, Pemulihan Data Kosong (Backfill), dan Protokol Alert Multi-Channel:**
+    - **Filosofi & Kebutuhan Token Harian**:
+      - Data Broker Summary pasar reguler (`RG`) diambil dari Invezgo API menggunakan alokasi 1 token per emiten per tanggal transaksi.
+      - Pada hari bursa aktif di Bursa Efek Indonesia (IDX), terdapat sekitar **~850 s.d. 900 emiten aktif bertransaksi** (bebas suspensi). Oleh karena itu, kebutuhan konsumsi token harian bursa adalah **$\approx 900$ token / hari kerja (Senin–Jumat)**.
+    - **Evaluasi Kecukupan Kuota untuk Hari Kerja Besok**:
+      - Setiap kali proses sinkronisasi API dijalankan (baik otomatis terjadwal maupun manual), sistem WAJIB mengevaluasi sisa kuota terhadap kebutuhan hari kerja berikutnya melalui `App\Services\InvezgoQuotaNotificationService`.
+      - **Ambang Batas Status Kuota**:
+        * **AMAN (`safe`)**: Sisa kuota $\ge 2.700$ token ($\ge 3$ hari kerja bursa).
+        * **PERINGATAN (`warning`)**: Sisa kuota antara $900 - 2.699$ token ($< 3$ hari kerja bursa).
+        * **KRITIS (`critical`)**: Sisa kuota $< 900$ token. Kuota **TIDAK AKAN CUKUP** untuk penarikan data besok!
+        * **HABIS (`exhausted`)**: Sisa kuota $\le 0$ token ATAU API mengembalikan respon `HTTP 429 Too Many Requests`.
+    - **Protokol Notifikasi Otomatis Multi-Channel**:
+      - Jika status kuota terdeteksi **KRITIS** atau **HABIS**, sistem WAJIB otomatis mengirimkan alert ke 3 saluran secara simultan:
+        1. **Telegram Bot**: Dikirim ke grup resmi **`AVENIR MONITORING`** (`services.telegram.chat_id`) dengan format visual indikator kuota, sisa token, dan dampak terhadap hari kerja besok.
+        2. **Email Admin**: Dikirim ke email operasional **`avenircapital24@gmail.com`** dan `admin@researchavenir.com`.
+        3. **Sistem Log & Database**: Dicatat ke `Log::alert()` dan tabel `api_sync_logs` dengan status `quota_alert` / `quota_exhausted`.
+    - **Proteksi Server dari HTTP 429**:
+      - Command `broker:sync-from-invezgo` wajib memonitor status 429 berturut-turut. Jika terdeteksi $3\times$ berturut-turut, proses sync WAJIB dihentikan seketika (*early break*) untuk mencegah spamming koneksi dan pemborosan CPU server, lalu memicu notifikasi darurat.
+    - **Prosedur Pemulihan Data Kosong (Backfill Manual via SSH)**:
+      - Jika kuota sempat habis dan terdapat hari bursa yang kosong (contoh kasus tanggal 30/10 s.d. 04/11), programmer WAJIB menjalankan penarikan data susulan melalui command:
+        ```bash
+        cd /home/avenir/live_html
+        php artisan broker:sync-from-invezgo --start=YYYY-MM-DD --end=YYYY-MM-DD --market=RG
+        ```
+        Atau berjalan di latar belakang (*background*):
+        ```bash
+        nohup php artisan broker:sync-from-invezgo --start=YYYY-MM-DD --end=YYYY-MM-DD --market=RG >> storage/logs/broker-sync-recovery.log 2>&1 &
+        ```
+      - Setelah sync selesai, jalankan pembaruan cache Terminal:
+        ```bash
+        php artisan terminal:build-data --tab=flow
+        ```
+    - **Command Audit Mandiri Kuota**:
+      - Programmer dapat memeriksa status kuota dan menguji notifikasi kapan saja via:
+        ```bash
+        php artisan invezgo:check-quota --notify
+        ```
+
+29. **Aturan Migrasi & Pengembangan Watchlist v2: Avenir AI & Avenir Picks (Update 19 November 2026):**
+    - **Status Branch**: Diimplementasikan terlebih dahulu di branch `master` (Demo: `demo.researchavenir.com`, `/home/avenir/public_html`). Belum di-deploy ke `live` (`/home/avenir/live_html`).
+    - **Sinkronisasi Data Live -> Demo (2026-11-19)**:
+      - Database `db_avenir_live` telah di-sync ke `db_avenir` (backup demo tersimpan di `/tmp/demo_backup_20261119.sql.gz`), dengan sanitasi email user non-tim menjadi `user_<id>@demo-avenir.test`.
+      - Storage `/home/avenir/live_html/storage/app/` telah di-rsync ke `/home/avenir/public_html/storage/app/` (`--update`, exclude `webmail_db.sqlite`).
+    - **File Baru & Modifikasi**:
+      - Backend Service: `app/Services/WatchlistAiPicksService.php` (`buildUniJson(130, 'watchlist_uni_full.json')`, `buildAiSnapshotJson($uniData)`, `buildBenchmarksJson()`).
+      - Baseline Benchmark: `resources/data/watchlist_benchmarks_baseline.json` (211 sesi IHSG & LQ45 `2026-01-02` s.d. `2026-11-18`, di-extend otomatis dari tabel `market_snapshots`).
+      - Artisan Command: `app/Console/Commands/CalculateWatchlistCommand.php` (otomatis membangun `watchlist_uni_full.json`, `watchlist_ai_snapshot.json`, dan `watchlist_benchmarks.json` saat `php artisan watchlist:calculate`).
+      - Controller & Route: `WatchlistController::aiPicksData` pada `GET /api/watchlist/ai-picks-data` (middleware `['auth', 'verified', 'premium:watchlist']`).
+      - Frontend Engines:
+        - `resources/js/Composables/Watchlist/avenirScreenerDefinitions.js` (36 Trading screeners, `csaStruct`, `skorPeluang`, `dayRows`, `netAt`, `levels`)
+        - `resources/js/Composables/Watchlist/avenirMlEngine.js` (21-fitur Logistic Regression L2 λ=0.02, Adam optimizer 260 iter, walk-forward validation, `explain`, `similar`)
+        - `resources/js/Composables/Watchlist/avenirPicksEngine.js` (`createAvenirPicksEngine`, `createAvenirBenchmarks`, `createAvenirTradingEngine`, `AvenirPicksChart`)
+      - Frontend Components:
+        - `resources/js/Pages/Watchlist/Components/WatchlistAiScreener.vue` (Tab `AI Screener` NEW)
+        - `resources/js/Pages/Watchlist/Components/WatchlistPicks.vue` (Tab `Avenir Picks` NEW)
+        - `resources/js/Pages/Watchlist/Index.vue` (4 tab: `Trading`, `Investing`, `AI Screener`, `Avenir Picks`; deep-link `#trading`, `#investing`, `#ai-screener`, `#avenir-picks`; lazy fetch `/api/watchlist/ai-picks-data`)
+    - **Checklist Migrasi ke Branch `live` (Saat Siap Rilis)**:
+      1. Merge branch `master` ke `live` (atau cherry-pick commit Watchlist v2: AI Screener & Avenir Picks).
+      2. Pastikan `resources/data/watchlist_benchmarks_baseline.json` ikut ter-deploy.
+      3. Jalankan `npm run build` di `/home/avenir/live_html` agar bundle Vite terbaru aktif.
+      4. Jalankan `php artisan watchlist:calculate` di `/home/avenir/live_html` untuk men-generate 3 file JSON di `storage/app/`:
+         - `storage/app/watchlist_uni_full.json`
+         - `storage/app/watchlist_ai_snapshot.json`
+         - `storage/app/watchlist_benchmarks.json`
+      5. Pastikan permission `chown -R avenir:avenir storage/` dan jalankan `php artisan optimize:clear`.
+      6. Verifikasi tab `#ai-screener` dan `#avenir-picks` di `/desk-brief/watchlist`, serta cek response `GET /api/watchlist/ai-picks-data`.
+      7. **Catatan Integrasi Claude API (Opsional)**: Panel "Analis AI" di `WatchlistAiScreener.vue` berjalan dalam mode lokal secara default. Jika ke depan ingin mengaktifkan narasi LLM, tambahkan endpoint backend proxy (jangan menaruh API key di frontend).
+
+30. **[PENDING] Ownership → Pemegang Saham → Tab Insider: KSEI ≥1% + Manajemen Terverifikasi + Riwayat Kepemilikan (Rencana 20 November 2026):**
+    - **Status**: BELUM DIKERJAKAN (ditunda; prioritas saat ini Panel Valuasi P/E Avenir Terminal). Kerjakan di branch `master`/Demo dulu, jangan langsung di `live`.
+    - **Referensi prototype owner**: `Avenir_Ownership_Insider_1Pct_Management_History_PROTOTYPE(1)-2.html`, blok `INSIDER TAB — KSEI >=1% + VERIFIED MANAGEMENT`. Hanya sub-tab Insider yang diperluas; menu Ownership lain tidak diubah.
+    - **File target utama**: `resources/js/Pages/OwnershipIntelligence/Components/PemegangSahamPane.vue` (computed `issuerInsider` diganti logika `koleksiInsider`).
+    - **Keputusan owner**:
+      1. **Roster direksi/komisaris bersumber dari Laporan IDX** (pelapor dengan jabatan Direksi/Direktur/Dewan Komisaris/Komisaris). DILARANG menebak jabatan dari data KSEI atau dari besar porsi saham.
+      2. **Modal Riwayat Kepemilikan** wajib reusable (`HolderHistoryModal.vue`) dan dipasang di tab **Insider** serta tab **Pemegang Saham** (klik nama).
+      3. Pemisahan Laporan IDX dari arus KSEI belum dijawab eksplisit. Default: ikuti prototype (Laporan IDX = kartu terpisah POJK 4/2024, tidak dicampur ke Δ saham/arus KSEI). Konfirmasi ulang ke owner sebelum rilis ke live.
+    - **Aturan logika wajib**:
+      - Basis tampilan = semua pemegang ≥1% KSEI + manajemen terverifikasi (termasuk yang <1%).
+      - Filter scope: `Seluruh ≥1% + manajemen` | `Pengendali / afiliasi` (kolom `CONTROLLER_OR_AFFILIATE`) | `Manajemen`. Filter aksi: `Semua | Buy | Sell`.
+      - KPI: Pemegang ≥1% · Pengendali/afiliasi · Manajemen terverifikasi · Posisi dibandingkan.
+      - Grafik arus antarposisi HANYA membandingkan investor yang teramati di kedua snapshot. Investor yang hilang dari berkas ≥1% TIDAK BOLEH dianggap 0.
+      - Grafik riwayat: titik yang tidak teramati ditandai khusus (bukan nol), ada garis Ambang 1%, toggle Persentase (%) / Jumlah saham.
+      - Buy/Sell di tabel hanya proksi perubahan saldo, bukan transaksi terbukti (wajib dicantumkan di catatan metodologi).
+    - **Backend baru yang direncanakan**: migrasi `ownership_management_roster` dan `ownership_management_holdings`, command `ownership:sync-management-roster` (turunan dari Laporan IDX), payload `managementRoster` dan `managementHoldings`, form koreksi manual di `AdminPane.vue`.
+    - **Dokumen rencana lengkap**: lihat artefak `plan_ownership_insider_management.md` (gap analysis 10 poin).

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
+use App\Services\ImageService; //Convert image to webp
 
 class ArticleController extends Controller
 {
@@ -41,6 +42,7 @@ class ArticleController extends Controller
             'title' => 'required|string|max:255',
             'category' => 'nullable|string|max:255',
             'badge' => 'nullable|string|max:255',
+            'sentiment' => 'nullable|in:positive,neutral,negative',
             'excerpt' => 'nullable|string',
             'content' => 'nullable|string',
             'is_paid' => 'boolean',
@@ -64,7 +66,7 @@ class ArticleController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('articles-covers', 'public');
+            $path = ImageService::uploadAsWebp($request->file('image'), 'articles-covers', 80, 1600);
             $data['cover_image'] = '/storage/' . $path;
         }
         unset($data['image']);
@@ -111,6 +113,7 @@ class ArticleController extends Controller
             'title' => 'required|string|max:255',
             'category' => 'nullable|string|max:255',
             'badge' => 'nullable|string|max:255',
+            'sentiment' => 'nullable|in:positive,neutral,negative',
             'excerpt' => 'nullable|string',
             'content' => 'nullable|string',
             'is_paid' => 'boolean',
@@ -142,7 +145,7 @@ class ArticleController extends Controller
                     Storage::disk('public')->delete($oldPath);
                 }
             }
-            $path = $request->file('image')->store('articles-covers', 'public');
+            $path = ImageService::uploadAsWebp($request->file('image'), 'articles-covers', 80, 1600);
             $data['cover_image'] = '/storage/' . $path;
         }
         unset($data['image']);
@@ -266,7 +269,7 @@ class ArticleController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('editor-images', 'public');
+            $path = ImageService::uploadAsWebP($request->file('image'), 'editor-images', 80, 1600);
             return response()->json([
                 'url' => '/storage/' . $path,
                 'success' => true

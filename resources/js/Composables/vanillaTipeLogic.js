@@ -36,15 +36,32 @@ export function createTipeModule(ctx) {
     const bar = `<div class="filterBar">${dselBtn}<input id="tipeSearch" placeholder="Cari emiten..." value="${tipeSearch.replace(/"/g, '&quot;')}"/><span class="muted small" style="align-self:center">Urutkan:</span>
       <span class="fchip ${tipeSort === 'foreign' ? 'on' : ''}" data-ts="foreign">Asing tertinggi</span>
       <span class="fchip ${tipeSort === 'dom' ? 'on' : ''}" data-ts="dom">Domestik tertinggi</span></div>`;
-    const rows = shown.map(x => `<tr>
-      <td><span class="linkish" onclick="setSelected('E:${x.ticker}')">${x.ticker}</span></td>
-      <td style="width:38%"><div class="mbar" style="height:10px"><span style="width:${x.domPct.toFixed(2)}%;background:var(--green)"></span><span style="width:${x.foreignPct.toFixed(2)}%;background:#ff5c67"></span></div></td>
-      <td style="color:var(--green);font-weight:700">${x.domPct.toFixed(2)}%</td>
-      <td style="color:#ff8087;font-weight:700">${x.foreignPct.toFixed(2)}%</td>
-      <td class="muted">${fmtShares(x.total)}</td></tr>`).join('');
+    const rows = shown.map(x => {
+      const logoUrl = `https://assets.stockbit.com/logos/companies/${x.ticker.toUpperCase()}.png`;
+      const logoHtml = `<div style="width:24px;height:24px;border-radius:4px;background:#18221c;border:1px solid rgba(255,255,255,0.15);overflow:hidden;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex-shrink:0;margin-right:8px">
+        <img src="${logoUrl}" alt="${x.ticker}" style="width:100%;height:100%;object-fit:contain;padding:1px" onerror="this.onerror=null;this.parentElement.innerHTML='<span style=\"font-size:9px;font-weight:800;color:#46C46E\">${x.ticker.slice(0,2)}</span>'" />
+      </div>`;
+      return `<tr style="cursor:pointer" onclick="window.openTerminal('${x.ticker}')">
+        <td>
+          <div style="display:flex;align-items:center">
+            ${logoHtml}
+            <span class="linkish" style="font-weight:700;color:#fff">${x.ticker}</span>
+          </div>
+        </td>
+        <td style="width:34%"><div class="mbar" style="height:10px"><span style="width:${x.domPct.toFixed(2)}%;background:var(--green)"></span><span style="width:${x.foreignPct.toFixed(2)}%;background:#ff5c67"></span></div></td>
+        <td style="color:var(--green);font-weight:700">${x.domPct.toFixed(2)}%</td>
+        <td style="color:#ff8087;font-weight:700">${x.foreignPct.toFixed(2)}%</td>
+        <td class="muted">${fmtShares(x.total)}</td>
+        <td>
+          <button type="button" class="btn-terminal-sm" style="background:rgba(63,179,107,0.12);border:1px solid rgba(63,179,107,0.35);color:#46C46E;font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:5px;cursor:pointer;white-space:nowrap" onclick="event.stopPropagation();window.openTerminal('${x.ticker}')">
+            Terminal →
+          </button>
+        </td>
+      </tr>`;
+    }).join('');
     const table = `<div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Komposisi domestik/asing per emiten</h3><span class="muted small">Menampilkan ${shown.length} dari ${arr.length}${arr.length > 20 ? ' — ketik untuk cari lainnya' : ''}</span></div>
-      <div class="tableWrap"><table class="tbl"><thead><tr><th>Emiten</th><th>Visual (Dom / Asing)</th><th>Domestik %</th><th>Asing %</th><th>Total Scripless</th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="5" class="muted">Tidak ada emiten cocok.</td></tr>'}</tbody></table></div></div>`;
+      <div class="tableWrap"><table class="tbl"><thead><tr><th>Emiten</th><th>Visual (Dom / Asing)</th><th>Domestik %</th><th>Asing %</th><th>Total Scripless</th><th>Aksi</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="6" class="muted">Tidak ada emiten cocok.</td></tr>'}</tbody></table></div></div>`;
     host.innerHTML = hero + bar + table;
 
     const si = document.getElementById('tipeSearch');

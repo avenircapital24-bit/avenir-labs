@@ -8,26 +8,116 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('market:fetch')->everyMinute();
+// 1. Cronjob Berita RSS (AKTIF - Hanya Berita yang Menggunakan API Eksternal)
 Schedule::command('news:fetch-rss')->everyFifteenMinutes();
 
-// // Sync Sectors API data setiap hari jam 17:00 WIB (10:00 UTC) — setelah market close
-// // + jam 07:00 WIB (00:00 UTC) untuk pre-market brief
+// -----------------------------------------------------------------------------
+// CATATAN PENTING & ATURAN PLATFORM:
+// Penarikan data Laporan Keuangan & EOD Stock Prices dari API Luar (Sectors API & yfinance)
+// sengaja DI-NONAKTIFKAN pada Cronjob Background.
+// SELURUH Data Laporan Keuangan & Harga EOD MURNI (100%) diambil dari Database hasil Upload Excel di Panel Admin.
+// -----------------------------------------------------------------------------
+// Schedule::command('market:fetch')->everyMinute();
+// Schedule::command('yfinance:sync-missing')->weekdays()->at('16:30')->timezone('Asia/Jakarta');
+// Schedule::command('sectors:sync-financials')->dailyAt('20:00')->timezone('Asia/Jakarta');
+// Schedule::command('sectors:fetch-ihsg')->everyFifteenMinutes()->between('17:00', '19:00')->timezone('Asia/Jakarta');
 // Schedule::command('sectors:sync')->dailyAt('10:00')->timezone('UTC');
-// Schedule::command('sectors:sync')->dailyAt('00:00')->timezone('UTC');
 
-// Buat draft Desk Brief setiap hari pada jam 17:05 WIB (10:05 UTC)
-// Sinkronisasi data dan pembuatan draft Desk Brief diulang setiap 15 menit
-// Antara jam 17:00 hingga 19:00 WIB.
-// Jika di jam 17:00 data Sectors belum keluar, ia akan mencoba lagi jam 17:15, 17:30, dst.
-Schedule::command('sectors:fetch-ihsg')
-    ->everyFifteenMinutes()
-    ->between('17:00', '19:00')
+// Helper pengecekan hari bursa: hanya jalankan jika hari kerja & bukan tanggal merah bursa
+$isTradingDay = function () {
+    $today = now()->timezone('Asia/Jakarta')->toDateString();
+    // Jika tidak ada data harga atau volume = 0 di tabel stock_prices hari ini, anggap libur bursa
+    return \Illuminate\Support\Facades\DB::table('stock_prices')
+        ->where('date', $today)
+        ->where('volume', '>', 0)
+        ->exists();
+};
+
+// 2. Import file EOD Ringkasan Saham dari storage jika ada (Senin-Jumat jam 16:45 WIB)
+Schedule::command('eod:import-stored-files')
+    ->weekdays()
+    ->at('16:45')
     ->timezone('Asia/Jakarta');
 
-// Rebuild Foreign Flow & Top Movers 1x sehari (Senin-Jumat jam 17:30 WIB)
+// 3. Rebuild Foreign Flow & Top Movers 1x sehari (Senin-Jumat jam 17:30 WIB)
 Schedule::command('deskbrief:rebuild-foreign-flow')
     ->weekdays()
     ->at('17:30')
-    ->timezone('Asia/Jakarta');
+    ->timezone('Asia/Jakarta')
+    ->when($isTradingDay);
 
+// Helper pengecekan kebutuhan sync broker summary: hanya jalankan jika EOD sudah ada & broker belum ada
+$needsBrokerSync = function () {
+    $today = now()->timezone('Asia/Jakarta')->toDateString();
+    $hasEod = \Illuminate\Support\Facades\DB::table('stock_prices')
+        ->where('date', $today)
+        ->where('volume', '>', 0)
+        ->exists();
+    if (!$hasEod) {
+        return false;
+    }
+    // Cek apakah broker summary hari ini sudah ada
+    return !\Illuminate\Support\Facades\DB::table('broker_summaries')
+        ->where('date', $today)
+        ->exists();
+};
+
+// 4. Sync Broker Summary dari Invezgo API otomatis setiap hari kerja (18:30 - 21:00 WIB dengan retry window)
+Schedule::command('broker:sync-from-invezgo', [
+    '--date' => now()->timezone('Asia/Jakarta')->toDateString(),
+    '--market' => 'RG'
+])
+    ->weekdays()
+    ->environments(['production'])
+    ->everyFifteenMinutes()
+    ->between('18:30', '21:00')
+    ->timezone('Asia/Jakarta')
+    ->when($needsBrokerSync)
+    ->withoutOverlapping()
+    ->after(function () {
+        // Setelah broker summary berhasil di-sync, otomatis rebuild tab flow terminal
+        \Illuminate\Support\Facades\Artisan::call('terminal:build-data', ['--tab' => 'flow']);
+    })
+    ->runInBackground();
+
+// 5. Rebuild Avenir Terminal dataset (Senin-Jumat jam 19:00 WIB, hanya jika hari bursa aktif)
+Schedule::command('terminal:build-data')
+    ->weekdays()
+    ->at('19:00')
+    ->timezone('Asia/Jakarta')
+    ->when($isTradingDay);
+
+// 6. Kalkulasi 29 Screener Watchlist Harian (Senin-Jumat jam 19:15 WIB, hanya jika hari bursa aktif)
+Schedule::command('watchlist:calculate')
+    ->weekdays()
+    ->at('19:15')
+    ->timezone('Asia/Jakarta')
+    ->when($isTradingDay);
+
+// Check and dispatch scheduled Brevo email blasts (Setiap Menit)
+Schedule::command('email-blast:process-scheduled')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+// 7. Pembersihan & Backup Otomatis ke Cloudflare R2 (Setiap Hari Minggu)
+Schedule::call(function () {
+    // Bersihkan file og-cache yang berumur lebih dari 7 hari
+    $ogDir = storage_path('app/public/og-cache');
+    if (file_exists($ogDir)) {
+        exec("find " . escapeshellarg($ogDir) . " -type f -mtime +7 -delete");
+    }
+})->weeklyOn(0, '02:00')->timezone('Asia/Jakarta');
+
+// Arsipkan file upload laporan keuangan lama ke format ZIP lalu backup aman ke Cloudflare R2 (S3)
+Schedule::command('backup:financial-uploads-to-r2 --days=3')
+    ->weeklyOn(0, '02:15')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping();
+
+// 8. Monitoring & Notifikasi Laporan Keuangan Baru IDX (Senin-Jumat jam 19:00 WIB setelah penutupan bursa)
+Schedule::command('idx:fetch-financial-reports')
+    ->weekdays()
+    ->at('19:00')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
+    ->runInBackground();

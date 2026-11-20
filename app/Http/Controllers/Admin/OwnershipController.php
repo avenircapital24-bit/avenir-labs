@@ -14,16 +14,67 @@ use App\Jobs\ProcessOwnershipCsvJob;
 
 class OwnershipController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $search = trim((string) $request->query('search', ''));
+        $type = trim((string) $request->query('type', 'all'));
+
+        $countsRaw = DB::table('ownership_snapshots')
+            ->select('snapshot_type', DB::raw('COUNT(*) as total'))
+            ->groupBy('snapshot_type')
+            ->pluck('total', 'snapshot_type')
+            ->toArray();
+
+        $count1Pct = (int) DB::table('ownership_snapshots')
+            ->where(function ($q) {
+                $q->where('snapshot_type', 'Bulanan (1%)')
+                  ->orWhere('files_summary', 'LIKE', '%1%:%')
+                  ->orWhere('files_summary', 'LIKE', '%satu-persen%');
+            })
+            ->count();
+
+        $snapshotCounts = [
+            'all' => array_sum($countsRaw),
+            'Harian (≥5%)' => (int) ($countsRaw['Harian (≥5%)'] ?? 0),
+            'Bulanan (1%)' => $count1Pct,
+            'Bulanan' => (int) ($countsRaw['Bulanan'] ?? 0),
+            'Laporan IDX (PDF)' => (int) ($countsRaw['Laporan IDX (PDF)'] ?? 0),
+            'Kombinasi' => (int) ($countsRaw['Kombinasi'] ?? 0),
+        ];
+
+        $query = DB::table('ownership_snapshots');
+        if ($type === 'Bulanan (1%)') {
+            $query->where(function ($q) {
+                $q->where('snapshot_type', 'Bulanan (1%)')
+                  ->orWhere('files_summary', 'LIKE', '%1%:%')
+                  ->orWhere('files_summary', 'LIKE', '%satu-persen%');
+            });
+        } elseif ($type !== '' && $type !== 'all') {
+            $query->where('snapshot_type', $type);
+        }
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('files_summary', 'LIKE', "%{$search}%")
+                  ->orWhere('period_date', 'LIKE', "%{$search}%");
+            });
+        }
+
+        $recentSnapshots = $query
+            ->orderBy('period_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->paginate(15)
+            ->withQueryString();
+
         $issuers = MasterStock::select('code', 'name')->orderBy('code')->get();
         $manualInputs = OwnershipManualInput::orderBy('updated_at', 'desc')->get();
 
         return Inertia::render('Admin/Ownership/Index', [
-            'recentSnapshots' => DB::table('ownership_snapshots')
-                                    ->orderBy('period_date', 'desc')
-                                    ->take(10)
-                                    ->get(),
+            'recentSnapshots' => $recentSnapshots,
+            'snapshotCounts' => $snapshotCounts,
+            'filters' => [
+                'search' => $search,
+                'type' => $type ?: 'all',
+            ],
             'issuers' => $issuers,
             'manualInputs' => $manualInputs,
         ]);
@@ -48,6 +99,20 @@ class OwnershipController extends Controller
             }
         ];
 
+        $pdfRule = [
+            'nullable',
+            'file',
+            'max:20480',
+            function ($attribute, $value, $fail) {
+                if ($value) {
+                    $ext = strtolower($value->getClientOriginalExtension());
+                    if ($ext !== 'pdf') {
+                        $fail("File '{$value->getClientOriginalName()}' harus berformat .pdf.");
+                    }
+                }
+            }
+        ];
+
         $request->validate([
             'date_current' => 'nullable|date',
             'file_daily_5pct' => 'nullable',
@@ -56,6 +121,9 @@ class OwnershipController extends Controller
             'file_monthly_type' => $fileRule,
             'file_monthly_classification' => $fileRule,
             'file_monthly_1pct' => $fileRule,
+            'files_idx_pdf' => 'nullable|array|max:20',
+            'files_idx_pdf.*' => $pdfRule,
+            'file_idx_pdf' => $pdfRule,
         ]);
 
         $dailyFiles = [];
@@ -69,18 +137,52 @@ class OwnershipController extends Controller
             return back()->withErrors(['message' => 'Maksimal 10 file Harian (≥5%) yang dapat diunggah sekaligus.']);
         }
 
+        $pdfFiles = [];
+        if ($request->hasFile('files_idx_pdf')) {
+            $pdfFiles = $request->file('files_idx_pdf');
+        } elseif ($request->hasFile('file_idx_pdf')) {
+            $pdfFiles = is_array($request->file('file_idx_pdf')) ? $request->file('file_idx_pdf') : [$request->file('file_idx_pdf')];
+        }
+
         $hasDaily = count($dailyFiles) > 0;
         $hasMonthlyType = $request->hasFile('file_monthly_type');
         $hasMonthlyClass = $request->hasFile('file_monthly_classification');
         $hasMonthly1pct = $request->hasFile('file_monthly_1pct');
+        $hasPdf = count($pdfFiles) > 0;
 
-        if (!$hasDaily && !$hasMonthlyType && !$hasMonthlyClass && !$hasMonthly1pct) {
-            return back()->withErrors(['message' => 'Silakan unggah minimal satu file Excel.']);
+        if (!$hasDaily && !$hasMonthlyType && !$hasMonthlyClass && !$hasMonthly1pct && !$hasPdf) {
+            return back()->withErrors(['message' => 'Silakan unggah minimal satu file Excel atau berkas PDF Keterbukaan IDX.']);
         }
 
         try {
             $uploadedFileNames = [];
             $daily5pctPaths = [];
+
+            if ($hasPdf) {
+                $idxDir = storage_path('app/public/idx_pdfs');
+                if (!is_dir($idxDir)) {
+                    @mkdir($idxDir, 0775, true);
+                }
+                $pdfArgs = [];
+                foreach ($pdfFiles as $idx => $file) {
+                    $timePrefix = time() . '_' . $idx;
+                    $cleanName = preg_replace('/[^a-zA-Z0-9\._-]/', '_', $file->getClientOriginalName());
+                    $storedName = $timePrefix . '_' . $cleanName;
+                    $file->storeAs('idx_pdfs', $storedName, 'public');
+                    $fullPath = storage_path('app/public/idx_pdfs/' . $storedName);
+                    $publicUrl = '/storage/idx_pdfs/' . $storedName;
+                    $pdfArgs[] = escapeshellarg($fullPath . '::' . $publicUrl);
+                    $uploadedFileNames[] = 'PDF IDX: ' . $file->getClientOriginalName();
+                }
+
+                $scriptPath = base_path('scripts/parse_idx_pdf.py');
+                $command = "python3 " . escapeshellarg($scriptPath) . " " . implode(' ', $pdfArgs);
+                $parsedOutput = shell_exec($command);
+                $parsedResult = json_decode($parsedOutput, true);
+                if ($parsedResult && isset($parsedResult['status']) && $parsedResult['status'] === 'success') {
+                    $this->ingestIdxDisclosures($parsedResult['items'] ?? []);
+                }
+            }
 
             if ($hasDaily) {
                 foreach ($dailyFiles as $idx => $file) {
@@ -107,27 +209,53 @@ class OwnershipController extends Controller
             if ($hasMonthly1pct) $uploadedFileNames[] = '1%: ' . $request->file('file_monthly_1pct')->getClientOriginalName();
 
             $hasMonthly = $hasMonthlyType || $hasMonthlyClass || $hasMonthly1pct;
-            $snapshotType = ($hasDaily && $hasMonthly) ? 'Kombinasi' : ($hasMonthly ? 'Bulanan' : 'Harian (≥5%)');
+            if ($hasDaily && ($hasMonthly || $hasPdf)) {
+                $snapshotType = 'Kombinasi';
+            } elseif ($hasMonthly1pct && !$hasMonthlyType && !$hasMonthlyClass && !$hasDaily && !$hasPdf) {
+                $snapshotType = 'Bulanan (1%)';
+            } elseif ($hasMonthly) {
+                $snapshotType = 'Bulanan';
+            } elseif ($hasDaily) {
+                $snapshotType = 'Harian (≥5%)';
+            } else {
+                $snapshotType = 'Laporan IDX (PDF)';
+            }
             $filesSummary = implode(', ', $uploadedFileNames);
 
             $periodDate = $request->date_current ?: date('Y-m-d');
 
-            // Store snapshot
+            // Store snapshot record
             $snapshotId = DB::table('ownership_snapshots')->insertGetId([
                 'period_date' => $periodDate,
                 'snapshot_type' => $snapshotType,
                 'files_summary' => $filesSummary,
-                'file_path' => null, // Will be updated by the Job to point to JSON
+                'file_path' => null, // Will be updated by the Job or retained
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
 
-            // Dispatch job to process the Excel files in background
-            $primaryDailyPath = count($daily5pctPaths) > 0 ? implode('|', $daily5pctPaths) : null;
-            ProcessOwnershipCsvJob::dispatch($snapshotId, $primaryDailyPath, $monthlyTypePath, $monthlyClassificationPath, $monthly1pctPath);
-            Log::info("ProcessOwnershipCsvJob Dispatched to Queue. Snapshot ID: $snapshotId, Daily files count: " . count($daily5pctPaths));
+            // Dispatch job to process the Excel files in background if Excel is present
+            if ($hasDaily || $hasMonthly) {
+                $primaryDailyPath = count($daily5pctPaths) > 0 ? implode('|', $daily5pctPaths) : null;
+                if (config('queue.default') === 'sync') {
+                    $artisan = base_path('artisan');
+                    $cmd = 'nohup php ' . escapeshellarg($artisan) . ' ownership:build --snapshot-id=' . (int) $snapshotId . ' > /dev/null 2>&1 &';
+                    @exec($cmd);
+                    Log::info("Spawned background ownership:build for Snapshot ID: $snapshotId (sync queue fallback)");
+                } else {
+                    ProcessOwnershipCsvJob::dispatch($snapshotId, $primaryDailyPath, $monthlyTypePath, $monthlyClassificationPath, $monthly1pctPath);
+                    Log::info("ProcessOwnershipCsvJob Dispatched to Queue. Snapshot ID: $snapshotId, Daily files count: " . count($daily5pctPaths));
+                }
+                return back()->with('success', ($hasDaily ? count($daily5pctPaths) . ' File Harian ' : '') . ($hasPdf ? count($pdfFiles) . ' PDF IDX ' : '') . 'berhasil diunggah. Sistem sedang memproses data di latar belakang.');
+            }
 
-            return back()->with('success', ($hasDaily ? count($daily5pctPaths) . ' ' : '') . 'File Excel KSEI berhasil diunggah. Sistem sedang memproses data di latar belakang. Silakan refresh halaman dalam 1 menit.');
+            try {
+                \Artisan::call('ownership:enrich-values');
+            } catch (\Throwable $e) {
+                Log::warning("ownership:enrich-values after PDF upload skipped: " . $e->getMessage());
+            }
+
+            return back()->with('success', count($pdfFiles) . ' Berkas Laporan Keterbukaan Informasi IDX (PDF) berhasil diunggah dan diekstrak.');
             
         } catch (\Exception $e) {
             Log::error("Error uploading ownership files: " . $e->getMessage());
@@ -269,7 +397,7 @@ class OwnershipController extends Controller
 
     public function getOwnershipData()
     {
-        // Find latest valid snapshot whose file actually exists on disk
+        // Find latest valid snapshot whose file actually exists on disk and is a complete JSON
         $snapshots = DB::table('ownership_snapshots')
                         ->whereNotNull('file_path')
                         ->orderBy('period_date', 'desc')
@@ -279,8 +407,19 @@ class OwnershipController extends Controller
         $latestSnapshot = null;
         foreach ($snapshots as $snap) {
             if ($snap->file_path && Storage::disk('public')->exists($snap->file_path)) {
-                $latestSnapshot = $snap;
-                break;
+                $fullPath = Storage::disk('public')->path($snap->file_path);
+                if (@filesize($fullPath) > 100) {
+                    $handle = @fopen($fullPath, 'rb');
+                    if ($handle) {
+                        fseek($handle, -50, SEEK_END);
+                        $tail = fread($handle, 50);
+                        fclose($handle);
+                        if (str_contains($tail, '}')) {
+                            $latestSnapshot = $snap;
+                            break;
+                        }
+                    }
+                }
             }
         }
 
@@ -305,8 +444,237 @@ class OwnershipController extends Controller
         $filePath = Storage::disk('public')->path($latestSnapshot->file_path);
 
         return response()->file($filePath, [
-            'Content-Type' => 'application/json',
-            'Cache-Control' => 'public, max-age=3600, stale-while-revalidate=86400',
+            'Content-Type' => 'application/json; charset=utf-8',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-cache, must-revalidate',
         ]);
+    }
+
+    public function getOwnershipHistoryData()
+    {
+        $snapshots = DB::table('ownership_snapshots')
+                        ->whereNotNull('file_path')
+                        ->orderBy('period_date', 'desc')
+                        ->orderBy('id', 'desc')
+                        ->get();
+
+        $latestSnapshot = null;
+        foreach ($snapshots as $snap) {
+            $histPath = str_replace('ownership_data_', 'ownership_history_', $snap->file_path);
+            if ($histPath && Storage::disk('public')->exists($histPath)) {
+                $latestSnapshot = $snap;
+                break;
+            }
+        }
+
+        if (!$latestSnapshot) {
+            return response()->json([
+                'insiderData' => ['snapshots' => []],
+                'monthlyData' => ['satu' => [], 'klas' => [], 'tipe' => []],
+            ]);
+        }
+
+        $filePath = Storage::disk('public')->path(str_replace('ownership_data_', 'ownership_history_', $latestSnapshot->file_path));
+
+        return response()->file($filePath, [
+            'Content-Type' => 'application/json; charset=utf-8',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-cache, must-revalidate',
+        ]);
+    }
+
+    protected function ingestIdxDisclosures(array $items): int
+    {
+        $dir = storage_path('app/public/ownership_data');
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+
+        $coreFiles = glob($dir . '/ownership_data_*.json');
+        if (!$coreFiles) {
+            return 0;
+        }
+
+        usort($coreFiles, function ($a, $b) {
+            preg_match('/ownership_data_(\d+)\.json/', $a, $ma);
+            preg_match('/ownership_data_(\d+)\.json/', $b, $mb);
+            $ia = isset($ma[1]) ? (int)$ma[1] : 0;
+            $ib = isset($mb[1]) ? (int)$mb[1] : 0;
+            return $ib - $ia;
+        });
+
+        $latestCoreFile = $coreFiles[0];
+        $coreData = json_decode(file_get_contents($latestCoreFile), true);
+        if (!$coreData) {
+            return 0;
+        }
+
+        preg_match('/ownership_data_(\d+)\.json/', $latestCoreFile, $m);
+        $snapshotId = isset($m[1]) ? (int)$m[1] : null;
+
+        $historyFile = $snapshotId ? ($dir . '/ownership_history_' . $snapshotId . '.json') : null;
+        $historyData = ($historyFile && file_exists($historyFile)) ? json_decode(file_get_contents($historyFile), true) : null;
+
+        if (!isset($coreData['audits'])) $coreData['audits'] = [];
+        if (!isset($coreData['changes'])) $coreData['changes'] = [];
+
+        $ingestedCount = 0;
+        foreach ($items as $item) {
+            if (($item['status'] ?? '') !== 'success') continue;
+            $ticker = strtoupper(trim($item['ticker'] ?? ''));
+            if (!$ticker) continue;
+
+            $entityKey = 'E:' . $ticker;
+            $reporter = trim($item['reporter_name'] ?? '');
+            $sharesAfter = $item['shares_after'] ?? null;
+            $pctAfter = $item['pct_after'] ?? null;
+            $deltaShares = $item['delta_shares'] ?? 0;
+            $deltaPct = $item['delta_pct'] ?? null;
+            $action = strtoupper($item['action'] ?? 'BUY');
+            $pdfUrl = $item['pdf_url'] ?? null;
+            $date = $item['date'] ?? date('d-M-Y');
+            $position = $item['position'] ?? 'Pengendali / Direksi';
+
+            $isController = !empty($item['is_controller']);
+            $isCorporate = (bool) preg_match('/^(PT|CV|UD|Yayasan|Koperasi|Limited|Ltd|Corp|Inc)\b/i', $reporter);
+
+            // 1. Update or create audits entry (hanya timpa UBO/Controller jika pelapor berstatus Pengendali)
+            if (!isset($coreData['audits'][$entityKey])) {
+                $coreData['audits'][$entityKey] = [
+                    'ticker' => $ticker,
+                    'issuer' => $ticker,
+                    'ubo' => $isController ? $reporter : '',
+                    'controller' => [
+                        'name' => $isController ? $reporter : '',
+                        'pct' => $isController ? ($pctAfter ?? 50) : null,
+                        'type' => $position
+                    ],
+                    'pdfLink' => $pdfUrl,
+                    'pengendaliLangsung' => $isController ? ($reporter . ($pctAfter ? " ({$pctAfter}%)" : '')) : '',
+                    'statusEkstraksi' => 'Berhasil'
+                ];
+            } elseif ($isController) {
+                if ($pdfUrl) $coreData['audits'][$entityKey]['pdfLink'] = $pdfUrl;
+                if ($reporter) {
+                    $coreData['audits'][$entityKey]['ubo'] = $reporter;
+                    $coreData['audits'][$entityKey]['controller']['name'] = $reporter;
+                    if ($pctAfter) $coreData['audits'][$entityKey]['controller']['pct'] = $pctAfter;
+                    if ($position) $coreData['audits'][$entityKey]['controller']['type'] = $position;
+                    $coreData['audits'][$entityKey]['pengendaliLangsung'] = $reporter . ($pctAfter ? " ({$pctAfter}%)" : '');
+                }
+                $coreData['audits'][$entityKey]['statusEkstraksi'] = 'Berhasil';
+            }
+
+            // 2. Add to changes feed
+            $changeEntry = [
+                'from' => ($isCorporate ? 'C:' : 'I:') . ($reporter ?: 'IDX-REPORTER'),
+                'to' => $entityKey,
+                'investor' => $reporter ?: 'Pengendali / Direksi',
+                'ticker' => $ticker,
+                'issuer' => $ticker,
+                'direction' => $action,
+                'latestPct' => $pctAfter,
+                'prevPct' => $item['pct_before'] ?? null,
+                'deltaPct' => $deltaPct,
+                'latestShares' => $sharesAfter,
+                'prevShares' => $item['shares_before'] ?? null,
+                'deltaShares' => $deltaShares,
+                'magnitude' => $deltaShares,
+                'localForeign' => 'L',
+                'classification' => $isCorporate ? 'Corporate' : 'Individual',
+                'isGovernment' => false,
+                'source' => 'Laporan IDX',
+                'pdfUrl' => $pdfUrl,
+                'date' => $date,
+                'avgPrice' => $item['avg_price'] ?? null,
+                'totalValue' => $item['total_value'] ?? null,
+                'purpose' => !empty($item['purpose']) ? $item['purpose'] : null,
+                'position' => $position
+            ];
+
+            $changeKey = implode('|', [$date, $ticker, $reporter ?: 'Pengendali / Direksi', $action, (string) $sharesAfter]);
+            $alreadyInChanges = false;
+            foreach ($coreData['changes'] as $existing) {
+                $exKey = implode('|', [
+                    $existing['date'] ?? '',
+                    $existing['ticker'] ?? '',
+                    $existing['investor'] ?? '',
+                    $existing['direction'] ?? '',
+                    (string) ($existing['latestShares'] ?? ''),
+                ]);
+                if ($exKey === $changeKey) {
+                    $alreadyInChanges = true;
+                    break;
+                }
+            }
+            if (!$alreadyInChanges) {
+                array_unshift($coreData['changes'], $changeEntry);
+            }
+
+            // 3. Inject into history insiderData if available (latest snapshot is at the end of array)
+            if ($historyData && isset($historyData['insiderData']['snapshots']) && count($historyData['insiderData']['snapshots']) > 0) {
+                $lastSnapIdx = count($historyData['insiderData']['snapshots']) - 1;
+                $firstSnap = &$historyData['insiderData']['snapshots'][$lastSnapIdx];
+                if (!isset($firstSnap['issuers'][$ticker])) {
+                    $firstSnap['issuers'][$ticker] = [];
+                }
+                $alreadyInHistory = false;
+                foreach ($firstSnap['issuers'][$ticker] as $exH) {
+                    if (($exH['investor'] ?? '') === $reporter && (string) ($exH['sharesNow'] ?? '') === (string) $sharesAfter && ($exH['pdfUrl'] ?? '') === $pdfUrl) {
+                        $alreadyInHistory = true;
+                        break;
+                    }
+                }
+                if (!$alreadyInHistory) {
+                    $firstSnap['issuers'][$ticker][] = [
+                        'investor' => $reporter,
+                        'sharesNow' => $sharesAfter,
+                        'sharesPrev' => $item['shares_before'] ?? null,
+                        'change' => ($action === 'BUY' ? 1 : -1) * $deltaShares,
+                        'pctNow' => $pctAfter,
+                        'pctPrev' => $item['pct_before'] ?? null,
+                        'source' => 'Laporan IDX',
+                        'lf' => 'L',
+                        'type' => $position,
+                        'purpose' => !empty($item['purpose']) ? $item['purpose'] : null,
+                        'avgPrice' => $item['avg_price'] ?? null,
+                        'totalValue' => $item['total_value'] ?? null,
+                        'pdfUrl' => $pdfUrl
+                    ];
+                }
+            }
+
+            if (!$alreadyInChanges) {
+                $ingestedCount++;
+            }
+        }
+
+        // Save updated JSON atomically (mengatasi kendala file lock / permission dari worker)
+        $writeAtomicJson = function (string $targetPath, string $jsonContent) {
+            $tmpPath = $targetPath . '.tmp_' . uniqid();
+            if (@file_put_contents($tmpPath, $jsonContent) === false) {
+                if (@file_put_contents($targetPath, $jsonContent) === false) {
+                    throw new \RuntimeException("Gagal menulis {$targetPath}. Periksa izin file.");
+                }
+                @chmod($targetPath, 0664);
+                return;
+            }
+            @chmod($tmpPath, 0664);
+            if (!@rename($tmpPath, $targetPath)) {
+                @unlink($tmpPath);
+                if (@file_put_contents($targetPath, $jsonContent) === false) {
+                    throw new \RuntimeException("Gagal menulis {$targetPath}. Periksa izin file.");
+                }
+                @chmod($targetPath, 0664);
+            }
+        };
+
+        $writeAtomicJson($latestCoreFile, json_encode($coreData));
+
+        if ($historyFile && $historyData) {
+            $writeAtomicJson($historyFile, json_encode($historyData));
+        }
+
+        return $ingestedCount;
     }
 }

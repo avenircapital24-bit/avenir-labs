@@ -65,6 +65,18 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
         $foreignSell = !empty($row['foreign_sell']) ? (float)$row['foreign_sell'] : 0;
         $foreignNet = $foreignBuy - $foreignSell;
 
+        // Ekstraksi Weight For Index (Free Float) & Kode Sektor IDX-IC dari Remarks
+        $weightForIndex = !empty($row['weight_for_index']) ? (int)$row['weight_for_index'] : (!empty($row['weight']) ? (int)$row['weight'] : null);
+        
+        $remarks = (string)($row['remarks'] ?? $row['keterangan'] ?? '');
+        $sectorCode = null;
+        if (strlen($remarks) >= 15) {
+            $char = strtoupper(substr($remarks, 14, 1));
+            if (in_array($char, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'])) {
+                $sectorCode = $char;
+            }
+        }
+
         return StockPrice::updateOrCreate(
             [
                 'kode' => strtoupper(trim((string)$kode)),
@@ -83,6 +95,8 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
                 'foreign_sell' => $foreignSell,
                 'foreign_net' => $foreignNet,
                 'listed_shares' => $row['listed_shares'] ?? 0,
+                'weight_for_index' => $weightForIndex,
+                'sector_code' => $sectorCode,
                 'source' => 'excel_eod',
                 'price_type' => 'close',
             ]
@@ -112,10 +126,15 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
                 } else {
                     $this->upload->update(['status' => 'completed']);
                     try {
+                        $tradingDateStr = $this->upload->trading_date ? Carbon::parse($this->upload->trading_date)->toDateString() : date('Y-m-d');
+                        \Illuminate\Support\Facades\Artisan::call('broker:sync-from-invezgo', [
+                            '--date' => $tradingDateStr,
+                            '--market' => 'RG',
+                        ]);
                         \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
                         \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
                     } catch (\Throwable $e) {
-                        \Illuminate\Support\Facades\Log::error('Error building terminal/watchlist data after EOD import: ' . $e->getMessage());
+                        \Illuminate\Support\Facades\Log::error('Error sync broker/building terminal/watchlist data after EOD import: ' . $e->getMessage());
                     }
                 }
             },

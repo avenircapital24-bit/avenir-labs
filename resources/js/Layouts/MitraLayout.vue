@@ -12,7 +12,8 @@ import {
   ChevronDown,
   Search,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  ExternalLink
 } from '@lucide/vue';
 
 const page = usePage();
@@ -74,7 +75,7 @@ const logout = () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#090b0a] text-slate-100 font-sans antialiased relative overflow-hidden">
+  <div class="mitra-workspace min-h-screen bg-[#090b0a] text-slate-100 font-sans antialiased relative overflow-hidden">
     <!-- Mobile Sidebar Backdrop -->
     <div 
       v-if="isSidebarOpen" 
@@ -147,8 +148,9 @@ const logout = () => {
         <!-- Template Owner & Collapse Toggle Row -->
         <div :class="[isSidebarCollapsed ? 'lg:px-0 lg:justify-center' : 'px-2 justify-between', 'mb-4 flex items-center text-xxs text-slate-500 font-bold uppercase tracking-wider transition-opacity duration-300']">
           <div v-if="!isSidebarCollapsed" class="flex items-center gap-1">
-            <Link href="/" target="_blank" class="text-emerald-400 hover:text-emerald-300 transition-colors normal-case">
-              Halaman Depan
+            <Link href="/" class="inline-flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 transition-colors normal-case">
+              <ExternalLink class="h-3.5 w-3.5" />
+              Lihat Situs
             </Link>
           </div>
           <!-- Collapse Toggle for Desktop -->
@@ -218,7 +220,16 @@ const logout = () => {
         </div>
 
         <!-- Right Header Elements -->
-        <div class="flex items-center gap-6">
+        <div class="flex items-center gap-2 sm:gap-4 lg:gap-6">
+          <Link
+            href="/"
+            class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-600/10 px-3 text-xs font-bold text-emerald-400 transition-colors hover:border-emerald-400/50 hover:bg-emerald-600/20 hover:text-emerald-300"
+            aria-label="Lihat situs utama Avenir"
+          >
+            <ExternalLink class="h-4 w-4" />
+            <span class="hidden sm:inline">Lihat Situs</span>
+          </Link>
+
           <!-- Profile dropdown -->
           <div class="relative">
             <button 
@@ -279,3 +290,119 @@ const logout = () => {
     </div>
   </div>
 </template>
+
+<style>
+html[data-theme='light'] .mitra-workspace {
+  --mitra-bg: var(--brand-paper);
+  --mitra-surface: var(--brand-surface);
+  --mitra-soft: var(--brand-soft);
+  --mitra-border: var(--brand-border);
+  --mitra-ink: var(--brand-ink);
+  --mitra-muted: var(--brand-muted);
+  background: var(--mitra-bg) !important;
+  color: var(--mitra-ink);
+}
+
+html[data-theme='light'] .mitra-workspace [class*="bg-[#090b0a]"],
+html[data-theme='light'] .mitra-workspace [class*="bg-[#0a0d0b]"],
+html[data-theme='light'] .mitra-workspace [class*="bg-[#121614]"],
+html[data-theme='light'] .mitra-workspace [class*="bg-slate-900"],
+html[data-theme='light'] .mitra-workspace [class*="bg-slate-800"],
+html[data-theme='light'] .mitra-workspace [class*="bg-slate-700"] {
+  background: var(--mitra-surface) !important;
+}
+
+html[data-theme='light'] .mitra-workspace [class*="border-emerald-950"],
+html[data-theme='light'] .mitra-workspace [class*="border-slate-800"],
+html[data-theme='light'] .mitra-workspace [class*="border-slate-700"],
+html[data-theme='light'] .mitra-workspace [class*="border-white/"] {
+  border-color: var(--mitra-border) !important;
+}
+
+html[data-theme='light'] .mitra-workspace [class~="text-white"]:not(a):not(button),
+html[data-theme='light'] .mitra-workspace [class*="text-slate-100"]:not(a):not(button),
+html[data-theme='light'] .mitra-workspace [class*="text-slate-200"]:not(a):not(button),
+html[data-theme='light'] .mitra-workspace [class*="text-slate-300"]:not(a):not(button),
+html[data-theme='light'] .mitra-workspace [class*="text-slate-250"]:not(a):not(button) {
+  color: var(--mitra-ink) !important;
+}
+
+html[data-theme='light'] .mitra-workspace [class*="text-slate-400"],
+html[data-theme='light'] .mitra-workspace [class*="text-slate-500"],
+html[data-theme='light'] .mitra-workspace [class*="text-slate-550"],
+html[data-theme='light'] .mitra-workspace [class*="text-slate-600"] {
+  color: var(--mitra-muted) !important;
+}
+
+html[data-theme='light'] .mitra-workspace [class*="text-emerald-300"],
+html[data-theme='light'] .mitra-workspace [class*="text-emerald-400"],
+html[data-theme='light'] .mitra-workspace [class*="text-emerald-450"] {
+  color: var(--brand-emerald) !important;
+}
+
+html[data-theme='light'] .mitra-workspace input,
+html[data-theme='light'] .mitra-workspace select,
+html[data-theme='light'] .mitra-workspace textarea,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-toolbar.ql-snow,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-container.ql-snow,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor {
+  background: var(--mitra-surface) !important;
+  border-color: var(--mitra-border) !important;
+  color: var(--mitra-ink) !important;
+}
+
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor p,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor span,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor div,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor li,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor font,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor h1,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor h2,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor h3,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor h4 {
+  color: var(--mitra-ink) !important;
+}
+
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-stroke {
+  stroke: var(--mitra-muted) !important;
+}
+
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-fill {
+  fill: var(--mitra-muted) !important;
+}
+
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-picker,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-picker-label,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-picker-options {
+  background: var(--mitra-surface) !important;
+  border-color: var(--mitra-border) !important;
+  color: var(--mitra-ink) !important;
+}
+
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor table,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor table td,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor table th,
+html[data-theme='light'] .mitra-workspace .quill-wrapper .ql-editor .custom-table-wrapper {
+  background: var(--mitra-surface) !important;
+  border-color: var(--mitra-border) !important;
+  color: var(--mitra-ink) !important;
+}
+
+html[data-theme='light'] .mitra-workspace .mobile-card-table tbody tr {
+  background: var(--mitra-surface) !important;
+  border-color: var(--mitra-border) !important;
+}
+
+html[data-theme='light'] .mitra-workspace .mobile-card-table td::before {
+  color: var(--mitra-muted) !important;
+}
+
+html[data-theme='light'] .mitra-workspace a[class*="bg-emerald-"],
+html[data-theme='light'] .mitra-workspace button[class*="bg-emerald-"],
+html[data-theme='light'] .mitra-workspace a[class*="bg-rose-"],
+html[data-theme='light'] .mitra-workspace button[class*="bg-rose-"],
+html[data-theme='light'] .mitra-workspace a[class*="bg-amber-"],
+html[data-theme='light'] .mitra-workspace button[class*="bg-amber-"] {
+  color: #ffffff !important;
+}
+</style>

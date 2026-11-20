@@ -86,7 +86,8 @@ const form = useForm({
 });
 
 const hasRawHtmlTags = (str) => {
-  return typeof str === 'string' && (
+  if (typeof str !== 'string' || !str) return false;
+  return (
     str.includes('<!DOCTYPE') ||
     str.includes('<html') ||
     str.includes('<style') ||
@@ -94,7 +95,11 @@ const hasRawHtmlTags = (str) => {
     str.includes('<section') ||
     str.includes('<svg') ||
     str.includes('<iframe') ||
-    str.includes('class=')
+    str.includes('class=') ||
+    str.includes('av-ss') ||
+    str.includes('ss-facts') ||
+    str.includes('art-page') ||
+    str.includes('av-ai-institutional')
   );
 };
 
@@ -1343,7 +1348,7 @@ const openPreviewModal = () => {
 
             <!-- Main Quill Editor Container -->
             <div v-if="!isRawHtmlMode" :class="[
-              'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner',
+              'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper article-editor-preview shadow-inner',
               isFullscreenEditor ? 'flex-1 flex flex-col min-h-[calc(100vh-160px)]' : ''
             ]">
               <QuillEditor 
@@ -1513,7 +1518,7 @@ const openPreviewModal = () => {
               <span v-if="form.recommendation" class="px-3 py-1 bg-emerald-600 text-white text-xs font-bold rounded-full uppercase">{{ form.recommendation }}</span>
             </div>
             <h1 class="text-2xl md:text-3xl font-extrabold text-white leading-tight">{{ form.title || 'Judul Riset Baru' }}</h1>
-            <p v-if="form.subtitle" class="text-sm text-slate-300 leading-relaxed font-medium italic border-l-2 border-emerald-500 pl-3 py-1 bg-emerald-950/20 rounded-r-lg">{{ form.subtitle }}</p>
+            <p v-if="form.subtitle" class="text-sm text-slate-300 leading-relaxed font-medium border-l-2 border-emerald-500 pl-3 py-1 bg-emerald-950/20 rounded-r-lg"><em>{{ form.subtitle }}</em></p>
           </div>
 
           <div v-if="imagePreview" class="rounded-xl overflow-hidden border border-emerald-950/50">

@@ -1,80 +1,66 @@
-# Avenir Research - CMS & Platform Dashboard
+# Avenir Research Platform & CMS Dashboard
 
-Platform CMS dan Panel Administrasi berbasis **Laravel 11**, **Vue 3 (Inertia.js)**, dan **Tailwind CSS v4** yang dioptimalkan dengan estetika premium gelap bertema hijau emerald (`#121614` / `#090b0a`). Didesain khusus untuk platform publikasi riset investasi, analisis pasar saham, dan portal premium Avenir Research.
+Platform CMS, Portal Publikasi Riset Keuangan Eksklusif, dan **Avenir Terminal V2** berbasis **Laravel 11**, **Vue 3 (Inertia.js)**, dan **Tailwind CSS v4** yang dioptimalkan dengan estetika premium bertema **Dark Emerald** (`#121614` / `#090b0a`).
+
+Platform ini didesain khusus untuk publikasi riset investasi saham Indonesia (IDX), analisis data kuantitatif harian (*End-of-Day*), serta terminal pasar finansial interaktif.
 
 ---
 
-## 👨‍💻 Owner & Creator
-Platform ini dideploy dan dikembangkan oleh:
-- **Owner**: [Avenir Research](https://www.researchavenir.com/)
+## Owner & Integrator
+- **Platform Owner**: [Avenir Research](https://www.researchavenir.com/)
 - **Developer / Integrator**: [@hasanarofid.site](https://hasanarofid.site)
 
 ---
 
-## 🔄 Alur & Proses Bisnis Utama
+## Central Documentation Hub (`docs/guide/`)
 
-Avenir Research berfungsi sebagai platform publikasi riset eksklusif serta portal analisis pasar keuangan. Berikut adalah proses bisnis inti yang didukung oleh sistem:
+Dokumentasi proyek telah dipecah secara rapi dan komprehensif ke dalam beberapa modul spesifik di direktori `docs/guide/`. Silakan pilih topik yang ingin dipelajari:
 
-### 1. Pengelolaan Publikasi & Metadata Riset (*Research Metadata*)
-* Admin mengunggah dan memperbarui metadata laporan riset melalui Panel Admin.
-* Setiap riset menyimpan parameter khusus seperti:
-  * **Kode Saham / Emiten** (Ticker/Tags).
-  * **Status Akses** (Free / Premium Paywall).
-  * **Target Price** & Rentang Pembelian (*Buy/Sell Range*).
-  * **Tautan Laporan** (Google Drive / File PDF).
-  * **Tipe Laporan** (Analisis Teknikal, Fundamental, Makro, dst).
-
-### 2. Pembatasan Akses Pengguna (*Access Control & Paywall*)
-* Pengguna umum (*Guest*) hanya dapat melihat pratinjau landing page, artikel berita (*Posts*), dan daftar judul riset yang tersedia.
-* Riset bertanda **Premium/Paid** dikunci di balik paywall. Hanya pengguna terautentikasi dengan status langganan aktif yang dapat mengakses link unduhan laporan lengkap.
-* Integrasi pengajuan pembayaran (*Payment Submissions*) untuk mencatat pendaftaran anggota baru ke platform riset.
-
-### 3. Interaksi & Metrik Engagement Anggota
-* Anggota terdaftar dapat:
-  * Membaca dan mengirimkan komentar (*Comments*) pada riset yang dibuka.
-  * Menyukai (*Like*) riset tertentu untuk disimpan dalam daftar favorit.
-  * Menerima notifikasi (*Notifications*) personal dari platform.
-* Sistem melacak jumlah pembaca secara real-time (*Research Views*) untuk analisis statistik performa riset paling populer.
-
-### 4. Pemasaran & Konfigurasi Halaman Dinamis
-* **Pages & Section Editor**: Admin dapat mengubah visual konten landing page (Headline Hero, Item Fitur Keunggulan, Testimoni Klien) secara langsung melalui UI admin tanpa menyentuh kode.
-* **Global Settings**: Integrasi nomor WhatsApp CS, tautan aplikasi Android Google Play Store, serta logo Avenir secara dinamis di sidebar dan halaman login.
+| Modul Dokumentasi | Topik Utama & Cakupan |
+| :--- | :--- |
+| **[Arsitektur Sistem & Tech Stack](./docs/guide/01-architecture-and-tech-stack.md)** | Tech Stack (Laravel 11, Vue 3, Inertia, Python Engine), Diagram Arsitektur (Mermaid), Keamanan RBAC, & Integrasi Cloudflare R2 Storage. |
+| **[Struktur Folder Terperinci](./docs/guide/02-folder-structure.md)** | Peta seluruh direktori (`app/`, `resources/js/`, `python_scripts/`, `routes/`, `database/`), fungsi controller, service, dan composables. |
+| **[Alur & Proses Bisnis Utama](./docs/guide/03-business-flow.md)** | Diagram alur publikasi riset & paywall, Avenir Terminal V2 flow, Desk Brief & Market Intelligence, Sistem Mitra Affiliate, dan Supabase Migration. |
+| **[Formula & Calculation Engine](./docs/guide/04-formulas-and-engines.md)** | Spesifikasi matematis Market Regime Score (0-100), Price Trend, Flow, Breadth, Sector Confluence, Financial Ratio Composables, & 39 Screener Rules Python. |
+| **[Skema Database & Rute API](./docs/guide/05-api-and-database.md)** | Entity Relationship Diagram (ERD), skema tabel utama, relasi model Eloquent, dan pemetaan rute Web & API (`routes/web.php`). |
+| **[Integrasi Brevo Email Blast](./docs/24-Brevo-Email-Blast-Integration-Specification.md)** | Arsitektur, setup domain/sender, segmentasi audiens, pengiriman batch, media, kuota, dan troubleshooting Brevo. |
+| **[Handover Email Blast](./docs/25-Email-Blast-Handover.md)** | Status implementasi terakhir, konfigurasi produksi, checklist verifikasi, risiko, dan backlog untuk pengembang berikutnya. |
 
 ---
 
-## 💾 Impor Data dari Supabase (Legacy Migration)
+## Fitur Utama Platform
 
-Sistem ini memiliki perintah otomatis untuk mengimpor dan menormalkan data historis yang diekspor dari database Supabase Avenir Research versi lama:
-
-```bash
-php artisan avenir:import-legacy-data
-```
-
-**Proses yang berjalan di balik layar:**
-1. Membaca file ekskresi CSV dari folder `public/csv-supabase/`.
-2. Membersihkan format ISO Timestamp PostgreSQL menjadi MySQL-compatible datetime.
-3. Melakukan import data secara relasional ke tabel:
-   * `legacy_profiles` (Akun pengguna lama).
-   * `research_metas` (Laporan riset).
-   * `research_likes` & `research_views` (Statistik interaksi historis).
-   * `comments` (Komentar lama).
-   * `notifications` & `trial_email_history`.
-   * `payment_submissions` (Histori pembayaran).
-4. Penanganan *Orphaned Row* otomatis dengan mengamankan batasan kunci asing (*foreign key constraints*) selama raw ingestion.
+1. **Research Metadata CMS & Paywall Control**:
+   - Pengelolaan metadata riset saham (Kode Ticker, Target Price, Buy Range, Tipe Analisis).
+   - Pembatasan file PDF riset (*Free vs Paid Paywall*) berbasis status berlangganan pengguna.
+2. **Avenir Terminal V2 (Interactive Analytics Terminal)**:
+   - **29 Screener Technical**: *Quiet Volume Strong Close*, *Resistance Breakout*, *Bid Pressure*, *MA Cross*, *Overextended Spike*.
+   - **10 Screener Fundamental**: *Compounding Growth*, *Defensive Value*, *Cash-Backed Return*, *Earnings Without Cash*.
+   - **Valuation Matrix & Composite Score**: Visualisasi komparatif PER, PBV, ROE, DER, NPM, dan estimasi Fair Value.
+3. **Market Intelligence & Regime Scoring Engine**:
+   - Skor kesehatan pasar saham harian (0-100) berbasis 5 pembobotan komponen (*Price Trend 30%*, *Breadth 25%*, *Flow 20%*, *Rotation 15%*, *Volatility 10%*).
+   - Matriks Konfluensi Sektor harian (*Strong*, *Building*, *Watch*, *Avoid*).
+4. **Program Afiliasi / Portal Mitra**:
+   - Sistem rujukan (*referral link*) otomatis untuk pelacakan komisi pendaftaran member baru.
+5. **Dynamic Page Section Editor & Global Settings**:
+   - Editor visual tanpa koding untuk mengubah teks headline landing page, testimoni, CS WhatsApp, dan tautan aplikasi Play Store.
 
 ---
 
-## 🚀 Panduan Instalasi & Jalankan Lokal
+## Panduan Instalasi & Menjalankan Lokal
 
 ### 1. Clone & Setup Environment
-Salin file konfigurasi `.env.example` menjadi `.env` lalu sesuaikan kredensial database Anda (MySQL / MariaDB).
-
-### 2. Pasang Dependensi
+Salin file konfigurasi `.env.example` menjadi `.env` lalu sesuaikan kredensial database Anda (MySQL / MariaDB):
 ```bash
-# Dependensi PHP
+cp .env.example .env
+```
+
+### 2. Pasang Dependensi PHP & Node.js
+```bash
+# Install dependensi Laravel (PHP)
 composer install
 
-# Dependensi Node.js
+# Install dependensi Frontend & Bundler (JavaScript)
 npm install
 ```
 
@@ -83,7 +69,7 @@ npm install
 php artisan migrate:fresh --seed
 ```
 
-### 4. Impor Data Historis Supabase
+### 4. Impor Data Historis Supabase (Legacy Data Ingestion)
 ```bash
 php artisan avenir:import-legacy-data
 ```
@@ -93,21 +79,32 @@ php artisan avenir:import-legacy-data
 php artisan storage:link
 ```
 
-### 6. Kompilasi Aset Frontend & Jalankan Server
+### 6. Kompilasi Aset Frontend & Jalankan Server Dev
+Buka dua jendela terminal terpisah:
+
 ```bash
-# Terminal 1: Compile & Watch Assets (Vite)
+# Terminal 1: Vite Dev Server (Hot Module Replacement)
 npm run dev
 
-# Terminal 2: PHP Local Server
-php artisan serve
+# Terminal 2: PHP Local Web Server
+php artisan serve --port=8001
 ```
+
+Akses aplikasi melalui web browser di `http://127.0.0.1:8001`.
 
 ---
 
-## 🔑 Kredensial Akses Default (Development)
-* **Admin**: `admin@cms.com` / `password`
-* **Editor**: `editor@cms.com` / `password`
-* **Client / Subscriber**: `client@cms.com` / `password`
+## Kredensial Akses Default (Development)
 
+- **Super Admin**: `admin@cms.com` / `password`
+- **Editor Riset**: `editor@cms.com` / `password`
+- **Subscriber / Client**: `client@cms.com` / `password`
 
-Test
+---
+
+## Pengujian Otomatis (Automated Testing)
+
+Menjalankan pengujian fitur autentikasi dan alur backend:
+```bash
+php artisan test
+```

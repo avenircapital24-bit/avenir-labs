@@ -130,6 +130,8 @@ class DeskBriefController extends Controller
             'analyst_id' => auth()->id()
         ]);
 
+        \Illuminate\Support\Facades\Cache::flush();
+
         return redirect()->route('admin.desk-brief.index')->with('success', 'Desk Brief published successfully.');
     }
 
@@ -186,6 +188,8 @@ class DeskBriefController extends Controller
 
     public function uploadPdf(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             'pdf_file' => 'required|file|mimes:pdf|max:10240'
         ]);
@@ -257,9 +261,20 @@ class DeskBriefController extends Controller
                 $existing = \App\Models\MarketSnapshot::where('date', $date)
                             ->where('symbol_or_metric', $metric)
                             ->first();
-                // Skip overwriting if score was already populated by Excel or Live API engines
-                if ($existing && in_array($existing->source, ['ringkasan_saham', 'foreign_flow', 'manual_excel', 'api_live'])) {
+                // Skip overwriting if score was already populated by Excel or Live API engines (except IHSG metric from official PDF)
+                if ($metric !== 'IHSG' && $existing && in_array($existing->source, ['ringkasan_saham', 'foreign_flow', 'manual_excel', 'api_live'])) {
                     continue;
+                }
+
+                if ($metric === 'IHSG' && isset($data['value']) && $data['value'] > 0) {
+                    $prevIhsg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+                        ->whereDate('date', '<', $date)
+                        ->orderBy('date', 'desc')
+                        ->first();
+                    $sparkline = ($prevIhsg && is_array($prevIhsg->sparkline_json)) ? $prevIhsg->sparkline_json : [];
+                    $sparkline[] = (float)$data['value'];
+                    if (count($sparkline) > 60) $sparkline = array_slice($sparkline, -60);
+                    $data['sparkline_json'] = $sparkline;
                 }
 
                 \App\Models\MarketSnapshot::updateOrCreate(
@@ -284,6 +299,8 @@ class DeskBriefController extends Controller
                 '--force' => true
             ]);
 
+            \Illuminate\Support\Facades\Cache::flush();
+
             return back()->with('success', 'PDF berhasil diupload, data di-ekstrak, dan Draft berhasil dibuat untuk tanggal ' . $date);
 
         } catch (\Exception $e) {
@@ -293,6 +310,8 @@ class DeskBriefController extends Controller
 
     public function uploadIhsgCsv(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             'csv_file' => 'required|file|mimes:csv,txt|max:10240'
         ]);
@@ -391,6 +410,8 @@ class DeskBriefController extends Controller
 
     public function uploadMasterlist(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             'excel_file' => 'required|file|max:51200'
         ]);
@@ -422,6 +443,7 @@ class DeskBriefController extends Controller
             
             app(\App\Services\MarketIntelligence\ConfluenceService::class)->calculateAndStore($latestDate, is_array($rrgSector) ? $rrgSector : null);
 
+            \Illuminate\Support\Facades\Cache::flush();
             return back()->with('success', 'Masterlist Saham & Data Keuangan (Financial Data and Ratio) berhasil diupdate!');
         } catch (\Exception $e) {
             return back()->withErrors(['excel_file' => 'Gagal mengupload Masterlist: ' . $e->getMessage()]);
@@ -459,6 +481,8 @@ PYTHON;
 
     public function uploadForeignFlow(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             // Memperlonggar validasi mimes karena terkadang file .xlsx dari OS/Browser tertentu 
             // dibaca sebagai application/zip atau application/octet-stream oleh server.
@@ -556,14 +580,6 @@ PYTHON;
                 }
             }
 
-            // Recalculate Watchlist & Terminal dataset
-            try {
-                \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
-                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::warning('Watchlist/Terminal rebuild warning: ' . $e->getMessage());
-            }
-
             // Generate Draft automatically
             \Illuminate\Support\Facades\Artisan::call('deskbrief:draft', [
                 'date' => $date,
@@ -571,6 +587,13 @@ PYTHON;
             ]);
 
             \Illuminate\Support\Facades\Cache::flush();
+
+            // Dispatch background queue job to rebuild watchlist & terminal dataset asynchronously
+            try {
+                \App\Jobs\RebuildTerminalDataJob::dispatch('foreign_flow_upload');
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::warning('Terminal rebuild queue warning: ' . $e->getMessage());
+            }
 
             return back()->with('success', 'Data Foreign Flow berhasil diupload & Draft otomatis diperbarui.');
         } catch (\Exception $e) {
@@ -581,6 +604,8 @@ PYTHON;
 
     public function uploadRingkasanSaham(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             'ringkasan_saham' => 'required|file|mimes:xlsx,xls,csv|max:51200',
             'index_summary'   => 'required|file|mimes:xlsx,xls,csv|max:51200',
@@ -654,19 +679,21 @@ PYTHON;
                 \Illuminate\Support\Facades\Log::warning('Rebuild Foreign Flow warning: ' . $e->getMessage());
             }
 
-            // Recalculate Watchlist & Terminal dataset
-            try {
-                \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
-                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::warning('Watchlist/Terminal rebuild warning: ' . $e->getMessage());
-            }
-
             // Generate Draft automatically
             \Illuminate\Support\Facades\Artisan::call('deskbrief:draft', [
                 'date' => $date,
                 '--force' => true
             ]);
+
+            // Clear all application cache so DeskBrief frontend updates immediately
+            \Illuminate\Support\Facades\Cache::flush();
+
+            // Dispatch background queue job to rebuild watchlist & terminal dataset asynchronously
+            try {
+                \App\Jobs\RebuildTerminalDataJob::dispatch('ringkasan_saham_upload');
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::warning('Terminal rebuild queue warning: ' . $e->getMessage());
+            }
 
             return back()
                 ->with('market_breadth_summary', $summary)
@@ -679,6 +706,8 @@ PYTHON;
 
     public function uploadDataMakro(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             'file_makro' => 'required|file|mimes:xlsx,xls,csv|max:20480',
         ]);
@@ -835,6 +864,7 @@ PYTHON;
                 }
             }
 
+            \Illuminate\Support\Facades\Cache::flush();
             return back()->with('success', "Data Makro berhasil di-import ($count record diperbarui).");
         } catch (\Exception $e) {
             return back()->withErrors(['file_makro' => 'Gagal membaca file Excel Makro: ' . $e->getMessage()]);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Research;
+use App\Services\ImageService; //Convert image to webp
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
@@ -15,27 +16,73 @@ class ResearchController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Research::query()->with('author');
+        $query = Research::query()->with(['author.roles']);
 
-        if (!auth()->user()->hasRole('admin')) {
+        if (!auth()->user()->hasAnyRole(['admin', 'tim_internal'])) {
             $query->where('author_id', auth()->id());
         }
 
-        if ($request->has('search')) {
-            $query->where('title', 'like', '%' . $request->search . '%')
-                  ->orWhere('ticker', 'like', '%' . $request->search . '%');
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', '%' . $search . '%')
+                  ->orWhere('ticker', 'like', '%' . $search . '%')
+                  ->orWhereHas('author', function ($sq) use ($search) {
+                      $sq->where('name', 'like', '%' . $search . '%');
+                  });
+            });
         }
 
+        if ($request->filled('status') && $request->status !== 'all') {
+            $status = $request->status;
+            if (in_array($status, ['pending', 'pending_approval', 'menunggu_approval'])) {
+                $query->whereIn('status', ['pending', 'pending_approval', 'menunggu_approval']);
+            } else {
+                $query->where('status', $status);
+            }
+        }
+
+        if ($request->filled('author_type') && $request->author_type !== 'all') {
+            if ($request->author_type === 'mitra') {
+                $query->where(function ($q) {
+                    $q->whereHas('author.roles', function ($rq) {
+                        $rq->where('name', 'mitra');
+                    })->orWhere('author_role', 'like', '%Mitra%')
+                      ->orWhere('author_role', 'like', '%Partner%');
+                });
+            } elseif ($request->author_type === 'internal') {
+                $query->where(function ($q) {
+                    $q->whereHas('author.roles', function ($rq) {
+                        $rq->whereIn('name', ['admin', 'tim_internal']);
+                    })->orWhereNull('author_role')
+                      ->orWhere('author_role', 'not like', '%Partner%');
+                });
+            }
+        }
+
+        // Count base queries before pagination
+        $countQuery = clone $query;
+        $statusCounts = [
+            'all' => (clone $countQuery)->count(),
+            'published' => (clone $countQuery)->where('status', 'published')->count(),
+            'pending' => (clone $countQuery)->whereIn('status', ['pending', 'pending_approval', 'menunggu_approval'])->count(),
+            'draft' => (clone $countQuery)->where('status', 'draft')->count(),
+            'rejected' => (clone $countQuery)->where('status', 'rejected')->count(),
+        ];
+
         $researches = $query->select([
-            'id', 'title', 'ticker', 'sector', 'slug', 'subtitle', 'revenue', 
+            'id', 'title', 'ticker', 'sector', 'slug', 'subtitle', 'content', 'revenue', 
             'patmi', 'sales', 'tags', 'date', 'price', 'recommendation', 
             'target_price', 'upside', 'report_type', 'is_premium', 'pdf_path', 
-            'image', 'author_id', 'author_role', 'format_type', 'created_at', 'updated_at'
+            'image', 'author_id', 'author_role', 'format_type', 'status', 'rejection_reason',
+            'seo_title', 'meta_description', 'seo_keywords', 'canonical_url', 'og_title', 'og_description', 'og_image', 'schema_type', 'structured_data',
+            'created_at', 'updated_at'
         ])->latest()->paginate(10)->withQueryString();
 
         return Inertia::render('Admin/Research/Index', [
             'researches' => $researches,
-            'filters' => $request->only(['search'])
+            'filters' => $request->only(['search', 'status', 'author_type']),
+            'statusCounts' => $statusCounts,
         ]);
     }
 
@@ -47,7 +94,7 @@ class ResearchController extends Controller
         $canUseHtmlFormat = auth()->user()->hasAnyRole(['admin', 'tim_internal']);
         $authorPosition = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
         if (!$authorPosition) {
-            $authorPosition = auth()->user()->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst';
+            $authorPosition = auth()->user()->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst';
         }
 
         return Inertia::render('Admin/Research/CreateEdit', [
@@ -101,7 +148,7 @@ class ResearchController extends Controller
 
         if (empty($validated['author_role'])) {
             $profilePos = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
-            $validated['author_role'] = $profilePos ?: (auth()->user()->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst');
+            $validated['author_role'] = $profilePos ?: (auth()->user()->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst');
         }
 
         if ($request->hasFile('pdf_path')) {
@@ -109,7 +156,8 @@ class ResearchController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $validated['image'] = '/storage/' . $request->file('image')->store('covers', 'public');
+            $path = ImageService::uploadAsWebP($request->file('image'), 'covers', 80, 1600);
+            $validated['image'] = '/storage/' . $path;
         }
 
         Research::create($validated);
@@ -131,7 +179,7 @@ class ResearchController extends Controller
             $authorPosition = $katalog_riset->author_role;
         }
         if (!$authorPosition) {
-            $authorPosition = ($katalog_riset->author && $katalog_riset->author->hasRole('mitra')) ? 'Contributor Research' : 'Senior Equity Analyst';
+            $authorPosition = ($katalog_riset->author && $katalog_riset->author->hasRole('mitra')) ? 'Research Partner' : 'Senior Equity Analyst';
         }
 
         return Inertia::render('Admin/Research/CreateEdit', [
@@ -198,7 +246,8 @@ class ResearchController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $validated['image'] = '/storage/' . $request->file('image')->store('covers', 'public');
+            $path = ImageService::uploadAsWebP($request->file('image'), 'covers', 80, 1600);
+            $validated['image'] = '/storage/' . $path;
         } elseif ($request->has('image') && $request->image === null) {
             $validated['image'] = null; // Allow clearing
         } else {
@@ -257,6 +306,58 @@ class ResearchController extends Controller
         }
 
         return $slug;
+    }
+
+    /**
+     * Approve and publish a research catalog item.
+     */
+    public function approve(Research $katalog_riset)
+    {
+        $katalog_riset->update([
+            'status' => 'published',
+            'rejection_reason' => null
+        ]);
+
+        \Illuminate\Support\Facades\Cache::flush();
+
+        return redirect()->back()->with('success', 'Katalog Riset "' . $katalog_riset->title . '" berhasil disetujui dan dipublikasikan!');
+    }
+
+    /**
+     * Reject and send revision note to author for a research catalog item.
+     */
+    public function reject(Request $request, Research $katalog_riset)
+    {
+        $request->validate([
+            'rejection_reason' => 'required|string|max:2000',
+        ]);
+
+        $reason = $request->input('rejection_reason');
+
+        $katalog_riset->update([
+            'status' => 'rejected',
+            'rejection_reason' => $reason,
+        ]);
+
+        $mitraUser = $katalog_riset->author;
+        if ($mitraUser && $mitraUser->email) {
+            try {
+                \Illuminate\Support\Facades\Mail::to($mitraUser->email)->send(
+                    new \App\Mail\MitraArticleRevisionNotification(
+                        articleTitle: $katalog_riset->title,
+                        mitraName: $mitraUser->name,
+                        rejectionReason: $reason,
+                        editUrl: route('mitra.researches.edit', $katalog_riset->id)
+                    )
+                );
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::error('Gagal mengirim email revisi katalog riset ke mitra: ' . $e->getMessage());
+            }
+        }
+
+        \Illuminate\Support\Facades\Cache::flush();
+
+        return redirect()->back()->with('success', 'Catatan revisi berhasil dikirim ke mitra.');
     }
 
     /**

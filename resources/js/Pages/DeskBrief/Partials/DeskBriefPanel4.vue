@@ -1,25 +1,25 @@
 <template>
-  <div class="span12 mb-6" id="p4Card">
+  <div class="contents" id="p4Card">
     <!-- ==================== 4a. REGIME & FLOW CARD ==================== -->
-    <div class="card span12 p-6 mb-6 block bg-[var(--card)] border border-[var(--line2)] rounded-xl shadow-lg" id="card4a">
+    <div class="card span-4a p-5 md:p-6 bg-[var(--card)] border border-[var(--line2)] rounded-xl shadow-lg" id="card4a">
       <!-- DESKTOP / MOBILE HEADER -->
       <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-3 gap-4">
         <div>
           <div class="flex items-center gap-3 flex-wrap">
-            <h2 class="text-xl font-bold text-white tracking-tight m-0">
-              <span style="color:#888; font-weight:700; margin-right:6px">4a.</span>REGIME &amp; FLOW
-            </h2>
+            <div class="chd" style="border:none;padding:0;margin:0">
+              <div class="t"><b>4a.</b>REGIME &amp; FLOW</div>
+            </div>
 
             <!-- Dropdown chart selector for 4a -->
             <div class="p4dd" :class="{ open: ddOpen }" @click.stop="ddOpen = !ddOpen">
               <button class="p4dd-btn">
-                <span id="p4DdLabel">{{ selectedChartLabel }}</span>
+                <span id="p4DdLabel">{{ selectedChartLabel }}</span>  
                 <span class="p4dd-arw">▾</span>
               </button>
               <div class="p4dd-menu">
                 <div class="p4dd-item" :class="{ on: selectedChart === 'regime' }" @click.stop="selectChart('regime')">
                   <div style="display:flex;align-items:center;gap:10px">
-                    <span class="p4dd-dot" style="background:#5FA0D8"></span>
+                    <span class="p4dd-dot" style="background:#4EA8C9"></span>
                     <span>Regime Score</span>
                   </div>
                   <span class="p4dd-check">✓</span>
@@ -43,14 +43,14 @@
           </div>
 
           <!-- Latest Value & Subtitle Info -->
-          <div class="mt-2 flex items-baseline gap-3 flex-wrap">
-            <span class="text-3xl font-bold text-white" style="font-variant-numeric:tabular-nums">
+          <div class="mt-2 flex items-baseline gap-2.5 flex-wrap">
+            <span class="font-bold text-[var(--brand-header-text)]" style="font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums">
               {{ chartStats.current }}
             </span>
-            <span class="text-sm font-semibold px-2.5 py-1 rounded-md" :style="{ color: chartColor, background: 'var(--inset)', border: '1px solid var(--line2)' }">
+            <span class="font-semibold px-2 py-0.5 rounded-md" style="font-size:10.5px" :style="{ color: chartColor, background: 'var(--inset)', border: '1px solid var(--line2)' }">
               {{ chartStats.lvl }}
             </span>
-            <span class="text-xs font-medium" style="color:var(--muted)">
+            <span class="font-medium" style="font-size:10.5px;color:var(--muted)">
               {{ sourceDesc }}
             </span>
           </div>
@@ -62,8 +62,8 @@
             v-for="tf in timeframes" 
             :key="tf"
             @click="activeTimeframe = tf"
-            :class="['px-3 py-1 text-xs font-medium rounded-md transition-colors', activeTimeframe === tf ? 'text-white shadow-sm' : 'hover:text-white']"
-            :style="activeTimeframe === tf ? 'background:var(--card)' : 'color:var(--muted)'"
+            :class="['px-2.5 py-1 font-semibold rounded-md transition-colors', activeTimeframe === tf ? 'text-[var(--brand-ink)] shadow-sm' : 'hover:text-white']"
+            :style="activeTimeframe === tf ? 'font-size:10px;background:var(--card)' : 'font-size:10px;color:var(--muted)'"
           >
             {{ tf }}
           </button>
@@ -79,7 +79,7 @@
       </div>
 
       <!-- MAIN CHART AREA FOR 4a -->
-      <div class="h-72 w-full relative">
+      <div class="h-72 flex-1 min-h-[260px] w-full relative">
         <VueApexCharts
           v-if="chartSeries.length && filteredHistoricalScores.length"
           :key="selectedChart + '_' + activeTimeframe"
@@ -114,19 +114,17 @@
     </div>
 
     <!-- ==================== DUAL CARDS 4b & 4c ==================== -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="span-4bc mt-4 mb-6 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
       
-      <!-- 4c. FEAR & GREED IDX (ORDER 1 ON NARROW / MOBILE, RIGHT COL 4 ON DESKTOP) -->
-      <div class="lg:col-span-4 lg:order-2 order-1 bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4c">
+      <!-- 4c. FEAR & GREED IDX (ORDER 1 ON NARROW / MOBILE, RIGHT COL 6 ON DESKTOP - EQUAL SPACE) -->
+      <div class="lg:col-span-6 lg:order-2 order-1 h-full bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4c">
         <div>
           <!-- Header 4c -->
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-sm font-bold text-white tracking-wide uppercase flex items-center gap-2">
-              <span class="text-emerald-400 font-mono font-extrabold">4c.</span> FEAR &amp; GREED IDX
-            </h3>
-            <span class="text-[10px] font-mono text-[var(--muted)]">0 – 100</span>
+          <div class="chd" style="margin-bottom:8px;padding-bottom:8px">
+            <div class="t"><b>4c.</b>FEAR &amp; GREED IDX</div>
+            <div class="meta">0 – 100</div>
           </div>
-          <p class="text-[11px] text-[var(--muted)] mb-4">
+          <p class="mb-3" style="font-size:10px;color:var(--muted)">
             {{ fgMeta.emitenCount || '957' }} emiten · 5 komponen · data {{ fgMeta.dataDate || '28 Agu 2026' }}
           </p>
 
@@ -160,10 +158,10 @@
 
             <!-- Score & Phase Label Moved Below Pivot to Prevent Needle Overlap -->
             <div class="text-center mt-1">
-              <div class="text-3xl font-extrabold font-mono tracking-tight leading-none" :style="{ color: fgColor }">
+              <div class="font-extrabold font-mono tracking-tight leading-none" style="font-size:22px" :style="{ color: fgColor }">
                 {{ currentFgScore }}
               </div>
-              <div class="text-xs font-bold tracking-widest uppercase mt-1" :style="{ color: fgColor }">
+              <div class="font-bold tracking-widest uppercase mt-1" style="font-size:10.5px" :style="{ color: fgColor }">
                 {{ fgPhaseLabel }}
               </div>
             </div>
@@ -174,56 +172,51 @@
         <div class="mt-4 pt-3 border-t border-[var(--line2)] flex flex-wrap justify-between gap-1 text-[10px] font-semibold">
           <div class="flex items-center gap-1">
             <span class="w-2.5 h-2.5 rounded-sm bg-[#B91C1C]"></span>
-            <span class="text-gray-300">Extreme Fear <span class="text-[9px] text-[var(--muted)]">0-25</span></span>
+            <span class="text-[var(--brand-muted)]">Extreme Fear <span class="text-[9px] text-[var(--muted)]">0-25</span></span>
           </div>
           <div class="flex items-center gap-1">
             <span class="w-2.5 h-2.5 rounded-sm bg-[#EF4444]"></span>
-            <span class="text-gray-300">Fear <span class="text-[9px] text-[var(--muted)]">25-45</span></span>
+            <span class="text-[var(--brand-muted)]">Fear <span class="text-[9px] text-[var(--muted)]">25-45</span></span>
           </div>
           <div class="flex items-center gap-1">
             <span class="w-2.5 h-2.5 rounded-sm bg-[#F59E0B]"></span>
-            <span class="text-gray-300">Neutral <span class="text-[9px] text-[var(--muted)]">45-55</span></span>
+            <span class="text-[var(--brand-muted)]">Neutral <span class="text-[9px] text-[var(--muted)]">45-55</span></span>
           </div>
           <div class="flex items-center gap-1">
             <span class="w-2.5 h-2.5 rounded-sm bg-[#10B981]"></span>
-            <span class="text-gray-300">Greed <span class="text-[9px] text-[var(--muted)]">55-75</span></span>
+            <span class="text-[var(--brand-muted)]">Greed <span class="text-[9px] text-[var(--muted)]">55-75</span></span>
           </div>
           <div class="flex items-center gap-1">
             <span class="w-2.5 h-2.5 rounded-sm bg-[#047857]"></span>
-            <span class="text-gray-300">Extreme Greed <span class="text-[9px] text-[var(--muted)]">75-100</span></span>
+            <span class="text-[var(--brand-muted)]">Extreme Greed <span class="text-[9px] text-[var(--muted)]">75-100</span></span>
           </div>
         </div>
       </div>
 
-      <!-- 4b. SIKLUS MAKRO (ORDER 2 ON NARROW / MOBILE, LEFT COL 8 ON DESKTOP) -->
-      <div class="lg:col-span-8 lg:order-1 order-2 bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4b">
+      <!-- 4b. SIKLUS MAKRO (ORDER 2 ON NARROW / MOBILE, LEFT COL 6 ON DESKTOP - EQUAL SPACE) -->
+      <div class="lg:col-span-6 lg:order-1 order-2 h-full bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4b">
         <div>
           <!-- Header 4b -->
-          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-3 gap-2">
-            <div>
-              <h3 class="text-sm font-bold text-white tracking-wide uppercase flex items-center gap-2">
-                <span class="text-blue-400 font-mono font-extrabold">4b.</span> SIKLUS MAKRO
-              </h3>
-              <div class="flex items-baseline gap-2 mt-1 flex-wrap">
-                <span class="text-xl font-extrabold tracking-tight" :style="{ color: macroPhaseColor }">
-                  {{ macroPhaseName }}
-                </span>
-                <span class="text-xs text-[var(--muted)] font-mono">
-                  sejak {{ macroPhaseSince }} · skor {{ macroZScoreStr }}
-                </span>
-              </div>
-            </div>
-
-            <!-- Timeframe selector -->
-            <div class="flex items-center gap-1 bg-[var(--bg2)] p-1 rounded-md text-xs">
+          <div class="chd" style="margin-bottom:8px;padding-bottom:8px">
+            <div class="t"><b>4b.</b>SIKLUS MAKRO</div>
+            <div class="flex items-center gap-1 bg-[var(--bg2)] p-0.5 rounded-md">
               <button 
                 v-for="tf in macroTimeframes" 
                 :key="tf"
                 @click="activeMacroTf = tf"
-                :class="['px-2.5 py-0.5 rounded font-mono font-bold transition-all', activeMacroTf === tf ? 'bg-blue-600 text-white shadow' : 'text-gray-400 hover:text-white']">
+                :class="['px-2 py-0.5 rounded font-mono font-bold transition-all', activeMacroTf === tf ? 'bg-blue-600 text-[var(--brand-header-text)] shadow' : 'text-gray-400 hover:text-white']"
+                style="font-size:9.5px">
                 {{ tf }}
               </button>
             </div>
+          </div>
+          <div class="flex items-baseline gap-2 mb-3 flex-wrap">
+            <span class="font-extrabold tracking-tight" style="font-size:18px" :style="{ color: macroPhaseColor }">
+              {{ macroPhaseName }}
+            </span>
+            <span class="font-mono" style="font-size:10px;color:var(--muted)">
+              sejak {{ macroPhaseSince }} · skor {{ macroZScoreStr }}
+            </span>
           </div>
 
           <!-- Main Bar Chart Container (Historical Z-Score Bar Chart + Index Line) -->
@@ -253,13 +246,13 @@
           <!-- Foreign Flow -->
           <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
             <div class="flex justify-between items-center mb-1 font-mono">
-              <span class="text-[11px] text-gray-400">Aliran asing</span>
+              <span class="text-[11px] text-[var(--brand-muted)]">Aliran asing</span>
               <span class="font-bold" :class="components.k4.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
                 {{ components.k4.valStr }} ({{ components.k4.zStr }})
               </span>
             </div>
             <!-- Two-way Progress Bar -->
-            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden relative flex items-center">
+            <div class="w-full bg-[var(--brand-border)] h-1.5 rounded-full overflow-hidden relative flex items-center">
               <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-gray-500 z-10"></div>
               <div 
                 class="h-full rounded-full transition-all"
@@ -275,13 +268,13 @@
           <!-- Order Book -->
           <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
             <div class="flex justify-between items-center mb-1 font-mono">
-              <span class="text-[11px] text-gray-400">Buku order</span>
+              <span class="text-[11px] text-[var(--brand-muted)]">Buku order</span>
               <span class="font-bold" :class="components.k5.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
                 {{ components.k5.valStr }} ({{ components.k5.zStr }})
               </span>
             </div>
             <!-- Two-way Progress Bar -->
-            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden relative flex items-center">
+            <div class="w-full bg-[var(--brand-border)] h-1.5 rounded-full overflow-hidden relative flex items-center">
               <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-gray-500 z-10"></div>
               <div 
                 class="h-full rounded-full transition-all"
@@ -297,13 +290,13 @@
           <!-- Participation -->
           <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
             <div class="flex justify-between items-center mb-1 font-mono">
-              <span class="text-[11px] text-gray-400">Partisipasi</span>
+              <span class="text-[11px] text-[var(--brand-muted)]">Partisipasi</span>
               <span class="font-bold" :class="components.k6.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
                 {{ components.k6.valStr }} ({{ components.k6.zStr }})
               </span>
             </div>
             <!-- Two-way Progress Bar -->
-            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden relative flex items-center">
+            <div class="w-full bg-[var(--brand-border)] h-1.5 rounded-full overflow-hidden relative flex items-center">
               <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-gray-500 z-10"></div>
               <div 
                 class="h-full rounded-full transition-all"
@@ -359,7 +352,7 @@ const selectedChartLabel = computed(() => {
 });
 
 const chartColor = computed(() => {
-  if (selectedChart.value === 'regime') return '#5FA0D8';
+  if (selectedChart.value === 'regime') return '#4EA8C9';
   if (selectedChart.value === 'momentum') return '#FFFFFF';
   if (selectedChart.value === 'stress') return '#FFFFFF';
   return '#FFFFFF';
@@ -430,11 +423,11 @@ const effectiveScores = computed(() => {
 const getCutoffDate = (tf) => {
   if (tf === 'All') return new Date(0);
   const now = new Date();
-  if (tf === '1M') return new Date(now.setMonth(now.getMonth() - 1));
-  if (tf === '3M') return new Date(now.setMonth(now.getMonth() - 3));
-  if (tf === '6M') return new Date(now.setMonth(now.getMonth() - 6));
-  if (tf === '1Y') return new Date(now.setFullYear(now.getFullYear() - 1));
-  if (tf === 'YTD') return new Date(now.getFullYear(), 0, 1);
+  if (tf === '1M') { const d = new Date(now); d.setMonth(d.getMonth() - 1); return d; }
+  if (tf === '3M') { const d = new Date(now); d.setMonth(d.getMonth() - 3); return d; }
+  if (tf === '6M') { const d = new Date(now); d.setMonth(d.getMonth() - 6); return d; }
+  if (tf === '1Y') { const d = new Date(now); d.setFullYear(d.getFullYear() - 1); return d; }
+  if (tf === 'YTD') { return new Date(now.getFullYear(), 0, 1); }
   return new Date(0);
 };
 
@@ -517,10 +510,10 @@ const chartOptions = computed(() => ({
     animations: { enabled: false },
   },
   colors: selectedChart.value === 'regime'
-    ? ['#5FA0D8']
+    ? ['#4EA8C9']
     : (selectedChart.value === 'momentum'
-      ? ['#FFFFFF', '#46C46E', '#E2705C']
-      : ['#FFFFFF', '#46C46E', '#E2705C']),
+      ? ['#FFFFFF', '#35D68F', '#F2596E']
+      : ['#FFFFFF', '#35D68F', '#F2596E']),
   annotations: {
     yaxes: [
       {
@@ -632,16 +625,16 @@ const endValues = computed(() => {
   if (selectedChart.value === 'momentum') {
     return [
       { label: 'Flow Momentum', value: (last.flow_momentum_v2_score ?? 50).toFixed(1), color: '#FFFFFF' },
-      { label: 'Flow Exhaustion', value: (last.flow_exhaustion_score ?? 20).toFixed(1), color: '#46C46E' },
-      { label: 'Reversal Prob', value: (last.reversal_probability ?? 50).toFixed(1) + '%', color: '#E2705C' },
+      { label: 'Flow Exhaustion', value: (last.flow_exhaustion_score ?? 20).toFixed(1), color: '#35D68F' },
+      { label: 'Reversal Prob', value: (last.reversal_probability ?? 50).toFixed(1) + '%', color: '#F2596E' },
     ];
   }
 
   if (selectedChart.value === 'stress') {
     return [
       { label: 'Composite Stress', value: (last.market_stress_composite ?? 50).toFixed(1), color: '#FFFFFF' },
-      { label: 'Macro Stress', value: (last.macro_stress ?? 50).toFixed(1), color: '#46C46E' },
-      { label: 'Flow & Internal', value: (last.flow_internal_stress ?? 50).toFixed(1), color: '#E2705C' },
+      { label: 'Macro Stress', value: (last.macro_stress ?? 50).toFixed(1), color: '#35D68F' },
+      { label: 'Flow & Internal', value: (last.flow_internal_stress ?? 50).toFixed(1), color: '#F2596E' },
     ];
   }
 
@@ -834,7 +827,7 @@ const macroChartOptions = computed(() => {
         columnWidth: '80%'
       }
     },
-    colors: ['#3B82F6', '#FFFFFF'],
+    colors: ['#3B82F6', '#9CA3AF'],
     xaxis: {
       type: 'category',
       labels: { show: false },
@@ -889,7 +882,19 @@ const macroChartOptions = computed(() => {
 
 .smstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
 .sms { background: var(--inset); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
-.sms .k { font-size: 8.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
-.sms .v { font-size: 16px; font-weight: 700; margin-top: 4px; }
-.sms .s { font-size: 9.5px; color: var(--faint); margin-top: 2px; }
+.sms .k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.sms .v { font-size: 15.5px; font-weight: 700; margin-top: 4px; }
+.sms .s { font-size: 10px; color: var(--faint); margin-top: 2px; }
+
+.span-4a { grid-column: span 12; }
+.span-4bc { grid-column: span 12; }
+@media screen and (max-width: 1280px) {
+  .span-4a { grid-column: span 6; }
+}
+@media screen and (max-width: 1024px) {
+  .span-4a, .span-4bc { grid-column: 1 / -1; width: 100%; }
+}
+@media screen and (max-width: 640px) {
+  .smstats { grid-template-columns: 1fr; }
+}
 </style>

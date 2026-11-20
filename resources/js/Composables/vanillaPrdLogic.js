@@ -626,7 +626,7 @@ function switchMode(mode, keepTab){
   if (window.onVanillaSwitchMode) window.onVanillaSwitchMode(mode);
   document.querySelectorAll('.modeBtn').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
   // show/hide tab buttons & nav links per mode
-  document.querySelectorAll('.tabbar button').forEach(b=>{ b.style.display = (b.dataset.mode===mode)?'':'none'; });
+  document.querySelectorAll('.tabbar button').forEach(b=>{ b.style.display = ''; });
   document.querySelectorAll('.subnav a[data-nav], .nav a[data-nav]').forEach(a=>{ a.style.display = (a.dataset.mode===mode)?'':'none'; });
   document.querySelectorAll('.subnav .grp.gGlobal, .subnav .sep, .navSep').forEach(s=>{ s.style.display = (mode==='global')?'':'none'; });
   document.querySelectorAll('.subnav .grp.gDetail').forEach(s=>{ s.style.display = (mode==='detail')?'':'none'; });
@@ -644,25 +644,26 @@ function switchMode(mode, keepTab){
   switchTab(target);
 }
 function switchTab(tab){
-  // ensure the correct mode is active for this tab
-  const m=TAB_MODE[tab]||'global';
-  if(m!==currentMode){ switchMode(m, tab); return; }
   if (window.onVanillaSwitchTab) window.onVanillaSwitchTab(tab);
   document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   document.querySelectorAll('.tabpane').forEach(p=>p.classList.toggle('on',p.id===tab));
-  document.querySelectorAll('.subnav a').forEach(a=>a.classList.toggle('active',a.dataset.nav===tab));
+  
+  const selP=document.getElementById('selectorPanel'), kpiG=document.getElementById('kpiGrid');
+  if(selP) selP.style.display = (tab==='networkPane')?'':'none';
+  if(kpiG) kpiG.style.display = (tab==='networkPane')?'':'none';
+
   if(tab==='networkPane') {
     renderKpis();
     renderNetwork(true);
     renderInsightCards();
     renderTables();
   }
-  else if(tab==='auditPane') renderAudit();
   else if(tab==='groupPane') renderGroups();
+  else if(tab==='insiderPane') renderInsider();
+  else if(tab==='auditPane') renderAudit();
   else if(tab==='govPane') renderGov();
   else if(tab==='instPane') renderInstitutions();
   else if(tab==='shadowPane') renderShadow();
-  else if(tab==='insiderPane') renderInsider();
   else if(tab==='komposisiPane') renderKomposisi();
   else if(tab==='klasifikasiPane') renderKlasifikasi();
   else if(tab==='tipePane') renderTipe();
@@ -676,7 +677,7 @@ function initControls(){
   const dSel = document.getElementById('depthSel'); if(dSel) dSel.onchange=e=>{depth=+e.target.value;renderAll()};
   const mSel = document.getElementById('minPctSel'); if(mSel) mSel.onchange=e=>{minPct=+e.target.value;renderAll()};
   const dirSel = document.getElementById('dirSel'); if(dirSel) dirSel.onchange=e=>{directionMode=e.target.value;renderAll()};
-  const rBtn = document.getElementById('resetBtn'); if(rBtn) rBtn.onclick=()=>setSelected(stats.defaultKey);
+  const rBtn = document.getElementById('resetBtn'); if(rBtn) rBtn.onclick=()=>setSelected(entities['E:BREN'] ? 'E:BREN' : stats.defaultKey);
   const fBtn = document.getElementById('fitBtn'); if(fBtn) fBtn.onclick=()=>renderNetwork(true);
   const eCsv = document.getElementById('exportCsv'); if(eCsv) eCsv.onclick=exportChanges;
   document.querySelectorAll('.tabbar button').forEach(btn=>btn.onclick=()=>switchTab(btn.dataset.tab));
@@ -685,8 +686,8 @@ function initControls(){
   switchMode('detail');
   const chips=['E:BREN','E:BRPT','E:BBCA','E:TPIA','E:ADRO','E:BBRI','E:TLKM','E:ASII'];
   const qChips = document.getElementById('quickChips');
-  if(qChips) {
-    qChips.innerHTML=chips.filter(k=>entities[k]).map(k=>`<span class="chip" data-key="${k}">${entities[k].ticker||shortLabel(entities[k].label,18)}</span>`).join('');
+  if(qChips && !qChips.children.length) {
+    qChips.innerHTML=chips.filter(k=>entities[k]).map(k=>`<span class="chip${k===window._vanillaSelectedKey?' on':''}" data-key="${k}">${entities[k].ticker||shortLabel(entities[k].label,18)}</span>`).join('');
     document.querySelectorAll('.chip[data-key]').forEach(c=>c.onclick=()=>setSelected(c.dataset.key));
   }
 }
@@ -812,7 +813,7 @@ function startSim(reheat){
   NET.alpha = reheat ? 1 : Math.max(NET.alpha||0, 0.4);
   const nodes=NET.nodes, links=NET.links, idx=NET.idx, W=NET.W, H=NET.H, cx=W/2, cy=H/2;
   function tick(){
-    NET.alpha*=0.985;
+    NET.alpha*=0.92;
     for(let i=0;i<nodes.length;i++){
       const a=nodes[i];
       for(let j=i+1;j<nodes.length;j++){
@@ -836,7 +837,7 @@ function startSim(reheat){
       n.x+=n.vx*NET.alpha*1.6; n.y+=n.vy*NET.alpha*1.6;
     }
     positionNet();
-    if(NET.alpha>0.02 || NET.dragNode){ NET.raf=requestAnimationFrame(tick); }
+    if(NET.alpha>0.015 || NET.dragNode){ NET.raf=requestAnimationFrame(tick); }
     else { NET.raf=null; }
   }
   NET.raf=requestAnimationFrame(tick);
@@ -889,16 +890,17 @@ function drawNet(svg){
   const nodeStr=nodes.map(n=>{
     const r=nodeRadius(n.key,center); const cls=nodeClass(n.key,center);
     const e=ent(n.key);
-    let ticker=e.ticker || (n.key.startsWith('E:') ? n.key.slice(2) : null);
+    const rawKey = n.key.replace(/^[EI]:/, '').trim().toUpperCase();
+    let ticker=e.ticker || (MASTER_MAP[rawKey] ? rawKey : (n.key.startsWith('E:') ? n.key.slice(2).toUpperCase() : (rawKey.length <= 5 ? rawKey : null)));
     let stockObj = ticker ? MASTER_MAP[ticker] : null;
     
     if(!stockObj) {
-      const cleanLbl = (e.label || n.key.replace(/^[EI]:/, '')).replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
-      stockObj = NAME_TO_STOCK_MAP[cleanLbl] || NAME_TO_STOCK_MAP[e.label ? e.label.toUpperCase() : ''];
+      const cleanLbl = (e.label || rawKey).replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
+      stockObj = NAME_TO_STOCK_MAP[cleanLbl] || NAME_TO_STOCK_MAP[rawKey] || NAME_TO_STOCK_MAP[e.label ? e.label.toUpperCase() : ''];
       if(stockObj) ticker = stockObj.code;
     }
 
-    const ini=(ticker||(e.label||'?')).slice(0,2).toUpperCase();
+    const ini=(ticker||(e.label||rawKey||'?')).slice(0,2).toUpperCase();
     const rawLogo=(ticker && LOGOS_MAP[ticker]) ? LOGOS_MAP[ticker] : (stockObj && stockObj.logo_url ? stockObj.logo_url : (e.logo_url || null));
     
     let href = null;
@@ -918,14 +920,15 @@ function drawNet(svg){
       clipDefs.push(`<clipPath id="${cid}"><circle r="${r-1.5}"/></clipPath>`);
       return `<g class="netnode haslogo" data-key="${n.key}"><circle r="${r}" class="${cls}" stroke-width="2"/><image href="${href}" x="${-(r-1.5)}" y="${-(r-1.5)}" width="${(r-1.5)*2}" height="${(r-1.5)*2}" clip-path="url(#${cid})" preserveAspectRatio="xMidYMid slice"/></g>`;
     }
-    return `<g class="netnode" data-key="${n.key}"><circle r="${r}" class="${cls}" stroke-width="2"/><text class="ini">${ini}</text></g>`;
+    const fontSize = Math.max(10, Math.round(r * 0.45));
+    return `<g class="netnode" data-key="${n.key}"><circle r="${r}" class="${cls}" stroke-width="2"/><text class="ini" y="0.35em" text-anchor="middle" font-weight="800" font-size="${fontSize}px" fill="#ffffff">${ini}</text></g>`;
   }).join('');
   const labelStr=nodes.map(n=>{
     const e=ent(n.key); const isC=n.key===center; const lbl=e.ticker||shortLabel(e.label,14);
     return `<g class="nlabel ${isC?'center':''}" data-key="${n.key}"><text class="ttl">${lbl}</text></g>`;
   }).join('');
   const defsAll=defs.replace('</defs>', clipDefs.join('')+'</defs>');
-  svg.innerHTML=`${defsAll}<g id="netZoomG" transform="translate(${NET.tx},${NET.ty}) scale(${NET.k})"><g class="netlinks">${linkStr}</g><g class="netelabels">${elabelStr}</g><g class="netnodes">${nodeStr}</g><g class="netlabels">${labelStr}</g></g>`;
+  svg.innerHTML=`${defsAll}<g id="netZoomG" transform="translate(${NET.tx},${NET.ty}) scale(${NET.k})" style="will-change: transform; transform-origin: 0 0;"><g class="netlinks">${linkStr}</g><g class="netelabels">${elabelStr}</g><g class="netnodes">${nodeStr}</g><g class="netlabels">${labelStr}</g></g>`;
   NET.els={
     links:[...svg.querySelectorAll('.netlink')],
     elabels:[...svg.querySelectorAll('.elabel')],
@@ -951,8 +954,8 @@ function positionNet(){
   }
   for(const gEl of els.nodes){ const n=nodes[idx[gEl.dataset.key]]; if(n)gEl.setAttribute('transform',`translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`); }
   for(const lEl of els.labels){ const n=nodes[idx[lEl.dataset.key]]; if(!n)continue;
-    const r=nodeRadius(n.key,center); const t=lEl.querySelector('.ttl');
-    t.setAttribute('x',n.x.toFixed(1)); t.setAttribute('y',(n.y+r+13).toFixed(1)); }
+    const r=nodeRadius(n.key,center); if(!lEl._ttl) lEl._ttl = lEl.querySelector('.ttl');
+    if(lEl._ttl){ lEl._ttl.setAttribute('x',n.x.toFixed(1)); lEl._ttl.setAttribute('y',(n.y+r+13).toFixed(1)); } }
 }
 function screenToGraph(svg,clientX,clientY){
   const rect=svg.getBoundingClientRect();
@@ -988,11 +991,17 @@ function wireNet(svg){
       NET.dragNode=n; moved=false; startX=ev.clientX; startY=ev.clientY;
       node.classList.add('grabbing'); tip.style.display='none';
       startSim(false);
+      let _dragRaf = null;
       const onMove=(e2)=>{
         const p=screenToGraph(svg,e2.clientX,e2.clientY);
         n.fx=p.x; n.fy=p.y; n.x=p.x; n.y=p.y; n.vx=0; n.vy=0;
         if(Math.abs(e2.clientX-startX)>3||Math.abs(e2.clientY-startY)>3) moved=true;
-        positionNet();
+        if(!_dragRaf){
+          _dragRaf = requestAnimationFrame(()=>{
+            positionNet();
+            _dragRaf = null;
+          });
+        }
       };
       const onUp=()=>{
         window.removeEventListener('mousemove',onMove);
@@ -1025,7 +1034,7 @@ function wireNet(svg){
     wrap.addEventListener('wheel',ev=>{ ev.preventDefault();
       const rect=svg.getBoundingClientRect(); const mx=ev.clientX-rect.left, my=ev.clientY-rect.top;
       const d=ev.deltaY<0?1.12:0.89; const nk=Math.max(0.25,Math.min(5,NET.k*d));
-      NET.tx=mx-(mx-NET.tx)*(nk/NET.k); NET.ty=my-(my-NET.ty)*(nk/NET.k); NET.k=nk; applyZoom();
+      NET.tx=mx-(mx-NET.tx)*(nk/NET.k); NET.ty=my-(my-NET.ty)*(nk/NET.k); NET.k=nk; scheduleApplyZoom();
     },{passive:false});
     // pan when pressing on empty canvas (not on a node)
     const startPan=(cx,cy)=>{ panning=true; sx=cx; sy=cy; ox=NET.tx; oy=NET.ty; wrap.style.cursor='grabbing'; };
@@ -1034,7 +1043,7 @@ function wireNet(svg){
       startPan(ev.clientX,ev.clientY);
       ev.preventDefault();
     });
-    window.addEventListener('mousemove',ev=>{ if(!panning)return; NET.tx=ox+(ev.clientX-sx); NET.ty=oy+(ev.clientY-sy); applyZoom(); });
+    window.addEventListener('mousemove',ev=>{ if(!panning)return; NET.tx=ox+(ev.clientX-sx); NET.ty=oy+(ev.clientY-sy); scheduleApplyZoom(); });
     window.addEventListener('mouseup',()=>{ if(panning){panning=false; wrap.style.cursor='grab';} });
     // touch pan on empty canvas
     wrap.addEventListener('touchstart',ev=>{
@@ -1043,13 +1052,21 @@ function wireNet(svg){
       startPan(ev.touches[0].clientX, ev.touches[0].clientY);
     },{passive:true});
     wrap.addEventListener('touchmove',ev=>{ if(!panning||ev.touches.length!==1)return;
-      NET.tx=ox+(ev.touches[0].clientX-sx); NET.ty=oy+(ev.touches[0].clientY-sy); applyZoom(); ev.preventDefault();
+      NET.tx=ox+(ev.touches[0].clientX-sx); NET.ty=oy+(ev.touches[0].clientY-sy); scheduleApplyZoom(); ev.preventDefault();
     },{passive:false});
     wrap.addEventListener('touchend',()=>{ panning=false; });
     document.getElementById('netZoomIn').onclick=()=>{NET.k=Math.min(5,NET.k*1.2);applyZoom();};
     document.getElementById('netZoomOut').onclick=()=>{NET.k=Math.max(0.25,NET.k*0.83);applyZoom();};
     document.getElementById('netFit').onclick=()=>{NET.k=1;NET.tx=0;NET.ty=0;applyZoom();};
   }
+}
+let _zoomRaf = null;
+function scheduleApplyZoom(){
+  if(_zoomRaf) return;
+  _zoomRaf = requestAnimationFrame(()=>{
+    applyZoom();
+    _zoomRaf = null;
+  });
 }
 function applyZoom(){ const gz=document.getElementById('netZoomG'); if(gz)gz.setAttribute('transform',`translate(${NET.tx},${NET.ty}) scale(${NET.k})`); }
 
@@ -1718,7 +1735,7 @@ function klasCardIssuer(ticker){
 
   return `<div class="readCard" style="border-color:rgba(58,160,255,.28)">
     <div class="cardHeadRow">
-      <h4>Klasifikasi pemegang saham</h4>
+      <h4>Klasifikasi Pemegang Saham</h4>
       <span class="muted small">Snapshot ${latestDate || '—'}</span>
     </div>
     <div class="segLabel">Tren historis per jenis pemegang scripless ${ticker}</div>
@@ -2264,8 +2281,8 @@ function renderKomposisi(){
     return true;
   }).sort((a,b)=>Math.abs(b.dshares)-Math.abs(a.dshares));
 
-  const hero=`<div class="readCard intel" style="margin-bottom:14px"><h4>Perubahan Kepemilikan ≥1% (KSEI)${badge}</h4>
-    <p>${diff.flat.length} perubahan posisi pemegang saham ≥1% antara <b>${diff.datePrev}</b> → <b>${diff.dateNow}</b>. Menampilkan lot dibeli/dijual, perubahan persentase, dan kepemilikan sebelum vs sesudah — hanya posisi yang benar-benar berubah.</p></div>`;
+  const hero=`<div class="readCard intel" style="margin-bottom:14px"><h4>Pergerakan Kepemilikan ≥1% (KSEI Bulanan)${badge}</h4>
+    <p>${diff.flat.length} perubahan posisi pemegang saham ≥1% antara <b>${diff.datePrev}</b> → <b>${diff.dateNow}</b>. Data ini melacak akumulasi &amp; distribusi pemegang saham ≥1% berdasarkan laporan bulanan KSEI — hanya posisi yang mengalami perubahan.</p></div>`;
   const stats=`<div class="govHero" style="margin-bottom:14px">
     <div class="govStat"><div class="gl">Total perubahan</div><div class="gv">${diff.flat.length}</div><div class="gn">${diff.datePrev} → ${diff.dateNow}</div></div>
     <div class="govStat"><div class="gl">Akumulasi (naik)</div><div class="gv" style="color:var(--green)">${totalUp}</div><div class="gn">posisi bertambah</div></div>
@@ -2287,7 +2304,7 @@ function renderKomposisi(){
     exit:'<span class="tag" style="background:rgba(255,92,103,.12);color:#ff8087;border-color:rgba(255,92,103,.35)">Keluar</span>',
     up:'<span class="tag" style="background:rgba(53,208,111,.14);color:#6dff9d;border-color:rgba(53,208,111,.4)">Akumulasi</span>',
     down:'<span class="tag" style="background:rgba(255,92,103,.12);color:#ff8087;border-color:rgba(255,92,103,.35)">Distribusi</span>'};
-  const rows=list.slice(0,20).map(m=>{
+  const rows=list.slice(0,400).map(m=>{
     const up=m.dshares>0; const col=up?'var(--green)':'var(--red)';
     const dpct=m.pctNow-m.pctPrev;
     return `<tr>
@@ -2300,7 +2317,7 @@ function renderKomposisi(){
       <td><b>${fmtPct(m.pctNow)}</b></td>
     </tr>`;
   }).join('');
-  const table=`<div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Perubahan kepemilikan ≥1%</h3><span class="muted small">Menampilkan ${Math.min(20,list.length)} dari ${list.length}${list.length>20?' — cari/filter untuk lainnya':''}</span></div>
+  const table=`<div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Perubahan kepemilikan ≥1% (KSEI Bulanan)</h3><span class="muted small">Menampilkan ${Math.min(400,list.length)} dari ${list.length}${list.length>400?' · 400 teratas':''}</span></div>
     <div class="tableWrap"><table class="tbl">${tableHtml(['Emiten','Pemegang Saham','Aksi','Lot berubah','Δ%','% Sebelum','% Sesudah'],
       rows?[rows]:['<tr><td colspan="7" class="muted">Tidak ada perubahan cocok filter.</td></tr>'])}</table></div></div>`;
   host.innerHTML=hero+stats+bar+table;
@@ -3711,5 +3728,25 @@ window.setSelected=setSelected; window.switchTab=switchTab; window.switchMode=sw
     renderAll();
     initControls();
     initSearch();
+
+    // Async History Injection Hook
+    window.injectOwnershipHistory = function(histData) {
+        if (histData && histData.insiderData) {
+            insiderData = histData.insiderData;
+            _isServerDataLoaded = true;
+            // Recompute insider stats
+            if (typeof computeInsiderData === 'function') computeInsiderData();
+            if (activeTab.value === 'insiderPane' && typeof renderInsider === 'function') renderInsider();
+        }
+        if (histData && histData.monthlyData) {
+            monthlyData = histData.monthlyData;
+            // Recompute monthly logic
+            if (typeof validateMonthlyData === 'function') validateMonthlyData();
+            if (activeTab.value === 'komposisiPane' && typeof renderKomposisi === 'function') renderKomposisi();
+            if (activeTab.value === 'klasifikasiPane' && typeof renderKlasifikasi === 'function') renderKlasifikasi();
+            if (activeTab.value === 'tipePane' && typeof renderTipe === 'function') renderTipe();
+        }
+        console.log("Ownership History data injected asynchronously.");
+    };
 }
 

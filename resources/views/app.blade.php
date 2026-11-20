@@ -1,12 +1,14 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="bg-[#090b0a]">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="theme-color" content="#090b0a">
         
-        <!-- Google AdSense meta (non-blocking) -->
+        <!-- Google AdSense meta & async script -->
         <meta name="google-adsense-account" content="ca-pub-7190047001129861">
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7190047001129861" crossorigin="anonymous"></script>
 
         @php
             $siteNameSetting = \App\Models\Setting::getValue('site_name', 'Avenir Research');
@@ -21,21 +23,49 @@
             $seoTitle = (!empty($meta['title']) && $meta['title'] !== 'My Premium CMS') ? $meta['title'] : $defaultSiteName;
             $seoDesc = !empty($meta['description']) ? $meta['description'] : $defaultDescription;
             $seoKeywords = $meta['keywords'] ?? null;
-            $canonicalUrl = !empty($meta['canonical']) ? $meta['canonical'] : request()->url();
+
+            $rawCanonical = !empty($meta['canonical']) ? $meta['canonical'] : request()->url();
+            // Normalisasi ke domain kanonis https://researchavenir.com (tanpa www & tanpa query string)
+            $cleanCanonical = preg_replace('#^https?://(www\.)?researchavenir\.com#i', 'https://researchavenir.com', $rawCanonical);
+            $parsedUrl = parse_url($cleanCanonical);
+            $path = $parsedUrl['path'] ?? '/';
+            $canonicalUrl = 'https://researchavenir.com' . (rtrim($path, '/') ?: '/');
+
             $ogTitle = !empty($meta['og_title']) ? $meta['og_title'] : $seoTitle;
             $ogDesc = !empty($meta['og_description']) ? $meta['og_description'] : $seoDesc;
             
-            $rawImage = !empty($meta['image']) ? $meta['image'] : (!empty($meta['og_image']) ? $meta['og_image'] : '/images/hero_laptop.png');
+            $rawImage = !empty($meta['image']) ? $meta['image'] : (!empty($meta['og_image']) ? $meta['og_image'] : '/images/hero_laptop.webp');
             $seoImage = \App\Helpers\OgImageHelper::getOptimizedOgUrl($rawImage);
             $seoType = $meta['type'] ?? 'article';
             $seoTwitter = $meta['twitter_card'] ?? 'summary_large_image';
             $jsonLd = $meta['json_ld'] ?? null;
+
+            // Robots directive resolution
+            $isPrivatePath = request()->is('admin*') || request()->is('dashboard*') || request()->is('profile*') || request()->is('watchlist*') || request()->is('mitra/dashboard*') || request()->is('desk-brief*') || request()->is('avenir-terminal*') || request()->is('market*') || request()->is('bookmarks*') || request()->is('tersimpan*');
+            $robotsContent = !empty($meta['robots']) 
+                ? $meta['robots'] 
+                : ($isPrivatePath ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
+
+            // Detect web crawlers & bots for SEO / AdSense prerender
+            $userAgent = strtolower(request()->header('User-Agent', ''));
+            $isCrawler = (bool) preg_match('/(googlebot|mediapartners-google|adsbot-google|bingbot|yandex|baiduspider|facebookexternalhit|twitterbot|rogerbot|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|w3c_validator|whatsapp|duckduckbot|ia_archiver|bot|crawl|spider|slurp|headless)/i', $userAgent);
         @endphp
 
         <title inertia>{{ $seoTitle }}</title>
         
         <!-- Canonical URL -->
         <link rel="canonical" href="{{ $canonicalUrl }}">
+
+        <!-- Robots Meta Tag -->
+        <meta name="robots" content="{{ $robotsContent }}">
+
+        <!-- GEO & Local Targeting Tags for Indonesia -->
+        <meta name="geo.region" content="ID-JK">
+        <meta name="geo.placename" content="Jakarta, Indonesia">
+        <meta name="geo.position" content="-6.2088;106.8456">
+        <meta name="ICBM" content="-6.2088, 106.8456">
+        <meta name="language" content="id-ID">
+        <meta http-equiv="content-language" content="id-ID">
 
         <!-- Primary Meta Tags -->
         <meta name="title" content="{{ $seoTitle }}">
@@ -70,10 +100,6 @@
         </script>
         @endif
 
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-
         <!-- Favicon -->
         <link rel="shortcut icon" href="/favicon.ico?v=2" type="image/x-icon">
         <link rel="icon" href="/favicon.png?v=2" type="image/png" sizes="64x64">
@@ -82,6 +108,103 @@
         @routes
         @vite(['resources/js/app.js'])
         <style>
+            html, body {
+                background-color: var(--brand-paper, #090b0a) !important;
+                color: var(--brand-ink, #f8fafc);
+                margin: 0;
+                padding: 0;
+            }
+            #app {
+                min-height: 100vh;
+                background-color: var(--brand-paper, #090b0a);
+            }
+            #app-pre-loader {
+                min-height: 100vh;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                background-color: var(--brand-paper, #090b0a);
+                color: var(--brand-ink, #f8fafc);
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+                padding: 24px;
+                box-sizing: border-box;
+            }
+            .pre-loader-card {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                text-align: center;
+                max-width: 360px;
+                width: 100%;
+            }
+            .pre-loader-logo-wrap {
+                position: relative;
+                width: 60px;
+                height: 60px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                margin-bottom: 18px;
+            }
+            .pre-loader-pulse {
+                position: absolute;
+                inset: -6px;
+                border-radius: 50%;
+                background: radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0) 70%);
+                animation: prePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+            }
+            .pre-loader-logo {
+                width: 42px;
+                height: 42px;
+                object-fit: contain;
+                position: relative;
+                z-index: 2;
+                filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.4));
+            }
+            .pre-loader-brand {
+                font-size: 14px;
+                font-weight: 800;
+                letter-spacing: 0.16em;
+                text-transform: uppercase;
+                color: var(--brand-ink, #f8fafc);
+                margin-bottom: 6px;
+            }
+            .pre-loader-brand span {
+                color: var(--brand-emerald, #10b981);
+            }
+            .pre-loader-sub {
+                font-size: 11px;
+                color: var(--brand-muted, #64748b);
+                letter-spacing: 0.05em;
+                margin-bottom: 22px;
+            }
+            .pre-loader-track {
+                width: 120px;
+                height: 2px;
+                background: rgba(255, 255, 255, 0.08);
+                border-radius: 9999px;
+                overflow: hidden;
+                position: relative;
+            }
+            .pre-loader-line {
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                left: -50%;
+                width: 50%;
+                background: linear-gradient(90deg, transparent, #10b981, #34d399, transparent);
+                border-radius: 9999px;
+                animation: preGlide 1.3s ease-in-out infinite;
+            }
+            @keyframes prePulse {
+                0%, 100% { transform: scale(0.92); opacity: 0.4; }
+                50% { transform: scale(1.18); opacity: 0.95; }
+            }
+            @keyframes preGlide {
+                0% { left: -50%; }
+                100% { left: 100%; }
+            }
             @keyframes spin { to { transform: rotate(360deg); } }
         </style>
         <script>
@@ -93,25 +216,66 @@
             };
         </script>
     </head>
-    <body class="font-sans antialiased bg-[#090b0a] text-slate-100 min-h-screen">
-        @inertia
+    <body class="font-sans antialiased bg-brand-paper text-brand-ink min-h-screen">
+        <div id="app" data-page="{{ json_encode($page) }}">
+            @if($isCrawler)
+                @include('partials.crawler-prerender', ['page' => $page])
+            @else
+                <div id="app-pre-loader" class="app-pre-loader">
+                    <div class="pre-loader-card">
+                        <div class="pre-loader-logo-wrap">
+                            <div class="pre-loader-pulse"></div>
+                            <img src="/favicon.png" alt="Avenir" class="pre-loader-logo" width="42" height="42" />
+                        </div>
+                        <div class="pre-loader-brand">AVENIR <span>RESEARCH</span></div>
+                        <div class="pre-loader-sub">Platform Intelijensi Pasar Modal</div>
+                        <div class="pre-loader-track">
+                            <div class="pre-loader-line"></div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+        </div>
+
+        <!-- SEO / Bot Fallback for AdSense and Search Engines -->
+        <noscript>
+            <div style="padding: 20px; font-family: 'Bitsans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif; color: #333; background: #fff;">
+                <h1>Avenir Research</h1>
+                <p>Avenir Research (researchavenir.com) adalah platform riset ekuitas dan inteligensi pasar modal Indonesia yang didedikasikan untuk memberikan data komprehensif, analisis mendalam, dan proyeksi pasar berstandar institusi kepada para investor dan profesional keuangan.</p>
+                <p>Kami menyajikan publikasi eksklusif mulai dari Outlook IHSG, analisis sektor industri perbankan, energi, dan konsumen, hingga ringkasan aksi korporasi emiten yang tercatat di Bursa Efek Indonesia (BEI).</p>
+                <h2>Navigasi Utama</h2>
+                <ul>
+                    <li><a href="/katalog">Katalog Riset Premium</a></li>
+                    <li><a href="/artikel">Artikel Analisis Pasar</a></li>
+                    <li><a href="/news">Berita Pasar Terbaru</a></li>
+                    <li><a href="/tentang">Tentang Kami</a></li>
+                    <li><a href="/kontak">Kontak Kami</a></li>
+                    <li><a href="/privacy-policy">Kebijakan Privasi</a></li>
+                    <li><a href="/syarat-penggunaan">Syarat &amp; Ketentuan Penggunaan</a></li>
+                    <li><a href="/disclaimer">Penafian (Disclaimer)</a></li>
+                    <li><a href="/kode-etik-analis">Kode Etik Analis</a></li>
+                    <li><a href="/mitra">Tim Analis Kami</a></li>
+                </ul>
+                <p>Dengan misi untuk mendemokratisasi akses terhadap informasi pasar modal berkualitas premium, Avenir menyediakan ekosistem terpadu yang mencakup Katalog Riset Ekuitas, Ownership Intelligence (analisis kepemilikan institusional), serta Avenir Terminal untuk pemantauan data emiten dan indikator makroekonomi secara aktual.</p>
+                <p>Seluruh konten riset dan opini pasar kami disusun oleh tim analis bersertifikasi dengan metodologi yang ketat, memastikan setiap investor – baik ritel maupun institusional – dapat membuat keputusan investasi yang lebih cerdas dan berbasis data objektif.</p>
+            </div>
+        </noscript>
 
         <script>
-            // Fallback timeout for mobile webviews (Safari, In-App Browsers, Email links)
+            // Fallback timeout for mobile webviews & slow network (Safari, In-App Browsers, Email links)
             setTimeout(function() {
+                if (window.__vue_mounted) return;
                 var appEl = document.getElementById('app');
-                if (appEl && (!appEl.children || appEl.children.length === 0 || (appEl.children.length === 1 && appEl.children[0].id === 'inertia-loader-fallback'))) {
-                    appEl.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;text-align:center;color:#e2e8f0;font-family:sans-serif;">' +
+                if (appEl && (!appEl.children || appEl.children.length === 0 || document.getElementById('app-pre-loader') || (appEl.children.length === 1 && appEl.children[0].id === 'inertia-loader-fallback'))) {
+                    appEl.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;text-align:center;color:#e2e8f0;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;">' +
                         '<div style="width:44px;height:44px;border:3px solid rgba(16,185,129,0.2);border-top-color:#10b981;border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:16px;"></div>' +
                         '<div style="font-size:16px;font-weight:600;margin-bottom:6px;">Avenir Research</div>' +
-                        '<div style="font-size:13px;color:#94a3b8;margin-bottom:20px;">Memuat aplikasi pada peramban seluler...</div>' +
+                        '<div style="font-size:13px;color:#94a3b8;margin-bottom:20px;">Koneksi internet lambat. Memuat aplikasi...</div>' +
                         '<button onclick="window.location.reload(true)" style="background:#10b981;color:#ffffff;border:none;padding:10px 22px;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;box-shadow:0 4px 12px rgba(16,185,129,0.3);">Muat Ulang Halaman</button>' +
                         '</div>';
                 }
-            }, 6000);
+            }, 12000);
         </script>
 
-        <!-- Google AdSense (defer agar tidak blocking page load) -->
-        <script defer src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7190047001129861" crossorigin="anonymous"></script>
     </body>
 </html>

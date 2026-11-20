@@ -1,22 +1,70 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+
+const page = usePage();
+const isTrial = page.props.auth?.isTrial || false;
 
 const tabnavRef = ref(null);
 const currentTicker = ref('—');
+
+function initHeaderLogo(symbol) {
+  const code = (symbol && symbol !== '—') 
+    ? symbol 
+    : ((currentTicker.value && currentTicker.value !== '—') 
+      ? currentTicker.value 
+      : (typeof window !== 'undefined' && window.active ? window.active : null));
+
+  if (!code || code === '—') return;
+
+  const primaryLogo = `https://assets.stockbit.com/logos/companies/${code}.png`;
+  const backupLogo = `https://sectors.app/logo/${code}.png`;
+
+  ['heroLogo', 'mHeroLogo'].forEach((id) => {
+    const img = document.getElementById(id);
+    const fallId = id === 'heroLogo' ? 'heroLogoFallback' : 'mHeroLogoFallback';
+    const fall = document.getElementById(fallId);
+    if (img) {
+      img.style.display = 'block';
+      if (fall) fall.style.display = 'none';
+      img.src = primaryLogo;
+      img.onerror = function() {
+        if (this.src !== backupLogo) {
+          this.src = backupLogo;
+        } else {
+          this.style.display = 'none';
+          if (fall) {
+            fall.textContent = code.substring(0, 2);
+            fall.style.display = 'flex';
+          }
+        }
+      };
+    }
+  });
+}
 
 function updateTickerFromEvent(e) {
   const symbol = e.detail?.code || e.detail?.active;
   if (symbol) {
     currentTicker.value = symbol.toUpperCase();
+    initHeaderLogo(symbol.toUpperCase());
   }
 }
 
 function updateTickerFromDOM() {
   const el = document.getElementById('tlTicker');
   if (el && el.innerText.trim() && el.innerText.trim() !== '—' && el.innerText.trim() !== currentTicker.value) {
-    currentTicker.value = el.innerText.trim().toUpperCase();
+    const symbol = el.innerText.trim().toUpperCase();
+    currentTicker.value = symbol;
+    initHeaderLogo(symbol);
   }
 }
+
+watch(currentTicker, (newVal) => {
+  if (newVal && newVal !== '—') {
+    initHeaderLogo(newVal);
+  }
+});
 
 let bootedHandler = null;
 let finLoadingHandler = null;
@@ -28,6 +76,8 @@ onMounted(() => {
   } else {
     updateTickerFromDOM();
   }
+
+  initHeaderLogo(currentTicker.value);
 
   bootedHandler = (e) => updateTickerFromEvent(e);
   finLoadingHandler = (e) => updateTickerFromEvent(e);
@@ -53,7 +103,7 @@ onUnmounted(() => {
 function scrollTabNav(direction) {
   const el = tabnavRef.value || document.getElementById('mainTabs');
   if (el) {
-    el.scrollBy({ left: direction === 'left' ? -220 : 220, behavior: 'smooth' });
+    el.scrollBy({ left: direction === 'left' ? -180 : 180, behavior: 'smooth' });
   }
 }
 
@@ -89,70 +139,109 @@ function handleCloseTvModal() {
 </script>
 
 <template>
-  <div class="topline" style="margin-bottom:12px">
-    <span class="dot"></span> LIVE DATASET
-    <span class="sp">·</span> DAILY OHLCV + FUNDAMENTAL KUARTALAN
-    <span class="sp">·</span> IDX: <span id="tlTicker">{{ currentTicker }}</span> <span id="tlDemo"></span>
+  <!-- ================= DESKTOP HEADER COMPONENT (md:block) ================= -->
+  <div class="hidden md:block">
+    <span id="tlTicker" style="display:none">{{ currentTicker }}</span>
+    <span id="tlDemo" style="display:none"></span>
+
+    <header class="hero rounded-xl border border-[#24362C] bg-[#13201B] px-4 py-3 flex flex-wrap items-center justify-between gap-4" style="margin-bottom:4px">
+      <div class="hero-left flex items-center gap-3.5 min-w-0 flex-1">
+        <div class="min-w-0">
+          <div class="flex items-center gap-3 flex-wrap">
+            <h1 class="flex items-center gap-2 flex-wrap"><span id="heroTk">—</span> <span id="heroTkBadge"></span> <span class="name" id="heroName">—</span></h1>
+            <div class="w-10 h-10 rounded-lg bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
+              <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-md" />
+              <div id="heroLogoFallback" class="w-full h-full rounded-md bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
+                {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
+              </div>
+            </div>
+          </div>
+          <div class="price-row">
+            <span class="price-now" id="heroPx">—</span>
+            <span class="price-chg" id="heroChg">—</span>
+          </div>
+          <div class="hero-meta" id="heroMeta"></div>
+        </div>
+      </div>
+      <div class="hero-right shrink-0">
+        <div class="hero-em-wrapper" v-once>
+          <select id="emSel" style="width:100%"></select>
+        </div>
+      </div>
+    </header>
   </div>
 
-  <header class="hero" style="margin-bottom:16px">
-    <div class="hero-left">
-      <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
-      <div class="price-row">
-        <span class="price-now" id="heroPx">—</span>
-        <span class="price-chg" id="heroChg">—</span>
+  <!-- ================= MOBILE STOCKBIT HEADER COMPONENT (md:hidden) ================= -->
+  <div class="block md:hidden pb-2 px-1">
+    <!-- Header Top Row (Ticker, Badges & Logo) -->
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <h1 class="text-xl font-bold text-white font-mono tracking-tight" id="mHeroTk">{{ currentTicker }}</h1>
+          <span id="mHeroTkBadge"></span>
+          <span class="px-1.5 py-0.5 text-[9.5px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-none font-mono font-bold">4x</span>
+          <span class="px-1.5 py-0.5 text-[9.5px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-none font-mono font-bold">TL</span>
+          <span class="p-0.5 rounded-none bg-emerald-500/20 text-emerald-400">
+            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
+          </span>
+        </div>
+        <p class="text-[11px] text-gray-400 mt-0.5 leading-tight" id="mHeroName">—</p>
       </div>
-      <div class="hero-meta" id="heroMeta"></div>
+
+      <div class="w-9 h-9 rounded-lg bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="mHeroLogoWrap">
+        <img id="mHeroLogo" src="" alt="" class="w-full h-full object-contain rounded-md" />
+        <div id="mHeroLogoFallback" class="w-full h-full rounded-md bg-emerald-900/80 text-emerald-300 font-bold text-[10px] items-center justify-center font-mono uppercase hidden">
+          {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
+        </div>
+      </div>
     </div>
-    <div class="hero-right">
-      <div class="hero-em-wrapper">
-        <select id="emSel" style="width:100%"></select>
-      </div>
-      <div class="hero-search">
-        <input id="q" placeholder="cari ticker / nama emiten…" autocomplete="off">
-        <div class="sg" id="sg"></div>
+
+    <!-- Big Price & Change Row (Stockbit 1:1) -->
+    <div class="mt-1.5 flex items-baseline gap-2">
+      <div class="text-2xl font-bold text-white font-mono tracking-tight leading-none" id="mHeroPx">—</div>
+      <div class="flex items-center gap-1 text-xs font-bold text-red-400" id="mHeroChg">
+        <span>—</span>
       </div>
     </div>
-  </header>
 
-  <!-- Interactive Stock Price Chart Card (ABOVE TABS) -->
-  <div class="card tvcard" style="margin-bottom:16px">
-    <div class="ch-bar flex items-center justify-between gap-2 flex-wrap">
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <span class="ch-sym" id="chSym">—</span>
-        <span class="ch-sep"></span>
-        <span class="ch-grp" id="chRange"><button data-r="3B">3B</button><button data-r="6B">6B</button><button data-r="1T" class="on">1T</button><button data-r="3T">3T</button><button data-r="5T">5T</button><button data-r="ALL">ALL</button></span>
-        <span class="ch-sep"></span>
-        <span class="ch-grp" id="chInterval"><button data-tf="D" class="on">D</button><button data-tf="W">W</button><button data-tf="M">M</button></span>
+    <!-- Category Pills (Stockbit 1:1) -->
+    <div class="flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar py-0.5" id="mHeroMeta"></div>
+
+    <!-- Mobile Ticker Selector -->
+    <div class="mt-2 flex flex-col gap-1.5">
+      <div class="hero-em-wrapper w-full" v-once>
+        <select id="emSelMobile" style="width:100%"></select>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- Stockbit 1:1 Notasi Khusus Popover Modal -->
+  <div id="notasiModalOverlay" class="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 transition-all duration-200" style="display:none">
+    <div class="bg-[#121824] border border-amber-500/40 rounded-none p-5 max-w-md w-full shadow-2xl relative">
+      <button onclick="document.getElementById('notasiModalOverlay').style.display='none'" class="absolute top-4 right-4 text-gray-400 hover:text-white p-1 rounded-none transition-colors" title="Tutup">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <div class="flex items-center gap-2 mb-1">
+        <h3 class="text-xl font-mono font-black text-white" id="notasiModalTicker">—</h3>
+        <span class="px-2 py-0.5 text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-none font-mono font-bold">⚠️ Notasi Khusus</span>
+      </div>
+      <p class="text-xs text-gray-400 mb-4" id="notasiModalName">—</p>
+
+      <p class="text-xs font-semibold text-gray-300 mb-3 pb-2 border-b border-gray-800">Perusahaan memiliki Notasi Khusus sebagai berikut:</p>
+
+      <div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1" id="notasiModalList">
+        <!-- Notasi Khusus items rendered dynamically -->
       </div>
 
-      <div class="flex items-center gap-2 ml-auto flex-wrap">
-        <select class="ch-idxsel hidden sm:inline-block" id="chIdxSel" title="Tampilkan indeks"></select>
-        <button class="ch-plain ch-typebtn" id="chTypeBtn" title="Jenis chart"><span id="chTypeIco">▮</span> <span class="ch-cara">▾</span></button>
-        <div class="ch-menu" id="chTypeMenu"></div>
-        <button class="ch-fx" id="chFx" title="Indikator"><i>ƒ</i><sub>x</sub><span class="ch-fxlbl">Indikator</span></button>
-        <button class="ch-plain" id="chLog" title="Skala logaritmik">Log</button>
-        <button class="ch-plain" id="chReset" title="Setel ulang">⟲</button>
-        <button class="ch-plain" id="chDrawBtn" style="display:none" title="Alat gambar">🖌</button>
-        <button class="ch-plain" id="chGrpBtn" style="display:none" title="Grup saham">Grup</button>
-        <button class="ch-plain" id="chIndBtn" style="display:none" title="Kelola indikator">☰</button>
-
-        <!-- Stockbit-Style TradingView Fullscreen Action Button -->
-        <button type="button" id="btnFullTv" @click="handleOpenTvModal" class="tv-fullscreen-btn flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-sm">
-          <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
-          </svg>
-          <span class="font-mono tracking-wide">TradingView</span>
-          <span class="px-1 py-0.5 text-[9px] bg-emerald-500/30 text-emerald-200 rounded font-semibold">FULL</span>
+      <div class="mt-5 pt-3 border-t border-gray-800 flex justify-end">
+        <button onclick="document.getElementById('notasiModalOverlay').style.display='none'" class="px-4 py-2 text-xs font-bold bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40 rounded-none transition-all cursor-pointer">
+          Tutup
         </button>
       </div>
-
-      <div class="ch-fxpanel" id="chFxPanel"></div>
-      <div class="ch-fxpanel ind-mgr" id="chIndMgr"></div>
-      <div class="ch-fxpanel grp-mgr" id="chGrpPanel"></div>
     </div>
-    <div class="ch-legend"><div class="ch-row0" id="chLegend"></div></div>
-    <div id="chWrap"><div class="ch-tools" id="chTools"></div><canvas id="avChart"></canvas></div>
   </div>
 
   <!-- Fullscreen TradingView Modal Container -->
@@ -180,24 +269,61 @@ function handleCloseTvModal() {
     </div>
   </div>
 
-  <!-- Sticky Subnav Bar with Navigation Arrows -->
+  <!-- Sticky Subnav Bar -->
   <div class="tabnav-wrapper">
-    <button @click="scrollTabNav('left')" class="tabnav-scroll-btn left-0" title="Geser Kiri" aria-label="Geser Tab Kiri">
-      ‹
+    <button 
+      type="button" 
+      @click="scrollTabNav('left')" 
+      class="tabnav-arrow-btn left-arrow" 
+      title="Geser Tab Kiri" 
+      aria-label="Geser Tab Kiri"
+    >
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+      </svg>
     </button>
+
     <div ref="tabnavRef" class="tabnav view-tabs" id="mainTabs">
-      <button class="fk on" data-v="financial">Fundamental <span class="tag">FA</span></button>
-      <button class="fk" data-v="fs">Finansial <span class="tag">FS</span></button>
-      <button class="fk" data-v="risk">Technical &amp; Risk <span class="tag">TA</span></button>
-      <button class="fk" data-v="trx">Transaksi <span class="tag">TX</span></button>
-      <button class="fk" data-v="pola">Pola <span class="tag">PT</span></button>
-      <button class="fk" data-v="algo">Algo <span class="tag">AL</span></button>
-      <button class="fk" data-v="quant">Quant <span class="tag">QT</span></button>
-      <button class="fk" data-v="flow">Flow <span class="tag">FL</span></button>
-      <button class="fk" data-v="profile">Profile <span class="tag">PF</span></button>
+      <button class="fk on" data-v="financial">Fundamental</button>
+      <button class="fk" data-v="fs">Finansial</button>
+      
+      <button class="fk" data-v="risk" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Technical &amp; Risk <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
+      <button class="fk" data-v="trx" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Transaksi <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
+      <button class="fk" data-v="pola" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Pola <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
+      <button class="fk" data-v="algo" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Algo <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
+      <button class="fk" data-v="quant" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Quant <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
+      <button class="fk" data-v="flow" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Flow <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
+      <button class="fk" data-v="profile">Profile</button>
     </div>
-    <button @click="scrollTabNav('right')" class="tabnav-scroll-btn right-0" title="Geser Kanan" aria-label="Geser Tab Kanan">
-      ›
+
+    <button 
+      type="button" 
+      @click="scrollTabNav('right')" 
+      class="tabnav-arrow-btn right-arrow" 
+      title="Geser Tab Kanan" 
+      aria-label="Geser Tab Kanan"
+    >
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+      </svg>
     </button>
   </div>
   

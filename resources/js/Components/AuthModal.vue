@@ -28,6 +28,16 @@ const showRegisterPasswordConfirm = ref(false);
 
 const submitLogin = () => {
     loginError.value = '';
+    
+    if (!loginForm.email || !loginForm.email.trim()) {
+        loginError.value = 'Silakan masukkan alamat email Anda.';
+        return;
+    }
+    if (!loginForm.password) {
+        loginError.value = 'Silakan masukkan password Anda.';
+        return;
+    }
+
     loginForm.post('/login', {
         preserveState: true,
         preserveScroll: true,
@@ -40,13 +50,16 @@ const submitLogin = () => {
             }
         },
         onError: (errors) => {
-            console.error('Login Errors:', errors);
             if (errors.email) {
                 loginError.value = errors.email;
+            } else if (errors.password) {
+                loginError.value = errors.password;
             } else if (errors.message) {
                 loginError.value = errors.message;
+            } else if (errors.error) {
+                loginError.value = errors.error;
             } else {
-                loginError.value = 'Email atau password salah.';
+                loginError.value = Object.values(errors)[0] || 'Email atau password yang Anda masukkan tidak sesuai.';
             }
         }
     });
@@ -54,34 +67,65 @@ const submitLogin = () => {
 
 const submitRegister = () => {
     registerError.value = '';
-    registerForm.post('/register', {
-        preserveState: true,
-        preserveScroll: true,
-        onSuccess: () => {
-            registerForm.reset('password');
-            const redirectUrl = authStore.redirectUrl;
-            authStore.close();
-            if (redirectUrl) {
-                router.visit(redirectUrl);
+    const fullName = `${registerForm.fname || ''} ${registerForm.lname || ''}`.trim();
+    
+    if (!registerForm.fname || !registerForm.fname.trim()) {
+        registerError.value = 'Nama depan wajib diisi.';
+        return;
+    }
+    if (!registerForm.email || !registerForm.email.trim()) {
+        registerError.value = 'Alamat email wajib diisi.';
+        return;
+    }
+    if (!registerForm.password) {
+        registerError.value = 'Password wajib diisi.';
+        return;
+    }
+    if (registerForm.password.length < 8) {
+        registerError.value = 'Password minimal harus 8 karakter demi keamanan akun Anda.';
+        return;
+    }
+    if (registerForm.password !== registerForm.password_confirmation) {
+        registerError.value = 'Konfirmasi password tidak cocok dengan password yang dimasukkan.';
+        return;
+    }
+
+    registerForm
+        .transform((data) => ({
+            ...data,
+            name: fullName,
+        }))
+        .post('/register', {
+            preserveState: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                registerForm.reset('password', 'password_confirmation');
+                const redirectUrl = authStore.redirectUrl;
+                authStore.close();
+                if (redirectUrl) {
+                    router.visit(redirectUrl);
+                }
+            },
+            onError: (errors) => {
+                if (errors.name) {
+                    registerError.value = errors.name;
+                } else if (errors.fname || errors.lname) {
+                    registerError.value = errors.fname || errors.lname || 'Nama depan wajib diisi.';
+                } else if (errors.email) {
+                    registerError.value = errors.email;
+                } else if (errors.password) {
+                    registerError.value = errors.password;
+                } else if (errors.password_confirmation) {
+                    registerError.value = errors.password_confirmation;
+                } else if (errors.error) {
+                    registerError.value = errors.error;
+                } else if (errors.message) {
+                    registerError.value = errors.message;
+                } else {
+                    registerError.value = Object.values(errors)[0] || 'Terjadi kesalahan saat pendaftaran. Silakan periksa kembali data Anda.';
+                }
             }
-        },
-        onError: (errors) => {
-            console.error('Registration Errors:', errors);
-            if (errors.email) {
-                registerError.value = errors.email;
-            } else if (errors.fname || errors.lname || errors.name) {
-                registerError.value = errors.name || 'Nama depan dan belakang harus diisi.';
-            } else if (errors.password) {
-                registerError.value = errors.password;
-            } else if (errors.error) {
-                registerError.value = errors.error;
-            } else if (errors.message) {
-                registerError.value = errors.message;
-            } else {
-                registerError.value = 'Terjadi kesalahan saat pendaftaran.';
-            }
-        }
-    });
+        });
 };
 </script>
 
@@ -124,8 +168,10 @@ const submitRegister = () => {
               v-model="loginForm.email" 
               type="email" 
               placeholder="email@anda.com" 
+              :class="{ 'has-err': loginForm.errors.email }"
               required
             />
+            <div v-if="loginForm.errors.email" class="auth-field-err">{{ loginForm.errors.email }}</div>
           </div>
           <div class="auth-fg">
             <label>PASSWORD</label>
@@ -134,6 +180,7 @@ const submitRegister = () => {
                 v-model="loginForm.password" 
                 :type="showPassword ? 'text' : 'password'" 
                 placeholder="••••••••" 
+                :class="{ 'has-err': loginForm.errors.password }"
                 required
               />
               <button type="button" class="password-toggle" @click="showPassword = !showPassword">
@@ -141,6 +188,7 @@ const submitRegister = () => {
                 <EyeOff v-else class="w-4 h-4" />
               </button>
             </div>
+            <div v-if="loginForm.errors.password" class="auth-field-err">{{ loginForm.errors.password }}</div>
           </div>
           
           <button 
@@ -195,13 +243,15 @@ const submitRegister = () => {
         <form @submit.prevent="submitRegister">
           <div class="auth-2col">
             <div class="auth-fg">
-              <label>NAMA DEPAN</label>
+              <label>NAMA DEPAN <span style="color:#f87171;">*</span></label>
               <input 
                 v-model="registerForm.fname" 
                 type="text" 
                 placeholder="Budi" 
+                :class="{ 'has-err': registerForm.errors.name || registerForm.errors.fname }"
                 required
               />
+              <div v-if="registerForm.errors.fname" class="auth-field-err">{{ registerForm.errors.fname }}</div>
             </div>
             <div class="auth-fg">
               <label>NAMA BELAKANG</label>
@@ -209,26 +259,30 @@ const submitRegister = () => {
                 v-model="registerForm.lname" 
                 type="text" 
                 placeholder="Santoso" 
-                required
               />
             </div>
           </div>
+          <div v-if="registerForm.errors.name" class="auth-field-err" style="margin-top: -10px; margin-bottom: 12px;">{{ registerForm.errors.name }}</div>
+
           <div class="auth-fg">
-            <label>EMAIL</label>
+            <label>EMAIL <span style="color:#f87171;">*</span></label>
             <input 
               v-model="registerForm.email" 
               type="email" 
               placeholder="email@anda.com" 
+              :class="{ 'has-err': registerForm.errors.email }"
               required
             />
+            <div v-if="registerForm.errors.email" class="auth-field-err">{{ registerForm.errors.email }}</div>
           </div>
           <div class="auth-fg">
-            <label>PASSWORD</label>
+            <label>PASSWORD <span style="color:#f87171;">*</span></label>
             <div class="password-input-wrapper">
               <input 
                 v-model="registerForm.password" 
                 :type="showRegisterPassword ? 'text' : 'password'" 
                 placeholder="Min. 8 karakter" 
+                :class="{ 'has-err': registerForm.errors.password }"
                 required
               />
               <button type="button" class="password-toggle" @click="showRegisterPassword = !showRegisterPassword">
@@ -236,14 +290,16 @@ const submitRegister = () => {
                 <EyeOff v-else class="w-4 h-4" />
               </button>
             </div>
+            <div v-if="registerForm.errors.password" class="auth-field-err">{{ registerForm.errors.password }}</div>
           </div>
           <div class="auth-fg">
-            <label>KONFIRMASI PASSWORD</label>
+            <label>KONFIRMASI PASSWORD <span style="color:#f87171;">*</span></label>
             <div class="password-input-wrapper">
               <input 
                 v-model="registerForm.password_confirmation" 
                 :type="showRegisterPasswordConfirm ? 'text' : 'password'" 
                 placeholder="Ulangi password" 
+                :class="{ 'has-err': registerForm.errors.password_confirmation }"
                 required
               />
               <button type="button" class="password-toggle" @click="showRegisterPasswordConfirm = !showRegisterPasswordConfirm">
@@ -251,6 +307,7 @@ const submitRegister = () => {
                 <EyeOff v-else class="w-4 h-4" />
               </button>
             </div>
+            <div v-if="registerForm.errors.password_confirmation" class="auth-field-err">{{ registerForm.errors.password_confirmation }}</div>
           </div>
           <div class="auth-fg">
             <label>PROFIL INVESTOR</label>
@@ -290,7 +347,7 @@ const submitRegister = () => {
   z-index: 100000;
   padding: 16px;
   backdrop-filter: blur(8px);
-  font-family: 'Roboto', sans-serif;
+  font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
 }
 
 .auth-box {
@@ -331,7 +388,7 @@ const submitRegister = () => {
 }
 
 .auth-view h3 {
-  font-family: 'Roboto', sans-serif;
+  font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
   font-size: 28px;
   font-weight: 800;
   margin: 0 0 8px;
@@ -568,5 +625,18 @@ const submitRegister = () => {
   width: 20px;
   height: 20px;
   margin-right: 10px;
+}
+
+.auth-field-err {
+  color: #f87171;
+  font-size: 11px;
+  margin-top: 5px;
+  line-height: 1.3;
+}
+
+.auth-fg input.has-err,
+.auth-fg select.has-err {
+  border-color: rgba(239, 68, 68, 0.7) !important;
+  background: rgba(239, 68, 68, 0.05) !important;
 }
 </style>

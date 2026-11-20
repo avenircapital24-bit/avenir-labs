@@ -1,0 +1,1717 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\File;
+use Carbon\Carbon;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+
+class McpSseController extends Controller
+{
+    private array $sektors = [
+        'A' => ['id' => 'Energi', 'en' => 'Energy'],
+        'B' => ['id' => 'Barang Baku', 'en' => 'Basic Materials'],
+        'C' => ['id' => 'Perindustrian', 'en' => 'Industrials'],
+        'D' => ['id' => 'Konsumen Primer', 'en' => 'Consumer Non-Cyclicals'],
+        'E' => ['id' => 'Konsumen Nonprimer', 'en' => 'Consumer Cyclicals'],
+        'F' => ['id' => 'Kesehatan', 'en' => 'Healthcare'],
+        'G' => ['id' => 'Keuangan', 'en' => 'Financials'],
+        'H' => ['id' => 'Properti & Real Estat', 'en' => 'Properties & Real Estate'],
+        'I' => ['id' => 'Teknologi', 'en' => 'Technology'],
+        'J' => ['id' => 'Infrastruktur', 'en' => 'Infrastructures'],
+        'K' => ['id' => 'Transportasi & Logistik', 'en' => 'Transportation & Logistic'],
+    ];
+
+    private array $namaSektorEnToId = [
+        'Energy' => 'Energi',
+        'Basic Materials' => 'Barang Baku',
+        'Industrials' => 'Perindustrian',
+        'Consumer Non-Cyclicals' => 'Konsumen Primer',
+        'Consumer Cyclicals' => 'Konsumen Nonprimer',
+        'Healthcare' => 'Kesehatan',
+        'Financials' => 'Keuangan',
+        'Properties & Real Estate' => 'Properti & Real Estat',
+        'Technology' => 'Teknologi',
+        'Infrastructures' => 'Infrastruktur',
+        'Transportation & Logistic' => 'Transportasi & Logistik',
+    ];
+
+    /**
+     * Endpoint SSE Handshake untuk Claude Web Connector / Remote MCP
+     * URL: GET /api/mcp/sse
+     */
+    public function handleSse(Request $request)
+    {
+        if ($request->isMethod('OPTIONS')) {
+            return response('', 200, [
+                'Access-Control-Allow-Origin' => '*',
+                'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
+                'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
+            ]);
+        }
+
+        $sessionId = uniqid('avenir_mcp_', true);
+
+        return response()->stream(function () use ($sessionId, $request) {
+            // Disable all PHP output buffering so data streams immediately
+            while (ob_get_level() > 0) {
+                @ob_end_flush();
+            }
+
+            if (function_exists('apache_setenv')) {
+                @apache_setenv('no-gzip', '1');
+            }
+            @ini_set('zlib.output_compression', '0');
+            @ini_set('implicit_flush', '1');
+
+            // Send 8KB padding to immediately bypass proxy and Apache output buffers
+            echo ":" . str_repeat(" ", 8192) . "\n\n";
+            $messageUrl = url("/api/mcp/messages?sessionId={$sessionId}");
+            echo "event: endpoint\n";
+            echo "data: " . $messageUrl . "\n\n";
+            @flush();
+
+            // Keep SSE stream open with periodic comment heartbeats
+            for ($i = 0; $i < 30; $i++) {
+                if (connection_aborted()) {
+                    break;
+                }
+                echo ": heartbeat\n\n";
+                @flush();
+                sleep(2);
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream; charset=utf-8',
+            'Cache-Control' => 'no-cache, no-transform, private',
+            'Connection' => 'keep-alive',
+            'X-Accel-Buffering' => 'no',
+            'Access-Control-Allow-Origin' => '*',
+            'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
+            'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
+        ]);
+    }
+
+    /**
+     * Endpoint HTTP POST Messages JSON-RPC 2.0 untuk Claude Web Connector
+     * URL: POST /api/mcp/messages or POST /api/mcp/sse or POST /api/mcp
+     */
+    public function handleMessage(Request $request)
+    {
+        $headers = [
+            'Access-Control-Allow-Origin' => '*',
+            'Access-Control-Allow-Methods' => 'GET, POST, DELETE, OPTIONS, HEAD',
+            'Access-Control-Allow-Headers' => 'Content-Type, Accept, Authorization, mcp-session-id, MCP-Protocol-Version, Mcp-Method, Mcp-Name',
+            'Access-Control-Expose-Headers' => 'mcp-session-id',
+            'Access-Control-Max-Age' => '86400',
+        ];
+
+        if ($request->isMethod('OPTIONS')) {
+            return response('', 200, $headers);
+        }
+
+        $payload = $request->json()->all();
+        if (empty($payload)) {
+            $rawContent = $request->getContent();
+            if (!empty($rawContent)) {
+                $payload = json_decode($rawContent, true) ?: [];
+            }
+        }
+
+        $method = $payload['method'] ?? null;
+        $id = $payload['id'] ?? null;
+
+        // Probing tanpa method
+        if (!$method) {
+            $responseData = [
+                'jsonrpc' => '2.0',
+                'id' => $id,
+                'result' => [
+                    'name' => 'Avenir Research MCP Server',
+                    'version' => '1.2.0',
+                    'status' => 'online',
+                    'protocolVersion' => '2024-11-05'
+                ]
+            ];
+            return $this->formatMcpResponse($request, $responseData, 200, $headers);
+        }
+
+        switch ($method) {
+            case 'initialize':
+                $responseData = [
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => [
+                        'protocolVersion' => '2024-11-05',
+                        'capabilities' => [
+                            'tools' => ['listChanged' => true],
+                            'resources' => ['listChanged' => true, 'subscribe' => false],
+                            'prompts' => (object)[],
+                        ],
+                        'serverInfo' => [
+                            'name' => 'avenir-mcp',
+                            'version' => '1.2.0',
+                        ],
+                    ]
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
+
+            case 'notifications/initialized':
+                if (str_contains($request->header('Accept', ''), 'text/event-stream')) {
+                    $headers['Content-Type'] = 'text/event-stream';
+                    $headers['Cache-Control'] = 'no-cache, no-transform';
+                    return response("event: message\ndata: {}\n\n", 200, $headers);
+                }
+                return response()->noContent(204, $headers);
+
+            case 'ping':
+                $responseData = [
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => (object)[]
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
+
+            case 'resources/list':
+                $responseData = [
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => [
+                        'resources' => $this->getResourcesList()
+                    ]
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
+
+            case 'resources/read':
+                $uri = $payload['params']['uri'] ?? '';
+                $resourceResult = $this->readResource($uri);
+                $responseData = [
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => $resourceResult
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
+
+            case 'tools/list':
+                $responseData = [
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => [
+                        'tools' => $this->getToolsSchema()
+                    ]
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
+
+            case 'tools/call':
+                $toolName = $payload['params']['name'] ?? '';
+                $arguments = $payload['params']['arguments'] ?? [];
+                $result = $this->executeTool($toolName, $arguments);
+
+                $responseData = [
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => [
+                        'content' => [
+                            [
+                                'type' => 'text',
+                                'text' => json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+                            ]
+                        ]
+                    ]
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
+
+            default:
+                $responseData = [
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'error' => ['code' => -32601, 'message' => "Method '{$method}' not found"]
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
+        }
+    }
+
+    /**
+     * Format response sesuai ekspektasi Claude (SSE Streamed Event atau JSON)
+     */
+    private function formatMcpResponse(Request $request, array $data, int $status = 200, array $headers = [])
+    {
+        $accept = $request->header('Accept', '');
+        
+        // Claude Connector mengirim "Accept: application/json, text/event-stream"
+        if (str_contains($accept, 'text/event-stream')) {
+            $headers['Content-Type'] = 'text/event-stream';
+            $headers['Cache-Control'] = 'no-cache, no-transform';
+            $body = "event: message\ndata: " . json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n\n";
+            return response($body, $status, $headers);
+        }
+
+        return response()->json($data, $status, $headers);
+    }
+
+    /**
+     * Skema Tools MCP yang diekspos ke Claude
+     */
+    private function getToolsSchema(): array
+    {
+        return [
+            [
+                'name' => 'calculate_stock_pe_valuation',
+                'description' => 'Menghitung analisis valuasi P/E historis emiten dengan metodologi Avenir: Point-in-time filing lag OJK, Filter P/E > 0, 10% Trimmed mean & deviasi standar terkoreksi (sigma_trim / 0.70), Persentil midpoint, dan Kisaran Wajar (mean +- 1 sigma).',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham emiten (misal AADI, PGEO, BBCA, ASII)'],
+                        'period' => ['type' => 'string', 'enum' => ['1y', '3y', '5y', 'all'], 'description' => "Jendela periode historis: '1y', '3y', '5y', atau 'all'. Default: '3y'"]
+                    ],
+                    'required' => ['ticker']
+                ]
+            ],
+            [
+                'name' => 'get_sector_pe_distribution',
+                'description' => 'Menganalisis sebaran distribusi P/E emiten dalam satu sub-industri (contoh: AADI di Coal Production), median industri P/E emiten berlaba, daftar emiten merugi, dan rasio P/E vs Kapitalisasi Pasar.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham fokus (contoh: AADI, ADRO, BYAN, BBCA)'],
+                        'level' => ['type' => 'string', 'enum' => ['sub', 'sektor'], 'description' => "Level perbandingan: 'sub' (sub-industri) atau 'sektor' (sektor utama). Default: 'sub'"],
+                        'date' => ['type' => 'string', 'description' => 'Format YYYY-MM-DD (opsional, default tanggal terakhir)'],
+                    ],
+                    'required' => ['ticker']
+                ]
+            ],
+            [
+                'name' => 'calculate_sector_pe_ratio',
+                'description' => 'Menghitung rasio P/E Sektor dan Sub-Industri harian secara agregat: Sigma(Harga * Saham) / Sigma(EPS * Saham). Mendukung metode ff_laba (free float), listed_laba, dan median.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'sector_code' => ['type' => 'string', 'description' => "Kode sektor A-K, subkode, atau '*' untuk seluruh pasar"],
+                        'date' => ['type' => 'string', 'description' => 'Tanggal YYYY-MM-DD (opsional, default tanggal terakhir)'],
+                        'metode' => ['type' => 'string', 'enum' => ['ff_laba', 'listed_laba', 'median'], 'description' => "Metode pembobotan: 'ff_laba' (free float tanpa emiten rugi), 'listed_laba', atau 'median'. Default: 'ff_laba'"]
+                    ],
+                ]
+            ],
+            [
+                'name' => 'calculate_sector_index',
+                'description' => 'Menghitung Indeks Sektoral IDX-IC resmi BEI (Capped Free-Float Market Cap 9% Weighted) dari data EOD harian.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'sector_code' => ['type' => 'string', 'description' => "Kode sektor A-K atau '*' untuk seluruh pasar"],
+                        'start_date' => ['type' => 'string', 'description' => 'Tanggal awal YYYY-MM-DD'],
+                        'end_date' => ['type' => 'string', 'description' => 'Tanggal akhir YYYY-MM-DD'],
+                        'cap' => ['type' => 'number', 'description' => 'Batas capping pembobotan (default 0.09 = 9%)'],
+                        'base_value' => ['type' => 'number', 'description' => 'Nilai basis indeks awal (default 100.0)']
+                    ],
+                    'required' => ['sector_code']
+                ]
+            ],
+            [
+                'name' => 'get_stock_eod',
+                'description' => 'Mengambil data EOD ringkasan saham (penutupan, prev, volume, listed shares, free float) dari database Avenir.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'date' => ['type' => 'string', 'description' => 'Tanggal YYYY-MM-DD'],
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham misal BBCA, AADI'],
+                        'sector_code' => ['type' => 'string', 'description' => 'Kode sektor A-K'],
+                        'limit' => ['type' => 'integer', 'description' => 'Batas baris data (default 50)']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'query_financials',
+                'description' => 'Mengambil data laporan keuangan, laba bersih, revenue, equity, dan rasio TTM emiten.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham emiten (misal AADI, BBCA, ASII)']
+                    ],
+                    'required' => ['ticker']
+                ]
+            ],
+            [
+                'name' => 'list_raw_financial_documents',
+                'description' => 'Melihat daftar dokumen asli / mentah Laporan Keuangan (Excel .xlsx, XBRL .xml, .csv) yang diunggah ke Avenir beserta ID dokumen, nama file, tipe, status, dan tanggal unggah. Gunakan tool ini sebelum memanggil read_raw_financial_document untuk mendapatkan ID atau nama file dokumen yang ingin diaudit.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode ticker saham emiten (misal AADI, BBCA, SMAR, TINS, PGEO, dll)'],
+                        'upload_type' => ['type' => 'string', 'enum' => ['laporan_keuangan', 'financial_ratios', 'summary_financial_ratio', 'all'], 'description' => 'Filter tipe upload (opsional, default: all)'],
+                        'limit' => ['type' => 'integer', 'description' => 'Jumlah data maksimum (default 30, max 100)'],
+                        'offset' => ['type' => 'integer', 'description' => 'Offset data untuk pagination (default 0)']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'read_raw_financial_document',
+                'description' => 'Membaca dan mengaudit isi data mentah (raw sheet cells/rows/tables) langsung dari file Laporan Keuangan asli (Excel .xlsx/.xls, XBRL .xml, atau CSV) di storage sebelum diolah database. Mendukung pemilihan sheet, pencarian baris berdasarkan kata kunci akuntansi (misal: "EBITDA", "Penyusutan", "Depresiasi", "Laba Usaha", "Beban Pokok", dll), dan inspeksi struktur sel lengkap.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'upload_id' => ['type' => 'integer', 'description' => 'ID upload dokumen (didapat dari list_raw_financial_documents)'],
+                        'filename' => ['type' => 'string', 'description' => 'Nama file dokumen atau sebagian nama file (misal "FinancialStatement-2025-I-AADI.xlsx")'],
+                        'ticker' => ['type' => 'string', 'description' => 'Kode ticker saham (misal "AADI", "BBCA") jika upload_id tidak diketahui'],
+                        'sheet_name' => ['type' => 'string', 'description' => 'Nama sheet Excel yang ingin dibaca (opsional, default: preview sheet pertama dan list semua sheet)'],
+                        'search_keyword' => ['type' => 'string', 'description' => 'Kata kunci untuk memfilter baris mentah akun akuntansi (misal "EBITDA", "Penyusutan", "Depresiasi", "Operating Profit", "Beban Penjualan", "Laba Bersih")'],
+                        'max_rows' => ['type' => 'integer', 'description' => 'Batas jumlah baris yang dikembalikan (default 100, max 300)'],
+                        'start_row' => ['type' => 'integer', 'description' => 'Baris awal pembacaan (default 1)']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'read_financial_xlsx',
+                'description' => 'Membaca file asli laporan keuangan IDX (.xlsx / zip stream) untuk mengaudit nilai Laba Bersih yang Diatribusikan ke Pemilik Entitas Induk secara transparan beserta nama worksheet, koordinat sel, satuan pembulatan resmi (Ribuan/Jutaan/Penuh), mata uang, dan nilai konversi IDR/Miliar tanpa distorsi tabel database.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode ticker saham (misal "ADRO", "AKRA", "PTBA", "ELSA", "GTBO")'],
+                        'year' => ['type' => 'integer', 'description' => 'Tahun laporan keuangan (misal 2026, 2025, 2024, opsional: default terbaru)'],
+                        'quarter' => ['type' => 'string', 'description' => 'Kuartal / periode laporan (misal "I", "II", "III", "Tahunan", "Q1", "Q2", "Q3", "FY", opsional)'],
+                        'upload_id' => ['type' => 'integer', 'description' => 'ID upload spesifik jika diketahui (opsional)'],
+                        'filename' => ['type' => 'string', 'description' => 'Nama file dokumen spesifik (opsional)']
+                    ],
+                    'required' => ['ticker']
+                ]
+            ],
+            [
+                'name' => 'run_safe_select_query',
+                'description' => 'Menjalankan query SQL SELECT read-only untuk audit integritas data.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => ['type' => 'string', 'description' => 'Query SQL SELECT']
+                    ],
+                    'required' => ['query']
+                ]
+            ]
+        ];
+    }
+
+    /**
+     * Eksekusi tool MCP
+     */
+    private function executeTool(string $toolName, array $args): array
+    {
+        try {
+            switch ($toolName) {
+                case 'calculate_stock_pe_valuation':
+                    return $this->toolCalculateStockPeValuation($args);
+
+                case 'get_sector_pe_distribution':
+                    return $this->toolGetSectorPeDistribution($args);
+
+                case 'calculate_sector_pe_ratio':
+                    return $this->toolCalculateSectorPeRatio($args);
+
+                case 'calculate_sector_index':
+                    return $this->toolCalculateSectorIndex($args);
+
+                case 'get_stock_eod':
+                    return $this->toolGetStockEod($args);
+
+                case 'query_financials':
+                    return $this->toolQueryFinancials($args);
+
+                case 'list_raw_financial_documents':
+                    return $this->toolListRawFinancialDocuments($args);
+
+                case 'read_raw_financial_document':
+                    return $this->toolReadRawFinancialDocument($args);
+
+                case 'read_financial_xlsx':
+                    return $this->toolReadFinancialXlsx($args);
+
+                case 'run_safe_select_query':
+                    return $this->toolRunSafeSelectQuery($args);
+
+                default:
+                    return ['status' => 'error', 'message' => "Tool '{$toolName}' tidak dikenal."];
+            }
+        } catch (\Throwable $e) {
+            return ['status' => 'error', 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Tool: Distribusi Sektor P/E (Sesuai distribusi_sektor-1.py)
+     */
+    private function toolGetSectorPeDistribution(array $args): array
+    {
+        $ticker = strtoupper(trim($args['ticker'] ?? 'AADI'));
+        $level = strtolower(trim($args['level'] ?? 'sub'));
+        $date = $args['date'] ?? DB::table('stock_prices')->max('date');
+
+        // Cari data master emiten fokus
+        $focusStock = DB::table('master_stocks')->where('code', $ticker)->first();
+        if (!$focusStock) {
+            return ['status' => 'error', 'message' => "Emiten {$ticker} tidak ditemukan di master stock."];
+        }
+
+        $sectorRaw = $focusStock->sector ?: '';
+        $sectorIdName = $this->namaSektorEnToId[$sectorRaw] ?? $sectorRaw;
+        $subIndustry = $focusStock->sub_industry ?: $sectorRaw;
+        $subIndustryCode = $focusStock->sub_industry_code ?: '';
+
+        // Ambil semua emiten dalam sub-industri atau sektor yang sama
+        $query = DB::table('master_stocks as ms')
+            ->leftJoin('stock_prices as sp', function ($join) use ($date) {
+                $join->on('sp.kode', '=', 'ms.code')
+                     ->where('sp.date', '=', $date);
+            })
+            ->leftJoin('emiten_financials as ef', function ($join) {
+                $join->on('ef.kode', '=', 'ms.code')
+                     ->whereRaw('ef.id = (SELECT id FROM emiten_financials WHERE kode = ms.code ORDER BY `year` DESC, `period` DESC LIMIT 1)');
+            });
+
+        if ($level === 'sektor' || empty($subIndustry)) {
+            $query->where(function ($q) use ($sectorRaw, $sectorIdName) {
+                $q->where('ms.sector', $sectorRaw)
+                  ->orWhere('ms.sector', $sectorIdName);
+            });
+            $groupName = "Sektor {$sectorIdName}";
+        } else {
+            $query->where(function ($q) use ($subIndustry, $subIndustryCode) {
+                $q->where('ms.sub_industry', $subIndustry);
+                if (!empty($subIndustryCode)) {
+                    $q->orWhere('ms.sub_industry_code', $subIndustryCode);
+                }
+            });
+            $groupName = "Sub-Industri {$subIndustry}";
+        }
+
+        $rows = $query->select([
+            'ms.code as kode',
+            'ms.name as company_name',
+            'ms.sector',
+            'ms.sub_industry',
+            'sp.close',
+            DB::raw('COALESCE(NULLIF(sp.listed_shares, 0), 1) as listed_shares'),
+            DB::raw('COALESCE(NULLIF(ef.eps, 0), NULLIF(ms.eps, 0), NULLIF(ms.avg_eps, 0), 0) as eps'),
+            'ef.year',
+            'ef.period'
+        ])->get();
+
+        $semua = [];
+        $berlaba = [];
+        $rugi = [];
+        $kosong = [];
+        $diLuarSumbu = []; // P/E > 70
+        $xMaks = 70.0;
+
+        foreach ($rows as $r) {
+            $close = (float) ($r->close > 0 ? $r->close : 0);
+            $eps = (float) ($r->eps != 0 ? $r->eps : 0);
+            $listed = (float) ($r->listed_shares > 0 ? $r->listed_shares : 1);
+            $mcTriliun = ($close * $listed) / 1e12;
+
+            if ($close > 0 && $eps > 0) {
+                $pe = $close / $eps;
+                $item = [
+                    'kode' => $r->kode,
+                    'nama' => $r->company_name,
+                    'harga' => $close,
+                    'eps' => $eps,
+                    'pe' => round($pe, 2),
+                    'market_cap_triliun' => round($mcTriliun, 2),
+                    'status' => 'Berlaba'
+                ];
+                $berlaba[] = $item;
+                $semua[] = $item;
+                if ($pe > $xMaks) {
+                    $diLuarSumbu[] = $item;
+                }
+            } elseif ($close > 0 && $eps < 0) {
+                $item = [
+                    'kode' => $r->kode,
+                    'nama' => $r->company_name,
+                    'harga' => $close,
+                    'eps' => $eps,
+                    'pe' => null,
+                    'market_cap_triliun' => round($mcTriliun, 2),
+                    'status' => 'Merugi'
+                ];
+                $rugi[] = $item;
+                $semua[] = $item;
+            } else {
+                $item = [
+                    'kode' => $r->kode,
+                    'nama' => $r->company_name,
+                    'harga' => $close,
+                    'eps' => 0,
+                    'pe' => null,
+                    'market_cap_triliun' => round($mcTriliun, 2),
+                    'status' => 'Data Laporan Keuangan Belum Tersedia'
+                ];
+                $kosong[] = $item;
+                $semua[] = $item;
+            }
+        }
+
+        // Urutkan emiten berlaba dari P/E terkecil ke terbesar
+        usort($berlaba, fn($a, $b) => $a['pe'] <=> $b['pe']);
+
+        $peList = array_column($berlaba, 'pe');
+        $medianIndustri = count($peList) > 0 ? $this->calculateMedian($peList) : null;
+
+        // Cari peringkat emiten fokus
+        $peFokus = null;
+        $peringkat = null;
+        foreach ($berlaba as $idx => $b) {
+            if ($b['kode'] === $ticker) {
+                $peFokus = $b['pe'];
+                $peringkat = $idx + 1;
+                break;
+            }
+        }
+
+        $totalBerlaba = count($berlaba);
+        $posisi = 'Tengah';
+        if ($peringkat !== null && $totalBerlaba > 0) {
+            if ($peringkat <= $totalBerlaba / 3) {
+                $posisi = 'Termurah (Undervalued)';
+            } elseif ($peringkat > (2 * $totalBerlaba) / 3) {
+                $posisi = 'Termahal (Overvalued)';
+            }
+        }
+
+        return [
+            'status' => 'success',
+            'emiten_fokus' => $ticker,
+            'grup' => $groupName,
+            'level' => $level,
+            'tanggal' => $date,
+            'pe_ttm' => $peFokus,
+            'peringkat_termurah' => $peringkat ? "{$peringkat} / {$totalBerlaba}" : "Merugi/Data Kosong",
+            'posisi_valuasi' => $posisi,
+            'median_industri' => $medianIndustri ? round($medianIndustri, 2) : null,
+            'emiten_merugi_count' => count($rugi),
+            'emiten_data_kosong_count' => count($kosong),
+            'emiten_luar_sumbu_count' => count($diLuarSumbu),
+            'total_emiten' => count($semua),
+            'jumlah_berlaba' => $totalBerlaba,
+            'emiten_berlaba' => $berlaba,
+            'emiten_merugi' => $rugi,
+            'emiten_data_kosong' => $kosong,
+            'emiten_luar_sumbu' => $diLuarSumbu,
+        ];
+    }
+
+    /**
+     * Tool: Kalkulasi P/E Sektor Harian Agregat (pe_sektor_harian-1.py)
+     */
+    private function toolCalculateSectorPeRatio(array $args): array
+    {
+        $sectorCode = trim($args['sector_code'] ?? '*');
+        $metode = $args['metode'] ?? 'ff_laba';
+        $date = $args['date'] ?? DB::table('stock_prices')->max('date');
+
+        $query = DB::table('stock_prices as sp')
+            ->leftJoin('master_stocks as ms', 'ms.code', '=', 'sp.kode')
+            ->leftJoin('emiten_financials as ef', function ($join) {
+                $join->on('ef.kode', '=', 'sp.kode')
+                     ->whereRaw('ef.id = (SELECT id FROM emiten_financials WHERE kode = sp.kode ORDER BY `year` DESC, `period` DESC LIMIT 1)');
+            })
+            ->where('sp.date', $date)
+            ->where('sp.close', '>', 0);
+
+        $targetName = 'Seluruh Pasar / IHSG';
+
+        if ($sectorCode !== '*' && strtoupper($sectorCode) !== 'IHSG' && strtoupper($sectorCode) !== 'PASAR') {
+            $codeUpper = strtoupper($sectorCode);
+            if (isset($this->sektors[$codeUpper])) {
+                $item = $this->sektors[$codeUpper];
+                $indName = $item['id'];
+                $enName = $item['en'];
+                $targetName = "Sektor {$indName} ({$codeUpper})";
+                $query->where(function ($q) use ($codeUpper, $enName, $indName) {
+                    $q->where('sp.sector_code', $codeUpper)
+                      ->orWhere('ms.sector', $enName)
+                      ->orWhere('ms.sector', $indName)
+                      ->orWhere('ms.sub_industry_code', 'LIKE', "{$codeUpper}%");
+                });
+            } else {
+                // Cari apakah sectorCode adalah nama bahasa Inggris atau Indonesia
+                $matchedCode = null;
+                foreach ($this->sektors as $code => $item) {
+                    if (strcasecmp($item['id'], $sectorCode) === 0 || strcasecmp($item['en'], $sectorCode) === 0) {
+                        $matchedCode = $code;
+                        break;
+                    }
+                }
+
+                if ($matchedCode) {
+                    $item = $this->sektors[$matchedCode];
+                    $indName = $item['id'];
+                    $enName = $item['en'];
+                    $targetName = "Sektor {$indName} ({$matchedCode})";
+                    $query->where(function ($q) use ($matchedCode, $enName, $indName) {
+                        $q->where('sp.sector_code', $matchedCode)
+                          ->orWhere('ms.sector', $enName)
+                          ->orWhere('ms.sector', $indName)
+                          ->orWhere('ms.sub_industry_code', 'LIKE', "{$matchedCode}%");
+                    });
+                } else {
+                    // Sub-industri nama atau sub_industry_code
+                    $targetName = "Sub-Industri {$sectorCode}";
+                    $query->where(function ($q) use ($sectorCode) {
+                        $q->where('ms.sub_industry', 'LIKE', "%{$sectorCode}%")
+                          ->orWhere('ms.sub_industry_code', $sectorCode)
+                          ->orWhere('ms.sector', 'LIKE', "%{$sectorCode}%");
+                    });
+                }
+            }
+        }
+
+        $rows = $query->select([
+            'sp.kode',
+            'sp.close',
+            DB::raw('COALESCE(NULLIF(sp.weight_for_index, 0), NULLIF(sp.listed_shares, 0), 1) as ff'),
+            DB::raw('COALESCE(NULLIF(sp.listed_shares, 0), 1) as listed'),
+            DB::raw('COALESCE(NULLIF(ef.eps, 0), NULLIF(ms.eps, 0), NULLIF(ms.avg_eps, 0), 0) as eps')
+        ])->get();
+
+        $totalKap = 0.0;
+        $totalLaba = 0.0;
+        $peRatios = [];
+        $validCount = 0;
+
+        foreach ($rows as $r) {
+            $close = (float) $r->close;
+            $eps = (float) $r->eps;
+            $shares = ($metode === 'ff_laba') ? (float) $r->ff : (float) $r->listed;
+
+            // Buang emiten rugi jika metode ff_laba atau listed_laba
+            if ($eps <= 0 || $shares <= 0) {
+                continue;
+            }
+
+            $totalKap += ($close * $shares);
+            $totalLaba += ($eps * $shares);
+            $peRatios[] = $close / $eps;
+            $validCount++;
+        }
+
+        if ($metode === 'median') {
+            $peSektor = !empty($peRatios) ? $this->calculateMedian($peRatios) : null;
+        } else {
+            $peSektor = ($totalLaba > 0) ? ($totalKap / $totalLaba) : null;
+        }
+
+        return [
+            'status' => 'success',
+            'kelompok' => $targetName,
+            'tanggal' => $date,
+            'metode' => $metode,
+            'pe_agregat' => $peSektor ? round($peSektor, 2) : null,
+            'total_kapitalisasi_miliar' => round($totalKap / 1e9, 2),
+            'total_laba_miliar' => round($totalLaba / 1e9, 2),
+            'jumlah_emiten_berlaba_dihitung' => $validCount,
+            'total_emiten_tercatat' => count($rows)
+        ];
+    }
+
+    /**
+     * Tool: Indeks Sektoral IDX Capped Free Float 9%
+     */
+    private function toolCalculateSectorIndex(array $args): array
+    {
+        $mcpController = new McpConnectorController();
+        $fakeRequest = new Request($args);
+        $res = $mcpController->calculateSector($fakeRequest);
+        return json_decode($res->getContent(), true) ?: ['status' => 'error'];
+    }
+
+    /**
+     * Tool: Get Stock EOD
+     */
+    private function toolGetStockEod(array $args): array
+    {
+        $date = $args['date'] ?? DB::table('stock_prices')->max('date');
+        $ticker = $args['ticker'] ?? null;
+        $limit = (int) ($args['limit'] ?? 50);
+
+        $query = DB::table('stock_prices as sp')
+            ->leftJoin('master_stocks as ms', 'ms.code', '=', 'sp.kode')
+            ->where('sp.date', $date);
+
+        if ($ticker) {
+            $query->where('sp.kode', strtoupper(trim($ticker)));
+        }
+
+        $rows = $query->select([
+            'sp.date', 'sp.kode', 'sp.close', 'sp.last_price as prev',
+            'sp.open', 'sp.high', 'sp.low', 'sp.volume', 'sp.value',
+            'sp.listed_shares', 'sp.weight_for_index', 'sp.sector_code',
+            'ms.name as company_name', 'ms.sector', 'ms.sub_industry'
+        ])->orderBy('sp.value', 'desc')->limit($limit)->get();
+
+        return [
+            'status' => 'success',
+            'date' => $date,
+            'count' => count($rows),
+            'data' => $rows
+        ];
+    }
+
+    /**
+     * Tool: Query Financials
+     */
+    private function toolQueryFinancials(array $args): array
+    {
+        $ticker = strtoupper(trim($args['ticker'] ?? ''));
+        $rows = DB::table('emiten_financials')
+            ->where('kode', $ticker)
+            ->orderBy('year', 'desc')
+            ->orderBy('period', 'desc')
+            ->limit(12)
+            ->get();
+
+        $master = DB::table('master_stocks')->where('code', $ticker)->first();
+
+        $indRatios = null;
+        if ($master && !empty($master->sub_industry)) {
+            $indRatios = DB::table('industry_financial_ratios')
+                ->where('sector', 'LIKE', "%{$master->sub_industry}%")
+                ->orWhere('sector', 'LIKE', "%{$master->sector}%")
+                ->first();
+        }
+
+        $enrichedRows = $rows->map(function ($r) use ($master) {
+            $rowArr = (array) $r;
+            $epsVal = (float)($rowArr['eps'] ?? 0);
+            if ($epsVal == 0 && $master && (float)$master->eps != 0) {
+                $rowArr['eps'] = (float)$master->eps;
+            } else {
+                $rowArr['eps'] = $epsVal != 0 ? $epsVal : null;
+            }
+
+            $bvpsVal = (float)($rowArr['bvps'] ?? 0);
+            if ($bvpsVal == 0 && $master && (float)$master->book_value != 0) {
+                $rowArr['bvps'] = (float)$master->book_value;
+            } else {
+                $rowArr['bvps'] = $bvpsVal != 0 ? $bvpsVal : null;
+            }
+
+            return $rowArr;
+        });
+
+        if ($enrichedRows->isEmpty() && $master) {
+            $enrichedRows = collect([
+                [
+                    'kode' => $master->code,
+                    'year' => date('Y', strtotime($master->fs_date ?: 'now')),
+                    'period' => 'TTM (Master Stock)',
+                    'eps' => (float) $master->eps,
+                    'book_value' => (float) $master->book_value,
+                    'bvps' => (float) $master->book_value,
+                    'roe' => (float) $master->roe,
+                    'fs_date' => $master->fs_date
+                ]
+            ]);
+        }
+
+        return [
+            'status' => 'success',
+            'ticker' => $ticker,
+            'company_name' => $master->name ?? null,
+            'sector' => $master->sector ?? null,
+            'sub_industry' => $master->sub_industry ?? null,
+            'master_ratios' => $master ? [
+                'eps_ttm' => (float) $master->eps,
+                'book_value' => (float) $master->book_value,
+                'roe' => (float) $master->roe,
+                'fs_date' => $master->fs_date,
+            ] : null,
+            'industry_benchmark' => $indRatios ? [
+                'sector' => $indRatios->sector,
+                'avg_eps' => (float) $indRatios->avg_eps,
+                'avg_bvps' => (float) $indRatios->avg_bvps,
+                'avg_per' => (float) $indRatios->avg_per,
+                'avg_pbv' => (float) $indRatios->avg_pbv,
+                'avg_der' => (float) $indRatios->avg_der,
+            ] : null,
+            'count' => count($enrichedRows),
+            'financials' => $enrichedRows
+        ];
+    }
+
+    /**
+     * Tool: Safe Select Query (Strict Read-Only & SQL Injection Guarded)
+     */
+    private function toolRunSafeSelectQuery(array $args): array
+    {
+        $rawQuery = trim($args['query'] ?? '');
+        if (empty($rawQuery)) {
+            return ['status' => 'error', 'message' => 'Query SQL tidak boleh kosong.'];
+        }
+
+        // 1. Remove SQL comments (/* ... */, -- ..., # ...)
+        $cleanQuery = preg_replace('/\/\*.*?\*\//s', '', $rawQuery);
+        $cleanQuery = preg_replace('/--.*$/m', '', $cleanQuery);
+        $cleanQuery = preg_replace('/#.*$/m', '', $cleanQuery);
+        $cleanQuery = trim($cleanQuery);
+
+        // 2. Reject multi-statement queries (separated by ';')
+        $queryNoTrailingSemi = rtrim($cleanQuery, ';');
+        if (str_contains($queryNoTrailingSemi, ';')) {
+            return ['status' => 'error', 'message' => 'Multi-statement SQL (penggunaan titik koma ganda) dilarang demi keamanan database.'];
+        }
+
+        // 3. Strict prefix check: Must start with SELECT or WITH
+        $upperQuery = strtoupper(trim($queryNoTrailingSemi));
+        if (!str_starts_with($upperQuery, 'SELECT') && !str_starts_with($upperQuery, 'WITH')) {
+            return ['status' => 'error', 'message' => 'Akses ditolak. MCP hanya diizinkan menjalankan query SELECT read-only. Operasi modifikasi atau penghapusan data dilarang keras.'];
+        }
+
+        // 4. Forbidden DDL/DML keywords regex check (word boundaries)
+        $forbiddenRegex = '/\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|REPLACE|GRANT|REVOKE|EXEC|EXECUTE|CALL|LOCK|INTO|SET|LOAD_FILE|OUTFILE|DUMPFILE)\b/i';
+        if (preg_match($forbiddenRegex, $queryNoTrailingSemi, $matches)) {
+            $matchedKeyword = strtoupper($matches[1]);
+            return ['status' => 'error', 'message' => "Klausa '{$matchedKeyword}' dilarang. Seluruh operasi MCP bersifat Read-Only."];
+        }
+
+        // 5. Ensure safe LIMIT (default 50 if missing)
+        if (!preg_match('/\bLIMIT\s+\d+/i', $queryNoTrailingSemi)) {
+            $queryNoTrailingSemi .= ' LIMIT 50';
+        }
+
+        try {
+            $rows = DB::select($queryNoTrailingSemi);
+            $count = count($rows);
+
+            if ($count > 100) {
+                $rows = array_slice($rows, 0, 100);
+            }
+
+            return [
+                'status' => 'success',
+                'count' => $count,
+                'data' => $rows
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'status' => 'error',
+                'message' => 'Gagal mengeksekusi query SQL: ' . $e->getMessage()
+            ];
+        }
+    }
+
+    /**
+     * Tool: Analisis Valuasi P/E Historis Emiten (Metodologi Avenir)
+     */
+    private function toolCalculateStockPeValuation(array $args): array
+    {
+        $ticker = strtoupper(trim($args['ticker'] ?? 'AADI'));
+        $period = strtolower(trim($args['period'] ?? '3y'));
+
+        $stock = DB::table('master_stocks')->where('code', $ticker)->first();
+        if (!$stock) {
+            return ['status' => 'error', 'message' => "Emiten {$ticker} tidak ditemukan."];
+        }
+
+        $spLatest = DB::table('stock_prices')->where('kode', $ticker)->where('listed_shares', '>', 0)->orderBy('date', 'desc')->first();
+        $defaultShares = $spLatest ? (float)$spLatest->listed_shares : null;
+
+        $finRows = DB::table('emiten_financials')
+            ->where('kode', $ticker)
+            ->orderBy('year', 'asc')
+            ->orderBy('period', 'asc')
+            ->get();
+
+        $priceRows = DB::table('stock_prices')
+            ->where('kode', $ticker)
+            ->where('close', '>', 0)
+            ->orderBy('date', 'asc')
+            ->get(['date', 'close']);
+
+        if ($finRows->isEmpty() || $priceRows->isEmpty()) {
+            return ['status' => 'error', 'message' => "Data harga atau laporan keuangan {$ticker} belum lengkap."];
+        }
+
+        $getQNum = function ($pStr) {
+            $p = strtoupper((string)$pStr);
+            if (str_contains($p, 'Q1') || str_contains($p, '-03-')) return 1;
+            if (str_contains($p, 'Q2') || str_contains($p, '-06-')) return 2;
+            if (str_contains($p, 'Q3') || str_contains($p, '-09-')) return 3;
+            if (str_contains($p, 'Q4') || str_contains($p, '-12-') || str_contains($p, 'FY')) return 4;
+            return 1;
+        };
+
+        $getFilingDate = function ($yr, $q) {
+            if ($q === 1) return "{$yr}-04-30";
+            if ($q === 2) return "{$yr}-08-31";
+            if ($q === 3) return "{$yr}-10-31";
+            if ($q === 4) return ($yr + 1) . "-03-31";
+            return "{$yr}-04-30";
+        };
+
+        $qByYear = [];
+        foreach ($finRows as $r) {
+            $y = (int)$r->year;
+            $q = $getQNum($r->period ?? $r->quarter);
+            $qByYear[$y][$q] = $r;
+        }
+
+        $filings = [];
+        foreach ($finRows as $r) {
+            $y = (int)$r->year;
+            $q = $getQNum($r->period ?? $r->quarter);
+            $sh = (float)($r->shares_outstanding ?: ($defaultShares ?: 1));
+            if ($sh < 1e6) $sh *= 1e9;
+
+            $poCurr = $r->net_profit_parent ?: $r->net_profit;
+            $poPrev = isset($qByYear[$y - 1][$q]) ? ($qByYear[$y - 1][$q]->net_profit_parent ?: $qByYear[$y - 1][$q]->net_profit) : null;
+            $poFyPrev = isset($qByYear[$y - 1][4]) ? ($qByYear[$y - 1][4]->net_profit_parent ?: $qByYear[$y - 1][4]->net_profit) : null;
+
+            $ttmPo = null;
+            if ($poCurr !== null && $poPrev !== null && $poFyPrev !== null) {
+                $ttmPo = (float)$poFyPrev + (float)$poCurr - (float)$poPrev;
+            } elseif ($q === 4 && $poCurr !== null) {
+                $ttmPo = (float)$poCurr;
+            }
+
+            $epsVal = null;
+            if ($ttmPo !== null && $sh > 0) {
+                if (abs($ttmPo) >= 1e11) {
+                    $epsVal = round($ttmPo / $sh, 2);
+                } else {
+                    $epsVal = round(($ttmPo * 1e9) / $sh, 2);
+                }
+            } elseif ($r->eps && (float)$r->eps > 0) {
+                $epsVal = (float)$r->eps;
+            }
+
+            if ($epsVal !== null && $epsVal > 0) {
+                $fDate = $getFilingDate($y, $q);
+                $filings[] = ['date' => $fDate, 'eps' => $epsVal, 'period' => "{$y} Q{$q}"];
+            }
+        }
+
+        usort($filings, fn($a, $b) => strcmp($a['date'], $b['date']));
+
+        $dailyPe = [];
+        foreach ($priceRows as $p) {
+            $dStr = substr((string)$p->date, 0, 10);
+            $closePx = (float)$p->close;
+            if ($closePx <= 0) continue;
+
+            $activeEps = null;
+            for ($k = count($filings) - 1; $k >= 0; $k--) {
+                if ($filings[$k]['date'] <= $dStr) {
+                    $activeEps = $filings[$k]['eps'];
+                    break;
+                }
+            }
+
+            if ($activeEps !== null && $activeEps > 0) {
+                $peVal = round($closePx / $activeEps, 2);
+                $dailyPe[] = [
+                    'date' => $dStr,
+                    'close' => $closePx,
+                    'eps_ttm' => $activeEps,
+                    'pe' => $peVal,
+                ];
+            }
+        }
+
+        if (empty($dailyPe)) {
+            return ['status' => 'error', 'message' => 'Tidak ada deret data P/E valid.'];
+        }
+
+        // Filter periode
+        $lastDate = Carbon::parse(end($dailyPe)['date']);
+        $yrsMap = ['1y' => 1, '3y' => 3, '5y' => 5];
+        if (isset($yrsMap[$period])) {
+            $limitDate = $lastDate->copy()->subYears($yrsMap[$period])->toDateString();
+            $filteredSeries = array_values(array_filter($dailyPe, fn($x) => $x['date'] >= $limitDate));
+        } else {
+            $filteredSeries = $dailyPe;
+        }
+
+        $validPes = array_values(array_filter(array_column($filteredSeries, 'pe'), fn($x) => $x !== null && $x > 0));
+        if (empty($validPes)) {
+            return ['status' => 'error', 'message' => 'Deret P/E valid tidak mencukupi.'];
+        }
+
+        $normPe = function ($v) {
+            if ($v > 70) {
+                return 70 + log($v - 69);
+            }
+            return $v;
+        };
+
+        $normSeries = array_map($normPe, $validPes);
+        sort($normSeries);
+
+        $len = count($normSeries);
+        $drop = ($len >= 10) ? (int)floor($len * 0.10) : 0;
+        $trimmed = ($drop > 0) ? array_slice($normSeries, $drop, $len - 2 * $drop) : $normSeries;
+
+        $meanVal = round(array_sum($trimmed) / count($trimmed), 2);
+        $tLen = count($trimmed);
+        $variance = 0;
+        if ($tLen > 1) {
+            foreach ($trimmed as $tv) {
+                $variance += ($tv - $meanVal) ** 2;
+            }
+            $variance /= ($tLen - 1);
+        }
+        $sdTrim = sqrt($variance);
+        $sdVal = round($sdTrim / 0.70, 2);
+
+        $curPe = end($dailyPe)['pe'];
+        $curNorm = $normPe($curPe);
+
+        $countLess = 0;
+        $countEqual = 0;
+        foreach ($validPes as $pv) {
+            if ($pv < $curPe) $countLess++;
+            elseif ($pv == $curPe) $countEqual++;
+        }
+        $pctlVal = round((($countLess + 0.5 * $countEqual) / count($validPes)) * 100, 1);
+
+        if ($curPe <= 0) {
+            $status = 'Rugi';
+        } elseif ($curNorm > $meanVal + 2 * $sdVal) {
+            $status = 'Sangat Mahal';
+        } elseif ($curNorm > $meanVal + $sdVal) {
+            $status = 'Mahal';
+        } elseif ($curNorm < $meanVal - 2 * $sdVal) {
+            $status = 'Sangat Murah';
+        } elseif ($curNorm < $meanVal - $sdVal) {
+            $status = 'Murah';
+        } else {
+            $status = 'Wajar';
+        }
+
+        $bandLow = max(0.1, round($meanVal - $sdVal, 2));
+        $bandHigh = round($meanVal + $sdVal, 2);
+
+        return [
+            'status' => 'success',
+            'ticker' => $ticker,
+            'nama' => $stock->name,
+            'sektor' => $stock->sector,
+            'sub_industri' => $stock->sub_industry,
+            'periode_jendela' => $period,
+            'tanggal_terkini' => end($dailyPe)['date'],
+            'harga_terakhir' => end($dailyPe)['close'],
+            'eps_ttm_terkini' => end($dailyPe)['eps_ttm'],
+            'pe_terkini' => $curPe,
+            'status_valuasi' => $status,
+            'mean_pe' => $meanVal,
+            'standar_deviasi' => $sdVal,
+            'kisaran_wajar' => "{$bandLow} – {$bandHigh}",
+            'persentil' => "{$pctlVal}%",
+            'pita_deviasi_standar' => [
+                '-2sd' => max(0.1, round($meanVal - 2 * $sdVal, 2)),
+                '-1sd' => $bandLow,
+                'mean' => $meanVal,
+                '+1sd' => $bandHigh,
+                '+2sd' => round($meanVal + 2 * $sdVal, 2),
+            ]
+        ];
+    }
+
+    private function calculateMedian(array $arr): float
+    {
+        sort($arr);
+        $count = count($arr);
+        if ($count === 0) return 0.0;
+        $mid = (int) floor($count / 2);
+        if ($count % 2 === 0) {
+            return ($arr[$mid - 1] + $arr[$mid]) / 2.0;
+        }
+        return (float) $arr[$mid];
+    }
+
+    /**
+     * MCP Resources: List raw financial document resources
+     */
+    private function getResourcesList(): array
+    {
+        try {
+            $uploads = DB::table('financial_ratio_uploads')
+                ->where('status', 'completed')
+                ->orderBy('id', 'desc')
+                ->limit(30)
+                ->get();
+
+            $resources = [];
+            foreach ($uploads as $u) {
+                $resources[] = [
+                    'uri' => "financials://raw/{$u->id}",
+                    'name' => "Raw Financial Document: {$u->filename}",
+                    'description' => "Dokumen mentah laporan keuangan {$u->filename} (Upload ID {$u->id}, Tipe {$u->upload_type})",
+                    'mimeType' => 'text/plain'
+                ];
+            }
+            return $resources;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * MCP Resources: Read specific raw financial document resource
+     */
+    private function readResource(string $uri): array
+    {
+        try {
+            if (preg_match('/financials:\/\/raw\/(\d+)/', $uri, $matches)) {
+                $uploadId = (int)$matches[1];
+                $result = $this->toolReadRawFinancialDocument(['upload_id' => $uploadId, 'max_rows' => 150]);
+                return [
+                    'contents' => [
+                        [
+                            'uri' => $uri,
+                            'mimeType' => 'text/plain',
+                            'text' => json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+                        ]
+                    ]
+                ];
+            }
+            return [
+                'contents' => [
+                    [
+                        'uri' => $uri,
+                        'mimeType' => 'text/plain',
+                        'text' => json_encode(['error' => 'URI resource tidak valid.'], JSON_PRETTY_PRINT)
+                    ]
+                ]
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'contents' => [
+                    [
+                        'uri' => $uri,
+                        'mimeType' => 'text/plain',
+                        'text' => json_encode(['error' => $e->getMessage()], JSON_PRETTY_PRINT)
+                    ]
+                ]
+            ];
+        }
+    }
+
+    /**
+     * Tool: Melihat daftar dokumen mentah laporan keuangan yang diunggah
+     */
+    private function toolListRawFinancialDocuments(array $args): array
+    {
+        $ticker = isset($args['ticker']) ? strtoupper(trim($args['ticker'])) : null;
+        $uploadType = $args['upload_type'] ?? 'all';
+        $limit = min(100, max(1, (int)($args['limit'] ?? 30)));
+        $offset = max(0, (int)($args['offset'] ?? 0));
+
+        $query = DB::table('financial_ratio_uploads');
+        if ($ticker) {
+            $query->where('filename', 'like', "%{$ticker}%");
+        }
+        if ($uploadType !== 'all') {
+            $query->where('upload_type', $uploadType);
+        }
+
+        $totalCount = $query->count();
+        $records = $query->orderBy('id', 'desc')
+            ->offset($offset)
+            ->limit($limit)
+            ->get();
+
+        $docs = [];
+        foreach ($records as $r) {
+            $diskPath = null;
+            if ($r->file_path) {
+                $candidatePaths = [
+                    Storage::disk('local')->path($r->file_path),
+                    storage_path('app/' . $r->file_path),
+                    storage_path('app/private/' . $r->file_path),
+                    base_path($r->file_path),
+                ];
+                foreach ($candidatePaths as $cp) {
+                    if (File::exists($cp)) {
+                        $diskPath = $cp;
+                        break;
+                    }
+                }
+            }
+            $exists = $diskPath && File::exists($diskPath);
+            $sizeKb = $exists ? round(File::size($diskPath) / 1024, 2) : null;
+
+            $docs[] = [
+                'id' => (int)$r->id,
+                'filename' => $r->filename,
+                'upload_type' => $r->upload_type,
+                'status' => $r->status,
+                'total_records' => $r->total_records,
+                'file_exists' => $exists,
+                'file_size_kb' => $sizeKb,
+                'uploaded_at' => (string)$r->created_at,
+                'log_message' => $r->log_message,
+            ];
+        }
+
+        return [
+            'status' => 'success',
+            'filter_ticker' => $ticker,
+            'filter_upload_type' => $uploadType,
+            'total_documents' => $totalCount,
+            'count_returned' => count($docs),
+            'documents' => $docs,
+            'audit_guide' => 'Gunakan upload_id atau filename dengan tool read_raw_financial_document untuk membaca sel, sheet, dan baris mentah laporan keuangan sebelum diolah database.'
+        ];
+    }
+
+    /**
+     * Tool: Membaca isi data mentah (raw sheet cells/rows) dari file Excel/XBRL asli
+     */
+    private function toolReadRawFinancialDocument(array $args): array
+    {
+        $uploadId = isset($args['upload_id']) ? (int)$args['upload_id'] : null;
+        $filename = isset($args['filename']) ? trim($args['filename']) : null;
+        $ticker = isset($args['ticker']) ? strtoupper(trim($args['ticker'])) : null;
+        $sheetNameReq = isset($args['sheet_name']) ? trim($args['sheet_name']) : null;
+        $keyword = isset($args['search_keyword']) ? trim($args['search_keyword']) : null;
+        $maxRows = min(300, max(10, (int)($args['max_rows'] ?? 100)));
+        $startRow = max(1, (int)($args['start_row'] ?? 1));
+
+        $upload = null;
+        if ($uploadId) {
+            $upload = DB::table('financial_ratio_uploads')->where('id', $uploadId)->first();
+        } elseif ($filename) {
+            $upload = DB::table('financial_ratio_uploads')->where('filename', 'like', "%{$filename}%")->orderBy('id', 'desc')->first();
+        } elseif ($ticker) {
+            $upload = DB::table('financial_ratio_uploads')->where('filename', 'like', "%{$ticker}%")->orderBy('id', 'desc')->first();
+        }
+
+        if (!$upload) {
+            return [
+                'status' => 'error',
+                'message' => "Dokumen laporan keuangan tidak ditemukan. Gunakan tool list_raw_financial_documents untuk melihat daftar file mentah yang tersedia."
+            ];
+        }
+
+        $fullPath = null;
+        if ($upload->file_path) {
+            $candidatePaths = [
+                Storage::disk('local')->path($upload->file_path),
+                storage_path('app/' . $upload->file_path),
+                storage_path('app/private/' . $upload->file_path),
+                base_path($upload->file_path),
+            ];
+            foreach ($candidatePaths as $cp) {
+                if (File::exists($cp)) {
+                    $fullPath = $cp;
+                    break;
+                }
+            }
+        }
+
+        if (!$fullPath || !File::exists($fullPath)) {
+            return [
+                'status' => 'error',
+                'message' => "File mentah '{$upload->filename}' (ID {$upload->id}) tercatat di database namun file fisiknya tidak ditemukan di storage server."
+            ];
+        }
+
+        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+
+        // Jika file adalah Text/XML/XBRL/JSON
+        if (in_array($ext, ['xml', 'json', 'txt', 'html', 'htm'])) {
+            $content = File::get($fullPath);
+            $lines = explode("\n", $content);
+            $totalLines = count($lines);
+
+            $matchedLines = [];
+            if ($keyword) {
+                foreach ($lines as $lineIdx => $lineText) {
+                    if (stripos($lineText, $keyword) !== false) {
+                        $matchedLines[] = [
+                            'line' => $lineIdx + 1,
+                            'content' => trim($lineText)
+                        ];
+                        if (count($matchedLines) >= $maxRows) break;
+                    }
+                }
+            } else {
+                $slice = array_slice($lines, $startRow - 1, $maxRows, true);
+                foreach ($slice as $lineIdx => $lineText) {
+                    $matchedLines[] = [
+                        'line' => $lineIdx + 1,
+                        'content' => trim($lineText)
+                    ];
+                }
+            }
+
+            return [
+                'status' => 'success',
+                'document_id' => (int)$upload->id,
+                'filename' => $upload->filename,
+                'file_type' => $ext,
+                'total_lines' => $totalLines,
+                'search_keyword' => $keyword,
+                'lines_returned' => count($matchedLines),
+                'lines' => $matchedLines,
+                'audit_note' => "Data mentah dibaca langsung dari file {$ext} asli tanpa perantara kalkulasi database."
+            ];
+        }
+
+        // Jika file adalah Excel / Spreadsheet / CSV
+        try {
+            $reader = IOFactory::createReaderForFile($fullPath);
+            $reader->setReadDataOnly(true);
+            $sheetNames = $reader->listWorksheetNames($fullPath);
+
+            $targetSheetName = $sheetNameReq;
+            if (!$targetSheetName || !in_array($targetSheetName, $sheetNames)) {
+                $targetSheetName = $sheetNames[0] ?? null;
+            }
+
+            if ($targetSheetName) {
+                $reader->setLoadSheetsOnly([$targetSheetName]);
+            }
+
+            $spreadsheet = $reader->load($fullPath);
+            $sheet = $spreadsheet->getActiveSheet();
+            $rawRows = $sheet->toArray(null, true, true, true);
+
+            $cleanRows = [];
+            $headerRow = null;
+
+            foreach ($rawRows as $rIdx => $rowCols) {
+                $hasVal = false;
+                $rowClean = [];
+                foreach ($rowCols as $colLetter => $cellVal) {
+                    $cStr = $cellVal !== null ? trim((string)$cellVal) : '';
+                    if ($cStr !== '') {
+                        $hasVal = true;
+                    }
+                    $rowClean[$colLetter] = $cellVal;
+                }
+
+                if (!$hasVal) continue;
+
+                if ($headerRow === null) {
+                    $headerRow = ['row_index' => $rIdx, 'cells' => $rowClean];
+                }
+
+                if ($keyword) {
+                    $matchesKeyword = false;
+                    foreach ($rowClean as $val) {
+                        if ($val !== null && stripos((string)$val, $keyword) !== false) {
+                            $matchesKeyword = true;
+                            break;
+                        }
+                    }
+                    if ($matchesKeyword) {
+                        $cleanRows[] = ['row_index' => $rIdx, 'cells' => $rowClean];
+                    }
+                } else {
+                    if ($rIdx >= $startRow && count($cleanRows) < $maxRows) {
+                        $cleanRows[] = ['row_index' => $rIdx, 'cells' => $rowClean];
+                    }
+                }
+            }
+
+            return [
+                'status' => 'success',
+                'document_id' => (int)$upload->id,
+                'filename' => $upload->filename,
+                'file_type' => $ext,
+                'available_sheets' => $sheetNames,
+                'active_sheet' => $targetSheetName,
+                'total_sheet_rows' => count($rawRows),
+                'search_keyword' => $keyword,
+                'header_row' => $headerRow,
+                'rows_returned' => count($cleanRows),
+                'rows' => array_slice($cleanRows, 0, $maxRows),
+                'audit_note' => "Data mentah sel dibaca langsung dari file Excel asli sheet '{$targetSheetName}'. Anda dapat memeriksa nama akun akuntansi, nomor baris, dan nilai numerik asli."
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'status' => 'error',
+                'message' => "Gagal membaca isi file spreadsheet: " . $e->getMessage()
+            ];
+        }
+    }
+    /**
+     * Tool: Membaca file Excel asli (.xlsx / zip) laporan keuangan IDX secara langsung
+     * dan mengekstrak Laba Bersih Atribusi Entitas Induk & EPS (Earnings Per Share) per lembar saham,
+     * worksheet, koordinat sel, satuan pembulatan, & mata uang.
+     */
+    private function toolReadFinancialXlsx(array $args): array
+    {
+        $ticker = strtoupper(trim($args['ticker'] ?? ''));
+        if (empty($ticker)) {
+            return ['status' => 'error', 'message' => "Parameter 'ticker' wajib diisi (misal: 'ADRO', 'AKRA', 'PTBA')."];
+        }
+
+        $year = isset($args['year']) ? (int)$args['year'] : null;
+        $quarter = isset($args['quarter']) ? trim($args['quarter']) : null;
+        $uploadId = isset($args['upload_id']) ? (int)$args['upload_id'] : null;
+        $filename = isset($args['filename']) ? trim($args['filename']) : null;
+
+        // Cari record dokumen
+        $query = DB::table('financial_ratio_uploads');
+        if ($uploadId) {
+            $query->where('id', $uploadId);
+        } elseif ($filename) {
+            $query->where('filename', 'like', "%{$filename}%");
+        } else {
+            $query->where('filename', 'like', "%{$ticker}%");
+            if ($year) {
+                $query->where('filename', 'like', "%{$year}%");
+            }
+            if ($quarter) {
+                $qNormalized = strtoupper($quarter);
+                if (in_array($qNormalized, ['1', 'Q1'])) $qNormalized = '-I-';
+                elseif (in_array($qNormalized, ['2', 'Q2', '6M', '6M26'])) $qNormalized = '-II-';
+                elseif (in_array($qNormalized, ['3', 'Q3', '9M', '9M26'])) $qNormalized = '-III-';
+                elseif (in_array($qNormalized, ['4', 'Q4', 'FY', 'TAHUNAN'])) $qNormalized = 'Tahunan';
+                $query->where('filename', 'like', "%{$qNormalized}%");
+            }
+        }
+
+        $candidates = $query->orderBy('id', 'desc')->get();
+        if ($candidates->isEmpty()) {
+            return [
+                'status' => 'error',
+                'ticker' => $ticker,
+                'message' => "Dokumen laporan keuangan untuk ticker '{$ticker}' tidak ditemukan dalam daftar upload."
+            ];
+        }
+
+        // Cari file yang fisiknya benar-benar ada di storage server
+        $validUpload = null;
+        $fullPath = null;
+        foreach ($candidates as $cand) {
+            $checkPaths = [
+                storage_path('app/private/' . $cand->file_path),
+                storage_path('app/' . $cand->file_path),
+                base_path($cand->file_path),
+            ];
+            foreach ($checkPaths as $cp) {
+                if (File::exists($cp)) {
+                    $validUpload = $cand;
+                    $fullPath = $cp;
+                    break 2;
+                }
+            }
+        }
+
+        if (!$validUpload || !$fullPath) {
+            return [
+                'status' => 'error',
+                'ticker' => $ticker,
+                'candidates_count' => count($candidates),
+                'message' => "File fisik laporan keuangan '{$ticker}' belum tersedia atau telah diarsipkan. ID upload terakhir tercatat di database: " . ($candidates[0]->id ?? '-') . " ({$candidates[0]->filename})."
+            ];
+        }
+
+        $tempFile = null;
+        try {
+            $isZip = str_ends_with(strtolower($fullPath), '.zip');
+            if ($isZip) {
+                $tempFile = tempnam(sys_get_temp_dir(), 'idx_xlsx_') . '.xlsx';
+                File::copy($fullPath, $tempFile);
+                $loadPath = $tempFile;
+            } else {
+                $loadPath = $fullPath;
+            }
+
+            // Gunakan reader Xlsx yang mendukung OOXML (.xlsx)
+            $reader = new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($loadPath);
+            $sheetNames = $spreadsheet->getSheetNames();
+
+            // 1. Ekstrak data Umum (Satuan Pembulatan, Mata Uang, Kurs Konversi, Nama Entitas) dari Sheet 1000000
+            $rounding = 'Penuh';
+            $currency = 'IDR';
+            $entityName = '';
+            $conversionRate = null;
+
+            if (in_array('1000000', $sheetNames)) {
+                $infoSheet = $spreadsheet->getSheetByName('1000000');
+                $infoRows = $infoSheet->toArray(null, true, true, true);
+                foreach ($infoRows as $r) {
+                    $line = implode(' ', array_filter($r));
+                    if (stripos($line, 'Pembulatan') !== false) {
+                        foreach ($r as $c) {
+                            if ($c && preg_match('/(ribu|thousand|juta|million|miliar|billion|penuh|full)/i', (string)$c)) {
+                                $rounding = trim((string)$c);
+                            }
+                        }
+                    }
+                    if (stripos($line, 'Mata uang pelaporan') !== false) {
+                        foreach ($r as $c) {
+                            if ($c && preg_match('/(idr|usd|rupiah|dolar)/i', (string)$c)) {
+                                $currency = trim((string)$c);
+                            }
+                        }
+                    }
+                    if (stripos($line, 'Kurs konversi') !== false) {
+                        foreach ($r as $c) {
+                            if (is_numeric($c) && (float)$c > 1000) {
+                                $conversionRate = (float)$c;
+                            }
+                        }
+                    }
+                    if (stripos($line, 'Nama entitas') !== false) {
+                        foreach ($r as $c) {
+                            if ($c && stripos((string)$c, 'Nama entitas') === false && stripos((string)$c, 'Entity name') === false) {
+                                $entityName = trim((string)$c);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            $isUsd = stripos($currency, 'usd') !== false || stripos($currency, 'dollar') !== false;
+            $fxRate = $isUsd ? ($conversionRate ?: 16200.0) : 1.0;
+
+            // Hitung skala pengali resmi IDX
+            $scaleMult = 1.0;
+            if (stripos($rounding, 'ribu') !== false) {
+                $scaleMult = 1e3;
+            } elseif (stripos($rounding, 'juta') !== false) {
+                $scaleMult = 1e6;
+            } elseif (stripos($rounding, 'miliar') !== false) {
+                $scaleMult = 1e9;
+            }
+
+            // 2. Cari baris Laba Bersih yang Diatribusikan ke Pemilik Entitas Induk & EPS
+            $profitData = null;
+            $epsData = null;
+            $checkedSheets = [];
+
+            foreach ($sheetNames as $sname) {
+                if (str_starts_with($sname, '13') || stripos($sname, 'laba') !== false || stripos($sname, 'profit') !== false) {
+                    $checkedSheets[] = $sname;
+                    $sheet = $spreadsheet->getSheetByName($sname);
+                    $rows = $sheet->toArray(null, true, true, true);
+
+                    // Header periode biasanya di baris 4
+                    $periodHeader = trim((string)($rows[4]['B'] ?? 'CurrentPeriod'));
+
+                    foreach ($rows as $rIdx => $rCols) {
+                        $label = trim((string)($rCols['A'] ?? ''));
+                        if (empty($label)) continue;
+
+                        // Ekstrak Laba Bersih Atribusi Entitas Induk
+                        if ($profitData === null && stripos($label, 'entitas induk') !== false && stripos($label, 'laba') !== false && stripos($label, 'komprehensif') === false && stripos($label, 'per saham') === false) {
+                            $rawVal = null;
+                            $cellCoord = "B{$rIdx}";
+
+                            if (isset($rCols['B']) && is_numeric($rCols['B'])) {
+                                $rawVal = (float)$rCols['B'];
+                                $cellCoord = "B{$rIdx}";
+                            } elseif (isset($rCols['C']) && is_numeric($rCols['C'])) {
+                                $rawVal = (float)$rCols['C'];
+                                $cellCoord = "C{$rIdx}";
+                            }
+
+                            if ($rawVal !== null) {
+                                $nominalOrg = $rawVal * $scaleMult;
+                                $nominalIdr = $nominalOrg * $fxRate;
+                                $valMiliar = $nominalIdr / 1e9;
+
+                                $profitData = [
+                                    'worksheet' => $sname,
+                                    'cell' => $cellCoord,
+                                    'account_name' => $label,
+                                    'raw_value' => $rawVal,
+                                    'unit' => $rounding,
+                                    'currency' => $currency,
+                                    'period' => $periodHeader,
+                                    'fx_rate' => $fxRate,
+                                    'net_profit_parent_original' => $nominalOrg,
+                                    'net_profit_parent_idr' => $nominalIdr,
+                                    'net_profit_parent_miliar' => round($valMiliar, 2),
+                                ];
+                            }
+                        }
+
+                        // Ekstrak EPS Dasar / Earnings Per Share
+                        if ($epsData === null && (stripos($label, 'per saham dasar') !== false || stripos($label, 'basic earnings') !== false) && stripos($label, 'dilusian') === false && stripos($label, 'dihentikan') === false) {
+                            $rawEps = null;
+                            $epsCellCoord = "B{$rIdx}";
+
+                            if (isset($rCols['B']) && is_numeric($rCols['B'])) {
+                                $rawEps = (float)$rCols['B'];
+                                $epsCellCoord = "B{$rIdx}";
+                            } elseif (isset($rCols['C']) && is_numeric($rCols['C'])) {
+                                $rawEps = (float)$rCols['C'];
+                                $epsCellCoord = "C{$rIdx}";
+                            }
+
+                            if ($rawEps !== null) {
+                                $epsIdr = $rawEps;
+                                if ($isUsd) {
+                                    $epsIdr = $rawEps * $fxRate;
+                                } elseif ($scaleMult == 1000.0 && abs($rawEps) < 1.0) {
+                                    $epsIdr = $rawEps * 1000.0;
+                                }
+
+                                $epsData = [
+                                    'worksheet' => $sname,
+                                    'cell' => $epsCellCoord,
+                                    'account_name' => $label,
+                                    'raw_eps' => $rawEps,
+                                    'eps_idr' => round($epsIdr, 4),
+                                    'period' => $periodHeader,
+                                    'unit' => $isUsd ? 'USD / share' : 'IDR / share'
+                                ];
+                            }
+                        }
+
+                        if ($profitData !== null && $epsData !== null) {
+                            break 2;
+                        }
+                    }
+                }
+            }
+
+            return [
+                'status' => 'success',
+                'ticker' => $ticker,
+                'entity_name' => $entityName ?: $ticker,
+                'document_id' => (int)$validUpload->id,
+                'filename' => $validUpload->filename,
+                'file_type' => strtolower(pathinfo($validUpload->filename, PATHINFO_EXTENSION)),
+                'available_sheets' => $sheetNames,
+                'checked_income_sheets' => $checkedSheets,
+                'currency' => $currency,
+                'unit' => $rounding,
+                'fx_rate' => $fxRate,
+                'data' => $profitData ?: [
+                    'note' => 'Baris laba atribusi induk tidak ditemukan pada sheet laba rugi terdeteksi.',
+                    'currency' => $currency,
+                    'unit' => $rounding
+                ],
+                'eps_data' => $epsData ?: [
+                    'note' => 'Baris EPS tidak ditemukan pada sheet laba rugi terdeteksi.'
+                ],
+                'audit_note' => "Nilai dibaca langsung dari sel fisik file IDX tanpa melalui agregasi database."
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'status' => 'error',
+                'ticker' => $ticker,
+                'filename' => $validUpload->filename,
+                'message' => "Gagal membaca struktur Excel dokumen: " . $e->getMessage()
+            ];
+        } finally {
+            if ($tempFile && File::exists($tempFile)) {
+                @unlink($tempFile);
+            }
+        }
+    }
+}

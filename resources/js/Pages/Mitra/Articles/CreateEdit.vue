@@ -53,6 +53,7 @@ const form = useForm({
   title: props.article?.title || '',
   category: props.article?.category || 'Edukasi',
   badge: props.article?.badge || '',
+  sentiment: props.article?.sentiment || '',
   excerpt: props.article?.excerpt || '',
   content: props.article?.content || '',
   is_paid: true,
@@ -71,7 +72,8 @@ const form = useForm({
 
 const initialContent = ref(props.article?.content || '');
 const hasRawHtmlTags = (str) => {
-  return typeof str === 'string' && (
+  if (typeof str !== 'string' || !str) return false;
+  return (
     str.includes('<!DOCTYPE') ||
     str.includes('<html') ||
     str.includes('<style') ||
@@ -79,7 +81,11 @@ const hasRawHtmlTags = (str) => {
     str.includes('<section') ||
     str.includes('<svg') ||
     str.includes('<iframe') ||
-    str.includes('class=')
+    str.includes('class=') ||
+    str.includes('av-ss') ||
+    str.includes('ss-facts') ||
+    str.includes('art-page') ||
+    str.includes('av-ai-institutional')
   );
 };
 
@@ -550,10 +556,17 @@ const onEditorReady = (quill) => {
     }
   }
 
-  // Automatic Clipboard Paste Sanitizer: Strip inline dark text colors & white backgrounds
+  // Automatic Clipboard Paste Sanitizer: Strip inline dark text colors, white backgrounds & squashed margins
   if (quill.clipboard && typeof quill.clipboard.addMatcher === 'function') {
     try {
       quill.clipboard.addMatcher(Node.ELEMENT_NODE, (node, delta) => {
+        if (node && node.style) {
+          node.style.removeProperty('margin');
+          node.style.removeProperty('margin-top');
+          node.style.removeProperty('margin-bottom');
+          node.style.removeProperty('padding');
+          node.style.removeProperty('line-height');
+        }
         delta.ops.forEach(op => {
           if (op.attributes) {
             if (op.attributes.color) {
@@ -837,6 +850,44 @@ const handleEditorPaste = async (e) => {
         }
       });
 
+      // Normalisasi Paragraf: Hapus inline zero-margin & padding yang merapatkan paragraf
+      doc.querySelectorAll('p, div, span, h1, h2, h3, h4, li').forEach(el => {
+        if (el.style) {
+          el.style.removeProperty('margin');
+          el.style.removeProperty('margin-top');
+          el.style.removeProperty('margin-bottom');
+          el.style.removeProperty('padding');
+          el.style.removeProperty('line-height');
+        }
+      });
+
+      // Ubah <div> teks tanpa media menjadi <p> agar mewarisi spacing paragraf
+      doc.querySelectorAll('div').forEach(div => {
+        if (!div.querySelector('table, img, figure, svg, iframe') && div.textContent.trim()) {
+          const p = doc.createElement('p');
+          p.innerHTML = div.innerHTML;
+          div.parentNode?.replaceChild(p, div);
+        }
+      });
+
+      // Pecah <br><br> ganda menjadi tag <p> terpisah
+      doc.querySelectorAll('p').forEach(p => {
+        if (/<br\s*\/?>\s*<br\s*\/?>/i.test(p.innerHTML)) {
+          const parts = p.innerHTML.split(/<br\s*\/?>\s*<br\s*\/?>/gi);
+          if (parts.length > 1) {
+            const frag = doc.createDocumentFragment();
+            parts.forEach(part => {
+              if (part.trim()) {
+                const newP = doc.createElement('p');
+                newP.innerHTML = part;
+                frag.appendChild(newP);
+              }
+            });
+            p.parentNode?.replaceChild(frag, p);
+          }
+        }
+      });
+
       const cleanedHtml = doc.body.innerHTML;
       if (cleanedHtml && cleanedHtml.trim()) {
         e.preventDefault();
@@ -847,6 +898,24 @@ const handleEditorPaste = async (e) => {
       }
     } catch (pasteErr) {
       console.warn('HTML Paste cleaning error:', pasteErr);
+    }
+  }
+
+  // Handle plain text paste with multiple line breaks (e.g. from Word/Notepad/PDF)
+  const plainText = clipboardData.getData('text/plain');
+  if (!htmlData && plainText && plainText.includes('\n')) {
+    const paragraphs = plainText.split(/\r?\n\r?\n+/);
+    if (paragraphs.length > 1) {
+      e.preventDefault();
+      e.stopPropagation();
+      const formattedHtml = paragraphs
+        .map(p => p.trim())
+        .filter(p => p.length > 0)
+        .map(p => `<p>${p.replace(/\r?\n/g, '<br>')}</p>`)
+        .join('');
+      lockInsertIndex();
+      insertHtmlSnippet(formattedHtml);
+      return;
     }
   }
 
@@ -965,6 +1034,22 @@ const openPreviewModal = () => {
     form.content = quillInstance.value.root.innerHTML;
   }
   showPreviewModal.value = true;
+};
+
+const formatParagraphSpacing = () => {
+  if (!quillInstance.value || !quillInstance.value.root) return;
+  const root = quillInstance.value.root;
+  const paras = root.querySelectorAll('p, div:not(.custom-table-wrapper)');
+  paras.forEach(p => {
+    if (p.style) {
+      p.style.removeProperty('margin');
+      p.style.removeProperty('margin-top');
+      p.style.removeProperty('margin-bottom');
+      p.style.removeProperty('padding');
+      p.style.removeProperty('line-height');
+    }
+  });
+  form.content = root.innerHTML;
 };
 
 const insertHtmlSnippet = (snippetHtml) => {
@@ -1841,6 +1926,16 @@ const insertManualChart = () => {
               />
             </div>
 
+            <div class="space-y-1">
+              <label for="sentiment" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Sentimen</label>
+              <select id="sentiment" v-model="form.sentiment" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all">
+                <option value="">Tidak ditampilkan</option>
+                <option value="positive">Positif</option>
+                <option value="neutral">Netral</option>
+                <option value="negative">Negatif</option>
+              </select>
+            </div>
+
             <!-- Status -->
             <div class="space-y-1 md:col-span-2">
               <label for="status" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Status Pengajuan</label>
@@ -1963,6 +2058,17 @@ const insertManualChart = () => {
                   + Buat Grafik Riset
                 </button>
 
+                <!-- Rapikan Paragraf Button -->
+                <button 
+                  type="button" 
+                  @click="formatParagraphSpacing"
+                  class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                  title="Rapikan spasi dan jarak antar paragraf yang rapat setelah copy-paste"
+                >
+                  <AlignLeft class="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Rapikan Paragraf</span>
+                </button>
+
                 <!-- Live Preview Button inside Editor Header -->
                 <button 
                   type="button" 
@@ -2004,7 +2110,7 @@ const insertManualChart = () => {
 
             <!-- Main Quill Editor Container -->
             <div v-if="!isRawHtmlMode" :class="[
-              'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner',
+              'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper article-editor-preview shadow-inner',
               isFullscreenEditor ? 'flex-1 flex flex-col min-h-[calc(100vh-160px)]' : ''
             ]">
               <QuillEditor 
@@ -2188,14 +2294,27 @@ const insertManualChart = () => {
             <span>👁️ Pratinjau Live</span>
           </button>
 
-          <button 
-            type="submit" 
-            :disabled="form.processing"
-            class="inline-flex items-center px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
-          >
-            <Save class="w-4 h-4 mr-2" />
-            {{ form.status === 'draft' ? 'Simpan Draft' : (isEdit ? 'Perbarui & Ajukan Approval' : 'Kirim & Ajukan Approval') }}
-          </button>
+          <div class="flex items-center gap-3">
+            <button 
+              type="button"
+              @click="form.status = 'draft'; submit()"
+              :disabled="form.processing"
+              class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-bold text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <Save class="w-3.5 h-3.5 text-slate-400" />
+              <span>Simpan Draft</span>
+            </button>
+
+            <button 
+              type="button" 
+              @click="form.status = 'pending_approval'; submit()"
+              :disabled="form.processing"
+              class="inline-flex items-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
+            >
+              <Save class="w-4 h-4 mr-2" />
+              {{ isEdit ? 'Perbarui & Ajukan Approval' : 'Kirim & Ajukan Approval' }}
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -2237,8 +2356,8 @@ const insertManualChart = () => {
           </h1>
 
           <!-- Excerpt -->
-          <p v-if="form.excerpt" class="text-base text-slate-300 italic border-l-4 border-emerald-500 pl-4 py-1 bg-emerald-950/20 rounded-r-xl">
-            {{ form.excerpt }}
+          <p v-if="form.excerpt" class="text-base text-slate-300 border-l-4 border-emerald-500 pl-4 py-1 bg-emerald-950/20 rounded-r-xl">
+            <em>{{ form.excerpt }}</em>
           </p>
 
           <!-- Cover Image -->
@@ -2725,8 +2844,10 @@ const insertManualChart = () => {
   background-color: transparent !important;
 }
 
-.quill-wrapper .ql-editor p {
-  margin-bottom: 1rem;
+.quill-wrapper .ql-editor p,
+.quill-wrapper .ql-editor div:not(.custom-table-wrapper):not(.ql-table-better-cell) {
+  margin-bottom: 1.25rem !important;
+  line-height: 1.75 !important;
 }
 
 .quill-wrapper .ql-editor h1,

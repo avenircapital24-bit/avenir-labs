@@ -8,128 +8,176 @@
         body {
             margin: 0;
             padding: 0;
-            background-color: #0b0f19;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #090b0a;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             color: #e2e8f0;
-            -webkit-font-smoothing: antialiased;
+            -webkit-text-size-adjust: 100%;
+            -ms-text-size-adjust: 100%;
         }
-        .container {
-            max-width: 580px;
-            margin: 0 auto;
-            padding: 40px 20px;
+        table {
+            border-collapse: collapse;
+            mso-table-lspace: 0pt;
+            mso-table-rspace: 0pt;
         }
-        .card {
-            background-color: #111827;
-            border: 1px solid #1f2937;
+        td {
+            padding: 0;
+        }
+        img {
+            border: 0;
+            outline: none;
+            text-decoration: none;
+            display: block;
+        }
+        .main-card {
+            background-color: #121614;
+            border: 1px solid #1e2922;
             border-radius: 16px;
-            padding: 40px 36px;
-            box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.5);
         }
-        .header-title {
+        .btn-cta {
+            display: inline-block;
+            background-color: #10b981;
+            color: #090b0a !important;
+            font-weight: 700;
+            font-size: 15px;
+            padding: 14px 28px;
+            border-radius: 10px;
+            text-decoration: none;
             text-align: center;
-            margin-bottom: 24px;
         }
         .badge-revision {
             display: inline-block;
             background-color: rgba(244, 63, 94, 0.15);
-            color: #f43f5e;
-            font-size: 12px;
-            font-weight: 700;
-            padding: 6px 14px;
+            color: #fb7185;
+            border: 1px solid rgba(244, 63, 94, 0.35);
+            padding: 4px 14px;
             border-radius: 20px;
-            letter-spacing: 0.5px;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
             text-transform: uppercase;
-            border: 1px solid rgba(244, 63, 94, 0.3);
-            margin-bottom: 12px;
-        }
-        h1 {
-            font-size: 22px;
-            font-weight: 700;
-            color: #ffffff;
-            margin: 0;
-            letter-spacing: -0.3px;
-        }
-        p {
-            font-size: 15px;
-            line-height: 1.65;
-            color: #9ca3af;
-            margin-bottom: 24px;
         }
         .reason-box {
-            background-color: rgba(244, 63, 94, 0.1);
+            background-color: rgba(244, 63, 94, 0.08);
             border: 1px solid rgba(244, 63, 94, 0.25);
             border-radius: 12px;
-            padding: 20px;
-            margin: 24px 0;
+            padding: 18px 20px;
+            margin-bottom: 24px;
         }
-        .reason-title {
-            font-size: 12px;
-            font-weight: 700;
-            color: #f43f5e;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 8px;
-        }
-        .reason-text {
-            font-size: 14px;
-            color: #f3f4f6;
-            line-height: 1.6;
-            margin: 0;
-            white-space: pre-wrap;
-        }
-        .btn-action {
-            display: block;
-            width: 100%;
-            text-align: center;
-            background-color: #10b981;
-            color: #ffffff !important;
-            font-weight: 700;
-            font-size: 15px;
-            padding: 14px 0;
-            border-radius: 10px;
-            text-decoration: none;
-            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
-            margin-top: 28px;
-            margin-bottom: 16px;
-        }
-        .footer {
-            text-align: center;
-            margin-top: 32px;
-            font-size: 12px;
-            color: #4b5563;
+        @media only screen and (max-width: 600px) {
+            .wrapper-table {
+                width: 100% !important;
+                padding: 12px !important;
+            }
+            .content-padding {
+                padding: 24px 16px !important;
+            }
+            .btn-cta {
+                display: block !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+                padding: 14px 16px !important;
+            }
+            .header-title {
+                font-size: 20px !important;
+                line-height: 28px !important;
+            }
         }
     </style>
 </head>
-<body>
-    <div class="container">
-        <div class="card">
-            <div class="header-title">
-                <span class="badge-revision">Perlu Revisi</span>
-                <h1>Catatan Review Artikel Riset</h1>
-            </div>
+<body style="margin: 0; padding: 0; background-color: #090b0a;">
+    <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #090b0a;">
+        <tr>
+            <td align="center" style="padding: 36px 12px;" class="wrapper-table">
+                <!-- Wrapper 600px -->
+                <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; width: 100%; table-layout: fixed;">
+                    
+                    <!-- Header Logo -->
+                    <tr>
+                        <td align="center" style="padding-bottom: 24px;">
+                            <a href="{{ config('app.url') }}" target="_blank" style="text-decoration: none; display: inline-block;">
+                                <img src="{{ isset($message) ? $message->embed(public_path('images/logo.png')) : url('images/logo.png') }}" alt="Research Avenir" width="160" style="height: 36px; max-width: 180px; object-fit: contain; display: block; margin: 0 auto; border: 0;" />
+                            </a>
+                        </td>
+                    </tr>
 
-            <p>Halo <strong>{{ $mitraName }}</strong>,</p>
+                    <!-- Main Container Card -->
+                    <tr>
+                        <td class="main-card content-padding" style="padding: 32px 28px; background-color: #121614; border: 1px solid #1e2922; border-radius: 16px;">
+                            
+                            <!-- Badge Status -->
+                            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td align="center" style="padding-bottom: 16px;">
+                                        <span class="badge-revision">PERLU REVISI</span>
+                                    </td>
+                                </tr>
+                            </table>
 
-            <p>Tim Internal Avenir telah melakukan peninjauan (*review*) pada pengajuan artikel Anda:</p>
+                            <!-- Greeting & Title -->
+                            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td align="center" style="padding-bottom: 12px;">
+                                        <h1 class="header-title" style="margin: 0; font-size: 24px; font-weight: 800; color: #ffffff; line-height: 32px;">
+                                            Catatan Review Artikel Riset
+                                        </h1>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td align="center" style="padding-bottom: 20px;">
+                                        <p style="margin: 0; font-size: 14px; line-height: 22px; color: #94a3b8;">
+                                            Halo <strong style="color: #f1f5f9;">{{ $mitraName }}</strong>, tim editorial Research Avenir telah meninjau pengajuan artikel Anda. Terdapat beberapa catatan yang perlu diperbaiki:
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
 
-            <div style="background-color: #0b0f19; border: 1px solid #1f2937; border-radius: 10px; padding: 16px; margin-bottom: 20px;">
-                <div style="font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: 600; margin-bottom: 4px;">Judul Artikel</div>
-                <div style="font-size: 16px; font-weight: 700; color: #ffffff;">{{ $articleTitle }}</div>
-            </div>
+                            <!-- Article Info -->
+                            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 16px; background-color: #18201b; border: 1px solid #27382e; border-radius: 12px; padding: 14px 18px;">
+                                <tr>
+                                    <td>
+                                        <div style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700; margin-bottom: 4px; letter-spacing: 0.5px;">Judul Artikel</div>
+                                        <div style="font-size: 15px; font-weight: 700; color: #ffffff;">{{ $articleTitle }}</div>
+                                    </td>
+                                </tr>
+                            </table>
 
-            <div class="reason-box">
-                <div class="reason-title">⚠️ Catatan Revisi dari Tim Internal:</div>
-                <div class="reason-text">{{ $rejectionReason }}</div>
-            </div>
+                            <!-- Reason Box -->
+                            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 24px;">
+                                <tr>
+                                    <td class="reason-box">
+                                        <div style="font-size: 12px; font-weight: 700; color: #fb7185; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
+                                            ⚠️ Catatan Revisi dari Editor:
+                                        </div>
+                                        <p style="margin: 0; font-size: 13px; line-height: 20px; color: #fecdd3; white-space: pre-wrap;">{{ $rejectionReason }}</p>
+                                    </td>
+                                </tr>
+                            </table>
 
-            <p>Silakan klik tombol di bawah ini untuk membuka halaman editor, melakukan perbaikan sesuai catatan di atas, dan mengajukan kembali artikel Anda:</p>
+                            <!-- CTA Button -->
+                            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td align="center" style="padding-top: 8px; padding-bottom: 12px;">
+                                        <a href="{{ $editUrl }}" target="_blank" class="btn-cta">
+                                            Perbaiki & Edit Artikel Sekarang →
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
 
-            <a href="{{ $editUrl }}" class="btn-action">Perbaiki & Edit Artikel Sekarang &rarr;</a>
+                        </td>
+                    </tr>
 
-            <div class="footer">
-                &copy; {{ date('Y') }} Avenir Research Equity. Email otomatis dari Sistem Avenir.
-            </div>
-        </div>
-    </div>
+                    <!-- Footer -->
+                    <tr>
+                        <td align="center" style="padding-top: 24px; font-size: 12px; color: #64748b; line-height: 18px;">
+                            <p style="margin: 0 0 6px 0;">&copy; {{ date('Y') }} Research Avenir. Platform Riset & Analisis Pasar Modal Indonesia.</p>
+                            <p style="margin: 0;">Email notifikasi sistem kemitraan Research Avenir.</p>
+                        </td>
+                    </tr>
+
+                </table>
+            </td>
+        </tr>
+    </table>
 </body>
 </html>

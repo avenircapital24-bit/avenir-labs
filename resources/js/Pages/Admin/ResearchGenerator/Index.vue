@@ -62,7 +62,7 @@ const getStatusColor = (status) => {
                                     </span>
                                 </td>
                                 <td class="p-4">
-                                    <p class="text-sm font-semibold text-slate-200">{{ project.title }}</p>
+                                    <p class="text-sm font-semibold text-slate-200">{{ $formatEditorialTitle(project.title) }}</p>
                                     <p class="text-xs text-slate-500 mt-0.5 truncate max-w-xs">{{ project.prompt || 'Tidak ada instruksi khusus' }}</p>
                                 </td>
                                 <td class="p-4">

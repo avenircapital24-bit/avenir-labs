@@ -5,7 +5,6 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 
 import { loadOwnershipData, dataLoaded } from '../../Composables/useOwnershipLogic';
 
-import Sidebar from './Components/Sidebar.vue';
 import HeaderPanel from './Components/HeaderPanel.vue';
 import SelectorPanel from './Components/SelectorPanel.vue';
 import KpiGrid from './Components/KpiGrid.vue';
@@ -70,7 +69,6 @@ onUnmounted(() => {
       <h2 style="color:white;">Loading data...</h2>
     </div>
     <div v-else class="app">
-      <Sidebar />
       <main class="main">
         <HeaderPanel />
 

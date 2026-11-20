@@ -123,9 +123,137 @@ class ProcessOwnershipCsvJob implements ShouldQueue
             return;
         }
 
-        // Save JSON file
+        // Carry over previously ingested Laporan IDX disclosures & controller audits from prior ownership_data_*.json
+        $existingCoreFiles = glob(storage_path('app/public/ownership_data/ownership_data_*.json')) ?: [];
+        usort($existingCoreFiles, function ($a, $b) {
+            preg_match('/ownership_data_(\d+)\.json/', $a, $ma);
+            preg_match('/ownership_data_(\d+)\.json/', $b, $mb);
+            return ((int) ($mb[1] ?? 0)) - ((int) ($ma[1] ?? 0));
+        });
+
+        if (!isset($result['changes']) || !is_array($result['changes'])) {
+            $result['changes'] = [];
+        }
+        if (!isset($result['audits']) || !is_array($result['audits'])) {
+            $result['audits'] = [];
+        }
+
+        $seenChangeKeys = [];
+        foreach ($result['changes'] as $c) {
+            $k = implode('|', [
+                $c['date'] ?? '',
+                $c['ticker'] ?? '',
+                $c['investor'] ?? '',
+                $c['direction'] ?? '',
+                (string) ($c['latestShares'] ?? ''),
+            ]);
+            $seenChangeKeys[$k] = true;
+        }
+
+        $carriedIdxChanges = [];
+        foreach (array_slice($existingCoreFiles, 0, 5) as $prevFile) {
+            $prevData = @json_decode(@file_get_contents($prevFile), true);
+            if (!is_array($prevData)) continue;
+
+            foreach ($prevData['changes'] ?? [] as $c) {
+                if (($c['source'] ?? '') !== 'Laporan IDX' && empty($c['pdfUrl'])) continue;
+                $k = implode('|', [
+                    $c['date'] ?? '',
+                    $c['ticker'] ?? '',
+                    $c['investor'] ?? '',
+                    $c['direction'] ?? '',
+                    (string) ($c['latestShares'] ?? ''),
+                ]);
+                if (!isset($seenChangeKeys[$k])) {
+                    $seenChangeKeys[$k] = true;
+                    $carriedIdxChanges[] = $c;
+                }
+            }
+
+            foreach ($prevData['audits'] ?? [] as $ek => $aud) {
+                if (!empty($aud['pdfLink']) && empty($result['audits'][$ek]['pdfLink'])) {
+                    if (!isset($result['audits'][$ek])) {
+                        $result['audits'][$ek] = $aud;
+                    } else {
+                        $result['audits'][$ek]['pdfLink'] = $aud['pdfLink'];
+                        if (empty($result['audits'][$ek]['ubo']) && !empty($aud['ubo'])) {
+                            $result['audits'][$ek]['ubo'] = $aud['ubo'];
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!empty($carriedIdxChanges)) {
+            $result['changes'] = array_merge($carriedIdxChanges, $result['changes']);
+        }
+
+        // Also inject carried-over Laporan IDX into the latest snapshot of insiderData
+        if (!empty($carriedIdxChanges) && isset($result['insiderData']['snapshots']) && is_array($result['insiderData']['snapshots']) && count($result['insiderData']['snapshots']) > 0) {
+            $lastIdx = count($result['insiderData']['snapshots']) - 1;
+            $latestSnap = &$result['insiderData']['snapshots'][$lastIdx];
+            if (!isset($latestSnap['issuers']) || !is_array($latestSnap['issuers'])) {
+                $latestSnap['issuers'] = [];
+            }
+            foreach ($carriedIdxChanges as $c) {
+                $tkr = strtoupper(trim((string) ($c['ticker'] ?? '')));
+                if (!$tkr) continue;
+                if (!isset($latestSnap['issuers'][$tkr])) {
+                    $latestSnap['issuers'][$tkr] = [];
+                }
+                $reporter = $c['investor'] ?? 'Pengendali / Direksi';
+                $sharesAfter = $c['latestShares'] ?? null;
+                $pdfUrl = $c['pdfUrl'] ?? null;
+                $exists = false;
+                foreach ($latestSnap['issuers'][$tkr] as $exH) {
+                    if (($exH['investor'] ?? '') === $reporter && (string) ($exH['sharesNow'] ?? '') === (string) $sharesAfter && ($exH['pdfUrl'] ?? '') === $pdfUrl) {
+                        $exists = true;
+                        break;
+                    }
+                }
+                if (!$exists) {
+                    $act = strtoupper((string) ($c['direction'] ?? 'BUY'));
+                    $delta = (float) ($c['deltaShares'] ?? $c['magnitude'] ?? 0);
+                    $latestSnap['issuers'][$tkr][] = [
+                        'investor' => $reporter,
+                        'sharesNow' => $sharesAfter,
+                        'sharesPrev' => $c['prevShares'] ?? null,
+                        'change' => ($act === 'SELL' ? -1 : 1) * abs($delta),
+                        'pctNow' => $c['latestPct'] ?? null,
+                        'pctPrev' => $c['prevPct'] ?? null,
+                        'source' => 'Laporan IDX',
+                        'lf' => $c['localForeign'] ?? 'L',
+                        'type' => $c['position'] ?? 'Pengendali / Direksi',
+                        'purpose' => $c['purpose'] ?? null,
+                        'avgPrice' => $c['avgPrice'] ?? null,
+                        'totalValue' => $c['totalValue'] ?? null,
+                        'pdfUrl' => $pdfUrl,
+                    ];
+                }
+            }
+            unset($latestSnap);
+        }
+
+        // Split JSON into Core and History
+        $historyData = [
+            'insiderData' => $result['insiderData'] ?? null,
+            'monthlyData' => $result['monthlyData'] ?? null,
+        ];
+        
+        unset($result['insiderData']);
+        unset($result['monthlyData']);
+
+        $coreJson = json_encode($result);
+        $historyJson = json_encode($historyData);
+
+        // Save JSON files
         $jsonFileName = 'ownership_data_' . $snapshot->id . '.json';
-        Storage::disk('public')->put('ownership_data/' . $jsonFileName, $output);
+        $historyFileName = 'ownership_history_' . $snapshot->id . '.json';
+        
+        Storage::disk('public')->put('ownership_data/' . $jsonFileName, $coreJson);
+        Storage::disk('public')->put('ownership_data/' . $historyFileName, $historyJson);
+        @chmod(Storage::disk('public')->path('ownership_data/' . $jsonFileName), 0664);
+        @chmod(Storage::disk('public')->path('ownership_data/' . $historyFileName), 0664);
         
         // Update snapshot to point to this JSON
         DB::table('ownership_snapshots')
@@ -136,6 +264,11 @@ class ProcessOwnershipCsvJob implements ShouldQueue
             ]);
 
         Log::info("Successfully built JSON for snapshot {$this->snapshotId}");
+        try {
+            \Artisan::call('ownership:enrich-values');
+        } catch (\Throwable $e) {
+            Log::warning("ownership:enrich-values skipped: " . $e->getMessage());
+        }
         @unlink($brokersFile);
         @unlink($masterStocksFile);
     }

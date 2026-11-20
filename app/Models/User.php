@@ -114,12 +114,17 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Determine if user has active premium status.
+     * Active verified mitra (kontributor) automatically receive active premium.
      *
-     * @return array<string, string>
+     * @return bool
      */
     public function hasActivePremium()
     {
+        if ($this->hasRole('mitra') && $this->partner && $this->partner->is_verified) {
+            return true;
+        }
+
         $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
             ->where('user_id', $this->id)
             ->first();
@@ -141,6 +146,81 @@ class User extends Authenticatable implements MustVerifyEmail
         }
 
         return true;
+    }
+
+    /**
+     * Determine whether the active subscription grants a named product feature.
+     */
+    public function hasAccessTo(string $feature): bool
+    {
+        if ($this->hasAnyRole(['admin', 'tim_internal'])) {
+            return true;
+        }
+
+        $isVerifiedMitra = $this->hasRole('mitra') && $this->partner && $this->partner->is_verified;
+
+        if (! $this->hasActivePremium()) {
+            return false;
+        }
+
+        $packageId = $this->activeSubscriptionPackageId();
+
+        // Legacy packages are intentionally left unchanged in the database,
+        // but they must not regain access through the new package rules.
+        if (in_array($packageId, ['1bulan', '3bulan'], true)) {
+            return $isVerifiedMitra && in_array($feature, ['research_desk', 'articles', 'market_news'], true);
+        }
+
+        // Retain access only for legacy accounts whose package cannot be
+        // recovered from either the profile or verified payment history.
+        if (blank($packageId) || $packageId === 'trial' || str_starts_with($packageId, 'bundle_') || $packageId === 'permanent') {
+            return true;
+        }
+
+        $features = match (true) {
+            str_starts_with($packageId, 'pro_') => [
+                'research_desk', 'articles', 'market_news',
+            ],
+            str_starts_with($packageId, 'plat_') => [
+                'desk_brief', 'ownership', 'terminal', 'watchlist',
+            ],
+            default => [],
+        };
+
+        if ($isVerifiedMitra) {
+            $features = array_unique(array_merge($features, ['research_desk', 'articles', 'market_news']));
+        }
+
+        return in_array($feature, $features, true);
+    }
+
+    /**
+     * Resolve the selected package for both new subscriptions and records
+     * created before package IDs were persisted on user_profiles.
+     */
+    public function activeSubscriptionPackageId(): ?string
+    {
+        $packageId = \Illuminate\Support\Facades\DB::table('user_profiles')
+            ->where('user_id', $this->id)
+            ->value('subscription_package_id');
+
+        if (filled($packageId)) {
+            return $packageId;
+        }
+
+        $subPackage = $this->subscriptions()
+            ->latest('verified_at')
+            ->value('paket');
+
+        if (filled($subPackage)) {
+            return $subPackage;
+        }
+
+        if ($this->hasRole('mitra') && $this->partner && $this->partner->is_verified) {
+            return 'pro_mitra';
+        }
+
+        return null;
     }
 
     public function subscriptions()

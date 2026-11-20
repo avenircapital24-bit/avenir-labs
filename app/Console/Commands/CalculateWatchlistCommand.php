@@ -31,6 +31,12 @@ class CalculateWatchlistCommand extends Command
         $this->info('Membangun dataset _UNI dari database stock_prices...');
         $this->buildDynamicUniJson();
 
+        $this->info('Membangun dataset AI Screener & Avenir Picks (130 hari + snapshot + benchmark)...');
+        $aiPicksService = app(\App\Services\WatchlistAiPicksService::class);
+        $fullUni = $aiPicksService->buildUniJson(130, 'watchlist_uni_full.json');
+        $aiPicksService->buildAiSnapshotJson($fullUni);
+        $aiPicksService->buildBenchmarksJson();
+
         $this->info('Menjalankan Watchlist Screener Engine...');
 
         $scriptPath = base_path('python_scripts/watchlist_engine.py');

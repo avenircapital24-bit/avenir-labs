@@ -11,6 +11,17 @@ use Illuminate\Support\Facades\Auth;
 
 class VerifyEmailController extends Controller
 {
+    private function verifiedRedirect(): RedirectResponse
+    {
+        if (Auth::user()?->hasAnyRole(['admin', 'tim_internal'])) {
+            return redirect()->route('admin.dashboard');
+        }
+
+        // Preserve an existing intended URL (for example, a premium page the
+        // reader tried to open), otherwise continue to the next conversion step.
+        return redirect()->intended(route('langganan', absolute: false).'?verified=1');
+    }
+
     /**
      * Mark the user's email address as verified.
      */
@@ -30,18 +41,25 @@ class VerifyEmailController extends Controller
             if (! Auth::check()) {
                 Auth::login($user);
             }
-            return redirect()->intended(route('dashboard', absolute: false).'?verified=1');
+            return $this->verifiedRedirect();
         }
 
         if ($user->markEmailAsVerified()) {
             event(new Verified($user));
+
+            try {
+                \Illuminate\Support\Facades\Mail::to($user->email)->send(
+                    new \App\Mail\EmailVerifiedSuccessNotification($user->name, $user->email)
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error("Gagal mengirim email verifikasi sukses ke {$user->email}: " . $e->getMessage());
+            }
         }
 
         if (! Auth::check()) {
             Auth::login($user);
         }
 
-        return redirect()->intended(route('dashboard', absolute: false).'?verified=1');
+        return $this->verifiedRedirect();
     }
 }
-

@@ -454,7 +454,7 @@ function sectorBg(change) {
     <div class="macros">
       <div class="macro" v-for="m in brief.macroCards" :key="m.title">
         <div class="l">
-          <div class="k"><span class="ic"></span>{{ m.title }} &middot; {{ m.status }}</div>
+          <div class="k"><span class="ic"></span>{{ $formatEditorialTitle(m.title) }} &middot; {{ m.status }}</div>
           <div class="s">{{ m.desc }}</div>
         </div>
         <div class="v">{{ m.value }}</div>
@@ -727,8 +727,8 @@ function sectorBg(change) {
   --green:#46C46E; --green2:#2E9E55; --greend:#1C6B3C; --greensoft:rgba(70,196,110,.12);
   --red:#E2705C; --redsoft:rgba(226,112,92,.12); --reddim:#9A4438;
   --amber:#D99B3E; --gold:#C9A227; --blue:#5FA0D8;
-  --sans:'Liberation Sans',Arial,'DejaVu Sans',sans-serif;
-  --mono:'Liberation Mono','DejaVu Sans Mono',monospace;
+  --sans:'Liberation Sans',system-ui,'DejaVu Sans',sans-serif;
+  --mono:'Liberation Mono','DejaVu Sans Mono',system-ui;
 }
 *{margin:0;padding:0;box-sizing:border-box}
 .deskbrief-page{background:var(--bg);font-family:var(--sans);color:var(--ink);-webkit-font-smoothing:antialiased;width:100%;min-height:100vh;overflow-x:hidden;}

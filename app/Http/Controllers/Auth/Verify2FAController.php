@@ -62,7 +62,22 @@ class Verify2FAController extends Controller
 
         if ($valid) {
             $request->session()->forget('2fa:user:id');
+            if (!$user->hasVerifiedEmail()) {
+                try {
+                    $user->sendEmailVerificationNotification();
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::error("Gagal mengirim email verifikasi ke {$user->email} via 2FA setup: " . $e->getMessage());
+                }
+            }
             Auth::login($user);
+            $request->session()->regenerate();
+            if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+                return redirect()->route('admin.dashboard');
+            }
+            if (! $user->hasVerifiedEmail()) {
+                return redirect()->route('verification.notice', ['status' => 'verification-link-sent'])
+                    ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
+            }
             return redirect()->intended('/');
         }
 
@@ -138,7 +153,14 @@ class Verify2FAController extends Controller
             $request->session()->forget(['2fa:login:id', '2fa:login:remember']);
             Auth::login($user, $remember);
             $request->session()->regenerate();
-            return redirect()->intended(route('dashboard', absolute: false));
+            if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+                return redirect()->route('admin.dashboard');
+            }
+            if (! $user->hasVerifiedEmail()) {
+                return redirect()->route('verification.notice')
+                    ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
+            }
+            return redirect()->intended('/');
         }
 
         return Inertia::render('Auth/Challenge2FA');
@@ -178,7 +200,14 @@ class Verify2FAController extends Controller
             $request->session()->forget(['2fa:login:id', '2fa:login:remember']);
             Auth::login($user, $remember);
             $request->session()->regenerate();
-            return redirect()->intended(route('dashboard', absolute: false));
+            if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+                return redirect()->route('admin.dashboard');
+            }
+            if (! $user->hasVerifiedEmail()) {
+                return redirect()->route('verification.notice')
+                    ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
+            }
+            return redirect()->intended('/');
         }
 
         return back()->withErrors(['code' => 'Kode Autentikator atau Recovery Code tidak valid.']);

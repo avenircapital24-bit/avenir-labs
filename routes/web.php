@@ -16,9 +16,18 @@ use App\Http\Controllers\SitemapController;
 
 // SEO & Legal Routes
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+Route::get('/sitemap-{type}.xml', [SitemapController::class, 'section'])->where('type', '[a-zA-Z0-9_-]+')->name('sitemap.section');
+Route::get('/feed/news', [SitemapController::class, 'newsFeed'])->name('feed.news');
+Route::get('/news/feed', [SitemapController::class, 'newsFeed'])->name('news.feed');
+Route::get('/feed', [SitemapController::class, 'newsFeed'])->name('feed');
+Route::get('/rss', [SitemapController::class, 'newsFeed'])->name('rss');
 Route::get('/og-thumb', [\App\Http\Controllers\OgImageController::class, 'show'])->name('og.thumb');
 Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('privacy-policy');
 Route::get('/syarat-penggunaan', [HomeController::class, 'syaratPenggunaan'])->name('syarat-penggunaan');
+Route::get('/disclaimer', [HomeController::class, 'disclaimer'])->name('disclaimer');
+Route::get('/kode-etik-analis', [HomeController::class, 'kodeEtikAnalis'])->name('kode-etik-analis');
+Route::get('/kontak', [HomeController::class, 'kontak'])->name('kontak');
+Route::get('/contact', fn() => redirect()->route('kontak', [], 301))->name('contact.alias');
 Route::get('/webmail', function () {
     return redirect('https://researchavenir.com/webmail/');
 })->name('webmail');
@@ -26,8 +35,16 @@ Route::any('/mail/{any?}', function () {
     return redirect('https://researchavenir.com/webmail/');
 })->where('any', '.*');
 
-Route::get('/', [HomeController::class, 'indexV2'])->name('home.v2');
-// Route::get('/v2', [HomeController::class, 'indexV2'])->name('home.v2');
+// Claude & MCP OAuth Metadata & Handshake Endpoints
+Route::get('/.well-known/oauth-protected-resource', [\App\Http\Controllers\Api\McpOAuthController::class, 'protectedResource']);
+Route::get('/.well-known/oauth-authorization-server', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizationServer']);
+Route::get('/.well-known/openid-configuration', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizationServer']);
+
+Route::match(['POST', 'OPTIONS'], '/oauth/register', [\App\Http\Controllers\Api\McpOAuthController::class, 'register']);
+Route::match(['GET', 'OPTIONS'], '/oauth/authorize', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizeClaude']);
+Route::match(['POST', 'OPTIONS'], '/oauth/token', [\App\Http\Controllers\Api\McpOAuthController::class, 'token']);
+
+Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/katalog', [HomeController::class, 'katalog'])->name('katalog');
 Route::get('/katalog/{slug}', [HomeController::class, 'katalogDetail'])->name('katalog.detail');
 Route::get('/artikel', [HomeController::class, 'artikel'])->name('artikel');
@@ -35,7 +52,61 @@ Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('a
 Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
-Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('avenir-terminal');
+Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
+Route::get('/api/emiten/{symbol}/dynamic-financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenDynamicFinancials'])->name('api.emiten.dynamic-financials');
+// Legacy /market URL 301 Redirect to Avenir Terminal
+Route::get('/market', function (\Illuminate\Http\Request $request) {
+    $sym = $request->query('search', $request->query('symbol', $request->query('s', $request->query('ticker', $request->query('code', $request->query('q', ''))))));
+    $sym = strtoupper(trim((string)$sym));
+    if (!empty($sym)) {
+        return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($sym), 301);
+    }
+    return redirect()->to('/desk-brief/terminal', 301);
+})->name('market.redirect');
+
+Route::get('/market/{symbol}', function (\Illuminate\Http\Request $request, $symbol) {
+    $sym = $symbol ?: $request->query('search', $request->query('symbol', $request->query('s', $request->query('ticker', $request->query('code', $request->query('q', ''))))));
+    $sym = strtoupper(trim((string)$sym));
+    if (!empty($sym)) {
+        return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($sym), 301);
+    }
+    return redirect()->to('/desk-brief/terminal', 301);
+})->name('market.symbol.redirect');
+
+Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])
+    ->middleware(['auth', 'verified', 'premium:terminal'])
+    ->name('avenir-terminal');
+
+// Legacy Vercel .html 301 Redirects (User & Search Engine Protection)
+Route::get('/katalog.html', fn() => redirect('/katalog', 301))->name('legacy.katalog');
+Route::get('/katalog-3.html', fn() => redirect('/katalog', 301))->name('legacy.katalog3');
+Route::get('/artikel.html', fn() => redirect('/artikel', 301))->name('legacy.artikel');
+Route::get('/news.html', fn() => redirect('/news', 301))->name('legacy.news');
+Route::get('/index.html', fn() => redirect('/', 301))->name('legacy.index');
+Route::get('/home.html', fn() => redirect('/', 301))->name('legacy.home');
+Route::get('/tentang.html', fn() => redirect('/tentang', 301))->name('legacy.tentang');
+Route::get('/mitra.html', fn() => redirect('/mitra', 301))->name('legacy.mitra');
+Route::get('/langganan.html', fn() => redirect('/langganan', 301))->name('legacy.langganan');
+
+Route::get('/{slug}.html', function ($slug) {
+    $s = strtolower(trim($slug));
+    if (in_array($s, ['katalog', 'katalog-3'])) return redirect('/katalog', 301);
+    if ($s === 'artikel') return redirect('/artikel', 301);
+    if ($s === 'news') return redirect('/news', 301);
+    if (in_array($s, ['index', 'home'])) return redirect('/', 301);
+    if ($s === 'tentang') return redirect('/tentang', 301);
+    if ($s === 'mitra') return redirect('/mitra', 301);
+    if ($s === 'langganan') return redirect('/langganan', 301);
+
+    if (str_starts_with($s, 'news-')) {
+        return redirect('/news/' . substr($slug, 5), 301);
+    }
+    if (str_starts_with($s, 'artikel-')) {
+        return redirect('/artikel/' . substr($slug, 8), 301);
+    }
+
+    return redirect('/katalog/' . $slug, 301);
+})->where('slug', '[a-zA-Z0-9_\-]+')->name('legacy.html.wildcard');
 
 // Protected Routes (Memerlukan Login)
 Route::middleware(['auth'])->group(function () {
@@ -43,14 +114,24 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/katalog/{id}/download', [HomeController::class, 'downloadKatalogPdf'])->name('katalog.download');
     Route::post('/katalog/{id}/comments', [\App\Http\Controllers\CommentController::class, 'store'])->name('comments.store');
     Route::post('/katalog/{id}/bookmark', [\App\Http\Controllers\BookmarkController::class, 'toggle'])->name('katalog.bookmark');
+    Route::post('/artikel/{id}/bookmark', [\App\Http\Controllers\BookmarkController::class, 'toggleArticle'])->name('artikel.bookmark');
+    Route::post('/news/{id}/bookmark', [\App\Http\Controllers\BookmarkController::class, 'toggleNews'])->name('news.bookmark');
+    Route::get('/bookmarks', [\App\Http\Controllers\BookmarkController::class, 'index'])->name('bookmarks.index');
+    Route::get('/tersimpan', fn() => redirect()->route('bookmarks.index'))->name('bookmarks.alias');
 
-    // Market Intelligence (Desk Brief)
-    Route::get('/desk-brief', [\App\Http\Controllers\DeskBriefController::class, 'index'])->name('desk-brief.index');
-    Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
-    Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');
-    Route::get('/desk-brief/terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('desk-brief.terminal');
-    Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
-    Route::get('/api/emiten/{symbol}/profile-ownership', [\App\Http\Controllers\DeskBriefController::class, 'emitenProfileOwnership'])->name('api.emiten.profile-ownership');
+    // Market Intelligence is available only to verified, active subscribers.
+    // hasActivePremium() also includes an active seven-day trial.
+    Route::middleware(['verified', 'premium:desk_brief'])->group(function () {
+        Route::get('/desk-brief', [\App\Http\Controllers\DeskBriefController::class, 'index'])->name('desk-brief.index');
+        Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
+    });
+    Route::middleware(['verified', 'premium:ownership'])->group(function () {
+        Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');
+        Route::get('/api/emiten/{symbol}/profile-ownership', [\App\Http\Controllers\DeskBriefController::class, 'emitenProfileOwnership'])->name('api.emiten.profile-ownership');
+    });
+    Route::middleware(['verified', 'premium:terminal'])->group(function () {
+        Route::get('/desk-brief/terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('desk-brief.terminal');
+    });
 
     // Personal User Watchlist (Saham Favorit Pilihan User)
     Route::get('/watchlist', [\App\Http\Controllers\WatchlistController::class, 'myWatchlist'])->name('watchlist.index');
@@ -63,18 +144,59 @@ Route::middleware(['auth'])->group(function () {
     // Interactions
     Route::post('/interaction/{type}/{id}/like', [\App\Http\Controllers\InteractionController::class, 'toggleLike'])->name('interaction.like');
     Route::post('/interaction/{type}/{id}/comment', [\App\Http\Controllers\InteractionController::class, 'addComment'])->name('interaction.comment');
-    Route::post('/interaction/{type}/{id}/share', [\App\Http\Controllers\InteractionController::class, 'incrementShare'])->name('interaction.share');
 });
 
-Route::get('/desk-brief-mockup', [\App\Http\Controllers\DeskBriefController::class, 'mockup'])->name('desk-brief.mockup');
-Route::get('/desk-brief/ownership-intelligence-mockup', [\App\Http\Controllers\DeskBriefController::class, 'ownershipMockup'])->name('desk-brief.ownership-mockup');
+Route::get('/desk-brief-mockup', [\App\Http\Controllers\DeskBriefController::class, 'mockup'])
+    ->middleware(['auth', 'verified', 'premium:desk_brief'])
+    ->name('desk-brief.mockup');
+Route::get('/desk-brief/ownership-intelligence-mockup', [\App\Http\Controllers\DeskBriefController::class, 'ownershipMockup'])
+    ->middleware(['auth', 'verified', 'premium:ownership'])
+    ->name('desk-brief.ownership-mockup');
 
 // Menu ke-4 Market Intelligence: Watchlist Screener Harian BEI (29 Strategi)
-Route::get('/desk-brief/watchlist', [\App\Http\Controllers\WatchlistController::class, 'index'])->name('desk-brief.watchlist');
-Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistController::class, 'showStock'])->name('watchlist.api.stock');
+Route::get('/desk-brief/watchlist', [\App\Http\Controllers\WatchlistController::class, 'index'])
+    ->middleware(['auth', 'verified', 'premium:watchlist'])
+    ->name('desk-brief.watchlist');
+Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistController::class, 'showStock'])
+    ->middleware(['auth', 'verified', 'premium:watchlist'])
+    ->name('watchlist.api.stock');
+Route::get('/api/watchlist/ai-picks-data', [\App\Http\Controllers\WatchlistController::class, 'aiPicksData'])
+    ->middleware(['auth', 'verified', 'premium:watchlist'])
+    ->name('watchlist.api.ai-picks-data');
+Route::post('/api/watchlist/ai-assist', [\App\Http\Controllers\WatchlistController::class, 'aiAssist'])
+    ->middleware(['auth', 'verified', 'premium:watchlist'])
+    ->name('watchlist.api.ai-assist');
 
-// Public API: Ownership Intelligence data (membaca JSON file langsung, tanpa auth admin)
-Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
+Route::middleware(['auth', 'verified', 'premium:ownership'])->group(function () {
+    Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
+    Route::get('/desk-brief/ownership-intelligence/history', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipHistoryData'])->name('desk-brief.ownership.history-data');
+});
+
+Route::get('/js/avenir-terminal-data.js', function () {
+    $path = public_path('js/avenir-terminal-data.js');
+    if (!file_exists($path)) {
+        return response("window.__TERMINAL_DB = window.__TERMINAL_DB || {};", 200, ['Content-Type' => 'text/javascript']);
+    }
+    return response()->file($path, [
+        'Content-Type' => 'text/javascript',
+        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+        'Pragma' => 'no-cache',
+        'Expires' => '0',
+    ]);
+})->middleware(['auth', 'verified', 'premium:terminal']);
+
+Route::get('/js/avenir-terminal-engine.js', function () {
+    $path = public_path('js/avenir-terminal-engine.js');
+    if (!file_exists($path)) {
+        return response("// Engine not found", 404, ['Content-Type' => 'text/javascript']);
+    }
+    return response()->file($path, [
+        'Content-Type' => 'text/javascript',
+        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+        'Pragma' => 'no-cache',
+        'Expires' => '0',
+    ]);
+})->middleware(['auth', 'verified', 'premium:terminal']);
 
 Route::get('/js/avenir-terminal-data-extended.js', function () {
     $path = public_path('js/avenir-terminal-data-extended.js');
@@ -86,11 +208,18 @@ Route::get('/js/avenir-terminal-data-extended.js', function () {
     }
     return response()->file($path, [
         'Content-Type' => 'text/javascript',
-        'Cache-Control' => 'public, max-age=3600',
+        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+        'Pragma' => 'no-cache',
+        'Expires' => '0',
     ]);
-});
+})->middleware(['auth', 'verified', 'premium:terminal']);
 
-Route::get('/api/terminal/realtime-chart/{symbol}', [\App\Http\Controllers\DeskBriefController::class, 'realtimeChart'])->name('terminal.realtime-chart');
+Route::get('/api/terminal/realtime-chart/{symbol}', [\App\Http\Controllers\DeskBriefController::class, 'realtimeChart'])
+    ->middleware(['auth', 'verified', 'premium:terminal'])
+    ->name('terminal.realtime-chart');
+
+Route::get('/api/terminal/flow-sme/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalFlowController::class, 'show'])
+    ->name('terminal.flow-sme');
 
 // Market Tickers API for News Marquee
 Route::get('/api/market-tickers', [\App\Http\Controllers\EmitenHubController::class, 'tickers'])->name('emiten.tickers');
@@ -122,13 +251,23 @@ Route::get('/api/proxy-image', function (\Illuminate\Http\Request $request) {
 
 // Deprecated Market Hub Routes
 Route::get('/emiten', [\App\Http\Controllers\EmitenHubController::class, 'index'])->name('emiten.index');
-Route::get('/emiten/{symbol}', [\App\Http\Controllers\EmitenHubController::class, 'show'])->name('emiten.show');
+Route::get('/emiten/{symbol}', function (\Illuminate\Http\Request $request, $symbol) {
+    $sym = strtoupper(trim((string)$symbol));
+    return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($sym), 301);
+})->name('emiten.show');
 Route::get('/ki-brief', [\App\Http\Controllers\KIBriefController::class, 'index'])->name('ki-brief.index');
 Route::get('/disclosure-radar', [\App\Http\Controllers\DisclosureController::class, 'index'])->name('disclosure.index');
 
 Route::get('/p/{slug}', [\App\Http\Controllers\PageController::class, 'show'])->name('page.show');
 Route::get('/tentang', [HomeController::class, 'tentang'])->name('tentang');
 Route::get('/mitra', [HomeController::class, 'mitra'])->name('mitra');
+Route::get('/mitra/profil/{contributor}', [HomeController::class, 'mitraProfile'])->name('mitra.profile.public');
+Route::get('/mitra/contributor', function () {
+    if (auth()->check() && auth()->user()->hasRole('mitra')) {
+        return redirect()->route('mitra.dashboard');
+    }
+    return redirect()->route('mitra');
+})->name('mitra.contributor');
 Route::get('/langganan', [HomeController::class, 'langganan'])->name('langganan');
 
 
@@ -148,8 +287,8 @@ Route::get('/dashboard', function () {
     } elseif ($user->hasRole('mitra')) {
         return redirect()->route('mitra.dashboard');
     }
-    // Fallback for standard users without specific dashboard
-    return Inertia::render('User/Dashboard', ['user' => $user]);
+    // Redirect standard verified user to home (/)
+    return redirect('/');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
@@ -191,6 +330,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Katalog Riset
         Route::delete('katalog-riset/bulk-delete', [\App\Http\Controllers\Admin\ResearchController::class, 'bulkDestroy'])->name('katalog-riset.bulk-destroy');
+        Route::post('katalog-riset/{katalog_riset}/approve', [\App\Http\Controllers\Admin\ResearchController::class, 'approve'])->name('katalog-riset.approve');
+        Route::post('katalog-riset/{katalog_riset}/reject', [\App\Http\Controllers\Admin\ResearchController::class, 'reject'])->name('katalog-riset.reject');
         Route::resource('katalog-riset', \App\Http\Controllers\Admin\ResearchController::class);
 
         // News (Berita Pasar)
@@ -264,28 +405,68 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/eod-uploads', [\App\Http\Controllers\Admin\EodUploadController::class, 'index'])->name('eod-uploads.index');
         Route::post('/eod-uploads', [\App\Http\Controllers\Admin\EodUploadController::class, 'store'])->name('eod-uploads.store');
         Route::put('/eod-uploads/{id}', [\App\Http\Controllers\Admin\EodUploadController::class, 'update'])->name('eod-uploads.update');
+        Route::post('/eod-uploads/upload-ksei', [\App\Http\Controllers\Admin\EodUploadController::class, 'uploadKseiFile'])->name('eod-uploads.upload-ksei');
+        Route::post('/eod-uploads/upload-broker-summary', [\App\Http\Controllers\Admin\EodUploadController::class, 'uploadBrokerSummary'])->name('eod-uploads.upload-broker-summary');
         Route::delete('/eod-uploads/{id}', [\App\Http\Controllers\Admin\EodUploadController::class, 'destroy'])->name('eod-uploads.destroy');
         Route::post('/eod-uploads/{id}/reprocess', [\App\Http\Controllers\Admin\EodUploadController::class, 'reprocess'])->name('eod-uploads.reprocess');
         Route::post('/eod-uploads/recalculate-watchlist', [\App\Http\Controllers\Admin\EodUploadController::class, 'recalculateWatchlist'])->name('eod-uploads.recalculate-watchlist');
+        Route::post('/eod-uploads/rebuild-terminal', [\App\Http\Controllers\Admin\EodUploadController::class, 'rebuildTerminalDataset'])->name('eod-uploads.rebuild-terminal');
         Route::post('/eod-uploads/sectors-sync', [\App\Http\Controllers\Admin\EodUploadController::class, 'syncSectorsEmiten'])->name('eod-uploads.sectors-sync');
         Route::get('/eod-uploads/sectors/{code}/detail', [\App\Http\Controllers\Admin\EodUploadController::class, 'sectorsEmitenDetail'])->name('eod-uploads.sectors-detail');
+        Route::get('/eod-uploads/broker-detail/{code}/{date}', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerSummaryDetail'])->name('eod-uploads.broker-detail');
+        Route::get('/eod-uploads/broker-emiten-detail/{code}', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerEmitenDetail'])->name('eod-uploads.broker-emiten-detail');
+        Route::delete('/eod-uploads/broker-delete', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerSummaryDelete'])->name('eod-uploads.broker-delete');
+        Route::post('/eod-uploads/sync-broker-api', [\App\Http\Controllers\Admin\EodUploadController::class, 'syncBrokerFromApi'])->name('eod-uploads.sync-broker-api');
+        Route::post('/eod-uploads/estimate-broker-tokens', [\App\Http\Controllers\Admin\EodUploadController::class, 'estimateBrokerTokens'])->name('eod-uploads.estimate-broker-tokens');
 
         // Financial Ratios Uploads & Sectors API Sync
         Route::get('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'index'])->name('financial-ratios.index');
+        Route::get('/financial-ratios/export-missing', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'exportMissing'])->name('financial-ratios.export-missing');
         Route::post('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'store'])->name('financial-ratios.store');
-        Route::delete('/financial-ratios/{id}', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'destroy'])->name('financial-ratios.destroy');
+        Route::post('/financial-ratios/{id}/retry', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'retry'])->name('financial-ratios.retry');
+        Route::post('/financial-ratios/retry-all-failed', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'retryAllFailed'])->name('financial-ratios.retry-all-failed');
         Route::post('/financial-ratios/sectors-sync', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'syncSectorsEmiten'])->name('financial-ratios.sectors-sync');
         Route::get('/financial-ratios/sectors/{code}/detail', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'sectorsEmitenDetail'])->name('financial-ratios.sectors-detail');
+
+        // MCP Connector & Sektor Engine
+        Route::get('/mcp-connector', [\App\Http\Controllers\Admin\McpConnectorController::class, 'index'])->name('mcp-connector.index');
+        Route::post('/mcp-connector/calculate', [\App\Http\Controllers\Admin\McpConnectorController::class, 'calculateSector'])->name('mcp-connector.calculate');
+        Route::post('/mcp-connector/pe-distribution', [\App\Http\Controllers\Admin\McpConnectorController::class, 'peDistribution'])->name('mcp-connector.pe-distribution');
+
+
+        // IDX Financial Reports Monitoring & Notification
+        Route::get('/idx-financial-reports', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'index'])->name('idx-financial-reports.index');
+        Route::post('/idx-financial-reports/fetch', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'fetch'])->name('idx-financial-reports.fetch');
+        Route::patch('/idx-financial-reports/{id}/mark-read', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'markAsRead'])->name('idx-financial-reports.mark-read');
+        Route::post('/idx-financial-reports/mark-selected-read', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'markSelectedAsRead'])->name('idx-financial-reports.mark-selected-read');
+        Route::post('/idx-financial-reports/mark-all-read', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'markAllAsRead'])->name('idx-financial-reports.mark-all-read');
+        Route::get('/idx-financial-reports/recent-unread', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'recentUnread'])->name('idx-financial-reports.recent-unread');
+        Route::post('/idx-financial-reports/test-telegram', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'testTelegram'])->name('idx-financial-reports.test-telegram');
 
         // Internal APIs
         Route::get('/api/stocks/{code}/historical', [\App\Http\Controllers\Api\StockHistoricalController::class, 'show'])->name('api.stocks.historical');
 
+        // Email Marketing & Broadcasts (Brevo Integration)
+        Route::get('/email-blasts/api/brevo-ping', [\App\Http\Controllers\Admin\EmailBlastController::class, 'brevoPing'])->name('email-blasts.brevo-ping');
+        Route::post('/email-blasts/upload-image', [\App\Http\Controllers\Admin\EmailBlastController::class, 'uploadImage'])->name('email-blasts.upload-image');
+        Route::post('/email-blasts/upload-attachment', [\App\Http\Controllers\Admin\EmailBlastController::class, 'uploadAttachment'])->name('email-blasts.upload-attachment');
+        Route::post('/email-blasts/send-quick-test', [\App\Http\Controllers\Admin\EmailBlastController::class, 'sendQuickTest'])->name('email-blasts.send-quick-test');
+        Route::post('/email-blasts/{email_blast}/send-test', [\App\Http\Controllers\Admin\EmailBlastController::class, 'sendTest'])->name('email-blasts.send-test');
+        Route::post('/email-blasts/{email_blast}/dispatch', [\App\Http\Controllers\Admin\EmailBlastController::class, 'dispatchBlast'])->name('email-blasts.dispatch');
+        Route::post('/email-blasts/{email_blast}/cancel', [\App\Http\Controllers\Admin\EmailBlastController::class, 'cancel'])->name('email-blasts.cancel');
+        Route::resource('email-blasts', \App\Http\Controllers\Admin\EmailBlastController::class);
 
     });
 
 
     // Admin Only Routes
     Route::middleware(['auth', 'role:admin'])->group(function () {
+        // Kurs Valuta USD/IDR (Frankfurter API & Manual Edit)
+        Route::get('/exchange-rates', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'index'])->name('exchange-rates.index');
+        Route::post('/exchange-rates', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'store'])->name('exchange-rates.store');
+        Route::put('/exchange-rates/{id}', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'update'])->name('exchange-rates.update');
+        Route::post('/exchange-rates/sync-frankfurter', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'syncFrankfurter'])->name('exchange-rates.sync');
+
         // AI Logs (Audit)
         Route::get('/ai-logs', [\App\Http\Controllers\Admin\AILogController::class, 'index'])->name('ai-logs.index');
 
@@ -305,6 +486,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Mitra Analis
         Route::get('/mitra', [\App\Http\Controllers\Admin\MitraController::class, 'index'])->name('mitra.index');
         Route::post('/mitra/{id}/approve', [\App\Http\Controllers\Admin\MitraController::class, 'approve'])->name('mitra.approve');
+        Route::post('/mitra/{id}/revoke', [\App\Http\Controllers\Admin\MitraController::class, 'revoke'])->name('mitra.revoke');
         Route::put('/mitra/{id}', [\App\Http\Controllers\Admin\MitraController::class, 'update'])->name('mitra.update');
         Route::delete('/mitra/{id}', [\App\Http\Controllers\Admin\MitraController::class, 'destroy'])->name('mitra.destroy');
 
@@ -330,6 +512,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/notifications/{id}/blast', [\App\Http\Controllers\Admin\NotificationController::class, 'blast'])->name('notifications.blast');
         Route::put('/notifications/{id}', [\App\Http\Controllers\Admin\NotificationController::class, 'update'])->name('notifications.update');
         Route::delete('/notifications/{id}', [\App\Http\Controllers\Admin\NotificationController::class, 'destroy'])->name('notifications.destroy');
+
         // Settings
         Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
         Route::post('/settings', [SettingController::class, 'update'])->name('settings.update');
@@ -398,3 +581,29 @@ Route::get('/mitra-pool-simulator', function () {
 
     return $html;
 });
+
+// Helper route to completely clear cache on both server and browser
+Route::get('/clear-cache', function () {
+    @set_time_limit(60);
+    \Illuminate\Support\Facades\Artisan::call('cache:clear');
+    \Illuminate\Support\Facades\Artisan::call('view:clear');
+    \Illuminate\Support\Facades\Artisan::call('config:clear');
+    \Illuminate\Support\Facades\Artisan::call('route:clear');
+
+    $redirectUrl = url()->previous() !== url('/clear-cache') ? url()->previous() : '/';
+
+    return response(
+        '<html><head><title>Cache Cleared</title></head><body>' .
+        '<script>' .
+        'localStorage.clear();' .
+        'sessionStorage.clear();' .
+        'alert("Sistem: Cache Laravel & Browser HTTP Cache berhasil dibersihkan!");' .
+        'window.location.href = "' . $redirectUrl . '";' .
+        '</script>' .
+        '</body></html>'
+    )->withHeaders([
+        'Clear-Site-Data' => '"cache"'
+    ]);
+});
+
+require __DIR__.'/auth.php';

@@ -36,10 +36,20 @@ class TrackWebsiteTraffic
      */
     protected function shouldSkipPath(string $path, Request $request): bool
     {
-        // Skip admin & mitra portal agar aktivitas admin tidak menggelembungkan data pengunjung publik
+        // Abaikan aktivitas pengguna ber-role admin atau tim internal agar data traffic murni dari pengunjung/user
+        if (auth()->check()) {
+            $user = auth()->user();
+            if (method_exists($user, 'hasRole') && ($user->hasRole('admin') || $user->hasRole('superadmin') || $user->hasRole('tim_internal'))) {
+                return true;
+            }
+        }
+
+        // Skip admin, mitra portal, endpoint API (AJAX data internal), asset build/storage, and system tools
         if (
             str_starts_with($path, 'admin') ||
             str_starts_with($path, 'mitra') ||
+            str_starts_with($path, 'api') ||
+            str_starts_with($path, 'sanctum') ||
             str_starts_with($path, 'build') ||
             str_starts_with($path, 'storage') ||
             str_starts_with($path, 'up') ||

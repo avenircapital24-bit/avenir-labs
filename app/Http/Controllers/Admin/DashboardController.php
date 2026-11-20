@@ -65,21 +65,47 @@ class DashboardController extends Controller
 
         $totalMitra = DB::table('partners')->where('is_verified', true)->count();
 
-        // ─── Website Traffic Counting Statistics ───
-        $websiteViewsCount = DB::table('website_page_views')->count();
-        $websiteViewsToday = DB::table('website_page_views')
+        // ─── Website Traffic Counting Statistics (Excluding API & Admin) ───
+        $adminUserIds = DB::table('model_has_roles')
+            ->join('roles', 'model_has_roles.role_id', '=', 'roles.id')
+            ->whereIn('roles.name', ['admin', 'superadmin'])
+            ->pluck('model_id')
+            ->toArray();
+
+        $basePageViewsQuery = DB::table('website_page_views')
+            ->where('url', 'not like', '/api%')
+            ->where('url', 'not like', 'api%')
+            ->where('url', 'not like', '/admin%')
+            ->where('url', 'not like', 'admin%')
+            ->where('url', 'not like', '/mitra%')
+            ->where('url', 'not like', 'mitra%')
+            ->when(!empty($adminUserIds), function($q) use ($adminUserIds) {
+                $q->where(function($sub) use ($adminUserIds) {
+                    $sub->whereNull('user_id')
+                        ->orWhereNotIn('user_id', $adminUserIds);
+                });
+            });
+
+        $websiteViewsCount = (clone $basePageViewsQuery)->count();
+        $websiteViewsToday = (clone $basePageViewsQuery)
             ->whereDate('created_at', now()->toDateString())
             ->count();
-        $websiteViewsThisMonth = DB::table('website_page_views')
+        $websiteViewsThisMonth = (clone $basePageViewsQuery)
             ->whereYear('created_at', now()->year)
             ->whereMonth('created_at', now()->month)
             ->count();
-        $uniqueVisitorsCount = DB::table('website_page_views')
+        $uniqueVisitorsCount = (clone $basePageViewsQuery)
             ->distinct('ip_address')
             ->count('ip_address');
 
         // Total combined pageviews (website pageviews + research/article views)
-        $researchArticleViews = DB::table('research_view_logs')->count() + DB::table('article_view_logs')->count();
+        $researchArticleViews = DB::table('research_view_logs')
+            ->when(!empty($adminUserIds), fn($q) => $q->where(fn($sub) => $sub->whereNull('user_id')->orWhereNotIn('user_id', $adminUserIds)))
+            ->count() 
+            + DB::table('article_view_logs')
+            ->when(!empty($adminUserIds), fn($q) => $q->where(fn($sub) => $sub->whereNull('user_id')->orWhereNotIn('user_id', $adminUserIds)))
+            ->count();
+
         $totalViews = $websiteViewsCount + $researchArticleViews;
 
         $likesCount = DB::table('app_likes')->where('likeable_type', 'App\Models\Research')->count() + DB::table('app_likes')->where('likeable_type', 'App\Models\Article')->count();
@@ -92,7 +118,7 @@ class DashboardController extends Controller
         $runningArticleTotal = 0;
 
         // Base cumulative initial total before 30 days window
-        $baseTotalBefore30Days = DB::table('website_page_views')
+        $baseTotalBefore30Days = (clone $basePageViewsQuery)
             ->where('created_at', '<', now()->subDays(29)->startOfDay())
             ->count();
 
@@ -103,13 +129,15 @@ class DashboardController extends Controller
             $date = $dateObj->format('Y-m-d');
             $dateLabel = $dateObj->format('d M');
             
-            $countWeb = DB::table('website_page_views')
+            $countWeb = (clone $basePageViewsQuery)
                         ->whereDate('created_at', $date)
                         ->count();
             $countR = DB::table('research_view_logs')
+                        ->when(!empty($adminUserIds), fn($q) => $q->where(fn($sub) => $sub->whereNull('user_id')->orWhereNotIn('user_id', $adminUserIds)))
                         ->whereDate('created_at', $date)
                         ->count();
             $countA = DB::table('article_view_logs')
+                        ->when(!empty($adminUserIds), fn($q) => $q->where(fn($sub) => $sub->whereNull('user_id')->orWhereNotIn('user_id', $adminUserIds)))
                         ->whereDate('created_at', $date)
                         ->count();
 
@@ -129,16 +157,17 @@ class DashboardController extends Controller
             ];
         }
 
-        // Top 10 Visited Pages
-        $topPages = DB::table('website_page_views')
+        // Top 8 Visited Website Pages (Murni Halaman Website)
+        $topPages = (clone $basePageViewsQuery)
             ->select('url', DB::raw('count(*) as views_count'))
             ->groupBy('url')
             ->orderByDesc('views_count')
             ->limit(8)
             ->get();
 
-        // Top 10 Research
+        // Top 10 Research (Excluded Admin/Internal Activity)
         $topResearchQuery = DB::table('research_view_logs')
+            ->when(!empty($adminUserIds), fn($q) => $q->where(fn($sub) => $sub->whereNull('user_id')->orWhereNotIn('user_id', $adminUserIds)))
             ->select('research_id', DB::raw('count(*) as views_count'))
             ->groupBy('research_id')
             ->orderByDesc('views_count')
@@ -164,18 +193,20 @@ class DashboardController extends Controller
             ];
         });
 
-        // Top Authors
+        // Top Authors (Excluded Admin/Internal Activity)
         $topAuthorsQuery = DB::table('research_view_logs')
             ->join('research', 'research_view_logs.research_id', '=', 'research.id')
             ->leftJoin('users', 'research.author_id', '=', 'users.id')
+            ->when(!empty($adminUserIds), fn($q) => $q->where(fn($sub) => $sub->whereNull('research_view_logs.user_id')->orWhereNotIn('research_view_logs.user_id', $adminUserIds)))
             ->select(DB::raw('COALESCE(users.name, "Tim Avenir") as author_display_name'), DB::raw('count(research_view_logs.id) as views_count'))
             ->groupBy('author_display_name')
             ->orderByDesc('views_count')
             ->limit(5)
             ->get();
 
-        // Top 10 Articles
+        // Top 10 Articles (Excluded Admin/Internal Activity)
         $topArticlesQuery = DB::table('article_view_logs')
+            ->when(!empty($adminUserIds), fn($q) => $q->where(fn($sub) => $sub->whereNull('user_id')->orWhereNotIn('user_id', $adminUserIds)))
             ->select('article_id', DB::raw('count(*) as views_count'))
             ->groupBy('article_id')
             ->orderByDesc('views_count')
@@ -211,6 +242,7 @@ class DashboardController extends Controller
         }
 
         $heatmapQuery = DB::table('research_view_logs')
+            ->when(!empty($adminUserIds), fn($q) => $q->where(fn($sub) => $sub->whereNull('user_id')->orWhereNotIn('user_id', $adminUserIds)))
             ->select(
                 DB::raw("{$dayOfWeekSql} as day_of_week"),
                 DB::raw("{$hourOfDaySql} as hour_of_day"),

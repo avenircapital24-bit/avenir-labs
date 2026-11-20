@@ -74,6 +74,32 @@ class IdxFinancialParserService
             ]);
         }
 
+        // Check if parser returned all null values (sheet prefix mismatch or unreadable format)
+        if ($data['revenue'] === null && $data['total_assets'] === null && $data['total_equity'] === null && $data['net_profit'] === null) {
+            return [
+                'status' => 'error',
+                'message' => "Gagal membaca data keuangan XBRL untuk emiten {$ticker} ({$year} {$quarter}): Tidak ada angka nominal yang berhasil terbaca dari sheet laporan."
+            ];
+        }
+
+        $currencyRaw = strtolower((string)($data['currency'] ?? 'IDR'));
+        $targetCurrency = (str_contains($currencyRaw, 'usd') || str_contains($currencyRaw, 'dollar')) ? 'USD' : 'IDR';
+
+        // Simpan nilai apa adanya sesuai mata uang pelaporan asli tanpa konversi kurs
+        $cleanNominal = function ($val) use ($targetCurrency, $data) {
+            if ($val === null) return null;
+            $f = (float)$val;
+            if ($f == 0.0) return 0.0;
+            // Jika mata uang USD dan nominal < 50.000.000, kemungkinan disajikan dalam ribuan USD mentah yang belum dikali unit
+            if ($targetCurrency === 'USD') {
+                $refAssets = isset($data['total_assets']) ? abs((float)$data['total_assets']) : 0;
+                if ($refAssets > 0 && $refAssets < 50000000) {
+                    $f = $f * 1000.0;
+                }
+            }
+            return round($f, 2);
+        };
+
         $now = now();
         $recordData = [
             'kode' => $ticker,
@@ -81,20 +107,43 @@ class IdxFinancialParserService
             'period' => $periodDate,
             'year' => $year,
             'quarter' => $quarter,
-            'currency' => $data['currency'] ?? 'IDR',
+            'currency' => $targetCurrency,
             'unit' => 'full',
-            'revenue' => $data['revenue'],
-            'gross_profit' => $data['gross_profit'],
-            'operating_profit' => $data['operating_profit'],
-            'profit_before_tax' => $data['operating_profit'],
-            'net_profit' => $data['net_profit'],
-            'net_profit_parent' => $data['net_profit_parent'],
-            'total_assets' => $data['total_assets'],
-            'total_liabilities' => $data['total_liabilities'],
-            'total_equity' => $data['total_equity'],
-            'operating_cash_flow' => $data['operating_cash_flow'],
-            'investing_cash_flow' => $data['investing_cash_flow'],
-            'financing_cash_flow' => $data['financing_cash_flow'],
+            'revenue' => $cleanNominal($data['revenue']),
+            'gross_profit' => $cleanNominal($data['gross_profit']),
+            'operating_profit' => $cleanNominal($data['operating_profit']),
+            'selling_expenses' => $cleanNominal($data['selling_expenses'] ?? null),
+            'general_admin_expenses' => $cleanNominal($data['general_admin_expenses'] ?? null),
+            'other_operating_income' => $cleanNominal($data['other_operating_income'] ?? null),
+            'other_operating_expenses' => $cleanNominal($data['other_operating_expenses'] ?? null),
+            'interest_expense' => $cleanNominal($data['interest_expense'] ?? null),
+            'finance_income' => $cleanNominal($data['finance_income'] ?? null),
+            'finance_cost' => $cleanNominal($data['finance_cost'] ?? null),
+            'share_profit_associate' => $cleanNominal($data['share_profit_associate'] ?? null),
+            'share_profit_jv' => $cleanNominal($data['share_profit_jv'] ?? null),
+            'final_tax_expense' => $cleanNominal($data['final_tax_expense'] ?? null),
+            'other_non_operating_income' => $cleanNominal($data['other_non_operating_income'] ?? null),
+            'other_non_operating_expense' => $cleanNominal($data['other_non_operating_expense'] ?? null),
+            'depreciation' => $cleanNominal($data['depreciation'] ?? null),
+            'depreciation_ppe' => $cleanNominal($data['depreciation_ppe'] ?? null),
+            'depreciation_rou' => $cleanNominal($data['depreciation_rou'] ?? null),
+            'amortization_intangible' => $cleanNominal($data['amortization_intangible'] ?? null),
+            'da_total' => $cleanNominal($data['da_total'] ?? null),
+            'ebitda' => $cleanNominal($data['ebitda'] ?? null),
+            'ebitda_reported' => $cleanNominal($data['ebitda_reported'] ?? null),
+            'profit_before_tax' => $cleanNominal($data['profit_before_tax'] ?? $data['operating_profit']),
+            'net_profit' => $cleanNominal($data['net_profit']),
+            'net_profit_parent' => $cleanNominal($data['net_profit_parent']),
+            'eps' => isset($data['eps']) && $data['eps'] !== null ? (float)$data['eps'] : null,
+            'total_assets' => $cleanNominal($data['total_assets']),
+            'total_liabilities' => $cleanNominal($data['total_liabilities']),
+            'total_equity' => $cleanNominal($data['total_equity']),
+            'operating_cash_flow' => $cleanNominal($data['operating_cash_flow']),
+            'investing_cash_flow' => $cleanNominal($data['investing_cash_flow']),
+            'financing_cash_flow' => $cleanNominal($data['financing_cash_flow']),
+            'rev_segments' => isset($data['rev_segments']) ? json_encode($data['rev_segments']) : null,
+            'validation_status' => 'Validated',
+            'data_source'       => 'excel',
             'updated_at' => $now,
         ];
 

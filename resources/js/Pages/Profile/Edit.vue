@@ -40,6 +40,10 @@ const hasRole = (roleName) => {
 const isAdmin = computed(() => hasRole('admin'));
 const isInternal = computed(() => hasRole('admin') || hasRole('tim_internal'));
 const isMitra = computed(() => hasRole('mitra'));
+const isEmailVerified = computed(() => {
+    if (isAdmin.value || isInternal.value) return true;
+    return !!(user.value?.email_verified_at || user.value?.has_verified_email);
+});
 
 // Select layout dynamically based on role
 const activeLayout = computed(() => {
@@ -60,10 +64,20 @@ const activeLayout = computed(() => {
           <p class="text-sm text-slate-400 mt-1">Kelola informasi identitas pribadi, pembaruan password, dan preferensi akun Anda.</p>
         </div>
         
-        <!-- Status Badge for Verified Mitra -->
-        <div v-if="isMitra" class="inline-flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold rounded-full w-fit">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Mitra Terverifikasi
+        <!-- Status Badges for Role & Verification -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div v-if="isMitra" class="inline-flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold rounded-full w-fit">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            Mitra Terverifikasi
+          </div>
+          <div v-if="isEmailVerified" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold rounded-full w-fit">
+            <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            Akun Terverifikasi
+          </div>
+          <div v-else class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold rounded-full w-fit">
+            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Email Belum Diaktivasi
+          </div>
         </div>
       </div>
 
@@ -121,7 +135,22 @@ const activeLayout = computed(() => {
       <div class="profile-page">
         <!-- Hero Section -->
         <div class="profile-hero">
-          <div class="hero-eyebrow">◆ PENGATURAN AKUN</div>
+          <div class="flex flex-wrap items-center justify-center gap-2 mb-4">
+            <div class="hero-eyebrow !mb-0">◆ PENGATURAN AKUN</div>
+            <!-- Verification Status Badge -->
+            <div v-if="isEmailVerified" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold rounded-full shadow-sm">
+              <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+              <span>Akun Terverifikasi</span>
+            </div>
+            <div v-else class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold rounded-full shadow-sm">
+              <svg class="w-3.5 h-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+              </svg>
+              <span>Email Belum Diaktivasi</span>
+            </div>
+          </div>
           <h1>Pengaturan <span class="hl">Profil</span></h1>
           <p>Kelola informasi identitas pribadi, pembaruan password, dan preferensi akun Anda di satu tempat.</p>
 
@@ -212,7 +241,7 @@ const activeLayout = computed(() => {
 .profile-dark-wrapper {
   background-color: #090b0a;
   color: #cbd5e1;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
@@ -274,7 +303,7 @@ const activeLayout = computed(() => {
 }
 
 .profile-hero h1 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: clamp(28px, 4vw, 36px);
   font-weight: 700;
   color: #ffffff;
