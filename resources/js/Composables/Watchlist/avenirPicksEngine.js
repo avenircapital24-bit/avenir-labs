@@ -570,8 +570,10 @@ export function createAvenirPicksEngine(UNI, BENCH) {
       const count = VALID(p.count) && p.count > 0 ? p.count : 0;
       const sec = SECTOR_MAP[p.symbol];
       const sMult = (sec && sectorMult[sec] != null) ? sectorMult[sec] : (p.sectorMultiplier ?? 1);
+      const techScore = p.tech?.score ?? 0;
+      const tierMult = techScore >= 4 ? 1000 : techScore === 3 ? 30 : 1;
       const score = rr.valid
-        ? (p.screeners ?? count) * (0.5 + 0.5 * rr.factor) * (p.techTilt > 0 ? 1 - p.techTilt + p.techTilt * ((p.tech?.score ?? 0) / 4) : 1) * sMult
+        ? (p.screeners ?? count) * (0.5 + 0.5 * rr.factor) * tierMult * sMult
         : 0;
       return { p, level, rr, count, score };
     });
@@ -1113,17 +1115,27 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
         const riskUnit = Math.max(1e-9, (held?.avgCost ?? costUnit) - stop * (1 - slip) * (1 - sellFee));
 
         // Rotasi Sektor: Bobot x1.5 pada top 3 sektor, x0.5 pada bottom 3 sektor
+        // Urutan pengisian bertingkat (PRD 19 Nov): x1000 untuk teknikal 4/4, x30 untuk 3/4, x1 sisanya
         const sSec = SECTOR_MAP[r.symbol];
         const sMult = (sSec && reg.sectorRotation?.multipliers?.[sSec] != null) ? reg.sectorRotation.multipliers[sSec] : 1;
-        const score = (r.screeners ?? r.count ?? 0) * (0.5 + 0.5 * Math.min(rr / 3, 1)) * (cfg.techTilt > 0 ? 1 - cfg.techTilt + cfg.techTilt * ((r.tech?.score ?? 0) / 4) : 1) * sMult;
+        const techScore = r.tech?.score ?? 0;
+        const tierMult = techScore >= 4 ? 1000 : techScore === 3 ? 30 : 1;
+        const score = (r.screeners ?? r.count ?? 0) * (0.5 + 0.5 * Math.min(rr / 3, 1)) * tierMult * sMult;
         pre.push({ r, held, stop, target, rr, full, b, entry, costUnit, riskUnit, score });
       }
 
-      const sl = picksEngine.slots(reg.level, cfg);
-      const capNow = cfg.mode === 'rank' ? Math.min(cfg.cap, reg.exposure / Math.max(1, sl[0] || sl[1] || 1)) : cfg.cap;
-      const fill = picksEngine.waterfill(pre.map((x) => x.score), reg.exposure, capNow);
-      pre.forEach((x, k) => {
-        const weight = fill[k];
+      // Batas total portofolio (posisi lama ikut dihitung; saat kondisi memburuk, pembelian berhenti dan posisi lama tidak dipaksa turun)
+      const heldNavOpen = Array.from(positions.values()).reduce((s, p) => s + p.qty * bar(market, p.symbol, i).open, 0);
+      const heldPctOpen = navOpen > 0 ? (100 * heldNavOpen) / navOpen : 0;
+      const remainingExposure = Math.max(0, reg.exposure - heldPctOpen);
+      const newPre = pre.filter((x) => !x.held);
+      const fillNew = picksEngine.waterfill(newPre.map((x) => x.score), remainingExposure, cfg.cap);
+      const newWeightMap = new Map(newPre.map((x, k) => [x.r.symbol, fillNew[k]]));
+
+      pre.forEach((x) => {
+        const weight = x.held
+          ? Math.min(cfg.cap, navOpen > 0 ? (100 * x.held.qty * x.b.open) / navOpen : 0)
+          : (newWeightMap.get(x.r.symbol) || 0);
         const qty = Math.min(floor((navOpen * weight) / 100 / x.entry), floor((navOpen * cfg.riskPerTrade) / 100 / x.riskUnit));
         candidates.set(x.r.symbol, { ...x.r, stop: x.stop, target: x.target, rr: x.rr, full: x.full, weight, qty, b: x.b, entry: x.entry, costUnit: x.costUnit, regime: reg.level });
       });
