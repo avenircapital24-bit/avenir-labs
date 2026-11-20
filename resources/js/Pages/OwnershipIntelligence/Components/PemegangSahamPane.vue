@@ -17,9 +17,21 @@ import {
   normalizeInvestorName,
 } from '@/Composables/useOwnershipV2Helpers';
 import NetworkPane from './NetworkPane.vue';
+import HolderHistoryModal from './HolderHistoryModal.vue';
 
 const activeSubTab = ref('net'); // 'net' | 'sh' | 'inst' | 'ins'
+const insScope = ref('all'); // 'all' | 'ctrl' | 'mgmt'
 const insFilter = ref('all'); // 'all' | 'Buy' | 'Sell'
+const histModalOpen = ref(false);
+const histModalInvestor = ref('');
+const histModalRole = ref('');
+
+function openHolderHistory(name, role = '') {
+  if (!name) return;
+  histModalInvestor.value = String(name);
+  histModalRole.value = String(role || '');
+  histModalOpen.value = true;
+}
 
 function switchSubTab(t) {
   activeSubTab.value = t;
@@ -277,60 +289,112 @@ const instChartSvg = computed(() => {
   return { W, H, left, right, grid, pathA, pathB, dots };
 });
 
-// Insider Controller / Affiliate analysis for selected issuer
+// Insider KSEI >=1% + Manajemen Terverifikasi (Laporan IDX) + Kartu Terpisah POJK 4/2024
+const MGMT_ROLE_RE = /\b(direksi|direktur|komisaris|dewan komisaris|president director|vice president director|commissioner|director)\b/i;
+
+const issuerIdxDisclosures = computed(() => {
+  const data = rawOwnershipData.value;
+  const tkr = activeTicker.value;
+  if (!data || !tkr) return [];
+  return (data.changes || []).filter(
+    (c) => String(c.ticker || '').toUpperCase() === tkr && (c.source === 'Laporan IDX' || c.pdfUrl)
+  );
+});
+
 const issuerInsider = computed(() => {
   const data = rawOwnershipData.value;
   const tkr = activeTicker.value;
   const satu = data?.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || [];
 
-  // 1. Prefer explicit controller flag if present; otherwise infer controlling/major (>=20% or top holder >=10%) + IDX insider names
-  let insEdges = issuerEdges.value.filter((e) => e.controller);
-  if (!insEdges.length && issuerEdges.value.length) {
-    const idxRows = (data?.insiderData?.idxRows || historyOwnershipData.value?.insiderData?.idxRows || [])
-      .filter((r) => String(r.ticker || '').toUpperCase() === tkr);
-    const idxNames = new Set(idxRows.map((r) => normalizeInvestorName(r.investor || r.nama || '')));
-    insEdges = issuerEdges.value.filter((e, idx) =>
-      (e.pct || 0) >= 20
-      || (idx === 0 && (e.pct || 0) >= 10)
-      || idxNames.has(normalizeInvestorName(e.investor))
-    );
-  }
-  if (!insEdges.length) return { insEdges: [], rows: [], arus: [], net: 0 };
+  // 1. Roster direksi/komisaris bersumber resmi dari Laporan IDX (dilarang menebak dari KSEI)
+  const rosterMap = new Map();
+  issuerIdxDisclosures.value.forEach((c) => {
+    const pos = String(c.position || '').trim();
+    if (!pos || !MGMT_ROLE_RE.test(pos)) return;
+    const norm = normalizeInvestorName(c.investor);
+    if (!norm || rosterMap.has(norm)) return;
+    rosterMap.set(norm, {
+      name: c.investor,
+      role: pos,
+      shares: c.latestShares != null ? Number(c.latestShares) : null,
+      pct: c.latestPct != null ? Number(c.latestPct) : null,
+      source: 'Laporan IDX',
+      date: c.date || '',
+    });
+  });
 
-  const names = new Set(insEdges.map((e) => normalizeInvestorName(e.investor)));
+  // 2. Basis tampilan = seluruh pemegang KSEI >= 1% + manajemen terverifikasi
+  const byNorm = new Map();
+  const rows = [];
+
+  issuerEdges.value
+    .filter((e) => Number(e.pct || 0) >= 1)
+    .forEach((e) => {
+      const norm = normalizeInvestorName(e.investor);
+      const roleObj = rosterMap.get(norm);
+      const status = e.controller === 'CONTROLLER' ? 'Pengendali' : (e.controller ? 'Afiliasi pengendali' : '');
+      const delta = e.delta_shares != null ? Number(e.delta_shares) : null;
+      const aksi = delta == null ? '—' : delta > 0 ? 'Buy' : delta < 0 ? 'Sell' : 'Tetap';
+      const warna = delta == null ? OI_COLORS.muted : delta > 0 ? OI_COLORS.green : delta < 0 ? OI_COLORS.red : OI_COLORS.muted;
+      const item = {
+        name: e.investor,
+        shares: e.shares != null ? Number(e.shares) : null,
+        pct: e.pct != null ? Number(e.pct) : null,
+        delta,
+        aksi,
+        warna,
+        classification: e.classification || '—',
+        domicile: e.domicile || '',
+        status,
+        role: roleObj ? roleObj.role : '',
+        verifiedRole: !!roleObj,
+        source: 'KSEI ≥1%',
+      };
+      byNorm.set(norm, item);
+      rows.push(item);
+    });
+
+  rosterMap.forEach((m, norm) => {
+    if (!byNorm.has(norm)) {
+      rows.push({
+        name: m.name,
+        shares: m.shares,
+        pct: m.pct,
+        delta: null,
+        aksi: '—',
+        warna: OI_COLORS.muted,
+        classification: 'Manajemen',
+        domicile: '',
+        status: '',
+        role: m.role,
+        verifiedRole: true,
+        source: m.source,
+      });
+    }
+  });
+
+  rows.sort((a, b) => (b.pct || 0) - (a.pct || 0));
+
+  // 3. Grafik arus antarposisi HANYA membandingkan investor yang teramati di KEDUA snapshot (hilang != 0)
   const arus = [];
-  const latestDeltaByName = {};
-  const lastNonZeroDeltaByName = {};
-  const totalBuyByName = {};
-  const totalSellByName = {};
-
   for (let i = 1; i < satu.length; i++) {
-    const lalu = {};
-    const kini = {};
+    const m1 = {};
+    const m2 = {};
     ((satu[i - 1].issuers || {})[tkr] || []).forEach((x) => {
       const k = normalizeInvestorName(x.investor);
-      if (names.has(k)) lalu[k] = (lalu[k] || 0) + (x.shares || 0);
+      m1[k] = (m1[k] || 0) + (Number(x.shares) || 0);
     });
     ((satu[i].issuers || {})[tkr] || []).forEach((x) => {
       const k = normalizeInvestorName(x.investor);
-      if (names.has(k)) kini[k] = (kini[k] || 0) + (x.shares || 0);
+      m2[k] = (m2[k] || 0) + (Number(x.shares) || 0);
     });
-    const allKeys = new Set([...Object.keys(kini), ...Object.keys(lalu)]);
     let beli = 0;
     let jual = 0;
-    allKeys.forEach((k) => {
-      const d = (kini[k] || 0) - (lalu[k] || 0);
-      if (d > 0) {
-        beli += d;
-        totalBuyByName[k] = (totalBuyByName[k] || 0) + d;
-      } else {
-        jual += d;
-        if (d < 0) totalSellByName[k] = (totalSellByName[k] || 0) + d;
-      }
-      if (d !== 0) lastNonZeroDeltaByName[k] = d;
-      if (i === satu.length - 1) {
-        latestDeltaByName[k] = d;
-      }
+    Object.keys(m1).forEach((k) => {
+      if (!Object.prototype.hasOwnProperty.call(m2, k)) return;
+      const d = m2[k] - m1[k];
+      if (d > 0) beli += d;
+      else if (d < 0) jual += d;
     });
     arus.push({
       label: `${String(satu[i - 1].date || '').slice(5)}→${String(satu[i].date || '').slice(5)}`,
@@ -340,88 +404,20 @@ const issuerInsider = computed(() => {
     });
   }
 
-  const netBase = arus.reduce((acc, a) => acc + a.net, 0);
-
-  // 2. Sinkronkan dengan transaksi Laporan IDX resmi terbaru di data.changes
-  const idxChanges = (data?.changes || []).filter(
-    (c) => String(c.ticker || '').toUpperCase() === tkr && (c.source === 'Laporan IDX' || c.pdfUrl)
-  );
-  const latestIdxByName = {};
-  let idxNetDelta = 0;
-  idxChanges.forEach((c) => {
-    const norm = normalizeInvestorName(c.investor);
-    const rawDelta = Math.abs(Number(c.deltaShares ?? c.magnitude ?? 0));
-    if (!rawDelta) return;
-    const signedDelta = String(c.direction || '').toUpperCase() === 'SELL' ? -rawDelta : rawDelta;
-    // Ambil transaksi IDX terbaru per investor (data.changes diurutkan terbaru di depan)
-    if (!latestIdxByName[norm]) {
-      latestIdxByName[norm] = {
-        delta: signedDelta,
-        latestShares: c.latestShares != null ? Number(c.latestShares) : null,
-        latestPct: c.latestPct != null ? Number(c.latestPct) : null,
-        date: c.date || '',
-      };
-    }
-    if (signedDelta > 0) totalBuyByName[norm] = (totalBuyByName[norm] || 0) + signedDelta;
-    else totalSellByName[norm] = (totalSellByName[norm] || 0) + signedDelta;
-    idxNetDelta += signedDelta;
-  });
-
-  if (idxChanges.length && idxNetDelta !== 0) {
-    const idxBeli = idxNetDelta > 0 ? idxNetDelta : 0;
-    const idxJual = idxNetDelta < 0 ? idxNetDelta : 0;
-    arus.push({
-      label: `IDX (${idxChanges[0]?.date || 'Terbaru'})`,
-      beli: idxBeli,
-      jual: idxJual,
-      net: idxNetDelta,
-    });
-  }
-
-  const net = netBase + idxNetDelta;
-  const rows = insEdges.map((e) => {
-    const norm = normalizeInvestorName(e.investor);
-    const idxOverride = latestIdxByName[norm];
-    const latestD = latestDeltaByName[norm] || 0;
-    const ds = idxOverride
-      ? idxOverride.delta
-      : (e.delta_shares != null ? e.delta_shares : (latestD !== 0 ? latestD : (lastNonZeroDeltaByName[norm] || 0)));
-    const aksi = ds > 0 ? 'Buy' : ds < 0 ? 'Sell' : 'Tetap';
-    const warna = ds > 0 ? OI_COLORS.green : ds < 0 ? OI_COLORS.red : OI_COLORS.muted;
-    const updatedShares = idxOverride?.latestShares != null ? idxOverride.latestShares : e.shares;
-    const updatedPct = idxOverride?.latestPct != null ? idxOverride.latestPct : e.pct;
-    return {
-      e: { ...e, shares: updatedShares, pct: updatedPct, delta_shares: ds },
-      aksi,
-      warna,
-      totalBuy: totalBuyByName[norm] || 0,
-      totalSell: totalSellByName[norm] || 0,
-    };
-  });
-
   return {
-    insEdges,
     rows,
     arus,
-    net,
-    combinedPct: rows.reduce((acc, r) => acc + (r.e.pct || 0), 0),
+    pct1Count: rows.filter((x) => x.pct != null && x.pct >= 1).length,
+    ctrlCount: rows.filter((x) => !!x.status).length,
+    mgmtCount: rows.filter((x) => x.verifiedRole).length,
     firstDate: satu.length ? satu[0].date : prevDate.value,
   };
 });
 
 const filteredInsiderRows = computed(() => {
-  if (insFilter.value === 'all') return issuerInsider.value.rows;
-  if (insFilter.value === 'Buy') {
-    return issuerInsider.value.rows
-      .filter((r) => r.aksi === 'Buy' || r.totalBuy > 0)
-      .map((r) => (r.aksi === 'Buy' ? r : { ...r, aksi: 'Buy', warna: OI_COLORS.green, e: { ...r.e, delta_shares: r.totalBuy } }));
-  }
-  if (insFilter.value === 'Sell') {
-    return issuerInsider.value.rows
-      .filter((r) => r.aksi === 'Sell' || r.totalSell < 0)
-      .map((r) => (r.aksi === 'Sell' ? r : { ...r, aksi: 'Sell', warna: OI_COLORS.red, e: { ...r.e, delta_shares: r.totalSell } }));
-  }
-  return issuerInsider.value.rows.filter((r) => r.aksi === insFilter.value);
+  return issuerInsider.value.rows
+    .filter((e) => insScope.value === 'all' || (insScope.value === 'ctrl' && !!e.status) || (insScope.value === 'mgmt' && e.verifiedRole))
+    .filter((e) => insFilter.value === 'all' || (insFilter.value === 'Buy' && (e.delta || 0) > 0) || (insFilter.value === 'Sell' && (e.delta || 0) < 0));
 });
 
 const arusSvg = computed(() => {
@@ -540,10 +536,11 @@ const arusSvg = computed(() => {
                 v-for="(e, idx) in issuerEdges"
                 :key="idx"
                 style="cursor: pointer;"
-                @click="e.from && setSelected(e.from)"
+                title="Klik untuk melihat riwayat kepemilikan"
+                @click="openHolderHistory(e.investor, e.controller === 'CONTROLLER' ? 'Pengendali' : (e.controller ? 'Afiliasi' : ''))"
               >
                 <td>
-                  <b>{{ truncateText(e.investor, 42) }}</b>
+                  <b style="color: var(--green);">{{ truncateText(e.investor, 42) }}</b>
                   <span v-if="e.controller" class="shBadge">
                     {{ e.controller === 'CONTROLLER' ? 'Pengendali' : 'Afiliasi' }}
                   </span>
@@ -665,29 +662,72 @@ const arusSvg = computed(() => {
       </template>
     </div>
 
-    <!-- Sub-tab 4: Insider per emiten -->
+    <!-- Sub-tab 4: Insider per emiten (KSEI >=1% + Manajemen Terverifikasi + Kartu Laporan IDX Terpisah) -->
     <div v-if="activeSubTab === 'ins'" class="shPanel">
-      <div v-if="!issuerInsider.insEdges.length" class="kosongGrafik">
-        Tidak ada pemegang berstatus pengendali atau afiliasi pengendali pada berkas 1% untuk emiten {{ activeTicker }}.
+      <!-- Kartu terpisah Laporan IDX (POJK 4/2024) -->
+      <div v-if="issuerIdxDisclosures.length" class="ovChart" style="margin-bottom: 14px;">
+        <div class="ovChartHead">
+          Laporan Perubahan Kepemilikan IDX (POJK 4/2024)
+          <span>{{ issuerIdxDisclosures.length }} dokumen resmi · terpisah dari arus KSEI</span>
+        </div>
+        <div class="tableWrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Pelapor / Jabatan</th>
+                <th>Aksi</th>
+                <th style="text-align: right;">Δ Saham</th>
+                <th style="text-align: right;">Porsi Akhir</th>
+                <th>Tujuan</th>
+                <th style="text-align: right;">Dokumen</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(c, ci) in issuerIdxDisclosures" :key="ci">
+                <td>{{ c.date || '—' }}</td>
+                <td>
+                  <b style="color: var(--green); cursor: pointer;" @click="openHolderHistory(c.investor, c.position || '')">{{ truncateText(c.investor, 36) }}</b>
+                  <br />
+                  <span class="shSub">{{ c.position || 'Pemegang Saham / Pelapor' }}</span>
+                </td>
+                <td :style="{ color: String(c.direction).toUpperCase() === 'SELL' ? OI_COLORS.red : OI_COLORS.green, fontWeight: 700 }">
+                  {{ String(c.direction || 'BUY').toUpperCase() === 'SELL' ? 'Sell' : 'Buy' }}
+                </td>
+                <td class="num" style="text-align: right;" :style="{ color: String(c.direction).toUpperCase() === 'SELL' ? OI_COLORS.red : OI_COLORS.green }">
+                  {{ String(c.direction).toUpperCase() === 'SELL' ? '-' : '+' }}{{ fmtNum(Math.abs(c.deltaShares ?? c.magnitude ?? 0)) }}
+                </td>
+                <td class="num" style="text-align: right;">{{ c.latestPct != null ? fmtPct(c.latestPct) : '—' }}</td>
+                <td>{{ c.purpose || '—' }}</td>
+                <td style="text-align: right;">
+                  <a v-if="c.pdfUrl" :href="c.pdfUrl" target="_blank" rel="noopener" class="ovPil" style="text-decoration: none;">PDF IDX ↗</a>
+                  <span v-else>—</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div v-if="!issuerInsider.rows.length" class="kosongGrafik">
+        Belum ada pemegang ≥1% atau manajemen terverifikasi pada laporan untuk emiten {{ activeTicker }}.
       </div>
       <template v-else>
         <div class="ovStrip">
           <div class="ovKotak">
-            <div class="k">Insider tercatat</div>
-            <div class="v num">{{ fmtNum(issuerInsider.insEdges.length) }}</div>
-            <div class="n">pengendali dan afiliasinya</div>
+            <div class="k">Pemegang ≥1%</div>
+            <div class="v num">{{ fmtNum(issuerInsider.pct1Count) }}</div>
+            <div class="n">snapshot terpilih</div>
           </div>
           <div class="ovKotak">
-            <div class="k">Porsi gabungan</div>
-            <div class="v num">{{ fmtPct(issuerInsider.combinedPct) }}</div>
-            <div class="n">dari saham terdisclose</div>
+            <div class="k">Pengendali / afiliasi</div>
+            <div class="v num">{{ fmtNum(issuerInsider.ctrlCount) }}</div>
+            <div class="n">status KSEI</div>
           </div>
           <div class="ovKotak">
-            <div class="k">Net sejak {{ issuerInsider.firstDate }}</div>
-            <div class="v num" :style="{ color: issuerInsider.net >= 0 ? OI_COLORS.green : OI_COLORS.red }">
-              {{ issuerInsider.net >= 0 ? '+' : '' }}{{ fmtSharesShort(issuerInsider.net) }}
-            </div>
-            <div class="n">{{ issuerInsider.net >= 0 ? 'akumulasi bersih' : 'distribusi bersih' }}</div>
+            <div class="k">Manajemen terverifikasi</div>
+            <div class="v num">{{ fmtNum(issuerInsider.mgmtCount) }}</div>
+            <div class="n">{{ issuerInsider.mgmtCount ? 'bersumber Laporan IDX' : 'belum ada pelaporan IDX' }}</div>
           </div>
           <div class="ovKotak">
             <div class="k">Posisi dibandingkan</div>
@@ -698,8 +738,8 @@ const arusSvg = computed(() => {
 
         <div v-if="arusSvg" class="ovChart">
           <div class="ovChartHead">
-            Arus insider antarposisi
-            <span>saham bertambah dan berkurang</span>
+            Arus pemegang ≥1% antarposisi
+            <span>hanya investor yang teramati pada kedua posisi</span>
           </div>
           <svg :viewBox="`0 0 ${arusSvg.W} ${arusSvg.H}`" width="100%" :height="arusSvg.H">
             <line :x1="arusSvg.left" :y1="arusSvg.zeroY" :x2="arusSvg.W - arusSvg.right" :y2="arusSvg.zeroY" :stroke="OI_COLORS.line" stroke-width="1" stroke-dasharray="2 3" />
@@ -722,6 +762,19 @@ const arusSvg = computed(() => {
 
         <div class="shFilter">
           <button
+            v-for="opt in [['all', 'Seluruh ≥1% + manajemen'], ['ctrl', 'Pengendali / afiliasi'], ['mgmt', 'Manajemen']]"
+            :key="opt[0]"
+            type="button"
+            class="ovPil"
+            :class="{ on: insScope === opt[0] }"
+            @click="insScope = opt[0]"
+          >
+            {{ opt[1] }}
+          </button>
+        </div>
+
+        <div class="shFilter">
+          <button
             v-for="opt in [['all', 'Semua'], ['Buy', 'Buy'], ['Sell', 'Sell']]"
             :key="opt[0]"
             type="button"
@@ -737,42 +790,59 @@ const arusSvg = computed(() => {
           <table class="tbl">
             <thead>
               <tr>
-                <th>Insider / Nama</th>
-                <th>Status</th>
+                <th>Pemegang saham / Nama</th>
+                <th>Status / Jabatan</th>
                 <th style="text-align: right;">Saham</th>
                 <th style="text-align: right;">Porsi</th>
-                <th style="text-align: right;">Δ saham</th>
-                <th style="text-align: right;">Aksi</th>
+                <th style="text-align: right;">Δ Saham</th>
+                <th style="text-align: right;">Riwayat</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(row, idx) in filteredInsiderRows" :key="idx">
+              <tr
+                v-for="(row, idx) in filteredInsiderRows"
+                :key="idx"
+                style="cursor: pointer;"
+                title="Klik untuk melihat riwayat kepemilikan"
+                @click="openHolderHistory(row.name, [row.status, row.role].filter(Boolean).join(' · '))"
+              >
                 <td>
-                  <b>{{ truncateText(row.e.investor, 42) }}</b>
+                  <b style="color: var(--green);">{{ truncateText(row.name, 42) }}</b>
                   <br />
                   <span class="shSub">
-                    {{ row.e.classification || '—' }}
-                    <template v-if="row.e.domicile"> · {{ row.e.domicile }}</template>
+                    {{ row.classification || '—' }}
+                    <template v-if="row.domicile"> · {{ row.domicile }}</template>
                   </span>
                 </td>
-                <td>{{ row.e.controller === 'CONTROLLER' ? 'Pengendali' : 'Afiliasi pengendali' }}</td>
-                <td class="num" style="text-align: right;">{{ fmtNum(row.e.shares) }}</td>
-                <td class="num" style="text-align: right; font-weight: 700;">{{ fmtPct(row.e.pct) }}</td>
+                <td>{{ [row.status, row.role].filter(Boolean).join(' · ') || 'Pemegang ≥1%' }}</td>
+                <td class="num" style="text-align: right;">{{ row.shares != null ? fmtNum(row.shares) : '—' }}</td>
+                <td class="num" style="text-align: right; font-weight: 700;">{{ row.pct != null ? fmtPct(row.pct) : '—' }}</td>
                 <td class="num" style="text-align: right;" :style="{ color: row.warna }">
-                  {{ (row.e.delta_shares || 0) > 0 ? '+' : '' }}{{ fmtNum(row.e.delta_shares || 0) }}
+                  {{ row.delta == null ? '—' : `${row.delta > 0 ? '+' : ''}${fmtNum(row.delta)}` }}
                 </td>
                 <td style="text-align: right; font-weight: 700;" :style="{ color: row.warna }">
-                  {{ row.aksi }}
+                  {{ row.aksi }} ↗
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
+        <div v-if="!filteredInsiderRows.length" class="ovNote">
+          Tidak ada pemegang pada filter ini. Roster direksi/komisaris bersumber dari Laporan IDX resmi (nihil baris bukan berarti nihil kepemilikan).
+        </div>
         <div class="ovNote">
-          Insider di sini adalah pemegang pada berkas 1% KSEI yang ditandai sebagai CONTROLLER atau AFFILIATE OF THE CONTROLLER. Buy dan Sell menunjukkan perubahan posisi antara {{ prevDate }} dan {{ latestDate }}.
+          Basis: seluruh pemegang saham dengan porsi ≥1% dari KSEI ditambah manajemen terverifikasi (direksi/komisaris dari Laporan IDX, termasuk kepemilikan &lt;1%). Klik nama pemegang untuk melihat riwayat kepemilikan; titik hilang bukan nol. Buy/Sell pada tabel hanya proksi perubahan saldo, bukan transaksi terbukti.
         </div>
       </template>
     </div>
+
+    <HolderHistoryModal
+      :open="histModalOpen"
+      :ticker="activeTicker"
+      :investor-name="histModalInvestor"
+      :verified-role="histModalRole"
+      @close="histModalOpen = false"
+    />
   </div>
 </template>
 
