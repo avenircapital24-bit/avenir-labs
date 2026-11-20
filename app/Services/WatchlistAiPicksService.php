@@ -361,6 +361,23 @@ class WatchlistAiPicksService
             }
         }
 
+        // Extend with foreign flow v2 from market_stance_daily if available
+        if (\Illuminate\Support\Facades\Schema::hasTable('market_stance_daily')) {
+            $stanceRows = DB::table('market_stance_daily')
+                ->whereNotNull('flow_momentum_v2_score')
+                ->orderBy('date', 'asc')
+                ->get(['date', 'flow_momentum_v2_score']);
+            if (!isset($bench['flow_v2'])) {
+                $bench['flow_v2'] = [];
+            }
+            foreach ($stanceRows as $sr) {
+                $dStr = substr((string)$sr->date, 0, 10);
+                if ($dStr && $sr->flow_momentum_v2_score !== null) {
+                    $bench['flow_v2'][$dStr] = (float)$sr->flow_momentum_v2_score;
+                }
+            }
+        }
+
         File::put($benchPath, json_encode($bench, JSON_UNESCAPED_SLASHES));
         return $bench;
     }

@@ -71,12 +71,13 @@ function initModule() {
   const reason = {
     RANK_EXIT: 'Sell · peringkat turun', ENTRY: 'Buy', ADD: 'Add',
     CONSENSUS_EXIT: 'Sell · keluar konsensus', STOP: 'Cut loss', STOP_GAP: 'Cut loss · gap down',
-    STOP_AMBIGUOUS: 'Cut loss', TARGET: 'Take profit', TARGET_GAP: 'Take profit · gap up',
+    STOP_AMBIGUOUS: 'Cut loss', STOP_ARB_QUEUE: 'Cut loss · antre ARB',
+    TARGET: 'Take profit', TARGET_GAP: 'Take profit · gap up',
     TIME_EXIT: 'Sell · time stop', REBALANCE: 'Trim', RISK_REDUCE: 'Trim · risiko',
   };
 
   const KEY = 'avenir.picks.levels.v1';
-  const RULEKEY = 'avenir.picks.trading.v9';
+  const RULEKEY = 'avenir.picks.trading.v21';
   const state = {
     at: _UNI.days.length - 1, cap: 20, minScore: 3, range: '1m', chartMode: 'return',
     benchmarkChoice: 'both', comparison: null, stockMode: 'price', tab: 'active',
@@ -304,8 +305,11 @@ function initModule() {
       count = list.length;
       const n = (k) => list.filter((x) => x.action === k).length;
       el('apTableNote').textContent = `Trading plan untuk open ${_UNI.days[state.at + 1] ? short(_UNI.days[state.at + 1]) : 'sesi berikutnya'} dari sinyal EOD ${short(_UNI.days[state.at])}. ${['Buy', 'Add', 'Trim', 'Sell', 'Hold'].filter((k) => n(k)).map((k) => `${n(k)} ${k}`).join(' · ')}.${state.chased?.length ? ` Skip (naik ≥${num(state.rules.maxChg, 0)}%): ${state.chased.join(', ')}.` : ''}`;
-      head = ['Saham', 'Aksi', 'Bobot kini', 'Bobot target', 'Last', 'SL', 'TP', 'RR', 'Skor', 'Teknikal', ''];
-      body = list.map((x) => `<tr><td>${tickerHTML(x.symbol, x.name)}</td><td><span class="at-act ${x.action.toLowerCase()}">${x.action}</span></td><td>${x.cur ? `${num(x.cur)}%` : '—'}</td><td><b>${x.tgt ? `${num(x.tgt)}%` : '0%'}</b></td><td>${num(x.last, 0)}</td><td class="dn">${x.sl ? num(x.sl, 0) : '—'}</td><td>${x.tp ? num(x.tp, 0) : '—'}</td><td>${x.rr != null ? num(x.rr) : '—'}</td><td>${x.screen != null ? `<button class="ap-hits" data-ap-proof="${x.symbol}">+${x.net}</button>` : '—'}</td><td>${x.tech ? `${x.tech.score}/4` : '—'}</td><td>${x.row ? `<button class="ap-btn subtle" data-ap-edit="${x.symbol}">Atur SL/TP</button>` : ''}</td></tr>`).join('');
+      head = ['Saham', 'Aksi', 'Limit beli', 'Bobot kini', 'Bobot target', 'Last', 'SL', 'TP', 'RR', 'Skor', 'Teknikal'];
+      body = list.map((x) => {
+        const limitBeli = x.last ? Math.round(x.last * 0.98) : null;
+        return `<tr><td>${tickerHTML(x.symbol, x.name)}</td><td><span class="at-act ${x.action.toLowerCase()}">${x.action}</span></td><td>${x.action === 'Buy' || x.action === 'Add' ? `<b>Rp${num(limitBeli, 0)}</b>` : '—'}</td><td>${x.cur ? `${num(x.cur)}%` : '—'}</td><td><b>${x.tgt ? `${num(x.tgt)}%` : '0%'}</b></td><td>${num(x.last, 0)}</td><td class="dn">${x.sl ? num(x.sl, 0) : '—'}</td><td>${x.tp ? num(x.tp, 0) : '—'}</td><td>${x.rr != null ? num(x.rr) : '—'}</td><td>${x.screen != null ? `<button class="ap-hits" data-ap-proof="${x.symbol}">+${x.net}</button>` : '—'}</td><td>${x.tech ? `${x.tech.score}/4` : '—'}</td></tr>`;
+      }).join('');
       el('apTableFoot').textContent = `Universe: semua saham konsensus skor +${h.config.minScore}. SL maksimal ${num(h.config.maxStop, 0)}% dari harga beli.`;
     }
 
@@ -345,7 +349,10 @@ function initModule() {
 
     const g = state.regime || E.regime(state.at);
     el('atRegime').className = `at-regime ${g.level}`;
-    el('atRegime').innerHTML = `<span>Kondisi pasar</span><b>${{ normal: 'Normal', waspada: 'Waspada', buruk: 'Buruk' }[g.level]}</b><em>Target saham ${num(g.exposure, 0)}% · kas ${num(100 - g.exposure, 0)}%</em><small>${g.signs.length ? esc(g.signs.join(' · ')) : 'Tidak ada tanda pelemahan'}</small>`;
+    const flowText = g.flowScore != null ? ` · Flow Asing v2: ${g.flowScore.toFixed(1)}` : '';
+    const topSec = g.sectorRotation?.topSectors?.length ? ` · Sektor kuat 20 sesi: ${g.sectorRotation.topSectors.join(', ')}` : '';
+    const botSec = g.sectorRotation?.bottomSectors?.length ? ` · Lemah: ${g.sectorRotation.bottomSectors.join(', ')}` : '';
+    el('atRegime').innerHTML = `<span>Kondisi pasar</span><b>${{ normal: 'Normal', waspada: 'Waspada', buruk: 'Buruk' }[g.level]}</b><em>Target saham ${num(g.exposure, 0)}% · kas ${num(100 - g.exposure, 0)}%${flowText}</em><small>${g.signs.length ? esc(g.signs.join(' · ')) : 'Tidak ada tanda pelemahan'}${topSec}${botSec}</small>`;
     el('atRuleSummary').innerHTML = `Risiko <b>${num(h.config.riskPerTrade, 1)}%</b> / posisi <span>·</span> Maks. <b>${h.config.maxHold} sesi</b>`;
     el('atRiskRule').textContent = `${num(h.config.riskPerTrade, 1)}% per posisi · ${num(h.config.portfolioRisk, 0)}% total`;
     const A = getActions(h);
@@ -375,7 +382,7 @@ function initModule() {
     const okS = new Set(ok.map((p) => p.symbol));
     state.chased = all.filter((p) => !okS.has(p.symbol) && cf.maxChg > 0 && p.change >= cf.maxChg).map((p) => p.symbol);
     state.held = all.filter((p) => !okS.has(p.symbol) && !state.chased.includes(p.symbol)).map((p) => p.symbol);
-    state.plan = E.allocate(ok, state.cap, overrides(), g.exposure);
+    state.plan = E.allocate(ok, state.cap, overrides(), g.exposure, g.sectorRotation?.multipliers || {});
     if (!recalc) { render(); return; }
     el('apIndex').textContent = '…';
     el('apTableNote').textContent = 'Menghitung kas, posisi, dan transaksi dari awal periode…';
@@ -398,9 +405,9 @@ function initModule() {
     lastTrigger = triggerBtn;
     const d = el('apProofDialog');
     const proof = (arr, cls = '') => `<div class="ap-proof ${cls}">${arr.map((f) => `<div>${esc(f.name)}<small>${esc(f.group)}</small></div>`).join('')}</div>`;
-    d.innerHTML = `<div class="ap-dhead"><div><div class="ap-label">Konsensus · EOD ${esc(dt(_UNI.days[state.at]))}</div><h2 id="apProofTitle">${esc(symbol)} · skor +${r.net}</h2></div><button class="ap-close" id="apProofClose" aria-label="Tutup">×</button></div><p>${esc(r.name)}<br>${r.positive.length} screener positif − ${r.warnings.length} peringatan = skor +${r.net}. Masuk konsensus ${esc(dt(r.entryDate))}, hari ke-${r.age + 1}.</p><h3>Screener positif</h3>${proof(r.positive)}${r.warnings.length ? `<h3>Screener peringatan</h3>${proof(r.warnings, 'warn')}` : ''}<div class="ap-preview ap-split">Teknikal ${r.tech ? r.tech.score : 0}/4${r.tech && r.tech.tags.length ? ` · ${esc(r.tech.tags.join(' · '))}` : ''}<br>RR ${r.risk.valid ? `1 : ${num(r.risk.rr)}` : '—'} · SL ${num(r.level?.stop, 0)} · TP ${num(r.level?.target, 0)}<br>Bobot target <b>${num(r.weight)}%</b></div><div class="ap-actions"><button class="ap-btn" id="apProofEdit">Atur SL/TP</button></div>`;
+    d.innerHTML = `<div class="ap-dhead"><div><div class="ap-label">Konsensus · EOD ${esc(dt(_UNI.days[state.at]))}</div><h2 id="apProofTitle">${esc(symbol)} · skor +${r.net}</h2></div><button class="ap-close" id="apProofClose" aria-label="Tutup">×</button></div><p>${esc(r.name)}<br>${r.positive.length} screener positif − ${r.warnings.length} peringatan = skor +${r.net}. Masuk konsensus ${esc(dt(r.entryDate))}, hari ke-${r.age + 1}.</p><h3>Screener positif</h3>${proof(r.positive)}${r.warnings.length ? `<h3>Screener peringatan</h3>${proof(r.warnings, 'warn')}` : ''}<div class="ap-preview ap-split">Teknikal ${r.tech ? r.tech.score : 0}/4${r.tech && r.tech.tags.length ? ` · ${esc(r.tech.tags.join(' · '))}` : ''}<br>RR ${r.risk.valid ? `1 : ${num(r.risk.rr)}` : '—'} · SL ${num(r.level?.stop, 0)} · TP ${num(r.level?.target, 0)}<br>Bobot target <b>${num(r.weight)}%</b></div><div class="ap-actions"><button class="ap-btn primary" id="apProofCloseBtn">Tutup</button></div>`;
     el('apProofClose').onclick = () => d.close();
-    el('apProofEdit').onclick = () => { d.close(); showLevels(symbol, triggerBtn); };
+    el('apProofCloseBtn').onclick = () => d.close();
     d.showModal();
   }
 
@@ -451,7 +458,7 @@ function initModule() {
       <div class="ap-stock-metrics"><div><small>1 hari</small><b class="${tone(m.oneDay)}">${pct(m.oneDay)}</b><em>Terhadap sesi sebelumnya</em></div><div><small>1 minggu</small><b class="${tone(m.oneWeek)}">${pct(m.oneWeek)}</b><em>5 sesi</em></div><div><small>1 bulan</small><b class="${tone(m.oneMonth)}">${pct(m.oneMonth)}</b><em>${short(h.baseDate)} – ${short(h.endDate)}</em></div><div><small>${active ? 'Floating P/L' : 'Sejak masuk konsensus'}</small><b class="${tone(m.sinceEntry)}">${pct(m.sinceEntry)}</b><em>Sejak ${short(r.entryDate)}</em></div></div>
       <div class="ap-stock-toolbar"><div>Pergerakan satu bulan<small>${short(h.baseDate || h.points[0]?.date)} – ${short(h.endDate)} · ${h.points.length} observasi</small></div><div class="ap-toggle"><button data-stock-mode="price" class="on">Harga</button><button data-stock-mode="return">Return</button></div></div><div class="ap-chart ap-stock-chart" id="apStockChart"></div>
       <details class="ap-stock-history" open><summary>Riwayat harian · ${h.points.length} observasi</summary><div class="ap-daily-wrap"><table class="ap-daily-table"><thead><tr><th>Tanggal</th><th>Close</th><th>Return harian</th><th>Return kumulatif</th></tr></thead><tbody>${h.points.slice().reverse().map((p) => `<tr><td>${short(p.date)}</td><td>${num(p.close, 0)}</td><td class="${tone(p.dayReturn)}">${pct(p.dayReturn)}</td><td class="${tone(p.cumulative)}">${pct(p.cumulative)}</td></tr>`).join('')}</tbody></table></div></details>
-      <footer class="ap-stock-foot"><div class="ap-actions"><button class="ap-btn subtle" id="apStockProof" ${state.plan.rows.some((p) => p.symbol === symbol) ? '' : 'disabled'}>Lihat screener</button><button class="ap-btn" id="apStockEdit" ${state.plan.rows.some((p) => p.symbol === symbol) ? '' : 'disabled'}>Atur RR rencana</button></div></footer>`;
+      <footer class="ap-stock-foot"><div class="ap-actions"><button class="ap-btn subtle" id="apStockProof" ${state.plan.rows.some((p) => p.symbol === symbol) ? '' : 'disabled'}>Lihat screener</button></div></footer>`;
     const draw = () => {
       const returns = state.stockMode === 'return';
       d.querySelectorAll('[data-stock-mode]').forEach((b) => { b.classList.toggle('on', b.dataset.stockMode === state.stockMode); });
@@ -460,7 +467,6 @@ function initModule() {
     el('apStockClose').onclick = () => d.close();
     d.querySelectorAll('[data-stock-mode]').forEach((b) => { b.onclick = () => { state.stockMode = b.dataset.stockMode; draw(); }; });
     el('apStockProof').onclick = () => { d.close(); showProof(symbol, triggerBtn); };
-    el('apStockEdit').onclick = () => { d.close(); showLevels(symbol, triggerBtn); };
     d.showModal();
     draw();
   }
@@ -483,21 +489,30 @@ function initModule() {
     lastTrigger = el('atRulesBtn');
     const d = el('atSettings');
     const v = state.rules;
-    d.innerHTML = `<div class="ap-dhead"><div><div class="ap-label">ASUMSI SIMULASI</div><h2 id="atSettingsTitle">Aturan trading</h2></div><button class="ap-close" id="atSettingsClose" aria-label="Tutup">×</button></div><p>Perubahan aturan menjalankan ulang seluruh simulasi.</p><form id="atSettingsForm"><div class="at-settings-grid"><label>Modal awal (Rp)<input id="atInitial" type="number" min="1000000" step="1000000" required value="${v.initial}"></label><label>Risk per posisi (%)<input id="atPerRisk" type="number" min="0.1" max="10" step="0.1" required value="${v.riskPerTrade}"></label><label>Risk total portofolio (%)<input id="atPortfolioRisk" type="number" min="0.1" max="30" step="0.1" required value="${v.portfolioRisk}"></label><label>Max hold (sesi)<select id="atMaxHold">${[3, 5, 10, 15, 20].map((n) => `<option value="${n}" ${n === v.maxHold ? 'selected' : ''}>${n} sesi</option>`).join('')}</select></label><label>Fee beli (%)<input id="atBuyFee" type="number" min="0" max="5" step="0.01" required value="${v.buyFee}"></label><label>Fee jual (%)<input id="atSellFee" type="number" min="0" max="5" step="0.01" required value="${v.sellFee}"></label><label>Slippage per sisi (%)<input id="atSlippage" type="number" min="0" max="5" step="0.01" required value="${v.slippage}"></label><label>Min hold (sesi)<select id="atMinHold">${[0, 1, 2, 3, 5].map((n) => `<option value="${n}" ${n === v.minHold ? 'selected' : ''}>${n} sesi</option>`).join('')}</select></label><label>Skip jika naik ≥ (%)<input id="atMaxChg" type="number" min="0" max="35" step="0.5" required value="${v.maxChg}"></label><label>SL maksimal (%)<input id="atMaxStop" type="number" min="0" max="30" step="0.5" required value="${v.maxStop}"></label><label>Equity market normal (%)<input id="atMaxEq" type="number" min="10" max="100" step="5" required value="${v.maxEquity}"></label><label>Equity market waspada (%)<input id="atCautionEq" type="number" min="5" max="100" step="5" required value="${v.cautionEquity}"></label><label>Equity market buruk (%)<input id="atBadEq" type="number" min="5" max="100" step="5" required value="${v.badEquity}"></label><label>Cooldown setelah sell<select id="atCooldown">${[0, 1, 2, 3].map((n) => `<option value="${n}" ${n === v.cooldown ? 'selected' : ''}>${n} sesi</option>`).join('')}</select></label></div><div id="atSettingsError" class="dn" role="status"></div><div class="ap-actions"><button class="ap-btn subtle" id="atDefaults" type="button">Reset asumsi</button><button class="ap-btn primary" type="submit">Jalankan simulasi</button></div></form>`;
+    d.innerHTML = `<div class="ap-dhead"><div><div class="ap-label">ASUMSI DAN ATURAN MODEL PORTOFOLIO</div><h2 id="atSettingsTitle">Aturan portofolio</h2></div><button class="ap-close" id="atSettingsClose" aria-label="Tutup">×</button></div>
+    <p>Aturan baku model trading Avenir Picks v21 (dikunci untuk konsistensi simulasi):</p>
+    <div class="at-rules-static-list">
+      <div class="at-rule-item"><span>Modal Awal:</span> <b>${rp(v.initial)}</b></div>
+      <div class="at-rule-item"><span>Batas Bobot per Saham:</span> <b>Maksimal 20% (maksimal 5 saham)</b></div>
+      <div class="at-rule-item"><span>Ambang Konsensus:</span> <b>Skor +3 ke atas</b></div>
+      <div class="at-rule-item"><span>Risiko per Posisi:</span> <b>3,0% dari ekuitas</b></div>
+      <div class="at-rule-item"><span>Batas Risiko Total:</span> <b>Maksimal 18% dari ekuitas</b></div>
+      <div class="at-rule-item"><span>Stop Loss Maksimal:</span> <b>10% dari harga entry</b></div>
+      <div class="at-rule-item"><span>Target Profit:</span> <b>TP2 (Penutupan + 3 × ATR harian)</b></div>
+      <div class="at-rule-item"><span>Waktu Tahan Minimum:</span> <b>5 sesi bursa</b></div>
+      <div class="at-rule-item"><span>Waktu Tahan Maksimum:</span> <b>10 sesi bursa (time exit)</b></div>
+      <div class="at-rule-item"><span>Porsi Ekuitas Normal:</span> <b>Target 80% saham · 20% kas</b></div>
+      <div class="at-rule-item"><span>Porsi Ekuitas Waspada:</span> <b>Target 60% saham · 40% kas (Foreign Flow v2 &lt; 48,4)</b></div>
+      <div class="at-rule-item"><span>Porsi Ekuitas Buruk:</span> <b>Target 40% saham · 60% kas (Foreign Flow v2 &lt; 43,0)</b></div>
+      <div class="at-rule-item"><span>Rotasi Sektor:</span> <b>Bobot ×1,5 (top 3 sektor 20 sesi), ×0,5 (bottom 3 sektor)</b></div>
+      <div class="at-rule-item"><span>Filter Net Sell Asing:</span> <b>Dilewati jika net sell asing 5 sesi &gt; 10% nilai transaksi</b></div>
+      <div class="at-rule-item"><span>Filter Kejar Sinyal:</span> <b>Dilarang beli jika kenaikan ≥ 13% atau range ≥ 10%</b></div>
+      <div class="at-rule-item"><span>Model Eksekusi:</span> <b>Pre-opening limit -2% dari close; Match di open + slip 0,05%</b></div>
+      <div class="at-rule-item"><span>Perlindungan ARB/ARA:</span> <b>Beli gagal bila ARA lock; Jual ARB match bila antrean terbuka</b></div>
+    </div>
+    <div class="ap-actions"><button class="ap-btn primary" id="atSettingsOk" type="button">Tutup</button></div>`;
     el('atSettingsClose').onclick = () => d.close();
-    el('atDefaults').onclick = () => { state.rules = { ...T.DEFAULTS }; store(); d.close(); update(); };
-    el('atSettingsForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      try {
-        const raw = { ...v, initial: +el('atInitial').value, riskPerTrade: +el('atPerRisk').value, portfolioRisk: +el('atPortfolioRisk').value, maxHold: +el('atMaxHold').value, buyFee: +el('atBuyFee').value, sellFee: +el('atSellFee').value, slippage: +el('atSlippage').value, cooldown: +el('atCooldown').value, minHold: +el('atMinHold').value, maxChg: +el('atMaxChg').value, maxStop: +el('atMaxStop').value, maxEquity: +el('atMaxEq').value, cautionEquity: +el('atCautionEq').value, badEquity: +el('atBadEq').value };
-        state.rules = T.settings(raw);
-        store();
-        d.close();
-        update();
-      } catch (err) {
-        el('atSettingsError').textContent = err.message;
-      }
-    });
+    el('atSettingsOk').onclick = () => d.close();
     d.showModal();
   }
 
@@ -554,8 +569,8 @@ function initModule() {
   }
 
   // Render Shell
-  host.innerHTML = `<header class="at-head"><div><div class="at-eyebrow">AVENIR / MODEL PORTFOLIO</div><h1>Avenir Picks</h1><p>Konsensus bergerak. Portofolio ikut berubah.</p></div><div class="at-head-right"><div id="apDate"></div><button class="ap-btn subtle" id="atRulesBtn">Aturan trading</button></div></header>
-  <div class="at-toolbar"><label>Tanggal evaluasi<select id="apSession" aria-label="Tanggal evaluasi">${_UNI.days.map((d, i) => (i >= 25 ? `<option value="${i}" ${i === state.at ? 'selected' : ''}>${esc(dt(d))}</option>` : '')).reverse().join('')}</select></label><label>Batas bobot<select id="apCap" aria-label="Batas bobot">${[10, 15, 20, 25, 30, 40, 50].map((n) => `<option value="${n}" ${n === state.cap ? 'selected' : ''}>${n}% / saham</option>`).join('')}</select></label><label>Konsensus<select id="apMin" aria-label="Konsensus">${[3, 4].map((n) => `<option value="${n}" ${state.minScore === n ? 'selected' : ''}>Skor +${n} ke atas</option>`).join('')}</select></label><div class="at-toolbar-info" id="atRuleSummary"></div><button class="ap-btn" id="apExport">Ekspor CSV</button></div>
+  host.innerHTML = `<header class="at-head"><div><div class="at-eyebrow">AVENIR / MODEL PORTFOLIO</div><h1>Avenir Picks</h1><p>Konsensus bergerak. Portofolio ikut berubah.</p></div><div class="at-head-right"><div id="apDate"></div><button class="ap-btn subtle" id="atRulesBtn">Aturan portofolio</button></div></header>
+  <div class="at-toolbar"><label>Tanggal evaluasi<select id="apSession" aria-label="Tanggal evaluasi">${_UNI.days.map((d, i) => (i >= 25 ? `<option value="${i}" ${i === state.at ? 'selected' : ''}>${esc(dt(d))}</option>` : '')).reverse().join('')}</select></label><div class="at-toolbar-info" id="atRuleSummary"></div><button class="ap-btn" id="apExport">Ekspor CSV</button></div>
   <div class="at-regime" id="atRegime" role="status"></div>
   <div class="ap-message" id="apStorage" role="status" hidden></div><div class="ap-message" id="atDataIssue" role="status" hidden></div>
   <div class="at-metrics"><div class="at-metric at-nav"><span>Nilai portofolio</span><strong id="apIndex">—</strong><small id="atCapital"></small></div><div class="at-metric"><span id="atReturnLabel">Return periode</span><strong id="atReturn">—</strong><small id="atNet"></small></div><div class="at-metric"><span>Realized P/L</span><strong id="atRealized">—</strong><small id="atRealizedSub"></small></div><div class="at-metric"><span>Floating P/L</span><strong id="atFloating">—</strong><small id="atFloatingSub"></small></div><div class="at-metric"><span>Cash</span><strong id="atCash">—</strong><small id="atCashSub"></small></div></div>
@@ -568,8 +583,6 @@ function initModule() {
   document.body.insertAdjacentHTML('beforeend', `<dialog class="ap-dialog" id="apLevelDialog" aria-labelledby="apDialogTitle"></dialog><dialog class="ap-dialog" id="apProofDialog" aria-labelledby="apProofTitle"></dialog><dialog class="ap-dialog ap-stock-dialog" id="apStockDialog" aria-labelledby="apStockTitle"></dialog><dialog class="ap-dialog at-settings-dialog" id="atSettings" aria-labelledby="atSettingsTitle"></dialog><dialog class="ap-dialog ap-stock-dialog" id="atTradeDialog" aria-labelledby="atTradeTitle"></dialog><dialog class="ap-dialog ap-stock-dialog" id="atBenchmarkDialog" aria-labelledby="atBenchmarkTitle"></dialog>`);
 
   el('apSession').addEventListener('change', () => { state.at = +el('apSession').value; state.ledgerDate = ''; state.page = 1; update(); });
-  el('apCap').addEventListener('change', () => { state.cap = +el('apCap').value; update(); });
-  el('apMin').addEventListener('change', () => { state.minScore = +el('apMin').value; update(); });
   el('apExport').addEventListener('click', exportCSV);
   el('atRulesBtn').addEventListener('click', showSettings);
   el('atBenchChoice').addEventListener('change', () => { state.benchmarkChoice = el('atBenchChoice').value; drawChart(); });
@@ -823,6 +836,10 @@ onUnmounted(() => {
 .at-benchmark-start > div { padding: 14px 16px; border: 1px solid #2E2E2E; background: #121212; border-radius: 8px; font-size: 13px; }
 .at-benchmark-start b { display: block; font-size: 19px; color: #B6B6B0; }
 .at-benchmark-table-wrap { max-height: 300px; overflow: auto; }
+.at-rules-static-list { display: grid; gap: 8px; margin: 16px 0; max-height: 380px; overflow-y: auto; padding-right: 6px; }
+.at-rule-item { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 9px 12px; background: #121212; border: 1px solid #282828; border-radius: 8px; font-size: 13.5px; }
+.at-rule-item span { color: #8E8E88; }
+.at-rule-item b { color: #46C46E; font-weight: 600; text-align: right; }
 @media (max-width: 1000px) {
   .at-metrics { grid-template-columns: repeat(2, 1fr); }
   .at-nav { grid-column: 1 / -1; }
