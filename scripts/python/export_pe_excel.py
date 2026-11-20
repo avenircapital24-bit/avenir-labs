@@ -21,6 +21,8 @@ Penggunaan:
 
 import os
 import sys
+import json
+import glob
 import argparse
 import pandas as pd
 import openpyxl
@@ -35,25 +37,64 @@ try:
 except ImportError:
     pass
 
-def create_excel_with_chart(df, ticker, output_path):
+def load_benchmark_pe_maps(output_base='storage/app/pe_output'):
+    """Memuat map PE IHSG harian, PE Sektor harian, dan mapping sektor emiten."""
+    ihsg_map = {}
+    sector_pe_map = {}
+    ticker_sector_map = {}
+
+    ihsg_csv = os.path.join(output_base, 'pe_ihsg_harian.csv')
+    if os.path.exists(ihsg_csv):
+        df_i = pd.read_csv(ihsg_csv)
+        for _, r in df_i.iterrows():
+            val = r.get('pe_ihsg')
+            if pd.notna(val):
+                ihsg_map[str(r['tanggal'])] = round(float(val), 2)
+
+    sec_csv = os.path.join(output_base, 'pe_sektor_harian.csv')
+    if os.path.exists(sec_csv):
+        df_s = pd.read_csv(sec_csv)
+        for _, r in df_s.iterrows():
+            val = r.get('pe_sektor')
+            if pd.notna(val):
+                sector_pe_map[(str(r['tanggal']), str(r['sektor']))] = round(float(val), 2)
+
+    try:
+        meta = extract_issuer_meta()
+        for tkr, info in meta.items():
+            if info.get('s'):
+                ticker_sector_map[str(tkr).upper()] = str(info['s'])
+    except Exception:
+        pass
+
+    return ihsg_map, sector_pe_map, ticker_sector_map
+
+def create_excel_with_chart(df, ticker, output_path, ihsg_map=None, sector_pe_map=None, ticker_sector=None):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = f"PE {ticker}"
     ws.views.sheetView[0].showGridLines = True
 
+    df = df.copy()
     # Standarisasi kolom seperti spreadsheet owner
-    # Pastikan ada tahun_laporan
     if 'tahun_laporan' not in df.columns and 'tanggal' in df.columns:
         df['tahun_laporan'] = df['tanggal'].apply(lambda d: int(str(d)[:4]) if str(d)[:4].isdigit() else 2026)
 
-    cols_order = ['tanggal', 'kode', 'harga', 'saham_beredar', 'tahun_laporan', 'annual_laba_idr', 'market_cap', 'pe']
-    existing_cols = [c for c in cols_order if c in df.columns]
-    df = df[existing_cols]
+    ihsg_map = ihsg_map or {}
+    sector_pe_map = sector_pe_map or {}
+
+    if 'pe_sektor' not in df.columns:
+        df['pe_sektor'] = df['tanggal'].apply(
+            lambda d: sector_pe_map.get((str(d), ticker_sector), None) if ticker_sector else None
+        )
+    if 'pe_ihsg' not in df.columns:
+        df['pe_ihsg'] = df['tanggal'].apply(lambda d: ihsg_map.get(str(d), None))
 
     # 1. Tulis Header
     headers = [
         'tanggal', 'kode', 'harga', 'saham_beredar',
-        'tahun_laporan', 'annual_laba_idr', 'Market cap', 'PE'
+        'tahun_laporan', 'annual_laba_idr', 'Market cap', 'PE',
+        'PE Sektor', 'PE IHSG'
     ]
     ws.append(headers)
 
@@ -74,7 +115,9 @@ def create_excel_with_chart(df, ticker, output_path):
         bottom=Side(style='thin', color='E0E0E0')
     )
 
-    for r_idx, row in df.iterrows():
+    for _, row in df.iterrows():
+        pe_sec_val = row.get('pe_sektor')
+        pe_ihsg_val = row.get('pe_ihsg')
         row_vals = [
             str(row.get('tanggal', '')),
             str(row.get('kode', ticker)),
@@ -83,7 +126,9 @@ def create_excel_with_chart(df, ticker, output_path):
             int(row.get('tahun_laporan', 0)),
             float(row.get('annual_laba_idr', 0)),
             float(row.get('market_cap', 0)),
-            float(row.get('pe', 0))
+            float(row.get('pe', 0)),
+            float(pe_sec_val) if pd.notna(pe_sec_val) else None,
+            float(pe_ihsg_val) if pd.notna(pe_ihsg_val) else None,
         ]
         ws.append(row_vals)
         cur_row = ws.max_row
@@ -97,44 +142,47 @@ def create_excel_with_chart(df, ticker, output_path):
         ws.cell(row=cur_row, column=6).number_format = '#,##0.00'
         ws.cell(row=cur_row, column=7).number_format = '#,##0.00'
         ws.cell(row=cur_row, column=8).number_format = '0.00'
+        ws.cell(row=cur_row, column=9).number_format = '0.00'
+        ws.cell(row=cur_row, column=10).number_format = '0.00'
 
-        for c_i in range(1, 9):
+        for c_i in range(1, 11):
             ws.cell(row=cur_row, column=c_i).border = thin_border
             ws.cell(row=cur_row, column=c_i).font = Font(name="Calibri", size=10)
 
     total_rows = len(df)
 
-    # 3. Buat Line Chart di Sisi Kanan (Kolom J baris 3)
+    # 3. Buat Line Chart di Sisi Kanan (Kolom L baris 3) membandingkan PE Emiten vs PE Sektor vs PE IHSG
     chart = LineChart()
-    chart.title = "PE"
+    chart.title = f"PE {ticker}" + (f" vs Sektor ({ticker_sector}) & IHSG" if ticker_sector else " vs IHSG")
     chart.style = 13
     chart.y_axis.title = "PE"
     chart.x_axis.number_format = "yyyy-mm-dd"
     chart.x_axis.majorTimeUnit = "days"
-    chart.width = 18
-    chart.height = 12
+    chart.width = 20
+    chart.height = 13
 
-    # Data PE di kolom 8 (baris 1 s/d total_rows + 1)
-    data_ref = Reference(ws, min_col=8, min_row=1, max_row=total_rows + 1)
+    # Data PE, PE Sektor, PE IHSG di kolom 8..10 (baris 1 s/d total_rows + 1)
+    data_ref = Reference(ws, min_col=8, max_col=10, min_row=1, max_row=total_rows + 1)
     # Kategori Tanggal di kolom 1 (baris 2 s/d total_rows + 1)
     cats_ref = Reference(ws, min_col=1, min_row=2, max_row=total_rows + 1)
 
     chart.add_data(data_ref, titles_from_data=True)
     chart.set_categories(cats_ref)
 
-    # Styling garis biru
-    if chart.series:
-        s1 = chart.series[0]
-        s1.graphicalProperties.line.solidFill = "2962FF"
-        s1.graphicalProperties.line.width = 25000  # 2.5pt
-        s1.smooth = False
+    # Styling 3 garis: Biru (Emiten), Oranye (Sektor), Hijau (IHSG)
+    colors = ["2962FF", "E67E22", "2E7D32"]
+    widths = [25000, 18000, 18000]
+    for idx_s, s_obj in enumerate(chart.series):
+        s_obj.graphicalProperties.line.solidFill = colors[idx_s % len(colors)]
+        s_obj.graphicalProperties.line.width = widths[idx_s % len(widths)]
+        s_obj.smooth = False
 
-    # Tempel chart di samping tabel (sel J3)
-    ws.add_chart(chart, "J3")
+    # Tempel chart di samping tabel (sel L3)
+    ws.add_chart(chart, "L3")
 
     # 4. Auto-lebar kolom
     for col in ws.columns:
-        if col[0].column > 8:
+        if col[0].column > 10:
             break
         max_len = max(len(str(cell.value or '')) for cell in col)
         col_letter = get_column_letter(col[0].column)
@@ -153,6 +201,7 @@ def main():
     args = parser.parse_args()
 
     os.makedirs(args.output_dir, exist_ok=True)
+    ihsg_map, sector_pe_map, ticker_sector_map = load_benchmark_pe_maps()
 
     # 1. Mode Semua Emiten (jika --all atau --ticker tidak diisi)
     is_all_mode = args.all or (args.ticker is None or args.ticker.upper() == 'ALL')
@@ -171,7 +220,7 @@ def main():
             for ticker, sub_df in grouped:
                 count += 1
                 out_xlsx = os.path.join(args.output_dir, f"PE_{ticker}_with_chart.xlsx")
-                create_excel_with_chart(sub_df, ticker, out_xlsx)
+                create_excel_with_chart(sub_df, ticker, out_xlsx, ihsg_map, sector_pe_map, ticker_sector_map.get(str(ticker).upper()))
                 if count % 50 == 0 or count == total:
                     print(f"    -> Progress: {count}/{total} file Excel selesai dibuat.")
             print(f"\n[✓] Selesai! {count} file Excel + Grafik berhasil dibuat di: {os.path.abspath(args.output_dir)}")
@@ -190,7 +239,7 @@ def main():
                     count += 1
                     sub_df = pd.DataFrame(rows)
                     out_xlsx = os.path.join(args.output_dir, f"PE_{ticker}_with_chart.xlsx")
-                    create_excel_with_chart(sub_df, ticker, out_xlsx)
+                    create_excel_with_chart(sub_df, ticker, out_xlsx, ihsg_map, sector_pe_map, ticker_sector_map.get(str(ticker).upper()))
                 if idx % 50 == 0 or idx == total:
                     print(f"    -> Progress: {idx}/{total} emiten diproses ({count} file dibuat).")
             print(f"\n[✓] Selesai! {count} file Excel + Grafik berhasil dibuat di: {os.path.abspath(args.output_dir)}")
@@ -229,7 +278,7 @@ def main():
             return
         df = pd.DataFrame(rows)
 
-    create_excel_with_chart(df, ticker, out_xlsx)
+    create_excel_with_chart(df, ticker, out_xlsx, ihsg_map, sector_pe_map, ticker_sector_map.get(ticker))
 
 if __name__ == '__main__':
     main()
