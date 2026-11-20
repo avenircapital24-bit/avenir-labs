@@ -12662,6 +12662,35 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     return (nVal != null && isFinite(nVal)) ? Number(nVal) : null;
   });
 
+  // Audit #2: Sanitasi outlier skala satuan laba kuartalan (1000x / 1000000x & pasangan kompensasi YTD seperti ANTM)
+  const validNiAbs = niArr.filter(v => v != null && isFinite(v) && v !== 0).map(v => Math.abs(v)).sort((a, b) => a - b);
+  if (validNiAbs.length >= 3) {
+    let baseMed = validNiAbs[Math.floor(Math.max(2, Math.floor((validNiAbs.length * 2) / 3)) / 2)] || validNiAbs[0];
+    if (baseMed > 0) {
+      for (let i = 0; i < niArr.length - 1; i++) {
+        const a = niArr[i], b = niArr[i + 1];
+        if (a != null && b != null && a * b < 0 && Math.abs(a) > 20 * baseMed && Math.abs(b) > 20 * baseMed) {
+          const sum2 = a + b;
+          if (Math.abs(sum2) <= 15 * baseMed) {
+            niArr[i] = Math.round((sum2 / 2) * 100) / 100;
+            niArr[i + 1] = Math.round((sum2 / 2) * 100) / 100;
+          }
+        }
+      }
+      const valid2 = niArr.filter(v => v != null && isFinite(v) && v !== 0).map(v => Math.abs(v)).sort((a, b) => a - b);
+      baseMed = valid2[Math.floor(Math.max(2, Math.floor((valid2.length * 2) / 3)) / 2)] || baseMed;
+      for (let i = 0; i < niArr.length; i++) {
+        const x = niArr[i];
+        if (x == null || x === 0) continue;
+        const ratio = Math.abs(x) / baseMed;
+        if (ratio > 15) {
+          if (Math.abs(x / 1e6) / baseMed >= 0.03 && Math.abs(x / 1e6) / baseMed <= 30) niArr[i] = Math.round((x / 1e6) * 100) / 100;
+          else if (Math.abs(x / 1e3) / baseMed >= 0.03 && Math.abs(x / 1e3) / baseMed <= 50) niArr[i] = Math.round((x / 1e3) * 100) / 100;
+        }
+      }
+    }
+  }
+
   const sharesByYear = {};
   let latestShares = null;
   for (let i = 0; i < periods.length; i++) {
@@ -12678,6 +12707,38 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     : null;
   if (!latestShares && locIssRef && locIssRef.sh > 0) {
     latestShares = Number(locIssRef.sh);
+  }
+
+  // Audit #1: Sesuaikan jumlah saham_beredar historis terhadap aksi Stock Split (contoh: BBCA 1:5 Okt 2021)
+  const histSharesByDay = new Array(pxs.length).fill(latestShares || 0);
+  if (latestShares && latestShares > 0 && pxs.length >= 10) {
+    const stdSplits = [2, 3, 4, 5, 8, 10, 12, 15, 20, 25, 50, 100];
+    let cumSplit = 1.0;
+    let cd = 0;
+    for (let i = pxs.length - 1; i > 0; i--) {
+      if (cd > 0) {
+        cd--;
+        histSharesByDay[i - 1] = Math.round(latestShares / cumSplit);
+        continue;
+      }
+      const cPrev = pxs[i - 1], cCurr = pxs[i];
+      if (cPrev > 0 && cCurr > 0 && Math.min(cPrev, cCurr) >= 25 && (cPrev / cCurr) >= 1.75) {
+        const wb = pxs.slice(Math.max(0, i - 5), i).filter(v => v > 0).sort((a, b) => a - b);
+        const wa = pxs.slice(i, Math.min(pxs.length, i + 5)).filter(v => v > 0).sort((a, b) => a - b);
+        if (wb.length >= 2 && wa.length >= 2) {
+          const medR = wb[Math.floor(wb.length / 2)] / wa[Math.floor(wa.length / 2)];
+          let bestS = stdSplits[0];
+          for (const s of stdSplits) {
+            if (Math.abs(medR - s) / s < Math.abs(medR - bestS) / bestS) bestS = s;
+          }
+          if (Math.abs(medR - bestS) / bestS <= 0.18) {
+            cumSplit *= bestS;
+            cd = 5;
+          }
+        }
+      }
+      histSharesByDay[i - 1] = Math.round(latestShares / cumSplit);
+    }
   }
 
   // Bangun titik Rolling 4-Kuartal TTM per tanggal periode
@@ -12712,7 +12773,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
 
     // Khusus P/E: Terapkan rumus Market Cap / Laba Tahunan Rolling TTM sesuai Spreadsheet
     if (metricKey === 'pe' || metricKey === 'per') {
-      const sh = sharesByYear[dtYear] || latestShares;
+      const sh = (histSharesByDay[i] > 0) ? histSharesByDay[i] : (sharesByYear[dtYear] || latestShares);
       let targetLabaB = null;
 
       if (dtStr < '2022-12-31') {

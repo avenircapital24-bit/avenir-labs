@@ -30,24 +30,115 @@ from datetime import datetime
 import pandas as pd
 import numpy as np
 
-def extract_issuer_meta(terminal_data_js='public/js/avenir-terminal-data.js'):
-    """Mengekstrak metadata emiten (Sektor, Sub-sektor, Saham Beredar) dari terminal data."""
-    if not os.path.exists(terminal_data_js):
-        return {}
-    try:
-        text = open(terminal_data_js, 'r', errors='ignore').read()
-        m = re.search(r'iss\s*:\s*(\[.*?\])\s*,\s*sec\s*:', text, re.DOTALL)
-        if not m:
-            m = re.search(r'window\.__TERMINAL_DB\s*=\s*(\{.+?\});', text, re.DOTALL)
-            if m:
-                db = json.loads(m.group(1))
-                return {x['c']: x for x in db.get('iss', [])}
-        else:
-            iss_list = json.loads(m.group(1))
-            return {x['c']: x for x in iss_list}
-    except Exception as e:
-        print(f"[!] Warning: Gagal mem-parse metadata emiten: {e}")
-    return {}
+def extract_issuer_meta(terminal_data_js='public/js/avenir-terminal-data.js', sector_master_json='resources/js/Composables/Watchlist/avenirSectorMaster.json'):
+    """Mengekstrak metadata emiten (Sektor, Sub-sektor, Saham Beredar) dari terminal data + fallback avenirSectorMaster.json."""
+    out = {}
+    if os.path.exists(sector_master_json):
+        try:
+            sec_map = json.load(open(sector_master_json, 'r', encoding='utf-8'))
+            if isinstance(sec_map, dict):
+                for k, v in sec_map.items():
+                    out[str(k).upper()] = {'c': str(k).upper(), 's': str(v)}
+        except Exception:
+            pass
+    if os.path.exists(terminal_data_js):
+        try:
+            text = open(terminal_data_js, 'r', errors='ignore').read()
+            m = re.search(r'iss\s*:\s*(\[.*?\])\s*,\s*sec\s*:', text, re.DOTALL)
+            if not m:
+                m = re.search(r'window\.__TERMINAL_DB\s*=\s*(\{.+?\});', text, re.DOTALL)
+                if m:
+                    db = json.loads(m.group(1))
+                    for x in db.get('iss', []):
+                        out[x['c']] = x
+            else:
+                iss_list = json.loads(m.group(1))
+                for x in iss_list:
+                    out[x['c']] = x
+        except Exception as e:
+            print(f"[!] Warning: Gagal mem-parse metadata emiten: {e}")
+    return out
+
+STANDARD_SPLITS = [2, 3, 4, 5, 8, 10, 12, 15, 20, 25, 50, 100]
+
+def build_historical_shares_series(close_arr, latest_sh):
+    """
+    Audit #1: Menyesuaikan jumlah saham_beredar historis terhadap aksi Stock Split / Reverse Split
+    agar sinkron dengan harga historis unadjusted (contoh: BBCA split 1:5 pada Okt 2021).
+    Memakai perbandingan median 5 hari sebelum vs 5 hari sesudah agar kebal glitch 1 hari.
+    """
+    n = len(close_arr)
+    sh_hist = [float(latest_sh)] * n
+    if n < 10 or not latest_sh or latest_sh <= 0:
+        return sh_hist
+
+    cum_factor = 1.0
+    cooldown = 0
+    for i in range(n - 1, 0, -1):
+        if cooldown > 0:
+            cooldown -= 1
+            sh_hist[i - 1] = round(latest_sh / cum_factor, 2)
+            continue
+        c_prev = close_arr[i - 1]
+        c_curr = close_arr[i]
+        if c_prev and c_curr and min(c_prev, c_curr) >= 25:
+            ratio = c_prev / c_curr
+            if ratio >= 1.75:
+                w_before = [x for x in close_arr[max(0, i - 5):i] if x and x > 0]
+                w_after = [x for x in close_arr[i:min(n, i + 5)] if x and x > 0]
+                if len(w_before) >= 2 and len(w_after) >= 2:
+                    med_ratio = float(np.median(w_before)) / float(np.median(w_after))
+                    best_s = min(STANDARD_SPLITS, key=lambda s: abs(med_ratio - s) / s)
+                    if abs(med_ratio - best_s) / best_s <= 0.18:
+                        cum_factor *= best_s
+                        cooldown = 5
+        sh_hist[i - 1] = round(latest_sh / cum_factor, 2)
+    return sh_hist
+
+
+def sanitize_quarterly_profits(ni_arr, ref_mcap_miliar=None):
+    """
+    Audit #2: Validasi skala satuan laba kuartalan (Unit Scaling / Outlier Check).
+    Mendeteksi & memperbaiki lonjakan 1.000x / 1.000.000x akibat kesalahan konversi satuan
+    maupun pasangan kompensasi YTD (contoh: ANTM Q2-Q3 2023 +1.888.092,88 & -1.886.907,41).
+    """
+    arr = [float(x) if (x is not None and np.isfinite(x)) else None for x in ni_arr]
+    valid = [abs(x) for x in arr if x is not None and x != 0]
+    if len(valid) < 3:
+        return arr
+
+    sorted_v = sorted(valid)
+    base_med = float(np.median(sorted_v[:max(3, (len(sorted_v) * 2) // 3)]))
+    if base_med <= 0:
+        return arr
+
+    # 1. Perbaiki pasangan kompensasi YTD berlawanan tanda (+X diikuti -X)
+    for i in range(len(arr) - 1):
+        a, b = arr[i], arr[i + 1]
+        if a is not None and b is not None and a * b < 0:
+            if abs(a) > 20 * base_med and abs(b) > 20 * base_med:
+                two_q_sum = a + b
+                if abs(two_q_sum) <= 15 * base_med:
+                    arr[i] = round(two_q_sum / 2.0, 2)
+                    arr[i + 1] = round(two_q_sum / 2.0, 2)
+
+    valid2 = sorted([abs(x) for x in arr if x is not None and x != 0])
+    base_med = float(np.median(valid2[:max(3, (len(valid2) * 2) // 3)]))
+
+    # 2. Perbaiki lonjakan skala satuan 1.000x / 1.000.000x
+    for i, x in enumerate(arr):
+        if x is None or x == 0:
+            continue
+        ratio = abs(x) / base_med
+        if ratio > 15:
+            if 0.03 <= abs(x / 1e6) / base_med <= 30:
+                arr[i] = round(x / 1e6, 2)
+            elif 0.03 <= abs(x / 1e3) / base_med <= 50:
+                arr[i] = round(x / 1e3, 2)
+            elif ref_mcap_miliar and abs(x) > ref_mcap_miliar * 1.5:
+                arr[i] = round(x / 1e3, 2)
+    return arr
+
 
 def calculate_emiten_pe(ticker, terminal_data_dir, meta_dict=None):
     """
@@ -103,6 +194,12 @@ def calculate_emiten_pe(ticker, terminal_data_dir, meta_dict=None):
     if not latest_sh or latest_sh <= 0:
         return None
 
+    # Audit #1 & #2: Sesuaikan saham_beredar historis terhadap stock split & bersihkan outlier skala laba
+    last_valid_px = next((float(x) for x in reversed(close) if x and x > 0), 0.0)
+    ref_mcap_miliar = (last_valid_px * latest_sh) / 1e9 if last_valid_px > 0 else None
+    ni_arr = sanitize_quarterly_profits(ni_arr, ref_mcap_miliar)
+    hist_shares = build_historical_shares_series(close, latest_sh)
+
     # Bangun tabel Rolling TTM (Trailing Twelve Months) dari kuartal
     ttm_points = []
     for i in range(len(periods)):
@@ -132,7 +229,7 @@ def calculate_emiten_pe(ticker, terminal_data_dir, meta_dict=None):
     pe_records = []
     cur_ttm_idx = 0
 
-    for d, p in zip(dates, close):
+    for idx_d, (d, p) in enumerate(zip(dates, close)):
         if p is None or p <= 0:
             continue
 
@@ -141,14 +238,15 @@ def calculate_emiten_pe(ticker, terminal_data_dir, meta_dict=None):
             cur_ttm_idx += 1
 
         cur_laba = ttm_points[cur_ttm_idx]['laba_idr']
+        sh_day = hist_shares[idx_d] if idx_d < len(hist_shares) else latest_sh
         if cur_laba and cur_laba != 0:
-            market_cap = p * latest_sh
+            market_cap = p * sh_day
             pe = round(market_cap / cur_laba, 2)
             pe_records.append({
                 'tanggal': d,
                 'kode': ticker,
                 'harga': p,
-                'saham_beredar': latest_sh,
+                'saham_beredar': sh_day,
                 'annual_laba_idr': cur_laba,
                 'market_cap': market_cap,
                 'pe': pe
@@ -199,39 +297,74 @@ def main():
         return
 
     df_all = pd.DataFrame(all_emiten_rows)
+
+    # Audit #3: Filter Kalender Hari Libur Bursa (buang tanggal dengan jumlah emiten < 500)
+    if not args.ticker:
+        day_counts = df_all.groupby('tanggal')['kode'].nunique()
+        valid_days = set(day_counts[day_counts >= 500].index)
+        dropped_days = sorted(set(day_counts.index) - valid_days)
+        if dropped_days:
+            print(f"[*] Audit #3: Membuang {len(dropped_days)} tanggal non-bursa (emiten < 500): {dropped_days}")
+            df_all = df_all[df_all['tanggal'].isin(valid_days)].copy()
+
     all_out = os.path.join(args.output_dir, "pe_all_emiten.csv")
     df_all.to_csv(all_out, index=False)
     print(f"[✓] Data P/E seluruh emiten tersimpan di: {all_out} ({len(df_all):,} baris).")
 
+    # Audit #5: Sinkronkan file PE_<TICKER>.csv yang sudah ada di output_dir agar selalu seragam dengan pe_all_emiten.csv
+    for existing_single in glob.glob(os.path.join(args.output_dir, "PE_*.csv")):
+        m_tkr = re.match(r'^PE_([A-Z0-9]+)\.csv$', os.path.basename(existing_single))
+        if m_tkr:
+            t_code = m_tkr.group(1)
+            sub_t = df_all[df_all['kode'] == t_code]
+            if not sub_t.empty:
+                sub_t.to_csv(existing_single, index=False)
+
     # Hitung Agregat P/E Sektor & IHSG
     if args.calc_aggregates:
-        print("[*] Menghitung P/E Sektor dan IHSG...")
+        print("[*] Menghitung P/E Sektor dan IHSG (Audit #4: Pemisahan Emiten Berlaba vs Semua Emiten)...")
 
-        # Tambahkan kolom sektor dari metadata
         def get_sec(tkr):
             m = meta.get(tkr)
             return m.get('s', 'Unclassified') if m else 'Unclassified'
 
         df_all['sektor'] = df_all['kode'].apply(get_sec)
+        df_prof = df_all[df_all['annual_laba_idr'] > 0].copy()
 
-        # 1. P/E IHSG (Seluruh Pasar)
-        ihsg_group = df_all.groupby('tanggal').agg(
+        # 1. P/E IHSG (Utama: Emiten Berlaba annual_laba_idr > 0 sesuai standar BEI/Bloomberg + kolom pe_all)
+        ihsg_prof = df_prof.groupby('tanggal').agg(
             total_market_cap=('market_cap', 'sum'),
             total_laba=('annual_laba_idr', 'sum'),
             emiten_count=('kode', 'nunique')
         ).reset_index()
+        ihsg_all = df_all.groupby('tanggal').agg(
+            total_market_cap_all=('market_cap', 'sum'),
+            total_laba_all=('annual_laba_idr', 'sum'),
+            emiten_count_all=('kode', 'nunique')
+        ).reset_index()
+        ihsg_group = pd.merge(ihsg_prof, ihsg_all, on='tanggal', how='right')
         ihsg_group['pe_ihsg'] = (ihsg_group['total_market_cap'] / ihsg_group['total_laba']).round(2)
+        ihsg_group['pe_profitable_only'] = ihsg_group['pe_ihsg']
+        ihsg_group['pe_all'] = (ihsg_group['total_market_cap_all'] / ihsg_group['total_laba_all']).round(2)
         ihsg_out = os.path.join(args.output_dir, "pe_ihsg_harian.csv")
         ihsg_group.to_csv(ihsg_out, index=False)
         print(f"[✓] Data P/E IHSG tersimpan di: {ihsg_out} ({len(ihsg_group)} tanggal bursa).")
 
-        # 2. P/E per Sektor
-        sector_group = df_all.groupby(['tanggal', 'sektor']).agg(
+        # 2. P/E per Sektor (Utama: Emiten Berlaba annual_laba_idr > 0 + kolom pe_all)
+        sec_prof = df_prof.groupby(['tanggal', 'sektor']).agg(
             total_market_cap=('market_cap', 'sum'),
             total_laba=('annual_laba_idr', 'sum'),
             emiten_count=('kode', 'nunique')
         ).reset_index()
+        sec_all = df_all.groupby(['tanggal', 'sektor']).agg(
+            total_market_cap_all=('market_cap', 'sum'),
+            total_laba_all=('annual_laba_idr', 'sum'),
+            emiten_count_all=('kode', 'nunique')
+        ).reset_index()
+        sector_group = pd.merge(sec_prof, sec_all, on=['tanggal', 'sektor'], how='right')
         sector_group['pe_sektor'] = (sector_group['total_market_cap'] / sector_group['total_laba']).round(2)
+        sector_group['pe_profitable_only'] = sector_group['pe_sektor']
+        sector_group['pe_all'] = (sector_group['total_market_cap_all'] / sector_group['total_laba_all']).round(2)
         sector_out = os.path.join(args.output_dir, "pe_sektor_harian.csv")
         sector_group.to_csv(sector_out, index=False)
         print(f"[✓] Data P/E Sektor tersimpan di: {sector_out} ({len(sector_group)} baris).")

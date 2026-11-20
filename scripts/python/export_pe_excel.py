@@ -196,34 +196,24 @@ def main():
             print(f"\n[✓] Selesai! {count} file Excel + Grafik berhasil dibuat di: {os.path.abspath(args.output_dir)}")
             return
 
-    # 2. Mode Satu Emiten Spesifik
+    # 2. Mode Satu Emiten Spesifik (Audit #5: Prioritaskan pe_all_emiten.csv agar selalu konsisten dengan tabel agregat)
     ticker = args.ticker.upper()
     out_xlsx = os.path.join(args.output_dir, f"PE_{ticker}_with_chart.xlsx")
 
-    # Jika user menyediakan CSV atau file CSV emiten sudah ada di storage
-    csv_candidate = args.csv or os.path.join('storage/app/pe_output', f"PE_{ticker}.csv")
-    if csv_candidate and os.path.exists(csv_candidate):
-        print(f"[*] Membaca data dari CSV: {csv_candidate}")
-        df = pd.read_csv(csv_candidate)
+    all_csv = 'storage/app/pe_output/pe_all_emiten.csv'
+    if args.csv and os.path.exists(args.csv):
+        print(f"[*] Membaca data dari CSV: {args.csv}")
+        df = pd.read_csv(args.csv)
         if 'kode' in df.columns:
             sub = df[df['kode'] == ticker]
             if len(sub) > 0:
                 df = sub
-    else:
-        # Coba cek dari pe_all_emiten.csv
-        all_csv = 'storage/app/pe_output/pe_all_emiten.csv'
-        if os.path.exists(all_csv):
-            df_all = pd.read_csv(all_csv)
-            sub = df_all[df_all['kode'] == ticker]
-            if len(sub) > 0:
-                df = sub
-            else:
-                meta = extract_issuer_meta()
-                rows = calculate_emiten_pe(ticker, 'public/js/terminal-data', meta)
-                if not rows:
-                    print(f"[!] Gagal: Data untuk {ticker} tidak ditemukan.")
-                    return
-                df = pd.DataFrame(rows)
+    elif os.path.exists(all_csv):
+        print(f"[*] Membaca data {ticker} dari master CSV: {all_csv}")
+        df_all = pd.read_csv(all_csv)
+        sub = df_all[df_all['kode'] == ticker]
+        if len(sub) > 0:
+            df = sub
         else:
             meta = extract_issuer_meta()
             rows = calculate_emiten_pe(ticker, 'public/js/terminal-data', meta)
@@ -231,6 +221,13 @@ def main():
                 print(f"[!] Gagal: Data untuk {ticker} tidak ditemukan.")
                 return
             df = pd.DataFrame(rows)
+    else:
+        meta = extract_issuer_meta()
+        rows = calculate_emiten_pe(ticker, 'public/js/terminal-data', meta)
+        if not rows:
+            print(f"[!] Gagal: Data untuk {ticker} tidak ditemukan.")
+            return
+        df = pd.DataFrame(rows)
 
     create_excel_with_chart(df, ticker, out_xlsx)
 
