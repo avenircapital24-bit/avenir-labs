@@ -63,8 +63,11 @@ def calculate_emiten_pe(ticker, terminal_data_dir, meta_dict=None):
     except Exception as e:
         return None
 
-    qreal = data.get('QREAL', {})
-    riskdata = data.get('RISKDATA', {})
+    if not isinstance(data, dict):
+        return None
+
+    qreal = data.get('QREAL') or {}
+    riskdata = data.get('RISKDATA') or {}
     dates = riskdata.get('dates', [])
     close = riskdata.get('close', [])
     if not dates or not close:
@@ -73,6 +76,8 @@ def calculate_emiten_pe(ticker, terminal_data_dir, meta_dict=None):
     periods = qreal.get('periods', [])
     raw_po = qreal.get('po', [])
     raw_ni = qreal.get('ni', [])
+    if not periods:
+        return None
 
     # Ambil laba bersih entitas induk (po), fallback ke total laba bersih (ni)
     ni_arr = []
