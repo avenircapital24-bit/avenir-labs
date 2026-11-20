@@ -543,3 +543,21 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
       5. Pastikan permission `chown -R avenir:avenir storage/` dan jalankan `php artisan optimize:clear`.
       6. Verifikasi tab `#ai-screener` dan `#avenir-picks` di `/desk-brief/watchlist`, serta cek response `GET /api/watchlist/ai-picks-data`.
       7. **Catatan Integrasi Claude API (Opsional)**: Panel "Analis AI" di `WatchlistAiScreener.vue` berjalan dalam mode lokal secara default. Jika ke depan ingin mengaktifkan narasi LLM, tambahkan endpoint backend proxy (jangan menaruh API key di frontend).
+
+30. **[PENDING] Ownership → Pemegang Saham → Tab Insider: KSEI ≥1% + Manajemen Terverifikasi + Riwayat Kepemilikan (Rencana 20 November 2026):**
+    - **Status**: BELUM DIKERJAKAN (ditunda; prioritas saat ini Panel Valuasi P/E Avenir Terminal). Kerjakan di branch `master`/Demo dulu, jangan langsung di `live`.
+    - **Referensi prototype owner**: `Avenir_Ownership_Insider_1Pct_Management_History_PROTOTYPE(1)-2.html`, blok `INSIDER TAB — KSEI >=1% + VERIFIED MANAGEMENT`. Hanya sub-tab Insider yang diperluas; menu Ownership lain tidak diubah.
+    - **File target utama**: `resources/js/Pages/OwnershipIntelligence/Components/PemegangSahamPane.vue` (computed `issuerInsider` diganti logika `koleksiInsider`).
+    - **Keputusan owner**:
+      1. **Roster direksi/komisaris bersumber dari Laporan IDX** (pelapor dengan jabatan Direksi/Direktur/Dewan Komisaris/Komisaris). DILARANG menebak jabatan dari data KSEI atau dari besar porsi saham.
+      2. **Modal Riwayat Kepemilikan** wajib reusable (`HolderHistoryModal.vue`) dan dipasang di tab **Insider** serta tab **Pemegang Saham** (klik nama).
+      3. Pemisahan Laporan IDX dari arus KSEI belum dijawab eksplisit. Default: ikuti prototype (Laporan IDX = kartu terpisah POJK 4/2024, tidak dicampur ke Δ saham/arus KSEI). Konfirmasi ulang ke owner sebelum rilis ke live.
+    - **Aturan logika wajib**:
+      - Basis tampilan = semua pemegang ≥1% KSEI + manajemen terverifikasi (termasuk yang <1%).
+      - Filter scope: `Seluruh ≥1% + manajemen` | `Pengendali / afiliasi` (kolom `CONTROLLER_OR_AFFILIATE`) | `Manajemen`. Filter aksi: `Semua | Buy | Sell`.
+      - KPI: Pemegang ≥1% · Pengendali/afiliasi · Manajemen terverifikasi · Posisi dibandingkan.
+      - Grafik arus antarposisi HANYA membandingkan investor yang teramati di kedua snapshot. Investor yang hilang dari berkas ≥1% TIDAK BOLEH dianggap 0.
+      - Grafik riwayat: titik yang tidak teramati ditandai khusus (bukan nol), ada garis Ambang 1%, toggle Persentase (%) / Jumlah saham.
+      - Buy/Sell di tabel hanya proksi perubahan saldo, bukan transaksi terbukti (wajib dicantumkan di catatan metodologi).
+    - **Backend baru yang direncanakan**: migrasi `ownership_management_roster` dan `ownership_management_holdings`, command `ownership:sync-management-roster` (turunan dari Laporan IDX), payload `managementRoster` dan `managementHoldings`, form koreksi manual di `AdminPane.vue`.
+    - **Dokumen rencana lengkap**: lihat artefak `plan_ownership_insider_management.md` (gap analysis 10 poin).

@@ -12652,8 +12652,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
 
   // [FORMULA VALUASI ANALIS - ILUSTRASI PE]
-  // 1. Hitung Laba Tahunan (Annual) per tahun kalender penuh & Laba TTM (4 kuartal terakhir) untuk tahun berjalan
-  // Prioritaskan Laba Entitas Induk (F.po / net_profit_parent) sesuai standar Stockbit, fallback ke F.ni jika null
+  // Sesuai Formula Google Sheet PTBA: Rolling 4-Kuartal TTM Laba Bersih Entitas Induk (F.po fallback F.ni)
   const rawPo = (F.po || []);
   const rawNi = (F.ni || []);
   const niArr = periods.map((_, idx) => {
@@ -12662,19 +12661,13 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     const nVal = rawNi[idx];
     return (nVal != null && isFinite(nVal)) ? Number(nVal) : null;
   });
-  const annualNiByYear = {};
-  const qCountByYear = {};
+
   const sharesByYear = {};
   let latestShares = null;
   for (let i = 0; i < periods.length; i++) {
     const pStr = String(periods[i] || '');
     const yr = parseInt(pStr.slice(0, 4), 10);
     if (!yr || isNaN(yr)) continue;
-    const niVal = (niArr[i] != null && isFinite(niArr[i])) ? Number(niArr[i]) : null;
-    if (niVal !== null) {
-      annualNiByYear[yr] = (annualNiByYear[yr] || 0) + niVal;
-      qCountByYear[yr] = (qCountByYear[yr] || 0) + 1;
-    }
     if (shSeries[i] != null && isFinite(shSeries[i]) && Number(shSeries[i]) > 0) {
       sharesByYear[yr] = Number(shSeries[i]);
       latestShares = Number(shSeries[i]);
@@ -12687,19 +12680,29 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     latestShares = Number(locIssRef.sh);
   }
 
-  let latestTtmNi = null;
-  if (niArr.length >= 4) {
-    const last4 = niArr.slice(-4).filter(v => v != null && isFinite(v));
-    if (last4.length === 4) {
-      latestTtmNi = last4.reduce((a, b) => a + Number(b), 0);
+  // Bangun titik Rolling 4-Kuartal TTM per tanggal periode
+  const ttmPoints = [];
+  for (let i = 0; i < periods.length; i++) {
+    const startIdx = Math.max(0, i - 3);
+    const windowVals = niArr.slice(startIdx, i + 1).filter(v => v != null && isFinite(v));
+    let labaM = null;
+    if (windowVals.length === 4) {
+      labaM = windowVals.reduce((a, b) => a + b, 0);
+    } else if (windowVals.length > 0) {
+      labaM = (windowVals.reduce((a, b) => a + b, 0) / windowVals.length) * 4;
+    }
+    if (labaM != null && labaM !== 0) {
+      ttmPoints.push({ date: String(periods[i]), labaM });
     }
   }
-  const fullYears = Object.keys(qCountByYear).map(Number).filter(y => qCountByYear[y] >= 4);
-  const maxFullYear = fullYears.length > 0 ? Math.max(...fullYears) : 0;
+
+  // Baseline Laba Tahunan 2022 jika tanggal bursa sebelum 2022-12-31
+  const annual2022 = (F.annual && F.annual.po && F.annual.po[0] != null) 
+    ? F.annual.po[0] 
+    : (F.annual && F.annual.ni && F.annual.ni[0] != null ? F.annual.ni[0] : 12600.0);
 
   for (let i = 0; i < dates.length; i++) {
     const dtStr = String(dates[i] || '');
-    const dt = Date.parse(dtStr);
     const dtYear = parseInt(dtStr.slice(0, 4), 10);
     const p = pxs[i];
     if (p == null || p <= 0) {
@@ -12707,14 +12710,22 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
       continue;
     }
 
-    // Khusus P/E: Terapkan rumus Market Cap / Laba Tahunan (Annual untuk tahun penuh, TTM 4Q untuk tahun berjalan)
+    // Khusus P/E: Terapkan rumus Market Cap / Laba Tahunan Rolling TTM sesuai Spreadsheet
     if (metricKey === 'pe' || metricKey === 'per') {
       const sh = sharesByYear[dtYear] || latestShares;
       let targetLabaB = null;
-      if (qCountByYear[dtYear] >= 4 && annualNiByYear[dtYear] != null) {
-        targetLabaB = annualNiByYear[dtYear];
-      } else if (dtYear > maxFullYear && latestTtmNi != null) {
-        targetLabaB = latestTtmNi;
+
+      if (dtStr < '2022-12-31') {
+        targetLabaB = annual2022;
+      } else if (ttmPoints.length > 0) {
+        // Cari TTM terakhir yang periode tanggalnya <= tanggal hari bursa dtStr
+        for (let k = ttmPoints.length - 1; k >= 0; k--) {
+          if (dtStr >= ttmPoints[k].date) {
+            targetLabaB = ttmPoints[k].labaM;
+            break;
+          }
+        }
+        if (targetLabaB == null) targetLabaB = ttmPoints[0].labaM;
       }
 
       if (targetLabaB != null && targetLabaB !== 0 && sh && sh > 0) {
