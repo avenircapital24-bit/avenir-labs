@@ -383,7 +383,11 @@ function initModule() {
     state.chased = all.filter((p) => !okS.has(p.symbol) && cf.maxChg > 0 && p.change >= cf.maxChg).map((p) => p.symbol);
     state.held = all.filter((p) => !okS.has(p.symbol) && !state.chased.includes(p.symbol)).map((p) => p.symbol);
     state.plan = E.allocate(ok, state.cap, overrides(), g.exposure, g.sectorRotation?.multipliers || {});
-    if (!recalc) { render(); return; }
+    if (!recalc) {
+      render();
+      isComputing.value = false;
+      return;
+    }
     el('apIndex').textContent = '…';
     el('apTableNote').textContent = 'Menghitung kas, posisi, dan transaksi dari awal periode…';
     setTimeout(() => {
@@ -395,6 +399,10 @@ function initModule() {
         el('atDataIssue').hidden = false;
         el('atDataIssue').textContent = `Simulasi belum dapat dihitung: ${err.message}`;
         el('apIndex').textContent = '—';
+      } finally {
+        if (token === state.token) {
+          isComputing.value = false;
+        }
       }
     }, 20);
   }
@@ -627,11 +635,11 @@ function scheduleInit() {
   isComputing.value = true;
   requestAnimationFrame(() => {
     initTimer = setTimeout(() => {
+      initTimer = null;
       try {
         initModule();
-      } finally {
+      } catch {
         isComputing.value = false;
-        initTimer = null;
       }
     }, 30);
   });
