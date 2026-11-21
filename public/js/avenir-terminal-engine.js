@@ -12540,6 +12540,11 @@ function _peDailyDb() {
   return (db && db.PE_DAILY && Array.isArray(db.PE_DAILY.dates)) ? db.PE_DAILY : null;
 }
 
+function _pbvDailyDb() {
+  const db = (typeof window !== 'undefined' && window.__TERMINAL_DB) ? window.__TERMINAL_DB : null;
+  return (db && db.PBV_DAILY && Array.isArray(db.PBV_DAILY.dates)) ? db.PBV_DAILY : null;
+}
+
 function _peDailyLookup(group, name) {
   if (!group || !name) return null;
   if (group[name]) return group[name];
@@ -12548,15 +12553,14 @@ function _peDailyLookup(group, name) {
   return k ? group[k] : null;
 }
 
-// Sejajarkan seri PE_DAILY ke array tanggal chart (forward-fill). Null jika data tidak ada.
-function _peDailyAlign(dates, series) {
-  const P = _peDailyDb();
+// Sejajarkan seri harian (PE_DAILY / PBV_DAILY) ke array tanggal chart (forward-fill). Null jika data tidak ada.
+function _dailyAlignFrom(P, dates, series, maxCap = 120) {
   if (!P || !series || !dates || !dates.length) return null;
 
   const map = {};
   P.dates.forEach((d, i) => {
     const v = series[i];
-    if (v != null && isFinite(v) && v > 0 && v <= 120) {
+    if (v != null && isFinite(v) && v > 0 && v <= maxCap) {
       map[String(d).slice(0, 10)] = v;
     }
   });
@@ -12566,8 +12570,11 @@ function _peDailyAlign(dates, series) {
     if (v != null) { last = v; any = true; }
     return last;
   });
-  if (!any) return null;
-  return rawOut;
+  return any ? rawOut : null;
+}
+
+function _peDailyAlign(dates, series) {
+  return _dailyAlignFrom(_peDailyDb(), dates, series, 120);
 }
 
 // 1. SUB-SEKTOR: Terisolasi, membaca deret sub-sektor secara dinamis dengan benchmark institusional
@@ -12583,11 +12590,11 @@ function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
   return res;
 }
 
-// 2. SEKTOR: Prioritaskan PE_DAILY (hasil generate_pe_series.py / Excel) untuk metrik P/E
+// 2. SEKTOR: Prioritaskan PE_DAILY / PBV_DAILY (hasil generate_pe_series / generate_pbv_series) untuk P/E & P/BV
 function peSektor(dates, secName, secCode, metricKey = 'pe') {
   const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
-  if (mKey === 'pe') {
-    const P = _peDailyDb();
+  if (mKey === 'pe' || mKey === 'pbv') {
+    const P = mKey === 'pbv' ? _pbvDailyDb() : _peDailyDb();
     if (P && P.sektor) {
       const codeMap = {
         A: 'Energy', B: 'Basic Materials', C: 'Industrials', D: 'Consumer Non-Cyclicals',
@@ -12598,7 +12605,7 @@ function peSektor(dates, secName, secCode, metricKey = 'pe') {
       for (const cname of candidates) {
         const s = _peDailyLookup(P.sektor, cname);
         if (s) {
-          const aligned = _peDailyAlign(dates, s);
+          const aligned = _dailyAlignFrom(P, dates, s, mKey === 'pbv' ? 50 : 120);
           if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
         }
       }
@@ -12611,14 +12618,14 @@ function peSektor(dates, secName, secCode, metricKey = 'pe') {
   return res;
 }
 
-// 3. IHSG: Prioritaskan PE_DAILY (hasil generate_pe_series.py / Excel) untuk metrik P/E
+// 3. IHSG: Prioritaskan PE_DAILY / PBV_DAILY (hasil generate_pe_series / generate_pbv_series) untuk P/E & P/BV
 function peIhsg(dates, metricKey = 'pe') {
   const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
-  if (mKey === 'pe') {
-    const P = _peDailyDb();
+  if (mKey === 'pe' || mKey === 'pbv') {
+    const P = mKey === 'pbv' ? _pbvDailyDb() : _peDailyDb();
     const s = P && P.pasar ? (P.pasar.PASAR || _peDailyLookup(P.pasar, 'PASAR')) : null;
     if (s) {
-      const aligned = _peDailyAlign(dates, s);
+      const aligned = _dailyAlignFrom(P, dates, s, mKey === 'pbv' ? 50 : 120);
       if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
     }
   }
@@ -12840,10 +12847,36 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   for (let i = 0; i < dates.length; i++) {
     const dtStr = String(dates[i] || '');
     const dtYear = parseInt(dtStr.slice(0, 4), 10);
-    const p = (metricKey === 'pe' || metricKey === 'per') ? cleanPxs[i] : pxs[i];
+    const p = (metricKey === 'pe' || metricKey === 'per' || metricKey === 'pb' || metricKey === 'pbv') ? cleanPxs[i] : pxs[i];
     if (p == null || p <= 0) {
       arr.push(null);
       continue;
+    }
+
+    // Khusus P/BV: Terapkan rumus Market Cap Harian / Ekuitas Kuartal Terakhir (IDR) sesuai Excel PBV
+    if (metricKey === 'pb' || metricKey === 'pbv') {
+      const sh = (histSharesByDay[i] > 0) ? histSharesByDay[i] : (sharesByYear[dtYear] || latestShares);
+      let targetEqB = null;
+      for (let k = periods.length - 1; k >= 0; k--) {
+        const eqv = eqSeries[k];
+        if (eqv != null && isFinite(eqv) && Number(eqv) > 0 && dtStr >= String(periods[k] || '')) {
+          targetEqB = Number(eqv);
+          break;
+        }
+      }
+      if (targetEqB == null) {
+        for (let k = 0; k < periods.length; k++) {
+          const eqv = eqSeries[k];
+          if (eqv != null && isFinite(eqv) && Number(eqv) > 0) { targetEqB = Number(eqv); break; }
+        }
+      }
+      if (targetEqB != null && targetEqB > 0 && sh && sh > 0) {
+        const marketCap = p * sh;
+        const eqFullIdr = targetEqB * 1e9;
+        const pbvVal = Math.round((marketCap / eqFullIdr) * 100) / 100;
+        arr.push((pbvVal > 0 && pbvVal <= 350) ? pbvVal : null);
+        continue;
+      }
     }
 
     // Khusus P/E: Terapkan rumus Market Cap / Laba Tahunan Rolling TTM sesuai Spreadsheet

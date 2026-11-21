@@ -2022,6 +2022,52 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
+        // [PBV DAILY TERPISAH] P/BV harian pasar & sektor dari generate_pbv_series.py (storage/app/pbv_output/)
+        $pbvDaily = ['dates' => array_values($dates), 'pasar' => [], 'sektor' => []];
+        $pbvMap = [];
+        $pbvIhsgCsv = storage_path('app/pbv_output/pbv_ihsg_harian.csv');
+        $pbvSektorCsv = storage_path('app/pbv_output/pbv_sektor_harian.csv');
+        if (file_exists($pbvIhsgCsv) && ($h = fopen($pbvIhsgCsv, "r")) !== FALSE) {
+            $hdr = fgetcsv($h, 2000, ",") ?: [];
+            $iTgl = array_search('tanggal', $hdr);
+            $iPbv = array_search('pbv_ihsg', $hdr);
+            if ($iTgl !== false && $iPbv !== false) {
+                while (($r = fgetcsv($h, 2000, ",")) !== FALSE) {
+                    $tgl = $r[$iTgl] ?? null;
+                    $val = isset($r[$iPbv]) && is_numeric($r[$iPbv]) ? (float)$r[$iPbv] : null;
+                    if ($tgl && $val !== null) $pbvMap['pasar']['PASAR'][$tgl] = round($val, 2);
+                }
+            }
+            fclose($h);
+        }
+        if (file_exists($pbvSektorCsv) && ($h = fopen($pbvSektorCsv, "r")) !== FALSE) {
+            $hdr = fgetcsv($h, 2000, ",") ?: [];
+            $iTgl = array_search('tanggal', $hdr);
+            $iSek = array_search('sektor', $hdr);
+            $iPbv = array_search('pbv_sektor', $hdr);
+            if ($iTgl !== false && $iSek !== false && $iPbv !== false) {
+                while (($r = fgetcsv($h, 2000, ",")) !== FALSE) {
+                    $tgl = $r[$iTgl] ?? null;
+                    $sek = $r[$iSek] ?? null;
+                    $val = isset($r[$iPbv]) && is_numeric($r[$iPbv]) ? (float)$r[$iPbv] : null;
+                    if ($tgl && $sek && $val !== null) $pbvMap['sektor'][$sek][$tgl] = round($val, 2);
+                }
+            }
+            fclose($h);
+        }
+        foreach ($pbvMap as $jenis => $groups) {
+            foreach ($groups as $kelompok => $byDate) {
+                $series = [];
+                $last = null;
+                foreach ($dates as $d) {
+                    $k = substr((string)$d, 0, 10);
+                    if (isset($byDate[$k])) $last = round((float)$byDate[$k], 2);
+                    $series[] = $last;
+                }
+                $pbvDaily[$jenis][$kelompok] = $series;
+            }
+        }
+
         // Fallback / Kelengkapan Otomatis: Jika PE_DAILY dari Python belum lengkap, hitung Free Float P/E langsung di PHP
         $calcFfDailyPe = function (array $stocks) use ($dates, $datePriceMap) {
             $series = [];
@@ -2070,6 +2116,7 @@ class BuildTerminalDataCommand extends Command
         $corePayload = [
             'iss' => $issList,
             'PE_DAILY' => $peDaily,
+            'PBV_DAILY' => $pbvDaily,
             'DATES' => $dates,
             'INDDATA' => $indDataObj,
             'IDXDATA' => $idxDataObj,
@@ -2101,6 +2148,9 @@ class BuildTerminalDataCommand extends Command
                 }
                 if (!empty($peDaily)) {
                     $existingDb['PE_DAILY'] = $peDaily;
+                }
+                if (!empty($pbvDaily['pasar']) || !empty($pbvDaily['sektor'])) {
+                    $existingDb['PBV_DAILY'] = $pbvDaily;
                 }
                 $existingDb['updated_at'] = date('Y-m-d H:i:s');
                 $coreJsContent = "window.__TERMINAL_DB = " . json_encode($existingDb, JSON_UNESCAPED_SLASHES) . ";\n";
