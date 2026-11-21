@@ -8,16 +8,7 @@
   Disinkronkan 1:1 dengan PRD-Avenir-AI-Avenir-Picks & Avenir · Watchlist.html.
 -->
 <template>
-  <div>
-    <div v-if="isComputing" class="ap-lazy-loading">
-      <div class="ap-lazy-spinner"></div>
-      <div>
-        <strong>Menyiapkan Avenir Picks… ({{ computeProgress }}%)</strong>
-        <span>Menghitung simulasi portofolio 130 hari &amp; perbandingan benchmark IHSG/LQ45</span>
-      </div>
-    </div>
-    <div v-show="!isComputing" ref="hostEl" id="avenirPicks" class="ap at"></div>
-  </div>
+  <div ref="hostEl" id="avenirPicks" class="ap at"></div>
 </template>
 
 <script setup>
@@ -35,9 +26,6 @@ const props = defineProps({
 });
 
 const hostEl = ref(null);
-const isComputing = ref(true);
-const computeProgress = ref(0);
-let initTimer = null;
 const dialogIds = ['apLevelDialog', 'apProofDialog', 'apStockDialog', 'atSettings', 'atTradeDialog', 'atBenchmarkDialog'];
 
 function cleanupDialogs() {
@@ -369,8 +357,7 @@ function initModule() {
     renderTable();
   }
 
-  async function update(recalc = true) {
-    const token = ++state.token;
+  function update(recalc = true) {
     state.regime = E.regime(state.at, config());
     const cf = T.settings(config());
     const g = state.regime;
@@ -384,36 +371,17 @@ function initModule() {
     state.chased = all.filter((p) => !okS.has(p.symbol) && cf.maxChg > 0 && p.change >= cf.maxChg).map((p) => p.symbol);
     state.held = all.filter((p) => !okS.has(p.symbol) && !state.chased.includes(p.symbol)).map((p) => p.symbol);
     state.plan = E.allocate(ok, state.cap, overrides(), g.exposure, g.sectorRotation?.multipliers || {});
-    if (!recalc) {
-      render();
-      isComputing.value = false;
-      return;
-    }
-    el('apIndex').textContent = '…';
-    el('apTableNote').textContent = 'Menghitung kas, posisi, dan transaksi dari awal periode…';
-    computeProgress.value = 0;
-    try {
-      const history = await T.runAsync(state.at, config(), {
-        onProgress: (done, total) => {
-          if (token === state.token) {
-            computeProgress.value = Math.min(100, Math.round((done / total) * 100));
-          }
-        },
-        shouldAbort: () => token !== state.token,
-      });
-      if (token !== state.token || !history) return;
-      state.history = history;
-      render();
-    } catch (err) {
-      if (token !== state.token) return;
-      el('atDataIssue').hidden = false;
-      el('atDataIssue').textContent = `Simulasi belum dapat dihitung: ${err.message}`;
-      el('apIndex').textContent = '—';
-    } finally {
-      if (token === state.token) {
-        isComputing.value = false;
+    if (recalc) {
+      try {
+        state.history = T.run(state.at, config());
+      } catch (err) {
+        el('atDataIssue').hidden = false;
+        el('atDataIssue').textContent = `Simulasi belum dapat dihitung: ${err.message}`;
+        el('apIndex').textContent = '—';
+        return;
       }
     }
+    render();
   }
 
   function showProof(symbol, triggerBtn) {
@@ -639,55 +607,12 @@ function initModule() {
   update();
 }
 
-function scheduleInit() {
-  if (initTimer) clearTimeout(initTimer);
-  isComputing.value = true;
-  requestAnimationFrame(() => {
-    initTimer = setTimeout(() => {
-      initTimer = null;
-      try {
-        initModule();
-      } catch {
-        isComputing.value = false;
-      }
-    }, 30);
-  });
-}
-
-onMounted(scheduleInit);
-watch(() => [props.uni, props.benchmarks], scheduleInit);
-onUnmounted(() => {
-  if (initTimer) clearTimeout(initTimer);
-  cleanupDialogs();
-});
+onMounted(initModule);
+watch(() => [props.uni, props.benchmarks], initModule);
+onUnmounted(cleanupDialogs);
 </script>
 
 <style>
-.ap-lazy-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  min-height: 260px;
-  margin-top: 8px;
-  padding: 28px;
-  border: 1px solid #2E2E2E;
-  border-radius: 18px;
-  background: #121212;
-  color: #EAEAE7;
-}
-.ap-lazy-loading strong { display: block; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
-.ap-lazy-loading span { display: block; font-size: 12.5px; color: #8E8E88; }
-.ap-lazy-spinner {
-  width: 22px;
-  height: 22px;
-  border: 2.5px solid #2E2E2E;
-  border-top-color: #46C46E;
-  border-radius: 50%;
-  animation: apSpin .75s linear infinite;
-  flex-shrink: 0;
-}
-@keyframes apSpin { to { transform: rotate(360deg); } }
 .ap.at {
   --ap-green: #46C46E; --ap-red: #E2705C; --ap-ink: #EAEAE7; --ap-muted: #8E8E88; --ap-line: #2E2E2E;
   --sans: Arial, Arimo, 'Liberation Sans', 'DejaVu Sans', sans-serif;
