@@ -101,20 +101,38 @@ def sanitize_split_price_glitches(close_arr):
         i += 1
     return arr
 
-def build_historical_shares_series(close_arr, latest_sh):
+KNOWN_STOCK_SPLITS = {
+    'BYAN': [('2022-12-02', 10.0)],
+}
+
+def build_historical_shares_series(close_arr, latest_sh, dates=None, ticker=None):
     """
     Audit #1: Menyesuaikan jumlah saham_beredar historis terhadap aksi Stock Split / Reverse Split
-    agar sinkron dengan harga historis unadjusted (contoh: BBCA split 1:5 pada Okt 2021).
-    Memakai perbandingan median 5 hari sebelum vs 5 hari sesudah agar kebal glitch 1 hari.
+    agar sinkron dengan harga historis unadjusted (contoh: BBCA split 1:5 pada Okt 2021, BYAN 1:10 Des 2022).
+    Memakai daftar resmi KNOWN_STOCK_SPLITS terlebih dahulu jika tersedia, lalu deteksi otomatis median 5 hari.
     """
     n = len(close_arr)
     sh_hist = [float(latest_sh)] * n
     if n < 10 or not latest_sh or latest_sh <= 0:
         return sh_hist
 
+    known_list = KNOWN_STOCK_SPLITS.get(str(ticker or '').upper(), [])
+    known_idx_ratios = {}
+    if dates and len(dates) == n and known_list:
+        for ex_d, ratio in known_list:
+            for idx in range(1, n):
+                if str(dates[idx]) >= ex_d and str(dates[idx - 1]) < ex_d:
+                    known_idx_ratios[idx] = float(ratio)
+                    break
+
     cum_factor = 1.0
     cooldown = 0
     for i in range(n - 1, 0, -1):
+        if i in known_idx_ratios:
+            cum_factor *= known_idx_ratios[i]
+            cooldown = 8
+            sh_hist[i - 1] = round(latest_sh / cum_factor, 2)
+            continue
         if cooldown > 0:
             cooldown -= 1
             sh_hist[i - 1] = round(latest_sh / cum_factor, 2)
@@ -239,7 +257,7 @@ def calculate_emiten_pe(ticker, terminal_data_dir, meta_dict=None):
     last_valid_px = next((float(x) for x in reversed(close) if x and x > 0), 0.0)
     ref_mcap_miliar = (last_valid_px * latest_sh) / 1e9 if last_valid_px > 0 else None
     ni_arr = sanitize_quarterly_profits(ni_arr, ref_mcap_miliar)
-    hist_shares = build_historical_shares_series(close, latest_sh)
+    hist_shares = build_historical_shares_series(close, latest_sh, dates=dates, ticker=ticker)
 
     # Bangun tabel Rolling TTM (Trailing Twelve Months) dari kuartal
     ttm_points = []
