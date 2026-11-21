@@ -264,6 +264,12 @@ onMounted(() => {
     if (h === '#ai-screener') switchMode('ai');
     else if (h === '#avenir-picks') switchMode('picks');
     else if (h === '#investing') switchMode('investing');
+    else {
+        // Prefetch JSON terbaru di background agar saat pindah ke AI Screener / Avenir Picks langsung siap
+        setTimeout(() => {
+            if (!aiPicksData.value && !aiPicksLoading.value) loadAiPicksData();
+        }, 350);
+    }
 });
 
 const currentSectionsData = computed(() => {

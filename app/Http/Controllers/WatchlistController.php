@@ -959,10 +959,22 @@ PROMPT;
                 . ',"screenData":' . File::get($snapPath)
                 . ',"benchmarks":' . File::get($benchPath) . '}';
 
-            return response($payload, 200, [
+            $headers = [
                 'Content-Type' => 'application/json; charset=utf-8',
                 'Cache-Control' => 'public, max-age=300, stale-while-revalidate=3600',
-            ]);
+                'Vary' => 'Accept-Encoding',
+            ];
+
+            if (function_exists('gzencode') && str_contains($request->header('Accept-Encoding', ''), 'gzip')) {
+                $gz = gzencode($payload, 6);
+                if ($gz !== false) {
+                    $headers['Content-Encoding'] = 'gzip';
+                    $headers['Content-Length'] = (string) strlen($gz);
+                    return response($gz, 200, $headers);
+                }
+            }
+
+            return response($payload, 200, $headers);
         }
 
         $uni = null;
