@@ -102,7 +102,11 @@ def sanitize_split_price_glitches(close_arr):
     return arr
 
 KNOWN_STOCK_SPLITS = {
+    'BBCA': [('2021-10-13', 5.0)],
     'BYAN': [('2022-12-02', 10.0)],
+    'BMRI': [('2023-04-04', 2.0)],
+    'PTRO': [('2025-01-03', 10.0)],
+    'CUAN': [('2025-07-15', 10.0)],
 }
 
 def build_historical_shares_series(close_arr, latest_sh, dates=None, ticker=None):
@@ -427,6 +431,41 @@ def main():
         sector_out = os.path.join(args.output_dir, "pe_sektor_harian.csv")
         sector_group.to_csv(sector_out, index=False)
         print(f"[✓] Data P/E Sektor tersimpan di: {sector_out} ({len(sector_group)} baris).")
+
+        # Tahap 4: Step-Change Audit Guard & Automated Sanity Check (> 15% daily jump)
+        df_sorted = df_all.sort_values(['kode', 'tanggal']).copy()
+        df_sorted['prev_mcap'] = df_sorted.groupby('kode')['market_cap'].shift(1)
+        df_sorted['mcap_ratio'] = df_sorted['market_cap'] / df_sorted['prev_mcap']
+        step_anomalies = df_sorted[
+            df_sorted['prev_mcap'].notna() &
+            (df_sorted['prev_mcap'] > 0) &
+            ((df_sorted['mcap_ratio'] < 0.4) | (df_sorted['mcap_ratio'] > 2.5))
+        ][['tanggal', 'kode', 'sektor', 'prev_mcap', 'market_cap', 'mcap_ratio']]
+        step_audit_out = os.path.join(args.output_dir, "audit_step_changes.csv")
+        step_anomalies.to_csv(step_audit_out, index=False)
+        print(f"[*] Step-Change Audit Guard: {len(step_anomalies)} kejadian market_cap di luar 0.4x-2.5x tercatat di {step_audit_out}.")
+
+        jump_rows = []
+        ihsg_s = ihsg_group.sort_values('tanggal').reset_index(drop=True)
+        for i in range(1, len(ihsg_s)):
+            p_prev, p_cur = ihsg_s.loc[i - 1, 'pe_ihsg'], ihsg_s.loc[i, 'pe_ihsg']
+            if pd.notna(p_prev) and pd.notna(p_cur) and p_prev > 0:
+                chg = abs(p_cur - p_prev) / p_prev
+                if chg > 0.15:
+                    jump_rows.append({'tanggal': ihsg_s.loc[i, 'tanggal'], 'kelompok': 'IHSG', 'pe_prev': p_prev, 'pe_cur': p_cur, 'pct_chg': round(chg * 100, 2)})
+
+        for sec_name, grp in sector_group.sort_values(['sektor', 'tanggal']).groupby('sektor'):
+            grp = grp.reset_index(drop=True)
+            for i in range(1, len(grp)):
+                p_prev, p_cur = grp.loc[i - 1, 'pe_sektor'], grp.loc[i, 'pe_sektor']
+                if pd.notna(p_prev) and pd.notna(p_cur) and p_prev > 0:
+                    chg = abs(p_cur - p_prev) / p_prev
+                    if chg > 0.15:
+                        jump_rows.append({'tanggal': grp.loc[i, 'tanggal'], 'kelompok': sec_name, 'pe_prev': p_prev, 'pe_cur': p_cur, 'pct_chg': round(chg * 100, 2)})
+
+        jumps_out = os.path.join(args.output_dir, "audit_pe_jumps.csv")
+        pd.DataFrame(jump_rows).to_csv(jumps_out, index=False)
+        print(f"[*] Sanity Check (>15% daily PE jump): {len(jump_rows)} temuan tersimpan di {jumps_out}.")
 
     print("\n[✓] Selesai! Semua file CSV tersimpan di folder:", os.path.abspath(args.output_dir))
 
