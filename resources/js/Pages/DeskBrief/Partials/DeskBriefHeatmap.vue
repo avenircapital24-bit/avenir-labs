@@ -48,6 +48,16 @@
       </div>
     </div>
 
+    <!-- Scale Legend & Breadth Counter (Top Full-Width) -->
+    <div class="scale scale-top">
+      <div class="scale-labels">
+        <span class="breadth-down">▼ {{ breadthStats.down }} Emiten Turun</span>
+        <span v-if="breadthStats.flat > 0" class="breadth-flat">{{ breadthStats.flat }} Tetap</span>
+        <span class="breadth-up">▲ {{ breadthStats.up }} Emiten Naik</span>
+      </div>
+      <span id="stmapScale" class="scale-bar"></span>
+    </div>
+
     <!-- Main Container -->
     <div id="stmap" ref="stmapContainer">
       <!-- HEATMAP VIEW MODE -->
@@ -199,16 +209,6 @@
           </div>
         </div>
       </template>
-    </div>
-
-    <!-- Scale Legend & Breadth Counter -->
-    <div class="scale">
-      <span class="breadth-down">▼ {{ breadthStats.down }} Emiten Turun</span>
-      <div class="scale-center">
-        <span id="stmapScale" class="scale-bar"></span>
-        <span v-if="breadthStats.flat > 0" class="breadth-flat">{{ breadthStats.flat }} Tetap</span>
-      </div>
-      <span class="breadth-up">▲ {{ breadthStats.up }} Emiten Naik</span>
     </div>
   </div>
 </template>
@@ -779,12 +779,12 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
   color: #000000;
 }
 
-.scale { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 11px; font-family: var(--mono); }
-.scale-center { display: flex; align-items: center; gap: 8px; }
-.scale-bar { display: flex; height: 8px; width: 160px; border-radius: 3px; overflow: hidden; }
+.scale { display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 700; color: var(--muted); margin: 0 0 12px; font-family: var(--mono); }
+.scale-labels { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; }
+.scale-bar { display: flex; height: 10px; width: 100%; border-radius: 4px; overflow: hidden; }
 .breadth-down { color: #F2596E; white-space: nowrap; }
 .breadth-up { color: #35D68F; white-space: nowrap; }
-.breadth-flat { font-size: 10px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.breadth-flat { font-size: 10.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
 
 @media (max-width: 768px) {
   .stmap-head {
@@ -813,6 +813,6 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
     font-size: 11px;
   }
   .scale { font-size: 10px; }
-  .scale-bar { width: 96px; }
+  .scale-bar { width: 100%; height: 9px; }
 }
 </style>

@@ -604,6 +604,21 @@ function initSearch(){
   const doSearch = () => {
     if(!gsInput) return;
     let raw = gsInput.value.trim();
+    if(activeTab.value === 'insiderPane') {
+      let parts = raw.split(' - ');
+      let searchVal = raw ? (parts.length > 1 ? parts[0].trim() : raw) : '';
+      insiderSearch = searchVal;
+      if(searchVal && insiderDate === 'latest') {
+        const movs = allInsiderMovements();
+        const availDates = [...new Set(movs.map(m => m.dateNow).filter(Boolean))].sort((a,b) => parseKseiDate(b) - parseKseiDate(a));
+        const latestDate = availDates[0];
+        const qUpper = searchVal.toUpperCase();
+        const hasInLatest = latestDate && movs.some(m => m.dateNow === latestDate && (m.ticker.toUpperCase().includes(qUpper) || (m.investor || '').toUpperCase().includes(qUpper)));
+        if(!hasInLatest) insiderDate = 'all';
+      }
+      renderInsider();
+      return;
+    }
     if(!raw) return;
     let parts = raw.split(' - ');
     let q = (parts[0] || raw).trim().toUpperCase();
@@ -611,7 +626,10 @@ function initSearch(){
            || entityArr.find(e=>(e.label||'').toUpperCase()===q)
            || entityArr.find(e=>(e.label||'').toUpperCase().includes(q)) 
            || entityArr.find(e=>(e.norm||'').includes(q.replace(/[^A-Z0-9]+/g,' ')));
-    if(hit) setSelected(hit.key);
+    if(hit) {
+      setSelected(hit.key);
+      if(activeTab.value !== 'networkPane') switchTab('networkPane');
+    }
   };
   if(goBtn) goBtn.onclick = doSearch;
   if(gsInput) {
