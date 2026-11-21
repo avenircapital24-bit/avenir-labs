@@ -12725,22 +12725,81 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     latestShares = Number(locIssRef.sh);
   }
 
-  // Audit #1: Sesuaikan jumlah saham_beredar historis terhadap aksi Stock Split (contoh: BBCA 1:5 Okt 2021)
-  const histSharesByDay = new Array(pxs.length).fill(latestShares || 0);
-  if (latestShares && latestShares > 0 && pxs.length >= 10) {
-    const stdSplits = [2, 3, 4, 5, 8, 10, 12, 15, 20, 25, 50, 100];
+  // Audit #1: Bersihkan glitch harga split 1-3 hari & sesuaikan jumlah saham_beredar historis (KNOWN_STOCK_SPLITS + deteksi otomatis)
+  const stdSplits = [2, 3, 4, 5, 8, 10, 12, 15, 20, 25, 50, 100];
+  const cleanPxs = pxs.slice();
+  for (let i = 1; i < cleanPxs.length - 1; ) {
+    const prevPx = cleanPxs[i - 1], curPx = cleanPxs[i];
+    if (!(prevPx > 0 && curPx > 0)) { i++; continue; }
+    if (Math.max(curPx / prevPx, prevPx / curPx) >= 2.5) {
+      let fixed = false;
+      for (let j = i + 1; j < Math.min(cleanPxs.length, i + 4); j++) {
+        const nextPx = cleanPxs[j];
+        if (!(nextPx > 0)) continue;
+        if (Math.max(nextPx / prevPx, prevPx / nextPx) <= 1.65 && Math.max(curPx / nextPx, nextPx / curPx) >= 2.5) {
+          const ref = (prevPx + nextPx) / 2.0;
+          for (let k = i; k < j; k++) {
+            const pk = cleanPxs[k];
+            if (!(pk > 0)) continue;
+            const rawS = Math.max(pk / ref, ref / pk);
+            let bestS = stdSplits[0];
+            for (const s of stdSplits) {
+              if (Math.abs(rawS - s) / s < Math.abs(rawS - bestS) / bestS) bestS = s;
+            }
+            if (Math.abs(rawS - bestS) / bestS <= 0.35) {
+              cleanPxs[k] = pk > ref ? Math.round((pk / bestS) * 100) / 100 : Math.round((pk * bestS) * 100) / 100;
+            }
+          }
+          i = j;
+          fixed = true;
+          break;
+        }
+      }
+      if (fixed) continue;
+    }
+    i++;
+  }
+
+  const KNOWN_STOCK_SPLITS = {
+    BBCA: [['2021-10-13', 5]],
+    BYAN: [['2022-12-02', 10]],
+    BMRI: [['2023-04-04', 2]],
+    PTRO: [['2025-01-03', 10]],
+    CUAN: [['2025-07-15', 10]]
+  };
+  const knownIdxRatios = {};
+  const kList = KNOWN_STOCK_SPLITS[String(code || '').toUpperCase()] || [];
+  if (dates.length === cleanPxs.length && kList.length) {
+    for (const [exD, ratio] of kList) {
+      for (let idx = 1; idx < dates.length; idx++) {
+        if (String(dates[idx]) >= exD && String(dates[idx - 1]) < exD) {
+          knownIdxRatios[idx] = Number(ratio);
+          break;
+        }
+      }
+    }
+  }
+
+  const histSharesByDay = new Array(cleanPxs.length).fill(latestShares || 0);
+  if (latestShares && latestShares > 0 && cleanPxs.length >= 10) {
     let cumSplit = 1.0;
     let cd = 0;
-    for (let i = pxs.length - 1; i > 0; i--) {
+    for (let i = cleanPxs.length - 1; i > 0; i--) {
+      if (knownIdxRatios[i]) {
+        cumSplit *= knownIdxRatios[i];
+        cd = 8;
+        histSharesByDay[i - 1] = Math.round(latestShares / cumSplit);
+        continue;
+      }
       if (cd > 0) {
         cd--;
         histSharesByDay[i - 1] = Math.round(latestShares / cumSplit);
         continue;
       }
-      const cPrev = pxs[i - 1], cCurr = pxs[i];
+      const cPrev = cleanPxs[i - 1], cCurr = cleanPxs[i];
       if (cPrev > 0 && cCurr > 0 && Math.min(cPrev, cCurr) >= 25 && (cPrev / cCurr) >= 1.75) {
-        const wb = pxs.slice(Math.max(0, i - 5), i).filter(v => v > 0).sort((a, b) => a - b);
-        const wa = pxs.slice(i, Math.min(pxs.length, i + 5)).filter(v => v > 0).sort((a, b) => a - b);
+        const wb = cleanPxs.slice(Math.max(0, i - 5), i).filter(v => v > 0).sort((a, b) => a - b);
+        const wa = cleanPxs.slice(i, Math.min(cleanPxs.length, i + 5)).filter(v => v > 0).sort((a, b) => a - b);
         if (wb.length >= 2 && wa.length >= 2) {
           const medR = wb[Math.floor(wb.length / 2)] / wa[Math.floor(wa.length / 2)];
           let bestS = stdSplits[0];
@@ -12781,7 +12840,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   for (let i = 0; i < dates.length; i++) {
     const dtStr = String(dates[i] || '');
     const dtYear = parseInt(dtStr.slice(0, 4), 10);
-    const p = pxs[i];
+    const p = (metricKey === 'pe' || metricKey === 'per') ? cleanPxs[i] : pxs[i];
     if (p == null || p <= 0) {
       arr.push(null);
       continue;
