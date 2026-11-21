@@ -1044,14 +1044,11 @@ onMounted(() => {
   gap: 3px;
   background: #09100e;
   border: 1px solid #23322d;
-  border-radius: 9999px;
-  padding: 3px;
 }
 .fs-pill {
   background: transparent;
   border: none;
   color: var(--text-dim, #8fa09a);
-  border-radius: 9999px;
   padding: 5px 14px;
   font-size: 11.5px;
   font-weight: 500;
@@ -1063,10 +1060,12 @@ onMounted(() => {
   background: rgba(53, 208, 111, 0.12);
 }
 .fs-pill.active {
-  background: var(--green, #35d06f);
-  color: #001b0b;
-  font-weight: 700;
-  box-shadow: 0 2px 10px rgba(53, 208, 111, 0.35);
+  background: #1d2a21 !important;
+  color: #7ddc97 !important;
+  border-color: #2c4a35!important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.2) !important;
+  border-radius: 2px !important;
 }
 .fs-options {
   display: flex;
@@ -1112,8 +1111,6 @@ onMounted(() => {
   gap: 2px;
   background: #09100e;
   border: 1px solid #23322d;
-  border-radius: 9999px;
-  padding: 3px;
 }
 .fs-btn {
   background: transparent;
@@ -1122,7 +1119,6 @@ onMounted(() => {
   padding: 4px 11px;
   font-size: 11.5px;
   font-weight: 600;
-  border-radius: 9999px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -1131,10 +1127,10 @@ onMounted(() => {
   background: rgba(53, 208, 111, 0.12);
 }
 .fs-btn.active {
-  background: var(--green, #35d06f);
-  color: #001b0b;
+  background: #1d2a21 !important;
+  color: #7ddc97 !important;
+  border-color: #2c4a35!important;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgba(53, 208, 111, 0.3);
 }
 .fs-content-card {
   padding: 16px;

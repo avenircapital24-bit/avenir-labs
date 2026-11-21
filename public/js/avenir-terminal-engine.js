@@ -1421,27 +1421,27 @@ function renderFinancial(){
     const backupUrl = 'https://sectors.app/logo/' + i.c + '.png';
     
     fb.innerHTML = `
-    <div class="card" style="display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-bottom:16px">
+    <div class="card" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;padding-bottom:16px">
       
 
       <!-- BAGIAN KANAN: KOTAK KPI (Rata Kiri & Atas) -->
       <div style="display:grid;grid-template-columns:repeat(4, minmax(75px, 1fr));gap:10px;width:100%;max-width:440px;align-content:start">
-        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
+        <div style="background:transparent;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
           <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">EPS</div>
           <div class="finbig num ${finLast(Q.eps)>0?'up':'dn'}" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.eps),2)}</div>
           <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartal terakhir</div>
         </div>
-        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
+        <div style="background:transparent;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
           <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">ROE</div>
           <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.roe),1)}<span class="finu" style="font-size:11px">%</span></div>
           <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartalan</div>
         </div>
-        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
+        <div style="background:transparent;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
           <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">NET MARGIN</div>
           <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.npm),1)}<span class="finu" style="font-size:11px">%</span></div>
           <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartalan</div>
         </div>
-        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
+        <div style="background:transparent;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
           <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">D/E</div>
           <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(i.der,2)}<span class="finu" style="font-size:11px">×</span></div>
           <div class="fins" style="font-size:10px;color:var(--text-dimmer)">MRQ</div>

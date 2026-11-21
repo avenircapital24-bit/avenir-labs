@@ -76,11 +76,11 @@
           <div class="chd">
             <div class="t">Struktur Pemegang Saham</div>
             <div class="h" id="pfOwnAsof">&mdash;</div>
+            <div class="own-toggle" id="pfOwnToggle">
+              <button data-mode="1" class="on">&gt; 1%</button><button data-mode="100">100%</button>
+            </div>
           </div>
-          <div class="own-toggle" id="pfOwnToggle">
-            <button data-mode="1" class="on">&gt; 1%</button><button data-mode="100">100%</button>
-          </div>
-          <div class="own-bar" id="pfOwnBar"></div>
+          <!-- <div class="own-bar" id="pfOwnBar"></div> -->
           <div class="own-legend" id="pfOwnLegend"></div>
           <table class="own-table" id="pfOwnTable"></table>
           <div class="srcline" id="pfOwnSrc"></div>

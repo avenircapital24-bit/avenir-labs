@@ -148,7 +148,7 @@ function handleCloseTvModal() {
       <div class="hero-left flex items-center gap-3.5">
         <div>
           <!-- LOGO DIPINDAH KE DALAM H1 -->
-          <h1 class="flex items-center gap-2 flex-wrap">
+          <h1 class="flex items-center justify-center gap-2 flex-wrap">
             <span id="heroTk">—</span>
             <div class="w-10 h-10 rounded-none overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
               <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-none" />
@@ -156,7 +156,7 @@ function handleCloseTvModal() {
                 {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
               </div>
             </div>
-            <span id="heroTkBadge"></span> 
+            <!-- <span id="heroTkBadge"></span>  -->
             <span class="name" id="heroName">—</span>
           </h1>
           
