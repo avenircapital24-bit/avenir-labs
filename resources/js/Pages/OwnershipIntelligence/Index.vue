@@ -69,8 +69,8 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <Head title="Ownership Intelligence" />
   <Head>
-    <title>Avenir Ownership Intelligence</title>
     <meta name="description" content="Pemetaan kepemilikan lintas emiten: jaringan investor, transaksi insider & pemegang saham besar, serta pemetaan grup konglomerasi." />
     <meta property="og:title" content="Avenir Ownership Intelligence" />
     <meta property="og:description" content="Pemetaan kepemilikan lintas emiten: jaringan investor, transaksi insider & pemegang saham besar, serta pemetaan grup konglomerasi." />
