@@ -4,12 +4,6 @@
 -->
 <template>
     <div class="ccontainer" v-if="hasConsensus">
-        <!-- Kartu Kinerja Konsensus & Simulasi Portofolio (PRD-Avenir-Kinerja.pdf) -->
-        <WatchlistConsensusCard 
-            v-if="mode === 'trading'" 
-            :kinerjaData="kinerjaData" 
-        />
-
         <div class="sechd">
             <h2>{{ mode === 'trading' ? 'Konsensus Screener' : 'Konsensus Fundamental' }}</h2>
             <div class="s">
@@ -185,7 +179,6 @@
 
 <script setup>
 import { computed } from 'vue';
-import WatchlistConsensusCard from './WatchlistConsensusCard.vue';
 
 // Mapping nama screener → tier (1=kuat, 2=netral, 3=peringatan)
 // Tier kuat (hijau kalau bukan warning)
