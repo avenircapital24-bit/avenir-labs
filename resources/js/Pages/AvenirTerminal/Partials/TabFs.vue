@@ -1041,13 +1041,11 @@ onMounted(() => {
 }
 .fs-pills {
   display: inline-flex;
-  gap: 3px;
   background: #09100e;
-  border: 1px solid #23322d;
 }
 .fs-pill {
   background: transparent;
-  border: none;
+  border: 1px solid #23322d;
   color: var(--text-dim, #8fa09a);
   padding: 5px 14px;
   font-size: 11.5px;

@@ -79,12 +79,29 @@
 
 </template>
 <style scoped>
-.adh-kotak.qk4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:1px;background:var(--border,#23322d);
-  border:1px solid var(--border,#23322d);border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
-.adh-kotak div{background:var(--panel-alt,#09100e);padding:3px 4px;margin:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
+.adh-kotak.qk4
+{display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:1px;
+  border-radius:6px;
+  overflow:hidden;
+  margin:0 0 12px;
+  padding:0
+}
+.adh-kotak div{
+  background:transparent;
+  padding:3px 4px;
+  margin:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:2px
+}
 .adh-kotak dt{font-family:var(--font-sans,system-ui);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer,#7a808c);margin:0 0 3px}
 .adh-kotak ddd{font-family:var(--font-sans,system-ui);font-size:14px;font-weight:600;color:var(--text,#e7efe9);margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
 
-.adh-kotak.mc3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:1px;background:var(--border,#23322d);
-  border:1px solid var(--border,#23322d);border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
+.adh-kotak.mc3{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:1px;
+  border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
 </style>

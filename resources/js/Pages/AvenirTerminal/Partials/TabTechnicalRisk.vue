@@ -436,9 +436,13 @@ function scrollCard(targetId, direction) {
 .adh-pop .kecil{font-family:var(--font-sans,system-ui);font-size:10px;color:var(--text-dimmer,#7a808c)}
 .adh-catatan{font-family:var(--font-sans,system-ui);font-size:10.5px;color:var(--text-dim,#8fa09a);margin:0 0 10px}
 .adh-catatan:empty{display:none}
-.adh-kotak{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--border,#23322d);
-  border:1px solid var(--border,#23322d);border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
-.adh-kotak div{background:var(--panel-alt,#09100e);padding:3px 4px;margin:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
+.adh-kotak{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  border-radius:6px;
+  overflow:hidden;
+  margin:0 0 12px;padding:0}
+.adh-kotak div{padding:3px 4px;margin:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
 .adh-kotak dt{font-family:var(--font-sans,system-ui);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer,#7a808c);margin:0 0 3px}
 .adh-kotak dd{font-family:var(--font-sans,system-ui);font-size:14px;font-weight:600;color:var(--text,#e7efe9);margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
 .adh-legenda{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:8px 0 0;padding:0;font-family:var(--font-sans,system-ui);font-size:9.5px;color:var(--text-dimmer,#7a808c)}

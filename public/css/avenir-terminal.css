@@ -175,8 +175,6 @@ html:has(.terminal-page-wrapper) button[aria-label^="Buka menu akun"] {
   height: 24px;
   align-items: center;
   justify-content: center;
-  background: var(--panel-alt);
-  border: 1px solid var(--border);
   color: var(--text-dim);
   transition: all 0.18s ease;
   padding: 0;
@@ -692,13 +690,13 @@ tbody tr:hover td{background:var(--panel-alt)}
   border:1px solid var(--border);padding:4px 9px;border-radius:4px;letter-spacing:.03em}
 
 /* ===== NOTE / CALLOUT ===== */
-.note{background:var(--panel-alt);border:1px solid var(--border);border-radius:8px;padding:12px 16px;
+.note{border-radius:8px;padding:12px 16px;
   font-size:12px;line-height:1.6;color:var(--text-dim);margin-top:12px;font-family:var(--sans)}
 .note.w{background:var(--amber-soft);border-color:rgba(224,169,64,.28)}
 .note.r{background:var(--red-soft);border-color:rgba(255,92,114,.28)}
 .note.b{background:var(--blue-soft);border-color:rgba(77,159,255,.28)}
 .note b{color:var(--green)}.note.w b{color:var(--amber)}.note.r b{color:var(--red)}.note.b b{color:var(--blue)}
-.callout{display:grid;grid-template-columns:1fr 1fr;gap:16px;background:var(--panel-alt);border:1px solid var(--border);
+.callout{display:grid;grid-template-columns:1fr 1fr;gap:16px;
   border-radius:8px;padding:16px 20px;margin-bottom:16px}
 .callout .col h3{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--text-dimmer);
   text-transform:uppercase;margin-bottom:10px;font-weight:500}
@@ -729,8 +727,8 @@ tbody tr:hover td{background:var(--panel-alt)}
 .pbar .vv{text-align:right;font-weight:600;color:var(--text)}
 .pbar .zz{text-align:right;font-size:10px;color:var(--text-dimmer)}
 .peerlist{display:flex;flex-direction:column;gap:7px;max-height:300px;overflow-y:auto}
-.pl{display:flex;align-items:center;gap:10px;background:var(--panel-alt);border:1px solid var(--border);
-  border-radius:6px;padding:8px 11px;cursor:pointer;font-family:var(--mono)}
+.pl{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);
+  border-radius:0;padding:8px 11px;cursor:pointer;font-family:var(--mono)}
 .pl:hover{border-color:var(--amber)}
 .pl.me{border-color:var(--green);background:var(--green-soft)}
 .pl b{font-size:12px;width:56px;color:var(--text)}
@@ -943,7 +941,7 @@ footer b,.foot b{color:var(--text-dim)}
 .srcline{font-family:var(--mono);font-size:10px;color:var(--text-dimmer);letter-spacing:.02em;
   padding:6px 0 0;border-top:1px solid var(--border-soft);margin-top:8px;display:none !important}
 .nodata{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
-  padding:52px 24px;background:var(--panel);border:1px solid var(--border);border-radius:8px;
+  padding:52px 24px;border-radius:8px;
   font-family:var(--mono);font-size:13px;color:var(--text-dim);text-align:center}
 .nodata span{font-size:11px;color:var(--text-dimmer)}
 .demo-tag{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:9.5px;
@@ -1014,8 +1012,10 @@ footer b,.foot b{color:var(--text-dim)}
 
 .alg-verdict{font-family:var(--mono);font-size:22px;margin-bottom:14px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 .alg-verdict .alg-sub{font-size:11.5px;color:var(--text-dimmer);font-weight:400}
-.alg-cmp{display:flex;align-items:center;gap:20px;background:var(--panel-alt);border:1px solid var(--border);
-  border-radius:8px;padding:16px 20px;margin-bottom:14px;flex-wrap:wrap}
+.alg-cmp{
+  display:flex;align-items:center;gap:20px;
+  border-radius:8px;padding:16px 20px;margin-bottom:14px;flex-wrap:wrap
+}
 .alg-cmp-i{display:flex;flex-direction:column;gap:3px}
 .alg-cmp-i .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-dimmer)}
 .alg-cmp-i .v{font-family:var(--mono);font-size:24px;font-weight:600}
@@ -2470,8 +2470,8 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
 .sme-chips i.bt{width:9px;height:8px;background:linear-gradient(90deg,#22c98d 0 45%,transparent 45% 55%,#ff5c72 55%)}
 
 .sme-skenario{width:100%;font-size:11.5px;line-height:1.45;color:var(--text-dim);border-left:3px solid;padding:5px 10px;margin:1px 0 2px;background:rgba(255,255,255,.025);border-radius:0 4px 4px 0}
-.sme-baca3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:6px;overflow:hidden;width:100%}
-.sme-baca3>div{background:var(--panel-alt);padding:7px 10px;display:flex;flex-direction:column;gap:2px;min-width:0;transition:background .15s;cursor:default}
+.sme-baca3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;border-radius:6px;overflow:hidden;width:100%}
+.sme-baca3>div{padding:7px 10px;display:flex;flex-direction:column;gap:2px;min-width:0;transition:background .15s;cursor:default}
 .sme-baca3>div:hover{background:rgba(255,255,255,.04)}
 .sme-baca3 .k{font-family:var(--mono);font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)}
 .sme-baca3 .v{font-family:var(--mono);font-size:12.5px;font-weight:600}
@@ -2511,8 +2511,6 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th,
 html[data-theme='light'] .terminal-page-wrapper .fs-table .col-item,
 html[data-theme='light'] .terminal-page-wrapper .hr button,
 html[data-theme='light'] .terminal-page-wrapper .adh-pop,
-html[data-theme='light'] .terminal-page-wrapper .adh-kotak,
-html[data-theme='light'] .terminal-page-wrapper .adh-kotak div,
 html[data-theme='light'] .terminal-page-wrapper #flInvestorSel2 {
   background: var(--panel) !important;
   border-color: var(--border) !important;
@@ -2644,7 +2642,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     flex-direction: column !important;
     gap: 2px !important;
     margin: 1px !important;
-    padding: 12px 0px 12px 8px !important;
+    padding: 12px 0 12px 0 !important;
     background: var(--bg) !important;
     border: none !important;
     border-right: 1px solid var(--border) !important;
@@ -2778,9 +2776,8 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   #badgeStrip, #trxBadges, #qlBadges, #flowBadges {
     display: grid !important;
     grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
-    gap: 1px !important;
+    gap: 0 !important;
     background: var(--border) !important;
-    border: 1px solid var(--border) !important;
     margin: 0 !important;
     padding: 0 !important;
   }
@@ -2796,15 +2793,13 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     display: grid !important;
     grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
     gap: 1px !important;
-    background: var(--border) !important;
-    border: 1px solid var(--border) !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
   /* 3. Reset kotak pembungkus badge agar menyatu */
   #badgeStrip > div, #trxBadges > div, #qlBadges > div, #flowBadges > div, #pfStrip > div {
-    background: var(--panel) !important;
+    background: var(--bg) !important;
     border: none !important;
     border-radius: 0 !important;
     padding: 12px 16px !important;
