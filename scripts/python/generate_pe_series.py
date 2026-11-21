@@ -61,6 +61,46 @@ def extract_issuer_meta(terminal_data_js='public/js/avenir-terminal-data.js', se
 
 STANDARD_SPLITS = [2, 3, 4, 5, 8, 10, 12, 15, 20, 25, 50, 100]
 
+def sanitize_split_price_glitches(close_arr):
+    """
+    Membersihkan glitch harga 1-3 hari akibat pencampuran harga pra-split dan pasca-split
+    dari sumber data (misal 1 hari harga pra-split muncul setelah ex-date split, lalu kembali lagi).
+    Saham TIDAK dikeluarkan; hanya diselaraskan ke skala sebelum/sesudahnya agar market_cap tetap kontinu.
+    """
+    arr = [float(x) if (x is not None and np.isfinite(x) and x > 0) else x for x in close_arr]
+    n = len(arr)
+    i = 1
+    while i < n - 1:
+        prev_px = arr[i - 1]
+        cur_px = arr[i]
+        if not (prev_px and prev_px > 0 and cur_px and cur_px > 0):
+            i += 1
+            continue
+        jump_ratio = max(cur_px / prev_px, prev_px / cur_px)
+        if jump_ratio >= 2.5:
+            fixed = False
+            for j in range(i + 1, min(n, i + 4)):
+                next_px = arr[j]
+                if not (next_px and next_px > 0):
+                    continue
+                if max(next_px / prev_px, prev_px / next_px) <= 1.65 and max(cur_px / next_px, next_px / cur_px) >= 2.5:
+                    ref = (prev_px + next_px) / 2.0
+                    for k in range(i, j):
+                        px_k = arr[k]
+                        if not (px_k and px_k > 0):
+                            continue
+                        raw_s = max(px_k / ref, ref / px_k)
+                        best_s = min(STANDARD_SPLITS, key=lambda s: abs(raw_s - s) / s)
+                        if abs(raw_s - best_s) / best_s <= 0.35:
+                            arr[k] = round(px_k / best_s, 2) if px_k > ref else round(px_k * best_s, 2)
+                    i = j
+                    fixed = True
+                    break
+            if fixed:
+                continue
+        i += 1
+    return arr
+
 def build_historical_shares_series(close_arr, latest_sh):
     """
     Audit #1: Menyesuaikan jumlah saham_beredar historis terhadap aksi Stock Split / Reverse Split
@@ -194,7 +234,8 @@ def calculate_emiten_pe(ticker, terminal_data_dir, meta_dict=None):
     if not latest_sh or latest_sh <= 0:
         return None
 
-    # Audit #1 & #2: Sesuaikan saham_beredar historis terhadap stock split & bersihkan outlier skala laba
+    # Audit #1 & #2: Bersihkan glitch harga split 1-3 hari, sesuaikan saham_beredar historis, & bersihkan outlier skala laba
+    close = sanitize_split_price_glitches(close)
     last_valid_px = next((float(x) for x in reversed(close) if x and x > 0), 0.0)
     ref_mcap_miliar = (last_valid_px * latest_sh) / 1e9 if last_valid_px > 0 else None
     ni_arr = sanitize_quarterly_profits(ni_arr, ref_mcap_miliar)
