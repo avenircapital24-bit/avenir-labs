@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
         >
       </Link>
 
-      <nav class="hidden min-w-0 items-center justify-center gap-3 lg:flex xl:gap-5" aria-label="Navigasi utama">
+      <nav class="hidden min-w-0 pl-4 gap-3 items-center justify-start lg:flex xl:gap-5" aria-label="Navigasi utama">
         <Link
           v-for="item in primaryLinks"
           :key="item.key"
