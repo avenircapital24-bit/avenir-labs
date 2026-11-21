@@ -12567,17 +12567,7 @@ function _peDailyAlign(dates, series) {
     return last;
   });
   if (!any) return null;
-
-  // Smoothing rolling median untuk meredam outlier glitch 1-hari saat pergantian kuartal
-  return rawOut.map((val, idx, a) => {
-    if (val == null) return null;
-    const windowVals = [a[idx - 1], val, a[idx + 1]].filter(x => x != null && isFinite(x));
-    if (windowVals.length === 3) {
-      windowVals.sort((x, y) => x - y);
-      return Math.round(windowVals[1] * 100) / 100;
-    }
-    return val;
-  });
+  return rawOut;
 }
 
 // 1. SUB-SEKTOR: Terisolasi, membaca deret sub-sektor secara dinamis dengan benchmark institusional
@@ -12593,9 +12583,27 @@ function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
   return res;
 }
 
-// 2. SEKTOR: Terisolasi, membaca deret sektor secara dinamis dengan benchmark institusional
+// 2. SEKTOR: Prioritaskan PE_DAILY (hasil generate_pe_series.py / Excel) untuk metrik P/E
 function peSektor(dates, secName, secCode, metricKey = 'pe') {
   const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
+  if (mKey === 'pe') {
+    const P = _peDailyDb();
+    if (P && P.sektor) {
+      const codeMap = {
+        A: 'Energy', B: 'Basic Materials', C: 'Industrials', D: 'Consumer Non-Cyclicals',
+        E: 'Consumer Cyclicals', F: 'Healthcare', G: 'Financials', H: 'Properties & Real Estate',
+        I: 'Technology', J: 'Infrastructures', K: 'Transportation & Logistic'
+      };
+      const candidates = [secName, secCode ? codeMap[String(secCode).toUpperCase()] : null, secCode].filter(Boolean);
+      for (const cname of candidates) {
+        const s = _peDailyLookup(P.sektor, cname);
+        if (s) {
+          const aligned = _peDailyAlign(dates, s);
+          if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+        }
+      }
+    }
+  }
   let res = secCode ? indDailyRatio(dates, secCode, mKey, secCode) : null;
   if ((!res || !res.length || !res.some(v => v != null && v > 0)) && secName) {
     res = indDailyRatio(dates, secName, mKey, secCode);
@@ -12603,9 +12611,17 @@ function peSektor(dates, secName, secCode, metricKey = 'pe') {
   return res;
 }
 
-// 3. IHSG: Terisolasi, membaca deret pasar secara dinamis dari database terminal
+// 3. IHSG: Prioritaskan PE_DAILY (hasil generate_pe_series.py / Excel) untuk metrik P/E
 function peIhsg(dates, metricKey = 'pe') {
   const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
+  if (mKey === 'pe') {
+    const P = _peDailyDb();
+    const s = P && P.pasar ? (P.pasar.PASAR || _peDailyLookup(P.pasar, 'PASAR')) : null;
+    if (s) {
+      const aligned = _peDailyAlign(dates, s);
+      if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+    }
+  }
   return indDailyRatio(dates, '__mkt', mKey);
 }
 

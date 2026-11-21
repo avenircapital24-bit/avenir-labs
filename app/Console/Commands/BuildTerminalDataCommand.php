@@ -270,9 +270,45 @@ class BuildTerminalDataCommand extends Command
             $pythonEpsMap = json_decode(file_get_contents($cacheEpsPath), true) ?: [];
         }
 
-        // [SINKRONISASI PYTHON] Membaca pe_sektor_harian.csv jika ada
+        // [SINKRONISASI PYTHON] Prioritaskan output audit terbaru dari generate_pe_series.py (storage/app/pe_output/)
         $pythonSektorMap = [];
-        if (file_exists($csvPath)) {
+        $peIhsgOutCsv = storage_path('app/pe_output/pe_ihsg_harian.csv');
+        $peSektorOutCsv = storage_path('app/pe_output/pe_sektor_harian.csv');
+        if (file_exists($peIhsgOutCsv) && file_exists($peSektorOutCsv)) {
+            $this->info("Ditemukan pe_output/pe_ihsg_harian.csv & pe_sektor_harian.csv. Membaca agregat P/E harian...");
+            if (($h = fopen($peIhsgOutCsv, "r")) !== FALSE) {
+                $hdr = fgetcsv($h, 2000, ",") ?: [];
+                $idxTgl = array_search('tanggal', $hdr);
+                $idxPe = array_search('pe_ihsg', $hdr);
+                if ($idxTgl !== false && $idxPe !== false) {
+                    while (($row = fgetcsv($h, 2000, ",")) !== FALSE) {
+                        $tgl = $row[$idxTgl] ?? null;
+                        $pe = isset($row[$idxPe]) && is_numeric($row[$idxPe]) ? (float)$row[$idxPe] : null;
+                        if ($tgl && $pe !== null) {
+                            $pythonSektorMap['pasar']['PASAR'][$tgl] = round($pe, 2);
+                        }
+                    }
+                }
+                fclose($h);
+            }
+            if (($h = fopen($peSektorOutCsv, "r")) !== FALSE) {
+                $hdr = fgetcsv($h, 2000, ",") ?: [];
+                $idxTgl = array_search('tanggal', $hdr);
+                $idxSek = array_search('sektor', $hdr);
+                $idxPe = array_search('pe_sektor', $hdr);
+                if ($idxTgl !== false && $idxSek !== false && $idxPe !== false) {
+                    while (($row = fgetcsv($h, 2000, ",")) !== FALSE) {
+                        $tgl = $row[$idxTgl] ?? null;
+                        $sek = $row[$idxSek] ?? null;
+                        $pe = isset($row[$idxPe]) && is_numeric($row[$idxPe]) ? (float)$row[$idxPe] : null;
+                        if ($tgl && $sek && $pe !== null) {
+                            $pythonSektorMap['sektor'][$sek][$tgl] = round($pe, 2);
+                        }
+                    }
+                }
+                fclose($h);
+            }
+        } elseif (file_exists($csvPath)) {
             $this->info("Ditemukan pe_sektor_harian.csv dari skrip Python. Membaca agregat sektor...");
             if (($handle = fopen($csvPath, "r")) !== FALSE) {
                 fgetcsv($handle, 1000, ","); // skip header
