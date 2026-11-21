@@ -157,8 +157,8 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <Head title="Ownership Intelligence" />
   <Head>
-    <title>Avenir Ownership Intelligence</title>
     <meta
       name="description"
       content="Pemetaan kepemilikan lintas emiten: pemegang saham, grup konglomerasi, insider activity, serta intelijen pergeseran 1% dan 5% KSEI."
