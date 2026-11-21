@@ -187,25 +187,28 @@ def sanitize_quarterly_profits(ni_arr, ref_mcap_miliar=None):
     valid2 = sorted([abs(x) for x in arr if x is not None and x != 0])
     base_med = float(np.median(valid2[:max(3, (len(valid2) * 2) // 3)]))
 
-    # 2a. Jika seluruh seri salah satuan (1.000x / 1.000.000x lebih besar dari Market Cap referensi)
+    # 2a. Jika seluruh seri salah satuan (1.000x / 1.000.000x / 1.000.000.000x lebih besar dari Market Cap referensi)
     if ref_mcap_miliar and ref_mcap_miliar > 0 and base_med > max(2000.0, ref_mcap_miliar * 30.0):
-        if 0.0001 <= (base_med / 1e6) <= ref_mcap_miliar * 25.0:
-            arr = [round(v / 1e6, 2) if v is not None else None for v in arr]
-            base_med = base_med / 1e6
-        elif 0.001 <= (base_med / 1e3) <= ref_mcap_miliar * 25.0:
-            arr = [round(v / 1e3, 2) if v is not None else None for v in arr]
-            base_med = base_med / 1e3
+        for scale in (1e9, 1e6, 1e3):
+            if 0.0001 <= (base_med / scale) <= ref_mcap_miliar * 25.0:
+                arr = [round(v / scale, 2) if v is not None else None for v in arr]
+                base_med = base_med / scale
+                break
 
-    # 2b. Perbaiki lonjakan skala satuan 1.000x / 1.000.000x per kuartal
+    # 2b. Perbaiki lonjakan skala satuan 1.000x / 1.000.000x / 1.000.000.000x per kuartal
     for i, x in enumerate(arr):
         if x is None or x == 0:
             continue
         ratio = abs(x) / base_med
         if ratio > 15 or (ref_mcap_miliar and ref_mcap_miliar > 0 and abs(x) > max(5000.0, ref_mcap_miliar * 40.0)):
-            if 0.03 <= abs(x / 1e6) / base_med <= 30 or (ref_mcap_miliar and abs(x / 1e6) <= ref_mcap_miliar * 25.0 and abs(x) > max(5000.0, ref_mcap_miliar * 400.0)):
-                arr[i] = round(x / 1e6, 2)
-            elif 0.03 <= abs(x / 1e3) / base_med <= 50 or (ref_mcap_miliar and abs(x / 1e3) <= ref_mcap_miliar * 25.0):
-                arr[i] = round(x / 1e3, 2)
+            fixed_x = None
+            for scale in (1e9, 1e6, 1e3):
+                scaled = abs(x / scale)
+                if 0.03 <= scaled / base_med <= 30 or (ref_mcap_miliar and scaled <= ref_mcap_miliar * 25.0 and scaled >= 0.01):
+                    fixed_x = round(x / scale, 2)
+                    break
+            if fixed_x is not None:
+                arr[i] = fixed_x
             elif ref_mcap_miliar and abs(x) > ref_mcap_miliar * 1.5:
                 arr[i] = round(x / 1e3, 2)
     return arr
