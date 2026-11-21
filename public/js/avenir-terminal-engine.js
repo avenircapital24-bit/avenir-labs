@@ -12545,6 +12545,11 @@ function _pbvDailyDb() {
   return (db && db.PBV_DAILY && Array.isArray(db.PBV_DAILY.dates)) ? db.PBV_DAILY : null;
 }
 
+function _psDailyDb() {
+  const db = (typeof window !== 'undefined' && window.__TERMINAL_DB) ? window.__TERMINAL_DB : null;
+  return (db && db.PS_DAILY && Array.isArray(db.PS_DAILY.dates)) ? db.PS_DAILY : null;
+}
+
 function _peDailyLookup(group, name) {
   if (!group || !name) return null;
   if (group[name]) return group[name];
@@ -12590,11 +12595,11 @@ function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
   return res;
 }
 
-// 2. SEKTOR: Prioritaskan PE_DAILY / PBV_DAILY (hasil generate_pe_series / generate_pbv_series) untuk P/E & P/BV
+// 2. SEKTOR: Prioritaskan PE_DAILY / PBV_DAILY / PS_DAILY (hasil Python series) untuk P/E, P/BV, & P/S
 function peSektor(dates, secName, secCode, metricKey = 'pe') {
   const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
-  if (mKey === 'pe' || mKey === 'pbv') {
-    const P = mKey === 'pbv' ? _pbvDailyDb() : _peDailyDb();
+  if (mKey === 'pe' || mKey === 'pbv' || mKey === 'ps') {
+    const P = mKey === 'pbv' ? _pbvDailyDb() : (mKey === 'ps' ? _psDailyDb() : _peDailyDb());
     if (P && P.sektor) {
       const codeMap = {
         A: 'Energy', B: 'Basic Materials', C: 'Industrials', D: 'Consumer Non-Cyclicals',
@@ -12605,7 +12610,7 @@ function peSektor(dates, secName, secCode, metricKey = 'pe') {
       for (const cname of candidates) {
         const s = _peDailyLookup(P.sektor, cname);
         if (s) {
-          const aligned = _dailyAlignFrom(P, dates, s, mKey === 'pbv' ? 50 : 120);
+          const aligned = _dailyAlignFrom(P, dates, s, mKey === 'pe' ? 120 : 80);
           if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
         }
       }
@@ -12618,14 +12623,14 @@ function peSektor(dates, secName, secCode, metricKey = 'pe') {
   return res;
 }
 
-// 3. IHSG: Prioritaskan PE_DAILY / PBV_DAILY (hasil generate_pe_series / generate_pbv_series) untuk P/E & P/BV
+// 3. IHSG: Prioritaskan PE_DAILY / PBV_DAILY / PS_DAILY (hasil Python series) untuk P/E, P/BV, & P/S
 function peIhsg(dates, metricKey = 'pe') {
   const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
-  if (mKey === 'pe' || mKey === 'pbv') {
-    const P = mKey === 'pbv' ? _pbvDailyDb() : _peDailyDb();
+  if (mKey === 'pe' || mKey === 'pbv' || mKey === 'ps') {
+    const P = mKey === 'pbv' ? _pbvDailyDb() : (mKey === 'ps' ? _psDailyDb() : _peDailyDb());
     const s = P && P.pasar ? (P.pasar.PASAR || _peDailyLookup(P.pasar, 'PASAR')) : null;
     if (s) {
-      const aligned = _dailyAlignFrom(P, dates, s, mKey === 'pbv' ? 50 : 120);
+      const aligned = _dailyAlignFrom(P, dates, s, mKey === 'pe' ? 120 : 80);
       if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
     }
   }
@@ -12847,10 +12852,33 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   for (let i = 0; i < dates.length; i++) {
     const dtStr = String(dates[i] || '');
     const dtYear = parseInt(dtStr.slice(0, 4), 10);
-    const p = (metricKey === 'pe' || metricKey === 'per' || metricKey === 'pb' || metricKey === 'pbv') ? cleanPxs[i] : pxs[i];
+    const p = (metricKey === 'pe' || metricKey === 'per' || metricKey === 'pb' || metricKey === 'pbv' || metricKey === 'ps') ? cleanPxs[i] : pxs[i];
     if (p == null || p <= 0) {
       arr.push(null);
       continue;
+    }
+
+    // Khusus P/S: Terapkan rumus Market Cap Harian / Revenue TTM 4-Kuartal (IDR)
+    if (metricKey === 'ps') {
+      const sh = (histSharesByDay[i] > 0) ? histSharesByDay[i] : (sharesByYear[dtYear] || latestShares);
+      const qRevArr = (F.rev && F.rev.length) ? F.rev : (F.rev_q || []);
+      let revTtmB = null;
+      if (qRevArr.length > 0 && periods.length > 0) {
+        let pIdx = 0;
+        for (let k = periods.length - 1; k >= 0; k--) {
+          if (dtStr >= String(periods[k] || '')) { pIdx = k; break; }
+        }
+        const win = qRevArr.slice(Math.max(0, pIdx - 3), pIdx + 1).filter(v => v != null && isFinite(v));
+        if (win.length === 4) revTtmB = win.reduce((a, b) => a + Number(b), 0);
+        else if (win.length > 0) revTtmB = (win.reduce((a, b) => a + Number(b), 0) / win.length) * 4;
+      }
+      if (revTtmB != null && revTtmB > 0 && sh && sh > 0) {
+        const marketCap = p * sh;
+        const revFullIdr = revTtmB * 1e9;
+        const psVal = Math.round((marketCap / revFullIdr) * 100) / 100;
+        arr.push((psVal > 0 && psVal <= 350) ? psVal : null);
+        continue;
+      }
     }
 
     // Khusus P/BV: Terapkan rumus Market Cap Harian / Ekuitas Kuartal Terakhir (IDR) sesuai Excel PBV
