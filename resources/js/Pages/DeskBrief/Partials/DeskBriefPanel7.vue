@@ -604,7 +604,13 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 </script>
 
 <style scoped>
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 16px;min-width:0;display:flex;flex-direction:column}
+.card {
+  background: var(--card);
+  padding: 15px 16px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
 .chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .chd .t{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700}
 .chd .t b{color:#888888;font-weight:700;margin-right:5px}
@@ -615,14 +621,14 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .span12{grid-column:span 12}
 
 .rrgwrap{display:grid;grid-template-columns:1fr 232px;gap:16px;margin-top:4px}
-.rrgstage{position:relative;background:var(--inset);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:0}
+.rrgstage{position:relative;background:var(--bg);border-radius:8px;overflow:hidden;min-width:0}
 .rrgstage canvas{display:block;width:100%;height:auto}
 .rrgtip{position:absolute;pointer-events:none;background:#0D0D0Dfa;border:1px solid var(--line3);border-radius:6px;padding:7px 9px;font-size:10px;line-height:1.5;opacity:0;transition:opacity .12s;z-index:5;min-width:132px}
 .rrgtip .tn{font-weight:700;font-size:10.5px;margin-bottom:3px}
 .rrgtip .tr{display:flex;justify-content:space-between;gap:12px;color:var(--muted)}
 .rrgtip .tr b{color:var(--ink2);font-weight:600}
 .rrgside{display:flex;flex-direction:column;gap:9px}
-.rrgctl{background:var(--card2);border:1px solid var(--line);border-radius:7px;padding:9px 10px}
+.rrgctl{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:9px 10px}
 .rrgctl .lab{font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-bottom:6px}
 .rrgtail{display:flex;align-items:center;gap:8px;width:100%}
 .rrgtail input[type=range]{flex:1;min-width:0;accent-color:var(--blue);height:3px}
@@ -643,7 +649,7 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .rrgli.stk{grid-template-columns:9px 40px 1fr auto}
 .rrgnote{font-size:9px;color:var(--faint);line-height:1.55;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:7px}
 :deep(.rrgnote b){color:var(--ink2);font-weight:600}
-.rrgnarr{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid rgba(217,155,62,.28);border-radius:8px;padding:10px 12px;margin-bottom:11px;font-size:10.5px;line-height:1.6;color:var(--ink2)}
+.rrgnarr{background:var(--card);;padding:10px 12px;margin-bottom:11px;font-size:10.5px;line-height:1.6;color:var(--ink2)}
 :deep(.rrgnarr .hd){display:flex;align-items:center;gap:7px;margin-bottom:6px}
 :deep(.rrgnarr .hd b){font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--amber);font-weight:700}
 :deep(.rrgnarr .ev){display:flex;align-items:baseline;gap:6px;padding:3px 0}
@@ -667,7 +673,7 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .p4dd-item.on .p4dd-check{opacity:1}
 
 
-.p7bar{display:flex;align-items:center;gap:11px;margin-bottom:11px;padding:9px 11px;background:var(--card2);border:1px solid var(--line2);border-radius:8px}
+.p7bar{display:flex;align-items:center;gap:11px;margin-bottom:11px;padding:9px 11px;background:var(--card);border-radius:8px}
 .p7bar .plab{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:700;flex-shrink:0}
 .p7dd{position:relative}
 .p7dd .p4dd-menu{left:0;right:auto;min-width:196px;max-height:326px;overflow-y:auto}

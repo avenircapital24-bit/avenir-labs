@@ -1,7 +1,7 @@
 <template>
   <div class="contents" id="p4Card">
     <!-- ==================== 4a. REGIME & FLOW CARD ==================== -->
-    <div class="card span-4a p-5 md:p-6 bg-[var(--card)] border border-[var(--line2)] rounded-xl shadow-lg" id="card4a">
+    <div class="card span-4a p-5 md:p-6 bg-[var(--bg)] border-top border-[var(--line2)] rounded-xl shadow-lg" id="card4a">
       <!-- DESKTOP / MOBILE HEADER -->
       <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-3 gap-4">
         <div>
@@ -57,13 +57,13 @@
         </div>
 
         <!-- Timeframe selector buttons for 4a -->
-        <div class="flex flex-wrap gap-1 p-1 rounded-lg" style="background:var(--bg2)">
+        <div class="flex flex-wrap gap-1 p-1 rounded-lg" style="background:var(--bg)">
           <button 
             v-for="tf in timeframes" 
             :key="tf"
             @click="activeTimeframe = tf"
-            :class="['px-2.5 py-1 font-semibold rounded-md transition-colors', activeTimeframe === tf ? 'text-[var(--brand-ink)] shadow-sm' : 'hover:text-white']"
-            :style="activeTimeframe === tf ? 'font-size:10px;background:var(--card)' : 'font-size:10px;color:var(--muted)'"
+            :class="['px-2.5 py-1 font-semibold rounded-md transition-colors', activeTimeframe === tf ? 'text-[#7ddc97] shadow-sm' : 'hover:text-white']"
+            :style="activeTimeframe === tf ? 'font-size:10px;background:#1d2a21!important' : 'font-size:10px;color:var(--muted)'"
           >
             {{ tf }}
           </button>
@@ -117,7 +117,7 @@
     <div class="span-4bc mt-4 mb-6 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
       
       <!-- 4c. FEAR & GREED IDX (ORDER 1 ON NARROW / MOBILE, RIGHT COL 6 ON DESKTOP - EQUAL SPACE) -->
-      <div class="lg:col-span-6 lg:order-2 order-1 h-full bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4c">
+      <div class="lg:col-span-6 lg:order-2 order-1 h-full bg-[var(--bg)] border-t border-[var(--line)] p-5 shadow-lg flex flex-col justify-between" id="card4c">
         <div>
           <!-- Header 4c -->
           <div class="chd" style="margin-bottom:8px;padding-bottom:8px">
@@ -194,17 +194,17 @@
       </div>
 
       <!-- 4b. SIKLUS MAKRO (ORDER 2 ON NARROW / MOBILE, LEFT COL 6 ON DESKTOP - EQUAL SPACE) -->
-      <div class="lg:col-span-6 lg:order-1 order-2 h-full bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4b">
+      <div class="lg:col-span-6 lg:order-1 order-2 h-full bg-[var(--bg)] border-t border-[var(--line)] p-5 shadow-lg flex flex-col justify-between" id="card4b">
         <div>
           <!-- Header 4b -->
           <div class="chd" style="margin-bottom:8px;padding-bottom:8px">
             <div class="t"><b>4b.</b>SIKLUS MAKRO</div>
-            <div class="flex items-center gap-1 bg-[var(--bg2)] p-0.5 rounded-md">
+            <div class="flex items-center gap-1 bg-[var(--bg)] p-0.5 rounded-md">
               <button 
                 v-for="tf in macroTimeframes" 
                 :key="tf"
                 @click="activeMacroTf = tf"
-                :class="['px-2 py-0.5 rounded font-mono font-bold transition-all', activeMacroTf === tf ? 'bg-blue-600 text-[var(--brand-header-text)] shadow' : 'text-gray-400 hover:text-white']"
+                :class="['px-2 py-0.5 rounded font-mono font-bold transition-all', activeMacroTf === tf ? 'bg-[#1d2a21!important] text-[#7ddc97] shadow' : 'text-[var(--muted)] hover:text-white']"
                 style="font-size:9.5px">
                 {{ tf }}
               </button>
@@ -244,7 +244,7 @@
         <!-- 3 Component Indicators Row Below Chart -->
         <div class="mt-3 pt-3 border-t border-[var(--line2)] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <!-- Foreign Flow -->
-          <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
+          <div class="bg-[var(--bg)] p-2.5">
             <div class="flex justify-between items-center mb-1 font-mono">
               <span class="text-[11px] text-[var(--brand-muted)]">Aliran asing</span>
               <span class="font-bold" :class="components.k4.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
@@ -266,7 +266,7 @@
           </div>
 
           <!-- Order Book -->
-          <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
+          <div class="bg-[var(--bg)] p-2.5">
             <div class="flex justify-between items-center mb-1 font-mono">
               <span class="text-[11px] text-[var(--brand-muted)]">Buku order</span>
               <span class="font-bold" :class="components.k5.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
@@ -288,7 +288,7 @@
           </div>
 
           <!-- Participation -->
-          <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
+          <div class="bg-[var(--bg)] p-2.5">
             <div class="flex justify-between items-center mb-1 font-mono">
               <span class="text-[11px] text-[var(--brand-muted)]">Partisipasi</span>
               <span class="font-bold" :class="components.k6.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
@@ -881,7 +881,7 @@ const macroChartOptions = computed(() => {
 .p4dd-item.on .p4dd-check { opacity: 1; }
 
 .smstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
-.sms { background: var(--inset); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.sms { background: var(--bg); border: none; border-radius: 8px; padding: 12px 14px; }
 .sms .k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
 .sms .v { font-size: 15.5px; font-weight: 700; margin-top: 4px; }
 .sms .s { font-size: 10px; color: var(--faint); margin-top: 2px; }

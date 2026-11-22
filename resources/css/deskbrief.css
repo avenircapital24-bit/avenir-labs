@@ -1,14 +1,77 @@
-:root{
-  --bg:#090B0A; --bg2:#0E0E0E; --card:#151515; --card2:#1A1A1A; --inset:#101010;
-  --line:#242424; --line2:#2E2E2E; --line3:#383838;
-  --ink:#EAEAE7; --ink2:#B6B6B0; --muted:#7C7C76; --faint:#565651;
-  --green:#46C46E; --green2:#2E9E55; --greend:#1C6B3C; --greensoft:rgba(70,196,110,.12);
-  --red:#E2705C; --redsoft:rgba(226,112,92,.12); --reddim:#9A4438;
-  --amber:#D99B3E; --gold:#C9A227; --blue:#5FA0D8;
-  --sans: var(--font-sans);
-  --mono: var(--font-mono);
-  
+/* =========================================
+   LIGHT THEME (Default & Data-Theme Light)
+   ========================================= */
+html[data-theme='light'],
+html[data-theme='dark'],
+:root {
+  color-scheme: dark;
+  --font-sans: 'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
+  --font-mono: var(--font-sans) !important;
+  --sans: var(--font-sans) !important;
+  --mono: var(--font-sans) !important;
+
+  /* Background & Surface */
+  --bg: #070E0B !important;
+  --panel: #0E1714 !important;
+  --panel-alt: #13201B !important;
+  --terminal-shell-bg: var(--bg) !important;
+
+  /* Border */
+  --border: #1D2E26 !important;
+  --border-soft: #16231D !important;
+
+  /* Text */
+  --text: #E6EFE9 !important;
+  --text-dim: #8DA79A !important;
+  --text-dimmer: #5A7268 !important;
+
+  /* Accent — samakan dengan palet hijau lama */
+  --green: #35D68F !important;
+  --green-soft: rgba(53, 214, 143, 0.14) !important;
+  --red: #F2596E !important;
+  --red-soft: rgba(242, 89, 110, 0.14) !important;
+  --amber: #E9B44C !important;
+  --amber-soft: rgba(233, 180, 76, 0.14) !important;
+  --blue: #4FB8A4 !important;
+  --blue-soft: rgba(79, 184, 164, 0.14) !important;
+  --pur: #8FD6A8 !important;
+
+  /* Alias lama */
+  --bg2: var(--panel-alt);
+  --card: var(--panel);
+  --line: var(--border);
+  --line2: var(--border);
+  --ink: var(--text);
+  --ink2: var(--text-dim);
+  --muted: var(--text-dim);
+  --faint: var(--text-dimmer);
+  --grn: var(--green);
+  --grn2: var(--green);
+  --gs: var(--green-soft);
+  --rs: var(--red-soft);
+  --amb: var(--amber);
+  --as: var(--amber-soft);
+  --blu: var(--blue);
+  --bs: var(--blue-soft);
+  --cyn: var(--blue);
 }
+
+/* 2. Override V2 brand tokens — supaya Navbar V2 ikut palette */
+:root,
+html[data-theme='light'],
+html[data-theme='dark'] {
+  --brand-ink:var(--text) !important;
+  --brand-paper:var(--panel) !important;
+  --brand-emerald:var(--green) !important;
+  --brand-nav:var(--text-dim) !important;
+  --brand-muted:var(--text-dim) !important;
+  --brand-border:var(--border) !important;
+  --brand-surface:var(--panel-alt) !important;
+  --brand-soft:var(--panel-alt) !important;        /* ganti dari #17291F */
+  --brand-header:var(--bg) !important;
+  --brand-header-text:var(--text) !important;
+}
+
 
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:var(--bg);font-family:var(--sans);color:var(--ink);-webkit-font-smoothing:antialiased;}
@@ -33,7 +96,15 @@ body{background:var(--bg);font-family:var(--sans);color:var(--ink);-webkit-font-
 .bell{width:18px;height:18px;border:1.6px solid var(--muted);border-radius:6px 6px 0 0}
 
 /* ---------------- page header ---------------- */
-.phead{max-width:1200px;margin:0 auto;padding:20px 26px 16px;display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line)}
+.phead {
+  margin: 0 auto;
+  padding: 18px 16px;
+  background: var(--card);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
 .crumb{font-size:11px;color:var(--muted);margin-bottom:7px}
 .crumb b{color:var(--green)}
 .ptitle{font-size:26px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
@@ -49,8 +120,13 @@ body{background:var(--bg);font-family:var(--sans);color:var(--ink);-webkit-font-
 .btn.dots{background:#161616;border:1px solid var(--line2);color:var(--muted);padding:8px 11px}
 
 /* ---------------- hero band ---------------- */
-.wrap{max-width:1200px;margin:0 auto;padding:18px 26px 30px}
-.hero{background:linear-gradient(180deg,#141414,#111);border:1px solid var(--line2);border-radius:12px;padding:20px 24px;display:grid;grid-template-columns:248px 1fr 396px;gap:26px;position:relative;overflow:hidden}
+.wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 18px 26px 30px;
+  margin-top: 18px;
+}
+.hero{background:var(--bg);border:1px solid var(--line2);border-radius:12px;padding:20px 24px;display:grid;grid-template-columns:248px 1fr 396px;gap:26px;position:relative;overflow:hidden}
 .hero::after{content:"";position:absolute;right:-60px;top:-60px;width:260px;height:260px;border:1px solid rgba(70,196,110,.10);border-radius:50%}
 .vlab-verdict .lab{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .vlab-verdict .big{font-size:34px;font-weight:700;color:var(--green);letter-spacing:-.01em;line-height:1.05;margin-top:8px}
@@ -73,7 +149,7 @@ body{background:var(--bg);font-family:var(--sans);color:var(--ink);-webkit-font-
 
 /* ---------------- grid + cards ---------------- */
 .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px;margin-top:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 16px;min-width:0;display:flex;flex-direction:column}
+.card{background:var(--card);border-top:1px solid var(--line);border-radius:10px;padding:15px 16px;min-width:0;display:flex;flex-direction:column}
 .span3{grid-column:span 3}.span4{grid-column:span 4}.span5{grid-column:span 5}
 .span6{grid-column:span 6}.span8{grid-column:span 8}.span12{grid-column:span 12}
 .chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
