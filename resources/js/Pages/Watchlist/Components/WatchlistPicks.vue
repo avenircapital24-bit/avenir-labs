@@ -473,27 +473,23 @@ function initModule() {
   function showSettings() {
     lastTrigger = el('atRulesBtn');
     const d = el('atSettings');
-    const v = state.rules;
-    d.innerHTML = `<div class="ap-dhead"><div><div class="ap-label">ASUMSI DAN ATURAN MODEL PORTOFOLIO</div><h2 id="atSettingsTitle">Aturan portofolio</h2></div><button class="ap-close" id="atSettingsClose" aria-label="Tutup">×</button></div>
-    <p>Aturan baku model trading Avenir Picks v21 (dikunci untuk konsistensi simulasi):</p>
+    d.innerHTML = `<div class="ap-dhead"><div><div class="ap-label">OTOMATIS · TIDAK BISA DIUBAH</div><h2 id="atSettingsTitle">Aturan portofolio</h2></div><button class="ap-close" id="atSettingsClose" aria-label="Tutup">×</button></div>
+    <p>Seperti indeks, bobot dan isi portofolio dihitung otomatis dari aturan di bawah. Pengguna tidak bisa mengubah bobot, SL, atau TP.</p>
     <div class="at-rules-static-list">
-      <div class="at-rule-item"><span>Modal Awal:</span> <b>${rp(v.initial)}</b></div>
-      <div class="at-rule-item"><span>Batas Bobot per Saham:</span> <b>Maksimal 20% (maksimal 5 saham)</b></div>
-      <div class="at-rule-item"><span>Ambang Konsensus:</span> <b>Skor +3 ke atas</b></div>
-      <div class="at-rule-item"><span>Risiko per Posisi:</span> <b>3,0% dari ekuitas</b></div>
-      <div class="at-rule-item"><span>Batas Risiko Total:</span> <b>Maksimal 18% dari ekuitas</b></div>
-      <div class="at-rule-item"><span>Stop Loss Maksimal:</span> <b>10% dari harga entry</b></div>
-      <div class="at-rule-item"><span>Target Profit:</span> <b>TP2 (Penutupan + 3 × ATR harian)</b></div>
-      <div class="at-rule-item"><span>Waktu Tahan Minimum:</span> <b>5 sesi bursa</b></div>
-      <div class="at-rule-item"><span>Waktu Tahan Maksimum:</span> <b>10 sesi bursa (time exit)</b></div>
-      <div class="at-rule-item"><span>Porsi Ekuitas Normal:</span> <b>Target 80% saham · 20% kas</b></div>
-      <div class="at-rule-item"><span>Porsi Ekuitas Waspada:</span> <b>Target 60% saham · 40% kas (Foreign Flow v2 &lt; 48,4)</b></div>
-      <div class="at-rule-item"><span>Porsi Ekuitas Buruk:</span> <b>Target 40% saham · 60% kas (Foreign Flow v2 &lt; 43,0)</b></div>
-      <div class="at-rule-item"><span>Rotasi Sektor:</span> <b>Bobot ×1,5 (top 3 sektor 20 sesi), ×0,5 (bottom 3 sektor)</b></div>
-      <div class="at-rule-item"><span>Filter Net Sell Asing:</span> <b>Dilewati jika net sell asing 5 sesi &gt; 10% nilai transaksi</b></div>
-      <div class="at-rule-item"><span>Filter Kejar Sinyal:</span> <b>Dilarang beli jika kenaikan ≥ 13% atau range ≥ 10%</b></div>
-      <div class="at-rule-item"><span>Model Eksekusi:</span> <b>Pre-opening limit -2% dari close; Match di open + slip 0,05%</b></div>
-      <div class="at-rule-item"><span>Perlindungan ARB/ARA:</span> <b>Beli gagal bila ARA lock; Jual ARB match bila antrean terbuka</b></div>
+      <div class="at-rule-item"><span>Universe</span> <b>Konsensus screener skor +3</b></div>
+      <div class="at-rule-item"><span>Urutan pengisian</span> <b>Teknikal 4/4 → 3/4 → konsensus lain</b></div>
+      <div class="at-rule-item"><span>Kondisi pasar</span> <b>Teknikal IHSG (di bawah MA20, MA20 &lt; MA50, turun ≥5% 20 sesi, breadth &lt;35%) dan Flow asing v2 database Avenir (&lt;43 buruk, &lt;48,4 waspada). Dipakai yang paling ketat</b></div>
+      <div class="at-rule-item"><span>Target equity (normal / waspada / buruk)</span> <b>80% / 60% / 40%</b></div>
+      <div class="at-rule-item"><span>Bobot maksimal per saham</span> <b>20%</b></div>
+      <div class="at-rule-item"><span>Risk per posisi / total</span> <b>3% / 18% NAV</b></div>
+      <div class="at-rule-item"><span>SL</span> <b>Level screener, maks 10% di bawah entry</b></div>
+      <div class="at-rule-item"><span>TP</span> <b>Level screener (TP2)</b></div>
+      <div class="at-rule-item"><span>Skip jika naik di hari sinyal</span> <b>≥ 13%</b></div>
+      <div class="at-rule-item"><span>Min hold / max hold</span> <b>5 / 10 sesi</b></div>
+      <div class="at-rule-item"><span>Eksekusi buy</span> <b>Pre-opening: antre limit 2% di bawah close kemarin. Bila harga pembukaan (IEP) tidak sampai ke limit, haka di open. Di lelang pembukaan semua order terisi di satu harga open, jadi harga beli = open</b></div>
+      <div class="at-rule-item"><span>Eksekusi sell</span> <b>Open sesi berikutnya; SL/TP saat tersentuh</b></div>
+      <div class="at-rule-item"><span>Fee beli / jual · slippage</span> <b>0,15% / 0,25% · 0,05%</b></div>
+      <div class="at-rule-item"><span>Cooldown setelah sell</span> <b>1 sesi</b></div>
     </div>
     <div class="ap-actions"><button class="ap-btn primary" id="atSettingsOk" type="button">Tutup</button></div>`;
     el('atSettingsClose').onclick = () => d.close();
@@ -778,10 +774,11 @@ onUnmounted(cleanupDialogs);
 .at-benchmark-start > div { padding: 14px 16px; border: 1px solid #2E2E2E; background: #121212; border-radius: 8px; font-size: 13px; }
 .at-benchmark-start b { display: block; font-size: 19px; color: #B6B6B0; }
 .at-benchmark-table-wrap { max-height: 300px; overflow: auto; }
-.at-rules-static-list { display: grid; gap: 8px; margin: 16px 0; max-height: 380px; overflow-y: auto; padding-right: 6px; }
-.at-rule-item { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 9px 12px; background: #121212; border: 1px solid #282828; border-radius: 8px; font-size: 13.5px; }
-.at-rule-item span { color: #8E8E88; }
-.at-rule-item b { color: #46C46E; font-weight: 600; text-align: right; }
+.at-rules-static-list { display: grid; gap: 0; margin: 16px 0; max-height: 440px; overflow-y: auto; padding-right: 6px; }
+.at-rule-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 11px 4px; border-bottom: 1px solid #242424; font-size: 13.5px; line-height: 1.45; }
+.at-rule-item:last-child { border-bottom: 0; }
+.at-rule-item span { color: #8E8E88; flex: 0 0 38%; }
+.at-rule-item b { color: #EAEAE7; font-weight: 600; text-align: right; flex: 1; }
 @media (max-width: 1000px) {
   .at-metrics { grid-template-columns: repeat(2, 1fr); }
   .at-nav { grid-column: 1 / -1; }
