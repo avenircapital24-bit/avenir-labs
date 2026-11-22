@@ -4,11 +4,11 @@
 
 <template>
   <div class="view" id="v-profile">
-    <div class="tags" id="pfTags" style="margin-bottom:16px; padding:0 10px"></div>
-    <div id="pfAlertTop"></div>
-    <div class="contents" id="pfBody">
+    <div class="tags" id="pfTags" style="margin-bottom:16px; padding:0 10px; grid-column: 1 / -1;"></div>
+    <div id="pfAlertTop" style="grid-column: 1 / -1;"></div>
+    <div id="pfBody">
        
-      <div id="pfAlert"></div>
+      <div id="pfAlert" style="grid-column: 1 / -1;"></div>
 
       <div class="strip" id="pfStrip"></div>
 
@@ -17,11 +17,11 @@
         <!-- 1. Identitas & Neraca -->
         <div class="callout">
           <div class="col">
-            <h3>Identitas &amp; Klasifikasi</h3>
+            <h3 style="border-bottom:1px solid var(--border-soft)">Identitas &amp; Klasifikasi</h3>
             <div id="pfIdent"></div>
           </div>
           <div class="col">
-            <h3>Neraca Ringkas &middot; per FS Date</h3>
+            <h3 style="border-bottom:1px solid var(--border-soft)">Neraca Ringkas &middot; per FS Date</h3>
             <div id="pfBalance"></div>
           </div>
         </div>

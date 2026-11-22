@@ -119,9 +119,9 @@ function scrollCard(targetId, direction) {
 
       <!-- Distribusi Return Harian -->
       <div class="card adh" id="histCard">
-        <div class="chd">
-          <div class="t">Distribusi Return Harian</div>
-          <span class="cr" id="histRange" role="group" aria-label="Periode">
+        <div class="chd flex flex-col">
+          <div class="t self-start">Distribusi Return Harian</div>
+          <span class="cr" id="histRange" role="group" aria-label="Periode" style="align-self: flex-end !important;">
             <button type="button" data-b="63">3B</button>
             <button type="button" data-b="126">6B</button>
             <button type="button" data-b="252">1T</button>
@@ -129,13 +129,13 @@ function scrollCard(targetId, direction) {
             <button type="button" data-b="1260">5T</button>
             <button type="button" data-b="0" class="on">ALL</button>
           </span>
-          <div class="h" id="histNote"></div>
-        </div>
-        <div class="chd">
-          <dl class="adh-kotak" id="histKotak"></dl>
+          <div class="h self-start" id="histNote"></div>
         </div>
         <div class="rsk-cw h260 adh-grafik"><canvas id="histChart"></canvas></div>
         <ul class="adh-legenda"><li><i style="background:var(--adh-naik)"></i>Hari naik</li><li><i style="background:var(--adh-turun)"></i>Hari turun</li><li><i style="background:var(--adh-datar)"></i>Harga tidak berubah</li><li><i class="garis" style="background:var(--adh-normal)"></i>Distribusi normal</li><li><i class="garis" style="background:var(--adh-var)"></i>VaR 95%</li></ul>
+        <div class="chd">
+          <dl class="adh-kotak" id="histKotak"></dl>
+        </div>
       </div>
 
       <!-- Rolling Volatility -->
