@@ -366,7 +366,7 @@ function getAvatarBg(symbol) {
   padding: 16px 20px;
   background: var(--card, #121212);
   border-radius: 12px;
-  border: 1px solid var(--line, #222);
+  border-top: 1px solid var(--line);
 }
 
 .chd {

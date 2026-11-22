@@ -210,7 +210,6 @@ const noteText = computed(() => {
 <style scoped>
 .card {
   background: var(--card);
-  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 15px 16px;
   min-width: 0;
