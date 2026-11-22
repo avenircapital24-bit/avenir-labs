@@ -696,13 +696,19 @@ tbody tr:hover td{background:var(--panel-alt)}
 .note.r{background:var(--red-soft);border-color:rgba(255,92,114,.28)}
 .note.b{background:var(--blue-soft);border-color:rgba(77,159,255,.28)}
 .note b{color:var(--green)}.note.w b{color:var(--amber)}.note.r b{color:var(--red)}.note.b b{color:var(--blue)}
-.callout{display:grid;grid-template-columns:1fr 1fr;gap:16px;
-  border-radius:8px;padding:16px 20px;margin-bottom:16px}
+.callout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  border-top: 1px solid var(--border);
+}
 .callout .col h3{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--text-dimmer);
   text-transform:uppercase;margin-bottom:10px;font-weight:500}
 .callout .row{display:flex;justify-content:space-between;gap:14px;font-family:var(--mono);font-size:12px;
   padding:5px 0;border-bottom:1px solid var(--border-soft)}
-.callout .row:last-child{border-bottom:none}
 .callout .row .l{color:var(--text-dim)}
 .callout .row .v{font-weight:600;color:var(--text)}
 .callout .row .v.green{color:var(--green)}.callout .row .v.red{color:var(--red)}.callout .row .v.amber{color:var(--amber)}
