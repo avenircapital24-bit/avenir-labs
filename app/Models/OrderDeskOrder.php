@@ -24,3 +24,4 @@ class OrderDeskOrder extends Model
         'fill_lot' => 'integer',
     ];
 }
+

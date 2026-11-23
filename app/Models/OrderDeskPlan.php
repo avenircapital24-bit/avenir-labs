@@ -12,3 +12,4 @@ class OrderDeskPlan extends Model
         'items' => 'array',
     ];
 }
+

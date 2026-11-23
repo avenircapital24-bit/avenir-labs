@@ -16,3 +16,4 @@ class OrderDeskConfig extends Model
         'seed' => 'array',
     ];
 }
+

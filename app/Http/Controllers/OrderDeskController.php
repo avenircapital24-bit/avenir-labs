@@ -271,3 +271,4 @@ class OrderDeskController extends Controller
         return response()->json($this->service->formatConfig($cfg));
     }
 }
+
