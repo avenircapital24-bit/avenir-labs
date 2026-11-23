@@ -1004,10 +1004,14 @@ PROMPT;
             $bench = $service->buildBenchmarksJson();
         }
 
+        $invPath = resource_path('data/avenir_investing_index.json');
+        $investingIndex = File::exists($invPath) ? json_decode(File::get($invPath), true) : null;
+
         return response()->json([
             'uni' => $uni,
             'screenData' => $snapshot,
             'benchmarks' => $bench,
+            'investingIndex' => $investingIndex,
         ]);
     }
 }

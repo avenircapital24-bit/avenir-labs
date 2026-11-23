@@ -136,8 +136,8 @@
     </div>
 
     <AvenirInvestingPane
-      v-if="subTab === 'invest' && investingIndex"
-      :investing-index="investingIndex"
+      v-if="subTab === 'invest' && resolvedInvestingIndex"
+      :investing-index="resolvedInvestingIndex"
       :benchmarks="benchmarks"
     />
   </div>
@@ -147,6 +147,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import axios from 'axios';
 import AvenirInvestingPane from './AvenirInvestingPane.vue';
+import defaultInvestingIndex from '../../../../data/avenir_investing_index.json';
 import {
   createAvenirPicksEngine,
   createAvenirBenchmarks,
@@ -161,6 +162,7 @@ const props = defineProps({
 });
 
 const subTab = ref('picks');
+const resolvedInvestingIndex = computed(() => props.investingIndex || defaultInvestingIndex);
 
 const hostEl = ref(null);
 const dialogIds = ['apLevelDialog', 'apProofDialog', 'apStockDialog', 'atSettings', 'atTradeDialog', 'atBenchmarkDialog'];
