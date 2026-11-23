@@ -138,6 +138,52 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   border-radius: 0 !important;
 }
 
+/* Responsive typography: Avenir Terminal only */
+@media (max-width: 767px) {
+  .terminal-page-wrapper .av-app {
+    font-size: 13px;
+  }
+  .terminal-page-wrapper h1 {
+    font-size: 25px !important;
+  }
+  .terminal-page-wrapper h2 {
+    font-size: 20px !important;
+  }
+  .terminal-page-wrapper h3 {
+    font-size: 16px !important;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1024px) {
+  .terminal-page-wrapper .av-app {
+    font-size: 14px;
+  }
+  .terminal-page-wrapper h1 {
+    font-size: 28px !important;
+  }
+  .terminal-page-wrapper h2 {
+    font-size: 22px !important;
+  }
+  .terminal-page-wrapper h3 {
+    font-size: 18px !important;
+  }
+}
+
+@media (min-width: 1025px) {
+  .terminal-page-wrapper .av-app {
+    font-size: 14px;
+  }
+  .terminal-page-wrapper h1 {
+    font-size: 31px !important;
+  }
+  .terminal-page-wrapper h2 {
+    font-size: 25px !important;
+  }
+  .terminal-page-wrapper h3 {
+    font-size: 20px !important;
+  }
+}
+
 html:has(.terminal-page-wrapper) .new-theme-toggle,
 html:has(.terminal-page-wrapper) button[aria-label^="Gunakan mode"],
 html:has(.terminal-page-wrapper) .profile-menu-trigger,

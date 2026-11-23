@@ -1902,6 +1902,52 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
   margin-bottom: 0; 
 }
 
+/* Responsive typography: Desk Brief only */
+@media screen and (max-width: 767px) {
+  .deskbrief-page {
+    font-size: 13px;
+  }
+  .deskbrief-page h1 {
+    font-size: 25px !important;
+  }
+  .deskbrief-page h2 {
+    font-size: 20px !important;
+  }
+  .deskbrief-page h3 {
+    font-size: 16px !important;
+  }
+}
+
+@media screen and (min-width: 768px) and (max-width: 1024px) {
+  .deskbrief-page {
+    font-size: 14px;
+  }
+  .deskbrief-page h1 {
+    font-size: 28px !important;
+  }
+  .deskbrief-page h2 {
+    font-size: 22px !important;
+  }
+  .deskbrief-page h3 {
+    font-size: 18px !important;
+  }
+}
+
+@media screen and (min-width: 1025px) {
+  .deskbrief-page {
+    font-size: 14px;
+  }
+  .deskbrief-page h1 {
+    font-size: 31px !important;
+  }
+  .deskbrief-page h2 {
+    font-size: 25px !important;
+  }
+  .deskbrief-page h3 {
+    font-size: 20px !important;
+  }
+}
+
 </style>
 
 <style>
