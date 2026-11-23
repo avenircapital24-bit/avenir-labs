@@ -177,7 +177,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, defineAsyncComponent } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import WatchlistHeader from './Components/WatchlistHeader.vue';
@@ -188,30 +188,7 @@ import WatchlistScreenerCard from './Components/WatchlistScreenerCard.vue';
 import WatchlistStockModal from './Components/WatchlistStockModal.vue';
 import WatchlistFootnote from './Components/WatchlistFootnote.vue';
 import WatchlistAiScreener from './Components/WatchlistAiScreener.vue';
-
-const WatchlistPicks = defineAsyncComponent({
-    loader: () => import('./Components/WatchlistPicks.vue'),
-    loadingComponent: {
-        template: `
-            <div class="ap-lazy-container">
-                <div class="ap-lazy-skeleton">
-                    <div class="ap-lazy-head">
-                        <div class="ap-skel-title"></div>
-                        <div class="ap-skel-subtitle"></div>
-                    </div>
-                    <div class="ap-lazy-cards">
-                        <div class="ap-skel-card" v-for="i in 5" :key="i"></div>
-                    </div>
-                    <div class="ap-lazy-chart">
-                        <div class="ap-skel-spin"></div>
-                        <span>Memuat Avenir Picks &amp; engine portofolio…</span>
-                    </div>
-                </div>
-            </div>
-        `
-    },
-    delay: 0,
-});
+import WatchlistPicks from './Components/WatchlistPicks.vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -222,7 +199,16 @@ const props = defineProps({
     bare: { type: Boolean, default: false },
 });
 
-const currentMode = ref('trading');
+const initialHash = typeof window !== 'undefined' ? window.location.hash : '';
+const initialMode = initialHash === '#avenir-picks'
+    ? 'picks'
+    : initialHash === '#ai-screener'
+        ? 'ai'
+        : initialHash === '#investing'
+            ? 'investing'
+            : 'trading';
+
+const currentMode = ref(initialMode);
 const activeSection = ref('all');
 const selectedDate = ref(props.watchlist?.trade_date || '');
 const aiPicksData = ref(null);
@@ -281,7 +267,7 @@ const handleChangeDate = (newDate) => {
     });
 };
 
-const mountedTabs = ref({ ai: false, picks: false });
+const mountedTabs = ref({ ai: initialMode === 'ai', picks: initialMode === 'picks' });
 
 const switchMode = (mode) => {
     currentMode.value = mode;
