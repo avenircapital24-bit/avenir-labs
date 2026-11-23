@@ -9,6 +9,17 @@
 -->
 <template>
   <div>
+    <!-- Sub-tab switcher: Avenir Picks | Avenir Investing (1:1 HTML acuan) -->
+    <div class="ap-subtabs" role="tablist" aria-label="Pilih portofolio Avenir Picks">
+      <button type="button" role="tab" :class="{ on: subTab === 'picks' }" :aria-selected="subTab === 'picks'" @click="subTab = 'picks'">
+        Avenir Picks
+      </button>
+      <button type="button" role="tab" :class="{ on: subTab === 'invest' }" :aria-selected="subTab === 'invest'" @click="subTab = 'invest'">
+        Avenir Investing
+      </button>
+    </div>
+
+    <div v-show="subTab === 'picks'">
     <!-- F4 & F5: Tampilan Portofolio Gabungan & Riwayat Trading Plan bila sudah di-seed di Order Desk -->
     <div v-if="combinedPortfolio?.seeded" class="ap at od-combined-wrap">
       <div class="at-head">
@@ -122,12 +133,20 @@
 
     <!-- Mode Mesin Model (bila belum di-seed di Order Desk) -->
     <div v-show="!combinedPortfolio?.seeded" ref="hostEl" id="avenirPicks" class="ap at"></div>
+    </div>
+
+    <AvenirInvestingPane
+      v-if="subTab === 'invest' && investingIndex"
+      :investing-index="investingIndex"
+      :benchmarks="benchmarks"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import axios from 'axios';
+import AvenirInvestingPane from './AvenirInvestingPane.vue';
 import {
   createAvenirPicksEngine,
   createAvenirBenchmarks,
@@ -138,7 +157,10 @@ import {
 const props = defineProps({
   uni: { type: Object, required: true },
   benchmarks: { type: Object, required: true },
+  investingIndex: { type: Object, default: null },
 });
+
+const subTab = ref('picks');
 
 const hostEl = ref(null);
 const dialogIds = ['apLevelDialog', 'apProofDialog', 'apStockDialog', 'atSettings', 'atTradeDialog', 'atBenchmarkDialog'];
@@ -785,6 +807,31 @@ onUnmounted(cleanupDialogs);
 </script>
 
 <style>
+.ap-subtabs {
+  display: flex;
+  max-width: 1460px;
+  margin: 12px auto 4px;
+  border-bottom: 1px solid #22252c;
+}
+.ap-subtabs button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 12px 8px 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #7E9285;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color .15s, border-color .15s;
+}
+.ap-subtabs button:hover { color: #CFE0D5; }
+.ap-subtabs button.on {
+  color: #EAF4ED;
+  font-weight: 600;
+  border-bottom-color: #EAF4ED;
+}
 .ap.at {
   --ap-green: #46C46E; --ap-red: #E2705C; --ap-ink: #EAEAE7; --ap-muted: #8E8E88; --ap-line: #2E2E2E;
   --sans: Arial, Arimo, 'Liberation Sans', 'DejaVu Sans', sans-serif;

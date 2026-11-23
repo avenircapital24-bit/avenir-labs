@@ -94,6 +94,7 @@
                     v-show="currentMode === 'picks'"
                     :uni="aiPicksData.uni"
                     :benchmarks="aiPicksData.benchmarks"
+                    :investing-index="aiPicksData.investingIndex"
                 />
 
                 <template v-if="currentMode === 'trading' || currentMode === 'investing'">

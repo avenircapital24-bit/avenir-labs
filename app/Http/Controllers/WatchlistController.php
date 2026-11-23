@@ -955,9 +955,12 @@ PROMPT;
             && File::size($uniPath) > 1000 && File::size($snapPath) > 500 && File::size($benchPath) > 100;
 
         if ($hasAllCached) {
+            $invPath = resource_path('data/avenir_investing_index.json');
+            $invRaw = File::exists($invPath) ? File::get($invPath) : 'null';
             $payload = '{"uni":' . File::get($uniPath)
                 . ',"screenData":' . File::get($snapPath)
-                . ',"benchmarks":' . File::get($benchPath) . '}';
+                . ',"benchmarks":' . File::get($benchPath)
+                . ',"investingIndex":' . $invRaw . '}';
 
             $headers = [
                 'Content-Type' => 'application/json; charset=utf-8',
