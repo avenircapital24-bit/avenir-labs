@@ -167,6 +167,22 @@ Route::post('/api/watchlist/ai-assist', [\App\Http\Controllers\WatchlistControll
     ->middleware(['auth', 'verified', 'premium:watchlist'])
     ->name('watchlist.api.ai-assist');
 
+// Order Desk Public Read API (Portfolio Gabungan & Riwayat Trading Plan F4/F5)
+Route::middleware(['auth', 'verified', 'premium:watchlist'])->group(function () {
+    Route::get('/api/portfolio/{pf}', [\App\Http\Controllers\OrderDeskController::class, 'portfolio'])->name('api.portfolio.show');
+    Route::get('/api/plans/{pf}', [\App\Http\Controllers\OrderDeskController::class, 'plans'])->name('api.plans.show');
+});
+
+// Order Desk Admin API (CMS)
+Route::middleware(['auth', 'role:admin|tim_internal'])->group(function () {
+    Route::post('/api/portfolio/{pf}/seed', [\App\Http\Controllers\OrderDeskController::class, 'seed'])->name('api.portfolio.seed');
+    Route::post('/api/plans/{pf}', [\App\Http\Controllers\OrderDeskController::class, 'savePlan'])->name('api.plans.store');
+    Route::get('/api/orders', [\App\Http\Controllers\OrderDeskController::class, 'listOrders'])->name('api.orders.index');
+    Route::post('/api/orders', [\App\Http\Controllers\OrderDeskController::class, 'storeOrder'])->name('api.orders.store');
+    Route::patch('/api/orders/{id}', [\App\Http\Controllers\OrderDeskController::class, 'updateOrder'])->name('api.orders.update');
+    Route::put('/api/config/{pf}', [\App\Http\Controllers\OrderDeskController::class, 'updateConfig'])->name('api.config.update');
+});
+
 Route::middleware(['auth', 'verified', 'premium:ownership'])->group(function () {
     Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
     Route::get('/desk-brief/ownership-intelligence/history', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipHistoryData'])->name('desk-brief.ownership.history-data');
@@ -384,6 +400,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Desk Brief - Ownership Intelligence
         Route::get('/desk-brief/ownership', [\App\Http\Controllers\Admin\OwnershipController::class, 'index'])->name('desk-brief.ownership.index');
+
+        // Watchlist Order Desk (CMS)
+        Route::get('/order-desk', [\App\Http\Controllers\OrderDeskController::class, 'index'])->name('order-desk.index');
         Route::get('/desk-brief/ownership/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.data');
         Route::post('/desk-brief/ownership/upload', [\App\Http\Controllers\Admin\OwnershipController::class, 'upload'])->name('desk-brief.ownership.upload');
         Route::delete('/desk-brief/ownership/{id}', [\App\Http\Controllers\Admin\OwnershipController::class, 'destroy'])->name('desk-brief.ownership.destroy');

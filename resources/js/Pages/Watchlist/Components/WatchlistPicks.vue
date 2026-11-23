@@ -8,11 +8,126 @@
   Disinkronkan 1:1 dengan PRD-Avenir-AI-Avenir-Picks & Avenir · Watchlist.html.
 -->
 <template>
-  <div ref="hostEl" id="avenirPicks" class="ap at"></div>
+  <div>
+    <!-- F4 & F5: Tampilan Portofolio Gabungan & Riwayat Trading Plan bila sudah di-seed di Order Desk -->
+    <div v-if="combinedPortfolio?.seeded" class="ap at od-combined-wrap">
+      <div class="at-head">
+        <div>
+          <div class="at-eyebrow">AVENIR / PORTOFOLIO GABUNGAN · ORDER DESK</div>
+          <h1>Avenir Picks</h1>
+          <p>Dihitung ulang otomatis dari basis portofolio model + order terisi di Order Desk.</p>
+        </div>
+        <div class="at-head-right">
+          <div id="apDateCombined">
+            <span>EOD {{ combinedPortfolio.asof }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="at-metrics">
+        <div class="at-metric at-nav">
+          <span>Nilai portofolio (NAV)</span>
+          <strong>{{ fmtRp(combinedPortfolio.nav) }}</strong>
+          <small>Modal {{ fmtRp(combinedPortfolio.modal) }}</small>
+        </div>
+        <div class="at-metric">
+          <span>Return total</span>
+          <strong :class="combinedReturn >= 0 ? 'up' : 'dn'">{{ fmtPct(combinedReturnPct) }}</strong>
+          <small>{{ combinedReturn >= 0 ? '+' : '' }}{{ fmtRp(combinedReturn) }}</small>
+        </div>
+        <div class="at-metric">
+          <span>Realized P/L</span>
+          <strong :class="combinedPortfolio.realized >= 0 ? 'up' : 'dn'">{{ fmtRp(combinedPortfolio.realized) }}</strong>
+          <small>{{ combinedPortfolio.realizedList?.length || 0 }} transaksi jual</small>
+        </div>
+        <div class="at-metric">
+          <span>Floating P/L</span>
+          <strong :class="combinedPortfolio.floating >= 0 ? 'up' : 'dn'">{{ fmtRp(combinedPortfolio.floating) }}</strong>
+          <small>{{ combinedPortfolio.holdings?.length || 0 }} posisi aktif</small>
+        </div>
+        <div class="at-metric">
+          <span>Kas bebas</span>
+          <strong>{{ fmtRp(combinedPortfolio.freeCash) }}</strong>
+          <small>Porsi saham {{ fmtNum(combinedPortfolio.equityPct, 1) }}%</small>
+        </div>
+      </div>
+
+      <!-- Holdings Table -->
+      <section class="ap-card at-journal" style="margin-top:18px">
+        <div class="at-journal-head">
+          <h2>Portofolio Gabungan ({{ combinedPortfolio.holdings?.length || 0 }} emiten)</h2>
+        </div>
+        <div class="ap-table-wrap">
+          <table class="ap-daily-table" v-if="combinedPortfolio.holdings?.length">
+            <thead>
+              <tr>
+                <th>Saham</th><th>Lot</th><th>Avg</th><th>Close</th><th>Nilai</th>
+                <th>Bobot</th><th>P/L</th><th>SL / TP</th><th>Sejak</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="h in combinedPortfolio.holdings" :key="h.s">
+                <td><b>{{ h.s }}</b></td>
+                <td>{{ fmtNum(h.lot, 0) }}</td>
+                <td>{{ fmtNum(h.avg, 1) }}</td>
+                <td>{{ fmtNum(h.last, 0) }}</td>
+                <td>{{ fmtRp(h.value) }}</td>
+                <td>{{ fmtNum(h.weight, 1) }}%</td>
+                <td :class="h.pl >= 0 ? 'up' : 'dn'">{{ fmtRp(h.pl) }} ({{ fmtPct(h.plPct) }})</td>
+                <td>{{ h.sl ? `${fmtNum(h.sl, 0)} / ${fmtNum(h.tp, 0)}` : '—' }}</td>
+                <td>{{ h.since }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="ap-muted" style="padding:18px 0">Belum ada posisi saham aktif (100% kas).</p>
+        </div>
+      </section>
+
+      <!-- F5: Kartu Riwayat Trading Plan -->
+      <section class="ap-card at-journal" style="margin-top:18px" v-if="planDates.length">
+        <div class="at-journal-head" style="justify-content:space-between;align-items:center">
+          <div>
+            <h2>Riwayat Trading Plan</h2>
+            <p class="ap-muted" style="font-size:12.5px">
+              Sinyal {{ activePlanSig }} · {{ activePlanStats.buy }} Beli · {{ activePlanStats.sell }} Jual · {{ activePlanStats.skip }} Skip
+            </p>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button type="button" class="ap-btn subtle" :disabled="planIdx >= planDates.length - 1" @click="planIdx++">‹</button>
+            <select v-model="planIdx" style="background:#1A1A1A;border:1px solid #2E2E2E;border-radius:8px;padding:6px 10px;color:#EAEAE7">
+              <option v-for="(d, idx) in planDates" :key="d" :value="idx">{{ d }}</option>
+            </select>
+            <button type="button" class="ap-btn subtle" :disabled="planIdx <= 0" @click="planIdx--">›</button>
+          </div>
+        </div>
+        <div class="ap-table-wrap">
+          <table class="ap-daily-table">
+            <thead>
+              <tr><th>Saham</th><th>Usulan</th><th>Order</th><th>Lot</th><th>Harga</th><th>Status Keputusan Tim</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="(it, idx) in activePlanRows" :key="idx">
+                <td><b>{{ it.s }}</b> <small class="ap-muted">{{ it.note }}</small></td>
+                <td>{{ it.a }}</td>
+                <td>{{ it.side === 'B' ? 'Beli' : it.side === 'S' ? 'Jual' : 'Skip' }}</td>
+                <td>{{ it.lot ?? '—' }}</td>
+                <td>{{ it.px ? fmtNum(it.px, 0) : '—' }}</td>
+                <td><b>{{ it.statusLabel }}</b></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Mode Mesin Model (bila belum di-seed di Order Desk) -->
+    <div v-show="!combinedPortfolio?.seeded" ref="hostEl" id="avenirPicks" class="ap at"></div>
+  </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import axios from 'axios';
 import {
   createAvenirPicksEngine,
   createAvenirBenchmarks,
@@ -27,6 +142,63 @@ const props = defineProps({
 
 const hostEl = ref(null);
 const dialogIds = ['apLevelDialog', 'apProofDialog', 'apStockDialog', 'atSettings', 'atTradeDialog', 'atBenchmarkDialog'];
+
+// F4 & F5 state
+const combinedPortfolio = ref(null);
+const plansPayload = ref({ plans: [], orders: [] });
+const planIdx = ref(0);
+
+async function loadCombinedState() {
+  try {
+    const [portRes, plansRes] = await Promise.all([
+      axios.get('/api/portfolio/picks'),
+      axios.get('/api/plans/picks'),
+    ]);
+    if (portRes.data?.seeded) {
+      combinedPortfolio.value = portRes.data;
+    }
+    if (plansRes.data) {
+      plansPayload.value = plansRes.data;
+    }
+  } catch {
+    // Fallback ke mode mesin model bila API belum tersedia
+  }
+}
+
+const combinedReturn = computed(() => (combinedPortfolio.value ? combinedPortfolio.value.nav - combinedPortfolio.value.modal : 0));
+const combinedReturnPct = computed(() => (combinedPortfolio.value?.modal > 0 ? (combinedReturn.value / combinedPortfolio.value.modal) * 100 : 0));
+
+const planDates = computed(() => (plansPayload.value.plans || []).map((p) => p.date));
+const activePlanSig = computed(() => planDates.value[planIdx.value] || '');
+const activePlanRows = computed(() => {
+  const sig = activePlanSig.value;
+  const planObj = (plansPayload.value.plans || []).find((p) => p.date === sig);
+  if (!planObj) return [];
+  const sigOrders = (plansPayload.value.orders || []).filter((o) => o.signal === sig);
+  return (planObj.items || []).map((it) => {
+    let statusLabel = 'Diabaikan';
+    if (!it.side) {
+      statusLabel = 'Skip model';
+    } else {
+      const match = sigOrders.find((o) => o.s === it.s && o.side === it.side && o.status !== 'batal');
+      if (match) {
+        statusLabel = String(match.src || '').startsWith('model') && Number(match.lot) === Number(it.lot)
+          ? 'Diterima'
+          : 'Diubah';
+      }
+    }
+    return { ...it, statusLabel };
+  });
+});
+const activePlanStats = computed(() => ({
+  buy: activePlanRows.value.filter((r) => r.side === 'B').length,
+  sell: activePlanRows.value.filter((r) => r.side === 'S').length,
+  skip: activePlanRows.value.filter((r) => !r.side).length,
+}));
+
+const fmtNum = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const fmtPct = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : `${v > 0 ? '+' : ''}${fmtNum(v, d)}%`);
+const fmtRp = (v) => (v == null ? '—' : `${v < 0 ? '-' : ''}Rp${fmtNum(Math.abs(v), 0)}`);
 
 function cleanupDialogs() {
   dialogIds.forEach((id) => {
@@ -490,6 +662,7 @@ function initModule() {
       <div class="at-rule-item"><span>Eksekusi sell</span> <b>Open sesi berikutnya; SL/TP saat tersentuh</b></div>
       <div class="at-rule-item"><span>Fee beli / jual · slippage</span> <b>0,15% / 0,25% · 0,05%</b></div>
       <div class="at-rule-item"><span>Cooldown setelah sell</span> <b>1 sesi</b></div>
+      <div class="at-rule-item"><span>Arus asing</span> <b>Tidak dipakai untuk skip; net jual asing hanya ditampilkan sebagai informasi</b></div>
     </div>
     <div class="ap-actions"><button class="ap-btn primary" id="atSettingsOk" type="button">Tutup</button></div>`;
     el('atSettingsClose').onclick = () => d.close();
@@ -603,7 +776,10 @@ function initModule() {
   update();
 }
 
-onMounted(initModule);
+onMounted(() => {
+  loadCombinedState();
+  initModule();
+});
 watch(() => [props.uni, props.benchmarks], initModule);
 onUnmounted(cleanupDialogs);
 </script>

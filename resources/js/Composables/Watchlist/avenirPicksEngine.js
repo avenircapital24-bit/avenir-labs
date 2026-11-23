@@ -202,6 +202,18 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     return out;
   }
 
+  function foreignPct5(sym, at) {
+    const e = UNI.e[sym];
+    if (!e || at < 4) return null;
+    let fn5 = 0;
+    let val5 = 0;
+    for (let k = at - 4; k <= at; k++) {
+      fn5 += ((e.fn?.[k] || 0) * (e.c?.[k] || 0)) / 1e6;
+      val5 += e.val?.[k] || 0;
+    }
+    return val5 > 0 ? (fn5 / val5) * 100 : null;
+  }
+
   function candidates(at, cfg = {}) {
     const minScore = cfg.minScore ?? 3;
     const minTech = cfg.minTech ?? 3;
@@ -221,15 +233,11 @@ export function createAvenirPicksEngine(UNI, BENCH) {
         let act = 0;
         for (let j = Math.max(0, at - 19); j <= at; j++) if ((e.v[j] || 0) > 0) act++;
         if (act < 17 || !(e.o[at] > 0 && e.c[at] > 0)) continue;
-        // Filter foreign net sell 5 sesi > 10% nilai transaksi (selaras dengan simulasi step)
-        if (at >= 4) {
-          let fn5 = 0;
-          let val5 = 0;
-          for (let k = at - 4; k <= at; k++) {
-            fn5 += (e.fn?.[k] || 0) * (e.c?.[k] || 0) / 1e6;
-            val5 += e.val?.[k] || 0;
-          }
-          if (val5 > 0 && fn5 < 0 && (Math.abs(fn5) / val5) > 0.10) continue;
+        // F6: Filter foreign net sell 5 sesi hanya aktif bila fsellSkip > 0
+        if ((cfg.fsellSkip ?? 0) > 0 && at >= 5) {
+          const fp = foreignPct5(r.t, at);
+          const weak = cfg.fsellAbsorb === false || !(e.c?.[at] && e.c?.[at - 5] && e.c[at] >= e.c[at - 5]);
+          if (fp != null && fp < -cfg.fsellSkip && weak) continue;
         }
       }
       const t = tech(r.t, at);
@@ -684,6 +692,7 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     universe,
     consensus,
     candidates,
+    foreignPct5,
     tech,
     ranking,
     rankPicks,
@@ -798,6 +807,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     rankShrink: 40, holdScore: 3, minHold: 5, maxChg: 13, maxRng: 10, maxUp5: 0, minTech: 4,
     techNet: 1, konsTech: 0, useTech: false, requireBoth: false, holdTrend: true, regimeFast: false,
     gapMax: 0, stopAtr: 0, targetR: 2, maxEquity: 80, cautionEquity: 60, badEquity: 40, band: 25,
+    fsellSkip: 0, fsellAbsorb: true,
   };
   let executionCache = null;
   const positive = (x) => typeof x === 'number' && Number.isFinite(x) && x > 0;
@@ -1103,19 +1113,13 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
           }
         }
 
-        // Filter foreign net sell 5 sesi > 10% nilai transaksi
-        if (!held && i >= 5) {
-          let fn5 = 0;
-          let val5 = 0;
-          const eObj = UNI.e[r.symbol];
-          if (eObj) {
-            for (let k = i - 5; k <= i - 1; k++) {
-              fn5 += (eObj.fn?.[k] || 0) * (eObj.c?.[k] || 0) / 1e6;
-              val5 += eObj.val?.[k] || 0;
-            }
-          }
-          if (val5 > 0 && fn5 < 0 && (Math.abs(fn5) / val5) > 0.10) {
-            skipped.push({ date: days[i], symbol: r.symbol, reason: `Net sell asing 5 sesi (${((Math.abs(fn5) / val5) * 100).toFixed(1)}%) > 10% nilai transaksi` });
+        // F6: Filter foreign net sell 5 sesi (fsellSkip = 0 -> nonaktif)
+        if (!held && (cfg.fsellSkip ?? 0) > 0 && i >= 6) {
+          const fp = picksEngine.foreignPct5(r.symbol, i - 1);
+          const fc = market[r.symbol]?.c;
+          const weak = cfg.fsellAbsorb === false || !(fc && fc[i - 1] && fc[i - 6] && fc[i - 1] >= fc[i - 6]);
+          if (fp != null && fp < -cfg.fsellSkip && weak) {
+            skipped.push({ date: days[i], symbol: r.symbol, reason: `Asing jual besar 5 sesi (${Math.abs(fp).toFixed(1)}%), harga turun` });
             continue;
           }
         }

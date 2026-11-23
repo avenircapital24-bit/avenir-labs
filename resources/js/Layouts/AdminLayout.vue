@@ -139,6 +139,7 @@ const navigationGroups = [
     roles: ['admin', 'tim_internal'],
     items: [
       { name: 'Desk Brief', href: route('admin.desk-brief.index'), icon: Activity, current: route().current('admin.desk-brief.index') || route().current('admin.desk-brief.edit') },
+      { name: 'Order Desk', href: route('admin.order-desk.index'), icon: TrendingUp, current: route().current('admin.order-desk.*') },
       { name: 'Ownership Intel', href: route('admin.desk-brief.ownership.index'), icon: Database, current: route().current('admin.desk-brief.ownership.*') },
       { name: 'Katalog Riset', href: route('admin.katalog-riset.index'), icon: FileText, current: route().current('admin.katalog-riset.*') },
       { name: 'News (Berita Pasar)', href: route('admin.news.index'), icon: Newspaper, current: route().current('admin.news.*') },
