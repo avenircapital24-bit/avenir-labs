@@ -37,10 +37,45 @@
                     </button>
                 </div>
 
-                <!-- AI Screener & Avenir Picks Lazy Loading State -->
-                <div v-if="(currentMode === 'ai' || currentMode === 'picks') && aiPicksLoading" class="ai-picks-loading">
-                    <span class="spin"></span>
-                    <span>Memuat dataset riwayat harian &amp; benchmark…</span>
+                <!-- AI Screener & Avenir Picks Skeleton Loader (1:1 gaya Terminal) -->
+                <div v-if="(currentMode === 'ai' || currentMode === 'picks') && (aiPicksLoading || (!aiPicksData && !aiPicksError))" class="wl-skel-wrap">
+                    <div class="wl-skel-panel">
+                        <div class="wl-skel-head">
+                            <div class="wl-skel-head-left">
+                                <span class="wl-skel-sq"></span>
+                                <span class="wl-skel-bar wl-skel-title"></span>
+                            </div>
+                            <span class="wl-skel-bar wl-skel-pill"></span>
+                        </div>
+                        <div class="wl-skel-stats">
+                            <div v-for="n in 4" :key="n" class="wl-skel-stat">
+                                <span class="wl-skel-bar wl-skel-k"></span>
+                                <span class="wl-skel-bar wl-skel-v"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="wl-skel-panel">
+                        <div class="wl-skel-head">
+                            <span class="wl-skel-bar wl-skel-sub"></span>
+                            <span class="wl-skel-bar wl-skel-pill-sm"></span>
+                        </div>
+                        <div class="wl-skel-body">
+                            <span class="spin"></span>
+                            <span>{{ currentMode === 'picks' ? 'Menyiapkan Kinerja Portofolio & Benchmark…' : 'Menyiapkan Mesin AI Screener…' }}</span>
+                        </div>
+                    </div>
+
+                    <div class="wl-skel-panel">
+                        <div class="wl-skel-head">
+                            <span class="wl-skel-bar wl-skel-sub"></span>
+                            <span class="wl-skel-bar wl-skel-pill-sm"></span>
+                        </div>
+                        <div class="wl-skel-body">
+                            <span class="spin"></span>
+                            <span>{{ currentMode === 'picks' ? 'Menyiapkan Trading Plan & Jurnal…' : 'Menyiapkan Daftar Kandidat & Probabilitas…' }}</span>
+                        </div>
+                    </div>
                 </div>
                 <div v-else-if="(currentMode === 'ai' || currentMode === 'picks') && aiPicksError" class="ai-picks-error">
                     <p>{{ aiPicksError }}</p>
@@ -390,14 +425,77 @@ const handlePrint = () => {
     margin-left: 6px;
     vertical-align: middle;
 }
-.ai-picks-loading {
+.wl-skel-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 12px;
+}
+.wl-skel-panel {
+    background: #081811;
+    border: 1px solid #143625;
+    padding: 16px;
+}
+.wl-skel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+}
+.wl-skel-head-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.wl-skel-sq {
+    width: 18px;
+    height: 18px;
+    background: #103223;
+    display: inline-block;
+}
+.wl-skel-bar {
+    display: inline-block;
+    background: #103223;
+    animation: wlPulse 1.6s ease-in-out infinite;
+}
+.wl-skel-title { width: 180px; height: 14px; }
+.wl-skel-sub { width: 150px; height: 12px; }
+.wl-skel-pill { width: 96px; height: 14px; }
+.wl-skel-pill-sm { width: 64px; height: 12px; }
+.wl-skel-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+.wl-skel-stat {
+    background: #0a1f16;
+    border: 1px solid #143625;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.wl-skel-k { width: 52px; height: 9px; }
+.wl-skel-v { width: 92px; height: 14px; }
+.wl-skel-body {
+    height: 180px;
+    background: #0a1f16;
+    border: 1px solid #122d20;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    padding: 60px 20px;
-    color: #B6B6B0;
-    font-size: 13px;
+    gap: 10px;
+    color: #9bb8a8;
+    font-size: 12.5px;
+}
+@keyframes wlPulse {
+    0%, 100% { opacity: 0.65; }
+    50% { opacity: 1; }
+}
+@media (max-width: 768px) {
+    .wl-skel-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 .spin {
     width: 16px;
