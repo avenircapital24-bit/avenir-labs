@@ -125,14 +125,16 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .sg .it b{font-size:12px;color:var(--text)}
 .sg .it span{color:var(--text-dimmer);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}/* ===== STICKY TABNAV WRAPPER (SQUARE & CLEAN SPACING) ===== */
 /* ===== INSTITUTIONAL SQUARE PANELS (DESK BRIEF STYLE - NO ROUND / SLOP) ===== */
-.panel, .fl-card, .rsk-card, .tvcard, #chWrap, #fbody, .tape, .note, .callout, .tw, .tip, .step,
+.card, .ft-card, .panel, .fl-card, .rsk-card, .tvcard, #chWrap, #fbody, .tape, .note, .callout, .tw, .tip, .step,
 .sc, .rsk-bdg, .badge, .sg, .btn, .tog, .tog .sw, .tog .sw:after, select, input, .av-app button,
 .ch-grp, .ft-tabs, .tabs, .toggle-group, .fl-mtabs, .pills, .ft-pills, .own-toggle, .fs-btn, .cr, .cr button, .hb, .flag, .dec,
 .trk, .trk i, .rsk-stat, .stat-table, .info-tooltip-card, .info-tooltip-guide,
 .tv-modal-content, .tv-modal-close, .tabnav-wrapper, .tabnav-arrow-btn, .pop, .popover,
 .modal-box, .dialog-box, .hero-search input, .hero-em-wrapper select,
 .ft-head, .ft-val, .ft-yoy, .ft-lbl, .ft-chip, .ft-pill, .badge-sq, .stat-pill, .tag,
-.rsk-toggle, .rsk-toggle button, .presets, .fs-toggle-grp, .chd, #chTypeMobile, #chTypeMobile button {
+.rsk-toggle, .rsk-toggle button, .presets, .fs-toggle-grp, .chd, #chTypeMobile, #chTypeMobile button,
+.vl-kpi, .vl-kpi .v span, .hero-pill, .price-chg, .card-arrow-btn, .fl-skbtn, .adh-kotak, .adh-pop, .rsk-badges,
+.terminal-page-wrapper .select2-selection, .terminal-page-wrapper .select2-dropdown, .terminal-page-wrapper .select2-search__field {
   border-radius: 0 !important;
 }
 
@@ -3145,13 +3147,17 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
   }
 }
 
-/* Styling profesional & sejajar untuk panel Fundamental (IS, BS, CF, Sektor) */
+/* Styling flat, tanpa card box & sejajar untuk panel Fundamental (IS, BS, CF, Sektor) */
 @media (min-width: 860px) {
+  .card, .ft-card {
+    background: transparent !important;
+    border: none !important;
+    border-top: 1px solid var(--border) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
   .ft-card {
-    background: rgba(255, 255, 255, 0.015) !important;
-    border: 1px solid var(--border) !important;
-    border-radius: 10px !important;
-    padding: 16px 18px !important;
+    padding: 14px 12px 16px !important;
   }
   .ft-card .ft-controls {
     display: flex;

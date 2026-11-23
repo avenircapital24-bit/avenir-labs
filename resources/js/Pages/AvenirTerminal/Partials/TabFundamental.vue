@@ -138,7 +138,7 @@ function openCardInfo(title, content) {
     confirmButtonColor: palette.accent,
     confirmButtonText: 'Tutup',
     customClass: {
-      popup: 'border shadow-2xl rounded-xl text-left'
+      popup: 'border shadow-2xl rounded-none text-left'
     },
     didOpen: () => {
       const popup = document.querySelector('.swal2-popup');
@@ -420,7 +420,7 @@ function showFullSummaryModal() {
             
             <div class="flex items-center gap-2">
               <!-- Zoom Controls -->
-              <div class="flex items-center gap-1 bg-[#0b130f] px-1.5 py-0.5 rounded-md border border-[#1f2923]">
+              <div class="flex items-center gap-1 bg-[#0b130f] px-1.5 py-0.5 rounded-none border border-[#1f2923]">
                 <button type="button" class="fl-skbtn !w-6 !h-6" id="snkZoomOut" title="Zoom Out (-)">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 </button>
