@@ -33,8 +33,9 @@ class DeskBriefController extends Controller
         $dataUrl = null;
         $historyUrl = null;
         if ($latestSnapshot && $latestSnapshot->file_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($latestSnapshot->file_path)) {
-            $dataUrl = '/storage/' . $latestSnapshot->file_path;
-            $historyUrl = str_replace('ownership_data_', 'ownership_history_', $dataUrl);
+            $ver = @filemtime(\Illuminate\Support\Facades\Storage::disk('public')->path($latestSnapshot->file_path)) ?: time();
+            $dataUrl = '/storage/' . $latestSnapshot->file_path . '?v=' . $ver;
+            $historyUrl = str_replace('ownership_data_', 'ownership_history_', '/storage/' . $latestSnapshot->file_path) . '?v=' . $ver;
         }
 
         // Automatic Fallback: Find latest JSON file in storage/app/public/ownership_data
@@ -44,8 +45,9 @@ class DeskBriefController extends Controller
             natsort($jsonFiles);
             $jsonFiles = array_reverse(array_values($jsonFiles));
             if (!empty($jsonFiles)) {
-                $dataUrl = '/storage/' . $jsonFiles[0];
-                $historyUrl = str_replace('ownership_data_', 'ownership_history_', $dataUrl);
+                $ver = @filemtime(\Illuminate\Support\Facades\Storage::disk('public')->path($jsonFiles[0])) ?: time();
+                $dataUrl = '/storage/' . $jsonFiles[0] . '?v=' . $ver;
+                $historyUrl = str_replace('ownership_data_', 'ownership_history_', '/storage/' . $jsonFiles[0]) . '?v=' . $ver;
             }
         }
 
@@ -171,6 +173,16 @@ class DeskBriefController extends Controller
             'status' => 'error',
             'message' => "Data harga {$symbol} tidak ditemukan"
         ], 404);
+    }
+
+    public function emitenDynamicFinancials(string $symbol, \App\Services\DynamicFinancialStatementService $service)
+    {
+        $statement = (string)request()->query('statement', 'income');
+        $mode = (string)request()->query('mode', 'Quarterly');
+        $unit = (string)request()->query('unit', 'billion');
+        $basis = (string)request()->query('basis', 'standalone');
+
+        return response()->json($service->getStatementPayload($symbol, $statement, $mode, $unit, $basis));
     }
 
     public function emitenFinancials(string $symbol)
@@ -310,30 +322,37 @@ class DeskBriefController extends Controller
                                 $copy->$f = round(($val * $rateToUse) / 1e9, 2);
                             }
                         } elseif ($isOriginallyUsd) {
-                            // Emiten aslinya USD tetapi data historis di DB sempat tersimpan dalam IDR (legacy uploader mengalikan 16.000)
-                            $legacyRate = 16000.0;
+                            // Emiten aslinya USD tetapi data di DB tersimpan dalam IDR (bisa sudah satuan Miliar/billion atau Full IDR)
+                            $isAlreadyBillion = strtolower((string)($r->unit ?? '')) === 'billion' || ($r->data_source ?? '') === 'yfinance_tv';
+                            $valFull = $isAlreadyBillion ? ($val * 1e9) : $val;
+                            $rateForUsd = $isAlreadyBillion ? $rateToUse : 16000.0;
                             if ($targetCurrency === 'USD') {
                                 // Kembalikan ke angka murni USD dalam Juta USD
-                                $copy->$f = round(($val / $legacyRate) / 1e6, 2);
+                                $copy->$f = round(($valFull / $rateForUsd) / 1e6, 2);
                             } else {
                                 // Tampilkan dalam Miliar IDR
-                                $copy->$f = round($val / 1e9, 2);
+                                $copy->$f = round($valFull / 1e9, 2);
                             }
                         } else {
                             // Emiten normal IDR (misal BBCA, TLKM)
+                            $isAlreadyBillion = strtolower((string)($r->unit ?? '')) === 'billion' || ($r->data_source ?? '') === 'yfinance_tv';
                             if ($targetCurrency === 'USD') {
                                 // Konversi dari IDR ke Juta USD
-                                $valFull = (abs($val) < 1e8 && abs($val) > 1e4) ? ($val * 1e6) : $val;
+                                $valFull = $isAlreadyBillion ? ($val * 1e9) : ((abs($val) < 1e8 && abs($val) > 1e4) ? ($val * 1e6) : $val);
                                 $copy->$f = round(($valFull / $rateToUse) / 1e6, 2);
                             } else {
                                 // Tampilkan dalam Miliar IDR
-                                $abs = abs($val);
-                                if ($abs >= 1e8) {
-                                    $copy->$f = round($val / 1e9, 2);
-                                } elseif ($abs >= 1e4) {
-                                    $copy->$f = round($val / 1e3, 2);
-                                } else {
+                                if ($isAlreadyBillion) {
                                     $copy->$f = round($val, 2);
+                                } else {
+                                    $abs = abs($val);
+                                    if ($abs >= 1e10) {
+                                        $copy->$f = round($val / 1e9, 2);
+                                    } elseif ($abs >= 1e4) {
+                                        $copy->$f = round($val / 1e3, 2);
+                                    } else {
+                                        $copy->$f = round($val, 2);
+                                    }
                                 }
                             }
                         }
@@ -558,18 +577,22 @@ class DeskBriefController extends Controller
                             $standaloneApiMap[$year][1][$fld] = round($s1, 2);
                         }
 
+                        $isQ2Standalone = isset($qDict[2]) && ($qDict[2]->data_source ?? '') === 'yfinance_tv';
                         $s2 = null;
                         if ($v2Raw !== null) {
-                            $s2 = ($s1 !== null) ? ($v2Raw - $s1) : $v2Raw;
+                            $s2 = $isQ2Standalone ? $v2Raw : (($s1 !== null) ? ($v2Raw - $s1) : $v2Raw);
                             $standaloneApiMap[$year][2][$fld] = round($s2, 2);
                         }
 
                         $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
                         $hasCum12 = ($s1 !== null || $s2 !== null);
 
+                        $isQ3Standalone = isset($qDict[3]) && ($qDict[3]->data_source ?? '') === 'yfinance_tv';
                         $s3 = null;
                         if ($v3Raw !== null) {
-                            if ($hasCum12) {
+                            if ($isQ3Standalone) {
+                                $s3 = $v3Raw;
+                            } elseif ($hasCum12) {
                                 if ($v3Raw > $cum12 && $cum12 > 0) {
                                     $s3 = $v3Raw - $cum12;
                                 } else {
@@ -584,9 +607,13 @@ class DeskBriefController extends Controller
                         $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
                         $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
 
+                        $isQ4Standalone = isset($qDict[4]) && ($qDict[4]->data_source ?? '') === 'yfinance_tv';
                         $fullYearTotal = $v4Raw ?? $annVal;
                         $s4 = null;
-                        if ($fullYearTotal !== null) {
+                        if ($isQ4Standalone && $v4Raw !== null) {
+                            $s4 = $v4Raw;
+                            $standaloneApiMap[$year][4][$fld] = round($s4, 2);
+                        } elseif ($fullYearTotal !== null) {
                             if ($hasCum123) {
                                 $s4 = $fullYearTotal - $cum123;
                             } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {

@@ -11,6 +11,8 @@ const changes = shallowRef([]);
 const audits = shallowRef({});
 const investorSummaries = shallowRef({});
 const stats = shallowRef({});
+export const rawOwnershipData = shallowRef(null);
+export const historyOwnershipData = shallowRef(null);
 
 const entityArr = shallowRef([]);
 const outEdges = shallowRef({});
@@ -19,7 +21,7 @@ const changeByFrom = shallowRef({});
 const changeByTo = shallowRef({});
 
 // Reactive UI state
-export const selectedKey = ref('E:BRPT');
+export const selectedKey = ref('E:BREN');
 export const minPct = ref(1);
 export const depth = ref(2);
 export const directionMode = ref('both');
@@ -53,6 +55,9 @@ export const edgeClass = (e) => e.direction === 'BUY' ? 'buy' : e.direction === 
 export function setSelected(k) {
     if (!entities.value[k]) return;
     selectedKey.value = k;
+    if (typeof window !== 'undefined' && typeof window.setSelected === 'function' && window._vanillaSelectedKey !== k) {
+        window.setSelected(k);
+    }
 }
 
 if (typeof window !== 'undefined') {
@@ -74,6 +79,7 @@ export const relatedChanges = computed(() => {
 });
 
 export function setOwnershipData(DATA) {
+    rawOwnershipData.value = DATA;
     entities.value = DATA.entities || {};
     edges.value = Array.isArray(DATA.edges) ? DATA.edges : [];
     changes.value = Array.isArray(DATA.changes) ? DATA.changes : [];
@@ -91,7 +97,7 @@ export function setOwnershipData(DATA) {
     }
     dataEmpty.value = false;
     
-    if (entities.value['E:BRPT']) selectedKey.value = 'E:BRPT';
+    if (entities.value['E:BREN']) selectedKey.value = 'E:BREN';
     else selectedKey.value = (stats.value && stats.value.defaultKey) || Object.keys(entities.value)[0] || '';
 
     const oEdges = {};
@@ -119,8 +125,6 @@ export function setOwnershipData(DATA) {
     dataLoaded.value = true;
     
     nextTick(() => {
-        // Initialize Vanilla PRD Logic after DOM is ready
-        initVanillaLogic(DATA, DATA);
         window.onVanillaSelectedKey = (key) => {
             selectedKey.value = key;
         };
@@ -130,6 +134,11 @@ export function setOwnershipData(DATA) {
         window.onVanillaSwitchTab = (tab) => {
             activeTab.value = tab;
         };
+        // Initialize Vanilla PRD Logic after DOM is ready
+        initVanillaLogic(DATA, DATA);
+        if (selectedKey.value) {
+            setSelected(selectedKey.value);
+        }
     });
 
     // Sync Vue state changes back to vanilla
@@ -207,6 +216,14 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
                 if (hRes.ok) return hRes.json();
                 throw new Error('History fetch failed');
             }).then(histData => {
+                historyOwnershipData.value = histData;
+                if (rawOwnershipData.value && histData && typeof histData === 'object') {
+                    rawOwnershipData.value = {
+                        ...rawOwnershipData.value,
+                        ...(histData.monthlyData ? { monthlyData: histData.monthlyData } : {}),
+                        ...(histData.insiderData ? { insiderData: histData.insiderData } : {}),
+                    };
+                }
                 if (window.injectOwnershipHistory) {
                     window.injectOwnershipHistory(histData);
                 }
