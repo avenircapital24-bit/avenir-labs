@@ -3227,14 +3227,17 @@ function loadChart(sym){
               n: res.dates.length
             };
             window.RISKDATA[sym] = res;
+            if (active !== sym) return;
             heroFor(sym);
             loadChart(sym);
           } else {
+            if (active !== sym) return;
             if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
             wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
           }
         })
         .catch(() => {
+          if (active !== sym) return;
           if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
           wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
         });
@@ -3902,7 +3905,35 @@ function setEmiten(code){
     }
   });
 
+  RSK.active=null; TRX.active=null;
+
+  const renderActiveView = () => {
+    if(view==='financial') {
+      renderFinancial();
+    } else if(view==='fs') {
+      if(typeof window.renderFs==='function')window.renderFs();
+    } else if(view==='risk') {
+      renderRisk();
+    } else if(view==='trx') {
+      renderTrx();
+    } else if(view==='pola') {
+      renderPola();
+    } else if(view==='algo') {
+      renderAlgo();
+    } else if(view==='quant') {
+      renderQuant();
+    } else if(view==='flow') {
+      renderFlow();
+    } else if(view==='profile') {
+      renderProfile();
+    }
+  };
+
+  heroFor(code);
+  renderActiveView();
+
   const runAfterLoad = () => {
+    if (active !== code) return;
     RSK.active=null; TRX.active=null;
     if (typeof FLOW !== 'undefined') {
       FLOW.active = null;
@@ -3921,15 +3952,8 @@ function setEmiten(code){
     }
 
     setTimeout(() => {
-      if(view==='financial')renderFinancial();
-      else if(view==='fs')if(typeof window.renderFs==='function')window.renderFs();
-      else if(view==='risk')renderRisk();
-      else if(view==='trx')renderTrx();
-      else if(view==='pola')renderPola();
-      else if(view==='algo')renderAlgo();
-      else if(view==='quant')renderQuant();
-      else if(view==='flow')renderFlow();
-      else if(view==='profile')renderProfile();
+      if(active !== code) return;
+      renderActiveView();
 
       if(typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('emiten-switched', { detail: { code: code } }));
@@ -11478,7 +11502,10 @@ function drawPola() {
       t += '</tr>';
     });
     t += `<tr class="qt-base"><td class="lt">Baseline (semua hari)</td><td class="v">—</td><td class="v">—</td>` +
-      H.map(h => `<td class="v">${pc(S.base[h].mean)}</td><td class="v">—</td><td class="v">${S.base[h].win.toFixed(0)}%</td>`).join('') + '</tr>';
+      H.map(h => {
+        const baseline = S.base[h];
+        return `<td class="v">${baseline ? pc(baseline.mean) : '—'}</td><td class="v">—</td><td class="v">${baseline ? baseline.win.toFixed(0) + '%' : '—'}</td>`;
+      }).join('') + '</tr>';
     $('paStats').innerHTML = t;
   }
 

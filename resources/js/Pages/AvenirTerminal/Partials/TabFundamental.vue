@@ -5,67 +5,65 @@ import Swal from 'sweetalert2';
 const isTabLoading = ref(true);
 
 let bootListener = null;
+let tickerSwitchListener = null;
 let switchListener = null;
 let switchedListener = null;
 let finLoadingListener = null;
 let finLoadedListener = null;
-let fbodyObserver = null;
-
-function checkFbodyReady() {
-  const fbody = document.getElementById('fbody');
-  if (fbody && fbody.children && fbody.children.length > 0 && fbody.textContent.trim().length > 20) {
-    isTabLoading.value = false;
-  }
-}
+let activeTickerCode = null;
+let financialsLoadingCode = null;
 
 onMounted(() => {
-  // Check if fbody is already populated
-  checkFbodyReady();
+  activeTickerCode = window.__terminalAPI?.getActive?.() || null;
 
   bootListener = () => {
-    checkFbodyReady();
-    setTimeout(checkFbodyReady, 200);
+    if (!financialsLoadingCode) {
+      isTabLoading.value = false;
+    }
+  };
+  tickerSwitchListener = (e) => {
+    activeTickerCode = e.detail?.code || null;
   };
   switchListener = (e) => {
     const view = e.detail?.view || '';
     if (!view || view === 'financial') {
-      const fbody = document.getElementById('fbody');
-      if (!fbody || !fbody.children || fbody.children.length === 0) {
-        isTabLoading.value = true;
-      } else {
-        isTabLoading.value = false;
-      }
+      isTabLoading.value = Boolean(financialsLoadingCode);
     }
   };
   switchedListener = (e) => {
     const view = e.detail?.view || '';
-    if (!view || view === 'financial') {
-      checkFbodyReady();
-      setTimeout(checkFbodyReady, 150);
+    if ((!view || view === 'financial') && !financialsLoadingCode) {
+      isTabLoading.value = false;
     }
   };
-  finLoadingListener = () => {
+  finLoadingListener = (e) => {
+    const code = e.detail?.code || null;
+    if (activeTickerCode && code && code !== activeTickerCode) {
+      return;
+    }
+    financialsLoadingCode = code;
     isTabLoading.value = true;
   };
-  finLoadedListener = () => {
-    checkFbodyReady();
-    setTimeout(() => { isTabLoading.value = false; }, 150);
+  finLoadedListener = (e) => {
+    const code = e.detail?.code || null;
+    if ((activeTickerCode && code && code !== activeTickerCode) ||
+        (financialsLoadingCode && code && code !== financialsLoadingCode)) {
+      return;
+    }
+    financialsLoadingCode = null;
+    setTimeout(() => {
+      if (!financialsLoadingCode) {
+        isTabLoading.value = false;
+      }
+    }, 150);
   };
 
   window.addEventListener('terminal-booted', bootListener);
+  window.addEventListener('emiten-switching', tickerSwitchListener);
   window.addEventListener('terminal-tab-switching', switchListener);
   window.addEventListener('terminal-tab-switched', switchedListener);
   window.addEventListener('emiten-financials-loading', finLoadingListener);
   window.addEventListener('emiten-financials-loaded', finLoadedListener);
-
-  // MutationObserver on #fbody so as soon as engine populates fundamental cards, loader turns off
-  const fbody = document.getElementById('fbody');
-  if (fbody) {
-    fbodyObserver = new MutationObserver(() => {
-      checkFbodyReady();
-    });
-    fbodyObserver.observe(fbody, { childList: true, subtree: true });
-  }
 
   // Safety fallback timeout
   setTimeout(() => {
@@ -75,11 +73,11 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (bootListener) window.removeEventListener('terminal-booted', bootListener);
+  if (tickerSwitchListener) window.removeEventListener('emiten-switching', tickerSwitchListener);
   if (switchListener) window.removeEventListener('terminal-tab-switching', switchListener);
   if (switchedListener) window.removeEventListener('terminal-tab-switched', switchedListener);
   if (finLoadingListener) window.removeEventListener('emiten-financials-loading', finLoadingListener);
   if (finLoadedListener) window.removeEventListener('emiten-financials-loaded', finLoadedListener);
-  if (fbodyObserver) fbodyObserver.disconnect();
 });
 
 function scrollCard(targetId, direction) {
