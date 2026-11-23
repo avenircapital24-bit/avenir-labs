@@ -146,3 +146,201 @@ export function getControlLabel(top1, nak) {
   return 'Tersebar';
 }
 
+/**
+ * Filter roster manajemen aktif untuk ticker tertentu sesuai prototype
+ */
+export function getRosterAktif(tkr, latestDate = '') {
+  if (typeof window === 'undefined') return [];
+  const data = window.AVENIR_MANAGEMENT_ROSTER || [];
+  const target = String(tkr || '').toUpperCase();
+  return data.filter((m) => {
+    return String(m.ticker || '').toUpperCase() === target
+      && (!m.start_date || !latestDate || m.start_date <= latestDate)
+      && (!m.end_date || !latestDate || m.end_date >= latestDate)
+      && m.verified === true;
+  });
+}
+
+/**
+ * Normalisasi status pengendali
+ */
+export function jenisPengendali(e) {
+  const s = String(e?.controller || '').trim().toUpperCase();
+  return s === 'CONTROLLER' ? 'Pengendali'
+    : s === 'AFFILIATE OF THE CONTROLLER' ? 'Afiliasi pengendali' : '';
+}
+
+/**
+ * Koleksi insider komprehensif (KSEI >=1% + Laporan IDX + window.AVENIR_MANAGEMENT_ROSTER)
+ */
+export function koleksiInsider(tkr, edges = [], idxDisclosures = [], latestDate = '') {
+  const target = String(tkr || '').toUpperCase();
+  const roster = getRosterAktif(target, latestDate);
+  const rosterMap = new Map();
+
+  // 1. Catat dari Laporan IDX
+  (idxDisclosures || []).forEach((c) => {
+    const pos = String(c.position || '').trim();
+    if (!pos || !/\b(direksi|direktur|komisaris|dewan komisaris|president director|vice president director|commissioner|director)\b/i.test(pos)) return;
+    const norm = normalizeInvestorName(c.investor);
+    if (!norm || rosterMap.has(norm)) return;
+    rosterMap.set(norm, {
+      name: c.investor,
+      role: pos,
+      shares: c.latestShares != null ? Number(c.latestShares) : null,
+      pct: c.latestPct != null ? Number(c.latestPct) : null,
+      source: 'Laporan IDX',
+      date: c.date || '',
+    });
+  });
+
+  // 2. Tambah dari window.AVENIR_MANAGEMENT_ROSTER jika ada
+  roster.forEach((m) => {
+    const norm = normalizeInvestorName(m.name);
+    if (!norm) return;
+    if (!rosterMap.has(norm)) {
+      rosterMap.set(norm, {
+        name: m.name,
+        role: m.role || 'Manajemen',
+        shares: m.shares != null ? Number(m.shares) : null,
+        pct: m.pct != null ? Number(m.pct) : null,
+        source: m.source || 'Dokumen resmi - perlu rujukan',
+        date: '',
+      });
+    }
+  });
+
+  // 3. Gabungkan KSEI >= 1%
+  const byNorm = new Map();
+  const out = [];
+
+  (edges || [])
+    .filter((e) => String(e.ticker || '').toUpperCase() === target && Number(e.pct || 0) >= 1)
+    .forEach((e) => {
+      const norm = normalizeInvestorName(e.investor);
+      const roleObj = rosterMap.get(norm);
+      const status = jenisPengendali(e);
+      const delta = e.delta_shares != null ? Number(e.delta_shares) : null;
+      const aksi = delta == null ? '—' : delta > 0 ? 'Buy' : delta < 0 ? 'Sell' : 'Tetap';
+      const warna = delta == null ? OI_COLORS.muted : delta > 0 ? OI_COLORS.green : delta < 0 ? OI_COLORS.red : OI_COLORS.muted;
+      const item = {
+        name: e.investor,
+        shares: e.shares != null ? Number(e.shares) : null,
+        pct: e.pct != null ? Number(e.pct) : null,
+        delta,
+        aksi,
+        warna,
+        classification: e.classification || '—',
+        domicile: e.domicile || '',
+        status,
+        role: roleObj ? roleObj.role : '',
+        verifiedRole: !!roleObj,
+        source: 'KSEI ≥1%',
+        issuer: target,
+      };
+      byNorm.set(norm, item);
+      out.push(item);
+    });
+
+  // 4. Masukkan manajemen yang belum masuk KSEI >= 1%
+  rosterMap.forEach((m, norm) => {
+    if (!byNorm.has(norm)) {
+      out.push({
+        name: m.name,
+        shares: m.shares,
+        pct: m.pct,
+        delta: null,
+        aksi: '—',
+        warna: OI_COLORS.muted,
+        classification: 'Manajemen',
+        domicile: '',
+        status: '',
+        role: m.role,
+        verifiedRole: true,
+        source: m.source,
+        issuer: target,
+      });
+    }
+  });
+
+  return out.sort((a, b) => (b.pct || 0) - (a.pct || 0));
+}
+
+/**
+ * Menyatukan riwayat kepemilikan historis (KSEI 1% + Laporan IDX + window.AVENIR_MANAGEMENT_HOLDINGS)
+ */
+export function riwayatPemegang(tkr, investor, satuSeries = [], idxChanges = []) {
+  const target = String(tkr || '').toUpperCase();
+  const targetNorm = normalizeInvestorName(investor);
+  if (!target || !targetNorm) return [];
+
+  const points = (satuSeries || []).map((s) => {
+    const rows = ((s.issuers || {})[target] || []).filter(
+      (x) => normalizeInvestorName(x.investor) === targetNorm
+    );
+    const shares = rows.length ? rows.reduce((a, b) => a + (Number(b.shares) || 0), 0) : null;
+    const pct = rows.length ? rows.reduce((a, b) => a + (Number(b.pct) || 0), 0) : null;
+    return {
+      date: String(s.date || ''),
+      shares,
+      pct,
+      observed: rows.length > 0,
+      source: rows.length > 0 ? 'KSEI ≥1%' : 'Tidak masuk cakupan ≥1%',
+    };
+  });
+
+  // Observasi resmi Laporan IDX
+  (idxChanges || []).forEach((c) => {
+    if (String(c.ticker || '').toUpperCase() !== target) return;
+    if (normalizeInvestorName(c.investor) !== targetNorm) return;
+    const parsed = parseDateSortable(c.date || '');
+    const isoDate = parsed.urut
+      ? `${String(parsed.urut).slice(0, 4)}-${String(parsed.urut).slice(4, 6)}-${String(parsed.urut).slice(6, 8)}`
+      : String(c.date || '');
+    if (!isoDate) return;
+    const sh = c.latestShares != null ? Number(c.latestShares) : null;
+    const pc = c.latestPct != null ? Number(c.latestPct) : null;
+    const obs = sh != null || pc != null;
+    const idx = points.findIndex((p) => p.date === isoDate);
+    if (idx < 0) {
+      points.push({
+        date: isoDate,
+        shares: sh,
+        pct: pc,
+        observed: obs,
+        source: 'Laporan IDX',
+      });
+    } else if (!points[idx].observed && obs) {
+      points[idx] = { date: isoDate, shares: sh, pct: pc, observed: true, source: 'Laporan IDX' };
+    }
+  });
+
+  // Observasi tambahan dari window.AVENIR_MANAGEMENT_HOLDINGS jika didefinisikan
+  if (typeof window !== 'undefined' && Array.isArray(window.AVENIR_MANAGEMENT_HOLDINGS)) {
+    window.AVENIR_MANAGEMENT_HOLDINGS
+      .filter((x) => x.verified === true && String(x.ticker || '').toUpperCase() === target && normalizeInvestorName(x.name) === targetNorm)
+      .forEach((x) => {
+        const isoDate = String(x.as_of || '');
+        if (!isoDate) return;
+        const sh = x.shares != null ? Number(x.shares) : null;
+        const pc = x.pct != null ? Number(x.pct) : null;
+        const obs = sh != null || pc != null;
+        const idx = points.findIndex((p) => p.date === isoDate);
+        if (idx < 0) {
+          points.push({
+            date: isoDate,
+            shares: sh,
+            pct: pc,
+            observed: obs,
+            source: x.source || 'Laporan kepemilikan manajemen',
+          });
+        } else if (!points[idx].observed && obs) {
+          points[idx] = { date: isoDate, shares: sh, pct: pc, observed: true, source: x.source || 'Laporan kepemilikan manajemen' };
+        }
+      });
+  }
+
+  return points.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+}
+
+

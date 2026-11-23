@@ -2,7 +2,15 @@
 import { ref, computed, watch } from 'vue';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
 import { rawOwnershipData, historyOwnershipData } from '@/Composables/useOwnershipLogic';
-import { OI_COLORS, fmtNum, fmtPct, fmtSharesShort, normalizeInvestorName, parseDateSortable } from '@/Composables/useOwnershipV2Helpers';
+import {
+  OI_COLORS,
+  fmtNum,
+  fmtPct,
+  fmtSharesShort,
+  normalizeInvestorName,
+  parseDateSortable,
+  riwayatPemegang,
+} from '@/Composables/useOwnershipV2Helpers';
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -25,52 +33,12 @@ const historyPoints = computed(() => {
 
   const data = rawOwnershipData.value || {};
   const satu = data.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || [];
-
-  const points = satu.map((s) => {
-    const rows = ((s.issuers || {})[tkr] || []).filter(
-      (x) => normalizeInvestorName(x.investor) === targetNorm
-    );
-    const shares = rows.length ? rows.reduce((a, b) => a + (Number(b.shares) || 0), 0) : null;
-    const pct = rows.length ? rows.reduce((a, b) => a + (Number(b.pct) || 0), 0) : null;
-    return {
-      date: String(s.date || ''),
-      shares,
-      pct,
-      observed: rows.length > 0,
-      source: rows.length > 0 ? 'KSEI ≥1%' : 'Tidak masuk cakupan ≥1%',
-    };
-  });
-
-  // Gabungkan observasi resmi Laporan IDX (termasuk kepemilikan manajemen <1%)
   const idxChanges = (data.changes || []).filter(
     (c) => String(c.ticker || '').toUpperCase() === tkr
       && (c.source === 'Laporan IDX' || c.pdfUrl)
-      && normalizeInvestorName(c.investor) === targetNorm
   );
-  idxChanges.forEach((c) => {
-    const parsed = parseDateSortable(c.date || '');
-    const isoDate = parsed.urut
-      ? `${String(parsed.urut).slice(0, 4)}-${String(parsed.urut).slice(4, 6)}-${String(parsed.urut).slice(6, 8)}`
-      : String(c.date || '');
-    if (!isoDate) return;
-    const sh = c.latestShares != null ? Number(c.latestShares) : null;
-    const pc = c.latestPct != null ? Number(c.latestPct) : null;
-    const obs = sh != null || pc != null;
-    const idx = points.findIndex((p) => p.date === isoDate);
-    if (idx < 0) {
-      points.push({
-        date: isoDate,
-        shares: sh,
-        pct: pc,
-        observed: obs,
-        source: 'Laporan IDX',
-      });
-    } else if (!points[idx].observed && obs) {
-      points[idx] = { date: isoDate, shares: sh, pct: pc, observed: true, source: 'Laporan IDX' };
-    }
-  });
 
-  return points.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return riwayatPemegang(tkr, props.investorName, satu, idxChanges);
 });
 
 const summary = computed(() => {

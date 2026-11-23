@@ -15,6 +15,7 @@ import {
   fmtSharesShort,
   truncateText,
   normalizeInvestorName,
+  koleksiInsider,
 } from '@/Composables/useOwnershipV2Helpers';
 import NetworkPane from './NetworkPane.vue';
 import HolderHistoryModal from './HolderHistoryModal.vue';
@@ -289,9 +290,7 @@ const instChartSvg = computed(() => {
   return { W, H, left, right, grid, pathA, pathB, dots };
 });
 
-// Insider KSEI >=1% + Manajemen Terverifikasi (Laporan IDX) + Kartu Terpisah POJK 4/2024
-const MGMT_ROLE_RE = /\b(direksi|direktur|komisaris|dewan komisaris|president director|vice president director|commissioner|director)\b/i;
-
+// Insider KSEI >=1% + Manajemen Terverifikasi (Laporan IDX & Roster) + Kartu Terpisah POJK 4/2024
 const issuerIdxDisclosures = computed(() => {
   const data = rawOwnershipData.value;
   const tkr = activeTicker.value;
@@ -306,76 +305,10 @@ const issuerInsider = computed(() => {
   const tkr = activeTicker.value;
   const satu = data?.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || [];
 
-  // 1. Roster direksi/komisaris bersumber resmi dari Laporan IDX (dilarang menebak dari KSEI)
-  const rosterMap = new Map();
-  issuerIdxDisclosures.value.forEach((c) => {
-    const pos = String(c.position || '').trim();
-    if (!pos || !MGMT_ROLE_RE.test(pos)) return;
-    const norm = normalizeInvestorName(c.investor);
-    if (!norm || rosterMap.has(norm)) return;
-    rosterMap.set(norm, {
-      name: c.investor,
-      role: pos,
-      shares: c.latestShares != null ? Number(c.latestShares) : null,
-      pct: c.latestPct != null ? Number(c.latestPct) : null,
-      source: 'Laporan IDX',
-      date: c.date || '',
-    });
-  });
+  // Gunakan helper koleksiInsider sesuai prototype untuk menggabungkan KSEI >=1% dan Manajemen
+  const rows = koleksiInsider(tkr, data?.edges || [], issuerIdxDisclosures.value, latestDate.value);
 
-  // 2. Basis tampilan = seluruh pemegang KSEI >= 1% + manajemen terverifikasi
-  const byNorm = new Map();
-  const rows = [];
-
-  issuerEdges.value
-    .filter((e) => Number(e.pct || 0) >= 1)
-    .forEach((e) => {
-      const norm = normalizeInvestorName(e.investor);
-      const roleObj = rosterMap.get(norm);
-      const status = e.controller === 'CONTROLLER' ? 'Pengendali' : (e.controller ? 'Afiliasi pengendali' : '');
-      const delta = e.delta_shares != null ? Number(e.delta_shares) : null;
-      const aksi = delta == null ? '—' : delta > 0 ? 'Buy' : delta < 0 ? 'Sell' : 'Tetap';
-      const warna = delta == null ? OI_COLORS.muted : delta > 0 ? OI_COLORS.green : delta < 0 ? OI_COLORS.red : OI_COLORS.muted;
-      const item = {
-        name: e.investor,
-        shares: e.shares != null ? Number(e.shares) : null,
-        pct: e.pct != null ? Number(e.pct) : null,
-        delta,
-        aksi,
-        warna,
-        classification: e.classification || '—',
-        domicile: e.domicile || '',
-        status,
-        role: roleObj ? roleObj.role : '',
-        verifiedRole: !!roleObj,
-        source: 'KSEI ≥1%',
-      };
-      byNorm.set(norm, item);
-      rows.push(item);
-    });
-
-  rosterMap.forEach((m, norm) => {
-    if (!byNorm.has(norm)) {
-      rows.push({
-        name: m.name,
-        shares: m.shares,
-        pct: m.pct,
-        delta: null,
-        aksi: '—',
-        warna: OI_COLORS.muted,
-        classification: 'Manajemen',
-        domicile: '',
-        status: '',
-        role: m.role,
-        verifiedRole: true,
-        source: m.source,
-      });
-    }
-  });
-
-  rows.sort((a, b) => (b.pct || 0) - (a.pct || 0));
-
-  // 3. Grafik arus antarposisi HANYA membandingkan investor yang teramati di KEDUA snapshot (hilang != 0)
+  // Grafik arus antarposisi HANYA membandingkan investor yang teramati di KEDUA snapshot (hilang != 0)
   const arus = [];
   for (let i = 1; i < satu.length; i++) {
     const m1 = {};
