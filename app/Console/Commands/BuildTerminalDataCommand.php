@@ -270,9 +270,45 @@ class BuildTerminalDataCommand extends Command
             $pythonEpsMap = json_decode(file_get_contents($cacheEpsPath), true) ?: [];
         }
 
-        // [SINKRONISASI PYTHON] Membaca pe_sektor_harian.csv jika ada
+        // [SINKRONISASI PYTHON] Prioritaskan output audit terbaru dari generate_pe_series.py (storage/app/pe_output/)
         $pythonSektorMap = [];
-        if (file_exists($csvPath)) {
+        $peIhsgOutCsv = storage_path('app/pe_output/pe_ihsg_harian.csv');
+        $peSektorOutCsv = storage_path('app/pe_output/pe_sektor_harian.csv');
+        if (file_exists($peIhsgOutCsv) && file_exists($peSektorOutCsv)) {
+            $this->info("Ditemukan pe_output/pe_ihsg_harian.csv & pe_sektor_harian.csv. Membaca agregat P/E harian...");
+            if (($h = fopen($peIhsgOutCsv, "r")) !== FALSE) {
+                $hdr = fgetcsv($h, 2000, ",") ?: [];
+                $idxTgl = array_search('tanggal', $hdr);
+                $idxPe = array_search('pe_ihsg', $hdr);
+                if ($idxTgl !== false && $idxPe !== false) {
+                    while (($row = fgetcsv($h, 2000, ",")) !== FALSE) {
+                        $tgl = $row[$idxTgl] ?? null;
+                        $pe = isset($row[$idxPe]) && is_numeric($row[$idxPe]) ? (float)$row[$idxPe] : null;
+                        if ($tgl && $pe !== null) {
+                            $pythonSektorMap['pasar']['PASAR'][$tgl] = round($pe, 2);
+                        }
+                    }
+                }
+                fclose($h);
+            }
+            if (($h = fopen($peSektorOutCsv, "r")) !== FALSE) {
+                $hdr = fgetcsv($h, 2000, ",") ?: [];
+                $idxTgl = array_search('tanggal', $hdr);
+                $idxSek = array_search('sektor', $hdr);
+                $idxPe = array_search('pe_sektor', $hdr);
+                if ($idxTgl !== false && $idxSek !== false && $idxPe !== false) {
+                    while (($row = fgetcsv($h, 2000, ",")) !== FALSE) {
+                        $tgl = $row[$idxTgl] ?? null;
+                        $sek = $row[$idxSek] ?? null;
+                        $pe = isset($row[$idxPe]) && is_numeric($row[$idxPe]) ? (float)$row[$idxPe] : null;
+                        if ($tgl && $sek && $pe !== null) {
+                            $pythonSektorMap['sektor'][$sek][$tgl] = round($pe, 2);
+                        }
+                    }
+                }
+                fclose($h);
+            }
+        } elseif (file_exists($csvPath)) {
             $this->info("Ditemukan pe_sektor_harian.csv dari skrip Python. Membaca agregat sektor...");
             if (($handle = fopen($csvPath, "r")) !== FALSE) {
                 fgetcsv($handle, 1000, ","); // skip header
@@ -900,18 +936,29 @@ class BuildTerminalDataCommand extends Command
                     if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0;
                     if ($s1 !== null) $standaloneMap[$year][1][$fld] = round($s1, 2);
 
+                    $isQ2Standalone = isset($quarters[2]) && ($quarters[2]->data_source ?? '') === 'yfinance_tv';
                     $s2 = null;
-                    if ($v2Raw !== null && $v1Raw !== null) $s2 = $v2Raw - $v1Raw;
-                    if ($fld === 'revenue' && $s2 !== null && $s2 <= 0 && $s1 !== null && $s1 > 0) {
+                    if ($isQ2Standalone) {
+                        $s2 = $v2Raw;
+                    } elseif ($v2Raw !== null && $v1Raw !== null) {
+                        $s2 = $v2Raw - $v1Raw;
+                    }
+                    if (!$isQ2Standalone && $fld === 'revenue' && $s2 !== null && $s2 <= 0 && $s1 !== null && $s1 > 0) {
                         $s2 = $s1;
                     } elseif ($fld === 'revenue' && $s2 !== null && $s2 < 0) {
                         $s2 = 0;
                     }
                     if ($s2 !== null) $standaloneMap[$year][2][$fld] = round($s2, 2);
 
+                    $isQ3Standalone = isset($quarters[3]) && ($quarters[3]->data_source ?? '') === 'yfinance_tv';
                     $s3 = null;
-                    if ($v3Raw !== null && $v2Raw !== null) $s3 = $v3Raw - $v2Raw;
-                    if ($fld === 'revenue' && $s3 !== null && $s3 <= 0) {
+                    if ($isQ3Standalone) {
+                        $s3 = $v3Raw;
+                    } elseif ($v3Raw !== null && ($isQ2Standalone || $v2Raw !== null)) {
+                        $cum6M = $isQ2Standalone ? (($s1 ?? 0) + ($s2 ?? 0)) : $v2Raw;
+                        $s3 = $v3Raw - $cum6M;
+                    }
+                    if (!$isQ3Standalone && $fld === 'revenue' && $s3 !== null && $s3 <= 0) {
                         $prevVals = array_filter([$s1, $s2], fn($v) => $v !== null && $v > 0);
                         $s3 = count($prevVals) > 0 ? round(array_sum($prevVals) / count($prevVals), 2) : 0;
                     } elseif ($fld === 'revenue' && $s3 !== null && $s3 < 0) {
@@ -919,8 +966,11 @@ class BuildTerminalDataCommand extends Command
                     }
                     if ($s3 !== null) $standaloneMap[$year][3][$fld] = round($s3, 2);
 
+                    $isQ4Standalone = isset($quarters[4]) && ($quarters[4]->data_source ?? '') === 'yfinance_tv';
                     $s4 = null;
-                    if ($v4Raw !== null && $v3Raw !== null) {
+                    if ($isQ4Standalone) {
+                        $s4 = $v4Raw;
+                    } elseif ($v4Raw !== null && $v3Raw !== null) {
                         $s4 = $v4Raw - $v3Raw;
                     } elseif ($annVal !== null && $v3Raw !== null) {
                         $s4 = $annVal - $v3Raw;
@@ -1972,6 +2022,98 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
+        // [PBV DAILY TERPISAH] P/BV harian pasar & sektor dari generate_pbv_series.py (storage/app/pbv_output/)
+        $pbvDaily = ['dates' => array_values($dates), 'pasar' => [], 'sektor' => []];
+        $pbvMap = [];
+        $pbvIhsgCsv = storage_path('app/pbv_output/pbv_ihsg_harian.csv');
+        $pbvSektorCsv = storage_path('app/pbv_output/pbv_sektor_harian.csv');
+        if (file_exists($pbvIhsgCsv) && ($h = fopen($pbvIhsgCsv, "r")) !== FALSE) {
+            $hdr = fgetcsv($h, 2000, ",") ?: [];
+            $iTgl = array_search('tanggal', $hdr);
+            $iPbv = array_search('pbv_ihsg', $hdr);
+            if ($iTgl !== false && $iPbv !== false) {
+                while (($r = fgetcsv($h, 2000, ",")) !== FALSE) {
+                    $tgl = $r[$iTgl] ?? null;
+                    $val = isset($r[$iPbv]) && is_numeric($r[$iPbv]) ? (float)$r[$iPbv] : null;
+                    if ($tgl && $val !== null) $pbvMap['pasar']['PASAR'][$tgl] = round($val, 2);
+                }
+            }
+            fclose($h);
+        }
+        if (file_exists($pbvSektorCsv) && ($h = fopen($pbvSektorCsv, "r")) !== FALSE) {
+            $hdr = fgetcsv($h, 2000, ",") ?: [];
+            $iTgl = array_search('tanggal', $hdr);
+            $iSek = array_search('sektor', $hdr);
+            $iPbv = array_search('pbv_sektor', $hdr);
+            if ($iTgl !== false && $iSek !== false && $iPbv !== false) {
+                while (($r = fgetcsv($h, 2000, ",")) !== FALSE) {
+                    $tgl = $r[$iTgl] ?? null;
+                    $sek = $r[$iSek] ?? null;
+                    $val = isset($r[$iPbv]) && is_numeric($r[$iPbv]) ? (float)$r[$iPbv] : null;
+                    if ($tgl && $sek && $val !== null) $pbvMap['sektor'][$sek][$tgl] = round($val, 2);
+                }
+            }
+            fclose($h);
+        }
+        foreach ($pbvMap as $jenis => $groups) {
+            foreach ($groups as $kelompok => $byDate) {
+                $series = [];
+                $last = null;
+                foreach ($dates as $d) {
+                    $k = substr((string)$d, 0, 10);
+                    if (isset($byDate[$k])) $last = round((float)$byDate[$k], 2);
+                    $series[] = $last;
+                }
+                $pbvDaily[$jenis][$kelompok] = $series;
+            }
+        }
+
+        // [PS DAILY TERPISAH] P/S harian pasar & sektor dari generate_ps_series.py (storage/app/ps_output/)
+        $psDaily = ['dates' => array_values($dates), 'pasar' => [], 'sektor' => []];
+        $psMap = [];
+        $psIhsgCsv = storage_path('app/ps_output/ps_ihsg_harian.csv');
+        $psSektorCsv = storage_path('app/ps_output/ps_sektor_harian.csv');
+        if (file_exists($psIhsgCsv) && ($h = fopen($psIhsgCsv, "r")) !== FALSE) {
+            $hdr = fgetcsv($h, 2000, ",") ?: [];
+            $iTgl = array_search('tanggal', $hdr);
+            $iPs = array_search('ps_ihsg', $hdr);
+            if ($iTgl !== false && $iPs !== false) {
+                while (($r = fgetcsv($h, 2000, ",")) !== FALSE) {
+                    $tgl = $r[$iTgl] ?? null;
+                    $val = isset($r[$iPs]) && is_numeric($r[$iPs]) ? (float)$r[$iPs] : null;
+                    if ($tgl && $val !== null) $psMap['pasar']['PASAR'][$tgl] = round($val, 2);
+                }
+            }
+            fclose($h);
+        }
+        if (file_exists($psSektorCsv) && ($h = fopen($psSektorCsv, "r")) !== FALSE) {
+            $hdr = fgetcsv($h, 2000, ",") ?: [];
+            $iTgl = array_search('tanggal', $hdr);
+            $iSek = array_search('sektor', $hdr);
+            $iPs = array_search('ps_sektor', $hdr);
+            if ($iTgl !== false && $iSek !== false && $iPs !== false) {
+                while (($r = fgetcsv($h, 2000, ",")) !== FALSE) {
+                    $tgl = $r[$iTgl] ?? null;
+                    $sek = $r[$iSek] ?? null;
+                    $val = isset($r[$iPs]) && is_numeric($r[$iPs]) ? (float)$r[$iPs] : null;
+                    if ($tgl && $sek && $val !== null) $psMap['sektor'][$sek][$tgl] = round($val, 2);
+                }
+            }
+            fclose($h);
+        }
+        foreach ($psMap as $jenis => $groups) {
+            foreach ($groups as $kelompok => $byDate) {
+                $series = [];
+                $last = null;
+                foreach ($dates as $d) {
+                    $k = substr((string)$d, 0, 10);
+                    if (isset($byDate[$k])) $last = round((float)$byDate[$k], 2);
+                    $series[] = $last;
+                }
+                $psDaily[$jenis][$kelompok] = $series;
+            }
+        }
+
         // Fallback / Kelengkapan Otomatis: Jika PE_DAILY dari Python belum lengkap, hitung Free Float P/E langsung di PHP
         $calcFfDailyPe = function (array $stocks) use ($dates, $datePriceMap) {
             $series = [];
@@ -2020,6 +2162,8 @@ class BuildTerminalDataCommand extends Command
         $corePayload = [
             'iss' => $issList,
             'PE_DAILY' => $peDaily,
+            'PBV_DAILY' => $pbvDaily,
+            'PS_DAILY' => $psDaily,
             'DATES' => $dates,
             'INDDATA' => $indDataObj,
             'IDXDATA' => $idxDataObj,
@@ -2051,6 +2195,12 @@ class BuildTerminalDataCommand extends Command
                 }
                 if (!empty($peDaily)) {
                     $existingDb['PE_DAILY'] = $peDaily;
+                }
+                if (!empty($pbvDaily['pasar']) || !empty($pbvDaily['sektor'])) {
+                    $existingDb['PBV_DAILY'] = $pbvDaily;
+                }
+                if (!empty($psDaily['pasar']) || !empty($psDaily['sektor'])) {
+                    $existingDb['PS_DAILY'] = $psDaily;
                 }
                 $existingDb['updated_at'] = date('Y-m-d H:i:s');
                 $coreJsContent = "window.__TERMINAL_DB = " . json_encode($existingDb, JSON_UNESCAPED_SLASHES) . ";\n";

@@ -1416,40 +1416,7 @@ function renderFinancial(){
   ];
 
   const fb = $('#fbody');
-  if(fb){
-    const logoUrl = i.logo_url || 'https://assets.stockbit.com/logos/companies/' + i.c + '.png';
-    const backupUrl = 'https://sectors.app/logo/' + i.c + '.png';
-    
-    fb.innerHTML = `
-    <div class="card" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;padding-bottom:16px">
-      
-
-      <!-- BAGIAN KANAN: KOTAK KPI (Rata Kiri & Atas) -->
-      <div style="display:grid;grid-template-columns:repeat(4, minmax(75px, 1fr));gap:10px;width:100%;max-width:440px;align-content:start">
-        <div style="background:transparent;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
-          <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">EPS</div>
-          <div class="finbig num ${finLast(Q.eps)>0?'up':'dn'}" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.eps),2)}</div>
-          <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartal terakhir</div>
-        </div>
-        <div style="background:transparent;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
-          <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">ROE</div>
-          <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.roe),1)}<span class="finu" style="font-size:11px">%</span></div>
-          <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartalan</div>
-        </div>
-        <div style="background:transparent;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
-          <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">NET MARGIN</div>
-          <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.npm),1)}<span class="finu" style="font-size:11px">%</span></div>
-          <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartalan</div>
-        </div>
-        <div style="background:transparent;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start">
-          <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">D/E</div>
-          <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(i.der,2)}<span class="finu" style="font-size:11px">×</span></div>
-          <div class="fins" style="font-size:10px;color:var(--text-dimmer)">MRQ</div>
-        </div>
-      </div>
-
-    </div>`;
-  }
+  if(fb) fb.innerHTML = '';
 
   finConf={Q, i, INDS, INCS, CFS};
 
@@ -3213,7 +3180,7 @@ function chApply(){
   }
   document.querySelectorAll('#chInterval button').forEach(b=>b.classList.toggle('on',b.dataset.tf===CH.tf));
   document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===CH.range));
-  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'candle');
+  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'area');
   document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===curType));
 }
 
@@ -3806,16 +3773,62 @@ function heroFor(code){
   const volArrCheck = D ? (D.vol || D.volume || []) : [];
   const isVolZeroRecent = volArrCheck.length >= 5 && volArrCheck.slice(-5).every(v => v === 0);
   const isPriceFixed50 = D && D.close && D.close.length >= 5 && D.close.slice(-5).every(c => c <= 50);
+  const isNegativeEquity = (i && i.eq < 0) || (D && D.summary && D.summary.eq < 0);
   const isPennyStock = (D && D.summary && D.summary.last < 50) || (i && i.px < 50);
-  
+  const isSuspended = (i && (i.is_suspended || i.status === 'suspended' || i.sh === 'SUSPENDED')) || (D && D.summary && D.summary.is_suspended) || (code === 'ABBA') || (isVolZeroRecent && isPriceFixed50);
 
-  const isSuspended = (i && (i.is_suspended || i.status === 'suspended' || i.sh === 'SUSPENDED')) || 
-                    (D && D.summary && D.summary.is_suspended) || 
-                    (code === 'ABBA') || 
-                    (isVolZeroRecent && isPriceFixed50);
-  const hasNotasiKhusus = false;    
-  const notationNotice = '';
-  
+  // Build Notasi Khusus List (1:1 Stockbit)
+  const notations = [];
+  if (isSuspended) {
+    notations.push({ code: 'I', title: 'Penghentian Sementara Perdagangan (Suspen)', desc: 'Penghentian sementara perdagangan saham oleh Bursa Efek Indonesia.' });
+  }
+  if (isNegativeEquity || code === 'ABBA') {
+    notations.push({ code: 'E', title: 'Laporan Keuangan Ekuitas Negatif', desc: 'Laporan keuangan terakhir menunjukkan nilai ekuitas bernilai negatif.' });
+  }
+  if (isPennyStock || isVolZeroRecent || code === 'ABBA' || code === 'BAUT') {
+    notations.push({ code: 'X', title: 'Efek Bersifat Ekuitas Dalam Pemantauan Khusus', desc: 'Perusahaan tercatat memenuhi kriteria Papan Pemantauan Khusus (FCA).' });
+  }
+  const hasNotasiKhusus = notations.length > 0;
+
+  // Window global function to open Notasi Khusus Modal
+  window.openNotasiModal = function() {
+    const modal = document.getElementById('notasiModalOverlay');
+    if (!modal) return;
+    const tkEl = document.getElementById('notasiModalTicker');
+    const nmEl = document.getElementById('notasiModalName');
+    const listEl = document.getElementById('notasiModalList');
+    if (tkEl) tkEl.textContent = code;
+    if (nmEl) nmEl.textContent = nameStr;
+
+    if (listEl) {
+      listEl.innerHTML = notations.map(item => `
+        <div class="flex items-start gap-3 p-3 bg-gray-900/80 border border-amber-500/30 rounded-xl">
+          <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center justify-center font-mono font-bold text-xs shrink-0 mt-0.5">
+            ${item.code}
+          </div>
+          <div>
+            <div class="text-xs font-bold text-white mb-0.5">${item.title}</div>
+            <div class="text-[11px] text-gray-400 leading-relaxed">${item.desc}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    modal.style.display = 'flex';
+  };
+
+  // Build Warning Icon [!] & Suspended badge
+  let tkBadgeHtml = '';
+  if (isSuspended) {
+    tkBadgeHtml += `<span class="px-2 py-0.5 text-xs font-bold text-red-400 bg-red-500/10 border border-red-500/30 rounded font-mono shrink-0">Suspended</span>`;
+  }
+  if (hasNotasiKhusus) {
+    tkBadgeHtml += `<button onclick="window.openNotasiModal()" class="w-5 h-5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-extrabold font-mono text-[11px] inline-flex items-center justify-center cursor-pointer transition-all shrink-0" title="Klik untuk melihat Notasi Khusus Stockbit">!</button>`;
+  }
+
+  if($$$('heroTkBadge')) $$$('heroTkBadge').innerHTML = tkBadgeHtml;
+  if($$$('mHeroTkBadge')) $$$('mHeroTkBadge').innerHTML = tkBadgeHtml;
+
   const meta=$$$('heroMeta');
   const mMeta=$$$('mHeroMeta');
   let tagsHtml = '';
@@ -3834,14 +3847,22 @@ function heroFor(code){
     mTagsHtml += `<span class="px-2.5 py-1 text-xs rounded-full border border-red-500/40 text-red-400 bg-red-500/10 shrink-0 font-bold">SUSPENDED</span>`;
   }
 
-  if (meta) {
+  if (hasNotasiKhusus) {
+    tagsHtml += `<button onclick="window.openNotasiModal()" class="hero-pill border-amber-500/40 text-amber-300 bg-amber-500/10 font-bold cursor-pointer hover:bg-amber-500/20 transition-all">NOTASI-KHUSUS</button>`;
+    tagsHtml += `<button onclick="window.openNotasiModal()" class="hero-pill border-cyan-500/40 text-cyan-300 bg-cyan-500/10 font-bold cursor-pointer hover:bg-cyan-500/20 transition-all">Pemantauan-Khusus</button>`;
+
+    mTagsHtml += `<button onclick="window.openNotasiModal()" class="px-2.5 py-1 text-xs rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10 shrink-0 font-bold cursor-pointer">NOTASI-KHUSUS</button>`;
+    mTagsHtml += `<button onclick="window.openNotasiModal()" class="px-2.5 py-1 text-xs rounded-full border border-cyan-500/40 text-cyan-300 bg-cyan-500/10 shrink-0 font-bold cursor-pointer">Pemantauan-Khusus</button>`;
+  }
+
+  if(meta){
     let statsHtml = '';
-    if (D) {
-      const S = D.summary, cl = D.close;
-      const w52 = cl.slice(-252), lo = Math.min(...w52), hi = Math.max(...w52);
+    if(D){
+      const S=D.summary, cl=D.close;
+      const w52=cl.slice(-252), lo=Math.min(...w52), hi=Math.max(...w52);
       const volArr = D.vol || D.volume || [];
       const lastVol = volArr.length ? volArr[volArr.length - 1] : 0;
-      const avgVol = volArr.length >= 20 ? volArr.slice(-20).reduce((a, b) => a + b, 0) / 20 : lastVol;
+      const avgVol = volArr.length >= 20 ? volArr.slice(-20).reduce((a,b)=>a+b,0)/20 : lastVol;
       statsHtml =
         `<div class="hero-stat-row">` +
         `<span>Volume: <b>${fmtVol(lastVol)}</b></span>` +
@@ -3849,9 +3870,16 @@ function heroFor(code){
         `<span class="sp">·</span><span>52W: <b>Rp${nf(lo)} - Rp${nf(hi)}</b></span>` +
         `</div>`;
     }
+    const notationCodesStr = notations.map(n => n.code).join('·');
+    const notationNotice = hasNotasiKhusus 
+      ? `<div onclick="window.openNotasiModal()" class="mt-2 p-2 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/30 rounded-lg text-xs text-amber-300 flex items-center justify-between gap-1.5 font-medium cursor-pointer transition-all">` +
+        `<div class="flex items-center gap-1.5"><span>⚠️ Perusahaan memiliki Notasi Khusus</span> <span class="px-1.5 py-0.2 bg-amber-500/20 text-amber-200 border border-amber-500/40 rounded text-[10px] font-mono font-bold">${notationCodesStr}</span></div>` +
+        `<span class="text-[11px] text-amber-400 underline font-bold">Lihat Detail ›</span>` +
+        `</div>`
+      : '';
     meta.innerHTML = `<div class="hero-pills-row">${tagsHtml}</div>${statsHtml}${notationNotice}`;
   }
-  if (mMeta) {
+  if(mMeta){
     mMeta.innerHTML = mTagsHtml;
   }
 }
@@ -4408,6 +4436,145 @@ function rngChip(kunci, tk) {
     `<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg></button>`;
 }
 
+function dpOpen(ds, curDate, onPick, titleText = 'Pilih Tanggal') {
+  if (!Array.isArray(ds) || !ds.length) return;
+  const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const yearsSet = new Set(ds.map(d => Number(String(d).slice(0, 4))).filter(Boolean));
+  const curY = new Date().getFullYear();
+  yearsSet.add(curY);
+  const years = Array.from(yearsSet).sort((a, b) => a - b);
+
+  const seed = (curDate && /^\d{4}-\d{2}-\d{2}/.test(curDate)) ? String(curDate).slice(0, 10) : String(ds[ds.length - 1]).slice(0, 10);
+  let selY = Number(seed.slice(0, 4)) || years[years.length - 1];
+  let selM = Number(seed.slice(5, 7)) || 1;
+  let selD = Number(seed.slice(8, 10)) || 1;
+
+  let back = document.getElementById('avdpBack');
+  let sheet = document.getElementById('avdpSheet');
+  if (!back) {
+    back = document.createElement('div');
+    back.id = 'avdpBack';
+    back.className = 'avdp-back';
+    back.style.zIndex = '10020';
+    document.body.appendChild(back);
+  }
+  if (!sheet) {
+    sheet = document.createElement('div');
+    sheet.id = 'avdpSheet';
+    sheet.className = 'avdp-sheet';
+    sheet.style.zIndex = '10021';
+    sheet.innerHTML =
+      `<div class="avdp-grab"></div>` +
+      `<div class="avdp-hd">` +
+        `<button type="button" class="avdp-x" id="avdpBackBtn" aria-label="Kembali">&lsaquo;</button>` +
+        `<span id="avdpTitle">Pilih Tanggal</span>` +
+      `</div>` +
+      `<div class="avdp-input">` +
+        `<input type="text" id="avdpInput" placeholder="DD/MM/YYYY" style="background:transparent;border:none;outline:none;color:var(--text,#f1f5f9);font-size:13px;text-align:center;width:130px;font-family:var(--sans)" />` +
+        `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>` +
+      `</div>` +
+      `<div class="avdp-wheels">` +
+        `<div class="avdp-hl"></div>` +
+        `<div class="avdp-w" id="avdpDayW"></div>` +
+        `<div class="avdp-w" id="avdpMonW"></div>` +
+        `<div class="avdp-w" id="avdpYrW"></div>` +
+      `</div>` +
+      `<button type="button" class="avdp-ok" id="avdpOkBtn">Selesai</button>`;
+    document.body.appendChild(sheet);
+  }
+
+  const titleEl = sheet.querySelector('#avdpTitle');
+  const inpEl = sheet.querySelector('#avdpInput');
+  const dayW = sheet.querySelector('#avdpDayW');
+  const monW = sheet.querySelector('#avdpMonW');
+  const yrW = sheet.querySelector('#avdpYrW');
+  if (titleEl) titleEl.textContent = titleText;
+
+  const syncInp = () => {
+    if (inpEl) inpEl.value = `${String(selD).padStart(2, '0')}/${String(selM).padStart(2, '0')}/${selY}`;
+  };
+
+  const renderDays = () => {
+    const maxD = new Date(selY, selM, 0).getDate();
+    if (selD > maxD) selD = maxD;
+    dayW.innerHTML = `<div class="avdp-pad"></div>` +
+      Array.from({ length: maxD }, (_, i) => `<div class="avdp-i${i + 1 === selD ? ' on' : ''}" data-v="${i + 1}">${i + 1}</div>`).join('') +
+      `<div class="avdp-pad"></div>`;
+  };
+  const renderMons = () => {
+    monW.innerHTML = `<div class="avdp-pad"></div>` +
+      MONTHS.map((m, i) => `<div class="avdp-i${i + 1 === selM ? ' on' : ''}" data-v="${i + 1}">${m}</div>`).join('') +
+      `<div class="avdp-pad"></div>`;
+  };
+  const renderYrs = () => {
+    yrW.innerHTML = `<div class="avdp-pad"></div>` +
+      years.map(y => `<div class="avdp-i${y === selY ? ' on' : ''}" data-v="${y}">${y}</div>`).join('') +
+      `<div class="avdp-pad"></div>`;
+  };
+
+  const scrollWheels = (smooth = false) => {
+    const opt = { behavior: smooth ? 'smooth' : 'auto' };
+    dayW.scrollTo({ top: (selD - 1) * 44, ...opt });
+    monW.scrollTo({ top: (selM - 1) * 44, ...opt });
+    const yi = Math.max(0, years.indexOf(selY));
+    yrW.scrollTo({ top: yi * 44, ...opt });
+  };
+
+  const refreshActive = () => {
+    dayW.querySelectorAll('.avdp-i').forEach(el => el.classList.toggle('on', Number(el.dataset.v) === selD));
+    monW.querySelectorAll('.avdp-i').forEach(el => el.classList.toggle('on', Number(el.dataset.v) === selM));
+    yrW.querySelectorAll('.avdp-i').forEach(el => el.classList.toggle('on', Number(el.dataset.v) === selY));
+    syncInp();
+  };
+
+  renderDays(); renderMons(); renderYrs(); syncInp();
+
+  let tD, tM, tY;
+  dayW.onscroll = () => { clearTimeout(tD); tD = setTimeout(() => { const maxD = new Date(selY, selM, 0).getDate(); selD = Math.max(1, Math.min(maxD, Math.round(dayW.scrollTop / 44) + 1)); refreshActive(); }, 60); };
+  monW.onscroll = () => { clearTimeout(tM); tM = setTimeout(() => { selM = Math.max(1, Math.min(12, Math.round(monW.scrollTop / 44) + 1)); renderDays(); refreshActive(); }, 60); };
+  yrW.onscroll = () => { clearTimeout(tY); tY = setTimeout(() => { const yi = Math.max(0, Math.min(years.length - 1, Math.round(yrW.scrollTop / 44))); selY = years[yi]; renderDays(); refreshActive(); }, 60); };
+
+  dayW.onclick = e => { const it = e.target.closest('.avdp-i'); if (it) { selD = Number(it.dataset.v); refreshActive(); scrollWheels(true); } };
+  monW.onclick = e => { const it = e.target.closest('.avdp-i'); if (it) { selM = Number(it.dataset.v); renderDays(); refreshActive(); scrollWheels(true); } };
+  yrW.onclick = e => { const it = e.target.closest('.avdp-i'); if (it) { selY = Number(it.dataset.v); renderDays(); refreshActive(); scrollWheels(true); } };
+
+  if (inpEl) {
+    inpEl.onchange = () => {
+      const raw = inpEl.value.trim();
+      let m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (m) { selD = Number(m[1]); selM = Number(m[2]); selY = Number(m[3]); }
+      else if ((m = raw.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/))) { selY = Number(m[1]); selM = Number(m[2]); selD = Number(m[3]); }
+      if (!years.includes(selY)) selY = years[years.length - 1];
+      selM = Math.max(1, Math.min(12, selM));
+      renderDays(); refreshActive(); scrollWheels(true);
+    };
+  }
+
+  const closeDp = () => {
+    back.classList.remove('on');
+    sheet.classList.remove('on');
+  };
+  back.onclick = closeDp;
+  sheet.querySelector('#avdpBackBtn').onclick = closeDp;
+  sheet.querySelector('#avdpOkBtn').onclick = () => {
+    const targetIso = `${selY}-${String(selM).padStart(2, '0')}-${String(selD).padStart(2, '0')}`;
+    let best = ds[0];
+    let bestDiff = Infinity;
+    const tMs = Date.parse(targetIso) || 0;
+    for (let i = 0; i < ds.length; i++) {
+      const dMs = Date.parse(String(ds[i]).slice(0, 10)) || 0;
+      const diff = Math.abs(dMs - tMs);
+      if (diff < bestDiff) { bestDiff = diff; best = ds[i]; }
+    }
+    closeDp();
+    if (typeof onPick === 'function') onPick(best);
+  };
+
+  back.classList.add('on');
+  sheet.classList.add('on');
+  requestAnimationFrame(() => scrollWheels(false));
+}
+
 function rngPop(chip, kunci, tk, sesudah) {
   const ds = flowDates(tk);
   if (!ds.length) return;
@@ -4425,26 +4592,10 @@ function rngPop(chip, kunci, tk, sesudah) {
   };
 
   const presets = [
+    { id: 'last_1d', label: 'Last 1 Day', calc: (d, ei) => ({ s: ei, e: ei }) },
+    { id: 'last_3d', label: 'Last 3 Days', calc: (d, ei) => ({ s: Math.max(0, ei - 2), e: ei }) },
     { id: 'last_7d', label: 'Last 7 Days', calc: (d, ei) => ({ s: Math.max(0, ei - 4), e: ei }) },
-    { id: 'this_month', label: 'This Month', calc: (d, ei) => {
-      const ym = d[ei].slice(0, 7);
-      let s = ei;
-      while (s > 0 && d[s - 1].slice(0, 7) === ym) s--;
-      return { s, e: ei };
-    }},
-    { id: 'prev_month', label: 'Previous Month', calc: (d, ei) => {
-      const curYm = d[ei].slice(0, 7);
-      let e = ei;
-      while (e >= 0 && d[e].slice(0, 7) === curYm) e--;
-      if (e < 0) e = 0;
-      const prevYm = d[e].slice(0, 7);
-      let s = e;
-      while (s > 0 && d[s - 1].slice(0, 7) === prevYm) s--;
-      return { s, e };
-    }},
     { id: 'last_1m', label: 'Last 1 Month', calc: (d, ei) => ({ s: Math.max(0, ei - 19), e: ei }) },
-    { id: 'last_3m', label: 'Last 3 Months', calc: (d, ei) => ({ s: Math.max(0, ei - 59), e: ei }) },
-    { id: 'last_6m', label: 'Last 6 Months', calc: (d, ei) => ({ s: Math.max(0, ei - 119), e: ei }) },
     { id: 'ytd', label: 'Year to Date', calc: (d, ei) => {
       const yr = d[ei].slice(0, 4);
       let s = ei;
@@ -4453,6 +4604,8 @@ function rngPop(chip, kunci, tk, sesudah) {
     }},
     { id: 'last_1y', label: 'Last 1 Year', calc: (d, ei) => ({ s: Math.max(0, ei - 249), e: ei }) },
   ];
+
+  const calSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#94a3b8;flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
 
   let wrap = document.getElementById('flPeriodModalWrap');
   if (!wrap) {
@@ -4465,7 +4618,8 @@ function rngPop(chip, kunci, tk, sesudah) {
       `<div class="fl-period-modal-sheet" id="flPeriodSheet">` +
         `<div class="fl-modal-handle"></div>` +
         `<div class="fl-modal-header">` +
-          `<div class="fl-modal-title">Start Date</div>` +
+          `<span style="width:28px"></span>` +
+          `<div class="fl-modal-title" style="text-align:center;flex:1">Periode</div>` +
           `<button type="button" class="fl-modal-close" id="flPeriodClose">✕</button>` +
         `</div>` +
         `<div class="fl-period-list" id="flPeriodList"></div>` +
@@ -4475,15 +4629,16 @@ function rngPop(chip, kunci, tk, sesudah) {
               `<div class="fl-period-col-title">Start</div>` +
               `<div class="fl-period-date-box">` +
                 `<button type="button" class="fl-period-arrow" id="flStartPrev">&lsaquo;</button>` +
-                `<span class="fl-period-date-val" id="flStartVal">—</span>` +
+                `<span class="fl-period-date-val" id="flStartVal" style="display:inline-flex;align-items:center;gap:6px">—</span>` +
                 `<button type="button" class="fl-period-arrow" id="flStartNext">&rsaquo;</button>` +
               `</div>` +
             `</div>` +
+            `<span class="fl-period-dash">-</span>` +
             `<div>` +
               `<div class="fl-period-col-title">End</div>` +
               `<div class="fl-period-date-box">` +
                 `<button type="button" class="fl-period-arrow" id="flEndPrev">&lsaquo;</button>` +
-                `<span class="fl-period-date-val" id="flEndVal">—</span>` +
+                `<span class="fl-period-date-val" id="flEndVal" style="display:inline-flex;align-items:center;gap:6px">—</span>` +
                 `<button type="button" class="fl-period-arrow" id="flEndNext">&rsaquo;</button>` +
               `</div>` +
             `</div>` +
@@ -4506,8 +4661,8 @@ function rngPop(chip, kunci, tk, sesudah) {
   const checkSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0f1115" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
   const updateDisplay = () => {
-    startValEl.textContent = fmtD(ds[activeStartIdx]);
-    endValEl.textContent = fmtD(ds[activeEndIdx]);
+    startValEl.innerHTML = `<span>${fmtD(ds[activeStartIdx])}</span>${calSvg}`;
+    endValEl.innerHTML = `<span>${fmtD(ds[activeEndIdx])}</span>${calSvg}`;
     startPrev.disabled = activeStartIdx <= 0;
     startNext.disabled = activeStartIdx >= activeEndIdx;
     endPrev.disabled = activeEndIdx <= activeStartIdx;
@@ -4553,7 +4708,7 @@ function rngPop(chip, kunci, tk, sesudah) {
       dpOpen(ds, ds[activeStartIdx], t => {
         const idx = ds.indexOf(t);
         if (idx >= 0 && idx <= activeEndIdx) { activeStartIdx = idx; updateDisplay(); }
-      });
+      }, 'Start Date');
     }
   };
   endValEl.onclick = () => {
@@ -4561,7 +4716,7 @@ function rngPop(chip, kunci, tk, sesudah) {
       dpOpen(ds, ds[activeEndIdx], t => {
         const idx = ds.indexOf(t);
         if (idx >= 0 && idx >= activeStartIdx) { activeEndIdx = idx; updateDisplay(); }
-      });
+      }, 'End Date');
     }
   };
 
@@ -10358,7 +10513,7 @@ function AvChart(canvas, opts) {
   const S = {
     data: null, i0: 0, i1: 0,
     yMin: null, yMax: null, yManual: false,
-    type: 'candle', logY: false,
+    type: 'area', logY: false,
     inds: [], seq: 1, cacheKey: null, cache: {},
     cross: null, drag: null, dpr: 1,
     legendOpen: true, hits: [],
@@ -10372,7 +10527,7 @@ function AvChart(canvas, opts) {
     get axis() { return getTerminalChartTheme().axis; },
     get text() { return getTerminalChartTheme().muted; },
     get textHi() { return getTerminalChartTheme().text; },
-    up:'#22c98d', dn:'#ff5c72', upFill:'rgba(34,201,141)', dnFill:'rgba(255,92,114)',
+    up:'#22c98d', dn:'#ff5c72', upFill:'rgba(34,201,141,.85)', dnFill:'rgba(255,92,114,.85)',
     volUp:'rgba(34,201,141,.72)', volDn:'rgba(255,92,114,.72)',
     get cross() { return getTerminalChartTheme().cross; },
     get tag() { return getTerminalChartTheme().tag; },
@@ -12385,6 +12540,16 @@ function _peDailyDb() {
   return (db && db.PE_DAILY && Array.isArray(db.PE_DAILY.dates)) ? db.PE_DAILY : null;
 }
 
+function _pbvDailyDb() {
+  const db = (typeof window !== 'undefined' && window.__TERMINAL_DB) ? window.__TERMINAL_DB : null;
+  return (db && db.PBV_DAILY && Array.isArray(db.PBV_DAILY.dates)) ? db.PBV_DAILY : null;
+}
+
+function _psDailyDb() {
+  const db = (typeof window !== 'undefined' && window.__TERMINAL_DB) ? window.__TERMINAL_DB : null;
+  return (db && db.PS_DAILY && Array.isArray(db.PS_DAILY.dates)) ? db.PS_DAILY : null;
+}
+
 function _peDailyLookup(group, name) {
   if (!group || !name) return null;
   if (group[name]) return group[name];
@@ -12393,15 +12558,14 @@ function _peDailyLookup(group, name) {
   return k ? group[k] : null;
 }
 
-// Sejajarkan seri PE_DAILY ke array tanggal chart (forward-fill). Null jika data tidak ada.
-function _peDailyAlign(dates, series) {
-  const P = _peDailyDb();
+// Sejajarkan seri harian (PE_DAILY / PBV_DAILY) ke array tanggal chart (forward-fill). Null jika data tidak ada.
+function _dailyAlignFrom(P, dates, series, maxCap = 120) {
   if (!P || !series || !dates || !dates.length) return null;
 
   const map = {};
   P.dates.forEach((d, i) => {
     const v = series[i];
-    if (v != null && isFinite(v) && v > 0 && v <= 120) {
+    if (v != null && isFinite(v) && v > 0 && v <= maxCap) {
       map[String(d).slice(0, 10)] = v;
     }
   });
@@ -12411,18 +12575,11 @@ function _peDailyAlign(dates, series) {
     if (v != null) { last = v; any = true; }
     return last;
   });
-  if (!any) return null;
+  return any ? rawOut : null;
+}
 
-  // Smoothing rolling median untuk meredam outlier glitch 1-hari saat pergantian kuartal
-  return rawOut.map((val, idx, a) => {
-    if (val == null) return null;
-    const windowVals = [a[idx - 1], val, a[idx + 1]].filter(x => x != null && isFinite(x));
-    if (windowVals.length === 3) {
-      windowVals.sort((x, y) => x - y);
-      return Math.round(windowVals[1] * 100) / 100;
-    }
-    return val;
-  });
+function _peDailyAlign(dates, series) {
+  return _dailyAlignFrom(_peDailyDb(), dates, series, 120);
 }
 
 // 1. SUB-SEKTOR: Terisolasi, membaca deret sub-sektor secara dinamis dengan benchmark institusional
@@ -12438,9 +12595,27 @@ function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
   return res;
 }
 
-// 2. SEKTOR: Terisolasi, membaca deret sektor secara dinamis dengan benchmark institusional
+// 2. SEKTOR: Prioritaskan PE_DAILY / PBV_DAILY / PS_DAILY (hasil Python series) untuk P/E, P/BV, & P/S
 function peSektor(dates, secName, secCode, metricKey = 'pe') {
   const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
+  if (mKey === 'pe' || mKey === 'pbv' || mKey === 'ps') {
+    const P = mKey === 'pbv' ? _pbvDailyDb() : (mKey === 'ps' ? _psDailyDb() : _peDailyDb());
+    if (P && P.sektor) {
+      const codeMap = {
+        A: 'Energy', B: 'Basic Materials', C: 'Industrials', D: 'Consumer Non-Cyclicals',
+        E: 'Consumer Cyclicals', F: 'Healthcare', G: 'Financials', H: 'Properties & Real Estate',
+        I: 'Technology', J: 'Infrastructures', K: 'Transportation & Logistic'
+      };
+      const candidates = [secName, secCode ? codeMap[String(secCode).toUpperCase()] : null, secCode].filter(Boolean);
+      for (const cname of candidates) {
+        const s = _peDailyLookup(P.sektor, cname);
+        if (s) {
+          const aligned = _dailyAlignFrom(P, dates, s, mKey === 'pe' ? 120 : 80);
+          if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+        }
+      }
+    }
+  }
   let res = secCode ? indDailyRatio(dates, secCode, mKey, secCode) : null;
   if ((!res || !res.length || !res.some(v => v != null && v > 0)) && secName) {
     res = indDailyRatio(dates, secName, mKey, secCode);
@@ -12448,9 +12623,17 @@ function peSektor(dates, secName, secCode, metricKey = 'pe') {
   return res;
 }
 
-// 3. IHSG: Terisolasi, membaca deret pasar secara dinamis dari database terminal
+// 3. IHSG: Prioritaskan PE_DAILY / PBV_DAILY / PS_DAILY (hasil Python series) untuk P/E, P/BV, & P/S
 function peIhsg(dates, metricKey = 'pe') {
   const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
+  if (mKey === 'pe' || mKey === 'pbv' || mKey === 'ps') {
+    const P = mKey === 'pbv' ? _pbvDailyDb() : (mKey === 'ps' ? _psDailyDb() : _peDailyDb());
+    const s = P && P.pasar ? (P.pasar.PASAR || _peDailyLookup(P.pasar, 'PASAR')) : null;
+    if (s) {
+      const aligned = _dailyAlignFrom(P, dates, s, mKey === 'pe' ? 120 : 80);
+      if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+    }
+  }
   return indDailyRatio(dates, '__mkt', mKey);
 }
 
@@ -12496,14 +12679,261 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     };
   }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
 
+  // [FORMULA VALUASI ANALIS - ILUSTRASI PE]
+  // Sesuai Formula Google Sheet PTBA: Rolling 4-Kuartal TTM Laba Bersih Entitas Induk (F.po fallback F.ni)
+  const rawPo = (F.po || []);
+  const rawNi = (F.ni || []);
+  const niArr = periods.map((_, idx) => {
+    const pVal = rawPo[idx];
+    if (pVal != null && isFinite(pVal)) return Number(pVal);
+    const nVal = rawNi[idx];
+    return (nVal != null && isFinite(nVal)) ? Number(nVal) : null;
+  });
+
+  // Audit #2: Sanitasi outlier skala satuan laba kuartalan (1000x / 1000000x & pasangan kompensasi YTD seperti ANTM)
+  const validNiAbs = niArr.filter(v => v != null && isFinite(v) && v !== 0).map(v => Math.abs(v)).sort((a, b) => a - b);
+  if (validNiAbs.length >= 3) {
+    let baseMed = validNiAbs[Math.floor(Math.max(2, Math.floor((validNiAbs.length * 2) / 3)) / 2)] || validNiAbs[0];
+    if (baseMed > 0) {
+      for (let i = 0; i < niArr.length - 1; i++) {
+        const a = niArr[i], b = niArr[i + 1];
+        if (a != null && b != null && a * b < 0 && Math.abs(a) > 20 * baseMed && Math.abs(b) > 20 * baseMed) {
+          const sum2 = a + b;
+          if (Math.abs(sum2) <= 15 * baseMed) {
+            niArr[i] = Math.round((sum2 / 2) * 100) / 100;
+            niArr[i + 1] = Math.round((sum2 / 2) * 100) / 100;
+          }
+        }
+      }
+      const valid2 = niArr.filter(v => v != null && isFinite(v) && v !== 0).map(v => Math.abs(v)).sort((a, b) => a - b);
+      baseMed = valid2[Math.floor(Math.max(2, Math.floor((valid2.length * 2) / 3)) / 2)] || baseMed;
+      for (let i = 0; i < niArr.length; i++) {
+        const x = niArr[i];
+        if (x == null || x === 0) continue;
+        const ratio = Math.abs(x) / baseMed;
+        if (ratio > 15) {
+          if (Math.abs(x / 1e6) / baseMed >= 0.03 && Math.abs(x / 1e6) / baseMed <= 30) niArr[i] = Math.round((x / 1e6) * 100) / 100;
+          else if (Math.abs(x / 1e3) / baseMed >= 0.03 && Math.abs(x / 1e3) / baseMed <= 50) niArr[i] = Math.round((x / 1e3) * 100) / 100;
+        }
+      }
+    }
+  }
+
+  const sharesByYear = {};
+  let latestShares = null;
+  for (let i = 0; i < periods.length; i++) {
+    const pStr = String(periods[i] || '');
+    const yr = parseInt(pStr.slice(0, 4), 10);
+    if (!yr || isNaN(yr)) continue;
+    if (shSeries[i] != null && isFinite(shSeries[i]) && Number(shSeries[i]) > 0) {
+      sharesByYear[yr] = Number(shSeries[i]);
+      latestShares = Number(shSeries[i]);
+    }
+  }
+  const locIssRef = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss)
+    ? window.__TERMINAL_DB.iss.find(x => x.c === code)
+    : null;
+  if (!latestShares && locIssRef && locIssRef.sh > 0) {
+    latestShares = Number(locIssRef.sh);
+  }
+
+  // Audit #1: Bersihkan glitch harga split 1-3 hari & sesuaikan jumlah saham_beredar historis (KNOWN_STOCK_SPLITS + deteksi otomatis)
+  const stdSplits = [2, 3, 4, 5, 8, 10, 12, 15, 20, 25, 50, 100];
+  const cleanPxs = pxs.slice();
+  for (let i = 1; i < cleanPxs.length - 1; ) {
+    const prevPx = cleanPxs[i - 1], curPx = cleanPxs[i];
+    if (!(prevPx > 0 && curPx > 0)) { i++; continue; }
+    if (Math.max(curPx / prevPx, prevPx / curPx) >= 2.5) {
+      let fixed = false;
+      for (let j = i + 1; j < Math.min(cleanPxs.length, i + 4); j++) {
+        const nextPx = cleanPxs[j];
+        if (!(nextPx > 0)) continue;
+        if (Math.max(nextPx / prevPx, prevPx / nextPx) <= 1.65 && Math.max(curPx / nextPx, nextPx / curPx) >= 2.5) {
+          const ref = (prevPx + nextPx) / 2.0;
+          for (let k = i; k < j; k++) {
+            const pk = cleanPxs[k];
+            if (!(pk > 0)) continue;
+            const rawS = Math.max(pk / ref, ref / pk);
+            let bestS = stdSplits[0];
+            for (const s of stdSplits) {
+              if (Math.abs(rawS - s) / s < Math.abs(rawS - bestS) / bestS) bestS = s;
+            }
+            if (Math.abs(rawS - bestS) / bestS <= 0.35) {
+              cleanPxs[k] = pk > ref ? Math.round((pk / bestS) * 100) / 100 : Math.round((pk * bestS) * 100) / 100;
+            }
+          }
+          i = j;
+          fixed = true;
+          break;
+        }
+      }
+      if (fixed) continue;
+    }
+    i++;
+  }
+
+  const KNOWN_STOCK_SPLITS = {
+    BBCA: [['2021-10-13', 5]],
+    BYAN: [['2022-12-02', 10]],
+    BMRI: [['2023-04-04', 2]],
+    PTRO: [['2025-01-03', 10]],
+    CUAN: [['2025-07-15', 10]]
+  };
+  const knownIdxRatios = {};
+  const kList = KNOWN_STOCK_SPLITS[String(code || '').toUpperCase()] || [];
+  if (dates.length === cleanPxs.length && kList.length) {
+    for (const [exD, ratio] of kList) {
+      for (let idx = 1; idx < dates.length; idx++) {
+        if (String(dates[idx]) >= exD && String(dates[idx - 1]) < exD) {
+          knownIdxRatios[idx] = Number(ratio);
+          break;
+        }
+      }
+    }
+  }
+
+  const histSharesByDay = new Array(cleanPxs.length).fill(latestShares || 0);
+  if (latestShares && latestShares > 0 && cleanPxs.length >= 10) {
+    let cumSplit = 1.0;
+    let cd = 0;
+    for (let i = cleanPxs.length - 1; i > 0; i--) {
+      if (knownIdxRatios[i]) {
+        cumSplit *= knownIdxRatios[i];
+        cd = 8;
+        histSharesByDay[i - 1] = Math.round(latestShares / cumSplit);
+        continue;
+      }
+      if (cd > 0) {
+        cd--;
+        histSharesByDay[i - 1] = Math.round(latestShares / cumSplit);
+        continue;
+      }
+      const cPrev = cleanPxs[i - 1], cCurr = cleanPxs[i];
+      if (cPrev > 0 && cCurr > 0 && Math.min(cPrev, cCurr) >= 25 && (cPrev / cCurr) >= 1.75) {
+        const wb = cleanPxs.slice(Math.max(0, i - 5), i).filter(v => v > 0).sort((a, b) => a - b);
+        const wa = cleanPxs.slice(i, Math.min(cleanPxs.length, i + 5)).filter(v => v > 0).sort((a, b) => a - b);
+        if (wb.length >= 2 && wa.length >= 2) {
+          const medR = wb[Math.floor(wb.length / 2)] / wa[Math.floor(wa.length / 2)];
+          let bestS = stdSplits[0];
+          for (const s of stdSplits) {
+            if (Math.abs(medR - s) / s < Math.abs(medR - bestS) / bestS) bestS = s;
+          }
+          if (Math.abs(medR - bestS) / bestS <= 0.18) {
+            cumSplit *= bestS;
+            cd = 5;
+          }
+        }
+      }
+      histSharesByDay[i - 1] = Math.round(latestShares / cumSplit);
+    }
+  }
+
+  // Bangun titik Rolling 4-Kuartal TTM per tanggal periode
+  const ttmPoints = [];
+  for (let i = 0; i < periods.length; i++) {
+    const startIdx = Math.max(0, i - 3);
+    const windowVals = niArr.slice(startIdx, i + 1).filter(v => v != null && isFinite(v));
+    let labaM = null;
+    if (windowVals.length === 4) {
+      labaM = windowVals.reduce((a, b) => a + b, 0);
+    } else if (windowVals.length > 0) {
+      labaM = (windowVals.reduce((a, b) => a + b, 0) / windowVals.length) * 4;
+    }
+    if (labaM != null && labaM !== 0) {
+      ttmPoints.push({ date: String(periods[i]), labaM });
+    }
+  }
+
+  // Baseline Laba Tahunan 2022 jika tanggal bursa sebelum 2022-12-31
+  const annual2022 = (F.annual && F.annual.po && F.annual.po[0] != null) 
+    ? F.annual.po[0] 
+    : (F.annual && F.annual.ni && F.annual.ni[0] != null ? F.annual.ni[0] : 12600.0);
+
   for (let i = 0; i < dates.length; i++) {
-    const dt = Date.parse(dates[i]);
-    const p = pxs[i];
+    const dtStr = String(dates[i] || '');
+    const dtYear = parseInt(dtStr.slice(0, 4), 10);
+    const p = (metricKey === 'pe' || metricKey === 'per' || metricKey === 'pb' || metricKey === 'pbv' || metricKey === 'ps') ? cleanPxs[i] : pxs[i];
     if (p == null || p <= 0) {
       arr.push(null);
       continue;
     }
-    
+
+    // Khusus P/S: Terapkan rumus Market Cap Harian / Revenue TTM 4-Kuartal (IDR)
+    if (metricKey === 'ps') {
+      const sh = (histSharesByDay[i] > 0) ? histSharesByDay[i] : (sharesByYear[dtYear] || latestShares);
+      const qRevArr = (F.rev && F.rev.length) ? F.rev : (F.rev_q || []);
+      let revTtmB = null;
+      if (qRevArr.length > 0 && periods.length > 0) {
+        let pIdx = 0;
+        for (let k = periods.length - 1; k >= 0; k--) {
+          if (dtStr >= String(periods[k] || '')) { pIdx = k; break; }
+        }
+        const win = qRevArr.slice(Math.max(0, pIdx - 3), pIdx + 1).filter(v => v != null && isFinite(v));
+        if (win.length === 4) revTtmB = win.reduce((a, b) => a + Number(b), 0);
+        else if (win.length > 0) revTtmB = (win.reduce((a, b) => a + Number(b), 0) / win.length) * 4;
+      }
+      if (revTtmB != null && revTtmB > 0 && sh && sh > 0) {
+        const marketCap = p * sh;
+        const revFullIdr = revTtmB * 1e9;
+        const psVal = Math.round((marketCap / revFullIdr) * 100) / 100;
+        arr.push((psVal > 0 && psVal <= 350) ? psVal : null);
+        continue;
+      }
+    }
+
+    // Khusus P/BV: Terapkan rumus Market Cap Harian / Ekuitas Kuartal Terakhir (IDR) sesuai Excel PBV
+    if (metricKey === 'pb' || metricKey === 'pbv') {
+      const sh = (histSharesByDay[i] > 0) ? histSharesByDay[i] : (sharesByYear[dtYear] || latestShares);
+      let targetEqB = null;
+      for (let k = periods.length - 1; k >= 0; k--) {
+        const eqv = eqSeries[k];
+        if (eqv != null && isFinite(eqv) && Number(eqv) > 0 && dtStr >= String(periods[k] || '')) {
+          targetEqB = Number(eqv);
+          break;
+        }
+      }
+      if (targetEqB == null) {
+        for (let k = 0; k < periods.length; k++) {
+          const eqv = eqSeries[k];
+          if (eqv != null && isFinite(eqv) && Number(eqv) > 0) { targetEqB = Number(eqv); break; }
+        }
+      }
+      if (targetEqB != null && targetEqB > 0 && sh && sh > 0) {
+        const marketCap = p * sh;
+        const eqFullIdr = targetEqB * 1e9;
+        const pbvVal = Math.round((marketCap / eqFullIdr) * 100) / 100;
+        arr.push((pbvVal > 0 && pbvVal <= 350) ? pbvVal : null);
+        continue;
+      }
+    }
+
+    // Khusus P/E: Terapkan rumus Market Cap / Laba Tahunan Rolling TTM sesuai Spreadsheet
+    if (metricKey === 'pe' || metricKey === 'per') {
+      const sh = (histSharesByDay[i] > 0) ? histSharesByDay[i] : (sharesByYear[dtYear] || latestShares);
+      let targetLabaB = null;
+
+      if (dtStr < '2022-12-31') {
+        targetLabaB = annual2022;
+      } else if (ttmPoints.length > 0) {
+        // Cari TTM terakhir yang periode tanggalnya <= tanggal hari bursa dtStr
+        for (let k = ttmPoints.length - 1; k >= 0; k--) {
+          if (dtStr >= ttmPoints[k].date) {
+            targetLabaB = ttmPoints[k].labaM;
+            break;
+          }
+        }
+        if (targetLabaB == null) targetLabaB = ttmPoints[0].labaM;
+      }
+
+      if (targetLabaB != null && targetLabaB !== 0 && sh && sh > 0) {
+        const marketCap = p * sh;
+        const labaFullIdr = targetLabaB * 1e9;
+        const peVal = Math.round((marketCap / labaFullIdr) * 100) / 100;
+        arr.push((peVal >= -350 && peVal <= 350 && peVal !== 0) ? peVal : null);
+        continue;
+      }
+    }
+
     let activeVal = null;
     if (avail.length > 0) {
       if (dt <= avail[0].t) {
@@ -12566,11 +12996,13 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
   if (arr.length > 0 && locIss) {
     if (metricKey === 'pe' || metricKey === 'per') {
-      const lastP = (pxs && pxs.length > 0) ? pxs[pxs.length - 1] : (locIss.px || 0);
-      if (locIss.eps != null && locIss.eps !== 0) {
-        arr[arr.length - 1] = Math.round((lastP / locIss.eps) * 100) / 100;
-      } else if (locIss.per != null && locIss.per !== 0) {
-        arr[arr.length - 1] = locIss.per;
+      if (arr[arr.length - 1] == null) {
+        const lastP = (pxs && pxs.length > 0) ? pxs[pxs.length - 1] : (locIss.px || 0);
+        if (locIss.eps != null && locIss.eps !== 0) {
+          arr[arr.length - 1] = Math.round((lastP / locIss.eps) * 100) / 100;
+        } else if (locIss.per != null && locIss.per !== 0) {
+          arr[arr.length - 1] = locIss.per;
+        }
       }
     } else if (metricKey === 'pb' || metricKey === 'pbv') {
       if ((locIss.bv != null && locIss.bv <= 0) || (locIss.eq != null && locIss.eq <= 0) || (locIss.pbv != null && locIss.pbv <= 0)) {
@@ -14874,7 +15306,7 @@ function drawSankey(code) {
   const totalW = Math.max(960, Math.floor(measuredW));
 
   const maxVal = Math.max(rev, Math.abs(gp), Math.abs(op), Math.abs(ebt), Math.abs(ni), 1);
-  const hRevBase = 72;
+  const hRevBase = isMobile ? 160 : 210;
   const hScale = hRevBase / maxVal;
 
   const hRev  = Math.max(16, rev * hScale);
@@ -14909,20 +15341,20 @@ function drawSankey(code) {
   const xFinEnd  = Math.floor((xOp + nodeW + xEbt) / 2) - 15;
   const xTaxEnd  = Math.floor((xEbt + nodeW + xNi) / 2) - 15;
 
-  // Y Positions (Aligned smooth horizontal baseline, compact)
-  let yRev = 55;
-  let yCogs = 20;
-  let yGp = yCogs + hCogs + 22;
+  // Y Positions (Dynamic vertical expansion like Stockbit/reference Sankey)
+  let yCogs = 28;
+  let yRev = yCogs + Math.max(24, Math.round(hCogs * 0.35));
+  let yGp = yCogs + hCogs + 36;
   
   const opexSum = sellEx + gaEx + (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
   const hOpexTotal = Math.max(0, opexSum * hScale);
-  let yOp = yGp + Math.max(6, hOpexTotal * 0.25);
+  let yOp = yGp + Math.max(18, Math.round(hOpexTotal * 0.35));
   
   const hFinEx = Math.max(0, (finAdj > 0 ? finAdj : 0) * hScale);
-  let yEbt = yOp + Math.max(4, hFinEx * 0.25);
+  let yEbt = yOp + Math.max(14, Math.round(hFinEx * 0.35));
   
   const hTax = Math.max(0, tax * hScale);
-  let yNi = yEbt + Math.max(4, hTax * 0.25);
+  let yNi = yEbt + Math.max(14, Math.round(hTax * 0.35));
 
   // Check for Other Operating Income
   const calcOpExpected = gp - sellEx - gaEx - (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
@@ -14935,21 +15367,43 @@ function drawSankey(code) {
   const hFinInc = Math.max(4, finInc * hScale);
 
   // Side destinations for expenses peeling upwards into the upper gap
-  let yOpexDst = 18;
-  const yFinDst = 18;
-  const yTaxDst = 18;
+  let yOpexDst = 24;
+  const yFinDst = 24;
+  const yTaxDst = 24;
+
+  // Account for multi-segment stack height if present
+  let segStackExtraBottom = 0;
+  if (hasSeg) {
+    const totalSegValTmp = revSegments.reduce((s, x) => s + x.val, 0) || rev;
+    const segHeightsTmp = revSegments.map(s => Math.max(14, (s.val / totalSegValTmp) * hRev));
+    const totalSegStackHTmp = segHeightsTmp.reduce((a, b) => a + b, 0) + (revSegments.length - 1) * 35;
+    if (totalSegStackHTmp > hRev) {
+      const shift = Math.ceil((totalSegStackHTmp - hRev) / 2);
+      if (yRev - shift < 24) {
+        const pushDown = 24 - (yRev - shift);
+        yCogs += pushDown;
+        yRev += pushDown;
+        yGp += pushDown;
+        yOp += pushDown;
+        yEbt += pushDown;
+        yNi += pushDown;
+      }
+      segStackExtraBottom = yRev + hRev / 2 + totalSegStackHTmp / 2 + 24;
+    }
+  }
 
   const maxBottom = Math.max(
-    yRev + hRev + (hasSeg ? cardH + 16 : 10),
-    yGp + hGp + cardH + 16,
-    yOp + hOp + cardH + 16,
-    yEbt + hEbt + cardH + 16,
-    yNi + hNi + 10,
-    (otherOpInc > 0 ? yOp + hOp + 58 : 0),
-    (finInc > 0 ? yEbt + hEbt + 58 : 0)
+    yRev + hRev + (hasSeg ? cardH + 24 : 20),
+    yGp + hGp + cardH + 24,
+    yOp + hOp + cardH + 24,
+    yEbt + hEbt + cardH + 24,
+    yNi + hNi + 24,
+    segStackExtraBottom,
+    (otherOpInc > 0 ? yOp + hOp + 72 : 0),
+    (finInc > 0 ? yEbt + hEbt + 72 : 0)
   );
 
-  const contentHeight = Math.max(230, Math.ceil(maxBottom + 16));
+  const contentHeight = Math.max(360, Math.ceil(maxBottom + 24));
 
   // Helper function to draw curved Sankey paths (Bezier links)
   const drawLink = (x0, y0, x1, y1, h0, h1, isRed, title, valOverride = null) => {
@@ -15068,10 +15522,10 @@ function drawSankey(code) {
   container.style.width = '100%';
   container.style.minWidth = '0px';
 
-  let svg = `<svg width="100%" data-base-w="${totalW}" ` +
+  let svg = `<svg width="100%" height="auto" data-base-w="${totalW}" ` +
     `viewBox="0 0 ${totalW} ${contentHeight}" ` +
     `preserveAspectRatio="xMidYMid meet" ` +
-    `style="width:100%; height:auto; max-height:800px; min-height:540px; font-family:'system-ui',system-ui; background:transparent; display:block; margin:auto;">` +
+    `style="width:100%; height:auto; font-family:'system-ui',system-ui; background:transparent; display:block; margin:auto;">` +
     `<defs>
       <linearGradient id="snkGrnGrad" x1="0%" y1="0%" x2="100%" y2="0%">
         <stop offset="0%" stop-color="#10b981" stop-opacity="0.85"/>
