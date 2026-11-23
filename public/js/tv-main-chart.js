@@ -97,8 +97,8 @@
     /* 4) autosize TradingView butuh tinggi kontainer yang jelas.
           Ambil tinggi canvas/wrap lama; bila tidak ada, pakai default. */
     var oldCv = document.getElementById('avChart');
-    var h = Math.max(wrap.clientHeight || 0, oldCv ? (oldCv.clientHeight || 0) : 0);
-    if (h < 200) h = (window.innerWidth <= 768 ? 420 : 520);
+    var minTvH = (window.innerWidth <= 768 ? 420 : 680);
+    var h = Math.max(wrap.clientHeight || 0, oldCv ? (oldCv.clientHeight || 0) : 0, minTvH);
     wrap.style.height = h + 'px';
     wrap.style.position = 'relative';
 

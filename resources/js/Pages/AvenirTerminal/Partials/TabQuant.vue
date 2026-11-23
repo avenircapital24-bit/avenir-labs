@@ -12,7 +12,7 @@
 
     <div class="contents">
     
-      <div class="card qmc" id="qmcCard">
+      <div class="card qmc card-span-2" id="qmcCard">
         <div class="chd"><div class="t">Proyeksi Monte Carlo</div>
           <span class="adh-alat">
             <button type="button" class="vl-info adh-info" id="qmcInfoBtn" aria-expanded="false" aria-controls="qmcInfo">&#9432; keterangan</button>

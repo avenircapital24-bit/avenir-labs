@@ -3847,14 +3847,6 @@ function heroFor(code){
     mTagsHtml += `<span class="px-2.5 py-1 text-xs rounded-full border border-red-500/40 text-red-400 bg-red-500/10 shrink-0 font-bold">SUSPENDED</span>`;
   }
 
-  if (hasNotasiKhusus) {
-    tagsHtml += `<button onclick="window.openNotasiModal()" class="hero-pill border-amber-500/40 text-amber-300 bg-amber-500/10 font-bold cursor-pointer hover:bg-amber-500/20 transition-all">NOTASI-KHUSUS</button>`;
-    tagsHtml += `<button onclick="window.openNotasiModal()" class="hero-pill border-cyan-500/40 text-cyan-300 bg-cyan-500/10 font-bold cursor-pointer hover:bg-cyan-500/20 transition-all">Pemantauan-Khusus</button>`;
-
-    mTagsHtml += `<button onclick="window.openNotasiModal()" class="px-2.5 py-1 text-xs rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10 shrink-0 font-bold cursor-pointer">NOTASI-KHUSUS</button>`;
-    mTagsHtml += `<button onclick="window.openNotasiModal()" class="px-2.5 py-1 text-xs rounded-full border border-cyan-500/40 text-cyan-300 bg-cyan-500/10 shrink-0 font-bold cursor-pointer">Pemantauan-Khusus</button>`;
-  }
-
   if(meta){
     let statsHtml = '';
     if(D){
@@ -3870,14 +3862,7 @@ function heroFor(code){
         `<span class="sp">·</span><span>52W: <b>Rp${nf(lo)} - Rp${nf(hi)}</b></span>` +
         `</div>`;
     }
-    const notationCodesStr = notations.map(n => n.code).join('·');
-    const notationNotice = hasNotasiKhusus 
-      ? `<div onclick="window.openNotasiModal()" class="mt-2 p-2 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/30 rounded-lg text-xs text-amber-300 flex items-center justify-between gap-1.5 font-medium cursor-pointer transition-all">` +
-        `<div class="flex items-center gap-1.5"><span>⚠️ Perusahaan memiliki Notasi Khusus</span> <span class="px-1.5 py-0.2 bg-amber-500/20 text-amber-200 border border-amber-500/40 rounded text-[10px] font-mono font-bold">${notationCodesStr}</span></div>` +
-        `<span class="text-[11px] text-amber-400 underline font-bold">Lihat Detail ›</span>` +
-        `</div>`
-      : '';
-    meta.innerHTML = `<div class="hero-pills-row">${tagsHtml}</div>${statsHtml}${notationNotice}`;
+    meta.innerHTML = `<div class="hero-pills-row">${tagsHtml}</div>${statsHtml}`;
   }
   if(mMeta){
     mMeta.innerHTML = mTagsHtml;

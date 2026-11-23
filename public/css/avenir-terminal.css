@@ -2064,6 +2064,10 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     position: relative !important;
     border-radius: 0 !important;
   }
+  .rsk-cw:has(#vlChartContainer) {
+    height: 310px !important;
+    min-height: 300px !important;
+  }
   .chart-wrap.sme-satu, .rsk-cw.sme-satu {
     height: 460px !important;
     min-height: 420px !important;
@@ -2843,7 +2847,13 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   }
   /* Tv card berukuran lebih besar */
   .tvcard {
-    min-height: 520px !important;
+    min-height: 700px !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .tvcard #chWrap {
+    height: clamp(640px, 74dvh, 840px) !important;
+    min-height: 640px !important;
   }
 }
 
@@ -3071,14 +3081,15 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
 }
 
 /* ==========================================
-   KHUSUS CARD VALUASI (Hanya ini yang ada scroll)
+   VALUASI & MONTE CARLO: TANPA MODE SCROLL
    ========================================== */
 @media (min-width: 860px) {
-  /* Target card yang memiliki #vlChartContainer di dalamnya */
-  .card:has(#vlChartContainer) {
-    max-height: 500px !important; /* Batas tinggi card (bisa diubah) */
-    overflow-y: auto !important;  /* Paksa munculkan scrollbar vertikal */
-    overflow-x: hidden !important; /* Sembunyikan scroll horizontal yang tidak perlu */
+  .card:has(#vlChartContainer),
+  .card:has(#vlGrowthChart),
+  #qmcCard {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 }
 
@@ -3134,5 +3145,17 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
   /* Netralkan class g-col agar tidak bentrok di tablet */
   .g-col-2, .g-col-3, .g-col-4 {
     grid-column: 1 / -1 !important;
+  }
+}
+
+/* Pastikan kartu Valuasi, Laba vs Harga, & Monte Carlo tidak pernah kena mode scroll di desktop/laptop */
+@media (min-width: 860px) {
+  .card:has(#vlChartContainer),
+  .card:has(#vlGrowthChart),
+  #vlBody .card,
+  #qmcCard {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 }
