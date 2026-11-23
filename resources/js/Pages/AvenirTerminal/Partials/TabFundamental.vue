@@ -233,8 +233,7 @@ function showFullSummaryModal() {
 
       <!-- ROW 1: Income Statement & Balance Sheet -->
         <!-- Income Statement -->
-        <div class="card">
-        <div class="h-[160px]">
+        <div class="card ft-card">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
@@ -251,90 +250,85 @@ function showFullSummaryModal() {
           <div class="ft-controls">
             <div class="ft-control-tabs">
               <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Revenue</button><button data-m="gp_q">Gross Profit</button><button data-m="ni_q">Net Profit</button><button data-m="ebitda_q">EBITDA</button></span>
-            </div>
-            <div class="is-head-row">
               <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
-              <div class="ft-head justify-end" id="isHead"></div>
             </div>
+            <div class="ft-head" id="isHead"></div>
           </div>
-        </div>  
-          <div class="rsk-cw h-[280px]"><canvas id="isChart"></canvas></div>
+          <div class="rsk-cw ft-chart-wrap"><canvas id="isChart"></canvas></div>
           <div class="srcline" id="isNote"></div>
         </div>
 
         <!-- Balance Sheet -->
-        <div class="card">
-          <div class="h-[160px]">
-            <div class="chd">
-              <div class="chd-left">
-                <div class="t">
-                  Balance Sheet
-                  <button class="info-btn" @click="openCardInfo('Balance Sheet', 'Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.')" data-tooltip="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal." aria-label="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.">ⓘ</button>
-                </div>
-                <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
+        <div class="card ft-card">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">
+                Balance Sheet
+                <button class="info-btn" @click="openCardInfo('Balance Sheet', 'Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.')" data-tooltip="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal." aria-label="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.">ⓘ</button>
               </div>
-              <div class="chd-scroll-arrows">
-                <button type="button" @click="shiftFinChart('bsChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
-                <button type="button" @click="shiftFinChart('bsChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
-              </div>
+              <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
             </div>
-            <div class="ft-controls">
-              <div class="ft-control-tabs">
-                <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
-              </div>
-              <div class="ft-head" id="bsHead"></div>
+            <div class="chd-scroll-arrows">
+              <button type="button" @click="shiftFinChart('bsChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+              <button type="button" @click="shiftFinChart('bsChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
             </div>
           </div>
-          <div class="rsk-cw h-[280px]"><canvas id="bsChart"></canvas></div>
+          <div class="ft-controls">
+            <div class="ft-control-tabs">
+              <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
+            </div>
+            <div class="ft-head" id="bsHead"></div>
+          </div>
+          <div class="rsk-cw ft-chart-wrap"><canvas id="bsChart"></canvas></div>
           <div class="srcline" id="bsNote"></div>
         </div>
 
- 
-      <!-- Cash Flow -->
-      <div class="card">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">
-              Cash Flow
-              <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" data-tooltip="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF)." aria-label="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).">ⓘ</button>
+        <!-- Cash Flow -->
+        <div class="card ft-card">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">
+                Cash Flow
+                <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" data-tooltip="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF)." aria-label="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).">ⓘ</button>
+              </div>
+              <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
             </div>
           </div>
-        </div>
-        <div class="ft-controls">
-          <div class="ft-control-tabs">
-            <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi/Investasi/Pendanaan</button><button data-m="cfo">Arus Kas Operasi</button><button data-m="fcf">FCF</button></span>
-            <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
+          <div class="ft-controls">
+            <div class="ft-control-tabs">
+              <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Semua Arus</button><button data-m="cfo">Operasi</button><button data-m="fcf">FCF</button></span>
+              <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
+            </div>
+            <div class="ft-head" id="cfHead"></div>
           </div>
-          <div class="ft-head" id="cfHead"></div>
+          <div class="rsk-cw ft-chart-wrap"><canvas id="cfChart"></canvas></div>
+          <div class="srcline" id="cfNote"></div>
         </div>
-        <div class="rsk-cw h-[300px]"><canvas id="cfChart"></canvas></div>
-        <div class="srcline" id="cfNote"></div>
-      </div>
 
-      <!-- Pasar, Sektor & Sub-Sektor -->
-      <div class="card">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">
-              Pasar, Sektor &amp; Sub-Sektor
-              <button class="info-btn" @click="openCardInfo('Pasar, Sektor & Sub-Sektor', 'Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.')" data-tooltip="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan." aria-label="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.">ⓘ</button>
+        <!-- Pasar, Sektor & Sub-Sektor -->
+        <div class="card ft-card">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">
+                Pasar, Sektor &amp; Sub-Sektor
+                <button class="info-btn" @click="openCardInfo('Pasar, Sektor & Sub-Sektor', 'Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.')" data-tooltip="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan." aria-label="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.">ⓘ</button>
+              </div>
+              <div class="h">rasio agregat IDX &middot; kuartalan</div>
             </div>
-            <div class="h">rasio agregat IDX &middot; kuartalan</div>
+            <div class="chd-scroll-arrows">
+              <button type="button" @click="shiftFinChart('ixChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+              <button type="button" @click="shiftFinChart('ixChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
+            </div>
           </div>
-          <div class="chd-scroll-arrows">
-            <button type="button" @click="shiftFinChart('ixChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
-            <button type="button" @click="shiftFinChart('ixChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
+          <div class="ft-controls">
+            <div class="ft-control-tabs">
+              <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
+            </div>
+            <div class="ft-head" id="ixHead"></div>
           </div>
+          <div class="rsk-cw ft-chart-wrap"><canvas id="ixChart"></canvas></div>
+          <div class="srcline" id="ixNote"></div>
         </div>
-        <div class="ft-controls">
-          <div class="ft-control-tabs">
-            <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
-          </div>
-          <div class="ft-head" id="ixHead"></div>
-        </div>
-        <div class="rsk-cw h-[300px]"><canvas id="ixChart"></canvas></div>
-        <div class="srcline" id="ixNote"></div>
-      </div>
 
       <!-- Valuasi & Nilai Intrinsik -->
       <div class="chd" id="fullRow">
