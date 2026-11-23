@@ -215,12 +215,22 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     const out = [];
     for (const p of now.byCode.values()) {
       const r = p.row;
-      if (!VALID(r.rngPct) || r.rngPct >= KONS_RNG) continue;
+      if (!VALID(r.rngPct) || r.rngPct >= (cfg.maxRng ?? KONS_RNG)) continue;
       {
         const e = UNI.e[r.t];
         let act = 0;
         for (let j = Math.max(0, at - 19); j <= at; j++) if ((e.v[j] || 0) > 0) act++;
         if (act < 17 || !(e.o[at] > 0 && e.c[at] > 0)) continue;
+        // Filter foreign net sell 5 sesi > 10% nilai transaksi (selaras dengan simulasi step)
+        if (at >= 4) {
+          let fn5 = 0;
+          let val5 = 0;
+          for (let k = at - 4; k <= at; k++) {
+            fn5 += (e.fn?.[k] || 0) * (e.c?.[k] || 0) / 1e6;
+            val5 += e.val?.[k] || 0;
+          }
+          if (val5 > 0 && fn5 < 0 && (Math.abs(fn5) / val5) > 0.10) continue;
+        }
       }
       const t = tech(r.t, at);
       const ts = t ? t.score : 0;
@@ -489,8 +499,17 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     if (r20 != null && r20 <= -5) signs.push(`IHSG turun ${Math.abs(r20).toFixed(1).replace('.', ',')}% dalam 20 sesi`);
     if (breadth != null && breadth < 35) signs.push(`hanya ${Math.round(breadth)}% saham likuid di atas MA20`);
 
-    // Integrasi Flow Asing v2
-    const flowScore = BENCH?.flow_v2?.[date] ?? null;
+    // Integrasi Flow Asing v2 (fallback ke sesi terakhir bila hari ini belum dihitung)
+    let flowScore = BENCH?.flow_v2?.[date] ?? null;
+    if (flowScore == null && BENCH?.flow_v2) {
+      for (let k = at - 1; k >= Math.max(0, at - 5); k--) {
+        const dPrev = UNI.days[k];
+        if (dPrev && BENCH.flow_v2[dPrev] != null) {
+          flowScore = BENCH.flow_v2[dPrev];
+          break;
+        }
+      }
+    }
     if (flowScore != null) {
       if (flowScore < 43.0) signs.push(`Flow asing v2 (${flowScore.toFixed(1)}) < 43,0`);
       else if (flowScore < 48.4) signs.push(`Flow asing v2 (${flowScore.toFixed(1)}) < 48,4`);
