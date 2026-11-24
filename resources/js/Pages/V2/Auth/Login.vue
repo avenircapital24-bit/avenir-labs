@@ -128,6 +128,7 @@ const submit = () => {
                         </a>
 
                         <p class="login-register">Belum punya akun? <Link :href="route('register')">Daftar gratis</Link></p>
+                        <p class="login-register">Bergabung sebagai Mitra kami? <Link :href="route('mitra')">Daftar di sini</Link></p>
                     </form>
                 </div>
             </section>
