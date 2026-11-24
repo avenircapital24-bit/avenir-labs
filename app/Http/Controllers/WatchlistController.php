@@ -648,7 +648,15 @@ class WatchlistController extends Controller
             foreach ($sec['screeners'] ?? [] as $sc) {
                 $isWarnSc = !empty($sc['is_warning']) || $isWarnSec;
                 $scName = $sc['name'] ?? 'Screener';
-                foreach ($sc['stocks'] ?? [] as $st) {
+                $stocks = $sc['stocks'] ?? [];
+                // Batas top-10 per screener menurut nilai transaksi terbesar (PRD Bagian 4 & 6)
+                usort($stocks, function ($a, $b) {
+                    $va = (float)($a['value'] ?? $a['metrics']['value'] ?? 0);
+                    $vb = (float)($b['value'] ?? $b['metrics']['value'] ?? 0);
+                    return $vb <=> $va;
+                });
+                $top10Stocks = array_slice($stocks, 0, 10);
+                foreach ($top10Stocks as $st) {
                     $sym = strtoupper($st['symbol'] ?? '');
                     if (!$sym) continue;
 
@@ -758,6 +766,18 @@ class WatchlistController extends Controller
             $activeConsensus = [];
             foreach ($tradingHits as $sym => $hitInfo) {
                 $netScore = $hitInfo['pos'] - $hitInfo['warn'];
+                $st = $tradingDetails[$sym] ?? [];
+                // Saringan rentang harian: saham dengan rngPct >= 10% tidak boleh masuk konsensus (PRD Bagian 6 & 12)
+                $high = (float)($st['high_20d'] ?? $st['high'] ?? 0);
+                $low = (float)($st['low_20d'] ?? $st['low'] ?? 0);
+                $rngPct = ($low > 0 && $high >= $low) ? (100 * ($high / $low - 1)) : 0.0;
+                if (!empty($st['metrics']['rng_pct'])) {
+                    $rngPct = (float)$st['metrics']['rng_pct'];
+                }
+                if ($rngPct >= 10.0) {
+                    continue;
+                }
+
                 if ($netScore >= 3) {
                     $activeConsensus[] = $buildCard($sym, $hitInfo);
                 }
@@ -854,5 +874,164 @@ class WatchlistController extends Controller
         }
 
         $data['kinerja_konsensus'] = app(\App\Services\WatchlistBacktestService::class)->runBacktest($data, $history);
+    }
+
+    /**
+     * Analis AI (Gemini) untuk tab AI Screener (POST /api/watchlist/ai-assist).
+     * Konteks ringkas (ringkasan pasar + kandidat teratas) dikirim dari frontend agar hemat token.
+     */
+    public function aiAssist(Request $request, \App\Services\GeminiService $gemini)
+    {
+        $validated = $request->validate([
+            'question' => ['required', 'string', 'max:1200'],
+            'context' => ['nullable', 'array'],
+            'context.as_of' => ['nullable', 'string', 'max:20'],
+            'context.summary' => ['nullable', 'array'],
+            'context.current_query' => ['nullable', 'string', 'max:700'],
+            'context.rows' => ['nullable', 'array', 'max:40'],
+            'context.examples' => ['nullable', 'array', 'max:20'],
+            'history' => ['nullable', 'array', 'max:8'],
+            'history.*.role' => ['required_with:history', 'in:user,assistant'],
+            'history.*.text' => ['required_with:history', 'string', 'max:4000'],
+        ]);
+
+        @set_time_limit(90);
+
+        if (!$gemini->isConfigured()) {
+            return response()->json(['message' => 'Analis AI belum dikonfigurasi di server.'], 503);
+        }
+
+        $limiterKey = 'watchlist-ai-assist:' . $request->user()->id . ':' . now()->toDateString();
+        $limit = (int) config('services.gemini.daily_limit', 20);
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($limiterKey, $limit)) {
+            return response()->json(['message' => "Batas {$limit} pertanyaan Analis AI per hari sudah tercapai. Coba lagi besok."], 429);
+        }
+        $context = $validated['context'] ?? [];
+        $examples = implode("\n", array_map(fn ($e) => '- ' . (is_string($e) ? $e : json_encode($e, JSON_UNESCAPED_UNICODE)), $context['examples'] ?? []));
+
+        $system = <<<PROMPT
+Anda adalah "Analis AI Avenir", analis saham Bursa Efek Indonesia. Jawab dalam Bahasa Indonesia yang ringkas, jelas, dan profesional.
+Aturan:
+- Gunakan HANYA data konteks snapshot yang diberikan. Jangan mengarang angka. Jika data tidak cukup, katakan terus terang.
+- Sebut kode saham 4 huruf kapital (contoh: BBCA) agar bisa diklik pengguna.
+- Bukan rekomendasi beli/jual; Skor AI (ai_prob) adalah probabilitas historis mengungguli pasar 5 sesi.
+- Jika pengguna meminta mencari/menyaring saham, isi "screener_query" dengan kalimat kriteria bahasa Indonesia yang dipahami pengurai lokal, meniru gaya contoh berikut (operator <, >, <=, >=, kata "di bawah"/"di atas"/"minimal"):
+{$examples}
+- Jika tidak perlu menyaring, isi "screener_query" dengan string kosong.
+- "answer" boleh memakai **tebal** dan daftar "- " singkat. Maksimal ~180 kata.
+PROMPT;
+
+        $contextText = 'KONTEKS SNAPSHOT ' . ($context['as_of'] ?? '-') . ":\n"
+            . 'Ringkasan pasar: ' . json_encode($context['summary'] ?? [], JSON_UNESCAPED_UNICODE) . "\n"
+            . 'Kriteria screener aktif: ' . ($context['current_query'] ?? '-') . "\n"
+            . 'Kandidat teratas hasil screener (maks 40): ' . json_encode($context['rows'] ?? [], JSON_UNESCAPED_UNICODE);
+
+        $messages = [['role' => 'user', 'text' => $contextText], ['role' => 'assistant', 'text' => '{"answer":"Konteks diterima.","screener_query":""}']];
+        foreach ($validated['history'] ?? [] as $h) {
+            $messages[] = ['role' => $h['role'], 'text' => $h['text']];
+        }
+        $messages[] = ['role' => 'user', 'text' => $validated['question']];
+
+        $schema = [
+            'type' => 'OBJECT',
+            'properties' => [
+                'answer' => ['type' => 'STRING'],
+                'screener_query' => ['type' => 'STRING'],
+            ],
+            'required' => ['answer', 'screener_query'],
+        ];
+
+        try {
+            $result = $gemini->generateJson($system, $messages, $schema);
+        } catch (\Throwable $e) {
+            $rate = $e->getMessage() === 'rate_limited';
+
+            return response()->json([
+                'message' => $rate ? 'Kuota Analis AI sedang penuh. Coba lagi sebentar lagi.' : 'Analis AI sedang tidak tersedia. Gunakan kotak kriteria di atas.',
+            ], $rate ? 429 : 502);
+        }
+
+        \Illuminate\Support\Facades\RateLimiter::hit($limiterKey, 86400);
+
+        return response()->json([
+            'answer' => (string) ($result['answer'] ?? ''),
+            'screener_query' => trim((string) ($result['screener_query'] ?? '')),
+            'remaining' => max(0, $limit - \Illuminate\Support\Facades\RateLimiter::attempts($limiterKey)),
+        ]);
+    }
+
+    /**
+     * Endpoint API internal untuk tab AI Screener & Avenir Picks (GET /api/watchlist/ai-picks-data)
+     */
+    public function aiPicksData(Request $request)
+    {
+        $uniPath = storage_path('app/watchlist_uni_full.json');
+        $snapPath = storage_path('app/watchlist_ai_snapshot.json');
+        $benchPath = storage_path('app/watchlist_benchmarks.json');
+
+        $service = app(\App\Services\WatchlistAiPicksService::class);
+
+        $hasAllCached = File::exists($uniPath) && File::exists($snapPath) && File::exists($benchPath)
+            && File::size($uniPath) > 1000 && File::size($snapPath) > 500 && File::size($benchPath) > 100;
+
+        if ($hasAllCached) {
+            $invPath = resource_path('data/avenir_investing_index.json');
+            $invRaw = File::exists($invPath) ? File::get($invPath) : 'null';
+            $payload = '{"uni":' . File::get($uniPath)
+                . ',"screenData":' . File::get($snapPath)
+                . ',"benchmarks":' . File::get($benchPath)
+                . ',"investingIndex":' . $invRaw . '}';
+
+            $headers = [
+                'Content-Type' => 'application/json; charset=utf-8',
+                'Cache-Control' => 'public, max-age=300, stale-while-revalidate=3600',
+                'Vary' => 'Accept-Encoding',
+            ];
+
+            if (function_exists('gzencode') && str_contains($request->header('Accept-Encoding', ''), 'gzip')) {
+                $gz = gzencode($payload, 6);
+                if ($gz !== false) {
+                    $headers['Content-Encoding'] = 'gzip';
+                    $headers['Content-Length'] = (string) strlen($gz);
+                    return response($gz, 200, $headers);
+                }
+            }
+
+            return response($payload, 200, $headers);
+        }
+
+        $uni = null;
+        if (File::exists($uniPath)) {
+            $uni = json_decode(File::get($uniPath), true);
+        }
+        if (!is_array($uni) || empty($uni['days']) || empty($uni['e'])) {
+            $uni = $service->buildUniJson(130, 'watchlist_uni_full.json');
+        }
+
+        $snapshot = null;
+        if (File::exists($snapPath)) {
+            $snapshot = json_decode(File::get($snapPath), true);
+        }
+        if (!is_array($snapshot) || empty($snapshot['stocks'])) {
+            $snapshot = $service->buildAiSnapshotJson($uni);
+        }
+
+        $bench = null;
+        if (File::exists($benchPath)) {
+            $bench = json_decode(File::get($benchPath), true);
+        }
+        if (!is_array($bench) || empty($bench['ihsg']['d'])) {
+            $bench = $service->buildBenchmarksJson();
+        }
+
+        $invPath = resource_path('data/avenir_investing_index.json');
+        $investingIndex = File::exists($invPath) ? json_decode(File::get($invPath), true) : null;
+
+        return response()->json([
+            'uni' => $uni,
+            'screenData' => $snapshot,
+            'benchmarks' => $bench,
+            'investingIndex' => $investingIndex,
+        ]);
     }
 }
