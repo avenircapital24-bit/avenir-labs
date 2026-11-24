@@ -188,9 +188,6 @@ function jumpToIssuer(ticker) {
         <button type="button" class="ovPil" :class="{ on: sortBy === 'emiten' }" @click="sortBy = 'emiten'">
           Emiten terbanyak
         </button>
-        <button type="button" class="ovPil" :class="{ on: sortBy === 'nama' }" @click="sortBy = 'nama'">
-          Abjad
-        </button>
       </div>
     </div>
 
@@ -486,3 +483,28 @@ function jumpToIssuer(ticker) {
     </OwnershipDetailModal>
   </div>
 </template>
+
+<style>
+.gpBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+.gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
+.gpCard { background: var(--card, #0C1511); border: 1px solid var(--line, #1E2925); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.gpCard.open { border-color: rgba(70, 196, 110, .4); }
+.gpHead { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.gpNm { flex: 1; min-width: 0; }
+.gpT { font-size: 14.5px; font-weight: 700; color: var(--text, #E8F2EB); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gpNum { text-align: right; flex-shrink: 0; }
+.gpV { font-size: 15px; font-weight: 700; color: var(--green, #46C46E); }
+.gpCh { color: var(--muted, #B6B6B0); width: 14px; text-align: center; }
+.gpMini { height: 6px !important; margin: 10px 0 0; }
+.gpBody { margin-top: 12px; border-top: 1px solid var(--line, #1E2925); padding-top: 12px; }
+.gpVia { margin-top: 2px; line-height: 1.35; white-space: normal; }
+.gpVia b { color: var(--green, #46C46E); font-weight: 600; }
+.lbBar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #131c18; gap: 1px; }
+.lbBar i { display: block; height: 100%; }
+.lbLeg { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 8px; font-size: 11.5px; color: var(--muted, #9fb0a8); }
+.lbLeg span { display: inline-flex; align-items: center; gap: 6px; }
+.lbLeg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+.pfBar { height: 6px; background: #1a2320; border-radius: 3px; overflow: hidden; min-width: 70px; }
+.pfBar i { display: block; height: 100%; background: #46C46E; }
+.pfTot td { border-top: 1px solid #2a3733; background: rgba(255, 255, 255, .02); }
+</style>

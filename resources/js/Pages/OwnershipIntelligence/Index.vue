@@ -152,7 +152,7 @@ onMounted(() => {
 
   const lbreLink = document.createElement('link');
   lbreLink.rel = 'stylesheet';
-  lbreLink.href = '/css/lbre-radar.css';
+  lbreLink.href = '/css/lbre-radar.css?v=20261124b';
   lbreLink.id = 'lbre-radar-css';
   document.head.appendChild(lbreLink);
 });
