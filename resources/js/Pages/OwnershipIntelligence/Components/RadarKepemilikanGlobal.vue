@@ -23,11 +23,16 @@ const emit = defineEmits(['navigate-issuer']);
 const periods = computed(() => getLbrePeriods(lbreData.value));
 const selectedPeriod = ref(null);
 
-const activePeriod = computed(() => {
-  if (selectedPeriod.value && periods.value.includes(selectedPeriod.value)) {
-    return selectedPeriod.value;
-  }
-  return periods.value.length ? periods.value[periods.value.length - 1] : '2026-10';
+const activePeriod = computed({
+  get() {
+    if (selectedPeriod.value && periods.value.includes(selectedPeriod.value)) {
+      return selectedPeriod.value;
+    }
+    return periods.value.length ? periods.value[periods.value.length - 1] : '2026-10';
+  },
+  set(val) {
+    selectedPeriod.value = val;
+  },
 });
 
 // Format label periode (e.g. 2026-10 -> Oktober 2026)
@@ -147,55 +152,48 @@ function openIssuerDetail(ticker) {
       <div>
         <div class="lbT">Radar Kepemilikan</div>
         <div class="lbS">
-          Sumber: Laporan Bulanan Registrasi Pemegang Efek (LBRE) resmi IDX · Posisi akhir {{ formatPeriodLabel(activePeriod) }} · {{ summaries.length }} emiten melapor
+          Sumber: Laporan Bulanan Registrasi Pemegang Efek (LBRE) resmi IDX · posisi akhir {{ formatPeriodLabel(activePeriod) }} · {{ summaries.length }} emiten · perubahan dibanding akhir bulan sebelumnya
         </div>
       </div>
-      <div v-if="periods.length > 1" style="display: flex; align-items: center; gap: 8px;">
-        <span style="font-size: 11.5px; color: var(--muted);">Pilih Periode:</span>
-        <select v-model="selectedPeriod" class="lbSel">
-          <option v-for="p in [...periods].reverse()" :key="p" :value="p">
-            {{ formatPeriodLabel(p) }}
-          </option>
-        </select>
-      </div>
+      <select v-if="periods.length > 0" v-model="activePeriod" class="lbSel">
+        <option v-for="p in [...periods].reverse()" :key="p" :value="p">
+          {{ formatPeriodLabel(p) }}
+        </option>
+      </select>
     </div>
 
     <!-- 4 Kotak Ringkasan Pasar -->
-    <div class="ovStrip" style="margin-bottom: 14px;">
+    <div class="ovStrip">
       <div class="ovKotak">
-        <div class="k">Emiten Melapor</div>
-        <div class="v num" style="color: var(--green);">{{ marketStats.total }} emiten</div>
+        <div class="k">Emiten melapor</div>
+        <div class="v num">{{ fmtNum(marketStats.total) }}</div>
         <div class="n">
           <template v-if="marketStats.koreksiCount">{{ marketStats.koreksiCount }} laporan koreksi</template>
           <template v-else>semua laporan final</template>
         </div>
       </div>
       <div class="ovKotak">
-        <div class="k">Δ Pemegang Saham (SID)</div>
+        <div class="k">Δ jumlah pemegang</div>
         <div class="v num" :style="{ color: marketStats.totalSidChg >= 0 ? OI_COLORS.green : OI_COLORS.red }">
           {{ marketStats.totalSidChg >= 0 ? '+' : '' }}{{ fmtNum(marketStats.totalSidChg) }}
         </div>
         <div class="n">{{ marketStats.sidUp }} naik · {{ marketStats.sidDown }} turun</div>
       </div>
       <div class="ovKotak">
-        <div class="k">Free Float Saham</div>
-        <div class="v num" :style="{ color: marketStats.ffDown > 0 ? OI_COLORS.amber : OI_COLORS.green }">
-          {{ marketStats.ffDown }} emiten turun
-        </div>
-        <div class="n">{{ marketStats.ffUp }} emiten naik &gt; 0,05 poin</div>
+        <div class="k">Free float</div>
+        <div class="v num">{{ marketStats.ffDown }} turun · {{ marketStats.ffUp }} naik</div>
+        <div class="n">perubahan &gt; 0,05 poin</div>
       </div>
       <div class="ovKotak">
-        <div class="k">Transaksi Manajemen</div>
-        <div class="v num" :style="{ color: OI_COLORS.blue }">
-          {{ marketStats.mgmtChgPeople }} direksi/komisaris
-        </div>
-        <div class="n">saldo saham berubah bulan ini</div>
+        <div class="k">Transaksi manajemen</div>
+        <div class="v num">{{ fmtNum(marketStats.mgmtChgPeople) }}</div>
+        <div class="n">direksi/komisaris yang saldonya berubah</div>
       </div>
     </div>
 
     <!-- Kotak Temuan Otomatis Terbesar Bulan Ini -->
-    <div v-if="autoFindings.length" class="lbBox" style="margin-bottom: 14px;">
-      <div class="lbBT">Perubahan Terbesar Bulan Ini (Deteksi Anomali LBRE)</div>
+    <div v-if="autoFindings.length" class="lbBox">
+      <div class="lbBT">Perubahan terbesar bulan ini</div>
       <div
         v-for="(tem, idx) in autoFindings"
         :key="idx"
@@ -203,8 +201,8 @@ function openIssuerDetail(ticker) {
         title="Klik untuk membuka detail emiten"
         @click="openIssuerDetail(tem.ticker)"
       >
-        <span class="dot" :style="{ background: tem.color, width: '7px', height: '7px', borderRadius: '50%', flexShrink: 0 }"></span>
-        <b style="color: var(--green); cursor: pointer;">{{ tem.ticker }}</b>
+        <b>{{ tem.ticker }}</b>
+        <span :style="{ color: tem.color, fontSize: '10px', lineHeight: 1 }">●</span>
         <span style="flex: 1;">{{ tem.text }}</span>
         <span style="font-size: 11px; color: var(--muted);">↗</span>
       </div>
@@ -217,41 +215,41 @@ function openIssuerDetail(ticker) {
           <tr>
             <th @click="setSort('ticker')">
               Emiten
-              <span v-if="sortKey === 'ticker'">{{ sortAsc ? '▲' : '▼' }}</span>
+              <span v-if="sortKey === 'ticker'">{{ sortAsc ? '▴' : '▾' }}</span>
             </th>
             <th style="text-align: right;" @click="setSort('sidNow')">
-              Pemegang (SID)
-              <span v-if="sortKey === 'sidNow'">{{ sortAsc ? '▲' : '▼' }}</span>
+              Pemegang
+              <span v-if="sortKey === 'sidNow'">{{ sortAsc ? '▴' : '▾' }}</span>
             </th>
             <th style="text-align: right;" @click="setSort('sidChg')">
-              Δ Pemegang
-              <span v-if="sortKey === 'sidChg'">{{ sortAsc ? '▲' : '▼' }}</span>
+              Δ pemegang
+              <span v-if="sortKey === 'sidChg'">{{ sortAsc ? '▴' : '▾' }}</span>
             </th>
             <th style="text-align: right;" @click="setSort('sidPct')">
               Δ %
-              <span v-if="sortKey === 'sidPct'">{{ sortAsc ? '▲' : '▼' }}</span>
+              <span v-if="sortKey === 'sidPct'">{{ sortAsc ? '▴' : '▾' }}</span>
             </th>
             <th style="text-align: right;" @click="setSort('ffNow')">
-              Free Float
-              <span v-if="sortKey === 'ffNow'">{{ sortAsc ? '▲' : '▼' }}</span>
+              Free float
+              <span v-if="sortKey === 'ffNow'">{{ sortAsc ? '▴' : '▾' }}</span>
             </th>
             <th style="text-align: right;" @click="setSort('ffChg')">
               Δ FF (poin)
-              <span v-if="sortKey === 'ffChg'">{{ sortAsc ? '▲' : '▼' }}</span>
+              <span v-if="sortKey === 'ffChg'">{{ sortAsc ? '▴' : '▾' }}</span>
             </th>
             <th style="text-align: right;" @click="setSort('mgmtCount')">
-              Δ Saham Manajemen
-              <span v-if="sortKey === 'mgmtCount'">{{ sortAsc ? '▲' : '▼' }}</span>
+              Δ saham manajemen
+              <span v-if="sortKey === 'mgmtCount'">{{ sortAsc ? '▴' : '▾' }}</span>
             </th>
-            <th style="text-align: center;" @click="setSort('bigCount')">
-              ≥ 5% Berubah
-              <span v-if="sortKey === 'bigCount'">{{ sortAsc ? '▲' : '▼' }}</span>
+            <th style="text-align: right;" @click="setSort('bigCount')">
+              ≥5% berubah
+              <span v-if="sortKey === 'bigCount'">{{ sortAsc ? '▴' : '▾' }}</span>
             </th>
             <th style="text-align: right;" @click="setSort('trChg')">
-              Δ Treasuri
-              <span v-if="sortKey === 'trChg'">{{ sortAsc ? '▲' : '▼' }}</span>
+              Δ treasuri
+              <span v-if="sortKey === 'trChg'">{{ sortAsc ? '▴' : '▾' }}</span>
             </th>
-            <th>Pemilik Manfaat (UBO)</th>
+            <th style="text-align: right;">Pemilik manfaat</th>
           </tr>
         </thead>
         <tbody>
@@ -263,12 +261,11 @@ function openIssuerDetail(ticker) {
             @click="openIssuerDetail(row.ticker)"
           >
             <td>
-              <b style="color: var(--green);">{{ row.ticker }}</b>
-              <span v-if="row.koreksi" class="shBadge" style="margin-left: 5px; background: rgba(233,180,76,0.2); color: var(--amber);">
+              <b>{{ row.ticker }}</b>
+              <span v-if="row.koreksi" class="shBadge" style="margin-left: 5px; background: rgba(217, 155, 62, 0.14); color: #D99B3E;">
                 Koreksi
               </span>
-              <br />
-              <span class="shSub">{{ truncateText(row.nama, 28) }}</span>
+              <div class="shSub">{{ truncateText(row.nama, 34) }}</div>
             </td>
             <td class="num" style="text-align: right;">{{ row.sidNow != null ? fmtNum(row.sidNow) : '—' }}</td>
             <td
@@ -280,12 +277,12 @@ function openIssuerDetail(ticker) {
             </td>
             <td
               class="num"
-              style="text-align: right; font-weight: 700;"
-              :style="{ color: (row.sidPct || 0) > 0 ? OI_COLORS.green : (row.sidPct || 0) < 0 ? OI_COLORS.red : OI_COLORS.muted }"
+              style="text-align: right;"
+              :style="{ color: (row.sidChg || 0) > 0 ? OI_COLORS.green : (row.sidChg || 0) < 0 ? OI_COLORS.red : OI_COLORS.muted }"
             >
-              {{ row.sidPct == null ? '—' : fmtDeltaPct(row.sidPct) }}
+              {{ row.sidPct == null ? '—' : `${row.sidPct > 0 ? '+' : ''}${row.sidPct.toFixed(1)}%` }}
             </td>
-            <td class="num" style="text-align: right; font-weight: 600;">
+            <td class="num" style="text-align: right;">
               {{ row.ffNow != null ? fmtPct(row.ffNow) : '—' }}
             </td>
             <td
@@ -298,30 +295,28 @@ function openIssuerDetail(ticker) {
             <td class="num" style="text-align: right;">
               <template v-if="(row.mgmt || []).length">
                 <span :style="{ color: row.mNet > 0 ? OI_COLORS.green : row.mNet < 0 ? OI_COLORS.red : OI_COLORS.muted }">
-                  {{ row.mNet > 0 ? '+' : '' }}{{ fmtSharesShort(row.mNet) }}
+                  {{ row.mNet > 0 ? '+' : '' }}{{ fmtNum(row.mNet) }}
                 </span>
-                <span style="font-size: 10.5px; color: var(--muted); margin-left: 4px;">({{ row.mgmt.length }})</span>
+                <div class="shSub">{{ row.mgmt.length }} orang</div>
               </template>
-              <span v-else style="color: var(--muted);">0</span>
+              <span v-else style="color: var(--muted);">—</span>
             </td>
-            <td style="text-align: center;">
-              <span v-if="(row.big || []).length" class="shBadge" style="background: rgba(53,214,143,0.2); color: var(--green);">
-                {{ row.big.length }} pemegang
-              </span>
-              <span v-else style="color: var(--muted); font-size: 11px;">—</span>
+            <td style="text-align: right;">
+              <span v-if="(row.big || []).length">{{ row.big.length }} pihak</span>
+              <span v-else style="color: var(--muted);">—</span>
             </td>
             <td
               class="num"
               style="text-align: right;"
               :style="{ color: (row.trChg || 0) > 0 ? OI_COLORS.amber : OI_COLORS.muted }"
             >
-              {{ row.trChg ? `${row.trChg > 0 ? '+' : ''}${fmtSharesShort(row.trChg)}` : '0' }}
+              {{ row.trChg ? `${row.trChg > 0 ? '+' : ''}${fmtNum(row.trChg)}` : '—' }}
             </td>
-            <td>
-              <span v-if="row.ubo && row.ubo.length" style="font-size: 11.5px; color: var(--text);">
-                {{ truncateText(row.ubo.join(', '), 32) }}
+            <td style="text-align: right;">
+              <span v-if="row.ubo && row.ubo.length">
+                {{ truncateText(row.ubo.join(', '), 40) }}
               </span>
-              <span v-else style="color: var(--muted); font-size: 11px;">—</span>
+              <span v-else style="color: var(--muted);">—</span>
             </td>
           </tr>
         </tbody>
