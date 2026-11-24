@@ -16,11 +16,12 @@ import {
   truncateText,
   normalizeInvestorName,
   koleksiInsider,
+  getHoldingsByEntity,
 } from '@/Composables/useOwnershipV2Helpers';
 import NetworkPane from './NetworkPane.vue';
 import HolderHistoryModal from './HolderHistoryModal.vue';
 
-const activeSubTab = ref('net'); // 'net' | 'sh' | 'inst' | 'ins'
+const activeSubTab = ref('net'); // 'net' | 'sh' | 'inst' | 'ins' | 'holding'
 const insScope = ref('all'); // 'all' | 'ctrl' | 'mgmt'
 const insFilter = ref('all'); // 'all' | 'Buy' | 'Sell'
 const histModalOpen = ref(false);
@@ -76,6 +77,99 @@ const issuerEdges = computed(() => {
     .filter((e) => e.ticker === activeTicker.value)
     .sort((a, b) => (b.pct || 0) - (a.pct || 0));
 });
+
+// Kepemilikan yang dimiliki oleh entitas/emiten ini di emiten lain (Holding by Entity)
+const holdingByEntityRows = computed(() => {
+  const data = rawOwnershipData.value;
+  if (!data || !activeTicker.value) return [];
+  const masterStocks = typeof window !== 'undefined' ? (window.MASTER_STOCKS || {}) : {};
+  return getHoldingsByEntity(
+    selectedKey.value || `E:${activeTicker.value}`,
+    data.edges || [],
+    data.entities || {},
+    masterStocks
+  );
+});
+
+// Donut data untuk Holding by Entity
+const holdingDonutData = computed(() => {
+  const rows = holdingByEntityRows.value;
+  if (!rows.length) return { segments: [], totalPct: 0 };
+  const top7 = rows.slice(0, 7);
+  const restSum = rows.slice(7).reduce((acc, r) => acc + (r.pct || 0), 0);
+  const total = rows.reduce((acc, r) => acc + (r.pct || 0), 0);
+
+  const segments = top7.map((r, i) => ({
+    label: `${r.ticker} · ${r.issuerName}`,
+    nilai: r.pct || 0,
+    warna: OI_COLORS.wheel[i % OI_COLORS.wheel.length],
+    row: r,
+  }));
+
+  if (restSum > 0.01) {
+    segments.push({
+      label: 'Saham Lainnya',
+      nilai: restSum,
+      warna: '#E8742C',
+    });
+  }
+
+  return { segments, totalPct: total };
+});
+
+const holdingDonutPaths = computed(() => {
+  const segs = holdingDonutData.value.segments;
+  const S = 196;
+  const R = 86;
+  const r = 50;
+  const cx = S / 2;
+  const cy = S / 2;
+  const total = segs.reduce((acc, s) => acc + s.nilai, 0) || 1;
+
+  let angle = -Math.PI / 2;
+  const shapes = [];
+
+  for (const s of segs) {
+    const ratio = s.nilai / total;
+    const sweep = ratio * Math.PI * 2;
+    const a2 = angle + sweep;
+
+    if (ratio > 0.9999) {
+      shapes.push({
+        type: 'circle',
+        cx,
+        cy,
+        r: (R + r) / 2,
+        strokeWidth: R - r,
+        warna: s.warna,
+      });
+    } else if (sweep > 0.0001) {
+      const x1 = cx + R * Math.cos(angle);
+      const y1 = cy + R * Math.sin(angle);
+      const x2 = cx + R * Math.cos(a2);
+      const y2 = cy + R * Math.sin(a2);
+      const x3 = cx + r * Math.cos(a2);
+      const y3 = cy + r * Math.sin(a2);
+      const x4 = cx + r * Math.cos(angle);
+      const y4 = cy + r * Math.sin(angle);
+      const large = sweep > Math.PI ? 1 : 0;
+      shapes.push({
+        type: 'path',
+        d: `M ${x1} ${y1} A ${R} ${R} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${r} ${r} 0 ${large} 0 ${x4} ${y4} Z`,
+        warna: s.warna,
+      });
+    }
+    angle = a2;
+  }
+  return shapes;
+});
+
+function navigateToTicker(tkr) {
+  if (!tkr) return;
+  const targetKey = `E:${String(tkr).toUpperCase().trim()}`;
+  setSelected(targetKey);
+  switchSubTab('net');
+}
 
 // Donut segments for Pemegang Saham tab
 const donutData = computed(() => {
@@ -393,7 +487,7 @@ const arusSvg = computed(() => {
 
 <template>
   <div>
-    <!-- Sub-tabbar: Peta Jaringan | Pemegang Saham | Institusi | Insider -->
+    <!-- Sub-tabbar: Peta Jaringan | Pemegang Saham | Institusi | Insider | Holding By Entity -->
     <div class="shTabs">
       <button type="button" class="shTab" :class="{ on: activeSubTab === 'net' }" @click="switchSubTab('net')">
         Peta Jaringan
@@ -406,6 +500,12 @@ const arusSvg = computed(() => {
       </button>
       <button type="button" class="shTab" :class="{ on: activeSubTab === 'ins' }" @click="switchSubTab('ins')">
         Insider
+      </button>
+      <button type="button" class="shTab" :class="{ on: activeSubTab === 'holding' }" @click="switchSubTab('holding')">
+        Holding By Entity
+        <span v-if="holdingByEntityRows.length" class="shBadge" style="margin-left: 6px; padding: 1px 6px; font-size: 10px; background: rgba(53, 214, 143, 0.2); color: var(--green);">
+          {{ holdingByEntityRows.length }}
+        </span>
       </button>
     </div>
 
@@ -776,6 +876,144 @@ const arusSvg = computed(() => {
         </div>
         <div class="ovNote">
           Basis: seluruh pemegang saham dengan porsi ≥1% dari KSEI ditambah manajemen terverifikasi (direksi/komisaris dari Laporan IDX, termasuk kepemilikan &lt;1%). Klik nama pemegang untuk melihat riwayat kepemilikan; titik hilang bukan nol. Buy/Sell pada tabel hanya proksi perubahan saldo, bukan transaksi terbukti.
+        </div>
+      </template>
+    </div>
+
+    <!-- Sub-tab 5: Holding By Entity (Kepemilikan emiten/entitas ini di emiten lain) -->
+    <div v-if="activeSubTab === 'holding'" class="shPanel">
+      <div v-if="!holdingByEntityRows.length" class="kosongGrafik">
+        Emiten / entitas <b>{{ activeTicker }}</b> tidak memiliki kepemilikan portofolio &ge;1% di emiten lain yang terdisclose di KSEI.
+      </div>
+      <template v-else>
+        <!-- Ringkasan Kartu -->
+        <div class="ovStrip">
+          <div class="ovKotak">
+            <div class="k">Total Portofolio Holding</div>
+            <div class="v num" style="color: var(--green);">{{ holdingByEntityRows.length }} emiten</div>
+            <div class="n">perusahaan publik yang dimiliki</div>
+          </div>
+          <div class="ovKotak">
+            <div class="k">Saham Mayoritas / Pengendali (&ge;20%)</div>
+            <div class="v num" :style="{ color: OI_COLORS.amber }">
+              {{ holdingByEntityRows.filter(r => r.pct >= 20).length }} emiten
+            </div>
+            <div class="n">kepemilikan signifikan</div>
+          </div>
+          <div class="ovKotak">
+            <div class="k">Entitas Pemilik / Pelapor</div>
+            <div class="v" style="font-size: 13px; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              {{ holdingByEntityRows[0]?.investor || activeTicker }}
+            </div>
+            <div class="n">tercatat di kustodian KSEI</div>
+          </div>
+          <div class="ovKotak">
+            <div class="k">Rata-rata Porsi Kepemilikan</div>
+            <div class="v num" :style="{ color: OI_COLORS.blue }">
+              {{ fmtPct(holdingByEntityRows.reduce((acc, r) => acc + (r.pct || 0), 0) / (holdingByEntityRows.length || 1)) }}
+            </div>
+            <div class="n">dari seluruh holding tercatat</div>
+          </div>
+        </div>
+
+        <!-- Donut & Legend -->
+        <div class="shDonutRow" style="margin-top: 14px;">
+          <div class="shDonut">
+            <svg viewBox="0 0 196 196" width="196" height="196" role="img">
+              <template v-for="(s, idx) in holdingDonutPaths" :key="idx">
+                <circle
+                  v-if="s.type === 'circle'"
+                  :cx="s.cx"
+                  :cy="s.cy"
+                  :r="s.r"
+                  fill="none"
+                  :stroke="s.warna"
+                  :stroke-width="s.strokeWidth"
+                />
+                <path
+                  v-else
+                  :d="s.d"
+                  :fill="s.warna"
+                  stroke="#070E0B"
+                  stroke-width="1.4"
+                />
+              </template>
+              <text x="98" y="96" :fill="OI_COLORS.text" font-size="17" font-weight="700" text-anchor="middle">
+                {{ holdingByEntityRows.length }}
+              </text>
+              <text x="98" y="111" :fill="OI_COLORS.muted" font-size="8.5" text-anchor="middle" letter-spacing=".08em">
+                EMITEN DIMILIKI
+              </text>
+            </svg>
+          </div>
+          <div class="shLegend">
+            <div v-for="(seg, idx) in holdingDonutData.segments" :key="idx" class="shLegRow">
+              <span class="dot" :style="{ background: seg.warna }"></span>
+              <span class="nm">{{ truncateText(seg.label, 36) }}</span>
+              <span class="vl num">{{ fmtPct(seg.nilai) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Daftar Kepemilikan -->
+        <div class="tableWrap" style="margin-top: 14px;">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Emiten yang Dimiliki</th>
+                <th>Sektor / Industri</th>
+                <th>Klasifikasi / Asal</th>
+                <th style="text-align: right;">Jumlah Saham</th>
+                <th style="text-align: right;">Porsi Saham (%)</th>
+                <th style="text-align: center;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(row, idx) in holdingByEntityRows"
+                :key="idx"
+              >
+                <td>
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <img
+                      v-if="row.logoUrl"
+                      :src="row.logoUrl"
+                      :alt="row.ticker"
+                      style="width: 22px; height: 22px; border-radius: 50%; object-fit: contain; background: #fff;"
+                    />
+                    <div>
+                      <b style="color: var(--green); font-size: 13px;">{{ row.ticker }}</b>
+                      <span v-if="row.isSelf" class="shBadge" style="margin-left: 6px; background: rgba(78, 168, 201, 0.2); color: #4EA8C9;">
+                        Treasury / Saham Sendiri
+                      </span>
+                      <br />
+                      <span class="shSub">{{ truncateText(row.issuerName, 36) }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ row.sector || '—' }}</td>
+                <td>{{ row.classification }} ({{ row.localForeign }})</td>
+                <td class="num" style="text-align: right;">{{ fmtNum(row.shares) }}</td>
+                <td class="num" style="text-align: right; font-weight: 700;" :style="{ color: row.pct >= 20 ? OI_COLORS.amber : OI_COLORS.green }">
+                  {{ fmtPct(row.pct) }}
+                </td>
+                <td style="text-align: center;">
+                  <button
+                    type="button"
+                    class="ovPil"
+                    style="padding: 3px 8px; font-size: 11px; cursor: pointer;"
+                    title="Buka graf jaringan emiten ini"
+                    @click="navigateToTicker(row.ticker)"
+                  >
+                    Buka {{ row.ticker }} ↗
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="ovNote">
+          Basis data: Daftar kepemilikan saham &ge;1% yang dicatat KSEI di mana emiten atau entitas holding ini terdaftar sebagai pemegang saham langsung. Klik "Buka" untuk langsung menganalisis emiten target.
         </div>
       </template>
     </div>

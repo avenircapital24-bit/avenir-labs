@@ -382,4 +382,157 @@ export function riwayatPemegang(tkr, investor, satuSeries = [], idxChanges = [])
   return points.sort((a, b) => String(a.date).localeCompare(String(b.date)));
 }
 
+/**
+ * Pemetaan alias emiten dan korporasi untuk identifikasi kepemilikan (Holding by Entity)
+ */
+export const ENTITY_HOLDING_ALIASES = {
+  'MNC ASIA HOLDING': 'BHIT',
+  'PT MNC ASIA HOLDING TBK': 'BHIT',
+  'MNC ASIA': 'BHIT',
+  'MNC INVESTAMA': 'BHIT',
+  'PT MNC INVESTAMA TBK': 'BHIT',
+  'GLOBAL MEDIACOM': 'BMTR',
+  'PT GLOBAL MEDIACOM TBK': 'BMTR',
+  'MNC VISION NETWORKS': 'IPTV',
+  'PT MNC VISION NETWORKS TBK': 'IPTV',
+  'MNC DIGITAL ENTERTAINMENT': 'MSIN',
+  'PT MNC DIGITAL ENTERTAINMENT TBK': 'MSIN',
+  'MEDIA NUSANTARA CITRA': 'MNCN',
+  'PT MEDIA NUSANTARA CITRA TBK': 'MNCN',
+  'MNC LAND': 'KPIG',
+  'PT MNC LAND TBK': 'KPIG',
+  'MNC KAPITAL INDONESIA': 'BCAP',
+  'PT MNC KAPITAL INDONESIA TBK': 'BCAP',
+  'MNC BANK': 'BABP',
+  'PT BANK MNC INTERNASIONAL TBK': 'BABP',
+  'ASTRA INTERNATIONAL': 'ASII',
+  'PT ASTRA INTERNATIONAL': 'ASII',
+  'PT ASTRA INTERNATIONAL TBK': 'ASII',
+  'BARITO PACIFIC': 'BRPT',
+  'PT BARITO PACIFIC': 'BRPT',
+  'BARITO PACIFIC TBK': 'BRPT',
+  'PT BARITO PACIFIC TBK': 'BRPT',
+  'BARITO RENEWABLES': 'BREN',
+  'BARITO RENEWABLES ENERGY': 'BREN',
+  'PT BARITO RENEWABLES ENERGY TBK': 'BREN',
+  'CHANDRA ASRI': 'TPIA',
+  'CHANDRA ASRI PACIFIC': 'TPIA',
+  'PT CHANDRA ASRI PACIFIC TBK': 'TPIA',
+  'PETRINDO JAYA KREASI': 'CUAN',
+  'PT PETRINDO JAYA KREASI TBK': 'CUAN',
+  'PETROSEA': 'PTRO',
+  'PT PETROSEA TBK': 'PTRO',
+  'SARATOGA INVESTAMA SEDAYA': 'SRTG',
+  'PT SARATOGA INVESTAMA SEDAYA': 'SRTG',
+  'PT SARATOGA INVESTAMA SEDAYA TBK': 'SRTG',
+  'SARATOGA INVESTAMA': 'SRTG',
+  'MEDCO ENERGI INTERNASIONAL': 'MEDC',
+  'PT MEDCO ENERGI INTERNASIONAL TBK': 'MEDC',
+  'AMMAN MINERAL INTERNASIONAL': 'AMMN',
+  'PT AMMAN MINERAL INTERNASIONAL TBK': 'AMMN',
+  'INDOFOOD SUKSES MAKMUR': 'INDF',
+  'PT INDOFOOD SUKSES MAKMUR TBK': 'INDF',
+  'INDOFOOD CBP': 'ICBP',
+  'INDOFOOD CBP SUKSES MAKMUR': 'ICBP',
+  'PT INDOFOOD CBP SUKSES MAKMUR TBK': 'ICBP',
+  'UNILEVER INDONESIA': 'UNVR',
+  'PT UNILEVER INDONESIA TBK': 'UNVR',
+  'ADARO ENERGY': 'ADRO',
+  'ADARO ENERGY INDONESIA': 'ADRO',
+  'PT ADARO ENERGY INDONESIA TBK': 'ADRO',
+  'SEMEN INDONESIA': 'SMGR',
+  'PT SEMEN INDONESIA (PERSERO) TBK': 'SMGR',
+  'JASA MARGA': 'JSMR',
+  'PT JASA MARGA (PERSERO) TBK': 'JSMR',
+  'TELKOM INDONESIA': 'TLKM',
+  'PT TELKOM INDONESIA (PERSERO) TBK': 'TLKM',
+  'TELEKOMUNIKASI INDONESIA': 'TLKM',
+  'BANK CENTRAL ASIA': 'BBCA',
+  'PT BANK CENTRAL ASIA TBK': 'BBCA',
+  'BANK RAKYAT INDONESIA': 'BBRI',
+  'PT BANK RAKYAT INDONESIA (PERSERO) TBK': 'BBRI',
+  'BANK MANDIRI': 'BMRI',
+  'PT BANK MANDIRI (PERSERO) TBK': 'BMRI',
+  'BANK NEGARA INDONESIA': 'BBNI',
+  'PT BANK NEGARA INDONESIA (PERSERO) TBK': 'BBNI',
+  'KALBE FARMA': 'KLBF',
+  'PT KALBE FARMA TBK': 'KLBF',
+};
+
+/**
+ * Mengambil daftar kepemilikan yang dimiliki oleh suatu entitas / emiten di saham lain
+ * (Holding by Entity: Misal BHIT memegang saham di BMTR, KPIG, BCAP, MNCN, dll.)
+ */
+export function getHoldingsByEntity(tickerOrKey, edges = [], entities = {}, masterStocks = {}) {
+  if (!tickerOrKey) return [];
+  const rawKey = String(tickerOrKey).trim();
+  const ticker = rawKey.replace(/^E:/, '').toUpperCase();
+  const rawNorm = normalizeInvestorName(rawKey);
+
+  // Ambil profil entitas jika ada
+  const entity = (entities && (entities[`E:${ticker}`] || entities[rawKey])) || {};
+  const ms = (masterStocks && (masterStocks[ticker] || {})) || {};
+  const compName = entity.name || entity.label || ms.name || '';
+  const compNorm = normalizeInvestorName(compName);
+
+  const matched = [];
+  const seenTickers = new Set();
+
+  (edges || []).forEach((e) => {
+    if (!e) return;
+    const fromKey = String(e.from || '').trim();
+    const invName = String(e.investor || '').trim();
+    const invNorm = normalizeInvestorName(invName);
+    const targetTicker = String(e.ticker || e.issuer || e.to || '').replace(/^E:/, '').toUpperCase();
+    if (!targetTicker) return;
+
+    let isMatch = false;
+
+    // 1. Direct key match: from === 'E:BHIT'
+    if (fromKey === `E:${ticker}` || fromKey === rawKey) {
+      isMatch = true;
+    }
+    // 2. Alias match: misal 'PT MNC ASIA HOLDING TBK' di-alias ke 'BHIT'
+    else if (ENTITY_HOLDING_ALIASES[invNorm] === ticker || ENTITY_HOLDING_ALIASES[invName.toUpperCase()] === ticker) {
+      isMatch = true;
+    }
+    // 3. Nama perusahaan emiten cocok dengan nama investor
+    else if (compNorm && (invNorm === compNorm || invNorm.includes(compNorm) || compNorm.includes(invNorm))) {
+      isMatch = true;
+    }
+    // 4. Jika rawKey bukan E: (misal I:LO KHENG HONG), cocokkan nama investor langsung
+    else if (rawKey.startsWith('I:') && (fromKey === rawKey || invNorm === rawNorm)) {
+      isMatch = true;
+    }
+
+    if (isMatch) {
+      // Pastikan tidak duplikat untuk ticker yang sama (jika ada, gabungkan atau pilih terbesar)
+      const existing = matched.find((m) => m.ticker === targetTicker);
+      if (existing) {
+        existing.shares = (existing.shares || 0) + (Number(e.shares) || 0);
+        existing.pct = (existing.pct || 0) + (Number(e.pct) || 0);
+      } else {
+        const targetEntity = (entities && entities[`E:${targetTicker}`]) || {};
+        const targetMs = (masterStocks && masterStocks[targetTicker]) || {};
+        matched.push({
+          ticker: targetTicker,
+          issuerName: targetMs.name || targetEntity.name || targetEntity.label || targetTicker,
+          shares: Number(e.shares) || 0,
+          pct: Number(e.pct) || 0,
+          classification: e.classification || '—',
+          localForeign: e.local_foreign === 'F' ? 'Asing' : e.local_foreign === 'L' ? 'Lokal' : '—',
+          investor: invName,
+          logoUrl: targetMs.logo_url || targetEntity.logo_url || '',
+          sector: targetMs.sector || targetEntity.sector || '',
+          isSelf: targetTicker === ticker,
+        });
+      }
+    }
+  });
+
+  // Urutkan dari porsi terbesar
+  return matched.sort((a, b) => (b.pct || 0) - (a.pct || 0));
+}
+
+
 
