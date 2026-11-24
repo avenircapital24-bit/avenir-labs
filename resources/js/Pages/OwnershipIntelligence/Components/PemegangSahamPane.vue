@@ -3,6 +3,8 @@ import { ref, computed, nextTick } from 'vue';
 import {
   rawOwnershipData,
   historyOwnershipData,
+  lbreData,
+  eodData,
   selectedKey,
   setSelected,
 } from '@/Composables/useOwnershipLogic';
@@ -17,11 +19,15 @@ import {
   normalizeInvestorName,
   koleksiInsider,
   getHoldingsByEntity,
+  getEodClose,
+  fmtRupiahShort,
+  fmtDeltaRupiahShort,
 } from '@/Composables/useOwnershipV2Helpers';
 import NetworkPane from './NetworkPane.vue';
 import HolderHistoryModal from './HolderHistoryModal.vue';
+import RadarKepemilikanSubTab from './RadarKepemilikanSubTab.vue';
 
-const activeSubTab = ref('net'); // 'net' | 'sh' | 'inst' | 'ins' | 'holding'
+const activeSubTab = ref('net'); // 'net' | 'sh' | 'inst' | 'ins' | 'holding' | 'lbre'
 const insScope = ref('all'); // 'all' | 'ctrl' | 'mgmt'
 const insFilter = ref('all'); // 'all' | 'Buy' | 'Sell'
 const histModalOpen = ref(false);
@@ -68,6 +74,16 @@ const issuerAudit = computed(() => {
 
 const latestDate = computed(() => rawOwnershipData.value?.stats?.latestDate || '—');
 const prevDate = computed(() => rawOwnershipData.value?.stats?.prevDate || '—');
+
+const activeTickerEod = computed(() => {
+  return getEodClose(activeTicker.value, null, eodData.value);
+});
+
+function getActiveEstVal(shares) {
+  const p = activeTickerEod.value?.price;
+  if (!p || shares == null) return null;
+  return Number(shares) * p;
+}
 
 // Edges for this ticker sorted descending by pct
 const issuerEdges = computed(() => {
@@ -507,6 +523,9 @@ const arusSvg = computed(() => {
           {{ holdingByEntityRows.length }}
         </span>
       </button>
+      <button type="button" class="shTab" :class="{ on: activeSubTab === 'lbre' }" @click="switchSubTab('lbre')">
+        Radar Kepemilikan
+      </button>
     </div>
 
     <!-- Sub-tab 1: Peta Jaringan -->
@@ -566,6 +585,7 @@ const arusSvg = computed(() => {
                 <th>Klasifikasi</th>
                 <th>Asal</th>
                 <th style="text-align: right;">Saham</th>
+                <th style="text-align: right;">Nilai (est.)</th>
                 <th style="text-align: right;">Porsi</th>
                 <th style="text-align: right;">Δ sejak {{ prevDate }}</th>
               </tr>
@@ -587,6 +607,9 @@ const arusSvg = computed(() => {
                 <td>{{ e.classification || '—' }}</td>
                 <td>{{ e.local_foreign === 'F' ? 'Asing' : e.local_foreign === 'L' ? 'Lokal' : '—' }}</td>
                 <td class="num" style="text-align: right;">{{ fmtNum(e.shares) }}</td>
+                <td class="num" style="text-align: right; color: var(--text);">
+                  {{ fmtRupiahShort(getActiveEstVal(e.shares)) }}
+                </td>
                 <td class="num" style="text-align: right; font-weight: 700;">{{ fmtPct(e.pct) }}</td>
                 <td
                   class="num"
@@ -1016,6 +1039,14 @@ const arusSvg = computed(() => {
           Basis data: Daftar kepemilikan saham &ge;1% yang dicatat KSEI di mana emiten atau entitas holding ini terdaftar sebagai pemegang saham langsung. Klik "Buka" untuk langsung menganalisis emiten target.
         </div>
       </template>
+    </div>
+
+    <!-- Sub-tab 6: Radar Kepemilikan (Laporan Bulanan Registrasi Pemegang Efek / LBRE) -->
+    <div v-if="activeSubTab === 'lbre'" class="shPanel">
+      <RadarKepemilikanSubTab
+        :ticker="activeTicker"
+        @open-holder-history="(payload) => openHolderHistory(payload.name, payload.role)"
+      />
     </div>
 
     <HolderHistoryModal

@@ -534,5 +534,200 @@ export function getHoldingsByEntity(tickerOrKey, edges = [], entities = {}, mast
   return matched.sort((a, b) => (b.pct || 0) - (a.pct || 0));
 }
 
+/**
+ * =====================================================================
+ * HELPER LOGIKA HARGA EOD & RADAR KEPEMILIKAN (LBRE)
+ * =====================================================================
+ */
+
+/**
+ * Ambil harga penutupan EOD pada atau sebelum tanggal tgl
+ */
+export function getEodClose(ticker, tgl = null, eodSource = null) {
+  const eod = eodSource || (typeof window !== 'undefined' ? window.AVENIR_EOD : null);
+  if (!eod || !eod.days || !eod.c) return null;
+  const t = String(ticker || '').toUpperCase().trim();
+  const series = eod.c[t];
+  if (!series || !series.length) return null;
+
+  let idx = -1;
+  if (!tgl) {
+    idx = eod.days.length - 1;
+  } else {
+    for (let i = eod.days.length - 1; i >= 0; i--) {
+      if (eod.days[i] <= tgl) {
+        idx = i;
+        break;
+      }
+    }
+  }
+  if (idx < 0) idx = eod.days.length - 1;
+
+  // Mundur jika harga 0 (tidak diperdagangkan)
+  for (let i = idx; i >= 0; i--) {
+    const val = Number(series[i]);
+    if (val > 0) {
+      return { price: val, date: eod.days[i] };
+    }
+  }
+  return null;
+}
+
+export function fmtDeltaRupiahShort(val) {
+  if (val == null || isNaN(val)) return '—';
+  const n = Number(val);
+  const sign = n > 0 ? '+' : n < 0 ? '-' : '';
+  const abs = Math.abs(n);
+  if (abs >= 1e12) return `${sign}Rp ${(abs / 1e12).toFixed(2).replace('.', ',')} T`;
+  if (abs >= 1e9) return `${sign}Rp ${(abs / 1e9).toFixed(1).replace('.', ',')} M`;
+  if (abs >= 1e6) return `${sign}Rp ${(abs / 1e6).toFixed(1).replace('.', ',')} jt`;
+  return `${sign}Rp ${Math.round(abs).toLocaleString('id-ID')}`;
+}
+
+export function getLbrePeriods(lbreData) {
+  if (!lbreData || typeof lbreData !== 'object') return [];
+  return Object.keys(lbreData).sort();
+}
+
+export function getLbreRecord(ticker, period = null, lbreData = null) {
+  const data = lbreData || (typeof window !== 'undefined' ? window.LBRE : null);
+  if (!data) return null;
+  const t = String(ticker || '').toUpperCase().trim();
+  const periods = getLbrePeriods(data);
+  if (!periods.length) return null;
+
+  if (period && data[period] && data[period][t]) {
+    return data[period][t];
+  }
+  // Ambil periode terbaru yang memiliki laporan untuk ticker ini
+  for (let i = periods.length - 1; i >= 0; i--) {
+    const p = periods[i];
+    if (data[p] && data[p][t]) {
+      return data[p][t];
+    }
+  }
+  return null;
+}
+
+export function getLbreFreeFloat(r, key = '% Saham Free Float') {
+  if (!r || !Array.isArray(r.freefloat)) return null;
+  const x = r.freefloat.find((f) => f && f.ket && f.ket.startsWith(key));
+  return x || null;
+}
+
+export function getLbreLt5(r, key) {
+  if (!r || !Array.isArray(r.lt5)) return null;
+  const x = r.lt5.find((f) => f && f.ket === key);
+  return x || null;
+}
+
+export function ringkasLbre(r) {
+  if (!r) return null;
+  const sid = r.sid || {};
+  const f = getLbreFreeFloat(r, '% Saham Free Float') || {};
+  const tr5 = getLbreLt5(r, 'Saham Treasuri') || {};
+  const m = (r.mgmt || []).filter((x) => x.prev != null && x.now != null && x.prev !== x.now);
+  const big = (r.big || []).filter((x) => x.prev !== x.now);
+  const mNet = m.reduce((a, x) => a + (Number(x.now || 0) - Number(x.prev || 0)), 0);
+
+  const afRaw = (r.freefloat || []).find((x) => x && x.ket && x.ket.includes('Afiliasi dari Pengendali'));
+  const afChg = afRaw && afRaw.now != null && afRaw.prev != null ? (afRaw.now - afRaw.prev) : 0;
+  const sharesRow = (r.freefloat || []).find((x) => x && x.ket && x.ket.includes('tercatat di Bursa'));
+  const sharesNow = sharesRow ? sharesRow.now : null;
+
+  return {
+    ticker: r.ticker,
+    nama: r.nama,
+    period: r.period,
+    koreksi: !!r.koreksi,
+    bae: r.bae || '',
+    nomor: r.nomor || '',
+    sent: r.sent || '',
+    sidNow: sid.now != null ? Number(sid.now) : null,
+    sidPrev: sid.prev != null ? Number(sid.prev) : null,
+    sidChg: sid.now != null && sid.prev != null ? (sid.now - sid.prev) : (sid.chg != null ? sid.chg : null),
+    sidPct: sid.prev ? (100 * (sid.now - sid.prev) / sid.prev) : null,
+    ffNow: f.now != null ? Number(f.now) : null,
+    ffPrev: f.prev != null ? Number(f.prev) : null,
+    ffChg: f.now != null && f.prev != null ? (f.now - f.prev) : null,
+    trNow: tr5.now != null ? Number(tr5.now) : null,
+    trChg: tr5.now != null && tr5.prev != null ? (tr5.now - tr5.prev) : null,
+    mgmt: m,
+    mNet,
+    big,
+    afChg,
+    sharesNow,
+    ubo: (r.ubo || []).map((u) => u.nama).filter((v, i, a) => v && a.indexOf(v) === i),
+  };
+}
+
+export function hitungTemuanLbre(summaries = []) {
+  const out = [];
+  summaries.forEach((s) => {
+    if (!s) return;
+    // 1. Free float berubah >= 0.5 poin
+    if (s.ffChg != null && Math.abs(s.ffChg) >= 0.5) {
+      out.push({
+        w: Math.abs(s.ffChg) * 3,
+        ticker: s.ticker,
+        color: s.ffChg < 0 ? OI_COLORS.red : OI_COLORS.green,
+        text: `Free float ${s.ffChg < 0 ? 'turun' : 'naik'} ${Math.abs(s.ffChg).toFixed(2)} poin ke ${s.ffNow?.toFixed(2)}%`,
+      });
+    }
+    // 2. Jumlah pemegang (SID) berubah >= 3%
+    if (s.sidPct != null && Math.abs(s.sidPct) >= 3) {
+      out.push({
+        w: Math.abs(s.sidPct),
+        ticker: s.ticker,
+        color: s.sidChg > 0 ? OI_COLORS.green : OI_COLORS.red,
+        text: `Jumlah pemegang ${s.sidChg > 0 ? 'naik' : 'turun'} ${Math.abs(s.sidChg).toLocaleString('id-ID')} (${s.sidPct > 0 ? '+' : ''}${s.sidPct.toFixed(1)}%) ke ${s.sidNow?.toLocaleString('id-ID')}`,
+      });
+    }
+    // 3. Pemegang >= 5% berubah
+    (s.big || []).forEach((b) => {
+      const d = (Number(b.nowPct) || 0) - (Number(b.prevPct) || 0);
+      const chgShares = (Number(b.now) || 0) - (Number(b.prev) || 0);
+      out.push({
+        w: 6 + Math.abs(d) * 5,
+        ticker: s.ticker,
+        color: chgShares >= 0 ? OI_COLORS.green : OI_COLORS.red,
+        text: `${b.nama} ${chgShares >= 0 ? 'menambah' : 'mengurangi'} ${Math.abs(chgShares).toLocaleString('id-ID')} saham (${b.prevPct}% → ${b.nowPct}%)`,
+      });
+    });
+    // 4. Direksi / Komisaris berubah
+    (s.mgmt || []).forEach((m) => {
+      const chg = (Number(m.now) || 0) - (Number(m.prev) || 0);
+      out.push({
+        w: 5,
+        ticker: s.ticker,
+        color: chg >= 0 ? OI_COLORS.green : OI_COLORS.red,
+        text: `${m.jabatan} ${m.nama} ${chg >= 0 ? 'menambah' : 'mengurangi'} ${Math.abs(chg).toLocaleString('id-ID')} saham (${Number(m.prev).toLocaleString('id-ID')} → ${Number(m.now).toLocaleString('id-ID')})`,
+      });
+    });
+    // 5. Afiliasi pengendali (<5%) berubah
+    if (s.afChg && s.sharesNow && Math.abs(s.afChg) / s.sharesNow >= 0.001) {
+      out.push({
+        w: 5 + 300 * Math.abs(s.afChg) / s.sharesNow,
+        ticker: s.ticker,
+        color: s.afChg > 0 ? OI_COLORS.red : OI_COLORS.green,
+        text: `Afiliasi pengendali (porsi <5%) ${s.afChg > 0 ? 'menambah' : 'mengurangi'} ${Math.abs(s.afChg).toLocaleString('id-ID')} saham (${(100 * Math.abs(s.afChg) / s.sharesNow).toFixed(2)}% dari saham tercatat)`,
+      });
+    }
+    // 6. Saham treasuri berubah
+    if (s.trChg) {
+      out.push({
+        w: 4,
+        ticker: s.ticker,
+        color: s.trChg > 0 ? OI_COLORS.amber : OI_COLORS.muted,
+        text: `Saham treasuri ${s.trChg > 0 ? 'bertambah' : 'berkurang'} ${Math.abs(s.trChg).toLocaleString('id-ID')} (buyback / penjualan kembali)`,
+      });
+    }
+  });
+
+  return out.sort((a, b) => b.w - a.w);
+}
+
+
+
 
 

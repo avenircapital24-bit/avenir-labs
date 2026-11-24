@@ -13,6 +13,8 @@ const investorSummaries = shallowRef({});
 const stats = shallowRef({});
 export const rawOwnershipData = shallowRef(null);
 export const historyOwnershipData = shallowRef(null);
+export const lbreData = shallowRef(null);
+export const eodData = shallowRef(null);
 
 const entityArr = shallowRef([]);
 const outEdges = shallowRef({});
@@ -208,6 +210,32 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
         }
 
         setOwnershipData(DATA);
+
+        // Fetch LBRE data asynchronously
+        fetch('/desk-brief/ownership-intelligence/lbre-data')
+            .then(res => res.ok ? res.json() : null)
+            .then(lb => {
+                if (lb && typeof lb === 'object' && Object.keys(lb).length > 0) {
+                    lbreData.value = lb;
+                    if (typeof window !== 'undefined') {
+                        window.LBRE = lb;
+                    }
+                }
+            })
+            .catch(err => console.warn('Failed to load LBRE data:', err));
+
+        // Fetch EOD daily price data asynchronously
+        fetch('/desk-brief/ownership-intelligence/eod-data')
+            .then(res => res.ok ? res.json() : null)
+            .then(eod => {
+                if (eod && eod.days && eod.c) {
+                    eodData.value = eod;
+                    if (typeof window !== 'undefined') {
+                        window.AVENIR_EOD = eod;
+                    }
+                }
+            })
+            .catch(err => console.warn('Failed to load EOD data:', err));
 
         // Fetch history data asynchronously if available
         const effectiveHistoryUrl = historyUrl || (url && url.includes('ownership_data_') ? url.replace('ownership_data_', 'ownership_history_') : '/desk-brief/ownership-intelligence/history');
