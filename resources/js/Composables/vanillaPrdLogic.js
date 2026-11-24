@@ -63,7 +63,23 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
       'ADARO ENERGY': 'ADRO',
       'ADARO ENERGY INDONESIA': 'ADRO',
       'SEMEN INDONESIA': 'SMGR',
-      'JASA MARGA': 'JSMR'
+      'JASA MARGA': 'JSMR',
+      'MNC ASIA HOLDING': 'BHIT',
+      'PT MNC ASIA HOLDING TBK': 'BHIT',
+      'MNC ASIA': 'BHIT',
+      'MNC INVESTAMA': 'BHIT',
+      'PT MNC INVESTAMA TBK': 'BHIT',
+      'GLOBAL MEDIACOM': 'BMTR',
+      'PT GLOBAL MEDIACOM TBK': 'BMTR',
+      'MNC VISION NETWORKS': 'IPTV',
+      'MNC DIGITAL ENTERTAINMENT': 'MSIN',
+      'MEDIA NUSANTARA CITRA': 'MNCN',
+      'PT MEDIA NUSANTARA CITRA TBK': 'MNCN',
+      'MNC LAND': 'KPIG',
+      'PT MNC LAND TBK': 'KPIG',
+      'MNC KAPITAL INDONESIA': 'BCAP',
+      'PT MNC KAPITAL INDONESIA TBK': 'BCAP',
+      'MNC BANK': 'BABP'
     };
 
     function getCanonicalKey(key) {
@@ -604,21 +620,6 @@ function initSearch(){
   const doSearch = () => {
     if(!gsInput) return;
     let raw = gsInput.value.trim();
-    if(activeTab.value === 'insiderPane') {
-      let parts = raw.split(' - ');
-      let searchVal = raw ? (parts.length > 1 ? parts[0].trim() : raw) : '';
-      insiderSearch = searchVal;
-      if(searchVal && insiderDate === 'latest') {
-        const movs = allInsiderMovements();
-        const availDates = [...new Set(movs.map(m => m.dateNow).filter(Boolean))].sort((a,b) => parseKseiDate(b) - parseKseiDate(a));
-        const latestDate = availDates[0];
-        const qUpper = searchVal.toUpperCase();
-        const hasInLatest = latestDate && movs.some(m => m.dateNow === latestDate && (m.ticker.toUpperCase().includes(qUpper) || (m.investor || '').toUpperCase().includes(qUpper)));
-        if(!hasInLatest) insiderDate = 'all';
-      }
-      renderInsider();
-      return;
-    }
     if(!raw) return;
     let parts = raw.split(' - ');
     let q = (parts[0] || raw).trim().toUpperCase();
@@ -626,10 +627,7 @@ function initSearch(){
            || entityArr.find(e=>(e.label||'').toUpperCase()===q)
            || entityArr.find(e=>(e.label||'').toUpperCase().includes(q)) 
            || entityArr.find(e=>(e.norm||'').includes(q.replace(/[^A-Z0-9]+/g,' ')));
-    if(hit) {
-      setSelected(hit.key);
-      if(activeTab.value !== 'networkPane') switchTab('networkPane');
-    }
+    if(hit) setSelected(hit.key);
   };
   if(goBtn) goBtn.onclick = doSearch;
   if(gsInput) {
@@ -695,7 +693,7 @@ function initControls(){
   const dSel = document.getElementById('depthSel'); if(dSel) dSel.onchange=e=>{depth=+e.target.value;renderAll()};
   const mSel = document.getElementById('minPctSel'); if(mSel) mSel.onchange=e=>{minPct=+e.target.value;renderAll()};
   const dirSel = document.getElementById('dirSel'); if(dirSel) dirSel.onchange=e=>{directionMode=e.target.value;renderAll()};
-  const rBtn = document.getElementById('resetBtn'); if(rBtn) rBtn.onclick=()=>setSelected(stats.defaultKey);
+  const rBtn = document.getElementById('resetBtn'); if(rBtn) rBtn.onclick=()=>setSelected(entities['E:BREN'] ? 'E:BREN' : stats.defaultKey);
   const fBtn = document.getElementById('fitBtn'); if(fBtn) fBtn.onclick=()=>renderNetwork(true);
   const eCsv = document.getElementById('exportCsv'); if(eCsv) eCsv.onclick=exportChanges;
   document.querySelectorAll('.tabbar button').forEach(btn=>btn.onclick=()=>switchTab(btn.dataset.tab));
@@ -704,8 +702,8 @@ function initControls(){
   switchMode('detail');
   const chips=['E:BREN','E:BRPT','E:BBCA','E:TPIA','E:ADRO','E:BBRI','E:TLKM','E:ASII'];
   const qChips = document.getElementById('quickChips');
-  if(qChips) {
-    qChips.innerHTML=chips.filter(k=>entities[k]).map(k=>`<span class="chip" data-key="${k}">${entities[k].ticker||shortLabel(entities[k].label,18)}</span>`).join('');
+  if(qChips && !qChips.children.length) {
+    qChips.innerHTML=chips.filter(k=>entities[k]).map(k=>`<span class="chip${k===window._vanillaSelectedKey?' on':''}" data-key="${k}">${entities[k].ticker||shortLabel(entities[k].label,18)}</span>`).join('');
     document.querySelectorAll('.chip[data-key]').forEach(c=>c.onclick=()=>setSelected(c.dataset.key));
   }
 }
@@ -831,7 +829,7 @@ function startSim(reheat){
   NET.alpha = reheat ? 1 : Math.max(NET.alpha||0, 0.4);
   const nodes=NET.nodes, links=NET.links, idx=NET.idx, W=NET.W, H=NET.H, cx=W/2, cy=H/2;
   function tick(){
-    NET.alpha*=0.985;
+    NET.alpha*=0.92;
     for(let i=0;i<nodes.length;i++){
       const a=nodes[i];
       for(let j=i+1;j<nodes.length;j++){
@@ -855,7 +853,7 @@ function startSim(reheat){
       n.x+=n.vx*NET.alpha*1.6; n.y+=n.vy*NET.alpha*1.6;
     }
     positionNet();
-    if(NET.alpha>0.02 || NET.dragNode){ NET.raf=requestAnimationFrame(tick); }
+    if(NET.alpha>0.015 || NET.dragNode){ NET.raf=requestAnimationFrame(tick); }
     else { NET.raf=null; }
   }
   NET.raf=requestAnimationFrame(tick);
@@ -946,7 +944,7 @@ function drawNet(svg){
     return `<g class="nlabel ${isC?'center':''}" data-key="${n.key}"><text class="ttl">${lbl}</text></g>`;
   }).join('');
   const defsAll=defs.replace('</defs>', clipDefs.join('')+'</defs>');
-  svg.innerHTML=`${defsAll}<g id="netZoomG" transform="translate(${NET.tx},${NET.ty}) scale(${NET.k})"><g class="netlinks">${linkStr}</g><g class="netelabels">${elabelStr}</g><g class="netnodes">${nodeStr}</g><g class="netlabels">${labelStr}</g></g>`;
+  svg.innerHTML=`${defsAll}<g id="netZoomG" transform="translate(${NET.tx},${NET.ty}) scale(${NET.k})" style="will-change: transform; transform-origin: 0 0;"><g class="netlinks">${linkStr}</g><g class="netelabels">${elabelStr}</g><g class="netnodes">${nodeStr}</g><g class="netlabels">${labelStr}</g></g>`;
   NET.els={
     links:[...svg.querySelectorAll('.netlink')],
     elabels:[...svg.querySelectorAll('.elabel')],
@@ -972,8 +970,8 @@ function positionNet(){
   }
   for(const gEl of els.nodes){ const n=nodes[idx[gEl.dataset.key]]; if(n)gEl.setAttribute('transform',`translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`); }
   for(const lEl of els.labels){ const n=nodes[idx[lEl.dataset.key]]; if(!n)continue;
-    const r=nodeRadius(n.key,center); const t=lEl.querySelector('.ttl');
-    t.setAttribute('x',n.x.toFixed(1)); t.setAttribute('y',(n.y+r+13).toFixed(1)); }
+    const r=nodeRadius(n.key,center); if(!lEl._ttl) lEl._ttl = lEl.querySelector('.ttl');
+    if(lEl._ttl){ lEl._ttl.setAttribute('x',n.x.toFixed(1)); lEl._ttl.setAttribute('y',(n.y+r+13).toFixed(1)); } }
 }
 function screenToGraph(svg,clientX,clientY){
   const rect=svg.getBoundingClientRect();
@@ -1009,11 +1007,17 @@ function wireNet(svg){
       NET.dragNode=n; moved=false; startX=ev.clientX; startY=ev.clientY;
       node.classList.add('grabbing'); tip.style.display='none';
       startSim(false);
+      let _dragRaf = null;
       const onMove=(e2)=>{
         const p=screenToGraph(svg,e2.clientX,e2.clientY);
         n.fx=p.x; n.fy=p.y; n.x=p.x; n.y=p.y; n.vx=0; n.vy=0;
         if(Math.abs(e2.clientX-startX)>3||Math.abs(e2.clientY-startY)>3) moved=true;
-        positionNet();
+        if(!_dragRaf){
+          _dragRaf = requestAnimationFrame(()=>{
+            positionNet();
+            _dragRaf = null;
+          });
+        }
       };
       const onUp=()=>{
         window.removeEventListener('mousemove',onMove);
@@ -1046,7 +1050,7 @@ function wireNet(svg){
     wrap.addEventListener('wheel',ev=>{ ev.preventDefault();
       const rect=svg.getBoundingClientRect(); const mx=ev.clientX-rect.left, my=ev.clientY-rect.top;
       const d=ev.deltaY<0?1.12:0.89; const nk=Math.max(0.25,Math.min(5,NET.k*d));
-      NET.tx=mx-(mx-NET.tx)*(nk/NET.k); NET.ty=my-(my-NET.ty)*(nk/NET.k); NET.k=nk; applyZoom();
+      NET.tx=mx-(mx-NET.tx)*(nk/NET.k); NET.ty=my-(my-NET.ty)*(nk/NET.k); NET.k=nk; scheduleApplyZoom();
     },{passive:false});
     // pan when pressing on empty canvas (not on a node)
     const startPan=(cx,cy)=>{ panning=true; sx=cx; sy=cy; ox=NET.tx; oy=NET.ty; wrap.style.cursor='grabbing'; };
@@ -1055,7 +1059,7 @@ function wireNet(svg){
       startPan(ev.clientX,ev.clientY);
       ev.preventDefault();
     });
-    window.addEventListener('mousemove',ev=>{ if(!panning)return; NET.tx=ox+(ev.clientX-sx); NET.ty=oy+(ev.clientY-sy); applyZoom(); });
+    window.addEventListener('mousemove',ev=>{ if(!panning)return; NET.tx=ox+(ev.clientX-sx); NET.ty=oy+(ev.clientY-sy); scheduleApplyZoom(); });
     window.addEventListener('mouseup',()=>{ if(panning){panning=false; wrap.style.cursor='grab';} });
     // touch pan on empty canvas
     wrap.addEventListener('touchstart',ev=>{
@@ -1064,13 +1068,21 @@ function wireNet(svg){
       startPan(ev.touches[0].clientX, ev.touches[0].clientY);
     },{passive:true});
     wrap.addEventListener('touchmove',ev=>{ if(!panning||ev.touches.length!==1)return;
-      NET.tx=ox+(ev.touches[0].clientX-sx); NET.ty=oy+(ev.touches[0].clientY-sy); applyZoom(); ev.preventDefault();
+      NET.tx=ox+(ev.touches[0].clientX-sx); NET.ty=oy+(ev.touches[0].clientY-sy); scheduleApplyZoom(); ev.preventDefault();
     },{passive:false});
     wrap.addEventListener('touchend',()=>{ panning=false; });
     document.getElementById('netZoomIn').onclick=()=>{NET.k=Math.min(5,NET.k*1.2);applyZoom();};
     document.getElementById('netZoomOut').onclick=()=>{NET.k=Math.max(0.25,NET.k*0.83);applyZoom();};
     document.getElementById('netFit').onclick=()=>{NET.k=1;NET.tx=0;NET.ty=0;applyZoom();};
   }
+}
+let _zoomRaf = null;
+function scheduleApplyZoom(){
+  if(_zoomRaf) return;
+  _zoomRaf = requestAnimationFrame(()=>{
+    applyZoom();
+    _zoomRaf = null;
+  });
 }
 function applyZoom(){ const gz=document.getElementById('netZoomG'); if(gz)gz.setAttribute('transform',`translate(${NET.tx},${NET.ty}) scale(${NET.k})`); }
 
