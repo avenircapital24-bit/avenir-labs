@@ -1,5 +1,6 @@
 import { ref, computed, reactive, shallowRef, watch, nextTick } from 'vue';
 import { initVanillaLogic } from './vanillaPrdLogic';
+import { syncManagementFromLbre } from './useOwnershipV2Helpers';
 
 // Global state so it's shared across components if imported multiple times
 const dataLoaded = ref(false);
@@ -15,6 +16,7 @@ export const rawOwnershipData = shallowRef(null);
 export const historyOwnershipData = shallowRef(null);
 export const lbreData = shallowRef(null);
 export const eodData = shallowRef(null);
+export const viaData = shallowRef(null);
 
 const entityArr = shallowRef([]);
 const outEdges = shallowRef({});
@@ -220,6 +222,7 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
                     if (typeof window !== 'undefined') {
                         window.LBRE = lb;
                     }
+                    syncManagementFromLbre(lb, historyOwnershipData.value);
                 }
             })
             .catch(err => console.warn('Failed to load LBRE data:', err));
@@ -236,6 +239,19 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
                 }
             })
             .catch(err => console.warn('Failed to load EOD data:', err));
+
+        // Fetch Jalur Via (Sheet 17) data asynchronously
+        fetch('/desk-brief/ownership-intelligence/via-data')
+            .then(res => res.ok ? res.json() : null)
+            .then(via => {
+                if (via && typeof via === 'object' && Object.keys(via).length > 0) {
+                    viaData.value = via;
+                    if (typeof window !== 'undefined') {
+                        window.AVENIR_VIA = via;
+                    }
+                }
+            })
+            .catch(err => console.warn('Failed to load Via data:', err));
 
         // Fetch history data asynchronously if available
         const effectiveHistoryUrl = historyUrl || (url && url.includes('ownership_data_') ? url.replace('ownership_data_', 'ownership_history_') : '/desk-brief/ownership-intelligence/history');
@@ -254,6 +270,9 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
                 }
                 if (window.injectOwnershipHistory) {
                     window.injectOwnershipHistory(histData);
+                }
+                if (lbreData.value) {
+                    syncManagementFromLbre(lbreData.value, histData);
                 }
             }).catch(err => {
                 console.warn('Failed to load ownership history data:', err);

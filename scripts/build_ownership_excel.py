@@ -982,6 +982,67 @@ def load_master_conglomerates(file_path, audits=None, edges=None):
         sys.stderr.write(f"Warning: Failed to load conglomerates excel: {e}\n")
         return {}
 
+
+def load_via_sheet(file_path):
+    """Parse Sheet 17 ('17 Jalur Via' or 'Jalur Via') into AVENIR_VIA[grup][ticker]."""
+    import openpyxl
+    if not file_path or not os.path.exists(file_path):
+        return {}
+    try:
+        wb = openpyxl.load_workbook(file_path, data_only=True, read_only=True)
+        ws_name = next((s for s in wb.sheetnames if 'jalur via' in s.lower()), None)
+        if not ws_name:
+            wb.close()
+            return {}
+        ws = wb[ws_name]
+        via_map = {}
+        for i, r in enumerate(ws.iter_rows(values_only=True)):
+            if i < 4 or not r or len(r) < 12 or not r[1] or not r[2]:
+                continue
+            grp = str(r[1]).strip()
+            tkr = str(r[2]).strip().upper()
+            jenis = str(r[4] or '').strip()
+            holder = str(r[5] or '').strip()
+            via_txt = str(r[6] or '').strip()
+            pct = None
+            try:
+                if r[7] is not None and str(r[7]).strip() != '':
+                    pct = float(r[7])
+            except Exception:
+                pct = None
+            hit = str(r[8] or '').strip()
+            tot_pct = 0.0
+            try:
+                if r[9] is not None and str(r[9]).strip() != '':
+                    tot_pct = float(r[9])
+            except Exception:
+                tot_pct = 0.0
+            peran = str(r[10] or '').strip()
+            top = str(r[11] or '').strip()
+            st = str(r[12] or '').strip() if len(r) > 12 else ''
+
+            g_obj = via_map.setdefault(grp, {})
+            entry = g_obj.setdefault(tkr, {
+                'minor': not jenis.lower().startswith('inti') and not jenis.lower().startswith('bumn') and not jenis.lower().startswith('jalur kendali'),
+                'top': top,
+                'known': tot_pct > 0,
+                'peran': peran,
+                'pct': round(tot_pct, 2),
+                'rows': [],
+            })
+            entry['rows'].append({
+                'h': holder,
+                'pct': pct,
+                'via': via_txt,
+                'st': st,
+                'hit': hit,
+            })
+        wb.close()
+        return via_map
+    except Exception as e:
+        sys.stderr.write(f"Warning: Failed to parse Sheet 17 Jalur Via: {e}\n")
+        return {}
+
 def main():
     if len(sys.argv) < 7:
         print("Usage: python3 build_ownership_excel.py <daily5pct.xlsx> <type.xlsx> <klasifikasi.xlsx> <1pct.xlsx> <brokers.json> <master_stocks.json>")

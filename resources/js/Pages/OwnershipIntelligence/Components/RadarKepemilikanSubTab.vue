@@ -16,6 +16,9 @@ import {
   getEodClose,
   fmtRupiahShort,
   fmtDeltaRupiahShort,
+  jabD,
+  namaD,
+  perLbreLabel,
 } from '@/Composables/useOwnershipV2Helpers';
 
 const props = defineProps({
@@ -75,6 +78,34 @@ function getEstVal(shares) {
   if (!p || shares == null) return null;
   return Number(shares) * p;
 }
+
+const baeKomposisi = computed(() => {
+  const lamp = latestRecord.value?.baeLamp;
+  const rows = lamp?.komposisi || [];
+  if (!rows.length) return null;
+  const grupMap = {};
+  let totPs = 0;
+  let totSaham = 0;
+  let totPct = 0;
+  rows.forEach((x) => {
+    const gName = x.grup || 'Lainnya';
+    if (!grupMap[gName]) grupMap[gName] = { ps: 0, saham: 0, pct: 0 };
+    grupMap[gName].ps += Number(x.ps || 0);
+    grupMap[gName].saham += Number(x.saham || 0);
+    grupMap[gName].pct += Number(x.pct || 0);
+    totPs += Number(x.ps || 0);
+    totSaham += Number(x.saham || 0);
+    totPct += Number(x.pct || 0);
+  });
+  return {
+    period: lamp.period || latestRecord.value?.period,
+    grupMap,
+    totPs,
+    totSaham,
+    totPct,
+    rows: rows.slice().sort((a, b) => (b.pct || 0) - (a.pct || 0)),
+  };
+});
 
 // Chart SVG Pemegang Saham (SID) dan Free Float
 const chartSvg = computed(() => {
@@ -250,14 +281,14 @@ const chartSvg = computed(() => {
                 :key="idx"
                 style="cursor: pointer;"
                 title="Klik untuk melihat riwayat kepemilikan"
-                @click="emit('open-holder-history', { name: m.nama, role: m.jabatan })"
+                @click="emit('open-holder-history', { name: namaD(latestRecord, m), role: jabD(latestRecord, m) })"
               >
                 <td>
-                  <b style="color: var(--green);">{{ m.nama }}</b>
+                  <b style="color: var(--green);">{{ namaD(latestRecord, m) }}</b>
                   <span v-if="m.pengendali" class="shBadge" style="margin-left: 6px;">Pengendali</span>
                   <span v-else-if="m.afiliasi" class="shBadge" style="margin-left: 6px; background: rgba(78, 168, 201, 0.2); color: #4EA8C9;">Afiliasi</span>
                 </td>
-                <td>{{ m.jabatan }}</td>
+                <td>{{ jabD(latestRecord, m) }}</td>
                 <td class="num" style="text-align: right;">{{ fmtNum(m.now) }}</td>
                 <td class="num" style="text-align: right; color: var(--text);">
                   {{ fmtRupiahShort(getEstVal(m.now)) }}
@@ -341,6 +372,59 @@ const chartSvg = computed(() => {
               </tr>
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- Tabel 2b: Komposisi Pemilik Menurut Status (Lampiran BAE) -->
+      <div v-if="baeKomposisi" class="lbBox" style="margin-bottom: 14px;">
+        <div class="lbBT">Komposisi pemilik menurut status · lampiran BAE {{ perLbreLabel(baeKomposisi.period) }}</div>
+        <div class="lbBar" style="margin-bottom: 6px;">
+          <i
+            v-if="baeKomposisi.grupMap.Nasional"
+            :style="{ width: `${baeKomposisi.grupMap.Nasional.pct}%`, background: '#46C46E' }"
+            :title="`Nasional ${fmtPct(baeKomposisi.grupMap.Nasional.pct)}`"
+          ></i>
+          <i
+            v-if="baeKomposisi.grupMap.Asing"
+            :style="{ width: `${baeKomposisi.grupMap.Asing.pct}%`, background: '#5B8DEF' }"
+            :title="`Asing ${fmtPct(baeKomposisi.grupMap.Asing.pct)}`"
+          ></i>
+        </div>
+        <div class="lbLeg" style="margin-bottom: 10px;">
+          <span><i style="background: #46C46E;"></i>Nasional {{ fmtPct(baeKomposisi.grupMap.Nasional?.pct) }}</span>
+          <span><i style="background: #5B8DEF;"></i>Asing {{ fmtPct(baeKomposisi.grupMap.Asing?.pct) }}</span>
+        </div>
+        <div class="tableWrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Status pemilik</th>
+                <th>Kelompok</th>
+                <th style="text-align: right;">Pemegang</th>
+                <th style="text-align: right;">Saham</th>
+                <th style="text-align: right;">Porsi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(kRow, idx) in baeKomposisi.rows" :key="idx">
+                <td><b>{{ kRow.status }}</b></td>
+                <td><span class="shSub">{{ kRow.grup }}</span></td>
+                <td class="num" style="text-align: right;">{{ fmtNum(kRow.ps) }}</td>
+                <td class="num" style="text-align: right;">{{ fmtNum(kRow.saham) }}</td>
+                <td class="num" style="text-align: right;">{{ fmtPct(kRow.pct, 3) }}</td>
+              </tr>
+              <tr>
+                <td><b>Total</b></td>
+                <td></td>
+                <td class="num" style="text-align: right;"><b>{{ fmtNum(baeKomposisi.totPs) }}</b></td>
+                <td class="num" style="text-align: right;"><b>{{ fmtNum(baeKomposisi.totSaham) }}</b></td>
+                <td class="num" style="text-align: right;"><b>{{ fmtPct(baeKomposisi.totPct, 2) }}</b></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="shSub" style="margin-top: 6px;">
+          Jumlah pemegang di lampiran BAE dihitung per rekening/pemilik, jadi bisa berbeda dari jumlah SID di laporan registrasi.
         </div>
       </div>
 
