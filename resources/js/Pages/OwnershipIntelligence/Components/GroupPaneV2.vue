@@ -98,14 +98,16 @@ const filteredGroups = computed(() => {
 });
 
 const topChartItems = computed(() => {
-  return filteredGroups.value.map((g) => ({
-    label: g.label,
-    sub: `${g.tier} · ${truncateText(g.ubo, 30)}`,
-    value: g.jumlah,
-    teks: `${g.jumlah} emiten`,
-    warna: OI_COLORS.blue,
-    meta: g,
-  }));
+  return filteredGroups.value
+    .filter((g) => g.jumlah > 0)
+    .map((g) => ({
+      label: g.label,
+      sub: `${g.tier} · ${truncateText(g.ubo, 30)}`,
+      value: g.jumlah,
+      teks: `${g.jumlah} emiten`,
+      warna: OI_COLORS.blue,
+      meta: g,
+    }));
 });
 
 const modalBarItems = computed(() => {
