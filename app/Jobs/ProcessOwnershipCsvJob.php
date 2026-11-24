@@ -151,7 +151,7 @@ class ProcessOwnershipCsvJob implements ShouldQueue
         }
 
         $carriedIdxChanges = [];
-        foreach (array_slice($existingCoreFiles, 0, 5) as $prevFile) {
+        foreach ($existingCoreFiles as $prevFile) {
             $prevData = @json_decode(@file_get_contents($prevFile), true);
             if (!is_array($prevData)) continue;
 
