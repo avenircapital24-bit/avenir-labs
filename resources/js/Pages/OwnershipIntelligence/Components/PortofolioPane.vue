@@ -538,3 +538,10 @@ function goToTicker(ticker) {
     </template>
   </div>
 </template>
+
+<style>
+.lbSeg { display: inline-flex; background: #121a17; border: 1px solid var(--line, #1E2925); border-radius: 7px; overflow: hidden; }
+.lbSeg button { background: none; border: 0; color: var(--muted, #8fa39b); font: 600 11.5px var(--sans, inherit); padding: 6px 12px; cursor: pointer; }
+.lbSeg button.on { background: #1b2723; color: var(--green, #46C46E); }
+.lbSeg button:disabled { opacity: 0.45; cursor: not-allowed; }
+</style>
