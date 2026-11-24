@@ -173,10 +173,27 @@ export function jenisPengendali(e) {
 /**
  * Koleksi insider komprehensif (KSEI >=1% + Laporan IDX + window.AVENIR_MANAGEMENT_ROSTER)
  */
-export function koleksiInsider(tkr, edges = [], idxDisclosures = [], latestDate = '') {
+export function koleksiInsider(tkr, edges = [], idxDisclosures = [], latestDate = '', monthlySatu = []) {
   const target = String(tkr || '').toUpperCase();
   const roster = getRosterAktif(target, latestDate);
   const rosterMap = new Map();
+
+  // Hitung peta saldo sebelumnya dari monthlyData.satu (snapshot bulanan KSEI 1%)
+  // Jika tersedia >= 2 snapshot, ambil 2 terakhir untuk pembanding delta
+  const prevSatuMap = new Map();
+  const latestSatuMap = new Map();
+  if (Array.isArray(monthlySatu) && monthlySatu.length >= 2) {
+    const sPrev = monthlySatu[monthlySatu.length - 2];
+    const sCurr = monthlySatu[monthlySatu.length - 1];
+    ((sPrev?.issuers || {})[target] || []).forEach((x) => {
+      const k = normalizeInvestorName(x.investor);
+      if (k) prevSatuMap.set(k, (prevSatuMap.get(k) || 0) + (Number(x.shares) || 0));
+    });
+    ((sCurr?.issuers || {})[target] || []).forEach((x) => {
+      const k = normalizeInvestorName(x.investor);
+      if (k) latestSatuMap.set(k, (latestSatuMap.get(k) || 0) + (Number(x.shares) || 0));
+    });
+  }
 
   // 1. Catat dari Laporan IDX
   (idxDisclosures || []).forEach((c) => {
@@ -220,7 +237,20 @@ export function koleksiInsider(tkr, edges = [], idxDisclosures = [], latestDate 
       const norm = normalizeInvestorName(e.investor);
       const roleObj = rosterMap.get(norm);
       const status = jenisPengendali(e);
-      const delta = e.delta_shares != null ? Number(e.delta_shares) : null;
+
+      // Hitung delta: dari edge.delta_shares, atau bandingkan dari 2 snapshot monthlyData.satu
+      let delta = e.delta_shares != null ? Number(e.delta_shares) : null;
+      if (delta == null && prevSatuMap.size > 0) {
+        const curShares = e.shares != null ? Number(e.shares) : (latestSatuMap.get(norm) ?? null);
+        if (prevSatuMap.has(norm)) {
+          const prevShares = prevSatuMap.get(norm);
+          if (curShares != null) delta = curShares - prevShares;
+        } else if (curShares != null && latestSatuMap.has(norm)) {
+          // Investor baru muncul di snapshot terbaru
+          delta = curShares;
+        }
+      }
+
       const aksi = delta == null ? '—' : delta > 0 ? 'Buy' : delta < 0 ? 'Sell' : 'Tetap';
       const warna = delta == null ? OI_COLORS.muted : delta > 0 ? OI_COLORS.green : delta < 0 ? OI_COLORS.red : OI_COLORS.muted;
       const item = {
@@ -245,13 +275,22 @@ export function koleksiInsider(tkr, edges = [], idxDisclosures = [], latestDate 
   // 4. Masukkan manajemen yang belum masuk KSEI >= 1%
   rosterMap.forEach((m, norm) => {
     if (!byNorm.has(norm)) {
+      let delta = null;
+      if (prevSatuMap.size > 0 && m.shares != null) {
+        if (prevSatuMap.has(norm)) {
+          delta = Number(m.shares) - prevSatuMap.get(norm);
+        }
+      }
+      const aksi = delta == null ? '—' : delta > 0 ? 'Buy' : delta < 0 ? 'Sell' : 'Tetap';
+      const warna = delta == null ? OI_COLORS.muted : delta > 0 ? OI_COLORS.green : delta < 0 ? OI_COLORS.red : OI_COLORS.muted;
+
       out.push({
         name: m.name,
         shares: m.shares,
         pct: m.pct,
-        delta: null,
-        aksi: '—',
-        warna: OI_COLORS.muted,
+        delta,
+        aksi,
+        warna,
         classification: 'Manajemen',
         domicile: '',
         status: '',

@@ -208,27 +208,45 @@ const activeCardHistorySvg = computed(() => {
   const data = rawOwnershipData.value;
   const snaps = data?.insiderData?.snapshots || historyOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.snapshots || [];
   const normInv = normalizeInvestorName(card.investor);
-  const pts = [];
+  const byDate = new Map();
 
   snaps.forEach((s) => {
     const tgl = s.dateNow || s.date || '';
+    const parsedDate = parseDateSortable(tgl);
+    if (!parsedDate.urut) return;
+
     const rows = (s.issuers || {})[card.ticker] || [];
     const matched = rows.filter((r) => normalizeInvestorName(r.investor) === normInv);
     if (matched.length) {
-      const pct = matched.reduce((acc, r) => acc + (Number(r.pctNow ?? r.pct) || 0), 0);
-      pts.push({
-        label: parseDateSortable(tgl).label,
-        urut: parseDateSortable(tgl).urut,
+      // Jika setiap baris adalah posisi gabungan investor, jangan jumlahkan pct berganda (>100%)
+      let pct = matched.reduce((acc, r) => acc + (Number(r.pctNow ?? r.pct) || 0), 0);
+      if (pct > 100) {
+        // Ambil porsi maksimum dari baris yang cocok atau porsi tunggal
+        pct = Math.max(...matched.map((r) => Number(r.pctNow ?? r.pct) || 0));
+        if (pct > 100) pct = Math.min(100, pct);
+      }
+      byDate.set(parsedDate.urut, {
+        label: parsedDate.label,
+        urut: parsedDate.urut,
         val: pct,
       });
     }
   });
 
-  pts.sort((a, b) => a.urut - b.urut);
+  // Jika kartu bersumber dari Laporan IDX dan memiliki porsi akhir, pastikan tanggal transaksinya tercatat
+  if (card.sumber === 'idx' && card.kiniPct != null && card._u?.urut) {
+    byDate.set(card._u.urut, {
+      label: card._u.label,
+      urut: card._u.urut,
+      val: Number(card.kiniPct),
+    });
+  }
+
+  const pts = Array.from(byDate.values()).sort((a, b) => a.urut - b.urut);
   const tailPts = pts.slice(-14);
   if (!tailPts.length) return null;
 
-  const W = 540, H = 160, left = 44, right = 18, top = 16, bottom = 28;
+  const W = 540, H = 160, left = 56, right = 18, top = 16, bottom = 28;
   const pw = W - left - right;
   const ph = H - top - bottom;
   const ys = tailPts.map((p) => p.val);
@@ -240,7 +258,7 @@ const activeCardHistorySvg = computed(() => {
   } else {
     const pad = (mx - mn) * 0.2;
     mn = Math.max(0, mn - pad);
-    mx += pad;
+    mx = Math.min(100, mx + pad);
   }
   const X = (i) => (tailPts.length === 1 ? left + pw / 2 : left + (i / (tailPts.length - 1)) * pw);
   const Y = (v) => top + ph - ((v - mn) / (mx - mn || 1)) * ph;
