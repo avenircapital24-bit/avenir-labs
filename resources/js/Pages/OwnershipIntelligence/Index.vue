@@ -149,12 +149,20 @@ onMounted(() => {
   link.href = '/css/ownership-v2.css';
   link.id = 'ownership-v2-css';
   document.head.appendChild(link);
+
+  const lbreLink = document.createElement('link');
+  lbreLink.rel = 'stylesheet';
+  lbreLink.href = '/css/lbre-radar.css';
+  lbreLink.id = 'lbre-radar-css';
+  document.head.appendChild(lbreLink);
 });
 
 onUnmounted(() => {
   if (progressInterval) clearInterval(progressInterval);
   const link = document.getElementById('ownership-v2-css');
   if (link) document.head.removeChild(link);
+  const lbreLink = document.getElementById('lbre-radar-css');
+  if (lbreLink) document.head.removeChild(lbreLink);
 });
 </script>
 
