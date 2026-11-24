@@ -63,7 +63,23 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
       'ADARO ENERGY': 'ADRO',
       'ADARO ENERGY INDONESIA': 'ADRO',
       'SEMEN INDONESIA': 'SMGR',
-      'JASA MARGA': 'JSMR'
+      'JASA MARGA': 'JSMR',
+      'MNC ASIA HOLDING': 'BHIT',
+      'PT MNC ASIA HOLDING TBK': 'BHIT',
+      'MNC ASIA': 'BHIT',
+      'MNC INVESTAMA': 'BHIT',
+      'PT MNC INVESTAMA TBK': 'BHIT',
+      'GLOBAL MEDIACOM': 'BMTR',
+      'PT GLOBAL MEDIACOM TBK': 'BMTR',
+      'MNC VISION NETWORKS': 'IPTV',
+      'MNC DIGITAL ENTERTAINMENT': 'MSIN',
+      'MEDIA NUSANTARA CITRA': 'MNCN',
+      'PT MEDIA NUSANTARA CITRA TBK': 'MNCN',
+      'MNC LAND': 'KPIG',
+      'PT MNC LAND TBK': 'KPIG',
+      'MNC KAPITAL INDONESIA': 'BCAP',
+      'PT MNC KAPITAL INDONESIA TBK': 'BCAP',
+      'MNC BANK': 'BABP'
     };
 
     function getCanonicalKey(key) {
