@@ -470,6 +470,34 @@ class OwnershipController extends Controller
         ]);
     }
 
+    public function getLbreData()
+    {
+        $filePath = Storage::disk('public')->path('ownership_data/lbre_data.json');
+        if (!file_exists($filePath)) {
+            return response()->json(new \stdClass());
+        }
+
+        return response()->file($filePath, [
+            'Content-Type' => 'application/json; charset=utf-8',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-cache, must-revalidate',
+        ]);
+    }
+
+    public function getEodData()
+    {
+        $filePath = Storage::disk('public')->path('ownership_data/avenir_eod.json');
+        if (!file_exists($filePath)) {
+            return response()->json(['days' => [], 'c' => new \stdClass()]);
+        }
+
+        return response()->file($filePath, [
+            'Content-Type' => 'application/json; charset=utf-8',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-cache, must-revalidate',
+        ]);
+    }
+
     protected function ingestIdxDisclosures(array $items): int
     {
         $dir = storage_path('app/public/ownership_data');

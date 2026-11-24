@@ -163,6 +163,8 @@ Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistCont
 Route::middleware(['auth', 'verified', 'premium:ownership'])->group(function () {
     Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
     Route::get('/desk-brief/ownership-intelligence/history', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipHistoryData'])->name('desk-brief.ownership.history-data');
+    Route::get('/desk-brief/ownership-intelligence/lbre-data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getLbreData'])->name('desk-brief.ownership.lbre-data');
+    Route::get('/desk-brief/ownership-intelligence/eod-data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getEodData'])->name('desk-brief.ownership.eod-data');
 });
 
 Route::get('/js/avenir-terminal-data.js', function () {

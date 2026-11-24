@@ -21,6 +21,7 @@ import GroupPaneV2 from './Components/GroupPaneV2.vue';
 import InsiderPaneV2 from './Components/InsiderPaneV2.vue';
 import Perubahan1PctPane from './Components/Perubahan1PctPane.vue';
 import Perubahan5PctPane from './Components/Perubahan5PctPane.vue';
+import RadarKepemilikanGlobal from './Components/RadarKepemilikanGlobal.vue';
 import OwnershipDetailModal from './Components/OwnershipDetailModal.vue';
 
 const props = defineProps({
@@ -104,6 +105,7 @@ const navItems = [
   { id: 'insPane', icon: '⚡', label: 'Insider Activity', group: 'global' },
   { id: 'ch1Pane', icon: '⇅', label: 'Perubahan 1%', group: 'global' },
   { id: 'ch5Pane', icon: '⇈', label: 'Perubahan 5%', group: 'global' },
+  { id: 'lbrePane', icon: '▤', label: 'Radar Kepemilikan', group: 'global' },
 ];
 
 function switchNavTab(tabId) {
@@ -278,6 +280,9 @@ onUnmounted(() => {
               </div>
               <div v-if="currentTab === 'ch5Pane'">
                 <Perubahan5PctPane />
+              </div>
+              <div v-if="currentTab === 'lbrePane'">
+                <RadarKepemilikanGlobal @navigate-issuer="handleNavigateIssuer" />
               </div>
             </div>
 
