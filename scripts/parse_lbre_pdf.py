@@ -1,0 +1,428 @@
+#!/usr/bin/env python3
+"""
+Parser PDF LBRE (Laporan Bulanan Registrasi Pemegang Efek) & Lampiran BAE (Datindo).
+Mengikuti spesifikasi PRD Ownership Intelligence · Radar Kepemilikan (§2, §3, §9):
+- Deteksi halaman 1 via pdftotext -l 1 (fallback pdfplumber):
+  * LBRE: memuat "Laporan Bulanan Registrasi Pemegang Efek"
+  * Lampiran BAE: memuat "DAFTAR KOMPOSISI PEMILIKAN SAHAM" atau *lamp* + "PER :"
+- Hanya membaca bagian Indonesia (berhenti saat "Letter Number" / "Go To Indonesian Page")
+- Aturan SID kosong: sid.prev / sid.now == 0 -> None (null); sid.chg = now - prev jika keduanya != None
+- Aturan merge: per (period, ticker), koreksi: True selalu menang; baeLamp ditempel ke record (period, ticker)
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+
+BULAN_MAP = {
+    "januari": "01", "februari": "02", "maret": "03", "april": "04",
+    "mei": "05", "juni": "06", "juli": "07", "agustus": "08",
+    "september": "09", "oktober": "10", "november": "11", "desember": "12",
+    "january": "01", "february": "02", "march": "03", "may": "05",
+    "june": "06", "july": "07", "august": "08", "october": "10", "december": "12",
+}
+
+
+def clean_num(val):
+    if val is None:
+        return 0.0
+    s = re.sub(r"[\s\r\n%]+", "", str(val))
+    if not s or s == "-":
+        return 0.0
+    # Indonesian format: dots are thousand separators, comma is decimal
+    if "," in s and "." in s:
+        s = s.replace(".", "").replace(",", ".")
+    elif "," in s:
+        s = s.replace(",", ".")
+    elif s.count(".") > 1:
+        s = s.replace(".", "")
+    elif "." in s:
+        # e.g. 48.325 -> thousand separator if 3 digits after dot and integer-like
+        parts = s.split(".")
+        if len(parts) == 2 and len(parts[1]) == 3 and parts[0].lstrip("-").isdigit():
+            s = s.replace(".", "")
+    try:
+        v = float(s)
+        return int(v) if v.is_integer() else v
+    except ValueError:
+        return 0.0
+
+
+def first_page_text(pdf_path):
+    try:
+        res = subprocess.run(
+            ["pdftotext", "-l", "1", pdf_path, "-"],
+            capture_output=True, text=True, timeout=15
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            return res.stdout
+    except Exception:
+        pass
+    try:
+        import pdfplumber
+        with pdfplumber.open(pdf_path) as pdf:
+            if pdf.pages:
+                return pdf.pages[0].extract_text() or ""
+    except Exception:
+        pass
+    return ""
+
+
+def layout_text(pdf_path):
+    try:
+        res = subprocess.run(
+            ["pdftotext", "-layout", pdf_path, "-"],
+            capture_output=True, text=True, timeout=30
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            return res.stdout
+    except Exception:
+        pass
+    try:
+        import pdfplumber
+        with pdfplumber.open(pdf_path) as pdf:
+            return "\n".join((p.extract_text(layout=True) or "") for p in pdf.pages)
+    except Exception:
+        pass
+    return ""
+
+
+def parse_period_str(text):
+    m = re.search(r"akhir\s+bulan\s+([A-Za-z]+)\s*[-–]\s*(\d{4})", text, re.I)
+    if not m:
+        m = re.search(r"PER\s*:\s*\d{1,2}\s+([A-Za-z]+)\s+(\d{4})", text, re.I)
+    if m:
+        mon = BULAN_MAP.get(m.group(1).lower(), "01")
+        return f"{m.group(2)}-{mon}"
+    return None
+
+
+def norm_lt5_label(label):
+    low = (label or "").lower()
+    if "non warkat" in low or "non-warkat" in low:
+        return "Publik - Non Warkat"
+    if "warkat" in low:
+        return "Publik - Warkat"
+    if "treasuri" in low or "tresuri" in low:
+        return "Saham Treasuri"
+    if low.startswith("total"):
+        return "Total"
+    return (label or "").strip()
+
+
+def parse_lbre(pdf_path):
+    import pdfplumber
+    pages_text = []
+    all_tables = []
+    with pdfplumber.open(pdf_path) as pdf:
+        for page in pdf.pages:
+            txt = page.extract_text() or ""
+            if "Letter Number" in txt or "Go To Indonesian Page" in txt:
+                break
+            pages_text.append(txt)
+            tables = page.extract_tables() or []
+            all_tables.extend(tables)
+
+    full_txt = "\n".join(pages_text)
+    period = parse_period_str(full_txt)
+    if not period:
+        return None
+
+    def find_field(pat):
+        m = re.search(pat, full_txt, re.I)
+        return m.group(1).strip() if m else ""
+
+    ticker = find_field(r"Kode\s+Emiten\s*:?\s*([A-Z0-9]{4})")
+    if not ticker:
+        return None
+
+    koreksi = bool(re.search(r"KOREKSI\s+.*Bersama\s+ini|KOREKSI", full_txt.split("Bersama ini")[0], re.I | re.S))
+    nama = find_field(r"Nama\s+Emiten\s*:?\s*([^\n]+)")
+    nomor = find_field(r"Nomor\s+Surat\s*:?\s*([^\n]+)")
+    papan = find_field(r"Papan\s+Pencatatan\s*:?\s*([^\n]+)")
+    bae = find_field(r"Biro\s+Administrasi\s+Efek\s*:?\s*([^\n]+)")
+    sent = find_field(r"Tanggal\s+dan\s+Waktu\s*:?\s*([^\n]+)")
+
+    rec = {
+        "ticker": ticker.upper(),
+        "nama": nama,
+        "period": period,
+        "nomor": nomor,
+        "papan": papan,
+        "bae": bae,
+        "koreksi": koreksi,
+        "sent": sent,
+        "mgmt": [],
+        "big": [],
+        "lt5": [],
+        "nonwarkatType": [],
+        "ksei": [],
+        "freefloat": [],
+        "unlisted": {"prev": 0, "prevPct": 0, "now": 0, "nowPct": 0},
+        "sid": {"prev": None, "now": None, "chg": None},
+        "ubo": [],
+    }
+
+    in_ksei = False
+    for tbl in all_tables:
+        if not tbl or not tbl[0]:
+            continue
+        hdr = " ".join(str(c or "") for c in tbl[0]).replace("\n", " ")
+        ncols = len(tbl[0])
+
+        # Direksi & Komisaris (10 cols, Nama + Jabatan)
+        if "Nama" in hdr and "Jabatan" in hdr and ncols >= 9:
+            in_ksei = False
+            for r in tbl[1:]:
+                if not r or not r[0]:
+                    continue
+                nm = re.sub(r"\s+", " ", str(r[0])).strip()
+                if nm.lower().startswith("total") or nm.lower() == "nama":
+                    continue
+                jab = re.sub(r"\s+", " ", str(r[1] or "")).strip()
+                rec["mgmt"].append({
+                    "nama": nm,
+                    "jabatan": jab,
+                    "prev": clean_num(r[2]),
+                    "prevPct": clean_num(r[3]),
+                    "now": clean_num(r[4]),
+                    "nowPct": clean_num(r[5]),
+                    "pengendali": "X" in str(r[6] or "").upper() if len(r) > 6 else False,
+                    "afiliasi": "X" in str(r[7] or "").upper() if len(r) > 7 else False,
+                })
+            continue
+
+        # Pemegang >= 5% (9 cols, Nama + Alamat, without Jabatan)
+        if "Nama" in hdr and "Alamat" in hdr and "Jabatan" not in hdr and ncols >= 8:
+            in_ksei = False
+            for r in tbl[1:]:
+                if not r or not r[0]:
+                    continue
+                nm = re.sub(r"\s+", " ", str(r[0])).strip()
+                if nm.lower().startswith("total") or nm.lower() == "nama":
+                    continue
+                rec["big"].append({
+                    "nama": nm,
+                    "prev": clean_num(r[2]),
+                    "prevPct": clean_num(r[3]),
+                    "now": clean_num(r[4]),
+                    "nowPct": clean_num(r[5]),
+                    "pengendali": "X" in str(r[6] or "").upper() if len(r) > 6 else False,
+                    "afiliasi": "X" in str(r[7] or "").upper() if len(r) > 7 else False,
+                })
+            continue
+
+        # Jumlah Pemegang SID
+        if "Bulan Sebelumnya" in hdr and "Bulan Sekarang" in hdr and "Perubahan" in hdr:
+            in_ksei = False
+            for r in tbl[1:]:
+                nums = [clean_num(c) for c in r if str(c or "").strip()]
+                if len(nums) >= 2:
+                    p_val = nums[0] if nums[0] != 0 else None
+                    n_val = nums[1] if nums[1] != 0 else None
+                    rec["sid"] = {
+                        "prev": p_val,
+                        "now": n_val,
+                        "chg": (n_val - p_val) if (p_val is not None and n_val is not None) else None,
+                    }
+                    break
+            continue
+
+        # Pemilik Manfaat (UBO)
+        if "Nama Pemilik Manfaat" in hdr or ("Nomor" in hdr and "Pemilik Manfaat" in hdr):
+            in_ksei = False
+            for r in tbl[1:]:
+                if not r or len(r) < 3 or not r[1]:
+                    continue
+                rec["ubo"].append({
+                    "no": str(r[0] or "").strip(),
+                    "nama": re.sub(r"\s+", " ", str(r[1])).strip(),
+                    "alamat": re.sub(r"\s+", " ", str(r[2] or "")).strip(),
+                    "langsung": str(r[3] or "").strip() if len(r) > 3 else "",
+                    "pemegangLangsung": re.sub(r"\s+", " ", str(r[4] or "")).strip() if len(r) > 4 else "",
+                    "kepemilikan": re.sub(r"\s+", " ", str(r[5] or "")).strip() if len(r) > 5 else "",
+                })
+            continue
+
+        # Pemegang < 5% (5 cols with Warkat / Treasuri / Total)
+        if ncols == 5 and any(
+            any(k in str(c or "").lower() for k in ("warkat", "treasuri", "tresuri", "total"))
+            for row in tbl for c in row[:1]
+        ):
+            in_ksei = False
+            for r in tbl:
+                lbl = re.sub(r"\s+", " ", str(r[0] or "")).strip()
+                if not lbl or "keterangan" in lbl.lower() or "pemegang saham" == lbl.lower():
+                    continue
+                rec["lt5"].append({
+                    "ket": norm_lt5_label(lbl),
+                    "prev": clean_num(r[1]),
+                    "prevPct": clean_num(r[2]),
+                    "now": clean_num(r[3]),
+                    "nowPct": clean_num(r[4]),
+                })
+            continue
+
+        # Free float (Keterangan + 2 numeric cols)
+        if ncols == 3 and ("Keterangan" in hdr or any("free float" in str(r[0] or "").lower() for r in tbl)):
+            in_ksei = False
+            for r in tbl:
+                ket = re.sub(r"\s+", " ", str(r[0] or "")).strip()
+                if not ket or ket.lower() == "keterangan":
+                    continue
+                rec["freefloat"].append({
+                    "ket": ket,
+                    "prev": clean_num(r[1]),
+                    "now": clean_num(r[2]),
+                })
+            continue
+
+        # Saham tidak tercatat (Keterangan + 4 cols)
+        if ncols == 5 and "Keterangan" in hdr:
+            in_ksei = False
+            for r in tbl[1:]:
+                if r and r[0]:
+                    rec["unlisted"] = {
+                        "prev": clean_num(r[1]),
+                        "prevPct": clean_num(r[2]),
+                        "now": clean_num(r[3]),
+                        "nowPct": clean_num(r[4]),
+                    }
+                    break
+            continue
+
+        # Non-warkat per tipe (2 cols, memuat "Afiliasi dari pengendali")
+        if ncols == 2 and any("afiliasi dari pengendali" in str(r[0] or "").lower() for r in tbl):
+            in_ksei = True
+            for r in tbl:
+                tp = re.sub(r"\s+", " ", str(r[0] or "")).strip()
+                if tp and "tipe" not in tp.lower():
+                    rec["nonwarkatType"].append({"tipe": tp, "saham": clean_num(r[1])})
+            continue
+
+        # Klasifikasi KSEI (2 cols setelah non-warkat)
+        if ncols == 2 and in_ksei:
+            for r in tbl:
+                tp = re.sub(r"\s+", " ", str(r[0] or "")).strip()
+                if tp and "klasifikasi" not in tp.lower() and not tp.lower().startswith("total"):
+                    rec["ksei"].append({"tipe": tp, "saham": clean_num(r[1])})
+
+    return rec
+
+
+def parse_lamp(pdf_path):
+    txt = layout_text(pdf_path)
+    if not txt:
+        return None
+    period = parse_period_str(txt)
+    m_tkr = re.search(r"KODE\s+EMITEN\s*:?\s*([A-Z]{4})|EMITEN\s*:?\s*([A-Z]{4})", txt, re.I)
+    ticker = (m_tkr.group(1) or m_tkr.group(2)).upper() if m_tkr else None
+    if not ticker or not period:
+        return None
+
+    komposisi = []
+    grup = "Nasional"
+    num_pat = re.compile(r"^\s*\d+\.\s+(.+?)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s*$")
+    for line in txt.splitlines():
+        up = line.upper()
+        if "PEMODAL NASIONAL" in up:
+            grup = "Nasional"
+        elif "PEMODAL ASING" in up:
+            grup = "Asing"
+        m = num_pat.match(line)
+        if m:
+            status = re.sub(r"\s+", " ", m.group(1)).strip()
+            ps_std = clean_num(m.group(2))
+            ps_non = clean_num(m.group(5))
+            ps_tot = clean_num(m.group(8))
+            sh_tot = clean_num(m.group(9))
+            pct_tot = clean_num(m.group(10))
+            komposisi.append({
+                "grup": grup,
+                "status": status,
+                "ps": ps_tot,
+                "saham": sh_tot,
+                "pct": pct_tot,
+                "psStd": ps_std,
+                "psNonStd": ps_non,
+            })
+
+    return {
+        "ticker": ticker,
+        "period": period,
+        "baeLamp": {
+            "period": period,
+            "bae": "PT Datindo Entrycom" if "datindo" in txt.lower() else "",
+            "file": os.path.basename(pdf_path),
+            "komposisi": komposisi,
+            "jabatan": [],
+            "pengendaliBae": [],
+        },
+    }
+
+
+def merge_lbre(existing, new_records, new_lamps):
+    for rec in new_records:
+        p, t = rec["period"], rec["ticker"]
+        existing.setdefault(p, {})
+        prev = existing[p].get(t)
+        # Rule §3: koreksi selalu menang
+        if prev and prev.get("koreksi") and not rec.get("koreksi"):
+            continue
+        if prev and prev.get("baeLamp"):
+            rec["baeLamp"] = prev["baeLamp"]
+        existing[p][t] = rec
+
+    for lamp in new_lamps:
+        p, t = lamp["period"], lamp["ticker"]
+        if p in existing and t in existing[p]:
+            existing[p][t]["baeLamp"] = lamp["baeLamp"]
+    return existing
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("input_path", help="Folder atau file PDF LBRE / Lampiran BAE")
+    ap.add_argument("--output", default="storage/app/public/ownership_data/lbre_data.json")
+    args = ap.parse_args()
+
+    pdfs = []
+    if os.path.isdir(args.input_path):
+        for fn in sorted(os.listdir(args.input_path)):
+            if fn.lower().endswith(".pdf"):
+                pdfs.append(os.path.join(args.input_path, fn))
+    elif os.path.isfile(args.input_path):
+        pdfs.append(args.input_path)
+
+    existing = {}
+    if os.path.exists(args.output):
+        try:
+            with open(args.output, "r", encoding="utf-8") as f:
+                existing = json.load(f)
+        except Exception:
+            existing = {}
+
+    records, lamps = [], []
+    for p in pdfs:
+        p1 = first_page_text(p)
+        fn_low = os.path.basename(p).lower()
+        if "daftar komposisi pemilikan saham" in p1.lower() or ("lamp" in fn_low and "per :" in p1.lower()):
+            res = parse_lamp(p)
+            if res:
+                lamps.append(res)
+        elif "laporan bulanan registrasi pemegang efek" in p1.lower():
+            res = parse_lbre(p)
+            if res:
+                records.append(res)
+
+    merged = merge_lbre(existing, records, lamps)
+    os.makedirs(os.path.dirname(args.output), exist_ok=True)
+    with open(args.output, "w", encoding="utf-8") as f:
+        json.dump(merged, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"Parsed {len(records)} LBRE & {len(lamps)} BAE Lampiran -> {args.output}")
+
+
+if __name__ == "__main__":
+    main()

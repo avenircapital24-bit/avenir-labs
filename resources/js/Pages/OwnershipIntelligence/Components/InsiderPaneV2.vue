@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { rawOwnershipData, historyOwnershipData, setSelected } from '@/Composables/useOwnershipLogic';
+import { rawOwnershipData, historyOwnershipData, eodData, setSelected } from '@/Composables/useOwnershipLogic';
 import {
   OI_COLORS,
   fmtNum,
@@ -9,6 +9,7 @@ import {
   truncateText,
   parseDateSortable,
   normalizeInvestorName,
+  getEodClose,
 } from '@/Composables/useOwnershipV2Helpers';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
 import PeriodPickerModal from '@/Components/PeriodPickerModal.vue';
@@ -103,6 +104,12 @@ const allFeedItems = computed(() => {
         computedNilai = Math.round(Math.abs(signedDelta) * c.estPrice);
       } else if (c.estValue && c.deltaShares) {
         computedNilai = Math.round((c.estValue / Math.abs(c.deltaShares)) * Math.abs(signedDelta));
+      }
+    }
+    if (computedNilai == null && signedDelta) {
+      const eod = getEodClose(c.ticker, tgl, eodData.value);
+      if (eod?.price) {
+        computedNilai = Math.round(Math.abs(signedDelta) * eod.price);
       }
     }
 

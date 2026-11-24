@@ -22,23 +22,41 @@ import {
   getEodClose,
   fmtRupiahShort,
   fmtDeltaRupiahShort,
+  posisiManajemen,
+  perLbreLabel,
+  perLbreShort,
 } from '@/Composables/useOwnershipV2Helpers';
 import NetworkPane from './NetworkPane.vue';
 import HolderHistoryModal from './HolderHistoryModal.vue';
 import RadarKepemilikanSubTab from './RadarKepemilikanSubTab.vue';
+import PortofolioPane from './PortofolioPane.vue';
+import InvestorPortfolioModal from './InvestorPortfolioModal.vue';
 
-const activeSubTab = ref('net'); // 'net' | 'sh' | 'inst' | 'ins' | 'holding' | 'lbre'
+const activeSubTab = ref('net'); // 'net' | 'sh' | 'inst' | 'ins' | 'holding' | 'port' | 'lbre'
 const insScope = ref('all'); // 'all' | 'ctrl' | 'mgmt'
 const insFilter = ref('all'); // 'all' | 'Buy' | 'Sell'
 const histModalOpen = ref(false);
 const histModalInvestor = ref('');
 const histModalRole = ref('');
+const pfModalOpen = ref(false);
+const pfModalInvestor = ref('');
+const pfModalKey = ref('');
+const forceInvestorNetwork = ref(false);
+
+const isInvestorSelected = computed(() => String(selectedKey.value || '').startsWith('I:'));
 
 function openHolderHistory(name, role = '') {
   if (!name) return;
   histModalInvestor.value = String(name);
   histModalRole.value = String(role || '');
   histModalOpen.value = true;
+}
+
+function openInvestorPortfolio(name, key = '') {
+  if (!name) return;
+  pfModalInvestor.value = String(name);
+  pfModalKey.value = String(key || '');
+  pfModalOpen.value = true;
 }
 
 function switchSubTab(t) {
@@ -58,6 +76,14 @@ const activeTicker = computed(() => {
   const inv = (data.investorSummaries || {})[k];
   if (inv?.largestTicker) return inv.largestTicker;
   return (data.stats?.defaultKey || '').replace(/^E:/, '') || 'BRPT';
+});
+
+const lbreMgmtRows = computed(() => {
+  return posisiManajemen(lbreData.value, activeTicker.value, historyOwnershipData.value);
+});
+
+const lbreMgmtIdxCount = computed(() => {
+  return lbreMgmtRows.value.filter((m) => m.idx && m.idx.length > 0).length;
 });
 
 const issuerEntity = computed(() => {
@@ -503,7 +529,28 @@ const arusSvg = computed(() => {
 
 <template>
   <div>
-    <!-- Sub-tabbar: Peta Jaringan | Pemegang Saham | Institusi | Insider | Holding By Entity -->
+    <!-- Mode Khusus Pemegang Saham (selectedKey = I:...) -->
+    <template v-if="isInvestorSelected">
+      <div v-if="forceInvestorNetwork">
+        <div style="margin-bottom: 10px;">
+          <button type="button" class="ovPil" @click="forceInvestorNetwork = false">
+            ← Kembali ke Portofolio Pemegang Saham
+          </button>
+        </div>
+        <NetworkPane />
+      </div>
+      <PortofolioPane
+        v-else
+        :entity-key="selectedKey"
+        :sub-tab="false"
+        @navigate-issuer="(tkr) => { forceInvestorNetwork = false; switchSubTab('sh'); }"
+        @open-network="() => { forceInvestorNetwork = true; nextTick(() => { if (window.renderNetwork) window.renderNetwork(true); }); }"
+      />
+    </template>
+
+    <!-- Mode Emiten (selectedKey = E:...) -->
+    <template v-else>
+    <!-- Sub-tabbar: Peta Jaringan | Pemegang Saham | Institusi | Insider | Holding By Entity | Portofolio | Radar Kepemilikan -->
     <div class="shTabs">
       <button type="button" class="shTab" :class="{ on: activeSubTab === 'net' }" @click="switchSubTab('net')">
         Peta Jaringan
@@ -522,6 +569,9 @@ const arusSvg = computed(() => {
         <span v-if="holdingByEntityRows.length" class="shBadge" style="margin-left: 6px; padding: 1px 6px; font-size: 10px; background: rgba(53, 214, 143, 0.2); color: var(--green);">
           {{ holdingByEntityRows.length }}
         </span>
+      </button>
+      <button type="button" class="shTab" :class="{ on: activeSubTab === 'port' }" @click="switchSubTab('port')">
+        Portofolio
       </button>
       <button type="button" class="shTab" :class="{ on: activeSubTab === 'lbre' }" @click="switchSubTab('lbre')">
         Radar Kepemilikan
@@ -599,7 +649,7 @@ const arusSvg = computed(() => {
                 @click="openHolderHistory(e.investor, e.controller === 'CONTROLLER' ? 'Pengendali' : (e.controller ? 'Afiliasi' : ''))"
               >
                 <td>
-                  <b style="color: var(--green);">{{ truncateText(e.investor, 42) }}</b>
+                  <b class="pfL" style="color: var(--green);" title="Klik untuk portofolio" @click.stop="openInvestorPortfolio(e.investor, e.from || '')">{{ truncateText(e.investor, 42) }}</b>
                   <span v-if="e.controller" class="shBadge">
                     {{ e.controller === 'CONTROLLER' ? 'Pengendali' : 'Afiliasi' }}
                   </span>
@@ -622,6 +672,74 @@ const arusSvg = computed(() => {
             </tbody>
           </table>
         </div>
+
+        <!-- Kepemilikan Direksi & Komisaris (LBRE + Laporan IDX Harian) -->
+        <div class="ovChartHead" style="margin-top: 18px;">
+          Kepemilikan direksi &amp; komisaris
+          <span v-if="lbreMgmtRows.length">
+            registrasi {{ perLbreLabel(lbreMgmtRows[0].periode) }}
+            {{ lbreMgmtIdxCount ? `· ${lbreMgmtIdxCount} diperbarui laporan IDX harian` : '· belum ada laporan IDX sesudahnya' }}
+          </span>
+          <span v-else>laporan registrasi bulanan</span>
+        </div>
+        <div v-if="!lbreMgmtRows.length" class="kosongGrafik">
+          Belum ada Laporan Bulanan Registrasi Pemegang Efek untuk {{ activeTicker }}.
+        </div>
+        <template v-else>
+          <div class="tableWrap" style="margin-top: 8px;">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  <th>Jabatan</th>
+                  <th style="text-align: right;">Saham</th>
+                  <th style="text-align: right;">Nilai (est.)</th>
+                  <th style="text-align: right;">Porsi</th>
+                  <th style="text-align: right;">Δ saham</th>
+                  <th>Sumber posisi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(m, idx) in lbreMgmtRows"
+                  :key="idx"
+                  style="cursor: pointer;"
+                  title="Klik untuk riwayat"
+                  @click="openHolderHistory(m.nama, m.jabatan)"
+                >
+                  <td>
+                    <b class="pfL" style="color: var(--green);" title="Klik untuk portofolio" @click.stop="openInvestorPortfolio(m.nama)">{{ m.nama }}</b>
+                    <span v-if="m.status" class="shBadge" style="margin-left: 6px;">
+                      {{ m.status === 'Pengendali' ? 'Pengendali' : 'Afiliasi' }}
+                    </span>
+                  </td>
+                  <td>{{ m.jabatan }}</td>
+                  <td class="num" style="text-align: right;">{{ fmtNum(m.shares) }}</td>
+                  <td class="num" style="text-align: right;">{{ fmtRupiahShort(getActiveEstVal(m.shares)) }}</td>
+                  <td class="num" style="text-align: right; font-weight: 700;">{{ fmtPct(m.pct, 4) }}</td>
+                  <td
+                    class="num"
+                    style="text-align: right;"
+                    :style="{ color: m.delta > 0 ? OI_COLORS.green : m.delta < 0 ? OI_COLORS.red : OI_COLORS.muted }"
+                  >
+                    <div>{{ m.delta == null || m.delta === 0 ? '0' : `${m.delta > 0 ? '+' : ''}${fmtNum(m.delta)}` }}</div>
+                    <div v-if="m.delta" class="shSub">{{ fmtDeltaRupiahShort(getActiveEstVal(m.delta)) }}</div>
+                  </td>
+                  <td>
+                    <span v-if="m.idx && m.idx.length" :style="{ color: OI_COLORS.green }">{{ m.sumber }}</span>
+                    <span v-else>{{ m.sumber }}</span>
+                    <div v-if="m.idx && m.idx.length" class="shSub">
+                      registrasi {{ perLbreShort(m.periode) }}: {{ fmtNum(m.lbre) }}
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="ovNote">
+            Posisi dari Laporan Bulanan Registrasi Pemegang Efek; bila ada laporan perubahan kepemilikan IDX sesudah akhir bulan itu, posisi diganti saldo sesudah transaksi terakhir dan Δ dihitung terhadap posisi registrasi.
+          </div>
+        </template>
       </template>
     </div>
 
@@ -1041,13 +1159,23 @@ const arusSvg = computed(() => {
       </template>
     </div>
 
-    <!-- Sub-tab 6: Radar Kepemilikan (Laporan Bulanan Registrasi Pemegang Efek / LBRE) -->
+    <!-- Sub-tab 6: Portofolio -->
+    <div v-if="activeSubTab === 'port'" class="shPanel">
+      <PortofolioPane
+        :entity-key="selectedKey || `E:${activeTicker}`"
+        :sub-tab="true"
+        @navigate-issuer="() => switchSubTab('sh')"
+      />
+    </div>
+
+    <!-- Sub-tab 7: Radar Kepemilikan (Laporan Bulanan Registrasi Pemegang Efek / LBRE) -->
     <div v-if="activeSubTab === 'lbre'" class="shPanel">
       <RadarKepemilikanSubTab
         :ticker="activeTicker"
         @open-holder-history="(payload) => openHolderHistory(payload.name, payload.role)"
       />
     </div>
+    </template>
 
     <HolderHistoryModal
       :open="histModalOpen"
@@ -1055,6 +1183,14 @@ const arusSvg = computed(() => {
       :investor-name="histModalInvestor"
       :verified-role="histModalRole"
       @close="histModalOpen = false"
+    />
+
+    <InvestorPortfolioModal
+      :open="pfModalOpen"
+      :investor-name="pfModalInvestor"
+      :entity-key="pfModalKey"
+      @close="pfModalOpen = false"
+      @navigate-issuer="() => { forceInvestorNetwork = false; switchSubTab('sh'); }"
     />
   </div>
 </template>

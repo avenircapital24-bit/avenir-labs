@@ -727,6 +727,487 @@ export function hitungTemuanLbre(summaries = []) {
   return out.sort((a, b) => b.w - a.w);
 }
 
+/* ---------- Fase 2: LBRE Management, BAE Detail & IDX Daily Sync ---------- */
+
+const BULAN_PENDEK = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const BULAN_PANJANG = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+export function perLbreLabel(p) {
+  if (!p || !String(p).includes('-')) return p || '';
+  const [y, m] = String(p).split('-');
+  return `${BULAN_PANJANG[Number(m)] || m} ${y}`;
+}
+
+export function perLbreShort(p) {
+  if (!p || !String(p).includes('-')) return p || '';
+  const [y, m] = String(p).split('-');
+  return `${BULAN_PENDEK[Number(m)] || m} ${y.slice(2)}`;
+}
+
+export function bulanLalu(p) {
+  const parts = String(p || '').split('-').map(Number);
+  if (parts.length < 2) return p;
+  let [y, m] = parts;
+  m -= 1;
+  if (!m) {
+    m = 12;
+    y -= 1;
+  }
+  return `${y}-${m < 10 ? '0' : ''}${m}`;
+}
+
+export function akhirBulan(p) {
+  const [y, m] = String(p || '').split('-').map(Number);
+  if (!y || !m) return '';
+  const d = new Date(Date.UTC(y, m, 0));
+  return d.toISOString().slice(0, 10);
+}
+
+export function kunciNama(n) {
+  return String(n || '').toLowerCase().replace(/[^a-z]/g, '');
+}
+
+export function levDistance(a, b) {
+  const m = a.length;
+  const n = b.length;
+  const d = [];
+  for (let i = 0; i <= m; i++) d[i] = [i];
+  for (let k = 0; k <= n; k++) d[0][k] = k;
+  for (let i = 1; i <= m; i++) {
+    for (let k = 1; k <= n; k++) {
+      d[i][k] = Math.min(
+        d[i - 1][k] + 1,
+        d[i][k - 1] + 1,
+        d[i - 1][k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1)
+      );
+    }
+  }
+  return d[m][n];
+}
+
+export function samaNama(a, b) {
+  const ka = kunciNama(a);
+  const kb = kunciNama(b);
+  if (!ka || !kb) return false;
+  return ka === kb || (ka.slice(0, 6) === kb.slice(0, 6) && levDistance(ka, kb) <= 2);
+}
+
+export function judulText(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/(^|[\s\/(])([a-z])/g, (_, b, c) => b + c.toUpperCase());
+}
+
+export function jabL(r, nama) {
+  const list = (r && r.baeLamp && r.baeLamp.jabatan) || [];
+  const k = kunciNama(nama);
+  return list.find((y) => {
+    const q = kunciNama(y.nama);
+    return (
+      samaNama(y.nama, nama) ||
+      (k.length >= 8 && (q.startsWith(k) || k.startsWith(q))) ||
+      (k.length >= 8 && q.startsWith(k.slice(0, 10)))
+    );
+  }) || null;
+}
+
+export function jabD(r, m) {
+  if (!m) return '';
+  const x = jabL(r, m.nama);
+  return x && x.jabatan ? judulText(x.jabatan) : (m.jabatan || '');
+}
+
+export function namaD(r, m) {
+  if (!m) return '';
+  const x = jabL(r, m.nama);
+  if (x && /\($/.test(String(m.nama || '').replace(/\s*\w*$/, '(')) && x.nama.length > String(m.nama || '').length) {
+    return judulText(x.nama);
+  }
+  return m.nama || '';
+}
+
+function getIdxDisclosuresAfter(ticker, nama, tgl, historyData) {
+  const changes = historyData?.insiderData?.changes || [];
+  const lapIdx = (typeof window !== 'undefined' && Array.isArray(window.LAPORAN_IDX)) ? window.LAPORAN_IDX : [];
+  const out = [];
+
+  changes.forEach((c) => {
+    if (c.source !== 'IDX') return;
+    if (c.ticker !== ticker) return;
+    const cDate = String(c.date || '');
+    if (!cDate || cDate <= tgl) return;
+    if (!samaNama(c.investor, nama)) return;
+    out.push({
+      tanggalLapor: cDate,
+      sahamSesudah: c.latestShares,
+      suaraSesudah: c.latestPct,
+    });
+  });
+
+  lapIdx.forEach((x) => {
+    if (x.ticker !== ticker) return;
+    if (!x.tanggalLapor || x.tanggalLapor <= tgl) return;
+    if (!samaNama(x.pelapor, nama)) return;
+    out.push({
+      tanggalLapor: x.tanggalLapor,
+      sahamSesudah: x.sahamSesudah,
+      suaraSesudah: x.suaraSesudah,
+    });
+  });
+
+  return out.sort((a, b) => String(a.tanggalLapor).localeCompare(String(b.tanggalLapor)));
+}
+
+export function posisiManajemen(lbreData, ticker, historyData = null) {
+  if (!lbreData || !ticker) return [];
+  const P = getLbrePeriods(lbreData).filter((p) => lbreData[p]?.[ticker]);
+  if (!P.length) return [];
+  const p = P[P.length - 1];
+  const r = lbreData[p][ticker];
+  const tgl = akhirBulan(p);
+  const tot = getLbreLt5(r, 'Total')?.now || getLbreFreeFloat(r, 'Jumlah saham tercatat')?.now;
+  const porsi = (sh, rep) => (tot && sh != null ? (100 * sh) / tot : rep);
+
+  return (r.mgmt || [])
+    .map((m) => {
+      const idxList = getIdxDisclosuresAfter(ticker, m.nama, tgl, historyData);
+      const x = idxList[idxList.length - 1] || null;
+      const shares = x && x.sahamSesudah != null ? x.sahamSesudah : m.now;
+      const pct = x && x.suaraSesudah != null ? x.suaraSesudah : porsi(m.now, m.nowPct);
+      const delta = x && x.sahamSesudah != null && m.now != null
+        ? x.sahamSesudah - m.now
+        : (m.prev != null && m.now != null ? m.now - m.prev : null);
+      return {
+        nama: namaD(r, m),
+        jabatan: jabD(r, m),
+        status: m.pengendali ? 'Pengendali' : m.afiliasi ? 'Afiliasi pengendali' : '',
+        lbre: m.now,
+        lbrePct: m.nowPct,
+        lbreDelta: m.prev != null && m.now != null ? m.now - m.prev : null,
+        periode: p,
+        shares,
+        pct,
+        delta,
+        sumber: x ? `Laporan IDX ${x.tanggalLapor}` : `Registrasi ${perLbreShort(p)}`,
+        idx: idxList,
+      };
+    })
+    .sort((a, b) => (b.shares || 0) - (a.shares || 0));
+}
+
+export function syncManagementFromLbre(lbreData, historyData = null) {
+  if (typeof window === 'undefined' || !lbreData) return;
+  const baseRoster = Array.isArray(window.__BASE_MANAGEMENT_ROSTER)
+    ? window.__BASE_MANAGEMENT_ROSTER
+    : (window.__BASE_MANAGEMENT_ROSTER = (window.AVENIR_MANAGEMENT_ROSTER || []).slice());
+  const baseHoldings = Array.isArray(window.__BASE_MANAGEMENT_HOLDINGS)
+    ? window.__BASE_MANAGEMENT_HOLDINGS
+    : (window.__BASE_MANAGEMENT_HOLDINGS = (window.AVENIR_MANAGEMENT_HOLDINGS || []).slice());
+
+  const roster = baseRoster.slice();
+  const hold = baseHoldings.slice();
+
+  const periods = getLbrePeriods(lbreData);
+  const tickerSet = new Set();
+  periods.forEach((p) => {
+    Object.keys(lbreData[p] || {}).forEach((t) => tickerSet.add(t));
+  });
+
+  tickerSet.forEach((t) => {
+    posisiManajemen(lbreData, t, historyData).forEach((m) => {
+      roster.push({
+        ticker: t,
+        name: m.nama,
+        role: m.jabatan,
+        verified: true,
+        shares: m.shares,
+        pct: m.pct,
+        delta: m.delta,
+        status: m.status,
+        source: m.sumber,
+      });
+    });
+
+    const pList = periods.filter((p) => lbreData[p]?.[t]);
+    pList.forEach((p, idx) => {
+      (lbreData[p][t].mgmt || []).forEach((m) => {
+        if (idx === 0 && m.prev != null) {
+          hold.push({
+            ticker: t,
+            name: m.nama,
+            as_of: akhirBulan(bulanLalu(p)),
+            shares: m.prev,
+            pct: m.prevPct,
+            verified: true,
+            source: `Registrasi ${perLbreShort(p)} (kolom sebelumnya)`,
+          });
+        }
+        hold.push({
+          ticker: t,
+          name: m.nama,
+          as_of: akhirBulan(p),
+          shares: m.now,
+          pct: m.nowPct,
+          verified: true,
+          source: `Registrasi ${perLbreShort(p)}`,
+        });
+      });
+    });
+  });
+
+  window.AVENIR_MANAGEMENT_ROSTER = roster;
+  window.AVENIR_MANAGEMENT_HOLDINGS = hold;
+}
+
+/* ---------- Fase 3 & 4: Portofolio Pemegang Saham & Grup Konglomerasi ---------- */
+
+export const PF_COLORS = ['#5B8DEF', '#3DC9E0', '#8BD94A', '#F2C94C', '#F2994A', '#B589F5', '#2BD4B0', '#E8742C'];
+
+export const JENIS_COLORS = {
+  Signifikan: '#C9A227',
+  Relasi: '#7C7C76',
+  'Klaim sumber': '#B589F5',
+  Terkendali: '#46C46E',
+  'Diduga afiliasi': '#E0973E',
+  Minor: '#5B8DEF',
+  Minoritas: '#5B8DEF',
+  Manual: '#6BB6FF',
+};
+
+function parsePfPct(x) {
+  const m = String(x || '').replace(/\s/g, '').replace('%', '').replace(/\./g, '').replace(',', '.');
+  const v = parseFloat(m);
+  return isFinite(v) ? v : null;
+}
+
+export function pfKunci(data, nama, key) {
+  const entities = data?.entities || {};
+  const outEdges = data?.outEdges || {};
+  const eks = {};
+  const pre = {};
+  Object.keys(entities).forEach((k) => {
+    const e = entities[k];
+    if (!e || e.kind !== 'investor' || !(outEdges[k] || []).length) return;
+    const q = kunciNama(e.label || e.name);
+    if (!q) return;
+    (eks[q] = eks[q] || []).push(k);
+    (pre[q.slice(0, 6)] = pre[q.slice(0, 6)] || []).push(k);
+  });
+
+  if (key && key.startsWith('E:')) {
+    const q0 = kunciNama(nama).replace(/tbk$/, '');
+    let ks = (outEdges[key] || []).length ? [key] : [];
+    Object.keys(eks).forEach((q) => {
+      if (q.replace(/tbk$/, '') === q0) ks = ks.concat(eks[q]);
+    });
+    return ks;
+  }
+  if (key && (outEdges[key] || []).length) return [key];
+  const q = kunciNama(nama);
+  if (eks[q]) return eks[q];
+  return (pre[q.slice(0, 6)] || []).filter((k) => levDistance(kunciNama(entities[k]?.label || entities[k]?.name), q) <= 2);
+}
+
+export function pfKumpul(data, lbreData, historyData, nama, key) {
+  const outEdges = data?.outEdges || {};
+  const latestDate = data?.stats?.latestDate || '—';
+  const rows = {};
+  const tidak = [];
+
+  pfKunci(data, nama, key).forEach((k) => {
+    (outEdges[k] || []).forEach((e) => {
+      if (!rows[e.ticker]) {
+        rows[e.ticker] = {
+          t: e.ticker,
+          emiten: e.issuer,
+          saham: 0,
+          pct: 0,
+          src: `KSEI ≥1% · ${latestDate}`,
+        };
+      }
+      rows[e.ticker].saham += e.shares || 0;
+      rows[e.ticker].pct += e.pct || 0;
+    });
+  });
+
+  if (lbreData) {
+    const periods = getLbrePeriods(lbreData);
+    const tkSet = new Set();
+    periods.forEach((p) => Object.keys(lbreData[p] || {}).forEach((t) => tkSet.add(t)));
+
+    tkSet.forEach((t) => {
+      const r = getLbreRecord(lbreData, t);
+      if (!r) return;
+      const tot = getLbreLt5(r, 'Total')?.now || getLbreFreeFloat(r, 'Jumlah saham tercatat')?.now;
+      const mgmtMatch = posisiManajemen(lbreData, t, historyData).find((x) => samaNama(x.nama, nama));
+      if (mgmtMatch && mgmtMatch.shares) {
+        rows[t] = {
+          t,
+          emiten: r.nama,
+          saham: mgmtMatch.shares,
+          pct: mgmtMatch.pct,
+          src: `${mgmtMatch.sumber} · ${mgmtMatch.jabatan}`,
+        };
+      } else {
+        const bigMatch = (r.big || []).find((x) => samaNama(x.nama, nama));
+        if (bigMatch && bigMatch.now) {
+          rows[t] = {
+            t,
+            emiten: r.nama,
+            saham: bigMatch.now,
+            pct: bigMatch.nowPct,
+            src: `Registrasi ${perLbreShort(r.period)} · ≥5%`,
+          };
+        }
+      }
+
+      (r.ubo || []).forEach((u) => {
+        if (!samaNama(String(u.nama || '').replace(/\*/g, ''), nama)) return;
+        const pctU = parsePfPct(u.kepemilikan);
+        if (pctU == null || !tot) return;
+        tidak.push({
+          t,
+          emiten: r.nama,
+          lewat: u.langsung === 'Ya' ? 'Langsung' : (u.pemegangLangsung || '—'),
+          pct: pctU,
+          saham: (tot * pctU) / 100,
+        });
+      });
+    });
+  }
+
+  return { rows: Object.values(rows), tidak };
+}
+
+export function buildGroupTotalSharesMap(data) {
+  const map = {};
+  (data?.edges || []).forEach((e) => {
+    if (e.pct > 0.3 && e.shares) {
+      const v = (e.shares / e.pct) * 100;
+      if (!map[e.ticker] || e.pct > map[e.ticker].p) {
+        map[e.ticker] = { p: e.pct, v };
+      }
+    }
+  });
+  return map;
+}
+
+export function buildGroupPortfolio(data, eodData, viaData, g, totalSharesMap = null) {
+  const totMap = totalSharesMap || buildGroupTotalSharesMap(data);
+  const V = (viaData || {})[g.label || g.nama] || {};
+  const m = {};
+
+  function isi(t, nama, pct, jenis, via = '', top = '', st = '') {
+    const tot = totMap[t]?.v || null;
+    const eod = getEodClose(t, null, eodData);
+    const saham = tot && pct != null ? (tot * pct) / 100 : null;
+    m[t] = {
+      t,
+      nama,
+      pct,
+      jenis,
+      via,
+      top,
+      st,
+      saham,
+      px: eod ? eod.price : null,
+      nilai: saham && eod ? saham * eod.price : null,
+      key: `E:${t}`,
+    };
+  }
+
+  (g.issuers || []).forEach((i) => {
+    const v = V[i.ticker];
+    let pct = null;
+    let jenis = 'Relasi';
+    let via = '';
+    let st = '';
+    const top = v ? v.top : '';
+    if (v) {
+      const ya = (v.rows || []).filter((r) => r.hit === 'Ya' && r.pct);
+      via = ya.map((r) => r.h).join(' + ');
+      st = ya.length ? ya[0].st : (v.rows?.[0]?.st || '');
+      if (v.minor) {
+        if (v.known) {
+          pct = v.pct;
+          jenis = v.peran === 'Pengendali (diuji)' ? 'Terkendali' : String(v.peran || '').startsWith('Signifikan') ? 'Signifikan' : 'Minoritas';
+        }
+      } else {
+        pct = i.controllerPct;
+        jenis = 'Terkendali';
+      }
+    } else if (!String(i.jenis || '').startsWith('Minoritas')) {
+      pct = i.controllerPct;
+      jenis = 'Terkendali';
+    }
+    isi(i.ticker, i.issuer, pct, jenis, via, top, st);
+  });
+
+  (g.holdings || g.claims || []).forEach((h) => {
+    if (h.ticker && h.pct != null && !m[h.ticker]) {
+      isi(
+        h.ticker,
+        h.issuer || h.ticker,
+        h.pct,
+        h.suspected ? 'Diduga afiliasi' : h.controlling ? 'Terkendali' : 'Minoritas',
+        h.holder || ''
+      );
+    }
+  });
+
+  (g.manualIssuers || []).forEach((h) => {
+    if (h.ticker && h.pct != null && !m[h.ticker]) {
+      isi(h.ticker, h.issuer || h.ticker, h.pct, 'Manual');
+    }
+  });
+
+  const rows = Object.values(m).sort((a, b) => (b.nilai || 0) - (a.nilai || 0) || (a.pct == null) - (b.pct == null));
+  const ada = rows.filter((r) => r.pct != null);
+  return {
+    rows,
+    total: rows.reduce((a, r) => a + (r.nilai || 0), 0),
+    n: ada.length,
+    relasi: rows.length - ada.length,
+  };
+}
+
+export function findGroupForEntity(data, viaData, key, rows, nama) {
+  const groupsObj = data?.groups || {};
+  const list = Object.entries(groupsObj).map(([name, g]) => ({
+    ...g,
+    nama: name,
+    label: g.label || name,
+    issuers: Array.isArray(g.issuers) ? g.issuers : [],
+  }));
+  if (!list.length) return null;
+
+  let best = null;
+  if (key.startsWith('E:')) {
+    const t = key.slice(2);
+    list.forEach((g) => {
+      const it = g.issuers.find((x) => (typeof x === 'string' ? x : x.ticker) === t);
+      if (!it) return;
+      const v = ((viaData || {})[g.label] || {})[t];
+      const ctrlPct = typeof it === 'object' ? (it.controllerPct || 0) : 0;
+      const jenis = typeof it === 'object' ? it.jenis : '';
+      const p = v ? (v.minor ? (v.known ? v.pct : 0) : ctrlPct) : (String(jenis || '').startsWith('Minoritas') ? 0 : ctrlPct);
+      if (p > 0 && (!best || p > best.p)) best = { g, p };
+    });
+    return best ? best.g : null;
+  }
+
+  const uboMatch = list.find((g) => g.ubo && samaNama(g.ubo, nama));
+  if (uboMatch) return uboMatch;
+
+  const ctl = (rows || []).filter((r) => r.ctl === 'CONTROLLER' || r.pct >= 20).map((r) => r.t);
+  list.forEach((g) => {
+    const set = g.issuers.map((i) => (typeof i === 'string' ? i : i.ticker));
+    const ov = ctl.filter((t2) => set.includes(t2)).length + ((rows || []).some((r) => r.t === g.jangkar && r.pct >= 5) ? 1 : 0);
+    if (ov && (!best || ov > best.ov)) best = { g, ov };
+  });
+  return best ? best.g : null;
+}
+
 
 
 

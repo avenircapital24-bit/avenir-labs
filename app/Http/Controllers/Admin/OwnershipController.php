@@ -511,6 +511,25 @@ class OwnershipController extends Controller
         ]);
     }
 
+    public function getViaData()
+    {
+        $filePath = Storage::disk('public')->path('ownership_data/avenir_via.json');
+        if (!file_exists($filePath)) {
+            $fallback = resource_path('data/avenir_via.json');
+            if (file_exists($fallback)) {
+                $filePath = $fallback;
+            } else {
+                return response()->json(new \stdClass());
+            }
+        }
+
+        return response()->file($filePath, [
+            'Content-Type' => 'application/json; charset=utf-8',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-cache, must-revalidate',
+        ]);
+    }
+
     protected function ingestIdxDisclosures(array $items): int
     {
         $dir = storage_path('app/public/ownership_data');

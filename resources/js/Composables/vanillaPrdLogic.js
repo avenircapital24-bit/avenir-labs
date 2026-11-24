@@ -993,7 +993,24 @@ function wireNet(svg){
       if(NET.dragNode)return;
       const e=ent(key);
       const owners=(inEdges[key]||[]).length, holds=(outEdges[key]||[]).length;
-      tip.innerHTML=`<b>${e.ticker?e.ticker+' · ':''}${shortLabel(e.label,30)}</b><br/><span class="rt">${e.kind==='issuer'?'Emiten':'Investor'} · ◄ dimiliki oleh ${owners} · memiliki ► ${holds}</span>`;
+      let estHtml='';
+      const E=window.AVENIR_EOD;
+      if(E&&E.c){
+        const edgesForVal=e.kind==='issuer'?(inEdges[key]||[]):(outEdges[key]||[]);
+        let totVal=0, hasVal=false;
+        edgesForVal.forEach(ed=>{
+          const arr=E.c[ed.ticker];
+          if(arr&&arr.length&&ed.shares){
+            let idx=arr.length-1; while(idx>=0&&!arr[idx])idx--;
+            if(idx>=0){ totVal+=ed.shares*arr[idx]; hasVal=true; }
+          }
+        });
+        if(hasVal){
+          const fmtRp=totVal>=1e12?`Rp ${(totVal/1e12).toFixed(2).replace('.',',')} T`:totVal>=1e9?`Rp ${(totVal/1e9).toFixed(1).replace('.',',')} M`:`Rp ${Math.round(totVal/1e6).toLocaleString('id-ID')} jt`;
+          estHtml=`<br/><span class="rt">Nilai (est.): <b style="color:#46C46E">${fmtRp}</b>${e.kind==='investor'?' · Klik untuk portofolio lengkap ↗':''}</span>`;
+        }
+      }
+      tip.innerHTML=`<b>${e.ticker?e.ticker+' · ':''}${shortLabel(e.label,30)}</b><br/><span class="rt">${e.kind==='issuer'?'Emiten':'Investor'} · ◄ dimiliki oleh ${owners} · memiliki ► ${holds}</span>${estHtml}`;
       tip.style.display='block';
       svg.querySelectorAll('.netnode,.netlink,.nlabel,.elabel').forEach(el=>el.classList.add('dim'));
       svg.querySelectorAll('.elabel').forEach(el=>el.classList.remove('show'));

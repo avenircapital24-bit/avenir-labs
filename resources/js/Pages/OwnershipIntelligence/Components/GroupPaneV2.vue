@@ -1,21 +1,43 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { rawOwnershipData, setSelected } from '@/Composables/useOwnershipLogic';
-import { OI_COLORS, fmtNum, fmtPct, truncateText } from '@/Composables/useOwnershipV2Helpers';
+import {
+  rawOwnershipData,
+  eodData,
+  viaData,
+  setSelected,
+} from '@/Composables/useOwnershipLogic';
+import {
+  OI_COLORS,
+  PF_COLORS,
+  JENIS_COLORS,
+  fmtNum,
+  fmtPct,
+  fmtRupiahShort,
+  truncateText,
+  buildGroupTotalSharesMap,
+  buildGroupPortfolio,
+} from '@/Composables/useOwnershipV2Helpers';
 import BidirectionalBar from './BidirectionalBar.vue';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
 
 const emit = defineEmits(['navigate-issuer']);
 
 const searchQuery = ref('');
-const sortBy = ref('emiten'); // 'emiten' | 'bobot' | 'nama'
+const sortBy = ref('nilai'); // 'nilai' | 'emiten' | 'nama'
+const openGroups = ref({});
+const showAll = ref(false);
 const activeModalGroup = ref(null);
+
+const totalSharesMap = computed(() => {
+  return buildGroupTotalSharesMap(rawOwnershipData.value);
+});
 
 const allGroupsList = computed(() => {
   const data = rawOwnershipData.value;
   if (!data || !data.groups) return [];
   const audits = data.audits || {};
   const entities = data.entities || {};
+  const totMap = totalSharesMap.value;
 
   return Object.entries(data.groups).map(([name, g]) => {
     const rawIssuers = Array.isArray(g.issuers) ? g.issuers : [];
@@ -29,13 +51,12 @@ const allGroupsList = computed(() => {
         issuer: (typeof it === 'object' && it.issuer) || ent.label || tkr,
         controllerPct: Number(pct) || 0,
         controlLabel: (typeof it === 'object' && it.controlLabel) || aud.controlLabel || '—',
+        jenis: (typeof it === 'object' && it.jenis) || '',
       };
     }).sort((a, b) => b.controllerPct - a.controllerPct);
 
     const tier = g.tier || (g.ubo ? 'A' : 'C');
-    const totalWeight = issuers.reduce((acc, i) => acc + i.controllerPct, 0);
-
-    return {
+    const groupObj = {
       id: g.id || name,
       nama: name,
       label: g.label || name,
@@ -50,64 +71,49 @@ const allGroupsList = computed(() => {
       sumberUbo: g.sumberUbo || '',
       issuers,
       jumlah: issuers.length,
-      bobot: totalWeight,
+      holdings: Array.isArray(g.holdings) ? g.holdings : [],
+      manualIssuers: Array.isArray(g.manualIssuers) ? g.manualIssuers : [],
       claims: Array.isArray(g.claims) ? g.claims : (Array.isArray(g.holdings) ? g.holdings : []),
       rantai: Array.isArray(g.rantai) ? g.rantai : [],
+    };
+
+    const portfolio = buildGroupPortfolio(data, eodData.value, viaData.value, groupObj, totMap);
+
+    return {
+      ...groupObj,
+      portfolio,
     };
   });
 });
 
-const summaryStats = computed(() => {
-  const list = allGroupsList.value;
-  const tierCounts = { A: 0, B: 0, C: 0, D: 0, E: 0 };
-  const issuerSet = new Set();
-
-  list.forEach((g) => {
-    if (tierCounts[g.tier] !== undefined) tierCounts[g.tier]++;
-    g.issuers.forEach((i) => issuerSet.add(i.ticker));
-  });
-
-  return {
-    totalGroups: list.length,
-    tierCounts,
-    coveredIssuers: issuerSet.size,
-  };
+const totalAllGroupsValue = computed(() => {
+  return allGroupsList.value.reduce((a, g) => a + (g.portfolio.total || 0), 0);
 });
 
 const filteredGroups = computed(() => {
-  const q = searchQuery.value.trim().toUpperCase();
+  const q = searchQuery.value.trim().toLowerCase();
   let list = allGroupsList.value;
 
   if (q) {
     list = list.filter((g) => {
-      if (g.label.toUpperCase().includes(q)) return true;
-      if (g.ubo.toUpperCase().includes(q)) return true;
-      return g.issuers.some((i) => i.ticker.toUpperCase().includes(q) || i.issuer.toUpperCase().includes(q));
+      const hay = `${g.label} ${g.ubo} ${g.portfolio.rows.map((r) => `${r.t} ${r.nama}`).join(' ')}`.toLowerCase();
+      return hay.includes(q);
     });
   }
 
   const sorted = [...list];
-  if (sortBy.value === 'bobot') {
-    sorted.sort((a, b) => b.bobot - a.bobot || b.jumlah - a.jumlah);
+  if (sortBy.value === 'emiten') {
+    sorted.sort((a, b) => b.portfolio.n - a.portfolio.n || b.portfolio.total - a.portfolio.total);
   } else if (sortBy.value === 'nama') {
     sorted.sort((a, b) => a.label.localeCompare(b.label));
   } else {
-    sorted.sort((a, b) => b.jumlah - a.jumlah || b.bobot - a.bobot);
+    sorted.sort((a, b) => b.portfolio.total - a.portfolio.total || b.portfolio.n - a.portfolio.n);
   }
   return sorted;
 });
 
-const topChartItems = computed(() => {
-  return filteredGroups.value
-    .filter((g) => g.jumlah > 0)
-    .map((g) => ({
-      label: g.label,
-      sub: `${g.tier} · ${truncateText(g.ubo, 30)}`,
-      value: g.jumlah,
-      teks: `${g.jumlah} emiten`,
-      warna: OI_COLORS.blue,
-      meta: g,
-    }));
+const visibleGroups = computed(() => {
+  return showAll.value ? filteredGroups.value : filteredGroups.value.slice(0, 30);
 });
 
 const modalBarItems = computed(() => {
@@ -123,8 +129,29 @@ const modalBarItems = computed(() => {
   }));
 });
 
-function tierLabel(t) {
-  return { A: 'UBO', B: 'Terkait', C: 'Induk', D: 'Belum cukup', E: 'Individu' }[t] || '—';
+function toggleGroup(label) {
+  openGroups.value = {
+    ...openGroups.value,
+    [label]: !openGroups.value[label],
+  };
+}
+
+function getCompositionSegments(portfolio) {
+  const tot = portfolio.total;
+  if (!tot) return [];
+  const top = portfolio.rows.slice(0, 7);
+  const topSum = top.reduce((a, r) => a + (r.nilai || 0), 0);
+  const lain = tot - topSum;
+  const bag = top.map((r, i) => ({
+    label: r.t,
+    nilai: r.nilai || 0,
+    pct: (100 * (r.nilai || 0)) / tot,
+    color: PF_COLORS[i % PF_COLORS.length],
+  }));
+  if (lain > 0.5) {
+    bag.push({ label: 'Lainnya', nilai: lain, pct: (100 * lain) / tot, color: '#6E7B73' });
+  }
+  return bag;
 }
 
 function jumpToIssuer(ticker) {
@@ -136,111 +163,234 @@ function jumpToIssuer(ticker) {
 
 <template>
   <div>
-    <!-- Bilah Ringkasan Konglomerasi -->
-    <div class="ovStrip">
-      <div class="ovKotak">
-        <div class="k">Grup terkonsolidasi</div>
-        <div class="v num">{{ fmtNum(summaryStats.totalGroups) }}</div>
-        <div class="n">master konglomerasi Avenir</div>
-      </div>
-      <div class="ovKotak">
-        <div class="k">UBO eksplisit (A)</div>
-        <div class="v num" :style="{ color: OI_COLORS.green }">{{ fmtNum(summaryStats.tierCounts.A) }}</div>
-        <div class="n">dilaporkan emiten jangkar</div>
-      </div>
-      <div class="ovKotak">
-        <div class="k">Tokoh / keluarga (B)</div>
-        <div class="v num" :style="{ color: OI_COLORS.amber }">{{ fmtNum(summaryStats.tierCounts.B) }}</div>
-        <div class="n">terkait, belum tentu UBO</div>
-      </div>
-      <div class="ovKotak">
-        <div class="k">Induk korporasi (C)</div>
-        <div class="v num" :style="{ color: OI_COLORS.blue }">{{ fmtNum(summaryStats.tierCounts.C) }}</div>
-        <div class="n">UBO orang belum ditelusuri</div>
-      </div>
-      <div class="ovKotak">
-        <div class="k">Belum cukup bukti (D)</div>
-        <div class="v num" :style="{ color: OI_COLORS.muted }">{{ fmtNum(summaryStats.tierCounts.D) }}</div>
-        <div class="n">perlu riset lanjutan</div>
-      </div>
-      <div class="ovKotak">
-        <div class="k">Emiten tercakup</div>
-        <div class="v num">{{ fmtNum(summaryStats.coveredIssuers) }}</div>
-        <div class="n">punya kaitan grup</div>
+    <!-- Header Bergaya Portofolio -->
+    <div class="lbHead">
+      <div>
+        <div class="lbT">Grup Konglomerasi</div>
+        <div class="lbS">
+          {{ fmtNum(allGroupsList.length) }} grup · portofolio stake grup di emiten (terkendali ≥20%, diduga afiliasi, minor 1–20%, manual) · nilai = stake × harga EOD terakhir
+        </div>
       </div>
     </div>
 
-    <div class="ovNote" style="padding: 0 0 12px;">
-      Tingkat bukti: <b>A</b> UBO dilaporkan resmi · <b>B</b> tokoh atau keluarga terkait ·
-      <b>C</b> induk korporasi atau negara · <b>D</b> identitas belum cukup dibuktikan · <b>E</b> investor individu.
-    </div>
-
-    <!-- Grafik Bar Top Grup -->
-    <div class="ovChart">
-      <div class="ovChartHead">
-        Grup dengan emiten terbanyak
-        <span>14 teratas</span>
-      </div>
-      <BidirectionalBar
-        :items="topChartItems"
-        :limit="14"
-        :clickable="true"
-        sort-options="unidirectional"
-        @select="(item) => { if (item.meta) activeModalGroup = item.meta; }"
-      />
-    </div>
-
-    <!-- Bar Pencarian & Urutan -->
-    <div class="ovBar">
+    <!-- Search & Sort Bar -->
+    <div class="gpBar">
       <input
         v-model="searchQuery"
-        class="ovCari"
-        placeholder="Cari grup, UBO, atau ticker…"
+        class="gpIn"
+        placeholder="Cari grup, UBO, atau kode emiten…"
+        @input="showAll = false"
       />
-      <button type="button" class="ovPil" :class="{ on: sortBy === 'emiten' }" @click="sortBy = 'emiten'">Terbanyak emiten</button>
-      <button type="button" class="ovPil" :class="{ on: sortBy === 'bobot' }" @click="sortBy = 'bobot'">Bobot kendali</button>
-      <button type="button" class="ovPil" :class="{ on: sortBy === 'nama' }" @click="sortBy = 'nama'">Abjad</button>
-      <span class="ovHasil">{{ fmtNum(filteredGroups.length) }} grup</span>
-    </div>
-
-    <!-- Grid Kartu Konglomerasi -->
-    <div v-if="!filteredGroups.length" class="kosongGrafik">
-      Tidak ada grup konglomerasi yang sesuai dengan pencarian.
-    </div>
-    <div v-else class="grpGrid">
-      <div
-        v-for="g in filteredGroups"
-        :key="g.id"
-        class="grpCard"
-        @click="activeModalGroup = g"
-      >
-        <div class="grpTop">
-          <div class="grpNama">{{ g.label }}</div>
-          <div class="grpJml">{{ g.jumlah }} emiten</div>
-        </div>
-        <div class="grpUbo" :class="`tier-${g.tier}`">
-          <span class="grpTier">{{ g.tier }}</span>
-          {{ tierLabel(g.tier) }} · {{ truncateText(g.ubo, 36) }}
-        </div>
-        <div v-if="g.kategori" class="grpKat">
-          {{ g.kategori }}<template v-if="g.jangkar"> · jangkar {{ g.jangkar }}</template>
-        </div>
-        <div class="grpChips">
-          <span v-for="it in g.issuers.slice(0, 12)" :key="it.ticker" class="grpChip">
-            <b>{{ it.ticker }}</b>
-            <i
-              v-if="it.controllerPct"
-              :style="{ color: it.controllerPct >= 50 ? OI_COLORS.green : it.controllerPct >= 20 ? OI_COLORS.amber : OI_COLORS.muted }"
-            >
-              {{ it.controllerPct.toFixed(1) }}%
-            </i>
-          </span>
-          <span v-if="g.jumlah > 12" class="grpChip more">+{{ g.jumlah - 12 }}</span>
-        </div>
+      <div class="shFilter" style="margin: 0;">
+        <button type="button" class="ovPil" :class="{ on: sortBy === 'nilai' }" @click="sortBy = 'nilai'">
+          Nilai terbesar
+        </button>
+        <button type="button" class="ovPil" :class="{ on: sortBy === 'emiten' }" @click="sortBy = 'emiten'">
+          Emiten terbanyak
+        </button>
+        <button type="button" class="ovPil" :class="{ on: sortBy === 'nama' }" @click="sortBy = 'nama'">
+          Abjad
+        </button>
       </div>
     </div>
 
-    <!-- Modal Rincian Grup -->
+    <div class="ovNote" style="margin: 0 0 12px;">
+      Jumlah seluruh grup ≈ <b>{{ fmtRupiahShort(totalAllGroupsValue) }}</b>. Porsi grup = persen pemegang legal yang terhubung ke grup (lihat "via" di tiap baris; sumber: sheet Jalur Via di master), bukan persen pengendali emiten. Relasi tanpa pemegang ≥1% yang terhubung tidak dihitung. Saham setara = porsi × total saham emiten (turunan KSEI); emiten yang dimiliki lebih dari satu grup terhitung di tiap grup. Klik grup untuk membuka portofolionya, klik emiten untuk membuka kartunya.
+    </div>
+
+    <!-- Daftar Kartu Konglomerasi Accordion -->
+    <div v-if="!visibleGroups.length" class="kosongGrafik">
+      Tidak ada grup yang cocok.
+    </div>
+    <div v-else>
+      <div
+        v-for="g in visibleGroups"
+        :key="g.id"
+        class="groupCard gpCard"
+        :class="{ open: !!openGroups[g.label] }"
+      >
+        <div class="gpHead" @click="toggleGroup(g.label)">
+          <div class="gpNm">
+            <div class="gpT">{{ g.label }}</div>
+            <div class="shSub">
+              {{ [g.kategori, g.tier ? `Tier ${g.tier}` : '', g.ubo ? `UBO ${g.ubo}` : ''].filter(Boolean).join(' · ') }}
+            </div>
+          </div>
+          <div class="gpNum">
+            <div class="gpV">{{ g.portfolio.total ? fmtRupiahShort(g.portfolio.total) : '—' }}</div>
+            <div class="shSub">
+              {{ g.portfolio.n }} emiten · {{ g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').length }} terkendali
+            </div>
+          </div>
+          <div class="gpCh">{{ openGroups[g.label] ? '▾' : '▸' }}</div>
+        </div>
+
+        <!-- Mini stacked bar -->
+        <div v-if="g.portfolio.total" class="lbBar gpMini">
+          <i
+            v-for="(r, idx) in g.portfolio.rows.slice(0, 8)"
+            :key="idx"
+            :style="{ width: `${(100 * (r.nilai || 0)) / g.portfolio.total}%`, background: PF_COLORS[idx % PF_COLORS.length] }"
+            :title="r.t"
+          ></i>
+        </div>
+
+        <!-- Expanded Body -->
+        <div v-if="openGroups[g.label]" class="gpBody">
+          <div class="ovStrip">
+            <div class="ovKotak">
+              <div class="k">Total nilai kepemilikan (est.)</div>
+              <div class="v">{{ fmtRupiahShort(g.portfolio.total) }}</div>
+              <div class="n">stake grup × harga EOD</div>
+            </div>
+            <div class="ovKotak">
+              <div class="k">Emiten</div>
+              <div class="v">{{ g.portfolio.n }}</div>
+              <div class="n">
+                {{ g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').length }} terkendali ·
+                {{ g.portfolio.rows.filter((r) => r.jenis === 'Signifikan').length }} signifikan
+                <template v-if="g.portfolio.relasi"> · +{{ g.portfolio.relasi }} relasi tanpa stake</template>
+              </div>
+            </div>
+            <div class="ovKotak">
+              <div class="k">Nilai emiten terkendali</div>
+              <div class="v">
+                {{ fmtRupiahShort(g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0)) }}
+              </div>
+              <div class="n">
+                {{
+                  g.portfolio.total
+                    ? `${Math.round((100 * g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0)) / g.portfolio.total)}%`
+                    : '0%'
+                }} dari total
+              </div>
+            </div>
+            <div class="ovKotak">
+              <div class="k">Posisi terbesar</div>
+              <div class="v">{{ g.portfolio.rows[0]?.t || '—' }}</div>
+              <div class="n">
+                <template v-if="g.portfolio.rows[0] && g.portfolio.total">
+                  {{ Math.round((100 * (g.portfolio.rows[0].nilai || 0)) / g.portfolio.total) }}% dari total
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="g.portfolio.total" class="lbBox" style="margin-top: 10px;">
+            <div class="lbBT">Komposisi menurut nilai</div>
+            <div class="lbBar" style="height: 16px;">
+              <i
+                v-for="(seg, idx) in getCompositionSegments(g.portfolio)"
+                :key="idx"
+                :style="{ width: `${seg.pct}%`, background: seg.color }"
+                :title="`${seg.label} ${seg.pct.toFixed(1)}%`"
+              ></i>
+            </div>
+            <div class="lbLeg">
+              <span v-for="(seg, idx) in getCompositionSegments(g.portfolio)" :key="idx">
+                <i :style="{ background: seg.color }"></i>{{ seg.label }} <b>{{ seg.pct.toFixed(1) }}%</b>
+              </span>
+            </div>
+          </div>
+
+          <div v-if="g.portfolio.rows.length" class="tableWrap" style="margin-top: 12px;">
+            <table class="tbl pfTbl">
+              <thead>
+                <tr>
+                  <th>Emiten</th>
+                  <th style="text-align: right;">Porsi grup</th>
+                  <th style="text-align: right;">Saham (est.)</th>
+                  <th style="text-align: right;">Harga EOD</th>
+                  <th style="text-align: right;">Nilai (est.)</th>
+                  <th style="text-align: right;">% portofolio</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(r, idx) in g.portfolio.rows"
+                  :key="idx"
+                  class="pfGo2"
+                  style="cursor: pointer;"
+                  @click="jumpToIssuer(r.t)"
+                >
+                  <td>
+                    <b>{{ r.t }}</b>
+                    <span
+                      class="shBadge"
+                      style="margin-left: 6px; background: rgba(255, 255, 255, 0.05);"
+                      :style="{ color: JENIS_COLORS[r.jenis] || '#7C7C76' }"
+                    >
+                      {{ r.jenis === 'Relasi' ? 'Relasi · stake ?' : r.jenis }}
+                    </span>
+                    <div class="shSub">{{ truncateText(r.nama, 34) }}</div>
+                    <div v-if="r.via" class="shSub gpVia">
+                      via <b>{{ truncateText(r.via, 70) }}</b>
+                      <template v-if="r.jenis !== 'Terkendali' && r.top && !String(r.via).split(' + ').some((x) => r.top.startsWith(x))">
+                        · pengendali emiten: {{ truncateText(r.top, 40) }}
+                      </template>
+                      <template v-if="/^Indikatif/.test(r.st)"> · indikatif</template>
+                    </div>
+                    <div v-else-if="r.jenis === 'Relasi'" class="shSub gpVia">
+                      belum ada pemegang ≥1% yang terhubung ke grup
+                      <template v-if="r.top"> · pengendali emiten: {{ truncateText(r.top, 40) }}</template>
+                    </div>
+                  </td>
+                  <td class="num" style="text-align: right;">{{ r.pct != null ? fmtPct(r.pct, 2) : '—' }}</td>
+                  <td class="num" style="text-align: right;">{{ r.saham ? fmtNum(Math.round(r.saham)) : '—' }}</td>
+                  <td class="num" style="text-align: right;">{{ r.px ? fmtNum(r.px) : '—' }}</td>
+                  <td class="num" style="text-align: right;"><b>{{ r.nilai != null ? fmtRupiahShort(r.nilai) : '—' }}</b></td>
+                  <td style="text-align: right;">
+                    <template v-if="r.nilai != null">
+                      <div class="pfBar">
+                        <i :style="{ width: `${Math.max(2, g.portfolio.total ? (100 * r.nilai) / g.portfolio.total : 0)}%` }"></i>
+                      </div>
+                      <div class="shSub" style="text-align: right;">
+                        {{ fmtPct(g.portfolio.total ? (100 * r.nilai) / g.portfolio.total : 0, 1) }}
+                      </div>
+                    </template>
+                  </td>
+                </tr>
+                <tr class="pfTot">
+                  <td><b>Total {{ g.portfolio.n }} emiten</b></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td class="num" style="text-align: right;"><b>{{ fmtRupiahShort(g.portfolio.total) }}</b></td>
+                  <td class="num" style="text-align: right;"><b>100%</b></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="kosongGrafik">Belum ada kepemilikan yang bisa dinilai.</div>
+
+          <div class="shFilter" style="margin: 10px 0 0;">
+            <button type="button" class="ovPil" @click.stop="activeModalGroup = g">
+              Detail &amp; chain of control ↗
+            </button>
+          </div>
+          <div class="lbMeta" style="margin: 10px 0 0;">
+            <span v-if="g.ubo">UBO: <b>{{ g.ubo }}</b></span>
+            <span v-if="g.statusUbo"> · {{ g.statusUbo }}</span>
+            <span v-if="g.catatanUbo"> · {{ g.catatanUbo }}</span>
+            <span v-if="g.sumberUbo">
+              · <a :href="g.sumberUbo" target="_blank" rel="noopener" style="color: var(--green);">sumber UBO ↗</a>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <button
+        v-if="!showAll && filteredGroups.length > visibleGroups.length"
+        type="button"
+        class="ovPil"
+        style="margin: 10px 0;"
+        @click="showAll = true"
+      >
+        Tampilkan semua {{ filteredGroups.length }} grup
+      </button>
+    </div>
+
+    <!-- Modal Rincian Grup (Detail & chain of control) -->
     <OwnershipDetailModal
       :open="!!activeModalGroup"
       :title="activeModalGroup?.label || ''"
@@ -287,7 +437,7 @@ function jumpToIssuer(ticker) {
             >
               <b :style="{ color: OI_COLORS.green }">{{ c.ticker }}</b>
               <span style="color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                {{ c.legalHolder || '—' }}
+                {{ c.legalHolder || c.holder || '—' }}
               </span>
               <span class="num" style="text-align: right; font-weight: 700; color: #f8fafc;">
                 {{ c.pct != null ? fmtPct(c.pct) : '—' }}
@@ -336,4 +486,3 @@ function jumpToIssuer(ticker) {
     </OwnershipDetailModal>
   </div>
 </template>
-
