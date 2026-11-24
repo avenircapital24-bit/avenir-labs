@@ -306,7 +306,7 @@ const issuerInsider = computed(() => {
   const satu = data?.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || [];
 
   // Gunakan helper koleksiInsider sesuai prototype untuk menggabungkan KSEI >=1% dan Manajemen
-  const rows = koleksiInsider(tkr, data?.edges || [], issuerIdxDisclosures.value, latestDate.value);
+  const rows = koleksiInsider(tkr, data?.edges || [], issuerIdxDisclosures.value, latestDate.value, satu);
 
   // Grafik arus antarposisi HANYA membandingkan investor yang teramati di KEDUA snapshot (hilang != 0)
   const arus = [];
