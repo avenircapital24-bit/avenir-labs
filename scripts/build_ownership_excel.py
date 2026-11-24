@@ -163,7 +163,17 @@ KNOWN_STOCK_ALIASES = {
     'ADARO ENERGY': 'ADRO',
     'ADARO ENERGY INDONESIA': 'ADRO',
     'SEMEN INDONESIA': 'SMGR',
-    'JASA MARGA': 'JSMR'
+    'JASA MARGA': 'JSMR',
+    'MNC ASIA HOLDING': 'BHIT',
+    'MNC ASIA': 'BHIT',
+    'MNC INVESTAMA': 'BHIT',
+    'GLOBAL MEDIACOM': 'BMTR',
+    'MNC VISION NETWORKS': 'IPTV',
+    'MNC DIGITAL ENTERTAINMENT': 'MSIN',
+    'MEDIA NUSANTARA CITRA': 'MNCN',
+    'MNC LAND': 'KPIG',
+    'MNC KAPITAL INDONESIA': 'BCAP',
+    'MNC BANK': 'BABP'
 }
 
 def get_entity_key(kind, ticker_or_name, master_stocks=None):

@@ -350,7 +350,13 @@ const issuerInsider = computed(() => {
 const filteredInsiderRows = computed(() => {
   return issuerInsider.value.rows
     .filter((e) => insScope.value === 'all' || (insScope.value === 'ctrl' && !!e.status) || (insScope.value === 'mgmt' && e.verifiedRole))
-    .filter((e) => insFilter.value === 'all' || (insFilter.value === 'Buy' && (e.delta || 0) > 0) || (insFilter.value === 'Sell' && (e.delta || 0) < 0));
+    .filter((e) => {
+      if (insFilter.value === 'all') return true;
+      if (insFilter.value === 'Buy') return (e.delta || 0) > 0;
+      if (insFilter.value === 'Sell') return (e.delta || 0) < 0;
+      if (insFilter.value === 'Tetap') return e.delta === 0;
+      return true;
+    });
 });
 
 const arusSvg = computed(() => {
@@ -708,7 +714,12 @@ const arusSvg = computed(() => {
 
         <div class="shFilter">
           <button
-            v-for="opt in [['all', 'Semua'], ['Buy', 'Buy'], ['Sell', 'Sell']]"
+            v-for="opt in [
+              ['all', `Semua (${issuerInsider.rows.length})`],
+              ['Buy', `Buy (${issuerInsider.rows.filter((e) => (e.delta || 0) > 0).length})`],
+              ['Sell', `Sell (${issuerInsider.rows.filter((e) => (e.delta || 0) < 0).length})`],
+              ['Tetap', `Tetap (${issuerInsider.rows.filter((e) => e.delta === 0).length})`]
+            ]"
             :key="opt[0]"
             type="button"
             class="ovPil"
