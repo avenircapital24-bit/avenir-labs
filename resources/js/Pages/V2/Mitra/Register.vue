@@ -11,6 +11,7 @@ const photoPreview = ref(null);
 
 const form = useForm({
   certification: '',
+  certification_pdf: null,
   specializations: '',
   portfolio_link: '',
   portfolio_pdf: null,
@@ -78,7 +79,50 @@ const handlePortfolioUpload = (event) => {
   form.portfolio_pdf = file;
 };
 
+const handleCertificationUpload = (event) => {
+  const file = event.target.files?.[0] ?? null;
+
+  if (!file) {
+    form.certification_pdf = null;
+    return;
+  }
+
+  if (file.type !== 'application/pdf') {
+    setFileError('certification_pdf', 'Bukti sertifikasi harus berupa file PDF.');
+    event.target.value = '';
+    form.certification_pdf = null;
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    setFileError('certification_pdf', 'Ukuran PDF maksimal 5 MB.');
+    event.target.value = '';
+    form.certification_pdf = null;
+    return;
+  }
+
+  form.clearErrors('certification_pdf');
+  form.certification_pdf = file;
+};
+
 const submit = () => {
+  let hasError = false;
+
+  if (!form.certification_pdf) {
+    form.setError('certification_pdf', 'Bukti sertifikasi wajib diunggah.');
+    hasError = true;
+  }
+  if (!form.portfolio_link?.trim()) {
+    form.setError('portfolio_link', 'Tautan portofolio wajib diisi.');
+    hasError = true;
+  }
+  if (!form.portfolio_pdf) {
+    form.setError('portfolio_pdf', 'PDF paper riset wajib diunggah.');
+    hasError = true;
+  }
+
+  if (hasError) return;
+
   form.post(route('mitra.register.store'), {
     forceFormData: true,
     preserveScroll: true,
@@ -188,23 +232,46 @@ onBeforeUnmount(() => {
                 <input id="specializations" v-model="form.specializations" type="text" required placeholder="Banking, consumer goods, valuation" :aria-invalid="Boolean(form.errors.specializations)" :aria-describedby="form.errors.specializations ? 'specializations-error' : undefined" />
                 <p v-if="form.errors.specializations" id="specializations-error" class="field-error">{{ form.errors.specializations }}</p>
               </div>
+
+              <div class="field-block field-span-2">
+                <label for="certification_pdf">Bukti sertifikasi (PDF) <b>*</b></label>
+                <p class="field-help">Unggah scan atau salinan digital sertifikat/kualifikasi Anda.</p>
+
+                <label class="file-control file-control-compact" for="certification_pdf">
+                  <FileText :size="17" aria-hidden="true" />
+                  <span>{{ fileName(form.certification_pdf) || 'Pilih file PDF' }}</span>
+                  <small>PDF, maksimal 5 MB.</small>
+                </label>
+
+                <input
+                  id="certification_pdf"
+                  class="sr-only"
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  @change="handleCertificationUpload"
+                />
+
+                <p v-if="form.errors.certification_pdf" class="field-error">
+                  {{ form.errors.certification_pdf }}
+                </p>
+              </div>
             </fieldset>
 
             <fieldset class="form-section">
               <legend>
                 <span>Contoh karya</span>
-                <small>Lampirkan salah satu: tautan portofolio atau PDF paper riset.</small>
+                <small>Lampirkan keduanya: tautan portofolio dan PDF paper riset.</small>
               </legend>
 
               <div class="field-block">
-                <label for="portfolio_link">Tautan portofolio</label>
+                <label for="portfolio_link">Tautan portofolio <b>*</b></label>
                 <p class="field-help">LinkedIn, situs pribadi, atau publikasi lain.</p>
-                <input id="portfolio_link" v-model="form.portfolio_link" type="url" inputmode="url" autocomplete="url" placeholder="https://linkedin.com/in/profil-anda" :aria-invalid="Boolean(form.errors.portfolio_link)" :aria-describedby="form.errors.portfolio_link ? 'portfolio-link-error' : undefined" />
+                <input id="portfolio_link" v-model="form.portfolio_link" type="url" inputmode="url" autocomplete="url" required placeholder="https://linkedin.com/in/profil-anda" :aria-invalid="Boolean(form.errors.portfolio_link)" :aria-describedby="form.errors.portfolio_link ? 'portfolio-link-error' : undefined" />
                 <p v-if="form.errors.portfolio_link" id="portfolio-link-error" class="field-error">{{ form.errors.portfolio_link }}</p>
               </div>
 
               <div class="field-block">
-                <label for="portfolio_pdf">PDF paper riset</label>
+                <label for="portfolio_pdf">PDF paper riset <b>*</b></label>
                 <p class="field-help">Gunakan jika karya belum tersedia secara online.</p>
                 <label class="file-control file-control-compact" for="portfolio_pdf">
                   <FileText :size="17" aria-hidden="true" />

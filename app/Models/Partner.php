@@ -10,6 +10,7 @@ class Partner extends Model
     protected $fillable = [
         'user_id',
         'certification',
+        'certification_pdf',
         'specializations',
         'portfolio_link',
         'portfolio_pdf',

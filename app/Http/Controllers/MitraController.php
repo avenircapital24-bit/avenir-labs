@@ -102,9 +102,10 @@ class MitraController extends Controller
 
         $rules = [
             'certification' => 'required|string|max:255',
+            'certification_pdf' => 'required|file|mimes:pdf|max:5120',
             'specializations' => 'required|string|max:255',
-            'portfolio_link' => 'required_without:portfolio_pdf|nullable|url|max:255',
-            'portfolio_pdf' => 'required_without:portfolio_link|nullable|file|mimes:pdf|max:10240',
+            'portfolio_link' => 'required|url|max:255',
+            'portfolio_pdf' => 'required|file|mimes:pdf|max:10240',
             'bank_name' => 'required|string|max:255',
             'bank_account_number' => 'required|string|max:255',
             'bank_account_name' => 'required|string|max:255',
@@ -127,6 +128,11 @@ class MitraController extends Controller
                 $portfolioPdfPath = $request->file('portfolio_pdf')->store('portfolios', 'public');
             }
             
+            $certificationPdfPath = null;
+                if ($request->hasFile('certification_pdf')) {
+                    $certificationPdfPath = $request->file('certification_pdf')->store('certifications', 'local');
+                }
+
             if ($request->hasFile('profile_photo')) {
                 $user = Auth::user();
                 if ($user->profile_photo_path) {
@@ -142,6 +148,7 @@ class MitraController extends Controller
                 ['user_id' => $userId],
                 [
                     'certification' => $request->certification,
+                    'certification_pdf' => $certificationPdfPath,
                     'specializations' => array_map('trim', explode(',', $request->specializations)),
                     'portfolio_link' => $request->portfolio_link,
                     'portfolio_pdf' => $portfolioPdfPath,
