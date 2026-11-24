@@ -231,7 +231,47 @@ function cleanupDialogs() {
   });
 }
 
-function initModule() {
+
+  // PRD 24 Nov: Metrik ketahanan (window.__apRobust)
+  window.__apRobust = function(h) {
+    if (!h) return null;
+    const initial = h.config?.initial || 100000000;
+    const finalNav = h.nav || initial;
+    // P&L per trade: pnl completed cycles + (marketValue - cost) active positions
+    const pnls = (h.completed || []).map((c) => c.pnl || 0);
+    (h.active || []).forEach((pos) => {
+      const pnl = (pos.marketValue || 0) - (pos.cost || 0);
+      pnls.push(pnl);
+    });
+    // Sort descending
+    pnls.sort((a, b) => b - a);
+    const top5Gain = pnls.slice(0, 5).reduce((sum, p) => sum + Math.max(0, p), 0);
+    const ex5 = (100 * ((finalNav - initial) - top5Gain)) / initial;
+
+    // Bulan positif: NAV terakhir tiap bulan kalender dibanding NAV terakhir bulan sebelumnya
+    const monthlyLastNav = new Map();
+    (h.timeline || []).forEach((pt) => {
+      if (pt.date && pt.nav != null) {
+        const mKey = pt.date.slice(0, 7); // YYYY-MM
+        monthlyLastNav.set(mKey, pt.nav);
+      }
+    });
+    const months = Array.from(monthlyLastNav.keys()).sort();
+    let posMonths = 0;
+    let prevNav = initial;
+    months.forEach((m) => {
+      const curNav = monthlyLastNav.get(m);
+      if (curNav > prevNav) posMonths++;
+      prevNav = curNav;
+    });
+    return {
+      ex5,
+      posMonths,
+      totMonths: months.length || 1,
+    };
+  };
+
+  function initModule() {
   const host = hostEl.value;
   if (!host || !props.uni || !props.uni.days || props.uni.days.length < 26) return;
 
@@ -532,6 +572,17 @@ function initModule() {
     el('atRisk').className = h.risk > h.config.portfolioRisk ? 'dn' : '';
     el('atFees').textContent = compact(h.fees);
 
+    const robust = window.__apRobust ? window.__apRobust(h) : null;
+    if (robust) {
+      if (el('atEx5')) {
+        el('atEx5').textContent = pct(robust.ex5);
+        el('atEx5').className = robust.ex5 >= 0 ? 'up' : 'dn';
+      }
+      if (el('atPosMonths')) {
+        el('atPosMonths').textContent = `${robust.posMonths}/${robust.totMonths} bulan`;
+      }
+    }
+
     const g = state.regime || E.regime(state.at);
     el('atRegime').className = `at-regime ${g.level}`;
     const flowText = g.flowScore != null ? ` · Flow Asing v2: ${g.flowScore.toFixed(1)}` : '';
@@ -674,8 +725,8 @@ function initModule() {
     <div class="at-rules-static-list">
       <div class="at-rule-item"><span>Universe</span> <b>Konsensus screener skor +3</b></div>
       <div class="at-rule-item"><span>Urutan pengisian</span> <b>Teknikal 4/4 → 3/4 → konsensus lain</b></div>
-      <div class="at-rule-item"><span>Kondisi pasar</span> <b>Teknikal IHSG (di bawah MA20, MA20 &lt; MA50, turun ≥5% 20 sesi, breadth &lt;35%) dan Flow asing v2 database Avenir (&lt;43 buruk, &lt;48,4 waspada). Dipakai yang paling ketat</b></div>
-      <div class="at-rule-item"><span>Target equity (normal / waspada / buruk)</span> <b>80% / 60% / 40%</b></div>
+      <div class="at-rule-item"><span>Kondisi pasar</span> <b>Teknikal IHSG vs MA20 (buruk jika IHSG &lt; MA20, normal jika IHSG ≥ MA20)</b></div>
+      <div class="at-rule-item"><span>Target equity (normal / buruk)</span> <b>80% / 40%</b></div>
       <div class="at-rule-item"><span>Bobot maksimal per saham</span> <b>20%</b></div>
       <div class="at-rule-item"><span>Risk per posisi / total</span> <b>3% / 18% NAV</b></div>
       <div class="at-rule-item"><span>SL</span> <b>Level screener, maks 10% di bawah entry</b></div>
@@ -753,7 +804,7 @@ function initModule() {
   <div class="ap-message" id="apStorage" role="status" hidden></div><div class="ap-message" id="atDataIssue" role="status" hidden></div>
   <div class="at-metrics"><div class="at-metric at-nav"><span>Nilai portofolio</span><strong id="apIndex">—</strong><small id="atCapital"></small></div><div class="at-metric"><span id="atReturnLabel">Return periode</span><strong id="atReturn">—</strong><small id="atNet"></small></div><div class="at-metric"><span>Realized P/L</span><strong id="atRealized">—</strong><small id="atRealizedSub"></small></div><div class="at-metric"><span>Floating P/L</span><strong id="atFloating">—</strong><small id="atFloatingSub"></small></div><div class="at-metric"><span>Cash</span><strong id="atCash">—</strong><small id="atCashSub"></small></div></div>
   <section class="ap-card at-chart-card"><div class="at-chart-head"><div><h2>Kinerja portofolio</h2><p id="apChartDates"></p></div><div class="ap-toggle" role="group" aria-label="Rentang grafik"><button data-ap-range="1m" class="on" aria-pressed="true">1B</button><button data-ap-range="3m" aria-pressed="false">3B</button><button data-ap-range="6m" aria-pressed="false">6B</button><button data-ap-range="ytd" aria-pressed="false">YTD</button><button data-ap-range="1y" aria-pressed="false">1Y</button><button data-ap-range="all" aria-pressed="false">Max</button></div></div><div class="at-chart-topline"><div class="at-view-tabs" role="group" aria-label="Jenis grafik"><button data-ap-chart="return" class="on" aria-pressed="true">Kinerja</button><button data-ap-chart="pnl" aria-pressed="false">P/L</button><button data-ap-chart="drawdown" aria-pressed="false">Drawdown</button></div><div class="at-benchmark-controls"><label><span class="ap-sr-only">Pembanding</span><select id="atBenchChoice" aria-label="Pembanding"><option value="both">IHSG + LQ45</option><option value="ihsg">IHSG</option><option value="lq45">LQ45</option></select></label><div class="ap-chart-legend" id="atChartLegend"></div></div></div><div class="ap-chart" id="apChart"><div class="ap-loading">Merekonstruksi transaksi setiap sesi…</div></div><div class="at-activity-head"><span>Aktivitas order <small>klik untuk detail</small></span><span><i class="at-buy-dot"></i>Buy <i class="at-sell-dot"></i>Sell</span></div><div id="atActivity" class="at-activity"></div><div class="at-chart-footer"><span id="apChartWindowNote"></span><span>Picks bersih biaya · indeks harga tanpa dividen</span></div><div class="at-benchmark-source"><div id="atBenchmarkSource"></div><button class="at-link" id="atAuditBenchmark">Periksa angka benchmark</button></div></section>
-  <div class="at-health"><div><span>Saham dipegang</span><b id="atPositionN">—</b></div><div><span>Trade selesai</span><b id="atCycleN">—</b></div><div><span>Win rate</span><b id="atWin">—</b></div><div><span>Max drawdown</span><b class="dn" id="atDD">—</b></div><div><span>Risiko ke SL</span><b id="atRisk">—</b></div><div><span>Total fee</span><b id="atFees">—</b></div></div>
+  <div class="at-health"><div><span>Saham dipegang</span><b id="atPositionN">—</b></div><div><span>Trade selesai</span><b id="atCycleN">—</b></div><div><span>Win rate</span><b id="atWin">—</b></div><div><span>Max drawdown</span><b class="dn" id="atDD">—</b></div><div><span>Tanpa 5 trade terbaik</span><b id="atEx5">—</b></div><div><span>Bulan positif</span><b id="atPosMonths">—</b></div><div><span>Risiko ke SL</span><b id="atRisk">—</b></div><div><span>Total fee</span><b id="atFees">—</b></div></div>
   <section class="ap-card at-journal"><div class="at-journal-head"><div class="at-journal-tabs" role="tablist" aria-label="Isi portofolio"><button role="tab" data-at-tab="active" aria-selected="true">Portofolio <span id="atActiveCount"></span></button><button role="tab" data-at-tab="realized" aria-selected="false">Realized <span id="atRealizedCount"></span></button><button role="tab" data-at-tab="consensus" aria-selected="false">Trading plan <span id="atConsensusCount"></span></button><button role="tab" data-at-tab="orders" aria-selected="false">Riwayat order <span id="atOrderCount"></span></button></div><div class="at-table-tools"><label class="at-search"><span class="ap-sr-only">Cari saham</span><input id="atSearch" type="search" placeholder="Cari kode saham" autocomplete="off" aria-label="Cari saham"></label><select id="atReason" aria-label="Filter alasan keluar"><option value="all">Semua alasan</option><option value="stop">Cut loss</option><option value="target">Take profit</option><option value="CONSENSUS_EXIT">Sell (keluar konsensus)</option><option value="TIME_EXIT">Batas waktu</option><option value="rebalance">Kurangi bobot / risiko</option></select></div></div><div class="at-table-description"><p id="apTableNote"></p><button id="atClearDate" class="at-link" hidden>Semua tanggal</button></div><div class="ap-table-wrap" id="apTable" role="tabpanel"></div><div id="atPager" class="at-pager" hidden></div><div class="ap-note" id="apTableFoot"></div></section>
   <section class="at-rules-strip"><div><span class="at-eyebrow">EXIT OTOMATIS</span><h3>Selalu ada jalan keluar</h3><p>Stop, target, konsensus gugur, atau batas waktu. Penjualan sebagian juga masuk realisasi.</p></div><div><span class="at-eyebrow">RISIKO DIBATASI</span><h3 id="atRiskRule">—</h3><p>Jumlah lot mengikuti batas risiko, bobot, dan kas. Stop & target posisi dikunci saat masuk.</p></div><div><span class="at-eyebrow">SESI BERIKUTNYA</span><h3 id="atNextTitle">—</h3><p id="atNextText"></p></div></section>
   <details class="ap-method" id="apMethod"><summary>Asumsi simulasi, perhitungan, dan sumber data</summary><div id="atMethodBody"></div></details>`;
@@ -917,7 +968,7 @@ onUnmounted(cleanupDialogs);
 .at-sell-bar { background: #C9843A; }
 .at-chart-footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 15px 0 18px; font-size: 12px; color: #8E8E88; }
 .at-benchmark-source { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid #2E2E2E; padding: 14px 0 18px; font-size: 12px; color: #8E8E88; }
-.at-health { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 0 0 22px; }
+.at-health { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; padding: 0 0 22px; }
 .at-health > div { background: #161816; border: 1px solid #232624; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; }
 .at-health span { color: #8E8E88; font-size: 12px; }
 .at-health b { font-size: 15px; font-weight: 500; color: #CFCFCA; }
@@ -1007,7 +1058,7 @@ onUnmounted(cleanupDialogs);
 @media (max-width: 1000px) {
   .at-metrics { grid-template-columns: repeat(2, 1fr); }
   .at-nav { grid-column: 1 / -1; }
-  .at-health { grid-template-columns: repeat(3, 1fr); }
+  .at-health { grid-template-columns: repeat(4, 1fr); }
 }
 @media (max-width: 760px) {
   .ap.at { padding: 16px 13px; border-radius: 13px; }

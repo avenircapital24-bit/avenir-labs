@@ -648,7 +648,15 @@ class WatchlistController extends Controller
             foreach ($sec['screeners'] ?? [] as $sc) {
                 $isWarnSc = !empty($sc['is_warning']) || $isWarnSec;
                 $scName = $sc['name'] ?? 'Screener';
-                foreach ($sc['stocks'] ?? [] as $st) {
+                $stocks = $sc['stocks'] ?? [];
+                // Batas top-10 per screener menurut nilai transaksi terbesar (PRD Bagian 4 & 6)
+                usort($stocks, function ($a, $b) {
+                    $va = (float)($a['value'] ?? $a['metrics']['value'] ?? 0);
+                    $vb = (float)($b['value'] ?? $b['metrics']['value'] ?? 0);
+                    return $vb <=> $va;
+                });
+                $top10Stocks = array_slice($stocks, 0, 10);
+                foreach ($top10Stocks as $st) {
                     $sym = strtoupper($st['symbol'] ?? '');
                     if (!$sym) continue;
 
@@ -758,6 +766,18 @@ class WatchlistController extends Controller
             $activeConsensus = [];
             foreach ($tradingHits as $sym => $hitInfo) {
                 $netScore = $hitInfo['pos'] - $hitInfo['warn'];
+                $st = $tradingDetails[$sym] ?? [];
+                // Saringan rentang harian: saham dengan rngPct >= 10% tidak boleh masuk konsensus (PRD Bagian 6 & 12)
+                $high = (float)($st['high_20d'] ?? $st['high'] ?? 0);
+                $low = (float)($st['low_20d'] ?? $st['low'] ?? 0);
+                $rngPct = ($low > 0 && $high >= $low) ? (100 * ($high / $low - 1)) : 0.0;
+                if (!empty($st['metrics']['rng_pct'])) {
+                    $rngPct = (float)$st['metrics']['rng_pct'];
+                }
+                if ($rngPct >= 10.0) {
+                    continue;
+                }
+
                 if ($netScore >= 3) {
                     $activeConsensus[] = $buildCard($sym, $hitInfo);
                 }

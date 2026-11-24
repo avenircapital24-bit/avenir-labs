@@ -5,7 +5,7 @@
  * Disinkronkan 1:1 dengan PRD-Avenir-AI-Avenir-Picks & Avenir · Watchlist.html.
  */
 import {
-  SECTIONS,
+  SECTIONS_PICKS,
   KONS_MIN,
   CABUT_HARI,
   KONS_RNG,
@@ -44,7 +44,7 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     const rows = dayRows(UNI, at);
     const hits = {};
     const byCode = new Map(rows.map((r) => [r.t, { row: r, positive: [], warnings: [], allPositive: [], net: 0 }]));
-    for (const S of SECTIONS) {
+    for (const S of SECTIONS_PICKS) {
       for (const F of S.items) {
         const found = rows
           .filter((r) => {
@@ -291,7 +291,7 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     const rows = at >= 22 ? dayRows(UNI, at) : [];
     const sig = new Map();
     for (const r of rows) sig.set(r.t, []);
-    for (const S of SECTIONS) {
+    for (const S of SECTIONS_PICKS) {
       for (const F of S.items) {
         const id = `s:${F.n}`;
         SIG_LABEL.set(id, F.n);
@@ -470,7 +470,9 @@ export function createAvenirPicksEngine(UNI, BENCH) {
   }
 
   function regime(at, cfg = {}) {
-    const key = `${at}:${cfg.maxEquity || 80}:${cfg.cautionEquity || 60}:${cfg.badEquity || 40}:${cfg.regimeFast ? 1 : 0}`;
+    const rule = cfg.regimeRule || 'ma20';
+    const maLen = cfg.regimeMa || 20;
+    const key = `${at}:${rule}:${maLen}:${cfg.maxEquity || 80}:${cfg.cautionEquity || 60}:${cfg.badEquity || 40}:${cfg.regimeFast ? 1 : 0}`;
     if (REGIME_CACHE.has(key)) return REGIME_CACHE.get(key);
     const date = UNI.days[at];
     const D = BENCH?.ihsg?.d || [];
@@ -482,9 +484,25 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     }
     const ma = (n) => (k - n + 1 < 0 ? null : C.slice(k - n + 1, k + 1).reduce((a, b) => a + b, 0) / n);
     const px = k >= 0 ? C[k] : null;
-    const m20 = ma(20);
+    const m20 = ma(maLen);
     const m50 = ma(50);
     const r20 = k >= 20 ? 100 * (C[k] / C[k - 20] - 1) : null;
+    const sr = sectorRotation(at);
+
+    // PRD 24 Nov: Aturan tunggal IHSG vs MA20 (default sejak 24 Nov)
+    if (rule === 'ma20') {
+      const level = (px != null && m20 != null && px < m20) ? 'buruk' : 'normal';
+      const exposure = level === 'buruk' ? (cfg.badEquity ?? 40) : (cfg.maxEquity ?? 80);
+      const pxStr = px != null ? Math.round(px).toLocaleString('id-ID') : '—';
+      const m20Str = m20 != null ? Math.round(m20).toLocaleString('id-ID') : '—';
+      const compWord = (px != null && m20 != null && px < m20) ? 'di bawah' : 'di atas';
+      const signs = [px != null && m20 != null ? `IHSG ${pxStr} ${compWord} MA${maLen} ${m20Str}` : 'IHSG di atas MA20'];
+      const out = { date, level, exposure, signs, ihsg: px, ma20: m20, ma50: m50, ret20: r20, breadth: null, flowScore: null, sectorRotation: sr };
+      REGIME_CACHE.set(key, out);
+      return out;
+    }
+
+    // Fallback aturan warisan/legacy
     let up = 0;
     let tot = 0;
     for (const e of Object.values(UNI.e)) {
@@ -507,7 +525,6 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     if (r20 != null && r20 <= -5) signs.push(`IHSG turun ${Math.abs(r20).toFixed(1).replace('.', ',')}% dalam 20 sesi`);
     if (breadth != null && breadth < 35) signs.push(`hanya ${Math.round(breadth)}% saham likuid di atas MA20`);
 
-    // Integrasi Flow Asing v2 (fallback ke sesi terakhir bila hari ini belum dihitung)
     let flowScore = BENCH?.flow_v2?.[date] ?? null;
     if (flowScore == null && BENCH?.flow_v2) {
       for (let k = at - 1; k >= Math.max(0, at - 5); k--) {
@@ -527,14 +544,12 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     const lim = cfg.regimeFast ? [2, 4] : [2, 3];
     let level = n >= lim[1] ? 'buruk' : n >= lim[0] ? 'waspada' : 'normal';
 
-    // Kondisi paling ketat bila flow asing v2 secara independen buruk / waspada
     if (flowScore != null) {
       if (flowScore < 43.0) level = 'buruk';
       else if (flowScore < 48.4 && level === 'normal') level = 'waspada';
     }
 
     const exposure = level === 'buruk' ? (cfg.badEquity ?? 40) : level === 'waspada' ? (cfg.cautionEquity ?? 60) : (cfg.maxEquity ?? 80);
-    const sr = sectorRotation(at);
     const out = { date, level, exposure, signs, ihsg: px, ma20: m20, ma50: m50, ret20: r20, breadth, flowScore, sectorRotation: sr };
     REGIME_CACHE.set(key, out);
     return out;
@@ -805,7 +820,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     rankMode: 'fixed', netWeight: 2, needTrend: true, minN: 10, maxN: 15, cautionMin: 6,
     cautionMax: 10, badMax: 0, maxStop: 10, techTilt: 0.75, keepN: 30, rankWindow: 60,
     rankShrink: 40, holdScore: 3, minHold: 5, maxChg: 13, maxRng: 10, maxUp5: 0, minTech: 4,
-    techNet: 1, konsTech: 0, useTech: false, requireBoth: false, holdTrend: true, regimeFast: false,
+    techNet: 1, konsTech: 0, useTech: false, requireBoth: false, holdTrend: true, regimeFast: false, regimeRule: 'ma20', regimeMa: 20,
     gapMax: 0, stopAtr: 0, targetR: 2, maxEquity: 80, cautionEquity: 60, badEquity: 40, band: 25,
     fsellSkip: 0, fsellAbsorb: true,
   };
