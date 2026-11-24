@@ -7,6 +7,7 @@ const props = defineProps({
   limit: { type: Number, default: 12 },
   limitOptions: { type: Array, default: () => [] }, // e.g. [10, 25] -> Tampilkan 10 / 25 / Semua
   allowNameSort: { type: Boolean, default: false }, // Besaran / Net / Nama (PRD v8.0 P5-02)
+  sortOptions: { type: String, default: 'bidirectional' }, // 'bidirectional' | 'net' | 'unidirectional'
   clickable: { type: Boolean, default: false },
   longList: { type: Boolean, default: false },
 });
@@ -92,8 +93,14 @@ function valColor(item) {
   <div v-else class="brWrap">
     <div class="brTool">
       <span class="brToolLbl">Urut:</span>
-      <button type="button" class="brPil" :class="{ on: sortMode === 'abs' }" @click="sortMode = 'abs'">Besaran</button>
-      <template v-if="allowNameSort">
+      <button type="button" class="brPil" :class="{ on: sortMode === 'abs' || (sortOptions === 'unidirectional' && sortMode === 'desc') }" @click="sortMode = sortOptions === 'unidirectional' ? 'desc' : 'abs'">
+        {{ sortOptions === 'unidirectional' ? 'Terbanyak' : 'Besaran' }}
+      </button>
+      <template v-if="sortOptions === 'unidirectional'">
+        <button type="button" class="brPil" :class="{ on: sortMode === 'asc' }" @click="sortMode = 'asc'">Tersedikit</button>
+        <button type="button" class="brPil" :class="{ on: sortMode === 'name' }" @click="sortMode = 'name'">Nama</button>
+      </template>
+      <template v-else-if="allowNameSort || sortOptions === 'net'">
         <button type="button" class="brPil" :class="{ on: sortMode === 'desc' }" @click="sortMode = 'desc'">Net</button>
         <button type="button" class="brPil" :class="{ on: sortMode === 'name' }" @click="sortMode = 'name'">Nama</button>
       </template>

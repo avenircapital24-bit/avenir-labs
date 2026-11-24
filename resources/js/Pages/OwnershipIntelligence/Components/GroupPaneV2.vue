@@ -183,6 +183,7 @@ function jumpToIssuer(ticker) {
         :items="topChartItems"
         :limit="14"
         :clickable="true"
+        sort-options="unidirectional"
         @select="(item) => { if (item.meta) activeModalGroup = item.meta; }"
       />
     </div>
