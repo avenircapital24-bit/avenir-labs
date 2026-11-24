@@ -97,20 +97,26 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
       
       const rawName = key.replace(/^(E|I|UBO):/, '').trim();
       const cleanName = cleanCorpName(rawName);
+      const rawUpper = rawName.toUpperCase();
       
+      // Cek langsung alias tanpa bergantung keberadaan di MASTER_MAP
+      const aliasTarget = KNOWN_STOCK_ALIASES[cleanName] || KNOWN_STOCK_ALIASES[rawUpper];
+      if (aliasTarget) {
+        CANONICAL_KEY_MAP[key] = `E:${aliasTarget}`;
+        return `E:${aliasTarget}`;
+      }
+
       let matchedStock = null;
       if (cleanName) {
-        if (KNOWN_STOCK_ALIASES[cleanName] && MASTER_MAP[KNOWN_STOCK_ALIASES[cleanName]]) {
-          matchedStock = MASTER_MAP[KNOWN_STOCK_ALIASES[cleanName]];
-        } else if (MASTER_MAP[cleanName]) {
+        if (MASTER_MAP[cleanName]) {
           matchedStock = MASTER_MAP[cleanName];
-        } else if (MASTER_MAP[rawName.toUpperCase()]) {
-          matchedStock = MASTER_MAP[rawName.toUpperCase()];
+        } else if (MASTER_MAP[rawUpper]) {
+          matchedStock = MASTER_MAP[rawUpper];
         } else {
           for (const st of Object.values(MASTER_MAP)) {
             if (!st || !st.code) continue;
             const msClean = cleanCorpName(st.name);
-            if ((cleanName && cleanName === msClean) || rawName.toUpperCase() === (st.name||'').toUpperCase() || cleanName === st.code.toUpperCase()) {
+            if ((cleanName && cleanName === msClean) || rawUpper === (st.name||'').toUpperCase() || cleanName === st.code.toUpperCase()) {
               matchedStock = st;
               break;
             }
@@ -118,7 +124,7 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
         }
       }
       
-      const canonKey = matchedStock ? `E:${matchedStock.code}` : (key.startsWith('UBO:') ? `UBO:${cleanName||rawName.toUpperCase()}` : `I:${cleanName||rawName.toUpperCase()}`);
+      const canonKey = matchedStock ? `E:${matchedStock.code}` : (key.startsWith('UBO:') ? `UBO:${cleanName||rawUpper}` : `I:${cleanName||rawUpper}`);
       CANONICAL_KEY_MAP[key] = canonKey;
       return canonKey;
     }
