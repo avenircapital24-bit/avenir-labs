@@ -32,7 +32,7 @@ const props = defineProps({
     uploads: Object,
     quarter_matrix: {
         type: Object,
-        default: () => ({ years: [2024, 2025, 2026], quarters: ['Q1', 'Q2', 'Q3', 'Q4'], data: [], pagination: {} })
+        default: () => ({ years: [2022, 2023, 2024, 2025, 2026], quarters: ['Q1', 'Q2', 'Q3', 'Q4'], data: [], pagination: {} })
     },
     stats: Object,
     filters: Object,
@@ -654,7 +654,7 @@ const formatDate = (dateString) => {
                 <Layers class="w-4 h-4 text-emerald-400" />
                 <span>Matriks Kelengkapan Kuartal</span>
                 <span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-[10px] text-emerald-400 font-mono">
-                  2024 - 2026
+                  2022 - 2026
                 </span>
               </button>
             </div>
@@ -883,7 +883,7 @@ const formatDate = (dateString) => {
                   Matriks Status Upload Emiten per Kuartal
                 </h3>
                 <p class="text-[11px] text-slate-400 mt-0.5">
-                  Tabel pemantauan kelengkapan file laporan keuangan & rasio kuartal (2024 - 2026).
+                  Tabel pemantauan kelengkapan file laporan keuangan & rasio kuartal (2022 - 2026).
                 </p>
               </div>
 
