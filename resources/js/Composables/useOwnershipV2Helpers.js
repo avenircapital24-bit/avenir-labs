@@ -995,12 +995,28 @@ export function pfKunci(data, nama, key) {
   });
 
   if (key && key.startsWith('E:')) {
-    const q0 = kunciNama(nama).replace(/tbk$/, '');
-    let ks = (outEdges[key] || []).length ? [key] : [];
-    Object.keys(eks).forEach((q) => {
-      if (q.replace(/tbk$/, '') === q0) ks = ks.concat(eks[q]);
+    const ticker = key.slice(2).toUpperCase();
+    const en = entities[key] || {};
+    const ms = (typeof window !== 'undefined' && window.MASTER_STOCKS && window.MASTER_STOCKS[ticker]) || {};
+    const fullName = en.name || ms.name || en.label || nama;
+    const q0 = kunciNama(normalizeInvestorName(fullName));
+    const qRaw = kunciNama(fullName).replace(/tbk$/, '');
+    const ksSet = new Set((outEdges[key] || []).length ? [key] : []);
+    Object.keys(entities).forEach((k) => {
+      const e = entities[k];
+      if (!e || e.kind !== 'investor' || !(outEdges[k] || []).length) return;
+      const eName = String(e.label || e.name || '');
+      const qNorm = kunciNama(normalizeInvestorName(eName));
+      const qPlain = kunciNama(eName).replace(/tbk$/, '');
+      if (
+        (q0 && (qNorm === q0 || qNorm.includes(q0) || q0.includes(qNorm))) ||
+        (qRaw && qPlain === qRaw) ||
+        ENTITY_HOLDING_ALIASES[normalizeInvestorName(eName)] === ticker
+      ) {
+        ksSet.add(k);
+      }
     });
-    return ks;
+    return Array.from(ksSet);
   }
   if (key && (outEdges[key] || []).length) return [key];
   const q = kunciNama(nama);
@@ -1029,6 +1045,21 @@ export function pfKumpul(data, lbreData, historyData, nama, key) {
       rows[e.ticker].pct += e.pct || 0;
     });
   });
+
+  if (key && key.startsWith('E:')) {
+    const msMap = (typeof window !== 'undefined' && window.MASTER_STOCKS) || {};
+    getHoldingsByEntity(key, data?.edges || [], data?.entities || {}, msMap).forEach((h) => {
+      if (!rows[h.ticker]) {
+        rows[h.ticker] = {
+          t: h.ticker,
+          emiten: h.issuerName || h.ticker,
+          saham: h.shares || 0,
+          pct: h.pct || 0,
+          src: `KSEI ≥1% · ${latestDate}`,
+        };
+      }
+    });
+  }
 
   if (lbreData) {
     const periods = getLbrePeriods(lbreData);

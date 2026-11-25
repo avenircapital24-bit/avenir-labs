@@ -49,7 +49,9 @@ const ARAH_MAP = {
 const entityInfo = computed(() => {
   const data = rawOwnershipData.value || {};
   const en = (data.entities || {})[props.entityKey] || {};
-  const nama = en.label || en.name || props.entityKey.slice(2);
+  const ticker = props.entityKey.startsWith('E:') ? props.entityKey.slice(2).toUpperCase() : '';
+  const msName = ticker && typeof window !== 'undefined' && window.MASTER_STOCKS?.[ticker]?.name;
+  const nama = en.name || msName || en.label || props.entityKey.slice(2);
   const sm = (data.investorSummaries || {})[props.entityKey] || {};
   const outEdges = (data.outEdges || {})[props.entityKey] || [];
   const asing = sm.foreign || outEdges.some((e) => e.local_foreign === 'F');
