@@ -2,21 +2,13 @@
   <Head title="Order Desk · CMS Avenir" />
   <AdminLayout>
     <div class="od-root">
-      <!-- Page Header + Portfolio Switcher -->
+      <!-- Page Header -->
       <div class="od-topbar">
         <div>
           <h1 class="text-2xl font-bold text-white">Order Desk</h1>
           <p class="text-slate-400 text-sm mt-1">
             Kelola portofolio, eksekusi order, dan rencana transaksi Avenir Picks &amp; Avenir Investing.
           </p>
-        </div>
-        <div class="od-pfsw" role="tablist" aria-label="Pilih portofolio">
-          <button type="button" role="tab" :class="{ on: pf === 'picks' }" @click="switchPf('picks')">
-            Avenir Picks
-          </button>
-          <button type="button" role="tab" :class="{ on: pf === 'invest' }" @click="switchPf('invest')">
-            Avenir Investing
-          </button>
         </div>
       </div>
 
