@@ -496,8 +496,8 @@ export function getHoldingsByEntity(tickerOrKey, edges = [], entities = {}, mast
     else if (ENTITY_HOLDING_ALIASES[invNorm] === ticker || ENTITY_HOLDING_ALIASES[invName.toUpperCase()] === ticker) {
       isMatch = true;
     }
-    // 3. Nama perusahaan emiten cocok dengan nama investor
-    else if (compNorm && (invNorm === compNorm || invNorm.includes(compNorm) || compNorm.includes(invNorm))) {
+    // 3. Nama perusahaan emiten cocok dengan nama investor (hanya jika bukan sekadar kode ticker 4 huruf)
+    else if (compNorm && compNorm !== ticker && compNorm.length >= 6 && invNorm === compNorm) {
       isMatch = true;
     }
     // 4. Jika rawKey bukan E: (misal I:LO KHENG HONG), cocokkan nama investor langsung
@@ -1015,9 +1015,9 @@ export function pfKunci(data, nama, key) {
     const ticker = key.slice(2).toUpperCase();
     const en = entities[key] || {};
     const ms = (typeof window !== 'undefined' && window.MASTER_STOCKS && window.MASTER_STOCKS[ticker]) || {};
-    const fullName = en.name || ms.name || en.label || nama;
-    const q0 = kunciNama(normalizeInvestorName(fullName));
-    const qRaw = kunciNama(fullName).replace(/tbk$/, '');
+    const fullName = en.name || ms.name || (en.label && en.label.toUpperCase() !== ticker ? en.label : '') || '';
+    const q0 = fullName ? kunciNama(normalizeInvestorName(fullName)) : '';
+    const qRaw = fullName ? kunciNama(fullName).replace(/tbk$/, '') : '';
     const ksSet = new Set((outEdges[key] || []).length ? [key] : []);
     Object.keys(entities).forEach((k) => {
       const e = entities[k];
@@ -1026,8 +1026,8 @@ export function pfKunci(data, nama, key) {
       const qNorm = kunciNama(normalizeInvestorName(eName));
       const qPlain = kunciNama(eName).replace(/tbk$/, '');
       if (
-        (q0 && (qNorm === q0 || qNorm.includes(q0) || q0.includes(qNorm))) ||
-        (qRaw && qPlain === qRaw) ||
+        (q0 && q0.length >= 6 && qNorm === q0) ||
+        (qRaw && qRaw.length >= 6 && qPlain === qRaw) ||
         ENTITY_HOLDING_ALIASES[normalizeInvestorName(eName)] === ticker
       ) {
         ksSet.add(k);
