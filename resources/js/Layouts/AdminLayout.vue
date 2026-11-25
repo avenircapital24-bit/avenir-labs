@@ -138,7 +138,7 @@ const navigationGroups = [
     title: 'CONTENT MANAGEMENT',
     roles: ['admin', 'tim_internal'],
     items: [
-      { name: 'Order Desk', href: route('admin.order-desk.index'), icon: TrendingUp, current: route().current('admin.order-desk.*') },
+      { name: 'Order Desk', href: route('admin.order-desk.index'), icon: TrendingUp, current: route().current('admin.order-desk.*'), external: true },
       { name: 'Desk Brief', href: route('admin.desk-brief.index'), icon: Activity, current: route().current('admin.desk-brief.index') || route().current('admin.desk-brief.edit') },
       { name: 'Ownership Intel', href: route('admin.desk-brief.ownership.index'), icon: Database, current: route().current('admin.desk-brief.ownership.*') },
       { name: 'Katalog Riset', href: route('admin.katalog-riset.index'), icon: FileText, current: route().current('admin.katalog-riset.*') },
