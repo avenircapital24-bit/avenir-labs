@@ -19,7 +19,7 @@ class DataduniaAiService
         $this->apiHost = rtrim((string) config('services.datadunia.api_host', 'https://h-ai-n.datadunia.com/api/v1'), '/');
         $this->apiKey = (string) config('services.datadunia.api_key', '');
         $this->models = array_values(array_unique(array_filter([
-            (string) config('services.datadunia.default_model', 'gemini-3.8-flash-combo'),
+            (string) config('services.datadunia.default_model', 'deepseek-v4.1-flash-combo'),
             ...array_map('trim', explode(',', (string) config('services.datadunia.fallback_models', ''))),
         ])));
     }
@@ -35,7 +35,7 @@ class DataduniaAiService
      * @param  array<int, array{role: string, text: string}>  $messages
      * @return array<string, mixed>
      */
-    public function generateJson(string $systemPrompt, array $messages, int $maxTokens = 1200): array
+    public function generateJson(string $systemPrompt, array $messages, int $maxTokens = 2000): array
     {
         if (!$this->isConfigured()) {
             throw new RuntimeException('DATADUNIA_API_KEY belum dikonfigurasi.');
