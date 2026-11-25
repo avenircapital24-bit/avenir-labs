@@ -86,7 +86,7 @@ class DataduniaAiService
                 'body' => mb_substr($response->body(), 0, 300),
             ]);
 
-            if (!in_array($lastStatus, [400, 429, 500, 502, 503, 504], true)) {
+            if (!in_array($lastStatus, [400, 404, 429, 500, 502, 503, 504], true)) {
                 break;
             }
             $response = null;
