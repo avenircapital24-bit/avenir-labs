@@ -401,19 +401,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/desk-brief/{id}/publish', [\App\Http\Controllers\Admin\DeskBriefController::class, 'publish'])->name('desk-brief.publish');
         Route::post('/desk-brief/tester/run', [\App\Http\Controllers\Admin\DeskBriefController::class, 'runTester'])->name('desk-brief.tester.run');
 
-        // Order Desk (F1-F7 Avenir Picks & Investing)
-        Route::get('/order-desk', [\App\Http\Controllers\Admin\OrderDeskController::class, 'index'])->name('order-desk.index');
-        Route::get('/order-desk/data', [\App\Http\Controllers\Admin\OrderDeskController::class, 'getData'])->name('order-desk.data');
-        Route::post('/order-desk/orders', [\App\Http\Controllers\Admin\OrderDeskController::class, 'saveOrder'])->name('order-desk.orders.save');
-        Route::delete('/order-desk/orders/{id}', [\App\Http\Controllers\Admin\OrderDeskController::class, 'deleteOrder'])->name('order-desk.orders.delete');
-        Route::post('/order-desk/config/{pf}', [\App\Http\Controllers\Admin\OrderDeskController::class, 'saveConfig'])->name('order-desk.config.save');
-        Route::post('/order-desk/plans/{id}', [\App\Http\Controllers\Admin\OrderDeskController::class, 'savePlan'])->name('order-desk.plans.save');
-
         // Desk Brief - Ownership Intelligence
         Route::get('/desk-brief/ownership', [\App\Http\Controllers\Admin\OwnershipController::class, 'index'])->name('desk-brief.ownership.index');
 
-        // Watchlist Order Desk (CMS)
+        // Watchlist Order Desk (CMS Admin Inertia Vue)
         Route::get('/order-desk', [\App\Http\Controllers\OrderDeskController::class, 'index'])->name('order-desk.index');
+        Route::get('/order-desk/standalone', [\App\Http\Controllers\Admin\OrderDeskController::class, 'index'])->name('order-desk.standalone');
         Route::get('/desk-brief/ownership/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.data');
         Route::post('/desk-brief/ownership/upload', [\App\Http\Controllers\Admin\OwnershipController::class, 'upload'])->name('desk-brief.ownership.upload');
         Route::delete('/desk-brief/ownership/{id}', [\App\Http\Controllers\Admin\OwnershipController::class, 'destroy'])->name('desk-brief.ownership.destroy');
