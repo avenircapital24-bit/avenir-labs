@@ -57,10 +57,12 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     # Extract ticker, year, quarter from info_map or filename fallback
     ticker = ticker_from_fn or info_map.get('Kode entitas') or info_map.get('Kode emiten')
     
-    # Year from Tanggal akhir periode berjalan e.g. "2026-03-31" or year_from_fn
-    dt_end = str(info_map.get('Tanggal akhir periode berjalan') or '')
-    year_match = re.search(r'(\d{4})', dt_end)
-    year = int(year_match.group(1)) if year_match else year_from_fn
+    # Year: prioritas utama dari nama file jika ada (FinancialStatement-YYYY-...), karena tanggal periode berjalan emiten non-Desember (misal Mar/Jun) seringkali melompat ke tahun kalender berikutnya
+    year = year_from_fn
+    if not year:
+        dt_end = str(info_map.get('Tanggal akhir periode berjalan') or '')
+        year_match = re.search(r'(\d{4})', dt_end)
+        year = int(year_match.group(1)) if year_match else None
     
     # Quarter from Periode penyampaian laporan keuangan or quarter_from_fn
     period_str = str(info_map.get('Periode penyampaian laporan keuangan') or '').lower()
