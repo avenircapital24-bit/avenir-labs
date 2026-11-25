@@ -12,6 +12,16 @@
         </div>
       </div>
 
+      <!-- F1: Full-width Underline Portfolio Switcher (1:1 Avenir-Order-Desk.html .pfsw) -->
+      <div class="od-pfsw" role="tablist" aria-label="Pilih portofolio">
+        <button type="button" role="tab" :class="{ on: pf === 'picks' }" @click="switchPf('picks')">
+          Avenir Picks
+        </button>
+        <button type="button" role="tab" :class="{ on: pf === 'invest' }" @click="switchPf('invest')">
+          Avenir Investing
+        </button>
+      </div>
+
       <!-- Hero Summary -->
       <div class="od-hero">
         <div class="od-hl">
@@ -162,7 +172,19 @@
           <div class="od-row2">
             <div class="od-f">
               <label>Kode saham</label>
-              <input v-model="ticket.s" type="text" placeholder="BBCA" @input="ticket.s = ticket.s.toUpperCase()" />
+              <input
+                v-model="ticket.s"
+                type="text"
+                list="odSymList"
+                placeholder="mis. BBRI"
+                maxlength="8"
+                @input="ticket.s = ticket.s.toUpperCase()"
+              />
+              <datalist id="odSymList">
+                <option v-for="sym in universeSymbols" :key="sym" :value="sym">
+                  {{ uni?.e?.[sym]?.n || sym }}
+                </option>
+              </datalist>
             </div>
             <div class="od-f">
               <label>Tipe order</label>
@@ -684,24 +706,33 @@ const modelSeedPreview = computed(() => {
   }
   const idx = props.investingIndex;
   if (!idx) return null;
-  const hold = (idx.holdings || []).map((h) => ({
-    s: h.ticker, q: Number(h.shares), cost: Number(h.shares) * Number(h.avg), sl: null, tp: null, first: h.entryDate || asof.value,
-  }));
+  const hold = (idx.holdings || []).map((h) => {
+    const sym = h.symbol || h.ticker;
+    const q = h.shares != null ? Number(h.shares) : Number(h.lots || 0) * 100;
+    return {
+      s: sym,
+      q,
+      cost: q * Number(h.avg || 0),
+      sl: null,
+      tp: null,
+      first: h.entryDate || idx.start || asof.value,
+    };
+  }).filter((x) => x.s && x.q > 0);
   const marketVal = hold.reduce((s, x) => s + x.q * (closeAt(x.s, asof.value) ?? (x.cost / x.q)), 0);
-  const nav = Number(idx.nav?.at(-1)?.[1] ?? 100000000);
+  const nav = Number(Array.isArray(idx.nav) ? idx.nav.at(-1)?.[1] : (idx.nav ?? idx.navs?.at(-1)?.[1] ?? 100000000));
+  const cash = idx.cash != null ? Number(idx.cash) : Math.max(0, nav - marketVal);
   return {
-    date: asof.value,
-    cash: Math.max(0, nav - marketVal),
+    date: idx.asof || asof.value,
+    cash,
     hold,
-    navs: idx.nav || [],
-    start: idx.nav?.[0]?.[0] || '2026-07-01',
+    navs: idx.navs || (Array.isArray(idx.nav) ? idx.nav : []),
+    start: idx.start || idx.navs?.[0]?.[0] || '2026-07-01',
     nav,
   };
 });
 
 const investingNextRebal = computed(() => {
-  const rb = props.investingIndex?.rebal || [];
-  return rb.at(-1)?.next || null;
+  return props.investingIndex?.next || props.investingIndex?.rebal?.at(-1)?.next || null;
 });
 
 function beiTick(px) {
@@ -743,11 +774,19 @@ const picksCandidates = computed(() => {
 
 const investCandidates = computed(() => {
   const h = props.investingIndex?.holdings || [];
-  return h.map((x) => ({
-    s: x.ticker, name: x.name || x.ticker, close: closeAt(x.ticker, asof.value) ?? x.close ?? 0,
-    chg: 0, weight: x.weight ?? 0, sector: x.sector || '',
-    tag: 'Holding', tagCls: 'plan',
-  }));
+  return h.map((x) => {
+    const sym = x.symbol || x.ticker;
+    return {
+      s: sym,
+      name: x.name || sym,
+      close: closeAt(sym, asof.value) ?? x.last ?? x.close ?? 0,
+      chg: 0,
+      weight: x.weight ?? 0,
+      sector: x.sector || '',
+      tag: 'Holding',
+      tagCls: 'plan',
+    };
+  });
 });
 
 const filteredCandidates = computed(() => {
@@ -809,21 +848,22 @@ const suggestions = computed(() => {
 
   // Investing F3
   const modelH = props.investingIndex?.holdings || [];
-  const modelMap = new Map(modelH.map((m) => [m.ticker, m]));
+  const modelMap = new Map(modelH.map((m) => [m.symbol || m.ticker, m]));
   const out = [];
   for (const m of modelH) {
-    const px = closeAt(m.ticker, asof.value) ?? m.close ?? 0;
+    const sym = m.symbol || m.ticker;
+    const px = closeAt(sym, asof.value) ?? m.last ?? m.close ?? 0;
     if (px <= 0) continue;
-    const h = heldMap.get(m.ticker);
+    const h = heldMap.get(sym);
     const curLot = h ? h.lot : 0;
     const tgtLot = Math.floor(((Number(m.weight) / 100) * nav) / (px * 100 * (1 + buyFee)));
     const delta = tgtLot - curLot;
     if (Math.abs(delta) >= Math.max(1, Math.round(0.25 * tgtLot))) {
       out.push({
-        s: m.ticker, name: m.name || m.ticker, a: curLot === 0 ? 'Buy' : delta > 0 ? 'Add' : 'Trim',
+        s: sym, name: m.name || sym, a: curLot === 0 ? 'Buy' : delta > 0 ? 'Add' : 'Trim',
         cur: h ? h.weight : 0, tgt: Number(m.weight),
         side: delta > 0 ? 'B' : 'S', lot: Math.abs(delta), px, type: 'limit',
-        sl: null, tp: null, pend: pendSet.has(m.ticker), note: '',
+        sl: null, tp: null, pend: pendSet.has(sym), note: '',
       });
     }
   }
@@ -854,10 +894,22 @@ const ticket = ref({
   src: 'manual', note: '',
 });
 
+const universeSymbols = computed(() => Object.keys(props.uni?.e || {}).sort());
+
 const selectedStockInfo = computed(() => {
   const sym = ticket.value.s.trim().toUpperCase();
   if (!sym || !props.uni?.e?.[sym]) return null;
   return { name: props.uni.e[sym].n || sym, close: closeAt(sym, asof.value) || 0 };
+});
+
+watch(() => ticket.value.s, (val) => {
+  const sym = String(val || '').trim().toUpperCase();
+  if (sym && props.uni?.e?.[sym]) {
+    const cl = closeAt(sym, asof.value);
+    if (cl > 0 && (!ticket.value.px || ticket.value.src === 'manual')) {
+      ticket.value.px = cl;
+    }
+  }
 });
 
 function selectCandidate(c) {
@@ -1105,9 +1157,9 @@ const shortDate = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('id-I
 .od-tabs0 { display: flex; align-items: center; gap: 10px; }
 .od-wllink { font-size: 13px; color: #46C46E; padding: 7px 12px; border: 1px solid #22392D; border-radius: 7px; }
 .od-badge-admin { font-size: 10px; border: 1px solid #2E9E55; color: #46C46E; border-radius: 4px; padding: 2px 6px; font-weight: 600; }
-.od-pfsw { display: flex; gap: 6px; }
-.od-pfsw button { border: 1px solid #22392D; background: transparent; padding: 8px 14px; border-radius: 7px; color: #8BA092; cursor: pointer; }
-.od-pfsw button.on { background: #215E40; border-color: #215E40; color: #fff; font-weight: 600; }
+.od-pfsw { display: flex; border-bottom: 1px solid #1C3025; margin: 18px 0 8px; }
+.od-pfsw button { flex: 1; border: 0; background: transparent; padding: 11px 6px 9px; font-size: 13px; color: #7E9285; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; transition: color .15s, border-color .15s; }
+.od-pfsw button.on { color: #EAF4ED; border-bottom-color: #EAF4ED; font-weight: 600; }
 .od-hero { display: grid; grid-template-columns: 1fr 2fr; gap: 24px; margin-top: 20px; align-items: start; }
 .od-hl { border-right: 1px solid #1B2D23; padding-right: 24px; }
 .od-label { font-size: 12px; color: #8BA092; }

@@ -192,12 +192,24 @@
       </div>
     </div>
 
-    <!-- 4 Journal Tabs -->
+    <!-- 5 Journal Tabs -->
     <div class="at-journal-tabs sv-idxtabs" role="tablist" style="margin-top:26px">
       <button type="button" role="tab" :class="{ on: tab === 'hold' }" @click="tab = 'hold'">Portofolio</button>
       <button type="button" role="tab" :class="{ on: tab === 'div' }" @click="tab = 'div'">Dividen</button>
       <button type="button" role="tab" :class="{ on: tab === 'real' }" @click="tab = 'real'">Realized</button>
       <button type="button" role="tab" :class="{ on: tab === 'reb' }" @click="tab = 'reb'">Rebalance</button>
+      <button type="button" role="tab" :class="{ on: tab === 'tr' }" @click="tab = 'tr'">
+        Transaksi <span v-if="tradeLogRows.length" style="opacity:.7">({{ tradeLogRows.length }})</span>
+      </button>
+    </div>
+
+    <!-- Combined Order Desk Banner (F4) jika sudah di-seed -->
+    <div v-if="deskPortfolio?.seeded" class="sv-reb" style="margin: 12px 0; border-color: rgba(70,196,110,.35);">
+      <div>
+        <b>Portofolio Gabungan Order Desk</b>
+        <span style="margin-left:8px;color:#46C46E;font-weight:600">{{ cp(deskPortfolio.nav) }}</span>
+        <span style="margin-left:8px;opacity:.8">Kas {{ cp(deskPortfolio.cash) }} · {{ (deskPortfolio.holdings || []).length }} saham</span>
+      </div>
     </div>
 
     <!-- Tab 1: Portofolio -->
@@ -281,7 +293,7 @@
     </template>
 
     <!-- Tab 4: Rebalance -->
-    <template v-else>
+    <template v-else-if="tab === 'reb'">
       <div class="sv-listhead"><b>Riwayat rebalance</b><span>bulanan</span></div>
       <div class="sv-reb-list">
         <div v-for="(r, idx) in X.rebal.slice().reverse()" :key="idx" class="sv-reb">
@@ -294,6 +306,25 @@
           </div>
         </div>
       </div>
+    </template>
+
+    <!-- Tab 5: Log Transaksi (F7 tradeLog) -->
+    <template v-else>
+      <div class="sv-listhead"><b>Log transaksi</b><span>{{ tradeLogRows.length }} transaksi</span></div>
+      <div class="sv-list" v-if="tradeLogRows.length">
+        <div v-for="(tr, idx) in tradeLogRows" :key="idx" class="sv-row">
+          <div class="sv-l">
+            <b>{{ tr.symbol }}</b>
+            <span :class="tr.side === 'B' ? 'up' : 'dn'">{{ tr.side === 'B' ? 'Beli' : 'Jual' }} · {{ nf(tr.lots) }} lot</span>
+            <small>{{ dd(tr.date) }}</small>
+          </div>
+          <div class="sv-r">
+            <b>{{ cp(tr.lots * 100 * tr.px) }}</b>
+            <span>@ Rp{{ nf(tr.px, tr.px % 1 ? 1 : 0) }}</span>
+          </div>
+        </div>
+      </div>
+      <div v-else class="sv-hint">Belum ada log transaksi</div>
     </template>
 
     <p class="sv-note">
@@ -322,7 +353,8 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import axios from 'axios';
 
 const props = defineProps({
   investingIndex: { type: Object, required: true },
@@ -330,6 +362,26 @@ const props = defineProps({
 });
 
 const X0 = props.investingIndex;
+const deskPortfolio = ref(null);
+
+onMounted(async () => {
+  try {
+    const res = await axios.get('/api/portfolio/invest');
+    if (res.data) deskPortfolio.value = res.data;
+  } catch {
+    // fallback ke model backtest
+  }
+});
+
+const tradeLogRows = computed(() => {
+  const raw = X0?.tradeLog || [];
+  const cut = atD.value;
+  return raw
+    .filter((t) => !cut || t[0] <= cut)
+    .map((t) => ({ date: t[0], symbol: t[1], side: t[2], lots: Number(t[3] || 0), px: Number(t[4] || 0) }))
+    .slice()
+    .reverse();
+});
 const evalDates = computed(() => (X0?.navs || []).map((p) => p[0]).slice().reverse());
 const atD = ref(X0?.navs?.at(-1)?.[0] || '');
 const range = ref('all');
