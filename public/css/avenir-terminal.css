@@ -2754,7 +2754,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     grid-auto-flow: row dense;
     gap: 16px 24px !important;
     background: var(--bg) !important;
-    align-items: stretch;
+    align-items: start !important;
     margin-left: var(--terminal-nav-w) !important;
     margin-right: 0 !important;
     max-width: none !important;
@@ -2788,11 +2788,14 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
   /* Gaya Kartu di dalam Grid (tanpa mode scroll paksa) */
   .card, .panel, .fl-card, .rsk-card {
     margin: 0 !important;
-    border-top: 1px solid var(--border) !important;
+    border: 1px solid var(--border)!important;
     border-radius: 0 !important;
     box-shadow: none !important;
     padding: 14px 14px 16px !important;
     max-height: none;
+    height: auto !important; /* TINGGI MENYESUAIKAN ISI */
+    width: 100% !important; /* LEBAR MENYESUAIKAN KOLOM GRID */
+    min-width: 0 !important; /* MENCEGAH GRID BLOWOUT JIKA ISI LEBAR */
     overflow: visible;
     display: flex;
     flex-direction: column;
@@ -2934,6 +2937,8 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     border-radius: 13px !important;
     padding: 18px 20px 16px !important;
     max-height: none !important;
+    height: auto !important; /* TINGGI FLUID */
+    width: 100% !important; /* LEBAR FLUID */
     overflow: visible !important;
     display: block;
   }
@@ -3045,7 +3050,7 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
     grid-template-columns: 1fr 2fr !important; /* Kolom kiri 1 bagian, kanan 2 bagian */
     gap: 1px !important;
     background: var(--border) !important;
-    align-items: stretch;
+    align-items: start !important;
   }
 
   /* Paksa kartu tabel di dalam wrapper untuk mengabaikan aturan Full-Width */
@@ -3198,7 +3203,7 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
   .card, .ft-card {
     background: transparent !important;
     border: none !important;
-    border-top: 1px solid var(--border) !important;
+    border: 1px solid var(--border)!important;
     border-radius: 0 !important;
     box-shadow: none !important;
   }
