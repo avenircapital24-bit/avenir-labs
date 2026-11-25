@@ -53,6 +53,14 @@ return [
         'daily_limit'   => (int) env('GEMINI_ASSIST_DAILY_LIMIT', 20),
     ],
 
+    'datadunia' => [
+        'api_host'        => rtrim((string) env('DATADUNIA_API_HOST', 'https://h-ai-n.datadunia.com/api/v1'), '/'),
+        'api_key'         => env('DATADUNIA_API_KEY'),
+        'default_model'   => env('DATADUNIA_DEFAULT_MODEL', 'gemini-3.8-flash-combo'),
+        'fallback_models' => env('DATADUNIA_FALLBACK_MODELS', 'deepseek-v4.1-flash-combo,auto-max'),
+        'daily_limit'     => (int) env('DATADUNIA_ASSIST_DAILY_LIMIT', 20),
+    ],
+
     'sectors' => [
         'key' => env('SECTOR_API_KEY'),
     ],

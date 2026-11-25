@@ -880,7 +880,7 @@ class WatchlistController extends Controller
      * Analis AI (Gemini) untuk tab AI Screener (POST /api/watchlist/ai-assist).
      * Konteks ringkas (ringkasan pasar + kandidat teratas) dikirim dari frontend agar hemat token.
      */
-    public function aiAssist(Request $request, \App\Services\GeminiService $gemini)
+    public function aiAssist(Request $request, \App\Services\DataduniaAiService $datadunia, \App\Services\GeminiService $gemini)
     {
         $validated = $request->validate([
             'question' => ['required', 'string', 'max:1200'],
@@ -897,12 +897,13 @@ class WatchlistController extends Controller
 
         @set_time_limit(90);
 
-        if (!$gemini->isConfigured()) {
+        $useDatadunia = $datadunia->isConfigured();
+        if (!$useDatadunia && !$gemini->isConfigured()) {
             return response()->json(['message' => 'Analis AI belum dikonfigurasi di server.'], 503);
         }
 
         $limiterKey = 'watchlist-ai-assist:' . $request->user()->id . ':' . now()->toDateString();
-        $limit = (int) config('services.gemini.daily_limit', 20);
+        $limit = (int) config($useDatadunia ? 'services.datadunia.daily_limit' : 'services.gemini.daily_limit', 20);
         if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($limiterKey, $limit)) {
             return response()->json(['message' => "Batas {$limit} pertanyaan Analis AI per hari sudah tercapai. Coba lagi besok."], 429);
         }
@@ -942,7 +943,9 @@ PROMPT;
         ];
 
         try {
-            $result = $gemini->generateJson($system, $messages, $schema);
+            $result = $useDatadunia
+                ? $datadunia->generateJson($system, $messages)
+                : $gemini->generateJson($system, $messages, $schema);
         } catch (\Throwable $e) {
             $rate = $e->getMessage() === 'rate_limited';
 
