@@ -33,11 +33,23 @@ class OwnershipController extends Controller
             })
             ->count();
 
+        $countRegistrasi = (int) DB::table('ownership_snapshots')
+            ->where(function ($q) {
+                $q->where('snapshot_type', 'Registrasi')
+                  ->orWhere('snapshot_type', 'Laporan Registrasi')
+                  ->orWhere('files_summary', 'LIKE', '%registrasi%')
+                  ->orWhere('files_summary', 'LIKE', '%LBRE%')
+                  ->orWhere('files_summary', 'LIKE', '%d5cd4b194a%')
+                  ->orWhere('files_summary', 'LIKE', '%Perubahan_Struktur%');
+            })
+            ->count();
+
         $snapshotCounts = [
             'all' => array_sum($countsRaw),
             'Harian (≥5%)' => (int) ($countsRaw['Harian (≥5%)'] ?? 0),
             'Bulanan (1%)' => $count1Pct,
             'Bulanan' => (int) ($countsRaw['Bulanan'] ?? 0),
+            'Registrasi' => $countRegistrasi,
             'Laporan IDX (PDF)' => (int) ($countsRaw['Laporan IDX (PDF)'] ?? 0),
             'Kombinasi' => (int) ($countsRaw['Kombinasi'] ?? 0),
         ];
@@ -48,6 +60,15 @@ class OwnershipController extends Controller
                 $q->where('snapshot_type', 'Bulanan (1%)')
                   ->orWhere('files_summary', 'LIKE', '%1%:%')
                   ->orWhere('files_summary', 'LIKE', '%satu-persen%');
+            });
+        } elseif ($type === 'Registrasi') {
+            $query->where(function ($q) {
+                $q->where('snapshot_type', 'Registrasi')
+                  ->orWhere('snapshot_type', 'Laporan Registrasi')
+                  ->orWhere('files_summary', 'LIKE', '%registrasi%')
+                  ->orWhere('files_summary', 'LIKE', '%LBRE%')
+                  ->orWhere('files_summary', 'LIKE', '%d5cd4b194a%')
+                  ->orWhere('files_summary', 'LIKE', '%Perubahan_Struktur%');
             });
         } elseif ($type !== '' && $type !== 'all') {
             $query->where('snapshot_type', $type);
