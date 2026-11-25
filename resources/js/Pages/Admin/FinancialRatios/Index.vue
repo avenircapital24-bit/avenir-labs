@@ -32,7 +32,7 @@ const props = defineProps({
     uploads: Object,
     quarter_matrix: {
         type: Object,
-        default: () => ({ years: [2022, 2023, 2024, 2025, 2026], quarters: ['Q1', 'Q2', 'Q3', 'Q4'], data: [], pagination: {} })
+        default: () => ({ years: [2024, 2025, 2026], quarters: ['Q1', 'Q2', 'Q3', 'Q4'], data: [], total: 0 })
     },
     stats: Object,
     filters: Object,
@@ -654,7 +654,10 @@ const formatDate = (dateString) => {
                 <Layers class="w-4 h-4 text-emerald-400" />
                 <span>Matriks Kelengkapan Kuartal</span>
                 <span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-[10px] text-emerald-400 font-mono">
-                  2022 - 2026
+                  2024 - 2026
+                </span>
+                <span v-if="quarter_matrix.total" class="px-1.5 py-0.5 rounded-full bg-slate-800 text-[10px] text-slate-400 font-mono">
+                  {{ quarter_matrix.total }} Emiten
                 </span>
               </button>
             </div>
@@ -883,7 +886,7 @@ const formatDate = (dateString) => {
                   Matriks Status Upload Emiten per Kuartal
                 </h3>
                 <p class="text-[11px] text-slate-400 mt-0.5">
-                  Tabel pemantauan kelengkapan file laporan keuangan & rasio kuartal (2022 - 2026).
+                  Tabel pemantauan kelengkapan file laporan keuangan & rasio kuartal (2024 - 2026). Scroll ke bawah untuk melihat semua emiten.
                 </p>
               </div>
 
@@ -909,13 +912,13 @@ const formatDate = (dateString) => {
               </div>
             </div>
 
-            <!-- Matrix Table -->
-            <div class="overflow-x-auto">
+            <!-- Matrix Table Scrollable Container (Sticky Header & Sticky Column) -->
+            <div class="overflow-x-auto max-h-[680px] overflow-y-auto">
               <table class="w-full text-center text-xs text-slate-300 border-collapse">
-                <thead class="bg-[#18221f] text-slate-400 font-semibold border-b border-slate-800">
+                <thead class="bg-[#18221f] text-slate-400 font-semibold border-b border-slate-800 sticky top-0 z-20 shadow-md">
                   <!-- Row 1: Years Group -->
                   <tr class="border-b border-slate-800/80">
-                    <th rowspan="2" class="px-4 py-3 text-left sticky left-0 bg-[#18221f] z-10 min-w-[180px] border-r border-slate-800">
+                    <th rowspan="2" class="px-4 py-3 text-left sticky left-0 top-0 bg-[#18221f] z-30 min-w-[180px] border-r border-slate-800">
                       Emiten
                     </th>
                     <th 
@@ -929,7 +932,7 @@ const formatDate = (dateString) => {
                     </th>
                   </tr>
                   <!-- Row 2: Quarters (Q1 - Q4) -->
-                  <tr class="text-[11px] text-slate-400">
+                  <tr class="text-[11px] text-slate-400 bg-[#18221f]">
                     <template v-for="year in quarter_matrix.years" :key="'sub-' + year">
                       <th 
                         v-for="q in quarter_matrix.quarters" 
@@ -990,24 +993,6 @@ const formatDate = (dateString) => {
                   </tr>
                 </tbody>
               </table>
-            </div>
-
-            <!-- Pagination Matrix -->
-            <div class="p-4 border-t border-slate-800 flex items-center justify-center gap-1" v-if="quarter_matrix.pagination?.links && quarter_matrix.pagination.links.length > 3">
-              <template v-for="(link, index) in quarter_matrix.pagination.links" :key="'matrix-pg-' + index">
-                <Link 
-                  v-if="link.url"
-                  :href="link.url" 
-                  v-html="link.label"
-                  class="px-3 py-1 rounded text-xs transition-colors"
-                  :class="link.active ? 'bg-emerald-500/20 text-emerald-400 font-medium' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'"
-                />
-                <span 
-                  v-else 
-                  v-html="link.label"
-                  class="px-3 py-1 rounded text-xs text-slate-600"
-                ></span>
-              </template>
             </div>
           </div>
         </div>

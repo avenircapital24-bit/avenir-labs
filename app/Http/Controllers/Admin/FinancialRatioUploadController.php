@@ -90,14 +90,15 @@ class FinancialRatioUploadController extends Controller
                   ->orWhere('name', 'like', "%{$mSearch}%");
             });
         }
-        $matrixEmitens = $matrixQuery->orderBy('code', 'asc')->paginate(20, ['*'], 'matrix_page')->withQueryString();
+        // Ambil seluruh emiten untuk scroll vertikal tanpa pagination
+        $matrixEmitens = $matrixQuery->orderBy('code', 'asc')->get();
 
-        $matrixCodes = collect($matrixEmitens->items())->pluck('code')->map(function($c) {
+        $matrixCodes = $matrixEmitens->pluck('code')->map(function($c) {
             return strtoupper(trim($c));
         })->toArray();
 
-        // Target tahun & kuartal sesuai database real: 2022 s/d 2026 (Q1, Q2, Q3, Q4)
-        $years = [2022, 2023, 2024, 2025, 2026];
+        // Target tahun & kuartal: 2024, 2025, 2026 (Q1, Q2, Q3, Q4)
+        $years = [2024, 2025, 2026];
         $quarters = ['Q1', 'Q2', 'Q3', 'Q4'];
 
         $finMatrixRecords = DB::table('emiten_financials')
@@ -107,7 +108,7 @@ class FinancialRatioUploadController extends Controller
             ->get();
 
         $matrixData = [];
-        foreach ($matrixEmitens->items() as $emiten) {
+        foreach ($matrixEmitens as $emiten) {
             $code = strtoupper(trim($emiten->code));
             $row = [
                 'code' => $code,
@@ -163,18 +164,12 @@ class FinancialRatioUploadController extends Controller
             }
         }
 
-        // Susun paginated matrix result
+        // Susun full matrix result untuk scrollable list
         $quarterMatrix = [
             'years' => $years,
             'quarters' => $quarters,
             'data' => array_values($matrixData),
-            'pagination' => [
-                'current_page' => $matrixEmitens->currentPage(),
-                'last_page' => $matrixEmitens->lastPage(),
-                'per_page' => $matrixEmitens->perPage(),
-                'total' => $matrixEmitens->total(),
-                'links' => $matrixEmitens->linkCollection()->toArray(),
-            ]
+            'total' => count($matrixData),
         ];
 
         // ----------------------------------------------------
