@@ -138,7 +138,7 @@ const navigationGroups = [
     title: 'CONTENT MANAGEMENT',
     roles: ['admin', 'tim_internal'],
     items: [
-      { name: 'Order Desk', href: route('admin.order-desk.index'), icon: TrendingUp, current: route().current('admin.order-desk.*') },
+      { name: 'Order Desk', href: route('admin.order-desk.index'), icon: TrendingUp, current: route().current('admin.order-desk.*'), external: true },
       { name: 'Desk Brief', href: route('admin.desk-brief.index'), icon: Activity, current: route().current('admin.desk-brief.index') || route().current('admin.desk-brief.edit') },
       { name: 'Ownership Intel', href: route('admin.desk-brief.ownership.index'), icon: Database, current: route().current('admin.desk-brief.ownership.*') },
       { name: 'Katalog Riset', href: route('admin.katalog-riset.index'), icon: FileText, current: route().current('admin.katalog-riset.*') },
@@ -252,29 +252,52 @@ const logout = () => {
               {{ group.title }}
             </h3>
             <div class="space-y-1.5">
-              <Link
-                v-for="item in group.items"
-                :key="item.name"
-                :href="item.href"
-                :class="[
-                  item.current
-                    ? 'bg-gradient-to-r from-emerald-600/15 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500'
-                    : 'text-slate-450 hover:bg-emerald-900/55 hover:text-slate-200 border-l-4 border-transparent',
-                  isSidebarCollapsed ? 'lg:justify-center lg:px-0' : 'px-4',
-                  'group flex items-center py-3.5 text-sm font-semibold rounded-r-xl transition-all duration-300'
-                ]"
-                :title="isSidebarCollapsed ? item.name : ''"
-              >
-                <component
-                  :is="item.icon"
+              <template v-for="item in group.items" :key="item.name">
+                <a
+                  v-if="item.external"
+                  :href="item.href"
                   :class="[
-                    item.current ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-350',
-                    isSidebarCollapsed ? 'lg:mr-0' : 'mr-3',
-                    'h-5 w-5 flex-shrink-0 transition-transform duration-300 group-hover:scale-105'
+                    item.current
+                      ? 'bg-gradient-to-r from-emerald-600/15 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500'
+                      : 'text-slate-450 hover:bg-emerald-900/55 hover:text-slate-200 border-l-4 border-transparent',
+                    isSidebarCollapsed ? 'lg:justify-center lg:px-0' : 'px-4',
+                    'group flex items-center py-3.5 text-sm font-semibold rounded-r-xl transition-all duration-300'
                   ]"
-                />
-                <span :class="[isSidebarCollapsed ? 'lg:hidden' : 'block', 'whitespace-nowrap']">{{ item.name }}</span>
-              </Link>
+                  :title="isSidebarCollapsed ? item.name : ''"
+                >
+                  <component
+                    :is="item.icon"
+                    :class="[
+                      item.current ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-350',
+                      isSidebarCollapsed ? 'lg:mr-0' : 'mr-3',
+                      'h-5 w-5 flex-shrink-0 transition-transform duration-300 group-hover:scale-105'
+                    ]"
+                  />
+                  <span :class="[isSidebarCollapsed ? 'lg:hidden' : 'block', 'whitespace-nowrap']">{{ item.name }}</span>
+                </a>
+                <Link
+                  v-else
+                  :href="item.href"
+                  :class="[
+                    item.current
+                      ? 'bg-gradient-to-r from-emerald-600/15 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500'
+                      : 'text-slate-450 hover:bg-emerald-900/55 hover:text-slate-200 border-l-4 border-transparent',
+                    isSidebarCollapsed ? 'lg:justify-center lg:px-0' : 'px-4',
+                    'group flex items-center py-3.5 text-sm font-semibold rounded-r-xl transition-all duration-300'
+                  ]"
+                  :title="isSidebarCollapsed ? item.name : ''"
+                >
+                  <component
+                    :is="item.icon"
+                    :class="[
+                      item.current ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-350',
+                      isSidebarCollapsed ? 'lg:mr-0' : 'mr-3',
+                      'h-5 w-5 flex-shrink-0 transition-transform duration-300 group-hover:scale-105'
+                    ]"
+                  />
+                  <span :class="[isSidebarCollapsed ? 'lg:hidden' : 'block', 'whitespace-nowrap']">{{ item.name }}</span>
+                </Link>
+              </template>
             </div>
           </div>
         </nav>
