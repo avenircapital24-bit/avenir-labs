@@ -2,13 +2,13 @@
   <Head title="Order Desk · CMS Avenir" />
   <AdminLayout>
     <div class="od-root">
-      <!-- Top Bar: Link to Watchlist + Portfolio Switcher -->
+      <!-- Page Header + Portfolio Switcher -->
       <div class="od-topbar">
-        <div class="od-tabs0">
-          <Link :href="`/desk-brief/watchlist#${pf === 'picks' ? 'avenir-picks' : 'investing'}`" class="od-wllink">
-            ← Lihat di Watchlist
-          </Link>
-          <span class="od-badge-admin">ORDER DESK · ADMIN</span>
+        <div>
+          <h1 class="text-2xl font-bold text-white">Order Desk</h1>
+          <p class="text-slate-400 text-sm mt-1">
+            Kelola portofolio, eksekusi order, dan rencana transaksi Avenir Picks &amp; Avenir Investing.
+          </p>
         </div>
         <div class="od-pfsw" role="tablist" aria-label="Pilih portofolio">
           <button type="button" role="tab" :class="{ on: pf === 'picks' }" @click="switchPf('picks')">
