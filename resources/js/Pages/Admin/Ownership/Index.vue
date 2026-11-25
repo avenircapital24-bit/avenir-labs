@@ -678,10 +678,10 @@ const loadBumiExample = () => {
                     <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 p-6 shadow-md mb-6">
                         <h3 class="text-base font-bold text-white mb-1 flex items-center gap-2">
                             <FileText class="w-5 h-5 text-amber-400" />
-                            Laporan Keterbukaan Informasi IDX (PDF)
+                            Laporan IDX PDF (Registrasi Pemegang Efek / LBRE &amp; Keterbukaan Informasi Transaksi)
                         </h3>
                         <p class="text-xs text-gray-400 mb-4">
-                            Unggah berkas PDF resmi keterbukaan informasi kepemilikan saham dari IDX (standar POJK 4/2024 dari direksi, komisaris, atau pengendali). Sistem akan mengekstrak otomatis nama pelapor, emiten, aksi beli/jual, harga, volume, serta menautkan dokumen PDF aslinya.
+                            Unggah berkas PDF resmi dari IDX: <b>(1) Laporan Registrasi Pemegang Efek (LBRE) bulanan</b> (kata kunci IDX: <i>registrasi</i>) untuk mengisi data Radar Kepemilikan (SID, Free Float, Direksi/Komisaris, BAE, KSEI scripless, UBO), dan <b>(2) Keterbukaan Informasi Transaksi Insider / Perubahan Saham &ge;5%</b> (kata kunci IDX: <i>kepemilikan</i>). Sistem otomatis membedakan jenis PDF dan memperbarui data intelijen kepemilikan.
                         </p>
 
                         <!-- Drag & Drop Zone -->

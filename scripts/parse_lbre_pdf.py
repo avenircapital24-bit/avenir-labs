@@ -114,6 +114,11 @@ def norm_lt5_label(label):
 
 def parse_lbre(pdf_path):
     import pdfplumber
+
+    # Ekstrak layout text untuk pembacaan field header yang akurat
+    lay_txt = layout_text(pdf_path) or ""
+    id_part = lay_txt.split("Go To Indonesian Page")[0].split("Letter Number")[0] if lay_txt else ""
+
     pages_text = []
     all_tables = []
     with pdfplumber.open(pdf_path) as pdf:
@@ -126,24 +131,31 @@ def parse_lbre(pdf_path):
             all_tables.extend(tables)
 
     full_txt = "\n".join(pages_text)
-    period = parse_period_str(full_txt)
+    period = parse_period_str(id_part or full_txt)
     if not period:
         return None
 
     def find_field(pat):
+        # Cari di id_part layout text dulu, fallback ke full_txt
+        if id_part:
+            m = re.search(pat, id_part, re.I)
+            if m:
+                return m.group(1).strip()
         m = re.search(pat, full_txt, re.I)
         return m.group(1).strip() if m else ""
 
-    ticker = find_field(r"Kode\s+Emiten\s*:?\s*([A-Z0-9]{4})")
+    ticker = find_field(r"Kode\s+Emiten\s+([A-Z0-9]{4})")
+    if not ticker:
+        ticker = find_field(r"Kode\s+Emiten\s*:?\s*([A-Z0-9]{4})")
     if not ticker:
         return None
 
-    koreksi = bool(re.search(r"KOREKSI\s+.*Bersama\s+ini|KOREKSI", full_txt.split("Bersama ini")[0], re.I | re.S))
-    nama = find_field(r"Nama\s+Emiten\s*:?\s*([^\n]+)")
-    nomor = find_field(r"Nomor\s+Surat\s*:?\s*([^\n]+)")
-    papan = find_field(r"Papan\s+Pencatatan\s*:?\s*([^\n]+)")
-    bae = find_field(r"Biro\s+Administrasi\s+Efek\s*:?\s*([^\n]+)")
-    sent = find_field(r"Tanggal\s+dan\s+Waktu\s*:?\s*([^\n]+)")
+    koreksi = bool(re.search(r"KOREKSI\s+.*Bersama\s+ini|KOREKSI", (id_part or full_txt).split("Bersama ini")[0], re.I | re.S))
+    nama = find_field(r"Nama\s+Perusahaan\s+([^\n\r]+)") or find_field(r"Nama\s+Emiten\s*:?\s*([^\n\r]+)")
+    nomor = find_field(r"Nomor\s+Surat\s+([^\n\r]+)") or find_field(r"Nomor\s+Surat\s*:?\s*([^\n\r]+)")
+    papan = find_field(r"Papan\s+Pencatatan\s+([^\n\r]+)") or find_field(r"Papan\s+Pencatatan\s*:?\s*([^\n\r]+)")
+    bae = find_field(r"Biro\s+Administrasi\s+Efek:?\s*([^\n\r]+)")
+    sent = find_field(r"Tanggal\s+dan\s+Waktu\s+([^\n\r]+)") or find_field(r"Tanggal\s+dan\s+Waktu\s*:?\s*([^\n\r]+)")
 
     rec = {
         "ticker": ticker.upper(),
@@ -176,21 +188,34 @@ def parse_lbre(pdf_path):
         if "Nama" in hdr and "Jabatan" in hdr and ncols >= 9:
             in_ksei = False
             for r in tbl[1:]:
-                if not r or not r[0]:
+                if not r or not any(r):
                     continue
-                nm = re.sub(r"\s+", " ", str(r[0])).strip()
+                # Deteksi jika kolom 0 adalah None (karena merge column Pemegang Saham Direksi)
+                offset = 1 if r[0] is None and len(r) > 1 and r[1] else 0
+                val_nm = r[offset]
+                if not val_nm:
+                    continue
+                nm = re.sub(r"\s+", " ", str(val_nm)).strip()
                 if nm.lower().startswith("total") or nm.lower() == "nama":
                     continue
-                jab = re.sub(r"\s+", " ", str(r[1] or "")).strip()
+                # Cari kolom jabatan: biasanya offset+2 (Nama, Alamat, Jabatan) atau offset+1 (Nama, Jabatan)
+                val_jab = r[offset + 2] if len(r) > offset + 2 and str(r[offset + 2] or "").strip() in ["Direksi", "Komisaris"] else (r[offset + 1] if len(r) > offset + 1 else "")
+                jab = re.sub(r"\s+", " ", str(val_jab or "Direksi / Dewan Komisaris")).strip()
+                # Kolom angka saham sebelumnya, %, sekarang, %
+                # Biasanya r[offset+3], r[offset+4], r[offset+5], r[offset+6]
+                p_sh = r[offset + 3] if len(r) > offset + 3 else 0
+                p_pct = r[offset + 4] if len(r) > offset + 4 else 0
+                n_sh = r[offset + 5] if len(r) > offset + 5 else 0
+                n_pct = r[offset + 6] if len(r) > offset + 6 else 0
                 rec["mgmt"].append({
                     "nama": nm,
                     "jabatan": jab,
-                    "prev": clean_num(r[2]),
-                    "prevPct": clean_num(r[3]),
-                    "now": clean_num(r[4]),
-                    "nowPct": clean_num(r[5]),
-                    "pengendali": "X" in str(r[6] or "").upper() if len(r) > 6 else False,
-                    "afiliasi": "X" in str(r[7] or "").upper() if len(r) > 7 else False,
+                    "prev": clean_num(p_sh),
+                    "prevPct": clean_num(p_pct),
+                    "now": clean_num(n_sh),
+                    "nowPct": clean_num(n_pct),
+                    "pengendali": "X" in str(r[offset + 7] or "").upper() if len(r) > offset + 7 else False,
+                    "afiliasi": "X" in str(r[offset + 8] or "").upper() if len(r) > offset + 8 else False,
                 })
             continue
 
@@ -198,19 +223,27 @@ def parse_lbre(pdf_path):
         if "Nama" in hdr and "Alamat" in hdr and "Jabatan" not in hdr and ncols >= 8:
             in_ksei = False
             for r in tbl[1:]:
-                if not r or not r[0]:
+                if not r or not any(r):
                     continue
-                nm = re.sub(r"\s+", " ", str(r[0])).strip()
+                offset = 1 if r[0] is None and len(r) > 1 and r[1] else 0
+                val_nm = r[offset]
+                if not val_nm:
+                    continue
+                nm = re.sub(r"\s+", " ", str(val_nm)).strip()
                 if nm.lower().startswith("total") or nm.lower() == "nama":
                     continue
+                p_sh = r[offset + 2] if len(r) > offset + 2 else 0
+                p_pct = r[offset + 3] if len(r) > offset + 3 else 0
+                n_sh = r[offset + 4] if len(r) > offset + 4 else 0
+                n_pct = r[offset + 5] if len(r) > offset + 5 else 0
                 rec["big"].append({
                     "nama": nm,
-                    "prev": clean_num(r[2]),
-                    "prevPct": clean_num(r[3]),
-                    "now": clean_num(r[4]),
-                    "nowPct": clean_num(r[5]),
-                    "pengendali": "X" in str(r[6] or "").upper() if len(r) > 6 else False,
-                    "afiliasi": "X" in str(r[7] or "").upper() if len(r) > 7 else False,
+                    "prev": clean_num(p_sh),
+                    "prevPct": clean_num(p_pct),
+                    "now": clean_num(n_sh),
+                    "nowPct": clean_num(n_pct),
+                    "pengendali": "X" in str(r[offset + 6] or "").upper() if len(r) > offset + 6 else False,
+                    "afiliasi": "X" in str(r[offset + 7] or "").upper() if len(r) > offset + 7 else False,
                 })
             continue
 

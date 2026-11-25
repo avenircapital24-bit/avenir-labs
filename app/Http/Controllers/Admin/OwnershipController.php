@@ -164,6 +164,8 @@ class OwnershipController extends Controller
                     @mkdir($idxDir, 0775, true);
                 }
                 $pdfArgs = [];
+                $lbrePdfPaths = [];
+
                 foreach ($pdfFiles as $idx => $file) {
                     $timePrefix = time() . '_' . $idx;
                     $cleanName = preg_replace('/[^a-zA-Z0-9\._-]/', '_', $file->getClientOriginalName());
@@ -172,15 +174,27 @@ class OwnershipController extends Controller
                     $fullPath = storage_path('app/public/idx_pdfs/' . $storedName);
                     $publicUrl = '/storage/idx_pdfs/' . $storedName;
                     $pdfArgs[] = escapeshellarg($fullPath . '::' . $publicUrl);
+                    $lbrePdfPaths[] = escapeshellarg($fullPath);
                     $uploadedFileNames[] = 'PDF IDX: ' . $file->getClientOriginalName();
                 }
 
+                // 1. Ekstrak keterbukaan transaksi insider / material fact
                 $scriptPath = base_path('scripts/parse_idx_pdf.py');
                 $command = "python3 " . escapeshellarg($scriptPath) . " " . implode(' ', $pdfArgs);
                 $parsedOutput = shell_exec($command);
                 $parsedResult = json_decode($parsedOutput, true);
                 if ($parsedResult && isset($parsedResult['status']) && $parsedResult['status'] === 'success') {
                     $this->ingestIdxDisclosures($parsedResult['items'] ?? []);
+                }
+
+                // 2. Ekstrak LBRE (Laporan Bulanan Registrasi Pemegang Efek & Lampiran BAE)
+                if (count($lbrePdfPaths) > 0) {
+                    $lbreScript = base_path('scripts/parse_lbre_pdf.py');
+                    $lbreOutPath = storage_path('app/public/ownership_data/lbre_data.json');
+                    foreach ($lbrePdfPaths as $lPdf) {
+                        $lbreCmd = "python3 " . escapeshellarg($lbreScript) . " " . $lPdf . " --output=" . escapeshellarg($lbreOutPath);
+                        @shell_exec($lbreCmd);
+                    }
                 }
             }
 
