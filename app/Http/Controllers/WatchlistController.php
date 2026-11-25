@@ -905,6 +905,17 @@ class WatchlistController extends Controller
         $limiterKey = 'watchlist-ai-assist:' . $request->user()->id . ':' . now()->toDateString();
         $limit = (int) config($useDatadunia ? 'services.datadunia.daily_limit' : 'services.gemini.daily_limit', 20);
         if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($limiterKey, $limit)) {
+            try {
+                \App\Models\AiUsageLog::create([
+                    'user_id' => $request->user()?->id,
+                    'feature' => 'ai_screener',
+                    'provider' => $useDatadunia ? 'datadunia' : 'gemini',
+                    'model' => (string) config($useDatadunia ? 'services.datadunia.default_model' : 'services.gemini.default_model', '-'),
+                    'question' => $validated['question'],
+                    'status' => 'rate_limited',
+                ]);
+            } catch (\Throwable $ignore) {}
+
             return response()->json(['message' => "Batas {$limit} pertanyaan Analis AI per hari sudah tercapai. Coba lagi besok."], 429);
         }
         $context = $validated['context'] ?? [];
@@ -942,23 +953,59 @@ PROMPT;
             'required' => ['answer', 'screener_query'],
         ];
 
+        $startedAt = microtime(true);
         try {
             $result = $useDatadunia
                 ? $datadunia->generateJson($system, $messages)
                 : $gemini->generateJson($system, $messages, $schema);
         } catch (\Throwable $e) {
             $rate = $e->getMessage() === 'rate_limited';
+            $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+            try {
+                \App\Models\AiUsageLog::create([
+                    'user_id' => $request->user()?->id,
+                    'feature' => 'ai_screener',
+                    'provider' => $useDatadunia ? 'datadunia' : 'gemini',
+                    'model' => (string) config($useDatadunia ? 'services.datadunia.default_model' : 'services.gemini.default_model', '-'),
+                    'question' => $validated['question'],
+                    'answer' => mb_substr($e->getMessage(), 0, 500),
+                    'status' => $rate ? 'rate_limited' : 'error',
+                    'latency_ms' => $latencyMs,
+                ]);
+            } catch (\Throwable $ignore) {}
 
             return response()->json([
                 'message' => $rate ? 'Kuota Analis AI sedang penuh. Coba lagi sebentar lagi.' : 'Analis AI sedang tidak tersedia. Gunakan kotak kriteria di atas.',
             ], $rate ? 429 : 502);
         }
 
+        $latencyMs = (int) round((microtime(true) - $startedAt) * 1000);
+        $meta = $result['_meta'] ?? [];
+        $answer = (string) ($result['answer'] ?? '');
+        $screenerQuery = trim((string) ($result['screener_query'] ?? ''));
+
+        try {
+            \App\Models\AiUsageLog::create([
+                'user_id' => $request->user()?->id,
+                'feature' => 'ai_screener',
+                'provider' => (string) ($meta['provider'] ?? ($useDatadunia ? 'datadunia' : 'gemini')),
+                'model' => (string) ($meta['model'] ?? config($useDatadunia ? 'services.datadunia.default_model' : 'services.gemini.default_model', '-')),
+                'prompt_tokens' => (int) ($meta['prompt_tokens'] ?? 0),
+                'completion_tokens' => (int) ($meta['completion_tokens'] ?? 0),
+                'total_tokens' => (int) ($meta['total_tokens'] ?? 0),
+                'question' => $validated['question'],
+                'answer' => $answer,
+                'screener_query' => $screenerQuery !== '' ? mb_substr($screenerQuery, 0, 700) : null,
+                'status' => 'ok',
+                'latency_ms' => $latencyMs,
+            ]);
+        } catch (\Throwable $ignore) {}
+
         \Illuminate\Support\Facades\RateLimiter::hit($limiterKey, 86400);
 
         return response()->json([
-            'answer' => (string) ($result['answer'] ?? ''),
-            'screener_query' => trim((string) ($result['screener_query'] ?? '')),
+            'answer' => $answer,
+            'screener_query' => $screenerQuery,
             'remaining' => max(0, $limit - \Illuminate\Support\Facades\RateLimiter::attempts($limiterKey)),
         ]);
     }

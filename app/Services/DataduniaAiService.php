@@ -52,8 +52,10 @@ class DataduniaAiService
         $endpoint = $this->apiHost . '/chat/completions';
         $response = null;
         $lastStatus = 0;
+        $usedModel = $this->models[0] ?? 'gemini-3.8-flash-combo';
 
         foreach ($this->models as $model) {
+            $usedModel = $model;
             $payload = [
                 'model' => $model,
                 'messages' => $chatMessages,
@@ -102,6 +104,19 @@ class DataduniaAiService
             Log::warning('Datadunia AI invalid JSON', ['raw' => mb_substr((string) $content, 0, 400)]);
             throw new RuntimeException('Respon Datadunia AI tidak valid.');
         }
+
+        $usage = $response->json('usage', []);
+        $promptTokens = (int) ($usage['prompt_tokens'] ?? 0);
+        $completionTokens = (int) ($usage['completion_tokens'] ?? 0);
+        $totalTokens = (int) ($usage['total_tokens'] ?? ($promptTokens + $completionTokens));
+
+        $decoded['_meta'] = [
+            'provider' => 'datadunia',
+            'model' => (string) ($response->json('model') ?: $usedModel),
+            'prompt_tokens' => $promptTokens,
+            'completion_tokens' => $completionTokens,
+            'total_tokens' => $totalTokens,
+        ];
 
         return $decoded;
     }

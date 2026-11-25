@@ -402,6 +402,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Order Desk (F1-F7 Avenir Picks & Investing - CMS Admin Inertia Vue)
         Route::get('/order-desk', [\App\Http\Controllers\OrderDeskController::class, 'index'])->name('order-desk.index');
+        Route::get('/ai-usage', [\App\Http\Controllers\Admin\AiUsageController::class, 'index'])->name('ai-usage.index');
         Route::get('/order-desk/standalone', [\App\Http\Controllers\Admin\OrderDeskController::class, 'index'])->name('order-desk.standalone');
         Route::get('/order-desk/data', [\App\Http\Controllers\Admin\OrderDeskController::class, 'getData'])->name('order-desk.data');
         Route::post('/order-desk/orders', [\App\Http\Controllers\Admin\OrderDeskController::class, 'saveOrder'])->name('order-desk.orders.save');

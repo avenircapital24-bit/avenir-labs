@@ -59,7 +59,9 @@ class GeminiService
         // Coba model utama, lalu fallback bila overload (503/500/429) atau timeout.
         $response = null;
         $lastStatus = 0;
+        $usedModel = $this->models[0] ?? 'gemini-3.8-flash';
         foreach ($this->models as $model) {
+            $usedModel = $model;
             try {
                 $response = Http::timeout(25)
                     ->withHeaders(['x-goog-api-key' => $this->apiKey])
@@ -95,7 +97,18 @@ class GeminiService
             throw new RuntimeException('Balasan Gemini bukan JSON valid.');
         }
 
-        $decoded['_usage'] = (int) $response->json('usageMetadata.totalTokenCount', 0);
+        $promptTokens = (int) $response->json('usageMetadata.promptTokenCount', 0);
+        $completionTokens = (int) $response->json('usageMetadata.candidatesTokenCount', 0);
+        $totalTokens = (int) $response->json('usageMetadata.totalTokenCount', $promptTokens + $completionTokens);
+
+        $decoded['_usage'] = $totalTokens;
+        $decoded['_meta'] = [
+            'provider' => 'gemini',
+            'model' => $usedModel,
+            'prompt_tokens' => $promptTokens,
+            'completion_tokens' => $completionTokens,
+            'total_tokens' => $totalTokens,
+        ];
 
         return $decoded;
     }

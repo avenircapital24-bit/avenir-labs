@@ -776,10 +776,14 @@ function initModule() {
   let runTimer = null;
   function runWithLoading(override) {
     const btn = $('aiRun');
+    const resultsEl = $('aiResults');
     if (!btn) { run(override); return; }
     if (runTimer) clearTimeout(runTimer);
     btn.disabled = true;
     btn.innerHTML = '<span class="ai-spin"></span> Menyaring…';
+    if (resultsEl) {
+      resultsEl.innerHTML = `<div class="ai-table-loading"><div class="ai-table-loading-head"><span class="ai-spin"></span> Memperbarui hasil screening…</div><div class="ai-skel"></div><div class="ai-skel"></div><div class="ai-skel"></div><div class="ai-skel"></div></div>`;
+    }
     runTimer = setTimeout(() => {
       run(override);
       btn.disabled = !$('aiQuery').value.trim();
@@ -791,7 +795,7 @@ function initModule() {
         resEl.classList.add('ai-flash');
       }
       runTimer = null;
-    }, 180);
+    }, 240);
   }
 
   async function assistAsk(raw) {
@@ -1094,6 +1098,10 @@ onUnmounted(cleanupDialogs);
 @keyframes aiSpin { to { transform: rotate(360deg); } }
 .ai-flash { animation: aiFlash .75s ease-out; }
 @keyframes aiFlash { 0% { border-color: var(--green); box-shadow: 0 0 0 2px rgba(70, 196, 110, .25); } 100% { border-color: var(--line2); box-shadow: none; } }
+.ai-table-loading { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.ai-table-loading-head { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--green); font-weight: 600; margin-bottom: 4px; }
+.ai-skel { height: 34px; border-radius: 7px; background: linear-gradient(90deg, #161b18 25%, #1e2822 50%, #161b18 75%); background-size: 200% 100%; animation: aiSkel 1.1s infinite linear; }
+@keyframes aiSkel { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 .aia-quota { margin-top: 6px; font-size: 10px; color: var(--faint); }
 .aia-sugs { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
 .aia-sugs[hidden] { display: none; }
