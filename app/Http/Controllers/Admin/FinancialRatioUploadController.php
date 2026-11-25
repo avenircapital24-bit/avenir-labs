@@ -80,6 +80,104 @@ class FinancialRatioUploadController extends Controller
         ];
 
         // ----------------------------------------------------
+        // MATRIKS KELENGKAPAN KUARTAL EMITEN (TAB 1 SUB-TAB)
+        // ----------------------------------------------------
+        $matrixQuery = DB::table('master_stocks')->select('code', 'name');
+        if ($request->filled('matrix_search')) {
+            $mSearch = trim($request->matrix_search);
+            $matrixQuery->where(function($q) use ($mSearch) {
+                $q->where('code', 'like', "%{$mSearch}%")
+                  ->orWhere('name', 'like', "%{$mSearch}%");
+            });
+        }
+        $matrixEmitens = $matrixQuery->orderBy('code', 'asc')->paginate(20, ['*'], 'matrix_page')->withQueryString();
+
+        $matrixCodes = collect($matrixEmitens->items())->pluck('code')->map(function($c) {
+            return strtoupper(trim($c));
+        })->toArray();
+
+        // Target tahun & kuartal: 2024, 2025, 2026 (Q1, Q2, Q3, Q4)
+        $years = [2024, 2025, 2026];
+        $quarters = ['Q1', 'Q2', 'Q3', 'Q4'];
+
+        $finMatrixRecords = DB::table('emiten_financials')
+            ->select('kode', 'year', 'quarter', 'period_type', 'period')
+            ->whereIn('kode', $matrixCodes)
+            ->whereIn('year', $years)
+            ->get();
+
+        $matrixData = [];
+        foreach ($matrixEmitens->items() as $emiten) {
+            $code = strtoupper(trim($emiten->code));
+            $row = [
+                'code' => $code,
+                'name' => $emiten->name,
+                'years' => [],
+                'completed_count' => 0,
+                'total_count' => count($years) * count($quarters),
+            ];
+
+            foreach ($years as $y) {
+                $row['years'][$y] = [];
+                foreach ($quarters as $q) {
+                    $row['years'][$y][$q] = false;
+                }
+            }
+
+            $matrixData[$code] = $row;
+        }
+
+        foreach ($finMatrixRecords as $r) {
+            $c = strtoupper(trim($r->kode));
+            $y = (int)$r->year;
+            if (!isset($matrixData[$c]) || !isset($matrixData[$c]['years'][$y])) {
+                continue;
+            }
+
+            $qStr = strtoupper(trim((string)($r->quarter ?? '')));
+            $pStr = strtoupper(trim((string)($r->period ?? '')));
+
+            $qInt = (int)$r->quarter;
+            $detectedQ = null;
+            if ($qInt >= 1 && $qInt <= 4) {
+                $detectedQ = "Q{$qInt}";
+            } elseif (preg_match('/Q([1-4])/i', $qStr, $m)) {
+                $detectedQ = "Q{$m[1]}";
+            } elseif (preg_match('/Q([1-4])/i', $pStr, $m)) {
+                $detectedQ = "Q{$m[1]}";
+            } elseif (str_contains($pStr, '-03-')) {
+                $detectedQ = 'Q1';
+            } elseif (str_contains($pStr, '-06-')) {
+                $detectedQ = 'Q2';
+            } elseif (str_contains($pStr, '-09-')) {
+                $detectedQ = 'Q3';
+            } elseif (str_contains($pStr, '-12-') || strtolower((string)($r->period_type ?? '')) === 'annual') {
+                $detectedQ = 'Q4';
+            }
+
+            if ($detectedQ && isset($matrixData[$c]['years'][$y][$detectedQ])) {
+                if (!$matrixData[$c]['years'][$y][$detectedQ]) {
+                    $matrixData[$c]['years'][$y][$detectedQ] = true;
+                    $matrixData[$c]['completed_count']++;
+                }
+            }
+        }
+
+        // Susun paginated matrix result
+        $quarterMatrix = [
+            'years' => $years,
+            'quarters' => $quarters,
+            'data' => array_values($matrixData),
+            'pagination' => [
+                'current_page' => $matrixEmitens->currentPage(),
+                'last_page' => $matrixEmitens->lastPage(),
+                'per_page' => $matrixEmitens->perPage(),
+                'total' => $matrixEmitens->total(),
+                'links' => $matrixEmitens->linkCollection()->toArray(),
+            ]
+        ];
+
+        // ----------------------------------------------------
         // TAB 2: AUDIT DATABASE KEUANGAN EMITEN (LAZY LOAD)
         // ----------------------------------------------------
         $dbAuditData = [
@@ -342,10 +440,13 @@ class FinancialRatioUploadController extends Controller
 
         return Inertia::render('Admin/FinancialRatios/Index', [
             'uploads' => $uploads,
+            'quarter_matrix' => $quarterMatrix,
             'stats'   => $stats,
             'active_tab' => $activeTab,
             'filters' => [
                 'search' => $request->search ?? '',
+                'matrix_search' => $request->matrix_search ?? '',
+                'history_sub_tab' => $request->history_sub_tab ?? 'files',
                 'status' => $request->status ?? 'all',
                 'upload_type' => $request->upload_type ?? 'all',
                 'sector' => $request->sector ?? 'all',

@@ -30,6 +30,10 @@ import Swal from 'sweetalert2';
 
 const props = defineProps({
     uploads: Object,
+    quarter_matrix: {
+        type: Object,
+        default: () => ({ years: [2024, 2025, 2026], quarters: ['Q1', 'Q2', 'Q3', 'Q4'], data: [], pagination: {} })
+    },
     stats: Object,
     filters: Object,
     active_tab: {
@@ -103,12 +107,32 @@ const submitUpload = () => {
 };
 
 const search = ref(props.filters?.search || '');
+const matrixSearch = ref(props.filters?.matrix_search || '');
+const historySubTab = ref(props.filters?.history_sub_tab || 'files');
 const statusFilter = ref(props.filters?.status || 'all');
 const uploadTypeFilter = ref(props.filters?.upload_type || 'all');
 const sectorFilter = ref(props.filters?.sector || 'all');
 const syncStatusFilter = ref(props.filters?.sync_status || 'all');
 const auditStatusFilter = ref(props.filters?.audit_status || 'all');
 const singleTickerInput = ref('');
+
+const applyMatrixFilter = () => {
+    router.get(route('admin.financial-ratios.index'), {
+        active_tab: 'ratios',
+        history_sub_tab: 'matrix',
+        matrix_search: matrixSearch.value,
+        search: search.value,
+        status: statusFilter.value,
+        upload_type: uploadTypeFilter.value,
+    }, {
+        preserveState: true,
+        replace: true,
+    });
+};
+
+const switchHistorySubTab = (tab) => {
+    historySubTab.value = tab;
+};
 
 const isAuditModalOpen = ref(false);
 const selectedAuditEmiten = ref(null);
@@ -140,7 +164,9 @@ const openAuditModal = (emiten) => {
 const applyFilter = () => {
     router.get(route('admin.financial-ratios.index'), {
         active_tab: activeTab.value,
+        history_sub_tab: historySubTab.value,
         search: search.value,
+        matrix_search: matrixSearch.value,
         status: statusFilter.value,
         upload_type: uploadTypeFilter.value,
         sector: sectorFilter.value,
@@ -154,6 +180,7 @@ const applyFilter = () => {
 
 const resetFilter = () => {
     search.value = '';
+    matrixSearch.value = '';
     statusFilter.value = 'all';
     uploadTypeFilter.value = 'all';
     sectorFilter.value = 'all';
@@ -594,205 +621,409 @@ const formatDate = (dateString) => {
           </form>
         </div>
 
-        <!-- History Table -->
+        <!-- History Card with Sub-Tabs -->
         <div class="bg-[#121614] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-          <div class="p-4 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <h3 class="text-sm font-bold text-white flex items-center gap-2">
-              <Clock class="w-4 h-4 text-slate-400" />
-              Riwayat Upload File
-            </h3>
+          <!-- Sub-Tab Header Bar -->
+          <div class="px-4 pt-3 border-b border-slate-800 bg-[#151c19] flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-1">
+              <button
+                @click="switchHistorySubTab('files')"
+                :class="[
+                  'px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all flex items-center gap-2 border-b-2 cursor-pointer',
+                  historySubTab === 'files'
+                    ? 'border-emerald-500 text-emerald-400 bg-[#121614]'
+                    : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                ]"
+              >
+                <Clock class="w-4 h-4" />
+                <span>Riwayat Upload File</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-slate-800 text-[10px] text-slate-400 font-mono">
+                  {{ uploads?.total || 0 }}
+                </span>
+              </button>
 
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="flex items-center gap-1.5">
+              <button
+                @click="switchHistorySubTab('matrix')"
+                :class="[
+                  'px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all flex items-center gap-2 border-b-2 cursor-pointer',
+                  historySubTab === 'matrix'
+                    ? 'border-emerald-500 text-emerald-400 bg-[#121614]'
+                    : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                ]"
+              >
+                <Layers class="w-4 h-4 text-emerald-400" />
+                <span>Matriks Kelengkapan Kuartal</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-[10px] text-emerald-400 font-mono">
+                  2024 - 2026
+                </span>
+              </button>
+            </div>
+
+            <!-- Legend info for Matrix -->
+            <div v-if="historySubTab === 'matrix'" class="hidden sm:flex items-center gap-3 text-[11px] pb-2 text-slate-400">
+              <div class="flex items-center gap-1">
+                <span class="w-4 h-4 rounded bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs">✓</span>
+                <span>Sudah Di-upload</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <span class="w-4 h-4 rounded bg-rose-500/20 text-rose-500 flex items-center justify-center font-bold text-xs">✗</span>
+                <span>Belum Di-upload</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW 1: TABEL LOG RIWAYAT FILE -->
+          <div v-show="historySubTab === 'files'">
+            <div class="p-4 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <Clock class="w-4 h-4 text-slate-400" />
+                Daftar File Excel & XBRL
+              </h3>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-1.5">
+                  <div class="relative">
+                    <Search class="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      v-model="search"
+                      @keyup.enter="applyFilter"
+                      type="text"
+                      placeholder="Cari file / ticker (misal: JECX)..."
+                      class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg pl-9 pr-3 py-2 w-52 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <button
+                    @click="applyFilter"
+                    class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
+                    title="Cari"
+                  >
+                    <Search class="w-3.5 h-3.5" />
+                    <span class="hidden sm:inline">Cari</span>
+                  </button>
+                </div>
+
+                <select
+                  v-model="uploadTypeFilter"
+                  @change="applyFilter"
+                  class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="all">Semua Tipe Upload</option>
+                  <option value="laporan_keuangan">Laporan Keuangan (XBRL)</option>
+                  <option value="summary_financial_ratio">Summary Financial Ratio</option>
+                </select>
+
+                <select
+                  v-model="statusFilter"
+                  @change="applyFilter"
+                  class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="all">Semua Status</option>
+                  <option value="completed">Completed</option>
+                  <option value="processing">Processing</option>
+                  <option value="failed">Failed</option>
+                </select>
+
+                <button
+                  @click="resetFilter"
+                  class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition-colors cursor-pointer"
+                  title="Reset Filter"
+                >
+                  <RefreshCw class="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  v-if="(stats?.total_failed || 0) > 0 || statusFilter === 'failed'"
+                  @click="retryAllFailed"
+                  class="px-3 py-2 bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-black border border-amber-500/30 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ml-1"
+                  title="Proses ulang semua file yang berstatus failed"
+                >
+                  <RefreshCw class="w-3.5 h-3.5" />
+                  <span>Proses Ulang Semua Failed {{ stats?.total_failed ? `(${stats.total_failed})` : '' }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Banner Status Emiten di Database Jika Admin Mencari Ticker -->
+            <div v-if="searched_emiten_info" class="mx-4 my-3 p-3.5 bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+              <div class="flex items-start sm:items-center gap-3">
+                <div class="p-2 bg-emerald-500/20 text-emerald-400 rounded-lg shrink-0 mt-0.5 sm:mt-0">
+                  <Database class="w-4 h-4" />
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-white uppercase text-sm tracking-wide">{{ searched_emiten_info.code }}</span>
+                    <span class="text-slate-400">({{ searched_emiten_info.name }})</span>
+                    <span class="px-2 py-0.5 rounded-full text-xxs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                      🟢 Database: {{ searched_emiten_info.total_records }} Kuartal Terdata
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap">
+                    <span>Periode di DB:</span>
+                    <span 
+                      v-for="q in searched_emiten_info.sample_quarters" 
+                      :key="q.period"
+                      class="px-1.5 py-0.5 bg-slate-800 text-slate-300 rounded font-mono text-[10px]"
+                    >
+                      {{ q.year }} {{ q.quarter || q.period }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <button
+                @click="switchTab('db_audit')"
+                class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0 self-start sm:self-auto cursor-pointer"
+              >
+                <CheckCircle2 class="w-3.5 h-3.5" />
+                Buka Tab Audit Emiten
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-[#18221f] text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+                  <tr>
+                    <th class="px-4 py-3">Nama File</th>
+                    <th class="px-4 py-3">Tipe Upload</th>
+                    <th class="px-4 py-3 text-center">Records</th>
+                    <th class="px-4 py-3 text-center">Status</th>
+                    <th class="px-4 py-3">Log / Pesan</th>
+                    <th class="px-4 py-3">Waktu Upload</th>
+                    <th class="px-4 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60">
+                  <tr v-if="uploads.data.length === 0">
+                    <td colspan="7" class="px-4 py-8 text-center text-slate-500">
+                      Belum ada riwayat upload file rasio keuangan.
+                    </td>
+                  </tr>
+                  <tr v-for="item in uploads.data" :key="item.id" class="hover:bg-slate-800/20 transition-colors">
+                    <td class="px-4 py-3 font-medium text-white flex items-center gap-2">
+                      <FileText class="w-4 h-4 text-emerald-500 shrink-0" />
+                      <span class="truncate max-w-xs" :title="item.filename">{{ item.filename }}</span>
+                    </td>
+                    <td class="px-4 py-3 font-medium">
+                      <span v-if="item.upload_type === 'laporan_keuangan' || item.upload_type === 'idx_xbrl'" class="px-2 py-0.5 text-xxs font-semibold rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                        Laporan Keuangan (XBRL)
+                      </span>
+                      <span v-else-if="item.upload_type === 'summary_financial_ratio' || item.upload_type === 'industry_ratios'" class="px-2 py-0.5 text-xxs font-semibold rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                        Summary Financial Ratio
+                      </span>
+                      <span v-else class="px-2 py-0.5 text-xxs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        Rasio Keuangan
+                      </span>
+                    </td>
+                    <td class="px-4 py-3 text-center font-mono font-medium text-emerald-400">
+                      {{ item.total_records?.toLocaleString('id-ID') || 0 }}
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                      <span :class="['px-2 py-0.5 text-xxs font-semibold rounded-full border capitalize', getStatusBadgeClass(item.status)]">
+                        {{ item.status }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-3 text-slate-400 max-w-xs">
+                      <div 
+                        v-if="item.log_message"
+                        @click="openLogModal(item)"
+                        class="flex items-center gap-1.5 cursor-pointer group hover:text-emerald-400 transition-colors"
+                        title="Klik untuk lihat detail pesan/log"
+                      >
+                        <span class="truncate max-w-[220px] inline-block font-mono text-[11px]">{{ item.log_message }}</span>
+                        <Eye class="w-3.5 h-3.5 text-slate-500 group-hover:text-emerald-400 shrink-0 transition-colors" />
+                      </div>
+                      <span v-else class="text-slate-600">-</span>
+                    </td>
+                    <td class="px-4 py-3 text-slate-400 whitespace-nowrap">
+                      {{ formatDate(item.updated_at || item.created_at) }}
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                      <div class="flex items-center justify-end gap-1">
+                        <button
+                          v-if="item.status === 'failed'"
+                          @click="retryUpload(item)"
+                          class="px-2 py-1 text-amber-400 hover:text-black hover:bg-amber-500 bg-amber-500/10 border border-amber-500/20 rounded transition-colors cursor-pointer flex items-center gap-1 text-xxs font-semibold"
+                          title="Proses Ulang (Retry)"
+                        >
+                          <RefreshCw class="w-3 h-3" />
+                          <span>Proses Ulang</span>
+                        </button>
+                        <span v-else class="text-slate-600 text-xxs">-</span>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Pagination Files -->
+            <div class="p-4 border-t border-slate-800 flex items-center justify-center gap-1" v-if="uploads.links && uploads.links.length > 3">
+              <template v-for="(link, index) in uploads.links" :key="index">
+                <Link 
+                  v-if="link.url"
+                  :href="link.url" 
+                  v-html="link.label"
+                  class="px-3 py-1 rounded text-xs transition-colors"
+                  :class="link.active ? 'bg-emerald-500/20 text-emerald-400 font-medium' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'"
+                />
+                <span 
+                  v-else 
+                  v-html="link.label"
+                  class="px-3 py-1 rounded text-xs text-slate-600"
+                ></span>
+              </template>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW 2: MATRIKS KELENGKAPAN KUARTAL (SKETSA USER) -->
+          <div v-show="historySubTab === 'matrix'">
+            <div class="p-4 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                  <Layers class="w-4 h-4 text-emerald-400" />
+                  Matriks Status Upload Emiten per Kuartal
+                </h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">
+                  Tabel pemantauan kelengkapan file laporan keuangan & rasio kuartal (2024 - 2026).
+                </p>
+              </div>
+
+              <!-- Search Matrix Emiten -->
+              <div class="flex items-center gap-2">
                 <div class="relative">
                   <Search class="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                   <input
-                    v-model="search"
-                    @keyup.enter="applyFilter"
+                    v-model="matrixSearch"
+                    @keyup.enter="applyMatrixFilter"
                     type="text"
-                    placeholder="Cari file / ticker (misal: JECX)..."
-                    class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg pl-9 pr-3 py-2 w-52 focus:outline-none focus:border-emerald-500"
+                    placeholder="Cari kode / nama emiten (mis: AADI)..."
+                    class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg pl-9 pr-3 py-2 w-64 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
                 <button
-                  @click="applyFilter"
+                  @click="applyMatrixFilter"
                   class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
-                  title="Cari"
                 >
                   <Search class="w-3.5 h-3.5" />
-                  <span class="hidden sm:inline">Cari</span>
+                  <span>Cari</span>
                 </button>
               </div>
-
-              <select
-                v-model="uploadTypeFilter"
-                @change="applyFilter"
-                class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500"
-              >
-                <option value="all">Semua Tipe Upload</option>
-                <option value="laporan_keuangan">Laporan Keuangan (XBRL)</option>
-                <option value="summary_financial_ratio">Summary Financial Ratio</option>
-              </select>
-
-              <select
-                v-model="statusFilter"
-                @change="applyFilter"
-                class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500"
-              >
-                <option value="all">Semua Status</option>
-                <option value="completed">Completed</option>
-                <option value="processing">Processing</option>
-                <option value="failed">Failed</option>
-              </select>
-
-              <button
-                @click="resetFilter"
-                class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition-colors cursor-pointer"
-                title="Reset Filter"
-              >
-                <RefreshCw class="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                v-if="(stats?.total_failed || 0) > 0 || statusFilter === 'failed'"
-                @click="retryAllFailed"
-                class="px-3 py-2 bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-black border border-amber-500/30 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ml-1"
-                title="Proses ulang semua file yang berstatus failed"
-              >
-                <RefreshCw class="w-3.5 h-3.5" />
-                <span>Proses Ulang Semua Failed {{ stats?.total_failed ? `(${stats.total_failed})` : '' }}</span>
-              </button>
             </div>
-          </div>
 
-          <!-- Banner Status Emiten di Database Jika Admin Mencari Ticker -->
-          <div v-if="searched_emiten_info" class="mx-4 my-3 p-3.5 bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-            <div class="flex items-start sm:items-center gap-3">
-              <div class="p-2 bg-emerald-500/20 text-emerald-400 rounded-lg shrink-0 mt-0.5 sm:mt-0">
-                <Database class="w-4 h-4" />
-              </div>
-              <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="font-bold text-white uppercase text-sm tracking-wide">{{ searched_emiten_info.code }}</span>
-                  <span class="text-slate-400">({{ searched_emiten_info.name }})</span>
-                  <span class="px-2 py-0.5 rounded-full text-xxs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                    🟢 Database: {{ searched_emiten_info.total_records }} Kuartal Terdata
-                  </span>
-                </div>
-                <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap">
-                  <span>Periode di DB:</span>
-                  <span 
-                    v-for="q in searched_emiten_info.sample_quarters" 
-                    :key="q.period"
-                    class="px-1.5 py-0.5 bg-slate-800 text-slate-300 rounded font-mono text-[10px]"
-                  >
-                    {{ q.year }} {{ q.quarter || q.period }}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <button
-              @click="switchTab('db_audit')"
-              class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0 self-start sm:self-auto cursor-pointer"
-            >
-              <CheckCircle2 class="w-3.5 h-3.5" />
-              Buka Tab Audit Emiten
-            </button>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs text-slate-300">
-              <thead class="bg-[#18221f] text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
-                <tr>
-                  <th class="px-4 py-3">Nama File</th>
-                  <th class="px-4 py-3">Tipe Upload</th>
-                  <th class="px-4 py-3 text-center">Records</th>
-                  <th class="px-4 py-3 text-center">Status</th>
-                  <th class="px-4 py-3">Log / Pesan</th>
-                  <th class="px-4 py-3">Waktu Upload</th>
-                  <th class="px-4 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-800/60">
-                <tr v-if="uploads.data.length === 0">
-                  <td colspan="7" class="px-4 py-8 text-center text-slate-500">
-                    Belum ada riwayat upload file rasio keuangan.
-                  </td>
-                </tr>
-                <tr v-for="item in uploads.data" :key="item.id" class="hover:bg-slate-800/20 transition-colors">
-                  <td class="px-4 py-3 font-medium text-white flex items-center gap-2">
-                    <FileText class="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span class="truncate max-w-xs" :title="item.filename">{{ item.filename }}</span>
-                  </td>
-                  <td class="px-4 py-3 font-medium">
-                    <span v-if="item.upload_type === 'laporan_keuangan' || item.upload_type === 'idx_xbrl'" class="px-2 py-0.5 text-xxs font-semibold rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                      Laporan Keuangan (XBRL)
-                    </span>
-                    <span v-else-if="item.upload_type === 'summary_financial_ratio' || item.upload_type === 'industry_ratios'" class="px-2 py-0.5 text-xxs font-semibold rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                      Summary Financial Ratio
-                    </span>
-                    <span v-else class="px-2 py-0.5 text-xxs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                      Rasio Keuangan
-                    </span>
-                  </td>
-                  <td class="px-4 py-3 text-center font-mono font-medium text-emerald-400">
-                    {{ item.total_records?.toLocaleString('id-ID') || 0 }}
-                  </td>
-                  <td class="px-4 py-3 text-center">
-                    <span :class="['px-2 py-0.5 text-xxs font-semibold rounded-full border capitalize', getStatusBadgeClass(item.status)]">
-                      {{ item.status }}
-                    </span>
-                  </td>
-                  <td class="px-4 py-3 text-slate-400 max-w-xs">
-                    <div 
-                      v-if="item.log_message"
-                      @click="openLogModal(item)"
-                      class="flex items-center gap-1.5 cursor-pointer group hover:text-emerald-400 transition-colors"
-                      title="Klik untuk lihat detail pesan/log"
+            <!-- Matrix Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-center text-xs text-slate-300 border-collapse">
+                <thead class="bg-[#18221f] text-slate-400 font-semibold border-b border-slate-800">
+                  <!-- Row 1: Years Group -->
+                  <tr class="border-b border-slate-800/80">
+                    <th rowspan="2" class="px-4 py-3 text-left sticky left-0 bg-[#18221f] z-10 min-w-[180px] border-r border-slate-800">
+                      Emiten
+                    </th>
+                    <th 
+                      v-for="year in quarter_matrix.years" 
+                      :key="year"
+                      colspan="4" 
+                      class="px-3 py-2 border-r border-slate-800 text-white font-mono font-bold tracking-wider text-xs"
+                      :class="year === 2026 ? 'bg-emerald-950/20 text-emerald-400' : ''"
                     >
-                      <span class="truncate max-w-[220px] inline-block font-mono text-[11px]">{{ item.log_message }}</span>
-                      <Eye class="w-3.5 h-3.5 text-slate-500 group-hover:text-emerald-400 shrink-0 transition-colors" />
-                    </div>
-                    <span v-else class="text-slate-600">-</span>
-                  </td>
-                  <td class="px-4 py-3 text-slate-400 whitespace-nowrap">
-                    {{ formatDate(item.updated_at || item.created_at) }}
-                  </td>
-                  <td class="px-4 py-3 text-right">
-                    <div class="flex items-center justify-end gap-1">
-                      <button
-                        v-if="item.status === 'failed'"
-                        @click="retryUpload(item)"
-                        class="px-2 py-1 text-amber-400 hover:text-black hover:bg-amber-500 bg-amber-500/10 border border-amber-500/20 rounded transition-colors cursor-pointer flex items-center gap-1 text-xxs font-semibold"
-                        title="Proses Ulang (Retry)"
+                      Tahun {{ year }}
+                    </th>
+                    <th rowspan="2" class="px-4 py-3 text-center min-w-[120px]">
+                      Kelengkapan
+                    </th>
+                  </tr>
+                  <!-- Row 2: Quarters (Q1 - Q4) -->
+                  <tr class="text-[11px] text-slate-400">
+                    <template v-for="year in quarter_matrix.years" :key="'sub-' + year">
+                      <th 
+                        v-for="q in quarter_matrix.quarters" 
+                        :key="year + '-' + q"
+                        class="px-2 py-1.5 font-mono border-r border-slate-800/60 min-w-[44px]"
+                        :class="q === 'Q4' ? 'border-r-slate-700' : ''"
                       >
-                        <RefreshCw class="w-3 h-3" />
-                        <span>Proses Ulang</span>
-                      </button>
-                      <span v-else class="text-slate-600 text-xxs">-</span>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                        {{ q === 'Q4' ? 'FY/Q4' : q }}
+                      </th>
+                    </template>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60 font-sans">
+                  <tr v-if="!quarter_matrix.data || quarter_matrix.data.length === 0">
+                    <td colspan="14" class="px-4 py-8 text-center text-slate-500">
+                      Tidak ada data emiten yang cocok dengan pencarian.
+                    </td>
+                  </tr>
+                  <tr 
+                    v-for="row in quarter_matrix.data" 
+                    :key="row.code"
+                    class="hover:bg-slate-800/20 transition-colors"
+                  >
+                    <!-- Emiten Code & Name (Sticky Column) -->
+                    <td class="px-4 py-2.5 text-left sticky left-0 bg-[#121614] z-10 border-r border-slate-800">
+                      <div class="flex items-center gap-2">
+                        <span class="font-bold text-white font-mono text-sm tracking-wide">{{ row.code }}</span>
+                        <span class="text-[11px] text-slate-400 truncate max-w-[120px]" :title="row.name">{{ row.name }}</span>
+                      </div>
+                    </td>
 
-          <!-- Pagination -->
-          <div class="p-4 border-t border-slate-800 flex items-center justify-center gap-1" v-if="uploads.links && uploads.links.length > 3">
-            <template v-for="(link, index) in uploads.links" :key="index">
-              <Link 
-                v-if="link.url"
-                :href="link.url" 
-                v-html="link.label"
-                class="px-3 py-1 rounded text-xs transition-colors"
-                :class="link.active ? 'bg-emerald-500/20 text-emerald-400 font-medium' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'"
-              />
-              <span 
-                v-else 
-                v-html="link.label"
-                class="px-3 py-1 rounded text-xs text-slate-600"
-              ></span>
-            </template>
+                    <!-- Cells for each Year and Quarter -->
+                    <template v-for="year in quarter_matrix.years" :key="row.code + '-' + year">
+                      <td 
+                        v-for="q in quarter_matrix.quarters" 
+                        :key="row.code + '-' + year + '-' + q"
+                        class="px-2 py-2 border-r border-slate-800/50"
+                        :class="q === 'Q4' ? 'border-r-slate-700' : ''"
+                      >
+                        <!-- Checked Green (Sudah Ada) -->
+                        <span 
+                          v-if="row.years[year] && row.years[year][q]" 
+                          class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-emerald-500/15 text-emerald-400 font-bold text-xs shadow-sm hover:scale-110 transition-transform cursor-help"
+                          :title="`${row.code} ${year} ${q}: SUDAH DI-UPLOAD`"
+                        >
+                          ✓
+                        </span>
+                        <!-- Cross Red (Belum Ada) -->
+                        <span 
+                          v-else 
+                          class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-rose-500/10 text-rose-500 font-bold text-xs hover:scale-110 transition-transform cursor-help"
+                          :title="`${row.code} ${year} ${q}: BELUM DI-UPLOAD`"
+                        >
+                          ✗
+                        </span>
+                      </td>
+                    </template>
+
+                    <!-- Summary Column -->
+                    <td class="px-4 py-2.5 text-center">
+                      <div class="flex items-center justify-center gap-1.5">
+                        <span 
+                          class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold"
+                          :class="row.completed_count === row.total_count ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : (row.completed_count > 0 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-slate-800 text-slate-500')"
+                        >
+                          {{ row.completed_count }} / {{ row.total_count }}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Pagination Matrix -->
+            <div class="p-4 border-t border-slate-800 flex items-center justify-center gap-1" v-if="quarter_matrix.pagination?.links && quarter_matrix.pagination.links.length > 3">
+              <template v-for="(link, index) in quarter_matrix.pagination.links" :key="'matrix-pg-' + index">
+                <Link 
+                  v-if="link.url"
+                  :href="link.url" 
+                  v-html="link.label"
+                  class="px-3 py-1 rounded text-xs transition-colors"
+                  :class="link.active ? 'bg-emerald-500/20 text-emerald-400 font-medium' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'"
+                />
+                <span 
+                  v-else 
+                  v-html="link.label"
+                  class="px-3 py-1 rounded text-xs text-slate-600"
+                ></span>
+              </template>
+            </div>
           </div>
         </div>
       </template>
