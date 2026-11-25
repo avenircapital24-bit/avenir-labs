@@ -1046,7 +1046,8 @@ function wireNet(svg){
         window.removeEventListener('mousemove',onMove);
         window.removeEventListener('mouseup',onUp);
         node.classList.remove('grabbing');
-        if(key!==NET.center){ n.fx=null; n.fy=null; }
+        if(moved){ n.fx=n.x; n.fy=n.y; }
+        else if(key!==NET.center){ n.fx=null; n.fy=null; }
         NET.dragNode=null;
         if(!moved){ setSelected(key); }
         startSim(false);
@@ -1062,7 +1063,9 @@ function wireNet(svg){
         n.fx=p.x;n.fy=p.y;n.x=p.x;n.y=p.y;n.vx=0;n.vy=0;
         if(Math.abs(tt.clientX-startX)>4||Math.abs(tt.clientY-startY)>4)moved=true; positionNet(); e2.preventDefault(); };
       const onEnd=()=>{ document.removeEventListener('touchmove',onMove); document.removeEventListener('touchend',onEnd);
-        if(key!==NET.center){n.fx=null;n.fy=null;} NET.dragNode=null; if(!moved)setSelected(key); startSim(false); };
+        if(moved){ n.fx=n.x; n.fy=n.y; }
+        else if(key!==NET.center){n.fx=null;n.fy=null;}
+        NET.dragNode=null; if(!moved)setSelected(key); startSim(false); };
       document.addEventListener('touchmove',onMove,{passive:false}); document.addEventListener('touchend',onEnd);
     },{passive:true});
   });
