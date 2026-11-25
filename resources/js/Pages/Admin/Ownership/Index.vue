@@ -46,6 +46,7 @@ const classificationTabs = [
     { key: 'Harian (≥5%)', label: 'Harian (≥5%)' },
     { key: 'Bulanan (1%)', label: 'Bulanan (1%)' },
     { key: 'Bulanan', label: 'Bulanan' },
+    { key: 'Registrasi', label: 'Registrasi' },
     { key: 'Laporan IDX (PDF)', label: 'Laporan IDX (PDF)' },
     { key: 'Kombinasi', label: 'Kombinasi' },
 ];
@@ -787,6 +788,7 @@ const loadBumiExample = () => {
                                     <span>{{ snap.period_date }}</span>
                                     <span v-if="snap.snapshot_type === 'Bulanan (1%)'" class="text-[10px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded font-mono">Bulanan (1%)</span>
                                     <span v-else-if="snap.snapshot_type === 'Bulanan'" class="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-mono">Bulanan</span>
+                                    <span v-else-if="snap.snapshot_type === 'Registrasi' || snap.snapshot_type === 'Laporan Registrasi'" class="text-[10px] bg-teal-500/10 text-teal-400 border border-teal-500/20 px-2 py-0.5 rounded font-mono">Registrasi (LBRE)</span>
                                     <span v-else-if="snap.snapshot_type === 'Kombinasi'" class="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded font-mono">Kombinasi (Harian &amp; Bulanan)</span>
                                     <span v-else-if="snap.snapshot_type === 'Laporan IDX (PDF)'" class="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded font-mono">Laporan IDX (PDF)</span>
                                     <span v-else class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono">{{ snap.snapshot_type || 'Harian (≥5%)' }}</span>
