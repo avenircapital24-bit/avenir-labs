@@ -53,7 +53,6 @@ Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
 Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
-Route::get('/api/emiten/{symbol}/dynamic-financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenDynamicFinancials'])->name('api.emiten.dynamic-financials');
 // Legacy /market URL 301 Redirect to Avenir Terminal
 Route::get('/market', function (\Illuminate\Http\Request $request) {
     $sym = $request->query('search', $request->query('symbol', $request->query('s', $request->query('ticker', $request->query('code', $request->query('q', ''))))));
@@ -160,28 +159,6 @@ Route::get('/desk-brief/watchlist', [\App\Http\Controllers\WatchlistController::
 Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistController::class, 'showStock'])
     ->middleware(['auth', 'verified', 'premium:watchlist'])
     ->name('watchlist.api.stock');
-Route::get('/api/watchlist/ai-picks-data', [\App\Http\Controllers\WatchlistController::class, 'aiPicksData'])
-    ->middleware(['auth', 'verified', 'premium:watchlist'])
-    ->name('watchlist.api.ai-picks-data');
-Route::post('/api/watchlist/ai-assist', [\App\Http\Controllers\WatchlistController::class, 'aiAssist'])
-    ->middleware(['auth', 'verified', 'premium:watchlist'])
-    ->name('watchlist.api.ai-assist');
-
-// Order Desk Public Read API (Portfolio Gabungan & Riwayat Trading Plan F4/F5)
-Route::middleware(['auth', 'verified', 'premium:watchlist'])->group(function () {
-    Route::get('/api/portfolio/{pf}', [\App\Http\Controllers\OrderDeskController::class, 'portfolio'])->name('api.portfolio.show');
-    Route::get('/api/plans/{pf}', [\App\Http\Controllers\OrderDeskController::class, 'plans'])->name('api.plans.show');
-});
-
-// Order Desk Admin API (CMS)
-Route::middleware(['auth', 'role:admin|tim_internal'])->group(function () {
-    Route::post('/api/portfolio/{pf}/seed', [\App\Http\Controllers\OrderDeskController::class, 'seed'])->name('api.portfolio.seed');
-    Route::post('/api/plans/{pf}', [\App\Http\Controllers\OrderDeskController::class, 'savePlan'])->name('api.plans.store');
-    Route::get('/api/orders', [\App\Http\Controllers\OrderDeskController::class, 'listOrders'])->name('api.orders.index');
-    Route::post('/api/orders', [\App\Http\Controllers\OrderDeskController::class, 'storeOrder'])->name('api.orders.store');
-    Route::patch('/api/orders/{id}', [\App\Http\Controllers\OrderDeskController::class, 'updateOrder'])->name('api.orders.update');
-    Route::put('/api/config/{pf}', [\App\Http\Controllers\OrderDeskController::class, 'updateConfig'])->name('api.config.update');
-});
 
 Route::middleware(['auth', 'verified', 'premium:ownership'])->group(function () {
     Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
@@ -411,6 +388,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/order-desk/plans/{id}', [\App\Http\Controllers\Admin\OrderDeskController::class, 'savePlan'])->name('order-desk.plans.save');
 
         // Desk Brief - Ownership Intelligence
+        Route::get('/desk-brief/ownership', [\App\Http\Controllers\Admin\OwnershipController::class, 'index'])->name('desk-brief.ownership.index');
         Route::get('/desk-brief/ownership/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.data');
         Route::post('/desk-brief/ownership/upload', [\App\Http\Controllers\Admin\OwnershipController::class, 'upload'])->name('desk-brief.ownership.upload');
         Route::delete('/desk-brief/ownership/{id}', [\App\Http\Controllers\Admin\OwnershipController::class, 'destroy'])->name('desk-brief.ownership.destroy');
