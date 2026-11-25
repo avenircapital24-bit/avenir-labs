@@ -980,9 +980,26 @@ function parsePfPct(x) {
   return isFinite(v) ? v : null;
 }
 
+const _outEdgesCache = new WeakMap();
+function getOutEdgesMap(data) {
+  if (!data) return {};
+  if (data.outEdges && typeof data.outEdges === 'object' && Object.keys(data.outEdges).length > 0) {
+    return data.outEdges;
+  }
+  if (_outEdgesCache.has(data)) return _outEdgesCache.get(data);
+  const map = {};
+  (data.edges || []).forEach((e) => {
+    if (!e || !e.from) return;
+    if (!map[e.from]) map[e.from] = [];
+    map[e.from].push(e);
+  });
+  _outEdgesCache.set(data, map);
+  return map;
+}
+
 export function pfKunci(data, nama, key) {
   const entities = data?.entities || {};
-  const outEdges = data?.outEdges || {};
+  const outEdges = getOutEdgesMap(data);
   const eks = {};
   const pre = {};
   Object.keys(entities).forEach((k) => {
@@ -1025,7 +1042,7 @@ export function pfKunci(data, nama, key) {
 }
 
 export function pfKumpul(data, lbreData, historyData, nama, key) {
-  const outEdges = data?.outEdges || {};
+  const outEdges = getOutEdgesMap(data);
   const latestDate = data?.stats?.latestDate || '—';
   const rows = {};
   const tidak = [];

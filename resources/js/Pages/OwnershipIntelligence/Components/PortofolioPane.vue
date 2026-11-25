@@ -6,6 +6,7 @@ import {
   lbreData,
   eodData,
   viaData,
+  outEdges as outEdgesRef,
   setSelected,
 } from '@/Composables/useOwnershipLogic';
 import {
@@ -53,7 +54,7 @@ const entityInfo = computed(() => {
   const msName = ticker && typeof window !== 'undefined' && window.MASTER_STOCKS?.[ticker]?.name;
   const nama = en.name || msName || en.label || props.entityKey.slice(2);
   const sm = (data.investorSummaries || {})[props.entityKey] || {};
-  const outEdges = (data.outEdges || {})[props.entityKey] || [];
+  const outEdges = (outEdgesRef.value || {})[props.entityKey] || [];
   const asing = sm.foreign || outEdges.some((e) => e.local_foreign === 'F');
   const klas = (sm.classifications || []).join(', ');
   const dom = (sm.domiciles || []).join(', ');
@@ -74,7 +75,7 @@ const portfolioData = computed(() => {
   if (!data) return { rows: [], tidak: [], total: 0, naik: 0, turun: 0, ctl: 0, keluar: [], eodDate: '' };
 
   const collected = pfKumpul(data, lbreData.value, historyOwnershipData.value, entityInfo.value.nama, props.entityKey);
-  const outEdges = (data.outEdges || {})[props.entityKey] || [];
+  const outEdges = (outEdgesRef.value || {})[props.entityKey] || [];
   const ed = {};
   outEdges.forEach((e) => {
     if (!ed[e.ticker]) ed[e.ticker] = { delta: 0, dir: e.direction, ctl: e.controller };
