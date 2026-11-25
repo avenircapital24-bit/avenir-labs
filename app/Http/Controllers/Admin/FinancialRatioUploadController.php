@@ -97,8 +97,10 @@ class FinancialRatioUploadController extends Controller
             return strtoupper(trim($c));
         })->toArray();
 
-        // Target tahun & kuartal: 2024, 2025, 2026 (Q1, Q2, Q3, Q4)
-        $years = [2024, 2025, 2026];
+        // Target tahun & kuartal: 2 Tahun Terakhir (2025 & 2026, dinamis bergerak otomatis bila berganti tahun)
+        $currentYear = (int) date('Y');
+        // Jika tahun berjalan 2026, tampilkan [2025, 2026]; jika 2027, tampilkan [2026, 2027]
+        $years = [$currentYear - 1, $currentYear];
         $quarters = ['Q1', 'Q2', 'Q3', 'Q4'];
 
         $finMatrixRecords = DB::table('emiten_financials')

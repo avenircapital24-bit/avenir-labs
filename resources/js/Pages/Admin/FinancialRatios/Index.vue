@@ -653,8 +653,8 @@ const formatDate = (dateString) => {
               >
                 <Layers class="w-4 h-4 text-emerald-400" />
                 <span>Matriks Kelengkapan Kuartal</span>
-                <span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-[10px] text-emerald-400 font-mono">
-                  2024 - 2026
+                <span v-if="quarter_matrix.years && quarter_matrix.years.length" class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-[10px] text-emerald-400 font-mono">
+                  {{ quarter_matrix.years[0] }} - {{ quarter_matrix.years[quarter_matrix.years.length - 1] }}
                 </span>
                 <span v-if="quarter_matrix.total" class="px-1.5 py-0.5 rounded-full bg-slate-800 text-[10px] text-slate-400 font-mono">
                   {{ quarter_matrix.total }} Emiten
@@ -886,7 +886,7 @@ const formatDate = (dateString) => {
                   Matriks Status Upload Emiten per Kuartal
                 </h3>
                 <p class="text-[11px] text-slate-400 mt-0.5">
-                  Tabel pemantauan kelengkapan file laporan keuangan & rasio kuartal (2024 - 2026). Scroll ke bawah untuk melihat semua emiten.
+                  Tabel pemantauan kelengkapan file laporan keuangan &amp; rasio kuartal ({{ quarter_matrix.years?.[0] }} - {{ quarter_matrix.years?.[quarter_matrix.years?.length - 1] }}). Scroll ke bawah untuk melihat semua emiten.
                 </p>
               </div>
 
