@@ -927,9 +927,6 @@ const formatDate = (dateString) => {
                     >
                       Tahun {{ year }}
                     </th>
-                    <th rowspan="2" class="px-4 py-3 text-center min-w-[120px]">
-                      Kelengkapan
-                    </th>
                   </tr>
                   <!-- Row 2: Quarters (Q1 - Q4) -->
                   <tr class="text-[11px] text-slate-400">
@@ -947,7 +944,7 @@ const formatDate = (dateString) => {
                 </thead>
                 <tbody class="divide-y divide-slate-800/60 font-sans">
                   <tr v-if="!quarter_matrix.data || quarter_matrix.data.length === 0">
-                    <td colspan="14" class="px-4 py-8 text-center text-slate-500">
+                    <td colspan="21" class="px-4 py-8 text-center text-slate-500">
                       Tidak ada data emiten yang cocok dengan pencarian.
                     </td>
                   </tr>
@@ -990,18 +987,6 @@ const formatDate = (dateString) => {
                         </span>
                       </td>
                     </template>
-
-                    <!-- Summary Column -->
-                    <td class="px-4 py-2.5 text-center">
-                      <div class="flex items-center justify-center gap-1.5">
-                        <span 
-                          class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold"
-                          :class="row.completed_count === row.total_count ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : (row.completed_count > 0 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-slate-800 text-slate-500')"
-                        >
-                          {{ row.completed_count }} / {{ row.total_count }}
-                        </span>
-                      </div>
-                    </td>
                   </tr>
                 </tbody>
               </table>
