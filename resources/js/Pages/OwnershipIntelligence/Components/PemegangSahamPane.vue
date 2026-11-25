@@ -550,7 +550,7 @@ const arusSvg = computed(() => {
 
     <!-- Mode Emiten (selectedKey = E:...) -->
     <template v-else>
-    <!-- Sub-tabbar: Peta Jaringan | Pemegang Saham | Institusi | Insider | Holding By Entity | Portofolio | Radar Kepemilikan -->
+    <!-- Sub-tabbar: Peta Jaringan | Pemegang Saham | Institusi | Insider | Radar Kepemilikan (1:1 referensi HTML) -->
     <div class="shTabs">
       <button type="button" class="shTab" :class="{ on: activeSubTab === 'net' }" @click="switchSubTab('net')">
         Peta Jaringan
@@ -563,15 +563,6 @@ const arusSvg = computed(() => {
       </button>
       <button type="button" class="shTab" :class="{ on: activeSubTab === 'ins' }" @click="switchSubTab('ins')">
         Insider
-      </button>
-      <button type="button" class="shTab" :class="{ on: activeSubTab === 'holding' }" @click="switchSubTab('holding')">
-        Holding By Entity
-        <span v-if="holdingByEntityRows.length" class="shBadge" style="margin-left: 6px; padding: 1px 6px; font-size: 10px; background: rgba(53, 214, 143, 0.2); color: var(--green);">
-          {{ holdingByEntityRows.length }}
-        </span>
-      </button>
-      <button type="button" class="shTab" :class="{ on: activeSubTab === 'port' }" @click="switchSubTab('port')">
-        Portofolio
       </button>
       <button type="button" class="shTab" :class="{ on: activeSubTab === 'lbre' }" @click="switchSubTab('lbre')">
         Radar Kepemilikan

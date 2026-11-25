@@ -155,6 +155,13 @@ onMounted(() => {
   lbreLink.href = '/css/lbre-radar.css?v=20261124b';
   lbreLink.id = 'lbre-radar-css';
   document.head.appendChild(lbreLink);
+
+  if (!document.getElementById('lbre-radar-engine-js')) {
+    const lbreScript = document.createElement('script');
+    lbreScript.src = '/js/lbre-radar-engine.js?v=20261125a';
+    lbreScript.id = 'lbre-radar-engine-js';
+    document.body.appendChild(lbreScript);
+  }
 });
 
 onUnmounted(() => {
@@ -163,6 +170,8 @@ onUnmounted(() => {
   if (link) document.head.removeChild(link);
   const lbreLink = document.getElementById('lbre-radar-css');
   if (lbreLink) document.head.removeChild(lbreLink);
+  const lbreScript = document.getElementById('lbre-radar-engine-js');
+  if (lbreScript) document.body.removeChild(lbreScript);
 });
 </script>
 
