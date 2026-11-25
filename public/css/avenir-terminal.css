@@ -258,17 +258,40 @@ html:has(.terminal-page-wrapper) button[aria-label^="Buka menu akun"] {
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  padding: 4px 32px 8px;
+  padding: 12px ;
+}
+.tabnav .tab-group {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: var(--panel-alt);
+}
+.tabnav .tab-group-label {
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.tabnav .tab-group-items {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 @media (min-width: 1200px) {
   .tabnav {
-    padding: 4px 4px 8px;
+    padding: 12px;
   }
 }
 .tabnav::-webkit-scrollbar { display: none; }
 .fk {
   background: transparent;
   border: none;
+  border-radius: 8px;
   color: var(--text-dim);
   font-family: var(--mono);
   font-size: 12px;
@@ -2219,7 +2242,7 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
   }
   .tabnav {
     gap: 4px !important;
-    padding: 2px 28px !important;
+    padding: 12px !important;
     margin: 1px !important;
     scrollbar-width: none !important;
   }
@@ -2700,7 +2723,7 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     flex-direction: column !important;
     gap: 2px !important;
     margin: 1px !important;
-    padding: 12px 0 12px 0 !important;
+    padding: 12px !important;
     background: var(--bg) !important;
     border: none !important;
     border-right: 1px solid var(--border) !important;
@@ -2710,12 +2733,28 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     z-index: 80 !important;
     box-shadow: none !important;
   }
+  .tabnav .tab-group {
+    width: 100%;
+    gap: 4px;
+    padding: 8px 0 10px;
+    background: transparent;
+    border: 0;
+  }
+  .tabnav .tab-group-label {
+    padding: 0 12px;
+  }
+  .tabnav .tab-group-items {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
   .tabnav .fk {
     width: 100% !important;
     text-align: left !important;
     margin: 0 !important;
     padding: 10px 12px !important;
-    border-radius: 0px !important;
+    border-radius: 8px !important;
     font-family: var(--sans) !important;
     font-size: 12.5px !important;
     letter-spacing: .03em !important;
@@ -2733,10 +2772,10 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
     color: var(--text) !important;
   }
   .tabnav .fk.on {
-    color: var(--text) !important;
+    color: var(--green) !important;
+    border: 1px solid var(--border) !important;
     font-weight: 700 !important;
     background: var(--panel-alt) !important;
-    box-shadow: inset 3px 0 0 var(--green) !important;
   }
   .tabnav .fk .tag {
     float: right !important;
