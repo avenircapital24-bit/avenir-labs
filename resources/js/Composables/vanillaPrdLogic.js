@@ -700,7 +700,7 @@ function initControls(){
   const mSel = document.getElementById('minPctSel'); if(mSel) mSel.onchange=e=>{minPct=+e.target.value;renderAll()};
   const dirSel = document.getElementById('dirSel'); if(dirSel) dirSel.onchange=e=>{directionMode=e.target.value;renderAll()};
   const rBtn = document.getElementById('resetBtn'); if(rBtn) rBtn.onclick=()=>setSelected(entities['E:BREN'] ? 'E:BREN' : stats.defaultKey);
-  const fBtn = document.getElementById('fitBtn'); if(fBtn) fBtn.onclick=()=>renderNetwork(true);
+  const fBtn = document.getElementById('fitBtn'); if(fBtn) fBtn.onclick=()=>{ NET.k=1; NET.tx=0; NET.ty=0; renderNetwork(true); };
   const eCsv = document.getElementById('exportCsv'); if(eCsv) eCsv.onclick=exportChanges;
   document.querySelectorAll('.tabbar button').forEach(btn=>btn.onclick=()=>switchTab(btn.dataset.tab));
   document.querySelectorAll('.subnav a[data-nav], .nav a[data-nav]').forEach(a=>a.onclick=()=>switchTab(a.dataset.nav));
@@ -1069,13 +1069,14 @@ function wireNet(svg){
       document.addEventListener('touchmove',onMove,{passive:false}); document.addEventListener('touchend',onEnd);
     },{passive:true});
   });
-  if(!NET.wired){
-    NET.wired=true;
-    const wrap=svg.parentElement;
+  const wrap=svg.parentElement;
+  if(wrap && !wrap.__netWired){
+    wrap.__netWired=true;
+    wrap.style.touchAction='none';
     let panning=false,sx=0,sy=0,ox=0,oy=0;
     wrap.addEventListener('wheel',ev=>{ ev.preventDefault();
       const rect=svg.getBoundingClientRect(); const mx=ev.clientX-rect.left, my=ev.clientY-rect.top;
-      const d=ev.deltaY<0?1.12:0.89; const nk=Math.max(0.25,Math.min(5,NET.k*d));
+      const d=ev.deltaY<0?1.12:0.89; const nk=Math.max(0.15,Math.min(5,NET.k*d));
       NET.tx=mx-(mx-NET.tx)*(nk/NET.k); NET.ty=my-(my-NET.ty)*(nk/NET.k); NET.k=nk; scheduleApplyZoom();
     },{passive:false});
     // pan when pressing on empty canvas (not on a node)
@@ -1097,10 +1098,11 @@ function wireNet(svg){
       NET.tx=ox+(ev.touches[0].clientX-sx); NET.ty=oy+(ev.touches[0].clientY-sy); scheduleApplyZoom(); ev.preventDefault();
     },{passive:false});
     wrap.addEventListener('touchend',()=>{ panning=false; });
-    document.getElementById('netZoomIn').onclick=()=>{NET.k=Math.min(5,NET.k*1.2);applyZoom();};
-    document.getElementById('netZoomOut').onclick=()=>{NET.k=Math.max(0.25,NET.k*0.83);applyZoom();};
-    document.getElementById('netFit').onclick=()=>{NET.k=1;NET.tx=0;NET.ty=0;applyZoom();};
   }
+  const zIn=document.getElementById('netZoomIn'); if(zIn) zIn.onclick=()=>{NET.k=Math.min(5,NET.k*1.2);applyZoom();};
+  const zOut=document.getElementById('netZoomOut'); if(zOut) zOut.onclick=()=>{NET.k=Math.max(0.15,NET.k*0.83);applyZoom();};
+  const zFit=document.getElementById('netFit'); if(zFit) zFit.onclick=()=>{NET.k=1;NET.tx=0;NET.ty=0;applyZoom();};
+  const fBtn2=document.getElementById('fitBtn'); if(fBtn2) fBtn2.onclick=()=>{NET.k=1;NET.tx=0;NET.ty=0;renderNetwork(true);};
 }
 let _zoomRaf = null;
 function scheduleApplyZoom(){
