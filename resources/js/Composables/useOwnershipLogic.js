@@ -15,6 +15,7 @@ const stats = shallowRef({});
 export const rawOwnershipData = shallowRef(null);
 export const historyOwnershipData = shallowRef(null);
 export const lbreData = shallowRef(null);
+export const lbreLoaded = ref(false);
 export const eodData = shallowRef(null);
 export const viaData = shallowRef(null);
 
@@ -166,12 +167,72 @@ export function setOwnershipData(DATA) {
     });
 }
 
+function fetchLbreAndEod(lbreUrl = null, eodUrl = null) {
+    // Fetch LBRE data asynchronously (prefer direct static storage url with versioning, fallback to route)
+    const targetLbreUrl = lbreUrl || '/storage/ownership_data/lbre_data.json';
+    fetch(targetLbreUrl)
+        .then(res => {
+            if (res.ok) return res.json();
+            return fetch('/desk-brief/ownership-intelligence/lbre-data').then(r => r.ok ? r.json() : null);
+        })
+        .then(lb => {
+            if (lb && typeof lb === 'object' && Object.keys(lb).length > 0) {
+                lbreData.value = lb;
+                if (typeof window !== 'undefined') {
+                    window.LBRE = lb;
+                    if (typeof window.setLbreData === 'function') {
+                        window.setLbreData(lb);
+                    }
+                }
+                syncManagementFromLbre(lb, historyOwnershipData.value);
+            }
+            lbreLoaded.value = true;
+        })
+        .catch(err => {
+            console.warn('Failed to load LBRE data:', err);
+            lbreLoaded.value = true;
+        });
+
+    // Fetch EOD daily price data asynchronously (prefer direct static storage url with versioning, fallback to route)
+    const targetEodUrl = eodUrl || '/storage/ownership_data/avenir_eod.json';
+    fetch(targetEodUrl)
+        .then(res => {
+            if (res.ok) return res.json();
+            return fetch('/desk-brief/ownership-intelligence/eod-data').then(r => r.ok ? r.json() : null);
+        })
+        .then(eod => {
+            if (eod && eod.days && eod.c) {
+                eodData.value = eod;
+                if (typeof window !== 'undefined') {
+                    window.AVENIR_EOD = eod;
+                }
+            }
+        })
+        .catch(err => console.warn('Failed to load EOD data:', err));
+}
+
 // Async Load Data
 export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', historyUrl = null, force = false, lbreUrl = null, eodUrl = null) {
-    if (dataLoaded.value && !force) return;
+    if (dataLoaded.value && !force) {
+        if (!lbreData.value || !eodData.value) {
+            fetchLbreAndEod(lbreUrl, eodUrl);
+        } else if (typeof window !== 'undefined') {
+            window.LBRE = lbreData.value;
+            if (typeof window.setLbreData === 'function') window.setLbreData(lbreData.value);
+            window.AVENIR_EOD = eodData.value;
+        }
+        return;
+    }
     loadError.value = null;
     // Reset if force-loading (e.g. mockup vs production)
-    if (force) dataLoaded.value = false;
+    if (force) {
+        dataLoaded.value = false;
+        lbreLoaded.value = false;
+    }
+
+    // Start LBRE & EOD fetch immediately in parallel (do not wait behind main ownership JSON)
+    fetchLbreAndEod(lbreUrl, eodUrl);
+
     try {
         const res = await fetch(url);
         if (!res.ok) {
@@ -212,41 +273,9 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
         }
 
         setOwnershipData(DATA);
-
-        // Fetch LBRE data asynchronously (prefer direct static storage url with versioning, fallback to route)
-        const targetLbreUrl = lbreUrl || '/storage/ownership_data/lbre_data.json';
-        fetch(targetLbreUrl)
-            .then(res => {
-                if (res.ok) return res.json();
-                return fetch('/desk-brief/ownership-intelligence/lbre-data').then(r => r.ok ? r.json() : null);
-            })
-            .then(lb => {
-                if (lb && typeof lb === 'object' && Object.keys(lb).length > 0) {
-                    lbreData.value = lb;
-                    if (typeof window !== 'undefined') {
-                        window.LBRE = lb;
-                    }
-                    syncManagementFromLbre(lb, historyOwnershipData.value);
-                }
-            })
-            .catch(err => console.warn('Failed to load LBRE data:', err));
-
-        // Fetch EOD daily price data asynchronously (prefer direct static storage url with versioning, fallback to route)
-        const targetEodUrl = eodUrl || '/storage/ownership_data/avenir_eod.json';
-        fetch(targetEodUrl)
-            .then(res => {
-                if (res.ok) return res.json();
-                return fetch('/desk-brief/ownership-intelligence/eod-data').then(r => r.ok ? r.json() : null);
-            })
-            .then(eod => {
-                if (eod && eod.days && eod.c) {
-                    eodData.value = eod;
-                    if (typeof window !== 'undefined') {
-                        window.AVENIR_EOD = eod;
-                    }
-                }
-            })
-            .catch(err => console.warn('Failed to load EOD data:', err));
+        if (lbreData.value) {
+            syncManagementFromLbre(lbreData.value, historyOwnershipData.value);
+        }
 
         // Fetch Jalur Via (Sheet 17) data asynchronously
         fetch('/desk-brief/ownership-intelligence/via-data')

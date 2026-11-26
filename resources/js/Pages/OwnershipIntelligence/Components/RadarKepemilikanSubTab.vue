@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, watch, nextTick } from 'vue';
-import { lbreData } from '@/Composables/useOwnershipLogic';
+import { lbreData, lbreLoaded, eodData } from '@/Composables/useOwnershipLogic';
 
 const props = defineProps({
   ticker: { type: String, required: true },
@@ -9,24 +9,39 @@ const props = defineProps({
 const emit = defineEmits(['open-holder-history']);
 const containerRef = ref(null);
 
+function syncGlobals() {
+  if (typeof window === 'undefined') return;
+  if (lbreData.value && typeof lbreData.value === 'object') {
+    window.LBRE = lbreData.value;
+    if (typeof window.setLbreData === 'function') {
+      window.setLbreData(lbreData.value);
+    }
+  }
+  if (eodData.value && eodData.value.days && eodData.value.c) {
+    window.AVENIR_EOD = eodData.value;
+  }
+}
+
 function renderLbre() {
   const host = containerRef.value;
   if (!host) return;
 
   const t = String(props.ticker || '').toUpperCase().trim();
-  if (typeof window !== 'undefined' && lbreData.value && (!window.LBRE || Object.keys(window.LBRE).length === 0 || !window.LBRE['2026-10']?.[t])) {
-    window.LBRE = lbreData.value;
+  syncGlobals();
+
+  if (typeof window.lbreIsi !== 'function' || (!lbreLoaded.value && !lbreData.value)) {
+    host.innerHTML = `<div class="kosongGrafik">Memuat modul Laporan Bulanan Registrasi Pemegang Efek untuk ${t}…</div>`;
+    return;
   }
 
-  if (typeof window.lbreIsi === 'function') {
-    host.innerHTML = window.lbreIsi(t);
-  } else {
-    host.innerHTML = `<div class="kosongGrafik">Memuat modul Laporan Bulanan Registrasi Pemegang Efek untuk ${t}…</div>`;
-  }
+  host.innerHTML = window.lbreIsi(t);
 
   nextTick(() => {
     if (typeof window.lbrePindai === 'function') {
       window.lbrePindai();
+      requestAnimationFrame(() => {
+        if (typeof window.lbrePindai === 'function') window.lbrePindai();
+      });
     }
     // Pasang listener pada baris riwayat jika ada
     host.querySelectorAll('.histRow').forEach((el) => {
@@ -44,24 +59,22 @@ watch(() => props.ticker, () => {
   renderLbre();
 });
 
-watch(lbreData, () => {
-  if (typeof window !== 'undefined' && lbreData.value) {
-    window.LBRE = lbreData.value;
-  }
+watch([lbreData, lbreLoaded, eodData], () => {
+  syncGlobals();
   renderLbre();
-}, { deep: true });
+});
 
 onMounted(() => {
   renderLbre();
-  // Jika script lbre-radar-engine.js baru saja dimuat, render ulang setelah interval singkat
+  // Jika script lbre-radar-engine.js baru saja dimuat, render ulang setelah siap
   if (typeof window.lbreIsi !== 'function') {
     const checkInterval = setInterval(() => {
       if (typeof window.lbreIsi === 'function') {
         clearInterval(checkInterval);
         renderLbre();
       }
-    }, 100);
-    setTimeout(() => clearInterval(checkInterval), 3000);
+    }, 80);
+    setTimeout(() => clearInterval(checkInterval), 5000);
   }
 });
 </script>

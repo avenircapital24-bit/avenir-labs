@@ -33,6 +33,7 @@ const props = defineProps({
 });
 
 const currentTab = ref('shPane'); // 'shPane' | 'groupPane' | 'insPane' | 'ch1Pane' | 'ch5Pane'
+const shPaneRef = ref(null);
 const loadProgress = ref(15);
 const showSumberModal = ref(false);
 let progressInterval = null;
@@ -119,8 +120,15 @@ function switchNavTab(tabId) {
   });
 }
 
-function handleNavigateIssuer() {
+function handleNavigateIssuer(payload) {
   switchNavTab('shPane');
+  if (payload && typeof payload === 'object' && payload.subTab) {
+    nextTick(() => {
+      if (shPaneRef.value && typeof shPaneRef.value.switchSubTab === 'function') {
+        shPaneRef.value.switchSubTab(payload.subTab);
+      }
+    });
+  }
 }
 
 function handleReset() {
@@ -158,10 +166,19 @@ onMounted(() => {
   lbreLink.id = 'lbre-radar-css';
   document.head.appendChild(lbreLink);
 
+  const existingLbreScript = document.getElementById('lbre-radar-engine-js');
+  if (existingLbreScript && !existingLbreScript.src.includes('v=20261126b')) {
+    existingLbreScript.remove();
+  }
   if (!document.getElementById('lbre-radar-engine-js')) {
     const lbreScript = document.createElement('script');
-    lbreScript.src = '/js/lbre-radar-engine.js?v=20261126a';
+    lbreScript.src = '/js/lbre-radar-engine.js?v=20261126b';
     lbreScript.id = 'lbre-radar-engine-js';
+    lbreScript.onload = () => {
+      if (window.LBRE && typeof window.setLbreData === 'function') {
+        window.setLbreData(window.LBRE);
+      }
+    };
     document.body.appendChild(lbreScript);
   }
 });
@@ -286,7 +303,7 @@ onUnmounted(() => {
           <div class="oi-main">
             <div class="oi-pane-body">
               <div v-show="currentTab === 'shPane'">
-                <PemegangSahamPane />
+                <PemegangSahamPane ref="shPaneRef" />
               </div>
               <div v-if="currentTab === 'groupPane'">
                 <GroupPaneV2 @navigate-issuer="handleNavigateIssuer" />

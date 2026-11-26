@@ -75,6 +75,8 @@ function switchSubTab(t) {
   }
 }
 
+defineExpose({ switchSubTab });
+
 const activeTicker = computed(() => {
   const data = rawOwnershipData.value;
   if (!data) return '';
