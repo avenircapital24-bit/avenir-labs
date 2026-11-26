@@ -179,6 +179,7 @@ class OwnershipController extends Controller
             $uploadedFileNames = [];
             $daily5pctPaths = [];
 
+            $lbreDetectedCount = 0;
             if ($hasPdf) {
                 $idxDir = storage_path('app/public/idx_pdfs');
                 if (!is_dir($idxDir)) {
@@ -212,9 +213,16 @@ class OwnershipController extends Controller
                 if (count($lbrePdfPaths) > 0) {
                     $lbreScript = base_path('scripts/parse_lbre_pdf.py');
                     $lbreOutPath = storage_path('app/public/ownership_data/lbre_data.json');
+                    $demoOutPath = base_path('../public_html/storage/app/public/ownership_data/lbre_data.json');
                     foreach ($lbrePdfPaths as $lPdf) {
                         $lbreCmd = "python3 " . escapeshellarg($lbreScript) . " " . $lPdf . " --output=" . escapeshellarg($lbreOutPath);
-                        @shell_exec($lbreCmd);
+                        $outputStr = @shell_exec($lbreCmd);
+                        if ($outputStr && str_contains($outputStr, 'Parsed 1 LBRE')) {
+                            $lbreDetectedCount++;
+                        }
+                    }
+                    if (file_exists($lbreOutPath) && is_dir(dirname($demoOutPath))) {
+                        @copy($lbreOutPath, $demoOutPath);
                     }
                 }
             }
@@ -252,6 +260,8 @@ class OwnershipController extends Controller
                 $snapshotType = 'Bulanan';
             } elseif ($hasDaily) {
                 $snapshotType = 'Harian (≥5%)';
+            } elseif ($hasPdf && $lbreDetectedCount > 0) {
+                $snapshotType = 'Registrasi';
             } else {
                 $snapshotType = 'Laporan IDX (PDF)';
             }
