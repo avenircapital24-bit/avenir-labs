@@ -167,7 +167,7 @@ export function setOwnershipData(DATA) {
 }
 
 // Async Load Data
-export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', historyUrl = null, force = false) {
+export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', historyUrl = null, force = false, lbreUrl = null, eodUrl = null) {
     if (dataLoaded.value && !force) return;
     loadError.value = null;
     // Reset if force-loading (e.g. mockup vs production)
@@ -213,9 +213,13 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
 
         setOwnershipData(DATA);
 
-        // Fetch LBRE data asynchronously
-        fetch('/desk-brief/ownership-intelligence/lbre-data')
-            .then(res => res.ok ? res.json() : null)
+        // Fetch LBRE data asynchronously (prefer direct static storage url with versioning, fallback to route)
+        const targetLbreUrl = lbreUrl || '/storage/ownership_data/lbre_data.json';
+        fetch(targetLbreUrl)
+            .then(res => {
+                if (res.ok) return res.json();
+                return fetch('/desk-brief/ownership-intelligence/lbre-data').then(r => r.ok ? r.json() : null);
+            })
             .then(lb => {
                 if (lb && typeof lb === 'object' && Object.keys(lb).length > 0) {
                     lbreData.value = lb;
@@ -227,9 +231,13 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
             })
             .catch(err => console.warn('Failed to load LBRE data:', err));
 
-        // Fetch EOD daily price data asynchronously
-        fetch('/desk-brief/ownership-intelligence/eod-data')
-            .then(res => res.ok ? res.json() : null)
+        // Fetch EOD daily price data asynchronously (prefer direct static storage url with versioning, fallback to route)
+        const targetEodUrl = eodUrl || '/storage/ownership_data/avenir_eod.json';
+        fetch(targetEodUrl)
+            .then(res => {
+                if (res.ok) return res.json();
+                return fetch('/desk-brief/ownership-intelligence/eod-data').then(r => r.ok ? r.json() : null);
+            })
             .then(eod => {
                 if (eod && eod.days && eod.c) {
                     eodData.value = eod;

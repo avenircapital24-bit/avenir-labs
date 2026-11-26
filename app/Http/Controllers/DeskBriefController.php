@@ -53,9 +53,19 @@ class DeskBriefController extends Controller
 
         $manualInputs = \App\Models\OwnershipManualInput::all()->keyBy('ticker');
 
+        $lbrePath = \Illuminate\Support\Facades\Storage::disk('public')->path('ownership_data/lbre_data.json');
+        $lbreVer = @filemtime($lbrePath) ?: time();
+        $lbreUrl = '/storage/ownership_data/lbre_data.json?v=' . $lbreVer;
+
+        $eodPath = \Illuminate\Support\Facades\Storage::disk('public')->path('ownership_data/avenir_eod.json');
+        $eodVer = @filemtime($eodPath) ?: time();
+        $eodUrl = '/storage/ownership_data/avenir_eod.json?v=' . $eodVer;
+
         return Inertia::render('V2/OwnershipIntelligence', [
             'dataUrl' => $dataUrl,
             'historyUrl' => $historyUrl,
+            'lbreUrl' => $lbreUrl,
+            'eodUrl' => $eodUrl,
             'manualInputs' => $manualInputs
         ]);
     }

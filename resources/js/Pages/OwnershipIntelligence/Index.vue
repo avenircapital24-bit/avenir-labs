@@ -27,6 +27,8 @@ import OwnershipDetailModal from './Components/OwnershipDetailModal.vue';
 const props = defineProps({
   dataUrl: String,
   historyUrl: String,
+  lbreUrl: String,
+  eodUrl: String,
   bare: { type: Boolean, default: false },
 });
 
@@ -136,7 +138,7 @@ watch(dataLoaded, (isLoaded) => {
 });
 
 onMounted(() => {
-  loadOwnershipData(props.dataUrl, props.historyUrl);
+  loadOwnershipData(props.dataUrl, props.historyUrl, false, props.lbreUrl, props.eodUrl);
 
   progressInterval = setInterval(() => {
     if (loadProgress.value < 90) {
