@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, watch, nextTick } from 'vue';
+import { lbreData } from '@/Composables/useOwnershipLogic';
 
 const props = defineProps({
   ticker: { type: String, required: true },
@@ -13,6 +14,10 @@ function renderLbre() {
   if (!host) return;
 
   const t = String(props.ticker || '').toUpperCase().trim();
+  if (typeof window !== 'undefined' && lbreData.value && (!window.LBRE || Object.keys(window.LBRE).length === 0 || !window.LBRE['2026-10']?.[t])) {
+    window.LBRE = lbreData.value;
+  }
+
   if (typeof window.lbreIsi === 'function') {
     host.innerHTML = window.lbreIsi(t);
   } else {
@@ -38,6 +43,13 @@ function renderLbre() {
 watch(() => props.ticker, () => {
   renderLbre();
 });
+
+watch(lbreData, () => {
+  if (typeof window !== 'undefined' && lbreData.value) {
+    window.LBRE = lbreData.value;
+  }
+  renderLbre();
+}, { deep: true });
 
 onMounted(() => {
   renderLbre();

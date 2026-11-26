@@ -160,7 +160,7 @@ onMounted(() => {
 
   if (!document.getElementById('lbre-radar-engine-js')) {
     const lbreScript = document.createElement('script');
-    lbreScript.src = '/js/lbre-radar-engine.js?v=20261125a';
+    lbreScript.src = '/js/lbre-radar-engine.js?v=20261126a';
     lbreScript.id = 'lbre-radar-engine-js';
     document.body.appendChild(lbreScript);
   }
