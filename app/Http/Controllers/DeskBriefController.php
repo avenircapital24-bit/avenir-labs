@@ -57,7 +57,7 @@ class DeskBriefController extends Controller
         $lbreVer = @filemtime($lbrePath) ?: time();
         $lbreUrl = '/storage/ownership_data/lbre_data.json?v=' . $lbreVer;
 
-        $eodPath = \Illuminate\Support\Facades\Storage::disk('public')->path('ownership_data/avenir_eod.json');
+        $eodPath = \App\Http\Controllers\Admin\OwnershipController::syncEodJsonFromDatabase();
         $eodVer = @filemtime($eodPath) ?: time();
         $eodUrl = '/storage/ownership_data/avenir_eod.json?v=' . $eodVer;
 

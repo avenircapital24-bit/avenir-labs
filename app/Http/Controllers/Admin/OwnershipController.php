@@ -529,9 +529,167 @@ class OwnershipController extends Controller
         ]);
     }
 
+    public static function syncEodJsonFromDatabase(?string $forceDate = null): string
+    {
+        $dir = Storage::disk('public')->path('ownership_data');
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        $filePath = $dir . '/avenir_eod.json';
+        $metaPath = $dir . '/avenir_eod.meta';
+
+        try {
+            $latestDbDate = DB::table('stock_prices')
+                ->where('close', '>', 0)
+                ->max('date');
+
+            if (!$latestDbDate) {
+                return $filePath;
+            }
+
+            $latestDbDate = substr((string) $latestDbDate, 0, 10);
+            $lastMeta = is_file($metaPath) ? trim((string) @file_get_contents($metaPath)) : null;
+
+            if ($forceDate === null && is_file($filePath) && @filesize($filePath) > 20 && $lastMeta === $latestDbDate) {
+                return $filePath;
+            }
+
+            $existing = is_file($filePath) ? json_decode((string) @file_get_contents($filePath), true) : null;
+            $days = (is_array($existing) && !empty($existing['days']) && is_array($existing['days']))
+                ? array_values($existing['days'])
+                : [];
+            $cMap = (is_array($existing) && !empty($existing['c']) && is_array($existing['c']))
+                ? $existing['c']
+                : [];
+            $lastJsonDate = !empty($days) ? (string) end($days) : null;
+
+            if ($forceDate === null && !empty($days) && !empty($cMap) && $lastJsonDate >= $latestDbDate) {
+                @file_put_contents($metaPath, $lastJsonDate, LOCK_EX);
+                return $filePath;
+            }
+
+            $isColdBuild = empty($days) || empty($cMap);
+            if ($isColdBuild) {
+                $sinceDate = \Carbon\Carbon::parse($latestDbDate)->subMonths(15)->toDateString();
+                $inclusive = true;
+            } elseif ($forceDate !== null && $forceDate <= $lastJsonDate) {
+                $sinceDate = substr($forceDate, 0, 10);
+                $inclusive = true;
+            } else {
+                $sinceDate = $lastJsonDate;
+                $inclusive = false;
+            }
+
+            $query = DB::table('stock_prices')
+                ->select('kode', 'date', 'close')
+                ->where('close', '>', 0);
+
+            if ($inclusive) {
+                $query->where('date', '>=', $sinceDate);
+            } else {
+                $query->where('date', '>', $sinceDate);
+            }
+
+            $byDay = [];
+            foreach ($query->orderBy('date', 'asc')->cursor() as $row) {
+                $tkr = strtoupper(trim((string) $row->kode));
+                if (!preg_match('/^[A-Z]{4}$/', $tkr)) {
+                    continue;
+                }
+                $day = substr((string) $row->date, 0, 10);
+                $px = (float) $row->close;
+                if ($px <= 0) {
+                    continue;
+                }
+                $byDay[$day][$tkr] = (floor($px) == $px) ? (int) $px : $px;
+            }
+
+            if (empty($byDay)) {
+                if ($lastJsonDate) {
+                    @file_put_contents($metaPath, $lastJsonDate, LOCK_EX);
+                }
+                return $filePath;
+            }
+
+            if ($isColdBuild) {
+                $mergedDays = array_keys($byDay);
+                sort($mergedDays);
+                $allTickers = [];
+                foreach ($byDay as $dayMap) {
+                    foreach ($dayMap as $tkr => $_) {
+                        $allTickers[$tkr] = true;
+                    }
+                }
+                ksort($allTickers);
+                $newC = [];
+                foreach ($allTickers as $tkr => $_) {
+                    $arr = [];
+                    foreach ($mergedDays as $d) {
+                        $arr[] = $byDay[$d][$tkr] ?? 0;
+                    }
+                    $newC[$tkr] = $arr;
+                }
+                $days = $mergedDays;
+                $cMap = $newC;
+            } else {
+                $dayIndex = array_flip($days);
+                $allDaysMap = array_fill_keys($days, true);
+                foreach ($byDay as $d => $_) {
+                    $allDaysMap[$d] = true;
+                }
+                $mergedDays = array_keys($allDaysMap);
+                sort($mergedDays);
+
+                $allTickers = array_fill_keys(array_keys($cMap), true);
+                foreach ($byDay as $dayMap) {
+                    foreach ($dayMap as $tkr => $_) {
+                        $allTickers[$tkr] = true;
+                    }
+                }
+                ksort($allTickers);
+
+                $newC = [];
+                foreach ($allTickers as $tkr => $_) {
+                    $oldArr = $cMap[$tkr] ?? null;
+                    $arr = [];
+                    foreach ($mergedDays as $d) {
+                        if (isset($byDay[$d])) {
+                            $arr[] = $byDay[$d][$tkr] ?? 0;
+                        } elseif ($oldArr !== null && isset($dayIndex[$d])) {
+                            $arr[] = $oldArr[$dayIndex[$d]] ?? 0;
+                        } else {
+                            $arr[] = 0;
+                        }
+                    }
+                    $newC[$tkr] = $arr;
+                }
+                $days = $mergedDays;
+                $cMap = $newC;
+            }
+
+            if (!empty($days)) {
+                $json = json_encode(['days' => $days, 'c' => $cMap], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                if ($json !== false) {
+                    $tmpFile = $filePath . '.tmp.' . getmypid();
+                    if (@file_put_contents($tmpFile, $json, LOCK_EX) !== false) {
+                        @chmod($tmpFile, 0664);
+                        @rename($tmpFile, $filePath);
+                        @file_put_contents($metaPath, (string) end($days), LOCK_EX);
+                    } else {
+                        @unlink($tmpFile);
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Gagal sinkronisasi avenir_eod.json dari stock_prices: ' . $e->getMessage());
+        }
+
+        return $filePath;
+    }
+
     public function getEodData()
     {
-        $filePath = Storage::disk('public')->path('ownership_data/avenir_eod.json');
+        $filePath = self::syncEodJsonFromDatabase();
         if (!file_exists($filePath)) {
             return response()->json(['days' => [], 'c' => new \stdClass()]);
         }

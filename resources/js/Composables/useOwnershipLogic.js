@@ -195,6 +195,7 @@ function fetchLbreAndEod(lbreUrl = null, eodUrl = null) {
 
     // Fetch EOD daily price data asynchronously (prefer direct static storage url with versioning, fallback to route)
     const targetEodUrl = eodUrl || '/storage/ownership_data/avenir_eod.json';
+    _lastFetchedEodUrl = targetEodUrl;
     fetch(targetEodUrl)
         .then(res => {
             if (res.ok) return res.json();
@@ -211,10 +212,13 @@ function fetchLbreAndEod(lbreUrl = null, eodUrl = null) {
         .catch(err => console.warn('Failed to load EOD data:', err));
 }
 
+let _lastFetchedEodUrl = null;
+
 // Async Load Data
 export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', historyUrl = null, force = false, lbreUrl = null, eodUrl = null) {
     if (dataLoaded.value && !force) {
-        if (!lbreData.value || !eodData.value) {
+        const targetEodUrl = eodUrl || '/storage/ownership_data/avenir_eod.json';
+        if (!lbreData.value || !eodData.value || targetEodUrl !== _lastFetchedEodUrl) {
             fetchLbreAndEod(lbreUrl, eodUrl);
         } else if (typeof window !== 'undefined') {
             window.LBRE = lbreData.value;

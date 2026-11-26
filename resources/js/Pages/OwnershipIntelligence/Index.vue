@@ -154,11 +154,17 @@ onMounted(() => {
     }
   }, 150);
 
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = '/css/ownership-v2.css';
-  link.id = 'ownership-v2-css';
-  document.head.appendChild(link);
+  const existingV2Css = document.getElementById('ownership-v2-css');
+  if (existingV2Css && !existingV2Css.href.includes('v=20261126b')) {
+    existingV2Css.remove();
+  }
+  if (!document.getElementById('ownership-v2-css')) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '/css/ownership-v2.css?v=20261126b';
+    link.id = 'ownership-v2-css';
+    document.head.appendChild(link);
+  }
 
   const lbreLink = document.createElement('link');
   lbreLink.rel = 'stylesheet';
