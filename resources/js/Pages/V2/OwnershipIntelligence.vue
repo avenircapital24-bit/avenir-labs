@@ -5,6 +5,8 @@ import OwnershipIntelligenceIndex from '@/Pages/OwnershipIntelligence/Index.vue'
 const props = defineProps({
   dataUrl: { type: String, default: null },
   historyUrl: { type: String, default: null },
+  lbreUrl: { type: String, default: null },
+  eodUrl: { type: String, default: null },
   manualInputs: { type: Object, default: () => ({}) },
 });
 </script>

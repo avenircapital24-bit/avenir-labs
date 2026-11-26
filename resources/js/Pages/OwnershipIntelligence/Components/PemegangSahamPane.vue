@@ -75,6 +75,8 @@ function switchSubTab(t) {
   }
 }
 
+defineExpose({ switchSubTab });
+
 const activeTicker = computed(() => {
   const data = rawOwnershipData.value;
   if (!data) return '';
@@ -570,12 +572,6 @@ const arusSvg = computed(() => {
       </button>
       <button type="button" class="shTab" :class="{ on: activeSubTab === 'ins' }" @click="switchSubTab('ins')">
         Insider
-      </button>
-      <button type="button" class="shTab" :class="{ on: activeSubTab === 'holding' }" @click="switchSubTab('holding')">
-        Holding By Entity
-        <span v-if="holdingByEntityRows.length" class="shBadge" style="margin-left: 6px; padding: 1px 6px; font-size: 10px; background: rgba(53, 214, 143, 0.2); color: var(--green);">
-          {{ holdingByEntityRows.length }}
-        </span>
       </button>
       <button type="button" class="shTab" :class="{ on: activeSubTab === 'port' }" @click="switchSubTab('port')">
         Portofolio

@@ -125,8 +125,13 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
                     ]);
                 } else {
                     $this->upload->update(['status' => 'completed']);
+                    $tradingDateStr = $this->upload->trading_date ? Carbon::parse($this->upload->trading_date)->toDateString() : date('Y-m-d');
                     try {
-                        $tradingDateStr = $this->upload->trading_date ? Carbon::parse($this->upload->trading_date)->toDateString() : date('Y-m-d');
+                        \App\Http\Controllers\Admin\OwnershipController::syncEodJsonFromDatabase($tradingDateStr);
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('Error syncing Ownership EOD JSON after EOD import: ' . $e->getMessage());
+                    }
+                    try {
                         \Illuminate\Support\Facades\Artisan::call('broker:sync-from-invezgo', [
                             '--date' => $tradingDateStr,
                             '--market' => 'RG',

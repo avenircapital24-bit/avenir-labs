@@ -4192,6 +4192,88 @@ body.fx-lock {
         font-size: 11.5px;
         padding: 8px 6px;
     }
+    /* Stockbit-Style Mobile Chart Layout */
+    .tvcard {
+        display: flex;
+        min-height: 500px;
+        flex-direction: column;
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        margin-bottom: 12px !important;
+    }
+    .ch-legend {
+        order: 1;
+        padding: 4px 6px;
+        margin-bottom: 4px;
+    }
+    #chWrap {
+        order: 2;
+        height: 800px;
+        margin-top: 0;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: #0d0e12;
+    }
+    #mChBar,
+    .ch-bar {
+        order: 3;
+    }
+    .ch-bar .ch-grp button {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 4px 9px;
+        height: 30px;
+        border-radius: 0;
+    }
+    .ch-bar .ch-grp button.on {
+        background: #22c98d;
+        color: var(--bg);
+        border-color: #22c98d;
+    }
+    .ch-tools {
+        left: 4px;
+        padding: 3px;
+        max-height: 88%;
+    }
+    .ch-tool {
+        width: 28px;
+        height: 28px;
+        font-size: 14px;
+    }
+    .ch-menu {
+        width: min(240px, calc(100vw - 24px));
+        max-height: 320px;
+        z-index: 250;
+    }
+    .ch-mi {
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+    .ch-fxpanel,
+    .ind-mgr,
+    .grp-mgr {
+        width: calc(100vw - 20px) !important;
+        max-height: 85vh !important;
+        z-index: 300 !important;
+    }
+    .fx-list {
+        grid-template-columns: 1fr !important;
+    }
+    .grp-list {
+        grid-template-columns: 1fr !important;
+    }
+    .ch-row0 {
+        font-size: 10px;
+        gap: 4px 8px;
+    }
+    .tabnav {
+        margin-bottom: 0;
+    }
+    .fk {
+        font-size: 11.5px;
+        padding: 8px 6px;
+    }
 
     /* Heatmap Table */
     #qtGrid td,
@@ -6208,7 +6290,8 @@ table.rsk-stat.fl-sum.fl-pl {
         min-height: 480px !important;
     }
 
-    /* Bottom Range Buttons Stockbit Mobile style (matching Gambar 3) */
+
+  /* Bottom Range Buttons Stockbit Mobile style (matching Gambar 3) */
     #chRangeMobile button {
         transition: all 0.15s ease-in-out;
         background: transparent !important;

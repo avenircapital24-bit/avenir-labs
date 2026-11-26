@@ -14527,7 +14527,11 @@ function AvMini(canvas, opt) {
 
     ctx.textAlign = 'center';
     const labelThreshold = isMobile ? 26 : 52;
-    const every = Math.max(1, Math.round((b - a + 1) / Math.max(2, Math.floor(plotW() / labelThreshold))));
+    const visibleLabels = b - a + 1;
+    const maxLabels = isMobile ? 6 : Math.max(2, Math.floor(plotW() / labelThreshold));
+    const every = Math.max(1, isMobile
+      ? Math.ceil(visibleLabels / maxLabels)
+      : Math.round(visibleLabels / maxLabels));
     for (let i = a; i <= b; i++) {
       if ((i - a) % every) continue;
       ctx.fillStyle = CLR.text; ctx.fillText(S.labels[i], xAt(i), H() - PAD.b / 2);

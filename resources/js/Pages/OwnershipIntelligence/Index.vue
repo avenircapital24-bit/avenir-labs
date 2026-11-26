@@ -27,10 +27,13 @@ import OwnershipDetailModal from './Components/OwnershipDetailModal.vue';
 const props = defineProps({
   dataUrl: String,
   historyUrl: String,
+  lbreUrl: String,
+  eodUrl: String,
   bare: { type: Boolean, default: false },
 });
 
 const currentTab = ref('shPane'); // 'shPane' | 'groupPane' | 'insPane' | 'ch1Pane' | 'ch5Pane'
+const shPaneRef = ref(null);
 const loadProgress = ref(15);
 const showSumberModal = ref(false);
 let progressInterval = null;
@@ -117,8 +120,15 @@ function switchNavTab(tabId) {
   });
 }
 
-function handleNavigateIssuer() {
+function handleNavigateIssuer(payload) {
   switchNavTab('shPane');
+  if (payload && typeof payload === 'object' && payload.subTab) {
+    nextTick(() => {
+      if (shPaneRef.value && typeof shPaneRef.value.switchSubTab === 'function') {
+        shPaneRef.value.switchSubTab(payload.subTab);
+      }
+    });
+  }
 }
 
 function handleReset() {
@@ -136,7 +146,7 @@ watch(dataLoaded, (isLoaded) => {
 });
 
 onMounted(() => {
-  loadOwnershipData(props.dataUrl, props.historyUrl);
+  loadOwnershipData(props.dataUrl, props.historyUrl, false, props.lbreUrl, props.eodUrl);
 
   progressInterval = setInterval(() => {
     if (loadProgress.value < 90) {
@@ -144,11 +154,17 @@ onMounted(() => {
     }
   }, 150);
 
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = '/css/ownership-v2.css';
-  link.id = 'ownership-v2-css';
-  document.head.appendChild(link);
+  const existingV2Css = document.getElementById('ownership-v2-css');
+  if (existingV2Css && !existingV2Css.href.includes('v=20261126b')) {
+    existingV2Css.remove();
+  }
+  if (!document.getElementById('ownership-v2-css')) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '/css/ownership-v2.css?v=20261126b';
+    link.id = 'ownership-v2-css';
+    document.head.appendChild(link);
+  }
 
   const lbreLink = document.createElement('link');
   lbreLink.rel = 'stylesheet';
@@ -156,10 +172,19 @@ onMounted(() => {
   lbreLink.id = 'lbre-radar-css';
   document.head.appendChild(lbreLink);
 
+  const existingLbreScript = document.getElementById('lbre-radar-engine-js');
+  if (existingLbreScript && !existingLbreScript.src.includes('v=20261126b')) {
+    existingLbreScript.remove();
+  }
   if (!document.getElementById('lbre-radar-engine-js')) {
     const lbreScript = document.createElement('script');
-    lbreScript.src = '/js/lbre-radar-engine.js?v=20261125a';
+    lbreScript.src = '/js/lbre-radar-engine.js?v=20261126b';
     lbreScript.id = 'lbre-radar-engine-js';
+    lbreScript.onload = () => {
+      if (window.LBRE && typeof window.setLbreData === 'function') {
+        window.setLbreData(window.LBRE);
+      }
+    };
     document.body.appendChild(lbreScript);
   }
 });
@@ -284,7 +309,7 @@ onUnmounted(() => {
           <div class="oi-main">
             <div class="oi-pane-body">
               <div v-show="currentTab === 'shPane'">
-                <PemegangSahamPane />
+                <PemegangSahamPane ref="shPaneRef" />
               </div>
               <div v-if="currentTab === 'groupPane'">
                 <GroupPaneV2 @navigate-issuer="handleNavigateIssuer" />

@@ -700,7 +700,7 @@ function initControls(){
   const mSel = document.getElementById('minPctSel'); if(mSel) mSel.onchange=e=>{minPct=+e.target.value;renderAll()};
   const dirSel = document.getElementById('dirSel'); if(dirSel) dirSel.onchange=e=>{directionMode=e.target.value;renderAll()};
   const rBtn = document.getElementById('resetBtn'); if(rBtn) rBtn.onclick=()=>setSelected(entities['E:BREN'] ? 'E:BREN' : stats.defaultKey);
-  const fBtn = document.getElementById('fitBtn'); if(fBtn) fBtn.onclick=()=>renderNetwork(true);
+  const fBtn = document.getElementById('fitBtn'); if(fBtn) fBtn.onclick=()=>{ NET.k=1; NET.tx=0; NET.ty=0; renderNetwork(true); };
   const eCsv = document.getElementById('exportCsv'); if(eCsv) eCsv.onclick=exportChanges;
   document.querySelectorAll('.tabbar button').forEach(btn=>btn.onclick=()=>switchTab(btn.dataset.tab));
   document.querySelectorAll('.subnav a[data-nav], .nav a[data-nav]').forEach(a=>a.onclick=()=>switchTab(a.dataset.nav));
@@ -798,20 +798,38 @@ function nodeRadius(k,center){ return k===center?22:(ent(k).kind==='issuer'?15:(
 function renderNetwork(relayout){
   const svg=document.getElementById('networkSvg'); if(!svg) return;
   const g=buildGraph();
-  const W=svg.clientWidth||800, H=svg.clientHeight||600;
+  const rect=svg.getBoundingClientRect();
+  const W=svg.clientWidth||Math.round(rect.width)||820, H=svg.clientHeight||Math.round(rect.height)||540;
   const cx=W/2, cy=H/2;
-  const prev={}; (NET.nodes||[]).forEach(n=>prev[n.key]={x:n.x,y:n.y});
+  const centerChanged = NET.center !== g.center;
+  if(relayout || centerChanged || !Number.isFinite(NET.k) || !Number.isFinite(NET.tx) || !Number.isFinite(NET.ty)){
+    NET.k = 1; NET.tx = 0; NET.ty = 0;
+  }
+  const prev={}; (NET.nodes||[]).forEach(n=>{
+    if(Number.isFinite(n.x) && Number.isFinite(n.y)) prev[n.key]={x:n.x,y:n.y};
+  });
   // group nodes by depth for even angular seeding
   const byDepth={}; g.nodes.forEach(n=>{(byDepth[n.depth]||=[]).push(n);});
   const seedPos={};
+  let maxSeedR = 120;
   Object.keys(byDepth).forEach(dp=>{
     const list=byDepth[dp]; const d=+dp;
-    const R=d===0?0:Math.min(W,H)*0.17*d+40;
+    const baseR=Math.min(W,H)*0.18*d+45;
+    const minCircR=(list.length*26)/(Math.PI*2);
+    const R=d===0?0:Math.max(baseR, Math.min(minCircR, 480*d));
+    if(R>maxSeedR) maxSeedR=R;
     list.forEach((n,i)=>{
       const ang=(i/Math.max(1,list.length))*Math.PI*2 + d*0.6;
       seedPos[n.key]={x:cx+Math.cos(ang)*R, y:cy+Math.sin(ang)*R};
     });
   });
+  // Auto-scale initial zoom for dense graphs so outer rings stay visible
+  if((relayout || centerChanged) && maxSeedR*2.25 > Math.min(W,H)){
+    const fitK = Math.max(0.24, Math.min(1, Math.min(W,H)/(maxSeedR*2.35)));
+    NET.k = fitK;
+    NET.tx = cx*(1 - fitK);
+    NET.ty = cy*(1 - fitK);
+  }
   const nodes=g.nodes.map(n=>{
     const p=(!relayout && prev[n.key])?prev[n.key]:null;
     const s=seedPos[n.key]||{x:cx,y:cy};
@@ -824,7 +842,8 @@ function renderNetwork(relayout){
   const links=g.links.filter(e=>idx[e.from]!=null&&idx[e.to]!=null)
     .map(e=>({from:e.from,to:e.to,dir:e.direction,pct:e.pct}));
   NET.nodes=nodes; NET.links=links; NET.center=g.center; NET.idx=idx; NET.W=W; NET.H=H;
-  document.getElementById('netMeta').textContent=`${nodes.length} nodes · ${links.length} links`;
+  const metaEl=document.getElementById('netMeta');
+  if(metaEl) metaEl.textContent=`${nodes.length} nodes · ${links.length} links`;
   drawNet(svg);
   startSim(true);
   wireNet(svg);
@@ -833,30 +852,46 @@ function renderNetwork(relayout){
 function startSim(reheat){
   if(NET.raf) cancelAnimationFrame(NET.raf);
   NET.alpha = reheat ? 1 : Math.max(NET.alpha||0, 0.4);
-  const nodes=NET.nodes, links=NET.links, idx=NET.idx, W=NET.W, H=NET.H, cx=W/2, cy=H/2;
+  const nodes=NET.nodes, links=NET.links, idx=NET.idx, W=NET.W||820, H=NET.H||540, cx=W/2, cy=H/2;
+  const repStrength = nodes.length > 45 ? 4800 : (nodes.length > 20 ? 4000 : 3400);
+  const linkTarget = nodes.length > 45 ? 195 : (nodes.length > 20 ? 160 : 130);
   function tick(){
     NET.alpha*=0.92;
     for(let i=0;i<nodes.length;i++){
       const a=nodes[i];
       for(let j=i+1;j<nodes.length;j++){
         const b=nodes[j];
-        let dx=a.x-b.x, dy=a.y-b.y; let d2=dx*dx+dy*dy||0.01; let d=Math.sqrt(d2);
-        const rep=3400/d2; const fx=dx/d*rep, fy=dy/d*rep;
+        let dx=a.x-b.x, dy=a.y-b.y;
+        if(Math.abs(dx)<0.05 && Math.abs(dy)<0.05){
+          dx = ((i % 7) - 3) * 0.6 || 0.6;
+          dy = ((j % 5) - 2) * 0.6 || -0.6;
+        }
+        const rawD2=dx*dx+dy*dy;
+        const d=Math.sqrt(rawD2)||1;
+        // Clamp minimum repulsion distance (20px) to prevent singularity explosion
+        const d2=Math.max(rawD2, 400);
+        const rep=repStrength/d2;
+        const fx=(dx/d)*rep, fy=(dy/d)*rep;
         a.vx+=fx; a.vy+=fy; b.vx-=fx; b.vy-=fy;
       }
     }
     for(const l of links){
       const a=nodes[idx[l.from]], b=nodes[idx[l.to]]; if(!a||!b)continue;
-      let dx=b.x-a.x, dy=b.y-a.y; let d=Math.sqrt(dx*dx+dy*dy)||0.01;
-      const target=130; const k=(d-target)*0.02;
-      const fx=dx/d*k, fy=dy/d*k;
+      let dx=b.x-a.x, dy=b.y-a.y; const d=Math.sqrt(dx*dx+dy*dy)||1;
+      const k=(d-linkTarget)*0.022;
+      const fx=(dx/d)*k, fy=(dy/d)*k;
       a.vx+=fx; a.vy+=fy; b.vx-=fx; b.vy-=fy;
     }
+    const maxV=32;
     for(const n of nodes){
-      n.vx+=(cx-n.x)*0.002; n.vy+=(cy-n.y)*0.002;
+      n.vx+=(cx-n.x)*0.0025; n.vy+=(cy-n.y)*0.0025;
       if(n.fx!=null){n.x=n.fx;n.y=n.fy;n.vx=0;n.vy=0;continue;}
-      n.vx*=0.86; n.vy*=0.86;
-      n.x+=n.vx*NET.alpha*1.6; n.y+=n.vy*NET.alpha*1.6;
+      n.vx*=0.84; n.vy*=0.84;
+      if(n.vx>maxV) n.vx=maxV; else if(n.vx<-maxV) n.vx=-maxV;
+      if(n.vy>maxV) n.vy=maxV; else if(n.vy<-maxV) n.vy=-maxV;
+      n.x+=n.vx*NET.alpha*1.5; n.y+=n.vy*NET.alpha*1.5;
+      if(!Number.isFinite(n.x)) n.x=cx;
+      if(!Number.isFinite(n.y)) n.y=cy;
     }
     positionNet();
     if(NET.alpha>0.015 || NET.dragNode){ NET.raf=requestAnimationFrame(tick); }
@@ -950,7 +985,7 @@ function drawNet(svg){
     return `<g class="nlabel ${isC?'center':''}" data-key="${n.key}"><text class="ttl">${lbl}</text></g>`;
   }).join('');
   const defsAll=defs.replace('</defs>', clipDefs.join('')+'</defs>');
-  svg.innerHTML=`${defsAll}<g id="netZoomG" transform="translate(${NET.tx},${NET.ty}) scale(${NET.k})" style="will-change: transform; transform-origin: 0 0;"><g class="netlinks">${linkStr}</g><g class="netelabels">${elabelStr}</g><g class="netnodes">${nodeStr}</g><g class="netlabels">${labelStr}</g></g>`;
+  svg.innerHTML=`${defsAll}<g id="netZoomG" transform="translate(${NET.tx},${NET.ty}) scale(${NET.k})"><g class="netlinks">${linkStr}</g><g class="netelabels">${elabelStr}</g><g class="netnodes">${nodeStr}</g><g class="netlabels">${labelStr}</g></g>`;
   NET.els={
     links:[...svg.querySelectorAll('.netlink')],
     elabels:[...svg.querySelectorAll('.elabel')],
@@ -1056,51 +1091,161 @@ function wireNet(svg){
       window.addEventListener('mouseup',onUp);
     });
     node.addEventListener('touchstart',(ev)=>{
+      if(ev.touches.length!==1) return;
       const t=ev.touches[0]; const n=nodes[idx[key]]; if(!n)return;
       ev.stopPropagation();
       NET.dragNode=n; moved=false; startX=t.clientX; startY=t.clientY; startSim(false);
-      const onMove=(e2)=>{ const tt=e2.touches[0]; const p=screenToGraph(svg,tt.clientX,tt.clientY);
+      const onMove=(e2)=>{
+        if(e2.touches.length!==1){ onEnd(); return; }
+        const tt=e2.touches[0]; const p=screenToGraph(svg,tt.clientX,tt.clientY);
         n.fx=p.x;n.fy=p.y;n.x=p.x;n.y=p.y;n.vx=0;n.vy=0;
-        if(Math.abs(tt.clientX-startX)>4||Math.abs(tt.clientY-startY)>4)moved=true; positionNet(); e2.preventDefault(); };
-      const onEnd=()=>{ document.removeEventListener('touchmove',onMove); document.removeEventListener('touchend',onEnd);
+        if(Math.abs(tt.clientX-startX)>4||Math.abs(tt.clientY-startY)>4)moved=true; positionNet(); e2.preventDefault();
+      };
+      const onEnd=()=>{ document.removeEventListener('touchmove',onMove); document.removeEventListener('touchend',onEnd); document.removeEventListener('touchcancel',onEnd);
         if(moved){ n.fx=n.x; n.fy=n.y; }
         else if(key!==NET.center){n.fx=null;n.fy=null;}
         NET.dragNode=null; if(!moved)setSelected(key); startSim(false); };
-      document.addEventListener('touchmove',onMove,{passive:false}); document.addEventListener('touchend',onEnd);
+      document.addEventListener('touchmove',onMove,{passive:false}); document.addEventListener('touchend',onEnd); document.addEventListener('touchcancel',onEnd);
     },{passive:true});
   });
-  if(!NET.wired){
-    NET.wired=true;
-    const wrap=svg.parentElement;
+  const wrap=svg.parentElement;
+  if(wrap && !wrap.__netWired){
+    wrap.__netWired=true;
+    wrap.style.touchAction='none';
     let panning=false,sx=0,sy=0,ox=0,oy=0;
-    wrap.addEventListener('wheel',ev=>{ ev.preventDefault();
-      const rect=svg.getBoundingClientRect(); const mx=ev.clientX-rect.left, my=ev.clientY-rect.top;
-      const d=ev.deltaY<0?1.12:0.89; const nk=Math.max(0.25,Math.min(5,NET.k*d));
-      NET.tx=mx-(mx-NET.tx)*(nk/NET.k); NET.ty=my-(my-NET.ty)*(nk/NET.k); NET.k=nk; scheduleApplyZoom();
+    let pinching=false,pinchDist0=1,pinchK0=1,pinchTx0=0,pinchTy0=0,pinchMidX0=0,pinchMidY0=0;
+    const getLiveSvg=()=>wrap.querySelector('#networkSvg')||svg;
+
+    wrap.addEventListener('wheel',ev=>{
+      ev.preventDefault();
+      const curSvg=getLiveSvg();
+      const rect=curSvg.getBoundingClientRect();
+      const mx=ev.clientX-rect.left, my=ev.clientY-rect.top;
+      const factor=ev.deltaY<0?1.14:0.87;
+      zoomNetworkAt(mx, my, NET.k*factor, true);
     },{passive:false});
-    // pan when pressing on empty canvas (not on a node)
-    const startPan=(cx,cy)=>{ panning=true; sx=cx; sy=cy; ox=NET.tx; oy=NET.ty; wrap.style.cursor='grabbing'; };
+
+    // pan when pressing on empty canvas (not on a node or control button)
+    const startPan=(cx,cy)=>{ panning=true; pinching=false; sx=cx; sy=cy; ox=NET.tx; oy=NET.ty; wrap.style.cursor='grabbing'; };
     wrap.addEventListener('mousedown',ev=>{
-      if(ev.target.closest('.netnode')) return;   // node drag handles itself
+      if(ev.button!==0) return;
+      if(ev.target.closest('.netnode, .netbtn, .netctrls')) return;
       startPan(ev.clientX,ev.clientY);
       ev.preventDefault();
     });
-    window.addEventListener('mousemove',ev=>{ if(!panning)return; NET.tx=ox+(ev.clientX-sx); NET.ty=oy+(ev.clientY-sy); scheduleApplyZoom(); });
-    window.addEventListener('mouseup',()=>{ if(panning){panning=false; wrap.style.cursor='grab';} });
-    // touch pan on empty canvas
+    const onWinMove=ev=>{
+      if(!panning) return;
+      if(!wrap.isConnected){ panning=false; return; }
+      NET.tx=ox+(ev.clientX-sx); NET.ty=oy+(ev.clientY-sy); scheduleApplyZoom();
+    };
+    const onWinUp=()=>{
+      if(panning){ panning=false; wrap.style.cursor='grab'; }
+    };
+    window.addEventListener('mousemove',onWinMove);
+    window.addEventListener('mouseup',onWinUp);
+    window.addEventListener('blur',onWinUp);
+
+    // 1-finger touch pan & 2-finger pinch-to-zoom
+    const beginPinch=(t0,t1)=>{
+      const curSvg=getLiveSvg();
+      const rect=curSvg.getBoundingClientRect();
+      pinching=true; panning=false;
+      pinchDist0=Math.hypot(t1.clientX-t0.clientX, t1.clientY-t0.clientY)||1;
+      pinchK0=NET.k; pinchTx0=NET.tx; pinchTy0=NET.ty;
+      pinchMidX0=((t0.clientX+t1.clientX)/2)-rect.left;
+      pinchMidY0=((t0.clientY+t1.clientY)/2)-rect.top;
+    };
     wrap.addEventListener('touchstart',ev=>{
+      if(ev.target.closest('.netbtn, .netctrls')) return;
+      if(ev.touches.length===2){
+        beginPinch(ev.touches[0], ev.touches[1]);
+        ev.preventDefault();
+        return;
+      }
       if(ev.target.closest('.netnode')) return;
-      if(ev.touches.length!==1) return;
-      startPan(ev.touches[0].clientX, ev.touches[0].clientY);
-    },{passive:true});
-    wrap.addEventListener('touchmove',ev=>{ if(!panning||ev.touches.length!==1)return;
+      if(ev.touches.length===1){
+        startPan(ev.touches[0].clientX, ev.touches[0].clientY);
+      }
+    },{passive:false});
+    wrap.addEventListener('touchmove',ev=>{
+      if(ev.touches.length===2){
+        if(!pinching) beginPinch(ev.touches[0], ev.touches[1]);
+        const curSvg=getLiveSvg();
+        const rect=curSvg.getBoundingClientRect();
+        const t0=ev.touches[0], t1=ev.touches[1];
+        const dist=Math.hypot(t1.clientX-t0.clientX, t1.clientY-t0.clientY)||1;
+        const midX=((t0.clientX+t1.clientX)/2)-rect.left;
+        const midY=((t0.clientY+t1.clientY)/2)-rect.top;
+        const nk=Math.max(0.08, Math.min(5, pinchK0*(dist/pinchDist0)));
+        const gx=(pinchMidX0-pinchTx0)/pinchK0;
+        const gy=(pinchMidY0-pinchTy0)/pinchK0;
+        NET.k=nk;
+        NET.tx=midX-gx*nk;
+        NET.ty=midY-gy*nk;
+        scheduleApplyZoom();
+        ev.preventDefault();
+        return;
+      }
+      if(!panning||ev.touches.length!==1) return;
       NET.tx=ox+(ev.touches[0].clientX-sx); NET.ty=oy+(ev.touches[0].clientY-sy); scheduleApplyZoom(); ev.preventDefault();
     },{passive:false});
-    wrap.addEventListener('touchend',()=>{ panning=false; });
-    document.getElementById('netZoomIn').onclick=()=>{NET.k=Math.min(5,NET.k*1.2);applyZoom();};
-    document.getElementById('netZoomOut').onclick=()=>{NET.k=Math.max(0.25,NET.k*0.83);applyZoom();};
-    document.getElementById('netFit').onclick=()=>{NET.k=1;NET.tx=0;NET.ty=0;applyZoom();};
+    const endTouch=(ev)=>{
+      if(!ev.touches || ev.touches.length===0){ panning=false; pinching=false; wrap.style.cursor='grab'; }
+      else if(ev.touches.length===1 && pinching){ pinching=false; startPan(ev.touches[0].clientX, ev.touches[0].clientY); }
+    };
+    wrap.addEventListener('touchend',endTouch);
+    wrap.addEventListener('touchcancel',endTouch);
   }
+  const zoomCenter=(factor)=>{
+    const curSvg=document.getElementById('networkSvg')||svg;
+    const rect=curSvg.getBoundingClientRect();
+    const cw=(curSvg.clientWidth||rect.width||NET.W||820)/2;
+    const ch=(curSvg.clientHeight||rect.height||NET.H||540)/2;
+    zoomNetworkAt(cw, ch, NET.k*factor, false);
+  };
+  const zIn=document.getElementById('netZoomIn');
+  if(zIn) zIn.onclick=(ev)=>{ ev.stopPropagation(); zoomCenter(1.24); };
+  const zOut=document.getElementById('netZoomOut');
+  if(zOut) zOut.onclick=(ev)=>{ ev.stopPropagation(); zoomCenter(0.8); };
+  const zFit=document.getElementById('netFit');
+  if(zFit) zFit.onclick=(ev)=>{ ev.stopPropagation(); fitNetworkToView(document.getElementById('networkSvg')||svg); };
+  const fBtn2=document.getElementById('fitBtn');
+  if(fBtn2) fBtn2.onclick=(ev)=>{ ev.stopPropagation(); NET.k=1; NET.tx=0; NET.ty=0; renderNetwork(true); fitNetworkToView(document.getElementById('networkSvg')||svg); };
+}
+function zoomNetworkAt(mx, my, rawNextK, deferRaf){
+  const nk=Math.max(0.08, Math.min(5, rawNextK));
+  const prevK=NET.k||1;
+  NET.tx=mx-(mx-NET.tx)*(nk/prevK);
+  NET.ty=my-(my-NET.ty)*(nk/prevK);
+  NET.k=nk;
+  if(deferRaf) scheduleApplyZoom();
+  else applyZoom();
+}
+function fitNetworkToView(svg){
+  const curSvg=svg||document.getElementById('networkSvg');
+  if(!curSvg || !NET.nodes || !NET.nodes.length){ NET.k=1; NET.tx=0; NET.ty=0; applyZoom(); return; }
+  const rect=curSvg.getBoundingClientRect();
+  const W=curSvg.clientWidth||rect.width||NET.W||820;
+  const H=curSvg.clientHeight||rect.height||NET.H||540;
+  let minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity;
+  for(const n of NET.nodes){
+    if(!Number.isFinite(n.x)||!Number.isFinite(n.y)) continue;
+    const r=nodeRadius(n.key, NET.center)+24;
+    if(n.x-r<minX) minX=n.x-r;
+    if(n.x+r>maxX) maxX=n.x+r;
+    if(n.y-r<minY) minY=n.y-r;
+    if(n.y+r+16>maxY) maxY=n.y+r+16;
+  }
+  if(!Number.isFinite(minX)||maxX<=minX||maxY<=minY){ NET.k=1; NET.tx=0; NET.ty=0; applyZoom(); return; }
+  const pad=48;
+  const bw=Math.max(120, maxX-minX);
+  const bh=Math.max(120, maxY-minY);
+  const nk=Math.max(0.12, Math.min(1.25, Math.min((W-pad*2)/bw, (H-pad*2)/bh)));
+  const midX=(minX+maxX)/2, midY=(minY+maxY)/2;
+  NET.k=nk;
+  NET.tx=(W/2)-midX*nk;
+  NET.ty=(H/2)-midY*nk;
+  applyZoom();
 }
 let _zoomRaf = null;
 function scheduleApplyZoom(){

@@ -118,12 +118,12 @@ function goToTicker(ticker) {
           <thead>
             <tr>
               <th>Emiten</th>
-              <th>Sumber</th>
               <th style="text-align: right;">Saham</th>
               <th style="text-align: right;">Porsi</th>
               <th style="text-align: right;">Harga EOD</th>
               <th style="text-align: right;">Nilai (est.)</th>
               <th style="text-align: right;">% portofolio</th>
+              <th>Sumber</th>
             </tr>
           </thead>
           <tbody>
@@ -138,7 +138,6 @@ function goToTicker(ticker) {
                 <b>{{ r.t }}</b>
                 <div class="shSub">{{ truncateText(r.emiten, 30) }}</div>
               </td>
-              <td><span class="shSub">{{ r.src }}</span></td>
               <td class="num" style="text-align: right;">{{ fmtNum(r.saham) }}</td>
               <td class="num" style="text-align: right;">{{ fmtPct(r.pct, 2) }}</td>
               <td class="num" style="text-align: right;">{{ r.px ? fmtNum(r.px) : '—' }}</td>
@@ -147,15 +146,16 @@ function goToTicker(ticker) {
                 <div class="pfBar"><i :style="{ width: `${Math.max(2, (100 * (r.nilai || 0)) / result.maks)}%` }"></i></div>
                 <div class="shSub" style="text-align: right;">{{ fmtPct(result.total ? (100 * (r.nilai || 0)) / result.total : 0, 1) }}</div>
               </td>
+              <td><span class="shSub">{{ r.src }}</span></td>
             </tr>
             <tr class="pfTot">
               <td><b>Total</b></td>
               <td></td>
               <td></td>
               <td></td>
-              <td></td>
               <td class="num" style="text-align: right;"><b>{{ fmtRupiahShort(result.total) }}</b></td>
               <td class="num" style="text-align: right;"><b>100%</b></td>
+              <td></td>
             </tr>
           </tbody>
         </table>
