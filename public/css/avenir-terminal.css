@@ -4113,6 +4113,7 @@ body.fx-lock {
     /* Stockbit-Style Mobile Chart Layout */
     .tvcard {
         display: flex;
+        min-height: 500px;
         flex-direction: column;
         background: transparent;
         border: none;
@@ -6200,6 +6201,11 @@ table.rsk-stat.fl-sum.fl-pl {
     /* Make chart container clean & responsive on mobile */
     .tvcard {
         padding: 10px 8px 8px !important;
+    }
+
+    .tvcard #chWrap {
+        height: 480px !important;
+        min-height: 480px !important;
     }
 
     /* Bottom Range Buttons Stockbit Mobile style (matching Gambar 3) */
