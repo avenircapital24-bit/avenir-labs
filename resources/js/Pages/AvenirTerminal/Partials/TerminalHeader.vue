@@ -144,7 +144,7 @@ function handleCloseTvModal() {
     <span id="tlTicker" style="display:none">{{ currentTicker }}</span>
     <span id="tlDemo" style="display:none"></span>
 
-    <header class="hero" style="margin-bottom:16px">
+    <header class="hero">
       <div class="hero-left flex items-center gap-3.5">
         <div>
           <!-- LOGO DIPINDAH KE DALAM H1 -->
@@ -301,7 +301,7 @@ function handleCloseTvModal() {
           <button class="fk on inline-flex items-center gap-2" data-v="financial">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
               stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5M8 10h.01M12 10h.01M16 10h.01" />
+              <path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6"/>
             </svg>
             Fundamental
           </button>
@@ -310,7 +310,9 @@ function handleCloseTvModal() {
           <button class="fk inline-flex items-center gap-2" data-v="fs">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
               stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6" />
+              <rect x="5" y="3" width="14" height="18" rx="1.5"/>
+              <path d="M8 7h8v3H8z"/>
+              <path d="M8 14h2m4 0h2M8 17h2m4 0h2"/>
             </svg>
             Finansial
           </button>
@@ -320,8 +322,7 @@ function handleCloseTvModal() {
             :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
               stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" />
-              <path d="m8.5 12 2.2 2.2 4.8-4.8" />
+              <path d="M3 12h4l3-6 4 12 3-6h4"></path>
             </svg>
             Technical &amp; Risk
             <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
@@ -332,8 +333,7 @@ function handleCloseTvModal() {
             :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
               stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 8h15m-4-4 4 4-4 4" />
-              <path d="M20 16H5m4-4-4 4 4 4" />
+              <path d="M5 8h14m-4-4 4 4-4 4M19 16H5m4-4-4 4 4 4"></path>
             </svg>
             Transaksi
             <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
@@ -343,11 +343,8 @@ function handleCloseTvModal() {
           <button class="fk inline-flex items-center gap-2" data-v="flow" :disabled="isTrial"
             :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
-              stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="6" cy="5" r="2" />
-              <circle cx="18" cy="19" r="2" />
-              <circle cx="18" cy="5" r="2" />
-              <path d="M6 7v5a4 4 0 0 0 4 4h6m-2-2 2 2-2 2M8 5h6a4 4 0 0 1 4 4v8" />
+              stroke-linecap="round" stroke-linejoin="round"> 
+              <path d="M6 3v18M6 16c0-7 12-3 12-12m-4 2 4-3 3 4"/>
             </svg>
             Flow
             <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
@@ -357,8 +354,7 @@ function handleCloseTvModal() {
           <button class="fk inline-flex items-center gap-2" data-v="profile">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
               stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 21a8 8 0 0 1 16 0" />
+              <path d="M4 20h16M7 20V5l10-2v17M10 8h1m2 0h1m-4 4h1m2 0h1m-4 4h1m2 0h1"/>
             </svg>
             Profile
           </button>
@@ -374,7 +370,7 @@ function handleCloseTvModal() {
             :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
               stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12h3l3-7 4 14 3-7h5" />
+              <path d="m3 17 5-8 4 5 5-9 4 4M3 21h18"></path>
             </svg>
             Pola
             <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
@@ -385,8 +381,7 @@ function handleCloseTvModal() {
             :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
               stroke-linecap="round" stroke-linejoin="round">
-              <rect x="5" y="5" width="14" height="14" rx="2" />
-              <path d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3" />
+              <path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"></path>
             </svg>
             Algo
             <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
@@ -397,7 +392,7 @@ function handleCloseTvModal() {
             :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
               stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7" />
+              <path d="M18 5H6l7 7-7 7h12"></path>
               <circle cx="8" cy="15" r="1" />
               <circle cx="11" cy="11" r="1" />
               <circle cx="14" cy="13" r="1" />

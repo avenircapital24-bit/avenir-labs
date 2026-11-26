@@ -329,12 +329,12 @@ function showFullSummaryModal() {
         </div>
 
       <!-- Valuasi & Nilai Intrinsik -->
-      <div class="chd" id="fullRow">
+      <!-- <div class="chd" id="fullRow">
         <div class="t" style="padding:0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">
           Valuasi
 
         </div>
-      </div>
+      </div> -->
       <!-- <div id="vlWarn" class="lg:col-span-3"></div> -->
       <div id="vlBody" class="contents">
         
@@ -497,8 +497,9 @@ function showFullSummaryModal() {
       </div>
 
       <!-- Analisis Fundamental -->
-      <div class="chd" id="fullRow"><div class="t" style="padding:0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div>
-      <div id="faWarn" class="contents    .shell, .av-app.shell {"></div>
+      <!-- <div class="chd" id="fullRow"><div class="t" style="padding:0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div> -->
+      
+      <div id="faWarn" class="contents"></div>
       <div id="faBody" class="contents">
         
         <!-- Grid Analisis Fundamental -->

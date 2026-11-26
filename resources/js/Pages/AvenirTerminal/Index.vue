@@ -359,7 +359,7 @@ function initTerminalApp(loadScriptFn) {
 .av-app.shell {
   max-width: 100%;
   margin: 0 auto;
-  padding: 0;
+  padding: 12px 23px;
 }
 @media (min-width: 860px) {
   .av-app.shell {
