@@ -177,7 +177,7 @@ class EnrichOwnershipInsiderValues extends Command
                             }
                             $rawChg = !empty($r['change'])
                                 ? (float) $r['change']
-                                : ((float) ($r['sharesNow'] ?? 0) - (float) ($r['sharesPrev'] ?? 0));
+                                : (isset($r['sharesNow'], $r['sharesPrev']) ? ((float) $r['sharesNow'] - (float) $r['sharesPrev']) : 0.0);
                             $delta = abs($rawChg);
                             if ($delta > 0 && $docIso) {
                                 $t2Close = $this->getT2ClosingPrice(strtoupper((string) $tkr), $docIso);
