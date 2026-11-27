@@ -86,10 +86,10 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
       if (!key) return key;
       if (CANONICAL_KEY_MAP[key]) return CANONICAL_KEY_MAP[key];
       
-      // If already a valid E:CODE where CODE is in MASTER_MAP
+      // If already an E:CODE issuer key, preserve E:CODE unconditionally
       if (key.startsWith('E:')) {
         const code = key.slice(2).trim().toUpperCase();
-        if (MASTER_MAP[code]) {
+        if (code) {
           CANONICAL_KEY_MAP[key] = `E:${code}`;
           return `E:${code}`;
         }
@@ -162,6 +162,9 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
 
         if (ms && ms.logo_url) {
           entities[ck].logo_url = ms.logo_url;
+        }
+        if (ms && ms.name) {
+          entities[ck].companyName = ms.name;
         }
         if (ck.startsWith('E:')) {
           entities[ck].kind = 'issuer';
@@ -616,27 +619,79 @@ function setSelected(k){
 function tableHtml(cols,rowsArr){ return `<thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rowsArr.join('')}</tbody>`; }
 function filteredEdges(arr){ return (arr||[]).filter(e=>e.pct>=minPct); }
 
+function performOwnershipSearch(rawInput){
+  const raw = String(rawInput || '').trim();
+  if(!raw) return null;
+  const parts = raw.split(' - ');
+  const q = (parts[0] || raw).trim().toUpperCase().replace(/\.JK$/i, '');
+  const fullQ = raw.toUpperCase();
+  const normQ = fullQ.replace(/[^A-Z0-9]+/g, ' ').trim();
+  const issuers = entityArr.filter(e => e.kind === 'issuer' || (e.key && e.key.startsWith('E:')));
+  const others = entityArr.filter(e => !(e.kind === 'issuer' || (e.key && e.key.startsWith('E:'))));
+
+  // 1. Exact ticker match (e.g. "SMMA")
+  if (entities[`E:${q}`]) return entities[`E:${q}`];
+  const exactTkr = issuers.find(e => (e.ticker || '').toUpperCase() === q);
+  if (exactTkr) return exactTkr;
+  if (MASTER_MAP[q]) {
+    setSelected(`E:${q}`);
+    return entities[`E:${q}`];
+  }
+
+  // 2. Exact issuer company name / label match
+  const exactIssLbl = issuers.find(e =>
+    (e.label || '').toUpperCase() === fullQ ||
+    (e.companyName || '').toUpperCase() === fullQ ||
+    cleanCorpName(e.companyName || e.label || '') === cleanCorpName(raw)
+  );
+  if (exactIssLbl) return exactIssLbl;
+
+  // 3.Exact investor label match
+  const exactInv = others.find(e => (e.label || '').toUpperCase() === fullQ || (e.label || '').toUpperCase() === q);
+  if (exactInv) return exactInv;
+
+  // 4. Issuer ticker prefix or company name substring
+  const issSub = issuers.find(e =>
+    (e.ticker || '').toUpperCase().startsWith(q) ||
+    (e.companyName || '').toUpperCase().includes(fullQ) ||
+    (e.label || '').toUpperCase().includes(fullQ)
+  );
+  if (issSub) return issSub;
+
+  // 5. Master stocks company name substring
+  for (const st of Object.values(MASTER_MAP)) {
+    if (st && st.code && ((st.name || '').toUpperCase().includes(fullQ) || cleanCorpName(st.name).includes(normQ))) {
+      setSelected(`E:${st.code.toUpperCase()}`);
+      return entities[`E:${st.code.toUpperCase()}`];
+    }
+  }
+
+  // 6. Investor substring match
+  return others.find(e => (e.label || '').toUpperCase().includes(fullQ) || (e.norm || '').toUpperCase().includes(normQ)) || null;
+}
+
 function initSearch(){
   const dl=document.getElementById('entityList');
   if(dl){
-    dl.innerHTML = entityArr.slice(0,4000).map(e=>`<option value="${(e.ticker?e.ticker+' - ':'')+(e.label||'').replace(/"/g,'&quot;')}"></option>`).join('');
+    const issuers = entityArr.filter(e => e.kind === 'issuer' || (e.key && e.key.startsWith('E:')))
+      .sort((a, b) => String(a.ticker || a.key).localeCompare(String(b.ticker || b.key)));
+    const others = entityArr.filter(e => !(e.kind === 'issuer' || (e.key && e.key.startsWith('E:'))))
+      .slice(0, 3000);
+    dl.innerHTML = [...issuers, ...others].map(e=>{
+      const comp = e.companyName || e.label || '';
+      const val = e.ticker ? `${e.ticker} - ${comp}` : comp;
+      return `<option value="${val.replace(/"/g,'&quot;')}"></option>`;
+    }).join('');
   }
   const goBtn = document.getElementById('goSearch');
   const gsInput = document.getElementById('globalSearch');
   const doSearch = () => {
     if(!gsInput) return;
-    let raw = gsInput.value.trim();
-    if(!raw) return;
-    let parts = raw.split(' - ');
-    let q = (parts[0] || raw).trim().toUpperCase();
-    let hit = entityArr.find(e=>e.ticker===q) 
-           || entityArr.find(e=>(e.label||'').toUpperCase()===q)
-           || entityArr.find(e=>(e.label||'').toUpperCase().includes(q)) 
-           || entityArr.find(e=>(e.norm||'').includes(q.replace(/[^A-Z0-9]+/g,' ')));
-    if(hit) setSelected(hit.key);
+    const hit = performOwnershipSearch(gsInput.value);
+    if(hit && hit.key) setSelected(hit.key);
   };
-  if(goBtn) goBtn.onclick = doSearch;
-  if(gsInput) {
+  if(goBtn && !goBtn.dataset.vueManaged) goBtn.onclick = doSearch;
+  if(gsInput && !gsInput.dataset.vueManaged) {
     gsInput.onkeydown = e => { if(e.key === 'Enter') doSearch(); };
     gsInput.onchange = doSearch;
   }
@@ -797,13 +852,32 @@ function nodeRadius(k,center){ return k===center?22:(ent(k).kind==='issuer'?15:(
 
 function renderNetwork(relayout){
   const svg=document.getElementById('networkSvg'); if(!svg) return;
-  const g=buildGraph();
+  const wrap=svg.parentElement;
   const rect=svg.getBoundingClientRect();
-  const W=svg.clientWidth||Math.round(rect.width)||820, H=svg.clientHeight||Math.round(rect.height)||540;
+  const wrapRect=wrap ? wrap.getBoundingClientRect() : rect;
+  const isDefaultSvgBox = (svg.clientWidth === 300 && svg.clientHeight === 150);
+  const rawSvgW = isDefaultSvgBox ? 0 : (svg.clientWidth || Math.round(rect.width) || 0);
+  const rawSvgH = isDefaultSvgBox ? 0 : (svg.clientHeight || Math.round(rect.height) || 0);
+  const wrapW = wrap ? (wrap.clientWidth || Math.round(wrapRect.width) || 0) : 0;
+  const wrapH = wrap ? (wrap.clientHeight || Math.round(wrapRect.height) || 0) : 0;
+  const measuredW = Math.max(wrapW, rawSvgW);
+  const measuredH = Math.max(wrapH, rawSvgH);
+
+  // Defer layout if SVG/container is hidden (display:none) or not yet laid out in DOM
+  if (measuredW < 80 || measuredH < 80) {
+    NET.needsRelayout = true;
+    return;
+  }
+  NET.needsRelayout = false;
+  const W = measuredW, H = measuredH;
+  const g=buildGraph();
   const cx=W/2, cy=H/2;
   const centerChanged = NET.center !== g.center;
-  if(relayout || centerChanged || !Number.isFinite(NET.k) || !Number.isFinite(NET.tx) || !Number.isFinite(NET.ty)){
+  const sizeShifted = !NET.W || !NET.H || Math.abs(W - NET.W) > 36 || Math.abs(H - NET.H) > 36;
+  if(relayout || centerChanged || sizeShifted || !Number.isFinite(NET.k) || !Number.isFinite(NET.tx) || !Number.isFinite(NET.ty)){
     NET.k = 1; NET.tx = 0; NET.ty = 0;
+    NET.userInteracted = false;
+    NET.autoFitPending = true;
   }
   const prev={}; (NET.nodes||[]).forEach(n=>{
     if(Number.isFinite(n.x) && Number.isFinite(n.y)) prev[n.key]={x:n.x,y:n.y};
@@ -811,27 +885,29 @@ function renderNetwork(relayout){
   // group nodes by depth for even angular seeding
   const byDepth={}; g.nodes.forEach(n=>{(byDepth[n.depth]||=[]).push(n);});
   const seedPos={};
-  let maxSeedR = 120;
+  let maxSeedR = 110;
+  const minDim = Math.min(W, H);
   Object.keys(byDepth).forEach(dp=>{
     const list=byDepth[dp]; const d=+dp;
-    const baseR=Math.min(W,H)*0.18*d+45;
-    const minCircR=(list.length*26)/(Math.PI*2);
-    const R=d===0?0:Math.max(baseR, Math.min(minCircR, 480*d));
+    const baseR=minDim*0.20*d+42;
+    const minCircR=(list.length*24)/(Math.PI*2);
+    const R=d===0?0:Math.max(baseR, Math.min(minCircR, 420*d));
     if(R>maxSeedR) maxSeedR=R;
     list.forEach((n,i)=>{
       const ang=(i/Math.max(1,list.length))*Math.PI*2 + d*0.6;
       seedPos[n.key]={x:cx+Math.cos(ang)*R, y:cy+Math.sin(ang)*R};
     });
   });
-  // Auto-scale initial zoom for dense graphs so outer rings stay visible
-  if((relayout || centerChanged) && maxSeedR*2.25 > Math.min(W,H)){
-    const fitK = Math.max(0.24, Math.min(1, Math.min(W,H)/(maxSeedR*2.35)));
+  // Auto-scale initial zoom so rings fit comfortably in the center of both mobile and desktop screens
+  if((relayout || centerChanged || sizeShifted) && maxSeedR*2.25 > minDim){
+    const fitK = Math.max(0.24, Math.min(1, minDim/(maxSeedR*2.35)));
     NET.k = fitK;
     NET.tx = cx*(1 - fitK);
     NET.ty = cy*(1 - fitK);
   }
+  const usePrev = !relayout && !centerChanged && !sizeShifted;
   const nodes=g.nodes.map(n=>{
-    const p=(!relayout && prev[n.key])?prev[n.key]:null;
+    const p=(usePrev && prev[n.key])?prev[n.key]:null;
     const s=seedPos[n.key]||{x:cx,y:cy};
     return {key:n.key,depth:n.depth,
       x:p?p.x:(n.key===g.center?cx:s.x),
@@ -853,9 +929,13 @@ function startSim(reheat){
   if(NET.raf) cancelAnimationFrame(NET.raf);
   NET.alpha = reheat ? 1 : Math.max(NET.alpha||0, 0.4);
   const nodes=NET.nodes, links=NET.links, idx=NET.idx, W=NET.W||820, H=NET.H||540, cx=W/2, cy=H/2;
-  const repStrength = nodes.length > 45 ? 4800 : (nodes.length > 20 ? 4000 : 3400);
-  const linkTarget = nodes.length > 45 ? 195 : (nodes.length > 20 ? 160 : 130);
+  const minDim = Math.min(W, H);
+  const compactScale = minDim < 440 ? 0.78 : 1;
+  const repStrength = (nodes.length > 45 ? 4800 : (nodes.length > 20 ? 4000 : 3400)) * compactScale;
+  const linkTarget = (nodes.length > 45 ? 195 : (nodes.length > 20 ? 160 : 130)) * compactScale;
+  let stepCount = 0;
   function tick(){
+    stepCount++;
     NET.alpha*=0.92;
     for(let i=0;i<nodes.length;i++){
       const a=nodes[i];
@@ -884,7 +964,7 @@ function startSim(reheat){
     }
     const maxV=32;
     for(const n of nodes){
-      n.vx+=(cx-n.x)*0.0025; n.vy+=(cy-n.y)*0.0025;
+      n.vx+=(cx-n.x)*0.003; n.vy+=(cy-n.y)*0.003;
       if(n.fx!=null){n.x=n.fx;n.y=n.fy;n.vx=0;n.vy=0;continue;}
       n.vx*=0.84; n.vy*=0.84;
       if(n.vx>maxV) n.vx=maxV; else if(n.vx<-maxV) n.vx=-maxV;
@@ -894,8 +974,12 @@ function startSim(reheat){
       if(!Number.isFinite(n.y)) n.y=cy;
     }
     positionNet();
+    if (NET.autoFitPending && !NET.userInteracted && !NET.dragNode && (stepCount === 18 || NET.alpha <= 0.018)) {
+      fitNetworkToView(document.getElementById('networkSvg'));
+      if (NET.alpha <= 0.018) NET.autoFitPending = false;
+    }
     if(NET.alpha>0.015 || NET.dragNode){ NET.raf=requestAnimationFrame(tick); }
-    else { NET.raf=null; }
+    else { NET.raf=null; NET.autoFitPending = false; }
   }
   NET.raf=requestAnimationFrame(tick);
 }
@@ -1118,6 +1202,8 @@ function wireNet(svg){
 
     wrap.addEventListener('wheel',ev=>{
       ev.preventDefault();
+      NET.userInteracted = true;
+      NET.autoFitPending = false;
       const curSvg=getLiveSvg();
       const rect=curSvg.getBoundingClientRect();
       const mx=ev.clientX-rect.left, my=ev.clientY-rect.top;
@@ -1126,7 +1212,7 @@ function wireNet(svg){
     },{passive:false});
 
     // pan when pressing on empty canvas (not on a node or control button)
-    const startPan=(cx,cy)=>{ panning=true; pinching=false; sx=cx; sy=cy; ox=NET.tx; oy=NET.ty; wrap.style.cursor='grabbing'; };
+    const startPan=(cx,cy)=>{ NET.userInteracted=true; NET.autoFitPending=false; panning=true; pinching=false; sx=cx; sy=cy; ox=NET.tx; oy=NET.ty; wrap.style.cursor='grabbing'; };
     wrap.addEventListener('mousedown',ev=>{
       if(ev.button!==0) return;
       if(ev.target.closest('.netnode, .netbtn, .netctrls')) return;
@@ -1224,27 +1310,40 @@ function zoomNetworkAt(mx, my, rawNextK, deferRaf){
 function fitNetworkToView(svg){
   const curSvg=svg||document.getElementById('networkSvg');
   if(!curSvg || !NET.nodes || !NET.nodes.length){ NET.k=1; NET.tx=0; NET.ty=0; applyZoom(); return; }
+  const wrap=curSvg.parentElement;
   const rect=curSvg.getBoundingClientRect();
-  const W=curSvg.clientWidth||rect.width||NET.W||820;
-  const H=curSvg.clientHeight||rect.height||NET.H||540;
+  const wrapRect=wrap ? wrap.getBoundingClientRect() : rect;
+  const isDefaultSvgBox=(curSvg.clientWidth===300 && curSvg.clientHeight===150);
+  const svgW=isDefaultSvgBox ? 0 : (curSvg.clientWidth||Math.round(rect.width)||0);
+  const svgH=isDefaultSvgBox ? 0 : (curSvg.clientHeight||Math.round(rect.height)||0);
+  const wrapW=wrap ? (wrap.clientWidth||Math.round(wrapRect.width)||0) : 0;
+  const wrapH=wrap ? (wrap.clientHeight||Math.round(wrapRect.height)||0) : 0;
+  const W=Math.max(wrapW, svgW)||NET.W||820;
+  const H=Math.max(wrapH, svgH)||NET.H||540;
   let minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity;
   for(const n of NET.nodes){
     if(!Number.isFinite(n.x)||!Number.isFinite(n.y)) continue;
-    const r=nodeRadius(n.key, NET.center)+24;
+    const r=nodeRadius(n.key, NET.center)+26;
     if(n.x-r<minX) minX=n.x-r;
     if(n.x+r>maxX) maxX=n.x+r;
     if(n.y-r<minY) minY=n.y-r;
-    if(n.y+r+16>maxY) maxY=n.y+r+16;
+    if(n.y+r+18>maxY) maxY=n.y+r+18;
   }
   if(!Number.isFinite(minX)||maxX<=minX||maxY<=minY){ NET.k=1; NET.tx=0; NET.ty=0; applyZoom(); return; }
-  const pad=48;
+  const padSide = W < 500 ? 24 : 44;
+  const padTop = 64;
+  const padBottom = 52;
+  const availW = Math.max(120, W - padSide * 2);
+  const availH = Math.max(120, H - padTop - padBottom);
   const bw=Math.max(120, maxX-minX);
   const bh=Math.max(120, maxY-minY);
-  const nk=Math.max(0.12, Math.min(1.25, Math.min((W-pad*2)/bw, (H-pad*2)/bh)));
+  const nk=Math.max(0.14, Math.min(1.0, Math.min(availW/bw, availH/bh)));
   const midX=(minX+maxX)/2, midY=(minY+maxY)/2;
+  const safeCenterX = W / 2;
+  const safeCenterY = padTop + availH / 2;
   NET.k=nk;
-  NET.tx=(W/2)-midX*nk;
-  NET.ty=(H/2)-midY*nk;
+  NET.tx=safeCenterX - midX*nk;
+  NET.ty=safeCenterY - midY*nk;
   applyZoom();
 }
 let _zoomRaf = null;
@@ -3883,7 +3982,6 @@ function admLoadExample(){
 window.admLoadExample=admLoadExample;
 
 function renderAll(){renderKpis(); renderNetwork(true); renderInsightCards(); renderTables(); renderChanges(); renderGroups(); renderGov(); renderInstitutions(); renderShadow(); renderInsider(); renderKomposisi(); renderKlasifikasi(); renderTipe(); renderAudit(); renderPaths(); renderAdmin();}
-  renderAll();
 window.setSelected=setSelected; window.switchTab=switchTab; window.switchMode=switchMode; window.focusGroup=focusGroup;
 
 
@@ -3910,11 +4008,18 @@ window.setSelected=setSelected; window.switchTab=switchTab; window.switchMode=sw
     window.initSearch = initSearch;
     window.initControls = initControls;
     window.closeLightbox = closeLightbox;
+    window.performOwnershipSearch = performOwnershipSearch;
+    window.exportOwnershipCsv = typeof exportChanges === "function" ? exportChanges : () => {};
+    window.rebindOwnershipDom = () => {
+      initControls();
+      initSearch();
+      renderAll();
+    };
     
-    // Call init
-    renderAll();
+    // Call init in clean order: wire controls & search first, then render
     initControls();
     initSearch();
+    renderAll();
 
     // Async History Injection Hook
     window.injectOwnershipHistory = function(histData) {

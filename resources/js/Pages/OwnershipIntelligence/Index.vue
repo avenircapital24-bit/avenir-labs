@@ -10,6 +10,8 @@ import {
   loadError,
   dataEmpty,
   rawOwnershipData,
+  entities,
+  masterStocks,
   selectedKey,
   setSelected,
 } from '@/Composables/useOwnershipLogic';
@@ -34,9 +36,209 @@ const props = defineProps({
 
 const currentTab = ref('shPane'); // 'shPane' | 'groupPane' | 'insPane' | 'ch1Pane' | 'ch5Pane'
 const shPaneRef = ref(null);
+const groupPaneRef = ref(null);
+const searchInputRef = ref(null);
+const searchQuery = ref('');
+const searchFocused = ref(false);
 const loadProgress = ref(15);
 const showSumberModal = ref(false);
 let progressInterval = null;
+let searchBlurTimer = null;
+
+function cleanSearchCorp(s) {
+  return String(s || '')
+    .toUpperCase()
+    .replace(/\((PERSERO|PERSEROAN TERBATAS|PERSEROAN)\)/gi, ' ')
+    .replace(/,?\s*\b(PT|TBK|PERSERO|LTD|PTE|INC|CORP|HOLDINGS|HOLDING)\b\.?/gi, ' ')
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const searchSuggestions = computed(() => {
+  const raw = String(searchQuery.value || '').trim();
+  if (!raw) return [];
+  const parts = raw.split(' - ');
+  const qTicker = (parts[0] || raw).trim().toUpperCase().replace(/\.JK$/i, '');
+  const qUpper = raw.toUpperCase();
+  const qClean = cleanSearchCorp(raw);
+
+  const entMap = entities.value || rawOwnershipData.value?.entities || {};
+  const msMap = masterStocks.value || (typeof window !== 'undefined' ? window.MASTER_STOCKS : null) || {};
+  const groupsMap = rawOwnershipData.value?.groups || {};
+
+  const exactIssuers = [];
+  const prefixIssuers = [];
+  const subIssuers = [];
+  const groupHits = [];
+  const investorHits = [];
+  const seenKeys = new Set();
+
+  // 1. Scan all known tickers from entities + masterStocks
+  const allTickers = new Set([
+    ...Object.keys(msMap).map((c) => c.toUpperCase()),
+    ...Object.keys(entMap)
+      .filter((k) => k.startsWith('E:'))
+      .map((k) => k.slice(2).toUpperCase()),
+  ]);
+
+  for (const tkr of allTickers) {
+    if (!tkr) continue;
+    const key = `E:${tkr}`;
+    const entObj = entMap[key] || {};
+    const ms = msMap[tkr] || {};
+    const compName = ms.name || entObj.companyName || (entObj.label && entObj.label.toUpperCase() !== tkr ? entObj.label : '');
+    const compUpper = compName.toUpperCase();
+    const compClean = cleanSearchCorp(compName);
+    const logo = ms.logo_url || entObj.logo_url || '';
+
+    const item = {
+      kind: 'issuer',
+      key,
+      ticker: tkr,
+      title: tkr,
+      subtitle: compName || 'Emiten BEI',
+      displayLabel: compName ? `${tkr} - ${compName}` : tkr,
+      badge: 'Emiten',
+      logo,
+    };
+
+    if (tkr === qTicker || tkr === qUpper || (compClean && compClean === qClean)) {
+      exactIssuers.push(item);
+      seenKeys.add(key);
+    } else if (tkr.startsWith(qTicker) || (qClean.length >= 2 && compClean.startsWith(qClean))) {
+      prefixIssuers.push(item);
+      seenKeys.add(key);
+    } else if (compUpper.includes(qUpper) || (qClean.length >= 2 && compClean.includes(qClean))) {
+      subIssuers.push(item);
+      seenKeys.add(key);
+    }
+  }
+
+  // 2. Scan Conglomerate Groups
+  for (const [gName, gObj] of Object.entries(groupsMap)) {
+    const label = gObj?.label || gName;
+    if (label.toUpperCase().includes(qUpper) || (qClean.length >= 2 && cleanSearchCorp(label).includes(qClean))) {
+      const count = Array.isArray(gObj?.issuers) ? gObj.issuers.length : (gObj?.tickers?.length || 0);
+      groupHits.push({
+        kind: 'group',
+        key: `G:${gName}`,
+        groupName: gName,
+        title: label,
+        subtitle: `${count} emiten terafiliasi`,
+        displayLabel: label,
+        badge: 'Grup',
+        logo: '',
+      });
+    }
+  }
+
+  // 3. Scan Investors (I: / UBO:)
+  if (raw.length >= 2) {
+    for (const [k, e] of Object.entries(entMap)) {
+      if (k.startsWith('E:') || seenKeys.has(k)) continue;
+      const lbl = e?.label || k.replace(/^[EIUBO]+:/, '');
+      const lblUp = lbl.toUpperCase();
+      if (lblUp === qUpper || lblUp.startsWith(qUpper) || lblUp.includes(qUpper)) {
+        investorHits.push({
+          kind: 'investor',
+          key: k,
+          title: lbl,
+          subtitle: k.startsWith('UBO:') ? 'Pemilik Manfaat / Pengendali' : 'Investor',
+          displayLabel: lbl,
+          badge: 'Investor',
+          logo: '',
+          exact: lblUp === qUpper ? 0 : (lblUp.startsWith(qUpper) ? 1 : 2),
+        });
+        if (investorHits.length >= 12) break;
+      }
+    }
+    investorHits.sort((a, b) => a.exact - b.exact);
+  }
+
+  prefixIssuers.sort((a, b) => a.ticker.localeCompare(b.ticker));
+  subIssuers.sort((a, b) => a.ticker.localeCompare(b.ticker));
+
+  return [
+    ...exactIssuers,
+    ...prefixIssuers.slice(0, 6),
+    ...subIssuers.slice(0, 5),
+    ...groupHits.slice(0, 3),
+    ...investorHits.slice(0, 5),
+  ].slice(0, 10);
+});
+
+function handleSearchFocus() {
+  if (searchBlurTimer) clearTimeout(searchBlurTimer);
+  searchFocused.value = true;
+}
+
+function handleSearchBlur() {
+  searchBlurTimer = setTimeout(() => {
+    searchFocused.value = false;
+  }, 180);
+}
+
+function selectSearchSuggestion(item) {
+  if (!item) return;
+  if (searchBlurTimer) clearTimeout(searchBlurTimer);
+  searchFocused.value = false;
+  if (searchInputRef.value) searchInputRef.value.blur();
+
+  if (item.kind === 'group') {
+    searchQuery.value = item.title;
+    switchNavTab('groupPane');
+    nextTick(() => {
+      if (groupPaneRef.value && typeof groupPaneRef.value.focusByGroupName === 'function') {
+        groupPaneRef.value.focusByGroupName(item.groupName);
+      }
+    });
+    return;
+  }
+
+  searchQuery.value = item.ticker || item.title;
+  currentTab.value = 'shPane';
+  setSelected(item.key);
+  nextTick(() => {
+    if (item.kind === 'issuer' && shPaneRef.value && typeof shPaneRef.value.switchSubTab === 'function') {
+      // Pertahankan sub-tab aktif (mis. net, sh, lbre), pastikan network di-relayout bila di tab net
+      if (typeof window !== 'undefined' && typeof window.renderNetwork === 'function') {
+        window.renderNetwork(true);
+      }
+    }
+  });
+}
+
+function executeSearch() {
+  const raw = String(searchQuery.value || '').trim();
+  if (!raw) {
+    switchNavTab('shPane');
+    return;
+  }
+  const suggestions = searchSuggestions.value;
+  if (suggestions.length > 0) {
+    selectSearchSuggestion(suggestions[0]);
+    return;
+  }
+  if (typeof window !== 'undefined' && typeof window.performOwnershipSearch === 'function') {
+    const hit = window.performOwnershipSearch(raw);
+    if (hit && hit.key) {
+      if (searchBlurTimer) clearTimeout(searchBlurTimer);
+      searchFocused.value = false;
+      if (searchInputRef.value) searchInputRef.value.blur();
+      currentTab.value = 'shPane';
+      setSelected(hit.key);
+      return;
+    }
+  }
+  switchNavTab('shPane');
+}
+
+function handleExportCsv() {
+  if (typeof window !== 'undefined' && typeof window.exportOwnershipCsv === 'function') {
+    window.exportOwnershipCsv();
+  }
+}
 
 const sumberSummary = computed(() => {
   const data = rawOwnershipData.value || {};
@@ -132,8 +334,10 @@ function handleNavigateIssuer(payload) {
 }
 
 function handleReset() {
-  const entities = rawOwnershipData.value?.entities || {};
-  const defKey = entities['E:BREN'] ? 'E:BREN' : (rawOwnershipData.value?.stats?.defaultKey || 'E:BRPT');
+  searchQuery.value = '';
+  searchFocused.value = false;
+  const ents = rawOwnershipData.value?.entities || {};
+  const defKey = ents['E:BREN'] ? 'E:BREN' : (rawOwnershipData.value?.stats?.defaultKey || 'E:BRPT');
   setSelected(defKey);
   switchNavTab('shPane');
 }
@@ -283,19 +487,53 @@ onUnmounted(() => {
             <div class="right">
               <div class="lastupd">Latest source: <b id="sideDate">{{ sumberSummary.latestDate }}</b></div>
               <div class="pbtns">
-                <div class="oi-search-inline">
+                <div class="oi-search-inline" style="position: relative;">
                   <span style="color: var(--muted); font-size: 12px;">⌕</span>
                   <input
                     id="globalSearch"
-                    type="text"
+                    ref="searchInputRef"
+                    v-model="searchQuery"
+                    data-vue-managed="1"
+                    type="search"
+                    enterkeyhint="search"
                     placeholder="Cari emiten, investor, grup…"
-                    list="entityList"
                     autocomplete="off"
+                    @focus="handleSearchFocus"
+                    @blur="handleSearchBlur"
+                    @keydown.enter.prevent="executeSearch"
                   />
-                  <datalist id="entityList"></datalist>
+                  <div
+                    v-if="searchFocused && searchSuggestions.length > 0"
+                    class="oi-search-dropdown"
+                    style="position: absolute; top: calc(100% + 4px); left: 0; right: 0; min-width: min(320px, 90vw); max-height: 310px; overflow-y: auto; background: #0B1511; border: 1px solid #243830; box-shadow: 0 10px 28px rgba(0,0,0,0.65); z-index: 80;"
+                  >
+                    <button
+                      v-for="item in searchSuggestions"
+                      :key="item.key"
+                      type="button"
+                      style="display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 11px; background: transparent; border: 0; border-bottom: 1px solid rgba(255,255,255,0.05); color: #E6EFE9; text-align: left; cursor: pointer;"
+                      @mousedown.prevent="selectSearchSuggestion(item)"
+                    >
+                      <span style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+                        <img
+                          v-if="item.logo"
+                          :src="item.logo"
+                          alt=""
+                          style="width: 18px; height: 18px; border-radius: 50%; object-fit: contain; flex-shrink: 0; background: #12201A;"
+                        />
+                        <span style="min-width: 0; display: flex; flex-direction: column;">
+                          <b style="font-size: 12px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.title }}</b>
+                          <span style="font-size: 10.5px; color: #8DA79A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.subtitle }}</span>
+                        </span>
+                      </span>
+                      <span
+                        style="font-size: 9.5px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border: 1px solid rgba(70, 196, 110, 0.35); color: #46C46E; background: rgba(70, 196, 110, 0.1); flex-shrink: 0;"
+                      >{{ item.badge }}</span>
+                    </button>
+                  </div>
                 </div>
-                <button type="button" class="btn" id="goSearch" @click="switchNavTab('shPane')">Cari</button>
-                <button type="button" class="btn" id="exportCsv">Export Changes</button>
+                <button type="button" class="btn" id="goSearch" data-vue-managed="1" @click="executeSearch">Cari</button>
+                <button type="button" class="btn" id="exportCsv" @click="handleExportCsv">Export Changes</button>
                 <button type="button" class="btn" id="btnSumber" @click="showSumberModal = true">Sumber IDX</button>
                 <button type="button" class="btn green" id="resetBtn" @click="handleReset">Reset</button>
               </div>
@@ -312,7 +550,7 @@ onUnmounted(() => {
                 <PemegangSahamPane ref="shPaneRef" />
               </div>
               <div v-if="currentTab === 'groupPane'">
-                <GroupPaneV2 @navigate-issuer="handleNavigateIssuer" />
+                <GroupPaneV2 ref="groupPaneRef" @navigate-issuer="handleNavigateIssuer" />
               </div>
               <div v-if="currentTab === 'insPane'">
                 <InsiderPaneV2 @navigate-issuer="handleNavigateIssuer" />

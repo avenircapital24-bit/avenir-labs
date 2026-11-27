@@ -28,6 +28,14 @@ const openGroups = ref({});
 const showAll = ref(false);
 const activeModalGroup = ref(null);
 
+function focusByGroupName(name) {
+  if (!name) return;
+  searchQuery.value = name;
+  openGroups.value = { ...openGroups.value, [name]: true };
+}
+
+defineExpose({ focusByGroupName });
+
 const totalSharesMap = computed(() => {
   return buildGroupTotalSharesMap(rawOwnershipData.value);
 });

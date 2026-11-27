@@ -18,6 +18,7 @@ export const lbreData = shallowRef(null);
 export const lbreLoaded = ref(false);
 export const eodData = shallowRef(null);
 export const viaData = shallowRef(null);
+export const masterStocks = shallowRef({});
 
 const entityArr = shallowRef([]);
 const outEdges = shallowRef({});
@@ -58,10 +59,58 @@ export const shortLabel = (s, n = 24) => { s = s || ''; return s.length > n ? s.
 export const edgeClass = (e) => e.direction === 'BUY' ? 'buy' : e.direction === 'SELL' ? 'sell' : e.direction === 'NEW' ? 'new' : e.direction === 'EXIT' ? 'exit' : 'unchanged';
 
 export function setSelected(k) {
-    if (!entities.value[k]) return;
-    selectedKey.value = k;
-    if (typeof window !== 'undefined' && typeof window.setSelected === 'function' && window._vanillaSelectedKey !== k) {
-        window.setSelected(k);
+    if (!k) return;
+    let targetKey = String(k).trim();
+    const msMap = masterStocks.value || (typeof window !== 'undefined' ? window.MASTER_STOCKS : null) || {};
+    if (!/^(E|I|UBO):/.test(targetKey)) {
+        const up = targetKey.toUpperCase();
+        targetKey = (entities.value[`E:${up}`] || msMap[up]) ? `E:${up}` : `I:${up}`;
+    } else if (targetKey.startsWith('E:')) {
+        targetKey = `E:${targetKey.slice(2).trim().toUpperCase()}`;
+    }
+
+    if (!entities.value[targetKey]) {
+        if (targetKey.startsWith('E:')) {
+            const tkr = targetKey.slice(2);
+            const ms = msMap[tkr] || {};
+            entities.value = {
+                ...entities.value,
+                [targetKey]: {
+                    key: targetKey,
+                    ticker: tkr,
+                    label: ms.name || tkr,
+                    companyName: ms.name || tkr,
+                    kind: 'issuer',
+                    listed: true,
+                    logo_url: ms.logo_url || '',
+                },
+            };
+        } else {
+            const lbl = targetKey.replace(/^[EIUBO]+:/, '');
+            entities.value = {
+                ...entities.value,
+                [targetKey]: {
+                    key: targetKey,
+                    label: lbl,
+                    kind: 'investor',
+                    listed: false,
+                },
+            };
+        }
+    }
+
+    selectedKey.value = targetKey;
+    if (typeof window !== 'undefined') {
+        if (typeof window.setSelected === 'function' && window._vanillaSelectedKey !== targetKey) {
+            window.setSelected(targetKey);
+        }
+        nextTick(() => {
+            requestAnimationFrame(() => {
+                if (typeof window.renderNetwork === 'function') {
+                    window.renderNetwork(true);
+                }
+            });
+        });
     }
 }
 
@@ -225,6 +274,15 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
             if (typeof window.setLbreData === 'function') window.setLbreData(lbreData.value);
             window.AVENIR_EOD = eodData.value;
         }
+        if (typeof window !== 'undefined') {
+            nextTick(() => {
+                if (typeof window.rebindOwnershipDom === 'function') {
+                    window.rebindOwnershipDom();
+                } else if (typeof window.renderAll === 'function') {
+                    window.renderAll();
+                }
+            });
+        }
         return;
     }
     loadError.value = null;
@@ -264,6 +322,7 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
             const masterRes = await fetch('/api/master-stocks');
             if (masterRes.ok) {
                 const masterData = await masterRes.json();
+                masterStocks.value = masterData || {};
                 window.MASTER_STOCKS = masterData || {};
                 window.LOGOS = window.LOGOS || {};
                 for (const code in masterData) {
