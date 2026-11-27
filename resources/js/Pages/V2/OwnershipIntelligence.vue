@@ -7,6 +7,7 @@ const props = defineProps({
   historyUrl: { type: String, default: null },
   lbreUrl: { type: String, default: null },
   eodUrl: { type: String, default: null },
+  kongloUrl: { type: String, default: null },
   manualInputs: { type: Object, default: () => ({}) },
 });
 </script>

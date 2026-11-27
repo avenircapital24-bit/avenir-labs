@@ -640,6 +640,11 @@ class WatchlistController extends Controller
      */
     private function ensureConsensusData(array &$data): void
     {
+        // Pertahankan struktur konsensus presisi jika sudah dibangun oleh build_watchlist_trading.mjs
+        if (!empty($data['consensus']['active4']) || !empty($data['consensus']['active3'])) {
+            return;
+        }
+
         // 1. Calculate net_score for trading sections
         $tradingHits = [];
         $tradingDetails = [];

@@ -14,7 +14,9 @@ import {
   truncateText,
   getEodClose,
   pfKumpul,
+  pfLangkahForEntity,
 } from '@/Composables/useOwnershipV2Helpers';
+import PortfolioValueChart from './PortfolioValueChart.vue';
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -66,6 +68,17 @@ const result = computed(() => {
   };
 });
 
+const modalSteps = computed(() => {
+  if (!props.open || !rawOwnershipData.value || !result.value.rows.length) return [];
+  return pfLangkahForEntity(
+    rawOwnershipData.value,
+    result.value.rows,
+    [],
+    props.entityKey,
+    props.investorName
+  );
+});
+
 function onKeyDown(ev) {
   if (ev.key === 'Escape' && props.open) {
     emit('close');
@@ -112,6 +125,13 @@ function goToTicker(ticker) {
           </div>
         </div>
       </div>
+
+      <PortfolioValueChart
+        v-if="result.rows.length"
+        :active-rows="result.rows"
+        :steps="modalSteps"
+        :eod-data="eodData"
+      />
 
       <div v-if="result.rows.length" class="tableWrap">
         <table class="tbl">

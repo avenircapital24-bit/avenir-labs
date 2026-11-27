@@ -263,6 +263,15 @@ class ProcessOwnershipCsvJob implements ShouldQueue
                 'updated_at' => now(),
             ]);
 
+        // Re-apply Master Konglomerasi if present so new KSEI snapshots preserve conglomerate chains
+        $kongloExcelPath = storage_path('app/private/ownership_excel/Master_Konglomerasi.xlsx');
+        if (is_file($kongloExcelPath)) {
+            $kongloScript = base_path('scripts/build_konglo_data.py');
+            $dataDir = storage_path('app/public/ownership_data');
+            $kCmd = 'python3 ' . escapeshellarg($kongloScript) . ' ' . escapeshellarg($kongloExcelPath) . ' --data-dir=' . escapeshellarg($dataDir);
+            @shell_exec($kCmd);
+        }
+
         Log::info("Successfully built JSON for snapshot {$this->snapshotId}");
         try {
             \Artisan::call('ownership:enrich-values');

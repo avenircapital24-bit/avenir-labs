@@ -18,6 +18,7 @@ export const lbreData = shallowRef(null);
 export const lbreLoaded = ref(false);
 export const eodData = shallowRef(null);
 export const viaData = shallowRef(null);
+export const kongloData = shallowRef(null);
 export const masterStocks = shallowRef({});
 
 const entityArr = shallowRef([]);
@@ -216,7 +217,25 @@ export function setOwnershipData(DATA) {
     });
 }
 
-function fetchLbreAndEod(lbreUrl = null, eodUrl = null) {
+function fetchLbreAndEod(lbreUrl = null, eodUrl = null, kongloUrl = null) {
+    // Fetch Master Konglomerasi JSON asynchronously
+    const targetKongloUrl = kongloUrl || '/storage/ownership_data/avenir_konglo.json';
+    _lastFetchedKongloUrl = targetKongloUrl;
+    fetch(targetKongloUrl)
+        .then(res => {
+            if (res.ok) return res.json();
+            return fetch('/desk-brief/ownership-intelligence/konglo-data').then(r => r.ok ? r.json() : null);
+        })
+        .then(kg => {
+            if (kg && Array.isArray(kg.groups)) {
+                kongloData.value = kg;
+                if (typeof window !== 'undefined') {
+                    window.AVENIR_KONGLO = kg.groups;
+                    window.AVENIR_ANAK = kg.anak || {};
+                }
+            }
+        })
+        .catch(err => console.warn('Failed to load Konglo data:', err));
     // Fetch LBRE data asynchronously (prefer direct static storage url with versioning, fallback to route)
     const targetLbreUrl = lbreUrl || '/storage/ownership_data/lbre_data.json';
     fetch(targetLbreUrl)
@@ -262,17 +281,23 @@ function fetchLbreAndEod(lbreUrl = null, eodUrl = null) {
 }
 
 let _lastFetchedEodUrl = null;
+let _lastFetchedKongloUrl = null;
 
 // Async Load Data
-export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', historyUrl = null, force = false, lbreUrl = null, eodUrl = null) {
+export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', historyUrl = null, force = false, lbreUrl = null, eodUrl = null, kongloUrl = null) {
     if (dataLoaded.value && !force) {
         const targetEodUrl = eodUrl || '/storage/ownership_data/avenir_eod.json';
-        if (!lbreData.value || !eodData.value || targetEodUrl !== _lastFetchedEodUrl) {
-            fetchLbreAndEod(lbreUrl, eodUrl);
+        const targetKongloUrl = kongloUrl || '/storage/ownership_data/avenir_konglo.json';
+        if (!lbreData.value || !eodData.value || !kongloData.value || targetEodUrl !== _lastFetchedEodUrl || targetKongloUrl !== _lastFetchedKongloUrl) {
+            fetchLbreAndEod(lbreUrl, eodUrl, kongloUrl);
         } else if (typeof window !== 'undefined') {
             window.LBRE = lbreData.value;
             if (typeof window.setLbreData === 'function') window.setLbreData(lbreData.value);
             window.AVENIR_EOD = eodData.value;
+            if (kongloData.value) {
+                window.AVENIR_KONGLO = kongloData.value.groups || [];
+                window.AVENIR_ANAK = kongloData.value.anak || {};
+            }
         }
         if (typeof window !== 'undefined') {
             nextTick(() => {
@@ -292,8 +317,8 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
         lbreLoaded.value = false;
     }
 
-    // Start LBRE & EOD fetch immediately in parallel (do not wait behind main ownership JSON)
-    fetchLbreAndEod(lbreUrl, eodUrl);
+    // Start LBRE, EOD & Konglo fetch immediately in parallel (do not wait behind main ownership JSON)
+    fetchLbreAndEod(lbreUrl, eodUrl, kongloUrl);
 
     try {
         const res = await fetch(url);

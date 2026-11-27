@@ -921,6 +921,7 @@ function renderNetwork(relayout){
   const metaEl=document.getElementById('netMeta');
   if(metaEl) metaEl.textContent=`${nodes.length} nodes · ${links.length} links`;
   drawNet(svg);
+  fitNetworkToView(svg);
   startSim(true);
   wireNet(svg);
 }
@@ -1318,8 +1319,9 @@ function fitNetworkToView(svg){
   const svgH=isDefaultSvgBox ? 0 : (curSvg.clientHeight||Math.round(rect.height)||0);
   const wrapW=wrap ? (wrap.clientWidth||Math.round(wrapRect.width)||0) : 0;
   const wrapH=wrap ? (wrap.clientHeight||Math.round(wrapRect.height)||0) : 0;
-  const W=Math.max(wrapW, svgW)||NET.W||820;
-  const H=Math.max(wrapH, svgH)||NET.H||540;
+  const viewW = typeof window !== 'undefined' ? (window.innerWidth - 32) : 820;
+  const W=Math.max(wrapW, svgW) || Math.min(viewW, NET.W||820);
+  const H=Math.max(wrapH, svgH) || NET.H || 540;
   let minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity;
   for(const n of NET.nodes){
     if(!Number.isFinite(n.x)||!Number.isFinite(n.y)) continue;

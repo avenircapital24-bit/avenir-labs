@@ -85,12 +85,12 @@
                     <div class="lvrow" v-if="st.levels.tp1">
                         <span class="lk">Target 1</span>
                         <span class="lv up">{{ formatNum(st.levels.tp1) }}</span>
-                        <span class="lvpc up">+{{ calcPct(st.levels.tp1, st.close) }}%</span>
+                        <span class="lvpc up">{{ calcPct(st.levels.tp1, st.close) }}%</span>
                     </div>
                     <div class="lvrow" v-if="st.levels.tp2">
                         <span class="lk">Target 2</span>
                         <span class="lv up">{{ formatNum(st.levels.tp2) }}</span>
-                        <span class="lvpc up">+{{ calcPct(st.levels.tp2, st.close) }}%</span>
+                        <span class="lvpc up">{{ calcPct(st.levels.tp2, st.close) }}%</span>
                     </div>
                     <div class="lvrow" v-if="st.levels.batas">
                         <span class="lk">Batas risiko</span>

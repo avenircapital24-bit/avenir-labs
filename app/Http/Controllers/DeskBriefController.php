@@ -61,11 +61,16 @@ class DeskBriefController extends Controller
         $eodVer = @filemtime($eodPath) ?: time();
         $eodUrl = '/storage/ownership_data/avenir_eod.json?v=' . $eodVer;
 
+        $kongloPath = \Illuminate\Support\Facades\Storage::disk('public')->path('ownership_data/avenir_konglo.json');
+        $kongloVer = @filemtime($kongloPath) ?: time();
+        $kongloUrl = '/storage/ownership_data/avenir_konglo.json?v=' . $kongloVer;
+
         return Inertia::render('V2/OwnershipIntelligence', [
             'dataUrl' => $dataUrl,
             'historyUrl' => $historyUrl,
             'lbreUrl' => $lbreUrl,
             'eodUrl' => $eodUrl,
+            'kongloUrl' => $kongloUrl,
             'manualInputs' => $manualInputs
         ]);
     }

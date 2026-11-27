@@ -48,13 +48,18 @@ function handleRecenter() {
 }
 
 onMounted(() => {
-  requestAnimationFrame(() => {
+  const triggerLayout = () => {
     if (typeof window !== 'undefined' && typeof window.renderAll === 'function') {
       window.renderAll();
     } else if (typeof window !== 'undefined' && typeof window.renderNetwork === 'function') {
       window.renderNetwork(true);
     }
-  });
+  };
+
+  requestAnimationFrame(triggerLayout);
+  setTimeout(triggerLayout, 80);
+  setTimeout(triggerLayout, 250);
+  setTimeout(triggerLayout, 600);
 
   if (typeof ResizeObserver !== 'undefined' && wrapRef.value) {
     ro = new ResizeObserver((entries) => {

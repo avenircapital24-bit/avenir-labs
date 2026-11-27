@@ -6,6 +6,7 @@ import {
   lbreData,
   eodData,
   viaData,
+  kongloData,
   outEdges as outEdgesRef,
   setSelected,
 } from '@/Composables/useOwnershipLogic';
@@ -22,7 +23,11 @@ import {
   pfKumpul,
   findGroupForEntity,
   buildGroupPortfolio,
+  buildKongloGroupPortfolio,
+  pfLangkahForGroup,
+  pfLangkahForEntity,
 } from '@/Composables/useOwnershipV2Helpers';
+import PortfolioValueChart from './PortfolioValueChart.vue';
 
 const props = defineProps({
   entityKey: { type: String, required: true },
@@ -33,6 +38,7 @@ const emit = defineEmits(['navigate-issuer', 'open-network', 'open-group-detail'
 
 // Toggle antara 'e' (Emiten/Pemegang ini) dan 'g' (Grup konglomerasi)
 const switchMode = ref('e');
+const calcMode = ref('L'); // 'L' = Nilai Langsung | 'T' = Look-Through
 
 watch(() => props.entityKey, () => {
   switchMode.value = 'e';
@@ -159,18 +165,61 @@ const compositionSegments = computed(() => {
 const matchedGroup = computed(() => {
   const data = rawOwnershipData.value;
   if (!data) return null;
-  return findGroupForEntity(data, viaData.value, props.entityKey, portfolioData.value.rows, entityInfo.value.nama);
+  const kgList = kongloData.value?.groups || [];
+  if (kgList.length) {
+    if (props.entityKey.startsWith('E:')) {
+      const t = props.entityKey.slice(2).toUpperCase();
+      let bestKg = null;
+      kgList.forEach((kg) => {
+        const iss = (kg.issuers || []).find((x) => x.t === t);
+        if (iss && iss.p > 0 && (!bestKg || iss.p > bestKg.p)) {
+          bestKg = { kg, p: iss.p };
+        }
+      });
+      if (bestKg) {
+        const meta = (data.groups || {})[bestKg.kg.label] || {};
+        return { ...meta, label: bestKg.kg.label, nama: bestKg.kg.label, _kg: bestKg.kg };
+      }
+    }
+  }
+  const found = findGroupForEntity(data, viaData.value, props.entityKey, portfolioData.value.rows, entityInfo.value.nama);
+  if (found && kgList.length) {
+    const kg = kgList.find((x) => x.label === found.label);
+    if (kg) return { ...found, _kg: kg };
+  }
+  return found;
 });
 
 const groupPortfolio = computed(() => {
   if (switchMode.value !== 'g' || !matchedGroup.value || !rawOwnershipData.value) return null;
-  return buildGroupPortfolio(rawOwnershipData.value, eodData.value, viaData.value, matchedGroup.value);
+  if (matchedGroup.value._kg) {
+    return buildKongloGroupPortfolio(rawOwnershipData.value, eodData.value, matchedGroup.value._kg, calcMode.value);
+  }
+  const base = buildGroupPortfolio(rawOwnershipData.value, eodData.value, viaData.value, matchedGroup.value);
+  return { ...base, activeRows: base.rows.filter((r) => r.pct != null && r.pct > 0) };
+});
+
+const groupSteps = computed(() => {
+  if (!groupPortfolio.value || !rawOwnershipData.value) return [];
+  return pfLangkahForGroup(rawOwnershipData.value, groupPortfolio.value);
+});
+
+const entitySteps = computed(() => {
+  if (!rawOwnershipData.value || !portfolioData.value.rows.length) return [];
+  return pfLangkahForEntity(
+    rawOwnershipData.value,
+    portfolioData.value.rows,
+    portfolioData.value.keluar,
+    props.entityKey,
+    entityInfo.value.nama
+  );
 });
 
 const groupSegments = computed(() => {
   const gp = groupPortfolio.value;
   if (!gp || !gp.total) return [];
-  const top = gp.rows.slice(0, 7);
+  const srcRows = gp.activeRows || gp.rows.filter((r) => (r.nilai || 0) > 0);
+  const top = srcRows.slice(0, 7);
   const topSum = top.reduce((a, r) => a + (r.nilai || 0), 0);
   const lain = gp.total - topSum;
   const bag = top.map((r, i) => ({
@@ -226,8 +275,16 @@ function goToTicker(ticker) {
         </button>
       </div>
 
+      <div v-if="switchMode === 'g'" class="shFilter" style="margin: 0; display: flex; gap: 6px;">
+        <button type="button" class="ovPil" :class="{ on: calcMode === 'L' }" @click="calcMode = 'L'">
+          Nilai Langsung
+        </button>
+        <button type="button" class="ovPil" :class="{ on: calcMode === 'T' }" @click="calcMode = 'T'">
+          Look-Through
+        </button>
+      </div>
       <button
-        v-if="!subTab && switchMode !== 'g'"
+        v-else-if="!subTab"
         type="button"
         class="ovPil"
         @click="emit('open-network')"
@@ -248,40 +305,54 @@ function goToTicker(ticker) {
         <div class="ovKotak">
           <div class="k">Total nilai kepemilikan (est.)</div>
           <div class="v">{{ fmtRupiahShort(groupPortfolio.total) }}</div>
-          <div class="n">stake grup × harga EOD</div>
+          <div class="n">
+            <template v-if="calcMode === 'L' && groupPortfolio.totalLookThrough && Math.abs(groupPortfolio.totalLookThrough - groupPortfolio.total) > 1e8">
+              langsung · look-through {{ fmtRupiahShort(groupPortfolio.totalLookThrough) }}
+            </template>
+            <template v-else>
+              stake grup × harga EOD
+            </template>
+          </div>
         </div>
         <div class="ovKotak">
           <div class="k">Emiten</div>
           <div class="v">{{ groupPortfolio.n }}</div>
           <div class="n">
-            {{ groupPortfolio.rows.filter((r) => r.jenis === 'Terkendali').length }} terkendali ·
-            {{ groupPortfolio.rows.filter((r) => r.jenis === 'Signifikan').length }} signifikan
-            <template v-if="groupPortfolio.relasi"> · +{{ groupPortfolio.relasi }} relasi tanpa stake</template>
+            {{ groupPortfolio.terkendaliCount ?? groupPortfolio.rows.filter((r) => r.jenis === 'Terkendali').length }} terkendali ·
+            {{ (groupPortfolio.activeRows || groupPortfolio.rows).filter((r) => r.jenis === 'Signifikan').length }} signifikan
+            <template v-if="groupPortfolio.relasi"> · +{{ groupPortfolio.relasi }} tercermin di induk</template>
           </div>
         </div>
         <div class="ovKotak">
           <div class="k">Nilai emiten terkendali</div>
           <div class="v">
-            {{ fmtRupiahShort(groupPortfolio.rows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0)) }}
+            {{ fmtRupiahShort(groupPortfolio.terkendaliTotal ?? groupPortfolio.rows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0)) }}
           </div>
           <div class="n">
             {{
               groupPortfolio.total
-                ? `${Math.round((100 * groupPortfolio.rows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0)) / groupPortfolio.total)}%`
+                ? `${Math.round((100 * (groupPortfolio.terkendaliTotal ?? groupPortfolio.rows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0))) / groupPortfolio.total)}%`
                 : '0%'
             }} dari total
           </div>
         </div>
         <div class="ovKotak">
           <div class="k">Posisi terbesar</div>
-          <div class="v">{{ groupPortfolio.rows[0]?.t || '—' }}</div>
+          <div class="v">{{ (groupPortfolio.activeRows || groupPortfolio.rows)[0]?.t || '—' }}</div>
           <div class="n">
-            <template v-if="groupPortfolio.rows[0] && groupPortfolio.total">
-              {{ Math.round((100 * (groupPortfolio.rows[0].nilai || 0)) / groupPortfolio.total) }}% dari total
+            <template v-if="(groupPortfolio.activeRows || groupPortfolio.rows)[0] && groupPortfolio.total">
+              {{ Math.round((100 * ((groupPortfolio.activeRows || groupPortfolio.rows)[0].nilai || 0)) / groupPortfolio.total) }}% dari total
             </template>
           </div>
         </div>
       </div>
+
+      <PortfolioValueChart
+        v-if="(groupPortfolio.activeRows || groupPortfolio.rows).length"
+        :active-rows="groupPortfolio.activeRows || groupPortfolio.rows"
+        :steps="groupSteps"
+        :eod-data="eodData"
+      />
 
       <div v-if="groupSegments.length" class="lbBox" style="margin-top: 10px;">
         <div class="lbBT">Komposisi menurut nilai</div>
@@ -305,7 +376,7 @@ function goToTicker(ticker) {
           <thead>
             <tr>
               <th>Emiten</th>
-              <th style="text-align: right;">Porsi grup</th>
+              <th style="text-align: right;">Porsi efektif</th>
               <th style="text-align: right;">Saham (est.)</th>
               <th style="text-align: right;">Harga EOD</th>
               <th style="text-align: right;">Nilai (est.)</th>
@@ -318,6 +389,7 @@ function goToTicker(ticker) {
               :key="idx"
               class="pfGo2"
               style="cursor: pointer;"
+              :style="{ opacity: r.pct <= 0 && r.pctEffective > 0 ? 0.65 : 1 }"
               @click="goToTicker(r.t)"
             >
               <td>
@@ -331,18 +403,23 @@ function goToTicker(ticker) {
                 </span>
                 <div class="shSub">{{ truncateText(r.nama, 34) }}</div>
                 <div v-if="r.via" class="shSub gpVia">
-                  via <b>{{ truncateText(r.via, 70) }}</b>
-                  <template v-if="r.jenis !== 'Terkendali' && r.top && !String(r.via).split(' + ').some((x) => r.top.startsWith(x))">
-                    · pengendali emiten: {{ truncateText(r.top, 40) }}
-                  </template>
+                  via <b style="color: #35D68F;">{{ truncateText(r.via, 78) }}</b>
                   <template v-if="/^Indikatif/.test(r.st)"> · indikatif</template>
                 </div>
-                <div v-else-if="r.jenis === 'Relasi'" class="shSub gpVia">
-                  belum ada pemegang ≥1% yang terhubung ke grup
-                  <template v-if="r.top"> · pengendali emiten: {{ truncateText(r.top, 40) }}</template>
+                <div v-if="r.viaTag" class="shSub" style="color: #E9B44C; margin-top: 2px;">
+                  {{ r.viaTag }}
                 </div>
               </td>
-              <td class="num" style="text-align: right;">{{ r.pct != null ? fmtPct(r.pct, 2) : '—' }}</td>
+              <td class="num" style="text-align: right;">
+                <div>{{ r.pct != null && r.pct > 0 ? fmtPct(r.pct, 2) : '0,00%' }}</div>
+                <div
+                  v-if="r.pctEffective != null && Math.abs(r.pctEffective - (r.pct || 0)) >= 0.05"
+                  class="shSub"
+                  style="text-align: right;"
+                >
+                  efektif total {{ fmtPct(r.pctEffective, 2) }}
+                </div>
+              </td>
               <td class="num" style="text-align: right;">{{ r.saham ? fmtNum(Math.round(r.saham)) : '—' }}</td>
               <td class="num" style="text-align: right;">{{ r.px ? fmtNum(r.px) : '—' }}</td>
               <td class="num" style="text-align: right;"><b>{{ r.nilai != null ? fmtRupiahShort(r.nilai) : '—' }}</b></td>
@@ -408,6 +485,13 @@ function goToTicker(ticker) {
             <div class="n">dibanding snapshot sebelumnya</div>
           </div>
         </div>
+
+        <PortfolioValueChart
+          v-if="portfolioData.rows.length"
+          :active-rows="portfolioData.rows"
+          :steps="entitySteps"
+          :eod-data="eodData"
+        />
 
         <div v-if="compositionSegments.length" class="lbBox" style="margin-bottom: 14px;">
           <div class="lbBT">Portofolio · komposisi menurut nilai</div>

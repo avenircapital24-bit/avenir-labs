@@ -31,6 +31,7 @@ const props = defineProps({
   historyUrl: String,
   lbreUrl: String,
   eodUrl: String,
+  kongloUrl: String,
   bare: { type: Boolean, default: false },
 });
 
@@ -231,6 +232,29 @@ function executeSearch() {
       return;
     }
   }
+
+  // Fallback pencarian ticker langsung (contoh: "smma" -> "E:SMMA")
+  const cleanTkr = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (cleanTkr) {
+    const entMap = entities.value || rawOwnershipData.value?.entities || {};
+    const msMap = masterStocks.value || (typeof window !== 'undefined' ? window.MASTER_STOCKS : null) || {};
+    const targetKey = `E:${cleanTkr}`;
+    if (entMap[targetKey] || msMap[cleanTkr]) {
+      if (searchBlurTimer) clearTimeout(searchBlurTimer);
+      searchFocused.value = false;
+      if (searchInputRef.value) searchInputRef.value.blur();
+      searchQuery.value = cleanTkr;
+      currentTab.value = 'shPane';
+      setSelected(targetKey);
+      nextTick(() => {
+        if (typeof window !== 'undefined' && typeof window.renderNetwork === 'function') {
+          window.renderNetwork(true);
+        }
+      });
+      return;
+    }
+  }
+
   switchNavTab('shPane');
 }
 
@@ -350,7 +374,7 @@ watch(dataLoaded, (isLoaded) => {
 });
 
 onMounted(() => {
-  loadOwnershipData(props.dataUrl, props.historyUrl, false, props.lbreUrl, props.eodUrl);
+  loadOwnershipData(props.dataUrl, props.historyUrl, false, props.lbreUrl, props.eodUrl, props.kongloUrl);
 
   progressInterval = setInterval(() => {
     if (loadProgress.value < 90) {
@@ -487,52 +511,56 @@ onUnmounted(() => {
             <div class="right">
               <div class="lastupd">Latest source: <b id="sideDate">{{ sumberSummary.latestDate }}</b></div>
               <div class="pbtns">
-                <div class="oi-search-inline" style="position: relative;">
-                  <span style="color: var(--muted); font-size: 12px;">⌕</span>
-                  <input
-                    id="globalSearch"
-                    ref="searchInputRef"
-                    v-model="searchQuery"
-                    data-vue-managed="1"
-                    type="search"
-                    enterkeyhint="search"
-                    placeholder="Cari emiten, investor, grup…"
-                    autocomplete="off"
-                    @focus="handleSearchFocus"
-                    @blur="handleSearchBlur"
-                    @keydown.enter.prevent="executeSearch"
-                  />
-                  <div
-                    v-if="searchFocused && searchSuggestions.length > 0"
-                    class="oi-search-dropdown"
-                    style="position: absolute; top: calc(100% + 4px); left: 0; right: 0; min-width: min(320px, 90vw); max-height: 310px; overflow-y: auto; background: #0B1511; border: 1px solid #243830; box-shadow: 0 10px 28px rgba(0,0,0,0.65); z-index: 80;"
-                  >
-                    <button
-                      v-for="item in searchSuggestions"
-                      :key="item.key"
-                      type="button"
-                      style="display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 11px; background: transparent; border: 0; border-bottom: 1px solid rgba(255,255,255,0.05); color: #E6EFE9; text-align: left; cursor: pointer;"
-                      @mousedown.prevent="selectSearchSuggestion(item)"
+                <form @submit.prevent="executeSearch" style="display: flex; align-items: center; gap: 8px;">
+                  <div class="oi-search-inline" style="position: relative;">
+                    <span style="color: var(--muted); font-size: 12px;">⌕</span>
+                    <input
+                      id="globalSearch"
+                      ref="searchInputRef"
+                      v-model="searchQuery"
+                      data-vue-managed="1"
+                      type="search"
+                      enterkeyhint="search"
+                      placeholder="Cari emiten, investor, grup…"
+                      autocomplete="off"
+                      @focus="handleSearchFocus"
+                      @blur="handleSearchBlur"
+                      @keydown.enter.prevent="executeSearch"
+                    />
+                    <div
+                      v-if="searchFocused && searchSuggestions.length > 0"
+                      class="oi-search-dropdown"
+                      style="position: absolute; top: calc(100% + 4px); left: 0; right: 0; min-width: min(320px, 90vw); max-height: 310px; overflow-y: auto; background: #0B1511; border: 1px solid #243830; box-shadow: 0 10px 28px rgba(0,0,0,0.65); z-index: 80;"
                     >
-                      <span style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
-                        <img
-                          v-if="item.logo"
-                          :src="item.logo"
-                          alt=""
-                          style="width: 18px; height: 18px; border-radius: 50%; object-fit: contain; flex-shrink: 0; background: #12201A;"
-                        />
-                        <span style="min-width: 0; display: flex; flex-direction: column;">
-                          <b style="font-size: 12px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.title }}</b>
-                          <span style="font-size: 10.5px; color: #8DA79A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.subtitle }}</span>
+                      <button
+                        v-for="item in searchSuggestions"
+                        :key="item.key"
+                        type="button"
+                        style="display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 11px; background: transparent; border: 0; border-bottom: 1px solid rgba(255,255,255,0.05); color: #E6EFE9; text-align: left; cursor: pointer;"
+                        @pointerdown.prevent="selectSearchSuggestion(item)"
+                        @mousedown.prevent="selectSearchSuggestion(item)"
+                        @click="selectSearchSuggestion(item)"
+                      >
+                        <span style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+                          <img
+                            v-if="item.logo"
+                            :src="item.logo"
+                            alt=""
+                            style="width: 18px; height: 18px; border-radius: 50%; object-fit: contain; flex-shrink: 0; background: #12201A;"
+                          />
+                          <span style="min-width: 0; display: flex; flex-direction: column;">
+                            <b style="font-size: 12px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.title }}</b>
+                            <span style="font-size: 10.5px; color: #8DA79A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.subtitle }}</span>
+                          </span>
                         </span>
-                      </span>
-                      <span
-                        style="font-size: 9.5px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border: 1px solid rgba(70, 196, 110, 0.35); color: #46C46E; background: rgba(70, 196, 110, 0.1); flex-shrink: 0;"
-                      >{{ item.badge }}</span>
-                    </button>
+                        <span
+                          style="font-size: 9.5px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border: 1px solid rgba(70, 196, 110, 0.35); color: #46C46E; background: rgba(70, 196, 110, 0.1); flex-shrink: 0;"
+                        >{{ item.badge }}</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <button type="button" class="btn" id="goSearch" data-vue-managed="1" @click="executeSearch">Cari</button>
+                  <button type="submit" class="btn" id="goSearch" data-vue-managed="1">Cari</button>
+                </form>
                 <button type="button" class="btn" id="exportCsv" @click="handleExportCsv">Export Changes</button>
                 <button type="button" class="btn" id="btnSumber" @click="showSumberModal = true">Sumber IDX</button>
                 <button type="button" class="btn green" id="resetBtn" @click="handleReset">Reset</button>

@@ -28,6 +28,7 @@ const props = defineProps({
     filters: { type: Object, default: () => ({ search: '', type: 'all' }) },
     issuers: { type: Array, default: () => [] },
     manualInputs: { type: Array, default: () => [] },
+    kongloMeta: { type: Object, default: null },
 });
 
 const snapSearch = ref(props.filters?.search || '');
@@ -48,6 +49,7 @@ const classificationTabs = [
     { key: 'Bulanan', label: 'Bulanan' },
     { key: 'Registrasi', label: 'Registrasi' },
     { key: 'Laporan IDX (PDF)', label: 'Laporan IDX (PDF)' },
+    { key: 'Master Konglo', label: 'Master Konglo' },
     { key: 'Kombinasi', label: 'Kombinasi' },
 ];
 
@@ -102,11 +104,17 @@ const formPdf = useForm({
     files_idx_pdf: [],
 });
 
+// Master Konglomerasi Excel Upload Form
+const formKonglo = useForm({
+    file_master_konglo: null,
+});
+
 const isDraggingDaily = ref(false);
 const isDraggingType = ref(false);
 const isDraggingClass = ref(false);
 const isDragging1Pct = ref(false);
 const isDraggingPdf = ref(false);
+const isDraggingKonglo = ref(false);
 
 const handleDrop = (e, field, target = 'daily') => {
     isDraggingDaily.value = false;
@@ -114,6 +122,7 @@ const handleDrop = (e, field, target = 'daily') => {
     isDraggingClass.value = false;
     isDragging1Pct.value = false;
     isDraggingPdf.value = false;
+    isDraggingKonglo.value = false;
     
     if (e.dataTransfer.files && e.dataTransfer.files.length) {
         if (target === 'daily') {
@@ -133,6 +142,8 @@ const handleDrop = (e, field, target = 'daily') => {
         } else if (target === 'pdf') {
             const added = Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
             formPdf.files_idx_pdf = [...formPdf.files_idx_pdf, ...added];
+        } else if (target === 'konglo') {
+            formKonglo.file_master_konglo = e.dataTransfer.files[0];
         } else {
             formMonthly[field] = e.dataTransfer.files[0];
         }
@@ -158,6 +169,8 @@ const handleFileSelect = (e, field, target = 'daily') => {
         } else if (target === 'pdf') {
             const added = Array.from(e.target.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
             formPdf.files_idx_pdf = [...formPdf.files_idx_pdf, ...added];
+        } else if (target === 'konglo') {
+            formKonglo.file_master_konglo = e.target.files[0];
         } else {
             formMonthly[field] = e.target.files[0];
         }
@@ -284,6 +297,46 @@ const submitIdxPdf = () => {
                 icon: 'error',
                 title: 'Upload Gagal!',
                 text: errors.message || 'Gagal memproses berkas PDF IDX.',
+                background: '#121614',
+                color: '#fff',
+                confirmButtonColor: '#dc2626'
+            });
+        }
+    });
+};
+
+const submitMasterKonglo = () => {
+    if (!formKonglo.file_master_konglo) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Berkas Kosong',
+            text: 'Silakan pilih file Excel Master Konglomerasi (.xlsx).',
+            background: '#121614',
+            color: '#fff',
+            confirmButtonColor: '#dc2626'
+        });
+        return;
+    }
+    formKonglo.post(route('admin.desk-brief.ownership.upload'), {
+        preserveScroll: true,
+        onSuccess: (page) => {
+            if (page.props.flash && page.props.flash.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Master Konglomerasi Diperbarui!',
+                    text: page.props.flash.success,
+                    background: '#121614',
+                    color: '#fff',
+                    confirmButtonColor: '#10b981'
+                });
+            }
+            formKonglo.reset('file_master_konglo');
+        },
+        onError: (errors) => {
+            Swal.fire({
+                icon: 'error',
+                title: 'Upload Gagal!',
+                text: errors.message || 'Gagal memproses Master Konglomerasi (.xlsx).',
                 background: '#121614',
                 color: '#fff',
                 confirmButtonColor: '#dc2626'
@@ -730,6 +783,81 @@ const loadBumiExample = () => {
                     </div>
                 </form>
 
+                <!-- Master Konglomerasi (.xlsx) Upload Card Form -->
+                <form @submit.prevent="submitMasterKonglo">
+                    <div class="bg-[#1A1A1A] rounded-xl border border-emerald-700/40 p-6 shadow-md mb-6">
+                        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                    <Layers class="w-5 h-5 text-emerald-400" />
+                                    Master Konglomerasi (.xlsx)
+                                </h3>
+                                <p class="text-xs text-gray-400 mt-1 max-w-3xl">
+                                    Unggah file <b>Master Konglomerasi.xlsx</b> (sheet <i>Ownership</i> &amp; <i>Per Konglo</i>) kapan saja ada pembaruan riset rantai kepemilikan grup. Sistem langsung memperbarui <b>Grup Konglomerasi</b> &amp; <b>Portofolio</b> secara instan tanpa perlu unggah ulang Excel KSEI.
+                                </p>
+                            </div>
+                            <div v-if="props.kongloMeta" class="flex flex-col items-start md:items-end gap-1.5 shrink-0">
+                                <span class="inline-flex items-center gap-1.5 text-[11px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-md font-mono">
+                                    <CheckCircle2 class="w-3.5 h-3.5" />
+                                    Aktif: {{ props.kongloMeta.groupCount }} grup · {{ props.kongloMeta.rowCount }} baris
+                                </span>
+                                <div class="flex items-center gap-3 text-[11px] text-gray-400">
+                                    <span>Update: {{ props.kongloMeta.updatedAt }}</span>
+                                    <a
+                                        v-if="props.kongloMeta.hasExcel"
+                                        :href="route('admin.desk-brief.ownership.download-konglo')"
+                                        class="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 underline font-medium"
+                                    >
+                                        <Download class="w-3 h-3" />
+                                        Unduh File Aktif
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <label
+                            for="masterKongloInput"
+                            class="border-2 border-dashed rounded-xl p-6 text-center transition-colors block cursor-pointer"
+                            :class="isDraggingKonglo ? 'border-emerald-500 bg-emerald-950/20' : 'border-gray-700 hover:border-emerald-500 bg-[#141414] hover:bg-[#1f2923]'"
+                            @dragover.prevent="isDraggingKonglo = true"
+                            @dragleave.prevent="isDraggingKonglo = false"
+                            @drop.prevent="handleDrop($event, 'file_master_konglo', 'konglo')"
+                        >
+                            <input
+                                id="masterKongloInput"
+                                type="file"
+                                accept=".xlsx,.xls"
+                                class="hidden"
+                                @change="handleFileSelect($event, 'file_master_konglo', 'konglo')"
+                            />
+                            <div class="flex flex-col items-center justify-center pointer-events-none">
+                                <Layers class="w-7 h-7 text-emerald-400/80 mb-2" />
+                                <p v-if="formKonglo.file_master_konglo" class="text-sm font-bold text-emerald-400">
+                                    {{ formKonglo.file_master_konglo.name }}
+                                    <span class="text-xs font-normal text-gray-400 ml-1">
+                                        ({{ (formKonglo.file_master_konglo.size / 1024).toFixed(1) }} KB)
+                                    </span>
+                                </p>
+                                <p v-else class="text-xs text-gray-300">
+                                    <b>Klik untuk pilih Master Konglomerasi.xlsx</b> atau tarik &amp; lepas file ke sini
+                                </p>
+                            </div>
+                        </label>
+
+                        <div class="flex justify-end mt-4 pt-4 border-t border-gray-800">
+                            <button
+                                type="submit"
+                                :disabled="formKonglo.processing"
+                                class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2.5 px-6 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+                            >
+                                <Upload v-if="!formKonglo.processing" class="w-4 h-4" />
+                                <span v-else class="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin"></span>
+                                {{ formKonglo.processing ? 'Memproses Master Konglomerasi...' : 'Upload & Terapkan Master Konglomerasi' }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
                 <!-- Snapshot History Table -->
                 <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 overflow-hidden shadow-md">
                     <div class="p-4 bg-[#222] border-b border-gray-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -791,6 +919,7 @@ const loadBumiExample = () => {
                                     <span v-else-if="snap.snapshot_type === 'Registrasi' || snap.snapshot_type === 'Laporan Registrasi'" class="text-[10px] bg-teal-500/10 text-teal-400 border border-teal-500/20 px-2 py-0.5 rounded font-mono">Registrasi (LBRE)</span>
                                     <span v-else-if="snap.snapshot_type === 'Kombinasi'" class="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded font-mono">Kombinasi (Harian &amp; Bulanan)</span>
                                     <span v-else-if="snap.snapshot_type === 'Laporan IDX (PDF)'" class="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded font-mono">Laporan IDX (PDF)</span>
+                                    <span v-else-if="snap.snapshot_type === 'Master Konglo'" class="text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded font-mono">Master Konglomerasi</span>
                                     <span v-else class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono">{{ snap.snapshot_type || 'Harian (≥5%)' }}</span>
                                 </div>
 

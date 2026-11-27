@@ -31,10 +31,10 @@ class CalculateWatchlistCommand extends Command
         $this->info('Membangun dataset _UNI dari database stock_prices...');
         $this->buildDynamicUniJson();
 
-        $this->info('Menjalankan Watchlist Screener Engine...');
+        $this->info('Menjalankan Watchlist Screener Engine (Single-source JS Definitions)...');
 
-        $scriptPath = base_path('python_scripts/watchlist_engine.py');
-        $process = new Process(['python3', $scriptPath]);
+        $scriptPath = base_path('scripts/build_watchlist_trading.mjs');
+        $process = new Process(['node', $scriptPath]);
         $process->setTimeout(300);
         $process->run();
 
@@ -186,7 +186,7 @@ class CalculateWatchlistCommand extends Command
             ->select('date')
             ->distinct()
             ->orderBy('date', 'desc')
-            ->limit(38)
+            ->limit(70)
             ->pluck('date')
             ->reverse()
             ->values()
