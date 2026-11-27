@@ -1498,29 +1498,28 @@ export function pfLangkahForGroup(data, portfolio) {
     const holders = row.holdersRaw?.length ? row.holdersRaw : (row.via ? [row.via] : []);
     if (!holders.length) return;
 
+    // PRD Bagian 5.3 Langkah 4: Tabel riset AKUISISI (contoh: BYAN 7 Okt 2026 oleh Jhonlin/Haji Isam)
+    // Jika emiten dicocokkan ke tabel AKUISISI_DATES, transaksi akuisisi definitif wajib dimasukkan
+    // agar sebelum tanggal akuisisi saham = 0 (nilai tidak dihitung dari awal tahun).
+    const ak = AKUISISI_DATES.find((a) => a.ticker === t && holders.some((h) => a.match.test(String(h))));
+    if (ak && ak.isNewAcquisition) {
+      steps.push({
+        date: ak.date,
+        ticker: t,
+        effDelta: row.saham, // Pembelian penuh posisi baru di tanggal akuisisi
+        exactDate: true,
+        holders: holders,
+        isNewAcquisition: true,
+        label: ak.label || `Akuisisi ${t}`,
+      });
+      return;
+    }
+
     const matchedChanges = changes.filter((c) => {
       if (String(c.ticker || '').toUpperCase() !== t) return false;
       return holderMatchesGroupIssuer(c.investor, holders, anakMap);
     });
-
-    // PRD Bagian 5.3 Langkah 4: Tabel riset AKUISISI (contoh: BYAN 7 Okt 2026 oleh Jhonlin/Haji Isam)
-    // Jika tidak ada perubahan tercatat di file KSEI 1% perubahan bulanan (karena posisi baru masuk penuh di snapshot akhir),
-    // cek apakah emiten ini memiliki tanggal akuisisi pasti dari tabel riset.
-    if (!matchedChanges.length) {
-      const ak = AKUISISI_DATES.find((a) => a.ticker === t && holders.some((h) => a.match.test(String(h))));
-      if (ak) {
-        steps.push({
-          date: ak.date,
-          ticker: t,
-          effDelta: row.saham, // Pembelian penuh posisi baru di tanggal akuisisi
-          exactDate: true,
-          holders: holders,
-          isNewAcquisition: true,
-          label: ak.label || `Akuisisi ${t}`,
-        });
-      }
-      return;
-    }
+    if (!matchedChanges.length) return;
 
     // Group matched changes by effective date
     const byDate = new Map();
