@@ -266,6 +266,14 @@ def build_konglo(xlsx_path: str, data_dir: str) -> dict:
         "KELAUARGA FANGIONO": "Keluarga Fangiono",
         "KELAURGA JIARAVANON": "Keluarga Jiaravanon",
         "JARDINE MATHESON SHOUTEAST ASIA LIMITED": "Jardine Matheson Southeast Asia Limited",
+        # Konsolidasi BUMN / Pemerintah RI sesuai PRD 27 Nov 2026
+        "PEMERINTAH REPUBLIK INDONESIA": "Pemerintah RI / BUMN",
+        "PEMERINTAH REPUBLIK INDONESIA – BUMN": "Pemerintah RI / BUMN",
+        "PEMERINTAH REPUBLIK INDONESIA - BUMN": "Pemerintah RI / BUMN",
+        "PEMERINTAH REPUBLIK INDONESIA – BUMN (HOLDING NEGARA / EKOSISTEM BUMN)": "Pemerintah RI / BUMN",
+        "PEMERINTAH REPUBLIK INDONESIA - BUMN (HOLDING NEGARA / EKOSISTEM BUMN)": "Pemerintah RI / BUMN",
+        "BUMN": "Pemerintah RI / BUMN",
+        "HOLDING NEGARA / EKOSISTEM BUMN": "Pemerintah RI / BUMN",
     }
 
     if "Per Konglo" in wb_val.sheetnames:

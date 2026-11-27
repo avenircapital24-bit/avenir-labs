@@ -1268,8 +1268,14 @@ export const AVENIR_ANAK_DEFAULT = {
   'IFORTE SOLUSI INFOTEK': 'TOWR',
 };
 
-const AKUISISI_DATES = [
-  { ticker: 'BYAN', match: /JHONLIN BARATAMA|LOW TUCK KWONG|ELAINE LOW/i, date: '2026-10-07' },
+export const AKUISISI_DATES = [
+  {
+    ticker: 'BYAN',
+    match: /JHONLIN|ISAM|LOW TUCK KWONG|ELAINE/i,
+    date: '2026-10-07',
+    label: 'Pembelian 30,25% BYAN (PT Jhonlin Baratama)',
+    isNewAcquisition: true,
+  },
 ];
 
 const CORP_STOP_TOKENS = new Set([
@@ -1496,7 +1502,25 @@ export function pfLangkahForGroup(data, portfolio) {
       if (String(c.ticker || '').toUpperCase() !== t) return false;
       return holderMatchesGroupIssuer(c.investor, holders, anakMap);
     });
-    if (!matchedChanges.length) return;
+
+    // PRD Bagian 5.3 Langkah 4: Tabel riset AKUISISI (contoh: BYAN 7 Okt 2026 oleh Jhonlin/Haji Isam)
+    // Jika tidak ada perubahan tercatat di file KSEI 1% perubahan bulanan (karena posisi baru masuk penuh di snapshot akhir),
+    // cek apakah emiten ini memiliki tanggal akuisisi pasti dari tabel riset.
+    if (!matchedChanges.length) {
+      const ak = AKUISISI_DATES.find((a) => a.ticker === t && holders.some((h) => a.match.test(String(h))));
+      if (ak) {
+        steps.push({
+          date: ak.date,
+          ticker: t,
+          effDelta: row.saham, // Pembelian penuh posisi baru di tanggal akuisisi
+          exactDate: true,
+          holders: holders,
+          isNewAcquisition: true,
+          label: ak.label || `Akuisisi ${t}`,
+        });
+      }
+      return;
+    }
 
     // Group matched changes by effective date
     const byDate = new Map();

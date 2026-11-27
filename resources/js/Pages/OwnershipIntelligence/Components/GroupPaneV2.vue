@@ -45,6 +45,23 @@ const totalSharesMap = computed(() => {
   return buildGroupTotalSharesMap(rawOwnershipData.value);
 });
 
+const GROUP_CANONICAL_NAMES = {
+  'PEMERINTAH REPUBLIK INDONESIA': 'Pemerintah RI / BUMN',
+  'PEMERINTAH REPUBLIK INDONESIA – BUMN': 'Pemerintah RI / BUMN',
+  'PEMERINTAH REPUBLIK INDONESIA - BUMN': 'Pemerintah RI / BUMN',
+  'BUMN': 'Pemerintah RI / BUMN',
+};
+
+function getCanonicalGroupLabel(label) {
+  const norm = String(label || '').trim();
+  const up = norm.toUpperCase();
+  if (GROUP_CANONICAL_NAMES[up]) return GROUP_CANONICAL_NAMES[up];
+  if (up.startsWith('PEMERINTAH REPUBLIK INDONESIA') || (up.includes('PEMERINTAH') && up.includes('BUMN'))) {
+    return 'Pemerintah RI / BUMN';
+  }
+  return norm;
+}
+
 const allGroupsList = computed(() => {
   const data = rawOwnershipData.value;
   if (!data) return [];
@@ -54,8 +71,9 @@ const allGroupsList = computed(() => {
   const kgGroups = kongloData.value?.groups;
   const groupsMeta = data.groups || {};
 
+  let resultList = [];
   if (Array.isArray(kgGroups) && kgGroups.length > 0) {
-    return kgGroups.map((kg) => {
+    resultList = kgGroups.map((kg) => {
       const g = groupsMeta[kg.label] || {};
       const portfolio = buildKongloGroupPortfolio(data, eodData.value, kg, calcMode.value, totMap);
       const issuers = (kg.issuers || []).map((iss) => {
@@ -107,59 +125,121 @@ const allGroupsList = computed(() => {
         portfolio,
       };
     });
+  } else if (data.groups) {
+    resultList = Object.entries(data.groups).map(([name, g]) => {
+      const rawIssuers = Array.isArray(g.issuers) ? g.issuers : [];
+      const issuers = rawIssuers.map((it) => {
+        const tkr = typeof it === 'string' ? it : (it.ticker || it.code || '');
+        const aud = audits[`E:${tkr}`] || {};
+        const ent = entities[`E:${tkr}`] || {};
+        const pct = typeof it === 'object' && it.controllerPct != null ? it.controllerPct : (aud.top1 || 0);
+        return {
+          ticker: tkr,
+          issuer: (typeof it === 'object' && it.issuer) || ent.label || tkr,
+          controllerPct: Number(pct) || 0,
+          controlLabel: (typeof it === 'object' && it.controlLabel) || aud.controlLabel || '—',
+          jenis: (typeof it === 'object' && it.jenis) || '',
+        };
+      }).sort((a, b) => b.controllerPct - a.controllerPct);
+
+      const tier = g.tier || (g.ubo ? 'A' : 'C');
+      const groupObj = {
+        id: g.id || name,
+        nama: name,
+        label: g.label || name,
+        ubo: g.ubo || g.controller || 'Belum diverifikasi',
+        tier,
+        statusUbo: g.statusUbo || (tier === 'A' ? 'UBO eksplisit' : 'Induk korporasi / tokoh terkait'),
+        jenisUbo: g.jenisUbo || '—',
+        jangkar: g.jangkar || (issuers[0]?.ticker || ''),
+        kategori: g.kategori || g.sector || '',
+        prioritas: g.prioritas || '—',
+        catatanUbo: g.catatanUbo || g.note || '',
+        sumberUbo: g.sumberUbo || '',
+        issuers,
+        jumlah: issuers.length,
+        holdings: Array.isArray(g.holdings) ? g.holdings : [],
+        manualIssuers: Array.isArray(g.manualIssuers) ? g.manualIssuers : [],
+        claims: Array.isArray(g.claims) ? g.claims : (Array.isArray(g.holdings) ? g.holdings : []),
+        rantai: Array.isArray(g.rantai) ? g.rantai : [],
+      };
+
+      const basePf = buildGroupPortfolio(data, eodData.value, viaData.value, groupObj, totMap);
+      const activeRows = basePf.rows.filter((r) => r.pct != null && r.pct > 0);
+      return {
+        ...groupObj,
+        portfolio: {
+          ...basePf,
+          activeRows,
+          terkendaliCount: activeRows.filter((r) => r.jenis === 'Terkendali').length,
+          terkendaliTotal: activeRows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0),
+        },
+      };
+    });
   }
 
-  if (!data.groups) return [];
-  return Object.entries(data.groups).map(([name, g]) => {
-    const rawIssuers = Array.isArray(g.issuers) ? g.issuers : [];
-    const issuers = rawIssuers.map((it) => {
-      const tkr = typeof it === 'string' ? it : (it.ticker || it.code || '');
-      const aud = audits[`E:${tkr}`] || {};
-      const ent = entities[`E:${tkr}`] || {};
-      const pct = typeof it === 'object' && it.controllerPct != null ? it.controllerPct : (aud.top1 || 0);
-      return {
-        ticker: tkr,
-        issuer: (typeof it === 'object' && it.issuer) || ent.label || tkr,
-        controllerPct: Number(pct) || 0,
-        controlLabel: (typeof it === 'object' && it.controlLabel) || aud.controlLabel || '—',
-        jenis: (typeof it === 'object' && it.jenis) || '',
-      };
-    }).sort((a, b) => b.controllerPct - a.controllerPct);
+  // Konsolidasi grup duplikat / alias kanonikal (misal Pemerintah RI / BUMN)
+  const mergedMap = new Map();
+  resultList.forEach((item) => {
+    const canonLabel = getCanonicalGroupLabel(item.label || item.nama);
+    if (!mergedMap.has(canonLabel)) {
+      mergedMap.set(canonLabel, {
+        ...item,
+        nama: canonLabel,
+        label: canonLabel,
+      });
+      return;
+    }
 
-    const tier = g.tier || (g.ubo ? 'A' : 'C');
-    const groupObj = {
-      id: g.id || name,
-      nama: name,
-      label: g.label || name,
-      ubo: g.ubo || g.controller || 'Belum diverifikasi',
-      tier,
-      statusUbo: g.statusUbo || (tier === 'A' ? 'UBO eksplisit' : 'Induk korporasi / tokoh terkait'),
-      jenisUbo: g.jenisUbo || '—',
-      jangkar: g.jangkar || (issuers[0]?.ticker || ''),
-      kategori: g.kategori || g.sector || '',
-      prioritas: g.prioritas || '—',
-      catatanUbo: g.catatanUbo || g.note || '',
-      sumberUbo: g.sumberUbo || '',
-      issuers,
-      jumlah: issuers.length,
-      holdings: Array.isArray(g.holdings) ? g.holdings : [],
-      manualIssuers: Array.isArray(g.manualIssuers) ? g.manualIssuers : [],
-      claims: Array.isArray(g.claims) ? g.claims : (Array.isArray(g.holdings) ? g.holdings : []),
-      rantai: Array.isArray(g.rantai) ? g.rantai : [],
-    };
+    // Gabungkan emiten & portofolio jika label kanonikal sama
+    const existing = mergedMap.get(canonLabel);
+    const existingTickers = new Set(existing.issuers.map((i) => i.ticker));
+    item.issuers.forEach((iss) => {
+      if (!existingTickers.has(iss.ticker)) {
+        existing.issuers.push(iss);
+        existingTickers.add(iss.ticker);
+      }
+    });
+    existing.jumlah = existing.issuers.length;
 
-    const basePf = buildGroupPortfolio(data, eodData.value, viaData.value, groupObj, totMap);
-    const activeRows = basePf.rows.filter((r) => r.pct != null && r.pct > 0);
-    return {
-      ...groupObj,
-      portfolio: {
-        ...basePf,
-        activeRows,
-        terkendaliCount: activeRows.filter((r) => r.jenis === 'Terkendali').length,
-        terkendaliTotal: activeRows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0),
-      },
+    // Gabungkan activeRows portofolio
+    const pfRowsMap = new Map();
+    (existing.portfolio.rows || []).forEach((r) => pfRowsMap.set(r.t, { ...r }));
+    (item.portfolio.rows || []).forEach((r) => {
+      if (!pfRowsMap.has(r.t)) {
+        pfRowsMap.set(r.t, { ...r });
+      } else {
+        const prev = pfRowsMap.get(r.t);
+        const pEff = Math.min(100, (prev.pctEffective || prev.pct || 0) + (r.pctEffective || r.pct || 0));
+        const pDir = Math.min(pEff, (prev.pctDirect || 0) + (r.pctDirect || 0));
+        prev.pctEffective = pEff;
+        prev.pctDirect = pDir;
+        prev.pct = calcMode.value === 'L' ? pDir : pEff;
+        const tot = totMap[r.t]?.v || null;
+        if (tot && prev.px) {
+          prev.saham = (tot * prev.pct) / 100;
+          prev.nilai = prev.saham * prev.px;
+        }
+      }
+    });
+
+    const combinedRows = Array.from(pfRowsMap.values());
+    const combinedActive = combinedRows.filter((r) => r.pct > 0).sort((a, b) => (b.nilai || 0) - (a.nilai || 0));
+    const combinedTotal = combinedActive.reduce((a, r) => a + (r.nilai || 0), 0);
+    const combinedTerkendali = combinedActive.filter((r) => r.jenis === 'Terkendali');
+
+    existing.portfolio = {
+      ...existing.portfolio,
+      rows: combinedRows,
+      activeRows: combinedActive,
+      total: combinedTotal,
+      terkendaliCount: combinedTerkendali.length,
+      terkendaliTotal: combinedTerkendali.reduce((a, r) => a + (r.nilai || 0), 0),
+      n: combinedActive.length,
     };
   });
+
+  return Array.from(mergedMap.values());
 });
 
 function getGroupSteps(g) {

@@ -261,10 +261,16 @@ function fmtSignedPct(v) {
       <div v-for="(st, idx) in series.visibleSteps" :key="idx" class="pfStepItem">
         <span class="pfDashIcon">┆</span>
         <span>
-          Perubahan porsi <b>{{ st.items.map((x) => x.ticker).filter((v, i, a) => a.indexOf(v) === i).join(', ') }}</b>
-          pada {{ fmtIdDateFull(st.date) }}
-          <template v-if="st.hasUncertainDate">
-            — tanggal pasti belum ada, perubahan terjadi di antara dua berkas bulanan KSEI
+          <template v-if="st.items.some((x) => x.isNewAcquisition)">
+            {{ st.items.find((x) => x.isNewAcquisition)?.label || `Pembelian saham ${st.items.map((x) => x.ticker).join(', ')}` }}
+            pada {{ fmtIdDateFull(st.date) }} (mulai dihitung sejak tanggal ini)
+          </template>
+          <template v-else>
+            Perubahan porsi <b>{{ st.items.map((x) => x.ticker).filter((v, i, a) => a.indexOf(v) === i).join(', ') }}</b>
+            pada {{ fmtIdDateFull(st.date) }}
+            <template v-if="st.hasUncertainDate">
+              — tanggal pasti belum ada, perubahan terjadi di antara dua berkas bulanan KSEI
+            </template>
           </template>
         </span>
       </div>
