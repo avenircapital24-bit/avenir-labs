@@ -314,6 +314,17 @@ def parse_ksei_txt_file(file_path):
         sys.stderr.write(f"Warning: Failed to parse txt file: {e}\n")
         return None
 
+def resolve_ksei_lf(raw_flag, domicile=''):
+    f = str(raw_flag or '').strip().upper()
+    if f in ('L', 'LOCAL', 'LOKAL', 'DOMESTIC', 'DN', 'DALAM NEGERI'):
+        return 'L'
+    if f in ('F', 'A', 'FOREIGN', 'ASING', 'LN', 'LUAR NEGERI'):
+        return 'F'
+    d = str(domicile or '').strip().upper()
+    if any(k in d for k in ('LOCAL', 'LOKAL', 'INDONESIA', 'DALAM NEGERI')) or d == 'ID':
+        return 'L'
+    return 'F' if d else ''
+
 def parse_ksei_workbook(file_path):
     if not file_path or file_path == 'none' or not os.path.exists(file_path):
         return {'dateNow': '', 'datePrev': '', 'issuers': {}}
@@ -409,7 +420,7 @@ def parse_ksei_workbook(file_path):
             'pct': cur['pctNow'],
             'shares': cur['sharesNow'],
             'prev': cur['pctPrev'],
-            'lf': 'L' if 'LOCAL' in str(cur['domicile']).upper() else ('F' if cur['domicile'] else ''),
+            'lf': resolve_ksei_lf(cur['type'], cur['domicile']),
             'cls': cur['type'],
         })
 
@@ -1162,13 +1173,7 @@ def main():
                 if pct_val is not None and pct_val > 100:
                     pct_val = None
 
-            raw_lf = str(h.get('lf', '')).strip().upper()
-            if raw_lf in ['L', 'LOCAL', 'LOKAL']:
-                lf_val = 'L'
-            elif raw_lf in ['F', 'A', 'FOREIGN', 'ASING']:
-                lf_val = 'F'
-            else:
-                lf_val = "L" if "LOCAL" in str(h.get('domicile','')).upper() or "INDONESIA" in str(h.get('domicile','')).upper() else "F"
+            lf_val = resolve_ksei_lf(h.get('lf') or h.get('type'), h.get('domicile')) or 'L'
             cls_val = h.get('cls') or h.get('type') or ''
 
             # Map Edge
@@ -1214,12 +1219,23 @@ def main():
                         "key": ik, "label": inv_name, "kind": "investor", "norm": inv_name, "listed": False
                     }
             if h.get('change'):
+                pct_now = h.get('pctNow')
+                pct_prev = h.get('pctPrev')
+                delta_pct = round(pct_now - pct_prev, 4) if (pct_now is not None and pct_prev is not None) else None
                 changes.append({
                     "from": ik, "to": ek, "investor": inv_name, "ticker": ticker, "issuer": ticker,
                     "direction": "BUY" if h['change'] > 0 else "SELL",
-                    "latestPct": h.get('pctNow') or 0, "deltaShares": h['change'],
+                    "date": daily_res.get('dateNow') or '',
+                    "latestShares": h.get('sharesNow'),
+                    "prevShares": h.get('sharesPrev'),
+                    "latestPct": pct_now if pct_now is not None else 0,
+                    "prevPct": pct_prev,
+                    "deltaPct": delta_pct,
+                    "deltaShares": h['change'],
                     "magnitude": abs(h['change']),
-                    "localForeign": "L" if "LOCAL" in str(h.get('domicile','')).upper() else "F",
+                    "broker": h.get('broker') or '',
+                    "domicile": h.get('domicile') or '',
+                    "localForeign": resolve_ksei_lf(h.get('lf') or h.get('type'), h.get('domicile')),
                     "classification": h.get('type',''),
                     "isGovernment": "PEMERINTAH" in inv_name.upper()
                 })
@@ -1481,6 +1497,38 @@ def main():
     # Prepare the Insider & Monthly Data for Vue Client rendering
     # -----------------------------------------------------------
     
+    # Compact historical non-moving rows in daily_snapshots so ownership_history JSON stays fast & lightweight
+    raw_snaps = daily_snapshots if daily_snapshots else [daily_res]
+    compacted_snaps = []
+    last_snap_idx = len(raw_snaps) - 1
+    for s_idx, snap in enumerate(raw_snaps):
+        if not snap or not isinstance(snap, dict):
+            continue
+        if s_idx == last_snap_idx:
+            compacted_snaps.append(snap)
+            continue
+        comp_issuers = {}
+        for tkr, rows in (snap.get('issuers') or {}).items():
+            c_rows = []
+            for r in rows:
+                if r.get('change') or r.get('source') == 'Laporan IDX' or r.get('pdfUrl'):
+                    c_rows.append(r)
+                else:
+                    c_rows.append({
+                        'investor': r.get('investor', ''),
+                        'pctNow': r.get('pctNow'),
+                        'sharesNow': r.get('sharesNow'),
+                    })
+            if c_rows:
+                compacted_issuers_tkr = c_rows
+                comp_issuers[tkr] = compacted_issuers_tkr
+        compacted_snaps.append({
+            'dateNow': snap.get('dateNow', ''),
+            'datePrev': snap.get('datePrev', ''),
+            'source': snap.get('source', 'KSEI >=5%'),
+            'issuers': comp_issuers,
+        })
+
     DATA = {
         "status": "success",
         "stats": stats,
@@ -1495,7 +1543,7 @@ def main():
         "investorSummaries": {},
         # Provide raw outputs for Vue client
         "insiderData": {
-            "snapshots": daily_snapshots if daily_snapshots else [daily_res]
+            "snapshots": compacted_snaps
         },
         "monthlyData": {
             "satu": satu_snapshots if satu_snapshots else [satu_res],
@@ -1505,7 +1553,7 @@ def main():
         "brokerDict": brokers
     }
 
-    print(json.dumps(DATA))
+    print(json.dumps(DATA, ensure_ascii=False, separators=(',', ':')))
 
 if __name__ == '__main__':
     main()

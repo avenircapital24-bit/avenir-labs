@@ -37,6 +37,20 @@ function sanitizeIdxRole(rawRole, investor = '') {
   return s;
 }
 
+function resolveHolderType(lf, clsOrType = '', domicile = '') {
+  const flag = String(clsOrType || '').trim().toUpperCase();
+  if (flag === 'L' || flag === 'LOCAL' || flag === 'LOKAL' || flag === 'DOMESTIC') return 'Domestic';
+  if (flag === 'F' || flag === 'A' || flag === 'FOREIGN' || flag === 'ASING') return 'Foreign';
+  const dom = String(domicile || '').trim().toUpperCase();
+  if (dom && (dom.includes('INDONESIA') || dom.includes('LOCAL') || dom.includes('LOKAL') || dom === 'ID')) {
+    return 'Domestic';
+  }
+  const lfUp = String(lf || '').trim().toUpperCase();
+  if (lfUp === 'L') return 'Domestic';
+  if (lfUp === 'F' || lfUp === 'A') return 'Foreign';
+  return '';
+}
+
 const allFeedItems = computed(() => {
   const data = rawOwnershipData.value;
   if (!data) return [];
@@ -94,7 +108,7 @@ const allFeedItems = computed(() => {
           estPrice: r.estPrice || null,
           harga: r.avgPrice || null,
           tujuan: r.purpose || '',
-          tipe: isIdx ? cleanType : (r.lf === 'F' ? 'Foreign' : r.lf === 'L' ? 'Domestic' : ''),
+          tipe: isIdx ? cleanType : resolveHolderType(r.lf, r.type || r.cls, r.domicile),
           domisili: r.domicile || '',
           pdfUrl: r.pdfUrl || null,
         });
@@ -109,7 +123,7 @@ const allFeedItems = computed(() => {
     const rawDelta = hasFullPos ? (c.latestShares - c.prevShares) : (c.deltaShares || 0);
     if (!rawDelta) return;
 
-    const tgl = (isIdx && c.date) ? c.date : latestDate;
+    const tgl = c.date || latestDate;
     const isSell = hasFullPos ? rawDelta < 0 : (c.direction === 'SELL' || rawDelta < 0);
     const signedDelta = isSell ? -Math.abs(rawDelta) : Math.abs(rawDelta);
 
@@ -145,19 +159,20 @@ const allFeedItems = computed(() => {
       _u: parseDateSortable(tgl),
       ticker: c.ticker || '—',
       investor: c.investor || '—',
-      broker: isIdx ? 'Keterbukaan Resmi IDX' : '',
+      broker: c.broker || (isIdx ? 'Keterbukaan Resmi IDX' : ''),
       aksi: isSell ? 'Sell' : 'Buy',
       saham: signedDelta,
       kini: c.latestShares,
       kiniPct: c.latestPct,
       lalu: c.prevShares,
       laluPct: c.prevPct,
-      dPct: c.deltaPct,
+      dPct: c.deltaPct ?? (c.latestPct != null && c.prevPct != null ? c.latestPct - c.prevPct : null),
       nilai: computedNilai,
       estPrice: c.estPrice || null,
       harga: c.avgPrice || null,
       tujuan: c.purpose || '',
-      tipe: isIdx ? cleanPos : (c.localForeign === 'F' ? 'Foreign' : c.localForeign === 'L' ? 'Domestic' : ''),
+      tipe: isIdx ? cleanPos : resolveHolderType(c.localForeign, c.classification, c.domicile),
+      domisili: c.domicile || '',
       arah: c.direction,
       pdfUrl: c.pdfUrl || null,
     });
@@ -476,7 +491,11 @@ const activeCardHistorySvg = computed(() => {
         <div class="insRow2">
           <span class="k">Current</span>
           <span class="v" :style="{ color: r.aksi === 'Buy' ? OI_COLORS.green : OI_COLORS.red }">
-            {{ fmtNum(r.kini) }}<template v-if="r.kiniPct != null"> ({{ fmtPct(r.kiniPct) }})</template>
+            <template v-if="r.kini != null">
+              {{ fmtNum(r.kini) }}<template v-if="r.kiniPct != null"> ({{ fmtPct(r.kiniPct) }})</template>
+            </template>
+            <template v-else-if="r.kiniPct != null">{{ fmtPct(r.kiniPct) }}</template>
+            <template v-else>—</template>
           </span>
         </div>
         <div class="insRow2">

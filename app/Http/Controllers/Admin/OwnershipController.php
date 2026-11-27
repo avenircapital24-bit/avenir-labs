@@ -1006,10 +1006,10 @@ class OwnershipController extends Controller
             }
         };
 
-        $writeAtomicJson($latestCoreFile, json_encode($coreData));
+        $writeAtomicJson($latestCoreFile, json_encode($coreData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         if ($historyFile && $historyData) {
-            $writeAtomicJson($historyFile, json_encode($historyData));
+            $writeAtomicJson($historyFile, json_encode($historyData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         }
 
         return $ingestedCount;

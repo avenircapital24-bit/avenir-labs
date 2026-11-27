@@ -206,7 +206,7 @@ class EnrichOwnershipInsiderValues extends Command
         // Write atomically
         $writeAtomic = function (string $path, array $payload) {
             $tmp = $path . '.tmp_' . uniqid();
-            file_put_contents($tmp, json_encode($payload));
+            file_put_contents($tmp, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             @chmod($tmp, 0664);
             rename($tmp, $path);
         };

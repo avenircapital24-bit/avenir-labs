@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { rawOwnershipData, historyOwnershipData } from '@/Composables/useOwnershipLogic';
+import { rawOwnershipData, historyOwnershipData, historyLoading } from '@/Composables/useOwnershipLogic';
 import {
   OI_COLORS,
   fmtNum,
@@ -264,6 +264,14 @@ const konsChartSvg = computed(() => {
 
 <template>
   <div>
+    <div
+      v-if="!snapshots5.length && historyLoading"
+      class="kosongGrafik"
+      style="padding: 36px 18px; color: var(--amber);"
+    >
+      ⏳ Memuat riwayat posisi harian KSEI ≥5%…
+    </div>
+    <template v-else>
     <!-- Rentang Posisi -->
     <div v-if="snapshots5.length" class="ovBar" style="border-top: none; padding-top: 0;">
       <span class="inLbl">Rentang posisi</span>
@@ -502,6 +510,7 @@ const konsChartSvg = computed(() => {
         </div>
       </template>
     </OwnershipDetailModal>
+    </template>
   </div>
 </template>
 

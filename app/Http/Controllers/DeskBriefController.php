@@ -35,7 +35,13 @@ class DeskBriefController extends Controller
         if ($latestSnapshot && $latestSnapshot->file_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($latestSnapshot->file_path)) {
             $ver = @filemtime(\Illuminate\Support\Facades\Storage::disk('public')->path($latestSnapshot->file_path)) ?: time();
             $dataUrl = '/storage/' . $latestSnapshot->file_path . '?v=' . $ver;
-            $historyUrl = str_replace('ownership_data_', 'ownership_history_', '/storage/' . $latestSnapshot->file_path) . '?v=' . $ver;
+            $histRel = str_replace('ownership_data_', 'ownership_history_', $latestSnapshot->file_path);
+            if (\Illuminate\Support\Facades\Storage::disk('public')->exists($histRel)) {
+                $histVer = @filemtime(\Illuminate\Support\Facades\Storage::disk('public')->path($histRel)) ?: $ver;
+                $historyUrl = '/storage/' . $histRel . '?v=' . $histVer;
+            } else {
+                $historyUrl = '/desk-brief/ownership-intelligence/history';
+            }
         }
 
         // Automatic Fallback: Find latest JSON file in storage/app/public/ownership_data

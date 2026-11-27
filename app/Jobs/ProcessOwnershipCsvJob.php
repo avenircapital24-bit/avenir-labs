@@ -243,8 +243,8 @@ class ProcessOwnershipCsvJob implements ShouldQueue
         unset($result['insiderData']);
         unset($result['monthlyData']);
 
-        $coreJson = json_encode($result);
-        $historyJson = json_encode($historyData);
+        $coreJson = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $historyJson = json_encode($historyData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         // Save JSON files
         $jsonFileName = 'ownership_data_' . $snapshot->id . '.json';

@@ -14,6 +14,7 @@ const investorSummaries = shallowRef({});
 const stats = shallowRef({});
 export const rawOwnershipData = shallowRef(null);
 export const historyOwnershipData = shallowRef(null);
+export const historyLoading = ref(false);
 export const lbreData = shallowRef(null);
 export const lbreLoaded = ref(false);
 export const eodData = shallowRef(null);
@@ -134,7 +135,14 @@ export const relatedChanges = computed(() => {
 });
 
 export function setOwnershipData(DATA) {
-    rawOwnershipData.value = DATA;
+    const hist = historyOwnershipData.value;
+    rawOwnershipData.value = hist && typeof hist === 'object'
+        ? {
+            ...DATA,
+            ...(hist.monthlyData && !DATA.monthlyData ? { monthlyData: hist.monthlyData } : {}),
+            ...(hist.insiderData && !DATA.insiderData ? { insiderData: hist.insiderData } : {}),
+          }
+        : DATA;
     entities.value = DATA.entities || {};
     edges.value = Array.isArray(DATA.edges) ? DATA.edges : [];
     changes.value = Array.isArray(DATA.changes) ? DATA.changes : [];
@@ -282,9 +290,63 @@ function fetchLbreAndEod(lbreUrl = null, eodUrl = null, kongloUrl = null) {
 
 let _lastFetchedEodUrl = null;
 let _lastFetchedKongloUrl = null;
+let _lastFetchedHistoryUrl = null;
+
+function fetchHistoryData(effectiveHistoryUrl) {
+    if (!effectiveHistoryUrl || historyLoading.value) return;
+    historyLoading.value = true;
+    _lastFetchedHistoryUrl = effectiveHistoryUrl;
+
+    const fallbackRoute = '/desk-brief/ownership-intelligence/history';
+    fetch(effectiveHistoryUrl)
+        .then(hRes => {
+            if (hRes.ok) return hRes.json();
+            if (effectiveHistoryUrl !== fallbackRoute) {
+                return fetch(fallbackRoute).then(r2 => {
+                    if (r2.ok) return r2.json();
+                    throw new Error(`History fallback HTTP ${r2.status}`);
+                });
+            }
+            throw new Error(`History HTTP ${hRes.status}`);
+        })
+        .catch(firstErr => {
+            if (effectiveHistoryUrl !== fallbackRoute) {
+                return fetch(fallbackRoute).then(r2 => {
+                    if (r2.ok) return r2.json();
+                    throw firstErr;
+                });
+            }
+            throw firstErr;
+        })
+        .then(histData => {
+            if (!histData || typeof histData !== 'object') return;
+            historyOwnershipData.value = histData;
+            if (rawOwnershipData.value) {
+                rawOwnershipData.value = {
+                    ...rawOwnershipData.value,
+                    ...(histData.monthlyData ? { monthlyData: histData.monthlyData } : {}),
+                    ...(histData.insiderData ? { insiderData: histData.insiderData } : {}),
+                };
+            }
+            if (window.injectOwnershipHistory) {
+                window.injectOwnershipHistory(histData);
+            }
+            if (lbreData.value) {
+                syncManagementFromLbre(lbreData.value, histData);
+            }
+        })
+        .catch(err => {
+            console.warn('Failed to load ownership history data:', err);
+        })
+        .finally(() => {
+            historyLoading.value = false;
+        });
+}
 
 // Async Load Data
 export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', historyUrl = null, force = false, lbreUrl = null, eodUrl = null, kongloUrl = null) {
+    const effectiveHistoryUrl = historyUrl || (url && url.includes('ownership_data_') ? url.replace('ownership_data_', 'ownership_history_') : '/desk-brief/ownership-intelligence/history');
+
     if (dataLoaded.value && !force) {
         const targetEodUrl = eodUrl || '/storage/ownership_data/avenir_eod.json';
         const targetKongloUrl = kongloUrl || '/storage/ownership_data/avenir_konglo.json';
@@ -298,6 +360,9 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
                 window.AVENIR_KONGLO = kongloData.value.groups || [];
                 window.AVENIR_ANAK = kongloData.value.anak || {};
             }
+        }
+        if (!historyOwnershipData.value || effectiveHistoryUrl !== _lastFetchedHistoryUrl) {
+            fetchHistoryData(effectiveHistoryUrl);
         }
         if (typeof window !== 'undefined') {
             nextTick(() => {
@@ -315,9 +380,11 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
     if (force) {
         dataLoaded.value = false;
         lbreLoaded.value = false;
+        historyOwnershipData.value = null;
     }
 
-    // Start LBRE, EOD & Konglo fetch immediately in parallel (do not wait behind main ownership JSON)
+    // Start History, LBRE, EOD & Konglo fetch immediately in parallel (do not wait behind main ownership JSON)
+    fetchHistoryData(effectiveHistoryUrl);
     fetchLbreAndEod(lbreUrl, eodUrl, kongloUrl);
 
     try {
@@ -377,32 +444,6 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
                 }
             })
             .catch(err => console.warn('Failed to load Via data:', err));
-
-        // Fetch history data asynchronously if available
-        const effectiveHistoryUrl = historyUrl || (url && url.includes('ownership_data_') ? url.replace('ownership_data_', 'ownership_history_') : '/desk-brief/ownership-intelligence/history');
-        if (effectiveHistoryUrl) {
-            fetch(effectiveHistoryUrl).then(hRes => {
-                if (hRes.ok) return hRes.json();
-                throw new Error('History fetch failed');
-            }).then(histData => {
-                historyOwnershipData.value = histData;
-                if (rawOwnershipData.value && histData && typeof histData === 'object') {
-                    rawOwnershipData.value = {
-                        ...rawOwnershipData.value,
-                        ...(histData.monthlyData ? { monthlyData: histData.monthlyData } : {}),
-                        ...(histData.insiderData ? { insiderData: histData.insiderData } : {}),
-                    };
-                }
-                if (window.injectOwnershipHistory) {
-                    window.injectOwnershipHistory(histData);
-                }
-                if (lbreData.value) {
-                    syncManagementFromLbre(lbreData.value, histData);
-                }
-            }).catch(err => {
-                console.warn('Failed to load ownership history data:', err);
-            });
-        }
     } catch (err) {
         console.error('Failed to load ownership data:', err);
         loadError.value = err.message || 'Gagal memuat data.';
