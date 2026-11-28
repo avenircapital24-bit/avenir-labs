@@ -420,12 +420,38 @@ function scrollCard(targetId, direction) {
 .vl-info:hover,.vl-info.on{color:var(--text,#e7efe9)}
 
 /* Tombol Switch Periode .hr */
-.hr{display:inline-flex !important;align-items:center !important;gap:3px !important;margin-left:auto;user-select:none}
-.hr button{background:#09100e !important;border:1px solid var(--border,#23322d) !important;color:var(--text-dim,#8fa09a) !important;
-  border-radius:4px !important;padding:3px 8px !important;font-size:10.5px !important;font-family:var(--font-sans,system-ui) !important;
-  font-weight:500 !important;cursor:pointer !important;line-height:1 !important;height:24px !important;display:inline-flex !important;
-  align-items:center !important;justify-content:center !important;transition:all .15s ease !important;white-space:nowrap !important}
-.hr button:hover{color:var(--text,#e7efe9) !important;border-color:rgba(53,208,111,0.4) !important;background:rgba(53,208,111,0.08) !important}
+.hr {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  margin-left: auto;
+  user-select: none
+}
+
+.hr button {
+  background: #09100e !important;
+  border: 1px solid var(--border, #23322d) !important;
+  color: var(--text-dim, #8fa09a) !important;
+  padding: 3px 8px !important;
+  font-size: 10.5px !important;
+  font-family: var(--font-sans, system-ui) !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  line-height: 1 !important;
+  height: 24px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all .15s ease !important;
+  white-space: nowrap !important
+}
+
+.hr button:hover {
+  color: var(--text, #e7efe9) !important;
+  border-color: rgba(53, 208, 111, 0.4) !important;
+  background: rgba(53, 208, 111, 0.08) !important
+}
+
 .hr button.on{background:rgba(53,208,111,0.16) !important;border-color:var(--green,#35d06f) !important;color:var(--green,#35d06f) !important;font-weight:700 !important}
 
 .adh-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:120;width:min(340px,calc(100vw - 48px));

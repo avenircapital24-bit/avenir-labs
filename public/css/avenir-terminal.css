@@ -354,7 +354,6 @@ header.hero {
 .tog .sw:after,
 select,
 input,
-.av-app button,
 .ch-grp,
 .ft-tabs,
 .tabs,
@@ -363,9 +362,7 @@ input,
 .pills,
 .ft-pills,
 .own-toggle,
-.fs-btn,
 .cr,
-.cr button,
 .hb,
 .flag,
 .dec,
@@ -395,12 +392,10 @@ input,
 .stat-pill,
 .tag,
 .rsk-toggle,
-.rsk-toggle button,
 .presets,
 .fs-toggle-grp,
 .chd,
 #chTypeMobile,
-#chTypeMobile button,
 .vl-kpi,
 .vl-kpi .v span,
 .hero-pill,
@@ -632,22 +627,14 @@ html:has(.terminal-page-wrapper) button[aria-label^="Buka menu akun"] {
 select,
 input,
 .ch-grp,
-.ch-grp button,
 .ft-tabs,
-.ft-tabs button,
 .tabs,
-.tabs button,
 .toggle-group,
-.toggle-group button,
 .own-toggle,
-.own-toggle button,
-.fs-btn,
-.cr button,
 .tv-modal-content,
 .sg,
 .rsk-tab,
 .finlatest,
-.iv-in input,
 .iv-reset,
 .smi-st,
 .smi-grid,
@@ -658,7 +645,6 @@ input,
 .tabnav-arrow-btn,
 .card-arrow-btn,
 .rsk-toggle,
-.rsk-toggle button,
 .presets,
 .fs-toggle-grp,
 .hb,
@@ -1070,7 +1056,7 @@ input.rng:focus {
 .cr button {
     background: var(--bg) !important;
     border: none !important;
-    border-radius: 4px !important;
+    border-radius: none !important;
     color: var(--text-dim, #8fa09a) !important;
     font-family: var(--mono) !important;
     font-size: 11px !important;
@@ -1167,6 +1153,7 @@ input.rng:focus {
     margin-bottom: 0 !important;
     user-select: none !important;
     vertical-align: middle !important;
+    border-radius: 4px;
 }
 .hr button {
     background: transparent !important;
@@ -2971,7 +2958,6 @@ footer b,
     padding: 5px 14px !important;
     cursor: pointer;
     letter-spacing: 0.03em;
-    border-radius: 6px;
 }
 .cr button:not(:last-child) {
     border-right: none;
@@ -6332,7 +6318,6 @@ table.rsk-stat.fl-sum.fl-pl {
 .tog,
 select,
 input,
-button,
 .ch-grp,
 .ft-tabs,
 .tabs,
@@ -6341,8 +6326,6 @@ button,
 .pills,
 .ft-pills,
 .own-toggle,
-.fs-btn,
-.cr button,
 .ft-yoy,
 .ft-lbl,
 .stat-pill,
@@ -7182,8 +7165,7 @@ html[data-theme="light"] .terminal-page-wrapper .fs-table th {
     #flowBadges {
         display: grid !important;
         grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
-        gap: 0 !important;
-        background: var(--border) !important;
+        gap: 8px !important;
         margin: 0 !important;
         padding: 0 !important;
     }
@@ -7198,7 +7180,7 @@ html[data-theme="light"] .terminal-page-wrapper .fs-table th {
     #pfStrip {
         display: grid !important;
         grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-        gap: 1px !important;
+        gap: 8px !important;
         margin: 0 !important;
         padding: 0 !important;
     }
@@ -7210,7 +7192,6 @@ html[data-theme="light"] .terminal-page-wrapper .fs-table th {
     #flowBadges > div,
     #pfStrip > div {
         background: var(--bg) !important;
-        border: none !important;
         border-radius: 4px !important;
         padding: 12px 16px !important;
         display: flex !important;

@@ -1042,6 +1042,7 @@ onMounted(() => {
 .fs-pills {
   display: inline-flex;
   background: #09100e;
+  border-radius: 8px;
 }
 .fs-pill {
   background: transparent;
