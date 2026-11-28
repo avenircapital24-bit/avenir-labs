@@ -116,11 +116,11 @@
                                 {{ (st.net_score ?? 0) > 0 ? '+' : '' }}{{ st.net_score ?? '—' }}
                             </button>
                         </td>
-                        <td v-if="isHistorical" :class="['v', (st.outcome_next ?? 1.5) >= 0 ? 'up' : 'dn']">
-                            {{ (st.outcome_next ?? 1.5) >= 0 ? '+' : '' }}{{ Number(st.outcome_next ?? 1.5).toFixed(1) }}%
+                        <td v-if="isHistorical" :class="['v', st.outcome_next != null ? (st.outcome_next >= 0 ? 'up' : 'dn') : '']">
+                            {{ st.outcome_next != null ? ((st.outcome_next >= 0 ? '+' : '') + Number(st.outcome_next).toFixed(1) + '%') : '—' }}
                         </td>
-                        <td v-if="isHistorical" :class="['v', (st.outcome_now ?? 3.2) >= 0 ? 'up' : 'dn']">
-                            {{ (st.outcome_now ?? 3.2) >= 0 ? '+' : '' }}{{ Number(st.outcome_now ?? 3.2).toFixed(1) }}%
+                        <td v-if="isHistorical" :class="['v', st.outcome_now != null ? (st.outcome_now >= 0 ? 'up' : 'dn') : '']">
+                            {{ st.outcome_now != null ? ((st.outcome_now >= 0 ? '+' : '') + Number(st.outcome_now).toFixed(1) + '%') : '—' }}
                         </td>
                     </tr>
                     <tr v-if="!stocks || stocks.length === 0">

@@ -200,6 +200,7 @@ function buildConsensus(i, NETI) {
     const r = byT.get(t);
     if (!r || net < 3) return;
     if (!(r.rngPct != null && r.rngPct < KONS_RNG)) return;
+    if (Math.abs(r.chg) >= KONS_RNG) return;
     const en = entryInfo(t, i);
     const card = {
       symbol: t,

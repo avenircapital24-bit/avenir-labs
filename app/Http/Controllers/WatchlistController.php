@@ -762,6 +762,11 @@ class WatchlistController extends Controller
 
             $activeConsensus = [];
             foreach ($tradingHits as $sym => $hitInfo) {
+                $st = $tradingDetails[$sym] ?? [];
+                $rng = (float)($st['rngPct'] ?? $st['rng_pct'] ?? 0);
+                $chg = abs((float)($st['chg_1d'] ?? $st['chg'] ?? 0));
+                if ($rng >= 10 || $chg >= 10) continue;
+
                 $netScore = $hitInfo['pos'] - $hitInfo['warn'];
                 if ($netScore >= 3) {
                     $activeConsensus[] = $buildCard($sym, $hitInfo);
@@ -770,6 +775,11 @@ class WatchlistController extends Controller
 
             if (empty($activeConsensus)) {
                 foreach ($tradingHits as $sym => $hitInfo) {
+                    $st = $tradingDetails[$sym] ?? [];
+                    $rng = (float)($st['rngPct'] ?? $st['rng_pct'] ?? 0);
+                    $chg = abs((float)($st['chg_1d'] ?? $st['chg'] ?? 0));
+                    if ($rng >= 10 || $chg >= 10) continue;
+
                     $netScore = $hitInfo['pos'] - $hitInfo['warn'];
                     if ($netScore >= 2) {
                         $activeConsensus[] = $buildCard($sym, $hitInfo);
@@ -784,8 +794,13 @@ class WatchlistController extends Controller
                 return $b['close'] <=> $a['close'];
             });
 
+            $active4 = array_values(array_filter($activeConsensus, fn($c) => $c['net_score'] >= 4));
+            $active3 = array_values(array_filter($activeConsensus, fn($c) => $c['net_score'] === 3));
+
             $data['consensus'] = [
                 'active'  => array_slice($activeConsensus, 0, 12),
+                'active4' => array_slice($active4, 0, 12),
+                'active3' => array_slice($active3, 0, 8),
                 'removed' => [],
             ];
         }

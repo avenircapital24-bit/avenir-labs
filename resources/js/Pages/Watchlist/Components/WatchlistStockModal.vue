@@ -30,16 +30,21 @@
                 <!-- Price & Score Header -->
                 <div class="mprice">
                     <span class="p">Rp {{ formatNum(stockData.close) }}</span>
-                    <span :class="['c', stockData.chg_1d >= 0 ? 'up' : 'dn']">
-                        {{ stockData.chg_1d >= 0 ? '+' : '' }}{{ stockData.chg_1d }}%
+                    <span :class="['c', (stockData.chg_1d ?? 0) >= 0 ? 'up' : 'dn']">
+                        {{ formatPct(stockData.chg_1d, 2) }}
                     </span>
                     <span :class="['conf', netScoreClass(stockData.net_score)]">
                         skor {{ stockData.net_score > 0 ? '+' : '' }}{{ stockData.net_score }}
                     </span>
                     <span class="mstat" v-if="stockData.entry">
-                        masuk konsensus {{ stockData.entry.date }} · hari ke-{{ (stockData.entry.days || 0) + 1 }}
-                        <template v-if="stockData.entry.ret != null">
-                            · <span :class="stockData.entry.ret >= 0 ? 'up' : 'dn'">{{ stockData.entry.ret >= 0 ? '+' : '' }}{{ stockData.entry.ret?.toFixed(2) }}%</span> sejak masuk
+                        <template v-if="stockData.entry.pending">
+                            masuk konsensus: buka sesi berikutnya
+                        </template>
+                        <template v-else>
+                            masuk konsensus {{ stockData.entry.date }} · hari ke-{{ (stockData.entry.days || 0) + 1 }}
+                            <template v-if="stockData.entry.ret != null">
+                                · <span :class="stockData.entry.ret >= 0 ? 'up' : 'dn'">{{ formatPct(stockData.entry.ret, 2) }}</span> sejak masuk
+                            </template>
                         </template>
                     </span>
                 </div>
@@ -238,9 +243,12 @@ const formatNum = (val) => {
     return Number(val).toLocaleString('id-ID');
 };
 
-const formatPct = (val) => {
-    if (val === null || val === undefined) return '—';
-    return (val >= 0 ? '+' : '') + Number(val).toFixed(1) + '%';
+const formatPct = (val, decimals = 1) => {
+    if (val === null || val === undefined || val === '') return '—';
+    const num = typeof val === 'number' ? val : parseFloat(String(val).replace(/[^0-9.-]/g, ''));
+    if (isNaN(num)) return '—';
+    const sign = num > 0 ? '+' : '';
+    return `${sign}${num.toFixed(decimals)}%`;
 };
 
 const formatVal = (val) => {
