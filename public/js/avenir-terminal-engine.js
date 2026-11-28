@@ -90,6 +90,90 @@ function installChartTouchOverlays(root = document) {
 
 installChartTouchOverlays();
 
+(function installTerminalMasonry() {
+  const shell = document.querySelector('.shell');
+  if (!shell) return;
+
+  const desktop = window.matchMedia('(min-width: 860px)');
+  const observedItems = new Set();
+  let resizeObserver = null;
+  let frame = 0;
+
+  function collectGridItems() {
+    const items = [];
+    (function collect(parent) {
+      Array.from(parent.children).forEach(child => {
+        const display = getComputedStyle(child).display;
+        if (display === 'none') return;
+        if (display === 'contents') collect(child);
+        else items.push(child);
+      });
+    })(shell);
+    return items;
+  }
+
+  function layout() {
+    const items = collectGridItems();
+    const currentItems = new Set(items);
+
+    // Cleanup item yang hilang
+    observedItems.forEach(item => {
+      if (currentItems.has(item)) return;
+      if (resizeObserver) resizeObserver.unobserve(item);
+      item.style.removeProperty('grid-row-end');
+      observedItems.delete(item);
+    });
+
+    if (!desktop.matches) {
+      shell.classList.remove('terminal-masonry-ready');
+      items.forEach(item => item.style.removeProperty('grid-row-end'));
+      return;
+    }
+
+    // Reset agar tinggi terukur natural
+    shell.classList.remove('terminal-masonry-ready');
+    items.forEach(item => item.style.removeProperty('grid-row-end'));
+
+    const rowSize = 8;
+    const rowGap = 10;
+
+    items.forEach(item => {
+      if (!observedItems.has(item)) {
+        if (resizeObserver) resizeObserver.observe(item);
+        observedItems.add(item);
+      }
+      const style = getComputedStyle(item);
+      const margins = (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+      const height = Math.max(item.getBoundingClientRect().height, item.scrollHeight) + margins;
+      const span = Math.max(1, Math.ceil((height + rowGap) / (rowSize + rowGap)));
+      item.style.setProperty('grid-row-end', `span ${span}`, 'important');
+    });
+
+    shell.classList.add('terminal-masonry-ready');
+  }
+
+  function scheduleLayout() {
+    if (frame) return;
+    frame = window.requestAnimationFrame(() => { frame = 0; layout(); });
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(scheduleLayout);
+    resizeObserver.observe(shell);
+  }
+
+  window.addEventListener('resize', scheduleLayout, { passive: true });
+  window.addEventListener('terminal-tab-switched', scheduleLayout);
+  window.addEventListener('terminal-masonry-recalculate', scheduleLayout);
+  window.addEventListener('emiten-financials-loaded', () => setTimeout(scheduleLayout, 450)); 
+  if (typeof desktop.addEventListener === 'function') {
+    desktop.addEventListener('change', scheduleLayout);
+  } else {
+    desktop.addListener(scheduleLayout);
+  }
+  scheduleLayout();
+})();
+
 function applyChartDefaults() {
   if (typeof Chart === 'undefined') return;
   Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';

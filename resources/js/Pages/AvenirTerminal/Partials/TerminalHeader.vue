@@ -9,10 +9,10 @@ const tabnavRef = ref(null);
 const currentTicker = ref('—');
 
 function initHeaderLogo(symbol) {
-  const code = (symbol && symbol !== '—') 
-    ? symbol 
-    : ((currentTicker.value && currentTicker.value !== '—') 
-      ? currentTicker.value 
+  const code = (symbol && symbol !== '—')
+    ? symbol
+    : ((currentTicker.value && currentTicker.value !== '—')
+      ? currentTicker.value
       : (typeof window !== 'undefined' && window.active ? window.active : null));
 
   if (!code || code === '—') return;
@@ -28,7 +28,7 @@ function initHeaderLogo(symbol) {
       img.style.display = 'block';
       if (fall) fall.style.display = 'none';
       img.src = primaryLogo;
-      img.onerror = function() {
+      img.onerror = function () {
         if (this.src !== backupLogo) {
           this.src = backupLogo;
         } else {
@@ -108,8 +108,8 @@ function scrollTabNav(direction) {
 }
 
 function handleOpenTvModal() {
-  const code = (currentTicker.value && currentTicker.value !== '—') 
-    ? currentTicker.value 
+  const code = (currentTicker.value && currentTicker.value !== '—')
+    ? currentTicker.value
     : (typeof window !== 'undefined' ? window.active : null);
 
   if (typeof window !== 'undefined' && typeof window.openTradingViewModal === 'function') {
@@ -141,34 +141,37 @@ function handleCloseTvModal() {
 <template>
   <!-- ================= DESKTOP HEADER COMPONENT (md:block) ================= -->
   <div class="hidden md:block">
-    <span id="tlTicker" style="display:none">{{ currentTicker }}</span> 
+    <span id="tlTicker" style="display:none">{{ currentTicker }}</span>
     <span id="tlDemo" style="display:none"></span>
 
-    <header class="hero" style="margin-bottom:16px">
+    <header class="hero">
       <div class="hero-left flex items-center gap-3.5">
         <div>
           <!-- LOGO DIPINDAH KE DALAM H1 -->
           <h1 class="flex items-center justify-start gap-2 flex-wrap">
             <span id="heroTk">—</span>
-            <div class="w-10 h-10 rounded-none overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
+            <div
+              class="w-10 h-10 rounded-none overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative"
+              id="heroLogoWrap">
               <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-none" />
-              <div id="heroLogoFallback" class="w-full h-full rounded-none bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
+              <div id="heroLogoFallback"
+                class="w-full h-full rounded-none bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
                 {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
               </div>
             </div>
             <!-- <span id="heroTkBadge"></span>  -->
             <span class="name" id="heroName">—</span>
           </h1>
-          
+
           <div class="price-row">
             <span class="price-now" id="heroPx">—</span>
             <span class="price-chg" id="heroChg">—</span>
           </div>
           <div class="hero-meta" id="heroMeta"></div>
-            <div class="hero-right">
-              <div class="hero-em-wrapper" v-once>
+          <div class="hero-right">
+            <div class="hero-em-wrapper" v-once>
               <select id="emSel" style="width:100%"></select>
-            </div>        
+            </div>
           </div>
         </div>
       </div>
@@ -183,18 +186,25 @@ function handleCloseTvModal() {
         <div class="flex items-center gap-1.5 flex-wrap">
           <h1 class="text-xl font-bold text-white font-mono tracking-tight" id="mHeroTk">{{ currentTicker }}</h1>
           <span id="mHeroTkBadge"></span>
-          <span class="px-1.5 py-0.5 text-[9.5px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-none font-mono font-bold">4x</span>
-          <span class="px-1.5 py-0.5 text-[9.5px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-none font-mono font-bold">TL</span>
+          <span
+            class="px-1.5 py-0.5 text-[9.5px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-none font-mono font-bold">4x</span>
+          <span
+            class="px-1.5 py-0.5 text-[9.5px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-none font-mono font-bold">TL</span>
           <span class="p-0.5 rounded-none bg-emerald-500/20 text-emerald-400">
-            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
+            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
+            </svg>
           </span>
         </div>
         <p class="text-[11px] text-gray-400 mt-0.5 leading-tight" id="mHeroName">—</p>
       </div>
 
-      <div class="w-9 h-9 rounded-none bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="mHeroLogoWrap">
+      <div
+        class="w-9 h-9 rounded-none bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative"
+        id="mHeroLogoWrap">
         <img id="mHeroLogo" src="" alt="" class="w-full h-full object-contain rounded-none" />
-        <div id="mHeroLogoFallback" class="w-full h-full rounded-none bg-emerald-900/80 text-emerald-300 font-bold text-[10px] items-center justify-center font-mono uppercase hidden">
+        <div id="mHeroLogoFallback"
+          class="w-full h-full rounded-none bg-emerald-900/80 text-emerald-300 font-bold text-[10px] items-center justify-center font-mono uppercase hidden">
           {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
         </div>
       </div>
@@ -236,8 +246,8 @@ function handleCloseTvModal() {
       <p class="text-xs font-semibold text-gray-300 mb-3 pb-2 border-b border-gray-800">Perusahaan memiliki Notasi Khusus sebagai berikut:</p>
 
       <div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1" id="notasiModalList"> -->
-        <!-- Notasi Khusus items rendered dynamically -->
-      <!-- </div>
+  <!-- Notasi Khusus items rendered dynamically -->
+  <!-- </div>
 
       <div class="mt-5 pt-3 border-t border-gray-800 flex justify-end">
         <button onclick="document.getElementById('notasiModalOverlay').style.display='none'" class="px-4 py-2 text-xs font-bold bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40 rounded-none transition-all cursor-pointer">
@@ -253,15 +263,17 @@ function handleCloseTvModal() {
       <div class="tv-modal-header">
         <div class="tv-modal-title flex items-center gap-3">
           <div class="flex items-center gap-2">
-            <span id="tvModalSymbol" class="font-mono text-lg font-extrabold text-emerald-400">{{ currentTicker }}</span>
-            <span class="text-xs px-2 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded font-mono font-bold">IDX</span>
+            <span id="tvModalSymbol" class="font-mono text-lg font-extrabold text-emerald-400">{{ currentTicker
+              }}</span>
+            <span
+              class="text-xs px-2 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded font-mono font-bold">IDX</span>
           </div>
           <span class="text-gray-400 text-xs sm:text-sm hidden sm:inline">• TradingView Interactive Chart</span>
         </div>
         <div class="flex items-center gap-3">
           <button id="btnTvClose" @click="handleCloseTvModal" class="tv-modal-close" title="Tutup Modal (ESC)">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
@@ -274,64 +286,137 @@ function handleCloseTvModal() {
 
   <!-- Sticky Subnav Bar -->
   <div class="tabnav-wrapper">
-    <button 
-      type="button" 
-      @click="scrollTabNav('left')" 
-      class="tabnav-arrow-btn left-arrow" 
-      title="Geser Tab Kiri" 
-      aria-label="Geser Tab Kiri"
-    >
+    <button type="button" @click="scrollTabNav('left')" class="tabnav-arrow-btn left-arrow" title="Geser Tab Kiri"
+      aria-label="Geser Tab Kiri">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
       </svg>
     </button>
 
     <div ref="tabnavRef" class="tabnav view-tabs" id="mainTabs">
-      <button class="fk on" data-v="financial">Fundamental</button>
-      <button class="fk" data-v="fs">Finansial</button>
-      
-      <button class="fk" data-v="risk" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
-        Technical &amp; Risk <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
-      </button>
-      
-      <button class="fk" data-v="trx" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
-        Transaksi <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
-      </button>
-      
-      <button class="fk" data-v="pola" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
-        Pola <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
-      </button>
-      
-      <button class="fk" data-v="algo" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
-        Algo <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
-      </button>
-      
-      <button class="fk" data-v="quant" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
-        Quant <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
-      </button>
-      
-      <button class="fk" data-v="flow" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
-        Flow <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
-      </button>
-      
-      <button class="fk" data-v="profile">Profile</button>
+      <div class="tab-group">
+        <span class="tab-group-label">Emiten</span>
+        <div class="tab-group-items">
+          <!-- Fundamental -->
+          <button class="fk on inline-flex items-center gap-2" data-v="financial">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6"/>
+            </svg>
+            Fundamental
+          </button>
+
+          <!-- Finansial -->
+          <button class="fk inline-flex items-center gap-2" data-v="fs">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="3" width="14" height="18" rx="1.5"/>
+              <path d="M8 7h8v3H8z"/>
+              <path d="M8 14h2m4 0h2M8 17h2m4 0h2"/>
+            </svg>
+            Finansial
+          </button>
+
+          <!-- Technical & Risk -->
+          <button class="fk inline-flex items-center gap-2" data-v="risk" :disabled="isTrial"
+            :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12h4l3-6 4 12 3-6h4"></path>
+            </svg>
+            Technical &amp; Risk
+            <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+          </button>
+
+          <!-- Transaksi -->
+          <button class="fk inline-flex items-center gap-2" data-v="trx" :disabled="isTrial"
+            :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 8h14m-4-4 4 4-4 4M19 16H5m4-4-4 4 4 4"></path>
+            </svg>
+            Transaksi
+            <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+          </button>
+
+          <!-- Flow -->
+          <button class="fk inline-flex items-center gap-2" data-v="flow" :disabled="isTrial"
+            :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round"> 
+              <path d="M6 3v18M6 16c0-7 12-3 12-12m-4 2 4-3 3 4"/>
+            </svg>
+            Flow
+            <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+          </button>
+
+          <!-- Profile -->
+          <button class="fk inline-flex items-center gap-2" data-v="profile">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 20h16M7 20V5l10-2v17M10 8h1m2 0h1m-4 4h1m2 0h1m-4 4h1m2 0h1"/>
+            </svg>
+            Profile
+          </button>
+        </div>
+      </div>
+
+
+      <div class="tab-group">
+        <span class="tab-group-label">Riset</span>
+        <div class="tab-group-items">
+          <!-- Pola -->
+          <button class="fk inline-flex items-center gap-2" data-v="pola" :disabled="isTrial"
+            :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="m3 17 5-8 4 5 5-9 4 4M3 21h18"></path>
+            </svg>
+            Pola
+            <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+          </button>
+
+          <!-- Algo -->
+          <button class="fk inline-flex items-center gap-2" data-v="algo" :disabled="isTrial"
+            :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"></path>
+            </svg>
+            Algo
+            <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+          </button>
+
+          <!-- Quant -->
+          <button class="fk inline-flex items-center gap-2" data-v="quant" :disabled="isTrial"
+            :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 5H6l7 7-7 7h12"/>
+            </svg>
+            Quant
+            <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+          </button>
+        </div>
+      </div>
+
+
+
+
     </div>
 
-    <button 
-      type="button" 
-      @click="scrollTabNav('right')" 
-      class="tabnav-arrow-btn right-arrow" 
-      title="Geser Tab Kanan" 
-      aria-label="Geser Tab Kanan"
-    >
+    <button type="button" @click="scrollTabNav('right')" class="tabnav-arrow-btn right-arrow" title="Geser Tab Kanan"
+      aria-label="Geser Tab Kanan">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
       </svg>
     </button>
   </div>
-  
+
   <div class="nav" style="display:none">
-    <span class="nv on" data-v="financial"></span><span class="nv" data-v="fs"></span><span class="nv" data-v="risk"></span><span class="nv" data-v="trx"></span><span class="nv" data-v="pola"></span><span class="nv" data-v="algo"></span><span class="nv" data-v="quant"></span><span class="nv" data-v="flow"></span><span class="nv" data-v="profile"></span>
+    <span class="nv on" data-v="financial"></span><span class="nv" data-v="fs"></span><span class="nv"
+      data-v="risk"></span><span class="nv" data-v="trx"></span><span class="nv" data-v="pola"></span><span class="nv"
+      data-v="algo"></span><span class="nv" data-v="quant"></span><span class="nv" data-v="flow"></span><span class="nv"
+      data-v="profile"></span>
   </div>
 </template>
-
