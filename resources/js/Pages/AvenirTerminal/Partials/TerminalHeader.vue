@@ -392,11 +392,7 @@ function handleCloseTvModal() {
             :class="{ 'opacity-50 cursor-not-allowed': isTrial }" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
               stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 5H6l7 7-7 7h12"></path>
-              <circle cx="8" cy="15" r="1" />
-              <circle cx="11" cy="11" r="1" />
-              <circle cx="14" cy="13" r="1" />
-              <circle cx="19" cy="6" r="1" />
+              <path d="M18 5H6l7 7-7 7h12"/>
             </svg>
             Quant
             <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>

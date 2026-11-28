@@ -12,6 +12,14 @@ let finLoadingListener = null;
 let finLoadedListener = null;
 let activeTickerCode = null;
 let financialsLoadingCode = null;
+let masonryTimer = null;
+
+function requestMasonryRecalc() {
+  clearTimeout(masonryTimer);
+  masonryTimer = setTimeout(() => {
+    window.dispatchEvent(new Event('terminal-masonry-recalculate'));
+  }, 450);
+}
 
 onMounted(() => {
   activeTickerCode = window.__terminalAPI?.getActive?.() || null;
@@ -64,6 +72,9 @@ onMounted(() => {
   window.addEventListener('terminal-tab-switched', switchedListener);
   window.addEventListener('emiten-financials-loading', finLoadingListener);
   window.addEventListener('emiten-financials-loaded', finLoadedListener);
+  window.addEventListener('terminal-booted', requestMasonryRecalc);
+  window.addEventListener('emiten-financials-loaded', requestMasonryRecalc);
+  window.addEventListener('terminal-tab-switched', requestMasonryRecalc);
 
   // Safety fallback timeout
   setTimeout(() => {
@@ -78,6 +89,10 @@ onUnmounted(() => {
   if (switchedListener) window.removeEventListener('terminal-tab-switched', switchedListener);
   if (finLoadingListener) window.removeEventListener('emiten-financials-loading', finLoadingListener);
   if (finLoadedListener) window.removeEventListener('emiten-financials-loaded', finLoadedListener);
+  clearTimeout(masonryTimer);
+  window.removeEventListener('terminal-booted', requestMasonryRecalc);
+  window.removeEventListener('emiten-financials-loaded', requestMasonryRecalc);
+  window.removeEventListener('terminal-tab-switched', requestMasonryRecalc);
 });
 
 function scrollCard(targetId, direction) {
@@ -155,6 +170,7 @@ function showFullSummaryModal() {
   }
   openCardInfo('Ringkasan Analisis Fundamental', content);
 }
+
 </script>
 
 <template>
@@ -227,7 +243,7 @@ function showFullSummaryModal() {
         </div>
       </Transition>
 
-      <div id="fbody" :class="{ 'hidden': isTabLoading }" class="contents"></div>
+      <div id="fbody" :class="{ 'hidden': isTabLoading }" class="view-body panel-flow is-packed"></div>
 
       <!-- ROW 1: Income Statement & Balance Sheet -->
         <!-- Income Statement -->
@@ -359,7 +375,7 @@ function showFullSummaryModal() {
         </div> -->
 
         <!-- Valuasi -->
-        <div class="card g-col-2 g-row-2">
+        <div class="card g-col-2">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
@@ -383,7 +399,7 @@ function showFullSummaryModal() {
         </div>
 
           <!-- Laba vs Harga -->
-          <div class="card g-col-2 g-row-2">
+          <div class="card g-col-2">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">
@@ -403,7 +419,7 @@ function showFullSummaryModal() {
 
 
         <!-- Sankey Diagram Laba Rugi -->
-        <div class="card g-col-3 g-row-2" id="sankeyCard">
+        <div class="card panel-wide" id="sankeyCard">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
@@ -505,7 +521,7 @@ function showFullSummaryModal() {
         <!-- Grid Analisis Fundamental -->
 
           <!-- Pertumbuhan -->
-          <div class="card g-col-2">
+          <div class="card">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">Pertumbuhan</div>
@@ -522,7 +538,7 @@ function showFullSummaryModal() {
           </div>
 
           <!-- Dekomposisi DuPont -->
-            <div class="card g-col-2">
+            <div class="card">
               <div class="chd">
                 <div class="chd-left">
                   <div class="t">Dekomposisi DuPont</div>
@@ -540,7 +556,7 @@ function showFullSummaryModal() {
             </div>
 
             <!-- Posisi vs Peer Sub-Industri -->
-            <div class="card g-col-2">
+            <div class="card">
               <div class="chd">
                 <div class="chd-left">
                   <div class="t">Posisi vs Peer Sub-Industri</div>
@@ -559,7 +575,7 @@ function showFullSummaryModal() {
 
 
           <!-- Kualitas Laba & Kesehatan Neraca -->
-          <div class="card g-col-2">
+          <div class="card">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">Kualitas Laba &amp; Kesehatan Neraca</div>
