@@ -217,10 +217,22 @@
       <div class="sv-listhead"><b>Saham</b><span>{{ X.holdings.length }} saham</span></div>
       <div class="sv-list">
         <div v-for="h in X.holdings" :key="h.symbol" class="sv-row">
-          <div class="sv-l">
-            <b>{{ h.symbol }}</b>
-            <span>{{ nf(h.lots) }} lot · avg {{ nf(h.avg) }}</span>
-            <small>Bobot {{ nf(h.weight, 1) }}% · Yield {{ h.yld != null ? nf(h.yld, 1) + '%' : '—' }}</small>
+          <div class="sv-l flex items-center gap-2">
+            <img 
+              v-if="!failedLogos[h.symbol]" 
+              :src="getLogoUrl(h.symbol)" 
+              :alt="h.symbol" 
+              class="w-5 h-5 rounded object-contain bg-white/5 shrink-0" 
+              @error="onLogoError(h.symbol)" 
+            />
+            <div v-else class="w-5 h-5 rounded bg-emerald-500/20 text-emerald-400 font-bold text-[9px] flex items-center justify-center shrink-0 uppercase">
+              {{ (h.symbol || '').slice(0, 2) }}
+            </div>
+            <div>
+              <b>{{ h.symbol }}</b>
+              <span>{{ nf(h.lots) }} lot · avg {{ nf(h.avg) }}</span>
+              <small>Bobot {{ nf(h.weight, 1) }}% · Yield {{ h.yld != null ? nf(h.yld, 1) + '%' : '—' }}</small>
+            </div>
           </div>
           <div class="sv-r">
             <b>{{ cp(h.value) }}</b>
@@ -246,14 +258,26 @@
       </div>
       <div class="sv-list">
         <div v-for="(v, idx) in filteredDivs" :key="idx" class="sv-row" :class="{ 'sv-miss': v.status === 'lewat' }">
-          <div class="sv-l">
-            <b>{{ v.symbol }}</b>
-            <span>{{ v.typ ? v.typ + ' · ' : '' }}Rp{{ nf(v.dps, v.dps % 1 ? 2 : 0) }}/lbr<template v-if="v.status !== 'lewat'"> · {{ nf(v.lots) }} lot</template></span>
-            <small>
-              Cum {{ dd(v.cum) }}
-              <template v-if="v.status === 'lewat' && v.why"> · {{ v.why }}</template>
-              <template v-else-if="v.pay"> · bayar {{ dd(v.pay) }}</template>
-            </small>
+          <div class="sv-l flex items-center gap-2">
+            <img 
+              v-if="!failedLogos[v.symbol]" 
+              :src="getLogoUrl(v.symbol)" 
+              :alt="v.symbol" 
+              class="w-5 h-5 rounded object-contain bg-white/5 shrink-0" 
+              @error="onLogoError(v.symbol)" 
+            />
+            <div v-else class="w-5 h-5 rounded bg-emerald-500/20 text-emerald-400 font-bold text-[9px] flex items-center justify-center shrink-0 uppercase">
+              {{ (v.symbol || '').slice(0, 2) }}
+            </div>
+            <div>
+              <b>{{ v.symbol }}</b>
+              <span>{{ v.typ ? v.typ + ' · ' : '' }}Rp{{ nf(v.dps, v.dps % 1 ? 2 : 0) }}/lbr<template v-if="v.status !== 'lewat'"> · {{ nf(v.lots) }} lot</template></span>
+              <small>
+                Cum {{ dd(v.cum) }}
+                <template v-if="v.status === 'lewat' && v.why"> · {{ v.why }}</template>
+                <template v-else-if="v.pay"> · bayar {{ dd(v.pay) }}</template>
+              </small>
+            </div>
           </div>
           <div class="sv-r">
             <template v-if="v.status === 'lewat'">
@@ -278,10 +302,22 @@
       <div class="sv-listhead"><b>Realized</b><span>jual saat rebalance</span></div>
       <div class="sv-list" v-if="X.realized.length">
         <div v-for="(x, idx) in X.realized" :key="idx" class="sv-row">
-          <div class="sv-l">
-            <b>{{ x.symbol }}</b>
-            <span>{{ nf(x.lots) }} lot · avg {{ nf(x.avg) }} → {{ nf(x.px) }}</span>
-            <small>{{ dd(x.date) }} · {{ x.full ? 'jual semua' : 'kurangi bobot' }}</small>
+          <div class="sv-l flex items-center gap-2">
+            <img 
+              v-if="!failedLogos[x.symbol]" 
+              :src="getLogoUrl(x.symbol)" 
+              :alt="x.symbol" 
+              class="w-5 h-5 rounded object-contain bg-white/5 shrink-0" 
+              @error="onLogoError(x.symbol)" 
+            />
+            <div v-else class="w-5 h-5 rounded bg-emerald-500/20 text-emerald-400 font-bold text-[9px] flex items-center justify-center shrink-0 uppercase">
+              {{ (x.symbol || '').slice(0, 2) }}
+            </div>
+            <div>
+              <b>{{ x.symbol }}</b>
+              <span>{{ nf(x.lots) }} lot · avg {{ nf(x.avg) }} → {{ nf(x.px) }}</span>
+              <small>{{ dd(x.date) }} · {{ x.full ? 'jual semua' : 'kurangi bobot' }}</small>
+            </div>
           </div>
           <div class="sv-r">
             <b :class="x.pnl >= 0 ? 'up' : 'dn'">{{ x.pnl >= 0 ? '+' : '' }}{{ cp(x.pnl) }}</b>
@@ -313,10 +349,22 @@
       <div class="sv-listhead"><b>Log transaksi</b><span>{{ tradeLogRows.length }} transaksi</span></div>
       <div class="sv-list" v-if="tradeLogRows.length">
         <div v-for="(tr, idx) in tradeLogRows" :key="idx" class="sv-row">
-          <div class="sv-l">
-            <b>{{ tr.symbol }}</b>
-            <span :class="tr.side === 'B' ? 'up' : 'dn'">{{ tr.side === 'B' ? 'Beli' : 'Jual' }} · {{ nf(tr.lots) }} lot</span>
-            <small>{{ dd(tr.date) }}</small>
+          <div class="sv-l flex items-center gap-2">
+            <img 
+              v-if="!failedLogos[tr.symbol]" 
+              :src="getLogoUrl(tr.symbol)" 
+              :alt="tr.symbol" 
+              class="w-5 h-5 rounded object-contain bg-white/5 shrink-0" 
+              @error="onLogoError(tr.symbol)" 
+            />
+            <div v-else class="w-5 h-5 rounded bg-emerald-500/20 text-emerald-400 font-bold text-[9px] flex items-center justify-center shrink-0 uppercase">
+              {{ (tr.symbol || '').slice(0, 2) }}
+            </div>
+            <div>
+              <b>{{ tr.symbol }}</b>
+              <span :class="tr.side === 'B' ? 'up' : 'dn'">{{ tr.side === 'B' ? 'Beli' : 'Jual' }} · {{ nf(tr.lots) }} lot</span>
+              <small>{{ dd(tr.date) }}</small>
+            </div>
           </div>
           <div class="sv-r">
             <b>{{ cp(tr.lots * 100 * tr.px) }}</b>
@@ -363,6 +411,11 @@ const props = defineProps({
 
 const X0 = props.investingIndex;
 const deskPortfolio = ref(null);
+const failedLogos = ref({});
+const getLogoUrl = (sym) => (sym ? `https://assets.stockbit.com/logos/companies/${sym.toUpperCase()}.png` : '');
+const onLogoError = (sym) => {
+  if (sym) failedLogos.value[sym] = true;
+};
 
 onMounted(async () => {
   try {

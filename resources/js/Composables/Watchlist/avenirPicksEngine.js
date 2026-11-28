@@ -79,7 +79,7 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     const out = [];
     for (const p of now.byCode.values()) {
       const r = p.row;
-      if (p.net < minScore || !VALID(r.rngPct) || r.rngPct >= KONS_RNG) continue;
+      if (p.net < minScore || !VALID(r.rngPct) || r.rngPct >= KONS_RNG || (VALID(r.chg) && Math.abs(r.chg) >= KONS_RNG)) continue;
       const threshold = p.net >= KONS_MIN ? KONS_MIN : KONS_MIN - 1;
       let start = at;
       for (let back = 1; back <= 8; back++) {
@@ -227,7 +227,7 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     const out = [];
     for (const p of now.byCode.values()) {
       const r = p.row;
-      if (!VALID(r.rngPct) || r.rngPct >= (cfg.maxRng ?? KONS_RNG)) continue;
+      if (!VALID(r.rngPct) || r.rngPct >= (cfg.maxRng ?? KONS_RNG) || (VALID(r.chg) && Math.abs(r.chg) >= (cfg.maxRng ?? KONS_RNG))) continue;
       {
         const e = UNI.e[r.t];
         let act = 0;

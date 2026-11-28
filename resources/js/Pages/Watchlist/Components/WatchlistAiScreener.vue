@@ -451,6 +451,11 @@ function initModule() {
   }
 
   const metricCard = (k, v, s, color = '') => `<div class="ai-metric"><div class="k">${esc(k)}</div><div class="v"${color ? ` style="color:${color}"` : ''}>${esc(v)}</div><div class="s">${esc(s)}</div></div>`;
+  const logoHTML = (symbol) => {
+    const cleanSym = esc(symbol).toUpperCase();
+    const fallback = cleanSym.slice(0, 2);
+    return `<span class="ai-logo-wrap"><img src="https://assets.stockbit.com/logos/companies/${cleanSym}.png" class="ai-logo-img" alt="${cleanSym}" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'" /><span class="ai-logo-fallback" style="display:none">${fallback}</span></span>`;
+  };
   const coverage = (rr) => D.stocks.filter((row) => rr.every((r) => r.key === 'similar' || (row[r.key] != null && !(typeof row[r.key] === 'number' && !Number.isFinite(row[r.key]))))).length;
   const viewRows = () => {
     const term = state.search.trim().toLowerCase();
@@ -534,7 +539,7 @@ function initModule() {
     const start = state.page * state.size;
     const rows = a.slice(start, start + state.size);
     $('aiResults').innerHTML =
-      `<div class="ai-table-wrap"><table class="ai-table"><thead><tr><th>Saham / sektor</th>${cols.map((k) => `<th title="${esc(F[k]?.note || '')}"><button type="button" class="ai-th${state.sort === k ? ' on' : ''}" data-sort="${k}">${esc(headings[k] || F[k].label)}${state.sort === k ? (state.sortDir === 1 ? ' ↑' : ' ↓') : ''}</button></th>`).join('')}<th>20 sesi</th><th><span class="sub">Rincian</span></th></tr></thead><tbody>${rows.map((row) => `<tr><td><button type="button" class="ai-symbol" data-detail="${esc(row.symbol)}">${esc(row.symbol)}</button><span class="ai-name" title="${esc(row.name)}">${esc(row.name)}</span><span class="ai-sector">${esc(SECTORS[row.sector] || row.sector || 'Belum terpetakan')}</span></td>${cols.map((k) => `<td class="ai-num ${k === 'ai_prob' ? (row[k] >= 55 ? 'up' : row[k] < 45 ? 'dn' : '') : ['change_pct', 'return5', 'return20', 'return63', 'ma20_gap', 'ma60_gap', 'ma_trend', 'foreign_pct5', 'bidoffer'].includes(k) ? (row[k] > 0 ? 'up' : row[k] < 0 ? 'dn' : '') : k === 'konsensus' ? (row[k] >= 3 ? 'up' : row[k] < 0 ? 'dn' : '') : k === 'rsi14' ? (row[k] < 30 ? 'dn' : row[k] > 70 ? 'up' : '') : ''}">${k === 'change_pct' ? pct(row[k], 2) : k === 'ai_prob' && row[k] != null ? `<span class="ai-score" style="--p:${row[k]}"><i></i><b>${num(row[k], 0)}</b></span>` : esc(format(k, row[k]))}</td>`).join('')}<td>${spark(row)}</td><td><button type="button" class="ai-row-open" data-detail="${esc(row.symbol)}">↗</button></td></tr>`).join('')}</tbody></table></div>`;
+      `<div class="ai-table-wrap"><table class="ai-table"><thead><tr><th>Saham / sektor</th>${cols.map((k) => `<th title="${esc(F[k]?.note || '')}"><button type="button" class="ai-th${state.sort === k ? ' on' : ''}" data-sort="${k}">${esc(headings[k] || F[k].label)}${state.sort === k ? (state.sortDir === 1 ? ' ↑' : ' ↓') : ''}</button></th>`).join('')}<th>20 sesi</th><th><span class="sub">Rincian</span></th></tr></thead><tbody>${rows.map((row) => `<tr><td><div class="ai-stock-cell">${logoHTML(row.symbol)}<div><button type="button" class="ai-symbol" data-detail="${esc(row.symbol)}">${esc(row.symbol)}</button><span class="ai-name" title="${esc(row.name)}">${esc(row.name)}</span><span class="ai-sector">${esc(SECTORS[row.sector] || row.sector || 'Belum terpetakan')}</span></div></div></td>${cols.map((k) => `<td class="ai-num ${k === 'ai_prob' ? (row[k] >= 55 ? 'up' : row[k] < 45 ? 'dn' : '') : ['change_pct', 'return5', 'return20', 'return63', 'ma20_gap', 'ma60_gap', 'ma_trend', 'foreign_pct5', 'bidoffer'].includes(k) ? (row[k] > 0 ? 'up' : row[k] < 0 ? 'dn' : '') : k === 'konsensus' ? (row[k] >= 3 ? 'up' : row[k] < 0 ? 'dn' : '') : k === 'rsi14' ? (row[k] < 30 ? 'dn' : row[k] > 70 ? 'up' : '') : ''}">${k === 'change_pct' ? pct(row[k], 2) : k === 'ai_prob' && row[k] != null ? `<span class="ai-score" style="--p:${row[k]}"><i></i><b>${num(row[k], 0)}</b></span>` : esc(format(k, row[k]))}</td>`).join('')}<td>${spark(row)}</td><td><button type="button" class="ai-row-open" data-detail="${esc(row.symbol)}">↗</button></td></tr>`).join('')}</tbody></table></div>`;
     const pages = Math.ceil(a.length / state.size);
     $('aiPagination').innerHTML = `<span>${num(start + 1, 0)}–${num(Math.min(start + state.size, a.length), 0)} dari ${num(a.length, 0)} saham · klik kode untuk alasan lolos</span><div class="ai-page-controls"><button class="ai-tool" type="button" data-page="-1" ${!state.page ? 'disabled' : ''}>←</button><span>${state.page + 1} / ${pages}</span><button class="ai-tool" type="button" data-page="1" ${state.page >= pages - 1 ? 'disabled' : ''}>→</button></div>`;
   }
@@ -572,7 +577,7 @@ function initModule() {
     if (!r) return;
     const keys = [...new Set(state.rules.map((x) => x.key).concat(['pe', 'pbv', 'roe', 'volume_ratio', 'frequency_ratio', 'lots_per_trade', 'profit_growth_ttm', 'npm_ttm', 'foreign_net5_shares']))].filter((k) => F[k] && !['sector', 'sub_industry', 'symbol', 'is_sharia'].includes(k));
     $('aiDetail').innerHTML =
-      `<div class="ai-dhead"><div><div class="ai-small-label">${esc(SECTORS[r.sector] || r.sector)} · ${esc(r.sub_industry || '')}</div><h2 id="aiDetailTitle">${esc(r.symbol)}</h2><p>${esc(r.name)}</p></div><button type="button" class="ai-close" aria-label="Tutup rincian">×</button></div>` +
+      `<div class="ai-dhead"><div><div class="ai-small-label">${esc(SECTORS[r.sector] || r.sector)} · ${esc(r.sub_industry || '')}</div><div class="flex items-center gap-2"><span class="ai-logo-wrap">${logoHTML(r.symbol)}</span><h2 id="aiDetailTitle">${esc(r.symbol)}</h2></div><p>${esc(r.name)}</p></div><button type="button" class="ai-close" aria-label="Tutup rincian">×</button></div>` +
       `<div class="ai-dprice">Rp${num(r.price, 0)}<span class="${r.change_pct >= 0 ? 'up' : 'dn'}">${pct(r.change_pct, 2)}</span></div>` +
       `<p>Penutupan ${date(D.as_of)} · nilai transaksi ${money(r.traded_value)}</p>` +
       `<div class="ai-chart"><div class="ai-chart-caption"><span>${HIST && HIST.e[symbol] ? 'Harga penutupan · MA20 · MA60' : `Harga penutupan · ${(r.chart || []).length} sesi terakhir`}</span><span id="aiChartValue">Geser di grafik untuk nilai harian</span></div>${HIST && HIST.e[symbol] ? '<div class="ai-chart-tabs"><button type="button" data-crng="63" class="on">3 bulan</button><button type="button" data-crng="20">1 bulan</button><button type="button" data-crng="999">Semua</button></div><div id="aiPriceChart"></div>' : spark(r, true)}</div>` +
@@ -1002,6 +1007,10 @@ onUnmounted(cleanupDialogs);
 .ai-table th:first-child, .ai-table td:first-child { text-align: left; padding-left: 18px; position: sticky; left: 0; z-index: 1; background: #131513; }
 .ai-table th:first-child { background: #111411; }
 .ai-table tr:hover td { background: #19221b; }
+.ai-stock-cell { display: inline-flex; align-items: flex-start; gap: 8px; text-align: left; }
+.ai-logo-wrap { width: 20px; height: 20px; margin-top: 1px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+.ai-logo-img { width: 20px; height: 20px; border-radius: 4px; object-fit: contain; background: rgba(255, 255, 255, 0.05); }
+.ai-logo-fallback { width: 20px; height: 20px; border-radius: 4px; background: rgba(16, 185, 129, 0.2); color: #34d399; font-weight: 700; font-size: 9px; display: inline-flex; align-items: center; justify-content: center; text-transform: uppercase; }
 .ai-table .ai-symbol { border: 0; background: none; color: var(--ink); font-weight: 700; font-size: 12px; letter-spacing: .025em; text-align: left; }
 .ai-name { max-width: 205px; overflow: hidden; text-overflow: ellipsis; display: block; color: var(--muted); font-size: 9.5px; margin-top: 4px; }
 .ai-sector { font-size: 9px; color: #7f9c85; display: block; margin-top: 4px; }
