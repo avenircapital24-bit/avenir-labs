@@ -74,11 +74,11 @@
                 <div class="kt flex items-center justify-between">
                     <div class="flex items-center gap-2">
                         <img 
-                            v-if="st.logo_url && !st.imgError"
-                            :src="st.logo_url" 
+                            v-if="!failedLogos[st.symbol]"
+                            :src="getLogoUrl(st)" 
                             :alt="st.symbol" 
                             class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
-                            @error="st.imgError = true"
+                            @error="onLogoError(st.symbol)"
                         />
                         <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
                             {{ st.symbol?.slice(0, 2) }}
@@ -173,11 +173,11 @@
                     <div class="kt flex items-center justify-between">
                         <div class="flex items-center gap-2">
                             <img 
-                                v-if="st.logo_url && !st.imgError"
-                                :src="st.logo_url" 
+                                v-if="!failedLogos[st.symbol]"
+                                :src="getLogoUrl(st)" 
                                 :alt="st.symbol" 
                                 class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
-                                @error="st.imgError = true"
+                                @error="onLogoError(st.symbol)"
                             />
                             <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
                                 {{ st.symbol?.slice(0, 2) }}
@@ -189,14 +189,14 @@
                     <div class="kn">{{ st.name }}</div>
                     <div class="kp">
                         <span class="v">{{ formatNum(st.close) }}</span>
-                        <span :class="st.chg_1d >= 0 ? 'up' : 'dn'">
-                            {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d?.toFixed(2) }}%
+                        <span :class="(st.chg_1d ?? 0) >= 0 ? 'up' : 'dn'">
+                            {{ formatPct(st.chg_1d, 2) }}
                         </span>
                     </div>
                     <div class="kentry">
                         Masuk {{ st.entry_date }} · hari ke-{{ (st.entry_days || 0) + 1 }}
                         <template v-if="st.entry_ret != null">
-                            · <span class="dn">{{ st.entry_ret?.toFixed(2) }}% sejak masuk</span>
+                            · <span class="dn">{{ formatPct(st.entry_ret, 2) }} sejak masuk</span>
                         </template>
                     </div>
                     <div class="ks" v-if="st.matched_screeners?.length">
@@ -288,6 +288,11 @@ const props = defineProps({
 defineEmits(['select-stock']);
 
 const activeKonsTab = ref('utama');
+const failedLogos = ref({});
+const getLogoUrl = (st) => st?.logo_url || (st?.symbol ? `https://assets.stockbit.com/logos/companies/${st.symbol.toUpperCase()}.png` : '');
+const onLogoError = (symbol) => {
+    if (symbol) failedLogos.value[symbol] = true;
+};
 
 const formatNum = (val) => {
     if (val == null) return '0';

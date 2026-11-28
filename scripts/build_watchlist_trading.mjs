@@ -102,9 +102,11 @@ const retPct = (a, b) => (a > 0 && b > 0 ? (b / a - 1) * 100 : null);
 function stockOut(r, i, extra = {}) {
   const nextC = i + 1 < N ? closeOf(r.t, i + 1) : null;
   const lastC = closeOf(r.t, N - 1);
+  const sym = r.t.toUpperCase();
   return {
-    symbol: r.t,
-    name: r.n || r.t,
+    symbol: sym,
+    name: r.n || sym,
+    logo_url: `https://assets.stockbit.com/logos/companies/${sym}.png`,
     close: r.c,
     price: r.c,
     o: r.o,
@@ -202,9 +204,11 @@ function buildConsensus(i, NETI) {
     if (!(r.rngPct != null && r.rngPct < KONS_RNG)) return;
     if (Math.abs(r.chg) >= KONS_RNG) return;
     const en = entryInfo(t, i);
+    const sym = t.toUpperCase();
     const card = {
-      symbol: t,
-      name: r.n || t,
+      symbol: sym,
+      name: r.n || sym,
+      logo_url: `https://assets.stockbit.com/logos/companies/${sym}.png`,
       close: r.c,
       chg_1d: r1(r.chg, 2),
       net_score: net,

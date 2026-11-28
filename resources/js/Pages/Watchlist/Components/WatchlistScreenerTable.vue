@@ -23,11 +23,11 @@
                         <td class="lt">
                             <div class="flex items-center gap-2">
                                 <img 
-                                    v-if="st.logo_url && !st.imgError"
-                                    :src="st.logo_url" 
+                                    v-if="!failedLogos[st.symbol]"
+                                    :src="getLogoUrl(st)" 
                                     :alt="st.symbol" 
                                     class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
-                                    @error="st.imgError = true"
+                                    @error="onLogoError(st.symbol)"
                                 />
                                 <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
                                     {{ st.symbol?.slice(0, 2) }}
@@ -84,11 +84,11 @@
                         <td class="lt">
                             <div class="flex items-center gap-2">
                                 <img 
-                                    v-if="st.logo_url && !st.imgError"
-                                    :src="st.logo_url" 
+                                    v-if="!failedLogos[st.symbol]"
+                                    :src="getLogoUrl(st)" 
                                     :alt="st.symbol" 
                                     class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
-                                    @error="st.imgError = true"
+                                    @error="onLogoError(st.symbol)"
                                 />
                                 <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
                                     {{ st.symbol?.slice(0, 2) }}
@@ -135,7 +135,13 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { ref, computed } from 'vue';
+
+const failedLogos = ref({});
+const getLogoUrl = (st) => st?.logo_url || (st?.symbol ? `https://assets.stockbit.com/logos/companies/${st.symbol.toUpperCase()}.png` : '');
+const onLogoError = (symbol) => {
+    if (symbol) failedLogos.value[symbol] = true;
+};
 
 const props = defineProps({
     stocks: {

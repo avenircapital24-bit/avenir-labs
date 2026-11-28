@@ -171,7 +171,7 @@ class WatchlistController extends Controller
         ];
 
         $dbLogo = \DB::table('master_stocks')->where('code', $cleanSymbol)->value('logo_url');
-        $logoUrl = $stockDetail['logo_url'] ?? ($dbLogo ?: "https://assets.goquant.io/logos/idx/{$cleanSymbol}.png");
+        $logoUrl = $stockDetail['logo_url'] ?? ($dbLogo ?: "https://assets.stockbit.com/logos/companies/{$cleanSymbol}.png");
 
         return response()->json([
             'symbol'        => $cleanSymbol,
@@ -827,19 +827,15 @@ class WatchlistController extends Controller
             if (isset($stock['symbol']) && !empty($stock['symbol'])) {
                 $sym = strtoupper(trim($stock['symbol']));
                 $dbLogo = $logoMap[$sym] ?? null;
-                $stock['logo_url'] = $dbLogo ?: "https://assets.goquant.io/logos/idx/{$sym}.png";
+                $stock['logo_url'] = $dbLogo ?: "https://assets.stockbit.com/logos/companies/{$sym}.png";
             }
         };
 
-        if (isset($data['consensus']['active']) && is_array($data['consensus']['active'])) {
-            for ($i = 0; $i < count($data['consensus']['active']); $i++) {
-                $attachLogo($data['consensus']['active'][$i]);
-            }
-        }
-
-        if (isset($data['consensus']['removed']) && is_array($data['consensus']['removed'])) {
-            for ($i = 0; $i < count($data['consensus']['removed']); $i++) {
-                $attachLogo($data['consensus']['removed'][$i]);
+        foreach (['active', 'active4', 'active3', 'removed'] as $k) {
+            if (isset($data['consensus'][$k]) && is_array($data['consensus'][$k])) {
+                for ($i = 0; $i < count($data['consensus'][$k]); $i++) {
+                    $attachLogo($data['consensus'][$k][$i]);
+                }
             }
         }
 

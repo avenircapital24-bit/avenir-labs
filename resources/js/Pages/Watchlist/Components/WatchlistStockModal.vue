@@ -8,8 +8,8 @@
             <div class="mhd">
                 <div class="flex items-center gap-3">
                     <img 
-                        v-if="stockData?.logo_url && !imgError"
-                        :src="stockData.logo_url" 
+                        v-if="stockData?.symbol && !imgError"
+                        :src="stockData.logo_url || `https://assets.stockbit.com/logos/companies/${stockData.symbol.toUpperCase()}.png`" 
                         :alt="stockData?.symbol" 
                         class="w-7 h-7 rounded object-contain bg-white/5 shrink-0" 
                         @error="imgError = true"
