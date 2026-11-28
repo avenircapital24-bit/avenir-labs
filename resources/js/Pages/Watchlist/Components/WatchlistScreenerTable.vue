@@ -23,11 +23,11 @@
                         <td class="lt">
                             <div class="flex items-center gap-2">
                                 <img 
-                                    v-if="st.logo_url && !st.imgError"
-                                    :src="st.logo_url" 
+                                    v-if="!failedLogos[st.symbol]"
+                                    :src="getLogoUrl(st)" 
                                     :alt="st.symbol" 
                                     class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
-                                    @error="st.imgError = true"
+                                    @error="onLogoError(st.symbol)"
                                 />
                                 <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
                                     {{ st.symbol?.slice(0, 2) }}
@@ -84,11 +84,11 @@
                         <td class="lt">
                             <div class="flex items-center gap-2">
                                 <img 
-                                    v-if="st.logo_url && !st.imgError"
-                                    :src="st.logo_url" 
+                                    v-if="!failedLogos[st.symbol]"
+                                    :src="getLogoUrl(st)" 
                                     :alt="st.symbol" 
                                     class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
-                                    @error="st.imgError = true"
+                                    @error="onLogoError(st.symbol)"
                                 />
                                 <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
                                     {{ st.symbol?.slice(0, 2) }}
@@ -116,11 +116,11 @@
                                 {{ (st.net_score ?? 0) > 0 ? '+' : '' }}{{ st.net_score ?? '—' }}
                             </button>
                         </td>
-                        <td v-if="isHistorical" :class="['v', (st.outcome_next ?? 1.5) >= 0 ? 'up' : 'dn']">
-                            {{ (st.outcome_next ?? 1.5) >= 0 ? '+' : '' }}{{ Number(st.outcome_next ?? 1.5).toFixed(1) }}%
+                        <td v-if="isHistorical" :class="['v', st.outcome_next != null ? (st.outcome_next >= 0 ? 'up' : 'dn') : '']">
+                            {{ st.outcome_next != null ? ((st.outcome_next >= 0 ? '+' : '') + Number(st.outcome_next).toFixed(1) + '%') : '—' }}
                         </td>
-                        <td v-if="isHistorical" :class="['v', (st.outcome_now ?? 3.2) >= 0 ? 'up' : 'dn']">
-                            {{ (st.outcome_now ?? 3.2) >= 0 ? '+' : '' }}{{ Number(st.outcome_now ?? 3.2).toFixed(1) }}%
+                        <td v-if="isHistorical" :class="['v', st.outcome_now != null ? (st.outcome_now >= 0 ? 'up' : 'dn') : '']">
+                            {{ st.outcome_now != null ? ((st.outcome_now >= 0 ? '+' : '') + Number(st.outcome_now).toFixed(1) + '%') : '—' }}
                         </td>
                     </tr>
                     <tr v-if="!stocks || stocks.length === 0">
@@ -135,7 +135,13 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { ref, computed } from 'vue';
+
+const failedLogos = ref({});
+const getLogoUrl = (st) => st?.logo_url || (st?.symbol ? `https://assets.stockbit.com/logos/companies/${st.symbol.toUpperCase()}.png` : '');
+const onLogoError = (symbol) => {
+    if (symbol) failedLogos.value[symbol] = true;
+};
 
 const props = defineProps({
     stocks: {

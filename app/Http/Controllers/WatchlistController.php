@@ -171,7 +171,7 @@ class WatchlistController extends Controller
         ];
 
         $dbLogo = \DB::table('master_stocks')->where('code', $cleanSymbol)->value('logo_url');
-        $logoUrl = $stockDetail['logo_url'] ?? ($dbLogo ?: "https://assets.goquant.io/logos/idx/{$cleanSymbol}.png");
+        $logoUrl = $stockDetail['logo_url'] ?? ($dbLogo ?: "https://assets.stockbit.com/logos/companies/{$cleanSymbol}.png");
 
         return response()->json([
             'symbol'        => $cleanSymbol,
@@ -640,6 +640,11 @@ class WatchlistController extends Controller
      */
     private function ensureConsensusData(array &$data): void
     {
+        // Pertahankan struktur konsensus presisi jika sudah dibangun oleh build_watchlist_trading.mjs
+        if (!empty($data['consensus']['active4']) || !empty($data['consensus']['active3'])) {
+            return;
+        }
+
         // 1. Calculate net_score for trading sections
         $tradingHits = [];
         $tradingDetails = [];
@@ -774,7 +779,8 @@ class WatchlistController extends Controller
                 if (!empty($st['metrics']['rng_pct'])) {
                     $rngPct = (float)$st['metrics']['rng_pct'];
                 }
-                if ($rngPct >= 10.0) {
+                $chg1d = abs((float)($st['chg_1d'] ?? $st['chg'] ?? 0));
+                if ($rngPct >= 10.0 || $chg1d >= 10.0) {
                     continue;
                 }
 
@@ -785,6 +791,18 @@ class WatchlistController extends Controller
 
             if (empty($activeConsensus)) {
                 foreach ($tradingHits as $sym => $hitInfo) {
+                    $st = $tradingDetails[$sym] ?? [];
+                    $high = (float)($st['high_20d'] ?? $st['high'] ?? 0);
+                    $low = (float)($st['low_20d'] ?? $st['low'] ?? 0);
+                    $rngPct = ($low > 0 && $high >= $low) ? (100 * ($high / $low - 1)) : 0.0;
+                    if (!empty($st['metrics']['rng_pct'])) {
+                        $rngPct = (float)$st['metrics']['rng_pct'];
+                    }
+                    $chg1d = abs((float)($st['chg_1d'] ?? $st['chg'] ?? 0));
+                    if ($rngPct >= 10.0 || $chg1d >= 10.0) {
+                        continue;
+                    }
+
                     $netScore = $hitInfo['pos'] - $hitInfo['warn'];
                     if ($netScore >= 2) {
                         $activeConsensus[] = $buildCard($sym, $hitInfo);
@@ -799,8 +817,13 @@ class WatchlistController extends Controller
                 return $b['close'] <=> $a['close'];
             });
 
+            $active4 = array_values(array_filter($activeConsensus, fn($c) => $c['net_score'] >= 4));
+            $active3 = array_values(array_filter($activeConsensus, fn($c) => $c['net_score'] === 3));
+
             $data['consensus'] = [
                 'active'  => array_slice($activeConsensus, 0, 12),
+                'active4' => array_slice($active4, 0, 12),
+                'active3' => array_slice($active3, 0, 8),
                 'removed' => [],
             ];
         }
@@ -827,19 +850,15 @@ class WatchlistController extends Controller
             if (isset($stock['symbol']) && !empty($stock['symbol'])) {
                 $sym = strtoupper(trim($stock['symbol']));
                 $dbLogo = $logoMap[$sym] ?? null;
-                $stock['logo_url'] = $dbLogo ?: "https://assets.goquant.io/logos/idx/{$sym}.png";
+                $stock['logo_url'] = $dbLogo ?: "https://assets.stockbit.com/logos/companies/{$sym}.png";
             }
         };
 
-        if (isset($data['consensus']['active']) && is_array($data['consensus']['active'])) {
-            for ($i = 0; $i < count($data['consensus']['active']); $i++) {
-                $attachLogo($data['consensus']['active'][$i]);
-            }
-        }
-
-        if (isset($data['consensus']['removed']) && is_array($data['consensus']['removed'])) {
-            for ($i = 0; $i < count($data['consensus']['removed']); $i++) {
-                $attachLogo($data['consensus']['removed'][$i]);
+        foreach (['active', 'active4', 'active3', 'removed'] as $k) {
+            if (isset($data['consensus'][$k]) && is_array($data['consensus'][$k])) {
+                for ($i = 0; $i < count($data['consensus'][$k]); $i++) {
+                    $attachLogo($data['consensus'][$k][$i]);
+                }
             }
         }
 

@@ -37,10 +37,10 @@ class CalculateWatchlistCommand extends Command
         $aiPicksService->buildAiSnapshotJson($fullUni);
         $aiPicksService->buildBenchmarksJson();
 
-        $this->info('Menjalankan Watchlist Screener Engine...');
+        $this->info('Menjalankan Watchlist Screener Engine (Single-source JS Definitions)...');
 
-        $scriptPath = base_path('python_scripts/watchlist_engine.py');
-        $process = new Process(['python3', $scriptPath]);
+        $scriptPath = base_path('scripts/build_watchlist_trading.mjs');
+        $process = new Process(['node', $scriptPath]);
         $process->setTimeout(300);
         $process->run();
 
