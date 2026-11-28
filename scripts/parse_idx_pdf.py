@@ -185,15 +185,22 @@ def parse_single_pdf(pdf_path, web_url=None):
     m_name = re.search(r'(?:Nama|Name)\s*\([^)]*SID[^)]*\)\s*:\s*([^\n\r]+)', text, re.IGNORECASE)
     reporter_name = m_name.group(1).strip() if m_name else ''
 
-    # 3. Position / Jabatan
-    m_pos = re.search(r'(?:Jabatan|Position)\s*:\s*([^\n\r]+)', text, re.IGNORECASE)
-    position = m_pos.group(1).strip() if m_pos else ''
+    # 3. Position / Jabatan (hanya spasi horizontal agar tidak melompat ke baris berikutnya bila kosong)
+    m_pos = re.search(r'(?:Jabatan|Position)[ \t]*:[ \t]*([^\n\r]+)', text, re.IGNORECASE)
+    raw_pos = re.sub(r'\s+', ' ', m_pos.group(1)).strip() if m_pos else ''
+    if re.search(r'(Alamat Identitas|Tidak ditampilkan|Not displayed|Kewarganegaraan|Nationality|Status Kepemilikan|Domisili)', raw_pos, re.IGNORECASE) or raw_pos in ('-', ':', '—', ''):
+        raw_pos = ''
 
     # 4. Controlling status
     is_controller = bool(
         re.search(r'Controlling Shareholder\s*:\s*Yes', text, re.IGNORECASE) or 
         re.search(r'Pengendali\s*:\s*Ya', text, re.IGNORECASE)
     )
+
+    is_corp_rep = bool(re.match(r'^(PT|CV|UD|Yayasan|Koperasi|Limited|Ltd|Corp|Inc)\b', reporter_name, re.IGNORECASE)) or bool(
+        re.search(r'\b(PT|TBK|LIMITED|LTD|PTE|CORP|INC|INTERNASIONAL|INVESTAMA|SEKURITAS)\b', reporter_name, re.IGNORECASE)
+    )
+    position = raw_pos or ('Pengendali' if is_controller else ('Pemegang Saham (Korporasi)' if is_corp_rep else 'Pemegang Saham ≥5%'))
 
     # 5. Shares & Percentages
     m_bef = re.search(r'(?:Jumlah Saham Sebelum Transaksi|Number of shares owned before the transaction)\*?\s*:\s*([\d\.,]+)', text, re.IGNORECASE)

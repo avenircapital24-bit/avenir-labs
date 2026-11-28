@@ -44,9 +44,9 @@ defineEmits(['update:activeSection']);
 
 const tradingCategories = [
     { id: 'hit', name: 'Peluang Kenaikan Tertinggi' },
-    { id: 'buy', name: 'Layak Ditelusuri' },
     { id: 'wait', name: 'Pantau Dulu' },
     { id: 'avoid', name: 'Sebaiknya Dihindari' },
+    { id: 'senyap', name: 'Akumulasi Senyap' },
 ];
 
 const investingCategories = [

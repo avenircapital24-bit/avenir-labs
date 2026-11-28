@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { rawOwnershipData } from '@/Composables/useOwnershipLogic';
+import { rawOwnershipData, historyOwnershipData } from '@/Composables/useOwnershipLogic';
 import {
   OI_COLORS,
   fmtNum,
@@ -16,7 +16,7 @@ import BidirectionalBar from './BidirectionalBar.vue';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
 import SnapshotRangePickerModal from '@/Components/SnapshotRangePickerModal.vue';
 
-const satuSeries = computed(() => rawOwnershipData.value?.monthlyData?.satu || []);
+const satuSeries = computed(() => rawOwnershipData.value?.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || []);
 
 const selectedPair = ref('0>1');
 

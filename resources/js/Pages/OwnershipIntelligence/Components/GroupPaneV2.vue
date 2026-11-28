@@ -4,6 +4,7 @@ import {
   rawOwnershipData,
   eodData,
   viaData,
+  kongloData,
   setSelected,
 } from '@/Composables/useOwnershipLogic';
 import {
@@ -16,75 +17,234 @@ import {
   truncateText,
   buildGroupTotalSharesMap,
   buildGroupPortfolio,
+  buildKongloGroupPortfolio,
+  pfLangkahForGroup,
 } from '@/Composables/useOwnershipV2Helpers';
 import BidirectionalBar from './BidirectionalBar.vue';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
+import PortfolioValueChart from './PortfolioValueChart.vue';
 
 const emit = defineEmits(['navigate-issuer']);
 
 const searchQuery = ref('');
 const sortBy = ref('nilai'); // 'nilai' | 'emiten' | 'nama'
+const calcMode = ref('L'); // 'L' = Nilai Langsung (tanpa hitung ganda) | 'T' = Look-Through
 const openGroups = ref({});
 const showAll = ref(false);
 const activeModalGroup = ref(null);
+
+function focusByGroupName(name) {
+  if (!name) return;
+  searchQuery.value = name;
+  openGroups.value = { ...openGroups.value, [name]: true };
+}
+
+defineExpose({ focusByGroupName });
 
 const totalSharesMap = computed(() => {
   return buildGroupTotalSharesMap(rawOwnershipData.value);
 });
 
+const GROUP_CANONICAL_NAMES = {
+  'PEMERINTAH REPUBLIK INDONESIA': 'Pemerintah RI / BUMN',
+  'PEMERINTAH REPUBLIK INDONESIA – BUMN': 'Pemerintah RI / BUMN',
+  'PEMERINTAH REPUBLIK INDONESIA - BUMN': 'Pemerintah RI / BUMN',
+  'BUMN': 'Pemerintah RI / BUMN',
+};
+
+function getCanonicalGroupLabel(label) {
+  const norm = String(label || '').trim();
+  const up = norm.toUpperCase();
+  if (GROUP_CANONICAL_NAMES[up]) return GROUP_CANONICAL_NAMES[up];
+  if (up.startsWith('PEMERINTAH REPUBLIK INDONESIA') || (up.includes('PEMERINTAH') && up.includes('BUMN'))) {
+    return 'Pemerintah RI / BUMN';
+  }
+  return norm;
+}
+
 const allGroupsList = computed(() => {
   const data = rawOwnershipData.value;
-  if (!data || !data.groups) return [];
+  if (!data) return [];
   const audits = data.audits || {};
   const entities = data.entities || {};
   const totMap = totalSharesMap.value;
+  const kgGroups = kongloData.value?.groups;
+  const groupsMeta = data.groups || {};
 
-  return Object.entries(data.groups).map(([name, g]) => {
-    const rawIssuers = Array.isArray(g.issuers) ? g.issuers : [];
-    const issuers = rawIssuers.map((it) => {
-      const tkr = typeof it === 'string' ? it : (it.ticker || it.code || '');
-      const aud = audits[`E:${tkr}`] || {};
-      const ent = entities[`E:${tkr}`] || {};
-      const pct = typeof it === 'object' && it.controllerPct != null ? it.controllerPct : (aud.top1 || 0);
+  let resultList = [];
+  if (Array.isArray(kgGroups) && kgGroups.length > 0) {
+    resultList = kgGroups.map((kg) => {
+      const g = groupsMeta[kg.label] || {};
+      const portfolio = buildKongloGroupPortfolio(data, eodData.value, kg, calcMode.value, totMap);
+      const issuers = (kg.issuers || []).map((iss) => {
+        const ent = entities[`E:${iss.t}`] || {};
+        return {
+          ticker: iss.t,
+          issuer: ent.companyName || ent.name || ent.label || iss.t,
+          controllerPct: Number(iss.p) || 0,
+          controlLabel: iss.jenis || '—',
+          jenis: iss.jenis || '',
+        };
+      }).sort((a, b) => b.controllerPct - a.controllerPct);
+
+      const uboFallback = kg.label.includes('–')
+        ? kg.label.split('–')[1].trim()
+        : kg.label.includes('/')
+          ? kg.label.split('/')[1].trim()
+          : '';
+      const tier = g.tier || (g.ubo || uboFallback ? 'A' : 'B');
+
       return {
-        ticker: tkr,
-        issuer: (typeof it === 'object' && it.issuer) || ent.label || tkr,
-        controllerPct: Number(pct) || 0,
-        controlLabel: (typeof it === 'object' && it.controlLabel) || aud.controlLabel || '—',
-        jenis: (typeof it === 'object' && it.jenis) || '',
+        id: g.id || kg.label,
+        nama: kg.label,
+        label: kg.label,
+        ubo: g.ubo || uboFallback || kg.label,
+        tier,
+        statusUbo: g.statusUbo || 'Master Konglomerasi',
+        jenisUbo: g.jenisUbo || 'Konglomerasi / Pengendali',
+        jangkar: g.jangkar || (portfolio.activeRows[0]?.t || issuers[0]?.ticker || ''),
+        kategori: g.kategori || '',
+        prioritas: g.prioritas || '—',
+        catatanUbo: g.catatanUbo || '',
+        sumberUbo: g.sumberUbo || '',
+        issuers,
+        jumlah: issuers.length,
+        holdings: Array.isArray(g.holdings) ? g.holdings : [],
+        manualIssuers: [],
+        claims: Array.isArray(g.claims) && g.claims.length
+          ? g.claims
+          : (kg.rows || []).map((r) => ({
+              ticker: r.t,
+              holder: r.h,
+              legalHolder: r.h,
+              pct: r.p,
+              directPct: r.ld,
+              viaTag: r.viaTag,
+            })),
+        rantai: Array.isArray(g.rantai) ? g.rantai : [],
+        portfolio,
       };
-    }).sort((a, b) => b.controllerPct - a.controllerPct);
+    });
+  } else if (data.groups) {
+    resultList = Object.entries(data.groups).map(([name, g]) => {
+      const rawIssuers = Array.isArray(g.issuers) ? g.issuers : [];
+      const issuers = rawIssuers.map((it) => {
+        const tkr = typeof it === 'string' ? it : (it.ticker || it.code || '');
+        const aud = audits[`E:${tkr}`] || {};
+        const ent = entities[`E:${tkr}`] || {};
+        const pct = typeof it === 'object' && it.controllerPct != null ? it.controllerPct : (aud.top1 || 0);
+        return {
+          ticker: tkr,
+          issuer: (typeof it === 'object' && it.issuer) || ent.label || tkr,
+          controllerPct: Number(pct) || 0,
+          controlLabel: (typeof it === 'object' && it.controlLabel) || aud.controlLabel || '—',
+          jenis: (typeof it === 'object' && it.jenis) || '',
+        };
+      }).sort((a, b) => b.controllerPct - a.controllerPct);
 
-    const tier = g.tier || (g.ubo ? 'A' : 'C');
-    const groupObj = {
-      id: g.id || name,
-      nama: name,
-      label: g.label || name,
-      ubo: g.ubo || g.controller || 'Belum diverifikasi',
-      tier,
-      statusUbo: g.statusUbo || (tier === 'A' ? 'UBO eksplisit' : 'Induk korporasi / tokoh terkait'),
-      jenisUbo: g.jenisUbo || '—',
-      jangkar: g.jangkar || (issuers[0]?.ticker || ''),
-      kategori: g.kategori || g.sector || '',
-      prioritas: g.prioritas || '—',
-      catatanUbo: g.catatanUbo || g.note || '',
-      sumberUbo: g.sumberUbo || '',
-      issuers,
-      jumlah: issuers.length,
-      holdings: Array.isArray(g.holdings) ? g.holdings : [],
-      manualIssuers: Array.isArray(g.manualIssuers) ? g.manualIssuers : [],
-      claims: Array.isArray(g.claims) ? g.claims : (Array.isArray(g.holdings) ? g.holdings : []),
-      rantai: Array.isArray(g.rantai) ? g.rantai : [],
-    };
+      const tier = g.tier || (g.ubo ? 'A' : 'C');
+      const groupObj = {
+        id: g.id || name,
+        nama: name,
+        label: g.label || name,
+        ubo: g.ubo || g.controller || 'Belum diverifikasi',
+        tier,
+        statusUbo: g.statusUbo || (tier === 'A' ? 'UBO eksplisit' : 'Induk korporasi / tokoh terkait'),
+        jenisUbo: g.jenisUbo || '—',
+        jangkar: g.jangkar || (issuers[0]?.ticker || ''),
+        kategori: g.kategori || g.sector || '',
+        prioritas: g.prioritas || '—',
+        catatanUbo: g.catatanUbo || g.note || '',
+        sumberUbo: g.sumberUbo || '',
+        issuers,
+        jumlah: issuers.length,
+        holdings: Array.isArray(g.holdings) ? g.holdings : [],
+        manualIssuers: Array.isArray(g.manualIssuers) ? g.manualIssuers : [],
+        claims: Array.isArray(g.claims) ? g.claims : (Array.isArray(g.holdings) ? g.holdings : []),
+        rantai: Array.isArray(g.rantai) ? g.rantai : [],
+      };
 
-    const portfolio = buildGroupPortfolio(data, eodData.value, viaData.value, groupObj, totMap);
+      const basePf = buildGroupPortfolio(data, eodData.value, viaData.value, groupObj, totMap);
+      const activeRows = basePf.rows.filter((r) => r.pct != null && r.pct > 0);
+      return {
+        ...groupObj,
+        portfolio: {
+          ...basePf,
+          activeRows,
+          terkendaliCount: activeRows.filter((r) => r.jenis === 'Terkendali').length,
+          terkendaliTotal: activeRows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0),
+        },
+      };
+    });
+  }
 
-    return {
-      ...groupObj,
-      portfolio,
+  // Konsolidasi grup duplikat / alias kanonikal (misal Pemerintah RI / BUMN)
+  const mergedMap = new Map();
+  resultList.forEach((item) => {
+    const canonLabel = getCanonicalGroupLabel(item.label || item.nama);
+    if (!mergedMap.has(canonLabel)) {
+      mergedMap.set(canonLabel, {
+        ...item,
+        nama: canonLabel,
+        label: canonLabel,
+      });
+      return;
+    }
+
+    // Gabungkan emiten & portofolio jika label kanonikal sama
+    const existing = mergedMap.get(canonLabel);
+    const existingTickers = new Set(existing.issuers.map((i) => i.ticker));
+    item.issuers.forEach((iss) => {
+      if (!existingTickers.has(iss.ticker)) {
+        existing.issuers.push(iss);
+        existingTickers.add(iss.ticker);
+      }
+    });
+    existing.jumlah = existing.issuers.length;
+
+    // Gabungkan activeRows portofolio
+    const pfRowsMap = new Map();
+    (existing.portfolio.rows || []).forEach((r) => pfRowsMap.set(r.t, { ...r }));
+    (item.portfolio.rows || []).forEach((r) => {
+      if (!pfRowsMap.has(r.t)) {
+        pfRowsMap.set(r.t, { ...r });
+      } else {
+        const prev = pfRowsMap.get(r.t);
+        const pEff = Math.min(100, (prev.pctEffective || prev.pct || 0) + (r.pctEffective || r.pct || 0));
+        const pDir = Math.min(pEff, (prev.pctDirect || 0) + (r.pctDirect || 0));
+        prev.pctEffective = pEff;
+        prev.pctDirect = pDir;
+        prev.pct = calcMode.value === 'L' ? pDir : pEff;
+        const tot = totMap[r.t]?.v || null;
+        if (tot && prev.px) {
+          prev.saham = (tot * prev.pct) / 100;
+          prev.nilai = prev.saham * prev.px;
+        }
+      }
+    });
+
+    const combinedRows = Array.from(pfRowsMap.values());
+    const combinedActive = combinedRows.filter((r) => r.pct > 0).sort((a, b) => (b.nilai || 0) - (a.nilai || 0));
+    const combinedTotal = combinedActive.reduce((a, r) => a + (r.nilai || 0), 0);
+    const combinedTerkendali = combinedActive.filter((r) => r.jenis === 'Terkendali');
+
+    existing.portfolio = {
+      ...existing.portfolio,
+      rows: combinedRows,
+      activeRows: combinedActive,
+      total: combinedTotal,
+      terkendaliCount: combinedTerkendali.length,
+      terkendaliTotal: combinedTerkendali.reduce((a, r) => a + (r.nilai || 0), 0),
+      n: combinedActive.length,
     };
   });
+
+  return Array.from(mergedMap.values());
 });
+
+function getGroupSteps(g) {
+  return pfLangkahForGroup(rawOwnershipData.value, g.portfolio);
+}
 
 const totalAllGroupsValue = computed(() => {
   return allGroupsList.value.reduce((a, g) => a + (g.portfolio.total || 0), 0);
@@ -139,7 +299,8 @@ function toggleGroup(label) {
 function getCompositionSegments(portfolio) {
   const tot = portfolio.total;
   if (!tot) return [];
-  const top = portfolio.rows.slice(0, 7);
+  const srcRows = portfolio.activeRows || portfolio.rows.filter((r) => (r.nilai || 0) > 0);
+  const top = srcRows.slice(0, 7);
   const topSum = top.reduce((a, r) => a + (r.nilai || 0), 0);
   const lain = tot - topSum;
   const bag = top.map((r, i) => ({
@@ -181,18 +342,39 @@ function jumpToIssuer(ticker) {
         placeholder="Cari grup, UBO, atau kode emiten…"
         @input="showAll = false"
       />
-      <div class="shFilter" style="margin: 0;">
+      <div class="shFilter" style="margin: 0; display: flex; gap: 6px; flex-wrap: wrap;">
         <button type="button" class="ovPil" :class="{ on: sortBy === 'nilai' }" @click="sortBy = 'nilai'">
           Nilai terbesar
         </button>
         <button type="button" class="ovPil" :class="{ on: sortBy === 'emiten' }" @click="sortBy = 'emiten'">
           Emiten terbanyak
         </button>
+        <span style="width: 1px; background: rgba(255,255,255,0.1); margin: 2px 2px;"></span>
+        <button
+          type="button"
+          class="ovPil"
+          :class="{ on: calcMode === 'L' }"
+          title="Tanpa hitung ganda kepemilikan lewat anak usaha tercatat"
+          @click="calcMode = 'L'"
+        >
+          Nilai Langsung
+        </button>
+        <button
+          type="button"
+          class="ovPil"
+          :class="{ on: calcMode === 'T' }"
+          title="Hitung penuh kepemilikan efektif berjenjang"
+          @click="calcMode = 'T'"
+        >
+          Look-Through
+        </button>
       </div>
     </div>
 
     <div class="ovNote" style="margin: 0 0 12px;">
-      Jumlah seluruh grup ≈ <b>{{ fmtRupiahShort(totalAllGroupsValue) }}</b>. Porsi grup = persen pemegang legal yang terhubung ke grup (lihat "via" di tiap baris; sumber: sheet Jalur Via di master), bukan persen pengendali emiten. Relasi tanpa pemegang ≥1% yang terhubung tidak dihitung. Saham setara = porsi × total saham emiten (turunan KSEI); emiten yang dimiliki lebih dari satu grup terhitung di tiap grup. Klik grup untuk membuka portofolionya, klik emiten untuk membuka kartunya.
+      Jumlah seluruh grup ≈ <b>{{ fmtRupiahShort(totalAllGroupsValue) }}</b>
+      ({{ calcMode === 'L' ? 'mode Nilai Langsung tanpa hitung ganda anak tercatat' : 'mode Look-Through efektif penuh' }}).
+      Saham setara = porsi × total saham emiten (turunan KSEI) × harga penutupan EOD. Klik grup untuk membuka grafik &amp; portofolionya, klik emiten untuk membuka kartunya.
     </div>
 
     <!-- Daftar Kartu Konglomerasi Accordion -->
@@ -210,13 +392,18 @@ function jumpToIssuer(ticker) {
           <div class="gpNm">
             <div class="gpT">{{ g.label }}</div>
             <div class="shSub">
-              {{ [g.kategori, g.tier ? `Tier ${g.tier}` : '', g.ubo ? `UBO ${g.ubo}` : ''].filter(Boolean).join(' · ') }}
+              <template v-if="g.portfolio.activeRows?.length">
+                Terbesar: {{ g.portfolio.activeRows.slice(0, 3).map((r) => r.t).join(', ') }}
+              </template>
+              <template v-else>
+                {{ [g.kategori, g.tier ? `Tier ${g.tier}` : '', g.ubo ? `UBO ${g.ubo}` : ''].filter(Boolean).join(' · ') }}
+              </template>
             </div>
           </div>
           <div class="gpNum">
             <div class="gpV">{{ g.portfolio.total ? fmtRupiahShort(g.portfolio.total) : '—' }}</div>
             <div class="shSub">
-              {{ g.portfolio.n }} emiten · {{ g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').length }} terkendali
+              {{ g.portfolio.n }} emiten · {{ g.portfolio.terkendaliCount ?? g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').length }} terkendali
             </div>
           </div>
           <div class="gpCh">{{ openGroups[g.label] ? '▾' : '▸' }}</div>
@@ -225,7 +412,7 @@ function jumpToIssuer(ticker) {
         <!-- Mini stacked bar -->
         <div v-if="g.portfolio.total" class="lbBar gpMini">
           <i
-            v-for="(r, idx) in g.portfolio.rows.slice(0, 8)"
+            v-for="(r, idx) in (g.portfolio.activeRows || g.portfolio.rows).slice(0, 8)"
             :key="idx"
             :style="{ width: `${(100 * (r.nilai || 0)) / g.portfolio.total}%`, background: PF_COLORS[idx % PF_COLORS.length] }"
             :title="r.t"
@@ -238,40 +425,56 @@ function jumpToIssuer(ticker) {
             <div class="ovKotak">
               <div class="k">Total nilai kepemilikan (est.)</div>
               <div class="v">{{ fmtRupiahShort(g.portfolio.total) }}</div>
-              <div class="n">stake grup × harga EOD</div>
+              <div class="n">
+                <template v-if="calcMode === 'L' && g.portfolio.totalLookThrough && Math.abs(g.portfolio.totalLookThrough - g.portfolio.total) > 1e8">
+                  langsung · look-through {{ fmtRupiahShort(g.portfolio.totalLookThrough) }}
+                </template>
+                <template v-else>
+                  stake grup × harga EOD
+                </template>
+              </div>
             </div>
             <div class="ovKotak">
               <div class="k">Emiten</div>
               <div class="v">{{ g.portfolio.n }}</div>
               <div class="n">
-                {{ g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').length }} terkendali ·
-                {{ g.portfolio.rows.filter((r) => r.jenis === 'Signifikan').length }} signifikan
-                <template v-if="g.portfolio.relasi"> · +{{ g.portfolio.relasi }} relasi tanpa stake</template>
+                {{ g.portfolio.terkendaliCount ?? g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').length }} terkendali ·
+                {{ (g.portfolio.activeRows || g.portfolio.rows).filter((r) => r.jenis === 'Signifikan').length }} signifikan
+                <template v-if="g.portfolio.relasi">
+                  · +{{ g.portfolio.relasi }} tercermin di induk
+                </template>
               </div>
             </div>
             <div class="ovKotak">
               <div class="k">Nilai emiten terkendali</div>
               <div class="v">
-                {{ fmtRupiahShort(g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0)) }}
+                {{ fmtRupiahShort(g.portfolio.terkendaliTotal ?? g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0)) }}
               </div>
               <div class="n">
                 {{
                   g.portfolio.total
-                    ? `${Math.round((100 * g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0)) / g.portfolio.total)}%`
+                    ? `${Math.round((100 * (g.portfolio.terkendaliTotal ?? g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').reduce((a, r) => a + (r.nilai || 0), 0))) / g.portfolio.total)}%`
                     : '0%'
                 }} dari total
               </div>
             </div>
             <div class="ovKotak">
               <div class="k">Posisi terbesar</div>
-              <div class="v">{{ g.portfolio.rows[0]?.t || '—' }}</div>
+              <div class="v">{{ (g.portfolio.activeRows || g.portfolio.rows)[0]?.t || '—' }}</div>
               <div class="n">
-                <template v-if="g.portfolio.rows[0] && g.portfolio.total">
-                  {{ Math.round((100 * (g.portfolio.rows[0].nilai || 0)) / g.portfolio.total) }}% dari total
+                <template v-if="(g.portfolio.activeRows || g.portfolio.rows)[0] && g.portfolio.total">
+                  {{ Math.round((100 * ((g.portfolio.activeRows || g.portfolio.rows)[0].nilai || 0)) / g.portfolio.total) }}% dari total
                 </template>
               </div>
             </div>
           </div>
+
+          <PortfolioValueChart
+            v-if="(g.portfolio.activeRows || g.portfolio.rows).length"
+            :active-rows="g.portfolio.activeRows || g.portfolio.rows"
+            :steps="getGroupSteps(g)"
+            :eod-data="eodData"
+          />
 
           <div v-if="g.portfolio.total" class="lbBox" style="margin-top: 10px;">
             <div class="lbBT">Komposisi menurut nilai</div>
@@ -295,7 +498,7 @@ function jumpToIssuer(ticker) {
               <thead>
                 <tr>
                   <th>Emiten</th>
-                  <th style="text-align: right;">Porsi grup</th>
+                  <th style="text-align: right;">Porsi efektif</th>
                   <th style="text-align: right;">Saham (est.)</th>
                   <th style="text-align: right;">Harga EOD</th>
                   <th style="text-align: right;">Nilai (est.)</th>
@@ -308,6 +511,7 @@ function jumpToIssuer(ticker) {
                   :key="idx"
                   class="pfGo2"
                   style="cursor: pointer;"
+                  :style="{ opacity: r.pct <= 0 && r.pctEffective > 0 ? 0.65 : 1 }"
                   @click="jumpToIssuer(r.t)"
                 >
                   <td>
@@ -321,18 +525,23 @@ function jumpToIssuer(ticker) {
                     </span>
                     <div class="shSub">{{ truncateText(r.nama, 34) }}</div>
                     <div v-if="r.via" class="shSub gpVia">
-                      via <b>{{ truncateText(r.via, 70) }}</b>
-                      <template v-if="r.jenis !== 'Terkendali' && r.top && !String(r.via).split(' + ').some((x) => r.top.startsWith(x))">
-                        · pengendali emiten: {{ truncateText(r.top, 40) }}
-                      </template>
+                      via <b style="color: #35D68F;">{{ truncateText(r.via, 78) }}</b>
                       <template v-if="/^Indikatif/.test(r.st)"> · indikatif</template>
                     </div>
-                    <div v-else-if="r.jenis === 'Relasi'" class="shSub gpVia">
-                      belum ada pemegang ≥1% yang terhubung ke grup
-                      <template v-if="r.top"> · pengendali emiten: {{ truncateText(r.top, 40) }}</template>
+                    <div v-if="r.viaTag" class="shSub" style="color: #E9B44C; margin-top: 2px;">
+                      {{ r.viaTag }}
                     </div>
                   </td>
-                  <td class="num" style="text-align: right;">{{ r.pct != null ? fmtPct(r.pct, 2) : '—' }}</td>
+                  <td class="num" style="text-align: right;">
+                    <div>{{ r.pct != null && r.pct > 0 ? fmtPct(r.pct, 2) : '0,00%' }}</div>
+                    <div
+                      v-if="r.pctEffective != null && Math.abs(r.pctEffective - (r.pct || 0)) >= 0.05"
+                      class="shSub"
+                      style="text-align: right;"
+                    >
+                      efektif total {{ fmtPct(r.pctEffective, 2) }}
+                    </div>
+                  </td>
                   <td class="num" style="text-align: right;">{{ r.saham ? fmtNum(Math.round(r.saham)) : '—' }}</td>
                   <td class="num" style="text-align: right;">{{ r.px ? fmtNum(r.px) : '—' }}</td>
                   <td class="num" style="text-align: right;"><b>{{ r.nilai != null ? fmtRupiahShort(r.nilai) : '—' }}</b></td>

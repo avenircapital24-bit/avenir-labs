@@ -243,8 +243,8 @@ class ProcessOwnershipCsvJob implements ShouldQueue
         unset($result['insiderData']);
         unset($result['monthlyData']);
 
-        $coreJson = json_encode($result);
-        $historyJson = json_encode($historyData);
+        $coreJson = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $historyJson = json_encode($historyData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         // Save JSON files
         $jsonFileName = 'ownership_data_' . $snapshot->id . '.json';
@@ -262,6 +262,15 @@ class ProcessOwnershipCsvJob implements ShouldQueue
                 'file_path' => 'ownership_data/' . $jsonFileName,
                 'updated_at' => now(),
             ]);
+
+        // Re-apply Master Konglomerasi if present so new KSEI snapshots preserve conglomerate chains
+        $kongloExcelPath = storage_path('app/private/ownership_excel/Master_Konglomerasi.xlsx');
+        if (is_file($kongloExcelPath)) {
+            $kongloScript = base_path('scripts/build_konglo_data.py');
+            $dataDir = storage_path('app/public/ownership_data');
+            $kCmd = 'python3 ' . escapeshellarg($kongloScript) . ' ' . escapeshellarg($kongloExcelPath) . ' --data-dir=' . escapeshellarg($dataDir);
+            @shell_exec($kCmd);
+        }
 
         Log::info("Successfully built JSON for snapshot {$this->snapshotId}");
         try {

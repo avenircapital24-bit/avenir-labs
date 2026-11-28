@@ -166,6 +166,7 @@ Route::middleware(['auth', 'verified', 'premium:ownership'])->group(function () 
     Route::get('/desk-brief/ownership-intelligence/lbre-data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getLbreData'])->name('desk-brief.ownership.lbre-data');
     Route::get('/desk-brief/ownership-intelligence/eod-data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getEodData'])->name('desk-brief.ownership.eod-data');
     Route::get('/desk-brief/ownership-intelligence/via-data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getViaData'])->name('desk-brief.ownership.via-data');
+    Route::get('/desk-brief/ownership-intelligence/konglo-data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getKongloData'])->name('desk-brief.ownership.konglo-data');
 });
 
 Route::get('/js/avenir-terminal-data.js', function () {
@@ -390,6 +391,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Desk Brief - Ownership Intelligence
         Route::get('/desk-brief/ownership', [\App\Http\Controllers\Admin\OwnershipController::class, 'index'])->name('desk-brief.ownership.index');
         Route::get('/desk-brief/ownership/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.data');
+        Route::get('/desk-brief/ownership/download-konglo', [\App\Http\Controllers\Admin\OwnershipController::class, 'downloadMasterKonglo'])->name('desk-brief.ownership.download-konglo');
         Route::post('/desk-brief/ownership/upload', [\App\Http\Controllers\Admin\OwnershipController::class, 'upload'])->name('desk-brief.ownership.upload');
         Route::delete('/desk-brief/ownership/{id}', [\App\Http\Controllers\Admin\OwnershipController::class, 'destroy'])->name('desk-brief.ownership.destroy');
         Route::post('/desk-brief/ownership/manual', [\App\Http\Controllers\Admin\OwnershipController::class, 'storeManualInput'])->name('desk-brief.ownership.manual.store');

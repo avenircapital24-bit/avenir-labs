@@ -1256,6 +1256,532 @@ export function findGroupForEntity(data, viaData, key, rows, nama) {
   return best ? best.g : null;
 }
 
+/* ---------- Fase 5: Grafik Nilai Portofolio & Grup Konglomerasi EOD (PRD 27 Nov 2026) ---------- */
+
+export const AVENIR_ANAK_DEFAULT = {
+  'ENERGIA PRIMA NUSANTARA': 'UNTR',
+  EPN: 'UNTR',
+  'KARYA SUPRA PERKASA': 'UNTR',
+  'PROFESIONAL TELEKOMUNIKASI INDONESIA': 'TOWR',
+  PROTELINDO: 'TOWR',
+  IFORTE: 'TOWR',
+  'IFORTE SOLUSI INFOTEK': 'TOWR',
+};
+
+export const AKUISISI_DATES = [
+  {
+    ticker: 'BYAN',
+    match: /JHONLIN|ISAM|LOW TUCK KWONG|ELAINE/i,
+    date: '2026-10-07',
+    label: 'Pembelian 30,25% BYAN (PT Jhonlin Baratama)',
+    isNewAcquisition: true,
+  },
+];
+
+const CORP_STOP_TOKENS = new Set([
+  'PT', 'TBK', 'PERSERO', 'PERSEROAN', 'TERBATAS', 'PERUSAHAAN',
+  'LIMITED', 'LTD', 'PTE', 'CORP', 'INC', 'CV', 'IR', 'DRS', 'DR', 'HJ', 'H',
+]);
+
+function cleanHolderTokens(name) {
+  return String(name || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t && !CORP_STOP_TOKENS.has(t));
+}
+
+export function isInternalCrossingPair(nameA, nameB) {
+  const tokA = cleanHolderTokens(nameA);
+  const tokB = cleanHolderTokens(nameB);
+  if (!tokA.length || !tokB.length) return false;
+  // 1. Shared significant word >= 4 chars
+  const setB = new Set(tokB);
+  if (tokA.some((t) => t.length >= 4 && setB.has(t))) return true;
+  // 2. Acronym match (e.g. DAM <-> Danantara Asset Management)
+  if (tokA.length === 1 && tokA[0].length >= 2 && tokB.length >= 2) {
+    const initialsB = tokB.map((t) => t[0]).join('');
+    if (tokA[0] === initialsB) return true;
+  }
+  if (tokB.length === 1 && tokB[0].length >= 2 && tokA.length >= 2) {
+    const initialsA = tokA.map((t) => t[0]).join('');
+    if (tokB[0] === initialsA) return true;
+  }
+  return false;
+}
+
+const _crossingIgnoredCache = new WeakMap();
+function getFilteredChanges(data) {
+  const changes = data?.changes || [];
+  if (!changes.length) return [];
+  if (_crossingIgnoredCache.has(changes)) return _crossingIgnoredCache.get(changes);
+
+  const ignoredIdx = new Set();
+  const byTicker = new Map();
+  changes.forEach((c, idx) => {
+    const t = String(c?.ticker || '').toUpperCase();
+    if (!t) return;
+    if (!byTicker.has(t)) byTicker.set(t, []);
+    byTicker.get(t).push({ c, idx });
+  });
+
+  byTicker.forEach((list) => {
+    const news = list.filter((x) => x.c.direction === 'NEW');
+    const exits = list.filter((x) => x.c.direction === 'EXIT');
+    news.forEach((nItem) => {
+      const nSh = Math.abs(Number(nItem.c.latestShares || nItem.c.deltaShares || 0));
+      if (!nSh) return;
+      for (const eItem of exits) {
+        if (ignoredIdx.has(eItem.idx)) continue;
+        const eSh = Math.abs(Number(eItem.c.prevShares || eItem.c.deltaShares || 0));
+        if (!eSh) continue;
+        const diffRatio = Math.abs(nSh - eSh) / Math.max(nSh, eSh);
+        if (diffRatio < 0.05 && isInternalCrossingPair(nItem.c.investor, eItem.c.investor)) {
+          ignoredIdx.add(nItem.idx);
+          ignoredIdx.add(eItem.idx);
+          break;
+        }
+      }
+    });
+  });
+
+  const filtered = changes.filter((_, idx) => !ignoredIdx.has(idx));
+  _crossingIgnoredCache.set(changes, filtered);
+  return filtered;
+}
+
+export function toIsoDate(rawDate, fallbackIso = '') {
+  const s = String(rawDate || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const p = parseDateSortable(s);
+  if (p.urut) {
+    const u = String(p.urut);
+    return `${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`;
+  }
+  return fallbackIso;
+}
+
+export function fmtIdDateFull(isoDate) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '—';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return `${d} ${BULAN_NAMES[m - 1] || m} ${y}`;
+}
+
+/**
+ * Bangun portofolio grup langsung dari struktur avenir_konglo.json (mendukung mode 'L' = Nilai Langsung & 'T' = Look-Through)
+ */
+export function buildKongloGroupPortfolio(data, eodData, kongloGroup, mode = 'L', totalSharesMap = null) {
+  const totMap = totalSharesMap || buildGroupTotalSharesMap(data);
+  const entities = data?.entities || {};
+  const msMap = (typeof window !== 'undefined' && window.MASTER_STOCKS) || {};
+
+  const issuersList = Array.isArray(kongloGroup?.issuers) ? kongloGroup.issuers : [];
+  const rawRows = Array.isArray(kongloGroup?.rows) ? kongloGroup.rows : [];
+
+  let totalL = 0;
+  let totalT = 0;
+
+  const built = issuersList.map((iss) => {
+    const t = iss.t;
+    const pT = Math.min(100, Number(iss.p || 0));
+    const pL = Math.min(pT, Number(iss.ld != null ? iss.ld : pT));
+    const pct = mode === 'L' ? pL : pT;
+    const tot = totMap[t]?.v || null;
+    const eod = getEodClose(t, null, eodData);
+    const px = eod ? eod.price : null;
+
+    const sahamL = tot && pL > 0 ? (tot * pL) / 100 : 0;
+    const sahamT = tot && pT > 0 ? (tot * pT) / 100 : 0;
+    const nilaiL = sahamL && px ? sahamL * px : 0;
+    const nilaiT = sahamT && px ? sahamT * px : 0;
+    totalL += nilaiL;
+    totalT += nilaiT;
+
+    const saham = mode === 'L' ? sahamL : sahamT;
+    const nilai = mode === 'L' ? (pL > 0 && saham && px ? nilaiL : null) : (pT > 0 && saham && px ? nilaiT : null);
+    const ent = entities[`E:${t}`] || {};
+    const nama = msMap[t]?.name || ent.companyName || ent.name || ent.label || t;
+    const viaClean = (iss.holders || [])
+      .map((h) => String(h || '').split(';')[0].trim())
+      .filter(Boolean)
+      .join(', ');
+    const viaTag = (iss.viaTags || []).join(', ');
+
+    return {
+      t,
+      nama,
+      pct: pct > 0 ? pct : 0,
+      pctDirect: pL,
+      pctEffective: pT,
+      jenis: iss.jenis || (pT >= 50 ? 'Terkendali' : pT >= 20 ? 'Signifikan' : 'Minoritas'),
+      via: viaClean,
+      viaTag,
+      top: iss.top1Holder || '',
+      st: (iss.statuses || [])[0] || '',
+      saham: saham > 0 ? saham : null,
+      px,
+      eodDate: eod?.date || '',
+      nilai,
+      key: `E:${t}`,
+      holdersRaw: iss.holders || [],
+    };
+  });
+
+  // Active rows first (sorted by nilai desc), followed by zero-direct reflected rows when in 'L' mode
+  const activeRows = built
+    .filter((r) => r.pct > 0)
+    .sort((a, b) => (b.nilai || 0) - (a.nilai || 0) || b.pct - a.pct);
+  const reflectedRows = mode === 'L'
+    ? built.filter((r) => r.pct <= 0 && r.pctEffective > 0).sort((a, b) => b.pctEffective - a.pctEffective)
+    : [];
+
+  const total = activeRows.reduce((a, r) => a + (r.nilai || 0), 0);
+  const terkendaliRows = activeRows.filter((r) => r.jenis === 'Terkendali');
+  const terkendaliTotal = terkendaliRows.reduce((a, r) => a + (r.nilai || 0), 0);
+
+  return {
+    rows: [...activeRows, ...reflectedRows],
+    activeRows,
+    reflectedRows,
+    kongloRows: rawRows,
+    total,
+    totalDirect: totalL,
+    totalLookThrough: totalT,
+    terkendaliCount: terkendaliRows.length,
+    terkendaliTotal,
+    n: activeRows.length,
+    relasi: reflectedRows.length,
+    mode,
+  };
+}
+
+function holderMatchesGroupIssuer(investorName, holderStrings = [], anakMap = AVENIR_ANAK_DEFAULT) {
+  const invNorm = normalizeInvestorName(investorName);
+  if (!invNorm || invNorm.length < 3) return false;
+  const invToks = cleanHolderTokens(investorName);
+
+  for (const rawH of holderStrings) {
+    const cleanH = String(rawH || '').split(';')[0];
+    const parts = cleanH.split(/[,+]/);
+    for (const part of parts) {
+      const head = normalizeInvestorName(part.replace(/\([^()]*\)/g, ' '));
+      if (!head) continue;
+      if (head === invNorm || (head.length >= 5 && (invNorm.includes(head) || head.includes(invNorm)))) {
+        return true;
+      }
+      const pToks = cleanHolderTokens(head);
+      if (pToks.length >= 2 && invToks.length >= 2) {
+        const overlap = pToks.filter((tk) => tk.length >= 4 && invToks.includes(tk));
+        if (overlap.length >= 2) return true;
+      }
+    }
+  }
+  if (anakMap[invNorm]) return true;
+  return false;
+}
+
+/**
+ * Deteksi langkah perubahan kepemilikan (pfLangkah) sesuai PRD Bagian 5
+ */
+export function pfLangkahForGroup(data, portfolio) {
+  if (!data || !portfolio?.activeRows?.length) return [];
+  const changes = getFilteredChanges(data);
+  if (!changes.length) return [];
+
+  const latestKseiIso = toIsoDate(data?.stats?.latestDate, '2026-10-30') || '2026-10-30';
+  const anakMap = (typeof window !== 'undefined' && window.AVENIR_ANAK) || AVENIR_ANAK_DEFAULT;
+  const steps = [];
+
+  portfolio.activeRows.forEach((row) => {
+    if (!row.saham || row.saham <= 0) return;
+    const t = row.t;
+    const holders = row.holdersRaw?.length ? row.holdersRaw : (row.via ? [row.via] : []);
+    if (!holders.length) return;
+
+    // PRD Bagian 5.3 Langkah 4: Tabel riset AKUISISI (contoh: BYAN 7 Okt 2026 oleh Jhonlin/Haji Isam)
+    // Jika emiten dicocokkan ke tabel AKUISISI_DATES, transaksi akuisisi definitif wajib dimasukkan
+    // agar sebelum tanggal akuisisi saham = 0 (nilai tidak dihitung dari awal tahun).
+    const ak = AKUISISI_DATES.find((a) => a.ticker === t && holders.some((h) => a.match.test(String(h))));
+    if (ak && ak.isNewAcquisition) {
+      steps.push({
+        date: ak.date,
+        ticker: t,
+        effDelta: row.saham, // Pembelian penuh posisi baru di tanggal akuisisi
+        exactDate: true,
+        holders: holders,
+        isNewAcquisition: true,
+        label: ak.label || `Akuisisi ${t}`,
+      });
+      return;
+    }
+
+    const matchedChanges = changes.filter((c) => {
+      if (String(c.ticker || '').toUpperCase() !== t) return false;
+      return holderMatchesGroupIssuer(c.investor, holders, anakMap);
+    });
+    if (!matchedChanges.length) return;
+
+    // Group matched changes by effective date
+    const byDate = new Map();
+    matchedChanges.forEach((c) => {
+      const isIdx = c.source === 'Laporan IDX' || Boolean(c.pdfUrl);
+      const hasBoth = c.latestShares != null && c.prevShares != null;
+      let rawDelta = hasBoth ? (Number(c.latestShares) - Number(c.prevShares)) : Number(c.deltaShares || 0);
+      if (!hasBoth && (c.direction === 'SELL' || c.direction === 'DECREASE' || c.direction === 'EXIT')) {
+        rawDelta = -Math.abs(rawDelta);
+      }
+      if (!rawDelta) return;
+
+      const legalPct = Number(c.latestPct || c.prevPct || row.pct || 0);
+      const k = legalPct > 0 ? Math.min(1, (row.pct || legalPct) / legalPct) : 1;
+      const effDelta = rawDelta * k;
+
+      let stepIso = latestKseiIso;
+      let exactDate = false;
+      if (isIdx && c.date) {
+        stepIso = toIsoDate(c.date, latestKseiIso);
+        exactDate = true;
+      } else {
+        const ak = AKUISISI_DATES.find((a) => a.ticker === t && a.match.test(String(c.investor || '')));
+        if (ak) {
+          stepIso = ak.date;
+          exactDate = true;
+        } else if (c.date) {
+          stepIso = toIsoDate(c.date, latestKseiIso);
+        }
+      }
+
+      const prev = byDate.get(stepIso) || { date: stepIso, ticker: t, effDelta: 0, exactDate: true, holders: new Set() };
+      prev.effDelta += effDelta;
+      prev.exactDate = prev.exactDate && exactDate;
+      if (c.investor) prev.holders.add(c.investor);
+      byDate.set(stepIso, prev);
+    });
+
+    byDate.forEach((st) => {
+      // Abaikan langkah kecil (< 2% saham baris)
+      if (Math.abs(st.effDelta) < 0.02 * row.saham) return;
+      steps.push({
+        date: st.date,
+        ticker: t,
+        effDelta: st.effDelta,
+        exactDate: st.exactDate,
+        holders: Array.from(st.holders),
+      });
+    });
+  });
+
+  return steps.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Deteksi langkah perubahan kepemilikan untuk pemegang saham individu / entitas tunggal
+ */
+export function pfLangkahForEntity(data, rows = [], keluar = [], entityKey = '', investorName = '') {
+  if (!data) return [];
+  const changes = getFilteredChanges(data);
+  if (!changes.length) return [];
+
+  const latestKseiIso = toIsoDate(data?.stats?.latestDate, '2026-10-30') || '2026-10-30';
+  const rowMap = new Map((rows || []).map((r) => [r.t, r]));
+  const steps = [];
+
+  changes.forEach((c) => {
+    const t = String(c.ticker || '').toUpperCase();
+    if (!t) return;
+    const matchFrom = entityKey && c.from === entityKey;
+    const matchName = investorName && samaNama(c.investor, investorName);
+    if (!matchFrom && !matchName) return;
+
+    const r = rowMap.get(t);
+    const isExit = c.direction === 'EXIT' && !r;
+    if (!r && !isExit) return;
+
+    const isIdx = c.source === 'Laporan IDX' || Boolean(c.pdfUrl);
+    const hasBoth = c.latestShares != null && c.prevShares != null;
+    let effDelta = hasBoth ? (Number(c.latestShares) - Number(c.prevShares)) : Number(c.deltaShares || 0);
+    if (isExit && c.prevShares) {
+      effDelta = -Math.abs(Number(c.prevShares));
+    } else if (!hasBoth && (c.direction === 'SELL' || c.direction === 'DECREASE' || c.direction === 'EXIT')) {
+      effDelta = -Math.abs(effDelta);
+    }
+    if (!effDelta) return;
+    if (r && r.saham > 0 && Math.abs(effDelta) < 0.02 * r.saham) return;
+
+    let stepIso = latestKseiIso;
+    let exactDate = false;
+    if (isIdx && c.date) {
+      stepIso = toIsoDate(c.date, latestKseiIso);
+      exactDate = true;
+    } else {
+      const ak = AKUISISI_DATES.find((a) => a.ticker === t && a.match.test(String(c.investor || '')));
+      if (ak) {
+        stepIso = ak.date;
+        exactDate = true;
+      } else if (c.date) {
+        stepIso = toIsoDate(c.date, latestKseiIso);
+      }
+    }
+
+    steps.push({
+      date: stepIso,
+      ticker: t,
+      effDelta,
+      exactDate,
+      holders: c.investor ? [c.investor] : [],
+      isExit,
+    });
+  });
+
+  return steps.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function getRangeCutoffIso(lastIso, rangeKey) {
+  if (!lastIso || !/^\d{4}-\d{2}-\d{2}$/.test(lastIso)) return '';
+  const [y, m, d] = lastIso.split('-').map(Number);
+  if (rangeKey === 'YTD') {
+    return `${y}-01-01`;
+  }
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (rangeKey === '1B') dt.setUTCMonth(dt.getUTCMonth() - 1);
+  else if (rangeKey === '3B') dt.setUTCMonth(dt.getUTCMonth() - 3);
+  else if (rangeKey === '6B') dt.setUTCMonth(dt.getUTCMonth() - 6);
+  else if (rangeKey === '1Y') dt.setUTCFullYear(dt.getUTCFullYear() - 1);
+  return dt.toISOString().slice(0, 10);
+}
+
+/**
+ * Hitung deret nilai harian portofolio EOD (pfSeri) sesuai PRD Bagian 4-6
+ */
+export function pfSeri(activeRows, steps = [], eodSource = null, rangeKey = 'YTD') {
+  const eod = eodSource || (typeof window !== 'undefined' ? window.AVENIR_EOD : null);
+  const days = eod?.days;
+  const cMap = eod?.c;
+  if (!Array.isArray(days) || days.length < 2 || !cMap) return null;
+
+  // Kumpulkan daftar ticker aktif + ticker yang sempat dimiliki lalu EXIT
+  const baseShares = new Map();
+  (activeRows || []).forEach((r) => {
+    if (r?.t && r.saham > 0) {
+      baseShares.set(r.t, (baseShares.get(r.t) || 0) + Number(r.saham));
+    }
+  });
+  (steps || []).forEach((st) => {
+    if (st?.ticker && !baseShares.has(st.ticker)) {
+      baseShares.set(st.ticker, 0);
+    }
+  });
+
+  const tickers = Array.from(baseShares.keys());
+  if (!tickers.length) return null;
+
+  // Forward-fill harga penutupan EOD per ticker di seluruh deret hari bursa
+  const ffPrices = new Map();
+  tickers.forEach((t) => {
+    const raw = cMap[t];
+    if (!Array.isArray(raw) || !raw.length) return;
+    const arr = new Float64Array(days.length);
+    let lastPx = 0;
+    for (let i = 0; i < days.length; i++) {
+      const v = Number(raw[i] || 0);
+      if (v > 0) lastPx = v;
+      arr[i] = lastPx;
+    }
+    if (lastPx > 0) ffPrices.set(t, arr);
+  });
+
+  if (!ffPrices.size) return null;
+
+  const lastIso = days[days.length - 1];
+  const cutoffIso = getRangeCutoffIso(lastIso, rangeKey);
+  let startIdx = 0;
+  if (cutoffIso) {
+    const found = days.findIndex((d) => d >= cutoffIso);
+    startIdx = found >= 0 ? found : 0;
+  }
+  if (days.length - startIdx < 2) {
+    startIdx = Math.max(0, days.length - 2);
+  }
+
+  // Kelompokkan step-changes per ticker
+  const stepsByTicker = new Map();
+  (steps || []).forEach((st) => {
+    if (!stepsByTicker.has(st.ticker)) stepsByTicker.set(st.ticker, []);
+    stepsByTicker.get(st.ticker).push(st);
+  });
+
+  const points = [];
+  let maxPoint = null;
+  let minPoint = null;
+
+  for (let i = startIdx; i < days.length; i++) {
+    const d = days[i];
+    let val = 0;
+    ffPrices.forEach((pxArr, t) => {
+      const px = pxArr[i];
+      if (px <= 0) return;
+      let sh = baseShares.get(t) || 0;
+      const tSteps = stepsByTicker.get(t);
+      if (tSteps) {
+        for (let k = 0; k < tSteps.length; k++) {
+          if (d < tSteps[k].date) {
+            sh -= tSteps[k].effDelta;
+          }
+        }
+      }
+      if (sh > 0) {
+        val += sh * px;
+      }
+    });
+    const pt = { date: d, label: fmtIdDateFull(d), value: val };
+    points.push(pt);
+    if (!maxPoint || val > maxPoint.value) maxPoint = pt;
+    if (!minPoint || val < minPoint.value) minPoint = pt;
+  }
+
+  if (points.length < 2) return null;
+
+  const first = points[0];
+  const last = points[points.length - 1];
+  const deltaRp = last.value - first.value;
+  const deltaPct = first.value > 0 ? (deltaRp / first.value) * 100 : 0;
+
+  // Filter langkah perubahan yang jatuh di dalam jendela tanggal grafik (setelah hari pertama)
+  const visibleStepsMap = new Map();
+  (steps || []).forEach((st) => {
+    if (st.date > first.date && st.date <= last.date) {
+      // Cari titik hari bursa terdekat >= st.date
+      const idx = points.findIndex((p) => p.date >= st.date);
+      if (idx > 0) {
+        const snapDate = points[idx].date;
+        const cur = visibleStepsMap.get(snapDate) || {
+          date: st.date,
+          snapDate,
+          pointIdx: idx,
+          items: [],
+          hasUncertainDate: false,
+        };
+        cur.items.push(st);
+        if (!st.exactDate) cur.hasUncertainDate = true;
+        visibleStepsMap.set(snapDate, cur);
+      }
+    }
+  });
+
+  return {
+    rangeKey,
+    points,
+    first,
+    last,
+    deltaRp,
+    deltaPct,
+    maxPoint,
+    minPoint,
+    visibleSteps: Array.from(visibleStepsMap.values()),
+  };
+}
+
+
 
 
 

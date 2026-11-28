@@ -29,10 +29,43 @@
             </template>
         </div>
 
+        <!-- Sub-Tabs Konsensus Trading: Kelompok Utama (+4) vs Kelompok Kedua (+3) -->
+        <div class="kons-tabs" v-if="mode === 'trading'">
+            <button 
+                type="button"
+                class="kons-tab-btn" 
+                :class="{ active: activeKonsTab === 'utama' }" 
+                @click="activeKonsTab = 'utama'"
+            >
+                Kelompok Utama (≥ +4)
+                <span class="kons-tab-cnt">{{ active4Stocks.length }}</span>
+            </button>
+            <button 
+                type="button"
+                class="kons-tab-btn" 
+                :class="{ active: activeKonsTab === 'kedua' }" 
+                @click="activeKonsTab = 'kedua'"
+            >
+                Kelompok Kedua (+3)
+                <span class="kons-tab-cnt">{{ active3Stocks.length }}</span>
+            </button>
+        </div>
+
+        <!-- Banner Pemberitahuan jika tab kosong -->
+        <div class="kons-empty-note" v-if="mode === 'trading' && activeKonsTab === 'utama' && !active4Stocks.length">
+            <span>Tidak ada emiten dengan skor ≥ +4 pada tanggal ini (kandidat tereliminasi saringan rentang &lt; 10% atau mendapat sinyal peringatan).</span>
+            <button type="button" class="kons-empty-switch" @click="activeKonsTab = 'kedua'">
+                Lihat Kelompok Kedua (skor +3) →
+            </button>
+        </div>
+        <div class="kons-empty-note" v-else-if="mode === 'trading' && activeKonsTab === 'kedua' && !active3Stocks.length">
+            <span>Tidak ada emiten dengan skor +3 pada tanggal ini.</span>
+        </div>
+
         <!-- Saham aktif konsensus -->
-        <div class="kwrap" v-if="activeStocks.length">
+        <div class="kwrap" v-if="displayedStocks.length">
             <div
-                v-for="st in activeStocks"
+                v-for="st in displayedStocks"
                 :key="st.symbol"
                 class="kcard"
                 :data-t="st.symbol"
@@ -41,11 +74,11 @@
                 <div class="kt flex items-center justify-between">
                     <div class="flex items-center gap-2">
                         <img 
-                            v-if="st.logo_url && !st.imgError"
-                            :src="st.logo_url" 
+                            v-if="!failedLogos[st.symbol]"
+                            :src="getLogoUrl(st)" 
                             :alt="st.symbol" 
                             class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
-                            @error="st.imgError = true"
+                            @error="onLogoError(st.symbol)"
                         />
                         <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
                             {{ st.symbol?.slice(0, 2) }}
@@ -59,14 +92,19 @@
                 <div class="kn">{{ st.name }}</div>
                 <div class="kp">
                     <span class="v">{{ formatNum(st.close) }}</span>
-                    <span :class="st.chg_1d >= 0 ? 'up' : 'dn'">
-                        {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d?.toFixed(2) }}%
+                    <span :class="(st.chg_1d ?? 0) >= 0 ? 'up' : 'dn'">
+                        {{ formatPct(st.chg_1d, 2) }}
                     </span>
                 </div>
                 <div class="kentry">
-                    Masuk {{ st.entry_date }} · hari ke-{{ (st.entry_days || 0) + 1 }}
-                    <template v-if="st.entry_ret != null">
-                        · <span :class="st.entry_ret >= 0 ? 'up' : 'dn'">{{ st.entry_ret >= 0 ? '+' : '' }}{{ st.entry_ret?.toFixed(2) }}%</span> sejak masuk
+                    <template v-if="st.entry_pending">
+                        Masuk buka sesi berikutnya
+                    </template>
+                    <template v-else>
+                        Masuk {{ st.entry_date }} · hari ke-{{ (st.entry_days || 0) + 1 }}
+                        <template v-if="st.entry_ret != null">
+                            · <span :class="st.entry_ret >= 0 ? 'up' : 'dn'">{{ formatPct(st.entry_ret, 2) }}</span> sejak masuk
+                        </template>
                     </template>
                     <template v-if="st.warning_count">
                         · <span class="dn">{{ st.warning_count }} peringatan</span>
@@ -85,17 +123,17 @@
                     <div class="lvrow" v-if="st.levels.tp1">
                         <span class="lk">Target 1</span>
                         <span class="lv up">{{ formatNum(st.levels.tp1) }}</span>
-                        <span class="lvpc up">+{{ calcPct(st.levels.tp1, st.close) }}%</span>
+                        <span class="lvpc up">{{ calcPct(st.levels.tp1, st.close) }}</span>
                     </div>
                     <div class="lvrow" v-if="st.levels.tp2">
                         <span class="lk">Target 2</span>
                         <span class="lv up">{{ formatNum(st.levels.tp2) }}</span>
-                        <span class="lvpc up">+{{ calcPct(st.levels.tp2, st.close) }}%</span>
+                        <span class="lvpc up">{{ calcPct(st.levels.tp2, st.close) }}</span>
                     </div>
                     <div class="lvrow" v-if="st.levels.batas">
                         <span class="lk">Batas risiko</span>
                         <span class="lv dn">{{ formatNum(st.levels.batas) }}</span>
-                        <span class="lvpc dn">{{ calcPct(st.levels.batas, st.close) }}%</span>
+                        <span class="lvpc dn">{{ calcPct(st.levels.batas, st.close) }}</span>
                     </div>
                     <div class="lvnote" v-if="st.levels.resisten">
                         Resisten 20 hari di {{ formatNum(st.levels.resisten) }}
@@ -103,7 +141,7 @@
                 </div>
 
                 <div class="kres" v-if="isHistorical && (st.outcome || st.outcome_next != null)">
-                    Sesi berikut <span :class="(st.outcome?.next ?? st.outcome_next ?? 0) >= 0 ? 'up' : 'dn'">{{ (st.outcome?.next ?? st.outcome_next ?? 0) >= 0 ? '+' : '' }}{{ Number(st.outcome?.next ?? st.outcome_next ?? 0).toFixed(1) }}%</span> &nbsp; · sampai kini <span :class="(st.outcome?.now ?? st.outcome_now ?? 0) >= 0 ? 'up' : 'dn'">{{ (st.outcome?.now ?? st.outcome_now ?? 0) >= 0 ? '+' : '' }}{{ Number(st.outcome?.now ?? st.outcome_now ?? 0).toFixed(1) }}%</span>
+                    Sesi berikut <span :class="(st.outcome?.next ?? st.outcome_next ?? 0) >= 0 ? 'up' : 'dn'">{{ formatPct(st.outcome?.next ?? st.outcome_next ?? 0, 1) }}</span> &nbsp; · sampai kini <span :class="(st.outcome?.now ?? st.outcome_now ?? 0) >= 0 ? 'up' : 'dn'">{{ formatPct(st.outcome?.now ?? st.outcome_now ?? 0, 1) }}</span>
                 </div>
 
                 <div class="ks" v-if="st.matched_screeners?.length">
@@ -135,11 +173,11 @@
                     <div class="kt flex items-center justify-between">
                         <div class="flex items-center gap-2">
                             <img 
-                                v-if="st.logo_url && !st.imgError"
-                                :src="st.logo_url" 
+                                v-if="!failedLogos[st.symbol]"
+                                :src="getLogoUrl(st)" 
                                 :alt="st.symbol" 
                                 class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
-                                @error="st.imgError = true"
+                                @error="onLogoError(st.symbol)"
                             />
                             <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
                                 {{ st.symbol?.slice(0, 2) }}
@@ -151,14 +189,14 @@
                     <div class="kn">{{ st.name }}</div>
                     <div class="kp">
                         <span class="v">{{ formatNum(st.close) }}</span>
-                        <span :class="st.chg_1d >= 0 ? 'up' : 'dn'">
-                            {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d?.toFixed(2) }}%
+                        <span :class="(st.chg_1d ?? 0) >= 0 ? 'up' : 'dn'">
+                            {{ formatPct(st.chg_1d, 2) }}
                         </span>
                     </div>
                     <div class="kentry">
                         Masuk {{ st.entry_date }} · hari ke-{{ (st.entry_days || 0) + 1 }}
                         <template v-if="st.entry_ret != null">
-                            · <span class="dn">{{ st.entry_ret?.toFixed(2) }}% sejak masuk</span>
+                            · <span class="dn">{{ formatPct(st.entry_ret, 2) }} sejak masuk</span>
                         </template>
                     </div>
                     <div class="ks" v-if="st.matched_screeners?.length">
@@ -178,7 +216,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 
 // Mapping nama screener → tier (1=kuat, 2=netral, 3=peringatan)
 // Tier kuat (hijau kalau bukan warning)
@@ -227,7 +265,7 @@ const props = defineProps({
     },
     consensus: {
         type: Object,
-        default: () => ({ active: [], removed: [] }),
+        default: () => ({ active: [], active4: [], active3: [], removed: [] }),
     },
     kinerjaData: {
         type: Object,
@@ -249,9 +287,24 @@ const props = defineProps({
 
 defineEmits(['select-stock']);
 
+const activeKonsTab = ref('utama');
+const failedLogos = ref({});
+const getLogoUrl = (st) => st?.logo_url || (st?.symbol ? `https://assets.stockbit.com/logos/companies/${st.symbol.toUpperCase()}.png` : '');
+const onLogoError = (symbol) => {
+    if (symbol) failedLogos.value[symbol] = true;
+};
+
 const formatNum = (val) => {
     if (val == null) return '0';
     return Number(val).toLocaleString('id-ID');
+};
+
+const formatPct = (val, decimals = 1) => {
+    if (val == null || val === '') return '0.0%';
+    const num = typeof val === 'number' ? val : parseFloat(String(val).replace(/[^0-9.-]/g, ''));
+    if (isNaN(num)) return '0.0%';
+    const sign = num > 0 ? '+' : '';
+    return `${sign}${num.toFixed(decimals)}%`;
 };
 
 const netScoreClass = (score) => {
@@ -279,10 +332,46 @@ const levelTagTitle = (status) => {
 };
 
 const calcPct = (target, current) => {
-    if (!target || !current) return '0.0';
+    if (!target || !current) return '0.0%';
     const pct = ((target / current) - 1) * 100;
-    return (pct >= 0 ? '+' : '') + pct.toFixed(1);
+    const sign = pct > 0 ? '+' : '';
+    return `${sign}${pct.toFixed(1)}%`;
 };
+
+// Kelompok Utama (>= +4)
+const active4Stocks = computed(() => {
+    if (props.mode !== 'trading') return [];
+    if (props.consensus?.active4 && props.consensus.active4.length > 0) {
+        return props.consensus.active4;
+    }
+    return (props.consensus?.active || []).filter(s => (s.net_score ?? 0) >= 4);
+});
+
+// Kelompok Kedua (+3)
+const active3Stocks = computed(() => {
+    if (props.mode !== 'trading') return [];
+    if (props.consensus?.active3 && props.consensus.active3.length > 0) {
+        return props.consensus.active3;
+    }
+    return (props.consensus?.active || []).filter(s => (s.net_score ?? 0) === 3);
+});
+
+// Otomatis arahkan tab ke 'kedua' jika kelompok utama kosong tapi kelompok kedua ada isinya
+watch(
+    [() => props.consensus, () => props.mode],
+    () => {
+        if (props.mode === 'trading') {
+            const has4 = active4Stocks.value.length > 0;
+            const has3 = active3Stocks.value.length > 0;
+            if (!has4 && has3) {
+                activeKonsTab.value = 'kedua';
+            } else {
+                activeKonsTab.value = 'utama';
+            }
+        }
+    },
+    { immediate: true }
+);
 
 // Trading: pakai consensus prop dari root data
 const activeStocks = computed(() => {
@@ -302,6 +391,13 @@ const activeStocks = computed(() => {
         .filter(st => (st.net_score || 0) >= 2)
         .sort((a, b) => (b.net_score || 0) - (a.net_score || 0))
         .slice(0, 12);
+});
+
+const displayedStocks = computed(() => {
+    if (props.mode !== 'trading') {
+        return activeStocks.value;
+    }
+    return activeKonsTab.value === 'utama' ? active4Stocks.value : active3Stocks.value;
 });
 
 const removedStocks = computed(() => {
@@ -343,6 +439,77 @@ const hasConsensus = computed(() =>
     margin-bottom: 12px;
 }
 .konsnote b { color: #EAEAE7; }
+
+/* Sub-Tabs Konsensus Trading */
+.kons-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.kons-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #141414;
+    border: 1px solid #282828;
+    color: #8E8E88;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.kons-tab-btn:hover {
+    border-color: #3E3E3E;
+    color: #EAEAE7;
+}
+.kons-tab-btn.active {
+    background: #1A2E22;
+    border-color: #2E9E55;
+    color: #46C46E;
+}
+.kons-tab-cnt {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+}
+.kons-tab-btn.active .kons-tab-cnt {
+    background: rgba(70, 196, 110, 0.2);
+    color: #6DFF9D;
+}
+.kons-empty-note {
+    font-size: 13px;
+    color: #A0A09A;
+    background: rgba(217, 155, 62, 0.08);
+    border: 1px solid rgba(217, 155, 62, 0.25);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.kons-empty-switch {
+    background: transparent;
+    border: none;
+    color: #D99B3E;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: underline;
+    padding: 0;
+}
+.kons-empty-switch:hover {
+    color: #F0B865;
+}
 
 .kwrap {
     display: grid;

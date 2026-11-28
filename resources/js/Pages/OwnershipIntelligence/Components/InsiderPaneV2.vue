@@ -23,6 +23,34 @@ const searchQuery = ref('');
 const displayLimit = ref(60);
 const activeCard = ref(null);
 
+function sanitizeIdxRole(rawRole, investor = '') {
+  const s = String(rawRole || '').replace(/\s+/g, ' ').trim();
+  if (
+    !s ||
+    s === '-' ||
+    s === '—' ||
+    /alamat identitas|tidak ditampilkan|not displayed|kewarganegaraan|nationality/i.test(s)
+  ) {
+    const isCorp = /\b(PT|CV|TBK|LIMITED|LTD|PTE|CORP|INC|INTERNASIONAL|INVESTAMA|PERSERO)\b/i.test(String(investor || ''));
+    return isCorp ? 'Pemegang Saham (Korporasi)' : 'Pemegang Saham ≥5%';
+  }
+  return s;
+}
+
+function resolveHolderType(lf, clsOrType = '', domicile = '') {
+  const flag = String(clsOrType || '').trim().toUpperCase();
+  if (flag === 'L' || flag === 'LOCAL' || flag === 'LOKAL' || flag === 'DOMESTIC') return 'Domestic';
+  if (flag === 'F' || flag === 'A' || flag === 'FOREIGN' || flag === 'ASING') return 'Foreign';
+  const dom = String(domicile || '').trim().toUpperCase();
+  if (dom && (dom.includes('INDONESIA') || dom.includes('LOCAL') || dom.includes('LOKAL') || dom === 'ID')) {
+    return 'Domestic';
+  }
+  const lfUp = String(lf || '').trim().toUpperCase();
+  if (lfUp === 'L') return 'Domestic';
+  if (lfUp === 'F' || lfUp === 'A') return 'Foreign';
+  return '';
+}
+
 const allFeedItems = computed(() => {
   const data = rawOwnershipData.value;
   if (!data) return [];
@@ -61,13 +89,14 @@ const allFeedItems = computed(() => {
           if (seen5PctKeys.has(k5)) return;
           seen5PctKeys.add(k5);
         }
+        const cleanType = isIdx ? sanitizeIdxRole(r.type, r.investor) : '';
         out.push({
           sumber: isIdx ? 'idx' : '5%',
           tanggal: tgl,
           _u: parseDateSortable(tgl),
           ticker: tkr,
           investor: r.investor || '—',
-          broker: r.broker || (isIdx ? (r.type || 'Keterbukaan IDX') : ''),
+          broker: r.broker || (isIdx ? 'Keterbukaan Resmi IDX' : ''),
           aksi: effectiveChange > 0 ? 'Buy' : 'Sell',
           saham: effectiveChange,
           kini: r.sharesNow,
@@ -79,7 +108,7 @@ const allFeedItems = computed(() => {
           estPrice: r.estPrice || null,
           harga: r.avgPrice || null,
           tujuan: r.purpose || '',
-          tipe: isIdx ? (r.type || 'Insider / Pengendali') : (r.lf === 'F' ? 'Foreign' : r.lf === 'L' ? 'Domestic' : ''),
+          tipe: isIdx ? cleanType : resolveHolderType(r.lf, r.type || r.cls, r.domicile),
           domisili: r.domicile || '',
           pdfUrl: r.pdfUrl || null,
         });
@@ -94,7 +123,7 @@ const allFeedItems = computed(() => {
     const rawDelta = hasFullPos ? (c.latestShares - c.prevShares) : (c.deltaShares || 0);
     if (!rawDelta) return;
 
-    const tgl = (isIdx && c.date) ? c.date : latestDate;
+    const tgl = c.date || latestDate;
     const isSell = hasFullPos ? rawDelta < 0 : (c.direction === 'SELL' || rawDelta < 0);
     const signedDelta = isSell ? -Math.abs(rawDelta) : Math.abs(rawDelta);
 
@@ -123,25 +152,27 @@ const allFeedItems = computed(() => {
       seen5PctKeys.add(k5);
     }
 
+    const cleanPos = isIdx ? sanitizeIdxRole(c.position, c.investor) : '';
     out.push({
       sumber: isIdx ? 'idx' : '5%',
       tanggal: tgl,
       _u: parseDateSortable(tgl),
       ticker: c.ticker || '—',
       investor: c.investor || '—',
-      broker: isIdx ? (c.position || 'Keterbukaan IDX') : '',
+      broker: c.broker || (isIdx ? 'Keterbukaan Resmi IDX' : ''),
       aksi: isSell ? 'Sell' : 'Buy',
       saham: signedDelta,
       kini: c.latestShares,
       kiniPct: c.latestPct,
       lalu: c.prevShares,
       laluPct: c.prevPct,
-      dPct: c.deltaPct,
+      dPct: c.deltaPct ?? (c.latestPct != null && c.prevPct != null ? c.latestPct - c.prevPct : null),
       nilai: computedNilai,
       estPrice: c.estPrice || null,
       harga: c.avgPrice || null,
       tujuan: c.purpose || '',
-      tipe: isIdx ? (c.position || 'Insider / Pengendali') : (c.localForeign === 'F' ? 'Foreign' : c.localForeign === 'L' ? 'Domestic' : ''),
+      tipe: isIdx ? cleanPos : resolveHolderType(c.localForeign, c.classification, c.domicile),
+      domisili: c.domicile || '',
       arah: c.direction,
       pdfUrl: c.pdfUrl || null,
     });
@@ -217,35 +248,87 @@ const activeCardHistorySvg = computed(() => {
   const normInv = normalizeInvestorName(card.investor);
   const byDate = new Map();
 
+  // Estimasi total saham beredar emiten untuk fallback perhitungan porsi (%) bila hanya jumlah lembar yang tersedia
+  let estTotalShares = null;
+  if (card.kini > 0 && card.kiniPct > 0.1 && card.kiniPct <= 100) {
+    estTotalShares = (card.kini / card.kiniPct) * 100;
+  } else {
+    const sampleEdge = (data?.edges || []).find((e) => e.ticker === card.ticker && e.pct > 0.3 && e.shares > 0);
+    if (sampleEdge) estTotalShares = (sampleEdge.shares / sampleEdge.pct) * 100;
+  }
+
   snaps.forEach((s) => {
     const tgl = s.dateNow || s.date || '';
     const parsedDate = parseDateSortable(tgl);
     if (!parsedDate.urut) return;
 
     const rows = (s.issuers || {})[card.ticker] || [];
-    const matched = rows.filter((r) => normalizeInvestorName(r.investor) === normInv);
-    if (matched.length) {
-      // Jika setiap baris adalah posisi gabungan investor, jangan jumlahkan pct berganda (>100%)
-      let pct = matched.reduce((acc, r) => acc + (Number(r.pctNow ?? r.pct) || 0), 0);
+    // Pisahkan baris KSEI murni dari baris PDF IDX historis yang mungkin disuntikkan ke snapshot[0]
+    const kseiMatched = rows.filter(
+      (r) => r.source !== 'Laporan IDX' && !r.pdfUrl && normalizeInvestorName(r.investor) === normInv
+    );
+    const targetRows = kseiMatched.length
+      ? kseiMatched
+      : rows.filter((r) => normalizeInvestorName(r.investor) === normInv);
+
+    if (targetRows.length) {
+      const validPcts = targetRows
+        .map((r) => {
+          const rawP = Number(r.pctNow ?? r.pct);
+          if (Number.isFinite(rawP) && rawP > 0 && rawP <= 100) return rawP;
+          const sh = Number(r.sharesNow ?? r.shares);
+          if (estTotalShares && Number.isFinite(sh) && sh > 0) {
+            const derived = (sh / estTotalShares) * 100;
+            if (derived > 0 && derived <= 100) return derived;
+          }
+          return null;
+        })
+        .filter((v) => v != null);
+
+      if (!validPcts.length) return;
+
+      // Bila 1 snapshot memiliki beberapa rekening kustodian KSEI milik 1 investor, jumlahkan bila wajar; bila duplikat/IDX ambil posisi terbaru/maks
+      let pct = kseiMatched.length > 1 ? validPcts.reduce((a, b) => a + b, 0) : validPcts[validPcts.length - 1];
       if (pct > 100) {
-        // Ambil porsi maksimum dari baris yang cocok atau porsi tunggal
-        pct = Math.max(...matched.map((r) => Number(r.pctNow ?? r.pct) || 0));
-        if (pct > 100) pct = Math.min(100, pct);
+        pct = Math.max(...validPcts);
       }
-      byDate.set(parsedDate.urut, {
-        label: parsedDate.label,
-        urut: parsedDate.urut,
-        val: pct,
+      if (pct > 0 && pct <= 100) {
+        byDate.set(parsedDate.urut, {
+          label: parsedDate.label,
+          urut: parsedDate.urut,
+          val: Number(pct.toFixed(2)),
+        });
+      }
+    }
+  });
+
+  // Gabungkan juga riwayat tanggal pelaporan resmi IDX dari data.changes untuk pemegang & emiten yang sama
+  (data?.changes || []).forEach((c) => {
+    if (c.ticker !== card.ticker) return;
+    if (normalizeInvestorName(c.investor) !== normInv) return;
+    const isIdx = c.source === 'Laporan IDX' || Boolean(c.pdfUrl);
+    if (!isIdx || !c.date) return;
+    const u = parseDateSortable(c.date);
+    if (!u.urut) return;
+    let pVal = Number(c.latestPct);
+    if ((!Number.isFinite(pVal) || pVal <= 0) && estTotalShares && Number(c.latestShares) > 0) {
+      pVal = (Number(c.latestShares) / estTotalShares) * 100;
+    }
+    if (Number.isFinite(pVal) && pVal > 0 && pVal <= 100 && !byDate.has(u.urut)) {
+      byDate.set(u.urut, {
+        label: u.label,
+        urut: u.urut,
+        val: Number(pVal.toFixed(2)),
       });
     }
   });
 
-  // Jika kartu bersumber dari Laporan IDX dan memiliki porsi akhir, pastikan tanggal transaksinya tercatat
-  if (card.sumber === 'idx' && card.kiniPct != null && card._u?.urut) {
+  // Pastikan tanggal kartu yang sedang dibuka tercatat akurat
+  if (card.kiniPct != null && Number(card.kiniPct) > 0 && Number(card.kiniPct) <= 100 && card._u?.urut) {
     byDate.set(card._u.urut, {
       label: card._u.label,
       urut: card._u.urut,
-      val: Number(card.kiniPct),
+      val: Number(Number(card.kiniPct).toFixed(2)),
     });
   }
 
@@ -260,10 +343,10 @@ const activeCardHistorySvg = computed(() => {
   let mn = Math.min(...ys);
   let mx = Math.max(...ys);
   if (mn === mx) {
-    mn = Math.max(0, mn - 0.5);
-    mx += 0.5;
+    mn = Math.max(0, mn - 0.8);
+    mx = Math.min(100, mx + 0.8);
   } else {
-    const pad = (mx - mn) * 0.2;
+    const pad = Math.max(0.25, (mx - mn) * 0.22);
     mn = Math.max(0, mn - pad);
     mx = Math.min(100, mx + pad);
   }
@@ -280,7 +363,27 @@ const activeCardHistorySvg = computed(() => {
     y: Y(p.val),
     label: p.label,
     val: p.val,
+    showLabel: false,
   }));
+
+  // Pilih label tanggal sumbu-X dengan jarak piksel minimum (>= 74px) agar tidak pernah saling menumpuk
+  const minGapPx = 74;
+  if (coords.length === 1) {
+    coords[0].showLabel = true;
+  } else if (coords.length > 1) {
+    const lastIdx = coords.length - 1;
+    coords[0].showLabel = true;
+    coords[lastIdx].showLabel = true;
+    let prevX = coords[0].x;
+    const lastX = coords[lastIdx].x;
+    for (let i = 1; i < lastIdx; i++) {
+      if (coords[i].x - prevX >= minGapPx && lastX - coords[i].x >= minGapPx) {
+        coords[i].showLabel = true;
+        prevX = coords[i].x;
+      }
+    }
+  }
+
   const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
   return { W, H, left, right, color, grid, coords, linePath, count: pts.length };
 });
@@ -388,7 +491,11 @@ const activeCardHistorySvg = computed(() => {
         <div class="insRow2">
           <span class="k">Current</span>
           <span class="v" :style="{ color: r.aksi === 'Buy' ? OI_COLORS.green : OI_COLORS.red }">
-            {{ fmtNum(r.kini) }}<template v-if="r.kiniPct != null"> ({{ fmtPct(r.kiniPct) }})</template>
+            <template v-if="r.kini != null">
+              {{ fmtNum(r.kini) }}<template v-if="r.kiniPct != null"> ({{ fmtPct(r.kiniPct) }})</template>
+            </template>
+            <template v-else-if="r.kiniPct != null">{{ fmtPct(r.kiniPct) }}</template>
+            <template v-else>—</template>
           </span>
         </div>
         <div class="insRow2">
@@ -527,7 +634,7 @@ const activeCardHistorySvg = computed(() => {
                 <title>{{ c.label }}: {{ fmtPct(c.val) }}</title>
               </circle>
               <text
-                v-if="ci === 0 || ci === activeCardHistorySvg.coords.length - 1 || ci % Math.max(1, Math.floor(activeCardHistorySvg.coords.length / 5)) === 0"
+                v-if="c.showLabel"
                 :x="c.x"
                 :y="activeCardHistorySvg.H - 8"
                 :text-anchor="ci === 0 ? 'start' : ci === activeCardHistorySvg.coords.length - 1 ? 'end' : 'middle'"
