@@ -5,6 +5,58 @@ import { usePage } from '@inertiajs/vue3';
 const page = usePage();
 const isTrial = page.props.auth?.isTrial || false;
 
+// ================= MOBILE NAV STATE =================
+const isMobileNavOpen = ref(false);
+const currentView = ref('financial'); // ← STATE BARU
+
+// Baca dari state Vue (bukan window.active yang salah)
+function getCurrentView() {
+  return currentView.value;
+}
+
+function isTabActive(view) {
+  return currentView.value === view;
+}
+
+function openMobileNav() {
+  isMobileNavOpen.value = true;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeMobileNav() {
+  isMobileNavOpen.value = false;
+  document.body.style.overflow = '';
+}
+
+function handleNavClick(view) {
+  if (isTrial && ['risk', 'trx', 'flow', 'pola', 'algo', 'quant'].includes(view)) return;
+  
+  closeMobileNav();
+  
+  if (typeof window !== 'undefined' && typeof window.go === 'function') {
+    window.go(view);
+  }
+}
+
+function isMenuActive() {
+  const v = currentView.value;
+  // Menu aktif jika tab yang tampil BUKAN 3 tab di bottom nav
+  return v !== 'financial' && v !== 'risk' && v !== 'flow';
+}
+
+// ================= LISTEN EVENT DARI ENGINE =================
+let tabSwitchingHandler = null;
+let tabSwitchedHandler = null;
+
+function initCurrentViewFromDOM() {
+  // Inisialisasi dari DOM saat pertama mount (jaga-jaga event terlewat)
+  const activeBtn = document.querySelector('.fk.on');
+  if (activeBtn && activeBtn.dataset.v) {
+    currentView.value = activeBtn.dataset.v;
+  }
+}
+// =================================================================
+
 const tabnavRef = ref(null);
 const currentTicker = ref('—');
 
@@ -79,11 +131,32 @@ onMounted(() => {
 
   initHeaderLogo(currentTicker.value);
 
-  bootedHandler = (e) => updateTickerFromEvent(e);
+  
+  initCurrentViewFromDOM();
+
+  bootedHandler = (e) => {
+    updateTickerFromEvent(e);
+    
+    initCurrentViewFromDOM();
+  };
   finLoadingHandler = (e) => updateTickerFromEvent(e);
 
   window.addEventListener('terminal-booted', bootedHandler);
   window.addEventListener('emiten-financials-loading', finLoadingHandler);
+
+  
+  tabSwitchingHandler = (e) => {
+    const v = e.detail?.view;
+    if (v) currentView.value = v;
+  };
+
+  tabSwitchedHandler = (e) => {
+    const v = e.detail?.view;
+    if (v) currentView.value = v;
+  };
+
+  window.addEventListener('terminal-tab-switching', tabSwitchingHandler);
+  window.addEventListener('terminal-tab-switched', tabSwitchedHandler);
 
   const tickerEl = document.getElementById('tlTicker');
   if (tickerEl) {
@@ -98,6 +171,8 @@ onUnmounted(() => {
   if (bootedHandler) window.removeEventListener('terminal-booted', bootedHandler);
   if (finLoadingHandler) window.removeEventListener('emiten-financials-loading', finLoadingHandler);
   if (observer) observer.disconnect();
+  if (tabSwitchingHandler) window.removeEventListener('terminal-tab-switching', tabSwitchingHandler);
+  if (tabSwitchedHandler) window.removeEventListener('terminal-tab-switched', tabSwitchedHandler);
 });
 
 function scrollTabNav(direction) {
@@ -418,5 +493,145 @@ function handleCloseTvModal() {
       data-v="risk"></span><span class="nv" data-v="trx"></span><span class="nv" data-v="pola"></span><span class="nv"
       data-v="algo"></span><span class="nv" data-v="quant"></span><span class="nv" data-v="flow"></span><span class="nv"
       data-v="profile"></span>
+  </div>
+
+  <!-- ================= MOBILE BOTTOM NAVIGATION BAR ================= -->
+  <nav class="mobile-bottom-nav md:hidden">
+    <!-- Tab 1: Fundamental -->
+    <button 
+      type="button" 
+      class="nav-item" 
+      :class="{ 'nav-active': currentView === 'financial' }"
+      @click="handleNavClick('financial')"
+    >
+      <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+      </svg>
+      <span class="nav-label">Fundamental</span>
+    </button>
+
+    <!-- Tab 2: Tech & Risk (Locked for Trial) -->
+    <button 
+      type="button" 
+      class="nav-item" 
+      :class="{ 'nav-active': currentView === 'risk', 'nav-disabled': isTrial }"
+      @click="handleNavClick('risk')"
+      :disabled="isTrial"
+    >
+      <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+      </svg>
+      <span class="nav-label">Tech & Risk</span>
+      <span v-if="isTrial" class="nav-lock">🔒</span>
+    </button>
+
+    <!-- Tab 3: Flow (Locked for Trial) -->
+    <button 
+      type="button" 
+      class="nav-item" 
+      :class="{ 'nav-active': currentView === 'flow', 'nav-disabled': isTrial }"
+      @click="handleNavClick('flow')"
+      :disabled="isTrial"
+    >
+      <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/>
+      </svg>
+      <span class="nav-label">Flow</span>
+      <span v-if="isTrial" class="nav-lock">🔒</span>
+    </button>
+
+    <!-- Tab 4: Menu (Opens Bottom Sheet) -->
+    <button 
+      type="button" 
+      class="nav-item" 
+      :class="{ 'nav-active': isMenuActive() }"
+      @click="openMobileNav"
+    >
+      <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+      </svg>
+      <span class="nav-label">Menu</span>
+    </button>
+  </nav>
+
+  <!-- ================= MOBILE BOTTOM SHEET (MENU) ================= -->
+  <div 
+    v-if="isMobileNavOpen" 
+    class="mobile-nav-overlay md:hidden" 
+    @click.self="closeMobileNav"
+  >
+    <div class="mobile-nav-sheet">
+      <!-- Grab Handle -->
+      <div class="mobile-nav-handle"></div>
+      
+      <!-- Header -->
+      <div class="mobile-nav-header">
+        <h3 class="mobile-nav-title">Panel Analisis</h3>
+        <button type="button" class="mobile-nav-close" @click="closeMobileNav" aria-label="Tutup">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Content Scrollable -->
+      <div class="mobile-nav-content">
+        <!-- Grup Emiten -->
+        <div class="nav-group">
+          <span class="nav-group-label">Emiten</span>
+          <div class="nav-grid">
+            <button type="button" class="nav-tab-item" :class="{ 'nav-tab-active': currentView === 'financial' }" @click="handleNavClick('financial')">
+              <svg class="nav-tab-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+              <span>Fundamental</span>
+            </button>
+            
+            <button type="button" class="nav-tab-item" :class="{ 'nav-tab-active': currentView === 'risk', 'nav-tab-disabled': isTrial }" :disabled="isTrial" @click="handleNavClick('risk')">
+              <svg class="nav-tab-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+              <span>Tech & Risk</span>
+              <span v-if="isTrial" class="nav-tab-lock">🔒</span>
+            </button>
+
+            <button type="button" class="nav-tab-item" :class="{ 'nav-tab-active': currentView === 'trx', 'nav-tab-disabled': isTrial }" :disabled="isTrial" @click="handleNavClick('trx')">
+              <svg class="nav-tab-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+              <span>Transaksi</span>
+              <span v-if="isTrial" class="nav-tab-lock">🔒</span>
+            </button>
+
+            <button type="button" class="nav-tab-item" :class="{ 'nav-tab-active': currentView === 'flow', 'nav-tab-disabled': isTrial }" :disabled="isTrial" @click="handleNavClick('flow')">
+              <svg class="nav-tab-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+              <span>Flow</span>
+              <span v-if="isTrial" class="nav-tab-lock">🔒</span>
+            </button>
+
+            <button type="button" class="nav-tab-item" :class="{ 'nav-tab-active': currentView === 'profile' }" @click="handleNavClick('profile')">
+              <svg class="nav-tab-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+              <span>Profile</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Grup Riset -->
+        <div class="nav-group">
+          <span class="nav-group-label">Riset</span>
+          <div class="nav-grid">
+            <button type="button" class="nav-tab-item" :class="{ 'nav-tab-active': currentView === 'pola', 'nav-tab-disabled': isTrial }" :disabled="isTrial" @click="handleNavClick('pola')">
+              <svg class="nav-tab-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+              <span>Pola</span>
+              <span v-if="isTrial" class="nav-tab-lock">🔒</span>
+            </button>
+
+            <button type="button" class="nav-tab-item" :class="{ 'nav-tab-active': currentView === 'algo', 'nav-tab-disabled': isTrial }" :disabled="isTrial" @click="handleNavClick('algo')">
+              <svg class="nav-tab-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+              <span>Algo</span>
+              <span v-if="isTrial" class="nav-tab-lock">🔒</span>
+            </button>
+
+            <button type="button" class="nav-tab-item" :class="{ 'nav-tab-active': currentView === 'quant', 'nav-tab-disabled': isTrial }" :disabled="isTrial" @click="handleNavClick('quant')">
+              <svg class="nav-tab-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+              <span>Quant</span>
+              <span v-if="isTrial" class="nav-tab-lock">🔒</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
