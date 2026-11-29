@@ -311,6 +311,7 @@ function initTerminalApp(loadScriptFn) {
         <div class="terminal-header-wrapper">
             <!-- Modular Header Component -->
             <TerminalHeader />
+            <div v-show="false" :key="activeTabName"></div>
         </div>
         <!-- Modular Tab Components -->
         <div class="page relative min-h-[400px]">
