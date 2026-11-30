@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Carbon\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -43,6 +45,37 @@ class McpSseController extends Controller
     ];
 
     /**
+     * Verifikasi otentikasi MCP (API Key / Bearer Token)
+     */
+    protected function authenticateMcp(Request $request, array $headers = []): ?\Illuminate\Http\JsonResponse
+    {
+        $expectedToken = config('services.mcp.secret') ?: env('MCP_SECRET_KEY');
+        if (!$expectedToken) {
+            return null; // Bebas akses jika belum dikonfigurasi di .env
+        }
+
+        $providedToken = $request->bearerToken() 
+            ?: $request->header('X-MCP-KEY') 
+            ?: $request->header('X-API-KEY') 
+            ?: $request->query('token')
+            ?: $request->header('mcp-token');
+
+        if (!$providedToken || !hash_equals((string)$expectedToken, (string)$providedToken)) {
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => null,
+                'error' => [
+                    'code' => -32001,
+                    'message' => 'Unauthorized: Token atau API Key MCP tidak valid.',
+                    'hint' => 'Sertakan Header "Authorization: Bearer <TOKEN>", "X-MCP-KEY: <TOKEN>", atau parameter "?token=<TOKEN>".'
+                ]
+            ], 401, $headers);
+        }
+
+        return null;
+    }
+
+    /**
      * Endpoint SSE Handshake untuk Claude Web Connector / Remote MCP
      * URL: GET /api/mcp/sse
      */
@@ -52,8 +85,12 @@ class McpSseController extends Controller
             return response('', 200, [
                 'Access-Control-Allow-Origin' => '*',
                 'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
-                'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
+                'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id, X-MCP-KEY, X-API-KEY, mcp-token',
             ]);
+        }
+
+        if ($authError = $this->authenticateMcp($request)) {
+            return $authError;
         }
 
         $sessionId = uniqid('avenir_mcp_', true);
@@ -106,13 +143,17 @@ class McpSseController extends Controller
         $headers = [
             'Access-Control-Allow-Origin' => '*',
             'Access-Control-Allow-Methods' => 'GET, POST, DELETE, OPTIONS, HEAD',
-            'Access-Control-Allow-Headers' => 'Content-Type, Accept, Authorization, mcp-session-id, MCP-Protocol-Version, Mcp-Method, Mcp-Name',
+            'Access-Control-Allow-Headers' => 'Content-Type, Accept, Authorization, mcp-session-id, MCP-Protocol-Version, Mcp-Method, Mcp-Name, X-MCP-KEY, X-API-KEY, mcp-token',
             'Access-Control-Expose-Headers' => 'mcp-session-id',
             'Access-Control-Max-Age' => '86400',
         ];
 
         if ($request->isMethod('OPTIONS')) {
             return response('', 200, $headers);
+        }
+
+        if ($authError = $this->authenticateMcp($request, $headers)) {
+            return $authError;
         }
 
         $payload = $request->json()->all();
@@ -390,6 +431,68 @@ class McpSseController extends Controller
                     ],
                     'required' => ['query']
                 ]
+            ],
+            [
+                'name' => 'search_researches',
+                'description' => 'Mencari dokumen dan publikasi riset emiten saham Avenir berdasarkan ticker saham, kata kunci judul/isi/tesis, sektor, atau rekomendasi harga.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham emiten (misal BBCA, AADI, ASII, AMMN, PTBA)'],
+                        'keyword' => ['type' => 'string', 'description' => 'Kata kunci pencarian judul atau teks tesis (misal: "batu bara", "turnaround", "smelter")'],
+                        'sector' => ['type' => 'string', 'description' => 'Nama atau kode sektor (misal: "Energi", "Financials", dll)'],
+                        'recommendation' => ['type' => 'string', 'description' => 'Rekomendasi analis (misal: "BUY", "HOLD", "SELL", "TRADING BUY")'],
+                        'limit' => ['type' => 'integer', 'description' => 'Jumlah hasil maksimal (default 20, max 50)']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'get_research_detail',
+                'description' => 'Mengambil konten lengkap riset emiten Avenir (ringkasan, tesis investasi, target price, buy range, valuasi, teks lengkap/HTML) untuk diolah sebagai knowledge pool AI.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'id' => ['type' => 'integer', 'description' => 'ID riset di database'],
+                        'slug' => ['type' => 'string', 'description' => 'Slug URL dokumen riset (misal: "ammn-ramp-up-smelter-jadi-ujian-rerating-6a32aca920b38")'],
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham jika ingin mengambil publikasi riset terbitan terbaru emiten tersebut']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'search_articles',
+                'description' => 'Mencari artikel edukasi pasar modal, analisis aksi korporasi, berita pasar (news), dan ulasan industri di platform Avenir berdasarkan kata kunci, ticker terkait, atau kategori.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'keyword' => ['type' => 'string', 'description' => 'Kata kunci topik pencarian (misal: "rights issue", "danantara", "dividen", "bunga")'],
+                        'ticker' => ['type' => 'string', 'description' => 'Kode ticker saham yang dibahas dalam artikel (misal: "SINI", "GMFI", "BBRI")'],
+                        'category' => ['type' => 'string', 'description' => 'Kategori artikel (opsional)'],
+                        'type' => ['type' => 'string', 'enum' => ['all', 'article', 'news'], 'description' => 'Tipe konten: article (artikel edukasi/analisis), news (berita pasar), atau all. Default: all'],
+                        'limit' => ['type' => 'integer', 'description' => 'Batas jumlah hasil (default 20, max 50)']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'get_article_detail',
+                'description' => 'Mengambil isi teks utuh dan lengkap dari artikel edukasi atau berita pasar Avenir (kronologi aksi korporasi, analisis, data pendukung) untuk knowledge pool AI.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'id' => ['type' => 'integer', 'description' => 'ID artikel atau berita'],
+                        'slug' => ['type' => 'string', 'description' => 'Slug URL artikel atau berita'],
+                        'type' => ['type' => 'string', 'enum' => ['article', 'news'], 'description' => 'Tipe konten (default: article)']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'get_research_pool_summary',
+                'description' => 'Mendapatkan statistik ringkas seluruh bank pengetahuan (pool) riset dan artikel Avenir: total riset per emiten, emiten paling banyak diriset, dan publikasi terbaru.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'limit' => ['type' => 'integer', 'description' => 'Batas daftar terbaru (default 10)']
+                    ]
+                ]
             ]
         ];
     }
@@ -401,6 +504,21 @@ class McpSseController extends Controller
     {
         try {
             switch ($toolName) {
+                case 'search_researches':
+                    return $this->toolSearchResearches($args);
+
+                case 'get_research_detail':
+                    return $this->toolGetResearchDetail($args);
+
+                case 'search_articles':
+                    return $this->toolSearchArticles($args);
+
+                case 'get_article_detail':
+                    return $this->toolGetArticleDetail($args);
+
+                case 'get_research_pool_summary':
+                    return $this->toolGetResearchPoolSummary($args);
+
                 case 'calculate_stock_pe_valuation':
                     return $this->toolCalculateStockPeValuation($args);
 
@@ -1133,10 +1251,31 @@ class McpSseController extends Controller
     }
 
     /**
-     * MCP Resources: List raw financial document resources
+     * MCP Resources: List raw financial document and knowledge pool resources
      */
     private function getResourcesList(): array
     {
+        $resources = [
+            [
+                'uri' => 'pool://summary',
+                'name' => 'Avenir Research & Article Knowledge Pool Summary',
+                'description' => 'Statistik ringkasan pool pengetahuan publikasi riset, tesis valuasi emiten, dan artikel edukasi Avenir',
+                'mimeType' => 'application/json'
+            ],
+            [
+                'uri' => 'research://latest',
+                'name' => 'Latest Research Publications',
+                'description' => 'Daftar publikasi riset saham emiten paling mutakhir di platform Avenir',
+                'mimeType' => 'application/json'
+            ],
+            [
+                'uri' => 'articles://latest',
+                'name' => 'Latest Articles & News',
+                'description' => 'Daftar artikel edukasi dan berita pasar terbaru di platform Avenir',
+                'mimeType' => 'application/json'
+            ]
+        ];
+
         try {
             $uploads = DB::table('financial_ratio_uploads')
                 ->where('status', 'completed')
@@ -1144,7 +1283,6 @@ class McpSseController extends Controller
                 ->limit(30)
                 ->get();
 
-            $resources = [];
             foreach ($uploads as $u) {
                 $resources[] = [
                     'uri' => "financials://raw/{$u->id}",
@@ -1153,10 +1291,11 @@ class McpSseController extends Controller
                     'mimeType' => 'text/plain'
                 ];
             }
-            return $resources;
         } catch (\Throwable $e) {
-            return [];
+            // Abaikan error DB jika tabel belum ready
         }
+
+        return $resources;
     }
 
     /**
@@ -1165,6 +1304,45 @@ class McpSseController extends Controller
     private function readResource(string $uri): array
     {
         try {
+            if ($uri === 'pool://summary') {
+                $result = $this->toolGetResearchPoolSummary([]);
+                return [
+                    'contents' => [
+                        [
+                            'uri' => $uri,
+                            'mimeType' => 'application/json',
+                            'text' => json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+                        ]
+                    ]
+                ];
+            }
+
+            if ($uri === 'research://latest') {
+                $result = $this->toolSearchResearches(['limit' => 15]);
+                return [
+                    'contents' => [
+                        [
+                            'uri' => $uri,
+                            'mimeType' => 'application/json',
+                            'text' => json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+                        ]
+                    ]
+                ];
+            }
+
+            if ($uri === 'articles://latest') {
+                $result = $this->toolSearchArticles(['limit' => 15]);
+                return [
+                    'contents' => [
+                        [
+                            'uri' => $uri,
+                            'mimeType' => 'application/json',
+                            'text' => json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+                        ]
+                    ]
+                ];
+            }
+
             if (preg_match('/financials:\/\/raw\/(\d+)/', $uri, $matches)) {
                 $uploadId = (int)$matches[1];
                 $result = $this->toolReadRawFinancialDocument(['upload_id' => $uploadId, 'max_rows' => 150]);
@@ -1713,5 +1891,371 @@ class McpSseController extends Controller
                 @unlink($tempFile);
             }
         }
+    }
+
+    /**
+     * Konversi konten HTML menjadi teks bersih ramah token LLM
+     */
+    private function cleanHtmlToText(?string $html): string
+    {
+        if (empty($html)) return '';
+        $text = preg_replace('/<br\s*\/?>/i', "\n", $html);
+        $text = preg_replace('/<\/(p|div|h[1-6]|li|tr|blockquote)>/i', "\n", $text);
+        $text = preg_replace('/<script\b[^>]*>(.*?)<\/script>/is', '', $text);
+        $text = preg_replace('/<style\b[^>]*>(.*?)<\/style>/is', '', $text);
+        $text = strip_tags($text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $lines = explode("\n", $text);
+        $cleanedLines = array_map(function($line) {
+            return trim(preg_replace('/\s+/', ' ', $line));
+        }, $lines);
+        $text = implode("\n", $cleanedLines);
+        $text = preg_replace("/\n{3,}/", "\n\n", $text);
+        return trim($text);
+    }
+
+    /**
+     * Tool: Pencarian Katalog Riset Saham Avenir
+     */
+    private function toolSearchResearches(array $args): array
+    {
+        $ticker = !empty($args['ticker']) ? strtoupper(trim($args['ticker'])) : null;
+        $keyword = !empty($args['keyword']) ? trim($args['keyword']) : null;
+        $sector = !empty($args['sector']) ? trim($args['sector']) : null;
+        $recommendation = !empty($args['recommendation']) ? strtoupper(trim($args['recommendation'])) : null;
+        $limit = min(max((int)($args['limit'] ?? 20), 1), 50);
+
+        $query = DB::table('research');
+
+        if ($ticker) {
+            $query->where('ticker', $ticker);
+        }
+        if ($keyword) {
+            $query->where(function ($q) use ($keyword) {
+                $q->where('title', 'like', "%{$keyword}%")
+                  ->orWhere('subtitle', 'like', "%{$keyword}%")
+                  ->orWhere('content', 'like', "%{$keyword}%")
+                  ->orWhere('tags', 'like', "%{$keyword}%");
+            });
+        }
+        if ($sector) {
+            $query->where('sector', 'like', "%{$sector}%");
+        }
+        if ($recommendation) {
+            $query->where('recommendation', 'like', "%{$recommendation}%");
+        }
+
+        if (Schema::hasColumn('research', 'status')) {
+            $query->where(function($q) {
+                $q->whereNull('status')->orWhere('status', 'published');
+            });
+        }
+
+        $items = $query->orderBy('id', 'desc')->limit($limit)->get();
+
+        $results = [];
+        foreach ($items as $r) {
+            $results[] = [
+                'id' => $r->id,
+                'title' => $r->title,
+                'slug' => $r->slug ?? null,
+                'ticker' => $r->ticker,
+                'sector' => $r->sector,
+                'recommendation' => $r->recommendation,
+                'target_price' => $r->target_price,
+                'price' => $r->price,
+                'upside' => $r->upside,
+                'report_type' => $r->report_type,
+                'format_type' => $r->format_type ?? 'pdf',
+                'is_premium' => (bool)($r->is_premium ?? false),
+                'published_at' => $r->date ?? $r->created_at,
+                'summary' => !empty($r->content) ? Str::limit(strip_tags($r->content), 200) : ($r->subtitle ?? null),
+                'view_url' => !empty($r->slug) ? url("/katalog/{$r->slug}") : null,
+            ];
+        }
+
+        return [
+            'status' => 'success',
+            'count' => count($results),
+            'filters' => [
+                'ticker' => $ticker,
+                'keyword' => $keyword,
+                'sector' => $sector,
+                'recommendation' => $recommendation
+            ],
+            'researches' => $results,
+            'pool_guide' => 'Gunakan tool get_research_detail dengan parameter id atau slug untuk membaca tesis dan teks konten lengkap.'
+        ];
+    }
+
+    /**
+     * Tool: Ambil Konten Lengkap Riset Emiten
+     */
+    private function toolGetResearchDetail(array $args): array
+    {
+        $id = !empty($args['id']) ? (int)$args['id'] : null;
+        $slug = !empty($args['slug']) ? trim($args['slug']) : null;
+        $ticker = !empty($args['ticker']) ? strtoupper(trim($args['ticker'])) : null;
+
+        $query = DB::table('research');
+
+        if ($id) {
+            $query->where('id', $id);
+        } elseif ($slug) {
+            $query->where('slug', $slug);
+        } elseif ($ticker) {
+            $query->where('ticker', $ticker)->orderBy('id', 'desc');
+        } else {
+            return ['status' => 'error', 'message' => 'Parameter id, slug, atau ticker wajib diisi.'];
+        }
+
+        $r = $query->first();
+        if (!$r) {
+            return ['status' => 'error', 'message' => 'Dokumen riset tidak ditemukan.'];
+        }
+
+        $cleanText = $this->cleanHtmlToText($r->content ?? '');
+
+        return [
+            'status' => 'success',
+            'research' => [
+                'id' => $r->id,
+                'title' => $r->title,
+                'slug' => $r->slug ?? null,
+                'ticker' => $r->ticker,
+                'sector' => $r->sector,
+                'subtitle' => $r->subtitle,
+                'recommendation' => $r->recommendation,
+                'target_price' => $r->target_price,
+                'price' => $r->price,
+                'upside' => $r->upside,
+                'revenue' => $r->revenue,
+                'patmi' => $r->patmi,
+                'sales' => $r->sales,
+                'tags' => $r->tags,
+                'report_type' => $r->report_type,
+                'format_type' => $r->format_type ?? 'pdf',
+                'is_premium' => (bool)($r->is_premium ?? false),
+                'published_at' => $r->date ?? $r->created_at,
+                'pdf_url' => !empty($r->pdf_path) ? url(Storage::url($r->pdf_path)) : null,
+                'view_url' => !empty($r->slug) ? url("/katalog/{$r->slug}") : null,
+                'content_text' => $cleanText ?: ($r->subtitle ?? 'Tidak ada teks isi.'),
+                'content_html' => ($r->format_type ?? 'pdf') === 'html' ? $r->content : null,
+            ]
+        ];
+    }
+
+    /**
+     * Tool: Pencarian Artikel Edukasi & Berita Pasar
+     */
+    private function toolSearchArticles(array $args): array
+    {
+        $keyword = !empty($args['keyword']) ? trim($args['keyword']) : null;
+        $ticker = !empty($args['ticker']) ? strtoupper(trim($args['ticker'])) : null;
+        $category = !empty($args['category']) ? trim($args['category']) : null;
+        $type = strtolower(trim($args['type'] ?? 'all'));
+        $limit = min(max((int)($args['limit'] ?? 20), 1), 50);
+
+        $results = [];
+
+        // 1. Artikel Edukasi / Riset Ringkas
+        if ($type === 'all' || $type === 'article') {
+            $qArticles = DB::table('articles');
+            if (Schema::hasColumn('articles', 'status')) {
+                $qArticles->where('status', 'published');
+            }
+            if ($keyword) {
+                $qArticles->where(function ($q) use ($keyword) {
+                    $q->where('title', 'like', "%{$keyword}%")
+                      ->orWhere('excerpt', 'like', "%{$keyword}%")
+                      ->orWhere('content', 'like', "%{$keyword}%");
+                });
+            }
+            if ($category) {
+                $qArticles->where('category', 'like', "%{$category}%");
+            }
+            if ($ticker) {
+                $qArticles->where(function ($q) use ($ticker) {
+                    $q->where('title', 'like', "%{$ticker}%")
+                      ->orWhere('content', 'like', "%{$ticker}%");
+                });
+            }
+
+            $articles = $qArticles->orderBy('id', 'desc')->limit($limit)->get();
+            foreach ($articles as $a) {
+                $results[] = [
+                    'id' => $a->id,
+                    'type' => 'article',
+                    'title' => $a->title,
+                    'slug' => $a->slug,
+                    'category' => $a->category ?? 'Artikel Riset',
+                    'badge' => $a->badge ?? null,
+                    'author' => $a->author ?? 'Tim Avenir Research',
+                    'excerpt' => $a->excerpt ?? Str::limit(strip_tags($a->content ?? ''), 200),
+                    'published_at' => $a->published_at ?? $a->created_at,
+                    'is_paid' => (bool)($a->is_paid ?? false),
+                    'view_url' => url("/artikel/{$a->slug}"),
+                ];
+            }
+        }
+
+        // 2. Berita Pasar (News)
+        if (($type === 'all' || $type === 'news') && Schema::hasTable('news')) {
+            $qNews = DB::table('news');
+            if (Schema::hasColumn('news', 'status')) {
+                $qNews->where('status', 'published');
+            }
+            if ($keyword) {
+                $qNews->where(function ($q) use ($keyword) {
+                    $q->where('title', 'like', "%{$keyword}%")
+                      ->orWhere('content', 'like', "%{$keyword}%");
+                });
+            }
+            if ($ticker) {
+                $qNews->where(function ($q) use ($ticker) {
+                    $q->where('title', 'like', "%{$ticker}%")
+                      ->orWhere('content', 'like', "%{$ticker}%");
+                });
+            }
+
+            $newsItems = $qNews->orderBy('id', 'desc')->limit($limit)->get();
+            foreach ($newsItems as $n) {
+                $results[] = [
+                    'id' => $n->id,
+                    'type' => 'news',
+                    'title' => $n->title,
+                    'slug' => $n->slug,
+                    'category' => 'Berita Pasar',
+                    'badge' => $n->badge ?? 'NEWS',
+                    'author' => $n->author ?? 'Avenir News Desk',
+                    'excerpt' => $n->excerpt ?? Str::limit(strip_tags($n->content ?? ''), 200),
+                    'published_at' => $n->published_at ?? $n->created_at,
+                    'is_paid' => (bool)($n->is_paid ?? false),
+                    'view_url' => url("/news/{$n->slug}"),
+                ];
+            }
+        }
+
+        usort($results, fn($a, $b) => strcmp($b['published_at'] ?? '', $a['published_at'] ?? ''));
+        $results = array_slice($results, 0, $limit);
+
+        return [
+            'status' => 'success',
+            'count' => count($results),
+            'filters' => [
+                'keyword' => $keyword,
+                'ticker' => $ticker,
+                'category' => $category,
+                'type' => $type
+            ],
+            'articles' => $results,
+            'pool_guide' => 'Gunakan tool get_article_detail dengan parameter id atau slug untuk membaca teks konten utuh.'
+        ];
+    }
+
+    /**
+     * Tool: Ambil Konten Lengkap Artikel atau Berita
+     */
+    private function toolGetArticleDetail(array $args): array
+    {
+        $id = !empty($args['id']) ? (int)$args['id'] : null;
+        $slug = !empty($args['slug']) ? trim($args['slug']) : null;
+        $type = strtolower(trim($args['type'] ?? 'article'));
+
+        if (!$id && !$slug) {
+            return ['status' => 'error', 'message' => 'Parameter id atau slug wajib diisi.'];
+        }
+
+        $tableName = ($type === 'news' && Schema::hasTable('news')) ? 'news' : 'articles';
+        $query = DB::table($tableName);
+
+        if ($id) {
+            $query->where('id', $id);
+        } else {
+            $query->where('slug', $slug);
+        }
+
+        $item = $query->first();
+
+        if (!$item && $type === 'article' && Schema::hasTable('news')) {
+            $queryNews = DB::table('news');
+            if ($id) $queryNews->where('id', $id);
+            else $queryNews->where('slug', $slug);
+            $item = $queryNews->first();
+            if ($item) $tableName = 'news';
+        }
+
+        if (!$item) {
+            return ['status' => 'error', 'message' => "Artikel atau berita tidak ditemukan."];
+        }
+
+        $cleanText = $this->cleanHtmlToText($item->content ?? '');
+
+        return [
+            'status' => 'success',
+            'type' => $tableName === 'news' ? 'news' : 'article',
+            'data' => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'slug' => $item->slug,
+                'category' => $item->category ?? ($tableName === 'news' ? 'Berita Pasar' : null),
+                'badge' => $item->badge ?? null,
+                'author' => $item->author ?? 'Tim Avenir Research',
+                'excerpt' => $item->excerpt ?? null,
+                'published_at' => $item->published_at ?? $item->created_at,
+                'is_paid' => (bool)($item->is_paid ?? false),
+                'view_url' => $tableName === 'news' ? url("/news/{$item->slug}") : url("/artikel/{$item->slug}"),
+                'content_text' => $cleanText ?: 'Tidak ada teks konten.',
+                'content_html' => $item->content ?? null,
+            ]
+        ];
+    }
+
+    /**
+     * Tool: Ringkasan Seluruh Pool Pengetahuan Riset & Artikel Avenir
+     */
+    private function toolGetResearchPoolSummary(array $args): array
+    {
+        $limit = min(max((int)($args['limit'] ?? 10), 1), 30);
+        $totalResearches = DB::table('research')->count();
+        $totalArticles = Schema::hasTable('articles') ? DB::table('articles')->count() : 0;
+        $totalNews = Schema::hasTable('news') ? DB::table('news')->count() : 0;
+
+        $tickerCoverage = DB::table('research')
+            ->select('ticker', DB::raw('count(*) as total'))
+            ->whereNotNull('ticker')
+            ->where('ticker', '!=', '')
+            ->groupBy('ticker')
+            ->orderBy('total', 'desc')
+            ->limit(25)
+            ->get();
+
+        $latestResearches = DB::table('research')
+            ->select('id', 'title', 'ticker', 'recommendation', 'target_price', 'date', 'slug')
+            ->orderBy('id', 'desc')
+            ->limit($limit)
+            ->get();
+
+        $latestArticles = Schema::hasTable('articles')
+            ? DB::table('articles')
+                ->select('id', 'title', 'slug', 'category', 'published_at')
+                ->orderBy('id', 'desc')
+                ->limit($limit)
+                ->get()
+            : [];
+
+        return [
+            'status' => 'success',
+            'overview' => [
+                'total_researches' => $totalResearches,
+                'total_articles' => $totalArticles,
+                'total_news' => $totalNews,
+                'pool_knowledge_type' => 'Equity Research Publications, Valuation Theses, and Market Analysis Articles'
+            ],
+            'top_researched_tickers' => $tickerCoverage,
+            'latest_researches' => $latestResearches,
+            'latest_articles' => $latestArticles,
+            'query_guide' => 'Gunakan search_researches atau search_articles untuk menemukan dokumen, lalu gunakan get_research_detail atau get_article_detail untuk membaca seluruh teks.'
+        ];
     }
 }
