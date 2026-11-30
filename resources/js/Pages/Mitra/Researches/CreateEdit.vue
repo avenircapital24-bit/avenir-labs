@@ -70,6 +70,12 @@ const form = useForm({
   content: props.research?.content || ''
 });
 
+const editorContent = ref(props.research?.content || '');
+
+watch(editorContent, (newVal) => {
+  form.content = newVal;
+});
+
 const initialContent = ref(props.research?.content || '');
 const isSlugTouched = ref(false);
 
@@ -204,30 +210,46 @@ const processBase64ImagesInContent = async (htmlContent) => {
 
 const submit = async () => {
   form.is_premium = true;
-  let html = quillInstance.value ? quillInstance.value.root.innerHTML : form.content;
-  if (html && html.includes('data:image/')) {
-    html = await processBase64ImagesInContent(html);
+  
+  if (quillInstance.value && quillInstance.value.root) {
+    editorContent.value = quillInstance.value.root.innerHTML;
   }
-  form.content = html;
 
-  if (isEdit) {
-    form.post(route('mitra.researches.update', props.research.id), {
-      forceFormData: true,
-      preserveScroll: true
-    });
-  } else {
-    form.post(route('mitra.researches.store'), {
-      forceFormData: true
-    });
+  let html = form.content;
+
+  if (html && typeof html === 'string' && html.includes('data:image/')) {
+    html = await processBase64ImagesInContent(html);
+    form.content = html; 
   }
+
+  const routeName = isEdit ? 'mitra.researches.update' : 'mitra.researches.store';
+  const routeParams = isEdit ? props.research.id : {};
+
+  form.post(route(routeName, routeParams), {
+    forceFormData: true,
+    preserveScroll: true,
+    onError: (errors) => {
+      console.error('Validasi gagal:', errors);
+    }
+  });
 };
 
 const quillInstance = ref(null);
 const editorImageInputRef = ref(null);
 const isUploadingEditorImage = ref(false);
 
+const onContentChange = () => {
+  if (quillInstance.value && quillInstance.value.root) {
+    const currentHtml = quillInstance.value.root.innerHTML;
+    // PENTING: Hindari infinite loop, hanya update jika nilainya benar-benar berbeda
+    if (form.content !== currentHtml) {
+      form.content = currentHtml;
+    }
+  }
+};
+
 const toolbarOptions = [
-  ['undo', 'redo'],
+  // ['undo', 'redo'],
   [{ header: [1, 2, 3, 4, 5, 6, false] }],
   ['bold', 'italic', 'underline', 'strike'],
   [{ color: [] }, { background: [] }],
@@ -243,6 +265,7 @@ const editorOptions = computed(() => {
   return {
     theme: 'snow',
     modules: {
+      history: {},
       toolbar: toolbarOptions,
       table: false,
       'better-table': {
@@ -1056,7 +1079,7 @@ const showPreviewModal = ref(false);
 
 const openPreviewModal = () => {
   if (quillInstance.value && quillInstance.value.root) {
-    form.content = quillInstance.value.root.innerHTML;
+    editorContent.value = quillInstance.value.root.innerHTML;
   }
   showPreviewModal.value = true;
 };
@@ -2086,7 +2109,7 @@ const insertManualChart = () => {
             ]">
               <QuillEditor 
                 :options="editorOptions"
-                v-model:content="form.content" 
+                v-model:content="editorContent"
                 contentType="html"
                 @ready="onEditorReady"
                 :style="{ minHeight: isFullscreenEditor ? 'calc(100vh - 230px)' : '480px', color: 'white' }"
@@ -2651,11 +2674,14 @@ const insertManualChart = () => {
               <div class="h-px flex-1 bg-emerald-950/60"></div>
             </div>
             <div 
-              v-if="form.content" 
+              v-if="form.content && typeof form.content === 'string' && form.content.replace(/<[^>]*>/g, '').trim() !== ''" 
               class="prose prose-invert prose-emerald max-w-none text-slate-200 leading-relaxed text-sm md:text-base space-y-4 quill-wrapper ql-editor px-0"
               v-html="form.content"
             ></div>
-            <div v-else class="text-sm text-slate-500 italic py-8 text-center bg-[#090b0a] rounded-xl border border-dashed border-emerald-950/40">
+            <div 
+              v-else 
+              class="text-sm text-slate-500 italic py-8 text-center bg-[#090b0a] rounded-xl border border-dashed border-emerald-950/40"
+            >
               (Belum ada isi konten tesis riset yang ditulis)
             </div>
           </div>
