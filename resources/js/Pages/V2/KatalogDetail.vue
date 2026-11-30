@@ -439,7 +439,7 @@ watch(() => props.research.content, enhanceContent);
           </div>
 
           <!-- Direct PDF Download action on top bar for quick access -->
-          <a
+          <!-- <a
             v-if="research.pdf_path && !isLocked"
             :href="`/katalog/${research.id}/download`"
             target="_blank"
@@ -447,7 +447,7 @@ watch(() => props.research.content, enhanceContent);
             class="pdf-quick-action article-action ml-auto bg-brand-emerald/10 text-brand-emerald hover:bg-brand-emerald hover:text-white"
           >
             <Download :size="15" /> Unduh PDF
-          </a>
+          </a> -->
         </div>
 
         <!-- Main Content Layout (Split Screen: Rich Content vs Sticky Sidebar) -->
