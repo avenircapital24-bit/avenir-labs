@@ -16,6 +16,7 @@ Fitur Sesuai Spesifikasi Klien:
 
 import sys
 import os
+import re
 import json
 import math
 import datetime
@@ -983,6 +984,347 @@ def tool_read_financial_xlsx(ticker: str, year: Optional[int] = None, quarter: O
                 pass
 
 
+def clean_html_text(html_content: Optional[str]) -> str:
+    if not html_content:
+        return ""
+    text = re.sub(r'<br\s*/?>', '\n', html_content, flags=re.IGNORECASE)
+    text = re.sub(r'</(p|div|h[1-6]|li|tr|blockquote)>', '\n', text, flags=re.IGNORECASE)
+    text = re.sub(r'<script\b[^>]*>(.*?)</script>', '', text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r'<style\b[^>]*>(.*?)</style>', '', text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r'<[^>]+>', '', text)
+    lines = [re.sub(r'\s+', ' ', line).strip() for line in text.split('\n')]
+    text = '\n'.join(lines)
+    text = re.sub(r'\n{3,}', '\n\n', text)
+    return text.strip()
+
+def tool_search_researches(ticker: str = "", keyword: str = "", sector: str = "", recommendation: str = "", limit: int = 20) -> str:
+    """Mencari dokumen dan publikasi riset emiten saham Avenir berdasarkan ticker, kata kunci, sektor, atau rekomendasi."""
+    try:
+        conn = get_db_connection()
+        limit = max(1, min(limit, 50))
+        params = []
+        conditions = []
+
+        if ticker:
+            conditions.append("ticker = %s")
+            params.append(ticker.upper().strip())
+        if keyword:
+            kw = f"%{keyword.strip()}%"
+            conditions.append("(title LIKE %s OR subtitle LIKE %s OR content LIKE %s OR tags LIKE %s)")
+            params.extend([kw, kw, kw, kw])
+        if sector:
+            conditions.append("sector LIKE %s")
+            params.append(f"%{sector.strip()}%")
+        if recommendation:
+            conditions.append("recommendation LIKE %s")
+            params.append(f"%{recommendation.upper().strip()}%")
+
+        where_clause = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+        sql = f"""
+            SELECT id, title, slug, ticker, sector, recommendation, target_price,
+                   price, upside, report_type, format_type, is_premium, `date`, created_at,
+                   subtitle, content
+            FROM research
+            {where_clause}
+            ORDER BY id DESC
+            LIMIT {limit}
+        """
+
+        with conn.cursor() as cursor:
+            cursor.execute(sql, params)
+            rows = cursor.fetchall()
+        conn.close()
+
+        items = []
+        for r in rows:
+            raw_content = r.get("content") or ""
+            summary = clean_html_text(raw_content)[:200] if raw_content else (r.get("subtitle") or "")
+            items.append({
+                "id": r["id"],
+                "title": r["title"],
+                "slug": r.get("slug"),
+                "ticker": r.get("ticker"),
+                "sector": r.get("sector"),
+                "recommendation": r.get("recommendation"),
+                "target_price": r.get("target_price"),
+                "price": r.get("price"),
+                "upside": r.get("upside"),
+                "report_type": r.get("report_type"),
+                "format_type": r.get("format_type") or "pdf",
+                "is_premium": bool(r.get("is_premium")),
+                "published_at": str(r.get("date") or r.get("created_at")),
+                "summary": summary,
+            })
+
+        return json.dumps({
+            "status": "success",
+            "count": len(items),
+            "filters": {"ticker": ticker, "keyword": keyword, "sector": sector, "recommendation": recommendation},
+            "researches": items,
+            "pool_guide": "Gunakan tool get_research_detail dengan parameter id atau slug untuk membaca tesis dan teks konten lengkap."
+        }, default=str, indent=2)
+    except Exception as e:
+        return json.dumps({"status": "error", "message": str(e)})
+
+def tool_get_research_detail(id: Optional[int] = None, slug: str = "", ticker: str = "") -> str:
+    """Mengambil konten lengkap riset emiten Avenir (ringkasan, tesis investasi, target price, buy range, valuasi, teks lengkap) untuk diolah sebagai knowledge pool AI."""
+    try:
+        conn = get_db_connection()
+        params = []
+        where = ""
+        if id:
+            where = "WHERE id = %s"
+            params.append(id)
+        elif slug:
+            where = "WHERE slug = %s"
+            params.append(slug.strip())
+        elif ticker:
+            where = "WHERE ticker = %s ORDER BY id DESC"
+            params.append(ticker.upper().strip())
+        else:
+            return json.dumps({"status": "error", "message": "Parameter id, slug, atau ticker wajib diisi."})
+
+        sql = f"SELECT * FROM research {where} LIMIT 1"
+        with conn.cursor() as cursor:
+            cursor.execute(sql, params)
+            r = cursor.fetchone()
+        conn.close()
+
+        if not r:
+            return json.dumps({"status": "error", "message": "Dokumen riset tidak ditemukan."})
+
+        clean_text = clean_html_text(r.get("content") or "")
+
+        return json.dumps({
+            "status": "success",
+            "research": {
+                "id": r["id"],
+                "title": r.get("title"),
+                "slug": r.get("slug"),
+                "ticker": r.get("ticker"),
+                "sector": r.get("sector"),
+                "subtitle": r.get("subtitle"),
+                "recommendation": r.get("recommendation"),
+                "target_price": r.get("target_price"),
+                "price": r.get("price"),
+                "upside": r.get("upside"),
+                "revenue": r.get("revenue"),
+                "patmi": r.get("patmi"),
+                "sales": r.get("sales"),
+                "tags": r.get("tags"),
+                "report_type": r.get("report_type"),
+                "format_type": r.get("format_type") or "pdf",
+                "is_premium": bool(r.get("is_premium")),
+                "published_at": str(r.get("date") or r.get("created_at")),
+                "content_text": clean_text or (r.get("subtitle") or "Tidak ada teks isi."),
+                "content_html": r.get("content") if r.get("format_type") == "html" else None
+            }
+        }, default=str, indent=2)
+    except Exception as e:
+        return json.dumps({"status": "error", "message": str(e)})
+
+def tool_search_articles(keyword: str = "", ticker: str = "", category: str = "", content_type: str = "all", limit: int = 20) -> str:
+    """Mencari artikel edukasi pasar modal, analisis aksi korporasi, berita pasar (news), dan ulasan industri di platform Avenir."""
+    try:
+        conn = get_db_connection()
+        limit = max(1, min(limit, 50))
+        results = []
+
+        with conn.cursor() as cursor:
+            # 1. Articles
+            if content_type in ("all", "article"):
+                conds = []
+                p = []
+                if keyword:
+                    kw = f"%{keyword.strip()}%"
+                    conds.append("(title LIKE %s OR excerpt LIKE %s OR content LIKE %s)")
+                    p.extend([kw, kw, kw])
+                if category:
+                    conds.append("category LIKE %s")
+                    p.append(f"%{category.strip()}%")
+                if ticker:
+                    kw_t = f"%{ticker.upper().strip()}%"
+                    conds.append("(title LIKE %s OR content LIKE %s)")
+                    p.extend([kw_t, kw_t])
+
+                w = ("WHERE " + " AND ".join(conds)) if conds else ""
+                sql = f"SELECT id, title, slug, category, badge, author, excerpt, published_at, created_at, is_paid FROM articles {w} ORDER BY id DESC LIMIT {limit}"
+                cursor.execute(sql, p)
+                for a in cursor.fetchall():
+                    results.append({
+                        "id": a["id"],
+                        "type": "article",
+                        "title": a["title"],
+                        "slug": a["slug"],
+                        "category": a.get("category") or "Artikel Riset",
+                        "badge": a.get("badge"),
+                        "author": a.get("author") or "Tim Avenir Research",
+                        "excerpt": a.get("excerpt"),
+                        "published_at": str(a.get("published_at") or a.get("created_at")),
+                        "is_paid": bool(a.get("is_paid"))
+                    })
+
+            # 2. News
+            if content_type in ("all", "news"):
+                try:
+                    conds = []
+                    p = []
+                    if keyword:
+                        kw = f"%{keyword.strip()}%"
+                        conds.append("(title LIKE %s OR content LIKE %s)")
+                        p.extend([kw, kw])
+                    if ticker:
+                        kw_t = f"%{ticker.upper().strip()}%"
+                        conds.append("(title LIKE %s OR content LIKE %s)")
+                        p.extend([kw_t, kw_t])
+                    w = ("WHERE " + " AND ".join(conds)) if conds else ""
+                    sql = f"SELECT id, title, slug, badge, author, excerpt, published_at, created_at, is_paid FROM news {w} ORDER BY id DESC LIMIT {limit}"
+                    cursor.execute(sql, p)
+                    for n in cursor.fetchall():
+                        results.append({
+                            "id": n["id"],
+                            "type": "news",
+                            "title": n["title"],
+                            "slug": n["slug"],
+                            "category": "Berita Pasar",
+                            "badge": n.get("badge") or "NEWS",
+                            "author": n.get("author") or "Avenir News Desk",
+                            "excerpt": n.get("excerpt"),
+                            "published_at": str(n.get("published_at") or n.get("created_at")),
+                            "is_paid": bool(n.get("is_paid"))
+                        })
+                except Exception:
+                    pass
+
+        conn.close()
+
+        results.sort(key=lambda x: x.get("published_at") or "", reverse=True)
+        results = results[:limit]
+
+        return json.dumps({
+            "status": "success",
+            "count": len(results),
+            "filters": {"keyword": keyword, "ticker": ticker, "category": category, "type": content_type},
+            "articles": results,
+            "pool_guide": "Gunakan tool get_article_detail dengan parameter id atau slug untuk membaca teks konten utuh."
+        }, default=str, indent=2)
+    except Exception as e:
+        return json.dumps({"status": "error", "message": str(e)})
+
+def tool_get_article_detail(id: Optional[int] = None, slug: str = "", content_type: str = "article") -> str:
+    """Mengambil isi teks utuh dan lengkap dari artikel edukasi atau berita pasar Avenir untuk knowledge pool AI."""
+    try:
+        conn = get_db_connection()
+        table = "news" if content_type == "news" else "articles"
+        params = []
+        if id:
+            where = "WHERE id = %s"
+            params.append(id)
+        elif slug:
+            where = "WHERE slug = %s"
+            params.append(slug.strip())
+        else:
+            return json.dumps({"status": "error", "message": "Parameter id atau slug wajib diisi."})
+
+        with conn.cursor() as cursor:
+            cursor.execute(f"SELECT * FROM {table} {where} LIMIT 1", params)
+            item = cursor.fetchone()
+            if not item and table == "articles":
+                cursor.execute(f"SELECT * FROM news {where} LIMIT 1", params)
+                item = cursor.fetchone()
+                if item:
+                    table = "news"
+        conn.close()
+
+        if not item:
+            return json.dumps({"status": "error", "message": "Artikel atau berita tidak ditemukan."})
+
+        clean_text = clean_html_text(item.get("content") or "")
+
+        return json.dumps({
+            "status": "success",
+            "type": table,
+            "data": {
+                "id": item["id"],
+                "title": item.get("title"),
+                "slug": item.get("slug"),
+                "category": item.get("category") or ("Berita Pasar" if table == "news" else None),
+                "badge": item.get("badge"),
+                "author": item.get("author") or "Tim Avenir Research",
+                "excerpt": item.get("excerpt"),
+                "published_at": str(item.get("published_at") or item.get("created_at")),
+                "is_paid": bool(item.get("is_paid")),
+                "content_text": clean_text or "Tidak ada teks konten.",
+                "content_html": item.get("content")
+            }
+        }, default=str, indent=2)
+    except Exception as e:
+        return json.dumps({"status": "error", "message": str(e)})
+
+def tool_get_research_pool_summary(limit: int = 10) -> str:
+    """Mendapatkan statistik ringkas seluruh bank pengetahuan (pool) riset dan artikel Avenir."""
+    try:
+        conn = get_db_connection()
+        limit = max(1, min(limit, 30))
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT COUNT(*) as cnt FROM research")
+            total_researches = cursor.fetchone()["cnt"]
+
+            cursor.execute("SELECT COUNT(*) as cnt FROM articles")
+            total_articles = cursor.fetchone()["cnt"]
+
+            total_news = 0
+            try:
+                cursor.execute("SELECT COUNT(*) as cnt FROM news")
+                total_news = cursor.fetchone()["cnt"]
+            except Exception:
+                pass
+
+            cursor.execute("""
+                SELECT ticker, COUNT(*) as total
+                FROM research
+                WHERE ticker IS NOT NULL AND ticker != ''
+                GROUP BY ticker
+                ORDER BY total DESC
+                LIMIT 25
+            """)
+            ticker_coverage = cursor.fetchall()
+
+            cursor.execute(f"""
+                SELECT id, title, ticker, recommendation, target_price, `date`, slug
+                FROM research
+                ORDER BY id DESC
+                LIMIT {limit}
+            """)
+            latest_researches = cursor.fetchall()
+
+            cursor.execute(f"""
+                SELECT id, title, slug, category, published_at
+                FROM articles
+                ORDER BY id DESC
+                LIMIT {limit}
+            """)
+            latest_articles = cursor.fetchall()
+
+        conn.close()
+
+        return json.dumps({
+            "status": "success",
+            "overview": {
+                "total_researches": total_researches,
+                "total_articles": total_articles,
+                "total_news": total_news,
+                "pool_knowledge_type": "Equity Research Publications, Valuation Theses, and Market Analysis Articles"
+            },
+            "top_researched_tickers": ticker_coverage,
+            "latest_researches": latest_researches,
+            "latest_articles": latest_articles,
+            "query_guide": "Gunakan search_researches atau search_articles untuk menemukan dokumen, lalu gunakan get_research_detail atau get_article_detail untuk membaca seluruh teks."
+        }, default=str, indent=2)
+    except Exception as e:
+        return json.dumps({"status": "error", "message": str(e)})
+
+
 if mcp:
     mcp.tool()(tool_list_sectors)
     mcp.tool()(tool_get_sector_pe_distribution)
@@ -994,6 +1336,11 @@ if mcp:
     mcp.tool()(tool_update_terminal_sector_data)
     mcp.tool()(tool_run_safe_select_query)
     mcp.tool()(tool_read_financial_xlsx)
+    mcp.tool()(tool_search_researches)
+    mcp.tool()(tool_get_research_detail)
+    mcp.tool()(tool_search_articles)
+    mcp.tool()(tool_get_article_detail)
+    mcp.tool()(tool_get_research_pool_summary)
 
 
 if __name__ == "__main__":

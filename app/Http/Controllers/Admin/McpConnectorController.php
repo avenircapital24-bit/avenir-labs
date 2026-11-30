@@ -53,13 +53,16 @@ class McpConnectorController extends Controller
             ? base_path('scripts/mcp/venv/bin/python3') 
             : 'python3';
 
-        // URL SSE Remote untuk Claude Web Connector
-        $sseUrl = url('/api/mcp/sse');
+        // Token MCP untuk autentikasi aman
+        $mcpToken = env('MCP_SECRET_KEY') ?: 'avenir-mcp-pool-secret-2026';
 
-        // Contoh JSON Config untuk Claude Desktop
+        // URL SSE Remote untuk Claude Web Connector
+        $sseUrl = url('/api/mcp/sse') . ($mcpToken ? "?token={$mcpToken}" : '');
+
+        // Contoh JSON Config untuk Claude Desktop (Local stdio)
         $claudeConfig = [
             'mcpServers' => [
-                'avenir-terminal' => [
+                'avenir-knowledge-pool' => [
                     'command' => $pythonExec,
                     'args' => [$mcpScriptPath],
                     'env' => [
@@ -71,6 +74,25 @@ class McpConnectorController extends Controller
                     ]
                 ]
             ]
+        ];
+
+        // JSON Config untuk Remote MCP (Claude Web / Cursor / AI Agent via SSE)
+        $remoteClaudeConfig = [
+            'mcpServers' => [
+                'avenir-knowledge-pool' => [
+                    'url' => url('/api/mcp/sse'),
+                    'headers' => [
+                        'Authorization' => "Bearer {$mcpToken}"
+                    ]
+                ]
+            ]
+        ];
+
+        // Statistik Pool Riset & Artikel
+        $poolStats = [
+            'total_researches' => DB::table('research')->count(),
+            'total_articles' => \Illuminate\Support\Facades\Schema::hasTable('articles') ? DB::table('articles')->count() : 0,
+            'total_news' => \Illuminate\Support\Facades\Schema::hasTable('news') ? DB::table('news')->count() : 0,
         ];
 
         // Daftar emiten untuk selector
@@ -86,10 +108,13 @@ class McpConnectorController extends Controller
                 'earliest_date' => $earliestDate,
                 'latest_date' => $latestDate,
             ],
+            'poolStats' => $poolStats,
+            'mcpToken' => $mcpToken,
             'sektors' => $this->sektors,
             'stocks' => $stocks,
             'sseUrl' => $sseUrl,
             'claudeConfigJson' => json_encode($claudeConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
+            'remoteClaudeConfigJson' => json_encode($remoteClaudeConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
             'mcpScriptPath' => $mcpScriptPath,
         ]);
     }
