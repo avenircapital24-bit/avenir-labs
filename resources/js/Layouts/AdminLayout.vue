@@ -142,6 +142,7 @@ const navigationGroups = [
       { name: 'AI Usage & Logs', href: route('admin.ai-usage.index'), icon: BrainCircuit, current: route().current('admin.ai-usage.*') },
       { name: 'Desk Brief', href: route('admin.desk-brief.index'), icon: Activity, current: route().current('admin.desk-brief.index') || route().current('admin.desk-brief.edit') },
       { name: 'Ownership Intel', href: route('admin.desk-brief.ownership.index'), icon: Database, current: route().current('admin.desk-brief.ownership.*') },
+      { name: 'Rekap Sinyal Konsensus', href: route('admin.watchlist-recap.index'), icon: FileSpreadsheet, current: route().current('admin.watchlist-recap.*') },
       { name: 'Katalog Riset', href: route('admin.katalog-riset.index'), icon: FileText, current: route().current('admin.katalog-riset.*') },
       { name: 'News (Berita Pasar)', href: route('admin.news.index'), icon: Newspaper, current: route().current('admin.news.*') },
       { name: 'Artikel Edukasi', href: route('admin.articles.index'), icon: LibraryBig, current: route().current('admin.articles.*') },

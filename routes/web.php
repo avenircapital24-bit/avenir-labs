@@ -419,6 +419,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/desk-brief/ownership/manual/{id}', [\App\Http\Controllers\Admin\OwnershipController::class, 'deleteManualInput'])->name('desk-brief.ownership.manual.destroy');
         Route::post('/desk-brief/ownership/manual/import', [\App\Http\Controllers\Admin\OwnershipController::class, 'importManualInputs'])->name('desk-brief.ownership.manual.import');
 
+        // Watchlist Consensus Recap
+        Route::get('/watchlist-recap', [\App\Http\Controllers\Admin\WatchlistRecapController::class, 'index'])->name('watchlist-recap.index');
+        Route::get('/watchlist-recap/export', [\App\Http\Controllers\Admin\WatchlistRecapController::class, 'exportCsv'])->name('watchlist-recap.export');
+
         // Master Stock (Emiten)
         Route::get('/master-stock', [\App\Http\Controllers\Admin\MasterStockController::class, 'index'])->name('master-stock.index');
         Route::get('/master-stock/{code}/financials', [\App\Http\Controllers\Admin\MasterStockController::class, 'getFinancialHistory'])->name('master-stock.financials');

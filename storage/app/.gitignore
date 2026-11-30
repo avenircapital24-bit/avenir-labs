@@ -1,4 +1,7 @@
 *
 !private/
 !public/
+!watchlist_consensus_trades.json
+!watchlist_history_universe.json
 !.gitignore
+
