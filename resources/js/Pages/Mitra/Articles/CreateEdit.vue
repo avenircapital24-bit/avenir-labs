@@ -70,6 +70,14 @@ const form = useForm({
   structured_data: props.article?.structured_data || ''
 });
 
+// 1. State lokal khusus untuk QuillEditor (mencegah loop reaktivitas)
+const editorContent = ref(props.article?.content || '');
+
+// 2. Sinkronisasi otomatis satu arah: dari Editor -> Form Inertia
+watch(editorContent, (newVal) => {
+  form.content = newVal;
+});
+
 const initialContent = ref(props.article?.content || '');
 const hasRawHtmlTags = (str) => {
   if (typeof str !== 'string' || !str) return false;
@@ -98,7 +106,7 @@ const handleHtmlFileUpload = (e) => {
   const reader = new FileReader();
   reader.onload = (event) => {
     const rawHtml = event.target.result;
-    form.content = rawHtml;
+    editorContent.value = rawHtml; 
     isRawHtmlMode.value = true;
   };
   reader.readAsText(file);
@@ -171,22 +179,32 @@ const processBase64ImagesInContent = async (htmlContent) => {
 };
 
 const submit = async () => {
-  let html = quillInstance.value ? quillInstance.value.root.innerHTML : form.content;
-  if (html && html.includes('data:image/')) {
-    html = await processBase64ImagesInContent(html);
+  // 1. Sinkronisasi state terakhir
+  if (isRawHtmlMode.value) {
+    editorContent.value = form.content;
+  } else if (quillInstance.value && quillInstance.value.root) {
+    editorContent.value = quillInstance.value.root.innerHTML;
   }
-  form.content = html;
 
-  if (isEdit) {
-    form.post(route('mitra.articles.update', props.article.id), {
-      forceFormData: true,
-      preserveScroll: true
-    });
-  } else {
-    form.post(route('mitra.articles.store'), {
-      forceFormData: true
-    });
+  let html = form.content; // Watcher sudah otomatis menyinkronkan ini dari editorContent
+
+  // 2. Proses base64 jika ada gambar
+  if (html && typeof html === 'string' && html.includes('data:image/')) {
+    html = await processBase64ImagesInContent(html);
+    editorContent.value = html; // <-- PERBAIKAN: update editorContent, watcher akan update form.content
   }
+
+  // 3. Tentukan route dan kirim
+  const routeName = isEdit ? 'mitra.articles.update' : 'mitra.articles.store';
+  const routeParams = isEdit ? props.article.id : {};
+
+  form.post(route(routeName, routeParams), {
+    forceFormData: true,
+    preserveScroll: true,
+    onError: (errors) => {
+      console.error('Validasi gagal:', errors);
+    }
+  });
 };
 
 const quillInstance = ref(null);
@@ -1030,8 +1048,10 @@ const openChartModal = () => {
 const showPreviewModal = ref(false);
 
 const openPreviewModal = () => {
-  if (quillInstance.value && quillInstance.value.root) {
-    form.content = quillInstance.value.root.innerHTML;
+  if (isRawHtmlMode.value) {
+    editorContent.value = form.content;
+  } else if (quillInstance.value && quillInstance.value.root) {
+    editorContent.value = quillInstance.value.root.innerHTML;
   }
   showPreviewModal.value = true;
 };
@@ -1106,7 +1126,7 @@ const insertHtmlSnippet = (snippetHtml) => {
     }
 
     // 4. Sync Vue reactive model immediately
-    form.content = rootEl.innerHTML;
+    editorContent.value = rootEl.innerHTML;
 
     // 5. Smooth scroll inserted element into view & move focus safely in DOM
     setTimeout(() => {
@@ -2115,7 +2135,7 @@ const insertManualChart = () => {
             ]">
               <QuillEditor 
                 :options="editorOptions"
-                v-model:content="form.content" 
+                v-model:content="editorContent"
                 contentType="html"
                 @ready="onEditorReady"
                 :style="{ minHeight: isFullscreenEditor ? 'calc(100vh - 230px)' : '480px', color: 'white' }"
