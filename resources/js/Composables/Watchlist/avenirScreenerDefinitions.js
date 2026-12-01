@@ -863,6 +863,8 @@ export function dayRows(uni, atIdx) {
     const m = rets.reduce((a, b) => a + b, 0) / rets.length;
     const sd = Math.sqrt(rets.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, rets.length - 1)) * 100;
 
+    const previous = uni.prevRefs?.[W[i]]?.[t] ?? c[i - 1];
+
     out.push({
       t,
       n: d.n,
@@ -870,7 +872,7 @@ export function dayRows(uni, atIdx) {
       o: o[i],
       h: h[i],
       l: l[i],
-      chg: (c[i] / c[i - 1] - 1) * 100,
+      chg: previous ? (c[i] / previous - 1) * 100 : 0,
       ma5p: (c[i] / ma5 - 1) * 100,
       ma20p: (c[i] / ma20 - 1) * 100,
       volr: v[i] / avgv,
@@ -887,9 +889,9 @@ export function dayRows(uni, atIdx) {
       dHi60: (c[i] / Math.max(...c.slice(0, i + 1).filter((x) => x)) - 1) * 100,
       gc: ma5 > ma20 && pm5 <= pma20,
       down3: c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3] && c[i - 3] < c[i - 4],
-      gap: o[i] && c[i - 1] ? (o[i] / c[i - 1] - 1) * 100 : 0,
+      gap: o[i] && previous ? (o[i] / previous - 1) * 100 : 0,
       clsPos: h[i] && l[i] && h[i] > l[i] ? ((c[i] - l[i]) / (h[i] - l[i])) * 100 : null,
-      ...csaStruct(c, h, l, 2),
+      ...csaStruct(c.slice(0, i + 1), h.slice(0, i + 1), l.slice(0, i + 1), 2),
       ma10,
       ma20,
       ma5,

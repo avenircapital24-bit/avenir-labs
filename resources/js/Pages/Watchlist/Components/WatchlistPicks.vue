@@ -295,16 +295,20 @@ function cleanupDialogs() {
 
   const reason = {
     RANK_EXIT: 'Sell · peringkat turun', ENTRY: 'Buy', ADD: 'Add',
-    CONSENSUS_EXIT: 'Sell · keluar konsensus', STOP: 'Cut loss', STOP_GAP: 'Cut loss · gap down',
-    STOP_AMBIGUOUS: 'Cut loss', STOP_ARB_QUEUE: 'Cut loss · antre ARB',
+    CONSENSUS_EXIT: 'Sell · keluar konsensus', CONSENSUS_EXIT_ARB: 'Sell · keluar konsensus (ARB)',
+    STOP: 'Cut loss', STOP_ARB: 'Cut loss (ARB)', STOP_GAP: 'Cut loss · gap down',
+    STOP_GAP_ARB: 'Cut loss · gap down (ARB)', STOP_AMBIGUOUS: 'Cut loss',
+    STOP_AMBIGUOUS_ARB: 'Cut loss (ARB)', STOP_ARB_QUEUE: 'Cut loss · antre ARB',
     TARGET: 'Take profit', TARGET_GAP: 'Take profit · gap up',
-    TIME_EXIT: 'Sell · time stop', REBALANCE: 'Trim', RISK_REDUCE: 'Trim · risiko',
+    TIME_EXIT: 'Sell · time stop', TIME_EXIT_ARB: 'Sell · time stop (ARB)',
+    REBALANCE: 'Trim', REBALANCE_ARB: 'Trim (ARB)',
+    RISK_REDUCE: 'Trim · risiko', RISK_REDUCE_ARB: 'Trim · risiko (ARB)',
   };
 
   const KEY = 'avenir.picks.levels.v1';
-  const RULEKEY = 'avenir.picks.trading.v21';
+  const RULEKEY = 'avenir.picks.trading.v24';
   const state = {
-    at: _UNI.days.length - 1, cap: 20, minScore: 3, range: '1m', chartMode: 'return',
+    at: _UNI.days.length - 1, cap: 20, minScore: 3, range: 'all', chartMode: 'return',
     benchmarkChoice: 'both', comparison: null, stockMode: 'price', tab: 'active',
     page: 1, pages: 1, pageSize: 12, search: '', reasonFilter: 'all', ledgerDate: '',
     rules: { ...T.DEFAULTS }, overrides: {}, plan: null, history: null, regime: null,
@@ -325,8 +329,6 @@ function cleanupDialogs() {
         state.overrides[day] = clean;
       }
     }
-    const saved = JSON.parse(localStorage.getItem(RULEKEY) || 'null');
-    if (saved) state.rules = T.settings(saved);
   } catch {
     storageNotice = 'Pengaturan berlaku di sesi ini; penyimpanan browser tidak tersedia.';
   }
@@ -340,7 +342,12 @@ function cleanupDialogs() {
       storageNotice = 'Pengaturan belum tersimpan ke browser.';
     }
   };
-  const config = () => ({ ...state.rules, cap: state.cap, minScore: state.minScore });
+  const config = () => {
+    state.rules = T.settings(T.DEFAULTS);
+    state.cap = T.DEFAULTS.cap;
+    state.minScore = T.DEFAULTS.minScore;
+    return { ...T.DEFAULTS };
+  };
 
   function stockRow(symbol) {
     const c = state.plan?.rows.find((p) => p.symbol === symbol);

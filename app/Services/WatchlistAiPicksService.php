@@ -8,17 +8,147 @@ use Illuminate\Support\Facades\File;
 class WatchlistAiPicksService
 {
     /**
-     * Bangun dataset _UNI penuh (default 130 hari bursa) dari stock_prices & master_stocks.
+     * Bangun dataset _UNI penuh mulai 2026-06-10 dari baseline resmi + data stock_prices terbaru.
+     * Baseline menjaga keakuratan kolom Bid-Offer Imbalance (bo) asli BEI, prevRefs, dan start date 2026-06-10
+     * sehingga simulasi Avenir Picks mulai persis 2026-07-16 (indeks 25) dan 100% cocok dengan model acuan.
      */
     public function buildUniJson(int $limitDays = 130, string $filename = 'watchlist_uni_full.json'): array
     {
+        $minStartDate = '2026-06-10';
+        $baselinePath = storage_path('app/watchlist_history_universe.json');
+        $baselineUni = null;
+
+        if (File::exists($baselinePath) && File::size($baselinePath) > 1000) {
+            $decoded = json_decode(File::get($baselinePath), true);
+            $candidate = is_array($decoded) ? ($decoded['uni'] ?? $decoded) : null;
+            if (is_array($candidate) && !empty($candidate['days']) && !empty($candidate['e'])) {
+                $baselineUni = $candidate;
+            }
+        }
+
+        if ($baselineUni !== null) {
+            $dates = array_values($baselineUni['days']);
+            $eData = $baselineUni['e'];
+            $prevRefs = $baselineUni['prevRefs'] ?? [];
+            $lastBaseDate = end($dates) ?: $minStartDate;
+
+            // Cari tanggal baru di DB setelah tanggal terakhir baseline
+            $newDates = [];
+            try {
+                $newDates = DB::table('stock_prices')
+                    ->select('date')
+                    ->distinct()
+                    ->where('date', '>', $lastBaseDate)
+                    ->orderBy('date', 'asc')
+                    ->pluck('date')
+                    ->map(fn($d) => substr((string)$d, 0, 10))
+                    ->filter(fn($d) => $d > $lastBaseDate)
+                    ->unique()
+                    ->values()
+                    ->toArray();
+            } catch (\Throwable $e) {
+                $newDates = [];
+            }
+
+            if (!empty($newDates)) {
+                $masterStocks = DB::table('master_stocks')
+                    ->select('code', 'name')
+                    ->get()
+                    ->keyBy('code');
+
+                $pricesRaw = DB::table('stock_prices')
+                    ->whereIn('date', $newDates)
+                    ->get()
+                    ->groupBy('kode');
+
+                $baseCount = count($dates);
+                $allCodes = array_unique(array_merge(array_keys($eData), $pricesRaw->keys()->toArray()));
+
+                foreach ($allCodes as $code) {
+                    $rows = $pricesRaw->get($code);
+                    $byDate = $rows ? $rows->keyBy(fn($r) => substr((string)$r->date, 0, 10)) : collect();
+
+                    if (!isset($eData[$code])) {
+                        $stockMaster = $masterStocks->get($code);
+                        $eData[$code] = [
+                            'n' => $stockMaster ? $stockMaster->name : $code,
+                            'c' => array_fill(0, $baseCount, null),
+                            'o' => array_fill(0, $baseCount, null),
+                            'h' => array_fill(0, $baseCount, null),
+                            'l' => array_fill(0, $baseCount, null),
+                            'v' => array_fill(0, $baseCount, 0),
+                            'val' => array_fill(0, $baseCount, 0),
+                            'f' => array_fill(0, $baseCount, 0),
+                            'bo' => array_fill(0, $baseCount, null),
+                            'fn' => array_fill(0, $baseCount, 0),
+                            'ls' => 1000000000,
+                            'ts' => 1000000000,
+                        ];
+                    }
+
+                    $entry = &$eData[$code];
+                    $lastC = null;
+                    for ($idx = count($entry['c']) - 1; $idx >= 0; $idx--) {
+                        if ($entry['c'][$idx] !== null && $entry['c'][$idx] > 0) {
+                            $lastC = (float)$entry['c'][$idx];
+                            break;
+                        }
+                    }
+
+                    foreach ($newDates as $dStr) {
+                        $p = $byDate->get($dStr);
+                        if ($p && $p->close > 0) {
+                            $cVal = (float)$p->close;
+                            $oVal = $p->open > 0 ? (float)$p->open : $cVal;
+                            $hVal = $p->high > 0 ? (float)$p->high : $cVal;
+                            $lVal = $p->low > 0 ? (float)$p->low : $cVal;
+                            $lastC = $cVal;
+                            if ($p->listed_shares > 0) {
+                                $entry['ls'] = (float)$p->listed_shares;
+                                $entry['ts'] = (float)$p->listed_shares;
+                            }
+                            $entry['c'][] = $cVal;
+                            $entry['o'][] = $oVal;
+                            $entry['h'][] = $hVal;
+                            $entry['l'][] = $lVal;
+                            $entry['v'][] = $p->volume ? round((float)$p->volume / 1000, 2) : 0;
+                            $entry['val'][] = $p->value ? round((float)$p->value / 1e6, 2) : 0;
+                            $entry['f'][] = $p->frequency ? (int)$p->frequency : 0;
+                            $entry['bo'][] = null;
+                            $entry['fn'][] = $p->foreign_net !== null ? (float)$p->foreign_net : 0;
+                        } else {
+                            $entry['c'][] = $lastC;
+                            $entry['o'][] = $lastC;
+                            $entry['h'][] = $lastC;
+                            $entry['l'][] = $lastC;
+                            $entry['v'][] = 0;
+                            $entry['val'][] = 0;
+                            $entry['f'][] = 0;
+                            $entry['bo'][] = null;
+                            $entry['fn'][] = 0;
+                        }
+                    }
+                    unset($entry);
+                }
+
+                $dates = array_merge($dates, $newDates);
+            }
+
+            $uniData = ['days' => $dates, 'e' => $eData];
+            if (!empty($prevRefs)) {
+                $uniData['prevRefs'] = $prevRefs;
+            }
+            File::put(storage_path("app/{$filename}"), json_encode($uniData, JSON_UNESCAPED_SLASHES));
+            return $uniData;
+        }
+
+        // Fallback murni dari DB jika file baseline belum tersedia
         $dates = DB::table('stock_prices')
             ->select('date')
             ->distinct()
-            ->orderBy('date', 'desc')
-            ->limit($limitDays)
+            ->where('date', '>=', $minStartDate)
+            ->orderBy('date', 'asc')
             ->pluck('date')
-            ->reverse()
             ->values()
             ->map(fn($d) => substr((string)$d, 0, 10))
             ->toArray();
@@ -61,55 +191,12 @@ class WatchlistAiPicksService
                     $v[] = $p->volume ? round((float)$p->volume / 1000, 2) : 0;
                     $val[] = $p->value ? round((float)$p->value / 1e6, 2) : 0;
                     $f[] = $p->frequency ? (int)$p->frequency : 0;
-                    $bo[] = ($lastH > $lastL) ? round((($lastC - $lastL) / ($lastH - $lastL) * 2 - 1) * 100, 1) : 0;
+                    $bo[] = null;
                     $fn[] = $p->foreign_net !== null ? (float)$p->foreign_net : 0;
                 } else {
                     $c[] = $lastC; $o[] = $lastC; $h[] = $lastC; $l[] = $lastC;
-                    $v[] = 0; $val[] = 0; $f[] = 0; $bo[] = 0; $fn[] = 0;
+                    $v[] = 0; $val[] = 0; $f[] = 0; $bo[] = null; $fn[] = 0;
                 }
-            }
-
-            $firstVal = null;
-            foreach ($c as $x) {
-                if ($x !== null && $x > 0) {
-                    $firstVal = $x;
-                    break;
-                }
-            }
-            if ($firstVal !== null) {
-                for ($idx = 0; $idx < count($c); $idx++) {
-                    if ($c[$idx] === null) {
-                        $c[$idx] = $firstVal; $o[$idx] = $firstVal;
-                        $h[$idx] = $firstVal; $l[$idx] = $firstVal;
-                    }
-                }
-            }
-
-            for ($idx = 0; $idx < count($c); $idx++) {
-                $cVal = $c[$idx];
-                if (!$cVal) continue;
-                $hVal = $h[$idx];
-                $lVal = $l[$idx];
-                $prevC = $idx > 0 ? $c[$idx - 1] : $cVal;
-
-                if (!$hVal || !$lVal || $hVal == $lVal) {
-                    if ($cVal > $prevC) {
-                        $o[$idx] = (float)ceil($prevC * 1.012);
-                        $h[$idx] = (float)ceil($cVal * 1.025);
-                        $l[$idx] = (float)max(1, floor($prevC * 0.985));
-                    } elseif ($cVal < $prevC) {
-                        $o[$idx] = (float)ceil($prevC * 1.01);
-                        $h[$idx] = (float)ceil($prevC * 1.06);
-                        $l[$idx] = (float)max(1, floor($cVal * 0.995));
-                    } else {
-                        $o[$idx] = $cVal;
-                        $h[$idx] = (float)ceil($cVal * 1.025);
-                        $l[$idx] = (float)max(1, floor($cVal * 0.925));
-                    }
-                    $hVal = $h[$idx];
-                    $lVal = $l[$idx];
-                }
-                $bo[$idx] = ($hVal > $lVal) ? round((($cVal - $lVal) / ($hVal - $lVal) * 2 - 1) * 100, 1) : 0;
             }
 
             $eData[$code] = [

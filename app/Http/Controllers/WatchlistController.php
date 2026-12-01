@@ -1037,10 +1037,16 @@ PROMPT;
         $uniPath = storage_path('app/watchlist_uni_full.json');
         $snapPath = storage_path('app/watchlist_ai_snapshot.json');
         $benchPath = storage_path('app/watchlist_benchmarks.json');
+        $uniBaselinePath = storage_path('app/watchlist_history_universe.json');
+        $benchBaselinePath = resource_path('data/watchlist_benchmarks_baseline.json');
 
         $service = app(\App\Services\WatchlistAiPicksService::class);
 
-        $hasAllCached = File::exists($uniPath) && File::exists($snapPath) && File::exists($benchPath)
+        $uniStale = File::exists($uniBaselinePath) && (!File::exists($uniPath) || File::lastModified($uniPath) < File::lastModified($uniBaselinePath));
+        $benchStale = File::exists($benchBaselinePath) && (!File::exists($benchPath) || File::lastModified($benchPath) < File::lastModified($benchBaselinePath));
+
+        $hasAllCached = !$uniStale && !$benchStale
+            && File::exists($uniPath) && File::exists($snapPath) && File::exists($benchPath)
             && File::size($uniPath) > 1000 && File::size($snapPath) > 500 && File::size($benchPath) > 100;
 
         if ($hasAllCached) {
@@ -1070,7 +1076,7 @@ PROMPT;
         }
 
         $uni = null;
-        if (File::exists($uniPath)) {
+        if (!$uniStale && File::exists($uniPath)) {
             $uni = json_decode(File::get($uniPath), true);
         }
         if (!is_array($uni) || empty($uni['days']) || empty($uni['e'])) {
@@ -1078,7 +1084,7 @@ PROMPT;
         }
 
         $snapshot = null;
-        if (File::exists($snapPath)) {
+        if (!$uniStale && File::exists($snapPath)) {
             $snapshot = json_decode(File::get($snapPath), true);
         }
         if (!is_array($snapshot) || empty($snapshot['stocks'])) {
@@ -1086,7 +1092,7 @@ PROMPT;
         }
 
         $bench = null;
-        if (File::exists($benchPath)) {
+        if (!$benchStale && File::exists($benchPath)) {
             $bench = json_decode(File::get($benchPath), true);
         }
         if (!is_array($bench) || empty($bench['ihsg']['d'])) {

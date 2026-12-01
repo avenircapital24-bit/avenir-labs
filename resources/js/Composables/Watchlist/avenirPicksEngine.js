@@ -14,21 +14,12 @@ import {
   getAmbangNilai,
 } from './avenirScreenerDefinitions';
 import SECTOR_MAP from './avenirSectorMaster.json';
+import OHLC_REPAIRS from './avenirOhlcRepairs.json';
 
 const VALID = (x) => typeof x === 'number' && Number.isFinite(x);
 const EPS = 1e-10;
 
-export const DEFAULT_REPAIRS = [
-  { kode: 'BEEF', date: '2026-08-19', open: '476.00', high: '476.00', low: '476.00', close: '476.00', source: 'yfinance', price_type: 'close' },
-  { kode: 'BSML', date: '2026-07-29', open: '515.00', high: '520.00', low: '505.00', close: '505.00', source: 'yfinance', price_type: 'close' },
-  { kode: 'BYAN', date: '2026-07-17', open: '11675.00', high: '12350.00', low: '11600.00', close: '12000.00', source: 'yfinance', price_type: 'close' },
-  { kode: 'BYAN', date: '2026-07-29', open: '12175.00', high: '12200.00', low: '12000.00', close: '12150.00', source: 'yfinance', price_type: 'close' },
-  { kode: 'BYAN', date: '2026-08-04', open: '12025.00', high: '12100.00', low: '12025.00', close: '12075.00', source: 'yfinance', price_type: 'close' },
-  { kode: 'BYAN', date: '2026-08-07', open: '12125.00', high: '12125.00', low: '12050.00', close: '12100.00', source: 'yfinance', price_type: 'close' },
-  { kode: 'BYAN', date: '2026-08-11', open: '12050.00', high: '12075.00', low: '12000.00', close: '12025.00', source: 'yfinance', price_type: 'close' },
-  { kode: 'BYAN', date: '2026-08-13', open: '12025.00', high: '12050.00', low: '12000.00', close: '12000.00', source: 'yfinance', price_type: 'close' },
-  { kode: 'BYAN', date: '2026-08-14', open: '12000.00', high: '14400.00', low: '11100.00', close: '14400.00', source: 'yfinance', price_type: 'close' },
-];
+export const DEFAULT_REPAIRS = OHLC_REPAIRS;
 
 export function createAvenirPicksEngine(UNI, BENCH) {
   const CACHE = new Map();
@@ -79,7 +70,7 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     const out = [];
     for (const p of now.byCode.values()) {
       const r = p.row;
-      if (p.net < minScore || !VALID(r.rngPct) || r.rngPct >= KONS_RNG || (VALID(r.chg) && Math.abs(r.chg) >= KONS_RNG)) continue;
+      if (p.net < minScore || !VALID(r.rngPct) || r.rngPct >= KONS_RNG) continue;
       const threshold = p.net >= KONS_MIN ? KONS_MIN : KONS_MIN - 1;
       let start = at;
       for (let back = 1; back <= 8; back++) {
@@ -227,7 +218,7 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     const out = [];
     for (const p of now.byCode.values()) {
       const r = p.row;
-      if (!VALID(r.rngPct) || r.rngPct >= (cfg.maxRng ?? KONS_RNG) || (VALID(r.chg) && Math.abs(r.chg) >= (cfg.maxRng ?? KONS_RNG))) continue;
+      if (!VALID(r.rngPct) || r.rngPct >= (cfg.maxRng ?? KONS_RNG)) continue;
       {
         const e = UNI.e[r.t];
         let act = 0;
@@ -442,31 +433,71 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     return R.picks.slice(0, mx).map((x) => ({ ...x, slotMin: mn, slotMax: mx }));
   }
 
-  function sectorRotation(at) {
-    if (!Number.isInteger(at) || at < 20) {
+  const SECTOR_CACHE = new Map();
+
+  function sectorOf(sym) {
+    const s = SECTOR_MAP[sym];
+    return s && s !== 'General' ? s : null;
+  }
+
+  function sectorRank(at, win = 20) {
+    const key = `${at}:${win}`;
+    if (SECTOR_CACHE.has(key)) return SECTOR_CACHE.get(key);
+    const sum = new Map();
+    for (let j = Math.max(1, at - win + 1); j <= at; j++) {
+      const acc = new Map();
+      for (const [t, e] of Object.entries(UNI.e)) {
+        const sec = sectorOf(t);
+        if (!sec) continue;
+        const c0 = e.c[j - 1];
+        const c1 = e.c[j];
+        if (!(c0 > 0 && c1 > 0) || (e.val[j] || 0) < 1000) continue;
+        const r = c1 / c0 - 1;
+        if (r < -0.35 || r > 0.35) continue;
+        const a = acc.get(sec) || [0, 0];
+        a[0] += r;
+        a[1]++;
+        acc.set(sec, a);
+      }
+      for (const [sec, a] of acc) {
+        if (a[1] >= 3) sum.set(sec, (sum.get(sec) || 0) + a[0] / a[1]);
+      }
+    }
+    const rows = [...sum.entries()]
+      .map(([sector, rs]) => ({ sector, rs: 100 * rs }))
+      .sort((a, b) => b.rs - a.rs);
+    rows.forEach((r, i) => {
+      r.rank = i + 1;
+    });
+    const out = { rows, n: rows.length, by: new Map(rows.map((r) => [r.sector, r])) };
+    SECTOR_CACHE.set(key, out);
+    return out;
+  }
+
+  function sectorMult(sym, at, st) {
+    if (!st) return 1;
+    const sr = sectorRank(at, st.win || 20);
+    const x = sr.by.get(sectorOf(sym));
+    if (!x) return 1;
+    return x.rank <= (st.top || 3) ? (st.hi ?? 1.5) : x.rank > sr.n - (st.bot || 3) ? (st.lo ?? 0.5) : 1;
+  }
+
+  function sectorRotation(at, win = 20) {
+    if (!Number.isInteger(at) || at < 1) {
       return { topSectors: [], bottomSectors: [], sectorReturns: {}, multipliers: {} };
     }
-    const sectorTotals = {};
-    const sectorCounts = {};
-    for (const [sym, e] of Object.entries(UNI.e)) {
-      const sec = SECTOR_MAP[sym];
-      if (!sec || !e.c || !e.c[at] || !e.c[at - 20] || !(e.c[at - 20] > 0)) continue;
-      const r = (e.c[at] / e.c[at - 20] - 1);
-      sectorTotals[sec] = (sectorTotals[sec] || 0) + r;
-      sectorCounts[sec] = (sectorCounts[sec] || 0) + 1;
-    }
-    const secList = [];
-    for (const [sec, tot] of Object.entries(sectorTotals)) {
-      const count = sectorCounts[sec] || 1;
-      secList.push({ sector: sec, avgReturn: tot / count });
-    }
-    secList.sort((a, b) => b.avgReturn - a.avgReturn);
-    const topSectors = secList.slice(0, 3).map((s) => s.sector);
-    const bottomSectors = secList.slice(-3).map((s) => s.sector);
+    const sr = sectorRank(at, win);
+    const topSectors = sr.rows.slice(0, 3).map((s) => s.sector);
+    const bottomSectors = sr.rows.slice(-3).map((s) => s.sector);
     const multipliers = {};
     for (const s of topSectors) multipliers[s] = 1.5;
     for (const s of bottomSectors) multipliers[s] = 0.5;
-    return { topSectors, bottomSectors, sectorReturns: Object.fromEntries(secList.map((s) => [s.sector, s.avgReturn])), multipliers };
+    return {
+      topSectors,
+      bottomSectors,
+      sectorReturns: Object.fromEntries(sr.rows.map((s) => [s.sector, s.rs / 100])),
+      multipliers,
+    };
   }
 
   function regime(at, cfg = {}) {
@@ -716,6 +747,9 @@ export function createAvenirPicksEngine(UNI, BENCH) {
     risk,
     allocate,
     regime,
+    sectorRank,
+    sectorOf,
+    sectorMult,
     sectorRotation,
     waterfill,
     monthWindow,
@@ -771,7 +805,18 @@ export function createAvenirBenchmarks(BENCH) {
         base = i >= 0 ? i : 0;
       }
     }
-    const points = all.slice(base);
+    let points = all.slice(base);
+    if (range === 'all' && points.length) {
+      const ihsgDates = BENCH?.ihsg?.d || [];
+      let prevDate = null;
+      for (let j = 0; j < ihsgDates.length; j++) {
+        if (ihsgDates[j] < points[0].date) prevDate = ihsgDates[j];
+        else break;
+      }
+      if (prevDate && positive(maps.ihsg.get(prevDate))) {
+        points = [{ ...points[0], date: prevDate, nav: points[0].nav, isBaseAnchor: true }, ...points];
+      }
+    }
     const first = points[0];
     const basis = Object.fromEntries(ids.map((k) => [k, maps[k].get(first.date)]));
     const missing = { ihsg: [], lq45: [] };
@@ -817,11 +862,15 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
   const DEFAULTS = {
     initial: 100000000, cap: 20, minScore: 3, riskPerTrade: 3, portfolioRisk: 18, maxHold: 10,
     buyFee: 0.15, sellFee: 0.25, slippage: 0.05, lot: 100, cooldown: 1, mode: 'konsensus',
-    rankMode: 'fixed', netWeight: 2, needTrend: true, minN: 10, maxN: 15, cautionMin: 6,
-    cautionMax: 10, badMax: 0, maxStop: 10, techTilt: 0.75, keepN: 30, rankWindow: 60,
-    rankShrink: 40, holdScore: 3, minHold: 5, maxChg: 13, maxRng: 10, maxUp5: 0, minTech: 4,
-    techNet: 1, konsTech: 0, useTech: false, requireBoth: false, holdTrend: true, regimeFast: false, regimeRule: 'ma20', regimeMa: 20,
+    rankMode: 'mom', netWeight: 2, needTrend: true, minN: 10, maxN: 15, cautionMin: 6,
+    cautionMax: 10, badMax: 5, ignoreHorizon: false, trail: 0, timeOnlyWeak: false,
+    maxStop: 10, techTilt: 0.75, keepN: 25, rankWindow: 60, rankShrink: 40,
+    holdScore: 3, minHold: 5, maxChg: 13, maxRng: 10, maxUp5: 0, minTech: 4,
+    techNet: 1, konsTech: 0, useTech: false, requireBoth: false, tierFill: true,
+    holdTrend: true, regimeFast: false, regimeRule: 'ma20', regimeMa: 20,
     gapMax: 0, stopAtr: 0, targetR: 2, maxEquity: 80, cautionEquity: 60, badEquity: 40, band: 25,
+    entryMode: 'open', entryPct: 2, limitRules: true, capTotal: true,
+    sectorTilt: { top: 3, bot: 3, hi: 1.5, lo: 0.5, win: 20 },
     fsellSkip: 0, fsellAbsorb: true,
   };
   let executionCache = null;
@@ -831,6 +880,28 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     return q ? { open: q.o?.[i], high: q.h?.[i], low: q.l?.[i], close: q.c?.[i] } : null;
   };
   const validBar = (b) => b && [b.open, b.high, b.low, b.close].every(positive) && b.high >= Math.max(b.open, b.close) && b.low <= Math.min(b.open, b.close) && b.high >= b.low;
+
+  function tickOf(x) {
+    return x < 200 ? 1 : x < 500 ? 2 : x < 2000 ? 5 : x < 5000 ? 10 : 25;
+  }
+
+  function arbPrice(prev, date) {
+    if (!(prev > 0)) return null;
+    if (prev <= 10 || (date >= '2026-10-20' && prev <= 14)) return Math.max(1, prev - 1);
+    const pct = date >= '2026-10-19' ? 0.07 : 0.15;
+    const raw = prev * (1 - pct);
+    const t = tickOf(raw);
+    return Math.ceil(raw / t - 1e-9) * t;
+  }
+
+  function araPrice(prev) {
+    if (!(prev > 0)) return null;
+    if (prev <= 10) return prev + 1;
+    const pct = prev <= 200 ? 0.35 : prev <= 5000 ? 0.25 : 0.20;
+    const raw = prev * (1 + pct);
+    const t = tickOf(raw);
+    return Math.floor(raw / t + 1e-9) * t;
+  }
 
   function executionMarket() {
     if (executionCache) return executionCache;
@@ -895,21 +966,8 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     return s;
   }
 
-  function trigger(b, p, gapOnly = false, prevClose = null) {
-    if (prevClose && prevClose > 0) {
-      const arbPct = prevClose > 5000 ? 0.20 : prevClose > 200 ? 0.25 : 0.35;
-      const arbLimit = Math.round(prevClose * (1 - arbPct));
-      if (b.open <= p.stop) {
-        // Jika pembukaan di ARB dan seharian terkunci ARB (high <= arbLimit), antrean tidak match hari ini
-        if (b.open <= arbLimit && b.high <= arbLimit) {
-          return null; // tertahan karena antre ARB terkunci
-        }
-        const isArbQueue = b.open <= arbLimit && b.high > arbLimit;
-        return { price: b.open, reason: isArbQueue ? 'STOP_ARB_QUEUE' : 'STOP_GAP' };
-      }
-    } else {
-      if (b.open <= p.stop) return { price: b.open, reason: 'STOP_GAP' };
-    }
+  function trigger(b, p, gapOnly = false) {
+    if (b.open <= p.stop) return { price: b.open, reason: 'STOP_GAP' };
     if (b.open >= p.target) return { price: b.open, reason: 'TARGET_GAP' };
     if (gapOnly) return null;
     const stop = b.low <= p.stop;
@@ -935,6 +993,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     const realizations = [];
     const completed = [];
     const skipped = [];
+    const blocked = [];
     let cash = cfg.initial;
     let realized = 0;
     let fees = 0;
@@ -960,6 +1019,21 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     function sell(p, qty, raw, rsn, i, signalDate) {
       qty = Math.min(p.qty, floor(qty));
       if (qty <= 0) return;
+      if (cfg.limitRules !== false) {
+        const b = bar(market, p.symbol, i);
+        const prev = market[p.symbol]?.c?.[i - 1];
+        const arb = arbPrice(prev, days[i]);
+        if (arb && raw <= arb + 1e-9) {
+          const atOpen = Math.abs(raw - b.open) < 1e-9;
+          const cleared = atOpen && !cfg.arbStrict ? b.high > arb + 1e-9 : b.close > arb + 1e-9;
+          if (!cleared) {
+            blocked.push({ date: days[i], symbol: p.symbol, reason: rsn, price: arb });
+            return;
+          }
+          raw = arb;
+          if (!rsn.endsWith('_ARB')) rsn += '_ARB';
+        }
+      }
       const fill = raw * (1 - slip);
       const gross = qty * fill;
       const fee = gross * sellFee;
@@ -1004,7 +1078,8 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
         p = {
           symbol: candidate.symbol, name: candidate.name, qty: 0, avgEntry: 0, avgCost: 0,
           entryDate: days[i], entryAt: i, signalDate: days[i - 1], stop: candidate.stop, target: candidate.target,
-          holdLimit: Math.min(cfg.maxHold, candidate.hold || cfg.maxHold), entryCount: candidate.count,
+          holdLimit: cfg.ignoreHorizon ? cfg.maxHold : Math.min(cfg.maxHold, candidate.hold || cfg.maxHold),
+          peak: raw, entryCount: candidate.count,
           cycle: { id: ++cycleSerial, symbol: candidate.symbol, name: candidate.name, entryDate: days[i], pnl: 0, cost: 0, sold: 0 },
         };
         positions.set(p.symbol, p);
@@ -1071,8 +1146,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
       const candidates = new Map();
 
       for (const p of Array.from(positions.values())) {
-        const prevC = market[p.symbol]?.c?.[i - 1] ?? null;
-        const hit = trigger(bar(market, p.symbol, i), p, true, prevC);
+        const hit = trigger(bar(market, p.symbol, i), p, true);
         if (hit) sell(p, p.qty, hit.price, hit.reason, i, null);
       }
       for (const p of Array.from(positions.values())) {
@@ -1094,14 +1168,34 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
           const t = picksEngine.tech(p.symbol, i - 1);
           keep = !!t && t.trend && t.macdUp && t.aboveMa5;
         }
+        if (cfg.trail > 0) {
+          const pc = market[p.symbol]?.c?.[i - 1];
+          if (pc > 0) {
+            p.peak = Math.max(p.peak || pc, pc);
+            if (i - p.entryAt >= 1 && pc < p.peak * (1 - cfg.trail / 100)) {
+              sell(p, p.qty, bar(market, p.symbol, i).open, 'TRAIL', i, signalDate);
+              continue;
+            }
+          }
+        }
         if (!keep) sell(p, p.qty, bar(market, p.symbol, i).open, 'CONSENSUS_EXIT', i, signalDate);
-        else if (i - p.entryAt >= p.holdLimit) sell(p, p.qty, bar(market, p.symbol, i).open, 'TIME_EXIT', i, signalDate);
+        else if (i - p.entryAt >= p.holdLimit && !(cfg.timeOnlyWeak && member)) sell(p, p.qty, bar(market, p.symbol, i).open, 'TIME_EXIT', i, signalDate);
       }
 
       const navOpen = value(i, 'open');
       if (!positive(navOpen)) throw new Error('NAV pembukaan tidak valid.');
       const reg = picksEngine.regime(i - 1, cfg);
       const pre = [];
+
+      let heldOut = 0;
+      if (cfg.capTotal !== false) {
+        for (const p of positions.values()) {
+          if (signals.some((x) => x.symbol === p.symbol)) continue;
+          const px = bar(market, p.symbol, i)?.open;
+          if (px > 0) heldOut += (100 * p.qty * px) / navOpen;
+        }
+      }
+
       for (const r of signals) {
         if (lastExit.has(r.symbol) && i <= lastExit.get(r.symbol) + cfg.cooldown) continue;
         const b = bar(market, r.symbol, i);
@@ -1109,6 +1203,21 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
         const held = positions.get(r.symbol);
         const lv = r.defaultLevels;
         if (!held && !lv) continue;
+        if (!held && (cfg.fsellSkip ?? 0) > 0) {
+          const fp = picksEngine.foreignPct5(r.symbol, i - 1);
+          if (fp != null && fp < -cfg.fsellSkip) {
+            skipped.push({ date: days[i], symbol: r.symbol, reason: 'Asing jual besar 5 sesi' });
+            continue;
+          }
+        }
+        if (!held && cfg.sectorSkip > 0) {
+          const sr = picksEngine.sectorRank(i - 1, cfg.sectorWin || 20);
+          const x = sr.by.get(picksEngine.sectorOf(r.symbol));
+          if (x && x.rank > sr.n - cfg.sectorSkip) {
+            skipped.push({ date: days[i], symbol: r.symbol, reason: 'Sektor sedang paling lemah' });
+            continue;
+          }
+        }
         if (!held && cfg.maxChg > 0 && (r.change >= cfg.maxChg || (r.row?.rngPct ?? 0) >= cfg.maxRng)) {
           skipped.push({ date: days[i], symbol: r.symbol, reason: 'Sudah naik/bergejolak terlalu jauh di hari sinyal' });
           continue;
@@ -1117,32 +1226,41 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
           skipped.push({ date: days[i], symbol: r.symbol, reason: `Gap pembukaan di atas ${cfg.gapMax}% dari penutupan sinyal` });
           continue;
         }
-        // Filter ARA terkunci: open = high = low = ARA (tidak bisa beli)
-        const prevC = market[r.symbol]?.c?.[i - 1] ?? r.price;
-        if (!held && prevC > 0) {
-          const araPct = prevC > 5000 ? 0.20 : prevC > 200 ? 0.25 : 0.35;
-          const araLimit = Math.round(prevC * (1 + araPct));
-          if (b.open >= araLimit && b.high === b.low && b.high >= araLimit) {
-            skipped.push({ date: days[i], symbol: r.symbol, reason: 'Saham terkunci ARA pada pembukaan' });
+
+        let fx = b.open;
+        if (!held && cfg.entryMode && cfg.entryMode !== 'open' && r.row) {
+          const rc = r.row.c;
+          const lo = r.row.ma5p > 0 && r.row.ma5 ? Math.min(r.row.ma5, rc) : rc * 0.99;
+          const L = cfg.entryMode === 'closePctFb' ? rc * (1 - (cfg.entryPct || 2) / 100)
+            : cfg.entryMode === 'openPctFb' ? b.open * (1 - (cfg.entryPct || 2) / 100)
+            : cfg.entryMode === 'openPct' ? b.open * (1 - (cfg.entryPct || 1) / 100)
+            : cfg.entryMode === 'dayLow' ? b.low
+            : cfg.entryMode === 'low' ? lo
+            : cfg.entryMode === 'mid' ? (lo + rc) / 2
+            : cfg.entryMode === 'close' ? rc
+            : rc * (1 - (cfg.entryPct || 1) / 100);
+          if (cfg.entryMode !== 'openPct' && cfg.entryMode !== 'openPctFb' && b.open <= L) fx = b.open;
+          else if (b.low <= L) fx = L;
+          else if (cfg.entryMode === 'closePctFb' || cfg.entryMode === 'openPctFb') fx = b.close;
+          else {
+            skipped.push({ date: days[i], symbol: r.symbol, reason: 'Harga tidak turun ke area entry' });
             continue;
           }
         }
 
-        // F6: Filter foreign net sell 5 sesi (fsellSkip = 0 -> nonaktif)
-        if (!held && (cfg.fsellSkip ?? 0) > 0 && i >= 6) {
-          const fp = picksEngine.foreignPct5(r.symbol, i - 1);
-          const fc = market[r.symbol]?.c;
-          const weak = cfg.fsellAbsorb === false || !(fc && fc[i - 1] && fc[i - 6] && fc[i - 1] >= fc[i - 6]);
-          if (fp != null && fp < -cfg.fsellSkip && weak) {
-            skipped.push({ date: days[i], symbol: r.symbol, reason: `Asing jual besar 5 sesi (${Math.abs(fp).toFixed(1)}%), harga turun` });
+        if (cfg.limitRules !== false) {
+          const prev = market[r.symbol]?.c?.[i - 1];
+          const ara = araPrice(prev);
+          if (ara && b.open >= ara - 1e-9 && b.high <= b.low + 1e-9) {
+            skipped.push({ date: days[i], symbol: r.symbol, reason: 'ARA terkunci, antre beli tidak terisi' });
             continue;
           }
         }
 
-        const atrStop = cfg.stopAtr > 0 && r.row?.atr > 0 ? b.open * (1 - (cfg.stopAtr * r.row.atr) / 100) : null;
-        const stop = held?.stop ?? Math.max(atrStop ?? lv.stop, cfg.maxStop > 0 ? b.open * (1 - cfg.maxStop / 100) : 0);
-        const target = held?.target ?? (atrStop ? b.open + cfg.targetR * (b.open - atrStop) : lv.target);
-        const entry = b.open * (1 + slip);
+        const atrStop = cfg.stopAtr > 0 && r.row?.atr > 0 ? fx * (1 - (cfg.stopAtr * r.row.atr) / 100) : null;
+        const stop = held?.stop ?? Math.max(atrStop ?? lv.stop, cfg.maxStop > 0 ? fx * (1 - cfg.maxStop / 100) : 0);
+        const target = held?.target ?? (atrStop ? fx + cfg.targetR * (fx - atrStop) : lv.target);
+        const entry = fx * (1 + slip);
         if (!(positive(stop) && stop < entry && entry < target)) {
           if (!held) skipped.push({ date: days[i], symbol: r.symbol, reason: 'Harga pembukaan di luar rentang stop–target' });
           continue;
@@ -1152,30 +1270,28 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
         const costUnit = entry * (1 + buyFee);
         const riskUnit = Math.max(1e-9, (held?.avgCost ?? costUnit) - stop * (1 - slip) * (1 - sellFee));
 
-        // Rotasi Sektor: Bobot x1.5 pada top 3 sektor, x0.5 pada bottom 3 sektor
-        // Urutan pengisian bertingkat (PRD 19 Nov): x1000 untuk teknikal 4/4, x30 untuk 3/4, x1 sisanya
-        const sSec = SECTOR_MAP[r.symbol];
-        const sMult = (sSec && reg.sectorRotation?.multipliers?.[sSec] != null) ? reg.sectorRotation.multipliers[sSec] : 1;
+        const sMult = picksEngine.sectorMult(r.symbol, i - 1, cfg.sectorTilt);
         const techScore = r.tech?.score ?? 0;
-        const tierMult = techScore >= 4 ? 1000 : techScore === 3 ? 30 : 1;
-        const score = (r.screeners ?? r.count ?? 0) * (0.5 + 0.5 * Math.min(rr / 3, 1)) * tierMult * sMult;
-        pre.push({ r, held, stop, target, rr, full, b, entry, costUnit, riskUnit, score });
+        const tierMult = cfg.tierFill === 'net'
+          ? ((r.net ?? 0) >= 5 ? 1000 : (r.net ?? 0) >= 4 ? 30 : 1)
+          : cfg.tierFill
+            ? ({ 4: 1000, 3: 30 }[techScore] || 1)
+            : cfg.techTilt > 0
+              ? (1 - cfg.techTilt) + cfg.techTilt * (techScore / 4)
+              : 1;
+        const score = (r.screeners ?? r.count ?? 0) * (0.5 + 0.5 * Math.min(rr / 3, 1)) * sMult * tierMult;
+        pre.push({ r, held, stop, target, rr, full, b, entry, fx, costUnit, riskUnit, score });
       }
 
-      // Batas total portofolio (posisi lama ikut dihitung; saat kondisi memburuk, pembelian berhenti dan posisi lama tidak dipaksa turun)
-      const heldNavOpen = Array.from(positions.values()).reduce((s, p) => s + p.qty * bar(market, p.symbol, i).open, 0);
-      const heldPctOpen = navOpen > 0 ? (100 * heldNavOpen) / navOpen : 0;
-      const remainingExposure = Math.max(0, reg.exposure - heldPctOpen);
-      const newPre = pre.filter((x) => !x.held);
-      const fillNew = picksEngine.waterfill(newPre.map((x) => x.score), remainingExposure, cfg.cap);
-      const newWeightMap = new Map(newPre.map((x, k) => [x.r.symbol, fillNew[k]]));
+      // Target porsi saham mengikuti kondisi pasar (normal 80%, buruk 40%), semua sinyal aktif ikut waterfill & rebalance
+      const sl = picksEngine.slots(reg.level, cfg);
+      const capNow = cfg.mode === 'rank' ? Math.min(cfg.cap, reg.exposure / Math.max(1, sl[0] || sl[1] || 1)) : cfg.cap;
+      const fill = picksEngine.waterfill(pre.map((x) => x.score), Math.max(0, reg.exposure - heldOut), capNow);
 
-      pre.forEach((x) => {
-        const weight = x.held
-          ? Math.min(cfg.cap, navOpen > 0 ? (100 * x.held.qty * x.b.open) / navOpen : 0)
-          : (newWeightMap.get(x.r.symbol) || 0);
+      pre.forEach((x, k) => {
+        const weight = fill[k];
         const qty = Math.min(floor((navOpen * weight) / 100 / x.entry), floor((navOpen * cfg.riskPerTrade) / 100 / x.riskUnit));
-        candidates.set(x.r.symbol, { ...x.r, stop: x.stop, target: x.target, rr: x.rr, full: x.full, weight, qty, b: x.b, entry: x.entry, costUnit: x.costUnit, regime: reg.level });
+        candidates.set(x.r.symbol, { ...x.r, stop: x.stop, target: x.target, rr: x.rr, full: x.full, weight, qty, b: x.b, fx: x.fx, entry: x.entry, costUnit: x.costUnit, regime: reg.level });
       });
 
       for (const p of Array.from(positions.values())) {
@@ -1213,12 +1329,11 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
         const newRisk = Math.max(1e-9, c.costUnit - c.stop * (1 - slip) * (1 - sellFee));
         const allowance = Math.min((navOpen * cfg.riskPerTrade) / 100 - currentRisk, (navOpen * cfg.portfolioRisk) / 100 - poolRisk);
         const qty = Math.min(desired, floor(Math.max(0, allowance) / newRisk), floor(cash / c.costUnit));
-        buy(c, qty, c.b.open, i);
+        buy(c, qty, c.fx ?? c.b.open, i);
       }
 
       for (const p of Array.from(positions.values())) {
-        const prevC = market[p.symbol]?.c?.[i - 1] ?? null;
-        const hit = trigger(bar(market, p.symbol, i), p, false, prevC);
+        const hit = trigger(bar(market, p.symbol, i), p, false);
         if (hit) sell(p, p.qty, hit.price, hit.reason, i, null);
       }
       snapshot(i);
@@ -1230,7 +1345,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
       const gains = completed.reduce((s, c) => s + Math.max(c.pnl, 0), 0);
       const losses = -completed.reduce((s, c) => s + Math.min(c.pnl, 0), 0);
       return {
-        config: cfg, points, orders, realizations, completed, skipped, complete: last.at === end, problem,
+        config: cfg, points, orders, realizations, completed, skipped, blocked, complete: last.at === end, problem,
         first: days[first], asOf: last.date, active: last.active, cash: last.cash, nav: last.nav,
         realized: last.realized, unrealized: last.unrealized, fees: last.fees, totalReturn: last.totalReturn,
         maxDrawdown: Math.min(...points.map((p) => p.drawdown)),

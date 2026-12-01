@@ -28,12 +28,11 @@ class CalculateWatchlistCommand extends Command
      */
     public function handle()
     {
-        $this->info('Membangun dataset _UNI dari database stock_prices...');
-        $this->buildDynamicUniJson();
-
-        $this->info('Membangun dataset AI Screener & Avenir Picks (130 hari + snapshot + benchmark)...');
+        $this->info('Membangun dataset AI Screener & Avenir Picks (mulai 2026-06-10 + snapshot + benchmark)...');
         $aiPicksService = app(\App\Services\WatchlistAiPicksService::class);
         $fullUni = $aiPicksService->buildUniJson(130, 'watchlist_uni_full.json');
+        File::put(storage_path('app/uni_dynamic.json'), json_encode($fullUni, JSON_UNESCAPED_SLASHES));
+        $this->info('Sinkronisasi storage/app/uni_dynamic.json (' . count($fullUni['days'] ?? []) . ' tanggal & ' . count($fullUni['e'] ?? []) . ' emiten) selesai.');
         $aiPicksService->buildAiSnapshotJson($fullUni);
         $aiPicksService->buildBenchmarksJson();
 
