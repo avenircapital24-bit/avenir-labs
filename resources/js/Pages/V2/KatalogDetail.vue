@@ -351,11 +351,11 @@ watch(() => props.research.content, enhanceContent);
               <div>
                 <span class="block font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-brand-muted">Target Price</span>
                 <span class="mt-1 block font-mono text-lg font-black tracking-tight text-brand-ink sm:text-xl">
-                  Rp {{ formattedTargetPrice }}
+                  {{ /^\s*(\$|USD|SGD|EUR|RM|Rp)/i.test(String(formattedTargetPrice || '')) ? formattedTargetPrice : `Rp ${formattedTargetPrice}` }}
                 </span>
               </div>
               <div>
-                <span class="block font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-brand-muted">Potensi Upside</span>
+                <span class="block font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-brand-muted">{{ isUpsidePositive || !research.upside ? 'Potensi Upside' : 'Potensi Downside' }}</span>
                 <div class="mt-1 flex items-center gap-1 font-mono text-lg font-black sm:text-xl" :class="isUpsidePositive ? 'text-brand-emerald' : 'text-red-600 dark:text-red-400'">
                   <TrendingUp v-if="isUpsidePositive" :size="18" />
                   <TrendingDown v-else :size="18" />
@@ -570,10 +570,10 @@ watch(() => props.research.content, enhanceContent);
                 </div>
                 <div class="flex items-center justify-between py-2.5">
                   <dt class="text-brand-muted">Target Price</dt>
-                  <dd class="font-black text-brand-ink">Rp {{ formattedTargetPrice || '—' }}</dd>
+                  <dd class="font-black text-brand-ink">{{ formattedTargetPrice ? (/^\s*(\$|USD|SGD|EUR|RM|Rp)/i.test(String(formattedTargetPrice)) ? formattedTargetPrice : `Rp ${formattedTargetPrice}`) : '—' }}</dd>
                 </div>
                 <div class="flex items-center justify-between py-2.5">
-                  <dt class="text-brand-muted">Potensi Upside</dt>
+                  <dt class="text-brand-muted">{{ isUpsidePositive || !research.upside ? 'Potensi Upside' : 'Potensi Downside' }}</dt>
                   <dd class="font-black" :class="isUpsidePositive ? 'text-brand-emerald' : 'text-red-500'">{{ research.upside || '—' }}</dd>
                 </div>
                 <div class="flex items-center justify-between py-2.5">
