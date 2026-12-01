@@ -24,9 +24,9 @@
     <div v-if="combinedPortfolio?.seeded" class="ap at od-combined-wrap">
       <div class="at-head">
         <div>
-          <div class="at-eyebrow">AVENIR / PORTOFOLIO GABUNGAN · ORDER DESK</div>
+          <div class="at-eyebrow">AVENIR / PORTOFOLIO</div>
           <h1>Avenir Picks</h1>
-          <p>Dihitung otomatis dari basis portofolio + order yang langsung match di Order Desk.</p>
+          <p>Portofolio aktif berbasis sinyal konsensus dan pencatatan eksekusi harian Avenir.</p>
         </div>
         <div class="at-head-right">
           <div id="apDateCombined">
@@ -67,7 +67,7 @@
       <section class="ap-card at-chart-card" v-if="combinedComparison">
         <div class="at-chart-head">
           <div>
-            <h2>Kinerja portofolio aktual</h2>
+            <h2>Kinerja portofolio</h2>
             <p>{{ combinedComparison.firstDate }} – {{ combinedComparison.lastDate }} · {{ combinedComparison.rows.length }} penutupan</p>
           </div>
           <div class="ap-toggle" role="group" aria-label="Rentang waktu">
@@ -76,7 +76,7 @@
         </div>
         <div class="at-chart-topline">
           <div class="ap-chart-legend" style="margin-bottom:8px">
-            <span><i style="background:#46C46E"></i>Order Desk <b :class="combinedComparison.stats.portfolio.returnPct >= 0 ? 'up' : 'dn'">{{ fmtPct(combinedComparison.stats.portfolio.returnPct) }}</b></span>
+            <span><i style="background:#46C46E"></i>Avenir Picks <b :class="combinedComparison.stats.portfolio.returnPct >= 0 ? 'up' : 'dn'">{{ fmtPct(combinedComparison.stats.portfolio.returnPct) }}</b></span>
             <span v-if="combinedComparison.stats.ihsg?.returnPct != null"><i style="background:#A3A39D"></i>IHSG <b :class="combinedComparison.stats.ihsg.returnPct >= 0 ? 'up' : 'dn'">{{ fmtPct(combinedComparison.stats.ihsg.returnPct) }}</b></span>
             <span v-if="combinedComparison.stats.lq45?.returnPct != null"><i style="background:#D99B3E"></i>LQ45 <b :class="combinedComparison.stats.lq45.returnPct >= 0 ? 'up' : 'dn'">{{ fmtPct(combinedComparison.stats.lq45.returnPct) }}</b></span>
           </div>
@@ -95,7 +95,7 @@
       <!-- Holdings Table -->
       <section v-if="actualTab === 'holdings'" class="ap-card at-journal">
         <div class="at-journal-head">
-          <h2>Portofolio Aktual ({{ combinedPortfolio.holdings?.length || 0 }} emiten)</h2>
+          <h2>Portofolio ({{ combinedPortfolio.holdings?.length || 0 }} emiten)</h2>
         </div>
         <div class="ap-table-wrap">
           <table class="ap-daily-table" v-if="combinedPortfolio.holdings?.length">
@@ -198,7 +198,7 @@
       <!-- Riwayat Order Order Desk -->
       <section v-else-if="actualTab === 'orders'" class="ap-card at-journal">
         <div class="at-journal-head">
-          <h2>Riwayat Order Desk ({{ (plansPayload.orders || []).length }})</h2>
+          <h2>Riwayat Transaksi ({{ (plansPayload.orders || []).length }})</h2>
         </div>
         <div class="ap-table-wrap">
           <table class="ap-daily-table" v-if="(plansPayload.orders || []).length">
@@ -217,7 +217,7 @@
               </tr>
             </tbody>
           </table>
-          <p v-else class="ap-muted" style="padding:18px">Belum ada order di Order Desk.</p>
+          <p v-else class="ap-muted" style="padding:18px">Belum ada riwayat transaksi.</p>
         </div>
       </section>
     </div>
@@ -299,7 +299,7 @@ function renderActualChart() {
   if (!actualChartEl.value || !combinedComparison.value) return;
   const cmp = combinedComparison.value;
   const series = [
-    { key: 'portfolioReturn', name: 'Order Desk', color: '#46C46E', width: 2.8 },
+    { key: 'portfolioReturn', name: 'Avenir Picks', color: '#46C46E', width: 2.8 },
   ];
   if (cmp.stats.ihsg?.returnPct != null) {
     series.push({ key: 'ihsgReturn', name: 'IHSG', color: '#A3A39D', width: 1.7, dash: '6 4', smooth: false });
@@ -313,7 +313,7 @@ function renderActualChart() {
     percent: true,
     area: true,
     height: 280,
-    label: `Portofolio Aktual Order Desk (${cmp.firstDate} – ${cmp.lastDate})`,
+    label: `Portofolio Avenir Picks (${cmp.firstDate} – ${cmp.lastDate})`,
   });
 }
 
