@@ -431,7 +431,8 @@
                 <td :class="h.pl >= 0 ? 'up' : 'dn'">{{ rp(h.pl) }} ({{ pct(h.plPct) }})</td>
                 <td>{{ h.sl ? `${num(h.sl, 0)} / ${num(h.tp, 0)}` : '—' }}</td>
                 <td>{{ shortDate(h.since) }}</td>
-                <td>
+                <td style="display:flex;gap:6px;white-space:nowrap">
+                  <button type="button" class="od-mini ok" @click="prepareAdd(h)">+ Tambah</button>
                   <button type="button" class="od-mini" @click="prepareSell(h)">Jual</button>
                 </td>
               </tr>
@@ -1095,6 +1096,14 @@ function editSuggestion(u) {
     s: u.s, side: u.side, type: u.type, px: u.px, lot: u.lot,
     sl: u.sl, tp: u.tp, date: nextSessionDate(asof.value),
     src: `model ${u.a} (revisi)`, note: `Revisi usulan: ${u.a}`,
+  };
+}
+
+function prepareAdd(h) {
+  ticket.value = {
+    s: h.s, side: 'B', type: 'limit', px: h.last, lot: 1,
+    sl: h.sl, tp: h.tp, date: nextSessionDate(asof.value),
+    src: 'manual', note: 'Tambah posisi',
   };
 }
 

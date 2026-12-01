@@ -20,27 +20,11 @@
     </div>
 
     <div v-show="subTab === 'picks'">
-    <!-- Switcher Sumber Portofolio: Portofolio Aktual (Order Desk) | Simulasi Model -->
-    <div v-if="combinedPortfolio?.seeded" class="avc-sw">
-      <div class="avc-seg" role="tablist" aria-label="Sumber portofolio Avenir Picks">
-        <button type="button" role="tab" :class="{ on: picksSource === 'actual' }" :aria-selected="picksSource === 'actual'" @click="picksSource = 'actual'">
-          Portofolio Aktual (Order Desk)
-        </button>
-        <button type="button" role="tab" :class="{ on: picksSource === 'model' }" :aria-selected="picksSource === 'model'" @click="picksSource = 'model'">
-          Simulasi Model
-        </button>
-      </div>
-      <span class="avc-status">
-        <i class="avc-dot"></i>
-        Terhubung ke Order Desk · EOD {{ combinedPortfolio.asof }}
-      </span>
-    </div>
-
     <!-- F4 & F5: Tampilan Portofolio Gabungan & Riwayat Trading Plan bila sudah di-seed di Order Desk -->
-    <div v-if="combinedPortfolio?.seeded && picksSource === 'actual'" class="ap at od-combined-wrap">
+    <div v-if="combinedPortfolio?.seeded" class="ap at od-combined-wrap">
       <div class="at-head">
         <div>
-          <div class="at-eyebrow">AVENIR / PORTOFOLIO AKTUAL · ORDER DESK</div>
+          <div class="at-eyebrow">AVENIR / PORTOFOLIO GABUNGAN · ORDER DESK</div>
           <h1>Avenir Picks</h1>
           <p>Dihitung otomatis dari basis portofolio + order yang langsung match di Order Desk.</p>
         </div>
@@ -238,8 +222,8 @@
       </section>
     </div>
 
-    <!-- Mode Mesin Model -->
-    <div v-show="!combinedPortfolio?.seeded || picksSource === 'model'" ref="hostEl" id="avenirPicks" class="ap at"></div>
+    <!-- Mode Mesin Model (saat Order Desk belum di-seed) -->
+    <div v-if="!combinedPortfolio?.seeded" ref="hostEl" id="avenirPicks" class="ap at"></div>
     </div>
 
     <AvenirInvestingPane
@@ -275,7 +259,6 @@ const hostEl = ref(null);
 const dialogIds = ['apLevelDialog', 'apProofDialog', 'apStockDialog', 'atSettings', 'atTradeDialog', 'atBenchmarkDialog'];
 
 // F4 & F5 state
-const picksSource = ref('model');
 const actualTab = ref('holdings');
 const actualRange = ref('all');
 const actualChartEl = ref(null);
@@ -291,7 +274,6 @@ async function loadCombinedState() {
     ]);
     if (portRes.data?.seeded) {
       combinedPortfolio.value = portRes.data;
-      picksSource.value = 'actual';
     }
     if (plansRes.data) {
       plansPayload.value = plansRes.data;
@@ -335,8 +317,8 @@ function renderActualChart() {
   });
 }
 
-watch([combinedComparison, picksSource, actualChartEl], () => {
-  if (picksSource.value === 'actual' && combinedComparison.value) {
+watch([combinedComparison, actualChartEl], () => {
+  if (combinedPortfolio.value?.seeded && combinedComparison.value) {
     setTimeout(renderActualChart, 30);
   }
 });
@@ -1037,19 +1019,8 @@ onMounted(async () => {
   }
 });
 
-watch(picksSource, async (val) => {
-  if (val === 'model') {
-    await nextTick();
-    if (!modelInitialized) {
-      startModelModule();
-    } else {
-      window.dispatchEvent(new Event('resize'));
-    }
-  }
-});
-
 watch(() => [props.uni, props.benchmarks], () => {
-  if (!combinedPortfolio.value?.seeded || picksSource.value === 'model') {
+  if (!combinedPortfolio.value?.seeded) {
     startModelModule();
   } else {
     modelInitialized = false;
