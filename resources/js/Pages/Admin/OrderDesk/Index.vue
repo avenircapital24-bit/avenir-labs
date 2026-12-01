@@ -3,13 +3,21 @@
   <AdminLayout>
     <div class="od-root">
       <!-- Page Header -->
-      <div class="od-topbar">
+      <div class="od-topbar flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold text-white">Order Desk</h1>
           <p class="text-slate-400 text-sm mt-1">
-            Kelola portofolio, eksekusi order, dan rencana transaksi Avenir Picks &amp; Avenir Investing.
+            Kelola portofolio, eksekusi order langsung match, dan rencana transaksi Avenir Picks &amp; Avenir Investing.
           </p>
         </div>
+        <a
+          :href="pf === 'invest' ? '/desk-brief/watchlist#avenir-investing' : '/desk-brief/watchlist#avenir-picks'"
+          target="_blank"
+          class="od-btn ghost"
+          style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"
+        >
+          Lihat di Watchlist ↗
+        </a>
       </div>
 
       <!-- F1: Full-width Underline Portfolio Switcher (1:1 Avenir-Order-Desk.html .pfsw) -->
@@ -283,7 +291,7 @@
             :disabled="busy || ticketValidation.errors.length > 0"
             @click="submitOrder"
           >
-            {{ ticket.side === 'B' ? 'Antre Order Beli' : 'Antre Order Jual' }}
+            {{ ticket.side === 'B' ? 'Eksekusi Order Beli (Langsung Match)' : 'Eksekusi Order Jual (Langsung Match)' }}
           </button>
         </div>
       </div>
@@ -293,9 +301,6 @@
         <button type="button" :class="{ on: tab === 'usul' }" @click="tab = 'usul'">
           Usulan <span class="n">{{ suggestions.filter(u => u.side).length }}</span>
         </button>
-        <button type="button" :class="{ on: tab === 'antre' }" @click="tab = 'antre'">
-          Order antre <span class="n">{{ pendingOrders.length }}</span>
-        </button>
         <button type="button" :class="{ on: tab === 'porto' }" @click="tab = 'porto'">
           Portofolio <span class="n">{{ portfolio.holdings.length }}</span>
         </button>
@@ -304,6 +309,9 @@
         </button>
         <button type="button" :class="{ on: tab === 'hist' }" @click="tab = 'hist'">
           Riwayat order <span class="n">{{ pfOrders.length }}</span>
+        </button>
+        <button v-if="pendingOrders.length" type="button" :class="{ on: tab === 'antre' }" @click="tab = 'antre'">
+          Order antre <span class="n">{{ pendingOrders.length }}</span>
         </button>
         <button type="button" :class="{ on: tab === 'set' }" @click="tab = 'set'">Aturan</button>
       </div>
@@ -323,7 +331,7 @@
               :disabled="busy"
               @click="queueAllSuggestions"
             >
-              Antre semua usulan
+              Eksekusi semua usulan
             </button>
           </div>
           <div class="od-scroll">
@@ -353,9 +361,9 @@
                   <td>{{ u.sl ? `${num(u.sl, 0)} / ${num(u.tp, 0)}` : '—' }}</td>
                   <td>
                     <span v-if="!u.side" class="od-done">dilewati</span>
-                    <span v-else-if="u.pend" class="od-done">sudah ada order antre</span>
+                    <span v-else-if="u.pend" class="od-done">sudah dieksekusi</span>
                     <span v-else class="od-act">
-                      <button type="button" class="ok" :disabled="busy" @click="queueSuggestion(u)">Antre</button>
+                      <button type="button" class="ok" :disabled="busy" @click="queueSuggestion(u)">Eksekusi</button>
                       <button type="button" @click="editSuggestion(u)">Ubah</button>
                     </span>
                   </td>
@@ -809,7 +817,10 @@ const suggestions = computed(() => {
   const nav = portfolio.value.nav;
   const buyFee = Number(config.value.buyFee || 0.15) / 100;
   const heldMap = new Map(portfolio.value.holdings.map((h) => [h.s, h]));
-  const pendSet = new Set(pendingOrders.value.map((o) => o.s));
+  const pendSet = new Set([
+    ...pendingOrders.value.map((o) => o.s),
+    ...pfOrders.value.filter((o) => o.status === 'isi' && o.signal === asof.value).map((o) => o.s),
+  ]);
 
   if (pf.value === 'picks') {
     const g = regime.value;
@@ -1037,9 +1048,10 @@ async function submitOrder() {
       signal: asof.value,
       src: ticket.value.src || 'manual',
       note: ticket.value.note || null,
+      match_immediately: true,
     });
     orders.value.unshift(data);
-    tab.value = 'antre';
+    tab.value = 'porto';
   } finally {
     busy.value = false;
   }
@@ -1061,6 +1073,7 @@ async function queueSuggestion(u) {
       signal: asof.value,
       src: `model ${u.a}`,
       note: `Usulan model: ${u.a}`,
+      match_immediately: true,
     });
     orders.value.unshift(data);
   } finally {
@@ -1074,7 +1087,7 @@ async function queueAllSuggestions() {
       await queueSuggestion(u);
     }
   }
-  tab.value = 'antre';
+  tab.value = 'porto';
 }
 
 function editSuggestion(u) {

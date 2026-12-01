@@ -191,6 +191,8 @@ class OrderDeskController extends Controller
         }
 
         $id = base_convert((string) ((int) (microtime(true) * 1000)), 10, 36) . substr(bin2hex(random_bytes(3)), 0, 4);
+        $autoMatch = $request->boolean('match_immediately', true);
+
         $order = OrderDeskOrder::create([
             'id' => $id,
             'pf' => $data['pf'],
@@ -205,7 +207,10 @@ class OrderDeskController extends Controller
             'signal' => $data['signal'],
             'src' => $data['src'],
             'note' => $data['note'] ?? null,
-            'status' => 'antre',
+            'status' => $autoMatch ? 'isi' : 'antre',
+            'fill_px' => $autoMatch ? (float) $data['px'] : null,
+            'fill_lot' => $autoMatch ? (int) $data['lot'] : null,
+            'fill_date' => $autoMatch ? $data['date'] : null,
             'created_iso' => now('Asia/Jakarta')->toIso8601String(),
         ]);
 

@@ -20,13 +20,29 @@
     </div>
 
     <div v-show="subTab === 'picks'">
+    <!-- Switcher Sumber Portofolio: Portofolio Aktual (Order Desk) | Simulasi Model -->
+    <div v-if="combinedPortfolio?.seeded" class="avc-sw">
+      <div class="avc-seg" role="tablist" aria-label="Sumber portofolio Avenir Picks">
+        <button type="button" role="tab" :class="{ on: picksSource === 'actual' }" :aria-selected="picksSource === 'actual'" @click="picksSource = 'actual'">
+          Portofolio Aktual (Order Desk)
+        </button>
+        <button type="button" role="tab" :class="{ on: picksSource === 'model' }" :aria-selected="picksSource === 'model'" @click="picksSource = 'model'">
+          Simulasi Model
+        </button>
+      </div>
+      <span class="avc-status">
+        <i class="avc-dot"></i>
+        Terhubung ke Order Desk · EOD {{ combinedPortfolio.asof }}
+      </span>
+    </div>
+
     <!-- F4 & F5: Tampilan Portofolio Gabungan & Riwayat Trading Plan bila sudah di-seed di Order Desk -->
-    <div v-if="combinedPortfolio?.seeded" class="ap at od-combined-wrap">
+    <div v-if="combinedPortfolio?.seeded && picksSource === 'actual'" class="ap at od-combined-wrap">
       <div class="at-head">
         <div>
-          <div class="at-eyebrow">AVENIR / PORTOFOLIO GABUNGAN · ORDER DESK</div>
+          <div class="at-eyebrow">AVENIR / PORTOFOLIO AKTUAL · ORDER DESK</div>
           <h1>Avenir Picks</h1>
-          <p>Dihitung ulang otomatis dari basis portofolio model + order terisi di Order Desk.</p>
+          <p>Dihitung otomatis dari basis portofolio + order yang langsung match di Order Desk.</p>
         </div>
         <div class="at-head-right">
           <div id="apDateCombined">
@@ -63,10 +79,39 @@
         </div>
       </div>
 
+      <!-- Grafik Kinerja Portofolio Aktual vs IHSG & LQ45 -->
+      <section class="ap-card at-chart-card" v-if="combinedComparison">
+        <div class="at-chart-head">
+          <div>
+            <h2>Kinerja portofolio aktual</h2>
+            <p>{{ combinedComparison.firstDate }} – {{ combinedComparison.lastDate }} · {{ combinedComparison.rows.length }} penutupan</p>
+          </div>
+          <div class="ap-toggle" role="group" aria-label="Rentang waktu">
+            <button v-for="r in [['1m','1B'],['3m','3B'],['6m','6B'],['ytd','YTD'],['all','Max']]" :key="r[0]" type="button" :class="{ on: actualRange === r[0] }" @click="actualRange = r[0]">{{ r[1] }}</button>
+          </div>
+        </div>
+        <div class="at-chart-topline">
+          <div class="ap-chart-legend" style="margin-bottom:8px">
+            <span><i style="background:#46C46E"></i>Order Desk <b :class="combinedComparison.stats.portfolio.returnPct >= 0 ? 'up' : 'dn'">{{ fmtPct(combinedComparison.stats.portfolio.returnPct) }}</b></span>
+            <span v-if="combinedComparison.stats.ihsg?.returnPct != null"><i style="background:#A3A39D"></i>IHSG <b :class="combinedComparison.stats.ihsg.returnPct >= 0 ? 'up' : 'dn'">{{ fmtPct(combinedComparison.stats.ihsg.returnPct) }}</b></span>
+            <span v-if="combinedComparison.stats.lq45?.returnPct != null"><i style="background:#D99B3E"></i>LQ45 <b :class="combinedComparison.stats.lq45.returnPct >= 0 ? 'up' : 'dn'">{{ fmtPct(combinedComparison.stats.lq45.returnPct) }}</b></span>
+          </div>
+        </div>
+        <div ref="actualChartEl" class="ap-chart" style="min-height:280px;padding-bottom:14px"></div>
+      </section>
+
+      <!-- Tabs Portofolio Aktual -->
+      <div class="at-view-tabs" style="margin: 18px 0 12px" role="tablist">
+        <button type="button" :class="{ on: actualTab === 'holdings' }" @click="actualTab = 'holdings'">Portofolio ({{ combinedPortfolio.holdings?.length || 0 }})</button>
+        <button type="button" :class="{ on: actualTab === 'realized' }" @click="actualTab = 'realized'">Realized ({{ combinedPortfolio.realizedList?.length || 0 }})</button>
+        <button type="button" :class="{ on: actualTab === 'plans' }" @click="actualTab = 'plans'">Trading Plan ({{ planDates.length }})</button>
+        <button type="button" :class="{ on: actualTab === 'orders' }" @click="actualTab = 'orders'">Riwayat Order ({{ (plansPayload.orders || []).length }})</button>
+      </div>
+
       <!-- Holdings Table -->
-      <section class="ap-card at-journal" style="margin-top:18px">
+      <section v-if="actualTab === 'holdings'" class="ap-card at-journal">
         <div class="at-journal-head">
-          <h2>Portofolio Gabungan ({{ combinedPortfolio.holdings?.length || 0 }} emiten)</h2>
+          <h2>Portofolio Aktual ({{ combinedPortfolio.holdings?.length || 0 }} emiten)</h2>
         </div>
         <div class="ap-table-wrap">
           <table class="ap-daily-table" v-if="combinedPortfolio.holdings?.length">
@@ -78,7 +123,14 @@
             </thead>
             <tbody>
               <tr v-for="h in combinedPortfolio.holdings" :key="h.s">
-                <td><b>{{ h.s }}</b></td>
+                <td>
+                  <div class="ap-ticker-cell">
+                    <span class="ap-logo-wrap">
+                      <img :src="`https://assets.stockbit.com/logos/companies/${h.s}.png`" class="ap-logo-img" :alt="h.s" @error="$event.target.style.display='none'" />
+                    </span>
+                    <b>{{ h.s }}</b>
+                  </div>
+                </td>
                 <td>{{ fmtNum(h.lot, 0) }}</td>
                 <td>{{ fmtNum(h.avg, 1) }}</td>
                 <td>{{ fmtNum(h.last, 0) }}</td>
@@ -90,49 +142,104 @@
               </tr>
             </tbody>
           </table>
-          <p v-else class="ap-muted" style="padding:18px 0">Belum ada posisi saham aktif (100% kas).</p>
+          <p v-else class="ap-muted" style="padding:18px">Belum ada posisi saham aktif (100% kas).</p>
+        </div>
+      </section>
+
+      <!-- Realized Table -->
+      <section v-else-if="actualTab === 'realized'" class="ap-card at-journal">
+        <div class="at-journal-head">
+          <h2>Realized P/L ({{ combinedPortfolio.realizedList?.length || 0 }} transaksi)</h2>
+        </div>
+        <div class="ap-table-wrap">
+          <table class="ap-daily-table" v-if="combinedPortfolio.realizedList?.length">
+            <thead>
+              <tr><th>Tanggal</th><th>Saham</th><th>Lot</th><th>Avg Beli</th><th>Harga Jual</th><th>Realized P/L</th><th>Sumber</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="(r, idx) in combinedPortfolio.realizedList" :key="idx">
+                <td>{{ r.date }}</td>
+                <td><b>{{ r.s }}</b></td>
+                <td>{{ fmtNum(r.lot, 0) }}</td>
+                <td>{{ fmtNum(r.avg, 1) }}</td>
+                <td>{{ fmtNum(r.px, 0) }}</td>
+                <td :class="r.pnl >= 0 ? 'up' : 'dn'">{{ fmtRp(r.pnl) }} ({{ fmtPct(r.pnlPct) }})</td>
+                <td>{{ r.src }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="ap-muted" style="padding:18px">Belum ada transaksi jual terisi.</p>
         </div>
       </section>
 
       <!-- F5: Kartu Riwayat Trading Plan -->
-      <section class="ap-card at-journal" style="margin-top:18px" v-if="planDates.length">
-        <div class="at-journal-head" style="justify-content:space-between;align-items:center">
-          <div>
-            <h2>Riwayat Trading Plan</h2>
-            <p class="ap-muted" style="font-size:12.5px">
-              Sinyal {{ activePlanSig }} · {{ activePlanStats.buy }} Beli · {{ activePlanStats.sell }} Jual · {{ activePlanStats.skip }} Skip
-            </p>
+      <section v-else-if="actualTab === 'plans'" class="ap-card at-journal">
+        <template v-if="planDates.length">
+          <div class="at-journal-head" style="justify-content:space-between;align-items:center">
+            <div>
+              <h2>Riwayat Trading Plan</h2>
+              <p class="ap-muted" style="font-size:12.5px">
+                Sinyal {{ activePlanSig }} · {{ activePlanStats.buy }} Beli · {{ activePlanStats.sell }} Jual · {{ activePlanStats.skip }} Skip
+              </p>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center">
+              <button type="button" class="ap-btn subtle" :disabled="planIdx >= planDates.length - 1" @click="planIdx++">‹</button>
+              <select v-model="planIdx" style="background:#1A1A1A;border:1px solid #2E2E2E;border-radius:8px;padding:6px 10px;color:#EAEAE7">
+                <option v-for="(d, idx) in planDates" :key="d" :value="idx">{{ d }}</option>
+              </select>
+              <button type="button" class="ap-btn subtle" :disabled="planIdx <= 0" @click="planIdx--">›</button>
+            </div>
           </div>
-          <div style="display:flex;gap:6px;align-items:center">
-            <button type="button" class="ap-btn subtle" :disabled="planIdx >= planDates.length - 1" @click="planIdx++">‹</button>
-            <select v-model="planIdx" style="background:#1A1A1A;border:1px solid #2E2E2E;border-radius:8px;padding:6px 10px;color:#EAEAE7">
-              <option v-for="(d, idx) in planDates" :key="d" :value="idx">{{ d }}</option>
-            </select>
-            <button type="button" class="ap-btn subtle" :disabled="planIdx <= 0" @click="planIdx--">›</button>
+          <div class="ap-table-wrap">
+            <table class="ap-daily-table">
+              <thead>
+                <tr><th>Saham</th><th>Usulan</th><th>Order</th><th>Lot</th><th>Harga</th><th>Status Keputusan Tim</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="(it, idx) in activePlanRows" :key="idx">
+                  <td><b>{{ it.s }}</b> <small class="ap-muted">{{ it.note }}</small></td>
+                  <td>{{ it.a }}</td>
+                  <td>{{ it.side === 'B' ? 'Beli' : it.side === 'S' ? 'Jual' : 'Skip' }}</td>
+                  <td>{{ it.lot ?? '—' }}</td>
+                  <td>{{ it.px ? fmtNum(it.px, 0) : '—' }}</td>
+                  <td><b>{{ it.statusLabel }}</b></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
+        </template>
+        <p v-else class="ap-muted" style="padding:18px">Belum ada riwayat trading plan.</p>
+      </section>
+
+      <!-- Riwayat Order Order Desk -->
+      <section v-else-if="actualTab === 'orders'" class="ap-card at-journal">
+        <div class="at-journal-head">
+          <h2>Riwayat Order Desk ({{ (plansPayload.orders || []).length }})</h2>
         </div>
         <div class="ap-table-wrap">
-          <table class="ap-daily-table">
+          <table class="ap-daily-table" v-if="(plansPayload.orders || []).length">
             <thead>
-              <tr><th>Saham</th><th>Usulan</th><th>Order</th><th>Lot</th><th>Harga</th><th>Status Keputusan Tim</th></tr>
+              <tr><th>Tanggal</th><th>Saham</th><th>Aksi</th><th>Lot</th><th>Harga Fill</th><th>Status</th><th>Sumber</th></tr>
             </thead>
             <tbody>
-              <tr v-for="(it, idx) in activePlanRows" :key="idx">
-                <td><b>{{ it.s }}</b> <small class="ap-muted">{{ it.note }}</small></td>
-                <td>{{ it.a }}</td>
-                <td>{{ it.side === 'B' ? 'Beli' : it.side === 'S' ? 'Jual' : 'Skip' }}</td>
-                <td>{{ it.lot ?? '—' }}</td>
-                <td>{{ it.px ? fmtNum(it.px, 0) : '—' }}</td>
-                <td><b>{{ it.statusLabel }}</b></td>
+              <tr v-for="o in plansPayload.orders" :key="o.id">
+                <td>{{ o.fillDate || o.date }}</td>
+                <td><b>{{ o.s }}</b></td>
+                <td>{{ o.side === 'B' ? 'Beli' : 'Jual' }}</td>
+                <td>{{ fmtNum(o.fillLot || o.lot, 0) }}</td>
+                <td>{{ fmtNum(o.fillPx || o.px, 0) }}</td>
+                <td><b>{{ o.status === 'isi' ? 'Match' : o.status }}</b></td>
+                <td>{{ o.src }}</td>
               </tr>
             </tbody>
           </table>
+          <p v-else class="ap-muted" style="padding:18px">Belum ada order di Order Desk.</p>
         </div>
       </section>
     </div>
 
-    <!-- Mode Mesin Model (bila belum di-seed di Order Desk) -->
-    <div v-show="!combinedPortfolio?.seeded" ref="hostEl" id="avenirPicks" class="ap at"></div>
+    <!-- Mode Mesin Model -->
+    <div v-show="!combinedPortfolio?.seeded || picksSource === 'model'" ref="hostEl" id="avenirPicks" class="ap at"></div>
     </div>
 
     <AvenirInvestingPane
@@ -168,6 +275,10 @@ const hostEl = ref(null);
 const dialogIds = ['apLevelDialog', 'apProofDialog', 'apStockDialog', 'atSettings', 'atTradeDialog', 'atBenchmarkDialog'];
 
 // F4 & F5 state
+const picksSource = ref('model');
+const actualTab = ref('holdings');
+const actualRange = ref('all');
+const actualChartEl = ref(null);
 const combinedPortfolio = ref(null);
 const plansPayload = ref({ plans: [], orders: [] });
 const planIdx = ref(0);
@@ -180,6 +291,7 @@ async function loadCombinedState() {
     ]);
     if (portRes.data?.seeded) {
       combinedPortfolio.value = portRes.data;
+      picksSource.value = 'actual';
     }
     if (plansRes.data) {
       plansPayload.value = plansRes.data;
@@ -188,6 +300,46 @@ async function loadCombinedState() {
     // Fallback ke mode mesin model bila API belum tersedia
   }
 }
+
+const combinedComparison = computed(() => {
+  const pts = combinedPortfolio.value?.navSeries || [];
+  if (!pts.length) return null;
+  try {
+    const b = createAvenirBenchmarks(props.benchmarks || { ihsg: { d: [], c: [] }, lq45: { d: [], c: [] } });
+    const formatted = pts.map((p) => ({ date: p[0], nav: Number(p[1]) }));
+    return b.analyze(formatted, { range: actualRange.value, asOf: combinedPortfolio.value?.asof });
+  } catch {
+    return null;
+  }
+});
+
+function renderActualChart() {
+  if (!actualChartEl.value || !combinedComparison.value) return;
+  const cmp = combinedComparison.value;
+  const series = [
+    { key: 'portfolioReturn', name: 'Order Desk', color: '#46C46E', width: 2.8 },
+  ];
+  if (cmp.stats.ihsg?.returnPct != null) {
+    series.push({ key: 'ihsgReturn', name: 'IHSG', color: '#A3A39D', width: 1.7, dash: '6 4', smooth: false });
+  }
+  if (cmp.stats.lq45?.returnPct != null) {
+    series.push({ key: 'lq45Return', name: 'LQ45', color: '#D99B3E', width: 1.7, dash: '2 4', smooth: false });
+  }
+  AvenirPicksChart.mount(actualChartEl.value, {
+    points: cmp.rows,
+    series,
+    percent: true,
+    area: true,
+    height: 280,
+    label: `Portofolio Aktual Order Desk (${cmp.firstDate} – ${cmp.lastDate})`,
+  });
+}
+
+watch([combinedComparison, picksSource, actualChartEl], () => {
+  if (picksSource.value === 'actual' && combinedComparison.value) {
+    setTimeout(renderActualChart, 30);
+  }
+});
 
 const combinedReturn = computed(() => (combinedPortfolio.value ? combinedPortfolio.value.nav - combinedPortfolio.value.modal : 0));
 const combinedReturnPct = computed(() => (combinedPortfolio.value?.modal > 0 ? (combinedReturn.value / combinedPortfolio.value.modal) * 100 : 0));
@@ -888,6 +1040,57 @@ onUnmounted(cleanupDialogs);
 </script>
 
 <style>
+.avc-sw {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 1460px;
+  margin: 12px auto 8px;
+}
+.avc-seg {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: #141715;
+  border: 1px solid #262a27;
+  border-radius: 10px;
+}
+.avc-seg button {
+  border: 0;
+  background: transparent;
+  color: #8E9B92;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.avc-seg button.on {
+  background: #1d6848;
+  color: #fff;
+  font-weight: 600;
+}
+.avc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #46C46E;
+  background: rgba(70, 196, 110, 0.08);
+  border: 1px solid rgba(70, 196, 110, 0.25);
+  padding: 5px 11px;
+  border-radius: 999px;
+}
+.avc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #46C46E;
+  display: inline-block;
+}
 .ap-subtabs {
   display: flex;
   max-width: 1460px;
