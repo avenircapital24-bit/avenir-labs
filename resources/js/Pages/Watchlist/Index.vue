@@ -178,7 +178,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, shallowRef, computed, onMounted } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import WatchlistHeader from './Components/WatchlistHeader.vue';
@@ -212,7 +212,7 @@ const initialMode = initialHash === '#avenir-picks'
 const currentMode = ref(initialMode);
 const activeSection = ref('all');
 const selectedDate = ref(props.watchlist?.trade_date || '');
-const aiPicksData = ref(null);
+const aiPicksData = shallowRef(null);
 const aiPicksLoading = ref(false);
 const aiPicksError = ref('');
 

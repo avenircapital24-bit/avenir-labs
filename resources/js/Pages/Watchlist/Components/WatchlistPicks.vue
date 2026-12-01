@@ -857,11 +857,26 @@ function cleanupDialogs() {
   update();
 }
 
-onMounted(() => {
-  loadCombinedState();
-  initModule();
+onMounted(async () => {
+  await loadCombinedState();
+  if (!combinedPortfolio.value?.seeded) {
+    if (hostEl.value) {
+      hostEl.value.innerHTML = '<div style="padding:32px;text-align:center;color:#8a94a6;font-size:13px;">Menyiapkan simulasi portofolio Avenir Picks…</div>';
+    }
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        initModule();
+      }, 0);
+    });
+  }
 });
-watch(() => [props.uni, props.benchmarks], initModule);
+watch(() => [props.uni, props.benchmarks], () => {
+  if (!combinedPortfolio.value?.seeded) {
+    requestAnimationFrame(() => {
+      setTimeout(initModule, 0);
+    });
+  }
+});
 onUnmounted(cleanupDialogs);
 </script>
 
