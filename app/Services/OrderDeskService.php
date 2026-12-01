@@ -234,6 +234,12 @@ class OrderDeskService
                 }
                 $navSeries[] = [$d, round($dayState['cash'] + $dayStockVal, 2)];
             }
+            $lastIdx = count($navSeries) - 1;
+            if ($lastIdx >= 0 && $navSeries[$lastIdx][0] === $asofDate) {
+                $navSeries[$lastIdx][1] = round($nav, 2);
+            } elseif ($lastIdx < 0 || $navSeries[$lastIdx][0] < $asofDate) {
+                $navSeries[] = [$asofDate, round($nav, 2)];
+            }
         }
 
         return [
