@@ -35,6 +35,10 @@ class CalculateWatchlistCommand extends Command
         $this->info('Sinkronisasi storage/app/uni_dynamic.json (' . count($fullUni['days'] ?? []) . ' tanggal & ' . count($fullUni['e'] ?? []) . ' emiten) selesai.');
         $aiPicksService->buildAiSnapshotJson($fullUni);
         $aiPicksService->buildBenchmarksJson();
+        $invSynced = app(\App\Services\OrderDeskService::class)->syncInvestingIndex($fullUni);
+        if ($invSynced) {
+            $this->info('Avenir Investing (QVM Yield-15) disinkronkan sampai EOD ' . ($invSynced['asof'] ?? '-') . '.');
+        }
 
         $this->info('Menjalankan Watchlist Screener Engine (Single-source JS Definitions)...');
 
@@ -109,8 +113,6 @@ class CalculateWatchlistCommand extends Command
 
             $this->syncDatabaseOutcomes($data);
         }
-
-        $this->updateInvestingIndex();
 
         $this->info('Kalkulasi Watchlist Screener & sinkronisasi Database selesai!');
         return 0;
@@ -317,169 +319,5 @@ class CalculateWatchlistCommand extends Command
         File::put($uniPath, json_encode($uniData, JSON_UNESCAPED_SLASHES));
         $this->info('Berhasil membuat storage/app/uni_dynamic.json dengan ' . count($dates) . ' tanggal & ' . count($eData) . ' emiten!');
         return $uniPath;
-    }
-
-    /**
-     * Memperbarui valuasi mark-to-market harian Avenir Investing (QVM Yield-15)
-     * di resources/data/avenir_investing_index.json berdasarkan harga EOD terbaru di stock_prices.
-     */
-    private function updateInvestingIndex(): void
-    {
-        $invPath = resource_path('data/avenir_investing_index.json');
-        if (!File::exists($invPath)) {
-            return;
-        }
-
-        $inv = json_decode(File::get($invPath), true);
-        if (!is_array($inv) || empty($inv['holdings']) || empty($inv['asof'])) {
-            return;
-        }
-
-        $lastDate = substr((string) $inv['asof'], 0, 10);
-        $newDates = DB::table('stock_prices')
-            ->where('date', '>', $lastDate)
-            ->select('date')
-            ->distinct()
-            ->orderBy('date', 'asc')
-            ->pluck('date')
-            ->map(fn ($d) => substr((string) $d, 0, 10))
-            ->unique()
-            ->values()
-            ->toArray();
-
-        if (empty($newDates)) {
-            return;
-        }
-
-        $symbols = array_values(array_filter(array_map(fn ($h) => $h['symbol'] ?? null, $inv['holdings'])));
-        if (empty($symbols)) {
-            return;
-        }
-
-        $priceRows = DB::table('stock_prices')
-            ->whereIn('kode', $symbols)
-            ->whereIn('date', $newDates)
-            ->select('kode', 'date', 'close')
-            ->get();
-
-        $priceMap = [];
-        foreach ($priceRows as $r) {
-            $d = substr((string) $r->date, 0, 10);
-            $c = (float) $r->close;
-            if ($c > 0) {
-                $priceMap[$d][strtoupper($r->kode)] = $c;
-            }
-        }
-
-        $cash = (float) ($inv['cash'] ?? 0);
-        $initial = (float) ($inv['initial'] ?? 100000000);
-        $lastPx = [];
-        foreach ($inv['holdings'] as $h) {
-            $lastPx[$h['symbol']] = (float) ($h['last'] ?? 0);
-        }
-
-        $navIndexByDate = [];
-        foreach (($inv['navs'] ?? []) as $idx => $pt) {
-            if (isset($pt[0])) {
-                $navIndexByDate[$pt[0]] = $idx;
-            }
-        }
-
-        $latestDate = $lastDate;
-        $latestNav = (float) ($inv['nav'] ?? $initial);
-
-        foreach ($newDates as $d) {
-            $stockVal = 0.0;
-            $snapHoldings = [];
-
-            foreach ($inv['holdings'] as $h) {
-                $sym = $h['symbol'];
-                $px = $priceMap[$d][$sym] ?? ($lastPx[$sym] ?? (float) $h['last']);
-                $lastPx[$sym] = $px;
-
-                $lots = (int) ($h['lots'] ?? 0);
-                $avg = (float) ($h['avg'] ?? 0);
-                $dps = (float) ($h['dps'] ?? 0);
-                $yld = ($dps > 0 && $px > 0) ? round(($dps / $px) * 100, 2) : (float) ($h['yld'] ?? 0);
-
-                $stockVal += $lots * 100 * $px;
-                $snapHoldings[] = [$sym, $lots, $avg, $px, $yld];
-            }
-
-            $dayNav = round($cash + $stockVal);
-            if (isset($navIndexByDate[$d])) {
-                $inv['navs'][$navIndexByDate[$d]] = [$d, $dayNav];
-            } else {
-                $navIndexByDate[$d] = count($inv['navs']);
-                $inv['navs'][] = [$d, $dayNav];
-            }
-            $inv['snap'][$d] = [$dayNav, round($cash), $snapHoldings];
-
-            $latestDate = $d;
-            $latestNav = $dayNav;
-        }
-
-        // Hitung ulang Max Drawdown dari seluruh navs
-        $peak = 0.0;
-        $mdd = 0.0;
-        foreach (($inv['navs'] ?? []) as $pt) {
-            $v = (float) ($pt[1] ?? 0);
-            if ($v > $peak) {
-                $peak = $v;
-            }
-            if ($peak > 0) {
-                $dd = ($v / $peak) - 1.0;
-                if ($dd < $mdd) {
-                    $mdd = $dd;
-                }
-            }
-        }
-
-        // Update ringkasan & holdings terbaru
-        $inv['asof'] = $latestDate;
-        $inv['nav'] = $latestNav;
-        $inv['ret'] = $initial > 0 ? round((($latestNav / $initial) - 1) * 100, 2) : 0.0;
-        $inv['mdd'] = round($mdd * 100, 2);
-
-        if (!empty($inv['next']) && $latestDate >= $inv['next']) {
-            $nextDt = \Carbon\Carbon::parse($latestDate)->addMonthNoOverflow()->startOfMonth();
-            while ($nextDt->isWeekend()) {
-                $nextDt->addDay();
-            }
-            $inv['next'] = $nextDt->format('Y-m-d');
-        }
-
-        foreach ($inv['holdings'] as &$h) {
-            $sym = $h['symbol'];
-            $oldLast = (float) ($h['last'] ?? 0);
-            $newLast = $lastPx[$sym] ?? $oldLast;
-            $lots = (int) ($h['lots'] ?? 0);
-            $avg = (float) ($h['avg'] ?? 0);
-            $cost = $lots * 100 * $avg;
-            $val = $lots * 100 * $newLast;
-            $pnl = $val - $cost;
-            $dps = (float) ($h['dps'] ?? 0);
-
-            $h['last'] = $newLast;
-            $h['value'] = round($val);
-            $h['pnl'] = round($pnl);
-            $h['pnlPct'] = $cost > 0 ? round(($pnl / $cost) * 100, 2) : 0.0;
-            $h['weight'] = $latestNav > 0 ? round(($val / $latestNav) * 100, 2) : 0.0;
-            if ($dps > 0 && $newLast > 0) {
-                $h['yld'] = round(($dps / $newLast) * 100, 2);
-            }
-            if ($oldLast > 0 && $newLast > 0) {
-                if (isset($h['per']) && $h['per'] !== null) {
-                    $h['per'] = round(((float) $h['per'] * $newLast) / $oldLast, 2);
-                }
-                if (isset($h['pbv']) && $h['pbv'] !== null) {
-                    $h['pbv'] = round(((float) $h['pbv'] * $newLast) / $oldLast, 2);
-                }
-            }
-        }
-        unset($h);
-
-        File::put($invPath, json_encode($inv, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-        $this->info('Avenir Investing (QVM Yield-15) diperbarui sampai EOD ' . $latestDate . ' (NAV Rp' . number_format($latestNav, 0, ',', '.') . ').');
     }
 }

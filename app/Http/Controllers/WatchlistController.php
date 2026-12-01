@@ -1050,8 +1050,8 @@ PROMPT;
             && File::size($uniPath) > 1000 && File::size($snapPath) > 500 && File::size($benchPath) > 100;
 
         if ($hasAllCached) {
-            $invPath = resource_path('data/avenir_investing_index.json');
-            $invRaw = File::exists($invPath) ? File::get($invPath) : 'null';
+            $investingIndex = app(\App\Services\OrderDeskService::class)->getInvestingIndex();
+            $invRaw = $investingIndex !== null ? json_encode($investingIndex, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : 'null';
             $payload = '{"uni":' . File::get($uniPath)
                 . ',"screenData":' . File::get($snapPath)
                 . ',"benchmarks":' . File::get($benchPath)
@@ -1059,7 +1059,7 @@ PROMPT;
 
             $headers = [
                 'Content-Type' => 'application/json; charset=utf-8',
-                'Cache-Control' => 'public, max-age=300, stale-while-revalidate=3600',
+                'Cache-Control' => 'no-cache, must-revalidate',
                 'Vary' => 'Accept-Encoding',
             ];
 
@@ -1099,8 +1099,7 @@ PROMPT;
             $bench = $service->buildBenchmarksJson();
         }
 
-        $invPath = resource_path('data/avenir_investing_index.json');
-        $investingIndex = File::exists($invPath) ? json_decode(File::get($invPath), true) : null;
+        $investingIndex = app(\App\Services\OrderDeskService::class)->getInvestingIndex();
 
         return response()->json([
             'uni' => $uni,
