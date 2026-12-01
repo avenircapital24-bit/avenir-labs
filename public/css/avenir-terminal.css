@@ -7118,7 +7118,6 @@ html[data-theme="light"] .terminal-page-wrapper .fs-table th {
         background: var(--bg) !important;
         border: none !important;
         border-right: 1px solid var(--border) !important;
-        border-radius: 4px !important;
         overflow-x: hidden !important;
         overflow-y: auto !important;
         z-index: 80 !important;
