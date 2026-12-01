@@ -9,6 +9,7 @@ import {
 } from 'lucide-vue-next';
 import { QuillEditor } from '@vueup/vue-quill';
 import Quill from 'quill';
+import { getCurrentHtmlContent, useHtmlFileUpload } from '@/Composables/useHtmlFileUpload';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 import QuillBetterTable from 'quill-better-table';
 import 'quill-better-table/dist/quill-better-table.css';
@@ -99,18 +100,11 @@ const hasRawHtmlTags = (str) => {
 
 const fileInputRef = ref(null);
 const isRawHtmlMode = ref(hasRawHtmlTags(props.research?.content || form.content));
-
-const handleHtmlFileUpload = (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (event) => {
-    const rawHtml = event.target.result;
-    form.content = rawHtml;
-    isRawHtmlMode.value = true;
-  };
-  reader.readAsText(file);
-};
+const { handleHtmlFileUpload, waitForHtmlFileUpload } = useHtmlFileUpload((rawHtml) => {
+  form.content = rawHtml;
+  editorContent.value = rawHtml;
+  isRawHtmlMode.value = true;
+});
 
 const slugify = (text) => {
   if (!text) return '';
@@ -209,11 +203,15 @@ const processBase64ImagesInContent = async (htmlContent) => {
 };
 
 const submit = async () => {
+  if (!(await waitForHtmlFileUpload())) return;
+
   form.is_premium = true;
   
-  if (quillInstance.value && quillInstance.value.root) {
-    editorContent.value = quillInstance.value.root.innerHTML;
-  }
+  editorContent.value = getCurrentHtmlContent({
+    isRawHtmlMode: isRawHtmlMode.value,
+    formContent: form.content,
+    editorContent: quillInstance.value?.root?.innerHTML,
+  });
 
   let html = form.content;
 
@@ -1077,10 +1075,14 @@ const openChartModal = () => {
 
 const showPreviewModal = ref(false);
 
-const openPreviewModal = () => {
-  if (quillInstance.value && quillInstance.value.root) {
-    editorContent.value = quillInstance.value.root.innerHTML;
-  }
+const openPreviewModal = async () => {
+  if (!(await waitForHtmlFileUpload())) return;
+
+  editorContent.value = getCurrentHtmlContent({
+    isRawHtmlMode: isRawHtmlMode.value,
+    formContent: form.content,
+    editorContent: quillInstance.value?.root?.innerHTML,
+  });
   showPreviewModal.value = true;
 };
 
