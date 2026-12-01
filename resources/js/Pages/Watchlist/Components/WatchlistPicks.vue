@@ -251,7 +251,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import axios from 'axios';
 import AvenirInvestingPane from './AvenirInvestingPane.vue';
 import defaultInvestingIndex from '../../../../data/avenir_investing_index.json';
@@ -1016,24 +1016,43 @@ function cleanupDialogs() {
   update();
 }
 
+let modelInitialized = false;
+
+function startModelModule() {
+  if (!hostEl.value) return;
+  cleanupDialogs();
+  modelInitialized = true;
+  hostEl.value.innerHTML = '<div style="padding:32px;text-align:center;color:#8a94a6;font-size:13px;">Menyiapkan simulasi portofolio Avenir Picks…</div>';
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      initModule();
+    }, 0);
+  });
+}
+
 onMounted(async () => {
   await loadCombinedState();
   if (!combinedPortfolio.value?.seeded) {
-    if (hostEl.value) {
-      hostEl.value.innerHTML = '<div style="padding:32px;text-align:center;color:#8a94a6;font-size:13px;">Menyiapkan simulasi portofolio Avenir Picks…</div>';
-    }
-    requestAnimationFrame(() => {
-      setTimeout(() => {
-        initModule();
-      }, 0);
-    });
+    startModelModule();
   }
 });
+
+watch(picksSource, async (val) => {
+  if (val === 'model') {
+    await nextTick();
+    if (!modelInitialized) {
+      startModelModule();
+    } else {
+      window.dispatchEvent(new Event('resize'));
+    }
+  }
+});
+
 watch(() => [props.uni, props.benchmarks], () => {
-  if (!combinedPortfolio.value?.seeded) {
-    requestAnimationFrame(() => {
-      setTimeout(initModule, 0);
-    });
+  if (!combinedPortfolio.value?.seeded || picksSource.value === 'model') {
+    startModelModule();
+  } else {
+    modelInitialized = false;
   }
 });
 onUnmounted(cleanupDialogs);
