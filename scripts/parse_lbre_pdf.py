@@ -90,7 +90,7 @@ def layout_text(pdf_path):
 
 
 def parse_period_str(text):
-    m = re.search(r"akhir\s+bulan\s+([A-Za-z]+)\s*[-–]\s*(\d{4})", text, re.I)
+    m = re.search(r"akhir\s+bulan\s+([A-Za-z]+)\s*[-–]?\s*(\d{4})", text, re.I)
     if not m:
         m = re.search(r"PER\s*:\s*\d{1,2}\s+([A-Za-z]+)\s+(\d{4})", text, re.I)
     if m:
