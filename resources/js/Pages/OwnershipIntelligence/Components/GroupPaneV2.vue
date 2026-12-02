@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import {
   rawOwnershipData,
   historyOwnershipData,
@@ -348,6 +348,9 @@ function getGroupDonutLogos(g) {
 }
 
 const gpRetCache = new Map();
+watch([rawOwnershipData, historyOwnershipData, eodData], () => {
+  gpRetCache.clear();
+});
 function getGroupReturnPct(g) {
   const rows = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
   const tot = g?.portfolio?.total || 0;

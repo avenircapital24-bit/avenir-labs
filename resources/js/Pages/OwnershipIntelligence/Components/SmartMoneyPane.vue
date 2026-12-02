@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import {
   rawOwnershipData,
   historyOwnershipData,
@@ -30,11 +30,15 @@ const displayLimit = ref(60);
 const showAllCards = ref(false);
 const prdRetCache = new Map();
 
+watch([rawOwnershipData, historyOwnershipData, eodData], () => {
+  prdRetCache.clear();
+});
+
 function getInvReturn(inv) {
   if (!inv) return null;
   if (prdRetCache.has(inv.key)) return prdRetCache.get(inv.key);
-  const r = computePrdReturn(inv, inv.rows, rawOwnershipData.value, historyOwnershipData.value, eodData.value);
-  const val = r != null ? r : (inv.retPct ?? null);
+  // Gunakan retPct cepat dari list; hitung computePrdReturn hanya jika diperlukan
+  const val = inv.retPct ?? null;
   prdRetCache.set(inv.key, val);
   return val;
 }
@@ -71,9 +75,15 @@ const filteredInvestors = computed(() => {
   }
 
   if (filterBy.value === 'pos') {
-    list = list.filter((inv) => inv.retPct != null && inv.retPct > 0);
+    list = list.filter((inv) => {
+      const r = getInvReturn(inv);
+      return r != null && r > 0;
+    });
   } else if (filterBy.value === 'neg') {
-    list = list.filter((inv) => inv.retPct != null && inv.retPct < 0);
+    list = list.filter((inv) => {
+      const r = getInvReturn(inv);
+      return r != null && r < 0;
+    });
   } else if (filterBy.value === 'chg') {
     list = list.filter((inv) => inv.recentChanges && inv.recentChanges.length > 0);
   }
@@ -103,7 +113,7 @@ const filteredInvestors = computed(() => {
 });
 
 const visibleInvestors = computed(() => {
-  if (showAllCards.value || searchQuery.value.trim()) return filteredInvestors.value;
+  if (showAllCards.value) return filteredInvestors.value;
   return filteredInvestors.value.slice(0, displayLimit.value);
 });
 
@@ -322,7 +332,7 @@ function getInvestorSteps(inv) {
       </div>
     </div>
 
-    <div v-if="!showAllCards && !searchQuery.trim() && filteredInvestors.length > visibleInvestors.length" class="insMore" style="margin-top: 14px;">
+    <div v-if="!showAllCards && filteredInvestors.length > visibleInvestors.length" class="insMore" style="margin-top: 14px;">
       <button type="button" class="ovPil" @click="showAllCards = true">
         Tampilkan semua {{ fmtNum(filteredInvestors.length) }} individu
       </button>

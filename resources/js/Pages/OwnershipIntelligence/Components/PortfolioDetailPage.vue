@@ -448,6 +448,15 @@ function fmtDate2(d) {
 }
 
 function jumpIssuer(tkr) {
+  if (typeof window !== 'undefined' && window.history.state && window.history.state.smPage) {
+    try {
+      const nextState = { ...window.history.state };
+      delete nextState.smPage;
+      window.history.replaceState(nextState, '');
+    } catch {
+      // ignore
+    }
+  }
   setSelected(`E:${tkr}`);
   emit('navigate-issuer', tkr);
   emit('close');
