@@ -13647,7 +13647,7 @@ function drawValuation(code) {
         display: true,
         position: 'left',
         min: (M === 'pe' && !isHeroLoss) ? Math.max(0, emitenYMin) : emitenYMin,
-        max: emitenYMax,
+        max: (M === 'pe' && !isHeroLoss && emitenYMax > 100) ? Math.max(80, Math.ceil((((typeof hi !== 'undefined' && hi) ? hi : 65) * 1.25) / 10) * 10) : emitenYMax,
         grid: { color: theme.grid },
         title: { display: false },
         ticks: {
