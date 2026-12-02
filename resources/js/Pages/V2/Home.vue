@@ -67,11 +67,11 @@ const defaultInsight = [
 ];
 
 const defaultHeadlines = [
-  { ticker: 'BBRI', text: 'BBRI Catat Laba Kuartal Pertama Naik 12% YoY', time: '09:12', slug: 'bbri-catat-laba' },
-  { ticker: 'BMRI', text: 'BMRI Salurkan Kredit Rp 620 Triliun pada Kuartal Pertama', time: '08:48', slug: 'bmri-salurkan-kredit' },
-  { ticker: 'TLKM', text: 'TLKM Siapkan Spin-off Bisnis Data Center', time: '08:31', slug: 'tlkm-spinoff' },
-  { ticker: 'MDKA', text: 'MDKA Melanjutkan Akuisisi Tambang Emas Baru', time: '08:05', slug: 'mdka-akuisisi' },
-  { ticker: 'IHSG', text: 'IHSG Menguat 1,35% ke Level 7.275', time: '07:45', slug: 'ihsg-menguat' },
+  { ticker: 'BBRI', text: 'BBRI Catat Laba Kuartal Pertama Naik 12% YoY', time: '09:12', slug: 'bbri-catat-laba', cover_image: '/images/home/jakarta-skyline.webp' },
+  { ticker: 'BMRI', text: 'BMRI Salurkan Kredit Rp 620 Triliun pada Kuartal Pertama', time: '08:48', slug: 'bmri-salurkan-kredit', cover_image: '/images/home/jakarta-business.webp' },
+  { ticker: 'TLKM', text: 'TLKM Siapkan Spin-off Bisnis Data Center', time: '08:31', slug: 'tlkm-spinoff', cover_image: '/images/home/jakarta-towers.webp' },
+  { ticker: 'MDKA', text: 'MDKA Melanjutkan Akuisisi Tambang Emas Baru', time: '08:05', slug: 'mdka-akuisisi', cover_image: '/images/home/jakarta-skyline.webp' },
+  { ticker: 'IHSG', text: 'IHSG Menguat 1,35% ke Level 7.275', time: '07:45', slug: 'ihsg-menguat', cover_image: '/images/home/jakarta-business.webp' },
 ];
 
 const fallbackImages = [
@@ -162,7 +162,11 @@ const articles = computed(() => {
 });
 const headlines = computed(() => {
   const source = props.headlinesPasar?.length ? props.headlinesPasar.slice(0, 5) : defaultHeadlines;
-  return source.map((headline) => ({ ...headline, text: cleanCopy(headline.text) }));
+  return source.map((headline, index) => ({
+    ...headline,
+    text: cleanCopy(headline.text),
+    image: headline.cover_image || headline.image || fallbackImages[index % fallbackImages.length],
+  }));
 });
 const leadArticle = computed(() => articles.value[0] ?? defaultInsight[0]);
 const supportingArticles = computed(() => articles.value.slice(1, 5));
@@ -285,15 +289,27 @@ const handleActivateTrial = () => {
                 :key="`${headline.slug}-${index}`"
                 class="group border-b border-brand-border py-4"
               >
-                <div class="mb-2 flex items-center justify-between gap-3 text-[10px] font-black uppercase tracking-[0.08em]">
-                  <span class="text-brand-emerald">{{ headline.ticker }}</span>
-                  <time class="font-mono text-[11px] font-medium text-brand-muted">{{ headline.time }} WIB</time>
-                </div>
-                <h3 class="m-0 text-[18px] font-bold leading-snug tracking-[-0.015em]">
-                  <Link :href="headline.slug ? `/news/${headline.slug}` : '/news'" class="transition-colors group-hover:text-brand-emerald">
-                    {{ $formatEditorialTitle(headline.text) }}
+                <div class="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-4">
+                  <Link :href="headline.slug ? `/news/${headline.slug}` : '/news'" class="block aspect-[4/3] overflow-hidden bg-brand-soft">
+                    <img
+                      :src="headline.image"
+                      :alt="headline.text"
+                      loading="lazy"
+                      class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
                   </Link>
-                </h3>
+                  <div class="min-w-0">
+                    <div class="mb-2 flex items-start justify-between gap-3 text-[10px] font-black uppercase tracking-[0.08em]">
+                      <span class="min-w-0 break-words text-brand-emerald">{{ headline.ticker }}</span>
+                      <time class="shrink-0 whitespace-nowrap font-mono text-[11px] font-medium text-brand-muted">{{ headline.time }} WIB</time>
+                    </div>
+                    <h3 class="m-0 text-[18px] font-bold leading-snug tracking-[-0.015em]">
+                      <Link :href="headline.slug ? `/news/${headline.slug}` : '/news'" class="transition-colors group-hover:text-brand-emerald">
+                        {{ $formatEditorialTitle(headline.text) }}
+                      </Link>
+                    </h3>
+                  </div>
+                </div>
               </article>
             </div>
           </aside>
