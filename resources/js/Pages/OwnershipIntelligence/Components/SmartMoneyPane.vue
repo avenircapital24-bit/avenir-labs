@@ -145,7 +145,7 @@ function jumpToIssuer(ticker) {
   emit('navigate-issuer', ticker);
 }
 
-const DONUT_COLORS = ['#4B6BFB', '#3F5CE6', '#3550CC', '#2D45B3', '#263B9A', '#1F3180', '#192968'];
+const DONUT_COLORS = ['#3B82F6', '#EF4444', '#F97316', '#6089C9', '#C76B6B', '#CC8854', '#8CA7D6', '#D49494', '#D9AA82'];
 
 function getInitials(name) {
   const parts = String(name || '')
@@ -160,10 +160,11 @@ function getInitials(name) {
 
 function getDonutArcs(inv) {
   if (!inv || !inv.rows.length || !inv.totalVal) return [];
+  const rows = [...inv.rows].sort((a, b) => (b.val || 0) - (a.val || 0));
   const R = 44;
   const C = 2 * Math.PI * R;
   let offset = 0;
-  return inv.rows.slice(0, 7).map((r, i) => {
+  return rows.slice(0, 7).map((r, i) => {
     const frac = Math.max(0.01, r.val / inv.totalVal);
     const len = frac * C;
     const arc = {

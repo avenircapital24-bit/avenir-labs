@@ -296,7 +296,7 @@ function getGroupSteps(g) {
   return pfLangkahForGroup(rawOwnershipData.value, g.portfolio);
 }
 
-const GP_DONUT_COLORS = ['#4B6BFB', '#3F5CE6', '#3550CC', '#2D45B3', '#263B9A', '#1F3180', '#192968'];
+const GP_DONUT_COLORS = ['#3B82F6', '#EF4444', '#F97316', '#6089C9', '#C76B6B', '#CC8854', '#8CA7D6', '#D49494', '#D9AA82'];
 
 function getGroupInitials(label) {
   const parts = String(label || '')
@@ -311,7 +311,8 @@ function getGroupInitials(label) {
 }
 
 function getGroupDonutArcs(g) {
-  const rows = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
+  const raw = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
+  const rows = [...raw].sort((a, b) => (b.nilai || 0) - (a.nilai || 0));
   const tot = g?.portfolio?.total || 0;
   if (!rows.length || !tot) return [];
   const R = 44;
@@ -898,7 +899,8 @@ function jumpToIssuer(ticker) {
 .gpV { font-size: 15px; font-weight: 700; color: var(--green, #46C46E); }
 .gpCh { color: var(--muted, #B6B6B0); width: 14px; text-align: center; }
 .gpMini { height: 6px !important; margin: 10px 0 0; }
-.gpBody { margin-top: 12px; border-top: 1px solid var(--line, #1E2925); padding-top: 12px; }
+.gpBody { margin-top: 12px; border-top: 1px solid var(--line, #1E2925); padding: 12px 16px 16px; min-width: 0; }
+.gpBody .tableWrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .gpVia { margin-top: 2px; line-height: 1.35; white-space: normal; }
 .gpVia b { color: var(--green, #46C46E); font-weight: 600; }
 .lbBar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #131c18; gap: 1px; }

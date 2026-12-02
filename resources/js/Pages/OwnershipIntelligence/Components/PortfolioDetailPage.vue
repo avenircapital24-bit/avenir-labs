@@ -58,7 +58,7 @@ function getScrubIdx(e, svgEl, chartObj) {
   return best;
 }
 
-const DONUT_COLORS = ['#4B6BFB', '#3F5CE6', '#3550CC', '#2D45B3', '#263B9A', '#1F3180', '#192968'];
+const DONUT_COLORS = ['#3B82F6', '#EF4444', '#F97316', '#6089C9', '#C76B6B', '#CC8854', '#8CA7D6', '#D49494', '#D9AA82'];
 
 let savedScrollY = 0;
 
@@ -1022,8 +1022,12 @@ function jumpIssuer(tkr) {
 .smLn { width: 100%; height: auto; display: block; cursor: crosshair; touch-action: pan-y; }
 .smHoverBar { font-size: 11px; color: #d5e2da; background: #0d1712; border: 1px solid #1d2e26; border-radius: 6px; padding: 3px 8px; font-variant-numeric: tabular-nums; }
 .smLoSm { width: 24px; height: 24px; }
-.tableWrap { width: 100%; overflow-x: auto; }
+.tableWrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .smHold { width: 100%; border-collapse: collapse; }
+@media (max-width: 600px) {
+  .smHold thead th { padding: 7px 6px; font-size: 10.5px; }
+  .smHoldRow td { padding: 8px 6px !important; }
+}
 .smHold thead th {
   text-align: left;
   padding: 8px 10px;
