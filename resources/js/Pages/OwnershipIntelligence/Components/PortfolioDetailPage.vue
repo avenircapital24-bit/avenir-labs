@@ -407,7 +407,7 @@ const ovChartSvg = computed(() => {
   const mn = mnRaw - pad;
   const mx = mxRaw + pad;
 
-  const w = 720, h = 230, L = 48, R = 10, T = 12, Bt = 22;
+  const w = 720, h = 340, L = 48, R = 10, T = 14, Bt = 22;
   const t0 = Date.parse(A[0][0]);
   const t1 = Date.parse(A[A.length - 1][0]);
   const X = (d) => L + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (w - L - R);
@@ -793,7 +793,7 @@ function jumpIssuer(tkr) {
             </div>
             <svg
               ref="ovSvgRef"
-              class="smLn"
+              class="smLn smLnOv"
               :viewBox="`0 0 ${ovChartSvg.w} ${ovChartSvg.h}`"
               preserveAspectRatio="none"
               @mousemove="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
@@ -947,6 +947,7 @@ function jumpIssuer(tkr) {
 .smLn { width: 100%; height: auto; display: block; cursor: crosshair; touch-action: pan-y; }
 .smHoverBar { font-size: 11px; color: #d5e2da; background: #0d1712; border: 1px solid #1d2e26; border-radius: 6px; padding: 3px 8px; font-variant-numeric: tabular-nums; }
 .smLnPrice { min-height: 260px; }
+.smLnOv { min-height: 240px; }
 .smLoSm { width: 24px; height: 24px; }
 .tableWrap { width: 100%; overflow-x: auto; }
 .smHold { width: 100%; border-collapse: collapse; }
