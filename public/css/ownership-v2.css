@@ -583,7 +583,7 @@
 }
 
 .oi-root .ovKotak {
-  background: var(--card);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 4px;
   padding: 12px 14px;
@@ -1069,7 +1069,7 @@
 }
 
 .oi-root .insCard {
-  background: var(--card);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 4px;
   padding: 14px;
@@ -1428,10 +1428,10 @@ body:has(.oi-root) [data-app-topbar] {
 /* Terminal-style card surfaces and measured masonry for variable-height groups. */
 .oi-root .gpCard,
 .oi-root .groupCard {
-  margin: 0 0 12px;
+  margin: 0;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: var(--card);
+  background: var(--bg);
   box-shadow: none;
 }
 

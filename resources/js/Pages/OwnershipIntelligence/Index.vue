@@ -737,7 +737,7 @@ onUnmounted(() => {
               <div v-if="currentTab === 'insPane'">
                 <InsiderPaneV2 @navigate-issuer="handleNavigateIssuer" />
               </div>
-              <div v-if="currentTab === 'ch1Pane'">
+              <div class="p-4" v-if="currentTab === 'ch1Pane'">
                 <Perubahan1PctPane />
               </div>
               <div v-if="currentTab === 'ch5Pane'">

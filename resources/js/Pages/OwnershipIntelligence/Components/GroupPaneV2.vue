@@ -512,7 +512,7 @@ function jumpToIssuer(ticker) {
       Saham setara = porsi × total saham emiten (turunan KSEI) × harga penutupan EOD. Klik grup untuk membuka grafik &amp; portofolionya, klik emiten untuk membuka kartunya.
     </div>
 
-    <!-- Daftar Kartu Konglomerasi Grid 3 Kolom -->
+    <!-- Daftar Kartu Konglomerasi: 4 Kolom -->
     <div v-if="!visibleGroups.length" class="kosongGrafik">
       Tidak ada grup yang cocok.
     </div>
@@ -874,11 +874,12 @@ function jumpToIssuer(ticker) {
 .gpBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
 .gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
 .gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
-.gpGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 12px; align-items: start; }
+.gpGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .gpChs { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
 .gpCh { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #c7d6cd; }
 .gpUpd { margin-top: 10px; font-size: 11px; color: #6b7d75; }
 .gpSmAvImg { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; object-fit: cover; object-position: center 20%; border: 1px solid #263d31; background: #fff; }
+@media (max-width: 1024px) { .gpGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .gpGrid { grid-template-columns: 1fr; } }
 .gpCard { background: #0f1513; border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 0; overflow: hidden; }
 .gpCard.open { grid-column: 1 / -1; border-color: rgba(70, 196, 110, .4); }
