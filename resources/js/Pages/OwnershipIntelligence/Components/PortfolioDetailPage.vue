@@ -38,11 +38,12 @@ const ovHoverIdx = ref(null);
 const priceSvgRef = ref(null);
 const ovSvgRef = ref(null);
 
-function handleChartScrub(e, svgEl, chartObj, hoverRef) {
-  if (!svgEl || !chartObj?.pts?.length) return;
+function getScrubIdx(e, svgEl, chartObj) {
+  if (!svgEl || !chartObj?.pts?.length) return null;
   const rect = svgEl.getBoundingClientRect();
-  if (!rect.width) return;
-  const clientX = e.touches?.[0]?.clientX ?? e.clientX;
+  if (!rect.width) return null;
+  const clientX = e.touches?.[0]?.clientX ?? e.changedTouches?.[0]?.clientX ?? e.clientX;
+  if (clientX == null) return null;
   const xSvg = ((clientX - rect.left) / rect.width) * chartObj.w;
   let best = 0;
   let bestDist = Infinity;
@@ -53,7 +54,7 @@ function handleChartScrub(e, svgEl, chartObj, hoverRef) {
       best = i;
     }
   }
-  hoverRef.value = best;
+  return best;
 }
 
 const DONUT_COLORS = ['#4B6BFB', '#3F5CE6', '#3550CC', '#2D45B3', '#263B9A', '#1F3180', '#192968'];
@@ -600,8 +601,10 @@ function jumpIssuer(tkr) {
                 class="smLn smLnPrice"
                 :viewBox="`0 0 ${priceChartSvg.w} ${priceChartSvg.h}`"
                 preserveAspectRatio="none"
-                @mousemove="handleChartScrub($event, priceSvgRef, priceChartSvg, priceHoverIdx)"
-                @touchmove.passive="handleChartScrub($event, priceSvgRef, priceChartSvg, priceHoverIdx)"
+                @mousemove="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
+                @touchstart.passive="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
+                @touchmove.passive="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
+                @click="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
                 @mouseleave="priceHoverIdx = null"
               >
                 <g fill="#7C8B84" font-size="10">
@@ -793,8 +796,10 @@ function jumpIssuer(tkr) {
               class="smLn"
               :viewBox="`0 0 ${ovChartSvg.w} ${ovChartSvg.h}`"
               preserveAspectRatio="none"
-              @mousemove="handleChartScrub($event, ovSvgRef, ovChartSvg, ovHoverIdx)"
-              @touchmove.passive="handleChartScrub($event, ovSvgRef, ovChartSvg, ovHoverIdx)"
+              @mousemove="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
+              @touchstart.passive="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
+              @touchmove.passive="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
+              @click="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
               @mouseleave="ovHoverIdx = null"
             >
               <g fill="#7C8B84" font-size="10">
