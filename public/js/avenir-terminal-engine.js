@@ -13496,7 +13496,7 @@ function drawValuation(code) {
       } : null,
       { 
         label: code + ' (' + MN + ' ' + curDisplayNum + ')', 
-        data: smoothArr, 
+        data: (M === 'pe' && !isHeroLoss) ? smoothArr.map(v => (v != null && v > 0) ? v : null) : smoothArr, 
         borderColor: heroColor,
         borderWidth: 1.4, 
         backgroundColor: heroGradient,
