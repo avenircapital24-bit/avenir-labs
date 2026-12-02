@@ -19,22 +19,49 @@ import PortfolioValueChart from './PortfolioValueChart.vue';
 const emit = defineEmits(['navigate-issuer']);
 
 const searchQuery = ref('');
+const sortBy = ref('tot'); // 'tot' | 'ret' | 'n' | 'akt' | 'nama'
+const filterBy = ref('all'); // 'all' | 'pos' | 'neg' | 'chg'
 const expandedKey = ref(null);
-const displayLimit = ref(40);
+const displayLimit = ref(36);
 
 const allInvestors = computed(() => {
   return buildSmartMoneyList(rawOwnershipData.value, eodData.value, kongloData.value);
 });
 
 const filteredInvestors = computed(() => {
+  let list = allInvestors.value;
   const q = searchQuery.value.trim().toLowerCase();
-  if (!q) return allInvestors.value;
-  return allInvestors.value.filter((inv) => {
-    if (inv.name.toLowerCase().includes(q)) return true;
-    return inv.rows.some(
-      (r) => r.ticker.toLowerCase().includes(q) || (r.issuer || '').toLowerCase().includes(q)
-    );
-  });
+  if (q) {
+    list = list.filter((inv) => {
+      if (inv.name.toLowerCase().includes(q)) return true;
+      return inv.rows.some(
+        (r) => r.ticker.toLowerCase().includes(q) || (r.issuer || '').toLowerCase().includes(q)
+      );
+    });
+  }
+
+  if (filterBy.value === 'pos') {
+    list = list.filter((inv) => inv.retPct != null && inv.retPct > 0);
+  } else if (filterBy.value === 'neg') {
+    list = list.filter((inv) => inv.retPct != null && inv.retPct < 0);
+  } else if (filterBy.value === 'chg') {
+    list = list.filter((inv) => inv.recentChanges && inv.recentChanges.length > 0);
+  }
+
+  const sorted = list.slice();
+  if (sortBy.value === 'ret') {
+    sorted.sort((a, b) => (b.retPct ?? -999) - (a.retPct ?? -999));
+  } else if (sortBy.value === 'n') {
+    sorted.sort((a, b) => b.issuerCount - a.issuerCount || b.totalVal - a.totalVal);
+  } else if (sortBy.value === 'akt') {
+    sorted.sort((a, b) => b.activityVal - a.activityVal || b.totalVal - a.totalVal);
+  } else if (sortBy.value === 'nama') {
+    sorted.sort((a, b) => a.name.localeCompare(b.name));
+  } else {
+    sorted.sort((a, b) => b.totalVal - a.totalVal);
+  }
+
+  return sorted;
 });
 
 const visibleInvestors = computed(() => filteredInvestors.value.slice(0, displayLimit.value));
@@ -52,21 +79,51 @@ function jumpToIssuer(ticker) {
   emit('navigate-issuer', ticker);
 }
 
-const SEG_COLORS = ['#46C46E', '#38BDF8', '#A78BFA', '#F59E0B', '#EC4899', '#14B8A6', '#94A3B8'];
+const DONUT_COLORS = ['#5B8DEF', '#3DC9E0', '#8BD94A', '#F2C94C', '#F2994A', '#B589F5', '#2BD4B0', '#E8742C'];
 
-function getCompositionSegments(inv) {
+function getInitials(name) {
+  const parts = String(name || '')
+    .replace(/[^A-Za-z0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!parts.length) return 'SM';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function getDonutArcs(inv) {
   if (!inv || !inv.rows.length || !inv.totalVal) return [];
-  const top = inv.rows.slice(0, 6);
-  const segs = top.map((r, i) => ({
-    ticker: r.ticker,
-    pct: (r.val / inv.totalVal) * 100,
-    color: SEG_COLORS[i % SEG_COLORS.length],
-  }));
-  const rest = inv.rows.slice(6).reduce((s, r) => s + r.val, 0);
-  if (rest > 0) {
-    segs.push({ ticker: 'Lainnya', pct: (rest / inv.totalVal) * 100, color: '#475569' });
-  }
-  return segs;
+  const R = 48;
+  const C = 2 * Math.PI * R;
+  let offset = 0;
+  return inv.rows.slice(0, 7).map((r, i) => {
+    const frac = Math.max(0.01, r.val / inv.totalVal);
+    const len = frac * C;
+    const arc = {
+      ticker: r.ticker,
+      color: DONUT_COLORS[i % DONUT_COLORS.length],
+      dashArray: `${len.toFixed(2)} ${(C - len).toFixed(2)}`,
+      dashOffset: (-offset).toFixed(2),
+    };
+    offset += len;
+    return arc;
+  });
+}
+
+function dirBadge(dir) {
+  if (dir === 'NEW') return { text: 'Baru', cls: 'up' };
+  if (dir === 'EXIT') return { text: 'Keluar', cls: 'dn' };
+  if (dir === 'INCREASE' || dir === 'BUY') return { text: 'Tambah', cls: 'up' };
+  return { text: 'Kurangi', cls: 'dn' };
+}
+
+function fmtDeltaPctShort(dp) {
+  if (dp == null || !Number.isFinite(dp)) return '—';
+  const abs = Math.abs(dp);
+  const sign = dp > 0 ? '+' : dp < 0 ? '-' : '';
+  if (abs > 0 && abs < 0.01) return `${sign}<0,01%`;
+  return `${sign}${abs.toFixed(2).replace('.', ',')}%`;
 }
 
 function getInvestorSteps(inv) {
@@ -84,13 +141,31 @@ function getInvestorSteps(inv) {
           {{ fmtNum(allInvestors.length) }} individu non-pengendali · total ≈ {{ fmtRupiahShort(totalSmartMoneyVal) }} · menampilkan {{ fmtNum(visibleInvestors.length) }}
         </div>
       </div>
-      <div class="smSearchWrap">
-        <input
-          v-model="searchQuery"
-          type="search"
-          class="smSearchInput"
-          placeholder="Cari nama investor atau kode emiten…"
-        />
+    </div>
+
+    <div class="smControls">
+      <input
+        v-model="searchQuery"
+        type="search"
+        class="smSearchInput"
+        placeholder="Cari nama atau kode emiten…"
+      />
+      <div class="smCtrlRow">
+        <div class="smCtrlGrp">
+          <span class="smCtrlLbl">Urutkan</span>
+          <button type="button" class="ovPil" :class="{ on: sortBy === 'tot' }" @click="sortBy = 'tot'">Nilai portofolio</button>
+          <button type="button" class="ovPil" :class="{ on: sortBy === 'ret' }" @click="sortBy = 'ret'">Return</button>
+          <button type="button" class="ovPil" :class="{ on: sortBy === 'n' }" @click="sortBy = 'n'">Jumlah emiten</button>
+          <button type="button" class="ovPil" :class="{ on: sortBy === 'akt' }" @click="sortBy = 'akt'">Aktivitas terbaru</button>
+          <button type="button" class="ovPil" :class="{ on: sortBy === 'nama' }" @click="sortBy = 'nama'">Nama A–Z</button>
+        </div>
+        <div class="smCtrlGrp">
+          <span class="smCtrlLbl">Filter</span>
+          <button type="button" class="ovPil" :class="{ on: filterBy === 'all' }" @click="filterBy = 'all'">Semua</button>
+          <button type="button" class="ovPil" :class="{ on: filterBy === 'pos' }" @click="filterBy = 'pos'">Return positif</button>
+          <button type="button" class="ovPil" :class="{ on: filterBy === 'neg' }" @click="filterBy = 'neg'">Return negatif</button>
+          <button type="button" class="ovPil" :class="{ on: filterBy === 'chg' }" @click="filterBy = 'chg'">Ada perubahan</button>
+        </div>
       </div>
     </div>
 
@@ -98,28 +173,57 @@ function getInvestorSteps(inv) {
       Tidak ada investor Smart Money yang cocok dengan pencarian.
     </div>
 
-    <div v-else class="smList">
+    <div v-else class="smGrid">
       <div
-        v-for="(inv, idx) in visibleInvestors"
+        v-for="inv in visibleInvestors"
         :key="inv.key"
-        class="smCard"
+        class="smCardWrap"
         :class="{ open: expandedKey === inv.key }"
       >
-        <button type="button" class="smCardHead" @click="toggleExpand(inv.key)">
-          <div class="smCardLeft">
-            <span class="smRank num">#{{ idx + 1 }}</span>
-            <div>
-              <div class="smName">{{ inv.name }}</div>
-              <div class="smSub">
-                {{ inv.issuerCount }} emiten · Terbesar: <b>{{ inv.topTicker }}</b>
+        <div class="smCard" @click="toggleExpand(inv.key)">
+          <div class="smL">
+            <div class="smT">Portofolio {{ inv.name }}</div>
+            <div v-if="inv.retPct != null" class="smRetRow">
+              <span class="smRet num" :style="{ color: inv.retPct >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+                {{ inv.retPct >= 0 ? '+' : '' }}{{ inv.retPct.toFixed(2).replace('.', ',') }}%
+              </span>
+              <span class="smRl">Return</span>
+            </div>
+            <div class="smSub">
+              {{ inv.issuerCount }} emiten · {{ fmtRupiahShort(inv.totalVal) }}
+            </div>
+            <div v-if="inv.recentChanges.length" class="smChs">
+              <div v-for="c in inv.recentChanges" :key="c.ticker" class="smCh">
+                <b>{{ c.ticker }}</b>
+                <span class="smPc num">{{ fmtDeltaPctShort(c.dp) }}</span>
+                <span :class="dirBadge(c.dir).cls">{{ dirBadge(c.dir).text }}</span>
               </div>
             </div>
+            <div v-else class="smSub" style="margin-top: 10px;">
+              Tidak ada perubahan di periode terakhir
+            </div>
           </div>
-          <div class="smCardRight">
-            <div class="smVal num">{{ fmtRupiahShort(inv.totalVal) }}</div>
-            <span class="smChev">{{ expandedKey === inv.key ? '▲' : '▼' }}</span>
+
+          <div class="smDn">
+            <svg viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="48" fill="none" stroke="#16241d" stroke-width="14" />
+              <circle
+                v-for="arc in getDonutArcs(inv)"
+                :key="arc.ticker"
+                cx="60"
+                cy="60"
+                r="48"
+                fill="none"
+                :stroke="arc.color"
+                stroke-width="14"
+                :stroke-dasharray="arc.dashArray"
+                :stroke-dashoffset="arc.dashOffset"
+                transform="rotate(-90 60 60)"
+              />
+            </svg>
+            <div class="smAvC">{{ getInitials(inv.name) }}</div>
           </div>
-        </button>
+        </div>
 
         <div v-if="expandedKey === inv.key" class="smCardBody">
           <div class="ovStrip">
@@ -151,24 +255,6 @@ function getInvestorSteps(inv) {
             :eod-data="eodData"
             :storage-key="`sm_${inv.key}`"
           />
-
-          <div v-if="getCompositionSegments(inv).length" class="smCompBox">
-            <div class="smCompTitle">Komposisi menurut nilai</div>
-            <div class="smCompBar">
-              <div
-                v-for="seg in getCompositionSegments(inv)"
-                :key="seg.ticker"
-                :style="{ width: `${Math.max(1, seg.pct)}%`, background: seg.color }"
-                :title="`${seg.ticker}: ${seg.pct.toFixed(1)}%`"
-              ></div>
-            </div>
-            <div class="smCompLeg">
-              <span v-for="seg in getCompositionSegments(inv)" :key="seg.ticker" class="smLegItem">
-                <i :style="{ background: seg.color }"></i>
-                <b>{{ seg.ticker }}</b> {{ seg.pct.toFixed(1) }}%
-              </span>
-            </div>
-          </div>
 
           <div class="tableWrap" style="margin-top: 12px;">
             <table class="tbl">
@@ -205,8 +291,8 @@ function getInvestorSteps(inv) {
     </div>
 
     <div v-if="filteredInvestors.length > displayLimit" class="insMore" style="margin-top: 14px;">
-      <button type="button" class="ovPil" @click="displayLimit += 40">
-        Tampilkan {{ Math.min(40, filteredInvestors.length - displayLimit) }} lagi · sisa {{ fmtNum(filteredInvestors.length - displayLimit) }}
+      <button type="button" class="ovPil" @click="displayLimit += 36">
+        Tampilkan {{ Math.min(36, filteredInvestors.length - displayLimit) }} lagi · sisa {{ fmtNum(filteredInvestors.length - displayLimit) }}
       </button>
     </div>
   </div>
@@ -216,122 +302,160 @@ function getInvestorSteps(inv) {
 .smPaneWrap {
   width: 100%;
 }
-.smSearchWrap {
-  min-width: 240px;
+.smControls {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .smSearchInput {
   width: 100%;
   background: #0b1511;
   border: 1px solid #1e3128;
   color: #e6efe9;
-  padding: 7px 11px;
-  font-size: 12px;
-  border-radius: 6px;
-}
-.smList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
-}
-.smCard {
-  background: #0a130f;
-  border: 1px solid #1b2c24;
+  padding: 9px 12px;
+  font-size: 12.5px;
   border-radius: 8px;
-  overflow: hidden;
 }
-.smCardHead {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  background: transparent;
-  border: 0;
-  color: #e6efe9;
-  text-align: left;
-  cursor: pointer;
-}
-.smCardHead:hover {
-  background: rgba(70, 196, 110, 0.05);
-}
-.smCardLeft {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.smRank {
-  font-size: 11px;
-  color: #7d8f86;
-  min-width: 28px;
-}
-.smName {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #ffffff;
-}
-.smSub {
-  font-size: 11px;
-  color: #8da79a;
-  margin-top: 2px;
-}
-.smCardRight {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-.smVal {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #46c46e;
-}
-.smChev {
-  font-size: 10px;
-  color: #7d8f86;
-}
-.smCardBody {
-  padding: 0 14px 14px;
-  border-top: 1px solid #16241d;
-}
-.smCompBox {
-  margin-top: 12px;
-  padding: 10px 12px;
-  background: #070e0b;
-  border: 1px solid #182720;
-  border-radius: 6px;
-}
-.smCompTitle {
-  font-size: 11px;
-  color: #8da79a;
-  margin-bottom: 6px;
-}
-.smCompBar {
-  display: flex;
-  height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
-  gap: 1px;
-}
-.smCompLeg {
+.smCtrlRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 8px;
-  font-size: 11px;
-  color: #cdd9d2;
-}
-.smLegItem {
-  display: inline-flex;
+  gap: 12px;
   align-items: center;
-  gap: 5px;
+  justify-content: space-between;
 }
-.smLegItem i {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
+.smCtrlGrp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.smCtrlLbl {
+  font-size: 11px;
+  color: #7c8b84;
+  margin-right: 4px;
+}
+.smGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+  align-items: start;
+}
+@media (max-width: 600px) {
+  .smGrid {
+    grid-template-columns: 1fr;
+  }
+}
+.smCardWrap {
+  background: #0f1513;
+  border: 1px solid #1b2c24;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.smCardWrap.open {
+  grid-column: 1 / -1;
+}
+.smCard {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 16px;
+  cursor: pointer;
+}
+.smCard:hover {
+  background: rgba(70, 196, 110, 0.03);
+}
+.smL {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.smT {
+  font-weight: 700;
+  font-size: 16px;
+  color: #edede8;
+  line-height: 1.25;
+}
+.smRetRow {
+  margin-top: 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.smRet {
+  font-weight: 700;
+  font-size: 20px;
+}
+.smRl {
+  font-size: 12.5px;
+  color: #7c8b84;
+}
+.smSub {
+  font-size: 11.5px;
+  color: #6b8077;
+  margin-top: 4px;
+}
+.smChs {
+  margin: 10px 0 4px;
+}
+.smCh {
+  display: flex;
+  gap: 10px;
+  font-size: 12.5px;
+  padding: 2px 0;
+  align-items: baseline;
+}
+.smCh b {
+  width: 46px;
+  flex: none;
+  color: #c7d1cc;
+  font-weight: 600;
+}
+.smPc {
+  width: 68px;
+  flex: none;
+  color: #b6b6b0;
+}
+.up {
+  color: #46c46e;
+  font-weight: 600;
+}
+.dn {
+  color: #e2705c;
+  font-weight: 600;
+}
+.smDn {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  flex: none;
+  align-self: center;
+}
+.smDn svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.smAvC {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: #101a16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #46c46e;
+  font-weight: 700;
+  font-size: 16px;
+}
+.smCardBody {
+  padding: 0 18px 18px;
+  border-top: 1px solid #182720;
 }
 </style>

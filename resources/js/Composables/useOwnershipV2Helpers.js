@@ -1798,91 +1798,175 @@ export function buildSmartMoneyList(data, eodData, kongloData = null) {
   const audits = data.audits || {};
   const groups = data.groups || {};
 
-  // Kumpulkan nama holder pengendali/konglomerat agar tidak masuk Smart Money
-  const controllerNames = new Set();
-  Object.values(groups).forEach((g) => {
-    (g.members || []).forEach((m) => controllerNames.add(String(m).toUpperCase()));
-    if (g.label) controllerNames.add(String(g.label).toUpperCase());
-  });
+  const baku = (s) =>
+    String(s || '')
+      .toUpperCase()
+      .replace(/[.,]/g, ' ')
+      .replace(/\b(PT|TBK|PERSERO|IR|DR|DRS|H|HJ|SH|MH|MBA|MSC|PHD)\b/g, ' ')
+      .replace(/[^A-Z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  // Kumpulkan nama pengendali / keluarga konglomerasi dari kongloData & groups
+  const groupTokens = [];
+  const addToken = (raw) => {
+    const b = baku(String(raw || '').replace(/\d+[.,]?\d*%?/g, ''));
+    if (b.length >= 7 && !groupTokens.includes(b)) groupTokens.push(b);
+  };
   if (kongloData && Array.isArray(kongloData.groups)) {
-    kongloData.groups.forEach((kg) => {
-      (kg.rows || []).forEach((r) => {
-        if (r.h) controllerNames.add(String(r.h).toUpperCase());
+    kongloData.groups.forEach((g) => {
+      const hasControl = (g.rows || []).some((r) => Math.max(r.p || 0, r.e || 0) >= 20);
+      if (!hasControl) return;
+      (g.rows || []).forEach((r) => {
+        String(r.h || '').split(/->|\+|,|\(|\)|;|×/).forEach(addToken);
+      });
+      String(g.label || '').split(/[\/–]/).forEach((n) => {
+        addToken(n.replace(/\b(Group|Keluarga|Family)\b/gi, ''));
       });
     });
   }
+  Object.values(groups).forEach((g) => {
+    (g.members || []).forEach(addToken);
+    addToken(String(g.label || '').replace(/\b(Group|Keluarga|Family)\b/gi, ''));
+  });
 
-  // Petakan edge keluar dari investor individu non-pengendali
-  const byInvestor = new Map();
-  const corpRe = /\b(PT|CV|TBK|LTD|LIMITED|PTE|CORP|INC|BANK|ASURANSI|DANA PENSIUN|REKSA DANA|YAYASAN|KOPERASI|PEMERINTAH|NEGARA|SECURITIES|SEKURITAS|ASSET|MANAGEMENT|INVESTMENT|HOLDING|CAPITAL|VENTURA|TRUST|FOUNDATION|UNIVERSITY|MINISTRY)\b/i;
+  const milikGrup = (nama) => {
+    const b = baku(nama);
+    if (b.length < 5) return false;
+    for (const gTok of groupTokens) {
+      if (b === gTok || (gTok.length >= 9 && b.indexOf(gTok) >= 0) || (b.length >= 9 && gTok.indexOf(b) >= 0)) {
+        return true;
+      }
+    }
+    return false;
+  };
 
+  const corpRe = /\b(PT|CV|TBK|LTD|LIMITED|PTE|CORP|INC|BANK|ASURANSI|DANA PENSIUN|REKSA DANA|YAYASAN|KOPERASI|PEMERINTAH|NEGARA|SECURITIES|SEKURITAS|ASSET|MANAGEMENT|INVESTMENT|HOLDING|CAPITAL|VENTURA|TRUST|FOUNDATION|UNIVERSITY|MINISTRY|DJS|BPJS)\b/i;
+
+  const invMap = new Map();
   for (const e of edges) {
     if (!e || !e.from || !e.to || !e.to.startsWith('E:')) continue;
-    const fromEnt = ents[e.from];
-    if (!fromEnt) continue;
-    if (fromEnt.kind === 'issuer' || fromEnt.is_ubo || e.from.startsWith('E:') || e.from.startsWith('UBO:')) continue;
-
-    const label = String(fromEnt.label || e.from.replace(/^[EIUBO]+:/, '')).trim();
-    const upperLabel = label.toUpperCase();
-    if (!label || corpRe.test(label)) continue;
-    if (fromEnt.isController || controllerNames.has(upperLabel)) continue;
-
-    // Cek apakah investor ini menjadi pengendali resmi di audit emiten target
-    const tkr = e.to.slice(2).toUpperCase();
-    const au = audits[e.to];
-    if (au && Array.isArray(au.controllers) && au.controllers.some((c) => String(c).toUpperCase() === upperLabel)) {
-      continue;
-    }
-
     const shares = Number(e.shares || 0);
-    const pct = Number(e.pct || 0);
-    if (shares <= 0 && pct <= 0) continue;
+    if (shares <= 0) continue;
 
-    const pxObj = getEodClose(tkr, null, eodData);
-    const px = pxObj?.price || 0;
-    const val = shares > 0 && px > 0 ? shares * px : 0;
+    // Wajib Individual (sesuai HTML acuan: e.classification === 'Individual')
+    const cls = e.classification || '';
+    const fromEnt = ents[e.from] || {};
+    const label = String(e.investor || fromEnt.label || e.from.replace(/^[EIUBO]+:/, '')).trim();
+    if (!label || corpRe.test(label)) continue;
+    if (cls && cls !== 'Individual') continue;
+    if (!cls && fromEnt.kind !== 'investor') continue;
 
-    if (!byInvestor.has(e.from)) {
-      byInvestor.set(e.from, {
+    if (!invMap.has(e.from)) {
+      invMap.set(e.from, {
         key: e.from,
         name: label,
-        rows: [],
-        totalVal: 0,
+        edges: [],
+        ctl: false,
+        maxPct: 0,
       });
     }
-    const bucket = byInvestor.get(e.from);
-    const toEnt = ents[e.to] || {};
-    bucket.rows.push({
-      ticker: tkr,
-      issuer: toEnt.companyName || toEnt.label || tkr,
-      pct,
-      shares,
-      price: px,
-      val,
-      _eodDate: pxObj?.date || null,
-    });
-    bucket.totalVal += val;
+    const bucket = invMap.get(e.from);
+    if (
+      e.controller === 'CONTROLLER' ||
+      e.controller === 'AFFILIATE OF THE CONTROLLER' ||
+      fromEnt.isController
+    ) {
+      bucket.ctl = true;
+    }
+    const tkr = e.to.slice(2).toUpperCase();
+    const au = audits[e.to];
+    if (au && Array.isArray(au.controllers) && au.controllers.some((c) => baku(c) === baku(label))) {
+      bucket.ctl = true;
+    }
+    bucket.maxPct = Math.max(bucket.maxPct, Number(e.pct || 0));
+    bucket.edges.push(e);
   }
 
+  // Hitung tanggal awal YTD untuk estimasi Return YTD
+  const days = eodData?.days || [];
+  const ytdIdx = days.findIndex((d) => d >= '2026-01-01');
+  const startIdx = ytdIdx >= 0 ? ytdIdx : 0;
+
   const list = [];
-  for (const inv of byInvestor.values()) {
-    if (!inv.rows.length) continue;
-    inv.rows.sort((a, b) => (b.val - a.val) || (b.pct - a.pct));
-    inv.rows.forEach((r) => {
-      r.weight = inv.totalVal > 0 ? (r.val / inv.totalVal) * 100 : 0;
+  for (const inv of invMap.values()) {
+    if (inv.ctl || inv.maxPct >= 25 || milikGrup(inv.name)) continue;
+
+    const rows = [];
+    let totalVal = 0;
+    let totalStartVal = 0;
+    let activityVal = 0;
+
+    for (const e of inv.edges) {
+      const tkr = (e.ticker || e.to.slice(2)).toUpperCase();
+      const shares = Number(e.shares || 0);
+      const pxObj = getEodClose(tkr, null, eodData);
+      const px = pxObj?.price || 0;
+      const val = shares * px;
+      if (val <= 0) continue;
+
+      // Estimasi harga awal YTD
+      const arr = eodData?.c?.[tkr];
+      let startPx = px;
+      if (arr && arr.length > startIdx) {
+        for (let i = startIdx; i < arr.length; i++) {
+          if (arr[i] > 0) {
+            startPx = arr[i];
+            break;
+          }
+        }
+      }
+      totalStartVal += shares * startPx;
+      totalVal += val;
+
+      const ds = Number(e.delta_shares || 0);
+      const dp = Number(e.delta_pct || 0);
+      const dir = e.direction || '';
+      if (ds && (dir === 'INCREASE' || dir === 'DECREASE' || dir === 'NEW' || dir === 'EXIT' || dir === 'BUY' || dir === 'SELL')) {
+        activityVal += Math.abs(ds * px);
+      }
+
+      const toEnt = ents[e.to] || {};
+      rows.push({
+        ticker: tkr,
+        issuer: toEnt.companyName || toEnt.label || tkr,
+        pct: Number(e.pct || 0),
+        shares,
+        price: px,
+        val,
+        ds,
+        dp,
+        dir,
+        _eodDate: pxObj?.date || null,
+      });
+    }
+
+    if (!rows.length || totalVal <= 0) continue;
+    rows.sort((a, b) => b.val - a.val || b.pct - a.pct);
+    rows.forEach((r) => {
+      r.weight = totalVal > 0 ? (r.val / totalVal) * 100 : 0;
     });
+
+    const recentChanges = rows
+      .filter((r) => r.ds && (r.dir === 'INCREASE' || r.dir === 'DECREASE' || r.dir === 'NEW' || r.dir === 'EXIT' || r.dir === 'BUY' || r.dir === 'SELL'))
+      .sort((a, b) => Math.abs(b.ds * b.price) - Math.abs(a.ds * a.price))
+      .slice(0, 2);
+
+    const retPct = totalStartVal > 0 ? ((totalVal - totalStartVal) / totalStartVal) * 100 : null;
+
     list.push({
       key: inv.key,
       name: inv.name,
-      rows: inv.rows,
-      totalVal: inv.totalVal,
-      issuerCount: inv.rows.length,
-      topTicker: inv.rows[0]?.ticker || '—',
-      topVal: inv.rows[0]?.val || 0,
+      rows,
+      totalVal,
+      issuerCount: rows.length,
+      topTicker: rows[0]?.ticker || '—',
+      topVal: rows[0]?.val || 0,
+      retPct,
+      activityVal,
+      recentChanges,
     });
   }
 
-  return list
-    .filter((x) => x.totalVal > 0)
-    .sort((a, b) => b.totalVal - a.totalVal);
+  return list.sort((a, b) => b.totalVal - a.totalVal);
 }
