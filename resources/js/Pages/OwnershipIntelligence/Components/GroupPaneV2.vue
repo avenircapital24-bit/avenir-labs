@@ -22,6 +22,7 @@ import {
   buildKongloGroupPortfolio,
   pfLangkahForGroup,
   getGroupPhoto,
+  getTickerLogoUrl,
   buildKongloDirectory,
   isMemberOfKongloGroup,
   computeKongloMove1,
@@ -89,19 +90,24 @@ const totalSharesMap = computed(() => {
   return buildGroupTotalSharesMap(rawOwnershipData.value);
 });
 
+const GOV_CANONICAL_LABEL = 'Pemerintah Republik Indonesia – BUMN & Danantara';
 const GROUP_CANONICAL_NAMES = {
-  'PEMERINTAH REPUBLIK INDONESIA': 'Pemerintah RI / BUMN',
-  'PEMERINTAH REPUBLIK INDONESIA – BUMN': 'Pemerintah RI / BUMN',
-  'PEMERINTAH REPUBLIK INDONESIA - BUMN': 'Pemerintah RI / BUMN',
-  'BUMN': 'Pemerintah RI / BUMN',
+  'PEMERINTAH REPUBLIK INDONESIA': GOV_CANONICAL_LABEL,
+  'PEMERINTAH REPUBLIK INDONESIA – BUMN': GOV_CANONICAL_LABEL,
+  'PEMERINTAH REPUBLIK INDONESIA - BUMN': GOV_CANONICAL_LABEL,
+  'PEMERINTAH REPUBLIK INDONESIA – BUMN & DANANTARA': GOV_CANONICAL_LABEL,
+  'PEMERINTAH REPUBLIK INDONESIA - BUMN & DANANTARA': GOV_CANONICAL_LABEL,
+  'PEMERINTAH RI / BUMN': GOV_CANONICAL_LABEL,
+  'PEMERINTAH RI': GOV_CANONICAL_LABEL,
+  'BUMN': GOV_CANONICAL_LABEL,
 };
 
 function getCanonicalGroupLabel(label) {
   const norm = String(label || '').trim();
   const up = norm.toUpperCase();
   if (GROUP_CANONICAL_NAMES[up]) return GROUP_CANONICAL_NAMES[up];
-  if (up.startsWith('PEMERINTAH REPUBLIK INDONESIA') || (up.includes('PEMERINTAH') && up.includes('BUMN'))) {
-    return 'Pemerintah RI / BUMN';
+  if (up.startsWith('PEMERINTAH REPUBLIK INDONESIA') || up.includes('DANANTARA') || (up.includes('PEMERINTAH') && up.includes('BUMN'))) {
+    return GOV_CANONICAL_LABEL;
   }
   return norm;
 }
@@ -325,6 +331,8 @@ function getGroupDonutArcs(g) {
   });
 }
 
+const failedLogos = ref({});
+
 function getGroupDonutLogos(g) {
   const rows = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
   const tot = g?.portfolio?.total || 0;
@@ -340,7 +348,7 @@ function getGroupDonutLogos(g) {
     const radPct = 40;
     return {
       ticker: r.t,
-      logo: ms[r.t]?.logo_url || '',
+      logo: getTickerLogoUrl(r.t, ms),
       left: `${(50 + Math.cos(ang) * radPct).toFixed(1)}%`,
       top: `${(50 + Math.sin(ang) * radPct).toFixed(1)}%`,
     };
@@ -568,7 +576,12 @@ function jumpToIssuer(ticker) {
               :style="{ left: lg.left, top: lg.top }"
               :title="lg.ticker"
             >
-              <img v-if="lg.logo" :src="lg.logo" :alt="lg.ticker" />
+              <img
+                v-if="lg.logo && !failedLogos[lg.ticker]"
+                :src="lg.logo"
+                :alt="lg.ticker"
+                @error="failedLogos[lg.ticker] = true"
+              />
               <span v-else>{{ lg.ticker.slice(0, 2) }}</span>
             </div>
           </div>

@@ -16,6 +16,7 @@ import {
   buildSmartMoneyList,
   computePrdReturn,
   fmtDateShortId,
+  getTickerLogoUrl,
 } from '@/Composables/useOwnershipV2Helpers';
 import PortfolioDetailPage from './PortfolioDetailPage.vue';
 
@@ -176,6 +177,8 @@ function getDonutArcs(inv) {
   });
 }
 
+const failedLogos = ref({});
+
 function getDonutLogos(inv) {
   if (!inv || !inv.rows.length || !inv.totalVal) return [];
   const ms = masterStocks.value || {};
@@ -189,7 +192,7 @@ function getDonutLogos(inv) {
     const radPct = 40; // 48/120 = 40%
     return {
       ticker: r.ticker,
-      logo: ms[r.ticker]?.logo_url || '',
+      logo: getTickerLogoUrl(r.ticker, ms),
       left: `${(50 + Math.cos(ang) * radPct).toFixed(1)}%`,
       top: `${(50 + Math.sin(ang) * radPct).toFixed(1)}%`,
     };
@@ -324,7 +327,12 @@ function getInvestorSteps(inv) {
               :style="{ left: lg.left, top: lg.top }"
               :title="lg.ticker"
             >
-              <img v-if="lg.logo" :src="lg.logo" :alt="lg.ticker" />
+              <img
+                v-if="lg.logo && !failedLogos[lg.ticker]"
+                :src="lg.logo"
+                :alt="lg.ticker"
+                @error="failedLogos[lg.ticker] = true"
+              />
               <span v-else>{{ lg.ticker.slice(0, 2) }}</span>
             </div>
           </div>

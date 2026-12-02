@@ -2011,11 +2011,37 @@ export function getGroupInitials(label) {
   return ((words[0] || '?')[0] + (words[1] ? words[1][0] : '')).toUpperCase();
 }
 
+export function getTickerLogoUrl(tkr, masterStocksMap = null) {
+  const code = String(tkr || '').toUpperCase().trim();
+  if (!code) return '';
+  const ms = masterStocksMap || (typeof window !== 'undefined' ? window.MASTER_STOCKS : null) || {};
+  const entry = ms[code];
+  if (entry?.logo_url) return entry.logo_url;
+  if (entry?.logo) {
+    const raw = String(entry.logo);
+    return raw.startsWith('http') || raw.startsWith('data:')
+      ? raw
+      : `data:image/png;base64,${raw}`;
+  }
+  if (typeof window !== 'undefined' && window.LOGOS?.[code]) return window.LOGOS[code];
+  return `https://assets.stockbit.com/logos/companies/${code}.png`;
+}
+
 export function getGroupPhoto(label) {
   if (!label) return null;
   if (GROUP_PHOTOS[label]) return GROUP_PHOTOS[label];
   const norm = (s) => String(s || '').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
   const target = norm(label);
+  if (
+    target === 'pemerintah ri / bumn' ||
+    target === 'pemerintah ri' ||
+    target === 'bumn' ||
+    target.includes('danantara') ||
+    target.startsWith('pemerintah republik indonesia')
+  ) {
+    const danantara = GROUP_PHOTOS['Pemerintah Republik Indonesia – BUMN & Danantara'];
+    if (danantara) return danantara;
+  }
   for (const [k, v] of Object.entries(GROUP_PHOTOS)) {
     const nk = norm(k);
     if (nk === target || target.startsWith(nk + ' ') || nk.startsWith(target + ' ')) return v;

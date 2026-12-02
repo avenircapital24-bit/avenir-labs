@@ -17,6 +17,7 @@ import {
   computePrdReturn,
   computeTimeWeightedVsIhsg,
   fmtDateLongId,
+  getTickerLogoUrl,
 } from '@/Composables/useOwnershipV2Helpers';
 import PortfolioValueChart from './PortfolioValueChart.vue';
 
@@ -549,9 +550,7 @@ const ringkasanDesc = computed(() => {
 });
 
 function getLogoSrc(tkr) {
-  const b64 = masterStocks.value?.[tkr]?.logo;
-  if (b64) return `data:image/png;base64,${b64}`;
-  return `https://assets.stockbit.com/logos/companies/${tkr}.png`;
+  return getTickerLogoUrl(tkr, masterStocks.value);
 }
 
 function fmtSignedPct(v) {
