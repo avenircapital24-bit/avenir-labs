@@ -2113,11 +2113,17 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
-        // Fallback / Kelengkapan Otomatis: Jika PE_DAILY dari Python belum lengkap, hitung Free Float P/E langsung di PHP
-        $calcFfDailyPe = function (array $stocks) use ($dates, $datePriceMap) {
+        // Fallback / Kelengkapan Otomatis: Gunakan data Python jika ada, dan hitung otomatis dari stock_prices untuk tanggal terbaru setelah CSV
+        $calcFfDailyPe = function (array $stocks, array $existingByDate = []) use ($dates, $datePriceMap) {
             $series = [];
             $last = null;
             foreach ($dates as $d) {
+                $k = substr((string)$d, 0, 10);
+                if (isset($existingByDate[$k])) {
+                    $last = round((float)$existingByDate[$k], 2);
+                    $series[] = $last;
+                    continue;
+                }
                 $totKap = 0.0;
                 $totLaba = 0.0;
                 foreach ($stocks as $st) {
@@ -2141,21 +2147,17 @@ class BuildTerminalDataCommand extends Command
             return $series;
         };
 
-        if (empty($peDaily['pasar']['PASAR'])) {
-            $allStocksForMarket = [];
-            foreach ($issList as $iss) {
-                $sh = $iss['sh'] ?? (($iss['mc'] && $iss['px']) ? ($iss['mc'] / $iss['px']) : 1.0);
-                $allStocksForMarket[] = ['code' => $iss['c'], 'shares' => $sh, 'eps' => $iss['eps'] ?? null];
-            }
-            $peDaily['pasar']['PASAR'] = $calcFfDailyPe($allStocksForMarket);
+        $allStocksForMarket = [];
+        foreach ($issList as $iss) {
+            $sh = $iss['sh'] ?? (($iss['mc'] && $iss['px']) ? ($iss['mc'] / $iss['px']) : 1.0);
+            $allStocksForMarket[] = ['code' => $iss['c'], 'shares' => $sh, 'eps' => $iss['eps'] ?? null];
         }
+        $peDaily['pasar']['PASAR'] = $calcFfDailyPe($allStocksForMarket, $pythonSektorMap['pasar']['PASAR'] ?? []);
 
         foreach ($groupStocks as $gKey => $stocks) {
             $isSector = isset($sectorMap[$gKey]) || in_array($gKey, array_values($sectorMap)) || in_array($gKey, array_keys($sectorMap));
             $jenisKey = $isSector ? 'sektor' : 'subindustri';
-            if (empty($peDaily[$jenisKey][$gKey])) {
-                $peDaily[$jenisKey][$gKey] = $calcFfDailyPe($stocks);
-            }
+            $peDaily[$jenisKey][$gKey] = $calcFfDailyPe($stocks, $pythonSektorMap[$jenisKey][$gKey] ?? []);
         }
 
         $corePayload = [
