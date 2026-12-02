@@ -857,14 +857,19 @@ function jumpToIssuer(ticker) {
 <style>
 .gpBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
 .gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
-.gpGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 12px; align-items: start; }
-.gpChs { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
-.gpCh { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #c7d6cd; }
-.gpUpd { margin-top: 10px; font-size: 11px; color: #6b7d75; }
-.gpSmAvImg { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; object-fit: cover; border: 1px solid #263d31; }
-@media (max-width: 600px) { .gpGrid { grid-template-columns: 1fr; } }
-.gpCard { background: #0f1513; border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 0; overflow: hidden; }
-.gpCard.open { grid-column: 1 / -1; border-color: rgba(70, 196, 110, .4); }
+.gpGrid { column-count: 3; column-gap: 12px; }
+@media (max-width: 1100px) { .gpGrid { column-count: 2; } }
+@media (max-width: 600px) {
+  .gpGrid { column-count: 1; column-gap: 0; }
+  .gpCard { margin-bottom: 16px; }
+  .gpSmCard { gap: 8px; padding: 14px 12px; }
+  .gpSmDn { width: 88px; height: 88px; }
+  .gpSmAvC { width: 42px; height: 42px; margin: -21px 0 0 -21px; font-size: 13px; }
+  .gpSmLg { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+  .gpSmT { font-size: 15px; }
+}
+.gpCard { width: 100%; margin: 0 0 12px; break-inside: avoid; background: #0f1513; border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 0; overflow: hidden; }
+.gpCard.open { border-color: rgba(70, 196, 110, .4); }
 .gpSmCard { display: flex; justify-content: space-between; gap: 12px; padding: 18px 18px 16px; cursor: pointer; }
 .gpSmCard:hover { background: rgba(70, 196, 110, 0.03); }
 .gpSmL { min-width: 0; flex: 1; display: flex; flex-direction: column; }

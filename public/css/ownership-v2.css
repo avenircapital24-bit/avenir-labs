@@ -1428,11 +1428,50 @@ body:has(.oi-root) [data-app-topbar] {
 /* Terminal-style card surfaces and measured masonry for variable-height groups. */
 .oi-root .gpCard,
 .oi-root .groupCard {
-  margin: 0;
+  margin: 0 0 12px;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--card);
   box-shadow: none;
+}
+
+@media (max-width: 600px) {
+  .oi-root .gpGrid {
+    column-gap: 0;
+  }
+
+  .oi-root .gpCard,
+  .oi-root .groupCard {
+    width: 100%;
+    margin: 0 0 16px;
+  }
+
+  .oi-root .gpSmCard {
+    gap: 8px;
+    padding: 14px 12px;
+  }
+
+  .oi-root .gpSmDn {
+    width: 88px;
+    height: 88px;
+  }
+
+  .oi-root .gpSmAvC {
+    width: 42px;
+    height: 42px;
+    margin: -21px 0 0 -21px;
+    font-size: 13px;
+  }
+
+  .oi-root .gpSmLg {
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+  }
+
+  .oi-root .gpSmT {
+    font-size: 15px;
+  }
 }
 
 .oi-root .gpCard.open {

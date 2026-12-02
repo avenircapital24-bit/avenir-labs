@@ -517,7 +517,7 @@ onMounted(() => {
   if (!document.getElementById('ownership-v2-css')) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/css/ownership-v2.css?v=20261201mobilenav';
+    link.href = '/css/ownership-v2.css?v=20261202mobilegap';
     link.id = 'ownership-v2-css';
     document.head.appendChild(link);
   }

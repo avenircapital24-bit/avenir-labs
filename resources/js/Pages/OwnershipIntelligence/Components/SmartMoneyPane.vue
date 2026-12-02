@@ -348,6 +348,7 @@ function getInvestorSteps(inv) {
 
 <style scoped>
 .smPaneWrap {
+  padding: 12px 18px;
   width: 100%;
 }
 .smControls {
@@ -398,6 +399,9 @@ function getInvestorSteps(inv) {
 @media (max-width: 600px) {
   .smGrid {
     grid-template-columns: 1fr;
+  }
+  .smPaneWrap{
+    padding: 5px;
   }
 }
 .smCardWrap {
