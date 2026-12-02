@@ -23,6 +23,8 @@ const searchQuery = ref('');
 const sortBy = ref('tot'); // 'tot' | 'ret' | 'n' | 'akt' | 'nama'
 const filterBy = ref('all'); // 'all' | 'pos' | 'neg' | 'chg'
 const expandedKey = ref(null);
+const detailTab = ref('aktivitas'); // 'aktivitas' | 'holdings' | 'ringkasan'
+const actFilter = ref('all'); // 'all' | 'buy' | 'sell'
 const displayLimit = ref(36);
 
 const allInvestors = computed(() => {
@@ -72,7 +74,27 @@ const totalSmartMoneyVal = computed(() => {
 });
 
 function toggleExpand(key) {
-  expandedKey.value = expandedKey.value === key ? null : key;
+  if (expandedKey.value === key) {
+    expandedKey.value = null;
+  } else {
+    expandedKey.value = key;
+    detailTab.value = 'aktivitas';
+    actFilter.value = 'all';
+  }
+}
+
+function getInvestorActivitySummary(inv) {
+  const steps = getInvestorSteps(inv) || [];
+  let beli = 0;
+  let jual = 0;
+  const items = steps.map((st) => {
+    const val = Number(st.val || st.nilai || 0);
+    const isBuy = (st.ds || st.deltaShares || 0) > 0 || st.dir === 'BUY' || st.dir === 'NEW' || st.dir === 'INCREASE';
+    if (isBuy) beli += Math.abs(val);
+    else jual += Math.abs(val);
+    return { ...st, isBuy, absVal: Math.abs(val) };
+  });
+  return { beli, jual, net: beli - jual, items };
 }
 
 function jumpToIssuer(ticker) {
@@ -257,66 +279,133 @@ function getInvestorSteps(inv) {
         </div>
 
         <div v-if="expandedKey === inv.key" class="smCardBody">
-          <div class="ovStrip">
-            <div class="ovKotak">
-              <div class="k">Total nilai kepemilikan (est.)</div>
-              <div class="v num" :style="{ color: OI_COLORS.green }">{{ fmtRupiahShort(inv.totalVal) }}</div>
-              <div class="n">berdasarkan harga EOD terakhir</div>
-            </div>
-            <div class="ovKotak">
-              <div class="k">Jumlah emiten</div>
-              <div class="v num">{{ inv.issuerCount }}</div>
-              <div class="n">posisi ≥1% / ≥5% KSEI</div>
-            </div>
-            <div class="ovKotak">
-              <div class="k">Posisi terbesar</div>
-              <div class="v num">{{ inv.topTicker }}</div>
-              <div class="n">{{ fmtRupiahShort(inv.topVal) }}</div>
-            </div>
-            <div class="ovKotak">
-              <div class="k">Kategori</div>
-              <div class="v" style="font-size: 13px;">Individu Non-Pengendali</div>
-              <div class="n">Smart Money</div>
+          <div class="smDetHead">
+            <button type="button" class="smBackBtn" @click="expandedKey = null">‹ Kembali</button>
+            <div class="smDetTabs">
+              <button type="button" class="ovPil" :class="{ on: detailTab === 'aktivitas' }" @click="detailTab = 'aktivitas'">Aktivitas Trading</button>
+              <button type="button" class="ovPil" :class="{ on: detailTab === 'holdings' }" @click="detailTab = 'holdings'">Holdings ({{ inv.issuerCount }})</button>
+              <button type="button" class="ovPil" :class="{ on: detailTab === 'ringkasan' }" @click="detailTab = 'ringkasan'">Ringkasan</button>
             </div>
           </div>
 
-          <PortfolioValueChart
-            :active-rows="inv.rows"
-            :steps="getInvestorSteps(inv)"
-            :eod-data="eodData"
-            :storage-key="`sm_${inv.key}`"
-          />
+          <template v-if="detailTab === 'aktivitas'">
+            <div class="ovStrip">
+              <div class="ovKotak">
+                <div class="k">Total beli</div>
+                <div class="v num" :style="{ color: OI_COLORS.green }">+{{ fmtRupiahShort(getInvestorActivitySummary(inv).beli) }}</div>
+              </div>
+              <div class="ovKotak">
+                <div class="k">Total jual</div>
+                <div class="v num" :style="{ color: OI_COLORS.red }">-{{ fmtRupiahShort(getInvestorActivitySummary(inv).jual) }}</div>
+              </div>
+              <div class="ovKotak">
+                <div class="k">Net</div>
+                <div class="v num" :style="{ color: getInvestorActivitySummary(inv).net >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+                  {{ getInvestorActivitySummary(inv).net >= 0 ? '+' : '-' }}{{ fmtRupiahShort(Math.abs(getInvestorActivitySummary(inv).net)) }}
+                </div>
+              </div>
+            </div>
+            <div class="smCtrlGrp" style="margin: 10px 0;">
+              <button type="button" class="ovPil" :class="{ on: actFilter === 'all' }" @click="actFilter = 'all'">Semua</button>
+              <button type="button" class="ovPil" :class="{ on: actFilter === 'buy' }" @click="actFilter = 'buy'">Beli</button>
+              <button type="button" class="ovPil" :class="{ on: actFilter === 'sell' }" @click="actFilter = 'sell'">Jual</button>
+            </div>
+            <div v-if="!getInvestorActivitySummary(inv).items.filter(x => actFilter === 'all' || (actFilter === 'buy' ? x.isBuy : !x.isBuy)).length" class="kosongGrafik">
+              Belum ada pergerakan posisi yang tercatat.
+            </div>
+            <div v-else class="tableWrap">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Emiten</th>
+                    <th>Arah</th>
+                    <th style="text-align: right;">Δ Saham</th>
+                    <th style="text-align: right;">Nilai (est.)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="(it, idx) in getInvestorActivitySummary(inv).items.filter(x => actFilter === 'all' || (actFilter === 'buy' ? x.isBuy : !x.isBuy))"
+                    :key="idx"
+                    style="cursor: pointer;"
+                    @click="it.ticker && jumpToIssuer(it.ticker)"
+                  >
+                    <td class="num">{{ it.date || it.tgl || '—' }}</td>
+                    <td><b style="color: var(--green);">{{ it.ticker || '—' }}</b></td>
+                    <td><span :class="it.isBuy ? 'up' : 'dn'">{{ it.isBuy ? 'Beli' : 'Jual' }}</span></td>
+                    <td class="num" style="text-align: right;">{{ fmtNum(it.ds || it.deltaShares || 0) }}</td>
+                    <td class="num" style="text-align: right;">{{ fmtRupiahShort(it.absVal) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
 
-          <div class="tableWrap" style="margin-top: 12px;">
-            <table class="tbl">
-              <thead>
-                <tr>
-                  <th>Emiten</th>
-                  <th style="text-align: right;">Saham</th>
-                  <th style="text-align: right;">Porsi</th>
-                  <th style="text-align: right;">Nilai (est.)</th>
-                  <th style="text-align: right;">% Portofolio</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="r in inv.rows"
-                  :key="r.ticker"
-                  style="cursor: pointer;"
-                  @click="jumpToIssuer(r.ticker)"
-                >
-                  <td>
-                    <b style="color: var(--green);">{{ r.ticker }}</b>
-                    <div class="shSub">{{ r.issuer }}</div>
-                  </td>
-                  <td class="num" style="text-align: right;">{{ fmtNum(r.shares) }}</td>
-                  <td class="num" style="text-align: right;">{{ fmtPct(r.pct) }}</td>
-                  <td class="num" style="text-align: right;">{{ fmtRupiahShort(r.val) }}</td>
-                  <td class="num" style="text-align: right;">{{ r.weight.toFixed(1) }}%</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <template v-else-if="detailTab === 'holdings'">
+            <div class="tableWrap" style="margin-top: 10px;">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th>Emiten</th>
+                    <th style="text-align: right;">Saham</th>
+                    <th style="text-align: right;">Porsi</th>
+                    <th style="text-align: right;">Nilai (est.)</th>
+                    <th style="text-align: right;">% Portofolio</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="r in inv.rows"
+                    :key="r.ticker"
+                    style="cursor: pointer;"
+                    @click="jumpToIssuer(r.ticker)"
+                  >
+                    <td>
+                      <b style="color: var(--green);">{{ r.ticker }}</b>
+                      <div class="shSub">{{ r.issuer }}</div>
+                    </td>
+                    <td class="num" style="text-align: right;">{{ fmtNum(r.shares) }}</td>
+                    <td class="num" style="text-align: right;">{{ fmtPct(r.pct) }}</td>
+                    <td class="num" style="text-align: right;">{{ fmtRupiahShort(r.val) }}</td>
+                    <td class="num" style="text-align: right;">{{ r.weight.toFixed(1) }}%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+
+          <template v-else>
+            <div class="ovStrip">
+              <div class="ovKotak">
+                <div class="k">Total nilai kepemilikan (est.)</div>
+                <div class="v num" :style="{ color: OI_COLORS.green }">{{ fmtRupiahShort(inv.totalVal) }}</div>
+                <div class="n">berdasarkan harga EOD terakhir</div>
+              </div>
+              <div class="ovKotak">
+                <div class="k">Jumlah emiten</div>
+                <div class="v num">{{ inv.issuerCount }}</div>
+                <div class="n">posisi ≥1% / ≥5% KSEI</div>
+              </div>
+              <div class="ovKotak">
+                <div class="k">Posisi terbesar</div>
+                <div class="v num">{{ inv.topTicker }}</div>
+                <div class="n">{{ fmtRupiahShort(inv.topVal) }}</div>
+              </div>
+              <div class="ovKotak">
+                <div class="k">Kategori</div>
+                <div class="v" style="font-size: 13px;">Individu Non-Pengendali</div>
+                <div class="n">Smart Money</div>
+              </div>
+            </div>
+
+            <PortfolioValueChart
+              :active-rows="inv.rows"
+              :steps="getInvestorSteps(inv)"
+              :eod-data="eodData"
+              :storage-key="`sm_${inv.key}`"
+            />
+          </template>
         </div>
       </div>
     </div>
@@ -507,7 +596,29 @@ function getInvestorSteps(inv) {
   object-fit: contain;
 }
 .smCardBody {
-  padding: 0 18px 18px;
+  padding: 12px 18px 18px;
   border-top: 1px solid #182720;
+}
+.smDetHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.smBackBtn {
+  background: transparent;
+  border: 1px solid #243830;
+  color: #e6efe9;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.smDetTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 </style>
