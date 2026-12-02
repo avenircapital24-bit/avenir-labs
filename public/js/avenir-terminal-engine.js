@@ -13260,7 +13260,9 @@ function drawValuation(code) {
   })();
 
   // Trimming 10% dan deviasi standar normal distribution (/ 0.70) sesuai standar institusi
-  const pos = valid.slice().sort((a, b) => a - b);
+  // Untuk P/E, saring outlier ekstrem (> 80x) akibat laba tipis agar Kisaran Wajar tidak terdistorsi
+  const peFiltered = (M === 'pe') ? valid.filter(v => v > 0 && v <= 80) : valid;
+  const pos = ((M === 'pe' && peFiltered.length >= 60) ? peFiltered : valid).slice().sort((a, b) => a - b);
   const n = pos.length;
   const cut = Math.round(0.10 * n);
   const trimmed = (n - 2 * cut > 2) ? pos.slice(cut, n - cut) : pos;
@@ -13494,7 +13496,7 @@ function drawValuation(code) {
       } : null,
       { 
         label: code + ' (' + MN + ' ' + curDisplayNum + ')', 
-        data: smoothArr, 
+        data: (M === 'pe' && !isHeroLoss) ? smoothArr.map(v => (v != null && v > 0) ? v : null) : smoothArr, 
         borderColor: heroColor,
         borderWidth: 1.4, 
         backgroundColor: heroGradient,
@@ -13644,7 +13646,7 @@ function drawValuation(code) {
         type: 'linear',
         display: true,
         position: 'left',
-        min: emitenYMin,
+        min: (M === 'pe' && !isHeroLoss) ? Math.max(0, emitenYMin) : emitenYMin,
         max: emitenYMax,
         grid: { color: theme.grid },
         title: { display: false },
@@ -13654,7 +13656,7 @@ function drawValuation(code) {
           font: { size: isMobile ? 9 : 10.5, family: '"system-ui",system-ui' },
           callback: function(v) {
             if (v == null || !isFinite(v)) return '';
-            if (emitenVals.length > 0 && Math.min(...emitenVals) < 0 && v > 0) return '';
+            if ((M !== 'pe' || isHeroLoss) && emitenVals.length > 0 && Math.min(...emitenVals) < 0 && v > 0) return '';
             return nf(v, (M === 'pe' ? 1 : 2)) + '×';
           }
         }

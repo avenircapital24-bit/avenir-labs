@@ -20,6 +20,7 @@ import { OI_COLORS, fmtNum, fmtPct, parseDateSortable } from '@/Composables/useO
 import SelectorPanel from './Components/SelectorPanel.vue';
 import PemegangSahamPane from './Components/PemegangSahamPane.vue';
 import GroupPaneV2 from './Components/GroupPaneV2.vue';
+import SmartMoneyPane from './Components/SmartMoneyPane.vue';
 import InsiderPaneV2 from './Components/InsiderPaneV2.vue';
 import Perubahan1PctPane from './Components/Perubahan1PctPane.vue';
 import Perubahan5PctPane from './Components/Perubahan5PctPane.vue';
@@ -415,6 +416,7 @@ const sumberSummary = computed(() => {
 const navItems = [
   { id: 'shPane', icon: '◍', label: 'Pemegang Saham', group: 'detail' },
   { id: 'groupPane', icon: '◈', label: 'Grup Konglomerasi', group: 'global' },
+  { id: 'smPane', icon: '✦', label: 'Smart Money', group: 'global' },
   { id: 'insPane', icon: '⚡', label: 'Insider Activity', group: 'global' },
   { id: 'ch1Pane', icon: '⇅', label: 'Perubahan 1%', group: 'global' },
   { id: 'ch5Pane', icon: '⇈', label: 'Perubahan 5%', group: 'global' },
@@ -728,6 +730,9 @@ onUnmounted(() => {
               </div>
               <div v-if="currentTab === 'groupPane'">
                 <GroupPaneV2 ref="groupPaneRef" @navigate-issuer="handleNavigateIssuer" />
+              </div>
+              <div v-if="currentTab === 'smPane'">
+                <SmartMoneyPane @navigate-issuer="handleNavigateIssuer" />
               </div>
               <div v-if="currentTab === 'insPane'">
                 <InsiderPaneV2 @navigate-issuer="handleNavigateIssuer" />
