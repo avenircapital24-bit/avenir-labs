@@ -1,7 +1,8 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import {
   rawOwnershipData,
+  historyOwnershipData,
   eodData,
   viaData,
   kongloData,
@@ -20,10 +21,17 @@ import {
   buildGroupPortfolio,
   buildKongloGroupPortfolio,
   pfLangkahForGroup,
+  getGroupPhoto,
+  buildKongloDirectory,
+  isMemberOfKongloGroup,
+  computeKongloMove1,
+  computePrdReturn,
+  fmtDateShortId,
 } from '@/Composables/useOwnershipV2Helpers';
 import BidirectionalBar from './BidirectionalBar.vue';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
 import PortfolioValueChart from './PortfolioValueChart.vue';
+import PortfolioDetailPage from './PortfolioDetailPage.vue';
 
 const emit = defineEmits(['navigate-issuer']);
 
@@ -33,11 +41,46 @@ const calcMode = ref('L'); // 'L' = Nilai Langsung (tanpa hitung ganda) | 'T' = 
 const openGroups = ref({});
 const showAll = ref(false);
 const activeModalGroup = ref(null);
+const selectedGroupEntity = ref(null);
+
+const kongloDir = computed(() =>
+  buildKongloDirectory(kongloData.value, rawOwnershipData.value?.entities || {})
+);
+
+const latestMoveMap = computed(() => {
+  const s = rawOwnershipData.value?.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || [];
+  if (s.length < 2) return {};
+  const res = computeKongloMove1(s, s.length - 2, s.length - 1, kongloDir.value, eodData.value);
+  const map = {};
+  (res.groups || []).forEach((o) => {
+    map[o.g.label] = o;
+  });
+  return map;
+});
+
+const latestDateShort = computed(() => {
+  const d = rawOwnershipData.value?.stats?.latestDate || '';
+  return d ? fmtDateShortId(d) : '';
+});
+
+function openGroupDetail(g) {
+  const rows = (g?.portfolio?.activeRows || g?.portfolio?.rows || []).filter((r) => r.nilai > 0 && r.saham > 0);
+  const dirEntry = kongloDir.value.find((d) => d.label === g.label) || null;
+  selectedGroupEntity.value = {
+    key: `G:${g.label}|${calcMode.value}`,
+    name: g.label,
+    isGroup: true,
+    rows,
+    tikMap: dirEntry?.tk || null,
+    matchFn: dirEntry ? (n) => isMemberOfKongloGroup(dirEntry, n) : null,
+  };
+}
 
 function focusByGroupName(name) {
   if (!name) return;
   searchQuery.value = name;
-  openGroups.value = { ...openGroups.value, [name]: true };
+  const g = allGroupsList.value.find((x) => x.label === name);
+  if (g) openGroupDetail(g);
 }
 
 defineExpose({ focusByGroupName });
@@ -247,7 +290,7 @@ function getGroupSteps(g) {
   return pfLangkahForGroup(rawOwnershipData.value, g.portfolio);
 }
 
-const GP_DONUT_COLORS = ['#5B8DEF', '#3DC9E0', '#8BD94A', '#F2C94C', '#F2994A', '#B589F5', '#2BD4B0', '#E8742C'];
+const GP_DONUT_COLORS = ['#4B6BFB', '#3F5CE6', '#3550CC', '#2D45B3', '#263B9A', '#1F3180', '#192968'];
 
 function getGroupInitials(label) {
   const parts = String(label || '')
@@ -265,7 +308,7 @@ function getGroupDonutArcs(g) {
   const rows = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
   const tot = g?.portfolio?.total || 0;
   if (!rows.length || !tot) return [];
-  const R = 48;
+  const R = 44;
   const C = 2 * Math.PI * R;
   let offset = 0;
   return rows.slice(0, 7).map((r, i) => {
@@ -304,29 +347,27 @@ function getGroupDonutLogos(g) {
   }).filter(Boolean);
 }
 
+const gpRetCache = new Map();
+watch([rawOwnershipData, historyOwnershipData, eodData], () => {
+  gpRetCache.clear();
+});
 function getGroupReturnPct(g) {
   const rows = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
   const tot = g?.portfolio?.total || 0;
   if (!rows.length || !tot || !eodData.value?.days?.length) return null;
-  const days = eodData.value.days;
-  const ytdIdx = days.findIndex((d) => d >= '2026-01-01');
-  const startIdx = ytdIdx >= 0 ? ytdIdx : 0;
-  let startTot = 0;
-  for (const r of rows) {
-    const arr = eodData.value.c?.[r.t];
-    let startPx = r.price || 0;
-    if (arr && arr.length > startIdx) {
-      for (let i = startIdx; i < arr.length; i++) {
-        if (arr[i] > 0) {
-          startPx = arr[i];
-          break;
-        }
-      }
-    }
-    startTot += (r.saham || 0) * startPx;
-  }
-  if (startTot <= 0) return null;
-  return ((tot - startTot) / startTot) * 100;
+  const cKey = `${g.label}|${calcMode.value}|${tot}`;
+  if (gpRetCache.has(cKey)) return gpRetCache.get(cKey);
+  const dirEntry = kongloDir.value.find((d) => d.label === g.label) || null;
+  const entityObj = {
+    key: `G:${g.label}`,
+    name: g.label,
+    isGroup: true,
+    tikMap: dirEntry?.tk || null,
+    matchFn: dirEntry ? (n) => isMemberOfKongloGroup(dirEntry, n) : null,
+  };
+  const r = computePrdReturn(entityObj, rows, rawOwnershipData.value, historyOwnershipData.value, eodData.value);
+  gpRetCache.set(cKey, r);
+  return r;
 }
 
 const totalAllGroupsValue = computed(() => {
@@ -471,45 +512,55 @@ function jumpToIssuer(ticker) {
         class="groupCard gpCard"
         :class="{ open: !!openGroups[g.label] }"
       >
-        <div class="gpSmCard" @click="toggleGroup(g.label)">
+        <div class="gpSmCard" @click="openGroupDetail(g)">
           <div class="gpSmL">
             <div class="gpSmT">Portofolio {{ g.label }}</div>
             <div v-if="getGroupReturnPct(g) != null" class="gpSmRetRow">
               <span class="gpSmRet num" :style="{ color: getGroupReturnPct(g) >= 0 ? OI_COLORS.green : OI_COLORS.red }">
                 {{ getGroupReturnPct(g) >= 0 ? '+' : '' }}{{ getGroupReturnPct(g).toFixed(2).replace('.', ',') }}%
               </span>
-              <span class="gpSmRl">Return</span>
+              <span class="gpSmRl">Return 1 Thn</span>
             </div>
             <div class="gpSmSub">
               {{ g.portfolio.n }} emiten · {{ g.portfolio.total ? fmtRupiahShort(g.portfolio.total) : '—' }}
+              <template v-if="g.ubo"> · {{ g.ubo }}</template>
             </div>
-            <div class="gpSmSub" style="margin-top: 8px;">
-              <template v-if="g.portfolio.activeRows?.length">
-                Terbesar: <b>{{ g.portfolio.activeRows.slice(0, 3).map((r) => r.t).join(', ') }}</b>
-              </template>
-              <template v-else>
-                {{ [g.kategori, g.tier ? `Tier ${g.tier}` : '', g.ubo ? `UBO ${g.ubo}` : ''].filter(Boolean).join(' · ') }}
-              </template>
+            <div v-if="latestMoveMap[g.label]?.rows?.length" class="gpChs">
+              <div v-for="(mv, mIdx) in latestMoveMap[g.label].rows.slice(0, 2)" :key="mIdx" class="gpCh">
+                <b>{{ mv.t }}</b>
+                <span class="num">{{ mv.dp != null ? `${mv.dp > 0 ? '+' : '−'}${Math.abs(mv.dp).toFixed(2).replace('.', ',')}%` : '—' }}</span>
+                <span :style="{ color: mv.ds > 0 ? OI_COLORS.green : OI_COLORS.red, fontWeight: 600 }">{{ mv.jenis }}</span>
+              </div>
             </div>
+            <div v-else class="gpSmSub" style="margin-top: 8px;">
+              Tidak ada perubahan di periode terakhir
+            </div>
+            <div v-if="latestDateShort" class="gpUpd">Diperbarui {{ latestDateShort }}</div>
           </div>
           <div class="gpSmDn">
             <svg viewBox="0 0 120 120">
-              <circle cx="60" cy="60" r="48" fill="none" stroke="#16241d" stroke-width="14" />
+              <circle cx="60" cy="60" r="44" fill="none" stroke="#16241d" stroke-width="20" />
               <circle
                 v-for="arc in getGroupDonutArcs(g)"
                 :key="arc.ticker"
                 cx="60"
                 cy="60"
-                r="48"
+                r="44"
                 fill="none"
                 :stroke="arc.color"
-                stroke-width="14"
+                stroke-width="20"
                 :stroke-dasharray="arc.dashArray"
                 :stroke-dashoffset="arc.dashOffset"
                 transform="rotate(-90 60 60)"
               />
             </svg>
-            <div class="gpSmAvC">{{ getGroupInitials(g.label) }}</div>
+            <img
+              v-if="getGroupPhoto(g.label)"
+              class="gpSmAvImg"
+              :src="getGroupPhoto(g.label)"
+              :alt="g.label"
+            />
+            <div v-else class="gpSmAvC">{{ getGroupInitials(g.label) }}</div>
             <div
               v-for="lg in getGroupDonutLogos(g)"
               :key="lg.ticker"
@@ -794,13 +845,23 @@ function jumpToIssuer(ticker) {
         </div>
       </template>
     </OwnershipDetailModal>
+
+    <PortfolioDetailPage
+      :entity="selectedGroupEntity"
+      @close="selectedGroupEntity = null"
+      @navigate-issuer="jumpToIssuer"
+    />
   </div>
 </template>
 
 <style>
 .gpBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
 .gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
-.gpGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; align-items: start; }
+.gpGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 12px; align-items: start; }
+.gpChs { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.gpCh { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #c7d6cd; }
+.gpUpd { margin-top: 10px; font-size: 11px; color: #6b7d75; }
+.gpSmAvImg { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; object-fit: cover; border: 1px solid #263d31; }
 @media (max-width: 600px) { .gpGrid { grid-template-columns: 1fr; } }
 .gpCard { background: #0f1513; border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 0; overflow: hidden; }
 .gpCard.open { grid-column: 1 / -1; border-color: rgba(70, 196, 110, .4); }

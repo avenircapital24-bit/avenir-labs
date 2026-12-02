@@ -14976,7 +14976,8 @@ function drawIncome(code) {
   }
 
   const isTTM = FCH.isB !== 'q';
-  const preTTM = isTTM ? { rev_q: F.rev_ttm, gp_q: F.gp_ttm, ni_q: F.ni_ttm, ebitda_q: F.ebitda_ttm }[FCH.isM] : null;
+  // Untuk Net Profit (ni_q), base memakai F.po_q (laba pemilik entitas induk), sehingga TTM & YoY harus dihitung dari base agar konsisten dengan Per Kuartal
+  const preTTM = isTTM ? { rev_q: F.rev_ttm, gp_q: F.gp_ttm, ni_q: null, ebitda_q: F.ebitda_ttm }[FCH.isM] : null;
   let a = base ? (isTTM ? ((preTTM && Array.isArray(preTTM) && preTTM.length === base.length && !preTTM.includes(null)) ? preTTM : ttmSum(base)) : base) : null;
   if (a && (FCH.isM === 'rev_q' || FCH.isM === 'gp_q')) {
     a = a.map(v => (v !== null && v < 0) ? 0 : v);
@@ -14986,7 +14987,7 @@ function drawIncome(code) {
     if (nt) nt.textContent = 'Pos ini tidak tersedia di berkas IDX untuk emiten ini.';
     FCH.is.set(F.labels, []); return;
   }
-  const preYoY = isTTM ? (FCH.isM === 'rev_q' ? F.rev_ttm_yoy : FCH.isM === 'ni_q' ? F.ni_ttm_yoy : null)
+  const preYoY = isTTM ? (FCH.isM === 'rev_q' ? F.rev_ttm_yoy : null)
                        : (FCH.isM === 'rev_q' ? F.rev_yoy : FCH.isM === 'ni_q' ? F.ni_yoy : null);
 
   const yoy = (preYoY && Array.isArray(preYoY) && preYoY.length === a.length && !preYoY.includes(null))
@@ -15308,7 +15309,7 @@ function drawSankey(code) {
   const gp  = getLatestVal(F.gp_q  || F.gp,  F.gp_ttm);
   const op  = getLatestVal(F.op_q  || F.op,  null);
   const ebt = getLatestVal(F.ebt_q || F.ebt, null);
-  const ni  = getLatestVal(F.po_q  || F.po || F.ni_q || F.ni,  F.ni_ttm);
+  const ni  = getLatestVal(F.po_q  || F.po || F.ni_q || F.ni,  (F.po_q && F.po_q.length && F.po_ttm) ? F.po_ttm : F.ni_ttm);
 
   const isGpNeg  = gp < 0;
   const isOpNeg  = op < 0;
@@ -16165,35 +16166,41 @@ function getFin(code) {
 
     const rev_ttm = [];
     const ni_ttm = [];
+    const po_ttm = [];
     const gp_ttm = [];
     const ebitda_ttm = [];
+    const poSrc = (q.po && q.po.length) ? q.po : (q.ni || []);
     const nRev = (q.rev || []).length;
     for (let i = 0; i < nRev; i++) {
       if (i < 3) {
-        let rSum = 0, nSum = 0, gpSum = 0, ebSum = 0;
+        let rSum = 0, nSum = 0, pSum = 0, gpSum = 0, ebSum = 0;
         let gpHasData = false, ebHasData = false;
         for (let j = 0; j <= i; j++) {
           rSum  += (q.rev[j] || 0);
           nSum  += (q.ni[j] || 0);
+          pSum  += (poSrc[j] || 0);
           if (q.gp && q.gp[j] != null)  { gpSum += q.gp[j]; gpHasData = true; }
           if (q.ebitda && q.ebitda[j] != null) { ebSum += q.ebitda[j]; ebHasData = true; }
         }
         const factor = 4 / (i + 1);
         rev_ttm.push(rSum * (4 / (i + 1)));
         ni_ttm.push(nSum * (4 / (i + 1)));
+        po_ttm.push(pSum * factor);
         gp_ttm.push(gpHasData ? gpSum * factor : null);
         ebitda_ttm.push(ebHasData ? ebSum * factor : null);
       } else {
-        let rSum = 0, nSum = 0, gpSum = 0, ebSum = 0;
+        let rSum = 0, nSum = 0, pSum = 0, gpSum = 0, ebSum = 0;
         let gpHasData = false, ebHasData = false;
         for (let j = i - 3; j <= i; j++) {
           rSum  += (q.rev[j] || 0);
           nSum  += (q.ni[j] || 0);
+          pSum  += (poSrc[j] || 0);
           if (q.gp && q.gp[j] != null)  { gpSum += q.gp[j]; gpHasData = true; }
           if (q.ebitda && q.ebitda[j] != null) { ebSum += q.ebitda[j]; ebHasData = true; }
         }
         rev_ttm.push(rSum);
         ni_ttm.push(nSum);
+        po_ttm.push(pSum);
         gp_ttm.push(gpHasData ? gpSum : null);
         ebitda_ttm.push(ebHasData ? ebSum : null);
       }
@@ -16265,6 +16272,7 @@ function getFin(code) {
       yield_q: q.yield || [],
       rev_ttm: rev_ttm,
       ni_ttm: ni_ttm,
+      po_ttm: po_ttm,
       gp_ttm: gp_ttm,
       ebitda_ttm: ebitda_ttm,
       sh: q.sh || sh,
