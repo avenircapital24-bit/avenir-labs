@@ -374,7 +374,8 @@ const priceChartSvg = computed(() => {
   const marks = aktivitasRows.value
     .filter((r) => r.t === tkr)
     .map((m) => {
-      let d = m.d;
+      // Data KSEI 1% bulanan tidak punya tanggal pasti -> letakkan marker B/S di tanggal 15 bulan tsb
+      let d = m.d0 ? `${m.d.slice(0, 7)}-15` : m.d;
       if (d < serie[0][0]) return null;
       if (d > serie[serie.length - 1][0]) d = serie[serie.length - 1][0];
       let ptIdx = 0;
