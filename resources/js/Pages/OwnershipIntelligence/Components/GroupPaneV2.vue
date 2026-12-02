@@ -246,6 +246,66 @@ function getGroupSteps(g) {
   return pfLangkahForGroup(rawOwnershipData.value, g.portfolio);
 }
 
+const GP_DONUT_COLORS = ['#5B8DEF', '#3DC9E0', '#8BD94A', '#F2C94C', '#F2994A', '#B589F5', '#2BD4B0', '#E8742C'];
+
+function getGroupInitials(label) {
+  const parts = String(label || '')
+    .replace(/\b(Group|Keluarga|Family|PT|Tbk)\b/gi, ' ')
+    .replace(/[^A-Za-z0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!parts.length) return 'GR';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function getGroupDonutArcs(g) {
+  const rows = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
+  const tot = g?.portfolio?.total || 0;
+  if (!rows.length || !tot) return [];
+  const R = 48;
+  const C = 2 * Math.PI * R;
+  let offset = 0;
+  return rows.slice(0, 7).map((r, i) => {
+    const frac = Math.max(0.01, (r.nilai || 0) / tot);
+    const len = frac * C;
+    const arc = {
+      ticker: r.t,
+      color: GP_DONUT_COLORS[i % GP_DONUT_COLORS.length],
+      dashArray: `${len.toFixed(2)} ${(C - len).toFixed(2)}`,
+      dashOffset: (-offset).toFixed(2),
+    };
+    offset += len;
+    return arc;
+  });
+}
+
+function getGroupReturnPct(g) {
+  const rows = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
+  const tot = g?.portfolio?.total || 0;
+  if (!rows.length || !tot || !eodData.value?.days?.length) return null;
+  const days = eodData.value.days;
+  const ytdIdx = days.findIndex((d) => d >= '2026-01-01');
+  const startIdx = ytdIdx >= 0 ? ytdIdx : 0;
+  let startTot = 0;
+  for (const r of rows) {
+    const arr = eodData.value.c?.[r.t];
+    let startPx = r.price || 0;
+    if (arr && arr.length > startIdx) {
+      for (let i = startIdx; i < arr.length; i++) {
+        if (arr[i] > 0) {
+          startPx = arr[i];
+          break;
+        }
+      }
+    }
+    startTot += (r.saham || 0) * startPx;
+  }
+  if (startTot <= 0) return null;
+  return ((tot - startTot) / startTot) * 100;
+}
+
 const totalAllGroupsValue = computed(() => {
   return allGroupsList.value.reduce((a, g) => a + (g.portfolio.total || 0), 0);
 });
@@ -377,46 +437,57 @@ function jumpToIssuer(ticker) {
       Saham setara = porsi × total saham emiten (turunan KSEI) × harga penutupan EOD. Klik grup untuk membuka grafik &amp; portofolionya, klik emiten untuk membuka kartunya.
     </div>
 
-    <!-- Daftar Kartu Konglomerasi Accordion -->
+    <!-- Daftar Kartu Konglomerasi Grid 3 Kolom -->
     <div v-if="!visibleGroups.length" class="kosongGrafik">
       Tidak ada grup yang cocok.
     </div>
-    <div v-else>
+    <div v-else class="gpGrid">
       <div
         v-for="g in visibleGroups"
         :key="g.id"
         class="groupCard gpCard"
         :class="{ open: !!openGroups[g.label] }"
       >
-        <div class="gpHead" @click="toggleGroup(g.label)">
-          <div class="gpNm">
-            <div class="gpT">{{ g.label }}</div>
-            <div class="shSub">
+        <div class="gpSmCard" @click="toggleGroup(g.label)">
+          <div class="gpSmL">
+            <div class="gpSmT">Portofolio {{ g.label }}</div>
+            <div v-if="getGroupReturnPct(g) != null" class="gpSmRetRow">
+              <span class="gpSmRet num" :style="{ color: getGroupReturnPct(g) >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+                {{ getGroupReturnPct(g) >= 0 ? '+' : '' }}{{ getGroupReturnPct(g).toFixed(2).replace('.', ',') }}%
+              </span>
+              <span class="gpSmRl">Return</span>
+            </div>
+            <div class="gpSmSub">
+              {{ g.portfolio.n }} emiten · {{ g.portfolio.total ? fmtRupiahShort(g.portfolio.total) : '—' }}
+            </div>
+            <div class="gpSmSub" style="margin-top: 8px;">
               <template v-if="g.portfolio.activeRows?.length">
-                Terbesar: {{ g.portfolio.activeRows.slice(0, 3).map((r) => r.t).join(', ') }}
+                Terbesar: <b>{{ g.portfolio.activeRows.slice(0, 3).map((r) => r.t).join(', ') }}</b>
               </template>
               <template v-else>
                 {{ [g.kategori, g.tier ? `Tier ${g.tier}` : '', g.ubo ? `UBO ${g.ubo}` : ''].filter(Boolean).join(' · ') }}
               </template>
             </div>
           </div>
-          <div class="gpNum">
-            <div class="gpV">{{ g.portfolio.total ? fmtRupiahShort(g.portfolio.total) : '—' }}</div>
-            <div class="shSub">
-              {{ g.portfolio.n }} emiten · {{ g.portfolio.terkendaliCount ?? g.portfolio.rows.filter((r) => r.jenis === 'Terkendali').length }} terkendali
-            </div>
+          <div class="gpSmDn">
+            <svg viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="48" fill="none" stroke="#16241d" stroke-width="14" />
+              <circle
+                v-for="arc in getGroupDonutArcs(g)"
+                :key="arc.ticker"
+                cx="60"
+                cy="60"
+                r="48"
+                fill="none"
+                :stroke="arc.color"
+                stroke-width="14"
+                :stroke-dasharray="arc.dashArray"
+                :stroke-dashoffset="arc.dashOffset"
+                transform="rotate(-90 60 60)"
+              />
+            </svg>
+            <div class="gpSmAvC">{{ getGroupInitials(g.label) }}</div>
           </div>
-          <div class="gpCh">{{ openGroups[g.label] ? '▾' : '▸' }}</div>
-        </div>
-
-        <!-- Mini stacked bar -->
-        <div v-if="g.portfolio.total" class="lbBar gpMini">
-          <i
-            v-for="(r, idx) in (g.portfolio.activeRows || g.portfolio.rows).slice(0, 8)"
-            :key="idx"
-            :style="{ width: `${(100 * (r.nilai || 0)) / g.portfolio.total}%`, background: PF_COLORS[idx % PF_COLORS.length] }"
-            :title="r.t"
-          ></i>
         </div>
 
         <!-- Expanded Body -->
@@ -696,8 +767,21 @@ function jumpToIssuer(ticker) {
 <style>
 .gpBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
 .gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
-.gpCard { background: var(--card, #0C1511); border: 1px solid var(--line, #1E2925); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
-.gpCard.open { border-color: rgba(70, 196, 110, .4); }
+.gpGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 600px) { .gpGrid { grid-template-columns: 1fr; } }
+.gpCard { background: #0f1513; border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 0; overflow: hidden; }
+.gpCard.open { grid-column: 1 / -1; border-color: rgba(70, 196, 110, .4); }
+.gpSmCard { display: flex; justify-content: space-between; gap: 12px; padding: 18px 18px 16px; cursor: pointer; }
+.gpSmCard:hover { background: rgba(70, 196, 110, 0.03); }
+.gpSmL { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.gpSmT { font-weight: 700; font-size: 16px; color: #edede8; line-height: 1.25; }
+.gpSmRetRow { margin-top: 6px; display: flex; align-items: baseline; gap: 6px; }
+.gpSmRet { font-weight: 700; font-size: 20px; }
+.gpSmRl { font-size: 12.5px; color: #7c8b84; }
+.gpSmSub { font-size: 11.5px; color: #6b8077; margin-top: 4px; }
+.gpSmDn { position: relative; width: 120px; height: 120px; flex: none; align-self: center; }
+.gpSmDn svg { width: 100%; height: 100%; display: block; }
+.gpSmAvC { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: #101a16; display: flex; align-items: center; justify-content: center; color: #46c46e; font-weight: 700; font-size: 16px; }
 .gpHead { display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .gpNm { flex: 1; min-width: 0; }
 .gpT { font-size: 14.5px; font-weight: 700; color: var(--text, #E8F2EB); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
