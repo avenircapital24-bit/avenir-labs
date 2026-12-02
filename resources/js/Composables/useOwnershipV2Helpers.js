@@ -1663,8 +1663,9 @@ export function pfSeri(activeRows, steps = [], eodSource = null, rangeKey = 'YTD
   // Kumpulkan daftar ticker aktif + ticker yang sempat dimiliki lalu EXIT
   const baseShares = new Map();
   (activeRows || []).forEach((r) => {
-    if (r?.t && r.saham > 0) {
-      baseShares.set(r.t, (baseShares.get(r.t) || 0) + Number(r.saham));
+    const sh = Number(r?.saham ?? r?.sh ?? 0);
+    if (r?.t && sh > 0) {
+      baseShares.set(r.t, (baseShares.get(r.t) || 0) + sh);
     }
   });
   (steps || []).forEach((st) => {
@@ -2011,7 +2012,21 @@ export function getGroupInitials(label) {
 }
 
 export function getGroupPhoto(label) {
-  return GROUP_PHOTOS[label] || null;
+  if (!label) return null;
+  if (GROUP_PHOTOS[label]) return GROUP_PHOTOS[label];
+  const norm = (s) => String(s || '').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
+  const target = norm(label);
+  for (const [k, v] of Object.entries(GROUP_PHOTOS)) {
+    const nk = norm(k);
+    if (nk === target || target.startsWith(nk + ' ') || nk.startsWith(target + ' ')) return v;
+  }
+  const prefix = target.split(/\s*[-/]\s*/)[0].trim();
+  if (prefix.length >= 5) {
+    for (const [k, v] of Object.entries(GROUP_PHOTOS)) {
+      if (norm(k).split(/\s*[-/]\s*/)[0].trim() === prefix) return v;
+    }
+  }
+  return null;
 }
 
 export function buildKongloDirectory(kongloData, entities = {}) {
@@ -2261,6 +2276,10 @@ export function buildPrdAktivitas(entityObj, rawData, historyData, eodData) {
 
   // 1. Laporan IDX (POJK 4/2024)
   const lapIdx = [
+    ...(Array.isArray(rawData?.laporanIdx) ? rawData.laporanIdx : []),
+    ...(Array.isArray(rawData?.laporan_idx) ? rawData.laporan_idx : []),
+    ...(Array.isArray(historyData?.laporanIdx) ? historyData.laporanIdx : []),
+    ...(Array.isArray(historyData?.laporan_idx) ? historyData.laporan_idx : []),
     ...(Array.isArray(PRD_EXTRAS?.LAPORAN_IDX) ? PRD_EXTRAS.LAPORAN_IDX : []),
     ...(typeof window !== 'undefined' && Array.isArray(window.LAPORAN_IDX) ? window.LAPORAN_IDX : []),
   ];
@@ -2444,6 +2463,7 @@ export function getAvIHSG() {
 export function computeTimeWeightedVsIhsg(entityObj, holdList, aktivitasRows, eodData) {
   const ih = getAvIHSG();
   const E = eodData || (typeof window !== 'undefined' ? window.AVENIR_EOD : null);
+  const W = typeof window !== 'undefined' ? window.AVENIR_EODW : null;
   if (!ih || !Array.isArray(ih.d) || !E || !Array.isArray(E.days) || !E.days.length) return null;
 
   const idx = {};
@@ -2451,9 +2471,14 @@ export function computeTimeWeightedVsIhsg(entityObj, holdList, aktivitasRows, eo
     idx[d] = Number(ih.c[i] || 0);
   });
 
-  const awal = `${E.days[E.days.length - 1].slice(0, 4)}-01-01`;
-  let dias = E.days.filter((d) => idx[d] > 0 && d >= awal);
-  if (dias.length < 8) dias = E.days.filter((d) => idx[d] > 0).slice(-8);
+  const lastDay = E.days[E.days.length - 1];
+  const oneYearAgo = `${Number(lastDay.slice(0, 4)) - 1}${lastDay.slice(4)}`;
+  const combinedDays = [
+    ...((W && Array.isArray(W.days)) ? W.days.filter((d) => d < E.days[0]) : []),
+    ...E.days,
+  ];
+  let dias = combinedDays.filter((d) => idx[d] > 0 && d >= oneYearAgo);
+  if (dias.length < 8) dias = combinedDays.filter((d) => idx[d] > 0).slice(-8);
   if (dias.length < 2) return null;
 
   const ev = aktivitasRows || [];

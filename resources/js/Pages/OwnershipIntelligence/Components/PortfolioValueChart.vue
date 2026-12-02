@@ -16,7 +16,7 @@ const props = defineProps({
 });
 
 const RANGES = ['1B', '3B', '6B', 'YTD', '1Y'];
-const selectedRange = ref('YTD');
+const selectedRange = ref('1Y');
 const hoverIdx = ref(null);
 const svgRef = ref(null);
 

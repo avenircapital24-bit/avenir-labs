@@ -121,12 +121,18 @@ const latestDate = computed(() => rawOwnershipData.value?.stats?.latestDate || '
 
 const holdList = computed(() => {
   if (!props.entity) return [];
-  return (props.entity.rows || []).map((r) => ({
-    t: String(r.ticker || r.t || '').toUpperCase(),
-    sh: Number(r.shares ?? r.sh ?? r.saham ?? 0),
-    v: Number(r.val ?? r.nilai ?? 0),
-    pct: Number(r.pct ?? 0),
-  })).filter((h) => h.sh > 0 && h.v > 0);
+  return (props.entity.rows || []).map((r) => {
+    const sh = Number(r.shares ?? r.sh ?? r.saham ?? 0);
+    return {
+      t: String(r.ticker || r.t || '').toUpperCase(),
+      sh,
+      saham: sh,
+      v: Number(r.val ?? r.nilai ?? 0),
+      pct: Number(r.pct ?? 0),
+      via: r.via || '',
+      jenis: r.jenis || '',
+    };
+  }).filter((h) => h.sh > 0 && h.v > 0);
 });
 
 const totalVal = computed(() => holdList.value.reduce((s, h) => s + h.v, 0));
@@ -256,7 +262,7 @@ const priceChartSvg = computed(() => {
   const mn = mnRaw - pad;
   const mx = mxRaw + pad;
 
-  const w = 720, h = 210, L = 48, R = 10, T = 14, B = 22;
+  const w = 720, h = 400, L = 48, R = 10, T = 28, B = 24;
   const t0 = Date.parse(serie[0][0]);
   const t1 = Date.parse(serie[serie.length - 1][0]);
   const X = (d) => L + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (w - L - R);
@@ -516,7 +522,7 @@ function jumpIssuer(tkr) {
 
             <div class="kmPL" style="margin: 8px 0 4px;">Harga YTD</div>
             <div class="smChart">
-              <svg v-if="priceChartSvg" class="smLn" :viewBox="`0 0 ${priceChartSvg.w} ${priceChartSvg.h}`" preserveAspectRatio="none">
+              <svg v-if="priceChartSvg" class="smLn smLnPrice" :viewBox="`0 0 ${priceChartSvg.w} ${priceChartSvg.h}`" preserveAspectRatio="none">
                 <g fill="#7C8B84" font-size="10">
                   <template v-for="(yt, yi) in priceChartSvg.yTicks" :key="yi">
                     <text :x="priceChartSvg.L - 6" :y="yt.y + 4" text-anchor="end">{{ yt.label }}</text>
@@ -646,7 +652,11 @@ function jumpIssuer(tkr) {
                         <img :src="getLogoSrc(h.t)" :alt="h.t" @error="$event.target.style.display='none'" />
                       </span>
                       <div>
-                        <b>{{ (entitiesMap[`E:${h.t}`]?.label || h.t).slice(0, 34) }}</b>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                          <b>{{ (entitiesMap[`E:${h.t}`]?.label || h.t).slice(0, 34) }}</b>
+                          <span v-if="h.jenis" class="smHoldBadge" :class="h.jenis === 'Terkendali' ? 'ctrl' : 'aff'">{{ h.jenis }}</span>
+                        </div>
+                        <div v-if="h.via" class="smHoldVia">via {{ h.via }}</div>
                         <div class="shSub">{{ h.t }} · porsi {{ fmt2(h.pct) }}% · {{ fmtRupiahShort(h.v) }}</div>
                       </div>
                     </div>
@@ -687,7 +697,7 @@ function jumpIssuer(tkr) {
           <!-- Return YTD vs IHSG (Time-Weighted) -->
           <div v-if="ovChartSvg" class="smChart">
             <div class="kmPL" style="margin-top: 6px;">
-              Return YTD sejak {{ ovChartSvg.startLabel }} · time-weighted (posisi baru dihitung sejak dibeli) vs IHSG
+              Return 1 Thn sejak {{ ovChartSvg.startLabel }} · time-weighted (posisi baru dihitung sejak dibeli) vs IHSG
             </div>
             <svg class="smLn" :viewBox="`0 0 ${ovChartSvg.w} ${ovChartSvg.h}`" preserveAspectRatio="none">
               <g fill="#7C8B84" font-size="10">
@@ -828,6 +838,11 @@ function jumpIssuer(tkr) {
 .kmPL { font-size: 11px; color: #7C8B84; }
 .smChart { background: #0b1410; border: 1px solid #1a2a22; border-radius: 10px; padding: 10px 12px; }
 .smLn { width: 100%; height: auto; display: block; }
+.smLnPrice { min-height: 260px; }
+.smHoldBadge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+.smHoldBadge.ctrl { background: rgba(53, 214, 143, 0.14); color: #35d68f; border: 1px solid rgba(53, 214, 143, 0.35); }
+.smHoldBadge.aff { background: rgba(233, 180, 76, 0.14); color: #e9b44c; border: 1px solid rgba(233, 180, 76, 0.35); }
+.smHoldVia { font-size: 11px; color: #35d68f; margin-top: 1px; line-height: 1.3; }
 .smAgL { display: flex; flex-direction: column; gap: 6px; }
 .smAgH {
   display: grid;
