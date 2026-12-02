@@ -1018,7 +1018,6 @@ input.rng:focus {
     background: var(--panel-alt) !important;
     border: 1px solid var(--border) !important;
     border-radius: 4px !important;
-    margin-bottom: 12px !important;
     max-width: 100% !important;
     overflow-x: auto !important;
     scrollbar-width: none !important;
@@ -5720,8 +5719,8 @@ table.rsk-stat.fl-sum.fl-pl {
   .shell,
   .page,
   .av-app {
-    padding-left: 10px !important;
-    padding-right: 10px !important;
+    padding-left: 0px !important;
+    padding-right: 0px !important;
   }
 
   /* ===== CARD & PANEL — SAMA PERSIS SEPERTI DESKTOP ===== */
@@ -5860,9 +5859,6 @@ table.rsk-stat.fl-sum.fl-pl {
   .chw {
     height: 280px !important;
     min-height: 240px !important;
-    margin-top: 6px !important;
-    border: 1px solid var(--border) !important;
-    border-radius: 4px !important;
     background: var(--bg) !important;
   }
 
@@ -7243,7 +7239,7 @@ html[data-theme="light"] .terminal-page-wrapper .fs-table th {
         border: 1px solid var(--border) !important;
         border-radius: 4px !important;
         box-shadow: none !important;
-        padding: 14px 14px 16px !important;
+        padding: 12px !important;
         max-height: none;
         height: auto !important; /* TINGGI MENYESUAIKAN ISI */
         width: 100% !important; /* LEBAR MENYESUAIKAN KOLOM GRID */
