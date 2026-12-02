@@ -1786,3 +1786,103 @@ export function pfSeri(activeRows, steps = [], eodSource = null, rangeKey = 'YTD
 
 
 
+
+/**
+ * Menyaring dan menyusun daftar investor individu non-pengendali (Smart Money)
+ * lengkap dengan estimasi nilai portofolio berbasis harga EOD.
+ */
+export function buildSmartMoneyList(data, eodData, kongloData = null) {
+  if (!data || !data.entities || !data.edges) return [];
+  const ents = data.entities || {};
+  const edges = data.edges || [];
+  const audits = data.audits || {};
+  const groups = data.groups || {};
+
+  // Kumpulkan nama holder pengendali/konglomerat agar tidak masuk Smart Money
+  const controllerNames = new Set();
+  Object.values(groups).forEach((g) => {
+    (g.members || []).forEach((m) => controllerNames.add(String(m).toUpperCase()));
+    if (g.label) controllerNames.add(String(g.label).toUpperCase());
+  });
+  if (kongloData && Array.isArray(kongloData.groups)) {
+    kongloData.groups.forEach((kg) => {
+      (kg.rows || []).forEach((r) => {
+        if (r.h) controllerNames.add(String(r.h).toUpperCase());
+      });
+    });
+  }
+
+  // Petakan edge keluar dari investor individu non-pengendali
+  const byInvestor = new Map();
+  const corpRe = /\b(PT|CV|TBK|LTD|LIMITED|PTE|CORP|INC|BANK|ASURANSI|DANA PENSIUN|REKSA DANA|YAYASAN|KOPERASI|PEMERINTAH|NEGARA|SECURITIES|SEKURITAS|ASSET|MANAGEMENT|INVESTMENT|HOLDING|CAPITAL|VENTURA|TRUST|FOUNDATION|UNIVERSITY|MINISTRY)\b/i;
+
+  for (const e of edges) {
+    if (!e || !e.from || !e.to || !e.to.startsWith('E:')) continue;
+    const fromEnt = ents[e.from];
+    if (!fromEnt) continue;
+    if (fromEnt.kind === 'issuer' || fromEnt.is_ubo || e.from.startsWith('E:') || e.from.startsWith('UBO:')) continue;
+
+    const label = String(fromEnt.label || e.from.replace(/^[EIUBO]+:/, '')).trim();
+    const upperLabel = label.toUpperCase();
+    if (!label || corpRe.test(label)) continue;
+    if (fromEnt.isController || controllerNames.has(upperLabel)) continue;
+
+    // Cek apakah investor ini menjadi pengendali resmi di audit emiten target
+    const tkr = e.to.slice(2).toUpperCase();
+    const au = audits[e.to];
+    if (au && Array.isArray(au.controllers) && au.controllers.some((c) => String(c).toUpperCase() === upperLabel)) {
+      continue;
+    }
+
+    const shares = Number(e.shares || 0);
+    const pct = Number(e.pct || 0);
+    if (shares <= 0 && pct <= 0) continue;
+
+    const pxObj = getEodClose(tkr, null, eodData);
+    const px = pxObj?.price || 0;
+    const val = shares > 0 && px > 0 ? shares * px : 0;
+
+    if (!byInvestor.has(e.from)) {
+      byInvestor.set(e.from, {
+        key: e.from,
+        name: label,
+        rows: [],
+        totalVal: 0,
+      });
+    }
+    const bucket = byInvestor.get(e.from);
+    const toEnt = ents[e.to] || {};
+    bucket.rows.push({
+      ticker: tkr,
+      issuer: toEnt.companyName || toEnt.label || tkr,
+      pct,
+      shares,
+      price: px,
+      val,
+      _eodDate: pxObj?.date || null,
+    });
+    bucket.totalVal += val;
+  }
+
+  const list = [];
+  for (const inv of byInvestor.values()) {
+    if (!inv.rows.length) continue;
+    inv.rows.sort((a, b) => (b.val - a.val) || (b.pct - a.pct));
+    inv.rows.forEach((r) => {
+      r.weight = inv.totalVal > 0 ? (r.val / inv.totalVal) * 100 : 0;
+    });
+    list.push({
+      key: inv.key,
+      name: inv.name,
+      rows: inv.rows,
+      totalVal: inv.totalVal,
+      issuerCount: inv.rows.length,
+      topTicker: inv.rows[0]?.ticker || '—',
+      topVal: inv.rows[0]?.val || 0,
+    });
+  }
+
+  return list
+    .filter((x) => x.totalVal > 0)
+    .sort((a, b) => b.totalVal - a.totalVal);
+}
