@@ -2042,6 +2042,14 @@ export function getGroupPhoto(label) {
     const danantara = GROUP_PHOTOS['Pemerintah Republik Indonesia – BUMN & Danantara'];
     if (danantara) return danantara;
   }
+  const aliasMap = {
+    'jardine matheson southeast asia limited': 'Jardine Matheson Shouteast Asia Limited',
+    'kelauarga fangiono': 'First Resources Group – Keluarga Fangiono',
+    'djoko sutanto / alfa': 'Alfamart Group / Keluarga Djoko Susanto',
+  };
+  if (aliasMap[target] && GROUP_PHOTOS[aliasMap[target]]) {
+    return GROUP_PHOTOS[aliasMap[target]];
+  }
   for (const [k, v] of Object.entries(GROUP_PHOTOS)) {
     const nk = norm(k);
     if (nk === target || target.startsWith(nk + ' ') || nk.startsWith(target + ' ')) return v;
