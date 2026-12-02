@@ -394,7 +394,7 @@ function openTickerModal(jenis, r) {
 </script>
 
 <template>
-  <div v-if="analysis">
+  <div class="p-4" v-if="analysis">
     <!-- Pemilih Periode -->
     <div v-if="satuSeries.length >= 2" class="ovBar" style="border-top: none; padding-top: 0;">
       <span class="inLbl">Periode pembanding</span>

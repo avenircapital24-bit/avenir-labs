@@ -390,7 +390,7 @@ const activeCardHistorySvg = computed(() => {
 </script>
 
 <template>
-  <div>
+  <div class="p-4">
     <!-- Bilah Ringkasan -->
     <div class="ovStrip">
       <div class="ovKotak">

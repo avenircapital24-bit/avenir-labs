@@ -323,7 +323,7 @@ function jumpToIssuer(ticker) {
 </script>
 
 <template>
-  <div>
+  <div class="p-4">
     <!-- Header Bergaya Portofolio -->
     <div class="lbHead">
       <div>
@@ -381,7 +381,7 @@ function jumpToIssuer(ticker) {
     <div v-if="!visibleGroups.length" class="kosongGrafik">
       Tidak ada grup yang cocok.
     </div>
-    <div v-else>
+    <div v-else class="oi-masonry">
       <div
         v-for="g in visibleGroups"
         :key="g.id"

@@ -263,7 +263,7 @@ const konsChartSvg = computed(() => {
 </script>
 
 <template>
-  <div>
+  <div class="p-4">
     <div
       v-if="!snapshots5.length && historyLoading"
       class="kosongGrafik"
