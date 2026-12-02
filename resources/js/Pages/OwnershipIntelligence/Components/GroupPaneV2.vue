@@ -229,9 +229,11 @@ const allGroupsList = computed(() => {
   }
 
   // Konsolidasi grup duplikat / alias kanonikal (misal Pemerintah RI / BUMN)
+  // dan kecualikan Lo Kheng Hong (dipindahkan ke Smart Money)
   const mergedMap = new Map();
   resultList.forEach((item) => {
     const canonLabel = getCanonicalGroupLabel(item.label || item.nama);
+    if (/^lo\s+kheng\s+hong$/i.test(canonLabel)) return;
     if (!mergedMap.has(canonLabel)) {
       mergedMap.set(canonLabel, {
         ...item,

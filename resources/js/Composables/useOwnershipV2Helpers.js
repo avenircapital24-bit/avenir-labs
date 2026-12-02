@@ -1813,7 +1813,8 @@ export function buildSmartMoneyList(data, eodData, kongloData = null) {
   const groupTokens = [];
   const addToken = (raw) => {
     const b = baku(String(raw || '').replace(/\d+[.,]?\d*%?/g, ''));
-    if (b.length >= 7 && !groupTokens.includes(b)) groupTokens.push(b);
+    // Lo Kheng Hong adalah investor individu Smart Money, bukan konglomerasi
+    if (b.length >= 7 && b !== 'LO KHENG HONG' && !groupTokens.includes(b)) groupTokens.push(b);
   };
   if (kongloData && Array.isArray(kongloData.groups)) {
     kongloData.groups.forEach((g) => {
@@ -2030,7 +2031,13 @@ export function getTickerLogoUrl(tkr, masterStocksMap = null) {
 export function getGroupPhoto(label) {
   if (!label) return null;
   if (GROUP_PHOTOS[label]) return GROUP_PHOTOS[label];
-  const norm = (s) => String(s || '').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
+  const norm = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/^(drs|dr|ir|h|hj)\.?\s+/i, '')
+      .replace(/[–—]/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim();
   const target = norm(label);
   if (
     target === 'pemerintah ri / bumn' ||
@@ -2064,7 +2071,9 @@ export function getGroupPhoto(label) {
 }
 
 export function buildKongloDirectory(kongloData, entities = {}) {
-  const groups = Array.isArray(kongloData?.groups) ? kongloData.groups : [];
+  const groups = (Array.isArray(kongloData?.groups) ? kongloData.groups : []).filter(
+    (g) => !/^lo\s+kheng\s+hong$/i.test(String(g.label || '').trim())
+  );
   return groups.map((g) => {
     const tk = {};
     const ent = [];

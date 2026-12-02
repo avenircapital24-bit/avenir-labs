@@ -602,7 +602,7 @@ function jumpIssuer(tkr) {
       <div class="smPgTop">
         <button type="button" class="smBack" aria-label="Kembali" @click="closePage">‹</button>
         <img
-          v-if="entity.isGroup && getGroupPhoto(entity.name)"
+          v-if="getGroupPhoto(entity.name)"
           class="smPgAvImg"
           :src="getGroupPhoto(entity.name)"
           :alt="entity.name"
@@ -838,7 +838,7 @@ function jumpIssuer(tkr) {
         <div v-else class="smTabBody">
           <div class="smOvH">
             <img
-              v-if="entity.isGroup && getGroupPhoto(entity.name)"
+              v-if="getGroupPhoto(entity.name)"
               class="smPgAvImg"
               :src="getGroupPhoto(entity.name)"
               :alt="entity.name"

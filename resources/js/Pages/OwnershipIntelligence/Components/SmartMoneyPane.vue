@@ -17,6 +17,7 @@ import {
   computePrdReturn,
   fmtDateShortId,
   getTickerLogoUrl,
+  getGroupPhoto,
 } from '@/Composables/useOwnershipV2Helpers';
 import PortfolioDetailPage from './PortfolioDetailPage.vue';
 
@@ -320,7 +321,13 @@ function getInvestorSteps(inv) {
                 transform="rotate(-90 60 60)"
               />
             </svg>
-            <div class="smAvC">{{ getInitials(inv.name) }}</div>
+            <img
+              v-if="getGroupPhoto(inv.name)"
+              class="smAvImg"
+              :src="getGroupPhoto(inv.name)"
+              :alt="inv.name"
+            />
+            <div v-else class="smAvC">{{ getInitials(inv.name) }}</div>
             <div
               v-for="lg in getDonutLogos(inv)"
               :key="lg.ticker"
@@ -499,6 +506,19 @@ function getInvestorSteps(inv) {
   width: 100%;
   height: 100%;
   display: block;
+}
+.smAvImg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 20%;
+  border: 1px solid #263d31;
+  background: #fff;
 }
 .smAvC {
   position: absolute;
