@@ -943,8 +943,21 @@ function jumpIssuer(tkr) {
 .smHoverBar { font-size: 11px; color: #d5e2da; background: #0d1712; border: 1px solid #1d2e26; border-radius: 6px; padding: 3px 8px; font-variant-numeric: tabular-nums; }
 .smLnPrice { min-height: 260px; }
 .smLoSm { width: 24px; height: 24px; }
+.tableWrap { width: 100%; overflow-x: auto; }
+.smHold { width: 100%; border-collapse: collapse; }
+.smHold thead th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7C8B84;
+  border-bottom: 1px solid #1d2e26;
+  white-space: nowrap;
+}
+.smHold thead th.smSrt:hover { color: #35d68f; }
 .smHoldRow { cursor: pointer; }
-.smHoldRow td { padding: 7px 6px !important; vertical-align: top; }
+.smHoldRow:hover { background: rgba(53, 214, 143, 0.04); }
+.smHoldRow td { padding: 9px 10px !important; vertical-align: top; border-bottom: 1px solid #13201a; }
 .smHoldTop { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: #f2f7f4; }
 .smHoldCo { font-size: 11px; color: #8da196; line-height: 1.25; margin-top: 1px; }
 .smHoldMeta { font-size: 10.5px; color: #6b7d75; margin-top: 1px; }
