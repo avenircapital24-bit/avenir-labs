@@ -309,10 +309,12 @@ function showFullSummaryModal() {
             </div>
           </div>
           <div class="ft-controls">
-            <div class="ft-control-tabs">
-              <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Semua Arus</button><button data-m="cfo">Operasi</button><button data-m="fcf">FCF</button></span>
-              <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
-            </div>
+            <div class="ft-control-tabs" style="  display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Semua Arus</button><button
+                data-m="cfo">Operasi</button><button data-m="fcf">FCF</button></span>
+            <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per
+                kuartal</button></span>
+          </div>
             <div class="ft-head" id="cfHead"></div>
           </div>
           <div class="rsk-cw ft-chart-wrap"><canvas id="cfChart"></canvas></div>
@@ -429,7 +431,7 @@ function showFullSummaryModal() {
               <div class="h">alur pendapatan hingga laba bersih &middot; struktur biaya perusahaan</div>
             </div>
           </div>
-          <div class="flex items-center justify-between gap-2 mb-3 max-w-full">
+          <div class="flex flex-col items-stretch gap-2 mb-3 max-w-full sm:flex-row sm:items-center sm:justify-between">
             <span class="ch-grp ft-tabs" id="snkBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
             
             <div class="flex items-center gap-2">
@@ -502,10 +504,6 @@ function showFullSummaryModal() {
               <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
             </div>
             <div class="ft-head" id="ftHead"></div>
-          </div>
-          <div class="chd-scroll-arrows">
-            <button type="button" @click="shiftFinChart('cfChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
-            <button type="button" @click="shiftFinChart('cfChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
           </div>
         </div>
         <div class="rsk-cw h-[280px]"><canvas id="ftChart"></canvas></div>
