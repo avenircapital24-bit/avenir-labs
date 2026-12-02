@@ -504,8 +504,8 @@ onUnmounted(() => {
 
         <!-- Konten Utama -->
         <div class="oi-content">
-          <!-- Page Header -->
-          <div class="phead">
+          <!-- Page Header (Hanya di Tab Pemegang Saham) -->
+          <div v-show="currentTab === 'shPane'" class="phead">
             <div>
               <div class="crumb">Desk Brief › <b>Ownership Intelligence</b></div>
               <div class="ptitle">Ownership Intelligence</div>
