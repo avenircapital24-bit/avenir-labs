@@ -315,12 +315,22 @@ function fmtSignedSharesExact(v) {
 .kmWrap { display: flex; flex-direction: column; gap: 10px; }
 .kmPer { display: flex; flex-direction: column; gap: 6px; }
 .kmPL { font-size: 11px; color: #7C8B84; font-weight: 500; }
-.kmChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kmChips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
 .kmChip {
   padding: 5px 11px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   border: 1px solid #22392d;
   background: rgba(255, 255, 255, 0.02);
   color: #9ab3a5;
@@ -365,13 +375,15 @@ function fmtSignedSharesExact(v) {
   border: 1px solid #1d2e26;
   border-radius: 12px;
   padding: 13px 14px;
+  min-width: 0;
+  overflow: hidden;
   cursor: pointer;
   transition: border-color 0.15s;
 }
 .kmCard:hover:not(.kmDiam) { border-color: #2f5442; }
 .kmCard.kmDiam { opacity: 0.48; cursor: default; }
 .kmHead { display: flex; align-items: center; gap: 11px; }
-.kmAv { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; flex-shrink: 0; border: 1px solid #263d31; }
+.kmAv { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; object-position: center 20%; flex-shrink: 0; border: 1px solid #263d31; background: #fff; }
 .kmAv.kmIni {
   display: flex;
   align-items: center;
@@ -407,9 +419,10 @@ function fmtSignedSharesExact(v) {
 .kmTop { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; align-items: center; font-size: 11.5px; }
 .kmTop b { color: #e6efe9; }
 .kmInv { color: #8da196; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kmTbl { margin-top: 10px; overflow-x: auto; border-top: 1px solid #16241d; padding-top: 8px; }
+.kmTbl { margin-top: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid #16241d; padding-top: 8px; }
 .kmTbl table { width: 100%; border-collapse: collapse; font-size: 11px; }
-.kmTbl th { text-align: left; color: #7C8B84; font-weight: 600; padding: 5px 6px; border-bottom: 1px solid #1d2e26; }
-.kmTbl td { padding: 6px; border-bottom: 1px solid #14211b; color: #d5e2da; }
+.kmTbl th { text-align: left; color: #7C8B84; font-weight: 600; padding: 5px 8px; border-bottom: 1px solid #1d2e26; white-space: nowrap; }
+.kmTbl td { padding: 6px 8px; border-bottom: 1px solid #14211b; color: #d5e2da; white-space: nowrap; }
+.kmTbl td:nth-child(2) { white-space: normal; min-width: 110px; max-width: 200px; }
 .num { font-variant-numeric: tabular-nums; }
 </style>

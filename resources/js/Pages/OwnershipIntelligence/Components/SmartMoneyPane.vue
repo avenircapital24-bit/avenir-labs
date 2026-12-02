@@ -16,6 +16,8 @@ import {
   buildSmartMoneyList,
   computePrdReturn,
   fmtDateShortId,
+  getTickerLogoUrl,
+  getGroupPhoto,
 } from '@/Composables/useOwnershipV2Helpers';
 import PortfolioDetailPage from './PortfolioDetailPage.vue';
 
@@ -144,7 +146,7 @@ function jumpToIssuer(ticker) {
   emit('navigate-issuer', ticker);
 }
 
-const DONUT_COLORS = ['#4B6BFB', '#3F5CE6', '#3550CC', '#2D45B3', '#263B9A', '#1F3180', '#192968'];
+const DONUT_COLORS = ['#3B82F6', '#EF4444', '#F97316', '#6089C9', '#C76B6B', '#CC8854', '#8CA7D6', '#D49494', '#D9AA82'];
 
 function getInitials(name) {
   const parts = String(name || '')
@@ -159,10 +161,11 @@ function getInitials(name) {
 
 function getDonutArcs(inv) {
   if (!inv || !inv.rows.length || !inv.totalVal) return [];
+  const rows = [...inv.rows].sort((a, b) => (b.val || 0) - (a.val || 0));
   const R = 44;
   const C = 2 * Math.PI * R;
   let offset = 0;
-  return inv.rows.slice(0, 7).map((r, i) => {
+  return rows.slice(0, 7).map((r, i) => {
     const frac = Math.max(0.01, r.val / inv.totalVal);
     const len = frac * C;
     const arc = {
@@ -175,6 +178,8 @@ function getDonutArcs(inv) {
     return arc;
   });
 }
+
+const failedLogos = ref({});
 
 function getDonutLogos(inv) {
   if (!inv || !inv.rows.length || !inv.totalVal) return [];
@@ -189,7 +194,7 @@ function getDonutLogos(inv) {
     const radPct = 40; // 48/120 = 40%
     return {
       ticker: r.ticker,
-      logo: ms[r.ticker]?.logo_url || '',
+      logo: getTickerLogoUrl(r.ticker, ms),
       left: `${(50 + Math.cos(ang) * radPct).toFixed(1)}%`,
       top: `${(50 + Math.sin(ang) * radPct).toFixed(1)}%`,
     };
@@ -316,7 +321,13 @@ function getInvestorSteps(inv) {
                 transform="rotate(-90 60 60)"
               />
             </svg>
-            <div class="smAvC">{{ getInitials(inv.name) }}</div>
+            <img
+              v-if="getGroupPhoto(inv.name)"
+              class="smAvImg"
+              :src="getGroupPhoto(inv.name)"
+              :alt="inv.name"
+            />
+            <div v-else class="smAvC">{{ getInitials(inv.name) }}</div>
             <div
               v-for="lg in getDonutLogos(inv)"
               :key="lg.ticker"
@@ -324,7 +335,12 @@ function getInvestorSteps(inv) {
               :style="{ left: lg.left, top: lg.top }"
               :title="lg.ticker"
             >
-              <img v-if="lg.logo" :src="lg.logo" :alt="lg.ticker" />
+              <img
+                v-if="lg.logo && !failedLogos[lg.ticker]"
+                :src="lg.logo"
+                :alt="lg.ticker"
+                @error="failedLogos[lg.ticker] = true"
+              />
               <span v-else>{{ lg.ticker.slice(0, 2) }}</span>
             </div>
           </div>
@@ -494,6 +510,19 @@ function getInvestorSteps(inv) {
   width: 100%;
   height: 100%;
   display: block;
+}
+.smAvImg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 20%;
+  border: 1px solid #263d31;
+  background: #fff;
 }
 .smAvC {
   position: absolute;

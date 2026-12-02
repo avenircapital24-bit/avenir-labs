@@ -22,6 +22,7 @@ import {
   buildKongloGroupPortfolio,
   pfLangkahForGroup,
   getGroupPhoto,
+  getTickerLogoUrl,
   buildKongloDirectory,
   isMemberOfKongloGroup,
   computeKongloMove1,
@@ -89,19 +90,24 @@ const totalSharesMap = computed(() => {
   return buildGroupTotalSharesMap(rawOwnershipData.value);
 });
 
+const GOV_CANONICAL_LABEL = 'Pemerintah Republik Indonesia – BUMN & Danantara';
 const GROUP_CANONICAL_NAMES = {
-  'PEMERINTAH REPUBLIK INDONESIA': 'Pemerintah RI / BUMN',
-  'PEMERINTAH REPUBLIK INDONESIA – BUMN': 'Pemerintah RI / BUMN',
-  'PEMERINTAH REPUBLIK INDONESIA - BUMN': 'Pemerintah RI / BUMN',
-  'BUMN': 'Pemerintah RI / BUMN',
+  'PEMERINTAH REPUBLIK INDONESIA': GOV_CANONICAL_LABEL,
+  'PEMERINTAH REPUBLIK INDONESIA – BUMN': GOV_CANONICAL_LABEL,
+  'PEMERINTAH REPUBLIK INDONESIA - BUMN': GOV_CANONICAL_LABEL,
+  'PEMERINTAH REPUBLIK INDONESIA – BUMN & DANANTARA': GOV_CANONICAL_LABEL,
+  'PEMERINTAH REPUBLIK INDONESIA - BUMN & DANANTARA': GOV_CANONICAL_LABEL,
+  'PEMERINTAH RI / BUMN': GOV_CANONICAL_LABEL,
+  'PEMERINTAH RI': GOV_CANONICAL_LABEL,
+  'BUMN': GOV_CANONICAL_LABEL,
 };
 
 function getCanonicalGroupLabel(label) {
   const norm = String(label || '').trim();
   const up = norm.toUpperCase();
   if (GROUP_CANONICAL_NAMES[up]) return GROUP_CANONICAL_NAMES[up];
-  if (up.startsWith('PEMERINTAH REPUBLIK INDONESIA') || (up.includes('PEMERINTAH') && up.includes('BUMN'))) {
-    return 'Pemerintah RI / BUMN';
+  if (up.startsWith('PEMERINTAH REPUBLIK INDONESIA') || up.includes('DANANTARA') || (up.includes('PEMERINTAH') && up.includes('BUMN'))) {
+    return GOV_CANONICAL_LABEL;
   }
   return norm;
 }
@@ -223,9 +229,11 @@ const allGroupsList = computed(() => {
   }
 
   // Konsolidasi grup duplikat / alias kanonikal (misal Pemerintah RI / BUMN)
+  // dan kecualikan Lo Kheng Hong (dipindahkan ke Smart Money)
   const mergedMap = new Map();
   resultList.forEach((item) => {
     const canonLabel = getCanonicalGroupLabel(item.label || item.nama);
+    if (/^lo\s+kheng\s+hong$/i.test(canonLabel)) return;
     if (!mergedMap.has(canonLabel)) {
       mergedMap.set(canonLabel, {
         ...item,
@@ -290,7 +298,7 @@ function getGroupSteps(g) {
   return pfLangkahForGroup(rawOwnershipData.value, g.portfolio);
 }
 
-const GP_DONUT_COLORS = ['#4B6BFB', '#3F5CE6', '#3550CC', '#2D45B3', '#263B9A', '#1F3180', '#192968'];
+const GP_DONUT_COLORS = ['#3B82F6', '#EF4444', '#F97316', '#6089C9', '#C76B6B', '#CC8854', '#8CA7D6', '#D49494', '#D9AA82'];
 
 function getGroupInitials(label) {
   const parts = String(label || '')
@@ -305,7 +313,8 @@ function getGroupInitials(label) {
 }
 
 function getGroupDonutArcs(g) {
-  const rows = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
+  const raw = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
+  const rows = [...raw].sort((a, b) => (b.nilai || 0) - (a.nilai || 0));
   const tot = g?.portfolio?.total || 0;
   if (!rows.length || !tot) return [];
   const R = 44;
@@ -325,6 +334,8 @@ function getGroupDonutArcs(g) {
   });
 }
 
+const failedLogos = ref({});
+
 function getGroupDonutLogos(g) {
   const rows = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
   const tot = g?.portfolio?.total || 0;
@@ -340,7 +351,7 @@ function getGroupDonutLogos(g) {
     const radPct = 40;
     return {
       ticker: r.t,
-      logo: ms[r.t]?.logo_url || '',
+      logo: getTickerLogoUrl(r.t, ms),
       left: `${(50 + Math.cos(ang) * radPct).toFixed(1)}%`,
       top: `${(50 + Math.sin(ang) * radPct).toFixed(1)}%`,
     };
@@ -568,7 +579,12 @@ function jumpToIssuer(ticker) {
               :style="{ left: lg.left, top: lg.top }"
               :title="lg.ticker"
             >
-              <img v-if="lg.logo" :src="lg.logo" :alt="lg.ticker" />
+              <img
+                v-if="lg.logo && !failedLogos[lg.ticker]"
+                :src="lg.logo"
+                :alt="lg.ticker"
+                @error="failedLogos[lg.ticker] = true"
+              />
               <span v-else>{{ lg.ticker.slice(0, 2) }}</span>
             </div>
           </div>
@@ -862,19 +878,10 @@ function jumpToIssuer(ticker) {
 .gpChs { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
 .gpCh { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #c7d6cd; }
 .gpUpd { margin-top: 10px; font-size: 11px; color: #6b7d75; }
-.gpSmAvImg { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; object-fit: cover; border: 1px solid #263d31; }
-@media (max-width: 1100px) { .gpGrid { column-count: 2; } }
-@media (max-width: 600px) {
-  .gpGrid { column-count: 1; column-gap: 0; }
-  .gpCard { margin-bottom: 16px; }
-  .gpSmCard { gap: 8px; padding: 14px 12px; }
-  .gpSmDn { width: 88px; height: 88px; }
-  .gpSmAvC { width: 42px; height: 42px; margin: -21px 0 0 -21px; font-size: 13px; }
-  .gpSmLg { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
-  .gpSmT { font-size: 15px; }
-}
-.gpCard { width: 100%; margin: 0 0 12px; break-inside: avoid; background: #0f1513; border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 0; overflow: hidden; }
-.gpCard.open { border-color: rgba(70, 196, 110, .4); }
+.gpSmAvImg { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; object-fit: cover; object-position: center 20%; border: 1px solid #263d31; background: #fff; }
+@media (max-width: 600px) { .gpGrid { grid-template-columns: 1fr; } }
+.gpCard { background: #0f1513; border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 0; overflow: hidden; }
+.gpCard.open { grid-column: 1 / -1; border-color: rgba(70, 196, 110, .4); }
 .gpSmCard { display: flex; justify-content: space-between; gap: 12px; padding: 18px 18px 16px; cursor: pointer; }
 .gpSmCard:hover { background: rgba(70, 196, 110, 0.03); }
 .gpSmL { min-width: 0; flex: 1; display: flex; flex-direction: column; }
@@ -895,7 +902,8 @@ function jumpToIssuer(ticker) {
 .gpV { font-size: 15px; font-weight: 700; color: var(--green, #46C46E); }
 .gpCh { color: var(--muted, #B6B6B0); width: 14px; text-align: center; }
 .gpMini { height: 6px !important; margin: 10px 0 0; }
-.gpBody { margin-top: 12px; border-top: 1px solid var(--line, #1E2925); padding-top: 12px; }
+.gpBody { margin-top: 12px; border-top: 1px solid var(--line, #1E2925); padding: 12px 16px 16px; min-width: 0; }
+.gpBody .tableWrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .gpVia { margin-top: 2px; line-height: 1.35; white-space: normal; }
 .gpVia b { color: var(--green, #46C46E); font-weight: 600; }
 .lbBar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #131c18; gap: 1px; }

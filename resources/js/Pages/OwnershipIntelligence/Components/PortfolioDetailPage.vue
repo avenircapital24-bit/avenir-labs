@@ -17,6 +17,7 @@ import {
   computePrdReturn,
   computeTimeWeightedVsIhsg,
   fmtDateLongId,
+  getTickerLogoUrl,
 } from '@/Composables/useOwnershipV2Helpers';
 import PortfolioValueChart from './PortfolioValueChart.vue';
 
@@ -33,8 +34,33 @@ const selectedTicker = ref(null);
 const holdSearch = ref('');
 const holdSort = ref('p-1'); // 'p-1' | 'p1' | 's-1' | 's1'
 const tabStateByKey = ref({});
+const priceHoverIdx = ref(null);
+const ovHoverIdx = ref(null);
+const priceSvgRef = ref(null);
+const ovSvgRef = ref(null);
 
-const DONUT_COLORS = ['#4B6BFB', '#3F5CE6', '#3550CC', '#2D45B3', '#263B9A', '#1F3180', '#192968'];
+function getScrubIdx(e, svgEl, chartObj) {
+  if (!svgEl || !chartObj?.pts?.length) return null;
+  const rect = svgEl.getBoundingClientRect();
+  if (!rect.width) return null;
+  const clientX = e.touches?.[0]?.clientX ?? e.changedTouches?.[0]?.clientX ?? e.clientX;
+  if (clientX == null) return null;
+  const xSvg = ((clientX - rect.left) / rect.width) * chartObj.w;
+  let best = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < chartObj.pts.length; i++) {
+    const dist = Math.abs(chartObj.pts[i].x - xSvg);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = i;
+    }
+  }
+  return best;
+}
+
+const DONUT_COLORS = ['#3B82F6', '#EF4444', '#F97316', '#6089C9', '#C76B6B', '#CC8854', '#8CA7D6', '#D49494', '#D9AA82'];
+
+let savedScrollY = 0;
 
 watch(
   () => props.entity?.key,
@@ -50,6 +76,9 @@ watch(
       };
     }
     if (newKey) {
+      if (!oldKey && typeof window !== 'undefined') {
+        savedScrollY = window.scrollY || 0;
+      }
       const saved = tabStateByKey.value[newKey];
       activeTab.value = saved?.activeTab || 'akt';
       actFilter.value = saved?.actFilter || 'all';
@@ -61,32 +90,18 @@ watch(
       if (typeof document !== 'undefined') {
         document.documentElement.classList.add('smLock');
       }
-      if (typeof window !== 'undefined' && !(window.history.state && window.history.state.smPage)) {
-        try {
-          window.history.pushState({ smPage: 1 }, '');
-        } catch {
-          // ignore
-        }
-      }
     } else if (typeof document !== 'undefined') {
       document.documentElement.classList.remove('smLock');
+      if (typeof window !== 'undefined' && savedScrollY > 0) {
+        requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
+      }
     }
   },
   { immediate: true }
 );
 
 function closePage() {
-  if (typeof window !== 'undefined' && window.history.state && window.history.state.smPage) {
-    window.history.back();
-    return;
-  }
   emit('close');
-}
-
-function handlePopState() {
-  if (props.entity) {
-    emit('close');
-  }
 }
 
 function handleKeyDown(e) {
@@ -95,17 +110,79 @@ function handleKeyDown(e) {
   }
 }
 
+const winW = ref(typeof window !== 'undefined' ? window.innerWidth : 1024);
+
+function onResize() {
+  if (typeof window !== 'undefined') winW.value = window.innerWidth;
+}
+
+function beiTick(px) {
+  if (px < 200) return 1;
+  if (px < 500) return 2;
+  if (px < 2000) return 5;
+  if (px < 5000) return 10;
+  return 25;
+}
+
+function buildNicePriceScale(minRaw, maxRaw) {
+  const span = Math.max(1, maxRaw - minRaw);
+  const mid = (minRaw + maxRaw) / 2;
+  const tick = beiTick(mid);
+  const targetStep = span / 4;
+  const pow10 = Math.pow(10, Math.floor(Math.log10(Math.max(1, targetStep))));
+  const candidates = [1, 2, 2.5, 5, 10].map((m) => m * pow10);
+  let step = candidates.find((c) => c >= targetStep) || (10 * pow10);
+  step = Math.max(tick, Math.ceil(step / tick) * tick);
+  let mn = Math.floor(minRaw / step) * step;
+  let mx = Math.ceil(maxRaw / step) * step;
+  if (mn === mx) {
+    mn = Math.max(0, mn - step);
+    mx += step;
+  }
+  const ticks = [];
+  for (let v = mn; v <= mx + step * 0.001; v += step) {
+    ticks.push(Math.round(v));
+  }
+  return { mn, mx, ticks };
+}
+
+function buildMonthlyXTicks(dates, XFn, maxLabels = 6) {
+  if (!dates.length) return [];
+  const bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const multiYear = dates[0].slice(0, 4) !== dates[dates.length - 1].slice(0, 4);
+  const monthFirsts = [];
+  let prevYm = '';
+  dates.forEach((d) => {
+    const ym = d.slice(0, 7);
+    if (ym !== prevYm) {
+      prevYm = ym;
+      monthFirsts.push(d);
+    }
+  });
+  const stride = Math.max(1, Math.ceil(monthFirsts.length / maxLabels));
+  const picked = monthFirsts.filter((_, i) => i % stride === 0);
+  const lastD = dates[dates.length - 1];
+  if (picked.length && Date.parse(lastD) - Date.parse(picked[picked.length - 1]) > 18 * 864e5) {
+    // Biarkan sumbu kanan tetap bersih tanpa bertabrakan
+  }
+  return picked.map((d) => {
+    const [y, m] = d.split('-');
+    const lbl = multiYear ? `${bln[Number(m) - 1]} '${y.slice(2)}` : bln[Number(m) - 1];
+    return { x: XFn(d), label: lbl, anchor: 'middle' };
+  });
+}
+
 onMounted(() => {
   if (typeof window !== 'undefined') {
-    window.addEventListener('popstate', handlePopState);
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', onResize);
   }
 });
 
 onUnmounted(() => {
   if (typeof window !== 'undefined') {
-    window.removeEventListener('popstate', handlePopState);
     window.removeEventListener('keydown', handleKeyDown);
+    window.removeEventListener('resize', onResize);
   }
   if (typeof document !== 'undefined') {
     document.documentElement.classList.remove('smLock');
@@ -155,7 +232,7 @@ const prdReturn = computed(() => {
   return computedRet != null ? computedRet : (props.entity.retPct ?? null);
 });
 
-// Tab 1: Aktivitas Trading (aggregated per ticker)
+// Tab 1: Aktivitas Trading (aggregated per ticker sepanjang 2026; persentase porsi per bulan terakhir transaksi)
 const aggAktRows = computed(() => {
   const sr = satuSeries.value;
   const map = new Map();
@@ -186,8 +263,14 @@ const aggAktRows = computed(() => {
   });
 
   return Array.from(map.values()).map((x) => {
-    const p0 = sr.length ? porsiAtMonth(props.entity, x.t, 0, rawOwnershipData.value, historyOwnershipData.value) : null;
-    const p1 = sr.length ? porsiAtMonth(props.entity, x.t, sr.length - 1, rawOwnershipData.value, historyOwnershipData.value) : null;
+    let idx1 = sr.length - 1;
+    if (sr.length && x.d1) {
+      const found = sr.findIndex((s) => s.date >= x.d1);
+      idx1 = found >= 0 ? found : sr.length - 1;
+    }
+    const idx0 = Math.max(0, idx1 - 1);
+    const p0 = sr.length ? porsiAtMonth(props.entity, x.t, idx0, rawOwnershipData.value, historyOwnershipData.value) : null;
+    const p1 = sr.length ? porsiAtMonth(props.entity, x.t, idx1, rawOwnershipData.value, historyOwnershipData.value) : null;
     const dp = p1 != null && p0 != null ? p1 - p0 : null;
     const net = x.beli - x.jual;
     const rel = x.ds && p0 > 0 && dp != null ? (100 * dp) / p0 : null;
@@ -230,8 +313,13 @@ const filteredAggRows = computed(() => {
 const activeTicker = computed(() => {
   const rows = filteredAggRows.value;
   if (selectedTicker.value && rows.some((r) => r.t === selectedTicker.value)) return selectedTicker.value;
-  return rows[0]?.t || null;
+  return null;
 });
+
+function toggleTickerChart(tkr) {
+  priceHoverIdx.value = null;
+  selectedTicker.value = selectedTicker.value === tkr ? null : tkr;
+}
 
 function toggleActSort(col) {
   const cur = actSort.value;
@@ -258,11 +346,15 @@ const priceChartSvg = computed(() => {
 
   const mnRaw = Math.min(...serie.map((x) => x[1]));
   const mxRaw = Math.max(...serie.map((x) => x[1]));
-  const pad = (mxRaw - mnRaw) * 0.08 || 1;
-  const mn = mnRaw - pad;
-  const mx = mxRaw + pad;
+  const { mn, mx, ticks } = buildNicePriceScale(mnRaw, mxRaw);
 
-  const w = 720, h = 400, L = 48, R = 10, T = 28, B = 24;
+  const isMob = winW.value < 640;
+  const w = isMob ? 380 : 720;
+  const h = isMob ? 250 : 340;
+  const L = isMob ? 42 : 52;
+  const R = 14;
+  const T = 28;
+  const B = 24;
   const t0 = Date.parse(serie[0][0]);
   const t1 = Date.parse(serie[serie.length - 1][0]);
   const X = (d) => L + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (w - L - R);
@@ -271,40 +363,60 @@ const priceChartSvg = computed(() => {
   const linePath = serie.map((x, i) => `${i ? 'L' : 'M'}${X(x[0]).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(' ');
   const areaPath = `${linePath} L${X(serie[serie.length - 1][0]).toFixed(1)},${h - B} L${L},${h - B} Z`;
 
-  const yTicks = [mx - pad, (mx + mn) / 2, mn + pad].map((v) => ({
+  const yTicks = ticks.map((v) => ({
     y: Y(v),
-    label: Math.round(v).toLocaleString('id-ID'),
+    label: v.toLocaleString('id-ID'),
   }));
-  const xTicks = [
-    { x: X(serie[0][0]), label: fmtDateLongId(serie[0][0]), anchor: 'start' },
-    { x: X(serie[Math.floor(serie.length / 2)][0]), label: fmtDateLongId(serie[Math.floor(serie.length / 2)][0]), anchor: 'middle' },
-    { x: X(serie[serie.length - 1][0]), label: fmtDateLongId(serie[serie.length - 1][0]), anchor: 'end' },
-  ];
+  const xTicks = buildMonthlyXTicks(serie.map((x) => x[0]), X, isMob ? 5 : 8);
+
+  const pts = serie.map((x, idx) => ({
+    idx,
+    d: x[0],
+    label: fmtDateLongId(x[0]),
+    v: x[1],
+    x: X(x[0]),
+    y: Y(x[1]),
+  }));
 
   const marks = aktivitasRows.value
     .filter((r) => r.t === tkr)
     .map((m) => {
-      let d = m.d;
+      // Data KSEI 1% bulanan tidak punya tanggal pasti -> letakkan marker B/S di tanggal 15 bulan tsb
+      let d = m.d0 ? `${m.d.slice(0, 7)}-15` : m.d;
       if (d < serie[0][0]) return null;
       if (d > serie[serie.length - 1][0]) d = serie[serie.length - 1][0];
-      let v = serie[0][1];
+      let ptIdx = 0;
       for (let i = serie.length - 1; i >= 0; i--) {
         if (serie[i][0] <= d) {
-          v = serie[i][1];
+          ptIdx = i;
           break;
         }
       }
       return {
+        ptIdx,
+        d: m.d,
         x: X(d),
-        y: Y(v),
+        y: Y(serie[ptIdx][1]),
         beli: m.beli,
+        ds: m.ds,
+        v: m.v,
+        sum: m.sum,
         color: m.beli ? OI_COLORS.green : OI_COLORS.red,
-        tip: `${fmtDateLongId(m.d)} · ${m.beli ? 'Beli' : 'Jual'}`,
+        tip: `${fmtDateLongId(m.d)} · ${m.beli ? 'Beli' : 'Jual'} ${Math.round(Math.abs(m.ds || 0)).toLocaleString('id-ID')} saham (${fmtRupiahShort(m.v || 0)}) · ${m.sum}`,
       };
     })
     .filter(Boolean);
 
-  return { w, h, L, R, last, df, pct, linePath, areaPath, yTicks, xTicks, marks };
+  return { w, h, L, R, T, B, last, df, pct, linePath, areaPath, yTicks, xTicks, pts, marks };
+});
+
+const priceHoverInfo = computed(() => {
+  const ch = priceChartSvg.value;
+  if (!ch || priceHoverIdx.value == null) return null;
+  const pt = ch.pts[priceHoverIdx.value];
+  if (!pt) return null;
+  const txs = ch.marks.filter((m) => m.ptIdx === pt.idx || m.d === pt.d);
+  return { pt, txs };
 });
 
 // Tab 2: Holdings (6 + Lainnya)
@@ -372,7 +484,13 @@ const ovChartSvg = computed(() => {
   const mn = mnRaw - pad;
   const mx = mxRaw + pad;
 
-  const w = 720, h = 230, L = 48, R = 10, T = 12, Bt = 22;
+  const isMob = winW.value < 640;
+  const w = isMob ? 380 : 720;
+  const h = isMob ? 240 : 320;
+  const L = isMob ? 46 : 54;
+  const R = 14;
+  const T = 14;
+  const Bt = 24;
   const t0 = Date.parse(A[0][0]);
   const t1 = Date.parse(A[A.length - 1][0]);
   const X = (d) => L + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (w - L - R);
@@ -381,28 +499,44 @@ const ovChartSvg = computed(() => {
 
   const yTicks = [mx - pad, (mx + mn) / 2, mn + pad].map((v) => ({
     y: Y(v),
-    label: `${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`,
+    label: `${Math.round(v).toLocaleString('id-ID')}%`,
   }));
-  const xTicks = [
-    { x: X(A[0][0]), label: fmtDateLongId(A[0][0]), anchor: 'start' },
-    { x: X(A[Math.floor(A.length / 2)][0]), label: fmtDateLongId(A[Math.floor(A.length / 2)][0]), anchor: 'middle' },
-    { x: X(A[A.length - 1][0]), label: fmtDateLongId(A[A.length - 1][0]), anchor: 'end' },
-  ];
+  const xTicks = buildMonthlyXTicks(A.map((x) => x[0]), X, isMob ? 5 : 7);
+
+  const pts = A.map((a, idx) => ({
+    idx,
+    d: a[0],
+    label: fmtDateLongId(a[0]),
+    vA: a[1],
+    vB: B[idx]?.[1] ?? 0,
+    x: X(a[0]),
+    yA: Y(a[1]),
+    yB: Y(B[idx]?.[1] ?? 0),
+  }));
 
   return {
     w,
     h,
     L,
     R,
+    T,
+    Bt,
     zeroY: mn < 0 && mx > 0 ? Y(0) : null,
     pathA: buildPath(A),
     pathB: buildPath(B),
     yTicks,
     xTicks,
+    pts,
     startLabel: fmtDateLongId(A[0][0]),
     portRet: tw.portRet,
     ihsgRet: tw.ihsgRet,
   };
+});
+
+const ovHoverPoint = computed(() => {
+  const ch = ovChartSvg.value;
+  if (!ch || ovHoverIdx.value == null) return null;
+  return ch.pts[ovHoverIdx.value] || null;
 });
 
 const ringkasanDesc = computed(() => {
@@ -416,9 +550,7 @@ const ringkasanDesc = computed(() => {
 });
 
 function getLogoSrc(tkr) {
-  const b64 = masterStocks.value?.[tkr]?.logo;
-  if (b64) return `data:image/png;base64,${b64}`;
-  return `https://assets.stockbit.com/logos/companies/${tkr}.png`;
+  return getTickerLogoUrl(tkr, masterStocks.value);
 }
 
 function fmtSignedPct(v) {
@@ -470,7 +602,7 @@ function jumpIssuer(tkr) {
       <div class="smPgTop">
         <button type="button" class="smBack" aria-label="Kembali" @click="closePage">‹</button>
         <img
-          v-if="entity.isGroup && getGroupPhoto(entity.name)"
+          v-if="getGroupPhoto(entity.name)"
           class="smPgAvImg"
           :src="getGroupPhoto(entity.name)"
           :alt="entity.name"
@@ -513,46 +645,7 @@ function jumpIssuer(tkr) {
             <button type="button" class="smPil" :class="{ on: actFilter === 'sell' }" @click="actFilter = 'sell'">Jual</button>
           </div>
 
-          <!-- Selected Ticker Header & YTD Price Chart -->
-          <template v-if="activeTicker">
-            <div class="smSelH">
-              <span class="smLo">
-                <img :src="getLogoSrc(activeTicker)" :alt="activeTicker" @error="$event.target.style.display='none'" />
-              </span>
-              <div style="flex:1;min-width:0;">
-                <div class="smTk" style="cursor:pointer" @click="jumpIssuer(activeTicker)">{{ activeTicker }}</div>
-                <div class="shSub">{{ (entitiesMap[`E:${activeTicker}`]?.label || '').slice(0, 48) }}</div>
-              </div>
-              <div v-if="priceChartSvg" class="smPx" :style="{ color: priceChartSvg.df >= 0 ? OI_COLORS.green : OI_COLORS.red }">
-                {{ Math.round(priceChartSvg.last).toLocaleString('id-ID') }}
-                <span>{{ priceChartSvg.df >= 0 ? '▲' : '▼' }} {{ fmtSignedPct(priceChartSvg.pct) }}</span>
-              </div>
-            </div>
-
-            <div class="kmPL" style="margin: 8px 0 4px;">Harga YTD</div>
-            <div class="smChart">
-              <svg v-if="priceChartSvg" class="smLn smLnPrice" :viewBox="`0 0 ${priceChartSvg.w} ${priceChartSvg.h}`" preserveAspectRatio="none">
-                <g fill="#7C8B84" font-size="10">
-                  <template v-for="(yt, yi) in priceChartSvg.yTicks" :key="yi">
-                    <text :x="priceChartSvg.L - 6" :y="yt.y + 4" text-anchor="end">{{ yt.label }}</text>
-                    <line :x1="priceChartSvg.L" :x2="priceChartSvg.w - priceChartSvg.R" :y1="yt.y" :y2="yt.y" stroke="#1d2824" stroke-dasharray="2 4" />
-                  </template>
-                  <text v-for="(xt, xi) in priceChartSvg.xTicks" :key="xi" :x="xt.x" :y="priceChartSvg.h - 5" :text-anchor="xt.anchor">{{ xt.label }}</text>
-                </g>
-                <path :d="priceChartSvg.areaPath" fill="rgba(75,107,251,.10)" />
-                <path :d="priceChartSvg.linePath" fill="none" stroke="#4B6BFB" stroke-width="1.6" />
-                <g v-for="(mk, mi) in priceChartSvg.marks" :key="mi">
-                  <title>{{ mk.tip }}</title>
-                  <circle :cx="mk.x" :cy="mk.y" r="4" :fill="mk.color" />
-                  <rect :x="mk.x - 8" :y="mk.y - 26" width="16" height="16" rx="3" :fill="mk.color" />
-                  <text :x="mk.x" :y="mk.y - 14" text-anchor="middle" fill="#0b1210" font-weight="700" font-size="11">{{ mk.beli ? 'B' : 'S' }}</text>
-                </g>
-              </svg>
-              <div v-else class="kosongGrafik">Data harga YTD belum tersedia.</div>
-            </div>
-          </template>
-
-          <!-- Aggregated Issuer List -->
+          <!-- Aggregated Issuer List (grafik Harga YTD muncul inline di dalam kartu yang diklik) -->
           <div class="smAgL">
             <template v-if="filteredAggRows.length">
               <div class="smAgH">
@@ -570,36 +663,98 @@ function jumpIssuer(tkr) {
               <div
                 v-for="r in filteredAggRows"
                 :key="r.t"
-                class="smAg"
+                class="smAgCard"
                 :class="{ on: r.t === activeTicker }"
-                @click="selectedTicker = r.t"
               >
-                <div class="smAgN">
-                  <span class="smLo">
-                    <img :src="getLogoSrc(r.t)" :alt="r.t" @error="$event.target.style.display='none'" />
-                  </span>
-                  <div>
-                    <b>{{ r.t }}</b>
-                    <div class="shSub">{{ (entitiesMap[`E:${r.t}`]?.label || '').slice(0, 28) }}</div>
+                <div class="smAg" @click="toggleTickerChart(r.t)">
+                  <div class="smAgN">
+                    <span class="smLo">
+                      <img :src="getLogoSrc(r.t)" :alt="r.t" @error="$event.target.style.display='none'" />
+                    </span>
+                    <div>
+                      <div style="display:flex;align-items:center;gap:6px">
+                        <b>{{ r.t }}</b>
+                        <span class="smAgCaret">{{ r.t === activeTicker ? '▾' : '▸' }}</span>
+                      </div>
+                      <div class="shSub">{{ (entitiesMap[`E:${r.t}`]?.label || '').slice(0, 28) }}</div>
+                    </div>
+                  </div>
+                  <div class="smAgV">
+                    <div :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">
+                      {{ r.jenis === 'Baru' ? 'Beli · posisi baru' : r.jenis === 'Keluar' ? 'Jual · keluar' : r.naik ? 'Beli' : 'Jual' }}
+                    </div>
+                    <b class="num">{{ r.net >= 0 ? '+' : '−' }}{{ fmtRupiahShort(Math.abs(r.net)) }}</b>
+                    <div class="shSub num">{{ r.ds > 0 ? '+' : '−' }}{{ Math.round(Math.abs(r.ds)).toLocaleString('id-ID') }} saham</div>
+                  </div>
+                  <div class="smAgP">
+                    <b class="num" :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">{{ fmtSignedPct(r.dp) }}</b>
+                    <div class="shSub num">
+                      <template v-if="r.p0 != null">{{ fmt2(r.p0) }}% → {{ fmt2(r.p1) }}%</template>
+                      <template v-if="r.rel != null && r.jenis !== 'Keluar'"> · {{ r.rel > 0 ? '+' : '−' }}{{ fmt2(Math.abs(r.rel)) }}% posisi</template>
+                    </div>
+                  </div>
+                  <div class="smAgD">
+                    {{ fmtDate2(r.d1) }}
+                    <div class="shSub">{{ r.n }} transaksi · {{ r.srcLabel }}</div>
                   </div>
                 </div>
-                <div class="smAgV">
-                  <div :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">
-                    {{ r.jenis === 'Baru' ? 'Beli · posisi baru' : r.jenis === 'Keluar' ? 'Jual · keluar' : r.naik ? 'Beli' : 'Jual' }}
+
+                <!-- Inline YTD Price Chart when card is clicked -->
+                <div v-if="r.t === activeTicker" class="smAgChartWrap" @click.stop>
+                  <div class="smSelH" style="padding: 4px 0 6px;">
+                    <div style="flex:1;min-width:0;">
+                      <span class="smTk" style="cursor:pointer;font-size:13px" @click="jumpIssuer(r.t)">{{ r.t }} · Lihat detail emiten ↗</span>
+                    </div>
+                    <div v-if="priceChartSvg" class="smPx" :style="{ color: priceChartSvg.df >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+                      {{ Math.round(priceChartSvg.last).toLocaleString('id-ID') }}
+                      <span>{{ priceChartSvg.df >= 0 ? '▲' : '▼' }} {{ fmtSignedPct(priceChartSvg.pct) }}</span>
+                    </div>
                   </div>
-                  <b class="num">{{ r.net >= 0 ? '+' : '−' }}{{ fmtRupiahShort(Math.abs(r.net)) }}</b>
-                  <div class="shSub num">{{ r.ds > 0 ? '+' : '−' }}{{ Math.round(Math.abs(r.ds)).toLocaleString('id-ID') }} saham</div>
-                </div>
-                <div class="smAgP">
-                  <b class="num" :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">{{ fmtSignedPct(r.dp) }}</b>
-                  <div class="shSub num">
-                    <template v-if="r.p0 != null">{{ fmt2(r.p0) }}% → {{ fmt2(r.p1) }}%</template>
-                    <template v-if="r.rel != null && r.jenis !== 'Keluar'"> · {{ r.rel > 0 ? '+' : '−' }}{{ fmt2(Math.abs(r.rel)) }}% posisi</template>
+
+                  <div class="kmPL" style="margin: 4px 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                    <span>Harga YTD</span>
+                    <span v-if="priceHoverInfo" class="smHoverBar">
+                      <b>{{ priceHoverInfo.pt.label }}</b> · Rp {{ Math.round(priceHoverInfo.pt.v).toLocaleString('id-ID') }}
+                      <template v-for="(tx, ti) in priceHoverInfo.txs.slice(0, 2)" :key="ti">
+                        · <span :style="{ color: tx.color, fontWeight: 700 }">{{ tx.beli ? 'Beli' : 'Jual' }} {{ Math.round(Math.abs(tx.ds || 0)).toLocaleString('id-ID') }} ({{ fmtRupiahShort(tx.v || 0) }})</span>
+                      </template>
+                    </span>
+                    <span v-else style="font-size: 10.5px; color: #5f7169;">Geser kursor / sentuh grafik untuk melihat harga &amp; transaksi</span>
                   </div>
-                </div>
-                <div class="smAgD">
-                  {{ fmtDate2(r.d1) }}
-                  <div class="shSub">{{ r.n }} transaksi · {{ r.srcLabel }}</div>
+                  <div class="smChart">
+                    <svg
+                      v-if="priceChartSvg"
+                      :ref="(el) => { if (el) priceSvgRef = el; }"
+                      class="smLn"
+                      :viewBox="`0 0 ${priceChartSvg.w} ${priceChartSvg.h}`"
+                      @mousemove="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
+                      @touchstart.passive="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
+                      @touchmove.passive="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
+                      @click="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
+                      @mouseleave="priceHoverIdx = null"
+                    >
+                      <g fill="#7C8B84" font-size="10">
+                        <template v-for="(yt, yi) in priceChartSvg.yTicks" :key="yi">
+                          <text :x="priceChartSvg.L - 6" :y="yt.y + 4" text-anchor="end">{{ yt.label }}</text>
+                          <line :x1="priceChartSvg.L" :x2="priceChartSvg.w - priceChartSvg.R" :y1="yt.y" :y2="yt.y" stroke="#1d2824" stroke-dasharray="2 4" />
+                        </template>
+                        <text v-for="(xt, xi) in priceChartSvg.xTicks" :key="xi" :x="xt.x" :y="priceChartSvg.h - 5" :text-anchor="xt.anchor">{{ xt.label }}</text>
+                      </g>
+                      <path :d="priceChartSvg.areaPath" fill="rgba(75,107,251,.10)" />
+                      <path :d="priceChartSvg.linePath" fill="none" stroke="#4B6BFB" stroke-width="1.6" />
+                      <g v-if="priceHoverInfo" pointer-events="none">
+                        <line :x1="priceHoverInfo.pt.x" :x2="priceHoverInfo.pt.x" :y1="priceChartSvg.T" :y2="priceChartSvg.h - priceChartSvg.B" stroke="rgba(255,255,255,0.28)" stroke-dasharray="3 3" />
+                        <circle :cx="priceHoverInfo.pt.x" :cy="priceHoverInfo.pt.y" r="5" fill="#4B6BFB" stroke="#070e0b" stroke-width="2" />
+                      </g>
+                      <g v-for="(mk, mi) in priceChartSvg.marks" :key="mi" style="cursor:pointer" @mouseenter="priceHoverIdx = mk.ptIdx" @click.stop="priceHoverIdx = mk.ptIdx">
+                        <title>{{ mk.tip }}</title>
+                        <circle :cx="mk.x" :cy="mk.y" r="4" :fill="mk.color" />
+                        <rect :x="mk.x - 8" :y="mk.y - 26" width="16" height="16" rx="3" :fill="mk.color" />
+                        <text :x="mk.x" :y="mk.y - 14" text-anchor="middle" fill="#0b1210" font-weight="700" font-size="11">{{ mk.beli ? 'B' : 'S' }}</text>
+                      </g>
+                    </svg>
+                    <div v-else class="kosongGrafik">Data harga YTD belum tersedia.</div>
+                  </div>
                 </div>
               </div>
             </template>
@@ -654,24 +809,25 @@ function jumpIssuer(tkr) {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="h in filteredHoldRows" :key="h.t" style="cursor:pointer" @click="jumpIssuer(h.t)">
+                <tr v-for="h in filteredHoldRows" :key="h.t" class="smHoldRow" @click="jumpIssuer(h.t)">
                   <td>
                     <div class="smNm">
-                      <span class="smLo">
+                      <span class="smLo smLoSm">
                         <img :src="getLogoSrc(h.t)" :alt="h.t" @error="$event.target.style.display='none'" />
                       </span>
-                      <div>
-                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                          <b>{{ (entitiesMap[`E:${h.t}`]?.label || h.t).slice(0, 34) }}</b>
+                      <div style="min-width:0;">
+                        <div class="smHoldTop">
+                          <b>{{ h.t }}</b>
                           <span v-if="h.jenis" class="smHoldBadge" :class="h.jenis === 'Terkendali' ? 'ctrl' : 'aff'">{{ h.jenis }}</span>
                         </div>
+                        <div class="smHoldCo">{{ (entitiesMap[`E:${h.t}`]?.label || h.t).slice(0, 36) }}</div>
                         <div v-if="h.via" class="smHoldVia">via {{ h.via }}</div>
-                        <div class="shSub">{{ h.t }} · porsi {{ fmt2(h.pct) }}% · {{ fmtRupiahShort(h.v) }}</div>
+                        <div class="smHoldMeta">porsi {{ fmt2(h.pct) }}% · {{ fmtRupiahShort(h.v) }}</div>
                       </div>
                     </div>
                   </td>
-                  <td style="text-align:right" class="num">{{ fmt2((100 * h.v) / (totalVal || 1)) }}%</td>
-                  <td style="text-align:right" class="num">{{ fmtShK(h.sh) }}</td>
+                  <td style="text-align:right" class="num smHoldNum">{{ fmt2((100 * h.v) / (totalVal || 1)) }}%</td>
+                  <td style="text-align:right" class="num smHoldNum">{{ fmtShK(h.sh) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -682,7 +838,7 @@ function jumpIssuer(tkr) {
         <div v-else class="smTabBody">
           <div class="smOvH">
             <img
-              v-if="entity.isGroup && getGroupPhoto(entity.name)"
+              v-if="getGroupPhoto(entity.name)"
               class="smPgAvImg"
               :src="getGroupPhoto(entity.name)"
               :alt="entity.name"
@@ -705,10 +861,22 @@ function jumpIssuer(tkr) {
 
           <!-- Return YTD vs IHSG (Time-Weighted) -->
           <div v-if="ovChartSvg" class="smChart">
-            <div class="kmPL" style="margin-top: 6px;">
-              Return 1 Thn sejak {{ ovChartSvg.startLabel }} · time-weighted (posisi baru dihitung sejak dibeli) vs IHSG
+            <div class="kmPL" style="margin-top: 6px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+              <span>Return 1 Thn sejak {{ ovChartSvg.startLabel }} · time-weighted (posisi baru dihitung sejak dibeli) vs IHSG</span>
+              <span v-if="ovHoverPoint" class="smHoverBar">
+                <b>{{ ovHoverPoint.label }}</b> · Portofolio <b :style="{ color: '#4B6BFB' }">{{ fmtSignedPct(ovHoverPoint.vA) }}</b> · IHSG <b :style="{ color: '#E8742C' }">{{ fmtSignedPct(ovHoverPoint.vB) }}</b>
+              </span>
             </div>
-            <svg class="smLn" :viewBox="`0 0 ${ovChartSvg.w} ${ovChartSvg.h}`" preserveAspectRatio="none">
+            <svg
+              ref="ovSvgRef"
+              class="smLn"
+              :viewBox="`0 0 ${ovChartSvg.w} ${ovChartSvg.h}`"
+              @mousemove="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
+              @touchstart.passive="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
+              @touchmove.passive="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
+              @click="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
+              @mouseleave="ovHoverIdx = null"
+            >
               <g fill="#7C8B84" font-size="10">
                 <template v-for="(yt, yi) in ovChartSvg.yTicks" :key="yi">
                   <text :x="ovChartSvg.L - 6" :y="yt.y + 4" text-anchor="end">{{ yt.label }}</text>
@@ -719,6 +887,11 @@ function jumpIssuer(tkr) {
               <line v-if="ovChartSvg.zeroY != null" :x1="ovChartSvg.L" :x2="ovChartSvg.w - ovChartSvg.R" :y1="ovChartSvg.zeroY" :y2="ovChartSvg.zeroY" stroke="#2a3733" />
               <path :d="ovChartSvg.pathB" fill="none" stroke="#E8742C" stroke-width="1.5" />
               <path :d="ovChartSvg.pathA" fill="none" stroke="#4B6BFB" stroke-width="1.8" />
+              <g v-if="ovHoverPoint" pointer-events="none">
+                <line :x1="ovHoverPoint.x" :x2="ovHoverPoint.x" :y1="ovChartSvg.T" :y2="ovChartSvg.h - ovChartSvg.Bt" stroke="rgba(255,255,255,0.28)" stroke-dasharray="3 3" />
+                <circle :cx="ovHoverPoint.x" :cy="ovHoverPoint.yB" r="4.5" fill="#E8742C" stroke="#070e0b" stroke-width="1.5" />
+                <circle :cx="ovHoverPoint.x" :cy="ovHoverPoint.yA" r="5" fill="#4B6BFB" stroke="#070e0b" stroke-width="1.5" />
+              </g>
             </svg>
             <div class="smLegC">
               <span><i style="background:#4B6BFB"></i>Portofolio {{ entity.name }} <b>{{ fmtSignedPct(ovChartSvg.portRet) }}</b></span>
@@ -771,7 +944,7 @@ function jumpIssuer(tkr) {
   cursor: pointer;
 }
 .smBack:hover { border-color: #35d68f; color: #35d68f; }
-.smPgAvImg { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; border: 1px solid #263d31; flex-shrink: 0; }
+.smPgAvImg { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; object-position: center 20%; border: 1px solid #263d31; flex-shrink: 0; background: #fff; }
 .smPgAvIni {
   width: 34px;
   height: 34px;
@@ -846,12 +1019,36 @@ function jumpIssuer(tkr) {
 .smPx span { font-size: 11.5px; margin-left: 4px; }
 .kmPL { font-size: 11px; color: #7C8B84; }
 .smChart { background: #0b1410; border: 1px solid #1a2a22; border-radius: 10px; padding: 10px 12px; }
-.smLn { width: 100%; height: auto; display: block; }
-.smLnPrice { min-height: 260px; }
-.smHoldBadge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+.smLn { width: 100%; height: auto; display: block; cursor: crosshair; touch-action: pan-y; }
+.smHoverBar { font-size: 11px; color: #d5e2da; background: #0d1712; border: 1px solid #1d2e26; border-radius: 6px; padding: 3px 8px; font-variant-numeric: tabular-nums; }
+.smLoSm { width: 24px; height: 24px; }
+.tableWrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.smHold { width: 100%; border-collapse: collapse; }
+@media (max-width: 600px) {
+  .smHold thead th { padding: 7px 6px; font-size: 10.5px; }
+  .smHoldRow td { padding: 8px 6px !important; }
+}
+.smHold thead th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7C8B84;
+  border-bottom: 1px solid #1d2e26;
+  white-space: nowrap;
+}
+.smHold thead th.smSrt:hover { color: #35d68f; }
+.smHoldRow { cursor: pointer; }
+.smHoldRow:hover { background: rgba(53, 214, 143, 0.04); }
+.smHoldRow td { padding: 9px 10px !important; vertical-align: top; border-bottom: 1px solid #13201a; }
+.smHoldTop { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: #f2f7f4; }
+.smHoldCo { font-size: 11px; color: #8da196; line-height: 1.25; margin-top: 1px; }
+.smHoldMeta { font-size: 10.5px; color: #6b7d75; margin-top: 1px; }
+.smHoldNum { font-size: 11.5px; white-space: nowrap; }
+.smHoldBadge { font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 999px; line-height: 1.3; }
 .smHoldBadge.ctrl { background: rgba(53, 214, 143, 0.14); color: #35d68f; border: 1px solid rgba(53, 214, 143, 0.35); }
 .smHoldBadge.aff { background: rgba(233, 180, 76, 0.14); color: #e9b44c; border: 1px solid rgba(233, 180, 76, 0.35); }
-.smHoldVia { font-size: 11px; color: #35d68f; margin-top: 1px; line-height: 1.3; }
+.smHoldVia { font-size: 10.5px; color: #35d68f; margin-top: 1px; line-height: 1.25; }
 .smAgL { display: flex; flex-direction: column; gap: 6px; }
 .smAgH {
   display: grid;
@@ -864,18 +1061,30 @@ function jumpIssuer(tkr) {
 }
 .smSh { background: transparent; border: none; color: inherit; font-size: inherit; font-weight: 600; text-align: left; cursor: pointer; padding: 0; }
 .smSh.on { color: #35d68f; }
+.smAgCard {
+  border-radius: 10px;
+  border: 1px solid #182720;
+  background: #0d1712;
+  overflow: hidden;
+}
+.smAgCard.on { border-color: #35d68f; }
 .smAg {
   display: grid;
   grid-template-columns: 1.4fr 1.2fr 1.2fr 1fr;
   gap: 10px;
   align-items: center;
   padding: 10px;
-  border-radius: 10px;
-  border: 1px solid #182720;
-  background: #0d1712;
   cursor: pointer;
 }
-.smAg.on { border-color: #35d68f; background: rgba(53, 214, 143, 0.06); }
+.smAg:hover { background: rgba(53, 214, 143, 0.04); }
+.smAgCard.on .smAg { background: rgba(53, 214, 143, 0.06); }
+.smAgCaret { font-size: 11px; color: #7C8B84; }
+.smAgCard.on .smAgCaret { color: #35d68f; }
+.smAgChartWrap {
+  padding: 6px 12px 12px;
+  border-top: 1px solid #182720;
+  background: #09120e;
+}
 @media (max-width: 720px) {
   .smAgH { display: none; }
   .smAg { grid-template-columns: 1fr 1fr; }

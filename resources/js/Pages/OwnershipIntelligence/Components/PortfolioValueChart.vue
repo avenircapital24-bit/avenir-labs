@@ -31,7 +31,7 @@ const chartGeom = computed(() => {
   if (!s || s.points.length < 2) return null;
 
   const W = 720;
-  const H = 190;
+  const H = 320;
   const padL = 6;
   const padR = 8;
   const padT = 14;
@@ -200,20 +200,6 @@ function fmtSignedPct(v) {
           stroke-linecap="round"
         />
 
-        <!-- Garis putus-putus kuning perubahan kepemilikan -->
-        <line
-          v-for="(st, sIdx) in chartGeom.stepLines"
-          :key="sIdx"
-          :x1="st.x"
-          :x2="st.x"
-          :y1="chartGeom.padT - 4"
-          :y2="chartGeom.padT + chartGeom.ph"
-          stroke="#E9B44C"
-          stroke-width="1.2"
-          stroke-dasharray="3 3"
-          opacity="0.88"
-        />
-
         <!-- Titik akhir -->
         <circle
           v-if="!hoveredPoint"
@@ -255,25 +241,6 @@ function fmtSignedPct(v) {
     <div class="pfHiLo num">
       Tertinggi {{ fmtRupiahShort(series.maxPoint.value) }} ({{ series.maxPoint.label }}) ·
       terendah {{ fmtRupiahShort(series.minPoint.value) }} ({{ series.minPoint.label }})
-    </div>
-
-    <div v-if="series.visibleSteps.length" class="pfStepNotes">
-      <div v-for="(st, idx) in series.visibleSteps" :key="idx" class="pfStepItem">
-        <span class="pfDashIcon">┆</span>
-        <span>
-          <template v-if="st.items.some((x) => x.isNewAcquisition)">
-            {{ st.items.find((x) => x.isNewAcquisition)?.label || `Pembelian saham ${st.items.map((x) => x.ticker).join(', ')}` }}
-            pada {{ fmtIdDateFull(st.date) }} (mulai dihitung sejak tanggal ini)
-          </template>
-          <template v-else>
-            Perubahan porsi <b>{{ st.items.map((x) => x.ticker).filter((v, i, a) => a.indexOf(v) === i).join(', ') }}</b>
-            pada {{ fmtIdDateFull(st.date) }}
-            <template v-if="st.hasUncertainDate">
-              — tanggal pasti belum ada, perubahan terjadi di antara dua berkas bulanan KSEI
-            </template>
-          </template>
-        </span>
-      </div>
     </div>
   </div>
 </template>
@@ -346,6 +313,7 @@ function fmtSignedPct(v) {
 .pfSvg {
   width: 100%;
   height: auto;
+  min-height: 220px;
   display: block;
   cursor: crosshair;
   touch-action: pan-y;
