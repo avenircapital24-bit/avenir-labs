@@ -857,7 +857,12 @@ function jumpToIssuer(ticker) {
 <style>
 .gpBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
 .gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
-.gpGrid { column-count: 3; column-gap: 12px; }
+.gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
+.gpGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 12px; align-items: start; }
+.gpChs { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.gpCh { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #c7d6cd; }
+.gpUpd { margin-top: 10px; font-size: 11px; color: #6b7d75; }
+.gpSmAvImg { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; object-fit: cover; border: 1px solid #263d31; }
 @media (max-width: 1100px) { .gpGrid { column-count: 2; } }
 @media (max-width: 600px) {
   .gpGrid { column-count: 1; column-gap: 0; }
