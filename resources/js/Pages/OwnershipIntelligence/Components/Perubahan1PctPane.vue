@@ -15,7 +15,9 @@ import {
 import BidirectionalBar from './BidirectionalBar.vue';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
 import SnapshotRangePickerModal from '@/Components/SnapshotRangePickerModal.vue';
+import KongloMovementPane from './KongloMovementPane.vue';
 
+const viewMode = ref('K'); // 'K' (Per Konglomerasi) | 'S' (Ringkasan pasar)
 const satuSeries = computed(() => rawOwnershipData.value?.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || []);
 
 const selectedPair = ref('0>1');
@@ -394,7 +396,18 @@ function openTickerModal(jenis, r) {
 </script>
 
 <template>
-  <div v-if="analysis">
+  <div>
+    <!-- Segmen Per Konglomerasi (default) | Ringkasan pasar -->
+    <div class="kmBar">
+      <div class="lbSeg">
+        <button type="button" :class="{ on: viewMode === 'K' }" @click="viewMode = 'K'">Per Konglomerasi</button>
+        <button type="button" :class="{ on: viewMode === 'S' }" @click="viewMode = 'S'">Ringkasan pasar</button>
+      </div>
+    </div>
+
+    <KongloMovementPane v-if="viewMode === 'K'" mode="1pct" />
+
+    <div v-else-if="analysis">
     <!-- Pemilih Periode -->
     <div v-if="satuSeries.length >= 2" class="ovBar" style="border-top: none; padding-top: 0;">
       <span class="inLbl">Periode pembanding</span>
@@ -457,7 +470,7 @@ function openTickerModal(jenis, r) {
     <template v-if="analysis.geser.length">
       <div class="ovChartHead" style="margin-top: 16px;">
         Pergeseran kendali
-        <span>{{ analysis.geser.length }} emiten bergerak ≥1 pp</span>
+        <span>{{ analysis.geser.length }} emiten bergerak ≥1%</span>
       </div>
       <div class="tableWrap">
         <table class="tbl">
@@ -622,6 +635,11 @@ function openTickerModal(jenis, r) {
         </div>
       </template>
     </OwnershipDetailModal>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.kmBar { margin-bottom: 12px; }
+</style>
 

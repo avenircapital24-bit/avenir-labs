@@ -1,6 +1,7 @@
 /**
  * Shared formatting and normalization helpers for Ownership Intelligence V2.
  */
+import PRD_EXTRAS from '@/../data/ownership_prd_extras.json';
 
 export const OI_COLORS = {
   green: '#35D68F',
@@ -1970,3 +1971,532 @@ export function buildSmartMoneyList(data, eodData, kongloData = null) {
 
   return list.sort((a, b) => b.totalVal - a.totalVal);
 }
+
+/* ============================================================================
+ * PRD 2 Des 2026 Helpers: Perubahan 1%/5% per Konglomerasi, Foto 4 Grup,
+ * 4-Sumber Aktivitas Trading, Return 1 Thn (posisi baru sejak beli), & IHSG
+ * ============================================================================ */
+
+export const GROUP_PHOTOS = PRD_EXTRAS?.FOTO || {};
+
+export const GROUP_SUBTITLES = {
+  'Djarum Group – Keluarga Hartono': 'Hartono bersaudara',
+  'Bayan / Low Tuck Kwong': 'Low Tuck Kwong',
+  'Prajogo Pangestu': 'Prajogo Pangestu',
+  'Salim Group': 'Anthony Salim',
+};
+
+export const PIN_GROUPS = [
+  'Djarum Group – Keluarga Hartono',
+  'Bayan / Low Tuck Kwong',
+  'Prajogo Pangestu',
+  'Salim Group',
+];
+
+export const GROUP_KEYWORDS = {
+  'Djarum Group – Keluarga Hartono': ['HARTONO', 'DJARUM'],
+  'Bayan / Low Tuck Kwong': ['LOW TUCK KWONG'],
+  'Prajogo Pangestu': ['PRAJOGO PANGESTU'],
+  'Salim Group': ['ANTHONI SALIM', 'ANTHONY SALIM', 'SALIM', 'INDOLIFE', 'FIRST PACIFIC'],
+};
+
+export function getGroupInitials(label) {
+  const words = String(label || '')
+    .replace(/[–/\-]/g, ' ')
+    .replace(/\b(Group|Keluarga|Family)\b/gi, '')
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!words.length) return '?';
+  return ((words[0] || '?')[0] + (words[1] ? words[1][0] : '')).toUpperCase();
+}
+
+export function getGroupPhoto(label) {
+  return GROUP_PHOTOS[label] || null;
+}
+
+export function buildKongloDirectory(kongloData, entities = {}) {
+  const groups = Array.isArray(kongloData?.groups) ? kongloData.groups : [];
+  return groups.map((g) => {
+    const tk = {};
+    const ent = [];
+    const kw = (GROUP_KEYWORDS[g.label] || []).slice();
+    const addEnt = (n) => {
+      const b = normalizeInvestorName(n);
+      if (b.length >= 5 && !/^[A-Z]{3,5}$/.test(b) && !/^VIA \d/.test(b) && !ent.includes(b)) {
+        ent.push(b);
+      }
+    };
+    (g.rows || []).forEach((r) => {
+      const tkr = String(r.t || '').toUpperCase();
+      if (tkr) {
+        tk[tkr] = r;
+        const lbl = entities?.[`E:${tkr}`]?.label;
+        if (lbl) addEnt(lbl);
+      }
+      [r.h, r.h0].forEach((h) => {
+        String(h || '')
+          .split(/->|,/)
+          .forEach((part) => addEnt(part.replace(/\([^)]*\)/g, '').replace(/×.*$/, '')));
+      });
+    });
+    return { label: g.label, tk, ent, kw };
+  });
+}
+
+export function isMemberOfKongloGroup(g, investor) {
+  if (!g) return false;
+  const b = normalizeInvestorName(investor);
+  if (b.length < 5) return false;
+  for (const k of g.kw || []) {
+    if (b.includes(k)) return true;
+  }
+  for (const e of g.ent || []) {
+    if (b === e || (e.length >= 8 && b.includes(e)) || (b.length >= 8 && e.includes(b))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function pxAtDate(ticker, targetDate, eodData) {
+  const E = eodData || (typeof window !== 'undefined' ? window.AVENIR_EOD : null);
+  const W = typeof window !== 'undefined' ? window.AVENIR_EODW : null;
+  const tkr = String(ticker || '').toUpperCase();
+  if (!E || !E.c || !Array.isArray(E.c[tkr])) return 0;
+  const arr = E.c[tkr];
+  const lastNz = (c, i) => {
+    while (i >= 0 && !c[i]) i--;
+    return i < 0 ? 0 : Number(c[i]) || 0;
+  };
+  if (!targetDate) return lastNz(arr, arr.length - 1);
+  if (Array.isArray(E.days) && E.days.length && targetDate >= E.days[0]) {
+    let i = E.days.length - 1;
+    while (i > 0 && E.days[i] > targetDate) i--;
+    const v = lastNz(arr, i);
+    if (v > 0) return v;
+  }
+  if (W && W.c && Array.isArray(W.c[tkr]) && Array.isArray(W.days)) {
+    let j = W.days.length - 1;
+    while (j > 0 && W.days[j] > targetDate) j--;
+    return lastNz(W.c[tkr], j);
+  }
+  return 0;
+}
+
+const MONTHS_ID_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+export function fmtDateShortId(d) {
+  const a = String(d || '').split('-');
+  if (a.length !== 3) return String(d || '');
+  return `${Number(a[2])} ${MONTHS_ID_SHORT[Number(a[1]) - 1] || a[1]}`;
+}
+
+export function fmtDateLongId(d) {
+  const a = String(d || '').split('-');
+  if (a.length !== 3) return String(d || '');
+  return `${Number(a[2])} ${MONTHS_ID_SHORT[Number(a[1]) - 1] || a[1]} ${a[0]}`;
+}
+
+function groupMovementRows(rows, kongloDir, eodData) {
+  const res = [];
+  kongloDir.forEach((g) => {
+    const rr = rows
+      .filter((r) => g.tk[r.t] && isMemberOfKongloGroup(g, r.inv))
+      .map((r) => ({ ...r }));
+    let beli = 0;
+    let jual = 0;
+    let nBeli = 0;
+    let nJual = 0;
+    const emitenSet = new Set();
+    rr.forEach((r) => {
+      const lastPx = pxAtDate(r.t, null, eodData);
+      r.rp = r.ds * lastPx;
+      emitenSet.add(r.t);
+      if (r.ds > 0) {
+        beli += r.rp;
+        nBeli++;
+      } else {
+        jual += r.rp;
+        nJual++;
+      }
+    });
+    rr.sort((a, b) => Math.abs(b.rp) - Math.abs(a.rp));
+    res.push({
+      g,
+      rows: rr,
+      beli,
+      jual,
+      nBeli,
+      nJual,
+      net: beli + jual,
+      gross: beli - jual,
+      nEmiten: emitenSet.size,
+    });
+  });
+
+  res.sort((a, b) => {
+    const pa = PIN_GROUPS.indexOf(a.g.label);
+    const pb = PIN_GROUPS.indexOf(b.g.label);
+    if (pa >= 0 || pb >= 0) return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
+    return b.gross - a.gross;
+  });
+  return res;
+}
+
+export function computeKongloMove1(satuSeries, idxA, idxB, kongloDir, eodData) {
+  const A = satuSeries?.[idxA];
+  const B = satuSeries?.[idxB];
+  if (!A || !B) return { groups: [], ket: '' };
+  const tk = new Set([...Object.keys(A.issuers || {}), ...Object.keys(B.issuers || {})]);
+  const rows = [];
+  tk.forEach((t) => {
+    const la = {};
+    const ki = {};
+    (A.issuers?.[t] || []).forEach((x) => {
+      const k = normalizeInvestorName(x.investor);
+      if (!la[k]) la[k] = { sh: 0, p: 0, inv: x.investor };
+      la[k].sh += Number(x.shares || 0);
+      la[k].p += Number(x.pct || 0);
+    });
+    (B.issuers?.[t] || []).forEach((x) => {
+      const k = normalizeInvestorName(x.investor);
+      if (!ki[k]) ki[k] = { sh: 0, p: 0, inv: x.investor };
+      ki[k].sh += Number(x.shares || 0);
+      ki[k].p += Number(x.pct || 0);
+    });
+    Object.keys(ki).forEach((k) => {
+      const n = ki[k];
+      const p = la[k];
+      const ds = n.sh - (p ? p.sh : 0);
+      if (ds) {
+        rows.push({
+          t,
+          inv: n.inv,
+          dari: p ? p.p : null,
+          ke: n.p,
+          dp: n.p - (p ? p.p : 0),
+          ds,
+          jenis: p ? (ds > 0 ? 'Tambah' : 'Kurangi') : 'Baru',
+        });
+      }
+    });
+    Object.keys(la).forEach((k) => {
+      if (ki[k]) return;
+      const p = la[k];
+      rows.push({
+        t,
+        inv: p.inv,
+        dari: p.p,
+        ke: null,
+        dp: -p.p,
+        ds: -p.sh,
+        jenis: 'Keluar',
+      });
+    });
+  });
+  return {
+    groups: groupMovementRows(rows, kongloDir, eodData),
+    ket: `${A.date} → ${B.date}`,
+  };
+}
+
+export function computeKongloMove5(snapshots, idxA, idxB, kongloDir, eodData) {
+  if (!Array.isArray(snapshots) || !snapshots.length) return { groups: [], ket: '' };
+  const slice = snapshots.slice(idxA, idxB + 1);
+  const out = {};
+  slice.forEach((s) => {
+    const dLabel = s.dateNow || s.date || '';
+    Object.keys(s.issuers || {}).forEach((t) => {
+      (s.issuers[t] || []).forEach((r) => {
+        const chg = Number(r.change || 0);
+        if (!chg) return;
+        const k = `${t}|${normalizeInvestorName(r.investor)}`;
+        if (!out[k]) {
+          out[k] = {
+            t,
+            inv: r.investor,
+            ds: 0,
+            hari: 0,
+            dari: r.pctPrev ?? null,
+            ke: r.pctNow ?? null,
+            akhir: dLabel,
+            broker: r.broker || '',
+            jenis: '',
+          };
+        }
+        const o = out[k];
+        o.ds += chg;
+        o.hari++;
+        o.ke = r.pctNow ?? o.ke;
+        o.akhir = dLabel;
+        if (o.dari == null) o.dari = r.pctPrev ?? null;
+        if (r.pctPrev != null && r.pctNow != null) {
+          if (r.pctPrev < 5 && r.pctNow >= 5) o.jenis = 'Masuk ≥5%';
+          else if (r.pctPrev >= 5 && r.pctNow < 5) o.jenis = 'Keluar <5%';
+        }
+      });
+    });
+  });
+  const rows = Object.values(out).map((o) => {
+    o.dp = o.ke != null && o.dari != null ? o.ke - o.dari : null;
+    if (!o.jenis) o.jenis = o.ds > 0 ? 'Tambah' : 'Kurangi';
+    return o;
+  });
+  const firstLabel = snapshots[idxA]?.dateNow || snapshots[idxA]?.date || '';
+  const lastLabel = snapshots[idxB]?.dateNow || snapshots[idxB]?.date || '';
+  return {
+    groups: groupMovementRows(rows, kongloDir, eodData),
+    ket: idxA === idxB ? firstLabel : `${firstLabel} → ${lastLabel}`,
+  };
+}
+
+export function buildPrdAktivitas(entityObj, rawData, historyData, eodData) {
+  const nk = normalizeInvestorName(entityObj?.name || entityObj?.nama || '');
+  const isGroup = !!entityObj?.isGroup;
+  const matchFn = entityObj?.matchFn || ((n) => normalizeInvestorName(n) === nk);
+  const okTicker = (t) => !entityObj?.tikMap || !!entityObj.tikMap[t];
+
+  const sr = rawData?.monthlyData?.satu || historyData?.monthlyData?.satu || [];
+  const dly = [];
+
+  // 1. Laporan IDX (POJK 4/2024)
+  const lapIdx = [
+    ...(Array.isArray(PRD_EXTRAS?.LAPORAN_IDX) ? PRD_EXTRAS.LAPORAN_IDX : []),
+    ...(typeof window !== 'undefined' && Array.isArray(window.LAPORAN_IDX) ? window.LAPORAN_IDX : []),
+  ];
+  const seenLap = new Set();
+  lapIdx.forEach((L) => {
+    if (!L || !okTicker(L.ticker) || !matchFn(L.pelapor)) return;
+    (L.transaksi || []).forEach((x) => {
+      const k = `${L.nomor || ''}|${L.ticker}|${x.tanggal}|${x.saham}`;
+      if (seenLap.has(k)) return;
+      seenLap.add(k);
+      const beli = /pembel|beli|penambahan/i.test(String(x.jenis || ''));
+      dly.push({
+        t: String(L.ticker).toUpperCase(),
+        d: x.tanggal,
+        ds: beli ? Number(x.saham || 0) : -Number(x.saham || 0),
+        px: Number(x.harga || 0) || null,
+        sum: `Laporan IDX${x.tujuan ? ` · ${x.tujuan}` : ''}`,
+      });
+    });
+  });
+
+  // 2. Riset Perpindahan Kepemilikan Avenir (dampak === 'Transaksi')
+  const splitParties = (x) =>
+    String(x || '')
+      .split(/;|\s+\+\s+/)
+      .map((z) => z.replace(/\(.*?\)/g, '').trim())
+      .filter((z) => z.length > 2);
+
+  const pindahList = (typeof window !== 'undefined' && Array.isArray(window.AVENIR_PINDAH) && window.AVENIR_PINDAH.length)
+    ? window.AVENIR_PINDAH
+    : (Array.isArray(PRD_EXTRAS?.AVENIR_PINDAH) ? PRD_EXTRAS.AVENIR_PINDAH : []);
+
+  pindahList.forEach((x) => {
+    if (!x || !x.d || x.dampak !== 'Transaksi' || !x.saham) return;
+    const lbl = isGroup ? (entityObj.name || entityObj.nama) : null;
+    const ke = splitParties(x.ke);
+    const dari = splitParties(x.dari);
+    const beli = (lbl && x.gk === lbl) || ke.some(matchFn);
+    const jual = (lbl && x.gd === lbl) || (dari.length === 1 && dari.some(matchFn));
+    if (beli === jual) return;
+    String(x.t || '')
+      .split(/;\s*/)
+      .forEach((t) => {
+        const tkr = t.trim().toUpperCase();
+        if (tkr && okTicker(tkr)) {
+          dly.push({
+            t: tkr,
+            d: x.d,
+            ds: beli ? Number(x.saham) : -Number(x.saham),
+            px: null,
+            sum: `${x.jenis || 'Transaksi'} · ${beli ? `dari ${x.dari}` : `ke ${x.ke}`}`,
+          });
+        }
+      });
+  });
+
+  // 3. KSEI >= 5% harian (dedup +-4 hari terhadap sumber 1-2)
+  const snaps = [
+    ...(rawData?.insiderData?.snapshots || []),
+    ...(historyData?.insiderData?.snapshots || historyData?.snapshots || []),
+  ];
+  const seenDates = new Set();
+  snaps.forEach((sn) => {
+    const d = toIsoDate(sn.dateNow || sn.date);
+    if (!d || seenDates.has(d)) return;
+    seenDates.add(d);
+    Object.keys(sn.issuers || {}).forEach((t) => {
+      const tkr = t.toUpperCase();
+      if (!okTicker(tkr)) return;
+      (sn.issuers[t] || []).forEach((r) => {
+        const chg = Number(r.change || 0);
+        if (!chg || !matchFn(r.investor)) return;
+        const dup = dly.some(
+          (z) =>
+            z.t === tkr &&
+            Math.abs(Date.parse(z.d) - Date.parse(d)) <= 4 * 864e5 &&
+            Math.sign(z.ds) === Math.sign(chg)
+        );
+        if (dup) return;
+        dly.push({ t: tkr, d, ds: chg, px: null, sum: 'KSEI ≥5% harian' });
+      });
+    });
+  });
+
+  // 4. Sisa KSEI 1% bulanan
+  const rows = [];
+  const shAtMonth = (i, t) => {
+    if (!okTicker(t)) return 0;
+    const l = sr[i]?.issuers?.[t] || [];
+    let x = 0;
+    l.forEach((e) => {
+      if (matchFn(e.investor)) x += Number(e.shares || 0);
+    });
+    return x;
+  };
+
+  const tickers = new Set();
+  sr.forEach((s) => Object.keys(s.issuers || {}).forEach((t) => tickers.add(t.toUpperCase())));
+
+  for (let i = 1; i < sr.length; i++) {
+    const d0 = sr[i - 1].date;
+    const d1 = sr[i].date;
+    tickers.forEach((t) => {
+      const a = shAtMonth(i - 1, t);
+      const b = shAtMonth(i, t);
+      if (!a && !b) return;
+      let ds = b - a;
+      dly.forEach((x) => {
+        if (x.t === t && x.d > d0 && x.d <= d1) ds -= x.ds;
+      });
+      if (Math.abs(ds) > Math.max(0.5, 0.002 * Math.max(a, b))) {
+        rows.push({
+          t,
+          d: d1,
+          d0,
+          ds,
+          px: null,
+          sum: `KSEI 1% bulanan, tanpa tanggal pasti (${fmtDateShortId(d0)}–${fmtDateShortId(d1)})`,
+        });
+      }
+    });
+  }
+
+  dly.forEach((x) => rows.push({ ...x }));
+  rows.forEach((r) => {
+    const px = r.px || pxAtDate(r.t, r.d, eodData) || pxAtDate(r.t, null, eodData);
+    r.v = Math.abs(r.ds) * px;
+    r.beli = r.ds > 0;
+  });
+
+  return rows;
+}
+
+export function porsiAtMonth(entityObj, ticker, monthIdx, rawData, historyData) {
+  const sr = rawData?.monthlyData?.satu || historyData?.monthlyData?.satu || [];
+  const list = sr[monthIdx]?.issuers?.[ticker] || [];
+  const nk = normalizeInvestorName(entityObj?.name || entityObj?.nama || '');
+  const matchFn = entityObj?.matchFn || ((n) => normalizeInvestorName(n) === nk);
+  let p = 0;
+  list.forEach((e) => {
+    if (matchFn(e.investor)) p += Number(e.pct || 0);
+  });
+  return p;
+}
+
+export function computePrdReturn(entityObj, holdList, rawData, historyData, eodData, precomputedAktivitas = null) {
+  const E = eodData || (typeof window !== 'undefined' ? window.AVENIR_EOD : null);
+  if (!E || !Array.isArray(E.days) || !E.days.length) return null;
+  const lastDay = E.days[E.days.length - 1];
+  const parts = lastDay.split('-');
+  const oneYearAgo = `${Number(parts[0]) - 1}-${parts[1]}-${parts[2]}`;
+  const ev = precomputedAktivitas || buildPrdAktivitas(entityObj, rawData, historyData, E);
+
+  let now = 0;
+  let then = 0;
+  (holdList || []).forEach((h) => {
+    const tkr = (h.ticker || h.t || '').toUpperCase();
+    const sh = Number(h.shares ?? h.sh ?? 0);
+    if (!tkr || sh <= 0) return;
+    const isNew = porsiAtMonth(entityObj, tkr, 0, rawData, historyData) === 0;
+    const buyDates = isNew
+      ? ev.filter((r) => r.t === tkr && r.ds > 0).map((r) => r.d).sort()
+      : [];
+    const p0 = buyDates.length ? pxAtDate(tkr, buyDates[0], E) : pxAtDate(tkr, oneYearAgo, E);
+    const p1 = pxAtDate(tkr, null, E);
+    if (p0 > 0 && p1 > 0) {
+      now += sh * p1;
+      then += sh * p0;
+    }
+  });
+  return then > 0 ? 100 * (now / then - 1) : null;
+}
+
+export function getAvIHSG() {
+  if (typeof window !== 'undefined' && window.AVENIR_IHSG && Array.isArray(window.AVENIR_IHSG.d)) {
+    return window.AVENIR_IHSG;
+  }
+  return PRD_EXTRAS?.AVENIR_IHSG || null;
+}
+
+export function computeTimeWeightedVsIhsg(entityObj, holdList, aktivitasRows, eodData) {
+  const ih = getAvIHSG();
+  const E = eodData || (typeof window !== 'undefined' ? window.AVENIR_EOD : null);
+  if (!ih || !Array.isArray(ih.d) || !E || !Array.isArray(E.days) || !E.days.length) return null;
+
+  const idx = {};
+  ih.d.forEach((d, i) => {
+    idx[d] = Number(ih.c[i] || 0);
+  });
+
+  const awal = `${E.days[E.days.length - 1].slice(0, 4)}-01-01`;
+  let dias = E.days.filter((d) => idx[d] > 0 && d >= awal);
+  if (dias.length < 8) dias = E.days.filter((d) => idx[d] > 0).slice(-8);
+  if (dias.length < 2) return null;
+
+  const ev = aktivitasRows || [];
+  const shAt = (tkr, shNow, d) => {
+    let x = shNow;
+    for (let i = 0; i < ev.length; i++) {
+      if (ev[i].t === tkr && ev[i].d > d) x -= ev[i].ds;
+    }
+    return Math.max(0, x);
+  };
+
+  let nav = 1;
+  const i0 = idx[dias[0]];
+  const portPoints = [[dias[0], 0]];
+  const ihsgPoints = [[dias[0], 0]];
+
+  for (let i = 1; i < dias.length; i++) {
+    let a0 = 0;
+    let a1 = 0;
+    (holdList || []).forEach((h) => {
+      const tkr = (h.ticker || h.t || '').toUpperCase();
+      const shNow = Number(h.shares ?? h.sh ?? 0);
+      const q = shAt(tkr, shNow, dias[i - 1]);
+      if (!q) return;
+      const p0 = pxAtDate(tkr, dias[i - 1], E);
+      const p1 = pxAtDate(tkr, dias[i], E);
+      if (p0 > 0 && p1 > 0) {
+        a0 += q * p0;
+        a1 += q * p1;
+      }
+    });
+    if (a0 > 0) nav *= a1 / a0;
+    portPoints.push([dias[i], 100 * (nav - 1)]);
+    ihsgPoints.push([dias[i], 100 * (idx[dias[i]] / i0 - 1)]);
+  }
+
+  return {
+    startDate: dias[0],
+    endDate: dias[dias.length - 1],
+    portPoints,
+    ihsgPoints,
+    portRet: portPoints[portPoints.length - 1][1],
+    ihsgRet: ihsgPoints[ihsgPoints.length - 1][1],
+  };
+}
+

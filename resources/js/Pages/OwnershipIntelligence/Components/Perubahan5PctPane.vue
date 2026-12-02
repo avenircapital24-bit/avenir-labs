@@ -13,7 +13,9 @@ import {
 import BidirectionalBar from './BidirectionalBar.vue';
 import OwnershipDetailModal from './OwnershipDetailModal.vue';
 import SnapshotRangePickerModal from '@/Components/SnapshotRangePickerModal.vue';
+import KongloMovementPane from './KongloMovementPane.vue';
 
+const viewMode = ref('K'); // 'K' (Per Konglomerasi) | 'S' (Ringkasan pasar)
 const snapshots5 = computed(() => {
   return rawOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.snapshots || [];
 });
@@ -272,6 +274,16 @@ const konsChartSvg = computed(() => {
       ⏳ Memuat riwayat posisi harian KSEI ≥5%…
     </div>
     <template v-else>
+      <div class="kmBar">
+        <div class="lbSeg">
+          <button type="button" :class="{ on: viewMode === 'K' }" @click="viewMode = 'K'">Per Konglomerasi</button>
+          <button type="button" :class="{ on: viewMode === 'S' }" @click="viewMode = 'S'">Ringkasan pasar</button>
+        </div>
+      </div>
+
+      <KongloMovementPane v-if="viewMode === 'K'" mode="5pct" />
+
+      <template v-else>
     <!-- Rentang Posisi -->
     <div v-if="snapshots5.length" class="ovBar" style="border-top: none; padding-top: 0;">
       <span class="inLbl">Rentang posisi</span>
@@ -510,7 +522,12 @@ const konsChartSvg = computed(() => {
         </div>
       </template>
     </OwnershipDetailModal>
+      </template>
     </template>
   </div>
 </template>
+
+<style scoped>
+.kmBar { margin-bottom: 12px; }
+</style>
 

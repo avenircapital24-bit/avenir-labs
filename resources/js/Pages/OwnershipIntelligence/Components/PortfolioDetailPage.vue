@@ -1,0 +1,890 @@
+<script setup>
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import {
+  rawOwnershipData,
+  historyOwnershipData,
+  eodData,
+  masterStocks,
+  setSelected,
+} from '@/Composables/useOwnershipLogic';
+import {
+  OI_COLORS,
+  fmtRupiahShort,
+  getGroupPhoto,
+  getGroupInitials,
+  buildPrdAktivitas,
+  porsiAtMonth,
+  computePrdReturn,
+  computeTimeWeightedVsIhsg,
+  fmtDateLongId,
+} from '@/Composables/useOwnershipV2Helpers';
+import PortfolioValueChart from './PortfolioValueChart.vue';
+
+const props = defineProps({
+  entity: { type: Object, default: null },
+});
+
+const emit = defineEmits(['close', 'navigate-issuer']);
+
+const activeTab = ref('akt'); // 'akt' | 'hold' | 'ov'
+const actFilter = ref('all'); // 'all' | 'buy' | 'sell'
+const actSort = ref('v-1'); // 'v-1' | 'v1' | 'p-1' | 'p1' | 'd-1' | 'd1'
+const selectedTicker = ref(null);
+const holdSearch = ref('');
+const holdSort = ref('p-1'); // 'p-1' | 'p1' | 's-1' | 's1'
+const tabStateByKey = ref({});
+
+const DONUT_COLORS = ['#4B6BFB', '#3F5CE6', '#3550CC', '#2D45B3', '#263B9A', '#1F3180', '#192968'];
+
+watch(
+  () => props.entity?.key,
+  (newKey, oldKey) => {
+    if (oldKey) {
+      tabStateByKey.value[oldKey] = {
+        activeTab: activeTab.value,
+        actFilter: actFilter.value,
+        actSort: actSort.value,
+        selectedTicker: selectedTicker.value,
+        holdSearch: holdSearch.value,
+        holdSort: holdSort.value,
+      };
+    }
+    if (newKey) {
+      const saved = tabStateByKey.value[newKey];
+      activeTab.value = saved?.activeTab || 'akt';
+      actFilter.value = saved?.actFilter || 'all';
+      actSort.value = saved?.actSort || 'v-1';
+      selectedTicker.value = saved?.selectedTicker || null;
+      holdSearch.value = saved?.holdSearch || '';
+      holdSort.value = saved?.holdSort || 'p-1';
+
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.add('smLock');
+      }
+      if (typeof window !== 'undefined' && !(window.history.state && window.history.state.smPage)) {
+        try {
+          window.history.pushState({ smPage: 1 }, '');
+        } catch {
+          // ignore
+        }
+      }
+    } else if (typeof document !== 'undefined') {
+      document.documentElement.classList.remove('smLock');
+    }
+  },
+  { immediate: true }
+);
+
+function closePage() {
+  if (typeof window !== 'undefined' && window.history.state && window.history.state.smPage) {
+    window.history.back();
+    return;
+  }
+  emit('close');
+}
+
+function handlePopState() {
+  if (props.entity) {
+    emit('close');
+  }
+}
+
+function handleKeyDown(e) {
+  if (e.key === 'Escape' && props.entity) {
+    closePage();
+  }
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('keydown', handleKeyDown);
+  }
+});
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('popstate', handlePopState);
+    window.removeEventListener('keydown', handleKeyDown);
+  }
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.remove('smLock');
+  }
+});
+
+const satuSeries = computed(
+  () => rawOwnershipData.value?.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || []
+);
+
+const entitiesMap = computed(() => rawOwnershipData.value?.entities || {});
+const latestDate = computed(() => rawOwnershipData.value?.stats?.latestDate || '');
+
+const holdList = computed(() => {
+  if (!props.entity) return [];
+  return (props.entity.rows || []).map((r) => ({
+    t: String(r.ticker || r.t || '').toUpperCase(),
+    sh: Number(r.shares ?? r.sh ?? r.saham ?? 0),
+    v: Number(r.val ?? r.nilai ?? 0),
+    pct: Number(r.pct ?? 0),
+  })).filter((h) => h.sh > 0 && h.v > 0);
+});
+
+const totalVal = computed(() => holdList.value.reduce((s, h) => s + h.v, 0));
+
+const aktivitasRows = computed(() => {
+  if (!props.entity) return [];
+  return buildPrdAktivitas(props.entity, rawOwnershipData.value, historyOwnershipData.value, eodData.value);
+});
+
+const prdReturn = computed(() => {
+  if (!props.entity) return null;
+  const computedRet = computePrdReturn(
+    props.entity,
+    holdList.value,
+    rawOwnershipData.value,
+    historyOwnershipData.value,
+    eodData.value,
+    aktivitasRows.value
+  );
+  return computedRet != null ? computedRet : (props.entity.retPct ?? null);
+});
+
+// Tab 1: Aktivitas Trading (aggregated per ticker)
+const aggAktRows = computed(() => {
+  const sr = satuSeries.value;
+  const map = new Map();
+  aktivitasRows.value.forEach((r) => {
+    if (!map.has(r.t)) {
+      map.set(r.t, {
+        t: r.t,
+        ds: 0,
+        beli: 0,
+        jual: 0,
+        n: 0,
+        d0: r.d,
+        d1: r.d,
+        srcSet: new Set(),
+      });
+    }
+    const x = map.get(r.t);
+    x.ds += r.ds;
+    x.n++;
+    if (r.beli) x.beli += r.v;
+    else x.jual += r.v;
+    if (r.d < x.d0) x.d0 = r.d;
+    if (r.d > x.d1) x.d1 = r.d;
+    const srcShort = r.sum.startsWith('KSEI')
+      ? r.sum.replace(/,.*$|\s*\(.*$/, '')
+      : r.sum.split(' · ')[0];
+    x.srcSet.add(srcShort);
+  });
+
+  return Array.from(map.values()).map((x) => {
+    const p0 = sr.length ? porsiAtMonth(props.entity, x.t, 0, rawOwnershipData.value, historyOwnershipData.value) : null;
+    const p1 = sr.length ? porsiAtMonth(props.entity, x.t, sr.length - 1, rawOwnershipData.value, historyOwnershipData.value) : null;
+    const dp = p1 != null && p0 != null ? p1 - p0 : null;
+    const net = x.beli - x.jual;
+    const rel = x.ds && p0 > 0 && dp != null ? (100 * dp) / p0 : null;
+    const jenis = p0 === 0 && p1 > 0 ? 'Baru' : p1 === 0 && p0 > 0 ? 'Keluar' : x.ds > 0 ? 'Tambah' : 'Kurangi';
+    return {
+      ...x,
+      p0,
+      p1,
+      dp,
+      net,
+      rel,
+      jenis,
+      naik: x.ds > 0,
+      srcLabel: Array.from(x.srcSet).join(', '),
+    };
+  });
+});
+
+const aktSummary = computed(() => {
+  const tb = aggAktRows.value.reduce((a, r) => a + r.beli, 0);
+  const tj = aggAktRows.value.reduce((a, r) => a + r.jual, 0);
+  const sr = satuSeries.value;
+  const periode = sr.length ? `${fmtDateLongId(sr[0].date)} – ${fmtDateLongId(sr[sr.length - 1].date)}` : '—';
+  return { periode, tb, tj, net: tb - tj };
+});
+
+const filteredAggRows = computed(() => {
+  const rows = aggAktRows.value.filter((r) => actFilter.value === 'all' || (actFilter.value === 'buy') === r.naik);
+  const field = actSort.value[0];
+  const dir = actSort.value.slice(1) === '-1' ? 1 : -1;
+  const getter =
+    field === 'p'
+      ? (r) => (r.dp == null ? -1e9 : r.dp)
+      : field === 'd'
+        ? (r) => Date.parse(r.d1) || 0
+        : (r) => Math.abs(r.net);
+  return rows.slice().sort((a, b) => dir * (getter(b) - getter(a)));
+});
+
+const activeTicker = computed(() => {
+  const rows = filteredAggRows.value;
+  if (selectedTicker.value && rows.some((r) => r.t === selectedTicker.value)) return selectedTicker.value;
+  return rows[0]?.t || null;
+});
+
+function toggleActSort(col) {
+  const cur = actSort.value;
+  actSort.value = cur.startsWith(col) && cur.endsWith('-1') ? `${col}1` : `${col}-1`;
+}
+
+// Selected Ticker YTD Price Chart with B/S Markers
+const priceChartSvg = computed(() => {
+  const tkr = activeTicker.value;
+  const E = eodData.value;
+  if (!tkr || !E || !Array.isArray(E.days) || !Array.isArray(E.c?.[tkr])) return null;
+  const yearStart = `${E.days[E.days.length - 1].slice(0, 4)}-01-01`;
+  const serie = [];
+  E.days.forEach((d, i) => {
+    const px = Number(E.c[tkr][i] || 0);
+    if (px > 0 && d >= yearStart) serie.push([d, px]);
+  });
+  if (serie.length < 2) return null;
+
+  const last = serie[serie.length - 1][1];
+  const prev = serie[serie.length - 2][1];
+  const df = last - prev;
+  const pct = prev > 0 ? (df / prev) * 100 : 0;
+
+  const mnRaw = Math.min(...serie.map((x) => x[1]));
+  const mxRaw = Math.max(...serie.map((x) => x[1]));
+  const pad = (mxRaw - mnRaw) * 0.08 || 1;
+  const mn = mnRaw - pad;
+  const mx = mxRaw + pad;
+
+  const w = 720, h = 210, L = 48, R = 10, T = 14, B = 22;
+  const t0 = Date.parse(serie[0][0]);
+  const t1 = Date.parse(serie[serie.length - 1][0]);
+  const X = (d) => L + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (w - L - R);
+  const Y = (v) => T + (1 - (v - mn) / (mx - mn)) * (h - T - B);
+
+  const linePath = serie.map((x, i) => `${i ? 'L' : 'M'}${X(x[0]).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(' ');
+  const areaPath = `${linePath} L${X(serie[serie.length - 1][0]).toFixed(1)},${h - B} L${L},${h - B} Z`;
+
+  const yTicks = [mx - pad, (mx + mn) / 2, mn + pad].map((v) => ({
+    y: Y(v),
+    label: Math.round(v).toLocaleString('id-ID'),
+  }));
+  const xTicks = [
+    { x: X(serie[0][0]), label: fmtDateLongId(serie[0][0]), anchor: 'start' },
+    { x: X(serie[Math.floor(serie.length / 2)][0]), label: fmtDateLongId(serie[Math.floor(serie.length / 2)][0]), anchor: 'middle' },
+    { x: X(serie[serie.length - 1][0]), label: fmtDateLongId(serie[serie.length - 1][0]), anchor: 'end' },
+  ];
+
+  const marks = aktivitasRows.value
+    .filter((r) => r.t === tkr)
+    .map((m) => {
+      let d = m.d;
+      if (d < serie[0][0]) return null;
+      if (d > serie[serie.length - 1][0]) d = serie[serie.length - 1][0];
+      let v = serie[0][1];
+      for (let i = serie.length - 1; i >= 0; i--) {
+        if (serie[i][0] <= d) {
+          v = serie[i][1];
+          break;
+        }
+      }
+      return {
+        x: X(d),
+        y: Y(v),
+        beli: m.beli,
+        color: m.beli ? OI_COLORS.green : OI_COLORS.red,
+        tip: `${fmtDateLongId(m.d)} · ${m.beli ? 'Beli' : 'Jual'}`,
+      };
+    })
+    .filter(Boolean);
+
+  return { w, h, L, R, last, df, pct, linePath, areaPath, yTicks, xTicks, marks };
+});
+
+// Tab 2: Holdings (6 + Lainnya)
+const holdDonut = computed(() => {
+  const tot = totalVal.value || 1;
+  const top = holdList.value.slice(0, 6).map((h) => ({ t: h.t, v: h.v }));
+  const topSum = top.reduce((a, s) => a + s.v, 0);
+  const lain = tot - topSum;
+  if (lain > tot * 0.004) top.push({ t: 'Lainnya', v: lain });
+
+  const R = 44;
+  const C = 2 * Math.PI * R;
+  let acc = 0;
+  return top.map((s, i) => {
+    const f = s.v / tot;
+    const len = Math.max(0, f * C - 1.2);
+    const item = {
+      t: s.t,
+      pct: (100 * s.v) / tot,
+      color: DONUT_COLORS[i % DONUT_COLORS.length],
+      dashArray: `${len.toFixed(2)} ${(C - len).toFixed(2)}`,
+      dashOffset: (-acc * C).toFixed(2),
+    };
+    acc += f;
+    return item;
+  });
+});
+
+const filteredHoldRows = computed(() => {
+  const q = holdSearch.value.trim().toLowerCase();
+  const rows = holdList.value.filter((h) => {
+    if (!q) return true;
+    const lbl = entitiesMap.value[`E:${h.t}`]?.label || '';
+    return `${h.t} ${lbl}`.toLowerCase().includes(q);
+  });
+  const col = holdSort.value[0];
+  const desc = holdSort.value.endsWith('-1');
+  return rows.slice().sort((a, b) => {
+    const x = col === 'p' ? a.v : a.sh;
+    const y = col === 'p' ? b.v : b.sh;
+    return desc ? y - x : x - y;
+  });
+});
+
+function toggleHoldSort(col) {
+  const cur = holdSort.value;
+  holdSort.value = cur.startsWith(col) && cur.endsWith('-1') ? `${col}1` : `${col}-1`;
+}
+
+// Tab 3: Ringkasan (Time-weighted Return YTD vs IHSG)
+const twIhsg = computed(() => {
+  if (!props.entity || activeTab.value !== 'ov') return null;
+  return computeTimeWeightedVsIhsg(props.entity, holdList.value, aktivitasRows.value, eodData.value);
+});
+
+const ovChartSvg = computed(() => {
+  const tw = twIhsg.value;
+  if (!tw || tw.portPoints.length < 2) return null;
+  const A = tw.portPoints;
+  const B = tw.ihsgPoints;
+  const allVals = [...A.map((x) => x[1]), ...B.map((x) => x[1])];
+  const mnRaw = Math.min(...allVals);
+  const mxRaw = Math.max(...allVals);
+  const pad = (mxRaw - mnRaw) * 0.1 || 1;
+  const mn = mnRaw - pad;
+  const mx = mxRaw + pad;
+
+  const w = 720, h = 230, L = 48, R = 10, T = 12, Bt = 22;
+  const t0 = Date.parse(A[0][0]);
+  const t1 = Date.parse(A[A.length - 1][0]);
+  const X = (d) => L + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (w - L - R);
+  const Y = (v) => T + (1 - (v - mn) / (mx - mn)) * (h - T - Bt);
+  const buildPath = (pts) => pts.map((x, i) => `${i ? 'L' : 'M'}${X(x[0]).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(' ');
+
+  const yTicks = [mx - pad, (mx + mn) / 2, mn + pad].map((v) => ({
+    y: Y(v),
+    label: `${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`,
+  }));
+  const xTicks = [
+    { x: X(A[0][0]), label: fmtDateLongId(A[0][0]), anchor: 'start' },
+    { x: X(A[Math.floor(A.length / 2)][0]), label: fmtDateLongId(A[Math.floor(A.length / 2)][0]), anchor: 'middle' },
+    { x: X(A[A.length - 1][0]), label: fmtDateLongId(A[A.length - 1][0]), anchor: 'end' },
+  ];
+
+  return {
+    w,
+    h,
+    L,
+    R,
+    zeroY: mn < 0 && mx > 0 ? Y(0) : null,
+    pathA: buildPath(A),
+    pathB: buildPath(B),
+    yTicks,
+    xTicks,
+    startLabel: fmtDateLongId(A[0][0]),
+    portRet: tw.portRet,
+    ihsgRet: tw.ihsgRet,
+  };
+});
+
+const ringkasanDesc = computed(() => {
+  if (!props.entity) return '';
+  const top3 = holdList.value.slice(0, 3).map((h) => h.t).join(', ');
+  const tglStr = latestDate.value ? fmtDateLongId(latestDate.value) : '—';
+  if (props.entity.isGroup) {
+    return `${props.entity.name} memiliki kepemilikan di ${holdList.value.length} emiten per posisi KSEI ${tglStr}, dengan nilai estimasi ${fmtRupiahShort(totalVal.value)}. Posisi terbesar menurut nilai: ${top3}. Nilai memakai porsi kepemilikan efektif grup (termasuk lewat anak usaha). Aktivitas hanya mencakup transaksi grup dan afiliasinya.`;
+  }
+  return `${props.entity.name} tercatat sebagai pemegang saham ≥1% di ${holdList.value.length} emiten per posisi KSEI ${tglStr}, dengan nilai estimasi ${fmtRupiahShort(totalVal.value)}. Posisi terbesar menurut nilai: ${top3}. Tidak tercatat sebagai pengendali atau afiliasi pengendali di emiten mana pun.`;
+});
+
+function getLogoSrc(tkr) {
+  const b64 = masterStocks.value?.[tkr]?.logo;
+  if (b64) return `data:image/png;base64,${b64}`;
+  return `https://assets.stockbit.com/logos/companies/${tkr}.png`;
+}
+
+function fmtSignedPct(v) {
+  if (v == null) return '—';
+  const sign = v > 0 ? '+' : v < 0 ? '−' : '';
+  const abs = Math.abs(v);
+  const txt = abs < 0.01 && v !== 0 ? '<0,01' : abs.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${sign}${txt}%`;
+}
+
+function fmt2(v) {
+  return Number(v || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtShK(v) {
+  if (v >= 1e9) return `${fmt2(v / 1e9)}M`;
+  if (v >= 1e6) return `${fmt2(v / 1e6)}jt`;
+  if (v >= 1e3) return `${fmt2(v / 1e3)}rb`;
+  return Math.round(v).toLocaleString('id-ID');
+}
+
+function fmtDate2(d) {
+  const a = String(d || '').split('-');
+  const bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  if (a.length !== 3) return d;
+  return `${bln[Number(a[1]) - 1] || a[1]} ${Number(a[2])}, ${a[0]}`;
+}
+
+function jumpIssuer(tkr) {
+  setSelected(`E:${tkr}`);
+  emit('navigate-issuer', tkr);
+  emit('close');
+}
+</script>
+
+<template>
+  <Teleport to="body">
+    <div v-if="entity" id="smPage" class="smPage on">
+      <!-- Top Bar -->
+      <div class="smPgTop">
+        <button type="button" class="smBack" aria-label="Kembali" @click="closePage">‹</button>
+        <img
+          v-if="entity.isGroup && getGroupPhoto(entity.name)"
+          class="smPgAvImg"
+          :src="getGroupPhoto(entity.name)"
+          :alt="entity.name"
+        />
+        <span v-else class="smPgAvIni">{{ getGroupInitials(entity.name) }}</span>
+        <div class="smPgT">Portofolio {{ entity.name }}</div>
+      </div>
+
+      <div class="smPgIn">
+        <!-- Tabs -->
+        <div class="smTabs">
+          <button type="button" class="smTab" :class="{ on: activeTab === 'akt' }" @click="activeTab = 'akt'">
+            Aktivitas Trading
+          </button>
+          <button type="button" class="smTab" :class="{ on: activeTab === 'hold' }" @click="activeTab = 'hold'">
+            Holdings
+          </button>
+          <button type="button" class="smTab" :class="{ on: activeTab === 'ov' }" @click="activeTab = 'ov'">
+            Ringkasan
+          </button>
+        </div>
+
+        <!-- Tab 1: Aktivitas Trading -->
+        <div v-if="activeTab === 'akt'" class="smTabBody">
+          <div class="smAgS">
+            <div><span>Periode</span><b>{{ aktSummary.periode }}</b></div>
+            <div><span>Total beli</span><b :style="{ color: OI_COLORS.green }">{{ fmtRupiahShort(aktSummary.tb) }}</b></div>
+            <div><span>Total jual</span><b :style="{ color: OI_COLORS.red }">{{ aktSummary.tj ? `−${fmtRupiahShort(aktSummary.tj)}` : 'Rp 0' }}</b></div>
+            <div>
+              <span>Net</span>
+              <b :style="{ color: aktSummary.net >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+                {{ aktSummary.net >= 0 ? '+' : '−' }}{{ fmtRupiahShort(Math.abs(aktSummary.net)) }}
+              </b>
+            </div>
+          </div>
+
+          <div class="smPills">
+            <button type="button" class="smPil" :class="{ on: actFilter === 'all' }" @click="actFilter = 'all'">Semua</button>
+            <button type="button" class="smPil" :class="{ on: actFilter === 'buy' }" @click="actFilter = 'buy'">Beli</button>
+            <button type="button" class="smPil" :class="{ on: actFilter === 'sell' }" @click="actFilter = 'sell'">Jual</button>
+          </div>
+
+          <!-- Selected Ticker Header & YTD Price Chart -->
+          <template v-if="activeTicker">
+            <div class="smSelH">
+              <span class="smLo">
+                <img :src="getLogoSrc(activeTicker)" :alt="activeTicker" @error="$event.target.style.display='none'" />
+              </span>
+              <div style="flex:1;min-width:0;">
+                <div class="smTk" style="cursor:pointer" @click="jumpIssuer(activeTicker)">{{ activeTicker }}</div>
+                <div class="shSub">{{ (entitiesMap[`E:${activeTicker}`]?.label || '').slice(0, 48) }}</div>
+              </div>
+              <div v-if="priceChartSvg" class="smPx" :style="{ color: priceChartSvg.df >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+                {{ Math.round(priceChartSvg.last).toLocaleString('id-ID') }}
+                <span>{{ priceChartSvg.df >= 0 ? '▲' : '▼' }} {{ fmtSignedPct(priceChartSvg.pct) }}</span>
+              </div>
+            </div>
+
+            <div class="kmPL" style="margin: 8px 0 4px;">Harga YTD</div>
+            <div class="smChart">
+              <svg v-if="priceChartSvg" class="smLn" :viewBox="`0 0 ${priceChartSvg.w} ${priceChartSvg.h}`" preserveAspectRatio="none">
+                <g fill="#7C8B84" font-size="10">
+                  <template v-for="(yt, yi) in priceChartSvg.yTicks" :key="yi">
+                    <text :x="priceChartSvg.L - 6" :y="yt.y + 4" text-anchor="end">{{ yt.label }}</text>
+                    <line :x1="priceChartSvg.L" :x2="priceChartSvg.w - priceChartSvg.R" :y1="yt.y" :y2="yt.y" stroke="#1d2824" stroke-dasharray="2 4" />
+                  </template>
+                  <text v-for="(xt, xi) in priceChartSvg.xTicks" :key="xi" :x="xt.x" :y="priceChartSvg.h - 5" :text-anchor="xt.anchor">{{ xt.label }}</text>
+                </g>
+                <path :d="priceChartSvg.areaPath" fill="rgba(75,107,251,.10)" />
+                <path :d="priceChartSvg.linePath" fill="none" stroke="#4B6BFB" stroke-width="1.6" />
+                <g v-for="(mk, mi) in priceChartSvg.marks" :key="mi">
+                  <title>{{ mk.tip }}</title>
+                  <circle :cx="mk.x" :cy="mk.y" r="4" :fill="mk.color" />
+                  <rect :x="mk.x - 8" :y="mk.y - 26" width="16" height="16" rx="3" :fill="mk.color" />
+                  <text :x="mk.x" :y="mk.y - 14" text-anchor="middle" fill="#0b1210" font-weight="700" font-size="11">{{ mk.beli ? 'B' : 'S' }}</text>
+                </g>
+              </svg>
+              <div v-else class="kosongGrafik">Data harga YTD belum tersedia.</div>
+            </div>
+          </template>
+
+          <!-- Aggregated Issuer List -->
+          <div class="smAgL">
+            <template v-if="filteredAggRows.length">
+              <div class="smAgH">
+                <span>Emiten</span>
+                <button type="button" class="smSh" :class="{ on: actSort.startsWith('v') }" @click="toggleActSort('v')">
+                  Nilai {{ actSort.startsWith('v') ? (actSort.endsWith('-1') ? '↓' : '↑') : '' }}
+                </button>
+                <button type="button" class="smSh" :class="{ on: actSort.startsWith('p') }" @click="toggleActSort('p')">
+                  Perubahan porsi {{ actSort.startsWith('p') ? (actSort.endsWith('-1') ? '↓' : '↑') : '' }}
+                </button>
+                <button type="button" class="smSh" :class="{ on: actSort.startsWith('d') }" @click="toggleActSort('d')">
+                  Terakhir {{ actSort.startsWith('d') ? (actSort.endsWith('-1') ? '↓' : '↑') : '' }}
+                </button>
+              </div>
+              <div
+                v-for="r in filteredAggRows"
+                :key="r.t"
+                class="smAg"
+                :class="{ on: r.t === activeTicker }"
+                @click="selectedTicker = r.t"
+              >
+                <div class="smAgN">
+                  <span class="smLo">
+                    <img :src="getLogoSrc(r.t)" :alt="r.t" @error="$event.target.style.display='none'" />
+                  </span>
+                  <div>
+                    <b>{{ r.t }}</b>
+                    <div class="shSub">{{ (entitiesMap[`E:${r.t}`]?.label || '').slice(0, 28) }}</div>
+                  </div>
+                </div>
+                <div class="smAgV">
+                  <div :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">
+                    {{ r.jenis === 'Baru' ? 'Beli · posisi baru' : r.jenis === 'Keluar' ? 'Jual · keluar' : r.naik ? 'Beli' : 'Jual' }}
+                  </div>
+                  <b class="num">{{ r.net >= 0 ? '+' : '−' }}{{ fmtRupiahShort(Math.abs(r.net)) }}</b>
+                  <div class="shSub num">{{ r.ds > 0 ? '+' : '−' }}{{ Math.round(Math.abs(r.ds)).toLocaleString('id-ID') }} saham</div>
+                </div>
+                <div class="smAgP">
+                  <b class="num" :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">{{ fmtSignedPct(r.dp) }}</b>
+                  <div class="shSub num">
+                    <template v-if="r.p0 != null">{{ fmt2(r.p0) }}% → {{ fmt2(r.p1) }}%</template>
+                    <template v-if="r.rel != null && r.jenis !== 'Keluar'"> · {{ r.rel > 0 ? '+' : '−' }}{{ fmt2(Math.abs(r.rel)) }}% posisi</template>
+                  </div>
+                </div>
+                <div class="smAgD">
+                  {{ fmtDate2(r.d1) }}
+                  <div class="shSub">{{ r.n }} transaksi · {{ r.srcLabel }}</div>
+                </div>
+              </div>
+            </template>
+            <div v-else class="kosongGrafik">Belum ada pergerakan posisi yang tercatat.</div>
+          </div>
+
+          <div class="smNote">
+            Nilai = total sepanjang periode (beli − jual), saham berubah × harga EOD pada tanggal transaksi. Perubahan porsi = selisih kepemilikan terhadap total saham beredar dari awal ke akhir periode; “% posisi” = perubahan relatif terhadap posisi awal. Sumber berurutan: laporan IDX, riset Perpindahan Kepemilikan Avenir, KSEI ≥5% harian, lalu sisa selisih KSEI 1% bulanan.
+          </div>
+        </div>
+
+        <!-- Tab 2: Holdings -->
+        <div v-else-if="activeTab === 'hold'" class="smTabBody">
+          <input v-model="holdSearch" type="text" class="smHq" placeholder="Cari emiten…" />
+
+          <div class="smHd">
+            <svg viewBox="0 0 120 120" class="smDb">
+              <circle
+                v-for="arc in holdDonut"
+                :key="arc.t"
+                r="44"
+                cx="60"
+                cy="60"
+                fill="none"
+                :stroke="arc.color"
+                stroke-width="22"
+                :stroke-dasharray="arc.dashArray"
+                :stroke-dashoffset="arc.dashOffset"
+                transform="rotate(-90 60 60)"
+              />
+            </svg>
+            <div class="smLgd">
+              <div v-for="arc in holdDonut" :key="arc.t">
+                <i :style="{ background: arc.color }"></i>
+                <span>{{ arc.t }}</span>
+                <b class="num">{{ fmt2(arc.pct) }}%</b>
+              </div>
+            </div>
+          </div>
+
+          <div class="tableWrap">
+            <table class="tbl smHold">
+              <thead>
+                <tr>
+                  <th>Emiten</th>
+                  <th class="smSrt" style="text-align:right" @click="toggleHoldSort('p')">
+                    % portofolio (est.) {{ holdSort.startsWith('p') ? (holdSort.endsWith('-1') ? '▼' : '▲') : '⇅' }}
+                  </th>
+                  <th class="smSrt" style="text-align:right" @click="toggleHoldSort('s')">
+                    Saham (est.) {{ holdSort.startsWith('s') ? (holdSort.endsWith('-1') ? '▼' : '▲') : '⇅' }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="h in filteredHoldRows" :key="h.t" style="cursor:pointer" @click="jumpIssuer(h.t)">
+                  <td>
+                    <div class="smNm">
+                      <span class="smLo">
+                        <img :src="getLogoSrc(h.t)" :alt="h.t" @error="$event.target.style.display='none'" />
+                      </span>
+                      <div>
+                        <b>{{ (entitiesMap[`E:${h.t}`]?.label || h.t).slice(0, 34) }}</b>
+                        <div class="shSub">{{ h.t }} · porsi {{ fmt2(h.pct) }}% · {{ fmtRupiahShort(h.v) }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td style="text-align:right" class="num">{{ fmt2((100 * h.v) / (totalVal || 1)) }}%</td>
+                  <td style="text-align:right" class="num">{{ fmtShK(h.sh) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 3: Ringkasan -->
+        <div v-else class="smTabBody">
+          <div class="smOvH">
+            <img
+              v-if="entity.isGroup && getGroupPhoto(entity.name)"
+              class="smPgAvImg"
+              :src="getGroupPhoto(entity.name)"
+              :alt="entity.name"
+            />
+            <span v-else class="smPgAvIni">{{ getGroupInitials(entity.name) }}</span>
+            <b>Portofolio {{ entity.name }}</b>
+          </div>
+          <p class="smDesc">{{ ringkasanDesc }}</p>
+
+          <div class="smOv3">
+            <div><span>Nilai kepemilikan</span><b>{{ fmtRupiahShort(totalVal) }}</b></div>
+            <div><span>Jumlah emiten</span><b>{{ holdList.length }}</b></div>
+            <div>
+              <span>Return 1 Thn</span>
+              <b :style="{ color: prdReturn == null ? '#e6efe9' : prdReturn >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+                {{ fmtSignedPct(prdReturn) }}
+              </b>
+            </div>
+          </div>
+
+          <!-- Return YTD vs IHSG (Time-Weighted) -->
+          <div v-if="ovChartSvg" class="smChart">
+            <div class="kmPL" style="margin-top: 6px;">
+              Return YTD sejak {{ ovChartSvg.startLabel }} · time-weighted (posisi baru dihitung sejak dibeli) vs IHSG
+            </div>
+            <svg class="smLn" :viewBox="`0 0 ${ovChartSvg.w} ${ovChartSvg.h}`" preserveAspectRatio="none">
+              <g fill="#7C8B84" font-size="10">
+                <template v-for="(yt, yi) in ovChartSvg.yTicks" :key="yi">
+                  <text :x="ovChartSvg.L - 6" :y="yt.y + 4" text-anchor="end">{{ yt.label }}</text>
+                  <line :x1="ovChartSvg.L" :x2="ovChartSvg.w - ovChartSvg.R" :y1="yt.y" :y2="yt.y" stroke="#1d2824" stroke-dasharray="2 4" />
+                </template>
+                <text v-for="(xt, xi) in ovChartSvg.xTicks" :key="xi" :x="xt.x" :y="ovChartSvg.h - 5" :text-anchor="xt.anchor">{{ xt.label }}</text>
+              </g>
+              <line v-if="ovChartSvg.zeroY != null" :x1="ovChartSvg.L" :x2="ovChartSvg.w - ovChartSvg.R" :y1="ovChartSvg.zeroY" :y2="ovChartSvg.zeroY" stroke="#2a3733" />
+              <path :d="ovChartSvg.pathB" fill="none" stroke="#E8742C" stroke-width="1.5" />
+              <path :d="ovChartSvg.pathA" fill="none" stroke="#4B6BFB" stroke-width="1.8" />
+            </svg>
+            <div class="smLegC">
+              <span><i style="background:#4B6BFB"></i>Portofolio {{ entity.name }} <b>{{ fmtSignedPct(ovChartSvg.portRet) }}</b></span>
+              <span><i style="background:#E8742C"></i>IHSG <b>{{ fmtSignedPct(ovChartSvg.ihsgRet) }}</b></span>
+            </div>
+          </div>
+
+          <!-- Portfolio Value Chart (1B-3Y) -->
+          <PortfolioValueChart
+            :active-rows="holdList"
+            :steps="aktivitasRows.map(r => ({ date: r.d, ticker: r.t, effDelta: r.ds, exactDate: !r.d0 }))"
+            :entity-name="entity.name"
+          />
+        </div>
+      </div>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped>
+.smPage {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  background: #070e0b;
+  overflow-y: auto;
+  color: #e6efe9;
+}
+.smPgTop {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background: rgba(7, 14, 11, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #1a2a22;
+}
+.smBack {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid #24392e;
+  background: #0d1712;
+  color: #e6efe9;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.smBack:hover { border-color: #35d68f; color: #35d68f; }
+.smPgAvImg { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; border: 1px solid #263d31; flex-shrink: 0; }
+.smPgAvIni {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #13231b;
+  color: #35d68f;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid #263d31;
+}
+.smPgT { font-size: 16px; font-weight: 700; color: #f2f7f4; }
+.smPgIn { max-width: 980px; margin: 0 auto; padding: 18px 20px 60px; }
+.smTabs { display: flex; gap: 22px; border-bottom: 1px solid #1a2a22; margin-bottom: 16px; }
+.smTab {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 8px 2px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7C8B84;
+  cursor: pointer;
+}
+.smTab.on { color: #e6efe9; border-bottom-color: #e8742c; }
+.smTabBody { display: flex; flex-direction: column; gap: 14px; }
+.smAgS { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .smAgS { grid-template-columns: repeat(2, 1fr); } }
+.smAgS > div {
+  background: #0d1712;
+  border: 1px solid #1a2a22;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.smAgS span { font-size: 10.5px; color: #7C8B84; }
+.smAgS b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.smPills { display: flex; gap: 6px; }
+.smPil {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid #22392d;
+  background: transparent;
+  color: #9ab3a5;
+  cursor: pointer;
+}
+.smPil.on { background: rgba(53, 214, 143, 0.14); border-color: #35d68f; color: #35d68f; }
+.smSelH { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.smLo {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: #13231b;
+  border: 1px solid #22392d;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.smLo img { width: 100%; height: 100%; object-fit: cover; }
+.smTk { font-size: 14px; font-weight: 700; color: #f2f7f4; }
+.shSub { font-size: 11px; color: #7C8B84; }
+.smPx { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.smPx span { font-size: 11.5px; margin-left: 4px; }
+.kmPL { font-size: 11px; color: #7C8B84; }
+.smChart { background: #0b1410; border: 1px solid #1a2a22; border-radius: 10px; padding: 10px 12px; }
+.smLn { width: 100%; height: auto; display: block; }
+.smAgL { display: flex; flex-direction: column; gap: 6px; }
+.smAgH {
+  display: grid;
+  grid-template-columns: 1.4fr 1.2fr 1.2fr 1fr;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: #7C8B84;
+  border-bottom: 1px solid #1a2a22;
+}
+.smSh { background: transparent; border: none; color: inherit; font-size: inherit; font-weight: 600; text-align: left; cursor: pointer; padding: 0; }
+.smSh.on { color: #35d68f; }
+.smAg {
+  display: grid;
+  grid-template-columns: 1.4fr 1.2fr 1.2fr 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #182720;
+  background: #0d1712;
+  cursor: pointer;
+}
+.smAg.on { border-color: #35d68f; background: rgba(53, 214, 143, 0.06); }
+@media (max-width: 720px) {
+  .smAgH { display: none; }
+  .smAg { grid-template-columns: 1fr 1fr; }
+}
+.smAgN { display: flex; align-items: center; gap: 8px; }
+.smAgV, .smAgP, .smAgD { font-size: 12px; }
+.smNote { font-size: 11px; color: #7C8B84; line-height: 1.5; }
+.smHq {
+  width: 100%;
+  background: #0b1410;
+  border: 1px solid #1d2e26;
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #e6efe9;
+  font-size: 12.5px;
+  outline: none;
+}
+.smHd { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; background: #0d1712; border: 1px solid #1a2a22; border-radius: 12px; padding: 14px; }
+.smDb { width: 120px; height: 120px; flex-shrink: 0; }
+.smLgd { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; font-size: 12px; }
+.smLgd > div { display: flex; align-items: center; gap: 8px; }
+.smLgd i { width: 9px; height: 9px; border-radius: 999px; flex-shrink: 0; }
+.smLgd span { flex: 1; color: #c7d6cd; }
+.smNm { display: flex; align-items: center; gap: 8px; }
+.smSrt { cursor: pointer; }
+.smOvH { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.smDesc { font-size: 12.5px; color: #a7b8ae; line-height: 1.55; margin: 0; }
+.smOv3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 600px) { .smOv3 { grid-template-columns: 1fr; } }
+.smOv3 > div { background: #0d1712; border: 1px solid #1a2a22; border-radius: 10px; padding: 11px 13px; display: flex; flex-direction: column; gap: 4px; }
+.smOv3 span { font-size: 11px; color: #7C8B84; }
+.smOv3 b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.smLegC { display: flex; gap: 18px; flex-wrap: wrap; font-size: 11.5px; color: #c7d6cd; margin-top: 8px; }
+.smLegC i { display: inline-block; width: 10px; height: 3px; margin-right: 6px; vertical-align: middle; }
+.num { font-variant-numeric: tabular-nums; }
+</style>

@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 import {
   rawOwnershipData,
+  historyOwnershipData,
   eodData,
   kongloData,
   masterStocks,
@@ -13,19 +14,45 @@ import {
   fmtNum,
   fmtRupiahShort,
   buildSmartMoneyList,
-  pfLangkahForEntity,
+  computePrdReturn,
+  fmtDateShortId,
 } from '@/Composables/useOwnershipV2Helpers';
-import PortfolioValueChart from './PortfolioValueChart.vue';
+import PortfolioDetailPage from './PortfolioDetailPage.vue';
 
 const emit = defineEmits(['navigate-issuer']);
 
 const searchQuery = ref('');
 const sortBy = ref('tot'); // 'tot' | 'ret' | 'n' | 'akt' | 'nama'
+const sortDir = ref(-1); // -1 desc (or A-Z when nama=1)
 const filterBy = ref('all'); // 'all' | 'pos' | 'neg' | 'chg'
-const expandedKey = ref(null);
-const detailTab = ref('aktivitas'); // 'aktivitas' | 'holdings' | 'ringkasan'
-const actFilter = ref('all'); // 'all' | 'buy' | 'sell'
-const displayLimit = ref(36);
+const selectedInvestor = ref(null);
+const displayLimit = ref(60);
+const showAllCards = ref(false);
+const prdRetCache = new Map();
+
+function getInvReturn(inv) {
+  if (!inv) return null;
+  if (prdRetCache.has(inv.key)) return prdRetCache.get(inv.key);
+  const r = computePrdReturn(inv, inv.rows, rawOwnershipData.value, historyOwnershipData.value, eodData.value);
+  const val = r != null ? r : (inv.retPct ?? null);
+  prdRetCache.set(inv.key, val);
+  return val;
+}
+
+const latestDateShort = computed(() => {
+  const d = rawOwnershipData.value?.stats?.latestDate || '';
+  return d ? fmtDateShortId(d) : '';
+});
+
+function toggleSort(col) {
+  if (sortBy.value === col) {
+    sortDir.value = -sortDir.value;
+  } else {
+    sortBy.value = col;
+    sortDir.value = col === 'nama' ? 1 : -1;
+  }
+  showAllCards.value = false;
+}
 
 const allInvestors = computed(() => {
   return buildSmartMoneyList(rawOwnershipData.value, eodData.value, kongloData.value);
@@ -52,35 +79,40 @@ const filteredInvestors = computed(() => {
   }
 
   const sorted = list.slice();
+  const d = sortDir.value;
   if (sortBy.value === 'ret') {
-    sorted.sort((a, b) => (b.retPct ?? -999) - (a.retPct ?? -999));
+    sorted.sort((a, b) => {
+      const ra = getInvReturn(a);
+      const rb = getInvReturn(b);
+      if (ra == null && rb == null) return b.totalVal - a.totalVal;
+      if (ra == null) return 1;
+      if (rb == null) return -1;
+      return (d < 0 ? rb - ra : ra - rb) || b.totalVal - a.totalVal;
+    });
   } else if (sortBy.value === 'n') {
-    sorted.sort((a, b) => b.issuerCount - a.issuerCount || b.totalVal - a.totalVal);
+    sorted.sort((a, b) => (d < 0 ? b.issuerCount - a.issuerCount : a.issuerCount - b.issuerCount) || b.totalVal - a.totalVal);
   } else if (sortBy.value === 'akt') {
-    sorted.sort((a, b) => b.activityVal - a.activityVal || b.totalVal - a.totalVal);
+    sorted.sort((a, b) => (d < 0 ? b.activityVal - a.activityVal : a.activityVal - b.activityVal) || b.totalVal - a.totalVal);
   } else if (sortBy.value === 'nama') {
-    sorted.sort((a, b) => a.name.localeCompare(b.name));
+    sorted.sort((a, b) => d * a.name.localeCompare(b.name));
   } else {
-    sorted.sort((a, b) => b.totalVal - a.totalVal);
+    sorted.sort((a, b) => (d < 0 ? b.totalVal - a.totalVal : a.totalVal - b.totalVal));
   }
 
   return sorted;
 });
 
-const visibleInvestors = computed(() => filteredInvestors.value.slice(0, displayLimit.value));
+const visibleInvestors = computed(() => {
+  if (showAllCards.value || searchQuery.value.trim()) return filteredInvestors.value;
+  return filteredInvestors.value.slice(0, displayLimit.value);
+});
 
 const totalSmartMoneyVal = computed(() => {
   return allInvestors.value.reduce((s, inv) => s + (inv.totalVal || 0), 0);
 });
 
-function toggleExpand(key) {
-  if (expandedKey.value === key) {
-    expandedKey.value = null;
-  } else {
-    expandedKey.value = key;
-    detailTab.value = 'aktivitas';
-    actFilter.value = 'all';
-  }
+function openDetail(inv) {
+  selectedInvestor.value = inv;
 }
 
 function getInvestorActivitySummary(inv) {
@@ -102,7 +134,7 @@ function jumpToIssuer(ticker) {
   emit('navigate-issuer', ticker);
 }
 
-const DONUT_COLORS = ['#5B8DEF', '#3DC9E0', '#8BD94A', '#F2C94C', '#F2994A', '#B589F5', '#2BD4B0', '#E8742C'];
+const DONUT_COLORS = ['#4B6BFB', '#3F5CE6', '#3550CC', '#2D45B3', '#263B9A', '#1F3180', '#192968'];
 
 function getInitials(name) {
   const parts = String(name || '')
@@ -117,7 +149,7 @@ function getInitials(name) {
 
 function getDonutArcs(inv) {
   if (!inv || !inv.rows.length || !inv.totalVal) return [];
-  const R = 48;
+  const R = 44;
   const C = 2 * Math.PI * R;
   let offset = 0;
   return inv.rows.slice(0, 7).map((r, i) => {
@@ -196,11 +228,21 @@ function getInvestorSteps(inv) {
       <div class="smCtrlRow">
         <div class="smCtrlGrp">
           <span class="smCtrlLbl">Urutkan</span>
-          <button type="button" class="ovPil" :class="{ on: sortBy === 'tot' }" @click="sortBy = 'tot'">Nilai portofolio</button>
-          <button type="button" class="ovPil" :class="{ on: sortBy === 'ret' }" @click="sortBy = 'ret'">Return</button>
-          <button type="button" class="ovPil" :class="{ on: sortBy === 'n' }" @click="sortBy = 'n'">Jumlah emiten</button>
-          <button type="button" class="ovPil" :class="{ on: sortBy === 'akt' }" @click="sortBy = 'akt'">Aktivitas terbaru</button>
-          <button type="button" class="ovPil" :class="{ on: sortBy === 'nama' }" @click="sortBy = 'nama'">Nama A–Z</button>
+          <button type="button" class="ovPil" :class="{ on: sortBy === 'tot' }" @click="toggleSort('tot')">
+            Nilai portofolio{{ sortBy === 'tot' ? (sortDir < 0 ? ' · ▼ terbesar' : ' · ▲ terkecil') : '' }}
+          </button>
+          <button type="button" class="ovPil" :class="{ on: sortBy === 'ret' }" @click="toggleSort('ret')">
+            Return 1 Thn{{ sortBy === 'ret' ? (sortDir < 0 ? ' · ▼ terbesar' : ' · ▲ terkecil') : '' }}
+          </button>
+          <button type="button" class="ovPil" :class="{ on: sortBy === 'n' }" @click="toggleSort('n')">
+            Jumlah emiten{{ sortBy === 'n' ? (sortDir < 0 ? ' · ▼ terbesar' : ' · ▲ terkecil') : '' }}
+          </button>
+          <button type="button" class="ovPil" :class="{ on: sortBy === 'akt' }" @click="toggleSort('akt')">
+            Aktivitas terbaru{{ sortBy === 'akt' ? (sortDir < 0 ? ' · ▼ terbesar' : ' · ▲ terkecil') : '' }}
+          </button>
+          <button type="button" class="ovPil" :class="{ on: sortBy === 'nama' }" @click="toggleSort('nama')">
+            Nama A–Z{{ sortBy === 'nama' ? (sortDir > 0 ? ' · A→Z' : ' · Z→A') : '' }}
+          </button>
         </div>
         <div class="smCtrlGrp">
           <span class="smCtrlLbl">Filter</span>
@@ -221,16 +263,15 @@ function getInvestorSteps(inv) {
         v-for="inv in visibleInvestors"
         :key="inv.key"
         class="smCardWrap"
-        :class="{ open: expandedKey === inv.key }"
       >
-        <div class="smCard" @click="toggleExpand(inv.key)">
+        <div class="smCard" @click="openDetail(inv)">
           <div class="smL">
             <div class="smT">Portofolio {{ inv.name }}</div>
-            <div v-if="inv.retPct != null" class="smRetRow">
-              <span class="smRet num" :style="{ color: inv.retPct >= 0 ? OI_COLORS.green : OI_COLORS.red }">
-                {{ inv.retPct >= 0 ? '+' : '' }}{{ inv.retPct.toFixed(2).replace('.', ',') }}%
+            <div v-if="getInvReturn(inv) != null" class="smRetRow">
+              <span class="smRet num" :style="{ color: getInvReturn(inv) >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+                {{ getInvReturn(inv) >= 0 ? '+' : '' }}{{ getInvReturn(inv).toFixed(2).replace('.', ',') }}%
               </span>
-              <span class="smRl">Return</span>
+              <span class="smRl">Return 1 Thn</span>
             </div>
             <div class="smSub">
               {{ inv.issuerCount }} emiten · {{ fmtRupiahShort(inv.totalVal) }}
@@ -245,20 +286,21 @@ function getInvestorSteps(inv) {
             <div v-else class="smSub" style="margin-top: 10px;">
               Tidak ada perubahan di periode terakhir
             </div>
+            <div v-if="latestDateShort" class="smUpd">Diperbarui {{ latestDateShort }}</div>
           </div>
 
           <div class="smDn">
             <svg viewBox="0 0 120 120">
-              <circle cx="60" cy="60" r="48" fill="none" stroke="#16241d" stroke-width="14" />
+              <circle cx="60" cy="60" r="44" fill="none" stroke="#16241d" stroke-width="20" />
               <circle
                 v-for="arc in getDonutArcs(inv)"
                 :key="arc.ticker"
                 cx="60"
                 cy="60"
-                r="48"
+                r="44"
                 fill="none"
                 :stroke="arc.color"
-                stroke-width="14"
+                stroke-width="20"
                 :stroke-dasharray="arc.dashArray"
                 :stroke-dashoffset="arc.dashOffset"
                 transform="rotate(-90 60 60)"
@@ -277,144 +319,20 @@ function getInvestorSteps(inv) {
             </div>
           </div>
         </div>
-
-        <div v-if="expandedKey === inv.key" class="smCardBody">
-          <div class="smDetHead">
-            <button type="button" class="smBackBtn" @click="expandedKey = null">‹ Kembali</button>
-            <div class="smDetTabs">
-              <button type="button" class="ovPil" :class="{ on: detailTab === 'aktivitas' }" @click="detailTab = 'aktivitas'">Aktivitas Trading</button>
-              <button type="button" class="ovPil" :class="{ on: detailTab === 'holdings' }" @click="detailTab = 'holdings'">Holdings ({{ inv.issuerCount }})</button>
-              <button type="button" class="ovPil" :class="{ on: detailTab === 'ringkasan' }" @click="detailTab = 'ringkasan'">Ringkasan</button>
-            </div>
-          </div>
-
-          <template v-if="detailTab === 'aktivitas'">
-            <div class="ovStrip">
-              <div class="ovKotak">
-                <div class="k">Total beli</div>
-                <div class="v num" :style="{ color: OI_COLORS.green }">+{{ fmtRupiahShort(getInvestorActivitySummary(inv).beli) }}</div>
-              </div>
-              <div class="ovKotak">
-                <div class="k">Total jual</div>
-                <div class="v num" :style="{ color: OI_COLORS.red }">-{{ fmtRupiahShort(getInvestorActivitySummary(inv).jual) }}</div>
-              </div>
-              <div class="ovKotak">
-                <div class="k">Net</div>
-                <div class="v num" :style="{ color: getInvestorActivitySummary(inv).net >= 0 ? OI_COLORS.green : OI_COLORS.red }">
-                  {{ getInvestorActivitySummary(inv).net >= 0 ? '+' : '-' }}{{ fmtRupiahShort(Math.abs(getInvestorActivitySummary(inv).net)) }}
-                </div>
-              </div>
-            </div>
-            <div class="smCtrlGrp" style="margin: 10px 0;">
-              <button type="button" class="ovPil" :class="{ on: actFilter === 'all' }" @click="actFilter = 'all'">Semua</button>
-              <button type="button" class="ovPil" :class="{ on: actFilter === 'buy' }" @click="actFilter = 'buy'">Beli</button>
-              <button type="button" class="ovPil" :class="{ on: actFilter === 'sell' }" @click="actFilter = 'sell'">Jual</button>
-            </div>
-            <div v-if="!getInvestorActivitySummary(inv).items.filter(x => actFilter === 'all' || (actFilter === 'buy' ? x.isBuy : !x.isBuy)).length" class="kosongGrafik">
-              Belum ada pergerakan posisi yang tercatat.
-            </div>
-            <div v-else class="tableWrap">
-              <table class="tbl">
-                <thead>
-                  <tr>
-                    <th>Tanggal</th>
-                    <th>Emiten</th>
-                    <th>Arah</th>
-                    <th style="text-align: right;">Δ Saham</th>
-                    <th style="text-align: right;">Nilai (est.)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="(it, idx) in getInvestorActivitySummary(inv).items.filter(x => actFilter === 'all' || (actFilter === 'buy' ? x.isBuy : !x.isBuy))"
-                    :key="idx"
-                    style="cursor: pointer;"
-                    @click="it.ticker && jumpToIssuer(it.ticker)"
-                  >
-                    <td class="num">{{ it.date || it.tgl || '—' }}</td>
-                    <td><b style="color: var(--green);">{{ it.ticker || '—' }}</b></td>
-                    <td><span :class="it.isBuy ? 'up' : 'dn'">{{ it.isBuy ? 'Beli' : 'Jual' }}</span></td>
-                    <td class="num" style="text-align: right;">{{ fmtNum(it.ds || it.deltaShares || 0) }}</td>
-                    <td class="num" style="text-align: right;">{{ fmtRupiahShort(it.absVal) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-
-          <template v-else-if="detailTab === 'holdings'">
-            <div class="tableWrap" style="margin-top: 10px;">
-              <table class="tbl">
-                <thead>
-                  <tr>
-                    <th>Emiten</th>
-                    <th style="text-align: right;">Saham</th>
-                    <th style="text-align: right;">Porsi</th>
-                    <th style="text-align: right;">Nilai (est.)</th>
-                    <th style="text-align: right;">% Portofolio</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="r in inv.rows"
-                    :key="r.ticker"
-                    style="cursor: pointer;"
-                    @click="jumpToIssuer(r.ticker)"
-                  >
-                    <td>
-                      <b style="color: var(--green);">{{ r.ticker }}</b>
-                      <div class="shSub">{{ r.issuer }}</div>
-                    </td>
-                    <td class="num" style="text-align: right;">{{ fmtNum(r.shares) }}</td>
-                    <td class="num" style="text-align: right;">{{ fmtPct(r.pct) }}</td>
-                    <td class="num" style="text-align: right;">{{ fmtRupiahShort(r.val) }}</td>
-                    <td class="num" style="text-align: right;">{{ r.weight.toFixed(1) }}%</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-
-          <template v-else>
-            <div class="ovStrip">
-              <div class="ovKotak">
-                <div class="k">Total nilai kepemilikan (est.)</div>
-                <div class="v num" :style="{ color: OI_COLORS.green }">{{ fmtRupiahShort(inv.totalVal) }}</div>
-                <div class="n">berdasarkan harga EOD terakhir</div>
-              </div>
-              <div class="ovKotak">
-                <div class="k">Jumlah emiten</div>
-                <div class="v num">{{ inv.issuerCount }}</div>
-                <div class="n">posisi ≥1% / ≥5% KSEI</div>
-              </div>
-              <div class="ovKotak">
-                <div class="k">Posisi terbesar</div>
-                <div class="v num">{{ inv.topTicker }}</div>
-                <div class="n">{{ fmtRupiahShort(inv.topVal) }}</div>
-              </div>
-              <div class="ovKotak">
-                <div class="k">Kategori</div>
-                <div class="v" style="font-size: 13px;">Individu Non-Pengendali</div>
-                <div class="n">Smart Money</div>
-              </div>
-            </div>
-
-            <PortfolioValueChart
-              :active-rows="inv.rows"
-              :steps="getInvestorSteps(inv)"
-              :eod-data="eodData"
-              :storage-key="`sm_${inv.key}`"
-            />
-          </template>
-        </div>
       </div>
     </div>
 
-    <div v-if="filteredInvestors.length > displayLimit" class="insMore" style="margin-top: 14px;">
-      <button type="button" class="ovPil" @click="displayLimit += 36">
-        Tampilkan {{ Math.min(36, filteredInvestors.length - displayLimit) }} lagi · sisa {{ fmtNum(filteredInvestors.length - displayLimit) }}
+    <div v-if="!showAllCards && !searchQuery.trim() && filteredInvestors.length > visibleInvestors.length" class="insMore" style="margin-top: 14px;">
+      <button type="button" class="ovPil" @click="showAllCards = true">
+        Tampilkan semua {{ fmtNum(filteredInvestors.length) }} individu
       </button>
     </div>
+
+    <PortfolioDetailPage
+      :entity="selectedInvestor"
+      @close="selectedInvestor = null"
+      @navigate-issuer="jumpToIssuer"
+    />
   </div>
 </template>
 
@@ -457,10 +375,15 @@ function getInvestorSteps(inv) {
 }
 .smGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
   gap: 12px;
   margin-top: 14px;
   align-items: start;
+}
+.smUpd {
+  margin-top: 10px;
+  font-size: 11px;
+  color: #6b7d75;
 }
 @media (max-width: 600px) {
   .smGrid {
