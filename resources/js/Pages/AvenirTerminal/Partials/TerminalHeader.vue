@@ -296,11 +296,12 @@ function handleCloseTvModal() {
     <!-- Category Pills (Stockbit 1:1) -->
     <div class="flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar py-0.5" id="mHeroMeta"></div>
 
-    <!-- Mobile Ticker Selector -->
-    <div class="mt-2 flex flex-col gap-1.5">
-      <div class="hero-em-wrapper w-full" v-once>
-        <select id="emSelMobile" style="width:100%"></select>
-      </div>
+  </div>
+
+  <!-- Mobile Ticker Selector -->
+  <div class="mobile-ticker-search md:hidden">
+    <div class="hero-em-wrapper w-full" v-once>
+      <select id="emSelMobile" style="width:100%"></select>
     </div>
   </div>
 

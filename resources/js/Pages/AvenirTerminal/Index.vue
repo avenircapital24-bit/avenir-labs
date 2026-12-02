@@ -368,6 +368,9 @@ function initTerminalApp(loadScriptFn) {
   }
 }
 @media (max-width: 767px) {
+  .terminal-header-wrapper {
+    display: contents;
+  }
   .terminal-page-wrapper {
     padding: 10px 10px 40px !important;
   }
