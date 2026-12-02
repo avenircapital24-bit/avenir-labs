@@ -2113,17 +2113,14 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
-        // Fallback / Kelengkapan Otomatis: Gunakan data Python jika ada, dan hitung otomatis dari stock_prices untuk tanggal terbaru setelah CSV
+        // Fallback / Kelengkapan Otomatis: Gunakan data Python jika ada, dan chain-link pergerakan harian dari stock_prices untuk tanggal terbaru setelah CSV
         $calcFfDailyPe = function (array $stocks, array $existingByDate = []) use ($dates, $datePriceMap) {
             $series = [];
             $last = null;
+            $lastPhpPe = null;
+            $hasCsv = !empty($existingByDate);
             foreach ($dates as $d) {
                 $k = substr((string)$d, 0, 10);
-                if (isset($existingByDate[$k])) {
-                    $last = round((float)$existingByDate[$k], 2);
-                    $series[] = $last;
-                    continue;
-                }
                 $totKap = 0.0;
                 $totLaba = 0.0;
                 foreach ($stocks as $st) {
@@ -2136,11 +2133,27 @@ class BuildTerminalDataCommand extends Command
                         $totLaba += ($eps * $sh);
                     }
                 }
-                if ($totLaba > 0) {
-                    $pe = round($totKap / $totLaba, 2);
-                    if ($pe > 0 && $pe <= 300) {
-                        $last = $pe;
+                $phpPe = ($totLaba > 0) ? ($totKap / $totLaba) : null;
+                if ($phpPe !== null && ($phpPe <= 0 || $phpPe > 300)) {
+                    $phpPe = null;
+                }
+
+                if (isset($existingByDate[$k])) {
+                    $last = round((float)$existingByDate[$k], 2);
+                    if ($phpPe !== null) {
+                        $lastPhpPe = $phpPe;
                     }
+                    $series[] = $last;
+                    continue;
+                }
+
+                if ($phpPe !== null) {
+                    if ($hasCsv && $last !== null && $lastPhpPe !== null && $lastPhpPe > 0) {
+                        $last = round($last * ($phpPe / $lastPhpPe), 2);
+                    } elseif (!$hasCsv) {
+                        $last = round($phpPe, 2);
+                    }
+                    $lastPhpPe = $phpPe;
                 }
                 $series[] = $last;
             }
