@@ -109,15 +109,79 @@ function handleKeyDown(e) {
   }
 }
 
+const winW = ref(typeof window !== 'undefined' ? window.innerWidth : 1024);
+
+function onResize() {
+  if (typeof window !== 'undefined') winW.value = window.innerWidth;
+}
+
+function beiTick(px) {
+  if (px < 200) return 1;
+  if (px < 500) return 2;
+  if (px < 2000) return 5;
+  if (px < 5000) return 10;
+  return 25;
+}
+
+function buildNicePriceScale(minRaw, maxRaw) {
+  const span = Math.max(1, maxRaw - minRaw);
+  const mid = (minRaw + maxRaw) / 2;
+  const tick = beiTick(mid);
+  const targetStep = span / 4;
+  const pow10 = Math.pow(10, Math.floor(Math.log10(Math.max(1, targetStep))));
+  const candidates = [1, 2, 2.5, 5, 10].map((m) => m * pow10);
+  let step = candidates.find((c) => c >= targetStep) || (10 * pow10);
+  step = Math.max(tick, Math.ceil(step / tick) * tick);
+  let mn = Math.floor(minRaw / step) * step;
+  let mx = Math.ceil(maxRaw / step) * step;
+  if (mn === mx) {
+    mn = Math.max(0, mn - step);
+    mx += step;
+  }
+  const ticks = [];
+  for (let v = mn; v <= mx + step * 0.001; v += step) {
+    ticks.push(Math.round(v));
+  }
+  return { mn, mx, ticks };
+}
+
+function buildMonthlyXTicks(dates, XFn, maxLabels = 6) {
+  if (!dates.length) return [];
+  const bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const multiYear = dates[0].slice(0, 4) !== dates[dates.length - 1].slice(0, 4);
+  const monthFirsts = [];
+  let prevYm = '';
+  dates.forEach((d) => {
+    const ym = d.slice(0, 7);
+    if (ym !== prevYm) {
+      prevYm = ym;
+      monthFirsts.push(d);
+    }
+  });
+  const stride = Math.max(1, Math.ceil(monthFirsts.length / maxLabels));
+  const picked = monthFirsts.filter((_, i) => i % stride === 0);
+  const lastD = dates[dates.length - 1];
+  if (picked.length && Date.parse(lastD) - Date.parse(picked[picked.length - 1]) > 18 * 864e5) {
+    // Biarkan sumbu kanan tetap bersih tanpa bertabrakan
+  }
+  return picked.map((d) => {
+    const [y, m] = d.split('-');
+    const lbl = multiYear ? `${bln[Number(m) - 1]} '${y.slice(2)}` : bln[Number(m) - 1];
+    return { x: XFn(d), label: lbl, anchor: 'middle' };
+  });
+}
+
 onMounted(() => {
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', onResize);
   }
 });
 
 onUnmounted(() => {
   if (typeof window !== 'undefined') {
     window.removeEventListener('keydown', handleKeyDown);
+    window.removeEventListener('resize', onResize);
   }
   if (typeof document !== 'undefined') {
     document.documentElement.classList.remove('smLock');
@@ -270,11 +334,15 @@ const priceChartSvg = computed(() => {
 
   const mnRaw = Math.min(...serie.map((x) => x[1]));
   const mxRaw = Math.max(...serie.map((x) => x[1]));
-  const pad = (mxRaw - mnRaw) * 0.08 || 1;
-  const mn = mnRaw - pad;
-  const mx = mxRaw + pad;
+  const { mn, mx, ticks } = buildNicePriceScale(mnRaw, mxRaw);
 
-  const w = 720, h = 400, L = 48, R = 10, T = 28, B = 24;
+  const isMob = winW.value < 640;
+  const w = isMob ? 380 : 720;
+  const h = isMob ? 250 : 340;
+  const L = isMob ? 42 : 52;
+  const R = 14;
+  const T = 28;
+  const B = 24;
   const t0 = Date.parse(serie[0][0]);
   const t1 = Date.parse(serie[serie.length - 1][0]);
   const X = (d) => L + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (w - L - R);
@@ -283,15 +351,11 @@ const priceChartSvg = computed(() => {
   const linePath = serie.map((x, i) => `${i ? 'L' : 'M'}${X(x[0]).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(' ');
   const areaPath = `${linePath} L${X(serie[serie.length - 1][0]).toFixed(1)},${h - B} L${L},${h - B} Z`;
 
-  const yTicks = [mx - pad, (mx + mn) / 2, mn + pad].map((v) => ({
+  const yTicks = ticks.map((v) => ({
     y: Y(v),
-    label: Math.round(v).toLocaleString('id-ID'),
+    label: v.toLocaleString('id-ID'),
   }));
-  const xTicks = [
-    { x: X(serie[0][0]), label: fmtDateLongId(serie[0][0]), anchor: 'start' },
-    { x: X(serie[Math.floor(serie.length / 2)][0]), label: fmtDateLongId(serie[Math.floor(serie.length / 2)][0]), anchor: 'middle' },
-    { x: X(serie[serie.length - 1][0]), label: fmtDateLongId(serie[serie.length - 1][0]), anchor: 'end' },
-  ];
+  const xTicks = buildMonthlyXTicks(serie.map((x) => x[0]), X, isMob ? 5 : 8);
 
   const pts = serie.map((x, idx) => ({
     idx,
@@ -407,7 +471,13 @@ const ovChartSvg = computed(() => {
   const mn = mnRaw - pad;
   const mx = mxRaw + pad;
 
-  const w = 720, h = 340, L = 48, R = 10, T = 14, Bt = 22;
+  const isMob = winW.value < 640;
+  const w = isMob ? 380 : 720;
+  const h = isMob ? 240 : 320;
+  const L = isMob ? 46 : 54;
+  const R = 14;
+  const T = 14;
+  const Bt = 24;
   const t0 = Date.parse(A[0][0]);
   const t1 = Date.parse(A[A.length - 1][0]);
   const X = (d) => L + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (w - L - R);
@@ -416,13 +486,9 @@ const ovChartSvg = computed(() => {
 
   const yTicks = [mx - pad, (mx + mn) / 2, mn + pad].map((v) => ({
     y: Y(v),
-    label: `${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`,
+    label: `${Math.round(v).toLocaleString('id-ID')}%`,
   }));
-  const xTicks = [
-    { x: X(A[0][0]), label: fmtDateLongId(A[0][0]), anchor: 'start' },
-    { x: X(A[Math.floor(A.length / 2)][0]), label: fmtDateLongId(A[Math.floor(A.length / 2)][0]), anchor: 'middle' },
-    { x: X(A[A.length - 1][0]), label: fmtDateLongId(A[A.length - 1][0]), anchor: 'end' },
-  ];
+  const xTicks = buildMonthlyXTicks(A.map((x) => x[0]), X, isMob ? 5 : 7);
 
   const pts = A.map((a, idx) => ({
     idx,
@@ -598,9 +664,8 @@ function jumpIssuer(tkr) {
               <svg
                 v-if="priceChartSvg"
                 ref="priceSvgRef"
-                class="smLn smLnPrice"
+                class="smLn"
                 :viewBox="`0 0 ${priceChartSvg.w} ${priceChartSvg.h}`"
-                preserveAspectRatio="none"
                 @mousemove="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
                 @touchstart.passive="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
                 @touchmove.passive="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
@@ -793,9 +858,8 @@ function jumpIssuer(tkr) {
             </div>
             <svg
               ref="ovSvgRef"
-              class="smLn smLnOv"
+              class="smLn"
               :viewBox="`0 0 ${ovChartSvg.w} ${ovChartSvg.h}`"
-              preserveAspectRatio="none"
               @mousemove="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
               @touchstart.passive="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
               @touchmove.passive="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
@@ -946,8 +1010,6 @@ function jumpIssuer(tkr) {
 .smChart { background: #0b1410; border: 1px solid #1a2a22; border-radius: 10px; padding: 10px 12px; }
 .smLn { width: 100%; height: auto; display: block; cursor: crosshair; touch-action: pan-y; }
 .smHoverBar { font-size: 11px; color: #d5e2da; background: #0d1712; border: 1px solid #1d2e26; border-radius: 6px; padding: 3px 8px; font-variant-numeric: tabular-nums; }
-.smLnPrice { min-height: 260px; }
-.smLnOv { min-height: 240px; }
 .smLoSm { width: 24px; height: 24px; }
 .tableWrap { width: 100%; overflow-x: auto; }
 .smHold { width: 100%; border-collapse: collapse; }
