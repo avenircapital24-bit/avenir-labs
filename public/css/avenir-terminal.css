@@ -6484,6 +6484,16 @@ input,
    MOBILE BOTTOM NAVIGATION & SHEET
    ================================================================ */
 
+@media (max-width: 767px) {
+  .mobile-ticker-search {
+    position: sticky;
+    top: 4rem;
+    z-index: 31;
+    margin: 0 -4px 8px;
+    background: var(--bg, #070e0b);
+  }
+}
+
 /* 1. Sembunyikan Tab Horizontal di Mobile */
 @media (max-width: 859px) {
   .tabnav-wrapper {
