@@ -17,7 +17,6 @@ import {
   computePrdReturn,
   computeTimeWeightedVsIhsg,
   fmtDateLongId,
-  fmtDateShortId,
 } from '@/Composables/useOwnershipV2Helpers';
 import PortfolioValueChart from './PortfolioValueChart.vue';
 
@@ -28,7 +27,6 @@ const props = defineProps({
 const emit = defineEmits(['close', 'navigate-issuer']);
 
 const activeTab = ref('akt'); // 'akt' | 'hold' | 'ov'
-const actMonthIdx = ref(null); // index bulan akhir di satuSeries (per bulan, bukan gabungan)
 const actFilter = ref('all'); // 'all' | 'buy' | 'sell'
 const actSort = ref('v-1'); // 'v-1' | 'v1' | 'p-1' | 'p1' | 'd-1' | 'd1'
 const selectedTicker = ref(null);
@@ -69,7 +67,6 @@ watch(
     if (oldKey) {
       tabStateByKey.value[oldKey] = {
         activeTab: activeTab.value,
-        actMonthIdx: actMonthIdx.value,
         actFilter: actFilter.value,
         actSort: actSort.value,
         selectedTicker: selectedTicker.value,
@@ -83,7 +80,6 @@ watch(
       }
       const saved = tabStateByKey.value[newKey];
       activeTab.value = saved?.activeTab || 'akt';
-      actMonthIdx.value = saved?.actMonthIdx ?? null;
       actFilter.value = saved?.actFilter || 'all';
       actSort.value = saved?.actSort || 'v-1';
       selectedTicker.value = saved?.selectedTicker || null;
@@ -235,41 +231,11 @@ const prdReturn = computed(() => {
   return computedRet != null ? computedRet : (props.entity.retPct ?? null);
 });
 
-// Opsi periode bulanan (terbaru di depan, tanpa opsi gabungan)
-const actMonthOptions = computed(() => {
-  const sr = satuSeries.value;
-  if (sr.length < 2) return [];
-  const opts = [];
-  for (let i = sr.length - 1; i >= 1; i--) {
-    opts.push({
-      idx: i,
-      prevIdx: i - 1,
-      d0: sr[i - 1].date,
-      d1: sr[i].date,
-      label: `${fmtDateShortId(sr[i - 1].date)} → ${fmtDateShortId(sr[i].date)}`,
-    });
-  }
-  return opts;
-});
-
-const activeActMonth = computed(() => {
-  const opts = actMonthOptions.value;
-  if (!opts.length) return null;
-  if (actMonthIdx.value != null) {
-    const found = opts.find((o) => o.idx === actMonthIdx.value);
-    if (found) return found;
-  }
-  return opts[0];
-});
-
-// Tab 1: Aktivitas Trading (aggregated per ticker dalam bulan terpilih)
+// Tab 1: Aktivitas Trading (aggregated per ticker sepanjang 2026; persentase porsi per bulan terakhir transaksi)
 const aggAktRows = computed(() => {
-  const m = activeActMonth.value;
-  const rows = m
-    ? aktivitasRows.value.filter((r) => r.d > m.d0 && r.d <= m.d1)
-    : aktivitasRows.value;
+  const sr = satuSeries.value;
   const map = new Map();
-  rows.forEach((r) => {
+  aktivitasRows.value.forEach((r) => {
     if (!map.has(r.t)) {
       map.set(r.t, {
         t: r.t,
@@ -296,8 +262,14 @@ const aggAktRows = computed(() => {
   });
 
   return Array.from(map.values()).map((x) => {
-    const p0 = m ? porsiAtMonth(props.entity, x.t, m.prevIdx, rawOwnershipData.value, historyOwnershipData.value) : null;
-    const p1 = m ? porsiAtMonth(props.entity, x.t, m.idx, rawOwnershipData.value, historyOwnershipData.value) : null;
+    let idx1 = sr.length - 1;
+    if (sr.length && x.d1) {
+      const found = sr.findIndex((s) => s.date >= x.d1);
+      idx1 = found >= 0 ? found : sr.length - 1;
+    }
+    const idx0 = Math.max(0, idx1 - 1);
+    const p0 = sr.length ? porsiAtMonth(props.entity, x.t, idx0, rawOwnershipData.value, historyOwnershipData.value) : null;
+    const p1 = sr.length ? porsiAtMonth(props.entity, x.t, idx1, rawOwnershipData.value, historyOwnershipData.value) : null;
     const dp = p1 != null && p0 != null ? p1 - p0 : null;
     const net = x.beli - x.jual;
     const rel = x.ds && p0 > 0 && dp != null ? (100 * dp) / p0 : null;
@@ -319,8 +291,8 @@ const aggAktRows = computed(() => {
 const aktSummary = computed(() => {
   const tb = aggAktRows.value.reduce((a, r) => a + r.beli, 0);
   const tj = aggAktRows.value.reduce((a, r) => a + r.jual, 0);
-  const m = activeActMonth.value;
-  const periode = m ? `${fmtDateLongId(m.d0)} – ${fmtDateLongId(m.d1)}` : '—';
+  const sr = satuSeries.value;
+  const periode = sr.length ? `${fmtDateLongId(sr[0].date)} – ${fmtDateLongId(sr[sr.length - 1].date)}` : '—';
   return { periode, tb, tj, net: tb - tj };
 });
 
@@ -666,19 +638,6 @@ function jumpIssuer(tkr) {
                 {{ aktSummary.net >= 0 ? '+' : '−' }}{{ fmtRupiahShort(Math.abs(aktSummary.net)) }}
               </b>
             </div>
-          </div>
-
-          <div v-if="actMonthOptions.length" class="smPills smMonthPills">
-            <button
-              v-for="m in actMonthOptions"
-              :key="m.idx"
-              type="button"
-              class="smPil"
-              :class="{ on: activeActMonth?.idx === m.idx }"
-              @click="actMonthIdx = m.idx"
-            >
-              {{ m.label }}
-            </button>
           </div>
 
           <div class="smPills">
@@ -1030,14 +989,11 @@ function jumpIssuer(tkr) {
 .smAgS span { font-size: 10.5px; color: #7C8B84; }
 .smAgS b { font-size: 14px; font-variant-numeric: tabular-nums; }
 .smPills { display: flex; gap: 6px; }
-.smMonthPills { overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
 .smPil {
   padding: 5px 12px;
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
   border: 1px solid #22392d;
   background: transparent;
   color: #9ab3a5;
