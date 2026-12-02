@@ -5,6 +5,7 @@ import {
   eodData,
   viaData,
   kongloData,
+  masterStocks,
   setSelected,
 } from '@/Composables/useOwnershipLogic';
 import {
@@ -281,6 +282,28 @@ function getGroupDonutArcs(g) {
   });
 }
 
+function getGroupDonutLogos(g) {
+  const rows = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
+  const tot = g?.portfolio?.total || 0;
+  if (!rows.length || !tot) return [];
+  const ms = masterStocks.value || {};
+  let cum = 0;
+  return rows.slice(0, 6).map((r) => {
+    const frac = Math.max(0.01, (r.nilai || 0) / tot);
+    const mid = cum + frac / 2;
+    cum += frac;
+    if (frac < 0.05) return null;
+    const ang = mid * 2 * Math.PI - Math.PI / 2;
+    const radPct = 40;
+    return {
+      ticker: r.t,
+      logo: ms[r.t]?.logo_url || '',
+      left: `${(50 + Math.cos(ang) * radPct).toFixed(1)}%`,
+      top: `${(50 + Math.sin(ang) * radPct).toFixed(1)}%`,
+    };
+  }).filter(Boolean);
+}
+
 function getGroupReturnPct(g) {
   const rows = g?.portfolio?.activeRows || g?.portfolio?.rows || [];
   const tot = g?.portfolio?.total || 0;
@@ -487,6 +510,16 @@ function jumpToIssuer(ticker) {
               />
             </svg>
             <div class="gpSmAvC">{{ getGroupInitials(g.label) }}</div>
+            <div
+              v-for="lg in getGroupDonutLogos(g)"
+              :key="lg.ticker"
+              class="gpSmLg"
+              :style="{ left: lg.left, top: lg.top }"
+              :title="lg.ticker"
+            >
+              <img v-if="lg.logo" :src="lg.logo" :alt="lg.ticker" />
+              <span v-else>{{ lg.ticker.slice(0, 2) }}</span>
+            </div>
           </div>
         </div>
 
@@ -782,6 +815,8 @@ function jumpToIssuer(ticker) {
 .gpSmDn { position: relative; width: 120px; height: 120px; flex: none; align-self: center; }
 .gpSmDn svg { width: 100%; height: 100%; display: block; }
 .gpSmAvC { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: #101a16; display: flex; align-items: center; justify-content: center; color: #46c46e; font-weight: 700; font-size: 16px; }
+.gpSmLg { position: absolute; width: 21px; height: 21px; margin: -10.5px 0 0 -10.5px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; font-weight: 700; font-size: 8px; color: #16201c; border: 1px solid #0b1210; }
+.gpSmLg img { width: 100%; height: 100%; object-fit: contain; }
 .gpHead { display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .gpNm { flex: 1; min-width: 0; }
 .gpT { font-size: 14.5px; font-weight: 700; color: var(--text, #E8F2EB); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

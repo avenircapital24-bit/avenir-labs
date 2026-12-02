@@ -4,6 +4,7 @@ import {
   rawOwnershipData,
   eodData,
   kongloData,
+  masterStocks,
   setSelected,
   fmtPct,
 } from '@/Composables/useOwnershipLogic';
@@ -109,6 +110,26 @@ function getDonutArcs(inv) {
     offset += len;
     return arc;
   });
+}
+
+function getDonutLogos(inv) {
+  if (!inv || !inv.rows.length || !inv.totalVal) return [];
+  const ms = masterStocks.value || {};
+  let cum = 0;
+  return inv.rows.slice(0, 6).map((r) => {
+    const frac = Math.max(0.01, r.val / inv.totalVal);
+    const mid = cum + frac / 2;
+    cum += frac;
+    if (frac < 0.05) return null;
+    const ang = mid * 2 * Math.PI - Math.PI / 2;
+    const radPct = 40; // 48/120 = 40%
+    return {
+      ticker: r.ticker,
+      logo: ms[r.ticker]?.logo_url || '',
+      left: `${(50 + Math.cos(ang) * radPct).toFixed(1)}%`,
+      top: `${(50 + Math.sin(ang) * radPct).toFixed(1)}%`,
+    };
+  }).filter(Boolean);
 }
 
 function dirBadge(dir) {
@@ -222,6 +243,16 @@ function getInvestorSteps(inv) {
               />
             </svg>
             <div class="smAvC">{{ getInitials(inv.name) }}</div>
+            <div
+              v-for="lg in getDonutLogos(inv)"
+              :key="lg.ticker"
+              class="smLg"
+              :style="{ left: lg.left, top: lg.top }"
+              :title="lg.ticker"
+            >
+              <img v-if="lg.logo" :src="lg.logo" :alt="lg.ticker" />
+              <span v-else>{{ lg.ticker.slice(0, 2) }}</span>
+            </div>
           </div>
         </div>
 
@@ -453,6 +484,27 @@ function getInvestorSteps(inv) {
   color: #46c46e;
   font-weight: 700;
   font-size: 16px;
+}
+.smLg {
+  position: absolute;
+  width: 21px;
+  height: 21px;
+  margin: -10.5px 0 0 -10.5px;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-weight: 700;
+  font-size: 8px;
+  color: #16201c;
+  border: 1px solid #0b1210;
+}
+.smLg img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .smCardBody {
   padding: 0 18px 18px;
