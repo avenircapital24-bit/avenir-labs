@@ -758,7 +758,6 @@ class BuildTerminalDataCommand extends Command
         if (!$shares && isset($stock->listed_shares) && (float)$stock->listed_shares > 0) {
             $shares = (float)$stock->listed_shares;
         }
-        $latestPx = $latestPriceMap[$code] ?? (float)($stock->price ?? 0);
         $marketCapInBillion = ($latestPx > 0 && $stockShares > 0) ? (($latestPx * $stockShares) / 1e9) : null;
         $stockBv = isset($stock->book_value) && (float)$stock->book_value > 0 ? (float)$stock->book_value : 0;
         $targetEquity = ($stockBv > 0 && $shares > 0) ? ($stockBv * $shares) : 0;
