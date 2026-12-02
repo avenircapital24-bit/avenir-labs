@@ -306,8 +306,13 @@ const filteredAggRows = computed(() => {
 const activeTicker = computed(() => {
   const rows = filteredAggRows.value;
   if (selectedTicker.value && rows.some((r) => r.t === selectedTicker.value)) return selectedTicker.value;
-  return rows[0]?.t || null;
+  return null;
 });
+
+function toggleTickerChart(tkr) {
+  priceHoverIdx.value = null;
+  selectedTicker.value = selectedTicker.value === tkr ? null : tkr;
+}
 
 function toggleActSort(col) {
   const cur = actSort.value;
@@ -634,69 +639,7 @@ function jumpIssuer(tkr) {
             <button type="button" class="smPil" :class="{ on: actFilter === 'sell' }" @click="actFilter = 'sell'">Jual</button>
           </div>
 
-          <!-- Selected Ticker Header & YTD Price Chart -->
-          <template v-if="activeTicker">
-            <div class="smSelH">
-              <span class="smLo">
-                <img :src="getLogoSrc(activeTicker)" :alt="activeTicker" @error="$event.target.style.display='none'" />
-              </span>
-              <div style="flex:1;min-width:0;">
-                <div class="smTk" style="cursor:pointer" @click="jumpIssuer(activeTicker)">{{ activeTicker }}</div>
-                <div class="shSub">{{ (entitiesMap[`E:${activeTicker}`]?.label || '').slice(0, 48) }}</div>
-              </div>
-              <div v-if="priceChartSvg" class="smPx" :style="{ color: priceChartSvg.df >= 0 ? OI_COLORS.green : OI_COLORS.red }">
-                {{ Math.round(priceChartSvg.last).toLocaleString('id-ID') }}
-                <span>{{ priceChartSvg.df >= 0 ? '▲' : '▼' }} {{ fmtSignedPct(priceChartSvg.pct) }}</span>
-              </div>
-            </div>
-
-            <div class="kmPL" style="margin: 8px 0 4px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
-              <span>Harga YTD</span>
-              <span v-if="priceHoverInfo" class="smHoverBar">
-                <b>{{ priceHoverInfo.pt.label }}</b> · Rp {{ Math.round(priceHoverInfo.pt.v).toLocaleString('id-ID') }}
-                <template v-for="(tx, ti) in priceHoverInfo.txs.slice(0, 2)" :key="ti">
-                  · <span :style="{ color: tx.color, fontWeight: 700 }">{{ tx.beli ? 'Beli' : 'Jual' }} {{ Math.round(Math.abs(tx.ds || 0)).toLocaleString('id-ID') }} ({{ fmtRupiahShort(tx.v || 0) }})</span>
-                </template>
-              </span>
-              <span v-else style="font-size: 10.5px; color: #5f7169;">Geser kursor / sentuh grafik untuk melihat harga &amp; transaksi</span>
-            </div>
-            <div class="smChart">
-              <svg
-                v-if="priceChartSvg"
-                ref="priceSvgRef"
-                class="smLn"
-                :viewBox="`0 0 ${priceChartSvg.w} ${priceChartSvg.h}`"
-                @mousemove="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
-                @touchstart.passive="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
-                @touchmove.passive="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
-                @click="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
-                @mouseleave="priceHoverIdx = null"
-              >
-                <g fill="#7C8B84" font-size="10">
-                  <template v-for="(yt, yi) in priceChartSvg.yTicks" :key="yi">
-                    <text :x="priceChartSvg.L - 6" :y="yt.y + 4" text-anchor="end">{{ yt.label }}</text>
-                    <line :x1="priceChartSvg.L" :x2="priceChartSvg.w - priceChartSvg.R" :y1="yt.y" :y2="yt.y" stroke="#1d2824" stroke-dasharray="2 4" />
-                  </template>
-                  <text v-for="(xt, xi) in priceChartSvg.xTicks" :key="xi" :x="xt.x" :y="priceChartSvg.h - 5" :text-anchor="xt.anchor">{{ xt.label }}</text>
-                </g>
-                <path :d="priceChartSvg.areaPath" fill="rgba(75,107,251,.10)" />
-                <path :d="priceChartSvg.linePath" fill="none" stroke="#4B6BFB" stroke-width="1.6" />
-                <g v-if="priceHoverInfo" pointer-events="none">
-                  <line :x1="priceHoverInfo.pt.x" :x2="priceHoverInfo.pt.x" :y1="priceChartSvg.T" :y2="priceChartSvg.h - priceChartSvg.B" stroke="rgba(255,255,255,0.28)" stroke-dasharray="3 3" />
-                  <circle :cx="priceHoverInfo.pt.x" :cy="priceHoverInfo.pt.y" r="5" fill="#4B6BFB" stroke="#070e0b" stroke-width="2" />
-                </g>
-                <g v-for="(mk, mi) in priceChartSvg.marks" :key="mi" style="cursor:pointer" @mouseenter="priceHoverIdx = mk.ptIdx" @click.stop="priceHoverIdx = mk.ptIdx">
-                  <title>{{ mk.tip }}</title>
-                  <circle :cx="mk.x" :cy="mk.y" r="4" :fill="mk.color" />
-                  <rect :x="mk.x - 8" :y="mk.y - 26" width="16" height="16" rx="3" :fill="mk.color" />
-                  <text :x="mk.x" :y="mk.y - 14" text-anchor="middle" fill="#0b1210" font-weight="700" font-size="11">{{ mk.beli ? 'B' : 'S' }}</text>
-                </g>
-              </svg>
-              <div v-else class="kosongGrafik">Data harga YTD belum tersedia.</div>
-            </div>
-          </template>
-
-          <!-- Aggregated Issuer List -->
+          <!-- Aggregated Issuer List (grafik Harga YTD muncul inline di dalam kartu yang diklik) -->
           <div class="smAgL">
             <template v-if="filteredAggRows.length">
               <div class="smAgH">
@@ -714,36 +657,98 @@ function jumpIssuer(tkr) {
               <div
                 v-for="r in filteredAggRows"
                 :key="r.t"
-                class="smAg"
+                class="smAgCard"
                 :class="{ on: r.t === activeTicker }"
-                @click="selectedTicker = r.t"
               >
-                <div class="smAgN">
-                  <span class="smLo">
-                    <img :src="getLogoSrc(r.t)" :alt="r.t" @error="$event.target.style.display='none'" />
-                  </span>
-                  <div>
-                    <b>{{ r.t }}</b>
-                    <div class="shSub">{{ (entitiesMap[`E:${r.t}`]?.label || '').slice(0, 28) }}</div>
+                <div class="smAg" @click="toggleTickerChart(r.t)">
+                  <div class="smAgN">
+                    <span class="smLo">
+                      <img :src="getLogoSrc(r.t)" :alt="r.t" @error="$event.target.style.display='none'" />
+                    </span>
+                    <div>
+                      <div style="display:flex;align-items:center;gap:6px">
+                        <b>{{ r.t }}</b>
+                        <span class="smAgCaret">{{ r.t === activeTicker ? '▾' : '▸' }}</span>
+                      </div>
+                      <div class="shSub">{{ (entitiesMap[`E:${r.t}`]?.label || '').slice(0, 28) }}</div>
+                    </div>
+                  </div>
+                  <div class="smAgV">
+                    <div :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">
+                      {{ r.jenis === 'Baru' ? 'Beli · posisi baru' : r.jenis === 'Keluar' ? 'Jual · keluar' : r.naik ? 'Beli' : 'Jual' }}
+                    </div>
+                    <b class="num">{{ r.net >= 0 ? '+' : '−' }}{{ fmtRupiahShort(Math.abs(r.net)) }}</b>
+                    <div class="shSub num">{{ r.ds > 0 ? '+' : '−' }}{{ Math.round(Math.abs(r.ds)).toLocaleString('id-ID') }} saham</div>
+                  </div>
+                  <div class="smAgP">
+                    <b class="num" :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">{{ fmtSignedPct(r.dp) }}</b>
+                    <div class="shSub num">
+                      <template v-if="r.p0 != null">{{ fmt2(r.p0) }}% → {{ fmt2(r.p1) }}%</template>
+                      <template v-if="r.rel != null && r.jenis !== 'Keluar'"> · {{ r.rel > 0 ? '+' : '−' }}{{ fmt2(Math.abs(r.rel)) }}% posisi</template>
+                    </div>
+                  </div>
+                  <div class="smAgD">
+                    {{ fmtDate2(r.d1) }}
+                    <div class="shSub">{{ r.n }} transaksi · {{ r.srcLabel }}</div>
                   </div>
                 </div>
-                <div class="smAgV">
-                  <div :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">
-                    {{ r.jenis === 'Baru' ? 'Beli · posisi baru' : r.jenis === 'Keluar' ? 'Jual · keluar' : r.naik ? 'Beli' : 'Jual' }}
+
+                <!-- Inline YTD Price Chart when card is clicked -->
+                <div v-if="r.t === activeTicker" class="smAgChartWrap" @click.stop>
+                  <div class="smSelH" style="padding: 4px 0 6px;">
+                    <div style="flex:1;min-width:0;">
+                      <span class="smTk" style="cursor:pointer;font-size:13px" @click="jumpIssuer(r.t)">{{ r.t }} · Lihat detail emiten ↗</span>
+                    </div>
+                    <div v-if="priceChartSvg" class="smPx" :style="{ color: priceChartSvg.df >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+                      {{ Math.round(priceChartSvg.last).toLocaleString('id-ID') }}
+                      <span>{{ priceChartSvg.df >= 0 ? '▲' : '▼' }} {{ fmtSignedPct(priceChartSvg.pct) }}</span>
+                    </div>
                   </div>
-                  <b class="num">{{ r.net >= 0 ? '+' : '−' }}{{ fmtRupiahShort(Math.abs(r.net)) }}</b>
-                  <div class="shSub num">{{ r.ds > 0 ? '+' : '−' }}{{ Math.round(Math.abs(r.ds)).toLocaleString('id-ID') }} saham</div>
-                </div>
-                <div class="smAgP">
-                  <b class="num" :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">{{ fmtSignedPct(r.dp) }}</b>
-                  <div class="shSub num">
-                    <template v-if="r.p0 != null">{{ fmt2(r.p0) }}% → {{ fmt2(r.p1) }}%</template>
-                    <template v-if="r.rel != null && r.jenis !== 'Keluar'"> · {{ r.rel > 0 ? '+' : '−' }}{{ fmt2(Math.abs(r.rel)) }}% posisi</template>
+
+                  <div class="kmPL" style="margin: 4px 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                    <span>Harga YTD</span>
+                    <span v-if="priceHoverInfo" class="smHoverBar">
+                      <b>{{ priceHoverInfo.pt.label }}</b> · Rp {{ Math.round(priceHoverInfo.pt.v).toLocaleString('id-ID') }}
+                      <template v-for="(tx, ti) in priceHoverInfo.txs.slice(0, 2)" :key="ti">
+                        · <span :style="{ color: tx.color, fontWeight: 700 }">{{ tx.beli ? 'Beli' : 'Jual' }} {{ Math.round(Math.abs(tx.ds || 0)).toLocaleString('id-ID') }} ({{ fmtRupiahShort(tx.v || 0) }})</span>
+                      </template>
+                    </span>
+                    <span v-else style="font-size: 10.5px; color: #5f7169;">Geser kursor / sentuh grafik untuk melihat harga &amp; transaksi</span>
                   </div>
-                </div>
-                <div class="smAgD">
-                  {{ fmtDate2(r.d1) }}
-                  <div class="shSub">{{ r.n }} transaksi · {{ r.srcLabel }}</div>
+                  <div class="smChart">
+                    <svg
+                      v-if="priceChartSvg"
+                      :ref="(el) => { if (el) priceSvgRef = el; }"
+                      class="smLn"
+                      :viewBox="`0 0 ${priceChartSvg.w} ${priceChartSvg.h}`"
+                      @mousemove="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
+                      @touchstart.passive="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
+                      @touchmove.passive="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
+                      @click="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
+                      @mouseleave="priceHoverIdx = null"
+                    >
+                      <g fill="#7C8B84" font-size="10">
+                        <template v-for="(yt, yi) in priceChartSvg.yTicks" :key="yi">
+                          <text :x="priceChartSvg.L - 6" :y="yt.y + 4" text-anchor="end">{{ yt.label }}</text>
+                          <line :x1="priceChartSvg.L" :x2="priceChartSvg.w - priceChartSvg.R" :y1="yt.y" :y2="yt.y" stroke="#1d2824" stroke-dasharray="2 4" />
+                        </template>
+                        <text v-for="(xt, xi) in priceChartSvg.xTicks" :key="xi" :x="xt.x" :y="priceChartSvg.h - 5" :text-anchor="xt.anchor">{{ xt.label }}</text>
+                      </g>
+                      <path :d="priceChartSvg.areaPath" fill="rgba(75,107,251,.10)" />
+                      <path :d="priceChartSvg.linePath" fill="none" stroke="#4B6BFB" stroke-width="1.6" />
+                      <g v-if="priceHoverInfo" pointer-events="none">
+                        <line :x1="priceHoverInfo.pt.x" :x2="priceHoverInfo.pt.x" :y1="priceChartSvg.T" :y2="priceChartSvg.h - priceChartSvg.B" stroke="rgba(255,255,255,0.28)" stroke-dasharray="3 3" />
+                        <circle :cx="priceHoverInfo.pt.x" :cy="priceHoverInfo.pt.y" r="5" fill="#4B6BFB" stroke="#070e0b" stroke-width="2" />
+                      </g>
+                      <g v-for="(mk, mi) in priceChartSvg.marks" :key="mi" style="cursor:pointer" @mouseenter="priceHoverIdx = mk.ptIdx" @click.stop="priceHoverIdx = mk.ptIdx">
+                        <title>{{ mk.tip }}</title>
+                        <circle :cx="mk.x" :cy="mk.y" r="4" :fill="mk.color" />
+                        <rect :x="mk.x - 8" :y="mk.y - 26" width="16" height="16" rx="3" :fill="mk.color" />
+                        <text :x="mk.x" :y="mk.y - 14" text-anchor="middle" fill="#0b1210" font-weight="700" font-size="11">{{ mk.beli ? 'B' : 'S' }}</text>
+                      </g>
+                    </svg>
+                    <div v-else class="kosongGrafik">Data harga YTD belum tersedia.</div>
+                  </div>
                 </div>
               </div>
             </template>
@@ -1046,18 +1051,30 @@ function jumpIssuer(tkr) {
 }
 .smSh { background: transparent; border: none; color: inherit; font-size: inherit; font-weight: 600; text-align: left; cursor: pointer; padding: 0; }
 .smSh.on { color: #35d68f; }
+.smAgCard {
+  border-radius: 10px;
+  border: 1px solid #182720;
+  background: #0d1712;
+  overflow: hidden;
+}
+.smAgCard.on { border-color: #35d68f; }
 .smAg {
   display: grid;
   grid-template-columns: 1.4fr 1.2fr 1.2fr 1fr;
   gap: 10px;
   align-items: center;
   padding: 10px;
-  border-radius: 10px;
-  border: 1px solid #182720;
-  background: #0d1712;
   cursor: pointer;
 }
-.smAg.on { border-color: #35d68f; background: rgba(53, 214, 143, 0.06); }
+.smAg:hover { background: rgba(53, 214, 143, 0.04); }
+.smAgCard.on .smAg { background: rgba(53, 214, 143, 0.06); }
+.smAgCaret { font-size: 11px; color: #7C8B84; }
+.smAgCard.on .smAgCaret { color: #35d68f; }
+.smAgChartWrap {
+  padding: 6px 12px 12px;
+  border-top: 1px solid #182720;
+  background: #09120e;
+}
 @media (max-width: 720px) {
   .smAgH { display: none; }
   .smAg { grid-template-columns: 1fr 1fr; }
