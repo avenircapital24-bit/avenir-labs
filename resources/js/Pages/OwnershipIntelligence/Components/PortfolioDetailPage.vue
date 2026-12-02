@@ -933,7 +933,7 @@ function jumpIssuer(tkr) {
   cursor: pointer;
 }
 .smBack:hover { border-color: #35d68f; color: #35d68f; }
-.smPgAvImg { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; border: 1px solid #263d31; flex-shrink: 0; }
+.smPgAvImg { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; object-position: center 20%; border: 1px solid #263d31; flex-shrink: 0; background: #fff; }
 .smPgAvIni {
   width: 34px;
   height: 34px;

@@ -371,7 +371,7 @@ function fmtSignedSharesExact(v) {
 .kmCard:hover:not(.kmDiam) { border-color: #2f5442; }
 .kmCard.kmDiam { opacity: 0.48; cursor: default; }
 .kmHead { display: flex; align-items: center; gap: 11px; }
-.kmAv { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; flex-shrink: 0; border: 1px solid #263d31; }
+.kmAv { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; object-position: center 20%; flex-shrink: 0; border: 1px solid #263d31; background: #fff; }
 .kmAv.kmIni {
   display: flex;
   align-items: center;

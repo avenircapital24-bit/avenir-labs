@@ -861,7 +861,7 @@ function jumpToIssuer(ticker) {
 .gpChs { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
 .gpCh { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #c7d6cd; }
 .gpUpd { margin-top: 10px; font-size: 11px; color: #6b7d75; }
-.gpSmAvImg { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; object-fit: cover; border: 1px solid #263d31; }
+.gpSmAvImg { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; object-fit: cover; object-position: center 20%; border: 1px solid #263d31; background: #fff; }
 @media (max-width: 600px) { .gpGrid { grid-template-columns: 1fr; } }
 .gpCard { background: #0f1513; border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 0; overflow: hidden; }
 .gpCard.open { grid-column: 1 / -1; border-color: rgba(70, 196, 110, .4); }
