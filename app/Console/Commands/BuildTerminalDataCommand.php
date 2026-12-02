@@ -1248,37 +1248,15 @@ class BuildTerminalDataCommand extends Command
             $year = $fItem->year;
             $qNum = $getQuarterNum($fItem);
 
-            // Strict 4-discrete quarters summation for EBITDA (never annualize YTD for EBITDA)
-            if ($fld === 'ebitda') {
-                $sum = 0.0; $y = (int)$year; $q = $qNum;
-                for ($i = 0; $i < 4; $i++) {
-                    $v = $standaloneMap[$y][$q]['ebitda'] ?? null;
-                    if ($v === null) return null;
-                    $sum += (float)$v;
-                    $q--;
-                    if ($q < 1) { $q = 4; $y--; }
-                }
-                return round($sum, 2);
-            }
-
-            $ytdCurr = isset($qByYear[$year][$qNum]->$fld) && $qByYear[$year][$qNum]->$fld !== null ? (float)$qByYear[$year][$qNum]->$fld : null;
-            $ytdPrev = isset($qByYear[$year - 1][$qNum]->$fld) && $qByYear[$year - 1][$qNum]->$fld !== null ? (float)$qByYear[$year - 1][$qNum]->$fld : null;
-            $fyPrev = isset($annByYear[$year - 1]->$fld) && $annByYear[$year - 1]->$fld !== null 
-                ? (float)$annByYear[$year - 1]->$fld 
-                : (isset($qByYear[$year - 1][4]->$fld) && $qByYear[$year - 1][4]->$fld !== null ? (float)$qByYear[$year - 1][4]->$fld : null);
-
-            if ($ytdCurr !== null && $ytdPrev !== null && $fyPrev !== null) {
-                return round($fyPrev + $ytdCurr - $ytdPrev, 2);
-            }
-
-            $sumDiscrete = 0;
+            // Prioritaskan penjumlahan 4 kuartal diskrit terakhir agar TTM selalu konsisten dengan grafik Per Kuartal
+            $sumDiscrete = 0.0;
             $has4Discrete = true;
-            $checkYear = $year;
+            $checkYear = (int)$year;
             $checkQ = $qNum;
 
             for ($step = 0; $step < 4; $step++) {
                 if (isset($standaloneMap[$checkYear][$checkQ][$fld]) && $standaloneMap[$checkYear][$checkQ][$fld] !== null) {
-                    $sumDiscrete += $standaloneMap[$checkYear][$checkQ][$fld];
+                    $sumDiscrete += (float)$standaloneMap[$checkYear][$checkQ][$fld];
                 } else {
                     $has4Discrete = false;
                     break;
@@ -1291,6 +1269,18 @@ class BuildTerminalDataCommand extends Command
             }
 
             if ($has4Discrete) return round($sumDiscrete, 2);
+            if ($fld === 'ebitda') return null;
+
+            $ytdCurr = isset($qByYear[$year][$qNum]->$fld) && $qByYear[$year][$qNum]->$fld !== null ? (float)$qByYear[$year][$qNum]->$fld : null;
+            $ytdPrev = isset($qByYear[$year - 1][$qNum]->$fld) && $qByYear[$year - 1][$qNum]->$fld !== null ? (float)$qByYear[$year - 1][$qNum]->$fld : null;
+            $fyPrev = isset($annByYear[$year - 1]->$fld) && $annByYear[$year - 1]->$fld !== null 
+                ? (float)$annByYear[$year - 1]->$fld 
+                : (isset($qByYear[$year - 1][4]->$fld) && $qByYear[$year - 1][4]->$fld !== null ? (float)$qByYear[$year - 1][4]->$fld : null);
+
+            if ($ytdCurr !== null && $ytdPrev !== null && $fyPrev !== null) {
+                return round($fyPrev + $ytdCurr - $ytdPrev, 2);
+            }
+
             if ($k < 3 && $ytdCurr !== null && $qNum > 0) return round(($ytdCurr / $qNum) * 4, 2);
 
             return null;
