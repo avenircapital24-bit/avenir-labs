@@ -7,6 +7,7 @@ import { Users, Plus, Edit, Trash2, X, Eye, EyeOff } from '@lucide/vue';
 
 const props = defineProps({
   teamResearch: Object,
+  availableRoles: Array,
   filters: Object
 });
 
@@ -14,6 +15,7 @@ const headers = [
   { text: 'Nama', value: 'name' },
   { text: 'Email', value: 'email' },
   { text: 'Jabatan / Posisi', value: 'position' },
+  { text: 'Role', value: 'roles' },
   { text: 'Terdaftar Sejak', value: 'created_at', type: 'date' }
 ];
 
@@ -43,6 +45,7 @@ const editForm = useForm({
   name: '',
   email: '',
   position: '',
+  role: '',
   password: '',
   password_confirmation: ''
 });
@@ -69,6 +72,7 @@ const openEditModal = (user) => {
   editForm.name = user.name;
   editForm.email = user.email;
   editForm.position = user.position || '';
+  editForm.role = user.roles?.[0] || '';
   editForm.password = '';
   editForm.password_confirmation = '';
   editForm.clearErrors();
@@ -128,7 +132,7 @@ function formatDate(dateString) {
           </h2>
           <p class="text-sm text-slate-400 mt-1">Kelola akun pengguna dengan akses Tim Internal.</p>
         </div>
-        <button 
+        <button
           @click="openAddModal"
           class="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition-all"
         >
@@ -146,12 +150,23 @@ function formatDate(dateString) {
         search-placeholder="Cari nama atau email..."
         @search="handleSearch"
       >
+        <template #cell(roles)="{ item }">
+          <span
+            v-for="role in item.roles || []"
+            :key="role"
+            class="inline-flex rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
+          >
+            {{ role.replaceAll('_', ' ') }}
+          </span>
+        </template>
+
         <template #actions="{ item }">
           <div class="flex items-center justify-end gap-2">
             <button 
               @click="openEditModal(item)"
               class="p-2 bg-[#090b0a] border border-emerald-950/50 text-slate-300 hover:text-emerald-400 hover:border-emerald-700 rounded-lg transition-all"
-              title="Edit"
+              title="Ubah data Tim Internal"
+              :aria-label="`Ubah data ${item.name}`"
             >
               <Edit class="w-4 h-4" />
             </button>
@@ -307,6 +322,20 @@ function formatDate(dateString) {
               class="w-full bg-[#090b0a] border border-emerald-950/50 rounded-xl px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
             />
             <div v-if="editForm.errors.position" class="mt-1 text-xs text-rose-400">{{ editForm.errors.position }}</div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Role akses</label>
+            <select
+              v-model="editForm.role"
+              required
+              class="w-full bg-[#090b0a] border border-emerald-950/50 rounded-xl px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+            >
+              <option value="" disabled>Pilih role</option>
+              <option v-for="role in availableRoles" :key="role" :value="role">
+                {{ role.replaceAll('_', ' ') }}
+              </option>
+            </select>
+            <div v-if="editForm.errors.role" class="mt-1 text-xs text-rose-400">{{ editForm.errors.role }}</div>
           </div>
           <div class="p-3 bg-blue-900/10 border border-blue-900/30 rounded-xl">
             <p class="text-xs text-blue-400 mb-3">Kosongkan kolom password di bawah ini jika tidak ingin mengubah password.</p>

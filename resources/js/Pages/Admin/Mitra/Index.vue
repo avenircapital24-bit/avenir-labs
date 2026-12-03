@@ -8,6 +8,7 @@ import Swal from 'sweetalert2';
 
 const props = defineProps({
   mitra: Object,
+  availableRoles: Array,
   filters: Object
 });
 
@@ -20,6 +21,7 @@ const headers = [
   { text: 'Jabatan / Posisi', value: 'position' },
   { text: 'No HP', value: 'phone_number' },
   { text: 'Status', value: 'is_verified' },
+  { text: 'Role', value: 'roles' },
   { text: 'Terdaftar Sejak', value: 'created_at', type: 'date' }
 ];
 
@@ -34,8 +36,10 @@ const handleSearch = (searchQuery) => {
 // Modal State
 const isEditModalOpen = ref(false);
 const editingId = ref(null);
+const editingUserId = ref(null);
 const editForm = ref({
   position: '',
+  role: '',
   certification: '',
   specializations: '',
   portfolio_link: '',
@@ -58,8 +62,10 @@ function formatSpecializations(spec) {
 
 function startEdit(m) {
   editingId.value = m.id;
+  editingUserId.value = m.user_id;
   editForm.value = {
     position: m.position || 'Research Partner',
+    role: m.roles?.[0] || '',
     certification: m.certification || '',
     specializations: formatSpecializations(m.specializations),
     portfolio_link: m.portfolio_link || '',
@@ -74,12 +80,16 @@ function startEdit(m) {
 function closeEditModal() {
   isEditModalOpen.value = false;
   editingId.value = null;
+  editingUserId.value = null;
 }
 
 function saveEdit() {
   router.put(route('admin.mitra.update', editingId.value), editForm.value, {
     preserveScroll: true,
-    onSuccess: () => closeEditModal()
+    onSuccess: () => {
+      closeEditModal();
+      router.reload({ only: ['mitra'], preserveScroll: true });
+    }
   });
 }
 
@@ -97,7 +107,10 @@ async function approveMitra(id) {
     color: '#cbd5e1'
   });
   if (result.isConfirmed) {
-    router.post(route('admin.mitra.approve', id), {}, { preserveScroll: true });
+    router.post(route('admin.mitra.approve', id), {}, {
+      preserveScroll: true,
+      onSuccess: () => router.reload({ only: ['mitra'], preserveScroll: true })
+    });
   }
 }
 
@@ -115,7 +128,10 @@ async function revokeMitra(id) {
     color: '#cbd5e1'
   });
   if (result.isConfirmed) {
-    router.post(route('admin.mitra.revoke', id), {}, { preserveScroll: true });
+    router.post(route('admin.mitra.revoke', id), {}, {
+      preserveScroll: true,
+      onSuccess: () => router.reload({ only: ['mitra'], preserveScroll: true })
+    });
   }
 }
 
@@ -183,6 +199,19 @@ async function deleteMitra(id) {
           <span v-else class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-500/20 text-amber-400 border border-amber-500/30">⏳ Dicabut / Pending</span>
         </template>
 
+        <template #cell(roles)="{ item }">
+          <div v-if="item.roles?.length" class="flex flex-wrap gap-1">
+            <span
+              v-for="role in item.roles"
+              :key="role"
+              class="inline-flex rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
+            >
+              {{ role.replaceAll('_', ' ') }}
+            </span>
+          </div>
+          <span v-else class="text-xs text-slate-500">Belum ada role</span>
+        </template>
+
         <template #actions="{ item }">
           <div class="flex items-center justify-end gap-2">
             <button
@@ -204,7 +233,8 @@ async function deleteMitra(id) {
             <button 
               @click="startEdit(item)"
               class="p-2 bg-[#090b0a] border border-emerald-950/50 text-slate-300 hover:text-emerald-400 hover:border-emerald-700 rounded-lg transition-all"
-              title="Edit"
+              title="Ubah data mitra"
+              :aria-label="`Ubah data ${item.name || item.user_id}`"
             >
               <Edit class="w-4 h-4" />
             </button>
@@ -236,6 +266,21 @@ async function deleteMitra(id) {
             <div class="md:col-span-2">
               <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Jabatan / Posisi Penulis (Ditentukan Admin)</label>
               <input v-model="editForm.position" type="text" placeholder="Contoh: Research Partner / Independent Analyst" class="w-full bg-[#090b0a] border border-emerald-950/50 rounded-xl px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Role akses</label>
+              <select
+                v-model="editForm.role"
+                :required="!!editingUserId"
+                :disabled="!editingUserId"
+                class="w-full bg-[#090b0a] border border-emerald-950/50 rounded-xl px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 disabled:opacity-50"
+              >
+                <option value="" disabled>Pilih role</option>
+                <option v-for="role in availableRoles" :key="role" :value="role">
+                  {{ role.replaceAll('_', ' ') }}
+                </option>
+              </select>
+              <p v-if="!editingUserId" class="mt-1 text-xs text-amber-400">Tidak ada akun pengguna terkait untuk diberi role.</p>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Sertifikasi</label>

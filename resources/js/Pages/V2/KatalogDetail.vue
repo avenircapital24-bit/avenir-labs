@@ -498,7 +498,10 @@ watch(() => props.research.content, enhanceContent);
             </div>
 
             <!-- Rich Body Content -->
-            <div ref="researchRef" class="article-rich-content public-rich-content">
+            <div
+              ref="researchRef"
+              class="article-rich-content public-rich-content"
+            >
               <div v-if="research.content" v-html="research.content" />
               <div v-else-if="research.subtitle" class="text-base leading-relaxed text-brand-muted">
                 {{ research.subtitle }}
@@ -1069,5 +1072,76 @@ watch(() => props.research.content, enhanceContent);
 .feedback-leave-to {
   opacity: 0;
   transform: translate(-50%, 0.5rem);
+}
+
+@media (max-width: 760px) {
+  .article-rich-content {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .article-rich-content :deep(p),
+  .article-rich-content :deep(li),
+  .article-rich-content :deep([style*="font-size"]:not(h1):not(h2):not(h3):not(h4):not(.article-caption-source)) {
+    font-size: 12.75px !important;
+    line-height: 1.65 !important;
+  }
+
+  .article-rich-content.public-rich-content :deep(.article-caption-source) {
+    font-size: 8.625px !important;
+    line-height: 1.5 !important;
+  }
+
+  .article-rich-content :deep(h2) {
+    font-size: 17.25px !important;
+    line-height: 1.3 !important;
+  }
+
+  .article-rich-content :deep(h3) {
+    font-size: 14.25px !important;
+    line-height: 1.4 !important;
+  }
+
+  .article-rich-content :deep(.article-table-scroll) {
+    width: 100%;
+    max-width: 100%;
+    max-height: 350px;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    box-sizing: border-box;
+  }
+
+  .article-rich-content :deep(table) {
+    width: max-content !important;
+    min-width: 100% !important;
+    max-width: none !important;
+    table-layout: auto;
+  }
+
+  .article-rich-content :deep(td) {
+    min-width: 7rem;
+    padding: 0.55rem 0.65rem;
+    font-size: 10.5px !important;
+    white-space: nowrap;
+  }
+
+  .article-rich-content :deep(td *) {
+    font-size: 10.5px !important;
+  }
+
+  .article-rich-content :deep(th) {
+    min-width: 7rem;
+    padding: 0.55rem 0.65rem;
+    font-size: 8.25px !important;
+    white-space: nowrap;
+  }
+
+  .article-rich-content :deep(th *) {
+    font-size: 8.25px !important;
+  }
 }
 </style>

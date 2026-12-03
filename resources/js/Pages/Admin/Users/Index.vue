@@ -3,7 +3,7 @@ import { ref, watch, computed } from 'vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import DataTable from '@/Components/DataTable.vue';
 import { Head, router } from '@inertiajs/vue3';
-import { Users, Trash2, FileSpreadsheet, Clock, Crown, UserX } from 'lucide-vue-next';
+import { Users, Trash2, FileSpreadsheet, Clock, Crown, UserX, ShieldCheck } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 import Multiselect from '@vueform/multiselect';
 import '@vueform/multiselect/themes/default.css';
@@ -39,6 +39,7 @@ const packageLabels = {
 const headersMap = {
   subscriber_active: [
     { text: 'Subscriber', value: 'name' },
+    { text: 'Role', value: 'roles' },
     { text: 'Aktivasi', value: 'email_verified_at' },
     { text: 'Paket & periode', value: 'subscription_package' },
     { text: 'Akses hingga', value: 'subscription_ends_at' },
@@ -47,6 +48,7 @@ const headersMap = {
   ],
   free: [
     { text: 'Pengguna', value: 'name' },
+    { text: 'Role', value: 'roles' },
     { text: 'Aktivasi', value: 'email_verified_at' },
     { text: 'Status akses', value: 'access_status' },
     { text: 'No HP', value: 'phone_number' },
@@ -54,6 +56,7 @@ const headersMap = {
   ],
   trial_active: [
     { text: 'Pengguna', value: 'name' },
+    { text: 'Role', value: 'roles' },
     { text: 'Aktivasi', value: 'email_verified_at' },
     { text: 'Mulai trial', value: 'trial_started_at' },
     { text: 'Berakhir', value: 'subscription_ends_at' },
@@ -62,6 +65,7 @@ const headersMap = {
   ],
   non_active: [
     { text: 'Pengguna', value: 'name' },
+    { text: 'Role', value: 'roles' },
     { text: 'Aktivasi', value: 'email_verified_at' },
     { text: 'Akses terakhir', value: 'subscription_package' },
     { text: 'Berakhir', value: 'subscription_ends_at' },
@@ -225,6 +229,36 @@ const handleToggleActivation = async (item) => {
   }
 };
 
+const handleChangeRole = async (item) => {
+  const currentRole = item.roles?.[0] || '';
+  const inputOptions = Object.fromEntries(
+    (props.availableRoles || []).map((role) => [role, role.replaceAll('_', ' ')])
+  );
+
+  const result = await Swal.fire({
+    title: `Ubah role ${item.name}`,
+    text: `Role saat ini: ${currentRole || 'belum ditetapkan'}`,
+    input: 'select',
+    inputOptions,
+    inputValue: currentRole,
+    inputPlaceholder: 'Pilih role',
+    showCancelButton: true,
+    confirmButtonColor: '#10b981',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Simpan role',
+    cancelButtonText: 'Batal',
+    background: '#121614',
+    color: '#cbd5e1',
+    inputValidator: (value) => !value && 'Pilih role untuk pengguna ini.'
+  });
+
+  if (result.isConfirmed && result.value && result.value !== currentRole) {
+    router.put(route('admin.users.update-role', item.id), { role: result.value }, {
+      preserveScroll: true
+    });
+  }
+};
+
 const handleDelete = async (item) => {
   const result = await Swal.fire({
     title: 'Konfirmasi Hapus',
@@ -361,6 +395,19 @@ const handleBulkDelete = async () => {
           </div>
         </template>
 
+        <template #cell(roles)="{ item }">
+          <div v-if="item.roles?.length" class="flex flex-wrap gap-1">
+            <span
+              v-for="role in item.roles"
+              :key="role"
+              class="inline-flex rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
+            >
+              {{ role.replaceAll('_', ' ') }}
+            </span>
+          </div>
+          <span v-else class="text-xs text-slate-500">Belum ada role</span>
+        </template>
+
         <template #cell(subscription_package)="{ item }">
           <div>
             <div class="flex items-center gap-1.5">
@@ -401,6 +448,15 @@ const handleBulkDelete = async () => {
 
         <template #actions="{ item }">
           <div class="flex items-center justify-end gap-2">
+            <button
+              @click="handleChangeRole(item)"
+              class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+              title="Ubah role"
+              aria-label="Ubah role pengguna"
+            >
+              <ShieldCheck class="h-4 w-4" />
+              <span>Ubah role</span>
+            </button>
             <button
               v-if="!item.roles?.includes('admin')"
               @click="handleDelete(item)"
