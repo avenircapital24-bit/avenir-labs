@@ -15326,6 +15326,45 @@ function _skBuildModel(code) {
       const intExp = Math.abs(sumField(f.interest_expense) || 0);
 
       if (rev > 0 && ebt > 0 && ni > 0 && ebt <= rev) {
+        // Jika emiten ada di SANKEY_DET (misal ISAT/ANTM/AMRT) dan data kuartalan tidak punya gp_q/rev_segments,
+        // skalakan struktur rinci SANKEY_DET ke total Pendapatan TTM agar tetap tampil penuh + TTM.
+        const detMap0 = (typeof window !== "undefined" && window.SANKEY_DET) ? window.SANKEY_DET : SANKEY_DET;
+        const d0 = detMap0[code];
+        const hasRichQ = (gp != null && gp > 0 && gp < rev) || (ebitda != null && op != null && ebitda > op);
+        if (d0 && !hasRichQ) {
+          const sm0 = (a) => (a || []).reduce((t, x) => t + x[1], 0);
+          const detRev = sm0(d0.rev);
+          if (detRev > 0) {
+            const sc = rev / detRev;
+            const N = [], L = [];
+            let ok = true;
+            const n = (id, l, c, v, k, o) => N.push({ id, l, c, v, k, o });
+            let c0 = 0;
+            if (d0.rev.length > 1) {
+              d0.rev.forEach((x, idx) => { n("r" + idx, x[0], 0, x[1] * sc, "p", idx); L.push(["r" + idx, "rev", x[1] * sc]); });
+              c0 = 1;
+            }
+            n("rev", "Pendapatan", c0, rev, "p", 0);
+            let prev = "rev", pv = rev;
+            d0.stages.forEach((s, si) => {
+              const col = c0 + si + 1, id = "m" + si, co = s.cost || [], ic = s.inc || [];
+              const cs = sm0(co) * sc, v = pv - cs + sm0(ic) * sc;
+              if (v <= 0 || pv - cs < 0) { ok = false; return; }
+              co.forEach((x, idx) => { if (x[1] <= 0) return; n(id + "c" + idx, x[0], col, x[1] * sc, "c", idx); L.push([prev, id + "c" + idx, x[1] * sc]); });
+              ic.forEach((x, idx) => { if (x[1] <= 0) return; n(id + "i" + idx, x[0], col - 1, x[1] * sc, "p", 5 + idx); L.push([id + "i" + idx, id, x[1] * sc]); });
+              n(id, s.l, col, v, "p", 9);
+              if (pv - cs > 0) L.push([prev, id, pv - cs]);
+              prev = id; pv = v;
+            });
+            if (ok) {
+              const qFirst = f.labels[qIdxs[0]] || "";
+              const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
+              const perLabel = qIdxs.length === 4 ? `TTM (${qFirst}–${qLast})` : `${qLast} · kuartalan`;
+              return { N, L, per: perLabel + " \u00b7 Rp miliar" };
+            }
+          }
+        }
+
         const N = [], L = [];
         const addN = (id, l, c, v, k, o) => N.push({ id, l, c, v, k, o });
 
