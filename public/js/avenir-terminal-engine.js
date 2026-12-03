@@ -15276,6 +15276,22 @@ const SANKEY_DET = {
   "AMRT": {"rev": [["Pendapatan", 67955648.0]], "stages": [{"l": "Laba bruto", "cost": [["Beban pokok penjualan", 52803709.0]]}, {"l": "Laba usaha", "cost": [["Beban penjualan", 11916345.0], ["Beban umum & administrasi", 1190115.0]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 94043.0], ["Rugi entitas asosiasi", 18230.0], ["Beban lainnya", 60253.0]], "inc": [["Pendapatan keuangan", 104704.0], ["Pendapatan lainnya", 694376.0]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 540082.0]], "inc": []}], "parent": 2025119.0, "nci": 106832.0, "ni": 2131951.0, "ebt": 2672033.0, "period": "H1 2026 \u00b7 Jan\u2013Jun \u00b7 Rp miliar", "src": "FinancialStatement-2026-II-AMRT.xlsx"}
 };
 
+let _skJsonFetched = false;
+function _skLoadExternalDet() {
+  if (_skJsonFetched || typeof window === "undefined" || typeof fetch !== "function") return;
+  _skJsonFetched = true;
+  fetch("/js/sankey_data.json", { cache: "no-cache" })
+    .then(r => (r.ok ? r.json() : null))
+    .then(data => {
+      if (!data || typeof data !== "object") return;
+      window.SANKEY_DET = Object.assign({}, SANKEY_DET, window.SANKEY_DET || {}, data);
+      if (typeof active !== "undefined" && active && data[active] && typeof drawSankey === "function") {
+        drawSankey(active);
+      }
+    })
+    .catch(() => {});
+}
+
 function _skFmt(v) {
   const b = v / 1000;
   return "Rp" + b.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
@@ -15334,7 +15350,15 @@ function _skBuildModel(code) {
 
   // 0. Rincian pendapatan (Revenue Segments) sesuai PRD (< 2% digabung ke "Lainnya")
   let c0 = 0;
-  const rawSegs = Array.isArray(f.rev_segments?.[i]) ? f.rev_segments[i] : [];
+  let rawSegs = Array.isArray(f.rev_segments?.[i]) ? f.rev_segments[i] : [];
+  if (!rawSegs.length && Array.isArray(f.rev_segments)) {
+    for (let j = i - 1; j >= Math.max(0, i - 4); j--) {
+      if (Array.isArray(f.rev_segments[j]) && f.rev_segments[j].length >= 2) {
+        rawSegs = f.rev_segments[j];
+        break;
+      }
+    }
+  }
   const validSegs = rawSegs
     .map(s => ({ name: String(s?.name || s?.label || '').trim(), val: Number(s?.value ?? s?.val ?? 0) }))
     .filter(s => s.name && s.val > 0);
@@ -15554,6 +15578,7 @@ function _skOpenFull(m) {
 }
 
 function drawSankey(code) {
+  _skLoadExternalDet();
   const container = document.getElementById("sankeyChart");
   const perEl = document.getElementById("snkPer");
   const hd = document.getElementById("snkHead");
