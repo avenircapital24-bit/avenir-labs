@@ -432,7 +432,7 @@ function showFullSummaryModal() {
             <div class="sk-per ml-auto text-[11.5px] text-[#8BA092]" id="snkPer"></div>
           </div>
           <div id="snkHead" class="vl-kpis"></div>
-          <div id="sankeyChartContainer" class="w-full overflow-x-auto overflow-y-hidden mt-1.5 select-none">
+          <div id="sankeyChartContainer" class="w-full overflow-hidden mt-1.5 select-none">
             <div id="sankeyChart" class="w-full transition-all duration-200"></div>
           </div>
           <div class="srcline" id="snkNote"></div>

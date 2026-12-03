@@ -15435,7 +15435,7 @@ function _skRenderSvg(m, o) {
     }
     g += `<text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:#E8F2EB;font-family:Arial,sans-serif" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}">${x.l}</text><text class="sk-v" style="font-size:${F2}px;fill:#A3BBAE;font-family:Arial,sans-serif" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v)}</text>`;
   });
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;aspect-ratio:${W}/${H};display:block" role="img" aria-label="Diagram arus laba rugi">${g}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%;height:auto;aspect-ratio:${W}/${H};display:block" role="img" aria-label="Diagram arus laba rugi">${g}</svg>`;
 }
 
 function _skFull(m) {
