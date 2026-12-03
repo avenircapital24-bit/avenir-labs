@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
+use Spatie\Permission\Models\Role;
 
 class TimInternalController extends Controller
 {
@@ -28,9 +29,14 @@ class TimInternalController extends Controller
         }
 
         $teamResearchUsers = $query->paginate(10)->withQueryString();
+        $teamResearchUsers->getCollection()->transform(function (User $user) {
+            $user->setRelation('roles', $user->getRoleNames());
+            return $user;
+        });
 
         return Inertia::render('Admin/TimInternal/Index', [
             'teamResearch' => $teamResearchUsers,
+            'availableRoles' => Role::orderBy('name')->pluck('name'),
             'filters' => $request->only('search')
         ]);
     }
@@ -68,25 +74,30 @@ class TimInternalController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class.',email,'.$user->id,
             'position' => 'nullable|string|max:255',
+            'role' => 'required|string|exists:roles,name',
         ];
 
         if ($request->filled('password')) {
             $rules['password'] = ['confirmed', Rules\Password::defaults()];
         }
 
-        $request->validate($rules);
+        $validated = $request->validate($rules);
 
-        $user->name = $request->name;
-        $user->email = $request->email;
-        if ($request->filled('password')) {
-            $user->password = Hash::make($request->password);
-        }
-        $user->save();
+        DB::transaction(function () use ($user, $validated) {
+            $user->name = $validated['name'];
+            $user->email = $validated['email'];
+            if (!empty($validated['password'])) {
+                $user->password = Hash::make($validated['password']);
+            }
+            $user->save();
 
-        DB::table('user_profiles')->updateOrInsert(
-            ['user_id' => $user->id],
-            ['position' => $request->position, 'updated_at' => now()]
-        );
+            DB::table('user_profiles')->updateOrInsert(
+                ['user_id' => $user->id],
+                ['position' => $validated['position'], 'updated_at' => now()]
+            );
+
+            $user->syncRoles([$validated['role']]);
+        });
 
         return redirect()->back()->with('success', 'Akun Tim Internal berhasil diperbarui!');
     }
