@@ -833,9 +833,6 @@ function jumpIssuer(tkr) {
                   <td style="text-align:right" class="num smHoldNum">{{ fmt2((100 * h.v) / (totalVal || 1)) }}%</td>
                 </tr>
               </tbody>
-                  <td style="text-align:right" class="num smHoldNum">{{ fmt2((100 * h.v) / (totalVal || 1)) }}%</td>
-                </tr>
-              </tbody>
             </table>
           </div>
         </div>
