@@ -227,9 +227,9 @@ function getInvestorSteps(inv) {
     <div class="lbHead">
       <div>
         <div class="lbT">Smart Money</div>
-        <div class="lbS">
+        <!-- <div class="lbS">
           {{ fmtNum(allInvestors.length) }} individu non-pengendali · total ≈ {{ fmtRupiahShort(totalSmartMoneyVal) }} · menampilkan {{ fmtNum(visibleInvestors.length) }}
-        </div>
+        </div> -->
       </div>
     </div>
 
