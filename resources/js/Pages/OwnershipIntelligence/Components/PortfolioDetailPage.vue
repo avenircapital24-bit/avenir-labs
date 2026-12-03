@@ -906,6 +906,8 @@ function jumpIssuer(tkr) {
           <PortfolioValueChart
             :active-rows="holdList"
             :steps="aktivitasRows.map(r => ({ date: r.d, ticker: r.t, effDelta: r.ds, exactDate: !r.d0 }))"
+            :nav-points="twIhsg?.portPoints || null"
+            :current-value="totalVal"
             :entity-name="entity.name"
           />
         </div>

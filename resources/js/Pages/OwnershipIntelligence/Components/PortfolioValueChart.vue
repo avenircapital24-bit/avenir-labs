@@ -12,6 +12,8 @@ const props = defineProps({
   activeRows: { type: Array, default: () => [] },
   steps: { type: Array, default: () => [] },
   eodData: { type: Object, default: null },
+  navPoints: { type: Array, default: null },
+  currentValue: { type: Number, default: 0 },
   title: { type: String, default: 'Nilai portofolio (est.)' },
 });
 
@@ -22,7 +24,55 @@ const svgRef = ref(null);
 
 const gradId = `pfGrad_${Math.random().toString(36).slice(2, 9)}`;
 
+function calcCutoffIso(lastIso, rangeKey) {
+  if (!lastIso) return '';
+  if (rangeKey === 'YTD') return `${lastIso.slice(0, 4)}-01-01`;
+  const [y, m, d] = lastIso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (rangeKey === '1B') dt.setUTCMonth(dt.getUTCMonth() - 1);
+  else if (rangeKey === '3B') dt.setUTCMonth(dt.getUTCMonth() - 3);
+  else if (rangeKey === '6B') dt.setUTCMonth(dt.getUTCMonth() - 6);
+  else if (rangeKey === '1Y') dt.setUTCFullYear(dt.getUTCFullYear() - 1);
+  return dt.toISOString().slice(0, 10);
+}
+
 const series = computed(() => {
+  if (Array.isArray(props.navPoints) && props.navPoints.length >= 2 && props.currentValue > 0) {
+    const raw = props.navPoints;
+    const lastIso = raw[raw.length - 1][0];
+    const cutoff = calcCutoffIso(lastIso, selectedRange.value);
+    let idx0 = cutoff ? raw.findIndex((p) => p[0] >= cutoff) : 0;
+    if (idx0 < 0) idx0 = 0;
+    if (raw.length - idx0 < 2) idx0 = Math.max(0, raw.length - 2);
+
+    const lastFactor = Math.max(1e-6, 1 + Number(raw[raw.length - 1][1] || 0) / 100);
+    const points = [];
+    let maxPoint = null;
+    let minPoint = null;
+    for (let i = idx0; i < raw.length; i++) {
+      const [date, retPct] = raw[i];
+      const factor = Math.max(1e-6, 1 + Number(retPct || 0) / 100);
+      const value = props.currentValue * (factor / lastFactor);
+      const pt = { date, label: fmtIdDateFull(date), value };
+      points.push(pt);
+      if (!maxPoint || value > maxPoint.value) maxPoint = pt;
+      if (!minPoint || value < minPoint.value) minPoint = pt;
+    }
+    const first = points[0];
+    const last = points[points.length - 1];
+    const deltaRp = last.value - first.value;
+    const deltaPct = first.value > 0 ? (deltaRp / first.value) * 100 : 0;
+    return {
+      points,
+      first,
+      last,
+      deltaRp,
+      deltaPct,
+      maxPoint,
+      minPoint,
+      visibleSteps: [],
+    };
+  }
   return pfSeri(props.activeRows, props.steps, props.eodData, selectedRange.value);
 });
 
