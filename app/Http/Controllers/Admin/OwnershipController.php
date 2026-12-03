@@ -239,17 +239,15 @@ class OwnershipController extends Controller
                     $this->ingestIdxDisclosures($parsedResult['items'] ?? []);
                 }
 
-                // 2. Ekstrak LBRE (Laporan Bulanan Registrasi Pemegang Efek & Lampiran BAE)
+                // 2. Ekstrak LBRE (Laporan Bulanan Registrasi Pemegang Efek & Lampiran BAE) secara batch (1x proses & 1x tulis JSON)
                 if (count($lbrePdfPaths) > 0) {
                     $lbreScript = base_path('scripts/parse_lbre_pdf.py');
                     $lbreOutPath = storage_path('app/public/ownership_data/lbre_data.json');
                     $demoOutPath = base_path('../public_html/storage/app/public/ownership_data/lbre_data.json');
-                    foreach ($lbrePdfPaths as $lPdf) {
-                        $lbreCmd = "python3 " . escapeshellarg($lbreScript) . " " . $lPdf . " --output=" . escapeshellarg($lbreOutPath);
-                        $outputStr = @shell_exec($lbreCmd);
-                        if ($outputStr && str_contains($outputStr, 'Parsed 1 LBRE')) {
-                            $lbreDetectedCount++;
-                        }
+                    $lbreCmd = "python3 " . escapeshellarg($lbreScript) . " " . implode(' ', $lbrePdfPaths) . " --output=" . escapeshellarg($lbreOutPath);
+                    $outputStr = @shell_exec($lbreCmd);
+                    if ($outputStr && preg_match('/Parsed\s+(\d+)\s+LBRE\s*&\s*(\d+)\s+BAE/i', $outputStr, $m)) {
+                        $lbreDetectedCount += (int) $m[1] + (int) $m[2];
                     }
                     if (file_exists($lbreOutPath) && is_dir(dirname($demoOutPath))) {
                         @copy($lbreOutPath, $demoOutPath);
