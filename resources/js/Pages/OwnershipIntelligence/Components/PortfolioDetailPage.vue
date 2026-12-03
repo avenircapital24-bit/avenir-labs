@@ -856,8 +856,8 @@ function jumpIssuer(tkr) {
             <div><span>Jumlah emiten</span><b>{{ holdList.length }}</b></div>
             <div>
               <span>Return 1 Thn</span>
-              <b :style="{ color: prdReturn == null ? '#e6efe9' : prdReturn >= 0 ? OI_COLORS.green : OI_COLORS.red }">
-                {{ fmtSignedPct(prdReturn) }}
+              <b :style="{ color: (twIhsg?.portRet ?? prdReturn) == null ? '#e6efe9' : (twIhsg?.portRet ?? prdReturn) >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+                {{ fmtSignedPct(twIhsg?.portRet ?? prdReturn) }}
               </b>
             </div>
           </div>
