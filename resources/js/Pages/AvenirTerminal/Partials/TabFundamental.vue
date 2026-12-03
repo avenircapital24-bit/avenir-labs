@@ -421,7 +421,7 @@ function showFullSummaryModal() {
 
 
         <!-- Sankey Diagram Laba Rugi -->
-        <div class="card panel-wide" id="sankeyCard" style="max-height:none;height:auto;overflow:visible">
+        <div class="card panel-wide min-w-0" id="sankeyCard" style="max-height:none;height:auto;overflow:visible">
           <div class="chd flex items-baseline gap-3">
             <div class="chd-left">
               <div class="t">
@@ -432,8 +432,8 @@ function showFullSummaryModal() {
             <div class="sk-per ml-auto text-[11.5px] text-[#8BA092]" id="snkPer"></div>
           </div>
           <div id="snkHead" class="vl-kpis"></div>
-          <div id="sankeyChartContainer" class="w-full overflow-hidden mt-1.5 select-none">
-            <div id="sankeyChart" class="w-full transition-all duration-200"></div>
+          <div id="sankeyChartContainer" class="w-full min-w-0 overflow-hidden mt-1.5 select-none">
+            <div id="sankeyChart" class="w-full min-w-0 transition-all duration-200"></div>
           </div>
           <div class="srcline" id="snkNote"></div>
         </div>
