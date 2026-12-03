@@ -55,6 +55,14 @@ class IdxFinancialParserService
             return ['status' => 'error', 'message' => 'Missing valid ticker or year in parsed data.'];
         }
 
+        // Update sankey_data.json dinamis per PRD setiap upload XBRL FinancialStatement-*.xlsx
+        $sankeyScript = base_path('scripts/sankey_data.py');
+        if (file_exists($sankeyScript)) {
+            $sankeyOut = public_path('js/sankey_data.json');
+            $sankeyCmd = "python3 " . escapeshellarg($sankeyScript) . " " . escapeshellarg($sankeyOut) . " " . escapeshellarg($filePath) . " 2>/dev/null";
+            @shell_exec($sankeyCmd);
+        }
+
         // Map Quarter to last day date string YYYY-MM-DD
         $month = '03';
         if ($quarter === 'Q2') $month = '06';
