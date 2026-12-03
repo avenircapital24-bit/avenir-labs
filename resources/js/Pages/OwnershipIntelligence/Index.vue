@@ -44,8 +44,92 @@ const searchQuery = ref('');
 const searchFocused = ref(false);
 const loadProgress = ref(15);
 const showSumberModal = ref(false);
+const isMobileNavOpen = ref(false);
 let progressInterval = null;
 let searchBlurTimer = null;
+let mobileNavMediaQuery = null;
+let previousBodyOverflow = '';
+let masonryFrame = 0;
+let masonryResizeObserver = null;
+let masonryMutationObserver = null;
+let masonryMediaQuery = null;
+const observedMasonryContainers = new Set();
+const masonrySelector = '.oi-root .ovCharts, .oi-root .grpGrid, .oi-root .insGrid, .oi-root .oi-masonry';
+
+function layoutOwnershipMasonry() {
+  const containers = Array.from(document.querySelectorAll(masonrySelector));
+  const activeContainers = new Set(containers);
+  const desktop = window.matchMedia('(min-width: 860px)').matches;
+
+  observedMasonryContainers.forEach((container) => {
+    if (activeContainers.has(container)) return;
+    masonryResizeObserver?.unobserve(container);
+    observedMasonryContainers.delete(container);
+  });
+
+  containers.forEach((container) => {
+    const items = Array.from(container.children).filter((item) => getComputedStyle(item).display !== 'none');
+
+    if (masonryResizeObserver && !observedMasonryContainers.has(container)) {
+      masonryResizeObserver.observe(container);
+      observedMasonryContainers.add(container);
+    }
+
+    if (!desktop || !container.getClientRects().length) {
+      container.classList.remove('oi-masonry-ready');
+      items.forEach((item) => item.style.removeProperty('grid-row-end'));
+      return;
+    }
+
+    container.classList.remove('oi-masonry-ready');
+    items.forEach((item) => item.style.removeProperty('grid-row-end'));
+
+    const styles = getComputedStyle(container);
+    const rowSize = Number.parseFloat(styles.getPropertyValue('--oi-masonry-row-size')) || 8;
+    const rowGap = Number.parseFloat(styles.rowGap) || 0;
+
+    items.forEach((item) => {
+      const itemStyles = getComputedStyle(item);
+      const margins = (Number.parseFloat(itemStyles.marginTop) || 0) + (Number.parseFloat(itemStyles.marginBottom) || 0);
+      const height = Math.max(item.getBoundingClientRect().height, item.scrollHeight) + margins;
+      const span = Math.max(1, Math.ceil((height + rowGap) / (rowSize + rowGap)));
+      item.style.setProperty('grid-row-end', `span ${span}`, 'important');
+    });
+
+    container.classList.add('oi-masonry-ready');
+  });
+}
+
+function scheduleOwnershipMasonry() {
+  if (masonryFrame) return;
+  masonryFrame = window.requestAnimationFrame(() => {
+    masonryFrame = 0;
+    layoutOwnershipMasonry();
+  });
+}
+
+function observeOwnershipMasonry() {
+  const root = document.querySelector('.oi-root');
+  if (!root) return;
+
+  masonryResizeObserver = typeof ResizeObserver === 'undefined'
+    ? null
+    : new ResizeObserver(scheduleOwnershipMasonry);
+  masonryMutationObserver = typeof MutationObserver === 'undefined'
+    ? null
+    : new MutationObserver(scheduleOwnershipMasonry);
+  masonryMutationObserver?.observe(root, { childList: true, subtree: true });
+
+  masonryMediaQuery = window.matchMedia('(min-width: 860px)');
+  if (typeof masonryMediaQuery.addEventListener === 'function') {
+    masonryMediaQuery.addEventListener('change', scheduleOwnershipMasonry);
+  } else {
+    masonryMediaQuery.addListener(scheduleOwnershipMasonry);
+  }
+
+  window.addEventListener('resize', scheduleOwnershipMasonry, { passive: true });
+  scheduleOwnershipMasonry();
+}
 
 function cleanSearchCorp(s) {
   return String(s || '')
@@ -348,6 +432,36 @@ function switchNavTab(tabId) {
   });
 }
 
+function openMobileNav() {
+  previousBodyOverflow = document.body.style.overflow;
+  isMobileNavOpen.value = true;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeMobileNav() {
+  isMobileNavOpen.value = false;
+  document.body.style.overflow = previousBodyOverflow;
+}
+
+function selectMobileNav(tabId) {
+  switchNavTab(tabId);
+  closeMobileNav();
+}
+
+function isMobileMenuActive() {
+  return !['shPane', 'groupPane', 'insPane'].includes(currentTab.value);
+}
+
+function handleMobileNavKeydown(event) {
+  if (event.key === 'Escape' && isMobileNavOpen.value) closeMobileNav();
+}
+
+function handleMobileNavBreakpoint() {
+  if (mobileNavMediaQuery && !mobileNavMediaQuery.matches && isMobileNavOpen.value) {
+    closeMobileNav();
+  }
+}
+
 function handleNavigateIssuer(payload) {
   switchNavTab('shPane');
   if (payload && typeof payload === 'object' && payload.subTab) {
@@ -372,10 +486,22 @@ watch(dataLoaded, (isLoaded) => {
   if (isLoaded) {
     loadProgress.value = 100;
     if (progressInterval) clearInterval(progressInterval);
+    nextTick(observeOwnershipMasonry);
   }
 });
 
+watch(currentTab, () => nextTick(scheduleOwnershipMasonry));
+
 onMounted(() => {
+  mobileNavMediaQuery = window.matchMedia('(max-width: 767px)');
+  if (typeof mobileNavMediaQuery.addEventListener === 'function') {
+    mobileNavMediaQuery.addEventListener('change', handleMobileNavBreakpoint);
+  } else {
+    mobileNavMediaQuery.addListener(handleMobileNavBreakpoint);
+  }
+  window.addEventListener('keydown', handleMobileNavKeydown);
+
+  if (dataLoaded.value) nextTick(observeOwnershipMasonry);
   loadOwnershipData(props.dataUrl, props.historyUrl, false, props.lbreUrl, props.eodUrl, props.kongloUrl);
 
   progressInterval = setInterval(() => {
@@ -385,13 +511,13 @@ onMounted(() => {
   }, 150);
 
   const existingV2Css = document.getElementById('ownership-v2-css');
-  if (existingV2Css && !existingV2Css.href.includes('v=20261126b')) {
+  if (existingV2Css && !existingV2Css.href.includes('v=20261201mobilenav')) {
     existingV2Css.remove();
   }
   if (!document.getElementById('ownership-v2-css')) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/css/ownership-v2.css?v=20261126b';
+    link.href = '/css/ownership-v2.css?v=20261202mobilegap';
     link.id = 'ownership-v2-css';
     document.head.appendChild(link);
   }
@@ -421,6 +547,26 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (progressInterval) clearInterval(progressInterval);
+  if (isMobileNavOpen.value) document.body.style.overflow = previousBodyOverflow;
+  if (mobileNavMediaQuery) {
+    if (typeof mobileNavMediaQuery.removeEventListener === 'function') {
+      mobileNavMediaQuery.removeEventListener('change', handleMobileNavBreakpoint);
+    } else {
+      mobileNavMediaQuery.removeListener(handleMobileNavBreakpoint);
+    }
+  }
+  window.removeEventListener('keydown', handleMobileNavKeydown);
+  if (masonryFrame) window.cancelAnimationFrame(masonryFrame);
+  masonryResizeObserver?.disconnect();
+  masonryMutationObserver?.disconnect();
+  if (masonryMediaQuery) {
+    if (typeof masonryMediaQuery.removeEventListener === 'function') {
+      masonryMediaQuery.removeEventListener('change', scheduleOwnershipMasonry);
+    } else {
+      masonryMediaQuery.removeListener(scheduleOwnershipMasonry);
+    }
+  }
+  window.removeEventListener('resize', scheduleOwnershipMasonry);
   const link = document.getElementById('ownership-v2-css');
   if (link) document.head.removeChild(link);
   const lbreLink = document.getElementById('lbre-radar-css');
@@ -457,20 +603,21 @@ onUnmounted(() => {
 
     <div
       v-if="dataEmpty"
-      style="display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:80vh; gap:12px; background:#070E0B; color:#E6EFE9;"
+      class="oi-empty-state"
+      role="status"
     >
-      <h3 style="color:#E9B44C; font-weight:600;">⏳ Data sedang diproses</h3>
-      <p style="color:#8DA79A; font-size:0.9rem;">
+      <h3>Data sedang diproses</h3>
+      <p class="oi-empty-state__message">
         Sistem sedang membangun jaringan kepemilikan dari file Excel yang baru diunggah.
       </p>
-      <p style="color:#5A7268; font-size:0.85rem;">
+      <p class="oi-empty-state__hint">
         Silakan refresh halaman dalam beberapa menit. Pastikan <code>php artisan queue:work</code> berjalan di server.
       </p>
     </div>
 
     <div v-else-if="dataLoaded" class="oi-root">
       <div class="oi-shell">
-        <!-- Lajur Navigasi Samping Kiri 196px (Responsif horizontal di mobile) -->
+        <!-- Navigasi samping beralih menjadi tab horizontal pada layar tablet. -->
         <aside class="oi-rail">
           <nav class="subnav nav-oi" aria-label="Menu Ownership Intelligence">
             <div class="grp">Analisis Emiten</div>
@@ -480,6 +627,7 @@ onUnmounted(() => {
               type="button"
               class="oi-nav-btn"
               :class="{ active: currentTab === item.id }"
+              :aria-pressed="currentTab === item.id"
               @click="switchNavTab(item.id)"
             >
               <span class="ic">{{ item.icon }}</span>
@@ -494,6 +642,7 @@ onUnmounted(() => {
               type="button"
               class="oi-nav-btn"
               :class="{ active: currentTab === item.id }"
+              :aria-pressed="currentTab === item.id"
               @click="switchNavTab(item.id)"
             >
               <span class="ic">{{ item.icon }}</span>
@@ -588,13 +737,13 @@ onUnmounted(() => {
               <div v-if="currentTab === 'insPane'">
                 <InsiderPaneV2 @navigate-issuer="handleNavigateIssuer" />
               </div>
-              <div v-if="currentTab === 'ch1Pane'">
+              <div class="p-4" v-if="currentTab === 'ch1Pane'">
                 <Perubahan1PctPane />
               </div>
               <div v-if="currentTab === 'ch5Pane'">
                 <Perubahan5PctPane />
               </div>
-              <div v-if="currentTab === 'lbrePane'">
+              <div class="p-4" v-if="currentTab === 'lbrePane'">
                 <RadarKepemilikanGlobal @navigate-issuer="handleNavigateIssuer" />
               </div>
             </div>
@@ -604,6 +753,82 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
+      </div>
+
+      <nav class="oi-mobile-bottom-nav" aria-label="Navigasi Ownership Intelligence">
+        <button
+          v-for="item in navItems.filter((navItem) => ['shPane', 'groupPane', 'insPane'].includes(navItem.id))"
+          :key="item.id"
+          type="button"
+          class="oi-mobile-nav-item"
+          :class="{ 'is-active': currentTab === item.id }"
+          :aria-pressed="currentTab === item.id"
+          @click="selectMobileNav(item.id)"
+        >
+          <span class="oi-mobile-nav-icon" aria-hidden="true">{{ item.icon }}</span>
+          <span class="oi-mobile-nav-label">{{ item.id === 'shPane' ? 'Pemegang' : item.id === 'groupPane' ? 'Grup' : 'Insider' }}</span>
+        </button>
+        <button
+          type="button"
+          class="oi-mobile-nav-item"
+          :class="{ 'is-active': isMobileMenuActive() }"
+          :aria-expanded="isMobileNavOpen"
+          aria-controls="oi-mobile-nav-sheet"
+          @click="openMobileNav"
+        >
+          <svg class="oi-mobile-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+          <span class="oi-mobile-nav-label">Menu</span>
+        </button>
+      </nav>
+
+      <div
+        v-if="isMobileNavOpen"
+        class="oi-mobile-nav-overlay"
+        @click.self="closeMobileNav"
+      >
+        <section
+          id="oi-mobile-nav-sheet"
+          class="oi-mobile-nav-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="oi-mobile-nav-title"
+        >
+          <div class="oi-mobile-nav-handle" aria-hidden="true"></div>
+          <header class="oi-mobile-nav-header">
+            <h2 id="oi-mobile-nav-title">Panel Ownership</h2>
+            <button type="button" class="oi-mobile-nav-close" aria-label="Tutup menu" @click="closeMobileNav">
+              <span aria-hidden="true">×</span>
+            </button>
+          </header>
+          <div class="oi-mobile-nav-content">
+            <section
+              v-for="group in [
+                { id: 'detail', label: 'Analisis Emiten' },
+                { id: 'global', label: 'Intelijen Bursa' },
+              ]"
+              :key="group.id"
+              class="oi-mobile-nav-group"
+            >
+              <h3>{{ group.label }}</h3>
+              <div class="oi-mobile-nav-grid">
+                <button
+                  v-for="item in navItems.filter((navItem) => navItem.group === group.id)"
+                  :key="item.id"
+                  type="button"
+                  class="oi-mobile-nav-option"
+                  :class="{ 'is-active': currentTab === item.id }"
+                  :aria-pressed="currentTab === item.id"
+                  @click="selectMobileNav(item.id)"
+                >
+                  <span aria-hidden="true">{{ item.icon }}</span>
+                  <span>{{ item.label }}</span>
+                </button>
+              </div>
+            </section>
+          </div>
+        </section>
       </div>
 
       <!-- Modal Sumber Dokumen IDX (PRD v8.0: #btnSumber -> modalSumber) -->

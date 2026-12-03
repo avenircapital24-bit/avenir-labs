@@ -364,6 +364,7 @@ function getInvestorSteps(inv) {
 
 <style scoped>
 .smPaneWrap {
+  padding: 12px 18px;
   width: 100%;
 }
 .smControls {
@@ -401,10 +402,15 @@ function getInvestorSteps(inv) {
 }
 .smGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-top: 14px;
   align-items: start;
+}
+@media (max-width: 1024px) {
+  .smGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .smUpd {
   margin-top: 10px;
@@ -415,9 +421,11 @@ function getInvestorSteps(inv) {
   .smGrid {
     grid-template-columns: 1fr;
   }
+  .smPaneWrap{
+    padding: 5px;
+  }
 }
 .smCardWrap {
-  background: #0f1513;
   border: 1px solid #1b2c24;
   border-radius: 14px;
   overflow: hidden;

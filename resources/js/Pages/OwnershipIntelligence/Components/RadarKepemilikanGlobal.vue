@@ -335,5 +335,18 @@ function openIssuerDetail(ticker) {
 .lbRow:hover {
   background: rgba(53, 214, 143, 0.05);
 }
+.lbTbl {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--green) 30%, transparent) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.lbTbl::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.lbTbl::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--green) 30%, transparent);
+  border-radius: 4px;
+}
 </style>
 

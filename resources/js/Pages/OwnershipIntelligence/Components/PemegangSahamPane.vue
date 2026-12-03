@@ -560,26 +560,26 @@ const arusSvg = computed(() => {
     <!-- Mode Emiten (selectedKey = E:...) -->
     <template v-else>
     <!-- Sub-tabbar: Peta Jaringan | Pemegang Saham | Institusi | Insider | Radar Kepemilikan (1:1 referensi HTML) -->
-    <div class="shTabs">
-      <button type="button" class="shTab" :class="{ on: activeSubTab === 'net' }" @click="switchSubTab('net')">
+    <nav class="shTabs" aria-label="Analisis pemegang saham">
+      <button type="button" class="shTab" :class="{ on: activeSubTab === 'net' }" :aria-pressed="activeSubTab === 'net'" @click="switchSubTab('net')">
         Peta Jaringan
       </button>
-      <button type="button" class="shTab" :class="{ on: activeSubTab === 'sh' }" @click="switchSubTab('sh')">
+      <button type="button" class="shTab" :class="{ on: activeSubTab === 'sh' }" :aria-pressed="activeSubTab === 'sh'" @click="switchSubTab('sh')">
         Pemegang Saham
       </button>
-      <button type="button" class="shTab" :class="{ on: activeSubTab === 'inst' }" @click="switchSubTab('inst')">
+      <button type="button" class="shTab" :class="{ on: activeSubTab === 'inst' }" :aria-pressed="activeSubTab === 'inst'" @click="switchSubTab('inst')">
         Institusi
       </button>
-      <button type="button" class="shTab" :class="{ on: activeSubTab === 'ins' }" @click="switchSubTab('ins')">
+      <button type="button" class="shTab" :class="{ on: activeSubTab === 'ins' }" :aria-pressed="activeSubTab === 'ins'" @click="switchSubTab('ins')">
         Insider
       </button>
-      <button type="button" class="shTab" :class="{ on: activeSubTab === 'port' }" @click="switchSubTab('port')">
+      <button type="button" class="shTab" :class="{ on: activeSubTab === 'port' }" :aria-pressed="activeSubTab === 'port'" @click="switchSubTab('port')">
         Portofolio
       </button>
-      <button type="button" class="shTab" :class="{ on: activeSubTab === 'lbre' }" @click="switchSubTab('lbre')">
+      <button type="button" class="shTab" :class="{ on: activeSubTab === 'lbre' }" :aria-pressed="activeSubTab === 'lbre'" @click="switchSubTab('lbre')">
         Radar Kepemilikan
       </button>
-    </div>
+    </nav>
 
     <!-- Sub-tab 1: Peta Jaringan -->
     <div v-show="activeSubTab === 'net'">
