@@ -800,11 +800,14 @@ function jumpIssuer(tkr) {
               <thead>
                 <tr>
                   <th>Emiten</th>
-                  <th class="smSrt" style="text-align:right" @click="toggleHoldSort('p')">
-                    % portofolio (est.) {{ holdSort.startsWith('p') ? (holdSort.endsWith('-1') ? '▼' : '▲') : '⇅' }}
+                  <th class="smSrt" style="text-align:right" @click="toggleHoldSort('pct')">
+                    {{ entity?.kind === 'group' ? 'Porsi grup' : 'Porsi' }} {{ holdSort.startsWith('pct') ? (holdSort.endsWith('-1') ? '▼' : '▲') : '⇅' }}
                   </th>
-                  <th class="smSrt" style="text-align:right" @click="toggleHoldSort('s')">
-                    Saham (est.) {{ holdSort.startsWith('s') ? (holdSort.endsWith('-1') ? '▼' : '▲') : '⇅' }}
+                  <th class="smSrt" style="text-align:right" @click="toggleHoldSort('v')">
+                    Nilai (est.) {{ holdSort.startsWith('v') ? (holdSort.endsWith('-1') ? '▼' : '▲') : '⇅' }}
+                  </th>
+                  <th class="smSrt" style="text-align:right" @click="toggleHoldSort('p')">
+                    % portofolio {{ holdSort.startsWith('p') ? (holdSort.endsWith('-1') ? '▼' : '▲') : '⇅' }}
                   </th>
                 </tr>
               </thead>
@@ -826,8 +829,9 @@ function jumpIssuer(tkr) {
                       </div>
                     </div>
                   </td>
+                  <td style="text-align:right" class="num smHoldNum">{{ fmt2(h.pct) }}%</td>
+                  <td style="text-align:right" class="num smHoldNum"><b>{{ fmtRupiahShort(h.v) }}</b></td>
                   <td style="text-align:right" class="num smHoldNum">{{ fmt2((100 * h.v) / (totalVal || 1)) }}%</td>
-                  <td style="text-align:right" class="num smHoldNum">{{ fmtShK(h.sh) }}</td>
                 </tr>
               </tbody>
             </table>
