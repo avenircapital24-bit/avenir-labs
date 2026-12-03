@@ -449,7 +449,7 @@ function selectMobileNav(tabId) {
 }
 
 function isMobileMenuActive() {
-  return !['shPane', 'groupPane', 'insPane'].includes(currentTab.value);
+  return !['shPane', 'groupPane', 'smPane'].includes(currentTab.value);
 }
 
 function handleMobileNavKeydown(event) {
@@ -757,7 +757,7 @@ onUnmounted(() => {
 
       <nav class="oi-mobile-bottom-nav" aria-label="Navigasi Ownership Intelligence">
         <button
-          v-for="item in navItems.filter((navItem) => ['shPane', 'groupPane', 'insPane'].includes(navItem.id))"
+          v-for="item in navItems.filter((navItem) => ['shPane', 'groupPane', 'smPane'].includes(navItem.id))"
           :key="item.id"
           type="button"
           class="oi-mobile-nav-item"
@@ -766,7 +766,7 @@ onUnmounted(() => {
           @click="selectMobileNav(item.id)"
         >
           <span class="oi-mobile-nav-icon" aria-hidden="true">{{ item.icon }}</span>
-          <span class="oi-mobile-nav-label">{{ item.id === 'shPane' ? 'Pemegang' : item.id === 'groupPane' ? 'Grup' : 'Insider' }}</span>
+          <span class="oi-mobile-nav-label">{{ item.id === 'shPane' ? 'Pemegang' : item.id === 'groupPane' ? 'Grup' : 'Smart Money' }}</span>
         </button>
         <button
           type="button"
