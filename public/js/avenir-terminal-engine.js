@@ -15276,6 +15276,22 @@ const SANKEY_DET = {
   "AMRT": {"rev": [["Pendapatan", 67955648.0]], "stages": [{"l": "Laba bruto", "cost": [["Beban pokok penjualan", 52803709.0]]}, {"l": "Laba usaha", "cost": [["Beban penjualan", 11916345.0], ["Beban umum & administrasi", 1190115.0]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 94043.0], ["Rugi entitas asosiasi", 18230.0], ["Beban lainnya", 60253.0]], "inc": [["Pendapatan keuangan", 104704.0], ["Pendapatan lainnya", 694376.0]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 540082.0]], "inc": []}], "parent": 2025119.0, "nci": 106832.0, "ni": 2131951.0, "ebt": 2672033.0, "period": "H1 2026 \u00b7 Jan\u2013Jun \u00b7 Rp miliar", "src": "FinancialStatement-2026-II-AMRT.xlsx"}
 };
 
+let _skJsonFetched = false;
+function _skLoadExternalDet() {
+  if (_skJsonFetched || typeof window === "undefined" || typeof fetch !== "function") return;
+  _skJsonFetched = true;
+  fetch("/js/sankey_data.json", { cache: "no-cache" })
+    .then(r => (r.ok ? r.json() : null))
+    .then(data => {
+      if (!data || typeof data !== "object") return;
+      window.SANKEY_DET = Object.assign({}, SANKEY_DET, window.SANKEY_DET || {}, data);
+      if (typeof active !== "undefined" && active && data[active] && typeof drawSankey === "function") {
+        drawSankey(active);
+      }
+    })
+    .catch(() => {});
+}
+
 function _skFmt(v) {
   const b = v / 1000;
   return "Rp" + b.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
@@ -15315,29 +15331,137 @@ function _skBuildModel(code) {
   let i = f.labels.length - 1;
   while (i >= 0 && !(f.rev_q && f.rev_q[i] > 0)) i--;
   if (i < 0) return null;
-  const rev = f.rev_q[i] * 1000;
-  const ebt = (f.ebt_q && f.ebt_q[i] ? f.ebt_q[i] : 0) * 1000;
-  const ni = (f.ni_q && f.ni_q[i] ? f.ni_q[i] : 0) * 1000;
+
+  // Unit internal _skBuildModel adalah Rp juta (f.rev_q dalam Rp miliar -> * 1000)
+  const rev = Number(f.rev_q[i] || 0) * 1000;
+  const gp = f.gp_q && f.gp_q[i] != null ? Number(f.gp_q[i]) * 1000 : null;
+  const op = f.op_q && f.op_q[i] != null ? Number(f.op_q[i]) * 1000 : null;
+  const ebitda = f.ebitda_q && f.ebitda_q[i] != null ? Number(f.ebitda_q[i]) * 1000 : null;
+  const ebt = f.ebt_q && f.ebt_q[i] != null ? Number(f.ebt_q[i]) * 1000 : 0;
+  const ni = f.ni_q && f.ni_q[i] != null ? Number(f.ni_q[i]) * 1000 : 0;
+  const sellExp = f.selling_expenses && f.selling_expenses[i] != null ? Math.abs(Number(f.selling_expenses[i])) * 1000 : 0;
+  const gnaExp = f.general_admin_expenses && f.general_admin_expenses[i] != null ? Math.abs(Number(f.general_admin_expenses[i])) * 1000 : 0;
+  const intExp = f.interest_expense && f.interest_expense[i] != null ? Math.abs(Number(f.interest_expense[i])) * 1000 : 0;
+
   if (ebt <= 0 || ni <= 0 || ebt > rev) return null;
-  const N = [
-    { id: "rev", l: "Pendapatan", c: 0, v: rev, k: "p", o: 0 },
-    { id: "cost", l: "Beban & lain-lain", c: 1, v: rev - ebt, k: "c", o: 0 },
-    { id: "ebt", l: "Laba sebelum pajak", c: 1, v: ebt, k: "p", o: 1 },
-    { id: "tax", l: "Pajak penghasilan", c: 2, v: Math.max(ebt - ni, 0), k: "c", o: 0 },
-    { id: "ni", l: "Laba bersih", c: 2, v: ni, k: "p", o: 1 }
-  ];
-  const L = [
-    ["rev", "cost", rev - ebt],
-    ["rev", "ebt", ebt],
-    ["ebt", "tax", Math.max(ebt - ni, 0)],
-    ["ebt", "ni", ni]
-  ];
-  const po = f.po_q && f.po_q[i] != null ? f.po_q[i] * 1000 : null;
-  if (po != null && po > 0 && po <= ni) {
-    N.push({ id: "po", l: "Pemilik entitas induk", c: 3, v: po, k: "p", o: 0 });
-    N.push({ id: "nci", l: "Non-pengendali", c: 3, v: ni - po, k: "p", o: 1 });
-    L.push(["ni", "po", po]);
-    if (ni - po > 0) L.push(["ni", "nci", ni - po]);
+
+  const N = [], L = [];
+  const addN = (id, l, c, v, k, o) => N.push({ id, l, c, v, k, o });
+
+  // 0. Rincian pendapatan (Revenue Segments) sesuai PRD (< 2% digabung ke "Lainnya")
+  let c0 = 0;
+  let rawSegs = Array.isArray(f.rev_segments?.[i]) ? f.rev_segments[i] : [];
+  if (!rawSegs.length && Array.isArray(f.rev_segments)) {
+    for (let j = i - 1; j >= Math.max(0, i - 4); j--) {
+      if (Array.isArray(f.rev_segments[j]) && f.rev_segments[j].length >= 2) {
+        rawSegs = f.rev_segments[j];
+        break;
+      }
+    }
+  }
+  const validSegs = rawSegs
+    .map(s => ({ name: String(s?.name || s?.label || '').trim(), val: Number(s?.value ?? s?.val ?? 0) }))
+    .filter(s => s.name && s.val > 0);
+  if (validSegs.length >= 2) {
+    const rawSum = validSegs.reduce((a, s) => a + s.val, 0);
+    // Normalisasi satuan segmen agar cocok dengan rev (Rp juta)
+    const ratio = rawSum > 0 ? rev / rawSum : 1;
+    const scale = (ratio > 0.5 && ratio < 2) ? 1 : (ratio > 500 && ratio < 2000) ? 1000 : (ratio > 0.0005 && ratio < 0.002) ? 0.001 : (ratio > 5e-7 && ratio < 2e-6) ? 1e-6 : ratio;
+    const major = [];
+    let otherSeg = 0;
+    validSegs.forEach(s => {
+      const v = s.val * scale;
+      if (v / rev < 0.02) otherSeg += v;
+      else major.push({ name: s.name, val: v });
+    });
+    const allocSum = major.reduce((a, s) => a + s.val, 0) + otherSeg;
+    if (rev - allocSum > rev * 0.005) otherSeg += (rev - allocSum);
+    if (otherSeg > 0) major.push({ name: "Lainnya", val: otherSeg });
+    if (major.length >= 2) {
+      major.sort((a, b) => b.val - a.val);
+      major.forEach((s, idx) => {
+        addN("r" + idx, s.name, 0, s.val, "p", idx);
+        L.push(["r" + idx, "rev", s.val]);
+      });
+      c0 = 1;
+    }
+  }
+
+  addN("rev", "Pendapatan", c0, rev, "p", 0);
+
+  const stages = [];
+  let curV = rev;
+
+  // 1. Laba bruto (Template Umum) atau EBITDA -> D&A -> Laba usaha (Template per-sifat/Telko)
+  if (gp != null && gp > 0 && gp < rev) {
+    stages.push({ l: "Laba bruto", cost: [["Beban pokok penjualan", rev - gp]], inc: [] });
+    curV = gp;
+    if (op != null && op > 0 && op <= gp) {
+      const opCost = [];
+      const opInc = [];
+      const totalOpex = gp - op;
+      let used = 0;
+      if (sellExp > 0 && sellExp <= totalOpex * 1.05) { opCost.push(["Beban penjualan", Math.min(sellExp, totalOpex)]); used += Math.min(sellExp, totalOpex); }
+      if (gnaExp > 0 && used + gnaExp <= totalOpex * 1.05) { const gVal = Math.min(gnaExp, Math.max(0, totalOpex - used)); if (gVal > 0) { opCost.push(["Beban umum & administrasi", gVal]); used += gVal; } }
+      const rem = totalOpex - used;
+      if (rem > rev * 0.002) opCost.push([opCost.length ? "Beban usaha lainnya" : "Beban usaha", rem]);
+      else if (rem < -rev * 0.002) opInc.push(["Pendapatan usaha lainnya", Math.abs(rem)]);
+      if (opCost.length || opInc.length) {
+        stages.push({ l: "Laba usaha", cost: opCost, inc: opInc });
+        curV = op;
+      }
+    }
+  } else if (ebitda != null && op != null && ebitda > op && op > 0 && ebitda < rev) {
+    stages.push({ l: "EBITDA", cost: [["Beban operasional", rev - ebitda]], inc: [] });
+    stages.push({ l: "Laba usaha", cost: [["Penyusutan & amortisasi", ebitda - op]], inc: [] });
+    curV = op;
+  } else if (op != null && op > 0 && op < rev) {
+    stages.push({ l: "Laba usaha", cost: [["Beban usaha", rev - op]], inc: [] });
+    curV = op;
+  }
+
+  // 2. Laba sebelum pajak (EBT)
+  const ebtCost = [];
+  const ebtInc = [];
+  if (intExp > 0 && intExp < curV) {
+    ebtCost.push(["Beban bunga & keuangan", intExp]);
+  }
+  const otherNet = (ebt - curV) + (ebtCost.length ? intExp : 0);
+  if (otherNet < -rev * 0.001) ebtCost.push([ebtCost.length ? "Beban / rugi lainnya" : "Beban & lain-lain", Math.abs(otherNet)]);
+  else if (otherNet > rev * 0.001) ebtInc.push(["Pendapatan lain-lain", otherNet]);
+  if (ebtCost.length || ebtInc.length || curV !== ebt) {
+    stages.push({ l: "Laba sebelum pajak", cost: ebtCost, inc: ebtInc });
+    curV = ebt;
+  }
+
+  // 3. Laba bersih (NI)
+  const taxDiff = curV - ni;
+  stages.push({
+    l: "Laba bersih",
+    cost: taxDiff > 0 ? [["Pajak penghasilan", taxDiff]] : [],
+    inc: taxDiff < 0 ? [["Manfaat pajak", Math.abs(taxDiff)]] : [],
+  });
+
+  let prev = "rev", pv = rev;
+  stages.forEach((s, si) => {
+    const col = c0 + si + 1, id = "m" + si, co = s.cost || [], ic = s.inc || [];
+    const cs = co.reduce((t, x) => t + x[1], 0);
+    const incS = ic.reduce((t, x) => t + x[1], 0);
+    const v = Math.max(1, pv - cs + incS);
+    co.forEach((x, idx) => { if (x[1] <= 0) return; addN(id + "c" + idx, x[0], col, x[1], "c", idx); L.push([prev, id + "c" + idx, x[1]]); });
+    ic.forEach((x, idx) => { if (x[1] <= 0) return; addN(id + "i" + idx, x[0], col - 1, x[1], "p", 5 + idx); L.push([id + "i" + idx, id, x[1]]); });
+    addN(id, s.l, col, v, "p", 9);
+    if (pv - cs > 0) L.push([prev, id, pv - cs]);
+    prev = id; pv = v;
+  });
+
+  const po = f.po_q && f.po_q[i] != null ? Number(f.po_q[i]) * 1000 : null;
+  if (po != null && po > 0 && po < ni && ni - po > ni * 0.005) {
+    const lastCol = c0 + stages.length + 1;
+    addN("po", "Pemilik entitas induk", lastCol, po, "p", 0);
+    addN("nci", "Non-pengendali", lastCol, ni - po, "p", 1);
+    L.push([prev, "po", po]);
+    L.push([prev, "nci", ni - po]);
   }
   return { N, L, per: (f.labels[i] || "") + " \u00b7 kuartalan \u00b7 Rp miliar" };
 }
@@ -15454,6 +15578,7 @@ function _skOpenFull(m) {
 }
 
 function drawSankey(code) {
+  _skLoadExternalDet();
   const container = document.getElementById("sankeyChart");
   const perEl = document.getElementById("snkPer");
   const hd = document.getElementById("snkHead");
@@ -15953,6 +16078,10 @@ function getFin(code) {
       gp_q: q.gp || [],
       op_q: q.op || [],
       ebitda_q: q.ebitda || [],
+      rev_segments: q.rev_segments || [],
+      selling_expenses: q.selling_expenses || [],
+      general_admin_expenses: q.general_admin_expenses || [],
+      interest_expense: q.interest_expense || [],
       ebt_q: (q.ebt || q.pbt) ? (q.ebt || q.pbt) : (q.ni || []).map(v => v != null ? v * 1.25 : null),
       ni_q: q.ni || [],
       po_q: q.po || q.ni || [],

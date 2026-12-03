@@ -1728,18 +1728,12 @@ export function pfSeri(activeRows, steps = [], eodSource = null, rangeKey = 'YTD
   for (let i = startIdx; i < days.length; i++) {
     const d = days[i];
     let val = 0;
+    // Mark-to-market posisi kepemilikan saat ini di seluruh rentang harga EOD
+    // agar tidak muncul patahan/jurang Rp0 saat pelaporan 1% baru dimulai di tengah tahun.
     ffPrices.forEach((pxArr, t) => {
       const px = pxArr[i];
       if (px <= 0) return;
-      let sh = baseShares.get(t) || 0;
-      const tSteps = stepsByTicker.get(t);
-      if (tSteps) {
-        for (let k = 0; k < tSteps.length; k++) {
-          if (d < tSteps[k].date) {
-            sh -= tSteps[k].effDelta;
-          }
-        }
-      }
+      const sh = baseShares.get(t) || 0;
       if (sh > 0) {
         val += sh * px;
       }

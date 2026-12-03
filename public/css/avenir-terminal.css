@@ -4272,7 +4272,8 @@ body.fx-lock {
 
     /* Sankey Chart */
     #sankeyChart {
-        min-width: 1100px !important;
+        min-width: 0 !important;
+        width: 100%;
     }
 }
 
@@ -5345,11 +5346,10 @@ table.rsk-stat.fl-sum.fl-pl {
 
 #sankeyChartContainer {
     width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    overflow: hidden;
 }
 #sankeyChart {
-    min-width: 1450px;
+    min-width: 0;
     width: 100%;
 }
 .fl-skbtn {
