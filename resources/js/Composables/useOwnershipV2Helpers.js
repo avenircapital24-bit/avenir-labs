@@ -1677,19 +1677,28 @@ export function pfSeri(activeRows, steps = [], eodSource = null, rangeKey = 'YTD
   const tickers = Array.from(baseShares.keys());
   if (!tickers.length) return null;
 
-  // Forward-fill harga penutupan EOD per ticker di seluruh deret hari bursa
+  // Forward-fill + backfill harga penutupan EOD per ticker di seluruh deret hari bursa
   const ffPrices = new Map();
   tickers.forEach((t) => {
     const raw = cMap[t];
     if (!Array.isArray(raw) || !raw.length) return;
     const arr = new Float64Array(days.length);
     let lastPx = 0;
+    let firstPx = 0;
     for (let i = 0; i < days.length; i++) {
       const v = Number(raw[i] || 0);
-      if (v > 0) lastPx = v;
+      if (v > 0) {
+        if (!firstPx) firstPx = v;
+        lastPx = v;
+      }
       arr[i] = lastPx;
     }
-    if (lastPx > 0) ffPrices.set(t, arr);
+    if (firstPx > 0) {
+      for (let i = 0; i < days.length && arr[i] === 0; i++) {
+        arr[i] = firstPx;
+      }
+      ffPrices.set(t, arr);
+    }
   });
 
   if (!ffPrices.size) return null;
@@ -2393,6 +2402,7 @@ export function buildPrdAktivitas(entityObj, rawData, historyData, eodData) {
       const tkr = t.toUpperCase();
       if (!okTicker(tkr)) return;
       (sn.issuers[t] || []).forEach((r) => {
+        if (r.source && /laporan\s*idx/i.test(String(r.source))) return;
         const chg = Number(r.change || 0);
         if (!chg || !matchFn(r.investor)) return;
         const dup = dly.some(
@@ -2480,7 +2490,7 @@ export function computePrdReturn(entityObj, holdList, rawData, historyData, eodD
   let then = 0;
   (holdList || []).forEach((h) => {
     const tkr = (h.ticker || h.t || '').toUpperCase();
-    const sh = Number(h.shares ?? h.sh ?? 0);
+    const sh = Number(h.shares ?? h.sh ?? h.saham ?? 0);
     if (!tkr || sh <= 0) return;
     const isNew = porsiAtMonth(entityObj, tkr, 0, rawData, historyData) === 0;
     const buyDates = isNew

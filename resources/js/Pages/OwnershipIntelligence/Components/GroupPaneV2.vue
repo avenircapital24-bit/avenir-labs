@@ -533,7 +533,8 @@ function jumpToIssuer(ticker) {
               <span class="gpSmRl">Return 1 Thn</span>
             </div>
             <div class="gpSmSub">
-              {{ g.portfolio.n }} emiten · {{ g.portfolio.total ? fmtRupiahShort(g.portfolio.total) : '—' }}
+              {{ g.portfolio.n }} emiten ·
+              <b class="gpSmVal">{{ g.portfolio.total ? fmtRupiahShort(g.portfolio.total) : '—' }}</b>
               <template v-if="g.ubo"> · {{ g.ubo }}</template>
             </div>
             <div v-if="latestMoveMap[g.label]?.rows?.length" class="gpChs">
@@ -889,6 +890,15 @@ function jumpToIssuer(ticker) {
 .gpSmRet { font-weight: 700; font-size: 20px; }
 .gpSmRl { font-size: 12.5px; color: #7c8b84; }
 .gpSmSub { font-size: 11.5px; color: #6b8077; margin-top: 4px; }
+.gpSmVal {
+  color: #e8f2eb;
+  font-weight: 700;
+  font-size: 12px;
+  background: rgba(53, 214, 143, 0.13);
+  border: 1px solid rgba(53, 214, 143, 0.28);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
 .gpSmDn { position: relative; width: 120px; height: 120px; flex: none; align-self: center; }
 .gpSmDn svg { width: 100%; height: 100%; display: block; }
 .gpSmAvC { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: #101a16; display: flex; align-items: center; justify-content: center; color: #46c46e; font-weight: 700; font-size: 16px; }

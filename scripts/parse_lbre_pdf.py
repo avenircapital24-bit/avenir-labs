@@ -417,17 +417,18 @@ def merge_lbre(existing, new_records, new_lamps):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("input_path", help="Folder atau file PDF LBRE / Lampiran BAE")
+    ap.add_argument("input_paths", nargs="+", help="Folder atau daftar file PDF LBRE / Lampiran BAE")
     ap.add_argument("--output", default="storage/app/public/ownership_data/lbre_data.json")
     args = ap.parse_args()
 
     pdfs = []
-    if os.path.isdir(args.input_path):
-        for fn in sorted(os.listdir(args.input_path)):
-            if fn.lower().endswith(".pdf"):
-                pdfs.append(os.path.join(args.input_path, fn))
-    elif os.path.isfile(args.input_path):
-        pdfs.append(args.input_path)
+    for input_path in args.input_paths:
+        if os.path.isdir(input_path):
+            for fn in sorted(os.listdir(input_path)):
+                if fn.lower().endswith(".pdf"):
+                    pdfs.append(os.path.join(input_path, fn))
+        elif os.path.isfile(input_path):
+            pdfs.append(input_path)
 
     existing = {}
     if os.path.exists(args.output):
