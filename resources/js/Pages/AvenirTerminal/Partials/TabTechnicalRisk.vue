@@ -59,7 +59,7 @@ function scrollCard(targetId, direction) {
       </div> -->
 
       <!-- Stockbit Mobile Bottom Range & Tools Bar (block md:hidden - 1:1 Gambar 3) -->
-      <div class="flex md:hidden items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60 px-1 order-3" id="mChBar">
+      <!-- <div class="flex md:hidden items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60 px-1 order-3" id="mChBar">
         <div class="flex items-center gap-1 overflow-x-auto no-scrollbar py-1 shrink min-w-0" id="chRangeMobile" style="-webkit-overflow-scrolling: touch;">
           <span class="ch-grp shrink-0 flex items-center gap-1">
             <button type="button" data-r="1W" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">1W</button>
@@ -71,11 +71,11 @@ function scrollCard(targetId, direction) {
             <button type="button" data-r="5Y" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">5Y</button>
             <button type="button" data-r="ALL" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">ALL</button>
           </span>
-        </div>
+        </div> -->
 
-        <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+        <!-- <div class="flex items-center gap-1.5 shrink-0 ml-auto"> -->
           <!-- Floating Pill Chart Mode Toggle (Stockbit 1:1) -->
-          <span class="flex items-center p-0.5 bg-gray-900 border border-gray-700/80 rounded-none" id="chTypeMobile">
+          <!-- <span class="flex items-center p-0.5 bg-gray-900 border border-gray-700/80 rounded-none" id="chTypeMobile">
             <button type="button" data-t="candle" title="Candlestick Mode" class="p-1.5 rounded-none text-gray-400 hover:text-emerald-400 transition-all active:scale-95">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M9 4h2v2h2v10h-2v4H9v-4H7V6h2V4zm-1 4v6h4V8H8zm8-6h2v4h2v6h-2v8h-2v-8h-2V6h2V2zm-1 6v2h4V8h-4z"/>
@@ -86,16 +86,16 @@ function scrollCard(targetId, direction) {
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/>
               </svg>
             </button>
-          </span>
+          </span> -->
 
           <!-- Stockbit Fullscreen Icon Button -->
-          <button type="button" @click="handleOpenTvModal" title="TradingView Fullscreen" class="p-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 rounded-none cursor-pointer transition-all active:scale-95 shadow-md">
+          <!-- <button type="button" @click="handleOpenTvModal" title="TradingView Fullscreen" class="p-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 rounded-none cursor-pointer transition-all active:scale-95 shadow-md">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
               <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
             </svg>
           </button>
         </div>
-      </div>
+      </div> -->
     </div>
     <div id="riskBody" class="contents">
       <!--Sumber & Badges -->
