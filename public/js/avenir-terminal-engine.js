@@ -15270,501 +15270,218 @@ function drawIndustry(code) {
 }
 
 /* ---------- Sankey Diagram Laba Rugi Flow ---------- */
+const SANKEY_DET = {
+  "ISAT": {"rev": [["Selular", 12702591], ["Multimedia & data", 2305232], ["Telekomunikasi tetap", 212838]], "stages": [{"l": "EBITDA", "cost": [["Beban jaringan", 4791459], ["Beban karyawan", 1227920], ["Pemeliharaan", 960448], ["Penjualan & promosi", 415379], ["Interkoneksi", 369638], ["Beban lainnya", 210439]]}, {"l": "Laba usaha", "cost": [["Penyusutan & amortisasi", 4115511]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 1164736], ["Rugi lainnya", 110099]], "inc": [["Pendapatan keuangan", 56602], ["Laba entitas asosiasi", 11264]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 397258]]}], "parent": 1491337, "nci": 34303, "ni": 1525640, "ebt": 1922898, "period": "Q1 2026 \u00b7 Jan\u2013Mar \u00b7 Rp miliar", "src": "FinancialStatement-2026-I-ISAT.xlsx"},
+  "ANTM": {"rev": [["Emas", 23891865.0], ["Bijih nikel", 3824126.0], ["Feronikel", 643249.0], ["Lainnya", 964098.0]], "stages": [{"l": "Laba bruto", "cost": [["Beban pokok penjualan", 23706590.0]]}, {"l": "Laba usaha", "cost": [["Beban penjualan", 447036.0], ["Beban umum & administrasi", 666753.0]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 107769.0]], "inc": [["Pendapatan keuangan", 92358.0], ["Selisih kurs", 79730.0], ["Entitas asosiasi", 205352.0], ["Pendapatan lainnya", 9933.0]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 1118452.0]], "inc": []}], "parent": 3406782.0, "nci": 257329.0, "ni": 3664111.0, "ebt": 4782563.0, "period": "Q1 2026 \u00b7 Jan\u2013Mar \u00b7 Rp miliar", "src": "FinancialStatement-2026-I-ANTM.xlsx"},
+  "AMRT": {"rev": [["Pendapatan", 67955648.0]], "stages": [{"l": "Laba bruto", "cost": [["Beban pokok penjualan", 52803709.0]]}, {"l": "Laba usaha", "cost": [["Beban penjualan", 11916345.0], ["Beban umum & administrasi", 1190115.0]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 94043.0], ["Rugi entitas asosiasi", 18230.0], ["Beban lainnya", 60253.0]], "inc": [["Pendapatan keuangan", 104704.0], ["Pendapatan lainnya", 694376.0]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 540082.0]], "inc": []}], "parent": 2025119.0, "nci": 106832.0, "ni": 2131951.0, "ebt": 2672033.0, "period": "H1 2026 \u00b7 Jan\u2013Jun \u00b7 Rp miliar", "src": "FinancialStatement-2026-II-AMRT.xlsx"}
+};
+
+function _skFmt(v) {
+  const b = v / 1000;
+  return "Rp" + b.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
+}
+
+function _skBuildModel(code) {
+  const detMap = (typeof window !== "undefined" && window.SANKEY_DET) ? window.SANKEY_DET : SANKEY_DET;
+  const d = detMap[code];
+  if (d) {
+    const N = [], L = [];
+    let ok = true;
+    const n = (id, l, c, v, k, o) => N.push({ id, l, c, v, k, o });
+    const sm = (a) => (a || []).reduce((t, x) => t + x[1], 0);
+    const rev = sm(d.rev);
+    let c0 = 0;
+    if (d.rev.length > 1) {
+      d.rev.forEach((x, i) => { n("r" + i, x[0], 0, x[1], "p", i); L.push(["r" + i, "rev", x[1]]); });
+      c0 = 1;
+    }
+    n("rev", "Pendapatan", c0, rev, "p", 0);
+    let prev = "rev", pv = rev;
+    d.stages.forEach((s, si) => {
+      const col = c0 + si + 1, id = "m" + si, co = s.cost || [], ic = s.inc || [];
+      const cs = sm(co), v = pv - cs + sm(ic);
+      if (v <= 0 || pv - cs < 0) { ok = false; return; }
+      co.forEach((x, i) => { if (x[1] <= 0) return; n(id + "c" + i, x[0], col, x[1], "c", i); L.push([prev, id + "c" + i, x[1]]); });
+      ic.forEach((x, i) => { if (x[1] <= 0) return; n(id + "i" + i, x[0], col - 1, x[1], "p", 5 + i); L.push([id + "i" + i, id, x[1]]); });
+      n(id, s.l, col, v, "p", 9);
+      if (pv - cs > 0) L.push([prev, id, pv - cs]);
+      prev = id; pv = v;
+    });
+    if (ok) return { N, L, per: d.period };
+  }
+
+  const f = getOrBuildFinData(code);
+  if (!f || f.empty || f.no_data || !f.labels || !f.labels.length) return null;
+  let i = f.labels.length - 1;
+  while (i >= 0 && !(f.rev_q && f.rev_q[i] > 0)) i--;
+  if (i < 0) return null;
+  const rev = f.rev_q[i] * 1000;
+  const ebt = (f.ebt_q && f.ebt_q[i] ? f.ebt_q[i] : 0) * 1000;
+  const ni = (f.ni_q && f.ni_q[i] ? f.ni_q[i] : 0) * 1000;
+  if (ebt <= 0 || ni <= 0 || ebt > rev) return null;
+  const N = [
+    { id: "rev", l: "Pendapatan", c: 0, v: rev, k: "p", o: 0 },
+    { id: "cost", l: "Beban & lain-lain", c: 1, v: rev - ebt, k: "c", o: 0 },
+    { id: "ebt", l: "Laba sebelum pajak", c: 1, v: ebt, k: "p", o: 1 },
+    { id: "tax", l: "Pajak penghasilan", c: 2, v: Math.max(ebt - ni, 0), k: "c", o: 0 },
+    { id: "ni", l: "Laba bersih", c: 2, v: ni, k: "p", o: 1 }
+  ];
+  const L = [
+    ["rev", "cost", rev - ebt],
+    ["rev", "ebt", ebt],
+    ["ebt", "tax", Math.max(ebt - ni, 0)],
+    ["ebt", "ni", ni]
+  ];
+  const po = f.po_q && f.po_q[i] != null ? f.po_q[i] * 1000 : null;
+  if (po != null && po > 0 && po <= ni) {
+    N.push({ id: "po", l: "Pemilik entitas induk", c: 3, v: po, k: "p", o: 0 });
+    N.push({ id: "nci", l: "Non-pengendali", c: 3, v: ni - po, k: "p", o: 1 });
+    L.push(["ni", "po", po]);
+    if (ni - po > 0) L.push(["ni", "nci", ni - po]);
+  }
+  return { N, L, per: (f.labels[i] || "") + " \u00b7 kuartalan \u00b7 Rp miliar" };
+}
+
+function _skRenderSvg(m, o) {
+  const N = m.N.map(x => Object.assign({}, x));
+  const L = m.L.map(l => l.slice());
+  const by = {}; N.forEach(x => { by[x.id] = x; });
+  const nc = Math.max(...N.map(x => x.c)) + 1;
+  const fs = o.fs, W = o.W, nw = 14 * o.nwk, gap = 14 * fs, lab = 34 * fs, pad = 16 * fs;
+  const ins = {}, outs = {};
+  L.forEach(l => { (outs[l[0]] = outs[l[0]] || []).push(l); (ins[l[1]] = ins[l[1]] || []).push(l); });
+  const tw = (x) => Math.max(x.l.length * 7.2, _skFmt(x.v).length * 6.6) * fs;
+
+  const main = [];
+  for (let c = 0; c < nc; c++) {
+    const cand = N.filter(x => x.c === c && x.k === "p").sort((a, b) => (ins[b.id] ? 1 : 0) - (ins[a.id] ? 1 : 0) || b.v - a.v);
+    main.push(cand[0] || null);
+  }
+  if (main[0] && (!outs[main[0].id] || N.filter(x => x.c === 0).length > 1)) main[0] = null;
+  const isM = {}; main.forEach(x => { if (x) isM[x.id] = 1; });
+
+  const maxV = Math.max(...N.map(x => x.v));
+  const k = o.k / maxV;
+  const slot = (x) => { const h = Math.max(x.v * k, 1.5); return h < lab ? lab : h; };
+  N.forEach(x => { x.h = Math.max(x.v * k, 1.5); x.x = null; });
+
+  let y0 = 0;
+  N.filter(x => x.c === 0 && !isM[x.id] && !ins[x.id]).sort((a, b) => a.o - b.o).forEach(x => {
+    x.y = y0 + (slot(x) - x.h) / 2; y0 += slot(x) + gap;
+  });
+  const first = main.findIndex(x => x);
+  const M0 = main[first];
+  if (M0) M0.y = 0;
+
+  for (let c = first + 1; c < nc; c++) {
+    const M = main[c], P = main[c - 1];
+    if (!M || !P) continue;
+    const po = outs[P.id] || [];
+    const costs = po.filter(l => !isM[l[1]] && by[l[1]].k === "c").map(l => by[l[1]]).sort((a, b) => a.o - b.o);
+    const cOut = costs.reduce((a, x) => a + x.v, 0);
+    M.y = P.y + cOut * k;
+    let cur = M.y - gap;
+    for (let i = costs.length - 1; i >= 0; i--) {
+      const x = costs[i], sl = slot(x);
+      cur -= sl; x.y = cur + (sl - x.h) / 2; cur -= gap;
+    }
+    const side = po.filter(l => !isM[l[1]] && by[l[1]].k !== "c").map(l => by[l[1]]);
+    let cy = M.y + M.h + gap;
+    side.forEach(x => { x.y = cy + (slot(x) - x.h) / 2; cy += slot(x) + gap; });
+    const inf = (ins[M.id] || []).filter(l => !isM[l[0]]).map(l => by[l[0]]).sort((a, b) => a.o - b.o);
+    let iy = Math.max(P.y + P.h, M.y + M.h) + gap * 1.6;
+    inf.forEach(x => { x.y = iy + (slot(x) - x.h) / 2; iy += slot(x) + gap; });
+  }
+
+  let minY = Infinity, maxY = -Infinity;
+  N.forEach(x => {
+    if (x.y == null) x.y = 0;
+    minY = Math.min(minY, x.y - (slot(x) - x.h) / 2);
+    maxY = Math.max(maxY, x.y + x.h + (slot(x) - x.h) / 2);
+  });
+  N.forEach(x => { x.y += pad - minY; });
+  const H = Math.round(maxY - minY + 2 * pad);
+  let ml = 12 + Math.max(...N.filter(x => x.c === 0 && !ins[x.id] && !isM[x.id]).map(tw).concat([0]));
+  const mr = 14 + Math.max(...N.filter(x => x.c === nc - 1).map(tw));
+  if (!N.some(x => x.c === 0 && !isM[x.id])) ml = 12 + tw(main[0] || N[0]);
+  const X = (c) => ml + c * (W - ml - mr - nw) / Math.max(nc - 1, 1);
+  N.forEach(x => { x.x = X(x.c); });
+
+  Object.keys(outs).forEach(id => {
+    let q = 0;
+    outs[id].sort((a, b) => by[a[1]].y - by[b[1]].y).forEach(l => { l.sy = by[id].y + q; q += l[2] * k; });
+  });
+  Object.keys(ins).forEach(id => {
+    let q = 0;
+    ins[id].sort((a, b) => by[a[0]].y - by[b[0]].y).forEach(l => { l.ty = by[id].y + q; q += l[2] * k; });
+  });
+
+  let g = "";
+  L.forEach(l => {
+    const a = by[l[0]], b = by[l[1]], w = Math.max(l[2] * k, 1), x0 = a.x + nw, x1 = b.x, xm = (x0 + x1) / 2;
+    const col = b.k === "c" ? "rgba(240,128,150,.42)" : "rgba(134,200,120,.40)";
+    g += `<path class="sk-lnk" d="M${x0},${l.sy} C${xm},${l.sy} ${xm},${l.ty} ${x1},${l.ty} L${x1},${l.ty + w} C${xm},${l.ty + w} ${xm},${l.sy + w} ${x0},${l.sy + w} Z" fill="${col}"><title>${a.l} \u2192 ${b.l}: ${_skFmt(l[2])}</title></path>`;
+  });
+  N.forEach(x => {
+    g += `<rect x="${x.x}" y="${x.y}" width="${nw}" height="${x.h}" fill="${x.k === "c" ? "#E0475F" : "#5FAE4B"}"><title>${x.l}: ${_skFmt(x.v)}</title></rect>`;
+  });
+  N.forEach(x => {
+    const cy = x.y + x.h / 2, sink = !outs[x.id], src = !ins[x.id], F1 = 12.5 * fs, F2 = 12 * fs;
+    let lx, anc;
+    if (src && !isM[x.id]) { lx = x.x - 8; anc = "end"; }
+    else { lx = x.x + nw + 8; anc = "start"; }
+    if (isM[x.id] && !sink) {
+      g += `<rect x="${lx - 6 * fs}" y="${cy - 18 * fs}" width="${tw(x) + 12 * fs}" height="${38 * fs}" rx="${5 * fs}" fill="rgba(7,14,11,.80)"/>`;
+    }
+    g += `<text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:#E8F2EB;font-family:Arial,sans-serif" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}">${x.l}</text><text class="sk-v" style="font-size:${F2}px;fill:#A3BBAE;font-family:Arial,sans-serif" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;aspect-ratio:${W}/${H};display:block" role="img" aria-label="Diagram arus laba rugi">${g}</svg>`;
+}
+
+function _skFull(m) {
+  const nc = Math.max(...m.N.map(x => x.c)) + 1;
+  return _skRenderSvg(m, { W: nc > 4 ? 1400 : 1100, k: 300, fs: 1, nwk: 1 });
+}
+
+function _skOpenFull(m) {
+  if (!m) return;
+  const o = document.createElement("div");
+  o.className = "sk-ov";
+  o.style.cssText = "position:fixed;inset:0;z-index:9999;background:#070E0B;display:flex;flex-direction:column";
+  o.innerHTML = `<div style="display:flex;align-items:baseline;gap:10px;padding:14px 16px;border-bottom:1px solid #1C3025;color:#E8F2EB;font:13px Arial,sans-serif"><b>Arus Laba Rugi</b><span style="color:#8BA092;font-size:11.5px;flex:1">${m.per}</span><button type="button" style="background:transparent;border:1px solid #24382D;color:#A3BBAE;border-radius:999px;padding:6px 14px;font-size:12px;cursor:pointer">Tutup</button></div><div style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px"><div style="width:1400px;max-width:none">${_skFull(m)}</div></div>`;
+  document.body.appendChild(o);
+  o.querySelector("button").onclick = () => o.remove();
+}
+
 function drawSankey(code) {
-  const container = document.getElementById('sankeyChart');
-  const hd = document.getElementById('snkHead');
-  const nt = document.getElementById('snkNote');
+  const container = document.getElementById("sankeyChart");
+  const perEl = document.getElementById("snkPer");
+  const hd = document.getElementById("snkHead");
+  const nt = document.getElementById("snkNote");
   if (!container) return;
 
-  // === RESPONSIVE VARIABEL (Sankey Diagram) ===
-  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-  const fszTitle = isMobile ? 9.5 : 10.5;      // judul card node
-  const fszVal = isMobile ? 8.5 : 9.5;         // nilai di card node
-  const fszSideTitle = isMobile ? 9 : 10;      // judul side text (pendek)
-  const fszSideVal = isMobile ? 8.5 : 9.5;     // nilai side text (pendek)
-  const fszSideLong = isMobile ? 8.5 : 9.5;    // baris 1-2 side text (panjang)
-  const fszSideLongVal = isMobile ? 8 : 9;     // nilai side text (panjang)
-  const wrapThreshold = isMobile ? 28 : 35;    // threshold wrap judul panjang
-
-  const F = getOrBuildFinData(code);
-  if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) {
-    container.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Data Laba Rugi belum di-upload di sistem untuk Sankey Diagram.</div>';
-    if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
-    if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data Sankey belum di-upload.</span>';
+  const m = _skBuildModel(code);
+  if (!m) {
+    container.innerHTML = `<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Data Arus Laba Rugi belum tersedia untuk emiten ini.</div>`;
+    if (perEl) perEl.textContent = "";
+    if (hd) hd.innerHTML = "";
+    if (nt) nt.innerHTML = "";
     return;
   }
 
-  const isTTM = (FCH.snkB || 'ttm') !== 'q';
+  if (perEl) perEl.textContent = m.per;
+  if (hd) hd.innerHTML = "";
+  if (nt) nt.innerHTML = "";
 
-  const getLatestVal = (arr, ttmArr) => {
-    let series = (isTTM && ttmArr && ttmArr.length) ? ttmArr : (isTTM ? ttmSum(arr) : arr);
-    if (!series || !series.length) return 0;
-    for (let i = series.length - 1; i >= 0; i--) {
-      if (series[i] != null && isFinite(series[i])) return series[i];
-    }
-    return 0;
-  };
-
-  const rev = Math.max(0, getLatestVal(F.rev_q || F.rev, F.rev_ttm));
-  const gp  = getLatestVal(F.gp_q  || F.gp,  F.gp_ttm);
-  const op  = getLatestVal(F.op_q  || F.op,  null);
-  const ebt = getLatestVal(F.ebt_q || F.ebt, null);
-  const ni  = getLatestVal(F.po_q  || F.po || F.ni_q || F.ni,  (F.po_q && F.po_q.length && F.po_ttm) ? F.po_ttm : F.ni_ttm);
-
-  const isGpNeg  = gp < 0;
-  const isOpNeg  = op < 0;
-  const isEbtNeg = ebt < 0;
-  const isNiNeg  = ni < 0;
-
-  const gpLabel  = isGpNeg  ? 'Rugi Bruto' : 'Laba Bruto';
-  const gpColor  = isGpNeg  ? '#ff5c72' : '#4dd0e1';
-  const opLabel  = isOpNeg  ? 'Rugi Usaha' : 'Laba Usaha';
-  const opColor  = isOpNeg  ? '#ff5c72' : '#22c98d';
-  const ebtLabel = isEbtNeg ? 'Rugi Sebelum Pajak' : 'Laba Sebelum Pajak';
-  const niLabel  = isNiNeg  ? 'Rugi Bersih' : 'Laba Bersih';
-  const niColor  = isNiNeg  ? '#ff5c72' : '#4d9fff';
-
-  const cogs   = Math.max(0, rev - gp);
-  const opex   = Math.max(0, gp - op);
-  
-  let finAdj = Math.abs(getLatestVal(F.interest_expense || [], null));
-  if (finAdj === 0 && op > ebt) {
-      finAdj = op - ebt;
-  }
-  
-  const tax    = Math.max(0, ebt - ni);
-
-  const sellExRaw = Math.abs(getLatestVal(F.selling_expenses || [], null));
-  const gaExRaw   = Math.abs(getLatestVal(F.general_admin_expenses || [], null));
-  
-  let opexRem = opex;
-  let sellEx = 0;
-  let gaEx = 0;
-  
-  if (sellExRaw > 0 || gaExRaw > 0) {
-      if ((sellExRaw + gaExRaw) > opex * 1.1) {
-          let oScale = opex / (sellExRaw + gaExRaw);
-          sellEx = sellExRaw * oScale;
-          gaEx = gaExRaw * oScale;
-      } else {
-          sellEx = sellExRaw;
-          gaEx = gaExRaw;
-      }
-      opexRem = Math.max(0, opex - sellEx - gaEx);
-  }
-
-  const basisLabel = isTTM ? 'TTM (4 Kuartal Terakhir)' : 'Kuartal Terakhir';
-  if (hd) {
-    hd.innerHTML =
-      `<span class="ft-yoy" style="color:#22c98d">Revenue ${_fmtM(rev)}</span>` +
-      `<span class="ft-yoy" style="color:${gpColor}">${gpLabel} ${_fmtM(gp)}</span>` +
-      `<span class="ft-yoy" style="color:${opColor}">${opLabel} ${_fmtM(op)}</span>` +
-      `<span class="ft-yoy" style="color:${niColor}">${niLabel} ${_fmtM(ni)}</span>` +
-      `<span class="ft-lbl">${basisLabel}</span>`;
-  }
-  if (nt) {
-    nt.innerHTML = `Basis <b>${basisLabel}</b> &middot; Merah = Beban / Rugi, Hijau/Biru = Laba / Aliran Positif &middot; sumber IDX Financial Data`;
-  }
-
-  // Revenue segments - filter, sort by value
-  let rawSegments = [];
-  if (F.rev_segments && Array.isArray(F.rev_segments)) {
-      for (let i = F.rev_segments.length - 1; i >= 0; i--) {
-          if (F.rev_segments[i] && Array.isArray(F.rev_segments[i]) && F.rev_segments[i].length > 0) {
-              rawSegments = F.rev_segments[i];
-              break;
-          }
-      }
-  }
-  
-  let revSegments = [];
-  if (rawSegments.length > 0 && rev > 0) {
-    const summaryIgnoreNames = [
-      'tipe pendapatan', 'catatan untuk tipe pendapatan', 'pendapatan dari jasa',
-      'pendapatan dari produk', 'pendapatan jasa', 'pendapatan produk', 'jumlah pendapatan',
-      'total revenue', 'total', 'jumlah', 'subtotal', 'eliminasi'
-    ];
-    let filteredSegments = rawSegments.filter(s => {
-      if (!s || !(s.value > 0)) return false;
-      let nm = String(s.name || '').trim().toLowerCase();
-      if (summaryIgnoreNames.includes(nm)) return false;
-      if (nm.startsWith('total ') || nm.startsWith('jumlah ')) return false;
-      return true;
-    });
-
-    let segSum = filteredSegments.reduce((sum, s) => sum + ((s && s.value) ? s.value : 0), 0);
-    if (segSum > 0) {
-      revSegments = filteredSegments
-        .map(s => ({ name: s.name, val: Math.round((s.value / segSum) * rev * 100) / 100 }))
-        .sort((a, b) => b.val - a.val);
-    }
-  }
-
-  const hasSeg = revSegments.length > 1;
-
-  // --- Dynamic Container Dimension & Scaling ---
-  const scContainer = document.getElementById('sankeyChartContainer');
-  const measuredW = (scContainer ? scContainer.clientWidth : 0) || (container ? container.clientWidth : 0) || 1200;
-  // Lebar diagram dinamis mengisi kontainer secara proporsional (min 960px)
-  const totalW = Math.max(960, Math.floor(measuredW));
-
-  const maxVal = Math.max(rev, Math.abs(gp), Math.abs(op), Math.abs(ebt), Math.abs(ni), 1);
-  const hRevBase = isMobile ? 160 : 210;
-  const hScale = hRevBase / maxVal;
-
-  const hRev  = Math.max(16, rev * hScale);
-  const hCogs = Math.max(8, cogs * hScale);
-  const hGp   = Math.max(10, Math.abs(gp) * hScale);
-  const hOp   = Math.max(10, Math.abs(op) * hScale);
-  const hEbt  = Math.max(10, Math.abs(ebt) * hScale);
-  const hNi   = Math.max(10, Math.abs(ni) * hScale);
-
-  const nodeW = 16;
-  const cardW = 114;
-  const cardH = 30;
-
-  // Column X Positions (Dynamic & Proportional)
-  let xSeg, xRev, xGp, xOp, xEbt, xNi;
-  const leftMargin = hasSeg ? 260 : 130;
-  const rightMargin = 145;
-  const availableW = totalW - leftMargin - rightMargin;
-  const gap = Math.max(180, Math.floor(availableW / 4));
-
-  if (hasSeg) {
-    xSeg = 20;
-  }
-  xRev = leftMargin;
-  xGp  = xRev + gap;
-  xOp  = xGp + gap;
-  xEbt = xOp + gap;
-  xNi  = xEbt + gap;
-
-  // Midpoints for expense endpoints (berhenti di tengah gap agar tidak menabrak pilar berikutnya)
-  const xOpexEnd = Math.floor((xGp + nodeW + xOp) / 2) - 15;
-  const xFinEnd  = Math.floor((xOp + nodeW + xEbt) / 2) - 15;
-  const xTaxEnd  = Math.floor((xEbt + nodeW + xNi) / 2) - 15;
-
-  // Y Positions (Dynamic vertical expansion like Stockbit/reference Sankey)
-  let yCogs = 28;
-  let yRev = yCogs + Math.max(24, Math.round(hCogs * 0.35));
-  let yGp = yCogs + hCogs + 36;
-  
-  const opexSum = sellEx + gaEx + (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
-  const hOpexTotal = Math.max(0, opexSum * hScale);
-  let yOp = yGp + Math.max(18, Math.round(hOpexTotal * 0.35));
-  
-  const hFinEx = Math.max(0, (finAdj > 0 ? finAdj : 0) * hScale);
-  let yEbt = yOp + Math.max(14, Math.round(hFinEx * 0.35));
-  
-  const hTax = Math.max(0, tax * hScale);
-  let yNi = yEbt + Math.max(14, Math.round(hTax * 0.35));
-
-  // Check for Other Operating Income
-  const calcOpExpected = gp - sellEx - gaEx - (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
-  const otherOpInc = op > calcOpExpected + 1 ? (op - calcOpExpected) : 0;
-  const hOtherOp = Math.max(4, otherOpInc * hScale);
-
-  // Check for Finance & Non-Operating Income
-  const calcEbtExpected = op - (finAdj > 0 ? finAdj : 0);
-  const finInc = ebt > calcEbtExpected + 1 ? (ebt - calcEbtExpected) : 0;
-  const hFinInc = Math.max(4, finInc * hScale);
-
-  // Side destinations for expenses peeling upwards into the upper gap
-  let yOpexDst = 24;
-  const yFinDst = 24;
-  const yTaxDst = 24;
-
-  // Account for multi-segment stack height if present
-  let segStackExtraBottom = 0;
-  if (hasSeg) {
-    const totalSegValTmp = revSegments.reduce((s, x) => s + x.val, 0) || rev;
-    const segHeightsTmp = revSegments.map(s => Math.max(14, (s.val / totalSegValTmp) * hRev));
-    const totalSegStackHTmp = segHeightsTmp.reduce((a, b) => a + b, 0) + (revSegments.length - 1) * 35;
-    if (totalSegStackHTmp > hRev) {
-      const shift = Math.ceil((totalSegStackHTmp - hRev) / 2);
-      if (yRev - shift < 24) {
-        const pushDown = 24 - (yRev - shift);
-        yCogs += pushDown;
-        yRev += pushDown;
-        yGp += pushDown;
-        yOp += pushDown;
-        yEbt += pushDown;
-        yNi += pushDown;
-      }
-      segStackExtraBottom = yRev + hRev / 2 + totalSegStackHTmp / 2 + 24;
-    }
-  }
-
-  const maxBottom = Math.max(
-    yRev + hRev + (hasSeg ? cardH + 24 : 20),
-    yGp + hGp + cardH + 24,
-    yOp + hOp + cardH + 24,
-    yEbt + hEbt + cardH + 24,
-    yNi + hNi + 24,
-    segStackExtraBottom,
-    (otherOpInc > 0 ? yOp + hOp + 72 : 0),
-    (finInc > 0 ? yEbt + hEbt + 72 : 0)
-  );
-
-  const contentHeight = Math.max(360, Math.ceil(maxBottom + 24));
-
-  // Helper function to draw curved Sankey paths (Bezier links)
-  const drawLink = (x0, y0, x1, y1, h0, h1, isRed, title, valOverride = null) => {
-    if (h0 < 2) h0 = 2;
-    if (h1 < 2) h1 = 2;
-    const dx = (x1 - x0) * 0.48;
-    const fillCol = isRed ? 'url(#snkRedGrad)' : 'url(#snkGrnGrad)';
-    const opacity = isRed ? '0.75' : '0.82';
-    const displayVal = valOverride != null ? valOverride : ((h0 + h1)/2 / hScale);
-    
-    return `<path d="M ${x0} ${y0} ` +
-           `C ${x0 + dx} ${y0}, ${x1 - dx} ${y1}, ${x1} ${y1} ` +
-           `L ${x1} ${y1 + h1} ` +
-           `C ${x1 - dx} ${y1 + h1}, ${x0 + dx} ${y0 + h0}, ${x0} ${y0 + h0} Z" ` +
-           `fill="${fillCol}" opacity="${opacity}" style="cursor:pointer;transition:opacity .2s" ` +
-           `onmouseover="this.style.opacity=0.98" onmouseout="this.style.opacity='${opacity}'">` +
-           `<title>${title}: ${_fmtM(displayVal)}</title></path>`;
-  };
-
-  const drawNodeBlock = (x, y, h, title, val, isRed, cardPos = 'center') => {
-    const darkCol = isRed ? '#be123c' : '#047857';
-    const lightCol = isRed ? '#f43f5e' : '#10b981';
-    const mh = Math.max(10, h);
-    const cy = y + mh / 2;
-
-    let cardX, cardY;
-    if (cardPos === 'left') {
-      cardX = x - cardW - 8;
-      cardY = cy - (cardH / 2);
-    } else if (cardPos === 'right') {
-      cardX = x + nodeW + 8;
-      cardY = cy - (cardH / 2);
-    } else if (cardPos === 'top') {
-      cardX = x + (nodeW - cardW) / 2;
-      cardY = y - cardH - 6;
-    } else if (cardPos === 'bottom') {
-      cardX = x + (nodeW - cardW) / 2;
-      cardY = y + mh + 6;
-    } else {
-      cardX = x + (nodeW - cardW) / 2;
-      cardY = cy - (cardH / 2);
-    }
-    const bgCol = 'rgba(11, 19, 15, 0.94)';
-    const borderCol = isRed ? 'rgba(244, 63, 94, 0.55)' : 'rgba(16, 185, 129, 0.55)';
-    const textCol = isRed ? '#fca5a5' : '#6ee7b7';
-    
-    let bar = `<rect x="${x}" y="${y}" width="${nodeW}" height="${mh}" rx="3" fill="${darkCol}" stroke="${lightCol}" stroke-width="1.2" opacity="1"/>`;
-    let badge = `<g transform="translate(${cardX}, ${cardY})">` +
-           `<rect width="${cardW}" height="${cardH}" rx="5" fill="${bgCol}" stroke="${borderCol}" stroke-width="1.2" style="backdrop-filter:blur(4px);filter:drop-shadow(0 2px 5px rgba(0,0,0,0.65))"/>` +
-           `<text x="${cardW/2}" y="12" fill="#9ca3af" font-size="${fszTitle}" font-weight="600" text-anchor="middle">${title}</text>` +
-           `<text x="${cardW/2}" y="24" fill="${textCol}" font-size="${fszVal}" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
-           `</g>`;
-
-    return bar + badge;
-  };
-
-  const drawExpenseBadge = (x, y, title, val) => {
-    const w = 132;
-    const h = 24;
-    const bx = x;
-    const by = y - h / 2;
-    return `<g transform="translate(${bx}, ${by})">` +
-           `<rect width="${w}" height="${h}" rx="4" fill="rgba(244, 63, 94, 0.16)" stroke="rgba(244, 63, 94, 0.55)" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
-           `<text x="8" y="16" fill="#fca5a5" font-size="9" font-weight="600">${title}: <tspan fill="#ffffff" font-weight="700">${_fmtM(val)}</tspan></text>` +
-           `</g>`;
-  };
-
-  const drawIncomeBadge = (x, y, title, val) => {
-    const w = 136;
-    const h = 24;
-    const bx = x - w - 8;
-    const by = y - h / 2;
-    return `<g transform="translate(${bx}, ${by})">` +
-           `<rect width="${w}" height="${h}" rx="4" fill="rgba(16, 185, 129, 0.16)" stroke="rgba(16, 185, 129, 0.55)" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
-           `<text x="8" y="16" fill="#34d399" font-size="9" font-weight="600">${title}: <tspan fill="#ffffff" font-weight="700">${_fmtM(val)}</tspan></text>` +
-           `</g>`;
-  };
-
-  // Helper function to draw side text labels for segments
-  const drawSideText = (x, y, title, val, align = 'left', isRed = false, addLeader = false) => {
-    const ta = align === 'left' ? 'end' : 'start';
-    let tx = align === 'left' ? x - 8 : x + 8;
-    const valCol = isRed ? '#f87171' : '#34d399';
-    let leader = '';
-
-    if (addLeader) {
-      if (align === 'left') {
-        tx = x - 38;
-        leader = `<line x1="${x - 30}" y1="${y}" x2="${x}" y2="${y}" stroke="${valCol}" stroke-width="1.5" opacity="0.6"/>`;
-      } else {
-        tx = x + 38;
-        leader = `<line x1="${x}" y1="${y}" x2="${x + 30}" y2="${y}" stroke="${valCol}" stroke-width="1.5" opacity="0.6"/>`;
-      }
-    }
-    
-    if (align === 'left' && title.length > wrapThreshold) {
-      let splitIdx = title.lastIndexOf(' ', wrapThreshold - 3);
-      if (splitIdx > 12) {
-        let t1 = title.substring(0, splitIdx);
-        let t2 = title.substring(splitIdx + 1);
-        return leader +
-               `<text x="${tx}" y="${y - 10}" fill="#f3f4f6" font-size="${fszSideLong}" font-weight="600" text-anchor="${ta}">${t1}</text>` +
-               `<text x="${tx}" y="${y + 2}" fill="#f3f4f6" font-size="${fszSideLong}" font-weight="600" text-anchor="${ta}">${t2}</text>` +
-               `<text x="${tx}" y="${y + 15}" fill="${valCol}" font-size="${fszSideLongVal}" font-weight="500" text-anchor="${ta}">${_fmtM(val)}</text>`;
-      }
-    }
-
-    return leader +
-           `<text x="${tx}" y="${y - 3}" fill="#f3f4f6" font-size="${fszSideTitle}" font-weight="600" text-anchor="${ta}">${title}</text>` +
-           `<text x="${tx}" y="${y + 10}" fill="${valCol}" font-size="${fszSideVal}" font-weight="500" text-anchor="${ta}">${_fmtM(val)}</text>`;
-  };
-
-  // --- SVG Creation ---
-  container.style.height = 'auto';
-  container.style.minHeight = contentHeight + 'px';
-  container.style.width = '100%';
-  container.style.minWidth = '0px';
-
-  let svg = `<svg width="100%" height="auto" data-base-w="${totalW}" ` +
-    `viewBox="0 0 ${totalW} ${contentHeight}" ` +
-    `preserveAspectRatio="xMidYMid meet" ` +
-    `style="width:100%; height:auto; font-family:'system-ui',system-ui; background:transparent; display:block; margin:auto;">` +
-    `<defs>
-      <linearGradient id="snkGrnGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#10b981" stop-opacity="0.85"/>
-        <stop offset="100%" stop-color="#059669" stop-opacity="0.85"/>
-      </linearGradient>
-      <linearGradient id="snkRedGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.85"/>
-        <stop offset="100%" stop-color="#e11d48" stop-opacity="0.85"/>
-      </linearGradient>
-    </defs>`;
-
-  // 1. Draw Revenue Segments
-  if (hasSeg) {
-    const totalSegVal = revSegments.reduce((s, x) => s + x.val, 0) || rev;
-    let segHeights = revSegments.map(s => Math.max(12, (s.val / totalSegVal) * hRev));
-    let totalSegStackH = segHeights.reduce((a, b) => a + b, 0) + (revSegments.length - 1) * 35;
-    
-    let ySeg = yRev + (hRev - totalSegStackH) / 2;
-    let yRevDst = yRev;
-
-    revSegments.forEach((seg, idx) => {
-      const hSegSrc = segHeights[idx];
-      const hSegDst = (seg.val / totalSegVal) * hRev;
-      
-      svg += drawSideText(xSeg + 120, ySeg + hSegSrc / 2, seg.name, seg.val, 'left', false, true);
-      svg += drawLink(xSeg + 120 + nodeW, ySeg, xRev, yRevDst, hSegSrc, hSegDst, false, seg.name);
-      svg += `<rect x="${xSeg + 120}" y="${ySeg}" width="${nodeW}" height="${hSegSrc}" rx="3" fill="#047857" stroke="#10b981" stroke-width="1.2"/>`;
-      
-      ySeg += hSegSrc + 35;
-      yRevDst += hSegDst;
-    });
-  }
-
-  // 2. Draw Revenue Node & Outgoing Links to COGS & Laba/Rugi Bruto
-  svg += drawLink(xRev + nodeW, yRev, xGp, yCogs, hCogs, hCogs, true, 'COGS / Beban Pokok', cogs);
-  svg += drawLink(xRev + nodeW, yRev + hCogs, xGp, yGp, hGp, hGp, isGpNeg, gpLabel, gp);
-  svg += drawNodeBlock(xRev, yRev, hRev, 'Revenue', rev, false, hasSeg ? 'bottom' : 'left');
-
-  // 3. Draw COGS & Laba/Rugi Bruto Nodes & Expenses / Other Operating Income
-  if (cogs > 0) {
-    svg += drawNodeBlock(xGp, yCogs, hCogs, 'COGS', cogs, true, 'center');
-  }
-
-  svg += drawNodeBlock(xGp, yGp, hGp, gpLabel, gp, isGpNeg, 'bottom');
-  
-  let yGpSrc = yGp;
-  
-  if (sellEx > 0) {
-    const hSell = Math.max(4, sellEx * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hSell, hSell, true, 'Beban Sales / SGA', sellEx);
-    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hSell)/2, 'Beban Sales / SGA', sellEx);
-    yGpSrc += hSell;
-    yOpexDst += 32;
-  }
-  if (gaEx > 0) {
-    const hGa = Math.max(4, gaEx * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hGa, hGa, true, 'Beban G&A', gaEx);
-    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hGa)/2, 'Beban G&A', gaEx);
-    yGpSrc += hGa;
-    yOpexDst += 32;
-  }
-  if (opexRem > 0 && sellEx === 0 && gaEx === 0) {
-    const hOpexR = Math.max(4, opexRem * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hOpexR, hOpexR, true, 'Beban Operasional', opexRem);
-    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hOpexR)/2, 'Beban Operasional', opexRem);
-    yGpSrc += hOpexR;
-  }
-
-  // Link to Operating Profit / Loss (Laba Usaha or Rugi Usaha)
-  if (otherOpInc > 0) {
-    const valGpToOp = Math.max(0, op - otherOpInc);
-    const hGpToOp = Math.max(4, valGpToOp * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hGpToOp, hGpToOp, isOpNeg, opLabel, valGpToOp);
-    
-    // Aliran dari Pendapatan Operasi Lain masuk persis menyambung di bawah aliran sisa Laba Bruto
-    const yOtherOpDst = yOp + hGpToOp;
-    const yOtherOpSrc = yOp + hOp + 28;
-    const xOtherOpSrc = xOp - 40;
-    svg += drawIncomeBadge(xOtherOpSrc, yOtherOpSrc, 'Pendapatan Non-Op', otherOpInc);
-    svg += drawLink(xOtherOpSrc, yOtherOpSrc, xOp, yOtherOpDst, hOtherOp, hOtherOp, false, 'Pendapatan Operasi Lain', otherOpInc);
+  const cw = container.parentElement?.clientWidth || container.clientWidth || 0;
+  if (cw && cw < 900) {
+    container.innerHTML = _skFull(m) + `<div style="text-align:center;font-size:11px;color:#8BA092;margin-top:6px;cursor:zoom-in">Ketuk untuk perbesar</div>`;
+    container.style.cursor = "zoom-in";
+    container.onclick = () => _skOpenFull(m);
   } else {
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hOp, hOp, isOpNeg, opLabel, op);
-  }
-
-  // 4. Draw Laba/Rugi Usaha Node & Financial Expenses / Finance Income
-  svg += drawNodeBlock(xOp, yOp, hOp, opLabel, op, isOpNeg, 'bottom');
-  let yOpSrc = yOp;
-  
-  if (finAdj > 0) {
-    const hFin = Math.max(4, finAdj * hScale);
-    svg += drawLink(xOp + nodeW, yOpSrc, xFinEnd, yFinDst, hFin, hFin, true, 'Beban Keuangan', finAdj);
-    svg += drawExpenseBadge(xFinEnd, yFinDst + hFin / 2, 'Beban Keuangan', finAdj);
-    yOpSrc += hFin;
-  }
-
-  // Link from Operating to EBT & Finance / Non-Operating Income
-  if (finInc > 0) {
-    const valOpRemaining = Math.max(0, op - finAdj);
-    const hOpToEbt = Math.max(4, valOpRemaining * hScale);
-    
-    // Aliran dari sisa Laba Usaha masuk di bagian atas node EBT
-    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hOpToEbt, hOpToEbt, isEbtNeg, ebtLabel, valOpRemaining);
-    
-    // Aliran dari Pendapatan Keuangan & Non-Op masuk PERSIS menyambung di bawah aliran Laba Usaha
-    const yFinIncDst = yEbt + hOpToEbt;
-    const yFinIncSrc = yEbt + hEbt + 28;
-    const xFinIncSrc = xEbt - 40;
-    svg += drawIncomeBadge(xFinIncSrc, yFinIncSrc, 'Pendapatan Fin', finInc);
-    svg += drawLink(xFinIncSrc, yFinIncSrc, xEbt, yFinIncDst, hFinInc, hFinInc, false, 'Pendapatan Keuangan & Non-Op', finInc);
-  } else {
-    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hEbt, hEbt, isEbtNeg, ebtLabel, ebt);
-  }
-
-  // 5. Draw Laba/Rugi Sebelum Pajak Node & Tax Output
-  svg += drawNodeBlock(xEbt, yEbt, hEbt, ebtLabel, ebt, isEbtNeg, 'bottom');
-  let yEbtSrc = yEbt;
-
-  if (tax > 0) {
-    const hTax = Math.max(4, tax * hScale);
-    svg += drawLink(xEbt + nodeW, yEbtSrc, xTaxEnd, yTaxDst, hTax, hTax, true, 'Pajak Penghasilan', tax);
-    svg += drawExpenseBadge(xTaxEnd, yTaxDst + hTax / 2, 'Pajak Penghasilan', tax);
-    yEbtSrc += hTax;
-  }
-
-  // Link from EBT to Net Income / Loss
-  svg += drawLink(xEbt + nodeW, yEbtSrc, xNi, yNi, hNi, hNi, isNiNeg, niLabel, ni);
-
-  // 6. Draw Laba/Rugi Bersih Node & Card at Right
-  svg += drawNodeBlock(xNi, yNi, hNi, niLabel, ni, isNiNeg, 'right');
-
-  svg += `</svg>`;
-  container.innerHTML = svg;
-
-  // Re-apply zoom state if active
-  if (typeof applySankeyZoom === 'function') {
-    applySankeyZoom(snkZoomLevel || 1.0);
+    container.innerHTML = _skFull(m);
+    container.style.cursor = "";
+    container.onclick = null;
   }
 }
 
