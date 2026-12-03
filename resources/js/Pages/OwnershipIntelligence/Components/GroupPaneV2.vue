@@ -669,9 +669,7 @@ function jumpToIssuer(ticker) {
               <thead>
                 <tr>
                   <th>Emiten</th>
-                  <th style="text-align: right;">Porsi efektif</th>
-                  <th style="text-align: right;">Saham (est.)</th>
-                  <th style="text-align: right;">Harga EOD</th>
+                  <th style="text-align: right;">Porsi grup</th>
                   <th style="text-align: right;">Nilai (est.)</th>
                   <th style="text-align: right;">% portofolio</th>
                 </tr>

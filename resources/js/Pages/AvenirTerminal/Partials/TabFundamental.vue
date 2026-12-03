@@ -421,46 +421,19 @@ function showFullSummaryModal() {
 
 
         <!-- Sankey Diagram Laba Rugi -->
-        <div class="card panel-wide" id="sankeyCard">
-          <div class="chd">
+        <div class="card panel-wide min-w-0" id="sankeyCard" style="max-height:none;height:auto;overflow:visible">
+          <div class="chd flex items-baseline gap-3">
             <div class="chd-left">
               <div class="t">
-                Alur Laba Rugi (Sankey Diagram)
-                <button class="info-btn" @click="openCardInfo('Alur Laba Rugi', 'Visualisasi diagram Sankey yang menampilkan alur Pendapatan (Revenue) hingga menjadi Laba Bersih (Net Profit) setelah dikurangi Beban Pokok (COGS), Beban Usaha, dan Pajak.')" data-tooltip="Visualisasi diagram Sankey yang menampilkan alur Pendapatan (Revenue) hingga menjadi Laba Bersih (Net Profit) setelah dikurangi Beban Pokok (COGS), Beban Usaha, dan Pajak." aria-label="Visualisasi diagram Sankey yang menampilkan alur Pendapatan (Revenue) hingga menjadi Laba Bersih (Net Profit) setelah dikurangi Beban Pokok (COGS), Beban Usaha, dan Pajak.">ⓘ</button>
+                Arus Laba Rugi
+                <button class="info-btn" @click="openCardInfo('Arus Laba Rugi', 'Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak.')" data-tooltip="Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak." aria-label="Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak.">ⓘ</button>
               </div>
-              <div class="h">alur pendapatan hingga laba bersih &middot; struktur biaya perusahaan</div>
             </div>
-          </div>
-          <div class="flex flex-col items-stretch gap-2 mb-3 max-w-full sm:flex-row sm:items-center sm:justify-between">
-            <span class="ch-grp ft-tabs" id="snkBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
-            
-            <div class="flex items-center gap-2">
-              <!-- Zoom Controls -->
-              <div class="flex items-center gap-1 bg-[#0b130f] px-1.5 py-0.5 rounded-none border border-[#1f2923]">
-                <button type="button" class="fl-skbtn !w-6 !h-6" id="snkZoomOut" title="Zoom Out (-)">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                </button>
-                <span id="snkZoomVal" class="text-[11px] font-mono px-1 text-emerald-400 select-none min-w-[36px] text-center">100%</span>
-                <button type="button" class="fl-skbtn !w-6 !h-6" id="snkZoomIn" title="Zoom In (+)">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                </button>
-                <button type="button" class="fl-skbtn !w-6 !h-6" id="snkZoomReset" title="Reset Zoom (Fit to Screen)">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><polyline points="3 3 3 8 8 8"></polyline></svg>
-                </button>
-              </div>
-
-              <!-- Panning Controls -->
-              <button class="fl-skbtn" title="Geser Kiri" onclick="document.getElementById('sankeyChartContainer')?.scrollBy({left:-300,behavior:'smooth'})">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-              </button>
-              <button class="fl-skbtn" title="Geser Kanan" onclick="document.getElementById('sankeyChartContainer')?.scrollBy({left:300,behavior:'smooth'})">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-              </button>
-            </div>
+            <div class="sk-per ml-auto text-[11.5px] text-[#8BA092]" id="snkPer"></div>
           </div>
           <div id="snkHead" class="vl-kpis"></div>
-          <div id="sankeyChartContainer" class="w-full min-h-[260px] overflow-x-hidden pb-2 select-none">
-            <div id="sankeyChart" class="w-full min-h-[260px] transition-all duration-200"></div>
+          <div id="sankeyChartContainer" class="w-full min-w-0 overflow-hidden mt-1.5 select-none">
+            <div id="sankeyChart" class="w-full min-w-0 transition-all duration-200"></div>
           </div>
           <div class="srcline" id="snkNote"></div>
         </div>

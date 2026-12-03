@@ -15,7 +15,7 @@ class ProcessOwnershipCsvJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public $timeout = 600;
+    public $timeout = 1800;
 
     protected $snapshotId;
     protected $daily5pctPath;

@@ -348,7 +348,7 @@ def parse_ksei_workbook(file_path):
     hIdx = -1
     hdr = []
     
-    for i in range(12):
+    for i in range(50):
         try:
             r = next(row_iter)
             r = ["" if x is None else str(x).strip() for x in r]
@@ -502,7 +502,7 @@ def parse_monthly_workbook(file_path):
     row_iter = ws.iter_rows(values_only=True)
     
     buffer = []
-    for i in range(12):
+    for i in range(50):
         try:
             r = next(row_iter)
             buffer.append(["" if x is None else x for x in r])
