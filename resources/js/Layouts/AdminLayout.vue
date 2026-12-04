@@ -235,7 +235,7 @@ const logout = () => {
           <Link :href="route('admin.dashboard')" class="flex items-center gap-3">
             <img src="/images/logo.png" :class="[isSidebarCollapsed ? 'h-5' : 'h-7', 'w-auto object-contain transition-all']" alt="Avenir" />
             <div v-if="!isSidebarCollapsed" class="transition-opacity duration-300">
-              <h1 class="text-xs font-bold tracking-tight text-white uppercase">Admin Panel</h1>
+              <h1 class="admin-brand-title text-xs font-bold tracking-tight text-white uppercase">Admin Panel</h1>
             </div>
           </Link>
           <button
@@ -246,9 +246,9 @@ const logout = () => {
           </button>
         </div>
 
-        <nav class="flex-1 px-3 py-6 space-y-6 overflow-y-auto custom-scrollbar">
+        <nav class="admin-sidebar-nav flex-1 px-3 py-6 space-y-6 overflow-y-auto custom-scrollbar">
           <div v-for="group in filteredNavigationGroups" :key="group.title">
-            <h3 v-if="!isSidebarCollapsed" class="px-4 text-[10px] font-black tracking-widest text-emerald-600/70 uppercase mb-2">
+            <h3 v-if="!isSidebarCollapsed" class="admin-sidebar-section-title px-4 text-[10px] font-black tracking-widest text-emerald-600/70 uppercase mb-2">
               {{ group.title }}
             </h3>
             <div class="space-y-1.5">
@@ -261,7 +261,7 @@ const logout = () => {
                       ? 'bg-gradient-to-r from-emerald-600/15 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500'
                       : 'text-slate-450 hover:bg-emerald-900/55 hover:text-slate-200 border-l-4 border-transparent',
                     isSidebarCollapsed ? 'lg:justify-center lg:px-0' : 'px-4',
-                    'group flex items-center py-3.5 text-sm font-semibold rounded-r-xl transition-all duration-300'
+                    'admin-sidebar-menu-link group flex items-center py-3.5 text-sm font-semibold rounded-r-xl transition-all duration-300'
                   ]"
                   :title="isSidebarCollapsed ? item.name : ''"
                 >
@@ -283,7 +283,7 @@ const logout = () => {
                       ? 'bg-gradient-to-r from-emerald-600/15 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500'
                       : 'text-slate-450 hover:bg-emerald-900/55 hover:text-slate-200 border-l-4 border-transparent',
                     isSidebarCollapsed ? 'lg:justify-center lg:px-0' : 'px-4',
-                    'group flex items-center py-3.5 text-sm font-semibold rounded-r-xl transition-all duration-300'
+                    'admin-sidebar-menu-link group flex items-center py-3.5 text-sm font-semibold rounded-r-xl transition-all duration-300'
                   ]"
                   :title="isSidebarCollapsed ? item.name : ''"
                 >
@@ -549,5 +549,19 @@ const logout = () => {
 .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
+}
+
+@media (max-width: 767px) {
+    .admin-brand-title {
+        font-size: 15px !important;
+    }
+
+    .admin-sidebar-section-title {
+        font-size: 12px !important;
+    }
+
+    .admin-sidebar-menu-link {
+        font-size: 9.75px !important;
+    }
 }
 </style>

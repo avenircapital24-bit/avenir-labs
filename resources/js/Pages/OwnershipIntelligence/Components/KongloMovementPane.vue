@@ -160,7 +160,7 @@ function fmtSignedSharesExact(v) {
   <div class="kmWrap">
     <!-- Period Chips -->
     <div class="kmPer">
-      <span class="kmPL">{{ is5Pct ? 'Tanggal posisi (perubahan harian)' : 'Periode (perubahan bulanan)' }}</span>
+      <!-- <span class="kmPL">{{ is5Pct ? 'Tanggal posisi (perubahan harian)' : 'Periode (perubahan bulanan)' }}</span> -->
       <div class="kmChips">
         <button
           v-for="ch in periodChips"
@@ -182,11 +182,11 @@ function fmtSignedSharesExact(v) {
       beli <span :style="{ color: OI_COLORS.green }">{{ fmtRupiahShort(totalBeli) }}</span> ·
       jual <span :style="{ color: OI_COLORS.red }">{{ totalJual ? `−${fmtRupiahShort(Math.abs(totalJual))}` : 'Rp 0' }}</span> ·
       periode {{ movementData.ket }}
-      <div class="kmNote">
+      <!-- <div class="kmNote">
         Nilai ≈ Δ saham × harga EOD terakhir, bukan harga transaksi.
         {{ is5Pct ? 'Pergerakan harian KSEI ≥5% dijumlah dalam rentang terpilih.' : 'Selisih dua posisi bulanan KSEI ≥1%.' }}
         Hanya pergerakan yang dilakukan grup dan afiliasinya (dicocokkan lewat nama entitas di data konglomerasi), bukan pemegang lain di emiten yang sama.
-      </div>
+      </div> -->
     </div>
 
     <!-- Search & Show All -->
