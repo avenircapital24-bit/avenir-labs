@@ -39,7 +39,11 @@ class DashboardMakroController extends Controller
         abort_unless(file_exists($path), 404);
 
         $html = file_get_contents($path);
-        $hideCss = '<style>.avn-nav,.nav,.avn-foot,.foot,.disclaimer-foot,.bnav,.mob-nav{display:none!important;}</style>';
+        $hideCss = '<style>
+.avn-nav,.nav,.avn-foot,.foot,.disclaimer-foot,.bnav,.mob-nav{display:none!important;}
+html,body{font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif!important;}
+.wrap,.in,.subnav .in,main{max-width:1440px!important;margin-left:auto!important;margin-right:auto!important;}
+</style>';
 
         if (stripos($html, '</head>') !== false) {
             $html = str_ireplace('</head>', $hideCss . '</head>', $html);

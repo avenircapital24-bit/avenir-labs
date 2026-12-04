@@ -20,7 +20,7 @@ const resolvedSrc = computed(() => {
   <Head :title="title" />
   <div class="min-h-screen flex flex-col bg-[#080E0A] text-[#E2EFE6]">
     <Navbar :user="auth.user" active="desk-brief" />
-    <main class="flex-1 w-full">
+    <main class="flex-1 mx-auto w-full max-w-[1440px] border-x border-brand-border">
       <iframe
         :src="resolvedSrc"
         class="w-full h-[calc(100vh-64px)] border-0 block"
