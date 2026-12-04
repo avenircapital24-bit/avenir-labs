@@ -42,8 +42,17 @@ onMounted(async () => {
 
   await nextTick();
 
+  const root = document.getElementById('makro-root');
+  if (root) {
+    root.querySelectorAll('.avn-nav, .nav, .avn-foot, .foot, .disclaimer-foot').forEach((el) => el.remove());
+  }
+
   for (const item of props.scripts) {
-    await loadScript(item);
+    try {
+      await loadScript(item);
+    } catch (e) {
+      console.error('Makro script error:', e);
+    }
   }
 
   document.dispatchEvent(new Event('DOMContentLoaded'));
