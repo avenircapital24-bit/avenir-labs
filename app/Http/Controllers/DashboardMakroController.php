@@ -72,6 +72,10 @@ window.getEmitenLogo = function(symbol) {
         try {
             var d = frame.contentDocument;
             if (!d || !d.body) return;
+            var navHdr = d.querySelector('header');
+            if (navHdr && navHdr.querySelector('nav[aria-label="Navigasi utama"]')) {
+                navHdr.remove();
+            }
             frame.style.height = Math.max(d.documentElement.scrollHeight, d.body.scrollHeight, 600) + 'px';
         } catch (e) {}
     };
