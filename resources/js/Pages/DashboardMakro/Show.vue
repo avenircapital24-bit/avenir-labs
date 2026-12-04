@@ -16,6 +16,7 @@ const resolvedSrc = computed(() => {
   return `${props.iframeSrc}${hash}`;
 });
 let resizeObserver = null;
+let mutationObserver = null;
 
 const syncHeight = () => {
   const frame = frameRef.value;
@@ -44,6 +45,11 @@ const onFrameLoad = () => {
       resizeObserver = new ResizeObserver(() => syncHeight());
       resizeObserver.observe(doc.body);
     }
+    if (doc?.body && typeof MutationObserver !== 'undefined') {
+      mutationObserver?.disconnect();
+      mutationObserver = new MutationObserver(() => syncHeight());
+      mutationObserver.observe(doc.body, { childList: true, subtree: true, attributes: true });
+    }
   } catch {
     // ignore
   }
@@ -56,6 +62,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('resize', syncHeight);
   resizeObserver?.disconnect();
+  mutationObserver?.disconnect();
 });
 </script>
 
