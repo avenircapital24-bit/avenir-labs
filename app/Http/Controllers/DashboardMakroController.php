@@ -42,7 +42,13 @@ class DashboardMakroController extends Controller
         // Neutralize global body/html resets from standalone HTML so system Navbar & Footer stay intact,
         // and hide the standalone HTML header/footer.
         $styles .= "\n" . <<<'CSS'
-.avn-nav, .nav, .avn-foot, .foot, .disclaimer-foot { display: none !important; }
+#makro-root .avn-nav,
+#makro-root .nav,
+#makro-root .avn-foot,
+#makro-root .foot,
+#makro-root .disclaimer-foot {
+    display: none !important;
+}
 #makro-root {
     background: #080E0A;
     color: #E2EFE6;

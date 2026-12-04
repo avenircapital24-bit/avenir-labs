@@ -45,6 +45,9 @@ onMounted(async () => {
   for (const item of props.scripts) {
     await loadScript(item);
   }
+
+  document.dispatchEvent(new Event('DOMContentLoaded'));
+  window.dispatchEvent(new Event('load'));
 });
 
 onBeforeUnmount(() => {
