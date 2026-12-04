@@ -48,27 +48,38 @@ window.getEmitenLogo = function(symbol) {
     return window.__AVENIR_STOCK_LOGOS__[sym] || ('https://assets.stockbit.com/logos/companies/' + sym + '.png');
 };
 document.addEventListener('DOMContentLoaded', function() {
-    // Hydrate standard emiten icons on ticker badges / top-picks / movers if present
     var attachIcons = function() {
-        document.querySelectorAll('[data-symbol], .pick-chip, .mover-sym').forEach(function(el) {
-            if (el.querySelector('img.avn-emiten-logo')) return;
-            var sym = (el.getAttribute('data-symbol') || el.textContent || '').trim().toUpperCase();
+        // 1. Replace 2-letter avatar boxes next to 4-letter ticker codes (e.g. Top Movers)
+        document.querySelectorAll('span, div, b, strong, td').forEach(function(el) {
+            if (el.children.length > 0) return;
+            var sym = (el.textContent || '').trim();
             if (!/^[A-Z]{4}$/.test(sym)) return;
-            var img = document.createElement('img');
-            img.className = 'avn-emiten-logo';
-            img.src = window.getEmitenLogo(sym);
-            img.alt = sym;
-            img.style.cssText = 'width:16px;height:16px;border-radius:50%;object-fit:cover;display:inline-block;vertical-align:middle;margin-right:5px;background:#111a14;';
-            img.onerror = function() {
-                if (this.dataset.fallbackTried) { this.style.display = 'none'; return; }
-                this.dataset.fallbackTried = '1';
-                this.src = 'https://assets.stockbit.com/logos/companies/' + sym + '.png';
-            };
-            el.insertBefore(img, el.firstChild);
+            var prev = el.previousElementSibling;
+            if (!prev || prev.querySelector('img.avn-emiten-logo')) return;
+            var prevTxt = (prev.textContent || '').trim();
+            if (/^[A-Z]{2}$/.test(prevTxt)) {
+                var img = document.createElement('img');
+                img.className = 'avn-emiten-logo';
+                img.src = window.getEmitenLogo(sym);
+                img.alt = sym;
+                img.style.cssText = 'width:100%;height:100%;border-radius:inherit;object-fit:cover;display:block;';
+                img.onerror = function() {
+                    if (!this.dataset.fallbackTried) {
+                        this.dataset.fallbackTried = '1';
+                        this.src = 'https://assets.stockbit.com/logos/companies/' + sym + '.png';
+                        return;
+                    }
+                    prev.textContent = prevTxt;
+                };
+                prev.textContent = '';
+                prev.style.overflow = 'hidden';
+                prev.appendChild(img);
+            }
         });
     };
     attachIcons();
-    setTimeout(attachIcons, 800);
+    var obs = new MutationObserver(function() { attachIcons(); });
+    if (document.body) obs.observe(document.body, { childList: true, subtree: true });
 });
 </script>
 HTML;
