@@ -89,7 +89,7 @@ window.getEmitenLogo = function(symbol) {
             try {
                 var d = frame.contentDocument;
                 var st = d.createElement('style');
-                st.textContent = 'nav[aria-label="Navigasi utama"],footer{display:none!important}html,body,.deskbrief-page{background:#080E0A!important}';
+                st.textContent = 'header:has(nav[aria-label="Navigasi utama"]),nav[aria-label="Navigasi utama"],footer{display:none!important}html,body,.deskbrief-page{background:#080E0A!important}';
                 d.head.appendChild(st);
                 if (window.ResizeObserver) new ResizeObserver(fit).observe(d.body);
             } catch (e) {}
