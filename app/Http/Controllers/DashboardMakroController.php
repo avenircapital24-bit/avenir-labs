@@ -62,33 +62,64 @@ window.getEmitenLogo = function(symbol) {
     if (!sym) return '';
     return window.__AVENIR_STOCK_LOGOS__[sym] || ('https://assets.stockbit.com/logos/companies/' + sym + '.png');
 };
-document.addEventListener('DOMContentLoaded', function() {
-    var mountRealDeskBrief = function() {
-        var panel = document.querySelector('#pasar-saham, [data-tab="pasar-saham"], .tab-pane:last-of-type');
-        if (!panel || panel.dataset.deskbriefMounted) return;
-        panel.dataset.deskbriefMounted = '1';
-        panel.innerHTML = '<iframe id="deskbrief-embed-frame" src="/desk-brief-backup" style="width:100%;height:calc(100vh - 115px);border:0;display:block;background:#080E0A;"></iframe>';
-        var f = document.getElementById('deskbrief-embed-frame');
-        if (f) {
-            f.addEventListener('load', function() {
-                try {
-                    var d = f.contentDocument || f.contentWindow.document;
-                    if (!d) return;
-                    var s = d.createElement('style');
-                    s.textContent = 'header, footer, nav[aria-label="Navigasi utama"], #v2-mobile-menu { display: none !important; }';
-                    d.head.appendChild(s);
-                } catch (e) {}
-            });
-        }
+(function() {
+    // Tab "Pasar saham" = Desk Brief asli (data real DB), menggantikan konten statis HTML.
+    var STATIC_SEL = '#pasar, #brief-ringkasan, .pssub, .ps-asof, .suite-desk > .phead, .hero.dh';
+    var wrap = null, frame = null, timer = null;
+
+    var fit = function() {
+        if (!frame) return;
+        try {
+            var d = frame.contentDocument;
+            if (!d || !d.body) return;
+            frame.style.height = Math.max(d.documentElement.scrollHeight, d.body.scrollHeight, 600) + 'px';
+        } catch (e) {}
     };
-    mountRealDeskBrief();
-    document.addEventListener('click', function(e) {
-        var t = e.target && e.target.closest ? e.target.closest('a, button, [role="tab"]') : null;
-        if (t && /pasar\s*saham/i.test(t.textContent || '')) {
-            setTimeout(mountRealDeskBrief, 50);
-        }
+
+    var ensureFrame = function() {
+        if (wrap) return;
+        var anchor = document.querySelector('.dmw') || document.body;
+        wrap = document.createElement('section');
+        wrap.id = 'dm-deskbrief-real';
+        wrap.style.cssText = 'display:none;width:100%;';
+        frame = document.createElement('iframe');
+        frame.src = '/desk-brief-backup';
+        frame.title = 'Pasar saham - Desk Brief';
+        frame.setAttribute('scrolling', 'no');
+        frame.style.cssText = 'width:100%;height:900px;border:0;display:block;background:#080E0A;';
+        frame.addEventListener('load', function() {
+            try {
+                var d = frame.contentDocument;
+                var st = d.createElement('style');
+                st.textContent = 'header,footer,nav[aria-label="Navigasi utama"]{display:none!important}html,body{background:#080E0A!important}';
+                d.head.appendChild(st);
+                if (window.ResizeObserver) new ResizeObserver(fit).observe(d.body);
+            } catch (e) {}
+            fit();
+            clearInterval(timer);
+            timer = setInterval(fit, 1500);
+        });
+        wrap.appendChild(frame);
+        anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
+    };
+
+    var apply = function(id) {
+        var isPasar = id === 'pasar';
+        if (isPasar) ensureFrame();
+        document.querySelectorAll(STATIC_SEL).forEach(function(el) {
+            if (wrap && wrap.contains(el)) return;
+            el.style.setProperty('display', isPasar ? 'none' : '', isPasar ? 'important' : '');
+            if (!isPasar) el.style.removeProperty('display');
+        });
+        if (wrap) wrap.style.display = isPasar ? 'block' : 'none';
+        if (isPasar) fit();
+    };
+
+    window.addEventListener('dmtab', function(e) { apply(e.detail); });
+    document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(function() { apply(window.dmCur || ''); }, 0);
     });
-});
+})();
 </script>
 HTML;
 
