@@ -66,13 +66,18 @@ document.addEventListener('DOMContentLoaded', function() {
     var hydrateBrief = function() {
         var b = window.__AVENIR_LATEST_BRIEF__;
         if (!b) return;
-        // Hydrate headline & regime score if present in Pasar Saham tab
-        var headlineEl = document.querySelector('#pasar-saham h1, #pasar-saham .hl-title, .hl-title');
-        if (headlineEl && b.headline) headlineEl.textContent = b.headline;
-        var summaryEl = document.querySelector('#pasar-saham .hl-sub, .hl-sub, #pasar-saham .hl-body');
-        if (summaryEl && (b.summary || b.narrative)) summaryEl.textContent = b.summary || b.narrative;
-        var scoreEl = document.querySelector('#pasar-saham .regime-score-val, .regime-score-val');
-        if (scoreEl && b.regime_score != null) scoreEl.textContent = b.regime_score;
+        // Hydrate headline & summary in Pasar Saham tab (uses <h2>)
+        var h2List = document.querySelectorAll('h2');
+        for (var i = 0; i < h2List.length; i++) {
+            if (/IHSG|Regime/i.test(h2List[i].textContent || '')) {
+                if (b.headline) h2List[i].textContent = b.headline;
+                var nextP = h2List[i].nextElementSibling;
+                if (nextP && nextP.tagName === 'P' && (b.summary || b.narrative)) {
+                    nextP.textContent = b.summary || b.narrative;
+                }
+                break;
+            }
+        }
     };
     hydrateBrief();
     var attachIcons = function() {
