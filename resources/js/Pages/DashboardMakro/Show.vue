@@ -1,71 +1,57 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
 
-const props = defineProps({
+defineProps({
   title: { type: String, default: 'Dashboard Makro | Avenir Research' },
-  styles: { type: String, default: '' },
-  bodyHtml: { type: String, default: '' },
-  scripts: { type: Array, default: () => [] },
+  iframeSrc: { type: String, required: true },
 });
 
 const auth = computed(() => usePage().props.auth ?? {});
-const styleEl = ref(null);
-const injectedScripts = [];
+const frameRef = ref(null);
+let resizeObserver = null;
 
-const loadScript = (item) =>
-  new Promise((resolve) => {
-    const el = document.createElement('script');
-    if (item.src) {
-      el.src = item.src;
-      el.async = false;
-      el.onload = resolve;
-      el.onerror = resolve;
-    } else {
-      el.textContent = item.code || '';
+const syncHeight = () => {
+  const frame = frameRef.value;
+  if (!frame) return;
+  try {
+    const doc = frame.contentDocument || frame.contentWindow?.document;
+    if (!doc) return;
+    const h = Math.max(
+      doc.body?.scrollHeight || 0,
+      doc.documentElement?.scrollHeight || 0,
+      800
+    );
+    frame.style.height = `${h}px`;
+  } catch {
+    // ignore cross-origin if any
+  }
+};
+
+const onFrameLoad = () => {
+  syncHeight();
+  const frame = frameRef.value;
+  try {
+    const doc = frame?.contentDocument || frame?.contentWindow?.document;
+    if (doc?.body && typeof ResizeObserver !== 'undefined') {
+      resizeObserver?.disconnect();
+      resizeObserver = new ResizeObserver(() => syncHeight());
+      resizeObserver.observe(doc.body);
     }
-    document.body.appendChild(el);
-    injectedScripts.push(el);
-    if (!item.src) resolve();
-  });
-
-onMounted(async () => {
-  if (props.styles) {
-    const el = document.createElement('style');
-    el.setAttribute('data-makro-style', 'true');
-    el.textContent = props.styles;
-    document.head.appendChild(el);
-    styleEl.value = el;
+  } catch {
+    // ignore
   }
+};
 
-  await nextTick();
-
-  const root = document.getElementById('makro-root');
-  if (root) {
-    root.querySelectorAll('.avn-nav, .nav, .avn-foot, .foot, .disclaimer-foot, .bnav, .mob-nav').forEach((el) => el.remove());
-  }
-
-  for (const item of props.scripts) {
-    try {
-      await loadScript(item);
-    } catch (e) {
-      console.error('Makro script error:', e);
-    }
-  }
-
-  document.dispatchEvent(new Event('DOMContentLoaded'));
-  window.dispatchEvent(new Event('load'));
+onMounted(() => {
+  window.addEventListener('resize', syncHeight);
 });
 
 onBeforeUnmount(() => {
-  if (styleEl.value && styleEl.value.parentNode) {
-    styleEl.value.parentNode.removeChild(styleEl.value);
-  }
-  for (const el of injectedScripts) {
-    if (el.parentNode) el.parentNode.removeChild(el);
-  }
+  window.removeEventListener('resize', syncHeight);
+  resizeObserver?.disconnect();
 });
 </script>
 
@@ -73,8 +59,14 @@ onBeforeUnmount(() => {
   <Head :title="title" />
   <div class="min-h-screen flex flex-col bg-[#080E0A] text-[#E2EFE6]">
     <Navbar :user="auth.user" active="desk-brief" />
-    <main class="flex-1">
-      <div id="makro-root" v-html="bodyHtml" />
+    <main class="flex-1 w-full">
+      <iframe
+        ref="frameRef"
+        :src="iframeSrc"
+        class="w-full border-0 block"
+        style="min-height: 85vh;"
+        @load="onFrameLoad"
+      />
     </main>
     <Footer />
   </div>
