@@ -78,15 +78,13 @@ window.getEmitenLogo = function(symbol) {
 
     var ensureFrame = function() {
         if (wrap) return;
-        var anchor = document.querySelector('.dmw') || document.body;
         wrap = document.createElement('section');
         wrap.id = 'dm-deskbrief-real';
-        wrap.style.cssText = 'display:none;width:100%;';
+        wrap.style.cssText = 'display:none;width:100%;max-width:1440px;margin:0 auto;';
         frame = document.createElement('iframe');
         frame.src = '/desk-brief-backup';
         frame.title = 'Pasar saham - Desk Brief';
-        frame.setAttribute('scrolling', 'no');
-        frame.style.cssText = 'width:100%;height:900px;border:0;display:block;background:#080E0A;';
+        frame.style.cssText = 'width:100%;min-height:1400px;height:1400px;border:0;display:block;background:#080E0A;';
         frame.addEventListener('load', function() {
             try {
                 var d = frame.contentDocument;
@@ -100,7 +98,7 @@ window.getEmitenLogo = function(symbol) {
             timer = setInterval(fit, 1500);
         });
         wrap.appendChild(frame);
-        anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
+        document.body.appendChild(wrap);
     };
 
     var apply = function(id) {
