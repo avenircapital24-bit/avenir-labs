@@ -37,17 +37,44 @@ class DashboardMakroController extends Controller
             // Fallback gracefully if table is unavailable
         }
 
+        $latestBrief = null;
+        try {
+            $latestBrief = DB::table('desk_briefs')
+                ->where('is_published', 1)
+                ->orderByDesc('id')
+                ->first();
+            if (!$latestBrief) {
+                $latestBrief = DB::table('desk_briefs')->orderByDesc('id')->first();
+            }
+        } catch (\Throwable $e) {
+            // Fallback gracefully if table is unavailable
+        }
+
         $logosJson = json_encode($stockLogos, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
+        $briefJson = json_encode($latestBrief, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: 'null';
 
         $injectScript = <<<HTML
 <script>
 window.__AVENIR_STOCK_LOGOS__ = {$logosJson};
+window.__AVENIR_LATEST_BRIEF__ = {$briefJson};
 window.getEmitenLogo = function(symbol) {
     var sym = String(symbol || '').trim().toUpperCase();
     if (!sym) return '';
     return window.__AVENIR_STOCK_LOGOS__[sym] || ('https://assets.stockbit.com/logos/companies/' + sym + '.png');
 };
 document.addEventListener('DOMContentLoaded', function() {
+    var hydrateBrief = function() {
+        var b = window.__AVENIR_LATEST_BRIEF__;
+        if (!b) return;
+        // Hydrate headline & regime score if present in Pasar Saham tab
+        var headlineEl = document.querySelector('#pasar-saham h1, #pasar-saham .hl-title, .hl-title');
+        if (headlineEl && b.headline) headlineEl.textContent = b.headline;
+        var summaryEl = document.querySelector('#pasar-saham .hl-sub, .hl-sub, #pasar-saham .hl-body');
+        if (summaryEl && (b.summary || b.narrative)) summaryEl.textContent = b.summary || b.narrative;
+        var scoreEl = document.querySelector('#pasar-saham .regime-score-val, .regime-score-val');
+        if (scoreEl && b.regime_score != null) scoreEl.textContent = b.regime_score;
+    };
+    hydrateBrief();
     var attachIcons = function() {
         // 1. Replace 2-letter avatar boxes next to 4-letter ticker codes (e.g. Top Movers)
         document.querySelectorAll('span, div, b, strong, td').forEach(function(el) {
