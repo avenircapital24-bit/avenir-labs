@@ -63,55 +63,31 @@ window.getEmitenLogo = function(symbol) {
     return window.__AVENIR_STOCK_LOGOS__[sym] || ('https://assets.stockbit.com/logos/companies/' + sym + '.png');
 };
 document.addEventListener('DOMContentLoaded', function() {
-    var hydrateBrief = function() {
-        var b = window.__AVENIR_LATEST_BRIEF__;
-        if (!b) return;
-        // Hydrate headline & summary in Pasar Saham tab (uses <h2>)
-        var h2List = document.querySelectorAll('h2');
-        for (var i = 0; i < h2List.length; i++) {
-            if (/IHSG|Regime/i.test(h2List[i].textContent || '')) {
-                if (b.headline) h2List[i].textContent = b.headline;
-                var nextP = h2List[i].nextElementSibling;
-                if (nextP && nextP.tagName === 'P' && (b.summary || b.narrative)) {
-                    nextP.textContent = b.summary || b.narrative;
-                }
-                break;
-            }
+    var mountRealDeskBrief = function() {
+        var panel = document.querySelector('#pasar-saham, [data-tab="pasar-saham"], .tab-pane:last-of-type');
+        if (!panel || panel.dataset.deskbriefMounted) return;
+        panel.dataset.deskbriefMounted = '1';
+        panel.innerHTML = '<iframe id="deskbrief-embed-frame" src="/desk-brief-backup" style="width:100%;height:calc(100vh - 115px);border:0;display:block;background:#080E0A;"></iframe>';
+        var f = document.getElementById('deskbrief-embed-frame');
+        if (f) {
+            f.addEventListener('load', function() {
+                try {
+                    var d = f.contentDocument || f.contentWindow.document;
+                    if (!d) return;
+                    var s = d.createElement('style');
+                    s.textContent = 'header, footer, nav[aria-label="Navigasi utama"], #v2-mobile-menu { display: none !important; }';
+                    d.head.appendChild(s);
+                } catch (e) {}
+            });
         }
     };
-    hydrateBrief();
-    var attachIcons = function() {
-        // 1. Replace 2-letter avatar boxes next to 4-letter ticker codes (e.g. Top Movers)
-        document.querySelectorAll('span, div, b, strong, td').forEach(function(el) {
-            if (el.children.length > 0) return;
-            var sym = (el.textContent || '').trim();
-            if (!/^[A-Z]{4}$/.test(sym)) return;
-            var prev = el.previousElementSibling;
-            if (!prev || prev.querySelector('img.avn-emiten-logo')) return;
-            var prevTxt = (prev.textContent || '').trim();
-            if (/^[A-Z]{2}$/.test(prevTxt)) {
-                var img = document.createElement('img');
-                img.className = 'avn-emiten-logo';
-                img.src = window.getEmitenLogo(sym);
-                img.alt = sym;
-                img.style.cssText = 'width:100%;height:100%;border-radius:inherit;object-fit:cover;display:block;';
-                img.onerror = function() {
-                    if (!this.dataset.fallbackTried) {
-                        this.dataset.fallbackTried = '1';
-                        this.src = 'https://assets.stockbit.com/logos/companies/' + sym + '.png';
-                        return;
-                    }
-                    prev.textContent = prevTxt;
-                };
-                prev.textContent = '';
-                prev.style.overflow = 'hidden';
-                prev.appendChild(img);
-            }
-        });
-    };
-    attachIcons();
-    var obs = new MutationObserver(function() { attachIcons(); });
-    if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+    mountRealDeskBrief();
+    document.addEventListener('click', function(e) {
+        var t = e.target && e.target.closest ? e.target.closest('a, button, [role="tab"]') : null;
+        if (t && /pasar\s*saham/i.test(t.textContent || '')) {
+            setTimeout(mountRealDeskBrief, 50);
+        }
+    });
 });
 </script>
 HTML;
