@@ -121,8 +121,11 @@ Route::middleware(['auth'])->group(function () {
     // Market Intelligence is available only to verified, active subscribers.
     // hasActivePremium() also includes an active seven-day trial.
     Route::middleware(['verified', 'premium:desk_brief'])->group(function () {
-        Route::get('/desk-brief', [\App\Http\Controllers\DeskBriefController::class, 'index'])->name('desk-brief.index');
+        Route::get('/desk-brief', fn() => redirect()->route('dashboard-makro.domestik'))->name('desk-brief.index');
+        Route::get('/desk-brief-backup', [\App\Http\Controllers\DeskBriefController::class, 'index'])->name('desk-brief.backup');
         Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
+        Route::get('/dashboard-makro/domestik', [\App\Http\Controllers\DashboardMakroController::class, 'domestik'])->name('dashboard-makro.domestik');
+        Route::get('/dashboard-makro/global', [\App\Http\Controllers\DashboardMakroController::class, 'global'])->name('dashboard-makro.global');
     });
     Route::middleware(['verified', 'premium:ownership'])->group(function () {
         Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');

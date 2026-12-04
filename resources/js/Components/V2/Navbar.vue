@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { AlertCircle, BadgeCheck, Bookmark, ChevronDown, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound, X } from 'lucide-vue-next';
+import { AlertCircle, BadgeCheck, BarChart3, Bookmark, BookOpen, ChevronDown, FileText, Globe, LayoutDashboard, LogOut, Menu, Moon, Newspaper, Sun, Terminal, UserRound, Users, X } from 'lucide-vue-next';
 import ToastContainer from '@/Components/V2/ToastContainer.vue';
 import { useToast } from '@/Composables/useToast';
 
@@ -15,6 +15,9 @@ const menuOpen = ref(false);
 const menuButton = ref(null);
 const accountOpen = ref(false);
 const accountMenu = ref(null);
+const makroDropdownOpen = ref(false);
+const mobileMakroOpen = ref(false);
+const makroMenu = ref(null);
 const isDark = ref(false);
 const userInitials = computed(() => {
   const name = props.user?.name?.trim();
@@ -75,13 +78,23 @@ const subscribeButtonConfig = computed(() => {
 });
 
 const primaryLinks = [
-  { label: 'Berita', href: '/news', key: 'news' },
-  { label: 'Artikel', href: '/artikel', key: 'articles' },
-  { label: 'Riset', href: '/katalog', key: 'research' },
-  { label: 'Desk Brief', href: '/desk-brief', key: 'desk-brief', rel: 'nofollow' },
-  { label: 'Watchlist', href: '/desk-brief/watchlist', key: 'watchlist', rel: 'nofollow' },
-  { label: 'Ownership', href: '/desk-brief/ownership-intelligence', key: 'ownership', rel: 'nofollow' },
-  { label: 'Terminal', href: '/avenir-terminal', key: 'terminal', rel: 'nofollow' },
+  { label: 'Berita', href: '/news', key: 'news', icon: Newspaper },
+  { label: 'Artikel', href: '/artikel', key: 'articles', icon: FileText },
+  { label: 'Riset', href: '/katalog', key: 'research', icon: BookOpen },
+  {
+    label: 'Dashboard Makro',
+    href: '/dashboard-makro/domestik',
+    key: 'desk-brief',
+    rel: 'nofollow',
+    icon: BarChart3,
+    children: [
+      { label: 'Domestik Makro', href: '/dashboard-makro/domestik', icon: BarChart3 },
+      { label: 'Global Macro Monitor', href: '/dashboard-makro/global', icon: Globe },
+    ],
+  },
+  { label: 'Watchlist', href: '/desk-brief/watchlist', key: 'watchlist', rel: 'nofollow', icon: Bookmark },
+  { label: 'Ownership', href: '/desk-brief/ownership-intelligence', key: 'ownership', rel: 'nofollow', icon: Users },
+  { label: 'Terminal', href: '/avenir-terminal', key: 'terminal', rel: 'nofollow', icon: Terminal },
 ];
 
 const companyLinks = [
@@ -116,12 +129,16 @@ const handleKeydown = (event) => {
   if (event.key === 'Escape') {
     closeMenu({ restoreFocus: true });
     closeAccount();
+    makroDropdownOpen.value = false;
   }
 };
 
 const handlePointerDown = (event) => {
   if (accountOpen.value && accountMenu.value && !accountMenu.value.contains(event.target)) {
     closeAccount();
+  }
+  if (makroDropdownOpen.value && makroMenu.value && !makroMenu.value.contains(event.target)) {
+    makroDropdownOpen.value = false;
   }
 };
 
@@ -219,17 +236,46 @@ onBeforeUnmount(() => {
       </Link>
 
       <nav class="hidden min-w-0 items-center justify-center gap-3 lg:flex xl:gap-5" aria-label="Navigasi utama">
-        <Link
-          v-for="item in primaryLinks"
-          :key="item.key"
-          :href="item.href"
-          :rel="item.rel"
-          class="relative whitespace-nowrap py-2 text-[12px] font-bold leading-none text-brand-nav transition-colors hover:text-brand-ink xl:text-[13px]"
-          :class="props.active === item.key ? 'text-brand-ink after:absolute after:inset-x-0 after:-bottom-[22px] after:h-[3px] after:bg-brand-emerald' : ''"
-          :aria-current="props.active === item.key ? 'page' : undefined"
-        >
-          {{ item.label }}
-        </Link>
+        <template v-for="item in primaryLinks" :key="item.key">
+          <div v-if="item.children" ref="makroMenu" class="relative">
+            <button
+              type="button"
+              class="relative inline-flex items-center gap-1 whitespace-nowrap py-2 text-[12px] font-bold leading-none text-brand-nav transition-colors hover:text-brand-ink xl:text-[13px] cursor-pointer"
+              :class="props.active === item.key ? 'text-brand-ink after:absolute after:inset-x-0 after:-bottom-[22px] after:h-[3px] after:bg-brand-emerald' : ''"
+              :aria-expanded="makroDropdownOpen"
+              @click="makroDropdownOpen = !makroDropdownOpen"
+            >
+              <span>{{ item.label }}</span>
+              <ChevronDown :size="14" class="transition-transform duration-200" :class="makroDropdownOpen ? 'rotate-180' : ''" aria-hidden="true" />
+            </button>
+            <div
+              v-if="makroDropdownOpen"
+              class="absolute left-0 top-full z-50 mt-2 w-56 rounded-lg border border-brand-border bg-brand-header p-1.5 shadow-xl"
+            >
+              <a
+                v-for="child in item.children"
+                :key="child.href"
+                :href="child.href"
+                rel="nofollow"
+                class="flex items-center gap-2.5 rounded-md px-3 py-2 text-[13px] font-semibold text-brand-ink transition-colors hover:bg-brand-soft hover:text-brand-emerald"
+                @click="makroDropdownOpen = false"
+              >
+                <component :is="child.icon" :size="15" class="text-brand-emerald shrink-0" aria-hidden="true" />
+                <span>{{ child.label }}</span>
+              </a>
+            </div>
+          </div>
+          <Link
+            v-else
+            :href="item.href"
+            :rel="item.rel"
+            class="relative whitespace-nowrap py-2 text-[12px] font-bold leading-none text-brand-nav transition-colors hover:text-brand-ink xl:text-[13px]"
+            :class="props.active === item.key ? 'text-brand-ink after:absolute after:inset-x-0 after:-bottom-[22px] after:h-[3px] after:bg-brand-emerald' : ''"
+            :aria-current="props.active === item.key ? 'page' : undefined"
+          >
+            {{ item.label }}
+          </Link>
+        </template>
       </nav>
 
       <div class="flex items-center justify-end gap-1.5 sm:gap-3">
@@ -356,18 +402,48 @@ onBeforeUnmount(() => {
       <div class="border-b border-brand-border py-3 text-[11px] font-black uppercase tracking-[0.12em] text-brand-emerald">
         Berita dan Intelijen
       </div>
-      <Link
-        v-for="item in primaryLinks"
-        :key="`mobile-${item.key}`"
-        :href="item.href"
-        :rel="item.rel"
-        class="flex min-h-12 items-center border-b border-brand-border text-[15px] font-bold transition-colors hover:text-brand-emerald"
-        :class="props.active === item.key ? 'text-brand-emerald' : 'text-brand-ink'"
-        :aria-current="props.active === item.key ? 'page' : undefined"
-        @click="closeMenu()"
-      >
-        {{ item.label }}
-      </Link>
+      <template v-for="item in primaryLinks" :key="`mobile-${item.key}`">
+        <div v-if="item.children" class="border-b border-brand-border">
+          <button
+            type="button"
+            class="flex min-h-12 w-full items-center justify-between text-[15px] font-bold transition-colors hover:text-brand-emerald cursor-pointer"
+            :class="props.active === item.key ? 'text-brand-emerald' : 'text-brand-ink'"
+            :aria-expanded="mobileMakroOpen"
+            @click="mobileMakroOpen = !mobileMakroOpen"
+          >
+            <span class="flex items-center gap-3">
+              <component :is="item.icon" :size="18" class="text-brand-muted shrink-0" aria-hidden="true" />
+              <span>{{ item.label }}</span>
+            </span>
+            <ChevronDown :size="16" class="transition-transform duration-200" :class="mobileMakroOpen ? 'rotate-180' : ''" aria-hidden="true" />
+          </button>
+          <div v-if="mobileMakroOpen" class="pb-2 pl-8 space-y-1">
+            <a
+              v-for="child in item.children"
+              :key="child.href"
+              :href="child.href"
+              rel="nofollow"
+              class="flex min-h-10 items-center gap-2.5 rounded px-2 text-[14px] font-semibold text-brand-ink/90 transition-colors hover:bg-brand-soft hover:text-brand-emerald"
+              @click="closeMenu()"
+            >
+              <component :is="child.icon" :size="15" class="text-brand-emerald shrink-0" aria-hidden="true" />
+              <span>{{ child.label }}</span>
+            </a>
+          </div>
+        </div>
+        <Link
+          v-else
+          :href="item.href"
+          :rel="item.rel"
+          class="flex min-h-12 items-center gap-3 border-b border-brand-border text-[15px] font-bold transition-colors hover:text-brand-emerald"
+          :class="props.active === item.key ? 'text-brand-emerald' : 'text-brand-ink'"
+          :aria-current="props.active === item.key ? 'page' : undefined"
+          @click="closeMenu()"
+        >
+          <component :is="item.icon" :size="18" class="text-brand-muted shrink-0" aria-hidden="true" />
+          <span>{{ item.label }}</span>
+        </Link>
+      </template>
 
       <div class="border-b border-brand-border py-3 pt-6 text-[11px] font-black uppercase tracking-[0.12em] text-brand-emerald">
         Perusahaan
