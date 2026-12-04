@@ -4,13 +4,17 @@ import { Head, usePage } from '@inertiajs/vue3';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
 
-defineProps({
+const props = defineProps({
   title: { type: String, default: 'Dashboard Makro | Avenir Research' },
   iframeSrc: { type: String, required: true },
 });
 
 const auth = computed(() => usePage().props.auth ?? {});
 const frameRef = ref(null);
+const resolvedSrc = computed(() => {
+  const hash = typeof window !== 'undefined' ? window.location.hash : '';
+  return `${props.iframeSrc}${hash}`;
+});
 let resizeObserver = null;
 
 const syncHeight = () => {
@@ -62,8 +66,8 @@ onBeforeUnmount(() => {
     <main class="flex-1 w-full">
       <iframe
         ref="frameRef"
-        :src="iframeSrc"
-        class="w-full border-0 block"
+        :src="resolvedSrc"
+        class="w-full border-0 block overflow-hidden"
         style="min-height: 85vh;"
         @load="onFrameLoad"
       />
