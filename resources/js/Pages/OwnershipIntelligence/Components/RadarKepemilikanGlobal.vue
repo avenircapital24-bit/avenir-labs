@@ -151,9 +151,9 @@ function openIssuerDetail(ticker) {
     <div class="lbHead">
       <div>
         <div class="lbT">Radar Kepemilikan</div>
-        <div class="lbS">
+        <!-- <div class="lbS">
           Sumber: Laporan Bulanan Registrasi Pemegang Efek (LBRE) resmi IDX · posisi akhir {{ formatPeriodLabel(activePeriod) }} · {{ summaries.length }} emiten · perubahan dibanding akhir bulan sebelumnya
-        </div>
+        </div> -->
       </div>
       <select v-if="periods.length > 0" v-model="activePeriod" class="lbSel">
         <option v-for="p in [...periods].reverse()" :key="p" :value="p">

@@ -463,9 +463,9 @@ function jumpToIssuer(ticker) {
     <div class="lbHead">
       <div>
         <div class="lbT">Grup Konglomerasi</div>
-        <div class="lbS">
+        <!-- <div class="lbS">
           {{ fmtNum(allGroupsList.length) }} grup · portofolio stake grup di emiten (terkendali ≥20%, diduga afiliasi, minor 1–20%, manual) · nilai = stake × harga EOD terakhir
-        </div>
+        </div> -->
       </div>
     </div>
 
