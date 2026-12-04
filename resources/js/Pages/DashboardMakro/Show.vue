@@ -44,7 +44,7 @@ onMounted(async () => {
 
   const root = document.getElementById('makro-root');
   if (root) {
-    root.querySelectorAll('.avn-nav, .nav, .avn-foot, .foot, .disclaimer-foot').forEach((el) => el.remove());
+    root.querySelectorAll('.avn-nav, .nav, .avn-foot, .foot, .disclaimer-foot, .bnav, .mob-nav').forEach((el) => el.remove());
   }
 
   for (const item of props.scripts) {

@@ -34,19 +34,21 @@ class DashboardMakroController extends Controller
             $title = trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         }
 
-        $styles = '';
+        $rawStyles = '';
         if (preg_match_all('/<style[^>]*>(.*?)<\/style>/is', $html, $styleMatches)) {
-            $styles = implode("\n", $styleMatches[1]);
+            $rawStyles = implode("\n", $styleMatches[1]);
         }
 
-        // Neutralize global body/html resets from standalone HTML so system Navbar & Footer stay intact,
-        // and hide the standalone HTML header/footer.
-        $styles .= "\n" . <<<'CSS'
+        // Scope standalone HTML styles to #makro-root so they never leak into system Navbar & Footer,
+        // and hide standalone header/footer/mobile-bottom-nav elements.
+        $styles = "@scope (#makro-root) {\n" . $rawStyles . "\n}\n" . <<<'CSS'
 #makro-root .avn-nav,
 #makro-root .nav,
 #makro-root .avn-foot,
 #makro-root .foot,
-#makro-root .disclaimer-foot {
+#makro-root .disclaimer-foot,
+#makro-root .bnav,
+#makro-root .mob-nav {
     display: none !important;
 }
 #makro-root {
