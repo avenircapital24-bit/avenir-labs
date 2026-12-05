@@ -15446,13 +15446,12 @@ function _skBuildModel(code) {
           };
         };
 
+        let validQCount = 0;
+        let partialReconciled = false;
         if (Array.isArray(f.rev_segments)) {
           qIdxs.forEach(idx => {
             const curClean = _getCleanSegs(idx);
-            if (curClean.length < 2) {
-              allQuartersHaveSegs = false;
-              return;
-            }
+            if (curClean.length < 2) return;
             const revK = (Number(f.rev_q?.[idx]) || 0) * 1000;
             const ytdK = _ytdRevFor(idx);
             const curInfo = _parseYrQ(f.labels[idx]);
@@ -15470,30 +15469,42 @@ function _skBuildModel(code) {
                 const prevAligned = _alignUnit(prevClean, prevYtdK);
                 const prevMap = new Map();
                 prevAligned.segs.forEach(s => prevMap.set(s.name, (prevMap.get(s.name) || 0) + s.val));
+                let qDiffSum = 0;
+                const diffs = [];
                 asYtd.segs.forEach(s => {
                   const diff = s.val - (prevMap.get(s.name) || 0);
-                  if (diff > 0) segMap.set(s.name, (segMap.get(s.name) || 0) + diff);
+                  if (diff > 0) { diffs.push({ name: s.name, val: diff }); qDiffSum += diff; }
                 });
-                return;
+                if (revK > 0 && Math.abs(qDiffSum - revK) / revK <= 0.04) {
+                  diffs.forEach(d => segMap.set(d.name, (segMap.get(d.name) || 0) + d.val));
+                  validQCount++;
+                  partialReconciled = true;
+                  return;
+                }
               }
             }
 
-            asStandalone.segs.forEach(s => {
-              segMap.set(s.name, (segMap.get(s.name) || 0) + s.val);
-            });
+            const bench = isYtd ? ytdK : revK;
+            const chosen = isYtd ? asYtd : asStandalone;
+            if (bench > 0 && Math.abs(chosen.sum - bench) / bench <= 0.04) {
+              chosen.segs.forEach(s => segMap.set(s.name, (segMap.get(s.name) || 0) + s.val));
+              validQCount++;
+              partialReconciled = true;
+            }
           });
-        } else {
-          allQuartersHaveSegs = false;
         }
         const validSegs = Array.from(segMap.entries()).map(([name, val]) => ({ name, val }));
         const rawSum = validSegs.reduce((a, s) => a + s.val, 0);
-        const reconciled = allQuartersHaveSegs && validSegs.length >= 2 && rawSum > 0 && (Math.abs(rawSum - rev) / rev <= 0.03);
-        if (reconciled) {
+        const fullReconciled = validQCount === qIdxs.length && validSegs.length >= 2 && rawSum > 0 && (Math.abs(rawSum - rev) / rev <= 0.035);
+        const useSegs = fullReconciled || (partialReconciled && validSegs.length >= 2 && rawSum > 0);
+        if (useSegs) {
+          const factor = fullReconciled ? 1 : (rev / rawSum);
           const major = [];
           let otherSeg = 0;
           validSegs.forEach(s => {
-            if (s.val / rawSum < 0.02) otherSeg += s.val;
-            else major.push({ name: s.name, val: s.val });
+            const val = s.val * factor;
+            if (val / rev < 0.02) otherSeg += val;
+            else major.push({ name: s.name, val });
           });
           if (otherSeg > 0) major.push({ name: "Lainnya", val: otherSeg });
           if (major.length >= 2) {
@@ -15800,8 +15811,8 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   const btnCss = `background:transparent;border:1px solid ${tbBr};color:${tbTx};border-radius:6px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;`;
 
   container.innerHTML = `
-    <div class="sk-canvas-wrap" style="position:relative;border:1px solid ${tbBr};border-radius:10px;overflow:hidden;background:${isDark ? '#070E0B' : '#FFFFFF'}">
-      <div class="sk-toolbar" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;background:${tbBg};border-bottom:1px solid ${tbBr}">
+    <div class="sk-canvas-wrap" style="position:relative;overflow:hidden;background:transparent">
+      <div class="sk-toolbar" style="display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:center;justify-content:space-between;gap:6px;padding:4px 0 8px 0;background:transparent;border-bottom:1px solid ${tbBr}">
         <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
           <button type="button" data-act="zoom-out" style="${btnCss}">－</button>
           <span class="sk-zoom-pct" style="font-size:11px;font-weight:600;color:${tbTx};min-width:38px;text-align:center">100%</span>
