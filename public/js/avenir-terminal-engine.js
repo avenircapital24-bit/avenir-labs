@@ -15799,8 +15799,9 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
     <div class="sk-canvas-wrap" style="position:relative;border:1px solid ${tbBr};border-radius:10px;overflow:hidden;background:${isDark ? '#070E0B' : '#FFFFFF'}">
       <div class="sk-toolbar" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;background:${tbBg};border-bottom:1px solid ${tbBr}">
         <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
-          <button type="button" data-act="zoom-in" style="${btnCss}">＋ Zoom</button>
-          <button type="button" data-act="zoom-out" style="${btnCss}">－ Zoom</button>
+          <button type="button" data-act="zoom-out" style="${btnCss}">－</button>
+          <span class="sk-zoom-pct" style="font-size:11px;font-weight:600;color:${tbTx};min-width:38px;text-align:center">100%</span>
+          <button type="button" data-act="zoom-in" style="${btnCss}">＋</button>
           <button type="button" data-act="fit" style="${btnCss}">Fit</button>
           <button type="button" data-act="auto" style="${btnCss}">Auto Layout</button>
           <button type="button" data-act="reset" style="${btnCss}">Reset</button>
@@ -15832,8 +15833,10 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   const stage = container.querySelector('.sk-stage');
   const tip = container.querySelector('.sk-tip');
 
+  const zoomPctEl = container.querySelector('.sk-zoom-pct');
   const applyTransform = () => {
     vp.setAttribute('transform', `translate(${tx},${ty}) scale(${scale})`);
+    if (zoomPctEl) zoomPctEl.textContent = Math.round(scale * 100) + '%';
   };
 
   const renderGraph = () => {
