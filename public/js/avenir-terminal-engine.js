@@ -15292,9 +15292,11 @@ function _skLoadExternalDet() {
     .catch(() => {});
 }
 
-function _skFmt(v) {
-  const b = v / 1000;
-  return "Rp" + b.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
+function _skFmt(v, signed) {
+  const raw = (signed != null && !isNaN(signed)) ? signed : v;
+  const sign = raw < 0 ? "-" : "";
+  const b = Math.abs(raw) / 1000;
+  return sign + "Rp" + b.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
 }
 
 function _skBuildModel(code) {
@@ -15325,13 +15327,13 @@ function _skBuildModel(code) {
       const gnaExp = Math.abs(sumField(f.general_admin_expenses) || 0);
       const intExp = Math.abs(sumField(f.interest_expense) || 0);
 
-      if (rev > 0 && ebt > 0 && ni > 0 && ebt <= rev) {
+      if (rev > 0) {
         // Jika emiten ada di SANKEY_DET (misal ISAT/ANTM/AMRT) dan data kuartalan tidak punya gp_q/rev_segments,
         // skalakan struktur rinci SANKEY_DET ke total Pendapatan TTM agar tetap tampil penuh + TTM.
         const detMap0 = (typeof window !== "undefined" && window.SANKEY_DET) ? window.SANKEY_DET : SANKEY_DET;
         const d0 = detMap0[code];
-        const hasRichQ = (gp != null && gp > 0 && gp < rev) || (ebitda != null && op != null && ebitda > op);
-        if (d0 && !hasRichQ) {
+        const hasRichQ = (gp != null && gp < rev) || (ebitda != null && op != null && ebitda > op);
+        if (d0 && !hasRichQ && ebt > 0 && ni > 0) {
           const sm0 = (a) => (a || []).reduce((t, x) => t + x[1], 0);
           const detRev = sm0(d0.rev);
           if (detRev > 0) {
@@ -15366,7 +15368,7 @@ function _skBuildModel(code) {
         }
 
         const N = [], L = [];
-        const addN = (id, l, c, v, k, o) => N.push({ id, l, c, v, k, o });
+        const addN = (id, l, c, v, k, o, signed) => N.push({ id, l, c, v: Math.max(Math.abs(v), 0.1), k, o, signed: signed != null ? signed : v });
 
         // 0. Rincian pendapatan (Revenue Segments) TTM (hanya dari 4Q TTM, tanpa fallback kuartal lama & tanpa proportional scaling paksa)
         let c0 = 0;
@@ -15449,10 +15451,10 @@ function _skBuildModel(code) {
         const stages = [];
         let curV = rev;
 
-        if (gp != null && gp > 0 && gp < rev) {
-          stages.push({ l: "Laba bruto", cost: [["Beban pokok penjualan", rev - gp]], inc: [] });
+        if (gp != null && gp < rev) {
+          stages.push({ l: gp >= 0 ? "Laba bruto" : "Rugi bruto", signed: gp, cost: [["Beban pokok penjualan", rev - gp]], inc: [] });
           curV = gp;
-          if (op != null && op > 0 && op <= gp) {
+          if (op != null && op <= gp) {
             const opCost = [];
             const opInc = [];
             const totalOpex = gp - op;
@@ -15463,35 +15465,36 @@ function _skBuildModel(code) {
             if (rem > rev * 0.002) opCost.push([opCost.length ? "Beban usaha lainnya" : "Beban usaha", rem]);
             else if (rem < -rev * 0.002) opInc.push(["Pendapatan usaha lainnya", Math.abs(rem)]);
             if (opCost.length || opInc.length) {
-              stages.push({ l: "Laba usaha", cost: opCost, inc: opInc });
+              stages.push({ l: op >= 0 ? "Laba usaha" : "Rugi usaha", signed: op, cost: opCost, inc: opInc });
               curV = op;
             }
           }
-        } else if (ebitda != null && op != null && ebitda > op && op > 0 && ebitda < rev) {
-          stages.push({ l: "EBITDA", cost: [["Beban operasional", rev - ebitda]], inc: [] });
-          stages.push({ l: "Laba usaha", cost: [["Penyusutan & amortisasi", ebitda - op]], inc: [] });
+        } else if (ebitda != null && op != null && ebitda > op && ebitda < rev) {
+          stages.push({ l: ebitda >= 0 ? "EBITDA" : "Rugi EBITDA", signed: ebitda, cost: [["Beban operasional", rev - ebitda]], inc: [] });
+          stages.push({ l: op >= 0 ? "Laba usaha" : "Rugi usaha", signed: op, cost: [["Penyusutan & amortisasi", ebitda - op]], inc: [] });
           curV = op;
-        } else if (op != null && op > 0 && op < rev) {
-          stages.push({ l: "Laba usaha", cost: [["Beban usaha", rev - op]], inc: [] });
+        } else if (op != null && op < rev) {
+          stages.push({ l: op >= 0 ? "Laba usaha" : "Rugi usaha", signed: op, cost: [["Beban usaha", rev - op]], inc: [] });
           curV = op;
         }
 
         const ebtCost = [];
         const ebtInc = [];
-        if (intExp > 0 && intExp < curV) {
+        if (intExp > 0 && intExp < Math.abs(curV || rev)) {
           ebtCost.push(["Beban bunga & keuangan", intExp]);
         }
         const otherNet = (ebt - curV) + (ebtCost.length ? intExp : 0);
         if (otherNet < -rev * 0.001) ebtCost.push([ebtCost.length ? "Beban / rugi lainnya" : "Beban & lain-lain", Math.abs(otherNet)]);
         else if (otherNet > rev * 0.001) ebtInc.push(["Pendapatan lain-lain", otherNet]);
         if (ebtCost.length || ebtInc.length || curV !== ebt) {
-          stages.push({ l: "Laba sebelum pajak", cost: ebtCost, inc: ebtInc });
+          stages.push({ l: ebt >= 0 ? "Laba sebelum pajak" : "Rugi sebelum pajak", signed: ebt, cost: ebtCost, inc: ebtInc });
           curV = ebt;
         }
 
         const taxDiff = curV - ni;
         stages.push({
-          l: "Laba bersih",
+          l: ni >= 0 ? "Laba bersih" : "Rugi bersih",
+          signed: ni,
           cost: taxDiff > 0 ? [["Pajak penghasilan", taxDiff]] : [],
           inc: taxDiff < 0 ? [["Manfaat pajak", Math.abs(taxDiff)]] : [],
         });
@@ -15501,20 +15504,31 @@ function _skBuildModel(code) {
           const col = c0 + si + 1, id = "m" + si, co = s.cost || [], ic = s.inc || [];
           const cs = co.reduce((t, x) => t + x[1], 0);
           const incS = ic.reduce((t, x) => t + x[1], 0);
-          const v = Math.max(1, pv - cs + incS);
+          const rawNet = s.signed != null ? s.signed : (pv - cs + incS);
+          const isLoss = rawNet < 0;
+          const v = Math.max(1, Math.abs(rawNet));
           co.forEach((x, idx) => { if (x[1] <= 0) return; addN(id + "c" + idx, x[0], col, x[1], "c", idx); L.push([prev, id + "c" + idx, x[1]]); });
           ic.forEach((x, idx) => { if (x[1] <= 0) return; addN(id + "i" + idx, x[0], col - 1, x[1], "p", 5 + idx); L.push([id + "i" + idx, id, x[1]]); });
-          addN(id, s.l, col, v, "p", 9);
-          if (pv - cs > 0) L.push([prev, id, pv - cs]);
-          prev = id; pv = v;
+          if (pv >= 0 && isLoss) {
+            const defId = id + "def";
+            addN(defId, "Defisit " + s.l.replace(/^(Rugi|Laba)\s+/i, "").toLowerCase(), col - 1, Math.abs(rawNet), "c", 8, rawNet);
+            L.push([defId, id, Math.abs(rawNet)]);
+          } else if (pv - cs > 0) {
+            L.push([prev, id, pv - cs]);
+          } else if (pv < 0 && isLoss) {
+            L.push([prev, id, Math.min(Math.abs(pv), Math.abs(rawNet))]);
+          }
+          addN(id, s.l, col, v, isLoss ? "c" : "p", 9, rawNet);
+          prev = id; pv = rawNet;
         });
 
-        if (po != null && po > 0 && po < ni && ni - po > ni * 0.005) {
+        if (po != null && Math.abs(ni) > 0 && Math.abs(ni - po) > Math.abs(ni) * 0.005) {
           const lastCol = c0 + stages.length + 1;
-          addN("po", "Pemilik entitas induk", lastCol, po, "p", 0);
-          addN("nci", "Non-pengendali", lastCol, ni - po, "p", 1);
-          L.push([prev, "po", po]);
-          L.push([prev, "nci", ni - po]);
+          const nci = ni - po;
+          addN("po", po >= 0 ? "Pemilik entitas induk" : "Rugi entitas induk", lastCol, Math.abs(po), po >= 0 ? "p" : "c", 0, po);
+          addN("nci", "Non-pengendali", lastCol, Math.abs(nci), nci >= 0 ? "p" : "c", 1, nci);
+          L.push([prev, "po", Math.abs(po)]);
+          L.push([prev, "nci", Math.abs(nci)]);
         }
 
         const qFirst = f.labels[qIdxs[0]] || "";
@@ -15647,7 +15661,7 @@ function _skRenderSvg(m, o) {
     if (isM[x.id] && !sink) {
       g += `<rect x="${lx - 6 * fs}" y="${cy - 18 * fs}" width="${tw(x) + 12 * fs}" height="${38 * fs}" rx="${5 * fs}" fill="rgba(7,14,11,.80)"/>`;
     }
-    g += `<text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:#E8F2EB;font-family:Arial,sans-serif" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}"><title>${x.l}</title>${_skShort(x.l)}</text><text class="sk-v" style="font-size:${F2}px;fill:#A3BBAE;font-family:Arial,sans-serif" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v)}</text>`;
+    g += `<text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:#E8F2EB;font-family:Arial,sans-serif" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}"><title>${x.l}</title>${_skShort(x.l)}</text><text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? "#F28B9C" : "#A3BBAE"};font-family:Arial,sans-serif" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v, x.signed)}</text>`;
   });
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%;height:auto;display:block" role="img" aria-label="Diagram arus laba rugi">${g}</svg>`;
 }
