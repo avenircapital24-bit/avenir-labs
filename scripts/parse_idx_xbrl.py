@@ -332,79 +332,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     cfi = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas investasi', 'Jumlah arus kas bersih dari (untuk) aktivitas investasi'])
     cff = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan', 'Jumlah arus kas bersih dari (untuk) aktivitas pendanaan'])
     
-    # Revenue Breakdown for Sankey Diagram (Target: Revenue By Type / Product / Segment reporting)
-    rev_segments = []
-    ignore_labels = [
-        'service or product name', 'nama produk atau jasa', 'party name', 'nama pihak',
-        'type of revenue', 'catatan untuk tipe pendapatan', 'related parties', 'pihak berelasi',
-        'third parties', 'pihak ketiga', 'tipe pihak', 'type of parties', 'sales and revenue',
-        'penjualan dan pendapatan usaha', 'total', 'jumlah', 'subtotal', 'eliminasi',
-        'tipe pendapatan', 'catatan untuk tipe pendapatan', 'pendapatan dari jasa',
-        'pendapatan dari produk', 'pendapatan jasa', 'pendapatan produk', 'jumlah pendapatan',
-        'total revenue', 'jumlah tipe pendapatan', 'total tipe pendapatan'
-    ]
-
-    company_name_patterns = [
-        'pt.', 'pt ', 'inc', 'corp', 'ltd', 'pte', 'sdn. bhd.', 'co.', 'tbk'
-    ]
-
-    target_sheets = []
-    # 1. First pass: look specifically for "Revenue By Type" or "Jenis/Tipe Pendapatan" sheets (e.g. 1617000, 3617000, 1618000, 3618000)
-    for sname in wb.sheetnames:
-        if 'party' in sname.lower() or 'pihak' in sname.lower() or '10%' in sname.lower():
-            continue
-        if any(p in sname for p in ['1617', '3617', '1618', '3618', '5617', '6617', '7617', '8617']):
-            target_sheets.append(sname)
-
-    # 2. Second pass fallback: general revenue breakdown sheets excluding party sheets
-    if not target_sheets:
-        for sname in wb.sheetnames:
-            if 'party' in sname.lower() or 'pihak' in sname.lower() or '10%' in sname.lower():
-                continue
-            if '1616' in sname or '3616' in sname or '1619' in sname or '3619' in sname:
-                continue
-            if any(p in sname for p in ['1615', '3615', '5615', '6615']):
-                target_sheets.append(sname)
-
-    for sname in target_sheets:
-        ws = wb[sname]
-        rows = list(ws.iter_rows(values_only=True))
-        # Detect if table has explicit Column B for itemized product/service names
-        has_col_b_header = False
-        for r_hdr in range(min(10, len(rows))):
-            row = rows[r_hdr]
-            c2_str = str(row[1] if len(row) > 1 else '').lower()
-            if 'nama produk' in c2_str or 'service or product' in c2_str or 'produk' in c2_str or 'jasa' in c2_str:
-                has_col_b_header = True
-                break
-
-        for row in rows:
-            cell_a = row[0] if len(row) > 0 else None
-            cell_b = row[1] if len(row) > 1 else None
-            cell_c = row[2] if len(row) > 2 else None
-            
-            # Summary rows in XBRL have Column B empty when Column A is category tag
-            if has_col_b_header and not cell_b:
-                continue
-
-            name_val = cell_b if has_col_b_header else (cell_b or cell_a)
-            amt_val = cell_c if has_col_b_header else (cell_c or cell_b)
-            
-            if name_val and isinstance(amt_val, (int, float)) and amt_val > 0:
-                name_str = str(name_val).strip()
-                name_lower = name_str.lower()
-                
-                # Exclude header labels, party labels, company names, and total/summary rows
-                if name_lower in ignore_labels or name_lower.startswith('pihak ') or name_lower.startswith('party ') or name_lower.startswith('catatan '):
-                    continue
-                if name_lower in ['tipe pendapatan', 'pendapatan dari jasa', 'pendapatan dari produk', 'pendapatan jasa', 'pendapatan produk']:
-                    continue
-                if any(cp in name_lower for cp in company_name_patterns) and not ('penjualan' in name_lower or 'pendapatan' in name_lower or 'jasa' in name_lower):
-                    continue
-                    
-                rev_segments.append({'name': name_str, 'value': float(amt_val) * unit_multiplier})
-        if rev_segments:
-            break
+    rev_segments, rev_segments_meta = extract_revenue_by_type(wb, revenue, unit_multiplier, f"{year} {quarter}")
 
     try:
         wb.close()
@@ -457,7 +385,136 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'investing_cash_flow': cfi,
         'financing_cash_flow': cff,
         'rev_segments': rev_segments,
+        'rev_segments_meta': rev_segments_meta,
     }
+
+
+def extract_revenue_by_type(wb, consolidated_revenue, unit_multiplier=1.0, period_label=""):
+    """Extract Revenue By Type breakdown with hierarchy filtering and reconciliation."""
+    ignore_labels = {
+        'service or product name', 'nama produk atau jasa', 'party name', 'nama pihak',
+        'type of revenue', 'catatan untuk tipe pendapatan', 'related parties', 'pihak berelasi',
+        'third parties', 'pihak ketiga', 'tipe pihak', 'type of parties', 'sales and revenue',
+        'penjualan dan pendapatan usaha', 'total', 'jumlah', 'subtotal', 'eliminasi',
+        'jumlah pendapatan', 'total revenue', 'jumlah tipe pendapatan', 'total tipe pendapatan',
+    }
+    grand_total_labels = {'tipe pendapatan', 'type of revenue', 'jumlah pendapatan', 'total revenue'}
+    subtotal_labels = {
+        'pendapatan dari jasa', 'pendapatan dari produk', 'pendapatan jasa', 'pendapatan produk',
+        'revenue from services', 'revenue from products', 'total jasa', 'total produk',
+    }
+    company_name_patterns = ('pt.', 'pt ', 'inc', 'corp', 'ltd', 'pte', 'sdn. bhd.', 'co.', 'tbk')
+
+    target_sheets = []
+    for sname in wb.sheetnames:
+        low = sname.lower()
+        if 'party' in low or 'pihak' in low or '10%' in low:
+            continue
+        if any(p in sname for p in ['1617', '3617', '1618', '3618', '5617', '6617', '7617', '8617']):
+            target_sheets.append(sname)
+            continue
+        ws_chk = wb[sname]
+        for r_idx in range(1, 6):
+            row_vals = [str(ws_chk.cell(r_idx, c).value or '').lower() for c in range(1, 4)]
+            joined = ' '.join(row_vals)
+            if 'revenue by type' in joined or 'tipe pendapatan' in joined or 'jenis pendapatan' in joined:
+                target_sheets.append(sname)
+                break
+
+    if not target_sheets:
+        return [], {'validation_status': 'empty', 'source_sheet': None, 'period': period_label, 'items': []}
+
+    for sname in target_sheets:
+        ws = wb[sname]
+        rows = list(ws.iter_rows(values_only=True))
+        has_col_b_header = False
+        for r_hdr in range(min(10, len(rows))):
+            row = rows[r_hdr]
+            c2_str = str(row[1] if len(row) > 1 else '').lower()
+            if 'nama produk' in c2_str or 'service or product' in c2_str or 'produk' in c2_str or 'jasa' in c2_str:
+                has_col_b_header = True
+                break
+
+        leaves = []
+        subtotals = []
+        for r_idx, row in enumerate(rows, start=1):
+            cell_a = row[0] if len(row) > 0 else None
+            cell_b = row[1] if len(row) > 1 else None
+            cell_c = row[2] if len(row) > 2 else None
+
+            if has_col_b_header and not cell_b:
+                if cell_a and isinstance(cell_c, (int, float)) and cell_c > 0:
+                    a_low = str(cell_a).strip().lower()
+                    if a_low in subtotal_labels:
+                        subtotals.append({
+                            'name': str(cell_a).strip(),
+                            'value': float(cell_c) * unit_multiplier,
+                            'cell': f'C{r_idx}',
+                            'raw_value': float(cell_c),
+                        })
+                continue
+
+            name_val = cell_b if has_col_b_header else (cell_b or cell_a)
+            amt_val = cell_c if has_col_b_header else (cell_c or cell_b)
+            col_letter = 'C' if (has_col_b_header or cell_c is not None) else 'B'
+
+            if name_val and isinstance(amt_val, (int, float)) and amt_val > 0:
+                name_str = str(name_val).strip()
+                name_lower = name_str.lower()
+                if name_lower in ignore_labels or name_lower in grand_total_labels:
+                    continue
+                if name_lower.startswith('pihak ') or name_lower.startswith('party ') or name_lower.startswith('catatan '):
+                    continue
+                if any(cp in name_lower for cp in company_name_patterns) and not ('penjualan' in name_lower or 'pendapatan' in name_lower or 'jasa' in name_lower):
+                    continue
+
+                entry = {
+                    'name': name_str,
+                    'value': float(amt_val) * unit_multiplier,
+                    'cell': f'{col_letter}{r_idx}',
+                    'raw_value': float(amt_val),
+                }
+                if name_lower in subtotal_labels:
+                    subtotals.append(entry)
+                else:
+                    leaves.append(entry)
+
+        if not leaves and not subtotals:
+            continue
+
+        cons_rev = float(consolidated_revenue or 0)
+        leaf_sum = sum(x['value'] for x in leaves)
+        sub_sum = sum(x['value'] for x in subtotals)
+
+        def _reconciles(total):
+            if cons_rev <= 0:
+                return total > 0
+            return abs(total - cons_rev) / cons_rev <= 0.025
+
+        if leaves and _reconciles(leaf_sum):
+            return [{'name': x['name'], 'value': x['value']} for x in leaves], {
+                'validation_status': 'reconciled',
+                'source_sheet': sname,
+                'period': period_label,
+                'items': leaves,
+            }
+        if subtotals and _reconciles(sub_sum):
+            return [{'name': x['name'], 'value': x['value']} for x in subtotals], {
+                'validation_status': 'fallback_subtotal',
+                'source_sheet': sname,
+                'period': period_label,
+                'items': subtotals,
+            }
+        return [], {
+            'validation_status': 'validation_failed',
+            'source_sheet': sname,
+            'period': period_label,
+            'leaf_sum': leaf_sum,
+            'consolidated_revenue': cons_rev,
+            'items': leaves or subtotals,
+        }
+
+    return [], {'validation_status': 'empty', 'source_sheet': None, 'period': period_label, 'items': []}
 
 if __name__ == '__main__':
     if len(sys.argv) < 2:

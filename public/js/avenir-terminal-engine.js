@@ -15368,45 +15368,42 @@ function _skBuildModel(code) {
         const N = [], L = [];
         const addN = (id, l, c, v, k, o) => N.push({ id, l, c, v, k, o });
 
-        // 0. Rincian pendapatan (Revenue Segments) TTM (gabung 4Q atau skalakan dari kuartal terbaru)
+        // 0. Rincian pendapatan (Revenue Segments) TTM (hanya dari 4Q TTM, tanpa fallback kuartal lama & tanpa proportional scaling paksa)
         let c0 = 0;
         const segMap = new Map();
+        const PARENT_SEG_RE = /^(tipe pendapatan|pendapatan dari produk|pendapatan dari jasa|pendapatan produk|pendapatan jasa|total|jumlah|subtotal|penjualan dan pendapatan usaha)/i;
+        let allQuartersHaveSegs = qIdxs.length > 0;
         if (Array.isArray(f.rev_segments)) {
           qIdxs.forEach(idx => {
             const arr = Array.isArray(f.rev_segments[idx]) ? f.rev_segments[idx] : [];
-            arr.forEach(s => {
+            const validArr = arr.filter(s => {
               const nm = String(s?.name || s?.label || '').trim();
               const val = Number(s?.value ?? s?.val ?? 0);
-              if (nm && val > 0) segMap.set(nm, (segMap.get(nm) || 0) + val);
+              return nm && val > 0 && !PARENT_SEG_RE.test(nm);
+            });
+            if (validArr.length < 2) {
+              allQuartersHaveSegs = false;
+              return;
+            }
+            validArr.forEach(s => {
+              const nm = String(s?.name || s?.label || '').trim();
+              const val = Number(s?.value ?? s?.val ?? 0);
+              segMap.set(nm, (segMap.get(nm) || 0) + val);
             });
           });
-          if (segMap.size < 2) {
-            for (let j = f.labels.length - 1; j >= 0; j--) {
-              const arr = Array.isArray(f.rev_segments[j]) ? f.rev_segments[j] : [];
-              if (arr.length >= 2) {
-                arr.forEach(s => {
-                  const nm = String(s?.name || s?.label || '').trim();
-                  const val = Number(s?.value ?? s?.val ?? 0);
-                  if (nm && val > 0) segMap.set(nm, (segMap.get(nm) || 0) + val);
-                });
-                break;
-              }
-            }
-          }
+        } else {
+          allQuartersHaveSegs = false;
         }
         const validSegs = Array.from(segMap.entries()).map(([name, val]) => ({ name, val }));
-        if (validSegs.length >= 2) {
-          const rawSum = validSegs.reduce((a, s) => a + s.val, 0);
-          const scale = rawSum > 0 ? rev / rawSum : 1;
+        const rawSum = validSegs.reduce((a, s) => a + s.val, 0);
+        const reconciled = allQuartersHaveSegs && validSegs.length >= 2 && rawSum > 0 && (Math.abs(rawSum - rev) / rev <= 0.025);
+        if (reconciled) {
           const major = [];
           let otherSeg = 0;
           validSegs.forEach(s => {
-            const v = s.val * scale;
-            if (v / rev < 0.02) otherSeg += v;
-            else major.push({ name: s.name, val: v });
+            if (s.val / rawSum < 0.02) otherSeg += s.val;
+            else major.push({ name: s.name, val: s.val });
           });
-          const allocSum = major.reduce((a, s) => a + s.val, 0) + otherSeg;
-          if (rev - allocSum > rev * 0.005) otherSeg += (rev - allocSum);
           if (otherSeg > 0) major.push({ name: "Lainnya", val: otherSeg });
           if (major.length >= 2) {
             major.sort((a, b) => b.val - a.val);
@@ -15534,10 +15531,11 @@ function _skRenderSvg(m, o) {
   const L = m.L.map(l => l.slice());
   const by = {}; N.forEach(x => { by[x.id] = x; });
   const nc = Math.max(...N.map(x => x.c)) + 1;
-  const fs = o.fs, W = o.W, nw = 14 * o.nwk, gap = 14 * fs, lab = 34 * fs, pad = 16 * fs;
+  const fs = o.fs, W = o.W, nw = 14 * o.nwk, gap = 18 * fs, lab = 38 * fs, pad = 18 * fs;
   const ins = {}, outs = {};
   L.forEach(l => { (outs[l[0]] = outs[l[0]] || []).push(l); (ins[l[1]] = ins[l[1]] || []).push(l); });
-  const tw = (x) => Math.max(x.l.length * 7.2, _skFmt(x.v).length * 6.6) * fs;
+  const _skShort = (s) => (s && s.length > 26 ? s.slice(0, 24).trimEnd() + '…' : (s || ''));
+  const tw = (x) => Math.max(_skShort(x.l).length * 7.2, _skFmt(x.v).length * 6.6) * fs;
 
   const main = [];
   for (let c = 0; c < nc; c++) {
@@ -15620,14 +15618,14 @@ function _skRenderSvg(m, o) {
     if (isM[x.id] && !sink) {
       g += `<rect x="${lx - 6 * fs}" y="${cy - 18 * fs}" width="${tw(x) + 12 * fs}" height="${38 * fs}" rx="${5 * fs}" fill="rgba(7,14,11,.80)"/>`;
     }
-    g += `<text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:#E8F2EB;font-family:Arial,sans-serif" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}">${x.l}</text><text class="sk-v" style="font-size:${F2}px;fill:#A3BBAE;font-family:Arial,sans-serif" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v)}</text>`;
+    g += `<text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:#E8F2EB;font-family:Arial,sans-serif" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}"><title>${x.l}</title>${_skShort(x.l)}</text><text class="sk-v" style="font-size:${F2}px;fill:#A3BBAE;font-family:Arial,sans-serif" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v)}</text>`;
   });
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%;height:auto;display:block" role="img" aria-label="Diagram arus laba rugi">${g}</svg>`;
 }
 
 function _skFull(m) {
   const nc = Math.max(...m.N.map(x => x.c)) + 1;
-  return _skRenderSvg(m, { W: nc > 4 ? 1400 : 1100, k: 300, fs: 1, nwk: 1 });
+  return _skRenderSvg(m, { W: nc > 4 ? 1480 : 1180, k: 340, fs: 1, nwk: 1 });
 }
 
 function _skOpenFull(m) {

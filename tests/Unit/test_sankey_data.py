@@ -5,6 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../../scripts')))
 import sankey_data
+import parse_idx_xbrl
 
 
 class TestSankeyDataTTM(unittest.TestCase):
@@ -35,6 +36,60 @@ class TestSankeyDataTTM(unittest.TestCase):
             self.assertIn('links', entry, f'{sym} missing links')
             self.assertGreater(len(entry['nodes']), 0, f'{sym} has empty nodes')
             self.assertGreater(len(entry['links']), 0, f'{sym} has empty links')
+
+    def test_extract_revenue_by_type_hierarchy_and_reconciliation(self):
+        class DummyWS:
+            def __init__(self, rows):
+                self._rows = rows
+            def iter_rows(self, values_only=True):
+                return self._rows
+            def cell(self, r, c):
+                class C:
+                    def __init__(self, v): self.value = v
+                row = self._rows[r - 1] if r - 1 < len(self._rows) else ()
+                return C(row[c - 1] if c - 1 < len(row) else None)
+
+        class DummyWB:
+            def __init__(self, sheets):
+                self._sheets = sheets
+                self.sheetnames = list(sheets.keys())
+            def __getitem__(self, k):
+                return self._sheets[k]
+
+        # 1. AADI-style hierarchy: grand total + subtotals + leaves -> should keep only leaves & reconcile
+        wb_aadi = DummyWB({
+            '1617000': DummyWS([
+                ('Revenue by type', 'Nama produk atau jasa', 'Jumlah'),
+                ('Tipe pendapatan', 'Tipe pendapatan', 1044192),
+                ('Pendapatan dari produk', 'Pendapatan dari produk', 988355),
+                (None, 'Penjualan batubara', 988355),
+                ('Pendapatan dari jasa', 'Pendapatan dari jasa', 55837),
+                (None, 'Logistik', 48698),
+                (None, 'Lain-lain', 7139),
+            ])
+        })
+        segs, meta = parse_idx_xbrl.extract_revenue_by_type(wb_aadi, 1044192, 1.0, '2026 Q1')
+        self.assertEqual(meta['validation_status'], 'reconciled')
+        self.assertEqual([s['name'] for s in segs], ['Penjualan batubara', 'Logistik', 'Lain-lain'])
+        self.assertAlmostEqual(sum(s['value'] for s in segs), 1044192)
+
+        # 2. Unreconciled breakdown -> validation_failed, no forced scaling
+        wb_bad = DummyWB({
+            '1617000': DummyWS([
+                ('Revenue by type', 'Nama produk atau jasa', 'Jumlah'),
+                (None, 'Produk A', 500),
+                (None, 'Produk B', 100),
+            ])
+        })
+        segs_bad, meta_bad = parse_idx_xbrl.extract_revenue_by_type(wb_bad, 1000, 1.0, '2026 Q3')
+        self.assertEqual(segs_bad, [])
+        self.assertEqual(meta_bad['validation_status'], 'validation_failed')
+
+        # 3. Empty sheet -> empty
+        wb_empty = DummyWB({'1617000': DummyWS([('Revenue by type', None, None)])})
+        segs_empty, meta_empty = parse_idx_xbrl.extract_revenue_by_type(wb_empty, 1000, 1.0, '2026 Q3')
+        self.assertEqual(segs_empty, [])
+        self.assertEqual(meta_empty['validation_status'], 'empty')
 
 
 if __name__ == '__main__':
