@@ -15574,7 +15574,7 @@ function _skRenderSvg(m, o) {
   const L = m.L.map(l => l.slice());
   const by = {}; N.forEach(x => { by[x.id] = x; });
   const nc = Math.max(...N.map(x => x.c)) + 1;
-  const fs = o.fs, W = o.W, nw = 14 * o.nwk, gap = 18 * fs, lab = 38 * fs, pad = 18 * fs;
+  const fs = o.fs, W = o.W, nw = 10 * o.nwk, gap = 22 * fs, lab = 40 * fs, pad = 22 * fs;
   const ins = {}, outs = {};
   L.forEach(l => { (outs[l[0]] = outs[l[0]] || []).push(l); (ins[l[1]] = ins[l[1]] || []).push(l); });
   const _skShort = (s) => (s && s.length > 26 ? s.slice(0, 24).trimEnd() + '…' : (s || ''));
@@ -15657,14 +15657,14 @@ function _skRenderSvg(m, o) {
     ins[id].sort((a, b) => by[a[0]].y - by[b[0]].y).forEach(l => { l.ty = by[id].y + q; q += l[2] * k; });
   });
 
-  let g = "";
+  let g = `<style>.sk-svg .sk-lnk{transition:opacity .18s ease,fill-opacity .18s ease;cursor:pointer}.sk-svg:has(.sk-lnk:hover) .sk-lnk:not(:hover){opacity:.18}.sk-svg .sk-lnk:hover{opacity:1;fill-opacity:.75}</style>`;
   L.forEach(l => {
-    const a = by[l[0]], b = by[l[1]], w = Math.max(l[2] * k, 1), x0 = a.x + nw, x1 = b.x, xm = (x0 + x1) / 2;
-    const col = b.k === "c" ? "rgba(240,128,150,.42)" : "rgba(134,200,120,.40)";
-    g += `<path class="sk-lnk" d="M${x0},${l.sy} C${xm},${l.sy} ${xm},${l.ty} ${x1},${l.ty} L${x1},${l.ty + w} C${xm},${l.ty + w} ${xm},${l.sy + w} ${x0},${l.sy + w} Z" fill="${col}"><title>${a.l} \u2192 ${b.l}: ${_skFmt(l[2])}</title></path>`;
+    const a = by[l[0]], b = by[l[1]], w = Math.max(l[2] * k, 1.5), x0 = a.x + nw, x1 = b.x, dx = x1 - x0, cx0 = x0 + dx * 0.58, cx1 = x1 - dx * 0.58;
+    const col = b.k === "c" ? "rgba(224,71,95,.36)" : "rgba(95,174,75,.34)";
+    g += `<path class="sk-lnk" d="M${x0},${l.sy} C${cx0},${l.sy} ${cx1},${l.ty} ${x1},${l.ty} L${x1},${l.ty + w} C${cx1},${l.ty + w} ${cx0},${l.sy + w} ${x0},${l.sy + w} Z" fill="${col}"><title>${a.l} \u2192 ${b.l}: ${_skFmt(l[2])}</title></path>`;
   });
   N.forEach(x => {
-    g += `<rect x="${x.x}" y="${x.y}" width="${nw}" height="${x.h}" fill="${x.k === "c" ? "#E0475F" : "#5FAE4B"}"><title>${x.l}: ${_skFmt(x.v)}</title></rect>`;
+    g += `<rect class="sk-node" x="${x.x}" y="${x.y}" width="${nw}" height="${x.h}" rx="3" ry="3" fill="${x.k === "c" ? "#E0475F" : "#5FAE4B"}"><title>${x.l}: ${_skFmt(x.v, x.signed)}</title></rect>`;
   });
   N.forEach(x => {
     const cy = x.y + x.h / 2, sink = !outs[x.id], src = !ins[x.id], F1 = 12.5 * fs, F2 = 12 * fs;
@@ -15676,12 +15676,12 @@ function _skRenderSvg(m, o) {
     }
     g += `<text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:#E8F2EB;font-family:Arial,sans-serif" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}"><title>${x.l}</title>${_skShort(x.l)}</text><text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? "#F28B9C" : "#A3BBAE"};font-family:Arial,sans-serif" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v, x.signed)}</text>`;
   });
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%;height:auto;display:block" role="img" aria-label="Diagram arus laba rugi">${g}</svg>`;
+  return `<svg class="sk-svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%;height:auto;display:block" role="img" aria-label="Diagram arus laba rugi">${g}</svg>`;
 }
 
 function _skFull(m) {
   const nc = Math.max(...m.N.map(x => x.c)) + 1;
-  return _skRenderSvg(m, { W: nc > 4 ? 1480 : 1180, k: 340, fs: 1, nwk: 1 });
+  return _skRenderSvg(m, { W: nc > 4 ? 1520 : 1220, k: 360, fs: 1, nwk: 1 });
 }
 
 function _skOpenFull(m) {
