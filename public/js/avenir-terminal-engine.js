@@ -15751,14 +15751,18 @@ function _skBuildSvgMarkup(layout, isDark) {
     const isStrongLoss = x.k === "c" && (x.signed < 0 || /defisit|rugi/i.test(x.l));
     const fillNode = isStrongLoss ? "#DC2626" : (x.k === "c" ? "#E0475F" : "#5FAE4B");
     let pill = "";
+    const hitW = tw(x) + 14 * fs;
+    const hitX = anc === "end" ? (lx - hitW + 6 * fs) : (lx - 6 * fs);
+    const hitBox = `<rect x="${hitX}" y="${cy - 20 * fs}" width="${hitW}" height="${42 * fs}" fill="transparent"/>`;
     if (isM[x.id] && !sink) {
       pill = `<rect x="${lx - 6 * fs}" y="${cy - 18 * fs}" width="${tw(x) + 12 * fs}" height="${38 * fs}" rx="${5 * fs}" fill="${pillBg}"/>`;
     }
     nodes += `<g class="sk-node-grp" data-id="${x.id}" data-label="${x.l}" data-val="${x.signed != null ? x.signed : x.v}" style="cursor:grab">
       <rect class="sk-node" x="${x.x}" y="${x.y}" width="${nw}" height="${x.h}" rx="3" ry="3" fill="${fillNode}"/>
+      ${hitBox}
       ${pill}
-      <text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:${txtMain};font-family:Inter,Arial,sans-serif;pointer-events:none" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}">${_skShort(x.l)}</text>
-      <text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? txtLoss : txtSub};font-family:Inter,Arial,sans-serif;pointer-events:none" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v, x.signed)}</text>
+      <text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:${txtMain};font-family:Inter,Arial,sans-serif" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}">${_skShort(x.l)}</text>
+      <text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? txtLoss : txtSub};font-family:Inter,Arial,sans-serif" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v, x.signed)}</text>
     </g>`;
   });
 
