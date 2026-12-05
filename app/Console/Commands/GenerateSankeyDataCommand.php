@@ -27,9 +27,9 @@ class GenerateSankeyDataCommand extends Command
         }
 
         $symbols = DB::table('emiten_financials')
-            ->select('symbol')
+            ->select('kode')
             ->distinct()
-            ->pluck('symbol');
+            ->pluck('kode');
 
         $generated = 0;
         foreach ($symbols as $sym) {
@@ -42,8 +42,9 @@ class GenerateSankeyDataCommand extends Command
             }
 
             $quarters = DB::table('emiten_financials')
-                ->where('symbol', $sym)
-                ->whereIn('quarter', [1, 2, 3, 4])
+                ->where('kode', $sym)
+                ->where('period_type', 'Quarterly')
+                ->whereIn('quarter', ['1', '2', '3', '4', 1, 2, 3, 4])
                 ->orderByDesc('year')
                 ->orderByDesc('quarter')
                 ->limit(4)
