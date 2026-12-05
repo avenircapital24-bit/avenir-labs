@@ -15569,7 +15569,7 @@ function _skBuildModel(code) {
   return null;
 }
 
-function _skRenderSvg(m, o) {
+function _skComputeLayout(m, o, savedPos) {
   const N = m.N.map(x => Object.assign({}, x));
   const L = m.L.map(l => l.slice());
   const by = {}; N.forEach(x => { by[x.id] = x; });
@@ -15578,7 +15578,7 @@ function _skRenderSvg(m, o) {
   const ins = {}, outs = {};
   L.forEach(l => { (outs[l[0]] = outs[l[0]] || []).push(l); (ins[l[1]] = ins[l[1]] || []).push(l); });
   const _skShort = (s) => (s && s.length > 26 ? s.slice(0, 24).trimEnd() + '…' : (s || ''));
-  const tw = (x) => Math.max(_skShort(x.l).length * 7.2, _skFmt(x.v).length * 6.6) * fs;
+  const tw = (x) => Math.max(_skShort(x.l).length * 7.2, _skFmt(x.v, x.signed).length * 6.6) * fs;
 
   const main = [];
   for (let c = 0; c < nc; c++) {
@@ -15621,7 +15621,6 @@ function _skRenderSvg(m, o) {
     inf.forEach(x => { x.y = iy + (slot(x) - x.h) / 2; iy += slot(x) + gap; });
   }
 
-  // Per-column collision avoidance so loss/deficit nodes never overlap labels
   for (let c = 0; c < nc; c++) {
     const colNodes = N.filter(x => x.c === c).sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
     for (let i = 1; i < colNodes.length; i++) {
@@ -15646,8 +15645,21 @@ function _skRenderSvg(m, o) {
   const mr = 14 + Math.max(...N.filter(x => x.c === nc - 1).map(tw));
   if (!N.some(x => x.c === 0 && !isM[x.id])) ml = 12;
   const X = (c) => ml + c * (W - ml - mr - nw) / Math.max(nc - 1, 1);
-  N.forEach(x => { x.x = X(x.c); });
+  N.forEach(x => {
+    x.x = X(x.c);
+    if (savedPos && savedPos[x.id]) {
+      x.x = Number(savedPos[x.id].x) || x.x;
+      x.y = Number(savedPos[x.id].y) || x.y;
+    }
+  });
 
+  const revNode = by["rev"] || N.find(x => /pendapatan|revenue/i.test(x.l)) || N[0];
+  const revBase = revNode ? Math.max(revNode.v, 1) : 1;
+  return { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, _skShort, revBase };
+}
+
+function _skBuildSvgMarkup(layout, isDark) {
+  const { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, _skShort } = layout;
   Object.keys(outs).forEach(id => {
     let q = 0;
     outs[id].sort((a, b) => by[a[1]].y - by[b[1]].y).forEach(l => { l.sy = by[id].y + q; q += l[2] * k; });
@@ -15657,26 +15669,47 @@ function _skRenderSvg(m, o) {
     ins[id].sort((a, b) => by[a[0]].y - by[b[0]].y).forEach(l => { l.ty = by[id].y + q; q += l[2] * k; });
   });
 
-  let g = `<style>.sk-svg .sk-lnk{transition:opacity .18s ease,fill-opacity .18s ease;cursor:pointer}.sk-svg:has(.sk-lnk:hover) .sk-lnk:not(:hover){opacity:.18}.sk-svg .sk-lnk:hover{opacity:1;fill-opacity:.75}</style>`;
+  const txtMain = isDark ? "#E8F2EB" : "#0F172A";
+  const txtSub = isDark ? "#A3BBAE" : "#475569";
+  const txtLoss = isDark ? "#F28B9C" : "#DC2626";
+  const pillBg = isDark ? "rgba(7,14,11,.84)" : "rgba(255,255,255,.92)";
+
+  let paths = "";
   L.forEach(l => {
     const a = by[l[0]], b = by[l[1]], w = Math.max(l[2] * k, 1.5), x0 = a.x + nw, x1 = b.x, dx = x1 - x0, cx0 = x0 + dx * 0.58, cx1 = x1 - dx * 0.58;
-    const col = b.k === "c" ? "rgba(224,71,95,.36)" : "rgba(95,174,75,.34)";
-    g += `<path class="sk-lnk" d="M${x0},${l.sy} C${cx0},${l.sy} ${cx1},${l.ty} ${x1},${l.ty} L${x1},${l.ty + w} C${cx1},${l.ty + w} ${cx0},${l.sy + w} ${x0},${l.sy + w} Z" fill="${col}"><title>${a.l} \u2192 ${b.l}: ${_skFmt(l[2])}</title></path>`;
+    const isLossLink = b.k === "c" && (b.signed < 0 || /defisit|rugi/i.test(b.l));
+    const col = isLossLink ? "rgba(220,38,38,.42)" : (b.k === "c" ? "rgba(224,71,95,.35)" : "rgba(95,174,75,.34)");
+    paths += `<path class="sk-lnk" data-src="${a.id}" data-tgt="${b.id}" data-label="${a.l} → ${b.l}" data-val="${l[2]}" d="M${x0},${l.sy} C${cx0},${l.sy} ${cx1},${l.ty} ${x1},${l.ty} L${x1},${l.ty + w} C${cx1},${l.ty + w} ${cx0},${l.sy + w} ${x0},${l.sy + w} Z" fill="${col}"/>`;
   });
-  N.forEach(x => {
-    g += `<rect class="sk-node" x="${x.x}" y="${x.y}" width="${nw}" height="${x.h}" rx="3" ry="3" fill="${x.k === "c" ? "#E0475F" : "#5FAE4B"}"><title>${x.l}: ${_skFmt(x.v, x.signed)}</title></rect>`;
-  });
+
+  let nodes = "";
   N.forEach(x => {
     const cy = x.y + x.h / 2, sink = !outs[x.id], src = !ins[x.id], F1 = 12.5 * fs, F2 = 12 * fs;
     let lx, anc;
     if (src && !isM[x.id]) { lx = x.x - 8; anc = "end"; }
     else { lx = x.x + nw + 8; anc = "start"; }
+    const isStrongLoss = x.k === "c" && (x.signed < 0 || /defisit|rugi/i.test(x.l));
+    const fillNode = isStrongLoss ? "#DC2626" : (x.k === "c" ? "#E0475F" : "#5FAE4B");
+    let pill = "";
     if (isM[x.id] && !sink) {
-      g += `<rect x="${lx - 6 * fs}" y="${cy - 18 * fs}" width="${tw(x) + 12 * fs}" height="${38 * fs}" rx="${5 * fs}" fill="rgba(7,14,11,.80)"/>`;
+      pill = `<rect x="${lx - 6 * fs}" y="${cy - 18 * fs}" width="${tw(x) + 12 * fs}" height="${38 * fs}" rx="${5 * fs}" fill="${pillBg}"/>`;
     }
-    g += `<text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:#E8F2EB;font-family:Arial,sans-serif" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}"><title>${x.l}</title>${_skShort(x.l)}</text><text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? "#F28B9C" : "#A3BBAE"};font-family:Arial,sans-serif" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v, x.signed)}</text>`;
+    nodes += `<g class="sk-node-grp" data-id="${x.id}" data-label="${x.l}" data-val="${x.signed != null ? x.signed : x.v}" style="cursor:grab">
+      <rect class="sk-node" x="${x.x}" y="${x.y}" width="${nw}" height="${x.h}" rx="3" ry="3" fill="${fillNode}"/>
+      ${pill}
+      <text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:${txtMain};font-family:Inter,Arial,sans-serif;pointer-events:none" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}">${_skShort(x.l)}</text>
+      <text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? txtLoss : txtSub};font-family:Inter,Arial,sans-serif;pointer-events:none" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v, x.signed)}</text>
+    </g>`;
   });
-  return `<svg class="sk-svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%;height:auto;display:block" role="img" aria-label="Diagram arus laba rugi">${g}</svg>`;
+
+  return { paths, nodes, W, H };
+}
+
+function _skRenderSvg(m, o) {
+  const isDark = !document.documentElement.classList.contains('light') && (document.documentElement.classList.contains('dark') || getComputedStyle(document.body).backgroundColor !== 'rgb(255, 255, 255)');
+  const layout = _skComputeLayout(m, o, null);
+  const { paths, nodes, W, H } = _skBuildSvgMarkup(layout, isDark);
+  return `<svg class="sk-svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%;height:auto;display:block" role="img" aria-label="Diagram arus laba rugi"><g class="sk-vp">${paths}${nodes}</g></svg>`;
 }
 
 function _skFull(m) {
@@ -15684,14 +15717,251 @@ function _skFull(m) {
   return _skRenderSvg(m, { W: nc > 4 ? 1520 : 1220, k: 360, fs: 1, nwk: 1 });
 }
 
-function _skOpenFull(m) {
+function _skMountInteractiveCanvas(container, m, code, opts) {
+  opts = opts || {};
+  const lsKey = 'avn_sankey_layout_' + (code || 'DEFAULT');
+  const nc = Math.max(...m.N.map(x => x.c)) + 1;
+  const baseOpts = { W: nc > 4 ? 1520 : 1220, k: 360, fs: 1, nwk: 1 };
+  const isDark = !document.documentElement.classList.contains('light') && (document.documentElement.classList.contains('dark') || getComputedStyle(document.body).backgroundColor !== 'rgb(255, 255, 255)');
+
+  let savedPos = null;
+  try { savedPos = JSON.parse(localStorage.getItem(lsKey) || 'null'); } catch (e) {}
+  let layout = _skComputeLayout(m, baseOpts, savedPos);
+  let locked = false;
+  let tx = 0, ty = 0, scale = 1;
+
+  const tbBg = isDark ? 'rgba(13,22,17,0.92)' : 'rgba(248,250,252,0.95)';
+  const tbBr = isDark ? '#1E3326' : '#CBD5E1';
+  const tbTx = isDark ? '#CFE3D6' : '#1E293B';
+  const btnCss = `background:transparent;border:1px solid ${tbBr};color:${tbTx};border-radius:6px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;`;
+
+  container.innerHTML = `
+    <div class="sk-canvas-wrap" style="position:relative;border:1px solid ${tbBr};border-radius:10px;overflow:hidden;background:${isDark ? '#070E0B' : '#FFFFFF'}">
+      <div class="sk-toolbar" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;background:${tbBg};border-bottom:1px solid ${tbBr}">
+        <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+          <button type="button" data-act="zoom-in" style="${btnCss}">＋ Zoom</button>
+          <button type="button" data-act="zoom-out" style="${btnCss}">－ Zoom</button>
+          <button type="button" data-act="fit" style="${btnCss}">Fit</button>
+          <button type="button" data-act="auto" style="${btnCss}">Auto Layout</button>
+          <button type="button" data-act="reset" style="${btnCss}">Reset</button>
+          <button type="button" data-act="save" style="${btnCss}">Save Layout</button>
+          <button type="button" data-act="lock" style="${btnCss}">🔓 Unlocked</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+          <button type="button" data-act="svg" style="${btnCss}">SVG</button>
+          <button type="button" data-act="png" style="${btnCss}">PNG</button>
+          ${opts.isFullscreen ? '' : `<button type="button" data-act="full" style="${btnCss}">⛶ Fullscreen</button>`}
+        </div>
+      </div>
+      <div class="sk-stage" style="position:relative;width:100%;height:${opts.isFullscreen ? 'calc(100vh - 110px)' : '560px'};overflow:hidden;touch-action:none;cursor:grab">
+        <svg class="sk-svg" viewBox="0 0 ${layout.W} ${layout.H}" style="width:100%;height:100%;display:block" role="img" aria-label="Diagram arus laba rugi">
+          <style>
+            .sk-svg .sk-lnk{transition:opacity .16s ease,fill-opacity .16s ease;cursor:pointer}
+            .sk-svg.has-hover .sk-lnk,.sk-svg.has-hover .sk-node-grp{opacity:.18}
+            .sk-svg.has-hover .sk-lnk.is-hi,.sk-svg.has-hover .sk-node-grp.is-hi{opacity:1;fill-opacity:.78}
+          </style>
+          <g class="sk-vp"></g>
+        </svg>
+        <div class="sk-tip" style="position:absolute;pointer-events:none;display:none;z-index:20;padding:7px 10px;border-radius:7px;font-size:11.5px;line-height:1.4;background:${isDark ? 'rgba(9,17,13,.96)' : 'rgba(15,23,42,.95)'};color:#F8FAFC;border:1px solid ${tbBr};box-shadow:0 8px 20px rgba(0,0,0,.35)"></div>
+      </div>
+    </div>
+  `;
+
+  const svg = container.querySelector('.sk-svg');
+  const vp = container.querySelector('.sk-vp');
+  const stage = container.querySelector('.sk-stage');
+  const tip = container.querySelector('.sk-tip');
+
+  const applyTransform = () => {
+    vp.setAttribute('transform', `translate(${tx},${ty}) scale(${scale})`);
+  };
+
+  const renderGraph = () => {
+    const markup = _skBuildSvgMarkup(layout, isDark);
+    vp.innerHTML = markup.paths + markup.nodes;
+    vp.querySelectorAll('.sk-node-grp').forEach(grp => {
+      grp.style.cursor = locked ? 'default' : 'grab';
+    });
+    applyTransform();
+  };
+  renderGraph();
+
+  const svgPoint = (clientX, clientY) => {
+    const rect = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const sx = (clientX - rect.left) * (vb.width / Math.max(rect.width, 1));
+    const sy = (clientY - rect.top) * (vb.height / Math.max(rect.height, 1));
+    return { x: (sx - tx) / scale, y: (sy - ty) / scale };
+  };
+
+  // Hover highlight & Tooltip
+  const clearHover = () => {
+    svg.classList.remove('has-hover');
+    vp.querySelectorAll('.is-hi').forEach(el => el.classList.remove('is-hi'));
+    tip.style.display = 'none';
+  };
+
+  stage.addEventListener('pointermove', (e) => {
+    if (dragNode || panning) { tip.style.display = 'none'; return; }
+    const lnk = e.target.closest('.sk-lnk');
+    const ng = e.target.closest('.sk-node-grp');
+    if (lnk) {
+      svg.classList.add('has-hover');
+      vp.querySelectorAll('.is-hi').forEach(el => el.classList.remove('is-hi'));
+      lnk.classList.add('is-hi');
+      const sId = lnk.getAttribute('data-src'), tId = lnk.getAttribute('data-tgt');
+      vp.querySelector(`.sk-node-grp[data-id="${sId}"]`)?.classList.add('is-hi');
+      vp.querySelector(`.sk-node-grp[data-id="${tId}"]`)?.classList.add('is-hi');
+      const val = Number(lnk.getAttribute('data-val') || 0);
+      const pct = ((Math.abs(val) / layout.revBase) * 100).toFixed(2);
+      tip.innerHTML = `<b>${lnk.getAttribute('data-label')}</b><br>${_skFmt(val)} (${pct}% rev)`;
+      tip.style.display = 'block';
+    } else if (ng) {
+      svg.classList.add('has-hover');
+      vp.querySelectorAll('.is-hi').forEach(el => el.classList.remove('is-hi'));
+      ng.classList.add('is-hi');
+      const id = ng.getAttribute('data-id');
+      vp.querySelectorAll(`.sk-lnk[data-src="${id}"], .sk-lnk[data-tgt="${id}"]`).forEach(l => l.classList.add('is-hi'));
+      const val = Number(ng.getAttribute('data-val') || 0);
+      const pct = ((Math.abs(val) / layout.revBase) * 100).toFixed(2);
+      tip.innerHTML = `<b>${ng.getAttribute('data-label')}</b><br>${_skFmt(Math.abs(val), val)} (${pct}% rev)`;
+      tip.style.display = 'block';
+    } else {
+      clearHover();
+      return;
+    }
+    const r = stage.getBoundingClientRect();
+    tip.style.left = Math.min(e.clientX - r.left + 12, r.width - 190) + 'px';
+    tip.style.top = Math.max(e.clientY - r.top - 42, 8) + 'px';
+  });
+  stage.addEventListener('pointerleave', clearHover);
+
+  // Draggable nodes & Pan/Pinch
+  let dragNode = null, dragOff = { x: 0, y: 0 }, panning = false, panStart = { x: 0, y: 0, tx: 0, ty: 0 };
+  const activePtrs = new Map();
+  let pinchDist0 = null, scale0 = 1;
+
+  stage.addEventListener('pointerdown', (e) => {
+    activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePtrs.size === 2) {
+      const pts = Array.from(activePtrs.values());
+      pinchDist0 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      scale0 = scale;
+      panning = false; dragNode = null;
+      return;
+    }
+    const ng = !locked ? e.target.closest('.sk-node-grp') : null;
+    if (ng) {
+      const id = ng.getAttribute('data-id');
+      dragNode = layout.by[id] || null;
+      if (dragNode) {
+        const pt = svgPoint(e.clientX, e.clientY);
+        dragOff = { x: pt.x - dragNode.x, y: pt.y - dragNode.y };
+        ng.style.cursor = 'grabbing';
+        stage.setPointerCapture(e.pointerId);
+      }
+    } else {
+      panning = true;
+      panStart = { x: e.clientX, y: e.clientY, tx, ty };
+      stage.style.cursor = 'grabbing';
+      stage.setPointerCapture(e.pointerId);
+    }
+  });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (activePtrs.has(e.pointerId)) activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePtrs.size === 2 && pinchDist0) {
+      const pts = Array.from(activePtrs.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      scale = Math.max(0.4, Math.min(3.0, scale0 * (dist / pinchDist0)));
+      applyTransform();
+      return;
+    }
+    if (dragNode) {
+      const pt = svgPoint(e.clientX, e.clientY);
+      dragNode.x = pt.x - dragOff.x;
+      dragNode.y = pt.y - dragOff.y;
+      renderGraph();
+    } else if (panning) {
+      const rect = svg.getBoundingClientRect();
+      const vb = svg.viewBox.baseVal;
+      tx = panStart.tx + (e.clientX - panStart.x) * (vb.width / Math.max(rect.width, 1));
+      ty = panStart.ty + (e.clientY - panStart.y) * (vb.height / Math.max(rect.height, 1));
+      applyTransform();
+    }
+  });
+
+  const endPtr = (e) => {
+    activePtrs.delete(e.pointerId);
+    if (activePtrs.size < 2) pinchDist0 = null;
+    dragNode = null; panning = false;
+    stage.style.cursor = 'grab';
+  };
+  stage.addEventListener('pointerup', endPtr);
+  stage.addEventListener('pointercancel', endPtr);
+
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    scale = Math.max(0.4, Math.min(3.0, scale * factor));
+    applyTransform();
+  }, { passive: false });
+
+  // Toolbar Actions
+  container.querySelector('.sk-toolbar').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const act = btn.getAttribute('data-act');
+    if (act === 'zoom-in') { scale = Math.min(3.0, scale * 1.2); applyTransform(); }
+    else if (act === 'zoom-out') { scale = Math.max(0.4, scale / 1.2); applyTransform(); }
+    else if (act === 'fit') { tx = 0; ty = 0; scale = 1; applyTransform(); }
+    else if (act === 'auto') { layout = _skComputeLayout(m, baseOpts, null); tx = 0; ty = 0; scale = 1; renderGraph(); }
+    else if (act === 'reset') { try { localStorage.removeItem(lsKey); } catch (er) {} layout = _skComputeLayout(m, baseOpts, null); tx = 0; ty = 0; scale = 1; renderGraph(); }
+    else if (act === 'save') {
+      const pos = {};
+      layout.N.forEach(n => { pos[n.id] = { x: Math.round(n.x * 10) / 10, y: Math.round(n.y * 10) / 10 }; });
+      try { localStorage.setItem(lsKey, JSON.stringify(pos)); } catch (er) {}
+      const old = btn.textContent; btn.textContent = '✓ Saved'; setTimeout(() => { btn.textContent = old; }, 1400);
+    }
+    else if (act === 'lock') {
+      locked = !locked;
+      btn.textContent = locked ? '🔒 Locked' : '🔓 Unlocked';
+      renderGraph();
+    }
+    else if (act === 'full') { _skOpenFull(m, code); }
+    else if (act === 'svg' || act === 'png') {
+      const ser = new XMLSerializer().serializeToString(svg);
+      const blob = new Blob([ser], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      if (act === 'svg') {
+        const a = document.createElement('a'); a.href = url; a.download = `${code || 'sankey'}_income_flow.svg`; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } else {
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.createElement('canvas'); cv.width = layout.W * 2; cv.height = layout.H * 2;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = isDark ? '#070E0B' : '#FFFFFF';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.drawImage(img, 0, 0, cv.width, cv.height);
+          const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `${code || 'sankey'}_income_flow.png`; a.click();
+          URL.revokeObjectURL(url);
+        };
+        img.src = url;
+      }
+    }
+  });
+}
+
+function _skOpenFull(m, code) {
   if (!m) return;
   const o = document.createElement("div");
   o.className = "sk-ov";
   o.style.cssText = "position:fixed;inset:0;z-index:9999;background:#070E0B;display:flex;flex-direction:column";
-  o.innerHTML = `<div style="display:flex;align-items:baseline;gap:10px;padding:14px 16px;border-bottom:1px solid #1C3025;color:#E8F2EB;font:13px Arial,sans-serif"><b>Arus Laba Rugi</b><span style="color:#8BA092;font-size:11.5px;flex:1">${m.per}</span><button type="button" style="background:transparent;border:1px solid #24382D;color:#A3BBAE;border-radius:999px;padding:6px 14px;font-size:12px;cursor:pointer">Tutup</button></div><div style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px"><div style="width:1400px;max-width:none">${_skFull(m)}</div></div>`;
+  o.innerHTML = `<div style="display:flex;align-items:baseline;gap:10px;padding:14px 16px;border-bottom:1px solid #1C3025;color:#E8F2EB;font:13px Inter,Arial,sans-serif"><b>Arus Laba Rugi ${code ? '· ' + code : ''}</b><span style="color:#8BA092;font-size:11.5px;flex:1">${m.per}</span><button type="button" class="sk-close-full" style="background:transparent;border:1px solid #24382D;color:#A3BBAE;border-radius:999px;padding:6px 14px;font-size:12px;cursor:pointer">Tutup</button></div><div class="sk-full-body" style="flex:1;padding:10px;overflow:hidden"></div>`;
   document.body.appendChild(o);
-  o.querySelector("button").onclick = () => o.remove();
+  o.querySelector(".sk-close-full").onclick = () => o.remove();
+  _skMountInteractiveCanvas(o.querySelector(".sk-full-body"), m, code, { isFullscreen: true });
 }
 
 function drawSankey(code) {
@@ -15715,16 +15985,9 @@ function drawSankey(code) {
   if (hd) hd.innerHTML = "";
   if (nt) nt.innerHTML = "";
 
-  const cw = container.parentElement?.clientWidth || container.clientWidth || window.innerWidth || 0;
-  if (cw && cw < 900) {
-    container.innerHTML = _skFull(m) + `<div style="text-align:center;font-size:11px;color:#8BA092;margin-top:6px;cursor:zoom-in">Ketuk untuk perbesar</div>`;
-    container.style.cursor = "zoom-in";
-    container.onclick = () => _skOpenFull(m);
-  } else {
-    container.innerHTML = _skFull(m);
-    container.style.cursor = "";
-    container.onclick = null;
-  }
+  container.onclick = null;
+  container.style.cursor = "";
+  _skMountInteractiveCanvas(container, m, code, { isFullscreen: false });
 }
 
 let snkZoomLevel = 1.0;
