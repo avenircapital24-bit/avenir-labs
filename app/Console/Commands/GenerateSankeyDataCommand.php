@@ -43,10 +43,13 @@ class GenerateSankeyDataCommand extends Command
 
             $quarters = DB::table('emiten_financials')
                 ->where('kode', $sym)
-                ->where('period_type', 'Quarterly')
-                ->whereIn('quarter', ['1', '2', '3', '4', 1, 2, 3, 4])
+                ->where(function ($q) {
+                    $q->whereIn('period', ['Q1', 'Q2', 'Q3', 'Q4', '1', '2', '3', '4'])
+                      ->orWhereIn('quarter', ['Q1', 'Q2', 'Q3', 'Q4', '1', '2', '3', '4', 1, 2, 3, 4]);
+                })
                 ->orderByDesc('year')
                 ->orderByDesc('quarter')
+                ->orderByDesc('period')
                 ->limit(4)
                 ->get();
 
