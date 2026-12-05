@@ -15404,22 +15404,82 @@ function _skBuildModel(code) {
           return CANON_SEG[low] || raw;
         };
         let allQuartersHaveSegs = qIdxs.length > 0;
+        const _getCleanSegs = (idx) => {
+          if (!Array.isArray(f.rev_segments) || idx < 0 || idx >= f.rev_segments.length) return [];
+          const arr = Array.isArray(f.rev_segments[idx]) ? f.rev_segments[idx] : [];
+          return arr.filter(s => {
+            const nm = String(s?.name || s?.label || '').trim();
+            const val = Number(s?.value ?? s?.val ?? 0);
+            return nm && val > 0 && !PARENT_SEG_RE.test(nm);
+          }).map(s => ({
+            name: canonSegName(s?.name || s?.label || ''),
+            val: Number(s?.value ?? s?.val ?? 0),
+          }));
+        };
+        const _parseYrQ = (lbl) => {
+          const mm = String(lbl || '').match(/(\d{2,4})\s*Q([1-4])/i);
+          return mm ? { y: mm[1], q: Number(mm[2]) } : null;
+        };
+        const _ytdRevFor = (idx) => {
+          const cur = _parseYrQ(f.labels[idx]);
+          if (!cur) return (Number(f.rev_q?.[idx]) || 0) * 1000;
+          let sum = 0;
+          for (let j = 0; j <= idx; j++) {
+            const p = _parseYrQ(f.labels[j]);
+            if (p && p.y === cur.y && p.q <= cur.q) sum += (Number(f.rev_q?.[j]) || 0);
+          }
+          return sum * 1000;
+        };
+        const _alignUnit = (segs, targetRevK) => {
+          const rawS = segs.reduce((a, s) => a + s.val, 0);
+          if (rawS <= 0 || targetRevK <= 0) return { segs, factor: 1, isYtd: false };
+          const factors = [1e-6, 1e-3, 1, 1e3, 1e6];
+          let bestF = 1, bestErr = Infinity;
+          factors.forEach(fc => {
+            const err = Math.abs(Math.log10((rawS * fc) / targetRevK));
+            if (err < bestErr) { bestErr = err; bestF = fc; }
+          });
+          return {
+            segs: segs.map(s => ({ name: s.name, val: s.val * bestF })),
+            factor: bestF,
+            sum: rawS * bestF,
+          };
+        };
+
         if (Array.isArray(f.rev_segments)) {
           qIdxs.forEach(idx => {
-            const arr = Array.isArray(f.rev_segments[idx]) ? f.rev_segments[idx] : [];
-            const validArr = arr.filter(s => {
-              const nm = String(s?.name || s?.label || '').trim();
-              const val = Number(s?.value ?? s?.val ?? 0);
-              return nm && val > 0 && !PARENT_SEG_RE.test(nm);
-            });
-            if (validArr.length < 2) {
+            const curClean = _getCleanSegs(idx);
+            if (curClean.length < 2) {
               allQuartersHaveSegs = false;
               return;
             }
-            validArr.forEach(s => {
-              const nm = canonSegName(s?.name || s?.label || '');
-              const val = Number(s?.value ?? s?.val ?? 0);
-              segMap.set(nm, (segMap.get(nm) || 0) + val);
+            const revK = (Number(f.rev_q?.[idx]) || 0) * 1000;
+            const ytdK = _ytdRevFor(idx);
+            const curInfo = _parseYrQ(f.labels[idx]);
+            // Cek apakah raw segs merupakan YTD kumulatif (misal Q2/Q3/Q4 > 1.25x rev_q standalone dan dekat dengan ytdK)
+            const asStandalone = _alignUnit(curClean, revK);
+            const asYtd = _alignUnit(curClean, ytdK);
+            const isYtd = curInfo && curInfo.q > 1 && ytdK > revK * 1.25 &&
+              Math.abs(asYtd.sum - ytdK) / Math.max(ytdK, 1) < Math.abs(asStandalone.sum - revK) / Math.max(revK, 1);
+
+            if (isYtd && idx > 0) {
+              const prevClean = _getCleanSegs(idx - 1);
+              const prevInfo = _parseYrQ(f.labels[idx - 1]);
+              if (prevClean.length >= 2 && prevInfo && prevInfo.y === curInfo.y) {
+                const prevYtdK = _ytdRevFor(idx - 1);
+                const prevAligned = _alignUnit(prevClean, prevYtdK);
+                const prevMap = new Map();
+                prevAligned.segs.forEach(s => prevMap.set(s.name, (prevMap.get(s.name) || 0) + s.val));
+                asYtd.segs.forEach(s => {
+                  const diff = s.val - (prevMap.get(s.name) || 0);
+                  if (diff > 0) segMap.set(s.name, (segMap.get(s.name) || 0) + diff);
+                });
+                return;
+              }
+            }
+
+            asStandalone.segs.forEach(s => {
+              segMap.set(s.name, (segMap.get(s.name) || 0) + s.val);
             });
           });
         } else {
@@ -15427,7 +15487,7 @@ function _skBuildModel(code) {
         }
         const validSegs = Array.from(segMap.entries()).map(([name, val]) => ({ name, val }));
         const rawSum = validSegs.reduce((a, s) => a + s.val, 0);
-        const reconciled = allQuartersHaveSegs && validSegs.length >= 2 && rawSum > 0 && (Math.abs(rawSum - rev) / rev <= 0.025);
+        const reconciled = allQuartersHaveSegs && validSegs.length >= 2 && rawSum > 0 && (Math.abs(rawSum - rev) / rev <= 0.03);
         if (reconciled) {
           const major = [];
           let otherSeg = 0;
