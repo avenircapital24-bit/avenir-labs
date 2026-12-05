@@ -15315,9 +15315,9 @@ function _skBuildModel(code) {
         return has ? s * 1000 : null;
       };
       const rev = sumField(f.rev_q) || 0;
-      const gp = sumField(f.gp_q);
-      const op = sumField(f.op_q);
-      const ebitda = sumField(f.ebitda_q);
+      const gp = sumField(f.gp_q || f.gp);
+      const op = sumField(f.op_q || f.op);
+      const ebitda = sumField(f.ebitda_q || f.ebitda);
       const ebt = sumField(f.ebt_q) || 0;
       const ni = sumField(f.ni_q) || 0;
       const po = sumField(f.po_q);

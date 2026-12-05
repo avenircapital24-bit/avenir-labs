@@ -1190,7 +1190,10 @@ class BuildTerminalDataCommand extends Command
             $general_admin_expenses[] = $gaEx > 0 ? $gaEx : null;
             $interest_expense[] = $interestExpense > 0 ? $interestExpense : null;
             $depreciation[] = $depreciationVal;
-            $rev_segments[] = [];
+            $rawSegs = !empty($f->rev_segments)
+                ? (is_string($f->rev_segments) ? json_decode($f->rev_segments, true) : (array)$f->rev_segments)
+                : [];
+            $rev_segments[] = is_array($rawSegs) ? $rawSegs : [];
             $shortTermLiab[] = (isset($f->short_term_liabilities) && $f->short_term_liabilities !== null) ? (float)$f->short_term_liabilities : null;
             $longTermLiab[] = (isset($f->long_term_liabilities) && $f->long_term_liabilities !== null) ? (float)$f->long_term_liabilities : null;
             $debt[] = $debtVal;
@@ -1492,8 +1495,11 @@ class BuildTerminalDataCommand extends Command
             'rev' => array_values($rev),
             'rev_q' => array_values($rev),
             'gp' => array_values($gp),
+            'gp_q' => array_values($gp),
             'op' => array_values($op),
+            'op_q' => array_values($op),
             'ebitda' => array_values($ebitda),
+            'ebitda_q' => array_values($ebitda),
             'ebt' => array_values($ebt),
             'ebt_q' => array_values($ebt),
             'selling_expenses' => array_values($selling_expenses),
