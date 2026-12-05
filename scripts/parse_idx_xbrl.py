@@ -389,6 +389,38 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     }
 
 
+CANONICAL_SEGMENT_MAP = {
+    'ethanol': 'Etanol',
+    'etanol': 'Etanol',
+    'carbon dioxide': 'Karbon dioksida',
+    'karbon dioksida': 'Karbon dioksida',
+    'fertilizer': 'Pupuk',
+    'fertilizers': 'Pupuk',
+    'pupuk': 'Pupuk',
+    'others': 'Lainnya',
+    'other': 'Lainnya',
+    'lain-lain': 'Lainnya',
+    'lainnya': 'Lainnya',
+    'coal': 'Batubara',
+    'coal sales': 'Penjualan batubara',
+    'penjualan batubara': 'Penjualan batubara',
+    'logistics': 'Logistik',
+    'logistik': 'Logistik',
+    'gold': 'Emas',
+    'emas': 'Emas',
+    'nickel ore': 'Bijih nikel',
+    'bijih nikel': 'Bijih nikel',
+    'ferronickel': 'Feronikel',
+    'feronikel': 'Feronikel',
+}
+
+
+def canonical_segment_name(name):
+    raw = str(name or '').strip()
+    low = ' '.join(raw.lower().split())
+    return CANONICAL_SEGMENT_MAP.get(low, raw)
+
+
 def extract_revenue_by_type(wb, consolidated_revenue, unit_multiplier=1.0, period_label=""):
     """Extract Revenue By Type breakdown with hierarchy filtering and reconciliation."""
     ignore_labels = {
@@ -468,8 +500,10 @@ def extract_revenue_by_type(wb, consolidated_revenue, unit_multiplier=1.0, perio
                 if any(cp in name_lower for cp in company_name_patterns) and not ('penjualan' in name_lower or 'pendapatan' in name_lower or 'jasa' in name_lower):
                     continue
 
+                canon_name = canonical_segment_name(name_str)
                 entry = {
-                    'name': name_str,
+                    'name': canon_name,
+                    'raw_name': name_str,
                     'value': float(amt_val) * unit_multiplier,
                     'cell': f'{col_letter}{r_idx}',
                     'raw_value': float(amt_val),

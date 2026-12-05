@@ -70,7 +70,7 @@ class TestSankeyDataTTM(unittest.TestCase):
         })
         segs, meta = parse_idx_xbrl.extract_revenue_by_type(wb_aadi, 1044192, 1.0, '2026 Q1')
         self.assertEqual(meta['validation_status'], 'reconciled')
-        self.assertEqual([s['name'] for s in segs], ['Penjualan batubara', 'Logistik', 'Lain-lain'])
+        self.assertEqual([s['name'] for s in segs], ['Penjualan batubara', 'Logistik', 'Lainnya'])
         self.assertAlmostEqual(sum(s['value'] for s in segs), 1044192)
 
         # 2. Unreconciled breakdown -> validation_failed, no forced scaling
@@ -90,6 +90,12 @@ class TestSankeyDataTTM(unittest.TestCase):
         segs_empty, meta_empty = parse_idx_xbrl.extract_revenue_by_type(wb_empty, 1000, 1.0, '2026 Q3')
         self.assertEqual(segs_empty, [])
         self.assertEqual(meta_empty['validation_status'], 'empty')
+
+    def test_canonical_segment_mapping_moli(self):
+        self.assertEqual(parse_idx_xbrl.canonical_segment_name('Ethanol'), 'Etanol')
+        self.assertEqual(parse_idx_xbrl.canonical_segment_name('Carbon dioxide'), 'Karbon dioksida')
+        self.assertEqual(parse_idx_xbrl.canonical_segment_name('Fertilizer'), 'Pupuk')
+        self.assertEqual(parse_idx_xbrl.canonical_segment_name('Others'), 'Lainnya')
 
 
 if __name__ == '__main__':

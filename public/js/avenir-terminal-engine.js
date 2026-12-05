@@ -15372,6 +15372,35 @@ function _skBuildModel(code) {
         let c0 = 0;
         const segMap = new Map();
         const PARENT_SEG_RE = /^(tipe pendapatan|pendapatan dari produk|pendapatan dari jasa|pendapatan produk|pendapatan jasa|total|jumlah|subtotal|penjualan dan pendapatan usaha)/i;
+        const CANON_SEG = {
+          'ethanol': 'Etanol',
+          'etanol': 'Etanol',
+          'carbon dioxide': 'Karbon dioksida',
+          'karbon dioksida': 'Karbon dioksida',
+          'fertilizer': 'Pupuk',
+          'fertilizers': 'Pupuk',
+          'pupuk': 'Pupuk',
+          'others': 'Lainnya',
+          'other': 'Lainnya',
+          'lain-lain': 'Lainnya',
+          'lainnya': 'Lainnya',
+          'coal': 'Batubara',
+          'coal sales': 'Penjualan batubara',
+          'penjualan batubara': 'Penjualan batubara',
+          'logistics': 'Logistik',
+          'logistik': 'Logistik',
+          'gold': 'Emas',
+          'emas': 'Emas',
+          'nickel ore': 'Bijih nikel',
+          'bijih nikel': 'Bijih nikel',
+          'ferronickel': 'Feronikel',
+          'feronikel': 'Feronikel',
+        };
+        const canonSegName = (s) => {
+          const raw = String(s || '').trim();
+          const low = raw.toLowerCase().replace(/\s+/g, ' ');
+          return CANON_SEG[low] || raw;
+        };
         let allQuartersHaveSegs = qIdxs.length > 0;
         if (Array.isArray(f.rev_segments)) {
           qIdxs.forEach(idx => {
@@ -15386,7 +15415,7 @@ function _skBuildModel(code) {
               return;
             }
             validArr.forEach(s => {
-              const nm = String(s?.name || s?.label || '').trim();
+              const nm = canonSegName(s?.name || s?.label || '');
               const val = Number(s?.value ?? s?.val ?? 0);
               segMap.set(nm, (segMap.get(nm) || 0) + val);
             });
