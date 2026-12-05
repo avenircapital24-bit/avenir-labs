@@ -15582,7 +15582,7 @@ function _skRenderSvg(m, o) {
 
   const main = [];
   for (let c = 0; c < nc; c++) {
-    const cand = N.filter(x => x.c === c && x.k === "p").sort((a, b) => (ins[b.id] ? 1 : 0) - (ins[a.id] ? 1 : 0) || b.v - a.v);
+    const cand = N.filter(x => x.c === c && (x.o === 9 || x.k === "p")).sort((a, b) => (b.o === 9 ? 1 : 0) - (a.o === 9 ? 1 : 0) || (ins[b.id] ? 1 : 0) - (ins[a.id] ? 1 : 0) || b.v - a.v);
     main.push(cand[0] || null);
   }
   if (main[0] && (!outs[main[0].id] || N.filter(x => x.c === 0).length > 1)) main[0] = null;
@@ -15607,7 +15607,7 @@ function _skRenderSvg(m, o) {
     const po = outs[P.id] || [];
     const costs = po.filter(l => !isM[l[1]] && by[l[1]].k === "c").map(l => by[l[1]]).sort((a, b) => a.o - b.o);
     const cOut = costs.reduce((a, x) => a + x.v, 0);
-    M.y = P.y + cOut * k;
+    M.y = P.y + Math.min(cOut, P.v) * k;
     let cur = M.y - gap;
     for (let i = costs.length - 1; i >= 0; i--) {
       const x = costs[i], sl = slot(x);
@@ -15619,6 +15619,19 @@ function _skRenderSvg(m, o) {
     const inf = (ins[M.id] || []).filter(l => !isM[l[0]]).map(l => by[l[0]]).sort((a, b) => a.o - b.o);
     let iy = Math.max(P.y + P.h, M.y + M.h) + gap * 1.6;
     inf.forEach(x => { x.y = iy + (slot(x) - x.h) / 2; iy += slot(x) + gap; });
+  }
+
+  // Per-column collision avoidance so loss/deficit nodes never overlap labels
+  for (let c = 0; c < nc; c++) {
+    const colNodes = N.filter(x => x.c === c).sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
+    for (let i = 1; i < colNodes.length; i++) {
+      const prevN = colNodes[i - 1], curN = colNodes[i];
+      const prevBottom = (prevN.y ?? 0) + prevN.h + Math.max(0, (slot(prevN) - prevN.h) / 2);
+      const curHalfPad = Math.max(0, (slot(curN) - curN.h) / 2);
+      if ((curN.y ?? 0) - curHalfPad < prevBottom + gap) {
+        curN.y = prevBottom + gap + curHalfPad;
+      }
+    }
   }
 
   let minY = Infinity, maxY = -Infinity;
