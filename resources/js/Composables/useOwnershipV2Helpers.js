@@ -2311,6 +2311,84 @@ export function computeKongloMove5(snapshots, idxA, idxB, kongloDir, eodData) {
   };
 }
 
+const _splitFactorCache = new WeakMap();
+
+function getSplitFactorsByTicker(sr) {
+  if (!Array.isArray(sr) || sr.length < 2) return null;
+  if (_splitFactorCache.has(sr)) return _splitFactorCache.get(sr);
+
+  const monthTotals = new Map();
+  sr.forEach((s, i) => {
+    const issuers = s?.issuers || {};
+    Object.keys(issuers).forEach((t) => {
+      const tkr = t.toUpperCase();
+      let sumSh = 0;
+      let sumPct = 0;
+      (issuers[t] || []).forEach((e) => {
+        const sh = Number(e?.shares || 0);
+        const pct = Number(e?.pct || 0);
+        if (sh > 0 && pct > 0) {
+          sumSh += sh;
+          sumPct += pct;
+        }
+      });
+      if (sumPct > 1.0 && sumSh > 0) {
+        if (!monthTotals.has(tkr)) monthTotals.set(tkr, new Array(sr.length).fill(0));
+        monthTotals.get(tkr)[i] = sumSh / (sumPct / 100);
+      }
+    });
+  });
+
+  const monthFactors = {};
+  const monthDates = sr.map((s) => s?.date || '');
+  monthTotals.forEach((arr, tkr) => {
+    let latestTot = 0;
+    for (let i = arr.length - 1; i >= 0; i--) {
+      if (arr[i] > 0) {
+        latestTot = arr[i];
+        break;
+      }
+    }
+    if (!latestTot) return;
+    const fArr = new Array(sr.length).fill(1);
+    let hasSplit = false;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] > 0) {
+        const rawRatio = latestTot / arr[i];
+        if (rawRatio >= 1.8 || rawRatio <= 0.55) {
+          const rounded = Math.round(rawRatio);
+          fArr[i] = (rounded >= 2 && Math.abs(rawRatio - rounded) < 0.02 * rawRatio) ? rounded : rawRatio;
+          hasSplit = true;
+        }
+      }
+    }
+    if (hasSplit) {
+      // Backfill earlier missing months with the earliest known split factor
+      let carry = 1;
+      for (let i = fArr.length - 1; i >= 0; i--) {
+        if (arr[i] > 0) carry = fArr[i];
+        else fArr[i] = carry;
+      }
+      monthFactors[tkr] = fArr;
+    }
+  });
+
+  const res = { monthFactors, monthDates };
+  _splitFactorCache.set(sr, res);
+  return res;
+}
+
+function getSplitFactorAtDate(splitMap, tkr, isoDate) {
+  const fArr = splitMap?.monthFactors?.[tkr];
+  const dates = splitMap?.monthDates;
+  if (!fArr || !dates || !dates.length) return 1;
+  if (!isoDate || isoDate <= dates[0]) return fArr[0] || 1;
+  for (let i = dates.length - 1; i >= 0; i--) {
+    if (dates[i] && dates[i] <= isoDate) return fArr[i] || 1;
+  }
+  return fArr[0] || 1;
+}
+
 export function buildPrdAktivitas(entityObj, rawData, historyData, eodData) {
   const nk = normalizeInvestorName(entityObj?.name || entityObj?.nama || '');
   const isGroup = !!entityObj?.isGroup;
@@ -2318,6 +2396,7 @@ export function buildPrdAktivitas(entityObj, rawData, historyData, eodData) {
   const okTicker = (t) => !entityObj?.tikMap || !!entityObj.tikMap[t];
 
   const sr = rawData?.monthlyData?.satu || historyData?.monthlyData?.satu || [];
+  const splitMap = getSplitFactorsByTicker(sr);
   const dly = [];
 
   // 1. Laporan IDX (POJK 4/2024)
@@ -2411,7 +2490,15 @@ export function buildPrdAktivitas(entityObj, rawData, historyData, eodData) {
     });
   });
 
-  // 4. Sisa KSEI 1% bulanan
+  // 4. Sisa KSEI 1% bulanan (dinormalisasi ke unit saham pasca-split agar selaras dengan harga EOD)
+  dly.forEach((x) => {
+    const f = getSplitFactorAtDate(splitMap, x.t, x.d);
+    if (f !== 1) {
+      x.ds *= f;
+      if (x.px) x.px /= f;
+    }
+  });
+
   const rows = [];
   const shAtMonth = (i, t) => {
     if (!okTicker(t)) return 0;
@@ -2420,7 +2507,8 @@ export function buildPrdAktivitas(entityObj, rawData, historyData, eodData) {
     l.forEach((e) => {
       if (matchFn(e.investor)) x += Number(e.shares || 0);
     });
-    return x;
+    const f = splitMap?.monthFactors?.[t]?.[i] || 1;
+    return x * f;
   };
 
   const tickers = new Set();
