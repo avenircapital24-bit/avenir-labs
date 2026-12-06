@@ -2003,6 +2003,7 @@ export const GROUP_KEYWORDS = {
   'Bayan / Low Tuck Kwong': ['LOW TUCK KWONG'],
   'Prajogo Pangestu': ['PRAJOGO PANGESTU'],
   'Salim Group': ['ANTHONI SALIM', 'ANTHONY SALIM', 'SALIM', 'INDOLIFE', 'FIRST PACIFIC'],
+  'Jardine Matheson Southeast Asia Limited': ['JARDINE', 'ASTRA', 'SAKA INDUSTRIAL ARJAYA'],
 };
 
 export function getGroupInitials(label) {
