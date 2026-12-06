@@ -639,6 +639,12 @@ class OwnershipController extends Controller
             $latestDbDate = substr((string) $latestDbDate, 0, 10);
             $ytdFloor = substr($latestDbDate, 0, 4) . '-01-06';
 
+            $latestIhsgDate = DB::table('market_snapshots')
+                ->where('symbol_or_metric', 'IHSG')
+                ->where('value', '>', 0)
+                ->max('date');
+            $latestIhsgDate = $latestIhsgDate ? substr((string) $latestIhsgDate, 0, 10) : null;
+
             $existing = is_file($filePath) ? json_decode((string) @file_get_contents($filePath), true) : null;
             $days = (is_array($existing) && !empty($existing['days']) && is_array($existing['days']))
                 ? array_values($existing['days'])
@@ -646,11 +652,17 @@ class OwnershipController extends Controller
             $cMap = (is_array($existing) && !empty($existing['c']) && is_array($existing['c']))
                 ? $existing['c']
                 : [];
+            $existingIhsg = (is_array($existing) && !empty($existing['ihsg']['d']) && is_array($existing['ihsg']['d']) && !empty($existing['ihsg']['c']) && is_array($existing['ihsg']['c']))
+                ? $existing['ihsg']
+                : null;
+            $lastIhsgJsonDate = ($existingIhsg && !empty($existingIhsg['d'])) ? (string) end($existingIhsg['d']) : null;
+            $needsIhsgSync = ($existingIhsg === null) || ($latestIhsgDate !== null && ($lastIhsgJsonDate === null || $lastIhsgJsonDate < $latestIhsgDate));
+
             $firstJsonDate = !empty($days) ? (string) $days[0] : null;
             $lastJsonDate = !empty($days) ? (string) end($days) : null;
             $needsYtdBackfill = !empty($firstJsonDate) && $firstJsonDate > $ytdFloor;
 
-            if ($forceDate === null && !$needsYtdBackfill && !empty($days) && !empty($cMap) && $lastJsonDate >= $latestDbDate) {
+            if ($forceDate === null && !$needsYtdBackfill && !$needsIhsgSync && !empty($days) && !empty($cMap) && $lastJsonDate >= $latestDbDate) {
                 @file_put_contents($metaPath, $lastJsonDate, LOCK_EX);
                 return $filePath;
             }
@@ -696,71 +708,103 @@ class OwnershipController extends Controller
                 $byDay[$day][$tkr] = (floor($px) == $px) ? (int) $px : $px;
             }
 
-            if (empty($byDay)) {
+            if (empty($byDay) && !$needsIhsgSync) {
                 if ($lastJsonDate) {
                     @file_put_contents($metaPath, $lastJsonDate, LOCK_EX);
                 }
                 return $filePath;
             }
 
-            if ($isColdBuild) {
-                $mergedDays = array_keys($byDay);
-                sort($mergedDays);
-                $allTickers = [];
-                foreach ($byDay as $dayMap) {
-                    foreach ($dayMap as $tkr => $_) {
-                        $allTickers[$tkr] = true;
-                    }
-                }
-                ksort($allTickers);
-                $newC = [];
-                foreach ($allTickers as $tkr => $_) {
-                    $arr = [];
-                    foreach ($mergedDays as $d) {
-                        $arr[] = $byDay[$d][$tkr] ?? 0;
-                    }
-                    $newC[$tkr] = $arr;
-                }
-                $days = $mergedDays;
-                $cMap = $newC;
-            } else {
-                $dayIndex = array_flip($days);
-                $allDaysMap = array_fill_keys($days, true);
-                foreach ($byDay as $d => $_) {
-                    $allDaysMap[$d] = true;
-                }
-                $mergedDays = array_keys($allDaysMap);
-                sort($mergedDays);
-
-                $allTickers = array_fill_keys(array_keys($cMap), true);
-                foreach ($byDay as $dayMap) {
-                    foreach ($dayMap as $tkr => $_) {
-                        $allTickers[$tkr] = true;
-                    }
-                }
-                ksort($allTickers);
-
-                $newC = [];
-                foreach ($allTickers as $tkr => $_) {
-                    $oldArr = $cMap[$tkr] ?? null;
-                    $arr = [];
-                    foreach ($mergedDays as $d) {
-                        if (isset($byDay[$d])) {
-                            $arr[] = $byDay[$d][$tkr] ?? 0;
-                        } elseif ($oldArr !== null && isset($dayIndex[$d])) {
-                            $arr[] = $oldArr[$dayIndex[$d]] ?? 0;
-                        } else {
-                            $arr[] = 0;
+            if (!empty($byDay)) {
+                if ($isColdBuild) {
+                    $mergedDays = array_keys($byDay);
+                    sort($mergedDays);
+                    $allTickers = [];
+                    foreach ($byDay as $dayMap) {
+                        foreach ($dayMap as $tkr => $_) {
+                            $allTickers[$tkr] = true;
                         }
                     }
-                    $newC[$tkr] = $arr;
+                    ksort($allTickers);
+                    $newC = [];
+                    foreach ($allTickers as $tkr => $_) {
+                        $arr = [];
+                        foreach ($mergedDays as $d) {
+                            $arr[] = $byDay[$d][$tkr] ?? 0;
+                        }
+                        $newC[$tkr] = $arr;
+                    }
+                    $days = $mergedDays;
+                    $cMap = $newC;
+                } else {
+                    $dayIndex = array_flip($days);
+                    $allDaysMap = array_fill_keys($days, true);
+                    foreach ($byDay as $d => $_) {
+                        $allDaysMap[$d] = true;
+                    }
+                    $mergedDays = array_keys($allDaysMap);
+                    sort($mergedDays);
+
+                    $allTickers = array_fill_keys(array_keys($cMap), true);
+                    foreach ($byDay as $dayMap) {
+                        foreach ($dayMap as $tkr => $_) {
+                            $allTickers[$tkr] = true;
+                        }
+                    }
+                    ksort($allTickers);
+
+                    $newC = [];
+                    foreach ($allTickers as $tkr => $_) {
+                        $oldArr = $cMap[$tkr] ?? null;
+                        $arr = [];
+                        foreach ($mergedDays as $d) {
+                            if (isset($byDay[$d])) {
+                                $arr[] = $byDay[$d][$tkr] ?? 0;
+                            } elseif ($oldArr !== null && isset($dayIndex[$d])) {
+                                $arr[] = $oldArr[$dayIndex[$d]] ?? 0;
+                            } else {
+                                $arr[] = 0;
+                            }
+                        }
+                        $newC[$tkr] = $arr;
+                    }
+                    $days = $mergedDays;
+                    $cMap = $newC;
                 }
-                $days = $mergedDays;
-                $cMap = $newC;
+            }
+
+            $ihsgPayload = $existingIhsg;
+            if (!empty($days) && ($needsIhsgSync || !empty($byDay))) {
+                $ihsgStart = (string) $days[0];
+                $ihsgRows = DB::table('market_snapshots')
+                    ->select('date', 'value')
+                    ->where('symbol_or_metric', 'IHSG')
+                    ->where('value', '>', 0)
+                    ->where('date', '>=', $ihsgStart)
+                    ->orderBy('date', 'asc')
+                    ->get();
+
+                $ihsgD = [];
+                $ihsgC = [];
+                foreach ($ihsgRows as $row) {
+                    $val = (float) $row->value;
+                    if ($val <= 0) {
+                        continue;
+                    }
+                    $ihsgD[] = substr((string) $row->date, 0, 10);
+                    $ihsgC[] = round($val, 3);
+                }
+                if (!empty($ihsgD)) {
+                    $ihsgPayload = ['d' => $ihsgD, 'c' => $ihsgC];
+                }
             }
 
             if (!empty($days)) {
-                $json = json_encode(['days' => $days, 'c' => $cMap], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $payload = ['days' => $days, 'c' => $cMap];
+                if ($ihsgPayload !== null) {
+                    $payload['ihsg'] = $ihsgPayload;
+                }
+                $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 if ($json !== false) {
                     $tmpFile = $filePath . '.tmp.' . getmypid();
                     if (@file_put_contents($tmpFile, $json, LOCK_EX) !== false) {

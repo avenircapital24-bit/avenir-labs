@@ -2500,7 +2500,11 @@ export function computePrdReturn(entityObj, holdList, rawData, historyData, eodD
   return then > 0 ? 100 * (now / then - 1) : null;
 }
 
-export function getAvIHSG() {
+export function getAvIHSG(eodData = null) {
+  const E = eodData || (typeof window !== 'undefined' ? window.AVENIR_EOD : null);
+  if (E && E.ihsg && Array.isArray(E.ihsg.d) && E.ihsg.d.length && Array.isArray(E.ihsg.c)) {
+    return E.ihsg;
+  }
   if (typeof window !== 'undefined' && window.AVENIR_IHSG && Array.isArray(window.AVENIR_IHSG.d)) {
     return window.AVENIR_IHSG;
   }
@@ -2508,7 +2512,7 @@ export function getAvIHSG() {
 }
 
 export function computeTimeWeightedVsIhsg(entityObj, holdList, aktivitasRows, eodData) {
-  const ih = getAvIHSG();
+  const ih = getAvIHSG(eodData);
   const E = eodData || (typeof window !== 'undefined' ? window.AVENIR_EOD : null);
   const W = typeof window !== 'undefined' ? window.AVENIR_EODW : null;
   if (!ih || !Array.isArray(ih.d) || !E || !Array.isArray(E.days) || !E.days.length) return null;
@@ -2524,6 +2528,15 @@ export function computeTimeWeightedVsIhsg(entityObj, holdList, aktivitasRows, eo
     ...((W && Array.isArray(W.days)) ? W.days.filter((d) => d < E.days[0]) : []),
     ...E.days,
   ];
+  let lastIhsg = 0;
+  const ihsgFirstDay = ih.d[0] || '';
+  combinedDays.forEach((d) => {
+    if (idx[d] > 0) {
+      lastIhsg = idx[d];
+    } else if (lastIhsg > 0 && d >= ihsgFirstDay) {
+      idx[d] = lastIhsg;
+    }
+  });
   let dias = combinedDays.filter((d) => idx[d] > 0 && d >= oneYearAgo);
   if (dias.length < 8) dias = combinedDays.filter((d) => idx[d] > 0).slice(-8);
   if (dias.length < 2) return null;
