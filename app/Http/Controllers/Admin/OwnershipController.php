@@ -116,6 +116,25 @@ class OwnershipController extends Controller
             ];
         }
 
+        $lbreMonths = [];
+        $lbreYears = ['2025', '2026'];
+        $lbrePath = Storage::disk('public')->path('ownership_data/lbre_data.json');
+        if (file_exists($lbrePath)) {
+            $decodedLbre = json_decode((string) file_get_contents($lbrePath), true);
+            if (is_array($decodedLbre)) {
+                foreach ($decodedLbre as $ym => $tickersMap) {
+                    if (!preg_match('/^(\d{4})-(\d{2})$/', (string) $ym, $m) || !is_array($tickersMap)) {
+                        continue;
+                    }
+                    if (!in_array($m[1], $lbreYears, true)) {
+                        $lbreYears[] = $m[1];
+                    }
+                    $lbreMonths[$ym] = array_keys($tickersMap);
+                }
+            }
+        }
+        sort($lbreYears);
+
         return Inertia::render('Admin/Ownership/Index', [
             'recentSnapshots' => $recentSnapshots,
             'snapshotCounts' => $snapshotCounts,
@@ -126,6 +145,10 @@ class OwnershipController extends Controller
             'issuers' => $issuers,
             'manualInputs' => $manualInputs,
             'kongloMeta' => $kongloMeta,
+            'lbreMatrix' => [
+                'years' => $lbreYears,
+                'months' => $lbreMonths,
+            ],
         ]);
     }
 

@@ -16,7 +16,9 @@ import {
     Layers, 
     ShieldAlert, 
     CheckCircle2, 
-    X 
+    X,
+    Search,
+    Check
 } from '@lucide/vue';
 import Swal from 'sweetalert2';
 import { QuillEditor } from '@vueup/vue-quill';
@@ -29,6 +31,7 @@ const props = defineProps({
     issuers: { type: Array, default: () => [] },
     manualInputs: { type: Array, default: () => [] },
     kongloMeta: { type: Object, default: null },
+    lbreMatrix: { type: Object, default: () => ({ years: ['2025', '2026'], months: {} }) },
 });
 
 const snapSearch = ref(props.filters?.search || '');
@@ -81,9 +84,49 @@ function toggleSnapFiles(id) {
     expandedSnapFiles.value[id] = !expandedSnapFiles.value[id];
 }
 
-const activeTab = ref('excel'); // 'excel' | 'manual' | 'backup'
+const activeTab = ref('excel'); // 'excel' | 'manual' | 'backup' | 'matrix'
 const searchIssuer = ref('');
 const filterGroup = ref('');
+const matrixSearch = ref('');
+
+const MATRIX_MONTHS = [
+    { num: '01', label: 'Jan' },
+    { num: '02', label: 'Feb' },
+    { num: '03', label: 'Mar' },
+    { num: '04', label: 'Apr' },
+    { num: '05', label: 'Mei' },
+    { num: '06', label: 'Jun' },
+    { num: '07', label: 'Jul' },
+    { num: '08', label: 'Agu' },
+    { num: '09', label: 'Sep' },
+    { num: '10', label: 'Okt' },
+    { num: '11', label: 'Nov' },
+    { num: '12', label: 'Des' },
+];
+
+const lbreMonthSets = computed(() => {
+    const out = {};
+    const months = props.lbreMatrix?.months || {};
+    for (const [ym, arr] of Object.entries(months)) {
+        out[ym] = new Set(Array.isArray(arr) ? arr : []);
+    }
+    return out;
+});
+
+const matrixYears = computed(() => props.lbreMatrix?.years?.length ? props.lbreMatrix.years : ['2025', '2026']);
+
+const filteredMatrixIssuers = computed(() => {
+    const q = matrixSearch.value.trim().toLowerCase();
+    if (!q) return props.issuers;
+    return props.issuers.filter(s =>
+        (s.code || '').toLowerCase().includes(q) || (s.name || '').toLowerCase().includes(q)
+    );
+});
+
+const hasLbreMonth = (code, year, monthNum) => {
+    const set = lbreMonthSets.value[`${year}-${monthNum}`];
+    return set ? set.has(code) : false;
+};
 
 // Daily Excel Upload Form
 const formDaily = useForm({
@@ -602,6 +645,19 @@ const loadBumiExample = () => {
                         class="py-3 px-4 text-sm border-b-2 transition-colors flex items-center gap-2">
                     <Download class="w-4 h-4" />
                     Backup & Migration JSON
+                </button>
+
+                <button @click="activeTab = 'matrix'" 
+                        :class="[activeTab === 'matrix' ? 'border-emerald-500 text-emerald-400 font-bold' : 'border-transparent text-gray-400 hover:text-gray-200']"
+                        class="py-3 px-4 text-sm border-b-2 transition-colors flex items-center gap-2">
+                    <Layers class="w-4 h-4" />
+                    Matriks Kelengkapan Bulanan
+                    <span class="px-2 py-0.5 text-[11px] rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-semibold">
+                        {{ matrixYears[0] }} - {{ matrixYears[matrixYears.length - 1] }}
+                    </span>
+                    <span class="px-2 py-0.5 text-[11px] rounded-full bg-gray-800 text-gray-300 font-semibold">
+                        {{ props.issuers.length }} Emiten
+                    </span>
                 </button>
             </div>
 
@@ -1171,6 +1227,108 @@ const loadBumiExample = () => {
                             <input type="file" id="importJsonFile" @change="handleJsonImport" accept=".json" class="hidden">
                         </label>
                     </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: MATRIKS KELENGKAPAN BULANAN (REGISTRASI / LBRE) -->
+            <div v-show="activeTab === 'matrix'" class="bg-[#1A1A1A] rounded-xl border border-gray-800 shadow-md overflow-hidden">
+                <div class="p-5 border-b border-gray-800 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div>
+                        <h3 class="text-base font-bold text-white flex items-center gap-2">
+                            <Layers class="w-4 h-4 text-emerald-400" />
+                            Matriks Status Upload Emiten per Bulan (Registrasi / LBRE)
+                        </h3>
+                        <p class="text-xs text-gray-400 mt-1">
+                            Tabel pemantauan kelengkapan file Registrasi / LBRE bulanan ({{ matrixYears[0] }} - {{ matrixYears[matrixYears.length - 1] }}, 12 kolom per tahun). Scroll ke samping dan ke bawah untuk melihat semua bulan &amp; emiten.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div class="flex items-center gap-3 text-xs text-gray-300 mr-2">
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 inline-flex items-center justify-center"><Check class="w-3 h-3" /></span>
+                                Sudah Di-upload
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded bg-rose-500/15 border border-rose-500/40 text-rose-400 inline-flex items-center justify-center"><X class="w-3 h-3" /></span>
+                                Belum Di-upload
+                            </span>
+                        </div>
+                        <div class="relative">
+                            <Search class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                                v-model="matrixSearch"
+                                type="text"
+                                placeholder="Cari kode / nama emiten (mis: AADI)"
+                                class="pl-8 pr-3 py-1.5 bg-[#111111] border border-gray-700 rounded-lg text-xs text-white placeholder-gray-500 focus:border-emerald-500 focus:ring-0 w-64"
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="max-h-[65vh] overflow-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="sticky top-0 z-30 bg-[#141A16]">
+                            <tr class="border-b border-gray-800">
+                                <th rowspan="2" class="sticky left-0 z-40 bg-[#141A16] px-4 py-3 font-bold text-gray-300 uppercase tracking-wider min-w-[240px] border-r border-gray-800">
+                                    EMITEN
+                                </th>
+                                <th
+                                    v-for="yr in matrixYears"
+                                    :key="`yr-${yr}`"
+                                    colspan="12"
+                                    class="px-3 py-2 text-center font-bold text-gray-200 uppercase tracking-wider border-r border-gray-800"
+                                >
+                                    TAHUN {{ yr }}
+                                </th>
+                            </tr>
+                            <tr class="border-b border-gray-800 bg-[#111613]">
+                                <template v-for="yr in matrixYears" :key="`mos-${yr}`">
+                                    <th
+                                        v-for="mo in MATRIX_MONTHS"
+                                        :key="`${yr}-${mo.num}`"
+                                        class="px-2 py-2 text-center font-semibold text-gray-400 min-w-[44px] border-r border-gray-800/60"
+                                    >
+                                        {{ mo.label }}
+                                    </th>
+                                </template>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-800/70">
+                            <tr v-for="stock in filteredMatrixIssuers" :key="stock.code" class="hover:bg-[#1E2420] transition-colors">
+                                <td class="sticky left-0 z-20 bg-[#1A1A1A] px-4 py-2.5 border-r border-gray-800 whitespace-nowrap">
+                                    <span class="font-bold text-white">{{ stock.code }}</span>
+                                    <span class="text-gray-400 ml-2 text-[11px] truncate inline-block max-w-[155px] align-bottom">{{ stock.name }}</span>
+                                </td>
+                                <template v-for="yr in matrixYears" :key="`${stock.code}-${yr}`">
+                                    <td
+                                        v-for="mo in MATRIX_MONTHS"
+                                        :key="`${stock.code}-${yr}-${mo.num}`"
+                                        class="px-1.5 py-2 text-center border-r border-gray-800/40"
+                                    >
+                                        <span
+                                            v-if="hasLbreMonth(stock.code, yr, mo.num)"
+                                            :title="`${stock.code} · ${mo.label} ${yr}: Sudah Di-upload`"
+                                            class="inline-flex w-5 h-5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 items-center justify-center"
+                                        >
+                                            <Check class="w-3 h-3" />
+                                        </span>
+                                        <span
+                                            v-else
+                                            :title="`${stock.code} · ${mo.label} ${yr}: Belum Di-upload`"
+                                            class="inline-flex w-5 h-5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-400 items-center justify-center"
+                                        >
+                                            <X class="w-3 h-3" />
+                                        </span>
+                                    </td>
+                                </template>
+                            </tr>
+                            <tr v-if="filteredMatrixIssuers.length === 0">
+                                <td :colspan="1 + matrixYears.length * 12" class="px-4 py-8 text-center text-gray-500">
+                                    Tidak ada emiten yang cocok dengan pencarian "{{ matrixSearch }}".
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
 
