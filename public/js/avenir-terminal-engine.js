@@ -13496,7 +13496,7 @@ function drawValuation(code) {
       } : null,
       { 
         label: code + ' (' + MN + ' ' + curDisplayNum + ')', 
-        data: (M === 'pe' && !isHeroLoss) ? smoothArr.map(v => (v != null && v > 0) ? v : null) : smoothArr, 
+        data: smoothArr, 
         borderColor: heroColor,
         borderWidth: 1.4, 
         backgroundColor: heroGradient,
@@ -13506,10 +13506,9 @@ function drawValuation(code) {
         pointHoverBackgroundColor: heroColor,
         pointHoverBorderColor: '#090d16',
         pointHoverBorderWidth: 1.4,
-        tension: 0.28, 
-        cubicInterpolationMode: 'monotone',
+        tension: 0, 
         yAxisID: 'y',
-        spanGaps: true,
+        spanGaps: false,
         order: 1,
         isHero: true
       },
