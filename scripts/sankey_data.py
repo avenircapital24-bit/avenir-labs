@@ -251,7 +251,11 @@ def main():
 
     ok_cnt = 0
     for fp in args.files:
-        res = parse_workbook(fp)
+        try:
+            res = parse_workbook(fp)
+        except Exception as e:
+            print(f"Skip {fp}: {e}")
+            continue
         if res:
             tkr, payload = res
             out[tkr] = payload
