@@ -10,10 +10,11 @@ use App\Models\Partner;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use App\Services\ImageService; //Convert image to webp
+use App\Services\Mitra\MitraEvaluationService;
 
 class MitraController extends Controller
 {
-    public function dashboard()
+    public function dashboard(MitraEvaluationService $mitraEvaluationService)
     {
         $currentMonth = now()->month;
         $currentYear = now()->year;
@@ -38,6 +39,12 @@ class MitraController extends Controller
         }
         
         $partnerProfile = \App\Models\PartnerProfile::where('user_id', $user->id)->first();
+        $qcIncome = $user->partner
+            ? $mitraEvaluationService->incomeSummary($user->partner)
+            : ['monthly_income' => 0, 'cumulative_income' => 0];
+        $honorEligibility = $user->partner
+            ? $mitraEvaluationService->honorEligibility($user->partner)
+            : null;
         
         $monthlyIncome = 0;
         $cumulativeIncome = 0;
@@ -58,6 +65,9 @@ class MitraController extends Controller
             'articles' => $articles,
             'monthlyIncome' => $monthlyIncome,
             'cumulativeIncome' => $cumulativeIncome,
+            'monthlyQcHonor' => $qcIncome['monthly_income'],
+            'cumulativeQcHonor' => $qcIncome['cumulative_income'],
+            'honorEligibility' => $honorEligibility,
             'currentPeriod' => now()->format('F Y')
         ]);
     }

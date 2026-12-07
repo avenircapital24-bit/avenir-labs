@@ -259,6 +259,12 @@ class ResearchController extends Controller
             $validated['status'] = 'published';
         }
 
+        if (in_array($validated['status'], ['published', 'approved'], true)
+            && ! $katalog_riset->published_at
+        ) {
+            $validated['published_at'] = now();
+        }
+
         $katalog_riset->update($validated);
 
         // Jika diapprove / dipublish oleh Admin, pastikan is_premium true
@@ -315,6 +321,7 @@ class ResearchController extends Controller
     {
         $katalog_riset->update([
             'status' => 'published',
+            'published_at' => $katalog_riset->published_at ?: now(),
             'rejection_reason' => null
         ]);
 

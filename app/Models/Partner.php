@@ -29,4 +29,14 @@ class Partner extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    public function evaluations()
+    {
+        return $this->hasMany(MitraEvaluation::class);
+    }
+
+    public function evaluationBatches()
+    {
+        return $this->hasMany(MitraEvaluationBatch::class);
+    }
 }

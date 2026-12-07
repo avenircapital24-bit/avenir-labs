@@ -15,9 +15,12 @@ return new class extends Migration
             }
             
             // Check if unique index exists to prevent duplicate key errors
-            $indexExists = collect(DB::select("SHOW INDEXES FROM stock_prices"))
-                ->pluck('Key_name')
-                ->contains('stock_prices_kode_date_unique');
+            $indexExists = true;
+            if (DB::getDriverName() !== 'sqlite') {
+                $indexExists = collect(DB::select("SHOW INDEXES FROM stock_prices"))
+                    ->pluck('Key_name')
+                    ->contains('stock_prices_kode_date_unique');
+            }
                 
             if (!$indexExists) {
                 $table->unique(['kode', 'date'], 'stock_prices_kode_date_unique');
@@ -32,9 +35,12 @@ return new class extends Migration
                 $table->dropColumn('listed_shares');
             }
             
-            $indexExists = collect(DB::select("SHOW INDEXES FROM stock_prices"))
-                ->pluck('Key_name')
-                ->contains('stock_prices_kode_date_unique');
+            $indexExists = false;
+            if (DB::getDriverName() !== 'sqlite') {
+                $indexExists = collect(DB::select("SHOW INDEXES FROM stock_prices"))
+                    ->pluck('Key_name')
+                    ->contains('stock_prices_kode_date_unique');
+            }
                 
             if ($indexExists) {
                 $table->dropUnique('stock_prices_kode_date_unique');

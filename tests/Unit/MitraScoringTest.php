@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use App\Services\Mitra\MitraScoringEngine;
+use App\Services\Mitra\MitraEvaluationService;
 
 class MitraScoringTest extends TestCase
 {
@@ -69,5 +70,17 @@ class MitraScoringTest extends TestCase
         $finalScore2 = $this->engine->calculateFinalScore(100, 100, 100, 100, 100, 'Equity Research', 'Lead Sector Contributor');
         
         $this->assertEquals(270.0, $finalScore2);
+    }
+
+    public function test_mitra_evaluation_scoring_and_honor()
+    {
+        $evaluation = new MitraEvaluationService();
+
+        $this->assertSame(85, $evaluation->calculateScore(85, 85, 85, 85));
+        $this->assertSame(140000, $evaluation->honorForScore(85, true));
+        $this->assertSame(150000, $evaluation->honorForScore(90, true));
+        $this->assertSame(115000, $evaluation->honorForScore(60, true));
+        $this->assertSame(0, $evaluation->honorForScore(85, false));
+        $this->assertSame('Advanced Research', $evaluation->statusForScore(85));
     }
 }
