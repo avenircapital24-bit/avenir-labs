@@ -2564,10 +2564,17 @@ export function porsiAtMonth(entityObj, ticker, monthIdx, rawData, historyData) 
 export function computePrdReturn(entityObj, holdList, rawData, historyData, eodData, precomputedAktivitas = null) {
   const E = eodData || (typeof window !== 'undefined' ? window.AVENIR_EOD : null);
   if (!E || !Array.isArray(E.days) || !E.days.length) return null;
+  const ev = precomputedAktivitas || buildPrdAktivitas(entityObj, rawData, historyData, E);
+
+  // Use the exact same time-weighted 1Y series as the detail chart so card & chart always match
+  const tw = computeTimeWeightedVsIhsg(entityObj, holdList, ev, E);
+  if (tw && Array.isArray(tw.portPoints) && tw.portPoints.length >= 2) {
+    return tw.portPoints[tw.portPoints.length - 1][1];
+  }
+
   const lastDay = E.days[E.days.length - 1];
   const parts = lastDay.split('-');
   const oneYearAgo = `${Number(parts[0]) - 1}-${parts[1]}-${parts[2]}`;
-  const ev = precomputedAktivitas || buildPrdAktivitas(entityObj, rawData, historyData, E);
 
   let now = 0;
   let then = 0;
