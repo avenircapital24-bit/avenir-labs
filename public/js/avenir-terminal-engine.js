@@ -15295,8 +15295,14 @@ function _skLoadExternalDet() {
 function _skFmt(v, signed) {
   const raw = (signed != null && !isNaN(signed)) ? signed : v;
   const sign = raw < 0 ? "-" : "";
-  const b = Math.abs(raw) / 1000;
-  return sign + "Rp" + b.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
+  const abs = Math.abs(raw);
+  if (abs >= 1e6) {
+    return sign + "Rp" + (abs / 1e6).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " T";
+  }
+  if (abs >= 1000) {
+    return sign + "Rp" + (abs / 1000).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " B";
+  }
+  return sign + "Rp" + abs.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
 }
 
 function _skBuildModel(code) {
@@ -15840,7 +15846,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
           ${opts.isFullscreen ? '' : `<button type="button" data-act="full" style="${btnCss}">⛶ Fullscreen</button>`}
         </div>
       </div>
-      <div class="sk-stage" style="position:relative;width:100%;height:${opts.isFullscreen ? 'calc(100vh - 110px)' : '560px'};overflow:hidden;touch-action:none;cursor:grab">
+      <div class="sk-stage" style="position:relative;width:100%;height:${opts.isFullscreen ? 'calc(100vh - 110px)' : (typeof window !== 'undefined' && window.innerWidth < 768 ? '300px' : '560px')};overflow:hidden;touch-action:none;cursor:grab">
         <svg class="sk-svg" viewBox="0 0 ${layout.W} ${layout.H}" style="width:100%;height:100%;display:block" role="img" aria-label="Diagram arus laba rugi">
           <style>
             .sk-svg .sk-lnk{transition:opacity .16s ease,fill-opacity .16s ease;cursor:pointer}
