@@ -13645,7 +13645,7 @@ function drawValuation(code) {
         type: 'linear',
         display: true,
         position: 'left',
-        min: (M === 'pe' && !isHeroLoss) ? Math.max(0, emitenYMin) : emitenYMin,
+        min: emitenYMin,
         max: emitenYMax,
         grid: { color: theme.grid },
         title: { display: false },
@@ -13655,7 +13655,7 @@ function drawValuation(code) {
           font: { size: isMobile ? 9 : 10.5, family: '"system-ui",system-ui' },
           callback: function(v) {
             if (v == null || !isFinite(v)) return '';
-            if ((M !== 'pe' || isHeroLoss) && emitenVals.length > 0 && Math.min(...emitenVals) < 0 && v > 0) return '';
+            if (isHeroLoss && emitenVals.length > 0 && Math.min(...emitenVals) < 0 && v > 0) return '';
             return nf(v, (M === 'pe' ? 1 : 2)) + '×';
           }
         }
