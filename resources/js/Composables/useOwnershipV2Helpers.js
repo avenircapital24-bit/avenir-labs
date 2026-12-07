@@ -2580,7 +2580,7 @@ export function computePrdReturn(entityObj, holdList, rawData, historyData, eodD
   let then = 0;
   (holdList || []).forEach((h) => {
     const tkr = (h.ticker || h.t || '').toUpperCase();
-    const sh = Number(h.shares ?? h.sh ?? h.saham ?? 0);
+    const sh = Number(h.shares ?? h.sh ?? h.saham ?? h.s ?? 0);
     if (!tkr || sh <= 0) return;
     const isNew = porsiAtMonth(entityObj, tkr, 0, rawData, historyData) === 0;
     const buyDates = isNew
@@ -2656,7 +2656,7 @@ export function computeTimeWeightedVsIhsg(entityObj, holdList, aktivitasRows, eo
     let a1 = 0;
     (holdList || []).forEach((h) => {
       const tkr = (h.ticker || h.t || '').toUpperCase();
-      const shNow = Number(h.shares ?? h.sh ?? 0);
+      const shNow = Number(h.shares ?? h.sh ?? h.saham ?? h.s ?? 0);
       const q = shAt(tkr, shNow, dias[i - 1]);
       if (!q) return;
       const p0 = pxAtDate(tkr, dias[i - 1], E);
