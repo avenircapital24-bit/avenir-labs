@@ -15280,8 +15280,8 @@ let _skJsonFetched = false;
 function _skLoadExternalDet() {
   if (_skJsonFetched || typeof window === "undefined" || typeof fetch !== "function") return;
   _skJsonFetched = true;
-  fetch("/js/sankey_data.json", { cache: "no-cache" })
-    .then(r => (r.ok ? r.json() : null))
+  fetch("/storage/sankey_data.json", { cache: "no-cache" })
+    .then(r => (r.ok ? r.json() : fetch("/js/sankey_data.json", { cache: "no-cache" }).then(r2 => (r2.ok ? r2.json() : null))))
     .then(data => {
       if (!data || typeof data !== "object") return;
       window.SANKEY_DET = Object.assign({}, SANKEY_DET, window.SANKEY_DET || {}, data);
