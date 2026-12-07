@@ -644,6 +644,14 @@ class OwnershipController extends Controller
                 ->where('value', '>', 0)
                 ->max('date');
             $latestIhsgDate = $latestIhsgDate ? substr((string) $latestIhsgDate, 0, 10) : null;
+            $expectedMeta = $latestDbDate . '|' . ($latestIhsgDate ?? '');
+
+            if ($forceDate === null && is_file($filePath) && is_file($metaPath)) {
+                $cachedMeta = trim((string) @file_get_contents($metaPath));
+                if ($cachedMeta === $expectedMeta) {
+                    return $filePath;
+                }
+            }
 
             $existing = is_file($filePath) ? json_decode((string) @file_get_contents($filePath), true) : null;
             $days = (is_array($existing) && !empty($existing['days']) && is_array($existing['days']))
@@ -663,7 +671,7 @@ class OwnershipController extends Controller
             $needsYtdBackfill = !empty($firstJsonDate) && $firstJsonDate > $ytdFloor;
 
             if ($forceDate === null && !$needsYtdBackfill && !$needsIhsgSync && !empty($days) && !empty($cMap) && $lastJsonDate >= $latestDbDate) {
-                @file_put_contents($metaPath, $lastJsonDate, LOCK_EX);
+                @file_put_contents($metaPath, $expectedMeta, LOCK_EX);
                 return $filePath;
             }
 
@@ -710,7 +718,7 @@ class OwnershipController extends Controller
 
             if (empty($byDay) && !$needsIhsgSync) {
                 if ($lastJsonDate) {
-                    @file_put_contents($metaPath, $lastJsonDate, LOCK_EX);
+                    @file_put_contents($metaPath, $expectedMeta, LOCK_EX);
                 }
                 return $filePath;
             }
@@ -810,7 +818,7 @@ class OwnershipController extends Controller
                     if (@file_put_contents($tmpFile, $json, LOCK_EX) !== false) {
                         @chmod($tmpFile, 0664);
                         @rename($tmpFile, $filePath);
-                        @file_put_contents($metaPath, (string) end($days), LOCK_EX);
+                        @file_put_contents($metaPath, $expectedMeta, LOCK_EX);
                     } else {
                         @unlink($tmpFile);
                     }
