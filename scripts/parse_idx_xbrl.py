@@ -415,10 +415,33 @@ CANONICAL_SEGMENT_MAP = {
 }
 
 
+def clean_segment_label(name):
+    raw = str(name or '')
+    raw = re.sub(r'\(\s*\)|\[\s*\]', ' ', raw)
+    raw = ' '.join(raw.split()).strip(' \t\n\r.,;:-')
+    return raw
+
+
+def canonical_segment_key(name):
+    clean = clean_segment_label(name).lower()
+    clean = re.sub(r'\bservices\b', 'service', clean)
+    clean = re.sub(r'\bproducts\b', 'product', clean)
+    clean = re.sub(r'[^\w\s]+', ' ', clean, flags=re.UNICODE)
+    clean = ' '.join(clean.split())
+    if clean in CANONICAL_SEGMENT_MAP:
+        return CANONICAL_SEGMENT_MAP[clean].lower()
+    return clean
+
+
 def canonical_segment_name(name):
-    raw = str(name or '').strip()
-    low = ' '.join(raw.lower().split())
-    return CANONICAL_SEGMENT_MAP.get(low, raw)
+    clean = clean_segment_label(name)
+    low = ' '.join(clean.lower().split())
+    if low in CANONICAL_SEGMENT_MAP:
+        return CANONICAL_SEGMENT_MAP[low]
+    key = canonical_segment_key(clean)
+    if key in CANONICAL_SEGMENT_MAP:
+        return CANONICAL_SEGMENT_MAP[key]
+    return clean
 
 
 def extract_revenue_by_type(wb, consolidated_revenue, unit_multiplier=1.0, period_label=""):
@@ -490,17 +513,22 @@ def extract_revenue_by_type(wb, consolidated_revenue, unit_multiplier=1.0, perio
             cell_a = row[0] if len(row) > 0 else None
             cell_b = row[1] if len(row) > 1 else None
             cell_c = row[2] if len(row) > 2 else None
+            cell_d = row[3] if len(row) > 3 else None
 
             if has_col_b_header and not cell_b:
-                if cell_a and isinstance(cell_c, (int, float)) and cell_c > 0:
-                    a_str = str(cell_a).strip()
+                fallback_lbl = cell_a or (cell_d if isinstance(cell_d, str) else None)
+                if fallback_lbl and isinstance(cell_c, (int, float)) and cell_c > 0:
+                    a_str = clean_segment_label(fallback_lbl)
                     a_low = a_str.lower()
+                    if not a_str:
+                        continue
                     if a_low in grand_total_labels:
                         sheet_grand_total = max(sheet_grand_total, float(cell_c) * unit_multiplier)
                         continue
                     if a_low in subtotal_labels or subtotal_re.match(a_low):
                         subtotals.append({
-                            'name': a_str,
+                            'name': canonical_segment_name(a_str),
+                            'raw_name': a_str,
                             'value': float(cell_c) * unit_multiplier,
                             'cell': f'C{r_idx}',
                             'raw_value': float(cell_c),
@@ -519,7 +547,7 @@ def extract_revenue_by_type(wb, consolidated_revenue, unit_multiplier=1.0, perio
                     })
                 continue
 
-            name_val = cell_b if has_col_b_header else (cell_b or cell_a)
+            name_val = cell_b if has_col_b_header else (cell_b or cell_a or (cell_d if isinstance(cell_d, str) else None))
             amt_val = cell_c if has_col_b_header else (cell_c if isinstance(cell_c, (int, float)) else cell_b)
             col_letter = 'C' if (has_col_b_header or isinstance(cell_c, (int, float))) else 'B'
 
@@ -568,15 +596,29 @@ def extract_revenue_by_type(wb, consolidated_revenue, unit_multiplier=1.0, perio
                 return True
             return False
 
+        def _merge_canonical(items_list):
+            grouped = {}
+            for it in items_list:
+                key = canonical_segment_key(it['name'])
+                if not key:
+                    continue
+                if key not in grouped:
+                    grouped[key] = {'name': it['name'], 'value': 0.0}
+                else:
+                    if re.search(r'[A-Z]', it['name']) and re.match(r'^[a-z\s]+$', grouped[key]['name']):
+                        grouped[key]['name'] = it['name']
+                grouped[key]['value'] += float(it['value'])
+            return list(grouped.values())
+
         if leaves and _reconciles(leaf_sum):
-            return [{'name': x['name'], 'value': x['value']} for x in leaves], {
+            return _merge_canonical(leaves), {
                 'validation_status': 'reconciled',
                 'source_sheet': sname,
                 'period': period_label,
                 'items': leaves,
             }
         if subtotals and _reconciles(sub_sum):
-            return [{'name': x['name'], 'value': x['value']} for x in subtotals], {
+            return _merge_canonical(subtotals), {
                 'validation_status': 'fallback_subtotal',
                 'source_sheet': sname,
                 'period': period_label,

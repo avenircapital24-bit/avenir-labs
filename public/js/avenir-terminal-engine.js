@@ -15331,6 +15331,8 @@ function _skBuildModel(code) {
       const sellExp = Math.abs(sumField(f.selling_expenses) || 0);
       const gnaExp = Math.abs(sumField(f.general_admin_expenses) || 0);
       const intExp = Math.abs(sumField(f.interest_expense) || 0);
+      const assocVal = sumField(f.share_profit_associate) || 0;
+      const finIncVal = sumField(f.finance_income) || 0;
 
       if (rev > 0) {
         // Jika emiten ada di SANKEY_DET (misal ISAT/ANTM/AMRT) dan data kuartalan tidak punya gp_q/rev_segments,
@@ -15378,7 +15380,8 @@ function _skBuildModel(code) {
         // 0. Rincian pendapatan (Revenue Segments) TTM (hanya dari 4Q TTM, tanpa fallback kuartal lama & tanpa proportional scaling paksa)
         let c0 = 0;
         const segMap = new Map();
-        const PARENT_SEG_RE = /^(tipe pendapatan|pendapatan dari produk|pendapatan dari jasa|pendapatan produk|pendapatan jasa|total|jumlah|subtotal|penjualan dan pendapatan usaha)/i;
+        const PARENT_SEG_RE = /^(tipe pendapatan|type of revenue|jumlah pendapatan|total revenue|total|jumlah|subtotal|penjualan dan pendapatan usaha|sales and revenue)$/i;
+        const SUB_SEG_RE = /^(pendapatan dari produk|pendapatan dari jasa|pendapatan produk|pendapatan jasa|revenue from products|revenue from services|total produk|total jasa|jumlah produk|jumlah jasa)$/i;
         const CANON_SEG = {
           'ethanol': 'Etanol',
           'etanol': 'Etanol',
@@ -15389,7 +15392,7 @@ function _skBuildModel(code) {
           'pupuk': 'Pupuk',
           'others': 'Lainnya',
           'other': 'Lainnya',
-          'lain-lain': 'Lainnya',
+          'lain lain': 'Lainnya',
           'lainnya': 'Lainnya',
           'coal': 'Batubara',
           'coal sales': 'Penjualan batubara',
@@ -15403,23 +15406,52 @@ function _skBuildModel(code) {
           'ferronickel': 'Feronikel',
           'feronikel': 'Feronikel',
         };
+        const cleanSegLabel = (s) => String(s || '').replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[.,;:\-]+|[.,;:\-]+$/g, '').trim();
+        const canonSegKey = (s) => {
+          let k = cleanSegLabel(s).toLowerCase()
+            .replace(/\bservices\b/g, 'service')
+            .replace(/\bproducts\b/g, 'product')
+            .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (CANON_SEG[k]) return CANON_SEG[k].toLowerCase();
+          return k;
+        };
+        const segLabels = new Map();
         const canonSegName = (s) => {
-          const raw = String(s || '').trim();
-          const low = raw.toLowerCase().replace(/\s+/g, ' ');
-          return CANON_SEG[low] || raw;
+          const clean = cleanSegLabel(s);
+          const key = canonSegKey(clean);
+          const mapped = CANON_SEG[key];
+          const preferred = mapped || clean;
+          if (!segLabels.has(key)) {
+            segLabels.set(key, preferred);
+          } else {
+            const cur = segLabels.get(key);
+            if (!mapped && /[A-Z]/.test(preferred) && /^[a-z\s]+$/.test(cur)) {
+              segLabels.set(key, preferred);
+            }
+          }
+          return key;
         };
         let allQuartersHaveSegs = qIdxs.length > 0;
         const _getCleanSegs = (idx) => {
           if (!Array.isArray(f.rev_segments) || idx < 0 || idx >= f.rev_segments.length) return [];
           const arr = Array.isArray(f.rev_segments[idx]) ? f.rev_segments[idx] : [];
-          return arr.filter(s => {
-            const nm = String(s?.name || s?.label || '').trim();
+          const hasLeaf = arr.some(s => {
+            const nm = cleanSegLabel(s?.name || s?.label || '');
             const val = Number(s?.value ?? s?.val ?? 0);
-            return nm && val > 0 && !PARENT_SEG_RE.test(nm);
-          }).map(s => ({
-            name: canonSegName(s?.name || s?.label || ''),
-            val: Number(s?.value ?? s?.val ?? 0),
-          }));
+            return nm && val > 0 && !PARENT_SEG_RE.test(nm) && !SUB_SEG_RE.test(nm);
+          });
+          const merged = new Map();
+          arr.forEach(s => {
+            const nm = cleanSegLabel(s?.name || s?.label || '');
+            const val = Number(s?.value ?? s?.val ?? 0);
+            if (!nm || val <= 0 || PARENT_SEG_RE.test(nm)) return;
+            if (hasLeaf && SUB_SEG_RE.test(nm)) return;
+            const key = canonSegName(nm);
+            merged.set(key, (merged.get(key) || 0) + val);
+          });
+          return Array.from(merged.entries()).map(([name, val]) => ({ name, val }));
         };
         const _parseYrQ = (lbl) => {
           const mm = String(lbl || '').match(/(\d{2,4})\s*Q([1-4])/i);
@@ -15498,7 +15530,7 @@ function _skBuildModel(code) {
             }
           });
         }
-        const validSegs = Array.from(segMap.entries()).map(([name, val]) => ({ name, val }));
+        const validSegs = Array.from(segMap.entries()).map(([key, val]) => ({ name: segLabels.get(key) || key, val }));
         const rawSum = validSegs.reduce((a, s) => a + s.val, 0);
         const fullReconciled = validQCount === qIdxs.length && validSegs.length >= 2 && rawSum > 0 && (Math.abs(rawSum - rev) / rev <= 0.035);
         const useSegs = fullReconciled || (partialReconciled && validSegs.length >= 2 && rawSum > 0);
@@ -15546,8 +15578,8 @@ function _skBuildModel(code) {
             const opInc = [];
             const totalOpex = gp - op;
             let used = 0;
-            if (sellExp > 0 && sellExp <= totalOpex * 1.05) { opCost.push(["Beban penjualan", Math.min(sellExp, totalOpex)]); used += Math.min(sellExp, totalOpex); }
-            if (gnaExp > 0 && used + gnaExp <= totalOpex * 1.05) { const gVal = Math.min(gnaExp, Math.max(0, totalOpex - used)); if (gVal > 0) { opCost.push(["Beban umum & administrasi", gVal]); used += gVal; } }
+            if (sellExp > 0 && sellExp <= Math.max(totalOpex, gp) * 1.5) { opCost.push(["Beban penjualan", sellExp]); used += sellExp; }
+            if (gnaExp > 0 && gnaExp <= Math.max(totalOpex, gp) * 1.5) { opCost.push(["Beban umum & administrasi", gnaExp]); used += gnaExp; }
             const rem = totalOpex - used;
             if (rem > rev * 0.002) opCost.push([opCost.length ? "Beban usaha lainnya" : "Beban usaha", rem]);
             else if (rem < -rev * 0.002) opInc.push(["Pendapatan usaha lainnya", Math.abs(rem)]);
@@ -15567,10 +15599,22 @@ function _skBuildModel(code) {
 
         const ebtCost = [];
         const ebtInc = [];
-        if (intExp > 0 && intExp < Math.abs(curV || rev)) {
+        if (intExp > 0 && intExp < Math.abs(curV || rev) * 5) {
           ebtCost.push(["Beban bunga & keuangan", intExp]);
         }
-        const otherNet = (ebt - curV) + (ebtCost.length ? intExp : 0);
+        let otherNet = (ebt - curV) + (ebtCost.length ? intExp : 0);
+        if (Math.abs(assocVal) > rev * 0.005) {
+          if (assocVal > 0) {
+            ebtInc.push(["Bagian laba entitas asosiasi", assocVal]);
+          } else {
+            ebtCost.push(["Bagian rugi entitas asosiasi", Math.abs(assocVal)]);
+          }
+          otherNet -= assocVal;
+        }
+        if (finIncVal > rev * 0.005) {
+          ebtInc.push(["Pendapatan keuangan & investasi", finIncVal]);
+          otherNet -= finIncVal;
+        }
         if (otherNet < -rev * 0.001) ebtCost.push([ebtCost.length ? "Beban / rugi lainnya" : "Beban & lain-lain", Math.abs(otherNet)]);
         else if (otherNet > rev * 0.001) ebtInc.push(["Pendapatan lain-lain", otherNet]);
         if (ebtCost.length || ebtInc.length || curV !== ebt) {
@@ -15609,7 +15653,7 @@ function _skBuildModel(code) {
           prev = id; pv = rawNet;
         });
 
-        if (po != null && Math.abs(ni) > 0 && Math.abs(ni - po) > Math.abs(ni) * 0.005) {
+        if (po != null && Math.abs(ni) > 0 && Math.abs(ni - po) > Math.max(0.5, Math.abs(ni) * 0.0005)) {
           const lastCol = c0 + stages.length + 1;
           const nci = ni - po;
           addN("po", po >= 0 ? "Pemilik entitas induk" : "Rugi entitas induk", lastCol, Math.abs(po), po >= 0 ? "p" : "c", 0, po);
@@ -16556,6 +16600,8 @@ function getFin(code) {
       selling_expenses: q.selling_expenses || [],
       general_admin_expenses: q.general_admin_expenses || [],
       interest_expense: q.interest_expense || [],
+      share_profit_associate: q.share_profit_associate || [],
+      finance_income: q.finance_income || [],
       ebt_q: (q.ebt || q.pbt) ? (q.ebt || q.pbt) : (q.ni || []).map(v => v != null ? v * 1.25 : null),
       ni_q: q.ni || [],
       po_q: q.po || q.ni || [],

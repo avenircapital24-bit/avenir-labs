@@ -720,6 +720,8 @@ class BuildTerminalDataCommand extends Command
         $selling_expenses = [];
         $general_admin_expenses = [];
         $interest_expense = [];
+        $share_profit_associate = [];
+        $finance_income = [];
         $depreciation = [];
         $rev_segments = [];
         $shortTermLiab = [];
@@ -1136,6 +1138,8 @@ class BuildTerminalDataCommand extends Command
             $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
             $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
             $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
+            $assocVal = (float)($getStandaloneVal($f, 'share_profit_associate') ?? 0) + (float)($getStandaloneVal($f, 'share_profit_jv') ?? 0);
+            $finIncVal = (float)($getStandaloneVal($f, 'finance_income') ?? 0);
 
             $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
             $poVal = $poValRaw !== null ? $poValRaw : $niVal;
@@ -1189,11 +1193,13 @@ class BuildTerminalDataCommand extends Command
             $selling_expenses[] = $sellEx > 0 ? $sellEx : null;
             $general_admin_expenses[] = $gaEx > 0 ? $gaEx : null;
             $interest_expense[] = $interestExpense > 0 ? $interestExpense : null;
+            $share_profit_associate[] = abs($assocVal) > 0 ? round($assocVal, 2) : null;
+            $finance_income[] = $finIncVal > 0 ? round($finIncVal, 2) : null;
             $depreciation[] = $depreciationVal;
             $rawSegs = !empty($f->rev_segments)
                 ? (is_string($f->rev_segments) ? json_decode($f->rev_segments, true) : (array)$f->rev_segments)
                 : [];
-            $rev_segments[] = is_array($rawSegs) ? $rawSegs : [];
+            $rev_segments[] = is_array($rawSegs) ? $this->normalizeRevSegmentsForBuild($rawSegs) : [];
             $shortTermLiab[] = (isset($f->short_term_liabilities) && $f->short_term_liabilities !== null) ? (float)$f->short_term_liabilities : null;
             $longTermLiab[] = (isset($f->long_term_liabilities) && $f->long_term_liabilities !== null) ? (float)$f->long_term_liabilities : null;
             $debt[] = $debtVal;
@@ -1505,6 +1511,8 @@ class BuildTerminalDataCommand extends Command
             'selling_expenses' => array_values($selling_expenses),
             'general_admin_expenses' => array_values($general_admin_expenses),
             'interest_expense' => array_values($interest_expense),
+            'share_profit_associate' => array_values($share_profit_associate),
+            'finance_income' => array_values($finance_income),
             'depreciation' => array_values($depreciation),
             'rev_segments' => array_values($rev_segments),
             'pbt' => array_values($ebt),
@@ -2235,5 +2243,98 @@ class BuildTerminalDataCommand extends Command
                 @file_put_contents($dataPath, $coreJsContent, LOCK_EX);
             }
         }
+    }
+
+    /**
+     * Universal Category Normalization untuk rev_segments sebelum agregasi TTM:
+     * case-insensitive, trim, hapus tanda kurung kosong/tanda baca berlebih,
+     * normalisasi jamak/sinonim umum, dan gabungkan duplikat per kuartal.
+     */
+    private function normalizeRevSegmentsForBuild(array $rawSegs): array
+    {
+        $parentRe = '/^(tipe pendapatan|type of revenue|jumlah pendapatan|total revenue|total|jumlah|subtotal|penjualan dan pendapatan usaha|sales and revenue)$/i';
+        $subRe = '/^(pendapatan dari produk|pendapatan dari jasa|pendapatan produk|pendapatan jasa|revenue from products|revenue from services|total produk|total jasa|jumlah produk|jumlah jasa)$/i';
+        $semantic = [
+            'ethanol' => 'etanol',
+            'carbon dioxide' => 'karbon dioksida',
+            'fertilizer' => 'pupuk',
+            'fertilizers' => 'pupuk',
+            'others' => 'lainnya',
+            'other' => 'lainnya',
+            'lain lain' => 'lainnya',
+            'lain-lain' => 'lainnya',
+            'coal' => 'batubara',
+            'coal sales' => 'penjualan batubara',
+            'logistics' => 'logistik',
+            'gold' => 'emas',
+            'nickel ore' => 'bijih nikel',
+            'ferronickel' => 'feronikel',
+        ];
+        $displayMap = [
+            'etanol' => 'Etanol',
+            'karbon dioksida' => 'Karbon dioksida',
+            'pupuk' => 'Pupuk',
+            'lainnya' => 'Lainnya',
+            'batubara' => 'Batubara',
+            'penjualan batubara' => 'Penjualan batubara',
+            'logistik' => 'Logistik',
+            'emas' => 'Emas',
+            'bijih nikel' => 'Bijih nikel',
+            'feronikel' => 'Feronikel',
+        ];
+
+        $hasLeaf = false;
+        foreach ($rawSegs as $s) {
+            $nm = trim((string)($s['name'] ?? $s['label'] ?? ''));
+            $val = (float)($s['value'] ?? $s['val'] ?? 0);
+            if ($nm !== '' && $val > 0 && !preg_match($parentRe, $nm) && !preg_match($subRe, $nm)) {
+                $hasLeaf = true;
+                break;
+            }
+        }
+
+        $grouped = [];
+        foreach ($rawSegs as $s) {
+            $rawName = trim((string)($s['name'] ?? $s['label'] ?? ''));
+            $val = (float)($s['value'] ?? $s['val'] ?? 0);
+            if ($rawName === '' || $val <= 0) {
+                continue;
+            }
+            if (preg_match($parentRe, $rawName)) {
+                continue;
+            }
+            if ($hasLeaf && preg_match($subRe, $rawName)) {
+                continue;
+            }
+
+            // Bersihkan tanda kurung kosong "()" / "[]", spasi ganda, & tanda baca tepi
+            $cleanLabel = preg_replace('/\(\s*\)|\[\s*\]/u', ' ', $rawName);
+            $cleanLabel = preg_replace('/\s+/u', ' ', trim((string)$cleanLabel, " \t\n\r\0\x0B.,;:-"));
+            if ($cleanLabel === '') {
+                continue;
+            }
+
+            $key = mb_strtolower($cleanLabel, 'UTF-8');
+            $key = preg_replace('/\bservices\b/u', 'service', $key);
+            $key = preg_replace('/\bproducts\b/u', 'product', $key);
+            $key = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $key);
+            $key = preg_replace('/\s+/u', ' ', trim((string)$key));
+            if (isset($semantic[$key])) {
+                $key = $semantic[$key];
+            }
+
+            $pretty = $displayMap[$key] ?? $cleanLabel;
+            if (!isset($grouped[$key])) {
+                $grouped[$key] = ['name' => $pretty, 'value' => 0.0];
+            } else {
+                // Pilih label dengan kapitalisasi yang lebih baik jika ada
+                if (preg_match('/[A-Z]/', $pretty) && !preg_match('/^[a-z\s]+$/', $pretty)) {
+                    $grouped[$key]['name'] = $pretty;
+                }
+            }
+            $grouped[$key]['value'] += $val;
+        }
+
+        return array_values($grouped);
     }
 }

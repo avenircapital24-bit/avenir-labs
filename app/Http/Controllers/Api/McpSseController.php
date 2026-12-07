@@ -493,6 +493,23 @@ class McpSseController extends Controller
                         'limit' => ['type' => 'integer', 'description' => 'Batas daftar terbaru (default 10)']
                     ]
                 ]
+            ],
+            [
+                'name' => 'get_income_statement_sankey',
+                'description' => 'Mengambil hasil akhir kalkulasi Income Statement Sankey TTM (read-only) termasuk seluruh nodes, links, nominal (Rp miliar), margin, atribusi induk/NCI, serta revenue breakdown (Revenue by Type). Mendukung single ticker, daftar tickers, atau pagination batch audit untuk seluruh ~985 emiten.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham tunggal, misal JTPE, LPKR, ABMM'],
+                        'tickers' => [
+                            'type' => 'array',
+                            'items' => ['type' => 'string'],
+                            'description' => 'Daftar kode saham untuk batch audit (maksimal 50 per panggilan)'
+                        ],
+                        'offset' => ['type' => 'integer', 'description' => 'Offset awal emiten untuk batch audit (default 0)'],
+                        'limit' => ['type' => 'integer', 'description' => 'Jumlah emiten per batch jika ticker/tickers tidak diisi (default 20, maks 50)']
+                    ]
+                ]
             ]
         ];
     }
@@ -548,6 +565,9 @@ class McpSseController extends Controller
 
                 case 'run_safe_select_query':
                     return $this->toolRunSafeSelectQuery($args);
+
+                case 'get_income_statement_sankey':
+                    return $this->toolGetIncomeStatementSankey($args);
 
                 default:
                     return ['status' => 'error', 'message' => "Tool '{$toolName}' tidak dikenal."];
@@ -2256,6 +2276,465 @@ class McpSseController extends Controller
             'latest_researches' => $latestResearches,
             'latest_articles' => $latestArticles,
             'query_guide' => 'Gunakan search_researches atau search_articles untuk menemukan dokumen, lalu gunakan get_research_detail atau get_article_detail untuk membaca seluruh teks.'
+        ];
+    }
+
+    /**
+     * Endpoint HTTP GET read-only untuk batch audit Sankey Income Statement.
+     */
+    public function getSankeyRest(Request $request)
+    {
+        $authErr = $this->authenticateMcp($request);
+        if ($authErr !== null) {
+            return $authErr;
+        }
+        $args = [
+            'ticker' => $request->query('ticker'),
+            'tickers' => $request->query('tickers') ? explode(',', (string) $request->query('tickers')) : null,
+            'offset' => $request->query('offset', 0),
+            'limit' => $request->query('limit', 20),
+        ];
+        return response()->json($this->toolGetIncomeStatementSankey($args));
+    }
+
+    /**
+     * Tool MCP: Income Statement Sankey TTM (nodes, links, nominal Rp miliar, revenue breakdown).
+     */
+    private function toolGetIncomeStatementSankey(array $args): array
+    {
+        $dataPath = public_path('js/avenir-terminal-data.js');
+        if (!is_file($dataPath)) {
+            return ['status' => 'error', 'message' => 'Dataset avenir-terminal-data.js belum tersedia.'];
+        }
+
+        $raw = (string) @file_get_contents($dataPath);
+        $raw = preg_replace('/^\s*window\.__TERMINAL_DB\s*=\s*/', '', $raw);
+        $raw = preg_replace('/;\s*$/', '', $raw);
+        $db = json_decode($raw, true);
+        $issMap = is_array($db['ISS'] ?? null) ? $db['ISS'] : [];
+        if (empty($issMap)) {
+            return ['status' => 'error', 'message' => 'Data ISS di avenir-terminal-data.js kosong atau tidak valid.'];
+        }
+
+        $singleTicker = strtoupper(trim((string) ($args['ticker'] ?? '')));
+        $tickersArg = is_array($args['tickers'] ?? null) ? $args['tickers'] : [];
+        $allCodes = array_keys($issMap);
+        sort($allCodes);
+
+        if ($singleTicker !== '') {
+            $selected = isset($issMap[$singleTicker]) ? [$singleTicker] : [];
+        } elseif (!empty($tickersArg)) {
+            $selected = [];
+            foreach ($tickersArg as $t) {
+                $tk = strtoupper(trim((string) $t));
+                if ($tk !== '' && isset($issMap[$tk])) {
+                    $selected[] = $tk;
+                }
+                if (count($selected) >= 50) break;
+            }
+        } else {
+            $offset = max(0, (int) ($args['offset'] ?? 0));
+            $limit = min(50, max(1, (int) ($args['limit'] ?? 20)));
+            $selected = array_slice($allCodes, $offset, $limit);
+        }
+
+        $items = [];
+        foreach ($selected as $code) {
+            $items[] = $this->computeSankeyTtmForIssuer($code, $issMap[$code]);
+        }
+
+        return [
+            'status' => 'success',
+            'total_issuers' => count($allCodes),
+            'returned_count' => count($items),
+            'unit' => 'Rp miliar',
+            'updated_at' => $db['updated_at'] ?? null,
+            'items' => $singleTicker !== '' ? ($items[0] ?? null) : $items,
+        ];
+    }
+
+    private function computeSankeyTtmForIssuer(string $code, array $iss): array
+    {
+        $q = $iss['q'] ?? [];
+        $labels = $q['labels'] ?? [];
+        $revArr = $q['rev'] ?? [];
+        $gpArr = $q['gp'] ?? [];
+        $opArr = $q['op'] ?? [];
+        $ebitdaArr = $q['ebitda'] ?? [];
+        $ebtArr = $q['ebt'] ?? ($q['pbt'] ?? []);
+        $niArr = $q['ni'] ?? [];
+        $poArr = $q['po'] ?? $niArr;
+        $sellArr = $q['selling_expenses'] ?? [];
+        $gnaArr = $q['general_admin_expenses'] ?? [];
+        $intArr = $q['interest_expense'] ?? [];
+        $assocArr = $q['share_profit_associate'] ?? [];
+        $finIncArr = $q['finance_income'] ?? [];
+        $segArr = $q['rev_segments'] ?? [];
+
+        $validIdxs = [];
+        foreach ($revArr as $i => $v) {
+            if ($v !== null && (float) $v != 0.0) {
+                $validIdxs[] = $i;
+            }
+        }
+        $qIdxs = array_slice($validIdxs, -4);
+        if (empty($qIdxs)) {
+            return ['ticker' => $code, 'name' => $iss['n'] ?? $code, 'status' => 'no_data'];
+        }
+
+        $sumField = function (array $arr) use ($qIdxs): ?float {
+            $s = 0.0;
+            $has = false;
+            foreach ($qIdxs as $i) {
+                if (isset($arr[$i]) && $arr[$i] !== null) {
+                    $s += (float) $arr[$i];
+                    $has = true;
+                }
+            }
+            return $has ? $s : null;
+        };
+
+        // Konversi ke Rp juta (internal Sankey unit), lalu output akhir dalam Rp miliar (/1000)
+        $rev = ($sumField($revArr) ?? 0.0) * 1000.0;
+        $gp = ($v = $sumField($gpArr)) !== null ? $v * 1000.0 : null;
+        $op = ($v = $sumField($opArr)) !== null ? $v * 1000.0 : null;
+        $ebitda = ($v = $sumField($ebitdaArr)) !== null ? $v * 1000.0 : null;
+        $ebt = ($sumField($ebtArr) ?? 0.0) * 1000.0;
+        $ni = ($sumField($niArr) ?? 0.0) * 1000.0;
+        $po = ($v = $sumField($poArr)) !== null ? $v * 1000.0 : null;
+        $sellExp = abs(($sumField($sellArr) ?? 0.0) * 1000.0);
+        $gnaExp = abs(($sumField($gnaArr) ?? 0.0) * 1000.0);
+        $intExp = abs(($sumField($intArr) ?? 0.0) * 1000.0);
+        $assocVal = ($sumField($assocArr) ?? 0.0) * 1000.0;
+        $finIncVal = ($sumField($finIncArr) ?? 0.0) * 1000.0;
+
+        $qFirst = $labels[$qIdxs[0]] ?? '';
+        $qLast = $labels[end($qIdxs)] ?? '';
+        $period = count($qIdxs) === 4 ? "TTM ({$qFirst}–{$qLast})" : "{$qLast} · kuartalan";
+
+        if ($rev <= 0) {
+            return ['ticker' => $code, 'name' => $iss['n'] ?? $code, 'period' => $period, 'status' => 'non_positive_revenue'];
+        }
+
+        // Revenue breakdown TTM dengan Universal Category Normalization
+        $parentRe = '/^(tipe pendapatan|type of revenue|jumlah pendapatan|total revenue|total|jumlah|subtotal|penjualan dan pendapatan usaha|sales and revenue)$/i';
+        $subRe = '/^(pendapatan dari produk|pendapatan dari jasa|pendapatan produk|pendapatan jasa|revenue from products|revenue from services|total produk|total jasa|jumlah produk|jumlah jasa)$/i';
+        $canonMap = [
+            'ethanol' => 'etanol', 'carbon dioxide' => 'karbon dioksida', 'fertilizer' => 'pupuk', 'fertilizers' => 'pupuk',
+            'others' => 'lainnya', 'other' => 'lainnya', 'lain lain' => 'lainnya', 'coal' => 'batubara',
+            'coal sales' => 'penjualan batubara', 'logistics' => 'logistik', 'gold' => 'emas',
+            'nickel ore' => 'bijih nikel', 'ferronickel' => 'feronikel',
+        ];
+        $prettyMap = [
+            'etanol' => 'Etanol', 'karbon dioksida' => 'Karbon dioksida', 'pupuk' => 'Pupuk', 'lainnya' => 'Lainnya',
+            'batubara' => 'Batubara', 'penjualan batubara' => 'Penjualan batubara', 'logistik' => 'Logistik',
+            'emas' => 'Emas', 'bijih nikel' => 'Bijih nikel', 'feronikel' => 'Feronikel',
+        ];
+        $segLabels = [];
+        $getCleanSegs = function (int $idx) use ($segArr, $parentRe, $subRe, $canonMap, $prettyMap, &$segLabels): array {
+            $arr = is_array($segArr[$idx] ?? null) ? $segArr[$idx] : [];
+            $hasLeaf = false;
+            foreach ($arr as $s) {
+                $nm = trim((string) ($s['name'] ?? ($s['label'] ?? '')));
+                $val = (float) ($s['value'] ?? ($s['val'] ?? 0));
+                if ($nm !== '' && $val > 0 && !preg_match($parentRe, $nm) && !preg_match($subRe, $nm)) {
+                    $hasLeaf = true;
+                    break;
+                }
+            }
+            $merged = [];
+            foreach ($arr as $s) {
+                $rawNm = trim((string) ($s['name'] ?? ($s['label'] ?? '')));
+                $val = (float) ($s['value'] ?? ($s['val'] ?? 0));
+                if ($rawNm === '' || $val <= 0 || preg_match($parentRe, $rawNm)) continue;
+                if ($hasLeaf && preg_match($subRe, $rawNm)) continue;
+                $clean = preg_replace('/\(\s*\)|\[\s*\]/u', ' ', $rawNm);
+                $clean = preg_replace('/\s+/u', ' ', trim((string) $clean, " \t\n\r\0\x0B.,;:-"));
+                $k = mb_strtolower($clean, 'UTF-8');
+                $k = preg_replace('/\bservices\b/u', 'service', $k);
+                $k = preg_replace('/\bproducts\b/u', 'product', $k);
+                $k = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $k);
+                $k = preg_replace('/\s+/u', ' ', trim((string) $k));
+                if (isset($canonMap[$k])) $k = $canonMap[$k];
+                $pretty = $prettyMap[$k] ?? $clean;
+                if (!isset($segLabels[$k]) || (!isset($prettyMap[$k]) && preg_match('/[A-Z]/', $pretty) && preg_match('/^[a-z\s]+$/', $segLabels[$k]))) {
+                    $segLabels[$k] = $pretty;
+                }
+                $merged[$k] = ($merged[$k] ?? 0.0) + $val;
+            }
+            return $merged;
+        };
+        $alignUnit = function (array $segs, float $targetRevK): array {
+            $rawS = array_sum($segs);
+            if ($rawS <= 0 || $targetRevK <= 0) return ['segs' => $segs, 'sum' => $rawS];
+            $bestF = 1.0;
+            $bestErr = INF;
+            foreach ([1e-6, 1e-3, 1.0, 1e3, 1e6] as $fc) {
+                $err = abs(log10(($rawS * $fc) / $targetRevK));
+                if ($err < $bestErr) {
+                    $bestErr = $err;
+                    $bestF = $fc;
+                }
+            }
+            $scaled = [];
+            foreach ($segs as $k => $v) $scaled[$k] = $v * $bestF;
+            return ['segs' => $scaled, 'sum' => $rawS * $bestF];
+        };
+        $parseYrQ = function (string $lbl): ?array {
+            if (preg_match('/(\d{2,4})\s*Q([1-4])/i', $lbl, $m)) {
+                return ['y' => $m[1], 'q' => (int) $m[2]];
+            }
+            return null;
+        };
+        $ytdRevFor = function (int $idx) use ($labels, $revArr, $parseYrQ): float {
+            $cur = $parseYrQ((string) ($labels[$idx] ?? ''));
+            if (!$cur) return ((float) ($revArr[$idx] ?? 0)) * 1000.0;
+            $sum = 0.0;
+            for ($j = 0; $j <= $idx; $j++) {
+                $p = $parseYrQ((string) ($labels[$j] ?? ''));
+                if ($p && $p['y'] === $cur['y'] && $p['q'] <= $cur['q']) {
+                    $sum += (float) ($revArr[$j] ?? 0);
+                }
+            }
+            return $sum * 1000.0;
+        };
+
+        $segMap = [];
+        $validQCount = 0;
+        $partialReconciled = false;
+        foreach ($qIdxs as $idx) {
+            $curClean = $getCleanSegs($idx);
+            if (count($curClean) < 2) continue;
+            $revK = ((float) ($revArr[$idx] ?? 0)) * 1000.0;
+            $ytdK = $ytdRevFor($idx);
+            $curInfo = $parseYrQ((string) ($labels[$idx] ?? ''));
+            $asStandalone = $alignUnit($curClean, $revK);
+            $asYtd = $alignUnit($curClean, $ytdK);
+            $isYtd = $curInfo && $curInfo['q'] > 1 && $ytdK > $revK * 1.25
+                && (abs($asYtd['sum'] - $ytdK) / max($ytdK, 1.0)) < (abs($asStandalone['sum'] - $revK) / max($revK, 1.0));
+
+            if ($isYtd && $idx > 0) {
+                $prevClean = $getCleanSegs($idx - 1);
+                $prevInfo = $parseYrQ((string) ($labels[$idx - 1] ?? ''));
+                if (count($prevClean) >= 2 && $prevInfo && $prevInfo['y'] === $curInfo['y']) {
+                    $prevAligned = $alignUnit($prevClean, $ytdRevFor($idx - 1));
+                    $qDiffSum = 0.0;
+                    $diffs = [];
+                    foreach ($asYtd['segs'] as $k => $v) {
+                        $diff = $v - ($prevAligned['segs'][$k] ?? 0.0);
+                        if ($diff > 0) {
+                            $diffs[$k] = $diff;
+                            $qDiffSum += $diff;
+                        }
+                    }
+                    if ($revK > 0 && abs($qDiffSum - $revK) / $revK <= 0.04) {
+                        foreach ($diffs as $k => $v) $segMap[$k] = ($segMap[$k] ?? 0.0) + $v;
+                        $validQCount++;
+                        $partialReconciled = true;
+                        continue;
+                    }
+                }
+            }
+
+            $bench = $isYtd ? $ytdK : $revK;
+            $chosen = $isYtd ? $asYtd : $asStandalone;
+            if ($bench > 0 && abs($chosen['sum'] - $bench) / $bench <= 0.04) {
+                foreach ($chosen['segs'] as $k => $v) $segMap[$k] = ($segMap[$k] ?? 0.0) + $v;
+                $validQCount++;
+                $partialReconciled = true;
+            }
+        }
+
+        $rawSum = array_sum($segMap);
+        $fullReconciled = $validQCount === count($qIdxs) && count($segMap) >= 2 && $rawSum > 0 && (abs($rawSum - $rev) / $rev <= 0.035);
+        $useSegs = $fullReconciled || ($partialReconciled && count($segMap) >= 2 && $rawSum > 0);
+        $revBreakdown = [];
+        $nodes = [];
+        $links = [];
+        $c0 = 0;
+
+        $addN = function (string $id, string $l, int $c, float $v, string $k, ?float $signed = null) use (&$nodes) {
+            $nodes[] = [
+                'id' => $id,
+                'label' => $l,
+                'col' => $c,
+                'value_billion' => round(max(abs($v), 0.1) / 1000.0, 3),
+                'signed_billion' => round(($signed ?? $v) / 1000.0, 3),
+                'kind' => $k,
+            ];
+        };
+
+        if ($useSegs) {
+            $factor = $fullReconciled ? 1.0 : ($rev / $rawSum);
+            $major = [];
+            $otherSeg = 0.0;
+            foreach ($segMap as $k => $v) {
+                $val = $v * $factor;
+                if ($val / $rev < 0.02) $otherSeg += $val;
+                else $major[] = ['name' => $segLabels[$k] ?? $k, 'val' => $val];
+            }
+            if ($otherSeg > 0) $major[] = ['name' => 'Lainnya', 'val' => $otherSeg];
+            if (count($major) >= 2) {
+                usort($major, fn($a, $b) => $b['val'] <=> $a['val']);
+                foreach ($major as $idx => $s) {
+                    $addN("r{$idx}", $s['name'], 0, $s['val'], 'p');
+                    $links[] = ['source' => "r{$idx}", 'target' => 'rev', 'value_billion' => round($s['val'] / 1000.0, 3)];
+                    $revBreakdown[] = [
+                        'name' => $s['name'],
+                        'value_billion' => round($s['val'] / 1000.0, 3),
+                        'pct' => round(($s['val'] / $rev) * 100.0, 2),
+                    ];
+                }
+                $c0 = 1;
+            }
+        }
+
+        $addN('rev', 'Pendapatan', $c0, $rev, 'p');
+
+        $stages = [];
+        $curV = $rev;
+        $otherOpexBillion = 0.0;
+        if ($gp !== null && $gp < $rev) {
+            $stages[] = ['l' => $gp >= 0 ? 'Laba bruto' : 'Rugi bruto', 'signed' => $gp, 'cost' => [['Beban pokok penjualan', $rev - $gp]], 'inc' => []];
+            $curV = $gp;
+            if ($op !== null && $op <= $gp) {
+                $opCost = [];
+                $opInc = [];
+                $totalOpex = $gp - $op;
+                $used = 0.0;
+                if ($sellExp > 0 && $sellExp <= max($totalOpex, $gp) * 1.5) {
+                    $opCost[] = ['Beban penjualan', $sellExp];
+                    $used += $sellExp;
+                }
+                if ($gnaExp > 0 && $gnaExp <= max($totalOpex, $gp) * 1.5) {
+                    $opCost[] = ['Beban umum & administrasi', $gnaExp];
+                    $used += $gnaExp;
+                }
+                $rem = $totalOpex - $used;
+                if ($rem > $rev * 0.002) {
+                    $opCost[] = [count($opCost) ? 'Beban usaha lainnya' : 'Beban usaha', $rem];
+                    $otherOpexBillion = round($rem / 1000.0, 3);
+                } elseif ($rem < -$rev * 0.002) {
+                    $opInc[] = ['Pendapatan usaha lainnya', abs($rem)];
+                }
+                if (!empty($opCost) || !empty($opInc)) {
+                    $stages[] = ['l' => $op >= 0 ? 'Laba usaha' : 'Rugi usaha', 'signed' => $op, 'cost' => $opCost, 'inc' => $opInc];
+                    $curV = $op;
+                }
+            }
+        } elseif ($ebitda !== null && $op !== null && $ebitda > $op && $ebitda < $rev) {
+            $stages[] = ['l' => $ebitda >= 0 ? 'EBITDA' : 'Rugi EBITDA', 'signed' => $ebitda, 'cost' => [['Beban operasional', $rev - $ebitda]], 'inc' => []];
+            $stages[] = ['l' => $op >= 0 ? 'Laba usaha' : 'Rugi usaha', 'signed' => $op, 'cost' => [['Penyusutan & amortisasi', $ebitda - $op]], 'inc' => []];
+            $curV = $op;
+        } elseif ($op !== null && $op < $rev) {
+            $stages[] = ['l' => $op >= 0 ? 'Laba usaha' : 'Rugi usaha', 'signed' => $op, 'cost' => [['Beban usaha', $rev - $op]], 'inc' => []];
+            $curV = $op;
+        }
+
+        $ebtCost = [];
+        $ebtInc = [];
+        if ($intExp > 0 && $intExp < abs($curV ?: $rev) * 5) {
+            $ebtCost[] = ['Beban bunga & keuangan', $intExp];
+        }
+        $otherNet = ($ebt - $curV) + (!empty($ebtCost) ? $intExp : 0.0);
+        if (abs($assocVal) > $rev * 0.005) {
+            if ($assocVal > 0) $ebtInc[] = ['Bagian laba entitas asosiasi', $assocVal];
+            else $ebtCost[] = ['Bagian rugi entitas asosiasi', abs($assocVal)];
+            $otherNet -= $assocVal;
+        }
+        if ($finIncVal > $rev * 0.005) {
+            $ebtInc[] = ['Pendapatan keuangan & investasi', $finIncVal];
+            $otherNet -= $finIncVal;
+        }
+        if ($otherNet < -$rev * 0.001) $ebtCost[] = [count($ebtCost) ? 'Beban / rugi lainnya' : 'Beban & lain-lain', abs($otherNet)];
+        elseif ($otherNet > $rev * 0.001) $ebtInc[] = ['Pendapatan lain-lain', $otherNet];
+        if (!empty($ebtCost) || !empty($ebtInc) || $curV != $ebt) {
+            $stages[] = ['l' => $ebt >= 0 ? 'Laba sebelum pajak' : 'Rugi sebelum pajak', 'signed' => $ebt, 'cost' => $ebtCost, 'inc' => $ebtInc];
+            $curV = $ebt;
+        }
+
+        $taxDiff = $curV - $ni;
+        $stages[] = [
+            'l' => $ni >= 0 ? 'Laba bersih' : 'Rugi bersih',
+            'signed' => $ni,
+            'cost' => $taxDiff > 0 ? [['Pajak penghasilan', $taxDiff]] : [],
+            'inc' => $taxDiff < 0 ? [['Manfaat pajak', abs($taxDiff)]] : [],
+        ];
+
+        $prev = 'rev';
+        $pv = $rev;
+        foreach ($stages as $si => $s) {
+            $col = $c0 + $si + 1;
+            $id = "m{$si}";
+            $co = $s['cost'];
+            $ic = $s['inc'];
+            $cs = array_sum(array_map(fn($x) => $x[1], $co));
+            $rawNet = $s['signed'] ?? ($pv - $cs + array_sum(array_map(fn($x) => $x[1], $ic)));
+            $isLoss = $rawNet < 0;
+            foreach ($co as $idx => $x) {
+                if ($x[1] <= 0) continue;
+                $addN("{$id}c{$idx}", $x[0], $col, $x[1], 'c');
+                $links[] = ['source' => $prev, 'target' => "{$id}c{$idx}", 'value_billion' => round($x[1] / 1000.0, 3)];
+            }
+            foreach ($ic as $idx => $x) {
+                if ($x[1] <= 0) continue;
+                $addN("{$id}i{$idx}", $x[0], $col - 1, $x[1], 'p');
+                $links[] = ['source' => "{$id}i{$idx}", 'target' => $id, 'value_billion' => round($x[1] / 1000.0, 3)];
+            }
+            if ($pv >= 0 && $isLoss) {
+                $defId = "{$id}def";
+                $addN($defId, 'Defisit ' . mb_strtolower(preg_replace('/^(Rugi|Laba)\s+/i', '', $s['l'])), $col - 1, abs($rawNet), 'c', $rawNet);
+                $links[] = ['source' => $defId, 'target' => $id, 'value_billion' => round(abs($rawNet) / 1000.0, 3)];
+            } elseif ($pv - $cs > 0) {
+                $links[] = ['source' => $prev, 'target' => $id, 'value_billion' => round(($pv - $cs) / 1000.0, 3)];
+            } elseif ($pv < 0 && $isLoss) {
+                $links[] = ['source' => $prev, 'target' => $id, 'value_billion' => round(min(abs($pv), abs($rawNet)) / 1000.0, 3)];
+            }
+            $addN($id, $s['l'], $col, abs($rawNet), $isLoss ? 'c' : 'p', $rawNet);
+            $prev = $id;
+            $pv = $rawNet;
+        }
+
+        $nciBillion = null;
+        if ($po !== null && abs($ni) > 0 && abs($ni - $po) > max(0.5, abs($ni) * 0.0005)) {
+            $lastCol = $c0 + count($stages) + 1;
+            $nci = $ni - $po;
+            $nciBillion = round($nci / 1000.0, 3);
+            $addN('po', $po >= 0 ? 'Pemilik entitas induk' : 'Rugi entitas induk', $lastCol, abs($po), $po >= 0 ? 'p' : 'c', $po);
+            $addN('nci', 'Non-pengendali', $lastCol, abs($nci), $nci >= 0 ? 'p' : 'c', $nci);
+            $links[] = ['source' => $prev, 'target' => 'po', 'value_billion' => round(abs($po) / 1000.0, 3)];
+            $links[] = ['source' => $prev, 'target' => 'nci', 'value_billion' => round(abs($nci) / 1000.0, 3)];
+        }
+
+        return [
+            'ticker' => $code,
+            'name' => $iss['n'] ?? $code,
+            'period' => $period,
+            'quarters' => array_values(array_map(fn($i) => $labels[$i] ?? '', $qIdxs)),
+            'revenue_breakdown' => $revBreakdown,
+            'nodes' => $nodes,
+            'links' => $links,
+            'summary' => [
+                'revenue_billion' => round($rev / 1000.0, 3),
+                'gross_profit_billion' => $gp !== null ? round($gp / 1000.0, 3) : null,
+                'operating_profit_billion' => $op !== null ? round($op / 1000.0, 3) : null,
+                'operating_margin_pct' => ($op !== null && $rev > 0) ? round(($op / $rev) * 100.0, 2) : null,
+                'selling_expenses_billion' => round($sellExp / 1000.0, 3),
+                'general_admin_expenses_billion' => round($gnaExp / 1000.0, 3),
+                'other_opex_billion' => $otherOpexBillion,
+                'interest_expense_billion' => round($intExp / 1000.0, 3),
+                'share_profit_associate_billion' => round($assocVal / 1000.0, 3),
+                'finance_income_billion' => round($finIncVal / 1000.0, 3),
+                'ebt_billion' => round($ebt / 1000.0, 3),
+                'net_profit_billion' => round($ni / 1000.0, 3),
+                'net_profit_parent_billion' => $po !== null ? round($po / 1000.0, 3) : null,
+                'nci_billion' => $nciBillion,
+            ],
+            'audit_flags' => [
+                'has_revenue_breakdown' => count($revBreakdown) >= 2,
+                'rev_segments_reconciled' => $fullReconciled,
+                'valid_quarters_count' => $validQCount,
+            ],
         ];
     }
 }

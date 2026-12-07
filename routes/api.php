@@ -9,4 +9,5 @@ Route::match(['POST', 'OPTIONS'], '/mcp/sse', [McpSseController::class, 'handleM
 Route::match(['POST', 'GET', 'OPTIONS', 'HEAD', 'DELETE'], '/mcp/messages', [McpSseController::class, 'handleMessage'])->name('api.mcp.messages');
 Route::match(['GET', 'HEAD'], '/mcp', [McpSseController::class, 'handleSse'])->name('api.mcp.root.get');
 Route::match(['POST', 'OPTIONS', 'DELETE'], '/mcp', [McpSseController::class, 'handleMessage'])->name('api.mcp.root.post');
+Route::get('/mcp/sankey', [McpSseController::class, 'getSankeyRest'])->name('api.mcp.sankey');
 
