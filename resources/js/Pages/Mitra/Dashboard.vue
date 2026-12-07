@@ -11,7 +11,10 @@ const props = defineProps({
   articles: Array,
   monthlyIncome: Number,
   cumulativeIncome: Number,
+  monthlyQcHonor: Number,
+  cumulativeQcHonor: Number,
   currentPeriod: String,
+  honorEligibility: Object,
 });
 
 const formatRupiah = (number) => {
@@ -24,6 +27,35 @@ const formatRupiah = (number) => {
 
 const user = computed(() => page.props.auth.user);
 const partner = computed(() => user.value?.partner);
+
+const criteriaList = computed(() => {
+  const criteria = props.honorEligibility?.criteria;
+
+  if (!criteria) {
+    return [];
+  }
+
+  return [
+    {
+      key: 'research_three',
+      label: criteria.research_three?.label || '3 riset dalam 1 periode',
+      progress: `${criteria.research_three?.actual ?? 0}/${criteria.research_three?.required ?? 3} riset`,
+      passed: Boolean(criteria.research_three?.passed),
+    },
+    {
+      key: 'article_ten',
+      label: criteria.article_ten?.label || '10 artikel dalam 1 periode',
+      progress: `${criteria.article_ten?.actual ?? 0}/${criteria.article_ten?.required ?? 10} artikel`,
+      passed: Boolean(criteria.article_ten?.passed),
+    },
+    {
+      key: 'research_article_combo',
+      label: criteria.research_article_combo?.label || '2 riset + 6 artikel dalam 1 periode',
+      progress: `${criteria.research_article_combo?.actual_research ?? 0}/${criteria.research_article_combo?.required_research ?? 2} riset + ${criteria.research_article_combo?.actual_article ?? 0}/${criteria.research_article_combo?.required_article ?? 6} artikel`,
+      passed: Boolean(criteria.research_article_combo?.passed),
+    },
+  ];
+});
 </script>
 
 <template>
@@ -58,7 +90,7 @@ const partner = computed(() => user.value?.partner);
       </div>
 
       <!-- Stats Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-6">
           <div class="flex items-center justify-between">
             <div>
@@ -82,13 +114,13 @@ const partner = computed(() => user.value?.partner);
           </div>
         </div>
         <!-- Revenue Cards -->
-        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-6 relative overflow-hidden">
+        <!-- <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-6 relative overflow-hidden">
           <div class="absolute -right-4 -bottom-4 opacity-5">
             <Coins class="w-24 h-24" />
           </div>
           <div class="flex items-center justify-between relative z-10">
             <div>
-              <p class="text-xs text-slate-500 font-bold uppercase tracking-wider">Pendapatan {{ currentPeriod }}</p>
+              <p class="text-xs text-slate-500 font-bold uppercase tracking-wider">Pendapatan Mitra Pool {{ currentPeriod }}</p>
               <p class="text-2xl font-bold text-emerald-400 mt-1">{{ formatRupiah(monthlyIncome) }}</p>
             </div>
             <div class="p-3 bg-emerald-500/10 rounded-xl">
@@ -102,14 +134,93 @@ const partner = computed(() => user.value?.partner);
           </div>
           <div class="flex items-center justify-between relative z-10">
             <div>
-              <p class="text-xs text-slate-500 font-bold uppercase tracking-wider">Akumulasi Pendapatan</p>
+              <p class="text-xs text-slate-500 font-bold uppercase tracking-wider">Akumulasi Mitra Pool</p>
               <p class="text-2xl font-bold text-white mt-1">{{ formatRupiah(cumulativeIncome) }}</p>
             </div>
             <div class="p-3 bg-slate-800 rounded-xl">
               <Wallet class="w-6 h-6 text-slate-400" />
             </div>
           </div>
+        </div> -->
+        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-6 relative overflow-hidden">
+          <div class="absolute -right-4 -bottom-4 opacity-5">
+            <Coins class="w-24 h-24" />
+          </div>
+          <div class="flex items-center justify-between relative z-10">
+            <div>
+              <p class="text-xs text-slate-500 font-bold uppercase tracking-wider">Honor {{ currentPeriod }}</p>
+              <p class="text-2xl font-bold text-emerald-400 mt-1">{{ formatRupiah(monthlyQcHonor) }}</p>
+            </div>
+            <div class="p-3 bg-emerald-500/10 rounded-xl">
+              <Coins class="w-6 h-6 text-emerald-400" />
+            </div>
+          </div>
         </div>
+        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-6 relative overflow-hidden">
+          <div class="absolute -right-4 -bottom-4 opacity-5">
+            <Wallet class="w-24 h-24" />
+          </div>
+          <div class="flex items-center justify-between relative z-10">
+            <div>
+              <p class="text-xs text-slate-500 font-bold uppercase tracking-wider">Akumulasi Honor  </p>
+              <p class="text-2xl font-bold text-white mt-1">{{ formatRupiah(cumulativeQcHonor) }}</p>
+            </div>
+            <div class="p-3 bg-slate-800 rounded-xl">
+              <Wallet class="w-6 h-6 text-slate-400" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Syarat Pencairan Honor -->
+      <div v-if="honorEligibility" class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-5">
+        <div class="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h3 class="font-bold text-white">Syarat Pencairan Honor</h3>
+            <p class="mt-1 text-sm text-slate-300">
+              Cukup memenuhi <strong>salah satu</strong> syarat berikut untuk mendapatkan honor.
+            </p>
+            <p class="mt-1 text-xs text-slate-500">
+              Periode penilaian: {{ honorEligibility.period_label }}.
+            </p>
+          </div>
+          <span
+            class="w-fit rounded-full border px-3 py-1 text-xs font-bold"
+            :class="honorEligibility.eligible
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+              : 'border-amber-500/30 bg-amber-500/10 text-amber-400'"
+          >
+            {{ honorEligibility.eligible ? 'Layak cair' : 'Belum memenuhi syarat' }}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div
+            v-for="criteria in criteriaList"
+            :key="criteria.key"
+            class="rounded-xl border border-emerald-950/30 bg-[#090b0a] p-4"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500">{{ criteria.label }}</p>
+              <span
+                class="rounded-md border px-2 py-0.5 text-[10px] font-bold"
+                :class="criteria.passed
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                  : 'border-slate-700 bg-slate-800/60 text-slate-400'"
+              >
+                {{ criteria.passed ? 'Terpenuhi' : 'Belum' }}
+              </span>
+            </div>
+            <p class="mt-3 text-lg font-bold text-white">{{ criteria.progress }}</p>
+          </div>
+        </div>
+
+        <p
+          v-if="!honorEligibility.eligible"
+          class="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4 text-sm text-amber-300"
+        >
+          Syarat pencairan belum terpenuhi. Honor yang sudah disetujui akan digabung ke periode berikutnya.
+        </p>
       </div>
 
       <!-- Latest Content -->

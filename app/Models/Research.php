@@ -15,6 +15,7 @@ class Research extends Model
 
     protected $casts = [
         'is_premium' => 'boolean',
+        'published_at' => 'datetime',
     ];
 
     public function author(): BelongsTo

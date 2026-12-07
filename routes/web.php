@@ -305,15 +305,17 @@ Route::middleware(['auth'])->prefix('mitra')->name('mitra.')->group(function () 
     // Route mitra lainnya yang butuh role 'mitra'
     Route::middleware(['role:mitra'])->group(function () {
         Route::get('/dashboard', [\App\Http\Controllers\MitraController::class, 'dashboard'])->name('dashboard');
-        Route::post('articles/upload-editor-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadEditorImage'])->name('articles.upload-image');
-        Route::post('articles/upload-base64-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
-        Route::delete('articles/bulk-delete', [\App\Http\Controllers\Mitra\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');
-        Route::patch('articles/{article}/toggle-editor-pick', [\App\Http\Controllers\Mitra\ArticleController::class, 'toggleEditorPick'])->name('articles.toggle-editor-pick');
-        Route::resource('articles', \App\Http\Controllers\Mitra\ArticleController::class);
+        Route::middleware(['verified_mitra'])->group(function () {
+            Route::post('articles/upload-editor-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadEditorImage'])->name('articles.upload-image');
+            Route::post('articles/upload-base64-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
+            Route::delete('articles/bulk-delete', [\App\Http\Controllers\Mitra\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');
+            Route::patch('articles/{article}/toggle-editor-pick', [\App\Http\Controllers\Mitra\ArticleController::class, 'toggleEditorPick'])->name('articles.toggle-editor-pick');
+            Route::resource('articles', \App\Http\Controllers\Mitra\ArticleController::class);
 
-        Route::delete('researches/bulk-delete', [\App\Http\Controllers\Mitra\ResearchController::class, 'bulkDestroy'])->name('researches.bulk-destroy');
-        Route::resource('researches', \App\Http\Controllers\Mitra\ResearchController::class);
-        Route::get('/profile', [\App\Http\Controllers\MitraController::class, 'profile'])->name('profile');
+            Route::delete('researches/bulk-delete', [\App\Http\Controllers\Mitra\ResearchController::class, 'bulkDestroy'])->name('researches.bulk-destroy');
+            Route::resource('researches', \App\Http\Controllers\Mitra\ResearchController::class);
+            Route::get('/profile', [\App\Http\Controllers\MitraController::class, 'profile'])->name('profile');
+        });
     });
 });
 
@@ -492,6 +494,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Mitra Analis
         Route::get('/mitra', [\App\Http\Controllers\Admin\MitraController::class, 'index'])->name('mitra.index');
+        Route::post('/mitra/provision', [\App\Http\Controllers\Admin\MitraController::class, 'provision'])->name('mitra.provision');
+        Route::get('/mitra/{id}/statistik', [\App\Http\Controllers\Admin\MitraController::class, 'statistics'])->name('mitra.statistics');
+        Route::get('/mitra/{id}/statistik/pdf', [\App\Http\Controllers\Admin\MitraController::class, 'exportPdf'])->name('mitra.statistics.pdf');
+        Route::post('/mitra/{id}/payouts', [\App\Http\Controllers\Admin\MitraController::class, 'storePayout'])->name('mitra.payouts.store');
+        Route::get('/mitra/payout-batches/{batchId}/proof', [\App\Http\Controllers\Admin\MitraController::class, 'downloadPayoutProof'])->name('mitra.payout-proofs.download');
+        Route::put('/mitra/{id}/evaluasi/{contentType}/{contentId}', [\App\Http\Controllers\Admin\MitraController::class, 'updateEvaluation'])->name('mitra.evaluation.update');
         Route::post('/mitra/{id}/approve', [\App\Http\Controllers\Admin\MitraController::class, 'approve'])->name('mitra.approve');
         Route::post('/mitra/{id}/revoke', [\App\Http\Controllers\Admin\MitraController::class, 'revoke'])->name('mitra.revoke');
         Route::put('/mitra/{id}', [\App\Http\Controllers\Admin\MitraController::class, 'update'])->name('mitra.update');

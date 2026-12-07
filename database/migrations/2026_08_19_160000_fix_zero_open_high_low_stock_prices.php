@@ -10,6 +10,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (DB::getDriverName() === 'sqlite') {
+            return;
+        }
+
         DB::statement("
             UPDATE stock_prices 
             SET open = CASE WHEN open > 0 THEN open WHEN last_price > 0 THEN last_price ELSE close END,

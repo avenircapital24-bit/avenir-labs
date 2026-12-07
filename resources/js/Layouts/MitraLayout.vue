@@ -1,6 +1,7 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
+import Swal from 'sweetalert2';
 import { 
   LayoutDashboard, 
   FileText,
@@ -18,6 +19,7 @@ import {
 
 const page = usePage();
 const user = page.props.auth.user;
+const isVerifiedMitra = computed(() => Boolean(page.props.auth?.user?.partner?.is_verified));
 
 const isSidebarOpen = ref(false);
 const isSidebarCollapsed = ref(false);
@@ -57,14 +59,14 @@ const navigationGroups = [
   {
     title: 'CONTENT',
     items: [
-      { name: 'Artikel Edukasi', href: route('mitra.articles.index'), icon: FileText, current: route().current('mitra.articles.*') },
-      { name: 'Katalog Riset', href: route('mitra.researches.index'), icon: LibraryBig, current: route().current('mitra.researches.*') },
+      { name: 'Artikel Edukasi', href: route('mitra.articles.index'), icon: FileText, current: route().current('mitra.articles.*'), requiresVerified: true },
+      { name: 'Katalog Riset', href: route('mitra.researches.index'), icon: LibraryBig, current: route().current('mitra.researches.*'), requiresVerified: true },
     ]
   },
   {
     title: 'PROFILE',
     items: [
-      { name: 'Profile Mitra', href: route('mitra.profile'), icon: User, current: route().current('mitra.profile') },
+      { name: 'Profile Mitra', href: route('mitra.profile'), icon: User, current: route().current('mitra.profile'), requiresVerified: true },
     ]
   }
 ];
@@ -72,6 +74,33 @@ const navigationGroups = [
 const logout = () => {
   router.post(route('logout'));
 };
+
+function showVerificationPopup(message = null) {
+  Swal.fire({
+    title: 'Menunggu Verifikasi Mitra',
+    text: message || 'Akses tab ini tersedia setelah admin memverifikasi akun Mitra Anda.',
+    icon: 'warning',
+    confirmButtonText: 'Mengerti',
+    background: '#121614',
+    color: '#cbd5e1'
+  });
+}
+
+function handleNavigationClick(event, item) {
+  if (item.requiresVerified && !isVerifiedMitra.value) {
+    event.preventDefault();
+    isSidebarOpen.value = false;
+    showVerificationPopup();
+  }
+}
+
+watch(
+  () => page.props.flash?.warning,
+  (warning) => {
+    if (warning) showVerificationPopup(warning);
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
@@ -119,6 +148,7 @@ const logout = () => {
                 v-for="item in group.items" 
                 :key="item.name" 
                 :href="item.href"
+                @click.capture="handleNavigationClick($event, item)"
                 :class="[
                   item.current 
                     ? 'bg-gradient-to-r from-emerald-600/15 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500' 

@@ -22,12 +22,14 @@ return new class extends Migration
         });
 
         // Add index on (date, foreign_net) for fast Top Movers net buy/sell queries
-        $indexExists = collect(DB::select("SHOW INDEXES FROM stock_prices"))
-            ->pluck('Key_name')
-            ->contains('stock_prices_date_foreign_net_index');
+        if (DB::getDriverName() !== 'sqlite') {
+            $indexExists = collect(DB::select("SHOW INDEXES FROM stock_prices"))
+                ->pluck('Key_name')
+                ->contains('stock_prices_date_foreign_net_index');
 
-        if (!$indexExists) {
-            DB::statement('ALTER TABLE stock_prices ADD INDEX stock_prices_date_foreign_net_index (date, foreign_net)');
+            if (!$indexExists) {
+                DB::statement('ALTER TABLE stock_prices ADD INDEX stock_prices_date_foreign_net_index (date, foreign_net)');
+            }
         }
     }
 
