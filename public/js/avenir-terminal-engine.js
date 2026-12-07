@@ -15516,6 +15516,17 @@ function _skBuildModel(code) {
             c0 = 1;
           }
         }
+        if (c0 === 0 && d0 && Array.isArray(d0.rev) && d0.rev.length > 1) {
+          const detRev = d0.rev.reduce((t, x) => t + x[1], 0);
+          if (detRev > 0) {
+            const sc = rev / detRev;
+            d0.rev.forEach((x, idx) => {
+              addN("r" + idx, x[0], 0, x[1] * sc, "p", idx);
+              L.push(["r" + idx, "rev", x[1] * sc]);
+            });
+            c0 = 1;
+          }
+        }
 
         addN("rev", "Pendapatan", c0, rev, "p", 0);
 
