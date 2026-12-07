@@ -628,7 +628,9 @@ class OwnershipController extends Controller
         $metaPath = $dir . '/avenir_eod.meta';
 
         try {
-            $latestDbDate = DB::table('stock_prices')->max('date');
+            $latestDbDate = DB::table('stock_prices')
+                ->where('close', '>', 0)
+                ->max('date');
 
             if (!$latestDbDate) {
                 return $filePath;
@@ -639,6 +641,7 @@ class OwnershipController extends Controller
 
             $latestIhsgDate = DB::table('market_snapshots')
                 ->where('symbol_or_metric', 'IHSG')
+                ->where('value', '>', 0)
                 ->max('date');
             $latestIhsgDate = $latestIhsgDate ? substr((string) $latestIhsgDate, 0, 10) : null;
             $expectedMeta = $latestDbDate . '|' . ($latestIhsgDate ?? '');
