@@ -128,6 +128,8 @@ def parse_workbook(path):
     ws_gen = find_sheet(wb, "1311000")
     ws_telko = find_sheet(wb, "3312000")
     gen_rows = read_duration_rows(ws_gen, div)
+    if not gen_rows:
+        gen_rows = read_duration_rows(find_sheet(wb, "1321000"), div)
     telko_rows = read_duration_rows(ws_telko, div)
 
     use_telko = len(telko_rows) > len(gen_rows) and len(telko_rows) >= 5
