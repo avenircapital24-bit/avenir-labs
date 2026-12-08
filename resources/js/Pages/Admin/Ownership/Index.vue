@@ -1269,7 +1269,7 @@ const loadBumiExample = () => {
                     <table class="w-full text-left border-collapse text-xs">
                         <thead class="sticky top-0 z-30 bg-[#141A16]">
                             <tr class="border-b border-gray-800">
-                                <th rowspan="2" class="sticky left-0 z-40 bg-[#141A16] px-4 py-3 font-bold text-gray-300 uppercase tracking-wider min-w-[240px] border-r border-gray-800">
+                                <th rowspan="2" class="sticky left-0 z-40 bg-[#141A16] px-2.5 sm:px-4 py-3 font-bold text-gray-300 uppercase tracking-wider min-w-[150px] sm:min-w-[240px] border-r border-gray-800">
                                     EMITEN
                                 </th>
                                 <th
@@ -1295,9 +1295,9 @@ const loadBumiExample = () => {
                         </thead>
                         <tbody class="divide-y divide-gray-800/70">
                             <tr v-for="stock in filteredMatrixIssuers" :key="stock.code" class="hover:bg-[#1E2420] transition-colors">
-                                <td class="sticky left-0 z-20 bg-[#1A1A1A] px-4 py-2.5 border-r border-gray-800 whitespace-nowrap">
+                                <td class="sticky left-0 z-20 bg-[#1A1A1A] px-2.5 sm:px-4 py-2.5 border-r border-gray-800 whitespace-nowrap">
                                     <span class="font-bold text-white">{{ stock.code }}</span>
-                                    <span class="text-gray-400 ml-2 text-[11px] truncate inline-block max-w-[155px] align-bottom">{{ stock.name }}</span>
+                                    <span class="text-gray-400 ml-1.5 sm:ml-2 text-[11px] truncate inline-block max-w-[85px] sm:max-w-[155px] align-bottom">{{ stock.name }}</span>
                                 </td>
                                 <template v-for="yr in matrixYears" :key="`${stock.code}-${yr}`">
                                     <td

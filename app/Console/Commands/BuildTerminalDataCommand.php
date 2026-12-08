@@ -719,9 +719,15 @@ class BuildTerminalDataCommand extends Command
         $lb = [];
         $selling_expenses = [];
         $general_admin_expenses = [];
+        $other_operating_income = [];
+        $other_operating_expenses = [];
         $interest_expense = [];
         $share_profit_associate = [];
+        $share_profit_jv = [];
         $finance_income = [];
+        $other_non_operating_income = [];
+        $other_non_operating_expense = [];
+        $final_tax_expense = [];
         $depreciation = [];
         $rev_segments = [];
         $shortTermLiab = [];
@@ -1137,9 +1143,15 @@ class BuildTerminalDataCommand extends Command
 
             $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
             $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
+            $otherOpIncVal = abs((float)($getStandaloneVal($f, 'other_operating_income') ?? 0));
+            $otherOpExpVal = abs((float)($getStandaloneVal($f, 'other_operating_expenses') ?? 0));
             $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
-            $assocVal = (float)($getStandaloneVal($f, 'share_profit_associate') ?? 0) + (float)($getStandaloneVal($f, 'share_profit_jv') ?? 0);
+            $assocVal = (float)($getStandaloneVal($f, 'share_profit_associate') ?? 0);
+            $jvVal = (float)($getStandaloneVal($f, 'share_profit_jv') ?? 0);
             $finIncVal = (float)($getStandaloneVal($f, 'finance_income') ?? 0);
+            $nonOpIncVal = abs((float)($getStandaloneVal($f, 'other_non_operating_income') ?? 0));
+            $nonOpExpVal = abs((float)($getStandaloneVal($f, 'other_non_operating_expense') ?? 0));
+            $finalTaxVal = abs((float)($getStandaloneVal($f, 'final_tax_expense') ?? 0));
 
             $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
             $poVal = $poValRaw !== null ? $poValRaw : $niVal;
@@ -1192,9 +1204,15 @@ class BuildTerminalDataCommand extends Command
             $lb[] = $lbVal;
             $selling_expenses[] = $sellEx > 0 ? $sellEx : null;
             $general_admin_expenses[] = $gaEx > 0 ? $gaEx : null;
+            $other_operating_income[] = $otherOpIncVal > 0 ? round($otherOpIncVal, 2) : null;
+            $other_operating_expenses[] = $otherOpExpVal > 0 ? round($otherOpExpVal, 2) : null;
             $interest_expense[] = $interestExpense > 0 ? $interestExpense : null;
             $share_profit_associate[] = abs($assocVal) > 0 ? round($assocVal, 2) : null;
+            $share_profit_jv[] = abs($jvVal) > 0 ? round($jvVal, 2) : null;
             $finance_income[] = $finIncVal > 0 ? round($finIncVal, 2) : null;
+            $other_non_operating_income[] = $nonOpIncVal > 0 ? round($nonOpIncVal, 2) : null;
+            $other_non_operating_expense[] = $nonOpExpVal > 0 ? round($nonOpExpVal, 2) : null;
+            $final_tax_expense[] = $finalTaxVal > 0 ? round($finalTaxVal, 2) : null;
             $depreciation[] = $depreciationVal;
             $rawSegs = !empty($f->rev_segments)
                 ? (is_string($f->rev_segments) ? json_decode($f->rev_segments, true) : (array)$f->rev_segments)
@@ -1510,9 +1528,15 @@ class BuildTerminalDataCommand extends Command
             'ebt_q' => array_values($ebt),
             'selling_expenses' => array_values($selling_expenses),
             'general_admin_expenses' => array_values($general_admin_expenses),
+            'other_operating_income' => array_values($other_operating_income),
+            'other_operating_expenses' => array_values($other_operating_expenses),
             'interest_expense' => array_values($interest_expense),
             'share_profit_associate' => array_values($share_profit_associate),
+            'share_profit_jv' => array_values($share_profit_jv),
             'finance_income' => array_values($finance_income),
+            'other_non_operating_income' => array_values($other_non_operating_income),
+            'other_non_operating_expense' => array_values($other_non_operating_expense),
+            'final_tax_expense' => array_values($final_tax_expense),
             'depreciation' => array_values($depreciation),
             'rev_segments' => array_values($rev_segments),
             'pbt' => array_values($ebt),

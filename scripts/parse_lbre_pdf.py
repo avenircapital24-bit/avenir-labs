@@ -452,9 +452,19 @@ def main():
                 records.append(res)
 
     merged = merge_lbre(existing, records, lamps)
+    import math
+    def _clean_nan(o):
+        if isinstance(o, float):
+            return None if (math.isnan(o) or math.isinf(o)) else o
+        if isinstance(o, dict):
+            return {k: _clean_nan(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [_clean_nan(v) for v in o]
+        return o
+
     os.makedirs(os.path.dirname(args.output), exist_ok=True)
     with open(args.output, "w", encoding="utf-8") as f:
-        json.dump(merged, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(_clean_nan(merged), f, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     print(f"Parsed {len(records)} LBRE & {len(lamps)} BAE Lampiran -> {args.output}")
 
 

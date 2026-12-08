@@ -15304,7 +15304,11 @@ function _skFmt(v, signed) {
   return sign + "Rp" + abs.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
 }
 
-function _skBuildModel(code) {
+let _skViewMode = (typeof localStorage !== "undefined" && localStorage.getItem("avn_sankey_mode") === "compact") ? "compact" : "detailed";
+
+function _skBuildModel(code, modeOverride) {
+  const viewMode = modeOverride || _skViewMode || "detailed";
+  const isDetailed = viewMode === "detailed";
   const f = getOrBuildFinData(code);
   if (f && !f.empty && !f.no_data && Array.isArray(f.labels) && f.labels.length) {
     // Kumpulkan hingga 4 kuartal terakhir yang punya rev_q > 0 untuk hitung TTM
@@ -15330,9 +15334,15 @@ function _skBuildModel(code) {
       const po = sumField(f.po_q);
       const sellExp = Math.abs(sumField(f.selling_expenses) || 0);
       const gnaExp = Math.abs(sumField(f.general_admin_expenses) || 0);
+      const otherOpInc = Math.abs(sumField(f.other_operating_income) || 0);
+      const otherOpExp = Math.abs(sumField(f.other_operating_expenses) || 0);
       const intExp = Math.abs(sumField(f.interest_expense) || 0);
       const assocVal = sumField(f.share_profit_associate) || 0;
+      const jvVal = sumField(f.share_profit_jv) || 0;
       const finIncVal = sumField(f.finance_income) || 0;
+      const nonOpInc = Math.abs(sumField(f.other_non_operating_income) || 0);
+      const nonOpExp = Math.abs(sumField(f.other_non_operating_expense) || 0);
+      const finalTax = Math.abs(sumField(f.final_tax_expense) || 0);
 
       if (rev > 0) {
         // Jika emiten ada di SANKEY_DET (misal ISAT/ANTM/AMRT) dan data kuartalan tidak punya gp_q/rev_segments,
@@ -15573,17 +15583,41 @@ function _skBuildModel(code) {
         if (gp != null && gp < rev) {
           stages.push({ l: gp >= 0 ? "Laba bruto" : "Rugi bruto", signed: gp, cost: [["Beban pokok penjualan", rev - gp]], inc: [] });
           curV = gp;
-          if (op != null && op <= gp) {
+          if (op != null) {
             const opCost = [];
             const opInc = [];
             const totalOpex = gp - op;
-            let used = 0;
-            if (sellExp > 0 && sellExp <= Math.max(totalOpex, gp) * 1.5) { opCost.push(["Beban penjualan", sellExp]); used += sellExp; }
-            if (gnaExp > 0 && gnaExp <= Math.max(totalOpex, gp) * 1.5) { opCost.push(["Beban umum & administrasi", gnaExp]); used += gnaExp; }
-            const rem = totalOpex - used;
-            if (rem > rev * 0.002) opCost.push([opCost.length ? "Beban usaha lainnya" : "Beban usaha", rem]);
-            else if (rem < -rev * 0.002) opInc.push(["Pendapatan usaha lainnya", Math.abs(rem)]);
-            if (opCost.length || opInc.length) {
+            if (isDetailed) {
+              let usedCost = 0;
+              let usedInc = 0;
+              if (sellExp > 0.01 && sellExp <= Math.max(Math.abs(totalOpex), Math.abs(gp), rev) * 1.5) {
+                opCost.push(["Beban penjualan", sellExp]);
+                usedCost += sellExp;
+              }
+              if (gnaExp > 0.01 && gnaExp <= Math.max(Math.abs(totalOpex), Math.abs(gp), rev) * 1.5) {
+                opCost.push(["Beban umum & administrasi", gnaExp]);
+                usedCost += gnaExp;
+              }
+              if (otherOpExp > 0.01 && otherOpExp <= Math.max(Math.abs(totalOpex), Math.abs(gp), rev) * 1.5) {
+                opCost.push(["Beban usaha lainnya", otherOpExp]);
+                usedCost += otherOpExp;
+              }
+              if (otherOpInc > 0.01 && otherOpInc <= Math.max(Math.abs(totalOpex), Math.abs(gp), rev) * 1.5) {
+                opInc.push(["Pendapatan usaha lainnya", otherOpInc]);
+                usedInc += otherOpInc;
+              }
+              // Selisih rekonsiliasi agar tidak ada double counting antara akun induk & turunan
+              const rem = totalOpex - (usedCost - usedInc);
+              if (rem > rev * 0.002) {
+                opCost.push([opCost.length ? "Beban operasional lainnya" : "Beban usaha", rem]);
+              } else if (rem < -rev * 0.002) {
+                opInc.push([opInc.length ? "Pendapatan operasional lainnya" : "Pendapatan usaha lainnya", Math.abs(rem)]);
+              }
+            } else {
+              if (totalOpex > rev * 0.002) opCost.push(["Beban usaha", totalOpex]);
+              else if (totalOpex < -rev * 0.002) opInc.push(["Pendapatan usaha lainnya", Math.abs(totalOpex)]);
+            }
+            if (opCost.length || opInc.length || op !== gp) {
               stages.push({ l: op >= 0 ? "Laba usaha" : "Rugi usaha", signed: op, cost: opCost, inc: opInc });
               curV = op;
             }
@@ -15599,21 +15633,37 @@ function _skBuildModel(code) {
 
         const ebtCost = [];
         const ebtInc = [];
-        if (intExp > 0 && intExp < Math.abs(curV || rev) * 5) {
+        if (intExp > 0.01 && intExp < Math.abs(curV || rev) * 5) {
           ebtCost.push(["Beban bunga & keuangan", intExp]);
         }
         let otherNet = (ebt - curV) + (ebtCost.length ? intExp : 0);
-        if (Math.abs(assocVal) > rev * 0.005) {
-          if (assocVal > 0) {
-            ebtInc.push(["Bagian laba entitas asosiasi", assocVal]);
-          } else {
-            ebtCost.push(["Bagian rugi entitas asosiasi", Math.abs(assocVal)]);
+        if (isDetailed) {
+          if (finIncVal > 0.01) {
+            ebtInc.push(["Pendapatan keuangan", finIncVal]);
+            otherNet -= finIncVal;
           }
-          otherNet -= assocVal;
-        }
-        if (finIncVal > rev * 0.005) {
-          ebtInc.push(["Pendapatan keuangan & investasi", finIncVal]);
-          otherNet -= finIncVal;
+          if (Math.abs(assocVal) > 0.01) {
+            if (assocVal > 0) ebtInc.push(["Laba entitas asosiasi", assocVal]);
+            else ebtCost.push(["Rugi entitas asosiasi", Math.abs(assocVal)]);
+            otherNet -= assocVal;
+          }
+          if (Math.abs(jvVal) > 0.01) {
+            if (jvVal > 0) ebtInc.push(["Laba ventura bersama", jvVal]);
+            else ebtCost.push(["Rugi ventura bersama", Math.abs(jvVal)]);
+            otherNet -= jvVal;
+          }
+          if (nonOpInc > 0.01) {
+            ebtInc.push(["Pendapatan non-operasional", nonOpInc]);
+            otherNet -= nonOpInc;
+          }
+          if (nonOpExp > 0.01) {
+            ebtCost.push(["Beban non-operasional", nonOpExp]);
+            otherNet += nonOpExp;
+          }
+          if (finalTax > 0.01) {
+            ebtCost.push(["Pajak final", finalTax]);
+            otherNet += finalTax;
+          }
         }
         if (otherNet < -rev * 0.001) ebtCost.push([ebtCost.length ? "Beban / rugi lainnya" : "Beban & lain-lain", Math.abs(otherNet)]);
         else if (otherNet > rev * 0.001) ebtInc.push(["Pendapatan lain-lain", otherNet]);
@@ -15869,6 +15919,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   const tbBr = isDark ? '#1E3326' : '#CBD5E1';
   const tbTx = isDark ? '#CFE3D6' : '#1E293B';
   const btnCss = `background:transparent;border:1px solid ${tbBr};color:${tbTx};border-radius:6px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;`;
+  const modeOnCss = `background:rgba(16,185,129,0.16);border:1px solid #10b981;color:#10b981;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;`;
 
   container.innerHTML = `
     <div class="sk-canvas-wrap" style="position:relative;overflow:hidden;background:transparent">
@@ -15882,6 +15933,10 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
           <button type="button" data-act="reset" style="${btnCss}">Reset</button>
           <button type="button" data-act="save" style="${btnCss}">Save Layout</button>
           <button type="button" data-act="lock" style="${btnCss}">🔓 Unlocked</button>
+          <span style="display:inline-flex;gap:2px;margin-left:4px;padding-left:6px;border-left:1px solid ${tbBr}">
+            <button type="button" data-act="mode-detailed" style="${_skViewMode === 'detailed' ? modeOnCss : btnCss}">Detailed</button>
+            <button type="button" data-act="mode-compact" style="${_skViewMode === 'compact' ? modeOnCss : btnCss}">Compact</button>
+          </span>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
           <button type="button" data-act="svg" style="${btnCss}">SVG</button>
@@ -16065,6 +16120,16 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
       locked = !locked;
       btn.textContent = locked ? '🔒 Locked' : '🔓 Unlocked';
       renderGraph();
+    }
+    else if (act === 'mode-detailed' || act === 'mode-compact') {
+      _skViewMode = act === 'mode-compact' ? 'compact' : 'detailed';
+      try { localStorage.setItem('avn_sankey_mode', _skViewMode); } catch (er) {}
+      if (opts.isFullscreen) {
+        const nextM = _skBuildModel(code, _skViewMode);
+        if (nextM) _skMountInteractiveCanvas(container, nextM, code, opts);
+      } else {
+        drawSankey(code);
+      }
     }
     else if (act === 'full') { _skOpenFull(m, code); }
     else if (act === 'svg' || act === 'png') {
@@ -16599,9 +16664,15 @@ function getFin(code) {
       rev_segments: q.rev_segments || [],
       selling_expenses: q.selling_expenses || [],
       general_admin_expenses: q.general_admin_expenses || [],
+      other_operating_income: q.other_operating_income || [],
+      other_operating_expenses: q.other_operating_expenses || [],
       interest_expense: q.interest_expense || [],
       share_profit_associate: q.share_profit_associate || [],
+      share_profit_jv: q.share_profit_jv || [],
       finance_income: q.finance_income || [],
+      other_non_operating_income: q.other_non_operating_income || [],
+      other_non_operating_expense: q.other_non_operating_expense || [],
+      final_tax_expense: q.final_tax_expense || [],
       ebt_q: (q.ebt || q.pbt) ? (q.ebt || q.pbt) : (q.ni || []).map(v => v != null ? v * 1.25 : null),
       ni_q: q.ni || [],
       po_q: q.po || q.ni || [],
