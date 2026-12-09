@@ -220,7 +220,7 @@ const chartOptions = computed(() => ({
 </script>
 
 <template>
-  <div class="card" style="padding:24px; margin-bottom:24px; display:block">
+  <div class="card" style="margin-bottom:10px; display:block">
     <!-- DESKTOP HEADER (hidden on mobile) -->
     <div class="hidden md:flex flex-row justify-between items-center mb-6">
       <div>

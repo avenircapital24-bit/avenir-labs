@@ -635,13 +635,13 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
 .stmap-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
 .stmap-ctrls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 
-.seg { display: flex; background: #161616; border: 1px solid var(--line2); border-radius: 7px; overflow: hidden; }
+.seg { display: flex; background: #161616; border: 1px solid var(--line2); border-radius: 4px; overflow: hidden; }
 .seg button { background: var(--card2); border: none; color: var(--muted); padding: 6px 12px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: var(--sans); transition: all .15s ease; }
 .seg button + button { border-left: 1px solid var(--line2); }
 .seg button.on { background: var(--card2); color: var(--green); box-shadow: inset 0 -2px 0 var(--green); }
 .seg-view button.on { color: var(--green); box-shadow: inset 0 -2px 0 var(--green); }
 
-#stmap { width: 100%; min-height: 480px; height: 540px; position: relative; border-radius: 0px; overflow: hidden; background: var(--inset); border: 1px solid var(--line2); }
+#stmap { width: 100%; min-height: 480px; height: 540px; position: relative; border-radius: 4px; overflow: hidden; background: var(--inset); border: 1px solid var(--line2); }
 
 .stmap-tiles-wrap { position: relative; width: 100%; height: 100%; }
 
@@ -711,7 +711,7 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
   gap: 6px;
   background: rgba(53, 214, 143, 0.1);
   border: 1px solid var(--green2);
-  border-radius: 7px;
+  border-radius: 4px;
   padding: 6px 12px;
   cursor: pointer;
   font-size: 11.5px;
@@ -770,7 +770,7 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
-  border-radius: 5px;
+  border-radius: 4px;
   cursor: pointer;
   transition: all 0.15s ease;
 }

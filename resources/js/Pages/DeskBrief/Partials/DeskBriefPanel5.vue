@@ -1,31 +1,31 @@
 <template>
   <div class="card span6" id="p5Card">
     <div class="chd">
-      <div class="t"><b>5.</b>SIGNAL CONFLUENCE <span style="color:var(--faint);font-weight:400;letter-spacing:0;text-transform:none">— di mana sinyal sepakat</span></div>
+      <div class="chd-left">
+        <div class="t"><b>5.</b>SIGNAL CONFLUENCE <span style="color:var(--faint);font-weight:400;letter-spacing:0;text-transform:none">— di mana sinyal sepakat</span></div>
+      </div>
       <div class="meta" id="p5Meta">{{ metaText }}</div>
+      <div class="chd-scroll-arrows">
+        <button
+          type="button"
+          class="card-arrow-btn"
+          title="Geser Kiri"
+          aria-label="Geser tabel ke kiri"
+          :disabled="!canScrollLeft"
+          @click="scrollTable(-1)"
+        >‹</button>
+        <button
+          type="button"
+          class="card-arrow-btn"
+          title="Geser Kanan"
+          aria-label="Geser tabel ke kanan"
+          :disabled="!canScrollRight"
+          @click="scrollTable(1)"
+        >›</button>
+      </div>
     </div>
     <div class="p5head" id="p5Head" v-html="headText"></div>
-    <div v-if="canScrollLeft || canScrollRight" class="p5scroll-bar">
-      <button
-        type="button"
-        class="p5scroll-btn"
-        aria-label="Geser tabel ke kiri"
-        :disabled="!canScrollLeft"
-        @click="scrollTable(-1)"
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-      </button>
-      <button
-        type="button"
-        class="p5scroll-btn"
-        aria-label="Geser tabel ke kanan"
-        :disabled="!canScrollRight"
-        @click="scrollTable(1)"
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-      </button>
-    </div>
-    <div ref="tableWrapRef" class="table-responsive" @scroll="updateScrollState">
+    <div ref="tableWrapRef" class="table-scroll-wrapper" @scroll="updateScrollState">
     <table class="conf">
       <thead>
         <tr>
@@ -208,40 +208,6 @@ const noteText = computed(() => {
 </script>
 
 <style scoped>
-.card {
-  background: var(--card);
-  border-radius: 10px;
-  padding: 15px 16px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.chd {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-.chd .t {
-  font-size: 12px;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--ink2);
-  font-weight: 700;
-}
-.chd .t b {
-  color: var(--muted);
-  font-weight: 700;
-  margin-right: 5px;
-}
-.chd .meta {
-  font-size: 10.5px;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .note {
   font-size: 11.5px;
   line-height: 1.55;
@@ -250,47 +216,11 @@ const noteText = computed(() => {
   padding: 12px 14px;
   background: var(--greensoft);
   border: 1px solid color-mix(in srgb, var(--green) 20%, transparent);
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .num { font-variant-numeric: tabular-nums; }
 .span6 { grid-column: span 6; }
-
-.p5scroll-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.p5scroll-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--card2, #13201B);
-  border: 1px solid var(--line2, #24382D);
-  color: var(--ink, #E6EFE9);
-  cursor: pointer;
-  transition: background .15s, border-color .15s, opacity .15s;
-}
-.p5scroll-btn:hover:not(:disabled) {
-  background: var(--surface-selected, #192A23);
-  border-color: var(--line3, #2C4435);
-}
-.p5scroll-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.table-responsive {
-  display: block;
-  width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
 
 .conf {
   width: 100%;
