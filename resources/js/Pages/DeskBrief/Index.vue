@@ -1376,10 +1376,6 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .chd .t,.deskbrief-page :deep(.chd .t){font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700}
 .chd .t b,.deskbrief-page :deep(.chd .t b){color:var(--muted);font-weight:700;margin-right:5px}
 .chd .meta,.deskbrief-page :deep(.chd .meta){font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
-.chd-scroll-arrows,.deskbrief-page :deep(.chd-scroll-arrows){display:inline-flex;align-items:center;gap:5px;margin-left:auto;flex-shrink:0}
-.card-arrow-btn,.deskbrief-page :deep(.card-arrow-btn){width:26px;height:26px;border-radius:4px !important;background:var(--surface-control);border:1px solid var(--border);color:var(--muted);font-size:15px;font-weight:bold;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.18s ease;user-select:none}
-.card-arrow-btn:hover:not(:disabled),.deskbrief-page :deep(.card-arrow-btn:hover:not(:disabled)){background:var(--green);color:var(--bg);border-color:var(--green)}
-.card-arrow-btn:disabled,.deskbrief-page :deep(.card-arrow-btn:disabled){opacity:0.35;cursor:default}
 .live{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--green);font-weight:600}
 .live .d{width:6px;height:6px;border-radius:50%;background:var(--green)}
 .toggles{display:flex;gap:4px}
@@ -1529,7 +1525,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .mstance .v-denom{font-size:13px;font-weight:600;color:var(--muted)}
 .macros{display:flex;flex-direction:column;border-left:1px solid var(--line);padding-left:16px;justify-content:flex-start}
 .macro{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);gap:14px;cursor:pointer;transition:background .12s}
-.macro:hover{background:rgba(255,255,255,.02)}
+.macro:hover{background:var(--surface-control)}
 .macro:last-child{border-bottom:none}
 .macro .l{flex:1;min-width:0}
 .macro .r{display:flex;align-items:center;gap:8px;flex-shrink:0}
@@ -1547,10 +1543,11 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .macro-modal-close:hover{color:var(--ink)}
 .macro-dummy-tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.06em;color:#0A0A0A;
   background:var(--amber);padding:2px 7px;border-radius:4px;margin-left:8px;vertical-align:middle}
-.macro-range-toggle{display:flex;gap:6px;margin-bottom:14px}
-.macro-range-toggle button{background:var(--surface-control);border:1px solid var(--line3);color:var(--ink2);
-  padding:5px 13px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;font-family:var(--sans)}
-.macro-range-toggle button.on{background:var(--surface-selected);color:var(--green);border-color:var(--green2)}
+.macro-range-toggle{display:inline-flex;background:var(--bg);border:1px solid var(--line);padding:4px;gap:4px;border-radius:8px;margin-bottom:14px}
+.macro-range-toggle button{background:transparent;border:none;color:var(--muted);
+  padding:4px 12px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;font-family:var(--sans);transition:all .15s}
+.macro-range-toggle button:hover:not(.on){color:var(--ink)}
+.macro-range-toggle button.on{background:var(--surface-selected);color:var(--green);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.05)}
 .macro-linechart{position:relative;height:220px;margin:6px 0 4px}
 .macro-linechart svg{width:100%;height:100%;overflow:visible}
 .macro-lc-tip{position:absolute;background:var(--card2);border:1px solid var(--line2);border-radius:6px;

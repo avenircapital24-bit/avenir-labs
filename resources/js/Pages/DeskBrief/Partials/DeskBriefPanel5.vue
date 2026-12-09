@@ -5,27 +5,9 @@
         <div class="t"><b>5.</b>SIGNAL CONFLUENCE <span style="color:var(--faint);font-weight:400;letter-spacing:0;text-transform:none">— di mana sinyal sepakat</span></div>
       </div>
       <div class="meta" id="p5Meta">{{ metaText }}</div>
-      <div class="chd-scroll-arrows">
-        <button
-          type="button"
-          class="card-arrow-btn"
-          title="Geser Kiri"
-          aria-label="Geser tabel ke kiri"
-          :disabled="!canScrollLeft"
-          @click="scrollTable(-1)"
-        >‹</button>
-        <button
-          type="button"
-          class="card-arrow-btn"
-          title="Geser Kanan"
-          aria-label="Geser tabel ke kanan"
-          :disabled="!canScrollRight"
-          @click="scrollTable(1)"
-        >›</button>
-      </div>
     </div>
     <div class="p5head" id="p5Head" v-html="headText"></div>
-    <div ref="tableWrapRef" class="table-scroll-wrapper" @scroll="updateScrollState">
+    <div class="table-scroll-wrapper">
     <table class="conf">
       <thead>
         <tr>
@@ -66,40 +48,12 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { CONF } from './MockDataPanel567.js';
 
 const props = defineProps({
   date: { type: String, default: null },
   confData: { type: Object, default: null }
-});
-
-const tableWrapRef = ref(null);
-const canScrollLeft = ref(false);
-const canScrollRight = ref(false);
-
-const updateScrollState = () => {
-  const el = tableWrapRef.value;
-  if (!el) return;
-  const maxScroll = el.scrollWidth - el.clientWidth;
-  canScrollLeft.value = el.scrollLeft > 2;
-  canScrollRight.value = maxScroll > 2 && el.scrollLeft < maxScroll - 2;
-};
-
-const scrollTable = (dir) => {
-  const el = tableWrapRef.value;
-  if (!el) return;
-  const step = Math.max(180, Math.round(el.clientWidth * 0.65));
-  el.scrollBy({ left: dir * step, behavior: 'smooth' });
-};
-
-onMounted(() => {
-  nextTick(updateScrollState);
-  window.addEventListener('resize', updateScrollState);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', updateScrollState);
 });
 
 const conf = computed(() => {
@@ -112,7 +66,6 @@ const conf = computed(() => {
   return CONF;
 });
 const rows = computed(() => conf.value.rows || []);
-watch(rows, () => nextTick(updateScrollState));
 const dates = computed(() => {
   const list = [...(conf.value.dates || [])];
   if (props.date && !list.includes(props.date)) {

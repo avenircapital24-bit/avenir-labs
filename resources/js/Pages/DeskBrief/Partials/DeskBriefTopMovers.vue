@@ -464,7 +464,7 @@ function getAvatarBg(symbol) {
   border-bottom: none;
 }
 .mover-row:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-control);
 }
 
 /* Mover Left */

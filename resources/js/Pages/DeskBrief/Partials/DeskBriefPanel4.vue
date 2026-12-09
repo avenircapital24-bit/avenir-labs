@@ -62,8 +62,8 @@
             v-for="tf in timeframes" 
             :key="tf"
             @click="activeTimeframe = tf"
-            :class="['px-2.5 py-1 font-semibold rounded-md transition-colors', activeTimeframe === tf ? 'text-[#7ddc97] shadow-sm' : 'hover:text-white']"
-            :style="activeTimeframe === tf ? 'font-size:10px;background:#1d2a21!important' : 'font-size:10px;color:var(--muted)'"
+            :class="['px-2.5 py-1 font-medium rounded-md transition-colors hover:text-[var(--ink)]', activeTimeframe === tf ? 'shadow-sm font-semibold' : '']"
+            :style="{ fontSize: '10px', background: activeTimeframe === tf ? 'var(--surface-selected)' : 'transparent', color: activeTimeframe === tf ? 'var(--green)' : 'var(--muted)' }"
           >
             {{ tf }}
           </button>
@@ -204,8 +204,8 @@
                 v-for="tf in macroTimeframes" 
                 :key="tf"
                 @click="activeMacroTf = tf"
-                :class="['px-2 py-0.5 rounded font-mono font-bold transition-all', activeMacroTf === tf ? 'bg-[#1d2a21!important] text-[#7ddc97] shadow' : 'text-[var(--muted)] hover:text-white']"
-                style="font-size:9.5px">
+                :class="['px-2 py-0.5 rounded font-mono font-bold transition-all hover:text-[var(--ink)]', activeMacroTf === tf ? 'shadow-sm' : '']"
+                :style="{ fontSize: '9.5px', background: activeMacroTf === tf ? 'var(--surface-selected)' : 'transparent', color: activeMacroTf === tf ? 'var(--green)' : 'var(--muted)' }">
                 {{ tf }}
               </button>
             </div>
@@ -868,7 +868,7 @@ const macroChartOptions = computed(() => {
 .chd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .p4dd { position: relative; display: inline-block; }
 .p4dd-btn { display: flex; align-items: center; gap: 8px; background: transparent; border: 1px solid var(--green2); color: var(--green); font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 20px; cursor: pointer; transition: background .12s; }
-.p4dd-btn:hover { background: rgba(70,196,110,.08); }
+.p4dd-btn:hover { background: var(--greensoft); }
 .p4dd-arw { font-size: 9px; transition: transform .18s; }
 .p4dd.open .p4dd-arw { transform: rotate(180deg); }
 .p4dd-menu { position: absolute; top: calc(100% + 6px); left: 0; min-width: 190px; background: var(--card2); border: 1px solid var(--line3); border-radius: 4px; padding: 5px; z-index: 40; opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .14s, transform .14s; box-shadow: 0 14px 40px rgba(0,0,0,.6); }

@@ -147,8 +147,8 @@ const noteText = computed(() => {
 .p6bar{display:flex;align-items:center;gap:8px;margin-bottom:11px}
 .p6seg{display:flex;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:2px;gap:2px}
 .p6seg button{background:transparent;border:0;color:var(--muted);font-size:10.5px;font-weight:600;padding:5px 11px;border-radius:4px;cursor:pointer;transition:background .13s,color .13s;font-family:inherit}
-.p6seg button:hover{color:var(--ink2)}
-.p6seg button.on{background:rgb(29, 42, 33) ;color:#7ddc97}
+.p6seg button:hover{color:var(--ink)}
+.p6seg button.on{background:var(--surface-selected);color:var(--green)}
 .p6range{font-size:10px;color:var(--faint);margin-left:auto;text-align:right;line-height:1.5}
 .p6range b{color:var(--ink2);font-weight:600}
 .p6agg{display:flex;align-items:baseline;gap:6px;font-size:10px;color:var(--muted);padding:7px 10px;background:var(--card);border-top:1px solid var(--line);margin-bottom:11px}

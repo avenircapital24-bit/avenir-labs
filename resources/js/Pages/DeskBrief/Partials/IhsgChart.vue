@@ -245,8 +245,8 @@ const chartOptions = computed(() => ({
           v-for="tf in timeframes" 
           :key="tf"
           @click="activeTimeframe = tf"
-          :class="['px-3 py-1 text-xs font-medium rounded-md transition-colors', activeTimeframe === tf ? 'shadow-sm' : '']"
-          :style="{ background: activeTimeframe === tf ? '#1d2a21' : 'transparent', color: activeTimeframe === tf ? '#7ddc97' : 'var(--muted)' }"
+          :class="['px-3 py-1 text-xs font-medium rounded-md transition-colors hover:text-[var(--ink)]', activeTimeframe === tf ? 'shadow-sm' : '']"
+          :style="{ background: activeTimeframe === tf ? 'var(--surface-selected)' : 'transparent', color: activeTimeframe === tf ? 'var(--green)' : 'var(--muted)' }"
         >
           {{ tf }}
         </button>

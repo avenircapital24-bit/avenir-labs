@@ -2,16 +2,12 @@
   <div class="card w-full">
     <div class="chd">
       <div class="chd-left"><div class="t"><b>8.</b>CATALYST CALENDAR</div></div>
-      <div class="chd-scroll-arrows">
-        <button type="button" @click="scrollCalendar(-1)" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-        <button type="button" @click="scrollCalendar(1)" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
-      </div>
     </div>
     <div class="caltabs">
       <span class="caltab" :class="{ on: activeTab === 'upcoming' }" @click="activeTab = 'upcoming'">Upcoming</span>
       <span class="caltab" :class="{ on: activeTab === 'past' }" @click="activeTab = 'past'">Past Events</span>
     </div>
-    <div ref="calWrapRef" class="cal2-wrap table-scroll-wrapper">
+    <div class="cal2-wrap table-scroll-wrapper">
       <table class="cal2">
         <thead><tr><th>Date</th><th>Event</th><th>Imp</th></tr></thead>
         <tbody>
@@ -85,13 +81,6 @@ const props = defineProps({
 
 const activeTab = ref('upcoming');
 const showModal = ref(false);
-const calWrapRef = ref(null);
-
-function scrollCalendar(dir) {
-  const el = calWrapRef.value;
-  if (!el) return;
-  el.scrollBy({ left: dir * 240, behavior: 'smooth' });
-}
 
 const defaultCatalysts = [
   { date: '27 Jun', event: 'US Durable Goods Orders', impact: 'Medium', region: 'US', isPast: false },
