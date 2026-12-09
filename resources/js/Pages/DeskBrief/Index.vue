@@ -812,11 +812,15 @@ function getConfClass(label) {
 // ──────────────────────────────────────────────
 const stripStyle = (html) => {
   if (!html) return '';
-  return html.replace(/style="[^"]*"/g, '');
+  return String(html)
+    .replace(/\s+style\s*=\s*(?:"[^"]*"|'[^']*')/gi, '')
+    .replace(/\s+bgcolor\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\bql-(?:bg|color)-[^\s"']+/gi, '');
 };
 
 // Gunakan brief.value karena brief adalah computed
 const cleanSubHeadline = computed(() => stripStyle(brief.value?.subHeadline));
+const cleanRegimeText = computed(() => stripStyle(brief.value?.regimeText));
 const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote));
 
 </script>
@@ -1067,7 +1071,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
         Trajectory: <span :class="delta && delta.regime > 0 ? 'pos' : (delta && delta.regime < 0 ? 'neg' : '')"><b>{{ delta && delta.regime_trend ? delta.regime_trend : 'neutral' }}</b></span> · {{ yesterdayStance ? yesterdayStance.score : '-' }} → {{ todayStance ? todayStance.score : '-' }} ({{ positiveComponentsCount }} dari 5 komponen positif)
       </div>
       <div class="csrc" v-if="yesterdayStance" style="font-size:10.5px;color:var(--muted);margin-top:12px">Prev. Score: {{ yesterdayStance.score }} ({{ new Date(yesterdayStance.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) }})</div>
-      <div v-if="brief.regimeText" class="rich-text-content regime-explanation-content" style="font-size:12.5px;line-height:1.55;color:var(--ink2);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)" v-html="brief.regimeText"></div>
+      <div v-if="cleanRegimeText" class="rich-text-content regime-explanation-content" style="font-size:12.5px;line-height:1.55;color:var(--ink2);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)" v-html="cleanRegimeText"></div>
     </div>
 
     <!-- 2. KEY DRIVERS -->
@@ -1892,12 +1896,14 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 /* Hanya untuk merapikan jarak antar paragraf dari AI */
 :deep(.hero-subheadline p),
+:deep(.regime-explanation-content p),
 :deep(.analyst-takeaway-content p) {
   margin-bottom: 12px; /* Beri jarak antar paragraf */
 }
 
 /* Menghilangkan margin di paragraf terakhir agar tidak ada ruang kosong berlebih di bawah */
 :deep(.hero-subheadline p:last-child),
+:deep(.regime-explanation-content p:last-child),
 :deep(.analyst-takeaway-content p:last-child) {
   margin-bottom: 0; 
 }
@@ -1974,22 +1980,38 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 }
 
 b, strong { font-weight: 700 !important; }
-.rich-text-content p,
-.analyst-takeaway-content p { margin-bottom: 0.75rem !important; line-height: 1.6 !important; }
-.rich-text-content p:last-child,
-.analyst-takeaway-content p:last-child { margin-bottom: 0 !important; }
-.rich-text-content ul,
-.analyst-takeaway-content ul { list-style-type: disc !important; margin-left: 1.25rem !important; margin-bottom: 0.75rem !important; }
-.rich-text-content ol,
-.analyst-takeaway-content ol { list-style-type: decimal !important; margin-left: 1.25rem !important; margin-bottom: 0.75rem !important; }
-.rich-text-content li,
-.analyst-takeaway-content li { margin-bottom: 0.25rem !important; }
-.rich-text-content b,
-.rich-text-content strong,
-.analyst-takeaway-content b,
-.analyst-takeaway-content strong { font-weight: 700 !important; color: var(--ink) !important; }
-.rich-text-content a,
-.analyst-takeaway-content a { color: var(--green) !important; text-decoration: underline !important; }
+.deskbrief-page .rich-text-content,
+.deskbrief-page .rich-text-content *,
+.deskbrief-page .analyst-takeaway-content,
+.deskbrief-page .analyst-takeaway-content * {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+.deskbrief-page .rich-text-content p,
+.deskbrief-page .analyst-takeaway-content p { margin-bottom: 0.75rem !important; line-height: 1.6 !important; }
+.deskbrief-page .rich-text-content p:last-child,
+.deskbrief-page .analyst-takeaway-content p:last-child { margin-bottom: 0 !important; }
+.deskbrief-page .rich-text-content ul,
+.deskbrief-page .analyst-takeaway-content ul { list-style-type: disc !important; margin-left: 1.25rem !important; margin-bottom: 0.75rem !important; }
+.deskbrief-page .rich-text-content ol,
+.deskbrief-page .analyst-takeaway-content ol { list-style-type: decimal !important; margin-left: 1.25rem !important; margin-bottom: 0.75rem !important; }
+.deskbrief-page .rich-text-content li,
+.deskbrief-page .analyst-takeaway-content li { margin-bottom: 0.25rem !important; }
+.deskbrief-page .rich-text-content,
+.deskbrief-page .rich-text-content :where(p, span, div, li, em, i, u, mark),
+.deskbrief-page .analyst-takeaway-content,
+.deskbrief-page .analyst-takeaway-content :where(p, span, div, li, em, i, u, mark) {
+  color: var(--ink2) !important;
+}
+.deskbrief-page .rich-text-content :where(b, strong),
+.deskbrief-page .rich-text-content :where(b, strong) :where(span, em, i, u, mark),
+.deskbrief-page .analyst-takeaway-content :where(b, strong),
+.deskbrief-page .analyst-takeaway-content :where(b, strong) :where(span, em, i, u, mark) {
+  font-weight: 700 !important;
+  color: var(--ink) !important;
+}
+.deskbrief-page .rich-text-content a,
+.deskbrief-page .analyst-takeaway-content a { color: var(--green) !important; text-decoration: underline !important; }
 
 .sys-calc-banner {
   background: rgba(245, 158, 11, 0.1);
