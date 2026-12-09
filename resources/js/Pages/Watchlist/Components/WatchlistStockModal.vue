@@ -300,6 +300,22 @@ const calcPct = (target, current) => {
     justify-content: center;
     padding: 40px 18px;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #24362c transparent;
+}
+.modal::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+.modal::-webkit-scrollbar-thumb {
+    background: #24362c;
+    border-radius: 4px;
+}
+.modal::-webkit-scrollbar-thumb:hover {
+    background: #35d68f;
+}
+.modal::-webkit-scrollbar-track {
+    background: transparent;
 }
 .modal.open {
     display: flex;

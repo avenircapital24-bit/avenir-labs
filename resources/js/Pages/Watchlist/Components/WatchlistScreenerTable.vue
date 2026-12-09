@@ -284,6 +284,22 @@ const formatValue = (val) => {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     margin: 0 -4px;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, #35d68f 30%, transparent) transparent;
+}
+.scroll::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+.scroll::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, #35d68f 30%, transparent);
+    border-radius: 4px !important;
+}
+.scroll::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, #35d68f 50%, transparent);
+}
+.scroll::-webkit-scrollbar-track {
+    background: transparent;
 }
 .tbl {
     width: 100%;
