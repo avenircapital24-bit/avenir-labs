@@ -126,10 +126,26 @@ class OwnershipController extends Controller
                     if (!preg_match('/^(\d{4})-(\d{2})$/', (string) $ym, $m) || !is_array($tickersMap)) {
                         continue;
                     }
-                    if (!in_array($m[1], $lbreYears, true)) {
-                        $lbreYears[] = $m[1];
+                    foreach ($tickersMap as $ticker => $rec) {
+                        $targetYm = (string) $ym;
+                        $sent = is_array($rec) ? trim((string) ($rec['sent'] ?? '')) : '';
+                        if ($sent !== '') {
+                            if (preg_match('/^\d{2}-(\d{2})-(\d{4})/', $sent, $sm)) {
+                                $targetYm = "{$sm[2]}-{$sm[1]}";
+                            } elseif (preg_match('/^(\d{4})-(\d{2})-\d{2}/', $sent, $sm)) {
+                                $targetYm = "{$sm[1]}-{$sm[2]}";
+                            }
+                        }
+                        if (preg_match('/^(\d{4})-(\d{2})$/', $targetYm, $tm)) {
+                            if (!in_array($tm[1], $lbreYears, true)) {
+                                $lbreYears[] = $tm[1];
+                            }
+                            $lbreMonths[$targetYm][$ticker] = true;
+                        }
                     }
-                    $lbreMonths[$ym] = array_keys($tickersMap);
+                }
+                foreach ($lbreMonths as $k => $map) {
+                    $lbreMonths[$k] = array_keys($map);
                 }
             }
         }
