@@ -223,6 +223,48 @@ class BuildTerminalDataCommand extends Command
 
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
 
+        // 2b. Bangun dataset IHSG harian dari market_snapshots (close harian) + agregat volume bursa
+        $ihsgRiskData = null;
+        $ihsgLatestPx = null;
+        if (empty($targetTicker) || $targetTicker === 'IHSG') {
+            $ihsgRows = DB::table('market_snapshots')
+                ->where('symbol_or_metric', 'IHSG')
+                ->where('date', '>=', '2021-01-01')
+                ->where('value', '>', 0)
+                ->orderBy('date', 'asc')
+                ->get(['date', 'value']);
+
+            if ($ihsgRows->isNotEmpty()) {
+                $volByDate = DB::table('stock_prices')
+                    ->select('date', DB::raw('SUM(COALESCE(volume, 0)) as total_vol'))
+                    ->where('date', '>=', '2021-01-01')
+                    ->groupBy('date')
+                    ->pluck('total_vol', 'date')
+                    ->toArray();
+
+                $ihsgRiskData = ['dates' => [], 'open' => [], 'high' => [], 'low' => [], 'close' => [], 'vol' => []];
+                $seenIhsgDates = [];
+                foreach ($ihsgRows as $ir) {
+                    $dStr = substr((string) $ir->date, 0, 10);
+                    if (isset($seenIhsgDates[$dStr])) continue;
+                    $seenIhsgDates[$dStr] = true;
+                    $cVal = round((float) $ir->value, 2);
+                    if ($cVal <= 0) continue;
+                    $ihsgRiskData['dates'][] = $dStr;
+                    $ihsgRiskData['open'][] = $cVal;
+                    $ihsgRiskData['high'][] = $cVal;
+                    $ihsgRiskData['low'][] = $cVal;
+                    $ihsgRiskData['close'][] = $cVal;
+                    $ihsgRiskData['vol'][] = (float) ($volByDate[$dStr] ?? 0);
+                    $ihsgLatestPx = $cVal;
+                }
+
+                if (!empty($ihsgRiskData['dates']) && in_array($targetTab, ['all', 'risk', 'technical', 'core'])) {
+                    $this->mergeAndSaveTickerData('IHSG', ['RISKDATA' => $ihsgRiskData], $tickerDataDir);
+                }
+            }
+        }
+
         // 3. Ambil data fundamental jika tab adalah 'all', 'fundamental', atau 'core'
         $allQuarterlyByCode = collect();
         $allAnnualByCode = collect();
@@ -387,8 +429,32 @@ class BuildTerminalDataCommand extends Command
 
         // 4. GENERATE CORE DATASET (ISS, INDDATA, IDXDATA)
         if (in_array($targetTab, ['all', 'core', 'idx'])) {
+            if (!empty($ihsgRiskData['dates']) && $ihsgLatestPx) {
+                $issList[] = [
+                    'c' => 'IHSG',
+                    'n' => 'Indeks Harga Saham Gabungan (IHSG)',
+                    's' => 'Indeks',
+                    'si' => 'Composite Index',
+                    'sic' => null,
+                    'px' => $ihsgLatestPx,
+                    'sh' => 0,
+                    'eps' => null,
+                    'bv' => null,
+                    'roe' => null,
+                    'der' => null,
+                    'per' => null,
+                    'pbv' => null,
+                    'as' => 0,
+                    'lb' => 0,
+                    'eq' => 0,
+                    'sl' => 0,
+                    'pf' => 0,
+                    'mc' => 0,
+                    'is_index' => true,
+                ];
+            }
             $this->info("Membangun dataset core (ISS, INDDATA, IDXDATA)...");
-            $this->buildCoreDataset($issList, $indStockMetrics, $datePriceMap, $dates, $targetTicker, $dataPath, $extStorageDir, $pythonEpsMap, $pythonSektorMap);
+            $this->buildCoreDataset($issList, $indStockMetrics, $datePriceMap, $dates, $targetTicker, $dataPath, $extStorageDir, $pythonEpsMap, $pythonSektorMap, $ihsgRiskData);
         }
 
         // Bersihkan file cache legacy
@@ -1696,7 +1762,8 @@ class BuildTerminalDataCommand extends Command
         string $dataPath,
         string $extStorageDir,
         array $pythonEpsMap = [],
-        array $pythonSektorMap = []
+        array $pythonSektorMap = [],
+        ?array $ihsgRiskData = null
     ): void {
         $rankList = $issList;
         usort($rankList, fn($a, $b) => ($b['mc'] ?? 0) <=> ($a['mc'] ?? 0));
@@ -1977,6 +2044,17 @@ class BuildTerminalDataCommand extends Command
         }
 
         $idxDataObj = [];
+        if (!empty($ihsgRiskData['dates'])) {
+            $idxDataObj['IHSG'] = [
+                'n' => 'IHSG · Composite',
+                'dates' => $ihsgRiskData['dates'],
+                'open' => $ihsgRiskData['open'],
+                'high' => $ihsgRiskData['high'],
+                'low' => $ihsgRiskData['low'],
+                'close' => $ihsgRiskData['close'],
+                'vol' => $ihsgRiskData['vol'],
+            ];
+        }
         foreach ($groupStocks as $gKey => $stocks) {
             $closeSeries = [];
             $currentIndex = 1000.0;
