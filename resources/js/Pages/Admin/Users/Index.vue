@@ -44,6 +44,7 @@ const headersMap = {
     { text: 'Paket & periode', value: 'subscription_package' },
     { text: 'Akses hingga', value: 'subscription_ends_at' },
     { text: 'No HP', value: 'phone_number' },
+    { text: 'Grup WA', value: 'wa_group_joined_at' },
     { text: 'Bergabung', value: 'created_at', type: 'date' }
   ],
   free: [
@@ -52,6 +53,7 @@ const headersMap = {
     { text: 'Aktivasi', value: 'email_verified_at' },
     { text: 'Status akses', value: 'access_status' },
     { text: 'No HP', value: 'phone_number' },
+    { text: 'Grup WA', value: 'wa_group_joined_at' },
     { text: 'Bergabung', value: 'created_at', type: 'date' }
   ],
   trial_active: [
@@ -61,6 +63,7 @@ const headersMap = {
     { text: 'Mulai trial', value: 'trial_started_at' },
     { text: 'Berakhir', value: 'subscription_ends_at' },
     { text: 'No HP', value: 'phone_number' },
+    { text: 'Grup WA', value: 'wa_group_joined_at' },
     { text: 'Bergabung', value: 'created_at', type: 'date' }
   ],
   non_active: [
@@ -70,6 +73,7 @@ const headersMap = {
     { text: 'Akses terakhir', value: 'subscription_package' },
     { text: 'Berakhir', value: 'subscription_ends_at' },
     { text: 'No HP', value: 'phone_number' },
+    { text: 'Grup WA', value: 'wa_group_joined_at' },
     { text: 'Bergabung', value: 'created_at', type: 'date' }
   ]
 };
@@ -444,6 +448,22 @@ const handleBulkDelete = async () => {
 
         <template #cell(phone_number)="{ item }">
             {{ item.phone_number || '-' }}
+        </template>
+
+        <template #cell(wa_group_joined_at)="{ item }">
+          <span
+            v-if="item.wa_group_joined_at"
+            :title="item.wa_group_joined_at"
+            class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400"
+          >
+            Sudah Gabung
+          </span>
+          <span
+            v-else
+            class="inline-flex items-center rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 text-[11px] font-medium text-amber-300"
+          >
+            Belum
+          </span>
         </template>
 
         <template #actions="{ item }">

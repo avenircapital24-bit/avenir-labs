@@ -109,6 +109,16 @@ Route::get('/{slug}.html', function ($slug) {
 
 // Protected Routes (Memerlukan Login)
 Route::middleware(['auth'])->group(function () {
+    Route::post('/wa-group/track', function (\Illuminate\Http\Request $request) {
+        $u = $request->user();
+        if ($u && \Illuminate\Support\Facades\Schema::hasColumn('users', 'wa_group_joined_at')) {
+            if (!$u->wa_group_joined_at) {
+                $u->forceFill(['wa_group_joined_at' => now()])->save();
+            }
+        }
+        return response()->json(['ok' => true]);
+    })->name('wa-group.track');
+
     // Katalog Riset Detail & Download
     Route::get('/katalog/{id}/download', [HomeController::class, 'downloadKatalogPdf'])->name('katalog.download');
     Route::post('/katalog/{id}/comments', [\App\Http\Controllers\CommentController::class, 'store'])->name('comments.store');
