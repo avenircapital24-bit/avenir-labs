@@ -536,6 +536,17 @@ Route::prefix('admin')->name('admin.')->group(function () {
             }
             return back();
         })->name('users.toggle-wa-group');
+        Route::post('/users/{user}/update-phone', function (\Illuminate\Http\Request $request, \App\Models\User $user) {
+            $validated = $request->validate([
+                'phone_number' => ['nullable', 'string', 'max:32'],
+            ]);
+            $phone = trim((string) ($validated['phone_number'] ?? ''));
+            \Illuminate\Support\Facades\DB::table('user_profiles')->updateOrInsert(
+                ['user_id' => $user->id],
+                ['phone_number' => $phone !== '' ? $phone : null, 'updated_at' => now()]
+            );
+            return back();
+        })->name('users.update-phone');
         Route::delete('/users/bulk-destroy', [\App\Http\Controllers\Admin\UserController::class, 'bulkDestroy'])->name('users.bulk-destroy');
         Route::delete('/users/{user}', [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('users.destroy');
 

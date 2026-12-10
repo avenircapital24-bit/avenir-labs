@@ -263,6 +263,30 @@ const handleChangeRole = async (item) => {
   }
 };
 
+const handleEditPhone = async (item) => {
+  const result = await Swal.fire({
+    title: `No HP / WhatsApp (${item.name})`,
+    input: 'text',
+    inputValue: item.phone_number || '',
+    inputPlaceholder: 'Contoh: 081234567890 atau 6281234567890',
+    showCancelButton: true,
+    confirmButtonColor: '#10b981',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Simpan',
+    cancelButtonText: 'Batal',
+    background: '#121614',
+    color: '#cbd5e1',
+  });
+
+  if (result.isConfirmed) {
+    router.post(
+      `/admin/users/${item.id}/update-phone`,
+      { phone_number: result.value ?? '' },
+      { preserveScroll: true }
+    );
+  }
+};
+
 const handleDelete = async (item) => {
   const result = await Swal.fire({
     title: 'Konfirmasi Hapus',
@@ -447,7 +471,14 @@ const handleBulkDelete = async () => {
         </template>
 
         <template #cell(phone_number)="{ item }">
-            {{ item.phone_number || '-' }}
+          <button
+            type="button"
+            @click="handleEditPhone(item)"
+            class="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-emerald-400 transition-colors cursor-pointer"
+            title="Klik untuk isi / ubah No HP"
+          >
+            <span>{{ item.phone_number || '+ Isi No HP' }}</span>
+          </button>
         </template>
 
         <template #cell(wa_group_joined_at)="{ item }">
