@@ -57,11 +57,8 @@ const props = defineProps({
 });
 
 const conf = computed(() => {
-  if (props.confData && props.confData.rows && props.confData.rows.length >= 11) {
-    const hasValidSignals = props.confData.rows.some(r => r.flow && r.flow.sig !== 0);
-    if (hasValidSignals) {
-      return props.confData;
-    }
+  if (props.confData && Array.isArray(props.confData.rows) && props.confData.rows.length > 0) {
+    return props.confData;
   }
   return CONF;
 });
