@@ -6,9 +6,9 @@ import subprocess
 def parse_idx_pdf(pdf_path):
     try:
         # Extract without layout to get text linearly
-        result_no_layout = subprocess.run(['pdftotext', pdf_path, '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        result_no_layout = subprocess.run(['pdftotext', pdf_path, '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace')
         # Extract with layout to get structured tables
-        result_layout = subprocess.run(['pdftotext', '-layout', pdf_path, '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        result_layout = subprocess.run(['pdftotext', '-layout', pdf_path, '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace')
         
         if result_no_layout.returncode != 0:
             return {"error": f"Failed to read PDF. Return code: {result_no_layout.returncode}, Stderr: {result_no_layout.stderr}"}
@@ -29,6 +29,37 @@ def parse_idx_pdf(pdf_path):
             data['ihsg_close'] = float(ihsg_match.group(1).replace(',', ''))
             data['ihsg_change_abs'] = float(ihsg_match.group(2).replace(',', ''))
             data['ihsg_change_pct'] = float(ihsg_match.group(3).replace(',', ''))
+
+        # LQ45 & IDX30 from INDEX PERFORMANCE section:
+        # In linear text, "520 <ihsg> 45 <lq45> 30 <idx30>" appear in exact order.
+        idx_perf_pos = text.find('INDEX PERFORMANCE')
+        if idx_perf_pos != -1:
+            perf_text = text[idx_perf_pos:idx_perf_pos + 1500]
+            featured_match = re.search(
+                r'520\s+[\d,]+\.\d+\s+45\s+([\d,]+\.\d+)\s+30\s+([\d,]+\.\d+)',
+                perf_text,
+                re.DOTALL
+            )
+            if featured_match:
+                data['lq45_close'] = float(featured_match.group(1).replace(',', ''))
+                data['idx30_close'] = float(featured_match.group(2).replace(',', ''))
+
+        # In layout text, the first Change% on the first 3 lines with % on the left side of INDEX PERFORMANCE are IHSG, LQ45, IDX30
+        layout_perf_pos = layout_text.find('INDEX PERFORMANCE')
+        if layout_perf_pos != -1:
+            row_pcts = []
+            for line in layout_text[layout_perf_pos:].splitlines()[1:10]:
+                m = re.search(r'([+-]?\d+\.\d+)%', line[:60])
+                if m:
+                    row_pcts.append(float(m.group(1)))
+            if len(row_pcts) >= 3:
+                data['lq45_change_pct'] = row_pcts[1]
+                data['idx30_change_pct'] = row_pcts[2]
+
+        # USD/IDR BI rate from Page 1 (e.g. "~ USD/IDR BI = 18,387")
+        usdidr_match = re.search(r'USD/IDR\s*BI\s*=\s*([\d,]+(?:\.\d+)?)', layout_text)
+        if usdidr_match:
+            data['usdidr_bi'] = float(usdidr_match.group(1).replace(',', ''))
             
         # 3. Value Traded & Market Cap
         value_match = re.search(r'([0-9]{1,3}(?:,[0-9]{3})+)\s+([0-9]{1,3}(?:,[0-9]{3})*|\d+)\s+.*?\(billion IDR\)', layout_text, re.DOTALL)

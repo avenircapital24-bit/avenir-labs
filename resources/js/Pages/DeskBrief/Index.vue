@@ -1107,7 +1107,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
       <div class="idx3">
         <div class="idxc" v-for="s in idxSnapshots" :key="s.symbol">
           <div class="k">{{ s.symbol }}</div>
-          <div class="v">{{ s.price }}</div>
+          <div class="v">{{ s.value ?? s.price }}</div>
           <div class="c" :class="parseFloat(s.change) > 0 ? 'pos' : (parseFloat(s.change) < 0 ? 'neg' : 'amb')">{{ s.change }}</div>
         </div>
       </div>
@@ -1115,7 +1115,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
       <div class="oa">
         <div v-for="s in otherSnapshots" :key="s.symbol">
           <div class="k">{{ s.symbol }}</div>
-          <div class="v">{{ s.price }}</div>
+          <div class="v">{{ s.value ?? s.price }}</div>
           <div class="c" :class="parseFloat(s.change) > 0 ? 'pos' : (parseFloat(s.change) < 0 ? 'neg' : 'amb')">{{ s.change }}</div>
         </div>
       </div>
