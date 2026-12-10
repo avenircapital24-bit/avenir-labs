@@ -46,21 +46,43 @@ const markAlreadyJoined = () => {
   showWaModal.value = false;
 };
 
+const getSnoozeKey = () => {
+  const uid = page.props?.auth?.user?.id;
+  return uid ? `avn_wa_modal_snoozed_${uid}` : 'avn_wa_modal_snoozed';
+};
+
 const snoozeWaModal = () => {
   try {
-    sessionStorage.setItem('avn_wa_modal_snoozed', '1');
+    sessionStorage.setItem(getSnoozeKey(), '1');
   } catch (e) {}
   showWaModal.value = false;
 };
 
 const checkAndShowWaModal = () => {
   try {
-    const snoozed = sessionStorage.getItem('avn_wa_modal_snoozed') === '1';
+    const snoozed = sessionStorage.getItem(getSnoozeKey()) === '1';
     if (shouldPromptWaGroup.value && !snoozed) {
       showWaModal.value = true;
     }
   } catch (e) {}
 };
+
+watch(
+  () => page.props?.auth?.user?.id ?? null,
+  (newId, oldId) => {
+    // Jika user baru login (dari null -> user id), hapus snooze sesi agar modal langsung muncul
+    if (newId && newId !== oldId) {
+      localDismissedPermanent.value = false;
+      try {
+        sessionStorage.removeItem(`avn_wa_modal_snoozed_${newId}`);
+        sessionStorage.removeItem('avn_wa_modal_snoozed');
+      } catch (e) {}
+      checkAndShowWaModal();
+    } else if (!newId) {
+      showWaModal.value = false;
+    }
+  }
+);
 
 watch(
   shouldPromptWaGroup,
