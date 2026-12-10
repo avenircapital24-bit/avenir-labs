@@ -1568,6 +1568,10 @@ class DeskBriefController extends Controller
                 $pct = (float) $snap->change_pct;
                 $abs = (float) $snap->change_abs;
                 $value = (float) $snap->value;
+                $prevVal = $value - $abs;
+                if ($abs != 0.0 && $prevVal > 0 && abs($pct) < 0.25 && abs(($abs / $prevVal) - $pct) < 0.002) {
+                    $pct = ($abs / $prevVal) * 100.0;
+                }
                 $ytdPct = null; // YTD bisa di-extend nanti
 
                 // Format value sesuai range (IHSG ribuan, LQ45/IDX30 ratusan)
