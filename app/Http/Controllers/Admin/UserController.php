@@ -72,6 +72,7 @@ class UserController extends Controller
                 'users.email', 
                 'users.email_verified_at',
                 'users.created_at',
+                'users.wa_group_joined_at',
                 'user_profiles.is_subscriber',
                 'user_profiles.phone_number',
                 'user_profiles.subscription_package_id',

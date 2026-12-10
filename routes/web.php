@@ -109,6 +109,16 @@ Route::get('/{slug}.html', function ($slug) {
 
 // Protected Routes (Memerlukan Login)
 Route::middleware(['auth'])->group(function () {
+    Route::post('/wa-group/track', function (\Illuminate\Http\Request $request) {
+        $u = $request->user();
+        if ($u && \Illuminate\Support\Facades\Schema::hasColumn('users', 'wa_group_joined_at')) {
+            if (!$u->wa_group_joined_at) {
+                $u->forceFill(['wa_group_joined_at' => now()])->save();
+            }
+        }
+        return response()->json(['ok' => true]);
+    })->name('wa-group.track');
+
     // Katalog Riset Detail & Download
     Route::get('/katalog/{id}/download', [HomeController::class, 'downloadKatalogPdf'])->name('katalog.download');
     Route::post('/katalog/{id}/comments', [\App\Http\Controllers\CommentController::class, 'store'])->name('comments.store');
@@ -518,6 +528,25 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('/users/{id}/role', [\App\Http\Controllers\Admin\UserController::class, 'updateRole'])->name('users.update-role');
         Route::put('/users/{id}/position', [\App\Http\Controllers\Admin\UserController::class, 'updatePosition'])->name('users.update-position');
         Route::put('/users/{id}/toggle-activation', [\App\Http\Controllers\Admin\UserController::class, 'toggleActivation'])->name('users.toggle-activation');
+        Route::post('/users/{user}/toggle-wa-group', function (\App\Models\User $user) {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'wa_group_joined_at')) {
+                $user->forceFill([
+                    'wa_group_joined_at' => $user->wa_group_joined_at ? null : now(),
+                ])->save();
+            }
+            return back();
+        })->name('users.toggle-wa-group');
+        Route::post('/users/{user}/update-phone', function (\Illuminate\Http\Request $request, \App\Models\User $user) {
+            $validated = $request->validate([
+                'phone_number' => ['nullable', 'string', 'max:32'],
+            ]);
+            $phone = trim((string) ($validated['phone_number'] ?? ''));
+            \Illuminate\Support\Facades\DB::table('user_profiles')->updateOrInsert(
+                ['user_id' => $user->id],
+                ['phone_number' => $phone !== '' ? $phone : null, 'updated_at' => now()]
+            );
+            return back();
+        })->name('users.update-phone');
         Route::delete('/users/bulk-destroy', [\App\Http\Controllers\Admin\UserController::class, 'bulkDestroy'])->name('users.bulk-destroy');
         Route::delete('/users/{user}', [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('users.destroy');
 

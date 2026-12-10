@@ -44,6 +44,7 @@ const headersMap = {
     { text: 'Paket & periode', value: 'subscription_package' },
     { text: 'Akses hingga', value: 'subscription_ends_at' },
     { text: 'No HP', value: 'phone_number' },
+    { text: 'Grup WA', value: 'wa_group_joined_at' },
     { text: 'Bergabung', value: 'created_at', type: 'date' }
   ],
   free: [
@@ -52,6 +53,7 @@ const headersMap = {
     { text: 'Aktivasi', value: 'email_verified_at' },
     { text: 'Status akses', value: 'access_status' },
     { text: 'No HP', value: 'phone_number' },
+    { text: 'Grup WA', value: 'wa_group_joined_at' },
     { text: 'Bergabung', value: 'created_at', type: 'date' }
   ],
   trial_active: [
@@ -61,6 +63,7 @@ const headersMap = {
     { text: 'Mulai trial', value: 'trial_started_at' },
     { text: 'Berakhir', value: 'subscription_ends_at' },
     { text: 'No HP', value: 'phone_number' },
+    { text: 'Grup WA', value: 'wa_group_joined_at' },
     { text: 'Bergabung', value: 'created_at', type: 'date' }
   ],
   non_active: [
@@ -70,6 +73,7 @@ const headersMap = {
     { text: 'Akses terakhir', value: 'subscription_package' },
     { text: 'Berakhir', value: 'subscription_ends_at' },
     { text: 'No HP', value: 'phone_number' },
+    { text: 'Grup WA', value: 'wa_group_joined_at' },
     { text: 'Bergabung', value: 'created_at', type: 'date' }
   ]
 };
@@ -259,6 +263,30 @@ const handleChangeRole = async (item) => {
   }
 };
 
+const handleEditPhone = async (item) => {
+  const result = await Swal.fire({
+    title: `No HP / WhatsApp (${item.name})`,
+    input: 'text',
+    inputValue: item.phone_number || '',
+    inputPlaceholder: 'Contoh: 081234567890 atau 6281234567890',
+    showCancelButton: true,
+    confirmButtonColor: '#10b981',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Simpan',
+    cancelButtonText: 'Batal',
+    background: '#121614',
+    color: '#cbd5e1',
+  });
+
+  if (result.isConfirmed) {
+    router.post(
+      `/admin/users/${item.id}/update-phone`,
+      { phone_number: result.value ?? '' },
+      { preserveScroll: true }
+    );
+  }
+};
+
 const handleDelete = async (item) => {
   const result = await Swal.fire({
     title: 'Konfirmasi Hapus',
@@ -443,7 +471,27 @@ const handleBulkDelete = async () => {
         </template>
 
         <template #cell(phone_number)="{ item }">
-            {{ item.phone_number || '-' }}
+          <button
+            type="button"
+            @click="handleEditPhone(item)"
+            class="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-emerald-400 transition-colors cursor-pointer"
+            title="Klik untuk isi / ubah No HP"
+          >
+            <span>{{ item.phone_number || '+ Isi No HP' }}</span>
+          </button>
+        </template>
+
+        <template #cell(wa_group_joined_at)="{ item }">
+          <button
+            type="button"
+            @click="router.post(`/admin/users/${item.id}/toggle-wa-group`, {}, { preserveScroll: true })"
+            :title="item.wa_group_joined_at ? `Sudah Gabung (${item.wa_group_joined_at}) - klik untuk ubah` : 'Belum gabung - klik untuk tandai Sudah Gabung'"
+            :class="item.wa_group_joined_at
+              ? 'inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400 hover:bg-emerald-500/25 cursor-pointer transition-colors'
+              : 'inline-flex items-center rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20 cursor-pointer transition-colors'"
+          >
+            {{ item.wa_group_joined_at ? 'Sudah Gabung' : 'Belum' }}
+          </button>
         </template>
 
         <template #actions="{ item }">

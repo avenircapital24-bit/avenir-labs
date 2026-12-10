@@ -168,6 +168,22 @@ const isPlatinumSubscriber = computed(() => {
   return auth.value.tierName === 'Platinum';
 });
 
+const trackWaJoined = () => {
+  try {
+    const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    fetch('/wa-group/track', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': token,
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify({}),
+    });
+  } catch (e) {}
+};
+
 const inputClass = 'mt-2 block min-h-12 w-full border border-brand-border bg-brand-surface px-4 text-[14px] text-brand-ink outline-none transition-colors placeholder:text-brand-muted/70 focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20 disabled:cursor-not-allowed disabled:bg-brand-soft disabled:text-brand-muted';
 const labelClass = 'block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-brand-muted';
 const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap-2 bg-brand-emerald px-5 font-mono text-[11px] font-black uppercase tracking-[0.1em] text-white transition-colors hover:bg-brand-ink focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-brand-emerald disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-white dark:hover:text-black';
@@ -504,6 +520,7 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
                       href="https://chat.whatsapp.com/FIlXOsCcXkc6DTMSKU3wmT"
                       target="_blank"
                       rel="noopener noreferrer"
+                      @click="trackWaJoined"
                       class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 border border-brand-emerald bg-brand-emerald px-4 font-mono text-[10px] font-black uppercase tracking-[0.08em] text-white transition-colors hover:bg-brand-ink"
                     >
                       Gabung WhatsApp <ExternalLink :size="12" />
