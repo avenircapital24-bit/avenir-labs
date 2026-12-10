@@ -19,7 +19,6 @@ const shouldPromptWaGroup = computed(() => {
 
 const trackWaJoined = async () => {
     try {
-        localStorage.setItem('avn_wa_group_joined', '1');
         const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         await fetch('/wa-group/track', {
             method: 'POST',
@@ -53,8 +52,7 @@ const snoozeWaModal = () => {
 const checkAndShowWaModal = () => {
     try {
         const snoozed = sessionStorage.getItem('avn_wa_modal_snoozed') === '1';
-        const localJoined = localStorage.getItem('avn_wa_group_joined') === '1';
-        if (shouldPromptWaGroup.value && !snoozed && !localJoined) {
+        if (shouldPromptWaGroup.value && !snoozed) {
             showWaModal.value = true;
         }
     } catch (e) {}
