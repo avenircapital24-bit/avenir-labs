@@ -812,11 +812,15 @@ function getConfClass(label) {
 // ──────────────────────────────────────────────
 const stripStyle = (html) => {
   if (!html) return '';
-  return html.replace(/style="[^"]*"/g, '');
+  return String(html)
+    .replace(/\s+style\s*=\s*(?:"[^"]*"|'[^']*')/gi, '')
+    .replace(/\s+bgcolor\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\bql-(?:bg|color)-[^\s"']+/gi, '');
 };
 
-// Gunakan brief.value karena brief adalah computed
+
 const cleanSubHeadline = computed(() => stripStyle(brief.value?.subHeadline));
+const cleanRegimeText = computed(() => stripStyle(brief.value?.regimeText));
 const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote));
 
 </script>
@@ -990,7 +994,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
   <div class="grid">
     <!-- WHAT CHANGED RIBBON -->
-    <div class="span12" style="border-top: 1px solid var(--border) !important; border-bottom: none !important; border-left: none !important; border-right: none !important;">
+    <div class="span12 changed-card">
       <div class="changed" v-if="delta && Object.keys(delta).length > 0">
         <div class="lab"><span class="pulse"></span>What Changed<br>vs {{ yesterdayStance ? new Date(yesterdayStance.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) + ' close' : 'prev close' }}</div>
         
@@ -1037,7 +1041,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
         </div>
       </div>
     </div>
-    <div class="grid span12" style="gap: 28px;">
+    <div class="grid span12">
     <!-- 1. REGIME SUMMARY -->
     <div class="card span4">
       <div class="chd"><div class="t"><b>1.</b>REGIME SUMMARY</div></div>
@@ -1067,13 +1071,13 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
         Trajectory: <span :class="delta && delta.regime > 0 ? 'pos' : (delta && delta.regime < 0 ? 'neg' : '')"><b>{{ delta && delta.regime_trend ? delta.regime_trend : 'neutral' }}</b></span> · {{ yesterdayStance ? yesterdayStance.score : '-' }} → {{ todayStance ? todayStance.score : '-' }} ({{ positiveComponentsCount }} dari 5 komponen positif)
       </div>
       <div class="csrc" v-if="yesterdayStance" style="font-size:10.5px;color:var(--muted);margin-top:12px">Prev. Score: {{ yesterdayStance.score }} ({{ new Date(yesterdayStance.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) }})</div>
-      <div v-if="brief.regimeText" class="rich-text-content regime-explanation-content" style="font-size:12.5px;line-height:1.55;color:var(--ink2);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)" v-html="brief.regimeText"></div>
+      <div v-if="cleanRegimeText" class="rich-text-content regime-explanation-content" style="font-size:12.5px;line-height:1.55;color:var(--ink2);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)" v-html="cleanRegimeText"></div>
     </div>
 
     <!-- 2. KEY DRIVERS -->
     <div class="card span4">
       <div class="chd"><div class="t"><b>2.</b>KEY DRIVERS</div><div class="meta">Ranked by impact</div></div>
-      <div class="kd">
+      <div class="kd table-scroll-wrapper">
         <div class="kdr" v-for="driver in brief.drivers" :key="driver.id || driver.rank || driver.title">
           <span class="rk">{{ driver.rank }}</span>
           <div class="bd">
@@ -1151,7 +1155,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
     </div>
     <!-- 4. REGIME TREND CHART -->
     <DeskBriefPanel4 :macro-cycle="props.macroCycle" :fear-greed="props.fearGreed" :historical-scores="props.historicalScores" :ihsg-history="props.ihsgHistory" />
-    <div class="grid span12" style="gap: 28px;">
+    <div class="grid span12">
     <!-- 5. SIGNAL CONFLUENCE -->
     <DeskBriefPanel5 :date="props.date" :conf-data="props.conf" />
 
@@ -1160,7 +1164,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
     </div>
     <!-- 7. SECTOR ROTATION -->
     <DeskBriefPanel7 :rrg-sector="props.rrgSector" :rrg-stocks="props.rrgStocks" />
-    <div class="grid span12" style="gap: 28px;">
+    <div class="grid span12">
       <!-- 8. CATALYST CALENDAR (LEFT COLUMN) -->
       <DeskBriefCalendar class="span6" :catalysts="brief.catalysts" />
 
@@ -1327,14 +1331,15 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .hero,
 .hero.dh {
   background: var(--card);
-  padding: 14px 16px;
-  margin: 1px 0 0;
+  padding: 12px 14px;
+  margin: 0 0 10px;
   display: grid;
   grid-template-columns: minmax(0, 220px) minmax(0, 1fr) minmax(0, 340px) !important;
   gap: 18px;
   position: relative;
   overflow: hidden;
-  border-top: 1px solid var(--line);
+  border: 1px solid var(--border);
+  border-radius: 4px;
 }
 
 .hero::after {
@@ -1360,12 +1365,14 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .hstat .v{font-size:26px;font-weight:700;letter-spacing:-.01em}
 
 /* ---------------- grid + cards ---------------- */
-.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:1px;background:var(--bg);margin-top:1px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:10px;background:transparent;margin-top:0}
+.grid .grid{margin-top:0}
 .card,.deskbrief-page :deep(.card){background:var(--card);
-    border-top: 1px solid var(--border) !important;border-radius:0;padding:11px 13px 12px;min-width:0;display:flex;flex-direction:column}
+    border: 1px solid var(--border) !important;border-radius:4px !important;box-shadow:none !important;padding:12px !important;min-width:0;display:flex;flex-direction:column}
 .span3{grid-column:span 4}.span4{grid-column:span 4}.span5{grid-column:span 5}
 .span6{grid-column:span 6}.span7{grid-column:span 7}.span8{grid-column:span 8}.span12{grid-column:span 12}
-.chd,.deskbrief-page :deep(.chd){display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.chd,.deskbrief-page :deep(.chd){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chd-left,.deskbrief-page :deep(.chd-left){display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .chd .t,.deskbrief-page :deep(.chd .t){font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700}
 .chd .t b,.deskbrief-page :deep(.chd .t b){color:var(--muted);font-weight:700;margin-right:5px}
 .chd .meta,.deskbrief-page :deep(.chd .meta){font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
@@ -1518,7 +1525,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .mstance .v-denom{font-size:13px;font-weight:600;color:var(--muted)}
 .macros{display:flex;flex-direction:column;border-left:1px solid var(--line);padding-left:16px;justify-content:flex-start}
 .macro{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);gap:14px;cursor:pointer;transition:background .12s}
-.macro:hover{background:rgba(255,255,255,.02)}
+.macro:hover{background:var(--surface-control)}
 .macro:last-child{border-bottom:none}
 .macro .l{flex:1;min-width:0}
 .macro .r{display:flex;align-items:center;gap:8px;flex-shrink:0}
@@ -1536,10 +1543,11 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .macro-modal-close:hover{color:var(--ink)}
 .macro-dummy-tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.06em;color:#0A0A0A;
   background:var(--amber);padding:2px 7px;border-radius:4px;margin-left:8px;vertical-align:middle}
-.macro-range-toggle{display:flex;gap:6px;margin-bottom:14px}
-.macro-range-toggle button{background:var(--surface-control);border:1px solid var(--line3);color:var(--ink2);
-  padding:5px 13px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;font-family:var(--sans)}
-.macro-range-toggle button.on{background:var(--surface-selected);color:var(--green);border-color:var(--green2)}
+.macro-range-toggle{display:inline-flex;background:var(--bg);border:1px solid var(--line);padding:4px;gap:4px;border-radius:8px;margin-bottom:14px}
+.macro-range-toggle button{background:transparent;border:none;color:var(--muted);
+  padding:4px 12px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;font-family:var(--sans);transition:all .15s}
+.macro-range-toggle button:hover:not(.on){color:var(--ink)}
+.macro-range-toggle button.on{background:var(--surface-selected);color:var(--green);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.05)}
 .macro-linechart{position:relative;height:220px;margin:6px 0 4px}
 .macro-linechart svg{width:100%;height:100%;overflow:visible}
 .macro-lc-tip{position:absolute;background:var(--card2);border:1px solid var(--line2);border-radius:6px;
@@ -1568,7 +1576,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 /* ===== cross-asset ===== */
 .idx3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.idxc{background:var(--bg);border-radius:8px;padding:10px 11px}
+.idxc{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:10px 11px}
 .idxc .k{font-size:10px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:5px}
 .idxc .v{font-size:15.5px;font-weight:700;margin-top:5px}
 .idxc .c{font-size:10px;font-weight:600;margin-top:1px}
@@ -1634,7 +1642,8 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .mvr .ch{font-weight:700;width:62px;text-align:right;flex-shrink:0}
 
 /* what changed ribbon */
-.changed{display:flex;align-items:stretch;background:var(--bg);border:none;border-radius:0;padding:11px 4px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.changed-card{background:var(--card);border:1px solid var(--border);border-radius:4px;overflow:hidden}
+.changed{display:flex;align-items:stretch;background:var(--card);border:none;border-radius:0;padding:11px 4px;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .changed .lab{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--green);font-weight:700;padding:0 16px;border-right:1px solid var(--line);white-space:nowrap;display:flex;align-items:center;gap:7px}
 .changed .lab .pulse{width:7px;height:7px;border-radius:50%;background:var(--green)}
 .chg{display:flex;flex-direction:column;gap:3px;padding:0 17px;border-right:1px solid var(--line);justify-content:center}
@@ -1661,7 +1670,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .adline-chart{height:64px;position:relative}
 .adline-chart svg{width:100%;height:100%;overflow:visible}
 .adline-axis{display:flex;justify-content:space-between;font-size:8px;color:var(--faint);margin-top:4px}
-.intern .it{background:var(--bg);border-radius:7px;padding:8px 9px}
+.intern .it{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:8px 9px}
 .intern .k{font-size:7.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
 .intern .v{font-size:12.5px;font-weight:700;margin-top:3px}
 
@@ -1720,7 +1729,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .wrap {
   max-width: 1360px;
   margin-top: 18px;
-  padding: 0 0 30px;
+  padding: 0 16px 30px;
 }
 
 /* tabel dirapatkan, selaras dengan terminal */
@@ -1728,9 +1737,44 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .deskbrief-page :deep(table th){font-size:9.5px;letter-spacing:.07em}
 .deskbrief-page :deep(table td),.deskbrief-page :deep(table th){padding:5px 8px}
 
-/* scrollbar tipis */
+/* scroll dalam card & scrollbar tipis selaras Avenir Terminal */
+.deskbrief-page :deep(.table-scroll-wrapper),
+.deskbrief-page :deep(.qt-scroll) {
+  width: 100%;
+  max-height: 350px;
+  overflow-y: auto;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--green) 30%, transparent) transparent;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 4px;
+  box-sizing: border-box;
+}
+.deskbrief-page :deep(.table-scroll-wrapper::-webkit-scrollbar),
+.deskbrief-page :deep(.qt-scroll::-webkit-scrollbar) {
+  width: 5px;
+  height: 5px;
+}
+.deskbrief-page :deep(.table-scroll-wrapper::-webkit-scrollbar-thumb),
+.deskbrief-page :deep(.qt-scroll::-webkit-scrollbar-thumb) {
+  background: color-mix(in srgb, var(--green) 30%, transparent);
+  border-radius: 4px !important;
+}
+.deskbrief-page :deep(.table-scroll-wrapper::-webkit-scrollbar-track),
+.deskbrief-page :deep(.qt-scroll::-webkit-scrollbar-track) {
+  background: transparent;
+}
+.deskbrief-page :deep(.card),
+.deskbrief-page :deep(.rrglegend),
+.deskbrief-page :deep(.p4dd-menu),
+.deskbrief-page :deep(.stmap-list-wrap),
+.deskbrief-page :deep(.stmap-table-responsive),
+.deskbrief-page :deep(.changed) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border, #24362C) transparent;
+}
 .deskbrief-page :deep(*::-webkit-scrollbar){width:7px;height:7px}
-.deskbrief-page :deep(*::-webkit-scrollbar-thumb){background:#24362C;border-radius:4px}
+.deskbrief-page :deep(*::-webkit-scrollbar-thumb){background:var(--border, #24362C);border-radius:4px}
 .deskbrief-page :deep(*::-webkit-scrollbar-track){background:transparent}
 
 /* calendar impact subline */
@@ -1892,18 +1936,26 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 /* Hanya untuk merapikan jarak antar paragraf dari AI */
 :deep(.hero-subheadline p),
+:deep(.regime-explanation-content p),
 :deep(.analyst-takeaway-content p) {
   margin-bottom: 12px; /* Beri jarak antar paragraf */
 }
 
 /* Menghilangkan margin di paragraf terakhir agar tidak ada ruang kosong berlebih di bawah */
 :deep(.hero-subheadline p:last-child),
+:deep(.regime-explanation-content p:last-child),
 :deep(.analyst-takeaway-content p:last-child) {
   margin-bottom: 0; 
 }
 
 /* Responsive typography: Desk Brief only */
 @media screen and (max-width: 767px) {
+  .wrap {
+    padding: 0 10px 30px;
+  }
+  .card, .deskbrief-page :deep(.card) {
+    padding: 14px 14px 16px !important;
+  }
   .deskbrief-page {
     font-size: 13px;
   }
@@ -1974,22 +2026,38 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 }
 
 b, strong { font-weight: 700 !important; }
-.rich-text-content p,
-.analyst-takeaway-content p { margin-bottom: 0.75rem !important; line-height: 1.6 !important; }
-.rich-text-content p:last-child,
-.analyst-takeaway-content p:last-child { margin-bottom: 0 !important; }
-.rich-text-content ul,
-.analyst-takeaway-content ul { list-style-type: disc !important; margin-left: 1.25rem !important; margin-bottom: 0.75rem !important; }
-.rich-text-content ol,
-.analyst-takeaway-content ol { list-style-type: decimal !important; margin-left: 1.25rem !important; margin-bottom: 0.75rem !important; }
-.rich-text-content li,
-.analyst-takeaway-content li { margin-bottom: 0.25rem !important; }
-.rich-text-content b,
-.rich-text-content strong,
-.analyst-takeaway-content b,
-.analyst-takeaway-content strong { font-weight: 700 !important; color: var(--ink) !important; }
-.rich-text-content a,
-.analyst-takeaway-content a { color: var(--green) !important; text-decoration: underline !important; }
+.deskbrief-page .rich-text-content,
+.deskbrief-page .rich-text-content *,
+.deskbrief-page .analyst-takeaway-content,
+.deskbrief-page .analyst-takeaway-content * {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+.deskbrief-page .rich-text-content p,
+.deskbrief-page .analyst-takeaway-content p { margin-bottom: 0.75rem !important; line-height: 1.6 !important; }
+.deskbrief-page .rich-text-content p:last-child,
+.deskbrief-page .analyst-takeaway-content p:last-child { margin-bottom: 0 !important; }
+.deskbrief-page .rich-text-content ul,
+.deskbrief-page .analyst-takeaway-content ul { list-style-type: disc !important; margin-left: 1.25rem !important; margin-bottom: 0.75rem !important; }
+.deskbrief-page .rich-text-content ol,
+.deskbrief-page .analyst-takeaway-content ol { list-style-type: decimal !important; margin-left: 1.25rem !important; margin-bottom: 0.75rem !important; }
+.deskbrief-page .rich-text-content li,
+.deskbrief-page .analyst-takeaway-content li { margin-bottom: 0.25rem !important; }
+.deskbrief-page .rich-text-content,
+.deskbrief-page .rich-text-content :where(p, span, div, li, em, i, u, mark),
+.deskbrief-page .analyst-takeaway-content,
+.deskbrief-page .analyst-takeaway-content :where(p, span, div, li, em, i, u, mark) {
+  color: var(--ink2) !important;
+}
+.deskbrief-page .rich-text-content :where(b, strong),
+.deskbrief-page .rich-text-content :where(b, strong) :where(span, em, i, u, mark),
+.deskbrief-page .analyst-takeaway-content :where(b, strong),
+.deskbrief-page .analyst-takeaway-content :where(b, strong) :where(span, em, i, u, mark) {
+  font-weight: 700 !important;
+  color: var(--ink) !important;
+}
+.deskbrief-page .rich-text-content a,
+.deskbrief-page .analyst-takeaway-content a { color: var(--green) !important; text-decoration: underline !important; }
 
 .sys-calc-banner {
   background: rgba(245, 158, 11, 0.1);

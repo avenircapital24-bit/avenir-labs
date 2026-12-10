@@ -12,7 +12,7 @@
         :is="bare ? 'div' : AppLayout"
         :title="bare ? undefined : 'Watchlist Screener Harian BEI · Avenir Research'"
     >
-        <div class="page-container">
+        <div class="page-container watchlist-page">
             <!-- Header Section -->
             <WatchlistHeader 
                 :trade-date="selectedDate || watchlist?.trade_date" 
@@ -332,6 +332,45 @@ const handlePrint = () => {
         padding-right: 14px;
     }
 }
+
+/* Scrollbar tipis selaras Avenir Terminal */
+.watchlist-page :deep(.scroll) {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, #35d68f 30%, transparent) transparent;
+}
+.watchlist-page :deep(.scroll::-webkit-scrollbar) {
+    width: 5px;
+    height: 5px;
+}
+.watchlist-page :deep(.scroll::-webkit-scrollbar-thumb) {
+    background: color-mix(in srgb, #35d68f 30%, transparent);
+    border-radius: 4px !important;
+}
+.watchlist-page :deep(.scroll::-webkit-scrollbar-thumb:hover) {
+    background: color-mix(in srgb, #35d68f 50%, transparent);
+}
+.watchlist-page :deep(.scroll::-webkit-scrollbar-track) {
+    background: transparent;
+}
+
+.watchlist-page :deep(*) {
+    scrollbar-width: thin;
+    scrollbar-color: #24362c transparent;
+}
+.watchlist-page :deep(*::-webkit-scrollbar) {
+    width: 7px;
+    height: 7px;
+}
+.watchlist-page :deep(*::-webkit-scrollbar-thumb) {
+    background: #24362c;
+    border-radius: 4px;
+}
+.watchlist-page :deep(*::-webkit-scrollbar-thumb:hover) {
+    background: #35d68f;
+}
+.watchlist-page :deep(*::-webkit-scrollbar-track) {
+    background: transparent;
+}
 </style>
 
 <style>
@@ -421,9 +460,16 @@ html[data-theme='light'] .page-container .secnav button {
     color: var(--watchlist-secondary) !important;
 }
 
-html[data-theme='light'] .page-container .secnav button:hover {
+html[data-theme='light'] .page-container .tabs button:hover:not(.on),
+html[data-theme='light'] .page-container .secnav button:hover,
+html[data-theme='light'] .page-container .kons-tab-btn:hover {
     border-color: var(--watchlist-green) !important;
     color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .dsel:hover,
+html[data-theme='light'] .page-container .dsel:focus {
+    border-color: var(--watchlist-green) !important;
 }
 
 html[data-theme='light'] .page-container .hero,
@@ -521,10 +567,58 @@ html[data-theme='light'] .page-container .secnav button {
 
 html[data-theme='light'] .page-container .tabs button.on,
 html[data-theme='light'] .page-container .btn.green,
-html[data-theme='light'] .page-container .secnav button.on {
+html[data-theme='light'] .page-container .secnav button.on,
+html[data-theme='light'] .page-container .kons-tab-btn.active {
     background: var(--watchlist-green-soft) !important;
     border-color: var(--watchlist-green) !important;
     color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .kons-tab-btn {
+    background: var(--watchlist-surface) !important;
+    border-color: var(--watchlist-border) !important;
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .kons-tab-cnt {
+    background: rgba(16, 20, 17, 0.08) !important;
+    color: inherit !important;
+}
+
+html[data-theme='light'] .page-container .kons-tab-btn.active .kons-tab-cnt {
+    background: rgba(0, 122, 77, 0.16) !important;
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .kons-empty-note {
+    background: var(--watchlist-amber-soft) !important;
+    border-color: rgba(180, 83, 9, 0.28) !important;
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .kons-empty-switch {
+    color: var(--watchlist-amber) !important;
+}
+
+html[data-theme='light'] .page-container .kons-empty-switch:hover {
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .conf {
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .conf:hover {
+    border-color: var(--watchlist-green) !important;
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .mx {
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .mx:hover {
+    color: var(--watchlist-ink) !important;
 }
 
 html[data-theme='light'] .page-container .up,
@@ -537,6 +631,7 @@ html[data-theme='light'] .page-container .lv-ok {
 
 html[data-theme='light'] .page-container .conf.hi {
     background: var(--watchlist-green-soft) !important;
+    border-color: var(--watchlist-green) !important;
 }
 
 html[data-theme='light'] .page-container .dn,
@@ -549,6 +644,7 @@ html[data-theme='light'] .page-container .lv-far {
 
 html[data-theme='light'] .page-container .conf.neg {
     background: rgba(220, 38, 38, 0.1) !important;
+    border-color: rgba(220, 38, 38, 0.35) !important;
 }
 
 html[data-theme='light'] .page-container .amber,
@@ -622,7 +718,8 @@ html[data-theme='light'] .page-container .arsip b {
 }
 
 html[data-theme='light'] .page-container input,
-html[data-theme='light'] .page-container select {
+html[data-theme='light'] .page-container select,
+html[data-theme='light'] .page-container select option {
     background-color: var(--watchlist-surface) !important;
     border-color: var(--watchlist-border) !important;
     color: var(--watchlist-ink) !important;
@@ -630,5 +727,59 @@ html[data-theme='light'] .page-container select {
 
 html[data-theme='light'] .page-container .modal {
     background: rgba(16, 20, 17, 0.45) !important;
+}
+
+/* Scrollbar halaman & light theme selaras Avenir Terminal */
+html:has(.watchlist-page),
+html:has(.watchlist-page) body {
+    scrollbar-width: thin;
+    scrollbar-color: #24362c #070e0b;
+}
+html:has(.watchlist-page)::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+html:has(.watchlist-page)::-webkit-scrollbar-track {
+    background: #070e0b;
+}
+html:has(.watchlist-page)::-webkit-scrollbar-thumb {
+    background: #24362c;
+    border-radius: 4px;
+}
+html:has(.watchlist-page)::-webkit-scrollbar-thumb:hover {
+    background: #35d68f;
+}
+
+html[data-theme='light']:has(.watchlist-page),
+html[data-theme='light']:has(.watchlist-page) body {
+    scrollbar-color: #cbd3cd #f4f6f4;
+}
+html[data-theme='light']:has(.watchlist-page)::-webkit-scrollbar-track {
+    background: #f4f6f4;
+}
+html[data-theme='light']:has(.watchlist-page)::-webkit-scrollbar-thumb {
+    background: #cbd3cd;
+}
+html[data-theme='light']:has(.watchlist-page)::-webkit-scrollbar-thumb:hover {
+    background: #007a4d;
+}
+
+html[data-theme='light'] .watchlist-page .scroll {
+    scrollbar-color: color-mix(in srgb, #007a4d 30%, transparent) transparent;
+}
+html[data-theme='light'] .watchlist-page .scroll::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, #007a4d 30%, transparent);
+}
+html[data-theme='light'] .watchlist-page .scroll::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, #007a4d 50%, transparent);
+}
+html[data-theme='light'] .watchlist-page * {
+    scrollbar-color: #cbd3cd transparent;
+}
+html[data-theme='light'] .watchlist-page *::-webkit-scrollbar-thumb {
+    background: #cbd3cd;
+}
+html[data-theme='light'] .watchlist-page *::-webkit-scrollbar-thumb:hover {
+    background: #007a4d;
 }
 </style>

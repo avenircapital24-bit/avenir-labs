@@ -1,7 +1,7 @@
 <template>
   <div class="contents" id="p4Card">
     <!-- ==================== 4a. REGIME & FLOW CARD ==================== -->
-    <div class="card span-4a p-5 md:p-6 bg-[var(--bg)] border-top border-[var(--line2)] rounded-xl shadow-lg" id="card4a">
+    <div class="card span-4a" id="card4a">
       <!-- DESKTOP / MOBILE HEADER -->
       <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-3 gap-4">
         <div>
@@ -62,8 +62,8 @@
             v-for="tf in timeframes" 
             :key="tf"
             @click="activeTimeframe = tf"
-            :class="['px-2.5 py-1 font-semibold rounded-md transition-colors', activeTimeframe === tf ? 'text-[#7ddc97] shadow-sm' : 'hover:text-white']"
-            :style="activeTimeframe === tf ? 'font-size:10px;background:#1d2a21!important' : 'font-size:10px;color:var(--muted)'"
+            :class="['px-2.5 py-1 font-medium rounded-md transition-colors hover:text-[var(--ink)]', activeTimeframe === tf ? 'shadow-sm font-semibold' : '']"
+            :style="{ fontSize: '10px', background: activeTimeframe === tf ? 'var(--surface-selected)' : 'transparent', color: activeTimeframe === tf ? 'var(--green)' : 'var(--muted)' }"
           >
             {{ tf }}
           </button>
@@ -114,10 +114,10 @@
     </div>
 
     <!-- ==================== DUAL CARDS 4b & 4c ==================== -->
-    <div class="span-4bc mt-4 mb-6 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+    <div class="span-4bc grid grid-cols-1 lg:grid-cols-12 gap-[10px] items-stretch">
       
       <!-- 4c. FEAR & GREED IDX (ORDER 1 ON NARROW / MOBILE, RIGHT COL 6 ON DESKTOP - EQUAL SPACE) -->
-      <div class="lg:col-span-6 lg:order-2 order-1 h-full bg-[var(--bg)] border-t border-[var(--line)] p-5 shadow-lg flex flex-col justify-between" id="card4c">
+      <div class="card lg:col-span-6 lg:order-2 order-1 h-full flex flex-col justify-between" id="card4c">
         <div>
           <!-- Header 4c -->
           <div class="chd" style="margin-bottom:8px;padding-bottom:8px">
@@ -194,7 +194,7 @@
       </div>
 
       <!-- 4b. SIKLUS MAKRO (ORDER 2 ON NARROW / MOBILE, LEFT COL 6 ON DESKTOP - EQUAL SPACE) -->
-      <div class="lg:col-span-6 lg:order-1 order-2 h-full bg-[var(--bg)] border-t border-[var(--line)] p-5 shadow-lg flex flex-col justify-between" id="card4b">
+      <div class="card lg:col-span-6 lg:order-1 order-2 h-full flex flex-col justify-between" id="card4b">
         <div>
           <!-- Header 4b -->
           <div class="chd" style="margin-bottom:8px;padding-bottom:8px">
@@ -204,8 +204,8 @@
                 v-for="tf in macroTimeframes" 
                 :key="tf"
                 @click="activeMacroTf = tf"
-                :class="['px-2 py-0.5 rounded font-mono font-bold transition-all', activeMacroTf === tf ? 'bg-[#1d2a21!important] text-[#7ddc97] shadow' : 'text-[var(--muted)] hover:text-white']"
-                style="font-size:9.5px">
+                :class="['px-2 py-0.5 rounded font-mono font-bold transition-all hover:text-[var(--ink)]', activeMacroTf === tf ? 'shadow-sm' : '']"
+                :style="{ fontSize: '9.5px', background: activeMacroTf === tf ? 'var(--surface-selected)' : 'transparent', color: activeMacroTf === tf ? 'var(--green)' : 'var(--muted)' }">
                 {{ tf }}
               </button>
             </div>
@@ -868,20 +868,20 @@ const macroChartOptions = computed(() => {
 .chd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .p4dd { position: relative; display: inline-block; }
 .p4dd-btn { display: flex; align-items: center; gap: 8px; background: transparent; border: 1px solid var(--green2); color: var(--green); font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 20px; cursor: pointer; transition: background .12s; }
-.p4dd-btn:hover { background: rgba(70,196,110,.08); }
+.p4dd-btn:hover { background: var(--greensoft); }
 .p4dd-arw { font-size: 9px; transition: transform .18s; }
 .p4dd.open .p4dd-arw { transform: rotate(180deg); }
-.p4dd-menu { position: absolute; top: calc(100% + 6px); left: 0; min-width: 190px; background: #161616; border: 1px solid var(--line3); border-radius: 10px; padding: 5px; z-index: 40; opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .14s, transform .14s; box-shadow: 0 14px 40px rgba(0,0,0,.6); }
+.p4dd-menu { position: absolute; top: calc(100% + 6px); left: 0; min-width: 190px; background: var(--card2); border: 1px solid var(--line3); border-radius: 4px; padding: 5px; z-index: 40; opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .14s, transform .14s; box-shadow: 0 14px 40px rgba(0,0,0,.6); }
 .p4dd.open .p4dd-menu { opacity: 1; visibility: visible; transform: translateY(0); }
-.p4dd-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; border-radius: 7px; font-size: 11.5px; color: var(--ink2); cursor: pointer; }
-.p4dd-item:hover { background: #1F1F1F; color: var(--ink); }
+.p4dd-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; border-radius: 4px; font-size: 11.5px; color: var(--ink2); cursor: pointer; }
+.p4dd-item:hover { background: var(--surface-control); color: var(--ink); }
 .p4dd-item.on { color: var(--green); }
 .p4dd-item .p4dd-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 .p4dd-item .p4dd-check { font-size: 11px; opacity: 0; }
 .p4dd-item.on .p4dd-check { opacity: 1; }
 
 .smstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
-.sms { background: var(--bg); border: none; border-radius: 8px; padding: 12px 14px; }
+.sms { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; }
 .sms .k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
 .sms .v { font-size: 15.5px; font-weight: 700; margin-top: 4px; }
 .sms .s { font-size: 10px; color: var(--faint); margin-top: 2px; }

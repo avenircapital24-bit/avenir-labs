@@ -7,7 +7,7 @@
       </div>
     </div>
     
-    <div class="risk space-y-1.5 py-1">
+    <div class="risk table-scroll-wrapper space-y-1.5 py-1">
       <div 
         v-for="(r, idx) in riskItems" 
         :key="idx" 
@@ -42,7 +42,7 @@
       </div>
     </div>
 
-    <div class="csrc mt-2 text-[11px] text-slate-400 italic bg-white/5 p-2 rounded border border-white/5">
+    <div class="csrc mt-2 text-[11px] text-slate-400 italic bg-white/5 p-2 rounded-[4px] border border-white/5">
       {{ transitionWatch }}
     </div>
   </div>

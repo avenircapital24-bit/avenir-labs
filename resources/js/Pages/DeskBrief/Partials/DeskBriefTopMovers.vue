@@ -284,7 +284,7 @@ function getAvatarBg(symbol) {
     </div>
 
     <!-- Movers List -->
-    <div class="movers-list">
+    <div class="movers-list table-scroll-wrapper">
       <div
         v-for="(item, idx) in currentItems"
         :key="(item.code || item.symbol) + idx"
@@ -363,10 +363,7 @@ function getAvatarBg(symbol) {
 
 <style scoped>
 .movers-card {
-  padding: 16px 20px;
-  background: var(--card, #121212);
-  border-radius: 12px;
-  border-top: 1px solid var(--line);
+  background: var(--card);
 }
 
 .chd {
@@ -461,13 +458,13 @@ function getAvatarBg(symbol) {
   transition: background 0.15s ease;
   min-width: 0;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: 4px;
 }
 .mover-row:last-child {
   border-bottom: none;
 }
 .mover-row:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-control);
 }
 
 /* Mover Left */
@@ -632,9 +629,6 @@ function getAvatarBg(symbol) {
 }
 
 @media (max-width: 640px) {
-  .movers-card {
-    padding: 14px 14px;
-  }
   .subtext {
     display: none;
   }
