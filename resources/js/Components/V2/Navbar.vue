@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { AlertCircle, BadgeCheck, Bookmark, ChevronDown, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound, X } from 'lucide-vue-next';
 import ToastContainer from '@/Components/V2/ToastContainer.vue';
+import WaGroupFloatingModal from '@/Components/WaGroupFloatingModal.vue';
 import { useToast } from '@/Composables/useToast';
 
 const props = defineProps({
@@ -460,5 +461,6 @@ onBeforeUnmount(() => {
       </div>
     </nav>
     <ToastContainer />
+    <WaGroupFloatingModal />
   </header>
 </template>

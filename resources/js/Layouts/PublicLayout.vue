@@ -4,7 +4,6 @@ import { router, usePage } from '@inertiajs/vue3';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
 import NewMarketStrip from '@/Components/NewMarketStrip.vue';
-import WaGroupFloatingModal from '@/Components/WaGroupFloatingModal.vue';
 
 defineProps({
   active: {
@@ -31,6 +30,5 @@ const openAuth = (tab = 'login') => router.visit(tab === 'register' ? '/register
       <slot />
     </main>
     <Footer />
-    <WaGroupFloatingModal />
   </div>
 </template>
