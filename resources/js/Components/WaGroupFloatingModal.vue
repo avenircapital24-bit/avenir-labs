@@ -10,6 +10,8 @@ const localDismissedPermanent = ref(false);
 const shouldPromptWaGroup = computed(() => {
   if (localDismissedPermanent.value) return false;
   const auth = page.props?.auth;
+  const roles = Array.isArray(auth?.user?.roles) ? auth.user.roles : [];
+  if (roles.some((r) => String(r?.name || r).toLowerCase() === 'admin')) return false;
   const isPaid = Boolean(auth?.isPaidSubscriber || auth?.hasActivePremium);
   if (!auth?.user || !isPaid || auth.isTrial) return false;
   if (auth.user.wa_group_joined_at) return false;
@@ -75,69 +77,72 @@ onMounted(() => {
 
 <template>
   <Transition
-    enter-active-class="transition duration-300 ease-out"
-    enter-from-class="translate-y-4 opacity-0 scale-95"
-    enter-to-class="translate-y-0 opacity-100 scale-100"
+    enter-active-class="transition duration-250 ease-out"
+    enter-from-class="opacity-0"
+    enter-to-class="opacity-100"
     leave-active-class="transition duration-200 ease-in"
-    leave-from-class="translate-y-0 opacity-100 scale-100"
-    leave-to-class="translate-y-4 opacity-0 scale-95"
+    leave-from-class="opacity-100"
+    leave-to-class="opacity-0"
   >
     <div
       v-if="showWaModal"
       role="dialog"
+      aria-modal="true"
       aria-label="Gabung Grup WA Premium Avenir"
-      class="fixed bottom-4 right-4 left-4 sm:left-auto sm:bottom-6 sm:right-6 z-[100] sm:w-[390px] rounded-2xl border border-emerald-500/40 bg-[#0d1410]/95 backdrop-blur-md p-5 text-white shadow-[0_20px_50px_rgba(0,0,0,0.65),0_0_24px_rgba(16,185,129,0.18)]"
+      class="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
     >
-      <button
-        type="button"
-        @click="snoozeWaModal"
-        aria-label="Tutup sementara"
-        class="absolute top-3.5 right-3.5 rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
-      >
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
-
-      <div class="flex items-center gap-3 mb-3 pr-6">
-        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-          </svg>
-        </div>
-        <div>
-          <h3 class="text-sm sm:text-base font-bold text-white leading-tight">Gabung Grup WA Premium Avenir</h3>
-          <p class="text-[11px] font-medium text-emerald-400 mt-0.5">Khusus Member Langganan Aktif</p>
-        </div>
-      </div>
-
-      <p class="text-xs sm:text-[13px] text-gray-300 leading-relaxed mb-4">
-        Akun Anda sudah aktif. Yuk gabung ke grup WhatsApp eksklusif untuk mendapatkan update riset, diskusi emiten, dan info terbaru langsung dari tim analis Avenir.
-      </p>
-
-      <div class="flex flex-col gap-2">
+      <div class="relative w-full max-w-md rounded-2xl border border-emerald-500/40 bg-[#0d1410] p-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.75),0_0_28px_rgba(16,185,129,0.2)]">
         <button
           type="button"
-          @click="joinWaGroup"
-          class="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 px-4 text-xs sm:text-sm transition-colors cursor-pointer"
+          @click="snoozeWaModal"
+          aria-label="Tutup sementara"
+          class="absolute top-4 right-4 rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
         >
-          Gabung Grup WA Sekarang
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
         </button>
-        <div class="grid grid-cols-2 gap-2">
+
+        <div class="flex items-center gap-3 mb-3 pr-6">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white leading-tight">Gabung Grup WA Premium Avenir</h3>
+            <p class="text-xs font-medium text-emerald-400 mt-0.5">Khusus Member Langganan Aktif</p>
+          </div>
+        </div>
+
+        <p class="text-sm text-gray-300 leading-relaxed mb-5">
+          Akun Anda sudah aktif. Yuk gabung ke grup WhatsApp eksklusif untuk mendapatkan update riset, diskusi emiten, dan info terbaru langsung dari tim analis Avenir.
+        </p>
+
+        <div class="flex flex-col gap-2.5">
           <button
             type="button"
-            @click="markAlreadyJoined"
-            class="rounded-xl border border-gray-700 hover:border-gray-500 bg-transparent text-gray-300 hover:text-white py-2 px-3 text-xs font-semibold transition-colors cursor-pointer"
+            @click="joinWaGroup"
+            class="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 px-4 text-sm transition-colors cursor-pointer"
           >
-            Saya Sudah Gabung
+            Gabung Grup WA Sekarang
           </button>
-          <button
-            type="button"
-            @click="snoozeWaModal"
-            class="rounded-xl border border-gray-800 hover:border-gray-600 bg-transparent text-gray-400 hover:text-gray-200 py-2 px-3 text-xs font-medium transition-colors cursor-pointer"
-          >
-            Ingatkan Nanti
-          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              @click="markAlreadyJoined"
+              class="rounded-xl border border-gray-700 hover:border-gray-500 bg-transparent text-gray-300 hover:text-white py-2 px-3 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Saya Sudah Gabung
+            </button>
+            <button
+              type="button"
+              @click="snoozeWaModal"
+              class="rounded-xl border border-gray-800 hover:border-gray-600 bg-transparent text-gray-400 hover:text-gray-200 py-2 px-3 text-xs font-medium transition-colors cursor-pointer"
+            >
+              Ingatkan Nanti
+            </button>
+          </div>
         </div>
       </div>
     </div>
