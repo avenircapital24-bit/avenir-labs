@@ -451,19 +451,16 @@ const handleBulkDelete = async () => {
         </template>
 
         <template #cell(wa_group_joined_at)="{ item }">
-          <span
-            v-if="item.wa_group_joined_at"
-            :title="item.wa_group_joined_at"
-            class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400"
+          <button
+            type="button"
+            @click="router.post(`/admin/users/${item.id}/toggle-wa-group`, {}, { preserveScroll: true })"
+            :title="item.wa_group_joined_at ? `Sudah Gabung (${item.wa_group_joined_at}) - klik untuk ubah` : 'Belum gabung - klik untuk tandai Sudah Gabung'"
+            :class="item.wa_group_joined_at
+              ? 'inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400 hover:bg-emerald-500/25 cursor-pointer transition-colors'
+              : 'inline-flex items-center rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20 cursor-pointer transition-colors'"
           >
-            Sudah Gabung
-          </span>
-          <span
-            v-else
-            class="inline-flex items-center rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 text-[11px] font-medium text-amber-300"
-          >
-            Belum
-          </span>
+            {{ item.wa_group_joined_at ? 'Sudah Gabung' : 'Belum' }}
+          </button>
         </template>
 
         <template #actions="{ item }">

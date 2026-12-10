@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import Navbar from '@/Components/Navbar.vue';
 import Footer from '@/Components/Footer.vue';
@@ -50,18 +50,28 @@ const snoozeWaModal = () => {
     showWaModal.value = false;
 };
 
-onMounted(() => {
+const checkAndShowWaModal = () => {
     try {
-        const saved = localStorage.getItem('avenir_sidebar_collapsed');
-        if (saved !== null) {
-            isSidebarCollapsed.value = saved === 'true';
-        }
         const snoozed = sessionStorage.getItem('avn_wa_modal_snoozed') === '1';
         const localJoined = localStorage.getItem('avn_wa_group_joined') === '1';
         if (shouldPromptWaGroup.value && !snoozed && !localJoined) {
             showWaModal.value = true;
         }
     } catch (e) {}
+};
+
+watch(shouldPromptWaGroup, (val) => {
+    if (val) checkAndShowWaModal();
+});
+
+onMounted(() => {
+    try {
+        const saved = localStorage.getItem('avenir_sidebar_collapsed');
+        if (saved !== null) {
+            isSidebarCollapsed.value = saved === 'true';
+        }
+    } catch (e) {}
+    checkAndShowWaModal();
 });
 
 const toggleCollapse = () => {

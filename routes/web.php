@@ -528,6 +528,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('/users/{id}/role', [\App\Http\Controllers\Admin\UserController::class, 'updateRole'])->name('users.update-role');
         Route::put('/users/{id}/position', [\App\Http\Controllers\Admin\UserController::class, 'updatePosition'])->name('users.update-position');
         Route::put('/users/{id}/toggle-activation', [\App\Http\Controllers\Admin\UserController::class, 'toggleActivation'])->name('users.toggle-activation');
+        Route::post('/users/{user}/toggle-wa-group', function (\App\Models\User $user) {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'wa_group_joined_at')) {
+                $user->forceFill([
+                    'wa_group_joined_at' => $user->wa_group_joined_at ? null : now(),
+                ])->save();
+            }
+            return back();
+        })->name('users.toggle-wa-group');
         Route::delete('/users/bulk-destroy', [\App\Http\Controllers\Admin\UserController::class, 'bulkDestroy'])->name('users.bulk-destroy');
         Route::delete('/users/{user}', [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('users.destroy');
 
