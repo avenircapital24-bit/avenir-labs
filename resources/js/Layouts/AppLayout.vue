@@ -12,7 +12,8 @@ const isSidebarCollapsed = ref(false);
 
 const shouldPromptWaGroup = computed(() => {
     const auth = page.props?.auth;
-    if (!auth?.user || !auth.isPaidSubscriber || auth.isTrial) return false;
+    const isPaid = Boolean(auth?.isPaidSubscriber || auth?.hasActivePremium);
+    if (!auth?.user || !isPaid || auth.isTrial) return false;
     if (auth.user.wa_group_joined_at) return false;
     return true;
 });
@@ -60,7 +61,7 @@ const checkAndShowWaModal = () => {
 
 watch(shouldPromptWaGroup, (val) => {
     if (val) checkAndShowWaModal();
-});
+}, { immediate: true });
 
 onMounted(() => {
     try {
