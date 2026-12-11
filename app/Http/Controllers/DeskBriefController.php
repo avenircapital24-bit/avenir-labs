@@ -977,10 +977,16 @@ class DeskBriefController extends Controller
         $todayDec = $decSnap !== null ? (int)$decSnap : 220;
         $breadthStats = $this->buildMarketBreadthData($date, $todayAdv, $todayDec);
 
+        $above200Snap = MarketSnapshot::whereDate('date', '<=', $date)
+            ->where('symbol_or_metric', 'ABOVE_200DMA')
+            ->orderBy('date', 'desc')
+            ->value('value');
+
         $internalsData = [
             'advances' => $todayAdv,
             'declines' => $todayDec,
-            'above_200dma' => 58,
+            // Temporary hardcoded 200 DMA value (restore: $above200Snap !== null ? (int)$above200Snap : 58)
+            'above_200dma' => '6395.79335',
             'new_highs' => 24,
             'new_lows' => 10,
             'mcclellan' => $breadthStats['mcclellan_latest'],
@@ -1548,87 +1554,71 @@ class DeskBriefController extends Controller
     }
 
     /**
-     * Build snapshot cards from DB (market_snapshots), padded with static fallbacks.
+     * Build snapshot cards from DB (market_snapshots) populated by Admin uploads.
      */
     private function getSnapshots(): array
     {
-        // Read from DB — latest record per symbol
-        $dbSnaps = MarketSnapshot::whereIn('symbol_or_metric', ['IHSG', 'LQ45', 'IDX30'])
+        $indexSymbols = ['IHSG', 'LQ45', 'IDX30'];
+        $macroSymbols = ['USD/IDR', '10Y YIELD', 'BRENT', 'GOLD'];
+        $allSymbols   = array_merge($indexSymbols, $macroSymbols);
+
+        $dbSnaps = MarketSnapshot::whereIn('symbol_or_metric', $allSymbols)
             ->orderBy('date', 'desc')
+            ->orderBy('id', 'desc')
             ->get()
             ->unique('symbol_or_metric')
             ->keyBy('symbol_or_metric');
 
         $formatted = [];
 
-        foreach (['IHSG', 'LQ45', 'IDX30'] as $sym) {
+        foreach ($allSymbols as $sym) {
             $snap = $dbSnaps->get($sym);
 
-            if ($snap) {
-                $pct = (float) $snap->change_pct;
-                $abs = (float) $snap->change_abs;
-                $value = (float) $snap->value;
+            if ($snap && (float) $snap->value > 0) {
+                $pct     = (float) $snap->change_pct;
+                $abs     = (float) $snap->change_abs;
+                $value   = (float) $snap->value;
                 $prevVal = $value - $abs;
                 if ($abs != 0.0 && $prevVal > 0 && abs($pct) < 0.25 && abs(($abs / $prevVal) - $pct) < 0.002) {
                     $pct = ($abs / $prevVal) * 100.0;
                 }
-                $ytdPct = null; // YTD bisa di-extend nanti
 
-                // Format value sesuai range (IHSG ribuan, LQ45/IDX30 ratusan)
                 $formatted[] = [
-                    'symbol' => $sym,
-                    'value' => number_format($value, 2, '.', ','),
-                    'change' => ($pct >= 0 ? '+' : '') . number_format($pct, 2) . '%',
+                    'symbol'    => $sym,
+                    'value'     => number_format($value, 2, '.', ','),
+                    'change'    => ($pct >= 0 ? '+' : '') . number_format($pct, 2) . '%',
                     'changeAbs' => ($abs >= 0 ? '+' : '') . number_format($abs, 2),
-                    'isUp' => $pct >= 0,
-                    'ytd' => '—',
+                    'isUp'      => $pct >= 0,
+                    'ytd'       => '—',
                     'sparkline' => $snap->sparkline_json ?? [],
-                    'lastSync' => $snap->last_sync?->format('d M Y H:i') . ' WIB',
-                    'isLive' => true,
-                    'date' => $snap->date?->format('Y-m-d'),
+                    'lastSync'  => ($snap->updated_at ?? $snap->last_sync)?->format('d M Y H:i') . ' WIB',
+                    'isLive'    => true,
+                    'date'      => $snap->date?->format('Y-m-d'),
+                ];
+            } elseif (in_array($sym, $macroSymbols, true)) {
+                // Temporary hardcoded % change for BRENT & GOLD when not yet in DB
+                $tempHardcoded = [
+                    'BRENT' => ['change' => '-3.13%', 'isUp' => false],
+                    'GOLD'  => ['change' => '-1.83%', 'isUp' => false],
+                ];
+                $hc = $tempHardcoded[$sym] ?? null;
+
+                $formatted[] = [
+                    'symbol'    => $sym,
+                    'value'     => '—',
+                    'change'    => $hc ? $hc['change'] : '—',
+                    'changeAbs' => '—',
+                    'isUp'      => $hc ? $hc['isUp'] : null,
+                    'ytd'       => '—',
+                    'sparkline' => [],
+                    'lastSync'  => null,
+                    'isLive'    => false,
+                    'date'      => null,
                 ];
             }
         }
 
-        // Fetch from cache or fetch directly if cache is empty
-        $marketSummary = \Illuminate\Support\Facades\Cache::remember('market_summary', 60, function () {
-            $service = app(\App\Services\MarketDataService::class);
-            return $service->getQuotes(['IDR=X', '^TNX', 'ID10YT=RR', 'BZ=F', 'GC=F']);
-        });
-
-        $formatCard = function ($symbol, $defaultLabel) use ($marketSummary) {
-            $data = $marketSummary[$symbol] ?? null;
-            if (!$data || !isset($data['price']) || $data['price'] == 0) {
-                return ['symbol' => $defaultLabel, 'value' => '—', 'change' => '—', 'changeAbs' => '—', 'isUp' => null, 'ytd' => '—', 'sparkline' => [], 'lastSync' => null, 'isLive' => false, 'date' => null];
-            }
-            $price = (float) $data['price'];
-            $changePct = (float) $data['changePercent'];
-            $changeAbs = (float) $data['change'];
-            return [
-                'symbol' => $defaultLabel,
-                'value' => number_format($price, 2, '.', ','),
-                'change' => ($changePct >= 0 ? '+' : '') . number_format($changePct, 2) . '%',
-                'changeAbs' => ($changeAbs >= 0 ? '+' : '') . number_format($changeAbs, 2),
-                'isUp' => $changePct >= 0,
-                'ytd' => '—',
-                'sparkline' => $data['chartData'] ?? [],
-                'lastSync' => now()->format('d M Y H:i') . ' WIB',
-                'isLive' => true,
-                'date' => now()->format('Y-m-d'),
-            ];
-        };
-
-        // If ID10YT=RR has data, use it, otherwise fallback to US 10Y (^TNX)
-        $yieldSymbol = (isset($marketSummary['ID10YT=RR']['price']) && $marketSummary['ID10YT=RR']['price'] > 0) ? 'ID10YT=RR' : '^TNX';
-
-        $macroCards = [
-            $formatCard('IDR=X', 'USD/IDR'),
-            $formatCard($yieldSymbol, '10Y YIELD'),
-            $formatCard('BZ=F', 'BRENT'),
-            $formatCard('GC=F', 'GOLD'),
-        ];
-
-        return array_merge($formatted, $macroCards);
+        return $formatted;
     }
 
     /**

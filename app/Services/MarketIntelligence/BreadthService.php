@@ -253,14 +253,15 @@ class BreadthService
             }
         }
 
-        // ---- 3. Extract/Calculate IHSG Snapshot for $date -----------------
+        // ---- 3. Extract/Calculate IHSG, LQ45, IDX30 & % > 200DMA ----------
         $this->syncIhsgSnapshot($date, $indexFullPath);
+        $this->syncAbove200DmaSnapshot($date);
 
         return $results;
     }
 
     /**
-     * Extract IHSG (COMPOSITE) index data from uploaded index_summary file or calculate from sector bias
+     * Extract IHSG (COMPOSITE), LQ45, and IDX30 index data from uploaded index_summary file
      */
     private function syncIhsgSnapshot(string $date, string $indexFullPath = ''): void
     {
@@ -268,12 +269,13 @@ class BreadthService
         $prev  = null;
         $changeAbs = null;
         $changePct = null;
+        $extraIndices = [];
 
         if ($indexFullPath && file_exists($indexFullPath)) {
             try {
                 $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($indexFullPath);
                 $sheet = $spreadsheet->getActiveSheet();
-                $highestRow = min(50, $sheet->getHighestRow());
+                $highestRow = min(100, $sheet->getHighestRow());
                 for ($r = 1; $r <= $highestRow; $r++) {
                     $code = strtoupper(trim((string)$sheet->getCell("B{$r}")->getValue()));
                     if ($code === 'COMPOSITE' || $code === 'IHSG') {
@@ -286,12 +288,63 @@ class BreadthService
                             $close = (float)$sheet->getCell("D{$r}")->getValue();
                         }
                         $changeAbs = (float)$sheet->getCell("H{$r}")->getValue();
-                        break;
+                    } elseif (in_array($code, ['LQ45', 'IDX30'], true)) {
+                        $idxPrev  = (float)$sheet->getCell("E{$r}")->getValue();
+                        $idxClose = (float)$sheet->getCell("K{$r}")->getValue();
+                        if ($idxClose <= 0) {
+                            $idxClose = (float)$sheet->getCell("G{$r}")->getValue();
+                        }
+                        if ($idxClose <= 0) {
+                            $idxClose = (float)$sheet->getCell("D{$r}")->getValue();
+                        }
+                        $idxChgAbs = (float)$sheet->getCell("H{$r}")->getValue();
+                        if ($idxClose > 0) {
+                            $extraIndices[$code] = [
+                                'prev' => $idxPrev,
+                                'close' => $idxClose,
+                                'change_abs' => $idxChgAbs,
+                            ];
+                        }
                     }
                 }
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning("[BreadthService] Could not parse index_summary: " . $e->getMessage());
             }
+        }
+
+        foreach ($extraIndices as $sym => $idxData) {
+            $prevSnap = MarketSnapshot::where('symbol_or_metric', $sym)
+                ->whereDate('date', '<', $date)
+                ->orderBy('date', 'desc')
+                ->first();
+            $idxClose = $idxData['close'];
+            $idxPrev  = $idxData['prev'];
+            $idxAbs   = $idxData['change_abs'];
+            $idxPct   = 0.0;
+            if ($idxPrev > 0) {
+                $idxAbs = $idxClose - $idxPrev;
+                $idxPct = ($idxAbs / $idxPrev) * 100;
+            } elseif ($prevSnap && $prevSnap->value > 0) {
+                $idxAbs = $idxClose - (float)$prevSnap->value;
+                $idxPct = ($idxAbs / (float)$prevSnap->value) * 100;
+            }
+
+            $idxSpark = ($prevSnap && is_array($prevSnap->sparkline_json)) ? $prevSnap->sparkline_json : [];
+            $idxSpark[] = (float)$idxClose;
+            if (count($idxSpark) > 60) {
+                $idxSpark = array_slice($idxSpark, -60);
+            }
+
+            MarketSnapshot::updateOrCreate(
+                ['date' => $date, 'symbol_or_metric' => $sym],
+                [
+                    'value'          => $idxClose,
+                    'change_abs'     => $idxAbs,
+                    'change_pct'     => $idxPct,
+                    'sparkline_json' => $idxSpark,
+                    'source'         => 'ringkasan_saham',
+                ]
+            );
         }
 
         $prevIhsg = MarketSnapshot::where('symbol_or_metric', 'IHSG')
@@ -341,6 +394,65 @@ class BreadthService
                     'source'         => 'ringkasan_saham'
                 ]
             );
+        }
+    }
+
+    /**
+     * Calculate % of stocks closing above their 200DMA from stock_prices and store ABOVE_200DMA snapshot.
+     */
+    private function syncAbove200DmaSnapshot(string $date): void
+    {
+        try {
+            $dates = \Illuminate\Support\Facades\DB::table('stock_prices')
+                ->whereDate('date', '<=', $date)
+                ->selectRaw('DISTINCT DATE(date) as d')
+                ->orderBy('d', 'desc')
+                ->limit(200)
+                ->pluck('d');
+
+            if ($dates->count() < 20) {
+                return;
+            }
+
+            $minDate = $dates->last();
+            $todayCloses = \Illuminate\Support\Facades\DB::table('stock_prices')
+                ->whereDate('date', $date)
+                ->where('close', '>', 0)
+                ->pluck('close', 'kode');
+
+            if ($todayCloses->isEmpty()) {
+                return;
+            }
+
+            $smaRows = \Illuminate\Support\Facades\DB::table('stock_prices')
+                ->whereDate('date', '>=', $minDate)
+                ->whereDate('date', '<=', $date)
+                ->where('close', '>', 0)
+                ->groupBy('kode')
+                ->selectRaw('kode, AVG(close) as sma200, COUNT(*) as cnt')
+                ->get();
+
+            $total = 0;
+            $above = 0;
+            foreach ($smaRows as $row) {
+                if ((int)$row->cnt < 20 || !isset($todayCloses[$row->kode])) {
+                    continue;
+                }
+                $total++;
+                if ((float)$todayCloses[$row->kode] > (float)$row->sma200) {
+                    $above++;
+                }
+            }
+
+            if ($total > 0) {
+                $pct = (int) round(($above / $total) * 100);
+                MarketSnapshot::updateOrCreate(
+                    ['date' => $date, 'symbol_or_metric' => 'ABOVE_200DMA'],
+                    ['value' => $pct, 'source' => 'ringkasan_saham']
+                );
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("[BreadthService] Could not compute ABOVE_200DMA: " . $e->getMessage());
         }
     }
 }

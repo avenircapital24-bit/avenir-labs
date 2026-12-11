@@ -257,21 +257,49 @@ class DeskBriefController extends Controller
                 }
             }
 
+            foreach (['LQ45' => 'lq45', 'IDX30' => 'idx30'] as $sym => $prefix) {
+                if (!empty($parsed["{$prefix}_close"]) && (float) $parsed["{$prefix}_close"] > 0) {
+                    $val = (float) $parsed["{$prefix}_close"];
+                    $pct = (float) ($parsed["{$prefix}_change_pct"] ?? 0);
+                    $prevVal = ($pct != -100.0) ? ($val / (1 + ($pct / 100))) : $val;
+                    $metrics[$sym] = [
+                        'value' => $val,
+                        'change_abs' => round($val - $prevVal, 2),
+                        'change_pct' => $pct,
+                    ];
+                }
+            }
+
+            if (!empty($parsed['usdidr_bi']) && (float) $parsed['usdidr_bi'] > 0) {
+                $fxVal = (float) $parsed['usdidr_bi'];
+                $prevFx = \App\Models\MarketSnapshot::where('symbol_or_metric', 'USD/IDR')
+                    ->whereDate('date', '<', $date)
+                    ->orderBy('date', 'desc')
+                    ->first();
+                $fxAbs = ($prevFx && (float) $prevFx->value > 0) ? round($fxVal - (float) $prevFx->value, 2) : 0;
+                $fxPct = ($prevFx && (float) $prevFx->value > 0) ? round(($fxAbs / (float) $prevFx->value) * 100, 2) : 0;
+                $metrics['USD/IDR'] = [
+                    'value' => $fxVal,
+                    'change_abs' => $fxAbs,
+                    'change_pct' => $fxPct,
+                ];
+            }
+
             foreach ($metrics as $metric => $data) {
                 $existing = \App\Models\MarketSnapshot::where('date', $date)
                             ->where('symbol_or_metric', $metric)
                             ->first();
-                // Skip overwriting if score was already populated by Excel or Live API engines (except IHSG metric from official PDF)
-                if ($metric !== 'IHSG' && $existing && in_array($existing->source, ['ringkasan_saham', 'foreign_flow', 'manual_excel', 'api_live'])) {
+                // Skip overwriting if score was already populated by Excel/Macro or Live API engines (except IHSG metric from official PDF)
+                if ($metric !== 'IHSG' && $existing && in_array($existing->source, ['ringkasan_saham', 'foreign_flow', 'data_makro', 'manual_excel', 'api_live'])) {
                     continue;
                 }
 
-                if ($metric === 'IHSG' && isset($data['value']) && $data['value'] > 0) {
-                    $prevIhsg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+                if (in_array($metric, ['IHSG', 'LQ45', 'IDX30', 'USD/IDR']) && isset($data['value']) && $data['value'] > 0) {
+                    $prevSnap = \App\Models\MarketSnapshot::where('symbol_or_metric', $metric)
                         ->whereDate('date', '<', $date)
                         ->orderBy('date', 'desc')
                         ->first();
-                    $sparkline = ($prevIhsg && is_array($prevIhsg->sparkline_json)) ? $prevIhsg->sparkline_json : [];
+                    $sparkline = ($prevSnap && is_array($prevSnap->sparkline_json)) ? $prevSnap->sparkline_json : [];
                     $sparkline[] = (float)$data['value'];
                     if (count($sparkline) > 60) $sparkline = array_slice($sparkline, -60);
                     $data['sparkline_json'] = $sparkline;
@@ -545,8 +573,9 @@ PYTHON;
                         }
 
                         if ($lastIhsg) {
-                            $ihsg->change_abs = $ihsg->value - ($lastIhsg->value ?? $lastIhsg['value'] ?? 0);
-                            $ihsg->change_pct = ($lastIhsg->value ?? $lastIhsg['value'] ?? 0) > 0 ? ($ihsg->change_abs / ($lastIhsg->value ?? $lastIhsg['value'])) : 0;
+                            $prevVal = (float) ($lastIhsg->value ?? $lastIhsg['value'] ?? 0);
+                            $ihsg->change_abs = $ihsg->value - $prevVal;
+                            $ihsg->change_pct = $prevVal > 0 ? (($ihsg->change_abs / $prevVal) * 100) : 0;
                         }
                         
                         $sparkline[] = (float) $ihsg->value;
