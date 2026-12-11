@@ -977,16 +977,31 @@ class DeskBriefController extends Controller
         $todayDec = $decSnap !== null ? (int)$decSnap : 220;
         $breadthStats = $this->buildMarketBreadthData($date, $todayAdv, $todayDec);
 
-        $above200Snap = MarketSnapshot::whereDate('date', '<=', $date)
-            ->where('symbol_or_metric', 'ABOVE_200DMA')
+        $ihsg200 = MarketSnapshot::where('symbol_or_metric', 'IHSG')
+            ->where('value', '>', 0)
+            ->whereDate('date', '<=', $date)
             ->orderBy('date', 'desc')
-            ->value('value');
+            ->orderBy('id', 'desc')
+            ->limit(200)
+            ->pluck('value')
+            ->map(fn($v) => (float) $v);
+
+        if ($ihsg200->isNotEmpty()) {
+            $sma200 = $ihsg200->avg();
+            $latestIhsg = $ihsg200->first();
+            $above200Value = $sma200 > 0 ? round((($latestIhsg - $sma200) / $sma200) * 100, 2) : 0.0;
+        } else {
+            $above200Snap = MarketSnapshot::whereDate('date', '<=', $date)
+                ->where('symbol_or_metric', 'ABOVE_200DMA')
+                ->orderBy('date', 'desc')
+                ->value('value');
+            $above200Value = $above200Snap !== null ? (int) $above200Snap : 58;
+        }
 
         $internalsData = [
             'advances' => $todayAdv,
             'declines' => $todayDec,
-            // Temporary hardcoded 200 DMA value (restore: $above200Snap !== null ? (int)$above200Snap : 58)
-            'above_200dma' => '6395.79335',
+            'above_200dma' => $above200Value,
             'new_highs' => 24,
             'new_lows' => 10,
             'mcclellan' => $breadthStats['mcclellan_latest'],

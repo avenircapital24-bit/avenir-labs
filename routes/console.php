@@ -39,6 +39,13 @@ Schedule::command('eod:import-stored-files')
     ->at('16:45')
     ->timezone('Asia/Jakarta');
 
+// 2b. Sync harga harian GOLD & BRENT dari Yahoo Finance saat tutup bursa (Senin-Jumat jam 16:30 WIB)
+Schedule::command('commodities:sync-daily')
+    ->weekdays()
+    ->at('16:30')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping();
+
 // 3. Rebuild Foreign Flow & Top Movers 1x sehari (Senin-Jumat jam 17:30 WIB)
 Schedule::command('deskbrief:rebuild-foreign-flow')
     ->weekdays()
