@@ -1611,26 +1611,17 @@ class DeskBriefController extends Controller
                     'date'      => $snap->date?->format('Y-m-d'),
                 ];
             } elseif (in_array($sym, $macroSymbols, true)) {
-                // Temporary hardcode for macro assets when not yet in DB (avoid showing '—')
-                $tempHardcoded = [
-                    'USD/IDR'   => ['value' => '18,381.00', 'change' => '+0.06%', 'changeAbs' => '+11.00', 'isUp' => true,  'date' => '2026-12-10'],
-                    '10Y YIELD' => ['value' => '7.98',      'change' => '+0.73%', 'changeAbs' => '+0.06',  'isUp' => true,  'date' => '2026-12-09'],
-                    'BRENT'     => ['value' => '90.04',     'change' => '-3.13%', 'changeAbs' => '0.00',   'isUp' => false, 'date' => '2026-12-10'],
-                    'GOLD'      => ['value' => '3,757.40',  'change' => '-1.83%', 'changeAbs' => '0.00',   'isUp' => false, 'date' => '2026-12-10'],
-                ];
-                $hc = $tempHardcoded[$sym] ?? null;
-
                 $formatted[] = [
                     'symbol'    => $sym,
-                    'value'     => $hc ? $hc['value'] : '—',
-                    'change'    => $hc ? $hc['change'] : '—',
-                    'changeAbs' => $hc ? $hc['changeAbs'] : '—',
-                    'isUp'      => $hc ? $hc['isUp'] : null,
+                    'value'     => '—',
+                    'change'    => '—',
+                    'changeAbs' => '—',
+                    'isUp'      => null,
                     'ytd'       => '—',
                     'sparkline' => [],
                     'lastSync'  => null,
                     'isLive'    => false,
-                    'date'      => $hc ? $hc['date'] : null,
+                    'date'      => null,
                 ];
             }
         }
