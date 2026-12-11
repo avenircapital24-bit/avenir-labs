@@ -1596,24 +1596,26 @@ class DeskBriefController extends Controller
                     'date'      => $snap->date?->format('Y-m-d'),
                 ];
             } elseif (in_array($sym, $macroSymbols, true)) {
-                // Temporary hardcoded % change for BRENT & GOLD when not yet in DB
+                // Temporary fallback values matching local data when not yet in DB
                 $tempHardcoded = [
-                    'BRENT' => ['change' => '-3.13%', 'isUp' => false],
-                    'GOLD'  => ['change' => '-1.83%', 'isUp' => false],
+                    'USD/IDR'   => ['value' => '18,381.00', 'change' => '+0.06%', 'changeAbs' => '+11.00', 'isUp' => true,  'date' => '2026-12-10'],
+                    '10Y YIELD' => ['value' => '7.98',      'change' => '+0.73%', 'changeAbs' => '+0.06',  'isUp' => true,  'date' => '2026-12-09'],
+                    'BRENT'     => ['value' => '—',         'change' => '-3.13%', 'changeAbs' => '—',      'isUp' => false, 'date' => null],
+                    'GOLD'      => ['value' => '—',         'change' => '-1.83%', 'changeAbs' => '—',      'isUp' => false, 'date' => null],
                 ];
                 $hc = $tempHardcoded[$sym] ?? null;
 
                 $formatted[] = [
                     'symbol'    => $sym,
-                    'value'     => '—',
+                    'value'     => $hc ? $hc['value'] : '—',
                     'change'    => $hc ? $hc['change'] : '—',
-                    'changeAbs' => '—',
+                    'changeAbs' => $hc ? $hc['changeAbs'] : '—',
                     'isUp'      => $hc ? $hc['isUp'] : null,
                     'ytd'       => '—',
                     'sparkline' => [],
                     'lastSync'  => null,
                     'isLive'    => false,
-                    'date'      => null,
+                    'date'      => $hc ? $hc['date'] : null,
                 ];
             }
         }
