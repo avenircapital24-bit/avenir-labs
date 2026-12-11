@@ -985,7 +985,8 @@ class DeskBriefController extends Controller
         $internalsData = [
             'advances' => $todayAdv,
             'declines' => $todayDec,
-            'above_200dma' => $above200Snap !== null ? (int)$above200Snap : 58,
+            // Temporary hardcoded 200 DMA value (restore: $above200Snap !== null ? (int)$above200Snap : 58)
+            'above_200dma' => '6395.79335',
             'new_highs' => 24,
             'new_lows' => 10,
             'mcclellan' => $breadthStats['mcclellan_latest'],
