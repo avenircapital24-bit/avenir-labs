@@ -985,7 +985,8 @@ class DeskBriefController extends Controller
         $internalsData = [
             'advances' => $todayAdv,
             'declines' => $todayDec,
-            'above_200dma' => $above200Snap !== null ? (int)$above200Snap : 58,
+            // Temporary hardcoded 200 DMA value (restore: $above200Snap !== null ? (int)$above200Snap : 58)
+            'above_200dma' => '6395.79335',
             'new_highs' => 24,
             'new_lows' => 10,
             'mcclellan' => $breadthStats['mcclellan_latest'],
@@ -1595,12 +1596,19 @@ class DeskBriefController extends Controller
                     'date'      => $snap->date?->format('Y-m-d'),
                 ];
             } elseif (in_array($sym, $macroSymbols, true)) {
+                // Temporary hardcoded % change for BRENT & GOLD when not yet in DB
+                $tempHardcoded = [
+                    'BRENT' => ['change' => '-3.13%', 'isUp' => false],
+                    'GOLD'  => ['change' => '-1.83%', 'isUp' => false],
+                ];
+                $hc = $tempHardcoded[$sym] ?? null;
+
                 $formatted[] = [
                     'symbol'    => $sym,
                     'value'     => '—',
-                    'change'    => '—',
+                    'change'    => $hc ? $hc['change'] : '—',
                     'changeAbs' => '—',
-                    'isUp'      => null,
+                    'isUp'      => $hc ? $hc['isUp'] : null,
                     'ytd'       => '—',
                     'sparkline' => [],
                     'lastSync'  => null,
