@@ -63,63 +63,50 @@ window.getEmitenLogo = function(symbol) {
     return window.__AVENIR_STOCK_LOGOS__[sym] || ('https://assets.stockbit.com/logos/companies/' + sym + '.png');
 };
 (function() {
-    // Tab "Pasar saham" = Desk Brief asli (data real DB), menggantikan konten statis HTML.
-    var STATIC_SEL = '#pasar, #brief-ringkasan, .pssub, .ps-asof, .suite-desk > .phead, .hero.dh';
-    var wrap = null, frame = null, timer = null;
-
-    var fit = function() {
-        if (!frame) return;
+    var STATIC_SEL = '#pasar, #brief-ringkasan, .pssub, .ps-asof, .suite-desk > .wrap > .phead, .hero.dh';
+    var notifyParent = function(id) {
         try {
-            var d = frame.contentDocument;
-            if (!d || !d.body) return;
-            var navHdr = d.querySelector('header');
-            if (navHdr && navHdr.querySelector('nav[aria-label="Navigasi utama"]')) {
-                navHdr.remove();
+            var navEl = document.querySelector('.dmw > .dmhead, .dmw > .dmnav');
+            var topH = 110;
+            var dmw = document.getElementById('dmw');
+            if (dmw) {
+                var nav = dmw.querySelector('.dmnav');
+                if (nav) {
+                    var rect = nav.getBoundingClientRect();
+                    topH = Math.ceil(rect.bottom + 8);
+                }
             }
-            frame.style.height = Math.max(d.documentElement.scrollHeight, d.body.scrollHeight, 600) + 'px';
+            window.parent.postMessage({
+                type: 'dm-tab-change',
+                tab: id || 'dm-makro',
+                headerHeight: topH
+            }, '*');
         } catch (e) {}
-    };
-
-    var ensureFrame = function() {
-        if (wrap) return;
-        wrap = document.createElement('section');
-        wrap.id = 'dm-deskbrief-real';
-        wrap.style.cssText = 'display:none;width:100%;max-width:1440px;margin:0 auto;';
-        frame = document.createElement('iframe');
-        frame.src = '/desk-brief-backup';
-        frame.title = 'Pasar saham - Desk Brief';
-        frame.style.cssText = 'width:100%;min-height:1400px;height:1400px;border:0;display:block;background:#080E0A;';
-        frame.addEventListener('load', function() {
-            try {
-                var d = frame.contentDocument;
-                var st = d.createElement('style');
-                st.textContent = 'header:has(nav[aria-label="Navigasi utama"]),nav[aria-label="Navigasi utama"],footer{display:none!important}html,body,.deskbrief-page{background:#080E0A!important}';
-                d.head.appendChild(st);
-                if (window.ResizeObserver) new ResizeObserver(fit).observe(d.body);
-            } catch (e) {}
-            fit();
-            clearInterval(timer);
-            timer = setInterval(fit, 1500);
-        });
-        wrap.appendChild(frame);
-        document.body.appendChild(wrap);
     };
 
     var apply = function(id) {
         var isPasar = id === 'pasar';
-        if (isPasar) ensureFrame();
         document.querySelectorAll(STATIC_SEL).forEach(function(el) {
-            if (wrap && wrap.contains(el)) return;
-            el.style.setProperty('display', isPasar ? 'none' : '', isPasar ? 'important' : '');
-            if (!isPasar) el.style.removeProperty('display');
+            el.style.setProperty('display', 'none', 'important');
         });
-        if (wrap) wrap.style.display = isPasar ? 'block' : 'none';
-        if (isPasar) fit();
+        document.querySelectorAll('.dmw > .sec').forEach(function(el) {
+            if (isPasar) {
+                el.style.setProperty('display', 'none', 'important');
+            } else {
+                el.style.removeProperty('display');
+            }
+        });
+        notifyParent(id);
     };
 
     window.addEventListener('dmtab', function(e) { apply(e.detail); });
+    window.addEventListener('message', function(e) {
+        if (e.data && e.data.type === 'dm-select-tab' && window.dmTab) {
+            window.dmTab(e.data.tab, 1);
+        }
+    });
     document.addEventListener('DOMContentLoaded', function() {
-        setTimeout(function() { apply(window.dmCur || ''); }, 0);
+        setTimeout(function() { apply(window.dmCur || 'dm-makro'); }, 0);
     });
 })();
 </script>
@@ -139,8 +126,8 @@ HTML;
 
         $html = file_get_contents($path);
         $hideCss = '<style>
-.avn-nav,.nav,.avn-foot,.foot,.disclaimer-foot,.bnav,.mob-nav{display:none!important;}
-html,body{font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif!important;}
+.avn-nav,.nav,.avn-foot,.foot,.disclaimer-foot,.bnav,.mob-nav,.avn-scrim,.avn-drw,#brief-ringkasan,#pasar,.pssub,.ps-asof,.suite-desk>.wrap>.phead,.suite-desk>.wrap>.hero.dh,.suite-desk>.wrap>.grid{display:none!important;}
+html,body{font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif!important;background:#080E0A!important;}
 .wrap,.in,.subnav .in,main{max-width:1440px!important;margin-left:auto!important;margin-right:auto!important;}
 </style>';
 

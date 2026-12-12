@@ -406,26 +406,25 @@ function sectorBg(change) {
     </Head>
   <AppLayout>
     <Head title="Desk Brief - Avenir" />
+    <!-- PAGE HEADER -->
+    <div class="phead">
+      <div>
+        <div class="ptitle">Desk Brief <span class="star">☆</span></div>
+        <div class="psub">Avenir Research Market Intelligence</div>
+      </div>
+      <div class="right">
+        <div class="lastupd">Last Update: <b>{{ brief.lastUpdate }}</b><br><span style="font-size:8.5px;font-weight:normal;color:#999;letter-spacing:0">(Updated daily at EOD)</span></div>
+        <div class="pbtns">
+          <div class="btn green">⤴ Share Desk Brief</div>
+          <div class="btn ghost" @click="printPage">⎙ Print / PDF</div>
+          <div class="btn dots">⋮</div>
+        </div>
+      </div>
+    </div>
     <div class="deskbrief-page ">
 
 <div v-if="isPreview" class="preview-banner">
   ⚠️ PREVIEW MODE: You are viewing an unpublished draft.
-</div>
-
-<!-- PAGE HEADER -->
-<div class="phead">
-  <div>
-    <div class="ptitle">Desk Brief <span class="star">☆</span></div>
-    <div class="psub">Avenir Research Market Intelligence</div>
-  </div>
-  <div class="right">
-    <div class="lastupd">Last Update: <b>{{ brief.lastUpdate }}</b><br><span style="font-size:8.5px;font-weight:normal;color:#999;letter-spacing:0">(Updated daily at EOD)</span></div>
-    <div class="pbtns">
-      <div class="btn green">⤴ Share Desk Brief</div>
-      <div class="btn ghost" @click="printPage">⎙ Print / PDF</div>
-      <div class="btn dots">⋮</div>
-    </div>
-  </div>
 </div>
 
 <div class="wrap">
@@ -763,7 +762,15 @@ function sectorBg(change) {
 .bell{width:18px;height:18px;border:1.6px solid var(--muted);border-radius:6px 6px 0 0}
 
 /* ---------------- page header ---------------- */
-.phead{max-width:1200px;margin:0 auto;padding:20px 26px 16px;display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line)}
+.phead {
+  margin: 0 auto;
+  padding: 18px 16px;
+  background: var(--card);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
 .crumb{font-size:11px;color:var(--muted);margin-bottom:7px}
 .crumb b{color:var(--green)}
 .ptitle{font-size:26px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
@@ -779,7 +786,12 @@ function sectorBg(change) {
 .btn.dots{background:#161616;border:1px solid var(--line2);color:var(--muted);padding:8px 11px}
 
 /* ---------------- hero band ---------------- */
-.wrap{max-width:1200px;margin:0 auto;padding:18px 26px 30px}
+.wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 18px 26px 30px;
+  margin-top: 18px;
+}
 .hero{background:linear-gradient(180deg,#141414,#111);border:1px solid var(--line2);border-radius:12px;padding:20px 24px;display:grid;grid-template-columns:248px 1fr 396px;gap:26px;position:relative;overflow:hidden}
 .hero::after{content:"";position:absolute;right:-60px;top:-60px;width:260px;height:260px;border:1px solid rgba(70,196,110,.10);border-radius:50%}
 .vlab-verdict .lab{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -1191,4 +1203,20 @@ function sectorBg(change) {
   }
 }
 b, strong { font-weight: 700 !important; }
+
+/* ==========================================
+   OVERRIDE NAVBAR KHUSUS HALAMAN DESK BRIEF
+   ========================================== */
+body:has(.deskbrief-page) [data-app-topbar] {
+  max-width: none !important;   /* Hilangkan batas maksimal 1440px */
+  margin-left: 0 !important;    /* Hilangkan posisi tengah (mx-auto) */
+  margin-right: 0 !important;   /* Hilangkan posisi tengah (mx-auto) */
+  width: 100% !important;       /* Paksa selebar layar */
+  
+  /* Atur jarak (gutter) agar tulisan tidak menempel di ujung layar */
+  padding-left: 18px !important; 
+  padding-right: 18px !important;
+}
+
+
 </style>

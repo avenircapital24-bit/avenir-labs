@@ -1,11 +1,13 @@
 <template>
   <div class="card w-full">
-    <div class="chd"><div class="t"><b>8.</b>CATALYST CALENDAR</div></div>
+    <div class="chd">
+      <div class="chd-left"><div class="t"><b>8.</b>CATALYST CALENDAR</div></div>
+    </div>
     <div class="caltabs">
       <span class="caltab" :class="{ on: activeTab === 'upcoming' }" @click="activeTab = 'upcoming'">Upcoming</span>
       <span class="caltab" :class="{ on: activeTab === 'past' }" @click="activeTab = 'past'">Past Events</span>
     </div>
-    <div class="cal2-wrap">
+    <div class="cal2-wrap table-scroll-wrapper">
       <table class="cal2">
         <thead><tr><th>Date</th><th>Event</th><th>Imp</th></tr></thead>
         <tbody>

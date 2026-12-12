@@ -220,7 +220,7 @@ const chartOptions = computed(() => ({
 </script>
 
 <template>
-  <div class="card" style="padding:24px; margin-bottom:24px; display:block">
+  <div class="card" style="margin-bottom:10px; display:block">
     <!-- DESKTOP HEADER (hidden on mobile) -->
     <div class="hidden md:flex flex-row justify-between items-center mb-6">
       <div>
@@ -240,13 +240,13 @@ const chartOptions = computed(() => ({
         </div>
       </div>
       
-      <div class="flex flex-wrap gap-1 p-1 rounded-lg" style="background:var(--bg2)">
+      <div class="flex flex-wrap gap-1 p-1 rounded-lg" style="background:var(--bg)">
         <button 
           v-for="tf in timeframes" 
           :key="tf"
           @click="activeTimeframe = tf"
-          :class="['px-3 py-1 text-xs font-medium rounded-md transition-colors', activeTimeframe === tf ? 'shadow-sm' : '']"
-          :style="{ background: activeTimeframe === tf ? 'var(--card)' : 'transparent', color: activeTimeframe === tf ? 'var(--ink)' : 'var(--muted)' }"
+          :class="['px-3 py-1 text-xs font-medium rounded-md transition-colors hover:text-[var(--ink)]', activeTimeframe === tf ? 'shadow-sm' : '']"
+          :style="{ background: activeTimeframe === tf ? 'var(--surface-selected)' : 'transparent', color: activeTimeframe === tf ? 'var(--green)' : 'var(--muted)' }"
         >
           {{ tf }}
         </button>

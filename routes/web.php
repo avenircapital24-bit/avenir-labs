@@ -128,6 +128,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/dashboard-makro/global', [\App\Http\Controllers\DashboardMakroController::class, 'global'])->name('dashboard-makro.global');
         Route::get('/dashboard-makro/raw/domestik', [\App\Http\Controllers\DashboardMakroController::class, 'rawDomestik'])->name('dashboard-makro.raw.domestik');
         Route::get('/dashboard-makro/raw/global', [\App\Http\Controllers\DashboardMakroController::class, 'rawGlobal'])->name('dashboard-makro.raw.global');
+        Route::get('/dashboard-makro/pasar-saham-data', [\App\Http\Controllers\DeskBriefController::class, 'data'])->name('dashboard-makro.pasar-saham-data');
     });
     Route::middleware(['verified', 'premium:ownership'])->group(function () {
         Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');

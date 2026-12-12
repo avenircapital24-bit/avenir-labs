@@ -48,6 +48,16 @@
       </div>
     </div>
 
+    <!-- Scale Legend & Breadth Counter (Top Full-Width) -->
+    <div class="scale scale-top">
+      <div class="scale-labels">
+        <span class="breadth-down">▼ {{ breadthStats.down }} Emiten Turun</span>
+        <span v-if="breadthStats.flat > 0" class="breadth-flat">{{ breadthStats.flat }} Tetap</span>
+        <span class="breadth-up">▲ {{ breadthStats.up }} Emiten Naik</span>
+      </div>
+      <span id="stmapScale" class="scale-bar"></span>
+    </div>
+
     <!-- Main Container -->
     <div id="stmap" ref="stmapContainer">
       <!-- HEATMAP VIEW MODE -->
@@ -199,16 +209,6 @@
           </div>
         </div>
       </template>
-    </div>
-
-    <!-- Scale Legend & Breadth Counter -->
-    <div class="scale">
-      <span class="breadth-down">▼ {{ breadthStats.down }} Emiten Turun</span>
-      <div class="scale-center">
-        <span id="stmapScale" class="scale-bar"></span>
-        <span v-if="breadthStats.flat > 0" class="breadth-flat">{{ breadthStats.flat }} Tetap</span>
-      </div>
-      <span class="breadth-up">▲ {{ breadthStats.up }} Emiten Naik</span>
     </div>
   </div>
 </template>
@@ -635,13 +635,14 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
 .stmap-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
 .stmap-ctrls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 
-.seg { display: flex; background: #161616; border: 1px solid var(--line2); border-radius: 7px; overflow: hidden; }
+.seg { display: flex; background: var(--surface-control); border: 1px solid var(--line2); border-radius: 4px; overflow: hidden; }
 .seg button { background: var(--card2); border: none; color: var(--muted); padding: 6px 12px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: var(--sans); transition: all .15s ease; }
 .seg button + button { border-left: 1px solid var(--line2); }
-.seg button.on { background: var(--card2); color: var(--green); box-shadow: inset 0 -2px 0 var(--green); }
+.seg button:hover:not(.on) { background: var(--surface-control); color: var(--ink); }
+.seg button.on { background: var(--surface-selected); color: var(--green); box-shadow: inset 0 -2px 0 var(--green); }
 .seg-view button.on { color: var(--green); box-shadow: inset 0 -2px 0 var(--green); }
 
-#stmap { width: 100%; min-height: 480px; height: 540px; position: relative; border-radius: 0px; overflow: hidden; background: var(--inset); border: 1px solid var(--line2); }
+#stmap { width: 100%; min-height: 480px; height: 540px; position: relative; border-radius: 4px; overflow: hidden; background: var(--inset); border: 1px solid var(--line2); }
 
 .stmap-tiles-wrap { position: relative; width: 100%; height: 100%; }
 
@@ -709,9 +710,9 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(53, 214, 143, 0.1);
+  background: var(--greensoft);
   border: 1px solid var(--green2);
-  border-radius: 7px;
+  border-radius: 4px;
   padding: 6px 12px;
   cursor: pointer;
   font-size: 11.5px;
@@ -720,7 +721,7 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
   font-family: var(--sans);
   transition: all .15s ease;
 }
-.stmap-back-btn:hover { background: rgba(53, 214, 143, 0.18); border-color: var(--green); }
+.stmap-back-btn:hover { background: var(--surface-selected); border-color: var(--green); }
 .stmap-back-btn .ar { color: var(--green); font-size: 13px; font-weight: bold; }
 .stmap-back-btn .sub { font-size: 10.5px; color: var(--muted); font-weight: 500; font-family: var(--mono); }
 
@@ -757,34 +758,34 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
 
 .stmap-table-responsive { width: 100%; overflow-x: auto; }
 .stmap-table { width: 100%; border-collapse: collapse; text-align: left; }
-.stmap-table th { padding: 10px 12px; font-size: 10.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; border-bottom: 1px solid var(--line2); background: rgba(0,0,0,0.2); }
-.stmap-table td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.stmap-table th { padding: 10px 12px; font-size: 10.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; border-bottom: 1px solid var(--line2); background: var(--card2); }
+.stmap-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .stmap-row { cursor: pointer; transition: background 0.15s ease; }
-.stmap-row:hover { background: rgba(255,255,255,0.03); }
+.stmap-row:hover { background: var(--surface-control); }
 .idx-cell { font-family: var(--mono); color: var(--muted); font-size: 11px; }
 
 .btn-terminal-link {
-  background: rgba(63, 179, 107, 0.1);
-  border: 1px solid rgba(63, 179, 107, 0.3);
+  background: var(--greensoft);
+  border: 1px solid var(--green2);
   color: var(--green);
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
-  border-radius: 5px;
+  border-radius: 4px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 .btn-terminal-link:hover {
   background: var(--green);
-  color: #000000;
+  color: var(--bg);
 }
 
-.scale { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 11px; font-family: var(--mono); }
-.scale-center { display: flex; align-items: center; gap: 8px; }
-.scale-bar { display: flex; height: 8px; width: 160px; border-radius: 3px; overflow: hidden; }
+.scale { display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 700; color: var(--muted); margin: 0 0 12px; font-family: var(--mono); }
+.scale-labels { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; }
+.scale-bar { display: flex; height: 10px; width: 100%; border-radius: 4px; overflow: hidden; }
 .breadth-down { color: #F2596E; white-space: nowrap; }
 .breadth-up { color: #35D68F; white-space: nowrap; }
-.breadth-flat { font-size: 10px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.breadth-flat { font-size: 10.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
 
 @media (max-width: 768px) {
   .stmap-head {
@@ -813,6 +814,6 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
     font-size: 11px;
   }
   .scale { font-size: 10px; }
-  .scale-bar { width: 96px; }
+  .scale-bar { width: 100%; height: 9px; }
 }
 </style>

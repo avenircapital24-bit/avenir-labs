@@ -35,7 +35,13 @@ class DeskBriefController extends Controller
         if ($latestSnapshot && $latestSnapshot->file_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($latestSnapshot->file_path)) {
             $ver = @filemtime(\Illuminate\Support\Facades\Storage::disk('public')->path($latestSnapshot->file_path)) ?: time();
             $dataUrl = '/storage/' . $latestSnapshot->file_path . '?v=' . $ver;
-            $historyUrl = str_replace('ownership_data_', 'ownership_history_', '/storage/' . $latestSnapshot->file_path) . '?v=' . $ver;
+            $histRel = str_replace('ownership_data_', 'ownership_history_', $latestSnapshot->file_path);
+            if (\Illuminate\Support\Facades\Storage::disk('public')->exists($histRel)) {
+                $histVer = @filemtime(\Illuminate\Support\Facades\Storage::disk('public')->path($histRel)) ?: $ver;
+                $historyUrl = '/storage/' . $histRel . '?v=' . $histVer;
+            } else {
+                $historyUrl = '/desk-brief/ownership-intelligence/history';
+            }
         }
 
         // Automatic Fallback: Find latest JSON file in storage/app/public/ownership_data
@@ -53,9 +59,24 @@ class DeskBriefController extends Controller
 
         $manualInputs = \App\Models\OwnershipManualInput::all()->keyBy('ticker');
 
+        $lbrePath = \Illuminate\Support\Facades\Storage::disk('public')->path('ownership_data/lbre_data.json');
+        $lbreVer = @filemtime($lbrePath) ?: time();
+        $lbreUrl = '/storage/ownership_data/lbre_data.json?v=' . $lbreVer;
+
+        $eodPath = \App\Http\Controllers\Admin\OwnershipController::syncEodJsonFromDatabase();
+        $eodVer = @filemtime($eodPath) ?: time();
+        $eodUrl = '/storage/ownership_data/avenir_eod.json?v=' . $eodVer;
+
+        $kongloPath = \Illuminate\Support\Facades\Storage::disk('public')->path('ownership_data/avenir_konglo.json');
+        $kongloVer = @filemtime($kongloPath) ?: time();
+        $kongloUrl = '/storage/ownership_data/avenir_konglo.json?v=' . $kongloVer;
+
         return Inertia::render('V2/OwnershipIntelligence', [
             'dataUrl' => $dataUrl,
             'historyUrl' => $historyUrl,
+            'lbreUrl' => $lbreUrl,
+            'eodUrl' => $eodUrl,
+            'kongloUrl' => $kongloUrl,
             'manualInputs' => $manualInputs
         ]);
     }
@@ -910,6 +931,22 @@ class DeskBriefController extends Controller
 
     public function index(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
     {
+        return Inertia::render('V2/DeskBrief', $this->buildDeskBriefProps($request, $deltaEngine))->withViewData([
+            'meta' => [
+                'title' => 'Desk Brief | Avenir Research',
+                'description' => 'Rangkuman intelijen pasar, rotasi sektor, smart money flow, dan katalis harian (real-time).',
+                'image' => asset('favicon.png')
+            ]
+        ]);
+    }
+
+    public function data(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
+    {
+        return response()->json($this->buildDeskBriefProps($request, $deltaEngine));
+    }
+
+    public function buildDeskBriefProps(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine): array
+    {
         $previewId = $request->query('preview_id');
 
         $latestBriefQuery = DeskBrief::with(['marketStance', 'drivers', 'radarStocks']);
@@ -956,10 +993,31 @@ class DeskBriefController extends Controller
         $todayDec = $decSnap !== null ? (int)$decSnap : 220;
         $breadthStats = $this->buildMarketBreadthData($date, $todayAdv, $todayDec);
 
+        $ihsg200 = MarketSnapshot::where('symbol_or_metric', 'IHSG')
+            ->where('value', '>', 0)
+            ->whereDate('date', '<=', $date)
+            ->orderBy('date', 'desc')
+            ->orderBy('id', 'desc')
+            ->limit(200)
+            ->pluck('value')
+            ->map(fn($v) => (float) $v);
+
+        if ($ihsg200->isNotEmpty()) {
+            $sma200 = $ihsg200->avg();
+            $latestIhsg = $ihsg200->first();
+            $above200Value = $sma200 > 0 ? round((($latestIhsg - $sma200) / $sma200) * 100, 2) : 0.0;
+        } else {
+            $above200Snap = MarketSnapshot::whereDate('date', '<=', $date)
+                ->where('symbol_or_metric', 'ABOVE_200DMA')
+                ->orderBy('date', 'desc')
+                ->value('value');
+            $above200Value = $above200Snap !== null ? (int) $above200Snap : 58;
+        }
+
         $internalsData = [
             'advances' => $todayAdv,
             'declines' => $todayDec,
-            'above_200dma' => 58,
+            'above_200dma' => $above200Value,
             'new_highs' => 24,
             'new_lows' => 10,
             'mcclellan' => $breadthStats['mcclellan_latest'],
@@ -1432,7 +1490,7 @@ class DeskBriefController extends Controller
 
             $macroFg = $this->getMacroAndFearGreed($date);
 
-            return Inertia::render('V2/DeskBrief', [
+            return [
             'date' => $date,
             'isPreview' => $previewId && $latestBrief && $latestBrief->status !== 'published',
             'deskBrief' => $latestBrief,
@@ -1491,13 +1549,7 @@ class DeskBriefController extends Controller
             'yesterdayStance' => $yesterdayStance,
             'periodConclusion' => $periodConclusion,
             'processingStatus' => $processingStatus,
-        ])->withViewData([
-            'meta' => [
-                'title' => 'Desk Brief | Avenir Research',
-                'description' => 'Rangkuman intelijen pasar, rotasi sektor, smart money flow, dan katalis harian (real-time).',
-                'image' => asset('favicon.png')
-            ]
-        ]);
+        ];
     }
 
     public function whatChanged(\App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
@@ -1527,83 +1579,64 @@ class DeskBriefController extends Controller
     }
 
     /**
-     * Build snapshot cards from DB (market_snapshots), padded with static fallbacks.
+     * Build snapshot cards from DB (market_snapshots) populated by Admin uploads.
      */
     private function getSnapshots(): array
     {
-        // Read from DB — latest record per symbol
-        $dbSnaps = MarketSnapshot::whereIn('symbol_or_metric', ['IHSG', 'LQ45', 'IDX30'])
+        $indexSymbols = ['IHSG', 'LQ45', 'IDX30'];
+        $macroSymbols = ['USD/IDR', '10Y YIELD', 'BRENT', 'GOLD'];
+        $allSymbols   = array_merge($indexSymbols, $macroSymbols);
+
+        $dbSnaps = MarketSnapshot::whereIn('symbol_or_metric', $allSymbols)
             ->orderBy('date', 'desc')
+            ->orderBy('id', 'desc')
             ->get()
             ->unique('symbol_or_metric')
             ->keyBy('symbol_or_metric');
 
         $formatted = [];
 
-        foreach (['IHSG', 'LQ45', 'IDX30'] as $sym) {
+        foreach ($allSymbols as $sym) {
             $snap = $dbSnaps->get($sym);
 
-            if ($snap) {
-                $pct = (float) $snap->change_pct;
-                $abs = (float) $snap->change_abs;
-                $value = (float) $snap->value;
-                $ytdPct = null; // YTD bisa di-extend nanti
+            if ($snap && (float) $snap->value > 0) {
+                $pct     = (float) $snap->change_pct;
+                $abs     = (float) $snap->change_abs;
+                $value   = (float) $snap->value;
+                $prevVal = $value - $abs;
+                if ($abs != 0.0 && $prevVal > 0 && abs($pct) < 0.25 && abs(($abs / $prevVal) - $pct) < 0.002) {
+                    $pct = ($abs / $prevVal) * 100.0;
+                }
 
-                // Format value sesuai range (IHSG ribuan, LQ45/IDX30 ratusan)
                 $formatted[] = [
-                    'symbol' => $sym,
-                    'value' => number_format($value, 2, '.', ','),
-                    'change' => ($pct >= 0 ? '+' : '') . number_format($pct, 2) . '%',
+                    'symbol'    => $sym,
+                    'value'     => number_format($value, 2, '.', ','),
+                    'change'    => ($pct >= 0 ? '+' : '') . number_format($pct, 2) . '%',
                     'changeAbs' => ($abs >= 0 ? '+' : '') . number_format($abs, 2),
-                    'isUp' => $pct >= 0,
-                    'ytd' => '—',
+                    'isUp'      => $pct >= 0,
+                    'ytd'       => '—',
                     'sparkline' => $snap->sparkline_json ?? [],
-                    'lastSync' => $snap->last_sync?->format('d M Y H:i') . ' WIB',
-                    'isLive' => true,
-                    'date' => $snap->date?->format('Y-m-d'),
+                    'lastSync'  => ($snap->updated_at ?? $snap->last_sync)?->format('d M Y H:i') . ' WIB',
+                    'isLive'    => true,
+                    'date'      => $snap->date?->format('Y-m-d'),
+                ];
+            } elseif (in_array($sym, $macroSymbols, true)) {
+                $formatted[] = [
+                    'symbol'    => $sym,
+                    'value'     => '—',
+                    'change'    => '—',
+                    'changeAbs' => '—',
+                    'isUp'      => null,
+                    'ytd'       => '—',
+                    'sparkline' => [],
+                    'lastSync'  => null,
+                    'isLive'    => false,
+                    'date'      => null,
                 ];
             }
         }
 
-        // Fetch from cache or fetch directly if cache is empty
-        $marketSummary = \Illuminate\Support\Facades\Cache::remember('market_summary', 60, function () {
-            $service = app(\App\Services\MarketDataService::class);
-            return $service->getQuotes(['IDR=X', '^TNX', 'ID10YT=RR', 'BZ=F', 'GC=F']);
-        });
-
-        $formatCard = function ($symbol, $defaultLabel) use ($marketSummary) {
-            $data = $marketSummary[$symbol] ?? null;
-            if (!$data || !isset($data['price']) || $data['price'] == 0) {
-                return ['symbol' => $defaultLabel, 'value' => '—', 'change' => '—', 'changeAbs' => '—', 'isUp' => null, 'ytd' => '—', 'sparkline' => [], 'lastSync' => null, 'isLive' => false, 'date' => null];
-            }
-            $price = (float) $data['price'];
-            $changePct = (float) $data['changePercent'];
-            $changeAbs = (float) $data['change'];
-            return [
-                'symbol' => $defaultLabel,
-                'value' => number_format($price, 2, '.', ','),
-                'change' => ($changePct >= 0 ? '+' : '') . number_format($changePct, 2) . '%',
-                'changeAbs' => ($changeAbs >= 0 ? '+' : '') . number_format($changeAbs, 2),
-                'isUp' => $changePct >= 0,
-                'ytd' => '—',
-                'sparkline' => $data['chartData'] ?? [],
-                'lastSync' => now()->format('d M Y H:i') . ' WIB',
-                'isLive' => true,
-                'date' => now()->format('Y-m-d'),
-            ];
-        };
-
-        // If ID10YT=RR has data, use it, otherwise fallback to US 10Y (^TNX)
-        $yieldSymbol = (isset($marketSummary['ID10YT=RR']['price']) && $marketSummary['ID10YT=RR']['price'] > 0) ? 'ID10YT=RR' : '^TNX';
-
-        $macroCards = [
-            $formatCard('IDR=X', 'USD/IDR'),
-            $formatCard($yieldSymbol, '10Y YIELD'),
-            $formatCard('BZ=F', 'BRENT'),
-            $formatCard('GC=F', 'GOLD'),
-        ];
-
-        return array_merge($formatted, $macroCards);
+        return $formatted;
     }
 
     /**

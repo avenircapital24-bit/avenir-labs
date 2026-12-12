@@ -13,7 +13,7 @@
       <div class="p6range" id="p6Range" v-html="rangeText"></div>
     </div>
     <div class="p6agg" id="p6Agg" v-html="aggText"></div>
-    <div class="smlens" id="p6Lens">
+    <div class="smlens table-scroll-wrapper" id="p6Lens">
       <div class="smlblock">
         <div class="h pos">▲ Akumulasi Senyap <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">· harga ≤ +2%, asing net beli</span></div>
         <template v-if="currentData.acc.length">
@@ -131,11 +131,6 @@ const noteText = computed(() => {
 </script>
 
 <style scoped>
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 16px;min-width:0;display:flex;flex-direction:column}
-.chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.chd .t{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700}
-.chd .t b{color:#888888;font-weight:700;margin-right:5px}
-.chd .meta{font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
 .note{font-size:11.5px;color:var(--muted);margin-top:14px;line-height:1.45}
 .note.warn{border-left:2px solid var(--amber);padding-left:10px;color:var(--amber)}
 .num{font-variant-numeric:tabular-nums}
@@ -150,13 +145,13 @@ const noteText = computed(() => {
 .smlrow .fl{flex:1;text-align:right;font-size:11px;font-weight:600}
 .smlrow .nt{font-size:10px;color:var(--muted);width:84px;text-align:right}
 .p6bar{display:flex;align-items:center;gap:8px;margin-bottom:11px}
-.p6seg{display:flex;background:var(--inset);border:1px solid var(--line2);border-radius:7px;padding:2px;gap:2px}
-.p6seg button{background:transparent;border:0;color:var(--muted);font-size:10.5px;font-weight:600;padding:5px 11px;border-radius:5px;cursor:pointer;transition:background .13s,color .13s;font-family:inherit}
-.p6seg button:hover{color:var(--ink2)}
-.p6seg button.on{background:var(--card);color:var(--ink)}
+.p6seg{display:flex;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:2px;gap:2px}
+.p6seg button{background:transparent;border:0;color:var(--muted);font-size:10.5px;font-weight:600;padding:5px 11px;border-radius:4px;cursor:pointer;transition:background .13s,color .13s;font-family:inherit}
+.p6seg button:hover{color:var(--ink)}
+.p6seg button.on{background:var(--surface-selected);color:var(--green)}
 .p6range{font-size:10px;color:var(--faint);margin-left:auto;text-align:right;line-height:1.5}
 .p6range b{color:var(--ink2);font-weight:600}
-.p6agg{display:flex;align-items:baseline;gap:6px;font-size:10px;color:var(--muted);padding:7px 10px;background:var(--card);border:1px solid var(--line);border-radius:6px;margin-bottom:11px}
+.p6agg{display:flex;align-items:baseline;gap:6px;font-size:10px;color:var(--muted);padding:7px 10px;background:var(--card);border-top:1px solid var(--line);margin-bottom:11px}
 .p6agg .big{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums}
 .smlrow .sc{font-size:10px;color:var(--faint);width:76px;text-align:right}
 .smlrow .in{width:52px;text-align:right;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
