@@ -126,7 +126,7 @@ HTML;
 
         $html = file_get_contents($path);
         $hideCss = '<style>
-.avn-nav,.nav,.avn-foot,.foot,.disclaimer-foot,.bnav,.mob-nav,.avn-scrim,.avn-drw,#brief-ringkasan,#pasar,.pssub,.ps-asof,.suite-desk>.wrap>.phead,.suite-desk>.wrap>.hero.dh,.suite-desk>.wrap>.grid{display:none!important;}
+.avn-nav,.nav,.avn-foot,.foot,.disclaimer-foot,.bnav,.mob-nav,.avn-scrim,.avn-drw,.phead,.suite-nav,.suite-audit,#brief-ringkasan,#pasar,.pssub,.ps-asof,.suite-desk>.wrap>.phead,.suite-desk>.wrap>.hero.dh,.suite-desk>.wrap>.grid{display:none!important;}
 html,body{font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif!important;background:#080E0A!important;}
 .wrap,.in,.subnav .in,main{max-width:1440px!important;margin-left:auto!important;margin-right:auto!important;}
 </style>';
