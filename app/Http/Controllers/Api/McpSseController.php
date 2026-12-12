@@ -9,8 +9,13 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use App\Models\Article;
+use App\Models\Research;
+use App\Models\Ticker;
+use App\Models\User;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -510,6 +515,118 @@ class McpSseController extends Controller
                         'limit' => ['type' => 'integer', 'description' => 'Jumlah emiten per batch jika ticker/tickers tidak diisi (default 20, maks 50)']
                     ]
                 ]
+            ],
+            [
+                'name' => 'create_article',
+                'description' => 'Membuat artikel baru di platform Avenir (default status: draft agar aman sebelum publish). Mendukung konten HTML/teks, kategori, sentiment, tag ticker saham, dan SEO meta.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['title', 'content'],
+                    'properties' => [
+                        'title' => ['type' => 'string', 'description' => 'Judul artikel (maks 255 karakter)'],
+                        'content' => ['type' => 'string', 'description' => 'Isi artikel lengkap (HTML editorial yang aman atau teks)'],
+                        'category' => ['type' => 'string', 'description' => 'Kategori artikel (misal: Analisis Saham, Edukasi, Aksi Korporasi, Makro)'],
+                        'badge' => ['type' => 'string', 'description' => 'Label badge opsional (misal: Insight, Deep Dive)'],
+                        'sentiment' => ['type' => 'string', 'enum' => ['positive', 'neutral', 'negative'], 'description' => 'Sentimen artikel'],
+                        'excerpt' => ['type' => 'string', 'description' => 'Ringkasan singkat (opsional, otomatis diambil dari isi jika kosong)'],
+                        'is_paid' => ['type' => 'boolean', 'description' => 'Apakah artikel khusus member berbayar (default: false)'],
+                        'status' => ['type' => 'string', 'enum' => ['draft', 'pending_approval', 'published'], 'description' => 'Status publikasi (default: draft)'],
+                        'author' => ['type' => 'string', 'description' => 'Nama penulis (default: Tim Avenir Research)'],
+                        'tickers' => [
+                            'type' => 'array',
+                            'items' => ['type' => 'string'],
+                            'description' => 'Daftar kode saham terkait (misal: ["BBCA", "BMRI"])'
+                        ],
+                        'seo_title' => ['type' => 'string', 'description' => 'Judul SEO opsional'],
+                        'meta_description' => ['type' => 'string', 'description' => 'Deskripsi meta SEO opsional'],
+                        'seo_keywords' => ['type' => 'string', 'description' => 'Kata kunci SEO opsional']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'update_article',
+                'description' => 'Mengedit artikel yang sudah ada berdasarkan id atau slug (partial update: hanya field yang dikirim yang diubah, slug lama dipertahankan kecuali update_slug=true).',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'id' => ['type' => 'integer', 'description' => 'ID artikel di database'],
+                        'slug' => ['type' => 'string', 'description' => 'Slug URL artikel yang akan diedit'],
+                        'title' => ['type' => 'string', 'description' => 'Judul baru artikel (maks 255 karakter)'],
+                        'content' => ['type' => 'string', 'description' => 'Isi artikel baru (HTML editorial aman atau teks)'],
+                        'category' => ['type' => 'string', 'description' => 'Kategori artikel'],
+                        'badge' => ['type' => 'string', 'description' => 'Badge artikel'],
+                        'sentiment' => ['type' => 'string', 'enum' => ['positive', 'neutral', 'negative'], 'description' => 'Sentimen artikel'],
+                        'excerpt' => ['type' => 'string', 'description' => 'Ringkasan singkat artikel'],
+                        'is_paid' => ['type' => 'boolean', 'description' => 'Artikel berbayar (true/false)'],
+                        'status' => ['type' => 'string', 'enum' => ['draft', 'pending_approval', 'published'], 'description' => 'Status publikasi'],
+                        'author' => ['type' => 'string', 'description' => 'Nama penulis'],
+                        'tickers' => [
+                            'type' => 'array',
+                            'items' => ['type' => 'string'],
+                            'description' => 'Daftar kode saham terkait (mengganti relasi ticker artikel)'
+                        ],
+                        'update_slug' => ['type' => 'boolean', 'description' => 'Jika true dan title berubah, slug ikut diperbarui (default: false)'],
+                        'seo_title' => ['type' => 'string', 'description' => 'Judul SEO'],
+                        'meta_description' => ['type' => 'string', 'description' => 'Deskripsi meta SEO'],
+                        'seo_keywords' => ['type' => 'string', 'description' => 'Kata kunci SEO']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'create_research',
+                'description' => 'Membuat dokumen riset emiten baru di katalog riset Avenir (default format_type: html, default status: draft agar aman sebelum publish).',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['title', 'content'],
+                    'properties' => [
+                        'title' => ['type' => 'string', 'description' => 'Judul riset (maks 255 karakter)'],
+                        'content' => ['type' => 'string', 'description' => 'Isi lengkap riset / tesis investasi (HTML editorial aman atau teks)'],
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham emiten (misal: BBCA, AADI, PTBA)'],
+                        'sector' => ['type' => 'string', 'description' => 'Sektor emiten (misal: Energy, Financials)'],
+                        'subtitle' => ['type' => 'string', 'description' => 'Ringkasan tesis / subjudul riset'],
+                        'recommendation' => ['type' => 'string', 'description' => 'Rekomendasi analis (misal: BUY, HOLD, SELL, TRADING BUY)'],
+                        'target_price' => ['type' => 'string', 'description' => 'Target harga (misal: "Rp 4.500")'],
+                        'price' => ['type' => 'string', 'description' => 'Harga saat riset dibuat (opsional)'],
+                        'upside' => ['type' => 'string', 'description' => 'Potensi upside (misal: "+22%")'],
+                        'report_type' => ['type' => 'string', 'description' => 'Tipe laporan (misal: Initiation, Company Update, Earnings Review, Sector Report)'],
+                        'format_type' => ['type' => 'string', 'enum' => ['html', 'pdf'], 'description' => 'Format riset (default: html)'],
+                        'is_premium' => ['type' => 'boolean', 'description' => 'Apakah riset khusus member premium (default: true)'],
+                        'status' => ['type' => 'string', 'enum' => ['draft', 'pending_approval', 'published'], 'description' => 'Status publikasi (default: draft)'],
+                        'author_role' => ['type' => 'string', 'description' => 'Jabatan penulis (default: Senior Equity Analyst)'],
+                        'seo_title' => ['type' => 'string', 'description' => 'Judul SEO opsional'],
+                        'meta_description' => ['type' => 'string', 'description' => 'Deskripsi meta SEO opsional'],
+                        'seo_keywords' => ['type' => 'string', 'description' => 'Kata kunci SEO opsional']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'update_research',
+                'description' => 'Mengedit dokumen riset yang sudah ada berdasarkan id atau slug (partial update: hanya field yang dikirim yang diubah, slug lama dipertahankan kecuali update_slug=true).',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'id' => ['type' => 'integer', 'description' => 'ID riset di database'],
+                        'slug' => ['type' => 'string', 'description' => 'Slug URL riset yang akan diedit'],
+                        'title' => ['type' => 'string', 'description' => 'Judul baru riset (maks 255 karakter)'],
+                        'content' => ['type' => 'string', 'description' => 'Isi riset baru (HTML editorial aman atau teks)'],
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham emiten'],
+                        'sector' => ['type' => 'string', 'description' => 'Sektor emiten'],
+                        'subtitle' => ['type' => 'string', 'description' => 'Ringkasan tesis / subjudul riset'],
+                        'recommendation' => ['type' => 'string', 'description' => 'Rekomendasi analis (BUY, HOLD, SELL, dll)'],
+                        'target_price' => ['type' => 'string', 'description' => 'Target harga'],
+                        'price' => ['type' => 'string', 'description' => 'Harga saham saat riset'],
+                        'upside' => ['type' => 'string', 'description' => 'Potensi upside'],
+                        'report_type' => ['type' => 'string', 'description' => 'Tipe laporan'],
+                        'format_type' => ['type' => 'string', 'enum' => ['html', 'pdf'], 'description' => 'Format riset'],
+                        'is_premium' => ['type' => 'boolean', 'description' => 'Riset premium (true/false)'],
+                        'status' => ['type' => 'string', 'enum' => ['draft', 'pending_approval', 'published'], 'description' => 'Status publikasi'],
+                        'author_role' => ['type' => 'string', 'description' => 'Jabatan penulis'],
+                        'update_slug' => ['type' => 'boolean', 'description' => 'Jika true dan title berubah, slug ikut diperbarui (default: false)'],
+                        'seo_title' => ['type' => 'string', 'description' => 'Judul SEO'],
+                        'meta_description' => ['type' => 'string', 'description' => 'Deskripsi meta SEO'],
+                        'seo_keywords' => ['type' => 'string', 'description' => 'Kata kunci SEO']
+                    ]
+                ]
             ]
         ];
     }
@@ -568,6 +685,18 @@ class McpSseController extends Controller
 
                 case 'get_income_statement_sankey':
                     return $this->toolGetIncomeStatementSankey($args);
+
+                case 'create_article':
+                    return $this->toolCreateArticle($args);
+
+                case 'update_article':
+                    return $this->toolUpdateArticle($args);
+
+                case 'create_research':
+                    return $this->toolCreateResearch($args);
+
+                case 'update_research':
+                    return $this->toolUpdateResearch($args);
 
                 default:
                     return ['status' => 'error', 'message' => "Tool '{$toolName}' tidak dikenal."];
@@ -2734,6 +2863,510 @@ class McpSseController extends Controller
                 'has_revenue_breakdown' => count($revBreakdown) >= 2,
                 'rev_segments_reconciled' => $fullReconciled,
                 'valid_quarters_count' => $validQCount,
+            ],
+        ];
+    }
+
+    /**
+     * Sanitasi HTML editorial untuk mencegah XSS (<script>, <iframe>, event handler on*, javascript:).
+     */
+    private function sanitizeEditorialHtml(?string $html): ?string
+    {
+        if ($html === null) {
+            return null;
+        }
+        $clean = trim($html);
+        if ($clean === '') {
+            return '';
+        }
+
+        // Hapus tag berbahaya beserta isinya
+        $clean = preg_replace('/<\s*(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link|base)\b[^>]*>.*?<\s*\/\s*\1\s*>/is', '', $clean);
+        $clean = preg_replace('/<\s*(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link|base)\b[^>]*\/?>/is', '', $clean);
+
+        // Hapus event handler inline (onclick=, onload=, onerror=, dll) dan URI javascript:/data:text/html
+        $clean = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $clean);
+        $clean = preg_replace('/(href|src)\s*=\s*(["\'])\s*(?:javascript|vbscript|data\s*:\s*text\/html):.*?\2/i', '$1=$2#$2', $clean);
+
+        return trim($clean);
+    }
+
+    /**
+     * Cek apakah operasi tulis MCP diizinkan dan catat audit log.
+     */
+    private function checkMcpWritePermission(string $toolName): ?array
+    {
+        if (filter_var(env('MCP_ALLOW_WRITE', true), FILTER_VALIDATE_BOOLEAN) === false) {
+            return [
+                'status' => 'error',
+                'message' => "Operasi tulis '{$toolName}' dinonaktifkan oleh konfigurasi server (MCP_ALLOW_WRITE=false)."
+            ];
+        }
+        return null;
+    }
+
+    private function auditMcpWrite(string $toolName, string $entity, int $id, string $slug, string $status): void
+    {
+        Log::info('MCP_WRITE_ACTION', [
+            'tool' => $toolName,
+            'entity' => $entity,
+            'id' => $id,
+            'slug' => $slug,
+            'status' => $status,
+            'ip' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+    }
+
+    private function resolveDefaultAuthorId(): ?int
+    {
+        return User::whereHas('roles', fn($q) => $q->where('name', 'admin'))
+            ->orderBy('id')
+            ->value('id');
+    }
+
+    private function generateUniqueArticleSlug(string $title, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($title) ?: 'artikel-avenir';
+        $slug = $base;
+        $count = 1;
+        while (Article::where('slug', $slug)->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))->exists()) {
+            $slug = $base . '-' . $count;
+            $count++;
+        }
+        return $slug;
+    }
+
+    private function generateUniqueResearchSlug(string $title, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($title) ?: 'katalog-riset';
+        $slug = $base;
+        $count = 1;
+        while (Research::where('slug', $slug)->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))->exists()) {
+            $slug = $base . '-' . $count;
+            $count++;
+        }
+        return $slug;
+    }
+
+    private function syncArticleTickers(Article $article, array $tickers): array
+    {
+        $symbols = array_values(array_unique(array_filter(array_map(
+            fn($t) => strtoupper(trim((string)$t)),
+            $tickers
+        ))));
+        if (empty($symbols)) {
+            $article->tickers()->sync([]);
+            return [];
+        }
+        $matched = Ticker::whereIn('symbol', $symbols)->pluck('id', 'symbol');
+        $article->tickers()->sync($matched->values()->all());
+        return $matched->keys()->all();
+    }
+
+    /**
+     * Tool: Buat Artikel Baru via MCP (Aman: default draft, sanitized HTML, audit log)
+     */
+    private function toolCreateArticle(array $args): array
+    {
+        if ($err = $this->checkMcpWritePermission('create_article')) {
+            return $err;
+        }
+
+        $title = trim((string)($args['title'] ?? ''));
+        $rawContent = (string)($args['content'] ?? '');
+        if ($title === '' || mb_strlen($title) > 255) {
+            return ['status' => 'error', 'message' => 'Parameter title wajib diisi (maks 255 karakter).'];
+        }
+        if (trim($rawContent) === '') {
+            return ['status' => 'error', 'message' => 'Parameter content wajib diisi.'];
+        }
+
+        $allowedStatuses = ['draft', 'pending_approval', 'published'];
+        $status = (string)($args['status'] ?? 'draft');
+        if (!in_array($status, $allowedStatuses, true)) {
+            return ['status' => 'error', 'message' => 'Status tidak valid. Pilih: draft, pending_approval, atau published.'];
+        }
+
+        $sentiment = isset($args['sentiment']) ? (string)$args['sentiment'] : null;
+        if ($sentiment !== null && !in_array($sentiment, ['positive', 'neutral', 'negative'], true)) {
+            return ['status' => 'error', 'message' => 'Sentiment harus positive, neutral, atau negative.'];
+        }
+
+        $content = $this->sanitizeEditorialHtml($rawContent);
+        $excerpt = isset($args['excerpt']) && trim((string)$args['excerpt']) !== ''
+            ? trim((string)$args['excerpt'])
+            : Str::limit($this->cleanHtmlToText($content), 220);
+
+        $slug = $this->generateUniqueArticleSlug($title);
+
+        $article = Article::create([
+            'title' => $title,
+            'slug' => $slug,
+            'category' => isset($args['category']) ? Str::limit(trim((string)$args['category']), 255, '') : null,
+            'badge' => isset($args['badge']) ? Str::limit(trim((string)$args['badge']), 255, '') : null,
+            'sentiment' => $sentiment,
+            'excerpt' => $excerpt,
+            'content' => $content,
+            'is_paid' => (bool)($args['is_paid'] ?? false),
+            'status' => $status,
+            'published_at' => $status === 'published' ? now() : null,
+            'user_id' => $this->resolveDefaultAuthorId(),
+            'author' => isset($args['author']) && trim((string)$args['author']) !== ''
+                ? Str::limit(trim((string)$args['author']), 255, '')
+                : 'Tim Avenir Research',
+            'seo_title' => isset($args['seo_title']) ? Str::limit(trim((string)$args['seo_title']), 255, '') : null,
+            'meta_description' => isset($args['meta_description']) ? trim((string)$args['meta_description']) : null,
+            'seo_keywords' => isset($args['seo_keywords']) ? Str::limit(trim((string)$args['seo_keywords']), 255, '') : null,
+        ]);
+
+        $attachedTickers = [];
+        if (isset($args['tickers']) && is_array($args['tickers'])) {
+            $attachedTickers = $this->syncArticleTickers($article, $args['tickers']);
+        }
+
+        if ($status === 'published') {
+            Cache::flush();
+        }
+
+        $this->auditMcpWrite('create_article', 'article', $article->id, $article->slug, $article->status);
+
+        return [
+            'status' => 'success',
+            'message' => "Artikel berhasil dibuat dengan status '{$article->status}'.",
+            'article' => [
+                'id' => $article->id,
+                'title' => $article->title,
+                'slug' => $article->slug,
+                'status' => $article->status,
+                'category' => $article->category,
+                'is_paid' => (bool)$article->is_paid,
+                'tickers' => $attachedTickers,
+                'view_url' => url("/artikel/{$article->slug}"),
+                'admin_edit_url' => url("/admin/articles/{$article->id}/edit"),
+            ],
+        ];
+    }
+
+    /**
+     * Tool: Edit Artikel Existing via MCP (Partial update aman)
+     */
+    private function toolUpdateArticle(array $args): array
+    {
+        if ($err = $this->checkMcpWritePermission('update_article')) {
+            return $err;
+        }
+
+        $id = !empty($args['id']) ? (int)$args['id'] : null;
+        $slug = !empty($args['slug']) ? trim((string)$args['slug']) : null;
+
+        if (!$id && !$slug) {
+            return ['status' => 'error', 'message' => 'Parameter id atau slug artikel wajib diisi.'];
+        }
+
+        $article = $id ? Article::find($id) : Article::where('slug', $slug)->first();
+        if (!$article) {
+            return ['status' => 'error', 'message' => 'Artikel tidak ditemukan.'];
+        }
+
+        $updates = [];
+
+        if (array_key_exists('title', $args)) {
+            $title = trim((string)$args['title']);
+            if ($title === '' || mb_strlen($title) > 255) {
+                return ['status' => 'error', 'message' => 'Title tidak boleh kosong dan maksimal 255 karakter.'];
+            }
+            $updates['title'] = $title;
+            if (!empty($args['update_slug']) && $title !== $article->title) {
+                $updates['slug'] = $this->generateUniqueArticleSlug($title, $article->id);
+            }
+        }
+
+        if (array_key_exists('content', $args)) {
+            $content = $this->sanitizeEditorialHtml((string)$args['content']);
+            if ($content === '') {
+                return ['status' => 'error', 'message' => 'Content tidak boleh kosong.'];
+            }
+            $updates['content'] = $content;
+        }
+
+        if (array_key_exists('status', $args)) {
+            $status = (string)$args['status'];
+            if (!in_array($status, ['draft', 'pending_approval', 'published'], true)) {
+                return ['status' => 'error', 'message' => 'Status tidak valid. Pilih: draft, pending_approval, atau published.'];
+            }
+            $updates['status'] = $status;
+            if ($status === 'published' && !$article->published_at) {
+                $updates['published_at'] = now();
+            }
+        }
+
+        if (array_key_exists('sentiment', $args)) {
+            $sentiment = $args['sentiment'] !== null ? (string)$args['sentiment'] : null;
+            if ($sentiment !== null && !in_array($sentiment, ['positive', 'neutral', 'negative'], true)) {
+                return ['status' => 'error', 'message' => 'Sentiment harus positive, neutral, atau negative.'];
+            }
+            $updates['sentiment'] = $sentiment;
+        }
+
+        foreach (['category', 'badge', 'author', 'seo_title', 'seo_keywords'] as $strField) {
+            if (array_key_exists($strField, $args)) {
+                $updates[$strField] = $args[$strField] !== null
+                    ? Str::limit(trim((string)$args[$strField]), 255, '')
+                    : null;
+            }
+        }
+
+        foreach (['excerpt', 'meta_description'] as $textField) {
+            if (array_key_exists($textField, $args)) {
+                $updates[$textField] = $args[$textField] !== null ? trim((string)$args[$textField]) : null;
+            }
+        }
+
+        if (array_key_exists('is_paid', $args)) {
+            $updates['is_paid'] = (bool)$args['is_paid'];
+        }
+
+        $attachedTickers = null;
+        if (isset($args['tickers']) && is_array($args['tickers'])) {
+            $attachedTickers = $this->syncArticleTickers($article, $args['tickers']);
+        }
+
+        if (empty($updates) && $attachedTickers === null) {
+            return ['status' => 'error', 'message' => 'Tidak ada field yang diubah.'];
+        }
+
+        $wasPublished = $article->status === 'published';
+        if (!empty($updates)) {
+            $article->update($updates);
+        }
+
+        if ($wasPublished || $article->status === 'published') {
+            Cache::flush();
+        }
+
+        $this->auditMcpWrite('update_article', 'article', $article->id, $article->slug, $article->status);
+
+        return [
+            'status' => 'success',
+            'message' => 'Artikel berhasil diperbarui.',
+            'article' => [
+                'id' => $article->id,
+                'title' => $article->title,
+                'slug' => $article->slug,
+                'status' => $article->status,
+                'updated_fields' => array_keys($updates),
+                'tickers' => $attachedTickers,
+                'view_url' => url("/artikel/{$article->slug}"),
+                'admin_edit_url' => url("/admin/articles/{$article->id}/edit"),
+            ],
+        ];
+    }
+
+    /**
+     * Tool: Buat Riset Emiten Baru via MCP (Aman: default draft, format_type html, sanitized HTML, audit log)
+     */
+    private function toolCreateResearch(array $args): array
+    {
+        if ($err = $this->checkMcpWritePermission('create_research')) {
+            return $err;
+        }
+
+        $title = trim((string)($args['title'] ?? ''));
+        $rawContent = (string)($args['content'] ?? '');
+        if ($title === '' || mb_strlen($title) > 255) {
+            return ['status' => 'error', 'message' => 'Parameter title wajib diisi (maks 255 karakter).'];
+        }
+        if (trim($rawContent) === '') {
+            return ['status' => 'error', 'message' => 'Parameter content wajib diisi.'];
+        }
+
+        $allowedStatuses = ['draft', 'pending_approval', 'published'];
+        $status = (string)($args['status'] ?? 'draft');
+        if (!in_array($status, $allowedStatuses, true)) {
+            return ['status' => 'error', 'message' => 'Status tidak valid. Pilih: draft, pending_approval, atau published.'];
+        }
+
+        $formatType = (string)($args['format_type'] ?? 'html');
+        if (!in_array($formatType, ['html', 'pdf'], true)) {
+            return ['status' => 'error', 'message' => 'format_type harus html atau pdf.'];
+        }
+
+        $content = $this->sanitizeEditorialHtml($rawContent);
+        $slug = $this->generateUniqueResearchSlug($title);
+        $ticker = isset($args['ticker']) && trim((string)$args['ticker']) !== ''
+            ? strtoupper(Str::limit(trim((string)$args['ticker']), 50, ''))
+            : null;
+
+        $research = Research::create([
+            'title' => $title,
+            'slug' => $slug,
+            'ticker' => $ticker,
+            'sector' => isset($args['sector']) ? Str::limit(trim((string)$args['sector']), 255, '') : null,
+            'subtitle' => isset($args['subtitle']) ? trim((string)$args['subtitle']) : null,
+            'recommendation' => isset($args['recommendation']) ? strtoupper(Str::limit(trim((string)$args['recommendation']), 50, '')) : null,
+            'target_price' => isset($args['target_price']) ? Str::limit(trim((string)$args['target_price']), 255, '') : null,
+            'price' => isset($args['price']) ? Str::limit(trim((string)$args['price']), 255, '') : null,
+            'upside' => isset($args['upside']) ? Str::limit(trim((string)$args['upside']), 50, '') : null,
+            'report_type' => isset($args['report_type']) ? Str::limit(trim((string)$args['report_type']), 255, '') : 'Company Update',
+            'format_type' => $formatType,
+            'is_premium' => array_key_exists('is_premium', $args) ? (bool)$args['is_premium'] : true,
+            'status' => $status,
+            'published_at' => $status === 'published' ? now() : null,
+            'author_id' => $this->resolveDefaultAuthorId(),
+            'author_role' => isset($args['author_role']) && trim((string)$args['author_role']) !== ''
+                ? Str::limit(trim((string)$args['author_role']), 255, '')
+                : 'Senior Equity Analyst',
+            'content' => $content,
+            'seo_title' => isset($args['seo_title']) ? Str::limit(trim((string)$args['seo_title']), 255, '') : null,
+            'meta_description' => isset($args['meta_description']) ? trim((string)$args['meta_description']) : null,
+            'seo_keywords' => isset($args['seo_keywords']) ? Str::limit(trim((string)$args['seo_keywords']), 255, '') : null,
+        ]);
+
+        if ($status === 'published') {
+            Cache::flush();
+        }
+
+        $this->auditMcpWrite('create_research', 'research', $research->id, $research->slug, $research->status);
+
+        return [
+            'status' => 'success',
+            'message' => "Dokumen riset berhasil dibuat dengan status '{$research->status}'.",
+            'research' => [
+                'id' => $research->id,
+                'title' => $research->title,
+                'slug' => $research->slug,
+                'ticker' => $research->ticker,
+                'recommendation' => $research->recommendation,
+                'target_price' => $research->target_price,
+                'status' => $research->status,
+                'is_premium' => (bool)$research->is_premium,
+                'view_url' => url("/katalog/{$research->slug}"),
+                'admin_edit_url' => url("/admin/katalog-riset/{$research->id}/edit"),
+            ],
+        ];
+    }
+
+    /**
+     * Tool: Edit Riset Emiten Existing via MCP (Partial update aman)
+     */
+    private function toolUpdateResearch(array $args): array
+    {
+        if ($err = $this->checkMcpWritePermission('update_research')) {
+            return $err;
+        }
+
+        $id = !empty($args['id']) ? (int)$args['id'] : null;
+        $slug = !empty($args['slug']) ? trim((string)$args['slug']) : null;
+
+        if (!$id && !$slug) {
+            return ['status' => 'error', 'message' => 'Parameter id atau slug riset wajib diisi.'];
+        }
+
+        $research = $id ? Research::find($id) : Research::where('slug', $slug)->first();
+        if (!$research) {
+            return ['status' => 'error', 'message' => 'Dokumen riset tidak ditemukan.'];
+        }
+
+        $updates = [];
+
+        if (array_key_exists('title', $args)) {
+            $title = trim((string)$args['title']);
+            if ($title === '' || mb_strlen($title) > 255) {
+                return ['status' => 'error', 'message' => 'Title tidak boleh kosong dan maksimal 255 karakter.'];
+            }
+            $updates['title'] = $title;
+            if (!empty($args['update_slug']) && $title !== $research->title) {
+                $updates['slug'] = $this->generateUniqueResearchSlug($title, $research->id);
+            }
+        }
+
+        if (array_key_exists('content', $args)) {
+            $content = $this->sanitizeEditorialHtml((string)$args['content']);
+            if ($content === '') {
+                return ['status' => 'error', 'message' => 'Content tidak boleh kosong.'];
+            }
+            $updates['content'] = $content;
+        }
+
+        if (array_key_exists('status', $args)) {
+            $status = (string)$args['status'];
+            if (!in_array($status, ['draft', 'pending_approval', 'published'], true)) {
+                return ['status' => 'error', 'message' => 'Status tidak valid. Pilih: draft, pending_approval, atau published.'];
+            }
+            $updates['status'] = $status;
+            if ($status === 'published' && !$research->published_at) {
+                $updates['published_at'] = now();
+            }
+        }
+
+        if (array_key_exists('format_type', $args)) {
+            $fmt = (string)$args['format_type'];
+            if (!in_array($fmt, ['html', 'pdf'], true)) {
+                return ['status' => 'error', 'message' => 'format_type harus html atau pdf.'];
+            }
+            $updates['format_type'] = $fmt;
+        }
+
+        if (array_key_exists('ticker', $args)) {
+            $updates['ticker'] = $args['ticker'] !== null && trim((string)$args['ticker']) !== ''
+                ? strtoupper(Str::limit(trim((string)$args['ticker']), 50, ''))
+                : null;
+        }
+
+        if (array_key_exists('recommendation', $args)) {
+            $updates['recommendation'] = $args['recommendation'] !== null && trim((string)$args['recommendation']) !== ''
+                ? strtoupper(Str::limit(trim((string)$args['recommendation']), 50, ''))
+                : null;
+        }
+
+        foreach (['sector', 'target_price', 'price', 'report_type', 'author_role', 'seo_title', 'seo_keywords'] as $strField) {
+            if (array_key_exists($strField, $args)) {
+                $updates[$strField] = $args[$strField] !== null
+                    ? Str::limit(trim((string)$args[$strField]), 255, '')
+                    : null;
+            }
+        }
+
+        if (array_key_exists('upside', $args)) {
+            $updates['upside'] = $args['upside'] !== null ? Str::limit(trim((string)$args['upside']), 50, '') : null;
+        }
+
+        foreach (['subtitle', 'meta_description'] as $textField) {
+            if (array_key_exists($textField, $args)) {
+                $updates[$textField] = $args[$textField] !== null ? trim((string)$args[$textField]) : null;
+            }
+        }
+
+        if (array_key_exists('is_premium', $args)) {
+            $updates['is_premium'] = (bool)$args['is_premium'];
+        }
+
+        if (empty($updates)) {
+            return ['status' => 'error', 'message' => 'Tidak ada field yang diubah.'];
+        }
+
+        $wasPublished = $research->status === 'published';
+        $research->update($updates);
+
+        if ($wasPublished || $research->status === 'published') {
+            Cache::flush();
+        }
+
+        $this->auditMcpWrite('update_research', 'research', $research->id, $research->slug, $research->status);
+
+        return [
+            'status' => 'success',
+            'message' => 'Dokumen riset berhasil diperbarui.',
+            'research' => [
+                'id' => $research->id,
+                'title' => $research->title,
+                'slug' => $research->slug,
+                'ticker' => $research->ticker,
+                'status' => $research->status,
+                'updated_fields' => array_keys($updates),
+                'view_url' => url("/katalog/{$research->slug}"),
+                'admin_edit_url' => url("/admin/katalog-riset/{$research->id}/edit"),
             ],
         ];
     }
