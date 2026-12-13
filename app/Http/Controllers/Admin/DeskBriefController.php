@@ -743,14 +743,23 @@ PYTHON;
             return null;
         }
 
+        // Skip UTF-8 BOM before fgetcsv so opening quote on first column is parsed as enclosure
+        $bom = fread($handle, 3);
+        if ($bom !== "\xEF\xBB\xBF") {
+            rewind($handle);
+        }
+
         $header = fgetcsv($handle);
         if (!$header || count($header) < 6) {
             fclose($handle);
             return null;
         }
 
-        // Strip UTF-8 BOM and normalize header labels
-        $normHeader = array_map(fn($h) => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $h))), $header);
+        // Strip any remaining BOM/quotes/whitespace and normalize header labels
+        $normHeader = array_map(
+            fn($h) => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $h), " \t\n\r\0\x0B\"'")),
+            $header
+        );
 
         $isBondCsv = ($normHeader[0] === 'date' && $normHeader[1] === 'price');
         $isFxIdCsv = ($normHeader[0] === 'tanggal' && $normHeader[1] === 'terakhir');
@@ -862,6 +871,7 @@ PYTHON;
             if (strtolower((string) $file->getClientOriginalExtension()) === 'csv') {
                 $csvMsg = $this->importInvestingCsv($file);
                 if ($csvMsg !== null) {
+                    \Illuminate\Support\Facades\Cache::flush();
                     return back()->with('success', $csvMsg);
                 }
             }
