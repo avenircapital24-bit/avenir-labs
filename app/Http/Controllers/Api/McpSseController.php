@@ -2918,8 +2918,16 @@ class McpSseController extends Controller
         ]);
     }
 
-    private function resolveDefaultAuthorId(): ?int
+    private function resolveDefaultAuthorId(?string $authorName = null): int|string|null
     {
+        $name = $authorName !== null ? trim($authorName) : '';
+        if ($name !== '') {
+            $matchedId = User::where('name', $name)->value('id');
+            if ($matchedId !== null && $matchedId !== '') {
+                return $matchedId;
+            }
+        }
+
         return User::whereHas('roles', fn($q) => $q->where('name', 'admin'))
             ->orderBy('id')
             ->value('id');
@@ -3000,6 +3008,10 @@ class McpSseController extends Controller
 
         $slug = $this->generateUniqueArticleSlug($title);
 
+        $authorName = isset($args['author']) && trim((string)$args['author']) !== ''
+            ? Str::limit(trim((string)$args['author']), 255, '')
+            : 'Tim Avenir Research';
+
         $article = Article::create([
             'title' => $title,
             'slug' => $slug,
@@ -3011,10 +3023,8 @@ class McpSseController extends Controller
             'is_paid' => (bool)($args['is_paid'] ?? false),
             'status' => $status,
             'published_at' => $status === 'published' ? now() : null,
-            'user_id' => $this->resolveDefaultAuthorId(),
-            'author' => isset($args['author']) && trim((string)$args['author']) !== ''
-                ? Str::limit(trim((string)$args['author']), 255, '')
-                : 'Tim Avenir Research',
+            'user_id' => $this->resolveDefaultAuthorId($authorName),
+            'author' => $authorName,
             'seo_title' => isset($args['seo_title']) ? Str::limit(trim((string)$args['seo_title']), 255, '') : null,
             'meta_description' => isset($args['meta_description']) ? trim((string)$args['meta_description']) : null,
             'seo_keywords' => isset($args['seo_keywords']) ? Str::limit(trim((string)$args['seo_keywords']), 255, '') : null,

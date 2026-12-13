@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Article;
 use App\Models\Research;
 use App\Models\Ticker;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class McpArticleResearchWriteTest extends TestCase
@@ -48,6 +50,10 @@ class McpArticleResearchWriteTest extends TestCase
 
     public function test_create_and_update_article_with_sanitization_and_slug_preservation(): void
     {
+        Role::findOrCreate('admin', 'web');
+        $admin = User::factory()->create(['name' => 'Tim Avenir Research']);
+        $admin->assignRole('admin');
+
         Ticker::create(['symbol' => 'BBCA', 'company_name' => 'Bank Central Asia Tbk']);
 
         $created = $this->callMcpTool('create_article', [
@@ -55,6 +61,7 @@ class McpArticleResearchWriteTest extends TestCase
             'content' => '<p>Laba bersih naik solid.</p><script>alert(1)</script><a href="javascript:evil()">Klik</a>',
             'category' => 'Analisis Saham',
             'sentiment' => 'positive',
+            'author' => 'Tim Avenir Research',
             'tickers' => ['BBCA'],
         ]);
 
@@ -63,6 +70,7 @@ class McpArticleResearchWriteTest extends TestCase
 
         $article = Article::find($created['article']['id']);
         $this->assertNotNull($article);
+        $this->assertSame((string)$admin->id, (string)$article->user_id);
         $this->assertStringNotContainsString('<script>', $article->content);
         $this->assertStringNotContainsString('javascript:', $article->content);
         $this->assertStringContainsString('<p>Laba bersih naik solid.</p>', $article->content);
