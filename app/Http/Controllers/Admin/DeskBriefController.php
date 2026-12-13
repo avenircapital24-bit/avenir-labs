@@ -733,6 +733,122 @@ PYTHON;
         }
     }
 
+    /**
+     * Import Investing.com historical CSV for USD/IDR or 10Y YIELD if header matches.
+     */
+    private function importInvestingCsv(\Illuminate\Http\UploadedFile $file): ?string
+    {
+        $handle = fopen($file->getRealPath(), 'r');
+        if ($handle === false) {
+            return null;
+        }
+
+        $header = fgetcsv($handle);
+        if (!$header || count($header) < 6) {
+            fclose($handle);
+            return null;
+        }
+
+        // Strip UTF-8 BOM and normalize header labels
+        $normHeader = array_map(fn($h) => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $h))), $header);
+
+        $isBondCsv = ($normHeader[0] === 'date' && $normHeader[1] === 'price');
+        $isFxIdCsv = ($normHeader[0] === 'tanggal' && $normHeader[1] === 'terakhir');
+
+        if (!$isBondCsv && !$isFxIdCsv) {
+            fclose($handle);
+            return null;
+        }
+
+        $symbol = $isBondCsv ? '10Y YIELD' : 'USD/IDR';
+        $pctIdx = count($normHeader) - 1;
+        $rows = [];
+
+        while (($row = fgetcsv($handle)) !== false && count($rows) < 65) {
+            if (count($row) < 6) {
+                continue;
+            }
+            $dateRaw = trim((string) $row[0]);
+            $dt = \DateTime::createFromFormat($isBondCsv ? 'm/d/Y' : 'd/m/Y', $dateRaw);
+            if (!$dt) {
+                continue;
+            }
+
+            if ($isBondCsv) {
+                $price = (float) str_replace(',', '', trim((string) $row[1]));
+                $pct   = (float) str_replace(['%', ','], ['', ''], trim((string) $row[$pctIdx]));
+            } else {
+                $price = (float) str_replace(['.', ','], ['', '.'], trim((string) $row[1]));
+                $pct   = (float) str_replace(['%', '.', ','], ['', '', '.'], trim((string) $row[$pctIdx]));
+            }
+
+            if ($price <= 0) {
+                continue;
+            }
+
+            $rows[] = [
+                'date'  => $dt->format('Y-m-d'),
+                'price' => $price,
+                'pct'   => $pct,
+            ];
+        }
+        fclose($handle);
+
+        if (empty($rows)) {
+            return null;
+        }
+
+        // Sort newest-first so index 0 is latest and index 1 is previous trading day
+        usort($rows, fn($a, $b) => strcmp($b['date'], $a['date']));
+
+        $latest = $rows[0];
+        $prev   = $rows[1] ?? null;
+        $precision = $isBondCsv ? 3 : 2;
+        $changeAbs = $prev ? round($latest['price'] - $prev['price'], $precision) : 0.0;
+        $sparkline = array_map(fn($r) => $r['price'], array_reverse(array_slice($rows, 0, 60)));
+
+        \App\Models\MarketSnapshot::updateOrCreate(
+            ['date' => $latest['date'], 'symbol_or_metric' => $symbol],
+            [
+                'value'          => $latest['price'],
+                'change_abs'     => $changeAbs,
+                'change_pct'     => $latest['pct'],
+                'sparkline_json' => $sparkline,
+                'last_sync'      => now(),
+                'source'         => 'data_makro',
+            ]
+        );
+
+        // If a newer pdf_upload row exists (e.g. 2026-12-11) with 0% change, recalculate its change & sparkline against this CSV's latest close
+        if ($symbol === 'USD/IDR') {
+            $newerSnaps = \App\Models\MarketSnapshot::where('symbol_or_metric', 'USD/IDR')
+                ->whereDate('date', '>', $latest['date'])
+                ->orderBy('date', 'asc')
+                ->get();
+            $prevClose = $latest['price'];
+            $runningSpark = $sparkline;
+            foreach ($newerSnaps as $ns) {
+                $curVal = (float) $ns->value;
+                if ($curVal > 0 && $prevClose > 0) {
+                    $nsAbs = round($curVal - $prevClose, 2);
+                    $nsPct = round(($nsAbs / $prevClose) * 100, 2);
+                    $runningSpark[] = $curVal;
+                    if (count($runningSpark) > 60) {
+                        $runningSpark = array_slice($runningSpark, -60);
+                    }
+                    $ns->update([
+                        'change_abs'     => $nsAbs,
+                        'change_pct'     => $nsPct,
+                        'sparkline_json' => $runningSpark,
+                    ]);
+                    $prevClose = $curVal;
+                }
+            }
+        }
+
+        return "Berhasil memproses CSV {$symbol}: {$latest['date']} = {$latest['price']} ({$latest['pct']}%).";
+    }
+
     public function uploadDataMakro(Request $request)
     {
         @set_time_limit(300);
@@ -743,6 +859,13 @@ PYTHON;
 
         try {
             $file = $request->file('file_makro');
+            if (strtolower((string) $file->getClientOriginalExtension()) === 'csv') {
+                $csvMsg = $this->importInvestingCsv($file);
+                if ($csvMsg !== null) {
+                    return back()->with('success', $csvMsg);
+                }
+            }
+
             $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getRealPath());
             $sheet = $spreadsheet->getActiveSheet();
 
