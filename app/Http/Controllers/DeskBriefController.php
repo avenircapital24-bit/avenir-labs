@@ -1133,7 +1133,8 @@ class DeskBriefController extends Controller
 
         // Auto-sync IHSG MarketSnapshot for $date if missing
         $ihsgToday = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')->whereDate('date', $date)->first();
-        if (!$ihsgToday) {
+        $hasSectorToday = \App\Models\SectorBiasDaily::whereDate('date', $date)->exists();
+        if (!$ihsgToday && $hasSectorToday) {
             $prevIhsg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
                 ->whereDate('date', '<', $date)
                 ->orderBy('date', 'desc')
@@ -1578,6 +1579,7 @@ class DeskBriefController extends Controller
         $allSymbols   = array_merge($indexSymbols, $macroSymbols);
 
         $dbSnaps = MarketSnapshot::whereIn('symbol_or_metric', $allSymbols)
+            ->where('source', '!=', 'calculated_auto')
             ->orderBy('date', 'desc')
             ->orderBy('id', 'desc')
             ->get()
