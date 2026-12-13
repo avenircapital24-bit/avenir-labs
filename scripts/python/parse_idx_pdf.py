@@ -30,31 +30,54 @@ def parse_idx_pdf(pdf_path):
             data['ihsg_change_abs'] = float(ihsg_match.group(2).replace(',', ''))
             data['ihsg_change_pct'] = float(ihsg_match.group(3).replace(',', ''))
 
-        # LQ45 & IDX30 from INDEX PERFORMANCE section:
-        # In linear text, "520 <ihsg> 45 <lq45> 30 <idx30>" appear in exact order.
-        idx_perf_pos = text.find('INDEX PERFORMANCE')
-        if idx_perf_pos != -1:
-            perf_text = text[idx_perf_pos:idx_perf_pos + 1500]
-            featured_match = re.search(
-                r'520\s+[\d,]+\.\d+\s+45\s+([\d,]+\.\d+)\s+30\s+([\d,]+\.\d+)',
-                perf_text,
-                re.DOTALL
-            )
-            if featured_match:
-                data['lq45_close'] = float(featured_match.group(1).replace(',', ''))
-                data['idx30_close'] = float(featured_match.group(2).replace(',', ''))
-
-        # In layout text, the first Change% on the first 3 lines with % on the left side of INDEX PERFORMANCE are IHSG, LQ45, IDX30
+        # LQ45 & IDX30 from INDEX PERFORMANCE section in layout_text:
+        # e.g. "LQ45   45   543.586   -2.36%   -35.79%"
         layout_perf_pos = layout_text.find('INDEX PERFORMANCE')
         if layout_perf_pos != -1:
-            row_pcts = []
-            for line in layout_text[layout_perf_pos:].splitlines()[1:10]:
-                m = re.search(r'([+-]?\d+\.\d+)%', line[:60])
-                if m:
-                    row_pcts.append(float(m.group(1)))
-            if len(row_pcts) >= 3:
-                data['lq45_change_pct'] = row_pcts[1]
-                data['idx30_change_pct'] = row_pcts[2]
+            layout_perf_slice = layout_text[layout_perf_pos:layout_perf_pos + 1500]
+            lq45_match = re.search(r'\bLQ45\s+45\s+([\d,]+\.\d+)\s+([+-]?\d+\.\d+)%', layout_perf_slice)
+            if lq45_match:
+                data['lq45_close'] = float(lq45_match.group(1).replace(',', ''))
+                data['lq45_change_pct'] = float(lq45_match.group(2))
+            idx30_match = re.search(r'\bIDX30\s+30\s+([\d,]+\.\d+)\s+([+-]?\d+\.\d+)%', layout_perf_slice)
+            if idx30_match:
+                data['idx30_close'] = float(idx30_match.group(1).replace(',', ''))
+                data['idx30_change_pct'] = float(idx30_match.group(2))
+
+            # Fallback if pdftotext -layout shifted label/value columns vertically (e.g. Windows poppler)
+            if 'lq45_close' not in data or 'idx30_close' not in data:
+                m_vals = re.search(
+                    r'\b520\s+[\d,]+\.\d+.*?\b45\s+([\d,]+\.\d+).*?\b30\s+([\d,]+\.\d+)',
+                    layout_perf_slice,
+                    re.DOTALL
+                )
+                if m_vals:
+                    data.setdefault('lq45_close', float(m_vals.group(1).replace(',', '')))
+                    data.setdefault('idx30_close', float(m_vals.group(2).replace(',', '')))
+
+            if 'lq45_change_pct' not in data or 'idx30_change_pct' not in data:
+                row_pcts = []
+                for line in layout_perf_slice.splitlines()[1:12]:
+                    m = re.search(r'([+-]?\d+\.\d+)%', line[:60])
+                    if m:
+                        row_pcts.append(float(m.group(1)))
+                if len(row_pcts) >= 3:
+                    data.setdefault('lq45_change_pct', row_pcts[1])
+                    data.setdefault('idx30_change_pct', row_pcts[2])
+
+        # Final fallback from linear text if layout_text didn't match
+        if 'lq45_close' not in data or 'idx30_close' not in data:
+            idx_perf_pos = text.find('INDEX PERFORMANCE')
+            if idx_perf_pos != -1:
+                perf_text = text[idx_perf_pos:idx_perf_pos + 1500]
+                featured_match = re.search(
+                    r'\d+\s+[\d,]+\.\d+\s+45\s+([\d,]+\.\d+)\s+30\s+([\d,]+\.\d+)',
+                    perf_text,
+                    re.DOTALL
+                )
+                if featured_match:
+                    data.setdefault('lq45_close', float(featured_match.group(1).replace(',', '')))
+                    data.setdefault('idx30_close', float(featured_match.group(2).replace(',', '')))
 
         # USD/IDR BI rate from Page 1 (e.g. "~ USD/IDR BI = 18,387")
         usdidr_match = re.search(r'USD/IDR\s*BI\s*=\s*([\d,]+(?:\.\d+)?)', layout_text)
