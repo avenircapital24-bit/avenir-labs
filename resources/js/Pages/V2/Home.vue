@@ -195,7 +195,7 @@ const handleActivateTrial = () => {
     <meta property="og:title" content="Avenir Research | Intelijen Pasar Modal Indonesia" />
     <meta property="og:description" content="Artikel, berita pasar, dan riset ekuitas Indonesia dalam satu newsroom." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/images/home/jakarta-skyline.webp" />
+    <meta property="og:image" content="/images/og-avenirlabs.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="language" content="id-ID" />
     <component :is="'script'" type="application/ld+json">

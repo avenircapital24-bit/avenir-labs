@@ -13,7 +13,8 @@ const year = new Date().getFullYear();
             href="/"
             class="inline-flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#090b0a]"
           >
-            <img src="/images/logo.png" class="h-8 w-auto object-contain" alt="Avenir Research Logo" />
+            <img src="/images/logo-navbar-light.png" class="h-6 w-auto object-contain dark:hidden" alt="AvenirLabs Logo" />
+            <img src="/images/logo-navbar-dark.png" class="hidden h-6 w-auto object-contain dark:block" alt="AvenirLabs Logo" />
           </Link>
 
           <p class="mt-6 text-[13px] leading-5 text-slate-600 dark:text-slate-400">

@@ -15,7 +15,7 @@ class OgImageHelper
     public static function getOptimizedOgUrl(?string $rawImage): string
     {
         if (empty($rawImage)) {
-            $rawImage = 'images/hero_laptop.webp';
+            $rawImage = 'images/og-avenirlabs.png';
         }
 
         try {
@@ -55,7 +55,7 @@ class OgImageHelper
                 if (file_exists($storagePath)) {
                     $fullPath = $storagePath;
                 } else {
-                    $fullPath = public_path('images/hero_laptop.webp');
+                    $fullPath = public_path('images/og-avenirlabs.png');
                 }
             }
 

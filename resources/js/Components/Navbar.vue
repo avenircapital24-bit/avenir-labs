@@ -324,7 +324,8 @@ const navigationGroups = computed(() => {
       <!-- Sidebar Header / Logo -->
       <div :class="[isSidebarCollapsed ? 'lg:px-2 lg:justify-center' : 'px-6 justify-between', 'flex items-center h-20 border-b border-emerald-950/20 shrink-0']">
         <a href="/" @click.prevent="navigateTo('/')" class="flex items-center gap-3">
-          <img src="/images/logo.png" :class="[isSidebarCollapsed ? 'h-6' : 'h-8', 'w-auto object-contain transition-all']" alt="Avenir" />
+          <img src="/images/logo-navbar-light.png" :class="[isSidebarCollapsed ? 'h-5' : 'h-6', 'w-auto object-contain transition-all dark:hidden']" alt="AvenirLabs" />
+          <img src="/images/logo-navbar-dark.png" :class="[isSidebarCollapsed ? 'h-5' : 'h-6', 'hidden w-auto object-contain transition-all dark:block']" alt="AvenirLabs" />
         </a>
 
         <!-- Mobile Close Button -->

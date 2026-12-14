@@ -11,7 +11,8 @@ import { Link } from '@inertiajs/vue3';
         <!-- Column 1: Branding, Description, and Socials (Col Span 3) -->
         <div class="lg:col-span-3 space-y-6">
           <div class="flex items-center">
-            <img src="/images/logo.png" class="h-8 w-auto" alt="Avenir" />
+            <img src="/images/logo-navbar-light.png" class="h-6 w-auto object-contain dark:hidden" alt="AvenirLabs" />
+            <img src="/images/logo-navbar-dark.png" class="hidden h-6 w-auto object-contain dark:block" alt="AvenirLabs" />
           </div>
           
           <p class="text-xs text-slate-400 leading-relaxed max-w-xs">

@@ -34,7 +34,7 @@
             $ogTitle = !empty($meta['og_title']) ? $meta['og_title'] : $seoTitle;
             $ogDesc = !empty($meta['og_description']) ? $meta['og_description'] : $seoDesc;
             
-            $rawImage = !empty($meta['image']) ? $meta['image'] : (!empty($meta['og_image']) ? $meta['og_image'] : '/images/hero_laptop.webp');
+            $rawImage = !empty($meta['image']) ? $meta['image'] : (!empty($meta['og_image']) ? $meta['og_image'] : '/images/og-avenirlabs.png');
             $seoImage = \App\Helpers\OgImageHelper::getOptimizedOgUrl($rawImage);
             $seoType = $meta['type'] ?? 'article';
             $seoTwitter = $meta['twitter_card'] ?? 'summary_large_image';

@@ -8,7 +8,8 @@ import { Link } from '@inertiajs/vue3';
     <nav class="sticky top-0 z-50 flex items-center h-[52px] px-6 bg-[#090b0a] border-b border-white/5">
       <div class="flex-1 flex justify-start">
         <Link href="/" class="flex items-center">
-          <img src="/images/logo.png" class="h-6 w-auto" alt="Avenir" />
+          <img src="/images/logo-navbar-light.png" class="h-5 w-auto object-contain dark:hidden" alt="AvenirLabs" />
+          <img src="/images/logo-navbar-dark.png" class="hidden h-5 w-auto object-contain dark:block" alt="AvenirLabs" />
         </Link>
       </div>
 
