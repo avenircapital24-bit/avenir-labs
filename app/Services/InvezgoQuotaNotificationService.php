@@ -13,7 +13,7 @@ class InvezgoQuotaNotificationService
     /**
      * Hitung status kuota Invezgo API bulan berjalan dan evaluasi kecukupan untuk hari bursa berikutnya.
      */
-    public function getQuotaStatus(bool $hit429 = false): array
+    public function getQuotaStatus(bool $hit429 = false, bool $hit401 = false): array
     {
         $monthlyLimit = (int) config('services.invezgo.monthly_limit', env('INVEZGO_MONTHLY_LIMIT', 30000));
 
@@ -38,10 +38,14 @@ class InvezgoQuotaNotificationService
         // Kebutuhan rata-rata 1 hari kerja bursa (~850 - 900 emiten aktif transaksi reguler)
         $dailyRequirement = 900;
         $daysRemaining = $remaining > 0 ? (int) floor($remaining / $dailyRequirement) : 0;
-        $isSufficientForTomorrow = ($remaining >= $dailyRequirement) && !$hit429;
+        $isSufficientForTomorrow = ($remaining >= $dailyRequirement) && !$hit429 && !$hit401;
 
         // Tentukan status kuota
-        if ($hit429 || $remaining <= 0) {
+        if ($hit401) {
+            $status = 'expired';
+            $statusLabel = 'EXPIRED / UNAUTHORIZED (HTTP 401)';
+            $statusColor = '#ef4444'; // Red
+        } elseif ($hit429 || $remaining <= 0) {
             $status = 'exhausted';
             $statusLabel = 'HABIS (0 Token / HTTP 429)';
             $statusColor = '#ef4444'; // Red
@@ -70,15 +74,16 @@ class InvezgoQuotaNotificationService
             'status_label'               => $statusLabel,
             'status_color'               => $statusColor,
             'hit_429'                    => $hit429,
+            'hit_401'                    => $hit401,
         ];
     }
 
     /**
      * Kirim notifikasi lengkap (Telegram Bot, Email Admin, & Sistem Log) jika kuota kritis/habis.
      */
-    public function checkAndNotify(bool $hit429 = false, bool $force = false, ?string $context = null): array
+    public function checkAndNotify(bool $hit429 = false, bool $force = false, ?string $context = null, bool $hit401 = false): array
     {
-        $quota = $this->getQuotaStatus($hit429);
+        $quota = $this->getQuotaStatus($hit429, $hit401);
 
         // Hanya kirim notifikasi jika status tidak aman (warning, critical, exhausted) atau dipaksa ($force)
         if ($quota['status'] === 'safe' && !$force) {
@@ -195,9 +200,13 @@ class InvezgoQuotaNotificationService
             return false;
         }
 
-        $subject = ($quota['status'] === 'exhausted')
-            ? "[URGENT] Kuota Token Invezgo API HABIS — Sync Broker Summary Terhenti"
-            : "[PERINGATAN] Sisa Kuota Invezgo API Kritis — Tidak Cukup untuk Hari Bursa Besok";
+        if ($quota['status'] === 'expired') {
+            $subject = "[URGENT] Langganan / Session Invezgo API EXPIRED (HTTP 401) — Sync Broker Summary Terhenti";
+        } elseif ($quota['status'] === 'exhausted') {
+            $subject = "[URGENT] Kuota Token Invezgo API HABIS — Sync Broker Summary Terhenti";
+        } else {
+            $subject = "[PERINGATAN] Sisa Kuota Invezgo API Kritis — Tidak Cukup untuk Hari Bursa Besok";
+        }
 
         $timeStr = now()->timezone('Asia/Jakarta')->format('d F Y, H:i:s') . ' WIB';
 
@@ -215,9 +224,11 @@ class InvezgoQuotaNotificationService
                     Status: <span style=\"color: {$quota['status_color']}; text-transform: uppercase;\">{$quota['status_label']}</span>
                 </p>
                 <p style=\"margin: 6px 0 0; font-size: 13px; color: #cbd5e1; line-height: 1.5;\">
-                    " . (!$quota['is_sufficient_for_tomorrow']
-                        ? "Sisa kuota saat ini <b>tidak mencukupi</b> untuk kebutuhan sinkronisasi harian (~900 token/hari) pada hari kerja bursa berikutnya (Senin–Jumat)."
-                        : "Sisa kuota berada di bawah ambang batas aman 3 hari kerja bursa.") . "
+                    " . ($quota['status'] === 'expired'
+                        ? "Token / paket Developer API Invezgo mengembalikan <b>HTTP 401 (Session Expired / Unauthorized)</b>. Silakan perpanjang paket Developer API di <b>invezgo.com/subscription</b> agar sinkronisasi Broker Summary berjalan kembali."
+                        : (!$quota['is_sufficient_for_tomorrow']
+                            ? "Sisa kuota saat ini <b>tidak mencukupi</b> untuk kebutuhan sinkronisasi harian (~900 token/hari) pada hari kerja bursa berikutnya (Senin–Jumat)."
+                            : "Sisa kuota berada di bawah ambang batas aman 3 hari kerja bursa.")) . "
                 </p>
             </div>
 

@@ -176,7 +176,14 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $totalRequests++;
             $bar->advance();
 
-            // Proteksi Kuota Habis: Hentikan loop jika terkena 429 berturut-turut
+            // Proteksi Paket Expired (401) atau Kuota Habis (429)
+            if ($invezgoApi->getConsecutive401Count() >= 3) {
+                $this->newLine();
+                $this->error("🚨 TERDETEKSI HTTP 401: Paket/Session Invezgo API expired atau tidak valid!");
+                $this->warn("Menghentikan loop penarikan data lebih awal dan mengirim notifikasi ke admin.");
+                break;
+            }
+
             if ($invezgoApi->getConsecutive429Count() >= 3) {
                 $this->newLine();
                 $this->error("🚨 TERDETEKSI HTTP 429: Kuota Token Invezgo API telah habis!");
@@ -252,7 +259,9 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                 DB::table('api_sync_logs')->insert([
                     'provider'     => 'invezgo',
                     'endpoint'     => '/analysis/summary/stock/batch',
-                    'status'       => ($invezgoApi->getConsecutive429Count() > 0) ? 'rate_limited' : 'success',
+                    'status'       => ($invezgoApi->getConsecutive401Count() > 0)
+                        ? 'unauthorized'
+                        : (($invezgoApi->getConsecutive429Count() > 0) ? 'rate_limited' : 'success'),
                     'credits_used' => 0, // Credits per request sudah tercatat di InvezgoApiService
                     'started_at'   => Carbon::parse($startDate)->startOfDay(),
                     'completed_at' => now(),
@@ -266,7 +275,8 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
 
         // ── Evaluasi Sisa Kuota & Kirim Notifikasi Multi-Channel ──────────────────
         $hit429 = ($invezgoApi->getConsecutive429Count() > 0) || ($invezgoApi->getLastResponseStatus() === 429);
-        $quotaStatus = $quotaNotifier->getQuotaStatus($hit429);
+        $hit401 = ($invezgoApi->getConsecutive401Count() > 0) || ($invezgoApi->getLastResponseStatus() === 401);
+        $quotaStatus = $quotaNotifier->getQuotaStatus($hit429, $hit401);
 
         $this->newLine();
         $this->info("=== Status Kuota Invezgo API ===");
@@ -286,7 +296,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
         // Kirim alert jika kuota tidak cukup untuk besok atau status warning/critical/exhausted
         if (!$quotaStatus['is_sufficient_for_tomorrow'] || $quotaStatus['status'] !== 'safe') {
             $contextMsg = "Sync Broker Summary: {$success} emiten sukses, {$errors} error, {$totalRequests} request.";
-            $notifyRes = $quotaNotifier->checkAndNotify($hit429, force: false, context: $contextMsg);
+            $notifyRes = $quotaNotifier->checkAndNotify($hit429, force: false, context: $contextMsg, hit401: $hit401);
             if ($notifyRes['notified']) {
                 $ch = $notifyRes['channels'];
                 $this->warn("📢 Notifikasi Alert Terkirim: Telegram=" . ($ch['telegram'] ? 'OK' : 'FAIL') . ", Email=" . ($ch['email'] ? 'OK' : 'FAIL') . ", Sistem=" . ($ch['system'] ? 'OK' : 'FAIL'));

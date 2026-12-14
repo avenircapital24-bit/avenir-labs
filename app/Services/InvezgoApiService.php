@@ -12,6 +12,7 @@ class InvezgoApiService
     protected string $baseUrl;
     protected int $lastResponseStatus = 200;
     protected int $consecutive429Count = 0;
+    protected int $consecutive401Count = 0;
 
     public function __construct()
     {
@@ -29,9 +30,19 @@ class InvezgoApiService
         return $this->consecutive429Count;
     }
 
+    public function getConsecutive401Count(): int
+    {
+        return $this->consecutive401Count;
+    }
+
     public function resetConsecutive429Count(): void
     {
         $this->consecutive429Count = 0;
+    }
+
+    public function resetConsecutive401Count(): void
+    {
+        $this->consecutive401Count = 0;
     }
 
     /**
@@ -71,7 +82,12 @@ class InvezgoApiService
         try {
             $response = Http::withToken($this->apiKey)
                 ->timeout(20)
-                ->retry(2, 500)
+                ->retry(
+                    2,
+                    500,
+                    fn($exception) => !($exception instanceof \Illuminate\Http\Client\RequestException && $exception->response?->status() === 401),
+                    throw: false
+                )
                 ->get($url, [
                     'from'     => $fromDate,
                     'to'       => $toDate,
@@ -98,11 +114,13 @@ class InvezgoApiService
             if ($response->status() === 204) {
                 // Hari libur / weekend / no trading data
                 $this->consecutive429Count = 0;
+                $this->consecutive401Count = 0;
                 return [];
             }
 
             if ($response->successful()) {
                 $this->consecutive429Count = 0;
+                $this->consecutive401Count = 0;
                 $data = $response->json();
                 if (!is_array($data)) {
                     return [];
@@ -138,7 +156,10 @@ class InvezgoApiService
                 return $rows;
             }
 
-            if ($response->status() === 429) {
+            if ($response->status() === 401) {
+                $this->consecutive401Count++;
+                Log::warning("InvezgoApiService: Unauthorized / Session expired (401) for {$cleanSymbol}. Consecutive 401: {$this->consecutive401Count}");
+            } elseif ($response->status() === 429) {
                 $this->consecutive429Count++;
                 Log::warning("InvezgoApiService: Quota / Rate limit exceeded (429) for {$cleanSymbol}. Consecutive 429: {$this->consecutive429Count}");
             } else {
