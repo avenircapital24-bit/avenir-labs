@@ -124,8 +124,7 @@ watch(
         <!-- Sidebar Header / Logo -->
         <div :class="[isSidebarCollapsed ? 'lg:px-2 lg:justify-center' : 'px-6 justify-between', 'flex items-center h-20 border-b border-emerald-950/20']">
           <Link :href="route('mitra.dashboard')" class="flex items-center gap-3">
-            <img src="/images/logo-navbar-light.png" :class="[isSidebarCollapsed ? 'h-4' : 'h-6', 'w-auto object-contain transition-all dark:hidden']" alt="AvenirLabs" />
-            <img src="/images/logo-navbar-dark.png" :class="[isSidebarCollapsed ? 'h-4' : 'h-6', 'hidden w-auto object-contain transition-all dark:block']" alt="AvenirLabs" />
+            <img src="/images/logo-navbar-dark.png" :class="[isSidebarCollapsed ? 'h-4' : 'h-6', 'w-auto object-contain transition-all']" alt="AvenirLabs" />
             <div v-if="!isSidebarCollapsed" class="transition-opacity duration-300">
               <h1 class="text-xs font-bold tracking-tight text-white uppercase">Mitra Panel</h1>
             </div>
