@@ -120,32 +120,33 @@ const formatNextSession = (dateStr) => {
 
 <style scoped>
 .phead {
-    padding: 20px 26px 16px;
+    margin: 0 auto;
+    padding: 18px 16px;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    border-bottom: 1px solid #242424;
+    border-bottom: 1px solid var(--line, #1D2E26);
     gap: 20px;
     flex-wrap: wrap;
-    background: #0A0A0A;
+    background: var(--bg, #070E0B);
 }
 .ptitle {
-    font-size: 28px;
-    font-weight: 700;
-    letter-spacing: 0;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
     display: flex;
     align-items: center;
-    gap: 10px;
-    color: #EAEAE7;
+    gap: 8px;
+    color: var(--ink, #E6EFE9);
 }
 .star {
-    color: #C9A227;
-    font-size: 18px;
+    color: var(--faint, #5A7268);
+    font-size: 16px;
 }
 .psub {
-    font-size: 12px;
-    color: #7C7C76;
-    margin-top: 6px;
+    font-size: 11px;
+    color: var(--ink2, #A3BBAE);
+    margin-top: 4px;
 }
 .pright {
     text-align: right;
@@ -155,23 +156,23 @@ const formatNextSession = (dateStr) => {
     gap: 10px;
 }
 .lastupd {
-    font-size: 12px;
-    color: #7C7C76;
+    font-size: 11.5px;
+    color: var(--muted, #8DA79A);
     display: flex;
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
 }
 .lastupd b {
-    color: #B6B6B0;
+    color: var(--ink2, #A3BBAE);
 }
 .updlab {
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
 }
 .dsel {
-    background: #161616;
-    border: 1px solid #2E2E2E;
-    color: #46C46E;
+    background: var(--surface-control, #13201B);
+    border: 1px solid var(--line2, #24382D);
+    color: var(--green, #35D68F);
     font-size: 12px;
     font-weight: 700;
     padding: 4px 10px;
@@ -181,11 +182,11 @@ const formatNextSession = (dateStr) => {
     transition: border-color 0.15s;
 }
 .dsel:hover, .dsel:focus {
-    border-color: #2E9E55;
+    border-color: var(--green2, #2BBF7E);
 }
 .dsel option {
-    background: #161616;
-    color: #EAEAE7;
+    background: var(--surface-control, #13201B);
+    color: var(--ink, #E6EFE9);
 }
 .pbtns {
     display: flex;
@@ -200,17 +201,28 @@ const formatNextSession = (dateStr) => {
     align-items: center;
     gap: 7px;
     cursor: pointer;
-    border: 1px solid #2E2E2E;
-    background: #161616;
-    color: #B6B6B0;
+    border: 1px solid var(--line2, #24382D);
+    background: var(--surface-control, #13201B);
+    color: var(--ink2, #A3BBAE);
     transition: border-color 0.2s;
 }
 .btn.green {
     background: transparent;
-    border-color: #2E9E55;
-    color: #46C46E;
+    border-color: var(--green2, #2BBF7E);
+    color: var(--green, #35D68F);
 }
 .btn:hover {
-    border-color: #383838;
+    border-color: var(--line3, #2C4435);
+}
+@media screen and (max-width: 859px) {
+    .phead {
+        padding: 10px 12px;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .pright {
+        text-align: left;
+        align-items: flex-start;
+    }
 }
 </style>

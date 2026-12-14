@@ -95,7 +95,7 @@
             </div>
 
             <!-- Footer Disclaimer -->
-            <WatchlistFootnote :trade-date="selectedDate || watchlist?.trade_date" max-width="1560px" />
+            <WatchlistFootnote :trade-date="selectedDate || watchlist?.trade_date" max-width="1440px" />
 
             <!-- Stock Detail Modal -->
             <WatchlistStockModal 
@@ -232,16 +232,37 @@ const handlePrint = () => {
 
 <style scoped>
 .page-container {
-    background: #0A0A0A;
+    --bg: #070E0B;
+    --bg2: #0B1310;
+    --card: #070E0B;
+    --card2: #13201B;
+    --inset: #0B1310;
+    --line: #1D2E26;
+    --line2: #24382D;
+    --line3: #2C4435;
+    --ink: #E6EFE9;
+    --ink2: #A3BBAE;
+    --muted: #8DA79A;
+    --faint: #5A7268;
+    --green: #35D68F;
+    --green2: #2BBF7E;
+    --greensoft: rgba(53, 214, 143, 0.12);
+    --red: #F2596E;
+    --amber: #E9B44C;
+    --gold: #C9A227;
+    --blue: #4EA8C9;
+    --surface-control: #13201B;
+    --surface-selected: #192A23;
+    background: var(--bg);
     min-height: 100vh;
-    color: #EAEAE7;
-    font-family: var(--font-sans, system-ui, sans-serif);
-    font-size: 14px;
+    color: var(--ink);
+    font-family: var(--font-sans, 'Inter', system-ui, sans-serif);
+    font-size: 13px;
     -webkit-font-smoothing: antialiased;
 }
 .wrap {
-    padding: 18px 26px 30px;
-    max-width: 1560px;
+    padding: 18px 16px 30px;
+    max-width: 1440px;
     margin: 0 auto;
 }
 .tabs {
@@ -250,9 +271,9 @@ const handlePrint = () => {
     margin-bottom: 14px;
 }
 .tabs button {
-    background: #161616;
-    border: 1px solid #2E2E2E;
-    color: #B6B6B0;
+    background: var(--surface-control);
+    border: 1px solid var(--line2);
+    color: var(--ink2);
     font-size: 13px;
     font-weight: 600;
     padding: 9px 22px;
@@ -261,14 +282,14 @@ const handlePrint = () => {
     transition: all 0.15s;
 }
 .tabs button.on {
-    background: rgba(70, 196, 110, 0.12);
-    border-color: #2E9E55;
-    color: #46C46E;
+    background: var(--greensoft);
+    border-color: var(--green2);
+    color: var(--green);
 }
 .arsip {
-    background: rgba(62, 168, 217, 0.12);
-    border: 1px solid rgba(62, 85, 217, 0.32);
-    color: rgb(62, 85, 217);
+    background: rgba(78, 168, 201, 0.12);
+    border: 1px solid rgba(78, 168, 201, 0.32);
+    color: var(--blue);
     font-size: 12px;
     line-height: 1.6;
     padding: 12px 16px;
@@ -276,7 +297,7 @@ const handlePrint = () => {
     margin-bottom: 16px;
 }
 .arsip b {
-    color: #EAEAE7;
+    color: var(--ink);
 }
 .sechd {
     display: flex;
@@ -286,14 +307,14 @@ const handlePrint = () => {
     flex-wrap: wrap;
 }
 .sechd h2 {
-    font-size: 24px;
+    font-size: 20px;
     font-weight: 700;
-    letter-spacing: 0;
-    color: #EAEAE7;
+    letter-spacing: -0.01em;
+    color: var(--ink);
 }
 .sechd .s {
     font-size: 11.5px;
-    color: #7C7C76;
+    color: var(--muted);
 }
 .badge-sec {
     font-size: 8.5px;
@@ -304,9 +325,9 @@ const handlePrint = () => {
     border-radius: 4px;
     align-self: center;
 }
-.b-menarik { background: rgba(70, 196, 110, 0.12); color: #46C46E; }
-.b-tunggu  { background: #1C1C1C; color: #7C7C76; }
-.b-hindari { background: rgba(217, 155, 62, 0.12); color: #D99B3E; }
+.b-menarik { background: var(--greensoft); color: var(--green); }
+.b-tunggu  { background: var(--surface-control); color: var(--muted); }
+.b-hindari { background: rgba(233, 180, 76, 0.12); color: var(--amber); }
 .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
@@ -315,9 +336,9 @@ const handlePrint = () => {
 .empty-list {
     text-align: center;
     padding: 40px 20px;
-    color: #565651;
+    color: var(--faint);
     font-size: 12.5px;
-    border: 1px dashed #242424;
+    border: 1px dashed var(--line);
     border-radius: 8px;
     margin-top: 20px;
 }
@@ -375,26 +396,47 @@ const handlePrint = () => {
 
 <style>
 html[data-theme='light'] .page-container {
-    --watchlist-bg: #f4f6f4;
-    --watchlist-surface: #ffffff;
-    --watchlist-surface-alt: #f0f4f2;
-    --watchlist-border: #cbd3cd;
-    --watchlist-ink: #101411;
-    --watchlist-secondary: #4a5450;
-    --watchlist-muted: #78847f;
-    --watchlist-green: #007a4d;
-    --watchlist-green-soft: rgba(0, 122, 77, 0.12);
-    --watchlist-red: #dc2626;
-    --watchlist-amber: #b45309;
-    --watchlist-amber-soft: rgba(217, 119, 6, 0.1);
+    --bg: #F5F7F5;
+    --bg2: #FFFFFF;
+    --card: #FFFFFF;
+    --card2: #F8FAF8;
+    --inset: #F0F4F0;
+    --line: #E1E7E1;
+    --line2: #D3DDD4;
+    --line3: #B7C6B9;
+    --ink: #17211A;
+    --ink2: #36433A;
+    --muted: #536157;
+    --faint: #647168;
+    --green: #16723A;
+    --green2: #176333;
+    --greensoft: rgba(22, 114, 58, 0.10);
+    --red: #B83A2B;
+    --amber: #875400;
+    --gold: #805D00;
+    --blue: #1769AA;
+    --surface-control: #F1F4F1;
+    --surface-selected: #E5ECE6;
+    --watchlist-bg: #F5F7F5;
+    --watchlist-surface: #FFFFFF;
+    --watchlist-surface-alt: #F0F4F0;
+    --watchlist-border: #E1E7E1;
+    --watchlist-ink: #17211A;
+    --watchlist-secondary: #36433A;
+    --watchlist-muted: #536157;
+    --watchlist-green: #16723A;
+    --watchlist-green-soft: rgba(22, 114, 58, 0.10);
+    --watchlist-red: #B83A2B;
+    --watchlist-amber: #875400;
+    --watchlist-amber-soft: rgba(135, 84, 0, 0.10);
     color-scheme: light;
     background: var(--watchlist-bg) !important;
     color: var(--watchlist-ink) !important;
 }
 
 html[data-theme='light'] section[aria-label='Watchlist Screener Harian'] {
-    background: #f4f6f4 !important;
-    border-color: #cbd3cd !important;
+    background: #F5F7F5 !important;
+    border-color: #E1E7E1 !important;
 }
 
 html[data-theme='light'] .page-container .kk-rules-box,

@@ -419,26 +419,26 @@ const hasConsensus = computed(() =>
     flex-wrap: wrap;
 }
 .sechd h2 {
-    font-size: 24px;
+    font-size: 20px;
     font-weight: 700;
-    letter-spacing: 0;
-    color: #EAEAE7;
+    letter-spacing: -0.01em;
+    color: var(--ink, #E6EFE9);
 }
 .sechd .s {
     font-size: 12px;
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
 }
 .konsnote {
-    font-size: 14px;
+    font-size: 13px;
     line-height: 1.6;
-    color: #B6B6B0;
-    background: #101010;
-    border: 1px solid #242424;
-    border-radius: 8px;
+    color: var(--ink2, #A3BBAE);
+    background: var(--inset, #0B1310);
+    border: 1px solid var(--line, #1D2E26);
+    border-radius: 6px;
     padding: 10px 13px;
     margin-bottom: 12px;
 }
-.konsnote b { color: #EAEAE7; }
+.konsnote b { color: var(--ink, #E6EFE9); }
 
 /* Sub-Tabs Konsensus Trading */
 .kons-tabs {
@@ -450,9 +450,9 @@ const hasConsensus = computed(() =>
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #141414;
-    border: 1px solid #282828;
-    color: #8E8E88;
+    background: var(--surface-control, #13201B);
+    border: 1px solid var(--line2, #24382D);
+    color: var(--muted, #8DA79A);
     font-size: 13px;
     font-weight: 600;
     padding: 6px 14px;
@@ -461,13 +461,13 @@ const hasConsensus = computed(() =>
     transition: all 0.15s ease;
 }
 .kons-tab-btn:hover {
-    border-color: #3E3E3E;
-    color: #EAEAE7;
+    border-color: var(--line3, #2C4435);
+    color: var(--ink, #E6EFE9);
 }
 .kons-tab-btn.active {
-    background: #1A2E22;
-    border-color: #2E9E55;
-    color: #46C46E;
+    background: var(--greensoft, rgba(53, 214, 143, 0.12));
+    border-color: var(--green2, #2BBF7E);
+    color: var(--green, #35D68F);
 }
 .kons-tab-cnt {
     display: inline-flex;
@@ -480,8 +480,8 @@ const hasConsensus = computed(() =>
     color: inherit;
 }
 .kons-tab-btn.active .kons-tab-cnt {
-    background: rgba(70, 196, 110, 0.2);
-    color: #6DFF9D;
+    background: var(--greensoft, rgba(53, 214, 143, 0.2));
+    color: var(--green, #35D68F);
 }
 .kons-empty-note {
     font-size: 13px;
@@ -518,14 +518,14 @@ const hasConsensus = computed(() =>
     margin-bottom: 6px;
 }
 .kcard {
-    background: #151515;
-    border: 1px solid #242424;
-    border-radius: 9px;
+    background: var(--card, #070E0B);
+    border: 1px solid var(--line, #1D2E26);
+    border-radius: 6px;
     padding: 12px 13px;
     cursor: pointer;
     transition: border-color 0.15s;
 }
-.kcard:hover { border-color: #383838; }
+.kcard:hover { border-color: var(--line3, #2C4435); }
 .kcard.out { opacity: .55; border-style: dashed; cursor: pointer; }
 
 .kt {
@@ -534,7 +534,7 @@ const hasConsensus = computed(() =>
     justify-content: space-between;
     gap: 8px;
 }
-.tkr { color: #EAEAE7; font-weight: 700; font-size: 14px; font-family: var(--font-mono); }
+.tkr { color: var(--ink, #E6EFE9); font-weight: 700; font-size: 14px; font-family: var(--font-mono); }
 
 .conf {
     display: inline-flex;
@@ -544,18 +544,18 @@ const hasConsensus = computed(() =>
     height: 20px;
     padding: 0 6px;
     border-radius: 5px;
-    background: #1C1C1C;
-    border: 1px solid #2E2E2E;
-    color: #7C7C76;
+    background: var(--surface-control, #13201B);
+    border: 1px solid var(--line2, #24382D);
+    color: var(--muted, #8DA79A);
     font-size: 11px;
     font-weight: 700;
 }
-.conf.hi  { background: rgba(70, 196, 110, 0.12); border-color: #2E9E55; color: #46C46E; }
-.conf.neg { background: rgba(226, 112, 92, 0.12); border-color: rgba(226,112,92,.4); color: #E2705C; }
+.conf.hi  { background: var(--greensoft, rgba(53, 214, 143, 0.12)); border-color: var(--green2, #2BBF7E); color: var(--green, #35D68F); }
+.conf.neg { background: rgba(242, 89, 110, 0.12); border-color: rgba(242, 89, 110, 0.4); color: var(--red, #F2596E); }
 
 .kn {
     font-size: 12px;
-    color: #565651;
+    color: var(--faint, #5A7268);
     margin-top: 3px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -567,14 +567,14 @@ const hasConsensus = computed(() =>
     gap: 9px;
     margin-top: 8px;
 }
-.kp .v { font-size: 17px; font-weight: 700; color: #EAEAE7; font-family: var(--font-mono, system-ui); }
+.kp .v { font-size: 17px; font-weight: 700; color: var(--ink, #E6EFE9); font-family: var(--font-mono, system-ui); }
 .kp span:last-child { font-size: 12px; font-weight: 600; }
-.up { color: #46C46E; }
-.dn { color: #E2705C; }
+.up { color: var(--green, #35D68F); }
+.dn { color: var(--red, #F2596E); }
 
 .kentry {
     font-size: 12px;
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
     margin-top: 7px;
     line-height: 1.5;
 }
@@ -583,7 +583,7 @@ const hasConsensus = computed(() =>
 .lvl {
     margin-top: 9px;
     padding-top: 8px;
-    border-top: 1px solid #242424;
+    border-top: 1px solid var(--line, #1D2E26);
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -595,13 +595,13 @@ const hasConsensus = computed(() =>
     font-size: 14px;
 }
 .lk {
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
     width: 74px;
     flex: none;
 }
 .lv {
     font-weight: 700;
-    color: #EAEAE7;
+    color: var(--ink, #E6EFE9);
 }
 .lvpc {
     font-size: 9.5px;
@@ -618,29 +618,29 @@ const hasConsensus = computed(() =>
     cursor: help;
 }
 .lv-ok {
-    background: rgba(70, 196, 110, 0.12);
-    color: #46C46E;
+    background: var(--greensoft, rgba(53, 214, 143, 0.12));
+    color: var(--green, #35D68F);
 }
 .lv-mid {
-    background: #1C1C1C;
-    color: #7C7C76;
+    background: var(--surface-control, #13201B);
+    color: var(--muted, #8DA79A);
 }
 .lv-far {
-    background: rgba(217, 155, 62, 0.12);
-    color: #D99B3E;
+    background: rgba(233, 180, 76, 0.12);
+    color: var(--amber, #E9B44C);
 }
 .lvnote {
     font-size: 9.5px;
-    color: #565651;
+    color: var(--faint, #5A7268);
     margin-top: 3px;
 }
 
 .kres {
     font-size: 12px;
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
     margin-top: 8px;
     padding-top: 7px;
-    border-top: 1px solid #242424;
+    border-top: 1px solid var(--line, #1D2E26);
 }
 
 .ks {
@@ -649,7 +649,7 @@ const hasConsensus = computed(() =>
     gap: 4px;
     margin-top: 8px;
     line-height: 1.5;
-    border-top: 1px solid #242424;
+    border-top: 1px solid var(--line, #1D2E26);
     padding-top: 7px;
 }
 
@@ -667,36 +667,36 @@ const hasConsensus = computed(() =>
 
 /* Tier 1 — peluang kuat */
 .ks-chip.tier-1 {
-    background: rgba(70, 196, 110, 0.12);
-    border-color: #2E9E55;
-    color: #46C46E;
+    background: var(--greensoft, rgba(53, 214, 143, 0.12));
+    border-color: var(--green2, #2BBF7E);
+    color: var(--green, #35D68F);
 }
 
 /* Tier 2 — netral */
 .ks-chip.tier-2 {
-    background: #101010;
-    border-color: #2E2E2E;
-    color: #B6B6B0;
+    background: var(--inset, #0B1310);
+    border-color: var(--line2, #24382D);
+    color: var(--ink2, #A3BBAE);
 }
 
 /* Tier 3 — peringatan */
 .ks-chip.tier-3 {
-    background: rgba(217, 155, 62, 0.12);
-    border-color: rgba(217, 155, 62, 0.32);
-    color: #D99B3E;
+    background: rgba(233, 180, 76, 0.12);
+    border-color: rgba(233, 180, 76, 0.32);
+    color: var(--amber, #E9B44C);
 }
 
 .ks-chip.ks-more {
     background: transparent;
-    border-color: #2E2E2E;
-    color: #7C7C76;
+    border-color: var(--line2, #24382D);
+    color: var(--muted, #8DA79A);
     font-weight: 600;
     cursor: help;
 }
 
 .kout {
     font-size: 11.5px;
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
     margin: 14px 0 9px;
 }
 .klab {
@@ -704,8 +704,8 @@ const hasConsensus = computed(() =>
     letter-spacing: .12em;
     text-transform: uppercase;
     font-weight: 700;
-    color: #E2705C;
-    background: rgba(226, 112, 92, 0.12);
+    color: var(--red, #F2596E);
+    background: rgba(242, 89, 110, 0.12);
     padding: 3px 8px;
     border-radius: 4px;
     margin-right: 7px;

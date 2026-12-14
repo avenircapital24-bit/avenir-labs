@@ -36,15 +36,15 @@ const currentYear = new Date().getFullYear();
 <style scoped>
 .foot {
     padding: 20px 20px 34px;
-    border-top: 1px solid #242424;
+    border-top: 1px solid var(--line, #1D2E26);
     margin-top: 26px;
-    color: #565651;
+    color: var(--faint, #5A7268);
     font-size: 12px;
     line-height: 1.7;
-    background: #0A0A0A;
+    background: var(--bg, #070E0B);
 }
 .foot b {
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
 }
 .foot .fr {
     display: flex;

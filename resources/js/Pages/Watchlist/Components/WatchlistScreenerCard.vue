@@ -84,16 +84,16 @@ const [badgeCls, badgeLabel] = computed(() => {
 
 <style scoped>
 .card {
-    background: #151515;
-    border: 1px solid #242424;
-    border-radius: 10px;
+    background: var(--card, #070E0B);
+    border: 1px solid var(--line, #1D2E26);
+    border-radius: 6px;
     padding: 15px 16px;
     display: flex;
     flex-direction: column;
     min-width: 0;
 }
 .card.warn {
-    border-color: rgba(217, 155, 62, 0.26);
+    border-color: rgba(233, 180, 76, 0.28);
 }
 .chd {
     display: flex;
@@ -103,25 +103,25 @@ const [badgeCls, badgeLabel] = computed(() => {
     margin-bottom: 9px;
 }
 .cname {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 700;
-    letter-spacing: 0;
+    letter-spacing: -0.01em;
     display: flex;
     align-items: center;
     gap: 7px;
     flex-wrap: wrap;
-    color: #EAEAE7;
+    color: var(--ink, #E6EFE9);
 }
 .cnt {
     font-size: 12px;
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
     white-space: nowrap;
     padding-top: 2px;
 }
 .cd {
-    font-size: 14px;
+    font-size: 13px;
     line-height: 1.6;
-    color: #B6B6B0;
+    color: var(--ink2, #A3BBAE);
     margin-bottom: 11px;
 }
 .pill {
@@ -132,13 +132,13 @@ const [badgeCls, badgeLabel] = computed(() => {
     padding: 3px 7px;
     border-radius: 4px;
 }
-.p1 { background: rgba(70, 196, 110, 0.12); color: #46C46E; }
-.p2 { background: #4e4e4e; color: #fafafa; }
-.p3 { background: rgba(217, 155, 62, 0.12); color: #d93e3e; }
+.p1 { background: var(--greensoft, rgba(53, 214, 143, 0.12)); color: var(--green, #35D68F); }
+.p2 { background: var(--surface-control, #13201B); color: var(--ink2, #A3BBAE); }
+.p3 { background: rgba(242, 89, 110, 0.12); color: var(--red, #F2596E); }
 
 .mech {
     font-size: 12px;
-    color: #565651;
+    color: var(--faint, #5A7268);
     letter-spacing: .04em;
     font-weight: 400;
 }
@@ -149,14 +149,14 @@ const [badgeCls, badgeLabel] = computed(() => {
     gap: 7px;
     flex-wrap: wrap;
     font-size: 12px;
-    color: #7C7C76;
-    border-top: 1px solid #242424;
+    color: var(--muted, #8DA79A);
+    border-top: 1px solid var(--line, #1D2E26);
     padding-top: 8px;
     margin-top: 2px;
     margin-bottom: 10px;
 }
-.rec b { font-weight: 700; color: #B6B6B0; }
-.rec .up { color: #46C46E; }
-.rec .dn { color: #E2705C; }
-.rec .sep { color: #565651; }
+.rec b { font-weight: 700; color: var(--ink2, #A3BBAE); }
+.rec .up { color: var(--green, #35D68F); }
+.rec .dn { color: var(--red, #F2596E); }
+.rec .sep { color: var(--faint, #5A7268); }
 </style>

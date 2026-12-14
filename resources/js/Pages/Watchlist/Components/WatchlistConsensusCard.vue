@@ -542,23 +542,23 @@ const getRetClass = (val) => {
 
 <style scoped>
 .kk-card-container {
-    background: #111413;
-    border: 1px solid #26352F;
-    border-radius: 12px;
+    background: var(--card, #070E0B);
+    border: 1px solid var(--line, #1D2E26);
+    border-radius: 8px;
     padding: 18px 20px;
-    color: #EAEAE7;
+    color: var(--ink, #E6EFE9);
 }
 
 .kk-title {
     font-size: 16px;
     font-weight: 700;
-    color: #F3F4F6;
+    color: var(--ink, #E6EFE9);
     letter-spacing: -0.01em;
 }
 
 .kk-subtitle {
     font-size: 12px;
-    color: #9CA3AF;
+    color: var(--muted, #8DA79A);
     margin-top: 3px;
 }
 
@@ -598,8 +598,8 @@ const getRetClass = (val) => {
 }
 
 .kk-main-card {
-    background: #161C19;
-    border-radius: 10px;
+    background: var(--card2, #13201B);
+    border-radius: 8px;
     padding: 14px 16px;
     display: flex;
     flex-direction: column;

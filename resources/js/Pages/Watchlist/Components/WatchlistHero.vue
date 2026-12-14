@@ -6,7 +6,7 @@
     <div class="hero">
         <div v-if="mode === 'trading'">
             <div class="lab">Kondisi Bursa</div>
-            <div class="big" style="color:var(--amber, #D99B3E)">TERBAGI RATA</div>
+            <div class="big" style="color:var(--amber, #E9B44C)">TERBAGI RATA</div>
             <div class="hmeta">
                 <div class="m"><span class="k">Cakupan</span><span class="v">{{ universeSize }} saham tercatat</span></div>
                 <div class="m"><span class="k">Saringan</span><span class="v">nilai transaksi minimal Rp 3 miliar</span></div>
@@ -16,7 +16,7 @@
 
         <div v-else>
             <div class="lab">Basis Penilaian</div>
-            <div class="big" style="color:#46C46E">LAPORAN KEUANGAN</div>
+            <div class="big" style="color:var(--green, #35D68F)">LAPORAN KEUANGAN</div>
             <div class="hmeta">
                 <div class="m"><span class="k">Cakupan</span><span class="v">{{ screenedCount }} emiten berdata kuartalan lengkap</span></div>
                 <div class="m"><span class="k">Periode</span><span class="v">laporan Q2 2026</span></div>
@@ -32,22 +32,22 @@
             </div>
             <div class="hs">
                 <div class="k">Ditutup Menguat</div>
-                <div class="v" style="color:#46C46E">{{ advancingCount }}</div>
+                <div class="v" style="color:var(--green, #35D68F)">{{ advancingCount }}</div>
                 <div class="s">{{ advancingRatio }}% dari yang tersaring</div>
             </div>
             <div class="hs">
                 <div class="k">Layak Ditelusuri</div>
-                <div class="v" style="color:#46C46E">{{ nBuy }}</div>
+                <div class="v" style="color:var(--green, #35D68F)">{{ nBuy }}</div>
                 <div class="s">prioritas tinjauan</div>
             </div>
             <div class="hs">
                 <div class="k">Pantau Dulu</div>
-                <div class="v" style="color:#D99B3E">{{ nWait }}</div>
+                <div class="v" style="color:var(--amber, #E9B44C)">{{ nWait }}</div>
                 <div class="s">butuh konfirmasi arah</div>
             </div>
             <div class="hs">
                 <div class="k">Dihindari</div>
-                <div class="v" style="color:#E2705C">{{ nAvoid }}</div>
+                <div class="v" style="color:var(--red, #F2596E)">{{ nAvoid }}</div>
                 <div class="s">terukur di bawah pasar</div>
             </div>
         </div>
@@ -60,12 +60,12 @@
             </div>
             <div class="hs">
                 <div class="k">Lolos Kriteria</div>
-                <div class="v" style="color:#46C46E">{{ nFundLolos }}</div>
+                <div class="v" style="color:var(--green, #35D68F)">{{ nFundLolos }}</div>
                 <div class="s">minimal satu screener</div>
             </div>
             <div class="hs">
                 <div class="k">Perlu Diperiksa</div>
-                <div class="v" style="color:#D99B3E">{{ nFundWarn }}</div>
+                <div class="v" style="color:var(--amber, #E9B44C)">{{ nFundWarn }}</div>
                 <div class="s">tanda tekanan keuangan</div>
             </div>
             <div class="hs">
@@ -149,9 +149,9 @@ const nFundScreeners = computed(() => {
 
 <style scoped>
 .hero {
-    background: linear-gradient(180deg, #141414, #111);
-    border: 1px solid #2E2E2E;
-    border-radius: 12px;
+    background: var(--card, #070E0B);
+    border: 1px solid var(--line, #1D2E26);
+    border-radius: 6px;
     padding: 20px 24px;
     display: grid;
     grid-template-columns: 280px 1fr;
@@ -162,7 +162,7 @@ const nFundScreeners = computed(() => {
     font-size: 12px;
     letter-spacing: .16em;
     text-transform: uppercase;
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
     font-weight: 600;
 }
 .big {
@@ -185,12 +185,12 @@ const nFundScreeners = computed(() => {
     font-size: 14px;
 }
 .hmeta .k {
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
     width: 104px;
     flex: none;
 }
 .hmeta .v {
-    color: #B6B6B0;
+    color: var(--ink2, #A3BBAE);
 }
 .hstats {
     display: grid;
@@ -199,16 +199,16 @@ const nFundScreeners = computed(() => {
     align-content: start;
 }
 .hs {
-    background: #101010;
-    border: 1px solid #242424;
-    border-radius: 9px;
+    background: var(--inset, #0B1310);
+    border: 1px solid var(--line, #1D2E26);
+    border-radius: 8px;
     padding: 12px 14px;
 }
 .hs .k {
     font-size: 12px;
     letter-spacing: .13em;
     text-transform: uppercase;
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
     font-weight: 600;
 }
 .hs .v {
@@ -217,11 +217,11 @@ const nFundScreeners = computed(() => {
     font-family: var(--font-mono, system-ui);
     margin-top: 6px;
     letter-spacing: -.01em;
-    color: #EAEAE7;
+    color: var(--ink, #E6EFE9);
 }
 .hs .s {
     font-size: 12px;
-    color: #565651;
+    color: var(--faint, #5A7268);
     margin-top: 3px;
 }
 @media (max-width: 1000px) {

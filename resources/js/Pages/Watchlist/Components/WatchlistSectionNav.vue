@@ -75,7 +75,7 @@ const currentCategories = computed(() => {
     position: sticky;
     top: 72px;
     z-index: 40;
-    background: #0A0A0A;
+    background: var(--bg, #070E0B);
     padding: 10px 0;
     
     margin-left: -4px;
@@ -83,9 +83,9 @@ const currentCategories = computed(() => {
     border-radius: 8px;
 }
 .secnav button {
-    background: #161616;
-    border: 1px solid #2E2E2E;
-    color: #B6B6B0;
+    background: var(--surface-control, #13201B);
+    border: 1px solid var(--line2, #24382D);
+    color: var(--ink2, #A3BBAE);
     font-family: var(--font-sans, system-ui, sans-serif);
     font-size: 12px;
     font-weight: 600;
@@ -95,12 +95,12 @@ const currentCategories = computed(() => {
     transition: all 0.15s;
 }
 .secnav button:hover {
-    border-color: #383838;
-    color: #EAEAE7;
+    border-color: var(--line3, #2C4435);
+    color: var(--ink, #E6EFE9);
 }
 .secnav button.on {
-    background: rgba(70, 196, 110, 0.12);
-    border-color: #2E9E55;
-    color: #46C46E;
+    background: var(--greensoft, rgba(53, 214, 143, 0.12));
+    border-color: var(--green2, #2BBF7E);
+    color: var(--green, #35D68F);
 }
 </style>

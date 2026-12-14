@@ -321,9 +321,9 @@ const calcPct = (target, current) => {
     display: flex;
 }
 .mbox {
-    background: #151515;
-    border: 1px solid #2E2E2E;
-    border-radius: 12px;
+    background: var(--bg2, #0B1310);
+    border: 1px solid var(--line2, #24382D);
+    border-radius: 8px;
     width: 100%;
     max-width: 580px;
     padding: 20px 22px 18px;
@@ -339,17 +339,17 @@ const calcPct = (target, current) => {
     font-size: 22px;
     font-weight: 700;
     letter-spacing: -.01em;
-    color: #EAEAE7;
+    color: var(--ink, #E6EFE9);
 }
 .mnm {
     font-size: 12px;
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
     margin-top: 3px;
 }
 .mx {
     background: transparent;
     border: none;
-    color: #7C7C76;
+    color: var(--muted, #8DA79A);
     font-size: 26px;
     line-height: 1;
     cursor: pointer;
