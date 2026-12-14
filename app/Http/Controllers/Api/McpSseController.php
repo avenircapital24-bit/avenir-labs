@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
 use App\Models\Article;
+use App\Models\News;
 use App\Models\Research;
 use App\Models\Ticker;
 use App\Models\User;
@@ -52,11 +53,25 @@ class McpSseController extends Controller
     /**
      * Verifikasi otentikasi MCP (API Key / Bearer Token)
      */
-    protected function authenticateMcp(Request $request, array $headers = []): ?\Illuminate\Http\JsonResponse
+    protected function authenticateMcp(Request $request, array $headers = [], string $scope = 'full'): ?\Illuminate\Http\JsonResponse
     {
-        $expectedToken = config('services.mcp.secret') ?: env('MCP_SECRET_KEY');
+        $expectedToken = $scope === 'news'
+            ? (config('services.mcp.news_secret') ?: env('MCP_NEWS_SECRET_KEY'))
+            : (config('services.mcp.secret') ?: env('MCP_SECRET_KEY'));
+
+        if ($scope === 'news' && empty($expectedToken)) {
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => null,
+                'error' => [
+                    'code' => -32001,
+                    'message' => 'Unauthorized: MCP_NEWS_SECRET_KEY belum dikonfigurasi di server.',
+                ]
+            ], 401, $headers);
+        }
+
         if (!$expectedToken) {
-            return null; // Bebas akses jika belum dikonfigurasi di .env
+            return null; // Bebas akses jika belum dikonfigurasi di .env (khusus endpoint umum)
         }
 
         $providedToken = $request->bearerToken() 
@@ -80,11 +95,21 @@ class McpSseController extends Controller
         return null;
     }
 
+    public function handleNewsSse(Request $request)
+    {
+        return $this->handleSse($request, 'news');
+    }
+
+    public function handleNewsMessage(Request $request)
+    {
+        return $this->handleMessage($request, 'news');
+    }
+
     /**
      * Endpoint SSE Handshake untuk Claude Web Connector / Remote MCP
-     * URL: GET /api/mcp/sse
+     * URL: GET /api/mcp/sse (atau /api/mcp/news/sse)
      */
-    public function handleSse(Request $request)
+    public function handleSse(Request $request, string $scope = 'full')
     {
         if ($request->isMethod('OPTIONS')) {
             return response('', 200, [
@@ -94,13 +119,14 @@ class McpSseController extends Controller
             ]);
         }
 
-        if ($authError = $this->authenticateMcp($request)) {
+        if ($authError = $this->authenticateMcp($request, [], $scope)) {
             return $authError;
         }
 
         $sessionId = uniqid('avenir_mcp_', true);
+        $queryToken = $request->query('token');
 
-        return response()->stream(function () use ($sessionId, $request) {
+        return response()->stream(function () use ($sessionId, $scope, $queryToken) {
             // Disable all PHP output buffering so data streams immediately
             while (ob_get_level() > 0) {
                 @ob_end_flush();
@@ -114,7 +140,8 @@ class McpSseController extends Controller
 
             // Send 8KB padding to immediately bypass proxy and Apache output buffers
             echo ":" . str_repeat(" ", 8192) . "\n\n";
-            $messageUrl = url("/api/mcp/messages?sessionId={$sessionId}");
+            $baseMsgPath = $scope === 'news' ? '/api/mcp/news/messages' : '/api/mcp/messages';
+            $messageUrl = url($baseMsgPath . "?sessionId={$sessionId}" . ($queryToken ? '&token=' . urlencode((string)$queryToken) : ''));
             echo "event: endpoint\n";
             echo "data: " . $messageUrl . "\n\n";
             @flush();
@@ -143,7 +170,7 @@ class McpSseController extends Controller
      * Endpoint HTTP POST Messages JSON-RPC 2.0 untuk Claude Web Connector
      * URL: POST /api/mcp/messages or POST /api/mcp/sse or POST /api/mcp
      */
-    public function handleMessage(Request $request)
+    public function handleMessage(Request $request, string $scope = 'full')
     {
         $headers = [
             'Access-Control-Allow-Origin' => '*',
@@ -157,7 +184,7 @@ class McpSseController extends Controller
             return response('', 200, $headers);
         }
 
-        if ($authError = $this->authenticateMcp($request, $headers)) {
+        if ($authError = $this->authenticateMcp($request, $headers, $scope)) {
             return $authError;
         }
 
@@ -228,14 +255,18 @@ class McpSseController extends Controller
                     'jsonrpc' => '2.0',
                     'id' => $id,
                     'result' => [
-                        'resources' => $this->getResourcesList()
+                        'resources' => $this->getResourcesList($scope)
                     ]
                 ];
                 return $this->formatMcpResponse($request, $responseData, 200, $headers);
 
             case 'resources/read':
                 $uri = $payload['params']['uri'] ?? '';
-                $resourceResult = $this->readResource($uri);
+                if ($scope === 'news' && $uri !== 'avenir://news/latest') {
+                    $resourceResult = ['contents' => [['uri' => $uri, 'mimeType' => 'text/plain', 'text' => 'Akses resource ditolak pada scope News MCP.']]];
+                } else {
+                    $resourceResult = $this->readResource($uri);
+                }
                 $responseData = [
                     'jsonrpc' => '2.0',
                     'id' => $id,
@@ -248,7 +279,7 @@ class McpSseController extends Controller
                     'jsonrpc' => '2.0',
                     'id' => $id,
                     'result' => [
-                        'tools' => $this->getToolsSchema()
+                        'tools' => $this->getToolsSchema($scope)
                     ]
                 ];
                 return $this->formatMcpResponse($request, $responseData, 200, $headers);
@@ -256,7 +287,7 @@ class McpSseController extends Controller
             case 'tools/call':
                 $toolName = $payload['params']['name'] ?? '';
                 $arguments = $payload['params']['arguments'] ?? [];
-                $result = $this->executeTool($toolName, $arguments);
+                $result = $this->executeTool($toolName, $arguments, $scope);
 
                 $responseData = [
                     'jsonrpc' => '2.0',
@@ -303,8 +334,12 @@ class McpSseController extends Controller
     /**
      * Skema Tools MCP yang diekspos ke Claude
      */
-    private function getToolsSchema(): array
+    private function getToolsSchema(string $scope = 'full'): array
     {
+        if ($scope === 'news') {
+            return $this->getNewsToolsSchema();
+        }
+
         return [
             [
                 'name' => 'calculate_stock_pe_valuation',
@@ -631,13 +666,120 @@ class McpSseController extends Controller
         ];
     }
 
+    private function getNewsToolsSchema(): array
+    {
+        return [
+            [
+                'name' => 'search_news',
+                'description' => 'Mencari berita pasar dan News Insight di platform Avenir (khusus tabel news) berdasarkan kata kunci, ticker, kategori, atau status.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'keyword' => ['type' => 'string', 'description' => 'Kata kunci judul, ringkasan, atau isi berita'],
+                        'ticker' => ['type' => 'string', 'description' => 'Kode ticker saham terkait (misal: BBCA, PTBA)'],
+                        'category' => ['type' => 'string', 'description' => 'Kategori berita (Market, Corporate Action, Macroekonomi, Global, Commodity, Fixed Income, Emiten)'],
+                        'status' => ['type' => 'string', 'enum' => ['all', 'published', 'draft'], 'description' => 'Filter status (default: all)'],
+                        'limit' => ['type' => 'integer', 'description' => 'Batas jumlah hasil (default 20, maks 50)']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'get_news_detail',
+                'description' => 'Mengambil detail lengkap berita / News Insight berdasarkan id atau slug.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'id' => ['type' => 'integer', 'description' => 'ID berita di database'],
+                        'slug' => ['type' => 'string', 'description' => 'Slug URL berita']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'create_news',
+                'description' => 'Membuat dan langsung menayangkan (publish) News / News Insight baru di /admin/news (default status: published agar langsung tayang tanpa masuk draft dulu; bisa juga set status: draft bila diminta).',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['title', 'content'],
+                    'properties' => [
+                        'title' => ['type' => 'string', 'description' => 'Judul berita / News Insight (maks 255 karakter)'],
+                        'content' => ['type' => 'string', 'description' => 'Isi lengkap berita (HTML editorial aman atau teks)'],
+                        'category' => ['type' => 'string', 'description' => 'Kategori (Market, Corporate Action, Macroekonomi, Global, Commodity, Fixed Income, Emiten)'],
+                        'source' => ['type' => 'string', 'description' => 'Nama sumber berita (default: AvenirLabs)'],
+                        'source_url' => ['type' => 'string', 'description' => 'URL sumber asli opsional'],
+                        'excerpt' => ['type' => 'string', 'description' => 'Ringkasan singkat (otomatis dibuat dari isi jika kosong)'],
+                        'sentiment' => ['type' => 'string', 'enum' => ['positive', 'neutral', 'negative'], 'description' => 'Sentimen berita'],
+                        'status' => ['type' => 'string', 'enum' => ['published', 'draft'], 'description' => 'Status publikasi (default: published)'],
+                        'is_paid' => ['type' => 'boolean', 'description' => 'Apakah berita khusus member berbayar (default: false)'],
+                        'is_featured' => ['type' => 'boolean', 'description' => 'Tandai sebagai Berita Utama / Insight Pilihan (default: false)'],
+                        'tickers' => [
+                            'type' => 'array',
+                            'items' => ['type' => 'string'],
+                            'description' => 'Daftar kode saham terkait (misal: ["BBCA", "BMRI"])'
+                        ],
+                        'seo_title' => ['type' => 'string', 'description' => 'Judul SEO opsional'],
+                        'meta_description' => ['type' => 'string', 'description' => 'Deskripsi meta SEO opsional'],
+                        'seo_keywords' => ['type' => 'string', 'description' => 'Kata kunci SEO opsional']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'update_news',
+                'description' => 'Mengedit News / News Insight yang sudah ada berdasarkan id atau slug (partial update: hanya field yang dikirim yang diubah, slug lama dipertahankan kecuali update_slug=true).',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'id' => ['type' => 'integer', 'description' => 'ID berita di database'],
+                        'slug' => ['type' => 'string', 'description' => 'Slug URL berita yang akan diedit'],
+                        'title' => ['type' => 'string', 'description' => 'Judul baru berita (maks 255 karakter)'],
+                        'content' => ['type' => 'string', 'description' => 'Isi berita baru (HTML editorial aman atau teks)'],
+                        'category' => ['type' => 'string', 'description' => 'Kategori berita'],
+                        'source' => ['type' => 'string', 'description' => 'Nama sumber berita'],
+                        'source_url' => ['type' => 'string', 'description' => 'URL sumber asli'],
+                        'excerpt' => ['type' => 'string', 'description' => 'Ringkasan singkat'],
+                        'sentiment' => ['type' => 'string', 'enum' => ['positive', 'neutral', 'negative'], 'description' => 'Sentimen berita'],
+                        'status' => ['type' => 'string', 'enum' => ['published', 'draft'], 'description' => 'Status publikasi'],
+                        'is_paid' => ['type' => 'boolean', 'description' => 'Berita berbayar (true/false)'],
+                        'is_featured' => ['type' => 'boolean', 'description' => 'Berita Utama / Insight Pilihan (true/false)'],
+                        'tickers' => [
+                            'type' => 'array',
+                            'items' => ['type' => 'string'],
+                            'description' => 'Daftar kode saham terkait (mengganti relasi ticker berita)'
+                        ],
+                        'update_slug' => ['type' => 'boolean', 'description' => 'Jika true dan title berubah, slug ikut diperbarui (default: false)'],
+                        'seo_title' => ['type' => 'string', 'description' => 'Judul SEO'],
+                        'meta_description' => ['type' => 'string', 'description' => 'Deskripsi meta SEO'],
+                        'seo_keywords' => ['type' => 'string', 'description' => 'Kata kunci SEO']
+                    ]
+                ]
+            ]
+        ];
+    }
+
     /**
      * Eksekusi tool MCP
      */
-    private function executeTool(string $toolName, array $args): array
+    private function executeTool(string $toolName, array $args, string $scope = 'full'): array
     {
+        if ($scope === 'news' && !in_array($toolName, ['search_news', 'get_news_detail', 'create_news', 'update_news'], true)) {
+            return [
+                'status' => 'error',
+                'message' => "Akses ditolak: Endpoint News MCP hanya mengizinkan operasi baca, buat, edit, dan publish News."
+            ];
+        }
+
         try {
             switch ($toolName) {
+                case 'search_news':
+                    return $this->toolSearchNews($args);
+
+                case 'get_news_detail':
+                    return $this->toolGetNewsDetail($args);
+
+                case 'create_news':
+                    return $this->toolCreateNews($args);
+
+                case 'update_news':
+                    return $this->toolUpdateNews($args);
                 case 'search_researches':
                     return $this->toolSearchResearches($args);
 
@@ -1402,8 +1544,11 @@ class McpSseController extends Controller
     /**
      * MCP Resources: List raw financial document and knowledge pool resources
      */
-    private function getResourcesList(): array
+    private function getResourcesList(string $scope = 'full'): array
     {
+        if ($scope === 'news') {
+            return [];
+        }
         $resources = [
             [
                 'uri' => 'pool://summary',
@@ -3377,6 +3522,362 @@ class McpSseController extends Controller
                 'updated_fields' => array_keys($updates),
                 'view_url' => url("/katalog/{$research->slug}"),
                 'admin_edit_url' => url("/admin/katalog-riset/{$research->id}/edit"),
+            ],
+        ];
+    }
+
+    private function generateUniqueNewsSlug(string $title, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($title) ?: 'news-avenir';
+        $slug = $base;
+        $count = 1;
+        while (News::where('slug', $slug)->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))->exists()) {
+            $slug = $base . '-' . $count;
+            $count++;
+        }
+        return $slug;
+    }
+
+    private function syncNewsTickers(News $news, array $tickers): array
+    {
+        $symbols = array_values(array_unique(array_filter(array_map(
+            fn($t) => strtoupper(trim((string)$t)),
+            $tickers
+        ))));
+        if (empty($symbols)) {
+            $news->tickers()->sync([]);
+            return [];
+        }
+        $matched = Ticker::whereIn('symbol', $symbols)->pluck('id', 'symbol');
+        $news->tickers()->sync($matched->values()->all());
+        return $matched->keys()->all();
+    }
+
+    /**
+     * Tool: Cari Berita / News Insight (khusus tabel news)
+     */
+    private function toolSearchNews(array $args): array
+    {
+        $keyword = trim((string)($args['keyword'] ?? ''));
+        $ticker = strtoupper(trim((string)($args['ticker'] ?? '')));
+        $category = trim((string)($args['category'] ?? ''));
+        $status = (string)($args['status'] ?? 'all');
+        $limit = min(max((int)($args['limit'] ?? 20), 1), 50);
+
+        $query = News::query()->with('tickers:id,symbol');
+
+        if ($status !== 'all' && in_array($status, ['published', 'draft'], true)) {
+            $query->where('status', $status);
+        }
+
+        if ($category !== '') {
+            $query->where('category', 'LIKE', "%{$category}%");
+        }
+
+        if ($keyword !== '') {
+            $query->where(function ($q) use ($keyword) {
+                $q->where('title', 'LIKE', "%{$keyword}%")
+                    ->orWhere('excerpt', 'LIKE', "%{$keyword}%")
+                    ->orWhere('content', 'LIKE', "%{$keyword}%");
+            });
+        }
+
+        if ($ticker !== '') {
+            $query->whereHas('tickers', fn($q) => $q->where('symbol', $ticker));
+        }
+
+        $items = $query->orderByDesc('published_at')->orderByDesc('id')->limit($limit)->get();
+
+        return [
+            'status' => 'success',
+            'count' => $items->count(),
+            'news' => $items->map(fn($n) => [
+                'id' => $n->id,
+                'title' => $n->title,
+                'slug' => $n->slug,
+                'category' => $n->category,
+                'sentiment' => $n->sentiment,
+                'status' => $n->status,
+                'is_featured' => (bool)$n->is_featured,
+                'is_paid' => (bool)$n->is_paid,
+                'published_at' => $n->published_at?->toIso8601String(),
+                'tickers' => $n->tickers->pluck('symbol')->all(),
+                'excerpt' => $n->excerpt,
+                'view_url' => url("/news/{$n->slug}"),
+            ])->all(),
+        ];
+    }
+
+    /**
+     * Tool: Ambil Detail Lengkap Berita / News Insight
+     */
+    private function toolGetNewsDetail(array $args): array
+    {
+        $id = !empty($args['id']) ? (int)$args['id'] : null;
+        $slug = !empty($args['slug']) ? trim((string)$args['slug']) : null;
+
+        if (!$id && !$slug) {
+            return ['status' => 'error', 'message' => 'Parameter id atau slug berita wajib diisi.'];
+        }
+
+        $news = $id
+            ? News::with('tickers:id,symbol')->find($id)
+            : News::with('tickers:id,symbol')->where('slug', $slug)->first();
+
+        if (!$news) {
+            return ['status' => 'error', 'message' => 'Berita tidak ditemukan.'];
+        }
+
+        return [
+            'status' => 'success',
+            'news' => [
+                'id' => $news->id,
+                'title' => $news->title,
+                'slug' => $news->slug,
+                'category' => $news->category,
+                'source' => $news->source,
+                'source_url' => $news->source_url,
+                'sentiment' => $news->sentiment,
+                'status' => $news->status,
+                'is_featured' => (bool)$news->is_featured,
+                'is_paid' => (bool)$news->is_paid,
+                'published_at' => $news->published_at?->toIso8601String(),
+                'tickers' => $news->tickers->pluck('symbol')->all(),
+                'excerpt' => $news->excerpt,
+                'content' => $news->content,
+                'content_text' => $this->cleanHtmlToText($news->content),
+                'seo_title' => $news->seo_title,
+                'meta_description' => $news->meta_description,
+                'seo_keywords' => $news->seo_keywords,
+                'view_url' => url("/news/{$news->slug}"),
+                'admin_edit_url' => url("/admin/news/{$news->id}/edit"),
+            ],
+        ];
+    }
+
+    /**
+     * Tool: Buat & Langsung Publish News / News Insight via MCP
+     */
+    private function toolCreateNews(array $args): array
+    {
+        if ($err = $this->checkMcpWritePermission('create_news')) {
+            return $err;
+        }
+
+        $title = trim((string)($args['title'] ?? ''));
+        $rawContent = (string)($args['content'] ?? '');
+        if ($title === '' || mb_strlen($title) > 255) {
+            return ['status' => 'error', 'message' => 'Parameter title wajib diisi (maks 255 karakter).'];
+        }
+        if (trim($rawContent) === '') {
+            return ['status' => 'error', 'message' => 'Parameter content wajib diisi.'];
+        }
+
+        $status = (string)($args['status'] ?? 'published');
+        if (!in_array($status, ['published', 'draft'], true)) {
+            return ['status' => 'error', 'message' => 'Status tidak valid. Pilih: published atau draft.'];
+        }
+
+        $sentiment = isset($args['sentiment']) ? (string)$args['sentiment'] : null;
+        if ($sentiment !== null && !in_array($sentiment, ['positive', 'neutral', 'negative'], true)) {
+            return ['status' => 'error', 'message' => 'Sentiment harus positive, neutral, atau negative.'];
+        }
+
+        $sourceUrl = isset($args['source_url']) && trim((string)$args['source_url']) !== ''
+            ? trim((string)$args['source_url'])
+            : null;
+        if ($sourceUrl !== null && !filter_var($sourceUrl, FILTER_VALIDATE_URL)) {
+            return ['status' => 'error', 'message' => 'Format source_url tidak valid.'];
+        }
+
+        $content = $this->sanitizeEditorialHtml($rawContent);
+        $excerpt = isset($args['excerpt']) && trim((string)$args['excerpt']) !== ''
+            ? trim((string)$args['excerpt'])
+            : Str::limit($this->cleanHtmlToText($content), 220);
+
+        $slug = $this->generateUniqueNewsSlug($title);
+
+        $news = News::create([
+            'title' => $title,
+            'slug' => $slug,
+            'category' => isset($args['category']) && trim((string)$args['category']) !== ''
+                ? Str::limit(trim((string)$args['category']), 255, '')
+                : 'Market',
+            'source' => isset($args['source']) && trim((string)$args['source']) !== ''
+                ? Str::limit(trim((string)$args['source']), 255, '')
+                : 'AvenirLabs',
+            'source_url' => $sourceUrl ? Str::limit($sourceUrl, 255, '') : null,
+            'excerpt' => $excerpt,
+            'content' => $content,
+            'sentiment' => $sentiment,
+            'status' => $status,
+            'published_at' => $status === 'published' ? now() : null,
+            'is_paid' => (bool)($args['is_paid'] ?? false),
+            'is_featured' => (bool)($args['is_featured'] ?? false),
+            'author_id' => $this->resolveDefaultAuthorId(),
+            'seo_title' => isset($args['seo_title']) ? Str::limit(trim((string)$args['seo_title']), 255, '') : null,
+            'meta_description' => isset($args['meta_description']) ? trim((string)$args['meta_description']) : null,
+            'seo_keywords' => isset($args['seo_keywords']) ? Str::limit(trim((string)$args['seo_keywords']), 255, '') : null,
+        ]);
+
+        $attachedTickers = [];
+        if (isset($args['tickers']) && is_array($args['tickers'])) {
+            $attachedTickers = $this->syncNewsTickers($news, $args['tickers']);
+        }
+
+        if ($status === 'published') {
+            Cache::flush();
+        }
+
+        $this->auditMcpWrite('create_news', 'news', $news->id, $news->slug, $news->status);
+
+        return [
+            'status' => 'success',
+            'message' => $news->status === 'published'
+                ? 'News berhasil dibuat dan langsung ditayangkan (published).'
+                : "News berhasil disimpan dengan status '{$news->status}'.",
+            'news' => [
+                'id' => $news->id,
+                'title' => $news->title,
+                'slug' => $news->slug,
+                'category' => $news->category,
+                'status' => $news->status,
+                'is_featured' => (bool)$news->is_featured,
+                'is_paid' => (bool)$news->is_paid,
+                'tickers' => $attachedTickers,
+                'published_at' => $news->published_at?->toIso8601String(),
+                'view_url' => url("/news/{$news->slug}"),
+                'admin_edit_url' => url("/admin/news/{$news->id}/edit"),
+            ],
+        ];
+    }
+
+    /**
+     * Tool: Edit News / News Insight Existing via MCP (Partial update aman)
+     */
+    private function toolUpdateNews(array $args): array
+    {
+        if ($err = $this->checkMcpWritePermission('update_news')) {
+            return $err;
+        }
+
+        $id = !empty($args['id']) ? (int)$args['id'] : null;
+        $slug = !empty($args['slug']) ? trim((string)$args['slug']) : null;
+
+        if (!$id && !$slug) {
+            return ['status' => 'error', 'message' => 'Parameter id atau slug berita wajib diisi.'];
+        }
+
+        $news = $id ? News::find($id) : News::where('slug', $slug)->first();
+        if (!$news) {
+            return ['status' => 'error', 'message' => 'Berita tidak ditemukan.'];
+        }
+
+        $updates = [];
+
+        if (array_key_exists('title', $args)) {
+            $title = trim((string)$args['title']);
+            if ($title === '' || mb_strlen($title) > 255) {
+                return ['status' => 'error', 'message' => 'Title tidak boleh kosong dan maksimal 255 karakter.'];
+            }
+            $updates['title'] = $title;
+            if (!empty($args['update_slug']) && $title !== $news->title) {
+                $updates['slug'] = $this->generateUniqueNewsSlug($title, $news->id);
+            }
+        }
+
+        if (array_key_exists('content', $args)) {
+            $content = $this->sanitizeEditorialHtml((string)$args['content']);
+            if ($content === '') {
+                return ['status' => 'error', 'message' => 'Content tidak boleh kosong.'];
+            }
+            $updates['content'] = $content;
+        }
+
+        if (array_key_exists('status', $args)) {
+            $status = (string)$args['status'];
+            if (!in_array($status, ['published', 'draft'], true)) {
+                return ['status' => 'error', 'message' => 'Status tidak valid. Pilih: published atau draft.'];
+            }
+            $updates['status'] = $status;
+            if ($status === 'published' && !$news->published_at) {
+                $updates['published_at'] = now();
+            }
+        }
+
+        if (array_key_exists('sentiment', $args)) {
+            $sentiment = $args['sentiment'] !== null ? (string)$args['sentiment'] : null;
+            if ($sentiment !== null && !in_array($sentiment, ['positive', 'neutral', 'negative'], true)) {
+                return ['status' => 'error', 'message' => 'Sentiment harus positive, neutral, atau negative.'];
+            }
+            $updates['sentiment'] = $sentiment;
+        }
+
+        if (array_key_exists('source_url', $args)) {
+            $sourceUrl = $args['source_url'] !== null && trim((string)$args['source_url']) !== ''
+                ? trim((string)$args['source_url'])
+                : null;
+            if ($sourceUrl !== null && !filter_var($sourceUrl, FILTER_VALIDATE_URL)) {
+                return ['status' => 'error', 'message' => 'Format source_url tidak valid.'];
+            }
+            $updates['source_url'] = $sourceUrl ? Str::limit($sourceUrl, 255, '') : null;
+        }
+
+        foreach (['category', 'source', 'seo_title', 'seo_keywords'] as $strField) {
+            if (array_key_exists($strField, $args)) {
+                $updates[$strField] = $args[$strField] !== null
+                    ? Str::limit(trim((string)$args[$strField]), 255, '')
+                    : null;
+            }
+        }
+
+        foreach (['excerpt', 'meta_description'] as $textField) {
+            if (array_key_exists($textField, $args)) {
+                $updates[$textField] = $args[$textField] !== null ? trim((string)$args[$textField]) : null;
+            }
+        }
+
+        if (array_key_exists('is_paid', $args)) {
+            $updates['is_paid'] = (bool)$args['is_paid'];
+        }
+
+        if (array_key_exists('is_featured', $args)) {
+            $updates['is_featured'] = (bool)$args['is_featured'];
+        }
+
+        $attachedTickers = null;
+        if (isset($args['tickers']) && is_array($args['tickers'])) {
+            $attachedTickers = $this->syncNewsTickers($news, $args['tickers']);
+        }
+
+        if (empty($updates) && $attachedTickers === null) {
+            return ['status' => 'error', 'message' => 'Tidak ada field yang diubah.'];
+        }
+
+        $wasPublished = $news->status === 'published';
+        if (!empty($updates)) {
+            $news->update($updates);
+        }
+
+        if ($wasPublished || $news->status === 'published') {
+            Cache::flush();
+        }
+
+        $this->auditMcpWrite('update_news', 'news', $news->id, $news->slug, $news->status);
+
+        return [
+            'status' => 'success',
+            'message' => 'News berhasil diperbarui.',
+            'news' => [
+                'id' => $news->id,
+                'title' => $news->title,
+                'slug' => $news->slug,
+                'status' => $news->status,
+                'is_featured' => (bool)$news->is_featured,
+                'updated_fields' => array_keys($updates),
+                'tickers' => $attachedTickers,
+                'view_url' => url("/news/{$news->slug}"),
+                'admin_edit_url' => url("/admin/news/{$news->id}/edit"),
             ],
         ];
     }

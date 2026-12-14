@@ -11,3 +11,10 @@ Route::match(['GET', 'HEAD'], '/mcp', [McpSseController::class, 'handleSse'])->n
 Route::match(['POST', 'OPTIONS', 'DELETE'], '/mcp', [McpSseController::class, 'handleMessage'])->name('api.mcp.root.post');
 Route::get('/mcp/sankey', [McpSseController::class, 'getSankeyRest'])->name('api.mcp.sankey');
 
+// Isolated News-Only MCP Endpoints (Token Terpisah: MCP_NEWS_SECRET_KEY)
+Route::match(['GET', 'HEAD'], '/mcp/news/sse', [McpSseController::class, 'handleNewsSse'])->name('api.mcp.news.sse');
+Route::match(['POST', 'OPTIONS'], '/mcp/news/sse', [McpSseController::class, 'handleNewsMessage']);
+Route::match(['POST', 'GET', 'OPTIONS', 'HEAD', 'DELETE'], '/mcp/news/messages', [McpSseController::class, 'handleNewsMessage'])->name('api.mcp.news.messages');
+Route::match(['GET', 'HEAD'], '/mcp/news', [McpSseController::class, 'handleNewsSse'])->name('api.mcp.news.root.get');
+Route::match(['POST', 'OPTIONS', 'DELETE'], '/mcp/news', [McpSseController::class, 'handleNewsMessage'])->name('api.mcp.news.root.post');
+
