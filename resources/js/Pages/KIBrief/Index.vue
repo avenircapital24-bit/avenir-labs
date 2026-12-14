@@ -15,7 +15,7 @@ function formatDate(dateStr) {
 </script>
 
 <template>
-    <Head title="KI Brief - Keterbukaan Informasi AI Summary" />
+    <Head title="KI Brief | Keterbukaan Informasi AI Summary" />
     <AppLayout>
         <div class="ki-brief-page min-h-screen bg-[#090b0a] pt-24 pb-12">
             <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">

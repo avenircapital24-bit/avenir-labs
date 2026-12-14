@@ -9,7 +9,7 @@ const props = defineProps({
 </script>
 
 <template>
-    <Head title="Disclosure Radar - Monitoring Keterbukaan Informasi IHSG" />
+    <Head title="Disclosure Radar | Monitoring Keterbukaan Informasi IHSG" />
     <AppLayout>
         <div class="disclosure-radar-page min-h-screen bg-[#090b0a] pt-24 pb-12">
             <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">

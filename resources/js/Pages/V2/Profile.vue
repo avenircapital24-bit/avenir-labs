@@ -190,7 +190,7 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
 </script>
 
 <template>
-  <Head title="Pengaturan Profil — Avenir Research" />
+  <Head title="Pengaturan Profil | Avenir Research" />
 
   <PublicLayout>
     <div class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-paper px-3 text-brand-ink sm:px-6 lg:px-0">

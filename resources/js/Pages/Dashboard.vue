@@ -163,7 +163,7 @@ const topSectors = computed(() => {
 </script>
 
 <template>
-  <Head title="Katalog Riset — Avenir Research" />
+  <Head title="Katalog Riset | Avenir Research" />
   <AppLayout>
     <div class="katalog-dashboard">
       <!-- Glow Backdrops -->

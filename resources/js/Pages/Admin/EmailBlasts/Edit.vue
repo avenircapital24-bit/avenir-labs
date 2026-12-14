@@ -178,7 +178,7 @@ const submitForm = (actionType) => {
 
 <template>
   <AdminLayout>
-    <Head title="Edit Siaran Email - Avenir Research" />
+    <Head title="Edit Siaran Email | Avenir Research" />
 
     <div class="space-y-6 pb-20">
       <!-- Top Title Bar -->

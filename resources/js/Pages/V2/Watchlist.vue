@@ -1,4 +1,5 @@
 <script setup>
+import { Head } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import WatchlistIndex from '@/Pages/Watchlist/Index.vue';
 
@@ -11,6 +12,9 @@ const props = defineProps({
 </script>
 
 <template>
+  <Head title="Watchlist">
+    <meta name="description" content="Screener harian saham Bursa Efek Indonesia (BEI) berbasis 29 strategi teknikal dan fundamental laporan keuangan kuartalan oleh Avenir Research." />
+  </Head>
   <PublicLayout active="watchlist">
     <section
       aria-label="Watchlist Screener Harian"

@@ -390,7 +390,7 @@ function sectorBg(change) {
 
 <template>
     <Head>
-        <title>Desk Brief | Avenir</title>
+        <title>Desk Brief</title>
         <meta name="description" content="Desk Brief - Avenir Research Market Intelligence." />
         <meta property="og:title" content="Desk Brief | Avenir" />
         <meta property="og:description" content="Desk Brief - Avenir Research Market Intelligence." />
@@ -405,7 +405,7 @@ function sectorBg(change) {
         <meta name="language" content="id-ID" />
     </Head>
   <AppLayout>
-    <Head title="Desk Brief - Avenir" />
+    <Head title="Desk Brief" />
     <!-- PAGE HEADER -->
     <div class="phead">
       <div>

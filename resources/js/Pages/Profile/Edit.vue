@@ -54,7 +54,7 @@ const activeLayout = computed(() => {
 </script>
 
 <template>
-  <Head title="Pengaturan Profil — Avenir Research" />
+  <Head title="Pengaturan Profil | Avenir Research" />
   <component :is="activeLayout">
     <!-- Panel Mode: Admin, Tim Internal, or Mitra -->
     <div v-if="isInternal || isMitra" class="space-y-8">

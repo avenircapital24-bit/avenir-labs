@@ -123,7 +123,7 @@ const getStatusBadge = (status) => {
 
 <template>
   <AdminLayout>
-    <Head :title="`${blast.title} - Detail Email Marketing`" />
+    <Head :title="`${blast.title} | Detail Email Marketing`" />
 
     <div class="space-y-6 max-w-6xl mx-auto pb-16">
       <!-- Back & Navigation -->

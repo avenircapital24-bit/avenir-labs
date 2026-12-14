@@ -133,7 +133,7 @@ watch(() => page.props.flash?.success, (newSuccess) => {
 
 <template>
     <GuestLayout>
-        <Head title="Aktivasi Akun Email — Research Avenir" />
+        <Head title="Aktivasi Akun Email | Research Avenir" />
 
         <!-- State: Email sudah terkirim (default setelah registrasi) -->
         <template v-if="emailJustSent">

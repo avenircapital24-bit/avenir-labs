@@ -1095,7 +1095,7 @@ class HomeController extends Controller
             'contributors' => $contributors
         ])->withViewData([
             'meta' => [
-                'title' => 'Mitra Analis Avenir Research - Bangun Reputasi Riset dan Monetisasi Insight Pasar Modal',
+                'title' => 'Mitra Analis Avenir Research | Bangun Reputasi Riset dan Monetisasi Insight Pasar Modal',
                 'description' => 'Bergabung sebagai Mitra Analis Avenir Research. Terbitkan riset pasar modal, bangun reputasi analis, dan berpartisipasi dalam sistem insentif berbasis kualitas riset serta kontribusi ke paid member.',
             ]
         ]);

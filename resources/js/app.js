@@ -52,7 +52,11 @@ router.on('exception', (event) => {
 });
 
 createInertiaApp({
-    title: (title) => `${title} - ${appName}`,
+    title: (title) => {
+        if (!title) return appName;
+        if (title.includes(appName)) return title;
+        return `${title} | ${appName}`;
+    },
     resolve: (name) => resolvePageComponent(
         `./Pages/${name}.vue`,
         import.meta.glob('./Pages/**/*.vue'),

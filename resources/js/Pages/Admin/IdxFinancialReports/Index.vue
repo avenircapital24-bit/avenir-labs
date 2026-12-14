@@ -242,7 +242,7 @@ const formatDate = (dateString) => {
 </script>
 
 <template>
-  <Head title="Monitoring Lapkeu IDX - Admin Panel" />
+  <Head title="Monitoring Lapkeu IDX | Admin Panel" />
 
   <AdminLayout>
     <div class="space-y-6 pb-12">

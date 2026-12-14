@@ -211,7 +211,7 @@ const formatTargetType = (type) => {
 
 <template>
   <AdminLayout>
-    <Head title="Email Marketing & Broadcast - Admin Panel" />
+    <Head title="Email Marketing & Broadcast | Admin Panel" />
 
     <div class="space-y-6">
       <!-- Header Section -->

@@ -828,7 +828,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 <template>
     <Head>
-        <title>Desk Brief | Avenir</title>
+        <title>Desk Brief</title>
         <meta name="description" content="Desk Brief - Avenir Research Market Intelligence." />
         <meta property="og:title" content="Desk Brief | Avenir" />
         <meta property="og:description" content="Desk Brief - Avenir Research Market Intelligence." />
@@ -843,7 +843,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
         <meta name="language" content="id-ID" />
     </Head>
   <component :is="bare ? 'div' : AppLayout">
-    <Head title="Desk Brief - Avenir" />
+    <Head title="Desk Brief" />
     
     <!-- Professional Full-Screen App Loader -->
     <AppLoader 
