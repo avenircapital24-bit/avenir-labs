@@ -44,6 +44,15 @@ Route::match(['POST', 'OPTIONS'], '/oauth/register', [\App\Http\Controllers\Api\
 Route::match(['GET', 'OPTIONS'], '/oauth/authorize', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizeClaude']);
 Route::match(['POST', 'OPTIONS'], '/oauth/token', [\App\Http\Controllers\Api\McpOAuthController::class, 'token']);
 
+// OAuth 2.0 & RFC 9728 Discovery khusus Endpoint News MCP (/api/mcp/news/sse)
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-protected-resource/api/mcp/news/sse', [\App\Http\Controllers\Api\McpOAuthController::class, 'newsProtectedResource']);
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-protected-resource/api/mcp/news', [\App\Http\Controllers\Api\McpOAuthController::class, 'newsProtectedResource']);
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-authorization-server/oauth/news', [\App\Http\Controllers\Api\McpOAuthController::class, 'newsAuthorizationServer']);
+Route::match(['GET', 'OPTIONS'], '/oauth/news/.well-known/oauth-authorization-server', [\App\Http\Controllers\Api\McpOAuthController::class, 'newsAuthorizationServer']);
+Route::match(['POST', 'OPTIONS'], '/oauth/news/register', [\App\Http\Controllers\Api\McpOAuthController::class, 'newsRegister']);
+Route::match(['GET', 'POST', 'OPTIONS'], '/oauth/news/authorize', [\App\Http\Controllers\Api\McpOAuthController::class, 'newsAuthorize']);
+Route::match(['POST', 'OPTIONS'], '/oauth/news/token', [\App\Http\Controllers\Api\McpOAuthController::class, 'newsToken']);
+
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/katalog', [HomeController::class, 'katalog'])->name('katalog');
 Route::get('/katalog/{slug}', [HomeController::class, 'katalogDetail'])->name('katalog.detail');

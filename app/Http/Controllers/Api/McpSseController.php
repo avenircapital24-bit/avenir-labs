@@ -60,6 +60,7 @@ class McpSseController extends Controller
             : (config('services.mcp.secret') ?: env('MCP_SECRET_KEY'));
 
         if ($scope === 'news' && empty($expectedToken)) {
+            $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/news/sse') . '"';
             return response()->json([
                 'jsonrpc' => '2.0',
                 'id' => null,
@@ -80,7 +81,12 @@ class McpSseController extends Controller
             ?: $request->query('token')
             ?: $request->header('mcp-token');
 
-        if (!$providedToken || !hash_equals((string)$expectedToken, (string)$providedToken)) {
+        $isValidNewsOAuth = $scope === 'news' && McpOAuthController::verifyNewsOAuthToken($providedToken);
+
+        if (!$providedToken || (!$isValidNewsOAuth && !hash_equals((string)$expectedToken, (string)$providedToken))) {
+            if ($scope === 'news') {
+                $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/news/sse') . '"';
+            }
             return response()->json([
                 'jsonrpc' => '2.0',
                 'id' => null,

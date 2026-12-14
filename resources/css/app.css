@@ -1992,3 +1992,7 @@ html[data-theme='dark'] .public-rich-content [class*="-quote"] {
   .ws-tbl{font-size:13.5px;min-width:640px}
   .ws-tbl th,.ws-tbl td{padding:9px 10px}
 }
+
+.av-ws strong, .av-ws b { color: #b8901f !important; font-weight: 700; }
+.av-ws .ws-fact b { color: inherit !important; }
+.av-ws .ws-src strong { color: inherit !important; }
