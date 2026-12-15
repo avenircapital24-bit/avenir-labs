@@ -57,7 +57,7 @@ class McpNewsScopeTest extends TestCase
         $listRes->assertOk();
         $toolNames = collect($listRes->json('result.tools'))->pluck('name')->all();
 
-        $this->assertSame(['search_news', 'get_news_detail', 'create_news', 'update_news'], $toolNames);
+        $this->assertSame(['search_news', 'get_news_detail', 'create_news', 'update_news', 'upload_news_cover'], $toolNames);
 
         $blockedRes = $this->postJson('/api/mcp/news', [
             'jsonrpc' => '2.0',
@@ -196,7 +196,7 @@ class McpNewsScopeTest extends TestCase
         $accessToken = $tokRes->json('access_token');
         $this->assertStringStartsWith('avenir_news_oauth_', $accessToken);
 
-        // 5. Use OAuth Bearer token on /api/mcp/news (only 4 news tools exposed)
+        // 5. Use OAuth Bearer token on /api/mcp/news (only 5 news tools exposed)
         $listRes = $this->postJson('/api/mcp/news', [
             'jsonrpc' => '2.0',
             'id' => 2,
@@ -205,6 +205,88 @@ class McpNewsScopeTest extends TestCase
 
         $listRes->assertOk();
         $toolNames = collect($listRes->json('result.tools'))->pluck('name')->all();
-        $this->assertSame(['search_news', 'get_news_detail', 'create_news', 'update_news'], $toolNames);
+        $this->assertSame(['search_news', 'get_news_detail', 'create_news', 'update_news', 'upload_news_cover'], $toolNames);
+    }
+
+    public function test_upload_news_cover_and_attach_in_create_and_update_news(): void
+    {
+        $this->setNewsToken('secret-news-token-123');
+
+        Role::findOrCreate('admin', 'web');
+        $admin = User::factory()->create(['name' => 'Admin Avenir']);
+        $admin->assignRole('admin');
+
+        $tinyPngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+
+        $uploadRes = $this->postJson('/api/mcp/news', [
+            'jsonrpc' => '2.0',
+            'id' => 10,
+            'method' => 'tools/call',
+            'params' => [
+                'name' => 'upload_news_cover',
+                'arguments' => [
+                    'image_base64' => 'data:image/png;base64,' . $tinyPngBase64,
+                ],
+            ],
+        ], ['Authorization' => 'Bearer secret-news-token-123']);
+
+        $uploadRes->assertOk();
+        $uploadPayload = json_decode($uploadRes->json('result.content.0.text'), true);
+        $this->assertSame('success', $uploadPayload['status']);
+        $this->assertStringStartsWith('/storage/news-covers/', $uploadPayload['cover_image']);
+        $this->assertStringEndsWith('.webp', $uploadPayload['cover_image']);
+
+        $relativePath = ltrim(str_replace('/storage/', '', $uploadPayload['cover_image']), '/');
+        $diskPath = storage_path('app/public/' . $relativePath);
+        $this->assertFileExists($diskPath);
+
+        try {
+            $createRes = $this->postJson('/api/mcp/news', [
+                'jsonrpc' => '2.0',
+                'id' => 11,
+                'method' => 'tools/call',
+                'params' => [
+                    'name' => 'create_news',
+                    'arguments' => [
+                        'title' => 'IHSG Menguat Tipis Pagi Ini',
+                        'content' => '<p>Konten berita dengan cover.</p>',
+                        'cover_image' => $uploadPayload['cover_image'],
+                    ],
+                ],
+            ], ['Authorization' => 'Bearer secret-news-token-123']);
+
+            $createRes->assertOk();
+            $createPayload = json_decode($createRes->json('result.content.0.text'), true);
+            $this->assertSame('success', $createPayload['status']);
+            $this->assertSame($uploadPayload['cover_image'], $createPayload['news']['cover_image']);
+
+            $news = News::find($createPayload['news']['id']);
+            $this->assertNotNull($news);
+            $this->assertSame($uploadPayload['cover_image'], $news->cover_image);
+
+            // Update clearing cover_image
+            $updateRes = $this->postJson('/api/mcp/news', [
+                'jsonrpc' => '2.0',
+                'id' => 12,
+                'method' => 'tools/call',
+                'params' => [
+                    'name' => 'update_news',
+                    'arguments' => [
+                        'id' => $news->id,
+                        'cover_image' => '',
+                    ],
+                ],
+            ], ['Authorization' => 'Bearer secret-news-token-123']);
+
+            $updateRes->assertOk();
+            $updatePayload = json_decode($updateRes->json('result.content.0.text'), true);
+            $this->assertSame('success', $updatePayload['status']);
+            $this->assertNull($updatePayload['news']['cover_image']);
+
+            $news->refresh();
+            $this->assertNull($news->cover_image);
+        } finally {
+            @unlink($diskPath);
+        }
     }
 }

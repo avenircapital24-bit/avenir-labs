@@ -100,4 +100,66 @@ class ImageService
             return $file->store($folder, 'public');
         }
     }
+
+    /**
+     * Konversi dan simpan binary gambar (dari base64 / URL) ke format WebP di disk public.
+     */
+    public static function storeBinaryAsWebp(
+        string $binary,
+        string $folder = 'uploads',
+        int $quality = 80,
+        ?int $maxWidth = 1600
+    ): ?string {
+        $sourceImage = @imagecreatefromstring($binary);
+        if (!$sourceImage) {
+            return null;
+        }
+
+        try {
+            $origWidth = imagesx($sourceImage);
+            $origHeight = imagesy($sourceImage);
+
+            if ($maxWidth && $origWidth > $maxWidth) {
+                $newWidth = $maxWidth;
+                $newHeight = (int) round(($origHeight / $origWidth) * $newWidth);
+            } else {
+                $newWidth = $origWidth;
+                $newHeight = $origHeight;
+            }
+
+            $targetImage = imagecreatetruecolor($newWidth, $newHeight);
+            imagealphablending($targetImage, false);
+            imagesavealpha($targetImage, true);
+            $transparent = imagecolorallocatealpha($targetImage, 0, 0, 0, 127);
+            imagefilledrectangle($targetImage, 0, 0, $newWidth, $newHeight, $transparent);
+
+            imagecopyresampled(
+                $targetImage,
+                $sourceImage,
+                0, 0, 0, 0,
+                $newWidth,
+                $newHeight,
+                $origWidth,
+                $origHeight
+            );
+
+            $filename = Str::random(40) . '.webp';
+            $cleanFolder = trim($folder, '/');
+            $targetDir = storage_path('app/public/' . $cleanFolder);
+            if (!file_exists($targetDir)) {
+                mkdir($targetDir, 0755, true);
+            }
+
+            $destination = $targetDir . '/' . $filename;
+            imagewebp($targetImage, $destination, $quality);
+
+            imagedestroy($sourceImage);
+            imagedestroy($targetImage);
+
+            return $cleanFolder . '/' . $filename;
+        } catch (\Throwable $e) {
+            Log::error('Gagal menyimpan binary gambar ke WebP: ' . $e->getMessage());
+            return null;
+        }
+    }
 }

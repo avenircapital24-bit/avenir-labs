@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
 use App\Models\Article;
@@ -17,6 +18,7 @@ use App\Models\News;
 use App\Models\Research;
 use App\Models\Ticker;
 use App\Models\User;
+use App\Services\ImageService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -717,6 +719,9 @@ class McpSseController extends Controller
                         'status' => ['type' => 'string', 'enum' => ['published', 'draft'], 'description' => 'Status publikasi (default: published)'],
                         'is_paid' => ['type' => 'boolean', 'description' => 'Apakah berita khusus member berbayar (default: false)'],
                         'is_featured' => ['type' => 'boolean', 'description' => 'Tandai sebagai Berita Utama / Insight Pilihan (default: false)'],
+                        'cover_image' => ['type' => 'string', 'description' => 'Path cover dari upload_news_cover (misal: /storage/news-covers/xxx.webp) atau URL gambar (opsional)'],
+                        'cover_image_base64' => ['type' => 'string', 'description' => 'Data base64 / data URI gambar cover untuk langsung diunggah & disimpan sebagai WebP (opsional)'],
+                        'cover_image_url' => ['type' => 'string', 'description' => 'URL gambar eksternal (16:9) untuk diunduh & disimpan ke CMS sebagai cover WebP (opsional)'],
                         'tickers' => [
                             'type' => 'array',
                             'items' => ['type' => 'string'],
@@ -746,6 +751,9 @@ class McpSseController extends Controller
                         'status' => ['type' => 'string', 'enum' => ['published', 'draft'], 'description' => 'Status publikasi'],
                         'is_paid' => ['type' => 'boolean', 'description' => 'Berita berbayar (true/false)'],
                         'is_featured' => ['type' => 'boolean', 'description' => 'Berita Utama / Insight Pilihan (true/false)'],
+                        'cover_image' => ['type' => ['string', 'null'], 'description' => 'Path cover dari upload_news_cover (/storage/news-covers/xxx.webp), URL, atau null untuk hapus cover'],
+                        'cover_image_base64' => ['type' => 'string', 'description' => 'Data base64 / data URI gambar cover baru untuk langsung diunggah sebagai WebP'],
+                        'cover_image_url' => ['type' => 'string', 'description' => 'URL gambar eksternal baru untuk diunduh & disimpan ke CMS sebagai WebP'],
                         'tickers' => [
                             'type' => 'array',
                             'items' => ['type' => 'string'],
@@ -757,6 +765,17 @@ class McpSseController extends Controller
                         'seo_keywords' => ['type' => 'string', 'description' => 'Kata kunci SEO']
                     ]
                 ]
+            ],
+            [
+                'name' => 'upload_news_cover',
+                'description' => 'Mengunggah gambar cover News (format WebP di news-covers CMS) dari base64/data URI atau URL eksternal, lalu mengembalikan path cover_image untuk dipakai di create_news atau update_news.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'image_base64' => ['type' => 'string', 'description' => 'Isi gambar dalam base64 atau data:image/png;base64,...'],
+                        'image_url' => ['type' => 'string', 'description' => 'URL publik gambar (http/https) untuk diunduh & dikonversi ke WebP']
+                    ]
+                ]
             ]
         ];
     }
@@ -766,10 +785,10 @@ class McpSseController extends Controller
      */
     private function executeTool(string $toolName, array $args, string $scope = 'full'): array
     {
-        if ($scope === 'news' && !in_array($toolName, ['search_news', 'get_news_detail', 'create_news', 'update_news'], true)) {
+        if ($scope === 'news' && !in_array($toolName, ['search_news', 'get_news_detail', 'create_news', 'update_news', 'upload_news_cover'], true)) {
             return [
                 'status' => 'error',
-                'message' => "Akses ditolak: Endpoint News MCP hanya mengizinkan operasi baca, buat, edit, dan publish News."
+                'message' => "Akses ditolak: Endpoint News MCP hanya mengizinkan operasi baca, buat, edit, unggah cover, dan publish News."
             ];
         }
 
@@ -786,6 +805,9 @@ class McpSseController extends Controller
 
                 case 'update_news':
                     return $this->toolUpdateNews($args);
+
+                case 'upload_news_cover':
+                    return $this->toolUploadNewsCover($args);
                 case 'search_researches':
                     return $this->toolSearchResearches($args);
 
@@ -3607,6 +3629,8 @@ class McpSseController extends Controller
                 'is_featured' => (bool)$n->is_featured,
                 'is_paid' => (bool)$n->is_paid,
                 'published_at' => $n->published_at?->toIso8601String(),
+                'cover_image' => $n->cover_image,
+                'cover_url' => $n->cover_image ? url($n->cover_image) : null,
                 'tickers' => $n->tickers->pluck('symbol')->all(),
                 'excerpt' => $n->excerpt,
                 'view_url' => url("/news/{$n->slug}"),
@@ -3648,6 +3672,8 @@ class McpSseController extends Controller
                 'is_featured' => (bool)$news->is_featured,
                 'is_paid' => (bool)$news->is_paid,
                 'published_at' => $news->published_at?->toIso8601String(),
+                'cover_image' => $news->cover_image,
+                'cover_url' => $news->cover_image ? url($news->cover_image) : null,
                 'tickers' => $news->tickers->pluck('symbol')->all(),
                 'excerpt' => $news->excerpt,
                 'content' => $news->content,
@@ -3703,6 +3729,20 @@ class McpSseController extends Controller
 
         $slug = $this->generateUniqueNewsSlug($title);
 
+        $coverImage = null;
+        if (!empty($args['cover_image_base64']) || !empty($args['cover_image_url'])) {
+            $coverRes = $this->saveNewsCoverFromInput(
+                !empty($args['cover_image_base64']) ? (string)$args['cover_image_base64'] : null,
+                !empty($args['cover_image_url']) ? (string)$args['cover_image_url'] : null
+            );
+            if (($coverRes['status'] ?? '') !== 'success') {
+                return $coverRes;
+            }
+            $coverImage = $coverRes['cover_image'];
+        } elseif (!empty($args['cover_image']) && trim((string)$args['cover_image']) !== '') {
+            $coverImage = Str::limit(trim((string)$args['cover_image']), 500, '');
+        }
+
         $news = News::create([
             'title' => $title,
             'slug' => $slug,
@@ -3715,6 +3755,7 @@ class McpSseController extends Controller
             'source_url' => $sourceUrl ? Str::limit($sourceUrl, 255, '') : null,
             'excerpt' => $excerpt,
             'content' => $content,
+            'cover_image' => $coverImage,
             'sentiment' => $sentiment,
             'status' => $status,
             'published_at' => $status === 'published' ? now() : null,
@@ -3750,6 +3791,8 @@ class McpSseController extends Controller
                 'status' => $news->status,
                 'is_featured' => (bool)$news->is_featured,
                 'is_paid' => (bool)$news->is_paid,
+                'cover_image' => $news->cover_image,
+                'cover_url' => $news->cover_image ? url($news->cover_image) : null,
                 'tickers' => $attachedTickers,
                 'published_at' => $news->published_at?->toIso8601String(),
                 'view_url' => url("/news/{$news->slug}"),
@@ -3851,6 +3894,26 @@ class McpSseController extends Controller
             $updates['is_featured'] = (bool)$args['is_featured'];
         }
 
+        if (!empty($args['cover_image_base64']) || !empty($args['cover_image_url'])) {
+            $coverRes = $this->saveNewsCoverFromInput(
+                !empty($args['cover_image_base64']) ? (string)$args['cover_image_base64'] : null,
+                !empty($args['cover_image_url']) ? (string)$args['cover_image_url'] : null
+            );
+            if (($coverRes['status'] ?? '') !== 'success') {
+                return $coverRes;
+            }
+            $this->deleteOldNewsCoverIfLocal($news->cover_image);
+            $updates['cover_image'] = $coverRes['cover_image'];
+        } elseif (array_key_exists('cover_image', $args)) {
+            $newCover = $args['cover_image'] !== null && trim((string)$args['cover_image']) !== ''
+                ? Str::limit(trim((string)$args['cover_image']), 500, '')
+                : null;
+            if ($newCover !== $news->cover_image) {
+                $this->deleteOldNewsCoverIfLocal($news->cover_image);
+            }
+            $updates['cover_image'] = $newCover;
+        }
+
         $attachedTickers = null;
         if (isset($args['tickers']) && is_array($args['tickers'])) {
             $attachedTickers = $this->syncNewsTickers($news, $args['tickers']);
@@ -3880,11 +3943,130 @@ class McpSseController extends Controller
                 'slug' => $news->slug,
                 'status' => $news->status,
                 'is_featured' => (bool)$news->is_featured,
+                'cover_image' => $news->cover_image,
+                'cover_url' => $news->cover_image ? url($news->cover_image) : null,
                 'updated_fields' => array_keys($updates),
                 'tickers' => $attachedTickers,
                 'view_url' => url("/news/{$news->slug}"),
                 'admin_edit_url' => url("/admin/news/{$news->id}/edit"),
             ],
         ];
+    }
+
+    /**
+     * Endpoint HTTP Multipart Upload Cover khusus News MCP (opsional untuk script/otomasi)
+     */
+    public function uploadNewsCoverEndpoint(Request $request)
+    {
+        if ($authError = $this->authenticateMcp($request, [], 'news')) {
+            return $authError;
+        }
+
+        if ($err = $this->checkMcpWritePermission('upload_news_cover')) {
+            return response()->json($err, 403);
+        }
+
+        if ($request->hasFile('image')) {
+            $request->validate([
+                'image' => 'required|image|max:8192',
+            ]);
+            $path = ImageService::uploadAsWebp($request->file('image'), 'news-covers', 80, 1600);
+            $coverImage = '/storage/' . $path;
+            Log::info('MCP_NEWS_COVER_UPLOAD', ['cover_image' => $coverImage, 'ip' => $request->ip()]);
+
+            return response()->json([
+                'status' => 'success',
+                'cover_image' => $coverImage,
+                'cover_url' => url($coverImage),
+            ]);
+        }
+
+        $res = $this->saveNewsCoverFromInput(
+            $request->input('image_base64'),
+            $request->input('image_url')
+        );
+
+        return response()->json($res, ($res['status'] ?? '') === 'success' ? 200 : 422);
+    }
+
+    private function toolUploadNewsCover(array $args): array
+    {
+        if ($err = $this->checkMcpWritePermission('upload_news_cover')) {
+            return $err;
+        }
+
+        return $this->saveNewsCoverFromInput(
+            isset($args['image_base64']) ? (string)$args['image_base64'] : null,
+            isset($args['image_url']) ? (string)$args['image_url'] : null
+        );
+    }
+
+    private function saveNewsCoverFromInput(?string $base64Input, ?string $imageUrl): array
+    {
+        $binary = null;
+
+        if ($base64Input !== null && trim($base64Input) !== '') {
+            $raw = trim($base64Input);
+            if (preg_match('/^data:image\/[a-zA-Z0-9+.-]+;base64,(.*)$/s', $raw, $m)) {
+                $raw = $m[1];
+            }
+            $decoded = base64_decode($raw, true);
+            if ($decoded === false || $decoded === '') {
+                return ['status' => 'error', 'message' => 'Format image_base64 tidak valid.'];
+            }
+            $binary = $decoded;
+        } elseif ($imageUrl !== null && trim($imageUrl) !== '') {
+            $url = trim($imageUrl);
+            if (!filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) {
+                return ['status' => 'error', 'message' => 'URL gambar harus menggunakan skema http atau https yang valid.'];
+            }
+            $host = parse_url($url, PHP_URL_HOST);
+            $ip = $host ? @gethostbyname($host) : null;
+            if (!$ip || !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                return ['status' => 'error', 'message' => 'Host URL gambar tidak diizinkan.'];
+            }
+
+            try {
+                $resp = Http::timeout(15)->get($url);
+                if (!$resp->successful()) {
+                    return ['status' => 'error', 'message' => "Gagal mengunduh gambar dari URL (HTTP {$resp->status()})."];
+                }
+                $binary = $resp->body();
+            } catch (\Throwable $e) {
+                return ['status' => 'error', 'message' => 'Gagal mengunduh gambar: ' . $e->getMessage()];
+            }
+        } else {
+            return ['status' => 'error', 'message' => 'Wajib mengisi image_base64 atau image_url.'];
+        }
+
+        if (strlen($binary) > 8 * 1024 * 1024) {
+            return ['status' => 'error', 'message' => 'Ukuran gambar maksimal 8 MB.'];
+        }
+
+        $relPath = ImageService::storeBinaryAsWebp($binary, 'news-covers', 80, 1600);
+        if (!$relPath) {
+            return ['status' => 'error', 'message' => 'File bukan gambar yang valid (mendukung PNG, JPG, WEBP, GIF).'];
+        }
+
+        $coverImage = '/storage/' . $relPath;
+        Log::info('MCP_NEWS_COVER_UPLOAD', ['cover_image' => $coverImage, 'ip' => request()->ip()]);
+
+        return [
+            'status' => 'success',
+            'message' => 'Gambar cover berhasil diunggah ke media CMS.',
+            'cover_image' => $coverImage,
+            'cover_url' => url($coverImage),
+        ];
+    }
+
+    private function deleteOldNewsCoverIfLocal(?string $coverImage): void
+    {
+        if (!$coverImage || !str_starts_with($coverImage, '/storage/news-covers/')) {
+            return;
+        }
+        $oldPath = str_replace('/storage/', '', $coverImage);
+        if (Storage::disk('public')->exists($oldPath)) {
+            Storage::disk('public')->delete($oldPath);
+        }
     }
 }
