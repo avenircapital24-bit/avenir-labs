@@ -74,4 +74,9 @@ return [
         'chat_id' => env('TELEGRAM_MONITORING_CHAT_ID', '-1004413785531'),
     ],
 
+    'mcp' => [
+        'secret' => env('MCP_SECRET_KEY'),
+        'news_secret' => env('MCP_NEWS_SECRET_KEY'),
+    ],
+
 ];
