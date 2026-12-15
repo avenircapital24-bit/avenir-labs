@@ -1,7 +1,75 @@
 /* =========================================
-   LIGHT THEME (Default & Data-Theme Light)
+   LIGHT THEME (Data-Theme Light)
    ========================================= */
-html[data-theme="light"],
+html[data-theme="light"] {
+    color-scheme: light;
+    --font-sans:
+        "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial,
+        sans-serif;
+    --font-mono: var(--font-sans) !important;
+    --sans: var(--font-sans) !important;
+    --mono: var(--font-sans) !important;
+
+    /* Background & Surface */
+    --bg: #f8fafc !important;
+    --panel: #ffffff !important;
+    --panel-alt: #f1f5f9 !important;
+    --terminal-shell-bg: var(--bg) !important;
+
+    /* Border */
+    --border: #cbd5e1 !important;
+    --border-soft: #e2e8f0 !important;
+
+    /* Text */
+    --text: #0f172a !important;
+    --text-dim: #475569 !important;
+    --text-dimmer: #64748b !important;
+
+    /* Accent */
+    --green: #059669 !important;
+    --green-soft: rgba(5, 150, 105, 0.12) !important;
+    --red: #e11d48 !important;
+    --red-soft: rgba(225, 29, 72, 0.12) !important;
+    --amber: #d97706 !important;
+    --amber-soft: rgba(217, 119, 6, 0.12) !important;
+    --blue: #0d9488 !important;
+    --blue-soft: rgba(13, 148, 136, 0.12) !important;
+    --pur: #047857 !important;
+
+    /* Alias lama */
+    --bg2: var(--panel-alt);
+    --card: var(--panel);
+    --line: var(--border);
+    --line2: var(--border);
+    --ink: var(--text);
+    --ink2: var(--text-dim);
+    --muted: var(--text-dim);
+    --faint: var(--text-dimmer);
+    --grn: var(--green);
+    --grn2: var(--green);
+    --gs: var(--green-soft);
+    --rs: var(--red-soft);
+    --amb: var(--amber);
+    --as: var(--amber-soft);
+    --blu: var(--blue);
+    --bs: var(--blue-soft);
+    --cyn: var(--blue);
+
+    --brand-ink: #101411 !important;
+    --brand-paper: #ffffff !important;
+    --brand-emerald: #007a4d !important;
+    --brand-nav: #4D7C3F !important;
+    --brand-muted: #5c6660 !important;
+    --brand-border: #cbd3cd !important;
+    --brand-surface: #ffffff !important;
+    --brand-soft: #f4f6f4 !important;
+    --brand-header: #ffffff !important;
+    --brand-header-text: #101411 !important;
+}
+
+/* =========================================
+   DARK THEME (Default & Data-Theme Dark)
+   ========================================= */
 html[data-theme="dark"],
 :root {
     color-scheme: dark;
@@ -58,9 +126,7 @@ html[data-theme="dark"],
     --cyn: var(--blue);
 }
 
-/* 2. Override V2 brand tokens — supaya Navbar V2 ikut palette */
-:root,
-html[data-theme="light"],
+/* 2. Override V2 brand tokens untuk dark mode — supaya Navbar V2 ikut palette */
 html[data-theme="dark"] {
     --brand-ink: var(--text) !important;
     --brand-paper: var(--panel) !important;
@@ -6485,8 +6551,10 @@ input,
     position: sticky;
     top: 4rem;
     z-index: 31;
-    margin: 0 -4px 8px;
+    margin: 0 -4px 10px;
+    padding: 6px 4px;
     background: var(--bg, #070e0b);
+    border-bottom: 1px solid var(--border);
   }
 }
 
