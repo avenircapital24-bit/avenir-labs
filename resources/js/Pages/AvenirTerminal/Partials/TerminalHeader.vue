@@ -259,27 +259,27 @@ function handleCloseTvModal() {
     <div class="flex items-start justify-between gap-2">
       <div>
         <div class="flex items-center gap-1.5 flex-wrap">
-          <h1 class="text-xl font-bold text-white font-mono tracking-tight" id="mHeroTk">{{ currentTicker }}</h1>
+          <h1 class="text-xl font-bold text-slate-900 dark:text-white font-mono tracking-tight" id="mHeroTk">{{ currentTicker }}</h1>
           <span id="mHeroTkBadge"></span>
           <span
-            class="px-1.5 py-0.5 text-[9.5px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-none font-mono font-bold">4x</span>
+            class="px-1.5 py-0.5 text-[9.5px] bg-indigo-500/15 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 rounded-none font-mono font-bold">4x</span>
           <span
-            class="px-1.5 py-0.5 text-[9.5px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-none font-mono font-bold">TL</span>
-          <span class="p-0.5 rounded-none bg-emerald-500/20 text-emerald-400">
+            class="px-1.5 py-0.5 text-[9.5px] bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 rounded-none font-mono font-bold">TL</span>
+          <span class="p-0.5 rounded-none bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
             <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
               <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
             </svg>
           </span>
         </div>
-        <p class="text-[11px] text-gray-400 mt-0.5 leading-tight" id="mHeroName">—</p>
+        <p class="text-[11px] text-slate-600 dark:text-gray-400 mt-0.5 leading-tight" id="mHeroName">—</p>
       </div>
 
       <div
-        class="w-9 h-9 rounded-none bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative"
+        class="w-9 h-9 rounded-none bg-emerald-500/10 dark:bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative"
         id="mHeroLogoWrap">
         <img id="mHeroLogo" src="" alt="" class="w-full h-full object-contain rounded-none" />
         <div id="mHeroLogoFallback"
-          class="w-full h-full rounded-none bg-emerald-900/80 text-emerald-300 font-bold text-[10px] items-center justify-center font-mono uppercase hidden">
+          class="w-full h-full rounded-none bg-emerald-500/15 dark:bg-emerald-900/80 text-emerald-700 dark:text-emerald-300 font-bold text-[10px] items-center justify-center font-mono uppercase hidden">
           {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
         </div>
       </div>
@@ -287,7 +287,7 @@ function handleCloseTvModal() {
 
     <!-- Big Price & Change Row (Stockbit 1:1) -->
     <div class="mt-1.5 flex items-baseline gap-2">
-      <div class="text-2xl font-bold text-white font-mono tracking-tight leading-none" id="mHeroPx">—</div>
+      <div class="text-2xl font-bold text-slate-900 dark:text-white font-mono tracking-tight leading-none" id="mHeroPx">—</div>
       <div class="flex items-center gap-1 text-xs font-bold text-red-400" id="mHeroChg">
         <span>—</span>
       </div>
