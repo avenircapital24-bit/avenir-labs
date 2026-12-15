@@ -35,7 +35,7 @@ const editorialImages = [
 ];
 
 const uniqueCategories = computed(() => [...new Set(props.newsList.map((item) => item.category).filter(Boolean))]);
-const categories = computed(() => ['Semua', 'Market', 'Corporate', 'Macro', 'Commodity', 'Global', 'Corporate Action', ...uniqueCategories.value]
+const categories = computed(() => ['Semua', 'Market', 'Corporate', 'Macro', 'Commodity', 'Global', 'Corporate Action', 'Kripto', ...uniqueCategories.value]
   .filter((item, index, list) => list.indexOf(item) === index));
 const sources = computed(() => ['Semua', ...new Set(props.newsList.map((item) => item.source?.trim() || 'Avenir Research'))]);
 const years = computed(() => {
@@ -275,7 +275,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
             <div class="mt-5 grid gap-3 border-t border-brand-border pt-4 sm:grid-cols-[74px_minmax(0,1fr)]">
               <span class="pt-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Topik</span>
               <div class="flex gap-x-5 gap-y-2 overflow-x-auto">
-                <button v-for="category in categories.slice(0, 10)" :key="category" type="button" class="shrink-0 border-b-2 pb-1 text-xs font-semibold transition-colors" :class="selectedCategory === category ? 'border-brand-emerald text-brand-emerald' : 'border-transparent text-brand-muted hover:text-brand-ink'" @click="selectedCategory = category; visibleCount = 10">
+                <button v-for="category in categories" :key="category" type="button" class="shrink-0 border-b-2 pb-1 text-xs font-semibold transition-colors" :class="selectedCategory === category ? 'border-brand-emerald text-brand-emerald' : 'border-transparent text-brand-muted hover:text-brand-ink'" @click="selectedCategory = category; visibleCount = 10">
                   {{ category }}
                 </button>
               </div>

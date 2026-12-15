@@ -79,7 +79,7 @@ trait HasSeoMeta
 
         if (empty($rawImage)) {
             $defaultOg = \App\Models\Setting::getValue('default_og_image');
-            $rawImage = $defaultOg ?: 'images/hero_laptop.webp';
+            $rawImage = $defaultOg ?: 'images/og-avenirlabs.png';
         }
 
         return \App\Helpers\OgImageHelper::getOptimizedOgUrl($rawImage);

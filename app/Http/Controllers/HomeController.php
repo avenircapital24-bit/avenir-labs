@@ -126,8 +126,10 @@ class HomeController extends Controller
             'isEligibleForTrial' => $isEligibleForTrial
         ])->withViewData([
                     'meta' => [
-                        'title' => 'Avenir Research | Platform Riset Ekuitas Indonesia',
+                        'title' => 'AvenirLabs | Platform Riset Ekuitas Indonesia',
                         'description' => 'Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman.',
+                        'image' => '/images/og-avenirlabs.png',
+                        'type' => 'website',
                     ]
                 ]);
     }

@@ -20,7 +20,12 @@ class OgImageHelper
 
         try {
             $fullPath = null;
-            $isRemote = str_starts_with($rawImage, 'http://') || str_starts_with($rawImage, 'https://');
+            $parsedUrl = parse_url($rawImage);
+            $host = strtolower($parsedUrl['host'] ?? '');
+            $appHost = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+            $localHosts = array_filter(['researchavenir.com', 'www.researchavenir.com', $appHost]);
+            $isLocalHost = $host === '' || in_array($host, $localHosts, true);
+            $isRemote = !$isLocalHost && (str_starts_with($rawImage, 'http://') || str_starts_with($rawImage, 'https://'));
 
             $cacheDir = storage_path('app/public/og-cache');
             if (!file_exists($cacheDir)) {
@@ -40,14 +45,21 @@ class OgImageHelper
                         self::createJpeg($tempRemote, $cacheFile);
                         @unlink($tempRemote);
                     } else {
-                        return url('images/hero_laptop.webp');
+                        return url('images/og-avenirlabs.png');
                     }
                 }
                 return url('storage/og-cache/' . $hash . '.jpg');
             }
 
-            // Local file
-            $cleanPath = ltrim(parse_url($rawImage, PHP_URL_PATH) ?? $rawImage, '/');
+            // Local file (including already-generated /storage/og-cache/*.jpg)
+            $cleanPath = ltrim($parsedUrl['path'] ?? $rawImage, '/');
+            if (str_starts_with($cleanPath, 'storage/og-cache/')) {
+                $existingCache = storage_path('app/public/' . str_replace('storage/', '', $cleanPath));
+                if (file_exists($existingCache)) {
+                    return url($cleanPath);
+                }
+            }
+
             $fullPath = public_path($cleanPath);
 
             if (!file_exists($fullPath)) {
@@ -77,7 +89,7 @@ class OgImageHelper
 
             return url(ltrim($cleanPath, '/'));
         } catch (\Throwable $e) {
-            return url('images/hero_laptop.webp');
+            return url('images/og-avenirlabs.png');
         }
     }
 

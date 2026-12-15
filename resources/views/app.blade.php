@@ -5,10 +5,6 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="theme-color" content="#090b0a">
-        
-        <!-- Google AdSense meta & async script -->
-        <meta name="google-adsense-account" content="ca-pub-7190047001129861">
-        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7190047001129861" crossorigin="anonymous"></script>
 
         @php
             $siteNameSetting = \App\Models\Setting::getValue('site_name', 'Avenir Research');
@@ -53,20 +49,6 @@
 
         <title inertia>{{ $seoTitle }}</title>
         
-        <!-- Canonical URL -->
-        <link rel="canonical" href="{{ $canonicalUrl }}">
-
-        <!-- Robots Meta Tag -->
-        <meta name="robots" content="{{ $robotsContent }}">
-
-        <!-- GEO & Local Targeting Tags for Indonesia -->
-        <meta name="geo.region" content="ID-JK">
-        <meta name="geo.placename" content="Jakarta, Indonesia">
-        <meta name="geo.position" content="-6.2088;106.8456">
-        <meta name="ICBM" content="-6.2088, 106.8456">
-        <meta name="language" content="id-ID">
-        <meta http-equiv="content-language" content="id-ID">
-
         <!-- Primary Meta Tags -->
         <meta name="title" content="{{ $seoTitle }}">
         <meta name="description" content="{{ $seoDesc }}">
@@ -92,6 +74,24 @@
         <meta property="twitter:title" content="{{ $ogTitle }}">
         <meta property="twitter:description" content="{{ $ogDesc }}">
         <meta property="twitter:image" content="{{ $seoImage }}">
+
+        <!-- Canonical URL -->
+        <link rel="canonical" href="{{ $canonicalUrl }}">
+
+        <!-- Robots Meta Tag -->
+        <meta name="robots" content="{{ $robotsContent }}">
+
+        <!-- GEO & Local Targeting Tags for Indonesia -->
+        <meta name="geo.region" content="ID-JK">
+        <meta name="geo.placename" content="Jakarta, Indonesia">
+        <meta name="geo.position" content="-6.2088;106.8456">
+        <meta name="ICBM" content="-6.2088, 106.8456">
+        <meta name="language" content="id-ID">
+        <meta http-equiv="content-language" content="id-ID">
+
+        <!-- Google AdSense meta & async script -->
+        <meta name="google-adsense-account" content="ca-pub-7190047001129861">
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7190047001129861" crossorigin="anonymous"></script>
 
         @if($jsonLd)
         <!-- Google Search Console Structured Data (JSON-LD) -->

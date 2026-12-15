@@ -76,7 +76,19 @@ class NewsController extends Controller
             'og_image' => 'nullable|string|max:500',
             'schema_type' => 'nullable|string|max:50',
             'structured_data' => 'nullable|string',
+        ], [
+            'title.required' => 'Judul berita wajib diisi.',
+            'title.max' => 'Judul berita maksimal 255 karakter.',
+            'source_url.url' => 'URL sumber harus diawali http:// atau https://.',
+            'image.image' => 'File cover harus berupa gambar (JPG, PNG, WebP, GIF).',
+            'image.max' => 'Ukuran cover maksimal 5MB.',
+            'published_at.date' => 'Format tanggal publikasi tidak valid.',
+            'status.required' => 'Status berita wajib dipilih.',
         ]);
+
+        if (($data['status'] ?? 'published') === 'published' && empty($data['published_at'])) {
+            $data['published_at'] = now();
+        }
 
         $data['slug'] = Str::slug($data['title']);
         // Ensure slug uniqueness
@@ -128,6 +140,14 @@ class NewsController extends Controller
             'og_image' => 'nullable|string|max:500',
             'schema_type' => 'nullable|string|max:50',
             'structured_data' => 'nullable|string',
+        ], [
+            'title.required' => 'Judul berita wajib diisi.',
+            'title.max' => 'Judul berita maksimal 255 karakter.',
+            'source_url.url' => 'URL sumber harus diawali http:// atau https://.',
+            'image.image' => 'File cover harus berupa gambar (JPG, PNG, WebP, GIF).',
+            'image.max' => 'Ukuran cover maksimal 5MB.',
+            'published_at.date' => 'Format tanggal publikasi tidak valid.',
+            'status.required' => 'Status berita wajib dipilih.',
         ]);
 
         if ($data['title'] !== $news->title) {
