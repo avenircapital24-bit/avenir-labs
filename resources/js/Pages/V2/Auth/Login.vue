@@ -1,13 +1,7 @@
 <script setup>
 import Checkbox from '@/Components/Checkbox.vue';
 import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
-import Footer from '@/Components/V2/Footer.vue';
-import Navbar from '@/Components/V2/Navbar.vue';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { useToast } from '@/Composables/useToast';
 
 defineProps({
@@ -25,13 +19,6 @@ const form = useForm({
     remember: false,
 });
 
-const page = usePage();
-const user = computed(() => page.props.auth?.user);
-
-const openAuth = (tab = 'login') => {
-    router.visit(tab === 'register' ? '/register' : '/login');
-};
-
 const { success, error } = useToast();
 
 const submit = () => {
@@ -39,7 +26,7 @@ const submit = () => {
         onSuccess: () => {
             success({
                 title: 'Masuk Berhasil',
-                message: 'Selamat datang kembali di Avenir Research.',
+                message: 'Selamat datang kembali di AvenirLabs.',
             });
         },
         onError: () => {
@@ -55,169 +42,522 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Masuk | Avenir Research" />
+    <Head title="Masuk | AvenirLabs" />
 
-    <div class="avenir-v2 login-page">
+    <div class="av-login-page">
         <a href="#auth-main" class="public-skip-link">Lewati ke formulir</a>
-        <Navbar :user="user" @auth-request="openAuth" />
 
-        <section class="login-briefing" aria-label="Avenir Research">
-            <div class="login-shell login-briefing-inner">
-                <strong>AVENIR RESEARCH DESK</strong>
-                <span>Riset independen, konteks pasar, dan analisis yang dapat ditelusuri.</span>
-                <Link href="/tentang">Tentang kami</Link>
-            </div>
-        </section>
+        <!-- Latar hijau gelap + bintang tipis & cincin orbit halus di pinggir -->
+        <div class="av-login-bg" aria-hidden="true">
+            <div class="av-stars-layer av-stars-sm"></div>
+            <div class="av-stars-layer av-stars-md"></div>
+            <div class="av-orbit-ring av-orbit-tr"></div>
+            <div class="av-orbit-ring av-orbit-bl"></div>
+        </div>
 
-        <main id="auth-main" tabindex="-1" class="login-main">
-            <section class="login-shell login-grid">
-                <!-- Sisi Kiri: Intro & Nilai Akses -->
-                <div class="login-intro">
-                    <p class="login-eyebrow">AKSES PEMBACA</p>
-                    <h1 id="login-title">Baca pasar dengan konteks yang lebih utuh.</h1>
-                    <p class="login-subtitle">
-                        Masuk untuk membuka artikel premium, riset ekuitas terstruktur, dan workstation Avenir Research.
-                    </p>
-                    
-                </div>
+        <main id="auth-main" tabindex="-1" class="av-login-main">
+            <div class="av-login-stack">
+                <Link href="/" class="av-brand-link" aria-label="Beranda AvenirLabs">
+                    <img
+                        src="/images/logo-navbar-dark.png"
+                        alt="AvenirLabs"
+                        class="av-brand-logo"
+                    />
+                </Link>
 
-                <!-- Sisi Kanan: Form Compact -->
-                <div class="login-panel" aria-labelledby="form-title">
-                    <div class="login-panel-heading">
-                        <p class="login-eyebrow">SELAMAT DATANG KEMBALI</p>
-                        <h2 id="form-title">Masuk ke akun Anda.</h2>
-                    </div>
+                <section class="av-login-card" aria-labelledby="form-title">
+                    <header class="av-card-header">
+                        <h1 id="form-title">Masuk ke AvenirLabs</h1>
+                        <p>Akses riset dan terminal AvenirLabs.</p>
+                    </header>
 
-                    <div v-if="status" class="login-status">{{ status }}</div>
+                    <div v-if="status" class="av-login-status">{{ status }}</div>
 
-                    <form @submit.prevent="submit" class="login-form">
-                        <div class="login-field">
-                            <InputLabel for="email" value="Email" />
-                            <TextInput id="email" type="email" v-model="form.email" required autofocus autocomplete="username" placeholder="nama@email.com" />
-                            <InputError :message="form.errors.email" />
+                    <a href="/auth/google" class="av-google-btn">
+                        <svg class="av-google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                        </svg>
+                        <span>Lanjutkan dengan Google</span>
+                    </a>
+
+                    <div class="av-divider" role="separator"><span>atau</span></div>
+
+                    <form @submit.prevent="submit" class="av-login-form">
+                        <div class="av-field">
+                            <label for="email" class="av-label">Email</label>
+                            <input
+                                id="email"
+                                type="email"
+                                v-model="form.email"
+                                required
+                                autofocus
+                                autocomplete="username"
+                                placeholder="nama@email.com"
+                                class="av-input"
+                            />
+                            <InputError :message="form.errors.email" class="av-field-error" />
                         </div>
 
-                        <div class="login-field">
-                            <div class="login-field-heading">
-                                <InputLabel for="password" value="Kata sandi" />
-                                <Link v-if="canResetPassword" :href="route('password.request')">Lupa kata sandi?</Link>
+                        <div class="av-field">
+                            <div class="av-label-row">
+                                <label for="password" class="av-label">Kata sandi</label>
+                                <Link v-if="canResetPassword" :href="route('password.request')" class="av-forgot-link">
+                                    Lupa kata sandi?
+                                </Link>
                             </div>
-                            <TextInput id="password" type="password" v-model="form.password" required autocomplete="current-password" placeholder="Masukkan kata sandi" />
-                            <InputError :message="form.errors.password" />
+                            <input
+                                id="password"
+                                type="password"
+                                v-model="form.password"
+                                required
+                                autocomplete="current-password"
+                                placeholder="Masukkan kata sandi"
+                                class="av-input"
+                            />
+                            <InputError :message="form.errors.password" class="av-field-error" />
                         </div>
 
-                        <label class="remember-field">
+                        <label class="av-remember">
                             <Checkbox name="remember" v-model:checked="form.remember" />
                             <span>Ingat saya di perangkat ini</span>
                         </label>
 
-                        <PrimaryButton class="login-submit" :class="{ 'is-processing': form.processing }" :disabled="form.processing">
-                            {{ form.processing ? 'MEMPROSES...' : 'MASUK' }}
-                        </PrimaryButton>
-
-                        <div class="login-divider"><span>atau lanjutkan dengan</span></div>
-
-                        <a href="/auth/google" class="google-button">
-                            <svg class="google-mark" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-                                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-                                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-                            </svg>
-                            Lanjutkan dengan Google
-                        </a>
-
-                        <p class="login-register">Belum punya akun? <Link :href="route('register')">Daftar gratis</Link></p>
-                        <p class="login-register">Bergabung sebagai Mitra kami? <Link :href="route('mitra')">Daftar di sini</Link></p>
+                        <button
+                            type="submit"
+                            class="av-submit-btn"
+                            :class="{ 'is-processing': form.processing }"
+                            :disabled="form.processing"
+                        >
+                            {{ form.processing ? 'Memproses...' : 'Masuk' }}
+                        </button>
                     </form>
-                </div>
-            </section>
-        </main>
 
-        <Footer />
+                    <div class="av-card-links">
+                        <p class="av-register-line">
+                            Belum punya akun?
+                            <Link :href="route('register')" class="av-register-link">Daftar gratis</Link>
+                        </p>
+                        <p class="av-mitra-line">
+                            Ingin bergabung sebagai Mitra?
+                            <Link :href="route('mitra')" class="av-mitra-link">Daftar di sini</Link>
+                        </p>
+                    </div>
+                </section>
+
+                <p class="av-login-tagline">Riset independen dan data pasar</p>
+            </div>
+        </main>
     </div>
 </template>
 
 <style scoped>
-:global(html) { scroll-behavior: smooth; background: #fff; }
-:global(body) { margin: 0; background: #fff; }
-.login-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; --muted: #667069; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
-.login-page *, .login-page *::before, .login-page *::after { box-sizing: border-box; border-radius: 0 !important; }
-.login-page a, .login-page button { color: inherit; }
-.login-page a:focus-visible, .login-page button:focus-visible, .login-page input:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
-
-.login-shell { width: min(100% - 40px, 1120px); margin-inline: auto; }
-.login-briefing { background: var(--ink); color: var(--paper); border-bottom: 1px solid rgba(255,255,255,0.08); }
-.login-briefing-inner { min-height: 42px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; font-size: 11.5px; }
-.login-briefing strong, .login-eyebrow { color: var(--emerald); font-size: 10px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
-.login-briefing a { color: var(--emerald); font-weight: 800; text-decoration: none; }
-.login-briefing a:hover, .login-field-heading a:hover, .login-register a:hover { text-decoration: underline; text-underline-offset: 4px; }
-
-.login-main { flex: 1; display: flex; align-items: center; padding: clamp(40px, 5vw, 68px) 0 clamp(54px, 7vw, 84px); }
-.login-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, 420px); gap: clamp(36px, 5vw, 76px); align-items: start; }
-
-.login-intro { padding-top: 6px; }
-.login-eyebrow { margin: 0 0 16px; }
-.login-intro h1 { max-width: 13ch; margin: 0 0 16px; font-size: clamp(34px, 4.2vw, 56px); font-weight: 900; letter-spacing: -.05em; line-height: 1.02; text-wrap: balance; }
-.login-subtitle { max-width: 44ch; margin: 0 0 36px; color: var(--muted); font-size: 15.5px; line-height: 1.6; text-wrap: pretty; }
-
-.login-notes { border-top: 1px solid var(--ink); max-width: 480px; }
-.login-note-item { display: grid; grid-template-columns: 28px 1fr; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(17, 23, 19, 0.16); }
-.note-num { color: var(--emerald); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 11px; font-weight: 900; margin-top: 2px; }
-.login-note-item strong { display: block; font-size: 13.5px; font-weight: 850; color: var(--ink); margin-bottom: 2px; }
-.login-note-item p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
-
-.login-panel { border: 1px solid var(--ink); background: var(--paper); padding: clamp(24px, 3.2vw, 36px) clamp(20px, 2.8vw, 32px); box-shadow: 4px 4px 0px rgba(17, 23, 19, 0.06); }
-.login-panel-heading { padding-bottom: 18px; border-bottom: 3px solid var(--ink); }
-.login-panel-heading .login-eyebrow { margin-bottom: 10px; }
-.login-panel-heading h2 { margin: 0; font-size: clamp(24px, 2.4vw, 32px); font-weight: 900; letter-spacing: -.04em; line-height: 1.05; }
-.login-status { margin-top: 16px; padding: 10px 14px; border: 1px solid var(--emerald); background: #f0fdf4; color: #166534; font-size: 12.5px; }
-
-.login-form { display: grid; gap: 16px; padding-top: 22px; }
-.login-field { display: grid; gap: 6px; }
-.login-field-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.login-field-heading a { color: var(--emerald); font-size: 11.5px; font-weight: 800; text-decoration: none; }
-.login-page :deep(label) { margin: 0; color: #4b5563; font-size: 10.5px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
-.login-page :deep(input[type='email']), .login-page :deep(input[type='password']) { min-height: 44px; margin: 0; padding: 10px 14px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: none; font-size: 13.5px; }
-.login-page :deep(input::placeholder) { color: #88948b; opacity: .8; }
-.login-page :deep(.text-red-600) { color: #dc2626; font-size: 11.5px; font-weight: 600; }
-
-.remember-field { display: flex; align-items: center; gap: 10px; color: #4b5563; font-size: 12.5px; cursor: pointer; user-select: none; }
-.login-page :deep(input[type='checkbox']) { width: 16px; height: 16px; margin: 0; border: 1px solid var(--ink); accent-color: var(--emerald); }
-
-.login-submit { width: 100%; min-height: 46px; margin-top: 4px; border: 1px solid var(--emerald); background: var(--emerald); color: var(--paper) !important; font: inherit; font-size: 11.5px; font-weight: 900; letter-spacing: .1em; box-shadow: none; cursor: pointer; transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease; }
-.login-submit:hover { border-color: var(--ink); background: var(--ink); }
-.login-submit:active { transform: translateY(1px); }
-.login-submit.is-processing { opacity: .7; cursor: wait; }
-
-.login-divider { display: flex; align-items: center; gap: 12px; color: #718076; font-size: 9.5px; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; margin-block: 2px; }
-.login-divider::before, .login-divider::after { content: ''; flex: 1; height: 1px; background: rgba(17, 23, 19, 0.2); }
-
-.google-button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--ink); background: var(--paper); font-size: 12.5px; font-weight: 800; text-decoration: none; transition: background-color 160ms ease, color 160ms ease, transform 160ms ease; }
-.google-button:hover { background: var(--ink); color: var(--paper); }
-.google-button:active { transform: translateY(1px); }
-.google-mark { width: 16px; height: 16px; }
-
-.login-register { margin: 6px 0 0; color: #667069; font-size: 12.5px; text-align: center; }
-.login-register a { color: var(--emerald); font-weight: 900; text-decoration: none; }
-
-@media (max-width: 900px) {
-    .login-grid { grid-template-columns: 1fr; gap: 42px; }
-    .login-intro h1 { max-width: 14ch; font-size: clamp(32px, 7vw, 44px); }
-    .login-subtitle { margin-bottom: 24px; }
-    .login-panel { max-width: 520px; width: 100%; margin-inline: auto; }
+:global(html),
+:global(body) {
+    margin: 0;
+    background: #070e0b;
 }
 
-@media (max-width: 560px) {
-    .login-shell { width: min(100% - 28px, 1120px); }
-    .login-briefing-inner { grid-template-columns: 1fr; gap: 4px; padding-block: 8px; text-align: center; }
-    .login-main { padding-block: 36px 56px; }
-    .login-intro h1 { font-size: 30px; }
-    .login-subtitle { font-size: 14px; }
-    .login-panel { padding: 22px 18px; }
+.av-login-page {
+    position: relative;
+    min-height: 100dvh;
+    width: 100%;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(ellipse 80% 55% at 50% 0%, rgba(20, 62, 42, 0.42) 0%, transparent 65%),
+        linear-gradient(180deg, #09130f 0%, #070e0b 55%, #060b09 100%);
+    color: #ecf3ee;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Dekorasi bintang tipis & cincin orbit di pinggir (area di belakang kartu tetap polos) */
+.av-login-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 0%, transparent 24%, rgba(0, 0, 0, 0.9) 60%);
+    mask-image: radial-gradient(circle at 50% 50%, transparent 0%, transparent 24%, rgba(0, 0, 0, 0.9) 60%);
+}
+
+.av-stars-layer {
+    position: absolute;
+    inset: 0;
+    background-repeat: repeat;
+}
+
+.av-stars-sm {
+    background-image:
+        radial-gradient(1px 1px at 12% 18%, rgba(210, 240, 224, 0.45), transparent),
+        radial-gradient(1px 1px at 26% 72%, rgba(210, 240, 224, 0.35), transparent),
+        radial-gradient(1px 1px at 78% 24%, rgba(210, 240, 224, 0.4), transparent),
+        radial-gradient(1px 1px at 88% 66%, rgba(210, 240, 224, 0.35), transparent),
+        radial-gradient(1px 1px at 42% 12%, rgba(210, 240, 224, 0.25), transparent),
+        radial-gradient(1px 1px at 64% 86%, rgba(210, 240, 224, 0.35), transparent),
+        radial-gradient(1px 1px at 8% 48%, rgba(210, 240, 224, 0.35), transparent),
+        radial-gradient(1px 1px at 93% 40%, rgba(210, 240, 224, 0.35), transparent);
+    background-size: 320px 320px;
+}
+
+.av-stars-md {
+    background-image:
+        radial-gradient(1.5px 1.5px at 18% 34%, rgba(110, 231, 168, 0.45), transparent),
+        radial-gradient(1.5px 1.5px at 84% 19%, rgba(110, 231, 168, 0.35), transparent),
+        radial-gradient(1.5px 1.5px at 14% 82%, rgba(226, 244, 233, 0.4), transparent),
+        radial-gradient(1.5px 1.5px at 86% 78%, rgba(226, 244, 233, 0.35), transparent);
+    background-size: 460px 460px;
+}
+
+.av-orbit-ring {
+    position: absolute;
+    border-radius: 9999px;
+    border: 1px solid rgba(110, 231, 168, 0.08);
+}
+
+.av-orbit-tr {
+    width: 340px;
+    height: 340px;
+    top: -120px;
+    right: -120px;
+}
+
+.av-orbit-bl {
+    width: 380px;
+    height: 380px;
+    bottom: -150px;
+    left: -140px;
+}
+
+.av-login-main {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+}
+
+.av-login-stack {
+    width: 100%;
+    max-width: 410px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.av-brand-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+    text-decoration: none;
+}
+
+.av-brand-logo {
+    height: 26px;
+    width: auto;
+    object-fit: contain;
+}
+
+.av-login-card {
+    width: 100%;
+    background: #0c1612;
+    border: 1px solid rgba(64, 145, 108, 0.22);
+    border-radius: 14px;
+    padding: 26px 24px 22px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.av-card-header h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: #f4faf6;
+}
+
+.av-card-header p {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: #8ea69a;
+    line-height: 1.4;
+}
+
+.av-login-status {
+    margin-top: 14px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(53, 214, 143, 0.35);
+    background: rgba(53, 214, 143, 0.1);
+    color: #86efac;
+    font-size: 12px;
+}
+
+.av-google-btn {
+    margin-top: 18px;
+    width: 100%;
+    min-height: 42px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #111e18;
+    border: 1px solid rgba(110, 231, 168, 0.2);
+    border-radius: 10px;
+    color: #edf6f0;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.av-google-btn:hover {
+    background: #172820;
+    border-color: rgba(110, 231, 168, 0.4);
+}
+
+.av-google-icon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.av-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0;
+    color: #6b8477;
+    font-size: 11.5px;
+}
+
+.av-divider::before,
+.av-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(141, 167, 154, 0.16);
+}
+
+.av-login-form {
+    display: grid;
+    gap: 14px;
+}
+
+.av-field {
+    display: grid;
+    gap: 6px;
+}
+
+.av-label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.av-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #d6e4dc;
+}
+
+.av-forgot-link {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #4ade80;
+    text-decoration: none;
+}
+
+.av-forgot-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.av-input {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 12px;
+    background: #080f0c;
+    border: 1px solid rgba(141, 167, 154, 0.2);
+    border-radius: 9px;
+    color: #f3f9f5;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.av-input::placeholder {
+    color: #5d7569;
+}
+
+.av-input:focus {
+    border-color: #35d68f;
+    box-shadow: 0 0 0 3px rgba(53, 214, 143, 0.14);
+}
+
+.av-field-error :deep(p),
+.av-field-error {
+    color: #fb7185 !important;
+    font-size: 11.5px;
+    margin: 0;
+}
+
+.av-remember {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #8ea69a;
+    cursor: pointer;
+    user-select: none;
+}
+
+.av-remember :deep(input[type='checkbox']) {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    border: 1px solid rgba(141, 167, 154, 0.35);
+    background: #080f0c;
+    accent-color: #4ade80;
+}
+
+.av-submit-btn {
+    width: 100%;
+    min-height: 42px;
+    margin-top: 2px;
+    border: 0;
+    border-radius: 10px;
+    background: #5ce085;
+    color: #07140c;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.av-submit-btn:hover:not(:disabled) {
+    background: #72e897;
+}
+
+.av-submit-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.av-submit-btn.is-processing {
+    opacity: 0.72;
+    cursor: wait;
+}
+
+.av-card-links {
+    margin-top: 16px;
+    display: grid;
+    gap: 6px;
+    text-align: center;
+}
+
+.av-register-line,
+.av-mitra-line {
+    margin: 0;
+    font-size: 12px;
+    color: #8ea69a;
+}
+
+.av-register-link {
+    color: #edf6f0;
+    font-weight: 700;
+    text-decoration: none;
+    margin-left: 3px;
+}
+
+.av-register-link:hover,
+.av-mitra-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.av-mitra-link {
+    color: #4ade80;
+    font-weight: 600;
+    text-decoration: none;
+    margin-left: 3px;
+}
+
+.av-login-tagline {
+    margin: 16px 0 0;
+    font-size: 11.5px;
+    color: #5e7669;
+    text-align: center;
+}
+
+/* Optimasi khusus layar HP sempit (363 px ke bawah) */
+@media (max-width: 420px) {
+    .av-login-main {
+        padding: 16px 12px;
+    }
+
+    .av-brand-link {
+        margin-bottom: 14px;
+    }
+
+    .av-brand-logo {
+        height: 22px;
+    }
+
+    .av-login-card {
+        padding: 20px 16px 18px;
+        border-radius: 12px;
+    }
+
+    .av-card-header h1 {
+        font-size: 20px;
+    }
+
+    .av-card-header p {
+        font-size: 12.5px;
+    }
+
+    .av-google-btn {
+        margin-top: 14px;
+        min-height: 40px;
+    }
+
+    .av-divider {
+        margin: 12px 0;
+    }
+
+    .av-login-form {
+        gap: 11px;
+    }
+
+    .av-input,
+    .av-submit-btn {
+        min-height: 40px;
+    }
+
+    .av-card-links {
+        margin-top: 14px;
+    }
+
+    .av-login-tagline {
+        margin-top: 12px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .login-page *, .login-page *::before, .login-page *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    .av-login-page *,
+    .av-login-page *::before,
+    .av-login-page *::after {
+        transition-duration: 0.01ms !important;
+    }
 }
 </style>
