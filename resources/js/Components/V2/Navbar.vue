@@ -230,12 +230,12 @@ onBeforeUnmount(() => {
           :src="isDark ? '/images/logo-navbar-dark.png' : '/images/logo-navbar-light.png'"
           alt="AvenirLabs"
           width="154"
-          height="42"
-          class="block h-auto w-[120px] object-contain xs:w-[134px] sm:w-[150px]"
+          height="24"
+          class="block h-auto w-[118px] object-contain xs:w-[130px] sm:w-[144px]"
         >
       </Link>
 
-      <nav class="hidden min-w-0 items-center justify-center gap-3 lg:flex xl:gap-5" aria-label="Navigasi utama">
+      <nav class="hidden min-w-0 pl-4 gap-3 items-center justify-start lg:flex xl:gap-5" aria-label="Navigasi utama">
         <template v-for="item in primaryLinks" :key="item.key">
           <div v-if="item.children" ref="makroMenu" class="relative">
             <button
