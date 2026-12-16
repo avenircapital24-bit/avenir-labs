@@ -508,7 +508,7 @@ const handleCloseModal = () => {
         </div>
       </section>
 
-      <section class="pricing-section shell" aria-labelledby="pricing-title">
+      <section id="paket" class="pricing-section shell" aria-labelledby="pricing-title">
         <div class="section-heading">
           <div>
             <p class="eyebrow">PILIH AKSES</p>

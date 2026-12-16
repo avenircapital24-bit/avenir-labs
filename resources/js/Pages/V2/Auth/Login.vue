@@ -73,6 +73,13 @@ const submit = () => {
                     <header class="av-card-header">
                         <h1 id="form-title">{{ intendedContext?.title || 'Masuk ke AvenirLabs' }}</h1>
                         <p>{{ intendedContext?.subtitle || 'Akses riset dan terminal AvenirLabs.' }}</p>
+                        <Link
+                            v-if="intendedContext?.packages_url"
+                            :href="intendedContext.packages_url"
+                            class="av-packages-link"
+                        >
+                            Lihat paket yang mencakup fitur ini →
+                        </Link>
                     </header>
 
                     <div v-if="status" class="av-login-status">{{ status }}</div>
@@ -293,6 +300,20 @@ const submit = () => {
     font-size: 13px;
     color: #8ea69a;
     line-height: 1.4;
+}
+
+.av-packages-link {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #5ce085;
+    text-decoration: none;
+}
+
+.av-packages-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .av-login-status {
