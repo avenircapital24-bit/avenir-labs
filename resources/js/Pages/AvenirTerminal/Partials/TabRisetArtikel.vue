@@ -140,17 +140,17 @@ onUnmounted(() => {
 
 <template>
   <div class="view" id="v-content">
-    <div class="terminal-content-tab space-y-5">
+    <div class="terminal-content-tab w-full space-y-5" style="grid-column: 1 / -1;">
       <!-- Header & Filter Bar -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--line)]">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-soft,rgba(255,255,255,0.08))]">
         <div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2.5">
             <h2 class="text-base sm:text-lg font-extrabold tracking-tight text-[var(--text)]">
               Riset &amp; Artikel Emiten
             </h2>
             <span
               v-if="currentSymbol"
-              class="px-2 py-0.5 text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-500 dark:text-emerald-300 border border-emerald-500/30"
+              class="px-2 py-0.5 text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-500 dark:text-emerald-300 border border-emerald-500/30 rounded"
             >
               {{ currentSymbol }}
             </span>
@@ -161,34 +161,34 @@ onUnmounted(() => {
         </div>
 
         <!-- Filter Pills -->
-        <div class="flex flex-wrap items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
           <button
             type="button"
             @click="activeFilter = 'all'"
-            class="px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer"
+            class="px-3 py-1.5 text-xs font-bold border rounded transition-colors cursor-pointer"
             :class="activeFilter === 'all'
               ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-300 border-emerald-500/40'
-              : 'bg-transparent text-[var(--muted)] border-[var(--line)] hover:text-[var(--text)]'"
+              : 'bg-transparent text-[var(--muted)] border-[var(--border-soft,rgba(255,255,255,0.1))] hover:text-[var(--text)]'"
           >
             Semua ({{ counts.all }})
           </button>
           <button
             type="button"
             @click="activeFilter = 'research'"
-            class="px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer"
+            class="px-3 py-1.5 text-xs font-bold border rounded transition-colors cursor-pointer"
             :class="activeFilter === 'research'
               ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-300 border-emerald-500/40'
-              : 'bg-transparent text-[var(--muted)] border-[var(--line)] hover:text-[var(--text)]'"
+              : 'bg-transparent text-[var(--muted)] border-[var(--border-soft,rgba(255,255,255,0.1))] hover:text-[var(--text)]'"
           >
             Laporan Riset ({{ counts.research }})
           </button>
           <button
             type="button"
             @click="activeFilter = 'article'"
-            class="px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer"
+            class="px-3 py-1.5 text-xs font-bold border rounded transition-colors cursor-pointer"
             :class="activeFilter === 'article'
               ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-300 border-emerald-500/40'
-              : 'bg-transparent text-[var(--muted)] border-[var(--line)] hover:text-[var(--text)]'"
+              : 'bg-transparent text-[var(--muted)] border-[var(--border-soft,rgba(255,255,255,0.1))] hover:text-[var(--text)]'"
           >
             Artikel ({{ counts.article }})
           </button>
@@ -196,16 +196,16 @@ onUnmounted(() => {
       </div>
 
       <!-- Loading State -->
-      <div v-if="isLoading" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div v-if="isLoading" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         <div
           v-for="n in 3"
           :key="n"
-          class="p-4 border border-[var(--line)] bg-[var(--card)] animate-pulse space-y-3"
+          class="p-4 border border-[var(--border-soft,rgba(255,255,255,0.08))] bg-[var(--bg)] rounded-lg animate-pulse space-y-3"
         >
-          <div class="h-3 w-24 bg-slate-500/20"></div>
-          <div class="h-5 w-4/5 bg-slate-500/20"></div>
-          <div class="h-3 w-full bg-slate-500/15"></div>
-          <div class="h-3 w-2/3 bg-slate-500/15"></div>
+          <div class="h-36 w-full bg-slate-500/15 rounded"></div>
+          <div class="h-3 w-24 bg-slate-500/20 rounded"></div>
+          <div class="h-5 w-4/5 bg-slate-500/20 rounded"></div>
+          <div class="h-3 w-full bg-slate-500/15 rounded"></div>
         </div>
       </div>
 
@@ -227,7 +227,7 @@ onUnmounted(() => {
       <!-- Empty State -->
       <div
         v-else-if="combinedItems.length === 0"
-        class="p-8 sm:p-10 border border-[var(--line)] bg-[var(--card)] text-center space-y-2"
+        class="p-8 sm:p-10 border border-[var(--border-soft,rgba(255,255,255,0.08))] bg-[var(--bg)] rounded-lg text-center space-y-2"
       >
         <div class="text-sm font-bold text-[var(--text)]">
           Belum ada {{ activeFilter === 'research' ? 'laporan riset' : activeFilter === 'article' ? 'artikel' : 'riset atau artikel' }} untuk {{ currentSymbol || 'emiten ini' }}
@@ -238,31 +238,40 @@ onUnmounted(() => {
       </div>
 
       <!-- Content Cards -->
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         <a
           v-for="item in combinedItems"
           :key="`${item.type}-${item.id}`"
           :href="item.url"
           target="_blank"
           rel="noopener noreferrer"
-          class="group flex flex-col justify-between border border-[var(--line)] bg-[var(--card)] hover:border-emerald-500/50 transition-all overflow-hidden"
+          class="group flex flex-col justify-between border border-[var(--border-soft,rgba(255,255,255,0.08))] bg-[var(--bg)] hover:border-emerald-500/50 rounded-lg transition-all overflow-hidden shadow-sm"
         >
-          <div>
-            <!-- Optional Cover -->
-            <div v-if="item.image" class="w-full h-36 overflow-hidden border-b border-[var(--line)] bg-black/20">
+          <div class="flex-1 flex flex-col">
+            <!-- Cover or Subtle Branded Banner -->
+            <div class="w-full h-40 overflow-hidden border-b border-[var(--border-soft,rgba(255,255,255,0.08))] bg-gradient-to-br from-emerald-950/70 via-[#0d1813] to-[#0a110e] relative">
               <img
+                v-if="item.image"
                 :src="item.image"
                 :alt="item.title"
                 loading="lazy"
                 class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
               />
+              <div v-else class="w-full h-full flex flex-col items-center justify-center gap-1.5 px-4 text-center">
+                <span class="px-2.5 py-0.5 text-[11px] font-mono font-bold tracking-wider text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 rounded">
+                  {{ currentSymbol || 'AVENIR' }}
+                </span>
+                <span class="text-[11px] font-semibold text-slate-400">
+                  {{ item.type === 'research' ? 'Laporan Riset Emiten' : 'Artikel Analisis' }}
+                </span>
+              </div>
             </div>
 
-            <div class="p-4 space-y-2.5">
+            <div class="p-4 space-y-2.5 flex-1">
               <!-- Badges -->
               <div class="flex flex-wrap items-center gap-1.5">
                 <span
-                  class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider border"
+                  class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider border rounded"
                   :class="item.type === 'research'
                     ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-300 border-emerald-500/30'
                     : 'bg-sky-500/15 text-sky-500 dark:text-sky-300 border-sky-500/30'"
@@ -272,21 +281,21 @@ onUnmounted(() => {
 
                 <span
                   v-if="item.category"
-                  class="px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)] border border-[var(--line)]"
+                  class="px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)] border border-[var(--border-soft,rgba(255,255,255,0.1))] rounded"
                 >
                   {{ item.category }}
                 </span>
 
                 <span
                   v-if="item.recommendation"
-                  class="px-2 py-0.5 text-[10px] font-bold bg-amber-500/15 text-amber-500 dark:text-amber-300 border border-amber-500/30 uppercase"
+                  class="px-2 py-0.5 text-[10px] font-bold bg-amber-500/15 text-amber-500 dark:text-amber-300 border border-amber-500/30 uppercase rounded"
                 >
                   {{ item.recommendation }}
                 </span>
 
                 <span
                   v-if="item.is_premium"
-                  class="px-2 py-0.5 text-[10px] font-bold bg-emerald-600/20 text-emerald-400 border border-emerald-500/30"
+                  class="px-2 py-0.5 text-[10px] font-bold bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 rounded"
                 >
                   Premium
                 </span>
@@ -318,7 +327,7 @@ onUnmounted(() => {
           </div>
 
           <!-- Footer Meta & CTA -->
-          <div class="px-4 py-3 border-t border-[var(--line)] flex items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
+          <div class="px-4 py-3 border-t border-[var(--border-soft,rgba(255,255,255,0.08))] flex items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
             <span class="truncate">
               {{ item.author }}<template v-if="item.date_label"> · {{ item.date_label }}</template>
             </span>
