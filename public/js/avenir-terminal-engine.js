@@ -13332,6 +13332,10 @@ function drawValuation(code) {
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
 
   const secLabel = (secName === 'Energy' || secName === 'Energi') ? 'Energi' : secName;
+  const isLight = (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset.theme === 'light');
+  const isHeroLoss = (M === 'pe' && isLoss);
+  // Emiten: putih di dark theme, hitam di light theme. Rugi tetap merah.
+  const heroColor = isHeroLoss ? '#ff5c72' : (isLight ? '#101411' : '#fafafa');
 
   // Kembalikan blok 6 KPI dengan tampilan kartu rapi & responsif (mobile & desktop) tanpa sub-sektor
   if ($('vlHead')) {
@@ -13346,7 +13350,7 @@ function drawValuation(code) {
     const mktValTxt = mktLatestVal != null ? nf(mktLatestVal) + '×' : '—';
 
     $('vlHead').innerHTML =
-      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:${isLoss ? '#ff5c72' : '#00f59b'};box-shadow:0 0 6px ${isLoss ? '#ff5c72' : '#00f59b'};"></span>${MN} TTM</span><span class="v" style="color:${isLoss ? '#ff5c72' : '#00f59b'};font-weight:700;">${curDisplay}</span></div>` +
+      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:${heroColor};box-shadow:0 0 5px ${heroColor}66;"></span>${MN} TTM</span><span class="v" style="color:${isLoss ? '#ff5c72' : '#00f59b'};font-weight:700;">${curDisplay}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};"><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:${statusCol}18;border:1px solid ${statusCol}44;font-size:12px;line-height:1.4;">${valStatus}</span></span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:rgba(0,245,155,0.7);"></span>Kisaran Wajar</span><span class="v" style="color:#e2e8f0;">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
@@ -13374,10 +13378,6 @@ function drawValuation(code) {
     const cvs = document.getElementById('vlChart');
     const ctx = (cvs && typeof cvs.getContext === 'function') ? cvs.getContext('2d') : null;
     const chH = (cvs && cvs.parentElement ? cvs.parentElement.clientHeight : (cvs ? cvs.clientHeight : 280)) || 280;
-    const isLight = (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset.theme === 'light');
-    const isHeroLoss = (M === 'pe' && isLoss);
-    // Emiten: putih di dark theme, hitam di light theme. Rugi tetap merah.
-    const heroColor = isHeroLoss ? '#ff5c72' : (isLight ? '#101411' : '#fafafa');
     let heroGradient = 'transparent';
     if (ctx && isHeroLoss) {
       const g = ctx.createLinearGradient(0, 10, 0, chH);
