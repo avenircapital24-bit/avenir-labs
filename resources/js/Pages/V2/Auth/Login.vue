@@ -11,6 +11,10 @@ defineProps({
     status: {
         type: String,
     },
+    intendedContext: {
+        type: Object,
+        default: null,
+    },
 });
 
 const form = useForm({
@@ -67,8 +71,8 @@ const submit = () => {
 
                 <section class="av-login-card" aria-labelledby="form-title">
                     <header class="av-card-header">
-                        <h1 id="form-title">Masuk ke AvenirLabs</h1>
-                        <p>Akses riset dan terminal AvenirLabs.</p>
+                        <h1 id="form-title">{{ intendedContext?.title || 'Masuk ke AvenirLabs' }}</h1>
+                        <p>{{ intendedContext?.subtitle || 'Akses riset dan terminal AvenirLabs.' }}</p>
                     </header>
 
                     <div v-if="status" class="av-login-status">{{ status }}</div>

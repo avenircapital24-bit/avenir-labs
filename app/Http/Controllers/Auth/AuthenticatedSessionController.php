@@ -16,11 +16,42 @@ class AuthenticatedSessionController extends Controller
     /**
      * Display the login view.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
+        $intendedUrl = (string) $request->session()->get('url.intended', '');
+        $intendedPath = (string) (parse_url($intendedUrl, PHP_URL_PATH) ?? '');
+
+        $intendedContext = null;
+        if (str_starts_with($intendedPath, '/avenir-terminal') || str_starts_with($intendedPath, '/desk-brief/terminal')) {
+            $intendedContext = [
+                'target' => 'terminal',
+                'title' => 'Masuk ke Avenir Terminal',
+                'subtitle' => 'Masuk untuk membuka Avenir Terminal. Diperlukan akun aktif dengan akses Terminal (Trial / Berlangganan).',
+            ];
+        } elseif (str_starts_with($intendedPath, '/desk-brief/ownership')) {
+            $intendedContext = [
+                'target' => 'ownership',
+                'title' => 'Masuk ke Ownership Intel',
+                'subtitle' => 'Masuk untuk membuka Ownership Intelligence. Diperlukan akun aktif dengan akses Ownership.',
+            ];
+        } elseif (str_starts_with($intendedPath, '/desk-brief')) {
+            $intendedContext = [
+                'target' => 'desk-brief',
+                'title' => 'Masuk ke Desk Brief',
+                'subtitle' => 'Masuk untuk membuka Desk Brief. Diperlukan akun aktif dengan akses Desk Brief.',
+            ];
+        } elseif (str_starts_with($intendedPath, '/watchlist')) {
+            $intendedContext = [
+                'target' => 'watchlist',
+                'title' => 'Masuk ke Watchlist',
+                'subtitle' => 'Masuk untuk membuka Watchlist. Diperlukan akun aktif dengan akses Watchlist.',
+            ];
+        }
+
         return Inertia::render('V2/Auth/Login', [
             'canResetPassword' => Route::has('password.request'),
             'status' => session('status'),
+            'intendedContext' => $intendedContext,
         ]);
     }
 
