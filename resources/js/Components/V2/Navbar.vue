@@ -225,10 +225,10 @@ onBeforeUnmount(() => {
 <template>
   <header class="sticky top-0 z-40 w-full border-b border-brand-border bg-brand-header text-brand-header-text transition-colors">
     <div data-app-topbar class="mx-auto flex h-[62px] sm:h-[68px] w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6 lg:grid lg:grid-cols-[minmax(150px,auto)_minmax(0,1fr)_auto] lg:gap-6 lg:px-0">
-      <Link href="/" class="inline-flex w-fit shrink-0 items-center" aria-label="Avenir Research, halaman utama V2">
+      <Link href="/" class="inline-flex w-fit shrink-0 items-center" aria-label="AvenirLabs, halaman utama">
         <img
-          src="/images/logo.png"
-          alt="Avenir Research"
+          :src="isDark ? '/images/logo-navbar-dark.png' : '/images/logo-navbar-light.png'"
+          alt="AvenirLabs"
           width="154"
           height="42"
           class="block h-auto w-[120px] object-contain xs:w-[134px] sm:w-[150px]"
