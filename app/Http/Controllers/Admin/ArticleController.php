@@ -83,6 +83,7 @@ class ArticleController extends Controller
         $data = $request->validate([
             'title' => 'required|string|max:255',
             'category' => 'nullable|string|max:255',
+            'primary_ticker' => 'nullable|string|max:20',
             'badge' => 'nullable|string|max:255',
             'sentiment' => 'nullable|in:positive,neutral,negative',
             'excerpt' => 'nullable|string',
@@ -101,6 +102,10 @@ class ArticleController extends Controller
             'schema_type' => 'nullable|string|max:50',
             'structured_data' => 'nullable|string',
         ]);
+
+        $data['primary_ticker'] = !empty($data['primary_ticker'])
+            ? strtoupper(preg_replace('/\.JK$/i', '', trim((string) $data['primary_ticker'])))
+            : null;
 
         $data['slug'] = Str::slug($data['title']);
         $count = Article::where('slug', 'LIKE', $data['slug'] . '%')->count();
@@ -147,6 +152,7 @@ class ArticleController extends Controller
         $data = $request->validate([
             'title' => 'required|string|max:255',
             'category' => 'nullable|string|max:255',
+            'primary_ticker' => 'nullable|string|max:20',
             'badge' => 'nullable|string|max:255',
             'sentiment' => 'nullable|in:positive,neutral,negative',
             'excerpt' => 'nullable|string',
@@ -165,6 +171,10 @@ class ArticleController extends Controller
             'schema_type' => 'nullable|string|max:50',
             'structured_data' => 'nullable|string',
         ]);
+
+        $data['primary_ticker'] = !empty($data['primary_ticker'])
+            ? strtoupper(preg_replace('/\.JK$/i', '', trim((string) $data['primary_ticker'])))
+            : null;
 
         if ($data['title'] !== $article->title) {
             $data['slug'] = Str::slug($data['title']);

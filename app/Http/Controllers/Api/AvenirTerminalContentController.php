@@ -87,7 +87,7 @@ class AvenirTerminalContentController extends Controller
                 'updated_at',
             ])
             ->where('status', 'published')
-            ->whereHas('tickers', fn ($q) => $q->whereRaw('UPPER(symbol) = ?', [$cleanSymbol]))
+            ->whereRaw('UPPER(primary_ticker) = ?', [$cleanSymbol])
             ->orderByDesc('published_at')
             ->orderByDesc('updated_at')
             ->orderByDesc('created_at')

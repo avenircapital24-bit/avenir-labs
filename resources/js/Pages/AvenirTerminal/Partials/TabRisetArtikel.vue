@@ -230,7 +230,7 @@ onUnmounted(() => {
         class="p-8 sm:p-10 border border-[var(--border-soft,rgba(255,255,255,0.08))] bg-[var(--bg)] rounded-lg text-center space-y-2"
       >
         <div class="text-sm font-bold text-[var(--text)]">
-          Belum ada {{ activeFilter === 'research' ? 'laporan riset' : activeFilter === 'article' ? 'artikel' : 'riset atau artikel' }} untuk {{ currentSymbol || 'emiten ini' }}
+          {{ activeFilter === 'research' ? 'Belum ada laporan riset untuk emiten ini.' : activeFilter === 'article' ? 'Belum ada artikel untuk emiten ini.' : 'Belum ada riset atau artikel untuk emiten ini.' }}
         </div>
         <p class="text-xs text-[var(--muted)] max-w-md mx-auto">
           Tab ini hanya menampilkan laporan riset dan artikel yang ditautkan ke kode emiten {{ currentSymbol || 'terpilih' }}.

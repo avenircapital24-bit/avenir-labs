@@ -39,6 +39,7 @@ const form = useForm({
   _method: isEdit ? 'PUT' : 'POST',
   title: props.article?.title || '',
   category: props.article?.category || 'Edukasi',
+  primary_ticker: props.article?.primary_ticker || '',
   badge: props.article?.badge || '',
   sentiment: props.article?.sentiment || '',
   excerpt: props.article?.excerpt || '',
@@ -1960,6 +1961,20 @@ const insertDivider = () => {
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
                 placeholder="Contoh: Hot, Trending, Info"
               />
+            </div>
+
+            <div class="space-y-1">
+              <label for="primary_ticker" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Emiten Utama (Opsional)</label>
+              <input 
+                id="primary_ticker"
+                v-model="form.primary_ticker"
+                @input="form.primary_ticker = (form.primary_ticker || '').toUpperCase()"
+                type="text" 
+                maxlength="20"
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
+                placeholder="Contoh: AADI, BBCA (kosongkan jika artikel umum/makro)"
+              />
+              <p class="text-[11px] text-slate-500">Isi hanya jika artikel membahas emiten tersebut sebagai topik utama agar muncul di tab Riset &amp; Artikel Terminal.</p>
             </div>
 
             <div class="space-y-1">
