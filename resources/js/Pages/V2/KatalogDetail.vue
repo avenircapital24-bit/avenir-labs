@@ -475,7 +475,7 @@ watch(() => props.research.content, enhanceContent);
                     :href="`/katalog/${research.id}/download`"
                     target="_blank"
                     download
-                    class="pdf-action inline-flex min-h-11 items-center justify-center gap-2 border border-brand-emerald bg-brand-emerald px-5 font-mono text-[11px] font-black uppercase tracking-[0.1em] text-white transition-colors hover:bg-brand-ink"
+                    class="pdf-action inline-flex min-h-11 items-center justify-center gap-2 border border-brand-primary bg-brand-primary px-5 font-mono text-[11px] font-black uppercase tracking-[0.1em] text-brand-primary-ink transition-colors hover:bg-brand-ink hover:text-brand-paper"
                   >
                     <Download :size="15" /> Unduh Dokumen PDF
                   </a>

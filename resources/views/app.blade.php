@@ -4,7 +4,27 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <meta name="theme-color" content="#090b0a">
+        <meta name="theme-color" content="#08110D">
+        <script>
+            (function () {
+                var savedTheme = null;
+                try {
+                    savedTheme = localStorage.getItem('avenir-theme');
+                } catch (e) {}
+                var theme = savedTheme === 'light' ? 'light' : 'dark';
+                var root = document.documentElement;
+                root.dataset.theme = theme;
+                if (theme === 'dark') {
+                    root.classList.add('dark');
+                } else {
+                    root.classList.remove('dark');
+                }
+                var metaTheme = document.querySelector('meta[name="theme-color"]');
+                if (metaTheme) {
+                    metaTheme.setAttribute('content', theme === 'dark' ? '#08110D' : '#F5F8F6');
+                }
+            })();
+        </script>
 
         @php
             $siteNameSetting = \App\Models\Setting::getValue('site_name', 'Avenir Research');
@@ -109,14 +129,21 @@
         @vite(['resources/js/app.js'])
         <style>
             html, body {
-                background-color: var(--brand-paper, #090b0a) !important;
-                color: var(--brand-ink, #f8fafc);
+                background-color: var(--brand-paper, #08110D) !important;
+                color: var(--brand-ink, #ECF3EE);
                 margin: 0;
                 padding: 0;
             }
+            html[data-theme='light'], html[data-theme='light'] body {
+                background-color: var(--brand-paper, #F5F8F6) !important;
+                color: var(--brand-ink, #101914);
+            }
             #app {
                 min-height: 100vh;
-                background-color: var(--brand-paper, #090b0a);
+                background-color: var(--brand-paper, #08110D);
+            }
+            html[data-theme='light'] #app {
+                background-color: var(--brand-paper, #F5F8F6);
             }
             #app-pre-loader {
                 min-height: 100vh;
@@ -124,11 +151,15 @@
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                background-color: var(--brand-paper, #090b0a);
-                color: var(--brand-ink, #f8fafc);
+                background-color: var(--brand-paper, #08110D);
+                color: var(--brand-ink, #ECF3EE);
                 font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
                 padding: 24px;
                 box-sizing: border-box;
+            }
+            html[data-theme='light'] #app-pre-loader {
+                background-color: var(--brand-paper, #F5F8F6);
+                color: var(--brand-ink, #101914);
             }
             .pre-loader-card {
                 display: flex;
@@ -151,7 +182,7 @@
                 position: absolute;
                 inset: -6px;
                 border-radius: 50%;
-                background: radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0) 70%);
+                background: radial-gradient(circle, rgba(76, 201, 141, 0.28) 0%, rgba(76, 201, 141, 0) 70%);
                 animation: prePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
             }
             .pre-loader-logo {
@@ -160,29 +191,29 @@
                 object-fit: contain;
                 position: relative;
                 z-index: 2;
-                filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.4));
+                filter: drop-shadow(0 0 10px rgba(76, 201, 141, 0.35));
             }
             .pre-loader-brand {
                 font-size: 14px;
                 font-weight: 800;
                 letter-spacing: 0.16em;
                 text-transform: uppercase;
-                color: var(--brand-ink, #f8fafc);
+                color: var(--brand-ink, #ECF3EE);
                 margin-bottom: 6px;
             }
             .pre-loader-brand span {
-                color: var(--brand-emerald, #10b981);
+                color: var(--brand-accent, #5CD69C);
             }
             .pre-loader-sub {
                 font-size: 11px;
-                color: var(--brand-muted, #64748b);
+                color: var(--brand-muted, #97AEA1);
                 letter-spacing: 0.05em;
                 margin-bottom: 22px;
             }
             .pre-loader-track {
                 width: 120px;
                 height: 2px;
-                background: rgba(255, 255, 255, 0.08);
+                background: rgba(151, 174, 161, 0.2);
                 border-radius: 9999px;
                 overflow: hidden;
                 position: relative;
@@ -193,7 +224,7 @@
                 bottom: 0;
                 left: -50%;
                 width: 50%;
-                background: linear-gradient(90deg, transparent, #10b981, #34d399, transparent);
+                background: linear-gradient(90deg, transparent, var(--brand-primary, #4CC98D), var(--brand-accent, #5CD69C), transparent);
                 border-radius: 9999px;
                 animation: preGlide 1.3s ease-in-out infinite;
             }

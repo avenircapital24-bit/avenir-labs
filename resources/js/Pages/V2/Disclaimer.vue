@@ -407,24 +407,25 @@ const openAuth = (tab = 'login') => {
     }
 }
 
-:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #fff; }
-:global(body) { margin: 0; background: #fff; }
-.privacy-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: var(--brand-paper, #F5F8F6); }
+:global(body) { margin: 0; background: var(--brand-paper, #F5F8F6); }
+.privacy-page { --emerald: var(--brand-accent, #1C3327); --ink: var(--brand-ink, #111713); --paper: var(--brand-paper, #F5F8F6); min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 .privacy-page *, .privacy-page *::before, .privacy-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .privacy-page a { color: inherit; }
-.privacy-page a:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
+.privacy-page a:focus-visible { outline: 3px solid var(--brand-focus, var(--emerald)); outline-offset: 3px; }
 .privacy-shell { width: min(100% - 48px, 1440px); margin-inline: auto; }
-.privacy-briefing { background: var(--ink); color: var(--paper); }
+.privacy-briefing { background: #0D1913; color: #F5F8F6; }
 .privacy-briefing-inner { min-height: 46px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px; font-size: 12px; }
 .privacy-briefing strong, .privacy-page .legal-eyebrow, .privacy-page .legal-index p { color: var(--emerald); font-size: 10px; font-weight: 900; letter-spacing: .12em; }
-.privacy-briefing a { color: var(--emerald); font-weight: 800; text-decoration: none; }
+.privacy-briefing strong { color: #5CD69C; }
+.privacy-briefing a { color: #5CD69C; font-weight: 800; text-decoration: none; }
 .privacy-briefing a:hover, .privacy-page .legal-index a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .privacy-container { padding-block: clamp(58px, 8vw, 104px) 96px; }
 .privacy-page .legal-header { margin-bottom: 0; padding-bottom: 38px; border-bottom: 4px solid var(--ink); }
 .privacy-page .legal-eyebrow { margin: 0 0 20px; }
 .privacy-page .legal-header h1 { max-width: 12ch; margin: 0 0 14px; color: var(--ink); font-size: clamp(46px, 6vw, 84px); font-weight: 900; letter-spacing: -.06em; line-height: .94; text-wrap: balance; }
-.privacy-page .legal-subtitle { margin: 0 0 28px; color: #657068; font-size: 13px; }
-.privacy-page .legal-intro { max-width: none; margin: 0; padding: 0 0 0 20px; border-left: 3px solid var(--emerald); background: transparent; color: #39423c; font-size: 17px; line-height: 1.65; }
+.privacy-page .legal-subtitle { margin: 0 0 28px; color: var(--brand-muted, #657068); font-size: 13px; }
+.privacy-page .legal-intro { max-width: none; margin: 0; padding: 0 0 0 20px; border-left: 3px solid var(--emerald); background: transparent; color: var(--ink); font-size: 17px; line-height: 1.65; }
 .privacy-page .legal-layout { display: grid; grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); gap: clamp(44px, 7vw, 112px); padding-top: 60px; }
 .privacy-page .legal-index { align-self: start; position: sticky; top: 112px; display: grid; gap: 12px; }
 .privacy-page .legal-index p { margin: 0 0 8px; }

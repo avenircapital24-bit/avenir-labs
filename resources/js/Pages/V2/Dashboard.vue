@@ -202,34 +202,34 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
   </Head>
 
   <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
-    <a href="#research-catalog" class="fixed left-3 top-3 z-50 -translate-y-24 bg-brand-ink px-4 py-2 text-xs font-bold text-brand-paper focus:translate-y-0">Lewati ke katalog</a>
+    <a href="#research-catalog" class="fixed left-3 top-3 z-50 -translate-y-24 bg-brand-primary px-4 py-2 text-xs font-bold text-brand-primary-ink focus:translate-y-0">Lewati ke katalog</a>
     <Navbar :user="user" active="research" @auth-request="openAuth" />
     <NewMarketStrip />
 
     <main class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
       <header class="grid border-b border-brand-border lg:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
         <div class="flex min-h-[390px] flex-col justify-center px-4 py-12 sm:px-6 sm:py-16 lg:min-h-[520px] lg:px-12 lg:py-20">
-          <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-emerald">Research Desk</p>
+          <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-accent">Research Desk</p>
           <h1 class="mt-4 max-w-[9ch] text-[clamp(3rem,7vw,6.6rem)] font-black leading-[0.88] tracking-[-0.065em]">
             Riset yang Terukur.
           </h1>
           <p class="mt-6 max-w-[52ch] text-[15px] leading-7 text-brand-muted">
             Tesis investasi, valuasi, dan risiko emiten Indonesia yang dapat Anda uji kembali.
           </p>
-          <a href="#research-catalog" class="mt-8 inline-flex min-h-11 w-fit items-center gap-3 border border-brand-ink bg-brand-ink px-5 text-xs font-black text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px">
+          <a href="#research-catalog" class="mt-8 inline-flex min-h-11 w-fit items-center gap-3 border border-brand-primary bg-brand-primary px-5 text-xs font-black text-brand-primary-ink transition hover:bg-brand-primary-hover active:translate-y-px">
             Jelajahi laporan
             <ArrowRight :size="15" :stroke-width="2" aria-hidden="true" />
           </a>
         </div>
 
-        <div class="relative min-h-[430px] overflow-hidden bg-[#101713] text-white lg:min-h-[520px]">
+        <div class="relative min-h-[430px] overflow-hidden bg-[#1C3327] text-white lg:min-h-[520px]">
           <template v-if="featuredReport">
-            <img :src="reportImage(featuredReport)" :alt="featuredReport.title" class="absolute inset-0 h-full w-full object-cover opacity-55" loading="eager">
-            <span class="absolute inset-0 bg-[linear-gradient(180deg,rgba(7,15,10,0.08)_15%,rgba(7,15,10,0.96)_82%)]" aria-hidden="true"></span>
+            <img :src="reportImage(featuredReport)" :alt="featuredReport.title" class="absolute inset-0 h-full w-full object-cover opacity-45" loading="eager">
+            <span class="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,17,13,0.22)_15%,rgba(8,17,13,0.94)_82%)]" aria-hidden="true"></span>
             <div class="relative flex h-full min-h-[430px] flex-col justify-end p-6 sm:p-8 lg:min-h-[520px] lg:p-10">
-              <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">Laporan unggulan</p>
+              <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#5CD69C]">Laporan unggulan</p>
               <Link :href="reportHref(featuredReport)" class="group mt-4 block">
-                <h2 class="max-w-[18ch] text-[clamp(1.8rem,3.2vw,3.2rem)] font-black leading-[0.96] tracking-[-0.045em] group-hover:text-emerald-300">
+                <h2 class="max-w-[18ch] text-[clamp(1.8rem,3.2vw,3.2rem)] font-black leading-[0.96] tracking-[-0.045em] group-hover:text-[#5CD69C]">
                   {{ $formatEditorialTitle(featuredReport.title) }}
                 </h2>
                 <div class="mt-5 grid grid-cols-2 gap-4 border-t border-white/20 pt-4 font-mono text-[10px] text-white/65 sm:grid-cols-3">
@@ -238,7 +238,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
                   <span><b class="block text-white">{{ featuredReport.upside || '-' }}</b>Upside</span>
                 </div>
               </Link>
-              <Link :href="featuredCta.href" class="v2-cta-button mt-7 inline-flex min-h-11 items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
+              <Link :href="featuredCta.href" class="v2-cta-button mt-7 inline-flex min-h-11 items-center justify-between bg-[#4CC98D] px-4 text-xs font-black text-[#07140D] transition hover:bg-white active:translate-y-px">
                 {{ featuredCta.label }}
                 <ArrowRight :size="15" :stroke-width="2" aria-hidden="true" />
               </Link>
@@ -325,7 +325,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
                 <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
               </span>
             </label>
-            <button type="button" class="mt-auto inline-flex h-11 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
+            <button type="button" class="mt-auto inline-flex h-11 items-center justify-center gap-2 border border-brand-primary bg-brand-primary px-4 text-xs font-bold text-brand-primary-ink transition hover:bg-brand-primary-hover active:translate-y-px" @click="resetFilters">
               <SlidersHorizontal :size="14" aria-hidden="true" />
               Reset {{ activeFilterCount ? `(${activeFilterCount})` : '' }}
             </button>
@@ -366,7 +366,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
                     <p class="font-mono text-[11px] font-black text-brand-emerald">{{ displayTicker(report) }}</p>
                     <p class="mt-1 line-clamp-1 text-[11px] text-brand-muted">{{ report.company_name || report.sector || 'Emiten Indonesia' }}</p>
                   </div>
-                  <span class="border px-2 py-1 font-mono text-[9px] font-bold uppercase" :class="report.recommendation?.toUpperCase() === 'SELL' ? 'border-rose-500/50 text-rose-500' : 'border-brand-border text-brand-ink'">{{ report.recommendation || 'Riset' }}</span>
+                  <span class="border px-2 py-1 font-mono text-[9px] font-bold uppercase" :class="report.recommendation?.toUpperCase() === 'SELL' ? 'border-status-down/60 text-status-down' : 'border-brand-border text-brand-ink'">{{ report.recommendation || 'Riset' }}</span>
                 </div>
                 <div class="mt-7 flex-1" :class="viewMode === 'list' ? 'sm:mt-0' : ''">
                   <h4 class="line-clamp-3 text-[20px] font-black leading-tight tracking-[-0.03em] group-hover:text-brand-emerald">{{ $formatEditorialTitle(report.title) }}</h4>
@@ -427,17 +427,17 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
               </ul>
             </section>
 
-            <section class="relative overflow-hidden bg-[#101713] p-5 text-white">
+            <section class="relative overflow-hidden bg-[#1C3327] p-5 text-white">
               <img src="/images/avenir-editorial-desk.webp" alt="Analis menelaah data finansial" class="absolute inset-0 h-full w-full object-cover opacity-20" loading="lazy">
-              <span class="absolute inset-0 bg-[#101713]/80" aria-hidden="true"></span>
+              <span class="absolute inset-0 bg-[#08110D]/75" aria-hidden="true"></span>
               <div class="relative">
                 <h3 class="max-w-[14ch] text-2xl font-black leading-[0.98] tracking-[-0.04em]">
                   {{ isPaidSubscriber ? 'Kelola langganan Anda.' : (isTrial ? 'Tingkatkan paket Anda.' : 'Pilih akses yang sesuai.') }}
                 </h3>
-                <p class="mt-3 text-[13px] leading-6 text-white/65">
+                <p class="mt-3 text-[13px] leading-6 text-[#ECF3EE]/75">
                   {{ isPaidSubscriber ? 'Periksa status masa aktif dan detail fasilitas paket Anda.' : (isTrial ? 'Upgrade ke langganan berbayar untuk membuka akses WhatsApp VIP dan model Excel.' : 'Lihat perbedaan durasi dan akses pada setiap paket Avenir.') }}
                 </p>
-                <Link :href="isPaidSubscriber ? '/profile' : '/langganan'" class="v2-cta-button mt-5 inline-flex min-h-10 w-full items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
+                <Link :href="isPaidSubscriber ? '/profile' : '/langganan'" class="v2-cta-button mt-5 inline-flex min-h-10 w-full items-center justify-between bg-[#4CC98D] px-4 text-xs font-black text-[#07140D] transition hover:bg-white active:translate-y-px">
                   {{ isPaidSubscriber ? 'Pengaturan Profil & Paket' : (isTrial ? 'Upgrade Langganan Sekarang' : 'Bandingkan Paket') }}
                   <ArrowRight :size="14" aria-hidden="true" />
                 </Link>

@@ -125,10 +125,10 @@ const formatNextSession = (dateStr) => {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    border-bottom: 1px solid var(--line, #1D2E26);
+    border-bottom: 1px solid var(--line, #263F32);
     gap: 20px;
     flex-wrap: wrap;
-    background: var(--bg, #070E0B);
+    background: var(--bg, #08110D);
 }
 .ptitle {
     font-size: 20px;
@@ -170,13 +170,13 @@ const formatNextSession = (dateStr) => {
     color: var(--muted, #8DA79A);
 }
 .dsel {
-    background: var(--surface-control, #13201B);
-    border: 1px solid var(--line2, #24382D);
-    color: var(--green, #35D68F);
+    background: var(--surface-control, var(--bg2, #0D1913));
+    border: 1px solid var(--line2, #2B4739);
+    color: var(--green, #34D399);
     font-size: 12px;
     font-weight: 700;
     padding: 4px 10px;
-    border-radius: 6px;
+    border-radius: 4px;
     cursor: pointer;
     outline: none;
     transition: border-color 0.15s;
@@ -195,15 +195,15 @@ const formatNextSession = (dateStr) => {
 .btn {
     font-size: 12px;
     font-weight: 600;
-    border-radius: 7px;
+    border-radius: 4px;
     padding: 8px 13px;
     display: inline-flex;
     align-items: center;
     gap: 7px;
     cursor: pointer;
-    border: 1px solid var(--line2, #24382D);
-    background: var(--surface-control, #13201B);
-    color: var(--ink2, #A3BBAE);
+    border: 1px solid var(--line2, #2B4739);
+    background: var(--surface-control, var(--bg2, #0D1913));
+    color: var(--ink2, #B4C8BC);
     transition: border-color 0.2s;
 }
 .btn.green {

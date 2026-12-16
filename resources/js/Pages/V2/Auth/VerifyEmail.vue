@@ -84,9 +84,9 @@ const verificationLinkSent = computed(
 </template>
 
 <style scoped>
-:global(html) { scroll-behavior: smooth; background: #ffffff !important; }
-:global(body) { margin: 0; background: #ffffff !important; }
-.verify-page { --emerald: #008f5a; --ink: #111713; --paper: #ffffff; --muted: #667069; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+:global(html) { scroll-behavior: smooth; background: var(--brand-paper, #F5F8F6); }
+:global(body) { margin: 0; background: var(--brand-paper, #F5F8F6); }
+.verify-page { --emerald: var(--brand-accent, #1C3327); --primary: var(--brand-primary, #1C3327); --primary-ink: var(--brand-primary-ink, #FFFFFF); --ink: var(--brand-ink, #111713); --paper: var(--brand-paper, #F5F8F6); --surface: var(--brand-surface, #FFFFFF); --muted: var(--brand-muted, #5C6B62); min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 .verify-page *, .verify-page *::before, .verify-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .verify-page a, .verify-page button { color: inherit; }
 .verify-page a:focus-visible, .verify-page button:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
@@ -99,21 +99,21 @@ const verificationLinkSent = computed(
 .verify-content h1 { max-width: 10ch; margin: 0 0 28px; font-size: clamp(48px, 6.4vw, 82px); font-weight: 900; letter-spacing: -.05em; line-height: .98; text-wrap: balance; }
 .verify-description { max-width: 55ch; margin: 0; color: var(--ink); font-size: clamp(16px, 1.35vw, 18px); line-height: 1.6; text-wrap: pretty; }
 .verify-description strong { color: var(--emerald); font-weight: 900; overflow-wrap: anywhere; }
-.verify-success { display: flex; align-items: flex-start; gap: 12px; max-width: 55ch; margin-top: 28px; padding: 14px 16px; border: 1px solid var(--emerald); background: var(--paper); color: var(--ink); font-size: 13px; line-height: 1.55; }
+.verify-success { display: flex; align-items: flex-start; gap: 12px; max-width: 55ch; margin-top: 28px; padding: 14px 16px; border: 1px solid var(--emerald); background: var(--surface); color: var(--ink); font-size: 13px; line-height: 1.55; }
 .success-mark { flex: none; font-weight: 800; }
 .verify-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; margin-top: 36px; }
-.primary-action { min-width: 210px; min-height: 52px; display: inline-flex; align-items: center; justify-content: space-between; gap: 28px; padding: 0 20px; border: 1px solid var(--emerald); background: var(--emerald); color: var(--paper) !important; font: inherit; font-size: 12px; font-weight: 900; letter-spacing: .06em; cursor: pointer; transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease; }
-.primary-action:hover { background: var(--ink); border-color: var(--ink); }
+.primary-action { min-width: 210px; min-height: 52px; display: inline-flex; align-items: center; justify-content: space-between; gap: 28px; padding: 0 20px; border: 1px solid var(--primary); background: var(--primary); color: var(--primary-ink) !important; font: inherit; font-size: 12px; font-weight: 900; letter-spacing: .06em; cursor: pointer; transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease; }
+.primary-action:hover { background: var(--ink); border-color: var(--ink); color: var(--paper) !important; }
 .primary-action:active { transform: translateY(1px); }
 .primary-action:disabled { cursor: wait; opacity: .7; }
 .logout-link { padding: 5px 0; border: 0; border-bottom: 1px solid var(--ink); background: transparent; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
 .logout-link:hover { color: var(--emerald); border-color: var(--emerald); }
 .verify-note { padding: 0 0 4px; }
-.mail-illustration { position: relative; aspect-ratio: 1.48; width: min(100%, 320px); margin: 0 0 28px auto; overflow: hidden; border: 1px solid var(--ink); background: var(--paper); }
+.mail-illustration { position: relative; aspect-ratio: 1.48; width: min(100%, 320px); margin: 0 0 28px auto; overflow: hidden; border: 1px solid var(--ink); background: var(--surface); }
 .mail-stamp { position: absolute; top: 20px; right: 20px; display: grid; place-items: center; width: 42px; height: 50px; border: 1px solid var(--emerald); color: var(--emerald); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; }
 .mail-line { position: absolute; left: 24px; top: 52px; width: 34%; height: 1px; background: var(--ink); }
 .mail-line-long { top: 34px; width: 45%; }
-.mail-fold { position: absolute; inset: 42% -15% -54%; border: 1px solid var(--ink); background: var(--paper); transform: rotate(45deg); }
+.mail-fold { position: absolute; inset: 42% -15% -54%; border: 1px solid var(--ink); background: var(--surface); transform: rotate(45deg); }
 .note-copy { max-width: 320px; margin-left: auto; padding-top: 18px; border-top: 1px solid var(--ink); }
 .note-copy span { font-size: 12px; font-weight: 900; }
 .note-copy p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.65; }

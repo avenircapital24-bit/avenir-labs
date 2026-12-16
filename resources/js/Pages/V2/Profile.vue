@@ -186,7 +186,7 @@ const trackWaJoined = () => {
 
 const inputClass = 'mt-2 block min-h-12 w-full border border-brand-border bg-brand-surface px-4 text-[14px] text-brand-ink outline-none transition-colors placeholder:text-brand-muted/70 focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20 disabled:cursor-not-allowed disabled:bg-brand-soft disabled:text-brand-muted';
 const labelClass = 'block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-brand-muted';
-const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap-2 bg-brand-emerald px-5 font-mono text-[11px] font-black uppercase tracking-[0.1em] text-white transition-colors hover:bg-brand-ink focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-brand-emerald disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-white dark:hover:text-black';
+const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap-2 bg-brand-primary px-5 font-mono text-[11px] font-black uppercase tracking-[0.1em] text-brand-primary-ink transition-colors hover:bg-brand-ink hover:text-brand-paper focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-brand-focus disabled:cursor-not-allowed disabled:opacity-50';
 </script>
 
 <template>
@@ -256,7 +256,7 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
               type="button"
               @click="activateTrial"
               :disabled="activatingTrial"
-              class="mt-4 flex min-h-10 w-full items-center justify-center gap-2 border border-brand-emerald bg-brand-emerald px-4 font-mono text-[10px] font-black uppercase tracking-[0.1em] text-white transition-colors hover:bg-brand-ink disabled:opacity-50"
+              class="mt-4 flex min-h-10 w-full items-center justify-center gap-2 border border-brand-primary bg-brand-primary px-4 font-mono text-[10px] font-black uppercase tracking-[0.1em] text-brand-primary-ink transition-colors hover:bg-brand-ink hover:text-brand-paper disabled:opacity-50"
             >
               {{ activatingTrial ? 'Mengaktifkan...' : 'Aktifkan Trial Sekarang →' }}
             </button>
@@ -467,7 +467,7 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
                       href="https://discord.gg/J2YHTNVm"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 font-mono text-[10px] font-black uppercase tracking-[0.08em] text-brand-paper transition-colors hover:border-brand-emerald hover:bg-brand-emerald"
+                      class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 font-mono text-[10px] font-black uppercase tracking-[0.08em] text-brand-paper transition-colors hover:border-brand-primary hover:bg-brand-primary hover:text-brand-primary-ink"
                     >
                       Buka Discord VIP <ExternalLink :size="12" />
                     </a>
@@ -521,7 +521,7 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
                       target="_blank"
                       rel="noopener noreferrer"
                       @click="trackWaJoined"
-                      class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 border border-brand-emerald bg-brand-emerald px-4 font-mono text-[10px] font-black uppercase tracking-[0.08em] text-white transition-colors hover:bg-brand-ink"
+                      class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 border border-brand-primary bg-brand-primary px-4 font-mono text-[10px] font-black uppercase tracking-[0.08em] text-brand-primary-ink transition-colors hover:bg-brand-ink hover:text-brand-paper"
                     >
                       Gabung WhatsApp <ExternalLink :size="12" />
                     </a>

@@ -224,13 +224,13 @@ const closeBubble = () => {
 <style>
 /* ===== calendar modal (grid bulanan) - unscoped for Teleport ===== */
 .calmodal, .calbubble {
-  --bg:#070E0B; --bg2:#0B1310; --card:#0E1714; --card2:#13201B; --inset:#0B1310;
-  --line:#1D2E26; --line2:#24382D; --line3:#2C4435;
-  --ink:#E6EFE9; --ink2:#A3BBAE; --muted:#8DA79A; --faint:#5A7268;
-  --green:#35D68F; --green2:#2BBF7E; --greend:#1F9E68; --greensoft:rgba(53,214,143,.12);
-  --red:#F2596E; --redsoft:rgba(242,89,110,.12); --reddim:#A32F43;
-  --amber:#E9B44C; --gold:#C9A227; --blue:#4EA8C9;
-  --surface-control:#13201B; --surface-selected:#192A23; --modal-surface-hover:#111B17;
+  --bg:#08110D; --bg2:#0D1913; --card:var(--bg); --card2:#1C3327; --inset:#0E1B15;
+  --line:#263F32; --line2:#2B4739; --line3:#355646;
+  --ink:#ECF3EE; --ink2:#B4C8BC; --muted:#97AEA1; --faint:#677A70;
+  --green:#34D399; --green2:#2BBF7E; --greend:#1F9E68; --greensoft:rgba(52,211,153,.14);
+  --red:#F87171; --redsoft:rgba(248,113,113,.14); --reddim:#A32F43;
+  --amber:#FBBF24; --gold:#C9A227; --blue:#4EA8C9;
+  --surface-control:var(--bg2); --surface-selected:#1C3327; --modal-surface-hover:#182B21;
   --modal-overlay:rgba(0,0,0,.72); --modal-shadow:rgba(0,0,0,.6); --bubble-shadow:rgba(0,0,0,.65);
   --sans:'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
   --mono:var(--sans);
@@ -238,30 +238,30 @@ const closeBubble = () => {
 
 html[data-theme='light'] .calmodal,
 html[data-theme='light'] .calbubble {
-  --bg:#F5F7F5; --bg2:#FFFFFF; --card:#FFFFFF; --card2:#F8FAF8; --inset:#F0F4F0;
-  --line:#E1E7E1; --line2:#D3DDD4; --line3:#B7C6B9;
-  --ink:#17211A; --ink2:#36433A; --muted:#536157; --faint:#647168;
-  --green:#16723A; --green2:#176333; --greend:#14532D; --greensoft:rgba(22,114,58,.10);
-  --red:#B83A2B; --redsoft:rgba(184,58,43,.10); --reddim:#8F3025;
-  --amber:#875400; --gold:#805D00; --blue:#1769AA;
-  --surface-control:#F1F4F1; --surface-selected:#E5ECE6; --modal-surface-hover:#F4F7F4;
-  --modal-overlay:rgba(23,33,26,.42); --modal-shadow:rgba(23,33,26,.18); --bubble-shadow:rgba(23,33,26,.2);
+  --bg:#F5F8F6; --bg2:#FFFFFF; --card:#FFFFFF; --card2:#EDF3EF; --inset:#F0F5F2;
+  --line:#CFDAD3; --line2:#BCCAC1; --line3:#A8BCB0;
+  --ink:#101914; --ink2:#2D3D34; --muted:#52635A; --faint:#677A70;
+  --green:#15803D; --green2:#166534; --greend:#14532D; --greensoft:rgba(21,128,61,.10);
+  --red:#B91C1C; --redsoft:rgba(185,28,28,.10); --reddim:#991B1B;
+  --amber:#B45309; --gold:#92400E; --blue:#1769AA;
+  --surface-control:#EDF3EF; --surface-selected:#E0EBE4; --modal-surface-hover:#F4F7F4;
+  --modal-overlay:rgba(16,25,20,.42); --modal-shadow:rgba(16,25,20,.18); --bubble-shadow:rgba(16,25,20,.2);
 }
 
 .calmodal{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;background:var(--modal-overlay);backdrop-filter:blur(3px)}
 .calmodal.show{display:flex}
-.calmodal-box{background:var(--card);border:1px solid var(--line2);border-radius:14px;width:min(920px,94vw);max-height:90vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 70px var(--modal-shadow)}
+.calmodal-box{background:var(--card);border:1px solid var(--line);border-radius:4px;width:min(920px,94vw);max-height:90vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:none}
 .calmodal-hd{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--line)}
 .calmodal-hd .t{font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
 .calmodal-hd .mo{font-size:13px;color:var(--ink2);font-weight:600;font-family:var(--mono)}
-.calmodal-hd .nav-btn{background:var(--surface-control);border:1px solid var(--line2);color:var(--ink2);border-radius:7px;width:30px;height:30px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center}
+.calmodal-hd .nav-btn{background:var(--surface-control);border:1px solid var(--line2);color:var(--ink2);border-radius:4px;width:30px;height:30px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center}
 .calmodal-hd .nav-btn:hover{background:var(--surface-selected);color:var(--green)}
-.calmodal-hd .x{margin-left:auto;background:var(--surface-control);border:1px solid var(--line2);color:var(--muted);border-radius:7px;width:30px;height:30px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
+.calmodal-hd .x{margin-left:auto;background:var(--surface-control);border:1px solid var(--line2);color:var(--muted);border-radius:4px;width:30px;height:30px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
 .calmodal-hd .x:hover{color:var(--red);border-color:var(--reddim)}
 .calmodal-body{padding:16px 20px 20px;overflow-y:auto}
 .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 .calgrid .dow{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;text-align:center;padding:4px 0 8px}
-.calcell{min-height:64px;background:var(--inset);border:1px solid var(--line);border-radius:7px;padding:5px 6px;display:flex;flex-direction:column;gap:4px;position:relative;box-sizing:border-box}
+.calcell{min-height:64px;background:var(--inset);border:1px solid var(--line);border-radius:4px;padding:5px 6px;display:flex;flex-direction:column;gap:4px;position:relative;box-sizing:border-box}
 .calcell.empty{background:transparent;border:none}
 .calcell.has-ev{cursor:pointer}
 .calcell.has-ev:hover{border-color:var(--line3);background:var(--modal-surface-hover)}
@@ -279,7 +279,7 @@ html[data-theme='light'] .calbubble {
 .calmodal-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
 
 /* bubble popover detail event */
-.calbubble{position:absolute;z-index:320;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .12s,transform .12s;background:var(--card2);border:1px solid var(--line3);border-radius:11px;padding:11px 13px;width:250px;box-shadow:0 16px 44px var(--bubble-shadow);box-sizing:border-box}
+.calbubble{position:absolute;z-index:320;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .12s,transform .12s;background:var(--card2);border:1px solid var(--line3);border-radius:4px;padding:11px 13px;width:250px;box-shadow:none;box-sizing:border-box}
 .calbubble.show{opacity:1;pointer-events:auto;transform:translateY(0)}
 .calbubble .bdate{font-size:10px;font-family:var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
 .calbubble .brow{padding:7px 0;border-top:1px solid var(--line)}

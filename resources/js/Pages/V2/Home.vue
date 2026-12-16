@@ -133,12 +133,12 @@ const displayedResearches = computed(() => {
 const getRatingBadgeClass = (rating) => {
   const r = (rating || '').toUpperCase();
   if (r.includes('BUY')) {
-    return 'border border-brand-emerald text-brand-emerald bg-brand-emerald/10 dark:bg-emerald-950/40 dark:border-emerald-500/70 dark:text-emerald-400';
+    return 'border border-status-up text-status-up bg-status-up/10';
   }
   if (r.includes('SELL')) {
-    return 'border border-rose-600 text-rose-600 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-500/70 dark:text-rose-400';
+    return 'border border-status-down text-status-down bg-status-down/10';
   }
-  return 'border border-amber-500/70 text-amber-700 bg-amber-500/10 dark:bg-amber-950/40 dark:border-amber-400/70 dark:text-amber-300';
+  return 'border border-status-warn text-status-warn bg-status-warn/10';
 };
 
 const articles = computed(() => {
@@ -208,8 +208,8 @@ const handleActivateTrial = () => {
     </component>
   </Head>
 
-  <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased selection:bg-brand-emerald selection:text-white">
-    <a href="#v2-main" class="fixed left-3 top-3 z-50 -translate-y-24 bg-brand-emerald px-4 py-3 text-sm font-black text-white focus:translate-y-0">
+  <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased selection:bg-brand-primary selection:text-brand-primary-ink">
+    <a href="#v2-main" class="fixed left-3 top-3 z-50 -translate-y-24 bg-brand-primary px-4 py-3 text-sm font-black text-brand-primary-ink focus:translate-y-0">
       Lewati ke konten utama
     </a>
     <Navbar :user="user" active="home" @auth-request="openAuth" />
@@ -358,16 +358,16 @@ const handleActivateTrial = () => {
         <div class="shrink-0">
           <div class="flex flex-col justify-between gap-5 border-b-2 border-brand-ink pb-5 dark:border-brand-border sm:flex-row sm:items-end">
             <div>
-              <h2 id="research-title" class="m-0 text-[clamp(24px,2.5vw,32px)] font-black leading-tight tracking-[-0.045em] text-brand-ink dark:text-white">
+              <h2 id="research-title" class="m-0 text-[clamp(24px,2.5vw,32px)] font-black leading-tight tracking-[-0.045em] text-brand-ink">
                 Research Desk
               </h2>
-              <p class="mt-3 max-w-[58ch] text-[15px] leading-7 text-brand-muted dark:text-[#9ca3af]">
+              <p class="mt-3 max-w-[58ch] text-[15px] leading-7 text-brand-muted">
                 Laporan fundamental dengan target harga, estimasi kinerja, dan thesis investasi yang dapat ditelusuri.
               </p>
             </div>
             <Link
               href="/katalog"
-              class="inline-flex shrink-0 items-center gap-2 text-[12px] font-black text-brand-emerald hover:underline dark:text-emerald-400"
+              class="inline-flex shrink-0 items-center gap-2 text-[12px] font-black text-brand-link hover:underline"
             >
               Buka Katalog Lengkap
               <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
@@ -384,34 +384,34 @@ const handleActivateTrial = () => {
                 @click="activeSector = sector"
                 :class="[
                   activeSector === sector
-                    ? 'border-b-2 border-brand-emerald font-bold text-brand-emerald'
-                    : 'border-b-2 border-transparent font-medium text-brand-muted hover:text-brand-ink dark:text-[#9ca3af] dark:hover:text-white',
+                    ? 'border-b-2 border-brand-accent font-bold text-brand-accent'
+                    : 'border-b-2 border-transparent font-medium text-brand-muted hover:text-brand-ink',
                   'shrink-0 px-3 py-3 text-[11px] font-mono uppercase tracking-[0.04em] transition-colors -mb-px sm:px-4'
                 ]"
               >
                 {{ sector }}
               </button>
             </div>
-            <div class="hidden xl:flex items-center gap-3 font-mono text-[11px] text-brand-muted dark:text-[#8e9893] py-2">
-              <span>COVERAGE: <strong class="text-brand-ink dark:text-white">IDX80</strong></span>
+            <div class="hidden xl:flex items-center gap-3 font-mono text-[11px] text-brand-muted py-2">
+              <span>COVERAGE: <strong class="text-brand-ink">IDX80</strong></span>
               <span aria-hidden="true">/</span>
-              <span>UPDATE: <strong class="text-brand-ink dark:text-white">HARIAN</strong></span>
+              <span>UPDATE: <strong class="text-brand-ink">HARIAN</strong></span>
             </div>
           </div>
         </div>
 
         <!-- MAIN 2-PANEL BRUTALIST CONTENT (Zero overlap, fills height) -->
-        <div class="my-8 grid grid-cols-1 gap-0 border border-brand-border bg-brand-surface dark:border-[#202723] dark:bg-[#121614] lg:grid-cols-12">
+        <div class="my-8 grid grid-cols-1 gap-0 border border-brand-border bg-brand-surface lg:grid-cols-12">
 
           <!-- LEFT PANEL: Spotlight Research Deep Dive (5 cols) -->
-          <div class="flex flex-col justify-between border-b border-brand-border bg-brand-soft/40 p-5 dark:border-[#202723] dark:bg-[#141916] sm:p-7 lg:col-span-5 lg:border-b-0 lg:border-r lg:p-8">
+          <div class="flex flex-col justify-between border-b border-brand-border bg-brand-soft/60 p-5 sm:p-7 lg:col-span-5 lg:border-b-0 lg:border-r lg:p-8">
             <div>
-              <div class="flex items-center justify-between gap-3 border-b border-brand-border/60 pb-3 text-[11px] font-mono uppercase tracking-wider dark:border-[#202723]">
-                <span class="font-bold text-brand-emerald dark:text-emerald-400">Spotlight Emiten</span>
-                <time class="text-brand-muted dark:text-[#8e9893]">{{ featuredResearch.date }}</time>
+              <div class="flex items-center justify-between gap-3 border-b border-brand-border pb-3 text-[11px] font-mono uppercase tracking-wider">
+                <span class="font-bold text-brand-accent">Spotlight Emiten</span>
+                <time class="text-brand-muted">{{ featuredResearch.date }}</time>
               </div>
 
-              <div class="mt-5 aspect-[16/7] overflow-hidden bg-brand-soft dark:bg-[#18201b]">
+              <div class="mt-5 aspect-[16/7] overflow-hidden bg-brand-soft">
                 <img
                   :src="featuredResearch.image"
                   :alt="`Riset ${featuredResearch.ticker}`"
@@ -424,7 +424,7 @@ const handleActivateTrial = () => {
 
               <div class="mt-4 flex items-baseline justify-between gap-3">
                 <div class="flex min-w-0 items-center gap-2.5">
-                  <span class="shrink-0 font-mono text-[24px] lg:text-[28px] font-black tracking-tight text-brand-ink dark:text-white">
+                  <span class="shrink-0 font-mono text-[24px] lg:text-[28px] font-black tracking-tight text-brand-ink">
                     {{ featuredResearch.ticker }}
                   </span>
                   <span class="max-w-[130px] truncate font-mono text-[10px] font-black px-2 py-0.5" :class="getRatingBadgeClass(featuredResearch.rating)" :title="featuredResearch.rating">
@@ -433,41 +433,41 @@ const handleActivateTrial = () => {
                 </div>
                 <div class="text-right font-mono">
                   <span class="text-[10px] uppercase text-brand-muted block">Target Harga</span>
-                  <span class="text-[16px] font-black text-brand-ink dark:text-white">{{ featuredResearch.targetPrice }}</span>
+                  <span class="text-[16px] font-black text-brand-ink">{{ featuredResearch.targetPrice }}</span>
                 </div>
               </div>
 
-              <h3 class="mt-4 text-[18px] lg:text-[22px] font-bold leading-snug tracking-[-0.02em] text-brand-ink dark:text-white">
-                <Link :href="featuredResearch.slug ? `/katalog/${featuredResearch.slug}` : '/katalog'" class="hover:text-brand-emerald transition-colors">
+              <h3 class="mt-4 text-[18px] lg:text-[22px] font-bold leading-snug tracking-[-0.02em] text-brand-ink">
+                <Link :href="featuredResearch.slug ? `/katalog/${featuredResearch.slug}` : '/katalog'" class="hover:text-brand-link transition-colors">
                   {{ featuredResearch.headline }}
                 </Link>
               </h3>
 
               <!-- Institutional Metrics Hairline Grid -->
-              <div class="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 border-y border-brand-border py-4 dark:border-[#202723]">
+              <div class="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 border-y border-brand-border py-4">
                 <div>
-                  <span class="block font-mono text-[10px] uppercase text-brand-muted dark:text-[#8e9893]">Estimasi Upside</span>
-                  <strong class="font-mono text-[16px] font-black text-brand-emerald dark:text-emerald-400">{{ featuredResearch.upside }}</strong>
+                  <span class="block font-mono text-[10px] uppercase text-brand-muted">Estimasi Upside</span>
+                  <strong class="font-mono text-[16px] font-black text-status-up">{{ featuredResearch.upside }}</strong>
                 </div>
                 <div>
-                  <span class="block font-mono text-[10px] uppercase text-brand-muted dark:text-[#8e9893]">Sektor</span>
-                  <strong class="font-mono text-[13px] font-bold text-brand-ink dark:text-neutral-200 truncate block">{{ featuredResearch.sector }}</strong>
+                  <span class="block font-mono text-[10px] uppercase text-brand-muted">Sektor</span>
+                  <strong class="font-mono text-[13px] font-bold text-brand-ink truncate block">{{ featuredResearch.sector }}</strong>
                 </div>
                 <div>
-                  <span class="block font-mono text-[10px] uppercase text-brand-muted dark:text-[#8e9893]">Metodologi</span>
-                  <strong class="font-mono text-[12px] font-bold text-brand-ink dark:text-neutral-300">DCF & Multiples</strong>
+                  <span class="block font-mono text-[10px] uppercase text-brand-muted">Metodologi</span>
+                  <strong class="font-mono text-[12px] font-bold text-brand-ink">DCF & Multiples</strong>
                 </div>
                 <div>
-                  <span class="block font-mono text-[10px] uppercase text-brand-muted dark:text-[#8e9893]">Akses Laporan</span>
-                  <strong class="font-mono text-[12px] font-bold text-brand-emerald dark:text-emerald-400">Excel + PDF</strong>
+                  <span class="block font-mono text-[10px] uppercase text-brand-muted">Akses Laporan</span>
+                  <strong class="font-mono text-[12px] font-bold text-brand-accent">Excel + PDF</strong>
                 </div>
               </div>
             </div>
 
-            <div class="mt-6 pt-5 border-t border-brand-border/60 dark:border-[#202723] flex items-center justify-between gap-4">
+            <div class="mt-6 pt-5 border-t border-brand-border flex items-center justify-between gap-4">
               <Link
                 :href="featuredResearch.slug ? `/katalog/${featuredResearch.slug}` : '/katalog'"
-                class="inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-emerald hover:underline dark:text-emerald-400"
+                class="inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-link hover:underline"
               >
                 Baca Thesis Lengkap
                 <ArrowRight :size="14" />
@@ -477,26 +477,26 @@ const handleActivateTrial = () => {
           </div>
 
           <!-- RIGHT PANEL: Research Feed Table (7 cols) -->
-          <div class="flex flex-col divide-y divide-brand-border dark:divide-[#202723] lg:col-span-7">
+          <div class="flex flex-col divide-y divide-brand-border lg:col-span-7">
 
             <!-- Table Column Labels -->
-            <div class="hidden grid-cols-[115px_1fr_125px] items-center border-b border-brand-border bg-brand-soft/50 px-6 py-3 font-mono text-[11px] uppercase tracking-wider text-brand-muted dark:border-[#202723] dark:bg-[#161d19] dark:text-[#8e9893] sm:grid">
+            <div class="hidden grid-cols-[115px_1fr_125px] items-center border-b border-brand-border bg-brand-soft/60 px-6 py-3 font-mono text-[11px] uppercase tracking-wider text-brand-muted sm:grid">
               <div>Emiten</div>
               <div>Thesis & Headline Riset</div>
               <div class="text-right">Target</div>
             </div>
 
             <!-- Feed Rows -->
-            <div class="divide-y divide-brand-border/70 dark:divide-[#1a211e]">
+            <div class="divide-y divide-brand-border/70">
               <Link
                 v-for="(item, idx) in displayedResearches"
                 :key="`${item.ticker}-${idx}`"
                 :href="item.slug ? `/katalog/${item.slug}` : '/katalog'"
-                class="group flex flex-col sm:grid sm:grid-cols-[115px_1fr_125px] items-start sm:items-center gap-2 sm:gap-4 px-5 sm:px-6 py-3.5 lg:py-3 transition-colors hover:bg-brand-soft dark:hover:bg-[#161d19]"
+                class="group flex flex-col sm:grid sm:grid-cols-[115px_1fr_125px] items-start sm:items-center gap-2 sm:gap-4 px-5 sm:px-6 py-3.5 lg:py-3 transition-colors hover:bg-brand-soft"
               >
                 <!-- Col 1: Ticker & Rating -->
                 <div class="flex min-w-0 max-w-full sm:flex-col items-center sm:items-start gap-2 sm:gap-1 shrink-0">
-                  <strong class="font-mono text-[13px] font-black text-brand-ink dark:text-white group-hover:text-brand-emerald transition-colors whitespace-nowrap">
+                  <strong class="font-mono text-[13px] font-black text-brand-ink group-hover:text-brand-link transition-colors whitespace-nowrap">
                     {{ item.ticker }}
                   </strong>
                   <div class="flex min-w-0 max-w-full items-center gap-1.5">
@@ -509,16 +509,16 @@ const handleActivateTrial = () => {
 
                 <!-- Col 2: Headline -->
                 <div class="min-w-0 pr-2">
-                  <p class="m-0 text-[13.5px] lg:text-[14px] font-semibold leading-snug tracking-[-0.01em] text-brand-ink group-hover:text-brand-emerald dark:text-neutral-100 dark:group-hover:text-emerald-400 line-clamp-2 transition-colors">
+                  <p class="m-0 text-[13.5px] lg:text-[14px] font-semibold leading-snug tracking-[-0.01em] text-brand-ink group-hover:text-brand-link line-clamp-2 transition-colors">
                     {{ item.headline || item.name }}
                   </p>
-                  <time class="mt-1 block font-mono text-[11px] text-brand-muted dark:text-[#8e9893]">{{ item.date }}</time>
+                  <time class="mt-1 block font-mono text-[11px] text-brand-muted">{{ item.date }}</time>
                 </div>
 
                 <!-- Col 3: Target & Upside -->
                 <div class="flex sm:flex-col justify-between sm:justify-center items-end w-full sm:w-auto shrink-0 text-right">
-                  <span class="font-mono text-[13px] font-bold text-brand-ink dark:text-neutral-200">{{ item.targetPrice }}</span>
-                  <span class="font-mono text-[11px] font-bold text-brand-emerald dark:text-emerald-400">{{ item.upside }}</span>
+                  <span class="font-mono text-[13px] font-bold text-brand-ink">{{ item.targetPrice }}</span>
+                  <span class="font-mono text-[11px] font-bold text-status-up">{{ item.upside }}</span>
                 </div>
               </Link>
             </div>
@@ -530,16 +530,16 @@ const handleActivateTrial = () => {
         <!-- BOTTOM: Brutalist Subscription Value Hook & Katalog Link Bar -->
         <div class="flex flex-col items-stretch justify-between gap-5 border-t-2 border-brand-ink pt-5 dark:border-brand-border sm:flex-row sm:items-center">
           <div class="flex items-center gap-3">
-            <div class="h-2 w-2 bg-brand-emerald shrink-0"></div>
-            <p class="m-0 text-[13px] font-medium text-brand-muted dark:text-[#9ca3af]">
-              <strong class="font-bold text-brand-ink dark:text-white">120+ Laporan Fundamental & Model Valuasi Excel</strong> - diperbarui tiap rilis lapkeu & aksi korporasi.
+            <div class="h-2 w-2 bg-brand-accent shrink-0"></div>
+            <p class="m-0 text-[13px] font-medium text-brand-muted">
+              <strong class="font-bold text-brand-ink">120+ Laporan Fundamental & Model Valuasi Excel</strong> - diperbarui tiap rilis lapkeu & aksi korporasi.
             </p>
           </div>
 
           <div class="flex items-center gap-3">
             <Link
               :href="isPaidSubscriber ? '/profile' : '/langganan'"
-              class="inline-flex items-center justify-center gap-2 bg-brand-ink dark:bg-white text-white dark:text-black px-5 py-2.5 text-[12px] font-mono font-black uppercase tracking-wider hover:bg-brand-emerald dark:hover:bg-brand-emerald dark:hover:text-white transition-colors"
+              class="inline-flex items-center justify-center gap-2 bg-brand-primary text-brand-primary-ink px-5 py-2.5 text-[12px] font-mono font-black uppercase tracking-wider hover:bg-brand-primary-hover transition-colors"
             >
               <span>{{ isPaidSubscriber ? 'Akses Premium Aktif' : (isTrial ? 'Upgrade Langganan' : 'Langganan') }}</span>
               <ArrowRight :size="13" />
@@ -551,85 +551,85 @@ const handleActivateTrial = () => {
       <section class="border-b border-brand-border px-4 py-12 sm:px-6 sm:py-14 lg:px-12 lg:py-16" aria-labelledby="intelligence-title">
         <div class="flex flex-col justify-between gap-5 border-b-2 border-brand-ink pb-5 dark:border-brand-border sm:flex-row sm:items-end">
           <div>
-            <p class="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-brand-emerald dark:text-emerald-400">Market intelligence</p>
+            <p class="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-brand-accent">Market intelligence</p>
             <h2 id="intelligence-title" class="m-0 max-w-[18ch] text-[clamp(24px,2.5vw,32px)] font-black leading-tight tracking-[-0.045em]">Alat untuk membaca pasar sebelum mengambil posisi</h2>
           </div>
           <Link
             href="/langganan"
-            class="inline-flex shrink-0 items-center gap-2 text-[12px] font-black text-brand-emerald hover:underline dark:text-emerald-400"
+            class="inline-flex shrink-0 items-center gap-2 text-[12px] font-black text-brand-link hover:underline"
           >
             Lihat akses lengkap
             <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
           </Link>
         </div>
 
-        <div class="mt-8 grid grid-cols-1 gap-px border border-brand-border bg-brand-border dark:border-[#202723] dark:bg-[#202723] sm:grid-cols-2 lg:grid-cols-12">
-          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-brand-surface dark:bg-[#121614] sm:min-h-[360px] lg:col-span-7">
+        <div class="mt-8 grid grid-cols-1 gap-px border border-brand-border bg-brand-border sm:grid-cols-2 lg:grid-cols-12">
+          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-brand-surface sm:min-h-[360px] lg:col-span-7">
             <div class="grid flex-1 grid-cols-1 sm:grid-cols-[1.05fr_0.95fr]">
               <div class="flex flex-col justify-between p-6 sm:p-8">
                 <div>
-                  <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-brand-emerald dark:text-emerald-400">Makro harian</span>
-                  <h3 class="mt-5 text-[24px] font-black leading-[1.02] tracking-[-0.035em] text-brand-ink dark:text-white">Desk Brief</h3>
-                  <p class="mt-4 max-w-[34ch] text-[14px] leading-6 text-brand-muted dark:text-[#9ca3af]">
+                  <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-brand-accent">Makro harian</span>
+                  <h3 class="mt-5 text-[24px] font-black leading-[1.02] tracking-[-0.035em] text-brand-ink">Desk Brief</h3>
+                  <p class="mt-4 max-w-[34ch] text-[14px] leading-6 text-brand-muted">
                     Regime makro, rotasi sektor, dan arus modal yang perlu dibaca sebelum pasar dibuka.
                   </p>
                 </div>
-                <Link href="/desk-brief" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-emerald hover:underline dark:text-emerald-400">
+                <Link href="/desk-brief" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-link hover:underline">
                   Baca briefing pagi
                   <ArrowRight :size="14" aria-hidden="true" />
                 </Link>
               </div>
-              <div class="relative aspect-[16/9] overflow-hidden bg-brand-soft dark:bg-[#18201b] sm:aspect-auto sm:min-h-[190px]">
+              <div class="relative aspect-[16/9] overflow-hidden bg-brand-soft sm:aspect-auto sm:min-h-[190px]">
                 <img src="https://images.unsplash.com/photo-1559526324-593bc073d938?auto=format&fit=crop&w=900&q=80" alt="Tampilan meja kerja dan grafik pasar untuk Desk Brief" width="900" height="700" loading="lazy" class="h-full w-full object-cover grayscale-[0.1] transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-[1.025]" />
               </div>
             </div>
           </article>
 
-          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-[#101512] text-white dark:bg-[#101512] sm:min-h-[360px] lg:col-span-5">
-            <div class="relative aspect-[16/9] overflow-hidden bg-[#18241e] sm:aspect-auto sm:h-44">
+          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-[#1C3327] text-white sm:min-h-[360px] lg:col-span-5">
+            <div class="relative aspect-[16/9] overflow-hidden bg-[#14241C] sm:aspect-auto sm:h-44">
               <img src="https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=900&q=80" alt="Layar data pasar untuk Watchlist BEI" width="900" height="500" loading="lazy" class="h-full w-full object-cover opacity-80 transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-[1.025] group-hover:opacity-100" />
             </div>
             <div class="flex flex-1 flex-col justify-between p-6 sm:p-8">
               <div>
                 <h3 class="text-[24px] font-black leading-[1.02] tracking-[-0.035em]">Watchlist BEI</h3>
-                <p class="mt-4 max-w-[35ch] text-[14px] leading-6 text-neutral-400">Screener harian untuk menghubungkan momentum harga dengan margin of safety fundamental.</p>
+                <p class="mt-4 max-w-[35ch] text-[14px] leading-6 text-[#B4C8BC]">Screener harian untuk menghubungkan momentum harga dengan margin of safety fundamental.</p>
               </div>
-              <Link href="/desk-brief/watchlist" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-emerald-300 hover:underline">
+              <Link href="/desk-brief/watchlist" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-[#5CD69C] hover:underline">
                 Buka watchlist
                 <ArrowRight :size="14" aria-hidden="true" />
               </Link>
             </div>
           </article>
 
-          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-brand-surface dark:bg-[#121614] sm:min-h-[330px] lg:col-span-5">
+          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-brand-surface sm:min-h-[330px] lg:col-span-5">
             <div class="flex flex-1 flex-col justify-between p-6 sm:p-8">
               <div>
-                <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-brand-emerald dark:text-emerald-400">Struktur emiten</span>
-                <h3 class="mt-5 text-[24px] font-black leading-[1.02] tracking-[-0.035em] text-brand-ink dark:text-white">Ownership Intelligence</h3>
-                <p class="mt-4 max-w-[35ch] text-[14px] leading-6 text-brand-muted dark:text-[#9ca3af]">Peta pengendali, relasi usaha, dan transaksi kepemilikan untuk membaca siapa yang bergerak di balik emiten.</p>
+                <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-brand-accent">Struktur emiten</span>
+                <h3 class="mt-5 text-[24px] font-black leading-[1.02] tracking-[-0.035em] text-brand-ink">Ownership Intelligence</h3>
+                <p class="mt-4 max-w-[35ch] text-[14px] leading-6 text-brand-muted">Peta pengendali, relasi usaha, dan transaksi kepemilikan untuk membaca siapa yang bergerak di balik emiten.</p>
               </div>
-              <Link href="/desk-brief/ownership-intelligence" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-emerald hover:underline dark:text-emerald-400">
+              <Link href="/desk-brief/ownership-intelligence" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-link hover:underline">
                 Lihat ownership map
                 <ArrowRight :size="14" aria-hidden="true" />
               </Link>
             </div>
-            <div class="relative aspect-[16/9] overflow-hidden border-t border-brand-border bg-brand-soft dark:border-[#202723] dark:bg-[#18201b] sm:aspect-auto sm:h-36">
+            <div class="relative aspect-[16/9] overflow-hidden border-t border-brand-border bg-brand-soft sm:aspect-auto sm:h-36">
               <img src="https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=900&q=80" alt="Tim korporasi yang merepresentasikan struktur kepemilikan perusahaan" width="900" height="500" loading="lazy" class="h-full w-full object-cover opacity-80 transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-[1.025] group-hover:opacity-100" />
             </div>
           </article>
 
-          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-brand-surface dark:bg-[#121614] sm:min-h-[330px] lg:col-span-7">
+          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-brand-surface sm:min-h-[330px] lg:col-span-7">
             <div class="grid flex-1 grid-cols-1 sm:grid-cols-[0.9fr_1.1fr]">
-              <div class="relative aspect-[16/9] min-w-0 overflow-hidden bg-brand-soft dark:bg-[#18201b] sm:aspect-auto sm:min-h-[190px]">
+              <div class="relative aspect-[16/9] min-w-0 overflow-hidden bg-brand-soft sm:aspect-auto sm:min-h-[190px]">
                 <img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=900&q=80" alt="Dashboard analitik untuk Avenir Terminal" width="900" height="700" loading="lazy" class="h-full w-full object-cover transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-[1.025]" />
               </div>
               <div class="flex flex-col justify-between p-6 sm:p-8">
                 <div>
-                  <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-brand-emerald dark:text-emerald-400">Workstation emiten</span>
-                  <h3 class="mt-5 text-[24px] font-black leading-[1.02] tracking-[-0.035em] text-brand-ink dark:text-white">Avenir Terminal</h3>
-                  <p class="mt-4 max-w-[35ch] text-[14px] leading-6 text-brand-muted dark:text-[#9ca3af]">Finansial historis, valuasi peers, dan model DCF, PBV, serta PE dalam satu ruang kerja.</p>
+                  <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-brand-accent">Workstation emiten</span>
+                  <h3 class="mt-5 text-[24px] font-black leading-[1.02] tracking-[-0.035em] text-brand-ink">Avenir Terminal</h3>
+                  <p class="mt-4 max-w-[35ch] text-[14px] leading-6 text-brand-muted">Finansial historis, valuasi peers, dan model DCF, PBV, serta PE dalam satu ruang kerja.</p>
                 </div>
-                <Link href="/avenir-terminal" rel="nofollow" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-emerald hover:underline dark:text-emerald-400">
+                <Link href="/avenir-terminal" rel="nofollow" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-link hover:underline">
                   Buka terminal
                   <ArrowRight :size="14" aria-hidden="true" />
                 </Link>
@@ -638,7 +638,7 @@ const handleActivateTrial = () => {
           </article>
         </div>
 
-        <div class="mt-4 flex items-center justify-between gap-4 text-[11px] font-mono uppercase tracking-[0.14em] text-brand-muted dark:text-[#8e9893]">
+        <div class="mt-4 flex items-center justify-between gap-4 text-[11px] font-mono uppercase tracking-[0.14em] text-brand-muted">
           <span>Avenir Intelligence Suite</span>
           <span class="text-right">Data, konteks, keputusan</span>
         </div>
@@ -646,22 +646,22 @@ const handleActivateTrial = () => {
 
       <!-- Clean Minimalist High-Conversion CTA Section -->
       <section class="px-4 py-12 sm:px-6 sm:py-16 lg:px-12" aria-labelledby="subscription-title">
-        <div class="relative overflow-hidden border border-brand-ink bg-brand-ink p-7 text-white sm:p-10 lg:p-14 dark:border-[#2b3830] dark:bg-[#111713]">
-          <div class="absolute right-0 top-0 h-full w-1/3 border-l border-white/10 bg-emerald-950/20" aria-hidden="true"></div>
+        <div class="relative overflow-hidden border border-[#263F32] bg-[#1C3327] p-7 text-white sm:p-10 lg:p-14">
+          <div class="absolute right-0 top-0 h-full w-1/3 border-l border-white/10 bg-[#14241C]/50" aria-hidden="true"></div>
           <div class="relative grid grid-cols-1 gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:items-center lg:gap-16">
             <div>
-              <p class="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300">Akses penuh</p>
+              <p class="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#5CD69C]">Akses penuh</p>
               <h2 id="subscription-title" class="mt-4 max-w-[15ch] text-[clamp(2rem,3.8vw,3.4rem)] font-black leading-[0.98] tracking-[-0.045em] text-white">
                 Baca lebih dalam sebelum mengambil posisi.
               </h2>
-              <p class="mt-5 max-w-[52ch] text-[15px] leading-7 text-slate-300">
+              <p class="mt-5 max-w-[52ch] text-[15px] leading-7 text-[#ECF3EE]/80">
                 Satu akses untuk Research Desk, Desk Brief, Avenir Terminal, dan seluruh artikel premium Avenir Research.
               </p>
 
-              <div class="mt-7 grid max-w-[560px] grid-cols-1 gap-3 text-[11px] font-mono uppercase tracking-[0.08em] text-slate-400 sm:grid-cols-3 sm:gap-5">
-                <span class="border-l border-emerald-400/70 pl-3">Thesis fundamental</span>
-                <span class="border-l border-emerald-400/70 pl-3">Data emiten</span>
-                <span class="border-l border-emerald-400/70 pl-3">Model valuasi</span>
+              <div class="mt-7 grid max-w-[560px] grid-cols-1 gap-3 text-[11px] font-mono uppercase tracking-[0.08em] text-[#B4C8BC] sm:grid-cols-3 sm:gap-5">
+                <span class="border-l border-[#5CD69C]/70 pl-3">Thesis fundamental</span>
+                <span class="border-l border-[#5CD69C]/70 pl-3">Data emiten</span>
+                <span class="border-l border-[#5CD69C]/70 pl-3">Model valuasi</span>
               </div>
             </div>
 
@@ -670,7 +670,7 @@ const handleActivateTrial = () => {
                 v-if="user && props.isEligibleForTrial"
                 type="button"
                 :disabled="activatingTrial"
-                class="v2-cta-button group inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-3 bg-brand-emerald px-6 text-[13px] font-bold text-white transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-emerald-400 hover:text-[#07110b] active:scale-[0.99] disabled:cursor-wait disabled:opacity-65"
+                class="v2-cta-button group inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-3 bg-[#4CC98D] px-6 text-[13px] font-bold text-[#07140D] transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white hover:text-[#07140D] active:scale-[0.99] disabled:cursor-wait disabled:opacity-65"
                 @click="handleActivateTrial"
               >
                 <span>{{ activatingTrial ? 'Memproses...' : 'Aktifkan 7-Hari Trial Gratis' }}</span>
@@ -680,17 +680,17 @@ const handleActivateTrial = () => {
               <Link
                 v-else
                 href="/langganan"
-                class="v2-cta-button group inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-3 bg-brand-emerald px-6 text-[13px] font-bold text-white transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-emerald-400 hover:text-[#07110b] active:scale-[0.99]"
+                class="v2-cta-button group inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-3 bg-[#4CC98D] px-6 text-[13px] font-bold text-[#07140D] transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white hover:text-[#07140D] active:scale-[0.99]"
               >
                 <span>Lihat Paket Langganan</span>
                 <ArrowRight :size="15" class="transition-transform duration-300 group-hover:translate-x-1" />
               </Link>
 
-              <div v-if="!user" class="flex flex-wrap items-center gap-x-2 pt-1 text-xs text-slate-400">
+              <div v-if="!user" class="flex flex-wrap items-center gap-x-2 pt-1 text-xs text-[#B4C8BC]">
                 <span>Belum punya akun?</span>
                 <button
                   type="button"
-                  class="font-semibold text-slate-200 underline underline-offset-4 transition-colors hover:text-emerald-400"
+                  class="font-semibold text-white underline underline-offset-4 transition-colors hover:text-[#5CD69C]"
                   @click="openAuth('register')"
                 >
                   Daftar gratis

@@ -246,7 +246,7 @@ const loadMore = () => { visibleCount.value += 6; };
                   <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
                 </span>
               </label>
-              <button type="button" class="inline-flex h-11 min-w-0 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
+              <button type="button" class="inline-flex h-11 min-w-0 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-primary hover:text-brand-primary-ink active:translate-y-px" @click="resetFilters">
                 <SlidersHorizontal :size="14" aria-hidden="true" />
                 Atur ulang
               </button>
@@ -320,7 +320,7 @@ const loadMore = () => { visibleCount.value += 6; };
             <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-emerald">Pilih akses</p>
             <h2 class="mt-3 max-w-[13ch] text-2xl font-black leading-[0.98] tracking-[-0.04em] text-brand-ink">Cari paket yang sesuai cara Anda membaca.</h2>
             <p class="mt-3 text-[13px] leading-6 text-brand-muted">Bandingkan durasi, harga, dan akses sebelum mulai berlangganan.</p>
-            <Link href="/langganan" class="mt-5 inline-flex min-h-10 w-full items-center justify-between border border-brand-ink bg-brand-ink px-4 text-xs font-black text-brand-paper transition hover:border-brand-emerald hover:bg-brand-emerald hover:text-white active:translate-y-px">
+            <Link href="/langganan" class="mt-5 inline-flex min-h-10 w-full items-center justify-between border border-brand-ink bg-brand-ink px-4 text-xs font-black text-brand-paper transition hover:border-brand-primary hover:bg-brand-primary hover:text-brand-primary-ink active:translate-y-px">
               Bandingkan paket <ArrowRight :size="14" aria-hidden="true" />
             </Link>
           </section>

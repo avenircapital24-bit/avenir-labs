@@ -542,11 +542,12 @@ const getRetClass = (val) => {
 
 <style scoped>
 .kk-card-container {
-    background: var(--card, #070E0B);
-    border: 1px solid var(--line, #1D2E26);
-    border-radius: 8px;
+    background: var(--card, var(--bg, #08110D));
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
+    box-shadow: none;
     padding: 18px 20px;
-    color: var(--ink, #E6EFE9);
+    color: var(--ink, #ECF3EE);
 }
 
 .kk-title {
@@ -598,8 +599,8 @@ const getRetClass = (val) => {
 }
 
 .kk-main-card {
-    background: var(--card2, #13201B);
-    border-radius: 8px;
+    background: var(--card2, #1C3327);
+    border-radius: 4px;
     padding: 14px 16px;
     display: flex;
     flex-direction: column;
@@ -608,24 +609,24 @@ const getRetClass = (val) => {
 
 /* Border 15pt / 4px Warna */
 .border-green {
-    border-left: 4px solid #10B981;
-    border-top: 1px solid #26352F;
-    border-right: 1px solid #26352F;
-    border-bottom: 1px solid #26352F;
+    border-left: 4px solid var(--green, #34D399);
+    border-top: 1px solid var(--line, #263F32);
+    border-right: 1px solid var(--line, #263F32);
+    border-bottom: 1px solid var(--line, #263F32);
 }
 
 .border-red {
-    border-left: 4px solid #EF4444;
-    border-top: 1px solid #26352F;
-    border-right: 1px solid #26352F;
-    border-bottom: 1px solid #26352F;
+    border-left: 4px solid var(--red, #F87171);
+    border-top: 1px solid var(--line, #263F32);
+    border-right: 1px solid var(--line, #263F32);
+    border-bottom: 1px solid var(--line, #263F32);
 }
 
 .border-neutral {
-    border-left: 4px solid #F59E0B;
-    border-top: 1px solid #26352F;
-    border-right: 1px solid #26352F;
-    border-bottom: 1px solid #26352F;
+    border-left: 4px solid var(--amber, #FBBF24);
+    border-top: 1px solid var(--line, #263F32);
+    border-right: 1px solid var(--line, #263F32);
+    border-bottom: 1px solid var(--line, #263F32);
 }
 
 .kk-card-label {
@@ -699,16 +700,16 @@ const getRetClass = (val) => {
 }
 
 .kk-sub-card {
-    background: #141816;
-    border: 2px solid #202B27;
-    border-radius: 8px;
+    background: var(--inset, #0E1B15);
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
     padding: 10px 12px;
 }
 
 .kk-sub-label {
     font-size: 9.5px;
     font-weight: 700;
-    color: #6B7280;
+    color: var(--muted, #97AEA1);
     letter-spacing: 0.04em;
     text-transform: uppercase;
 }
@@ -721,15 +722,15 @@ const getRetClass = (val) => {
 
 .kk-sub-desc {
     font-size: 9px;
-    color: #4B5563;
+    color: var(--faint, #677A70);
     margin-top: 2px;
 }
 
 /* GRAFIK SVG EQUITY CURVE */
 .kk-chart-box {
-    background: #141916;
-    border: 1px solid #222E29;
-    border-radius: 10px;
+    background: var(--card, var(--bg, #08110D));
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
     padding: 14px 16px;
     margin-top: 16px;
 }
@@ -744,12 +745,12 @@ const getRetClass = (val) => {
 .kk-chart-title {
     font-size: 12px;
     font-weight: 700;
-    color: #D1D5DB;
+    color: var(--ink, #ECF3EE);
 }
 
 .kk-chart-range {
     font-size: 11px;
-    color: #6B7280;
+    color: var(--muted, #97AEA1);
 }
 
 .kk-svg-wrapper {
@@ -773,7 +774,7 @@ const getRetClass = (val) => {
     gap: 16px;
     margin-top: 14px;
     padding-top: 10px;
-    border-top: 1px stroke #1F2927;
+    border-top: 1px solid var(--line, #263F32);
 }
 
 .kk-legend-item {
@@ -790,31 +791,31 @@ const getRetClass = (val) => {
 }
 
 .kk-legend-text {
-    color: #9CA3AF;
+    color: var(--muted, #97AEA1);
 }
 
 .kk-marker-triangle-up {
-    color: #10B981;
+    color: var(--green, #34D399);
     font-size: 10px;
 }
 
 .kk-marker-triangle-down {
-    color: #EF4444;
+    color: var(--red, #F87171);
     font-size: 10px;
 }
 
 /* RULES BOX */
 .kk-rules-box {
-    background: #131715;
-    border: 1px solid #1F2A25;
-    border-radius: 8px;
+    background: var(--inset, #0E1B15);
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
     padding: 12px 14px;
 }
 
 .kk-rules-title {
     font-size: 11px;
     font-weight: 700;
-    color: #9CA3AF;
+    color: var(--muted, #97AEA1);
     margin-bottom: 8px;
 }
 
@@ -832,14 +833,14 @@ const getRetClass = (val) => {
 
 .kk-rule-item {
     font-size: 11px;
-    color: #6B7280;
+    color: var(--muted, #97AEA1);
     line-height: 1.5;
 }
 
 .kk-rule-badge {
     font-size: 9.5px;
     font-weight: 700;
-    color: #10B981;
+    color: var(--green, #34D399);
     margin-bottom: 4px;
     letter-spacing: 0.03em;
 }
@@ -850,9 +851,9 @@ const getRetClass = (val) => {
 }
 
 .kk-pos-card {
-    background: #141916;
-    border: 1px solid;
-    border-radius: 8px;
+    background: var(--card, var(--bg, #08110D));
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
     padding: 12px 14px;
 }
 

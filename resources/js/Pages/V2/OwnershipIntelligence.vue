@@ -16,7 +16,7 @@ const props = defineProps({
   <PublicLayout active="ownership">
     <section
       aria-label="Ownership Intelligence"
-      class="min-w-0 w-full overflow-x-clip bg-[#070E0B]"
+      class="min-w-0 w-full overflow-x-clip bg-brand-paper"
     >
       <OwnershipIntelligenceIndex v-bind="props" bare />
     </section>

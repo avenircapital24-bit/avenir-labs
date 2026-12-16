@@ -1243,27 +1243,29 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 <style scoped>
 .deskbrief-page {
-  --bg:#070E0B; --bg2:#0B1310; --card:var(--bg); --card2:#13201B; --inset:#0B1310;
-  --line:#1D2E26; --line2:#24382D; --line3:#2C4435;
-  --ink:#E6EFE9; --ink2:#A3BBAE; --muted:#8DA79A; --faint:#5A7268;
-  --green:#35D68F; --green2:#2BBF7E; --greend:#1F9E68; --greensoft:rgba(53,214,143,.12);
-  --red:#F2596E; --redsoft:rgba(242,89,110,.12); --reddim:#A32F43;
-  --amber:#E9B44C; --gold:#C9A227; --blue:#4EA8C9;
-  --surface-control:#13201B; --surface-selected:#192A23; --track:#1D2E26;
-  --ribbon-start:#13201B; --ribbon-end:#0E1714;
+  --bg:#08110D; --bg2:#0D1913; --card:var(--bg); --card2:#1C3327; --inset:#0E1B15;
+  --line:#263F32; --line2:#2B4739; --line3:#355646;
+  --ink:#ECF3EE; --ink2:#B4C8BC; --muted:#97AEA1; --faint:#677A70;
+  --brand-accent:var(--brand-primary);
+  --green:#34D399; --green2:#2BBF7E; --greend:#1F9E68; --greensoft:rgba(52,211,153,.14);
+  --red:#F87171; --redsoft:rgba(248,113,113,.14); --reddim:#A32F43;
+  --amber:#FBBF24; --gold:#C9A227; --blue:#4EA8C9;
+  --surface-control:var(--bg2); --surface-selected:#1C3327; --track:#233B2F;
+  --ribbon-start:var(--bg2); --ribbon-end:#0D1913;
   --sans:'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
   --mono:'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
   --border: var(--line);
 }
 :global(html[data-theme='light'] .deskbrief-page) {
-  --bg:#F5F7F5; --bg2:#FFFFFF; --card:#FFFFFF; --card2:#F8FAF8; --inset:#F0F4F0;
-  --line:#E1E7E1; --line2:#D3DDD4; --line3:#B7C6B9;
-  --ink:#17211A; --ink2:#36433A; --muted:#536157; --faint:#647168;
-  --green:#16723A; --green2:#176333; --greend:#14532D; --greensoft:rgba(22,114,58,.10);
-  --red:#B83A2B; --redsoft:rgba(184,58,43,.10); --reddim:#8F3025;
-  --amber:#875400; --gold:#805D00; --blue:#1769AA;
-  --surface-control:#F1F4F1; --surface-selected:#E5ECE6; --track:#D9E1DA;
-  --ribbon-start:#EAF3EC; --ribbon-end:#F5F7F5;
+  --bg:#F5F8F6; --bg2:#FFFFFF; --card:#FFFFFF; --card2:#EDF3EF; --inset:#F0F5F2;
+  --line:#CFDAD3; --line2:#BCCAC1; --line3:#A8BCB0;
+  --ink:#101914; --ink2:#2D3D34; --muted:#52635A; --faint:#677A70;
+  --brand-accent:var(--brand-primary);
+  --green:#15803D; --green2:#166534; --greend:#14532D; --greensoft:rgba(21,128,61,.10);
+  --red:#B91C1C; --redsoft:rgba(185,28,28,.10); --reddim:#991B1B;
+  --amber:#B45309; --gold:#92400E; --blue:#1769AA;
+  --surface-control:#EDF3EF; --surface-selected:#E0EBE4; --track:#D7E1DB;
+  --ribbon-start:#E7F0EA; --ribbon-end:#F5F8F6;
 }
 *{margin:0;padding:0;box-sizing:border-box}
 .deskbrief-page{--sans:'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;--mono:'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;background:var(--bg);font-family:var(--sans);font-size:13px;color:var(--ink);-webkit-font-smoothing:antialiased;width:100%;min-height:100vh;overflow-x:hidden;}
@@ -1316,7 +1318,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .phead .right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:11px}
 .lastupd{font-size:11.5px;color:var(--muted)}.lastupd b{color:var(--ink2)}
 .pbtns{display:flex;gap:9px}
-.btn{font-size:12px;font-weight:600;border-radius:7px;padding:8px 13px;display:inline-flex;align-items:center;gap:7px;cursor:default}
+.btn{font-size:12px;font-weight:600;border-radius:4px;padding:8px 13px;display:inline-flex;align-items:center;gap:7px;cursor:default}
 .btn.green{background:transparent;border:1px solid var(--green2);color:var(--green)}
 .btn.ghost{background:var(--surface-control);border:1px solid var(--line2);color:var(--ink2)}
 .btn.dots{background:var(--surface-control);border:1px solid var(--line2);color:var(--muted);padding:8px 11px}
@@ -1400,7 +1402,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 /* snapshot multiples tiles */
 .mtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
-.mt{background:var(--inset);border:1px solid var(--line);border-radius:8px;padding:11px 12px;position:relative}
+.mt{background:var(--inset);border:1px solid var(--line);border-radius:4px;padding:11px 12px;position:relative}
 .mt .k{font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .mt .v{font-size:19px;font-weight:700;margin-top:6px;color:var(--ink)}
 .mt .s{font-size:9.5px;color:var(--faint);margin-top:3px}
@@ -1428,7 +1430,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 /* dupont */
 .dupont{display:flex;align-items:stretch;gap:6px}
-.dp{flex:1;background:var(--inset);border:1px solid var(--line);border-radius:7px;padding:9px 6px;text-align:center}
+.dp{flex:1;background:var(--inset);border:1px solid var(--line);border-radius:4px;padding:9px 6px;text-align:center}
 .dp .k{font-size:8px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);font-weight:600;line-height:1.2}
 .dp .v{font-size:17px;font-weight:700;margin-top:5px}
 .dp .nn{font-size:8px;color:var(--faint);margin-top:2px}
@@ -1478,8 +1480,8 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .scen{display:flex;flex-direction:column;gap:10px}
 .sc{display:grid;grid-template-columns:54px 1fr 84px;align-items:center;gap:10px}
 .sc .nm{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-.sc .track{height:26px;background:var(--inset);border-radius:6px;position:relative;overflow:hidden}
-.sc .fill{position:absolute;top:0;bottom:0;border-radius:6px;display:flex;align-items:center;padding:0 9px;font-size:10px;font-weight:600;color:#0A0A0A}
+.sc .track{height:26px;background:var(--inset);border-radius:4px;position:relative;overflow:hidden}
+.sc .fill{position:absolute;top:0;bottom:0;border-radius:4px;display:flex;align-items:center;padding:0 9px;font-size:10px;font-weight:600;color:#0A0A0A}
 .sc .tp{text-align:right;font-size:13px;font-weight:700;color:var(--ink)}
 .sc .tp small{display:block;font-size:9px;font-weight:600;color:var(--muted);margin-top:1px}
 
@@ -1507,8 +1509,8 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .foot .src .d{width:6px;height:6px;border-radius:50%;background:var(--green)}
 
 /* ===== nav dropdown (Market Intelligence) ===== */
-.dropdown{position:absolute;top:56px;left:150px;width:278px;background:var(--card2);border:1px solid var(--line2);border-radius:10px;padding:7px;box-shadow:0 24px 60px rgba(0,0,0,.2);z-index:60}
-.dditem{padding:10px 12px;border-radius:8px}
+.dropdown{position:absolute;top:56px;left:150px;width:278px;background:var(--card2);border:1px solid var(--line2);border-radius:4px;padding:7px;box-shadow:none;z-index:60}
+.dditem{padding:10px 12px;border-radius:4px}
 .dditem.active{background:var(--surface-selected)}
 .dditem .t{font-size:13px;font-weight:600;color:var(--ink);display:flex;align-items:center}
 .dditem.active .t{color:var(--green)}
@@ -1536,21 +1538,21 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 /* Modal histori macro */
 .macro-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;align-items:center;justify-content:center}
 .macro-modal-bg.open{display:flex}
-.macro-modal{background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:22px;width:700px;max-width:94vw;max-height:85vh;overflow-y:auto}
+.macro-modal{background:var(--card2);border:1px solid var(--line2);border-radius:4px;padding:22px;width:700px;max-width:94vw;max-height:85vh;overflow-y:auto;box-shadow:none}
 .macro-modal h3{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 4px;display:inline-block}
 .macro-modal .sub{font-size:11px;color:var(--faint);margin-bottom:14px}
 .macro-modal-close{float:right;cursor:pointer;color:var(--faint);font-size:18px;line-height:1}
 .macro-modal-close:hover{color:var(--ink)}
 .macro-dummy-tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.06em;color:#0A0A0A;
   background:var(--amber);padding:2px 7px;border-radius:4px;margin-left:8px;vertical-align:middle}
-.macro-range-toggle{display:inline-flex;background:var(--bg);border:1px solid var(--line);padding:4px;gap:4px;border-radius:8px;margin-bottom:14px}
+.macro-range-toggle{display:inline-flex;background:var(--bg);border:1px solid var(--line);padding:4px;gap:4px;border-radius:4px;margin-bottom:14px}
 .macro-range-toggle button{background:transparent;border:none;color:var(--muted);
-  padding:4px 12px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;font-family:var(--sans);transition:all .15s}
+  padding:4px 12px;border-radius:4px;font-size:11px;font-weight:500;cursor:pointer;font-family:var(--sans);transition:all .15s}
 .macro-range-toggle button:hover:not(.on){color:var(--ink)}
-.macro-range-toggle button.on{background:var(--surface-selected);color:var(--green);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.macro-range-toggle button.on{background:var(--surface-selected);color:var(--green);font-weight:600;box-shadow:none}
 .macro-linechart{position:relative;height:220px;margin:6px 0 4px}
 .macro-linechart svg{width:100%;height:100%;overflow:visible}
-.macro-lc-tip{position:absolute;background:var(--card2);border:1px solid var(--line2);border-radius:6px;
+.macro-lc-tip{position:absolute;background:var(--card2);border:1px solid var(--line2);border-radius:4px;
   padding:6px 9px;font-size:10.5px;color:var(--ink2);pointer-events:none;white-space:nowrap;
   transform:translate(-50%,-115%);display:none;z-index:10}
 .macro-lc-tip b{color:var(--ink)}
@@ -1588,7 +1590,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 /* ===== smart money ===== */
 .smstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:11px}
-.sms{background:var(--inset);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+.sms{background:var(--inset);border:1px solid var(--line);border-radius:4px;padding:9px 10px}
 .sms .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
 .sms .v{font-size:15px;font-weight:700;margin-top:4px}
 .sms .s{font-size:10px;color:var(--faint);margin-top:1px}

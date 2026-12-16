@@ -6,40 +6,40 @@
    ===================================================================== */
 
 .oi-root {
-  --bg: #070E0B;
-  --bg2: #0B1310;
-  --card: #0E1714;
-  --card2: #13201B;
-  --inset: #0B1310;
-  --line: #1D2E26;
-  --line2: #24382D;
-  --line3: #2C4435;
-  --ink: #E6EFE9;
-  --ink2: #A3BBAE;
-  --muted: #8DA79A;
-  --faint: #5A7268;
-  --green: #35D68F;
+  --bg: #08110D;
+  --bg2: #0D1913;
+  --card: #14241C;
+  --card2: #1C3327;
+  --inset: #0E1B15;
+  --line: #233B2F;
+  --line2: #2B4739;
+  --line3: #355646;
+  --ink: #ECF3EE;
+  --ink2: #B4C8BC;
+  --muted: #97AEA1;
+  --faint: #677A70;
+  --green: #34D399;
   --green2: #2BBF7E;
   --greend: #1F9E68;
-  --greensoft: rgba(53, 214, 143, .12);
-  --red: #F2596E;
-  --redsoft: rgba(242, 89, 110, .12);
+  --greensoft: rgba(52, 211, 153, .14);
+  --red: #F87171;
+  --redsoft: rgba(248, 113, 113, .14);
   --reddim: #A32F43;
-  --amber: #E9B44C;
+  --amber: #FBBF24;
   --gold: #C9A227;
   --blue: #4EA8C9;
   --sans: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
   --mono: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
-  --panel: #0E1714;
-  --panel2: #0B1310;
-  --text: #E6EFE9;
-  --text2: #A3BBAE;
-  --muted2: #5A7268;
-  --greenSoft: rgba(53, 214, 143, .12);
-  --brand: #35D68F;
-  --brandSoft: rgba(53, 214, 143, .12);
-  --redSoft: rgba(242, 89, 110, .12);
-  --amberSoft: rgba(233, 180, 76, .13);
+  --panel: #14241C;
+  --panel2: #0D1913;
+  --text: #ECF3EE;
+  --text2: #B4C8BC;
+  --muted2: #677A70;
+  --greenSoft: rgba(52, 211, 153, .14);
+  --brand: #5CD69C;
+  --brandSoft: rgba(92, 214, 156, .14);
+  --redSoft: rgba(248, 113, 113, .14);
+  --amberSoft: rgba(251, 191, 36, .14);
   --violet: #9b6cff;
   --violetSoft: rgba(155, 108, 255, .14);
   --teal: #2dd4bf;
@@ -60,6 +60,41 @@
   min-height: calc(100vh - 68px);
   display: flex;
   flex-direction: column;
+}
+
+html[data-theme='light'] .oi-root {
+  --bg: #F5F8F6;
+  --bg2: #FFFFFF;
+  --card: #FFFFFF;
+  --card2: #EDF3EF;
+  --inset: #F0F5F2;
+  --line: #CFDAD3;
+  --line2: #BCCAC1;
+  --line3: #A8BCB0;
+  --ink: #101914;
+  --ink2: #2D3D34;
+  --muted: #52635A;
+  --faint: #677A70;
+  --green: #15803D;
+  --green2: #166534;
+  --greend: #14532D;
+  --greensoft: rgba(21, 128, 61, .10);
+  --red: #B91C1C;
+  --redsoft: rgba(185, 28, 28, .10);
+  --reddim: #991B1B;
+  --amber: #B45309;
+  --gold: #92400E;
+  --blue: #1769AA;
+  --panel: #FFFFFF;
+  --panel2: #F5F8F6;
+  --text: #101914;
+  --text2: #2D3D34;
+  --muted2: #677A70;
+  --greenSoft: rgba(21, 128, 61, .10);
+  --brand: #1C3327;
+  --brandSoft: rgba(28, 51, 39, .10);
+  --redSoft: rgba(185, 28, 28, .10);
+  --amberSoft: rgba(180, 83, 9, .10);
 }
 
 .oi-root * {

@@ -162,13 +162,16 @@ const openLogin = () => {
 </template>
 
 <style scoped>
-:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #ffffff !important; }
-:global(body) { margin: 0; background: #ffffff !important; }
+:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: var(--brand-paper, #F5F8F6); }
+:global(body) { margin: 0; background: var(--brand-paper, #F5F8F6); }
 
 .about-home {
-  --emerald: #008f5a;
-  --ink: #111713;
-  --paper: #ffffff;
+  --emerald: var(--brand-accent, #1C3327);
+  --primary: var(--brand-primary, #1C3327);
+  --primary-ink: var(--brand-primary-ink, #FFFFFF);
+  --ink: var(--brand-ink, #111713);
+  --paper: var(--brand-paper, #F5F8F6);
+  --surface: var(--brand-surface, #FFFFFF);
   min-height: 100dvh;
   overflow-x: clip;
   background: var(--paper);
@@ -186,8 +189,8 @@ const openLogin = () => {
 .primary-button:active, .cta-section > a:active { transform: translateY(1px); }
 
 .briefing-strip {
-  background: var(--ink);
-  color: var(--paper);
+  background: #0D1913;
+  color: #F5F8F6;
 }
 .briefing-inner {
   min-height: 46px;
@@ -198,11 +201,11 @@ const openLogin = () => {
   font-size: 12px;
 }
 .briefing-inner > strong {
-  color: var(--emerald);
+  color: #5CD69C;
   letter-spacing: .1em;
 }
 .briefing-inner a {
-  color: var(--emerald);
+  color: #5CD69C;
   font-weight: 800;
   text-decoration: none;
 }
@@ -228,10 +231,10 @@ const openLogin = () => {
 .hero-copy > p:not(.eyebrow) { max-width: 49ch; margin: 28px 0 32px; font-size: 17px; line-height: 1.6; }
 .primary-button {
   width: fit-content; min-height: 48px; display: inline-flex; align-items: center; justify-content: center;
-  padding: 0 22px; background: var(--emerald); color: var(--paper) !important;
+  padding: 0 22px; background: var(--primary); color: var(--primary-ink) !important;
   font-size: 12px; font-weight: 900; letter-spacing: .08em; text-decoration: none;
 }
-.primary-button:hover { background: var(--ink); }
+.primary-button:hover { background: var(--ink); color: var(--paper) !important; }
 .hero-visual { min-width: 0; margin: 0; overflow: hidden; background: var(--ink); }
 .hero-visual img, .method-image img { width: 100%; height: 100%; display: block; object-fit: cover; }
 
@@ -251,7 +254,7 @@ const openLogin = () => {
 .principles-grid article { min-height: 210px; padding: 32px; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
 .principles-grid article:nth-child(2n) { border-right: 0; }
 .principles-grid article:nth-last-child(-n + 2) { border-bottom: 0; }
-.principles-grid article:nth-child(3) { background: var(--emerald); color: var(--paper); }
+.principles-grid article:nth-child(3) { background: var(--primary); color: var(--primary-ink); }
 .principles-grid h3, .method-list h3, .audience-list h3 { margin: 0 0 14px; font-size: 22px; font-weight: 900; letter-spacing: -.025em; line-height: 1.1; }
 .principles-grid p, .method-list p, .audience-list p { max-width: 54ch; margin: 0; font-size: 16px; line-height: 1.6; }
 

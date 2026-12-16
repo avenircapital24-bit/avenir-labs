@@ -112,14 +112,14 @@ onMounted(() => {
         role="dialog"
         aria-modal="true"
         aria-label="Gabung Grup WA Premium Avenir"
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-[#070e0b]/60 backdrop-blur-sm p-4"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-[#08110D]/65 backdrop-blur-sm p-4"
       >
-        <div class="relative w-full max-w-md rounded-2xl border border-emerald-400/35 bg-[#1C3327] p-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.6),0_0_28px_rgba(16,185,129,0.18)]">
+        <div class="relative w-full max-w-md rounded-2xl border border-brand-border bg-white p-6 text-brand-ink shadow-[0_24px_60px_rgba(0,0,0,0.22)] dark:border-[#5CD69C]/35 dark:bg-[#1C3327] dark:text-[#ECF3EE] dark:shadow-[0_24px_60px_rgba(0,0,0,0.6),0_0_28px_rgba(76,201,141,0.16)]">
           <button
             type="button"
             @click="snoozeWaModal"
             aria-label="Tutup sementara"
-            class="absolute top-4 right-4 rounded-lg p-1 text-gray-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+            class="absolute top-4 right-4 rounded-lg p-1 text-brand-muted hover:bg-brand-soft hover:text-brand-ink dark:text-[#97AEA1] dark:hover:bg-white/10 dark:hover:text-white transition-colors cursor-pointer"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -127,18 +127,18 @@ onMounted(() => {
           </button>
 
           <div class="flex items-center gap-3 mb-3 pr-6">
-            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand-accent/30 bg-brand-soft text-brand-accent dark:border-[#5CD69C]/35 dark:bg-[#14241C] dark:text-[#5CD69C]">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
               </svg>
             </div>
             <div>
-              <h3 class="text-base font-bold text-white leading-tight">Gabung Grup WA Premium Avenir</h3>
-              <p class="text-xs font-medium text-emerald-400 mt-0.5">Khusus Member Langganan Aktif</p>
+              <h3 class="text-base font-bold text-brand-ink dark:text-white leading-tight">Gabung Grup WA Premium Avenir</h3>
+              <p class="text-xs font-medium text-brand-link dark:text-[#5CD69C] mt-0.5">Khusus Member Langganan Aktif</p>
             </div>
           </div>
 
-          <p class="text-sm text-gray-300 leading-relaxed mb-5">
+          <p class="text-sm text-brand-muted dark:text-[#B4C8BC] leading-relaxed mb-5">
             Akun Anda sudah aktif. Yuk gabung ke grup WhatsApp eksklusif untuk mendapatkan update riset, diskusi emiten, dan info terbaru langsung dari tim analis Avenir.
           </p>
 
@@ -146,7 +146,7 @@ onMounted(() => {
             <button
               type="button"
               @click="joinWaGroup"
-              class="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 px-4 text-sm transition-colors cursor-pointer"
+              class="w-full rounded-xl bg-[#1C3327] hover:bg-[#14261D] text-white dark:bg-[#4CC98D] dark:hover:bg-[#62D89F] dark:text-[#07140D] font-bold py-2.5 px-4 text-sm transition-colors cursor-pointer"
             >
               Gabung Grup WA Sekarang
             </button>
@@ -154,14 +154,14 @@ onMounted(() => {
               <button
                 type="button"
                 @click="markAlreadyJoined"
-                class="rounded-xl border border-gray-700 hover:border-gray-500 bg-transparent text-gray-300 hover:text-white py-2 px-3 text-xs font-semibold transition-colors cursor-pointer"
+                class="rounded-xl border border-brand-border hover:border-brand-accent bg-transparent text-brand-ink dark:border-[#263F32] dark:hover:border-[#5CD69C]/50 dark:text-[#ECF3EE] py-2 px-3 text-xs font-semibold transition-colors cursor-pointer"
               >
                 Saya Sudah Gabung
               </button>
               <button
                 type="button"
                 @click="snoozeWaModal"
-                class="rounded-xl border border-gray-800 hover:border-gray-600 bg-transparent text-gray-400 hover:text-gray-200 py-2 px-3 text-xs font-medium transition-colors cursor-pointer"
+                class="rounded-xl border border-brand-border/70 hover:border-brand-border bg-transparent text-brand-muted hover:text-brand-ink dark:border-[#263F32]/70 dark:hover:border-[#263F32] dark:text-[#97AEA1] dark:hover:text-[#ECF3EE] py-2 px-3 text-xs font-medium transition-colors cursor-pointer"
               >
                 Ingatkan Nanti
               </button>

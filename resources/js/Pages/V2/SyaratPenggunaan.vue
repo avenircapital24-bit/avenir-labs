@@ -155,24 +155,25 @@ const openAuth = (tab = 'login') => {
 </template>
 
 <style scoped>
-:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #fff; }
-:global(body) { margin: 0; background: #fff; }
-.terms-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: var(--brand-paper, #F5F8F6); }
+:global(body) { margin: 0; background: var(--brand-paper, #F5F8F6); }
+.terms-page { --emerald: var(--brand-accent, #1C3327); --ink: var(--brand-ink, #111713); --paper: var(--brand-paper, #F5F8F6); min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 .terms-page *, .terms-page *::before, .terms-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .terms-page a { color: inherit; }
-.terms-page a:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
+.terms-page a:focus-visible { outline: 3px solid var(--brand-focus, var(--emerald)); outline-offset: 3px; }
 .terms-shell { width: min(100% - 48px, 1440px); margin-inline: auto; }
-.terms-briefing { background: var(--ink); color: var(--paper); }
+.terms-briefing { background: #0D1913; color: #F5F8F6; }
 .terms-briefing-inner { min-height: 46px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px; font-size: 12px; }
 .terms-briefing strong, .legal-eyebrow, .legal-index p { color: var(--emerald); font-size: 10px; font-weight: 900; letter-spacing: .12em; }
-.terms-briefing a { color: var(--emerald); font-weight: 800; text-decoration: none; }
+.terms-briefing strong { color: #5CD69C; }
+.terms-briefing a { color: #5CD69C; font-weight: 800; text-decoration: none; }
 .terms-briefing a:hover, .legal-breadcrumb a:hover, .legal-index a:hover, .legal-nav-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .terms-container { padding-block: clamp(58px, 8vw, 104px) 96px; }
 .legal-header { padding-bottom: 38px; border-bottom: 4px solid var(--ink); }
 .legal-eyebrow { margin: 0 0 20px; }
 .legal-header h1 { max-width: 12ch; margin: 0 0 14px; font-size: clamp(46px, 6vw, 84px); font-weight: 900; letter-spacing: -.06em; line-height: .94; text-wrap: balance; }
-.legal-subtitle { margin: 0 0 28px; color: #657068; font-size: 13px; }
-.legal-intro { max-width: 72ch; margin: 0; padding-left: 20px; border-left: 3px solid var(--emerald); color: #39423c; font-size: 17px; line-height: 1.65; }
+.legal-subtitle { margin: 0 0 28px; color: var(--brand-muted, #657068); font-size: 13px; }
+.legal-intro { max-width: 72ch; margin: 0; padding-left: 20px; border-left: 3px solid var(--emerald); color: var(--ink); font-size: 17px; line-height: 1.65; }
 .legal-layout { display: grid; grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); gap: clamp(44px, 7vw, 112px); padding-top: 60px; }
 .legal-index { align-self: start; position: sticky; top: 112px; display: grid; gap: 12px; }
 .legal-index p { margin: 0 0 8px; }

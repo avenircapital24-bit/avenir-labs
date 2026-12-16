@@ -59,7 +59,7 @@ const subscribeButtonConfig = computed(() => {
     return {
       label: tier,
       href: '/profile',
-      class: 'border border-brand-emerald/50 bg-brand-emerald/15 text-brand-emerald hover:bg-brand-emerald hover:text-white font-bold',
+      class: 'border border-brand-emerald/45 bg-brand-emerald/12 text-brand-emerald hover:bg-brand-primary hover:text-brand-primary-ink font-bold',
     };
   }
   if (isTrial.value) {
@@ -72,7 +72,7 @@ const subscribeButtonConfig = computed(() => {
   return {
     label: 'Langganan',
     href: '/langganan',
-    class: 'bg-brand-emerald text-white hover:bg-brand-ink hover:text-brand-paper',
+    class: 'bg-brand-primary text-brand-primary-ink hover:bg-brand-primary-hover',
   };
 });
 
@@ -96,6 +96,10 @@ const applyTheme = (dark) => {
   isDark.value = dark;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.classList.toggle('dark', dark);
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', dark ? '#08110D' : '#F5F8F6');
+  }
 };
 
 const toggleTheme = () => {
@@ -280,7 +284,7 @@ onBeforeUnmount(() => {
             aria-controls="v2-account-menu"
             @click="accountOpen = !accountOpen"
           >
-            <span class="grid size-7 place-items-center bg-brand-emerald text-[10px] font-black uppercase tracking-[0.04em] text-white">
+            <span class="grid size-7 place-items-center bg-brand-primary text-[10px] font-black uppercase tracking-[0.04em] text-brand-primary-ink">
               {{ userInitials }}
             </span>
             <ChevronDown :size="13" :class="accountOpen ? 'rotate-180' : ''" class="transition-transform" aria-hidden="true" />
@@ -291,14 +295,14 @@ onBeforeUnmount(() => {
             v-if="accountOpen"
             id="v2-account-menu"
             role="menu"
-            class="absolute right-0 top-[calc(100%+12px)] z-50 w-64 border border-brand-border bg-brand-paper p-2 text-brand-ink shadow-2xl"
+            class="absolute right-0 top-[calc(100%+12px)] z-50 w-64 border border-brand-border bg-brand-card-elevated p-2 text-brand-ink shadow-2xl"
           >
             <div class="border-b border-brand-border px-3 py-3">
               <div class="flex items-center justify-between gap-2">
                 <p class="truncate text-[13px] font-black text-brand-ink">{{ user.name || 'Pengguna Avenir' }}</p>
                 <span
                   v-if="isEmailVerified"
-                  class="inline-flex shrink-0 items-center gap-1 rounded bg-brand-emerald/10 px-1.5 py-0.5 text-[10px] font-bold text-brand-emerald border border-brand-emerald/25"
+                  class="inline-flex shrink-0 items-center gap-1 rounded border border-status-up/35 bg-status-up/12 px-1.5 py-0.5 text-[10px] font-bold text-status-up"
                   title="Akun telah terverifikasi"
                 >
                   <BadgeCheck :size="12" :stroke-width="2.2" aria-hidden="true" />
@@ -398,14 +402,14 @@ onBeforeUnmount(() => {
           </div>
           <span
             v-if="isEmailVerified"
-            class="inline-flex shrink-0 items-center gap-1 rounded bg-brand-emerald/20 px-2 py-0.5 text-[10px] font-bold text-brand-emerald border border-brand-emerald/40"
+            class="inline-flex shrink-0 items-center gap-1 rounded border border-status-up/40 bg-status-up/15 px-2 py-0.5 text-[10px] font-bold text-status-up"
           >
             <BadgeCheck :size="12" aria-hidden="true" /> Terverifikasi
           </span>
           <Link
             v-else
             href="/verify-email"
-            class="inline-flex shrink-0 items-center gap-1 rounded bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-500/40"
+            class="inline-flex shrink-0 items-center gap-1 rounded border border-status-warn/40 bg-status-warn/15 px-2 py-0.5 text-[10px] font-bold text-status-warn"
             @click="closeMenu()"
           >
             <AlertCircle :size="12" aria-hidden="true" /> Belum Verifikasi
@@ -417,7 +421,7 @@ onBeforeUnmount(() => {
         <Link
           v-if="canAccessWorkspace"
           href="/dashboard"
-          class="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 bg-brand-emerald px-4 text-[13px] font-black text-white transition-colors hover:bg-brand-ink hover:text-brand-paper"
+          class="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 bg-brand-primary px-4 text-[13px] font-black text-brand-primary-ink transition-colors hover:bg-brand-primary-hover"
           @click="closeMenu()"
         >
           <LayoutDashboard :size="17" aria-hidden="true" /> Buka Workspace
@@ -458,7 +462,7 @@ onBeforeUnmount(() => {
         <button
           v-if="user"
           type="button"
-          class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 border border-red-400/40 px-4 text-[13px] font-bold text-red-300 transition-colors hover:bg-red-500/10 hover:text-red-200 cursor-pointer"
+          class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 border border-status-down/40 px-4 text-[13px] font-bold text-status-down transition-colors hover:bg-status-down/10 cursor-pointer"
           @click="logout"
         >
           <LogOut :size="16" aria-hidden="true" /> Keluar dari akun

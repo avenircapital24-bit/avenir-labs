@@ -39,7 +39,7 @@ import { Link } from '@inertiajs/vue3';
 </template>
 
 <style scoped>
-.new-site-footer { --emerald:#008f5a; --ink:#111713; --paper:#fff; padding:34px 0; border-top:1px solid var(--ink); background:var(--paper); color:var(--ink); font-family:system-ui; }
+.new-site-footer { --emerald:var(--brand-accent, #1C3327); --ink:var(--brand-ink, #111713); --paper:var(--brand-paper, #F5F8F6); padding:34px 0; border-top:1px solid var(--brand-border, var(--ink)); background:var(--brand-surface, var(--paper)); color:var(--ink); font-family:system-ui; }
 .new-footer-shell { width:min(100% - 48px,1440px); margin-inline:auto; }
 .new-footer-grid { display:grid; grid-template-columns:1fr auto; align-items:end; gap:48px; }
 .new-footer-wordmark { font-size:20px; font-weight:900; letter-spacing:-.03em; }
@@ -60,5 +60,5 @@ import { Link } from '@inertiajs/vue3';
 .new-social-links .social-dot { fill:currentColor; stroke:none; }
 .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 @media (max-width:560px) { .new-footer-shell { width:min(100% - 24px,1440px); } .new-footer-grid { grid-template-columns:1fr; align-items:start; gap:26px; } .new-site-footer nav { display:grid; justify-content:start; } .new-footer-bottom { align-items:flex-start; flex-direction:column-reverse; gap:18px; } .new-footer-legal { align-items:flex-start; flex-direction:column; gap:5px; } }
-:global(html[data-theme='dark']) .new-site-footer { --ink:#e8eee9; --paper:#111613; --emerald:#25a873; }
+:global(html[data-theme='dark']) .new-site-footer { --ink:#EBF3EE; --paper:#08110D; --emerald:#5CD69C; }
 </style>

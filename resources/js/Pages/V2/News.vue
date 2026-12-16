@@ -267,7 +267,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
                   <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
                 </span>
               </label>
-              <button type="button" class="inline-flex h-11 min-w-0 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
+              <button type="button" class="inline-flex h-11 min-w-0 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-primary hover:text-brand-primary-ink active:translate-y-px" @click="resetFilters">
                 <SlidersHorizontal :size="14" aria-hidden="true" />
                 Atur ulang
               </button>
@@ -356,9 +356,9 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
                   <span
                     :class="[
                       item.isHighest ? 'text-3xl font-black' : 'text-base font-bold',
-                      item.key === 'positif' ? 'text-brand-emerald' : '',
+                      item.key === 'positif' ? 'text-status-up' : '',
                       item.key === 'netral' ? 'text-brand-muted' : '',
-                      item.key === 'negatif' ? 'text-rose-500' : ''
+                      item.key === 'negatif' ? 'text-status-down' : ''
                     ]"
                   >
                     {{ item.value }}%
@@ -371,15 +371,15 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
                 class="mt-3 grid h-1.5 gap-0.5"
                 :style="{ gridTemplateColumns: `${Math.max(sentimentSummary.positif, 1)}fr ${Math.max(sentimentSummary.netral, 1)}fr ${Math.max(sentimentSummary.negatif, 1)}fr` }"
               >
-                <i class="bg-brand-emerald"></i>
+                <i class="bg-status-up"></i>
                 <i class="bg-brand-muted/50"></i>
-                <i class="bg-rose-500/70"></i>
+                <i class="bg-status-down/80"></i>
               </div>
 
               <div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 font-mono text-[9px] uppercase tracking-[0.08em] text-brand-muted" aria-label="Legenda sentimen pasar">
-                <span class="inline-flex items-center gap-1.5"><i class="h-2 w-2 bg-brand-emerald"></i> Positif</span>
+                <span class="inline-flex items-center gap-1.5"><i class="h-2 w-2 bg-status-up"></i> Positif</span>
                 <span class="inline-flex items-center gap-1.5"><i class="h-2 w-2 bg-brand-muted/50"></i> Netral</span>
-                <span class="inline-flex items-center gap-1.5"><i class="h-2 w-2 bg-rose-500/70"></i> Negatif</span>
+                <span class="inline-flex items-center gap-1.5"><i class="h-2 w-2 bg-status-down/80"></i> Negatif</span>
               </div>
             </div>
             <p v-else class="mt-6 text-sm text-brand-muted">Belum ada data sentimen untuk periode ini.</p>
