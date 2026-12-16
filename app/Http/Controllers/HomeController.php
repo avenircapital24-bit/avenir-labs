@@ -69,11 +69,11 @@ class HomeController extends Controller
             ];
         }
 
-        // 3. Fetch Latest Headlines
+        // 3. Fetch Latest Headlines (selaras dengan /news: seluruh berita published terbaru berdasarkan published_at)
         $dbNews = \App\Models\News::select(['id', 'title', 'slug', 'published_at', 'created_at', 'cover_image'])
             ->where('status', 'published')
-            ->whereNull('source_url')
-            ->latest()
+            ->orderByRaw('COALESCE(published_at, created_at) DESC')
+            ->orderByDesc('id')
             ->take(5)
             ->get();
 
