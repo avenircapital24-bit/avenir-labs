@@ -13344,13 +13344,13 @@ function drawValuation(code) {
       ? (curVal != null ? `<span style="color:#ff5c72;font-weight:700;">${nf(curVal)}×</span>` : '<span style="color:#ff5c72;font-weight:700;">Rugi</span>')
       : (isDeficiency 
           ? '<span style="color:#ff5c72;font-weight:700;">Defisiensi Modal</span>' 
-          : (curVal != null ? `<span style="color:#00f59b;font-weight:700;">${nf(curVal)}×</span>` : '—'));
+          : (curVal != null ? `<span style="color:${heroColor};font-weight:700;">${nf(curVal)}×</span>` : '—'));
     
     const secValTxt = secLatestVal != null ? nf(secLatestVal) + '×' : '—';
     const mktValTxt = mktLatestVal != null ? nf(mktLatestVal) + '×' : '—';
 
     $('vlHead').innerHTML =
-      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:${heroColor};box-shadow:0 0 5px ${heroColor}66;"></span>${MN} TTM</span><span class="v" style="color:${isLoss ? '#ff5c72' : '#00f59b'};font-weight:700;">${curDisplay}</span></div>` +
+      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:${heroColor};box-shadow:0 0 5px ${heroColor}66;"></span>${MN} TTM</span><span class="v" style="color:${heroColor};font-weight:700;">${curDisplay}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};"><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:${statusCol}18;border:1px solid ${statusCol}44;font-size:12px;line-height:1.4;">${valStatus}</span></span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:rgba(0,245,155,0.7);"></span>Kisaran Wajar</span><span class="v" style="color:#e2e8f0;">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
