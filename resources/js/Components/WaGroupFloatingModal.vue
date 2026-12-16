@@ -112,9 +112,9 @@ onMounted(() => {
         role="dialog"
         aria-modal="true"
         aria-label="Gabung Grup WA Premium Avenir"
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-[#070e0b]/60 backdrop-blur-sm p-4"
       >
-        <div class="relative w-full max-w-md rounded-2xl border border-emerald-500/40 bg-[#0d1410] p-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.75),0_0_28px_rgba(16,185,129,0.2)]">
+        <div class="relative w-full max-w-md rounded-2xl border border-emerald-400/35 bg-[#1C3327] p-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.6),0_0_28px_rgba(16,185,129,0.18)]">
           <button
             type="button"
             @click="snoozeWaModal"

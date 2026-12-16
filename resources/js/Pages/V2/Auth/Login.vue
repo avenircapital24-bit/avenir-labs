@@ -272,11 +272,11 @@ const submit = () => {
 
 .av-login-card {
     width: 100%;
-    background: #0c1612;
-    border: 1px solid rgba(64, 145, 108, 0.22);
+    background: #1C3327;
+    border: 1px solid rgba(110, 231, 168, 0.28);
     border-radius: 14px;
     padding: 26px 24px 22px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
 }
 
 .av-card-header h1 {
@@ -314,8 +314,8 @@ const submit = () => {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    background: #111e18;
-    border: 1px solid rgba(110, 231, 168, 0.2);
+    background: #14261d;
+    border: 1px solid rgba(110, 231, 168, 0.28);
     border-radius: 10px;
     color: #edf6f0;
     font-size: 13px;
@@ -325,8 +325,8 @@ const submit = () => {
 }
 
 .av-google-btn:hover {
-    background: #172820;
-    border-color: rgba(110, 231, 168, 0.4);
+    background: #182e23;
+    border-color: rgba(110, 231, 168, 0.45);
 }
 
 .av-google-icon {
@@ -391,8 +391,8 @@ const submit = () => {
     width: 100%;
     min-height: 42px;
     padding: 9px 12px;
-    background: #080f0c;
-    border: 1px solid rgba(141, 167, 154, 0.2);
+    background: #102018;
+    border: 1px solid rgba(141, 167, 154, 0.28);
     border-radius: 9px;
     color: #f3f9f5;
     font-size: 13.5px;
