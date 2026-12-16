@@ -141,6 +141,7 @@ const navigationGroups = [
       { name: 'Order Desk', href: route('admin.order-desk.index'), icon: TrendingUp, current: route().current('admin.order-desk.*'), external: true },
       { name: 'AI Usage & Logs', href: route('admin.ai-usage.index'), icon: BrainCircuit, current: route().current('admin.ai-usage.*') },
       { name: 'Desk Brief', href: route('admin.desk-brief.index'), icon: Activity, current: route().current('admin.desk-brief.index') || route().current('admin.desk-brief.edit') },
+      { name: 'Data Makro', href: route('admin.macro.index'), icon: Activity, current: route().current('admin.macro.*') },
       { name: 'Ownership Intel', href: route('admin.desk-brief.ownership.index'), icon: Database, current: route().current('admin.desk-brief.ownership.*') },
       { name: 'Rekap Sinyal Konsensus', href: route('admin.watchlist-recap.index'), icon: FileSpreadsheet, current: route().current('admin.watchlist-recap.*') },
       { name: 'Katalog Riset', href: route('admin.katalog-riset.index'), icon: FileText, current: route().current('admin.katalog-riset.*') },

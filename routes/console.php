@@ -121,3 +121,11 @@ Schedule::command('idx:fetch-financial-reports')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()
     ->runInBackground();
+
+// 9. Sinkronisasi Data Makro Harian (TradingView EOD + FRED Global) jam 18:00 WIB
+Schedule::command('macro:sync-daily')
+    ->weekdays()
+    ->at('18:00')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
+    ->runInBackground();

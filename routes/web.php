@@ -129,6 +129,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/dashboard-makro/raw/domestik', [\App\Http\Controllers\DashboardMakroController::class, 'rawDomestik'])->name('dashboard-makro.raw.domestik');
         Route::get('/dashboard-makro/raw/global', [\App\Http\Controllers\DashboardMakroController::class, 'rawGlobal'])->name('dashboard-makro.raw.global');
         Route::get('/dashboard-makro/pasar-saham-data', [\App\Http\Controllers\DeskBriefController::class, 'data'])->name('dashboard-makro.pasar-saham-data');
+        Route::get('/dashboard-makro/live-data', [\App\Http\Controllers\DashboardMakroController::class, 'liveData'])->name('dashboard-makro.live-data');
     });
     Route::middleware(['verified', 'premium:ownership'])->group(function () {
         Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');
@@ -424,6 +425,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/desk-brief/ownership/manual', [\App\Http\Controllers\Admin\OwnershipController::class, 'storeManualInput'])->name('desk-brief.ownership.manual.store');
         Route::delete('/desk-brief/ownership/manual/{id}', [\App\Http\Controllers\Admin\OwnershipController::class, 'deleteManualInput'])->name('desk-brief.ownership.manual.destroy');
         Route::post('/desk-brief/ownership/manual/import', [\App\Http\Controllers\Admin\OwnershipController::class, 'importManualInputs'])->name('desk-brief.ownership.manual.import');
+
+        // Dashboard Makro Data Management (Input Manual Bulanan/Kuartalan, Catalyst Calendar, & Sync Harian)
+        Route::get('/macro', [\App\Http\Controllers\Admin\MacroController::class, 'index'])->name('macro.index');
+        Route::post('/macro/series', [\App\Http\Controllers\Admin\MacroController::class, 'upsertSeries'])->name('macro.series.upsert');
+        Route::post('/macro/sync-daily', [\App\Http\Controllers\Admin\MacroController::class, 'syncDaily'])->name('macro.sync-daily');
+        Route::post('/macro/calendar', [\App\Http\Controllers\Admin\MacroController::class, 'storeCalendar'])->name('macro.calendar.store');
+        Route::put('/macro/calendar/{calendar}', [\App\Http\Controllers\Admin\MacroController::class, 'updateCalendar'])->name('macro.calendar.update');
+        Route::delete('/macro/calendar/{calendar}', [\App\Http\Controllers\Admin\MacroController::class, 'destroyCalendar'])->name('macro.calendar.destroy');
 
         // Watchlist Consensus Recap
         Route::get('/watchlist-recap', [\App\Http\Controllers\Admin\WatchlistRecapController::class, 'index'])->name('watchlist-recap.index');

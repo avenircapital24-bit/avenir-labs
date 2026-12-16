@@ -89,4 +89,8 @@ return [
         'chat_id' => env('TELEGRAM_MONITORING_CHAT_ID', '-1004413785531'),
     ],
 
+    'fred' => [
+        'key' => env('FRED_API_KEY'),
+    ],
+
 ];

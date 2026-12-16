@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MacroCalendar;
+use App\Models\MacroSeries;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -52,11 +55,13 @@ class DashboardMakroController extends Controller
 
         $logosJson = json_encode($stockLogos, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
         $briefJson = json_encode($latestBrief, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: 'null';
+        $macroJson = json_encode($this->buildMacroPayload(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
 
         $injectScript = <<<HTML
 <script>
 window.__AVENIR_STOCK_LOGOS__ = {$logosJson};
 window.__AVENIR_LATEST_BRIEF__ = {$briefJson};
+window.__AVENIR_MACRO_DATA__ = {$macroJson};
 window.getEmitenLogo = function(symbol) {
     var sym = String(symbol || '').trim().toUpperCase();
     if (!sym) return '';
@@ -115,9 +120,84 @@ HTML;
         return $this->serveRawHtml(resource_path('views/dashboard-makro/domestik.html'), $injectScript);
     }
 
+    public function liveData(): JsonResponse
+    {
+        return response()->json($this->buildMacroPayload());
+    }
+
+    private function buildMacroPayload(): array
+    {
+        $seriesRows = collect();
+        $calendars = collect();
+
+        try {
+            $seriesRows = MacroSeries::query()
+                ->orderByDesc('as_of_date')
+                ->orderByDesc('id')
+                ->get();
+            $calendars = MacroCalendar::query()
+                ->orderBy('event_date')
+                ->get();
+        } catch (\Throwable $e) {
+            // Table might not exist yet prior to migration
+        }
+
+        $latest = $seriesRows->unique('series_key')->mapWithKeys(function (MacroSeries $s) {
+            $isAvailable = $s->status !== 'unavailable' && $s->value !== null;
+            return [
+                $s->series_key => [
+                    'series_key' => $s->series_key,
+                    'label' => $s->label,
+                    'region' => $s->region,
+                    'frequency' => $s->frequency,
+                    'unit' => $s->unit,
+                    'period_label' => $s->period_label,
+                    'as_of_date' => $s->as_of_date?->format('Y-m-d'),
+                    'value' => $isAvailable ? $s->value : null,
+                    'previous_value' => $isAvailable ? $s->previous_value : null,
+                    'source' => $s->source,
+                    'status' => $isAvailable ? $s->status : 'unavailable',
+                    'is_optional' => (bool) $s->is_optional,
+                    'display_value' => $isAvailable ? ($s->value . ' ' . $s->unit) : 'Data belum tersedia',
+                ],
+            ];
+        })->all();
+
+        $history = $seriesRows
+            ->where('status', '!=', 'unavailable')
+            ->whereNotNull('value')
+            ->whereNotNull('as_of_date')
+            ->groupBy('series_key')
+            ->map(fn ($items) => $items->sortBy('as_of_date')->values()->map(fn (MacroSeries $r) => [
+                'date' => $r->as_of_date->format('Y-m-d'),
+                'value' => $r->value,
+            ])->all())
+            ->all();
+
+        return [
+            'series' => $latest,
+            'history' => $history,
+            'calendar' => $calendars->map(fn (MacroCalendar $c) => [
+                'id' => $c->id,
+                'region' => $c->region,
+                'event_date' => $c->event_date?->format('Y-m-d'),
+                'time_wib' => $c->time_wib,
+                'event_name' => $c->event_name,
+                'period_label' => $c->period_label,
+                'impact' => $c->impact,
+                'actual' => $c->actual,
+                'forecast' => $c->forecast,
+                'previous' => $c->previous,
+                'source' => $c->source,
+            ])->values()->all(),
+        ];
+    }
+
     public function rawGlobal(): HttpResponse
     {
-        return $this->serveRawHtml(resource_path('views/dashboard-makro/global.html'));
+        $macroJson = json_encode($this->buildMacroPayload(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
+        $injectScript = "<script>window.__AVENIR_MACRO_DATA__ = {$macroJson};</script>";
+        return $this->serveRawHtml(resource_path('views/dashboard-makro/global.html'), $injectScript);
     }
 
     private function serveRawHtml(string $path, string $bodyInject = ''): HttpResponse
