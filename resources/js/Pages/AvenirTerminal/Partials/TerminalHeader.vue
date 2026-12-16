@@ -426,6 +426,15 @@ function handleCloseTvModal() {
             <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
           </button>
 
+          <!-- Riset & Artikel -->
+          <button class="fk inline-flex items-center gap-2" data-v="content">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            </svg>
+            Riset &amp; Artikel
+          </button>
+
           <!-- Profile -->
           <button class="fk inline-flex items-center gap-2" data-v="profile">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
@@ -492,7 +501,7 @@ function handleCloseTvModal() {
   <div class="nav" style="display:none">
     <span class="nv on" data-v="financial"></span><span class="nv" data-v="fs"></span><span class="nv"
       data-v="risk"></span><span class="nv" data-v="trx"></span><span class="nv" data-v="pola"></span><span class="nv"
-      data-v="algo"></span><span class="nv" data-v="quant"></span><span class="nv" data-v="flow"></span><span class="nv"
+      data-v="algo"></span><span class="nv" data-v="quant"></span><span class="nv" data-v="flow"></span><span class="nv" data-v="content"></span><span class="nv"
       data-v="profile"></span>
   </div>
 
@@ -600,6 +609,11 @@ function handleCloseTvModal() {
               <svg class="nav-tab-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
               <span>Flow</span>
               <span v-if="isTrial" class="nav-tab-lock">🔒</span>
+            </button>
+
+            <button type="button" class="nav-tab-item" :class="{ 'nav-tab-active': currentView === 'content' }" @click="handleNavClick('content')">
+              <svg class="nav-tab-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+              <span>Riset &amp; Artikel</span>
             </button>
 
             <button type="button" class="nav-tab-item" :class="{ 'nav-tab-active': currentView === 'profile' }" @click="handleNavClick('profile')">

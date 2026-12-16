@@ -12,6 +12,7 @@ import TabPola from './Partials/TabPola.vue';
 import TabAlgo from './Partials/TabAlgo.vue';
 import TabQuant from './Partials/TabQuant.vue';
 import TabFlow from './Partials/TabFlow.vue';
+import TabRisetArtikel from './Partials/TabRisetArtikel.vue';
 import TabProfile from './Partials/TabProfile.vue';
 
 const props = defineProps({
@@ -44,6 +45,7 @@ const tabNameMap = {
   algo: 'Algo',
   quant: 'Quant',
   flow: 'Flow',
+  content: 'Riset & Artikel',
   profile: 'Profile'
 };
 
@@ -336,6 +338,7 @@ function initTerminalApp(loadScriptFn) {
           <TabAlgo />
           <TabQuant />
           <TabFlow />
+          <TabRisetArtikel />
           <TabProfile />
         </div>
       </div>
