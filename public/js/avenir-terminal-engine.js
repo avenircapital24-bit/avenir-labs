@@ -13738,19 +13738,7 @@ function drawValuation(code) {
         interaction: { mode: 'index', intersect: false },
         plugins: { 
           legend: { 
-            display: true, 
-            position: 'bottom',
-            align: 'center',
-            labels: { 
-              color: C.mut, 
-              boxWidth: 8,
-              boxHeight: 8,
-              usePointStyle: true,
-              pointStyle: 'circle',
-              padding: isMobile ? 8 : 14,
-              font: { size: isMobile ? 9 : 10.5, family: '"system-ui",system-ui', weight: '500' }, 
-              filter: it => it.text && !it.text.startsWith('_')
-            } 
+            display: false
           },
           tooltip: {
             backgroundColor: 'rgba(15, 23, 42, 0.94)',
