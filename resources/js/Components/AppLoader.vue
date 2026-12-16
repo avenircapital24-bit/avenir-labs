@@ -17,10 +17,7 @@ const emit = defineEmits(['retry']);
         <!-- Logo Brand Pulse -->
         <div class="logo-wrapper">
           <div class="pulse-ring"></div>
-          <div class="brand-logo">
-            <img src="/favicon.png" alt="Avenir Logo" class="logo-img" />
-            <span class="logo-text">AVENIR</span>
-          </div>
+          <img src="/images/logo-lengkap.png" alt="AvenirLabs" class="brand-logo-full" />
         </div>
 
         <!-- Title & Subtitle -->
@@ -85,55 +82,36 @@ const emit = defineEmits(['retry']);
 /* Logo Animation */
 .logo-wrapper {
   position: relative;
-  width: 72px;
-  height: 72px;
+  width: 156px;
+  min-height: 92px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .pulse-ring {
   position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: rgba(70, 196, 110, 0.2);
+  inset: -8px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(70, 196, 110, 0.22) 0%, rgba(70, 196, 110, 0) 70%);
   animation: pulseRing 2s infinite ease-out;
 }
 
 @keyframes pulseRing {
-  0% { transform: scale(0.85); opacity: 0.8; }
-  50% { transform: scale(1.3); opacity: 0.3; }
-  100% { transform: scale(1.6); opacity: 0; }
+  0% { transform: scale(0.9); opacity: 0.85; }
+  50% { transform: scale(1.15); opacity: 0.35; }
+  100% { transform: scale(1.35); opacity: 0; }
 }
 
-.brand-logo {
+.brand-logo-full {
   position: relative;
   z-index: 2;
-  width: 60px;
-  height: 60px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #1e2638, #111520);
-  border: 1px solid rgba(70, 196, 110, 0.4);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8px 20px rgba(70, 196, 110, 0.15);
-}
-
-.logo-img {
-  width: 26px;
-  height: 26px;
+  width: 144px;
+  max-width: 100%;
+  height: auto;
   object-fit: contain;
-}
-
-.logo-text {
-  font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: 0.15em;
-  color: #e8eaed;
-  margin-top: 3px;
+  filter: drop-shadow(0 6px 18px rgba(70, 196, 110, 0.2));
 }
 
 .loader-title {

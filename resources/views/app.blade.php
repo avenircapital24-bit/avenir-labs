@@ -171,38 +171,37 @@
             }
             .pre-loader-logo-wrap {
                 position: relative;
-                width: 60px;
-                height: 60px;
+                width: 172px;
+                min-height: 96px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                margin-bottom: 18px;
+                margin-bottom: 14px;
             }
             .pre-loader-pulse {
                 position: absolute;
-                inset: -6px;
-                border-radius: 50%;
-                background: radial-gradient(circle, rgba(76, 201, 141, 0.28) 0%, rgba(76, 201, 141, 0) 70%);
+                inset: -10px;
+                border-radius: 9999px;
+                background: radial-gradient(circle, rgba(76, 201, 141, 0.24) 0%, rgba(76, 201, 141, 0) 70%);
                 animation: prePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
             }
             .pre-loader-logo {
-                width: 42px;
-                height: 42px;
+                width: 164px;
+                max-width: 100%;
+                height: auto;
                 object-fit: contain;
                 position: relative;
                 z-index: 2;
-                filter: drop-shadow(0 0 10px rgba(76, 201, 141, 0.35));
+                filter: drop-shadow(0 0 12px rgba(76, 201, 141, 0.25));
             }
-            .pre-loader-brand {
-                font-size: 14px;
-                font-weight: 800;
-                letter-spacing: 0.16em;
-                text-transform: uppercase;
-                color: var(--brand-ink, #ECF3EE);
-                margin-bottom: 6px;
+            .pre-loader-logo-light {
+                display: none;
             }
-            .pre-loader-brand span {
-                color: var(--brand-accent, #5CD69C);
+            html[data-theme='light'] .pre-loader-logo-dark {
+                display: none;
+            }
+            html[data-theme='light'] .pre-loader-logo-light {
+                display: block;
             }
             .pre-loader-sub {
                 font-size: 11px;
@@ -256,9 +255,9 @@
                     <div class="pre-loader-card">
                         <div class="pre-loader-logo-wrap">
                             <div class="pre-loader-pulse"></div>
-                            <img src="/favicon.png" alt="Avenir" class="pre-loader-logo" width="42" height="42" />
+                            <img src="/images/logo-lengkap.png" alt="AvenirLabs" class="pre-loader-logo pre-loader-logo-dark" width="164" height="102" />
+                            <img src="/images/logo-lengkap-light.png" alt="AvenirLabs" class="pre-loader-logo pre-loader-logo-light" width="164" height="102" />
                         </div>
-                        <div class="pre-loader-brand">AVENIR <span>RESEARCH</span></div>
                         <div class="pre-loader-sub">Platform Intelijensi Pasar Modal</div>
                         <div class="pre-loader-track">
                             <div class="pre-loader-line"></div>
