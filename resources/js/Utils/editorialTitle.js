@@ -106,12 +106,101 @@ const PRESERVED_TITLE_TERMS = new Map([
   ['ksei', 'KSEI'],
   ['kpei', 'KPEI'],
   ['sro', 'SRO'],
+  ['as', 'AS'],
+  ['ppi', 'PPI'],
+  ['cpi', 'CPI'],
+  ['pce', 'PCE'],
+  ['ihk', 'IHK'],
+  ['pdb', 'PDB'],
+  ['apbn', 'APBN'],
+  ['apbd', 'APBD'],
+  ['fomc', 'FOMC'],
+  ['nfp', 'NFP'],
+  ['pmi', 'PMI'],
+  ['ism', 'ISM'],
+  ['dxy', 'DXY'],
+  ['ust', 'UST'],
+  ['sbn', 'SBN'],
+  ['sun', 'SUN'],
+  ['srbi', 'SRBI'],
+  ['sbsn', 'SBSN'],
+  ['ori', 'ORI'],
+  ['ecb', 'ECB'],
+  ['boj', 'BOJ'],
+  ['pboc', 'PBOC'],
+  ['boe', 'BOE'],
+  ['imf', 'IMF'],
+  ['oecd', 'OECD'],
+  ['opec', 'OPEC'],
+  ['wto', 'WTO'],
+  ['asean', 'ASEAN'],
+  ['apec', 'APEC'],
+  ['g20', 'G20'],
+  ['ue', 'UE'],
+  ['eu', 'EU'],
+  ['uk', 'UK'],
+  ['ri', 'RI'],
+  ['pt', 'PT'],
+  ['tbk', 'Tbk'],
+  ['bumn', 'BUMN'],
+  ['bumd', 'BUMD'],
+  ['umkm', 'UMKM'],
+  ['esdm', 'ESDM'],
+  ['bbm', 'BBM'],
+  ['ev', 'EV'],
+  ['bev', 'BEV'],
+  ['hev', 'HEV'],
+  ['phev', 'PHEV'],
+  ['ice', 'ICE'],
+  ['ai', 'AI'],
+  ['cpo', 'CPO'],
+  ['lng', 'LNG'],
+  ['lpg', 'LPG'],
+  ['pln', 'PLN'],
+  ['dmo', 'DMO'],
+  ['rkab', 'RKAB'],
+  ['iup', 'IUP'],
+  ['tkdn', 'TKDN'],
+  ['lps', 'LPS'],
+  ['bpjs', 'BPJS'],
+  ['dpr', 'DPR'],
+  ['etf', 'ETF'],
+  ['reit', 'REIT'],
+  ['esg', 'ESG'],
+  ['ppn', 'PPN'],
+  ['pph', 'PPh'],
+  ['kpr', 'KPR'],
+  ['ceo', 'CEO'],
+  ['cfo', 'CFO'],
+  ['coo', 'COO'],
+  ['cto', 'CTO'],
+  ['gmv', 'GMV'],
+  ['arpu', 'ARPU'],
+  ['capex', 'CAPEX'],
+  ['opex', 'OPEX'],
+  ['q1', 'Q1'],
+  ['q2', 'Q2'],
+  ['q3', 'Q3'],
+  ['q4', 'Q4'],
+  ['1h', '1H'],
+  ['2h', '2H'],
+  ['fy', 'FY'],
+  ['heli', 'HELI'],
+  ['btn', 'BTN'],
+  ['bri', 'BRI'],
+  ['bni', 'BNI'],
+  ['bca', 'BCA'],
+  ['bsi', 'BSI'],
+  ['nyse', 'NYSE'],
+  ['nasdaq', 'NASDAQ'],
+  ['pbb', 'PBB'],
 ]);
 
 const TITLE_WORD_PATTERN = /\p{L}[\p{L}\p{M}\p{N}'’]*(?:[/.][\p{L}\p{M}\p{N}'’]+)*/gu;
 
 export function formatEditorialTitle(value) {
   const title = String(value ?? '');
+  const hasLowercaseLetters = /\p{Ll}/u.test(title);
   let wordIndex = 0;
 
   return title.replace(TITLE_WORD_PATTERN, (word) => {
@@ -126,6 +215,10 @@ export function formatEditorialTitle(value) {
     const preservedTerm = PRESERVED_TITLE_TERMS.get(normalizedWord);
     if (preservedTerm) {
       return preservedTerm;
+    }
+
+    if (hasLowercaseLetters && /^[A-Z][A-Z0-9]{1,4}$/.test(word)) {
+      return word;
     }
 
     if (/[A-Z]/u.test(word.slice(1)) && /[a-z]/u.test(word)) {
