@@ -8,6 +8,12 @@ function scrollCard(targetId, direction) {
     wrapper.scrollBy({ left: distance, behavior: 'smooth' });
   }
 }
+
+function handleOpenTvModal() {
+  if (typeof window !== 'undefined' && typeof window.openTradingViewModal === 'function') {
+    window.openTradingViewModal(window.active || null);
+  }
+}
 </script>
 
 <template>
@@ -16,37 +22,40 @@ function scrollCard(targetId, direction) {
     <div class="card tvcard">
       <div class="ch-legend order-1"><div class="ch-row0" id="chLegend"></div></div>
       
-      <!-- Main chart is replaced by the TradingView widget after the engine loads. -->
-      <div id="chWrap" class="relative group order-2">
+      <!-- Main chart: AvChart (drawings saved per user/symbol). TradingView is still available in fullscreen. -->
+      <div id="chStage" class="ch-stage relative order-2">
+        <button type="button" id="chDrawBtn" class="ch-draw-btn" title="Alat gambar (tersimpan otomatis)">✎</button>
         <div class="ch-tools" id="chTools"></div>
-        <canvas id="avChart"></canvas>
+        <div id="chWrap" class="relative group">
+          <canvas id="avChart"></canvas>
+        </div>
       </div>
 
       <!-- Desktop Bottom Toolbar (hidden on mobile - placed below chart) -->
-      <!-- <div class="ch-bar hidden md:flex items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60 order-3">
+      <div class="ch-bar hidden md:flex items-center justify-between gap-2 mt-2 pt-2 border-0 order-3">
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
           <span class="ch-grp shrink-0" id="chRange"><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y" class="on">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
           <span class="ch-sep shrink-0"></span>
           <span class="ch-grp shrink-0" id="chInterval"><button data-tf="D" class="on">D</button><button data-tf="W">W</button><button data-tf="M">M</button></span>
-          <span class="ch-sep shrink-0"></span> -->
+          <span class="ch-sep shrink-0"></span>
           <!-- Candle vs Line Mode Toggle -->
-          <!-- <span class="ch-grp shrink-0" id="chType">
-            <button data-t="candle" title="Candlestick Chart">
+          <span class="ch-grp shrink-0" id="chType">
+            <button data-t="candle" title="Candlestick Chart" class="on">
               <svg class="w-3.5 h-3.5 inline-block" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M9 4h2v2h2v10h-2v4H9v-4H7V6h2V4zm-1 4v6h4V8H8zm8-6h2v4h2v6h-2v8h-2v-8h-2V6h2V2zm-1 6v2h4V8h-4z"/>
               </svg>
             </button>
-            <button data-t="area" title="Line Chart" class="on">
+            <button data-t="area" title="Line Chart">
               <svg class="w-3.5 h-3.5 inline-block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/>
               </svg>
             </button>
           </span>
-        </div> -->
+        </div>
 
-        <!-- <div class="flex items-center gap-2 ml-auto shrink-0"> -->
+        <div class="flex items-center gap-2 ml-auto shrink-0">
           <!-- Stockbit-Style TradingView Fullscreen Action Icon Button -->
-          <!-- <button type="button" id="btnFullTv" @click="handleOpenTvModal" title="TradingView Interactive Fullscreen Chart" class="tv-fullscreen-btn flex items-center justify-center p-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-none transition-all cursor-pointer shadow-sm">
+          <button type="button" id="btnFullTv" title="TradingView Interactive Fullscreen Chart" class="tv-fullscreen-btn flex items-center justify-center p-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-none transition-all cursor-pointer shadow-sm">
             <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="currentColor">
               <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
             </svg>
@@ -56,46 +65,44 @@ function scrollCard(targetId, direction) {
         <div class="ch-fxpanel" id="chFxPanel"></div>
         <div class="ch-fxpanel ind-mgr" id="chIndMgr"></div>
         <div class="ch-fxpanel grp-mgr" id="chGrpPanel"></div>
-      </div> -->
+      </div>
 
-      <!-- Stockbit Mobile Bottom Range & Tools Bar (block md:hidden - 1:1 Gambar 3) -->
-      <!-- <div class="flex md:hidden items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60 px-1 order-3" id="mChBar">
-        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar py-1 shrink min-w-0" id="chRangeMobile" style="-webkit-overflow-scrolling: touch;">
-          <span class="ch-grp shrink-0 flex items-center gap-1">
-            <button type="button" data-r="1W" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">1W</button>
-            <button type="button" data-r="1M" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">1M</button>
-            <button type="button" data-r="3M" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">3M</button>
-            <button type="button" data-r="YTD" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">YTD</button>
-            <button type="button" data-r="1Y" class="on text-xs font-bold px-2.5 py-1 text-gray-300 hover:text-emerald-400 transition-all shrink-0 active:scale-95">1Y</button>
-            <button type="button" data-r="3Y" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">3Y</button>
-            <button type="button" data-r="5Y" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">5Y</button>
-            <button type="button" data-r="ALL" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">ALL</button>
-          </span>
-        </div> -->
+      <!-- Mobile Bottom Range & Tools Bar (<= 768px) -->
+      <div class="m-ch-bar order-3" id="mChBar">
+        <div class="m-ch-range no-scrollbar" id="chRangeMobile">
+          <div class="m-ch-range-track">
+            <button type="button" data-r="1W">1W</button>
+            <button type="button" data-r="1M">1M</button>
+            <button type="button" data-r="3M">3M</button>
+            <button type="button" data-r="YTD">YTD</button>
+            <button type="button" data-r="1Y" class="on">1Y</button>
+            <button type="button" data-r="3Y">3Y</button>
+            <button type="button" data-r="5Y">5Y</button>
+            <button type="button" data-r="ALL">ALL</button>
+          </div>
+        </div>
 
-        <!-- <div class="flex items-center gap-1.5 shrink-0 ml-auto"> -->
-          <!-- Floating Pill Chart Mode Toggle (Stockbit 1:1) -->
-          <!-- <span class="flex items-center p-0.5 bg-gray-900 border border-gray-700/80 rounded-none" id="chTypeMobile">
-            <button type="button" data-t="candle" title="Candlestick Mode" class="p-1.5 rounded-none text-gray-400 hover:text-emerald-400 transition-all active:scale-95">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+        <div class="m-ch-actions">
+          <span class="m-ch-type" id="chTypeMobile" role="group" aria-label="Tipe Grafik">
+            <button type="button" data-t="candle" title="Candlestick Mode" aria-label="Candlestick Mode" class="on">
+              <svg viewBox="0 0 24 24" fill="currentColor">
                 <path d="M9 4h2v2h2v10h-2v4H9v-4H7V6h2V4zm-1 4v6h4V8H8zm8-6h2v4h2v6h-2v8h-2v-8h-2V6h2V2zm-1 6v2h4V8h-4z"/>
               </svg>
             </button>
-            <button type="button" data-t="area" title="Line Mode" class="p-1.5 rounded-none text-emerald-400 bg-emerald-500/20 transition-all active:scale-95">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <button type="button" data-t="area" title="Line Mode" aria-label="Line Mode">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/>
               </svg>
             </button>
-          </span> -->
+          </span>
 
-          <!-- Stockbit Fullscreen Icon Button -->
-          <!-- <button type="button" @click="handleOpenTvModal" title="TradingView Fullscreen" class="p-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 rounded-none cursor-pointer transition-all active:scale-95 shadow-md">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+          <button type="button" @click="handleOpenTvModal" class="m-ch-full" title="TradingView Fullscreen" aria-label="TradingView Fullscreen">
+            <svg viewBox="0 0 24 24" fill="currentColor">
               <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
             </svg>
           </button>
         </div>
-      </div> -->
+      </div>
     </div>
     <div id="riskBody" class="contents">
       <!--Sumber & Badges -->

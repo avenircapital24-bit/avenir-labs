@@ -48,7 +48,7 @@ class PersistYFinanceStockPricesJob implements ShouldQueue
                     continue;
                 }
 
-                $dateStr = Carbon::createFromTimestamp($p['time'])->toDateString();
+                $dateStr = Carbon::createFromTimestamp((int) $p['time'], 'Asia/Jakarta')->toDateString();
 
                 $upsertData[] = [
                     'kode'       => $this->symbol,

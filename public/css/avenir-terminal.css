@@ -2890,8 +2890,8 @@ footer b,
     flex-wrap: wrap;
     position: relative;
     padding: 8px 10px;
-    background: var(--panel-alt);
-    border: 1px solid var(--border);
+    background: var(--bg);
+    border: none;
     border-radius: 6px;
 }
 .ch-sym {
@@ -6146,32 +6146,6 @@ table.rsk-stat.fl-sum.fl-pl {
         height: 480px !important;
         min-height: 480px !important;
     }
-
-
-  /* Bottom Range Buttons Stockbit Mobile style (matching Gambar 3) */
-    #chRangeMobile button {
-        transition: all 0.15s ease-in-out;
-        background: transparent !important;
-        color: #9ca3af !important;
-        border-radius: 4px !important;
-        box-shadow: none !important;
-    }
-    #chRangeMobile button.on {
-        background: transparent !important;
-        color: #35d06f !important;
-        font-weight: 800 !important;
-        border-bottom: 2.5px solid #35d06f !important;
-        border-radius: 4px !important;
-        box-shadow: none !important;
-    }
-
-    /* Chart Mode Toggle active style */
-    #chTypeMobile button.on,
-    [data-t].on {
-        background: rgba(53, 208, 111, 0.25) !important;
-        color: #35d06f !important;
-        border-radius: 4px !important;
-    }
 }
 
 /* Final Universal Square Polish for Mobile & Desktop */
@@ -7834,5 +7808,164 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
     .shell.terminal-masonry-ready,
     .av-app.shell.terminal-masonry-ready {
         grid-auto-rows: auto !important;
+    }
+}
+
+/* ===== AVCHART DRAWING TOOLBAR STAGE ===== */
+.ch-stage { position: relative; }
+.ch-draw-btn { position:absolute; top:12px; left:8px; z-index:31; width:28px; height:28px; display:flex; align-items:center; justify-content:center;
+  background:rgba(17,19,24,.85); border:1px solid var(--border); border-radius:6px; color:var(--text-dimmer); cursor:pointer; font-size:14px; line-height:1; }
+.ch-draw-btn:hover { color: var(--text); }
+.ch-draw-btn.on { background: var(--amber); color: var(--bg); border-color: var(--amber); }
+.ch-stage .ch-tools { top: 46px; transform: none; max-height: calc(100% - 56px); }
+html[data-theme="light"] .ch-draw-btn { background: rgba(255,255,255,.9); }
+@media (max-width: 768px) { .tvcard .ch-draw-btn { display: none !important; } }
+
+/* ===== MOBILE CHART BOTTOM BAR (#mChBar) ===== */
+@media (min-width: 769px) {
+    #mChBar {
+        display: none !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .tvcard {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    #mChBar {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        min-width: 0;
+        margin-top: 8px;
+        padding: 8px 2px 2px;
+        border: none;
+    }
+
+    #chRangeMobile {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #chRangeMobile::-webkit-scrollbar {
+        display: none;
+    }
+
+    #mChBar .m-ch-range-track {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+    }
+
+    #chRangeMobile button {
+        height: 30px !important;
+        min-width: 30px;
+        padding: 0 7px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: transparent !important;
+        border: 1px solid transparent !important;
+        border-radius: 6px !important;
+        color: var(--text-dim) !important;
+        font-family: var(--sans) !important;
+        font-size: 11.5px !important;
+        font-weight: 600 !important;
+        line-height: 1 !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        box-shadow: none !important;
+    }
+
+    #chRangeMobile button:active {
+        transform: scale(0.96);
+    }
+
+    #chRangeMobile button.on {
+        background: var(--green-soft, rgba(53, 214, 143, 0.14)) !important;
+        color: var(--green, #35d68f) !important;
+        border-color: rgba(53, 214, 143, 0.35) !important;
+        font-weight: 700 !important;
+    }
+
+    #mChBar .m-ch-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+        padding-left: 8px;
+        border-left: 1px solid var(--border);
+    }
+
+    #chTypeMobile {
+        display: inline-flex !important;
+        align-items: center;
+        gap: 2px;
+        padding: 2px;
+        height: 32px;
+        background: var(--bg) !important;
+        border: 1px solid var(--border) !important;
+        border-radius: 6px !important;
+    }
+
+    #chTypeMobile button {
+        width: 26px !important;
+        height: 26px !important;
+        padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: transparent !important;
+        border: none !important;
+        border-radius: 4px !important;
+        color: var(--text-dim) !important;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    #chTypeMobile button svg,
+    #mChBar .m-ch-full svg {
+        width: 14px;
+        height: 14px;
+        display: block;
+        flex-shrink: 0;
+    }
+
+    #chTypeMobile button.on {
+        background: var(--green-soft, rgba(53, 214, 143, 0.16)) !important;
+        color: var(--green, #35d68f) !important;
+        box-shadow: inset 0 0 0 1px rgba(53, 214, 143, 0.32) !important;
+    }
+
+    #mChBar .m-ch-full {
+        width: 32px !important;
+        height: 32px !important;
+        padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: var(--green-soft, rgba(53, 214, 143, 0.14)) !important;
+        border: 1px solid rgba(53, 214, 143, 0.35) !important;
+        border-radius: 6px !important;
+        color: var(--green, #35d68f) !important;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+    }
+
+    #mChBar .m-ch-full:active,
+    #chTypeMobile button:active {
+        transform: scale(0.95);
     }
 }

@@ -159,7 +159,7 @@ class BreadthService
                     \App\Models\StockPrice::upsert(
                         $priceUpserts,
                         ['kode', 'date'],
-                        ['close', 'last_price', 'volume', 'value', 'frequency', 'listed_shares',
+                        ['open', 'high', 'low', 'close', 'last_price', 'volume', 'value', 'frequency', 'listed_shares',
                          'foreign_buy', 'foreign_sell', 'foreign_net', 'source', 'price_type']
                     );
                 }

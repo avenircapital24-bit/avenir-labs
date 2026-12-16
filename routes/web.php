@@ -234,6 +234,13 @@ Route::get('/api/terminal/realtime-chart/{symbol}', [\App\Http\Controllers\DeskB
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('terminal.realtime-chart');
 
+Route::middleware(['auth', 'verified', 'premium:terminal'])->group(function () {
+    Route::get('/api/terminal/chart-drawings/{symbol}', [\App\Http\Controllers\Api\ChartDrawingController::class, 'show'])
+        ->name('terminal.chart-drawings.show');
+    Route::put('/api/terminal/chart-drawings/{symbol}', [\App\Http\Controllers\Api\ChartDrawingController::class, 'update'])
+        ->name('terminal.chart-drawings.update');
+});
+
 Route::get('/api/terminal/flow-sme/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalFlowController::class, 'show'])
     ->name('terminal.flow-sme');
 

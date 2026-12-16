@@ -97,19 +97,134 @@ class DeskBriefController extends Controller
     public function realtimeChart(string $symbol, \Illuminate\Http\Request $request, \App\Services\MarketDataService $marketService)
     {
         $symbol = strtoupper(trim($symbol));
-        $range = $request->query('range', '1Y');
 
         if (empty($symbol)) {
             return response()->json(['status' => 'error', 'message' => 'Symbol required'], 400);
         }
 
-        // 1. Check stock_prices table first
+        // 1. Load existing OHLC rows from stock_prices
         $dbPrices = DB::table('stock_prices')
             ->where('kode', $symbol)
             ->orderBy('date', 'asc')
             ->get();
 
-        if ($dbPrices->count() >= 5) {
+        $byDate = [];
+        foreach ($dbPrices as $p) {
+            $cVal = (float) ($p->close ?? 0);
+            if ($cVal <= 0) {
+                continue;
+            }
+            $d = substr((string) $p->date, 0, 10);
+            $oVal = (float) ($p->open ?? 0) > 0 ? (float) $p->open : $cVal;
+            $hVal = (float) ($p->high ?? 0) > 0 ? max((float) $p->high, $oVal, $cVal) : max($oVal, $cVal);
+            $lVal = (float) ($p->low ?? 0) > 0 ? min((float) $p->low, $oVal, $cVal) : min($oVal, $cVal);
+            $byDate[$d] = [
+                'open' => $oVal,
+                'high' => $hVal,
+                'low' => $lVal,
+                'close' => $cVal,
+                'vol' => (float) ($p->volume ?? 0),
+            ];
+        }
+
+        // 2. Detect missing recent trading days or flat/wickless EOD bars & auto-heal via 1Y OHLC
+        $recent = array_slice($byDate, -25, 25, true);
+        $flatCount = 0;
+        foreach ($recent as $r) {
+            if ($r['high'] <= max($r['open'], $r['close']) + 1e-6 && $r['low'] >= min($r['open'], $r['close']) - 1e-6) {
+                $flatCount++;
+            }
+        }
+        $lastDate = empty($byDate) ? '' : (string) array_key_last($byDate);
+        $staleCutoff = now('Asia/Jakarta')->subDays(2)->toDateString();
+        $needsHeal = count($byDate) < 5
+            || $lastDate < $staleCutoff
+            || (count($recent) >= 5 && $flatCount >= (int) ceil(count($recent) * 0.6));
+
+        $syncCacheKey = "terminal_ohlc_sync_{$symbol}";
+        if ($needsHeal && !Cache::get($syncCacheKey)) {
+            Cache::put($syncCacheKey, true, 120);
+            try {
+                $hist = $marketService->getHistoricalData($symbol, '1Y');
+                if (!empty($hist['points'])) {
+                    Cache::put($syncCacheKey, true, 900);
+                    $toUpsert = [];
+                    $now = now();
+
+                    foreach ($hist['points'] as $pt) {
+                        if (empty($pt['time'])) {
+                            continue;
+                        }
+                        $d = \Carbon\Carbon::createFromTimestamp((int) $pt['time'], 'Asia/Jakarta')->toDateString();
+                        $c = (float) ($pt['close'] ?? 0);
+                        if ($c <= 0) {
+                            continue;
+                        }
+                        $o = (float) ($pt['open'] ?? 0) > 0 ? (float) $pt['open'] : $c;
+                        $h = (float) ($pt['high'] ?? 0) > 0 ? max((float) $pt['high'], $o, $c) : max($o, $c);
+                        $l = (float) ($pt['low'] ?? 0) > 0 ? min((float) $pt['low'], $o, $c) : min($o, $c);
+                        $v = (float) ($pt['volume'] ?? 0);
+
+                        if (!isset($byDate[$d])) {
+                            $byDate[$d] = ['open' => $o, 'high' => $h, 'low' => $l, 'close' => $c, 'vol' => $v];
+                            $toUpsert[] = [
+                                'kode' => $symbol,
+                                'date' => $d,
+                                'open' => $o,
+                                'high' => $h,
+                                'low' => $l,
+                                'close' => $c,
+                                'last_price' => $o,
+                                'volume' => (int) round($v),
+                                'source' => 'yfinance',
+                                'price_type' => 'close',
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ];
+                        } elseif (abs($byDate[$d]['close'] - $c) / max(1.0, $c) < 0.05) {
+                            $finalC = $byDate[$d]['close'] > 0 ? $byDate[$d]['close'] : $c;
+                            $finalH = max($h, $o, $finalC);
+                            $finalL = min($l, $o, $finalC);
+                            $finalV = $byDate[$d]['vol'] > 0 ? $byDate[$d]['vol'] : $v;
+                            $byDate[$d] = ['open' => $o, 'high' => $finalH, 'low' => $finalL, 'close' => $finalC, 'vol' => $finalV];
+                            $toUpsert[] = [
+                                'kode' => $symbol,
+                                'date' => $d,
+                                'open' => $o,
+                                'high' => $finalH,
+                                'low' => $finalL,
+                                'close' => $finalC,
+                                'last_price' => $o,
+                                'volume' => (int) round($finalV),
+                                'source' => 'yfinance',
+                                'price_type' => 'close',
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ];
+                        }
+                    }
+
+                    if (!empty($toUpsert)) {
+                        try {
+                            foreach (array_chunk($toUpsert, 200) as $chunk) {
+                                DB::table('stock_prices')->upsert(
+                                    $chunk,
+                                    ['kode', 'date'],
+                                    ['open', 'high', 'low', 'close', 'last_price', 'volume', 'updated_at']
+                                );
+                            }
+                        } catch (\Throwable $e) {
+                            \Illuminate\Support\Facades\Log::warning("realtimeChart OHLC persist warning for {$symbol}: " . $e->getMessage());
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("realtimeChart fallback exception for {$symbol}: " . $e->getMessage());
+            }
+        }
+
+        if (!empty($byDate)) {
+            ksort($byDate);
             $dates = [];
             $open = [];
             $high = [];
@@ -117,14 +232,18 @@ class DeskBriefController extends Controller
             $close = [];
             $vol = [];
 
-            foreach ($dbPrices as $p) {
-                $dates[] = $p->date;
-                $open[] = (float)$p->open;
-                $high[] = (float)$p->high;
-                $low[] = (float)$p->low;
-                $close[] = (float)$p->close;
-                $vol[] = (float)($p->volume ?? 0);
+            foreach ($byDate as $d => $row) {
+                $dates[] = $d;
+                $open[] = $row['open'];
+                $high[] = $row['high'];
+                $low[] = $row['low'];
+                $close[] = $row['close'];
+                $vol[] = $row['vol'];
             }
+
+            $n = count($close);
+            $lastClose = $close[$n - 1];
+            $prevClose = $n > 1 ? $close[$n - 2] : $open[$n - 1];
 
             return response()->json([
                 'status'  => 'success',
@@ -136,58 +255,15 @@ class DeskBriefController extends Controller
                 'low'     => $low,
                 'close'   => $close,
                 'vol'     => $vol,
+                'regularMarketPrice' => $lastClose,
+                'previousClose' => $prevClose,
                 'summary' => [
-                    'start' => reset($dates),
-                    'end'   => end($dates),
-                    'n'     => count($dates),
+                    'last'  => $lastClose,
+                    'start' => $dates[0],
+                    'end'   => $dates[$n - 1],
+                    'n'     => $n,
                 ]
             ]);
-        }
-
-        // 2. Fallback: Fetch from MarketDataService (Yahoo Finance Public / RapidAPI)
-        try {
-            $hist = $marketService->getHistoricalData($symbol, $range);
-            if (!empty($hist['points'])) {
-                $dates = [];
-                $open = [];
-                $high = [];
-                $low = [];
-                $close = [];
-                $vol = [];
-
-                foreach ($hist['points'] as $pt) {
-                    if (empty($pt['time'])) continue;
-                    $dateStr = date('Y-m-d', $pt['time']);
-                    $dates[] = $dateStr;
-                    $c = (float)($pt['close'] ?? 0);
-                    $open[] = (float)($pt['open'] ?? $c);
-                    $high[] = (float)($pt['high'] ?? $c);
-                    $low[] = (float)($pt['low'] ?? $c);
-                    $close[] = $c;
-                    $vol[] = (float)($pt['volume'] ?? 0);
-                }
-
-                if (count($dates) > 0) {
-                    return response()->json([
-                        'status'  => 'success',
-                        'source'  => 'api_fallback',
-                        'symbol'  => $symbol,
-                        'dates'   => $dates,
-                        'open'    => $open,
-                        'high'    => $high,
-                        'low'     => $low,
-                        'close'   => $close,
-                        'vol'     => $vol,
-                        'summary' => [
-                            'start' => reset($dates),
-                            'end'   => end($dates),
-                            'n'     => count($dates),
-                        ]
-                    ]);
-                }
-            }
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning("realtimeChart fallback exception for {$symbol}: " . $e->getMessage());
         }
 
         return response()->json([
