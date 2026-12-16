@@ -194,9 +194,145 @@ const PRESERVED_TITLE_TERMS = new Map([
   ['nyse', 'NYSE'],
   ['nasdaq', 'NASDAQ'],
   ['pbb', 'PBB'],
+  ['ara', 'ARA'],
+  ['arb', 'ARB'],
+  ['hmetd', 'HMETD'],
+  ['pmthmetd', 'PMTHMETD'],
+  ['rupslb', 'RUPSLB'],
+  ['rupst', 'RUPST'],
+  ['uma', 'UMA'],
+  ['fca', 'FCA'],
+  ['bps', 'BPS'],
+  ['bsp', 'BSP'],
+  ['bpk', 'BPK'],
+  ['kpk', 'KPK'],
+  ['ppatk', 'PPATK'],
+  ['casa', 'CASA'],
+  ['bopo', 'BOPO'],
+  ['pups', 'PUPS'],
+  ['mto', 'MTO'],
+  ['lbo', 'LBO'],
+  ['ftse', 'FTSE'],
+  ['ptpp', 'PTPP'],
+  ['mora', 'MORA'],
+  ['jarr', 'JARR'],
+  ['wika', 'WIKA'],
+  ['wskt', 'WSKT'],
+  ['adhi', 'ADHI'],
+  ['wton', 'WTON'],
+  ['bumi', 'BUMI'],
+  ['brms', 'BRMS'],
+  ['dewa', 'DEWA'],
+  ['cuan', 'CUAN'],
+  ['pani', 'PANI'],
+  ['arto', 'ARTO'],
+  ['buka', 'BUKA'],
+  ['bbtn', 'BBTN'],
+  ['byan', 'BYAN'],
+  ['inkp', 'INKP'],
+  ['tkim', 'TKIM'],
+  ['smgr', 'SMGR'],
+  ['intp', 'INTP'],
+  ['unvr', 'UNVR'],
+  ['myor', 'MYOR'],
+  ['aces', 'ACES'],
+  ['akra', 'AKRA'],
+  ['essa', 'ESSA'],
+  ['mbma', 'MBMA'],
+  ['nckl', 'NCKL'],
+  ['cdia', 'CDIA'],
+  ['ratu', 'RATU'],
+  ['raja', 'RAJA'],
+  ['ptro', 'PTRO'],
+  ['pgeo', 'PGEO'],
+  ['toba', 'TOBA'],
+  ['indy', 'INDY'],
+  ['scma', 'SCMA'],
+  ['mncn', 'MNCN'],
+  ['sido', 'SIDO'],
+  ['mika', 'MIKA'],
+  ['heal', 'HEAL'],
+  ['silo', 'SILO'],
+  ['ctra', 'CTRA'],
+  ['bsde', 'BSDE'],
+  ['pwon', 'PWON'],
+  ['smra', 'SMRA'],
+  ['dmas', 'DMAS'],
+  ['aadi', 'AADI'],
+  ['bisi', 'BISI'],
+  ['lsip', 'LSIP'],
+  ['aali', 'AALI'],
+  ['tapg', 'TAPG'],
+  ['ssms', 'SSMS'],
+  ['dsng', 'DSNG'],
+  ['staa', 'STAA'],
+  ['inco', 'INCO'],
+  ['tins', 'TINS'],
+  ['elsa', 'ELSA'],
+  ['enrg', 'ENRG'],
+  ['rmke', 'RMKE'],
+  ['doid', 'DOID'],
+  ['abmm', 'ABMM'],
+  ['myoh', 'MYOH'],
+  ['wins', 'WINS'],
+  ['soci', 'SOCI'],
+  ['smdr', 'SMDR'],
+  ['tmas', 'TMAS'],
+  ['bird', 'BIRD'],
+  ['assa', 'ASSA'],
+  ['jpm', 'JPM'],
+  ['ubs', 'UBS'],
+  ['hsbc', 'HSBC'],
+  ['ocbc', 'OCBC'],
+  ['uob', 'UOB'],
+  ['dbs', 'DBS'],
+  ['bofa', 'BofA'],
+  ['eur', 'EUR'],
+  ['jpy', 'JPY'],
+  ['cny', 'CNY'],
+  ['sgd', 'SGD'],
+  ['aud', 'AUD'],
+  ['gbp', 'GBP'],
+  ['btc', 'BTC'],
+  ['eth', 'ETH'],
+  ['usdt', 'USDT'],
 ]);
 
 const TITLE_WORD_PATTERN = /\p{L}[\p{L}\p{M}\p{N}'’]*(?:[/.][\p{L}\p{M}\p{N}'’]+)*/gu;
+
+function formatSingleWord(segment, isFirstWord, hasLowercaseLetters) {
+  const normalizedWord = segment.toLocaleLowerCase('id-ID');
+
+  if (!isFirstWord && LOWERCASE_TITLE_WORDS.has(normalizedWord)) {
+    return normalizedWord;
+  }
+
+  const preservedTerm = PRESERVED_TITLE_TERMS.get(normalizedWord);
+  if (preservedTerm) {
+    return preservedTerm;
+  }
+
+  if (segment.includes('/')) {
+    return segment
+      .split('/')
+      .map((part, idx) => formatSingleWord(part, isFirstWord && idx === 0, hasLowercaseLetters))
+      .join('/');
+  }
+
+  if (
+    hasLowercaseLetters &&
+    /^[A-Z0-9]+$/.test(segment) &&
+    (/[A-Z]{2,}/.test(segment) || /^[A-Z]\d/.test(segment) || /^\d+[A-Z]/.test(segment))
+  ) {
+    return segment;
+  }
+
+  if (/[A-Z]/u.test(segment.slice(1)) && /[a-z]/u.test(segment)) {
+    return segment;
+  }
+
+  return segment.charAt(0).toLocaleUpperCase('id-ID') + segment.slice(1).toLocaleLowerCase('id-ID');
+}
 
 export function formatEditorialTitle(value) {
   const title = String(value ?? '');
@@ -204,27 +340,8 @@ export function formatEditorialTitle(value) {
   let wordIndex = 0;
 
   return title.replace(TITLE_WORD_PATTERN, (word) => {
-    const normalizedWord = word.toLocaleLowerCase('id-ID');
     const isFirstWord = wordIndex === 0;
     wordIndex += 1;
-
-    if (!isFirstWord && LOWERCASE_TITLE_WORDS.has(normalizedWord)) {
-      return normalizedWord;
-    }
-
-    const preservedTerm = PRESERVED_TITLE_TERMS.get(normalizedWord);
-    if (preservedTerm) {
-      return preservedTerm;
-    }
-
-    if (hasLowercaseLetters && /^[A-Z][A-Z0-9]{1,4}$/.test(word)) {
-      return word;
-    }
-
-    if (/[A-Z]/u.test(word.slice(1)) && /[a-z]/u.test(word)) {
-      return word;
-    }
-
-    return word.charAt(0).toLocaleUpperCase('id-ID') + word.slice(1).toLocaleLowerCase('id-ID');
+    return formatSingleWord(word, isFirstWord, hasLowercaseLetters);
   });
 }
