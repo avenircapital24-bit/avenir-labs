@@ -15895,7 +15895,8 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   const lsKey = 'avn_sankey_layout_' + (code || 'DEFAULT');
   const nc = Math.max(...m.N.map(x => x.c)) + 1;
   const baseOpts = { W: nc > 4 ? 1520 : 1220, k: 360, fs: 1, nwk: 1 };
-  const isDark = !document.documentElement.classList.contains('light') && (document.documentElement.classList.contains('dark') || getComputedStyle(document.body).backgroundColor !== 'rgb(255, 255, 255)');
+  const isDark = document.documentElement.dataset.theme !== 'light' && !document.documentElement.classList.contains('light');
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
   let savedPos = null;
   try { savedPos = JSON.parse(localStorage.getItem(lsKey) || 'null'); } catch (e) {}
@@ -15906,33 +15907,62 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   const tbBg = isDark ? 'rgba(13,22,17,0.92)' : 'rgba(248,250,252,0.95)';
   const tbBr = isDark ? '#1E3326' : '#CBD5E1';
   const tbTx = isDark ? '#CFE3D6' : '#1E293B';
-  const btnCss = `background:transparent;border:1px solid ${tbBr};color:${tbTx};border-radius:6px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;`;
+  const tbMut = isDark ? '#8BA092' : '#64748B';
+  const btnCss = `background:transparent;border:1px solid ${tbBr};color:${tbTx};border-radius:8px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;`;
   const modeOnCss = `background:rgba(16,185,129,0.16);border:1px solid #10b981;color:#10b981;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;`;
 
-  container.innerHTML = `
-    <div class="sk-canvas-wrap" style="position:relative;overflow:hidden;background:transparent">
+  const mobileTopBar = `
+    <div class="sk-toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0 10px 0;border-bottom:1px solid ${tbBr}">
+      <div style="display:inline-flex;align-items:center;padding:3px;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0b1510' : '#f1f5f9'};gap:2px;">
+        <button type="button" data-act="mode-compact" style="border:none;border-radius:7px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;${_skViewMode === 'compact' ? (isDark ? 'background:#163024;color:#4cc98d;' : 'background:#ffffff;color:#0f172a;box-shadow:0 1px 2px rgba(0,0,0,.08);') : `background:transparent;color:${tbMut};`}">Ringkas</button>
+        <button type="button" data-act="mode-detailed" style="border:none;border-radius:7px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;${_skViewMode === 'detailed' ? (isDark ? 'background:#163024;color:#4cc98d;' : 'background:#ffffff;color:#0f172a;box-shadow:0 1px 2px rgba(0,0,0,.08);') : `background:transparent;color:${tbMut};`}">Detail</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        ${opts.isFullscreen ? '' : `<button type="button" data-act="full" aria-label="Layar penuh" style="width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>`}
+        <button type="button" data-act="menu" aria-label="Pengaturan grafik" style="width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+      </div>
+    </div>
+  `;
+
+  const mobileBottomBar = `
+    <div class="sk-bottom-bar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 2px 0;">
+      <div style="display:inline-flex;align-items:center;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};overflow:hidden;">
+        <button type="button" data-act="zoom-out" aria-label="Perkecil" style="width:38px;height:36px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${tbTx};font-size:15px;font-weight:600;cursor:pointer;">－</button>
+        <span class="sk-zoom-pct" style="font-size:12px;font-weight:600;color:${tbTx};min-width:48px;text-align:center;border-left:1px solid ${tbBr};border-right:1px solid ${tbBr};line-height:36px;">100%</span>
+        <button type="button" data-act="zoom-in" aria-label="Perbesar" style="width:38px;height:36px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${tbTx};font-size:15px;font-weight:600;cursor:pointer;">＋</button>
+      </div>
+      <button type="button" data-act="fit" style="height:36px;padding:0 18px;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};font-size:12px;font-weight:600;cursor:pointer;">Paskan</button>
+    </div>
+  `;
+
+  const desktopToolbar = `
       <div class="sk-toolbar" style="display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:center;justify-content:space-between;gap:6px;padding:4px 0 8px 0;background:transparent;border-bottom:1px solid ${tbBr}">
         <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
           <button type="button" data-act="zoom-out" style="${btnCss}">－</button>
           <span class="sk-zoom-pct" style="font-size:11px;font-weight:600;color:${tbTx};min-width:38px;text-align:center">100%</span>
           <button type="button" data-act="zoom-in" style="${btnCss}">＋</button>
-          <button type="button" data-act="fit" style="${btnCss}">Fit</button>
-          <button type="button" data-act="auto" style="${btnCss}">Auto Layout</button>
+          <button type="button" data-act="fit" style="${btnCss}">Paskan</button>
+          <button type="button" data-act="auto" style="${btnCss}">Tata letak otomatis</button>
           <button type="button" data-act="reset" style="${btnCss}">Reset</button>
-          <button type="button" data-act="save" style="${btnCss}">Save Layout</button>
-          <button type="button" data-act="lock" style="${btnCss}">🔓 Unlocked</button>
+          <button type="button" data-act="save" style="${btnCss}">Simpan</button>
+          <button type="button" data-act="lock" style="${btnCss}">🔓 Buka kunci</button>
           <span style="display:inline-flex;gap:2px;margin-left:4px;padding-left:6px;border-left:1px solid ${tbBr}">
-            <button type="button" data-act="mode-detailed" style="${_skViewMode === 'detailed' ? modeOnCss : btnCss}">Detailed</button>
-            <button type="button" data-act="mode-compact" style="${_skViewMode === 'compact' ? modeOnCss : btnCss}">Compact</button>
+            <button type="button" data-act="mode-detailed" style="${_skViewMode === 'detailed' ? modeOnCss : btnCss}">Detail</button>
+            <button type="button" data-act="mode-compact" style="${_skViewMode === 'compact' ? modeOnCss : btnCss}">Ringkas</button>
           </span>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
           <button type="button" data-act="svg" style="${btnCss}">SVG</button>
           <button type="button" data-act="png" style="${btnCss}">PNG</button>
-          ${opts.isFullscreen ? '' : `<button type="button" data-act="full" style="${btnCss}">⛶ Fullscreen</button>`}
+          ${opts.isFullscreen ? '' : `<button type="button" data-act="full" style="${btnCss}">⛶ Layar penuh</button>`}
         </div>
       </div>
-      <div class="sk-stage" style="position:relative;width:100%;height:${opts.isFullscreen ? 'calc(100vh - 110px)' : (typeof window !== 'undefined' && window.innerWidth < 768 ? '300px' : '560px')};overflow:hidden;touch-action:none;cursor:grab">
+  `;
+
+  container.innerHTML = `
+    <div class="sk-canvas-wrap" style="position:relative;overflow:hidden;background:transparent">
+      ${isMobile ? mobileTopBar : desktopToolbar}
+      <div class="sk-stage" style="position:relative;width:100%;height:${opts.isFullscreen ? 'calc(100vh - 110px)' : (isMobile ? '300px' : '560px')};overflow:hidden;touch-action:none;cursor:grab">
         <svg class="sk-svg" viewBox="0 0 ${layout.W} ${layout.H}" style="width:100%;height:100%;display:block" role="img" aria-label="Diagram arus laba rugi">
           <style>
             .sk-svg .sk-lnk{transition:opacity .16s ease,fill-opacity .16s ease;cursor:pointer}
@@ -15943,6 +15973,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
         </svg>
         <div class="sk-tip" style="position:absolute;pointer-events:none;display:none;z-index:20;padding:7px 10px;border-radius:7px;font-size:11.5px;line-height:1.4;background:${isDark ? 'rgba(9,17,13,.96)' : 'rgba(15,23,42,.95)'};color:#F8FAFC;border:1px solid ${tbBr};box-shadow:0 8px 20px rgba(0,0,0,.35)"></div>
       </div>
+      ${isMobile ? mobileBottomBar : ''}
     </div>
   `;
 
@@ -16088,11 +16119,8 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
     applyTransform();
   }, { passive: false });
 
-  // Toolbar Actions
-  container.querySelector('.sk-toolbar').addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-act]');
-    if (!btn) return;
-    const act = btn.getAttribute('data-act');
+  // Toolbar & Bottom Sheet Actions
+  const handleSankeyAction = (act, btn) => {
     if (act === 'zoom-in') { scale = Math.min(3.0, scale * 1.2); applyTransform(); }
     else if (act === 'zoom-out') { scale = Math.max(0.4, scale / 1.2); applyTransform(); }
     else if (act === 'fit') { tx = 0; ty = 0; scale = 1; applyTransform(); }
@@ -16102,11 +16130,15 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
       const pos = {};
       layout.N.forEach(n => { pos[n.id] = { x: Math.round(n.x * 10) / 10, y: Math.round(n.y * 10) / 10 }; });
       try { localStorage.setItem(lsKey, JSON.stringify(pos)); } catch (er) {}
-      const old = btn.textContent; btn.textContent = '✓ Saved'; setTimeout(() => { btn.textContent = old; }, 1400);
+      if (btn) {
+        const old = btn.innerHTML;
+        btn.textContent = '✓ Tersimpan';
+        setTimeout(() => { btn.innerHTML = old; }, 1200);
+      }
     }
     else if (act === 'lock') {
       locked = !locked;
-      btn.textContent = locked ? '🔒 Locked' : '🔓 Unlocked';
+      if (btn && !isMobile) btn.textContent = locked ? '🔒 Terkunci' : '🔓 Buka kunci';
       renderGraph();
     }
     else if (act === 'mode-detailed' || act === 'mode-compact') {
@@ -16120,6 +16152,56 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
       }
     }
     else if (act === 'full') { _skOpenFull(m, code); }
+    else if (act === 'menu') {
+      document.querySelectorAll('.sk-sheet-ov').forEach(el => el.remove());
+      const shBg = isDark ? '#122219' : '#ffffff';
+      const shBr = isDark ? '#1e3528' : '#e2e8f0';
+      const shTx = isDark ? '#e8f2eb' : '#0f172a';
+      const shMut = isDark ? '#8ba092' : '#64748b';
+      const shBtn = isDark ? '#16291f' : '#f8fafc';
+      const rowCss = `width:100%;display:flex;align-items:center;gap:12px;padding:13px 4px;background:transparent;border:none;border-bottom:1px solid ${shBr};color:${shTx};font-size:14px;font-weight:500;cursor:pointer;text-align:left;`;
+      const ov = document.createElement('div');
+      ov.className = 'sk-sheet-ov';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(4,10,7,0.62);display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px);';
+      ov.innerHTML = `
+        <div style="width:100%;max-width:480px;background:${shBg};border-top:1px solid ${shBr};border-radius:18px 18px 0 0;padding:10px 18px 22px;box-shadow:0 -12px 32px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;">
+          <div style="width:38px;height:4px;border-radius:99px;background:${shMut};opacity:.45;margin:0 auto 14px;"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <span style="font-size:16px;font-weight:700;color:${shTx};">Pengaturan grafik</span>
+            <button type="button" data-sheet-close style="background:transparent;border:none;color:${shMut};font-size:20px;line-height:1;padding:4px 6px;cursor:pointer;">&times;</button>
+          </div>
+          <div>
+            <button type="button" data-act="auto" style="${rowCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><span>Tata letak otomatis</span></button>
+            <button type="button" data-act="reset" style="${rowCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>Reset tampilan</span></button>
+            <button type="button" data-act="lock" style="${rowCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>${locked ? 'Buka kunci tata letak' : 'Kunci tata letak'}</span></button>
+            <button type="button" data-act="save" style="${rowCss}border-bottom:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>Simpan tata letak</span></button>
+          </div>
+          <div style="margin-top:12px;">
+            <div style="font-size:12px;color:${shMut};margin-bottom:8px;">Unduh grafik</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <button type="button" data-act="png" style="height:40px;border-radius:10px;border:1px solid ${shBr};background:${shBtn};color:${shTx};font-size:13px;font-weight:600;cursor:pointer;">Unduh PNG</button>
+              <button type="button" data-act="svg" style="height:40px;border-radius:10px;border:1px solid ${shBr};background:${shBtn};color:${shTx};font-size:13px;font-weight:600;cursor:pointer;">Unduh SVG</button>
+            </div>
+          </div>
+        </div>
+      `;
+      ov.addEventListener('click', (ev) => {
+        if (ev.target === ov || ev.target.closest('[data-sheet-close]')) {
+          ov.remove();
+          return;
+        }
+        const actBtn = ev.target.closest('button[data-act]');
+        if (!actBtn) return;
+        const sheetAct = actBtn.getAttribute('data-act');
+        handleSankeyAction(sheetAct, actBtn);
+        if (sheetAct === 'save') {
+          setTimeout(() => ov.remove(), 650);
+        } else {
+          ov.remove();
+        }
+      });
+      document.body.appendChild(ov);
+    }
     else if (act === 'svg' || act === 'png') {
       const ser = new XMLSerializer().serializeToString(svg);
       const blob = new Blob([ser], { type: 'image/svg+xml;charset=utf-8' });
@@ -16141,6 +16223,12 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
         img.src = url;
       }
     }
+  };
+
+  container.querySelector('.sk-canvas-wrap').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    handleSankeyAction(btn.getAttribute('data-act'), btn);
   });
 }
 
