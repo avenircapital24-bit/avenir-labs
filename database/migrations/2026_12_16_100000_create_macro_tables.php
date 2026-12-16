@@ -8,6 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        Schema::dropIfExists('macro_calendar');
+        Schema::dropIfExists('macro_series');
+
         Schema::create('macro_series', function (Blueprint $table) {
             $table->id();
             $table->string('series_key', 64)->index();
@@ -23,7 +26,7 @@ return new class extends Migration
             $table->string('status', 24)->default('unavailable'); // live | manual | unavailable
             $table->boolean('is_optional')->default(false);
             $table->string('notes', 255)->nullable();
-            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->uuid('updated_by')->nullable()->index();
             $table->timestamps();
 
             $table->unique(['series_key', 'as_of_date'], 'macro_series_key_date_unique');
@@ -41,7 +44,7 @@ return new class extends Migration
             $table->string('forecast', 48)->nullable();
             $table->string('previous', 48)->nullable();
             $table->string('source', 120);
-            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->uuid('updated_by')->nullable()->index();
             $table->timestamps();
         });
     }
