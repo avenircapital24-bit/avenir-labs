@@ -51,6 +51,23 @@ router.on('exception', (event) => {
     }
 });
 
+let isInitialPageLoad = true;
+router.on('navigate', (event) => {
+    if (isInitialPageLoad) {
+        isInitialPageLoad = false;
+        return;
+    }
+    const urlPath = event?.detail?.page?.url || window.location.pathname + window.location.search;
+    if (String(urlPath).startsWith('/admin')) return;
+    if (typeof window.gtag === 'function') {
+        window.gtag('event', 'page_view', {
+            page_path: urlPath,
+            page_location: window.location.href,
+            page_title: document.title,
+        });
+    }
+});
+
 createInertiaApp({
     title: (title) => {
         if (!title) return appName;

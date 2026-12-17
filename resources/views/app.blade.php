@@ -113,6 +113,17 @@
         <meta name="google-adsense-account" content="ca-pub-7190047001129861">
         <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7190047001129861" crossorigin="anonymous"></script>
 
+        @if(!request()->is('admin*'))
+        <!-- Google Analytics 4 (AvenirLabs Web) -->
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-VVE4HBF826"></script>
+        <script>
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-VVE4HBF826', { send_page_view: true });
+        </script>
+        @endif
+
         @if($jsonLd)
         <!-- Google Search Console Structured Data (JSON-LD) -->
         <script type="application/ld+json">
