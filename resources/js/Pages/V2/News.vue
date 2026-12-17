@@ -4,6 +4,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ChevronDown, LockKeyhole, Search } from 'lucide-vue-next';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
+import NewsAdSlot from '@/Components/NewsAdSlot.vue';
 
 const props = defineProps({
   newsList: { type: Array, default: () => [] },
@@ -13,6 +14,7 @@ const props = defineProps({
     type: Object,
     default: () => ({ top: [], watchlist: [], trending: [] }),
   },
+  newsAdSlot: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -398,6 +400,8 @@ const loadMore = () => {
         <button v-if="hasMore" type="button" class="desk-load-more" @click="loadMore">
           Muat berita berikutnya
         </button>
+
+        <NewsAdSlot :ad="newsAdSlot" />
       </section>
 
       <div class="desk-related">
