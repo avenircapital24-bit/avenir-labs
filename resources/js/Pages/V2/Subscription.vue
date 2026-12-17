@@ -347,8 +347,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
           </p>
         </div>
         <nav class="v4-anchor-nav" aria-label="Pintasan halaman">
-          <a href="#bandingkan">Bandingkan paket</a>
           <a href="#institusi">Institusi</a>
+          <a href="#bandingkan">Bandingkan paket</a>
         </nav>
       </section>
 
@@ -450,6 +450,35 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
         </article>
       </section>
 
+      <!-- Institusi (di bawah kartu paket) -->
+      <section class="v4-section v4-teams" id="institusi" style="margin-top: 22px;">
+        <p class="v4-eyebrow">Tim investasi dan perusahaan</p>
+        <h2>AvenirLabs untuk Institusi</h2>
+        <p class="v4-sub">Pilih cakupan berdasarkan jumlah pengguna dan cara tim memakai data.</p>
+        <div class="v4-levels">
+          <div>
+            <h3>Akses Tim</h3>
+            <p>Akun pengguna bernama, onboarding, dan akses internal untuk tim riset atau investasi.</p>
+          </div>
+          <div>
+            <h3>Riset sesuai mandat</h3>
+            <p>Pantauan emiten, briefing analis, atau riset khusus dengan cakupan yang disepakati.</p>
+          </div>
+          <div>
+            <h3>Lisensi Data</h3>
+            <p>Integrasi, cakupan dataset, dan hak tampil ulang dibahas terpisah sesuai kebutuhan serta hak pakai.</p>
+          </div>
+        </div>
+        <a
+          :href="whatsappDemoUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="v4-cta v4-cta-inline"
+        >
+          Jadwalkan demo
+        </a>
+      </section>
+
       <!-- Perbandingan Akses per Menu -->
       <section class="v4-section" id="bandingkan">
         <h2>Bandingkan akses per menu</h2>
@@ -497,35 +526,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
             <Link :href="card.href">{{ card.cta }}</Link>
           </article>
         </div>
-      </section>
-
-      <!-- Institusi -->
-      <section class="v4-section v4-teams" id="institusi">
-        <p class="v4-eyebrow">Tim investasi dan perusahaan</p>
-        <h2>AvenirLabs untuk Institusi</h2>
-        <p class="v4-sub">Pilih cakupan berdasarkan jumlah pengguna dan cara tim memakai data.</p>
-        <div class="v4-levels">
-          <div>
-            <h3>Akses Tim</h3>
-            <p>Akun pengguna bernama, onboarding, dan akses internal untuk tim riset atau investasi.</p>
-          </div>
-          <div>
-            <h3>Riset sesuai mandat</h3>
-            <p>Pantauan emiten, briefing analis, atau riset khusus dengan cakupan yang disepakati.</p>
-          </div>
-          <div>
-            <h3>Lisensi Data</h3>
-            <p>Integrasi, cakupan dataset, dan hak tampil ulang dibahas terpisah sesuai kebutuhan serta hak pakai.</p>
-          </div>
-        </div>
-        <a
-          :href="whatsappDemoUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="v4-cta v4-cta-inline"
-        >
-          Jadwalkan demo
-        </a>
       </section>
 
       <!-- FAQ -->
