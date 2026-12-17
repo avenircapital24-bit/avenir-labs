@@ -9,6 +9,7 @@ import HeaderTrialBanner from '@/Components/V2/HeaderTrialBanner.vue';
 
 const props = defineProps({
   newsList: { type: Array, default: () => [] },
+  sentimentStats: { type: Object, default: null },
   marketData: { type: Object, default: () => ({}) },
   marketConfig: {
     type: Object,
@@ -81,12 +82,22 @@ const hasMore = computed(() => filteredNews.value.length > visibleCount.value);
 const mostRead = computed(() => [...props.newsList].sort((a, b) => (b.title?.length || 0) - (a.title?.length || 0)).slice(0, 5));
 const sentimentSummary = computed(() => {
   const counts = { positif: 0, netral: 0, negatif: 0 };
-  props.newsList.forEach((item) => {
-    const sentiment = String(item.sentiment || '').toLowerCase();
-    if (sentiment.includes('posit') || sentiment.includes('bullish')) counts.positif += 1;
-    else if (sentiment.includes('negat') || sentiment.includes('bearish')) counts.negatif += 1;
-    else if (sentiment.includes('netral') || sentiment.includes('neutral')) counts.netral += 1;
-  });
+  const serverTotal = props.sentimentStats
+    ? Number(props.sentimentStats.positif || 0) + Number(props.sentimentStats.netral || 0) + Number(props.sentimentStats.negatif || 0)
+    : 0;
+
+  if (serverTotal > 0) {
+    counts.positif = Number(props.sentimentStats.positif || 0);
+    counts.netral = Number(props.sentimentStats.netral || 0);
+    counts.negatif = Number(props.sentimentStats.negatif || 0);
+  } else {
+    props.newsList.forEach((item) => {
+      const sentiment = String(item.sentiment || '').toLowerCase();
+      if (sentiment.includes('posit') || sentiment.includes('bullish')) counts.positif += 1;
+      else if (sentiment.includes('negat') || sentiment.includes('bearish')) counts.negatif += 1;
+      else if (sentiment.includes('netral') || sentiment.includes('neutral')) counts.netral += 1;
+    });
+  }
   const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
   let pos = 58;
   let net = 28;

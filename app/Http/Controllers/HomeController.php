@@ -67,9 +67,10 @@ class HomeController extends Controller
             ];
         }
 
-        // 3. Fetch Latest Headlines (selaras dengan /news: seluruh berita published terbaru berdasarkan published_at)
+        // 3. Fetch Latest Headlines (hanya berita in-house redaksi Avenir, urut published_at terbaru)
         $dbNews = \App\Models\News::select(['id', 'title', 'slug', 'published_at', 'created_at', 'cover_image'])
             ->where('status', 'published')
+            ->whereNotNull('author_id')
             ->orderByRaw('COALESCE(published_at, created_at) DESC')
             ->orderByDesc('id')
             ->take(5)
@@ -846,16 +847,8 @@ class HomeController extends Controller
             ->take(50)
             ->get();
 
-        $rssNews = News::with('author')
-            ->select($selectCols)
-            ->where('status', 'published')
-            ->whereNull('author_id')
-            ->orderBy('published_at', 'desc')
-            ->orderBy('id', 'desc')
-            ->take(100)
-            ->get();
-
-        $newsList = $inHouseNews->concat($paidNews)->concat($rssNews)
+        // Daftar berita publik hanya menampilkan berita in-house (redaksi Avenir) + berita berbayar
+        $newsList = $inHouseNews->concat($paidNews)
             ->unique('id')
             ->sortByDesc(function ($n) {
                 return $n->published_at ? $n->published_at->timestamp : 0;
@@ -888,8 +881,31 @@ class HomeController extends Controller
         $watchlistStr = $settings['market_watchlist_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK';
         $trendingStr = $settings['market_trending_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK, AMMN.JK, GOTO.JK';
 
+        // Hitung Sentimen Pasar dari seluruh berita published terbaru (in-house + media lain)
+        $sentimentCounts = ['positif' => 0, 'netral' => 0, 'negatif' => 0];
+        $sentimentPool = News::select(['sentiment'])
+            ->where('status', 'published')
+            ->whereNotNull('sentiment')
+            ->where('sentiment', '!=', '')
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->take(300)
+            ->get();
+
+        foreach ($sentimentPool as $row) {
+            $s = strtolower((string) $row->sentiment);
+            if (str_contains($s, 'posit') || str_contains($s, 'bullish')) {
+                $sentimentCounts['positif']++;
+            } elseif (str_contains($s, 'negat') || str_contains($s, 'bearish')) {
+                $sentimentCounts['negatif']++;
+            } elseif (str_contains($s, 'netral') || str_contains($s, 'neutral')) {
+                $sentimentCounts['netral']++;
+            }
+        }
+
         return Inertia::render('V2/News', [
             'newsList' => $newsList,
+            'sentimentStats' => $sentimentCounts,
             'marketData' => $marketData,
             'marketConfig' => [
                 'top' => array_filter(array_map('trim', explode(',', $topTickersStr))),
@@ -1026,6 +1042,7 @@ class HomeController extends Controller
 
         $relatedNews = News::query()
             ->where('status', 'published')
+            ->whereNotNull('author_id')
             ->whereKeyNot($news->getKey())
             ->when($news->category, fn ($query, $category) => $query
                 ->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [$category]))
