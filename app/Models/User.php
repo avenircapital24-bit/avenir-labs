@@ -179,10 +179,10 @@ class User extends Authenticatable implements MustVerifyEmail
 
         $features = match (true) {
             str_starts_with($packageId, 'pro_') => [
-                'research_desk', 'articles', 'market_news',
+                'research_desk', 'articles', 'market_news', 'desk_brief', 'watchlist',
             ],
             str_starts_with($packageId, 'plat_') => [
-                'desk_brief', 'ownership', 'terminal', 'watchlist',
+                'research_desk', 'articles', 'market_news', 'desk_brief', 'watchlist', 'terminal', 'ownership',
             ],
             default => [],
         };
