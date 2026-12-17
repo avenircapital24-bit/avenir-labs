@@ -18,34 +18,33 @@ class HomeController extends Controller
     {
         // 1. Fetch Research as Research Desk
         $dbResearches = \App\Models\Research::with('emiten')
-            ->whereNotNull('ticker')
-            ->where('ticker', '!=', '')
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->take(9)
+            ->take(12)
             ->get();
 
         $risetUnggulan = [];
         foreach ($dbResearches as $r) {
             $rating = strtoupper(trim((string) ($r->recommendation ?? '')));
-            if ($rating === '') {
-                $rating = 'BUY';
-            }
 
             $risetUnggulan[] = [
                 'ticker' => $r->ticker,
                 'name' => $r->emiten ? $r->emiten->company_name : $r->title,
+                'headline' => $r->title,
                 'sector' => $r->sector ?? 'Financials',
                 'targetPrice' => $this->formatTargetPriceDisplay($r->target_price),
                 'upside' => $this->formatUpsideDisplay($r->upside),
                 'rating' => $rating,
                 'date' => $r->date ? \Carbon\Carbon::parse($r->date)->format('d M Y') : ($r->created_at ? $r->created_at->format('d M Y') : now()->format('d M Y')),
-                'slug' => $r->slug
+                'slug' => $r->slug,
+                'image' => $r->image,
+                'report_type' => $r->report_type,
+                'has_pdf' => (bool) $r->pdf_path,
             ];
         }
 
         // 2. Fetch Latest Articles as Insight Terbaru
-        $dbArticles = \App\Models\Article::select(['id', 'title', 'slug', 'cover_image', 'published_at', 'created_at'])
+        $dbArticles = \App\Models\Article::select(['id', 'title', 'slug', 'excerpt', 'cover_image', 'published_at', 'created_at'])
             ->where('category', '!=', 'news')
             ->where('status', 'published')
             ->latest()
@@ -61,6 +60,7 @@ class HomeController extends Controller
             $insightTerbaru[] = [
                 'title' => $art->title,
                 'slug' => $art->slug,
+                'excerpt' => $art->excerpt,
                 'date' => $art->published_at ? $art->published_at->format('d M Y') : $art->created_at->format('d M Y'),
                 'gradient' => $gradients[$index % count($gradients)],
                 'image' => $art->cover_image,

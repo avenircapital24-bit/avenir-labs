@@ -178,7 +178,7 @@ watch(() => props.article.content, enhanceContent);
     <meta property="og:description" :content="description" />
     <meta v-if="article.cover_image" property="og:image" :content="article.cover_image" />
   </Head>
-  <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
+  <div class="avenir-v2 editorial-bg-theme min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
     <a href="#article-detail-main" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="articles" @auth-request="openAuth" />
     <main id="article-detail-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] bg-brand-surface">

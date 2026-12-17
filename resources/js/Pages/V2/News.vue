@@ -194,7 +194,7 @@ const loadMore = () => {
     <meta name="language" content="id-ID" />
   </Head>
 
-  <div class="avenir-v2 v2-news min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
+  <div class="avenir-v2 editorial-bg-theme v2-news min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
     <a href="#news-main" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="news" @auth-request="openAuth" />
 

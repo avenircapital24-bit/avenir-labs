@@ -63,6 +63,25 @@ html[data-theme='dark'] {
   --status-warn-soft: rgba(251, 191, 36, 0.14);
 }
 
+/* Palet latar & permukaan halaman editorial publik (Beranda, Riset, Artikel, Berita) */
+.editorial-bg-theme {
+  --brand-bg: #F4F6F0;
+  --brand-paper: #F4F6F0;
+  --brand-header: #F4F6F0;
+  --brand-surface: #FFFFFF;
+  --brand-card-elevated: #FFFFFF;
+  --brand-soft: #E6EEE3;
+}
+
+html[data-theme='dark'] .editorial-bg-theme {
+  --brand-bg: #15221A;
+  --brand-paper: #15221A;
+  --brand-header: #15221A;
+  --brand-surface: #1D2E23;
+  --brand-card-elevated: #1D2E23;
+  --brand-soft: #253B2D;
+}
+
 @theme {
   --color-brand-bg: var(--brand-bg);
   --color-brand-ink: var(--brand-ink);

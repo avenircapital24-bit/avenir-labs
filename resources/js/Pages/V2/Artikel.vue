@@ -164,7 +164,7 @@ const loadMore = () => {
     </component>
   </Head>
 
-  <div class="avenir-v2 v2-articles min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
+  <div class="avenir-v2 editorial-bg-theme v2-articles min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
     <a href="#article-main" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="articles" @auth-request="openAuth" />
 

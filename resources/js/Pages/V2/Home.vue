@@ -1,23 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import {
-  ArrowRight,
-  ChevronRight,
-  ArrowUpRight,
-  TrendingUp,
-  SlidersHorizontal,
-  Plus,
-  Check,
-  Compass,
-  LineChart,
-  Building2,
-  Layers,
-  Search,
-  BarChart3,
-  ShieldCheck,
-  Zap
-} from 'lucide-vue-next';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
 
@@ -31,6 +14,41 @@ const props = defineProps({
   isEligibleForTrial: { type: Boolean, default: false },
 });
 
+const tickerPaused = ref(false);
+const tickerDuration = ref('42s');
+const tickerWindowRef = ref(null);
+const tickerItemsRef = ref(null);
+let tickerObserver = null;
+
+const updateTickerDuration = () => {
+  const el = tickerItemsRef.value;
+  if (!el) return;
+  const seconds = Math.max(35, Math.round(el.scrollWidth / 31));
+  tickerDuration.value = `${seconds}s`;
+};
+
+const toggleTicker = () => {
+  tickerPaused.value = !tickerPaused.value;
+  if (!tickerPaused.value && tickerWindowRef.value) {
+    tickerWindowRef.value.scrollLeft = 0;
+  }
+};
+
+onMounted(() => {
+  updateTickerDuration();
+  if (typeof ResizeObserver !== 'undefined' && tickerItemsRef.value) {
+    tickerObserver = new ResizeObserver(updateTickerDuration);
+    tickerObserver.observe(tickerItemsRef.value);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (tickerObserver) {
+    tickerObserver.disconnect();
+    tickerObserver = null;
+  }
+});
+
 const sectorTabs = [
   'Semua Sektor',
   'Perbankan',
@@ -42,24 +60,16 @@ const sectorTabs = [
 const activeSector = ref('Semua Sektor');
 
 const defaultRiset = [
-  { ticker: 'BBCA IJ', name: 'Bank Central Asia Tbk', headline: 'BBCA: Ekspansi Margin dan Efisiensi Operasional Topang Kinerja Kuartal I', sector: 'Perbankan', targetPrice: 'Rp 11.600', upside: '+18,7%', rating: 'BUY', date: '14 Mei 2026', slug: 'bbca', image: '/images/home/jakarta-skyline.webp' },
-  { ticker: 'BBRI IJ', name: 'Bank Rakyat Indonesia Tbk', headline: 'BBRI: Pertumbuhan Kredit Ultra Mikro Mengakselerasi Return on Equity', sector: 'Perbankan', targetPrice: 'Rp 5.900', upside: '+14,6%', rating: 'BUY', date: '8 Mei 2026', slug: 'bbri', image: '/images/home/jakarta-business.webp' },
-  { ticker: 'BMRI IJ', name: 'Bank Mandiri Tbk', headline: 'BMRI: Digital Banking Livin Perkuat Struktur Pendanaan Murah CASA', sector: 'Perbankan', targetPrice: 'Rp 7.800', upside: '+15,2%', rating: 'BUY', date: '5 Mei 2026', slug: 'bmri', image: '/images/home/jakarta-towers.webp' },
-  { ticker: 'BBNI IJ', name: 'Bank Negara Indonesia Tbk', headline: 'BBNI: Transformasi Kualitas Aset & Perluasan Segmen Korporasi Blue Chip', sector: 'Perbankan', targetPrice: 'Rp 6.200', upside: '+16,8%', rating: 'BUY', date: '2 Mei 2026', slug: 'bbni', image: '/images/home/jakarta-skyline.webp' },
-
-  { ticker: 'TLKM IJ', name: 'Telkom Indonesia Tbk', headline: 'TLKM: Monetisasi Infra Data Center & Sinergi Fixed-Mobile Convergence', sector: 'Telekomunikasi', targetPrice: 'Rp 4.250', upside: '+16,2%', rating: 'BUY', date: '12 Mei 2026', slug: 'tlkm', image: '/images/home/jakarta-towers.webp' },
-  { ticker: 'ISAT IJ', name: 'Indosat Ooredoo Hutchison', headline: 'ISAT: Utilisasi Jaringan AI Cloud & Pertumbuhan ARPU Pasca Merger', sector: 'Telekomunikasi', targetPrice: 'Rp 12.800', upside: '+21,0%', rating: 'BUY', date: '10 Mei 2026', slug: 'isat', image: '/images/home/jakarta-skyline.webp' },
-  { ticker: 'GOTO IJ', name: 'GoTo Gojek Tokopedia Tbk', headline: 'GOTO: Jalur Menuju Profitabilitas Berkelanjutan & Ekosistem Fintech', sector: 'Teknologi', targetPrice: 'Rp 95', upside: '+28,4%', rating: 'BUY', date: '6 Mei 2026', slug: 'goto', image: '/images/home/jakarta-business.webp' },
-  { ticker: 'EXCL IJ', name: 'XL Axiata Tbk', headline: 'EXCL: Pertumbuhan Pelanggan Pascabayar & Integrasi Jaringan Efisien', sector: 'Telekomunikasi', targetPrice: 'Rp 2.850', upside: '+19,5%', rating: 'BUY', date: '3 Mei 2026', slug: 'excl', image: '/images/home/jakarta-towers.webp' },
-
-  { ticker: 'ICBP IJ', name: 'Indofood CBP Sukses Makmur Tbk', headline: 'ICBP: Permintaan Mi Instan Global dan Daya Beli Domestik Tetap Resilien', sector: 'Konsumer', targetPrice: 'Rp 12.100', upside: '+11,4%', rating: 'BUY', date: '7 Mei 2026', slug: 'icbp', image: '/images/home/jakarta-business.webp' },
-  { ticker: 'ASII IJ', name: 'Astra International Tbk', headline: 'ASII: Dominasi Pasar Otomotif dan Diversifikasi Pertambangan Emas Kontributif', sector: 'Konsumer', targetPrice: 'Rp 5.850', upside: '+8,3%', rating: 'HOLD', date: '9 Mei 2026', slug: 'asii', image: '/images/home/jakarta-skyline.webp' },
-  { ticker: 'ADRO IJ', name: 'Adaro Energy Indonesia Tbk', headline: 'ADRO: Transformasi Energi Hijau Aluminium & Arus Kas Operasional Kuat', sector: 'Energi & Tambang', targetPrice: 'Rp 3.650', upside: '+19,8%', rating: 'BUY', date: '11 Mei 2026', slug: 'adro', image: '/images/home/jakarta-skyline.webp' },
-  { ticker: 'MDKA IJ', name: 'Merdeka Copper Gold Tbk', headline: 'MDKA: Katalis Produksi Tembaga Tujuh Bukit & Prospek Nikel AIM Project', sector: 'Energi & Tambang', targetPrice: 'Rp 3.100', upside: '+24,0%', rating: 'BUY', date: '4 Mei 2026', slug: 'mdka', image: '/images/home/jakarta-business.webp' },
+  { ticker: 'BBCA IJ', name: 'Bank Central Asia Tbk', headline: 'BBCA: Ekspansi Margin dan Efisiensi Operasional Topang Kinerja Kuartal I', sector: 'Perbankan', targetPrice: 'Rp 11.600', upside: '+18,7%', rating: 'BUY', date: '14 Mei 2026', slug: 'bbca', image: '/images/home/jakarta-skyline.webp', has_pdf: true },
+  { ticker: 'BBRI IJ', name: 'Bank Rakyat Indonesia Tbk', headline: 'BBRI: Pertumbuhan Kredit Ultra Mikro Mengakselerasi Return on Equity', sector: 'Perbankan', targetPrice: 'Rp 5.900', upside: '+14,6%', rating: 'BUY', date: '8 Mei 2026', slug: 'bbri', image: '/images/home/jakarta-business.webp', has_pdf: true },
+  { ticker: 'BMRI IJ', name: 'Bank Mandiri Tbk', headline: 'BMRI: Digital Banking Livin Perkuat Struktur Pendanaan Murah CASA', sector: 'Perbankan', targetPrice: 'Rp 7.800', upside: '+15,2%', rating: 'BUY', date: '5 Mei 2026', slug: 'bmri', image: '/images/home/jakarta-towers.webp', has_pdf: true },
+  { ticker: 'BBNI IJ', name: 'Bank Negara Indonesia Tbk', headline: 'BBNI: Transformasi Kualitas Aset & Perluasan Segmen Korporasi Blue Chip', sector: 'Perbankan', targetPrice: 'Rp 6.200', upside: '+16,8%', rating: 'BUY', date: '2 Mei 2026', slug: 'bbni', image: '/images/home/jakarta-skyline.webp', has_pdf: true },
+  { ticker: 'TLKM IJ', name: 'Telkom Indonesia Tbk', headline: 'TLKM: Monetisasi Infra Data Center & Sinergi Fixed-Mobile Convergence', sector: 'Telekomunikasi', targetPrice: 'Rp 4.250', upside: '+16,2%', rating: 'BUY', date: '12 Mei 2026', slug: 'tlkm', image: '/images/home/jakarta-towers.webp', has_pdf: true },
+  { ticker: 'ICBP IJ', name: 'Indofood CBP Sukses Makmur Tbk', headline: 'ICBP: Permintaan Mi Instan Global dan Daya Beli Domestik Tetap Resilien', sector: 'Konsumer', targetPrice: 'Rp 12.100', upside: '+11,4%', rating: 'BUY', date: '7 Mei 2026', slug: 'icbp', image: '/images/home/jakarta-business.webp', has_pdf: true },
 ];
 
 const defaultInsight = [
-  { title: 'Outlook IHSG: Menguji Resistance 7.400, Apa Sinyalnya?', date: '15 Mei 2026', image: '/images/home/jakarta-skyline.webp', slug: 'outlook-ihsg' },
+  { title: 'Outlook IHSG: Menguji Resistance 7.400, Apa Sinyalnya?', date: '15 Mei 2026', image: '/images/home/jakarta-skyline.webp', slug: 'outlook-ihsg', excerpt: 'Data, konteks makro, dan fundamental untuk membaca arah pasar dengan lebih jernih.' },
   { title: 'BI Tahan Suku Bunga, Stabilitas Rupiah Jadi Kunci', date: '14 Mei 2026', image: '/images/home/jakarta-business.webp', slug: 'bi-tahan-suku-bunga' },
   { title: 'Banking Sector: Kredit Tumbuh, NIM Masih Terjaga', date: '13 Mei 2026', image: '/images/home/jakarta-towers.webp', slug: 'banking-sector-kredit' },
   { title: 'Konsumsi Domestik Menguat, Peluang Sektor Ritel Terbuka', date: '11 Mei 2026', image: '/images/home/jakarta-skyline.webp', slug: 'konsumsi-domestik-retail' },
@@ -82,21 +92,17 @@ const fallbackImages = [
   '/images/home/jakarta-business.webp',
 ];
 
-const cleanCopy = (value) => typeof value === 'string' ? value.replace(/[—–]/g, '-') : value;
+const cleanCopy = (value) => (typeof value === 'string' ? value.replace(/[—–]/g, '-') : value);
 
 const researches = computed(() => {
   const source = props.risetUnggulan?.length ? props.risetUnggulan : defaultRiset;
-  return source
-    .map((research, index) => ({
-      ...research,
-      name: cleanCopy(research.name),
-      headline: cleanCopy(research.headline || research.name),
-      image: research.image || fallbackImages[index % fallbackImages.length],
-    }))
-    .filter((research) => {
-      const ticker = String(research.ticker ?? '').trim().toUpperCase();
-      return ticker !== '' && ticker !== 'N/A';
-    });
+  return source.map((research, index) => ({
+    ...research,
+    name: cleanCopy(research.name),
+    headline: cleanCopy(research.headline || research.name),
+    image: research.image || fallbackImages[index % fallbackImages.length],
+    rating: String(research.rating || '').trim().toUpperCase(),
+  }));
 });
 
 const filteredResearches = computed(() => {
@@ -110,35 +116,45 @@ const filteredResearches = computed(() => {
     const t = (r.ticker || '').toUpperCase();
     if (target.includes('bank') && (s.includes('bank') || s.includes('finan') || t.startsWith('BB') || t.startsWith('BM'))) return true;
     if (target.includes('tele') && (s.includes('tele') || s.includes('telk') || t.startsWith('TL') || t.startsWith('IS') || t.startsWith('EX'))) return true;
-    if (target.includes('konsum') && (s.includes('konsum') || s.includes('food') || s.includes('retail') || t.startsWith('IC') || t.startsWith('AS') || t.startsWith('UN'))) return true;
-    if (target.includes('energi') && (s.includes('energi') || s.includes('tambang') || t.startsWith('AD') || t.startsWith('MD') || t.startsWith('PT') || t.startsWith('AK'))) return true;
-    if (target.includes('tekno') && (s.includes('tekno') || s.includes('tech') || t.startsWith('GO') || t.startsWith('BU') || t.startsWith('DU'))) return true;
+    if (target.includes('konsum') && (s.includes('konsum') || s.includes('consumer') || s.includes('food') || s.includes('retail') || t.startsWith('IC') || t.startsWith('AS') || t.startsWith('AM') || t.startsWith('CM') || t.startsWith('UN'))) return true;
+    if (target.includes('energi') && (s.includes('energi') || s.includes('energy') || s.includes('tambang') || t.startsWith('AD') || t.startsWith('MD') || t.startsWith('PT') || t.startsWith('AK'))) return true;
+    if (target.includes('tekno') && (s.includes('tekno') || s.includes('tech') || t.startsWith('MU') || t.startsWith('AV') || t.startsWith('GO') || t.startsWith('BU') || t.startsWith('DU'))) return true;
     return s.includes(target);
   });
   return matched.length > 0 ? matched : all;
 });
 
-const featuredResearch = computed(() => {
-  return filteredResearches.value[0] || defaultRiset[0];
-});
+const featuredResearch = computed(() => filteredResearches.value[0] || defaultRiset[0]);
 
 const displayedResearches = computed(() => {
   const list = filteredResearches.value;
   if (list.length > 1) {
     return list.slice(1, 6);
   }
-  return defaultRiset.filter((r) => r.ticker !== featuredResearch.value.ticker).slice(0, 5);
+  return list;
 });
 
-const getRatingBadgeClass = (rating) => {
-  const r = (rating || '').toUpperCase();
-  if (r.includes('BUY')) {
-    return 'border border-status-up text-status-up bg-status-up/10';
-  }
-  if (r.includes('SELL')) {
-    return 'border border-status-down text-status-down bg-status-down/10';
-  }
-  return 'border border-status-warn text-status-warn bg-status-warn/10';
+const researchTickerLabel = (item) => {
+  const ticker = String(item?.ticker ?? '').trim();
+  if (!ticker || ticker.toUpperCase() === 'N/A' || ticker === '-') return 'Tematik';
+  return ticker;
+};
+
+const researchRatingLabel = (item) => {
+  const rating = String(item?.rating ?? '').trim().toUpperCase();
+  return rating || 'Tanpa rekomendasi';
+};
+
+const isNoTarget = (price) => {
+  const val = String(price ?? '').trim();
+  return !val || val === '-' || val === '—' || /tidak ada target|tanpa target/i.test(val);
+};
+
+const upsideClass = (upside) => {
+  const val = String(upside ?? '').trim();
+  if (!val || val === '—' || val === '-') return 'text-brand-muted';
+  if (val.includes('-')) return 'text-status-down';
+  return 'text-status-up';
 };
 
 const articles = computed(() => {
@@ -160,6 +176,7 @@ const articles = computed(() => {
     image: article.image && !article.image.toLowerCase().endsWith('.svg') ? article.image : fallbackImages[index % fallbackImages.length],
   }));
 });
+
 const headlines = computed(() => {
   const source = props.headlinesPasar?.length ? props.headlinesPasar.slice(0, 5) : defaultHeadlines;
   return source.map((headline, index) => ({
@@ -168,13 +185,18 @@ const headlines = computed(() => {
     image: headline.cover_image || headline.image || fallbackImages[index % fallbackImages.length],
   }));
 });
+
 const leadArticle = computed(() => articles.value[0] ?? defaultInsight[0]);
+const leadArticleDek = computed(() => {
+  const excerpt = cleanCopy(String(leadArticle.value?.excerpt ?? '').trim());
+  return excerpt || 'Data, konteks makro, dan fundamental untuk membaca arah pasar dengan lebih jernih.';
+});
 const supportingArticles = computed(() => articles.value.slice(1, 5));
+
 const auth = computed(() => page.props.auth ?? {});
 const user = computed(() => auth.value.user ?? null);
 const isPaidSubscriber = computed(() => Boolean(auth.value.isPaidSubscriber));
 const isTrial = computed(() => Boolean(auth.value.isTrial));
-const hasActivePremium = computed(() => Boolean(auth.value.hasActivePremium));
 
 const openAuth = (tab) => {
   router.visit(tab === 'register' ? '/register' : '/login');
@@ -208,495 +230,338 @@ const handleActivateTrial = () => {
     </component>
   </Head>
 
-  <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased selection:bg-brand-primary selection:text-brand-primary-ink">
-    <a href="#v2-main" class="fixed left-3 top-3 z-50 -translate-y-24 bg-brand-primary px-4 py-3 text-sm font-black text-brand-primary-ink focus:translate-y-0">
-      Lewati ke konten utama
-    </a>
+  <div class="avenir-v2 editorial-bg-theme min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased selection:bg-brand-primary selection:text-brand-primary-ink">
+    <a href="#v2-main" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="home" @auth-request="openAuth" />
 
-    <main id="v2-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
-      <section class="border-b border-brand-border bg-brand-surface" aria-label="Berita pasar terbaru">
-        <div class="flex min-h-11 w-full items-stretch px-4 sm:px-6 lg:px-12">
-          <div class="flex shrink-0 items-center border-r border-brand-border bg-brand-surface pr-4 text-[10px] font-black uppercase tracking-[0.12em] text-brand-emerald">
-            Market Brief
-          </div>
-          <div class="no-scrollbar flex min-w-0 flex-1 items-stretch overflow-x-auto">
-            <Link
-              v-for="(headline, index) in headlines.slice(0, 3)"
-              :key="`brief-${headline.slug}-${index}`"
-              :href="headline.slug ? `/news/${headline.slug}` : '/news'"
-              class="flex min-w-[240px] flex-1 items-center gap-2.5 border-r border-brand-border px-4 text-[12px] font-semibold transition-colors hover:bg-brand-soft md:min-w-0"
+    <main id="v2-main" tabindex="-1" class="home-main">
+      <!-- Market Brief Marquee Strip -->
+      <section
+        class="ticker"
+        :data-running="!tickerPaused ? '' : null"
+        :data-paused="tickerPaused ? 'true' : 'false'"
+        :style="{ '--ticker-time': tickerDuration }"
+        aria-label="Market Brief"
+      >
+        <div class="home-wrap tickrow">
+          <div class="ticker-heading">
+            <strong>Market Brief</strong>
+            <button
+              class="ticker-toggle"
+              type="button"
+              :aria-label="tickerPaused ? 'Putar Market Brief' : 'Jeda Market Brief'"
+              :aria-pressed="tickerPaused"
+              @click="toggleTicker"
             >
-              <strong class="shrink-0 text-brand-emerald">{{ headline.ticker }}</strong>
-              <span class="truncate">{{ headline.text }}</span>
-              <time class="shrink-0 font-mono text-[11px] text-brand-muted">{{ headline.time }}</time>
-            </Link>
+              <span aria-hidden="true">{{ tickerPaused ? '▶' : 'Ⅱ' }}</span>
+            </button>
+          </div>
+
+          <div ref="tickerWindowRef" class="ticker-window">
+            <div class="ticker-track">
+              <div ref="tickerItemsRef" class="ticker-items">
+                <Link
+                  v-for="(headline, index) in headlines"
+                  :key="`brief-${headline.slug}-${index}`"
+                  :href="headline.slug ? `/news/${headline.slug}` : '/news'"
+                >
+                  <span>{{ $formatEditorialTitle(headline.text) }}</span>
+                  <time>{{ headline.time }}</time>
+                </Link>
+              </div>
+              <div v-if="!tickerPaused" class="ticker-items ticker-copy" aria-hidden="true">
+                <Link
+                  v-for="(headline, index) in headlines"
+                  :key="`brief-copy-${headline.slug}-${index}`"
+                  :href="headline.slug ? `/news/${headline.slug}` : '/news'"
+                  tabindex="-1"
+                >
+                  <span>{{ $formatEditorialTitle(headline.text) }}</span>
+                  <time>{{ headline.time }}</time>
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section class="border-b border-brand-border px-4 py-7 sm:px-6 sm:py-9 lg:px-12 lg:py-10" aria-labelledby="lead-title">
-        <div class="grid grid-cols-1 gap-7 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.62fr)] xl:gap-8">
-          <article class="grid min-w-0 grid-cols-1 overflow-hidden border-b-4 border-brand-ink bg-brand-surface lg:grid-cols-2">
-            <Link
-              :href="leadArticle.slug ? `/artikel/${leadArticle.slug}` : '/artikel'"
-              class="group block aspect-[16/10] sm:aspect-[16/11] lg:aspect-auto lg:h-full lg:min-h-[340px] lg:max-h-[460px] overflow-hidden bg-brand-soft"
-            >
+      <!-- Lead Section: Main Story + Berita Terbaru -->
+      <section class="home-lead" aria-labelledby="lead-title">
+        <div class="home-wrap columns">
+          <article class="mainstory">
+            <Link :href="leadArticle.slug ? `/artikel/${leadArticle.slug}` : '/artikel'" class="mainstory-cover">
               <img
                 :src="leadArticle.image || fallbackImages[0]"
                 width="1600"
                 height="901"
-                alt="Pemandangan kawasan bisnis Jakarta"
+                :alt="leadArticle.title"
                 fetchpriority="high"
-                class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.015]"
               >
             </Link>
-            <div class="flex flex-col justify-between p-5 sm:p-6 lg:p-7">
-              <div>
-                <p class="mb-2 text-[11px] font-black uppercase tracking-[0.1em] text-brand-emerald">
-                  Insight Pilihan
-                </p>
-                <h1 id="lead-title" class="m-0 text-[clamp(32px,3.5vw,44px)] font-black leading-[1.12] tracking-[-0.035em]">
-                  <Link
-                    :href="leadArticle.slug ? `/artikel/${leadArticle.slug}` : '/artikel'"
-                    class="transition-colors hover:text-brand-emerald"
-                  >
-                    {{ $formatEditorialTitle(leadArticle.title) }}
-                  </Link>
-                </h1>
-                <p class="mt-3 max-w-[46ch] text-[15px] leading-relaxed text-brand-muted">
-                  Data, konteks makro, dan fundamental untuk membaca arah pasar dengan lebih jernih.
-                </p>
-              </div>
-              <div class="mt-6 flex items-center justify-between gap-4 border-t border-brand-border pt-4 text-[11px] font-mono font-bold uppercase tracking-[0.08em]">
-                <span>Avenir Research</span>
-                <time class="font-mono text-brand-muted">{{ leadArticle.date }}</time>
-              </div>
+            <div class="mainstory-body">
+              <p class="tag">Insight Pilihan</p>
+              <h1 id="lead-title">
+                <Link :href="leadArticle.slug ? `/artikel/${leadArticle.slug}` : '/artikel'">
+                  {{ $formatEditorialTitle(leadArticle.title) }}
+                </Link>
+              </h1>
+              <p class="dek">{{ leadArticleDek }}</p>
+              <p class="meta">
+                <strong>Avenir Research</strong>
+                <time>{{ leadArticle.date }}</time>
+              </p>
             </div>
           </article>
 
-          <aside class="min-w-0 border-t-4 border-brand-ink" aria-labelledby="latest-title">
-            <div class="flex items-center justify-between border-b border-brand-border py-4">
-              <h2 id="latest-title" class="m-0 text-[clamp(24px,2.5vw,32px)] leading-tight font-black tracking-[-0.035em]">Berita Terbaru</h2>
-              <Link href="/news" class="inline-flex items-center gap-1 text-[12px] font-black text-brand-emerald hover:underline">
-                Semua
-                <ChevronRight :size="15" :stroke-width="2.2" aria-hidden="true" />
-              </Link>
+          <aside class="latest" aria-labelledby="latest-title">
+            <div class="sectionhead">
+              <h2 id="latest-title">Berita Terbaru</h2>
+              <Link href="/news">Semua</Link>
             </div>
             <div>
-              <article
-                v-for="(headline, index) in headlines"
-                :key="`${headline.slug}-${index}`"
-                class="group border-b border-brand-border py-4"
-              >
-                <div class="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-4">
-                  <Link :href="headline.slug ? `/news/${headline.slug}` : '/news'" class="block aspect-[4/3] overflow-hidden bg-brand-soft">
-                    <img
-                      :src="headline.image"
-                      :alt="headline.text"
-                      loading="lazy"
-                      class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                    />
-                  </Link>
-                  <div class="min-w-0">
-                    <div class="mb-2 flex items-start justify-between gap-3 text-[10px] font-black uppercase tracking-[0.08em]">
-                      <span class="min-w-0 break-words text-brand-emerald">{{ headline.ticker }}</span>
-                      <time class="shrink-0 whitespace-nowrap font-mono text-[11px] font-medium text-brand-muted">{{ headline.time }} WIB</time>
-                    </div>
-                    <h3 class="m-0 text-[18px] font-bold leading-snug tracking-[-0.015em]">
-                      <Link :href="headline.slug ? `/news/${headline.slug}` : '/news'" class="transition-colors group-hover:text-brand-emerald">
-                        {{ $formatEditorialTitle(headline.text) }}
-                      </Link>
-                    </h3>
+              <article v-for="(headline, index) in headlines" :key="`${headline.slug}-${index}`">
+                <Link :href="headline.slug ? `/news/${headline.slug}` : '/news'">
+                  <img
+                    :src="headline.image"
+                    :alt="headline.text"
+                    loading="lazy"
+                  />
+                  <div>
+                    <p class="meta"><time>{{ headline.time }} WIB</time></p>
+                    <h3>{{ $formatEditorialTitle(headline.text) }}</h3>
                   </div>
-                </div>
+                </Link>
               </article>
             </div>
           </aside>
         </div>
       </section>
 
-      <section class="border-b border-brand-border px-4 py-10 sm:px-6 sm:py-14 lg:px-12" aria-labelledby="articles-title">
-        <div class="flex items-end justify-between gap-5 border-b-4 border-brand-ink pb-4">
-          <h2 id="articles-title" class="m-0 text-[clamp(24px,2.5vw,32px)] font-black leading-tight tracking-[-0.045em]">Artikel Pilihan</h2>
-          <Link href="/artikel" class="inline-flex shrink-0 items-center gap-2 text-[12px] font-black text-brand-emerald hover:underline">
-            Semua artikel
-            <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
-          </Link>
-        </div>
+      <!-- Artikel Pilihan -->
+      <section class="homepage-section" aria-labelledby="articles-title">
+        <div class="home-wrap">
+          <div class="sectionhead">
+            <h2 id="articles-title">Artikel Pilihan</h2>
+            <Link href="/artikel">Semua artikel</Link>
+          </div>
 
-        <div class="grid grid-cols-1 border-b border-brand-border sm:grid-cols-2 lg:grid-cols-4">
-          <article
-            v-for="(article, index) in supportingArticles"
-            :key="`${article.slug}-${index}`"
-            class="group grid min-w-0 grid-cols-[100px_minmax(0,1fr)] gap-4 border-b border-brand-border py-5 last:border-b-0 sm:grid-cols-1 sm:gap-0 sm:border-b-0 sm:py-6 sm:px-4 sm:first:pl-0 sm:last:pr-0 sm:border-r sm:border-brand-border sm:[&:nth-child(2n)]:border-r-0 lg:[&:nth-child(2n)]:border-r lg:last:border-r-0 lg:px-4 lg:first:pl-0 lg:last:pr-0"
-          >
-            <Link :href="article.slug ? `/artikel/${article.slug}` : '/artikel'" class="block aspect-[4/3] overflow-hidden bg-brand-soft sm:aspect-[16/10]">
-              <img
-                :src="article.image"
-                :alt="article.title"
-                width="900"
-                height="600"
-                loading="lazy"
-                class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.015]"
-              >
-            </Link>
-            <div class="sm:pt-4">
-              <h3 class="m-0 text-[18px] font-bold leading-snug tracking-[-0.02em]">
-                <Link :href="article.slug ? `/artikel/${article.slug}` : '/artikel'" class="transition-colors group-hover:text-brand-emerald">
-                  {{ $formatEditorialTitle(article.title) }}
-                </Link>
-              </h3>
-              <time class="mt-2.5 block font-mono text-[11px] text-brand-muted">{{ article.date }}</time>
-            </div>
-          </article>
+          <div class="article-grid">
+            <article v-for="(article, index) in supportingArticles" :key="`${article.slug}-${index}`">
+              <Link :href="article.slug ? `/artikel/${article.slug}` : '/artikel'">
+                <img
+                  :src="article.image"
+                  :alt="article.title"
+                  width="900"
+                  height="600"
+                  loading="lazy"
+                >
+                <h3>{{ $formatEditorialTitle(article.title) }}</h3>
+                <time>{{ article.date }}</time>
+              </Link>
+            </article>
+          </div>
         </div>
       </section>
 
-      <section class="border-b border-brand-border px-4 py-12 sm:px-6 sm:py-14 lg:px-12 lg:py-16" aria-labelledby="research-title">
-        <!-- TOP: Header & Interactive Sector Filter Bar -->
-        <div class="shrink-0">
-          <div class="flex flex-col justify-between gap-5 border-b-2 border-brand-ink pb-5 dark:border-brand-border sm:flex-row sm:items-end">
+      <!-- Research Desk -->
+      <section class="homepage-section research-s" aria-labelledby="research-title">
+        <div class="home-wrap">
+          <div class="sectionhead">
             <div>
-              <h2 id="research-title" class="m-0 text-[clamp(24px,2.5vw,32px)] font-black leading-tight tracking-[-0.045em] text-brand-ink">
-                Research Desk
-              </h2>
-              <p class="mt-3 max-w-[58ch] text-[15px] leading-7 text-brand-muted">
-                Laporan fundamental dengan target harga, estimasi kinerja, dan thesis investasi yang dapat ditelusuri.
-              </p>
+              <h2 id="research-title">Research Desk</h2>
+              <p class="dek">Laporan fundamental dengan target harga, estimasi kinerja, dan thesis investasi yang dapat ditelusuri.</p>
             </div>
-            <Link
-              href="/katalog"
-              class="inline-flex shrink-0 items-center gap-2 text-[12px] font-black text-brand-link hover:underline"
+            <Link href="/katalog">Buka Katalog Lengkap</Link>
+          </div>
+
+          <div class="filters">
+            <button
+              v-for="sector in sectorTabs"
+              :key="sector"
+              type="button"
+              :aria-pressed="activeSector === sector"
+              @click="activeSector = sector"
             >
-              Buka Katalog Lengkap
-              <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
-            </Link>
+              {{ sector }}
+            </button>
+            <span>Cakupan: Indonesia &amp; AS · Update harian</span>
           </div>
 
-          <!-- Sector Filter Tabs -->
-          <div class="mt-2 flex items-center justify-between border-b border-brand-border">
-            <div class="no-scrollbar flex items-center gap-0 overflow-x-auto">
-              <button
-                v-for="sector in sectorTabs"
-                :key="sector"
-                type="button"
-                @click="activeSector = sector"
-                :class="[
-                  activeSector === sector
-                    ? 'border-b-2 border-brand-accent font-bold text-brand-accent'
-                    : 'border-b-2 border-transparent font-medium text-brand-muted hover:text-brand-ink',
-                  'shrink-0 px-3 py-3 text-[11px] font-mono uppercase tracking-[0.04em] transition-colors -mb-px sm:px-4'
-                ]"
-              >
-                {{ sector }}
-              </button>
-            </div>
-            <div class="hidden xl:flex items-center gap-3 font-mono text-[11px] text-brand-muted py-2">
-              <span>COVERAGE: <strong class="text-brand-ink">IDX80</strong></span>
-              <span aria-hidden="true">/</span>
-              <span>UPDATE: <strong class="text-brand-ink">HARIAN</strong></span>
-            </div>
-          </div>
-        </div>
+          <div class="researchgrid">
+            <!-- Spotlight Emiten -->
+            <article class="spot">
+              <p class="meta">
+                <span>Spotlight Emiten</span>
+                <time>{{ featuredResearch.date }}</time>
+              </p>
 
-        <!-- MAIN 2-PANEL BRUTALIST CONTENT (Zero overlap, fills height) -->
-        <div class="my-8 grid grid-cols-1 gap-0 border border-brand-border bg-brand-surface lg:grid-cols-12">
-
-          <!-- LEFT PANEL: Spotlight Research Deep Dive (5 cols) -->
-          <div class="flex flex-col justify-between border-b border-brand-border bg-brand-soft/60 p-5 sm:p-7 lg:col-span-5 lg:border-b-0 lg:border-r lg:p-8">
-            <div>
-              <div class="flex items-center justify-between gap-3 border-b border-brand-border pb-3 text-[11px] font-mono uppercase tracking-wider">
-                <span class="font-bold text-brand-accent">Spotlight Emiten</span>
-                <time class="text-brand-muted">{{ featuredResearch.date }}</time>
-              </div>
-
-              <div class="mt-5 aspect-[16/7] overflow-hidden bg-brand-soft">
+              <Link :href="featuredResearch.slug ? `/katalog/${featuredResearch.slug}` : '/katalog'" class="spot-cover">
                 <img
                   :src="featuredResearch.image"
-                  :alt="`Riset ${featuredResearch.ticker}`"
+                  :alt="`Riset ${researchTickerLabel(featuredResearch)}`"
                   width="900"
                   height="400"
                   loading="lazy"
-                  class="h-full w-full object-cover grayscale-[0.15] transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:scale-[1.02]"
                 >
-              </div>
+              </Link>
 
-              <div class="mt-4 flex items-baseline justify-between gap-3">
-                <div class="flex min-w-0 items-center gap-2.5">
-                  <span class="shrink-0 font-mono text-[24px] lg:text-[28px] font-black tracking-tight text-brand-ink">
-                    {{ featuredResearch.ticker }}
-                  </span>
-                  <span class="max-w-[130px] truncate font-mono text-[10px] font-black px-2 py-0.5" :class="getRatingBadgeClass(featuredResearch.rating)" :title="featuredResearch.rating">
-                    {{ featuredResearch.rating }}
-                  </span>
-                </div>
-                <div class="text-right font-mono">
-                  <span class="text-[10px] uppercase text-brand-muted block">Target Harga</span>
-                  <span class="text-[16px] font-black text-brand-ink">{{ featuredResearch.targetPrice }}</span>
-                </div>
-              </div>
+              <p class="spotkey">
+                <span>{{ researchTickerLabel(featuredResearch) }} · {{ researchRatingLabel(featuredResearch) }}</span>
+                <span>
+                  TARGET HARGA
+                  <b :class="{ 'is-muted': isNoTarget(featuredResearch.targetPrice) }">
+                    {{ isNoTarget(featuredResearch.targetPrice) ? 'Tanpa target' : featuredResearch.targetPrice }}
+                  </b>
+                </span>
+              </p>
 
-              <h3 class="mt-4 text-[18px] lg:text-[22px] font-bold leading-snug tracking-[-0.02em] text-brand-ink">
-                <Link :href="featuredResearch.slug ? `/katalog/${featuredResearch.slug}` : '/katalog'" class="hover:text-brand-link transition-colors">
-                  {{ featuredResearch.headline }}
+              <h3>
+                <Link :href="featuredResearch.slug ? `/katalog/${featuredResearch.slug}` : '/katalog'">
+                  {{ $formatEditorialTitle(featuredResearch.headline) }}
                 </Link>
               </h3>
 
-              <!-- Institutional Metrics Hairline Grid -->
-              <div class="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 border-y border-brand-border py-4">
+              <dl>
                 <div>
-                  <span class="block font-mono text-[10px] uppercase text-brand-muted">Estimasi Upside</span>
-                  <strong class="font-mono text-[16px] font-black" :class="featuredResearch.upside === '—' ? 'text-brand-muted' : (String(featuredResearch.upside).includes('-') ? 'text-red-500' : 'text-status-up')">{{ featuredResearch.upside }}</strong>
+                  <dt>ESTIMASI UPSIDE</dt>
+                  <dd :class="upsideClass(featuredResearch.upside)">{{ featuredResearch.upside || '—' }}</dd>
                 </div>
                 <div>
-                  <span class="block font-mono text-[10px] uppercase text-brand-muted">Sektor</span>
-                  <strong class="font-mono text-[13px] font-bold text-brand-ink truncate block">{{ featuredResearch.sector }}</strong>
+                  <dt>SEKTOR</dt>
+                  <dd>{{ featuredResearch.sector || 'Umum' }}</dd>
                 </div>
                 <div>
-                  <span class="block font-mono text-[10px] uppercase text-brand-muted">Metodologi</span>
-                  <strong class="font-mono text-[12px] font-bold text-brand-ink">DCF & Multiples</strong>
+                  <dt>METODOLOGI</dt>
+                  <dd>DCF &amp; Multiples</dd>
                 </div>
                 <div>
-                  <span class="block font-mono text-[10px] uppercase text-brand-muted">Akses Laporan</span>
-                  <strong class="font-mono text-[12px] font-bold text-brand-accent">Excel + PDF</strong>
+                  <dt>AKSES LAPORAN</dt>
+                  <dd>{{ featuredResearch.has_pdf === false ? 'PDF & Ringkasan' : 'PDF' }}</dd>
                 </div>
+              </dl>
+
+              <div class="sectionhead spot-foot">
+                <Link :href="featuredResearch.slug ? `/katalog/${featuredResearch.slug}` : '/katalog'">Baca Thesis Lengkap</Link>
+                <span class="tag">RESEARCH NOTE</span>
               </div>
-            </div>
+            </article>
 
-            <div class="mt-6 pt-5 border-t border-brand-border flex items-center justify-between gap-4">
-              <Link
-                :href="featuredResearch.slug ? `/katalog/${featuredResearch.slug}` : '/katalog'"
-                class="inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-link hover:underline"
-              >
-                Baca Thesis Lengkap
-                <ArrowRight :size="14" />
-              </Link>
-              <span class="font-mono text-[11px] text-brand-muted uppercase">Research note</span>
-            </div>
-          </div>
+            <!-- Feed Table -->
+            <div class="report-list">
+              <div class="report-label">
+                <span>EMITEN</span>
+                <span>THESIS &amp; HEADLINE RISET</span>
+                <span>TARGET</span>
+              </div>
 
-          <!-- RIGHT PANEL: Research Feed Table (7 cols) -->
-          <div class="flex flex-col divide-y divide-brand-border lg:col-span-7">
-
-            <!-- Table Column Labels -->
-            <div class="hidden grid-cols-[115px_1fr_125px] items-center border-b border-brand-border bg-brand-soft/60 px-6 py-3 font-mono text-[11px] uppercase tracking-wider text-brand-muted sm:grid">
-              <div>Emiten</div>
-              <div>Thesis & Headline Riset</div>
-              <div class="text-right">Target</div>
-            </div>
-
-            <!-- Feed Rows -->
-            <div class="divide-y divide-brand-border/70">
               <Link
                 v-for="(item, idx) in displayedResearches"
-                :key="`${item.ticker}-${idx}`"
+                :key="`${researchTickerLabel(item)}-${item.slug || idx}`"
                 :href="item.slug ? `/katalog/${item.slug}` : '/katalog'"
-                class="group flex flex-col sm:grid sm:grid-cols-[115px_1fr_125px] items-start sm:items-center gap-2 sm:gap-4 px-5 sm:px-6 py-3.5 lg:py-3 transition-colors hover:bg-brand-soft"
               >
-                <!-- Col 1: Ticker & Rating -->
-                <div class="flex min-w-0 max-w-full sm:flex-col items-center sm:items-start gap-2 sm:gap-1 shrink-0">
-                  <strong class="font-mono text-[13px] font-black text-brand-ink group-hover:text-brand-link transition-colors whitespace-nowrap">
-                    {{ item.ticker }}
-                  </strong>
-                  <div class="flex min-w-0 max-w-full items-center gap-1.5">
-                    <span class="min-w-0 max-w-full truncate font-mono text-[9px] font-bold px-1.5 py-px" :class="getRatingBadgeClass(item.rating)" :title="item.rating">
-                      {{ item.rating }}
-                    </span>
-
-                  </div>
-                </div>
-
-                <!-- Col 2: Headline -->
-                <div class="min-w-0 pr-2">
-                  <p class="m-0 text-[13.5px] lg:text-[14px] font-semibold leading-snug tracking-[-0.01em] text-brand-ink group-hover:text-brand-link line-clamp-2 transition-colors">
-                    {{ item.headline || item.name }}
-                  </p>
-                  <time class="mt-1 block font-mono text-[11px] text-brand-muted">{{ item.date }}</time>
-                </div>
-
-                <!-- Col 3: Target & Upside -->
-                <div class="flex sm:flex-col justify-between sm:justify-center items-end w-full sm:w-auto shrink-0 text-right">
-                  <span class="font-mono text-[13px] font-bold text-brand-ink">{{ item.targetPrice }}</span>
-                  <span class="font-mono text-[11px] font-bold" :class="item.upside === '—' ? 'text-brand-muted' : (String(item.upside).includes('-') ? 'text-red-500' : 'text-status-up')">{{ item.upside }}</span>
-                </div>
+                <span>
+                  <b>{{ researchTickerLabel(item) }}</b>
+                  <small :class="{ 'no-rating': !item.rating }">{{ researchRatingLabel(item) }}</small>
+                </span>
+                <span>
+                  <strong>{{ $formatEditorialTitle(item.headline || item.name) }}</strong>
+                  <small>{{ item.date }}</small>
+                </span>
+                <span>
+                  <b :class="{ 'no-target': isNoTarget(item.targetPrice) }">
+                    {{ isNoTarget(item.targetPrice) ? '—' : item.targetPrice }}
+                  </b>
+                  <small :class="isNoTarget(item.targetPrice) ? '' : upsideClass(item.upside)">
+                    {{ isNoTarget(item.targetPrice) ? 'Tanpa target' : (item.upside || '—') }}
+                  </small>
+                </span>
               </Link>
             </div>
-
           </div>
 
-        </div>
-
-        <!-- BOTTOM: Brutalist Subscription Value Hook & Katalog Link Bar -->
-        <div class="flex flex-col items-stretch justify-between gap-5 border-t-2 border-brand-ink pt-5 dark:border-brand-border sm:flex-row sm:items-center">
-          <div class="flex items-center gap-3">
-            <div class="h-2 w-2 bg-brand-accent shrink-0"></div>
-            <p class="m-0 text-[13px] font-medium text-brand-muted">
-              <strong class="font-bold text-brand-ink">120+ Laporan Fundamental & Model Valuasi Excel</strong> - diperbarui tiap rilis lapkeu & aksi korporasi.
-            </p>
-          </div>
-
-          <div class="flex items-center gap-3">
-            <Link
-              :href="isPaidSubscriber ? '/profile' : '/langganan'"
-              class="inline-flex items-center justify-center gap-2 bg-brand-primary text-brand-primary-ink px-5 py-2.5 text-[12px] font-mono font-black uppercase tracking-wider hover:bg-brand-primary-hover transition-colors"
-            >
-              <span>{{ isPaidSubscriber ? 'Akses Premium Aktif' : (isTrial ? 'Upgrade Langganan' : 'Langganan') }}</span>
-              <ArrowRight :size="13" />
+          <div class="researchfoot">
+            <p>Laporan riset fundamental dalam format PDF, diperbarui mengikuti rilis laporan keuangan dan aksi korporasi.</p>
+            <Link :href="isPaidSubscriber ? '/profile' : '/langganan'">
+              {{ isPaidSubscriber ? 'AKSES PREMIUM AKTIF' : (isTrial ? 'UPGRADE LANGGANAN' : 'LIHAT PAKET LANGGANAN') }}
             </Link>
           </div>
         </div>
       </section>
 
-      <section class="border-b border-brand-border px-4 py-12 sm:px-6 sm:py-14 lg:px-12 lg:py-16" aria-labelledby="intelligence-title">
-        <div class="flex flex-col justify-between gap-5 border-b-2 border-brand-ink pb-5 dark:border-brand-border sm:flex-row sm:items-end">
-          <div>
-            <p class="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-brand-accent">Market intelligence</p>
-            <h2 id="intelligence-title" class="m-0 max-w-[18ch] text-[clamp(24px,2.5vw,32px)] font-black leading-tight tracking-[-0.045em]">Alat untuk membaca pasar sebelum mengambil posisi</h2>
+      <!-- Market Intelligence -->
+      <section class="homepage-section" aria-labelledby="intelligence-title">
+        <div class="home-wrap">
+          <p class="tag">Market Intelligence</p>
+          <div class="sectionhead">
+            <h2 id="intelligence-title">Alat untuk membaca pasar sebelum mengambil posisi</h2>
+            <Link href="/langganan">Lihat akses lengkap</Link>
           </div>
-          <Link
-            href="/langganan"
-            class="inline-flex shrink-0 items-center gap-2 text-[12px] font-black text-brand-link hover:underline"
-          >
-            Lihat akses lengkap
-            <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
-          </Link>
-        </div>
 
-        <div class="mt-8 grid grid-cols-1 gap-px border border-brand-border bg-brand-border sm:grid-cols-2 lg:grid-cols-12">
-          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-brand-surface sm:min-h-[360px] lg:col-span-7">
-            <div class="grid flex-1 grid-cols-1 sm:grid-cols-[1.05fr_0.95fr]">
-              <div class="flex flex-col justify-between p-6 sm:p-8">
-                <div>
-                  <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-brand-accent">Makro harian</span>
-                  <h3 class="mt-5 text-[24px] font-black leading-[1.02] tracking-[-0.035em] text-brand-ink">Desk Brief</h3>
-                  <p class="mt-4 max-w-[34ch] text-[14px] leading-6 text-brand-muted">
-                    Regime makro, rotasi sektor, dan arus modal yang perlu dibaca sebelum pasar dibuka.
-                  </p>
-                </div>
-                <Link href="/desk-brief" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-link hover:underline">
-                  Baca briefing pagi
-                  <ArrowRight :size="14" aria-hidden="true" />
-                </Link>
-              </div>
-              <div class="relative aspect-[16/9] overflow-hidden bg-brand-soft sm:aspect-auto sm:min-h-[190px]">
-                <img src="https://images.unsplash.com/photo-1559526324-593bc073d938?auto=format&fit=crop&w=900&q=80" alt="Tampilan meja kerja dan grafik pasar untuk Desk Brief" width="900" height="700" loading="lazy" class="h-full w-full object-cover grayscale-[0.1] transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-[1.025]" />
-              </div>
-            </div>
-          </article>
-
-          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-[#1C3327] text-white sm:min-h-[360px] lg:col-span-5">
-            <div class="relative aspect-[16/9] overflow-hidden bg-[#14241C] sm:aspect-auto sm:h-44">
-              <img src="https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=900&q=80" alt="Layar data pasar untuk Watchlist BEI" width="900" height="500" loading="lazy" class="h-full w-full object-cover opacity-80 transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-[1.025] group-hover:opacity-100" />
-            </div>
-            <div class="flex flex-1 flex-col justify-between p-6 sm:p-8">
+          <div class="product-grid">
+            <article>
+              <img src="https://images.unsplash.com/photo-1559526324-593bc073d938?auto=format&fit=crop&w=900&q=80" alt="Desk Brief" width="900" height="500" loading="lazy" />
               <div>
-                <h3 class="text-[24px] font-black leading-[1.02] tracking-[-0.035em]">Watchlist BEI</h3>
-                <p class="mt-4 max-w-[35ch] text-[14px] leading-6 text-[#B4C8BC]">Screener harian untuk menghubungkan momentum harga dengan margin of safety fundamental.</p>
+                <p class="tag">MAKRO HARIAN</p>
+                <h3>Desk Brief</h3>
+                <p>Regime makro, rotasi sektor, dan arus modal yang perlu dibaca sebelum pasar dibuka.</p>
+                <Link href="/desk-brief" rel="nofollow">Baca briefing pagi</Link>
               </div>
-              <Link href="/desk-brief/watchlist" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-[#5CD69C] hover:underline">
-                Buka watchlist
-                <ArrowRight :size="14" aria-hidden="true" />
-              </Link>
-            </div>
-          </article>
+            </article>
 
-          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-brand-surface sm:min-h-[330px] lg:col-span-5">
-            <div class="flex flex-1 flex-col justify-between p-6 sm:p-8">
+            <article>
+              <img src="https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=900&q=80" alt="Watchlist BEI" width="900" height="500" loading="lazy" />
               <div>
-                <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-brand-accent">Struktur emiten</span>
-                <h3 class="mt-5 text-[24px] font-black leading-[1.02] tracking-[-0.035em] text-brand-ink">Ownership Intelligence</h3>
-                <p class="mt-4 max-w-[35ch] text-[14px] leading-6 text-brand-muted">Peta pengendali, relasi usaha, dan transaksi kepemilikan untuk membaca siapa yang bergerak di balik emiten.</p>
+                <p class="tag">SCREENER HARIAN</p>
+                <h3>Watchlist BEI</h3>
+                <p>Screener harian untuk menghubungkan momentum harga dengan margin of safety fundamental.</p>
+                <Link href="/desk-brief/watchlist" rel="nofollow">Buka watchlist</Link>
               </div>
-              <Link href="/desk-brief/ownership-intelligence" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-link hover:underline">
-                Lihat ownership map
-                <ArrowRight :size="14" aria-hidden="true" />
-              </Link>
-            </div>
-            <div class="relative aspect-[16/9] overflow-hidden border-t border-brand-border bg-brand-soft sm:aspect-auto sm:h-36">
-              <img src="https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=900&q=80" alt="Tim korporasi yang merepresentasikan struktur kepemilikan perusahaan" width="900" height="500" loading="lazy" class="h-full w-full object-cover opacity-80 transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-[1.025] group-hover:opacity-100" />
-            </div>
-          </article>
+            </article>
 
-          <article class="group flex min-w-0 flex-col justify-between overflow-hidden bg-brand-surface sm:min-h-[330px] lg:col-span-7">
-            <div class="grid flex-1 grid-cols-1 sm:grid-cols-[0.9fr_1.1fr]">
-              <div class="relative aspect-[16/9] min-w-0 overflow-hidden bg-brand-soft sm:aspect-auto sm:min-h-[190px]">
-                <img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=900&q=80" alt="Dashboard analitik untuk Avenir Terminal" width="900" height="700" loading="lazy" class="h-full w-full object-cover transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-[1.025]" />
+            <article>
+              <img src="https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=900&q=80" alt="Ownership Intelligence" width="900" height="500" loading="lazy" />
+              <div>
+                <p class="tag">STRUKTUR EMITEN</p>
+                <h3>Ownership Intelligence</h3>
+                <p>Peta pengendali, relasi usaha, dan transaksi kepemilikan untuk membaca siapa yang bergerak di balik emiten.</p>
+                <Link href="/desk-brief/ownership-intelligence" rel="nofollow">Lihat ownership map</Link>
               </div>
-              <div class="flex flex-col justify-between p-6 sm:p-8">
-                <div>
-                  <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-brand-accent">Workstation emiten</span>
-                  <h3 class="mt-5 text-[24px] font-black leading-[1.02] tracking-[-0.035em] text-brand-ink">Avenir Terminal</h3>
-                  <p class="mt-4 max-w-[35ch] text-[14px] leading-6 text-brand-muted">Finansial historis, valuasi peers, dan model DCF, PBV, serta PE dalam satu ruang kerja.</p>
-                </div>
-                <Link href="/avenir-terminal" rel="nofollow" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-link hover:underline">
-                  Buka terminal
-                  <ArrowRight :size="14" aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
-          </article>
-        </div>
+            </article>
 
-        <div class="mt-4 flex items-center justify-between gap-4 text-[11px] font-mono uppercase tracking-[0.14em] text-brand-muted">
-          <span>Avenir Intelligence Suite</span>
-          <span class="text-right">Data, konteks, keputusan</span>
+            <article>
+              <img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=900&q=80" alt="Avenir Terminal" width="900" height="500" loading="lazy" />
+              <div>
+                <p class="tag">WORKSTATION EMITEN</p>
+                <h3>Avenir Terminal</h3>
+                <p>Finansial historis, valuasi peers, dan model DCF, PBV, serta PE dalam satu ruang kerja.</p>
+                <Link href="/avenir-terminal" rel="nofollow">Buka terminal</Link>
+              </div>
+            </article>
+          </div>
         </div>
       </section>
 
-      <!-- Clean Minimalist High-Conversion CTA Section -->
-      <section class="px-4 py-12 sm:px-6 sm:py-16 lg:px-12" aria-labelledby="subscription-title">
-        <div class="relative overflow-hidden border border-[#263F32] bg-[#1C3327] p-7 text-white sm:p-10 lg:p-14">
-          <div class="absolute right-0 top-0 h-full w-1/3 border-l border-white/10 bg-[#14241C]/50" aria-hidden="true"></div>
-          <div class="relative grid grid-cols-1 gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:items-center lg:gap-16">
-            <div>
-              <p class="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#5CD69C]">Akses penuh</p>
-              <h2 id="subscription-title" class="mt-4 max-w-[15ch] text-[clamp(2rem,3.8vw,3.4rem)] font-black leading-[0.98] tracking-[-0.045em] text-white">
-                Baca lebih dalam sebelum mengambil posisi.
-              </h2>
-              <p class="mt-5 max-w-[52ch] text-[15px] leading-7 text-[#ECF3EE]/80">
-                Satu akses untuk Research Desk, Desk Brief, Avenir Terminal, dan seluruh artikel premium Avenir Research.
-              </p>
-
-              <div class="mt-7 grid max-w-[560px] grid-cols-1 gap-3 text-[11px] font-mono uppercase tracking-[0.08em] text-[#B4C8BC] sm:grid-cols-3 sm:gap-5">
-                <span class="border-l border-[#5CD69C]/70 pl-3">Thesis fundamental</span>
-                <span class="border-l border-[#5CD69C]/70 pl-3">Data emiten</span>
-                <span class="border-l border-[#5CD69C]/70 pl-3">Model valuasi</span>
-              </div>
-            </div>
-
-            <div class="relative flex flex-col gap-4 lg:items-start">
-              <button
-                v-if="user && props.isEligibleForTrial"
-                type="button"
-                :disabled="activatingTrial"
-                class="v2-cta-button group inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-3 bg-[#4CC98D] px-6 text-[13px] font-bold text-[#07140D] transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white hover:text-[#07140D] active:scale-[0.99] disabled:cursor-wait disabled:opacity-65"
-                @click="handleActivateTrial"
-              >
-                <span>{{ activatingTrial ? 'Memproses...' : 'Aktifkan 7-Hari Trial Gratis' }}</span>
-                <ArrowRight :size="15" class="transition-transform duration-300 group-hover:translate-x-1" />
-              </button>
-
-              <Link
-                v-else
-                href="/langganan"
-                class="v2-cta-button group inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-3 bg-[#4CC98D] px-6 text-[13px] font-bold text-[#07140D] transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white hover:text-[#07140D] active:scale-[0.99]"
-              >
-                <span>Lihat Paket Langganan</span>
-                <ArrowRight :size="15" class="transition-transform duration-300 group-hover:translate-x-1" />
-              </Link>
-
-              <div v-if="!user" class="flex flex-wrap items-center gap-x-2 pt-1 text-xs text-[#B4C8BC]">
-                <span>Belum punya akun?</span>
-                <button
-                  type="button"
-                  class="font-semibold text-white underline underline-offset-4 transition-colors hover:text-[#5CD69C]"
-                  @click="openAuth('register')"
-                >
-                  Daftar gratis
-                </button>
-              </div>
-            </div>
+      <!-- Akses Penuh CTA Band -->
+      <section class="home-wrap access" aria-labelledby="subscription-title">
+        <div class="accesscard">
+          <div>
+            <p class="tag">Akses Penuh</p>
+            <h2 id="subscription-title">Baca lebih dalam sebelum mengambil posisi.</h2>
+            <p>Satu akses untuk Research Desk, Desk Brief, Avenir Terminal, dan seluruh artikel premium Avenir Research.</p>
+          </div>
+          <div class="access-cta">
+            <button
+              v-if="user && props.isEligibleForTrial"
+              type="button"
+              :disabled="activatingTrial"
+              class="primary"
+              @click="handleActivateTrial"
+            >
+              {{ activatingTrial ? 'Memproses...' : 'Aktifkan 7-Hari Trial Gratis' }}
+            </button>
+            <Link v-else href="/langganan" class="primary">
+              Lihat Paket Langganan
+            </Link>
           </div>
         </div>
       </section>
@@ -705,3 +570,849 @@ const handleActivateTrial = () => {
     <Footer />
   </div>
 </template>
+
+<style scoped>
+.home-main {
+  width: 100%;
+  background: var(--brand-paper);
+}
+
+.home-wrap {
+  width: calc(100% - 32px);
+  margin-inline: auto;
+}
+
+@media (min-width: 640px) {
+  .home-wrap {
+    width: calc(100% - 48px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-wrap {
+    width: min(1190px, calc(100% - 68px));
+  }
+}
+
+/* Market Brief Ticker */
+.ticker {
+  border-bottom: 1px solid var(--brand-border);
+  background: var(--brand-surface);
+}
+
+.tickrow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-block: 10px;
+}
+
+.ticker-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: var(--brand-accent);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ticker-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--brand-accent);
+  padding: 0;
+  min-width: 26px;
+  min-height: 28px;
+  line-height: 1;
+  border-radius: 4px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.ticker-toggle:hover {
+  background: var(--brand-soft);
+}
+
+.ticker-toggle:focus-visible,
+.home-main a:focus-visible,
+.filters button:focus-visible,
+.access .primary:focus-visible {
+  outline: 2px solid var(--brand-focus);
+  outline-offset: 2px;
+}
+
+.ticker-window {
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.ticker[data-running] .ticker-window {
+  overflow: hidden;
+}
+
+.ticker-track,
+.ticker-items {
+  display: flex;
+  width: max-content;
+  overflow: visible;
+  flex: none;
+  gap: 0;
+}
+
+.ticker-items a {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 4px 15px;
+  border-left: 1px solid var(--brand-border);
+}
+
+.ticker-items a span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-ink);
+  white-space: nowrap;
+}
+
+.ticker-items a:hover span {
+  color: var(--brand-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ticker-items time {
+  font-size: 11px;
+  color: var(--brand-muted);
+  white-space: nowrap;
+}
+
+.ticker[data-running] .ticker-track {
+  animation: market-brief-cycle var(--ticker-time, 42s) linear infinite;
+}
+
+.ticker[data-running] .ticker-window:hover .ticker-track {
+  animation-play-state: paused;
+}
+
+.ticker[data-paused='true'] .ticker-track,
+.ticker .ticker-window:focus-within .ticker-track {
+  animation: none;
+}
+
+.ticker[data-paused='true'] .ticker-window,
+.ticker .ticker-window:focus-within {
+  overflow: auto;
+}
+
+.ticker[data-paused='true'] .ticker-copy,
+.ticker .ticker-window:focus-within .ticker-copy {
+  display: none;
+}
+
+@keyframes market-brief-cycle {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker[data-running] .ticker-track {
+    animation: none;
+  }
+  .ticker[data-running] .ticker-window {
+    overflow: auto;
+  }
+  .ticker .ticker-copy,
+  .ticker-toggle {
+    display: none;
+  }
+}
+
+/* Lead Section */
+.home-lead {
+  padding-block: 32px;
+  border-bottom: 1px solid var(--brand-border);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.mainstory {
+  display: block;
+  min-width: 0;
+}
+
+.mainstory-cover {
+  display: block;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--brand-soft);
+}
+
+.mainstory-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  max-height: 290px;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 0.35s ease;
+}
+
+.mainstory-cover:hover img {
+  transform: scale(1.015);
+}
+
+.mainstory-body {
+  padding-top: 15px;
+}
+
+.tag {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand-accent);
+  line-height: 1.3;
+}
+
+.mainstory h1 {
+  margin: 5px 0 7px;
+  font-family: var(--font-sans);
+  font-size: clamp(28px, 3.15vw, 43px);
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  color: var(--brand-ink);
+  text-wrap: balance;
+}
+
+.mainstory h1 a:hover {
+  color: var(--brand-accent);
+}
+
+.dek {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--brand-muted);
+  font-size: 12px;
+  margin-top: 10px;
+}
+
+.meta strong {
+  color: var(--brand-accent);
+  font-weight: 700;
+}
+
+/* Latest News Sidebar */
+.latest {
+  border-left: 1px solid var(--brand-border);
+  padding-inline-start: 24px;
+  min-width: 0;
+}
+
+.sectionhead {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 13px;
+}
+
+.sectionhead > a {
+  font-size: 14px;
+  color: var(--brand-link);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sectionhead > a:hover {
+  color: var(--brand-link-hover);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.latest .sectionhead {
+  align-items: center;
+  padding-bottom: 12px;
+}
+
+.latest h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 760;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--brand-ink);
+}
+
+.latest article {
+  border-top: 1px solid var(--brand-border);
+  padding-block: 11px;
+}
+
+.latest article > a {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.latest img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--brand-soft);
+}
+
+.latest .meta {
+  margin-top: 0;
+  margin-bottom: 3px;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.latest h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 680;
+  line-height: 1.29;
+  letter-spacing: -0.01em;
+  color: var(--brand-ink);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-block-size: 2lh;
+  max-block-size: 2lh;
+}
+
+.latest article a:hover h3,
+.article-grid a:hover h3 {
+  color: var(--brand-accent);
+}
+
+/* Editorial Sections */
+.homepage-section {
+  padding-block: 30px;
+  border-bottom: 1px solid var(--brand-border);
+}
+
+.homepage-section .sectionhead h2,
+.access h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-sans);
+  font-size: clamp(23px, 3vw, 35px);
+  font-weight: 760;
+  line-height: 1.16;
+  letter-spacing: -0.045em;
+  color: var(--brand-ink);
+}
+
+.sectionhead .dek {
+  margin-top: 5px;
+}
+
+/* Artikel Pilihan & Product Grid */
+.article-grid,
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.article-grid article,
+.product-grid article {
+  background: var(--brand-surface);
+  border: 1px solid var(--brand-border);
+  border-radius: 8px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.article-grid img,
+.product-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--brand-soft);
+}
+
+.article-grid article > a {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.article-grid h3 {
+  margin: 10px 0 4px;
+  padding-inline: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.27;
+  color: var(--brand-ink);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-block-size: 2lh;
+  max-block-size: 2lh;
+}
+
+.article-grid time {
+  display: block;
+  margin-top: auto;
+  padding: 6px 12px 12px;
+  color: var(--brand-muted);
+  font-size: 12px;
+}
+
+/* Research Desk */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0;
+}
+
+.filters button {
+  border: 1px solid var(--brand-border);
+  border-radius: 6px;
+  background: var(--brand-surface);
+  padding: 5px 10px;
+  color: var(--brand-muted);
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 33px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.filters button:hover {
+  color: var(--brand-ink);
+}
+
+.filters button[aria-pressed='true'] {
+  background: var(--brand-soft);
+  border-color: var(--brand-accent);
+  color: var(--brand-accent);
+  font-weight: 700;
+}
+
+.filters > span {
+  font-size: 11px;
+  font-weight: 600;
+  align-self: center;
+  margin-left: auto;
+  color: var(--brand-muted);
+}
+
+.researchgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.25fr);
+  gap: 13px;
+}
+
+.spot,
+.report-list {
+  border: 1px solid var(--brand-border);
+  background: var(--brand-surface);
+  border-radius: 9px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.spot {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+}
+
+.spot > .meta,
+.spotkey {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 0;
+}
+
+.spot-cover {
+  display: block;
+  margin: 9px 0 11px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--brand-soft);
+}
+
+.spot-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.spotkey {
+  margin-top: 4px;
+  color: var(--brand-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.spotkey b {
+  color: var(--brand-accent);
+}
+
+.spotkey b.is-muted {
+  color: var(--brand-muted);
+  font-weight: 600;
+}
+
+.spot h3 {
+  margin: 7px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--brand-ink);
+}
+
+.spot h3 a:hover {
+  color: var(--brand-accent);
+}
+
+.spot dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin: 12px 0;
+}
+
+.spot dl div {
+  border-top: 1px solid var(--brand-border);
+  padding-top: 6px;
+}
+
+.spot dt,
+.spot dd {
+  margin: 0;
+}
+
+.spot dt {
+  color: var(--brand-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.spot dd {
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 660;
+}
+
+.spot-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--brand-border);
+}
+
+.spot-foot .tag {
+  font-size: 11px;
+  color: var(--brand-muted);
+}
+
+.report-list .report-label,
+.report-list > a {
+  display: grid;
+  grid-template-columns: minmax(76px, 0.84fr) minmax(0, 3.15fr) minmax(65px, 0.92fr);
+  gap: 9px;
+  padding: 9px 11px;
+  align-items: start;
+}
+
+.report-label {
+  background: var(--brand-soft);
+  font-size: 10px;
+  color: var(--brand-muted);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.report-list > a {
+  font-size: 13px;
+  border-top: 1px solid var(--brand-border);
+  line-height: 1.3;
+  transition: background-color 0.14s ease;
+}
+
+.report-list > a:hover {
+  background: var(--brand-soft);
+}
+
+.report-list > a > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-list > a > span:last-child,
+.report-list .report-label > span:last-child {
+  text-align: right;
+}
+
+.report-list small {
+  display: block;
+  color: var(--brand-muted);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.report-list b {
+  color: var(--brand-accent);
+  font-weight: 700;
+}
+
+.report-list .no-rating,
+.report-list .no-target {
+  color: var(--brand-muted);
+  font-weight: 500;
+}
+
+.researchfoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 13px;
+  font-size: 13px;
+  color: var(--brand-muted);
+  margin-top: 14px;
+}
+
+.researchfoot a {
+  color: var(--brand-link);
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.researchfoot a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Market Intelligence Product Grid */
+.product-grid article {
+  display: flex;
+  flex-direction: column;
+}
+
+.product-grid article > div {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 13px;
+}
+
+.product-grid .tag {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.product-grid h3 {
+  margin: 4px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--brand-ink);
+}
+
+.product-grid article p:not(.tag) {
+  color: var(--brand-muted);
+  font-size: 14px;
+  line-height: 1.48;
+  margin: 6px 0 10px;
+}
+
+.product-grid article a {
+  margin-top: auto;
+  color: var(--brand-link);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.product-grid article a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Akses Penuh CTA Band */
+.access {
+  margin-block: 26px;
+}
+
+.accesscard {
+  border: 1px solid var(--brand-border);
+  background: var(--brand-soft);
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px 22px;
+}
+
+.accesscard p:not(.tag) {
+  margin: 6px 0 0;
+  color: var(--brand-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.access-cta {
+  flex-shrink: 0;
+}
+
+.access .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  background: var(--brand-primary);
+  color: var(--brand-primary-ink);
+  border: 1px solid var(--brand-primary);
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.access .primary:hover {
+  background: var(--brand-primary-hover);
+}
+
+.access .primary:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+@media (max-width: 900px) {
+  .columns {
+    gap: 20px;
+  }
+  .latest {
+    padding-inline-start: 16px;
+  }
+  .latest article > a {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .article-grid,
+  .product-grid {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 720px) {
+  .tickrow {
+    gap: 8px;
+  }
+  .ticker-heading {
+    gap: 4px;
+  }
+  .ticker-items a {
+    padding-inline: 10px;
+  }
+  .home-lead {
+    padding-block: 16px 22px;
+  }
+  .columns,
+  .researchgrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 21px;
+  }
+  .mainstory-body {
+    padding-top: 11px;
+  }
+  .mainstory h1 {
+    font-size: clamp(25px, 7vw, 32px);
+    text-wrap: pretty;
+  }
+  .mainstory .meta {
+    margin-top: 8px;
+  }
+  .latest {
+    border-left: 0;
+    border-top: 1px solid var(--brand-border);
+    padding: 16px 0 0;
+  }
+  .latest .sectionhead {
+    padding-bottom: 10px;
+  }
+  .latest article > a {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .homepage-section {
+    padding-block: 23px;
+  }
+  .sectionhead > a {
+    white-space: normal;
+    text-align: right;
+  }
+  .article-grid,
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .article-grid h3 {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  .article-grid time {
+    padding-inline: 10px;
+  }
+  .product-grid article p:not(.tag) {
+    font-size: 13px;
+  }
+  .filters > span {
+    margin-left: 0;
+  }
+  .report-list .report-label,
+  .report-list > a {
+    grid-template-columns: minmax(76px, 0.95fr) minmax(0, 2.65fr) minmax(65px, 0.86fr);
+    gap: 8px;
+  }
+  .report-list small {
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .researchfoot,
+  .accesscard {
+    align-items: start;
+    flex-direction: column;
+  }
+  .accesscard {
+    padding: 16px;
+  }
+}
+</style>
