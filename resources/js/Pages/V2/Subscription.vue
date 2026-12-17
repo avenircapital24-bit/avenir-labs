@@ -1,6 +1,6 @@
 <script setup>
-import { Head, Link, useForm, usePage, router } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
+import { Head, useForm, usePage, router } from '@inertiajs/vue3';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useToast } from '@/Composables/useToast';
 import Footer from '@/Components/V2/Footer.vue';
 import Navbar from '@/Components/V2/Navbar.vue';
@@ -73,7 +73,7 @@ const defaultMonthlyPackages = [
     discount_percent: 0,
     period: '/ bulan',
     durationDays: 30,
-    saveText: 'Akses Research Desk, Artikel, & Market News',
+    saveText: 'Untuk pembaca riset',
   },
   {
     id: 'plat_bulan',
@@ -87,7 +87,7 @@ const defaultMonthlyPackages = [
     discount_percent: 0,
     period: '/ bulan',
     durationDays: 30,
-    saveText: 'Akses Desk Brief, Ownership, & Terminal',
+    saveText: 'Untuk analisis pasar',
   },
   {
     id: 'bundle_bulan',
@@ -101,7 +101,7 @@ const defaultMonthlyPackages = [
     discount_percent: 0,
     period: '/ bulan',
     durationDays: 30,
-    saveText: 'Akses Penuh Seluruh Fitur + WA Group VIP & Monthly Webinar',
+    saveText: 'Riset dan alat analisis',
   },
 ];
 
@@ -152,18 +152,18 @@ const defaultAnnualPackages = [
     period: '/ tahun',
     perMonth: '≈ Rp 185.750 / bulan',
     durationDays: 365,
-    saveText: 'Akses penuh seluruh fitur 1 tahun + WA Group VIP & Monthly Webinar',
+    saveText: 'Semua fitur riset & terminal 1 tahun',
   },
 ];
 
 const packageMeta = {
   trial: { badge: 'Coba Gratis', saveText: 'Coba akses premium selama 7 hari tanpa biaya.' },
-  pro_bulan: { badge: 'Basic', saveText: 'Akses Research Desk, Artikel, & Market News' },
-  plat_bulan: { badge: 'Pro', saveText: 'Akses Desk Brief, Ownership, & Terminal' },
-  bundle_bulan: { badge: 'Platinum (Bundle)', saveText: 'Akses Penuh Seluruh Fitur + WA Group VIP & Monthly Webinar' },
+  pro_bulan: { badge: 'Basic', saveText: 'Untuk pembaca riset' },
+  plat_bulan: { badge: 'Pro', saveText: 'Untuk analisis pasar' },
+  bundle_bulan: { badge: 'Platinum (Bundle)', saveText: 'Riset dan alat analisis' },
   pro_tahun: { badge: 'Basic - Hemat', saveText: 'Akses penuh 1 tahun' },
   plat_tahun: { badge: 'Pro - Best Value', saveText: 'Akses penuh 1 tahun' },
-  bundle_tahun: { badge: 'Platinum - Paling Populer', saveText: 'Akses penuh seluruh fitur 1 tahun + WA Group VIP & Monthly Webinar' },
+  bundle_tahun: { badge: 'Platinum - Paling Populer', saveText: 'Semua fitur riset & terminal 1 tahun' },
 };
 
 const monthlyPackageOrder = ['pro_bulan', 'plat_bulan', 'bundle_bulan'];
@@ -231,18 +231,13 @@ const activeAccess = computed(() => {
 });
 const packageFeatures = (pkg) => {
   if (pkg.id.startsWith('bundle_')) return [
-    'Research Desk & Artikel',
-    'Market News',
-    'Desk Brief & Ownership',
-    'Avenir Terminal & Watchlist',
-    'WhatsApp Group Premium Avenir',
-    'Monthly Exclusive Webinar'
+    'Semua fitur kedua paket',
+    'Grup WA Premium & Webinar',
+    'Research Desk, Artikel & Terminal'
   ];
   if (pkg.id.startsWith('plat_')) return [
-    'Desk Brief',
-    'Ownership Intelligence',
-    'Avenir Terminal',
-    'Watchlist'
+    'Desk Brief & Ownership',
+    'Avenir Terminal & Watchlist'
   ];
   return [
     'Research Desk',
@@ -258,16 +253,37 @@ const currentAccessEndsAt = computed(() => {
 const isCurrentPackage = (pkg) => props.status === 'active' && pkg.id === activePackageId.value;
 const isPendingPackage = (pkg) => props.status === 'pending' && pkg.id === props.pendingSubmission?.paket;
 const isPackageDisabled = (pkg) => isCurrentPackage(pkg) || props.status === 'pending';
+const isHighlightedPackage = (pkg) => (
+  pkg.id.startsWith('plat_') ||
+  pkg.badge?.includes('Best Value') ||
+  pkg.badge?.includes('Populer')
+);
 const packageActionLabel = (pkg) => {
-  if (isCurrentPackage(pkg)) return 'PAKET AKTIF';
-  if (props.status === 'pending') return isPendingPackage(pkg) ? 'MENUNGGU VERIFIKASI' : 'PEMBAYARAN DIPROSES';
-  if (!isLoggedIn.value) return 'MASUK UNTUK PILIH';
-  return 'PILIH PAKET';
+  if (isCurrentPackage(pkg)) return 'Paket aktif';
+  if (props.status === 'pending') return isPendingPackage(pkg) ? 'Menunggu verifikasi' : 'Pembayaran diproses';
+  if (!isLoggedIn.value) return 'Masuk untuk pilih';
+  return 'Pilih paket';
 };
 
-// Payment Modal State
+// Payment & Trial Modal State (trial modal never auto-opens)
 const isModalOpen = ref(false);
-const isTrialInfoOpen = ref(!props.isSubscriber && !['pending', 'active'].includes(props.status));
+const isTrialInfoOpen = ref(false);
+const canShowTrialTrigger = computed(() => !props.isSubscriber && !['pending', 'active'].includes(props.status));
+
+// Mobile accordion state: first/active package expanded on mobile so all 3 packages + prices stay immediately visible
+const expandedMobilePackageId = ref(null);
+const activeExpandedPackageId = computed(() => {
+  if (expandedMobilePackageId.value && activePackages.value.some((pkg) => pkg.id === expandedMobilePackageId.value)) {
+    return expandedMobilePackageId.value;
+  }
+  const current = activePackages.value.find((pkg) => isCurrentPackage(pkg) || isPendingPackage(pkg));
+  return current?.id || activePackages.value[0]?.id || null;
+});
+const toggleMobilePackage = (pkgId) => {
+  expandedMobilePackageId.value = activeExpandedPackageId.value === pkgId ? null : pkgId;
+};
+const isMobileExpanded = (pkgId) => activeExpandedPackageId.value === pkgId;
+
 const activeStep = ref(1); // 1: Bank Info, 2: Upload Proof, 3: Success
 const selectedPackage = ref(null);
 const fileInput = ref(null);
@@ -436,6 +452,25 @@ const handleCloseModal = () => {
   selectedPackage.value = null;
   form.reset();
 };
+
+const handleKeydown = (e) => {
+  if (e.key !== 'Escape') return;
+  if (isTrialInfoOpen.value) {
+    isTrialInfoOpen.value = false;
+    return;
+  }
+  if (isModalOpen.value && !form.processing) {
+    handleCloseModal();
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown);
+});
 </script>
 
 <template>
@@ -455,136 +490,150 @@ const handleCloseModal = () => {
     <Navbar :user="user" active="subscription" @auth-request="openAuth" />
 
     <main id="main-content" tabindex="-1">
-      <section class="briefing-strip" aria-label="Informasi langganan Avenir">
-        <div class="shell briefing-inner">
-          <strong>AVENIR ACCESS PLANS</strong>
-          <span>Pilih akses untuk Research Desk, Desk Brief, Ownership Intelligence, Terminal, dan Watchlist.</span>
-          <a href="#pricing-title">Lihat paket →</a>
-        </div>
-      </section>
-
-      <section class="hero shell" aria-labelledby="subscription-title">
-        <div class="hero-copy">
-          <p class="eyebrow">PAKET LANGGANAN</p>
-          <h1 id="subscription-title">Konteks yang lebih jernih untuk setiap keputusan.</h1>
-          <p>Baca riset ekuitas, berita pasar, dan perangkat analisis Avenir dalam satu akses. Bayar satu kali, tanpa perpanjangan otomatis.</p>
-        </div>
-        <aside class="hero-note" aria-label="Ringkasan proses langganan">
-          <span class="note-index">01—03</span>
-          <h2>Tiga langkah, tanpa proses yang rumit.</h2>
-          <p>Pilih paket, lakukan transfer, lalu unggah bukti pembayaran. Verifikasi selesai paling lambat 1×24 jam.</p>
-        </aside>
-      </section>
-
-      <section v-if="status === 'guest' || status === 'pending' || status === 'active'" class="status-section shell" aria-live="polite">
-        <div v-if="status === 'guest'" class="status-banner">
-          <div><span class="banner-label">STATUS AKUN</span><strong>Masuk untuk memilih paket</strong></div>
-          <p>Gunakan akun Avenir Anda atau buat akun baru sebelum melanjutkan pembayaran.</p>
-          <button class="banner-action" type="button" @click="openAuth('login')">MASUK / DAFTAR</button>
-        </div>
-
-        <div v-else-if="status === 'pending' && pendingSubmission" class="status-banner pending-banner">
-          <div><span class="banner-label">MENUNGGU VERIFIKASI</span><strong>{{ getPaketLabel(pendingSubmission.paket) }}</strong></div>
-          <p>Bukti pembayaran Rp {{ pendingSubmission.nominal.toLocaleString('id-ID') }} sudah terkirim. Tim kami akan memverifikasinya maksimal 1×24 jam.</p>
-        </div>
-
-        <div v-else-if="status === 'active'" class="status-banner active-banner">
-          <div><span class="banner-label">PAKET AKTIF</span><strong>{{ currentPackage?.name || 'Akses premium Avenir' }}</strong></div>
-          <p>Akses Anda mencakup {{ activeAccess.join(', ') }}<template v-if="currentAccessEndsAt"> hingga {{ currentAccessEndsAt }}</template>.</p>
-          <a class="banner-action" href="#pricing-title">LIHAT OPSI UPGRADE</a>
-        </div>
-      </section>
-
-      <section v-if="status !== 'active'" class="access-guide shell" aria-labelledby="access-guide-title">
-        <div>
-          <p class="eyebrow">AKSES AKUN</p>
-          <h2 id="access-guide-title">Pilih akses sesuai kebutuhan Anda.</h2>
-        </div>
-        <div class="access-guide-grid">
-          <article><strong>Akun gratis</strong><p>Baca halaman publik dan preview konten. Research Desk, artikel premium, serta perangkat analisis tetap terkunci.</p></article>
-          <article><strong>Avenir Basic</strong><p>Buka Research Desk, artikel premium, dan Market News premium untuk mendalami emiten dan konteks pasar.</p></article>
-          <article><strong>Avenir Pro</strong><p>Buka Desk Brief, Ownership Intelligence, Avenir Terminal, dan Watchlist untuk pemantauan pasar real-time.</p></article>
-          <article><strong>Avenir Platinum</strong><p>Gabungkan seluruh fitur riset & analisis, plus benefit eksklusif WhatsApp Group Premium Avenir dan Monthly Webinar.</p></article>
-        </div>
-      </section>
-
       <section id="paket" class="pricing-section shell" aria-labelledby="pricing-title">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">PILIH AKSES</p>
-            <h2 id="pricing-title">Pilih akses yang Anda perlukan.</h2>
-          </div>
-          <div class="billing-toggle-wrap">
-            <span class="billing-saving-badge">HEMAT S/D 50%</span>
-            <div class="billing-toggle" aria-label="Pilih periode tagihan">
-              <button type="button" :class="{ active: billingCycle === 'bulan' }" :aria-pressed="billingCycle === 'bulan'" @click="billingCycle = 'bulan'">Bulanan</button>
-              <button type="button" :class="{ active: billingCycle === 'tahun' }" :aria-pressed="billingCycle === 'tahun'" @click="billingCycle = 'tahun'">Tahunan</button>
+        <div class="pricing-surface">
+          <div class="pricing-header">
+            <div class="pricing-heading-copy">
+              <p class="eyebrow">PAKET LANGGANAN</p>
+              <h1 id="pricing-title">Pilih akses AvenirLabs</h1>
+              <p class="pricing-subtitle">
+                Bandingkan fitur dan harga sebelum memilih paket.
+                <span class="pricing-subnote">Tanpa perpanjangan otomatis.</span>
+              </p>
             </div>
-          </div>
-        </div>
 
-        <div class="pricing-cycle-summary" aria-live="polite">
-          <strong>{{ billingCycle === 'bulan' ? 'Paket Bulanan' : 'Paket Tahunan' }}</strong>
-          <span>{{ billingCycle === 'bulan' ? 'Bayar untuk akses 30 hari.' : 'Bayar sekali untuk akses 1 tahun dengan biaya efektif per bulan yang lebih rendah.' }}</span>
-        </div>
-
-        <div v-if="activePackages.length" :key="billingCycle" class="pricing-grid">
-          <article
-            v-for="pkg in activePackages"
-            :key="pkg.id"
-            class="pricing-card"
-            :class="{
-              'featured-tier': pkg.badge?.includes('Populer') || pkg.badge?.includes('Bundle') || pkg.badge?.includes('All-in-One') || pkg.badge?.includes('Best Value'),
-              'free-tier': pkg.isTrial,
-              'is-current': isCurrentPackage(pkg),
-              'is-disabled': isPackageDisabled(pkg),
-            }"
-          >
-            <div class="plan-body">
-              <span class="plan-label" :class="{ 'plan-label-placeholder': !pkg.badge }">{{ isCurrentPackage(pkg) ? 'Paket Anda' : (pkg.badge || 'Paket') }}</span>
-              <h3>{{ pkg.name }}</h3>
-              <div v-if="pkg.has_active_discount" class="original-price"><del>Rp {{ pkg.priceStr }}</del><span>Hemat {{ pkg.discount_percent }}%</span></div>
-              <div class="price-row">
-                <span>Rp</span><strong>{{ pkg.has_active_discount ? pkg.activePriceStr : pkg.priceStr }}</strong><small>{{ pkg.durationDays > 31 ? '/ tahun' : '/ bulan' }}</small>
+            <div class="billing-toggle-wrap">
+              <span class="billing-saving-badge">Hemat s/d 50%</span>
+              <div class="billing-toggle" role="group" aria-label="Pilih periode tagihan">
+                <button type="button" :class="{ active: billingCycle === 'bulan' }" :aria-pressed="billingCycle === 'bulan'" @click="billingCycle = 'bulan'">Bulanan</button>
+                <button type="button" :class="{ active: billingCycle === 'tahun' }" :aria-pressed="billingCycle === 'tahun'" @click="billingCycle = 'tahun'">Tahunan</button>
               </div>
-              <p class="plan-period">{{ pkg.durationDays > 31 ? `Sekali bayar · setara Rp ${pkg.monthlyPriceStr}/bulan` : 'Akses selama 30 hari · tanpa perpanjangan otomatis' }}</p>
-              <ul class="plan-features"><li v-for="feature in packageFeatures(pkg)" :key="feature">{{ feature }}</li></ul>
-              <button type="button" class="plan-button" :disabled="isPackageDisabled(pkg)" @click="handleSelectPackage(pkg)">{{ packageActionLabel(pkg) }}</button>
             </div>
-          </article>
-        </div>
-        <div v-else class="empty-packages" role="status">
-          <strong>Paket belum tersedia.</strong>
-          <span>Silakan kembali beberapa saat lagi atau hubungi tim Avenir.</span>
+          </div>
+
+          <div v-if="(status === 'pending' && pendingSubmission) || status === 'active'" class="status-section" aria-live="polite">
+            <div v-if="status === 'pending' && pendingSubmission" class="status-banner pending-banner">
+              <div>
+                <span class="banner-label">MENUNGGU VERIFIKASI</span>
+                <strong>{{ getPaketLabel(pendingSubmission.paket) }}</strong>
+                <p>Bukti pembayaran Rp {{ pendingSubmission.nominal.toLocaleString('id-ID') }} sudah terkirim. Tim kami memverifikasinya maksimal 1×24 jam.</p>
+              </div>
+            </div>
+
+            <div v-else-if="status === 'active'" class="status-banner active-banner">
+              <div>
+                <span class="banner-label">PAKET AKTIF</span>
+                <strong>{{ currentPackage?.name || 'Akses premium Avenir' }}</strong>
+                <p>Akses Anda mencakup {{ activeAccess.join(', ') }}<template v-if="currentAccessEndsAt"> hingga {{ currentAccessEndsAt }}</template>.</p>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="activePackages.length" :key="billingCycle" class="pricing-grid">
+            <article
+              v-for="pkg in activePackages"
+              :key="pkg.id"
+              class="pricing-card"
+              :class="{
+                'featured-tier': isHighlightedPackage(pkg),
+                'is-current': isCurrentPackage(pkg),
+                'is-disabled': isPackageDisabled(pkg),
+                'is-mobile-expanded': isMobileExpanded(pkg.id),
+              }"
+            >
+              <button
+                type="button"
+                class="plan-head"
+                :aria-expanded="isMobileExpanded(pkg.id)"
+                @click="toggleMobilePackage(pkg.id)"
+              >
+                <span class="plan-head-top">
+                  <span class="plan-name-group">
+                    <span v-if="isCurrentPackage(pkg) || isPendingPackage(pkg)" class="plan-status-tag">
+                      {{ isCurrentPackage(pkg) ? 'Paket Anda' : 'Diproses' }}
+                    </span>
+                    <strong class="plan-title">{{ pkg.name }}</strong>
+                  </span>
+                  <span class="mobile-accordion-icon" aria-hidden="true">{{ isMobileExpanded(pkg.id) ? '−' : '+' }}</span>
+                </span>
+
+                <span v-if="pkg.has_active_discount" class="original-price">
+                  <del>Rp {{ pkg.priceStr }}</del>
+                  <span>Hemat {{ pkg.discount_percent }}%</span>
+                </span>
+
+                <span class="price-row">
+                  <span class="price-currency">Rp</span>
+                  <strong class="price-amount">{{ pkg.has_active_discount ? pkg.activePriceStr : pkg.priceStr }}</strong>
+                  <small>{{ pkg.durationDays > 31 ? '/ tahun' : '/ bulan' }}</small>
+                </span>
+
+                <span class="plan-tagline">
+                  {{ pkg.durationDays > 31 ? `Sekali bayar · setara Rp ${pkg.monthlyPriceStr}/bulan` : (pkg.saveText || 'Akses selama 30 hari') }}
+                </span>
+              </button>
+
+              <div class="plan-collapsible">
+                <div class="plan-divider" aria-hidden="true"></div>
+                <ul class="plan-features">
+                  <li v-for="feature in packageFeatures(pkg)" :key="feature">{{ feature }}</li>
+                </ul>
+                <button
+                  type="button"
+                  class="plan-button"
+                  :disabled="isPackageDisabled(pkg)"
+                  @click="handleSelectPackage(pkg)"
+                >
+                  {{ packageActionLabel(pkg) }}
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <div v-else class="empty-packages" role="status">
+            <strong>Paket belum tersedia.</strong>
+            <span>Silakan kembali beberapa saat lagi atau hubungi tim Avenir.</span>
+          </div>
+
+          <div v-if="canShowTrialTrigger" class="trial-trigger-row">
+            <button type="button" class="trial-trigger-btn" @click="isTrialInfoOpen = true">
+              <span class="trial-trigger-prefix">Belum yakin? </span><strong>Coba gratis 7 hari</strong>
+            </button>
+          </div>
         </div>
       </section>
 
-      <section class="comparison-section" aria-labelledby="comparison-title">
-        <div class="shell">
-          <div class="comparison-heading">
-            <div>
-              <p class="eyebrow">CAKUPAN AKSES</p>
-              <h2 id="comparison-title">Cakupan setiap paket.</h2>
-            </div>
-            <p>Basic untuk riset ekuitas. Pro untuk terminal dan pemantauan pasar. Platinum menggabungkan seluruh fitur + benefit VIP.</p>
+      <section class="comparison-section shell" aria-labelledby="comparison-title">
+        <div class="comparison-heading">
+          <div>
+            <p class="eyebrow">CAKUPAN AKSES</p>
+            <h2 id="comparison-title">Cakupan setiap paket.</h2>
           </div>
-          <div class="table-wrap">
-            <table class="comparison-table">
-              <thead><tr><th>Fitur &amp; Benefit</th><th>Avenir Basic</th><th>Avenir Pro</th><th>Avenir Platinum</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">Beranda &amp; Preview Publik</th><td>✓</td><td>✓</td><td>✓</td></tr>
-                <tr><th scope="row">Research Desk (Laporan Emiten)</th><td>✓</td><td>—</td><td>✓</td></tr>
-                <tr><th scope="row">Artikel Premium</th><td>✓</td><td>—</td><td>✓</td></tr>
-                <tr><th scope="row">Market News Premium</th><td>✓</td><td>—</td><td>✓</td></tr>
-                <tr><th scope="row">Desk Brief (Market Insights)</th><td>—</td><td>✓</td><td>✓</td></tr>
-                <tr><th scope="row">Ownership Intelligence</th><td>—</td><td>✓</td><td>✓</td></tr>
-                <tr><th scope="row">Avenir Terminal</th><td>—</td><td>✓</td><td>✓</td></tr>
-                <tr><th scope="row">Watchlist Saham</th><td>—</td><td>✓</td><td>✓</td></tr>
-                <tr><th scope="row">WhatsApp Group Premium Avenir</th><td>—</td><td>—</td><td>✓</td></tr>
-                <tr><th scope="row">Monthly Exclusive Webinar</th><td>—</td><td>—</td><td>✓</td></tr>
-              </tbody>
-            </table>
-          </div>
+          <p>Basic untuk riset ekuitas. Pro untuk terminal dan pemantauan pasar. Platinum menggabungkan seluruh fitur + benefit VIP.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="comparison-table">
+            <thead>
+              <tr>
+                <th>Fitur &amp; Benefit</th>
+                <th>Avenir Basic</th>
+                <th>Avenir Pro</th>
+                <th>Avenir Platinum</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Beranda &amp; Preview Publik</th><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><th scope="row">Research Desk (Laporan Emiten)</th><td>✓</td><td>—</td><td>✓</td></tr>
+              <tr><th scope="row">Artikel Premium</th><td>✓</td><td>—</td><td>✓</td></tr>
+              <tr><th scope="row">Market News Premium</th><td>✓</td><td>—</td><td>✓</td></tr>
+              <tr><th scope="row">Desk Brief (Market Insights)</th><td>—</td><td>✓</td><td>✓</td></tr>
+              <tr><th scope="row">Ownership Intelligence</th><td>—</td><td>✓</td><td>✓</td></tr>
+              <tr><th scope="row">Avenir Terminal</th><td>—</td><td>✓</td><td>✓</td></tr>
+              <tr><th scope="row">Watchlist Saham</th><td>—</td><td>✓</td><td>✓</td></tr>
+              <tr><th scope="row">WhatsApp Group Premium Avenir</th><td>—</td><td>—</td><td>✓</td></tr>
+              <tr><th scope="row">Monthly Exclusive Webinar</th><td>—</td><td>—</td><td>✓</td></tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -606,59 +655,92 @@ const handleCloseModal = () => {
 
     <Footer />
 
+    <!-- Modal Trial 7 Hari (hanya muncul ketika user mengklik "Coba gratis 7 hari") -->
     <Transition name="fade">
-      <div v-if="isTrialInfoOpen" class="trial-overlay" role="dialog" aria-modal="true" aria-labelledby="trial-title" @click.self="isTrialInfoOpen = false">
+      <div v-if="isTrialInfoOpen" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="trial-title" @click.self="isTrialInfoOpen = false">
         <div class="trial-box">
-          <button class="trial-close" type="button" aria-label="Tutup informasi trial" @click="isTrialInfoOpen = false">TUTUP</button>
-          <p class="eyebrow">AKSES PERKENALAN</p>
-          <h2 id="trial-title">Coba akses premium selama 7 hari.</h2>
-          <p>Baca riset dan gunakan perangkat Avenir tanpa biaya selama masa trial. Tidak ada perpanjangan otomatis.</p>
-          <div class="trial-points"><span>7 HARI</span><span>GRATIS</span><span>TANPA KOMITMEN</span></div>
-          <div class="trial-actions">
-            <button type="button" class="primary-action" @click="startTrial">MULAI TRIAL GRATIS</button>
-            <button type="button" class="secondary-action" @click="isTrialInfoOpen = false">LIHAT PAKET</button>
+          <div class="modal-top-bar">
+            <p class="eyebrow">TRIAL PREMIUM</p>
+            <button class="modal-close-btn" type="button" aria-label="Tutup modal trial" @click="isTrialInfoOpen = false">Tutup</button>
+          </div>
+          <h2 id="trial-title">Coba gratis 7 hari</h2>
+          <p class="modal-copy">
+            Baca riset dan jelajahi fitur premium.<br />
+            Tidak diperpanjang otomatis.
+          </p>
+          <div class="modal-divider" aria-hidden="true"></div>
+          <div class="trial-actions-stack">
+            <button type="button" class="primary-action" @click="startTrial">Mulai trial gratis</button>
+            <button type="button" class="text-action" @click="isTrialInfoOpen = false">Lihat paket dulu</button>
           </div>
         </div>
       </div>
     </Transition>
 
+    <!-- Modal Pembayaran Transfer 3 Langkah -->
     <Transition name="fade">
       <div v-if="isModalOpen" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="payment-title" @click.self="handleCloseModal">
         <div class="modal-box">
-          <button class="modal-close" type="button" aria-label="Tutup dialog pembayaran" @click="handleCloseModal">TUTUP</button>
+          <div class="modal-top-bar">
+            <div class="step-progress" aria-label="Progres pembayaran">
+              <span :class="{ active: activeStep === 1, complete: activeStep > 1 }">01</span>
+              <span :class="{ active: activeStep === 2, complete: activeStep > 2 }">02</span>
+              <span :class="{ active: activeStep === 3 }">03</span>
+            </div>
+            <button class="modal-close-btn" type="button" aria-label="Tutup dialog pembayaran" @click="handleCloseModal">Tutup</button>
+          </div>
 
           <div v-if="activeStep === 1" class="modal-step">
-            <div class="step-progress" aria-label="Langkah 1 dari 3"><span class="active">01</span><span>02</span><span>03</span></div>
-            <h2 id="payment-title">Transfer ke rekening berikut.</h2>
+            <h2 id="payment-title">Transfer ke rekening berikut</h2>
             <p class="modal-subtitle">Pastikan nominal transfer sesuai agar verifikasi berjalan lebih cepat.</p>
             <div class="selected-package"><span>PAKET DIPILIH</span><strong>{{ selectedPackage?.name }}</strong></div>
             <div class="bank-details">
-              <div class="account-detail"><span>REKENING TUJUAN</span><strong>{{ bankAccountInfo }}</strong><button type="button" :class="{ copied: copyBtnText.rek.includes('✓') }" @click="handleCopy(bankAccountInfo, 'rek')">{{ copyBtnText.rek.includes('✓') ? 'TERSALIN' : 'SALIN REKENING' }}</button></div>
-              <div class="amount-detail"><span>NOMINAL TRANSFER</span><strong>Rp {{ (form.nominal || 0).toLocaleString('id-ID') }}</strong><button type="button" :class="{ copied: copyBtnText.nominal.includes('✓') }" @click="handleCopy(String(form.nominal || 0), 'nominal')">{{ copyBtnText.nominal }}</button></div>
+              <div class="account-detail">
+                <span>REKENING TUJUAN</span>
+                <strong>{{ bankAccountInfo }}</strong>
+                <button type="button" :class="{ copied: copyBtnText.rek.includes('✓') }" @click="handleCopy(bankAccountInfo, 'rek')">
+                  {{ copyBtnText.rek.includes('✓') ? 'Tersalin' : 'Salin rekening' }}
+                </button>
+              </div>
+              <div class="amount-detail">
+                <span>NOMINAL TRANSFER</span>
+                <strong>Rp {{ (form.nominal || 0).toLocaleString('id-ID') }}</strong>
+                <button type="button" :class="{ copied: copyBtnText.nominal.includes('✓') }" @click="handleCopy(String(form.nominal || 0), 'nominal')">
+                  {{ copyBtnText.nominal.includes('✓') ? '✓ Tersalin' : 'Salin' }}
+                </button>
+              </div>
             </div>
             <p class="info-note"><strong>Catatan:</strong> Simpan struk atau tangkapan layar pembayaran untuk langkah berikutnya.</p>
-            <div class="modal-actions"><button type="button" class="primary-action" @click="activeStep = 2">SAYA SUDAH TRANSFER</button><button type="button" class="secondary-action" @click="handleCloseModal">Batal</button></div>
+            <div class="modal-actions">
+              <button type="button" class="primary-action" @click="activeStep = 2">Saya sudah transfer</button>
+              <button type="button" class="secondary-action" @click="handleCloseModal">Batal</button>
+            </div>
           </div>
 
           <div v-if="activeStep === 2" class="modal-step">
-            <div class="step-progress" aria-label="Langkah 2 dari 3"><span class="complete">01</span><span class="active">02</span><span>03</span></div>
-            <h2 id="payment-title">Unggah bukti transfer.</h2>
+            <h2 id="payment-title">Unggah bukti transfer</h2>
             <p class="modal-subtitle">Gunakan file JPG, PNG, atau WEBP dengan ukuran maksimal 3 MB.</p>
             <div v-if="uploadError" class="upload-error" role="alert">{{ uploadError }}</div>
             <input ref="fileInput" class="hidden-file-input" type="file" accept="image/jpeg,image/png,image/webp" @change="handleFileChange" />
             <button type="button" class="upload-zone" :class="{ 'has-file': filePreview }" @click="triggerFileInput">
-              <span v-if="!filePreview" class="upload-placeholder"><strong>PILIH BUKTI PEMBAYARAN</strong><small>JPG, PNG, WEBP · MAKS. 3 MB</small></span>
-              <span v-else class="upload-preview"><img :src={filePreview} alt="Pratinjau bukti transfer" /><small>{{ form.bukti_transfer?.name }}</small></span>
+              <span v-if="!filePreview" class="upload-placeholder"><strong>Pilih bukti pembayaran</strong><small>JPG, PNG, WEBP · Maks. 3 MB</small></span>
+              <span v-else class="upload-preview"><img :src="filePreview" alt="Pratinjau bukti transfer" /><small>{{ form.bukti_transfer?.name }}</small></span>
             </button>
-            <div class="modal-actions"><button type="button" class="primary-action" :disabled="form.processing || !form.bukti_transfer" @click="handleSubmit">{{ form.processing ? 'MENGIRIM…' : 'KIRIM BUKTI PEMBAYARAN' }}</button><button type="button" class="secondary-action" :disabled="form.processing" @click="activeStep = 1">Kembali</button></div>
+            <div class="modal-actions">
+              <button type="button" class="primary-action" :disabled="form.processing || !form.bukti_transfer" @click="handleSubmit">
+                {{ form.processing ? 'Mengirim…' : 'Kirim bukti pembayaran' }}
+              </button>
+              <button type="button" class="secondary-action" :disabled="form.processing" @click="activeStep = 1">Kembali</button>
+            </div>
           </div>
 
           <div v-if="activeStep === 3" class="modal-step success-step">
-            <div class="step-progress" aria-label="Langkah 3 dari 3"><span class="complete">01</span><span class="complete">02</span><span class="active">03</span></div>
             <div class="success-mark">✓</div>
-            <h2 id="payment-title">Bukti pembayaran terkirim.</h2>
+            <h2 id="payment-title">Bukti pembayaran terkirim</h2>
             <p class="modal-subtitle">Tim kami akan memverifikasi pembayaran maksimal 1×24 jam. Konfirmasi akses dikirim ke <strong>{{ user?.email }}</strong>.</p>
-            <div class="modal-actions"><button type="button" class="primary-action" @click="handleCloseModal">TUTUP</button></div>
+            <div class="modal-actions">
+              <button type="button" class="primary-action" @click="handleCloseModal">Tutup</button>
+            </div>
           </div>
         </div>
       </div>
@@ -667,451 +749,1044 @@ const handleCloseModal = () => {
 </template>
 
 <style scoped>
-:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #ffffff !important; }
-:global(body) { margin: 0; background: #ffffff !important; }
-
 .subscription-home {
-  --emerald: #008f5a;
-  --ink: #111713;
-  --paper: #ffffff;
-  --muted: #667069;
+  --sub-bg: #F5F8F6;
+  --sub-surface: #FFFFFF;
+  --sub-modal-surface: #FFFFFF;
+  --sub-featured-bg: #EDF5F0;
+  --sub-soft: #F2F6F4;
+  --sub-border: #D5E0D9;
+  --sub-ink: #101914;
+  --sub-muted: #52635A;
+  --sub-primary: #1C3327;
+  --sub-primary-hover: #14261D;
+  --sub-primary-ink: #FFFFFF;
+  --sub-accent: #1C3327;
+  --sub-overlay: rgba(16, 25, 20, 0.42);
+  --sub-shadow: 0 2px 10px rgba(16, 25, 20, 0.04);
+  --sub-modal-shadow: 0 24px 54px rgba(16, 25, 20, 0.18);
+
   min-height: 100dvh;
   overflow-x: clip;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-sans);
+  background: var(--sub-bg);
+  color: var(--sub-ink);
+  font-family: var(--font-sans, 'Inter', system-ui, -apple-system, sans-serif);
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
-.subscription-home *, .subscription-home *::before, .subscription-home *::after { box-sizing: border-box; border-radius: 0 !important; }
-.subscription-home a, .subscription-home button { color: inherit; }
-.subscription-home button { font-family: inherit; }
-.subscription-home a:focus-visible, .subscription-home button:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
-.shell { width: min(100% - 48px, 1440px); margin-inline: auto; }
 
-.briefing-strip {
-  background: var(--ink);
-  color: var(--paper);
+.subscription-home *,
+.subscription-home *::before,
+.subscription-home *::after {
+  box-sizing: border-box;
 }
-.briefing-inner {
-  min-height: 46px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
+
+.subscription-home button {
+  font-family: inherit;
+}
+
+.subscription-home a:focus-visible,
+.subscription-home button:focus-visible {
+  outline: 2px solid var(--sub-accent);
+  outline-offset: 2px;
+}
+
+.shell {
+  width: min(100% - 32px, 1180px);
+  margin-inline: auto;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--sub-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Main Pricing Container */
+.pricing-section {
+  padding-block: 28px 40px;
+}
+
+.pricing-surface {
+  background: var(--sub-surface);
+  border: 1px solid var(--sub-border);
+  border-radius: 16px;
+  padding: 28px 28px 24px;
+  box-shadow: var(--sub-shadow);
+}
+
+.pricing-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.pricing-heading-copy .eyebrow {
+  margin-bottom: 8px;
+}
+
+.pricing-heading-copy h1 {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--sub-ink);
+}
+
+.pricing-subtitle {
+  margin: 8px 0 0;
+  color: var(--sub-muted);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.pricing-subnote {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+/* Billing Toggle */
+.billing-toggle-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.billing-saving-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--sub-featured-bg);
+  color: var(--sub-accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.billing-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--sub-border);
+  border-radius: 10px;
+  background: var(--sub-surface);
+}
+
+.billing-toggle button {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sub-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.billing-toggle button.active {
+  background: var(--sub-primary);
+  color: var(--sub-primary-ink);
+  font-weight: 700;
+}
+
+/* Active / Pending Status Banner */
+.status-section {
+  margin-bottom: 20px;
+}
+
+.status-banner {
+  padding: 14px 16px;
+  border: 1px solid var(--sub-border);
+  border-radius: 12px;
+  background: var(--sub-soft);
+}
+
+.active-banner {
+  background: var(--sub-featured-bg);
+  border-color: var(--sub-accent);
+}
+
+.banner-label {
+  display: block;
+  color: var(--sub-accent);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.status-banner strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.status-banner p {
+  margin: 4px 0 0;
+  color: var(--sub-muted);
+  font-size: 13.5px;
+}
+
+/* Pricing Grid */
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.pricing-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--sub-surface);
+  border: 1px solid var(--sub-border);
+  border-radius: 14px;
+  padding: 20px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.pricing-card.featured-tier {
+  background: var(--sub-featured-bg);
+  border: 1.5px solid var(--sub-accent);
+}
+
+.pricing-card.is-current {
+  border: 2px solid var(--sub-accent);
+}
+
+.plan-head {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  cursor: default;
+  display: flex;
+  flex-direction: column;
+}
+
+.plan-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plan-name-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.plan-status-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sub-primary);
+  color: var(--sub-primary-ink);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.plan-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--sub-ink);
+  line-height: 1.3;
+}
+
+.mobile-accordion-icon {
+  display: none;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--sub-muted);
+}
+
+.original-price {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--sub-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.original-price span {
+  color: var(--sub-accent);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.price-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-currency,
+.price-amount {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  color: var(--sub-ink);
+}
+
+.price-row small {
+  margin-left: 3px;
+  color: var(--sub-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.plan-tagline {
+  margin-top: 6px;
+  color: var(--sub-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.plan-collapsible {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.plan-divider {
+  height: 1px;
+  background: var(--sub-border);
+  margin: 14px 0;
+}
+
+.plan-features {
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 7px;
+}
+
+.plan-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--sub-ink);
+}
+
+.plan-features li::before {
+  content: '✓';
+  flex: none;
+  color: var(--sub-accent);
+  font-weight: 800;
+}
+
+.plan-button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: auto;
+  padding: 0 16px;
+  border: 1px solid var(--sub-primary);
+  border-radius: 10px;
+  background: var(--sub-primary);
+  color: var(--sub-primary-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+.plan-button:hover:not(:disabled) {
+  background: var(--sub-primary-hover);
+  border-color: var(--sub-primary-hover);
+}
+
+.plan-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.plan-button:disabled {
+  border-color: var(--sub-border);
+  background: var(--sub-soft);
+  color: var(--sub-muted);
+  cursor: not-allowed;
+}
+
+.empty-packages {
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  border: 1px solid var(--sub-border);
+  border-radius: 12px;
+}
+
+/* Trial Trigger Link below pricing grid */
+.trial-trigger-row {
+  margin-top: 20px;
+  padding-top: 6px;
+  display: flex;
+  align-items: center;
+}
+
+.trial-trigger-btn {
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--sub-ink);
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+  transition: color 150ms ease;
+}
+
+.trial-trigger-btn strong {
+  color: var(--sub-accent);
+  font-weight: 700;
+}
+
+.trial-trigger-btn:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Comparison Table Section */
+.comparison-section {
+  padding-block: 12px 44px;
+}
+
+.comparison-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.comparison-heading .eyebrow {
+  margin-bottom: 6px;
+}
+
+.comparison-heading h2,
+.faq-intro h2 {
+  margin: 0;
+  font-size: clamp(22px, 2.5vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.comparison-heading > p {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--sub-muted);
+  font-size: 14px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--sub-border);
+  border-radius: 14px;
+  background: var(--sub-surface);
+}
+
+.comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--sub-border);
+  text-align: left;
+}
+
+.comparison-table tbody tr:last-child th,
+.comparison-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.comparison-table thead th {
+  background: var(--sub-soft);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.comparison-table thead th:first-child {
+  width: 36%;
+}
+
+.comparison-table tbody th {
+  font-weight: 600;
+}
+
+.comparison-table td {
+  color: var(--sub-muted);
+  font-weight: 700;
+  text-align: center;
+}
+
+.comparison-table td:nth-child(4),
+.comparison-table thead th:nth-child(4) {
+  background: var(--sub-featured-bg);
+  color: var(--sub-accent);
+}
+
+/* FAQ Section */
+.faq-section {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 2fr);
+  gap: 32px;
+  padding-block: 12px 56px;
+}
+
+.faq-intro .eyebrow {
+  margin-bottom: 8px;
+}
+
+.faq-intro > p:last-child {
+  margin: 8px 0 0;
+  color: var(--sub-muted);
+  font-size: 14px;
+}
+
+.faq-list {
+  background: var(--sub-surface);
+  border: 1px solid var(--sub-border);
+  border-radius: 14px;
+  padding: 8px 24px;
+}
+
+.faq-list article {
+  padding-block: 18px;
+  border-bottom: 1px solid var(--sub-border);
+}
+
+.faq-list article:last-child {
+  border-bottom: 0;
+}
+
+.faq-list h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.faq-list p {
+  margin: 0;
+  color: var(--sub-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* Modals: Trial 7 Hari & Payment */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--sub-overlay);
+  backdrop-filter: blur(4px);
+}
+
+.trial-box,
+.modal-box {
+  position: relative;
+  width: min(100%, 440px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  background: var(--sub-modal-surface);
+  color: var(--sub-ink);
+  border: 1px solid var(--sub-border);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: var(--sub-modal-shadow);
+}
+
+.modal-box {
+  width: min(100%, 500px);
+}
+
+.modal-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.modal-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--sub-border);
+  border-radius: 8px;
+  background: var(--sub-surface);
+  color: var(--sub-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.modal-close-btn:hover {
+  background: var(--sub-soft);
+  border-color: var(--sub-accent);
+}
+
+.trial-box h2 {
+  margin: 0 0 10px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.modal-copy {
+  margin: 0;
+  color: var(--sub-muted);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.modal-divider {
+  height: 1px;
+  background: var(--sub-border);
+  margin: 18px 0;
+}
+
+.trial-actions-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.primary-action,
+.secondary-action {
+  width: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+
+.primary-action {
+  border: 1px solid var(--sub-primary);
+  background: var(--sub-primary);
+  color: var(--sub-primary-ink);
+}
+
+.primary-action:hover:not(:disabled) {
+  background: var(--sub-primary-hover);
+  border-color: var(--sub-primary-hover);
+}
+
+.primary-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.secondary-action {
+  border: 1px solid var(--sub-border);
+  background: transparent;
+  color: var(--sub-ink);
+}
+
+.secondary-action:hover:not(:disabled) {
+  background: var(--sub-soft);
+}
+
+.text-action {
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--sub-accent);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+
+.text-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Payment Stepper Details */
+.step-progress {
+  display: flex;
+  gap: 6px;
+}
+
+.step-progress span {
+  width: 28px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--sub-border);
+  font-size: 0;
+}
+
+.step-progress span.active {
+  background: var(--sub-primary);
+}
+
+.step-progress span.complete {
+  background: var(--sub-accent);
+}
+
+.modal-step h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.modal-subtitle {
+  margin: 0 0 18px;
+  color: var(--sub-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.selected-package {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--sub-border);
+  border-radius: 10px;
+  background: var(--sub-featured-bg);
+  margin-bottom: 12px;
+}
+
+.selected-package span,
+.bank-details span {
+  color: var(--sub-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.selected-package strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.bank-details {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.account-detail,
+.amount-detail {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--sub-border);
+  border-radius: 10px;
+  background: var(--sub-soft);
+}
+
+.account-detail > span,
+.account-detail > strong,
+.amount-detail > span,
+.amount-detail > strong {
+  grid-column: 1;
+}
+
+.account-detail strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.amount-detail {
+  border-color: var(--sub-accent);
+  background: var(--sub-surface);
+}
+
+.amount-detail strong {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--sub-accent);
+}
+
+.bank-details button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  padding: 7px 12px;
+  border: 1px solid var(--sub-border);
+  border-radius: 8px;
+  background: var(--sub-surface);
+  color: var(--sub-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bank-details button:hover,
+.bank-details button.copied {
+  background: var(--sub-primary);
+  border-color: var(--sub-primary);
+  color: var(--sub-primary-ink);
+}
+
+.info-note {
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(180, 83, 9, 0.1);
+  border-left: 3px solid var(--status-warn, #B45309);
+  color: var(--sub-ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.hidden-file-input {
+  display: none;
+}
+
+.upload-error {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--status-down, #B91C1C);
+  border-radius: 8px;
+  background: var(--status-down-soft, rgba(185, 28, 28, 0.1));
+  color: var(--status-down, #B91C1C);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.upload-zone {
+  width: 100%;
+  min-height: 148px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  border: 2px dashed var(--sub-border);
+  border-radius: 12px;
+  background: var(--sub-soft);
+  cursor: pointer;
+  margin-bottom: 16px;
+}
+
+.upload-zone:hover,
+.upload-zone.has-file {
+  border-color: var(--sub-accent);
+  background: var(--sub-featured-bg);
+}
+
+.upload-placeholder,
+.upload-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.upload-placeholder strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.upload-placeholder small,
+.upload-preview small {
+  color: var(--sub-muted);
   font-size: 12px;
 }
-.briefing-inner > strong {
-  color: var(--emerald);
-  letter-spacing: .1em;
+
+.upload-preview img {
+  max-height: 130px;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid var(--sub-border);
 }
-.briefing-inner a {
-  color: var(--emerald);
+
+.success-step {
+  text-align: center;
+}
+
+.success-mark {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 999px;
+  border: 2px solid var(--status-up, #15803D);
+  background: var(--status-up-soft, rgba(21, 128, 61, 0.12));
+  color: var(--status-up, #15803D);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
   font-weight: 800;
-  text-decoration: none;
-}
-.briefing-inner a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
-.hero { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); border-inline: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
-.hero-copy { min-height: 430px; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(36px, 4vw, 56px); border-right: 1px solid var(--ink); }
-.eyebrow { margin: 0 0 16px; color: var(--emerald); font-size: 12px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
-.hero h1 { margin: 0 0 24px; font-size: clamp(42px, 4vw, 56px); font-weight: 900; letter-spacing: 0; line-height: 1.05; text-wrap: balance; }
-.hero-copy > p:not(.eyebrow) { max-width: 58ch; margin: 0; font-size: 17px; line-height: 1.6; }
-.hero-note { min-height: 430px; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(30px, 3.2vw, 48px); background: #f7faf8; }
-.note-index { color: var(--muted); font-size: 12px; font-weight: 900; letter-spacing: .12em; }
-.hero-note h2 { margin: 0 0 16px; font-size: 28px; font-weight: 900; letter-spacing: 0; line-height: 1.2; }
-.hero-note p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.65; }
-
-.status-section { padding-top: 32px; }
-.status-banner { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 18px 24px; border: 1px solid var(--ink); background: var(--paper); }
-.status-banner > div { display: flex; flex-direction: column; gap: 4px; }
-.status-banner strong { font-size: 18px; font-weight: 900; }
-.banner-label { color: var(--emerald); font-size: 12px; font-weight: 900; letter-spacing: .1em; }
-.status-banner p { margin: 0; color: var(--muted); font-size: 16px; }
-.active-banner { background: #f0f8f4; border-color: var(--emerald); }
-.active-banner .banner-label { color: var(--emerald); }
-.banner-action { padding: 9px 16px; border: 1px solid var(--ink); background: var(--ink); color: var(--paper) !important; font-size: 12px; font-weight: 900; letter-spacing: .08em; text-decoration: none; cursor: pointer; transition: background-color 160ms ease; }
-.banner-action:hover { background: var(--emerald); border-color: var(--emerald); }
-
-.access-guide { display: grid; grid-template-columns: minmax(220px, .72fr) minmax(0, 1.28fr); gap: 32px; padding-top: clamp(44px, 6vw, 72px); }
-.access-guide h2 { max-width: 11ch; margin: 0; font-size: 32px; font-weight: 900; letter-spacing: 0; line-height: 1.15; }
-.access-guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--ink); border-left: 1px solid var(--ink); }
-.access-guide-grid article { min-height: 150px; padding: 20px; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
-.access-guide-grid strong { display: block; font-size: 18px; font-weight: 900; letter-spacing: 0; }
-.access-guide-grid p { margin: 9px 0 0; color: var(--muted); font-size: 16px; line-height: 1.55; }
-
-.pricing-section { padding-block: clamp(56px, 7vw, 92px); }
-.section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; flex-wrap: wrap; margin-bottom: 36px; }
-.section-heading .eyebrow { margin-bottom: 10px; }
-.section-heading h2, .comparison-heading h2, .faq-intro h2 { margin: 0; font-size: 32px; font-weight: 900; letter-spacing: 0; line-height: 1.2; }
-.billing-toggle-wrap { position: relative; flex: none; padding-top: 22px; }
-.billing-saving-badge { position: absolute; top: 0; right: 0; padding: 3px 7px; background: var(--emerald); color: var(--paper); font-size: 9px; font-weight: 900; letter-spacing: .07em; line-height: 1; }
-.billing-toggle { display: flex; flex: none; border: 1px solid var(--ink); }
-.billing-toggle button { min-height: 46px; display: inline-flex; align-items: center; gap: 10px; padding: 0 18px; border: 0; border-right: 1px solid var(--ink); background: var(--paper); font-size: 12px; font-weight: 800; cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
-.billing-toggle button:last-child { border-right: 0; }
-.billing-toggle button.active { background: var(--ink); color: var(--paper); }
-.pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; border-left: 1px solid var(--ink); }
-.pricing-cycle-summary { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px; color: var(--muted); font-size: 16px; }
-.pricing-cycle-summary strong { color: var(--ink); font-size: 12px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
-.pricing-card { position: relative; min-width: 0; display: flex; flex-direction: column; min-height: 100%; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: var(--paper); transition: transform 180ms ease, background-color 180ms ease; }
-.pricing-card:hover { transform: translateY(-3px); }
-.pricing-card.featured-tier { background: #f0f8f4; }
-.pricing-card.is-current { border-top: 4px solid var(--emerald); background: #edf7f0; }
-.pricing-card.is-disabled { opacity: .72; }
-.pricing-card.is-disabled:hover { transform: none; }
-.plan-cover { aspect-ratio: 16 / 8.5; overflow: hidden; border-bottom: 1px solid var(--ink); background: var(--ink); }
-.plan-cover img { width: 100%; height: 100%; display: block; object-fit: cover; filter: grayscale(1) contrast(1.08); transition: transform 400ms ease, filter 250ms ease; }
-.pricing-card:hover .plan-cover img { transform: scale(1.02); filter: grayscale(.35) contrast(1.08); }
-.plan-body { min-height: 390px; height: 100%; display: flex; flex-direction: column; padding: clamp(24px, 3vw, 38px); }
-.plan-label { width: fit-content; margin-bottom: 18px; padding: 5px 8px; background: var(--emerald); color: var(--paper); font-size: 9px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
-.plan-label-placeholder { visibility: hidden; }
-.plan-body h3 { min-height: 2.1em; margin: 0 0 30px; font-size: 20px; font-weight: 900; letter-spacing: 0; line-height: 1.25; text-wrap: balance; }
-.original-price { min-height: 25px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.original-price span { color: var(--emerald); font-size: 9px; font-weight: 900; letter-spacing: .06em; }
-.original-price.price-placeholder span { color: var(--muted); }
-.price-row { display: flex; align-items: end; flex-wrap: wrap; gap: 4px 6px; font-family: var(--font-mono, system-ui); font-variant-numeric: tabular-nums; }
-.price-row > span { margin-bottom: 5px; color: var(--emerald); font-size: 14px; font-weight: 900; }
-.price-row strong { font-size: clamp(34px, 3.5vw, 52px); font-weight: 900; letter-spacing: -.055em; line-height: .9; }
-.price-row small { margin-bottom: 4px; color: var(--muted); font-size: 12px; }
-.price-row.is-free strong { color: var(--emerald); font-size: clamp(30px, 3vw, 42px); letter-spacing: -.04em; }
-.free-tier { border-top: 4px solid var(--emerald); }
-.free-tier .plan-label { background: var(--ink); }
-.annual-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid rgba(17, 23, 19, .18); font-family: var(--font-mono, system-ui); font-variant-numeric: tabular-nums; }
-.annual-total span { width: 100%; color: var(--muted); font-size: 10px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
-.annual-total strong { font-size: 16px; font-weight: 900; letter-spacing: -.02em; }
-.annual-total small { color: var(--muted); font-size: 11px; }
-.monthly-note { min-height: 22px; margin: 14px 0 30px; color: var(--muted); font-size: 12px; }
-.plan-period { min-height: 38px; margin: 14px 0 18px; color: var(--muted); font-size: 16px; line-height: 1.55; }
-.plan-features { display: grid; gap: 8px; margin: 0 0 24px; padding: 0; list-style: none; }
-.plan-features li { display: flex; gap: 8px; color: var(--ink); font-size: 16px; line-height: 1.5; }
-.plan-features li::before { content: '✓'; flex: none; color: var(--emerald); font-weight: 900; }
-.plan-button { width: 100%; min-height: 50px; margin-top: auto; border: 1px solid var(--ink); background: var(--ink); color: var(--paper) !important; font-size: 12px; font-weight: 900; letter-spacing: .08em; cursor: pointer; transition: background-color 160ms ease, color 160ms ease, transform 160ms ease; }
-.featured-tier .plan-button { background: var(--emerald); border-color: var(--emerald); }
-.plan-button:hover { background: var(--emerald); border-color: var(--emerald); }
-.plan-button:disabled { border-color: var(--muted); background: transparent; color: var(--muted) !important; cursor: not-allowed; }
-.plan-button:active, .banner-action:active, .primary-action:active { transform: translateY(1px); }
-.save-note { min-height: 16px; margin-top: 13px; color: var(--muted); font-size: 10px; text-align: center; }
-.empty-packages { min-height: 220px; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 32px; border: 1px solid var(--ink); }
-.empty-packages strong { font-size: 24px; font-weight: 900; }
-
-.comparison-section { border-block: 1px solid var(--ink); background: #f7faf8; padding-block: clamp(56px, 7vw, 84px); }
-.comparison-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; flex-wrap: wrap; margin-bottom: 36px; }
-.comparison-heading .eyebrow { margin-bottom: 8px; }
-.comparison-heading > p { max-width: 48ch; margin: 0; color: var(--muted); font-size: 15px; }
-.table-wrap { overflow-x: auto; border: 1px solid var(--ink); background: var(--paper); }
-.comparison-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.comparison-table th, .comparison-table td { padding: 16px 20px; border-bottom: 1px solid var(--ink); text-align: left; }
-.comparison-table thead th { background: #f0f4f1; font-size: 12px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
-.comparison-table thead th:first-child { width: 34%; }
-.comparison-table tbody th { font-weight: 700; }
-.comparison-table td { color: var(--muted); font-weight: 800; text-align: center; }
-.comparison-table td:nth-child(4), .comparison-table thead th:nth-child(4) { background: rgba(0, 143, 90, 0.05); color: var(--emerald); }
-
-.faq-section { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); gap: clamp(32px, 5vw, 64px); padding-block: clamp(56px, 7vw, 92px); }
-.faq-intro { position: sticky; top: 32px; align-self: start; }
-.faq-intro > p:last-child { margin: 12px 0 0; color: var(--muted); font-size: 15px; line-height: 1.6; }
-.faq-list article { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid rgba(17, 23, 19, 0.15); }
-.faq-list article:first-child { padding-top: 0; }
-.faq-list h3 { margin: 0 0 10px; font-size: 20px; font-weight: 800; letter-spacing: 0; }
-.faq-list p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.65; }
-
-
-.modal-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(17, 23, 19, 0.72); backdrop-filter: blur(4px); }
-.modal-box { position: relative; width: min(100%, 540px); max-height: 90dvh; overflow-y: auto; background: var(--paper); border: 2px solid var(--ink); padding: clamp(28px, 4vw, 44px); box-shadow: 12px 12px 0 var(--emerald); }
-.modal-close { position: absolute; top: 18px; right: 18px; border: 1px solid var(--ink); background: transparent; padding: 6px 10px; font-size: 12px; font-weight: 900; letter-spacing: .08em; cursor: pointer; }
-.step-progress { display: flex; gap: 8px; margin-bottom: 22px; }
-.step-progress span { width: 32px; height: 4px; background: #e0e5e2; font-size: 0; }
-.step-progress span.active { background: var(--emerald); }
-.step-progress span.complete { background: var(--ink); }
-.modal-step h2 { margin: 0 0 8px; font-size: 24px; font-weight: 900; letter-spacing: 0; line-height: 1.25; }
-.modal-subtitle { margin: 0 0 24px; color: var(--muted); font-size: 16px; line-height: 1.5; }
-.selected-package { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border: 1px solid var(--ink); background: #f0f8f4; margin-bottom: 16px; }
-.selected-package span, .bank-details span { color: var(--muted); font-size: 12px; font-weight: 900; letter-spacing: .08em; }
-.selected-package strong { font-size: 18px; font-weight: 900; }
-.bank-details { display: grid; gap: 10px; margin-bottom: 16px; }
-.account-detail, .amount-detail { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; padding: 14px 16px; border: 1px solid var(--ink); }
-.account-detail { background: #f7faf8; }
-.account-detail > span, .account-detail > strong { grid-column: 1; }
-.account-detail strong { font-size: 14px; font-weight: 900; letter-spacing: .02em; }
-.amount-detail { background: var(--paper); border-color: var(--emerald); }
-.amount-detail strong { font-size: 20px; font-weight: 900; color: var(--emerald); }
-.bank-details button { grid-column: 2; grid-row: 1 / span 2; padding: 8px 12px; border: 1px solid var(--ink); background: var(--paper); font-size: 12px; font-weight: 900; letter-spacing: .06em; cursor: pointer; white-space: nowrap; transition: background-color 140ms ease; }
-.bank-details button:hover, .bank-details button.copied { background: var(--ink); color: var(--paper) !important; }
-.info-note { margin: 0 0 24px; padding: 10px 14px; background: #fffbe6; border-left: 3px solid #d4a017; color: #5a4500; font-size: 14px; line-height: 1.5; }
-.modal-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.primary-action, .secondary-action { flex: 1; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; font-size: 12px; font-weight: 900; letter-spacing: .08em; cursor: pointer; transition: background-color 160ms ease, opacity 160ms ease; }
-.primary-action { border: 1px solid var(--emerald); background: var(--emerald); color: var(--paper) !important; }
-.primary-action:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); }
-.primary-action:disabled { opacity: .5; cursor: not-allowed; }
-.secondary-action { border: 1px solid var(--ink); background: transparent; color: var(--ink); }
-.secondary-action:hover:not(:disabled) { background: #f0f4f1; }
-.hidden-file-input { display: none; }
-.upload-error { margin-bottom: 12px; padding: 10px 14px; border: 1px solid #d9383a; background: #fff0f0; color: #d9383a; font-size: 14px; font-weight: 700; }
-.upload-zone { width: 100%; min-height: 160px; display: flex; align-items: center; justify-content: center; padding: 20px; border: 2px dashed var(--ink); background: #f7faf8; cursor: pointer; margin-bottom: 20px; transition: border-color 160ms ease, background-color 160ms ease; }
-.upload-zone:hover, .upload-zone.has-file { border-color: var(--emerald); background: #f0f8f4; }
-.upload-placeholder, .upload-preview { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.upload-placeholder strong { font-size: 14px; font-weight: 900; letter-spacing: .06em; }
-.upload-placeholder small, .upload-preview small { color: var(--muted); font-size: 12px; }
-.upload-preview img { max-height: 140px; max-width: 100%; object-fit: contain; border: 1px solid var(--ink); margin-bottom: 6px; }
-.success-step { text-align: center; }
-.success-step .step-progress { justify-content: center; }
-.success-mark { width: 56px; height: 56px; margin: 0 auto 16px; border: 2px solid var(--emerald); background: #f0f8f4; color: var(--emerald); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; }
-.success-step h2, .success-step .modal-subtitle { text-align: center; }
-
-.trial-overlay { position: fixed; inset: 0; z-index: 101; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(17, 23, 19, .72); backdrop-filter: blur(4px); }
-.trial-box { position: relative; width: min(100%, 500px); padding: clamp(30px, 5vw, 52px); border: 2px solid var(--ink); background: var(--paper); box-shadow: 12px 12px 0 var(--emerald); }
-.trial-box .eyebrow { margin-bottom: 14px; }
-.trial-box h2 { max-width: 12ch; margin: 0 0 16px; font-size: 32px; font-weight: 900; letter-spacing: 0; line-height: 1.2; }
-.trial-box > p:not(.eyebrow) { max-width: 42ch; margin: 0; color: var(--muted); font-size: 16px; line-height: 1.65; }
-.trial-close { position: absolute; top: 18px; right: 18px; border: 1px solid var(--ink); background: transparent; padding: 6px 10px; font-size: 12px; font-weight: 900; letter-spacing: .08em; cursor: pointer; }
-.trial-points { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0; }
-.trial-points span { padding: 6px 8px; border: 1px solid var(--ink); font-size: 10px; font-weight: 900; letter-spacing: .07em; }
-.trial-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-
-.fade-enter-active, .fade-leave-active { transition: opacity 200ms ease; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
-
-@media (max-width: 1100px) {
-  .hero { grid-template-columns: 1fr; }
-  .hero-copy { min-height: auto; border-right: 0; border-bottom: 1px solid var(--ink); }
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 180ms ease;
 }
 
-@media (max-width: 820px) {
-  .shell { width: min(100% - 32px, 1440px); }
-  .hero { border-inline: 0; }
-  .hero-copy { padding: 40px 24px; }
-  .hero-note { min-height: auto; padding: 32px 24px; }
-  .status-banner { flex-direction: column; align-items: flex-start; }
-  .banner-action { width: 100%; text-align: center; }
-  .access-guide { grid-template-columns: 1fr; gap: 26px; }
-  .section-heading { align-items: flex-start; flex-direction: column; }
-  .pricing-cycle-summary { align-items: flex-start; flex-direction: column; gap: 3px; }
-  .pricing-grid { grid-template-columns: 1fr; border-left: 0; }
-  .pricing-card { border-left: 1px solid var(--ink); }
-  .comparison-heading, .faq-section { grid-template-columns: 1fr; }
-  .faq-section { gap: 54px; }
-  .faq-intro { position: static; }
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 
-@media (max-width: 560px) {
-  .access-guide-grid { grid-template-columns: 1fr; }
-  .access-guide-grid article { min-height: auto; }
-  .shell { width: min(100% - 24px, 1440px); }
-  .briefing-inner { grid-template-columns: 1fr; gap: 6px; padding: 10px 0; }
-  .hero-copy { min-height: 480px; padding: 44px 20px; }
-  .hero h1 { font-size: 40px; }
-  .hero-copy > p:not(.eyebrow) { font-size: 16px; }
-  .hero-note { min-height: 280px; padding: 32px 20px; }
-  .status-section { width: 100%; padding-top: 0; }
-  .status-banner { border-inline: 0; }
-  .pricing-section { padding-top: 66px; padding-bottom: 74px; }
-  .billing-toggle-wrap { width: 100%; }
-  .billing-toggle { width: 100%; }
-  .billing-toggle button { flex: 1; justify-content: center; padding-inline: 10px; }
-  .plan-body { min-height: 360px; }
-  .comparison-section { padding-block: 64px 70px; }
-  .comparison-heading { gap: 28px; }
-  .faq-section { padding-top: 72px; padding-bottom: 78px; }
-  .modal-overlay { padding: 12px; }
-  .modal-box { max-height: calc(100dvh - 24px); padding: 42px 22px 24px; box-shadow: 8px 8px 0 var(--emerald); }
-  .trial-overlay { padding: 12px; }
-  .trial-box { padding: 44px 22px 26px; box-shadow: 8px 8px 0 var(--emerald); }
-  .account-detail, .amount-detail { grid-template-columns: 1fr; }
-  .amount-detail strong { grid-column: auto; }
+/* Mobile Layout (Accordion Packages so all 3 names + prices are immediately visible) */
+@media (max-width: 900px) {
+  .pricing-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-head {
+    cursor: pointer;
+  }
+
+  .mobile-accordion-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pricing-card:not(.is-mobile-expanded) .plan-collapsible {
+    display: none;
+  }
+
+  .pricing-card:not(.is-mobile-expanded) .plan-tagline {
+    display: none;
+  }
+
+  .faq-section {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
 }
 
-/* Editorial refinement: quieter hierarchy, wider measure, fewer card effects. */
-.hero { grid-template-columns: minmax(0, 2.2fr) minmax(260px, .8fr); }
-.hero-copy { min-height: 390px; padding: clamp(44px, 6vw, 84px); }
-.hero h1 { max-width: 14ch; font-size: 56px; line-height: 1.05; }
-.hero-copy > p:not(.eyebrow) { max-width: 55ch; font-size: clamp(16px, 1.25vw, 18px); line-height: 1.65; }
-.hero-note { min-height: 390px; background: var(--paper); border-left: 0; }
-.hero-note h2 { max-width: 13ch; text-wrap: balance; }
-.hero-note p { max-width: 38ch; font-size: 16px; }
-.section-heading h2, .comparison-heading h2, .faq-intro h2 { max-width: 18ch; text-wrap: balance; }
-.pricing-grid { border-top: 1px solid var(--ink); }
-.pricing-card { border-bottom-color: var(--ink); }
-.pricing-card:hover { transform: none; background: #f7faf8; }
-.pricing-card.featured-tier { background: var(--ink); color: var(--paper); }
-.pricing-card.featured-tier h3,
-.pricing-card.featured-tier .price-row strong { color: var(--paper); }
-.featured-tier .original-price,
-.featured-tier .monthly-note,
-.featured-tier .save-note,
-.featured-tier .plan-period,
-.featured-tier .plan-features li,
-.featured-tier .price-row small { color: #d5ded8; }
-.featured-tier .plan-features li::before,
-.featured-tier .price-row > span { color: #6ee7a1; }
-.featured-tier .plan-label { background: var(--paper); color: var(--ink); }
-.featured-tier .plan-button { border-color: var(--paper); }
-.plan-body { min-height: 370px; }
-.plan-body h3 { min-height: 2.1em; max-width: 13ch; margin-bottom: 42px; }
-.save-note { max-width: 34ch; margin-inline: auto; line-height: 1.45; }
-.comparison-heading > p,
-.faq-intro > p:last-child,
-.faq-list p { font-size: 16px; line-height: 1.65; }
-.faq-list h3 { font-size: 19px; }
+@media (max-width: 600px) {
+  .shell {
+    width: min(100% - 20px, 1180px);
+  }
 
-@media (max-width: 1100px) {
-  .hero { grid-template-columns: 1fr; }
-  .hero-note { border-top: 1px solid var(--ink); }
-}
+  .pricing-section {
+    padding-block: 16px 28px;
+  }
 
-@media (max-width: 560px) {
-  .hero-copy { min-height: auto; padding-block: 64px 72px; }
-  .hero h1 { font-size: 40px; }
-  .hero-note { min-height: 0; gap: 48px; }
-  .plan-body { min-height: 340px; }
-  .comparison-table th, .comparison-table td { padding: 15px 14px; }
+  .pricing-surface {
+    padding: 20px 16px;
+    border-radius: 14px;
+  }
+
+  .pricing-header {
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  .billing-toggle-wrap {
+    align-items: flex-start;
+  }
+
+  .pricing-card {
+    padding: 16px;
+  }
+
+  .trial-trigger-row {
+    margin-top: 16px;
+  }
+
+  .trial-trigger-prefix {
+    display: none;
+  }
+
+  .account-detail,
+  .amount-detail {
+    grid-template-columns: 1fr;
+  }
+
+  .bank-details button {
+    grid-column: 1;
+    grid-row: auto;
+    width: fit-content;
+    margin-top: 6px;
+  }
+
+  .modal-actions {
+    flex-direction: column;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .subscription-home *, .subscription-home *::before, .subscription-home *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  .subscription-home *,
+  .subscription-home *::before,
+  .subscription-home *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
-:global(html[data-theme='dark']),
-:global(html[data-theme='dark'] body) {
-  background: #111613 !important;
-}
-
+/* Dark Mode Override (Darker background, elevated cards/modals, high-contrast buttons) */
 :global(html[data-theme='dark']) .subscription-home {
-  --ink: #e8eee9;
-  --paper: #111613;
-  --muted: #a6b2aa;
-  --emerald: #25a873;
+  --sub-bg: #08110D;
+  --sub-surface: #14241C;
+  --sub-modal-surface: #1C3327;
+  --sub-featured-bg: #1C3327;
+  --sub-soft: #0D1913;
+  --sub-border: #263F32;
+  --sub-ink: #ECF3EE;
+  --sub-muted: #97AEA1;
+  --sub-primary: #4CC98D;
+  --sub-primary-hover: #62D89F;
+  --sub-primary-ink: #07140D;
+  --sub-accent: #5CD69C;
+  --sub-overlay: rgba(4, 10, 7, 0.78);
+  --sub-shadow: none;
+  --sub-modal-shadow: 0 24px 54px rgba(0, 0, 0, 0.55);
   color-scheme: dark;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  text-rendering: optimizeLegibility;
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card {
-  background: #18211d;
-  border-color: rgba(232, 238, 233, .28);
-  color: var(--ink);
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card:hover {
-  background: #1d2a23;
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier {
-  background: #23352b;
-  color: #e8eee9;
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card.is-current {
-  background: #1d3025;
-  border-top-color: #53d58f;
-  color: #f3f7f4;
-}
-
-:global(html[data-theme='dark']) .subscription-home .active-banner,
-:global(html[data-theme='dark']) .subscription-home .access-guide-grid article,
-:global(html[data-theme='dark']) .subscription-home .hero-note,
-:global(html[data-theme='dark']) .subscription-home .comparison-section,
-:global(html[data-theme='dark']) .subscription-home .table-wrap {
-  background: #18211d;
-  color: #e8eee9;
-}
-
-:global(html[data-theme='dark']) .subscription-home .access-guide-grid p,
-:global(html[data-theme='dark']) .subscription-home .plan-period,
-:global(html[data-theme='dark']) .subscription-home .plan-features li,
-:global(html[data-theme='dark']) .subscription-home .status-banner p {
-  color: #c5d0c8;
-}
-
-:global(html[data-theme='dark']) .subscription-home .access-guide-grid,
-:global(html[data-theme='dark']) .subscription-home .access-guide-grid article,
-:global(html[data-theme='dark']) .subscription-home .comparison-table th,
-:global(html[data-theme='dark']) .subscription-home .comparison-table td {
-  border-color: rgba(232, 238, 233, .28);
-}
-
-:global(html[data-theme='dark']) .subscription-home .comparison-table thead th {
-  background: #223028;
-  color: #e8eee9;
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card.is-disabled {
-  opacity: 1;
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card.free-tier {
-  background: #18211d;
-  border-top-color: var(--emerald);
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card.free-tier .plan-label {
-  background: var(--emerald);
-  color: #0f1712;
-}
-
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier h3,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .price-row strong {
-  color: #e8eee9;
-}
-
-:global(html[data-theme='dark']) .subscription-home .plan-label,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .plan-label {
-  background: var(--emerald);
-  color: #0f1712;
-}
-
-:global(html[data-theme='dark']) .subscription-home .original-price,
-:global(html[data-theme='dark']) .subscription-home .monthly-note,
-:global(html[data-theme='dark']) .subscription-home .annual-total span,
-:global(html[data-theme='dark']) .subscription-home .annual-total small,
-:global(html[data-theme='dark']) .subscription-home .save-note,
-:global(html[data-theme='dark']) .subscription-home .price-row small,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .original-price,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .monthly-note,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .save-note {
-  color: #a6b2aa;
-}
-
-:global(html[data-theme='dark']) .subscription-home .annual-total {
-  border-top-color: rgba(232, 238, 233, .26);
-}
-
-:global(html[data-theme='dark']) .subscription-home .plan-button {
-  background: #e8eee9;
-  border-color: #e8eee9;
-  color: #111613 !important;
-}
-
-:global(html[data-theme='dark']) .subscription-home .plan-button:hover,
-:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .plan-button {
-  background: var(--emerald);
-  border-color: var(--emerald);
-  color: #0f1712 !important;
-}
-
-:global(html[data-theme='dark']) .subscription-home .plan-button:disabled {
-  border-color: #718078;
-  background: #152019;
-  color: #b9c5bd !important;
-  opacity: 1;
-}
-
-:global(html[data-theme='dark']) .subscription-home .billing-toggle button {
-  background: #18211d;
-  color: var(--ink);
-}
-
-:global(html[data-theme='dark']) .subscription-home .billing-toggle button.active {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-:global(html[data-theme='dark']) .subscription-home .billing-toggle button span {
-  color: var(--emerald);
 }
 </style>
