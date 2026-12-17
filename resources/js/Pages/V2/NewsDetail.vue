@@ -27,11 +27,6 @@ const sentimentLabel = computed(() => {
   if (sentiment.value.includes('negat') || sentiment.value.includes('bearish')) return 'Sentimen negatif';
   return 'Sentimen netral';
 });
-const sentimentTone = computed(() => {
-  if (sentiment.value.includes('posit') || sentiment.value.includes('bullish')) return 'sentiment-positive';
-  if (sentiment.value.includes('negat') || sentiment.value.includes('bearish')) return 'sentiment-negative';
-  return 'sentiment-neutral';
-});
 const showScrollTop = ref(false);
 const updateScrollTop = () => { showScrollTop.value = window.scrollY > 480; };
 const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -193,14 +188,14 @@ watch(() => props.news.content, enhanceContent);
   <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
     <a href="#news-detail-main" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="news" @auth-request="openAuth" />
-    <main id="news-detail-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
+    <main id="news-detail-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] bg-brand-surface">
       <article class="pb-14 sm:pb-20">
-        <nav class="hidden min-h-12 items-center gap-2 border-b border-brand-border px-3 font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted sm:flex sm:px-6" aria-label="Breadcrumb"><Link href="/" class="transition hover:text-brand-emerald">Beranda</Link><span aria-hidden="true">/</span><Link href="/news" class="transition hover:text-brand-emerald">Market News</Link><span aria-hidden="true">/</span><span class="truncate text-brand-ink" aria-current="page">{{ news.category || 'Berita' }}</span></nav>
-        <header class="news-detail-hero border-b-0 px-4 pt-4 pb-3.5 sm:border-b-2 sm:border-brand-ink sm:px-6 sm:py-14">
-          <div class="w-full max-w-full sm:max-w-[1050px]"><div v-if="news.category || news.is_paid || news.sentiment" class="flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px] font-extrabold uppercase tracking-[.08em]"><span v-if="news.category" class="text-brand-emerald">{{ news.category }}</span><span v-if="news.is_paid" class="inline-flex items-center gap-1.5 border border-brand-emerald/45 px-2 py-1 font-mono text-[10px] text-brand-emerald"><LockKeyhole :size="11" /> Premium</span><span v-if="news.sentiment" class="sentiment-badge font-mono text-[10px]" :class="sentimentTone">{{ sentimentLabel }}</span></div><h1 class="news-detail-title mt-2 w-full max-w-full text-[clamp(1.85rem,3vw,2.5rem)] font-black leading-[1.2] tracking-[-.025em] text-brand-ink sm:mt-5">{{ $formatEditorialTitle(news.title) }}</h1><div class="news-detail-meta mt-[9px] flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5 text-brand-muted sm:mt-5"><span>Oleh {{ author }}</span><span aria-hidden="true">·</span><time>{{ news.published_at || 'Terbaru' }}</time><span v-if="news.source" class="hidden sm:inline" aria-hidden="true">·</span><span v-if="news.source" class="hidden sm:inline">{{ news.source }}</span></div></div>
+        <nav class="news-detail-breadcrumb hidden min-h-11 items-center gap-2 px-4 text-[13px] font-medium text-brand-muted sm:flex" aria-label="Breadcrumb"><Link href="/" class="transition hover:text-brand-accent">Beranda</Link><span aria-hidden="true">/</span><Link href="/news" class="transition hover:text-brand-accent">Market News</Link><span aria-hidden="true">/</span><span class="truncate text-brand-ink" aria-current="page">{{ news.category || 'Berita' }}</span></nav>
+        <header class="news-detail-hero px-4 pt-4 pb-3.5 sm:pt-7 sm:pb-6">
+          <div class="w-full max-w-full sm:max-w-[1050px]"><div v-if="news.category || news.is_paid || news.sentiment" class="news-detail-kicker flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] font-semibold"><span v-if="news.category" class="text-brand-accent">{{ news.category }}</span><span v-if="news.is_paid" class="inline-flex items-center gap-1 text-brand-accent"><LockKeyhole :size="12" aria-hidden="true" /> Premium</span><span v-if="news.sentiment" class="sentiment-badge" :class="{ 'has-prefix': news.category || news.is_paid }">{{ sentimentLabel }}</span></div><h1 class="news-detail-title mt-2.5 w-full max-w-full text-[clamp(1.85rem,3vw,2.5rem)] font-semibold leading-[1.2] tracking-[-.038em] text-brand-ink sm:mt-4">{{ $formatEditorialTitle(news.title) }}</h1><div class="news-detail-meta mt-[9px] flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5 text-brand-muted sm:mt-4"><span>Oleh {{ author }}</span><span aria-hidden="true">·</span><time>{{ news.published_at || 'Terbaru' }}</time><span v-if="news.source" class="hidden sm:inline" aria-hidden="true">·</span><span v-if="news.source" class="hidden sm:inline">{{ news.source }}</span></div></div>
         </header>
-        <figure v-if="news.cover_image" class="bg-brand-soft sm:border-b sm:border-brand-border">
-          <img :src="news.cover_image" :alt="news.title" class="h-[clamp(210px,56vw,620px)] w-full object-cover" />
+        <figure v-if="news.cover_image" class="news-detail-cover bg-brand-soft">
+          <img :src="news.cover_image" :alt="news.title" class="news-detail-cover-img" />
         </figure>
         <div class="news-actions mx-auto max-w-[1180px] px-4 sm:px-6 lg:px-0" aria-label="Interaksi berita">
           <button type="button" class="news-action" :class="isLiked ? 'text-brand-emerald font-semibold' : ''" :aria-pressed="isLiked" :aria-label="`${likesCount} suka`" @click="toggleLike">
@@ -262,25 +257,25 @@ watch(() => props.news.content, enhanceContent);
               Baca di portal asal <ArrowRight :size="13" />
             </a>
           </div>
-          <div v-if="isLocked" class="premium-gate mt-12" role="region" aria-label="Akses premium"><div><p class="font-mono text-[10px] font-bold uppercase tracking-[.14em] text-emerald-300">Akses premium</p><h2 class="mt-4 max-w-[15ch] text-[clamp(2rem,4vw,3.6rem)] font-black leading-[.94] tracking-[-.055em]">Buka analisis pasar secara utuh.</h2><p class="mt-5 max-w-[50ch] text-sm leading-6 text-white/70">Akun gratis memberi Anda jalur ke trial. Paket Pro membuka Research Desk, artikel premium, dan Market News.</p></div><div class="premium-gate-actions"><Link :href="user ? '/langganan' : '/register'" class="inline-flex min-h-11 items-center justify-between bg-emerald-300 px-4 text-xs font-black text-[#07110b] transition hover:bg-white">{{ user ? 'Pilih akses' : 'Buat akun gratis' }} <ArrowRight :size="15" /></Link><Link href="/langganan" class="inline-flex min-h-11 items-center justify-center border border-white/30 px-4 text-xs font-bold text-white transition hover:border-emerald-300 hover:text-emerald-200">Bandingkan paket</Link></div></div>
+          <div v-if="isLocked" class="premium-gate mt-12" role="region" aria-label="Akses premium"><div><p class="premium-gate-eyebrow">Akses premium</p><h2 class="premium-gate-title mt-3">Buka analisis pasar secara utuh.</h2><p class="premium-gate-desc mt-3 max-w-[50ch] text-sm leading-6">Akun gratis memberi Anda jalur ke trial. Paket Pro membuka Research Desk, artikel premium, dan Market News.</p></div><div class="premium-gate-actions"><Link :href="user ? '/langganan' : '/register'" class="premium-gate-btn-primary inline-flex min-h-11 items-center justify-between px-4">{{ user ? 'Pilih akses' : 'Buat akun gratis' }} <ArrowRight :size="15" /></Link><Link href="/langganan" class="premium-gate-btn-secondary inline-flex min-h-11 items-center justify-center px-4">Bandingkan paket</Link></div></div>
           <section class="comments-section" aria-labelledby="comments-title">
             <div class="comments-heading">
-              <div><p class="font-mono text-[10px] font-bold uppercase tracking-[.12em] text-brand-emerald">Diskusi pembaca</p><h2 id="comments-title" class="mt-2 text-[clamp(1.6rem,6vw,2.25rem)] font-black leading-none tracking-[-.05em]">Komentar</h2></div>
+              <div><p class="text-[13px] font-semibold text-brand-accent">Diskusi pembaca</p><h2 id="comments-title" class="mt-1.5 text-[clamp(1.5rem,5vw,2.1rem)] font-semibold leading-tight tracking-[-.035em] text-brand-ink">Komentar</h2></div>
               <div class="comments-count" :aria-label="`${news.comments_count ?? 0} komentar`"><MessageCircle :size="16" /><strong>{{ news.comments_count ?? 0 }}</strong><span>komentar</span></div>
             </div>
             <form v-if="user" class="comment-form" @submit.prevent="submitComment">
-              <label class="grid gap-2"><span class="font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted">Tanggapan Anda</span><textarea v-model="form.content" rows="4" required class="comment-input" placeholder="Bagikan pandangan atau pertanyaan Anda."></textarea></label>
+              <label class="grid gap-2"><span class="text-[13px] font-semibold text-brand-muted">Tanggapan Anda</span><textarea v-model="form.content" rows="4" required class="comment-input" placeholder="Bagikan pandangan atau pertanyaan Anda."></textarea></label>
               <p v-if="form.errors.content" class="mt-2 text-xs text-red-600">{{ form.errors.content }}</p>
               <button type="submit" class="comment-submit" :disabled="form.processing">{{ form.processing ? 'Mengirim…' : 'Kirim komentar' }}</button>
             </form>
             <p v-else class="comment-login">Masuk untuk ikut berdiskusi. <Link href="/login">Masuk</Link></p>
             <ol v-if="news.comments?.length" class="comments-list" aria-label="Daftar komentar">
-              <li v-for="comment in news.comments" :key="comment.id" class="comment-item"><div class="comment-avatar" aria-hidden="true">{{ comment.author_name?.charAt(0) }}</div><div class="min-w-0 flex-1"><div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><strong class="text-sm text-brand-ink">{{ comment.author_name }}</strong><time class="font-mono text-[10px] text-brand-muted">{{ comment.date }}</time></div><p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-brand-muted">{{ comment.content }}</p></div></li>
+              <li v-for="comment in news.comments" :key="comment.id" class="comment-item"><div class="comment-avatar" aria-hidden="true">{{ comment.author_name?.charAt(0) }}</div><div class="min-w-0 flex-1"><div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><strong class="text-sm text-brand-ink">{{ comment.author_name }}</strong><time class="font-mono text-[11px] text-brand-muted">{{ comment.date }}</time></div><p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-brand-muted">{{ comment.content }}</p></div></li>
             </ol>
             <p v-else class="comments-empty">Belum ada komentar. Mulai diskusinya.</p>
           </section>
         </section>
-        <aside v-if="relatedNews.length" class="related-news mt-12 border-t border-brand-border pt-8 lg:sticky lg:top-24 lg:mt-0 lg:self-start lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0" aria-labelledby="related-news-title"><div class="flex items-end justify-between gap-4 border-b-2 border-brand-ink pb-4"><h2 id="related-news-title" class="text-2xl font-black leading-none tracking-[-.05em]">Berita Terkait</h2><span class="font-mono text-[10px] text-brand-muted">{{ relatedNews.length }}</span></div><div class="divide-y divide-brand-border"><Link v-for="item in relatedNews" :key="item.id" :href="`/news/${item.slug}`" class="group block py-5"><p class="font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-emerald">{{ item.category || 'Market news' }}</p><h3 class="mt-2 text-base font-black leading-[1.12] tracking-[-.03em] transition group-hover:text-brand-emerald">{{ $formatEditorialTitle(item.title) }}</h3><p class="mt-3 flex items-center gap-2 font-mono text-[10px] text-brand-muted"><Clock3 :size="12" /> {{ item.published_at || 'Terbaru' }}</p></Link></div><Link href="/news" class="mt-5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-emerald transition hover:text-brand-ink">Semua berita <ArrowRight :size="13" /></Link></aside>
+        <aside v-if="relatedNews.length" class="related-news mt-12 border-t border-brand-border pt-8 lg:sticky lg:top-24 lg:mt-0 lg:self-start lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0" aria-labelledby="related-news-title"><div class="flex items-end justify-between gap-4 pb-3"><h2 id="related-news-title" class="text-2xl font-semibold leading-none tracking-[-.025em] text-brand-ink">Berita Terkait</h2><span class="text-xs font-medium text-brand-muted">{{ relatedNews.length }}</span></div><div class="divide-y divide-brand-border"><Link v-for="item in relatedNews" :key="item.id" :href="`/news/${item.slug}`" class="group block py-4"><p class="text-[12px] font-semibold text-brand-accent">{{ item.category || 'Market news' }}</p><h3 class="mt-1.5 text-base font-semibold leading-[1.32] tracking-[-.02em] text-brand-ink transition group-hover:text-brand-accent">{{ $formatEditorialTitle(item.title) }}</h3><p class="mt-2.5 flex items-center gap-1.5 text-[12px] text-brand-muted"><Clock3 :size="12" /> {{ item.published_at || 'Terbaru' }}</p></Link></div><Link href="/news" class="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand-link transition hover:text-brand-link-hover hover:underline">Semua berita <ArrowRight :size="13" /></Link></aside>
         </div>
       </article>
     </main>
@@ -373,37 +368,137 @@ watch(() => props.news.content, enhanceContent);
   text-align: left;
 }
 
-.premium-gate { display:grid; gap:2rem; padding:clamp(1.5rem,4vw,3.25rem); background:#101713; color:#f4f8f5; border:1px solid rgba(110,231,161,.35); box-shadow:10px 10px 0 rgba(37,168,115,.2); }
-.premium-gate-actions { display:grid; gap:.75rem; align-content:end; min-width:min(100%,17rem); }
-.sentiment-badge { display:inline-flex; align-items:center; border:1px solid currentColor; padding:.3rem .5rem; font-weight:800; }
-.sentiment-positive { color:#047857; background:#ecfdf5; }.sentiment-neutral { color:#a16207; background:#fffbeb; }.sentiment-negative { color:#b91c1c; background:#fef2f2; }
-:global(html[data-theme='dark']) .sentiment-positive { color:#86efac; background:rgba(22,101,52,.38); }:global(html[data-theme='dark']) .sentiment-neutral { color:#fde68a; background:rgba(146,64,14,.35); }:global(html[data-theme='dark']) .sentiment-negative { color:#fca5a5; background:rgba(153,27,27,.38); }
+.news-detail-cover {
+  border-radius: 8px;
+  overflow: hidden;
+}
+.news-detail-cover-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+.news-detail-title {
+  font-weight: 650;
+}
+
+.premium-gate {
+  display: grid;
+  gap: 1.5rem;
+  padding: clamp(1.25rem, 3.5vw, 2.25rem);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  border: 1px solid var(--brand-border);
+  border-radius: 11px;
+  box-shadow: none;
+}
+.premium-gate-eyebrow {
+  color: var(--brand-accent);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.premium-gate-title {
+  color: var(--brand-ink);
+  font-size: clamp(1.32rem, 2.8vw, 1.88rem);
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  max-width: 30ch;
+}
+.premium-gate-desc {
+  color: var(--brand-muted);
+}
+.premium-gate-actions {
+  display: grid;
+  gap: 0.75rem;
+  align-content: end;
+  min-width: min(100%, 17rem);
+}
+.premium-gate-btn-primary,
+.premium-gate-btn-secondary {
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.35;
+  transition: filter 0.18s ease, background-color 0.18s ease;
+}
+.premium-gate-btn-primary {
+  background: var(--brand-primary);
+  color: var(--brand-primary-ink);
+  border: 1px solid var(--brand-primary);
+}
+.premium-gate-btn-secondary {
+  background: transparent;
+  color: var(--brand-primary);
+  border: 1px solid var(--brand-border);
+}
+.premium-gate-btn-primary:hover,
+.premium-gate-btn-secondary:hover {
+  filter: brightness(0.93);
+}
+
+.sentiment-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand-muted);
+  font-weight: 600;
+}
+.sentiment-badge.has-prefix::before {
+  content: '·';
+  margin-inline-end: 0.45rem;
+  color: var(--brand-muted);
+}
+
 #news-detail-main, .comments-section { scroll-margin-top: 84px; }
 .news-detail-hero { position: static !important; margin-top: 0 !important; scroll-margin-top: 84px; }
-.scroll-top-button { position:fixed; right:1rem; bottom:1rem; z-index:40; display:grid; place-items:center; width:2.75rem; height:2.75rem; border:1px solid var(--brand-border); background:var(--brand-ink); color:var(--brand-paper); box-shadow:0 10px 24px rgba(0,0,0,.2); transition:transform .18s ease, background-color .18s ease; }
-.scroll-top-button:hover { transform:translateY(-2px); background:var(--brand-emerald); color:#07110b; }
+.scroll-top-button { position:fixed; right:1rem; bottom:1rem; z-index:40; display:grid; place-items:center; width:2.75rem; height:2.75rem; border:1px solid var(--brand-border); border-radius:8px; background:var(--brand-ink); color:var(--brand-paper); box-shadow:0 10px 24px rgba(0,0,0,.2); transition:transform .18s ease, background-color .18s ease; }
+.scroll-top-button:hover { transform:translateY(-2px); background:var(--brand-primary); color:var(--brand-primary-ink); }
 .news-actions { display:flex; flex-wrap:nowrap; align-items:center; justify-content:flex-start; gap:1.75rem; border-bottom:1px solid var(--brand-border); padding:.4rem 0; font-family:var(--font-sans); font-size:.8125rem; font-weight:500; }
 .news-action { display:inline-flex; min-height:2.75rem; align-items:center; gap:.45rem; border:0; background:transparent; padding:.5rem .35rem; color:var(--brand-muted); white-space:nowrap; cursor:pointer; transition:color .18s ease; }
-.news-action:hover { color:var(--brand-emerald); }
+.news-action:hover { color:var(--brand-accent); }
 .news-stat { display:inline-flex; min-height:2.75rem; align-items:center; gap:.45rem; border:0; background:transparent; padding:.5rem .35rem; color:var(--brand-muted); white-space:nowrap; cursor:default; pointer-events:none; }
-.share-menu { position:absolute; z-index:30; top:calc(100% + .45rem); right:0; display:flex; gap:.35rem; border:1px solid var(--brand-border); background:var(--brand-surface); padding:.4rem; box-shadow:0 12px 30px rgba(0,0,0,.15); }.share-menu-link { display:grid; flex:none; place-items:center; width:2.5rem; height:2.5rem; position:relative; color:var(--brand-ink); transition:background-color .18s ease, color .18s ease; border-radius:4px; }.share-menu-link:hover { background:var(--brand-soft); color:var(--brand-emerald); }.share-menu-link::after { content:attr(title); position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); white-space:nowrap; background:var(--brand-ink); color:var(--brand-paper); font-family:var(--font-mono); font-size:9px; font-weight:700; letter-spacing:.04em; padding:3px 7px; border-radius:3px; opacity:0; pointer-events:none; transition:opacity .15s; }.share-menu-link:hover::after { opacity:1; }
-.news-feedback { position:fixed; z-index:60; bottom:1rem; left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100% - 2rem); border:1px solid var(--brand-border); background:var(--brand-surface); padding:.75rem 1rem; color:var(--brand-ink); font-size:.8rem; box-shadow:0 10px 30px rgba(0,0,0,.15); }.feedback-enter-active,.feedback-leave-active { transition:opacity .18s, transform .18s; }.feedback-enter-from,.feedback-leave-to { opacity:0; transform:translate(-50%,.5rem); }
-.comments-section { margin-top:clamp(3rem,8vw,6rem); padding-top:1.5rem; border-top:2px solid var(--brand-ink); }
-.comments-heading { display:flex; align-items:end; justify-content:space-between; gap:1rem; padding-bottom:1.25rem; border-bottom:1px solid var(--brand-border); }
-.comments-count { display:inline-flex; flex:none; align-items:center; gap:.4rem; color:var(--brand-emerald); font-family:var(--font-mono); font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; }
-.comments-count strong { font-size:1.05rem; letter-spacing:0; }
+.share-menu { position:absolute; z-index:30; top:calc(100% + .45rem); right:0; display:flex; gap:.35rem; border:1px solid var(--brand-border); border-radius:8px; background:var(--brand-surface); padding:.4rem; box-shadow:0 12px 30px rgba(0,0,0,.15); }.share-menu-link { display:grid; flex:none; place-items:center; width:2.5rem; height:2.5rem; position:relative; color:var(--brand-ink); transition:background-color .18s ease, color .18s ease; border-radius:6px; }.share-menu-link:hover { background:var(--brand-soft); color:var(--brand-accent); }.share-menu-link::after { content:attr(title); position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); white-space:nowrap; background:var(--brand-ink); color:var(--brand-paper); font-family:var(--font-mono); font-size:9px; font-weight:700; letter-spacing:.04em; padding:3px 7px; border-radius:4px; opacity:0; pointer-events:none; transition:opacity .15s; }.share-menu-link:hover::after { opacity:1; }
+.news-feedback { position:fixed; z-index:60; bottom:1rem; left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100% - 2rem); border:1px solid var(--brand-border); border-radius:8px; background:var(--brand-surface); padding:.75rem 1rem; color:var(--brand-ink); font-size:.8rem; box-shadow:0 10px 30px rgba(0,0,0,.15); }.feedback-enter-active,.feedback-leave-active { transition:opacity .18s, transform .18s; }.feedback-enter-from,.feedback-leave-to { opacity:0; transform:translate(-50%,.5rem); }
+.comments-section { margin-top:clamp(3rem,8vw,5rem); padding-top:1.5rem; border-top:1px solid var(--brand-border); }
+.comments-heading { display:flex; align-items:end; justify-content:space-between; gap:1rem; padding-bottom:1.15rem; border-bottom:1px solid var(--brand-border); }
+.comments-count { display:inline-flex; flex:none; align-items:center; gap:.4rem; color:var(--brand-accent); font-size:.8125rem; font-weight:600; }
+.comments-count strong { font-size:1rem; letter-spacing:0; }
 .comment-form { margin-top:1.5rem; }
-.comment-input { width:100%; resize:vertical; border:1px solid var(--brand-border); background:var(--brand-paper); padding:.85rem 1rem; color:var(--brand-ink); font-size:.9rem; line-height:1.55; outline:none; }
-.comment-input::placeholder { color:var(--brand-muted); }.comment-input:focus { border-color:var(--brand-emerald); box-shadow:0 0 0 2px color-mix(in srgb, var(--brand-emerald) 18%, transparent); }
-.comment-submit { min-height:2.75rem; margin-top:.75rem; background:var(--brand-ink); padding:.65rem 1rem; color:var(--brand-paper); font-size:.75rem; font-weight:700; transition:background-color .18s ease, transform .18s ease; }.comment-submit:hover { background:var(--brand-emerald); color:#07110b; }.comment-submit:active { transform:translateY(1px); }.comment-submit:disabled { cursor:wait; opacity:.65; }
-.comment-login { margin-top:1.5rem; color:var(--brand-muted); font-size:.9rem; line-height:1.6; }.comment-login :deep(a) { color:var(--brand-emerald); font-weight:700; text-decoration:underline; text-underline-offset:.18em; }
-.comments-list { margin-top:1.5rem; border-top:1px solid var(--brand-border); }.comment-item { display:flex; gap:.75rem; padding:1.25rem 0; border-bottom:1px solid var(--brand-border); }.comment-avatar { display:grid; flex:none; place-items:center; width:2rem; height:2rem; background:var(--brand-soft); color:var(--brand-emerald); font-family:var(--font-mono); font-size:.75rem; font-weight:800; }.comments-empty { margin-top:1.5rem; color:var(--brand-muted); font-size:.9rem; }
-@media (min-width:640px) { .premium-gate { grid-template-columns:minmax(0,1fr) minmax(13rem,.52fr); align-items:end; } }
+.comment-input { width:100%; resize:vertical; border:1px solid var(--brand-border); border-radius:8px; background:var(--brand-paper); padding:.85rem 1rem; color:var(--brand-ink); font-size:.9rem; line-height:1.55; outline:none; }
+.comment-input::placeholder { color:var(--brand-muted); }.comment-input:focus { border-color:var(--brand-accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--brand-focus) 22%, transparent); }
+.comment-submit { min-height:2.75rem; margin-top:.75rem; border-radius:8px; background:var(--brand-primary); padding:.65rem 1.1rem; color:var(--brand-primary-ink); font-size:.8125rem; font-weight:650; transition:background-color .18s ease, transform .18s ease; }.comment-submit:hover { background:var(--brand-primary-hover); }.comment-submit:active { transform:translateY(1px); }.comment-submit:disabled { cursor:wait; opacity:.65; }
+.comment-login { margin-top:1.5rem; color:var(--brand-muted); font-size:.9rem; line-height:1.6; }.comment-login :deep(a) { color:var(--brand-link); font-weight:650; text-decoration:underline; text-underline-offset:.18em; }
+.comments-list { margin-top:1.5rem; border-top:1px solid var(--brand-border); }.comment-item { display:flex; gap:.75rem; padding:1.25rem 0; border-bottom:1px solid var(--brand-border); }.comment-avatar { display:grid; flex:none; place-items:center; width:2rem; height:2rem; border-radius:6px; background:var(--brand-soft); color:var(--brand-accent); font-family:var(--font-mono); font-size:.75rem; font-weight:700; }.comments-empty { margin-top:1.5rem; color:var(--brand-muted); font-size:.9rem; }
+@media (min-width:640px) {
+  main > article > :is(.news-detail-breadcrumb, .news-detail-hero, .news-detail-cover, .news-actions, .news-detail-layout) {
+    width: calc(100% - 48px);
+    max-width: none;
+    margin-inline: auto;
+    padding-inline: 0;
+    min-width: 0;
+  }
+  .news-detail-layout > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .premium-gate { grid-template-columns:minmax(0,1fr) minmax(13rem,.52fr); align-items:end; }
+}
+@media (min-width:1024px) {
+  main > article > :is(.news-detail-breadcrumb, .news-detail-hero, .news-detail-cover, .news-actions, .news-detail-layout) {
+    width: min(1190px, calc(100% - 68px));
+  }
+}
 @media (max-width:639px) {
   main { border-inline:0; }
   .news-detail-hero { padding:1rem 1rem .875rem; }
-  .news-detail-hero .news-detail-title { width:100%; max-width:100%; font-size:clamp(1.625rem, 6.8vw, 1.75rem); line-height:1.22; letter-spacing:-.025em; overflow:visible; text-overflow:clip; white-space:normal; display:block; -webkit-line-clamp:unset; overflow-wrap:break-word; word-break:normal; }
+  .news-detail-hero .news-detail-title { width:100%; max-width:100%; font-size:clamp(1.625rem, 6.8vw, 1.75rem); font-weight:650; line-height:1.22; letter-spacing:-.025em; overflow:visible; text-overflow:clip; white-space:normal; display:block; -webkit-line-clamp:unset; overflow-wrap:break-word; word-break:normal; }
   .news-detail-hero .news-detail-meta { margin-top:9px; }
+  .news-detail-cover { margin-inline: 16px; }
   .news-actions { justify-content:space-between; padding:.2rem 1rem; gap:.5rem; }
   .news-action,.news-stat { min-height:2.75rem; padding:.5rem .25rem; font-size:.8125rem; }
   .news-action svg,.news-stat svg { flex:none; }
@@ -414,10 +509,10 @@ watch(() => props.news.content, enhanceContent);
   .news-rich-content.public-rich-content :deep(h3) { margin-top:1.5rem; font-size:1.1875rem; line-height:1.4; }
   .news-rich-content :deep(iframe) { min-height:220px; }
   .news-rich-content :deep(th), .news-rich-content :deep(td) { padding:.6rem .7rem; }
-  .premium-gate { gap:1.5rem; box-shadow:6px 6px 0 rgba(37,168,115,.2); }
+  .premium-gate { padding:1rem; gap:1.25rem; }
   .comments-section { margin-top:3.5rem; padding-top:1.25rem; }
   .comments-heading { align-items:center; }
-  .comments-count { width:2.5rem; height:2.5rem; justify-content:center; border:1px solid var(--brand-border); }
+  .comments-count { width:2.5rem; height:2.5rem; justify-content:center; border:1px solid var(--brand-border); border-radius:6px; }
   .comments-count span,.comments-count svg { display:none; }
   .comment-form { margin-top:1.25rem; }
   .comment-input { min-height:7.5rem; padding:.9rem; }
