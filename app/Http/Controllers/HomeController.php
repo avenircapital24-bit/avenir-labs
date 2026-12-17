@@ -875,11 +875,44 @@ class HomeController extends Controller
             });
 
         $marketData = \Illuminate\Support\Facades\Cache::get('market_summary', []);
+        if (!is_array($marketData)) {
+            $marketData = [];
+        }
 
         $settings = \App\Models\Setting::pluck('value', 'key');
         $topTickersStr = $settings['market_top_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, AMMN.JK, MDKA.JK';
         $watchlistStr = $settings['market_watchlist_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK';
         $trendingStr = $settings['market_trending_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK, AMMN.JK, GOTO.JK';
+
+        $watchlistArr = array_values(array_filter(array_map('trim', explode(',', $watchlistStr))));
+        $missingKodes = [];
+        foreach ($watchlistArr as $sym) {
+            if (empty($marketData[$sym]['price']) || (float) $marketData[$sym]['price'] <= 0) {
+                $missingKodes[$sym] = strtoupper(str_replace('.JK', '', $sym));
+            }
+        }
+        if (!empty($missingKodes)) {
+            $latestPriceDate = \Illuminate\Support\Facades\DB::table('stock_prices')->max('date');
+            if ($latestPriceDate) {
+                $eodRows = \Illuminate\Support\Facades\DB::table('stock_prices')
+                    ->where('date', $latestPriceDate)
+                    ->whereIn('kode', array_values($missingKodes))
+                    ->get(['kode', 'close', 'last_price'])
+                    ->keyBy('kode');
+                foreach ($missingKodes as $sym => $kode) {
+                    $row = $eodRows->get($kode);
+                    if ($row && (float) $row->close > 0) {
+                        $close = (float) $row->close;
+                        $prev = (float) ($row->last_price ?? 0);
+                        $marketData[$sym] = [
+                            'name' => $kode,
+                            'price' => $close,
+                            'changePercent' => $prev > 0 ? round((($close - $prev) / $prev) * 100, 2) : 0,
+                        ];
+                    }
+                }
+            }
+        }
 
         // Hitung Sentimen Pasar 24 jam terakhir dari seluruh berita published (in-house + media lain)
         $sentimentCounts = ['positif' => 0, 'netral' => 0, 'negatif' => 0];

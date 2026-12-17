@@ -135,10 +135,11 @@ const watchlistNews = computed(() => {
   (props.marketConfig.watchlist || []).forEach((symbol) => {
     const ticker = symbol.replace('.JK', '');
     const article = props.newsList.find((item) => item.title?.includes(ticker));
-    const market = quote(symbol, { name: symbol, price: 0, changePercent: 0 });
+    const market = quote(symbol, { name: ticker, price: 0, changePercent: 0 });
+    const hasPrice = Number(market.price || 0) > 0;
     result.push({
       ticker,
-      title: article?.title || `${market.name || ticker} diperdagangkan di Rp ${new Intl.NumberFormat('id-ID').format(market.price || 0)}`,
+      title: article?.title || (hasPrice ? `${ticker} diperdagangkan di Rp ${new Intl.NumberFormat('id-ID').format(market.price)}` : `Pantau ${ticker} di Avenir Terminal`),
       slug: article?.slug,
       source_url: article?.source_url,
       change: market.changePercent,
