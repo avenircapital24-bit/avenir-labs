@@ -881,26 +881,28 @@ class HomeController extends Controller
         $watchlistStr = $settings['market_watchlist_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK';
         $trendingStr = $settings['market_trending_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK, AMMN.JK, GOTO.JK';
 
-        // Hitung Sentimen Pasar dari seluruh berita published terbaru (in-house + media lain)
+        // Hitung Sentimen Pasar 24 jam terakhir dari seluruh berita published (in-house + media lain)
         $sentimentCounts = ['positif' => 0, 'netral' => 0, 'negatif' => 0];
-        $sentimentPool = News::select(['sentiment'])
+        $sentimentPool = News::select(['sentiment', 'title', 'excerpt'])
             ->where('status', 'published')
-            ->whereNotNull('sentiment')
-            ->where('sentiment', '!=', '')
+            ->where('published_at', '>=', now()->subHours(24))
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->take(300)
             ->get();
 
+        if ($sentimentPool->count() < 20) {
+            $sentimentPool = News::select(['sentiment', 'title', 'excerpt'])
+                ->where('status', 'published')
+                ->orderByDesc('published_at')
+                ->orderByDesc('id')
+                ->take(200)
+                ->get();
+        }
+
         foreach ($sentimentPool as $row) {
-            $s = strtolower((string) $row->sentiment);
-            if (str_contains($s, 'posit') || str_contains($s, 'bullish')) {
-                $sentimentCounts['positif']++;
-            } elseif (str_contains($s, 'negat') || str_contains($s, 'bearish')) {
-                $sentimentCounts['negatif']++;
-            } elseif (str_contains($s, 'netral') || str_contains($s, 'neutral')) {
-                $sentimentCounts['netral']++;
-            }
+            $bucket = $this->classifyNewsSentiment($row->sentiment, $row->title, $row->excerpt);
+            $sentimentCounts[$bucket]++;
         }
 
         return Inertia::render('V2/News', [
@@ -918,6 +920,59 @@ class HomeController extends Controller
                         'description' => 'Ikuti perkembangan dan berita terbaru dari pasar modal Indonesia.',
                     ]
                 ]);
+    }
+
+    private function classifyNewsSentiment(?string $explicitSentiment, ?string $title, ?string $excerpt): string
+    {
+        $s = strtolower(trim((string) $explicitSentiment));
+        if (str_contains($s, 'posit') || str_contains($s, 'bullish')) {
+            return 'positif';
+        }
+        if (str_contains($s, 'negat') || str_contains($s, 'bearish')) {
+            return 'negatif';
+        }
+
+        $titleLower = mb_strtolower((string) $title);
+        $excerptLower = mb_strtolower((string) $excerpt);
+
+        $positiveTerms = [
+            'naik', 'menguat', 'melonjak', 'melesat', 'tumbuh', 'laba naik', 'untung', 'cuan',
+            'akuisisi', 'ekspansi', 'dividen', 'rekor', 'surplus', 'buyback', 'bullish', 'rally',
+            'rebound', 'optimis', 'positif', 'meningkat', 'tertinggi', 'berhasil', 'kesepakatan',
+            'proyek', 'inflow', 'borong', 'angkat', 'dorong', 'beat', 'surge', 'gain', 'growth',
+        ];
+        $negativeTerms = [
+            'turun', 'melemah', 'anjlok', 'jatuh', 'merosot', 'rugi', 'pangkas', 'turunkan peringkat',
+            'ditolak', 'gagal bayar', 'default', 'defisit', 'krisis', 'tekanan', 'net sell', 'jual',
+            'bearish', 'koreksi', 'negatif', 'terendah', 'waspada', 'risiko', 'phk', 'suspen',
+            'utang', 'beban', 'slump', 'drop', 'fall', 'loss', 'downgrade', 'warning',
+        ];
+
+        $posScore = 0;
+        $negScore = 0;
+
+        foreach ($positiveTerms as $term) {
+            if (str_contains($titleLower, $term)) {
+                $posScore += 2;
+            } elseif (str_contains($excerptLower, $term)) {
+                $posScore += 1;
+            }
+        }
+        foreach ($negativeTerms as $term) {
+            if (str_contains($titleLower, $term)) {
+                $negScore += 2;
+            } elseif (str_contains($excerptLower, $term)) {
+                $negScore += 1;
+            }
+        }
+
+        if ($posScore > $negScore) {
+            return 'positif';
+        }
+        if ($negScore > $posScore) {
+            return 'negatif';
+        }
+        return 'netral';
     }
 
     /**
