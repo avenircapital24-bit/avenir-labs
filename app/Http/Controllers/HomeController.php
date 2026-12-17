@@ -27,19 +27,17 @@ class HomeController extends Controller
 
         $risetUnggulan = [];
         foreach ($dbResearches as $r) {
-            $rating = strtoupper($r->recommendation ?? '');
-            if (empty($rating)) {
+            $rating = strtoupper(trim((string) ($r->recommendation ?? '')));
+            if ($rating === '') {
                 $rating = 'BUY';
             }
-
-            $upsideVal = floatval($r->upside);
 
             $risetUnggulan[] = [
                 'ticker' => $r->ticker,
                 'name' => $r->emiten ? $r->emiten->company_name : $r->title,
                 'sector' => $r->sector ?? 'Financials',
-                'targetPrice' => 'Rp ' . number_format((float) $r->target_price, 0, ',', '.'),
-                'upside' => ($upsideVal >= 0 ? '+' : '') . number_format($upsideVal, 1) . '%',
+                'targetPrice' => $this->formatTargetPriceDisplay($r->target_price),
+                'upside' => $this->formatUpsideDisplay($r->upside),
                 'rating' => $rating,
                 'date' => $r->date ? \Carbon\Carbon::parse($r->date)->format('d M Y') : ($r->created_at ? $r->created_at->format('d M Y') : now()->format('d M Y')),
                 'slug' => $r->slug
@@ -137,6 +135,70 @@ class HomeController extends Controller
     /**
      * Render research catalog.
      */
+    private function formatTargetPriceDisplay(?string $raw): string
+    {
+        $val = trim((string) $raw);
+        if ($val === '' || $val === '-' || strcasecmp($val, 'n/a') === 0) {
+            return 'Tidak ada target';
+        }
+
+        if (preg_match('/^(US\$|\$|USD)\s*(.+)$/i', $val, $m)) {
+            $num = $this->parseFormattedNumber($m[2]);
+            if ($num === null || $num <= 0) {
+                return 'Tidak ada target';
+            }
+            $hasDecimal = fmod($num, 1.0) !== 0.0;
+            return 'US$' . number_format($num, $hasDecimal ? 2 : 0, ',', '.');
+        }
+
+        if (preg_match('/^(S\$|SGD|EUR|RM)\s*(.+)$/i', $val, $m)) {
+            $num = $this->parseFormattedNumber($m[2]);
+            if ($num === null || $num <= 0) {
+                return 'Tidak ada target';
+            }
+            $hasDecimal = fmod($num, 1.0) !== 0.0;
+            return strtoupper($m[1]) . ' ' . number_format($num, $hasDecimal ? 2 : 0, ',', '.');
+        }
+
+        $stripped = preg_replace('/^Rp\.?\s*/i', '', $val);
+        $num = $this->parseFormattedNumber($stripped);
+        if ($num === null || $num <= 0) {
+            return 'Tidak ada target';
+        }
+        $hasDecimal = fmod($num, 1.0) !== 0.0;
+        return 'Rp ' . number_format($num, $hasDecimal ? 2 : 0, ',', '.');
+    }
+
+    private function formatUpsideDisplay(?string $raw): string
+    {
+        $val = trim((string) $raw);
+        if ($val === '' || $val === '-' || strcasecmp($val, 'n/a') === 0) {
+            return '—';
+        }
+        $num = $this->parseFormattedNumber($val);
+        if ($num === null) {
+            return '—';
+        }
+        return ($num >= 0 ? '+' : '') . number_format($num, 1) . '%';
+    }
+
+    private function parseFormattedNumber(string $raw): ?float
+    {
+        $clean = preg_replace('/[^\d.,-]/', '', trim($raw));
+        if ($clean === '' || $clean === '-') {
+            return null;
+        }
+        // Deteksi pemisah ribuan titik Indonesia (mis. "13.300") vs ribuan koma US (mis. "1,300.50")
+        if (preg_match('/^-?\d{1,3}(\.\d{3})+(,\d+)?$/', $clean)) {
+            $clean = str_replace(['.', ','], ['', '.'], $clean);
+        } elseif (preg_match('/^-?\d{1,3}(,\d{3})+(\.\d+)?$/', $clean)) {
+            $clean = str_replace(',', '', $clean);
+        } else {
+            $clean = str_replace(',', '.', $clean);
+        }
+        return is_numeric($clean) ? (float) $clean : null;
+    }
+
     public function katalog()
     {
         $researchCollection = Research::with(['author', 'emiten'])->select([

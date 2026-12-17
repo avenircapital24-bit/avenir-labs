@@ -447,7 +447,7 @@ const handleActivateTrial = () => {
               <div class="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 border-y border-brand-border py-4">
                 <div>
                   <span class="block font-mono text-[10px] uppercase text-brand-muted">Estimasi Upside</span>
-                  <strong class="font-mono text-[16px] font-black text-status-up">{{ featuredResearch.upside }}</strong>
+                  <strong class="font-mono text-[16px] font-black" :class="featuredResearch.upside === '—' ? 'text-brand-muted' : (String(featuredResearch.upside).includes('-') ? 'text-red-500' : 'text-status-up')">{{ featuredResearch.upside }}</strong>
                 </div>
                 <div>
                   <span class="block font-mono text-[10px] uppercase text-brand-muted">Sektor</span>
@@ -518,7 +518,7 @@ const handleActivateTrial = () => {
                 <!-- Col 3: Target & Upside -->
                 <div class="flex sm:flex-col justify-between sm:justify-center items-end w-full sm:w-auto shrink-0 text-right">
                   <span class="font-mono text-[13px] font-bold text-brand-ink">{{ item.targetPrice }}</span>
-                  <span class="font-mono text-[11px] font-bold text-status-up">{{ item.upside }}</span>
+                  <span class="font-mono text-[11px] font-bold" :class="item.upside === '—' ? 'text-brand-muted' : (String(item.upside).includes('-') ? 'text-red-500' : 'text-status-up')">{{ item.upside }}</span>
                 </div>
               </Link>
             </div>

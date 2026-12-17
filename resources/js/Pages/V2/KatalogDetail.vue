@@ -71,11 +71,42 @@ const recommendationTone = computed(() => {
   return 'rec-hold';
 });
 
-const formattedTargetPrice = computed(() => {
-  if (!props.research.target_price) return null;
-  if (isNaN(props.research.target_price)) return props.research.target_price;
-  return Number(props.research.target_price).toLocaleString('id-ID');
-});
+const parseTargetNumber = (raw) => {
+  let clean = String(raw ?? '').replace(/[^\d.,-]/g, '').trim();
+  if (!clean || clean === '-') return null;
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(clean)) {
+    clean = clean.replace(/\./g, '').replace(',', '.');
+  } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(clean)) {
+    clean = clean.replace(/,/g, '');
+  } else {
+    clean = clean.replace(',', '.');
+  }
+  const num = Number(clean);
+  return Number.isFinite(num) ? num : null;
+};
+
+const formatTargetPrice = (raw) => {
+  const val = String(raw ?? '').trim();
+  if (!val || val === '-' || /^n\/a$/i.test(val)) return null;
+  const usdMatch = val.match(/^(US\$|\$|USD)\s*(.+)$/i);
+  if (usdMatch) {
+    const num = parseTargetNumber(usdMatch[2]);
+    if (num === null || num <= 0) return null;
+    return `US$${num.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
+  }
+  const fxMatch = val.match(/^(S\$|SGD|EUR|RM)\s*(.+)$/i);
+  if (fxMatch) {
+    const num = parseTargetNumber(fxMatch[2]);
+    if (num === null || num <= 0) return null;
+    return `${fxMatch[1].toUpperCase()} ${num.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
+  }
+  const stripped = val.replace(/^Rp\.?\s*/i, '');
+  const num = parseTargetNumber(stripped);
+  if (num === null || num <= 0) return null;
+  return `Rp ${num.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
+};
+
+const formattedTargetPrice = computed(() => formatTargetPrice(props.research.target_price));
 
 const isUpsidePositive = computed(() => {
   if (!props.research.upside) return true;
@@ -351,7 +382,7 @@ watch(() => props.research.content, enhanceContent);
               <div>
                 <span class="block font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-brand-muted">Target Price</span>
                 <span class="mt-1 block font-mono text-lg font-black tracking-tight text-brand-ink sm:text-xl">
-                  {{ /^\s*(\$|USD|SGD|EUR|RM|Rp)/i.test(String(formattedTargetPrice || '')) ? formattedTargetPrice : `Rp ${formattedTargetPrice}` }}
+                  {{ formattedTargetPrice || 'Tidak ada target' }}
                 </span>
               </div>
               <div>
@@ -573,7 +604,7 @@ watch(() => props.research.content, enhanceContent);
                 </div>
                 <div class="flex items-center justify-between py-2.5">
                   <dt class="text-brand-muted">Target Price</dt>
-                  <dd class="font-black text-brand-ink">{{ formattedTargetPrice ? (/^\s*(\$|USD|SGD|EUR|RM|Rp)/i.test(String(formattedTargetPrice)) ? formattedTargetPrice : `Rp ${formattedTargetPrice}`) : '—' }}</dd>
+                  <dd class="font-black text-brand-ink">{{ formattedTargetPrice || 'Tidak ada target' }}</dd>
                 </div>
                 <div class="flex items-center justify-between py-2.5">
                   <dt class="text-brand-muted">{{ isUpsidePositive || !research.upside ? 'Potensi Upside' : 'Potensi Downside' }}</dt>
@@ -612,7 +643,7 @@ watch(() => props.research.content, enhanceContent);
                     {{ $formatEditorialTitle(item.title) }}
                   </h3>
                   <div class="mt-2 flex items-center justify-between font-mono text-[9px] text-brand-muted">
-                    <span v-if="item.target_price">TP: Rp {{ isNaN(item.target_price) ? item.target_price : Number(item.target_price).toLocaleString('id-ID') }}</span>
+                    <span v-if="formatTargetPrice(item.target_price)">TP: {{ formatTargetPrice(item.target_price) }}</span>
                     <span class="flex items-center gap-1"><Clock3 :size="11" /> {{ item.date || 'Terbaru' }}</span>
                   </div>
                 </Link>
