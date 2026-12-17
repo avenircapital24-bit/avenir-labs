@@ -20,7 +20,7 @@ const shareOpen = ref(false);
 const feedback = ref('');
 const openAuth = (tab = 'login') => router.visit(tab === 'register' ? '/register' : '/login');
 const author = computed(() => props.news.author?.name || 'Tim Avenir Research');
-const description = computed(() => String(props.news.excerpt || props.news.content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160));
+const description = computed(() => String(props.news.excerpt || props.news.content || '').replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160));
 const sentiment = computed(() => String(props.news.sentiment || '').trim().toLowerCase());
 const sentimentLabel = computed(() => {
   if (sentiment.value.includes('posit') || sentiment.value.includes('bullish')) return 'Sentimen positif';
@@ -175,15 +175,7 @@ watch(() => props.news.content, enhanceContent);
 </script>
 
 <template>
-  <Head>
-    <title>{{ news.title }} | Avenir Research</title>
-    <meta name="description" :content="description || 'Berita pasar terbaru dari Avenir Research.'" />
-    <link rel="canonical" :href="`https://researchavenir.com/news/${news.slug}`" />
-    <meta property="og:type" content="article" />
-    <meta property="og:title" :content="`${news.title} | Avenir Research`" />
-    <meta property="og:description" :content="description" />
-    <meta v-if="news.cover_image" property="og:image" :content="news.cover_image" />
-  </Head>
+  <Head :title="`${news.title} | Avenir Research`" />
 
   <div class="avenir-v2 editorial-bg-theme min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
     <a href="#news-detail-main" class="public-skip-link">Lewati ke konten utama</a>
