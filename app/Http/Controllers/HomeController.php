@@ -1421,6 +1421,7 @@ class HomeController extends Controller
             'activeSubscriptionPackageId' => $activeSubscriptionPackageId,
             'packages' => $packages,
             'bankAccountInfo' => \App\Models\Setting::getValue('bank_account_info', '6282774352 A.N Avenir Fortuna Corporindo Bank BCA'),
+            'whatsappNumber' => \App\Models\Setting::getValue('whatsapp_number', ''),
             'pendingSubmission' => $pendingSubmission ? [
                 'paket' => $pendingSubmission->paket,
                 'nominal' => $pendingSubmission->nominal,

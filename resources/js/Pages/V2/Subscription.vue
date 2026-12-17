@@ -1,5 +1,5 @@
 <script setup>
-import { Head, useForm, usePage, router } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage, router } from '@inertiajs/vue3';
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useToast } from '@/Composables/useToast';
 import Footer from '@/Components/V2/Footer.vue';
@@ -8,32 +8,36 @@ import Navbar from '@/Components/V2/Navbar.vue';
 const props = defineProps({
   status: {
     type: String,
-    default: 'guest' // 'guest', 'free', 'pending', 'active'
+    default: 'guest',
   },
   isSubscriber: {
     type: Boolean,
-    default: false
+    default: false,
   },
   activeSubscriptionKey: {
     type: String,
-    default: null
+    default: null,
   },
   activeSubscriptionPackageId: {
     type: String,
-    default: null
+    default: null,
   },
   pendingSubmission: {
     type: Object,
-    default: null
+    default: null,
   },
   bankAccountInfo: {
     type: String,
-    default: '6282774352 A.N Avenir Fortuna Corporindo Bank BCA'
+    default: '6282774352 A.N Avenir Fortuna Corporindo Bank BCA',
+  },
+  whatsappNumber: {
+    type: String,
+    default: '',
   },
   packages: {
     type: Array,
-    default: () => []
-  }
+    default: () => [],
+  },
 });
 
 const page = usePage();
@@ -44,246 +48,135 @@ const openAuth = (tab = 'login') => {
   router.visit(tab === 'register' ? '/register' : '/login');
 };
 
-const billingCycle = ref('bulan'); // 'bulan' or 'tahun'
+// Default Tahunan sesuai Mockup v4
+const billingCycle = ref('tahun'); // 'bulan' | 'tahun'
 
-const defaultMonthlyPackages = [
-  {
-    id: 'trial',
-    name: 'Free Tier',
-    badge: '7 hari gratis',
-    price: 0,
-    priceStr: '0',
-    active_price: 0,
-    activePriceStr: '0',
-    has_active_discount: false,
-    period: 'akses premium',
-    durationDays: 7,
-    isTrial: true,
-    saveText: 'Coba akses premium selama 7 hari tanpa biaya.',
-  },
-  {
-    id: 'pro_bulan',
-    name: 'Avenir Basic',
-    badge: 'Basic',
-    price: 99000,
-    priceStr: '99.000',
-    active_price: 99000,
-    activePriceStr: '99.000',
-    has_active_discount: false,
-    discount_percent: 0,
-    period: '/ bulan',
-    durationDays: 30,
-    saveText: 'Untuk pembaca riset',
-  },
-  {
-    id: 'plat_bulan',
-    name: 'Avenir Pro',
-    badge: 'Pro',
-    price: 149000,
-    priceStr: '149.000',
-    active_price: 149000,
-    activePriceStr: '149.000',
-    has_active_discount: false,
-    discount_percent: 0,
-    period: '/ bulan',
-    durationDays: 30,
-    saveText: 'Untuk analisis pasar',
-  },
-  {
-    id: 'bundle_bulan',
-    name: 'Avenir Platinum',
-    badge: 'Platinum (Bundle)',
-    price: 249000,
-    priceStr: '249.000',
-    active_price: 249000,
-    activePriceStr: '249.000',
-    has_active_discount: false,
-    discount_percent: 0,
-    period: '/ bulan',
-    durationDays: 30,
-    saveText: 'Riset dan alat analisis',
-  },
-];
-
-const defaultAnnualPackages = [
-  {
-    id: 'pro_tahun',
-    name: 'Avenir Basic',
-    badge: 'Basic - Hemat',
-    price: 999000,
-    priceStr: '999.000',
-    active_price: 999000,
-    activePriceStr: '999.000',
-    monthlyPriceStr: '83.250',
-    has_active_discount: false,
-    discount_percent: 0,
-    period: '/ tahun',
-    perMonth: '≈ Rp 83.250 / bulan',
-    durationDays: 365,
-    saveText: 'Akses penuh 1 tahun',
-  },
-  {
-    id: 'plat_tahun',
-    name: 'Avenir Pro',
-    badge: 'Pro - Best Value',
-    price: 1422000,
-    priceStr: '1.422.000',
-    active_price: 1422000,
-    activePriceStr: '1.422.000',
-    monthlyPriceStr: '118.500',
-    has_active_discount: false,
-    discount_percent: 0,
-    period: '/ tahun',
-    perMonth: '≈ Rp 118.500 / bulan',
-    durationDays: 365,
-    saveText: 'Akses penuh 1 tahun',
-  },
-  {
-    id: 'bundle_tahun',
-    name: 'Avenir Platinum',
-    badge: 'Platinum - Paling Populer',
-    price: 2229000,
-    priceStr: '2.229.000',
-    active_price: 2229000,
-    activePriceStr: '2.229.000',
-    monthlyPriceStr: '185.750',
-    has_active_discount: false,
-    discount_percent: 0,
-    period: '/ tahun',
-    perMonth: '≈ Rp 185.750 / bulan',
-    durationDays: 365,
-    saveText: 'Semua fitur riset & terminal 1 tahun',
-  },
-];
-
-const packageMeta = {
-  trial: { badge: 'Coba Gratis', saveText: 'Coba akses premium selama 7 hari tanpa biaya.' },
-  pro_bulan: { badge: 'Basic', saveText: 'Untuk pembaca riset' },
-  plat_bulan: { badge: 'Pro', saveText: 'Untuk analisis pasar' },
-  bundle_bulan: { badge: 'Platinum (Bundle)', saveText: 'Riset dan alat analisis' },
-  pro_tahun: { badge: 'Basic - Hemat', saveText: 'Akses penuh 1 tahun' },
-  plat_tahun: { badge: 'Pro - Best Value', saveText: 'Akses penuh 1 tahun' },
-  bundle_tahun: { badge: 'Platinum - Paling Populer', saveText: 'Semua fitur riset & terminal 1 tahun' },
+const FALLBACK_PACKAGES = {
+  pro_bulan: { id: 'pro_bulan', name: 'Avenir Pro (Bulanan)', price: 249000, active_price: 249000, has_active_discount: false, durationDays: 30 },
+  pro_tahun: { id: 'pro_tahun', name: 'Avenir Pro (Tahunan)', price: 2249000, active_price: 2249000, has_active_discount: false, durationDays: 365 },
+  plat_bulan: { id: 'plat_bulan', name: 'Avenir Platinum (Bulanan)', price: 549000, active_price: 549000, has_active_discount: false, durationDays: 30 },
+  plat_tahun: { id: 'plat_tahun', name: 'Avenir Platinum (Tahunan)', price: 4949000, active_price: 4949000, has_active_discount: false, durationDays: 365 },
 };
 
-const monthlyPackageOrder = ['pro_bulan', 'plat_bulan', 'bundle_bulan'];
-const annualPackageOrder = ['pro_tahun', 'plat_tahun', 'bundle_tahun'];
-
-const sortPackages = (packages, order) => [...packages].sort((a, b) => {
-  const aIndex = order.indexOf(a.id);
-  const bIndex = order.indexOf(b.id);
-  return (aIndex === -1 ? order.length : aIndex) - (bIndex === -1 ? order.length : bIndex);
-});
-
-const monthlyPackages = computed(() => {
-  if (!props.packages || props.packages.length === 0) {
-    return defaultMonthlyPackages.filter((p) => !p.isTrial);
+const packageMap = computed(() => {
+  const map = {};
+  for (const pkg of props.packages || []) {
+    map[pkg.id] = pkg;
   }
-
-  const filtered = props.packages.filter(
-    (p) => p.id.endsWith('_bulan') || p.period?.toLowerCase().includes('bulan')
-  );
-  if (filtered.length === 0) return defaultMonthlyPackages.filter((p) => !p.isTrial);
-
-  return sortPackages(filtered.map((p) => ({
-    ...p,
-    badge: p.badge || packageMeta[p.id]?.badge,
-    saveText: p.saveText || packageMeta[p.id]?.saveText,
-  })), monthlyPackageOrder);
+  return map;
 });
 
-const annualPackages = computed(() => {
-  if (!props.packages || props.packages.length === 0) {
-    return defaultAnnualPackages;
-  }
+function resolvePkg(id) {
+  return packageMap.value[id] || FALLBACK_PACKAGES[id];
+}
 
-  const filtered = props.packages.filter(
-    (p) => p.id.endsWith('_tahun') || p.period?.toLowerCase().includes('tahun')
-  );
-  if (filtered.length === 0) return defaultAnnualPackages;
+function effectivePrice(pkg) {
+  if (!pkg) return 0;
+  return Number(pkg.has_active_discount && pkg.active_price ? pkg.active_price : (pkg.price ?? pkg.active_price ?? 0));
+}
 
-  return sortPackages(filtered.map((p) => {
-    const activePrice = p.has_active_discount && p.active_price ? p.active_price : (p.price || 0);
-    const monthlyPrice = Math.round(activePrice / 12);
-    return {
-      ...p,
-      badge: p.badge || packageMeta[p.id]?.badge,
-      saveText: p.saveText || packageMeta[p.id]?.saveText,
-      monthlyPriceStr: p.monthlyPriceStr || new Intl.NumberFormat('id-ID').format(monthlyPrice),
-      perMonth: p.perMonth || `≈ Rp ${new Intl.NumberFormat('id-ID').format(monthlyPrice)} / bulan`,
-    };
-  }), annualPackageOrder);
+function formatRp(amount) {
+  return 'Rp' + Number(amount || 0).toLocaleString('id-ID');
+}
+
+const proMonthlyPkg = computed(() => resolvePkg('pro_bulan'));
+const proYearlyPkg = computed(() => resolvePkg('pro_tahun'));
+const platMonthlyPkg = computed(() => resolvePkg('plat_bulan'));
+const platYearlyPkg = computed(() => resolvePkg('plat_tahun'));
+
+const activeProPkg = computed(() => (billingCycle.value === 'tahun' ? proYearlyPkg.value : proMonthlyPkg.value));
+const activePlatPkg = computed(() => (billingCycle.value === 'tahun' ? platYearlyPkg.value : platMonthlyPkg.value));
+
+const proYearRegular = computed(() => effectivePrice(proMonthlyPkg.value) * 12);
+const proYearSave = computed(() => Math.max(0, proYearRegular.value - effectivePrice(proYearlyPkg.value)));
+
+const platYearRegular = computed(() => effectivePrice(platMonthlyPkg.value) * 12);
+const platYearSave = computed(() => Math.max(0, platYearRegular.value - effectivePrice(platYearlyPkg.value)));
+
+const averageSavingPercent = computed(() => {
+  const proPct = proYearRegular.value > 0 ? Math.round((proYearSave.value / proYearRegular.value) * 100) : 25;
+  return proPct > 0 ? proPct : 25;
 });
 
-const activePackages = computed(() => (
-  billingCycle.value === 'bulan' ? monthlyPackages.value : annualPackages.value
-));
+const activePackageId = computed(() => props.activeSubscriptionPackageId);
 
-const activePackageId = computed(() => props.activeSubscriptionPackageId || '');
-const allPackages = computed(() => [...monthlyPackages.value, ...annualPackages.value]);
-const currentPackage = computed(() => allPackages.value.find((pkg) => pkg.id === activePackageId.value) || (activePackageId.value === 'trial' ? { id: 'trial', name: 'Trial 7 Hari' } : null));
-const activeAccess = computed(() => {
-  const id = activePackageId.value;
-  if (id === 'trial' || id.startsWith('bundle_')) return ['Research Desk', 'Artikel & Market News', 'Desk Brief', 'Ownership Intelligence', 'Terminal & Watchlist', 'WhatsApp Group Premium Avenir', 'Monthly Webinar'];
-  if (id.startsWith('pro_')) return ['Research Desk', 'Artikel premium', 'Market News premium'];
-  if (id.startsWith('plat_')) return ['Desk Brief', 'Ownership Intelligence', 'Avenir Terminal', 'Watchlist'];
-  return ['Konten premium sesuai masa akses Anda'];
-});
-const packageFeatures = (pkg) => {
-  if (pkg.id.startsWith('bundle_')) return [
-    'Semua fitur kedua paket',
-    'Grup WA Premium & Webinar',
-    'Research Desk, Artikel & Terminal'
-  ];
-  if (pkg.id.startsWith('plat_')) return [
-    'Desk Brief & Ownership',
-    'Avenir Terminal & Watchlist'
-  ];
-  return [
-    'Research Desk',
-    'Artikel Premium',
-    'Market News Premium'
-  ];
-};
 const currentAccessEndsAt = computed(() => {
   if (!props.activeSubscriptionKey || props.activeSubscriptionKey === 'permanent') return null;
   const date = new Date(props.activeSubscriptionKey);
-  return Number.isNaN(date.getTime()) ? null : new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+  return Number.isNaN(date.getTime())
+    ? null
+    : new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 });
-const isCurrentPackage = (pkg) => props.status === 'active' && pkg.id === activePackageId.value;
-const isPendingPackage = (pkg) => props.status === 'pending' && pkg.id === props.pendingSubmission?.paket;
+
+const isCurrentPackage = (pkg) => props.status === 'active' && pkg?.id === activePackageId.value;
+const isPendingPackage = (pkg) => props.status === 'pending' && pkg?.id === props.pendingSubmission?.paket;
 const isPackageDisabled = (pkg) => isCurrentPackage(pkg) || props.status === 'pending';
-const isHighlightedPackage = (pkg) => (
-  pkg.id.startsWith('plat_') ||
-  pkg.badge?.includes('Best Value') ||
-  pkg.badge?.includes('Populer')
-);
-const packageActionLabel = (pkg) => {
+
+const packageActionLabel = (pkg, defaultLabel) => {
   if (isCurrentPackage(pkg)) return 'Paket aktif';
   if (props.status === 'pending') return isPendingPackage(pkg) ? 'Menunggu verifikasi' : 'Pembayaran diproses';
   if (!isLoggedIn.value) return 'Masuk untuk pilih';
-  return 'Pilih paket';
+  return defaultLabel;
 };
 
-// Payment & Trial Modal State (trial modal never auto-opens)
-const isModalOpen = ref(false);
-const isTrialInfoOpen = ref(false);
-const canShowTrialTrigger = computed(() => !props.isSubscriber && !['pending', 'active'].includes(props.status));
-
-// Mobile accordion state: first/active package expanded on mobile so all 3 packages + prices stay immediately visible
-const expandedMobilePackageId = ref(null);
-const activeExpandedPackageId = computed(() => {
-  if (expandedMobilePackageId.value && activePackages.value.some((pkg) => pkg.id === expandedMobilePackageId.value)) {
-    return expandedMobilePackageId.value;
-  }
-  const current = activePackages.value.find((pkg) => isCurrentPackage(pkg) || isPendingPackage(pkg));
-  return current?.id || activePackages.value[0]?.id || null;
+const whatsappDemoUrl = computed(() => {
+  const raw = String(props.whatsappNumber || '').replace(/[^\d]/g, '');
+  const normalized = raw.startsWith('0') ? `62${raw.slice(1)}` : (raw || '6289520719806');
+  const text = 'Halo Admin AvenirLabs, saya ingin menjadwalkan demo paket Institusi.';
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(text)}`;
 });
-const toggleMobilePackage = (pkgId) => {
-  expandedMobilePackageId.value = activeExpandedPackageId.value === pkgId ? null : pkgId;
-};
-const isMobileExpanded = (pkgId) => activeExpandedPackageId.value === pkgId;
 
+const comparisonRows = [
+  { label: 'Berita & Artikel gratis', gratis: true, pro: true, platinum: true, highlight: false },
+  { label: 'Berita & Artikel Premium', gratis: false, pro: true, platinum: true, highlight: false },
+  { label: 'Riset (Katalog Riset)', gratis: false, pro: true, platinum: true, highlight: false },
+  { label: 'Desk Brief', gratis: false, pro: true, platinum: true, highlight: false },
+  { label: 'Watchlist', gratis: false, pro: true, platinum: true, highlight: false },
+  { label: 'Terminal', gratis: false, pro: false, platinum: true, highlight: true },
+  { label: 'Ownership', gratis: false, pro: false, platinum: true, highlight: true },
+];
+
+const featureCards = [
+  {
+    title: 'Riset',
+    desc: 'Katalog laporan analis per emiten. Baca tesis investasi, valuasi, dan risiko yang dibahas pada tiap laporan.',
+    href: '/katalog',
+    cta: 'Lihat Katalog Riset',
+  },
+  {
+    title: 'Desk Brief',
+    desc: 'Pantau arah IHSG, kondisi pasar, dan rotasi sektor sebelum menyusun daftar pantauan.',
+    href: '/desk-brief',
+    cta: 'Lihat Desk Brief',
+  },
+  {
+    title: 'Watchlist',
+    desc: 'Konsensus Screener dan daftar saham tersaring untuk mempersempit pilihan. Bukan sinyal transaksi otomatis.',
+    href: '/desk-brief/watchlist',
+    cta: 'Lihat Watchlist',
+  },
+  {
+    title: 'Terminal · Finansial',
+    desc: 'Buka emiten, lalu pilih Laba Rugi, Neraca, atau Arus Kas di tab Finansial.',
+    href: '/avenir-terminal',
+    cta: 'Lihat Terminal',
+  },
+  {
+    title: 'Terminal · Fundamental & Flow',
+    desc: 'Fundamental memuat metrik seperti EPS, ROE, ROA, Net Margin, P/E, P/BV, panel Valuasi, dan Arus Laba Rugi. Rincian Broker Summary di Flow mengikuti tanggal dan ketersediaan data.',
+    href: '/avenir-terminal',
+    cta: 'Lihat Terminal',
+  },
+  {
+    title: 'Ownership',
+    desc: 'Telusuri Pemegang Saham lewat Peta Jaringan, lihat Grup Konglomerasi, atau buka Smart Money. Bukan data transaksi kepemilikan secara langsung.',
+    href: '/desk-brief/ownership-intelligence',
+    cta: 'Lihat Ownership',
+  },
+];
+
+// Payment & Trial Modal State
+const isModalOpen = ref(false);
 const activeStep = ref(1); // 1: Bank Info, 2: Upload Proof, 3: Success
 const selectedPackage = ref(null);
 const fileInput = ref(null);
@@ -294,21 +187,17 @@ const form = useForm({
   paket: '',
   durasi_hari: 0,
   nominal: 0,
-  bukti_transfer: null
+  bukti_transfer: null,
 });
 
 const getPaketLabel = (key) => {
   const map = {
-    'pro_bulan': 'Avenir Basic (Bulanan)',
-    'pro_tahun': 'Avenir Basic (Tahunan)',
-    'plat_bulan': 'Avenir Pro (Bulanan)',
-    'plat_tahun': 'Avenir Pro (Tahunan)',
-    'bundle_bulan': 'Avenir Platinum (Bulanan)',
-    'bundle_tahun': 'Avenir Platinum (Tahunan)',
-    '1bulan': 'Bulanan',
-    '3bulan': '3 Bulan',
-    '6bulan': '6 Bulan',
-    '12bulan': '1 Tahun'
+    pro_bulan: 'Avenir Pro (Bulanan)',
+    pro_tahun: 'Avenir Pro (Tahunan)',
+    plat_bulan: 'Avenir Platinum (Bulanan)',
+    plat_tahun: 'Avenir Platinum (Tahunan)',
+    bundle_bulan: 'Avenir Pro + Platinum (Bulanan)',
+    bundle_tahun: 'Avenir Pro + Platinum (Tahunan)',
   };
   return map[key] || key;
 };
@@ -316,7 +205,7 @@ const getPaketLabel = (key) => {
 const toast = useToast();
 
 const handleSelectPackage = (pkg) => {
-  if (isPackageDisabled(pkg)) return;
+  if (!pkg || isPackageDisabled(pkg)) return;
   if (!isLoggedIn.value) {
     openAuth('login');
     return;
@@ -325,15 +214,11 @@ const handleSelectPackage = (pkg) => {
   if (pkg.id === 'trial') {
     form.post('/langganan/trial', {
       onSuccess: () => {
-        toast.success('Akses premium Anda aktif selama 7 hari.', {
-          title: 'Trial Berhasil Diaktifkan',
-        });
+        toast.success('Akses premium Anda aktif selama 7 hari.', { title: 'Trial Berhasil Diaktifkan' });
       },
       onError: (errors) => {
-        toast.error(errors.error || 'Terjadi kesalahan. Silakan coba lagi.', {
-          title: 'Trial Gagal Diaktifkan',
-        });
-      }
+        toast.error(errors.error || 'Terjadi kesalahan. Silakan coba lagi.', { title: 'Trial Gagal Diaktifkan' });
+      },
     });
     return;
   }
@@ -348,7 +233,7 @@ const handleSelectPackage = (pkg) => {
   selectedPackage.value = pkg;
   form.paket = pkg.id;
   form.durasi_hari = pkg.durationDays;
-  form.nominal = (pkg.has_active_discount && pkg.active_price) ? pkg.active_price : (pkg.price ?? pkg.active_price ?? 0);
+  form.nominal = effectivePrice(pkg);
   form.bukti_transfer = null;
   filePreview.value = null;
   uploadError.value = null;
@@ -356,51 +241,21 @@ const handleSelectPackage = (pkg) => {
   isModalOpen.value = true;
 };
 
-const startTrial = () => {
-  isTrialInfoOpen.value = false;
-  handleSelectPackage(defaultMonthlyPackages[0]);
-};
-
-// Clipboard copying utility
-const copyBtnText = ref({
-  rek: 'Copy',
-  nominal: 'Copy'
-});
+const copyBtnText = ref({ rek: 'Salin rekening', nominal: 'Salin' });
 
 const handleCopy = (text, type) => {
   let contentToCopy = text;
   if (type === 'rek') {
     const match = String(text || '').match(/\d{6,}/);
-    if (match) {
-      contentToCopy = match[0];
-    }
+    if (match) contentToCopy = match[0];
   }
-
-  const doCopy = (val) => {
-    if (navigator?.clipboard?.writeText) {
-      return navigator.clipboard.writeText(val);
-    }
-    return new Promise((resolve, reject) => {
-      try {
-        const el = document.createElement('textarea');
-        el.value = val;
-        el.style.position = 'fixed';
-        el.style.opacity = '0';
-        document.body.appendChild(el);
-        el.select();
-        document.execCommand('copy');
-        document.body.removeChild(el);
-        resolve();
-      } catch (err) {
-        reject(err);
-      }
-    });
-  };
-
-  doCopy(contentToCopy).then(() => {
-    copyBtnText.value[type] = '✓ Copied';
+  const write = navigator?.clipboard?.writeText
+    ? navigator.clipboard.writeText(contentToCopy)
+    : Promise.resolve();
+  write.then(() => {
+    copyBtnText.value[type] = '✓ Tersalin';
     setTimeout(() => {
-      copyBtnText.value[type] = 'Copy';
+      copyBtnText.value[type] = type === 'rek' ? 'Salin rekening' : 'Salin';
     }, 1500);
   });
 };
@@ -408,7 +263,6 @@ const handleCopy = (text, type) => {
 const handleFileChange = (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
-
   uploadError.value = null;
   if (!/^image\/(jpe?g|png|webp)$/.test(file.type)) {
     uploadError.value = 'Format file tidak didukung. Hanya JPG/PNG/WEBP.';
@@ -418,17 +272,14 @@ const handleFileChange = (e) => {
     uploadError.value = 'Ukuran file melebihi 3 MB. Compress dulu atau pakai screenshot.';
     return;
   }
-
   form.bukti_transfer = file;
   const reader = new FileReader();
-  reader.onload = (ev) => {
-    filePreview.value = ev.target.result;
-  };
+  reader.onload = (ev) => { filePreview.value = ev.target.result; };
   reader.readAsDataURL(file);
 };
 
 const triggerFileInput = () => {
-  fileInput.value.click();
+  fileInput.value?.click();
 };
 
 const handleSubmit = () => {
@@ -436,14 +287,9 @@ const handleSubmit = () => {
     uploadError.value = 'Silakan upload bukti transfer Anda terlebih dahulu.';
     return;
   }
-
   form.post('/langganan/kirim', {
-    onSuccess: () => {
-      activeStep.value = 3;
-    },
-    onError: (errors) => {
-      uploadError.value = errors.error || 'Terjadi kesalahan. Silakan coba lagi.';
-    }
+    onSuccess: () => { activeStep.value = 3; },
+    onError: (errors) => { uploadError.value = errors.error || 'Terjadi kesalahan. Silakan coba lagi.'; },
   });
 };
 
@@ -454,228 +300,263 @@ const handleCloseModal = () => {
 };
 
 const handleKeydown = (e) => {
-  if (e.key !== 'Escape') return;
-  if (isTrialInfoOpen.value) {
-    isTrialInfoOpen.value = false;
-    return;
-  }
-  if (isModalOpen.value && !form.processing) {
+  if (e.key === 'Escape' && isModalOpen.value && !form.processing) {
     handleCloseModal();
   }
 };
 
-onMounted(() => {
-  window.addEventListener('keydown', handleKeydown);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleKeydown);
-});
+onMounted(() => window.addEventListener('keydown', handleKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
 </script>
 
 <template>
   <Head>
-    <title>Paket Langganan | Avenir Research</title>
-    <meta name="description" content="Pilih akses Avenir Research untuk riset ekuitas, berita pasar, Desk Brief, dan Avenir Terminal." />
-    <meta property="og:title" content="Paket Langganan | Avenir Research" />
-    <meta property="og:description" content="Akses riset dan intelijen pasar modal Indonesia dalam satu langganan." />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="/images/avenir-editorial-desk.webp" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <title>Paket Langganan | AvenirLabs</title>
+    <meta name="description" content="Pilih akses AvenirLabs: Gratis, Pro, Platinum, dan Institusi." />
+    <meta property="og:title" content="Paket Langganan | AvenirLabs" />
+    <meta property="og:description" content="Pro untuk membaca riset dan memantau pasar. Platinum menambahkan Terminal dan Ownership untuk memeriksa emiten sendiri." />
     <meta name="language" content="id-ID" />
   </Head>
 
-  <div class="avenir-v2 subscription-home">
+  <div class="avenir-v2 subscription-v4">
     <a href="#main-content" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="subscription" @auth-request="openAuth" />
 
-    <main id="main-content" tabindex="-1">
-      <section id="paket" class="pricing-section shell" aria-labelledby="pricing-title">
-        <div class="pricing-surface">
-          <div class="pricing-header">
-            <div class="pricing-heading-copy">
-              <p class="eyebrow">PAKET LANGGANAN</p>
-              <h1 id="pricing-title">Pilih akses AvenirLabs</h1>
-              <p class="pricing-subtitle">
-                Bandingkan fitur dan harga sebelum memilih paket.
-                <span class="pricing-subnote">Tanpa perpanjangan otomatis.</span>
-              </p>
-            </div>
-
-            <div class="billing-toggle-wrap">
-              <span class="billing-saving-badge">Hemat s/d 50%</span>
-              <div class="billing-toggle" role="group" aria-label="Pilih periode tagihan">
-                <button type="button" :class="{ active: billingCycle === 'bulan' }" :aria-pressed="billingCycle === 'bulan'" @click="billingCycle = 'bulan'">Bulanan</button>
-                <button type="button" :class="{ active: billingCycle === 'tahun' }" :aria-pressed="billingCycle === 'tahun'" @click="billingCycle = 'tahun'">Tahunan</button>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="(status === 'pending' && pendingSubmission) || status === 'active'" class="status-section" aria-live="polite">
-            <div v-if="status === 'pending' && pendingSubmission" class="status-banner pending-banner">
-              <div>
-                <span class="banner-label">MENUNGGU VERIFIKASI</span>
-                <strong>{{ getPaketLabel(pendingSubmission.paket) }}</strong>
-                <p>Bukti pembayaran Rp {{ pendingSubmission.nominal.toLocaleString('id-ID') }} sudah terkirim. Tim kami memverifikasinya maksimal 1×24 jam.</p>
-              </div>
-            </div>
-
-            <div v-else-if="status === 'active'" class="status-banner active-banner">
-              <div>
-                <span class="banner-label">PAKET AKTIF</span>
-                <strong>{{ currentPackage?.name || 'Akses premium Avenir' }}</strong>
-                <p>Akses Anda mencakup {{ activeAccess.join(', ') }}<template v-if="currentAccessEndsAt"> hingga {{ currentAccessEndsAt }}</template>.</p>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="activePackages.length" :key="billingCycle" class="pricing-grid">
-            <article
-              v-for="pkg in activePackages"
-              :key="pkg.id"
-              class="pricing-card"
-              :class="{
-                'featured-tier': isHighlightedPackage(pkg),
-                'is-current': isCurrentPackage(pkg),
-                'is-disabled': isPackageDisabled(pkg),
-                'is-mobile-expanded': isMobileExpanded(pkg.id),
-              }"
-            >
-              <button
-                type="button"
-                class="plan-head"
-                :aria-expanded="isMobileExpanded(pkg.id)"
-                @click="toggleMobilePackage(pkg.id)"
-              >
-                <span class="plan-head-top">
-                  <span class="plan-name-group">
-                    <span v-if="isCurrentPackage(pkg) || isPendingPackage(pkg)" class="plan-status-tag">
-                      {{ isCurrentPackage(pkg) ? 'Paket Anda' : 'Diproses' }}
-                    </span>
-                    <strong class="plan-title">{{ pkg.name }}</strong>
-                  </span>
-                  <span class="mobile-accordion-icon" aria-hidden="true">{{ isMobileExpanded(pkg.id) ? '−' : '+' }}</span>
-                </span>
-
-                <span v-if="pkg.has_active_discount" class="original-price">
-                  <del>Rp {{ pkg.priceStr }}</del>
-                  <span>Hemat {{ pkg.discount_percent }}%</span>
-                </span>
-
-                <span class="price-row">
-                  <span class="price-currency">Rp</span>
-                  <strong class="price-amount">{{ pkg.has_active_discount ? pkg.activePriceStr : pkg.priceStr }}</strong>
-                  <small>{{ pkg.durationDays > 31 ? '/ tahun' : '/ bulan' }}</small>
-                </span>
-
-                <span class="plan-tagline">
-                  {{ pkg.durationDays > 31 ? `Sekali bayar · setara Rp ${pkg.monthlyPriceStr}/bulan` : (pkg.saveText || 'Akses selama 30 hari') }}
-                </span>
-              </button>
-
-              <div class="plan-collapsible">
-                <div class="plan-divider" aria-hidden="true"></div>
-                <ul class="plan-features">
-                  <li v-for="feature in packageFeatures(pkg)" :key="feature">{{ feature }}</li>
-                </ul>
-                <button
-                  type="button"
-                  class="plan-button"
-                  :disabled="isPackageDisabled(pkg)"
-                  @click="handleSelectPackage(pkg)"
-                >
-                  {{ packageActionLabel(pkg) }}
-                </button>
-              </div>
-            </article>
-          </div>
-
-          <div v-else class="empty-packages" role="status">
-            <strong>Paket belum tersedia.</strong>
-            <span>Silakan kembali beberapa saat lagi atau hubungi tim Avenir.</span>
-          </div>
-
-          <div v-if="canShowTrialTrigger" class="trial-trigger-row">
-            <button type="button" class="trial-trigger-btn" @click="isTrialInfoOpen = true">
-              <span class="trial-trigger-prefix">Belum yakin? </span><strong>Coba gratis 7 hari</strong>
-            </button>
-          </div>
+    <main id="main-content" class="v4-shell" tabindex="-1">
+      <!-- Status Banner (jika pending atau aktif) -->
+      <div v-if="(status === 'pending' && pendingSubmission) || status === 'active'" class="v4-status-wrap" aria-live="polite">
+        <div v-if="status === 'pending' && pendingSubmission" class="v4-status-banner v4-status-pending">
+          <span class="v4-banner-label">Menunggu verifikasi</span>
+          <strong>{{ getPaketLabel(pendingSubmission.paket) }}</strong>
+          <p>Bukti pembayaran {{ formatRp(pendingSubmission.nominal) }} sudah terkirim. Tim kami memverifikasinya maksimal 1×24 jam.</p>
         </div>
+        <div v-else-if="status === 'active'" class="v4-status-banner v4-status-active">
+          <span class="v4-banner-label">Paket aktif</span>
+          <strong>{{ getPaketLabel(activeSubscriptionPackageId) }}</strong>
+          <p v-if="currentAccessEndsAt">Akses aktif hingga {{ currentAccessEndsAt }}.</p>
+        </div>
+      </div>
+
+      <!-- Hero -->
+      <section class="v4-hero">
+        <div>
+          <p class="v4-eyebrow">Langganan AvenirLabs</p>
+          <h1>Pilih akses sesuai cara Anda riset saham.</h1>
+          <p class="v4-lead">
+            Pro untuk membaca riset dan memantau pasar. Platinum menambahkan Terminal dan Ownership untuk memeriksa emiten sendiri.
+          </p>
+        </div>
+        <nav class="v4-anchor-nav" aria-label="Pintasan halaman">
+          <a href="#bandingkan">Bandingkan paket</a>
+          <a href="#institusi">Institusi</a>
+        </nav>
       </section>
 
-      <section class="comparison-section shell" aria-labelledby="comparison-title">
-        <div class="comparison-heading">
-          <div>
-            <p class="eyebrow">CAKUPAN AKSES</p>
-            <h2 id="comparison-title">Cakupan setiap paket.</h2>
-          </div>
-          <p>Basic untuk riset ekuitas. Pro untuk terminal dan pemantauan pasar. Platinum menggabungkan seluruh fitur + benefit VIP.</p>
+      <!-- Billing Toggle -->
+      <div class="v4-billing">
+        <div class="v4-seg" role="group" aria-label="Periode langganan">
+          <button
+            type="button"
+            :aria-pressed="billingCycle === 'bulan'"
+            @click="billingCycle = 'bulan'"
+          >
+            Bulanan
+          </button>
+          <button
+            type="button"
+            :aria-pressed="billingCycle === 'tahun'"
+            @click="billingCycle = 'tahun'"
+          >
+            Tahunan <small>Hemat ±{{ averageSavingPercent }}%</small>
+          </button>
         </div>
-        <div class="table-wrap">
-          <table class="comparison-table">
+        <p class="v4-billing-copy" aria-live="polite">
+          {{ billingCycle === 'tahun' ? 'Bayar sekali untuk 12 bulan' : 'Dibayar per bulan' }}
+        </p>
+      </div>
+
+      <!-- 3 Kartu Paket Individu -->
+      <section class="v4-cards" aria-label="Paket individu">
+        <!-- Gratis -->
+        <article class="v4-plan v4-plan-free">
+          <h2>Gratis</h2>
+          <p class="v4-what">Kenali isi AvenirLabs sebelum berlangganan.</p>
+          <p class="v4-money">Rp0</p>
+          <p class="v4-disclaimer">Tanpa biaya langganan</p>
+          <ul>
+            <li>Berita berlabel Gratis</li>
+            <li>Artikel berlabel Gratis</li>
+          </ul>
+          <Link href="/news" class="v4-cta v4-cta-alt">Jelajahi Gratis</Link>
+        </article>
+
+        <!-- Pro -->
+        <article class="v4-plan">
+          <h2>Pro</h2>
+          <p class="v4-what">Baca riset, pantau pasar, dan susun daftar saham.</p>
+          <p class="v4-money">
+            <span>{{ formatRp(effectivePrice(activeProPkg)) }}</span>
+            <span class="v4-unit">{{ billingCycle === 'tahun' ? '/ tahun' : '/ bulan' }}</span>
+          </p>
+          <p v-if="billingCycle === 'tahun'" class="v4-disclaimer">
+            <s>{{ formatRp(proYearRegular) }}</s>
+            <strong>Hemat {{ formatRp(proYearSave) }}</strong>
+            <br />Dibanding bayar bulanan 12 kali
+          </p>
+          <p v-else class="v4-disclaimer">Dibayar per bulan</p>
+          <ul>
+            <li>Berita Premium dan Artikel Premium</li>
+            <li>Riset: katalog laporan dan tesis emiten</li>
+            <li>Desk Brief: kondisi pasar dan rotasi sektor</li>
+            <li>Watchlist: Konsensus Screener</li>
+          </ul>
+          <button
+            type="button"
+            class="v4-cta"
+            :disabled="isPackageDisabled(activeProPkg)"
+            @click="handleSelectPackage(activeProPkg)"
+          >
+            {{ packageActionLabel(activeProPkg, 'Pilih Pro') }}
+          </button>
+        </article>
+
+        <!-- Platinum -->
+        <article class="v4-plan v4-plan-premium">
+          <h2>Platinum</h2>
+          <p class="v4-what">Bedah emiten, cek valuasi, dan telusuri kepemilikan.</p>
+          <p class="v4-money">
+            <span>{{ formatRp(effectivePrice(activePlatPkg)) }}</span>
+            <span class="v4-unit">{{ billingCycle === 'tahun' ? '/ tahun' : '/ bulan' }}</span>
+          </p>
+          <p v-if="billingCycle === 'tahun'" class="v4-disclaimer">
+            <s>{{ formatRp(platYearRegular) }}</s>
+            <strong>Hemat {{ formatRp(platYearSave) }}</strong>
+            <br />Dibanding bayar bulanan 12 kali
+          </p>
+          <p v-else class="v4-disclaimer">Dibayar per bulan</p>
+          <ul>
+            <li>Semua akses Pro</li>
+            <li>Terminal: Fundamental, Finansial, Technical &amp; Risk, Transaksi, Flow, Riset &amp; Artikel, Profile</li>
+            <li>Ownership: Pemegang Saham, Grup Konglomerasi, dan Smart Money</li>
+          </ul>
+          <button
+            type="button"
+            class="v4-cta"
+            :disabled="isPackageDisabled(activePlatPkg)"
+            @click="handleSelectPackage(activePlatPkg)"
+          >
+            {{ packageActionLabel(activePlatPkg, 'Pilih Platinum') }}
+          </button>
+        </article>
+      </section>
+
+      <!-- Perbandingan Akses per Menu -->
+      <section class="v4-section" id="bandingkan">
+        <h2>Bandingkan akses per menu</h2>
+        <p class="v4-sub">Terminal dan Ownership yang membedakan Platinum dari Pro.</p>
+        <div class="v4-matrix">
+          <table aria-label="Perbandingan akses paket individu">
             <thead>
               <tr>
-                <th>Fitur &amp; Benefit</th>
-                <th>Avenir Basic</th>
-                <th>Avenir Pro</th>
-                <th>Avenir Platinum</th>
+                <th scope="col">Fitur</th>
+                <th scope="col">Gratis</th>
+                <th scope="col">Pro</th>
+                <th scope="col">Platinum</th>
               </tr>
             </thead>
             <tbody>
-              <tr><th scope="row">Beranda &amp; Preview Publik</th><td>✓</td><td>✓</td><td>✓</td></tr>
-              <tr><th scope="row">Research Desk (Laporan Emiten)</th><td>✓</td><td>—</td><td>✓</td></tr>
-              <tr><th scope="row">Artikel Premium</th><td>✓</td><td>—</td><td>✓</td></tr>
-              <tr><th scope="row">Market News Premium</th><td>✓</td><td>—</td><td>✓</td></tr>
-              <tr><th scope="row">Desk Brief (Market Insights)</th><td>—</td><td>✓</td><td>✓</td></tr>
-              <tr><th scope="row">Ownership Intelligence</th><td>—</td><td>✓</td><td>✓</td></tr>
-              <tr><th scope="row">Avenir Terminal</th><td>—</td><td>✓</td><td>✓</td></tr>
-              <tr><th scope="row">Watchlist Saham</th><td>—</td><td>✓</td><td>✓</td></tr>
-              <tr><th scope="row">WhatsApp Group Premium Avenir</th><td>—</td><td>—</td><td>✓</td></tr>
-              <tr><th scope="row">Monthly Exclusive Webinar</th><td>—</td><td>—</td><td>✓</td></tr>
+              <tr v-for="row in comparisonRows" :key="row.label" :class="{ 'v4-match': row.highlight }">
+                <th scope="row">{{ row.label }}</th>
+                <td>
+                  <span v-if="row.gratis" class="v4-yes" aria-label="Termasuk">✓</span>
+                  <span v-else class="v4-no" aria-label="Tidak termasuk">—</span>
+                </td>
+                <td>
+                  <span v-if="row.pro" class="v4-yes" aria-label="Termasuk">✓</span>
+                  <span v-else class="v4-no" aria-label="Tidak termasuk">—</span>
+                </td>
+                <td>
+                  <span v-if="row.platinum" class="v4-yes" aria-label="Termasuk">✓</span>
+                  <span v-else class="v4-no" aria-label="Tidak termasuk">—</span>
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
+        <p class="v4-matrix-note">✓ Termasuk · — Tidak termasuk. Pembagian akses dan harga dapat diperbarui sesuai kebijakan produk.</p>
       </section>
 
-      <section class="faq-section shell" aria-labelledby="faq-title">
-        <div class="faq-intro">
-          <p class="eyebrow">SEBELUM BERLANGGANAN</p>
-          <h2 id="faq-title">Sebelum memilih.</h2>
-          <p>Ringkasan aktivasi, masa akses, dan pembayaran.</p>
+      <!-- Detail Tiap Fitur -->
+      <section class="v4-section" id="fitur">
+        <h2>Apa isi tiap fitur?</h2>
+        <p class="v4-sub">Nama dan isi menu mengacu pada platform AvenirLabs.</p>
+        <div class="v4-cards-detail">
+          <article v-for="card in featureCards" :key="card.title" class="v4-mod">
+            <h3>{{ card.title }}</h3>
+            <p>{{ card.desc }}</p>
+            <Link :href="card.href">{{ card.cta }}</Link>
+          </article>
         </div>
-        <div class="faq-list">
-          <article><h3>Berapa lama proses aktivasi?</h3><p>Setelah bukti transfer diunggah, tim kami melakukan verifikasi maksimal <strong>1×24 jam</strong>, dan umumnya lebih cepat pada hari kerja.</p></article>
-          <article><h3>Apa yang saya dapatkan?</h3><p>Akses mengikuti cakupan paket yang dipilih, termasuk katalog riset, artikel, Desk Brief, atau perangkat analisis Avenir.</p></article>
-          <article><h3>Apakah ada perpanjangan otomatis?</h3><p>Tidak. Pembayaran dilakukan satu kali melalui transfer. Akun kembali ke akses gratis setelah masa paket berakhir.</p></article>
-          <article><h3>Bagaimana jika bukti transfer ditolak?</h3><p>Kami akan mengirim alasan penolakan melalui email. Anda dapat mengunggah kembali bukti yang lebih jelas atau nominal yang sesuai.</p></article>
-          <article><h3>Apakah harga paket sudah final?</h3><p>Harga pada saat pembayaran berlaku sampai masa paket Anda berakhir, sekalipun ada penyesuaian harga setelahnya.</p></article>
+      </section>
+
+      <!-- Institusi -->
+      <section class="v4-section v4-teams" id="institusi">
+        <p class="v4-eyebrow">Tim investasi dan perusahaan</p>
+        <h2>AvenirLabs untuk Institusi</h2>
+        <p class="v4-sub">Pilih cakupan berdasarkan jumlah pengguna dan cara tim memakai data.</p>
+        <div class="v4-levels">
+          <div>
+            <h3>Akses Tim</h3>
+            <p>Akun pengguna bernama, onboarding, dan akses internal untuk tim riset atau investasi.</p>
+          </div>
+          <div>
+            <h3>Riset sesuai mandat</h3>
+            <p>Pantauan emiten, briefing analis, atau riset khusus dengan cakupan yang disepakati.</p>
+          </div>
+          <div>
+            <h3>Lisensi Data</h3>
+            <p>Integrasi, cakupan dataset, dan hak tampil ulang dibahas terpisah sesuai kebutuhan serta hak pakai.</p>
+          </div>
+        </div>
+        <a
+          :href="whatsappDemoUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="v4-cta v4-cta-inline"
+        >
+          Jadwalkan demo
+        </a>
+      </section>
+
+      <!-- FAQ -->
+      <section class="v4-section">
+        <h2>Pertanyaan sebelum memilih</h2>
+        <div class="v4-faq">
+          <details>
+            <summary>Mana yang cocok untuk saya?</summary>
+            <p>Pilih Pro jika kebutuhan utama Anda membaca laporan analis dan menyaring saham. Pilih Platinum jika Anda juga ingin membuka tabel Finansial, membandingkan Valuasi, atau menelusuri pemegang saham langsung di platform.</p>
+          </details>
+          <details>
+            <summary>Harga tahunan itu ditagih bagaimana?</summary>
+            <p>Harga yang tampil adalah total untuk 12 bulan, bukan harga bulanan yang dikalikan lagi. Pro hemat {{ formatRp(proYearSave) }} dan Platinum hemat {{ formatRp(platYearSave) }} dibanding membayar bulanan 12 kali.</p>
+          </details>
+          <details>
+            <summary>Apa bedanya Riset dan Terminal?</summary>
+            <p>Riset berisi laporan dan tesis yang ditulis analis. Terminal menyediakan tabel, metrik, dan grafik di halaman emiten agar Anda bisa memeriksa sendiri.</p>
+          </details>
+          <details>
+            <summary>Apakah semua data tersedia setiap waktu?</summary>
+            <p>Cakupan dan tanggal pembaruan berbeda menurut fitur, emiten, serta sumber. Misalnya, rincian Broker Summary hanya muncul untuk tanggal yang memiliki data. Periksa periode yang ditampilkan di tiap panel.</p>
+          </details>
+          <details>
+            <summary>Bolehkah akses individu dipakai untuk tim atau nasabah?</summary>
+            <p>Paket individu ditujukan bagi satu pengguna. Kebutuhan akun tim, distribusi ke klien, atau integrasi data dibahas lewat penawaran Institusi.</p>
+          </details>
         </div>
       </section>
     </main>
 
     <Footer />
-
-    <!-- Modal Trial 7 Hari (hanya muncul ketika user mengklik "Coba gratis 7 hari") -->
-    <Transition name="fade">
-      <div v-if="isTrialInfoOpen" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="trial-title" @click.self="isTrialInfoOpen = false">
-        <div class="trial-box">
-          <div class="modal-top-bar">
-            <p class="eyebrow">TRIAL PREMIUM</p>
-            <button class="modal-close-btn" type="button" aria-label="Tutup modal trial" @click="isTrialInfoOpen = false">Tutup</button>
-          </div>
-          <h2 id="trial-title">Coba gratis 7 hari</h2>
-          <p class="modal-copy">
-            Baca riset dan jelajahi fitur premium.<br />
-            Tidak diperpanjang otomatis.
-          </p>
-          <div class="modal-divider" aria-hidden="true"></div>
-          <div class="trial-actions-stack">
-            <button type="button" class="primary-action" @click="startTrial">Mulai trial gratis</button>
-            <button type="button" class="text-action" @click="isTrialInfoOpen = false">Lihat paket dulu</button>
-          </div>
-        </div>
-      </div>
-    </Transition>
 
     <!-- Modal Pembayaran Transfer 3 Langkah -->
     <Transition name="fade">
@@ -699,14 +580,14 @@ onBeforeUnmount(() => {
                 <span>REKENING TUJUAN</span>
                 <strong>{{ bankAccountInfo }}</strong>
                 <button type="button" :class="{ copied: copyBtnText.rek.includes('✓') }" @click="handleCopy(bankAccountInfo, 'rek')">
-                  {{ copyBtnText.rek.includes('✓') ? 'Tersalin' : 'Salin rekening' }}
+                  {{ copyBtnText.rek }}
                 </button>
               </div>
               <div class="amount-detail">
                 <span>NOMINAL TRANSFER</span>
-                <strong>Rp {{ (form.nominal || 0).toLocaleString('id-ID') }}</strong>
+                <strong>{{ formatRp(form.nominal) }}</strong>
                 <button type="button" :class="{ copied: copyBtnText.nominal.includes('✓') }" @click="handleCopy(String(form.nominal || 0), 'nominal')">
-                  {{ copyBtnText.nominal.includes('✓') ? '✓ Tersalin' : 'Salin' }}
+                  {{ copyBtnText.nominal }}
                 </button>
               </div>
             </div>
@@ -749,837 +630,682 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.subscription-home {
-  --sub-bg: #F5F8F6;
-  --sub-surface: #FFFFFF;
-  --sub-modal-surface: #FFFFFF;
-  --sub-featured-bg: #EDF5F0;
-  --sub-soft: #F2F6F4;
-  --sub-border: #D5E0D9;
-  --sub-ink: #101914;
-  --sub-muted: #52635A;
-  --sub-primary: #1C3327;
-  --sub-primary-hover: #14261D;
-  --sub-primary-ink: #FFFFFF;
-  --sub-accent: #1C3327;
-  --sub-overlay: rgba(16, 25, 20, 0.42);
-  --sub-shadow: 0 2px 10px rgba(16, 25, 20, 0.04);
-  --sub-modal-shadow: 0 24px 54px rgba(16, 25, 20, 0.18);
+.subscription-v4 {
+  --v4-bg: var(--brand-bg, #F4F6F0);
+  --v4-paper: var(--brand-surface, #FFFFFF);
+  --v4-ink: var(--brand-ink, #18251B);
+  --v4-soft: var(--brand-muted, #526457);
+  --v4-line: var(--brand-border, #CCD8CA);
+  --v4-wash: var(--brand-soft, #E6EEE3);
+  --v4-accent: var(--brand-accent, #265A3E);
+  --v4-accent-ink: var(--brand-primary-ink, #FFFFFF);
+  --v4-mint: #DCECD8;
+  --v4-forest: #204330;
+  --v4-pine: #C8DEC6;
+  --v4-focus: var(--brand-focus, #8A9D3D);
+  --v4-overlay: rgba(12, 28, 21, 0.66);
 
   min-height: 100dvh;
-  overflow-x: clip;
-  background: var(--sub-bg);
-  color: var(--sub-ink);
+  background: var(--v4-bg);
+  color: var(--v4-ink);
   font-family: var(--font-sans, 'Inter', system-ui, -apple-system, sans-serif);
   font-size: 16px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+  line-height: 1.55;
+  overflow-x: clip;
 }
 
-.subscription-home *,
-.subscription-home *::before,
-.subscription-home *::after {
-  box-sizing: border-box;
+:global(html[data-theme='dark']) .subscription-v4 {
+  --v4-bg: var(--brand-bg, #15221A);
+  --v4-paper: var(--brand-surface, #1D2E23);
+  --v4-ink: var(--brand-ink, #EFF6EC);
+  --v4-soft: var(--brand-muted, #BDD0C0);
+  --v4-line: var(--brand-border, #465E4C);
+  --v4-wash: var(--brand-soft, #253B2D);
+  --v4-accent: var(--brand-accent, #B9DBB6);
+  --v4-accent-ink: var(--brand-primary-ink, #183824);
+  --v4-mint: #DDEDDA;
+  --v4-forest: #264733;
+  --v4-pine: #CEE4CB;
+  --v4-focus: var(--brand-focus, #BFD47D);
+  --v4-overlay: rgba(8, 17, 13, 0.78);
 }
 
-.subscription-home button {
-  font-family: inherit;
-}
-
-.subscription-home a:focus-visible,
-.subscription-home button:focus-visible {
-  outline: 2px solid var(--sub-accent);
-  outline-offset: 2px;
-}
-
-.shell {
-  width: min(100% - 32px, 1180px);
+.v4-shell {
+  width: min(1120px, calc(100% - 40px));
   margin-inline: auto;
+  padding-bottom: 48px;
 }
 
-.eyebrow {
-  margin: 0;
-  color: var(--sub-accent);
+.v4-status-wrap {
+  padding-top: 20px;
+}
+
+.v4-status-banner {
+  border-radius: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--v4-line);
+  background: var(--v4-paper);
+}
+
+.v4-status-banner strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+}
+
+.v4-status-banner p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--v4-soft);
+}
+
+.v4-banner-label {
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--v4-accent);
+}
+
+.v4-hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 22px;
+  margin: 34px 0 24px;
+}
+
+.v4-eyebrow {
+  margin: 0;
+  color: var(--v4-accent);
+  font-size: 12px;
+  font-weight: 780;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
 }
 
-/* Main Pricing Container */
-.pricing-section {
-  padding-block: 28px 40px;
-}
-
-.pricing-surface {
-  background: var(--sub-surface);
-  border: 1px solid var(--sub-border);
-  border-radius: 16px;
-  padding: 28px 28px 24px;
-  box-shadow: var(--sub-shadow);
-}
-
-.pricing-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-bottom: 24px;
-}
-
-.pricing-heading-copy .eyebrow {
-  margin-bottom: 8px;
-}
-
-.pricing-heading-copy h1 {
-  margin: 0;
-  font-size: clamp(26px, 3vw, 36px);
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-  color: var(--sub-ink);
-}
-
-.pricing-subtitle {
-  margin: 8px 0 0;
-  color: var(--sub-muted);
-  font-size: 14.5px;
-  line-height: 1.55;
-}
-
-.pricing-subnote {
-  display: block;
-  margin-top: 2px;
-  font-size: 13px;
-}
-
-/* Billing Toggle */
-.billing-toggle-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
-
-.billing-saving-badge {
-  display: inline-block;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--sub-featured-bg);
-  color: var(--sub-accent);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-
-.billing-toggle {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--sub-border);
-  border-radius: 10px;
-  background: var(--sub-surface);
-}
-
-.billing-toggle button {
-  min-height: 36px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--sub-muted);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
-}
-
-.billing-toggle button.active {
-  background: var(--sub-primary);
-  color: var(--sub-primary-ink);
-  font-weight: 700;
-}
-
-/* Active / Pending Status Banner */
-.status-section {
-  margin-bottom: 20px;
-}
-
-.status-banner {
-  padding: 14px 16px;
-  border: 1px solid var(--sub-border);
-  border-radius: 12px;
-  background: var(--sub-soft);
-}
-
-.active-banner {
-  background: var(--sub-featured-bg);
-  border-color: var(--sub-accent);
-}
-
-.banner-label {
-  display: block;
-  color: var(--sub-accent);
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-
-.status-banner strong {
-  display: block;
-  margin-top: 2px;
-  font-size: 16px;
-  font-weight: 800;
-}
-
-.status-banner p {
-  margin: 4px 0 0;
-  color: var(--sub-muted);
-  font-size: 13.5px;
-}
-
-/* Pricing Grid */
-.pricing-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  align-items: stretch;
-}
-
-.pricing-card {
-  display: flex;
-  flex-direction: column;
-  background: var(--sub-surface);
-  border: 1px solid var(--sub-border);
-  border-radius: 14px;
-  padding: 20px;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
-}
-
-.pricing-card.featured-tier {
-  background: var(--sub-featured-bg);
-  border: 1.5px solid var(--sub-accent);
-}
-
-.pricing-card.is-current {
-  border: 2px solid var(--sub-accent);
-}
-
-.plan-head {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  color: inherit;
-  cursor: default;
-  display: flex;
-  flex-direction: column;
-}
-
-.plan-head-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.plan-name-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.plan-status-tag {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--sub-primary);
-  color: var(--sub-primary-ink);
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.plan-title {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--sub-ink);
-  line-height: 1.3;
-}
-
-.mobile-accordion-icon {
-  display: none;
-  font-size: 20px;
+.v4-hero h1 {
+  font-family: Georgia, 'Times New Roman', serif;
   font-weight: 400;
-  line-height: 1;
-  color: var(--sub-muted);
+  font-size: clamp(34px, 5vw, 58px);
+  line-height: 1.07;
+  letter-spacing: -0.045em;
+  margin: 8px 0 11px;
+  max-width: 740px;
+  color: var(--v4-ink);
 }
 
-.original-price {
+.v4-lead {
+  margin: 0;
+  color: var(--v4-soft);
+  max-width: 650px;
+  font-size: 16px;
+}
+
+.v4-anchor-nav {
+  display: flex;
+  gap: 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.v4-anchor-nav a {
+  color: var(--v4-accent);
+  text-decoration: none;
+}
+
+.v4-anchor-nav a:hover {
+  text-decoration: underline;
+}
+
+.v4-billing {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  color: var(--sub-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
 }
 
-.original-price span {
-  color: var(--sub-accent);
-  font-weight: 700;
+.v4-billing-copy {
+  margin: 0;
+  font-size: 13px;
+  color: var(--v4-soft);
+}
+
+.v4-seg {
+  display: inline-flex;
+  gap: 3px;
+  background: var(--v4-wash);
+  padding: 4px;
+  border-radius: 9px;
+}
+
+.v4-seg button {
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--v4-soft);
+  font-weight: 680;
+  font-size: 14px;
+  padding: 6px 12px;
+  min-height: 36px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.v4-seg button[aria-pressed='true'] {
+  background: var(--v4-paper);
+  color: var(--v4-ink);
+  box-shadow: 0 1px 5px rgba(17, 35, 25, 0.14);
+}
+
+.v4-seg small {
+  color: var(--v4-accent);
+  font-weight: 740;
+  margin-left: 4px;
   font-size: 11px;
 }
 
-.price-row {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 3px;
-  margin-top: 8px;
-  font-variant-numeric: tabular-nums;
+.v4-cards {
+  display: grid;
+  grid-template-columns: 0.84fr 1fr 1fr;
+  gap: 13px;
 }
 
-.price-currency,
-.price-amount {
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-  color: var(--sub-ink);
-}
-
-.price-row small {
-  margin-left: 3px;
-  color: var(--sub-muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.plan-tagline {
-  margin-top: 6px;
-  color: var(--sub-muted);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.plan-collapsible {
-  flex: 1;
+.v4-plan {
+  padding: 22px;
+  min-width: 0;
+  background: var(--v4-paper);
+  border: 1px solid var(--v4-line);
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
 }
 
-.plan-divider {
-  height: 1px;
-  background: var(--sub-border);
-  margin: 14px 0;
+.v4-plan-premium {
+  background: var(--v4-forest);
+  color: #F4F9F1;
+  border-color: var(--v4-forest);
 }
 
-.plan-features {
-  margin: 0 0 18px;
-  padding: 0;
+.v4-plan h2 {
+  margin: 0;
+  font-weight: 800;
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+
+.v4-what {
+  min-height: 48px;
+  line-height: 1.35;
+  margin: 6px 0 13px;
+  color: var(--v4-soft);
+  font-size: 15px;
+}
+
+.v4-plan-premium .v4-what,
+.v4-plan-premium .v4-disclaimer {
+  color: var(--v4-pine);
+}
+
+.v4-money {
+  margin: 0;
+  font-size: clamp(28px, 3.2vw, 40px);
+  font-weight: 780;
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.v4-unit {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.v4-disclaimer {
+  color: var(--v4-soft);
+  font-size: 13px;
+  min-height: 45px;
+  margin: 5px 0 10px;
+  line-height: 1.4;
+}
+
+.v4-disclaimer strong {
+  color: var(--v4-accent);
+}
+
+.v4-plan-premium .v4-disclaimer strong {
+  color: #E2F4D0;
+}
+
+.v4-disclaimer s {
+  margin-right: 6px;
+}
+
+.v4-plan ul {
   list-style: none;
   display: grid;
-  gap: 7px;
+  gap: 9px;
+  border-top: 1px solid var(--v4-line);
+  padding: 14px 0 0;
+  margin: 0 0 22px;
+  font-size: 14px;
 }
 
-.plan-features li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: var(--sub-ink);
+.v4-plan-premium ul {
+  border-color: rgba(115, 146, 121, 0.46);
 }
 
-.plan-features li::before {
+.v4-plan li {
+  display: grid;
+  grid-template-columns: 1rem 1fr;
+  gap: 5px;
+}
+
+.v4-plan li::before {
   content: '✓';
-  flex: none;
-  color: var(--sub-accent);
+  color: var(--v4-accent);
   font-weight: 800;
 }
 
-.plan-button {
-  width: 100%;
-  min-height: 44px;
+.v4-plan-premium li::before {
+  color: #D4EBBF;
+}
+
+.v4-cta {
   margin-top: auto;
-  padding: 0 16px;
-  border: 1px solid var(--sub-primary);
-  border-radius: 10px;
-  background: var(--sub-primary);
-  color: var(--sub-primary-ink);
-  font-size: 13.5px;
-  font-weight: 700;
+  min-height: 44px;
+  background: var(--v4-accent);
+  color: var(--v4-accent-ink);
+  border: 1px solid var(--v4-accent);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 750;
+  font-size: 14px;
+  text-align: center;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
 }
 
-.plan-button:hover:not(:disabled) {
-  background: var(--sub-primary-hover);
-  border-color: var(--sub-primary-hover);
-}
-
-.plan-button:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.plan-button:disabled {
-  border-color: var(--sub-border);
-  background: var(--sub-soft);
-  color: var(--sub-muted);
+.v4-cta:disabled {
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
-.empty-packages {
-  min-height: 160px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
-  padding: 24px;
-  border: 1px solid var(--sub-border);
-  border-radius: 12px;
+.v4-plan-premium .v4-cta {
+  background: var(--v4-mint);
+  border-color: var(--v4-mint);
+  color: #183824;
 }
 
-/* Trial Trigger Link below pricing grid */
-.trial-trigger-row {
-  margin-top: 20px;
-  padding-top: 6px;
-  display: flex;
-  align-items: center;
-}
-
-.trial-trigger-btn {
-  padding: 6px 0;
-  border: 0;
+.v4-cta-alt {
   background: transparent;
-  color: var(--sub-ink);
-  font-size: 14px;
-  cursor: pointer;
-  text-align: left;
-  transition: color 150ms ease;
+  color: var(--v4-accent);
 }
 
-.trial-trigger-btn strong {
-  color: var(--sub-accent);
-  font-weight: 700;
+.v4-cta-inline {
+  margin-top: 0;
+  width: fit-content;
 }
 
-.trial-trigger-btn:hover strong {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.v4-cta:hover:not(:disabled) {
+  filter: brightness(0.92);
 }
 
-/* Comparison Table Section */
-.comparison-section {
-  padding-block: 12px 44px;
+.v4-section {
+  margin: 44px 0;
 }
 
-.comparison-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-bottom: 18px;
-}
-
-.comparison-heading .eyebrow {
-  margin-bottom: 6px;
-}
-
-.comparison-heading h2,
-.faq-intro h2 {
+.v4-section h2 {
   margin: 0;
-  font-size: clamp(22px, 2.5vw, 28px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  font-size: clamp(24px, 4vw, 34px);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  font-weight: 750;
 }
 
-.comparison-heading > p {
-  max-width: 48ch;
-  margin: 0;
-  color: var(--sub-muted);
-  font-size: 14px;
+.v4-sub {
+  color: var(--v4-soft);
+  margin: 6px 0 0;
+  font-size: 15px;
 }
 
-.table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--sub-border);
-  border-radius: 14px;
-  background: var(--sub-surface);
+.v4-matrix {
+  margin-top: 15px;
+  border: 1px solid var(--v4-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--v4-paper);
 }
 
-.comparison-table {
+.v4-matrix table {
   width: 100%;
   border-collapse: collapse;
+  text-align: left;
+  table-layout: fixed;
   font-size: 14px;
 }
 
-.comparison-table th,
-.comparison-table td {
-  padding: 13px 16px;
-  border-bottom: 1px solid var(--sub-border);
-  text-align: left;
+.v4-matrix th,
+.v4-matrix td {
+  padding: 11px;
+  border-bottom: 1px solid var(--v4-line);
+  vertical-align: middle;
 }
 
-.comparison-table tbody tr:last-child th,
-.comparison-table tbody tr:last-child td {
-  border-bottom: 0;
+.v4-matrix thead th {
+  background: var(--v4-wash);
+  font-weight: 750;
 }
 
-.comparison-table thead th {
-  background: var(--sub-soft);
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.v4-matrix thead th:first-child {
+  width: 48%;
 }
 
-.comparison-table thead th:first-child {
-  width: 36%;
-}
-
-.comparison-table tbody th {
-  font-weight: 600;
-}
-
-.comparison-table td {
-  color: var(--sub-muted);
-  font-weight: 700;
+.v4-matrix th:not(:first-child),
+.v4-matrix td {
   text-align: center;
 }
 
-.comparison-table td:nth-child(4),
-.comparison-table thead th:nth-child(4) {
-  background: var(--sub-featured-bg);
-  color: var(--sub-accent);
+.v4-matrix tbody th {
+  font-weight: 650;
 }
 
-/* FAQ Section */
-.faq-section {
-  display: grid;
-  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 2fr);
-  gap: 32px;
-  padding-block: 12px 56px;
-}
-
-.faq-intro .eyebrow {
-  margin-bottom: 8px;
-}
-
-.faq-intro > p:last-child {
-  margin: 8px 0 0;
-  color: var(--sub-muted);
-  font-size: 14px;
-}
-
-.faq-list {
-  background: var(--sub-surface);
-  border: 1px solid var(--sub-border);
-  border-radius: 14px;
-  padding: 8px 24px;
-}
-
-.faq-list article {
-  padding-block: 18px;
-  border-bottom: 1px solid var(--sub-border);
-}
-
-.faq-list article:last-child {
+.v4-matrix tbody tr:last-child > * {
   border-bottom: 0;
 }
 
-.faq-list h3 {
-  margin: 0 0 6px;
+.v4-yes {
+  color: var(--v4-accent);
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 850;
 }
 
-.faq-list p {
+.v4-no {
+  color: var(--v4-soft);
+}
+
+.v4-match td:last-child {
+  background: color-mix(in srgb, var(--v4-wash) 45%, var(--v4-paper));
+}
+
+.v4-matrix-note {
+  margin: 9px 0 0;
+  font-size: 13px;
+  color: var(--v4-soft);
+}
+
+.v4-cards-detail {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.v4-mod {
+  border-top: 2px solid var(--v4-accent);
+  border-radius: 6px;
+  background: var(--v4-paper);
+  border-right: 1px solid var(--v4-line);
+  border-bottom: 1px solid var(--v4-line);
+  border-left: 1px solid var(--v4-line);
+  padding: 15px 16px;
+}
+
+.v4-mod h3 {
   margin: 0;
-  color: var(--sub-muted);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
 }
 
-/* Modals: Trial 7 Hari & Payment */
+.v4-mod p {
+  font-size: 14px;
+  color: var(--v4-soft);
+  margin: 5px 0 0;
+}
+
+.v4-mod a {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 690;
+  margin-top: 8px;
+  color: var(--v4-accent);
+  text-decoration: none;
+}
+
+.v4-mod a:hover {
+  text-decoration: underline;
+}
+
+.v4-teams {
+  border: 1px solid var(--v4-line);
+  background: var(--v4-wash);
+  border-radius: 13px;
+  padding: 24px;
+}
+
+.v4-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0 18px;
+}
+
+.v4-levels div {
+  border-left: 1px solid var(--v4-line);
+  padding-left: 12px;
+}
+
+.v4-levels h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 720;
+}
+
+.v4-levels p {
+  color: var(--v4-soft);
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+
+.v4-faq {
+  margin-top: 13px;
+}
+
+.v4-faq details {
+  border-top: 1px solid var(--v4-line);
+  padding: 10px 0;
+}
+
+.v4-faq details:last-child {
+  border-bottom: 1px solid var(--v4-line);
+}
+
+.v4-faq summary {
+  cursor: pointer;
+  font-weight: 680;
+  min-height: 28px;
+}
+
+.v4-faq details p {
+  margin: 0;
+  padding: 6px 0 8px;
+  color: var(--v4-soft);
+  font-size: 15px;
+}
+
+/* Modal Pembayaran */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  z-index: 60;
+  display: grid;
+  place-items: center;
   padding: 16px;
-  background: var(--sub-overlay);
-  backdrop-filter: blur(4px);
+  background: var(--v4-overlay);
 }
 
-.trial-box,
 .modal-box {
-  position: relative;
-  width: min(100%, 440px);
+  width: min(100%, 480px);
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
-  background: var(--sub-modal-surface);
-  color: var(--sub-ink);
-  border: 1px solid var(--sub-border);
-  border-radius: 16px;
-  padding: 24px;
-  box-shadow: var(--sub-modal-shadow);
-}
-
-.modal-box {
-  width: min(100%, 500px);
+  border-radius: 14px;
+  border: 1px solid var(--v4-line);
+  background: var(--v4-paper);
+  color: var(--v4-ink);
+  padding: 22px;
 }
 
 .modal-top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
-.modal-close-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 34px;
-  padding: 4px 12px;
-  border: 1px solid var(--sub-border);
-  border-radius: 8px;
-  background: var(--sub-surface);
-  color: var(--sub-ink);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 150ms ease, border-color 150ms ease;
-}
-
-.modal-close-btn:hover {
-  background: var(--sub-soft);
-  border-color: var(--sub-accent);
-}
-
-.trial-box h2 {
-  margin: 0 0 10px;
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.modal-copy {
-  margin: 0;
-  color: var(--sub-muted);
-  font-size: 14.5px;
-  line-height: 1.55;
-}
-
-.modal-divider {
-  height: 1px;
-  background: var(--sub-border);
-  margin: 18px 0;
-}
-
-.trial-actions-stack {
-  display: grid;
-  gap: 10px;
-}
-
-.primary-action,
-.secondary-action {
-  width: 100%;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 16px;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
-}
-
-.primary-action {
-  border: 1px solid var(--sub-primary);
-  background: var(--sub-primary);
-  color: var(--sub-primary-ink);
-}
-
-.primary-action:hover:not(:disabled) {
-  background: var(--sub-primary-hover);
-  border-color: var(--sub-primary-hover);
-}
-
-.primary-action:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.secondary-action {
-  border: 1px solid var(--sub-border);
-  background: transparent;
-  color: var(--sub-ink);
-}
-
-.secondary-action:hover:not(:disabled) {
-  background: var(--sub-soft);
-}
-
-.text-action {
-  width: 100%;
-  min-height: 36px;
-  border: 0;
-  background: transparent;
-  color: var(--sub-accent);
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
-  text-align: center;
-}
-
-.text-action:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* Payment Stepper Details */
 .step-progress {
   display: flex;
   gap: 6px;
 }
 
 .step-progress span {
-  width: 28px;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--sub-border);
-  font-size: 0;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--v4-line);
+  color: var(--v4-soft);
 }
 
 .step-progress span.active {
-  background: var(--sub-primary);
+  background: var(--v4-accent);
+  color: var(--v4-accent-ink);
+  border-color: var(--v4-accent);
 }
 
 .step-progress span.complete {
-  background: var(--sub-accent);
+  background: var(--v4-wash);
+  color: var(--v4-ink);
+}
+
+.modal-close-btn {
+  border: 1px solid var(--v4-line);
+  background: transparent;
+  color: var(--v4-ink);
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .modal-step h2 {
   margin: 0 0 6px;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 800;
-  line-height: 1.25;
 }
 
 .modal-subtitle {
-  margin: 0 0 18px;
-  color: var(--sub-muted);
-  font-size: 14px;
-  line-height: 1.5;
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  color: var(--v4-soft);
 }
 
-.selected-package {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 14px;
-  border: 1px solid var(--sub-border);
+.selected-package,
+.account-detail,
+.amount-detail {
+  border: 1px solid var(--v4-line);
+  background: var(--v4-wash);
   border-radius: 10px;
-  background: var(--sub-featured-bg);
-  margin-bottom: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
 }
 
 .selected-package span,
-.bank-details span {
-  color: var(--sub-muted);
-  font-size: 11px;
+.account-detail span,
+.amount-detail span {
+  display: block;
+  font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
+  color: var(--v4-soft);
 }
 
-.selected-package strong {
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.bank-details {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.account-detail,
-.amount-detail {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--sub-border);
-  border-radius: 10px;
-  background: var(--sub-soft);
-}
-
-.account-detail > span,
-.account-detail > strong,
-.amount-detail > span,
-.amount-detail > strong {
-  grid-column: 1;
-}
-
-.account-detail strong {
-  font-size: 13.5px;
-  font-weight: 700;
-}
-
-.amount-detail {
-  border-color: var(--sub-accent);
-  background: var(--sub-surface);
-}
-
+.selected-package strong,
+.account-detail strong,
 .amount-detail strong {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--sub-accent);
+  display: block;
+  margin-top: 3px;
+  font-size: 15px;
 }
 
-.bank-details button {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  padding: 7px 12px;
-  border: 1px solid var(--sub-border);
-  border-radius: 8px;
-  background: var(--sub-surface);
-  color: var(--sub-ink);
+.account-detail button,
+.amount-detail button {
+  margin-top: 8px;
+  border: 1px solid var(--v4-line);
+  background: var(--v4-paper);
+  color: var(--v4-ink);
+  border-radius: 6px;
+  padding: 4px 10px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  white-space: nowrap;
-}
-
-.bank-details button:hover,
-.bank-details button.copied {
-  background: var(--sub-primary);
-  border-color: var(--sub-primary);
-  color: var(--sub-primary-ink);
 }
 
 .info-note {
-  margin: 0 0 18px;
-  padding: 10px 12px;
+  font-size: 12.5px;
+  color: var(--v4-soft);
+  margin: 8px 0 16px;
+}
+
+.hidden-file-input {
+  display: none;
+}
+
+.upload-zone {
+  width: 100%;
+  min-height: 120px;
+  border: 1.5px dashed var(--v4-line);
+  border-radius: 10px;
+  background: var(--v4-wash);
+  color: var(--v4-ink);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  margin-bottom: 16px;
+  cursor: pointer;
+}
+
+.upload-placeholder strong {
+  display: block;
+  font-size: 14px;
+}
+
+.upload-placeholder small {
+  color: var(--v4-soft);
+  font-size: 12px;
+}
+
+.upload-preview img {
+  max-height: 140px;
   border-radius: 8px;
-  background: rgba(180, 83, 9, 0.1);
-  border-left: 3px solid var(--status-warn, #B45309);
-  color: var(--sub-ink);
-  font-size: 13px;
-  line-height: 1.5;
+  margin-inline: auto;
+}
+
+.upload-error {
+  background: var(--status-down-soft, rgba(185, 28, 28, 0.12));
+  color: var(--status-down, #B91C1C);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  margin-bottom: 12px;
 }
 
 .modal-actions {
@@ -1587,206 +1313,123 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
-.hidden-file-input {
-  display: none;
-}
-
-.upload-error {
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--status-down, #B91C1C);
+.primary-action,
+.secondary-action {
+  flex: 1;
+  min-height: 42px;
   border-radius: 8px;
-  background: var(--status-down-soft, rgba(185, 28, 28, 0.1));
-  color: var(--status-down, #B91C1C);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.upload-zone {
-  width: 100%;
-  min-height: 148px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
-  border: 2px dashed var(--sub-border);
-  border-radius: 12px;
-  background: var(--sub-soft);
-  cursor: pointer;
-  margin-bottom: 16px;
-}
-
-.upload-zone:hover,
-.upload-zone.has-file {
-  border-color: var(--sub-accent);
-  background: var(--sub-featured-bg);
-}
-
-.upload-placeholder,
-.upload-preview {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  text-align: center;
-}
-
-.upload-placeholder strong {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
+  cursor: pointer;
 }
 
-.upload-placeholder small,
-.upload-preview small {
-  color: var(--sub-muted);
-  font-size: 12px;
+.primary-action {
+  background: var(--v4-accent);
+  color: var(--v4-accent-ink);
+  border: 1px solid var(--v4-accent);
 }
 
-.upload-preview img {
-  max-height: 130px;
-  max-width: 100%;
-  object-fit: contain;
-  border-radius: 8px;
-  border: 1px solid var(--sub-border);
-}
-
-.success-step {
-  text-align: center;
+.secondary-action {
+  background: transparent;
+  color: var(--v4-ink);
+  border: 1px solid var(--v4-line);
 }
 
 .success-mark {
-  width: 52px;
-  height: 52px;
-  margin: 0 auto 14px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
-  border: 2px solid var(--status-up, #15803D);
-  background: var(--status-up-soft, rgba(21, 128, 61, 0.12));
-  color: var(--status-up, #15803D);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 22px;
+  background: var(--v4-accent);
+  color: var(--v4-accent-ink);
+  display: grid;
+  place-items: center;
+  font-size: 20px;
   font-weight: 800;
+  margin-bottom: 12px;
 }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 180ms ease;
+@media (max-width: 760px) {
+  .v4-shell {
+    width: calc(100% - 32px);
+  }
+
+  .v4-hero {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin: 24px 0 16px;
+  }
+
+  .v4-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .v4-plan-free {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .v4-cards-detail {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .v4-section {
+    margin: 33px 0;
+  }
 }
 
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
+@media (max-width: 500px) {
+  .v4-hero h1 {
+    font-size: 36px;
+  }
 
-/* Mobile Layout (Accordion Packages so all 3 names + prices are immediately visible) */
-@media (max-width: 900px) {
-  .pricing-grid {
+  .v4-cards,
+  .v4-cards-detail,
+  .v4-levels {
     grid-template-columns: 1fr;
   }
 
-  .plan-head {
-    cursor: pointer;
+  .v4-plan-free {
+    grid-column: auto;
   }
 
-  .mobile-accordion-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .v4-plan,
+  .v4-teams {
+    padding: 17px;
   }
 
-  .pricing-card:not(.is-mobile-expanded) .plan-collapsible {
-    display: none;
+  .v4-what,
+  .v4-disclaimer {
+    min-height: auto;
   }
 
-  .pricing-card:not(.is-mobile-expanded) .plan-tagline {
-    display: none;
+  .v4-billing-copy {
+    max-width: 110px;
+    text-align: right;
+    font-size: 12px;
   }
 
-  .faq-section {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-}
-
-@media (max-width: 600px) {
-  .shell {
-    width: min(100% - 20px, 1180px);
+  .v4-seg button {
+    padding: 5px 9px;
   }
 
-  .pricing-section {
-    padding-block: 16px 28px;
+  .v4-matrix th,
+  .v4-matrix td {
+    padding: 8px 4px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
   }
 
-  .pricing-surface {
-    padding: 20px 16px;
-    border-radius: 14px;
+  .v4-matrix thead th:first-child,
+  .v4-matrix tbody th {
+    padding-left: 8px;
   }
 
-  .pricing-header {
-    gap: 14px;
-    margin-bottom: 18px;
-  }
-
-  .billing-toggle-wrap {
-    align-items: flex-start;
-  }
-
-  .pricing-card {
-    padding: 16px;
-  }
-
-  .trial-trigger-row {
-    margin-top: 16px;
-  }
-
-  .trial-trigger-prefix {
-    display: none;
-  }
-
-  .account-detail,
-  .amount-detail {
-    grid-template-columns: 1fr;
-  }
-
-  .bank-details button {
-    grid-column: 1;
-    grid-row: auto;
-    width: fit-content;
-    margin-top: 6px;
+  .v4-matrix thead th:first-child {
+    width: 42%;
   }
 
   .modal-actions {
     flex-direction: column;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .subscription-home *,
-  .subscription-home *::before,
-  .subscription-home *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* Dark Mode Override (Darker background, elevated cards/modals, high-contrast buttons) */
-:global(html[data-theme='dark']) .subscription-home {
-  --sub-bg: #08110D;
-  --sub-surface: #14241C;
-  --sub-modal-surface: #1C3327;
-  --sub-featured-bg: #1C3327;
-  --sub-soft: #0D1913;
-  --sub-border: #263F32;
-  --sub-ink: #ECF3EE;
-  --sub-muted: #97AEA1;
-  --sub-primary: #4CC98D;
-  --sub-primary-hover: #62D89F;
-  --sub-primary-ink: #07140D;
-  --sub-accent: #5CD69C;
-  --sub-overlay: rgba(4, 10, 7, 0.78);
-  --sub-shadow: none;
-  --sub-modal-shadow: 0 24px 54px rgba(0, 0, 0, 0.55);
-  color-scheme: dark;
 }
 </style>

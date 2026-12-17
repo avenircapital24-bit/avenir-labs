@@ -4,25 +4,25 @@
 
 :root,
 html[data-theme='light'] {
-  --brand-bg: #F5F8F6;
-  --brand-paper: #F5F8F6;
+  --brand-bg: #F4F6F0;
+  --brand-paper: #F4F6F0;
   --brand-surface: #FFFFFF;
   --brand-card-elevated: #FFFFFF;
-  --brand-soft: #EDF3EF;
+  --brand-soft: #E6EEE3;
   --brand-header: #FFFFFF;
-  --brand-header-text: #101914;
-  --brand-ink: #101914;
-  --brand-muted: #52635A;
-  --brand-nav: #2F4A3B;
-  --brand-border: #CFDAD3;
-  --brand-primary: #1C3327;
-  --brand-primary-hover: #14261D;
+  --brand-header-text: #18251B;
+  --brand-ink: #18251B;
+  --brand-muted: #526457;
+  --brand-nav: #204330;
+  --brand-border: #CCD8CA;
+  --brand-primary: #265A3E;
+  --brand-primary-hover: #204330;
   --brand-primary-ink: #FFFFFF;
-  --brand-accent: #1C3327;
-  --brand-link: #1C3327;
-  --brand-link-hover: #2A523D;
-  --brand-focus: #1C3327;
-  --brand-emerald: #1C3327;
+  --brand-accent: #265A3E;
+  --brand-link: #265A3E;
+  --brand-link-hover: #204330;
+  --brand-focus: #8A9D3D;
+  --brand-emerald: #265A3E;
 
   /* Status & Data Pasar (terpisah dari warna brand) */
   --status-up: #15803D;
@@ -34,25 +34,25 @@ html[data-theme='light'] {
 }
 
 html[data-theme='dark'] {
-  --brand-bg: #08110D;
-  --brand-paper: #08110D;
-  --brand-surface: #14241C;
-  --brand-card-elevated: #1C3327;
-  --brand-soft: #101E17;
-  --brand-header: #0B1611;
-  --brand-header-text: #ECF3EE;
-  --brand-ink: #ECF3EE;
-  --brand-muted: #97AEA1;
-  --brand-nav: #B4C8BC;
-  --brand-border: #263F32;
-  --brand-primary: #4CC98D;
-  --brand-primary-hover: #62D89F;
-  --brand-primary-ink: #07140D;
-  --brand-accent: #5CD69C;
-  --brand-link: #5CD69C;
-  --brand-link-hover: #7AE3B1;
-  --brand-focus: #5CD69C;
-  --brand-emerald: #5CD69C;
+  --brand-bg: #15221A;
+  --brand-paper: #15221A;
+  --brand-surface: #1D2E23;
+  --brand-card-elevated: #1D2E23;
+  --brand-soft: #253B2D;
+  --brand-header: #15221A;
+  --brand-header-text: #EFF6EC;
+  --brand-ink: #EFF6EC;
+  --brand-muted: #BDD0C0;
+  --brand-nav: #CEE4CB;
+  --brand-border: #465E4C;
+  --brand-primary: #B9DBB6;
+  --brand-primary-hover: #CEE4CB;
+  --brand-primary-ink: #183824;
+  --brand-accent: #B9DBB6;
+  --brand-link: #B9DBB6;
+  --brand-link-hover: #DDEDDA;
+  --brand-focus: #BFD47D;
+  --brand-emerald: #B9DBB6;
 
   /* Status & Data Pasar (terpisah dari warna brand) */
   --status-up: #34D399;
@@ -106,13 +106,13 @@ html[data-theme='dark'] .editorial-bg-theme {
   --color-status-down: var(--status-down);
   --color-status-warn: var(--status-warn);
 
-  --color-avenir-bg: #08110D;
-  --color-avenir-surface: #14241C;
+  --color-avenir-bg: #15221A;
+  --color-avenir-surface: #1D2E23;
   --color-avenir-surface-hover: rgba(255, 255, 255, 0.04);
-  --color-avenir-border: rgba(255, 255, 255, 0.08);
-  --color-avenir-neon: #4CC98D;
-  --color-avenir-neon-glow: rgba(76, 201, 141, 0.22);
-  --color-avenir-text-muted: #97AEA1;
+  --color-avenir-border: rgba(206, 228, 203, 0.14);
+  --color-avenir-neon: #B9DBB6;
+  --color-avenir-neon-glow: rgba(185, 219, 182, 0.22);
+  --color-avenir-text-muted: #BDD0C0;
   
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', Arial, sans-serif;
   --font-heading:   var(--font-sans);

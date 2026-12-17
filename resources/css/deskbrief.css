@@ -10,20 +10,20 @@ html[data-theme='dark'],
   --sans: var(--font-sans) !important;
   --mono: var(--font-sans) !important;
 
-  /* Background & Surface */
-  --bg: #070E0B !important;
-  --panel: #0E1714 !important;
-  --panel-alt: #13201B !important;
+  /* Background & Surface (v4 Dark Palette) */
+  --bg: #15221A !important;
+  --panel: #1D2E23 !important;
+  --panel-alt: #253B2D !important;
   --terminal-shell-bg: var(--bg) !important;
 
   /* Border */
-  --border: #1D2E26 !important;
-  --border-soft: #16231D !important;
+  --border: #465E4C !important;
+  --border-soft: #2B4234 !important;
 
   /* Text */
-  --text: #E6EFE9 !important;
-  --text-dim: #8DA79A !important;
-  --text-dimmer: #5A7268 !important;
+  --text: #EFF6EC !important;
+  --text-dim: #BDD0C0 !important;
+  --text-dimmer: #89A392 !important;
 
   /* Accent — samakan dengan palet hijau lama */
   --green: #35D68F !important;
