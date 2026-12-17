@@ -1251,6 +1251,7 @@ class DeskBriefController extends Controller
         $macroSnapshots = MarketSnapshot::whereIn('symbol_or_metric', [
             'GROWTH_INDONESIA', 'INFLATION_INDONESIA', 'LIQUIDITY_M2', 'FX_FLOW'
         ])
+        ->where('date', '<=', now()->endOfMonth()->toDateString())
         ->orderBy('date', 'desc')
         ->get()
         ->unique('symbol_or_metric')
@@ -1413,6 +1414,7 @@ class DeskBriefController extends Controller
         $macroHistoryRecords = MarketSnapshot::whereIn('symbol_or_metric', [
             'GROWTH_INDONESIA', 'INFLATION_INDONESIA', 'LIQUIDITY_M2', 'FX_FLOW'
         ])
+        ->where('date', '<=', now()->endOfMonth()->toDateString())
         ->orderBy('date', 'asc')
         ->get(['date', 'symbol_or_metric', 'value'])
         ->groupBy('symbol_or_metric');

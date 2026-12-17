@@ -905,15 +905,16 @@ PYTHON;
 
                 $year = (int)$dt->format('Y');
                 $month = (int)$dt->format('m');
-                $day = (int)$dt->format('d');
 
-                // Only correct raw text strings (non-Excel dates) where year was parsed into day
-                if (!$isExcelDate && $year >= 2025 && $day >= 16 && $day <= 50) {
-                    $year = 2000 + $day;
-                    $day = 1;
+                // Tolak tahun tidak masuk akal atau tanggal masa depan di atas bulan berjalan
+                if ($year < 2000 || $year > (int) now()->year + 1) {
+                    continue;
                 }
 
                 $parsedDate = sprintf('%04d-%02d-%02d', $year, $month, 1);
+                if ($parsedDate > now()->endOfMonth()->toDateString()) {
+                    continue;
+                }
 
                 $gdpVal = $sheet->getCell("B{$r}")->getValue();
                 $infVal = $sheet->getCell("C{$r}")->getValue();
@@ -952,6 +953,15 @@ PYTHON;
 
             ksort($rawRows);
             ksort($m2Amounts);
+
+            if (empty($rawRows)) {
+                return back()->with('error', 'Tidak ada baris tanggal makro yang valid di file yang diunggah.');
+            }
+
+            // Validasi kewajaran skala M2 (dalam triliun rupiah, seharusnya > 1000 T) agar file non-makro tidak menimpa data makro
+            if (!empty($m2Amounts) && max($m2Amounts) < 100) {
+                return back()->with('error', 'Format/isi file tidak sesuai template Makro (nilai M2 terlalu kecil). Pastikan file berisi kolom GDP, IHK, M2 (Triliun), dan Cadangan Devisa.');
+            }
 
             // Clean up previous macro upload records to purge old corrupt dates
             \App\Models\MarketSnapshot::whereIn('symbol_or_metric', [
