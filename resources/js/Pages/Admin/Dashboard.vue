@@ -3,6 +3,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { Users, FileText, Layers, Settings, ArrowRight, Activity, TrendingUp, UserCheck, Search, Award } from '@lucide/vue';
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import ProposalAdsAnalyticsSection from '@/Components/Admin/ProposalAdsAnalyticsSection.vue';
 
 const props = defineProps({
   stats: {
@@ -12,6 +13,18 @@ const props = defineProps({
   recent_posts: {
     type: Array,
     required: true
+  },
+  google_audience: {
+    type: Object,
+    default: () => ({})
+  },
+  google_search_console: {
+    type: Object,
+    default: () => ({})
+  },
+  ad_performance: {
+    type: Object,
+    default: () => ({})
   }
 });
 
@@ -1080,6 +1093,13 @@ const getHeatmapClass = (day, hour) => {
           </div>
         </div>
       </div>
+
+      <!-- Proposal Ads: Audiens GA4, Search Console & Performa Iklan -->
+      <ProposalAdsAnalyticsSection
+        :initial-audience="google_audience"
+        :initial-search-console="google_search_console"
+        :initial-ad-performance="ad_performance"
+      />
 
     </div>
   </AdminLayout>

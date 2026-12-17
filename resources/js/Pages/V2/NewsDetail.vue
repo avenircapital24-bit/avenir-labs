@@ -4,8 +4,13 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowRight, ArrowUp, Bookmark, Clock3, Eye, Heart, Link2, LockKeyhole, MessageCircle, Share2 } from 'lucide-vue-next';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
+import NewsAdSlot from '@/Components/NewsAdSlot.vue';
 
-const props = defineProps({ news: { type: Object, required: true }, relatedNews: { type: Array, default: () => [] } });
+const props = defineProps({
+  news: { type: Object, required: true },
+  relatedNews: { type: Array, default: () => [] },
+  newsAdSlot: { type: Object, default: null },
+});
 const page = usePage();
 const user = computed(() => page.props.auth?.user ?? null);
 const isLocked = computed(() => props.news.is_paid && !props.news.is_unlocked);
@@ -249,6 +254,7 @@ watch(() => props.news.content, enhanceContent);
               Baca di portal asal <ArrowRight :size="13" />
             </a>
           </div>
+          <NewsAdSlot :ad="newsAdSlot" />
           <div v-if="isLocked" class="premium-gate mt-12" role="region" aria-label="Akses premium"><div><p class="premium-gate-eyebrow">Akses premium</p><h2 class="premium-gate-title mt-3">Buka analisis pasar secara utuh.</h2><p class="premium-gate-desc mt-3 max-w-[50ch] text-sm leading-6">Akun gratis memberi Anda jalur ke trial. Paket Pro membuka Research Desk, artikel premium, dan Market News.</p></div><div class="premium-gate-actions"><Link :href="user ? '/langganan' : '/register'" class="premium-gate-btn-primary inline-flex min-h-11 items-center justify-between px-4">{{ user ? 'Pilih akses' : 'Buat akun gratis' }} <ArrowRight :size="15" /></Link><Link href="/langganan" class="premium-gate-btn-secondary inline-flex min-h-11 items-center justify-center px-4">Bandingkan paket</Link></div></div>
           <section class="comments-section" aria-labelledby="comments-title">
             <div class="comments-heading">

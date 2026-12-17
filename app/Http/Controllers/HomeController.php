@@ -1172,6 +1172,7 @@ class HomeController extends Controller
                 'is_bookmarked' => $isBookmarked,
             ],
             'relatedNews' => $relatedNews,
+            'newsAdSlot' => \App\Http\Controllers\AdTrackingController::getActiveNewsSlot(),
         ])->withViewData([
                     'meta' => [
                         'title' => $news->resolved_seo_title . ' | Avenir Research',

@@ -349,6 +349,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
     // Shared Routes for Admin & Tim Internal
     Route::middleware(['auth', 'role:admin|tim_internal'])->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/google-analytics', [DashboardController::class, 'googleAnalytics'])->name('dashboard.google-analytics');
+        Route::get('/dashboard/ads-export', [\App\Http\Controllers\AdTrackingController::class, 'exportCsv'])->name('dashboard.ads-export');
+        Route::post('/dashboard/ads-campaign', [\App\Http\Controllers\AdTrackingController::class, 'updateCampaign'])->name('dashboard.ads-campaign');
 
         // Katalog Riset
         Route::delete('katalog-riset/bulk-delete', [\App\Http\Controllers\Admin\ResearchController::class, 'bulkDestroy'])->name('katalog-riset.bulk-destroy');

@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\AdTrackingController;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Setting;
+use App\Services\GoogleAnalyticsDashboardService;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 
@@ -280,6 +283,25 @@ class DashboardController extends Controller
                 'mrr' => $mrr,
             ],
             'recent_posts' => Post::with('category')->latest()->take(5)->get(),
+            'google_audience' => app(GoogleAnalyticsDashboardService::class)->getAudienceReport(28),
+            'google_search_console' => app(GoogleAnalyticsDashboardService::class)->getSearchConsoleReport(28, 'all'),
+            'ad_performance' => AdTrackingController::getPerformanceSummary(28),
+        ]);
+    }
+
+    /**
+     * AJAX endpoint for interactive 7/28d & scope filtering on Admin Dashboard.
+     */
+    public function googleAnalytics(Request $request, GoogleAnalyticsDashboardService $googleService)
+    {
+        $days = in_array((int) $request->query('days', 28), [7, 28], true) ? (int) $request->query('days', 28) : 28;
+        $scope = in_array((string) $request->query('scope', 'all'), ['all', 'news'], true) ? (string) $request->query('scope', 'all') : 'all';
+        $forceRefresh = $request->boolean('refresh', false);
+
+        return response()->json([
+            'google_audience' => $googleService->getAudienceReport($days, $forceRefresh),
+            'google_search_console' => $googleService->getSearchConsoleReport($days, $scope, $forceRefresh),
+            'ad_performance' => AdTrackingController::getPerformanceSummary($days),
         ]);
     }
 }

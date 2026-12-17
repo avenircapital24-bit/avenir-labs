@@ -56,6 +56,13 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URL'),
     ],
 
+    'google_analytics' => [
+        'ga4_property_id' => env('GA4_PROPERTY_ID', '538070303'),
+        'gsc_site_url' => env('GSC_SITE_URL', 'https://researchavenir.com/'),
+        'oauth_client_path' => storage_path('app/google/oauth-client.json'),
+        'oauth_token_path' => storage_path('app/google/oauth-token.json'),
+    ],
+
     'brevo' => [
         'api_key' => env('BREVO_API_KEY'),
         'sender_email' => env('BREVO_SENDER_EMAIL'),
