@@ -121,7 +121,7 @@ const packageActionLabel = (pkg, defaultLabel) => {
 
 const whatsappDemoUrl = computed(() => {
   const raw = String(props.whatsappNumber || '').replace(/[^\d]/g, '');
-  const normalized = raw.startsWith('0') ? `62${raw.slice(1)}` : (raw || '6289520719806');
+  const normalized = raw.startsWith('0') ? `62${raw.slice(1)}` : (raw || '6281296012577');
   const text = 'Halo Admin AvenirLabs, saya ingin menjadwalkan demo paket Institusi.';
   return `https://wa.me/${normalized}?text=${encodeURIComponent(text)}`;
 });
