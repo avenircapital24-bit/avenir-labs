@@ -215,14 +215,14 @@ onBeforeUnmount(() => {
     data-app-navbar
     class="sticky top-0 z-40 w-full border-b border-brand-border bg-brand-header text-brand-header-text transition-colors"
   >
-    <div data-app-topbar class="navbar-wrap mx-auto flex h-[62px] sm:h-[68px] items-center justify-between gap-3 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-6">
+    <div data-app-topbar class="navbar-wrap mx-auto flex h-[58px] sm:h-[65px] items-center justify-between gap-3 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-6">
       <Link href="/" class="inline-flex w-fit shrink-0 items-center" aria-label="AvenirLabs, halaman utama V2">
         <img
           :src="isDark ? '/images/logo-navbar-dark.png' : '/images/logo-navbar-light.png'"
           alt="AvenirLabs"
           width="154"
           height="24"
-          class="block h-auto w-[118px] object-contain xs:w-[130px] sm:w-[144px]"
+          class="block h-auto w-[108px] object-contain xs:w-[118px] sm:w-[124px]"
         >
       </Link>
 
@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
         </Link>
       </nav>
 
-      <div class="flex items-center justify-end gap-1.5 sm:gap-2.5">
+      <div class="flex items-center justify-end gap-2">
         <button
           type="button"
           class="inline-grid size-9 place-items-center rounded-lg border border-brand-border text-brand-ink transition-colors hover:border-brand-accent hover:text-brand-accent cursor-pointer"
@@ -357,7 +357,7 @@ onBeforeUnmount(() => {
     <nav
       v-if="menuOpen"
       id="v2-mobile-menu"
-      class="absolute inset-x-0 top-[62px] max-h-[calc(100dvh-62px)] overflow-y-auto border-b border-brand-border bg-brand-header px-4 pb-6 text-brand-header-text shadow-2xl sm:top-[68px] sm:max-h-[calc(100dvh-68px)] sm:px-6 lg:hidden"
+      class="absolute inset-x-0 top-[58px] max-h-[calc(100dvh-58px)] overflow-y-auto border-b border-brand-border bg-brand-header px-4 pb-6 text-brand-header-text shadow-2xl sm:top-[65px] sm:max-h-[calc(100dvh-65px)] sm:px-6 lg:hidden"
       aria-label="Menu mobile"
     >
       <div class="border-b border-brand-border py-3 text-[11px] font-black uppercase tracking-[0.12em] text-brand-emerald">
