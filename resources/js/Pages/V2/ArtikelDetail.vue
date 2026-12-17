@@ -185,7 +185,7 @@ watch(() => props.article.content, enhanceContent);
   </Head>
   <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
     <a href="#article-detail-main" class="public-skip-link">Lewati ke konten utama</a>
-    <Navbar :user="user" active="articles" :sticky-mobile="false" @auth-request="openAuth" />
+    <Navbar :user="user" active="articles" @auth-request="openAuth" />
     <main id="article-detail-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
       <article class="pb-14 sm:pb-20">
         <nav class="hidden min-h-12 items-center gap-2 border-b border-brand-border px-3 font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted sm:flex sm:px-6 lg:px-0" aria-label="Breadcrumb"><Link href="/" class="transition hover:text-brand-emerald">Beranda</Link><span aria-hidden="true">/</span><Link href="/artikel" class="transition hover:text-brand-emerald">Artikel</Link><span aria-hidden="true">/</span><span class="truncate text-brand-ink" aria-current="page">{{ article.category || 'Jurnal Avenir' }}</span></nav>
