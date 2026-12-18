@@ -152,13 +152,18 @@ class ReparseFromR2BackupCommand extends Command
                 continue;
             }
 
-            $res = $parser->parseAndStore($item['path'], $item['filename']);
-            if (($res['status'] ?? '') === 'success') {
-                $ok++;
-                $this->line("[OK] {$item['filename']} -> {$res['ticker']} {$res['year']} {$res['quarter']}");
-            } else {
+            try {
+                $res = $parser->parseAndStore($item['path'], $item['filename']);
+                if (($res['status'] ?? '') === 'success') {
+                    $ok++;
+                    $this->line("[OK] {$item['filename']} -> {$res['ticker']} {$res['year']} {$res['quarter']}");
+                } else {
+                    $fail++;
+                    $this->warn("[FAIL] {$item['filename']}: " . ($res['message'] ?? 'Unknown error'));
+                }
+            } catch (\Throwable $e) {
                 $fail++;
-                $this->warn("[FAIL] {$item['filename']}: " . ($res['message'] ?? 'Unknown error'));
+                $this->warn("[FAIL] {$item['filename']}: " . $e->getMessage());
             }
         }
 

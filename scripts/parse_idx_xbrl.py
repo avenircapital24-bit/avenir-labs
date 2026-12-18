@@ -364,7 +364,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         except Exception:
             pass
 
-    return {
+    result = {
         'ticker': str(ticker).upper() if ticker else None,
         'year': year,
         'quarter': quarter,
@@ -406,6 +406,18 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'rev_segments': rev_segments,
         'rev_segments_meta': rev_segments_meta,
     }
+
+    # Guard overflow: bila angka Excel sudah dalam satuan penuh (misal 23.99T) tapi header pembulatan terbaca ribuan/jutaan
+    if unit_multiplier > 1.0:
+        non_monetary = {'ticker', 'year', 'quarter', 'currency', 'unit_multiplier', 'eps', 'rev_segments', 'rev_segments_meta'}
+        max_abs = max((abs(v) for k, v in result.items() if k not in non_monetary and isinstance(v, (int, float))), default=0.0)
+        if max_abs > 5e15:
+            for k, v in result.items():
+                if k not in non_monetary and isinstance(v, (int, float)):
+                    result[k] = v / unit_multiplier
+            result['unit_multiplier'] = 1.0
+
+    return result
 
 
 CANONICAL_SEGMENT_MAP = {
