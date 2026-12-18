@@ -1474,7 +1474,18 @@ class HomeController extends Controller
             \Illuminate\Support\Facades\Log::error("Gagal mengirim email aktivasi trial ke {$user->email}: " . $e->getMessage());
         }
 
-        return redirect()->back()->with('success', 'Trial 7 hari berhasil diaktifkan. Selamat menikmati akses premium!');
+        return redirect()->back()
+            ->with('success', 'Trial 7 hari berhasil diaktifkan. Selamat menikmati akses premium!')
+            ->with('ga4_event', [
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'name' => 'trial_start',
+                'params' => [
+                    'method' => 'free_trial_7_days',
+                    'plan_id' => 'trial',
+                    'duration_days' => 7,
+                    'source_page' => parse_url((string) url()->previous(), PHP_URL_PATH) ?: '/profile',
+                ],
+            ]);
     }
 
     /**
