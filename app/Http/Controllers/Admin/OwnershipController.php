@@ -127,20 +127,33 @@ class OwnershipController extends Controller
                         continue;
                     }
                     foreach ($tickersMap as $ticker => $rec) {
-                        $targetYm = (string) $ym;
-                        $sent = is_array($rec) ? trim((string) ($rec['sent'] ?? '')) : '';
-                        if ($sent !== '') {
-                            if (preg_match('/^\d{2}[-\/](\d{2})[-\/](\d{4})/', $sent, $sm)) {
-                                $targetYm = "{$sm[2]}-{$sm[1]}";
-                            } elseif (preg_match('/^(\d{4})[-\/](\d{2})[-\/]\d{2}/', $sent, $sm)) {
-                                $targetYm = "{$sm[1]}-{$sm[2]}";
+                        $targetYms = [];
+                        if (is_array($rec) && !empty($rec['sent_months']) && is_array($rec['sent_months'])) {
+                            foreach ($rec['sent_months'] as $smItem) {
+                                if (preg_match('/^(\d{4})-(\d{2})$/', (string) $smItem)) {
+                                    $targetYms[] = (string) $smItem;
+                                }
                             }
                         }
-                        if (preg_match('/^(\d{4})-(\d{2})$/', $targetYm, $tm)) {
-                            if (!in_array($tm[1], $lbreYears, true)) {
-                                $lbreYears[] = $tm[1];
+                        if (empty($targetYms)) {
+                            $targetYm = (string) $ym;
+                            $sent = is_array($rec) ? trim((string) ($rec['sent'] ?? '')) : '';
+                            if ($sent !== '') {
+                                if (preg_match('/^\d{2}[-\/](\d{2})[-\/](\d{4})/', $sent, $sm)) {
+                                    $targetYm = "{$sm[2]}-{$sm[1]}";
+                                } elseif (preg_match('/^(\d{4})[-\/](\d{2})[-\/]\d{2}/', $sent, $sm)) {
+                                    $targetYm = "{$sm[1]}-{$sm[2]}";
+                                }
                             }
-                            $lbreMonths[$targetYm][$ticker] = true;
+                            $targetYms[] = $targetYm;
+                        }
+                        foreach ($targetYms as $targetYm) {
+                            if (preg_match('/^(\d{4})-(\d{2})$/', $targetYm, $tm)) {
+                                if (!in_array($tm[1], $lbreYears, true)) {
+                                    $lbreYears[] = $tm[1];
+                                }
+                                $lbreMonths[$targetYm][$ticker] = true;
+                            }
                         }
                     }
                 }
