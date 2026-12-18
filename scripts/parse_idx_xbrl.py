@@ -76,8 +76,24 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     elif 'kuartal i' in period_str or 'first quarter' in period_str:
         quarter = 'Q1'
 
-    currency = info_map.get('Mata uang pelaporan') or 'IDR'
+    raw_currency = str(info_map.get('Mata uang pelaporan') or '').strip()
+    if not raw_currency:
+        for ik, iv in info_map.items():
+            if 'mata uang' in str(ik).lower() or 'currency' in str(ik).lower():
+                raw_currency = str(iv or '').strip()
+                break
+    curr_lower = raw_currency.lower()
+    if 'usd' in curr_lower or 'dollar' in curr_lower or 'dolar' in curr_lower:
+        currency = 'USD'
+    else:
+        currency = 'IDR'
+
     unit_str = info_map.get('Pembulatan yang digunakan dalam menyajikan jumlah dalam laporan keuangan') or ''
+    if not unit_str:
+        for ik, iv in info_map.items():
+            if 'pembulatan' in str(ik).lower() or 'rounding' in str(ik).lower():
+                unit_str = str(iv or '').strip()
+                break
     
     unit_multiplier = 1.0
     unit_lower = str(unit_str).lower()
@@ -160,11 +176,14 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     total_bank_expense = abs(interest_expense or 0) + abs(sharia_expense or 0)
 
     std_revenue = get_val_exact(is_items, [
-        'Jumlah pendapatan operasional', 'Jumlah pendapatan',
+        'Jumlah pendapatan operasional', 'Jumlah pendapatan', 'Jumlah pendapatan usaha',
         'Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional',
+        'Pendapatan premi neto', 'Pendapatan premi bruto', 'Pendapatan premi',
+        'Pendapatan underwriting', 'Jumlah pendapatan underwriting', 'Hasil underwriting',
+        'Net premium income', 'Net premiums', 'Underwriting income',
         'Total operating income', 'Total revenue', 'Operating income', 'Penjualan', 'Sales and revenue'
     ])
-    std_gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto', 'Total gross profit', 'Gross profit'])
+    std_gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto', 'Hasil underwriting neto', 'Total gross profit', 'Gross profit'])
 
     if std_revenue is not None and std_revenue > 0:
         revenue = std_revenue
