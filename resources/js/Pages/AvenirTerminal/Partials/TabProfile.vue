@@ -1,109 +1,75 @@
-<script setup>
-// Profile Tab partial component matching PRD Avenir-Terminal-20.html
-</script>
-
 <template>
   <div class="view" id="v-profile">
-    <div class="tags" id="pfTags" style="margin-bottom:16px; padding:0 10px; grid-column: 1 / -1;"></div>
-    <div id="pfAlertTop" style="grid-column: 1 / -1;"></div>
-    <div id="pfBody">
-       
-      <div id="pfAlert" style="grid-column: 1 / -1;"></div>
+    <div class="profile-content" id="pfBody">
+      <div id="pfIdent" class="profile-identity"></div>
 
-      <div class="strip" id="pfStrip"></div>
+      <section aria-labelledby="pf-company-title">
+        <h2 id="pf-company-title">Profil Perusahaan</h2>
+        <div id="pfCoDesc"></div>
+      </section>
 
-      <div class="contents">
-        
-        <!-- 1. Identitas & Neraca -->
-        <div class="callout">
-          <div class="col">
-            <h3 style="border-bottom:1px solid var(--border-soft)">Identitas &amp; Klasifikasi</h3>
-            <div id="pfIdent"></div>
-          </div>
-          <div class="col">
-            <h3 style="border-bottom:1px solid var(--border-soft)">Neraca Ringkas &middot; per FS Date</h3>
-            <div id="pfBalance"></div>
-          </div>
+      <section aria-labelledby="pf-subsidiaries-title">
+        <h2 id="pf-subsidiaries-title">Anak Usaha dan Perusahaan Asosiasi</h2>
+        <h3>Anak Usaha</h3>
+        <div id="pfSubsidiaries"></div>
+        <h3>Perusahaan Asosiasi</h3>
+        <div id="pfAssociates"></div>
+        <div id="pfJointVentures" hidden>
+          <h3>Ventura Bersama</h3>
+          <div id="pfVenturesList"></div>
         </div>
+      </section>
 
-        <!-- 2. Rasio Kunci (Indentasi Diperbaiki) -->
-        <div class="card">
-          <div class="chd">
-            <div class="t">Rasio Kunci</div>
-            <div class="h">TTM / kuartal terakhir</div>
-          </div>
-          <table class="rsk-stat" id="pfRatio"></table>
+      <section aria-labelledby="pf-management-title">
+        <h2 id="pf-management-title">Manajemen</h2>
+        <h3>Direksi</h3>
+        <div id="pfDirectors"></div>
+        <h3>Dewan Komisaris</h3>
+        <div id="pfCommissioners"></div>
+      </section>
+
+      <section id="pfUboCard" style="display:none" aria-labelledby="pf-ubo-title">
+        <h2 id="pf-ubo-title">Pemilik Manfaat Akhir (UBO) &amp; Struktur Pengendali</h2>
+        <p id="pfUboMeta"></p>
+        <div id="pfUboContent"></div>
+      </section>
+
+      <section aria-labelledby="pf-ownership-title">
+        <h2 id="pf-ownership-title">Struktur Pemegang Saham</h2>
+        <p id="pfOwnAsof"></p>
+        <div class="own-toggle" id="pfOwnToggle" hidden>
+          <button type="button" data-mode="1" class="on">&gt; 1%</button>
+          <button type="button" data-mode="100">100%</button>
         </div>
-
-        <!-- 3. Skor Faktor (col-span disesuaikan agar pas 4+6=10) -->
-        <div class="card">
-          <div class="chd">
-            <div class="t">Skor Faktor Kuantitatif</div>
-            <div class="h">persentil vs universe (0–100)</div>
-          </div>
-          <div id="pfFactors"></div>
-        </div>
-
-        <!-- 4. Tren Fundamental (diubah dari 8 ke 6 agar tidak overflow) -->
-        <div class="card">
-          <div class="chd">
-            <div class="t">Tren Fundamental Kuartalan</div>
-            <div class="h">8 kuartal terakhir &middot; data riil</div>
-          </div>
-          <div class="rsk-cw h300"><canvas id="pfQChart"></canvas></div>
-        </div>
-
-        <!-- 5. Profil Perusahaan -->
-        <div class="card">
-          <div class="chd">
-            <div class="t">Profil Perusahaan</div>
-            <div class="h" id="pfCoMeta">&mdash;</div>
-          </div>
-          <div id="pfCoDesc"></div>
-        </div>
-
-        <!-- 6. UBO (Ditambahkan col-span-4 agar berpasangan dengan Profil Perusahaan) -->
-        <div class="card" id="pfUboCard" style="display:none">
-          <div class="chd">
-            <div class="t">Pemilik Manfaat Akhir (UBO) &amp; Struktur Pengendali</div>
-            <div class="h" id="pfUboMeta">Keterbukaan Informasi &amp; Admin Input</div>
-          </div>
-          <div id="pfUboContent"></div>
-        </div>
-
-        <!-- 7. Struktur Pemegang Saham (Diberi col-span-10 agar full width) -->
-        <div class="card">
-          <div class="chd">
-            <div class="t">Struktur Pemegang Saham</div>
-            <div class="h" id="pfOwnAsof">&mdash;</div>
-            <div class="own-toggle" id="pfOwnToggle">
-              <button data-mode="1" class="on">&gt; 1%</button><button data-mode="100">100%</button>
-            </div>
-          </div>
-          <!-- <div class="own-bar" id="pfOwnBar"></div> -->
-          <div class="own-legend" id="pfOwnLegend"></div>
+        <p id="pfOwnEmpty" role="status"></p>
+        <div class="own-legend" id="pfOwnLegend"></div>
+        <div class="profile-ownership-table" tabindex="0" role="region" aria-label="Tabel pemegang saham" id="pfOwnRegion" hidden>
           <table class="own-table" id="pfOwnTable"></table>
-          <div class="srcline" id="pfOwnSrc"></div>
         </div>
-
-        <!-- 8. Peer Sub-Industri (Diberi col-span-5 agar setengah layar) -->
-        <div class="card">
-          <div class="chd">
-            <div class="t">Peer Sub-Industri</div>
-            <div class="h">urut skor komposit</div>
-          </div>
-          <div class="peerlist" id="pfPeers"></div>
-        </div>
-
-        <!-- 9. Posisi di Universe (Diberi col-span-5 agar setengah layar) -->
-        <div class="card">
-          <div class="chd">
-            <div class="t">Posisi di Universe</div>
-          </div>
-          <table class="rsk-stat" id="pfRank"></table>
-        </div>
-
-      </div>
+        <div class="srcline" id="pfOwnSrc"></div>
+      </section>
     </div>
   </div>
 </template>
+
+<style>
+#v-profile #pfBody.profile-content {
+  display: block !important;
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding-inline: clamp(12px, 2vw, 24px);
+}
+#v-profile .profile-identity,
+#v-profile section {
+  padding-block: 16px;
+  border-bottom: 1px solid var(--border-soft);
+}
+#v-profile h2 { margin: 0 0 10px; font-size: 1.15rem; }
+#v-profile h3 { margin: 14px 0 6px; font-size: 1rem; }
+#v-profile p { max-width: 78ch; margin: 0 0 8px; line-height: 1.6; }
+#v-profile ul { margin: 0; padding-inline-start: 1.25rem; }
+#v-profile li + li { margin-top: 6px; }
+#v-profile a { text-decoration: underline; }
+#v-profile .profile-ownership-table { overflow-x: auto; }
+#v-profile [hidden] { display: none !important; }
+</style>

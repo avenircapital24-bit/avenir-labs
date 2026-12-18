@@ -2624,254 +2624,16 @@ function drawTrx(tk){
 }
 
 /* ================= PROFILE ================= */
-const PF={active:null,chart:null};
 function renderProfile(){ if(active) drawProfile(active); }
 
 function drawProfile(code){
-  PF.active=code;
+  const identity = document.getElementById('pfIdent');
+  if(!identity) return;
   updateByCode();
-  let i=byCode.get(code);
-  if(!i){
-    i={c:code, n:code+' Tbk', s:'Energy', si:'General', px:2000, mc:50000, cs:65, rk:12, per:8.5, pbv:1.2, roe:18, dy:3.5, der:0.45, sh:'S', fd:'03/31/2026', eps:120, bv:1500, as:30000, lb:10000, eq:20000, sl:25000, pf:4000, rgw:12, egw:15};
-  }
-  const _body=document.getElementById('pfBody'), _top=document.getElementById('pfAlertTop');
-  if(_body) _body.style.display='';
-  if(_top) _top.innerHTML='';
-  
-  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
-  const _setHtml=(id,val)=>{const el=$(id); if(el) el.innerHTML=val;};
-  const _setText=(id,txt)=>{const el=$(id); if(el) el.textContent=txt;};
-
-  const theme = getTerminalChartTheme();
-  const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',blu:'#4d9fff',mut:theme.muted,
-           grid:theme.grid,axis:theme.axis};
-
-  const nf=(v,d=2)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:d});
-  const pf2=(v,d=2)=>v==null||!isFinite(v)?'—':(v>0?'+':'')+Number(v).toFixed(d)+'%';
-
-  _setText('pfTicker',i.c); _setText('pfName',i.n); _setText('pfPrice','Rp '+nf(i.px,0)); _setText('pfMcap',fmtMc(i.mc));
-
-  // tags
-  const tags=[i.s,i.si];
-  if(i.sh==='S') tags.push('SYARIAH');
-  if(i.fd) tags.push('FS '+i.fd);
-  if(i.rugi) tags.push('RUGI');
-  (i.fl||[]).forEach(f=>tags.push(f.toUpperCase().replace('_',' ')));
-  _setHtml('pfTags', tags.map(t=>`<span class="tg">${t}</span>`).join(''));
-  _setHtml('pfAlert', i.datanote ? `<div class="note w"><b>Catatan data:</b> ${i.datanote}</div>` : '');
-
-  // strip metrik
-  const issLen = (typeof ISS !== 'undefined' && Array.isArray(ISS)) ? ISS.length : 100;
-  const st=[
-    ['SKOR KOMPOSIT',i.cs==null?'—':i.cs.toFixed(1),i.cs>=55?C.grn:(i.cs<45?C.red:C.amb),'peringkat #'+(i.rk||1)+' / '+issLen],
-    ['P/E',i.per==null?'—':nf(i.per),'','TTM'],
-    ['P/BV',i.pbv==null?'—':nf(i.pbv),'','MRQ'],
-    ['ROE',i.roe==null?'—':nf(i.roe)+'%',i.roe>=15?C.grn:'','TTM'],
-    ['DIV YIELD',i.dy==null?'—':nf(i.dy)+'%',i.dy>=5?C.grn:'','TTM'],
-    ['D/E',i.der==null?'—':nf(i.der,3),i.der>2?C.red:'','MRQ'],
-  ];
-  _setHtml('pfStrip', st.map(([l,v,c,s])=>
-    `<div class="sc"><div class="k">${l}</div><div class="v"${c?` style="color:${c}"`:''}>${v}</div><div class="s">${s}</div></div>`).join(''));
-
-  // identitas
-  const r=(l,v,c='')=>`<div class="row"><span class="l">${l}</span><span class="v${c?' '+c:''}">${v}</span></div>`;
-  _setHtml('pfIdent',
-    r('Kode',i.c)+r('Nama',i.n)+r('Sektor',i.s)+r('Sub-industri',i.si)+
-    r('Syariah',i.sh==='S'?'Ya':'Tidak')+r('Tanggal laporan',i.fd||'-')+
-    r('Harga','Rp '+nf(i.px,0))+r('Kapitalisasi pasar',fmtMc(i.mc))+
-    r('EPS','Rp '+nf(i.eps))+r('Book value','Rp '+nf(i.bv)));
-
-  const tot=(i.as!=null&&i.as>0)?i.as:null;
-  const pctA=v=>tot?((v/tot)*100).toFixed(1)+'%':'—';
-  _setHtml('pfBalance',
-    r('Total aset',nf(i.as)+' M')+
-    r('Total liabilitas',nf(i.lb)+' M ('+pctA(i.lb)+')')+
-    r('Total ekuitas',nf(i.eq)+' M ('+pctA(i.eq)+')','green')+
-    r('Penjualan (TTM)',nf(i.sl)+' M')+
-    r('Laba bersih (TTM)',nf(i.pf)+' M',i.pf>=0?'green':'red')+
-    r('Pertumbuhan penjualan',pf2(i.rgw),i.rgw>=0?'green':'red')+
-    r('Pertumbuhan laba',pf2(i.egw),i.egw>=0?'green':'red'));
-
-  // rasio
-  const rw=(l,v,c='')=>`<tr><td class="l">${l}</td><td class="v"${c?` style="color:${c}"`:''}>${v}</td></tr>`;
-  _setHtml('pfRatio',
-    rw('P/E (TTM)',i.per==null?'— (laba negatif)':nf(i.per))+
-    rw('P/BV (MRQ)',nf(i.pbv))+
-    rw('ROE',nf(i.roe)+'%',i.roe>=15?C.grn:'')+
-    rw('ROA',nf(i.roa)+'%')+
-    rw('Net profit margin',nf(i.npm)+'%',i.npm<0?C.red:'')+
-    rw('Debt / Equity',nf(i.der,3),i.der>2?C.red:'')+
-    rw('Dividend yield',i.dy==null?'—':nf(i.dy)+'%',i.dy>=5?C.grn:'')+
-    rw('EPS','Rp '+nf(i.eps),i.eps<0?C.red:'')+
-    rw('Book value / saham','Rp '+nf(i.bv)));
-
-  // faktor
-  const FKEY=[['value','Value'],['quality','Quality'],['growth','Growth'],['safety','Safety'],
-              ['rerate','Re-rating'],['yield','Yield'],['size','Size']];
-  let fh='';
-  FKEY.forEach(([k,lbl])=>{
-    const s=i.fs?i.fs[k]:null, z=i.fz?i.fz[k]:null;
-    const pct=s==null?50:Math.max(0,Math.min(100,s));
-    const col=pct>=60?C.grn:(pct<40?C.red:C.amb);
-    fh+=`<div class="pbar"><span class="n">${lbl}</span>`+
-        `<span class="trk"><i style="width:${pct}%;background:${col}"></i></span>`+
-        `<span class="vv">${s==null?'—':s.toFixed(0)}</span>`+
-        `<span class="zz">${z==null?'':(z>0?'+':'')+z.toFixed(2)}z</span></div>`;
-  });
-  const w=(typeof DB !== 'undefined' && DB && DB.weights) ? DB.weights : {value:0.2,quality:0.2,growth:0.2,safety:0.15,rerate:0.1,yield:0.1,size:0.05};
-  fh+=`<div class="note" style="margin-top:12px">Bobot komposit: `+
-      FKEY.map(([k,l])=>`${l} ${((w[k]||0.15)*100).toFixed(0)}%`).join(' · ')+`</div>`;
-  _setHtml('pfFactors', fh);
-
-  // chart kuartalan
-  if(PF.chart){try{PF.chart.destroy()}catch(e){}PF.chart=null;}
-  const cv=$('pfQChart');
-  const q=(typeof QREAL!=='undefined')?QREAL[i.c]:null;
-  if(cv && q && typeof Chart!=='undefined'){
-    try {
-      // === RESPONSIVE VARIABEL (Tab Profile — pfQChart) ===
-      const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-      const fontBase = isMobile ? 9 : 10.5;
-      const fontTtl = isMobile ? 9 : 10;
-      const legendPad = isMobile ? 8 : 14;
-      const legendBox = isMobile ? 8 : 10;
-      const maxTicksX = isMobile ? 4 : 8;
-      const ptRadius = isMobile ? 1.5 : 2;
-      const lineWidth = isMobile ? 1.6 : 2;
-
-      PF.chart = new Chart(cv, {
-        type: 'bar',
-        data: {
-          labels: q.labels,
-          datasets: [
-            {
-              type: 'bar',
-              label: 'Revenue (M)',
-              data: q.rev,
-              backgroundColor: 'rgba(77,159,255,.45)',
-              borderColor: 'rgba(77,159,255,.8)',
-              borderWidth: 1,
-              order: 2
-            },
-            {
-              type: 'line',
-              label: 'Laba bersih (M)',
-              data: q.ni,
-              borderColor: C.grn,
-              backgroundColor: C.grn,
-              borderWidth: lineWidth,
-              pointRadius: ptRadius,
-              pointHoverRadius: isMobile ? 3 : 4,
-              tension: .15,
-              order: 1,
-              yAxisID: 'y1'
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: false,
-          interaction: { mode: 'index', intersect: false },
-          plugins: {
-            legend: {
-              display: true,
-              position: 'bottom',
-              labels: {
-                color: C.mut,
-                boxWidth: legendBox,
-                boxHeight: legendBox,
-                padding: legendPad,
-                usePointStyle: true,
-                pointStyle: 'circle',
-                font: {
-                  size: fontBase,
-                  family: '"system-ui",system-ui',
-                  weight: '500'
-                }
-              }
-            },
-            tooltip: {
-              titleFont: { size: isMobile ? 9 : 10.5, family: '"system-ui",system-ui', weight: '600' },
-              bodyFont: { size: isMobile ? 9.5 : 11, family: '"system-ui",system-ui' },
-              padding: isMobile ? 6 : 9,
-              boxPadding: isMobile ? 3 : 4
-            }
-          },
-          scales: {
-            x: {
-              grid: { color: C.grid },
-              ticks: {
-                color: C.mut,
-                maxTicksLimit: maxTicksX,
-                maxRotation: 0,
-                font: { size: fontBase, family: '"system-ui",system-ui' }
-              },
-              border: { color: C.axis }
-            },
-            y: {
-              grid: { color: C.grid },
-              title: {
-                display: true,
-                text: 'Revenue (M)',
-                color: 'rgba(77,159,255,.8)',
-                font: { size: fontTtl, family: '"system-ui",system-ui' }
-              },
-              ticks: {
-                color: C.mut,
-                maxTicksLimit: isMobile ? 5 : 7,
-                font: { size: fontBase, family: '"system-ui",system-ui' },
-                callback: v => _nf(v, Math.abs(v) < 10 ? 2 : 0)
-              },
-              border: { color: C.axis },
-              position: 'left'
-            },
-            y1: {
-              grid: { drawOnChartArea: false },
-              title: {
-                display: true,
-                text: 'Laba bersih (M)',
-                color: C.grn,
-                font: { size: fontTtl, family: '"system-ui",system-ui' }
-              },
-              ticks: {
-                color: C.grn,
-                maxTicksLimit: isMobile ? 5 : 7,
-                font: { size: fontBase, family: '"system-ui",system-ui' },
-                callback: v => _nf(v, Math.abs(v) < 10 ? 2 : 0)
-              },
-              border: { color: C.axis },
-              position: 'right'
-            }
-          }
-        }
-      });
-    } catch(e) { console.warn('pfQChart error:', e); }
-  } else if(cv && !q && cv.parentElement){
-    cv.parentElement.innerHTML='<div class="empty">Data kuartalan riil belum tersedia untuk emiten ini.</div>';
-  }
-
-  try{ drawOwnership(code); }catch(e){ console.warn('own:',e); }
-
-  // peers
-  const issArr = (typeof ISS !== 'undefined' && Array.isArray(ISS)) ? ISS : [];
-  const peers=issArr.filter(x=>x.si===i.si).sort((a,b)=>(b.cs||0)-(a.cs||0));
-  _setHtml('pfPeers', peers.map(p=>
-    `<div class="pl${p.c===i.c?' me':''}" onclick="setEmiten('${p.c}')">`+
-    `<b>${p.c}</b><span class="pn">${p.n}</span>`+
-    `<span class="pv" style="color:${(p.cs||0)>=55?C.grn:((p.cs||0)<45?C.red:C.amb)}">${p.cs==null?'—':p.cs.toFixed(1)}</span></div>`).join('')
-    || '<div class="empty">Tidak ada peer di sub-industri ini.</div>');
-
-  // posisi universe
-  const secPeers=issArr.filter(x=>x.s===i.s);
-  _setHtml('pfRank',
-    rw('Peringkat komposit','#'+(i.rk||1)+' dari '+issLen)+
-    rw('Desil',i.dec==null?'—':'D'+i.dec)+
-    rw('Peringkat di sektor','#'+(i.srk||1)+' dari '+secPeers.length)+
-    rw('Skor komposit',i.cs==null?'—':i.cs.toFixed(1),i.cs>=55?C.grn:(i.cs<45?C.red:''))+
-    rw('Z-score komposit',i.cz==null?'—':(i.cz>0?'+':'')+i.cz.toFixed(3))+
-    rw('Sub-industri',i.si)+
-    rw('Jumlah peer sub-industri',peers.length));
+  const issuer = byCode.get(code);
+  identity.textContent = [code, issuer?.n, issuer?.s, issuer?.si].filter(Boolean).join(' · ');
+  renderCompanyProfile(code);
+  drawOwnership(code);
 }
 
 
@@ -7548,67 +7310,105 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
 
 /* ===== KEPEMILIKAN (KSEI ≥5%) & PROFIL PERUSAHAAN ===== */
 const OWNDATA={"BBCA":{"asof":"2026-07-31","total":58.18,"public":41.82,"holders":[{"n":"PT DWIMURIA INVESTAMA ANDALAN","p":54.94,"s":67729950000,"c":"Corporate","f":0},{"n":"ANTHONI SALIM","p":1.15,"s":1416306835,"c":"Individual","f":0},{"n":"PT TRICIPTA MANDHALA GUMILANG","p":1.07,"s":1313250000,"c":"Corporate","f":0},{"n":"PT CATURGUWIRATNA SUMAPALA","p":1.02,"s":1261750000,"c":"Corporate","f":0}]},"TLKM":{"asof":"2026-07-31","total":63.27,"public":36.73,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":51.57,"s":51086330024,"c":"Corporate","f":0},{"n":"THE BANK OF NEW YORK MELLON","p":6.29,"s":6232053980,"c":"Bank","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.4,"s":2379601300,"c":"Insurance","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.85,"s":1833894697,"c":"Pension Funds","f":1},{"n":"THE PRUDENTIAL ASSURANCE COMPANY LIMITED","p":1.16,"s":1147092100,"c":"Insurance","f":1}]},"ASII":{"asof":"2026-07-31","total":61.58,"public":38.42,"holders":[{"n":"JARDINE CYCLE  AND CARRIAGE LIMITED","p":50.11,"s":20288255040,"c":"Corporate","f":1},{"n":"TOYOTA MOTOR CORPORATION","p":4.74,"s":1920000000,"c":"Corporate","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.74,"s":1109315600,"c":"Insurance","f":0},{"n":"PT ASTRA INTERNATIONAL TBK","p":1.39,"s":563492100,"c":"Corporate","f":0},{"n":"CITIBANK NEW YORK S/A ORBIS SICAV","p":1.38,"s":559939551,"c":"Mutual Funds","f":1},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.22,"s":492858902,"c":"Pension Funds","f":1}]},"ADRO":{"asof":"2026-07-31","total":72.31,"public":27.69,"holders":[{"n":"ADARO STRATEGIC INVESTMENTS","p":48.77,"s":14045425500,"c":"Corporate","f":0},{"n":"GARIBALDI THOHIR","p":6.86,"s":1976632710,"c":"Individual","f":0},{"n":"IR. T. PERMADI RACHMAT","p":4.11,"s":1184879901,"c":"Individual","f":0},{"n":"SARATOGA INVESTAMA SEDAYA TBK","p":4.08,"s":1174890670,"c":"Private Bank","f":0},{"n":"EDWIN SOERYADJAYA","p":3.65,"s":1051738544,"c":"Individual","f":0},{"n":"SANDIAGA SALAHUDDIN UNO","p":2.12,"s":611849202,"c":"Individual","f":0},{"n":"KOREA SOUTH-EAST POWER CO.LTD","p":1.67,"s":480000000,"c":"Corporate","f":1},{"n":"LAZARD EMERGING MARKETS EQUITY PORTFOLIO","p":1.05,"s":302334100,"c":"Mutual Funds","f":1}]},"ANTM":{"asof":"2026-07-31","total":68.7,"public":31.3,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT MINERAL INDUSTRI INDONESIA","p":65.0,"s":15619999999,"c":"Corporate","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":2.3,"s":552203600,"c":"Pension Funds","f":1},{"n":"FIDELITY INVESTMENT TRUST: FIDELITY SERIES EMERGING MARKETS OPPORTUNITIES FUND","p":1.4,"s":336763500,"c":"Mutual Funds","f":1}]},"ICBP":{"asof":"2026-07-31","total":84.68,"public":15.32,"holders":[{"n":"INDOFOOD SUKSES MAKMUR TBK","p":80.53,"s":9391678000,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.86,"s":217420450,"c":"Insurance","f":0},{"n":"FIDELITY FUNDS","p":1.29,"s":150360400,"c":"Mutual Funds","f":1},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.0,"s":117196500,"c":"Pension Funds","f":1}]},"KLBF":{"asof":"2026-07-31","total":69.48,"public":30.52,"holders":[{"n":"PT LADANG IRA PANEN","p":10.47,"s":4903185740,"c":"Corporate","f":0},{"n":"PT GIRA SOLE PRIMA","p":10.31,"s":4824509485,"c":"Corporate","f":0},{"n":"PT SANTA SEHA SANADI","p":10.08,"s":4718121940,"c":"Trustee Bank","f":0},{"n":"PT LUCASTA MURNING CEMERLANG","p":9.48,"s":4439895440,"c":"Private Equity","f":0},{"n":"PT DIPTANALA BAHANA","p":9.3,"s":4352057040,"c":"Corporate","f":0},{"n":"PT BINA ARTA CHARISMA","p":8.21,"s":3844639040,"c":"Corporate","f":0},{"n":"PT GRIYA INSANI CAKRA SADAYA","p":3.43,"s":1605399500,"c":"Firm","f":0},{"n":"PT Kalbe Farma Tbk","p":3.34,"s":1564531430,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.01,"s":939056200,"c":"Insurance","f":0},{"n":"HSBC-FUND SERVICES, THE OVERLOOK PARTNERS FUND L.P.","p":1.48,"s":690547400,"c":"Mutual Funds","f":1},{"n":"GOVERNMENT OF NORWAY","p":1.37,"s":639712057,"c":"Sovereign Wealth Fund","f":1}]},"GOTO":{"asof":"2026-07-31","total":48.51,"public":51.49,"holders":[{"n":"SVF GT SUBCO (SINGAPORE) PTE. LTD.","p":7.65,"s":91102207128,"c":"Investment Advisors","f":1},{"n":"TAOBAO CHINA HOLDING LIMITED","p":7.43,"s":88531124993,"c":"Corporate","f":1},{"n":"PT GOTO GOJEK TOKOPEDIA TBK","p":3.34,"s":39780078403,"c":"Corporate","f":0},{"n":"UBS AG HONGKONG","p":2.68,"s":31954740264,"c":"Private Bank","f":1},{"n":"GOOGLE ASIA PACIFIC PTE. LTD","p":2.48,"s":29582021466,"c":"Corporate","f":1},{"n":"TENCENT MOBILITY LIMITED","p":2.48,"s":29599381207,"c":"Corporate","f":1},{"n":"PEAK XV PARTNERS GOTO INVESTMENT HOLDINGS","p":2.42,"s":28869001349,"c":"Venture Capital","f":1},{"n":"PT SAHAM ANAK BANGSA","p":2.26,"s":26888988841,"c":"Corporate","f":0},{"n":"PT TELEKOMUNIKASI SELULAR (TELKOMSEL)","p":1.99,"s":23722133875,"c":"Corporate","f":0},{"n":"CAPRET (SG) PTE LTD","p":1.98,"s":23589991904,"c":"Trustee Bank","f":1},{"n":"GOTO PEOPLEVERSE FUND","p":1.7,"s":20280803947,"c":"Investment Advisors","f":1},{"n":"PT ASTRA INTERNATIONAL TBK","p":1.56,"s":18526287868,"c":"Corporate","f":0},{"n":"PEAK XV PARTNERS INVESTMENTS IV","p":1.53,"s":18218289347,"c":"Venture Capital","f":1},{"n":"WP INVESTMENTS VI B.V.","p":1.46,"s":17382075034,"c":"Corporate","f":1},{"n":"CITIBANK HONG KONG S/A BHINNEKA HOLDINGS (22) LIMITED","p":1.43,"s":17045733334,"c":"Corporate","f":1},{"n":"PLATINUM ORCHID B 2018 RSC LIMITED","p":1.28,"s":15214216163,"c":"Corporate","f":1},{"n":"PT PROVIDENT CAPITAL INDONESIA","p":1.25,"s":14844128666,"c":"Private Equity","f":0},{"n":"MORGAN STANLEY AND CO INTERNATIONAL PLC","p":1.25,"s":14843236228,"c":"Corporate","f":1},{"n":"WILLIAM TANUWIJAYA","p":1.24,"s":14719458973,"c":"Individual","f":0},{"n":"CGS INTERNATIONAL SECURITIES SINGAPORE PTE LTD","p":1.1,"s":13148799839,"c":"Private Bank","f":1}]},"AADI":{"asof":"2026-07-31","total":79.7,"public":20.3,"holders":[{"n":"ADARO STRATEGIC INVESTMENTS","p":41.1,"s":3200142830,"c":"Corporate","f":0},{"n":"ALAMTRI RESOURCES INDONESIA TBK PT","p":15.37,"s":1197023942,"c":"Corporate","f":0},{"n":"GARIBALDI THOHIR","p":5.83,"s":454011607,"c":"Individual","f":0},{"n":"SARATOGA INVESTAMA SEDAYA TBK","p":4.38,"s":340897429,"c":"Private Bank","f":0},{"n":"EDWIN SOERYADJAYA","p":3.52,"s":273955636,"c":"Individual","f":0},{"n":"IR. T. PERMADI RACHMAT","p":3.48,"s":271164118,"c":"Individual","f":0},{"n":"SANDIAGA SALAHUDDIN UNO","p":2.04,"s":159027175,"c":"Individual","f":0},{"n":"PERSADA CAPITAL INVESTAMA","p":1.54,"s":119887170,"c":"Corporate","f":0},{"n":"FTAG INVESTMENT BANK LTD","p":1.29,"s":100722000,"c":"Financial Institutional","f":1},{"n":"PT TRINUGRAHA THOHIR","p":1.15,"s":89926520,"c":"Corporate","f":0}]},"ADMR":{"asof":"2026-07-31","total":87.82,"public":12.18,"holders":[{"n":"ALAMTRI RESOURCES INDONESIA TBK PT","p":85.45,"s":34933166100,"c":"Corporate","f":0},{"n":"VERANUS CAPITAL PTE. LTD.","p":1.3,"s":532762560,"c":"Investment Advisors","f":1},{"n":"SILVERCITY ENTERPRISE LIMITED","p":1.07,"s":436463680,"c":"Corporate","f":1}]},"AKRA":{"asof":"2026-07-31","total":75.97,"public":24.03,"holders":[{"n":"PT ARTHAKENCANA RAYATAMA","p":64.61,"s":12968823600,"c":"Firm","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":3.23,"s":647500000,"c":"Pension Funds","f":1},{"n":"GOVERNMENT OF NORWAY","p":2.88,"s":577744500,"c":"Sovereign Wealth Fund","f":1},{"n":"THE NT TST CO S/A CIM INVESTMENT FUND ICAV","p":2.04,"s":408680200,"c":"Mutual Funds","f":1},{"n":"HARYANTO ADIKOESOEMO","p":1.12,"s":224604600,"c":"Individual","f":0},{"n":"ABERDEEN ASIA FOCUS PLC","p":1.08,"s":216572100,"c":"Mutual Funds","f":1},{"n":"PT PRUDENTIAL LIFE ASSURANCE","p":1.01,"s":202477200,"c":"Insurance","f":0}]},"AMMN":{"asof":"2026-07-31","total":88.76,"public":11.24,"holders":[{"n":"PT SUMBER GEMILANG PERSADA","p":32.17,"s":23332191394,"c":"Corporate","f":0},{"n":"PT MEDCO ENERGI INTERNASIONAL TBK","p":20.92,"s":15167510552,"c":"Corporate","f":0},{"n":"PT AP INVESTMENT","p":15.45,"s":11204682720,"c":"Corporate","f":0},{"n":"SAJIR 9 LLC","p":5.1,"s":3701583968,"c":"Corporate","f":1},{"n":"PT PESONA SUKSES CEMERLANG","p":4.7,"s":3408377112,"c":"Corporate","f":0},{"n":"KEMILAU INVESTAMA MAKMUR, PT","p":3.94,"s":2856070404,"c":"Corporate","f":0},{"n":"PT KEMILAU SINAR LESTARI","p":2.63,"s":1907770954,"c":"Corporate","f":0},{"n":"21 INTERNATIONAL VENTURE SPC","p":2.49,"s":1806649600,"c":"Private Equity","f":1},{"n":"PT MAYBANK SEKURITAS INDONESIA - REGISTRAR","p":1.36,"s":982853200,"c":"Securities Company","f":0}]},"AMRT":{"asof":"2026-07-31","total":74.79,"public":25.21,"holders":[{"n":"SIGMANTARA ALFINDO","p":38.9,"s":16151783259,"c":"Corporate","f":0},{"n":"AMANDA CIPTA PERSADA, PT","p":14.04,"s":5828544500,"c":"Corporate","f":0},{"n":"JONATHAN CHANG","p":4.98,"s":2066981700,"c":"Individual","f":0},{"n":"MITSUBISHI CORPORATION","p":4.9,"s":2034681026,"c":"Firm","f":1},{"n":"YSW&CO., LTD.","p":4.14,"s":1720909474,"c":"Corporate","f":1},{"n":"HSBC-FUND SERVICES, THE OVERLOOK PARTNERS FUND L.P.","p":3.34,"s":1385470800,"c":"Mutual Funds","f":1},{"n":"FIDELITY INVESTMENT TRUST: FIDELITY SERIES EMERGING MARKETS OPPORTUNITIES FUND","p":2.03,"s":844524800,"c":"Mutual Funds","f":1},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.42,"s":590000000,"c":"Pension Funds","f":1},{"n":"SUMBER ALFARIA TRIJAYA, TBK","p":1.04,"s":432669000,"c":"Corporate","f":0}]},"BBNI":{"asof":"2026-07-31","total":67.76,"public":32.24,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":59.4,"s":22154603872,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":3.51,"s":1308007936,"c":"Insurance","f":0},{"n":"WINARNO TJAJADI","p":2.09,"s":780000000,"c":"Individual","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.47,"s":550051806,"c":"Pension Funds","f":1},{"n":"TASPEN","p":1.29,"s":482732900,"c":"State Owned Enterprises","f":0}]},"BBRI":{"asof":"2026-07-31","total":58.63,"public":41.37,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":52.66,"s":79804867107,"c":"Corporate","f":0},{"n":"INDONESIA INVESTMENT AUTHORITY","p":3.63,"s":5498021834,"c":"Sovereign Wealth Fund","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.25,"s":1889207958,"c":"Pension Funds","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.09,"s":1650917514,"c":"Insurance","f":0}]},"BBTN":{"asof":"2026-07-31","total":69.36,"public":30.64,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":59.4,"s":8336459982,"c":"Corporate","f":0},{"n":"TASPEN","p":4.95,"s":695002517,"c":"State Owned Enterprises","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.77,"s":389275808,"c":"Insurance","f":0},{"n":"REKSA DANA SUCORINVEST EQUITY FUND","p":1.13,"s":158477400,"c":"Mutual Funds","f":0},{"n":"HANDELSBANKEN TILLVAXTMARKNAD TEMA","p":1.11,"s":156224839,"c":"Mutual Funds","f":1}]},"BMRI":{"asof":"2026-07-31","total":62.09,"public":37.91,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":51.48,"s":48048000001,"c":"Corporate","f":0},{"n":"INDONESIA INVESTMENT AUTHORITY","p":8.0,"s":7466666666,"c":"Sovereign Wealth Fund","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.35,"s":1256040824,"c":"Insurance","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.26,"s":1174060100,"c":"Pension Funds","f":1}]},"BRPT":{"asof":"2026-07-31","total":77.67,"public":22.33,"holders":[{"n":"PRAJOGO PANGESTU","p":71.37,"s":66910030165,"c":"Individual","f":0},{"n":"Bangkok Bank Public Company Limited","p":4.99,"s":4680136246,"c":"Bank","f":1},{"n":"BOS LTD S/A ANBO HOLDINGS LIMITED","p":1.31,"s":1230844819,"c":"Corporate","f":1}]},"BUMI":{"asof":"2026-07-31","total":60.18,"public":39.82,"holders":[{"n":"Mach Energy (Hongkong) Limited","p":45.78,"s":170000000000,"c":"Private Equity","f":1},{"n":"UBS SWITZERLAND AG","p":4.15,"s":15412551805,"c":"Trustee Bank","f":1},{"n":"Treasure Global Investments Limited","p":3.18,"s":11805000000,"c":"Private Equity","f":1},{"n":"CRIS DEVELOPMENTS LIMITED","p":2.72,"s":10115976900,"c":"Corporate","f":1},{"n":"GLAS TRUST (S) LTD.","p":2.08,"s":7716639554,"c":"Trustee Bank","f":1},{"n":"PT BAKRIE CAPITAL INDONESIA","p":1.18,"s":4390143957,"c":"Corporate","f":0},{"n":"CGS INTERNATIONAL SECURITIES HONG KONG LIMITED","p":1.09,"s":4057166260,"c":"Investment Manager","f":1}]},"CPIN":{"asof":"2026-07-31","total":86.17,"public":13.83,"holders":[{"n":"CHAROEN POKPHAND INDONESIA GROUP PT","p":55.53,"s":9106385410,"c":"Corporate","f":0},{"n":"UBS AG SINGAPORE BRANCH","p":5.98,"s":980766200,"c":"Private Bank","f":1},{"n":"PT LEAP GLOBAL CAPITAL","p":4.69,"s":768442400,"c":"Corporate","f":0},{"n":"DBS BANK LTD.","p":4.39,"s":719421300,"c":"Private Bank","f":1},{"n":"UNITED OVERSEAS BANK NOMINEES (PRIVATE) LIMITED","p":4.29,"s":704137300,"c":"Private Bank","f":1},{"n":"RBC SINGAPORE - CLIENTS A/C","p":4.16,"s":681950000,"c":"Private Bank","f":1},{"n":"BONHAM NOMINEES PTE LTD","p":3.13,"s":512963540,"c":"Trustee Bank","f":1},{"n":"UOB KAY HIAN PTE LTD","p":2.39,"s":392577420,"c":"Securities Company","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN PENSIUN","p":1.61,"s":263754700,"c":"Insurance","f":0}]},"CUAN":{"asof":"2026-07-31","total":82.1,"public":17.9,"holders":[{"n":"PRAJOGO PANGESTU","p":80.37,"s":90353198700,"c":"Individual","f":0},{"n":"GRANGE PROSPERITY PTE, LTD","p":1.73,"s":1942243900,"c":"Corporate","f":1}]},"DEWA":{"asof":"2026-07-31","total":51.66,"public":48.34,"holders":[{"n":"GOLDWAVE CAPITAL LIMITED","p":9.38,"s":3815217000,"c":"Private Equity","f":1},{"n":"CGS INTERNATIONAL SECURITIES HONG KONG LIMITED","p":6.38,"s":2595655200,"c":"Investment Manager","f":1},{"n":"PT ANDHESTI TUNGKAS PRATAMA","p":6.21,"s":2525000066,"c":"Firm","f":0},{"n":"Zurich Assets International Ltd","p":6.18,"s":2513178390,"c":"Corporate","f":1},{"n":"PT. BCA SEKURITAS","p":4.65,"s":1892667372,"c":"Securities Company","f":0},{"n":"PETROMINE ENERGY TRADING,PT","p":4.46,"s":1814059000,"c":"Corporate","f":0},{"n":"CGS INTERNATIONAL SEKURITAS INDONESIA","p":4.19,"s":1706390559,"c":"Securities Company","f":0},{"n":"PT DARMA HENWA TBK","p":4.03,"s":1638793874,"c":"Corporate","f":0},{"n":"PT PRODIGY ENERGY RESOURCES","p":1.9,"s":773000000,"c":"Corporate","f":0},{"n":"ADAM GIFARI SE","p":1.78,"s":724246900,"c":"Individual","f":0},{"n":"PT MAYBANK SEKURITAS INDONESIA - REGISTRAR","p":1.39,"s":566692800,"c":"Securities Company","f":0},{"n":"PT. KB VALBURY SEKURITAS","p":1.11,"s":453218700,"c":"Securities Company","f":0}]},"EMTK":{"asof":"2026-07-31","total":84.31,"public":15.69,"holders":[{"n":"RD EDDY K SARIAATMADJA","p":21.88,"s":13439147454,"c":"Individual","f":0},{"n":"PT ADIKARSA SARANA","p":14.09,"s":8654560360,"c":"Corporate","f":0},{"n":"IR. SUSANTO SUWARTO","p":11.59,"s":7117889090,"c":"Individual","f":0},{"n":"ANTHONI SALIM","p":8.97,"s":5510302220,"c":"Individual","f":0},{"n":"PIET YAURY","p":8.12,"s":4989564500,"c":"Individual","f":0},{"n":"PT. Prima Visualindo","p":6.04,"s":3710709980,"c":"Corporate","f":0},{"n":"RD FOFO SARIAATMADJA","p":4.72,"s":2901559040,"c":"Individual","f":0},{"n":"GP NETWORK ASIA PTE LTD","p":4.59,"s":2821978671,"c":"Corporate","f":1},{"n":"INAWATI NINGSIH JUWONO","p":1.69,"s":1036500030,"c":"Individual","f":0},{"n":"STANDARD CHARTERED BANK (SINGAPORE) LIMITED","p":1.61,"s":988925000,"c":"Bank","f":1},{"n":"DEUTSCHE BK AG (PRIVATE BANKING) SPORE WM CLIENT","p":1.01,"s":621917516,"c":"Bank","f":1}]},"ESSA":{"asof":"2026-07-31","total":67.31,"public":32.69,"holders":[{"n":"CHANDER VINOD LAROYA","p":18.88,"s":3251948955,"c":"Individual","f":0},{"n":"GARIBALDI THOHIR","p":15.91,"s":2740821912,"c":"Individual","f":0},{"n":"AKRAYA INTERNATIONAL PT","p":7.84,"s":1350266700,"c":"Corporate","f":0},{"n":"BANK OF SINGAPORE LIMITED","p":4.71,"s":811319100,"c":"Private Bank","f":1},{"n":"JONATHAN CHANG","p":3.86,"s":665198028,"c":"Individual","f":0},{"n":"PT TRIMEGAH SEKURITAS INDONESIA TBK","p":3.78,"s":651000040,"c":"Securities Company","f":0},{"n":"BANK JULIUS BAER & CO. LTD","p":3.51,"s":604577333,"c":"Private Bank","f":1},{"n":"SUGITO WALUJO","p":2.69,"s":463454216,"c":"Individual","f":0},{"n":"GOLDSTAR TRI INVESTMENT LIMITED","p":2.35,"s":404602200,"c":"Investment Advisors","f":1},{"n":"AMARANTH RED PTE LTD","p":2.15,"s":370878800,"c":"Corporate","f":1},{"n":"GOVERNMENT OF NORWAY","p":1.63,"s":280118000,"c":"Sovereign Wealth Fund","f":1}]},"EXCL":{"asof":"2026-07-31","total":84.42,"public":15.58,"holders":[{"n":"AXIATA INVESTMENTS (INDONESIA) SDN.BHD","p":34.69,"s":6313716868,"c":"Capital Market Supporting Institutions And Professions","f":1},{"n":"PT BALI MEDIA TELEKOMUNIKASI","p":24.57,"s":4471264558,"c":"Corporate","f":0},{"n":"UOB KAY HIAN PTE LTD","p":5.44,"s":989168878,"c":"Securities Company","f":1},{"n":"PT GLOBAL NUSA DATA","p":4.66,"s":848722195,"c":"Corporate","f":0},{"n":"WINSLEY INTERNATIONAL ENGINEERING LIMITED","p":3.27,"s":594285700,"c":"Investment Advisors","f":1},{"n":"PT WAHANA INTI NUSANTARA","p":2.85,"s":518109471,"c":"Corporate","f":0},{"n":"CITIBANK HONG KONG S/A CITIBANK HK SA PBG CLIENTS HK","p":2.65,"s":483164900,"c":"Private Bank","f":1},{"n":"PT GERBANGMAS TUNGGAL SEJAHTERA","p":2.61,"s":475620644,"c":"Corporate","f":0},{"n":"CGS INTERNATIONAL SECURITIES SINGAPORE PTE LTD","p":2.5,"s":455838214,"c":"Private Bank","f":1},{"n":"FITZGERALD & WILKINSON INVESTMENTS LTD","p":1.18,"s":214676787,"c":"Investment Advisors","f":1}]},"HRTA":{"asof":"2026-07-31","total":81.43,"public":18.57,"holders":[{"n":"PT. TERANG ANUGRAH ABADI","p":71.05,"s":3272048000,"c":"Corporate","f":0},{"n":"REKSA DANA TREASURE SAHAM MANTAP","p":3.42,"s":157350000,"c":"Mutual Funds","f":0},{"n":"HONKY HARJO","p":3.12,"s":143456800,"c":"Individual","f":0},{"n":"PT PRUDENTIAL LIFE ASSURANCE","p":2.33,"s":107153600,"c":"Insurance","f":0},{"n":"EVLI EMERGING FRONTIER FUND","p":1.51,"s":69353700,"c":"Mutual Funds","f":1}]},"INCO":{"asof":"2026-07-31","total":86.82,"public":13.18,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT MINERAL INDUSTRI INDONESIA","p":34.0,"s":3583533690,"c":"State Owned Enterprises","f":0},{"n":"VALE CANADA LIMITED","p":33.88,"s":3570993764,"c":"Corporate","f":1},{"n":"SUMITOMO METAL MINING CO.,LTD.","p":11.48,"s":1210370563,"c":"Corporate","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.25,"s":237247633,"c":"Insurance","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":2.21,"s":233310600,"c":"Pension Funds","f":1},{"n":"MORGAN STANLEY AND CO INTERNATIONAL PLC","p":1.59,"s":167900000,"c":"Corporate","f":1},{"n":"GOVERNMENT OF NORWAY","p":1.41,"s":148839684,"c":"Sovereign Wealth Fund","f":1}]},"INDF":{"asof":"2026-07-31","total":65.14,"public":34.86,"holders":[{"n":"FIRST PACIFIC INVESTMENT MANAGEMENT LTD","p":50.07,"s":4396103450,"c":"Corporate","f":1},{"n":"Equity Bloom Limited","p":4.96,"s":435190706,"c":"Corporate","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":3.74,"s":328290631,"c":"Insurance","f":0},{"n":"DEUTSCHE BK AG (PRIVATE BANKING) SPORE WM CLIENT","p":1.54,"s":135560600,"c":"Bank","f":1},{"n":"RANMORE GLOBAL EQUITY FUND PLC","p":1.35,"s":118582800,"c":"Mutual Funds","f":1},{"n":"FIDELITY FUNDS","p":1.29,"s":113481300,"c":"Mutual Funds","f":1},{"n":"UTAH STATE RETIREMENT SYSTEMS","p":1.13,"s":99598600,"c":"Pension Funds","f":1},{"n":"BRANDES INTERNATIONAL SMALL CAP EQUITY FUND","p":1.06,"s":92810200,"c":"Mutual Funds","f":1}]},"INKP":{"asof":"2026-07-31","total":77.56,"public":22.44,"holders":[{"n":"PT APP PURINUSA EKAPERSADA","p":58.31,"s":3190144498,"c":"Corporate","f":0},{"n":"PT PORTGATE ASET INDONESIA","p":4.89,"s":267432846,"c":"Corporate","f":0},{"n":"BROADBAND GLOBAL PARTNERS INC.","p":4.41,"s":241214139,"c":"Investment Advisors","f":1},{"n":"PT LANGGENG MURNI LAKSANA","p":2.86,"s":156450026,"c":"Corporate","f":0},{"n":"BANK OF SINGAPORE LIMITED","p":2.41,"s":131698200,"c":"Private Bank","f":1},{"n":"CASCADEN INVESTMENT LIMITED","p":2.23,"s":122082449,"c":"Investment Advisors","f":1},{"n":"MAYFIELD INVESTMENT LTD","p":1.36,"s":74221901,"c":"Corporate","f":1},{"n":"BAMBANG SIHONO","p":1.09,"s":59812000,"c":"Individual","f":0}]},"ISAT":{"asof":"2026-07-31","total":89.35,"public":10.65,"holders":[{"n":"OOREDOO HUTCHISON ASIA PTE. LTD.","p":65.64,"s":21170843008,"c":"Partnership","f":1},{"n":"PT PERUSAHAAN PENGELOLA ASET","p":9.63,"s":3106499996,"c":"State Owned Enterprises","f":0},{"n":"PT TIGA TELEKOMUNIKASI INDONESIA","p":8.33,"s":2687020352,"c":"Corporate","f":0},{"n":"NS INDIGO 3 LIMITED","p":1.62,"s":523440000,"c":"Firm","f":1},{"n":"FIDELITY FUNDS","p":1.61,"s":519555100,"c":"Mutual Funds","f":1},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.34,"s":432036100,"c":"Pension Funds","f":1},{"n":"LETKO BROSSEAU EMERGING MARKETS EQUITY FUND","p":1.18,"s":380155900,"c":"Mutual Funds","f":1}]},"ITMG":{"asof":"2026-07-31","total":71.15,"public":28.85,"holders":[{"n":"BANPU MINERALS (SINGAPORE)PRIVATE LIMITED","p":65.14,"s":736071000,"c":"Corporate","f":1},{"n":"PT INDO TAMBANGRAYA MEGAH TBK","p":2.97,"s":33562400,"c":"Corporate","f":0},{"n":"DUNROSS AND CO SA SICAV SIF","p":1.99,"s":22533400,"c":"Mutual Funds","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.05,"s":11847100,"c":"Insurance","f":0}]},"JPFA":{"asof":"2026-07-31","total":76.66,"public":23.34,"holders":[{"n":"JAPFA PTE LTD","p":56.34,"s":6606181816,"c":"Firm","f":1},{"n":"TREE OF BLESSING PTE. LTD.","p":4.4,"s":515637480,"c":"Private Bank","f":1},{"n":"BANK JULIUS BAER & CO. LTD","p":3.38,"s":396323400,"c":"Private Bank","f":1},{"n":"UNION BANCAIRE PRIVEE, UBP SA SINGAPORE BRANCH","p":3.21,"s":376258035,"c":"Private Bank","f":1},{"n":"UBP SG - SUCCESS JOY TRADING LIMITED","p":3.03,"s":355668595,"c":"Corporate","f":1},{"n":"MIEKE SANTOSA","p":2.24,"s":263122585,"c":"Individual","f":0},{"n":"UBS AG SINGAPORE BRANCH","p":1.85,"s":216579900,"c":"Private Bank","f":1},{"n":"CALIFORNIA PUBLIC EMPLOYEES RETIREMENT SYSTEM","p":1.13,"s":133053032,"c":"Pension Funds","f":1},{"n":"UNITED OVERSEAS BANK NOMINEES (PRIVATE) LIMITED","p":1.08,"s":126717860,"c":"Private Bank","f":1}]},"MAPI":{"asof":"2026-07-31","total":95.12,"public":4.88,"holders":[{"n":"PACIFIC UNIVERSAL INVESTMENTS PTE LTD","p":51.0,"s":8466000000,"c":"Corporate","f":1},{"n":"SAMUDRA (INVESTMENT) PTE.LTD","p":30.0,"s":4980000000,"c":"Investment Advisors","f":1},{"n":"OCEAN CONTINUUM PTE. LTD.","p":6.24,"s":1035151902,"c":"Investment Advisors","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN PENSIUN","p":3.76,"s":623719600,"c":"Insurance","f":0},{"n":"LETKO BROSSEAU EMERGING MARKETS EQUITY FUND","p":2.65,"s":440521275,"c":"Mutual Funds","f":1},{"n":"BANK OF SINGAPORE LIMITED","p":1.47,"s":244239700,"c":"Private Bank","f":1}]},"MBMA":{"asof":"2026-07-31","total":85.94,"public":14.06,"holders":[{"n":"MERDEKA ENERGI NUSANTARA, PT","p":50.04,"s":54045287677,"c":"Corporate","f":0},{"n":"HUAYONG INTERNATIONAL (HONG KONG) LIMITED","p":7.55,"s":8149060000,"c":"Corporate","f":1},{"n":"PT. ALAM PERMAI","p":5.46,"s":5896520600,"c":"Corporate","f":0},{"n":"GOSSET HOLDINGS LIMITED","p":3.3,"s":3561500700,"c":"Corporate","f":1},{"n":"PT PRIMA LANGIT NUSANTARA","p":3.2,"s":3451376688,"c":"Corporate","f":0},{"n":"FORTUNE GEMS INVESTMENTS LIMITED","p":2.9,"s":3134582300,"c":"Investment Advisors","f":1},{"n":"PT PRIMA PUNCAK MULIA","p":2.72,"s":2937380000,"c":"Corporate","f":0},{"n":"PHILIP SUWARDI PURNAMA","p":2.33,"s":2519261200,"c":"Individual","f":0},{"n":"GARIBALDI THOHIR","p":2.26,"s":2440854681,"c":"Individual","f":0},{"n":"PT. SUWARNA ARTA MANDIRI","p":1.96,"s":2114430000,"c":"Corporate","f":0},{"n":"EDWIN SOERYADJAYA","p":1.7,"s":1836504100,"c":"Individual","f":0},{"n":"MERDEKA BATTERY MATERIALS, TBK, PT","p":1.46,"s":1575982400,"c":"Corporate","f":0},{"n":"SANDPIPER GLOBAL FUND","p":1.06,"s":1149060000,"c":"Investment Advisors","f":1}]},"MDKA":{"asof":"2026-07-31","total":66.8,"public":33.2,"holders":[{"n":"SARATOGA INVESTAMA SEDAYA TBK","p":19.37,"s":4739493062,"c":"Private Bank","f":0},{"n":"PT MITRA DAYA MUSTIKA","p":11.88,"s":2907302421,"c":"Corporate","f":0},{"n":"GARIBALDI THOHIR","p":7.46,"s":1826062554,"c":"Individual","f":0},{"n":"PT. SUWARNA ARTA MANDIRI","p":5.46,"s":1337254738,"c":"Corporate","f":0},{"n":"HONGKONG BRUNP & CATL CO., LIMITED","p":4.93,"s":1205542539,"c":"Corporate","f":1},{"n":"PEMDA KABUPATEN BANYUWANGI","p":3.98,"s":973250000,"c":"","f":0},{"n":"PT SRIVIJAYA KAPITAL","p":2.36,"s":578401434,"c":"Investment Advisors","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.15,"s":527100827,"c":"Insurance","f":0},{"n":"HSBC LTD-SINGAPORE BRANCH PRIVATE BANKING DIVISION ACCOUNT CLIENTS","p":2.0,"s":488245200,"c":"Private Bank","f":1},{"n":"PT TRINUGRAHA THOHIR","p":1.98,"s":484105113,"c":"Corporate","f":0},{"n":"PAEONIA 18 PARTNERS LTD","p":1.42,"s":348205166,"c":"Corporate","f":1},{"n":"PLUTUS 8 PARTNERS LTD","p":1.41,"s":345055482,"c":"Corporate","f":1},{"n":"SANTOSO KARTONO","p":1.37,"s":335776406,"c":"Individual","f":0},{"n":"SAKTI WAHYU TRENGGONO","p":1.03,"s":253034733,"c":"Individual","f":0}]},"MEDC":{"asof":"2026-07-31","total":79.49,"public":20.51,"holders":[{"n":"MEDCO DAYA ABADI LESTARI PT","p":51.5,"s":12944140124,"c":"Corporate","f":0},{"n":"DIAMOND BRIDGE PTE LTD","p":21.46,"s":5395205771,"c":"Private Equity","f":1},{"n":"KEMILAU INVESTAMA MAKMUR, PT","p":2.84,"s":713329549,"c":"Corporate","f":0},{"n":"PT MEDCO ENERGI INTERNASIONAL TBK","p":1.63,"s":409260228,"c":"Corporate","f":0},{"n":"PT PRUDENTIAL LIFE ASSURANCE","p":1.05,"s":264114566,"c":"Insurance","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN PENSIUN","p":1.01,"s":254913800,"c":"Insurance","f":0}]},"PGAS":{"asof":"2026-07-31","total":63.95,"public":36.05,"holders":[{"n":"PT PERTAMINA (PERSERO)","p":56.96,"s":13809038755,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.5,"s":606218800,"c":"Insurance","f":0},{"n":"PANIN SEKURITAS Tbk, PT","p":1.86,"s":451848088,"c":"Securities Company","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN PENSIUN","p":1.36,"s":329247700,"c":"Insurance","f":0},{"n":"PETROLIAM NASIONAL BERHAD (PETRONAS)","p":1.27,"s":307260500,"c":"Corporate","f":1}]},"PGEO":{"asof":"2026-07-31","total":93.85,"public":6.15,"holders":[{"n":"PERTAMINA POWER INDONESIA, PT","p":68.18,"s":28568460000,"c":"Corporate","f":0},{"n":"MASDAR INDONESIA SOLAR HOLDINGS RSC LIMITED","p":14.82,"s":6209421300,"c":"Corporate","f":1},{"n":"PT. PERTAMINA DANA VENTURA","p":5.91,"s":2477682000,"c":"Corporate","f":0},{"n":"PT TANAM INVESTASI INDONESIA","p":4.94,"s":2069807000,"c":"Corporate","f":0}]},"PTBA":{"asof":"2026-07-31","total":67.47,"public":32.53,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT MINERAL INDUSTRI INDONESIA","p":65.93,"s":7595650695,"c":"State Owned Enterprises","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.54,"s":177167100,"c":"Insurance","f":0}]},"SCMA":{"asof":"2026-07-31","total":88.6,"public":11.4,"holders":[{"n":"ELANG MAHKOTA TEKNOLOGI TBK, PT","p":74.45,"s":55067468040,"c":"Corporate","f":0},{"n":"PT. SURYA CITRA MEDIA TBK","p":14.15,"s":10465866225,"c":"Corporate","f":0}]},"SMGR":{"asof":"2026-07-31","total":62.69,"public":37.31,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":50.69,"s":3422452775,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":3.42,"s":230981000,"c":"Insurance","f":0},{"n":"INVESCO FUNDS","p":2.41,"s":162841210,"c":"Mutual Funds","f":1},{"n":"FIDELITY INVESTMENT TRUST: FIDELITY TOTAL INTERNATIONAL EQUITY FUND","p":1.31,"s":88193393,"c":"Mutual Funds","f":1},{"n":"BEST INVESTMENT CORPORATION","p":1.28,"s":86324256,"c":"Sovereign Wealth Fund","f":1},{"n":"CACEIS BANK, LUXEMBOURG BRANCH/ UCITS CLIENTS","p":1.22,"s":82690300,"c":"Bank","f":1},{"n":"TASPEN","p":1.19,"s":80125600,"c":"State Owned Enterprises","f":0},{"n":"THE HARTFORD INTERNATIONAL VALUE FUND","p":1.17,"s":79043446,"c":"Mutual Funds","f":1}]},"TOWR":{"asof":"2026-07-31","total":80.33,"public":19.67,"holders":[{"n":"PT SAPTA ADHIKARI INVESTAMA PT","p":45.29,"s":26764246165,"c":"Corporate","f":0},{"n":"PT DWIMURIA INVESTAMA ANDALAN","p":19.95,"s":11792689937,"c":"Private Equity","f":0},{"n":"PT. LINGKARMULIA INDAH","p":5.33,"s":3151757446,"c":"Corporate","f":0},{"n":"UBS AG SINGAPORE BRANCH","p":3.1,"s":1834004121,"c":"Private Bank","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.83,"s":1079520500,"c":"Insurance","f":0},{"n":"PT SARANA MENARA NUSANTARA TBK","p":1.69,"s":998296554,"c":"Corporate","f":0},{"n":"IR CHANDRA ADISUSANTO","p":1.63,"s":964227000,"c":"Individual","f":0},{"n":"SIX SIS LTD","p":1.51,"s":893364100,"c":"Capital Market Supporting Institutions And Professions","f":1}]},"UNTR":{"asof":"2026-07-31","total":70.62,"public":29.38,"holders":[{"n":"PT ASTRA INTERNATIONAL TBK","p":59.5,"s":2219317358,"c":"Corporate","f":0},{"n":"PT UNITED TRACTORS TBK","p":6.86,"s":255825000,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.88,"s":107479000,"c":"Insurance","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.38,"s":51522600,"c":"Pension Funds","f":1}]},"UNVR":{"asof":"2026-07-31","total":86.05,"public":13.95,"holders":[{"n":"UNILEVER INDONESIA HOLDING B.V.","p":84.99,"s":32424387500,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.06,"s":404210300,"c":"Insurance","f":0}]},"WIFI":{"asof":"2026-07-31","total":62.34,"public":37.66,"holders":[{"n":"INVESTASI SUKSES BERSAMA PT","p":54.42,"s":2889087404,"c":"Private Equity","f":0},{"n":"DJONI","p":5.27,"s":280000000,"c":"Individual","f":0},{"n":"GOVERNMENT OF NORWAY","p":1.54,"s":82000000,"c":"Sovereign Wealth Fund","f":1},{"n":"FRANSISKA DIANA PATRISIA VALENSIA","p":1.11,"s":59000026,"c":"Individual","f":0}]}};
-const COPROFILE={
-"BBCA":{"d":"Bank swasta terbesar di Indonesia berdasarkan kapitalisasi pasar. Fokus pada transaksi ritel dan pembayaran dengan basis dana murah (CASA) yang sangat kuat.","f":1957,"l":2000,"g":"Grup Djarum (Dwimuria Investama Andalan)"},
-"BBRI":{"d":"Bank BUMN dengan jaringan terluas di Indonesia, spesialisasi kredit mikro dan UMKM melalui jaringan unit dan agen BRILink.","f":1895,"l":2003,"g":"BUMN"},
-"BMRI":{"d":"Bank BUMN terbesar berdasarkan aset, melayani korporasi, komersial, dan ritel; induk dari Mandiri Sekuritas, AXA Mandiri, dan Bank Syariah Indonesia.","f":1998,"l":2003,"g":"BUMN"},
-"BBNI":{"d":"Bank BUMN dengan fokus korporasi dan bisnis internasional, memiliki jaringan cabang luar negeri terbanyak di antara bank Indonesia.","f":1946,"l":1996,"g":"BUMN"},
-"BBTN":{"d":"Bank BUMN yang berfokus pada pembiayaan perumahan, terutama KPR subsidi untuk segmen menengah-bawah.","f":1897,"l":2009,"g":"BUMN"},
-"TLKM":{"d":"Operator telekomunikasi terbesar di Indonesia. Lini usaha meliputi seluler (Telkomsel), fixed broadband (IndiHome), data center, dan infrastruktur digital.","f":1965,"l":1995,"g":"BUMN"},
-"ISAT":{"d":"Operator seluler hasil merger Indosat dengan Hutchison 3 Indonesia, beroperasi dengan merek IM3 dan Tri.","f":1967,"l":1994,"g":"Ooredoo Hutchison"},
-"EXCL":{"d":"Operator seluler hasil penggabungan XL Axiata dengan Smartfren, beroperasi sebagai XLSMART.","f":1989,"l":2005,"g":"Axiata & Sinar Mas"},
-"TOWR":{"d":"Penyedia menara telekomunikasi (tower provider) dengan portofolio menara dan jaringan fiber optik nasional.","f":2008,"l":2010,"g":"Grup Djarum"},
-"ASII":{"d":"Konglomerasi terdiversifikasi: otomotif (Toyota, Daihatsu, Honda motor), alat berat, agribisnis, jasa keuangan, infrastruktur, dan properti.","f":1957,"l":1990,"g":"Jardine Cycle & Carriage"},
-"UNTR":{"d":"Distributor alat berat Komatsu, kontraktor penambangan (Pamapersada), serta pemilik tambang batu bara dan emas.","f":1972,"l":1989,"g":"Astra International"},
-"UNVR":{"d":"Produsen barang konsumsi rumah tangga dan perawatan pribadi dengan merek seperti Rinso, Pepsodent, Lifebuoy, dan Royco.","f":1933,"l":1982,"g":"Unilever N.V."},
-"ICBP":{"d":"Produsen makanan olahan: mi instan (Indomie), dairy, makanan ringan, penyedap, nutrisi, dan minuman.","f":2009,"l":2010,"g":"Salim (Indofood)"},
-"INDF":{"d":"Grup makanan terintegrasi dari perkebunan, penggilingan gandum (Bogasari), hingga produk konsumen; induk dari ICBP.","f":1990,"l":1994,"g":"Salim"},
-"CPIN":{"d":"Produsen pakan ternak, day-old chick (DOC), dan makanan olahan ayam terbesar di Indonesia; merek Fiesta dan Golden Fiesta.","f":1972,"l":1991,"g":"Charoen Pokphand"},
-"JPFA":{"d":"Perusahaan agrifood terintegrasi: pakan ternak, pembibitan unggas, budidaya perairan, dan produk konsumen (So Good, So Nice).","f":1971,"l":1989,"g":"Japfa Ltd"},
-"AMRT":{"d":"Pengelola jaringan minimarket Alfamart dan Alfamidi, salah satu peritel dengan jumlah gerai terbanyak di Indonesia.","f":1989,"l":2009,"g":"Sigmantara Alfindo"},
-"MAPI":{"d":"Peritel gaya hidup pemegang lisensi merek internasional seperti Zara, Starbucks, Marks & Spencer, dan Sports Station.","f":1995,"l":2004,"g":"Satya Djaya Raya"},
-"KLBF":{"d":"Perusahaan farmasi terbesar di Indonesia: obat resep, produk kesehatan konsumen, nutrisi, dan distribusi.","f":1966,"l":1991,"g":"Keluarga Bing Aryanto (pendiri)"},
-"ANTM":{"d":"Perusahaan tambang BUMN dengan komoditas nikel, emas, bauksit, dan alumina; mengoperasikan pemurnian dan penjualan emas batangan bersertifikat.","f":1968,"l":1997,"g":"BUMN (MIND ID)"},
-"INCO":{"d":"Produsen nikel matte dari operasi terintegrasi di Sorowako, Sulawesi Selatan, dengan pembangkit listrik tenaga air sendiri.","f":1968,"l":1990,"g":"MIND ID & Vale"},
-"MDKA":{"d":"Perusahaan tambang emas, tembaga, dan nikel; mengoperasikan tambang Tujuh Bukit serta proyek pengolahan nikel di Sulawesi.","f":2012,"l":2015,"g":"Saratoga & Provident"},
-"MBMA":{"d":"Perusahaan material baterai berbasis nikel: penambangan bijih, smelter RKEF, HPAL, dan produk turunan untuk rantai pasok kendaraan listrik.","f":2012,"l":2023,"g":"Merdeka Copper Gold"},
-"AMMN":{"d":"Pengelola tambang tembaga dan emas Batu Hijau di Sumbawa serta pembangunan smelter tembaga di Nusa Tenggara Barat.","f":2016,"l":2023,"g":"AP Investment & Salim"},
-"ADRO":{"d":"Grup energi terintegrasi (Alamtri Resources) dengan portofolio batu bara metalurgi, mineral, dan energi terbarukan setelah spin-off aset termal.","f":2004,"l":2008,"g":"Adaro Strategic Investments"},
-"AADI":{"d":"Entitas hasil spin-off aset batu bara termal Adaro: penambangan, kontraktor, logistik, dan ketenagalistrikan.","f":2007,"l":2024,"g":"Alamtri Resources"},
-"ADMR":{"d":"Produsen batu bara metalurgi (coking coal) dari konsesi di Kalimantan Tengah, dengan rencana pengembangan smelter aluminium.","f":2007,"l":2022,"g":"Alamtri Resources"},
-"PTBA":{"d":"Perusahaan tambang batu bara BUMN dengan konsesi utama di Tanjung Enim, Sumatera Selatan, terintegrasi dengan angkutan kereta api.","f":1981,"l":2002,"g":"BUMN (MIND ID)"},
-"ITMG":{"d":"Produsen dan pengekspor batu bara termal dengan beberapa konsesi di Kalimantan dan Sumatera.","f":1987,"l":2007,"g":"Banpu (Thailand)"},
-"BUMI":{"d":"Perusahaan tambang batu bara dengan kepemilikan pada Kaltim Prima Coal dan Arutmin, serta pengembangan ke mineral non-batu bara.","f":1973,"l":1990,"g":"Bakrie & Salim"},
-"CUAN":{"d":"Perusahaan induk tambang batu bara termal dan metalurgi, emas, dan perak melalui anak usaha di Kalimantan dan Nusa Tenggara Barat, dengan jasa pertambangan dan infrastruktur pendukung.","f":2008,"l":2023,"g":"Prajogo Pangestu (afiliasi Barito)"},
-"MEDC":{"d":"Perusahaan energi dengan portofolio minyak dan gas hulu, ketenagalistrikan, serta tambang tembaga melalui Amman Mineral.","f":1980,"l":1994,"g":"Encore Energy (Panigoro)"},
-"PGAS":{"d":"Badan usaha gas bumi BUMN: transmisi dan distribusi gas melalui jaringan pipa, LNG, dan hilir migas.","f":1965,"l":2003,"g":"BUMN (Pertamina)"},
-"PGEO":{"d":"Pengembang dan operator pembangkit listrik panas bumi (geothermal) dengan wilayah kerja tersebar di Indonesia.","f":2006,"l":2023,"g":"BUMN (Pertamina)"},
-"AKRA":{"d":"Distributor bahan bakar dan bahan kimia dasar, serta pengembang kawasan industri terintegrasi JIIPE di Gresik.","f":1977,"l":1994,"g":"Arthakencana Rayatama"},
-"ESSA":{"d":"Produsen amoniak dan pengolahan gas (LPG) dengan fasilitas di Sumatera Selatan, sedang mengembangkan lini amoniak biru.","f":2000,"l":2012,"g":"Trinugraha Akraya"},
-"DEWA":{"d":"Kontraktor jasa pertambangan: pengupasan lapisan tanah penutup, penambangan batu bara, dan jasa terkait.","f":1991,"l":2007,"g":"Bakrie"},
-"BRPT":{"d":"Perusahaan induk dengan portofolio petrokimia (Chandra Asri), energi terbarukan (Barito Renewables), dan properti.","f":1979,"l":1993,"g":"Prajogo Pangestu"},
-"INKP":{"d":"Produsen pulp dan kertas terintegrasi berskala besar dengan pasar ekspor luas.","f":1976,"l":1990,"g":"Sinar Mas"},
-"SMGR":{"d":"Produsen semen BUMN terbesar di Indonesia dengan merek Semen Gresik, Semen Padang, Semen Tonasa, dan Dynamix.","f":1957,"l":1991,"g":"BUMN (MIND ID)"},
-"EMTK":{"d":"Perusahaan induk media dan teknologi: penyiaran (SCM), digital, e-commerce, layanan kesehatan, dan investasi teknologi.","f":1983,"l":2010,"g":"Sariaatmadja"},
-"SCMA":{"d":"Pengelola stasiun televisi SCTV dan Indosiar serta platform streaming Vidio, di bawah grup Emtek.","f":1999,"l":2002,"g":"Emtek"},
-"GOTO":{"d":"Ekosistem digital hasil penggabungan Gojek dan Tokopedia: layanan on-demand, e-commerce, dan teknologi finansial.","f":2021,"l":2022,"g":"Publik (tanpa pengendali tunggal)"},
-"WIFI":{"d":"Penyedia solusi digital terintegrasi dengan merek Surge: konektivitas serat optik, infrastruktur telekomunikasi, data center, periklanan digital, dan pengembangan aplikasi.","f":2012,"l":2020,"g":"Investasi Sukses Bersama"},
-"HRTA":{"d":"Produsen dan pedagang perhiasan emas dengan jaringan distribusi ritel dan grosir di Indonesia.","f":2004,"l":2017,"g":"Sandra Sunanto & keluarga pendiri"}
+// ponytail: profil bersumber dikurasi per emiten; pindahkan ke CMS jika pembaruan rutin diperlukan.
+const COMPANY_PROFILES = {
+  AADI: {
+    source: 'https://www.adaroindonesia.com/app/webroot/upload/files/Kinerja_perusahaan/FS%20Adaro%20Andalan%20Indonesia%20Tbk%20-%2030%20September%202026_full.pdf',
+    managementSource: 'https://www.adaroindonesia.com/app/webroot/upload/files/RUPS/2026/Ringkasan%20Risalah%20RUPST%20AADI_220526.pdf',
+    sourceDate: '2026-09-30',
+    paragraphs: [
+      'PT Adaro Andalan Indonesia Tbk (AADI) adalah perusahaan induk yang menjalankan bisnis pertambangan dan perdagangan batu bara termal melalui anak usahanya. Entitas tambangnya mencakup PT Adaro Indonesia, PT Mustika Indah Permai, PT Semesta Centramas, PT Laskar Semesta Alam, dan PT Paramitha Cipta Sarana. Grup juga mengoperasikan usaha logistik, termasuk pengelolaan terminal dan angkutan laut. Layanan itu mencakup penanganan dan pengangkutan barang, melengkapi kegiatan produksi dan perdagangan batu bara.',
+      'Pada sembilan bulan hingga 30 September 2026, pertambangan dan perdagangan batu bara merupakan sumber terbesar pendapatan dari pelanggan eksternal. Segmen lain yang dilaporkan adalah logistik, penyewaan aset ketenagalistrikan dan jasa penunjangnya, serta kegiatan lainnya. Jika dilihat berdasarkan tujuan penjualan, Indonesia adalah pasar terbesar. Malaysia dan India merupakan dua tujuan ekspor terbesar, diikuti oleh Tiongkok, Korea, dan Jepang. Pengelompokan pasar ini mengikuti tujuan penjualan yang dilaporkan perusahaan, bukan negara tempat entitas perdagangan berkedudukan.',
+    ],
+    subsidiaries: [
+      ['PT Adaro Indonesia', 'Pertambangan', 88.47, 'Langsung'],
+      ['PT Dianlia Setyamukti', 'Investasi', 99.99, 'Langsung'],
+      ['PT Viscaya Investments', 'Investasi', 99.99, 'Langsung'],
+      ['Arindo Holdings (Mauritius) Ltd', 'Investasi', 90, 'Langsung'],
+      ['PT Adaro Logistics', 'Jasa logistik', 99.99, 'Langsung'],
+      ['PT Mustika Indah Permai', 'Pertambangan', 75, 'Langsung'],
+      ['PT Adaro Persada Mandiri', 'Jasa', 90.59, 'Langsung'],
+      ['PT Adaro Mining Technologies', 'Jasa', 99.99, 'Langsung'],
+      ['PT Paramitha Cipta Sarana', 'Pertambangan', 75, 'Langsung'],
+      ['PT Adaro Tirta Mandiri', 'Aktivitas kantor pusat dan perdagangan', 99.02, 'Langsung'],
+      ['PT Semesta Centramas', 'Pertambangan', 75, 'Langsung'],
+      ['PT Laskar Semesta Alam', 'Pertambangan', 75.2, 'Langsung'],
+      ['PT Pari Coal', 'Pertambangan', 64.9, 'Langsung'],
+      ['PT Ratah Coal', 'Pertambangan', 99.9, 'Langsung'],
+      ['PT Indoprima Niaga Sejahtera', 'Investasi', 65, 'Langsung'],
+      ['PT Kaltara Power Indonesia', 'Penyewaan aset ketenagalistrikan', 83.99, 'Langsung'],
+      ['Adaro International (Singapore) Pte Ltd', 'Perdagangan batu bara', 90, 'Tidak langsung'],
+      ['PT Indonesia Bulk Terminal', 'Pengelolaan terminal', 99.99, 'Tidak langsung'],
+      ['PT Maritim Barito Perkasa', 'Angkutan laut', 99.99, 'Tidak langsung'],
+    ],
+    ventures: [
+      ['PT Bhakti Energi Persada', 'Pengangkutan batu bara', 17.55],
+      ['PT Dumai Tirta Persada', 'Pengolahan air', 49],
+      ['PT Terminal Curah Utama', 'Pemeliharaan fasilitas terminal', 49],
+    ],
+    directors: [
+      ['Julius Aslan', 'Direktur Utama'], ['Priyadi', 'Direktur'],
+      ['Lie Luckman', 'Direktur'], ['Susanti', 'Direktur'],
+    ],
+    commissioners: [
+      ['Budi Bowoleksono', 'Komisaris Utama (Independen)'], ['Primus Dorimulu', 'Komisaris'],
+    ],
+  },
 };
+
+function renderCompanyProfile(code){
+  const profile = Object.hasOwn(COMPANY_PROFILES, code) ? COMPANY_PROFILES[code] : null;
+  const empty = 'Belum tersedia';
+  const element = (tag, text) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+  };
+  const description = document.getElementById('pfCoDesc');
+  description.replaceChildren(...(profile?.paragraphs ?? ['Profil bisnis terverifikasi belum tersedia untuk emiten ini.']).map(text => element('p', text)));
+  if(profile){
+    const source = element('a', 'Laporan keuangan konsolidasian interim AADI');
+    source.href = profile.source;
+    const date = element('time', profile.sourceDate);
+    date.dateTime = profile.sourceDate;
+    const note = element('p', 'Sumber resmi: ');
+    const meeting = element('a', 'Ringkasan Risalah RUPST 2026');
+    meeting.href = profile.managementSource;
+    note.append(source, ' · Data per ', date, ' · ', meeting, '. Daftar anak usaha mencakup pilihan entitas dari laporan.');
+    description.append(note);
+  }
+
+  const showList = (id, rows, format, missing) => {
+    const target = document.getElementById(id);
+    if(!rows?.length){
+      target.replaceChildren(element('p', missing));
+      return;
+    }
+    const list = element('ul', '');
+    list.append(...rows.map(row => element('li', format(row))));
+    target.replaceChildren(list);
+  };
+  const entity = ([name, business, ownership, relation]) => `${name} · ${business ?? empty} · Kepemilikan efektif: ${Number.isFinite(ownership) ? ownership.toLocaleString('id-ID')+'%' : empty} · ${relation ?? empty}`;
+  const officer = ([name, role, effective]) => `${name} · ${role ?? empty} · Efektif: ${effective ?? empty}`;
+  showList('pfSubsidiaries', profile?.subsidiaries, entity, 'Data anak usaha belum tersedia.');
+  showList('pfAssociates', profile?.associates, entity, 'Data perusahaan asosiasi belum tersedia.');
+  document.getElementById('pfJointVentures').hidden = !profile?.ventures?.length;
+  showList('pfVenturesList', profile?.ventures, entity, 'Data ventura bersama belum tersedia.');
+  showList('pfDirectors', profile?.directors, officer, 'Data Direksi belum tersedia.');
+  showList('pfCommissioners', profile?.commissioners, officer, 'Data Dewan Komisaris belum tersedia.');
+}
 
 const OWN_STATE={code:null,mode:'1'};
 
-function renderOwnTable(){
+function renderOwnTable(pending){
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const code=OWN_STATE.code, mode=OWN_STATE.mode;
   const O=code?OWNDATA[code]:null;
-  if(!O || !Array.isArray(O.holders) || O.holders.length === 0){
-    let t='<tr><th class="lt">Nama Pemegang Saham</th><th>Saham</th><th>%</th></tr>';
-    t+='<tr class="own-public"><td class="lt own-name">Public / Masyarakat<span class="own-cls">Masyarakat umum &middot; Scripless KSEI</span></td><td class="own-sh">—</td><td class="own-pc">100.00%</td></tr>';
-    if($('pfOwnTable')) $('pfOwnTable').innerHTML=t;
-    if($('pfOwnBar')) $('pfOwnBar').innerHTML='<i style="width:100%;background:#22c98d" title="Public: 100%"></i>';
-    if($('pfOwnLegend')) $('pfOwnLegend').innerHTML='<span><i style="background:#22c98d"></i>Public <b>100.00%</b></span>';
-    if($('pfOwnSrc')) $('pfOwnSrc').textContent = 'Sumber: pengumuman resmi KSEI · Kepemilikan Publik 100%';
+  const hasHolders = !pending && Array.isArray(O?.holders) && O.holders.length > 0;
+  $('pfOwnToggle').hidden = $('pfOwnRegion').hidden = !hasHolders;
+  $('pfOwnEmpty').textContent = hasHolders ? '' : (pending || 'Data pemegang saham belum tersedia.');
+  if(!hasHolders){
+    $('pfOwnTable').textContent = $('pfOwnLegend').textContent = $('pfOwnSrc').textContent = '';
     return;
   }
 
@@ -7671,9 +7471,6 @@ function fetchRealProfileOwnershipFor(code){
         DB_PROFILE_CACHE[code] = data;
         if(data.ownership && Array.isArray(data.ownership.holders) && data.ownership.holders.length > 0) {
           OWNDATA[code] = data.ownership;
-        }
-        if(typeof view !== 'undefined' && view === 'profile' && typeof renderProfile === 'function') {
-          renderProfile();
         }
       }
       return data;
@@ -7753,60 +7550,18 @@ function renderUboCard(manual, stock){
 function drawOwnership(code){
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
 
-  /* profil perusahaan */
-  const P=COPROFILE[code];
-  if($('pfCoDesc')) $('pfCoDesc').innerHTML = (P && P.d)
-    ? `<p class="co-desc">${P.d}</p>` : `<p class="co-desc"><b>Profil Emiten ${code}</b> bergerak dalam industri pasar modal BEI. Detail rasio keuangan, laporan kuartalan, dan historis transaksi diperbarui secara otomatis melalui data feed resmi BEI.</p>`;
-  if($('pfCoMeta')) $('pfCoMeta').textContent = P
-    ? `berdiri ${P.f} · tercatat di BEI ${P.l} · ${P.g}` : '';
-
-  /* ganti emiten -> kembali ke tampilan rinci ≥1% */
   if(OWN_STATE.code!==code) OWN_STATE.mode='1';
   OWN_STATE.code=code;
+  renderUboCard(null);
+  $('pfOwnAsof').textContent = '';
+  renderOwnTable('Memuat data pemegang saham…');
 
-  /* Fetch database profile & ownership real data including admin manual inputs */
   fetchRealProfileOwnershipFor(code).then(data => {
-    if(data) {
-      if(data.stock) {
-        if(data.stock.name && $('pfName')) $('pfName').textContent = data.stock.name;
-        if($('pfCoMeta')) {
-          const sec = data.stock.sector || (P ? P.g : '');
-          const sub = data.stock.sub_industry || '';
-          $('pfCoMeta').textContent = `Sektor: ${sec} · Sub-Industri: ${sub || 'N/A'}`;
-        }
-        if($('pfCoDesc') && (!P || !P.d || P.d.includes('belum tersedia'))) {
-          const name = data.stock.name || code;
-          const sec = data.stock.sector || 'Pasar Capital';
-          const sub = data.stock.sub_industry || 'Umum';
-          const sharia = data.stock.is_sharia ? ' · Efek Syariah (DES)' : '';
-          $('pfCoDesc').innerHTML = `<p class="co-desc"><b>${name} (${code})</b> beroperasi pada sektor <b>${sec}</b> dengan sub-industri <b>${sub}</b>${sharia}. Laporan keuangan dan data transaksi emiten diperbarui secara berkala berdasarkan rilis resmi IDX.</p>`;
-        }
-      }
-
-      // Render UBO & Admin Uploaded Files Card
-      renderUboCard(data.manualInput, data.stock);
-
-      // Render Peer Sub-Industri list
-      if(data.peers && Array.isArray(data.peers) && data.peers.length > 0 && $('pfPeers')) {
-        let peerHtml = '';
-        data.peers.forEach(p => {
-          peerHtml += `<div class="pl" onclick="if(typeof switchEmiten==='function')switchEmiten('${p.code}')" title="Klik untuk berpindah emiten ${p.code}">` +
-            `<b>${p.code}</b>` +
-            `<span class="pn">${p.name}</span>` +
-            `<span class="pv num">${p.score}</span>` +
-            `</div>`;
-        });
-        $('pfPeers').innerHTML = peerHtml;
-      }
-
-      // Refresh Ownership Table if new real data received
-      if(data.ownership && Array.isArray(data.ownership.holders) && data.ownership.holders.length > 0) {
-        OWNDATA[code] = data.ownership;
-      }
-    }
+    if(OWN_STATE.code!==code || active!==code || !document.getElementById('pfIdent')) return;
+    renderUboCard(data?.manualInput, data?.stock);
 
     const O=OWNDATA[code];
-    if($('pfOwnAsof')) $('pfOwnAsof').textContent = O ? ('Terakhir diperbarui: '+O.asof) : 'Data Resmi KSEI';
+    $('pfOwnAsof').textContent = O?.asof ? 'Terakhir diperbarui: '+O.asof : '';
 
     const tg=$('pfOwnToggle');
     if(tg && !tg.dataset.wired){
@@ -7818,11 +7573,9 @@ function drawOwnership(code){
         renderOwnTable();
       });
     }
-    if(tg){
-      const n1=O?O.holders.length:0, n5=O?O.holders.filter(x=>x.p>=5).length:0;
-      const b1=tg.querySelector('button[data-mode="1"]'), b5=tg.querySelector('button[data-mode="100"]');
-      if(b1) b1.innerHTML='&gt; 1% <em>'+n1+'</em>';
-      if(b5) b5.innerHTML='100% <em>'+n5+'</em>';
+    if(tg && O?.holders?.length){
+      tg.querySelector('button[data-mode="1"]').textContent = '> 1% ('+O.holders.length+')';
+      tg.querySelector('button[data-mode="100"]').textContent = '100%';
       [...tg.children].forEach(x=>x.classList.toggle('on', x.dataset.mode===OWN_STATE.mode));
     }
     renderOwnTable();
