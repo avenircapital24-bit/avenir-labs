@@ -49,7 +49,7 @@
             <div v-for="(item, i) in legendItems" :key="item.s.key" :class="['rrgli', mode === 'stock' ? 'stk' : '', off.has(item.originalIndex) ? 'off' : '']" :title="item.title" @click="toggleItem(item.originalIndex)" @mouseenter="hover = item.originalIndex" @mouseleave="hover = -1">
               <span class="dot" :style="{ background: item.s.color }"></span>
               <span :class="mode === 'stock' ? 'cd' : 'nm'">{{ item.s.lbl }}</span>
-              <span v-if="mode === 'stock'" class="ch" :style="{ color: item.s.chg >= 0 ? '#35D68F' : '#F2596E' }">{{ item.s.chg >= 0 ? '+' : '' }}{{ item.s.chg.toFixed(1) }}%</span>
+              <span v-if="mode === 'stock'" class="ch" :style="{ color: item.s.chg >= 0 ? 'var(--green)' : 'var(--red)' }">{{ item.s.chg >= 0 ? '+' : '' }}{{ item.s.chg.toFixed(1) }}%</span>
               <span :class="['q', item.qc]">{{ item.qs }}</span>
               <span v-if="item.ev" :class="['rotbadge', item.ev.status]">{{ item.ev.status === 'fresh' ? 'BARU' : '✓ ' + item.ev.dwell + 'x' }}</span>
             </div>
@@ -111,9 +111,9 @@ const activeRotev = computed(() => {
 
 const PAL = ['#C9A227', '#F2596E', '#35D68F', '#E9B44C', '#4EA8C9', '#8FD4A8', '#A98BD0', '#6BC5C0', '#D08BA8', '#7C9BE0', '#B0B0A8', '#E09A6B', '#79C7E8', '#C4A6E0', '#8FBF7A', '#E0728F', '#6FAFD0', '#D4C06A', '#9AD0B0', '#C08BB0'];
 const PAD = { l: 52, r: 16, t: 16, b: 34 };
-const QC = { LEADING: ['q-lead', '#35D68F'], WEAKENING: ['q-weak', '#E9B44C'], LAGGING: ['q-lag', '#F2596E'], IMPROVING: ['q-imp', '#4EA8C9'] };
+const QC = { LEADING: ['q-lead', 'var(--green)'], WEAKENING: ['q-weak', 'var(--amber)'], LAGGING: ['q-lag', 'var(--red)'], IMPROVING: ['q-imp', 'var(--blue)'] };
 const QS = { LEADING: 'Lead', WEAKENING: 'Weak', LAGGING: 'Lag', IMPROVING: 'Impr' };
-const QARR = { LEADING: '#35D68F', WEAKENING: '#E9B44C', LAGGING: '#F2596E', IMPROVING: '#4EA8C9' };
+const QARR = { LEADING: 'var(--green)', WEAKENING: 'var(--amber)', LAGGING: 'var(--red)', IMPROVING: 'var(--blue)' };
 
 let ctx = null;
 let W = 1096, H = 470, PW = 0, PH = 0;
@@ -595,7 +595,7 @@ const narrativeHtml = computed(() => {
     return '';
   }
   let html = `<div class="hd"><b>⟳ Rotasi Kuadran${mode.value === 'stock' ? ' — ' + activeRrgs.value.short[cur.value] : ''}</b></div>`;
-  const mkEv = (s, ev) => `<div class="ev"><span style="color:${s.color};font-weight:700">${s.lbl}</span><span class="arr">${ev.frm} → </span><b style="color:${QARR[ev.to]}">${ev.to}</b>${ev.status === 'confirmed' ? `<span class="rotbadge confirmed">bertahan ${ev.dwell} sesi</span>` : '<span class="rotbadge fresh">baru, awasi</span>'}</div>`;
+  const mkEv = (s, ev) => `<div class="ev"><span class="ev-dot" style="background:${s.color}"></span><span class="ev-lbl">${s.lbl}</span><span class="arr">${ev.frm} → </span><b style="color:${QARR[ev.to]}">${ev.to}</b>${ev.status === 'confirmed' ? `<span class="rotbadge confirmed">bertahan ${ev.dwell} sesi</span>` : '<span class="rotbadge fresh">baru, awasi</span>'}</div>`;
   if (confirmed.length) html += confirmed.slice(0, 4).map(({ s, ev }) => mkEv(s, ev)).join('');
   if (fresh.length) html += fresh.slice(0, 3).map(({ s, ev }) => mkEv(s, ev)).join('');
   return html;
@@ -681,14 +681,14 @@ const handlePointerPos = (clientX, clientY) => {
   if (bd < touchThreshold && best >= 0) {
     if (hover.value !== best) { hover.value = best; draw(); }
     const s = S[best], L = s.pts[s.pts.length - 1], q = quad(L.x, L.y);
-    let html = `<div class="tn" style="color:${s.color}">${s.lbl}</div>`;
+    let html = `<div class="tn"><span class="tn-dot" style="background:${s.color}"></span><span>${s.lbl}</span></div>`;
     if (mode.value === 'stock') html += `<div style="font-size:9px;color:var(--faint);margin:-2px 0 4px;max-width:150px">${s.full}</div>`;
     html += `<div class="tr"><span>RS-Ratio</span><b>${L.x.toFixed(2)}</b></div>
              <div class="tr"><span>RS-Mom</span><b>${L.y.toFixed(2)}</b></div>
              <div class="tr"><span>Kuadran</span><b style="color:${QC[q][1]}">${q}</b></div>`;
-    if (s.chg != null) html += `<div class="tr"><span>Chg 11 sesi</span><b style="color:${s.chg >= 0 ? '#35D68F' : '#F2596E'}">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}%</b></div>`;
+    if (s.chg != null) html += `<div class="tr"><span>Chg 11 sesi</span><b style="color:${s.chg >= 0 ? 'var(--green)' : 'var(--red)'}">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}%</b></div>`;
     if (s.val != null) html += `<div class="tr"><span>Nilai/hari</span><b>${s.val.toFixed(1)} M</b></div>`;
-    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${s.flow >= 0 ? '#35D68F' : '#F2596E'}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} M</b></div>`;
+    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${s.flow >= 0 ? 'var(--green)' : 'var(--red)'}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} M</b></div>`;
     tipHtml.value = html;
     tipOpacity.value = '1';
 
@@ -768,9 +768,10 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .rrgstage{position:relative;background:var(--bg);border:1px solid var(--border);border-radius:4px;overflow:hidden;min-width:0}
 .rrgstage canvas{display:block;width:100%;height:auto}
 .rrgtip{position:absolute;pointer-events:none;background:var(--card2);color:var(--ink);border:1px solid var(--border);border-radius:4px;padding:7px 9px;font-size:10px;line-height:1.5;opacity:0;transition:opacity .12s;z-index:5;min-width:132px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
-.rrgtip .tn{font-weight:700;font-size:10.5px;margin-bottom:3px}
-.rrgtip .tr{display:flex;justify-content:space-between;gap:12px;color:var(--muted)}
-.rrgtip .tr b{color:var(--ink2);font-weight:600}
+.rrgtip :deep(.tn){display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:700;font-size:10.5px;margin-bottom:3px}
+.rrgtip :deep(.tn-dot){width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.rrgtip :deep(.tr){display:flex;justify-content:space-between;gap:12px;color:var(--muted)}
+.rrgtip :deep(.tr b){color:var(--ink2);font-weight:600}
 .rrgside{display:flex;flex-direction:column;gap:9px}
 .rrgctl{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:9px 10px}
 .rrgctl .lab{font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-bottom:6px}
@@ -796,7 +797,9 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .rrgnarr{background:var(--card);;padding:10px 12px;margin-bottom:11px;font-size:10.5px;line-height:1.6;color:var(--ink2)}
 :deep(.rrgnarr .hd){display:flex;align-items:center;gap:7px;margin-bottom:6px}
 :deep(.rrgnarr .hd b){font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--amber);font-weight:700}
-:deep(.rrgnarr .ev){display:flex;align-items:baseline;gap:6px;padding:3px 0}
+.rrgnarr :deep(.ev){display:flex;align-items:center;gap:6px;padding:3px 0}
+.rrgnarr :deep(.ev-dot){width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.rrgnarr :deep(.ev-lbl){color:var(--ink);font-weight:700}
 :deep(.rrgnarr .ev .arr){color:var(--faint);font-size:9px}
 :deep(.rotbadge){font-size:7.5px;font-weight:700;letter-spacing:.03em;padding:1px 4px;border-radius:3px;margin-left:5px;white-space:nowrap}
 .rotbadge{font-size:7.5px;font-weight:700;letter-spacing:.03em;padding:1px 4px;border-radius:3px;margin-left:5px;white-space:nowrap}

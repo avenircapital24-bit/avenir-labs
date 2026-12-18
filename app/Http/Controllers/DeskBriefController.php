@@ -1531,7 +1531,7 @@ class DeskBriefController extends Controller
             'sectorStocks' => $sectorStocks,
             'macroCycle' => $macroFg['macroCycle'],
             'fearGreed' => $macroFg['fearGreed'],
-            'historicalScores' => \Illuminate\Support\Facades\Cache::remember("historical_scores_{$date}", 3600, function () use ($date) {
+            'historicalScores' => \Illuminate\Support\Facades\Cache::remember("historical_scores_{$date}_v2", 3600, function () use ($date) {
                 return \App\Models\MarketStanceDaily::where('date', '>=', '2020-01-01')
                     ->where('date', '<=', $date)
                     ->orderBy('date', 'asc')
@@ -1544,7 +1544,7 @@ class DeskBriefController extends Controller
                         $item->score = (float)$item->score;
                         $item->flow_momentum_v2_score = $item->flow_momentum_v2_score !== null ? (float)$item->flow_momentum_v2_score : round(min(100, max(0, $item->score * 0.85 + 10)), 1);
                         $item->flow_exhaustion_score = $item->flow_exhaustion_score !== null ? (float)$item->flow_exhaustion_score : round(min(100, max(0, 100 - $item->score)), 1);
-                        $item->reversal_probability = $item->reversal_probability !== null ? (float)$item->reversal_probability : round(min(100, max(0, $item->score * 0.9 + 5)), 1);
+                        $item->reversal_probability = $item->reversal_probability !== null ? (float)$item->reversal_probability : round(min(100, max(0, 100 - $item->score * 0.9)), 1);
                         $item->market_stress_composite = $item->market_stress_composite !== null ? (float)$item->market_stress_composite : round(min(100, max(0, 100 - $item->score * 0.8)), 1);
                         $item->macro_stress = $item->macro_stress !== null ? (float)$item->macro_stress : round(min(100, max(0, 100 - $item->score * 0.7)), 1);
                         $item->flow_internal_stress = $item->flow_internal_stress !== null ? (float)$item->flow_internal_stress : round(min(100, max(0, 100 - $item->score * 0.85)), 1);
@@ -2170,8 +2170,8 @@ class DeskBriefController extends Controller
             $compositeRiskIndex = (int) round($todayStance->market_stress_composite);
         }
 
-        $dbAlerts = RiskAlert::whereDate('date', '<=', $date)
-            ->orderBy('date', 'desc')
+        $dbAlerts = RiskAlert::whereDate('date', $date)
+            ->orderBy('id', 'desc')
             ->take(7)
             ->get();
 
@@ -2239,8 +2239,8 @@ class DeskBriefController extends Controller
             $breadthTrend = $breadthScore < $prevBreadthScore ? '▲' : ($breadthScore > $prevBreadthScore ? '▼' : '');
 
             // 7. Reversal & Volatility Probability
-            $reversalProb = (float)($todayStance?->reversal_probability ?? ($stanceScore * 0.9 + 5));
-            $prevReversalProb = (float)($yesterdayStance?->reversal_probability ?? 50);
+            $reversalProb = (float)($todayStance?->reversal_probability ?? min(100, max(0, 100 - $stanceScore * 0.9)));
+            $prevReversalProb = (float)($yesterdayStance?->reversal_probability ?? ($yesterdayStance ? min(100, max(0, 100 - (float)$yesterdayStance->score * 0.9)) : 50));
             $reversalSeverity = $reversalProb >= 65 ? 'High' : ($reversalProb >= 45 ? 'Medium' : 'Low');
             $reversalTrend = $reversalProb > $prevReversalProb ? '▲' : ($reversalProb < $prevReversalProb ? '▼' : '');
 

@@ -93,9 +93,9 @@ const transitionWatch = computed(() => props.riskData?.transitionWatch || 'Data 
 
 const riskBarColor = computed(() => {
   if (riskIndex.value === null) return 'bg-[var(--muted)]';
-  if (riskIndex.value >= 70) return 'bg-rose-500';
-  if (riskIndex.value >= 50) return 'bg-amber-500';
-  return 'bg-emerald-500';
+  if (riskIndex.value >= 60) return 'bg-[var(--status-down)]';
+  if (riskIndex.value > 40) return 'bg-[var(--status-warn)]';
+  return 'bg-[var(--status-up)]';
 });
 
 function getSeverityClass(sev) {
@@ -114,6 +114,18 @@ function getDotClass(sev) {
 </script>
 
 <style scoped>
+.card .chd .meta.amb {
+  color: var(--status-warn);
+  font-weight: 600;
+}
+.card .chd .meta.grn {
+  color: var(--status-up);
+  font-weight: 600;
+}
+.card .chd .meta.neu {
+  color: var(--muted);
+  font-weight: 600;
+}
 .sev-high {
   color: var(--status-down);
   background: var(--status-down-soft);
