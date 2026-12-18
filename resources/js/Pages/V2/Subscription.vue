@@ -50,6 +50,8 @@ const openAuth = (tab = 'login') => {
 
 // Default Tahunan sesuai Mockup v4
 const billingCycle = ref('tahun'); // 'bulan' | 'tahun'
+const nowMs = ref(Date.now());
+let discountClockTimer = null;
 
 const FALLBACK_PACKAGES = {
   pro_bulan: { id: 'pro_bulan', name: 'Avenir Pro (Bulanan)', price: 249000, active_price: 249000, has_active_discount: false, durationDays: 30 },
@@ -70,9 +72,49 @@ function resolvePkg(id) {
   return packageMap.value[id] || FALLBACK_PACKAGES[id];
 }
 
+function parseDiscountEndAt(raw) {
+  if (!raw) return null;
+  const str = String(raw).trim();
+  const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(:\d{2})?$/.test(str)
+    ? str.replace(/\s+/, 'T') + '+07:00'
+    : str;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function isDiscountActive(pkg) {
+  if (!pkg || !pkg.has_active_discount) return false;
+  if (Number(pkg.discount_percent || 0) <= 0) return false;
+  const regularPrice = Number(pkg.price || 0);
+  const discountedPrice = Number(pkg.active_price ?? regularPrice);
+  if (discountedPrice >= regularPrice) return false;
+  if (pkg.discount_end_at) {
+    const endDate = parseDiscountEndAt(pkg.discount_end_at);
+    if (!endDate || endDate.getTime() <= nowMs.value) return false;
+  }
+  return true;
+}
+
 function effectivePrice(pkg) {
   if (!pkg) return 0;
-  return Number(pkg.has_active_discount && pkg.active_price ? pkg.active_price : (pkg.price ?? pkg.active_price ?? 0));
+  return isDiscountActive(pkg)
+    ? Number(pkg.active_price)
+    : Number(pkg.price ?? pkg.active_price ?? 0);
+}
+
+function formatDiscountEnd(raw) {
+  const date = parseDiscountEndAt(raw);
+  if (!date) return '';
+  return (
+    new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(date) + ' WIB'
+  );
 }
 
 function formatRp(amount) {
@@ -305,8 +347,18 @@ const handleKeydown = (e) => {
   }
 };
 
-onMounted(() => window.addEventListener('keydown', handleKeydown));
-onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown);
+  discountClockTimer = window.setInterval(() => {
+    nowMs.value = Date.now();
+  }, 30000);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown);
+  if (discountClockTimer) {
+    window.clearInterval(discountClockTimer);
+  }
+});
 </script>
 
 <template>
@@ -395,6 +447,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
         <article class="v4-plan">
           <h2>Pro</h2>
           <p class="v4-what">Baca riset, pantau pasar, dan susun daftar saham.</p>
+          <div v-if="billingCycle === 'bulan' && isDiscountActive(activeProPkg)" class="v4-promo-row">
+            <span class="v4-promo-badge">Diskon {{ activeProPkg.discount_percent }}%</span>
+            <span v-if="formatDiscountEnd(activeProPkg.discount_end_at)" class="v4-promo-until">
+              Berlaku s.d. {{ formatDiscountEnd(activeProPkg.discount_end_at) }}
+            </span>
+          </div>
+          <p v-if="billingCycle === 'bulan' && isDiscountActive(activeProPkg)" class="v4-original-price">
+            <s>{{ formatRp(activeProPkg.price) }}</s>
+          </p>
           <p class="v4-money">
             <span>{{ formatRp(effectivePrice(activeProPkg)) }}</span>
             <span class="v4-unit">{{ billingCycle === 'tahun' ? '/ tahun' : '/ bulan' }}</span>
@@ -404,7 +465,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
             <strong>Hemat {{ formatRp(proYearSave) }}</strong>
             <br />Dibanding bayar bulanan 12 kali
           </p>
-          <p v-else class="v4-disclaimer">Dibayar per bulan</p>
+          <p v-else class="v4-disclaimer">
+            <template v-if="isDiscountActive(activeProPkg)">
+              <strong>Hemat {{ formatRp(activeProPkg.price - effectivePrice(activeProPkg)) }}/bulan</strong> · Dibayar per bulan
+            </template>
+            <template v-else>Dibayar per bulan</template>
+          </p>
           <ul>
             <li>Berita Premium dan Artikel Premium</li>
             <li>Riset: katalog laporan dan tesis emiten</li>
@@ -425,6 +491,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
         <article class="v4-plan v4-plan-premium">
           <h2>Platinum</h2>
           <p class="v4-what">Bedah emiten, cek valuasi, dan telusuri kepemilikan.</p>
+          <div v-if="billingCycle === 'bulan' && isDiscountActive(activePlatPkg)" class="v4-promo-row">
+            <span class="v4-promo-badge">Diskon {{ activePlatPkg.discount_percent }}%</span>
+            <span v-if="formatDiscountEnd(activePlatPkg.discount_end_at)" class="v4-promo-until">
+              Berlaku s.d. {{ formatDiscountEnd(activePlatPkg.discount_end_at) }}
+            </span>
+          </div>
+          <p v-if="billingCycle === 'bulan' && isDiscountActive(activePlatPkg)" class="v4-original-price">
+            <s>{{ formatRp(activePlatPkg.price) }}</s>
+          </p>
           <p class="v4-money">
             <span>{{ formatRp(effectivePrice(activePlatPkg)) }}</span>
             <span class="v4-unit">{{ billingCycle === 'tahun' ? '/ tahun' : '/ bulan' }}</span>
@@ -434,7 +509,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
             <strong>Hemat {{ formatRp(platYearSave) }}</strong>
             <br />Dibanding bayar bulanan 12 kali
           </p>
-          <p v-else class="v4-disclaimer">Dibayar per bulan</p>
+          <p v-else class="v4-disclaimer">
+            <template v-if="isDiscountActive(activePlatPkg)">
+              <strong>Hemat {{ formatRp(activePlatPkg.price - effectivePrice(activePlatPkg)) }}/bulan</strong> · Dibayar per bulan
+            </template>
+            <template v-else>Dibayar per bulan</template>
+          </p>
           <ul>
             <li>Semua akses Pro</li>
             <li>Terminal: Fundamental, Finansial, Technical &amp; Risk, Transaksi, Flow, Riset &amp; Artikel, Profile</li>
@@ -575,7 +655,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
           <div v-if="activeStep === 1" class="modal-step">
             <h2 id="payment-title">Transfer ke rekening berikut</h2>
             <p class="modal-subtitle">Pastikan nominal transfer sesuai agar verifikasi berjalan lebih cepat.</p>
-            <div class="selected-package"><span>PAKET DIPILIH</span><strong>{{ selectedPackage?.name }}</strong></div>
+            <div class="selected-package">
+              <span>PAKET DIPILIH</span>
+              <strong>{{ selectedPackage?.name }}</strong>
+              <div v-if="isDiscountActive(selectedPackage)" class="modal-discount-meta">
+                <span class="v4-promo-badge">Diskon {{ selectedPackage.discount_percent }}%</span>
+                <span v-if="formatDiscountEnd(selectedPackage.discount_end_at)" class="v4-promo-until">
+                  Berlaku s.d. {{ formatDiscountEnd(selectedPackage.discount_end_at) }}
+                </span>
+              </div>
+            </div>
             <div class="bank-details">
               <div class="account-detail">
                 <span>REKENING TUJUAN</span>
@@ -586,6 +675,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
               </div>
               <div class="amount-detail">
                 <span>NOMINAL TRANSFER</span>
+                <p v-if="isDiscountActive(selectedPackage)" class="modal-original-price">
+                  <s>{{ formatRp(selectedPackage.price) }}</s>
+                </p>
                 <strong>{{ formatRp(form.nominal) }}</strong>
                 <button type="button" :class="{ copied: copyBtnText.nominal.includes('✓') }" @click="handleCopy(String(form.nominal || 0), 'nominal')">
                   {{ copyBtnText.nominal }}
@@ -848,6 +940,57 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
 .v4-plan-premium .v4-what,
 .v4-plan-premium .v4-disclaimer {
   color: var(--v4-pine);
+}
+
+.v4-promo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 6px;
+}
+
+.v4-promo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--v4-accent);
+  color: var(--v4-accent-ink);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+
+.v4-promo-until {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--v4-soft);
+}
+
+.v4-original-price {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--v4-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.v4-original-price s,
+.modal-original-price s {
+  text-decoration-thickness: 1.5px;
+}
+
+.v4-plan-premium .v4-promo-badge {
+  background: #E2F4D0;
+  color: #153621;
+}
+
+.v4-plan-premium .v4-promo-until,
+.v4-plan-premium .v4-original-price {
+  color: var(--v4-pine);
+  opacity: 0.9;
 }
 
 .v4-money {
@@ -1229,9 +1372,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
   margin-bottom: 10px;
 }
 
-.selected-package span,
-.account-detail span,
-.amount-detail span {
+.selected-package > span,
+.account-detail > span,
+.amount-detail > span {
   display: block;
   font-size: 10.5px;
   font-weight: 800;
@@ -1245,6 +1388,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
   display: block;
   margin-top: 3px;
   font-size: 15px;
+}
+
+.modal-discount-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+}
+
+.modal-original-price {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--v4-soft);
+  font-variant-numeric: tabular-nums;
 }
 
 .account-detail button,
