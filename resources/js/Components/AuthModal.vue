@@ -685,7 +685,20 @@ const submitRegister = () => {
   border-color: rgba(185, 28, 28, 0.7) !important;
 }
 
-:global(html[data-theme='dark']) .auth-overlay {
+@media (max-width: 480px) {
+  .auth-box {
+    padding: 16px 16px 20px;
+    border-radius: 14px;
+  }
+
+  .auth-close {
+    min-height: 36px;
+  }
+}
+</style>
+
+<style>
+html[data-theme='dark'] .auth-overlay {
   --am-card-bg: #1C3327;
   --am-border: rgba(92, 214, 156, 0.28);
   --am-ink: #ECF3EE;
@@ -701,23 +714,12 @@ const submitRegister = () => {
   background: rgba(4, 10, 7, 0.8);
 }
 
-:global(html[data-theme='dark']) .auth-box {
+html[data-theme='dark'] .auth-overlay .auth-box {
   box-shadow: 0 28px 60px rgba(0, 0, 0, 0.55);
 }
 
-:global(html[data-theme='dark']) .auth-err,
-:global(html[data-theme='dark']) .auth-field-err {
+html[data-theme='dark'] .auth-overlay .auth-err,
+html[data-theme='dark'] .auth-overlay .auth-field-err {
   color: #F87171;
-}
-
-@media (max-width: 480px) {
-  .auth-box {
-    padding: 16px 16px 20px;
-    border-radius: 14px;
-  }
-
-  .auth-close {
-    min-height: 36px;
-  }
 }
 </style>

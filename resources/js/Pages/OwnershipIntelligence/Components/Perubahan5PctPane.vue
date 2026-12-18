@@ -495,7 +495,7 @@ const konsChartSvg = computed(() => {
             <path v-if="konsChartSvg.areaPath" :d="konsChartSvg.areaPath" :fill="konsChartSvg.color" fill-opacity="0.12" />
             <path :d="konsChartSvg.linePath" fill="none" :stroke="konsChartSvg.color" stroke-width="2.2" />
             <g v-for="(c, ci) in konsChartSvg.coords" :key="ci">
-              <circle :cx="c.x" :cy="c.y" r="3.5" :fill="konsChartSvg.color" stroke="#070E0B" stroke-width="1.5">
+              <circle :cx="c.x" :cy="c.y" r="3.5" :fill="konsChartSvg.color" stroke="var(--card, #070E0B)" stroke-width="1.5">
                 <title>{{ c.label }}: {{ fmtPct(c.val) }}</title>
               </circle>
               <text
@@ -503,7 +503,7 @@ const konsChartSvg = computed(() => {
                 :x="c.x"
                 :y="c.y - 8"
                 :text-anchor="ci === 0 ? 'start' : ci === konsChartSvg.coords.length - 1 ? 'end' : 'middle'"
-                fill="#e2e8f0"
+                fill="var(--ink, #e2e8f0)"
                 font-size="9"
                 font-weight="600"
                 class="num"

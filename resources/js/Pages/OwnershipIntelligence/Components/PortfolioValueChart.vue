@@ -193,7 +193,7 @@ function fmtSignedPct(v) {
           <b class="pfValBig">{{ fmtRupiahShort(hoveredPoint ? hoveredPoint.value : series.last.value) }}</b>
           <span
             class="pfValPct"
-            :style="{ color: (hoveredPoint ? hoveredPoint.dRp : series.deltaRp) >= 0 ? OI_COLORS.green : OI_COLORS.red }"
+            :style="{ color: (hoveredPoint ? hoveredPoint.dRp : series.deltaRp) >= 0 ? 'var(--green)' : 'var(--red)' }"
           >
             {{ fmtSignedPct(hoveredPoint ? hoveredPoint.dPct : series.deltaPct) }}
           </span>
@@ -266,7 +266,7 @@ function fmtSignedPct(v) {
             :x2="hoveredPoint.x"
             :y1="chartGeom.padT - 4"
             :y2="chartGeom.padT + chartGeom.ph"
-            stroke="rgba(230,239,233,0.35)"
+            stroke="var(--sm-crosshair, rgba(230,239,233,0.35))"
             stroke-width="1"
             stroke-dasharray="2 2"
           />
@@ -275,7 +275,7 @@ function fmtSignedPct(v) {
             :cy="hoveredPoint.y"
             r="4"
             :fill="chartGeom.color"
-            stroke="#070E0B"
+            stroke="var(--sm-dot-stroke, #070E0B)"
             stroke-width="1.6"
           />
         </g>
@@ -308,7 +308,7 @@ function fmtSignedPct(v) {
 }
 .pfValLbl {
   font-size: 11.5px;
-  color: #8fa39b;
+  color: var(--muted, #8fa39b);
   margin-bottom: 3px;
 }
 .pfValMain {
@@ -320,7 +320,7 @@ function fmtSignedPct(v) {
 .pfValBig {
   font-size: 17px;
   font-weight: 700;
-  color: #f1f7f4;
+  color: var(--ink, #f1f7f4);
 }
 .pfValPct {
   font-size: 12.5px;
@@ -328,12 +328,12 @@ function fmtSignedPct(v) {
 }
 .pfValSub {
   font-size: 12px;
-  color: #8fa39b;
+  color: var(--muted, #8fa39b);
 }
 .pfRangeSeg {
   display: inline-flex;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--inset, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.08));
   border-radius: 7px;
   padding: 2px;
   gap: 2px;
@@ -341,7 +341,7 @@ function fmtSignedPct(v) {
 .pfRangeSeg button {
   background: transparent;
   border: none;
-  color: #8fa39b;
+  color: var(--muted, #8fa39b);
   font-size: 11px;
   font-weight: 600;
   padding: 4px 9px;
@@ -350,11 +350,11 @@ function fmtSignedPct(v) {
   transition: all 0.14s ease;
 }
 .pfRangeSeg button:hover {
-  color: #e6efe9;
+  color: var(--ink, #e6efe9);
 }
 .pfRangeSeg button.on {
-  background: rgba(53, 214, 143, 0.14);
-  color: #35d68f;
+  background: var(--greensoft, rgba(53, 214, 143, 0.14));
+  color: var(--green, #35d68f);
 }
 .pfSvgWrap {
   margin-top: 8px;
@@ -372,12 +372,12 @@ function fmtSignedPct(v) {
   display: flex;
   justify-content: space-between;
   font-size: 10.5px;
-  color: #7d8f86;
+  color: var(--muted, #7d8f86);
   margin-top: 4px;
 }
 .pfHiLo {
   font-size: 11px;
-  color: #7d8f86;
+  color: var(--muted, #7d8f86);
   margin-top: 5px;
 }
 .pfStepNotes {
@@ -390,13 +390,13 @@ function fmtSignedPct(v) {
 }
 .pfStepItem {
   font-size: 11px;
-  color: #c8b273;
+  color: var(--amber, #c8b273);
   display: flex;
   align-items: baseline;
   gap: 6px;
 }
 .pfDashIcon {
-  color: #e9b44c;
+  color: var(--amber, #e9b44c);
   font-weight: 700;
 }
 </style>

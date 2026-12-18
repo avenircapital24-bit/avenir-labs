@@ -630,7 +630,7 @@ const activeCardHistorySvg = computed(() => {
             </g>
             <path :d="activeCardHistorySvg.linePath" fill="none" :stroke="activeCardHistorySvg.color" stroke-width="2.2" />
             <g v-for="(c, ci) in activeCardHistorySvg.coords" :key="ci">
-              <circle :cx="c.x" :cy="c.y" r="3.5" :fill="activeCardHistorySvg.color" stroke="#070E0B" stroke-width="1.5">
+              <circle :cx="c.x" :cy="c.y" r="3.5" :fill="activeCardHistorySvg.color" stroke="var(--card, #070E0B)" stroke-width="1.5">
                 <title>{{ c.label }}: {{ fmtPct(c.val) }}</title>
               </circle>
               <text

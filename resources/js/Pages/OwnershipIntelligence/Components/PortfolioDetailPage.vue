@@ -256,9 +256,10 @@ const aggAktRows = computed(() => {
     else x.jual += r.v;
     if (r.d < x.d0) x.d0 = r.d;
     if (r.d > x.d1) x.d1 = r.d;
-    const srcShort = r.sum.startsWith('KSEI')
-      ? r.sum.replace(/,.*$|\s*\(.*$/, '')
-      : r.sum.split(' · ')[0];
+    const sumStr = String(r.sum || '');
+    const srcShort = sumStr.startsWith('KSEI')
+      ? sumStr.replace(/,.*$|\s*\(.*$/, '')
+      : sumStr.split(' · ')[0];
     x.srcSet.add(srcShort);
   });
 
@@ -629,11 +630,11 @@ function jumpIssuer(tkr) {
         <div v-if="activeTab === 'akt'" class="smTabBody">
           <div class="smAgS">
             <div><span>Periode</span><b>{{ aktSummary.periode }}</b></div>
-            <div><span>Total beli</span><b :style="{ color: OI_COLORS.green }">{{ fmtRupiahShort(aktSummary.tb) }}</b></div>
-            <div><span>Total jual</span><b :style="{ color: OI_COLORS.red }">{{ aktSummary.tj ? `−${fmtRupiahShort(aktSummary.tj)}` : 'Rp 0' }}</b></div>
+            <div><span>Total beli</span><b style="color: var(--green);">{{ fmtRupiahShort(aktSummary.tb) }}</b></div>
+            <div><span>Total jual</span><b style="color: var(--red);">{{ aktSummary.tj ? `−${fmtRupiahShort(aktSummary.tj)}` : 'Rp 0' }}</b></div>
             <div>
               <span>Net</span>
-              <b :style="{ color: aktSummary.net >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+              <b :style="{ color: aktSummary.net >= 0 ? 'var(--green)' : 'var(--red)' }">
                 {{ aktSummary.net >= 0 ? '+' : '−' }}{{ fmtRupiahShort(Math.abs(aktSummary.net)) }}
               </b>
             </div>
@@ -680,14 +681,14 @@ function jumpIssuer(tkr) {
                     </div>
                   </div>
                   <div class="smAgV">
-                    <div :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">
+                    <div :style="{ color: r.naik ? 'var(--green)' : 'var(--red)' }">
                       {{ r.jenis === 'Baru' ? 'Beli · posisi baru' : r.jenis === 'Keluar' ? 'Jual · keluar' : r.naik ? 'Beli' : 'Jual' }}
                     </div>
                     <b class="num">{{ r.net >= 0 ? '+' : '−' }}{{ fmtRupiahShort(Math.abs(r.net)) }}</b>
                     <div class="shSub num">{{ r.ds > 0 ? '+' : '−' }}{{ Math.round(Math.abs(r.ds)).toLocaleString('id-ID') }} saham</div>
                   </div>
                   <div class="smAgP">
-                    <b class="num" :style="{ color: r.naik ? OI_COLORS.green : OI_COLORS.red }">{{ fmtSignedPct(r.dp) }}</b>
+                    <b class="num" :style="{ color: r.naik ? 'var(--green)' : 'var(--red)' }">{{ fmtSignedPct(r.dp) }}</b>
                     <div class="shSub num">
                       <template v-if="r.p0 != null">{{ fmt2(r.p0) }}% → {{ fmt2(r.p1) }}%</template>
                       <template v-if="r.rel != null && r.jenis !== 'Keluar'"> · {{ r.rel > 0 ? '+' : '−' }}{{ fmt2(Math.abs(r.rel)) }}% posisi</template>
@@ -705,7 +706,7 @@ function jumpIssuer(tkr) {
                     <div style="flex:1;min-width:0;">
                       <span class="smTk" style="cursor:pointer;font-size:13px" @click="jumpIssuer(r.t)">{{ r.t }} · Lihat detail emiten ↗</span>
                     </div>
-                    <div v-if="priceChartSvg" class="smPx" :style="{ color: priceChartSvg.df >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+                    <div v-if="priceChartSvg" class="smPx" :style="{ color: priceChartSvg.df >= 0 ? 'var(--green)' : 'var(--red)' }">
                       {{ Math.round(priceChartSvg.last).toLocaleString('id-ID') }}
                       <span>{{ priceChartSvg.df >= 0 ? '▲' : '▼' }} {{ fmtSignedPct(priceChartSvg.pct) }}</span>
                     </div>
@@ -716,10 +717,10 @@ function jumpIssuer(tkr) {
                     <span v-if="priceHoverInfo" class="smHoverBar">
                       <b>{{ priceHoverInfo.pt.label }}</b> · Rp {{ Math.round(priceHoverInfo.pt.v).toLocaleString('id-ID') }}
                       <template v-for="(tx, ti) in priceHoverInfo.txs.slice(0, 2)" :key="ti">
-                        · <span :style="{ color: tx.color, fontWeight: 700 }">{{ tx.beli ? 'Beli' : 'Jual' }} {{ Math.round(Math.abs(tx.ds || 0)).toLocaleString('id-ID') }} ({{ fmtRupiahShort(tx.v || 0) }})</span>
+                        · <span :style="{ color: tx.beli ? 'var(--green)' : 'var(--red)', fontWeight: 700 }">{{ tx.beli ? 'Beli' : 'Jual' }} {{ Math.round(Math.abs(tx.ds || 0)).toLocaleString('id-ID') }} ({{ fmtRupiahShort(tx.v || 0) }})</span>
                       </template>
                     </span>
-                    <span v-else style="font-size: 10.5px; color: #5f7169;">Geser kursor / sentuh grafik untuk melihat harga &amp; transaksi</span>
+                    <span v-else style="font-size: 10.5px; color: var(--muted, #5f7169);">Geser kursor / sentuh grafik untuk melihat harga &amp; transaksi</span>
                   </div>
                   <div class="smChart">
                     <svg
@@ -733,24 +734,24 @@ function jumpIssuer(tkr) {
                       @click="priceHoverIdx = getScrubIdx($event, priceSvgRef, priceChartSvg)"
                       @mouseleave="priceHoverIdx = null"
                     >
-                      <g fill="#7C8B84" font-size="10">
+                      <g fill="var(--muted, #7C8B84)" font-size="10">
                         <template v-for="(yt, yi) in priceChartSvg.yTicks" :key="yi">
                           <text :x="priceChartSvg.L - 6" :y="yt.y + 4" text-anchor="end">{{ yt.label }}</text>
-                          <line :x1="priceChartSvg.L" :x2="priceChartSvg.w - priceChartSvg.R" :y1="yt.y" :y2="yt.y" stroke="#1d2824" stroke-dasharray="2 4" />
+                          <line :x1="priceChartSvg.L" :x2="priceChartSvg.w - priceChartSvg.R" :y1="yt.y" :y2="yt.y" stroke="var(--sm-grid-line, #1d2824)" stroke-dasharray="2 4" />
                         </template>
                         <text v-for="(xt, xi) in priceChartSvg.xTicks" :key="xi" :x="xt.x" :y="priceChartSvg.h - 5" :text-anchor="xt.anchor">{{ xt.label }}</text>
                       </g>
                       <path :d="priceChartSvg.areaPath" fill="rgba(75,107,251,.10)" />
                       <path :d="priceChartSvg.linePath" fill="none" stroke="#4B6BFB" stroke-width="1.6" />
                       <g v-if="priceHoverInfo" pointer-events="none">
-                        <line :x1="priceHoverInfo.pt.x" :x2="priceHoverInfo.pt.x" :y1="priceChartSvg.T" :y2="priceChartSvg.h - priceChartSvg.B" stroke="rgba(255,255,255,0.28)" stroke-dasharray="3 3" />
-                        <circle :cx="priceHoverInfo.pt.x" :cy="priceHoverInfo.pt.y" r="5" fill="#4B6BFB" stroke="#070e0b" stroke-width="2" />
+                        <line :x1="priceHoverInfo.pt.x" :x2="priceHoverInfo.pt.x" :y1="priceChartSvg.T" :y2="priceChartSvg.h - priceChartSvg.B" stroke="var(--sm-crosshair, rgba(255,255,255,0.28))" stroke-dasharray="3 3" />
+                        <circle :cx="priceHoverInfo.pt.x" :cy="priceHoverInfo.pt.y" r="5" fill="#4B6BFB" stroke="var(--sm-dot-stroke, #070e0b)" stroke-width="2" />
                       </g>
                       <g v-for="(mk, mi) in priceChartSvg.marks" :key="mi" style="cursor:pointer" @mouseenter="priceHoverIdx = mk.ptIdx" @click.stop="priceHoverIdx = mk.ptIdx">
                         <title>{{ mk.tip }}</title>
                         <circle :cx="mk.x" :cy="mk.y" r="4" :fill="mk.color" />
                         <rect :x="mk.x - 8" :y="mk.y - 26" width="16" height="16" rx="3" :fill="mk.color" />
-                        <text :x="mk.x" :y="mk.y - 14" text-anchor="middle" fill="#0b1210" font-weight="700" font-size="11">{{ mk.beli ? 'B' : 'S' }}</text>
+                        <text :x="mk.x" :y="mk.y - 14" text-anchor="middle" fill="#ffffff" font-weight="700" font-size="11">{{ mk.beli ? 'B' : 'S' }}</text>
                       </g>
                     </svg>
                     <div v-else class="kosongGrafik">Data harga YTD belum tersedia.</div>
@@ -801,7 +802,7 @@ function jumpIssuer(tkr) {
                 <tr>
                   <th>Emiten</th>
                   <th class="smSrt" style="text-align:right" @click="toggleHoldSort('p')">
-                    {{ entity?.kind === 'group' ? 'Porsi grup' : 'Porsi' }}
+                    {{ entity?.isGroup || entity?.kind === 'group' ? 'Porsi grup' : 'Porsi' }}
                   </th>
                   <th class="smSrt" style="text-align:right" @click="toggleHoldSort('s')">
                     Nilai (est.) {{ holdSort.startsWith('s') ? (holdSort.endsWith('-1') ? '▼' : '▲') : '⇅' }}
@@ -856,7 +857,7 @@ function jumpIssuer(tkr) {
             <div><span>Jumlah emiten</span><b>{{ holdList.length }}</b></div>
             <div>
               <span>Return 1 Thn</span>
-              <b :style="{ color: (twIhsg?.portRet ?? prdReturn) == null ? '#e6efe9' : (twIhsg?.portRet ?? prdReturn) >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+              <b :style="{ color: (twIhsg?.portRet ?? prdReturn) == null ? 'var(--ink)' : (twIhsg?.portRet ?? prdReturn) >= 0 ? 'var(--green)' : 'var(--red)' }">
                 {{ fmtSignedPct(twIhsg?.portRet ?? prdReturn) }}
               </b>
             </div>
@@ -880,20 +881,20 @@ function jumpIssuer(tkr) {
               @click="ovHoverIdx = getScrubIdx($event, ovSvgRef, ovChartSvg)"
               @mouseleave="ovHoverIdx = null"
             >
-              <g fill="#7C8B84" font-size="10">
+              <g fill="var(--muted, #7C8B84)" font-size="10">
                 <template v-for="(yt, yi) in ovChartSvg.yTicks" :key="yi">
                   <text :x="ovChartSvg.L - 6" :y="yt.y + 4" text-anchor="end">{{ yt.label }}</text>
-                  <line :x1="ovChartSvg.L" :x2="ovChartSvg.w - ovChartSvg.R" :y1="yt.y" :y2="yt.y" stroke="#1d2824" stroke-dasharray="2 4" />
+                  <line :x1="ovChartSvg.L" :x2="ovChartSvg.w - ovChartSvg.R" :y1="yt.y" :y2="yt.y" stroke="var(--sm-grid-line, #1d2824)" stroke-dasharray="2 4" />
                 </template>
                 <text v-for="(xt, xi) in ovChartSvg.xTicks" :key="xi" :x="xt.x" :y="ovChartSvg.h - 5" :text-anchor="xt.anchor">{{ xt.label }}</text>
               </g>
-              <line v-if="ovChartSvg.zeroY != null" :x1="ovChartSvg.L" :x2="ovChartSvg.w - ovChartSvg.R" :y1="ovChartSvg.zeroY" :y2="ovChartSvg.zeroY" stroke="#2a3733" />
+              <line v-if="ovChartSvg.zeroY != null" :x1="ovChartSvg.L" :x2="ovChartSvg.w - ovChartSvg.R" :y1="ovChartSvg.zeroY" :y2="ovChartSvg.zeroY" stroke="var(--line2, #2a3733)" />
               <path :d="ovChartSvg.pathB" fill="none" stroke="#E8742C" stroke-width="1.5" />
               <path :d="ovChartSvg.pathA" fill="none" stroke="#4B6BFB" stroke-width="1.8" />
               <g v-if="ovHoverPoint" pointer-events="none">
-                <line :x1="ovHoverPoint.x" :x2="ovHoverPoint.x" :y1="ovChartSvg.T" :y2="ovChartSvg.h - ovChartSvg.Bt" stroke="rgba(255,255,255,0.28)" stroke-dasharray="3 3" />
-                <circle :cx="ovHoverPoint.x" :cy="ovHoverPoint.yB" r="4.5" fill="#E8742C" stroke="#070e0b" stroke-width="1.5" />
-                <circle :cx="ovHoverPoint.x" :cy="ovHoverPoint.yA" r="5" fill="#4B6BFB" stroke="#070e0b" stroke-width="1.5" />
+                <line :x1="ovHoverPoint.x" :x2="ovHoverPoint.x" :y1="ovChartSvg.T" :y2="ovChartSvg.h - ovChartSvg.Bt" stroke="var(--sm-crosshair, rgba(255,255,255,0.28))" stroke-dasharray="3 3" />
+                <circle :cx="ovHoverPoint.x" :cy="ovHoverPoint.yB" r="4.5" fill="#E8742C" stroke="var(--sm-dot-stroke, #070e0b)" stroke-width="1.5" />
+                <circle :cx="ovHoverPoint.x" :cy="ovHoverPoint.yA" r="5" fill="#4B6BFB" stroke="var(--sm-dot-stroke, #070e0b)" stroke-width="1.5" />
               </g>
             </svg>
             <div class="smLegC">
@@ -920,10 +921,12 @@ function jumpIssuer(tkr) {
 .smPage {
   position: fixed;
   inset: 0;
-  z-index: 9000;
-  background: #070e0b;
+  height: 100dvh;
+  z-index: 9600;
+  background: var(--bg, #08110D);
   overflow-y: auto;
-  color: #e6efe9;
+  -webkit-overflow-scrolling: touch;
+  color: var(--ink, #ECF3EE);
 }
 .smPgTop {
   position: sticky;
@@ -933,40 +936,49 @@ function jumpIssuer(tkr) {
   align-items: center;
   gap: 12px;
   padding: 12px 20px;
-  background: rgba(7, 14, 11, 0.94);
+  background: var(--sm-top-bg, rgba(8, 17, 13, 0.94));
   backdrop-filter: blur(8px);
-  border-bottom: 1px solid #1a2a22;
+  border-bottom: 1px solid var(--line, #233B2F);
 }
 .smBack {
   width: 34px;
   height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 999px;
-  border: 1px solid #24392e;
-  background: #0d1712;
-  color: #e6efe9;
+  border: 1px solid var(--line2, #2B4739);
+  background: var(--card, #14241C);
+  color: var(--ink, #ECF3EE);
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
 }
-.smBack:hover { border-color: #35d68f; color: #35d68f; }
-.smPgAvImg { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; object-position: center 20%; border: 1px solid #263d31; flex-shrink: 0; background: #fff; }
+.smBack:hover { border-color: var(--green, #34D399); color: var(--green, #34D399); }
+.smPgAvImg { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; object-position: center 20%; border: 1px solid var(--line2, #2B4739); flex-shrink: 0; background: #fff; }
 .smPgAvIni {
   width: 34px;
   height: 34px;
   border-radius: 999px;
-  background: #13231b;
-  color: #35d68f;
+  background: var(--card2, #1C3327);
+  color: var(--green, #34D399);
   font-size: 12px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border: 1px solid #263d31;
+  border: 1px solid var(--line2, #2B4739);
 }
-.smPgT { font-size: 16px; font-weight: 700; color: #f2f7f4; }
-.smPgIn { max-width: 980px; margin: 0 auto; padding: 18px 20px 60px; }
-.smTabs { display: flex; gap: 22px; border-bottom: 1px solid #1a2a22; margin-bottom: 16px; }
+.smPgT { font-size: 16px; font-weight: 700; color: var(--ink, #ECF3EE); min-width: 0; line-height: 1.25; }
+.smPgIn { max-width: 980px; margin: 0 auto; padding: 18px 20px calc(72px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 600px) {
+  .smPgTop { padding: 10px 14px; gap: 10px; }
+  .smPgT { font-size: 14.5px; }
+  .smPgIn { padding: 14px 12px calc(72px + env(safe-area-inset-bottom, 0px)); }
+}
+.smTabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line, #233B2F); margin-bottom: 16px; overflow-x: auto; }
 .smTab {
   background: transparent;
   border: none;
@@ -974,43 +986,44 @@ function jumpIssuer(tkr) {
   padding: 8px 2px 10px;
   font-size: 13px;
   font-weight: 600;
-  color: #7C8B84;
+  color: var(--muted, #97AEA1);
+  white-space: nowrap;
   cursor: pointer;
 }
-.smTab.on { color: #e6efe9; border-bottom-color: #e8742c; }
+.smTab.on { color: var(--ink, #ECF3EE); border-bottom-color: #e8742c; }
 .smTabBody { display: flex; flex-direction: column; gap: 14px; }
 .smAgS { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 720px) { .smAgS { grid-template-columns: repeat(2, 1fr); } }
 .smAgS > div {
-  background: #0d1712;
-  border: 1px solid #1a2a22;
+  background: var(--card, #14241C);
+  border: 1px solid var(--line, #233B2F);
   border-radius: 10px;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
-.smAgS span { font-size: 10.5px; color: #7C8B84; }
-.smAgS b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.smAgS span { font-size: 10.5px; color: var(--muted, #97AEA1); }
+.smAgS b { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink, #ECF3EE); }
 .smPills { display: flex; gap: 6px; }
 .smPil {
   padding: 5px 12px;
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
-  border: 1px solid #22392d;
+  border: 1px solid var(--line2, #2B4739);
   background: transparent;
-  color: #9ab3a5;
+  color: var(--ink2, #B4C8BC);
   cursor: pointer;
 }
-.smPil.on { background: rgba(53, 214, 143, 0.14); border-color: #35d68f; color: #35d68f; }
+.smPil.on { background: var(--greensoft, rgba(52, 211, 153, 0.14)); border-color: var(--green, #34D399); color: var(--green, #34D399); }
 .smSelH { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
 .smLo {
   width: 30px;
   height: 30px;
   border-radius: 999px;
-  background: #13231b;
-  border: 1px solid #22392d;
+  background: var(--card2, #1C3327);
+  border: 1px solid var(--line2, #2B4739);
   overflow: hidden;
   display: inline-flex;
   align-items: center;
@@ -1018,42 +1031,43 @@ function jumpIssuer(tkr) {
   flex-shrink: 0;
 }
 .smLo img { width: 100%; height: 100%; object-fit: cover; }
-.smTk { font-size: 14px; font-weight: 700; color: #f2f7f4; }
-.shSub { font-size: 11px; color: #7C8B84; }
+.smTk { font-size: 14px; font-weight: 700; color: var(--ink, #ECF3EE); }
+.shSub { font-size: 11px; color: var(--muted, #97AEA1); }
 .smPx { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .smPx span { font-size: 11.5px; margin-left: 4px; }
-.kmPL { font-size: 11px; color: #7C8B84; }
-.smChart { background: #0b1410; border: 1px solid #1a2a22; border-radius: 10px; padding: 10px 12px; }
+.kmPL { font-size: 11px; color: var(--muted, #97AEA1); }
+.smChart { background: var(--sm-chart-bg, #0D1913); border: 1px solid var(--line, #233B2F); border-radius: 10px; padding: 10px 12px; }
 .smLn { width: 100%; height: auto; display: block; cursor: crosshair; touch-action: pan-y; }
-.smHoverBar { font-size: 11px; color: #d5e2da; background: #0d1712; border: 1px solid #1d2e26; border-radius: 6px; padding: 3px 8px; font-variant-numeric: tabular-nums; }
+.smHoverBar { font-size: 11px; color: var(--ink2, #B4C8BC); background: var(--card, #14241C); border: 1px solid var(--line, #233B2F); border-radius: 6px; padding: 3px 8px; font-variant-numeric: tabular-nums; }
 .smLoSm { width: 24px; height: 24px; }
 .tableWrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .smHold { width: 100%; border-collapse: collapse; }
 @media (max-width: 600px) {
-  .smHold thead th { padding: 7px 6px; font-size: 10.5px; }
-  .smHoldRow td { padding: 8px 6px !important; }
+  .smHold thead th { padding: 7px 4px; font-size: 10px; }
+  .smHoldRow td { padding: 8px 4px !important; }
+  .smHoldNum { font-size: 11px !important; }
 }
 .smHold thead th {
   text-align: left;
   padding: 8px 10px;
   font-size: 11px;
   font-weight: 600;
-  color: #7C8B84;
-  border-bottom: 1px solid #1d2e26;
+  color: var(--muted, #97AEA1);
+  border-bottom: 1px solid var(--line, #233B2F);
   white-space: nowrap;
 }
-.smHold thead th.smSrt:hover { color: #35d68f; }
+.smHold thead th.smSrt:hover { color: var(--green, #34D399); }
 .smHoldRow { cursor: pointer; }
-.smHoldRow:hover { background: rgba(53, 214, 143, 0.04); }
-.smHoldRow td { padding: 9px 10px !important; vertical-align: top; border-bottom: 1px solid #13201a; }
-.smHoldTop { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: #f2f7f4; }
-.smHoldCo { font-size: 11px; color: #8da196; line-height: 1.25; margin-top: 1px; }
-.smHoldMeta { font-size: 10.5px; color: #6b7d75; margin-top: 1px; }
+.smHoldRow:hover { background: var(--sm-hover-bg, rgba(52, 211, 153, 0.06)); }
+.smHoldRow td { padding: 9px 10px !important; vertical-align: top; border-bottom: 1px solid var(--line, #233B2F); color: var(--ink, #ECF3EE); }
+.smHoldTop { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: var(--ink, #ECF3EE); }
+.smHoldCo { font-size: 11px; color: var(--muted, #97AEA1); line-height: 1.25; margin-top: 1px; }
+.smHoldMeta { font-size: 10.5px; color: var(--faint, #677A70); margin-top: 1px; }
 .smHoldNum { font-size: 11.5px; white-space: nowrap; }
 .smHoldBadge { font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 999px; line-height: 1.3; }
-.smHoldBadge.ctrl { background: rgba(53, 214, 143, 0.14); color: #35d68f; border: 1px solid rgba(53, 214, 143, 0.35); }
-.smHoldBadge.aff { background: rgba(233, 180, 76, 0.14); color: #e9b44c; border: 1px solid rgba(233, 180, 76, 0.35); }
-.smHoldVia { font-size: 10.5px; color: #35d68f; margin-top: 1px; line-height: 1.25; }
+.smHoldBadge.ctrl { background: var(--greensoft, rgba(52, 211, 153, 0.14)); color: var(--green, #34D399); border: 1px solid var(--line2, #2B4739); }
+.smHoldBadge.aff { background: rgba(233, 180, 76, 0.14); color: var(--amber, #FBBF24); border: 1px solid rgba(233, 180, 76, 0.35); }
+.smHoldVia { font-size: 10.5px; color: var(--green, #34D399); margin-top: 1px; line-height: 1.25; }
 .smAgL { display: flex; flex-direction: column; gap: 6px; }
 .smAgH {
   display: grid;
@@ -1061,18 +1075,18 @@ function jumpIssuer(tkr) {
   gap: 10px;
   padding: 6px 10px;
   font-size: 11px;
-  color: #7C8B84;
-  border-bottom: 1px solid #1a2a22;
+  color: var(--muted, #97AEA1);
+  border-bottom: 1px solid var(--line, #233B2F);
 }
 .smSh { background: transparent; border: none; color: inherit; font-size: inherit; font-weight: 600; text-align: left; cursor: pointer; padding: 0; }
-.smSh.on { color: #35d68f; }
+.smSh.on { color: var(--green, #34D399); }
 .smAgCard {
   border-radius: 10px;
-  border: 1px solid #182720;
-  background: #0d1712;
+  border: 1px solid var(--line, #233B2F);
+  background: var(--card, #14241C);
   overflow: hidden;
 }
-.smAgCard.on { border-color: #35d68f; }
+.smAgCard.on { border-color: var(--green, #34D399); }
 .smAg {
   display: grid;
   grid-template-columns: 1.4fr 1.2fr 1.2fr 1fr;
@@ -1081,48 +1095,51 @@ function jumpIssuer(tkr) {
   padding: 10px;
   cursor: pointer;
 }
-.smAg:hover { background: rgba(53, 214, 143, 0.04); }
-.smAgCard.on .smAg { background: rgba(53, 214, 143, 0.06); }
-.smAgCaret { font-size: 11px; color: #7C8B84; }
-.smAgCard.on .smAgCaret { color: #35d68f; }
+.smAg:hover { background: var(--sm-hover-bg, rgba(52, 211, 153, 0.06)); }
+.smAgCard.on .smAg { background: var(--greensoft, rgba(52, 211, 153, 0.14)); }
+.smAgCaret { font-size: 11px; color: var(--muted, #97AEA1); }
+.smAgCard.on .smAgCaret { color: var(--green, #34D399); }
 .smAgChartWrap {
   padding: 6px 12px 12px;
-  border-top: 1px solid #182720;
-  background: #09120e;
+  border-top: 1px solid var(--line, #233B2F);
+  background: var(--inset, #0E1B15);
 }
 @media (max-width: 720px) {
   .smAgH { display: none; }
   .smAg { grid-template-columns: 1fr 1fr; }
 }
 .smAgN { display: flex; align-items: center; gap: 8px; }
-.smAgV, .smAgP, .smAgD { font-size: 12px; }
-.smNote { font-size: 11px; color: #7C8B84; line-height: 1.5; }
+.smAgV, .smAgP, .smAgD { font-size: 12px; color: var(--ink, #ECF3EE); }
+.smNote { font-size: 11px; color: var(--muted, #97AEA1); line-height: 1.5; }
 .smHq {
   width: 100%;
-  background: #0b1410;
-  border: 1px solid #1d2e26;
+  background: var(--card, #14241C);
+  border: 1px solid var(--line, #233B2F);
   border-radius: 8px;
   padding: 8px 12px;
-  color: #e6efe9;
+  color: var(--ink, #ECF3EE);
   font-size: 12.5px;
   outline: none;
 }
-.smHd { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; background: #0d1712; border: 1px solid #1a2a22; border-radius: 12px; padding: 14px; }
+.smHq::placeholder { color: var(--muted, #97AEA1); }
+.smHd { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; background: var(--card, #14241C); border: 1px solid var(--line, #233B2F); border-radius: 12px; padding: 14px; }
 .smDb { width: 120px; height: 120px; flex-shrink: 0; }
 .smLgd { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; font-size: 12px; }
 .smLgd > div { display: flex; align-items: center; gap: 8px; }
 .smLgd i { width: 9px; height: 9px; border-radius: 999px; flex-shrink: 0; }
-.smLgd span { flex: 1; color: #c7d6cd; }
+.smLgd span { flex: 1; color: var(--ink2, #B4C8BC); }
+.smLgd b { color: var(--ink, #ECF3EE); }
 .smNm { display: flex; align-items: center; gap: 8px; }
 .smSrt { cursor: pointer; }
-.smOvH { display: flex; align-items: center; gap: 10px; font-size: 15px; }
-.smDesc { font-size: 12.5px; color: #a7b8ae; line-height: 1.55; margin: 0; }
+.smOvH { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--ink, #ECF3EE); }
+.smDesc { font-size: 12.5px; color: var(--ink2, #B4C8BC); line-height: 1.55; margin: 0; }
 .smOv3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 600px) { .smOv3 { grid-template-columns: 1fr; } }
-.smOv3 > div { background: #0d1712; border: 1px solid #1a2a22; border-radius: 10px; padding: 11px 13px; display: flex; flex-direction: column; gap: 4px; }
-.smOv3 span { font-size: 11px; color: #7C8B84; }
-.smOv3 b { font-size: 15px; font-variant-numeric: tabular-nums; }
-.smLegC { display: flex; gap: 18px; flex-wrap: wrap; font-size: 11.5px; color: #c7d6cd; margin-top: 8px; }
+.smOv3 > div { background: var(--card, #14241C); border: 1px solid var(--line, #233B2F); border-radius: 10px; padding: 11px 13px; display: flex; flex-direction: column; gap: 4px; }
+.smOv3 span { font-size: 11px; color: var(--muted, #97AEA1); }
+.smOv3 b { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink, #ECF3EE); }
+.smLegC { display: flex; gap: 18px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink2, #B4C8BC); margin-top: 8px; }
 .smLegC i { display: inline-block; width: 10px; height: 3px; margin-right: 6px; vertical-align: middle; }
 .num { font-variant-numeric: tabular-nums; }
+.kosongGrafik { font-size: 12px; color: var(--muted, #97AEA1); padding: 14px 4px; text-align: center; }
 </style>
