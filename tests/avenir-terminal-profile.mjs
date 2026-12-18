@@ -37,7 +37,15 @@ try {
         verify(get('pfDirectors').textContent.includes('Julius Aslan'), 'Direksi');
         verify(get('pfCommissioners').textContent.includes('Primus Dorimulu'), 'Komisaris');
         verify(!document.querySelector('#pfStrip, #pfRatio, #pfQChart'), 'Blok analisis duplikat');
-        verify(getComputedStyle(get('pfBody')).display === 'block', 'Profil harus satu kolom');
+        const company = get('pf-company-title').closest('section').getBoundingClientRect();
+        const management = get('pf-management-title').closest('section').getBoundingClientRect();
+        const wide = innerWidth >= 1024;
+        verify(wide ? company.top === management.top && company.right < management.left : company.bottom <= management.top && company.left === management.left, 'Layout Profil desktop/HP');
+        const rows = get('pfSubsidiaries').querySelectorAll('li');
+        const first = rows[0].getBoundingClientRect();
+        const second = rows[1].getBoundingClientRect();
+        verify(wide ? first.top === second.top && first.right < second.left : first.bottom <= second.top, 'Layout daftar anak usaha');
+        verify(document.documentElement.scrollWidth === document.documentElement.clientWidth, 'AADI overflow');
         drawOwnership(active);
         requests.AADI(null);
         await Promise.resolve();
@@ -52,7 +60,7 @@ try {
         verify(get('pfCoDesc').textContent.includes('belum tersedia'), 'Profil emiten belum lengkap');
         verify(get('pfSubsidiaries').textContent.includes('belum tersedia') && get('pfJointVentures').hidden, 'Data AADI tidak terbawa');
         verify(get('pfOwnRegion').hidden && get('pfOwnEmpty').textContent.includes('belum tersedia') && !get('pfOwnTable').textContent, 'Data saham kosong tanpa angka palsu');
-        verify(innerWidth === Number(frameElement.width) && document.documentElement.scrollWidth === innerWidth, 'Lebar viewport atau overflow halaman');
+        verify(innerWidth === Number(frameElement.width) && document.documentElement.scrollWidth === document.documentElement.clientWidth, 'Lebar viewport atau overflow halaman');
         frameElement.dataset.result = 'pass';
     })().catch(error => { frameElement.dataset.result = error.message; });
     </script>`;
@@ -62,7 +70,7 @@ try {
             '--headless', '--no-first-run', '--disable-dev-shm-usage', `--user-data-dir=${join(tmp, 'chrome')}`,
             '--dump-dom', pathToFileURL(file).href,
         ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20000 });
-        assert.match(result.match(/<iframe[^>]*>/)?.[0] ?? '', /data-result="pass"/);
+        assert.equal(result.match(/ data-result="([^"]+)"/)?.[1], 'pass', `${width}×${height}`);
         console.log(`Profil AADI dan skenario data kosong CHEK: ${width}×${height} lulus`);
     }
 } finally {

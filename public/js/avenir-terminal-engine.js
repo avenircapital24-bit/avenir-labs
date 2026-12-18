@@ -7372,6 +7372,7 @@ function renderCompanyProfile(code){
     const date = element('time', profile.sourceDate);
     date.dateTime = profile.sourceDate;
     const note = element('p', 'Sumber resmi: ');
+    note.className = 'profile-source';
     const meeting = element('a', 'Ringkasan Risalah RUPST 2026');
     meeting.href = profile.managementSource;
     note.append(source, ' · Data per ', date, ' · ', meeting, '. Daftar anak usaha mencakup pilihan entitas dari laporan.');
@@ -7381,15 +7382,22 @@ function renderCompanyProfile(code){
   const showList = (id, rows, format, missing) => {
     const target = document.getElementById(id);
     if(!rows?.length){
-      target.replaceChildren(element('p', missing));
+      const message = element('p', missing);
+      message.className = 'profile-empty';
+      target.replaceChildren(message);
       return;
     }
     const list = element('ul', '');
-    list.append(...rows.map(row => element('li', format(row))));
+    list.className = 'profile-list';
+    list.append(...rows.map(([name, ...details]) => {
+      const item = element('li', '');
+      item.append(element('strong', name), element('span', format(details)));
+      return item;
+    }));
     target.replaceChildren(list);
   };
-  const entity = ([name, business, ownership, relation]) => `${name} · ${business ?? empty} · Kepemilikan efektif: ${Number.isFinite(ownership) ? ownership.toLocaleString('id-ID')+'%' : empty} · ${relation ?? empty}`;
-  const officer = ([name, role, effective]) => `${name} · ${role ?? empty} · Efektif: ${effective ?? empty}`;
+  const entity = ([business, ownership, relation]) => `${business ?? empty} · Kepemilikan efektif: ${Number.isFinite(ownership) ? ownership.toLocaleString('id-ID')+'%' : empty}${relation ? ' · '+relation : ''}`;
+  const officer = ([role, effective]) => `${role ?? empty} · Efektif: ${effective ?? empty}`;
   showList('pfSubsidiaries', profile?.subsidiaries, entity, 'Data anak usaha belum tersedia.');
   showList('pfAssociates', profile?.associates, entity, 'Data perusahaan asosiasi belum tersedia.');
   document.getElementById('pfJointVentures').hidden = !profile?.ventures?.length;
