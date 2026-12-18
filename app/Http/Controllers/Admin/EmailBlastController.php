@@ -112,6 +112,7 @@ class EmailBlastController extends Controller
         $publishedArticles = collect([]);
         try {
             $publishedArticles = \App\Models\Article::select('id', 'title', 'slug', 'excerpt', 'content', 'created_at')
+                ->where('status', 'published')
                 ->orderBy('created_at', 'desc')
                 ->take(50)
                 ->get()

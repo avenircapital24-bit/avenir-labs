@@ -591,7 +591,7 @@ class HomeController extends Controller
 
         // Cek draft vs published
         if ($article->status !== 'published') {
-            if (!auth()->check() || (!auth()->user()->hasRole('admin') && auth()->id() !== $article->user_id)) {
+            if (!auth()->check() || (!auth()->user()->hasAnyRole(['admin', 'tim_internal']) && auth()->id() !== $article->user_id)) {
                 abort(404);
             }
         }
@@ -625,27 +625,29 @@ class HomeController extends Controller
 
         $content = $this->cleanHtmlForDarkMode($content);
 
-        // ── View Log: catat kunjungan, throttle 24 jam per user/IP ──────────
+        // ── View Log: catat kunjungan (hanya untuk artikel published), throttle 24 jam per user/IP ──────────
         $ip = request()->ip();
         $userId = auth()->id();
 
-        $alreadyViewed = \App\Models\ArticleViewLog::where('article_id', $article->id)
-            ->where(function ($q) use ($userId, $ip) {
-                if ($userId) {
-                    $q->where('user_id', $userId);
-                } else {
-                    $q->where('ip_address', $ip)->whereNull('user_id');
-                }
-            })
-            ->where('created_at', '>=', now()->subHours(24))
-            ->exists();
+        if ($article->status === 'published') {
+            $alreadyViewed = \App\Models\ArticleViewLog::where('article_id', $article->id)
+                ->where(function ($q) use ($userId, $ip) {
+                    if ($userId) {
+                        $q->where('user_id', $userId);
+                    } else {
+                        $q->where('ip_address', $ip)->whereNull('user_id');
+                    }
+                })
+                ->where('created_at', '>=', now()->subHours(24))
+                ->exists();
 
-        if (!$alreadyViewed) {
-            \App\Models\ArticleViewLog::create([
-                'article_id' => $article->id,
-                'user_id' => $userId,
-                'ip_address' => $userId ? null : $ip,
-            ]);
+            if (!$alreadyViewed) {
+                \App\Models\ArticleViewLog::create([
+                    'article_id' => $article->id,
+                    'user_id' => $userId,
+                    'ip_address' => $userId ? null : $ip,
+                ]);
+            }
         }
 
         // ── Stats: hitung views, comments, likes, shares ──────────────────────────

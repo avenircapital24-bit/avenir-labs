@@ -3,7 +3,7 @@ import { ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
 import DataTable from '@/Components/DataTable.vue';
-import { Plus, Trash2, LibraryBig, Crown, Star } from '@lucide/vue';
+import { Plus, Trash2, LibraryBig, Crown } from '@lucide/vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -27,12 +27,6 @@ const selectedItems = ref([]);
 
 const handleEdit = (item) => {
   router.get(route('mitra.articles.edit', item.id));
-};
-
-const toggleEditorPick = (item) => {
-  router.patch(route('mitra.articles.toggle-editor-pick', item.id), {}, {
-    preserveScroll: true
-  });
 };
 
 const handleDelete = async (item) => {
@@ -159,15 +153,15 @@ const handleBulkDelete = async () => {
               </span>
             </template>
             <template #cell(badge)="{ item }">
-              <button 
-                @click="toggleEditorPick(item)"
-                class="flex items-center justify-center p-1.5 rounded-lg transition-colors border"
-                :class="item.badge ? 'bg-amber-500/10 text-amber-500 border-amber-500/30 hover:bg-amber-500/20' : 'bg-slate-800 text-slate-500 border-slate-700 hover:bg-slate-700 hover:text-slate-300'"
-                :title="item.badge ? 'Hapus dari Pilihan Editor' : 'Jadikan Pilihan Editor'"
+              <span
+                v-if="item.badge"
+                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30"
+                title="Ditetapkan oleh Tim Internal"
               >
-                <Crown class="w-4 h-4" v-if="item.badge" />
-                <Star class="w-4 h-4" v-else />
-              </button>
+                <Crown class="w-3.5 h-3.5" />
+                {{ item.badge }}
+              </span>
+              <span v-else class="text-xs text-slate-500">-</span>
             </template>
           </DataTable>
         </div>

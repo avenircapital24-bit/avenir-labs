@@ -332,7 +332,6 @@ Route::middleware(['auth'])->prefix('mitra')->name('mitra.')->group(function () 
             Route::post('articles/upload-editor-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadEditorImage'])->name('articles.upload-image');
             Route::post('articles/upload-base64-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
             Route::delete('articles/bulk-delete', [\App\Http\Controllers\Mitra\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');
-            Route::patch('articles/{article}/toggle-editor-pick', [\App\Http\Controllers\Mitra\ArticleController::class, 'toggleEditorPick'])->name('articles.toggle-editor-pick');
             Route::resource('articles', \App\Http\Controllers\Mitra\ArticleController::class);
 
             Route::delete('researches/bulk-delete', [\App\Http\Controllers\Mitra\ResearchController::class, 'bulkDestroy'])->name('researches.bulk-destroy');

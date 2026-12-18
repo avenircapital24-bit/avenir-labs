@@ -31,7 +31,7 @@ const headers = [
   { text: 'Kategori', value: 'category' },
   { text: 'Pilihan Editor', value: 'badge' },
   { text: 'Status', value: 'status' },
-  { text: 'Tgl Publish', value: 'created_at', type: 'datetime' }
+  { text: 'Tgl Publish', value: 'published_at', type: 'datetime' }
 ];
 
 const selectedItems = ref([]);
@@ -605,6 +605,7 @@ const handleBulkDelete = async () => {
 
             <!-- Reject / Revision Button inside Modal -->
             <button 
+              v-if="reviewingArticle.status !== 'draft'"
               @click="handleReject(reviewingArticle)"
               class="px-4 py-2 bg-rose-600/90 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-rose-600/20 flex items-center gap-1.5 transition-all cursor-pointer"
             >
@@ -614,6 +615,7 @@ const handleBulkDelete = async () => {
 
             <!-- Approve Button inside Modal -->
             <button 
+              v-if="reviewingArticle.status !== 'published'"
               @click="handleApprove(reviewingArticle)"
               class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 flex items-center gap-1.5 transition-all cursor-pointer"
             >

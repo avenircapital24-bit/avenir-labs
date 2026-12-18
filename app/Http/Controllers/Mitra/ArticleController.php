@@ -46,7 +46,7 @@ class ArticleController extends Controller
             'excerpt' => 'nullable|string',
             'content' => 'nullable|string',
             'is_paid' => 'boolean',
-            'status' => 'required|string',
+            'status' => 'required|in:draft,pending_approval',
             'image' => 'nullable|image|max:5120',
             'seo_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string',
@@ -117,7 +117,7 @@ class ArticleController extends Controller
             'excerpt' => 'nullable|string',
             'content' => 'nullable|string',
             'is_paid' => 'boolean',
-            'status' => 'required|string',
+            'status' => 'required|in:draft,pending_approval',
             'image' => 'nullable|image|max:5120',
             'seo_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string',
@@ -160,8 +160,13 @@ class ArticleController extends Controller
         $data['user_id'] = auth()->id();
         $data['author'] = auth()->user()->name;
         $data['is_paid'] = true;
+        $data['published_at'] = null;
 
         $article->update($data);
+
+        if ($article->status === 'draft') {
+            return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil disimpan sebagai Draft.');
+        }
 
         // Kirim email jika status berubah atau diajukan kembali untuk approval
         if ($article->status === 'pending_approval' && $previousStatus !== 'pending_approval') {
@@ -243,23 +248,6 @@ class ArticleController extends Controller
         }
 
         return redirect()->back()->with('success', 'Artikel terpilih berhasil dihapus');
-    }
-
-    public function toggleEditorPick(Article $article)
-    {
-        if ($article->user_id !== auth()->id()) {
-            abort(403);
-        }
-
-        if ($article->badge) {
-            $article->update(['badge' => null]);
-            $message = 'Artikel dihapus dari Pilihan Editor';
-        } else {
-            $article->update(['badge' => 'Pilihan Editor']);
-            $message = 'Artikel ditambahkan ke Pilihan Editor';
-        }
-        
-        return redirect()->back()->with('success', $message);
     }
 
     public function uploadEditorImage(Request $request)

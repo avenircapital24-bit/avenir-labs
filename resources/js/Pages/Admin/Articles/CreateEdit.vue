@@ -35,6 +35,12 @@ const props = defineProps({
 
 const isEdit = !!props.article;
 
+const normalizeStatus = (raw) => {
+  if (!raw) return 'published';
+  if (raw === 'pending' || raw === 'menunggu_approval') return 'pending_approval';
+  return raw;
+};
+
 const form = useForm({
   _method: isEdit ? 'PUT' : 'POST',
   title: props.article?.title || '',
@@ -45,9 +51,9 @@ const form = useForm({
   excerpt: props.article?.excerpt || '',
   content: props.article?.content || '',
   is_paid: props.article?.is_paid ? true : false,
-  status: props.article?.status || 'published',
+  status: normalizeStatus(props.article?.status),
+  rejection_reason: props.article?.rejection_reason || '',
   image: '',
-  is_preview: false,
   seo_title: props.article?.seo_title || '',
   meta_description: props.article?.meta_description || '',
   seo_keywords: props.article?.seo_keywords || '',
@@ -61,8 +67,29 @@ const form = useForm({
 
 const page = usePage();
 
+const hasTitle = computed(() => {
+  return Boolean(form.title && form.title.trim() !== '');
+});
+
 const isFormValid = computed(() => {
-  return form.title && form.title.trim() !== '';
+  if (!hasTitle.value) return false;
+  if (form.status === 'rejected' && (!form.rejection_reason || form.rejection_reason.trim() === '')) {
+    return false;
+  }
+  return true;
+});
+
+const primaryButtonLabel = computed(() => {
+  switch (form.status) {
+    case 'draft':
+      return 'Simpan Draft';
+    case 'pending_approval':
+      return 'Simpan (Menunggu Approval)';
+    case 'rejected':
+      return 'Simpan & Kirim Revisi';
+    default:
+      return isEdit ? 'Perbarui & Publish' : 'Simpan & Publish';
+  }
 });
 
 const hasRawHtmlTags = (str) => {
@@ -134,30 +161,19 @@ const handleDrop = (e) => {
   }
 };
 
-const saveAsDraftAndPreview = () => {
-  form.status = 'draft';
-  form.is_preview = true;
-  
-  const previewWindow = window.open('', '_blank');
-  if (previewWindow) {
-    previewWindow.document.write('<div style="font-family:system-ui;padding:2rem;text-align:center;">Menyimpan draft dan menyiapkan pratinjau...</div>');
-  }
+const formRef = ref(null);
 
-  submit((page) => {
-    const slug = page.props.flash?.preview_slug;
-    if (slug && previewWindow) {
-      previewWindow.location.href = `/artikel/${slug}`;
-    } else if (previewWindow) {
-      previewWindow.close();
-    }
-  }, () => {
-    if (previewWindow) previewWindow.close();
-  });
+const saveArticle = () => {
+  if (formRef.value && !formRef.value.reportValidity()) return;
+  submit();
 };
 
-const saveAndPublish = () => {
-  form.status = 'published';
-  form.is_preview = false;
+const saveAsDraft = () => {
+  if (!hasTitle.value) {
+    formRef.value?.reportValidity();
+    return;
+  }
+  form.status = 'draft';
   submit();
 };
 
@@ -1919,12 +1935,12 @@ const insertDivider = () => {
           <Info class="w-5 h-5 shrink-0 text-amber-400" />
           <div>
             <strong class="font-bold text-amber-200 block">Artikel Menunggu Approval:</strong>
-            Artikel ini dibuat/diajukan oleh {{ typeof props.article.author === 'object' ? props.article.author?.name : props.article.author }}. Silakan review konten dan klik "Simpan & Publish" untuk menayangkan artikel.
+            Artikel ini dibuat/diajukan oleh {{ typeof props.article.author === 'object' ? props.article.author?.name : props.article.author }}. Ubah status ke "Published" lalu simpan untuk menayangkan, atau pilih "Ditolak" untuk mengirim catatan revisi.
           </div>
         </div>
       </div>
 
-      <form @submit.prevent="saveAndPublish" class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
+      <form ref="formRef" @submit.prevent="saveArticle" class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
         <div class="p-6 md:p-8 space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Title -->
@@ -2000,6 +2016,21 @@ const insertDivider = () => {
                 <option value="draft">Draft</option>
                 <option value="rejected">Ditolak</option>
               </select>
+              <div v-if="form.errors.status" class="text-xs text-rose-500 font-semibold">{{ form.errors.status }}</div>
+            </div>
+
+            <!-- Catatan Revisi (saat status Ditolak) -->
+            <div v-if="form.status === 'rejected'" class="space-y-1 md:col-span-2">
+              <label for="rejection_reason" class="text-xs font-bold text-rose-400 uppercase tracking-wider">Catatan Revisi untuk Mitra (Wajib)</label>
+              <textarea
+                id="rejection_reason"
+                v-model="form.rejection_reason"
+                rows="3"
+                required
+                placeholder="Tuliskan catatan revisi yang perlu diperbaiki oleh penulis/mitra..."
+                class="w-full bg-[#090b0a] border border-rose-500/40 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-rose-500 transition-all resize-none"
+              ></textarea>
+              <div v-if="form.errors.rejection_reason" class="text-xs text-rose-500 font-semibold">{{ form.errors.rejection_reason }}</div>
             </div>
 
             <!-- Premium Checkbox -->
@@ -2435,14 +2466,32 @@ const insertDivider = () => {
             <span>👁️ Pratinjau / Preview Live</span>
           </button>
 
-          <button 
-            type="submit" 
-            :disabled="form.processing || !isFormValid"
-            class="inline-flex items-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
-          >
-            <Save class="w-4 h-4 mr-2" />
-            Simpan & Publish
-          </button>
+          <div class="flex items-center gap-3">
+            <button
+              v-if="form.status !== 'draft'"
+              type="button"
+              @click="saveAsDraft"
+              :disabled="form.processing || !hasTitle"
+              class="inline-flex items-center px-4 py-2.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-bold text-slate-200 rounded-xl transition-all cursor-pointer"
+            >
+              <Save class="w-3.5 h-3.5 mr-1.5 text-slate-400" />
+              Simpan Draft
+            </button>
+
+            <button 
+              type="submit" 
+              :disabled="form.processing || !isFormValid"
+              :class="[
+                form.status === 'rejected'
+                  ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
+                  : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20',
+                'inline-flex items-center px-5 py-2.5 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg transition-all duration-200 cursor-pointer'
+              ]"
+            >
+              <Save class="w-4 h-4 mr-2" />
+              {{ primaryButtonLabel }}
+            </button>
+          </div>
         </div>
       </form>
     </div>

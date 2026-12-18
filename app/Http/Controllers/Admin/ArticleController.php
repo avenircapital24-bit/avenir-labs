@@ -34,15 +34,6 @@ class ArticleController extends Controller
             });
         }
 
-        if ($request->filled('status') && $request->status !== 'all') {
-            $status = $request->status;
-            if (in_array($status, ['pending', 'pending_approval', 'menunggu_approval'])) {
-                $query->whereIn('status', ['pending', 'pending_approval', 'menunggu_approval']);
-            } else {
-                $query->where('status', $status);
-            }
-        }
-
         if ($request->filled('author_type') && $request->author_type !== 'all') {
             if ($request->author_type === 'mitra') {
                 $query->whereHas('user.roles', function ($rq) {
@@ -63,6 +54,15 @@ class ArticleController extends Controller
             'draft' => (clone $countQuery)->where('status', 'draft')->count(),
             'rejected' => (clone $countQuery)->where('status', 'rejected')->count(),
         ];
+
+        if ($request->filled('status') && $request->status !== 'all') {
+            $status = $request->status;
+            if (in_array($status, ['pending', 'pending_approval', 'menunggu_approval'])) {
+                $query->whereIn('status', ['pending', 'pending_approval', 'menunggu_approval']);
+            } else {
+                $query->where('status', $status);
+            }
+        }
 
         $articles = $query->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
 
@@ -89,9 +89,9 @@ class ArticleController extends Controller
             'excerpt' => 'nullable|string',
             'content' => 'nullable|string',
             'is_paid' => 'boolean',
-            'status' => 'required|string',
+            'status' => 'required|in:published,draft,pending_approval,rejected',
+            'rejection_reason' => 'nullable|required_if:status,rejected|string|max:2000',
             'image' => 'nullable|image|max:5120',
-            'is_preview' => 'nullable|boolean',
             'seo_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string',
             'seo_keywords' => 'nullable|string|max:255',
@@ -121,23 +121,27 @@ class ArticleController extends Controller
 
         if ($data['status'] === 'published') {
             $data['published_at'] = now();
+            $data['rejection_reason'] = null;
+        } else {
+            $data['published_at'] = null;
+            if ($data['status'] !== 'rejected') {
+                $data['rejection_reason'] = null;
+            }
         }
 
         $data['user_id'] = auth()->id();
         $data['author'] = auth()->user()->name ?? 'Tim Avenir Research';
 
-        unset($data['is_preview']);
-
         $article = Article::create($data);
 
-        if ($request->boolean('is_preview')) {
-            return redirect()->back()->with([
-                'success' => 'Artikel disimpan sebagai draft',
-                'preview_slug' => $article->slug
-            ]);
-        }
+        $flashMessage = match ($article->status) {
+            'draft' => 'Artikel berhasil disimpan sebagai Draft',
+            'published' => 'Artikel berhasil dipublikasikan',
+            'rejected' => 'Artikel ditolak dan catatan revisi telah disimpan',
+            default => 'Artikel berhasil disimpan dengan status Menunggu Approval',
+        };
 
-        return redirect()->route('admin.articles.index')->with('success', 'Artikel berhasil dibuat');
+        return redirect()->route('admin.articles.index')->with('success', $flashMessage);
     }
 
     public function edit(Article $article)
@@ -158,9 +162,9 @@ class ArticleController extends Controller
             'excerpt' => 'nullable|string',
             'content' => 'nullable|string',
             'is_paid' => 'boolean',
-            'status' => 'required|string',
+            'status' => 'required|in:published,draft,pending_approval,rejected',
+            'rejection_reason' => 'nullable|required_if:status,rejected|string|max:2000',
             'image' => 'nullable|image|max:5120',
-            'is_preview' => 'nullable|boolean',
             'seo_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string',
             'seo_keywords' => 'nullable|string|max:255',
@@ -196,8 +200,24 @@ class ArticleController extends Controller
         }
         unset($data['image']);
 
-        if ($data['status'] === 'published' && !$article->published_at) {
-            $data['published_at'] = now();
+        $previousStatus = $article->status;
+        $previousReason = $article->rejection_reason;
+
+        if ($data['status'] === 'published') {
+            if (!$article->published_at) {
+                $data['published_at'] = now();
+            }
+            $data['rejection_reason'] = null;
+        } elseif ($data['status'] === 'draft') {
+            $data['published_at'] = null;
+            $data['rejection_reason'] = null;
+        } elseif ($data['status'] === 'pending_approval') {
+            $data['published_at'] = null;
+            if (!array_key_exists('rejection_reason', $data) || $data['rejection_reason'] === null || $data['rejection_reason'] === '') {
+                unset($data['rejection_reason']);
+            }
+        } elseif ($data['status'] === 'rejected') {
+            $data['published_at'] = null;
         }
 
         // Jangan menimpa user_id dan author milik mitra jika artikel ini dibuat oleh mitra
@@ -208,18 +228,24 @@ class ArticleController extends Controller
             $data['author'] = auth()->user()->name ?? 'Tim Avenir Research';
         }
 
-        unset($data['is_preview']);
-
         $article->update($data);
 
-        if ($request->boolean('is_preview')) {
-            return redirect()->back()->with([
-                'success' => 'Artikel disimpan sebagai draft',
-                'preview_slug' => $article->slug
-            ]);
+        if (
+            $article->status === 'rejected'
+            && $article->rejection_reason
+            && ($previousStatus !== 'rejected' || $previousReason !== $article->rejection_reason)
+        ) {
+            $this->sendRevisionNotificationToMitra($article, $article->rejection_reason);
         }
 
-        return redirect()->route('admin.articles.index')->with('success', 'Artikel berhasil diperbarui');
+        $flashMessage = match ($article->status) {
+            'draft' => 'Artikel berhasil disimpan sebagai Draft',
+            'published' => 'Artikel berhasil diperbarui dan dipublikasikan',
+            'rejected' => 'Artikel ditolak dan catatan revisi telah disimpan',
+            default => 'Artikel berhasil disimpan dengan status Menunggu Approval',
+        };
+
+        return redirect()->route('admin.articles.index')->with('success', $flashMessage);
     }
 
     public function approve(Article $article)
@@ -246,27 +272,33 @@ class ArticleController extends Controller
             'rejection_reason' => $reason,
         ]);
 
-        // Send Email Notification to Mitra Author
+        $this->sendRevisionNotificationToMitra($article, $reason);
+
+        return redirect()->back()->with('success', 'Catatan revisi berhasil dikirim ke mitra dan email pemberitahuan telah terkirim.');
+    }
+
+    protected function sendRevisionNotificationToMitra(Article $article, string $reason): void
+    {
         $mitraUser = $article->user ?? ($article->user_id ? \App\Models\User::find($article->user_id) : null);
         $mitraEmail = $mitraUser?->email;
         $mitraName = $mitraUser?->name ?? (is_string($article->author) ? $article->author : 'Mitra');
 
-        if ($mitraEmail) {
-            try {
-                Mail::to($mitraEmail)->send(
-                    new MitraArticleRevisionNotification(
-                        articleTitle: $article->title,
-                        mitraName: $mitraName,
-                        rejectionReason: $reason,
-                        editUrl: route('mitra.articles.edit', $article->id)
-                    )
-                );
-            } catch (\Exception $e) {
-                Log::error('Gagal mengirim email catatan revisi artikel ke mitra: ' . $e->getMessage());
-            }
+        if (!$mitraEmail) {
+            return;
         }
 
-        return redirect()->back()->with('success', 'Catatan revisi berhasil dikirim ke mitra dan email pemberitahuan telah terkirim.');
+        try {
+            Mail::to($mitraEmail)->send(
+                new MitraArticleRevisionNotification(
+                    articleTitle: $article->title,
+                    mitraName: $mitraName,
+                    rejectionReason: $reason,
+                    editUrl: route('mitra.articles.edit', $article->id)
+                )
+            );
+        } catch (\Exception $e) {
+            Log::error('Gagal mengirim email catatan revisi artikel ke mitra: ' . $e->getMessage());
+        }
     }
 
     public function destroy(Article $article)

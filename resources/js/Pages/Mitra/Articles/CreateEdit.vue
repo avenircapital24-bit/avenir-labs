@@ -172,6 +172,30 @@ const processBase64ImagesInContent = async (htmlContent) => {
   return doc.body.innerHTML;
 };
 
+const formRef = ref(null);
+
+const currentStatusMeta = computed(() => {
+  const status = props.article?.status;
+  switch (status) {
+    case 'published':
+      return { label: 'Published', classes: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' };
+    case 'pending_approval':
+      return { label: 'Menunggu Approval', classes: 'bg-amber-500/10 text-amber-400 border-amber-500/30' };
+    case 'rejected':
+      return { label: 'Perlu Revisi', classes: 'bg-rose-500/10 text-rose-400 border-rose-500/30' };
+    case 'draft':
+      return { label: 'Draft', classes: 'bg-slate-800 text-slate-300 border-slate-700' };
+    default:
+      return { label: 'Baru / Draft', classes: 'bg-slate-800 text-slate-300 border-slate-700' };
+  }
+});
+
+const submitAs = (targetStatus) => {
+  if (formRef.value && !formRef.value.reportValidity()) return;
+  form.status = targetStatus;
+  submit();
+};
+
 const submit = async () => {
   if (!(await waitForHtmlFileUpload())) return;
 
@@ -1891,7 +1915,16 @@ const insertManualChart = () => {
         <div class="space-y-1">
           <strong class="font-bold text-rose-300 text-sm block">⚠️ Catatan Revisi dari Tim Internal:</strong>
           <p class="text-xs text-rose-100 whitespace-pre-wrap font-medium leading-relaxed">{{ props.article.rejection_reason }}</p>
-          <p class="text-[11px] text-rose-400/80 mt-1">Silakan perbaiki poin-poin di atas lalu simpan artikel dengan status <strong>"Ajukan Approval (Tim Internal)"</strong> di bawah.</p>
+          <p class="text-[11px] text-rose-400/80 mt-1">Silakan perbaiki poin-poin di atas lalu klik tombol <strong>"Perbarui & Ajukan Approval"</strong> di bawah.</p>
+        </div>
+      </div>
+
+      <!-- Warning saat mengedit artikel yang sudah Published -->
+      <div v-if="props.article?.status === 'published'" class="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-start gap-3 text-rose-200 text-xs leading-relaxed">
+        <AlertTriangle class="w-5 h-5 shrink-0 text-rose-400 mt-0.5" />
+        <div>
+          <strong class="font-bold text-rose-300 block mb-0.5">Perhatian — Artikel Sedang Tayang (Published):</strong>
+          Artikel ini sedang tayang (Published). Menyimpan perubahan atau menyimpannya sebagai Draft akan menurunkannya dari publik sampai disetujui ulang oleh Tim Internal.
         </div>
       </div>
 
@@ -1900,11 +1933,11 @@ const insertManualChart = () => {
         <Info class="w-5 h-5 shrink-0 text-amber-400 mt-0.5" />
         <div>
           <strong class="font-bold text-amber-200 block mb-0.5">Alur Approval Artikel Mitra:</strong>
-          Artikel yang Anda buat/edit tidak langsung terpublikasi secara otomatis ke publik. Setiap artikel wajib diajukan dengan status <strong>Menunggu Approval</strong> agar dapat direview, disetujui, dan dipublikasikan oleh Tim Internal Avenir.
+          Artikel yang Anda buat/edit tidak langsung terpublikasi secara otomatis ke publik. Anda dapat menyimpannya sebagai <strong>Draft</strong> terlebih dahulu atau klik <strong>Kirim &amp; Ajukan Approval</strong> agar direview Tim Internal Avenir.
         </div>
       </div>
 
-      <form @submit.prevent="submit" class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
+      <form ref="formRef" @submit.prevent="submitAs(form.status)" class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
         <div class="p-6 md:p-8 space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Title -->
@@ -1954,17 +1987,17 @@ const insertManualChart = () => {
               </select>
             </div>
 
-            <!-- Status -->
+            <!-- Status Saat Ini (Read-only, pilih aksi lewat tombol di bawah) -->
             <div class="space-y-1 md:col-span-2">
-              <label for="status" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Status Pengajuan</label>
-              <select 
-                id="status"
-                v-model="form.status"
-                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all"
-              >
-                <option value="pending_approval">Ajukan Approval (Tim Internal)</option>
-                <option value="draft">Draft (Simpan Sementara)</option>
-              </select>
+              <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Status Artikel Saat Ini</span>
+              <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <span :class="[currentStatusMeta.classes, 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border']">
+                  {{ currentStatusMeta.label }}
+                </span>
+                <span class="text-[11px] text-slate-400">
+                  Gunakan tombol <strong>Simpan Draft</strong> atau <strong>Ajukan Approval</strong> di bagian bawah formulir untuk menyimpan.
+                </span>
+              </div>
             </div>
             
             <!-- Cover Image -->
@@ -2315,7 +2348,7 @@ const insertManualChart = () => {
           <div class="flex items-center gap-3">
             <button 
               type="button"
-              @click="form.status = 'draft'; submit()"
+              @click="submitAs('draft')"
               :disabled="form.processing"
               class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-bold text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
             >
@@ -2325,7 +2358,7 @@ const insertManualChart = () => {
 
             <button 
               type="button" 
-              @click="form.status = 'pending_approval'; submit()"
+              @click="submitAs('pending_approval')"
               :disabled="form.processing"
               class="inline-flex items-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
             >

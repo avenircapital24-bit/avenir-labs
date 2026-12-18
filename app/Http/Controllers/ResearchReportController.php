@@ -28,7 +28,9 @@ class ResearchReportController extends Controller
      */
     public function show($slug)
     {
-        $article = Article::where('slug', $slug)->firstOrFail();
+        $article = Article::where('slug', $slug)
+            ->where('status', 'published')
+            ->firstOrFail();
 
         // Load related ticker using the belongsToMany relationship
         $ticker = $article->tickers()->first();

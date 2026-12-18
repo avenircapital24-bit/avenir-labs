@@ -43,7 +43,7 @@ class WarmOgCacheCommand extends Command
         }
 
         // 2. Articles
-        $articles = Article::all();
+        $articles = Article::where('status', 'published')->get();
         $this->info("Processing {$articles->count()} Article items...");
         foreach ($articles as $article) {
             $rawImage = $article->og_image ?? $article->cover_image ?? null;
