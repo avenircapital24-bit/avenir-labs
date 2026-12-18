@@ -12,9 +12,9 @@ import {
   dayRows,
   levels,
   getAmbangNilai,
-} from './avenirScreenerDefinitions';
-import SECTOR_MAP from './avenirSectorMaster.json';
-import OHLC_REPAIRS from './avenirOhlcRepairs.json';
+} from './avenirScreenerDefinitions.js';
+import SECTOR_MAP from './avenirSectorMaster.json' with { type: 'json' };
+import OHLC_REPAIRS from './avenirOhlcRepairs.json' with { type: 'json' };
 
 const VALID = (x) => typeof x === 'number' && Number.isFinite(x);
 const EPS = 1e-10;
@@ -977,7 +977,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     return null;
   }
 
-  function createSimulation({ days, market, signalAt, benchmark = {}, first = 25, end = days.length - 1, config = {} }) {
+  function createSimulation({ days, market, signalAt, benchmark = {}, first = 25, end = days.length - 1, config = {}, adjustments = [] }) {
     const cfg = settings(config);
     const buyFee = cfg.buyFee / 100;
     const sellFee = cfg.sellFee / 100;
@@ -987,6 +987,16 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
       throw new Error('Rentang simulasi tidak valid.');
     }
     const positions = new Map();
+    const manualByDate = new Map();
+    const seen = new Set();
+    for (const order of [...adjustments].sort((a, b) => String(a.created ?? '').localeCompare(String(b.created ?? '')) || String(a.id).localeCompare(String(b.id)))) {
+      if (order.src !== 'manual' || order.status !== 'isi' || !order.id || seen.has(order.id)) continue;
+      const date = order.fillDate || order.date;
+      seen.add(order.id);
+      if (!manualByDate.has(date)) manualByDate.set(date, []);
+      manualByDate.get(date).push(order);
+    }
+    const modelPositions = () => Array.from(positions.values()).filter((p) => !p.manual);
     const lastExit = new Map();
     const points = [];
     const orders = [];
@@ -1004,7 +1014,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     const baseBench = positive(benchmark[days[first]]) ? benchmark[days[first]] : null;
     const floor = (q) => Math.max(0, Math.floor((q + 1e-9) / lot) * lot);
     const stopNet = (p) => p.stop * (1 - slip) * (1 - sellFee);
-    const bookRisk = (p) => Math.max(0, p.avgCost - stopNet(p)) * p.qty;
+    const bookRisk = (p) => p.manual ? 0 : Math.max(0, p.avgCost - stopNet(p)) * p.qty;
 
     function value(i, field = 'close') {
       let nav = cash;
@@ -1019,7 +1029,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     function sell(p, qty, raw, rsn, i, signalDate) {
       qty = Math.min(p.qty, floor(qty));
       if (qty <= 0) return;
-      if (cfg.limitRules !== false) {
+      if (!p.manual && cfg.limitRules !== false) {
         const b = bar(market, p.symbol, i);
         const prev = market[p.symbol]?.c?.[i - 1];
         const arb = arbPrice(prev, days[i]);
@@ -1034,7 +1044,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
           if (!rsn.endsWith('_ARB')) rsn += '_ARB';
         }
       }
-      const fill = raw * (1 - slip);
+      const fill = p.manual ? raw : raw * (1 - slip);
       const gross = qty * fill;
       const fee = gross * sellFee;
       const cost = qty * p.avgCost;
@@ -1058,31 +1068,32 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
       realizations.push(rec);
       if (!p.qty) {
         completed.push({ ...p.cycle, exitDate: days[i], exitAt: i, age: i - p.entryAt, reason: rsn, returnPct: (100 * p.cycle.pnl) / p.cycle.cost });
-        positions.delete(p.symbol);
-        lastExit.set(p.symbol, i);
+        positions.delete(p.manual ? `manual:${p.symbol}` : p.symbol);
+        if (!p.manual) lastExit.set(p.symbol, i);
       }
     }
 
-    function buy(candidate, qty, raw, i) {
+    function buy(candidate, qty, raw, i, manual = false) {
       qty = floor(qty);
       if (qty <= 0) return;
-      const fill = raw * (1 + slip);
+      const fill = manual ? raw : raw * (1 + slip);
       const unit = fill * (1 + buyFee);
       qty = Math.min(qty, floor(cash / unit));
       if (qty <= 0) return;
       const gross = qty * fill;
       const fee = gross * buyFee;
       const cost = gross + fee;
-      let p = positions.get(candidate.symbol);
+      const key = manual ? `manual:${candidate.symbol}` : candidate.symbol;
+      let p = positions.get(key);
       if (!p) {
         p = {
-          symbol: candidate.symbol, name: candidate.name, qty: 0, avgEntry: 0, avgCost: 0,
+          symbol: candidate.symbol, name: candidate.name, qty: 0, avgEntry: 0, avgCost: 0, manual,
           entryDate: days[i], entryAt: i, signalDate: days[i - 1], stop: candidate.stop, target: candidate.target,
           holdLimit: cfg.ignoreHorizon ? cfg.maxHold : Math.min(cfg.maxHold, candidate.hold || cfg.maxHold),
           peak: raw, entryCount: candidate.count,
           cycle: { id: ++cycleSerial, symbol: candidate.symbol, name: candidate.name, entryDate: days[i], pnl: 0, cost: 0, sold: 0 },
         };
-        positions.set(p.symbol, p);
+        positions.set(key, p);
       }
       p.avgEntry = (p.avgEntry * p.qty + gross) / (p.qty + qty);
       p.avgCost = (p.avgCost * p.qty + cost) / (p.qty + qty);
@@ -1093,7 +1104,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
       orders.push({
         id: ++serial, cycleId: p.cycle.id, date: days[i], at: i, signalDate: days[i - 1],
         symbol: p.symbol, name: p.name, side: 'BUY', qty, lots: qty / lot, rawPrice: raw, price: fill,
-        gross, fee, cashFlow: -cost, pnl: null, reason: p.qty === qty ? 'ENTRY' : 'ADD',
+        gross, fee, cashFlow: -cost, pnl: null, reason: manual ? 'ORDER_DESK' : p.qty === qty ? 'ENTRY' : 'ADD',
         stop: p.stop, target: p.target, entryDate: p.entryDate,
       });
     }
@@ -1110,8 +1121,8 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
           weight: (100 * marketValue) / nav, unrealized: marketValue - cost,
           returnPct: 100 * (close / p.avgCost - 1), risk: bookRisk(p),
           riskPct: (100 * bookRisk(p)) / nav, age: i - p.entryAt,
-          remaining: Math.max(0, p.holdLimit - (i - p.entryAt)),
-          rr: (p.target - p.avgEntry) / (p.avgEntry - p.stop),
+          remaining: p.manual ? null : Math.max(0, p.holdLimit - (i - p.entryAt)),
+          rr: p.manual ? null : (p.target - p.avgEntry) / (p.avgEntry - p.stop),
         };
       });
       const floating = active.reduce((a, p) => a + p.unrealized, 0);
@@ -1133,9 +1144,29 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
       });
     }
 
+    function applyAdjustments(i) {
+      for (const order of manualByDate.get(days[i]) ?? []) {
+        const symbol = order.s;
+        const px = Number(order.fillPx);
+        const qty = Number(order.fillLot) * lot;
+        const position = positions.get(`manual:${symbol}`);
+        const reject = (reason) => skipped.push({ date: days[i], symbol, reason: `Order Desk: ${reason}` });
+        if (!positive(px) || !Number.isSafeInteger(qty) || qty <= 0 || !validBar(bar(market, symbol, i))) {
+          reject('fill atau OHLC tidak valid');
+        } else if (order.side === 'B' && qty * px * (1 + buyFee) <= cash + 1e-9) {
+          buy({ symbol, name: market[symbol].n || symbol, stop: null, target: null }, qty, px, i, true);
+        } else if (order.side === 'S' && position && qty <= position.qty) {
+          sell(position, qty, px, 'ORDER_DESK', i, null);
+        } else {
+          reject('kas atau lot penyesuaian tidak cukup');
+        }
+      }
+    }
+
+    applyAdjustments(first);
     snapshot(first);
     function step(i) {
-      const missing = Array.from(positions.keys()).find((s) => !validBar(bar(market, s, i)));
+      const missing = Array.from(positions.values()).find((p) => !validBar(bar(market, p.symbol, i)))?.symbol;
       if (missing) {
         problem = { symbol: missing, date: days[i], reason: 'OHLC posisi aktif tidak lengkap' };
         return false;
@@ -1145,11 +1176,11 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
       const sum = signals.reduce((a, r) => a + (r.count > 0 ? r.count : 0), 0);
       const candidates = new Map();
 
-      for (const p of Array.from(positions.values())) {
+      for (const p of modelPositions()) {
         const hit = trigger(bar(market, p.symbol, i), p, true);
         if (hit) sell(p, p.qty, hit.price, hit.reason, i, null);
       }
-      for (const p of Array.from(positions.values())) {
+      for (const p of modelPositions()) {
         const member = signals.find((s) => s.symbol === p.symbol);
         let keep = !!member;
         if (!keep && cfg.mode === 'rank') {
@@ -1190,7 +1221,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
       let heldOut = 0;
       if (cfg.capTotal !== false) {
         for (const p of positions.values()) {
-          if (signals.some((x) => x.symbol === p.symbol)) continue;
+          if (!p.manual && signals.some((x) => x.symbol === p.symbol)) continue;
           const px = bar(market, p.symbol, i)?.open;
           if (px > 0) heldOut += (100 * p.qty * px) / navOpen;
         }
@@ -1294,7 +1325,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
         candidates.set(x.r.symbol, { ...x.r, stop: x.stop, target: x.target, rr: x.rr, full: x.full, weight, qty, b: x.b, fx: x.fx, entry: x.entry, costUnit: x.costUnit, regime: reg.level });
       });
 
-      for (const p of Array.from(positions.values())) {
+      for (const p of modelPositions()) {
         const t = candidates.get(p.symbol);
         if (!t) continue;
         const overRisk = bookRisk(p) > (navOpen * cfg.riskPerTrade) / 100 + 1e-6;
@@ -1307,7 +1338,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
 
       let riskExcess = Array.from(positions.values()).reduce((s, p) => s + bookRisk(p), 0) - (navOpen * cfg.portfolioRisk) / 100;
       if (riskExcess > 1e-7) {
-        const lowPriority = Array.from(positions.values()).sort((a, b) => (candidates.get(a.symbol)?.count || 0) - (candidates.get(b.symbol)?.count || 0) || a.symbol.localeCompare(b.symbol));
+        const lowPriority = modelPositions().sort((a, b) => (candidates.get(a.symbol)?.count || 0) - (candidates.get(b.symbol)?.count || 0) || a.symbol.localeCompare(b.symbol));
         for (const p of lowPriority) {
           if (riskExcess <= 1e-7) break;
           const unit = Math.max(0, p.avgCost - stopNet(p));
@@ -1332,10 +1363,11 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
         buy(c, qty, c.fx ?? c.b.open, i);
       }
 
-      for (const p of Array.from(positions.values())) {
+      for (const p of modelPositions()) {
         const hit = trigger(bar(market, p.symbol, i), p, false);
         if (hit) sell(p, p.qty, hit.price, hit.reason, i, null);
       }
+      applyAdjustments(i);
       snapshot(i);
       return true;
     }
@@ -1383,7 +1415,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
     return sim.finish();
   }
 
-  function run(end, config = {}) {
+  function run(end, config = {}, adjustments = []) {
     const cfg = settings(config);
     const benchmark = Object.fromEntries((BENCH?.ihsg?.d || []).map((d, i) => [d, BENCH.ihsg.c[i]]));
     return simulate({
@@ -1394,6 +1426,7 @@ export function createAvenirTradingEngine(UNI, BENCH, picksEngine, REPAIRS = DEF
       first: 25,
       end,
       config: cfg,
+      adjustments,
     });
   }
 

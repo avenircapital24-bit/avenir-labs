@@ -20,13 +20,16 @@
     </div>
 
     <div v-show="subTab === 'picks'">
-    <!-- F4 & F5: Tampilan Portofolio Gabungan & Riwayat Trading Plan bila sudah di-seed di Order Desk -->
-    <div v-if="combinedPortfolio?.seeded" class="ap at od-combined-wrap">
+    <div ref="hostEl" id="avenirPicks" class="ap at"></div>
+
+    <details v-if="combinedPortfolio?.seeded" class="ap at">
+      <summary>Penyesuaian Order Desk</summary>
+      <div class="od-combined-wrap">
       <div class="at-head">
         <div>
           <div class="at-eyebrow">AVENIR / PORTOFOLIO</div>
-          <h1>Avenir Picks</h1>
-          <p>Portofolio aktif berbasis sinyal konsensus dan pencatatan eksekusi harian Avenir.</p>
+          <h2>Portofolio Order Desk</h2>
+          <p>Riwayat Order Desk. Hanya transaksi manual yang terisi dan lolos validasi masuk ke simulasi di atas.</p>
         </div>
         <div class="at-head-right">
           <div id="apDateCombined">
@@ -220,10 +223,8 @@
           <p v-else class="ap-muted" style="padding:18px">Belum ada riwayat transaksi.</p>
         </div>
       </section>
-    </div>
-
-    <!-- Mode Mesin Model (saat Order Desk belum di-seed) -->
-    <div v-if="!combinedPortfolio?.seeded" ref="hostEl" id="avenirPicks" class="ap at"></div>
+      </div>
+    </details>
     </div>
 
     <AvenirInvestingPane
@@ -437,6 +438,7 @@ function cleanupDialogs() {
     TIME_EXIT: 'Sell · time stop', TIME_EXIT_ARB: 'Sell · time stop (ARB)',
     REBALANCE: 'Trim', REBALANCE_ARB: 'Trim (ARB)',
     RISK_REDUCE: 'Trim · risiko', RISK_REDUCE_ARB: 'Trim · risiko (ARB)',
+    ORDER_DESK: 'Penyesuaian Order Desk',
   };
 
   const KEY = 'avenir.picks.levels.v1';
@@ -502,6 +504,7 @@ function cleanupDialogs() {
   }
 
   const willExit = (p, h) => {
+    if (p.manual) return false;
     if (state.plan.rows.some((r) => r.symbol === p.symbol)) return false;
     const cf = h.config;
     if (p.age + 1 < cf.minHold) return false;
@@ -521,7 +524,8 @@ function cleanupDialogs() {
 
   const getActions = (h) => {
     const band = (h.config.band ?? 25) / 100;
-    const act = new Map(h.active.map((p) => [p.symbol, p]));
+    const model = h.active.filter((p) => !p.manual);
+    const act = new Map(model.map((p) => [p.symbol, p]));
     const out = [];
     for (const r of state.plan.rows) {
       const p = act.get(r.symbol);
@@ -531,7 +535,7 @@ function cleanupDialogs() {
       if (!p && !(tgt > 0)) continue;
       out.push({ symbol: r.symbol, name: r.name, action: a, cur, tgt, last: r.price, sl: r.level?.stop, tp: r.level?.target, rr: r.risk?.valid ? r.risk.rr : null, screen: r.screeners ?? r.count, net: r.net, tech: r.tech, row: r });
     }
-    for (const p of h.active) {
+    for (const p of model) {
       if (out.some((x) => x.symbol === p.symbol)) continue;
       const ex = willExit(p, h);
       out.push({ symbol: p.symbol, name: p.name, action: ex ? 'Sell' : 'Hold', cur: p.weight, tgt: ex ? 0 : p.weight, last: p.close, sl: p.stop, tp: p.target, rr: null, screen: null, net: null, tech: E.tech(p.symbol, state.at), row: null });
@@ -653,8 +657,8 @@ function cleanupDialogs() {
       const actions = getActions(h);
       body = list.map((p) => {
         const out = willExit(p, h);
-        const status = (actions.find((x) => x.symbol === p.symbol) || { action: out ? 'Sell' : 'Hold' }).action;
-        return `<tr><td>${tickerHTML(p.symbol, p.name)}</td><td>${short(p.entryDate)}</td><td>${p.age}</td><td>${num(p.qty / h.config.lot, 0)}</td><td>${num(p.avgEntry, 0)}</td><td>${num(p.close, 0)}</td><td class="dn">${num(p.stop, 0)}</td><td>${num(p.target, 0)}</td><td><b>${num(p.weight)}%</b></td><td class="${tone(p.unrealized)}"><b>${rp(p.unrealized)}</b></td><td class="${tone(p.returnPct)}">${pct(p.returnPct)}</td><td><span class="at-act ${status.toLowerCase()}">${status}</span><button class="at-link" data-at-cycle="${p.cycle.id}">Order</button></td></tr>`;
+        const status = p.manual ? 'Hold' : (actions.find((x) => x.symbol === p.symbol) || { action: out ? 'Sell' : 'Hold' }).action;
+        return `<tr><td>${tickerHTML(p.symbol, p.name)}${p.manual ? '<small>Penyesuaian Order Desk</small>' : ''}</td><td>${short(p.entryDate)}</td><td>${p.age}</td><td>${num(p.qty / h.config.lot, 0)}</td><td>${num(p.avgEntry, 0)}</td><td>${num(p.close, 0)}</td><td class="dn">${num(p.stop, 0)}</td><td>${num(p.target, 0)}</td><td><b>${num(p.weight)}%</b></td><td class="${tone(p.unrealized)}"><b>${rp(p.unrealized)}</b></td><td class="${tone(p.returnPct)}">${pct(p.returnPct)}</td><td><span class="at-act ${status.toLowerCase()}">${status}</span><button class="at-link" data-at-cycle="${p.cycle.id}">Order</button></td></tr>`;
       }).join('');
       el('apTableFoot').innerHTML = `Nilai saham ${rp(h.nav - h.cash)} + kas ${rp(h.cash)} = NAV <b>${rp(h.nav)}</b>.`;
     } else if (state.tab === 'realized') {
@@ -742,8 +746,9 @@ function cleanupDialogs() {
     const c = (k) => A.filter((x) => x.action === k).length;
     el('atNextTitle').textContent = ['Buy', 'Add', 'Trim', 'Sell'].map((k) => `${c(k)} ${k}`).join(' · ');
     el('atNextText').textContent = `Sinyal EOD ${short(asof)}, eksekusi di open besok. Target equity ${num((state.regime || {}).exposure ?? 80, 0)}% (market ${(state.regime || {}).level || 'normal'}).${manual ? ` ${manual} level rencana diedit manual.` : ''}`;
-    el('atDataIssue').hidden = h.complete;
-    el('atDataIssue').textContent = h.complete ? '' : `Simulasi berhenti pada ${short(h.asOf)}: ${h.problem?.symbol} — ${h.problem?.reason}.`;
+    const rejected = h.skipped.filter((item) => item.reason.startsWith('Order Desk:'));
+    el('atDataIssue').hidden = h.complete && !rejected.length;
+    el('atDataIssue').textContent = [h.complete ? '' : `Simulasi berhenti pada ${short(h.asOf)}: ${h.problem?.symbol} — ${h.problem?.reason}.`, ...rejected.map((item) => `${item.date} ${item.symbol}: ${item.reason}.`)].filter(Boolean).join(' ');
     el('apStorage').hidden = !storageNotice;
     el('apStorage').textContent = storageNotice;
     el('atMethodBody').innerHTML = `<div class="ap-formula"><b>Rekonsiliasi ekuitas</b><br>${rp(h.config.initial)} modal + ${rp(h.realized)} terealisasi + ${rp(h.unrealized)} posisi aktif = <b>${rp(h.nav)}</b>.</div><div class="ap-method-grid"><div><p><b>Sinyal dan waktu transaksi.</b> Simulasi dimulai seluruhnya dalam kas pada ${esc(short(h.first))}. Hanya konsensus penutupan sesi sebelumnya yang boleh menjadi order pembukaan sesi berjalan.</p></div><div><p><b>Biaya dan batas model.</b> Biaya beli ${num(h.config.buyFee)}%, jual ${num(h.config.sellFee)}%, slippage ${num(h.config.slippage)}% per sisi. Ini simulasi historis, bukan bukti transaksi aktual.</p></div></div>`;
@@ -767,7 +772,7 @@ function cleanupDialogs() {
     state.plan = E.allocate(ok, state.cap, overrides(), g.exposure, g.sectorRotation?.multipliers || {});
     if (recalc) {
       try {
-        state.history = T.run(state.at, config());
+        state.history = T.run(state.at, config(), plansPayload.value.orders ?? []);
       } catch (err) {
         el('atDataIssue').hidden = false;
         el('atDataIssue').textContent = `Simulasi belum dapat dihitung: ${err.message}`;
@@ -998,12 +1003,9 @@ function cleanupDialogs() {
   update();
 }
 
-let modelInitialized = false;
-
 function startModelModule() {
   if (!hostEl.value) return;
   cleanupDialogs();
-  modelInitialized = true;
   hostEl.value.innerHTML = '<div style="padding:32px;text-align:center;color:#8a94a6;font-size:13px;">Menyiapkan simulasi portofolio Avenir Picks…</div>';
   requestAnimationFrame(() => {
     setTimeout(() => {
@@ -1012,20 +1014,12 @@ function startModelModule() {
   });
 }
 
-onMounted(async () => {
-  await loadCombinedState();
-  if (!combinedPortfolio.value?.seeded) {
-    startModelModule();
-  }
+onMounted(() => {
+  startModelModule();
+  loadCombinedState();
 });
 
-watch(() => [props.uni, props.benchmarks], () => {
-  if (!combinedPortfolio.value?.seeded) {
-    startModelModule();
-  } else {
-    modelInitialized = false;
-  }
-});
+watch(() => [props.uni, props.benchmarks, plansPayload.value.orders], startModelModule);
 onUnmounted(cleanupDialogs);
 </script>
 
