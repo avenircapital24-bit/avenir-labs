@@ -7356,7 +7356,7 @@ const COMPANY_PROFILES = {
   },
 };
 
-function renderCompanyProfile(code){
+function renderCompanyProfile(code, imported){
   const profile = Object.hasOwn(COMPANY_PROFILES, code) ? COMPANY_PROFILES[code] : null;
   const empty = 'Belum tersedia';
   const element = (tag, text) => {
@@ -7376,6 +7376,12 @@ function renderCompanyProfile(code){
     const meeting = element('a', 'Ringkasan Risalah RUPST 2026');
     meeting.href = profile.managementSource;
     note.append(source, ' · Data per ', date, ' · ', meeting, '. Daftar anak usaha mencakup pilihan entitas dari laporan.');
+    description.append(note);
+  }
+  if(!profile && imported?.segments?.length){
+    description.append(element('p', 'Segmen pendapatan: '+imported.segments.join(' · ')));
+    const note = element('p', 'Sumber: data laporan keuangan yang diimpor · Periode '+imported.segment_period);
+    note.className = 'profile-source';
     description.append(note);
   }
 
@@ -7402,8 +7408,13 @@ function renderCompanyProfile(code){
   showList('pfAssociates', profile?.associates, entity, 'Data perusahaan asosiasi belum tersedia.');
   document.getElementById('pfJointVentures').hidden = !profile?.ventures?.length;
   showList('pfVenturesList', profile?.ventures, entity, 'Data ventura bersama belum tersedia.');
-  showList('pfDirectors', profile?.directors, officer, 'Data Direksi belum tersedia.');
-  showList('pfCommissioners', profile?.commissioners, officer, 'Data Dewan Komisaris belum tersedia.');
+  showList('pfDirectors', profile?.directors ?? imported?.management?.directors, officer, 'Data Direksi belum tersedia.');
+  showList('pfCommissioners', profile?.commissioners ?? imported?.management?.commissioners, officer, 'Data Dewan Komisaris belum tersedia.');
+  if(!profile && imported?.management_period){
+    const note = element('p', 'Sumber: Laporan Bulanan Registrasi Pemegang Efek (LBRE), periode '+imported.management_period+'. Daftar bersifat parsial.');
+    note.className = 'profile-source';
+    document.getElementById('pfCommissioners').append(note);
+  }
 }
 
 const OWN_STATE={code:null,mode:'1'};
@@ -7566,6 +7577,7 @@ function drawOwnership(code){
 
   fetchRealProfileOwnershipFor(code).then(data => {
     if(OWN_STATE.code!==code || active!==code || !document.getElementById('pfIdent')) return;
+    renderCompanyProfile(code, data?.profile);
     renderUboCard(data?.manualInput, data?.stock);
 
     const O=OWNDATA[code];

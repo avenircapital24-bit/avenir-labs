@@ -60,6 +60,14 @@ try {
         verify(get('pfCoDesc').textContent.includes('belum tersedia'), 'Profil emiten belum lengkap');
         verify(get('pfSubsidiaries').textContent.includes('belum tersedia') && get('pfJointVentures').hidden, 'Data AADI tidak terbawa');
         verify(get('pfOwnRegion').hidden && get('pfOwnEmpty').textContent.includes('belum tersedia') && !get('pfOwnTable').textContent, 'Data saham kosong tanpa angka palsu');
+        active = 'ACRO';
+        renderCompanyProfile(active);
+        drawOwnership(active);
+        requests.ACRO({ profile: { segments: ['Penjualan hook dan loop'], segment_period: '2026-09-30', management_period: '2026-06', management: { directors: [['Direktur fixture', 'Direksi']], commissioners: [['Komisaris fixture', 'Komisaris']] } } });
+        await Promise.resolve();
+        verify(get('pfCoDesc').textContent.includes('Penjualan hook dan loop') && get('pfCoDesc').textContent.includes('2026-09-30'), 'Segmen ACRO dari API');
+        verify(get('pfDirectors').textContent.includes('Direktur fixture') && get('pfCommissioners').textContent.includes('periode 2026-06'), 'Manajemen parsial dengan sumber LBRE');
+        verify(get('pfSubsidiaries').textContent.includes('belum tersedia'), 'Anak usaha tidak disimpulkan dari segmen');
         verify(innerWidth === Number(frameElement.width) && document.documentElement.scrollWidth === document.documentElement.clientWidth, 'Lebar viewport atau overflow halaman');
         frameElement.dataset.result = 'pass';
     })().catch(error => { frameElement.dataset.result = error.message; });

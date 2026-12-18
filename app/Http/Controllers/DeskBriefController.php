@@ -776,8 +776,54 @@ class DeskBriefController extends Controller
     {
         $symbol = strtoupper(trim($symbol));
 
-        $cachedData = Cache::remember("emiten_profile_ownership_{$symbol}", 3600, function () use ($symbol) {
+        $cacheKey = "emiten_profile_ownership_v2_{$symbol}";
+        $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol) {
             $stock = DB::table('master_stocks')->where('code', $symbol)->first();
+
+            $profile = ['segments' => [], 'management' => []];
+            if ($stock) {
+                $financial = DB::table('emiten_financials')->where('kode', $symbol)
+                    ->where('period_type', 'Quarterly')->whereNotNull('rev_segments')
+                    ->orderByDesc('year')->orderByDesc('period')->orderByDesc('id')
+                    ->cursor()->first(function ($row) {
+                        return !empty(json_decode($row->rev_segments, true));
+                    });
+                if ($financial) {
+                    $profile['segment_period'] = $financial->period;
+                    foreach (json_decode($financial->rev_segments, true) as $segment) {
+                        if (is_string($segment['name'] ?? null) && trim($segment['name']) !== '') {
+                            $profile['segments'][] = trim($segment['name']);
+                        }
+                    }
+                    $profile['segments'] = array_values(array_unique($profile['segments']));
+                }
+
+                $disk = Storage::disk('public');
+                $path = 'ownership_data/lbre_data.json';
+                $periods = $disk->exists($path) ? json_decode($disk->get($path), true) : [];
+                if (is_array($periods)) {
+                    krsort($periods);
+                    foreach ($periods as $period => $issuers) {
+                        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $period)) continue;
+                        $members = [];
+                        foreach (($issuers[$symbol]['mgmt'] ?? []) as $member) {
+                            $name = trim((string) ($member['nama'] ?? ''));
+                            $role = $member['jabatan'] ?? null;
+                            if ($name !== '' && in_array($role, ['Direksi', 'Komisaris'], true)) {
+                                $members[$role][$name] = [$name, $role];
+                            }
+                        }
+                        if ($members) {
+                            $profile['management_period'] = $period;
+                            $profile['management'] = [
+                                'directors' => array_values($members['Direksi'] ?? []),
+                                'commissioners' => array_values($members['Komisaris'] ?? []),
+                            ];
+                            break;
+                        }
+                    }
+                }
+            }
 
             $manual = DB::table('ownership_manual_inputs')->where('ticker', $symbol)->first();
             $manualData = null;
@@ -803,30 +849,19 @@ class DeskBriefController extends Controller
                 ->first();
 
             $holders = [];
-            $asof = 'Agustus 2026';
+            $asof = null;
             $total = 0;
             $publicPct = 0;
 
-            $jsonPath = null;
-            if ($latestSnapshot) {
-                $asof = date('d M Y', strtotime($latestSnapshot->period_date));
-                if ($latestSnapshot->file_path && Storage::disk('public')->exists($latestSnapshot->file_path)) {
-                    $jsonPath = Storage::disk('public')->path($latestSnapshot->file_path);
-                }
-            }
-
-            if (!$jsonPath) {
-                $files = Storage::disk('public')->files('ownership_data');
-                $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak')));
-                rsort($jsonFiles);
-                if (!empty($jsonFiles)) {
-                    $jsonPath = Storage::disk('public')->path($jsonFiles[0]);
-                }
-            }
-
-            if ($jsonPath && file_exists($jsonPath)) {
-                $jsonData = json_decode(file_get_contents($jsonPath), true);
+            $disk = Storage::disk('public');
+            // ponytail: batasi baca arsip per cache miss; indeks snapshot per emiten jika perlu riwayat lebih lama.
+            $snapshots = DB::table('ownership_snapshots')->whereNotNull('file_path')
+                ->orderByDesc('period_date')->orderByDesc('id')->limit(12)->get();
+            foreach ($snapshots as $snapshot) {
+                if (!$disk->exists($snapshot->file_path)) continue;
+                $jsonData = json_decode($disk->get($snapshot->file_path), true);
                 $edges = $jsonData['edges'] ?? [];
+                if (!is_array($edges)) continue;
 
                 $symbolEdges = array_filter($edges, function($e) use ($symbol) {
                     return (isset($e['ticker']) && strtoupper($e['ticker']) === $symbol)
@@ -834,6 +869,9 @@ class DeskBriefController extends Controller
                         || (isset($e['to_key']) && strtoupper($e['to_key']) === 'E:' . $symbol)
                         || (isset($e['issuer']) && strtoupper($e['issuer']) === $symbol);
                 });
+
+                if (!$symbolEdges) continue;
+                $asof = $snapshot->period_date;
 
                 usort($symbolEdges, fn($a, $b) => ($b['pct'] ?? 0) <=> ($a['pct'] ?? 0));
 
@@ -849,6 +887,7 @@ class DeskBriefController extends Controller
                     $total += $pct;
                 }
                 $publicPct = max(0, round(100 - $total, 2));
+                break;
             }
 
             if (count($holders) === 0 && $latestSnapshot) {
@@ -862,6 +901,7 @@ class DeskBriefController extends Controller
                     ->get();
 
                 if ($edges->count() > 0) {
+                    $asof = $latestSnapshot->period_date;
                     foreach ($edges as $edge) {
                         $pct = (float)$edge->pct;
                         $holders[] = [
@@ -905,6 +945,7 @@ class DeskBriefController extends Controller
             return [
                 'symbol' => $symbol,
                 'stock' => $stock,
+                'profile' => $profile,
                 'manualInput' => $manualData,
                 'peers' => $peersArr,
                 'ownership' => [
@@ -922,7 +963,7 @@ class DeskBriefController extends Controller
                 !is_array($cachedData['peers'])
             )
         ) {
-            Cache::forget("emiten_profile_ownership_{$symbol}");
+            Cache::forget($cacheKey);
             return $this->emitenProfileOwnership($symbol);
         }
 
