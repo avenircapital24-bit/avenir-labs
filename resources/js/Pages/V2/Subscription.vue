@@ -115,7 +115,7 @@ const isPackageDisabled = (pkg) => isCurrentPackage(pkg) || props.status === 'pe
 const packageActionLabel = (pkg, defaultLabel) => {
   if (isCurrentPackage(pkg)) return 'Paket aktif';
   if (props.status === 'pending') return isPendingPackage(pkg) ? 'Menunggu verifikasi' : 'Pembayaran diproses';
-  if (!isLoggedIn.value) return 'Masuk untuk pilih';
+  if (!isLoggedIn.value) return 'Daftar & Mulai Trial';
   return defaultLabel;
 };
 
@@ -207,7 +207,7 @@ const toast = useToast();
 const handleSelectPackage = (pkg) => {
   if (!pkg || isPackageDisabled(pkg)) return;
   if (!isLoggedIn.value) {
-    openAuth('login');
+    openAuth('register');
     return;
   }
 
@@ -387,7 +387,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
             <li>Berita berlabel Gratis</li>
             <li>Artikel berlabel Gratis</li>
           </ul>
-          <Link href="/news" class="v4-cta v4-cta-alt">Jelajahi Gratis</Link>
+          <Link v-if="!isLoggedIn" href="/register" class="v4-cta v4-cta-alt">Daftar &amp; Mulai Trial 7 Hari</Link>
+          <Link v-else href="/news" class="v4-cta v4-cta-alt">Jelajahi Gratis</Link>
         </article>
 
         <!-- Pro -->
