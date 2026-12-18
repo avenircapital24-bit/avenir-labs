@@ -447,15 +447,6 @@ onBeforeUnmount(() => {
         <article class="v4-plan">
           <h2>Pro</h2>
           <p class="v4-what">Baca riset, pantau pasar, dan susun daftar saham.</p>
-          <div v-if="billingCycle === 'bulan' && isDiscountActive(activeProPkg)" class="v4-promo-row">
-            <span class="v4-promo-badge">Diskon {{ activeProPkg.discount_percent }}%</span>
-            <span v-if="formatDiscountEnd(activeProPkg.discount_end_at)" class="v4-promo-until">
-              Berlaku s.d. {{ formatDiscountEnd(activeProPkg.discount_end_at) }}
-            </span>
-          </div>
-          <p v-if="billingCycle === 'bulan' && isDiscountActive(activeProPkg)" class="v4-original-price">
-            <s>{{ formatRp(activeProPkg.price) }}</s>
-          </p>
           <p class="v4-money">
             <span>{{ formatRp(effectivePrice(activeProPkg)) }}</span>
             <span class="v4-unit">{{ billingCycle === 'tahun' ? '/ tahun' : '/ bulan' }}</span>
@@ -467,7 +458,14 @@ onBeforeUnmount(() => {
           </p>
           <p v-else class="v4-disclaimer">
             <template v-if="isDiscountActive(activeProPkg)">
-              <strong>Hemat {{ formatRp(activeProPkg.price - effectivePrice(activeProPkg)) }}/bulan</strong> · Dibayar per bulan
+              <s>{{ formatRp(activeProPkg.price) }}</s>
+              <span class="v4-promo-badge">Diskon {{ activeProPkg.discount_percent }}%</span>
+              <template v-if="formatDiscountEnd(activeProPkg.discount_end_at)">
+                <br />Berlaku s.d. {{ formatDiscountEnd(activeProPkg.discount_end_at) }}
+              </template>
+              <template v-else>
+                <br />Dibayar per bulan
+              </template>
             </template>
             <template v-else>Dibayar per bulan</template>
           </p>
@@ -491,15 +489,6 @@ onBeforeUnmount(() => {
         <article class="v4-plan v4-plan-premium">
           <h2>Platinum</h2>
           <p class="v4-what">Bedah emiten, cek valuasi, dan telusuri kepemilikan.</p>
-          <div v-if="billingCycle === 'bulan' && isDiscountActive(activePlatPkg)" class="v4-promo-row">
-            <span class="v4-promo-badge">Diskon {{ activePlatPkg.discount_percent }}%</span>
-            <span v-if="formatDiscountEnd(activePlatPkg.discount_end_at)" class="v4-promo-until">
-              Berlaku s.d. {{ formatDiscountEnd(activePlatPkg.discount_end_at) }}
-            </span>
-          </div>
-          <p v-if="billingCycle === 'bulan' && isDiscountActive(activePlatPkg)" class="v4-original-price">
-            <s>{{ formatRp(activePlatPkg.price) }}</s>
-          </p>
           <p class="v4-money">
             <span>{{ formatRp(effectivePrice(activePlatPkg)) }}</span>
             <span class="v4-unit">{{ billingCycle === 'tahun' ? '/ tahun' : '/ bulan' }}</span>
@@ -511,7 +500,14 @@ onBeforeUnmount(() => {
           </p>
           <p v-else class="v4-disclaimer">
             <template v-if="isDiscountActive(activePlatPkg)">
-              <strong>Hemat {{ formatRp(activePlatPkg.price - effectivePrice(activePlatPkg)) }}/bulan</strong> · Dibayar per bulan
+              <s>{{ formatRp(activePlatPkg.price) }}</s>
+              <span class="v4-promo-badge">Diskon {{ activePlatPkg.discount_percent }}%</span>
+              <template v-if="formatDiscountEnd(activePlatPkg.discount_end_at)">
+                <br />Berlaku s.d. {{ formatDiscountEnd(activePlatPkg.discount_end_at) }}
+              </template>
+              <template v-else>
+                <br />Dibayar per bulan
+              </template>
             </template>
             <template v-else>Dibayar per bulan</template>
           </p>
@@ -942,25 +938,18 @@ onBeforeUnmount(() => {
   color: var(--v4-pine);
 }
 
-.v4-promo-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  margin-bottom: 6px;
-}
-
 .v4-promo-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  vertical-align: middle;
+  padding: 1px 7px;
   border-radius: 999px;
   background: var(--v4-accent);
   color: var(--v4-accent-ink);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.02em;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .v4-promo-until {
@@ -969,15 +958,6 @@ onBeforeUnmount(() => {
   color: var(--v4-soft);
 }
 
-.v4-original-price {
-  margin: 0 0 2px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--v4-soft);
-  font-variant-numeric: tabular-nums;
-}
-
-.v4-original-price s,
 .modal-original-price s {
   text-decoration-thickness: 1.5px;
 }
@@ -985,12 +965,6 @@ onBeforeUnmount(() => {
 .v4-plan-premium .v4-promo-badge {
   background: #E2F4D0;
   color: #153621;
-}
-
-.v4-plan-premium .v4-promo-until,
-.v4-plan-premium .v4-original-price {
-  color: var(--v4-pine);
-  opacity: 0.9;
 }
 
 .v4-money {
@@ -1027,6 +1001,7 @@ onBeforeUnmount(() => {
 
 .v4-disclaimer s {
   margin-right: 6px;
+  text-decoration-thickness: 1.5px;
 }
 
 .v4-plan ul {
