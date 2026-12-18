@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\User;
+use App\Services\Auth\PostAuthRedirect;
 use Inertia\Inertia;
 use PragmaRX\Google2FA\Google2FA;
 use Illuminate\Support\Facades\Password;
@@ -77,6 +78,9 @@ class Verify2FAController extends Controller
             if (! $user->hasVerifiedEmail()) {
                 return redirect()->route('verification.notice', ['status' => 'verification-link-sent'])
                     ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
+            }
+            if ($user->isEligibleForTrial()) {
+                return PostAuthRedirect::toTrialActivation($request);
             }
             return redirect()->intended('/');
         }
@@ -160,6 +164,9 @@ class Verify2FAController extends Controller
                 return redirect()->route('verification.notice')
                     ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
             }
+            if ($user->isEligibleForTrial()) {
+                return PostAuthRedirect::toTrialActivation($request);
+            }
             return redirect()->intended('/');
         }
 
@@ -206,6 +213,9 @@ class Verify2FAController extends Controller
             if (! $user->hasVerifiedEmail()) {
                 return redirect()->route('verification.notice')
                     ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
+            }
+            if ($user->isEligibleForTrial()) {
+                return PostAuthRedirect::toTrialActivation($request);
             }
             return redirect()->intended('/');
         }

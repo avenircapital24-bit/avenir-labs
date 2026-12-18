@@ -41,11 +41,13 @@ const submitLogin = () => {
     loginForm.post('/login', {
         preserveState: true,
         preserveScroll: true,
-        onSuccess: () => {
+        onSuccess: (page) => {
             loginForm.reset('password');
             const redirectUrl = authStore.redirectUrl;
+            const redirectedToOnboarding = page?.component === 'V2/Auth/VerifyEmail'
+                || (page?.component === 'V2/Profile' && Boolean(page?.props?.focusTrial));
             authStore.close();
-            if (redirectUrl) {
+            if (redirectUrl && !redirectedToOnboarding) {
                 router.visit(redirectUrl);
             }
         },
@@ -98,11 +100,13 @@ const submitRegister = () => {
         .post('/register', {
             preserveState: true,
             preserveScroll: true,
-            onSuccess: () => {
+            onSuccess: (page) => {
                 registerForm.reset('password', 'password_confirmation');
                 const redirectUrl = authStore.redirectUrl;
+                const redirectedToOnboarding = page?.component === 'V2/Auth/VerifyEmail'
+                    || (page?.component === 'V2/Profile' && Boolean(page?.props?.focusTrial));
                 authStore.close();
-                if (redirectUrl) {
+                if (redirectUrl && !redirectedToOnboarding) {
                     router.visit(redirectUrl);
                 }
             },

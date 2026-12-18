@@ -77,7 +77,7 @@ class ProfileController extends Controller
             }
         }
 
-        $canActivateTrial = !$hasActivePremium && (!$profile || $profile->subscription_ends_at === null);
+        $canActivateTrial = $user->isEligibleForTrial();
         $isTrial = ($profile && $profile->subscription_package_id === 'trial') || ($activePackage === 'Masa Percobaan (Trial 7 Hari)');
         $isPaidSubscriber = $user->hasAnyRole(['admin', 'tim_internal', 'mitra', 'kontributor']) || ($hasActivePremium && !$isTrial);
 
@@ -89,6 +89,7 @@ class ProfileController extends Controller
             'subscriptionEndsAt' => $subscriptionEndsAt,
             'activePackage' => $activePackage,
             'canActivateTrial' => $canActivateTrial,
+            'focusTrial' => (bool) $request->session()->get('focus_trial', false),
         ]);
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\PostAuthRedirect;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -56,6 +57,13 @@ class GoogleAuthController extends Controller
 
                     return redirect()->route('verification.notice', ['status' => 'verification-link-sent'])
                         ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
+                }
+
+                if ($existingUser->isEligibleForTrial()) {
+                    return PostAuthRedirect::toTrialActivation(
+                        $request,
+                        'Selamat datang kembali, ' . ($existingUser->name ?? 'Pengguna') . '! Silakan aktifkan Trial 7 Hari gratis Anda di profil.'
+                    );
                 }
 
                 return redirect()->intended('/')

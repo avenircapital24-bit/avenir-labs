@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
@@ -95,5 +97,60 @@ class ProfileTest extends TestCase
             ->assertRedirect('/profile');
 
         $this->assertNotNull($user->fresh());
+    }
+
+    public function test_profile_exposes_trial_activation_and_focus_flag_for_eligible_users(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->withSession(['focus_trial' => true])
+            ->get('/profile')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('V2/Profile')
+                ->where('canActivateTrial', true)
+                ->where('focusTrial', true)
+            );
+    }
+
+    public function test_profile_disables_trial_activation_for_ineligible_or_subscribed_users(): void
+    {
+        $expiredTrialUser = User::factory()->create();
+        DB::table('user_profiles')->insert([
+            'user_id' => $expiredTrialUser->id,
+            'is_subscriber' => false,
+            'subscription_package_id' => 'trial',
+            'subscription_ends_at' => now()->subDay(),
+            'created_at' => now()->subDays(8),
+            'updated_at' => now()->subDay(),
+        ]);
+
+        $this->actingAs($expiredTrialUser)
+            ->get('/profile')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('V2/Profile')
+                ->where('canActivateTrial', false)
+                ->where('focusTrial', false)
+            );
+
+        $paidUser = User::factory()->create();
+        DB::table('user_profiles')->insert([
+            'user_id' => $paidUser->id,
+            'is_subscriber' => true,
+            'subscription_package_id' => 'pro_bulan',
+            'subscription_ends_at' => now()->addDays(15),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($paidUser)
+            ->get('/profile')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('V2/Profile')
+                ->where('canActivateTrial', false)
+            );
     }
 }

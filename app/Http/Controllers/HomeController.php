@@ -110,13 +110,7 @@ class HomeController extends Controller
         }
 
         $user = auth()->user();
-        $isEligibleForTrial = false;
-        if ($user) {
-            $profile = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $user->id)->first();
-            if (!$profile || $profile->subscription_ends_at === null) {
-                $isEligibleForTrial = true;
-            }
-        }
+        $isEligibleForTrial = $user ? $user->isEligibleForTrial() : false;
 
         return Inertia::render('V2/Home', [
             'risetUnggulan' => $risetUnggulan,
@@ -1339,10 +1333,8 @@ class HomeController extends Controller
             $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
                 ->where('user_id', $user->id)
                 ->first();
-            
-            if ($profile && $profile->subscription_ends_at !== null) {
-                $isEligibleForTrial = false;
-            }
+
+            $isEligibleForTrial = $user->isEligibleForTrial();
 
             $hasActiveSubscription = $user->hasActivePremium();
 
@@ -1442,11 +1434,7 @@ class HomeController extends Controller
     {
         $user = auth()->user();
 
-        $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
-            ->where('user_id', $user->id)
-            ->first();
-        
-        if ($profile && $profile->subscription_ends_at !== null) {
+        if (! $user->isEligibleForTrial()) {
             return back()->withErrors(['error' => 'Anda sudah pernah menikmati masa percobaan atau sudah berlangganan sebelumnya.']);
         }
 

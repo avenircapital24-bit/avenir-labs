@@ -7,6 +7,7 @@ use App\Mail\SubscriptionExpiredNotification;
 use App\Mail\TrialActivatedNotification;
 use App\Mail\TrialExpiredNotification;
 use App\Models\User;
+use App\Services\Auth\PostAuthRedirect;
 use App\Services\Subscription\CheckSubscriptionExpiration;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,7 +43,7 @@ class LifecycleEmailNotificationTest extends TestCase
 
         $response = $this->actingAs($user)->get($verificationUrl);
 
-        $response->assertRedirect(route('langganan', absolute: false) . '?verified=1');
+        $response->assertRedirect(PostAuthRedirect::trialActivationUrl(verified: true));
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
 
         Mail::assertSent(EmailVerifiedSuccessNotification::class, function ($mail) use ($user) {

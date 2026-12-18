@@ -13,6 +13,7 @@ const props = defineProps({
   activePackage: { type: String, default: null },
   subscriptionEndsAt: { type: String, default: null },
   canActivateTrial: { type: Boolean, default: false },
+  focusTrial: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -26,7 +27,56 @@ const initials = computed(() => (user.value.name || 'Avenir User')
   .join(''));
 
 const activeSection = ref('section-identity');
+const highlightTrialBanner = ref(false);
 let observer = null;
+let highlightTimeout = null;
+let scrollConfirmTimeout = null;
+
+const alignTrialIntoView = (behavior) => {
+  const el = document.getElementById('trial-activation');
+  if (!el) return;
+
+  const docTop = el.getBoundingClientRect().top + window.scrollY;
+  const docBottom = docTop + el.offsetHeight;
+  const navClearance = 96;
+  const fitsAtTopOfPage = docTop >= navClearance && docBottom <= window.innerHeight - 16;
+  const targetTop = fitsAtTopOfPage ? 0 : Math.max(0, docTop - navClearance);
+
+  window.scrollTo({ top: targetTop, behavior });
+  el.focus({ preventScroll: true });
+};
+
+const focusTrialSection = async () => {
+  if (!props.canActivateTrial) return;
+
+  if (window.location.hash !== '#trial-activation') {
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${window.location.search}#trial-activation`,
+    );
+  }
+
+  highlightTrialBanner.value = true;
+  await nextTick();
+
+  const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  alignTrialIntoView('auto');
+
+  if (scrollConfirmTimeout) {
+    clearTimeout(scrollConfirmTimeout);
+  }
+  scrollConfirmTimeout = setTimeout(() => {
+    alignTrialIntoView(prefersReducedMotion ? 'auto' : 'smooth');
+  }, 120);
+
+  if (highlightTimeout) {
+    clearTimeout(highlightTimeout);
+  }
+  highlightTimeout = setTimeout(() => {
+    highlightTrialBanner.value = false;
+  }, 4500);
+};
 
 onMounted(() => {
   const sections = document.querySelectorAll('section[id^="section-"]');
@@ -44,11 +94,21 @@ onMounted(() => {
 
     sections.forEach((sec) => observer.observe(sec));
   }
+
+  if ((props.focusTrial || window.location.hash === '#trial-activation') && props.canActivateTrial) {
+    focusTrialSection();
+  }
 });
 
 onUnmounted(() => {
   if (observer) {
     observer.disconnect();
+  }
+  if (highlightTimeout) {
+    clearTimeout(highlightTimeout);
+  }
+  if (scrollConfirmTimeout) {
+    clearTimeout(scrollConfirmTimeout);
   }
 });
 
@@ -244,7 +304,13 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
           </dl>
 
           <!-- Trial Activation Banner -->
-          <div v-if="canActivateTrial" class="mt-6 border border-brand-emerald bg-brand-surface p-5 transition-all">
+          <div
+            v-if="canActivateTrial"
+            id="trial-activation"
+            tabindex="-1"
+            class="mt-6 scroll-mt-28 border border-brand-emerald bg-brand-surface p-5 outline-none transition-all duration-300"
+            :class="highlightTrialBanner ? 'ring-2 ring-brand-emerald/40 shadow-lg' : ''"
+          >
             <div class="flex items-center gap-2 text-brand-emerald">
               <Sparkles :size="15" aria-hidden="true" />
               <span class="font-mono text-[10px] font-black uppercase tracking-wider">Trial 7 Hari Tersedia</span>
