@@ -60,6 +60,10 @@ Route::get('/artikel', [HomeController::class, 'artikel'])->name('artikel');
 Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('artikel.detail');
 Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
+// Use the web session so internal users can be excluded from ad counts.
+Route::post('/api/ads/track', [\App\Http\Controllers\AdTrackingController::class, 'track'])
+    ->withoutMiddleware(\App\Http\Middleware\HandleInertiaRequests::class)
+    ->name('api.ads.track');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
 Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
 // Legacy /market URL 301 Redirect to Avenir Terminal

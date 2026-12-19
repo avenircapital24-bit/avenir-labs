@@ -64,13 +64,21 @@ class AdTrackingController extends Controller
         }
 
         $user = auth('web')->user() ?? $request->user();
-        if ($user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'tim_internal'])) {
+        if ($user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin', 'tim_internal'])) {
             return response()->json(['recorded' => false, 'reason' => 'internal_filtered'], 200);
         }
 
-        $pageUrl = (string) ($validated['page_url'] ?? $request->headers->get('referer', ''));
-        if (str_contains($pageUrl, 'preview=') || str_contains($pageUrl, '/admin')) {
+        $referer = (string) $request->headers->get('referer', '');
+        $pageUrl = (string) ($validated['page_url'] ?? $referer);
+        if (str_contains($pageUrl, 'preview=') || str_contains($referer, 'preview=') || str_contains($pageUrl, '/admin')) {
             return response()->json(['recorded' => false, 'reason' => 'preview_filtered'], 200);
+        }
+
+        $campaign = self::getActiveNewsSlot();
+        $path = parse_url($pageUrl, PHP_URL_PATH) ?: '';
+        if (!$campaign || $campaign['id'] !== (int) ($validated['campaign_id'] ?? 0)
+            || $campaign['slot_key'] !== $validated['slot_key'] || !preg_match('#^/news/[^/]+$#D', $path)) {
+            return response()->json(['recorded' => false, 'reason' => 'slot_filtered'], 200);
         }
 
         $sessionId = $request->hasSession() ? $request->session()->getId() : $request->ip();
@@ -81,7 +89,7 @@ class AdTrackingController extends Controller
             'campaign_id' => $validated['campaign_id'] ?? null,
             'slot_key' => $validated['slot_key'],
             'event_type' => $validated['event_type'],
-            'page_url' => mb_substr($pageUrl, 0, 500),
+            'page_url' => $path,
             'session_hash' => $sessionHash,
             'ip_hash' => $ipHash,
             'user_agent' => mb_substr($ua, 0, 255),
@@ -94,11 +102,13 @@ class AdTrackingController extends Controller
     /**
      * Summary stats for Admin Dashboard Panel 3 (Performa Iklan).
      */
-    public static function getPerformanceSummary(int $days = 28): array
+    public static function getPerformanceSummary(int $days = 28, ?string $through = null): array
     {
         $days = in_array($days, [7, 28], true) ? $days : 28;
-        $startDate = now()->subDays($days)->startOfDay();
-        $endDate = now()->endOfDay();
+        $endDate = $through === null
+            ? now('Asia/Jakarta')->subDay()->endOfDay()
+            : \Illuminate\Support\Carbon::parse($through, 'Asia/Jakarta')->endOfDay();
+        $startDate = $endDate->copy()->subDays($days - 1)->startOfDay();
 
         if (!Schema::hasTable('ad_campaigns') || !Schema::hasTable('ad_events')) {
             return [
@@ -127,6 +137,7 @@ class AdTrackingController extends Controller
                 DB::raw("SUM(CASE WHEN event_type = 'click' THEN 1 ELSE 0 END) as clicks")
             )
             ->whereBetween('created_at', [$startDate, $endDate])
+            ->where('page_url', 'like', '/news/_%')
             ->groupBy('campaign_id', 'slot_key')
             ->get()
             ->keyBy(fn ($r) => ($r->campaign_id ?? '0') . ':' . $r->slot_key);
@@ -187,7 +198,10 @@ class AdTrackingController extends Controller
     public function exportCsv(Request $request)
     {
         $days = in_array((int) $request->query('days', 28), [7, 28], true) ? (int) $request->query('days', 28) : 28;
-        $summary = self::getPerformanceSummary($days);
+        $validated = $request->validate([
+            'end_date' => 'sometimes|required|date_format:Y-m-d|before_or_equal:' . now('Asia/Jakarta')->subDay()->toDateString(),
+        ]);
+        $summary = self::getPerformanceSummary($days, $validated['end_date'] ?? null);
         $periodLabel = "{$summary['start_date']} s/d {$summary['end_date']} ({$days} hari)";
         $filename = "performa-iklan-{$summary['start_date']}-to-{$summary['end_date']}.csv";
 
@@ -219,7 +233,7 @@ class AdTrackingController extends Controller
                     number_format($row['viewability'], 1, '.', ''),
                     $row['clicks'],
                     number_format($row['ctr'], 2, '.', ''),
-                    'Bot & log admin/internal dikecualikan',
+                    'Detail berita; filter admin/internal historis belum terverifikasi',
                 ]);
             }
 

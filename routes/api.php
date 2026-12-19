@@ -19,6 +19,3 @@ Route::match(['GET', 'HEAD'], '/mcp/news', [McpSseController::class, 'handleNews
 Route::match(['POST', 'OPTIONS', 'DELETE'], '/mcp/news', [McpSseController::class, 'handleNewsMessage'])->name('api.mcp.news.root.post');
 Route::post('/mcp/news/upload-cover', [McpSseController::class, 'uploadNewsCoverEndpoint'])->name('api.mcp.news.upload-cover');
 
-// Ad Tracking (Impression, Viewable, Click) - bots & internal admin filtered
-Route::post('/ads/track', [\App\Http\Controllers\AdTrackingController::class, 'track'])->name('api.ads.track');
-

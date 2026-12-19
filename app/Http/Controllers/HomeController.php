@@ -943,7 +943,6 @@ class HomeController extends Controller
                 'watchlist' => array_filter(array_map('trim', explode(',', $watchlistStr))),
                 'trending' => array_filter(array_map('trim', explode(',', $trendingStr))),
             ],
-            'newsAdSlot' => \App\Http\Controllers\AdTrackingController::getActiveNewsSlot(),
         ])->withViewData([
                     'meta' => [
                         'title' => 'Berita Pasar | Avenir Research',

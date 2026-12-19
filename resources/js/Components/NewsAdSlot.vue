@@ -14,9 +14,11 @@ const impressionSent = ref(false);
 const viewableSent = ref(false);
 let observer = null;
 let viewTimer = null;
+let inView = false;
 
 function sendAdEvent(eventType) {
   if (!props.ad?.id) return;
+  if (new URLSearchParams(window.location.search).has('preview')) return;
   const payload = JSON.stringify({
     campaign_id: props.ad.id,
     slot_key: props.ad.slot_key || 'news_in_article',
@@ -24,17 +26,12 @@ function sendAdEvent(eventType) {
     page_url: typeof window !== 'undefined' ? window.location.pathname : '',
   });
 
-  if (eventType === 'click' && navigator.sendBeacon) {
-    const blob = new Blob([payload], { type: 'application/json' });
-    navigator.sendBeacon('/api/ads/track', blob);
-    return;
-  }
-
   fetch('/api/ads/track', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
+      'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
     },
     body: payload,
     keepalive: true,
@@ -43,6 +40,32 @@ function sendAdEvent(eventType) {
 
 function handleClick() {
   sendAdEvent('click');
+}
+
+function updateViewTimer() {
+  if (!inView || document.visibilityState !== 'visible') {
+    window.clearTimeout(viewTimer);
+    viewTimer = null;
+  } else if (!viewableSent.value && viewTimer === null) {
+    const timer = window.setTimeout(() => {
+      // Apply any threshold crossing still queued when the timer fires.
+      applyIntersection(observer.takeRecords());
+      if (viewTimer !== timer) return;
+      viewTimer = null;
+      if (inView && document.visibilityState === 'visible') {
+        viewableSent.value = true;
+        sendAdEvent('viewable');
+      }
+    }, 1000);
+    viewTimer = timer;
+  }
+}
+
+function applyIntersection(entries) {
+  for (const entry of entries) {
+    inView = entry.isIntersecting && entry.intersectionRatio >= 0.5;
+    updateViewTimer();
+  }
 }
 
 onMounted(() => {
@@ -54,33 +77,16 @@ onMounted(() => {
   }
 
   if (typeof IntersectionObserver !== 'undefined' && slotRef.value) {
-    observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
-          if (!viewableSent.value && !viewTimer) {
-            viewTimer = window.setTimeout(() => {
-              if (!viewableSent.value) {
-                viewableSent.value = true;
-                sendAdEvent('viewable');
-              }
-            }, 1000);
-          }
-        } else if (viewTimer) {
-          clearTimeout(viewTimer);
-          viewTimer = null;
-        }
-      },
-      { threshold: [0.5] }
-    );
+    observer = new IntersectionObserver(applyIntersection, { threshold: [0.5] });
     observer.observe(slotRef.value);
+    document.addEventListener('visibilitychange', updateViewTimer);
   }
 });
 
 onBeforeUnmount(() => {
   if (observer) observer.disconnect();
   if (viewTimer) clearTimeout(viewTimer);
+  document.removeEventListener('visibilitychange', updateViewTimer);
 });
 </script>
 

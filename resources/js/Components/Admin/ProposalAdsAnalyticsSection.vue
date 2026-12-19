@@ -11,6 +11,7 @@ const props = defineProps({
 const days = ref(28);
 const gscScope = ref('all'); // 'all' | 'news'
 const loading = ref(false);
+const loadError = ref('');
 
 const audience = ref(props.initialAudience || {});
 const gsc = ref(props.initialSearchConsole || {});
@@ -22,6 +23,7 @@ const saveFeedback = ref('');
 
 async function fetchGoogleData(forceRefresh = false) {
   loading.value = true;
+  loadError.value = '';
   try {
     const params = new URLSearchParams({
       days: String(days.value),
@@ -31,25 +33,28 @@ async function fetchGoogleData(forceRefresh = false) {
     const res = await fetch(`/admin/dashboard/google-analytics?${params.toString()}`, {
       headers: { Accept: 'application/json' },
     });
-    if (res.ok) {
-      const json = await res.json();
-      audience.value = json.google_audience || {};
-      gsc.value = json.google_search_console || {};
-      ads.value = json.ad_performance || {};
-    }
+    if (!res.ok) throw new Error();
+    const json = await res.json();
+    audience.value = json.google_audience || {};
+    gsc.value = json.google_search_console || {};
+    ads.value = json.ad_performance || {};
+  } catch {
+    days.value = ads.value.days ?? 28;
+    gscScope.value = gsc.value.scope ?? 'all';
+    loadError.value = 'Gagal memuat laporan. Angka yang tampil berasal dari pemuatan sebelumnya.';
   } finally {
     loading.value = false;
   }
 }
 
 function setDays(d) {
-  if (days.value === d) return;
+  if (loading.value || days.value === d) return;
   days.value = d;
   fetchGoogleData(false);
 }
 
 function setGscScope(scope) {
-  if (gscScope.value === scope) return;
+  if (loading.value || gscScope.value === scope) return;
   gscScope.value = scope;
   fetchGoogleData(false);
 }
@@ -147,6 +152,8 @@ async function saveCampaign() {
       </div>
     </div>
 
+    <p v-if="loadError" role="alert" class="text-xs text-amber-300">{{ loadError }}</p>
+
     <!-- PANEL 1 & PANEL 2 GRID -->
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
       <!-- PANEL 1: AUDIENS WEBSITE (GA4 DATA API) -->
@@ -160,13 +167,14 @@ async function saveCampaign() {
             <p class="text-[11px] text-slate-400 mt-1">
               Properti: <span class="font-mono text-slate-300">{{ audience.property_id || '538070303' }}</span> ({{ audience.measurement_id || 'G-VVE4HBF826' }})
             </p>
+            <p v-if="audience.start_date" class="text-[11px] text-slate-400">{{ audience.start_date }} s/d {{ audience.end_date }} (WIB)</p>
           </div>
           <span
             v-if="audience.connected"
             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-semibold text-emerald-300 font-mono"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            Realtime 30m: {{ audience.realtime_users ?? 0 }}
+            Realtime 30m: {{ audience.realtime_users ?? 'tidak tersedia' }}
           </span>
           <span
             v-else
@@ -207,12 +215,16 @@ async function saveCampaign() {
             v-if="Number(audience.sessions || 0) === 0"
             class="rounded-xl bg-emerald-950/20 border border-emerald-800/30 px-3.5 py-2.5 text-[11px] text-emerald-200/90"
           >
-            Tag GA4 (<span class="font-mono">G-VVE4HBF826</span>) sudah aktif. Laporan agregat harian GA4 Data API biasanya mulai terisi dalam 12–24 jam pertama; pantau pengunjung live di badge <strong>Realtime 30m</strong> di kanan atas.
+            GA4 tidak melaporkan sesi untuk periode ini.
           </div>
 
           <!-- Breakdown Kanal -->
           <div>
-            <div class="text-xs font-semibold text-slate-300 mb-2.5">Sesi per Kanal ({{ days }} Hari)</div>
+            <div class="text-xs font-semibold text-slate-300 mb-2.5">Sesi per Kanal</div>
+            <p v-if="!audience.channels" class="text-xs text-amber-300 mb-2">Rincian kanal tidak tersedia.</p>
+            <p v-else-if="totalChannelSessions !== audience.sessions" role="status" class="text-xs text-amber-300 mb-2">
+              Rincian kanal berjumlah {{ totalChannelSessions.toLocaleString('id-ID') }} sesi, berbeda dari total GA4 ({{ audience.sessions }}). Persentase memakai total rincian; jangan gunakan untuk proposal sebelum diverifikasi.
+            </p>
             <div class="space-y-2">
               <div
                 v-for="ch in audience.channels || []"
@@ -265,7 +277,7 @@ async function saveCampaign() {
                 </tbody>
               </table>
             </div>
-            <p v-else class="text-xs text-slate-500 italic py-2">Belum ada baris halaman di periode ini.</p>
+            <p v-else class="text-xs text-slate-400 italic py-2">{{ audience.top_pages ? 'Belum ada baris halaman di periode ini.' : 'Laporan halaman tidak tersedia.' }}</p>
           </div>
         </template>
       </div>
@@ -279,7 +291,7 @@ async function saveCampaign() {
               <h4 class="text-sm sm:text-base font-bold text-white">2. Trafik Organik Google (Search Console)</h4>
             </div>
             <p class="text-[11px] text-slate-400 mt-1">
-              Data terakhir GSC:
+              <span v-if="gsc.start_date">{{ gsc.start_date }} s/d {{ gsc.end_date }} (Waktu Pasifik) · </span>Data terakhir GSC:
               <span class="font-mono text-sky-300 font-semibold">{{ gsc.last_data_date || '—' }}</span>
               <span class="text-slate-500 ml-1">(terpisah dari pageviews &amp; tayangan iklan)</span>
             </p>
@@ -351,7 +363,7 @@ async function saveCampaign() {
           <div>
             <div class="flex items-center justify-between mb-2">
               <div class="text-xs font-semibold text-slate-300">
-                Daftar Berita Teratas di Google Search ({{ days }} Hari)
+                Daftar Berita Teratas di Google Search ({{ gsc.days }} Hari)
               </div>
               <span class="text-[10px] font-mono text-slate-500">Top /news/</span>
             </div>
@@ -389,7 +401,7 @@ async function saveCampaign() {
                 </tbody>
               </table>
             </div>
-            <p v-else class="text-xs text-slate-500 italic py-2">Belum ada data klik/tayangan berita di periode ini.</p>
+            <p v-else class="text-xs text-slate-400 italic py-2">{{ gsc.top_news ? 'Belum ada data klik/tayangan berita di periode ini.' : 'Laporan halaman berita tidak tersedia.' }}</p>
           </div>
         </template>
       </div>
@@ -405,7 +417,7 @@ async function saveCampaign() {
           </div>
           <p class="text-[11px] text-slate-400 mt-1">
             Periode: <span class="font-mono text-slate-300">{{ ads.start_date }} s/d {{ ads.end_date }}</span> ·
-            <span class="text-emerald-300">Bot &amp; log admin/internal otomatis dikecualikan</span>
+            WIB · Detail berita; filter admin/internal historis belum terverifikasi
           </p>
         </div>
 
@@ -414,11 +426,11 @@ async function saveCampaign() {
             <CheckCircle2 class="w-3.5 h-3.5" /> {{ saveFeedback }}
           </span>
           <a
-            :href="`/admin/dashboard/ads-export?days=${days}`"
+            :href="`/admin/dashboard/ads-export?days=${ads.days}&end_date=${ads.end_date}`"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition-all"
           >
             <Download class="w-3.5 h-3.5" />
-            Ekspor CSV ({{ days }} Hari)
+            Ekspor CSV ({{ ads.days }} Hari)
           </a>
         </div>
       </div>
@@ -432,7 +444,7 @@ async function saveCampaign() {
           </div>
         </div>
         <div class="rounded-xl bg-[#090b0a]/60 border border-amber-950/30 p-3.5">
-          <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Tayangan Terlihat (≥50% 1d)</div>
+          <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Tayangan Terlihat (≥50% selama ≥1 detik)</div>
           <div class="text-xl font-black text-white font-mono tabular-nums mt-1">
             {{ Number(ads.totals?.viewable || 0).toLocaleString('id-ID') }}
             <span class="text-xs font-normal text-slate-400">({{ ads.totals?.viewability ?? 0 }}%)</span>
