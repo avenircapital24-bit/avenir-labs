@@ -36,6 +36,12 @@ Route::any('/mail/{any?}', function () {
 })->where('any', '.*');
 
 // Claude & MCP OAuth Metadata & Handshake Endpoints
+Route::get('/.well-known/oauth-protected-resource/api/mcp/picks', [\App\Http\Controllers\Api\PicksOAuthController::class, 'resource']);
+Route::get('/.well-known/oauth-authorization-server/picks-mcp', [\App\Http\Controllers\Api\PicksOAuthController::class, 'metadata']);
+Route::middleware(['auth', 'verified', 'throttle:15,1'])->withoutMiddleware(\App\Http\Middleware\HandleInertiaRequests::class)->group(function () {
+    Route::get('/picks-mcp/authorize', [\App\Http\Controllers\Api\PicksOAuthController::class, 'authorizeClient']);
+    Route::post('/picks-mcp/authorize', [\App\Http\Controllers\Api\PicksOAuthController::class, 'approve']);
+});
 Route::get('/.well-known/oauth-protected-resource', [\App\Http\Controllers\Api\McpOAuthController::class, 'protectedResource']);
 Route::get('/.well-known/oauth-authorization-server', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizationServer']);
 Route::get('/.well-known/openid-configuration', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizationServer']);

@@ -1,6 +1,14 @@
 # Avenir Picks MCP — demo
 
-Endpoint setelah deploy: `https://demo.researchavenir.com/api/mcp/picks` (Streamable HTTP, JSON response, Bearer dari secret store Baskara). Jangan gunakan URL MCP umum, konfigurasi DB produksi, atau kirim Bearer lewat chat. Endpoint dinonaktifkan tanpa `PICKS_MCP_TOKEN` (minimal 32 karakter, acak) dan `PICKS_MCP_DEMO_DATABASE` (nama database demo yang sudah diverifikasi). Gunakan kredensial database yang tidak memiliki akses ke produksi. Jalankan migrasi kolom `picks_evidence` hanya di demo dan siapkan seed `picks` lewat Order Desk demo.
+Endpoint setelah deploy: `https://demo.researchavenir.com/api/mcp/picks` (Streamable HTTP). Gunakan `PICKS_MCP_DEMO_DATABASE` yang sudah diverifikasi dan kredensial database yang tidak memiliki akses ke produksi. Endpoint menolak produksi dan tetap nonaktif sampai OAuth atau Bearer smoke test dikonfigurasi. Migrasi kolom `picks_evidence` hanya di demo; siapkan seed `picks` lewat Order Desk demo. Tidak ada migrasi tambahan untuk OAuth.
+
+## Sambungkan ChatGPT
+
+1. Admin workspace atau pemilik akses ChatGPT membuat plugin MCP privat bernama **Avenir Picks Demo** di [ChatGPT Plugins](https://chatgpt.com/plugins). Pilih **OAuth**, gunakan URL di atas, dan salin redirect URI persis dari konfigurasi resmi ChatGPT. Jangan gunakan redirect URI contoh di tes.
+2. Operator demo mengisi `PICKS_MCP_OAUTH_CLIENT_ID`, `PICKS_MCP_OAUTH_CLIENT_SECRET` (acak minimal 32 karakter), `PICKS_MCP_OAUTH_REDIRECT_URI`, dan `PICKS_MCP_OAUTH_OWNER_ID` (ID pengguna website demo yang terverifikasi). Masukkan client ID dan secret yang sama hanya melalui form OAuth resmi ChatGPT atau pengelola rahasia. Tidak ada DCR. Jalankan `php artisan config:cache` dan `php artisan route:cache`. Gunakan cache persisten bersama antarproses PHP, seperti database demo atau Redis yang terisolasi; jangan pakai driver `array` di server.
+3. Verifikasi bahwa POST tanpa token ke endpoint mengembalikan `401` dengan `WWW-Authenticate` yang menunjuk ke metadata Picks. Pemilik akun lalu login di website demo, menyetujui akses, memasang plugin, dan menguji lima tool. Token OAuth berlaku satu jam; hubungkan ulang setelah kedaluwarsa. Rotasi client secret atau ubah/nonaktifkan konfigurasi owner untuk mencabut token, lalu segarkan cache konfigurasi.
+
+`PICKS_MCP_TOKEN` tetap opsional untuk smoke test operator (acak minimal 32 karakter). Jangan masukkan ke ChatGPT atau chat; hapus setelah OAuth terverifikasi bila tidak lagi diperlukan. Jangan pilih **No authentication**.
 
 | Akses | Tool |
 |---|---|

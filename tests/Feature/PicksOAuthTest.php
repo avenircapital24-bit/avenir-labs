@@ -1,0 +1,61 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\Api\PicksOAuthController;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class PicksOAuthTest extends TestCase
+{
+    public function test_only_the_configured_owner_can_issue_a_single_use_pkce_code_for_demo(): void
+    {
+        $base = 'https://demo.researchavenir.com';
+        $redirect = 'https://chatgpt.com/test-callback';
+        $secret = str_repeat('s', 40);
+        $verifier = str_repeat('v', 43);
+        config(['services.picks_mcp' => [
+            'demo_database' => DB::connection()->getDatabaseName(), 'owner_id' => 'owner',
+            'client_id' => 'picks-test', 'client_secret' => $secret, 'redirect_uri' => $redirect,
+        ]]);
+        $call = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'];
+        $this->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized()
+            ->assertHeader('WWW-Authenticate', 'Bearer resource_metadata="'.PicksOAuthController::RESOURCE_METADATA.'"');
+        $this->getJson(PicksOAuthController::RESOURCE_METADATA)->assertOk()->assertJsonPath('resource', PicksOAuthController::RESOURCE);
+        $this->getJson($base.'/.well-known/oauth-authorization-server/picks-mcp')->assertOk()
+            ->assertJsonPath('token_endpoint', PicksOAuthController::RESOURCE.'/token');
+        $this->getJson('https://researchavenir.com/.well-known/oauth-authorization-server/picks-mcp')->assertNotFound();
+
+        $query = ['client_id' => 'picks-test', 'redirect_uri' => $redirect, 'response_type' => 'code', 'state' => 'state-test',
+            'code_challenge_method' => 'S256', 'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=')];
+        $url = $base.'/picks-mcp/authorize';
+        $owner = new User;
+        $owner->id = 'owner';
+        $owner->email_verified_at = now();
+        $owner->setRelation('roles', collect());
+        $other = clone $owner;
+        $other->id = 'other';
+        $this->actingAs($other)->get($url.'?'.http_build_query($query))->assertForbidden();
+        $this->actingAs($owner)->get($url.'?'.http_build_query(['redirect_uri' => 'https://example.com/callback'] + $query))->assertBadRequest();
+        $this->get($url.'?'.http_build_query($query))->assertOk()->assertSee('Izinkan selama satu jam');
+        $response = $this->post($url)->assertRedirect();
+        $location = $response->headers->get('Location');
+        $this->assertStringStartsWith($redirect.'?', $location);
+        parse_str(parse_url($location, PHP_URL_QUERY), $callback);
+        $this->assertSame('state-test', $callback['state']);
+
+        $exchange = ['grant_type' => 'authorization_code', 'client_id' => 'picks-test', 'client_secret' => $secret,
+            'redirect_uri' => $redirect, 'code' => $callback['code'], 'code_verifier' => $verifier];
+        $tokenUrl = PicksOAuthController::RESOURCE.'/token';
+        $this->postJson($tokenUrl, ['client_secret' => 'wrong'] + $exchange)->assertUnauthorized();
+        $this->postJson($tokenUrl, ['resource' => 'https://demo.researchavenir.com/api/mcp'] + $exchange)->assertBadRequest();
+        $this->postJson($tokenUrl, ['code_verifier' => str_repeat('x', 43)] + $exchange)->assertBadRequest();
+        $token = $this->postJson($tokenUrl, $exchange)->assertOk()->assertJsonPath('expires_in', 3600)->json('access_token');
+        $this->postJson($tokenUrl, $exchange)->assertBadRequest();
+        $this->withToken($token)->postJson(PicksOAuthController::RESOURCE, $call)->assertOk()->assertJsonCount(5, 'result.tools');
+        $this->travel(61)->minutes();
+        $this->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
+        $this->travelBack();
+    }
+}

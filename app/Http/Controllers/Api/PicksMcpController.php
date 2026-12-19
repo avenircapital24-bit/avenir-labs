@@ -30,12 +30,13 @@ class PicksMcpController extends Controller
     public function __invoke(Request $request)
     {
         $token = config('services.picks_mcp.token');
-        $database = config('services.picks_mcp.demo_database');
-        abort_unless($request->getHost() === 'demo.researchavenir.com' && is_string($database)
-            && $database !== '' && DB::connection()->getDatabaseName() === $database, 404);
-        abort_unless(is_string($token) && strlen($token) >= 32, 404);
-        if (!hash_equals($token, (string) $request->bearerToken())) {
-            return response()->json(['message' => 'Unauthenticated.'], 401, ['WWW-Authenticate' => 'Bearer']);
+        PicksOAuthController::requireDemo($request);
+        $staticTokenEnabled = is_string($token) && strlen($token) >= 32;
+        abort_unless($staticTokenEnabled || PicksOAuthController::enabled(), 404);
+        $bearer = (string) $request->bearerToken();
+        if (!($staticTokenEnabled && hash_equals($token, $bearer)) && !PicksOAuthController::validAccessToken($bearer)) {
+            $challenge = PicksOAuthController::enabled() ? 'Bearer resource_metadata="'.PicksOAuthController::RESOURCE_METADATA.'"' : 'Bearer';
+            return response()->json(['message' => 'Unauthenticated.'], 401, ['WWW-Authenticate' => $challenge]);
         }
 
         $id = $request->input('id');
@@ -71,7 +72,7 @@ class PicksMcpController extends Controller
             $tools[] = compact('name', 'description') + ['inputSchema' => [
                 'type' => 'object', 'properties' => (object) array_map(fn ($type) => ['type' => $type], $required + $optional),
                 'required' => array_keys($required), 'additionalProperties' => false,
-            ]];
+            ], 'annotations' => ['readOnlyHint' => str_starts_with($name, 'get_')]];
         }
 
         return $tools;

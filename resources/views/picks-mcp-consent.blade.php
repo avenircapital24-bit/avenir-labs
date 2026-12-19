@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Izinkan ChatGPT — Avenir Picks Demo</title>
+<main>
+    <h1>Hubungkan ChatGPT ke Avenir Picks Demo?</h1>
+    <p>Akses mencakup baca Watchlist Trading dan Investing, baca portofolio Picks, serta pencatatan keputusan dan konfirmasi entry model di demo. Tidak ada akses broker atau produksi.</p>
+    <form method="post" action="/picks-mcp/authorize">
+        @csrf
+        <button type="submit">Izinkan selama satu jam</button>
+    </form>
+    <p>Tutup halaman ini untuk membatalkan.</p>
+</main>
+</html>

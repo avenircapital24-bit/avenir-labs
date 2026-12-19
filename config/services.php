@@ -4,6 +4,10 @@ return [
     'picks_mcp' => [
         'token' => env('PICKS_MCP_TOKEN'),
         'demo_database' => env('PICKS_MCP_DEMO_DATABASE'),
+        'client_id' => env('PICKS_MCP_OAUTH_CLIENT_ID'),
+        'client_secret' => env('PICKS_MCP_OAUTH_CLIENT_SECRET'),
+        'redirect_uri' => env('PICKS_MCP_OAUTH_REDIRECT_URI'),
+        'owner_id' => env('PICKS_MCP_OAUTH_OWNER_ID'),
     ],
 
     /*
