@@ -7831,12 +7831,13 @@ body:has(.terminal-page-wrapper) [data-app-topbar] {
 /* ===== AVCHART DRAWING TOOLBAR STAGE ===== */
 .ch-stage { position: relative; }
 .ch-draw-btn { position:absolute; top:12px; left:8px; z-index:31; width:28px; height:28px; display:flex; align-items:center; justify-content:center;
-  background:rgba(17,19,24,.85); border:1px solid var(--border); border-radius:6px; color:var(--text-dimmer); cursor:pointer; font-size:14px; line-height:1; }
+  background:rgba(20, 36, 28, 0.92); border:1px solid var(--border); border-radius:6px; color:var(--text-dimmer); cursor:pointer; font-size:14px; line-height:1; }
 .ch-draw-btn:hover { color: var(--text); }
 .ch-draw-btn.on { background: var(--amber); color: var(--bg); border-color: var(--amber); }
+.ch-draw-btn.err { border-color: var(--red); color: var(--red); }
 .ch-stage .ch-tools { top: 46px; transform: none; max-height: calc(100% - 56px); }
-html[data-theme="light"] .ch-draw-btn { background: rgba(255,255,255,.9); }
-@media (max-width: 768px) { .tvcard .ch-draw-btn { display: none !important; } }
+html[data-theme="light"] .ch-draw-btn { background: var(--panel); }
+@media (max-width: 768px) { .tvcard .ch-draw-btn, .tvcard .ch-tools { display: none !important; } }
 
 /* ===== MOBILE CHART BOTTOM BAR (#mChBar) ===== */
 @media (min-width: 769px) {

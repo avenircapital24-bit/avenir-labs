@@ -109,6 +109,7 @@ class DeskBriefController extends Controller
             ->get();
 
         $byDate = [];
+        $existingLastPrice = [];
         foreach ($dbPrices as $p) {
             $cVal = (float) ($p->close ?? 0);
             if ($cVal <= 0) {
@@ -125,7 +126,11 @@ class DeskBriefController extends Controller
                 'close' => $cVal,
                 'vol' => (float) ($p->volume ?? 0),
             ];
+            if ((float) ($p->last_price ?? 0) > 0) {
+                $existingLastPrice[$d] = (float) $p->last_price;
+            }
         }
+        ksort($byDate);
 
         // 2. Detect missing recent trading days or flat/wickless EOD bars & auto-heal via 1Y OHLC
         $recent = array_slice($byDate, -25, 25, true);
@@ -150,8 +155,11 @@ class DeskBriefController extends Controller
                     Cache::put($syncCacheKey, true, 900);
                     $toUpsert = [];
                     $now = now();
+                    $points = $hist['points'];
+                    usort($points, static fn (array $a, array $b): int => ((int) ($a['time'] ?? 0)) <=> ((int) ($b['time'] ?? 0)));
+                    $prevClose = 0.0;
 
-                    foreach ($hist['points'] as $pt) {
+                    foreach ($points as $pt) {
                         if (empty($pt['time'])) {
                             continue;
                         }
@@ -165,6 +173,18 @@ class DeskBriefController extends Controller
                         $l = (float) ($pt['low'] ?? 0) > 0 ? min((float) $pt['low'], $o, $c) : min($o, $c);
                         $v = (float) ($pt['volume'] ?? 0);
 
+                        $effectivePrevClose = $prevClose;
+                        if ($effectivePrevClose <= 0 && !empty($byDate)) {
+                            foreach ($byDate as $existingDate => $existingRow) {
+                                if ($existingDate < $d && $existingRow['close'] > 0) {
+                                    $effectivePrevClose = $existingRow['close'];
+                                }
+                            }
+                        }
+                        if ($effectivePrevClose <= 0) {
+                            $effectivePrevClose = $o;
+                        }
+
                         if (!isset($byDate[$d])) {
                             $byDate[$d] = ['open' => $o, 'high' => $h, 'low' => $l, 'close' => $c, 'vol' => $v];
                             $toUpsert[] = [
@@ -174,7 +194,7 @@ class DeskBriefController extends Controller
                                 'high' => $h,
                                 'low' => $l,
                                 'close' => $c,
-                                'last_price' => $o,
+                                'last_price' => $effectivePrevClose,
                                 'volume' => (int) round($v),
                                 'source' => 'yfinance',
                                 'price_type' => 'close',
@@ -186,6 +206,7 @@ class DeskBriefController extends Controller
                             $finalH = max($h, $o, $finalC);
                             $finalL = min($l, $o, $finalC);
                             $finalV = $byDate[$d]['vol'] > 0 ? $byDate[$d]['vol'] : $v;
+                            $finalLastPrice = ($existingLastPrice[$d] ?? 0) > 0 ? $existingLastPrice[$d] : $effectivePrevClose;
                             $byDate[$d] = ['open' => $o, 'high' => $finalH, 'low' => $finalL, 'close' => $finalC, 'vol' => $finalV];
                             $toUpsert[] = [
                                 'kode' => $symbol,
@@ -194,7 +215,7 @@ class DeskBriefController extends Controller
                                 'high' => $finalH,
                                 'low' => $finalL,
                                 'close' => $finalC,
-                                'last_price' => $o,
+                                'last_price' => $finalLastPrice,
                                 'volume' => (int) round($finalV),
                                 'source' => 'yfinance',
                                 'price_type' => 'close',
@@ -202,6 +223,8 @@ class DeskBriefController extends Controller
                                 'updated_at' => $now,
                             ];
                         }
+
+                        $prevClose = isset($byDate[$d]) ? $byDate[$d]['close'] : $c;
                     }
 
                     if (!empty($toUpsert)) {

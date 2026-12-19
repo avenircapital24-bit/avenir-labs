@@ -196,14 +196,18 @@ window.addEventListener('resize', refreshChartFontsOnResize);
 function getTerminalChartTheme() {
   const isLight = document.documentElement.dataset.theme === 'light';
   return {
-    bg: isLight ? '#f4f6f8' : '#101820', // warna latar grafik
-    grid: isLight ? 'rgba(16, 20, 17, 0.2)' : 'rgba(255,255,255,0.07)',
-    axis: isLight ? '#aab4ac' : '#344139',
-    muted: isLight ? '#536157' : '#9ca3af',
-    text: isLight ? '#101411' : '#e8eaed',
-    cross: isLight ? 'rgba(16, 20, 17, 0.4)' : 'rgba(232,234,237,.45)',
-    tag: isLight ? '#ffffff' : '#1c1f26',
-    level: isLight ? 'rgba(16, 20, 17, 0.12)' : 'rgba(255,255,255,.07)',
+    bg: isLight ? '#F5F8F6' : '#08110D',
+    grid: isLight ? 'rgba(16, 25, 20, 0.14)' : 'rgba(236, 243, 238, 0.07)',
+    axis: isLight ? '#CFDAD3' : '#263F32',
+    muted: isLight ? '#52635A' : '#97AEA1',
+    text: isLight ? '#101914' : '#ECF3EE',
+    cross: isLight ? 'rgba(16, 25, 20, 0.4)' : 'rgba(236, 243, 238, 0.45)',
+    tag: isLight ? '#FFFFFF' : '#1C3327',
+    level: isLight ? 'rgba(16, 25, 20, 0.12)' : 'rgba(236, 243, 238, 0.08)',
+    up: isLight ? '#15803D' : '#34D399',
+    dn: isLight ? '#B91C1C' : '#F87171',
+    volUp: isLight ? 'rgba(21, 128, 61, 0.55)' : 'rgba(52, 211, 153, 0.65)',
+    volDn: isLight ? 'rgba(185, 28, 28, 0.55)' : 'rgba(248, 113, 113, 0.65)',
   };
 }
 
@@ -2885,6 +2889,8 @@ function chWireDraw(){
   const db=document.getElementById('chDrawBtn'), tl=document.getElementById('chTools');
   if(db&&tl&&!db.dataset.wired){ db.dataset.wired='1';
     db.addEventListener('click',e=>{ e.stopPropagation();
+      const sym = String(CH.sym || '').toUpperCase();
+      if (sym && CHDRAW.failed[sym]) { delete CHDRAW.failed[sym]; chSyncDraws(); }
       const on=!tl.classList.contains('open');
       tl.innerHTML=chToolsHTML(); tl.classList.toggle('open',on); db.classList.toggle('on',on);
       if(!on&&AVC) AVC.setTool(null); });
@@ -2901,14 +2907,18 @@ function chWireDraw(){
 }
 
 /* ---------- PERSISTENSI GAMBAR CHART PER USER & SIMBOL ---------- */
-const CHDRAW = { cache: {}, hidden: {}, loading: {}, failed: {}, timers: {}, persist: false };
+const CHDRAW = { cache: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, persist: false };
 const drIso = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''));
+const drTfScale = tf => tf === 'W' ? 5 : (tf === 'M' ? 21 : 1);
 function drIsoDates(ds) { return Array.isArray(ds) && ds.length > 1 && drIso(ds[0]) && drIso(ds[ds.length - 1]); }
-function drToAnchor(pt, ds) {
+function drToAnchor(pt, ds, tf) {
   const n = ds.length, k = Math.max(0, Math.min(n - 1, Math.round(pt.i)));
-  return { t: String(ds[k]).slice(0, 10), o: +(pt.i - k).toFixed(3), p: +(+pt.p).toPrecision(8) };
+  const sc = drTfScale(tf);
+  const rawO = +((pt.i - k) * sc).toFixed(3);
+  const o = Math.max(-100000, Math.min(100000, rawO));
+  return { t: String(ds[k]).slice(0, 10), o, p: +(+pt.p).toPrecision(8) };
 }
-function drFromAnchor(a, ds) {
+function drFromAnchor(a, ds, tf) {
   if (!a || typeof a.t !== 'string' || !isFinite(a.o) || !isFinite(a.p)) return null;
   const t = a.t.slice(0, 10);
   let lo = 0, hi = ds.length - 1, k = -1;
@@ -2916,7 +2926,27 @@ function drFromAnchor(a, ds) {
     const m = (lo + hi) >> 1;
     if (String(ds[m]).slice(0, 10) <= t) { k = m; lo = m + 1; } else hi = m - 1;
   }
-  return k < 0 ? null : { i: k + (+a.o), p: +a.p };
+  if ((tf === 'W' || tf === 'M') && k + 1 < ds.length) {
+    const nextD = String(ds[k + 1]).slice(0, 10);
+    if ((tf === 'W' && typeof getISOWeekKey === 'function' && getISOWeekKey(t) === getISOWeekKey(nextD)) ||
+        (tf === 'M' && t.slice(0, 7) === nextD.slice(0, 7))) {
+      k = k + 1;
+    }
+  }
+  if (k < 0) return null;
+  const sc = drTfScale(tf);
+  return { i: k + (+a.o) / sc, p: +a.p };
+}
+function chDrawSetStatus(state, msg) {
+  const btn = document.getElementById('chDrawBtn');
+  if (!btn) return;
+  if (state === 'err') {
+    btn.classList.add('err');
+    btn.title = msg || 'Gagal menyinkronkan gambar';
+  } else {
+    btn.classList.remove('err');
+    btn.title = msg || 'Alat gambar (tersimpan otomatis)';
+  }
 }
 function drHeaders() {
   const h = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
@@ -2939,11 +2969,13 @@ function chDrawLoad(sym) {
       if (!res || !res.success) throw new Error('Invalid response');
       CHDRAW.cache[sym] = Array.isArray(res.drawings) ? res.drawings : [];
       delete CHDRAW.failed[sym];
+      chDrawSetStatus('ok');
     })
     .catch(err => {
       console.warn('[chDrawLoad] Gagal memuat gambar ' + sym + ':', err);
-      CHDRAW.cache[sym] = [];
-      CHDRAW.failed[sym] = true;
+      delete CHDRAW.cache[sym];
+      CHDRAW.failed[sym] = Date.now();
+      chDrawSetStatus('err', 'Gagal memuat gambar tersimpan — klik alat gambar untuk coba lagi');
     })
     .finally(() => {
       delete CHDRAW.loading[sym];
@@ -2953,7 +2985,10 @@ function chDrawLoad(sym) {
 function chDrawFlush(sym, keepalive) {
   clearTimeout(CHDRAW.timers[sym]);
   CHDRAW.timers[sym] = null;
-  if (CHDRAW.failed[sym]) return;
+  if (CHDRAW.failed[sym]) {
+    chDrawSetStatus('err', 'Gambar belum tersimpan karena gagal memuat data server — klik alat gambar untuk coba lagi');
+    return;
+  }
   const body = JSON.stringify({ drawings: CHDRAW.cache[sym] || [] });
   fetch('/api/terminal/chart-drawings/' + encodeURIComponent(sym), {
     method: 'PUT',
@@ -2963,10 +2998,17 @@ function chDrawFlush(sym, keepalive) {
     keepalive: !!keepalive && body.length < 60000,
   })
     .then(r => {
-      if (!r.ok) console.warn('[chDrawFlush] Gagal menyimpan gambar ' + sym + ': HTTP ' + r.status);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      delete CHDRAW.retries[sym];
+      chDrawSetStatus('ok');
     })
     .catch(err => {
       console.warn('[chDrawFlush] Gagal menyimpan gambar ' + sym + ':', err);
+      chDrawSetStatus('err', 'Gagal menyimpan gambar — mencoba ulang...');
+      if (!keepalive && (CHDRAW.retries[sym] || 0) < 2) {
+        CHDRAW.retries[sym] = (CHDRAW.retries[sym] || 0) + 1;
+        CHDRAW.timers[sym] = setTimeout(() => chDrawFlush(sym, false), 4000);
+      }
     });
 }
 function chDrawSave(sym) {
@@ -2982,12 +3024,14 @@ function chSyncDraws() {
   if (master === undefined) {
     CHDRAW.persist = false;
     AVC.setDraws([]);
-    chDrawLoad(sym).then(() => { if (AVC && String(CH.sym || '').toUpperCase() === sym) chSyncDraws(); });
+    if (!CHDRAW.failed[sym] || (Date.now() - CHDRAW.failed[sym] > 5000)) {
+      chDrawLoad(sym).then(() => { if (AVC && String(CH.sym || '').toUpperCase() === sym && CHDRAW.cache[sym] !== undefined) chSyncDraws(); });
+    }
     return;
   }
   const vis = [], hid = [];
   master.forEach(g => {
-    const pts = (g.pts || []).map(a => drFromAnchor(a, s.dates));
+    const pts = (g.pts || []).map(a => drFromAnchor(a, s.dates, CH.tf));
     if (pts.length && pts.every(Boolean)) vis.push({ type: g.type, color: g.color, text: g.text, pts });
     else hid.push(g);
   });
@@ -3006,7 +3050,7 @@ function chOnDraws(reason) {
       const st = Math.ceil(pts.length / 300);
       pts = pts.filter((_, k) => k % st === 0 || k === pts.length - 1);
     }
-    const o = { type: g.type, color: g.color || '#e0a940', pts: pts.map(pt => drToAnchor(pt, s.dates)) };
+    const o = { type: g.type, color: g.color || '#e0a940', pts: pts.map(pt => drToAnchor(pt, s.dates, CH.tf)) };
     if (g.text) o.text = String(g.text).slice(0, 200);
     return o;
   });
@@ -10574,8 +10618,12 @@ function AvChart(canvas, opts) {
     get axis() { return getTerminalChartTheme().axis; },
     get text() { return getTerminalChartTheme().muted; },
     get textHi() { return getTerminalChartTheme().text; },
-    up:'#22c98d', dn:'#ff5c72', upFill:'#22c98d', dnFill:'#ff5c72',
-    volUp:'rgba(34,201,141,.72)', volDn:'rgba(255,92,114,.72)',
+    get up() { return getTerminalChartTheme().up; },
+    get dn() { return getTerminalChartTheme().dn; },
+    get upFill() { return getTerminalChartTheme().up; },
+    get dnFill() { return getTerminalChartTheme().dn; },
+    get volUp() { return getTerminalChartTheme().volUp; },
+    get volDn() { return getTerminalChartTheme().volDn; },
     get cross() { return getTerminalChartTheme().cross; },
     get tag() { return getTerminalChartTheme().tag; },
     get lvl() { return getTerminalChartTheme().level; },
@@ -10909,11 +10957,14 @@ function AvChart(canvas, opts) {
           ctx.closePath(); ctx.fill();
         }
         if (T2 === 'measure') {
-          const dp = (g.pts[1].p / g.pts[0].p - 1) * 100, db = Math.round(g.pts[1].i - g.pts[0].i);
-          const lbl = `${dp > 0 ? '+' : ''}${dp.toFixed(2).replace('.',',')}% · ${db} bar`;
+          const p0 = g.pts[0].p;
+          const hasPct = typeof p0 === 'number' && isFinite(p0) && p0 !== 0;
+          const dp = hasPct ? (g.pts[1].p / p0 - 1) * 100 : 0;
+          const db = Math.round(g.pts[1].i - g.pts[0].i);
+          const lbl = hasPct ? `${dp > 0 ? '+' : ''}${dp.toFixed(2).replace('.',',')}% · ${db} bar` : `— · ${db} bar`;
           ctx.font = '10px "IBM Plex Mono",monospace';
           const w = ctx.measureText(lbl).width + 10;
-          ctx.fillStyle = 'rgba(17,19,24,.9)'; ctx.fillRect(P[1].x + 6, P[1].y - 8, w, 16);
+          ctx.fillStyle = CLR.tag; ctx.fillRect(P[1].x + 6, P[1].y - 8, w, 16);
           ctx.fillStyle = dp >= 0 ? CLR.up : CLR.dn; ctx.textAlign = 'left'; ctx.fillText(lbl, P[1].x + 11, P[1].y);
         }
       } else if (T2 === 'ray') {
@@ -10929,10 +10980,14 @@ function AvChart(canvas, opts) {
         ctx.globalAlpha = .12; ctx.fillRect(P[0].x, P[0].y, P[1].x - P[0].x, P[1].y - P[0].y); ctx.globalAlpha = 1;
         ctx.strokeRect(P[0].x, P[0].y, P[1].x - P[0].x, P[1].y - P[0].y);
         if (T2 === 'range') {
-          const dp = (g.pts[1].p / g.pts[0].p - 1) * 100, db = Math.abs(Math.round(g.pts[1].i - g.pts[0].i));
+          const p0 = g.pts[0].p;
+          const hasPct = typeof p0 === 'number' && isFinite(p0) && p0 !== 0;
+          const dp = hasPct ? (g.pts[1].p / p0 - 1) * 100 : 0;
+          const db = Math.abs(Math.round(g.pts[1].i - g.pts[0].i));
+          const lbl = hasPct ? `${dp > 0 ? '+' : ''}${dp.toFixed(2).replace('.',',')}% · ${db} bar` : `— · ${db} bar`;
           ctx.font = '10px "IBM Plex Mono",monospace'; ctx.textAlign = 'center';
           ctx.fillStyle = dp >= 0 ? CLR.up : CLR.dn;
-          ctx.fillText(`${dp > 0 ? '+' : ''}${dp.toFixed(2).replace('.',',')}% · ${db} bar`, (P[0].x + P[1].x) / 2, Math.min(P[0].y, P[1].y) - 6);
+          ctx.fillText(lbl, (P[0].x + P[1].x) / 2, Math.min(P[0].y, P[1].y) - 6);
         }
       } else if (T2 === 'ellipse') {
         if (P.length < 2) return;
@@ -11217,10 +11272,24 @@ function AvChart(canvas, opts) {
       else if (T === 'hray') ok = Math.abs(my - P[0].y) <= TOL && mx >= P[0].x - TOL;
       else if (T === 'text') ok = Math.abs(my - P[0].y) <= 10 && mx >= P[0].x - 4 && mx <= P[0].x + 120;
       else if (T === 'brush') { for (let k = 1; k < P.length && !ok; k++) ok = segDist(mx, my, P[k - 1].x, P[k - 1].y, P[k].x, P[k].y) <= TOL; }
-      else if (T === 'rect' || T === 'ellipse' || T === 'long' || T === 'short') {
+      else if (T === 'rect' || T === 'range' || T === 'ellipse' || T === 'long' || T === 'short') {
         const x1 = Math.min(P[0].x, P[1].x), x2 = Math.max(P[0].x, P[1].x);
         const ys = P.map(q => q.y), y1 = Math.min(...ys), y2 = Math.max(...ys);
         ok = mx >= x1 - TOL && mx <= x2 + TOL && my >= y1 - TOL && my <= y2 + TOL;
+      } else if (T === 'tri' && P.length >= 3) {
+        ok = segDist(mx, my, P[0].x, P[0].y, P[1].x, P[1].y) <= TOL
+          || segDist(mx, my, P[1].x, P[1].y, P[2].x, P[2].y) <= TOL
+          || segDist(mx, my, P[2].x, P[2].y, P[0].x, P[0].y) <= TOL;
+      } else if (T === 'channel' && P.length >= 3) {
+        const dy = P[2].y - ((P[0].y + P[1].y) / 2);
+        ok = segDist(mx, my, P[0].x, P[0].y, P[1].x, P[1].y) <= TOL
+          || segDist(mx, my, P[0].x, P[0].y + dy, P[1].x, P[1].y + dy) <= TOL;
+      } else if (T === 'pitch' && P.length >= 3) {
+        const mid = { x: (P[1].x + P[2].x) / 2, y: (P[1].y + P[2].y) / 2 };
+        const d = { x: mid.x - P[0].x, y: mid.y - P[0].y };
+        ok = segDist(mx, my, P[0].x, P[0].y, P[0].x + d.x * 60, P[0].y + d.y * 60) <= TOL
+          || segDist(mx, my, P[1].x, P[1].y, P[1].x + d.x * 60, P[1].y + d.y * 60) <= TOL
+          || segDist(mx, my, P[2].x, P[2].y, P[2].x + d.x * 60, P[2].y + d.y * 60) <= TOL;
       } else if (T === 'fib' || T === 'fibext') {
         const p0 = g.pts[0].p, p1 = g.pts[1].p;
         const lv = T === 'fib' ? [0, .236, .382, .5, .618, .786, 1] : [0, .618, 1, 1.618, 2.618];
