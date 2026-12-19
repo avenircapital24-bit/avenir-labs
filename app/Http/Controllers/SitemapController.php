@@ -54,6 +54,10 @@ class SitemapController extends Controller
         $xml .= "    <loc>{$baseUrl}/sitemap-news.xml</loc>\n";
         $xml .= "    <lastmod>{$newsLastMod}</lastmod>\n";
         $xml .= "  </sitemap>\n";
+        $xml .= "  <sitemap>\n";
+        $xml .= "    <loc>{$baseUrl}/sitemap-news-archive.xml</loc>\n";
+        $xml .= "    <lastmod>{$newsLastMod}</lastmod>\n";
+        $xml .= "  </sitemap>\n";
         $xml .= '</sitemapindex>';
 
         return response($xml, 200, [
@@ -73,6 +77,7 @@ class SitemapController extends Controller
             'main' => $this->mainSitemap($baseUrl),
             'articles' => $this->articlesSitemap($baseUrl),
             'news' => $this->newsSitemap($baseUrl),
+            'news-archive' => $this->newsArchiveSitemap($baseUrl),
             default => abort(404),
         };
     }
@@ -183,38 +188,26 @@ class SitemapController extends Controller
 
     /**
      * News sitemap: Google News-compliant XML sitemap.
-     * Prioritizes high-quality in-house, featured, or substantial news.
-     * Excludes thin syndicated RSS snippets and duplicate redirected slugs to protect crawl budget and indexing score.
+     * Hanya berita redaksi (author_id terisi) yang terbit dalam 48 jam terakhir.
+     * Berita redaksi lebih lama tetap tersedia di /sitemap-news-archive.xml tanpa tag <news:news>.
      */
     private function newsSitemap(string $baseUrl): Response
     {
+        $cutoff = now()->subHours(48);
+
         $newsItems = News::select(['id', 'title', 'slug', 'updated_at', 'published_at', 'author_id', 'is_paid', 'content'])
             ->where('status', 'published')
+            ->whereNotNull('author_id')
             ->whereNotNull('slug')
             ->where('slug', '!=', '')
-            ->where(function ($query) {
-                // Pre-filter: hanya berita in-house, premium, atau konten yang ada isinya
-                $query->whereNotNull('author_id')
-                    ->orWhere('is_paid', 1)
-                    ->orWhereRaw('LENGTH(content) >= 300');
-            })
+            ->where('published_at', '>=', $cutoff)
             ->latest('published_at')
-            ->limit(700)
+            ->limit(500)
             ->get()
             ->filter(function ($news) {
-                if (empty($news->slug) || preg_match('/-\d+$/', $news->slug)) {
-                    return false;
-                }
-
-                // Wajib lolos aturan indexing (TIDAK BOLEH thin content yang ber-noindex masuk ke sitemap)
-                $rawContent = (string) ($news->content ?? '');
-                $cleanText = trim(strip_tags($rawContent));
-                $isThin = empty($news->author_id) && ! $news->is_paid && mb_strlen($cleanText) < 300;
-
-                return ! $isThin;
+                return !empty($news->slug) && !preg_match('/-\d+$/', $news->slug);
             })
-            ->values()
-            ->take(500);
+            ->values();
 
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . PHP_EOL;
@@ -240,7 +233,7 @@ class SitemapController extends Controller
             $xml .= "    <priority>0.8</priority>\n";
             $xml .= "    <news:news>\n";
             $xml .= "      <news:publication>\n";
-            $xml .= "        <news:name>Avenir News</news:name>\n";
+            $xml .= "        <news:name>Avenir Research</news:name>\n";
             $xml .= "        <news:language>id</news:language>\n";
             $xml .= "      </news:publication>\n";
             $xml .= "      <news:publication_date>{$pubDate}</news:publication_date>\n";
@@ -254,6 +247,46 @@ class SitemapController extends Controller
         return response($xml, 200, [
             'Content-Type' => 'application/xml; charset=utf-8',
             'Cache-Control' => 'public, max-age=1800, s-maxage=1800',
+        ]);
+    }
+
+    /**
+     * Standard XML sitemap for editorial news older than 48 hours (without <news:news> tag).
+     */
+    private function newsArchiveSitemap(string $baseUrl): Response
+    {
+        $cutoff = now()->subHours(48);
+
+        $archiveItems = News::select(['slug', 'updated_at', 'published_at'])
+            ->where('status', 'published')
+            ->whereNotNull('author_id')
+            ->whereNotNull('slug')
+            ->where('slug', '!=', '')
+            ->where('published_at', '<', $cutoff)
+            ->latest('published_at')
+            ->limit(2000)
+            ->get();
+
+        $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . PHP_EOL;
+
+        $seenSlugs = [];
+        foreach ($archiveItems as $news) {
+            if (empty($news->slug) || preg_match('/-\d+$/', $news->slug)) continue;
+            if (isset($seenSlugs[$news->slug])) continue;
+            $seenSlugs[$news->slug] = true;
+
+            $lastmod = $news->updated_at
+                ? $news->updated_at->toAtomString()
+                : ($news->published_at ? $news->published_at->toAtomString() : now()->toAtomString());
+            $xml .= $this->urlEntry($baseUrl . '/news/' . $news->slug, $lastmod, 'monthly', '0.6');
+        }
+
+        $xml .= '</urlset>';
+
+        return response($xml, 200, [
+            'Content-Type' => 'application/xml; charset=utf-8',
+            'Cache-Control' => 'public, max-age=3600, s-maxage=3600',
         ]);
     }
 

@@ -396,16 +396,46 @@ def parse_lamp(pdf_path):
     }
 
 
+def _extract_sent_ym(sent_str):
+    if not sent_str:
+        return None
+    s = str(sent_str).strip()
+    m = re.match(r"^\d{2}[-/](\d{2})[-/](\d{4})", s)
+    if m:
+        return f"{m.group(2)}-{m.group(1)}"
+    m = re.match(r"^(\d{4})[-/](\d{2})[-/]\d{2}", s)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}"
+    return None
+
+
 def merge_lbre(existing, new_records, new_lamps):
     for rec in new_records:
         p, t = rec["period"], rec["ticker"]
         existing.setdefault(p, {})
         prev = existing[p].get(t)
-        # Rule §3: koreksi selalu menang
+
+        # Kumpulkan semua bulan upload (sent) agar file asli Mei tetap tercatat di Matriks meski sudah ada file koreksi di bulan berikutnya
+        months = set()
+        if prev:
+            for m in (prev.get("sent_months") or []):
+                months.add(m)
+            pm = _extract_sent_ym(prev.get("sent"))
+            if pm:
+                months.add(pm)
+        rm = _extract_sent_ym(rec.get("sent"))
+        if rm:
+            months.add(rm)
+
+        # Rule §3: koreksi selalu menang untuk isi data, tapi sent_months tetap diperbarui
         if prev and prev.get("koreksi") and not rec.get("koreksi"):
+            if months:
+                prev["sent_months"] = sorted(months)
             continue
         if prev and prev.get("baeLamp"):
             rec["baeLamp"] = prev["baeLamp"]
+        if months:
+            rec["sent_months"] = sorted(months)
         existing[p][t] = rec
 
     for lamp in new_lamps:

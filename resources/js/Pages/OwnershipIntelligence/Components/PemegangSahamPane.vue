@@ -609,14 +609,14 @@ const arusSvg = computed(() => {
                   v-else
                   :d="s.d"
                   :fill="s.warna"
-                  stroke="#070E0B"
+                  stroke="var(--card, #070E0B)"
                   stroke-width="1.4"
                 />
               </template>
-              <text x="98" y="96" :fill="OI_COLORS.text" font-size="17" font-weight="700" text-anchor="middle">
+              <text x="98" y="96" fill="var(--ink)" font-size="17" font-weight="700" text-anchor="middle">
                 {{ fmtPct(donutData.totalDisclosed, 1) }}
               </text>
-              <text x="98" y="111" :fill="OI_COLORS.muted" font-size="8.5" text-anchor="middle" letter-spacing=".08em">
+              <text x="98" y="111" fill="var(--muted)" font-size="8.5" text-anchor="middle" letter-spacing=".08em">
                 TERDISCLOSE
               </text>
             </svg>
@@ -790,7 +790,7 @@ const arusSvg = computed(() => {
           </div>
           <svg :viewBox="`0 0 ${instChartSvg.W} ${instChartSvg.H}`" width="100%" :height="instChartSvg.H">
             <g v-for="(g, gi) in instChartSvg.grid" :key="gi">
-              <line :x1="instChartSvg.left" :y1="g.y" :x2="instChartSvg.W - instChartSvg.right" :y2="g.y" :stroke="OI_COLORS.line" stroke-width="1" />
+              <line :x1="instChartSvg.left" :y1="g.y" :x2="instChartSvg.W - instChartSvg.right" :y2="g.y" stroke="var(--line)" stroke-width="1" />
               <text :x="instChartSvg.left - 7" :y="g.y + 3" :fill="OI_COLORS.blue" font-size="8.5" text-anchor="end">{{ g.labelA }}</text>
               <text :x="instChartSvg.W - instChartSvg.right + 7" :y="g.y + 3" :fill="OI_COLORS.amber" font-size="8.5" text-anchor="start">{{ g.labelB }}</text>
             </g>
@@ -799,8 +799,8 @@ const arusSvg = computed(() => {
             <g v-for="(pt, pi) in instChartSvg.dots" :key="pi">
               <circle :cx="pt.x" :cy="pt.yb" r="3" :fill="OI_COLORS.amber" />
               <circle :cx="pt.x" :cy="pt.ya" r="3.5" :fill="OI_COLORS.blue" />
-              <text :x="pt.x + pt.dx" :y="pt.ya - 9" :fill="OI_COLORS.text" font-size="9.5" font-weight="700" :text-anchor="pt.anchor">{{ pt.valA }}</text>
-              <text :x="pt.x" :y="instChartSvg.H - 12" :fill="OI_COLORS.muted" font-size="8.5" text-anchor="middle">{{ pt.label }}</text>
+              <text :x="pt.x + pt.dx" :y="pt.ya - 9" fill="var(--ink)" font-size="9.5" font-weight="700" :text-anchor="pt.anchor">{{ pt.valA }}</text>
+              <text :x="pt.x" :y="instChartSvg.H - 12" fill="var(--muted)" font-size="8.5" text-anchor="middle">{{ pt.label }}</text>
             </g>
           </svg>
           <div class="shLeg">
@@ -925,14 +925,14 @@ const arusSvg = computed(() => {
             <span>hanya investor yang teramati pada kedua posisi</span>
           </div>
           <svg :viewBox="`0 0 ${arusSvg.W} ${arusSvg.H}`" width="100%" :height="arusSvg.H">
-            <line :x1="arusSvg.left" :y1="arusSvg.zeroY" :x2="arusSvg.W - arusSvg.right" :y2="arusSvg.zeroY" :stroke="OI_COLORS.line" stroke-width="1" stroke-dasharray="2 3" />
-            <text :x="arusSvg.left - 7" :y="arusSvg.zeroY + 3" :fill="OI_COLORS.muted" font-size="8.5" text-anchor="end">0</text>
-            <text :x="arusSvg.left - 7" :y="arusSvg.top + 4" :fill="OI_COLORS.muted" font-size="8.5" text-anchor="end">{{ fmtSharesShort(arusSvg.maxVal) }}</text>
-            <text :x="arusSvg.left - 7" :y="arusSvg.top + arusSvg.ph" :fill="OI_COLORS.muted" font-size="8.5" text-anchor="end">−{{ fmtSharesShort(arusSvg.maxVal) }}</text>
+            <line :x1="arusSvg.left" :y1="arusSvg.zeroY" :x2="arusSvg.W - arusSvg.right" :y2="arusSvg.zeroY" stroke="var(--line)" stroke-width="1" stroke-dasharray="2 3" />
+            <text :x="arusSvg.left - 7" :y="arusSvg.zeroY + 3" fill="var(--muted)" font-size="8.5" text-anchor="end">0</text>
+            <text :x="arusSvg.left - 7" :y="arusSvg.top + 4" fill="var(--muted)" font-size="8.5" text-anchor="end">{{ fmtSharesShort(arusSvg.maxVal) }}</text>
+            <text :x="arusSvg.left - 7" :y="arusSvg.top + arusSvg.ph" fill="var(--muted)" font-size="8.5" text-anchor="end">−{{ fmtSharesShort(arusSvg.maxVal) }}</text>
             <g v-for="(b, bi) in arusSvg.bars" :key="bi">
               <rect :x="b.cx - b.barW / 2" :y="b.buyY" :width="b.barW" :height="b.buyH" :fill="OI_COLORS.green" opacity=".9" />
               <rect :x="b.cx - b.barW / 2" :y="b.sellY" :width="b.barW" :height="b.sellH" :fill="OI_COLORS.red" opacity=".9" />
-              <text :x="b.cx" :y="arusSvg.H - 20" :fill="OI_COLORS.text" font-size="9" text-anchor="middle">{{ b.label }}</text>
+              <text :x="b.cx" :y="arusSvg.H - 20" fill="var(--ink)" font-size="9" text-anchor="middle">{{ b.label }}</text>
               <text :x="b.cx" :y="arusSvg.H - 8" :fill="b.netColor" font-size="9" font-weight="700" text-anchor="middle">{{ b.netText }}</text>
             </g>
           </svg>
@@ -1046,7 +1046,7 @@ const arusSvg = computed(() => {
           </div>
           <div class="ovKotak">
             <div class="k">Entitas Pemilik / Pelapor</div>
-            <div class="v" style="font-size: 13px; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            <div class="v" style="font-size: 13px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
               {{ holdingByEntityRows[0]?.investor || activeTicker }}
             </div>
             <div class="n">tercatat di kustodian KSEI</div>
@@ -1078,14 +1078,14 @@ const arusSvg = computed(() => {
                   v-else
                   :d="s.d"
                   :fill="s.warna"
-                  stroke="#070E0B"
+                  stroke="var(--card, #070E0B)"
                   stroke-width="1.4"
                 />
               </template>
-              <text x="98" y="96" :fill="OI_COLORS.text" font-size="17" font-weight="700" text-anchor="middle">
+              <text x="98" y="96" fill="var(--ink)" font-size="17" font-weight="700" text-anchor="middle">
                 {{ holdingByEntityRows.length }}
               </text>
-              <text x="98" y="111" :fill="OI_COLORS.muted" font-size="8.5" text-anchor="middle" letter-spacing=".08em">
+              <text x="98" y="111" fill="var(--muted)" font-size="8.5" text-anchor="middle" letter-spacing=".08em">
                 EMITEN DIMILIKI
               </text>
             </svg>

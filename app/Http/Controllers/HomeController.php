@@ -18,36 +18,33 @@ class HomeController extends Controller
     {
         // 1. Fetch Research as Research Desk
         $dbResearches = \App\Models\Research::with('emiten')
-            ->whereNotNull('ticker')
-            ->where('ticker', '!=', '')
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->take(9)
+            ->take(12)
             ->get();
 
         $risetUnggulan = [];
         foreach ($dbResearches as $r) {
-            $rating = strtoupper($r->recommendation ?? '');
-            if (empty($rating)) {
-                $rating = 'BUY';
-            }
-
-            $upsideVal = floatval($r->upside);
+            $rating = strtoupper(trim((string) ($r->recommendation ?? '')));
 
             $risetUnggulan[] = [
                 'ticker' => $r->ticker,
                 'name' => $r->emiten ? $r->emiten->company_name : $r->title,
+                'headline' => $r->title,
                 'sector' => $r->sector ?? 'Financials',
-                'targetPrice' => 'Rp ' . number_format((float) $r->target_price, 0, ',', '.'),
-                'upside' => ($upsideVal >= 0 ? '+' : '') . number_format($upsideVal, 1) . '%',
+                'targetPrice' => $this->formatTargetPriceDisplay($r->target_price),
+                'upside' => $this->formatUpsideDisplay($r->upside),
                 'rating' => $rating,
                 'date' => $r->date ? \Carbon\Carbon::parse($r->date)->format('d M Y') : ($r->created_at ? $r->created_at->format('d M Y') : now()->format('d M Y')),
-                'slug' => $r->slug
+                'slug' => $r->slug,
+                'image' => $r->image,
+                'report_type' => $r->report_type,
+                'has_pdf' => (bool) $r->pdf_path,
             ];
         }
 
         // 2. Fetch Latest Articles as Insight Terbaru
-        $dbArticles = \App\Models\Article::select(['id', 'title', 'slug', 'cover_image', 'published_at', 'created_at'])
+        $dbArticles = \App\Models\Article::select(['id', 'title', 'slug', 'excerpt', 'cover_image', 'published_at', 'created_at'])
             ->where('category', '!=', 'news')
             ->where('status', 'published')
             ->latest()
@@ -63,17 +60,19 @@ class HomeController extends Controller
             $insightTerbaru[] = [
                 'title' => $art->title,
                 'slug' => $art->slug,
+                'excerpt' => $art->excerpt,
                 'date' => $art->published_at ? $art->published_at->format('d M Y') : $art->created_at->format('d M Y'),
                 'gradient' => $gradients[$index % count($gradients)],
                 'image' => $art->cover_image,
             ];
         }
 
-        // 3. Fetch Latest Headlines
+        // 3. Fetch Latest Headlines (hanya berita in-house redaksi Avenir, urut published_at terbaru)
         $dbNews = \App\Models\News::select(['id', 'title', 'slug', 'published_at', 'created_at', 'cover_image'])
             ->where('status', 'published')
-            ->whereNull('source_url')
-            ->latest()
+            ->whereNotNull('author_id')
+            ->orderByRaw('COALESCE(published_at, created_at) DESC')
+            ->orderByDesc('id')
             ->take(5)
             ->get();
 
@@ -111,13 +110,7 @@ class HomeController extends Controller
         }
 
         $user = auth()->user();
-        $isEligibleForTrial = false;
-        if ($user) {
-            $profile = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $user->id)->first();
-            if (!$profile || $profile->subscription_ends_at === null) {
-                $isEligibleForTrial = true;
-            }
-        }
+        $isEligibleForTrial = $user ? $user->isEligibleForTrial() : false;
 
         return Inertia::render('V2/Home', [
             'risetUnggulan' => $risetUnggulan,
@@ -137,6 +130,70 @@ class HomeController extends Controller
     /**
      * Render research catalog.
      */
+    private function formatTargetPriceDisplay(?string $raw): string
+    {
+        $val = trim((string) $raw);
+        if ($val === '' || $val === '-' || strcasecmp($val, 'n/a') === 0) {
+            return 'Tidak ada target';
+        }
+
+        if (preg_match('/^(US\$|\$|USD)\s*(.+)$/i', $val, $m)) {
+            $num = $this->parseFormattedNumber($m[2]);
+            if ($num === null || $num <= 0) {
+                return 'Tidak ada target';
+            }
+            $hasDecimal = fmod($num, 1.0) !== 0.0;
+            return 'US$' . number_format($num, $hasDecimal ? 2 : 0, ',', '.');
+        }
+
+        if (preg_match('/^(S\$|SGD|EUR|RM)\s*(.+)$/i', $val, $m)) {
+            $num = $this->parseFormattedNumber($m[2]);
+            if ($num === null || $num <= 0) {
+                return 'Tidak ada target';
+            }
+            $hasDecimal = fmod($num, 1.0) !== 0.0;
+            return strtoupper($m[1]) . ' ' . number_format($num, $hasDecimal ? 2 : 0, ',', '.');
+        }
+
+        $stripped = preg_replace('/^Rp\.?\s*/i', '', $val);
+        $num = $this->parseFormattedNumber($stripped);
+        if ($num === null || $num <= 0) {
+            return 'Tidak ada target';
+        }
+        $hasDecimal = fmod($num, 1.0) !== 0.0;
+        return 'Rp ' . number_format($num, $hasDecimal ? 2 : 0, ',', '.');
+    }
+
+    private function formatUpsideDisplay(?string $raw): string
+    {
+        $val = trim((string) $raw);
+        if ($val === '' || $val === '-' || strcasecmp($val, 'n/a') === 0) {
+            return '—';
+        }
+        $num = $this->parseFormattedNumber($val);
+        if ($num === null) {
+            return '—';
+        }
+        return ($num >= 0 ? '+' : '') . number_format($num, 1) . '%';
+    }
+
+    private function parseFormattedNumber(string $raw): ?float
+    {
+        $clean = preg_replace('/[^\d.,-]/', '', trim($raw));
+        if ($clean === '' || $clean === '-') {
+            return null;
+        }
+        // Deteksi pemisah ribuan titik Indonesia (mis. "13.300") vs ribuan koma US (mis. "1,300.50")
+        if (preg_match('/^-?\d{1,3}(\.\d{3})+(,\d+)?$/', $clean)) {
+            $clean = str_replace(['.', ','], ['', '.'], $clean);
+        } elseif (preg_match('/^-?\d{1,3}(,\d{3})+(\.\d+)?$/', $clean)) {
+            $clean = str_replace(',', '', $clean);
+        } else {
+            $clean = str_replace(',', '.', $clean);
+        }
+        return is_numeric($clean) ? (float) $clean : null;
+    }
+
     public function katalog()
     {
         $researchCollection = Research::with(['author', 'emiten'])->select([
@@ -534,7 +591,7 @@ class HomeController extends Controller
 
         // Cek draft vs published
         if ($article->status !== 'published') {
-            if (!auth()->check() || (!auth()->user()->hasRole('admin') && auth()->id() !== $article->user_id)) {
+            if (!auth()->check() || (!auth()->user()->hasAnyRole(['admin', 'tim_internal']) && auth()->id() !== $article->user_id)) {
                 abort(404);
             }
         }
@@ -568,27 +625,29 @@ class HomeController extends Controller
 
         $content = $this->cleanHtmlForDarkMode($content);
 
-        // ── View Log: catat kunjungan, throttle 24 jam per user/IP ──────────
+        // ── View Log: catat kunjungan (hanya untuk artikel published), throttle 24 jam per user/IP ──────────
         $ip = request()->ip();
         $userId = auth()->id();
 
-        $alreadyViewed = \App\Models\ArticleViewLog::where('article_id', $article->id)
-            ->where(function ($q) use ($userId, $ip) {
-                if ($userId) {
-                    $q->where('user_id', $userId);
-                } else {
-                    $q->where('ip_address', $ip)->whereNull('user_id');
-                }
-            })
-            ->where('created_at', '>=', now()->subHours(24))
-            ->exists();
+        if ($article->status === 'published') {
+            $alreadyViewed = \App\Models\ArticleViewLog::where('article_id', $article->id)
+                ->where(function ($q) use ($userId, $ip) {
+                    if ($userId) {
+                        $q->where('user_id', $userId);
+                    } else {
+                        $q->where('ip_address', $ip)->whereNull('user_id');
+                    }
+                })
+                ->where('created_at', '>=', now()->subHours(24))
+                ->exists();
 
-        if (!$alreadyViewed) {
-            \App\Models\ArticleViewLog::create([
-                'article_id' => $article->id,
-                'user_id' => $userId,
-                'ip_address' => $userId ? null : $ip,
-            ]);
+            if (!$alreadyViewed) {
+                \App\Models\ArticleViewLog::create([
+                    'article_id' => $article->id,
+                    'user_id' => $userId,
+                    'ip_address' => $userId ? null : $ip,
+                ]);
+            }
         }
 
         // ── Stats: hitung views, comments, likes, shares ──────────────────────────
@@ -784,16 +843,8 @@ class HomeController extends Controller
             ->take(50)
             ->get();
 
-        $rssNews = News::with('author')
-            ->select($selectCols)
-            ->where('status', 'published')
-            ->whereNull('author_id')
-            ->orderBy('published_at', 'desc')
-            ->orderBy('id', 'desc')
-            ->take(100)
-            ->get();
-
-        $newsList = $inHouseNews->concat($paidNews)->concat($rssNews)
+        // Daftar berita publik hanya menampilkan berita in-house (redaksi Avenir) + berita berbayar
+        $newsList = $inHouseNews->concat($paidNews)
             ->unique('id')
             ->sortByDesc(function ($n) {
                 return $n->published_at ? $n->published_at->timestamp : 0;
@@ -820,26 +871,138 @@ class HomeController extends Controller
             });
 
         $marketData = \Illuminate\Support\Facades\Cache::get('market_summary', []);
+        if (!is_array($marketData)) {
+            $marketData = [];
+        }
 
         $settings = \App\Models\Setting::pluck('value', 'key');
         $topTickersStr = $settings['market_top_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, AMMN.JK, MDKA.JK';
         $watchlistStr = $settings['market_watchlist_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK';
         $trendingStr = $settings['market_trending_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK, AMMN.JK, GOTO.JK';
 
+        $watchlistArr = array_values(array_filter(array_map('trim', explode(',', $watchlistStr))));
+        $missingKodes = [];
+        foreach ($watchlistArr as $sym) {
+            if (empty($marketData[$sym]['price']) || (float) $marketData[$sym]['price'] <= 0) {
+                $missingKodes[$sym] = strtoupper(str_replace('.JK', '', $sym));
+            }
+        }
+        if (!empty($missingKodes)) {
+            $latestPriceDate = \Illuminate\Support\Facades\DB::table('stock_prices')->max('date');
+            if ($latestPriceDate) {
+                $eodRows = \Illuminate\Support\Facades\DB::table('stock_prices')
+                    ->where('date', $latestPriceDate)
+                    ->whereIn('kode', array_values($missingKodes))
+                    ->get(['kode', 'close', 'last_price'])
+                    ->keyBy('kode');
+                foreach ($missingKodes as $sym => $kode) {
+                    $row = $eodRows->get($kode);
+                    if ($row && (float) $row->close > 0) {
+                        $close = (float) $row->close;
+                        $prev = (float) ($row->last_price ?? 0);
+                        $marketData[$sym] = [
+                            'name' => $kode,
+                            'price' => $close,
+                            'changePercent' => $prev > 0 ? round((($close - $prev) / $prev) * 100, 2) : 0,
+                        ];
+                    }
+                }
+            }
+        }
+
+        // Hitung Sentimen Pasar 24 jam terakhir dari seluruh berita published (in-house + media lain)
+        $sentimentCounts = ['positif' => 0, 'netral' => 0, 'negatif' => 0];
+        $sentimentPool = News::select(['sentiment', 'title', 'excerpt'])
+            ->where('status', 'published')
+            ->where('published_at', '>=', now()->subHours(24))
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->take(300)
+            ->get();
+
+        if ($sentimentPool->count() < 20) {
+            $sentimentPool = News::select(['sentiment', 'title', 'excerpt'])
+                ->where('status', 'published')
+                ->orderByDesc('published_at')
+                ->orderByDesc('id')
+                ->take(200)
+                ->get();
+        }
+
+        foreach ($sentimentPool as $row) {
+            $bucket = $this->classifyNewsSentiment($row->sentiment, $row->title, $row->excerpt);
+            $sentimentCounts[$bucket]++;
+        }
+
         return Inertia::render('V2/News', [
             'newsList' => $newsList,
+            'sentimentStats' => $sentimentCounts,
             'marketData' => $marketData,
             'marketConfig' => [
                 'top' => array_filter(array_map('trim', explode(',', $topTickersStr))),
                 'watchlist' => array_filter(array_map('trim', explode(',', $watchlistStr))),
                 'trending' => array_filter(array_map('trim', explode(',', $trendingStr))),
-            ]
+            ],
+            'newsAdSlot' => \App\Http\Controllers\AdTrackingController::getActiveNewsSlot(),
         ])->withViewData([
                     'meta' => [
                         'title' => 'Berita Pasar | Avenir Research',
                         'description' => 'Ikuti perkembangan dan berita terbaru dari pasar modal Indonesia.',
                     ]
                 ]);
+    }
+
+    private function classifyNewsSentiment(?string $explicitSentiment, ?string $title, ?string $excerpt): string
+    {
+        $s = strtolower(trim((string) $explicitSentiment));
+        if (str_contains($s, 'posit') || str_contains($s, 'bullish')) {
+            return 'positif';
+        }
+        if (str_contains($s, 'negat') || str_contains($s, 'bearish')) {
+            return 'negatif';
+        }
+
+        $titleLower = mb_strtolower((string) $title);
+        $excerptLower = mb_strtolower((string) $excerpt);
+
+        $positiveTerms = [
+            'naik', 'menguat', 'melonjak', 'melesat', 'tumbuh', 'laba naik', 'untung', 'cuan',
+            'akuisisi', 'ekspansi', 'dividen', 'rekor', 'surplus', 'buyback', 'bullish', 'rally',
+            'rebound', 'optimis', 'positif', 'meningkat', 'tertinggi', 'berhasil', 'kesepakatan',
+            'proyek', 'inflow', 'borong', 'angkat', 'dorong', 'beat', 'surge', 'gain', 'growth',
+        ];
+        $negativeTerms = [
+            'turun', 'melemah', 'anjlok', 'jatuh', 'merosot', 'rugi', 'pangkas', 'turunkan peringkat',
+            'ditolak', 'gagal bayar', 'default', 'defisit', 'krisis', 'tekanan', 'net sell', 'jual',
+            'bearish', 'koreksi', 'negatif', 'terendah', 'waspada', 'risiko', 'phk', 'suspen',
+            'utang', 'beban', 'slump', 'drop', 'fall', 'loss', 'downgrade', 'warning',
+        ];
+
+        $posScore = 0;
+        $negScore = 0;
+
+        foreach ($positiveTerms as $term) {
+            if (str_contains($titleLower, $term)) {
+                $posScore += 2;
+            } elseif (str_contains($excerptLower, $term)) {
+                $posScore += 1;
+            }
+        }
+        foreach ($negativeTerms as $term) {
+            if (str_contains($titleLower, $term)) {
+                $negScore += 2;
+            } elseif (str_contains($excerptLower, $term)) {
+                $negScore += 1;
+            }
+        }
+
+        if ($posScore > $negScore) {
+            return 'positif';
+        }
+        if ($negScore > $posScore) {
+            return 'negatif';
+        }
+        return 'netral';
     }
 
     /**
@@ -964,6 +1127,7 @@ class HomeController extends Controller
 
         $relatedNews = News::query()
             ->where('status', 'published')
+            ->whereNotNull('author_id')
             ->whereKeyNot($news->getKey())
             ->when($news->category, fn ($query, $category) => $query
                 ->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [$category]))
@@ -1005,6 +1169,7 @@ class HomeController extends Controller
                 'is_bookmarked' => $isBookmarked,
             ],
             'relatedNews' => $relatedNews,
+            'newsAdSlot' => \App\Http\Controllers\AdTrackingController::getActiveNewsSlot(),
         ])->withViewData([
                     'meta' => [
                         'title' => $news->resolved_seo_title . ' | Avenir Research',
@@ -1170,10 +1335,8 @@ class HomeController extends Controller
             $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
                 ->where('user_id', $user->id)
                 ->first();
-            
-            if ($profile && $profile->subscription_ends_at !== null) {
-                $isEligibleForTrial = false;
-            }
+
+            $isEligibleForTrial = $user->isEligibleForTrial();
 
             $hasActiveSubscription = $user->hasActivePremium();
 
@@ -1252,6 +1415,7 @@ class HomeController extends Controller
             'activeSubscriptionPackageId' => $activeSubscriptionPackageId,
             'packages' => $packages,
             'bankAccountInfo' => \App\Models\Setting::getValue('bank_account_info', '6282774352 A.N Avenir Fortuna Corporindo Bank BCA'),
+            'whatsappNumber' => \App\Models\Setting::getValue('whatsapp_number', ''),
             'pendingSubmission' => $pendingSubmission ? [
                 'paket' => $pendingSubmission->paket,
                 'nominal' => $pendingSubmission->nominal,
@@ -1272,11 +1436,7 @@ class HomeController extends Controller
     {
         $user = auth()->user();
 
-        $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
-            ->where('user_id', $user->id)
-            ->first();
-        
-        if ($profile && $profile->subscription_ends_at !== null) {
+        if (! $user->isEligibleForTrial()) {
             return back()->withErrors(['error' => 'Anda sudah pernah menikmati masa percobaan atau sudah berlangganan sebelumnya.']);
         }
 
@@ -1316,7 +1476,18 @@ class HomeController extends Controller
             \Illuminate\Support\Facades\Log::error("Gagal mengirim email aktivasi trial ke {$user->email}: " . $e->getMessage());
         }
 
-        return redirect()->back()->with('success', 'Trial 7 hari berhasil diaktifkan. Selamat menikmati akses premium!');
+        return redirect()->back()
+            ->with('success', 'Trial 7 hari berhasil diaktifkan. Selamat menikmati akses premium!')
+            ->with('ga4_event', [
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'name' => 'trial_start',
+                'params' => [
+                    'method' => 'free_trial_7_days',
+                    'plan_id' => 'trial',
+                    'duration_days' => 7,
+                    'source_page' => parse_url((string) url()->previous(), PHP_URL_PATH) ?: '/profile',
+                ],
+            ]);
     }
 
     /**

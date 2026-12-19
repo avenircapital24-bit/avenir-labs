@@ -329,7 +329,7 @@ const removeNewsBookmark = async (newsItem, event) => {
             <span>Riset Saham</span>
             <span
               class="ml-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold transition-colors"
-              :class="activeTab === 'research' ? 'bg-brand-emerald text-white' : 'bg-brand-soft text-brand-muted group-hover:text-brand-ink'"
+              :class="activeTab === 'research' ? 'bg-brand-primary text-brand-primary-ink' : 'bg-brand-soft text-brand-muted group-hover:text-brand-ink'"
             >
               {{ localResearches.length }}
             </span>
@@ -347,7 +347,7 @@ const removeNewsBookmark = async (newsItem, event) => {
             <span>Artikel Analisis</span>
             <span
               class="ml-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold transition-colors"
-              :class="activeTab === 'articles' ? 'bg-brand-emerald text-white' : 'bg-brand-soft text-brand-muted group-hover:text-brand-ink'"
+              :class="activeTab === 'articles' ? 'bg-brand-primary text-brand-primary-ink' : 'bg-brand-soft text-brand-muted group-hover:text-brand-ink'"
             >
               {{ localArticles.length }}
             </span>
@@ -365,7 +365,7 @@ const removeNewsBookmark = async (newsItem, event) => {
             <span>Berita Pilihan</span>
             <span
               class="ml-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold transition-colors"
-              :class="activeTab === 'news' ? 'bg-brand-emerald text-white' : 'bg-brand-soft text-brand-muted group-hover:text-brand-ink'"
+              :class="activeTab === 'news' ? 'bg-brand-primary text-brand-primary-ink' : 'bg-brand-soft text-brand-muted group-hover:text-brand-ink'"
             >
               {{ localNews.length }}
             </span>
@@ -579,7 +579,7 @@ const removeNewsBookmark = async (newsItem, event) => {
           <p class="mt-1 text-xs text-brand-muted">Coba ubah kata kunci pencarian atau bersihkan filter yang aktif.</p>
           <button
             type="button"
-            class="mt-5 inline-flex items-center gap-2 border border-brand-ink bg-brand-ink px-4 py-2 text-xs font-bold text-brand-paper hover:bg-brand-emerald hover:text-white cursor-pointer"
+            class="mt-5 inline-flex items-center gap-2 border border-brand-ink bg-brand-ink px-4 py-2 text-xs font-bold text-brand-paper hover:bg-brand-primary hover:text-brand-primary-ink cursor-pointer"
             @click="resetFilters"
           >
             <RotateCcw :size="13" aria-hidden="true" /> Reset filter
@@ -600,7 +600,7 @@ const removeNewsBookmark = async (newsItem, event) => {
           <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/katalog"
-              class="inline-flex min-h-11 items-center gap-2 border border-brand-emerald bg-brand-emerald px-6 text-xs font-black text-white transition-colors hover:bg-white hover:text-brand-header active:translate-y-px"
+              class="inline-flex min-h-11 items-center gap-2 border border-brand-primary bg-brand-primary px-6 text-xs font-black text-brand-primary-ink transition-colors hover:bg-brand-ink hover:text-brand-paper active:translate-y-px"
             >
               <span>Jelajahi Katalog Riset</span>
               <ArrowRight :size="14" aria-hidden="true" />
@@ -712,7 +712,7 @@ const removeNewsBookmark = async (newsItem, event) => {
           <div class="mt-6">
             <Link
               href="/artikel"
-              class="inline-flex min-h-10 items-center gap-2 border border-brand-ink bg-brand-ink px-5 text-xs font-bold text-brand-paper transition-colors hover:bg-brand-emerald hover:text-white"
+              class="inline-flex min-h-10 items-center gap-2 border border-brand-ink bg-brand-ink px-5 text-xs font-bold text-brand-paper transition-colors hover:bg-brand-primary hover:text-brand-primary-ink"
             >
               <span>Jelajahi Artikel Analisis</span>
               <ArrowRight :size="13" aria-hidden="true" />
@@ -797,7 +797,7 @@ const removeNewsBookmark = async (newsItem, event) => {
           <div class="mt-6">
             <Link
               href="/news"
-              class="inline-flex min-h-10 items-center gap-2 border border-brand-ink bg-brand-ink px-5 text-xs font-bold text-brand-paper transition-colors hover:bg-brand-emerald hover:text-white"
+              class="inline-flex min-h-10 items-center gap-2 border border-brand-ink bg-brand-ink px-5 text-xs font-bold text-brand-paper transition-colors hover:bg-brand-primary hover:text-brand-primary-ink"
             >
               <span>Baca Berita Terkini</span>
               <ArrowRight :size="13" aria-hidden="true" />

@@ -510,23 +510,31 @@ onMounted(() => {
     }
   }, 150);
 
+  const V2_CSS_VER = 'v=20261218theme';
   const existingV2Css = document.getElementById('ownership-v2-css');
-  if (existingV2Css && !existingV2Css.href.includes('v=20261201mobilenav')) {
+  if (existingV2Css && !existingV2Css.href.includes(V2_CSS_VER)) {
     existingV2Css.remove();
   }
   if (!document.getElementById('ownership-v2-css')) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/css/ownership-v2.css?v=20261202mobilegap';
+    link.href = `/css/ownership-v2.css?${V2_CSS_VER}`;
     link.id = 'ownership-v2-css';
     document.head.appendChild(link);
   }
 
-  const lbreLink = document.createElement('link');
-  lbreLink.rel = 'stylesheet';
-  lbreLink.href = '/css/lbre-radar.css?v=20261124b';
-  lbreLink.id = 'lbre-radar-css';
-  document.head.appendChild(lbreLink);
+  const LBRE_CSS_VER = 'v=20261218theme';
+  const existingLbreCss = document.getElementById('lbre-radar-css');
+  if (existingLbreCss && !existingLbreCss.href.includes(LBRE_CSS_VER)) {
+    existingLbreCss.remove();
+  }
+  if (!document.getElementById('lbre-radar-css')) {
+    const lbreLink = document.createElement('link');
+    lbreLink.rel = 'stylesheet';
+    lbreLink.href = `/css/lbre-radar.css?${LBRE_CSS_VER}`;
+    lbreLink.id = 'lbre-radar-css';
+    document.head.appendChild(lbreLink);
+  }
 
   const existingLbreScript = document.getElementById('lbre-radar-engine-js');
   if (existingLbreScript && !existingLbreScript.src.includes('v=20261126b')) {
@@ -681,13 +689,13 @@ onUnmounted(() => {
                     <div
                       v-if="searchFocused && searchSuggestions.length > 0"
                       class="oi-search-dropdown"
-                      style="position: absolute; top: calc(100% + 4px); left: 0; right: 0; min-width: min(320px, 90vw); max-height: 310px; overflow-y: auto; background: #0B1511; border: 1px solid #243830; box-shadow: 0 10px 28px rgba(0,0,0,0.65); z-index: 80;"
+                      style="position: absolute; top: calc(100% + 4px); left: 0; right: 0; min-width: min(320px, 90vw); max-height: 310px; overflow-y: auto; background: var(--card); border: 1px solid var(--line2); box-shadow: 0 10px 28px rgba(0,0,0,0.28); z-index: 80;"
                     >
                       <button
                         v-for="item in searchSuggestions"
                         :key="item.key"
                         type="button"
-                        style="display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 11px; background: transparent; border: 0; border-bottom: 1px solid rgba(255,255,255,0.05); color: #E6EFE9; text-align: left; cursor: pointer;"
+                        style="display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 11px; background: transparent; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); text-align: left; cursor: pointer;"
                         @pointerdown.prevent="selectSearchSuggestion(item)"
                         @mousedown.prevent="selectSearchSuggestion(item)"
                         @click="selectSearchSuggestion(item)"
@@ -697,15 +705,15 @@ onUnmounted(() => {
                             v-if="item.logo"
                             :src="item.logo"
                             alt=""
-                            style="width: 18px; height: 18px; border-radius: 50%; object-fit: contain; flex-shrink: 0; background: #12201A;"
+                            style="width: 18px; height: 18px; border-radius: 50%; object-fit: contain; flex-shrink: 0; background: var(--card2);"
                           />
                           <span style="min-width: 0; display: flex; flex-direction: column;">
-                            <b style="font-size: 12px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.title }}</b>
-                            <span style="font-size: 10.5px; color: #8DA79A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.subtitle }}</span>
+                            <b style="font-size: 12px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.title }}</b>
+                            <span style="font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.subtitle }}</span>
                           </span>
                         </span>
                         <span
-                          style="font-size: 9.5px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border: 1px solid rgba(70, 196, 110, 0.35); color: #46C46E; background: rgba(70, 196, 110, 0.1); flex-shrink: 0;"
+                          style="font-size: 9.5px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border: 1px solid var(--line2); color: var(--green); background: var(--greensoft); flex-shrink: 0;"
                         >{{ item.badge }}</span>
                       </button>
                     </div>

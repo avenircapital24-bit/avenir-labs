@@ -149,6 +149,34 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Determine whether this account is eligible to activate the 7-day free trial.
+     */
+    public function isEligibleForTrial(): bool
+    {
+        if ($this->hasAnyRole(['admin', 'tim_internal'])) {
+            return false;
+        }
+
+        if ($this->hasActivePremium()) {
+            return false;
+        }
+
+        $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
+            ->where('user_id', $this->id)
+            ->first();
+
+        if ($profile && ($profile->subscription_ends_at !== null || filled($profile->subscription_package_id ?? null))) {
+            return false;
+        }
+
+        if ($this->subscriptions()->exists()) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * Determine whether the active subscription grants a named product feature.
      */
     public function hasAccessTo(string $feature): bool
@@ -179,10 +207,10 @@ class User extends Authenticatable implements MustVerifyEmail
 
         $features = match (true) {
             str_starts_with($packageId, 'pro_') => [
-                'research_desk', 'articles', 'market_news',
+                'research_desk', 'articles', 'market_news', 'desk_brief', 'watchlist',
             ],
             str_starts_with($packageId, 'plat_') => [
-                'desk_brief', 'ownership', 'terminal', 'watchlist',
+                'research_desk', 'articles', 'market_news', 'desk_brief', 'watchlist', 'terminal', 'ownership',
             ],
             default => [],
         };

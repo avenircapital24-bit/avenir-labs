@@ -232,27 +232,27 @@ const handlePrint = () => {
 
 <style scoped>
 .page-container {
-    --bg: #070E0B;
-    --bg2: #0B1310;
-    --card: #070E0B;
-    --card2: #13201B;
-    --inset: #0B1310;
-    --line: #1D2E26;
-    --line2: #24382D;
-    --line3: #2C4435;
-    --ink: #E6EFE9;
-    --ink2: #A3BBAE;
-    --muted: #8DA79A;
-    --faint: #5A7268;
-    --green: #35D68F;
+    --bg: #08110D;
+    --bg2: #0D1913;
+    --card: var(--bg);
+    --card2: #1C3327;
+    --inset: #0E1B15;
+    --line: #263F32;
+    --line2: #2B4739;
+    --line3: #355646;
+    --ink: #ECF3EE;
+    --ink2: #B4C8BC;
+    --muted: #97AEA1;
+    --faint: #677A70;
+    --green: #34D399;
     --green2: #2BBF7E;
-    --greensoft: rgba(53, 214, 143, 0.12);
-    --red: #F2596E;
-    --amber: #E9B44C;
+    --greensoft: rgba(52, 211, 153, 0.14);
+    --red: #F87171;
+    --amber: #FBBF24;
     --gold: #C9A227;
     --blue: #4EA8C9;
-    --surface-control: #13201B;
-    --surface-selected: #192A23;
+    --surface-control: var(--bg2);
+    --surface-selected: #1C3327;
     background: var(--bg);
     min-height: 100vh;
     color: var(--ink);
@@ -277,7 +277,7 @@ const handlePrint = () => {
     font-size: 13px;
     font-weight: 600;
     padding: 9px 22px;
-    border-radius: 8px;
+    border-radius: 4px;
     cursor: pointer;
     transition: all 0.15s;
 }
@@ -293,7 +293,7 @@ const handlePrint = () => {
     font-size: 12px;
     line-height: 1.6;
     padding: 12px 16px;
-    border-radius: 8px;
+    border-radius: 4px;
     margin-bottom: 16px;
 }
 .arsip b {
@@ -339,7 +339,7 @@ const handlePrint = () => {
     color: var(--faint);
     font-size: 12.5px;
     border: 1px dashed var(--line);
-    border-radius: 8px;
+    border-radius: 4px;
     margin-top: 20px;
 }
 @media (max-width: 1000px) {
@@ -357,18 +357,18 @@ const handlePrint = () => {
 /* Scrollbar tipis selaras Avenir Terminal */
 .watchlist-page :deep(.scroll) {
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, #35d68f 30%, transparent) transparent;
+    scrollbar-color: color-mix(in srgb, var(--brand-accent, #5CD69C) 30%, transparent) transparent;
 }
 .watchlist-page :deep(.scroll::-webkit-scrollbar) {
     width: 5px;
     height: 5px;
 }
 .watchlist-page :deep(.scroll::-webkit-scrollbar-thumb) {
-    background: color-mix(in srgb, #35d68f 30%, transparent);
+    background: color-mix(in srgb, var(--brand-accent, #5CD69C) 30%, transparent);
     border-radius: 4px !important;
 }
 .watchlist-page :deep(.scroll::-webkit-scrollbar-thumb:hover) {
-    background: color-mix(in srgb, #35d68f 50%, transparent);
+    background: color-mix(in srgb, var(--brand-accent, #5CD69C) 50%, transparent);
 }
 .watchlist-page :deep(.scroll::-webkit-scrollbar-track) {
     background: transparent;
@@ -376,18 +376,18 @@ const handlePrint = () => {
 
 .watchlist-page :deep(*) {
     scrollbar-width: thin;
-    scrollbar-color: #24362c transparent;
+    scrollbar-color: #263F32 transparent;
 }
 .watchlist-page :deep(*::-webkit-scrollbar) {
     width: 7px;
     height: 7px;
 }
 .watchlist-page :deep(*::-webkit-scrollbar-thumb) {
-    background: #24362c;
+    background: #263F32;
     border-radius: 4px;
 }
 .watchlist-page :deep(*::-webkit-scrollbar-thumb:hover) {
-    background: #35d68f;
+    background: var(--brand-accent, #5CD69C);
 }
 .watchlist-page :deep(*::-webkit-scrollbar-track) {
     background: transparent;
@@ -396,47 +396,47 @@ const handlePrint = () => {
 
 <style>
 html[data-theme='light'] .page-container {
-    --bg: #F5F7F5;
+    --bg: #F5F8F6;
     --bg2: #FFFFFF;
     --card: #FFFFFF;
-    --card2: #F8FAF8;
-    --inset: #F0F4F0;
-    --line: #E1E7E1;
-    --line2: #D3DDD4;
-    --line3: #B7C6B9;
-    --ink: #17211A;
-    --ink2: #36433A;
-    --muted: #536157;
-    --faint: #647168;
-    --green: #16723A;
-    --green2: #176333;
-    --greensoft: rgba(22, 114, 58, 0.10);
-    --red: #B83A2B;
-    --amber: #875400;
-    --gold: #805D00;
+    --card2: #EDF3EF;
+    --inset: #F0F5F2;
+    --line: #CFDAD3;
+    --line2: #BCCAC1;
+    --line3: #A8BCB0;
+    --ink: #101914;
+    --ink2: #2D3D34;
+    --muted: #52635A;
+    --faint: #677A70;
+    --green: #15803D;
+    --green2: #166534;
+    --greensoft: rgba(21, 128, 61, 0.10);
+    --red: #B91C1C;
+    --amber: #B45309;
+    --gold: #92400E;
     --blue: #1769AA;
-    --surface-control: #F1F4F1;
-    --surface-selected: #E5ECE6;
-    --watchlist-bg: #F5F7F5;
+    --surface-control: #EDF3EF;
+    --surface-selected: #E0EBE4;
+    --watchlist-bg: #F5F8F6;
     --watchlist-surface: #FFFFFF;
-    --watchlist-surface-alt: #F0F4F0;
-    --watchlist-border: #E1E7E1;
-    --watchlist-ink: #17211A;
-    --watchlist-secondary: #36433A;
-    --watchlist-muted: #536157;
-    --watchlist-green: #16723A;
-    --watchlist-green-soft: rgba(22, 114, 58, 0.10);
-    --watchlist-red: #B83A2B;
-    --watchlist-amber: #875400;
-    --watchlist-amber-soft: rgba(135, 84, 0, 0.10);
+    --watchlist-surface-alt: #EDF3EF;
+    --watchlist-border: #CFDAD3;
+    --watchlist-ink: #101914;
+    --watchlist-secondary: #2D3D34;
+    --watchlist-muted: #52635A;
+    --watchlist-green: #15803D;
+    --watchlist-green-soft: rgba(21, 128, 61, 0.10);
+    --watchlist-red: #B91C1C;
+    --watchlist-amber: #B45309;
+    --watchlist-amber-soft: rgba(180, 83, 9, 0.10);
     color-scheme: light;
     background: var(--watchlist-bg) !important;
     color: var(--watchlist-ink) !important;
 }
 
 html[data-theme='light'] section[aria-label='Watchlist Screener Harian'] {
-    background: #F5F7F5 !important;
-    border-color: #E1E7E1 !important;
+    background: #F5F8F6 !important;
+    border-color: #CFDAD3 !important;
 }
 
 html[data-theme='light'] .page-container .kk-rules-box,
@@ -775,53 +775,53 @@ html[data-theme='light'] .page-container .modal {
 html:has(.watchlist-page),
 html:has(.watchlist-page) body {
     scrollbar-width: thin;
-    scrollbar-color: #24362c #070e0b;
+    scrollbar-color: #263F32 #08110D;
 }
 html:has(.watchlist-page)::-webkit-scrollbar {
     width: 7px;
     height: 7px;
 }
 html:has(.watchlist-page)::-webkit-scrollbar-track {
-    background: #070e0b;
+    background: #08110D;
 }
 html:has(.watchlist-page)::-webkit-scrollbar-thumb {
-    background: #24362c;
+    background: #263F32;
     border-radius: 4px;
 }
 html:has(.watchlist-page)::-webkit-scrollbar-thumb:hover {
-    background: #35d68f;
+    background: var(--brand-accent, #5CD69C);
 }
 
 html[data-theme='light']:has(.watchlist-page),
 html[data-theme='light']:has(.watchlist-page) body {
-    scrollbar-color: #cbd3cd #f4f6f4;
+    scrollbar-color: #CFDAD3 #F5F8F6;
 }
 html[data-theme='light']:has(.watchlist-page)::-webkit-scrollbar-track {
-    background: #f4f6f4;
+    background: #F5F8F6;
 }
 html[data-theme='light']:has(.watchlist-page)::-webkit-scrollbar-thumb {
-    background: #cbd3cd;
+    background: #CFDAD3;
 }
 html[data-theme='light']:has(.watchlist-page)::-webkit-scrollbar-thumb:hover {
-    background: #007a4d;
+    background: var(--brand-primary, #1C3327);
 }
 
 html[data-theme='light'] .watchlist-page .scroll {
-    scrollbar-color: color-mix(in srgb, #007a4d 30%, transparent) transparent;
+    scrollbar-color: color-mix(in srgb, var(--brand-primary, #1C3327) 30%, transparent) transparent;
 }
 html[data-theme='light'] .watchlist-page .scroll::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, #007a4d 30%, transparent);
+    background: color-mix(in srgb, var(--brand-primary, #1C3327) 30%, transparent);
 }
 html[data-theme='light'] .watchlist-page .scroll::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in srgb, #007a4d 50%, transparent);
+    background: color-mix(in srgb, var(--brand-primary, #1C3327) 50%, transparent);
 }
 html[data-theme='light'] .watchlist-page * {
-    scrollbar-color: #cbd3cd transparent;
+    scrollbar-color: #CFDAD3 transparent;
 }
 html[data-theme='light'] .watchlist-page *::-webkit-scrollbar-thumb {
-    background: #cbd3cd;
+    background: #CFDAD3;
 }
 html[data-theme='light'] .watchlist-page *::-webkit-scrollbar-thumb:hover {
-    background: #007a4d;
+    background: var(--brand-primary, #1C3327);
 }
 </style>

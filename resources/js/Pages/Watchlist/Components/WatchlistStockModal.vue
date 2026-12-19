@@ -321,13 +321,13 @@ const calcPct = (target, current) => {
     display: flex;
 }
 .mbox {
-    background: var(--bg2, #0B1310);
-    border: 1px solid var(--line2, #24382D);
-    border-radius: 8px;
+    background: var(--card, var(--bg, #08110D));
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
     width: 100%;
     max-width: 580px;
     padding: 20px 22px 18px;
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+    box-shadow: none;
 }
 .mhd {
     display: flex;
@@ -379,21 +379,21 @@ const calcPct = (target, current) => {
     align-items: center;
     justify-content: center;
     padding: 2px 8px;
-    border-radius: 5px;
-    background: #1C1C1C;
-    border: 1px solid #2E2E2E;
-    color: #7C7C76;
+    border-radius: 4px;
+    background: var(--card2, #1C3327);
+    border: 1px solid var(--line, #263F32);
+    color: var(--muted, #97AEA1);
     font-size: 11px;
     font-weight: 700;
 }
-.conf.hi  { background: rgba(70, 196, 110, 0.12); border-color: #2E9E55; color: #46C46E; }
-.conf.neg { background: rgba(226, 112, 92, 0.12); border-color: rgba(226,112,92,.4); color: #E2705C; }
+.conf.hi  { background: var(--greensoft, rgba(52, 211, 153, 0.14)); border-color: var(--green2, #2BBF7E); color: var(--green, #34D399); }
+.conf.neg { background: var(--redsoft, rgba(248, 113, 113, 0.14)); border-color: rgba(248,113,113,.4); color: var(--red, #F87171); }
 
-.up { color: #46C46E; }
-.dn { color: #E2705C; }
+.up { color: var(--green, #34D399); }
+.dn { color: var(--red, #F87171); }
 .mstat {
     font-size: 10.5px;
-    color: #7C7C76;
+    color: var(--muted, #97AEA1);
     width: 100%;
     margin-top: 4px;
 }
@@ -402,14 +402,14 @@ const calcPct = (target, current) => {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 1px;
-    background: #242424;
-    border: 1px solid #242424;
-    border-radius: 9px;
+    background: var(--line, #263F32);
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
     overflow: hidden;
     margin-top: 16px;
 }
 .mmet {
-    background: #101010;
+    background: var(--inset, #0E1B15);
     padding: 9px 12px;
     display: flex;
     flex-direction: column;
@@ -419,13 +419,13 @@ const calcPct = (target, current) => {
     font-size: 9px;
     letter-spacing: .1em;
     text-transform: uppercase;
-    color: #7C7C76;
+    color: var(--muted, #97AEA1);
     font-weight: 600;
 }
 .mmet .v {
     font-size: 12.5px;
     font-weight: 600;
-    color: #EAEAE7;
+    color: var(--ink, #ECF3EE);
 }
 .mmet .v small {
     font-size: 10px;
@@ -454,45 +454,45 @@ const calcPct = (target, current) => {
     flex-direction: column;
     gap: 2px;
     padding: 7px 11px;
-    border-radius: 7px;
+    border-radius: 4px;
     font-size: 11.5px;
     font-weight: 600;
-    border: 1px solid #2E2E2E;
-    background: #101010;
-    color: #B6B6B0;
+    border: 1px solid var(--line, #263F32);
+    background: var(--inset, #0E1B15);
+    color: var(--ink2, #B4C8BC);
 }
 .mchip i {
     font-style: normal;
     font-size: 9px;
-    color: #565651;
+    color: var(--faint, #677A70);
     font-weight: 400;
     letter-spacing: .04em;
 }
 .mchip.c1 {
-    border-color: #2E9E55;
-    background: rgba(70, 196, 110, 0.12);
-    color: #46C46E;
+    border-color: var(--green2, #2BBF7E);
+    background: var(--greensoft, rgba(52, 211, 153, 0.14));
+    color: var(--green, #34D399);
 }
 .mchip.c2 {
-    border-color: #2E2E2E;
-    background: #101010;
-    color: #B6B6B0;
+    border-color: var(--line, #263F32);
+    background: var(--inset, #0E1B15);
+    color: var(--ink2, #B4C8BC);
 }
 .mchip.c3 {
-    border-color: rgba(217, 155, 62, 0.32);
-    background: rgba(217, 155, 62, 0.12);
-    color: #D99B3E;
+    border-color: rgba(251, 191, 36, 0.32);
+    background: rgba(251, 191, 36, 0.12);
+    color: var(--amber, #FBBF24);
 }
 
-.lv-ok { color: #46C46E; }
-.lv-mid { color: #7C7C76; }
-.lv-far { color: #D99B3E; }
+.lv-ok { color: var(--green, #34D399); }
+.lv-mid { color: var(--muted, #97AEA1); }
+.lv-far { color: var(--amber, #FBBF24); }
 
 .mfoot {
     margin-top: 16px;
     padding-top: 12px;
-    border-top: 1px solid #242424;
+    border-top: 1px solid var(--line, #263F32);
     font-size: 10.5px;
-    color: #565651;
+    color: var(--faint, #677A70);
 }
 </style>

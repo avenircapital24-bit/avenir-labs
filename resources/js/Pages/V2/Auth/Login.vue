@@ -1,7 +1,7 @@
 <script setup>
 import Checkbox from '@/Components/Checkbox.vue';
 import InputError from '@/Components/InputError.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { useToast } from '@/Composables/useToast';
 
 defineProps({
@@ -24,6 +24,14 @@ const form = useForm({
 });
 
 const { success, error } = useToast();
+
+const closeLoginModal = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+        window.history.back();
+        return;
+    }
+    router.visit('/');
+};
 
 const submit = () => {
     form.post(route('login'), {
@@ -51,7 +59,7 @@ const submit = () => {
     <div class="av-login-page">
         <a href="#auth-main" class="public-skip-link">Lewati ke formulir</a>
 
-        <!-- Latar hijau gelap + bintang tipis & cincin orbit halus di pinggir -->
+        <!-- Bintang tipis & cincin orbit hanya di bagian pinggir (area form tetap polos) -->
         <div class="av-login-bg" aria-hidden="true">
             <div class="av-stars-layer av-stars-sm"></div>
             <div class="av-stars-layer av-stars-md"></div>
@@ -63,13 +71,30 @@ const submit = () => {
             <div class="av-login-stack">
                 <Link href="/" class="av-brand-link" aria-label="Beranda AvenirLabs">
                     <img
+                        src="/images/logo-navbar-light.png"
+                        alt="AvenirLabs"
+                        class="av-brand-logo av-logo-light"
+                    />
+                    <img
                         src="/images/logo-navbar-dark.png"
                         alt="AvenirLabs"
-                        class="av-brand-logo"
+                        class="av-brand-logo av-logo-dark"
                     />
                 </Link>
 
-                <section class="av-login-card" aria-labelledby="form-title">
+                <section class="av-login-card" role="dialog" aria-modal="true" aria-labelledby="form-title">
+                    <div class="av-card-top">
+                        <button
+                            type="button"
+                            class="av-close-btn"
+                            aria-label="Tutup halaman masuk"
+                            @click="closeLoginModal"
+                        >
+                            <span aria-hidden="true">×</span>
+                            <span>Tutup</span>
+                        </button>
+                    </div>
+
                     <header class="av-card-header">
                         <h1 id="form-title">{{ intendedContext?.title || 'Masuk ke AvenirLabs' }}</h1>
                         <p>{{ intendedContext?.subtitle || 'Akses riset dan terminal AvenirLabs.' }}</p>
@@ -168,33 +193,48 @@ const submit = () => {
 :global(html),
 :global(body) {
     margin: 0;
-    background: #070e0b;
+    background: var(--brand-bg, #F5F8F6);
 }
 
 .av-login-page {
+    --av-page-bg: linear-gradient(180deg, #F2F7F4 0%, #EAF3EE 100%);
+    --av-card-bg: #FFFFFF;
+    --av-card-border: #D5E0D9;
+    --av-card-shadow: 0 18px 44px rgba(16, 25, 20, 0.08);
+    --av-ink: #101914;
+    --av-muted: #52635A;
+    --av-input-bg: #FFFFFF;
+    --av-input-border: #CFDAD3;
+    --av-input-focus: #1C3327;
+    --av-primary: #1C3327;
+    --av-primary-hover: #14261D;
+    --av-primary-ink: #FFFFFF;
+    --av-link: #1C3327;
+    --av-google-bg: #FFFFFF;
+    --av-google-hover: #F5F8F6;
+    --av-close-bg: #FFFFFF;
+
     position: relative;
     min-height: 100dvh;
     width: 100%;
     overflow-x: hidden;
     display: flex;
     flex-direction: column;
-    background:
-        radial-gradient(ellipse 80% 55% at 50% 0%, rgba(20, 62, 42, 0.42) 0%, transparent 65%),
-        linear-gradient(180deg, #09130f 0%, #070e0b 55%, #060b09 100%);
-    color: #ecf3ee;
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--av-page-bg);
+    color: var(--av-ink);
+    font-family: var(--font-sans, 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
     -webkit-font-smoothing: antialiased;
 }
 
-/* Dekorasi bintang tipis & cincin orbit di pinggir (area di belakang kartu tetap polos) */
+/* Dekorasi bintang tipis & cincin orbit hanya di bagian pinggir (area di belakang form tetap polos) */
 .av-login-bg {
     position: fixed;
     inset: 0;
     pointer-events: none;
     overflow: hidden;
     z-index: 0;
-    -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 0%, transparent 24%, rgba(0, 0, 0, 0.9) 60%);
-    mask-image: radial-gradient(circle at 50% 50%, transparent 0%, transparent 24%, rgba(0, 0, 0, 0.9) 60%);
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 0%, transparent 32%, rgba(0, 0, 0, 0.9) 72%);
+    mask-image: radial-gradient(circle at 50% 50%, transparent 0%, transparent 32%, rgba(0, 0, 0, 0.9) 72%);
 }
 
 .av-stars-layer {
@@ -205,30 +245,30 @@ const submit = () => {
 
 .av-stars-sm {
     background-image:
-        radial-gradient(1px 1px at 12% 18%, rgba(210, 240, 224, 0.45), transparent),
-        radial-gradient(1px 1px at 26% 72%, rgba(210, 240, 224, 0.35), transparent),
-        radial-gradient(1px 1px at 78% 24%, rgba(210, 240, 224, 0.4), transparent),
-        radial-gradient(1px 1px at 88% 66%, rgba(210, 240, 224, 0.35), transparent),
-        radial-gradient(1px 1px at 42% 12%, rgba(210, 240, 224, 0.25), transparent),
-        radial-gradient(1px 1px at 64% 86%, rgba(210, 240, 224, 0.35), transparent),
-        radial-gradient(1px 1px at 8% 48%, rgba(210, 240, 224, 0.35), transparent),
-        radial-gradient(1px 1px at 93% 40%, rgba(210, 240, 224, 0.35), transparent);
+        radial-gradient(1px 1px at 12% 18%, rgba(28, 51, 39, 0.16), transparent),
+        radial-gradient(1px 1px at 26% 72%, rgba(28, 51, 39, 0.12), transparent),
+        radial-gradient(1px 1px at 78% 24%, rgba(28, 51, 39, 0.14), transparent),
+        radial-gradient(1px 1px at 88% 66%, rgba(28, 51, 39, 0.12), transparent),
+        radial-gradient(1px 1px at 42% 12%, rgba(28, 51, 39, 0.10), transparent),
+        radial-gradient(1px 1px at 64% 86%, rgba(28, 51, 39, 0.12), transparent),
+        radial-gradient(1px 1px at 8% 48%, rgba(28, 51, 39, 0.12), transparent),
+        radial-gradient(1px 1px at 93% 40%, rgba(28, 51, 39, 0.12), transparent);
     background-size: 320px 320px;
 }
 
 .av-stars-md {
     background-image:
-        radial-gradient(1.5px 1.5px at 18% 34%, rgba(110, 231, 168, 0.45), transparent),
-        radial-gradient(1.5px 1.5px at 84% 19%, rgba(110, 231, 168, 0.35), transparent),
-        radial-gradient(1.5px 1.5px at 14% 82%, rgba(226, 244, 233, 0.4), transparent),
-        radial-gradient(1.5px 1.5px at 86% 78%, rgba(226, 244, 233, 0.35), transparent);
+        radial-gradient(1.5px 1.5px at 18% 34%, rgba(28, 51, 39, 0.14), transparent),
+        radial-gradient(1.5px 1.5px at 84% 19%, rgba(28, 51, 39, 0.12), transparent),
+        radial-gradient(1.5px 1.5px at 14% 82%, rgba(28, 51, 39, 0.12), transparent),
+        radial-gradient(1.5px 1.5px at 86% 78%, rgba(28, 51, 39, 0.12), transparent);
     background-size: 460px 460px;
 }
 
 .av-orbit-ring {
     position: absolute;
     border-radius: 9999px;
-    border: 1px solid rgba(110, 231, 168, 0.08);
+    border: 1px solid rgba(28, 51, 39, 0.08);
 }
 
 .av-orbit-tr {
@@ -267,7 +307,7 @@ const submit = () => {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 20px;
+    margin-bottom: 18px;
     text-decoration: none;
 }
 
@@ -277,13 +317,44 @@ const submit = () => {
     object-fit: contain;
 }
 
+.av-logo-dark {
+    display: none;
+}
+
 .av-login-card {
     width: 100%;
-    background: #1C3327;
-    border: 1px solid rgba(110, 231, 168, 0.28);
-    border-radius: 14px;
-    padding: 26px 24px 22px;
-    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+    background: var(--av-card-bg);
+    border: 1px solid var(--av-card-border);
+    border-radius: 16px;
+    padding: 20px 24px 24px;
+    box-shadow: var(--av-card-shadow);
+}
+
+.av-card-top {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+}
+
+.av-close-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 4px 11px;
+    border: 1px solid var(--av-input-border);
+    border-radius: 8px;
+    background: var(--av-close-bg);
+    color: var(--av-ink);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.av-close-btn:hover {
+    background: var(--av-google-hover);
+    border-color: var(--av-primary);
 }
 
 .av-card-header h1 {
@@ -292,14 +363,14 @@ const submit = () => {
     font-weight: 800;
     letter-spacing: -0.02em;
     line-height: 1.2;
-    color: #f4faf6;
+    color: var(--av-ink);
 }
 
 .av-card-header p {
     margin: 6px 0 0;
     font-size: 13px;
-    color: #8ea69a;
-    line-height: 1.4;
+    color: var(--av-muted);
+    line-height: 1.45;
 }
 
 .av-packages-link {
@@ -307,7 +378,7 @@ const submit = () => {
     margin-top: 8px;
     font-size: 12px;
     font-weight: 600;
-    color: #5ce085;
+    color: var(--av-link);
     text-decoration: none;
 }
 
@@ -320,14 +391,14 @@ const submit = () => {
     margin-top: 14px;
     padding: 9px 12px;
     border-radius: 8px;
-    border: 1px solid rgba(53, 214, 143, 0.35);
-    background: rgba(53, 214, 143, 0.1);
-    color: #86efac;
+    border: 1px solid color-mix(in srgb, var(--av-link) 35%, transparent);
+    background: color-mix(in srgb, var(--av-link) 10%, transparent);
+    color: var(--av-link);
     font-size: 12px;
 }
 
 .av-google-btn {
-    margin-top: 18px;
+    margin-top: 16px;
     width: 100%;
     min-height: 42px;
     padding: 0 14px;
@@ -335,10 +406,10 @@ const submit = () => {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    background: #14261d;
-    border: 1px solid rgba(110, 231, 168, 0.28);
+    background: var(--av-google-bg);
+    border: 1px solid var(--av-input-border);
     border-radius: 10px;
-    color: #edf6f0;
+    color: var(--av-ink);
     font-size: 13px;
     font-weight: 600;
     text-decoration: none;
@@ -346,8 +417,8 @@ const submit = () => {
 }
 
 .av-google-btn:hover {
-    background: #182e23;
-    border-color: rgba(110, 231, 168, 0.45);
+    background: var(--av-google-hover);
+    border-color: var(--av-primary);
 }
 
 .av-google-icon {
@@ -360,8 +431,8 @@ const submit = () => {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin: 16px 0;
-    color: #6b8477;
+    margin: 15px 0;
+    color: var(--av-muted);
     font-size: 11.5px;
 }
 
@@ -370,12 +441,12 @@ const submit = () => {
     content: '';
     flex: 1;
     height: 1px;
-    background: rgba(141, 167, 154, 0.16);
+    background: var(--av-card-border);
 }
 
 .av-login-form {
     display: grid;
-    gap: 14px;
+    gap: 13px;
 }
 
 .av-field {
@@ -393,13 +464,13 @@ const submit = () => {
 .av-label {
     font-size: 12px;
     font-weight: 600;
-    color: #d6e4dc;
+    color: var(--av-ink);
 }
 
 .av-forgot-link {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
-    color: #4ade80;
+    color: var(--av-link);
     text-decoration: none;
 }
 
@@ -412,27 +483,27 @@ const submit = () => {
     width: 100%;
     min-height: 42px;
     padding: 9px 12px;
-    background: #102018;
-    border: 1px solid rgba(141, 167, 154, 0.28);
+    background: var(--av-input-bg);
+    border: 1px solid var(--av-input-border);
     border-radius: 9px;
-    color: #f3f9f5;
+    color: var(--av-ink);
     font-size: 13.5px;
     outline: none;
     transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .av-input::placeholder {
-    color: #5d7569;
+    color: #7A8A81;
 }
 
 .av-input:focus {
-    border-color: #35d68f;
-    box-shadow: 0 0 0 3px rgba(53, 214, 143, 0.14);
+    border-color: var(--av-input-focus);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--av-input-focus) 14%, transparent);
 }
 
 .av-field-error :deep(p),
 .av-field-error {
-    color: #fb7185 !important;
+    color: #B91C1C !important;
     font-size: 11.5px;
     margin: 0;
 }
@@ -442,18 +513,9 @@ const submit = () => {
     align-items: center;
     gap: 8px;
     font-size: 12px;
-    color: #8ea69a;
+    color: var(--av-muted);
     cursor: pointer;
     user-select: none;
-}
-
-.av-remember :deep(input[type='checkbox']) {
-    width: 15px;
-    height: 15px;
-    border-radius: 4px;
-    border: 1px solid rgba(141, 167, 154, 0.35);
-    background: #080f0c;
-    accent-color: #4ade80;
 }
 
 .av-submit-btn {
@@ -462,8 +524,8 @@ const submit = () => {
     margin-top: 2px;
     border: 0;
     border-radius: 10px;
-    background: #5ce085;
-    color: #07140c;
+    background: var(--av-primary);
+    color: var(--av-primary-ink);
     font-size: 13.5px;
     font-weight: 700;
     cursor: pointer;
@@ -471,7 +533,7 @@ const submit = () => {
 }
 
 .av-submit-btn:hover:not(:disabled) {
-    background: #72e897;
+    background: var(--av-primary-hover);
 }
 
 .av-submit-btn:active:not(:disabled) {
@@ -494,11 +556,11 @@ const submit = () => {
 .av-mitra-line {
     margin: 0;
     font-size: 12px;
-    color: #8ea69a;
+    color: var(--av-muted);
 }
 
 .av-register-link {
-    color: #edf6f0;
+    color: var(--av-ink);
     font-weight: 700;
     text-decoration: none;
     margin-left: 3px;
@@ -511,7 +573,7 @@ const submit = () => {
 }
 
 .av-mitra-link {
-    color: #4ade80;
+    color: var(--av-link);
     font-weight: 600;
     text-decoration: none;
     margin-left: 3px;
@@ -520,12 +582,71 @@ const submit = () => {
 .av-login-tagline {
     margin: 16px 0 0;
     font-size: 11.5px;
-    color: #5e7669;
+    color: var(--av-muted);
     text-align: center;
 }
 
-/* Optimasi khusus layar HP sempit (363 px ke bawah) */
-@media (max-width: 420px) {
+/* Dark mode */
+:global(html[data-theme='dark']) .av-login-page {
+    --av-page-bg:
+        radial-gradient(ellipse 80% 55% at 50% 0%, rgba(28, 51, 39, 0.45) 0%, transparent 65%),
+        linear-gradient(180deg, #08110D 0%, #070E0B 55%, #060B09 100%);
+    --av-card-bg: #1C3327;
+    --av-card-border: rgba(92, 214, 156, 0.28);
+    --av-card-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+    --av-ink: #ECF3EE;
+    --av-muted: #97AEA1;
+    --av-input-bg: #102018;
+    --av-input-border: rgba(151, 174, 161, 0.28);
+    --av-input-focus: #5CD69C;
+    --av-primary: #4CC98D;
+    --av-primary-hover: #62D89F;
+    --av-primary-ink: #07140D;
+    --av-link: #5CD69C;
+    --av-google-bg: #14241C;
+    --av-google-hover: #182D22;
+    --av-close-bg: #14241C;
+}
+
+:global(html[data-theme='dark']) .av-logo-light {
+    display: none;
+}
+
+:global(html[data-theme='dark']) .av-logo-dark {
+    display: block;
+}
+
+:global(html[data-theme='dark']) .av-stars-sm {
+    background-image:
+        radial-gradient(1px 1px at 12% 18%, rgba(210, 240, 224, 0.45), transparent),
+        radial-gradient(1px 1px at 26% 72%, rgba(210, 240, 224, 0.35), transparent),
+        radial-gradient(1px 1px at 78% 24%, rgba(210, 240, 224, 0.4), transparent),
+        radial-gradient(1px 1px at 88% 66%, rgba(210, 240, 224, 0.35), transparent),
+        radial-gradient(1px 1px at 42% 12%, rgba(210, 240, 224, 0.25), transparent),
+        radial-gradient(1px 1px at 64% 86%, rgba(210, 240, 224, 0.35), transparent),
+        radial-gradient(1px 1px at 8% 48%, rgba(210, 240, 224, 0.35), transparent),
+        radial-gradient(1px 1px at 93% 40%, rgba(210, 240, 224, 0.35), transparent);
+}
+
+:global(html[data-theme='dark']) .av-stars-md {
+    background-image:
+        radial-gradient(1.5px 1.5px at 18% 34%, rgba(92, 214, 156, 0.45), transparent),
+        radial-gradient(1.5px 1.5px at 84% 19%, rgba(92, 214, 156, 0.35), transparent),
+        radial-gradient(1.5px 1.5px at 14% 82%, rgba(226, 244, 233, 0.4), transparent),
+        radial-gradient(1.5px 1.5px at 86% 78%, rgba(226, 244, 233, 0.35), transparent);
+}
+
+:global(html[data-theme='dark']) .av-orbit-ring {
+    border-color: rgba(92, 214, 156, 0.08);
+}
+
+:global(html[data-theme='dark']) .av-field-error :deep(p),
+:global(html[data-theme='dark']) .av-field-error {
+    color: #F87171 !important;
+}
+
+/* Optimasi layar HP */
+@media (max-width: 480px) {
     .av-login-main {
         padding: 16px 12px;
     }
@@ -539,8 +660,13 @@ const submit = () => {
     }
 
     .av-login-card {
-        padding: 20px 16px 18px;
-        border-radius: 12px;
+        padding: 16px 16px 18px;
+        border-radius: 14px;
+    }
+
+    .av-close-btn {
+        min-height: 36px;
+        padding: 5px 12px;
     }
 
     .av-card-header h1 {
@@ -549,32 +675,6 @@ const submit = () => {
 
     .av-card-header p {
         font-size: 12.5px;
-    }
-
-    .av-google-btn {
-        margin-top: 14px;
-        min-height: 40px;
-    }
-
-    .av-divider {
-        margin: 12px 0;
-    }
-
-    .av-login-form {
-        gap: 11px;
-    }
-
-    .av-input,
-    .av-submit-btn {
-        min-height: 40px;
-    }
-
-    .av-card-links {
-        margin-top: 14px;
-    }
-
-    .av-login-tagline {
-        margin-top: 12px;
     }
 }
 

@@ -244,6 +244,10 @@ Route::middleware(['auth', 'verified', 'premium:terminal'])->group(function () {
 Route::get('/api/terminal/flow-sme/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalFlowController::class, 'show'])
     ->name('terminal.flow-sme');
 
+Route::get('/api/terminal/content/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalContentController::class, 'show'])
+    ->middleware(['auth', 'verified', 'premium:terminal'])
+    ->name('terminal.content');
+
 // Market Tickers API for News Marquee
 Route::get('/api/market-tickers', [\App\Http\Controllers\EmitenHubController::class, 'tickers'])->name('emiten.tickers');
 
@@ -335,7 +339,6 @@ Route::middleware(['auth'])->prefix('mitra')->name('mitra.')->group(function () 
             Route::post('articles/upload-editor-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadEditorImage'])->name('articles.upload-image');
             Route::post('articles/upload-base64-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
             Route::delete('articles/bulk-delete', [\App\Http\Controllers\Mitra\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');
-            Route::patch('articles/{article}/toggle-editor-pick', [\App\Http\Controllers\Mitra\ArticleController::class, 'toggleEditorPick'])->name('articles.toggle-editor-pick');
             Route::resource('articles', \App\Http\Controllers\Mitra\ArticleController::class);
 
             Route::delete('researches/bulk-delete', [\App\Http\Controllers\Mitra\ResearchController::class, 'bulkDestroy'])->name('researches.bulk-destroy');
@@ -352,6 +355,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
     // Shared Routes for Admin & Tim Internal
     Route::middleware(['auth', 'role:admin|tim_internal'])->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/google-analytics', [DashboardController::class, 'googleAnalytics'])->name('dashboard.google-analytics');
+        Route::get('/dashboard/ads-export', [\App\Http\Controllers\AdTrackingController::class, 'exportCsv'])->name('dashboard.ads-export');
+        Route::post('/dashboard/ads-campaign', [\App\Http\Controllers\AdTrackingController::class, 'updateCampaign'])->name('dashboard.ads-campaign');
 
         // Katalog Riset
         Route::delete('katalog-riset/bulk-delete', [\App\Http\Controllers\Admin\ResearchController::class, 'bulkDestroy'])->name('katalog-riset.bulk-destroy');

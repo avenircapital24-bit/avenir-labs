@@ -4,7 +4,27 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <meta name="theme-color" content="#090b0a">
+        <meta name="theme-color" content="#08110D">
+        <script>
+            (function () {
+                var savedTheme = null;
+                try {
+                    savedTheme = localStorage.getItem('avenir-theme');
+                } catch (e) {}
+                var theme = savedTheme === 'light' ? 'light' : 'dark';
+                var root = document.documentElement;
+                root.dataset.theme = theme;
+                if (theme === 'dark') {
+                    root.classList.add('dark');
+                } else {
+                    root.classList.remove('dark');
+                }
+                var metaTheme = document.querySelector('meta[name="theme-color"]');
+                if (metaTheme) {
+                    metaTheme.setAttribute('content', theme === 'dark' ? '#08110D' : '#F5F8F6');
+                }
+            })();
+        </script>
 
         @php
             $siteNameSetting = \App\Models\Setting::getValue('site_name', 'Avenir Research');
@@ -93,6 +113,17 @@
         <meta name="google-adsense-account" content="ca-pub-7190047001129861">
         <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7190047001129861" crossorigin="anonymous"></script>
 
+        @if(!request()->is('admin*'))
+        <!-- Google Analytics 4 (AvenirLabs Web) -->
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-VVE4HBF826"></script>
+        <script>
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-VVE4HBF826', { send_page_view: true });
+        </script>
+        @endif
+
         @if($jsonLd)
         <!-- Google Search Console Structured Data (JSON-LD) -->
         <script type="application/ld+json">
@@ -109,14 +140,21 @@
         @vite(['resources/js/app.js'])
         <style>
             html, body {
-                background-color: var(--brand-paper, #090b0a) !important;
-                color: var(--brand-ink, #f8fafc);
+                background-color: var(--brand-paper, #08110D) !important;
+                color: var(--brand-ink, #ECF3EE);
                 margin: 0;
                 padding: 0;
             }
+            html[data-theme='light'], html[data-theme='light'] body {
+                background-color: var(--brand-paper, #F5F8F6) !important;
+                color: var(--brand-ink, #101914);
+            }
             #app {
                 min-height: 100vh;
-                background-color: var(--brand-paper, #090b0a);
+                background-color: var(--brand-paper, #08110D);
+            }
+            html[data-theme='light'] #app {
+                background-color: var(--brand-paper, #F5F8F6);
             }
             #app-pre-loader {
                 min-height: 100vh;
@@ -124,11 +162,15 @@
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                background-color: var(--brand-paper, #090b0a);
-                color: var(--brand-ink, #f8fafc);
+                background-color: var(--brand-paper, #08110D);
+                color: var(--brand-ink, #ECF3EE);
                 font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
                 padding: 24px;
                 box-sizing: border-box;
+            }
+            html[data-theme='light'] #app-pre-loader {
+                background-color: var(--brand-paper, #F5F8F6);
+                color: var(--brand-ink, #101914);
             }
             .pre-loader-card {
                 display: flex;
@@ -140,49 +182,48 @@
             }
             .pre-loader-logo-wrap {
                 position: relative;
-                width: 60px;
-                height: 60px;
+                width: 172px;
+                min-height: 96px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                margin-bottom: 18px;
+                margin-bottom: 14px;
             }
             .pre-loader-pulse {
                 position: absolute;
-                inset: -6px;
-                border-radius: 50%;
-                background: radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0) 70%);
+                inset: -10px;
+                border-radius: 9999px;
+                background: radial-gradient(circle, rgba(76, 201, 141, 0.24) 0%, rgba(76, 201, 141, 0) 70%);
                 animation: prePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
             }
             .pre-loader-logo {
-                width: 42px;
-                height: 42px;
+                width: 164px;
+                max-width: 100%;
+                height: auto;
                 object-fit: contain;
                 position: relative;
                 z-index: 2;
-                filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.4));
+                filter: drop-shadow(0 0 12px rgba(76, 201, 141, 0.25));
             }
-            .pre-loader-brand {
-                font-size: 14px;
-                font-weight: 800;
-                letter-spacing: 0.16em;
-                text-transform: uppercase;
-                color: var(--brand-ink, #f8fafc);
-                margin-bottom: 6px;
+            .pre-loader-logo-light {
+                display: none;
             }
-            .pre-loader-brand span {
-                color: var(--brand-emerald, #10b981);
+            html[data-theme='light'] .pre-loader-logo-dark {
+                display: none;
+            }
+            html[data-theme='light'] .pre-loader-logo-light {
+                display: block;
             }
             .pre-loader-sub {
                 font-size: 11px;
-                color: var(--brand-muted, #64748b);
+                color: var(--brand-muted, #97AEA1);
                 letter-spacing: 0.05em;
                 margin-bottom: 22px;
             }
             .pre-loader-track {
                 width: 120px;
                 height: 2px;
-                background: rgba(255, 255, 255, 0.08);
+                background: rgba(151, 174, 161, 0.2);
                 border-radius: 9999px;
                 overflow: hidden;
                 position: relative;
@@ -193,7 +234,7 @@
                 bottom: 0;
                 left: -50%;
                 width: 50%;
-                background: linear-gradient(90deg, transparent, #10b981, #34d399, transparent);
+                background: linear-gradient(90deg, transparent, var(--brand-primary, #4CC98D), var(--brand-accent, #5CD69C), transparent);
                 border-radius: 9999px;
                 animation: preGlide 1.3s ease-in-out infinite;
             }
@@ -225,9 +266,9 @@
                     <div class="pre-loader-card">
                         <div class="pre-loader-logo-wrap">
                             <div class="pre-loader-pulse"></div>
-                            <img src="/favicon.png" alt="Avenir" class="pre-loader-logo" width="42" height="42" />
+                            <img src="/images/logo-lengkap.png" alt="AvenirLabs" class="pre-loader-logo pre-loader-logo-dark" width="164" height="102" />
+                            <img src="/images/logo-lengkap-light.png" alt="AvenirLabs" class="pre-loader-logo pre-loader-logo-light" width="164" height="102" />
                         </div>
-                        <div class="pre-loader-brand">AVENIR <span>RESEARCH</span></div>
                         <div class="pre-loader-sub">Platform Intelijensi Pasar Modal</div>
                         <div class="pre-loader-track">
                             <div class="pre-loader-line"></div>

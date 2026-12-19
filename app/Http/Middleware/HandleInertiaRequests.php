@@ -119,6 +119,7 @@ class HandleInertiaRequests extends Middleware
                 'status' => $request->session()->get('status'),
                 'generated_news' => $request->session()->get('generated_news'),
                 'preview_slug' => $request->session()->get('preview_slug'),
+                'ga4_event' => $request->session()->get('ga4_event'),
             ],
         ];
     }

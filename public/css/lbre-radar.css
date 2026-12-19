@@ -15,14 +15,14 @@
 .lbMeta{font-size:11.5px;color:var(--muted);margin:2px 0 10px}
 .lbTwo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .lbTwo>.lbBox,.lbTwo>div>.lbBox:first-child{margin-top:12px}
-.lbBar{display:flex;height:14px;border-radius:4px;overflow:hidden;background:#1a2320;margin:6px 0 10px}
+.lbBar{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--card2,#1a2320);margin:6px 0 10px}
 .lbBar i{display:block;height:100%}
 .lbLeg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:var(--ink2,#B6B6B0)}
 .lbLeg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
 .lbLeg b{color:var(--ink);font-weight:700;margin-left:3px}
 .lbK{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 52px 104px;gap:8px;align-items:center;font-size:11.5px;padding:3px 0;color:var(--ink2,#B6B6B0)}
 .lbK .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lbK .br{height:6px;background:#1a2320;border-radius:3px;overflow:hidden}.lbK .br i{display:block;height:100%;background:var(--green)}
+.lbK .br{height:6px;background:var(--card2,#1a2320);border-radius:3px;overflow:hidden}.lbK .br i{display:block;height:100%;background:var(--green)}
 .lbK .vl{text-align:right;color:var(--ink);font-weight:700}.lbK .sh{text-align:right;color:var(--muted)}
 .lbMore{display:none}.lbBox.open .lbMore{display:grid}
 .lbAll{font-size:11.5px;color:var(--green);font-weight:600;cursor:pointer;margin-top:6px}
@@ -36,8 +36,8 @@
 .lbTwoC{gap:18px}
 .lbChart{min-width:0}.lbCT{font-size:11.5px;color:var(--ink2,#B6B6B0);margin-bottom:2px}
 .lbChart svg{overflow:visible;display:block}
-.lbCV{font-size:10.5px;fill:#EAEAE7;font-family:var(--sans);font-weight:700}
-.lbCX{font-size:10px;fill:#7C7C76;font-family:var(--sans)}
+.lbCV{font-size:10.5px;fill:var(--ink,#EAEAE7);font-family:var(--sans);font-weight:700}
+.lbCX{font-size:10px;fill:var(--muted,#7C7C76);font-family:var(--sans)}
 
 .lbIC{position:relative}
 .lbICh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
@@ -45,16 +45,16 @@
 .lbICv span{font-size:13px;font-weight:700;margin-left:6px}
 .lbICv .lbICs{font-weight:400;margin-left:4px}
 .lbICs{font-size:11px;color:var(--muted);font-weight:400}
-.lbSeg{display:flex;background:#121a17;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.lbSeg{display:flex;background:var(--inset,#121a17);border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .lbSeg button{background:none;border:0;color:var(--muted);font:600 11.5px var(--sans);padding:6px 12px;cursor:pointer}
-.lbSeg button.on{background:#1b2723;color:var(--green)}
+.lbSeg button.on{background:var(--card2,#1b2723);color:var(--green)}
 .lbPills{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
 .lbPills button{background:transparent;border:1px solid var(--line);border-radius:14px;color:var(--ink2,#B6B6B0);font:600 11.5px var(--sans);padding:5px 11px;cursor:pointer}
 .lbPills button.on{background:rgba(255,255,255,.03)}
 .lbSvg{position:relative;margin-top:6px}
 .lbSvg svg{display:block;cursor:crosshair}
 .lbAx{font:10.5px var(--sans);fill:#7C8A84}.lbAxOff{fill:#3E4A45}
-.lbTip{position:absolute;display:none;pointer-events:none;min-width:150px;max-width:190px;background:rgba(14,20,18,.97);border:1px solid #2E3B36;border-radius:8px;padding:8px 10px;font-size:11.5px;color:var(--ink2,#B6B6B0);box-shadow:0 10px 26px rgba(0,0,0,.5);z-index:5}
+.lbTip{position:absolute;display:none;pointer-events:none;min-width:150px;max-width:190px;background:var(--card,rgba(14,20,18,.97));border:1px solid var(--line2,#2E3B36);border-radius:8px;padding:8px 10px;font-size:11.5px;color:var(--ink2,#B6B6B0);box-shadow:0 10px 26px rgba(0,0,0,.5);z-index:5}
 .lbTip b{color:var(--ink);font-size:12px}.lbTv{font-size:16px;font-weight:700;margin:3px 0 2px}.lbTn{font-size:10.5px;color:var(--muted);margin-top:3px}
 
 .lbBv{font:9px var(--sans)}
@@ -77,27 +77,27 @@
 .pfL { color: inherit; border-bottom: 1px dotted rgba(182, 182, 176, .45); cursor: pointer; }
 .pfL:hover { color: var(--green, #46C46E); }
 .pfOv { position: fixed; inset: 0; background: rgba(3, 8, 6, .72); backdrop-filter: blur(3px); z-index: 9000; overflow-y: auto; padding: 4vh 16px; }
-.pfBox { max-width: 980px; margin: 0 auto; background: #0C1511; border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 18px 18px 22px; }
+.pfBox { max-width: 980px; margin: 0 auto; background: var(--card, #0C1511); border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 18px 18px 22px; }
 .pfHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
 .pfT { font-size: 18px; font-weight: 700; color: var(--text, #E8F2EB); }
 .pfS { font-size: 12px; color: var(--muted, #B6B6B0); margin-top: 2px; }
 .pfX { background: transparent; border: 1px solid var(--line, #1E2925); color: var(--muted, #B6B6B0); font-size: 20px; line-height: 1; width: 34px; height: 34px; border-radius: 8px; cursor: pointer; flex-shrink: 0; }
 .pfX:hover { color: var(--text, #fff); }
-.pfBar { height: 6px; background: #1a2320; border-radius: 3px; overflow: hidden; min-width: 70px; }
-.pfBar i { display: block; height: 100%; background: #46C46E; }
+.pfBar { height: 6px; background: var(--card2, #1a2320); border-radius: 3px; overflow: hidden; min-width: 70px; }
+.pfBar i { display: block; height: 100%; background: var(--green, #46C46E); }
 .pfGo:hover { background: rgba(255, 255, 255, .03); }
-.pfTot td { border-top: 1px solid #2a3733; background: rgba(255, 255, 255, .02); }
-.lbBar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #131c18; gap: 1px; }
+.pfTot td { border-top: 1px solid var(--line2, #2a3733); background: var(--inset, rgba(255, 255, 255, .02)); }
+.lbBar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--card2, #131c18); gap: 1px; }
 .lbBar i { display: block; height: 100%; }
 .lbLeg { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 8px; font-size: 11.5px; color: var(--muted, #9fb0a8); }
 .lbLeg span { display: inline-flex; align-items: center; gap: 6px; }
 .lbLeg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
-.lbSeg { display: inline-flex; background: #121a17; border: 1px solid var(--line, #1E2925); border-radius: 7px; overflow: hidden; }
+.lbSeg { display: inline-flex; background: var(--inset, #121a17); border: 1px solid var(--line, #1E2925); border-radius: 7px; overflow: hidden; }
 .lbSeg button { background: none; border: 0; color: var(--muted, #8fa39b); font: 600 11.5px var(--sans, inherit); padding: 6px 12px; cursor: pointer; }
-.lbSeg button.on { background: #1b2723; color: var(--green, #46C46E); }
+.lbSeg button.on { background: var(--card2, #1b2723); color: var(--green, #46C46E); }
 .lbSeg button:disabled { opacity: 0.45; cursor: not-allowed; }
 .gpBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
-.gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
+.gpIn { flex: 1 1 220px; min-width: 0; background: var(--card, #0C1511); border: 1px solid var(--line, #1E2925); color: var(--ink, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
 .gpCard { background: var(--card, #0C1511); border: 1px solid var(--line, #1E2925); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
 .gpCard.open { border-color: rgba(70, 196, 110, .4); }
 .gpHead { display: flex; align-items: center; gap: 12px; cursor: pointer; }
@@ -105,7 +105,7 @@
 .gpT { font-size: 14.5px; font-weight: 700; color: var(--text, #E8F2EB); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gpNum { text-align: right; flex-shrink: 0; }
 .gpV { font-size: 15px; font-weight: 700; color: var(--green, #46C46E); }
-.gpCh { color: var(--muted, #B6B6B0); width: 14px; text-align: center; }
+.gpCh { color: var(--ink2, #B6B6B0); }
 .gpMini { height: 6px; margin: 10px 0 0; }
 .gpBody { margin-top: 12px; border-top: 1px solid var(--line, #1E2925); padding-top: 12px; }
 .gpVia { margin-top: 2px; line-height: 1.35; white-space: normal; }

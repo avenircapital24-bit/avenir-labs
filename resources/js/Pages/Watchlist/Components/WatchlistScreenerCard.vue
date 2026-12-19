@@ -84,9 +84,10 @@ const [badgeCls, badgeLabel] = computed(() => {
 
 <style scoped>
 .card {
-    background: var(--card, #070E0B);
-    border: 1px solid var(--line, #1D2E26);
-    border-radius: 6px;
+    background: var(--card, var(--bg, #08110D));
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
+    box-shadow: none;
     padding: 15px 16px;
     display: flex;
     flex-direction: column;

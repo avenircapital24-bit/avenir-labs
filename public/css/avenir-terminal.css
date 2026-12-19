@@ -11,30 +11,30 @@ html[data-theme="light"] {
     --mono: var(--font-sans) !important;
 
     /* Background & Surface */
-    --bg: #f8fafc !important;
-    --panel: #ffffff !important;
-    --panel-alt: #f1f5f9 !important;
+    --bg: #F5F8F6 !important;
+    --panel: #FFFFFF !important;
+    --panel-alt: #EDF3EF !important;
     --terminal-shell-bg: var(--bg) !important;
 
     /* Border */
-    --border: #cbd5e1 !important;
-    --border-soft: #e2e8f0 !important;
+    --border: #CFDAD3 !important;
+    --border-soft: #E1E9E4 !important;
 
     /* Text */
-    --text: #0f172a !important;
-    --text-dim: #475569 !important;
-    --text-dimmer: #64748b !important;
+    --text: #101914 !important;
+    --text-dim: #52635A !important;
+    --text-dimmer: #677A70 !important;
 
-    /* Accent */
-    --green: #059669 !important;
-    --green-soft: rgba(5, 150, 105, 0.12) !important;
-    --red: #e11d48 !important;
-    --red-soft: rgba(225, 29, 72, 0.12) !important;
-    --amber: #d97706 !important;
-    --amber-soft: rgba(217, 119, 6, 0.12) !important;
-    --blue: #0d9488 !important;
+    /* Status & Data Pasar (terpisah dari warna brand) */
+    --green: #15803D !important;
+    --green-soft: rgba(21, 128, 61, 0.12) !important;
+    --red: #B91C1C !important;
+    --red-soft: rgba(185, 28, 28, 0.12) !important;
+    --amber: #B45309 !important;
+    --amber-soft: rgba(180, 83, 9, 0.12) !important;
+    --blue: #0D9488 !important;
     --blue-soft: rgba(13, 148, 136, 0.12) !important;
-    --pur: #047857 !important;
+    --pur: #1C3327 !important;
 
     /* Alias lama */
     --bg2: var(--panel-alt);
@@ -55,16 +55,25 @@ html[data-theme="light"] {
     --bs: var(--blue-soft);
     --cyn: var(--blue);
 
-    --brand-ink: #101411 !important;
-    --brand-paper: #ffffff !important;
-    --brand-emerald: #007a4d !important;
-    --brand-nav: #4D7C3F !important;
-    --brand-muted: #5c6660 !important;
-    --brand-border: #cbd3cd !important;
-    --brand-surface: #ffffff !important;
-    --brand-soft: #f4f6f4 !important;
-    --brand-header: #ffffff !important;
-    --brand-header-text: #101411 !important;
+    /* Brand tokens selaras app.css */
+    --brand-bg: #F5F8F6 !important;
+    --brand-ink: #101914 !important;
+    --brand-paper: #F5F8F6 !important;
+    --brand-surface: #FFFFFF !important;
+    --brand-card-elevated: #FFFFFF !important;
+    --brand-primary: #1C3327 !important;
+    --brand-primary-hover: #14261D !important;
+    --brand-primary-ink: #FFFFFF !important;
+    --brand-accent: #1C3327 !important;
+    --brand-link: #1C3327 !important;
+    --brand-focus: #1C3327 !important;
+    --brand-emerald: #1C3327 !important;
+    --brand-nav: #2F4A3B !important;
+    --brand-muted: #52635A !important;
+    --brand-border: #CFDAD3 !important;
+    --brand-soft: #EDF3EF !important;
+    --brand-header: #FFFFFF !important;
+    --brand-header-text: #101914 !important;
 }
 
 /* =========================================
@@ -81,30 +90,30 @@ html[data-theme="dark"],
     --mono: var(--font-sans) !important;
 
     /* Background & Surface */
-    --bg: #070e0b !important;
-    --panel: #0e1714 !important;
-    --panel-alt: #13201b !important;
+    --bg: #08110D !important;
+    --panel: #14241C !important;
+    --panel-alt: #1C3327 !important;
     --terminal-shell-bg: var(--bg) !important;
 
     /* Border */
-    --border: #1d2e26 !important;
-    --border-soft: #16231d !important;
+    --border: #263F32 !important;
+    --border-soft: #1B2F25 !important;
 
     /* Text */
-    --text: #e6efe9 !important;
-    --text-dim: #8da79a !important;
-    --text-dimmer: #5a7268 !important;
+    --text: #ECF3EE !important;
+    --text-dim: #97AEA1 !important;
+    --text-dimmer: #677A70 !important;
 
-    /* Accent — samakan dengan palet hijau lama */
-    --green: #35d68f !important;
-    --green-soft: rgba(53, 214, 143, 0.14) !important;
-    --red: #f2596e !important;
-    --red-soft: rgba(242, 89, 110, 0.14) !important;
-    --amber: #e9b44c !important;
-    --amber-soft: rgba(233, 180, 76, 0.14) !important;
-    --blue: #4fb8a4 !important;
+    /* Status & Data Pasar (terpisah dari warna brand) */
+    --green: #34D399 !important;
+    --green-soft: rgba(52, 211, 153, 0.14) !important;
+    --red: #F87171 !important;
+    --red-soft: rgba(248, 113, 113, 0.14) !important;
+    --amber: #FBBF24 !important;
+    --amber-soft: rgba(251, 191, 36, 0.14) !important;
+    --blue: #4FB8A4 !important;
     --blue-soft: rgba(79, 184, 164, 0.14) !important;
-    --pur: #8fd6a8 !important;
+    --pur: #8FD6A8 !important;
 
     /* Alias lama */
     --bg2: var(--panel-alt);
@@ -126,18 +135,26 @@ html[data-theme="dark"],
     --cyn: var(--blue);
 }
 
-/* 2. Override V2 brand tokens untuk dark mode — supaya Navbar V2 ikut palette */
+/* 2. Brand tokens dark mode terpisah dari warna status pasar */
 html[data-theme="dark"] {
-    --brand-ink: var(--text) !important;
-    --brand-paper: var(--panel) !important;
-    --brand-emerald: var(--green) !important;
-    --brand-nav: var(--text-dim) !important;
-    --brand-muted: var(--text-dim) !important;
-    --brand-border: var(--border) !important;
-    --brand-surface: var(--panel-alt) !important;
-    --brand-soft: var(--panel-alt) !important; /* ganti dari #17291F */
-    --brand-header: var(--bg) !important;
-    --brand-header-text: var(--text) !important;
+    --brand-bg: #08110D !important;
+    --brand-ink: #ECF3EE !important;
+    --brand-paper: #08110D !important;
+    --brand-surface: #14241C !important;
+    --brand-card-elevated: #1C3327 !important;
+    --brand-primary: #4CC98D !important;
+    --brand-primary-hover: #62D89F !important;
+    --brand-primary-ink: #07140D !important;
+    --brand-accent: #5CD69C !important;
+    --brand-link: #5CD69C !important;
+    --brand-focus: #5CD69C !important;
+    --brand-emerald: #5CD69C !important;
+    --brand-nav: #B4C8BC !important;
+    --brand-muted: #97AEA1 !important;
+    --brand-border: #263F32 !important;
+    --brand-soft: #101E17 !important;
+    --brand-header: #0B1611 !important;
+    --brand-header-text: #ECF3EE !important;
 }
 
 /* =========================================

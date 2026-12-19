@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\PostAuthRedirect;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,8 +14,18 @@ class VerifyEmailController extends Controller
 {
     private function verifiedRedirect(): RedirectResponse
     {
-        if (Auth::user()?->hasAnyRole(['admin', 'tim_internal'])) {
+        $user = Auth::user();
+
+        if ($user?->hasAnyRole(['admin', 'tim_internal'])) {
             return redirect()->route('admin.dashboard');
+        }
+
+        if ($user?->isEligibleForTrial()) {
+            return PostAuthRedirect::toTrialActivation(
+                null,
+                'Email berhasil diverifikasi! Silakan aktifkan Trial 7 Hari gratis Anda di profil.',
+                verified: true
+            );
         }
 
         // Preserve an existing intended URL (for example, a premium page the

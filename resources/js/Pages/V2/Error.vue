@@ -62,9 +62,9 @@ const openAuth = (tab = 'login') => {
 </template>
 
 <style scoped>
-:global(html) { scroll-behavior: smooth; background: #fff; }
-:global(body) { margin: 0; background: #fff; }
-.error-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+:global(html) { scroll-behavior: smooth; background: var(--brand-paper, #F5F8F6); }
+:global(body) { margin: 0; background: var(--brand-paper, #F5F8F6); }
+.error-page { --emerald: var(--brand-accent, #1C3327); --ink: var(--brand-ink, #111713); --paper: var(--brand-paper, #F5F8F6); min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 .error-page *, .error-page *::before, .error-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .error-page a, .error-page button { color: inherit; }
 .error-page a:focus-visible, .error-page button:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
@@ -75,7 +75,7 @@ const openAuth = (tab = 'login') => {
 .error-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(36px, 6vw, 88px); }
 .eyebrow { margin: 0 0 14px; color: var(--emerald); font-size: 11px; font-weight: 900; letter-spacing: .13em; }
 .error-copy h1 { max-width: 14ch; margin: 0 0 18px; font-size: clamp(36px, 5vw, 70px); font-weight: 900; letter-spacing: -.06em; line-height: .98; text-wrap: balance; }
-.error-description { max-width: 48ch; margin: 0; color: #465049; font-size: 17px; line-height: 1.65; }
+.error-description { max-width: 48ch; margin: 0; color: var(--brand-muted, #465049); font-size: 17px; line-height: 1.65; }
 @media (max-width: 820px) {
   .error-main { padding-inline: 16px; }
   .error-grid { grid-template-columns: 1fr; }

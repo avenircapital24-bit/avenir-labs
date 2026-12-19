@@ -311,17 +311,17 @@ const formatValue = (val) => {
     font-size: 9px;
     letter-spacing: .06em;
     text-transform: uppercase;
-    color: #7C7C76;
+    color: var(--muted, #97AEA1);
     font-weight: 600;
     padding: 7px 8px;
-    border-bottom: 1px solid #2E2E2E;
+    border-bottom: 1px solid var(--line, #263F32);
     white-space: nowrap;
 }
 .tbl td {
     text-align: right;
     padding: 8px 8px;
-    border-bottom: 1px solid #242424;
-    color: #B6B6B0;
+    border-bottom: 1px solid var(--line, #263F32);
+    color: var(--ink2, #B4C8BC);
     white-space: nowrap;
 }
 .tbl tr:last-child td {
@@ -331,29 +331,29 @@ const formatValue = (val) => {
     text-align: left;
 }
 .tbl td.v {
-    color: #EAEAE7;
+    color: var(--ink, #ECF3EE);
     font-weight: 600;
 }
 .tkr {
-    color: #EAEAE7;
+    color: var(--ink, #ECF3EE);
     font-weight: 700;
     font-size: 12.5px;
 }
 .tnm {
     display: block;
     font-size: 10px;
-    color: #565651;
+    color: var(--faint, #677A70);
     margin-top: 2px;
     max-width: 190px;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.up { color: #46C46E; }
-.dn { color: #E2705C; }
+.up { color: var(--green, #34D399); }
+.dn { color: var(--red, #F87171); }
 .empty {
     padding: 16px 4px;
     font-size: 11.5px;
-    color: #565651;
+    color: var(--faint, #677A70);
     text-align: center;
 }
 .conf {
@@ -363,27 +363,27 @@ const formatValue = (val) => {
     min-width: 22px;
     height: 20px;
     padding: 0 6px;
-    border-radius: 5px;
-    background: #1C1C1C;
-    border: 1px solid #2E2E2E;
-    color: #7C7C76;
+    border-radius: 4px;
+    background: var(--card2, #1C3327);
+    border: 1px solid var(--line, #263F32);
+    color: var(--muted, #97AEA1);
     font-size: 11px;
     font-weight: 700;
     cursor: pointer;
     transition: border-color 0.12s, color 0.12s;
 }
 .conf.hi {
-    background: rgba(70, 196, 110, 0.12);
-    border-color: #2E9E55;
-    color: #46C46E;
+    background: var(--greensoft, rgba(52, 211, 153, 0.14));
+    border-color: var(--green2, #2BBF7E);
+    color: var(--green, #34D399);
 }
 .conf.neg {
-    background: rgba(226, 112, 92, 0.12);
-    border-color: rgba(226, 112, 92, 0.4);
-    color: #E2705C;
+    background: var(--redsoft, rgba(248, 113, 113, 0.14));
+    border-color: rgba(248, 113, 113, 0.4);
+    color: var(--red, #F87171);
 }
 .conf:hover {
-    border-color: #2E9E55;
-    color: #46C46E;
+    border-color: var(--green2, #2BBF7E);
+    color: var(--green, #34D399);
 }
 </style>

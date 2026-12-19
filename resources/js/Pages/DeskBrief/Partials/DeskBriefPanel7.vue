@@ -49,7 +49,7 @@
             <div v-for="(item, i) in legendItems" :key="item.s.key" :class="['rrgli', mode === 'stock' ? 'stk' : '', off.has(item.originalIndex) ? 'off' : '']" :title="item.title" @click="toggleItem(item.originalIndex)" @mouseenter="hover = item.originalIndex" @mouseleave="hover = -1">
               <span class="dot" :style="{ background: item.s.color }"></span>
               <span :class="mode === 'stock' ? 'cd' : 'nm'">{{ item.s.lbl }}</span>
-              <span v-if="mode === 'stock'" class="ch" :style="{ color: item.s.chg >= 0 ? '#35D68F' : '#F2596E' }">{{ item.s.chg >= 0 ? '+' : '' }}{{ item.s.chg.toFixed(1) }}%</span>
+              <span v-if="mode === 'stock'" class="ch" :style="{ color: item.s.chg >= 0 ? 'var(--green)' : 'var(--red)' }">{{ item.s.chg >= 0 ? '+' : '' }}{{ item.s.chg.toFixed(1) }}%</span>
               <span :class="['q', item.qc]">{{ item.qs }}</span>
               <span v-if="item.ev" :class="['rotbadge', item.ev.status]">{{ item.ev.status === 'fresh' ? 'BARU' : '✓ ' + item.ev.dwell + 'x' }}</span>
             </div>
@@ -111,9 +111,9 @@ const activeRotev = computed(() => {
 
 const PAL = ['#C9A227', '#F2596E', '#35D68F', '#E9B44C', '#4EA8C9', '#8FD4A8', '#A98BD0', '#6BC5C0', '#D08BA8', '#7C9BE0', '#B0B0A8', '#E09A6B', '#79C7E8', '#C4A6E0', '#8FBF7A', '#E0728F', '#6FAFD0', '#D4C06A', '#9AD0B0', '#C08BB0'];
 const PAD = { l: 52, r: 16, t: 16, b: 34 };
-const QC = { LEADING: ['q-lead', '#35D68F'], WEAKENING: ['q-weak', '#E9B44C'], LAGGING: ['q-lag', '#F2596E'], IMPROVING: ['q-imp', '#4EA8C9'] };
+const QC = { LEADING: ['q-lead', 'var(--green)'], WEAKENING: ['q-weak', 'var(--amber)'], LAGGING: ['q-lag', 'var(--red)'], IMPROVING: ['q-imp', 'var(--blue)'] };
 const QS = { LEADING: 'Lead', WEAKENING: 'Weak', LAGGING: 'Lag', IMPROVING: 'Impr' };
-const QARR = { LEADING: '#35D68F', WEAKENING: '#E9B44C', LAGGING: '#F2596E', IMPROVING: '#4EA8C9' };
+const QARR = { LEADING: 'var(--green)', WEAKENING: 'var(--amber)', LAGGING: 'var(--red)', IMPROVING: 'var(--blue)' };
 
 let ctx = null;
 let W = 1096, H = 470, PW = 0, PH = 0;
@@ -121,6 +121,55 @@ let B = null;
 let S = [];
 const sVersion = ref(0);
 let N = 0;
+let themeObserver = null;
+
+const getCanvasTheme = () => {
+  const root = typeof document !== 'undefined' ? document.documentElement : null;
+  const themeAttr = root?.getAttribute('data-theme');
+  const isDark = themeAttr === 'dark' || (themeAttr !== 'light' && Boolean(root?.classList.contains('dark')));
+
+  if (!isDark) {
+    return {
+      isDark: false,
+      quadFillAlpha: '14',
+      quadText: {
+        LEADING: '#15803D',
+        WEAKENING: '#B45309',
+        LAGGING: '#B91C1C',
+        IMPROVING: '#0369A1',
+      },
+      quadTextAlpha: 'D9',
+      gridStroke: '#CBD5D0',
+      axisStroke: '#64748B',
+      tickFill: '#475569',
+      axisTitleFill: '#334155',
+      dotStroke: '#101914',
+      labelFill: '#101914',
+      labelHlFill: '#08110D',
+      labelHalo: 'rgba(255, 255, 255, 0.92)',
+    };
+  }
+
+  return {
+    isDark: true,
+    quadFillAlpha: '0D',
+    quadText: {
+      LEADING: '#35D68F',
+      WEAKENING: '#E9B44C',
+      LAGGING: '#F2596E',
+      IMPROVING: '#4EA8C9',
+    },
+    quadTextAlpha: 'AA',
+    gridStroke: '#1D2E26',
+    axisStroke: '#3A3A3A',
+    tickFill: '#97AEA1',
+    axisTitleFill: '#B4C8BC',
+    dotStroke: '#0A0B0D',
+    labelFill: '#E5E7EB',
+    labelHlFill: '#FFFFFF',
+    labelHalo: 'rgba(8, 17, 13, 0.88)',
+  };
+};
 
 const sx = v => PAD.l + (v - B.x0) / (B.x1 - B.x0) * PW;
 const sy = v => PAD.t + (1 - (v - B.y0) / (B.y1 - B.y0)) * PH;
@@ -248,23 +297,24 @@ const bounds = () => {
 const draw = () => {
   if (!ctx) return;
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const theme = getCanvasTheme();
   B = bounds();
   ctx.clearRect(0, 0, W, H);
   const x100 = sx(100), y100 = sy(100);
-  [['#35D68F', x100, PAD.t, PAD.l + PW - x100, y100 - PAD.t],
-  ['#E9B44C', x100, y100, PAD.l + PW - x100, PAD.t + PH - y100],
-  ['#F2596E', PAD.l, y100, x100 - PAD.l, PAD.t + PH - y100],
-  ['#4EA8C9', PAD.l, PAD.t, x100 - PAD.l, y100 - PAD.t]]
-    .forEach(([c, x, y, w, h]) => { if (w > 0 && h > 0) { ctx.fillStyle = c + '0D'; ctx.fillRect(x, y, w, h); } });
-  
-  ctx.font = isMobile ? '700 11px system-ui' : '700 9px system-ui'; 
+  [[theme.quadText.LEADING, x100, PAD.t, PAD.l + PW - x100, y100 - PAD.t],
+  [theme.quadText.WEAKENING, x100, y100, PAD.l + PW - x100, PAD.t + PH - y100],
+  [theme.quadText.LAGGING, PAD.l, y100, x100 - PAD.l, PAD.t + PH - y100],
+  [theme.quadText.IMPROVING, PAD.l, PAD.t, x100 - PAD.l, y100 - PAD.t]]
+    .forEach(([c, x, y, w, h]) => { if (w > 0 && h > 0) { ctx.fillStyle = c + theme.quadFillAlpha; ctx.fillRect(x, y, w, h); } });
+
+  ctx.font = isMobile ? '700 11px system-ui' : '700 9px system-ui';
   ctx.textBaseline = 'top';
-  [['LEADING', '#35D68F', PAD.l + PW - 8, PAD.t + 6, 'right'],
-  ['WEAKENING', '#E9B44C', PAD.l + PW - 8, PAD.t + PH - (isMobile ? 20 : 16), 'right'],
-  ['LAGGING', '#F2596E', PAD.l + 8, PAD.t + PH - (isMobile ? 20 : 16), 'left'],
-  ['IMPROVING', '#4EA8C9', PAD.l + 8, PAD.t + 6, 'left']]
-    .forEach(([t, c, x, y, al]) => { ctx.fillStyle = c + 'aa'; ctx.textAlign = al; ctx.fillText(t, x, y); });
-  ctx.strokeStyle = '#1D2E26'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+  [['LEADING', theme.quadText.LEADING, PAD.l + PW - 8, PAD.t + 6, 'right'],
+  ['WEAKENING', theme.quadText.WEAKENING, PAD.l + PW - 8, PAD.t + PH - (isMobile ? 20 : 16), 'right'],
+  ['LAGGING', theme.quadText.LAGGING, PAD.l + 8, PAD.t + PH - (isMobile ? 20 : 16), 'left'],
+  ['IMPROVING', theme.quadText.IMPROVING, PAD.l + 8, PAD.t + 6, 'left']]
+    .forEach(([t, c, x, y, al]) => { ctx.fillStyle = c + theme.quadTextAlpha; ctx.textAlign = al; ctx.fillText(t, x, y); });
+  ctx.strokeStyle = theme.gridStroke; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
   const spX = B.x1 - B.x0, stepX = spX > 10 ? 4 : spX > 5 ? 2 : spX > 2 ? 1 : spX > 0.8 ? 0.2 : 0.1;
   const spY = B.y1 - B.y0, stepY = spY > 10 ? 4 : spY > 5 ? 2 : spY > 2 ? 1 : spY > 0.8 ? 0.2 : 0.1;
   for (let v = Math.ceil(B.x0 / stepX) * stepX; v < B.x1; v += stepX) {
@@ -276,15 +326,15 @@ const draw = () => {
     const Y = Math.round(sy(v)) + .5; ctx.beginPath(); ctx.moveTo(PAD.l, Y); ctx.lineTo(PAD.l + PW, Y); ctx.stroke();
   }
   ctx.setLineDash([]);
-  ctx.strokeStyle = '#3A3A3A'; ctx.lineWidth = 1.2;
+  ctx.strokeStyle = theme.axisStroke; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(Math.round(x100) + .5, PAD.t); ctx.lineTo(Math.round(x100) + .5, PAD.t + PH); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(PAD.l, Math.round(y100) + .5); ctx.lineTo(PAD.l + PW, Math.round(y100) + .5); ctx.stroke();
-  ctx.font = isMobile ? '10px system-ui' : '9px system-ui'; ctx.fillStyle = '#565651';
+  ctx.font = isMobile ? '10px system-ui' : '9px system-ui'; ctx.fillStyle = theme.tickFill;
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   for (let v = Math.ceil(B.x0 / stepX) * stepX; v < B.x1; v += stepX) ctx.fillText(v.toFixed(stepX < 1 ? 1 : 0), sx(v), PAD.t + PH + 7);
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   for (let v = Math.ceil(B.y0 / stepY) * stepY; v < B.y1; v += stepY) ctx.fillText(v.toFixed(stepY < 1 ? 1 : 0), PAD.l - 8, sy(v));
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#7C7C76'; ctx.font = isMobile ? '700 10px system-ui' : '700 9px system-ui';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = theme.axisTitleFill; ctx.font = isMobile ? '700 10px system-ui' : '700 9px system-ui';
   ctx.fillText('RS-RATIO  →  kekuatan relatif', PAD.l + PW / 2, PAD.t + PH + 18);
   ctx.save(); ctx.translate(13, PAD.t + PH / 2); ctx.rotate(-Math.PI / 2);
   ctx.textBaseline = 'top'; ctx.fillText('RS-MOMENTUM  →  arah', 0, 0); ctx.restore();
@@ -315,67 +365,159 @@ const draw = () => {
     ctx.beginPath();
     ctx.arc(X, Y, hl ? (isMobile ? 8 : 6) : (isMobile ? 6 : 4.5), 0, 6.284);
     ctx.fill();
-    ctx.strokeStyle = '#0A0B0D';
+    ctx.strokeStyle = theme.dotStroke;
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
     s._hx = X; s._hy = Y;
     if (!many || hl || !dim) {
-      labelList.push({ s, X, Y, hl, dim, renderColor, isRight: X >= x100 });
+      labelList.push({ s, X, Y, hl, dim, renderColor });
     }
     ctx.globalAlpha = 1;
   });
 
-  // Vertical Collision Avoidance Layout for Labels (PRD Sec 7.7)
-  const layoutGroup = group => {
-    group.sort((a, b) => a.Y - b.Y);
-    const minGap = isMobile ? 16 : 14;
-    for (let i = 0; i < group.length; i++) {
-      group[i].targetY = group[i].Y;
-    }
-    for (let i = 1; i < group.length; i++) {
-      if (group[i].targetY < group[i - 1].targetY + minGap) {
-        group[i].targetY = group[i - 1].targetY + minGap;
-      }
-    }
-    const maxAllowedY = PAD.t + PH - (isMobile ? 12 : 8);
-    if (group.length && group[group.length - 1].targetY > maxAllowedY) {
-      const shift = group[group.length - 1].targetY - maxAllowedY;
-      for (let i = 0; i < group.length; i++) {
-        group[i].targetY -= shift;
-      }
-    }
-    for (let i = group.length - 2; i >= 0; i--) {
-      if (group[i].targetY > group[i + 1].targetY - minGap) {
-        group[i].targetY = group[i + 1].targetY - minGap;
-      }
-    }
-    group.forEach(item => {
-      ctx.globalAlpha = item.dim ? 0.28 : 1;
-      ctx.font = (item.hl ? '700 ' : '600 ') + (isMobile ? '11px sans-serif' : '9.5px sans-serif');
-      const offsetX = item.isRight ? (isMobile ? 18 : 14) : (isMobile ? -18 : -14);
-      const lx = item.X + offsetX;
-      const ly = item.targetY;
+  // Boundary-aware 2D collision avoidance so labels never leave the plot or overlap
+  const minX = PAD.l + 6;
+  const maxX = PAD.l + PW - 6;
+  const minY = PAD.t + (isMobile ? 24 : 18);
+  const maxY = PAD.t + PH - (isMobile ? 26 : 20);
+  const offset = isMobile ? 15 : 13;
+  const boxH = isMobile ? 13 : 11.5;
 
-      // Elbow pointer line extending from dot outwards
-      ctx.strokeStyle = (item.renderColor || item.s.color) + 'aa';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(item.X, item.Y);
-      ctx.lineTo(item.X + (item.isRight ? 8 : -8), ly);
-      ctx.lineTo(lx - (item.isRight ? 2 : -2), ly);
-      ctx.stroke();
-
-      ctx.textAlign = item.isRight ? 'left' : 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = item.hl ? '#FFFFFF' : '#E5E7EB';
-      ctx.fillText(item.s.lbl, lx, ly);
-      ctx.globalAlpha = 1;
-    });
+  const computeBox = (item, placeRight) => {
+    const w = item.textW;
+    let lx;
+    let align;
+    let x0;
+    let x1;
+    if (placeRight) {
+      align = 'left';
+      lx = Math.max(minX, Math.min(item.X + offset, maxX - w));
+      x0 = lx;
+      x1 = lx + w;
+    } else {
+      align = 'right';
+      lx = Math.min(maxX, Math.max(item.X - offset, minX + w));
+      x0 = lx - w;
+      x1 = lx;
+    }
+    return { lx, align, x0, x1 };
   };
 
-  layoutGroup(labelList.filter(l => !l.isRight));
-  layoutGroup(labelList.filter(l => l.isRight));
+  // Sort from outermost horizontal / highlighted first so dense center cluster resolves around outer anchors
+  labelList.forEach((item) => {
+    item.font = (item.hl ? '700 ' : '600 ') + (isMobile ? '10.5px sans-serif' : '9.5px sans-serif');
+    ctx.font = item.font;
+    item.textW = ctx.measureText(item.s.lbl).width;
+
+    let placeRight = item.X >= x100;
+    const leftFits = item.X - offset - item.textW >= minX;
+    const rightFits = item.X + offset + item.textW <= maxX;
+    if (!placeRight && !leftFits && rightFits) {
+      placeRight = true;
+    } else if (placeRight && !rightFits && leftFits) {
+      placeRight = false;
+    }
+    item.placeRight = placeRight;
+    Object.assign(item, computeBox(item, placeRight));
+  });
+
+  const ordered = [...labelList].sort((a, b) => {
+    if (a.hl !== b.hl) return a.hl ? -1 : 1;
+    return a.Y - b.Y;
+  });
+
+  const placed = [];
+  const halfH = boxH / 2;
+  const safeMinY = minY + halfH;
+  const safeMaxY = maxY - halfH;
+
+  const overlapsPlaced = (box, candY, self) => {
+    const padX = 5;
+    const padY = 2.5;
+    for (const p of placed) {
+      if (box.x0 - padX < p.x1 && box.x1 + padX > p.x0) {
+        if (Math.abs(candY - p.ly) < boxH + padY) {
+          return true;
+        }
+      }
+    }
+    // Avoid sitting directly on top of another active dot
+    for (const other of labelList) {
+      if (other === self) continue;
+      if (other.X >= box.x0 - 7 && other.X <= box.x1 + 7 && Math.abs(candY - other.Y) < halfH + 6) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const findBestY = (box, targetY, self) => {
+    const base = Math.max(safeMinY, Math.min(safeMaxY, targetY));
+    if (!overlapsPlaced(box, base, self)) return base;
+    for (let step = 3; step <= Math.max(PH, 120); step += 3) {
+      const down = base + step;
+      if (down <= safeMaxY && !overlapsPlaced(box, down, self)) return down;
+      const up = base - step;
+      if (up >= safeMinY && !overlapsPlaced(box, up, self)) return up;
+    }
+    return base;
+  };
+
+  ordered.forEach((item) => {
+    const primaryBox = { x0: item.x0, x1: item.x1, lx: item.lx, align: item.align };
+    let chosenBox = primaryBox;
+    let chosenY = findBestY(primaryBox, item.Y, item);
+
+    // If primary side forced large displacement (> 22px) and opposite side fits cleanly closer to dot, flip
+    if (Math.abs(chosenY - item.Y) > 22) {
+      const altRight = !item.placeRight;
+      const altRaw = computeBox(item, altRight);
+      const altClear = altRight ? item.X + 8 <= altRaw.x0 : altRaw.x1 <= item.X - 8;
+      if (altClear) {
+        const altY = findBestY(altRaw, item.Y, item);
+        if (Math.abs(altY - item.Y) + 6 < Math.abs(chosenY - item.Y)) {
+          chosenBox = altRaw;
+          chosenY = altY;
+          item.placeRight = altRight;
+        }
+      }
+    }
+
+    item.lx = chosenBox.lx;
+    item.align = chosenBox.align;
+    item.x0 = chosenBox.x0;
+    item.x1 = chosenBox.x1;
+    item.ly = chosenY;
+    placed.push(item);
+  });
+
+  placed.forEach((item) => {
+    ctx.globalAlpha = item.dim ? 0.28 : 1;
+    ctx.font = item.font;
+
+    const edgeX = item.align === 'left' ? item.x0 - 3 : item.x1 + 3;
+    const elbowDir = edgeX >= item.X ? 1 : -1;
+    const elbowSpan = Math.min(7, Math.abs(edgeX - item.X) * 0.55);
+
+    ctx.strokeStyle = (item.renderColor || item.s.color) + (theme.isDark ? 'AA' : 'CC');
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(item.X, item.Y);
+    ctx.lineTo(item.X + elbowDir * elbowSpan, item.ly);
+    ctx.lineTo(edgeX, item.ly);
+    ctx.stroke();
+
+    ctx.textAlign = item.align;
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = theme.labelHalo;
+    ctx.strokeText(item.s.lbl, item.lx, item.ly);
+    ctx.fillStyle = item.hl ? theme.labelHlFill : theme.labelFill;
+    ctx.fillText(item.s.lbl, item.lx, item.ly);
+    ctx.globalAlpha = 1;
+  });
 };
 
 const legendItems = computed(() => {
@@ -453,7 +595,7 @@ const narrativeHtml = computed(() => {
     return '';
   }
   let html = `<div class="hd"><b>⟳ Rotasi Kuadran${mode.value === 'stock' ? ' — ' + activeRrgs.value.short[cur.value] : ''}</b></div>`;
-  const mkEv = (s, ev) => `<div class="ev"><span style="color:${s.color};font-weight:700">${s.lbl}</span><span class="arr">${ev.frm} → </span><b style="color:${QARR[ev.to]}">${ev.to}</b>${ev.status === 'confirmed' ? `<span class="rotbadge confirmed">bertahan ${ev.dwell} sesi</span>` : '<span class="rotbadge fresh">baru, awasi</span>'}</div>`;
+  const mkEv = (s, ev) => `<div class="ev"><span class="ev-dot" style="background:${s.color}"></span><span class="ev-lbl">${s.lbl}</span><span class="arr">${ev.frm} → </span><b style="color:${QARR[ev.to]}">${ev.to}</b>${ev.status === 'confirmed' ? `<span class="rotbadge confirmed">bertahan ${ev.dwell} sesi</span>` : '<span class="rotbadge fresh">baru, awasi</span>'}</div>`;
   if (confirmed.length) html += confirmed.slice(0, 4).map(({ s, ev }) => mkEv(s, ev)).join('');
   if (fresh.length) html += fresh.slice(0, 3).map(({ s, ev }) => mkEv(s, ev)).join('');
   return html;
@@ -539,14 +681,14 @@ const handlePointerPos = (clientX, clientY) => {
   if (bd < touchThreshold && best >= 0) {
     if (hover.value !== best) { hover.value = best; draw(); }
     const s = S[best], L = s.pts[s.pts.length - 1], q = quad(L.x, L.y);
-    let html = `<div class="tn" style="color:${s.color}">${s.lbl}</div>`;
+    let html = `<div class="tn"><span class="tn-dot" style="background:${s.color}"></span><span>${s.lbl}</span></div>`;
     if (mode.value === 'stock') html += `<div style="font-size:9px;color:var(--faint);margin:-2px 0 4px;max-width:150px">${s.full}</div>`;
     html += `<div class="tr"><span>RS-Ratio</span><b>${L.x.toFixed(2)}</b></div>
              <div class="tr"><span>RS-Mom</span><b>${L.y.toFixed(2)}</b></div>
              <div class="tr"><span>Kuadran</span><b style="color:${QC[q][1]}">${q}</b></div>`;
-    if (s.chg != null) html += `<div class="tr"><span>Chg 11 sesi</span><b style="color:${s.chg >= 0 ? '#35D68F' : '#F2596E'}">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}%</b></div>`;
+    if (s.chg != null) html += `<div class="tr"><span>Chg 11 sesi</span><b style="color:${s.chg >= 0 ? 'var(--green)' : 'var(--red)'}">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}%</b></div>`;
     if (s.val != null) html += `<div class="tr"><span>Nilai/hari</span><b>${s.val.toFixed(1)} M</b></div>`;
-    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${s.flow >= 0 ? '#35D68F' : '#F2596E'}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} M</b></div>`;
+    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${s.flow >= 0 ? 'var(--green)' : 'var(--red)'}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} M</b></div>`;
     tipHtml.value = html;
     tipOpacity.value = '1';
 
@@ -582,11 +724,24 @@ onMounted(() => {
   updateCanvasSize();
   window.addEventListener('resize', updateCanvasSize);
   document.addEventListener('click', closeDropdown);
+  if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+    themeObserver = new MutationObserver(() => {
+      draw();
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'class'],
+    });
+  }
 });
 
 onUnmounted(() => {
   window.removeEventListener('resize', updateCanvasSize);
   document.removeEventListener('click', closeDropdown);
+  if (themeObserver) {
+    themeObserver.disconnect();
+    themeObserver = null;
+  }
 });
 
 watch(tail, () => {
@@ -612,10 +767,11 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .rrgwrap{display:grid;grid-template-columns:1fr 232px;gap:16px;margin-top:4px}
 .rrgstage{position:relative;background:var(--bg);border:1px solid var(--border);border-radius:4px;overflow:hidden;min-width:0}
 .rrgstage canvas{display:block;width:100%;height:auto}
-.rrgtip{position:absolute;pointer-events:none;background:#0D0D0Dfa;border:1px solid var(--line3);border-radius:4px;padding:7px 9px;font-size:10px;line-height:1.5;opacity:0;transition:opacity .12s;z-index:5;min-width:132px}
-.rrgtip .tn{font-weight:700;font-size:10.5px;margin-bottom:3px}
-.rrgtip .tr{display:flex;justify-content:space-between;gap:12px;color:var(--muted)}
-.rrgtip .tr b{color:var(--ink2);font-weight:600}
+.rrgtip{position:absolute;pointer-events:none;background:var(--card2);color:var(--ink);border:1px solid var(--border);border-radius:4px;padding:7px 9px;font-size:10px;line-height:1.5;opacity:0;transition:opacity .12s;z-index:5;min-width:132px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.rrgtip :deep(.tn){display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:700;font-size:10.5px;margin-bottom:3px}
+.rrgtip :deep(.tn-dot){width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.rrgtip :deep(.tr){display:flex;justify-content:space-between;gap:12px;color:var(--muted)}
+.rrgtip :deep(.tr b){color:var(--ink2);font-weight:600}
 .rrgside{display:flex;flex-direction:column;gap:9px}
 .rrgctl{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:9px 10px}
 .rrgctl .lab{font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-bottom:6px}
@@ -641,7 +797,9 @@ watch([() => props.rrgSector, () => props.rrgStocks], () => {
 .rrgnarr{background:var(--card);;padding:10px 12px;margin-bottom:11px;font-size:10.5px;line-height:1.6;color:var(--ink2)}
 :deep(.rrgnarr .hd){display:flex;align-items:center;gap:7px;margin-bottom:6px}
 :deep(.rrgnarr .hd b){font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--amber);font-weight:700}
-:deep(.rrgnarr .ev){display:flex;align-items:baseline;gap:6px;padding:3px 0}
+.rrgnarr :deep(.ev){display:flex;align-items:center;gap:6px;padding:3px 0}
+.rrgnarr :deep(.ev-dot){width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.rrgnarr :deep(.ev-lbl){color:var(--ink);font-weight:700}
 :deep(.rrgnarr .ev .arr){color:var(--faint);font-size:9px}
 :deep(.rotbadge){font-size:7.5px;font-weight:700;letter-spacing:.03em;padding:1px 4px;border-radius:3px;margin-left:5px;white-space:nowrap}
 .rotbadge{font-size:7.5px;font-weight:700;letter-spacing:.03em;padding:1px 4px;border-radius:3px;margin-left:5px;white-space:nowrap}

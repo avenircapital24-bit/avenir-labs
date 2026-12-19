@@ -1,11 +1,9 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Clock3, Search, SlidersHorizontal, Sparkles, TrendingUp } from 'lucide-vue-next';
+import { ChevronDown, Search } from 'lucide-vue-next';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
-import HeaderTrialBanner from '@/Components/V2/HeaderTrialBanner.vue';
-import NewMarketStrip from '@/Components/NewMarketStrip.vue';
 
 const props = defineProps({
   articles: { type: Array, default: () => [] },
@@ -17,42 +15,53 @@ const props = defineProps({
 const page = usePage();
 const user = computed(() => page.props.auth?.user ?? null);
 const openAuth = (tab = 'login') => router.visit(tab === 'register' ? '/register' : '/login');
+const cleanCopy = (value) => (typeof value === 'string' ? value.replace(/[—–]/g, '-') : value);
+
 const selectedCategory = ref('Semua');
 const searchQuery = ref('');
 const sortOrder = ref('Terbaru');
-const visibleCount = ref(8);
+const filterOpen = ref(false);
+const visibleCount = ref(10);
+
 const editorialImages = [
   '/images/market-chart.webp',
   '/images/avenir-editorial-desk.webp',
   '/images/home/jakarta-business.webp',
 ];
 
-const splitTopics = (value) => String(value || '')
-  .split(/\s*[·|,;/]\s*/)
-  .map((topic) => topic.trim().replace(/\s+/g, ' '))
-  .filter(Boolean);
+const splitTopics = (value) =>
+  String(value || '')
+    .split(/\s*[·|,;/]\s*/)
+    .map((topic) => topic.trim().replace(/\s+/g, ' '))
+    .filter(Boolean);
 const topicsForArticle = (article) => splitTopics(article.category);
+
 const categories = computed(() => [
   'Semua',
   ...new Set(props.articles.flatMap(topicsForArticle)),
 ]);
-const popularTopics = computed(() => {
-  const counts = new Map();
-  props.articles.forEach((article) => {
-    topicsForArticle(article).forEach((topic) => {
-      counts.set(topic, (counts.get(topic) || 0) + 1);
-    });
-  });
-  return [...counts.entries()]
-    .map(([name, count]) => ({ name, count }))
-    .sort((first, second) => second.count - first.count || first.name.localeCompare(second.name))
-    .slice(0, 10);
+
+const hasFilters = computed(() =>
+  Boolean(searchQuery.value.trim() || selectedCategory.value !== 'Semua' || sortOrder.value !== 'Terbaru'),
+);
+
+const panelFilterCount = computed(() =>
+  [selectedCategory.value !== 'Semua', sortOrder.value !== 'Terbaru'].filter(Boolean).length,
+);
+
+watch([searchQuery, selectedCategory, sortOrder], () => {
+  visibleCount.value = 10;
 });
-const activeFilterCount = computed(() => [
-  Boolean(searchQuery.value),
-  selectedCategory.value !== 'Semua',
-  sortOrder.value !== 'Terbaru',
-].filter(Boolean).length);
+
+const featuredArticle = computed(() => props.articles[0] ?? null);
+const editorialPicks = computed(() => {
+  const featuredId = featuredArticle.value?.id;
+  const picks = props.editorPicks.filter((article) => article.id !== featuredId);
+  const fallback = props.articles.filter(
+    (article) => article.id !== featuredId && !picks.some((pick) => pick.id === article.id),
+  );
+  return [...picks, ...fallback].slice(0, 4);
+});
 
 const filteredArticles = computed(() => {
   let list = [...props.articles];
@@ -60,9 +69,13 @@ const filteredArticles = computed(() => {
     const selected = selectedCategory.value.toLowerCase();
     list = list.filter((article) => topicsForArticle(article).some((topic) => topic.toLowerCase() === selected));
   }
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase();
-    list = list.filter((article) => `${article.title || ''} ${article.excerpt || ''}`.toLowerCase().includes(query));
+  const query = searchQuery.value.trim().toLowerCase();
+  if (query) {
+    list = list.filter((article) =>
+      `${article.title || ''} ${article.excerpt || ''} ${article.category || ''} ${article.badge || ''} ${article.author?.name || ''}`
+        .toLowerCase()
+        .includes(query),
+    );
   }
   return list.sort((a, b) => {
     const first = new Date(a.created_at || a.published_at || 0).getTime();
@@ -71,48 +84,48 @@ const filteredArticles = computed(() => {
   });
 });
 
-const featuredArticle = computed(() => filteredArticles.value[0] ?? null);
-const recentArticles = computed(() => filteredArticles.value.slice(1, visibleCount.value + 1));
-const hasMore = computed(() => filteredArticles.value.length > visibleCount.value + 1);
-const editorialPicks = computed(() => {
-  const featuredId = featuredArticle.value?.id;
-  const picks = props.editorPicks.filter((article) => article.id !== featuredId);
-  const fallback = props.articles.filter((article) => article.id !== featuredId && !picks.some((pick) => pick.id === article.id));
-  return [...picks, ...fallback].slice(0, 4);
+const latestPool = computed(() => {
+  const list = filteredArticles.value;
+  if (!hasFilters.value && list.length > 5) {
+    const featuredIds = new Set(
+      [featuredArticle.value?.id, ...editorialPicks.value.map((pick) => pick.id)].filter(Boolean),
+    );
+    return list.filter((article) => !featuredIds.has(article.id));
+  }
+  return list;
 });
+
+const recentArticles = computed(() => latestPool.value.slice(0, visibleCount.value));
+const hasMore = computed(() => latestPool.value.length > visibleCount.value);
+const articleCountLabel = computed(() => `${latestPool.value.length} artikel`);
+
 const imageForArticle = (article, index = 0) => article.cover_image || editorialImages[index % editorialImages.length];
-const articleHref = (article) => article?.slug ? `/artikel/${article.slug}` : '/artikel';
-const getReadTime = (article) => {
-  if (article.read_time) return article.read_time;
-  const wordCount = `${article.excerpt || article.title || ''}`.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(4, Math.ceil(wordCount / 25));
-};
+const articleHref = (article) => (article?.slug ? `/artikel/${article.slug}` : '/artikel');
 const formatDate = (value) => {
   if (!value) return 'Baru saja';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 };
+
 const resetFilters = () => {
   searchQuery.value = '';
   selectedCategory.value = 'Semua';
   sortOrder.value = 'Terbaru';
-  visibleCount.value = 8;
+  visibleCount.value = 10;
 };
-const selectCategory = (category) => {
-  selectedCategory.value = category;
-  visibleCount.value = 8;
+const loadMore = () => {
+  visibleCount.value += 10;
 };
-const loadMore = () => { visibleCount.value += 6; };
 </script>
 
 <template>
   <Head>
-    <title>Artikel & Insight | Avenir Research</title>
+    <title>Artikel &amp; Insight | Avenir Research</title>
     <meta name="description" content="Artikel, edukasi investasi, dan analisis pasar modal Indonesia dari tim riset Avenir." />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://researchavenir.com/artikel" />
-    <meta property="og:title" content="Artikel & Insight | Avenir Research" />
+    <meta property="og:title" content="Artikel &amp; Insight | Avenir Research" />
     <meta property="og:description" content="Analisis, edukasi investasi, dan perspektif pasar dari Avenir Research." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://researchavenir.com/artikel" />
@@ -151,183 +164,699 @@ const loadMore = () => { visibleCount.value += 6; };
     </component>
   </Head>
 
-  <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
+  <div class="avenir-v2 editorial-bg-theme v2-articles min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
     <a href="#article-main" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="articles" @auth-request="openAuth" />
-    <NewMarketStrip />
 
-    <main id="article-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
-      <header class="grid gap-8 border-b border-brand-border px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,1.9fr)_minmax(260px,0.78fr)] lg:items-stretch lg:gap-16 lg:px-12 lg:py-20">
-        <div class="lg:col-start-1 lg:row-start-1 lg:self-center">
-          <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-emerald">Jurnal Avenir</p>
-          <h1 class="mt-3 max-w-[10ch] text-[clamp(2.8rem,7vw,6.8rem)] font-black leading-[0.9] tracking-[-0.065em] text-brand-ink">
-            Baca Pasar Lebih Utuh.
-          </h1>
-          <p class="mt-6 max-w-[54ch] text-[15px] leading-7 text-brand-muted">
-            Analisis, edukasi investasi, dan perspektif untuk memberi konteks sebelum Anda mengambil keputusan.
+    <main id="article-main" tabindex="-1" class="desk wrap" :class="{ 'desk-results-active': hasFilters }">
+      <header class="desk-title">
+        <div>
+          <h1>Artikel &amp; Insight</h1>
+          <p>Pilihan editor dan analisis dari meja riset Avenir.</p>
+        </div>
+      </header>
+
+      <section class="desk-tools" aria-label="Pencarian dan filter">
+        <div class="desk-tools-bar">
+          <label class="qsearch">
+            <span>Cari artikel</span>
+            <span class="qsearch-field">
+              <Search :size="15" class="qsearch-icon" aria-hidden="true" />
+              <input v-model="searchQuery" type="search" placeholder="Topik, emiten, atau konsep" />
+            </span>
+          </label>
+
+          <button
+            type="button"
+            class="query-toggle"
+            :class="{ 'is-open': filterOpen }"
+            :aria-expanded="filterOpen"
+            aria-controls="article-filter-panel"
+            @click="filterOpen = !filterOpen"
+          >
+            <span>Filter</span>
+            <span v-if="panelFilterCount" class="query-toggle-badge">{{ panelFilterCount }}</span>
+          </button>
+        </div>
+
+        <div v-show="filterOpen" id="article-filter-panel" class="query-panel">
+          <div class="query-grid">
+            <label class="query-field">
+              <span>Kategori</span>
+              <span class="select-wrap">
+                <select v-model="selectedCategory">
+                  <option v-for="category in categories" :key="category" :value="category">{{ category }}</option>
+                </select>
+                <ChevronDown :size="15" class="select-chevron" aria-hidden="true" />
+              </span>
+            </label>
+
+            <label class="query-field">
+              <span>Urutan</span>
+              <span class="select-wrap">
+                <select v-model="sortOrder">
+                  <option value="Terbaru">Terbaru</option>
+                  <option value="Terlama">Terlama</option>
+                </select>
+                <ChevronDown :size="15" class="select-chevron" aria-hidden="true" />
+              </span>
+            </label>
+          </div>
+
+          <div class="filter-footer">
+            <button type="button" class="query-reset" @click="resetFilters">Atur ulang</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="desk-band desk-feature" aria-labelledby="featured-title">
+        <div class="sectionhead">
+          <h2 id="featured-title">Bacaan Pilihan</h2>
+        </div>
+
+        <div v-if="featuredArticle" class="desk-board">
+          <div class="desk-picks">
+            <article class="desk-card">
+              <Link :href="articleHref(featuredArticle)" class="desk-card-link">
+                <img :src="imageForArticle(featuredArticle, 0)" :alt="featuredArticle.title" loading="eager" />
+                <div class="desk-card-body">
+                  <p class="desk-overline">
+                    <span>{{ featuredArticle.badge || featuredArticle.category || 'Insight' }}</span>
+                  </p>
+                  <h3 :title="$formatEditorialTitle(cleanCopy(featuredArticle.title))">
+                    {{ $formatEditorialTitle(cleanCopy(featuredArticle.title)) }}
+                  </h3>
+                  <p v-if="featuredArticle.excerpt" class="editorial-card-summary">
+                    {{ cleanCopy(featuredArticle.excerpt) }}
+                  </p>
+                  <p class="desk-meta editorial-foot">
+                    <time>{{ formatDate(featuredArticle.published_at || featuredArticle.created_at) }}</time>
+                  </p>
+                </div>
+              </Link>
+            </article>
+
+            <div class="desk-pick-rail">
+              <article v-for="(article, index) in editorialPicks" :key="`editor-${article.id}`" class="desk-card compact">
+                <Link :href="articleHref(article)" class="desk-card-link">
+                  <img :src="imageForArticle(article, index + 1)" :alt="article.title" loading="lazy" />
+                  <div class="desk-card-body">
+                    <p class="desk-overline">
+                      <span>{{ article.badge || article.category || 'Pilihan editor' }}</span>
+                    </p>
+                    <h3 :title="$formatEditorialTitle(cleanCopy(article.title))">
+                      {{ $formatEditorialTitle(cleanCopy(article.title)) }}
+                    </h3>
+                    <p v-if="article.excerpt" class="editorial-card-summary">
+                      {{ cleanCopy(article.excerpt) }}
+                    </p>
+                    <p class="desk-meta editorial-foot">
+                      <time>{{ formatDate(article.published_at || article.created_at) }}</time>
+                    </p>
+                  </div>
+                </Link>
+              </article>
+              <p v-if="!editorialPicks.length" class="desk-empty">Pilihan editor akan segera tersedia.</p>
+            </div>
+          </div>
+        </div>
+        <p v-else class="desk-empty">Belum ada artikel yang tersedia.</p>
+      </section>
+
+      <section class="desk-band" aria-labelledby="latest-title">
+        <div class="sectionhead">
+          <h2 id="latest-title">Artikel Terbaru</h2>
+          <span class="desk-count" aria-live="polite">{{ articleCountLabel }}</span>
+        </div>
+
+        <div class="desk-list">
+          <article v-for="(article, index) in recentArticles" :key="article.id" class="desk-card compact">
+            <Link :href="articleHref(article)" class="desk-card-link">
+              <img :src="imageForArticle(article, index)" :alt="article.title" loading="lazy" />
+              <div class="desk-card-body">
+                <p class="desk-overline">
+                  <span>{{ article.badge || article.category || 'Insight' }}</span>
+                </p>
+                <h3 :title="$formatEditorialTitle(cleanCopy(article.title))">
+                  {{ $formatEditorialTitle(cleanCopy(article.title)) }}
+                </h3>
+                <p v-if="article.excerpt" class="editorial-card-summary">
+                  {{ cleanCopy(article.excerpt) }}
+                </p>
+                <p class="desk-meta editorial-foot">
+                  <time>{{ formatDate(article.published_at || article.created_at) }}</time>
+                </p>
+              </div>
+            </Link>
+          </article>
+
+          <p v-if="recentArticles.length === 0" class="desk-empty">
+            Tidak ada hasil untuk pencarian ini.
           </p>
         </div>
 
-        <HeaderTrialBanner
-          default-title="Baca yang premium selama 7 hari."
-          default-description="Akses seluruh artikel premium, Research Desk, Desk Brief, dan Avenir Terminal tanpa biaya selama masa trial."
-          class="lg:col-start-2 lg:row-start-1"
-        />
-      </header>
-
-      <section class="px-4 py-10 sm:px-6 sm:py-14 lg:px-12 lg:py-20" aria-labelledby="featured-title">
-        <div class="mb-7 flex items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
-          <h2 id="featured-title" class="text-[clamp(1.8rem,3.5vw,3.4rem)] font-black leading-none tracking-[-0.055em]">Bacaan Pilihan</h2>
-          <span class="font-mono text-[11px] text-brand-muted">{{ filteredArticles.length }} artikel</span>
-        </div>
-
-        <div v-if="featuredArticle" class="grid gap-7 lg:grid-cols-[1.35fr_1fr]">
-          <Link :href="articleHref(featuredArticle)" class="group min-w-0 border-b-4 border-brand-ink pb-6">
-            <div class="aspect-[16/9] overflow-hidden bg-brand-soft">
-              <img :src="imageForArticle(featuredArticle)" :alt="featuredArticle.title" class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" loading="eager">
-            </div>
-            <div class="pt-5">
-              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-emerald">
-                <span>{{ featuredArticle.badge || featuredArticle.category || 'Insight' }}</span>
-                <span class="text-brand-muted">{{ getReadTime(featuredArticle) }} menit baca</span>
-              </div>
-              <h3 class="mt-3 max-w-[23ch] text-[clamp(1.8rem,3.7vw,3.8rem)] font-black leading-[0.98] tracking-[-0.05em] group-hover:text-brand-emerald">{{ $formatEditorialTitle(featuredArticle.title) }}</h3>
-              <p v-if="featuredArticle.excerpt" class="mt-4 max-w-[62ch] text-[14px] leading-6 text-brand-muted">{{ featuredArticle.excerpt }}</p>
-              <p class="mt-5 font-mono text-[10px] uppercase tracking-[0.08em] text-brand-muted">{{ featuredArticle.author?.name || 'Tim Riset Avenir' }} / {{ formatDate(featuredArticle.published_at || featuredArticle.created_at) }}</p>
-            </div>
-          </Link>
-
-          <div class="grid content-start gap-0 border-t-4 border-brand-ink">
-            <div class="flex items-baseline justify-between gap-4 border-b border-brand-border py-4">
-              <h3 class="text-lg font-black tracking-[-0.03em]">Dari Meja Editor</h3>
-              <span class="font-mono text-[10px] text-brand-muted">{{ editorialPicks.length }} pilihan</span>
-            </div>
-            <Link v-for="(article, index) in editorialPicks" :key="`editor-${article.id}`" :href="articleHref(article)" class="group grid grid-cols-[96px_minmax(0,1fr)] gap-4 border-b border-brand-border py-4">
-              <div class="aspect-[4/3] overflow-hidden bg-brand-soft">
-                <img :src="imageForArticle(article, index + 1)" :alt="article.title" class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" loading="lazy">
-              </div>
-              <div class="min-w-0">
-                <p class="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-brand-emerald">{{ article.badge || article.category || 'Pilihan editor' }}</p>
-                <h3 class="mt-2 line-clamp-3 text-[15px] font-bold leading-5 group-hover:text-brand-emerald">{{ $formatEditorialTitle(article.title) }}</h3>
-                <time class="mt-2 block font-mono text-[10px] text-brand-muted">{{ getReadTime(article) }} menit / {{ formatDate(article.published_at || article.created_at) }}</time>
-              </div>
-            </Link>
-            <p v-if="!editorialPicks.length" class="py-5 text-sm text-brand-muted">Pilihan editor akan segera tersedia.</p>
-          </div>
-        </div>
-        <p v-else class="border border-brand-border px-5 py-10 text-center text-sm text-brand-muted">Belum ada artikel yang tersedia.</p>
-      </section>
-
-      <section class="grid gap-12 border-t border-brand-border px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,1fr)_290px] lg:gap-16 lg:px-12 lg:py-20">
-        <div class="min-w-0">
-          <div class="mb-8 border border-brand-border bg-brand-soft/35 p-4 sm:p-5">
-            <div class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-brand-border pb-4">
-              <div>
-                <h2 class="text-base font-black tracking-[-0.02em]">Temukan Artikel</h2>
-                <p class="mt-1 text-xs text-brand-muted">Cari berdasarkan tema atau kata kunci yang sedang Anda pelajari.</p>
-              </div>
-              <span class="font-mono text-[10px] uppercase tracking-[0.08em] text-brand-muted">{{ activeFilterCount }} filter aktif</span>
-            </div>
-            <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_150px_auto] lg:items-end">
-              <label class="grid gap-2">
-                <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Cari artikel</span>
-                <span class="relative">
-                  <Search :size="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
-                  <input v-model="searchQuery" type="search" placeholder="Topik, emiten, atau konsep" class="h-11 w-full border border-brand-border bg-brand-paper pl-9 pr-3 text-sm text-brand-ink outline-none placeholder:text-brand-muted focus:border-brand-emerald">
-                </span>
-              </label>
-              <label class="grid min-w-0 gap-2">
-                <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Urutkan</span>
-                <span class="relative block min-w-0">
-                  <select v-model="sortOrder" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
-                    <option>Terbaru</option>
-                    <option>Terlama</option>
-                  </select>
-                  <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
-                </span>
-              </label>
-              <button type="button" class="inline-flex h-11 min-w-0 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
-                <SlidersHorizontal :size="14" aria-hidden="true" />
-                Atur ulang
-              </button>
-            </div>
-            <div class="mt-5 grid gap-3 border-t border-brand-border pt-4 sm:grid-cols-[74px_minmax(0,1fr)]">
-              <span class="pt-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Tema</span>
-              <div class="no-scrollbar flex gap-x-5 gap-y-2 overflow-x-auto">
-                <button v-for="category in categories" :key="category" type="button" class="shrink-0 border-b-2 pb-1 text-xs font-semibold transition-colors" :class="selectedCategory === category ? 'border-brand-emerald text-brand-emerald' : 'border-transparent text-brand-muted hover:text-brand-ink'" @click="selectCategory(category)">
-                  {{ category }}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
-            <h2 class="text-[clamp(1.6rem,3vw,2.5rem)] font-black leading-none tracking-[-0.045em]">Artikel Terbaru</h2>
-            <span class="font-mono text-[10px] text-brand-muted" aria-live="polite">{{ recentArticles.length }} tampil</span>
-          </div>
-
-          <div class="divide-y divide-brand-border">
-            <Link v-for="(article, index) in recentArticles" :key="article.id" :href="articleHref(article)" class="group grid min-w-0 gap-5 py-6 sm:grid-cols-[minmax(0,1fr)_160px] sm:items-center">
-              <div class="min-w-0">
-                <p class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-emerald">{{ article.badge || article.category || 'Insight' }}</p>
-                <h3 class="mt-2 max-w-[38ch] text-[20px] font-black leading-tight tracking-[-0.025em] group-hover:text-brand-emerald">{{ $formatEditorialTitle(article.title) }}</h3>
-                <p v-if="article.excerpt" class="mt-2 line-clamp-2 text-sm leading-6 text-brand-muted">{{ article.excerpt }}</p>
-                <time class="mt-3 flex items-center gap-2 font-mono text-[10px] text-brand-muted"><Clock3 :size="12" aria-hidden="true" /> {{ getReadTime(article) }} menit / {{ formatDate(article.published_at || article.created_at) }}</time>
-              </div>
-              <div class="aspect-[16/10] overflow-hidden bg-brand-soft">
-                <img :src="imageForArticle(article, index)" :alt="article.title" class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" loading="lazy">
-              </div>
-            </Link>
-            <p v-if="recentArticles.length === 0" class="px-4 py-12 text-center text-sm text-brand-muted">Tidak ada artikel yang sesuai dengan filter ini.</p>
-          </div>
-          <button v-if="hasMore" type="button" class="mt-7 w-full border border-brand-ink py-3 text-xs font-bold transition hover:bg-brand-ink hover:text-brand-paper active:translate-y-px" @click="loadMore">Muat artikel berikutnya</button>
-        </div>
-
-        <aside class="min-w-0 lg:sticky lg:top-24 lg:self-start" aria-label="Artikel populer dan akses premium">
-          <section class="border-t-4 border-brand-ink pb-8 pt-4">
-            <div class="flex items-baseline justify-between gap-3">
-              <h2 class="text-xl font-black tracking-[-0.03em]">Sedang Dibaca</h2>
-              <BookOpen :size="16" class="text-brand-emerald" aria-hidden="true" />
-            </div>
-            <ol class="mt-3 divide-y divide-brand-border">
-              <li v-for="(article, index) in trendingArticles.slice(0, 5)" :key="`trending-${article.id}`" class="grid grid-cols-[25px_1fr] gap-2 py-3">
-                <span class="font-mono text-[10px] font-bold text-brand-emerald">0{{ index + 1 }}</span>
-                <Link :href="articleHref(article)" class="text-[13px] font-bold leading-5 hover:text-brand-emerald">{{ $formatEditorialTitle(article.title) }}</Link>
-              </li>
-              <li v-if="!trendingArticles.length" class="py-4 text-sm text-brand-muted">Belum ada artikel populer.</li>
-            </ol>
-          </section>
-
-          <section v-if="popularTopics.length" class="border-t-4 border-brand-ink py-6">
-            <h2 class="text-xl font-black tracking-[-0.03em]">Topik Populer</h2>
-            <div class="mt-4 flex flex-wrap gap-2">
-              <button
-                v-for="topic in popularTopics"
-                :key="topic.name"
-                type="button"
-                class="inline-flex min-h-9 items-center gap-2 border px-3 font-mono text-[10px] font-bold uppercase tracking-[0.06em] transition-colors active:translate-y-px"
-                :class="selectedCategory === topic.name ? 'border-brand-ink bg-brand-ink text-brand-paper' : 'border-brand-border bg-brand-paper text-brand-ink hover:border-brand-emerald hover:text-brand-emerald'"
-                :aria-pressed="selectedCategory === topic.name"
-                @click="selectCategory(topic.name)"
-              >
-                <span>{{ topic.name }}</span>
-                <span class="border-l border-current/25 pl-2 text-brand-muted">{{ topic.count }}</span>
-              </button>
-            </div>
-          </section>
-
-          <section class="mt-2 border border-brand-border bg-brand-soft/45 p-5">
-            <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-emerald">Pilih akses</p>
-            <h2 class="mt-3 max-w-[13ch] text-2xl font-black leading-[0.98] tracking-[-0.04em] text-brand-ink">Cari paket yang sesuai cara Anda membaca.</h2>
-            <p class="mt-3 text-[13px] leading-6 text-brand-muted">Bandingkan durasi, harga, dan akses sebelum mulai berlangganan.</p>
-            <Link href="/langganan" class="mt-5 inline-flex min-h-10 w-full items-center justify-between border border-brand-ink bg-brand-ink px-4 text-xs font-black text-brand-paper transition hover:border-brand-emerald hover:bg-brand-emerald hover:text-white active:translate-y-px">
-              Bandingkan paket <ArrowRight :size="14" aria-hidden="true" />
-            </Link>
-          </section>
-        </aside>
+        <button v-if="hasMore" type="button" class="desk-load-more" @click="loadMore">
+          Muat artikel berikutnya
+        </button>
       </section>
     </main>
 
     <Footer />
   </div>
 </template>
+
+<style scoped>
+.desk.wrap {
+  width: min(1190px, calc(100% - 68px));
+  margin-inline: auto;
+  padding: 28px 0 44px;
+}
+
+.desk-title {
+  padding: 2px 0 14px;
+  border-bottom: 1px solid var(--brand-border);
+}
+
+.desk-title h1 {
+  margin: 0 0 6px;
+  font-size: clamp(32px, 4.2vw, 52px);
+  font-weight: 760;
+  line-height: 1.15;
+  letter-spacing: -0.047em;
+  color: var(--brand-ink);
+  text-wrap: balance;
+}
+
+.desk-title p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--brand-muted);
+  font-size: 15px;
+  line-height: 1.58;
+}
+
+/* Discovery tools */
+.desk-tools {
+  margin-top: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--brand-border);
+}
+
+.desk-tools-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.qsearch {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.qsearch > span:first-child,
+.query-field > span:first-child {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--brand-muted);
+}
+
+.qsearch-field {
+  position: relative;
+  display: block;
+}
+
+.qsearch-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--brand-muted);
+  pointer-events: none;
+}
+
+.qsearch input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 6px 12px 6px 36px;
+  border: 1px solid var(--brand-border);
+  border-radius: 6px;
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.qsearch input::placeholder {
+  color: var(--brand-muted);
+}
+
+.qsearch input:focus-visible,
+.query-field select:focus-visible,
+.query-toggle:focus-visible,
+.query-reset:focus-visible,
+.desk-load-more:focus-visible {
+  outline: 2px solid var(--brand-focus);
+  outline-offset: 2px;
+}
+
+.query-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 84px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--brand-border);
+  border-radius: 6px;
+  background: var(--brand-surface);
+  color: var(--brand-accent);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.query-toggle:hover,
+.query-toggle.is-open {
+  background: var(--brand-soft);
+}
+
+.query-toggle-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--brand-primary);
+  color: var(--brand-primary-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.query-panel {
+  margin-top: 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: 8px;
+  background: var(--brand-surface);
+  overflow: hidden;
+}
+
+.query-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+
+.query-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.select-wrap {
+  position: relative;
+  display: block;
+}
+
+.query-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  appearance: none;
+  padding: 6px 32px 6px 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: 6px;
+  background: var(--brand-paper);
+  color: var(--brand-ink);
+  font-size: 13.5px;
+  outline: none;
+}
+
+.select-chevron {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--brand-muted);
+  pointer-events: none;
+}
+
+.filter-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--brand-border);
+  background: var(--brand-soft);
+}
+
+.query-reset {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--brand-border);
+  border-radius: 6px;
+  background: var(--brand-surface);
+  color: var(--brand-accent);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.query-reset:hover {
+  background: var(--brand-paper);
+}
+
+.desk-results-active .desk-feature,
+.desk-results-active .desk-related {
+  display: none;
+}
+
+/* Section heads & bands */
+.desk-band {
+  padding: 20px 0 16px;
+}
+
+.sectionhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sectionhead h2 {
+  margin: 0;
+  font-size: clamp(22px, 2.8vw, 31px);
+  font-weight: 760;
+  line-height: 1.24;
+  letter-spacing: -0.035em;
+  color: var(--brand-ink);
+}
+
+.desk-count {
+  font-size: 13px;
+  color: var(--brand-muted);
+}
+
+/* Bacaan Pilihan */
+.desk-picks {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 20px;
+}
+
+.desk-pick-rail {
+  align-self: start;
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--brand-border);
+}
+
+.desk-card {
+  border: 1px solid var(--brand-border);
+  background: var(--brand-surface);
+  border-radius: 9px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.desk-card-link {
+  display: block;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.desk-card-body {
+  padding: 13px 15px 15px;
+  min-width: 0;
+}
+
+.desk-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--brand-soft);
+}
+
+.desk-overline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--brand-accent);
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.desk-card h3 {
+  margin: 4px 0 7px;
+  font-size: clamp(18px, 2vw, 27px);
+  font-weight: 720;
+  line-height: 1.3;
+  letter-spacing: -0.024em;
+  color: var(--brand-ink);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-block-size: 2lh;
+  max-block-size: 2lh;
+  overflow-wrap: anywhere;
+  transition: color 0.16s ease;
+}
+
+.desk-card-link:hover h3 {
+  color: var(--brand-accent);
+}
+
+.editorial-card-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-block-size: 2lh;
+  max-block-size: 2lh;
+  margin: 2px 0 8px;
+  color: var(--brand-muted);
+  font-size: 0.8125rem;
+  line-height: 1.42;
+}
+
+.desk-meta {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.editorial-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 1.35em;
+  white-space: nowrap;
+}
+
+.editorial-foot span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+/* Compact rows (pick rail & Artikel Terbaru) */
+.desk-card.compact {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--brand-border);
+  background: transparent;
+}
+
+.desk-card.compact .desk-card-link {
+  display: grid;
+  grid-template-columns: 111px minmax(0, 1fr);
+  gap: 13px;
+  align-items: start;
+  padding: 12px 0;
+  height: auto;
+}
+
+.desk-pick-rail .desk-card.compact .desk-card-link {
+  min-height: 107px;
+}
+
+.desk-card.compact .desk-card-body {
+  padding: 0;
+}
+
+.desk-card.compact img {
+  border-radius: 6px;
+}
+
+.desk-card.compact h3 {
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: -0.018em;
+  margin: 3px 0 5px;
+}
+
+/* Artikel Terbaru single-column list */
+.desk-list {
+  border-top: 1px solid var(--brand-border);
+}
+
+.desk-list .desk-card.compact .desk-card-link {
+  grid-template-columns: clamp(112px, 14vw, 148px) minmax(0, 1fr);
+  gap: 16px;
+  padding-block: 13px;
+  min-height: 118px;
+}
+
+.desk-list .desk-card.compact h3 {
+  font-size: clamp(16px, 1.7vw, 21px);
+  line-height: 1.32;
+}
+
+.desk-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--brand-muted);
+  font-size: 14px;
+  border-bottom: 1px solid var(--brand-border);
+}
+
+.desk-load-more {
+  margin-top: 18px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--brand-border);
+  border-radius: 8px;
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.desk-load-more:hover {
+  background: var(--brand-soft);
+  border-color: var(--brand-accent);
+}
+
+/* Tablet breakpoints (640px - 1023px) */
+@media (max-width: 1023px) {
+  .desk.wrap {
+    width: calc(100% - 48px);
+    padding: 22px 0 34px;
+  }
+
+  .desk-picks {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .desk-pick-rail .desk-card.compact .desk-card-link {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 11px;
+  }
+
+  .desk-list .desk-card.compact .desk-card-link {
+    grid-template-columns: clamp(96px, 15vw, 132px) minmax(0, 1fr);
+    gap: 13px;
+  }
+}
+
+/* Mobile breakpoints (<= 720px / <= 639px) */
+@media (max-width: 720px) {
+  .desk.wrap {
+    padding: 16px 0 28px;
+  }
+
+  .desk-title {
+    padding-bottom: 10px;
+  }
+
+  .desk-title h1 {
+    font-size: clamp(28px, 7.5vw, 34px);
+    text-wrap: pretty;
+  }
+
+  .desk-title p {
+    font-size: 14px;
+  }
+
+  .desk-tools {
+    margin-top: 10px;
+  }
+
+  .desk-band {
+    padding: 16px 0 12px;
+  }
+
+  .desk-picks {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .desk-card-body {
+    padding: 12px;
+  }
+
+  .desk-card h3 {
+    font-size: 18px;
+    line-height: 1.34;
+  }
+
+  .desk-card.compact h3,
+  .desk-list .desk-card.compact h3 {
+    font-size: 15.5px;
+    line-height: 1.38;
+  }
+
+  .desk-pick-rail .desk-card.compact .desk-card-link {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 10px;
+    min-height: 96px;
+  }
+
+  .desk-list .desk-card.compact .desk-card-link {
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 10px;
+    min-height: 98px;
+  }
+
+  .editorial-foot {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 639px) {
+  .desk.wrap {
+    width: calc(100% - 32px);
+  }
+}
+
+@media (max-width: 480px) {
+  .query-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

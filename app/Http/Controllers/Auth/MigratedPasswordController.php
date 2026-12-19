@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\PostAuthRedirect;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
@@ -50,6 +51,13 @@ class MigratedPasswordController extends Controller
         if ($user->hasAnyRole(['admin', 'tim_internal'])) {
             return redirect()->route('admin.dashboard')
                 ->with('success', 'Berhasil! Password baru Anda telah kami amankan.');
+        }
+
+        if ($user->hasVerifiedEmail() && $user->isEligibleForTrial()) {
+            return PostAuthRedirect::toTrialActivation(
+                $request,
+                'Berhasil! Password baru Anda telah kami amankan. Silakan aktifkan Trial 7 Hari gratis Anda di profil.'
+            );
         }
 
         return redirect('/')->with('success', 'Berhasil! Password baru Anda telah kami amankan.');

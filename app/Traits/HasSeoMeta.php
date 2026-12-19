@@ -20,11 +20,12 @@ trait HasSeoMeta
     public function getResolvedMetaDescriptionAttribute(): string
     {
         if (!empty($this->meta_description)) {
-            return $this->meta_description;
+            return trim(preg_replace('/\s+/', ' ', strip_tags((string) preg_replace('#<(style|script)\b[^>]*>.*?</\1>#is', ' ', (string) $this->meta_description))));
         }
 
-        $rawText = $this->excerpt ?? $this->subtitle ?? $this->content ?? '';
-        return Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($rawText))), 160);
+        $rawText = (string) ($this->excerpt ?? $this->subtitle ?? $this->content ?? '');
+        $withoutAssets = (string) preg_replace('#<(style|script)\b[^>]*>.*?</\1>#is', ' ', $rawText);
+        return Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($withoutAssets))), 160);
     }
 
     /**

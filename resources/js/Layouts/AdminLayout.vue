@@ -213,12 +213,12 @@ const logout = () => {
 </script>
 
 <template>
-  <div class="admin-layout min-h-screen bg-[#090b0a] text-slate-100 font-sans antialiased relative overflow-hidden">
+  <div class="admin-layout min-h-screen bg-[#08110D] text-slate-100 font-sans antialiased relative overflow-hidden">
     <!-- Mobile Sidebar Backdrop -->
     <div
       v-if="isSidebarOpen"
       @click="isSidebarOpen = false"
-      class="fixed inset-0 z-40 bg-[#090b0a]/80 lg:hidden transition-opacity"
+      class="fixed inset-0 z-40 bg-[#08110D]/80 lg:hidden transition-opacity"
     ></div>
 
     <!-- Sidebar for Mobile and Desktop -->
@@ -226,12 +226,12 @@ const logout = () => {
       :class="[
         isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
         isSidebarCollapsed ? 'lg:w-20' : 'lg:w-72',
-        'fixed top-0 bottom-0 left-0 z-50 w-72 bg-[#121614] border-r border-emerald-950/20 transition-all duration-300 ease-in-out lg:fixed flex flex-col justify-between'
+        'fixed top-0 bottom-0 left-0 z-50 w-72 bg-[#14241C] border-r border-[#263F32] transition-all duration-300 ease-in-out lg:fixed flex flex-col justify-between'
       ]"
     >
       <div class="flex flex-col flex-1 overflow-hidden">
         <!-- Sidebar Header / Logo -->
-        <div :class="[isSidebarCollapsed ? 'lg:px-2 lg:justify-center' : 'px-6 justify-between', 'flex items-center h-20 border-b border-emerald-950/20 shrink-0']">
+        <div :class="[isSidebarCollapsed ? 'lg:px-2 lg:justify-center' : 'px-6 justify-between', 'flex items-center h-20 border-b border-[#263F32] shrink-0']">
           <Link :href="route('admin.dashboard')" class="flex items-center gap-3">
             <img src="/images/logo-navbar-dark.png" :class="[isSidebarCollapsed ? 'h-4' : 'h-6', 'w-auto object-contain transition-all']" alt="AvenirLabs" />
             <div v-if="!isSidebarCollapsed" class="transition-opacity duration-300">
@@ -248,7 +248,7 @@ const logout = () => {
 
         <nav class="admin-sidebar-nav flex-1 px-3 py-6 space-y-6 overflow-y-auto custom-scrollbar">
           <div v-for="group in filteredNavigationGroups" :key="group.title">
-            <h3 v-if="!isSidebarCollapsed" class="admin-sidebar-section-title px-4 text-[10px] font-black tracking-widest text-emerald-600/70 uppercase mb-2">
+            <h3 v-if="!isSidebarCollapsed" class="admin-sidebar-section-title px-4 text-[10px] font-black tracking-widest text-[#5CD69C]/75 uppercase mb-2">
               {{ group.title }}
             </h3>
             <div class="space-y-1.5">
@@ -258,8 +258,8 @@ const logout = () => {
                   :href="item.href"
                   :class="[
                     item.current
-                      ? 'bg-gradient-to-r from-emerald-600/15 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500'
-                      : 'text-slate-450 hover:bg-emerald-900/55 hover:text-slate-200 border-l-4 border-transparent',
+                      ? 'bg-[#1C3327] text-[#5CD69C] border-l-4 border-[#5CD69C]'
+                      : 'text-slate-450 hover:bg-[#1C3327]/60 hover:text-slate-200 border-l-4 border-transparent',
                     isSidebarCollapsed ? 'lg:justify-center lg:px-0' : 'px-4',
                     'admin-sidebar-menu-link group flex items-center py-3.5 text-sm font-semibold rounded-r-xl transition-all duration-300'
                   ]"
@@ -268,7 +268,7 @@ const logout = () => {
                   <component
                     :is="item.icon"
                     :class="[
-                      item.current ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-350',
+                      item.current ? 'text-[#5CD69C]' : 'text-slate-500 group-hover:text-slate-350',
                       isSidebarCollapsed ? 'lg:mr-0' : 'mr-3',
                       'h-5 w-5 flex-shrink-0 transition-transform duration-300 group-hover:scale-105'
                     ]"
@@ -280,8 +280,8 @@ const logout = () => {
                   :href="item.href"
                   :class="[
                     item.current
-                      ? 'bg-gradient-to-r from-emerald-600/15 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500'
-                      : 'text-slate-450 hover:bg-emerald-900/55 hover:text-slate-200 border-l-4 border-transparent',
+                      ? 'bg-[#1C3327] text-[#5CD69C] border-l-4 border-[#5CD69C]'
+                      : 'text-slate-450 hover:bg-[#1C3327]/60 hover:text-slate-200 border-l-4 border-transparent',
                     isSidebarCollapsed ? 'lg:justify-center lg:px-0' : 'px-4',
                     'admin-sidebar-menu-link group flex items-center py-3.5 text-sm font-semibold rounded-r-xl transition-all duration-300'
                   ]"
@@ -290,7 +290,7 @@ const logout = () => {
                   <component
                     :is="item.icon"
                     :class="[
-                      item.current ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-350',
+                      item.current ? 'text-[#5CD69C]' : 'text-slate-500 group-hover:text-slate-350',
                       isSidebarCollapsed ? 'lg:mr-0' : 'mr-3',
                       'h-5 w-5 flex-shrink-0 transition-transform duration-300 group-hover:scale-105'
                     ]"
@@ -304,7 +304,7 @@ const logout = () => {
       </div>
 
       <!-- Sidebar Footer / Template Owner & Profile -->
-      <div :class="[isSidebarCollapsed ? 'lg:p-2' : 'p-4', 'border-t border-emerald-950/20 bg-[#121614]/50']">
+      <div :class="[isSidebarCollapsed ? 'lg:p-2' : 'p-4', 'border-t border-[#263F32] bg-[#14241C]/80']">
         <!-- Collapse Toggle Row -->
         <div :class="[isSidebarCollapsed ? 'lg:px-0 lg:justify-center' : 'px-2 justify-end', 'mb-4 flex items-center transition-opacity duration-300']">
           <!-- Collapse Toggle for Desktop -->
@@ -348,7 +348,7 @@ const logout = () => {
       ]"
     >
       <!-- Top header bar (Sticky Glassmorphic) -->
-      <header class="flex items-center justify-between h-20 px-6 md:px-8 border-b border-emerald-950/20 bg-[#121614]/40 backdrop-blur sticky top-0 z-30">
+      <header class="flex items-center justify-between h-20 px-6 md:px-8 border-b border-[#263F32] bg-[#14241C]/60 backdrop-blur sticky top-0 z-30">
         <div class="flex items-center gap-6 flex-1 max-w-md">
           <button
             @click="isSidebarOpen = true"
@@ -365,7 +365,7 @@ const logout = () => {
             <input
               type="text"
               placeholder="Ketik '/' untuk mencari..."
-              class="w-full bg-[#090b0a] border border-[#090b0a] rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-250 placeholder-slate-550 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors"
+              class="w-full bg-[#08110D] border border-[#263F32] rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-250 placeholder-slate-550 focus:outline-none focus:border-[#5CD69C] focus:ring-1 focus:ring-[#5CD69C] transition-colors"
             />
             <span class="absolute right-3.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-slate-800 text-[10px] font-bold text-slate-500 rounded border border-slate-700">
               /
@@ -402,11 +402,11 @@ const logout = () => {
             <!-- Dropdown Popover -->
             <div
               v-if="isNotificationsOpen"
-              class="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-[#121614] border border-emerald-950/50 shadow-2xl shadow-slate-950/90 p-3 z-50 overflow-hidden transform origin-top-right transition-all"
+              class="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-[#1C3327] border border-[#263F32] shadow-2xl shadow-slate-950/90 p-3 z-50 overflow-hidden transform origin-top-right transition-all"
             >
-              <div class="flex items-center justify-between border-b border-emerald-950/30 pb-2.5 px-2">
+              <div class="flex items-center justify-between border-b border-[#263F32] pb-2.5 px-2">
                 <div class="flex items-center gap-2">
-                  <FileSpreadsheet class="w-4 h-4 text-emerald-400" />
+                  <FileSpreadsheet class="w-4 h-4 text-[#5CD69C]" />
                   <h4 class="text-xs font-bold text-white uppercase tracking-wider">Lapkeu IDX Terbaru</h4>
                 </div>
                 <span v-if="unreadIdxReportsCount > 0" class="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md">
@@ -418,7 +418,7 @@ const logout = () => {
                 <div
                   v-for="rep in recentIdxReports"
                   :key="rep.id"
-                  class="p-2.5 rounded-xl bg-[#090b0a] border border-emerald-950/20 hover:border-emerald-500/30 transition-colors flex items-start justify-between gap-2.5"
+                  class="p-2.5 rounded-xl bg-[#08110D] border border-[#263F32] hover:border-[#5CD69C]/40 transition-colors flex items-start justify-between gap-2.5"
                 >
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
@@ -465,15 +465,15 @@ const logout = () => {
             :href="route('home')"
             title="Kembali ke halaman utama"
             aria-label="Kembali ke halaman utama"
-            class="group inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-500/15 bg-emerald-500/[0.06] px-2.5 text-xs font-semibold text-slate-300 transition-all duration-200 hover:-translate-y-px hover:border-emerald-500/35 hover:bg-emerald-500/10 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 active:translate-y-0 active:scale-[0.98] sm:px-3"
+            class="group inline-flex h-9 items-center gap-2 rounded-lg border border-[#5CD69C]/25 bg-[#1C3327]/70 px-2.5 text-xs font-semibold text-[#ECF3EE] transition-all duration-200 hover:-translate-y-px hover:border-[#5CD69C]/50 hover:bg-[#1C3327] hover:text-[#5CD69C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5CD69C]/70 active:translate-y-0 active:scale-[0.98] sm:px-3"
           >
-            <Globe class="h-4 w-4 shrink-0 text-emerald-500 transition-transform duration-200 group-hover:-rotate-6" />
+            <Globe class="h-4 w-4 shrink-0 text-[#5CD69C] transition-transform duration-200 group-hover:-rotate-6" />
             <span class="hidden md:inline">View Site</span>
           </Link>
 
           <!-- Server Status Indicator -->
-          <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-[10px] font-bold text-emerald-450 uppercase tracking-wider">
-            <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping"></span>
+          <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/25 rounded-full text-[10px] font-bold text-[#34D399] uppercase tracking-wider">
+            <span class="w-1.5 h-1.5 bg-[#34D399] rounded-full animate-ping"></span>
             Server: Online
           </div>
 
@@ -481,9 +481,9 @@ const logout = () => {
           <div class="relative">
             <button
               @click="isUserMenuOpen = !isUserMenuOpen"
-              class="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#121614] border border-transparent hover:border-emerald-950/20 transition-all text-slate-200"
+              class="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#1C3327] border border-transparent hover:border-[#263F32] transition-all text-slate-200"
             >
-              <div class="w-7 h-7 rounded-lg bg-emerald-600/10 border border-emerald-500/20 text-emerald-450 font-bold flex items-center justify-center text-xs overflow-hidden">
+              <div class="w-7 h-7 rounded-lg bg-[#1C3327] border border-[#5CD69C]/30 text-[#5CD69C] font-bold flex items-center justify-center text-xs overflow-hidden">
                 <img v-if="hasCustomAvatar" :src="userAvatarUrl" :alt="user.name" class="w-full h-full object-cover" @error="avatarLoadFailed = true" />
                 <span v-else>{{ userInitial }}</span>
               </div>
@@ -497,7 +497,7 @@ const logout = () => {
             ></div>
             <div
               v-if="isUserMenuOpen"
-              class="absolute right-0 mt-2 w-48 rounded-2xl bg-[#121614] border border-emerald-950/20 shadow-xl shadow-slate-950/50 py-1.5 z-20 overflow-hidden transform origin-top-right transition-all"
+              class="absolute right-0 mt-2 w-48 rounded-2xl bg-[#1C3327] border border-[#263F32] shadow-xl shadow-slate-950/50 py-1.5 z-20 overflow-hidden transform origin-top-right transition-all"
             >
               <Link
                 :href="route('profile.edit')"
@@ -517,7 +517,7 @@ const logout = () => {
       </header>
 
       <!-- Main Panel Page -->
-      <main class="flex-1 p-6 md:p-8 bg-[#090b0a]/60">
+      <main class="flex-1 p-6 md:p-8 bg-[#08110D]/70">
         <slot />
       </main>
     </div>

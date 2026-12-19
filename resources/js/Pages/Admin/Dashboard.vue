@@ -2,8 +2,8 @@
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { Users, FileText, Layers, Settings, ArrowRight, Activity, TrendingUp, UserCheck, Search, Award } from '@lucide/vue';
-import { ref, computed, onMounted } from 'vue';
-import VueApexCharts from 'vue3-apexcharts';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import ProposalAdsAnalyticsSection from '@/Components/Admin/ProposalAdsAnalyticsSection.vue';
 
 const props = defineProps({
   stats: {
@@ -13,6 +13,18 @@ const props = defineProps({
   recent_posts: {
     type: Array,
     required: true
+  },
+  google_audience: {
+    type: Object,
+    default: () => ({})
+  },
+  google_search_console: {
+    type: Object,
+    default: () => ({})
+  },
+  ad_performance: {
+    type: Object,
+    default: () => ({})
   }
 });
 
@@ -42,8 +54,232 @@ const filteredResearch = computed(() => {
   return topResearch;
 });
 
-// Mode Grafik: 'cumulative' (Akumulasi per periode) vs 'daily' (Harian)
-const chartViewMode = ref('cumulative');
+// State Grafik Pergerakan Trafik (Real data dari props.stats.trend_data)
+const selectedDays = ref(30);
+const selectedMetric = ref('website'); // 'website' | 'research' | 'article'
+const chartViewMode = ref('daily'); // 'daily' | 'cumulative'
+const activePointIndex = ref(null);
+
+const METRIC_CONFIG = {
+  website: { label: 'Website', color: '#7ee0ae', unit: 'tayangan' },
+  research: { label: 'Riset', color: '#96bdff', unit: 'tayangan' },
+  article: { label: 'Artikel', color: '#ffcb81', unit: 'tayangan' },
+};
+
+const periodData = computed(() => {
+  if (!trendData.length) return [];
+  const count = Math.min(selectedDays.value, trendData.length);
+  return trendData.slice(-count);
+});
+
+const periodTotals = computed(() => {
+  return periodData.value.reduce(
+    (acc, item) => {
+      acc.website += Number(item.daily_views || 0);
+      acc.research += Number(item.research_views || 0);
+      acc.article += Number(item.article_views || 0);
+      return acc;
+    },
+    { website: 0, research: 0, article: 0 }
+  );
+});
+
+const periodDateRange = computed(() => {
+  if (!periodData.value.length) return '';
+  const first = periodData.value[0]?.date || '';
+  const last = periodData.value[periodData.value.length - 1]?.date || '';
+  return first && last ? `${first} – ${last}` : first || last;
+});
+
+const activeMetricMeta = computed(() => METRIC_CONFIG[selectedMetric.value] || METRIC_CONFIG.website);
+
+const chartSeriesValues = computed(() => {
+  const keyMap = {
+    website: 'daily_views',
+    research: 'research_views',
+    article: 'article_views',
+  };
+  const field = keyMap[selectedMetric.value] || 'daily_views';
+  const raw = periodData.value.map((item) => Number(item[field] || 0));
+
+  if (chartViewMode.value === 'daily') {
+    return raw;
+  }
+
+  let running = 0;
+  return raw.map((val) => {
+    running += val;
+    return running;
+  });
+});
+
+watch([selectedDays, selectedMetric, chartViewMode], () => {
+  activePointIndex.value = periodData.value.length ? periodData.value.length - 1 : null;
+});
+
+const chartContainerRef = ref(null);
+const chartWidth = ref(720);
+let chartResizeObserver = null;
+
+onMounted(() => {
+  if (periodData.value.length) {
+    activePointIndex.value = periodData.value.length - 1;
+  }
+  if (chartContainerRef.value && typeof ResizeObserver !== 'undefined') {
+    chartWidth.value = Math.max(300, Math.round(chartContainerRef.value.clientWidth || 720));
+    chartResizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect?.width) {
+          chartWidth.value = Math.max(300, Math.round(entry.contentRect.width));
+        }
+      }
+    });
+    chartResizeObserver.observe(chartContainerRef.value);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (chartResizeObserver) {
+    chartResizeObserver.disconnect();
+    chartResizeObserver = null;
+  }
+});
+
+const niceCeiling = (maxVal) => {
+  const safeMax = Math.max(4, maxVal);
+  const rawStep = safeMax / 4;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const residual = rawStep / magnitude;
+  let stepMultiplier = 10;
+  if (residual <= 1) stepMultiplier = 1;
+  else if (residual <= 2) stepMultiplier = 2;
+  else if (residual <= 2.5) stepMultiplier = 2.5;
+  else if (residual <= 5) stepMultiplier = 5;
+  const step = Math.max(1, stepMultiplier * magnitude);
+  return Math.ceil(safeMax / step) * step;
+};
+
+const chartGeometry = computed(() => {
+  const values = chartSeriesValues.value;
+  const w = chartWidth.value;
+  const isCompact = w < 460;
+  const h = isCompact ? 205 : 240;
+  const padL = isCompact ? 40 : 48;
+  const padR = 14;
+  const padT = 14;
+  const padB = 30;
+  const plotW = Math.max(120, w - padL - padR);
+  const plotH = Math.max(80, h - padT - padB);
+
+  const maxRaw = values.length ? Math.max(...values) : 0;
+  const yMax = niceCeiling(maxRaw);
+  const yTicks = [0, 1, 2, 3, 4].map((i) => {
+    const val = Math.round((yMax / 4) * i);
+    const y = padT + plotH - (i / 4) * plotH;
+    return { val, y };
+  });
+
+  const n = values.length;
+  const points = values.map((val, idx) => {
+    const x = n <= 1 ? padL + plotW / 2 : padL + (idx / (n - 1)) * plotW;
+    const y = padT + plotH - (val / yMax) * plotH;
+    return {
+      idx,
+      x,
+      y,
+      val,
+      date: periodData.value[idx]?.date || '',
+    };
+  });
+
+  const linePath = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+    .join(' ');
+
+  const areaPath = points.length
+    ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+    : '';
+
+  // Sparse X-axis labels: 3 ticks on compact/mobile, up to 5 on desktop
+  const tickIndices = new Set();
+  if (n > 0) {
+    tickIndices.add(0);
+    tickIndices.add(n - 1);
+    const targetTicks = isCompact ? 3 : Math.min(5, n);
+    if (targetTicks > 2) {
+      for (let t = 1; t < targetTicks - 1; t++) {
+        tickIndices.add(Math.round((t / (targetTicks - 1)) * (n - 1)));
+      }
+    }
+  }
+
+  const xTicks = Array.from(tickIndices)
+    .sort((a, b) => a - b)
+    .map((idx) => ({
+      idx,
+      x: points[idx].x,
+      label: points[idx].date,
+      anchor: idx === 0 ? 'start' : idx === n - 1 ? 'end' : 'middle',
+    }));
+
+  return {
+    w,
+    h,
+    padL,
+    padR,
+    padT,
+    padB,
+    plotW,
+    plotH,
+    yTicks,
+    xTicks,
+    points,
+    linePath,
+    areaPath,
+  };
+});
+
+const currentPoint = computed(() => {
+  const pts = chartGeometry.value.points;
+  if (!pts.length) return null;
+  const idx =
+    activePointIndex.value !== null && activePointIndex.value >= 0 && activePointIndex.value < pts.length
+      ? activePointIndex.value
+      : pts.length - 1;
+  return pts[idx];
+});
+
+const handleChartPointer = (event) => {
+  const svgEl = event.currentTarget;
+  const pts = chartGeometry.value.points;
+  if (!svgEl || !pts.length) return;
+  const rect = svgEl.getBoundingClientRect();
+  if (!rect.width) return;
+  const relX = ((event.clientX - rect.left) / rect.width) * chartGeometry.value.w;
+  let closestIdx = 0;
+  let minDist = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const dist = Math.abs(pts[i].x - relX);
+    if (dist < minDist) {
+      minDist = dist;
+      closestIdx = i;
+    }
+  }
+  activePointIndex.value = closestIdx;
+};
+
+const handleChartKeydown = (event) => {
+  const len = chartGeometry.value.points.length;
+  if (!len) return;
+  const current = activePointIndex.value ?? len - 1;
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault();
+    activePointIndex.value = Math.max(0, current - 1);
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault();
+    activePointIndex.value = Math.min(len - 1, current + 1);
+  }
+};
 
 // Donut chart math helpers
 const donutData = [
@@ -80,108 +316,7 @@ const donutArcs = donutData.map(d => {
 const filters = ['Trending Now', 'Kesehatan Perusahaan', 'Persaingan', 'Sales Flow & Valuasi', 'Target Evaluasi', 'Fitback'];
 const activeFilter = ref('Trending Now');
 
-const chartSeries = computed(() => {
-  const data = trendData;
-  if (chartViewMode.value === 'cumulative') {
-    return [
-      {
-        name: 'Total Akumulasi Traffic',
-        data: data.map(item => item.cumulative_views || 0)
-      },
-      {
-        name: 'Akumulasi Riset Views',
-        data: data.map(item => item.cumulative_research || 0)
-      },
-      {
-        name: 'Akumulasi Artikel Views',
-        data: data.map(item => item.cumulative_article || 0)
-      }
-    ];
-  }
 
-  return [
-    {
-      name: 'Trafik Harian Website',
-      data: data.map(item => item.daily_views || 0)
-    },
-    {
-      name: 'Riset Views Harian',
-      data: data.map(item => item.research_views || 0)
-    },
-    {
-      name: 'Artikel Views Harian',
-      data: data.map(item => item.article_views || 0)
-    }
-  ];
-});
-
-const chartOptions = computed(() => {
-  const data = trendData;
-  return {
-    chart: {
-      type: 'area',
-      toolbar: { show: false },
-      background: 'transparent',
-      parentHeightOffset: 0
-    },
-    colors: ['#10b981', '#3b82f6', '#f59e0b'],
-    fill: {
-      type: 'gradient',
-      gradient: {
-        shadeIntensity: 1,
-        opacityFrom: [0.35, 0.2, 0.15],
-        opacityTo: [0.02, 0, 0],
-        stops: [0, 100]
-      }
-    },
-    stroke: {
-      curve: 'smooth',
-      width: [3, 2, 2]
-    },
-    markers: {
-      size: 3,
-      colors: ['#121614', '#121614', '#121614'],
-      strokeColors: ['#10b981', '#3b82f6', '#f59e0b'],
-      strokeWidth: 2,
-      hover: { size: 6 }
-    },
-    dataLabels: { enabled: false },
-    grid: {
-      show: true,
-      borderColor: '#1e293b',
-      strokeDashArray: 4,
-      xaxis: { lines: { show: true } },
-      yaxis: { lines: { show: true } },
-      padding: { top: 0, right: 0, bottom: 0, left: 10 }
-    },
-    xaxis: {
-      categories: data.map(item => item.date),
-      labels: { show: true, style: { colors: '#64748b', fontSize: '10px' } },
-      axisBorder: { show: true, color: '#1e293b' },
-      axisTicks: { show: false },
-      tooltip: { enabled: false }
-    },
-    yaxis: {
-      labels: {
-        show: true,
-        style: { colors: '#64748b', fontSize: '10px' },
-        formatter: (val) => Math.round(val).toLocaleString('id-ID')
-      }
-    },
-    legend: {
-      position: 'bottom',
-      horizontalAlign: 'center',
-      labels: { colors: '#94a3b8' },
-      itemMargin: { horizontal: 10, vertical: 5 }
-    },
-    tooltip: {
-      theme: 'dark',
-      y: {
-        formatter: (val) => `${val.toLocaleString('id-ID')} views`
-      }
-    }
-  };
-});
 
 const maxResearchViews = computed(() => {
   if (topResearch.length === 0) return 1;
@@ -305,55 +440,261 @@ const getHeatmapClass = (day, hour) => {
         </div>
       </div>
 
-      <!-- Cumulative Trend Chart (Grafik Akumulasi Per Periode) -->
-      <div class="bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-xl space-y-4 sm:space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 class="text-sm sm:text-lg font-bold text-white flex items-start sm:items-center gap-2 leading-snug">
-              <TrendingUp class="w-4 h-4 sm:w-5 sm:h-5 mt-0.5 sm:mt-0 shrink-0 text-emerald-400" />
-              Grafik Akumulasi Traffic Website (30 Hari Terakhir)
-            </h3>
-            <p class="text-[10px] sm:text-xs text-slate-500 mt-1">
-              Akumulasi pertumbuhan kunjungan website per periode secara bertahap.
-            </p>
-          </div>
-          
-          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-            <div class="bg-[#090b0a] border border-emerald-950/60 p-1 rounded-lg sm:rounded-xl flex items-center gap-1">
-              <button 
-                type="button"
-                @click="chartViewMode = 'cumulative'"
-                :class="[
-                  'px-2 sm:px-3 py-1 sm:py-1.5 text-[10px] sm:text-xs font-bold rounded-md sm:rounded-lg transition-all cursor-pointer',
-                  chartViewMode === 'cumulative'
-                    ? 'bg-emerald-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-slate-200'
-                ]"
-              >
-                📈 Akumulasi (Periode)
-              </button>
-              <button 
-                type="button"
-                @click="chartViewMode = 'daily'"
-                :class="[
-                  'px-2 sm:px-3 py-1 sm:py-1.5 text-[10px] sm:text-xs font-bold rounded-md sm:rounded-lg transition-all cursor-pointer',
-                  chartViewMode === 'daily'
-                    ? 'bg-emerald-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-slate-200'
-                ]"
-              >
-                📊 Harian (Daily)
-              </button>
+      <!-- Traffic Summary & Interactive Chart (Skala Terpisah Per Metrik) -->
+      <div class="space-y-4">
+        <!-- 3 Kartu Ringkasan Periode Aktif -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <button
+            type="button"
+            @click="selectedMetric = 'website'"
+            :class="[
+              'text-left bg-[#121614] border rounded-xl sm:rounded-2xl p-4 sm:p-5 transition-all cursor-pointer shadow-lg',
+              selectedMetric === 'website'
+                ? 'border-emerald-500/50 bg-[#141d18]'
+                : 'border-emerald-950/30 hover:border-emerald-800/40'
+            ]"
+          >
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-400">
+              <span>Trafik website</span>
+              <span class="w-2 h-2 rounded-full bg-[#7ee0ae]"></span>
+            </div>
+            <div class="text-2xl sm:text-[28px] font-black text-white font-mono tabular-nums mt-2 leading-none">
+              {{ periodTotals.website.toLocaleString('id-ID') }}
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1.5">{{ selectedDays }} hari terakhir</div>
+          </button>
+
+          <button
+            type="button"
+            @click="selectedMetric = 'research'"
+            :class="[
+              'text-left bg-[#121614] border rounded-xl sm:rounded-2xl p-4 sm:p-5 transition-all cursor-pointer shadow-lg',
+              selectedMetric === 'research'
+                ? 'border-blue-400/50 bg-[#131922]'
+                : 'border-emerald-950/30 hover:border-emerald-800/40'
+            ]"
+          >
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-400">
+              <span>Tayangan riset</span>
+              <span class="w-2 h-2 rounded-full bg-[#96bdff]"></span>
+            </div>
+            <div class="text-2xl sm:text-[28px] font-black text-white font-mono tabular-nums mt-2 leading-none">
+              {{ periodTotals.research.toLocaleString('id-ID') }}
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1.5">{{ selectedDays }} hari terakhir</div>
+          </button>
+
+          <button
+            type="button"
+            @click="selectedMetric = 'article'"
+            :class="[
+              'text-left bg-[#121614] border rounded-xl sm:rounded-2xl p-4 sm:p-5 transition-all cursor-pointer shadow-lg',
+              selectedMetric === 'article'
+                ? 'border-amber-300/50 bg-[#1b1912]'
+                : 'border-emerald-950/30 hover:border-emerald-800/40'
+            ]"
+          >
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-400">
+              <span>Tayangan artikel</span>
+              <span class="w-2 h-2 rounded-full bg-[#ffcb81]"></span>
+            </div>
+            <div class="text-2xl sm:text-[28px] font-black text-white font-mono tabular-nums mt-2 leading-none">
+              {{ periodTotals.article.toLocaleString('id-ID') }}
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1.5">{{ selectedDays }} hari terakhir</div>
+          </button>
+        </div>
+
+        <!-- Panel Grafik Utama -->
+        <div class="bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                  <TrendingUp class="w-4 h-4 text-emerald-400 shrink-0" />
+                  Pergerakan trafik
+                </h3>
+                <span v-if="periodDateRange" class="text-[11px] text-slate-400 font-mono">
+                  {{ periodDateRange }}
+                </span>
+              </div>
+
+              <!-- Metric Switcher Tabs (Skala Independen) -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  v-for="(meta, key) in METRIC_CONFIG"
+                  :key="key"
+                  type="button"
+                  @click="selectedMetric = key"
+                  :class="[
+                    'inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer',
+                    selectedMetric === key
+                      ? 'bg-[#1a221d] text-white border-emerald-500/40 shadow-sm'
+                      : 'bg-transparent text-slate-400 border-transparent hover:text-slate-200 hover:bg-white/5'
+                  ]"
+                >
+                  <span class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: meta.color }"></span>
+                  {{ meta.label }}
+                </button>
+              </div>
             </div>
 
-            <div class="px-2 sm:px-3 py-1 sm:py-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono font-bold text-[10px] sm:text-xs rounded-lg sm:rounded-xl">
-              {{ totalViews.toLocaleString('id-ID') }} TOTAL VIEWS
+            <!-- Controls: Mode Harian/Akumulasi + Filter 7/14/30 Hari -->
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="bg-[#0b0f0d] border border-emerald-950/60 p-1 rounded-lg flex items-center gap-1">
+                <button
+                  type="button"
+                  @click="chartViewMode = 'daily'"
+                  :class="[
+                    'px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all cursor-pointer',
+                    chartViewMode === 'daily'
+                      ? 'bg-emerald-600/25 text-emerald-300 border border-emerald-500/30'
+                      : 'text-slate-400 hover:text-slate-200'
+                  ]"
+                >
+                  Harian
+                </button>
+                <button
+                  type="button"
+                  @click="chartViewMode = 'cumulative'"
+                  :class="[
+                    'px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all cursor-pointer',
+                    chartViewMode === 'cumulative'
+                      ? 'bg-emerald-600/25 text-emerald-300 border border-emerald-500/30'
+                      : 'text-slate-400 hover:text-slate-200'
+                  ]"
+                >
+                  Akumulasi
+                </button>
+              </div>
+
+              <div class="bg-[#0b0f0d] border border-emerald-950/60 p-1 rounded-lg flex items-center gap-1">
+                <button
+                  v-for="days in [7, 14, 30]"
+                  :key="days"
+                  type="button"
+                  @click="selectedDays = days"
+                  :class="[
+                    'px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all cursor-pointer',
+                    selectedDays === days
+                      ? 'bg-emerald-600/25 text-emerald-300 border border-emerald-500/30'
+                      : 'text-slate-400 hover:text-slate-200'
+                  ]"
+                >
+                  {{ days }} hari
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-        
-        <div class="relative w-full h-[220px] sm:h-[260px] mt-2 sm:mt-4">
-          <VueApexCharts type="area" height="100%" :options="chartOptions" :series="chartSeries" />
+
+          <!-- Responsive Interactive SVG Chart -->
+          <div ref="chartContainerRef" class="w-full select-none">
+            <svg
+              v-if="chartGeometry.points.length"
+              :viewBox="`0 0 ${chartGeometry.w} ${chartGeometry.h}`"
+              class="w-full h-auto overflow-visible touch-pan-y focus:outline-none"
+              tabindex="0"
+              role="img"
+              :aria-label="`Grafik ${activeMetricMeta.label} (${chartViewMode === 'daily' ? 'Harian' : 'Akumulasi'})`"
+              @pointermove="handleChartPointer"
+              @pointerdown="handleChartPointer"
+              @keydown="handleChartKeydown"
+            >
+              <defs>
+                <linearGradient id="adminTrafficAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" :stop-color="activeMetricMeta.color" stop-opacity="0.28" />
+                  <stop offset="100%" :stop-color="activeMetricMeta.color" stop-opacity="0.01" />
+                </linearGradient>
+              </defs>
+
+              <!-- Horizontal Grid & Y Labels -->
+              <g v-for="(tick, idx) in chartGeometry.yTicks" :key="`y-${idx}`">
+                <line
+                  :x1="chartGeometry.padL"
+                  :x2="chartGeometry.w - chartGeometry.padR"
+                  :y1="tick.y"
+                  :y2="tick.y"
+                  stroke="#1f2d26"
+                  stroke-width="1"
+                />
+                <text
+                  :x="chartGeometry.padL - 8"
+                  :y="tick.y + 4"
+                  text-anchor="end"
+                  fill="#7f9387"
+                  font-size="11"
+                  font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+                >
+                  {{ tick.val.toLocaleString('id-ID') }}
+                </text>
+              </g>
+
+              <!-- Area & Line -->
+              <path :d="chartGeometry.areaPath" fill="url(#adminTrafficAreaGrad)" />
+              <path
+                :d="chartGeometry.linePath"
+                fill="none"
+                :stroke="activeMetricMeta.color"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+
+              <!-- Sparse X-Axis Labels -->
+              <g v-for="tick in chartGeometry.xTicks" :key="`x-${tick.idx}`">
+                <text
+                  :x="tick.x"
+                  :y="chartGeometry.h - 8"
+                  :text-anchor="tick.anchor"
+                  fill="#7f9387"
+                  font-size="11"
+                  font-family="ui-sans-serif, system-ui, sans-serif"
+                >
+                  {{ tick.label }}
+                </text>
+              </g>
+
+              <!-- Active Crosshair & Point Marker -->
+              <g v-if="currentPoint">
+                <line
+                  :x1="currentPoint.x"
+                  :x2="currentPoint.x"
+                  :y1="chartGeometry.padT"
+                  :y2="chartGeometry.padT + chartGeometry.plotH"
+                  :stroke="activeMetricMeta.color"
+                  stroke-opacity="0.45"
+                  stroke-width="1"
+                />
+                <circle
+                  :cx="currentPoint.x"
+                  :cy="currentPoint.y"
+                  r="4.5"
+                  fill="#121614"
+                  :stroke="activeMetricMeta.color"
+                  stroke-width="2.5"
+                />
+              </g>
+            </svg>
+            <div v-else class="py-12 text-center text-xs text-slate-500">
+              Belum ada data trafik untuk ditampilkan.
+            </div>
+          </div>
+
+          <!-- Reading Bar (Hover / Tap / Arrow Key Output) -->
+          <div
+            v-if="currentPoint"
+            class="flex items-center justify-between pt-2 border-t border-emerald-950/40 text-xs"
+          >
+            <span class="text-slate-400 font-medium">
+              {{ currentPoint.date }}
+              <span class="text-slate-600 ml-1">
+                ({{ chartViewMode === 'daily' ? 'Harian' : 'Akumulasi' }})
+              </span>
+            </span>
+            <span class="font-bold text-white font-mono tabular-nums">
+              {{ currentPoint.val.toLocaleString('id-ID') }} {{ activeMetricMeta.unit }}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -752,6 +1093,13 @@ const getHeatmapClass = (day, hour) => {
           </div>
         </div>
       </div>
+
+      <!-- Proposal Ads: Audiens GA4, Search Console & Performa Iklan -->
+      <ProposalAdsAnalyticsSection
+        :initial-audience="google_audience"
+        :initial-search-console="google_search_console"
+        :initial-ad-performance="ad_performance"
+      />
 
     </div>
   </AdminLayout>

@@ -75,22 +75,22 @@ const currentCategories = computed(() => {
     position: sticky;
     top: 72px;
     z-index: 40;
-    background: var(--bg, #070E0B);
+    background: var(--bg, #08110D);
     padding: 10px 0;
     
     margin-left: -4px;
     padding-left: 4px;
-    border-radius: 8px;
+    border-radius: 4px;
 }
 .secnav button {
-    background: var(--surface-control, #13201B);
-    border: 1px solid var(--line2, #24382D);
-    color: var(--ink2, #A3BBAE);
+    background: var(--surface-control, var(--bg2, #0D1913));
+    border: 1px solid var(--line2, #2B4739);
+    color: var(--ink2, #B4C8BC);
     font-family: var(--font-sans, system-ui, sans-serif);
     font-size: 12px;
     font-weight: 600;
     padding: 8px 14px;
-    border-radius: 8px;
+    border-radius: 4px;
     cursor: pointer;
     transition: all 0.15s;
 }

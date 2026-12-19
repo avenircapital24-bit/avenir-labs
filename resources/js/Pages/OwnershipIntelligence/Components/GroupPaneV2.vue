@@ -44,52 +44,6 @@ const showAll = ref(false);
 const activeModalGroup = ref(null);
 const selectedGroupEntity = ref(null);
 
-const kongloDir = computed(() =>
-  buildKongloDirectory(kongloData.value, rawOwnershipData.value?.entities || {})
-);
-
-const latestMoveMap = computed(() => {
-  const s = rawOwnershipData.value?.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || [];
-  if (s.length < 2) return {};
-  const res = computeKongloMove1(s, s.length - 2, s.length - 1, kongloDir.value, eodData.value);
-  const map = {};
-  (res.groups || []).forEach((o) => {
-    map[o.g.label] = o;
-  });
-  return map;
-});
-
-const latestDateShort = computed(() => {
-  const d = rawOwnershipData.value?.stats?.latestDate || '';
-  return d ? fmtDateShortId(d) : '';
-});
-
-function openGroupDetail(g) {
-  const rows = (g?.portfolio?.activeRows || g?.portfolio?.rows || []).filter((r) => r.nilai > 0 && r.saham > 0);
-  const dirEntry = kongloDir.value.find((d) => d.label === g.label) || null;
-  selectedGroupEntity.value = {
-    key: `G:${g.label}|${calcMode.value}`,
-    name: g.label,
-    isGroup: true,
-    rows,
-    tikMap: dirEntry?.tk || null,
-    matchFn: dirEntry ? (n) => isMemberOfKongloGroup(dirEntry, n) : null,
-  };
-}
-
-function focusByGroupName(name) {
-  if (!name) return;
-  searchQuery.value = name;
-  const g = allGroupsList.value.find((x) => x.label === name);
-  if (g) openGroupDetail(g);
-}
-
-defineExpose({ focusByGroupName });
-
-const totalSharesMap = computed(() => {
-  return buildGroupTotalSharesMap(rawOwnershipData.value);
-});
-
 const GOV_CANONICAL_LABEL = 'Pemerintah Republik Indonesia – BUMN & Danantara';
 const GROUP_CANONICAL_NAMES = {
   'PEMERINTAH REPUBLIK INDONESIA': GOV_CANONICAL_LABEL,
@@ -111,6 +65,84 @@ function getCanonicalGroupLabel(label) {
   }
   return norm;
 }
+
+const kongloDir = computed(() =>
+  buildKongloDirectory(kongloData.value, rawOwnershipData.value?.entities || {})
+);
+
+function findCanonicalDirEntry(label) {
+  const target = getCanonicalGroupLabel(label);
+  const matches = kongloDir.value.filter(
+    (d) => d.label === label || getCanonicalGroupLabel(d.label) === target
+  );
+  if (!matches.length) return null;
+  if (matches.length === 1) return matches[0];
+  const tk = {};
+  const entSet = new Set();
+  const kwSet = new Set();
+  matches.forEach((m) => {
+    Object.assign(tk, m.tk || {});
+    (m.ent || []).forEach((x) => entSet.add(x));
+    (m.kw || []).forEach((x) => kwSet.add(x));
+  });
+  return {
+    label: target,
+    tk,
+    ent: Array.from(entSet),
+    kw: Array.from(kwSet),
+  };
+}
+
+const latestMoveMap = computed(() => {
+  const s = rawOwnershipData.value?.monthlyData?.satu || historyOwnershipData.value?.monthlyData?.satu || [];
+  if (s.length < 2) return {};
+  const res = computeKongloMove1(s, s.length - 2, s.length - 1, kongloDir.value, eodData.value);
+  const map = {};
+  (res.groups || []).forEach((o) => {
+    const canon = getCanonicalGroupLabel(o.g.label);
+    if (!map[canon]) {
+      map[canon] = { ...o, rows: [...(o.rows || [])] };
+    } else {
+      map[canon].rows = [...map[canon].rows, ...(o.rows || [])];
+    }
+    if (canon !== o.g.label) {
+      map[o.g.label] = o;
+    }
+  });
+  return map;
+});
+
+const latestDateShort = computed(() => {
+  const d = rawOwnershipData.value?.stats?.latestDate || '';
+  return d ? fmtDateShortId(d) : '';
+});
+
+function openGroupDetail(g) {
+  const rows = (g?.portfolio?.activeRows || g?.portfolio?.rows || []).filter((r) => r.nilai > 0 && r.saham > 0);
+  const dirEntry = findCanonicalDirEntry(g.label);
+  selectedGroupEntity.value = {
+    key: `G:${g.label}|${calcMode.value}`,
+    name: g.label,
+    isGroup: true,
+    rows,
+    tikMap: dirEntry?.tk || null,
+    matchFn: dirEntry ? (n) => isMemberOfKongloGroup(dirEntry, n) : null,
+  };
+}
+
+function focusByGroupName(name) {
+  if (!name) return;
+  searchQuery.value = name;
+  const canon = getCanonicalGroupLabel(name);
+  const g = allGroupsList.value.find((x) => x.label === name || x.label === canon);
+  if (g) openGroupDetail(g);
+}
+
+defineExpose({ focusByGroupName });
+
+const totalSharesMap = computed(() => {
+  return buildGroupTotalSharesMap(rawOwnershipData.value);
+});
 
 const allGroupsList = computed(() => {
   const data = rawOwnershipData.value;
@@ -368,7 +400,7 @@ function getGroupReturnPct(g) {
   if (!rows.length || !tot || !eodData.value?.days?.length) return null;
   const cKey = `${g.label}|${calcMode.value}|${tot}`;
   if (gpRetCache.has(cKey)) return gpRetCache.get(cKey);
-  const dirEntry = kongloDir.value.find((d) => d.label === g.label) || null;
+  const dirEntry = findCanonicalDirEntry(g.label);
   const entityObj = {
     key: `G:${g.label}`,
     name: g.label,
@@ -484,7 +516,7 @@ function jumpToIssuer(ticker) {
         <button type="button" class="ovPil" :class="{ on: sortBy === 'emiten' }" @click="sortBy = 'emiten'">
           Emiten terbanyak
         </button>
-        <span style="width: 1px; background: rgba(255,255,255,0.1); margin: 2px 2px;"></span>
+        <span style="width: 1px; background: var(--line, rgba(255,255,255,0.1)); margin: 2px 2px;"></span>
         <button
           type="button"
           class="ovPil"
@@ -527,7 +559,7 @@ function jumpToIssuer(ticker) {
           <div class="gpSmL">
             <div class="gpSmT">Portofolio {{ g.label }}</div>
             <div v-if="getGroupReturnPct(g) != null" class="gpSmRetRow">
-              <span class="gpSmRet num" :style="{ color: getGroupReturnPct(g) >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+              <span class="gpSmRet num" :style="{ color: getGroupReturnPct(g) >= 0 ? 'var(--green)' : 'var(--red)' }">
                 {{ getGroupReturnPct(g) >= 0 ? '+' : '' }}{{ getGroupReturnPct(g).toFixed(2).replace('.', ',') }}%
               </span>
               <span class="gpSmRl">Return 1 Thn</span>
@@ -541,7 +573,7 @@ function jumpToIssuer(ticker) {
               <div v-for="(mv, mIdx) in latestMoveMap[g.label].rows.slice(0, 2)" :key="mIdx" class="gpCh">
                 <b>{{ mv.t }}</b>
                 <span class="num">{{ mv.dp != null ? `${mv.dp > 0 ? '+' : '−'}${Math.abs(mv.dp).toFixed(2).replace('.', ',')}%` : '—' }}</span>
-                <span :style="{ color: mv.ds > 0 ? OI_COLORS.green : OI_COLORS.red, fontWeight: 600 }">{{ mv.jenis }}</span>
+                <span :style="{ color: mv.ds > 0 ? 'var(--green)' : 'var(--red)', fontWeight: 600 }">{{ mv.jenis }}</span>
               </div>
             </div>
             <div v-else class="gpSmSub" style="margin-top: 8px;">
@@ -551,7 +583,7 @@ function jumpToIssuer(ticker) {
           </div>
           <div class="gpSmDn">
             <svg viewBox="0 0 120 120">
-              <circle cx="60" cy="60" r="44" fill="none" stroke="#16241d" stroke-width="20" />
+              <circle cx="60" cy="60" r="44" fill="none" stroke="var(--card2, #16241d)" stroke-width="20" />
               <circle
                 v-for="arc in getGroupDonutArcs(g)"
                 :key="arc.ticker"
@@ -688,17 +720,17 @@ function jumpToIssuer(ticker) {
                     <b>{{ r.t }}</b>
                     <span
                       class="shBadge"
-                      style="margin-left: 6px; background: rgba(255, 255, 255, 0.05);"
-                      :style="{ color: JENIS_COLORS[r.jenis] || '#7C7C76' }"
+                      style="margin-left: 6px; background: var(--inset, rgba(255, 255, 255, 0.05));"
+                      :style="{ color: JENIS_COLORS[r.jenis] || 'var(--muted)' }"
                     >
                       {{ r.jenis === 'Relasi' ? 'Relasi · stake ?' : r.jenis }}
                     </span>
                     <div class="shSub">{{ truncateText(r.nama, 34) }}</div>
                     <div v-if="r.via" class="shSub gpVia">
-                      via <b style="color: #35D68F;">{{ truncateText(r.via, 78) }}</b>
+                      via <b style="color: var(--green, #35D68F);">{{ truncateText(r.via, 78) }}</b>
                       <template v-if="/^Indikatif/.test(r.st)"> · indikatif</template>
                     </div>
-                    <div v-if="r.viaTag" class="shSub" style="color: #E9B44C; margin-top: 2px;">
+                    <div v-if="r.viaTag" class="shSub" style="color: var(--amber, #E9B44C); margin-top: 2px;">
                       {{ r.viaTag }}
                     </div>
                   </td>
@@ -808,23 +840,23 @@ function jumpToIssuer(ticker) {
             <div
               v-for="(c, cIdx) in activeModalGroup.claims"
               :key="cIdx"
-              style="display: grid; grid-template-columns: 64px minmax(140px, 1.4fr) 74px 92px minmax(110px, 1fr) minmax(160px, 1.5fr); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 6px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.06); font-size: 11px; cursor: pointer;"
+              style="display: grid; grid-template-columns: 64px minmax(140px, 1.4fr) 74px 92px minmax(110px, 1fr) minmax(160px, 1.5fr); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 6px; background: var(--inset, rgba(255,255,255,0.025)); border: 1px solid var(--line, rgba(255,255,255,0.06)); font-size: 11px; cursor: pointer;"
               @click="jumpToIssuer(c.ticker)"
             >
-              <b :style="{ color: OI_COLORS.green }">{{ c.ticker }}</b>
-              <span style="color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              <b style="color: var(--green);">{{ c.ticker }}</b>
+              <span style="color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                 {{ c.legalHolder || c.holder || '—' }}
               </span>
-              <span class="num" style="text-align: right; font-weight: 700; color: #f8fafc;">
+              <span class="num" style="text-align: right; font-weight: 700; color: var(--ink);">
                 {{ c.pct != null ? fmtPct(c.pct) : '—' }}
               </span>
-              <span class="num" style="color: #94a3b8; font-size: 10px;">
+              <span class="num" style="color: var(--muted); font-size: 10px;">
                 {{ c.date || '—' }}
               </span>
-              <span style="color: #cbd5e1;">
+              <span style="color: var(--ink2);">
                 {{ c.relationType || '—' }}
               </span>
-              <span style="color: #94a3b8; font-size: 10px; line-height: 1.3;">
+              <span style="color: var(--muted); font-size: 10px; line-height: 1.3;">
                 {{ truncateText(c.auditStatus || c.chainNote || c.sourceSheet || '—', 72) }}
               </span>
             </div>
@@ -871,56 +903,56 @@ function jumpToIssuer(ticker) {
 
 <style>
 .gpBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
-.gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
-.gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
+.gpIn { flex: 1 1 220px; min-width: 0; background: var(--card, #0C1511); border: 1px solid var(--line, #1E2925); color: var(--ink, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
+.gpIn::placeholder { color: var(--muted, #7c8b84); }
 .gpGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .gpChs { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
-.gpCh { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #c7d6cd; }
-.gpUpd { margin-top: 10px; font-size: 11px; color: #6b7d75; }
-.gpSmAvImg { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; object-fit: cover; object-position: center 20%; border: 1px solid #263d31; background: #fff; }
+.gpCh { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--ink2, #c7d6cd); }
+.gpCh b { color: var(--ink, #ECF3EE); }
+.gpUpd { margin-top: 10px; font-size: 11px; color: var(--muted, #6b7d75); }
+.gpSmAvImg { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; object-fit: cover; object-position: center 20%; border: 1px solid var(--line2, #263d31); background: #fff; }
 @media (max-width: 1024px) { .gpGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .gpGrid { grid-template-columns: 1fr; } }
-.gpCard { background: #0f1513; border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 0; overflow: hidden; }
-.gpCard.open { grid-column: 1 / -1; border-color: rgba(70, 196, 110, .4); }
+.gpCard { background: var(--card, #0f1513); border: 1px solid var(--line, #1E2925); border-radius: 14px; padding: 0; overflow: hidden; }
+.gpCard.open { grid-column: 1 / -1; border-color: var(--green2, rgba(70, 196, 110, .4)); }
 .gpSmCard { display: flex; justify-content: space-between; gap: 12px; padding: 18px 18px 16px; cursor: pointer; }
-.gpSmCard:hover { background: rgba(70, 196, 110, 0.03); }
+.gpSmCard:hover { background: var(--greensoft, rgba(70, 196, 110, 0.03)); }
 .gpSmL { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-.gpSmT { font-weight: 700; font-size: 16px; color: #edede8; line-height: 1.25; }
+.gpSmT { font-weight: 700; font-size: 16px; color: var(--ink, #edede8); line-height: 1.25; }
 .gpSmRetRow { margin-top: 6px; display: flex; align-items: baseline; gap: 6px; }
 .gpSmRet { font-weight: 700; font-size: 20px; }
-.gpSmRl { font-size: 12.5px; color: #7c8b84; }
-.gpSmSub { font-size: 11.5px; color: #6b8077; margin-top: 4px; }
+.gpSmRl { font-size: 12.5px; color: var(--muted, #7c8b84); }
+.gpSmSub { font-size: 11.5px; color: var(--muted, #6b8077); margin-top: 4px; }
 .gpSmVal {
-  color: #e8f2eb;
+  color: var(--ink, #e8f2eb);
   font-weight: 700;
   font-size: 12px;
-  background: rgba(53, 214, 143, 0.13);
-  border: 1px solid rgba(53, 214, 143, 0.28);
+  background: var(--greensoft, rgba(53, 214, 143, 0.13));
+  border: 1px solid var(--line2, rgba(53, 214, 143, 0.28));
   padding: 1px 6px;
   border-radius: 5px;
 }
 .gpSmDn { position: relative; width: 120px; height: 120px; flex: none; align-self: center; }
 .gpSmDn svg { width: 100%; height: 100%; display: block; }
-.gpSmAvC { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: #101a16; display: flex; align-items: center; justify-content: center; color: #46c46e; font-weight: 700; font-size: 16px; }
-.gpSmLg { position: absolute; width: 21px; height: 21px; margin: -10.5px 0 0 -10.5px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; font-weight: 700; font-size: 8px; color: #16201c; border: 1px solid #0b1210; }
+.gpSmAvC { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--card2, #101a16); border: 1px solid var(--line, #263d31); display: flex; align-items: center; justify-content: center; color: var(--green, #46c46e); font-weight: 700; font-size: 16px; }
+.gpSmLg { position: absolute; width: 21px; height: 21px; margin: -10.5px 0 0 -10.5px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; font-weight: 700; font-size: 8px; color: #16201c; border: 1px solid var(--line2, #0b1210); }
 .gpSmLg img { width: 100%; height: 100%; object-fit: contain; }
 .gpHead { display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .gpNm { flex: 1; min-width: 0; }
-.gpT { font-size: 14.5px; font-weight: 700; color: var(--text, #E8F2EB); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gpT { font-size: 14.5px; font-weight: 700; color: var(--ink, #E8F2EB); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gpNum { text-align: right; flex-shrink: 0; }
 .gpV { font-size: 15px; font-weight: 700; color: var(--green, #46C46E); }
-.gpCh { color: var(--muted, #B6B6B0); width: 14px; text-align: center; }
 .gpMini { height: 6px !important; margin: 10px 0 0; }
 .gpBody { margin-top: 12px; border-top: 1px solid var(--line, #1E2925); padding: 12px 16px 16px; min-width: 0; }
 .gpBody .tableWrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .gpVia { margin-top: 2px; line-height: 1.35; white-space: normal; }
 .gpVia b { color: var(--green, #46C46E); font-weight: 600; }
-.lbBar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #131c18; gap: 1px; }
+.lbBar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--card2, #131c18); gap: 1px; }
 .lbBar i { display: block; height: 100%; }
 .lbLeg { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 8px; font-size: 11.5px; color: var(--muted, #9fb0a8); }
 .lbLeg span { display: inline-flex; align-items: center; gap: 6px; }
 .lbLeg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
-.pfBar { height: 6px; background: #1a2320; border-radius: 3px; overflow: hidden; min-width: 70px; }
-.pfBar i { display: block; height: 100%; background: #46C46E; }
-.pfTot td { border-top: 1px solid #2a3733; background: rgba(255, 255, 255, .02); }
+.pfBar { height: 6px; background: var(--card2, #1a2320); border-radius: 3px; overflow: hidden; min-width: 70px; }
+.pfBar i { display: block; height: 100%; background: var(--green, #46C46E); }
+.pfTot td { border-top: 1px solid var(--line2, #2a3733); background: var(--inset, rgba(255, 255, 255, .02)); }
 </style>

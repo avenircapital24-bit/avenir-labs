@@ -569,6 +569,7 @@ class McpSseController extends Controller
                         'title' => ['type' => 'string', 'description' => 'Judul artikel (maks 255 karakter)'],
                         'content' => ['type' => 'string', 'description' => 'Isi artikel lengkap (HTML editorial yang aman atau teks)'],
                         'category' => ['type' => 'string', 'description' => 'Kategori artikel (misal: Analisis Saham, Edukasi, Aksi Korporasi, Makro)'],
+                        'primary_ticker' => ['type' => 'string', 'description' => 'Kode emiten utama topik artikel (opsional, misal: "BREN", "BBRI") agar tampil di tab Riset & Artikel Terminal'],
                         'badge' => ['type' => 'string', 'description' => 'Label badge opsional (misal: Insight, Deep Dive)'],
                         'sentiment' => ['type' => 'string', 'enum' => ['positive', 'neutral', 'negative'], 'description' => 'Sentimen artikel'],
                         'excerpt' => ['type' => 'string', 'description' => 'Ringkasan singkat (opsional, otomatis diambil dari isi jika kosong)'],
@@ -597,6 +598,7 @@ class McpSseController extends Controller
                         'title' => ['type' => 'string', 'description' => 'Judul baru artikel (maks 255 karakter)'],
                         'content' => ['type' => 'string', 'description' => 'Isi artikel baru (HTML editorial aman atau teks)'],
                         'category' => ['type' => 'string', 'description' => 'Kategori artikel'],
+                        'primary_ticker' => ['type' => 'string', 'description' => 'Kode emiten utama topik artikel (opsional, misal: "BREN", "BBRI")'],
                         'badge' => ['type' => 'string', 'description' => 'Badge artikel'],
                         'sentiment' => ['type' => 'string', 'enum' => ['positive', 'neutral', 'negative'], 'description' => 'Sentimen artikel'],
                         'excerpt' => ['type' => 'string', 'description' => 'Ringkasan singkat artikel'],
@@ -3185,10 +3187,15 @@ class McpSseController extends Controller
             ? Str::limit(trim((string)$args['author']), 255, '')
             : 'Tim Avenir Research';
 
+        $primaryTicker = isset($args['primary_ticker']) && trim((string)$args['primary_ticker']) !== ''
+            ? Str::limit(strtoupper(preg_replace('/\.JK$/i', '', trim((string)$args['primary_ticker']))), 20, '')
+            : null;
+
         $article = Article::create([
             'title' => $title,
             'slug' => $slug,
             'category' => isset($args['category']) ? Str::limit(trim((string)$args['category']), 255, '') : null,
+            'primary_ticker' => $primaryTicker,
             'badge' => isset($args['badge']) ? Str::limit(trim((string)$args['badge']), 255, '') : null,
             'sentiment' => $sentiment,
             'excerpt' => $excerpt,
@@ -3223,6 +3230,7 @@ class McpSseController extends Controller
                 'slug' => $article->slug,
                 'status' => $article->status,
                 'category' => $article->category,
+                'primary_ticker' => $article->primary_ticker,
                 'is_paid' => (bool)$article->is_paid,
                 'tickers' => $attachedTickers,
                 'view_url' => url("/artikel/{$article->slug}"),
@@ -3290,6 +3298,13 @@ class McpSseController extends Controller
                 return ['status' => 'error', 'message' => 'Sentiment harus positive, neutral, atau negative.'];
             }
             $updates['sentiment'] = $sentiment;
+        }
+
+        if (array_key_exists('primary_ticker', $args)) {
+            $pt = $args['primary_ticker'] !== null ? trim((string)$args['primary_ticker']) : '';
+            $updates['primary_ticker'] = $pt !== ''
+                ? Str::limit(strtoupper(preg_replace('/\.JK$/i', '', $pt)), 20, '')
+                : null;
         }
 
         foreach (['category', 'badge', 'author', 'seo_title', 'seo_keywords'] as $strField) {

@@ -314,7 +314,7 @@ function fmtSignedSharesExact(v) {
 <style scoped>
 .kmWrap { display: flex; flex-direction: column; gap: 10px; }
 .kmPer { display: flex; flex-direction: column; gap: 6px; }
-.kmPL { font-size: 11px; color: #7C8B84; font-weight: 500; }
+.kmPL { font-size: 11px; color: var(--muted, #7C8B84); font-weight: 500; }
 .kmChips {
   display: flex;
   flex-wrap: nowrap;
@@ -331,48 +331,49 @@ function fmtSignedSharesExact(v) {
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
-  border: 1px solid #22392d;
-  background: rgba(255, 255, 255, 0.02);
-  color: #9ab3a5;
+  border: 1px solid var(--line2, #22392d);
+  background: var(--inset, rgba(255, 255, 255, 0.02));
+  color: var(--ink2, #9ab3a5);
   cursor: pointer;
 }
 .kmChip.on {
-  background: rgba(53, 214, 143, 0.14);
-  border-color: rgba(53, 214, 143, 0.55);
-  color: #35d68f;
+  background: var(--greensoft, rgba(53, 214, 143, 0.14));
+  border-color: var(--green, rgba(53, 214, 143, 0.55));
+  color: var(--green, #35d68f);
 }
-.kmSum { font-size: 12px; color: #c7d6cd; line-height: 1.5; }
-.kmNote { font-size: 11px; color: #7C8B84; margin-top: 3px; }
+.kmSum { font-size: 12px; color: var(--ink2, #c7d6cd); line-height: 1.5; }
+.kmNote { font-size: 11px; color: var(--muted, #7C8B84); margin-top: 3px; }
 .kmCtl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .kmQ {
   flex: 1;
   min-width: 220px;
-  background: #0b1410;
-  border: 1px solid #1d2e26;
+  background: var(--card, #0b1410);
+  border: 1px solid var(--line, #1d2e26);
   border-radius: 8px;
   padding: 7px 11px;
-  color: #e6efe9;
+  color: var(--ink, #e6efe9);
   font-size: 12px;
   outline: none;
 }
-.kmQ:focus { border-color: #35d68f; }
+.kmQ::placeholder { color: var(--muted, #7C8B84); }
+.kmQ:focus { border-color: var(--green, #35d68f); }
 .kmAll {
   padding: 7px 12px;
   border-radius: 8px;
   font-size: 11.5px;
   font-weight: 600;
-  border: 1px solid #22392d;
-  background: rgba(255, 255, 255, 0.02);
-  color: #9ab3a5;
+  border: 1px solid var(--line2, #22392d);
+  background: var(--inset, rgba(255, 255, 255, 0.02));
+  color: var(--ink2, #9ab3a5);
   cursor: pointer;
 }
-.kmAll.on { border-color: #35d68f; color: #35d68f; }
-.kmEmpty { padding: 28px; text-align: center; color: #7C8B84; font-size: 12px; }
+.kmAll.on { border-color: var(--green, #35d68f); color: var(--green, #35d68f); }
+.kmEmpty { padding: 28px; text-align: center; color: var(--muted, #7C8B84); font-size: 12px; }
 .kmGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 @media (max-width: 720px) { .kmGrid { grid-template-columns: 1fr; } }
 .kmCard {
-  background: #0d1712;
-  border: 1px solid #1d2e26;
+  background: var(--card, #0d1712);
+  border: 1px solid var(--line, #1d2e26);
   border-radius: 12px;
   padding: 13px 14px;
   min-width: 0;
@@ -380,23 +381,24 @@ function fmtSignedSharesExact(v) {
   cursor: pointer;
   transition: border-color 0.15s;
 }
-.kmCard:hover:not(.kmDiam) { border-color: #2f5442; }
+.kmCard:hover:not(.kmDiam) { border-color: var(--line2, #2f5442); }
 .kmCard.kmDiam { opacity: 0.48; cursor: default; }
 .kmHead { display: flex; align-items: center; gap: 11px; }
-.kmAv { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; object-position: center 20%; flex-shrink: 0; border: 1px solid #263d31; background: #fff; }
+.kmAv { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; object-position: center 20%; flex-shrink: 0; border: 1px solid var(--line2, #263d31); background: #fff; }
 .kmAv.kmIni {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #13231b;
-  color: #35d68f;
+  background: var(--card2, #13231b);
+  border: 1px solid var(--line, #263d31);
+  color: var(--green, #35d68f);
   font-size: 12px;
   font-weight: 700;
 }
 .kmNm { flex: 1; min-width: 0; }
-.kmT { font-size: 13px; font-weight: 700; color: #e6efe9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kmS { font-size: 11px; color: #7C8B84; margin-top: 2px; }
-.kmCv { color: #7C8B84; font-size: 12px; }
+.kmT { font-size: 13px; font-weight: 700; color: var(--ink, #e6efe9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kmS { font-size: 11px; color: var(--muted, #7C8B84); margin-top: 2px; }
+.kmCv { color: var(--muted, #7C8B84); font-size: 12px; }
 .kmSt {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -404,25 +406,25 @@ function fmtSignedSharesExact(v) {
   margin-top: 11px;
 }
 .kmSt > div {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid #17271f;
+  background: var(--inset, rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--line, #17271f);
   border-radius: 8px;
   padding: 7px 9px;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.kmSt span { font-size: 10px; color: #7C8B84; }
-.kmSt b { font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.kmSt em { font-style: normal; font-size: 10px; color: #677b72; }
-.kmTops { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #16241d; }
+.kmSt span { font-size: 10px; color: var(--muted, #7C8B84); }
+.kmSt b { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ink, #e6efe9); }
+.kmSt em { font-style: normal; font-size: 10px; color: var(--muted, #677b72); }
+.kmTops { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line, #16241d); }
 .kmTop { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; align-items: center; font-size: 11.5px; }
-.kmTop b { color: #e6efe9; }
-.kmInv { color: #8da196; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kmTbl { margin-top: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid #16241d; padding-top: 8px; }
+.kmTop b { color: var(--ink, #e6efe9); }
+.kmInv { color: var(--muted, #8da196); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kmTbl { margin-top: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid var(--line, #16241d); padding-top: 8px; }
 .kmTbl table { width: 100%; border-collapse: collapse; font-size: 11px; }
-.kmTbl th { text-align: left; color: #7C8B84; font-weight: 600; padding: 5px 8px; border-bottom: 1px solid #1d2e26; white-space: nowrap; }
-.kmTbl td { padding: 6px 8px; border-bottom: 1px solid #14211b; color: #d5e2da; white-space: nowrap; }
+.kmTbl th { text-align: left; color: var(--muted, #7C8B84); font-weight: 600; padding: 5px 8px; border-bottom: 1px solid var(--line, #1d2e26); white-space: nowrap; }
+.kmTbl td { padding: 6px 8px; border-bottom: 1px solid var(--line, #14211b); color: var(--ink2, #d5e2da); white-space: nowrap; }
 .kmTbl td:nth-child(2) { white-space: normal; min-width: 110px; max-width: 200px; }
 .num { font-variant-numeric: tabular-nums; }
 </style>

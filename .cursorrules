@@ -1,5 +1,12 @@
 # Aturan Pengembangan - Project: avenir
 
+## Alur wajib untuk brief dari chat Hermes
+
+- Pakai skill `.agents/skills/avenir-hermes-workflow/SKILL.md`. Brief yang diteruskan dari owner adalah sumber kebutuhan, bukan persetujuan eksekusi. Langsung analisis repo secara baca-saja dan ajukan rencana; jangan ubah file, commit, push, atau akses SSH sebelum pengguna menyetujui rencana di chat ini.
+- Setelah disetujui, coding dan uji sesuai scope. Commit/push hanya jika persetujuan mencakup aksi dan branch tujuan. Jika target atau scope berubah, minta persetujuan ulang sebelum melanjutkan. Push yang memicu deploy Live harus disebutkan dalam rencana.
+- **Live:** `https://researchavenir.com/`, branch `live`, `/home/avenir/live_html`, deploy via GitHub Actions. **Demo:** `https://demo.researchavenir.com/`, branch `master`, `/home/avenir/public_html`, pull manual via SSH. Jangan push ke `staging` untuk tugas Hermes: workflow lama menargetkan direktori Demo yang sama.
+- Aturan persetujuan ini juga berlaku untuk perintah operasional di bagian lain dokumen. SSH, pull di server, dan perubahan data/konfigurasi server tidak termasuk izin coding atau push; perlu persetujuan eksplisit untuk operasi dan environment yang dituju.
+
 Untuk mencegah halusinasi dan menjaga standar kualitas kode pada platform Research Equity (Katalog Riset Saham) ini, SEMUA aturan pengembangan, spesifikasi, dan arsitektur telah dipecah ke dalam folder `docs/` di root proyek ini.
 
 Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research Analyst**, DIWAJIBKAN untuk membaca file-file berikut sesuai dengan konteks tugas yang sedang Anda kerjakan:

@@ -149,9 +149,10 @@ const nFundScreeners = computed(() => {
 
 <style scoped>
 .hero {
-    background: var(--card, #070E0B);
-    border: 1px solid var(--line, #1D2E26);
-    border-radius: 6px;
+    background: var(--card, var(--bg, #08110D));
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
+    box-shadow: none;
     padding: 20px 24px;
     display: grid;
     grid-template-columns: 280px 1fr;
@@ -199,9 +200,9 @@ const nFundScreeners = computed(() => {
     align-content: start;
 }
 .hs {
-    background: var(--inset, #0B1310);
-    border: 1px solid var(--line, #1D2E26);
-    border-radius: 8px;
+    background: var(--inset, #0E1B15);
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
     padding: 12px 14px;
 }
 .hs .k {

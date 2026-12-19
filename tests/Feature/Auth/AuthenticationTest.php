@@ -3,12 +3,21 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use App\Services\Auth\PostAuthRedirect;
+use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleAndPermissionSeeder::class);
+    }
 
     public function test_login_screen_can_be_rendered(): void
     {
@@ -17,7 +26,7 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_verified_users_can_authenticate_using_the_login_screen(): void
+    public function test_verified_eligible_users_are_redirected_to_profile_trial_activation_upon_login(): void
     {
         $user = User::factory()->create([
             'email_verified_at' => now(),
@@ -29,7 +38,92 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
+        $response->assertRedirect(PostAuthRedirect::trialActivationUrl());
+        $response->assertSessionHas('focus_trial', true);
+    }
+
+    public function test_verified_eligible_users_with_intended_url_are_still_redirected_to_profile_trial_activation(): void
+    {
+        $user = User::factory()->create([
+            'email_verified_at' => now(),
+        ]);
+
+        $response = $this->withSession(['url.intended' => '/desk-brief'])
+            ->post('/login', [
+                'email' => $user->email,
+                'password' => 'password',
+            ]);
+
+        $this->assertAuthenticated();
+        $response->assertRedirect(PostAuthRedirect::trialActivationUrl());
+        $response->assertSessionHas('focus_trial', true);
+        $response->assertSessionMissing('url.intended');
+    }
+
+    public function test_verified_ineligible_users_are_redirected_to_home_or_intended_upon_login(): void
+    {
+        $user = User::factory()->create([
+            'email_verified_at' => now(),
+        ]);
+
+        DB::table('user_profiles')->insert([
+            'user_id' => $user->id,
+            'is_subscriber' => false,
+            'subscription_package_id' => 'trial',
+            'subscription_ends_at' => now()->subDay(),
+            'created_at' => now()->subDays(8),
+            'updated_at' => now()->subDay(),
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticated();
         $response->assertRedirect('/');
+        $response->assertSessionMissing('focus_trial');
+    }
+
+    public function test_active_paid_subscribers_are_redirected_to_home_upon_login(): void
+    {
+        $user = User::factory()->create([
+            'email_verified_at' => now(),
+        ]);
+
+        DB::table('user_profiles')->insert([
+            'user_id' => $user->id,
+            'is_subscriber' => true,
+            'subscription_package_id' => 'pro_bulan',
+            'subscription_ends_at' => now()->addDays(20),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticated();
+        $response->assertRedirect('/');
+        $response->assertSessionMissing('focus_trial');
+    }
+
+    public function test_admin_users_are_redirected_to_admin_dashboard_upon_login(): void
+    {
+        $admin = User::factory()->create([
+            'email_verified_at' => now(),
+        ]);
+        $admin->assignRole('admin');
+
+        $response = $this->post('/login', [
+            'email' => $admin->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticated();
+        $response->assertRedirect(route('admin.dashboard'));
     }
 
     public function test_unverified_users_are_redirected_to_verify_email_upon_login(): void

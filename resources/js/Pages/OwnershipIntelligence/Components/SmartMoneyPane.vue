@@ -283,7 +283,7 @@ function getInvestorSteps(inv) {
           <div class="smL">
             <div class="smT">Portofolio {{ inv.name }}</div>
             <div v-if="getInvReturn(inv) != null" class="smRetRow">
-              <span class="smRet num" :style="{ color: getInvReturn(inv) >= 0 ? OI_COLORS.green : OI_COLORS.red }">
+              <span class="smRet num" :style="{ color: getInvReturn(inv) >= 0 ? 'var(--green)' : 'var(--red)' }">
                 {{ getInvReturn(inv) >= 0 ? '+' : '' }}{{ getInvReturn(inv).toFixed(2).replace('.', ',') }}%
               </span>
               <span class="smRl">Return 1 Thn</span>
@@ -306,7 +306,7 @@ function getInvestorSteps(inv) {
 
           <div class="smDn">
             <svg viewBox="0 0 120 120">
-              <circle cx="60" cy="60" r="44" fill="none" stroke="#16241d" stroke-width="20" />
+              <circle cx="60" cy="60" r="44" fill="none" stroke="var(--card2, #16241d)" stroke-width="20" />
               <circle
                 v-for="arc in getDonutArcs(inv)"
                 :key="arc.ticker"
@@ -375,12 +375,15 @@ function getInvestorSteps(inv) {
 }
 .smSearchInput {
   width: 100%;
-  background: #0b1511;
-  border: 1px solid #1e3128;
-  color: #e6efe9;
+  background: var(--card, #0b1511);
+  border: 1px solid var(--line, #1e3128);
+  color: var(--ink, #e6efe9);
   padding: 9px 12px;
   font-size: 12.5px;
   border-radius: 8px;
+}
+.smSearchInput::placeholder {
+  color: var(--muted, #7c8b84);
 }
 .smCtrlRow {
   display: flex;
@@ -397,7 +400,7 @@ function getInvestorSteps(inv) {
 }
 .smCtrlLbl {
   font-size: 11px;
-  color: #7c8b84;
+  color: var(--muted, #7c8b84);
   margin-right: 4px;
 }
 .smGrid {
@@ -415,7 +418,7 @@ function getInvestorSteps(inv) {
 .smUpd {
   margin-top: 10px;
   font-size: 11px;
-  color: #6b7d75;
+  color: var(--muted, #6b7d75);
 }
 @media (max-width: 600px) {
   .smGrid {
@@ -426,7 +429,8 @@ function getInvestorSteps(inv) {
   }
 }
 .smCardWrap {
-  border: 1px solid #1b2c24;
+  background: var(--card);
+  border: 1px solid var(--line, #1b2c24);
   border-radius: 14px;
   overflow: hidden;
 }
@@ -441,7 +445,7 @@ function getInvestorSteps(inv) {
   cursor: pointer;
 }
 .smCard:hover {
-  background: rgba(70, 196, 110, 0.03);
+  background: var(--greensoft, rgba(70, 196, 110, 0.03));
 }
 .smL {
   min-width: 0;
@@ -452,7 +456,7 @@ function getInvestorSteps(inv) {
 .smT {
   font-weight: 700;
   font-size: 16px;
-  color: #edede8;
+  color: var(--ink, #edede8);
   line-height: 1.25;
 }
 .smRetRow {
@@ -467,11 +471,11 @@ function getInvestorSteps(inv) {
 }
 .smRl {
   font-size: 12.5px;
-  color: #7c8b84;
+  color: var(--muted, #7c8b84);
 }
 .smSub {
   font-size: 11.5px;
-  color: #6b8077;
+  color: var(--muted, #6b8077);
   margin-top: 4px;
 }
 .smChs {
@@ -487,20 +491,20 @@ function getInvestorSteps(inv) {
 .smCh b {
   width: 46px;
   flex: none;
-  color: #c7d1cc;
+  color: var(--ink, #c7d1cc);
   font-weight: 600;
 }
 .smPc {
   width: 68px;
   flex: none;
-  color: #b6b6b0;
+  color: var(--ink2, #b6b6b0);
 }
 .up {
-  color: #46c46e;
+  color: var(--green, #46c46e);
   font-weight: 600;
 }
 .dn {
-  color: #e2705c;
+  color: var(--red, #e2705c);
   font-weight: 600;
 }
 .smDn {
@@ -525,7 +529,7 @@ function getInvestorSteps(inv) {
   border-radius: 50%;
   object-fit: cover;
   object-position: center 20%;
-  border: 1px solid #263d31;
+  border: 1px solid var(--line2, #263d31);
   background: #fff;
 }
 .smAvC {
@@ -536,11 +540,12 @@ function getInvestorSteps(inv) {
   height: 56px;
   margin: -28px 0 0 -28px;
   border-radius: 50%;
-  background: #101a16;
+  background: var(--card2, #101a16);
+  border: 1px solid var(--line, #263d31);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #46c46e;
+  color: var(--green, #46c46e);
   font-weight: 700;
   font-size: 16px;
 }
@@ -558,7 +563,7 @@ function getInvestorSteps(inv) {
   font-weight: 700;
   font-size: 8px;
   color: #16201c;
-  border: 1px solid #0b1210;
+  border: 1px solid var(--line2, #0b1210);
 }
 .smLg img {
   width: 100%;
@@ -567,7 +572,7 @@ function getInvestorSteps(inv) {
 }
 .smCardBody {
   padding: 12px 18px 18px;
-  border-top: 1px solid #182720;
+  border-top: 1px solid var(--line, #182720);
 }
 .smDetHead {
   display: flex;
@@ -579,8 +584,8 @@ function getInvestorSteps(inv) {
 }
 .smBackBtn {
   background: transparent;
-  border: 1px solid #243830;
-  color: #e6efe9;
+  border: 1px solid var(--line2, #243830);
+  color: var(--ink, #e6efe9);
   padding: 5px 10px;
   border-radius: 6px;
   font-size: 12px;

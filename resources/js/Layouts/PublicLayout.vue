@@ -22,7 +22,7 @@ const openAuth = (tab = 'login') => router.visit(tab === 'register' ? '/register
 </script>
 
 <template>
-  <div class="avenir-v2 public-shell min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased selection:bg-brand-emerald selection:text-white">
+  <div class="avenir-v2 public-shell min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased selection:bg-brand-primary selection:text-brand-primary-ink">
     <a href="#public-main" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" :active="active" @auth-request="openAuth" />
     <NewMarketStrip v-if="showMarketStrip" />

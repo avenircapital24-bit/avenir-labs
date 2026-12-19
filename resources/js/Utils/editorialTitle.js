@@ -335,13 +335,5 @@ function formatSingleWord(segment, isFirstWord, hasLowercaseLetters) {
 }
 
 export function formatEditorialTitle(value) {
-  const title = String(value ?? '');
-  const hasLowercaseLetters = /\p{Ll}/u.test(title);
-  let wordIndex = 0;
-
-  return title.replace(TITLE_WORD_PATTERN, (word) => {
-    const isFirstWord = wordIndex === 0;
-    wordIndex += 1;
-    return formatSingleWord(word, isFirstWord, hasLowercaseLetters);
-  });
+  return String(value ?? '');
 }

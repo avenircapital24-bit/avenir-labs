@@ -431,10 +431,10 @@ const hasConsensus = computed(() =>
 .konsnote {
     font-size: 13px;
     line-height: 1.6;
-    color: var(--ink2, #A3BBAE);
-    background: var(--inset, #0B1310);
-    border: 1px solid var(--line, #1D2E26);
-    border-radius: 6px;
+    color: var(--ink2, #B4C8BC);
+    background: var(--inset, #0E1B15);
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
     padding: 10px 13px;
     margin-bottom: 12px;
 }
@@ -450,13 +450,13 @@ const hasConsensus = computed(() =>
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: var(--surface-control, #13201B);
-    border: 1px solid var(--line2, #24382D);
-    color: var(--muted, #8DA79A);
+    background: var(--surface-control, var(--bg2, #0D1913));
+    border: 1px solid var(--line2, #2B4739);
+    color: var(--muted, #97AEA1);
     font-size: 13px;
     font-weight: 600;
     padding: 6px 14px;
-    border-radius: 6px;
+    border-radius: 4px;
     cursor: pointer;
     transition: all 0.15s ease;
 }
@@ -485,10 +485,10 @@ const hasConsensus = computed(() =>
 }
 .kons-empty-note {
     font-size: 13px;
-    color: #A0A09A;
-    background: rgba(217, 155, 62, 0.08);
-    border: 1px solid rgba(217, 155, 62, 0.25);
-    border-radius: 6px;
+    color: var(--muted, #97AEA1);
+    background: rgba(251, 191, 36, 0.08);
+    border: 1px solid rgba(251, 191, 36, 0.25);
+    border-radius: 4px;
     padding: 10px 14px;
     margin-bottom: 12px;
     display: flex;
@@ -518,9 +518,10 @@ const hasConsensus = computed(() =>
     margin-bottom: 6px;
 }
 .kcard {
-    background: var(--card, #070E0B);
-    border: 1px solid var(--line, #1D2E26);
-    border-radius: 6px;
+    background: var(--card, var(--bg, #08110D));
+    border: 1px solid var(--line, #263F32);
+    border-radius: 4px;
+    box-shadow: none;
     padding: 12px 13px;
     cursor: pointer;
     transition: border-color 0.15s;
@@ -543,10 +544,10 @@ const hasConsensus = computed(() =>
     min-width: 22px;
     height: 20px;
     padding: 0 6px;
-    border-radius: 5px;
-    background: var(--surface-control, #13201B);
-    border: 1px solid var(--line2, #24382D);
-    color: var(--muted, #8DA79A);
+    border-radius: 4px;
+    background: var(--surface-control, var(--bg2, #0D1913));
+    border: 1px solid var(--line2, #2B4739);
+    color: var(--muted, #97AEA1);
     font-size: 11px;
     font-weight: 700;
 }

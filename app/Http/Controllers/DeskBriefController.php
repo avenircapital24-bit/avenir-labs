@@ -852,8 +852,54 @@ class DeskBriefController extends Controller
     {
         $symbol = strtoupper(trim($symbol));
 
-        $cachedData = Cache::remember("emiten_profile_ownership_{$symbol}", 3600, function () use ($symbol) {
+        $cacheKey = "emiten_profile_ownership_v2_{$symbol}";
+        $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol) {
             $stock = DB::table('master_stocks')->where('code', $symbol)->first();
+
+            $profile = ['segments' => [], 'management' => []];
+            if ($stock) {
+                $financial = DB::table('emiten_financials')->where('kode', $symbol)
+                    ->where('period_type', 'Quarterly')->whereNotNull('rev_segments')
+                    ->orderByDesc('year')->orderByDesc('period')->orderByDesc('id')
+                    ->cursor()->first(function ($row) {
+                        return !empty(json_decode($row->rev_segments, true));
+                    });
+                if ($financial) {
+                    $profile['segment_period'] = $financial->period;
+                    foreach (json_decode($financial->rev_segments, true) as $segment) {
+                        if (is_string($segment['name'] ?? null) && trim($segment['name']) !== '') {
+                            $profile['segments'][] = trim($segment['name']);
+                        }
+                    }
+                    $profile['segments'] = array_values(array_unique($profile['segments']));
+                }
+
+                $disk = Storage::disk('public');
+                $path = 'ownership_data/lbre_data.json';
+                $periods = $disk->exists($path) ? json_decode($disk->get($path), true) : [];
+                if (is_array($periods)) {
+                    krsort($periods);
+                    foreach ($periods as $period => $issuers) {
+                        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $period)) continue;
+                        $members = [];
+                        foreach (($issuers[$symbol]['mgmt'] ?? []) as $member) {
+                            $name = trim((string) ($member['nama'] ?? ''));
+                            $role = $member['jabatan'] ?? null;
+                            if ($name !== '' && in_array($role, ['Direksi', 'Komisaris'], true)) {
+                                $members[$role][$name] = [$name, $role];
+                            }
+                        }
+                        if ($members) {
+                            $profile['management_period'] = $period;
+                            $profile['management'] = [
+                                'directors' => array_values($members['Direksi'] ?? []),
+                                'commissioners' => array_values($members['Komisaris'] ?? []),
+                            ];
+                            break;
+                        }
+                    }
+                }
+            }
 
             $manual = DB::table('ownership_manual_inputs')->where('ticker', $symbol)->first();
             $manualData = null;
@@ -879,30 +925,19 @@ class DeskBriefController extends Controller
                 ->first();
 
             $holders = [];
-            $asof = 'Agustus 2026';
+            $asof = null;
             $total = 0;
             $publicPct = 0;
 
-            $jsonPath = null;
-            if ($latestSnapshot) {
-                $asof = date('d M Y', strtotime($latestSnapshot->period_date));
-                if ($latestSnapshot->file_path && Storage::disk('public')->exists($latestSnapshot->file_path)) {
-                    $jsonPath = Storage::disk('public')->path($latestSnapshot->file_path);
-                }
-            }
-
-            if (!$jsonPath) {
-                $files = Storage::disk('public')->files('ownership_data');
-                $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak')));
-                rsort($jsonFiles);
-                if (!empty($jsonFiles)) {
-                    $jsonPath = Storage::disk('public')->path($jsonFiles[0]);
-                }
-            }
-
-            if ($jsonPath && file_exists($jsonPath)) {
-                $jsonData = json_decode(file_get_contents($jsonPath), true);
+            $disk = Storage::disk('public');
+            // ponytail: batasi baca arsip per cache miss; indeks snapshot per emiten jika perlu riwayat lebih lama.
+            $snapshots = DB::table('ownership_snapshots')->whereNotNull('file_path')
+                ->orderByDesc('period_date')->orderByDesc('id')->limit(12)->get();
+            foreach ($snapshots as $snapshot) {
+                if (!$disk->exists($snapshot->file_path)) continue;
+                $jsonData = json_decode($disk->get($snapshot->file_path), true);
                 $edges = $jsonData['edges'] ?? [];
+                if (!is_array($edges)) continue;
 
                 $symbolEdges = array_filter($edges, function($e) use ($symbol) {
                     return (isset($e['ticker']) && strtoupper($e['ticker']) === $symbol)
@@ -910,6 +945,9 @@ class DeskBriefController extends Controller
                         || (isset($e['to_key']) && strtoupper($e['to_key']) === 'E:' . $symbol)
                         || (isset($e['issuer']) && strtoupper($e['issuer']) === $symbol);
                 });
+
+                if (!$symbolEdges) continue;
+                $asof = $snapshot->period_date;
 
                 usort($symbolEdges, fn($a, $b) => ($b['pct'] ?? 0) <=> ($a['pct'] ?? 0));
 
@@ -925,6 +963,7 @@ class DeskBriefController extends Controller
                     $total += $pct;
                 }
                 $publicPct = max(0, round(100 - $total, 2));
+                break;
             }
 
             if (count($holders) === 0 && $latestSnapshot) {
@@ -938,6 +977,7 @@ class DeskBriefController extends Controller
                     ->get();
 
                 if ($edges->count() > 0) {
+                    $asof = $latestSnapshot->period_date;
                     foreach ($edges as $edge) {
                         $pct = (float)$edge->pct;
                         $holders[] = [
@@ -981,6 +1021,7 @@ class DeskBriefController extends Controller
             return [
                 'symbol' => $symbol,
                 'stock' => $stock,
+                'profile' => $profile,
                 'manualInput' => $manualData,
                 'peers' => $peersArr,
                 'ownership' => [
@@ -998,7 +1039,7 @@ class DeskBriefController extends Controller
                 !is_array($cachedData['peers'])
             )
         ) {
-            Cache::forget("emiten_profile_ownership_{$symbol}");
+            Cache::forget($cacheKey);
             return $this->emitenProfileOwnership($symbol);
         }
 
@@ -1327,6 +1368,7 @@ class DeskBriefController extends Controller
         $macroSnapshots = MarketSnapshot::whereIn('symbol_or_metric', [
             'GROWTH_INDONESIA', 'INFLATION_INDONESIA', 'LIQUIDITY_M2', 'FX_FLOW'
         ])
+        ->where('date', '<=', now()->endOfMonth()->toDateString())
         ->orderBy('date', 'desc')
         ->get()
         ->unique('symbol_or_metric')
@@ -1489,6 +1531,7 @@ class DeskBriefController extends Controller
         $macroHistoryRecords = MarketSnapshot::whereIn('symbol_or_metric', [
             'GROWTH_INDONESIA', 'INFLATION_INDONESIA', 'LIQUIDITY_M2', 'FX_FLOW'
         ])
+        ->where('date', '<=', now()->endOfMonth()->toDateString())
         ->orderBy('date', 'asc')
         ->get(['date', 'symbol_or_metric', 'value'])
         ->groupBy('symbol_or_metric');
@@ -1564,7 +1607,7 @@ class DeskBriefController extends Controller
             'sectorStocks' => $sectorStocks,
             'macroCycle' => $macroFg['macroCycle'],
             'fearGreed' => $macroFg['fearGreed'],
-            'historicalScores' => \Illuminate\Support\Facades\Cache::remember("historical_scores_{$date}", 3600, function () use ($date) {
+            'historicalScores' => \Illuminate\Support\Facades\Cache::remember("historical_scores_{$date}_v2", 3600, function () use ($date) {
                 return \App\Models\MarketStanceDaily::where('date', '>=', '2020-01-01')
                     ->where('date', '<=', $date)
                     ->orderBy('date', 'asc')
@@ -1577,7 +1620,7 @@ class DeskBriefController extends Controller
                         $item->score = (float)$item->score;
                         $item->flow_momentum_v2_score = $item->flow_momentum_v2_score !== null ? (float)$item->flow_momentum_v2_score : round(min(100, max(0, $item->score * 0.85 + 10)), 1);
                         $item->flow_exhaustion_score = $item->flow_exhaustion_score !== null ? (float)$item->flow_exhaustion_score : round(min(100, max(0, 100 - $item->score)), 1);
-                        $item->reversal_probability = $item->reversal_probability !== null ? (float)$item->reversal_probability : round(min(100, max(0, $item->score * 0.9 + 5)), 1);
+                        $item->reversal_probability = $item->reversal_probability !== null ? (float)$item->reversal_probability : round(min(100, max(0, 100 - $item->score * 0.9)), 1);
                         $item->market_stress_composite = $item->market_stress_composite !== null ? (float)$item->market_stress_composite : round(min(100, max(0, 100 - $item->score * 0.8)), 1);
                         $item->macro_stress = $item->macro_stress !== null ? (float)$item->macro_stress : round(min(100, max(0, 100 - $item->score * 0.7)), 1);
                         $item->flow_internal_stress = $item->flow_internal_stress !== null ? (float)$item->flow_internal_stress : round(min(100, max(0, 100 - $item->score * 0.85)), 1);
@@ -2203,8 +2246,8 @@ class DeskBriefController extends Controller
             $compositeRiskIndex = (int) round($todayStance->market_stress_composite);
         }
 
-        $dbAlerts = RiskAlert::whereDate('date', '<=', $date)
-            ->orderBy('date', 'desc')
+        $dbAlerts = RiskAlert::whereDate('date', $date)
+            ->orderBy('id', 'desc')
             ->take(7)
             ->get();
 
@@ -2272,8 +2315,8 @@ class DeskBriefController extends Controller
             $breadthTrend = $breadthScore < $prevBreadthScore ? '▲' : ($breadthScore > $prevBreadthScore ? '▼' : '');
 
             // 7. Reversal & Volatility Probability
-            $reversalProb = (float)($todayStance?->reversal_probability ?? ($stanceScore * 0.9 + 5));
-            $prevReversalProb = (float)($yesterdayStance?->reversal_probability ?? 50);
+            $reversalProb = (float)($todayStance?->reversal_probability ?? min(100, max(0, 100 - $stanceScore * 0.9)));
+            $prevReversalProb = (float)($yesterdayStance?->reversal_probability ?? ($yesterdayStance ? min(100, max(0, 100 - (float)$yesterdayStance->score * 0.9)) : 50));
             $reversalSeverity = $reversalProb >= 65 ? 'High' : ($reversalProb >= 45 ? 'Medium' : 'Low');
             $reversalTrend = $reversalProb > $prevReversalProb ? '▲' : ($reversalProb < $prevReversalProb ? '▼' : '');
 

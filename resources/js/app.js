@@ -51,6 +51,34 @@ router.on('exception', (event) => {
     }
 });
 
+const firedGa4EventIds = new Set();
+const trackFlashGa4Event = (page) => {
+    const ga4Event = page?.props?.flash?.ga4_event;
+    if (!ga4Event?.name || typeof window.gtag !== 'function') return;
+    if (ga4Event.id && firedGa4EventIds.has(ga4Event.id)) return;
+    if (ga4Event.id) firedGa4EventIds.add(ga4Event.id);
+    window.gtag('event', ga4Event.name, ga4Event.params || {});
+};
+
+let isInitialPageLoad = true;
+router.on('navigate', (event) => {
+    trackFlashGa4Event(event?.detail?.page);
+
+    if (isInitialPageLoad) {
+        isInitialPageLoad = false;
+        return;
+    }
+    const urlPath = event?.detail?.page?.url || window.location.pathname + window.location.search;
+    if (String(urlPath).startsWith('/admin')) return;
+    if (typeof window.gtag === 'function') {
+        window.gtag('event', 'page_view', {
+            page_path: urlPath,
+            page_location: window.location.href,
+            page_title: document.title,
+        });
+    }
+});
+
 createInertiaApp({
     title: (title) => {
         if (!title) return appName;

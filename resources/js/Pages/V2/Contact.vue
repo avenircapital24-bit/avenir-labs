@@ -270,16 +270,20 @@ const handleSubmit = () => {
 </template>
 
 <style scoped>
-:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #ffffff !important; }
-:global(body) { margin: 0; background: #ffffff !important; }
+:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: var(--brand-paper, #F5F8F6); }
+:global(body) { margin: 0; background: var(--brand-paper, #F5F8F6); }
 
 .contact-page {
-  --emerald: #008f5a;
-  --emerald-hover: #00a86b;
-  --ink: #111713;
-  --paper: #ffffff;
-  --border: #e2e8f0;
-  --muted: #64748b;
+  --emerald: var(--brand-accent, #1C3327);
+  --emerald-hover: var(--brand-primary, #1C3327);
+  --primary: var(--brand-primary, #1C3327);
+  --primary-ink: var(--brand-primary-ink, #FFFFFF);
+  --ink: var(--brand-ink, #111713);
+  --paper: var(--brand-paper, #F5F8F6);
+  --surface: var(--brand-surface, #FFFFFF);
+  --soft: var(--brand-soft, #E8EFEA);
+  --border: var(--brand-border, #D0DDD6);
+  --muted: var(--brand-muted, #5C6B62);
   min-height: 100dvh;
   background: var(--paper);
   color: var(--ink);
@@ -294,8 +298,8 @@ const handleSubmit = () => {
 }
 
 .briefing-strip {
-  background: var(--ink);
-  color: var(--paper);
+  background: #0D1913;
+  color: #F5F8F6;
 }
 .briefing-inner {
   min-height: 46px;
@@ -306,11 +310,11 @@ const handleSubmit = () => {
   font-size: 12px;
 }
 .briefing-inner > strong {
-  color: var(--emerald);
+  color: #5CD69C;
   letter-spacing: .1em;
 }
 .briefing-inner a {
-  color: var(--emerald);
+  color: #5CD69C;
   font-weight: 800;
   text-decoration: none;
 }
@@ -340,7 +344,7 @@ const handleSubmit = () => {
 .hero-desc {
   max-width: 68ch;
   font-size: 17px;
-  color: #334155;
+  color: var(--muted);
   line-height: 1.65;
   margin: 0;
 }
@@ -375,7 +379,7 @@ const handleSubmit = () => {
   gap: 20px;
   padding: 24px;
   border: 1px solid var(--border);
-  background: #f8fafc;
+  background: var(--surface);
   transition: border-color .2s ease;
 }
 .channel-card:hover {
@@ -385,7 +389,7 @@ const handleSubmit = () => {
   flex-shrink: 0;
   width: 44px;
   height: 44px;
-  background: #e6f7f0;
+  background: var(--soft);
   color: var(--emerald);
   display: flex;
   align-items: center;
@@ -424,8 +428,8 @@ const handleSubmit = () => {
 
 .form-box {
   padding: 36px;
-  border: 2px solid var(--ink);
-  background: #ffffff;
+  border: 2px solid var(--border);
+  background: var(--surface);
 }
 .form-title {
   font-size: 24px;
@@ -452,40 +456,41 @@ const handleSubmit = () => {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .08em;
-  color: #334155;
+  color: var(--ink);
 }
 .required {
-  color: #dc2626;
+  color: var(--status-down, #dc2626);
 }
 .form-input, .form-select, .form-textarea {
   width: 100%;
   padding: 12px 14px;
   font-size: 14px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--ink);
   outline: none;
   transition: border-color .15s ease;
   box-sizing: border-box;
 }
 .form-input:focus, .form-select:focus, .form-textarea:focus {
-  border-color: var(--emerald);
-  box-shadow: 0 0 0 2px rgba(0, 143, 90, 0.15);
+  border-color: var(--brand-focus, var(--emerald));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-focus, #1C3327) 20%, transparent);
 }
 .submit-button {
-  background: var(--ink);
-  color: #ffffff;
+  background: var(--primary);
+  color: var(--primary-ink);
   border: none;
   padding: 14px 24px;
   font-size: 14px;
   font-weight: 800;
   cursor: pointer;
   letter-spacing: .05em;
-  transition: background .2s ease;
+  transition: background .2s ease, color .2s ease;
   margin-top: 8px;
 }
 .submit-button:hover:not(:disabled) {
-  background: var(--emerald);
+  background: var(--ink);
+  color: var(--paper);
 }
 .submit-button:disabled {
   opacity: 0.6;
@@ -497,7 +502,7 @@ const handleSubmit = () => {
 }
 .links-box {
   padding: 24px 32px;
-  background: #f1f5f9;
+  background: var(--soft);
   border-left: 4px solid var(--emerald);
   display: flex;
   flex-wrap: wrap;
