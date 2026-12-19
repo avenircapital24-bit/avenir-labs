@@ -159,7 +159,7 @@ class OrderDeskController extends Controller
             'tp' => 'nullable|numeric|gt:0',
             'date' => 'required|date',
             'signal' => 'required|date',
-            'src' => 'required|string|max:64',
+            'src' => 'required|string|max:64|not_in:mcp:picks',
             'note' => 'nullable|string|max:120',
         ]);
 
@@ -220,6 +220,7 @@ class OrderDeskController extends Controller
     public function updateOrder(string $id, Request $request): JsonResponse
     {
         $order = OrderDeskOrder::findOrFail($id);
+        abort_if($order->src === 'mcp:picks' && $request->input('action') !== 'cancel', 403, 'Gunakan konektor Picks untuk order Baskara.');
         $data = $request->validate([
             'action' => 'required|in:fill,cancel,reopen',
             'fillPx' => 'nullable|numeric|gt:0',

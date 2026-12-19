@@ -22,6 +22,7 @@ class OrderDeskOrder extends Model
         'tp' => 'float',
         'fill_px' => 'float',
         'fill_lot' => 'integer',
+        'picks_evidence' => 'array',
     ];
 }
 

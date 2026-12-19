@@ -1,0 +1,287 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\OrderDeskConfig;
+use App\Models\OrderDeskOrder;
+use App\Services\OrderDeskService;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+
+class PicksMcpController extends Controller
+{
+    private const TOOLS = [
+        'get_picks_watchlist' => ['Baca Watchlist Trading DA per sesi: senyap atau hit.', ['date' => 'string', 'section' => 'string'], ['ticker' => 'string']],
+        'get_investing_watchlist' => ['Baca Watchlist Investing DA per sesi. Tidak mengubah portofolio.', ['date' => 'string'], ['ticker' => 'string']],
+        'get_picks_portfolio' => ['Baca posisi, kas, NAV dan antrean sandbox Picks.', [], []],
+        'queue_picks_decision' => ['Catat keputusan model tanpa fill.', [
+            'decision_id' => 'string', 'signal' => 'string', 'date' => 'string', 'ticker' => 'string',
+            'action' => 'string', 'target_weight' => 'number', 'reason' => 'string', 'reference_px' => 'number',
+        ], ['entry_low' => 'number', 'entry_high' => 'number', 'sl' => 'number', 'tp' => 'number']],
+        'confirm_picks_entry' => ['Konfirmasi entry atau tambah dari bukti OHLC resmi; bukan order broker.', ['decision_id' => 'string'], []],
+    ];
+
+    public function __construct(private OrderDeskService $desk) {}
+
+    public function __invoke(Request $request)
+    {
+        $token = config('services.picks_mcp.token');
+        $database = config('services.picks_mcp.demo_database');
+        abort_unless($request->getHost() === 'demo.researchavenir.com' && is_string($database)
+            && $database !== '' && DB::connection()->getDatabaseName() === $database, 404);
+        abort_unless(is_string($token) && strlen($token) >= 32, 404);
+        if (!hash_equals($token, (string) $request->bearerToken())) {
+            return response()->json(['message' => 'Unauthenticated.'], 401, ['WWW-Authenticate' => 'Bearer']);
+        }
+
+        $id = $request->input('id');
+        $method = $request->input('method');
+        $reply = fn (array $body) => response()->json(['jsonrpc' => '2.0', 'id' => $id] + $body);
+        if ($request->input('jsonrpc') !== '2.0' || !is_string($method)) {
+            return $reply(['error' => ['code' => -32600, 'message' => 'Invalid Request']]);
+        }
+        if (!$request->exists('id')) {
+            return response()->noContent(202);
+        }
+
+        $result = match ($method) {
+            'initialize' => [
+                'protocolVersion' => in_array($request->input('params.protocolVersion'), ['2025-03-26', '2025-06-18', '2025-11-25'], true)
+                    ? $request->input('params.protocolVersion') : '2025-03-26',
+                'capabilities' => ['tools' => (object) []],
+                'serverInfo' => ['name' => 'avenir-picks-demo', 'version' => '1.0.0'],
+            ],
+            'ping' => (object) [],
+            'tools/list' => ['tools' => $this->tools()],
+            'tools/call' => $this->call($request->input('params.name'), $request->input('params.arguments', [])),
+            default => null,
+        };
+
+        return $result === null ? $reply(['error' => ['code' => -32601, 'message' => 'Method not found']]) : $reply(['result' => $result]);
+    }
+
+    private function tools(): array
+    {
+        $tools = [];
+        foreach (self::TOOLS as $name => [$description, $required, $optional]) {
+            $tools[] = compact('name', 'description') + ['inputSchema' => [
+                'type' => 'object', 'properties' => (object) array_map(fn ($type) => ['type' => $type], $required + $optional),
+                'required' => array_keys($required), 'additionalProperties' => false,
+            ]];
+        }
+
+        return $tools;
+    }
+
+    private function call(mixed $name, mixed $args): array
+    {
+        try {
+            $this->require(is_string($name) && isset(self::TOOLS[$name]) && is_array($args), 'Tool atau argumen tidak valid.');
+            [, $required, $optional] = self::TOOLS[$name];
+            $this->require(!array_diff_key($args, $required + $optional), 'Argumen tambahan tidak diizinkan.');
+            $result = match ($name) {
+                'get_picks_watchlist' => $this->watchlist($args),
+                'get_investing_watchlist' => $this->watchlist($args, investing: true),
+                'get_picks_portfolio' => $this->portfolio() + ['queue' => OrderDeskOrder::where('pf', 'picks')->where('status', 'antre')
+                    ->orderBy('created_iso')->get()->map(fn ($order) => $this->format($order))->all()],
+                'queue_picks_decision' => $this->queue($args),
+                'confirm_picks_entry' => $this->confirm($args),
+            };
+        } catch (ValidationException $e) {
+            return ['isError' => true, 'content' => [['type' => 'text', 'text' => $e->getMessage()]]];
+        }
+
+        return ['content' => [['type' => 'text', 'text' => json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]]];
+    }
+
+    private function require(bool $condition, string $message): void
+    {
+        if (!$condition) {
+            throw ValidationException::withMessages(['picks' => $message]);
+        }
+    }
+
+    private function session(string $date): ?array
+    {
+        // ponytail: terima ekspor DA yang dipasang operator; ganti dengan ingestion resmi setelah kontrak DA tersedia.
+        $path = storage_path("app/picks-da/{$date}.json");
+        $data = is_file($path) ? json_decode(file_get_contents($path), true) : null;
+        if (!is_array($data) || ($data['date'] ?? null) !== $date || ($data['source'] ?? null) !== 'DA'
+            || !$this->timestamp($data['source_timestamp'] ?? null)
+            || !is_string($data['source_ref'] ?? null) || trim($data['source_ref']) === '') {
+            return null;
+        }
+
+        return $data;
+    }
+
+    private function timestamp(mixed $value): bool
+    {
+        return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/D', $value)
+            && strtotime($value) !== false;
+    }
+
+    private function watchlist(array $args, bool $investing = false): array
+    {
+        $rules = ['date' => 'required|date_format:Y-m-d', 'ticker' => 'sometimes|string|regex:/^[A-Z0-9]{1,16}$/Di'];
+        if (!$investing) {
+            $rules['section'] = 'required|in:senyap,hit';
+        }
+        $data = Validator::make($args, $rules)->validate();
+        $session = $this->session($data['date']);
+        $scope = $investing ? ['mode' => 'investing'] : ['mode' => 'trading', 'section' => $data['section']];
+        $rows = $investing ? ($session['investing']['candidates'] ?? null) : ($session['sections'][$data['section']] ?? null);
+        $provenance = $investing ? ($session['investing'] ?? []) : ($session ?? []);
+        if (!is_array($rows) || !array_is_list($rows) || collect($rows)->contains(fn ($row) => !is_array($row)
+            || !is_string($row['ticker'] ?? null) || !is_string($row['screener'] ?? null)
+            || (!$investing && (!is_numeric($row['frequency'] ?? null) || !is_numeric($row['volume'] ?? null)
+                || !is_string($row['volume_unit'] ?? null))))
+            || ($provenance['date'] ?? null) !== $data['date'] || ($provenance['source'] ?? null) !== 'DA'
+            || !$this->timestamp($provenance['source_timestamp'] ?? null)
+            || !is_string($provenance['source_ref'] ?? null) || trim($provenance['source_ref']) === '') {
+            return ['status' => 'unavailable', 'date' => $data['date']] + $scope;
+        }
+
+        return ['status' => 'available', 'candidates' => array_values(array_filter($rows,
+            fn ($row) => !isset($data['ticker']) || $row['ticker'] === strtoupper($data['ticker'])))]
+            + $scope + array_intersect_key($provenance, array_flip(['date', 'source', 'source_timestamp', 'source_ref']));
+    }
+
+    private function portfolio(): array
+    {
+        $this->require(OrderDeskConfig::where('pf', 'picks')->whereNotNull('seed')->exists(), 'Seed Picks demo belum tersedia.');
+        $this->require(!empty($this->desk->loadUni()['days']), 'Data valuasi Picks belum tersedia.');
+
+        return $this->desk->computePortfolio('picks');
+    }
+
+    private function format(OrderDeskOrder $order): array
+    {
+        return $this->desk->formatOrder($order) + ['decision' => $order->picks_evidence];
+    }
+
+    private function queue(array $args): array
+    {
+        $d = Validator::make($args, [
+            'decision_id' => 'required|string|regex:/^[a-zA-Z0-9_-]{1,32}$/D', 'signal' => 'required|date_format:Y-m-d',
+            'date' => 'required|date_format:Y-m-d|after:signal', 'ticker' => 'required|string|regex:/^[A-Z0-9]{1,16}$/Di',
+            'action' => 'required|in:buy,add,trim,sell', 'target_weight' => 'required|numeric|between:0,100',
+            'reason' => 'required|string|max:120', 'reference_px' => 'required|numeric|between:0.01,999999999',
+            'entry_low' => 'sometimes|numeric|between:0.01,999999999', 'entry_high' => 'sometimes|numeric|between:0.01,999999999',
+            'sl' => 'sometimes|numeric|between:0.01,999999999', 'tp' => 'sometimes|numeric|between:0.01,999999999',
+        ])->validate();
+        $d['ticker'] = strtoupper($d['ticker']);
+        $buy = in_array($d['action'], ['buy', 'add'], true);
+        $id = 'bp_'.$d['decision_id'];
+
+        return DB::transaction(function () use ($d, $buy, $id) {
+            $this->lockPortfolio();
+            $existing = OrderDeskOrder::find($id);
+            if ($existing) {
+                $this->require($existing->src === 'mcp:picks' && ($existing->picks_evidence['plan'] ?? null) == $d, 'decision_id sudah dipakai untuk rencana berbeda.');
+                return $this->format($existing);
+            }
+            $today = now('Asia/Jakarta')->toDateString();
+            $this->require($d['signal'] <= $today && $d['date'] >= $today, 'Tanggal sinyal atau rencana tidak valid.');
+            $this->require(!$buy || (isset($d['entry_low'], $d['entry_high'], $d['sl'], $d['tp'])
+                && $d['sl'] < $d['entry_low'] && $d['entry_low'] <= $d['entry_high'] && $d['entry_high'] < $d['tp']), 'Zona entry, SL, atau TP tidak valid.');
+            $this->require(!empty($this->desk->loadUni()['e'][$d['ticker']]), 'Ticker tidak tersedia pada universe demo.');
+            $this->require(!OrderDeskOrder::where('pf', 'picks')->where('s', $d['ticker'])->where('status', 'antre')->exists(), 'Ticker sudah memiliki keputusan antre.');
+            $p = $this->portfolio();
+            $held = (int) (collect($p['holdings'])->firstWhere('s', $d['ticker'])['lot'] ?? 0);
+            $this->require($d['action'] === 'buy' ? $held === 0 : $held > 0, 'Aksi tidak sesuai posisi saat ini.');
+            $this->require($d['action'] === 'sell' ? (float) $d['target_weight'] === 0.0
+                : $d['target_weight'] > 0 && $d['target_weight'] <= $p['cap'], 'Bobot target tidak valid.');
+            $px = round((float) ($buy ? $d['entry_high'] : $d['reference_px']), 2);
+            $this->require($this->desk->isValidBeiTick($px) && (!$buy || $this->desk->isValidBeiTick((float) $d['entry_low'])), 'Harga rencana tidak mengikuti fraksi BEI.');
+            $target = (int) floor($p['nav'] * $d['target_weight'] / 100 / ($px * 100));
+            $lot = $buy ? $target - $held : $held - $target;
+            $this->require($lot > 0 && (!$buy || $lot * $px * 100 * (1 + $p['buyFee'] / 100) <= $p['freeCash']), 'Lot atau kas bebas tidak mencukupi.');
+            $order = new OrderDeskOrder([
+                'id' => $id, 'pf' => 'picks', 'side' => $buy ? 'B' : 'S', 's' => $d['ticker'], 'type' => 'limit',
+                'px' => $px, 'lot' => $lot, 'sl' => $d['sl'] ?? null, 'tp' => $d['tp'] ?? null, 'date' => $d['date'],
+                'signal' => $d['signal'], 'src' => 'mcp:picks', 'note' => $d['reason'], 'status' => 'antre',
+                'created_iso' => now('Asia/Jakarta')->toIso8601String(),
+            ]);
+            $order->picks_evidence = ['plan' => $d];
+            $order->save();
+
+            return $this->format($order);
+        });
+    }
+
+    private function lockPortfolio(): void
+    {
+        $this->require(OrderDeskConfig::where('pf', 'picks')->whereNotNull('seed')->lockForUpdate()->first() !== null, 'Seed Picks demo belum tersedia.');
+    }
+
+    private function confirm(array $args): array
+    {
+        $d = Validator::make($args, ['decision_id' => 'required|string|regex:/^[a-zA-Z0-9_-]{1,32}$/D'])->validate();
+
+        return DB::transaction(function () use ($d) {
+            $this->lockPortfolio();
+            $order = OrderDeskOrder::where('pf', 'picks')->where('src', 'mcp:picks')->lockForUpdate()->find('bp_'.$d['decision_id']);
+            $this->require($order !== null, 'Keputusan Baskara tidak ditemukan.');
+            if ($order->status === 'isi') {
+                return $this->format($order);
+            }
+            $this->require($order->side === 'B' && $order->status === 'antre', 'Hanya entry beli antre yang dapat dikonfirmasi.');
+            $session = $this->session((string) $order->date);
+            $bar = $session['ohlc'][$order->s] ?? null;
+            $plan = $order->picks_evidence['plan'];
+            $reason = 'Data DA sesi berikutnya belum tersedia.';
+            $px = null;
+            if (($session['previous_session'] ?? null) === $order->signal && is_array($bar) && ($bar['final'] ?? null) === true
+                && $this->timestamp($bar['open_timestamp'] ?? null)
+                && CarbonImmutable::parse($bar['open_timestamp'])->setTimezone('Asia/Jakarta')->toDateString() === $order->date
+                && strtotime($bar['open_timestamp']) > strtotime($order->created_iso)
+                && strtotime($session['source_timestamp']) >= strtotime($bar['open_timestamp'])
+                && strtotime($session['source_timestamp']) <= now()->timestamp) {
+                [$px, $reason] = self::entryPrice($plan, $bar);
+            }
+            $evidence = ['reason' => $reason, 'checked_at' => now()->toIso8601String(), 'actor' => 'baskara', 'date' => $order->date,
+                'source' => $session['source'] ?? null, 'source_timestamp' => $session['source_timestamp'] ?? null,
+                'source_ref' => $session['source_ref'] ?? null, 'ohlc' => $bar];
+            if ($px !== null) {
+                $this->require($this->desk->isValidBeiTick($px), 'Harga resmi tidak mengikuti fraksi BEI.');
+                $portfolio = $this->portfolio();
+                $this->require($order->lot * 100 * $px * (1 + $portfolio['buyFee'] / 100) <= $portfolio['cash'], 'Kas tidak cukup untuk konfirmasi.');
+                $order->status = 'isi';
+                $order->fill_px = $px;
+                $order->fill_lot = $order->lot;
+                $order->fill_date = $order->date;
+            }
+            $order->picks_evidence = ['plan' => $plan, 'fill_check' => $evidence];
+            $order->save();
+
+            return $this->format($order);
+        });
+    }
+
+    public static function entryPrice(array $plan, array $bar): array
+    {
+        foreach (['open', 'low', 'high', 'close'] as $key) {
+            if (!isset($bar[$key]) || !is_numeric($bar[$key]) || !is_finite((float) $bar[$key]) || $bar[$key] <= 0) {
+                return [null, 'OHLC tidak lengkap.'];
+            }
+        }
+        $open = (float) $bar['open'];
+        if ($bar['low'] > min($open, $bar['close']) || $bar['high'] < max($open, $bar['close'])
+            || $open < $plan['entry_low'] || $bar['low'] <= $plan['sl'] || $bar['high'] >= $plan['tp']) {
+            return [null, 'Gap melewati zona, OHLC tidak valid, atau urutan entry dan SL/TP tidak pasti.'];
+        }
+        if ($open <= $plan['entry_high']) {
+            return [$open, 'Open masuk zona entry.'];
+        }
+        if ($bar['low'] <= $plan['entry_high']) {
+            return [(float) $plan['entry_high'], 'Low menyentuh batas atas zona entry.'];
+        }
+
+        return [null, 'Zona entry belum tersentuh.'];
+    }
+}

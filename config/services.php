@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'picks_mcp' => [
+        'token' => env('PICKS_MCP_TOKEN'),
+        'demo_database' => env('PICKS_MCP_DEMO_DATABASE'),
+    ],
 
     /*
     |--------------------------------------------------------------------------
