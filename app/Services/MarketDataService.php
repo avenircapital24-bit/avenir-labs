@@ -265,6 +265,7 @@ class MarketDataService
         $opens = $quote['open'] ?? [];
         $highs = $quote['high'] ?? [];
         $lows = $quote['low'] ?? [];
+        $volumes = $quote['volume'] ?? [];
         $timestamps = $result['timestamp'] ?? [];
         
         $meta = $result['meta'] ?? [];
@@ -279,12 +280,13 @@ class MarketDataService
                     'high' => round($highs[$i] ?? $c, 2),
                     'low' => round($lows[$i] ?? $c, 2),
                     'close' => round($c, 2),
+                    'volume' => (int) round((float) ($volumes[$i] ?? 0)),
                 ];
             }
         }
 
-        // Subsample if there are more than 500 data points for performance
-        if (count($points) > 500) {
+        // Subsample if there are more than 1500 data points for performance
+        if (count($points) > 1500) {
             $step = max(1, floor(count($points) / 300));
             $subsampled = [];
             for ($i = 0; $i < count($points); $i += $step) {

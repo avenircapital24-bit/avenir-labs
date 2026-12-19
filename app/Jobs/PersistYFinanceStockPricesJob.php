@@ -43,26 +43,41 @@ class PersistYFinanceStockPricesJob implements ShouldQueue
             $now = now();
             $upsertData = [];
 
-            foreach ($this->points as $p) {
+            $existingLastPrices = DB::table('stock_prices')
+                ->where('kode', $this->symbol)
+                ->pluck('last_price', 'date')
+                ->all();
+
+            $points = $this->points;
+            usort($points, static fn (array $a, array $b): int => ((int) ($a['time'] ?? 0)) <=> ((int) ($b['time'] ?? 0)));
+            $prevClose = 0.0;
+
+            foreach ($points as $p) {
                 if (empty($p['time']) || empty($p['close'])) {
                     continue;
                 }
 
-                $dateStr = Carbon::createFromTimestamp($p['time'])->toDateString();
+                $dateStr = Carbon::createFromTimestamp((int) $p['time'], 'Asia/Jakarta')->toDateString();
+                $openVal = (float) ($p['open'] ?? $p['close']);
+                $closeVal = (float) $p['close'];
+                $existingPrev = (float) ($existingLastPrices[$dateStr] ?? 0);
+                $lastPrice = $existingPrev > 0 ? $existingPrev : ($prevClose > 0 ? $prevClose : $openVal);
 
                 $upsertData[] = [
                     'kode'       => $this->symbol,
                     'date'       => $dateStr,
-                    'open'       => (float)($p['open'] ?? $p['close']),
+                    'open'       => $openVal,
                     'high'       => (float)($p['high'] ?? $p['close']),
                     'low'        => (float)($p['low'] ?? $p['close']),
-                    'close'      => (float)$p['close'],
-                    'last_price' => (float)($p['open'] ?? $p['close']),
+                    'close'      => $closeVal,
+                    'last_price' => $lastPrice,
                     'source'     => 'yfinance',
                     'price_type' => 'close',
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
+
+                $prevClose = $closeVal;
             }
 
             if (!empty($upsertData)) {

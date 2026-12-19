@@ -196,14 +196,18 @@ window.addEventListener('resize', refreshChartFontsOnResize);
 function getTerminalChartTheme() {
   const isLight = document.documentElement.dataset.theme === 'light';
   return {
-    bg: isLight ? '#f4f6f8' : '#101820', // warna latar grafik
-    grid: isLight ? 'rgba(16, 20, 17, 0.2)' : 'rgba(255,255,255,0.07)',
-    axis: isLight ? '#aab4ac' : '#344139',
-    muted: isLight ? '#536157' : '#9ca3af',
-    text: isLight ? '#101411' : '#e8eaed',
-    cross: isLight ? 'rgba(16, 20, 17, 0.4)' : 'rgba(232,234,237,.45)',
-    tag: isLight ? '#ffffff' : '#1c1f26',
-    level: isLight ? 'rgba(16, 20, 17, 0.12)' : 'rgba(255,255,255,.07)',
+    bg: isLight ? '#F5F8F6' : '#08110D',
+    grid: isLight ? 'rgba(16, 25, 20, 0.14)' : 'rgba(236, 243, 238, 0.07)',
+    axis: isLight ? '#CFDAD3' : '#263F32',
+    muted: isLight ? '#52635A' : '#97AEA1',
+    text: isLight ? '#101914' : '#ECF3EE',
+    cross: isLight ? 'rgba(16, 25, 20, 0.4)' : 'rgba(236, 243, 238, 0.45)',
+    tag: isLight ? '#FFFFFF' : '#1C3327',
+    level: isLight ? 'rgba(16, 25, 20, 0.12)' : 'rgba(236, 243, 238, 0.08)',
+    up: isLight ? '#15803D' : '#34D399',
+    dn: isLight ? '#B91C1C' : '#F87171',
+    volUp: isLight ? 'rgba(21, 128, 61, 0.55)' : 'rgba(52, 211, 153, 0.65)',
+    volDn: isLight ? 'rgba(185, 28, 28, 0.55)' : 'rgba(248, 113, 113, 0.65)',
   };
 }
 
@@ -2885,6 +2889,8 @@ function chWireDraw(){
   const db=document.getElementById('chDrawBtn'), tl=document.getElementById('chTools');
   if(db&&tl&&!db.dataset.wired){ db.dataset.wired='1';
     db.addEventListener('click',e=>{ e.stopPropagation();
+      const sym = String(CH.sym || '').toUpperCase();
+      if (sym && CHDRAW.failed[sym]) { delete CHDRAW.failed[sym]; chSyncDraws(); }
       const on=!tl.classList.contains('open');
       tl.innerHTML=chToolsHTML(); tl.classList.toggle('open',on); db.classList.toggle('on',on);
       if(!on&&AVC) AVC.setTool(null); });
@@ -2898,6 +2904,162 @@ function chWireDraw(){
       AVC.setTool(b.dataset.k||null);
       [...tl.querySelectorAll('.ch-tool')].forEach(x=>x.classList.remove('on')); b.classList.add('on'); });
   }
+}
+
+/* ---------- PERSISTENSI GAMBAR CHART PER USER & SIMBOL ---------- */
+const CHDRAW = { cache: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, persist: false };
+const drIso = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''));
+const drTfScale = tf => tf === 'W' ? 5 : (tf === 'M' ? 21 : 1);
+function drIsoDates(ds) { return Array.isArray(ds) && ds.length > 1 && drIso(ds[0]) && drIso(ds[ds.length - 1]); }
+function drToAnchor(pt, ds, tf) {
+  const n = ds.length, k = Math.max(0, Math.min(n - 1, Math.round(pt.i)));
+  const sc = drTfScale(tf);
+  const rawO = +((pt.i - k) * sc).toFixed(3);
+  const o = Math.max(-100000, Math.min(100000, rawO));
+  return { t: String(ds[k]).slice(0, 10), o, p: +(+pt.p).toPrecision(8) };
+}
+function drFromAnchor(a, ds, tf) {
+  if (!a || typeof a.t !== 'string' || !isFinite(a.o) || !isFinite(a.p)) return null;
+  const t = a.t.slice(0, 10);
+  let lo = 0, hi = ds.length - 1, k = -1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (String(ds[m]).slice(0, 10) <= t) { k = m; lo = m + 1; } else hi = m - 1;
+  }
+  if ((tf === 'W' || tf === 'M') && k + 1 < ds.length) {
+    const nextD = String(ds[k + 1]).slice(0, 10);
+    if ((tf === 'W' && typeof getISOWeekKey === 'function' && getISOWeekKey(t) === getISOWeekKey(nextD)) ||
+        (tf === 'M' && t.slice(0, 7) === nextD.slice(0, 7))) {
+      k = k + 1;
+    }
+  }
+  if (k < 0) return null;
+  const sc = drTfScale(tf);
+  return { i: k + (+a.o) / sc, p: +a.p };
+}
+function chDrawSetStatus(state, msg) {
+  const btn = document.getElementById('chDrawBtn');
+  if (!btn) return;
+  if (state === 'err') {
+    btn.classList.add('err');
+    btn.title = msg || 'Gagal menyinkronkan gambar';
+  } else {
+    btn.classList.remove('err');
+    btn.title = msg || 'Alat gambar (tersimpan otomatis)';
+  }
+}
+function drHeaders() {
+  const h = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+  const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  if (m) h['X-XSRF-TOKEN'] = decodeURIComponent(m[1]);
+  else { const meta = document.querySelector('meta[name="csrf-token"]'); if (meta) h['X-CSRF-TOKEN'] = meta.content; }
+  return h;
+}
+function chDrawLoad(sym) {
+  if (CHDRAW.loading[sym]) return CHDRAW.loading[sym];
+  CHDRAW.loading[sym] = fetch('/api/terminal/chart-drawings/' + encodeURIComponent(sym), {
+    credentials: 'same-origin',
+    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+  })
+    .then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(res => {
+      if (!res || !res.success) throw new Error('Invalid response');
+      CHDRAW.cache[sym] = Array.isArray(res.drawings) ? res.drawings : [];
+      delete CHDRAW.failed[sym];
+      chDrawSetStatus('ok');
+    })
+    .catch(err => {
+      console.warn('[chDrawLoad] Gagal memuat gambar ' + sym + ':', err);
+      delete CHDRAW.cache[sym];
+      CHDRAW.failed[sym] = Date.now();
+      chDrawSetStatus('err', 'Gagal memuat gambar tersimpan — klik alat gambar untuk coba lagi');
+    })
+    .finally(() => {
+      delete CHDRAW.loading[sym];
+    });
+  return CHDRAW.loading[sym];
+}
+function chDrawFlush(sym, keepalive) {
+  clearTimeout(CHDRAW.timers[sym]);
+  CHDRAW.timers[sym] = null;
+  if (CHDRAW.failed[sym]) {
+    chDrawSetStatus('err', 'Gambar belum tersimpan karena gagal memuat data server — klik alat gambar untuk coba lagi');
+    return;
+  }
+  const body = JSON.stringify({ drawings: CHDRAW.cache[sym] || [] });
+  fetch('/api/terminal/chart-drawings/' + encodeURIComponent(sym), {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: drHeaders(),
+    body,
+    keepalive: !!keepalive && body.length < 60000,
+  })
+    .then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      delete CHDRAW.retries[sym];
+      chDrawSetStatus('ok');
+    })
+    .catch(err => {
+      console.warn('[chDrawFlush] Gagal menyimpan gambar ' + sym + ':', err);
+      chDrawSetStatus('err', 'Gagal menyimpan gambar — mencoba ulang...');
+      if (!keepalive && (CHDRAW.retries[sym] || 0) < 2) {
+        CHDRAW.retries[sym] = (CHDRAW.retries[sym] || 0) + 1;
+        CHDRAW.timers[sym] = setTimeout(() => chDrawFlush(sym, false), 4000);
+      }
+    });
+}
+function chDrawSave(sym) {
+  clearTimeout(CHDRAW.timers[sym]);
+  CHDRAW.timers[sym] = setTimeout(() => chDrawFlush(sym), 800);
+}
+function chSyncDraws() {
+  if (!AVC) return;
+  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase();
+  const ok = CH.show === 'emiten' && sym && s && !s.is1D && drIsoDates(s.dates);
+  if (!ok) { CHDRAW.persist = false; AVC.setDraws([]); return; }
+  const master = CHDRAW.cache[sym];
+  if (master === undefined) {
+    CHDRAW.persist = false;
+    AVC.setDraws([]);
+    if (!CHDRAW.failed[sym] || (Date.now() - CHDRAW.failed[sym] > 5000)) {
+      chDrawLoad(sym).then(() => { if (AVC && String(CH.sym || '').toUpperCase() === sym && CHDRAW.cache[sym] !== undefined) chSyncDraws(); });
+    }
+    return;
+  }
+  const vis = [], hid = [];
+  master.forEach(g => {
+    const pts = (g.pts || []).map(a => drFromAnchor(a, s.dates, CH.tf));
+    if (pts.length && pts.every(Boolean)) vis.push({ type: g.type, color: g.color, text: g.text, pts });
+    else hid.push(g);
+  });
+  CHDRAW.hidden[sym] = hid;
+  CHDRAW.persist = true;
+  AVC.setDraws(vis);
+}
+function chOnDraws(reason) {
+  if (!CHDRAW.persist || !AVC) return;
+  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase();
+  if (!s || !sym) return;
+  if (reason === 'clear') CHDRAW.hidden[sym] = [];
+  const vis = AVC.draws().filter(g => g.pts && g.pts.length && (g.type !== 'text' || g.text)).map(g => {
+    let pts = g.pts;
+    if (pts.length > 300) {
+      const st = Math.ceil(pts.length / 300);
+      pts = pts.filter((_, k) => k % st === 0 || k === pts.length - 1);
+    }
+    const o = { type: g.type, color: g.color || '#e0a940', pts: pts.map(pt => drToAnchor(pt, s.dates, CH.tf)) };
+    if (g.text) o.text = String(g.text).slice(0, 200);
+    return o;
+  });
+  CHDRAW.cache[sym] = (CHDRAW.hidden[sym] || []).concat(vis).slice(-100);
+  chDrawSave(sym);
+}
+if (!window.__CHDRAW_PAGEHIDE) {
+  window.__CHDRAW_PAGEHIDE = 1;
+  window.addEventListener('pagehide', () => Object.keys(CHDRAW.timers).forEach(k => { if (CHDRAW.timers[k]) chDrawFlush(k, true); }));
 }
 
 function chFillIdxSel(){
@@ -3026,8 +3188,9 @@ function chApply(){
   }
   document.querySelectorAll('#chInterval button').forEach(b=>b.classList.toggle('on',b.dataset.tf===CH.tf));
   document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===CH.range));
-  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'area');
+  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'candle');
   document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===curType));
+  chSyncDraws();
 }
 
 function loadChart(sym){
@@ -3099,7 +3262,7 @@ function loadChart(sym){
   cv.style.display = 'block';
 
   if(!AVC){
-    AVC=AvChart(cv,{ onInfo:chRenderLegend, onInds:()=>chRenderLegend(null) });
+    AVC=AvChart(cv,{ onInfo:chRenderLegend, onInds:()=>chRenderLegend(null), onDraws: chOnDraws });
     AVC.onManage(openIndMgr);
     chWireTools(); wireIndMgr(); wireGrp(); chWireDraw(); wireTradingViewModalEvents();
     ['vol'].forEach((t,k)=>AVC.addInd(t, {}));   // bawaan (hanya volume)
@@ -3165,34 +3328,93 @@ function fetchAndApplyRealtime(sym) {
   if (!sym || sym === 'group') return;
   if (_rtTimer) clearTimeout(_rtTimer);
 
-  fetch('/api/terminal/realtime-chart/' + encodeURIComponent(sym) + '?interval=5m&range=1d')
+  window.__RT_SYNC_TS = window.__RT_SYNC_TS || {};
+  if (Date.now() - (window.__RT_SYNC_TS[sym] || 0) < 60000) return;
+
+  fetch('/api/terminal/realtime-chart/' + encodeURIComponent(sym) + '?range=1Y')
     .then(r => r.json())
     .then(data => {
-      if (data && data.success && Array.isArray(data.candles) && data.candles.length > 0) {
-        if (data.regularMarketPrice) {
-          const pxEl = document.getElementById('chPx');
-          const chgEl = document.getElementById('chChg');
-          const lastCandle = data.candles[data.candles.length - 1];
-          const prevClose = data.previousClose || (data.candles.length > 1 ? data.candles[0].o : lastCandle.c);
-          const diff = lastCandle.c - prevClose;
-          const pct = prevClose ? (diff / prevClose) * 100 : 0;
-          if (pxEl) pxEl.textContent = Number(lastCandle.c).toLocaleString('id-ID') + ' IDR';
-          if (chgEl) {
-            chgEl.textContent = (diff >= 0 ? '+' : '') + Math.round(diff) + ' (' + (diff >= 0 ? '+' : '') + pct.toFixed(2) + '%)';
-            chgEl.style.color = diff >= 0 ? '#22c98d' : '#ff5c72';
+      if (!data || data.status !== 'success' || !Array.isArray(data.dates) || data.dates.length < 2 || !Array.isArray(data.close)) {
+        return;
+      }
+      window.__RT_SYNC_TS[sym] = Date.now();
+
+      const n = data.close.length;
+      const lastClose = data.close[n - 1];
+      const prevClose = n > 1 ? data.close[n - 2] : (data.open && data.open[n - 1] ? data.open[n - 1] : lastClose);
+      if (lastClose != null && isFinite(lastClose)) {
+        const pxEl = document.getElementById('chPx');
+        const chgEl = document.getElementById('chChg');
+        const diff = lastClose - (prevClose || lastClose);
+        const pct = prevClose ? (diff / prevClose) * 100 : 0;
+        if (pxEl) pxEl.textContent = Number(lastClose).toLocaleString('id-ID') + ' IDR';
+        if (chgEl) {
+          chgEl.textContent = (diff >= 0 ? '+' : '') + Math.round(diff) + ' (' + (diff >= 0 ? '+' : '') + pct.toFixed(2) + '%)';
+          chgEl.style.color = diff >= 0 ? '#22c98d' : '#ff5c72';
+        }
+      }
+
+      const cur = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[sym] : null;
+      let changed = !cur || !Array.isArray(cur.dates) || cur.dates.length !== data.dates.length ||
+        cur.dates[cur.dates.length - 1] !== data.dates[data.dates.length - 1];
+      if (!changed) {
+        const startCheck = Math.max(0, n - 30);
+        for (let i = startCheck; i < n; i++) {
+          if ((data.high && data.high[i] !== (cur.high && cur.high[i])) ||
+              (data.low && data.low[i] !== (cur.low && cur.low[i])) ||
+              (data.open && data.open[i] !== (cur.open && cur.open[i])) ||
+              (data.close && data.close[i] !== (cur.close && cur.close[i]))) {
+            changed = true;
+            break;
           }
         }
-        if (CH.sym === sym && CH.range === '1D' && typeof AVC !== 'undefined' && AVC) {
-          const times = data.candles.map(c => c.time);
-          const opens = data.candles.map(c => c.o);
-          const highs = data.candles.map(c => c.h);
-          const lows = data.candles.map(c => c.l);
-          const closes = data.candles.map(c => c.c);
-          const vols = data.candles.map(c => c.v);
+      }
 
-          CH.base = {
-            dates: times, open: opens, high: highs, low: lows, close: closes, vol: vols
-          };
+      if (changed) {
+        const curObj = (cur && typeof cur === 'object') ? Object.assign({}, cur) : { ticker: sym, is_dummy: false };
+        curObj.dates = data.dates;
+        curObj.open = data.open || data.close;
+        curObj.high = data.high || data.close;
+        curObj.low = data.low || data.close;
+        curObj.close = data.close;
+        curObj.vol = data.vol || data.close.map(() => 0);
+        delete curObj.ret;
+        delete curObj.summary;
+
+        if (typeof window !== 'undefined') {
+          if (typeof RISKDATA === 'undefined' || !RISKDATA) window.RISKDATA = {};
+          RISKDATA[sym] = curObj;
+          if (window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA) {
+            window.__TERMINAL_DB.RISKDATA[sym] = curObj;
+          }
+        }
+        if (typeof rdDeriv === 'function') rdDeriv(curObj);
+
+        if (CH.sym === sym && CH.show === 'emiten' && typeof AVC !== 'undefined' && AVC) {
+          const cRaw = curObj.close || [];
+          const datesRaw = curObj.dates || [];
+          const oRaw = (curObj.open && curObj.open.length === cRaw.length) ? curObj.open : cRaw;
+          const hRaw = (curObj.high && curObj.high.length === cRaw.length) ? curObj.high : cRaw;
+          const lRaw = (curObj.low && curObj.low.length === cRaw.length) ? curObj.low : cRaw;
+          const vRaw = (curObj.vol && curObj.vol.length === cRaw.length) ? curObj.vol : cRaw.map(() => 0);
+
+          const dates = [], c = [], cleanOpen = [], cleanHigh = [], cleanLow = [], cleanVol = [];
+          for (let i = 0; i < cRaw.length; i++) {
+            const pxC = cRaw[i];
+            const prevC = i > 0 ? cRaw[i - 1] : pxC;
+            const pxO = (oRaw[i] != null && oRaw[i] > 0) ? oRaw[i] : prevC;
+            const pxH = (hRaw[i] != null && hRaw[i] > 0) ? Math.max(hRaw[i], pxO, pxC) : Math.max(pxO, pxC);
+            const pxL = (lRaw[i] != null && lRaw[i] > 0) ? Math.min(lRaw[i], pxO, pxC) : Math.min(pxO, pxC);
+            const pxV = (vRaw[i] != null && vRaw[i] >= 0) ? vRaw[i] : 0;
+            dates.push(datesRaw[i]);
+            c.push(pxC);
+            cleanOpen.push(pxO);
+            cleanHigh.push(pxH);
+            cleanLow.push(pxL);
+            cleanVol.push(pxV);
+          }
+          CH.base = { dates, open: cleanOpen, high: cleanHigh, low: cleanLow, close: c, vol: cleanVol };
+          CH.agg = {};
           chApply();
         }
       }
@@ -10379,22 +10601,29 @@ function AvChart(canvas, opts) {
   const S = {
     data: null, i0: 0, i1: 0,
     yMin: null, yMax: null, yManual: false,
-    type: 'area', logY: false,
+    type: 'candle', logY: false,
     inds: [], seq: 1, cacheKey: null, cache: {},
     cross: null, drag: null, dpr: 1,
     legendOpen: true, hits: [],
-    tool: null, draws: [], drawing: null, sel: -1, dobj: null, color: '#e0a940', objDrag: null,
+    tool: null, draws: [], drawing: null, sel: null, dobj: null, color: '#e0a940', objDrag: null,
+    dead: false,
     onInfo: (opts && opts.onInfo) || null,
     onInds: (opts && opts.onInds) || null,
+    onDraws: (opts && opts.onDraws) || null,
   };
+  const emitDraws = r => { if (!S.dead && S.onDraws) { try { S.onDraws(r); } catch (e) { console.warn('draws:', e); } } };
   const CLR = {
     get bg() { return getTerminalChartTheme().bg; },
     get grid() { return getTerminalChartTheme().grid; },
     get axis() { return getTerminalChartTheme().axis; },
     get text() { return getTerminalChartTheme().muted; },
     get textHi() { return getTerminalChartTheme().text; },
-    up:'#22c98d', dn:'#ff5c72', upFill:'rgba(34,201,141,.85)', dnFill:'rgba(255,92,114,.85)',
-    volUp:'rgba(34,201,141,.72)', volDn:'rgba(255,92,114,.72)',
+    get up() { return getTerminalChartTheme().up; },
+    get dn() { return getTerminalChartTheme().dn; },
+    get upFill() { return getTerminalChartTheme().up; },
+    get dnFill() { return getTerminalChartTheme().dn; },
+    get volUp() { return getTerminalChartTheme().volUp; },
+    get volDn() { return getTerminalChartTheme().volDn; },
     get cross() { return getTerminalChartTheme().cross; },
     get tag() { return getTerminalChartTheme().tag; },
     get lvl() { return getTerminalChartTheme().level; },
@@ -10478,12 +10707,13 @@ function AvChart(canvas, opts) {
     const is1D = S.data && S.data.is1D;
     const minI0 = is1D ? (S.data.bufLen || 0) : - (S.i1 - S.i0) * 0.05;
     let span = S.i1 - S.i0;
-    const maxSpan = is1D ? (n - (S.data.bufLen || 0)) : Math.max(10, n);
+    const maxSpan = is1D ? (n - (S.data.bufLen || 0)) : Math.max(10, Math.round(n * 1.08));
     span = Math.max(5, Math.min(maxSpan, span));
     if (S.i0 < minI0) S.i0 = minI0;
     if (S.i0 > n - 2) S.i0 = n - 2;
     S.i1 = S.i0 + span;
-    if (S.i1 > n + span * 0.05) { S.i1 = n + span * 0.05; S.i0 = S.i1 - span; }
+    const maxI1 = is1D ? (n + span * 0.05) : (n + Math.max(3, span * 0.08));
+    if (S.i1 > maxI1) { S.i1 = maxI1; S.i0 = S.i1 - span; }
   }
 
   const fmtP = v => v == null ? '—' : (typeof v !== 'number' || !isFinite(v)) ? String(v) : (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('id-ID') : v.toFixed(v < 10 ? 2 : 0));
@@ -10577,10 +10807,12 @@ function AvChart(canvas, opts) {
         const h = (D.high && D.high[i] != null && D.high[i] > 0) ? Math.max(D.high[i], o, c) : Math.max(o, c);
         const l = (D.low && D.low[i] != null && D.low[i] > 0) ? Math.min(D.low[i], o, c) : Math.min(o, c);
 
-        const up = (o != null ? c >= o : (i > 0 ? c >= D.close[i - 1] : true));
+        const up = (o != null && c !== o) ? (c > o) : (i > 0 ? c >= D.close[i - 1] : true);
         ctx.strokeStyle = up ? CLR.up : CLR.dn; ctx.fillStyle = up ? CLR.upFill : CLR.dnFill;
 
-        const cxInt = Math.round(x) + 0.5;
+        const bxInt = Math.round(x - body / 2);
+        const bwInt = Math.max(2, Math.round(body));
+        const cxInt = bxInt + Math.floor(bwInt / 2) + 0.5;
         const wickY1 = Math.round(yAt(h));
         const wickY2 = Math.round(yAt(l));
         ctx.beginPath();
@@ -10591,8 +10823,6 @@ function AvChart(canvas, opts) {
         const y1 = Math.round(yAt(Math.max(o, c)));
         const y2 = Math.round(yAt(Math.min(o, c)));
         const bodyH = Math.max(2, Math.abs(y2 - y1));
-        const bxInt = Math.round(x - body / 2);
-        const bwInt = Math.max(2, Math.round(body));
 
         ctx.fillRect(bxInt, y1, bwInt, bodyH);
       }
@@ -10700,6 +10930,120 @@ function AvChart(canvas, opts) {
           ctx.setLineDash([]);
         }
       });
+    });
+
+    /* ---------- objek gambar pengguna ----------
+       Koordinat disimpan sebagai (indeks bar, harga) sehingga gambar ikut
+       bergeser dan menskala saat chart di-pan atau di-zoom. Objek bisa
+       dipilih, digeser, dan titik pegangannya ditarik untuk mengubah bentuk. */
+    const dAll = S.drawing ? S.draws.concat([S.drawing]) : S.draws;
+    dAll.forEach((g, gi) => {
+      const P = g.pts.map(q => ({ x: xAt(q.i), y: yAt(q.p) }));
+      const col = g.color || '#e0a940';
+      const isSel = (gi === S.sel && g !== S.drawing);
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = isSel ? 2.2 : 1.6;
+      const seg = (A, B) => { ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); };
+      const extend = (A, B, k) => ({ x: A.x + (B.x - A.x) * k, y: A.y + (B.y - A.y) * k });
+      const T2 = g.type;
+
+      if (T2 === 'trend' || T2 === 'measure' || T2 === 'arrow') {
+        if (P.length < 2) return;
+        seg(P[0], P[1]);
+        if (T2 === 'arrow') {
+          const ang = Math.atan2(P[1].y - P[0].y, P[1].x - P[0].x), s = 9;
+          ctx.beginPath(); ctx.moveTo(P[1].x, P[1].y);
+          ctx.lineTo(P[1].x - s * Math.cos(ang - .4), P[1].y - s * Math.sin(ang - .4));
+          ctx.lineTo(P[1].x - s * Math.cos(ang + .4), P[1].y - s * Math.sin(ang + .4));
+          ctx.closePath(); ctx.fill();
+        }
+        if (T2 === 'measure') {
+          const p0 = g.pts[0].p;
+          const hasPct = typeof p0 === 'number' && isFinite(p0) && p0 !== 0;
+          const dp = hasPct ? (g.pts[1].p / p0 - 1) * 100 : 0;
+          const db = Math.round(g.pts[1].i - g.pts[0].i);
+          const lbl = hasPct ? `${dp > 0 ? '+' : ''}${dp.toFixed(2).replace('.',',')}% · ${db} bar` : `— · ${db} bar`;
+          ctx.font = '10px "IBM Plex Mono",monospace';
+          const w = ctx.measureText(lbl).width + 10;
+          ctx.fillStyle = CLR.tag; ctx.fillRect(P[1].x + 6, P[1].y - 8, w, 16);
+          ctx.fillStyle = dp >= 0 ? CLR.up : CLR.dn; ctx.textAlign = 'left'; ctx.fillText(lbl, P[1].x + 11, P[1].y);
+        }
+      } else if (T2 === 'ray') {
+        if (P.length < 2) return; seg(P[0], extend(P[0], P[1], 500));
+      } else if (T2 === 'hline') {
+        ctx.beginPath(); ctx.moveTo(PAD.l, P[0].y); ctx.lineTo(W() - PAD.r, P[0].y); ctx.stroke();
+      } else if (T2 === 'hray') {
+        ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(W() - PAD.r, P[0].y); ctx.stroke();
+      } else if (T2 === 'vline') {
+        ctx.beginPath(); ctx.moveTo(P[0].x, pp.top); ctx.lineTo(P[0].x, pp.top + pp.h); ctx.stroke();
+      } else if (T2 === 'rect' || T2 === 'range') {
+        if (P.length < 2) return;
+        ctx.globalAlpha = .12; ctx.fillRect(P[0].x, P[0].y, P[1].x - P[0].x, P[1].y - P[0].y); ctx.globalAlpha = 1;
+        ctx.strokeRect(P[0].x, P[0].y, P[1].x - P[0].x, P[1].y - P[0].y);
+        if (T2 === 'range') {
+          const p0 = g.pts[0].p;
+          const hasPct = typeof p0 === 'number' && isFinite(p0) && p0 !== 0;
+          const dp = hasPct ? (g.pts[1].p / p0 - 1) * 100 : 0;
+          const db = Math.abs(Math.round(g.pts[1].i - g.pts[0].i));
+          const lbl = hasPct ? `${dp > 0 ? '+' : ''}${dp.toFixed(2).replace('.',',')}% · ${db} bar` : `— · ${db} bar`;
+          ctx.font = '10px "IBM Plex Mono",monospace'; ctx.textAlign = 'center';
+          ctx.fillStyle = dp >= 0 ? CLR.up : CLR.dn;
+          ctx.fillText(lbl, (P[0].x + P[1].x) / 2, Math.min(P[0].y, P[1].y) - 6);
+        }
+      } else if (T2 === 'ellipse') {
+        if (P.length < 2) return;
+        const cx = (P[0].x + P[1].x) / 2, cy = (P[0].y + P[1].y) / 2;
+        ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(P[1].x - P[0].x) / 2, Math.abs(P[1].y - P[0].y) / 2, 0, 0, 7);
+        ctx.globalAlpha = .12; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      } else if (T2 === 'tri') {
+        if (P.length < 3) { if (P.length > 1) seg(P[0], P[1]); return; }
+        ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(P[1].x, P[1].y); ctx.lineTo(P[2].x, P[2].y); ctx.closePath();
+        ctx.globalAlpha = .12; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      } else if (T2 === 'channel') {
+        if (P.length < 3) { if (P.length > 1) seg(P[0], P[1]); return; }
+        const dy = P[2].y - ((P[0].y + P[1].y) / 2);
+        seg(P[0], P[1]);
+        seg({ x: P[0].x, y: P[0].y + dy }, { x: P[1].x, y: P[1].y + dy });
+        ctx.globalAlpha = .08; ctx.beginPath();
+        ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(P[1].x, P[1].y);
+        ctx.lineTo(P[1].x, P[1].y + dy); ctx.lineTo(P[0].x, P[0].y + dy);
+        ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+      } else if (T2 === 'pitch') {
+        if (P.length < 3) { if (P.length > 1) seg(P[0], P[1]); return; }
+        const mid = { x: (P[1].x + P[2].x) / 2, y: (P[1].y + P[2].y) / 2 };
+        seg(P[0], extend(P[0], mid, 60));
+        const d = { x: mid.x - P[0].x, y: mid.y - P[0].y };
+        [P[1], P[2]].forEach(Q => seg(Q, { x: Q.x + d.x * 60, y: Q.y + d.y * 60 }));
+      } else if (T2 === 'fib' || T2 === 'fibext') {
+        if (P.length < 2) return;
+        const lv = T2 === 'fib' ? [0, .236, .382, .5, .618, .786, 1]
+                                : [0, .618, 1, 1.272, 1.618, 2, 2.618];
+        const p0 = g.pts[0].p, p1 = g.pts[1].p;
+        const anchor = (T2 === 'fibext' && g.pts[2]) ? g.pts[2].p : p0;
+        ctx.font = '9px "IBM Plex Mono",monospace'; ctx.textAlign = 'left';
+        const xa = Math.min(P[0].x, P[1].x), xb = Math.max(P[0].x, P[1].x);
+        lv.forEach(f => {
+          const pv = (T2 === 'fib') ? p0 + (p1 - p0) * f : anchor + (p1 - p0) * f;
+          const y = yAt(pv);
+          ctx.globalAlpha = .55; ctx.beginPath(); ctx.moveTo(xa, y); ctx.lineTo(T2 === 'fibext' ? W() - PAD.r : xb, y); ctx.stroke(); ctx.globalAlpha = 1;
+          ctx.fillText((f * 100).toFixed(1).replace('.',',')+'%', (T2 === 'fibext' ? W() - PAD.r : xb) + 4, y);
+        });
+      } else if (T2 === 'brush') {
+        ctx.beginPath(); P.forEach((q, k) => k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.stroke();
+      } else if (T2 === 'text') {
+        ctx.font = '12px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText(g.text || '', P[0].x + 4, P[0].y);
+      }
+      ctx.lineWidth = 1;
+
+      /* handle bila objek terpilih — bisa diseret untuk menyetel ulang */
+      if (isSel) {
+        const hp = (T2 === 'brush') ? [P[0], P[P.length - 1]] : P;
+        hp.forEach(q => {
+          ctx.fillStyle = '#0a0b0d'; ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.rect(q.x - 4, q.y - 4, 8, 8); ctx.fill(); ctx.stroke();
+        });
+        ctx.lineWidth = 1;
+      }
     });
 
     ctx.restore();
@@ -10906,6 +11250,67 @@ function AvChart(canvas, opts) {
     if (S.onInfo) S.onInfo(info);
   }
 
+  /* ---------- deteksi klik pada objek gambar ---------- */
+  function segDist(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+    let t = L ? ((px - x1) * dx + (py - y1) * dy) / L : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+  function drawHit(mx, my) {
+    const pp2 = pricePane(), TOL = 7;
+    for (let gi = S.draws.length - 1; gi >= 0; gi--) {   // yang di atas menang
+      const g = S.draws[gi];
+      const P = g.pts.map(q => ({ x: xAt(q.i), y: yAt(q.p) }));
+      // pegangan lebih dulu
+      for (let k = 0; k < P.length; k++)
+        if (Math.abs(mx - P[k].x) <= 6 && Math.abs(my - P[k].y) <= 6) return { gi, handle: k };
+      const T = g.type;
+      let ok = false;
+      if (T === 'hline') ok = Math.abs(my - P[0].y) <= TOL;
+      else if (T === 'vline') ok = Math.abs(mx - P[0].x) <= TOL;
+      else if (T === 'hray') ok = Math.abs(my - P[0].y) <= TOL && mx >= P[0].x - TOL;
+      else if (T === 'text') ok = Math.abs(my - P[0].y) <= 10 && mx >= P[0].x - 4 && mx <= P[0].x + 120;
+      else if (T === 'brush') { for (let k = 1; k < P.length && !ok; k++) ok = segDist(mx, my, P[k - 1].x, P[k - 1].y, P[k].x, P[k].y) <= TOL; }
+      else if (T === 'rect' || T === 'range' || T === 'ellipse' || T === 'long' || T === 'short') {
+        const x1 = Math.min(P[0].x, P[1].x), x2 = Math.max(P[0].x, P[1].x);
+        const ys = P.map(q => q.y), y1 = Math.min(...ys), y2 = Math.max(...ys);
+        ok = mx >= x1 - TOL && mx <= x2 + TOL && my >= y1 - TOL && my <= y2 + TOL;
+      } else if (T === 'tri' && P.length >= 3) {
+        ok = segDist(mx, my, P[0].x, P[0].y, P[1].x, P[1].y) <= TOL
+          || segDist(mx, my, P[1].x, P[1].y, P[2].x, P[2].y) <= TOL
+          || segDist(mx, my, P[2].x, P[2].y, P[0].x, P[0].y) <= TOL;
+      } else if (T === 'channel' && P.length >= 3) {
+        const dy = P[2].y - ((P[0].y + P[1].y) / 2);
+        ok = segDist(mx, my, P[0].x, P[0].y, P[1].x, P[1].y) <= TOL
+          || segDist(mx, my, P[0].x, P[0].y + dy, P[1].x, P[1].y + dy) <= TOL;
+      } else if (T === 'pitch' && P.length >= 3) {
+        const mid = { x: (P[1].x + P[2].x) / 2, y: (P[1].y + P[2].y) / 2 };
+        const d = { x: mid.x - P[0].x, y: mid.y - P[0].y };
+        ok = segDist(mx, my, P[0].x, P[0].y, P[0].x + d.x * 60, P[0].y + d.y * 60) <= TOL
+          || segDist(mx, my, P[1].x, P[1].y, P[1].x + d.x * 60, P[1].y + d.y * 60) <= TOL
+          || segDist(mx, my, P[2].x, P[2].y, P[2].x + d.x * 60, P[2].y + d.y * 60) <= TOL;
+      } else if (T === 'fib' || T === 'fibext') {
+        const p0 = g.pts[0].p, p1 = g.pts[1].p;
+        const lv = T === 'fib' ? [0, .236, .382, .5, .618, .786, 1] : [0, .618, 1, 1.618, 2.618];
+        const anchor = (T === 'fibext' && g.pts[2]) ? g.pts[2].p : p0;
+        ok = lv.some(f => Math.abs(my - yAt(T === 'fib' ? p0 + (p1 - p0) * f : anchor + (p1 - p0) * f)) <= TOL);
+      } else if (P.length >= 2) {
+        for (let k = 1; k < P.length && !ok; k++) ok = segDist(mx, my, P[k - 1].x, P[k - 1].y, P[k].x, P[k].y) <= TOL;
+        if (!ok && (T === 'ray' || T === 'eline')) {
+          const dx = P[1].x - P[0].x, dy = P[1].y - P[0].y;
+          ok = segDist(mx, my, P[0].x - dx * 300, P[0].y - dy * 300, P[0].x + dx * 300, P[0].y + dy * 300) <= TOL;
+        }
+      }
+      if (ok) return { gi, handle: -1 };
+    }
+    return null;
+  }
+  function defPts(tool, pt) {
+    const d = DRAW_TOOLS.find(t => t.k === tool) || {};
+    return d.need3 ? [pt, { ...pt }, { ...pt }] : [pt, { ...pt }];
+  }
+
   function hitAt(x, y) { return S.hits.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h); }
 
   /* ---------- interaksi ---------- */
@@ -10913,8 +11318,32 @@ function AvChart(canvas, opts) {
   const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 
   cv.addEventListener('mousedown', e => {
+    if (S.dead) return;
     const p = pos(e);
     if (hitAt(p.x, p.y)) return;          // klik ikon legend, bukan geser
+    if (zoneOf(p.x, p.y) === 'plot') {
+      const pt = { i: iAt(p.x), p: pAt(p.y) };
+      if (S.tool) {
+        if (S.tool === 'text') {
+          const t = prompt('Teks:');
+          if (t && t.trim()) { S.draws.push({ type: 'text', pts: [pt], text: t.trim().slice(0, 200), color: S.color }); S.sel = S.draws.length - 1; draw(); emitDraws('add'); }
+          return;
+        }
+        if (S.tool === 'hline' || S.tool === 'vline') {
+          S.draws.push({ type: S.tool, pts: [pt], color: S.color }); S.sel = S.draws.length - 1; draw(); emitDraws('add'); return;
+        }
+        S.drawing = { type: S.tool, pts: S.tool === 'brush' ? [pt] : defPts(S.tool, pt), color: S.color };
+        return;
+      }
+      const hit = drawHit(p.x, p.y);      // tanpa alat aktif: pilih & sunting
+      if (hit) {
+        S.sel = hit.gi;
+        S.objDrag = { gi: hit.gi, handle: hit.handle, start: pt, moved: false,
+                      orig: S.draws[hit.gi].pts.map(q => ({ ...q })) };
+        cv.style.cursor = 'move'; draw(); return;
+      }
+      if (S.sel != null) { S.sel = null; draw(); }
+    }
     S.drag = { zone: zoneOf(p.x, p.y), x: p.x, y: p.y, i0: S.i0, i1: S.i1, yMin: S.yMin, yMax: S.yMax };
     cv.style.cursor = S.drag.zone === 'price' ? 'ns-resize' : S.drag.zone === 'time' ? 'ew-resize' : 'grabbing';
   });
@@ -10927,10 +11356,43 @@ function AvChart(canvas, opts) {
     else if (hit.act === 'eye') { const i = S.inds.find(z => z.id === hit.id); if (i) { i.on = !i.on; draw(); if (S.onInds) S.onInds(S.inds); } }
     else if (hit.act === 'del') { S.inds = S.inds.filter(z => z.id !== hit.id); invalidate(); draw(); if (S.onInds) S.onInds(S.inds); }
   });
-  window.addEventListener('mouseup', () => { if (S.drag) { S.drag = null; cv.style.cursor = 'crosshair'; } });
+  function onWinMouseUp() {
+    if (S.dead) return;
+    if (S.drawing) {
+      const G = S.drawing; S.drawing = null;
+      const moved = G.type === 'brush' ? G.pts.length > 2
+        : G.pts.some(q => Math.abs(q.i - G.pts[0].i) > 0.01 || Math.abs(q.p - G.pts[0].p) > 1e-9);
+      if (moved || G.type === 'hray') { S.draws.push(G); S.sel = S.draws.length - 1; emitDraws('add'); }
+      draw();
+    }
+    if (S.objDrag) { const m = S.objDrag.moved; S.objDrag = null; cv.style.cursor = 'crosshair'; if (m) emitDraws('edit'); }
+    if (S.drag) { S.drag = null; cv.style.cursor = 'crosshair'; }
+  }
+  window.addEventListener('mouseup', onWinMouseUp);
   cv.addEventListener('mouseleave', () => { S.cross = null; draw(); });
   cv.addEventListener('mousemove', e => {
+    if (S.dead) return;
     const p = pos(e);
+    if (S.drawing) {
+      const pt = { i: iAt(p.x), p: pAt(p.y) }, G = S.drawing;
+      if (G.type === 'brush') { if (G.pts.length < 2000) G.pts.push(pt); }
+      else if (G.pts.length === 3) {
+        G.pts[1] = pt;
+        G.pts[2] = (G.type === 'channel' || G.type === 'tri')
+          ? { i: G.pts[0].i + (pt.i - G.pts[0].i) / 2, p: Math.min(G.pts[0].p, pt.p) - Math.abs(G.pts[0].p - pt.p) * 0.4 }
+          : { i: pt.i, p: pt.p + (G.pts[0].p - pt.p) * 0.5 };
+      } else G.pts[1] = pt;
+      draw(); return;
+    }
+    if (S.objDrag) {
+      const pt = { i: iAt(p.x), p: pAt(p.y) };
+      const G = S.draws[S.objDrag.gi]; if (!G) return;
+      const di = pt.i - S.objDrag.start.i, dp = pt.p - S.objDrag.start.p;
+      if (S.objDrag.handle >= 0) G.pts[S.objDrag.handle] = pt;
+      else G.pts = S.objDrag.orig.map(q => ({ i: q.i + di, p: q.p + dp }));
+      S.objDrag.moved = true;
+      draw(); return;
+    }
     if (S.drag) {
       const dx = p.x - S.drag.x, dy = p.y - S.drag.y;
       if (S.drag.zone === 'plot') {
@@ -10954,6 +11416,10 @@ function AvChart(canvas, opts) {
       draw(); return;
     }
     if (hitAt(p.x, p.y)) { cv.style.cursor = 'pointer'; S.cross = null; draw(); return; }
+    if (!S.tool && !S.drag) {
+      const hv = drawHit(p.x, p.y);
+      if (hv) { cv.style.cursor = hv.handle >= 0 ? 'nwse-resize' : 'move'; S.cross = null; draw(); return; }
+    }
     S.cross = zoneOf(p.x, p.y) === 'plot' ? p : null;
     cv.style.cursor = zoneOf(p.x, p.y) === 'price' ? 'ns-resize' : zoneOf(p.x, p.y) === 'time' ? 'ew-resize' : 'crosshair';
     draw();
@@ -10964,6 +11430,14 @@ function AvChart(canvas, opts) {
     S.i0 = ia - (ia - S.i0) * f; S.i1 = ia + (S.i1 - ia) * f; clampX(); draw();
   }, { passive: false });
   cv.addEventListener('dblclick', () => { S.yManual = false; autoY(); draw(); });
+  function onWinKeyDown(e) {
+    if (S.dead || !cv.isConnected || S.sel == null || !S.draws[S.sel]) return;
+    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    const tg = e.target || {};
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') || tg.isContentEditable) return;
+    e.preventDefault(); S.draws.splice(S.sel, 1); S.sel = null; draw(); emitDraws('delete');
+  }
+  window.addEventListener('keydown', onWinKeyDown);
 
   let touch = null;
   cv.addEventListener('touchstart', e => {
@@ -10994,7 +11468,8 @@ function AvChart(canvas, opts) {
   function fit(bars) {
     const n = S.data ? S.data.close.length : 0;
     const span = bars ? Math.min(n, bars) : n;
-    S.i1 = n; S.i0 = n - span; S.yManual = false; clampX(); draw();
+    const padR = n > 0 ? Math.max(2, Math.min(4, Math.round(span * 0.03))) : 0;
+    S.i1 = n + padR; S.i0 = n - span; S.yManual = false; clampX(); draw();
   }
   function fit1D(bufLen, totalN) {
     S.i0 = bufLen || 0;
@@ -11005,7 +11480,9 @@ function AvChart(canvas, opts) {
     S.data = D; S.cacheKey = key || String(D.close.length);
     invalidate();
     const n = D.close.length;
-    S.i1 = n; S.i0 = Math.max(0, n - Math.min(n, 180));
+    const span = Math.min(n, 180);
+    const padR = n > 0 ? Math.max(2, Math.min(4, Math.round(span * 0.03))) : 0;
+    S.i1 = n + padR; S.i0 = Math.max(0, n - span);
     S.yManual = false; clampX(); draw();
   }
   function addInd(type, params) {
@@ -11036,9 +11513,10 @@ function AvChart(canvas, opts) {
     setData, fit, fit1D, draw, addInd, removeInd, toggleInd, clearInds, updateInd, setAllVisible,
     setLegendOpen: v => { S.legendOpen = v; draw(); },
     setTool: t => { S.tool = t; if (t) S.sel = null; draw(); },
-    setColor: c => { S.color = c; if (S.sel != null && S.draws[S.sel]) { S.draws[S.sel].color = c; draw(); } },
-    deleteSelected: () => { if (S.sel != null) { S.draws.splice(S.sel, 1); S.sel = null; draw(); } },
-    clearDraws: () => { S.draws = []; S.drawing = null; S.sel = null; draw(); },
+    setColor: c => { S.color = c; if (S.sel != null && S.draws[S.sel]) { S.draws[S.sel].color = c; draw(); emitDraws('color'); } },
+    deleteSelected: () => { if (S.sel != null && S.draws[S.sel]) { S.draws.splice(S.sel, 1); S.sel = null; draw(); emitDraws('delete'); } },
+    clearDraws: () => { S.draws = []; S.drawing = null; S.sel = null; draw(); emitDraws('clear'); },
+    setDraws: list => { S.draws = Array.isArray(list) ? list : []; S.sel = null; S.objDrag = null; draw(); },
     draws: () => S.draws,
     xyOf: pt => ({ x: xAt(pt.i), y: yAt(pt.p) }),
     selected: () => S.sel,
@@ -11048,6 +11526,13 @@ function AvChart(canvas, opts) {
     getType: () => S.type,
     setLog: v => { S.logY = v; S.yManual = false; draw(); },
     isLog: () => S.logY,
+    destroy: () => {
+      S.dead = true;
+      window.removeEventListener('mouseup', onWinMouseUp);
+      window.removeEventListener('keydown', onWinKeyDown);
+      window.removeEventListener('resize', draw);
+      if (ro) ro.disconnect();
+    },
     state: S,
   };
 }
