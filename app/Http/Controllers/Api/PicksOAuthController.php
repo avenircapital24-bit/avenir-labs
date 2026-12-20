@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\ConnectionException;
 
 class PicksOAuthController extends Controller
 {
@@ -13,6 +15,13 @@ class PicksOAuthController extends Controller
     public const RESOURCE_METADATA = 'https://demo.researchavenir.com/.well-known/oauth-protected-resource/api/mcp/picks';
     private const ISSUER = 'https://demo.researchavenir.com/picks-mcp';
     private const SCOPE = 'picks:demo';
+    private const CHATGPT_CLIENT = 'https://chatgpt.com/oauth/client.json';
+    private const CHATGPT_REDIRECT = 'https://chatgpt.com/connector_platform_oauth_redirect';
+
+    private static function isCimd(): bool
+    {
+        return config('services.picks_mcp.client_id') === self::CHATGPT_CLIENT;
+    }
 
     public static function requireDemo(Request $request): void
     {
@@ -25,6 +34,10 @@ class PicksOAuthController extends Controller
     {
         $c = config('services.picks_mcp');
         $redirect = parse_url((string) ($c['redirect_uri'] ?? '')) ?: [];
+
+        if (self::isCimd()) {
+            return !empty($c['owner_id']) && ($c['redirect_uri'] ?? null) === self::CHATGPT_REDIRECT;
+        }
 
         return !empty($c['owner_id']) && !empty($c['client_id']) && strlen((string) ($c['client_secret'] ?? '')) >= 32
             && ($redirect['scheme'] ?? null) === 'https'
@@ -48,7 +61,9 @@ class PicksOAuthController extends Controller
         return response()->json([
             'issuer' => self::ISSUER, 'authorization_endpoint' => self::ISSUER.'/authorize', 'token_endpoint' => self::RESOURCE.'/token',
             'response_types_supported' => ['code'], 'grant_types_supported' => ['authorization_code'],
-            'code_challenge_methods_supported' => ['S256'], 'token_endpoint_auth_methods_supported' => ['client_secret_basic', 'client_secret_post'],
+            'code_challenge_methods_supported' => ['S256'], 'token_endpoint_auth_methods_supported' => self::isCimd() ? ['none'] : ['client_secret_basic', 'client_secret_post'],
+            'client_id_metadata_document_supported' => self::isCimd(),
+            'authorization_response_iss_parameter_supported' => true,
             'scopes_supported' => [self::SCOPE],
         ]);
     }
@@ -72,7 +87,7 @@ class PicksOAuthController extends Controller
         $code = bin2hex(random_bytes(32));
         Cache::put(self::key('code', $code), $pending, now()->addMinutes(2));
 
-        return redirect()->away($pending['redirect_uri'].'?'.http_build_query(['code' => $code, 'state' => $pending['state']], '', '&', PHP_QUERY_RFC3986))
+        return redirect()->away($pending['redirect_uri'].'?'.http_build_query(['code' => $code, 'state' => $pending['state'], 'iss' => self::ISSUER], '', '&', PHP_QUERY_RFC3986))
             ->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -82,8 +97,9 @@ class PicksOAuthController extends Controller
         $c = config('services.picks_mcp');
         $client = $request->getUser() ?? $request->input('client_id');
         $secret = $request->getPassword() ?? $request->input('client_secret');
-        if (!is_string($client) || !is_string($secret) || !hash_equals((string) $c['client_id'], $client)
-            || !hash_equals((string) $c['client_secret'], $secret)) {
+        $validClient = is_string($client) && hash_equals((string) $c['client_id'], $client)
+            && (self::isCimd() ? $secret === null && !$request->has('client_assertion') : is_string($secret) && hash_equals((string) $c['client_secret'], $secret));
+        if (!$validClient) {
             return $this->error('invalid_client', 401)->header('WWW-Authenticate', 'Basic realm="Avenir Picks"');
         }
         if ($request->input('grant_type') !== 'authorization_code') {
@@ -131,7 +147,7 @@ class PicksOAuthController extends Controller
     {
         $c = config('services.picks_mcp');
 
-        return hash('sha256', serialize([$c['client_id'], $c['client_secret'], $c['redirect_uri'], $c['owner_id'], $c['demo_database'], self::RESOURCE, ($c['allow_write'] ?? false) === true]));
+        return hash('sha256', serialize([$c['client_id'], $c['client_secret'] ?? null, $c['redirect_uri'], $c['owner_id'], $c['demo_database'], self::RESOURCE, ($c['allow_write'] ?? false) === true]));
     }
 
     private static function key(string $type, string $value): string
@@ -161,6 +177,18 @@ class PicksOAuthController extends Controller
             && $request->query('resource', self::RESOURCE) === self::RESOURCE && $request->query('code_challenge_method') === 'S256'
             && is_string($challenge) && preg_match('/^[A-Za-z0-9_-]{43}$/D', $challenge)
             && is_string($state) && $state !== '' && strlen($state) <= 1024, 400);
+
+        if (self::isCimd()) {
+            // Only fetch the pinned official metadata URL, never a caller-supplied URL.
+            try {
+                $metadata = Http::acceptJson()->withoutRedirecting()->timeout(5)->get(self::CHATGPT_CLIENT);
+            } catch (ConnectionException) {
+                abort(503, 'Metadata client ChatGPT belum tersedia.');
+            }
+            abort_unless($metadata->successful() && $metadata->json('client_id') === self::CHATGPT_CLIENT
+                && in_array(self::CHATGPT_REDIRECT, (array) $metadata->json('redirect_uris'), true)
+                && in_array('none', (array) $metadata->json('token_endpoint_auth_methods_supported', [$metadata->json('token_endpoint_auth_method')]), true), 400);
+        }
 
         return ['redirect_uri' => $c['redirect_uri'], 'challenge' => $challenge, 'state' => $state, 'binding' => self::binding()];
     }

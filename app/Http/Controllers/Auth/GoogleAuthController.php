@@ -42,6 +42,9 @@ class GoogleAuthController extends Controller
                 $request->session()->regenerate();
 
                 if ($existingUser->hasAnyRole(['admin', 'tim_internal'])) {
+                    if ($existingUser->hasVerifiedEmail() && str_starts_with((string) $request->session()->get('url.intended'), 'https://demo.researchavenir.com/picks-mcp/authorize?')) {
+                        return redirect()->intended('/admin/dashboard');
+                    }
                     return redirect()->route('admin.dashboard')
                         ->with('success', 'Selamat datang kembali, ' . ($existingUser->name ?? 'Pengguna') . '!');
                 }

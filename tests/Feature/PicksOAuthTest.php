@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Http\Controllers\Api\PicksOAuthController;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PicksOAuthTest extends TestCase
@@ -44,6 +45,7 @@ class PicksOAuthTest extends TestCase
         $this->assertStringStartsWith($redirect.'?', $location);
         parse_str(parse_url($location, PHP_URL_QUERY), $callback);
         $this->assertSame('state-test', $callback['state']);
+        $this->assertSame($base.'/picks-mcp', $callback['iss']);
 
         $exchange = ['grant_type' => 'authorization_code', 'client_id' => 'picks-test', 'client_secret' => $secret,
             'redirect_uri' => $redirect, 'code' => $callback['code'], 'code_verifier' => $verifier];
@@ -68,5 +70,50 @@ class PicksOAuthTest extends TestCase
         $this->travel(61)->minutes();
         $this->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
         $this->travelBack();
+    }
+
+    public function test_chatgpt_metadata_client_requires_owner_consent_and_pkce_without_manual_secret(): void
+    {
+        $client = 'https://chatgpt.com/oauth/client.json';
+        $redirect = 'https://chatgpt.com/connector_platform_oauth_redirect';
+        $base = 'https://demo.researchavenir.com';
+        $verifier = str_repeat('v', 43);
+        config(['services.picks_mcp' => [
+            'demo_database' => DB::connection()->getDatabaseName(), 'owner_id' => 'owner',
+            'client_id' => $client, 'redirect_uri' => $redirect,
+        ]]);
+        Http::preventStrayRequests();
+        Http::fake([$client => Http::response([
+            'client_id' => $client, 'redirect_uris' => [$redirect],
+            'token_endpoint_auth_methods_supported' => ['none', 'private_key_jwt'],
+        ])]);
+        $this->getJson($base.'/.well-known/oauth-authorization-server/picks-mcp')->assertOk()
+            ->assertJsonPath('client_id_metadata_document_supported', true)
+            ->assertJsonPath('authorization_response_iss_parameter_supported', true)
+            ->assertJsonPath('token_endpoint_auth_methods_supported', ['none']);
+        $owner = new User;
+        $owner->id = 'owner';
+        $owner->email_verified_at = now();
+        $owner->setRelation('roles', collect());
+        $query = ['client_id' => $client, 'redirect_uri' => $redirect, 'response_type' => 'code',
+            'state' => 'test', 'code_challenge_method' => 'S256', 'resource' => PicksOAuthController::RESOURCE,
+            'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=')];
+        $url = $base.'/picks-mcp/authorize';
+        $this->actingAs($owner)->get($url.'?'.http_build_query(['client_id' => 'https://example.com/client.json'] + $query))->assertBadRequest();
+        Http::assertNothingSent();
+        $this->get($url.'?'.http_build_query($query))->assertOk();
+        Http::assertSentCount(1);
+        $location = $this->post($url)->assertRedirect()->headers->get('Location');
+        parse_str(parse_url($location, PHP_URL_QUERY), $callback);
+        $this->assertSame($base.'/picks-mcp', $callback['iss']);
+        $exchange = ['grant_type' => 'authorization_code', 'client_id' => $client, 'redirect_uri' => $redirect,
+            'code' => $callback['code'], 'code_verifier' => $verifier, 'resource' => PicksOAuthController::RESOURCE];
+        $tokenUrl = PicksOAuthController::RESOURCE.'/token';
+        $this->postJson($tokenUrl, ['client_secret' => 'unexpected'] + $exchange)->assertUnauthorized();
+        $this->postJson($tokenUrl, ['code_verifier' => str_repeat('x', 43)] + $exchange)->assertBadRequest();
+        $token = $this->postJson($tokenUrl, $exchange)->assertOk()->json('access_token');
+        $this->postJson($tokenUrl, $exchange)->assertBadRequest();
+        $this->withToken($token)->postJson(PicksOAuthController::RESOURCE, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
+            ->assertOk()->assertJsonCount(3, 'result.tools');
     }
 }
