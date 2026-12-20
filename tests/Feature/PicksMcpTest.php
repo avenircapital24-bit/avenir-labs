@@ -27,7 +27,7 @@ class PicksMcpTest extends TestCase
                 'days' => ['2026-12-18', '2026-12-21'], 'e' => ['BBCA' => ['c' => [100, 105]]],
             ]));
             $token = str_repeat('t', 40);
-            config(['services.picks_mcp.token' => $token, 'services.picks_mcp.demo_database' => DB::connection()->getDatabaseName()]);
+            config(['services.picks_mcp.token' => $token, 'services.picks_mcp.demo_database' => DB::connection()->getDatabaseName(), 'services.picks_mcp.allow_write' => true]);
             $this->withToken($token);
             $call = function ($name, $arguments = []) {
                 $result = $this->postJson('https://demo.researchavenir.com/api/mcp/picks', [
@@ -94,6 +94,13 @@ class PicksMcpTest extends TestCase
         $result = $this->withToken($token)->postJson('https://demo.researchavenir.com/api/mcp/picks', $call)
             ->assertOk()->json('result.content.0.text');
         $this->assertSame('unavailable', json_decode($result, true)['status']);
+        $this->postJson('https://demo.researchavenir.com/api/mcp/picks', [
+            'jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list',
+        ])->assertOk()->assertJsonCount(3, 'result.tools');
+        $this->postJson('https://demo.researchavenir.com/api/mcp/picks', [
+            'jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call',
+            'params' => ['name' => 'queue_picks_decision', 'arguments' => []],
+        ])->assertOk()->assertJsonPath('result.content.0.text', 'Operasi tulis MCP Picks belum diizinkan.');
     }
 
     public function test_entry_price_requires_proof_and_blocks_ambiguous_bars(): void

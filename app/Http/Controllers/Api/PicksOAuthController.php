@@ -131,7 +131,7 @@ class PicksOAuthController extends Controller
     {
         $c = config('services.picks_mcp');
 
-        return hash('sha256', serialize([$c['client_id'], $c['client_secret'], $c['redirect_uri'], $c['owner_id'], $c['demo_database'], self::RESOURCE]));
+        return hash('sha256', serialize([$c['client_id'], $c['client_secret'], $c['redirect_uri'], $c['owner_id'], $c['demo_database'], self::RESOURCE, ($c['allow_write'] ?? false) === true]));
     }
 
     private static function key(string $type, string $value): string

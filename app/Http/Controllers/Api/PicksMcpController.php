@@ -69,6 +69,9 @@ class PicksMcpController extends Controller
     {
         $tools = [];
         foreach (self::TOOLS as $name => [$description, $required, $optional]) {
+            if (!$this->toolAllowed($name)) {
+                continue;
+            }
             $tools[] = compact('name', 'description') + ['inputSchema' => [
                 'type' => 'object', 'properties' => (object) array_map(fn ($type) => ['type' => $type], $required + $optional),
                 'required' => array_keys($required), 'additionalProperties' => false,
@@ -78,10 +81,16 @@ class PicksMcpController extends Controller
         return $tools;
     }
 
+    private function toolAllowed(string $name): bool
+    {
+        return isset(self::TOOLS[$name]) && (str_starts_with($name, 'get_') || config('services.picks_mcp.allow_write') === true);
+    }
+
     private function call(mixed $name, mixed $args): array
     {
         try {
             $this->require(is_string($name) && isset(self::TOOLS[$name]) && is_array($args), 'Tool atau argumen tidak valid.');
+            $this->require($this->toolAllowed($name), 'Operasi tulis MCP Picks belum diizinkan.');
             [, $required, $optional] = self::TOOLS[$name];
             $this->require(!array_diff_key($args, $required + $optional), 'Argumen tambahan tidak diizinkan.');
             $result = match ($name) {

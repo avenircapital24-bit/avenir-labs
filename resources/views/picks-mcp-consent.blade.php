@@ -4,7 +4,14 @@
 <title>Izinkan ChatGPT — Avenir Picks Demo</title>
 <main>
     <h1>Hubungkan ChatGPT ke Avenir Picks Demo?</h1>
-    <p>Akses mencakup baca Watchlist Trading dan Investing, baca portofolio Picks, serta pencatatan keputusan dan konfirmasi entry model di demo. Tidak ada akses broker atau produksi.</p>
+    <p>Akses mencakup baca Watchlist Trading dan Investing serta portofolio Picks.
+        @if (config('services.picks_mcp.allow_write') === true)
+            Pencatatan keputusan dan konfirmasi entry model demo juga diizinkan.
+        @else
+            Operasi tulis tidak diizinkan.
+        @endif
+        Tidak ada akses broker atau produksi.
+    </p>
     <form method="post" action="/picks-mcp/authorize">
         @csrf
         <button type="submit">Izinkan selama satu jam</button>

@@ -53,7 +53,18 @@ class PicksOAuthTest extends TestCase
         $this->postJson($tokenUrl, ['code_verifier' => str_repeat('x', 43)] + $exchange)->assertBadRequest();
         $token = $this->postJson($tokenUrl, $exchange)->assertOk()->assertJsonPath('expires_in', 3600)->json('access_token');
         $this->postJson($tokenUrl, $exchange)->assertBadRequest();
-        $this->withToken($token)->postJson(PicksOAuthController::RESOURCE, $call)->assertOk()->assertJsonCount(5, 'result.tools');
+        $tools = $this->withToken($token)->postJson(PicksOAuthController::RESOURCE, $call)
+            ->assertOk()->assertJsonCount(3, 'result.tools')->json('result.tools');
+        $this->assertSame(['get_picks_watchlist', 'get_investing_watchlist', 'get_picks_portfolio'], array_column($tools, 'name'));
+        foreach (['queue_picks_decision', 'confirm_picks_entry'] as $name) {
+            $this->postJson(PicksOAuthController::RESOURCE, [
+                'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => []],
+            ])->assertOk()->assertJsonPath('result.isError', true)
+                ->assertJsonPath('result.content.0.text', 'Operasi tulis MCP Picks belum diizinkan.');
+        }
+        config(['services.picks_mcp.allow_write' => true]);
+        $this->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
+        config(['services.picks_mcp.allow_write' => false]);
         $this->travel(61)->minutes();
         $this->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
         $this->travelBack();

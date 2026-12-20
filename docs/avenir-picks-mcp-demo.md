@@ -6,7 +6,9 @@ Endpoint setelah deploy: `https://demo.researchavenir.com/api/mcp/picks` (Stream
 
 1. Admin workspace atau pemilik akses ChatGPT membuat plugin MCP privat bernama **Avenir Picks Demo** di [ChatGPT Plugins](https://chatgpt.com/plugins). Pilih **OAuth**, gunakan URL di atas, dan salin redirect URI persis dari konfigurasi resmi ChatGPT. Jangan gunakan redirect URI contoh di tes.
 2. Operator demo mengisi `PICKS_MCP_OAUTH_CLIENT_ID`, `PICKS_MCP_OAUTH_CLIENT_SECRET` (acak minimal 32 karakter), `PICKS_MCP_OAUTH_REDIRECT_URI`, dan `PICKS_MCP_OAUTH_OWNER_ID` (ID pengguna website demo yang terverifikasi). Masukkan client ID dan secret yang sama hanya melalui form OAuth resmi ChatGPT atau pengelola rahasia. Tidak ada DCR. Jalankan `php artisan config:cache` dan `php artisan route:cache`. Gunakan cache persisten bersama antarproses PHP, seperti database demo atau Redis yang terisolasi; jangan pakai driver `array` di server.
-3. Verifikasi bahwa POST tanpa token ke endpoint mengembalikan `401` dengan `WWW-Authenticate` yang menunjuk ke metadata Picks. Pemilik akun lalu login di website demo, menyetujui akses, memasang plugin, dan menguji lima tool. Token OAuth berlaku satu jam; hubungkan ulang setelah kedaluwarsa. Rotasi client secret atau ubah/nonaktifkan konfigurasi owner untuk mencabut token, lalu segarkan cache konfigurasi.
+3. Verifikasi bahwa POST tanpa token ke endpoint mengembalikan `401` dengan `WWW-Authenticate` yang menunjuk ke metadata Picks. Pemilik akun lalu login di website demo, menyetujui akses, memasang plugin, dan menguji tiga tool baca. Token OAuth berlaku satu jam; hubungkan ulang setelah kedaluwarsa. Rotasi client secret atau ubah/nonaktifkan konfigurasi owner untuk mencabut token, lalu segarkan cache konfigurasi.
+
+`PICKS_MCP_ALLOW_WRITE=false` (default): hanya tiga tool baca yang diumumkan dan panggilan langsung ke tool tulis ditolak. Aktifkan `true` hanya setelah persetujuan terpisah untuk uji tulis sandbox. Perubahan izin memerlukan persetujuan OAuth baru.
 
 `PICKS_MCP_TOKEN` tetap opsional untuk smoke test operator (acak minimal 32 karakter). Jangan masukkan ke ChatGPT atau chat; hapus setelah OAuth terverifikasi bila tidak lagi diperlukan. Jangan pilih **No authentication**.
 
@@ -14,9 +16,9 @@ Endpoint setelah deploy: `https://demo.researchavenir.com/api/mcp/picks` (Stream
 |---|---|
 | Watchlist Trading | `get_picks_watchlist` (`date`, `section`: `senyap` atau `hit`, `ticker` opsional) |
 | Watchlist Investing | `get_investing_watchlist` (`date`, `ticker` opsional), baca-saja |
-| Order Desk Picks | `get_picks_portfolio`, `queue_picks_decision`, `confirm_picks_entry` |
+| Order Desk Picks | `get_picks_portfolio`; `queue_picks_decision` dan `confirm_picks_entry` hanya saat izin tulis aktif |
 
-Jika runtime Baskara adalah [Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp), gunakan terminal resmi setelah endpoint aktif: `hermes mcp add avenir-picks-demo --url https://demo.researchavenir.com/api/mcp/picks`. Masukkan Bearer saat diminta secara lokal, lalu jalankan `hermes mcp test avenir-picks-demo`. Jangan tempel token ke WhatsApp atau argumen command. Pastikan lima tool muncul sebelum uji keputusan.
+Jika runtime Baskara adalah [Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp), gunakan terminal resmi setelah endpoint aktif: `hermes mcp add avenir-picks-demo --url https://demo.researchavenir.com/api/mcp/picks`. Masukkan Bearer saat diminta secara lokal, lalu jalankan `hermes mcp test avenir-picks-demo`. Jangan tempel token ke WhatsApp atau argumen command. Pastikan tiga tool baca muncul pada tahap awal.
 
 `decision_id` harus stabil saat retry. `date` adalah sesi rencana; `signal` adalah sesi EOD. `target_weight` dalam persen; `reference_px`, `entry_low`, `entry_high`, `sl`, dan `tp` dalam Rp per lembar. Buy/Add wajib menyertakan zona dan SL/TP. Trim/Sell tercatat sebagai antre, tetapi tidak dapat di-fill lewat MCP sampai aturan harga jual disepakati. Admin demo dapat membatalkan antrean. Jangan berikan identitas Baskara akses admin web.
 
