@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use App\Models\User;
 use App\Services\Auth\PostAuthRedirect;
 use Illuminate\Support\Facades\Hash;
@@ -45,33 +47,48 @@ class AuthController extends Controller
             $fname = $request->fname ?: $nameParts[0];
             $lname = $request->lname ?: (isset($nameParts[1]) ? $nameParts[1] : '');
 
-            $user = new User();
-            $user->name = trim($request->name);
-            $user->email = $request->email;
-            $user->password = Hash::make($request->password);
-            $user->save();
+            $user = DB::transaction(function () use ($request, $fname, $lname) {
+                $user = new User();
+                $user->name = trim($request->name);
+                $user->email = $request->email;
+                $user->password = Hash::make($request->password);
+                $user->save();
 
-            // Assign default role 'user'
-            $user->assignRole('user');
+                $user->assignRole('user');
 
-            // Create user profile
-            \Illuminate\Support\Facades\DB::table('user_profiles')->insert([
-                'user_id' => $user->id,
-                'first_name' => $fname,
-                'last_name' => $lname,
-                'is_subscriber' => false,
-                'subscription_ends_at' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+                DB::table('user_profiles')->insert([
+                    'user_id' => $user->id,
+                    'first_name' => $fname,
+                    'last_name' => $lname,
+                    'is_subscriber' => false,
+                    'subscription_ends_at' => null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                return $user;
+            });
 
             // Login user
             Auth::login($user);
 
-            // Kirim email verifikasi otomatis
-            $user->sendEmailVerificationNotification();
+            try {
+                $user->sendEmailVerificationNotification();
+                $status = 'verification-link-sent';
+                $message = 'Pendaftaran akun berhasil! Email aktivasi telah dikirim ke ' . $user->email . '. Silakan cek inbox atau folder spam.';
+            } catch (\Throwable $e) {
+                Log::error('Gagal mengirim email verifikasi pendaftaran.', ['user_id' => $user->id]);
+                $status = 'verification-link-failed';
+                $message = 'Pendaftaran akun berhasil, tetapi email aktivasi gagal dikirim. Silakan kirim ulang email verifikasi.';
+            }
 
-            return redirect()->route('verification.notice', ['status' => 'verification-link-sent'])->with('success', 'Pendaftaran akun berhasil! Email aktivasi telah dikirim ke ' . $user->email . '. Silakan cek inbox atau folder spam.');
+            return redirect()->route('verification.notice', ['status' => $status])
+                ->with($status === 'verification-link-sent' ? 'success' : 'warning', $message)
+                ->with('ga4_event', [
+                    'id' => (string) Str::uuid(),
+                    'name' => 'register_success',
+                    'params' => ['method' => 'email'],
+                ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return redirect()->back()->withErrors($e->validator)->withInput();
         } catch (\Exception $e) {

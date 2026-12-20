@@ -153,7 +153,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function isEligibleForTrial(): bool
     {
-        if ($this->hasAnyRole(['admin', 'tim_internal'])) {
+        if (! $this->hasVerifiedEmail() || $this->hasAnyRole(['admin', 'tim_internal'])) {
             return false;
         }
 

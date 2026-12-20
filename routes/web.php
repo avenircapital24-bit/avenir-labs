@@ -160,7 +160,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/watchlist/toggle/{tickerId}', [\App\Http\Controllers\WatchlistController::class, 'toggle'])->name('watchlist.toggle');
 
     // Subscription Actions
-    Route::post('/langganan/trial', [HomeController::class, 'aktifkanTrial'])->name('langganan.trial');
+    Route::post('/langganan/trial', [HomeController::class, 'aktifkanTrial'])->middleware('verified')->name('langganan.trial');
     Route::post('/langganan/kirim', [HomeController::class, 'kirimPembayaran'])->name('langganan.kirim');
 
     // Interactions

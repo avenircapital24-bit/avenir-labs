@@ -8,6 +8,7 @@ use App\Services\Auth\PostAuthRedirect;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Laravel\Socialite\Facades\Socialite;
 use Illuminate\Support\Str;
 
@@ -74,27 +75,29 @@ class GoogleAuthController extends Controller
                 $fname = $nameParts[0];
                 $lname = isset($nameParts[1]) ? $nameParts[1] : '';
 
-                $user = User::create([
-                    'name' => $googleUser->name,
-                    'email' => $googleUser->email,
-                    'google_id' => $googleUser->id,
-                    'password' => bcrypt(Str::random(16)),
-                    'email_verified_at' => null, // Wajib verifikasi email
-                ]);
+                $user = DB::transaction(function () use ($googleUser, $fname, $lname) {
+                    $user = User::create([
+                        'name' => $googleUser->name,
+                        'email' => $googleUser->email,
+                        'google_id' => $googleUser->id,
+                        'password' => bcrypt(Str::random(16)),
+                        'email_verified_at' => null, // Wajib verifikasi email
+                    ]);
 
-                // Assign default role
-                $user->assignRole('user');
+                    $user->assignRole('user');
 
-                // Create profile
-                \Illuminate\Support\Facades\DB::table('user_profiles')->insert([
-                    'user_id' => $user->id,
-                    'first_name' => $fname,
-                    'last_name' => $lname,
-                    'is_subscriber' => false,
-                    'subscription_ends_at' => null,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                    DB::table('user_profiles')->insert([
+                        'user_id' => $user->id,
+                        'first_name' => $fname,
+                        'last_name' => $lname,
+                        'is_subscriber' => false,
+                        'subscription_ends_at' => null,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    return $user;
+                });
 
                 Auth::login($user, true);
                 $request->session()->regenerate();
@@ -102,12 +105,21 @@ class GoogleAuthController extends Controller
                 // Kirim email verifikasi otomatis
                 try {
                     $user->sendEmailVerificationNotification();
+                    $status = 'verification-link-sent';
+                    $message = 'Pendaftaran akun via Google berhasil! Email aktivasi telah dikirim ke ' . $user->email . '. Silakan verifikasi akun Anda.';
                 } catch (\Throwable $e) {
                     \Illuminate\Support\Facades\Log::error('Google Auth verification email error: ' . $e->getMessage());
+                    $status = 'verification-link-failed';
+                    $message = 'Pendaftaran akun via Google berhasil, tetapi email aktivasi gagal dikirim. Silakan kirim ulang email verifikasi.';
                 }
 
-                return redirect()->route('verification.notice', ['status' => 'verification-link-sent'])
-                    ->with('success', 'Pendaftaran akun via Google berhasil! Email aktivasi telah dikirim ke ' . $user->email . '. Silakan verifikasi akun Anda.');
+                return redirect()->route('verification.notice', ['status' => $status])
+                    ->with($status === 'verification-link-sent' ? 'success' : 'warning', $message)
+                    ->with('ga4_event', [
+                        'id' => (string) Str::uuid(),
+                        'name' => 'register_success',
+                        'params' => ['method' => 'google'],
+                    ]);
             }
 
         } catch (\Exception $e) {

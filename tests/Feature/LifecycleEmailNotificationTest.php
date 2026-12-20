@@ -73,6 +73,8 @@ class LifecycleEmailNotificationTest extends TestCase
         $response = $this->actingAs($user)->post(route('langganan.trial'));
 
         $response->assertSessionHas('success');
+        $response->assertSessionHas('ga4_event.name', 'trial_start');
+        $response->assertSessionHas('ga4_event.params.duration_days', 7);
         
         $profile = DB::table('user_profiles')->where('user_id', $user->id)->first();
         $this->assertTrue((bool) $profile->is_subscriber);
@@ -82,6 +84,22 @@ class LifecycleEmailNotificationTest extends TestCase
         Mail::assertSent(TrialActivatedNotification::class, function ($mail) use ($user) {
             return $mail->hasTo($user->email);
         });
+        $this->get(route('profile.edit'))->assertOk();
+        $this->post(route('langganan.trial'))->assertSessionHasErrors('error')->assertSessionMissing('ga4_event');
+        Mail::assertSent(TrialActivatedNotification::class, 1);
+    }
+
+    public function test_unverified_user_cannot_activate_trial_or_emit_conversion(): void
+    {
+        Mail::fake();
+        $user = User::factory()->unverified()->create();
+        $user->assignRole('user');
+
+        $this->assertFalse($user->isEligibleForTrial());
+        $this->actingAs($user)->post(route('langganan.trial'))
+            ->assertRedirect(route('verification.notice'))->assertSessionMissing('ga4_event');
+        $this->assertDatabaseMissing('user_profiles', ['user_id' => $user->id, 'subscription_package_id' => 'trial']);
+        Mail::assertNothingSent();
     }
 
     public function test_user_cannot_activate_trial_multiple_times(): void

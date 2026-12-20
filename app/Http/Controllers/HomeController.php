@@ -1433,30 +1433,38 @@ class HomeController extends Controller
      */
     public function aktifkanTrial(Request $request)
     {
-        $user = auth()->user();
+        $user = \Illuminate\Support\Facades\DB::transaction(function () use ($request) {
+            // Serialize activation requests even when the user has no profile yet.
+            $user = \App\Models\User::query()->lockForUpdate()->findOrFail($request->user()->id);
 
-        if (! $user->isEligibleForTrial()) {
-            return back()->withErrors(['error' => 'Anda sudah pernah menikmati masa percobaan atau sudah berlangganan sebelumnya.']);
+            if (! $user->isEligibleForTrial()) {
+                return null;
+            }
+
+            \Illuminate\Support\Facades\DB::table('user_profiles')->updateOrInsert(
+                ['user_id' => $user->id],
+                [
+                    'is_subscriber' => true,
+                    'subscription_package_id' => 'trial',
+                    'subscription_ends_at' => now()->addDays(7),
+                    'updated_at' => now(),
+                ]
+            );
+
+            \App\Models\ActivityLog::create([
+                'user_id' => $user->id,
+                'action' => 'Aktivasi Trial',
+                'description' => 'User mengaktifkan trial 7 hari dari halaman Langganan.',
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+
+            return $user;
+        });
+
+        if (! $user) {
+            return back()->withErrors(['error' => 'Anda tidak memenuhi syarat trial. Pastikan email telah diverifikasi dan Anda belum pernah menikmati masa percobaan atau berlangganan.']);
         }
-
-        \Illuminate\Support\Facades\DB::table('user_profiles')->updateOrInsert(
-            ['user_id' => $user->id],
-            [
-                'is_subscriber' => true,
-                'subscription_package_id' => 'trial',
-                'subscription_ends_at' => now()->addDays(7),
-                'updated_at' => now(),
-            ]
-        );
-
-        // Optional log
-        \App\Models\ActivityLog::create([
-            'user_id' => $user->id,
-            'action' => 'Aktivasi Trial',
-            'description' => 'User mengaktifkan trial 7 hari dari halaman Langganan.',
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
 
         $startDateFormatted = now()->translatedFormat('d F Y');
         $endDateFormatted = now()->addDays(7)->translatedFormat('d F Y');

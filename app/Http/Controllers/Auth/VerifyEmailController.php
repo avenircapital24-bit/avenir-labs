@@ -14,7 +14,8 @@ class VerifyEmailController extends Controller
 {
     private function verifiedRedirect(): RedirectResponse
     {
-        $user = Auth::user();
+        // The signed link may have updated the same user through another model instance.
+        $user = Auth::user()?->fresh();
 
         if ($user?->hasAnyRole(['admin', 'tim_internal'])) {
             return redirect()->route('admin.dashboard');

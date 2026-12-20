@@ -54,10 +54,21 @@ router.on('exception', (event) => {
 const firedGa4EventIds = new Set();
 const trackFlashGa4Event = (page) => {
     const ga4Event = page?.props?.flash?.ga4_event;
-    if (!ga4Event?.name || typeof window.gtag !== 'function') return;
-    if (ga4Event.id && firedGa4EventIds.has(ga4Event.id)) return;
-    if (ga4Event.id) firedGa4EventIds.add(ga4Event.id);
+    if (!ga4Event?.name || !ga4Event.id || typeof window.gtag !== 'function') return;
+    if (firedGa4EventIds.has(ga4Event.id)) return;
+    const key = `avenir:ga4:${ga4Event.id}`;
+    try {
+        if (window.sessionStorage.getItem(key)) return;
+    } catch {
+        // Storage may be blocked; still deduplicate within this page instance.
+    }
     window.gtag('event', ga4Event.name, ga4Event.params || {});
+    firedGa4EventIds.add(ga4Event.id);
+    try {
+        window.sessionStorage.setItem(key, '1');
+    } catch {
+        // ponytail: tab-local deduplication; use a durable queue only if delivery guarantees are needed.
+    }
 };
 
 let isInitialPageLoad = true;
@@ -90,6 +101,7 @@ createInertiaApp({
         import.meta.glob('./Pages/**/*.vue'),
     ),
     setup({ el, App, props, plugin }) {
+        trackFlashGa4Event(props.initialPage);
         // A verification link is commonly opened in a separate mail tab. Share
         // its successful activation with any tab still showing the prompt.
         if (new URLSearchParams(window.location.search).get('verified') === '1') {
