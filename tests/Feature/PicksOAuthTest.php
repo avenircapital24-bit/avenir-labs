@@ -39,7 +39,7 @@ class PicksOAuthTest extends TestCase
         $other->id = 'other';
         $this->actingAs($other)->get($url.'?'.http_build_query($query))->assertForbidden();
         $this->actingAs($owner)->get($url.'?'.http_build_query(['redirect_uri' => 'https://example.com/callback'] + $query))->assertBadRequest();
-        $this->get($url.'?'.http_build_query($query))->assertOk()->assertSee('Izinkan selama satu jam');
+        $this->get($url.'?'.http_build_query($query))->assertOk()->assertSee('Izinkan selama tujuh hari');
         $response = $this->post($url)->assertRedirect();
         $location = $response->headers->get('Location');
         $this->assertStringStartsWith($redirect.'?', $location);
@@ -89,6 +89,7 @@ class PicksOAuthTest extends TestCase
         ])]);
         $this->getJson($base.'/.well-known/oauth-authorization-server/picks-mcp')->assertOk()
             ->assertJsonPath('client_id_metadata_document_supported', true)
+            ->assertJsonPath('grant_types_supported', ['authorization_code', 'refresh_token'])
             ->assertJsonPath('authorization_response_iss_parameter_supported', true)
             ->assertJsonPath('token_endpoint_auth_methods_supported', ['none']);
         $owner = new User;
@@ -111,9 +112,42 @@ class PicksOAuthTest extends TestCase
         $tokenUrl = PicksOAuthController::RESOURCE.'/token';
         $this->postJson($tokenUrl, ['client_secret' => 'unexpected'] + $exchange)->assertUnauthorized();
         $this->postJson($tokenUrl, ['code_verifier' => str_repeat('x', 43)] + $exchange)->assertBadRequest();
-        $token = $this->postJson($tokenUrl, $exchange)->assertOk()->json('access_token');
+        $tokens = $this->postJson($tokenUrl, $exchange)->assertOk()->json();
+        $token = $tokens['access_token'];
         $this->postJson($tokenUrl, $exchange)->assertBadRequest();
-        $this->withToken($token)->postJson(PicksOAuthController::RESOURCE, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
-            ->assertOk()->assertJsonCount(3, 'result.tools');
+        $call = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'];
+        $this->withToken($token)->postJson(PicksOAuthController::RESOURCE, $call)->assertOk()->assertJsonCount(3, 'result.tools');
+        $this->travel(15)->minutes();
+        $this->postJson(PicksOAuthController::RESOURCE, $call)->assertOk();
+        $this->travel(46)->minutes();
+        $this->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
+
+        $refresh = ['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $tokens['refresh_token'], 'resource' => PicksOAuthController::RESOURCE];
+        $this->postJson($tokenUrl, ['client_id' => 'wrong'] + $refresh)->assertUnauthorized();
+        $this->postJson($tokenUrl, ['scope' => 'other'] + $refresh)->assertJsonPath('error', 'invalid_scope');
+        $this->postJson($tokenUrl, ['resource' => 'https://researchavenir.com/api/mcp/picks'] + $refresh)->assertBadRequest();
+        $this->postJson('https://researchavenir.com/api/mcp/picks/token', $refresh)->assertNotFound();
+        config(['services.picks_mcp.allow_write' => true]);
+        $this->postJson($tokenUrl, $refresh)->assertJsonPath('error', 'invalid_grant');
+        config(['services.picks_mcp.allow_write' => false]);
+        $rotated = $this->postJson($tokenUrl, $refresh)->assertOk()->assertJsonPath('expires_in', 3600)->json();
+        $this->assertNotSame($tokens['refresh_token'], $rotated['refresh_token']);
+        $this->withToken($rotated['access_token'])->postJson(PicksOAuthController::RESOURCE, $call)->assertOk();
+        $this->postJson($tokenUrl, $refresh)->assertJsonPath('error', 'invalid_grant');
+        $this->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
+        $this->postJson($tokenUrl, ['refresh_token' => $rotated['refresh_token']] + $refresh)->assertJsonPath('error', 'invalid_grant');
+
+        // New consent has a fixed seven-day deadline, even if refreshed shortly before it.
+        $this->get($url.'?'.http_build_query($query))->assertOk();
+        parse_str(parse_url($this->post($url)->assertRedirect()->headers->get('Location'), PHP_URL_QUERY), $callback);
+        $new = $this->postJson($tokenUrl, ['code' => $callback['code']] + $exchange)->assertOk()->json();
+        $this->travel(6)->days();
+        $this->travel(23)->hours();
+        $this->travel(30)->minutes();
+        $last = $this->postJson($tokenUrl, ['refresh_token' => $new['refresh_token']] + $refresh)->assertOk()->assertJsonPath('expires_in', 1800)->json();
+        $this->travel(31)->minutes();
+        $this->withToken($last['access_token'])->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
+        $this->postJson($tokenUrl, ['refresh_token' => $last['refresh_token']] + $refresh)->assertJsonPath('error', 'invalid_grant');
+        $this->travelBack();
     }
 }

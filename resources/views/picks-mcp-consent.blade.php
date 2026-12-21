@@ -14,7 +14,8 @@
     </p>
     <form method="post" action="/picks-mcp/authorize">
         @csrf
-        <button type="submit">Izinkan selama satu jam</button>
+        <p>Access token berlaku maksimal satu jam dan dapat diperbarui otomatis sampai tujuh hari sejak persetujuan ini.</p>
+        <button type="submit">Izinkan selama tujuh hari</button>
     </form>
     <p>Tutup halaman ini untuk membatalkan.</p>
 </main>
