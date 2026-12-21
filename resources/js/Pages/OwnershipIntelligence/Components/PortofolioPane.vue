@@ -45,12 +45,12 @@ watch(() => props.entityKey, () => {
 });
 
 const ARAH_MAP = {
-  NEW: ['Baru', '#46C46E'],
-  INCREASE: ['Naik', '#46C46E'],
-  DECREASE: ['Turun', '#E2705C'],
-  EXIT: ['Keluar', '#E2705C'],
-  FLAT: ['Tetap', '#7C7C76'],
-  UNCHANGED: ['Tetap', '#7C7C76'],
+  NEW: ['Baru', OI_COLORS.green],
+  INCREASE: ['Naik', OI_COLORS.green],
+  DECREASE: ['Turun', OI_COLORS.red],
+  EXIT: ['Keluar', OI_COLORS.red],
+  FLAT: ['Tetap', OI_COLORS.muted],
+  UNCHANGED: ['Tetap', OI_COLORS.muted],
 };
 
 const entityInfo = computed(() => {
@@ -396,17 +396,17 @@ function goToTicker(ticker) {
                 <b>{{ r.t }}</b>
                 <span
                   class="shBadge"
-                  style="margin-left: 6px; background: rgba(255, 255, 255, 0.05);"
-                  :style="{ color: JENIS_COLORS[r.jenis] || '#7C7C76' }"
+                  style="margin-left: 6px; background: var(--inset);"
+                  :style="{ color: JENIS_COLORS[r.jenis] || OI_COLORS.muted }"
                 >
                   {{ r.jenis === 'Relasi' ? 'Relasi · stake ?' : r.jenis }}
                 </span>
                 <div class="shSub">{{ truncateText(r.nama, 34) }}</div>
                 <div v-if="r.via" class="shSub gpVia">
-                  via <b style="color: #35D68F;">{{ truncateText(r.via, 78) }}</b>
+                  via <b style="color: var(--green);">{{ truncateText(r.via, 78) }}</b>
                   <template v-if="/^Indikatif/.test(r.st)"> · indikatif</template>
                 </div>
-                <div v-if="r.viaTag" class="shSub" style="color: #E9B44C; margin-top: 2px;">
+                <div v-if="r.viaTag" class="shSub" style="color: var(--amber); margin-top: 2px;">
                   {{ r.viaTag }}
                 </div>
               </td>
@@ -539,7 +539,7 @@ function goToTicker(ticker) {
                   <td>
                     <b>{{ r.t }}</b>
                     <span v-if="r.ctl === 'CONTROLLER'" class="shBadge" style="margin-left: 6px;">Pengendali</span>
-                    <span v-else-if="r.ctl" class="shBadge" style="margin-left: 6px; background: rgba(201, 162, 39, 0.14); color: #C9A227;">Afiliasi</span>
+                    <span v-else-if="r.ctl" class="shBadge" style="margin-left: 6px; background: var(--amberSoft); color: var(--amber);">Afiliasi</span>
                     <div class="shSub">{{ truncateText(r.emiten, 34) }} · {{ String(r.src || '').replace(/ · \d{4}-\d{2}-\d{2}/, '') }}</div>
                   </td>
                   <td class="num" style="text-align: right;">{{ fmtPct(r.pct, 2) }}</td>
@@ -578,7 +578,7 @@ function goToTicker(ticker) {
           <div class="lbBT">Keluar dari posisi ≥1%</div>
           <div v-for="(c, idx) in portfolioData.keluar" :key="idx" class="lbTem">
             <b>{{ c.ticker }}</b>
-            <span style="color: #E2705C;">●</span>
+            <span style="color: var(--red);">●</span>
             <span>
               menjual hingga di bawah 1% · sebelumnya {{ fmtNum(c.prevShares) }} saham ({{ fmtPct(c.prevPct, 2) }}) ≈
               {{ c.estNilai != null ? fmtRupiahShort(c.estNilai) : '—' }}
@@ -627,8 +627,9 @@ function goToTicker(ticker) {
 </template>
 
 <style>
-.lbSeg { display: inline-flex; background: #121a17; border: 1px solid var(--line, #1E2925); border-radius: 7px; overflow: hidden; }
-.lbSeg button { background: none; border: 0; color: var(--muted, #8fa39b); font: 600 11.5px var(--sans, inherit); padding: 6px 12px; cursor: pointer; }
-.lbSeg button.on { background: #1b2723; color: var(--green, #46C46E); }
+.lbSeg { display: inline-flex; background: var(--inset, var(--brand-soft)); border: 1px solid var(--line, var(--brand-border)); border-radius: 7px; overflow: hidden; }
+.lbSeg button { background: none; border: 0; color: var(--muted, var(--brand-muted)); font: 600 11.5px var(--sans, inherit); padding: 6px 12px; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
+.lbSeg button:hover:not(:disabled):not(.on) { color: var(--ink, var(--brand-ink)); }
+.lbSeg button.on { background: var(--greensoft, var(--status-up-soft)); color: var(--green, var(--status-up)); }
 .lbSeg button:disabled { opacity: 0.45; cursor: not-allowed; }
 </style>

@@ -4,14 +4,22 @@
 import PRD_EXTRAS from '@/../data/ownership_prd_extras.json';
 
 export const OI_COLORS = {
-  green: '#35D68F',
-  red: '#F2596E',
-  amber: '#E9B44C',
-  blue: '#4EA8C9',
-  muted: '#5A7268',
-  text: '#E6EFE9',
-  line: '#1D2E26',
-  wheel: ['#35D68F', '#4EA8C9', '#9b6cff', '#E9B44C', '#2dd4bf', '#F2596E', '#8fa39b'],
+  green: 'var(--green, var(--status-up, #15803D))',
+  red: 'var(--red, var(--status-down, #B91C1C))',
+  amber: 'var(--amber, var(--status-warn, #B45309))',
+  blue: 'var(--blue, #1769AA)',
+  muted: 'var(--muted, var(--brand-muted, #52635A))',
+  text: 'var(--ink, var(--brand-ink, #101914))',
+  line: 'var(--line, var(--brand-border, #CFDAD3))',
+  wheel: [
+    'var(--green, var(--status-up, #15803D))',
+    'var(--blue, #1769AA)',
+    'var(--violet, #6D28D9)',
+    'var(--amber, var(--status-warn, #B45309))',
+    'var(--teal, #0F766E)',
+    'var(--red, var(--status-down, #B91C1C))',
+    'var(--muted, var(--brand-muted, #52635A))',
+  ],
 };
 
 export const INST_CLASSES = [
@@ -965,14 +973,14 @@ export function syncManagementFromLbre(lbreData, historyData = null) {
 export const PF_COLORS = ['#5B8DEF', '#3DC9E0', '#8BD94A', '#F2C94C', '#F2994A', '#B589F5', '#2BD4B0', '#E8742C'];
 
 export const JENIS_COLORS = {
-  Signifikan: '#C9A227',
-  Relasi: '#7C7C76',
-  'Klaim sumber': '#B589F5',
-  Terkendali: '#46C46E',
-  'Diduga afiliasi': '#E0973E',
-  Minor: '#5B8DEF',
-  Minoritas: '#5B8DEF',
-  Manual: '#6BB6FF',
+  Signifikan: 'var(--amber, var(--status-warn, #B45309))',
+  Relasi: 'var(--muted, var(--brand-muted, #52635A))',
+  'Klaim sumber': 'var(--violet, #6D28D9)',
+  Terkendali: 'var(--green, var(--status-up, #15803D))',
+  'Diduga afiliasi': 'var(--amber, var(--status-warn, #B45309))',
+  Minor: 'var(--blue, #1769AA)',
+  Minoritas: 'var(--blue, #1769AA)',
+  Manual: 'var(--blue, #1769AA)',
 };
 
 function parsePfPct(x) {

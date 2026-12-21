@@ -47,7 +47,7 @@
 .lbICs{font-size:11px;color:var(--muted);font-weight:400}
 .lbSeg{display:flex;background:var(--inset,#121a17);border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .lbSeg button{background:none;border:0;color:var(--muted);font:600 11.5px var(--sans);padding:6px 12px;cursor:pointer}
-.lbSeg button.on{background:var(--card2,#1b2723);color:var(--green)}
+.lbSeg button.on{background:var(--greensoft,#1b2723);color:var(--green)}
 .lbPills{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
 .lbPills button{background:transparent;border:1px solid var(--line);border-radius:14px;color:var(--ink2,#B6B6B0);font:600 11.5px var(--sans);padding:5px 11px;cursor:pointer}
 .lbPills button.on{background:rgba(255,255,255,.03)}
@@ -94,7 +94,7 @@
 .lbLeg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
 .lbSeg { display: inline-flex; background: var(--inset, #121a17); border: 1px solid var(--line, #1E2925); border-radius: 7px; overflow: hidden; }
 .lbSeg button { background: none; border: 0; color: var(--muted, #8fa39b); font: 600 11.5px var(--sans, inherit); padding: 6px 12px; cursor: pointer; }
-.lbSeg button.on { background: var(--card2, #1b2723); color: var(--green, #46C46E); }
+.lbSeg button.on { background: var(--greensoft, #1b2723); color: var(--green, #46C46E); }
 .lbSeg button:disabled { opacity: 0.45; cursor: not-allowed; }
 .gpBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
 .gpIn { flex: 1 1 220px; min-width: 0; background: var(--card, #0C1511); border: 1px solid var(--line, #1E2925); color: var(--ink, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
