@@ -117,4 +117,59 @@ class PicksMcpTest extends TestCase
         $this->assertNull($price(['high' => 115]));
         $this->assertNull($price(['low' => null]));
     }
+
+    public function test_avenir_watchlist_uses_exact_sessions_and_preserves_source(): void
+    {
+        $root = sys_get_temp_dir().'/picks-watchlist-'.bin2hex(random_bytes(8));
+        $oldStorage = storage_path();
+        $this->app->useStoragePath($root);
+        try {
+            File::ensureDirectoryExists(storage_path('app'));
+            $date = '2026-12-15';
+            $latest = '2026-12-21';
+            $stock = ['symbol' => 'BBCA', 'trade_date' => $date, 'net_score' => 4, 'freqr' => 1.5, 'volr20' => 2, 'outcome_next' => 10];
+            $section = fn ($id, $stocks) => ['id' => $id, 'screeners' => [['name' => 'Test '.$id, 'stocks' => $stocks]]];
+            $snapshot = ['trade_date' => $latest,
+                'fundamental_sections' => [$section('growth', [['trade_date' => $latest] + $stock])],
+                'history' => [$date => ['trade_date' => $date,
+                    'sections' => [$section('senyap', []), $section('hit', [$stock])],
+                    'consensus' => ['active' => [$stock], 'active4' => [$stock], 'active3' => [], 'removed' => []],
+                ]],
+            ];
+            File::put(storage_path('app/watchlist_latest.json'), json_encode($snapshot));
+            $token = str_repeat('t', 40);
+            config(['services.picks_mcp.token' => $token, 'services.picks_mcp.demo_database' => DB::connection()->getDatabaseName()]);
+            $this->withToken($token);
+            $call = function ($name, $arguments) {
+                $result = $this->postJson('https://demo.researchavenir.com/api/mcp/picks', [
+                    'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => compact('name', 'arguments'),
+                ])->assertOk()->json('result');
+                $this->assertArrayNotHasKey('isError', $result);
+                return json_decode($result['content'][0]['text'], true, flags: JSON_THROW_ON_ERROR);
+            };
+            $trading = fn ($args) => $call('get_picks_watchlist', $args + ['source' => 'avenir', 'date' => $date]);
+            $senyap = $trading(['section' => 'senyap']);
+            $this->assertSame('available', $senyap['status']);
+            $this->assertSame([], $senyap['candidates']);
+            $hit = $trading(['section' => 'hit', 'ticker' => 'bbca']);
+            $this->assertSame('avenir', $hit['source']);
+            $this->assertFalse($hit['verified_for_order']);
+            $this->assertSame('BBCA', $hit['candidates'][0]['ticker']);
+            $this->assertArrayNotHasKey('outcome_next', $hit['candidates'][0]);
+            $this->assertSame([], $trading(['section' => 'hit', 'ticker' => 'ASII'])['candidates']);
+            $this->assertSame(4, $trading(['section' => 'consensus'])['consensus']['active4'][0]['net_score']);
+            $this->assertSame('unavailable', $trading(['section' => 'hit', 'date' => '2026-12-14'])['status']);
+            $this->assertSame('unavailable', $trading(['section' => 'hit', 'source' => 'DA'])['status']);
+            $investing = fn ($date) => $call('get_investing_watchlist', ['source' => 'avenir', 'date' => $date]);
+            $this->assertSame('unavailable', $investing($date)['status']);
+            $this->assertSame('available', $investing($latest)['status']);
+            $this->assertNull($investing($latest)['fundamental_calculation_date']);
+            $snapshot['fundamental_sections'][0]['screeners'][0]['stocks'][0]['trade_date'] = $date;
+            File::put(storage_path('app/watchlist_latest.json'), json_encode($snapshot));
+            $this->assertSame('unavailable', $investing($latest)['status']);
+        } finally {
+            $this->app->useStoragePath($oldStorage);
+            File::deleteDirectory($root);
+        }
+    }
 }

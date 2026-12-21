@@ -41,6 +41,8 @@ Route::get('/.well-known/oauth-authorization-server/picks-mcp', [\App\Http\Contr
 Route::middleware(['auth', 'verified', 'throttle:15,1'])->withoutMiddleware(\App\Http\Middleware\HandleInertiaRequests::class)->group(function () {
     Route::get('/picks-mcp/authorize', [\App\Http\Controllers\Api\PicksOAuthController::class, 'authorizeClient']);
     Route::post('/picks-mcp/authorize', [\App\Http\Controllers\Api\PicksOAuthController::class, 'approve']);
+    Route::get('/picks-mcp/connections', [\App\Http\Controllers\Api\PicksOAuthController::class, 'connections']);
+    Route::post('/picks-mcp/revoke', [\App\Http\Controllers\Api\PicksOAuthController::class, 'revoke']);
 });
 Route::get('/.well-known/oauth-protected-resource', [\App\Http\Controllers\Api\McpOAuthController::class, 'protectedResource']);
 Route::get('/.well-known/oauth-authorization-server', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizationServer']);

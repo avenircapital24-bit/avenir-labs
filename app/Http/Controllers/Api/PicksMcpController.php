@@ -9,14 +9,15 @@ use App\Services\OrderDeskService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class PicksMcpController extends Controller
 {
     private const TOOLS = [
-        'get_picks_watchlist' => ['Baca Watchlist Trading DA per sesi: senyap atau hit.', ['date' => 'string', 'section' => 'string'], ['ticker' => 'string']],
-        'get_investing_watchlist' => ['Baca Watchlist Investing DA per sesi. Tidak mengubah portofolio.', ['date' => 'string'], ['ticker' => 'string']],
+        'get_picks_watchlist' => ['Baca Watchlist Trading per sesi. source=DA (default) atau avenir (internal, bukan DA); section=senyap, hit, atau consensus (avenir saja).', ['date' => 'string', 'section' => 'string'], ['ticker' => 'string', 'source' => 'string']],
+        'get_investing_watchlist' => ['Baca Watchlist Investing per sesi. source=DA (default) atau avenir (snapshot internal, bukan DA). Tidak mengubah portofolio.', ['date' => 'string'], ['ticker' => 'string', 'source' => 'string']],
         'get_picks_portfolio' => ['Baca posisi, kas, NAV dan antrean sandbox Picks.', [], []],
         'queue_picks_decision' => ['Catat keputusan model tanpa fill.', [
             'decision_id' => 'string', 'signal' => 'string', 'date' => 'string', 'ticker' => 'string',
@@ -34,7 +35,9 @@ class PicksMcpController extends Controller
         $staticTokenEnabled = is_string($token) && strlen($token) >= 32;
         abort_unless($staticTokenEnabled || PicksOAuthController::enabled(), 404);
         $bearer = (string) $request->bearerToken();
-        if (!($staticTokenEnabled && hash_equals($token, $bearer)) && !PicksOAuthController::validAccessToken($bearer)) {
+        $static = $staticTokenEnabled && hash_equals($token, $bearer);
+        $grant = $static ? null : PicksOAuthController::accessGrant($bearer);
+        if (!$static && $grant === null) {
             $challenge = PicksOAuthController::enabled() ? 'Bearer resource_metadata="'.PicksOAuthController::RESOURCE_METADATA.'"' : 'Bearer';
             return response()->json(['message' => 'Unauthenticated.'], 401, ['WWW-Authenticate' => $challenge]);
         }
@@ -58,7 +61,7 @@ class PicksMcpController extends Controller
             ],
             'ping' => (object) [],
             'tools/list' => ['tools' => $this->tools()],
-            'tools/call' => $this->call($request->input('params.name'), $request->input('params.arguments', [])),
+            'tools/call' => $this->call($request->input('params.name'), $request->input('params.arguments', []), $grant),
             default => null,
         };
 
@@ -86,13 +89,14 @@ class PicksMcpController extends Controller
         return isset(self::TOOLS[$name]) && (str_starts_with($name, 'get_') || config('services.picks_mcp.allow_write') === true);
     }
 
-    private function call(mixed $name, mixed $args): array
+    private function call(mixed $name, mixed $args, ?int $grant): array
     {
         try {
             $this->require(is_string($name) && isset(self::TOOLS[$name]) && is_array($args), 'Tool atau argumen tidak valid.');
             $this->require($this->toolAllowed($name), 'Operasi tulis MCP Picks belum diizinkan.');
             [, $required, $optional] = self::TOOLS[$name];
             $this->require(!array_diff_key($args, $required + $optional), 'Argumen tambahan tidak diizinkan.');
+            Log::info('Picks MCP tool called', ['tool' => $name, 'grant_id' => $grant, 'auth' => $grant === null ? 'static' : 'oauth']);
             $result = match ($name) {
                 'get_picks_watchlist' => $this->watchlist($args),
                 'get_investing_watchlist' => $this->watchlist($args, investing: true),
@@ -137,13 +141,17 @@ class PicksMcpController extends Controller
 
     private function watchlist(array $args, bool $investing = false): array
     {
-        $rules = ['date' => 'required|date_format:Y-m-d', 'ticker' => 'sometimes|string|regex:/^[A-Z0-9]{1,16}$/Di'];
+        $rules = ['date' => 'required|date_format:Y-m-d', 'ticker' => 'sometimes|string|regex:/^[A-Z0-9]{1,16}$/Di', 'source' => 'sometimes|in:DA,avenir'];
         if (!$investing) {
-            $rules['section'] = 'required|in:senyap,hit';
+            $rules['section'] = 'required|in:senyap,hit,consensus';
         }
         $data = Validator::make($args, $rules)->validate();
-        $session = $this->session($data['date']);
         $scope = $investing ? ['mode' => 'investing'] : ['mode' => 'trading', 'section' => $data['section']];
+        if (($data['source'] ?? 'DA') === 'avenir') {
+            return $this->avenirWatchlist($data, $scope, $investing);
+        }
+        $this->require(($data['section'] ?? null) !== 'consensus', 'Konsensus internal memerlukan source=avenir.');
+        $session = $this->session($data['date']);
         $rows = $investing ? ($session['investing']['candidates'] ?? null) : ($session['sections'][$data['section']] ?? null);
         $provenance = $investing ? ($session['investing'] ?? []) : ($session ?? []);
         if (!is_array($rows) || !array_is_list($rows) || collect($rows)->contains(fn ($row) => !is_array($row)
@@ -153,12 +161,96 @@ class PicksMcpController extends Controller
             || ($provenance['date'] ?? null) !== $data['date'] || ($provenance['source'] ?? null) !== 'DA'
             || !$this->timestamp($provenance['source_timestamp'] ?? null)
             || !is_string($provenance['source_ref'] ?? null) || trim($provenance['source_ref']) === '') {
-            return ['status' => 'unavailable', 'date' => $data['date']] + $scope;
+            return ['status' => 'unavailable', 'date' => $data['date'], 'source' => 'DA'] + $scope;
         }
 
         return ['status' => 'available', 'candidates' => array_values(array_filter($rows,
             fn ($row) => !isset($data['ticker']) || $row['ticker'] === strtoupper($data['ticker'])))]
             + $scope + array_intersect_key($provenance, array_flip(['date', 'source', 'source_timestamp', 'source_ref']));
+    }
+
+    private function avenirWatchlist(array $data, array $scope, bool $investing): array
+    {
+        $date = $data['date'];
+        $base = ['date' => $date, 'source' => 'avenir', 'source_ref' => 'watchlist_latest.json', 'verified_for_order' => false] + $scope;
+        $unavailable = ['status' => 'unavailable'] + $base;
+        $path = storage_path('app/watchlist_latest.json');
+        $snapshot = is_file($path) ? json_decode(file_get_contents($path), true) : null;
+        $session = $snapshot['history'][$date] ?? null;
+        if ($investing && !isset($session['fundamental_sections']) && ($snapshot['trade_date'] ?? null) === $date) {
+            $session = $snapshot;
+        }
+        if (!$investing && $session === null && ($snapshot['trade_date'] ?? null) === $date) {
+            $session = $snapshot;
+        }
+        if (($session['trade_date'] ?? null) !== $date) {
+            return $unavailable;
+        }
+        $matches = fn ($row) => !isset($data['ticker']) || $row['ticker'] === strtoupper($data['ticker']);
+        if (!$investing && $data['section'] === 'consensus') {
+            $groups = [];
+            foreach (['active', 'active4', 'active3', 'removed'] as $group) {
+                $rows = $session['consensus'][$group] ?? null;
+                if (!is_array($rows) || !array_is_list($rows)) {
+                    return $unavailable;
+                }
+                $groups[$group] = [];
+                foreach ($rows as $row) {
+                    if (!is_string($row['symbol'] ?? null)) {
+                        return $unavailable;
+                    }
+                    $candidate = ['ticker' => $row['symbol']] + array_intersect_key($row, array_flip(['name', 'close', 'chg_1d', 'net_score', 'signal_date', 'entry_date', 'entry_price', 'entry_pending', 'entry_days', 'entry_ret', 'matched_screeners', 'warning_screeners', 'warning_count', 'levels']));
+                    if ($matches($candidate)) {
+                        $groups[$group][] = $candidate;
+                    }
+                }
+            }
+            return ['status' => 'available', 'candidates' => $groups['active'], 'consensus' => $groups] + $base;
+        }
+
+        $sections = $session[$investing ? 'fundamental_sections' : 'sections'] ?? null;
+        if (!is_array($sections) || !$sections) {
+            return $unavailable;
+        }
+        $candidates = $screeners = [];
+        $hasStocks = false;
+        foreach ($sections as $section) {
+            $sectionId = $section['id'] ?? null;
+            if (!$investing && $sectionId !== $data['section']) {
+                continue;
+            }
+            if (!is_string($sectionId) || empty($section['screeners']) || !is_array($section['screeners'])) {
+                return $unavailable;
+            }
+            foreach ($section['screeners'] as $screener) {
+                if (!is_string($screener['name'] ?? null) || !is_array($screener['stocks'] ?? null) || !array_is_list($screener['stocks'])) {
+                    return $unavailable;
+                }
+                $meta = ['section' => $sectionId, 'screener' => $screener['name'], 'is_warning' => !empty($screener['is_warning']) || ($section['badge'] ?? '') === 'hindari'];
+                $screeners[] = $meta;
+                foreach ($screener['stocks'] as $stock) {
+                    $hasStocks = true;
+                    if (!is_string($stock['symbol'] ?? null) || ($stock['trade_date'] ?? null) !== $date) {
+                        return $unavailable;
+                    }
+                    $candidate = ['ticker' => $stock['symbol']] + $meta + array_intersect_key($stock, array_flip(['name', 'close', 'chg_1d', 'net_score', 'freqr', 'volr20', 'bidof', 'rngPct', 'value', 'trade_date', 'roe', 'roic', 'per', 'pbv', 'der', 'eps_yoy', 'eps_cagr3', 'rev_yoy', 'npm', 'ev_ebit', 'cash_conv', 'period', 'confirmations']));
+                    if ($matches($candidate)) {
+                        $candidates[] = $candidate;
+                    }
+                }
+            }
+        }
+        if (!$screeners) {
+            return $unavailable;
+        }
+        // ponytail: Investing snapshot prices can be refreshed independently of screening. Expose screening date only when producer records it.
+        if ($investing) {
+            $base['fundamental_calculation_date'] = null;
+            if (!$hasStocks) {
+                return $unavailable;
+            }
+        }
+        return ['status' => 'available', 'candidates' => $candidates, 'screeners' => $screeners] + $base;
     }
 
     private function portfolio(): array

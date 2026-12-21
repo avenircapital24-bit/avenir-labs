@@ -4,12 +4,19 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Api\PicksOAuthController;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PicksOAuthTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        (require database_path('migrations/2026_12_21_210000_create_picks_oauth_tables.php'))->up();
+    }
+
     public function test_only_the_configured_owner_can_issue_a_single_use_pkce_code_for_demo(): void
     {
         $base = 'https://demo.researchavenir.com';
@@ -39,7 +46,7 @@ class PicksOAuthTest extends TestCase
         $other->id = 'other';
         $this->actingAs($other)->get($url.'?'.http_build_query($query))->assertForbidden();
         $this->actingAs($owner)->get($url.'?'.http_build_query(['redirect_uri' => 'https://example.com/callback'] + $query))->assertBadRequest();
-        $this->get($url.'?'.http_build_query($query))->assertOk()->assertSee('Izinkan selama tujuh hari');
+        $this->get($url.'?'.http_build_query($query))->assertOk()->assertSee('Izinkan sampai dicabut');
         $response = $this->post($url)->assertRedirect();
         $location = $response->headers->get('Location');
         $this->assertStringStartsWith($redirect.'?', $location);
@@ -137,17 +144,27 @@ class PicksOAuthTest extends TestCase
         $this->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
         $this->postJson($tokenUrl, ['refresh_token' => $rotated['refresh_token']] + $refresh)->assertJsonPath('error', 'invalid_grant');
 
-        // New consent has a fixed seven-day deadline, even if refreshed shortly before it.
+        // Consent survives cache flush and remains refreshable beyond seven days.
         $this->get($url.'?'.http_build_query($query))->assertOk();
         parse_str(parse_url($this->post($url)->assertRedirect()->headers->get('Location'), PHP_URL_QUERY), $callback);
         $new = $this->postJson($tokenUrl, ['code' => $callback['code']] + $exchange)->assertOk()->json();
-        $this->travel(6)->days();
-        $this->travel(23)->hours();
-        $this->travel(30)->minutes();
-        $last = $this->postJson($tokenUrl, ['refresh_token' => $new['refresh_token']] + $refresh)->assertOk()->assertJsonPath('expires_in', 1800)->json();
-        $this->travel(31)->minutes();
+        $this->travel(30)->days();
+        Cache::flush();
+        $last = $this->postJson($tokenUrl, ['refresh_token' => $new['refresh_token']] + $refresh)->assertOk()->assertJsonPath('expires_in', 3600)->json();
+        $this->withToken($last['access_token'])->postJson(PicksOAuthController::RESOURCE, $call)->assertOk();
+        $other = clone $owner;
+        $other->id = 'other';
+        $this->actingAs($other)->post($base.'/picks-mcp/revoke')->assertForbidden();
+        $this->actingAs($owner)->get($base.'/picks-mcp/connections')->assertOk()->assertSee('Koneksi OAuth aktif: 1');
+        $this->get($url.'?'.http_build_query($query))->assertOk();
+        parse_str(parse_url($this->post($url)->assertRedirect()->headers->get('Location'), PHP_URL_QUERY), $pending);
+        $this->post($base.'/picks-mcp/revoke')->assertRedirect('/picks-mcp/connections');
+        $this->get($base.'/picks-mcp/connections')->assertOk()->assertSee('Koneksi OAuth aktif: 0');
+        $this->postJson($tokenUrl, ['code' => $pending['code']] + $exchange)->assertJsonPath('error', 'invalid_grant');
         $this->withToken($last['access_token'])->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
         $this->postJson($tokenUrl, ['refresh_token' => $last['refresh_token']] + $refresh)->assertJsonPath('error', 'invalid_grant');
+        $this->assertDatabaseHas('picks_oauth_tokens', ['hash' => hash('sha256', $last['refresh_token'])]);
+        $this->assertDatabaseMissing('picks_oauth_tokens', ['hash' => $last['refresh_token']]);
         $this->travelBack();
     }
 }

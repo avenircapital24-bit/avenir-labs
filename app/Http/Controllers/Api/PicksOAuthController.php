@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -86,7 +85,13 @@ class PicksOAuthController extends Controller
         $pending = $request->session()->pull('picks_oauth_pending');
         abort_unless(is_array($pending) && $pending['expires'] > now()->timestamp && $pending['binding'] === self::binding(), 400);
         $code = bin2hex(random_bytes(32));
-        Cache::put(self::key('code', $code), $pending + ['consent_expires' => now()->addDays(7)->timestamp], now()->addMinutes(2));
+        $grant = DB::table('picks_oauth_grants')->insertGetId([
+            'owner_id' => (string) $request->user()->getAuthIdentifier(), 'binding' => $pending['binding'],
+            'code_hash' => hash('sha256', $code), 'challenge' => $pending['challenge'],
+            'code_expires' => min($pending['expires'], now()->addMinutes(2)->timestamp),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        self::audit('approved', $grant);
 
         return redirect()->away($pending['redirect_uri'].'?'.http_build_query(['code' => $code, 'state' => $pending['state'], 'iss' => self::ISSUER], '', '&', PHP_QUERY_RFC3986))
             ->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer');
@@ -117,42 +122,33 @@ class PicksOAuthController extends Controller
             return $this->error('invalid_grant');
         }
 
-        $key = self::key('code', $code);
-        // ponytail: single demo deployment uses Laravel's shared atomic cache; use a managed OAuth issuer before broader rollout.
-        $lock = Cache::lock($key.':exchange', 10);
-        if (!$lock->get()) {
-            return $this->error('invalid_grant');
-        }
-        try {
-            $pending = Cache::get($key);
+        return DB::transaction(function () use ($code, $verifier) {
+            $pending = DB::table('picks_oauth_grants')->where('code_hash', hash('sha256', $code))->lockForUpdate()->first();
             $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
-            if (!is_array($pending) || $pending['expires'] <= now()->timestamp || ($pending['consent_expires'] ?? 0) <= now()->timestamp || $pending['binding'] !== self::binding()
-                || !hash_equals($pending['challenge'], $challenge)) {
+            if (!$pending || $pending->revoked_at !== null || $pending->code_expires <= now()->timestamp || $pending->binding !== self::binding()
+                || !hash_equals($pending->challenge, $challenge)) {
                 return $this->error('invalid_grant');
             }
-            Cache::forget($key);
-            return $this->issueTokens(bin2hex(random_bytes(32)), $pending['consent_expires']);
-        } finally {
-            $lock->release();
-        }
+            DB::table('picks_oauth_grants')->where('id', $pending->id)->update(['code_hash' => null]);
+            return $this->issueTokens($pending->id, 'authorized');
+        });
     }
 
-    private function issueTokens(string $family, int $expires)
+    private function issueTokens(int $grant, string $event)
     {
         $access = 'picks_'.bin2hex(random_bytes(32));
         $refresh = 'picks_refresh_'.bin2hex(random_bytes(32));
-        $remaining = $expires - now()->timestamp;
-        abort_if($remaining <= 0, 400);
-        $ttl = min(3600, $remaining);
+        $hash = hash('sha256', $refresh);
+        // Keep rotated refresh hashes for replay detection; discard expired access hashes.
+        DB::table('picks_oauth_tokens')->where('grant_id', $grant)->where('expires', '<=', now()->timestamp)->delete();
+        DB::table('picks_oauth_tokens')->insert([
+            ['hash' => hash('sha256', $access), 'grant_id' => $grant, 'expires' => now()->timestamp + 3600],
+            ['hash' => $hash, 'grant_id' => $grant, 'expires' => null],
+        ]);
+        DB::table('picks_oauth_grants')->where('id', $grant)->update(['current_refresh' => $hash, 'updated_at' => now()]);
+        self::audit($event, $grant);
 
-        // Keep only hashed token keys. The family has a fixed expiry from consent, not from the latest refresh.
-        Cache::put(self::key('refresh', $refresh), $family, $remaining);
-        Cache::put(self::key('access', $access), ['family' => $family, 'binding' => self::binding()], $ttl);
-        Cache::put(self::key('family', $family), [
-            'current' => self::key('refresh', $refresh), 'binding' => self::binding(), 'expires' => $expires,
-        ], $remaining);
-
-        return response()->json(['access_token' => $access, 'refresh_token' => $refresh, 'token_type' => 'Bearer', 'expires_in' => $ttl, 'scope' => self::SCOPE])
+        return response()->json(['access_token' => $access, 'refresh_token' => $refresh, 'token_type' => 'Bearer', 'expires_in' => 3600, 'scope' => self::SCOPE])
             ->header('Cache-Control', 'no-store')->header('Pragma', 'no-cache');
     }
 
@@ -166,63 +162,67 @@ class PicksOAuthController extends Controller
             return $this->error('invalid_grant');
         }
 
-        $key = self::key('refresh', $refresh);
-        $family = Cache::get($key);
-        if (!is_string($family)) {
-            Log::info('Picks OAuth refresh rejected', ['reason' => 'unknown_or_expired']);
+        $hash = hash('sha256', $refresh);
+        $id = DB::table('picks_oauth_tokens')->where('hash', $hash)->whereNull('expires')->value('grant_id');
+        if ($id === null) {
             return $this->error('invalid_grant');
         }
-        $familyKey = self::key('family', $family);
-        $lock = Cache::lock($familyKey.':exchange', 10);
-        if (!$lock->get()) {
-            return $this->error('temporarily_unavailable', 503);
-        }
-        try {
-            $grant = Cache::get($familyKey);
-            if (!is_array($grant) || $grant['expires'] <= now()->timestamp || $grant['binding'] !== self::binding()) {
-                Log::info('Picks OAuth refresh rejected', ['reason' => 'consent_expired_revoked_or_changed']);
+        return DB::transaction(function () use ($id, $hash) {
+            $grant = DB::table('picks_oauth_grants')->where('id', $id)->lockForUpdate()->first();
+            if (!$grant || $grant->revoked_at !== null || $grant->binding !== self::binding()) {
                 return $this->error('invalid_grant');
             }
-            if ($grant['current'] !== $key) {
+            if ($grant->current_refresh !== $hash) {
                 // Reuse of a rotated public-client token revokes the entire grant.
-                Cache::forget($familyKey);
-                Log::warning('Picks OAuth refresh rejected', ['reason' => 'rotated_token_reused']);
+                DB::table('picks_oauth_grants')->where('id', $id)->update(['revoked_at' => now(), 'updated_at' => now()]);
+                self::audit('rotated_token_reused', $id);
                 return $this->error('invalid_grant');
             }
-
-            return $this->issueTokens($family, $grant['expires']);
-        } finally {
-            $lock->release();
-        }
+            return $this->issueTokens($id, 'refreshed');
+        });
     }
 
-    public static function validAccessToken(string $token): bool
+    public static function accessGrant(string $token): ?int
     {
         if (!self::enabled() || !preg_match('/^picks_[a-f0-9]{64}$/D', $token)) {
             Log::info('Picks OAuth access rejected', ['reason' => self::enabled() ? 'missing_or_invalid_format' : 'oauth_disabled']);
-            return false;
+            return null;
         }
-        $access = Cache::get(self::key('access', $token));
-        $grant = is_array($access) ? Cache::get(self::key('family', $access['family'])) : null;
-        $valid = is_array($grant) && $grant['expires'] > now()->timestamp
-            && $grant['binding'] === self::binding() && $access['binding'] === $grant['binding'];
-        if (!$valid) {
-            Log::info('Picks OAuth access rejected', ['reason' => $access === null ? 'unknown_or_expired' : 'consent_revoked_or_changed']);
-        }
+        $id = DB::table('picks_oauth_tokens as t')->join('picks_oauth_grants as g', 't.grant_id', '=', 'g.id')
+            ->where('t.hash', hash('sha256', $token))->where('t.expires', '>', now()->timestamp)
+            ->whereNull('g.revoked_at')->where('g.binding', self::binding())->value('g.id');
+        return $id === null ? null : (int) $id;
+    }
 
-        return $valid;
+    public function connections(Request $request)
+    {
+        $this->owner($request);
+        return response()->view('picks-mcp-connections', ['active' => DB::table('picks_oauth_grants')
+            ->where('owner_id', (string) $request->user()->getAuthIdentifier())->whereNull('revoked_at')
+            ->where('binding', self::binding())->whereNotNull('current_refresh')->count()])
+            ->header('Cache-Control', 'no-store')->header('Content-Security-Policy', "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    }
+
+    public function revoke(Request $request)
+    {
+        $this->owner($request);
+        $request->session()->forget('picks_oauth_pending');
+        $count = DB::table('picks_oauth_grants')->where('owner_id', (string) $request->user()->getAuthIdentifier())
+            ->whereNull('revoked_at')->update(['revoked_at' => now(), 'updated_at' => now()]);
+        Log::info('Picks OAuth owner revoked connections', ['owner_id' => config('services.picks_mcp.owner_id'), 'count' => $count]);
+        return redirect('/picks-mcp/connections');
     }
 
     private static function binding(): string
     {
         $c = config('services.picks_mcp');
 
-        return hash('sha256', serialize([$c['client_id'], $c['client_secret'] ?? null, $c['redirect_uri'], $c['owner_id'], $c['demo_database'], self::RESOURCE, ($c['allow_write'] ?? false) === true]));
+        return hash('sha256', serialize([$c['client_id'], $c['client_secret'] ?? null, $c['redirect_uri'], $c['owner_id'], $c['demo_database'], self::RESOURCE, self::SCOPE, ($c['allow_write'] ?? false) === true]));
     }
 
-    private static function key(string $type, string $value): string
+    private static function audit(string $event, int $grant): void
     {
-        return 'picks-oauth:'.$type.':'.hash('sha256', $value);
+        Log::info('Picks OAuth '.$event, ['grant_id' => $grant, 'owner_id' => config('services.picks_mcp.owner_id')]);
     }
 
     private function guard(Request $request): void

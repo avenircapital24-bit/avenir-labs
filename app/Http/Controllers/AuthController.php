@@ -140,7 +140,8 @@ class AuthController extends Controller
                 ]);
 
                 if ($loggedInUser->hasAnyRole(['admin', 'tim_internal'])) {
-                    if ($loggedInUser->hasVerifiedEmail() && str_starts_with((string) $request->session()->get('url.intended'), 'https://demo.researchavenir.com/picks-mcp/authorize?')) {
+                    if ($loggedInUser->hasVerifiedEmail() && (str_starts_with((string) $request->session()->get('url.intended'), 'https://demo.researchavenir.com/picks-mcp/authorize?')
+                        || $request->session()->get('url.intended') === 'https://demo.researchavenir.com/picks-mcp/connections')) {
                         return redirect()->intended('/admin/dashboard');
                     }
                     return redirect()->route('admin.dashboard')
