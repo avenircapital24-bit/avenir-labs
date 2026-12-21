@@ -25,15 +25,33 @@ try {
 } catch (e) {}
 
 import SeoFormAccordion from '@/Components/Admin/SeoFormAccordion.vue';
+import Swal from 'sweetalert2';
 
 const props = defineProps({
   article: {
     type: Object,
     default: null
+  },
+  categoryOptions: {
+    type: Array,
+    default: () => [
+      'Analisis Saham',
+      'Makro & Ekonomi',
+      'Sektor & Industri',
+      'Edukasi',
+      'Strategi Investasi',
+      'Aksi Korporasi',
+      'Market Insight',
+    ]
   }
 });
 
 const isEdit = !!props.article;
+
+const isLegacyCategory = computed(() => {
+  const current = String(props.article?.category || '').trim();
+  return Boolean(current && !props.categoryOptions.includes(current));
+});
 
 const normalizeStatus = (raw) => {
   if (!raw) return 'published';
@@ -144,6 +162,12 @@ const handleHtmlFileUpload = (e) => {
 const imagePreview = ref(props.article?.cover_image || null);
 const isDragging = ref(false);
 
+const quickMetaForm = useForm({
+  category: props.article?.category || '',
+  badge: props.article?.badge || '',
+  image: null,
+});
+
 const handleImageChange = (e) => {
   const file = e.target.files[0];
   if (file) {
@@ -159,6 +183,38 @@ const handleDrop = (e) => {
     form.image = file;
     imagePreview.value = URL.createObjectURL(file);
   }
+};
+
+const saveQuickMetadata = () => {
+  if (!isEdit || !props.article?.id) return;
+
+  quickMetaForm.clearErrors();
+  quickMetaForm.category = form.category || '';
+  quickMetaForm.badge = form.badge || '';
+  quickMetaForm.image = form.image instanceof File ? form.image : null;
+
+  quickMetaForm.post(route('admin.articles.quick-metadata', props.article.id), {
+    forceFormData: true,
+    preserveScroll: true,
+    preserveState: true,
+    onSuccess: (updatedPage) => {
+      form.image = '';
+      if (updatedPage?.props?.article?.cover_image) {
+        imagePreview.value = updatedPage.props.article.cover_image;
+      }
+    },
+    onError: (errors) => {
+      const firstError = Object.values(errors)[0] || 'Gagal memperbarui kategori, badge, atau cover.';
+      Swal.fire({
+        icon: 'error',
+        title: 'Gagal Simpan Cepat',
+        text: firstError,
+        confirmButtonColor: '#10b981',
+        background: '#121614',
+        color: '#cbd5e1',
+      });
+    },
+  });
 };
 
 const formRef = ref(null);
@@ -1959,13 +2015,21 @@ const insertDivider = () => {
             <!-- Category & Badge -->
             <div class="space-y-1">
               <label for="category" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Kategori</label>
-              <input 
+              <select
                 id="category"
                 v-model="form.category"
-                type="text" 
-                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
-                placeholder="Contoh: Edukasi, Tutorial, Market Insight"
-              />
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all"
+              >
+                <option value="">-- Pilih Kategori --</option>
+                <option v-if="isLegacyCategory" :value="props.article.category">{{ props.article.category }} (Legacy)</option>
+                <option v-for="cat in categoryOptions" :key="cat" :value="cat">{{ cat }}</option>
+              </select>
+              <p v-if="isLegacyCategory && form.category === props.article.category" class="text-[11px] text-amber-400/90">
+                Artikel ini masih memakai kategori legacy. Anda dapat tetap mempertahankannya atau memilih kategori baku di atas.
+              </p>
+              <div v-if="form.errors.category || quickMetaForm.errors.category" class="text-xs text-rose-500 font-semibold">
+                {{ form.errors.category || quickMetaForm.errors.category }}
+              </div>
             </div>
             
             <div class="space-y-1">
@@ -2077,6 +2141,26 @@ const insertDivider = () => {
                     <p class="text-[10px] text-slate-500 mt-0.5">Maks 5MB (JPG, PNG)</p>
                   </div>
                 </div>
+              </div>
+              <div v-if="quickMetaForm.errors.image" class="text-xs text-rose-500 font-semibold mt-1">
+                {{ quickMetaForm.errors.image }}
+              </div>
+
+              <!-- Quick Save Metadata & Cover Panel (Edit Mode Only) -->
+              <div v-if="isEdit" class="mt-3 p-3.5 bg-[#090b0a] border border-emerald-500/25 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs text-slate-400 leading-relaxed">
+                  <strong class="text-emerald-300 font-bold block">Simpan Cepat Metadata Tanpa Rewrite</strong>
+                  Hanya memperbarui <span class="text-slate-200 font-semibold">kategori</span>, <span class="text-slate-200 font-semibold">badge</span>, dan <span class="text-slate-200 font-semibold">cover</span>. Konten HTML, slug, status, dan 10 kolom SEO tidak diubah.
+                </div>
+                <button
+                  type="button"
+                  @click="saveQuickMetadata"
+                  :disabled="quickMetaForm.processing"
+                  class="shrink-0 inline-flex items-center justify-center px-4 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold rounded-xl transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Save class="w-3.5 h-3.5 mr-1.5" />
+                  {{ quickMetaForm.processing ? 'Menyimpan...' : 'Simpan Kategori, Badge & Cover Saja' }}
+                </button>
               </div>
             </div>
           </div>

@@ -35,6 +35,15 @@ const splitTopics = (value) =>
     .map((topic) => topic.trim().replace(/\s+/g, ' '))
     .filter(Boolean);
 const topicsForArticle = (article) => splitTopics(article.category);
+const categoryLabelForArticle = (article) => String(article?.category || '').trim() || 'Insight';
+const secondaryBadgeForArticle = (article, { hideEditorPick = false } = {}) => {
+  const badge = String(article?.badge || '').trim();
+  if (!badge) return '';
+  const category = String(article?.category || '').trim();
+  if (category && badge.toLowerCase() === category.toLowerCase()) return '';
+  if (hideEditorPick && badge.toLowerCase() === 'pilihan editor') return '';
+  return badge;
+};
 
 const categories = computed(() => [
   'Semua',
@@ -241,7 +250,10 @@ const loadMore = () => {
                 <img :src="imageForArticle(featuredArticle, 0)" :alt="featuredArticle.title" loading="eager" />
                 <div class="desk-card-body">
                   <p class="desk-overline">
-                    <span>{{ featuredArticle.badge || featuredArticle.category || 'Insight' }}</span>
+                    <span class="desk-overline-category">{{ categoryLabelForArticle(featuredArticle) }}</span>
+                    <span v-if="secondaryBadgeForArticle(featuredArticle)" class="desk-overline-badge">
+                      · {{ secondaryBadgeForArticle(featuredArticle) }}
+                    </span>
                   </p>
                   <h3 :title="$formatEditorialTitle(cleanCopy(featuredArticle.title))">
                     {{ $formatEditorialTitle(cleanCopy(featuredArticle.title)) }}
@@ -262,7 +274,10 @@ const loadMore = () => {
                   <img :src="imageForArticle(article, index + 1)" :alt="article.title" loading="lazy" />
                   <div class="desk-card-body">
                     <p class="desk-overline">
-                      <span>{{ article.badge || article.category || 'Pilihan editor' }}</span>
+                      <span class="desk-overline-category">{{ categoryLabelForArticle(article) }}</span>
+                      <span v-if="secondaryBadgeForArticle(article, { hideEditorPick: true })" class="desk-overline-badge">
+                        · {{ secondaryBadgeForArticle(article, { hideEditorPick: true }) }}
+                      </span>
                     </p>
                     <h3 :title="$formatEditorialTitle(cleanCopy(article.title))">
                       {{ $formatEditorialTitle(cleanCopy(article.title)) }}
@@ -295,7 +310,10 @@ const loadMore = () => {
               <img :src="imageForArticle(article, index)" :alt="article.title" loading="lazy" />
               <div class="desk-card-body">
                 <p class="desk-overline">
-                  <span>{{ article.badge || article.category || 'Insight' }}</span>
+                  <span class="desk-overline-category">{{ categoryLabelForArticle(article) }}</span>
+                  <span v-if="secondaryBadgeForArticle(article)" class="desk-overline-badge">
+                    · {{ secondaryBadgeForArticle(article) }}
+                  </span>
                 </p>
                 <h3 :title="$formatEditorialTitle(cleanCopy(article.title))">
                   {{ $formatEditorialTitle(cleanCopy(article.title)) }}
@@ -622,6 +640,20 @@ const loadMore = () => {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.desk-overline-category {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.desk-overline-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--brand-muted);
+  font-weight: 600;
 }
 
 .desk-card h3 {

@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use App\Mail\MitraArticleRevisionNotification;
 use App\Services\ImageService; //Convert image to webp
 
@@ -70,19 +71,32 @@ class ArticleController extends Controller
             'articles' => $articles,
             'filters' => $request->only(['search', 'status', 'author_type']),
             'statusCounts' => $statusCounts,
+            'categoryOptions' => Article::CATEGORIES,
         ]);
     }
 
     public function create()
     {
-        return Inertia::render('Admin/Articles/CreateEdit');
+        return Inertia::render('Admin/Articles/CreateEdit', [
+            'categoryOptions' => Article::CATEGORIES,
+        ]);
+    }
+
+    protected function categoryValidationRules(?Article $article = null): array
+    {
+        $allowed = Article::CATEGORIES;
+        if ($article && filled($article->category) && !in_array($article->category, $allowed, true)) {
+            $allowed[] = $article->category;
+        }
+
+        return ['nullable', 'string', 'max:255', Rule::in($allowed)];
     }
 
     public function store(Request $request)
     {
         $data = $request->validate([
             'title' => 'required|string|max:255',
-            'category' => 'nullable|string|max:255',
+            'category' => $this->categoryValidationRules(),
             'primary_ticker' => 'nullable|string|max:20',
             'badge' => 'nullable|string|max:255',
             'sentiment' => 'nullable|in:positive,neutral,negative',
@@ -147,7 +161,8 @@ class ArticleController extends Controller
     public function edit(Article $article)
     {
         return Inertia::render('Admin/Articles/CreateEdit', [
-            'article' => $article
+            'article' => $article,
+            'categoryOptions' => Article::CATEGORIES,
         ]);
     }
 
@@ -155,7 +170,7 @@ class ArticleController extends Controller
     {
         $data = $request->validate([
             'title' => 'required|string|max:255',
-            'category' => 'nullable|string|max:255',
+            'category' => $this->categoryValidationRules($article),
             'primary_ticker' => 'nullable|string|max:20',
             'badge' => 'nullable|string|max:255',
             'sentiment' => 'nullable|in:positive,neutral,negative',
@@ -346,6 +361,54 @@ class ArticleController extends Controller
             $message = 'Artikel ditambahkan ke Pilihan Editor';
         }
         
+        return redirect()->back()->with('success', $message);
+    }
+
+    public function updateMetadata(Request $request, Article $article)
+    {
+        $data = $request->validate([
+            'category' => $this->categoryValidationRules($article),
+            'badge' => 'nullable|string|max:255',
+            'image' => 'nullable|image|max:5120',
+        ]);
+
+        $updates = [];
+
+        if ($request->exists('category')) {
+            $updates['category'] = filled($data['category'] ?? null) ? trim((string) $data['category']) : null;
+        }
+
+        if ($request->exists('badge')) {
+            $updates['badge'] = filled($data['badge'] ?? null) ? trim((string) $data['badge']) : null;
+        }
+
+        if ($request->hasFile('image')) {
+            if ($article->cover_image && str_starts_with($article->cover_image, '/storage/')) {
+                $oldPath = substr($article->cover_image, strlen('/storage/'));
+                if ($oldPath !== '' && Storage::disk('public')->exists($oldPath)) {
+                    Storage::disk('public')->delete($oldPath);
+                }
+            }
+            $path = ImageService::uploadAsWebp($request->file('image'), 'articles-covers', 80, 1600);
+            $updates['cover_image'] = '/storage/' . $path;
+        }
+
+        if (!empty($updates)) {
+            $article->timestamps = false;
+            $article->forceFill($updates)->save();
+            $article->timestamps = true;
+        }
+
+        $message = 'Kategori, badge, dan cover artikel berhasil diperbarui tanpa mengubah konten HTML & SEO.';
+
+        if ($request->expectsJson() && !$request->header('X-Inertia')) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'article' => $article->only(['id', 'category', 'badge', 'cover_image']),
+            ]);
+        }
+
         return redirect()->back()->with('success', $message);
     }
 

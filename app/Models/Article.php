@@ -10,6 +10,16 @@ class Article extends Model
 {
     use HasSeoMeta;
 
+    public const CATEGORIES = [
+        'Analisis Saham',
+        'Makro & Ekonomi',
+        'Sektor & Industri',
+        'Edukasi',
+        'Strategi Investasi',
+        'Aksi Korporasi',
+        'Market Insight',
+    ];
+
     protected $guarded = [];
 
     protected $casts = [

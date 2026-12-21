@@ -488,6 +488,7 @@ class HomeController extends Controller
 
         $editorPicks = Article::with('author')->select($selectColumns)->withCount(['likes', 'comments', 'shares'])->where('status', 'published')
             ->whereNotNull('badge')
+            ->where('badge', '!=', '')
             ->orderBy('updated_at', 'desc')
             ->take(3)
             ->get();

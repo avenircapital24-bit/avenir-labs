@@ -1,12 +1,12 @@
 <script setup>
-import { ref } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import DataTable from '@/Components/DataTable.vue';
 import { 
   Plus, Trash2, LibraryBig, Crown, Star, CheckCircle, 
   Eye, X, Edit2, FileText, Search, Code, Image as ImageIcon, ShieldCheck,
-  XCircle, AlertTriangle, Filter
+  XCircle, AlertTriangle, Filter, Tag, Save
 } from '@lucide/vue';
 import Swal from 'sweetalert2';
 
@@ -22,6 +22,18 @@ const props = defineProps({
   statusCounts: {
     type: Object,
     default: () => ({ all: 0, published: 0, pending: 0, draft: 0, rejected: 0 })
+  },
+  categoryOptions: {
+    type: Array,
+    default: () => [
+      'Analisis Saham',
+      'Makro & Ekonomi',
+      'Sektor & Industri',
+      'Edukasi',
+      'Strategi Investasi',
+      'Aksi Korporasi',
+      'Market Insight',
+    ]
   }
 });
 
@@ -138,6 +150,66 @@ const handleReject = async (item) => {
 const toggleEditorPick = (item) => {
   router.patch(route('admin.articles.toggle-editor-pick', item.id), {}, {
     preserveScroll: true
+  });
+};
+
+const quickEditArticle = ref(null);
+const quickCoverPreview = ref(null);
+const quickMetaForm = useForm({
+  category: '',
+  badge: '',
+  image: null,
+});
+
+const isQuickLegacyCategory = computed(() => {
+  const current = String(quickEditArticle.value?.category || '').trim();
+  return Boolean(current && !props.categoryOptions.includes(current));
+});
+
+const openQuickMetaModal = (item) => {
+  quickEditArticle.value = item;
+  quickMetaForm.clearErrors();
+  quickMetaForm.category = item.category || '';
+  quickMetaForm.badge = item.badge || '';
+  quickMetaForm.image = null;
+  quickCoverPreview.value = item.cover_image || null;
+};
+
+const closeQuickMetaModal = () => {
+  quickEditArticle.value = null;
+  quickCoverPreview.value = null;
+  quickMetaForm.reset();
+  quickMetaForm.clearErrors();
+};
+
+const handleQuickCoverChange = (e) => {
+  const file = e.target.files?.[0];
+  if (file) {
+    quickMetaForm.image = file;
+    quickCoverPreview.value = URL.createObjectURL(file);
+  }
+};
+
+const submitQuickMetadata = () => {
+  if (!quickEditArticle.value) return;
+
+  quickMetaForm.post(route('admin.articles.quick-metadata', quickEditArticle.value.id), {
+    forceFormData: true,
+    preserveScroll: true,
+    onSuccess: () => {
+      closeQuickMetaModal();
+    },
+    onError: (errors) => {
+      const firstError = Object.values(errors)[0] || 'Gagal memperbarui metadata artikel.';
+      Swal.fire({
+        icon: 'error',
+        title: 'Gagal Simpan Cepat',
+        text: firstError,
+        confirmButtonColor: '#10b981',
+        background: '#121614',
+        color: '#cbd5e1',
+      });
+    },
   });
 };
 
@@ -386,6 +458,13 @@ const handleBulkDelete = async () => {
             <template #actions="{ item }">
               <div class="flex items-center justify-end gap-1">
                 <button 
+                  @click="openQuickMetaModal(item)" 
+                  class="p-2 text-amber-400 hover:bg-amber-950/40 rounded-lg transition-colors cursor-pointer"
+                  title="Edit Cepat Kategori, Badge & Cover"
+                >
+                  <Tag class="w-4 h-4" />
+                </button>
+                <button 
                   @click="openReviewModal(item)" 
                   class="p-2 text-cyan-400 hover:bg-cyan-950/40 rounded-lg transition-colors"
                   title="Review Isian Artikel"
@@ -625,6 +704,124 @@ const handleBulkDelete = async () => {
           </div>
         </div>
 
+      </div>
+    </div>
+
+    <!-- MODAL EDIT CEPAT KATEGORI, BADGE & COVER -->
+    <div v-if="quickEditArticle" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-[#121614] border border-emerald-500/40 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden my-8">
+        <div class="p-5 bg-[#090b0a] border-b border-emerald-950/40 flex items-start justify-between gap-4">
+          <div>
+            <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+              <Tag class="w-4 h-4 text-emerald-400" />
+              Edit Cepat Kategori, Badge &amp; Cover
+            </h3>
+            <p class="text-xs text-slate-400 mt-1 line-clamp-2">{{ quickEditArticle.title }}</p>
+          </div>
+          <button type="button" @click="closeQuickMetaModal" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="submitQuickMetadata" class="p-5 space-y-4">
+          <div class="p-3 bg-emerald-950/25 border border-emerald-500/25 rounded-xl text-[11px] text-emerald-200 leading-relaxed">
+            Simpan cepat ini hanya memperbarui <strong>kategori</strong>, <strong>badge</strong>, dan <strong>cover</strong>. Konten HTML, slug, status, dan 10 kolom SEO tidak ditulis ulang, serta urutan <code>updated_at</code> tidak berubah.
+          </div>
+
+          <div class="space-y-1">
+            <label for="quick-category" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Kategori</label>
+            <select
+              id="quick-category"
+              v-model="quickMetaForm.category"
+              class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all"
+            >
+              <option value="">-- Pilih Kategori --</option>
+              <option v-if="isQuickLegacyCategory" :value="quickEditArticle.category">
+                {{ quickEditArticle.category }} (Legacy)
+              </option>
+              <option v-for="cat in categoryOptions" :key="cat" :value="cat">{{ cat }}</option>
+            </select>
+            <div v-if="quickMetaForm.errors.category" class="text-xs text-rose-400 font-semibold">
+              {{ quickMetaForm.errors.category }}
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="quick-badge" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Badge (Opsional)</label>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  @click="quickMetaForm.badge = 'Pilihan Editor'"
+                  class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 cursor-pointer"
+                >
+                  Set Pilihan Editor
+                </button>
+                <button
+                  type="button"
+                  @click="quickMetaForm.badge = ''"
+                  class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 cursor-pointer"
+                >
+                  Kosongkan
+                </button>
+              </div>
+            </div>
+            <input
+              id="quick-badge"
+              v-model="quickMetaForm.badge"
+              type="text"
+              class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition-all"
+              placeholder="Contoh: Pilihan Editor, Deep Dive"
+            />
+            <div v-if="quickMetaForm.errors.badge" class="text-xs text-rose-400 font-semibold">
+              {{ quickMetaForm.errors.badge }}
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="quick-cover" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Cover Image (Opsional)</label>
+            <div class="relative border-2 border-dashed border-emerald-950/50 bg-[#090b0a] rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer hover:border-emerald-500/50 transition-all min-h-[120px]">
+              <input
+                id="quick-cover"
+                type="file"
+                accept="image/*"
+                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                @change="handleQuickCoverChange"
+              />
+              <img
+                v-if="quickCoverPreview"
+                :src="quickCoverPreview"
+                alt="Cover Preview"
+                class="max-h-[120px] max-w-full object-contain rounded"
+              />
+              <div v-else class="flex flex-col items-center gap-1.5 text-slate-400">
+                <ImageIcon class="w-5 h-5 text-emerald-400" />
+                <span class="text-xs">Klik untuk memilih gambar cover baru (maks 5MB)</span>
+              </div>
+            </div>
+            <div v-if="quickMetaForm.errors.image" class="text-xs text-rose-400 font-semibold">
+              {{ quickMetaForm.errors.image }}
+            </div>
+          </div>
+
+          <div class="pt-2 flex items-center justify-end gap-2 border-t border-emerald-950/40">
+            <button
+              type="button"
+              @click="closeQuickMetaModal"
+              class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-all cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              :disabled="quickMetaForm.processing"
+              class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
+            >
+              <Save class="w-3.5 h-3.5 mr-1.5" />
+              {{ quickMetaForm.processing ? 'Menyimpan...' : 'Simpan Perubahan' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </AdminLayout>
