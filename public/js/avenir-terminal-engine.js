@@ -1575,6 +1575,16 @@ function drawBalanceSheet(){
 
 /* ---------- nav ---------- */
 function go(v){
+  if (typeof view !== 'undefined' && view === 'risk' && v !== 'risk') {
+    if (typeof chDrawFlushPending === 'function') chDrawFlushPending();
+    if (typeof AVC !== 'undefined' && AVC) {
+      if (AVC.setTool) AVC.setTool(null);
+      if (AVC.state) { AVC.state.sel = null; AVC.state.drawing = null; AVC.state.objDrag = null; }
+    }
+    const tl = document.getElementById('chTools'), db = document.getElementById('chDrawBtn');
+    if (tl) tl.classList.remove('open');
+    if (db) db.classList.remove('on');
+  }
   view=v;
   if(typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('terminal-tab-switching', { detail: { view: v } }));
@@ -2907,7 +2917,7 @@ function chWireDraw(){
 }
 
 /* ---------- PERSISTENSI GAMBAR CHART PER USER & SIMBOL ---------- */
-const CHDRAW = { cache: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, persist: false };
+const CHDRAW = { cache: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, rev: {}, persist: false };
 const drIso = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''));
 const drTfScale = tf => tf === 'W' ? 5 : (tf === 'M' ? 21 : 1);
 function drIsoDates(ds) { return Array.isArray(ds) && ds.length > 1 && drIso(ds[0]) && drIso(ds[ds.length - 1]); }
@@ -2989,21 +2999,37 @@ function chDrawFlush(sym, keepalive) {
     chDrawSetStatus('err', 'Gambar belum tersimpan karena gagal memuat data server — klik alat gambar untuk coba lagi');
     return;
   }
+  const rev = (CHDRAW.rev[sym] = (CHDRAW.rev[sym] || 0) + 1);
   const body = JSON.stringify({ drawings: CHDRAW.cache[sym] || [] });
-  fetch('/api/terminal/chart-drawings/' + encodeURIComponent(sym), {
+  return fetch('/api/terminal/chart-drawings/' + encodeURIComponent(sym), {
     method: 'PUT',
     credentials: 'same-origin',
     headers: drHeaders(),
     body,
     keepalive: !!keepalive && body.length < 60000,
   })
-    .then(r => {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+    .then(async r => {
+      let res = null;
+      try { res = await r.json(); } catch (_) {}
+      if (!r.ok || !res || res.success !== true) {
+        const err = new Error('HTTP ' + r.status);
+        err.status = r.status;
+        throw err;
+      }
+      if (CHDRAW.rev[sym] !== rev) return;
       delete CHDRAW.retries[sym];
       chDrawSetStatus('ok');
     })
     .catch(err => {
+      if (CHDRAW.rev[sym] !== rev) return;
       console.warn('[chDrawFlush] Gagal menyimpan gambar ' + sym + ':', err);
+      const status = err && err.status;
+      const nonRetryable = status === 401 || status === 403 || status === 413 || status === 419 || status === 422;
+      if (nonRetryable) {
+        delete CHDRAW.retries[sym];
+        chDrawSetStatus('err', status === 401 || status === 419 ? 'Sesi berakhir — silakan muat ulang halaman' : 'Gagal menyimpan gambar (HTTP ' + status + ')');
+        return;
+      }
       chDrawSetStatus('err', 'Gagal menyimpan gambar — mencoba ulang...');
       if (!keepalive && (CHDRAW.retries[sym] || 0) < 2) {
         CHDRAW.retries[sym] = (CHDRAW.retries[sym] || 0) + 1;
@@ -3014,6 +3040,10 @@ function chDrawFlush(sym, keepalive) {
 function chDrawSave(sym) {
   clearTimeout(CHDRAW.timers[sym]);
   CHDRAW.timers[sym] = setTimeout(() => chDrawFlush(sym), 800);
+}
+function chDrawFlushPending(sym) {
+  const s = String(sym || (typeof CH !== 'undefined' && CH.sym) || '').toUpperCase();
+  if (s && CHDRAW.timers[s]) return chDrawFlush(s, false);
 }
 function chSyncDraws() {
   if (!AVC) return;
@@ -3944,6 +3974,9 @@ window.__LOADED_TICKERS = window.__LOADED_TICKERS || {};
 
 function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
+  if (typeof chDrawFlushPending === 'function' && typeof CH !== 'undefined' && CH.sym && String(CH.sym).toUpperCase() !== String(code).toUpperCase()) {
+    chDrawFlushPending(CH.sym);
+  }
   active=code;
   if (typeof _finClearAll === 'function') _finClearAll();
   if (typeof _flClear === 'function') _flClear();
@@ -11431,7 +11464,7 @@ function AvChart(canvas, opts) {
   }, { passive: false });
   cv.addEventListener('dblclick', () => { S.yManual = false; autoY(); draw(); });
   function onWinKeyDown(e) {
-    if (S.dead || !cv.isConnected || S.sel == null || !S.draws[S.sel]) return;
+    if (S.dead || !cv.isConnected || cv.offsetParent === null || S.sel == null || !S.draws[S.sel]) return;
     if (e.key !== 'Delete' && e.key !== 'Backspace') return;
     const tg = e.target || {};
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') || tg.isContentEditable) return;
@@ -11516,7 +11549,7 @@ function AvChart(canvas, opts) {
     setColor: c => { S.color = c; if (S.sel != null && S.draws[S.sel]) { S.draws[S.sel].color = c; draw(); emitDraws('color'); } },
     deleteSelected: () => { if (S.sel != null && S.draws[S.sel]) { S.draws.splice(S.sel, 1); S.sel = null; draw(); emitDraws('delete'); } },
     clearDraws: () => { S.draws = []; S.drawing = null; S.sel = null; draw(); emitDraws('clear'); },
-    setDraws: list => { S.draws = Array.isArray(list) ? list : []; S.sel = null; S.objDrag = null; draw(); },
+    setDraws: list => { S.draws = Array.isArray(list) ? list : []; S.drawing = null; S.sel = null; S.objDrag = null; draw(); },
     draws: () => S.draws,
     xyOf: pt => ({ x: xAt(pt.i), y: yAt(pt.p) }),
     selected: () => S.sel,

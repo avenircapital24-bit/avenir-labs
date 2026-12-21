@@ -69,8 +69,14 @@ class ChartDrawingController extends Controller
             if (!empty($item['color'])) {
                 $entry['color'] = $item['color'];
             }
-            if (isset($item['text']) && $item['text'] !== null && $item['text'] !== '') {
-                $entry['text'] = $item['text'];
+            if ($item['type'] === 'text') {
+                $trimmedText = isset($item['text']) ? trim((string) $item['text']) : '';
+                if ($trimmedText === '') {
+                    continue;
+                }
+                $entry['text'] = $trimmedText;
+            } elseif (isset($item['text']) && $item['text'] !== null && trim((string) $item['text']) !== '') {
+                $entry['text'] = (string) $item['text'];
             }
 
             $clean[] = $entry;
@@ -87,6 +93,7 @@ class ChartDrawingController extends Controller
                 'success' => true,
                 'symbol' => $sym,
                 'count' => 0,
+                'updated_at' => null,
             ]);
         }
 
