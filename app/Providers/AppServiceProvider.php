@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -20,7 +19,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Vite::prefetch(concurrency: 3);
+        // Disabled Vite::prefetch to avoid ~101 KB inline script & 468 background prefetch requests
+        // that saturate Apache mpm_prefork (KeepAlive Off) and cloud browser proxies.
 
         if ($this->app->runningInConsole()) {
             $this->commands([

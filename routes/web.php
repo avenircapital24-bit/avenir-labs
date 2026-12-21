@@ -358,6 +358,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     // Shared Routes for Admin & Tim Internal
     Route::middleware(['auth', 'role:admin|tim_internal'])->group(function () {
+        Route::get('/', fn () => redirect()->route('admin.dashboard'))->name('index');
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('/dashboard/google-analytics', [DashboardController::class, 'googleAnalytics'])->name('dashboard.google-analytics');
         Route::get('/dashboard/ads-export', [\App\Http\Controllers\AdTrackingController::class, 'exportCsv'])->name('dashboard.ads-export');
@@ -379,6 +380,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('articles/upload-base64-image', [\App\Http\Controllers\Admin\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
         Route::delete('articles/bulk-delete', [\App\Http\Controllers\Admin\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');
         Route::patch('articles/{article}/toggle-editor-pick', [\App\Http\Controllers\Admin\ArticleController::class, 'toggleEditorPick'])->name('articles.toggle-editor-pick');
+        Route::get('articles/{article}/preview', [\App\Http\Controllers\Admin\ArticleController::class, 'preview'])->name('articles.preview');
         Route::post('articles/{article}/quick-metadata', [\App\Http\Controllers\Admin\ArticleController::class, 'updateMetadata'])->name('articles.quick-metadata');
         Route::post('articles/{article}/approve', [\App\Http\Controllers\Admin\ArticleController::class, 'approve'])->name('articles.approve');
         Route::post('articles/{article}/reject', [\App\Http\Controllers\Admin\ArticleController::class, 'reject'])->name('articles.reject');

@@ -62,9 +62,9 @@
                 ? $meta['robots'] 
                 : ($isPrivatePath ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
 
-            // Detect web crawlers & bots for SEO / AdSense prerender
+            // Detect web crawlers & bots for SEO / AdSense prerender (public pages only)
             $userAgent = strtolower(request()->header('User-Agent', ''));
-            $isCrawler = (bool) preg_match('/(googlebot|mediapartners-google|adsbot-google|bingbot|yandex|baiduspider|facebookexternalhit|twitterbot|rogerbot|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|w3c_validator|whatsapp|duckduckbot|ia_archiver|bot|crawl|spider|slurp|headless)/i', $userAgent);
+            $isCrawler = !$isPrivatePath && (bool) preg_match('/(googlebot|mediapartners-google|adsbot-google|bingbot|yandex|baiduspider|facebookexternalhit|twitterbot|rogerbot|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|w3c_validator|whatsapp|duckduckbot|ia_archiver|bot|crawl|spider|slurp|headless)/i', $userAgent);
         @endphp
 
         <title inertia>{{ $seoTitle }}</title>

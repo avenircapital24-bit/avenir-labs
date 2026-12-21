@@ -18,7 +18,7 @@ class ArticleController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Article::query()->with(['user.roles', 'author.roles']);
+        $query = Article::query()->with(['author:id,name', 'author.roles:id,name']);
 
         if (!auth()->user()->hasAnyRole(['admin', 'tim_internal'])) {
             $query->where('user_id', auth()->id());
@@ -65,7 +65,22 @@ class ArticleController extends Controller
             }
         }
 
-        $articles = $query->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
+        $articles = $query->select([
+            'id',
+            'user_id',
+            'title',
+            'slug',
+            'category',
+            'badge',
+            'author',
+            'cover_image',
+            'is_paid',
+            'status',
+            'rejection_reason',
+            'published_at',
+            'created_at',
+            'updated_at',
+        ])->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
 
         return Inertia::render('Admin/Articles/Index', [
             'articles' => $articles,
@@ -362,6 +377,30 @@ class ArticleController extends Controller
         }
         
         return redirect()->back()->with('success', $message);
+    }
+
+    public function preview(Article $article)
+    {
+        if (!auth()->user()->hasAnyRole(['admin', 'tim_internal']) && $article->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        return response()->json([
+            'id' => $article->id,
+            'slug' => $article->slug,
+            'excerpt' => $article->excerpt,
+            'content' => $article->content,
+            'cover_image' => $article->cover_image,
+            'seo_title' => $article->seo_title,
+            'meta_description' => $article->meta_description,
+            'seo_keywords' => $article->seo_keywords,
+            'canonical_url' => $article->canonical_url,
+            'og_title' => $article->og_title,
+            'og_description' => $article->og_description,
+            'og_image' => $article->og_image,
+            'schema_type' => $article->schema_type,
+            'structured_data' => $article->structured_data,
+        ]);
     }
 
     public function updateMetadata(Request $request, Article $article)
