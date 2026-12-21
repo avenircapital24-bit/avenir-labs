@@ -33,6 +33,48 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
 
     protected $description = 'Sync data Broker Summary dari Invezgo API ke tabel broker_summaries.';
 
+    /**
+     * Filter keluar kode waran dan indeks yang tidak memiliki broker summary di Invezgo.
+     */
+    public static function isSyncableStockCode(string $code): bool
+    {
+        return !str_contains($code, '-W')
+            && !str_contains($code, '.WS')
+            && !in_array($code, ['IHSG', 'COMPOSITE', 'NQ100'], true);
+    }
+
+    /**
+     * Tentukan apakah tanggal bursa masih perlu dijalankan sync broker summary.
+     * Mencegah false-skip jika data baru terisi sebagian (partial sync).
+     */
+    public static function needsSyncForDate(string $date, string $market = 'RG'): bool
+    {
+        $activeCodes = DB::table('stock_prices')
+            ->where('date', $date)
+            ->where('volume', '>', 0)
+            ->distinct()
+            ->pluck('kode')
+            ->filter(fn ($code) => self::isSyncableStockCode((string) $code))
+            ->values();
+
+        $activeCount = $activeCodes->count();
+        if ($activeCount === 0) {
+            return false;
+        }
+
+        $syncedCount = DB::table('broker_summaries')
+            ->where('date', $date)
+            ->where('market', $market)
+            ->whereIn('kode', $activeCodes)
+            ->distinct('kode')
+            ->count('kode');
+
+        // Toleransi 10% untuk emiten suspensi / 204 No Data; jika di bawah 90%, retry tetap berjalan
+        $requiredCount = max(1, (int) floor($activeCount * 0.9));
+
+        return $syncedCount < $requiredCount;
+    }
+
     public function handle(InvezgoApiService $invezgoApi, InvezgoQuotaNotificationService $quotaNotifier): int
     {
         $tickerInput = trim($this->option('ticker') ?? '');
@@ -121,8 +163,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             }
 
             foreach ($tradedTickersOnDate as $code) {
-                // Filter waran dan indeks
-                if (str_contains($code, '-W') || str_contains($code, '.WS') || in_array($code, ['IHSG', 'COMPOSITE', 'NQ100'])) {
+                if (!self::isSyncableStockCode((string) $code)) {
                     continue;
                 }
                 $tasks[] = ['code' => $code, 'date' => $dStr];

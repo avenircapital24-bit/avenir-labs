@@ -92,4 +92,30 @@ class InvezgoQuota401AlertTest extends TestCase
         $this->assertDatabaseHas('broker_summaries', ['kode' => 'BBCA', 'broker_code' => 'AA', 'buy_value' => 1000]);
         Http::assertSent(fn (Request $request) => str_contains($request->url(), 'api.telegram.org') && str_contains($request['text'], '0 emiten sukses, 1 error, 1 request'));
     }
+
+    public function test_needs_sync_for_date_handles_missing_eod_partial_sync_and_completed_sync(): void
+    {
+        $date = '2026-12-18';
+        $this->assertFalse(\App\Console\Commands\SyncBrokerSummaryFromInvezgoCommand::needsSyncForDate($date));
+
+        // Masukkan 10 emiten aktif + 1 waran + 1 indeks
+        foreach (['BBCA', 'BBRI', 'BMRI', 'TLKM', 'ASII', 'UNVR', 'ICBP', 'INDF', 'KLBF', 'ADRO', 'BBCA-W', 'IHSG'] as $code) {
+            DB::table('stock_prices')->insert(['kode' => $code, 'date' => $date, 'volume' => 1000]);
+        }
+
+        // Belum ada broker_summaries -> perlu sync
+        $this->assertTrue(\App\Console\Commands\SyncBrokerSummaryFromInvezgoCommand::needsSyncForDate($date));
+
+        // Simulasi partial sync (baru 2 dari 10 emiten) -> masih perlu sync
+        foreach (['BBCA', 'BBRI'] as $code) {
+            DB::table('broker_summaries')->insert(['kode' => $code, 'date' => $date, 'market' => 'RG', 'broker_code' => 'YP', 'buy_value' => 1000]);
+        }
+        $this->assertTrue(\App\Console\Commands\SyncBrokerSummaryFromInvezgoCommand::needsSyncForDate($date));
+
+        // Lengkapi hingga 9 dari 10 emiten (90%) -> dianggap selesai, tidak perlu retry lagi
+        foreach (['BMRI', 'TLKM', 'ASII', 'UNVR', 'ICBP', 'INDF', 'KLBF'] as $code) {
+            DB::table('broker_summaries')->insert(['kode' => $code, 'date' => $date, 'market' => 'RG', 'broker_code' => 'YP', 'buy_value' => 1000]);
+        }
+        $this->assertFalse(\App\Console\Commands\SyncBrokerSummaryFromInvezgoCommand::needsSyncForDate($date));
+    }
 }
