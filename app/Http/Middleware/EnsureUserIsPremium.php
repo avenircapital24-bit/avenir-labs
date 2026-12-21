@@ -16,12 +16,26 @@ class EnsureUserIsPremium
     public function handle(Request $request, Closure $next, ?string $feature = null): Response
     {
         if (!auth()->check()) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthenticated.',
+                ], 401);
+            }
+
             return redirect()->guest(route('login'))->with('error', 'Silakan masuk ke akun Anda terlebih dahulu untuk mengakses fitur ini.');
         }
 
         $user = $request->user();
 
         if (! $user->hasVerifiedEmail()) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Email belum terverifikasi.',
+                ], 403);
+            }
+
             return redirect()->route('verification.notice')->with('warning', 'Silakan verifikasi alamat email Anda terlebih dahulu untuk membuka akses penuh.');
         }
 
@@ -30,6 +44,13 @@ class EnsureUserIsPremium
             : ($user->hasActivePremium() || $user->hasAnyRole(['admin', 'tim_internal']));
 
         if (! $hasAccess) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Paket langganan Anda belum mencakup fitur ini.',
+                ], 403);
+            }
+
             return redirect()->route('langganan')->with('error', 'Maaf, paket langganan Anda belum mencakup fitur ini. Silakan pilih paket yang sesuai.');
         }
 

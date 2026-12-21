@@ -637,16 +637,19 @@ PYTHON;
         @ini_set('memory_limit', '512M');
         $request->validate([
             'ringkasan_saham' => 'required|file|mimes:xlsx,xls,csv|max:51200',
-            'index_summary'   => 'required|file|mimes:xlsx,xls,csv|max:51200',
+            'index_summary'   => 'nullable|file|mimes:xlsx,xls,csv|max:51200',
             'date'            => 'required|date'
         ]);
 
         try {
             $path     = $request->file('ringkasan_saham')->store('ringkasan_saham', 'local');
             $fullPath = \Illuminate\Support\Facades\Storage::disk('local')->path($path);
-            
-            $indexPath = $request->file('index_summary')->store('index_summary', 'local');
-            $indexFullPath = \Illuminate\Support\Facades\Storage::disk('local')->path($indexPath);
+
+            $indexFullPath = '';
+            if ($request->hasFile('index_summary')) {
+                $indexPath = $request->file('index_summary')->store('index_summary', 'local');
+                $indexFullPath = \Illuminate\Support\Facades\Storage::disk('local')->path($indexPath);
+            }
 
             $date     = \Carbon\Carbon::parse($request->date)->toDateString();
 
