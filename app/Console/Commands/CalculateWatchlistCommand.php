@@ -112,6 +112,9 @@ class CalculateWatchlistCommand extends Command
             }
 
             $this->syncDatabaseOutcomes($data);
+            $export = new Process(['node', base_path('scripts/export_picks_watchlist.mjs'), $jsonPath, storage_path('app/picks-watchlist/demo'), 'demo']);
+            $export->setTimeout(120);
+            $export->mustRun();
         }
 
         $this->info('Kalkulasi Watchlist Screener & sinkronisasi Database selesai!');

@@ -9,6 +9,7 @@
  * Output: storage/app/watchlist_latest.json (fundamental_sections lama dipertahankan untuk Tab Investing)
  */
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -396,6 +397,7 @@ const firstTrackIdx = 21;
 const out = {
   ...latest,
   engine: 'avenir-screener-definitions · PRD Tab Trading 24 Nov 2026',
+  definitions_sha256: createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'resources/js/Composables/Watchlist/avenirScreenerDefinitions.js'))).digest('hex'),
   generated_at: new Date().toISOString(),
   days: Object.keys(history),
   track_days: TRACK.kons.days,

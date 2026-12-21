@@ -3,6 +3,7 @@
 return [
     'picks_mcp' => [
         'allow_write' => env('PICKS_MCP_ALLOW_WRITE', false),
+        'watchlist_origin' => env('PICKS_MCP_WATCHLIST_ORIGIN', 'demo'),
         'token' => env('PICKS_MCP_TOKEN'),
         'demo_database' => env('PICKS_MCP_DEMO_DATABASE'),
         'client_id' => env('PICKS_MCP_OAUTH_CLIENT_ID'),

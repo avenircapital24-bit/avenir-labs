@@ -45,7 +45,7 @@ class PicksMcpTest extends TestCase
             $this->assertSame('bp_test-entry', $call('queue_picks_decision', $plan)['id']);
             $this->assertSame([], $call('get_picks_portfolio')['holdings']);
             $this->assertSame('antre', $call('confirm_picks_entry', $id)['status']);
-            $this->assertSame('unavailable', $call('get_investing_watchlist', ['date' => '2026-12-21'])['status']);
+            $this->assertSame('unavailable', $call('get_investing_watchlist', ['date' => '2026-12-21', 'source' => 'DA'])['status']);
 
             Carbon::setTestNow('2026-12-21T17:00:00+07:00');
             $path = storage_path('app/picks-da/2026-12-21.json');
@@ -58,14 +58,14 @@ class PicksMcpTest extends TestCase
                     'open_timestamp' => '2026-12-21T09:00:00+07:00', 'final' => true]],
             ];
             File::put($path, json_encode($session));
-            $this->assertSame('unavailable', $call('get_investing_watchlist', ['date' => '2026-12-21'])['status']);
+            $this->assertSame('unavailable', $call('get_investing_watchlist', ['date' => '2026-12-21', 'source' => 'DA'])['status']);
             $session['investing']['date'] = '2026-12-21';
             $session['investing']['source_timestamp'] = '2026-12-21T16:00:00+07:00';
             File::put($path, json_encode($session));
-            $investing = $call('get_investing_watchlist', ['date' => '2026-12-21', 'ticker' => 'bbca']);
+            $investing = $call('get_investing_watchlist', ['date' => '2026-12-21', 'ticker' => 'bbca', 'source' => 'DA']);
             $this->assertSame('BBCA', $investing['candidates'][0]['ticker']);
             $this->assertSame('2026-12-21T16:00:00+07:00', $investing['source_timestamp']);
-            $this->assertSame([], $call('get_picks_watchlist', ['date' => '2026-12-21', 'section' => 'senyap'])['candidates']);
+            $this->assertSame([], $call('get_picks_watchlist', ['date' => '2026-12-21', 'section' => 'senyap', 'source' => 'DA'])['candidates']);
             $fill = $call('confirm_picks_entry', $id);
             $this->assertSame('isi', $fill['status']);
             $this->assertEquals(100, $fill['fillPx']);
@@ -128,18 +128,31 @@ class PicksMcpTest extends TestCase
             $date = '2026-12-15';
             $latest = '2026-12-21';
             $stock = ['symbol' => 'BBCA', 'trade_date' => $date, 'net_score' => 4, 'freqr' => 1.5, 'volr20' => 2, 'outcome_next' => 10];
+            $card = $stock + ['matched_screeners' => ['One', 'Two', 'Three', 'Four'], 'warning_screeners' => []];
             $section = fn ($id, $stocks) => ['id' => $id, 'screeners' => [['name' => 'Test '.$id, 'stocks' => $stocks]]];
             $snapshot = ['trade_date' => $latest,
                 'fundamental_sections' => [$section('growth', [['trade_date' => $latest] + $stock])],
                 'history' => [$date => ['trade_date' => $date,
                     'sections' => [$section('senyap', []), $section('hit', [$stock])],
-                    'consensus' => ['active' => [$stock], 'active4' => [$stock], 'active3' => [], 'removed' => []],
+                    'consensus' => ['active' => [$card], 'active4' => [$card], 'active3' => [], 'removed' => []],
                 ]],
             ];
-            File::put(storage_path('app/watchlist_latest.json'), json_encode($snapshot));
+            $export = function (string $origin = 'demo') use (&$snapshot) {
+                File::put(storage_path('app/watchlist_latest.json'), json_encode($snapshot));
+                (new \Symfony\Component\Process\Process(['node', base_path('scripts/export_picks_watchlist.mjs'), storage_path('app/watchlist_latest.json'), storage_path('app/picks-watchlist/'.$origin), $origin]))->mustRun();
+            };
+            $export();
+            // HTTP reads only the bounded session files, never the monolithic source.
+            File::delete(storage_path('app/watchlist_latest.json'));
             $token = str_repeat('t', 40);
             config(['services.picks_mcp.token' => $token, 'services.picks_mcp.demo_database' => DB::connection()->getDatabaseName()]);
             $this->withToken($token);
+            $this->postJson('https://demo.researchavenir.com/api/mcp/picks', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize'])
+                ->assertOk()->assertJsonPath('result.serverInfo.version', '1.1.0');
+            $this->postJson('https://demo.researchavenir.com/api/mcp/picks', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
+                ->assertOk()->assertJsonPath('result.tools.0.inputSchema.properties.source.default', 'avenir')
+                ->assertJsonPath('result.tools.0.inputSchema.properties.source.enum', ['avenir', 'DA'])
+                ->assertJsonPath('result.tools.1.inputSchema.properties.source.default', 'avenir');
             $call = function ($name, $arguments) {
                 $result = $this->postJson('https://demo.researchavenir.com/api/mcp/picks', [
                     'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => compact('name', 'arguments'),
@@ -147,7 +160,7 @@ class PicksMcpTest extends TestCase
                 $this->assertArrayNotHasKey('isError', $result);
                 return json_decode($result['content'][0]['text'], true, flags: JSON_THROW_ON_ERROR);
             };
-            $trading = fn ($args) => $call('get_picks_watchlist', $args + ['source' => 'avenir', 'date' => $date]);
+            $trading = fn ($args) => $call('get_picks_watchlist', $args + ['date' => $date]);
             $senyap = $trading(['section' => 'senyap']);
             $this->assertSame('available', $senyap['status']);
             $this->assertSame([], $senyap['candidates']);
@@ -158,6 +171,10 @@ class PicksMcpTest extends TestCase
             $this->assertArrayNotHasKey('outcome_next', $hit['candidates'][0]);
             $this->assertSame([], $trading(['section' => 'hit', 'ticker' => 'ASII'])['candidates']);
             $this->assertSame(4, $trading(['section' => 'consensus'])['consensus']['active4'][0]['net_score']);
+            $audit = $trading(['section' => 'audit', 'ticker' => 'BBCA']);
+            $this->assertSame(4, $audit['net_score']);
+            $this->assertTrue($audit['contributions_match']);
+            $this->assertSame('active4', $audit['membership']);
             $this->assertSame('unavailable', $trading(['section' => 'hit', 'date' => '2026-12-14'])['status']);
             $this->assertSame('unavailable', $trading(['section' => 'hit', 'source' => 'DA'])['status']);
             $investing = fn ($date) => $call('get_investing_watchlist', ['source' => 'avenir', 'date' => $date]);
@@ -165,8 +182,19 @@ class PicksMcpTest extends TestCase
             $this->assertSame('available', $investing($latest)['status']);
             $this->assertNull($investing($latest)['fundamental_calculation_date']);
             $snapshot['fundamental_sections'][0]['screeners'][0]['stocks'][0]['trade_date'] = $date;
-            File::put(storage_path('app/watchlist_latest.json'), json_encode($snapshot));
+            $export();
             $this->assertSame('unavailable', $investing($latest)['status']);
+            config(['services.picks_mcp.watchlist_origin' => 'live_reference']);
+            $this->assertSame('unavailable', $trading(['section' => 'hit'])['status']);
+            $export('live_reference');
+            $this->assertSame('live_reference', $trading(['section' => 'hit'])['origin']);
+            $this->assertSame('ohlc_proxy', $trading(['section' => 'hit'])['provenance']['bid_offer_method']);
+            $this->assertSame('demo', $investing($latest)['origin']);
+            $indexPath = storage_path('app/picks-watchlist/live_reference/index.json');
+            $index = json_decode(File::get($indexPath), true);
+            $index['snapshot_id'] = str_repeat('0', 64);
+            File::put($indexPath, json_encode($index));
+            $this->assertSame('snapshot_missing_or_inconsistent', $trading(['section' => 'hit'])['reason']);
         } finally {
             $this->app->useStoragePath($oldStorage);
             File::deleteDirectory($root);

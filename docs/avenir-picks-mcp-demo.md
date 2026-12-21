@@ -25,7 +25,28 @@ Jika runtime Baskara adalah [Hermes Agent](https://hermes-agent.nousresearch.com
 
 ## Watchlist internal Avenir
 
-Gunakan `source: "avenir"` secara eksplisit untuk membaca `storage/app/watchlist_latest.json`. Default tetap `DA`; tidak ada fallback antar sumber atau ke sesi terbaru jika tanggal tidak cocok.
+MCP versi `1.1.0` memakai `source: "avenir"` sebagai default, termasuk konektor lama yang belum menampilkan parameter `source`. Gunakan `source: "DA"` secara eksplisit untuk ekspor DA. Tidak ada fallback antar sumber atau ke sesi terbaru. Refresh daftar tool dari pengaturan konektor ChatGPT setelah deploy; reconnect OAuth saja belum tentu memperbarui schema.
+
+### Persiapan snapshot (wajib setelah deploy)
+
+Jalankan di `/home/avenir/public_html` sebagai user `avenir`:
+
+```bash
+node scripts/export_picks_watchlist.mjs storage/app/watchlist_latest.json storage/app/picks-watchlist/demo demo "$(git rev-parse HEAD)"
+```
+
+`watchlist:calculate` memperbarui snapshot Demo secara otomatis. HTTP hanya membaca indeks dan satu file tanggal (maksimal 4 MiB), tidak membaca JSON histori raksasa. Snapshot tidak cocok dengan indeks menghasilkan `unavailable`. Tidak perlu migration baru.
+
+### Referensi produksi (opsional, hanya Trading)
+
+Operator yang berwenang dapat menjalankan exporter di server yang sama, sebagai user yang berhak membaca snapshot Live dan menulis penyimpanan Demo:
+
+```bash
+cd /home/avenir/public_html
+node scripts/export_picks_watchlist.mjs /home/avenir/live_html/storage/app/watchlist_latest.json storage/app/picks-watchlist/live_reference live_reference "$(git -C /home/avenir/live_html rev-parse HEAD)"
+```
+
+Set `PICKS_MCP_WATCHLIST_ORIGIN=live_reference` dan jalankan `php artisan config:cache` setelah operator menyetujui referensi. Default `demo` tetap tersedia. Ulangi ekspor referensi setelah pembaruan data Live; proses kalkulasi Demo tidak menimpa referensi ini. Tidak ada akses DB Live dari konektor. Investing tetap memakai snapshot Demo. Simpan referensi di luar web root. Snapshot berasal dari data internal Avenir, bukan DA; tidak terverifikasi untuk order. `provenance` menunjukkan origin, SHA-256 file asal, waktu pembuatan, revisi yang dicatat operator, versi engine dan metode Bid/Offer. Hash definisi tersedia untuk snapshot generator baru, bukan bukti retrospektif versi snapshot lama.
 
 Contoh argumen tool baca untuk pemeriksaan histori:
 
@@ -34,6 +55,17 @@ Contoh argumen tool baca untuk pemeriksaan histori:
 ```
 
 Untuk Akumulasi Senyap gunakan `section: "senyap"`; untuk konsensus gunakan `section: "consensus"` (grup `active`, `active4`, `active3`, `removed`). Kandidat screener dapat berulang antar screener. `freqr` dan `volr20` merupakan rasio internal, bukan frequency/volume absolut DA. `available` dengan `candidates: []` berarti tidak ada hasil pada sesi atau filter tersebut; `unavailable` berarti sumber/sesi tidak tersedia atau tidak konsisten.
+
+### Audit konsensus historis
+
+Panggil `get_picks_watchlist` dengan `{"date":"2026-12-17","section":"audit","ticker":"ITMG"}`. Skor diambil dari snapshot, termasuk saham di luar konsensus yang masih muncul di screener. `positive_screeners` dan `warning_screeners` memakai daftar kartu bila tersedia; jika tidak, memakai kemunculan screener sesi tersebut. `contributions_match` menunjukkan apakah jumlah kontribusi cocok dengan skor tersimpan, bukan perhitungan ulang predikat. Jika saham tidak tercatat atau skor tidak konsisten, status `unavailable`. Jika skor memenuhi minimum tetapi kartu tidak tampil, alasan persis filter/ranking belum tersimpan dalam snapshot lama.
+
+Aturan generator `scripts/build_watchlist_trading.mjs` / `resources/js/Composables/Watchlist/avenirScreenerDefinitions.js`:
+
+- Kandidat harus memiliki harga/volume dan high/low, riwayat harga cukup; ambang nilai transaksi dasar Rp1 miliar (sebagian screener lebih ketat). Predikat memakai nilai sebelum pembulatan tampilan.
+- Per screener: urutkan nilai transaksi menurun, maksimal 10. Skor = jumlah hit positif (HIT dan wait) dikurangi hit warning (avoid). Senyap dan baru tidak dihitung. Sinyal horizon panjang yang masih ditampilkan dari sesi sebelumnya tidak menambah skor hari ini kecuali lolos lagi.
+- Konsensus: skor minimal 3, rentang harga harian dan perubahan harga absolut masing-masing <10%. Kelompok ≥4 maksimal 12, kelompok +3 maksimal 8; urut skor lalu nilai transaksi menurun. Setelah minimal 3 sesi sejak entry, jika harga di bawah harga entry, masuk removed (maksimal 6, urut return terendah). Entry memakai open sesi berikutnya setelah awal skor ≥3 dalam penelusuran historis; generator memakai close jika open tidak tersedia. Ini bukan bukti fill resmi.
+- Perbedaan terverifikasi 17/18 Desember 2026: Demo menggunakan baseline atau `null` Bid/Offer yang tidak tersedia; Live menggunakan proxy `((close-low)/(high-low)*2-1)*100`, bukan antrean bid/offer resmi. Definisi screener Demo dan Live juga berbeda revisi. Jangan menyamakan nilai proxy dengan data order book. Semua snapshot tetap `verified_for_order: false`.
 
 Investing: gunakan `get_investing_watchlist` dengan `{"date":"2026-12-21","source":"avenir"}`. Hanya snapshot dengan tanggal sesi dan tanggal baris yang cocok diterima. Snapshot fundamental yang dipertahankan generator Trading bisa memiliki harga yang diperbarui tanpa kalkulasi fundamental baru; `fundamental_calculation_date: null` berarti tanggal kalkulasi belum terbukti. Jika histori 15 Desember tidak memiliki blok Investing sendiri, hasilnya tetap `unavailable`. Data internal berlabel `verified_for_order: false`; tidak menggantikan bukti resmi DA atau mengaktifkan order.
 
