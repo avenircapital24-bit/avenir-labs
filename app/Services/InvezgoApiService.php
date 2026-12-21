@@ -10,7 +10,8 @@ class InvezgoApiService
 {
     protected string $apiKey;
     protected string $baseUrl;
-    protected int $lastResponseStatus = 200;
+    protected int $lastResponseStatus = 0;
+    protected int $requestCount = 0;
     protected int $consecutive429Count = 0;
     protected int $consecutive401Count = 0;
 
@@ -23,6 +24,11 @@ class InvezgoApiService
     public function getLastResponseStatus(): int
     {
         return $this->lastResponseStatus;
+    }
+
+    public function getRequestCount(): int
+    {
+        return $this->requestCount;
     }
 
     public function getConsecutive429Count(): int
@@ -65,6 +71,7 @@ class InvezgoApiService
         string $market = 'RG'
     ): array {
         $cleanSymbol = strtoupper(trim(str_replace(['.JK', '.jk'], '', $symbol)));
+        $this->lastResponseStatus = 0;
         if (empty($cleanSymbol) || empty($this->apiKey)) {
             return [];
         }
@@ -80,34 +87,37 @@ class InvezgoApiService
         $url = "{$this->baseUrl}/analysis/summary/stock/{$cleanSymbol}";
 
         try {
-            $response = Http::withToken($this->apiKey)
-                ->timeout(20)
-                ->retry(
-                    2,
-                    500,
-                    fn($exception) => !($exception instanceof \Illuminate\Http\Client\RequestException && $exception->response?->status() === 401),
-                    throw: false
-                )
-                ->get($url, [
-                    'from'     => $fromDate,
-                    'to'       => $toDate,
-                    'investor' => $investor,
-                    'market'   => $marketStr,
-                ]);
-
-            // Log API request to api_sync_logs for quota tracking
-            try {
-                \Illuminate\Support\Facades\DB::table('api_sync_logs')->insert([
-                    'provider'     => 'invezgo',
-                    'endpoint'     => "/analysis/summary/stock/{$cleanSymbol}",
-                    'status'       => $response->successful() ? 'success' : ($response->status() === 204 ? 'no_data' : 'error'),
-                    'credits_used' => 1,
-                    'started_at'   => now(),
-                    'completed_at' => now(),
-                    'created_at'   => now(),
-                    'updated_at'   => now(),
-                ]);
-            } catch (\Throwable $logEx) {}
+            for ($attempt = 1; $attempt <= 2; $attempt++) {
+                $this->requestCount++;
+                try {
+                    $response = Http::withToken($this->apiKey)->timeout(20)->get($url, [
+                        'from' => $fromDate, 'to' => $toDate, 'investor' => $investor, 'market' => $marketStr,
+                    ]);
+                    $status = $response->status();
+                } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                    $status = 0;
+                    $response = null;
+                }
+                $this->lastResponseStatus = $status;
+                try {
+                    \Illuminate\Support\Facades\DB::table('api_sync_logs')->insert([
+                        'provider' => 'invezgo',
+                        'endpoint' => "/analysis/summary/stock/{$cleanSymbol}",
+                        'status' => match (true) {
+                            $status === 401 => 'unauthorized', $status === 429 => 'rate_limited',
+                            $status === 204 => 'no_data', $response?->successful() => 'success', default => 'error',
+                        },
+                        // ponytail: conservative attempt estimate until provider billing data is available.
+                        'credits_used' => 1,
+                        'started_at' => now(), 'completed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                } catch (\Throwable $logEx) {
+                    Log::warning('Invezgo request estimate could not be recorded.');
+                }
+                if ($attempt === 2 || ($status !== 0 && $status < 500)) break;
+                usleep(500_000);
+            }
+            if (!$response) return [];
 
             $this->lastResponseStatus = $response->status();
 
@@ -123,6 +133,7 @@ class InvezgoApiService
                 $this->consecutive401Count = 0;
                 $data = $response->json();
                 if (!is_array($data)) {
+                    $this->lastResponseStatus = 502;
                     return [];
                 }
 

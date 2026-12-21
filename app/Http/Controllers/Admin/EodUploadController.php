@@ -232,26 +232,10 @@ class EodUploadController extends Controller
             ')
             ->first();
 
-        $invezgoLogUsed = (int) DB::table('api_sync_logs')
-            ->where('provider', 'invezgo')
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
-            ->sum('credits_used');
-
-        $invezgoUsedThisMonth = $invezgoLogUsed;
-
-        // Fallback: hitung data bursa berdasarkan tanggal transaksi (date) di bulan berjalan
-        if ($invezgoUsedThisMonth === 0) {
-            $invezgoUsedThisMonth = (int) DB::table('broker_summaries')
-                ->where('date', '>=', now()->startOfMonth()->toDateString())
-                ->where('date', '<=', now()->endOfMonth()->toDateString())
-                ->select('kode', 'date')
-                ->distinct()
-                ->count();
-        }
-
-        $invezgoMonthlyLimit = 30000;
-        $invezgoRemaining    = max(0, $invezgoMonthlyLimit - $invezgoUsedThisMonth);
+        $quota = app(\App\Services\InvezgoQuotaNotificationService::class)->getQuotaStatus();
+        $invezgoUsedThisMonth = $quota['used_this_month'];
+        $invezgoMonthlyLimit = $quota['monthly_limit'];
+        $invezgoRemaining = $quota['remaining'];
 
         $brokerStats = [
             'total_stocks' => (int)($brokerStatsRaw->total_stocks ?? $totalMasterStocks),
@@ -1187,14 +1171,7 @@ class EodUploadController extends Controller
         $costPerReq = 1;
         $totalCost = $tokensNeeded * $costPerReq;
 
-        $invezgoLogUsed = (int) DB::table('api_sync_logs')
-            ->where('provider', 'invezgo')
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
-            ->sum('credits_used');
-
-        $invezgoMonthlyLimit = 30000;
-        $invezgoRemaining    = max(0, $invezgoMonthlyLimit - $invezgoLogUsed);
+        $invezgoRemaining = app(\App\Services\InvezgoQuotaNotificationService::class)->getQuotaStatus()['remaining'];
 
         return response()->json([
             'total_tasks' => count($tasks),
@@ -1247,8 +1224,12 @@ class EodUploadController extends Controller
                 $args = ['--ticker' => $ticker, '--start' => $start, '--end' => $end, '--market' => $market];
                 if ($fresh) $args['--fresh'] = true;
 
-                Artisan::call('broker:sync-from-invezgo', $args);
+                $exitCode = Artisan::call('broker:sync-from-invezgo', $args);
                 $output = Artisan::output();
+
+                if ($exitCode !== 0) {
+                    return back()->with('error', "Sync broker summary {$ticker} tidak selesai.\n\n" . $output);
+                }
 
                 return back()->with('success', "✅ Sync broker summary {$ticker} [Market: {$market}] ({$start} → {$end}) selesai.\n\n" . $output);
             } catch (\Throwable $e) {

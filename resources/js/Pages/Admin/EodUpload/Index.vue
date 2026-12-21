@@ -1396,13 +1396,13 @@ const formatCurrency = (val) => {
                         <div class="flex flex-wrap gap-3 mb-5">
                             <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                <span class="text-slate-300">Invezgo API Key Aktif</span>
+                                <span class="text-slate-300">Invezgo API Key Terkonfigurasi</span>
                             </div>
                             <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                                <span class="text-slate-300">Sisa Kuota Invezgo:</span>
-                                <span class="text-emerald-400 font-bold font-mono">{{ Number(broker_stats?.invezgo_remaining ?? 30000).toLocaleString('id-ID') }}</span>
-                                <span class="text-slate-500 font-normal">/ 30.000 (Terpakai: {{ Number(broker_stats?.invezgo_used_this_month ?? 0).toLocaleString('id-ID') }})</span>
+                                <span class="text-slate-300">Estimasi Sisa Kuota Invezgo:</span>
+                                <span class="text-emerald-400 font-bold font-mono">{{ broker_stats?.invezgo_remaining == null ? '—' : Number(broker_stats.invezgo_remaining).toLocaleString('id-ID') }}</span>
+                                <span class="text-slate-500 font-normal">/ {{ broker_stats?.invezgo_monthly_limit == null ? '—' : Number(broker_stats.invezgo_monthly_limit).toLocaleString('id-ID') }} (Estimasi terpakai: {{ broker_stats?.invezgo_used_this_month == null ? '—' : Number(broker_stats.invezgo_used_this_month).toLocaleString('id-ID') }})</span>
                             </div>
                             <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -1515,8 +1515,8 @@ const formatCurrency = (val) => {
                             <div v-if="tokenEstimation" class="mt-4 p-4 bg-slate-800/80 border border-slate-700 rounded-lg text-sm">
                                 <div class="flex items-center justify-between mb-3">
                                     <h4 class="font-bold text-slate-200">Hasil Estimasi Penarikan API</h4>
-                                    <span v-if="tokenEstimation.total_token_cost <= tokenEstimation.token_remaining" class="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded text-xs font-bold">Kuota Aman</span>
-                                    <span v-else class="px-2 py-0.5 bg-red-500/20 text-red-400 border border-red-500/30 rounded text-xs font-bold">Kuota Tidak Cukup</span>
+                                    <span v-if="tokenEstimation.total_token_cost <= tokenEstimation.token_remaining" class="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded text-xs font-bold">Estimasi Kuota Cukup</span>
+                                    <span v-else class="px-2 py-0.5 bg-red-500/20 text-red-400 border border-red-500/30 rounded text-xs font-bold">Estimasi Kuota Tidak Cukup</span>
                                 </div>
                                 <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     <div>

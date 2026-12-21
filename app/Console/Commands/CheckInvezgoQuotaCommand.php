@@ -31,7 +31,8 @@ class CheckInvezgoQuotaCommand extends Command
                 ['Kebutuhan Harian Bursa',    '~' . number_format($quota['daily_requirement'], 0, ',', '.') . ' Token / hari bursa'],
                 ['Estimasi Daya Tahan',       '± ' . $quota['days_remaining'] . ' Hari Kerja Bursa'],
                 ['Cukup untuk Hari Kerja Besok?', $quota['is_sufficient_for_tomorrow'] ? '✅ YA (CUKUP)' : '❌ TIDAK (KURANG / HABIS)'],
-                ['Status Kuota',              $quota['status_label']],
+                ['Status API',                $quota['api_status']],
+                ['Status Monitoring',         $quota['status_label']],
             ]
         );
 
