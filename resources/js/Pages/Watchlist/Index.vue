@@ -15,10 +15,11 @@
         <div class="page-container watchlist-page">
             <!-- Header Section -->
             <WatchlistHeader 
-                :trade-date="selectedDate || watchlist?.trade_date" 
-                :next-session="watchlist?.next_session"
+                :trade-date="selectedDate"
+                :next-session="dateLoading ? '' : watchlist?.next_session"
                 :days="watchlist?.days || []"
-                :selected-date="selectedDate || watchlist?.trade_date"
+                :selected-date="pendingDate || selectedDate"
+                :loading="dateLoading"
                 @change-date="handleChangeDate"
                 @share="handleShare"
                 @print="handlePrint"
@@ -31,11 +32,18 @@
                     <button :class="{ on: currentMode === 'investing' }" @click="switchMode('investing')">Investing</button>
                 </div>
 
+                <div v-if="dateLoading" class="arsip" role="status">Memuat Watchlist {{ pendingDate }}…</div>
+                <div v-else-if="dateError" class="arsip" role="alert">{{ dateError }}</div>
+                <div v-if="!dateLoading && watchlist?.status === 'unavailable'" class="arsip" role="status">
+                    Data Watchlist{{ selectedDate ? ` tanggal ${selectedDate}` : '' }} belum tersedia.
+                </div>
+                <div v-else-if="!dateLoading && currentMode === 'investing' && !currentSectionsData.length" class="arsip" role="status">
+                    Data Investing tanggal {{ selectedDate }} belum tersedia.
+                </div>
+                <template v-else-if="!dateLoading">
                 <!-- Historical Archive Notice Banner -->
                 <div v-if="isHistoricalDate" class="arsip">
-                    <b>Anda sedang melihat daftar lampau.</b> Hasil sesudahnya sudah diketahui dan ditampilkan apa adanya. 
-                    Pada sesi berikutnya, <b>{{ watchlist?.advancing_count || 12 }} dari {{ watchlist?.screened_count || 24 }}</b> saham tersaring ditutup menguat ({{ Math.round(100 * (watchlist?.advancing_count || 12) / (watchlist?.screened_count || 24)) }}%), 
-                    sedangkan dari kelompok konsensus <b>2 dari 3</b> (67%). Dua kolom terakhir pada tiap tabel menunjukkan hasil sesi berikutnya dan hasil sampai penutupan terakhir.
+                    <b>Anda sedang melihat daftar lampau.</b> Dua kolom terakhir pada tiap tabel menunjukkan hasil sesi berikutnya dan hasil sampai penutupan terakhir jika tersedia.
                 </div>
 
                 <!-- Hero Section Stats -->
@@ -92,10 +100,11 @@
                         Tidak ada screener yang memenuhi kriteria pada kategori ini.
                     </div>
                 </div>
+                </template>
             </div>
 
             <!-- Footer Disclaimer -->
-            <WatchlistFootnote :trade-date="selectedDate || watchlist?.trade_date" max-width="1440px" />
+            <WatchlistFootnote v-if="!dateLoading && watchlist?.status !== 'unavailable'" :trade-date="selectedDate" max-width="1440px" />
 
             <!-- Stock Detail Modal -->
             <WatchlistStockModal 
@@ -131,7 +140,10 @@ const props = defineProps({
 
 const currentMode = ref('trading');
 const activeSection = ref('all');
-const selectedDate = ref(props.watchlist?.trade_date || '');
+const selectedDate = computed(() => props.watchlist?.trade_date || '');
+const pendingDate = ref('');
+const dateLoading = computed(() => pendingDate.value !== '');
+const dateError = ref('');
 
 const latestDate = computed(() => {
     if (props.watchlist?.days && props.watchlist.days.length) {
@@ -146,11 +158,23 @@ const isHistoricalDate = computed(() => {
 });
 
 const handleChangeDate = (newDate) => {
-    selectedDate.value = newDate;
+    if (dateLoading.value || newDate === selectedDate.value) return;
+    pendingDate.value = newDate;
+    dateError.value = '';
+    closeStockModal();
+    let loaded = false;
     router.get('/desk-brief/watchlist', { date: newDate }, {
         preserveState: true,
         preserveScroll: true,
         replace: true,
+        onSuccess: (page) => {
+            loaded = page.props.watchlist?.trade_date === newDate;
+            activeSection.value = 'all';
+        },
+        onFinish: () => {
+            if (!loaded) dateError.value = `Gagal memuat Watchlist ${newDate}. Silakan coba lagi.`;
+            pendingDate.value = '';
+        },
     });
 };
 
@@ -161,7 +185,7 @@ const switchMode = (mode) => {
 
 const currentSectionsData = computed(() => {
     if (currentMode.value === 'investing') {
-        return props.watchlist?.fundamental_sections || props.watchlist?.sections || [];
+        return props.watchlist?.fundamental_sections || [];
     }
     return props.watchlist?.sections || [];
 });
@@ -182,14 +206,16 @@ const modalLoading = ref(false);
 const selectedStockData = ref(null);
 
 const openStockModal = async (symbol) => {
+    const date = selectedDate.value;
     showModal.value = true;
     modalLoading.value = true;
     selectedStockData.value = null;
 
     try {
-        const response = await fetch(`/api/watchlist/stock/${symbol}?date=${selectedDate.value}`);
+        const response = await fetch(`/api/watchlist/stock/${symbol}?date=${date}`);
         if (response.ok) {
             const data = await response.json();
+            if (dateLoading.value || selectedDate.value !== date || data.trade_date !== date) return;
             selectedStockData.value = data;
         } else {
             Swal.fire({

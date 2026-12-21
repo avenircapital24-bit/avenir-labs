@@ -15,6 +15,8 @@
                     v-if="daysList && daysList.length" 
                     class="dsel" 
                     :value="selectedDate" 
+                    :disabled="loading"
+                    aria-label="Tanggal penutupan Watchlist"
                     @change="$emit('change-date', $event.target.value)"
                 >
                     <option 
@@ -22,11 +24,11 @@
                         :key="d" 
                         :value="d"
                     >
-                        {{ formatOptionDate(d) }}{{ idx === daysList.length - 1 ? ' · terbaru' : '' }}
+                        {{ formatOptionDate(d) }}{{ idx === 0 ? ' · terbaru' : '' }}
                     </option>
                 </select>
                 <b v-else>{{ formatDate(tradeDate) }}</b>
-                <span class="updlab"> · untuk sesi <b>{{ formatNextSession(nextSession) }}</b></span>
+                <span v-if="nextSession && !loading" class="updlab"> · untuk sesi <b>{{ formatNextSession(nextSession) }}</b></span>
             </div>
             <!-- <div class="pbtns">
                 <button class="btn green" @click="$emit('share')">⤴ Bagikan</button>
@@ -56,13 +58,16 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    loading: Boolean,
 });
 
 defineEmits(['share', 'print', 'change-date']);
 
 const daysList = computed(() => {
     if (!props.days || !props.days.length) return [];
-    return [...props.days].reverse();
+    const days = [...props.days].reverse();
+    if (props.selectedDate && !days.includes(props.selectedDate)) days.push(props.selectedDate);
+    return days;
 });
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -84,7 +89,7 @@ const formatOptionDate = (dateStr) => {
 };
 
 const formatDate = (dateStr) => {
-    if (!dateStr) return '7 Agu 2026';
+    if (!dateStr) return 'Tidak tersedia';
     try {
         if (typeof dateStr === 'string' && dateStr.includes('-')) {
             const parts = dateStr.split('-');
@@ -101,7 +106,7 @@ const formatDate = (dateStr) => {
 };
 
 const formatNextSession = (dateStr) => {
-    if (!dateStr) return 'Senin 10 Agu 2026';
+    if (!dateStr) return 'Tidak tersedia';
     try {
         if (typeof dateStr === 'string' && dateStr.includes('-')) {
             const parts = dateStr.split('-');

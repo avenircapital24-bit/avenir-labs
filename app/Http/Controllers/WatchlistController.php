@@ -18,9 +18,9 @@ class WatchlistController extends Controller
     public function index(Request $request): Response
     {
         $jsonPath = storage_path('app/watchlist_latest.json');
-        $requestedDate = $request->query('date');
+        $requestedDate = $request->validate(['date' => 'sometimes|required|date_format:Y-m-d'])['date'] ?? null;
         $mtime = File::exists($jsonPath) ? File::lastModified($jsonPath) : 0;
-        $cacheKey = "watchlist_processed_v2_{$mtime}_" . ($requestedDate ?? 'latest');
+        $cacheKey = "watchlist_processed_v3_{$mtime}_" . ($requestedDate ?? 'latest');
 
         $data = \Illuminate\Support\Facades\Cache::remember($cacheKey, 3600, function () use ($jsonPath, $requestedDate) {
             $data = null;
@@ -28,17 +28,17 @@ class WatchlistController extends Controller
                 $data = json_decode(File::get($jsonPath), true);
             }
 
-            if (!$data) {
-                $data = $this->getMockWatchlistData();
+            if (!is_array($data)) {
+                $data = [];
             }
-
             $history = $data['history'] ?? [];
-
-            if ($requestedDate && isset($data['history'][$requestedDate])) {
-                $historyData = $data['history'][$requestedDate];
-                $historyData['days'] = $data['days'] ?? array_keys($data['history'] ?? []);
-                $data = $historyData;
+            $days = $data['days'] ?? array_keys($history);
+            $data = $this->selectSession($data, $requestedDate);
+            if ($data === null) {
+                return ['status' => 'unavailable', 'trade_date' => $requestedDate, 'days' => $days];
             }
+            $data['days'] = $days;
+            $data['status'] = 'available';
 
             // Hapus kamus history raksasa agar payload Inertia ringan (<300 KB) & lolos limit history.state Firefox
             unset($data['history']);
@@ -107,8 +107,10 @@ class WatchlistController extends Controller
         if (File::exists($jsonPath)) {
             $data = json_decode(File::get($jsonPath), true);
         }
-        if (!$data) {
-            $data = $this->getMockWatchlistData();
+        $requestedDate = $request->validate(['date' => 'sometimes|required|date_format:Y-m-d'])['date'] ?? null;
+        $data = $this->selectSession($data, $requestedDate);
+        if ($data === null) {
+            return response()->json(['message' => 'Data watchlist pada tanggal tersebut tidak tersedia'], 404);
         }
 
         $stockDetail = null;
@@ -118,7 +120,7 @@ class WatchlistController extends Controller
         foreach ($allSections as $sec) {
             foreach ($sec['screeners'] as $sc) {
                 foreach ($sc['stocks'] as $st) {
-                    if ($st['symbol'] === $cleanSymbol) {
+                    if ($st['symbol'] === $cleanSymbol && ($st['trade_date'] ?? $data['trade_date']) === $data['trade_date']) {
                         if (!$stockDetail) {
                             $stockDetail = $st;
                         }
@@ -177,7 +179,7 @@ class WatchlistController extends Controller
             'symbol'        => $cleanSymbol,
             'name'          => $stockDetail['name'] ?? $cleanSymbol,
             'logo_url'      => $logoUrl,
-            'trade_date'    => $data['trade_date'] ?? date('Y-m-d'),
+            'trade_date'    => $data['trade_date'],
             'close'         => $close,
             'chg_1d'        => $stockDetail['chg_1d'] ?? 0,
             'net_score'     => $stockDetail['net_score'] ?? count($matchedScreeners),
@@ -204,6 +206,46 @@ class WatchlistController extends Controller
             ],
             'matched' => $matchedScreeners,
         ]);
+    }
+
+    private function selectSession(mixed $snapshot, ?string $date): ?array
+    {
+        if (!is_array($snapshot)) {
+            return null;
+        }
+        $date ??= $snapshot['trade_date'] ?? null;
+        $session = $snapshot['history'][$date] ?? (($snapshot['trade_date'] ?? null) === $date ? $snapshot : null);
+
+        if (!is_array($session) || empty($session['trade_date']) || ($date !== null && $session['trade_date'] !== $date)) {
+            return null;
+        }
+
+        if (($snapshot['trade_date'] ?? null) === $date) {
+            // Latest-only metadata is safe to carry over only for the same session.
+            $session += array_intersect_key($snapshot, array_flip(['fundamental_sections', 'track_days', 'track_from', 'kons_track', 'kinerja_konsensus', 'engine', 'generated_at']));
+        }
+        foreach ($session['sections'] ?? [] as $section) {
+            foreach ($section['screeners'] ?? [] as $screener) {
+                foreach ($screener['stocks'] ?? [] as $stock) {
+                    if (($stock['trade_date'] ?? $date) !== $date) {
+                        return null;
+                    }
+                }
+            }
+        }
+        // Investing may be retained from another session by the Trading generator.
+        foreach ($session['fundamental_sections'] ?? [] as $section) {
+            foreach ($section['screeners'] ?? [] as $screener) {
+                foreach ($screener['stocks'] ?? [] as $stock) {
+                    if (($stock['trade_date'] ?? null) !== $session['trade_date']) {
+                        unset($session['fundamental_sections']);
+                        return $session;
+                    }
+                }
+            }
+        }
+
+        return $session;
     }
 
     private function getMockWatchlistData(): array
@@ -641,7 +683,7 @@ class WatchlistController extends Controller
     private function ensureConsensusData(array &$data): void
     {
         // Pertahankan struktur konsensus presisi jika sudah dibangun oleh build_watchlist_trading.mjs
-        if (!empty($data['consensus']['active4']) || !empty($data['consensus']['active3'])) {
+        if (isset($data['consensus']['active4'], $data['consensus']['active3'])) {
             return;
         }
 
