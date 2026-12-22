@@ -19,6 +19,7 @@ class PicksMcpController extends Controller
         'get_picks_watchlist' => ['Baca Watchlist Trading per sesi. source=avenir (default, internal bukan DA) atau DA; section=senyap, hit, consensus atau audit (ticker wajib untuk audit).', ['date' => 'string', 'section' => 'string'], ['ticker' => 'string', 'source' => 'string']],
         'get_investing_watchlist' => ['Baca Watchlist Investing per sesi. source=avenir (default, snapshot internal bukan DA) atau DA. Tidak mengubah portofolio.', ['date' => 'string'], ['ticker' => 'string', 'source' => 'string']],
         'get_picks_portfolio' => ['Baca posisi, kas, NAV dan antrean sandbox Picks.', [], []],
+        'get_picks_consensus_history' => ['Baca histori konsensus per periode, termasuk tanggal tanpa kandidat. dataset=archive atau reconstructed. Maksimal 10 sesi per halaman.', ['from' => 'string', 'to' => 'string', 'dataset' => 'string'], ['offset' => 'integer']],
         'queue_picks_decision' => ['Catat keputusan model tanpa fill.', [
             'decision_id' => 'string', 'signal' => 'string', 'date' => 'string', 'ticker' => 'string',
             'action' => 'string', 'target_weight' => 'number', 'reason' => 'string', 'reference_px' => 'number',
@@ -57,10 +58,10 @@ class PicksMcpController extends Controller
                 'protocolVersion' => in_array($request->input('params.protocolVersion'), ['2025-03-26', '2025-06-18', '2025-11-25'], true)
                     ? $request->input('params.protocolVersion') : '2025-03-26',
                 'capabilities' => ['tools' => (object) []],
-                'serverInfo' => ['name' => 'avenir-picks-demo', 'version' => '1.1.0'],
+                'serverInfo' => ['name' => 'avenir-picks-demo', 'version' => '1.2.0'],
             ],
             'ping' => (object) [],
-            'tools/list' => ['tools' => $this->tools()],
+            'tools/list' => ['tools' => $this->tools($grant)],
             'tools/call' => $this->call($request->input('params.name'), $request->input('params.arguments', []), $grant),
             default => null,
         };
@@ -68,11 +69,11 @@ class PicksMcpController extends Controller
         return $result === null ? $reply(['error' => ['code' => -32601, 'message' => 'Method not found']]) : $reply(['result' => $result]);
     }
 
-    private function tools(): array
+    private function tools(?int $grant = null): array
     {
         $tools = [];
         foreach (self::TOOLS as $name => [$description, $required, $optional]) {
-            if (!$this->toolAllowed($name)) {
+            if (!$this->toolAllowed($name, $grant)) {
                 continue;
             }
             $properties = array_map(fn ($type) => ['type' => $type], $required + $optional);
@@ -81,6 +82,9 @@ class PicksMcpController extends Controller
             }
             if (isset($properties['section'])) {
                 $properties['section']['enum'] = ['senyap', 'hit', 'consensus', 'audit'];
+            }
+            if (isset($properties['dataset'])) {
+                $properties['dataset']['enum'] = ['archive', 'reconstructed'];
             }
             $tools[] = compact('name', 'description') + ['inputSchema' => [
                 'type' => 'object', 'properties' => (object) $properties,
@@ -91,26 +95,27 @@ class PicksMcpController extends Controller
         return $tools;
     }
 
-    private function toolAllowed(string $name): bool
+    private function toolAllowed(string $name, ?int $grant): bool
     {
-        return isset(self::TOOLS[$name]) && (str_starts_with($name, 'get_') || config('services.picks_mcp.allow_write') === true);
+        return isset(self::TOOLS[$name]) && (str_starts_with($name, 'get_') || PicksOAuthController::canWrite($grant));
     }
 
     private function call(mixed $name, mixed $args, ?int $grant): array
     {
         try {
             $this->require(is_string($name) && isset(self::TOOLS[$name]) && is_array($args), 'Tool atau argumen tidak valid.');
-            $this->require($this->toolAllowed($name), 'Operasi tulis MCP Picks belum diizinkan.');
+            $this->require($this->toolAllowed($name, $grant), 'Operasi tulis MCP Picks belum diizinkan.');
             [, $required, $optional] = self::TOOLS[$name];
             $this->require(!array_diff_key($args, $required + $optional), 'Argumen tambahan tidak diizinkan.');
             Log::info('Picks MCP tool called', ['tool' => $name, 'grant_id' => $grant, 'auth' => $grant === null ? 'static' : 'oauth']);
             $result = match ($name) {
                 'get_picks_watchlist' => $this->watchlist($args),
                 'get_investing_watchlist' => $this->watchlist($args, investing: true),
+                'get_picks_consensus_history' => $this->consensusHistory($args),
                 'get_picks_portfolio' => $this->portfolio() + ['queue' => OrderDeskOrder::where('pf', 'picks')->where('status', 'antre')
                     ->orderBy('created_iso')->get()->map(fn ($order) => $this->format($order))->all()],
-                'queue_picks_decision' => $this->queue($args),
-                'confirm_picks_entry' => $this->confirm($args),
+                'queue_picks_decision' => $this->queue($args, $grant),
+                'confirm_picks_entry' => $this->confirm($args, $grant),
             };
         } catch (ValidationException $e) {
             return ['isError' => true, 'content' => [['type' => 'text', 'text' => $e->getMessage()]]];
@@ -193,6 +198,8 @@ class PicksMcpController extends Controller
             return $unavailable + ['reason' => 'snapshot_missing_or_inconsistent'];
         }
         $base['provenance'] = $session['provenance'];
+        $base['next_session'] = $session['next_session'] ?? null;
+        $base['usable_for_sandbox_queue'] = !$investing && ($data['section'] ?? null) === 'consensus';
         $unavailable = ['status' => 'unavailable'] + $base;
         if (!$investing && $data['section'] === 'audit') {
             return $this->scoreAudit($session, strtoupper($data['ticker'])) + $base;
@@ -271,6 +278,45 @@ class PicksMcpController extends Controller
         return is_array($data) ? $data : null;
     }
 
+    private function consensusHistory(array $args): array
+    {
+        $d = Validator::make($args, ['from' => 'required|date_format:Y-m-d', 'to' => 'required|date_format:Y-m-d|after_or_equal:from',
+            'dataset' => 'required|in:archive,reconstructed', 'offset' => 'sometimes|integer|min:0|max:10000'])->validate();
+        $origin = $d['dataset'] === 'reconstructed' ? 'reconstructed' : config('services.picks_mcp.watchlist_origin', 'demo');
+        $this->require(in_array($origin, ['demo', 'live_reference', 'reconstructed'], true), 'Sumber histori tidak valid.');
+        $dir = storage_path("app/picks-watchlist/{$origin}");
+        $index = $this->readSmallJson($dir.'/index.json', 65536);
+        $base = ['dataset' => $d['dataset'], 'origin' => $origin, 'verified_for_order' => false, 'from' => $d['from'], 'to' => $d['to']];
+        if (!is_array($index['dates'] ?? null) || ($index['origin'] ?? null) !== $origin) return ['status' => 'unavailable'] + $base;
+        $dates = $index['dates'];
+        $archived = $d['dataset'] === 'archive' && is_dir($dir.'/archive');
+        if ($archived) {
+            $dates = array_map(fn ($path) => basename($path, '.json'), glob($dir.'/archive/????-??-??.json') ?: []);
+        }
+        sort($dates);
+        $selected = array_values(array_filter($dates, fn ($date) => $date >= $d['from'] && $date <= $d['to']));
+        $offset = (int) ($d['offset'] ?? 0);
+        $sessions = [];
+        foreach (array_slice($selected, $offset, 10) as $date) {
+            if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) return ['status' => 'unavailable'] + $base;
+            $session = $this->readSmallJson($dir.($archived ? '/archive/' : '/').$date.'.json', 4194304);
+            if (($session['trade_date'] ?? null) !== $date || ($session['provenance']['origin'] ?? null) !== $origin
+                || (!$archived && ($session['provenance']['snapshot_id'] ?? null) !== ($index['snapshot_id'] ?? null))) return ['status' => 'unavailable', 'reason' => 'snapshot_missing_or_inconsistent'] + $base;
+            $cards = [];
+            foreach (['active4', 'active3', 'removed'] as $group) {
+                if (!is_array($session['consensus'][$group] ?? null)) return ['status' => 'unavailable'] + $base;
+                foreach ($session['consensus'][$group] as $row) {
+                    $cards[] = ['ticker' => $row['symbol'], 'group' => $group] + array_intersect_key($row, array_flip(['close', 'net_score', 'matched_screeners', 'warning_screeners', 'warning_count']));
+                }
+            }
+            $sessions[] = ['date' => $date, 'candidates' => $cards, 'provenance' => $session['provenance']];
+        }
+        return ['status' => 'available', 'available_from' => $dates[0] ?? null, 'available_to' => end($dates) ?: null,
+            'available_sessions' => count($dates), 'matching_sessions' => count($selected), 'sessions' => $sessions,
+            'snapshot_id' => $archived ? null : $index['snapshot_id'], 'provenance' => $index['provenance'] ?? null,
+            'next_offset' => $offset + 10 < count($selected) ? $offset + 10 : null] + $base;
+    }
+
     private function scoreAudit(array $session, string $ticker): array
     {
         $positive = $warning = $scores = [];
@@ -323,10 +369,10 @@ class PicksMcpController extends Controller
         return $this->desk->formatOrder($order) + ['decision' => $order->picks_evidence];
     }
 
-    private function queue(array $args): array
+    private function queue(array $args, int $grant): array
     {
         $d = Validator::make($args, [
-            'decision_id' => 'required|string|regex:/^[a-zA-Z0-9_-]{1,32}$/D', 'signal' => 'required|date_format:Y-m-d',
+            'decision_id' => 'required|string|regex:/^[a-zA-Z0-9_-]{1,37}$/D', 'signal' => 'required|date_format:Y-m-d',
             'date' => 'required|date_format:Y-m-d|after:signal', 'ticker' => 'required|string|regex:/^[A-Z0-9]{1,16}$/Di',
             'action' => 'required|in:buy,add,trim,sell', 'target_weight' => 'required|numeric|between:0,100',
             'reason' => 'required|string|max:120', 'reference_px' => 'required|numeric|between:0.01,999999999',
@@ -337,7 +383,7 @@ class PicksMcpController extends Controller
         $buy = in_array($d['action'], ['buy', 'add'], true);
         $id = 'bp_'.$d['decision_id'];
 
-        return DB::transaction(function () use ($d, $buy, $id) {
+        return DB::transaction(function () use ($d, $buy, $id, $grant) {
             $this->lockPortfolio();
             $existing = OrderDeskOrder::find($id);
             if ($existing) {
@@ -346,6 +392,13 @@ class PicksMcpController extends Controller
             }
             $today = now('Asia/Jakarta')->toDateString();
             $this->require($d['signal'] <= $today && $d['date'] >= $today, 'Tanggal sinyal atau rencana tidak valid.');
+            $reference = $this->avenirWatchlist(['date' => $d['signal'], 'section' => 'consensus', 'ticker' => $d['ticker']], ['section' => 'consensus'], false);
+            $candidate = $reference['candidates'][0] ?? null;
+            if ($buy) {
+                $this->require($candidate !== null && (float) $candidate['close'] === (float) $d['reference_px'], 'Referensi kandidat atau harga sinyal tidak cocok dengan snapshot konsensus.');
+                $this->require(($reference['next_session'] ?? null) === $d['date'], 'Tanggal entry harus sesi berikutnya dari sinyal.');
+                $this->require(now('Asia/Jakarta')->lt(CarbonImmutable::parse($d['date'].' 09:00:00', 'Asia/Jakarta')), 'Rencana entry harus dicatat sebelum pembukaan sesi.');
+            }
             $this->require(!$buy || (isset($d['entry_low'], $d['entry_high'], $d['sl'], $d['tp'])
                 && $d['sl'] < $d['entry_low'] && $d['entry_low'] <= $d['entry_high'] && $d['entry_high'] < $d['tp']), 'Zona entry, SL, atau TP tidak valid.');
             $this->require(!empty($this->desk->loadUni()['e'][$d['ticker']]), 'Ticker tidak tersedia pada universe demo.');
@@ -366,7 +419,7 @@ class PicksMcpController extends Controller
                 'signal' => $d['signal'], 'src' => 'mcp:picks', 'note' => $d['reason'], 'status' => 'antre',
                 'created_iso' => now('Asia/Jakarta')->toIso8601String(),
             ]);
-            $order->picks_evidence = ['plan' => $d];
+            $order->picks_evidence = ['plan' => $d, 'grant_id' => $grant, 'signal_reference' => $reference['provenance'] ?? null, 'signal_candidate' => $candidate];
             $order->save();
 
             return $this->format($order);
@@ -378,11 +431,11 @@ class PicksMcpController extends Controller
         $this->require(OrderDeskConfig::where('pf', 'picks')->whereNotNull('seed')->lockForUpdate()->first() !== null, 'Seed Picks demo belum tersedia.');
     }
 
-    private function confirm(array $args): array
+    private function confirm(array $args, int $grant): array
     {
-        $d = Validator::make($args, ['decision_id' => 'required|string|regex:/^[a-zA-Z0-9_-]{1,32}$/D'])->validate();
+        $d = Validator::make($args, ['decision_id' => 'required|string|regex:/^[a-zA-Z0-9_-]{1,37}$/D'])->validate();
 
-        return DB::transaction(function () use ($d) {
+        return DB::transaction(function () use ($d, $grant) {
             $this->lockPortfolio();
             $order = OrderDeskOrder::where('pf', 'picks')->where('src', 'mcp:picks')->lockForUpdate()->find('bp_'.$d['decision_id']);
             $this->require($order !== null, 'Keputusan Baskara tidak ditemukan.');
@@ -403,7 +456,7 @@ class PicksMcpController extends Controller
                 && strtotime($session['source_timestamp']) <= now()->timestamp) {
                 [$px, $reason] = self::entryPrice($plan, $bar);
             }
-            $evidence = ['reason' => $reason, 'checked_at' => now()->toIso8601String(), 'actor' => 'baskara', 'date' => $order->date,
+            $evidence = ['reason' => $reason, 'checked_at' => now()->toIso8601String(), 'actor' => 'baskara', 'grant_id' => $grant, 'date' => $order->date,
                 'source' => $session['source'] ?? null, 'source_timestamp' => $session['source_timestamp'] ?? null,
                 'source_ref' => $session['source_ref'] ?? null, 'ohlc' => $bar];
             if ($px !== null) {
@@ -415,7 +468,7 @@ class PicksMcpController extends Controller
                 $order->fill_lot = $order->lot;
                 $order->fill_date = $order->date;
             }
-            $order->picks_evidence = ['plan' => $plan, 'fill_check' => $evidence];
+            $order->picks_evidence = array_replace($order->picks_evidence, ['fill_check' => $evidence]);
             $order->save();
 
             return $this->format($order);

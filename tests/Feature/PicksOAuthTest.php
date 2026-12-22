@@ -63,8 +63,8 @@ class PicksOAuthTest extends TestCase
         $token = $this->postJson($tokenUrl, $exchange)->assertOk()->assertJsonPath('expires_in', 3600)->json('access_token');
         $this->postJson($tokenUrl, $exchange)->assertBadRequest();
         $tools = $this->withToken($token)->postJson(PicksOAuthController::RESOURCE, $call)
-            ->assertOk()->assertJsonCount(3, 'result.tools')->json('result.tools');
-        $this->assertSame(['get_picks_watchlist', 'get_investing_watchlist', 'get_picks_portfolio'], array_column($tools, 'name'));
+            ->assertOk()->assertJsonCount(4, 'result.tools')->json('result.tools');
+        $this->assertSame(['get_picks_watchlist', 'get_investing_watchlist', 'get_picks_portfolio', 'get_picks_consensus_history'], array_column($tools, 'name'));
         foreach (['queue_picks_decision', 'confirm_picks_entry'] as $name) {
             $this->postJson(PicksOAuthController::RESOURCE, [
                 'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => []],
@@ -73,7 +73,19 @@ class PicksOAuthTest extends TestCase
         }
         config(['services.picks_mcp.allow_write' => true]);
         $this->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
+        $this->get($url.'?'.http_build_query(['scope' => 'picks:demo'] + $query))->assertOk();
+        parse_str(parse_url($this->post($url)->assertRedirect()->headers->get('Location'), PHP_URL_QUERY), $readCallback);
+        $readToken = $this->postJson($tokenUrl, ['code' => $readCallback['code']] + $exchange)->assertOk()->assertJsonPath('scope', 'picks:demo')->json('access_token');
+        $this->withToken($readToken)->postJson(PicksOAuthController::RESOURCE, $call)->assertOk()->assertJsonCount(4, 'result.tools');
+        $this->travel(2)->minutes();
+        $this->get($url.'?'.http_build_query(['scope' => 'picks:demo picks:demo:order-desk:write'] + $query))->assertOk();
+        parse_str(parse_url($this->post($url)->assertRedirect()->headers->get('Location'), PHP_URL_QUERY), $writeCallback);
+        $writeToken = $this->postJson($tokenUrl, ['code' => $writeCallback['code']] + $exchange)->assertOk()->assertJsonPath('scope', 'picks:demo picks:demo:order-desk:write')->json('access_token');
+        $this->withToken($writeToken)->postJson(PicksOAuthController::RESOURCE, $call)->assertOk()->assertJsonCount(6, 'result.tools');
+        $this->postJson('https://researchavenir.com/api/mcp/picks', $call)->assertNotFound();
         config(['services.picks_mcp.allow_write' => false]);
+        $this->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
+        $this->withToken($token);
         $this->travel(61)->minutes();
         $this->postJson(PicksOAuthController::RESOURCE, $call)->assertUnauthorized();
         $this->travelBack();
@@ -123,7 +135,7 @@ class PicksOAuthTest extends TestCase
         $token = $tokens['access_token'];
         $this->postJson($tokenUrl, $exchange)->assertBadRequest();
         $call = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'];
-        $this->withToken($token)->postJson(PicksOAuthController::RESOURCE, $call)->assertOk()->assertJsonCount(3, 'result.tools');
+        $this->withToken($token)->postJson(PicksOAuthController::RESOURCE, $call)->assertOk()->assertJsonCount(4, 'result.tools');
         $this->travel(15)->minutes();
         $this->postJson(PicksOAuthController::RESOURCE, $call)->assertOk();
         $this->travel(46)->minutes();

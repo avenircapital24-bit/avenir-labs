@@ -22,6 +22,8 @@ const write = (name, data) => {
   fs.renameSync(tmp, target);
 };
 const dates = [];
+const archiveDir = path.join(output, 'archive');
+fs.mkdirSync(archiveDir, { recursive: true });
 for (const [date, session] of Object.entries(sessions)) {
   if (!validDate(date) || session.trade_date !== date) throw new Error(`Invalid session: ${date}`);
   const { sections, consensus, next_session } = session;
@@ -32,6 +34,14 @@ for (const [date, session] of Object.entries(sessions)) {
       definitions_sha256: snapshot.definitions_sha256 ?? null,
       revision, bid_offer_method: origin === 'live_reference' ? 'ohlc_proxy' : 'baseline_or_missing' },
   });
+  // Preserve first imported consensus for each date; never overwrite it with a later recalculation.
+  const archive = path.join(archiveDir, `${date}.json`);
+  if (!fs.existsSync(archive) && ['active4', 'active3', 'removed'].every(group => Array.isArray(consensus?.[group]))) {
+    const groups = Object.fromEntries(['active4', 'active3', 'removed'].map(group => [group, (consensus[group] ?? []).map(({ outcome_next, outcome_now, ...card }) => card)]));
+    const tmp = `${archive}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ trade_date: date, consensus: groups, provenance: { origin, snapshot_id: hash, generated_at: snapshot.generated_at ?? null, engine: snapshot.engine ?? null, archive_kind: 'first_imported_snapshot' } }));
+    try { fs.linkSync(tmp, archive); } catch (error) { if (error.code !== 'EEXIST') throw error; } finally { fs.unlinkSync(tmp); }
+  }
   dates.push(date);
 }
 // Publish last. Readers reject mismatched snapshot IDs during replacement.

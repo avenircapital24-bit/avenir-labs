@@ -379,6 +379,40 @@ function buildDay(i, TRACK) {
 }
 
 const t0 = Date.now();
+if (process.argv[4] === '--reconstruct') {
+  const [from, to] = process.argv.slice(5);
+  const dates = DAYS.slice(21).filter(d => d >= from && d <= to);
+  if (!dates.length) throw new Error('Tidak ada sesi setelah warm-up');
+  fs.mkdirSync(OUT_PATH, { recursive: true });
+  const provenance = { origin: 'reconstructed', snapshot_id: createHash('sha256').update(fs.readFileSync(UNI_PATH)).update(fs.readFileSync(fileURLToPath(import.meta.url))).update(fs.readFileSync(path.join(ROOT, 'resources/js/Composables/Watchlist/avenirScreenerDefinitions.js'))).update(from).update(to).digest('hex'), generated_at: new Date().toISOString(), bid_offer_method: 'missing', engine: 'current_trading_rules', definitions_sha256: createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'resources/js/Composables/Watchlist/avenirScreenerDefinitions.js'))).digest('hex'), limitations: ['Reconstructed using current rules and available EOD; not original historical publication.', 'Missing bid/offer; invalid OHLC omitted; shares as of session; no future outcomes.'] };
+  const write = (name, data) => {
+    const target = path.join(OUT_PATH, name);
+    fs.writeFileSync(`${target}.${process.pid}.tmp`, JSON.stringify(data));
+    fs.renameSync(`${target}.${process.pid}.tmp`, target);
+  };
+  provenance.invalid_ohlc_rows = UNI.invalid_ohlc_rows ?? null;
+  const csv = ['trade_date,ticker,group,close,net_score,positive_screeners,warning_screeners,dataset,snapshot_id'];
+  for (const date of dates) {
+    const i = DAYS.indexOf(date);
+    const consensus = buildConsensus(i, netCached(i));
+    for (const [group, cards] of Object.entries(consensus)) {
+      for (const card of cards) {
+        delete card.outcome_next;
+        delete card.outcome_now;
+        csv.push([date, card.symbol, group, card.close, card.net_score, JSON.stringify(card.matched_screeners), JSON.stringify(card.warning_screeners), 'reconstructed', provenance.snapshot_id].map(v => '"'+String(v).replaceAll('"', '""')+'"').join(','));
+      }
+    }
+    write(`${date}.json`, { trade_date: date, consensus, provenance });
+    // Keep only the lookback needed by entryInfo, not every session in memory.
+    for (const k of rowCache.keys()) if (k < i - 41) rowCache.delete(k);
+    for (const k of NET_HIST.keys()) if (k < i - 41) NET_HIST.delete(k);
+  }
+  fs.writeFileSync(path.join(OUT_PATH, `consensus.csv.${process.pid}.tmp`), csv.join('\n')+'\n');
+  fs.renameSync(path.join(OUT_PATH, `consensus.csv.${process.pid}.tmp`), path.join(OUT_PATH, 'consensus.csv'));
+  write('index.json', { origin: provenance.origin, snapshot_id: provenance.snapshot_id, dates, provenance });
+  console.log(JSON.stringify({ from: dates[0], to: dates.at(-1), sessions: dates.length, rows: csv.length - 1 }));
+  process.exit(0);
+}
 const TRACK = buildTrack();
 const last = N - 1;
 const latest = buildDay(last, TRACK);

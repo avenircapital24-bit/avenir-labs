@@ -15,6 +15,27 @@ class PicksOAuthController extends Controller
     public const RESOURCE_METADATA = 'https://demo.researchavenir.com/.well-known/oauth-protected-resource/api/mcp/picks';
     private const ISSUER = 'https://demo.researchavenir.com/picks-mcp';
     private const SCOPE = 'picks:demo';
+    private const WRITE_SCOPE = 'picks:demo:order-desk:write';
+
+    private static function scopes(): array
+    {
+        return config('services.picks_mcp.allow_write') === true ? [self::SCOPE, self::WRITE_SCOPE] : [self::SCOPE];
+    }
+
+    private static function grantScope(string $binding): ?string
+    {
+        foreach (array_unique([self::SCOPE, implode(' ', self::scopes())]) as $scope) {
+            if (hash_equals(self::binding($scope), $binding)) return $scope;
+        }
+        return null;
+    }
+
+    public static function canWrite(?int $grant): bool
+    {
+        return $grant !== null && config('services.picks_mcp.allow_write') === true
+            && DB::table('picks_oauth_grants')->where('id', $grant)->whereNull('revoked_at')
+                ->where('binding', self::binding(self::SCOPE.' '.self::WRITE_SCOPE))->exists();
+    }
     private const CHATGPT_CLIENT = 'https://chatgpt.com/oauth/client.json';
     private const CHATGPT_REDIRECT = 'https://chatgpt.com/connector_platform_oauth_redirect';
 
@@ -51,7 +72,7 @@ class PicksOAuthController extends Controller
         $this->guard($request);
 
         return response()->json(['resource' => self::RESOURCE, 'authorization_servers' => [self::ISSUER],
-            'scopes_supported' => [self::SCOPE], 'bearer_methods_supported' => ['header']]);
+            'scopes_supported' => self::scopes(), 'bearer_methods_supported' => ['header']]);
     }
 
     public function metadata(Request $request)
@@ -64,7 +85,7 @@ class PicksOAuthController extends Controller
             'code_challenge_methods_supported' => ['S256'], 'token_endpoint_auth_methods_supported' => self::isCimd() ? ['none'] : ['client_secret_basic', 'client_secret_post'],
             'client_id_metadata_document_supported' => self::isCimd(),
             'authorization_response_iss_parameter_supported' => true,
-            'scopes_supported' => [self::SCOPE],
+            'scopes_supported' => self::scopes(),
         ]);
     }
 
@@ -74,7 +95,7 @@ class PicksOAuthController extends Controller
         $pending = $this->authorizationRequest($request);
         $request->session()->put('picks_oauth_pending', $pending + ['expires' => now()->timestamp + 300]);
 
-        return response()->view('picks-mcp-consent')->header('Cache-Control', 'no-store')
+        return response()->view('picks-mcp-consent', ['allowWrite' => str_contains($pending['scope'], self::WRITE_SCOPE)])->header('Cache-Control', 'no-store')
             ->header('Content-Security-Policy', "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
             ->header('Referrer-Policy', 'no-referrer');
     }
@@ -83,7 +104,7 @@ class PicksOAuthController extends Controller
     {
         $this->owner($request);
         $pending = $request->session()->pull('picks_oauth_pending');
-        abort_unless(is_array($pending) && $pending['expires'] > now()->timestamp && $pending['binding'] === self::binding(), 400);
+        abort_unless(is_array($pending) && $pending['expires'] > now()->timestamp && self::grantScope($pending['binding']) !== null, 400);
         $code = bin2hex(random_bytes(32));
         $grant = DB::table('picks_oauth_grants')->insertGetId([
             'owner_id' => (string) $request->user()->getAuthIdentifier(), 'binding' => $pending['binding'],
@@ -125,16 +146,16 @@ class PicksOAuthController extends Controller
         return DB::transaction(function () use ($code, $verifier) {
             $pending = DB::table('picks_oauth_grants')->where('code_hash', hash('sha256', $code))->lockForUpdate()->first();
             $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
-            if (!$pending || $pending->revoked_at !== null || $pending->code_expires <= now()->timestamp || $pending->binding !== self::binding()
+            if (!$pending || $pending->revoked_at !== null || $pending->code_expires <= now()->timestamp || ($scope = self::grantScope($pending->binding)) === null
                 || !hash_equals($pending->challenge, $challenge)) {
                 return $this->error('invalid_grant');
             }
             DB::table('picks_oauth_grants')->where('id', $pending->id)->update(['code_hash' => null]);
-            return $this->issueTokens($pending->id, 'authorized');
+            return $this->issueTokens($pending->id, 'authorized', $scope);
         });
     }
 
-    private function issueTokens(int $grant, string $event)
+    private function issueTokens(int $grant, string $event, string $scope)
     {
         $access = 'picks_'.bin2hex(random_bytes(32));
         $refresh = 'picks_refresh_'.bin2hex(random_bytes(32));
@@ -148,14 +169,14 @@ class PicksOAuthController extends Controller
         DB::table('picks_oauth_grants')->where('id', $grant)->update(['current_refresh' => $hash, 'updated_at' => now()]);
         self::audit($event, $grant);
 
-        return response()->json(['access_token' => $access, 'refresh_token' => $refresh, 'token_type' => 'Bearer', 'expires_in' => 3600, 'scope' => self::SCOPE])
+        return response()->json(['access_token' => $access, 'refresh_token' => $refresh, 'token_type' => 'Bearer', 'expires_in' => 3600, 'scope' => $scope])
             ->header('Cache-Control', 'no-store')->header('Pragma', 'no-cache');
     }
 
     private function refresh(Request $request)
     {
         $refresh = $request->input('refresh_token');
-        if ($request->input('scope', self::SCOPE) !== self::SCOPE) {
+        if ($request->has('scope') && !in_array($request->input('scope'), [self::SCOPE, implode(' ', self::scopes())], true)) {
             return $this->error('invalid_scope');
         }
         if ($request->input('resource', self::RESOURCE) !== self::RESOURCE || !is_string($refresh) || !preg_match('/^picks_refresh_[a-f0-9]{64}$/D', $refresh)) {
@@ -167,9 +188,9 @@ class PicksOAuthController extends Controller
         if ($id === null) {
             return $this->error('invalid_grant');
         }
-        return DB::transaction(function () use ($id, $hash) {
+        return DB::transaction(function () use ($id, $hash, $request) {
             $grant = DB::table('picks_oauth_grants')->where('id', $id)->lockForUpdate()->first();
-            if (!$grant || $grant->revoked_at !== null || $grant->binding !== self::binding()) {
+            if (!$grant || $grant->revoked_at !== null || ($scope = self::grantScope($grant->binding)) === null) {
                 return $this->error('invalid_grant');
             }
             if ($grant->current_refresh !== $hash) {
@@ -178,7 +199,8 @@ class PicksOAuthController extends Controller
                 self::audit('rotated_token_reused', $id);
                 return $this->error('invalid_grant');
             }
-            return $this->issueTokens($id, 'refreshed');
+            if ($request->input('scope', $scope) !== $scope) return $this->error('invalid_scope');
+            return $this->issueTokens($id, 'refreshed', $scope);
         });
     }
 
@@ -190,7 +212,7 @@ class PicksOAuthController extends Controller
         }
         $id = DB::table('picks_oauth_tokens as t')->join('picks_oauth_grants as g', 't.grant_id', '=', 'g.id')
             ->where('t.hash', hash('sha256', $token))->where('t.expires', '>', now()->timestamp)
-            ->whereNull('g.revoked_at')->where('g.binding', self::binding())->value('g.id');
+            ->whereNull('g.revoked_at')->whereIn('g.binding', [self::binding(), self::binding(implode(' ', self::scopes()))])->value('g.id');
         return $id === null ? null : (int) $id;
     }
 
@@ -199,7 +221,7 @@ class PicksOAuthController extends Controller
         $this->owner($request);
         return response()->view('picks-mcp-connections', ['active' => DB::table('picks_oauth_grants')
             ->where('owner_id', (string) $request->user()->getAuthIdentifier())->whereNull('revoked_at')
-            ->where('binding', self::binding())->whereNotNull('current_refresh')->count()])
+            ->whereIn('binding', [self::binding(), self::binding(implode(' ', self::scopes()))])->whereNotNull('current_refresh')->count()])
             ->header('Cache-Control', 'no-store')->header('Content-Security-Policy', "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     }
 
@@ -213,11 +235,11 @@ class PicksOAuthController extends Controller
         return redirect('/picks-mcp/connections');
     }
 
-    private static function binding(): string
+    private static function binding(string $scope = self::SCOPE): string
     {
         $c = config('services.picks_mcp');
 
-        return hash('sha256', serialize([$c['client_id'], $c['client_secret'] ?? null, $c['redirect_uri'], $c['owner_id'], $c['demo_database'], self::RESOURCE, self::SCOPE, ($c['allow_write'] ?? false) === true]));
+        return hash('sha256', serialize([$c['client_id'], $c['client_secret'] ?? null, $c['redirect_uri'], $c['owner_id'], $c['demo_database'], self::RESOURCE, $scope, ($c['allow_write'] ?? false) === true]));
     }
 
     private static function audit(string $event, int $grant): void
@@ -242,8 +264,15 @@ class PicksOAuthController extends Controller
         $c = config('services.picks_mcp');
         $challenge = $request->query('code_challenge');
         $state = $request->query('state');
+        $scope = $request->query('scope', implode(' ', self::scopes()));
+        if (is_string($scope)) {
+            $requested = array_unique(preg_split('/\s+/', trim($scope)));
+            if (count($requested) === 2 && in_array(self::SCOPE, $requested, true) && in_array(self::WRITE_SCOPE, $requested, true)) {
+                $scope = self::SCOPE.' '.self::WRITE_SCOPE;
+            }
+        }
         abort_unless($request->query('client_id') === (string) $c['client_id'] && $request->query('redirect_uri') === $c['redirect_uri']
-            && $request->query('response_type') === 'code' && $request->query('scope', self::SCOPE) === self::SCOPE
+            && $request->query('response_type') === 'code' && in_array($scope, [self::SCOPE, implode(' ', self::scopes())], true)
             && $request->query('resource', self::RESOURCE) === self::RESOURCE && $request->query('code_challenge_method') === 'S256'
             && is_string($challenge) && preg_match('/^[A-Za-z0-9_-]{43}$/D', $challenge)
             && is_string($state) && $state !== '' && strlen($state) <= 1024, 400);
@@ -260,7 +289,7 @@ class PicksOAuthController extends Controller
                 && in_array('none', (array) $metadata->json('token_endpoint_auth_methods_supported', [$metadata->json('token_endpoint_auth_method')]), true), 400);
         }
 
-        return ['redirect_uri' => $c['redirect_uri'], 'challenge' => $challenge, 'state' => $state, 'binding' => self::binding()];
+        return ['redirect_uri' => $c['redirect_uri'], 'challenge' => $challenge, 'state' => $state, 'scope' => $scope, 'binding' => self::binding($scope)];
     }
 
     private function error(string $code, int $status = 400)

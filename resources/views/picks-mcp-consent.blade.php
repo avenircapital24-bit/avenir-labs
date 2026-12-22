@@ -5,7 +5,7 @@
 <main>
     <h1>Hubungkan ChatGPT ke Avenir Picks Demo?</h1>
     <p>Akses mencakup baca Watchlist Trading dan Investing serta portofolio Picks.
-        @if (config('services.picks_mcp.allow_write') === true)
+        @if ($allowWrite)
             Pencatatan keputusan dan konfirmasi entry model demo juga diizinkan.
         @else
             Operasi tulis tidak diizinkan.

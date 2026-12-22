@@ -9,7 +9,7 @@ Endpoint setelah deploy: `https://demo.researchavenir.com/api/mcp/picks` (Stream
 3. Verifikasi bahwa POST tanpa token ke endpoint mengembalikan `401` dengan `WWW-Authenticate` yang menunjuk ke metadata Picks. Pemilik akun lalu login di website demo, menyetujui akses, memasang plugin, dan menguji tiga tool baca. Access token berlaku maksimal satu jam dan bisa diperbarui melalui `grant_type=refresh_token`. Izin berlaku sampai dicabut, tersimpan di database Demo, dan tidak tergantung cache. Refresh token dirotasi setiap kali dipakai; penggunaan ulang refresh token lama mencabut grant dan semua access token terkait. Setelah deploy versi persisten, lakukan otorisasi ulang sekali karena token cache lama tidak berlaku. Binding owner, client, database dan izin harus sesuai konfigurasi saat consent; cabut grant lama sebelum perubahan konfigurasi dan segarkan cache konfigurasi.
 4. Owner dapat membuka `https://demo.researchavenir.com/picks-mcp/connections`, melihat jumlah koneksi aktif, dan mencabut seluruh izin OAuth Picks miliknya. Pencabutan juga membatalkan kode otorisasi yang sudah diterbitkan. Bearer smoke test statis terpisah; hapus `PICKS_MCP_TOKEN` dari konfigurasi jika masih aktif. Audit aplikasi mencatat persetujuan, otorisasi, refresh, pencabutan, replay dan pemanggilan tool (dengan ID grant, tanpa nilai token). Pastikan retensi log Demo sesuai kebutuhan audit. Hash refresh lama dipertahankan untuk deteksi replay.
 
-`PICKS_MCP_ALLOW_WRITE=false` (default): hanya tiga tool baca yang diumumkan dan panggilan langsung ke tool tulis ditolak. Aktifkan `true` hanya setelah persetujuan terpisah untuk uji tulis sandbox. Perubahan izin memerlukan persetujuan OAuth baru.
+`PICKS_MCP_ALLOW_WRITE=false` (default): hanya empat tool baca yang diumumkan dan panggilan langsung ke tool tulis ditolak. Aktifkan `true` hanya setelah persetujuan terpisah untuk uji tulis sandbox. Otorisasi baru harus mencakup `picks:demo picks:demo:order-desk:write`; grant baca dan token statis tidak dapat menulis. Jika client meminta hanya `picks:demo`, tetap baca-saja. Perubahan izin memerlukan persetujuan OAuth baru.
 
 `PICKS_MCP_TOKEN` tetap opsional untuk smoke test operator (acak minimal 32 karakter). Jangan masukkan ke ChatGPT atau chat; hapus setelah OAuth terverifikasi bila tidak lagi diperlukan. Jangan pilih **No authentication**.
 
@@ -21,7 +21,19 @@ Endpoint setelah deploy: `https://demo.researchavenir.com/api/mcp/picks` (Stream
 
 Jika runtime Baskara adalah [Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp), gunakan terminal resmi setelah endpoint aktif: `hermes mcp add avenir-picks-demo --url https://demo.researchavenir.com/api/mcp/picks`. Masukkan Bearer saat diminta secara lokal, lalu jalankan `hermes mcp test avenir-picks-demo`. Jangan tempel token ke WhatsApp atau argumen command. Pastikan tiga tool baca muncul pada tahap awal.
 
-`decision_id` harus stabil saat retry. `date` adalah sesi rencana; `signal` adalah sesi EOD. `target_weight` dalam persen; `reference_px`, `entry_low`, `entry_high`, `sl`, dan `tp` dalam Rp per lembar. Buy/Add wajib menyertakan zona dan SL/TP. Trim/Sell tercatat sebagai antre, tetapi tidak dapat di-fill lewat MCP sampai aturan harga jual disepakati. Admin demo dapat membatalkan antrean. Jangan berikan identitas Baskara akses admin web.
+`decision_id` harus stabil saat retry, 1–37 karakter ASCII alfanumerik, `_`, `-`. `date` adalah sesi rencana; `signal` adalah sesi EOD. `target_weight` dalam persen; `reference_px`, `entry_low`, `entry_high`, `sl`, dan `tp` dalam Rp per lembar. Buy/Add wajib menyertakan zona dan SL/TP serta kandidat konsensus dengan harga referensi yang cocok, sesi berikutnya dan rencana sebelum pembukaan. Provenance dan grant dicatat pada antrean; `usable_for_sandbox_queue` bukan bukti fill. `verified_for_order` tetap false untuk snapshot internal. Trim/Sell tercatat sebagai antre, tetapi tidak dapat di-fill lewat MCP sampai aturan harga jual disepakati. Admin demo dapat membatalkan antrean. Jangan berikan identitas Baskara akses admin web.
+
+## Histori backtest (MCP 1.2.0)
+
+`get_picks_consensus_history` menerima `from`, `to`, `dataset` (`archive` atau `reconstructed`) dan `offset` (default 0). Respons memuat periode tersedia, maksimal 10 sesi per halaman (termasuk sesi kosong), ticker, close, skor, kelompok, nama screener positif dan peringatan, provenance, serta `next_offset`. Gunakan dataset secara konsisten dan periksa snapshot ID antar halaman. Arsip menyimpan snapshot pertama yang diimpor per tanggal, bukan jaminan publikasi asli pada hari itu. Jalankan ulang exporter saat referensi Live diperbarui; arsip lama tidak ditimpa.
+
+Rekonstruksi offline pada database Demo:
+
+```bash
+runuser -u avenir -- php -d memory_limit=768M artisan picks:reconstruct-consensus 2025-01-02 2026-12-21
+```
+
+Command hanya membaca harga EOD Demo, memilih hingga 60 sesi warm-up sebelumnya, menolak duplikat, mengecualikan OHLC tidak konsisten, memakai listed shares per tanggal dan membiarkan bid/offer tidak tersedia. Hasil memakai aturan Trading saat ini, bukan skor publikasi historis. Sesi sebelum warm-up minimum 21 tidak dikembalikan. Kekurangan data, revisi harga dan perbedaan metode Bid/Offer tetap dapat memengaruhi hasil; bukan backtest point-in-time bersertifikat. Output `storage/app/picks-watchlist/reconstructed/` memuat index, JSON per sesi dan `consensus.csv`; jangan salin ke web root. Tidak mengganti snapshot Trading operasional atau sumber DA. Distribusi CSV hanya ke pihak berwenang.
 
 ## Watchlist internal Avenir
 
