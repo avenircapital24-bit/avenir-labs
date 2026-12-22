@@ -75,7 +75,7 @@ class ImportStoredEodFilesCommand extends Command
 
                 // Coba ambil tanggal dari eod_uploads database jika file tersimpan dengan nama acak
                 $dbUpload = DB::table('eod_uploads')
-                    ->where('filepath', 'like', "%{$filename}%")
+                    ->where('file_path', 'like', "%{$filename}%")
                     ->orWhere('filename', $filename)
                     ->first();
                 if ($dbUpload && $dbUpload->trading_date) {
