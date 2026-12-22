@@ -477,7 +477,7 @@ function handleReset() {
   searchQuery.value = '';
   searchFocused.value = false;
   const ents = rawOwnershipData.value?.entities || {};
-  const defKey = ents['E:BREN'] ? 'E:BREN' : (rawOwnershipData.value?.stats?.defaultKey || 'E:BRPT');
+  const defKey = ents['E:AADI'] ? 'E:AADI' : (ents['E:BREN'] ? 'E:BREN' : (rawOwnershipData.value?.stats?.defaultKey || 'E:BRPT'));
   setSelected(defKey);
   switchNavTab('shPane');
 }

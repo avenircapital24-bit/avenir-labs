@@ -29,7 +29,7 @@ const changeByFrom = shallowRef({});
 const changeByTo = shallowRef({});
 
 // Reactive UI state
-export const selectedKey = ref('E:BREN');
+export const selectedKey = ref('E:AADI');
 export const minPct = ref(1);
 export const depth = ref(2);
 export const directionMode = ref('both');
@@ -160,7 +160,8 @@ export function setOwnershipData(DATA) {
     }
     dataEmpty.value = false;
     
-    if (entities.value['E:BREN']) selectedKey.value = 'E:BREN';
+    if (entities.value['E:AADI']) selectedKey.value = 'E:AADI';
+    else if (entities.value['E:BREN']) selectedKey.value = 'E:BREN';
     else selectedKey.value = (stats.value && stats.value.defaultKey) || Object.keys(entities.value)[0] || '';
 
     const oEdges = {};
