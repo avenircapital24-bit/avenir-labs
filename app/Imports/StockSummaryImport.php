@@ -21,6 +21,20 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
     {
     }
 
+    /**
+     * Normalisasi nilai OHLC agar 0/kosong disimpan sebagai NULL (tidak fallback ke prev/max/min).
+     *
+     * @return array{open: ?float, high: ?float, low: ?float}
+     */
+    public static function normalizeOhlc(float $rawOpen, float $rawHigh, float $rawLow): array
+    {
+        return [
+            'open' => $rawOpen > 0 ? $rawOpen : null,
+            'high' => $rawHigh > 0 ? $rawHigh : null,
+            'low'  => $rawLow > 0 ? $rawLow : null,
+        ];
+    }
+
     public function model(array $row)
     {
         // Increment processed rows count
@@ -57,9 +71,7 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
         $rawHigh = !empty($row['tertinggi']) ? (float)$row['tertinggi'] : (!empty($row['high']) ? (float)$row['high'] : 0);
         $rawLow  = !empty($row['terendah']) ? (float)$row['terendah'] : (!empty($row['low']) ? (float)$row['low'] : 0);
 
-        $open = $rawOpen > 0 ? $rawOpen : ($prev > 0 ? $prev : $close);
-        $high = $rawHigh > 0 ? max($rawHigh, $close, $open) : max($close, $open);
-        $low  = $rawLow > 0 ? min($rawLow, $close, $open) : min($close, $open);
+        ['open' => $open, 'high' => $high, 'low' => $low] = self::normalizeOhlc($rawOpen, $rawHigh, $rawLow);
 
         $foreignBuy = !empty($row['foreign_buy']) ? (float)$row['foreign_buy'] : 0;
         $foreignSell = !empty($row['foreign_sell']) ? (float)$row['foreign_sell'] : 0;

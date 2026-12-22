@@ -95,12 +95,10 @@ class BreadthService
 
                             $closeVal = (float)($data['close']    ?? 0);
                             $prevVal  = (float)($data['previous'] ?? 0);
-                            $rawOpen  = isset($data['open']) && (float)$data['open'] > 0 ? (float)$data['open'] : (isset($data['open_price']) && (float)$data['open_price'] > 0 ? (float)$data['open_price'] : 0);
-                            $openVal  = $rawOpen > 0 ? $rawOpen : ($prevVal > 0 ? $prevVal : $closeVal);
-                            $rawHigh  = isset($data['high']) && (float)$data['high'] > 0 ? (float)$data['high'] : 0;
-                            $highVal  = $rawHigh > 0 ? max($rawHigh, $openVal, $closeVal) : max($openVal, $closeVal);
-                            $rawLow   = isset($data['low']) && (float)$data['low'] > 0 ? (float)$data['low'] : 0;
-                            $lowVal   = $rawLow > 0 ? min($rawLow, $openVal, $closeVal) : min($openVal, $closeVal);
+                            $rawOpen  = isset($data['open']) && is_numeric($data['open']) ? (float)$data['open'] : (isset($data['open_price']) && is_numeric($data['open_price']) ? (float)$data['open_price'] : 0);
+                            $rawHigh  = isset($data['high']) && is_numeric($data['high']) ? (float)$data['high'] : 0;
+                            $rawLow   = isset($data['low']) && is_numeric($data['low']) ? (float)$data['low'] : 0;
+                            ['open' => $openVal, 'high' => $highVal, 'low' => $lowVal] = \App\Imports\StockSummaryImport::normalizeOhlc($rawOpen, $rawHigh, $rawLow);
 
                             // Add to bulk upserts for stock_prices (now including open, high, low, foreign columns)
                             $priceUpserts[] = [

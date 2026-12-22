@@ -11,7 +11,7 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ImportStoredEodFilesCommand extends Command
 {
-    protected $signature = 'eod:import-stored-files';
+    protected $signature = 'eod:import-stored-files {--since= : Hanya proses file dengan tanggal trading >= YYYY-MM-DD}';
     protected $description = 'Meng-import semua file Excel Ringkasan Saham fisik yang tersimpan di storage/app/private ke tabel stock_prices dan foreign_flow_daily';
 
     public function handle(): int
@@ -38,6 +38,7 @@ class ImportStoredEodFilesCommand extends Command
 
         $this->info("Menemukan " . count($files) . " file Excel. Memulai import data...");
 
+        $sinceDate = $this->option('since') ? Carbon::parse($this->option('since'))->toDateString() : null;
         $importedDates = [];
 
         foreach ($files as $file) {
@@ -100,10 +101,18 @@ class ImportStoredEodFilesCommand extends Command
                         try {
                             if (is_numeric($rawDate)) {
                                 $detectedDate = Carbon::instance(ExcelDate::excelToDateTimeObject($rawDate))->toDateString();
+                            } elseif (preg_match('/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/', (string)$rawDate, $m)) {
+                                $months = ['Jan'=>'01','Feb'=>'02','Mar'=>'03','Apr'=>'04','Mei'=>'05','Jun'=>'06','Jul'=>'07','Agu'=>'08','Agt'=>'08','Sep'=>'09','Okt'=>'10','Nov'=>'11','Des'=>'12'];
+                                $monthNum = $months[substr($m[2], 0, 3)] ?? '01';
+                                $detectedDate = $m[3] . '-' . $monthNum . '-' . str_pad($m[1], 2, '0', STR_PAD_LEFT);
                             } else {
                                 $detectedDate = Carbon::parse($rawDate)->toDateString();
                             }
                         } catch (\Throwable $t) {}
+                    }
+
+                    if ($sinceDate && $detectedDate && $detectedDate < $sinceDate) {
+                        break;
                     }
 
                     $close   = (float)($row[$closeIdx] ?? 0);
@@ -112,9 +121,7 @@ class ImportStoredEodFilesCommand extends Command
                     $rawHigh = $highIdx !== false ? (float)($row[$highIdx] ?? 0) : 0;
                     $rawLow  = $lowIdx !== false ? (float)($row[$lowIdx] ?? 0) : 0;
 
-                    $open = $rawOpen > 0 ? $rawOpen : ($prev > 0 ? $prev : $close);
-                    $high = $rawHigh > 0 ? max($rawHigh, $close, $open) : max($close, $open);
-                    $low  = $rawLow > 0 ? min($rawLow, $close, $open) : min($close, $open);
+                    ['open' => $open, 'high' => $high, 'low' => $low] = \App\Imports\StockSummaryImport::normalizeOhlc($rawOpen, $rawHigh, $rawLow);
                     $vol   = $volIdx !== false ? (int)($row[$volIdx] ?? 0) : 0;
                     $val   = $valIdx !== false ? (float)($row[$valIdx] ?? 0) : 0;
                     $freq  = $freqIdx !== false ? (int)($row[$freqIdx] ?? 0) : 0;

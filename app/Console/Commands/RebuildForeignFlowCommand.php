@@ -101,9 +101,17 @@ class RebuildForeignFlowCommand extends Command
                      ? (float)$data['foreign_net']
                      : ($fBuy - $fSell);
 
+            $rawOpen = isset($data['open']) && is_numeric($data['open']) ? (float)$data['open'] : (isset($data['open_price']) && is_numeric($data['open_price']) ? (float)$data['open_price'] : 0);
+            $rawHigh = isset($data['high']) && is_numeric($data['high']) ? (float)$data['high'] : 0;
+            $rawLow  = isset($data['low']) && is_numeric($data['low']) ? (float)$data['low'] : 0;
+            ['open' => $openVal, 'high' => $highVal, 'low' => $lowVal] = \App\Imports\StockSummaryImport::normalizeOhlc($rawOpen, $rawHigh, $rawLow);
+
             $priceUpserts[$symbol] = [
                 'kode'          => $symbol,
                 'date'          => $date,
+                'open'          => $openVal,
+                'high'          => $highVal,
+                'low'           => $lowVal,
                 'close'         => (float)($data['close']    ?? 0),
                 'last_price'    => (float)($data['previous'] ?? 0),
                 'volume'        => (int)($data['volume']     ?? 0),
