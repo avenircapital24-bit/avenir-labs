@@ -19,3 +19,10 @@ Route::match(['GET', 'HEAD'], '/mcp/news', [McpSseController::class, 'handleNews
 Route::match(['POST', 'OPTIONS', 'DELETE'], '/mcp/news', [McpSseController::class, 'handleNewsMessage'])->name('api.mcp.news.root.post');
 Route::post('/mcp/news/upload-cover', [McpSseController::class, 'uploadNewsCoverEndpoint'])->name('api.mcp.news.upload-cover');
 
+Route::match(['GET', 'HEAD'], '/mcp/articles/sse', [McpSseController::class, 'handleArticlesSse'])->name('api.mcp.articles.sse');
+Route::match(['POST', 'OPTIONS'], '/mcp/articles/sse', [McpSseController::class, 'handleArticlesMessage']);
+Route::match(['POST', 'GET', 'OPTIONS', 'HEAD', 'DELETE'], '/mcp/articles/messages', [McpSseController::class, 'handleArticlesMessage'])->name('api.mcp.articles.messages');
+Route::match(['GET', 'HEAD'], '/mcp/articles', [McpSseController::class, 'handleArticlesSse'])->name('api.mcp.articles.root.get');
+Route::match(['POST', 'OPTIONS', 'DELETE'], '/mcp/articles', [McpSseController::class, 'handleArticlesMessage'])->name('api.mcp.articles.root.post');
+Route::post('/mcp/articles/upload-cover', [McpSseController::class, 'uploadArticleCoverEndpoint'])->name('api.mcp.articles.upload-cover');
+

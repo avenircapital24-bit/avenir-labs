@@ -53,6 +53,15 @@ Route::match(['POST', 'OPTIONS'], '/oauth/news/register', [\App\Http\Controllers
 Route::match(['GET', 'POST', 'OPTIONS'], '/oauth/news/authorize', [\App\Http\Controllers\Api\McpOAuthController::class, 'newsAuthorize']);
 Route::match(['POST', 'OPTIONS'], '/oauth/news/token', [\App\Http\Controllers\Api\McpOAuthController::class, 'newsToken']);
 
+// OAuth 2.0 & RFC 9728 Discovery khusus Endpoint Articles Editorial MCP (/api/mcp/articles/sse)
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-protected-resource/api/mcp/articles/sse', [\App\Http\Controllers\Api\McpOAuthController::class, 'articlesProtectedResource']);
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-protected-resource/api/mcp/articles', [\App\Http\Controllers\Api\McpOAuthController::class, 'articlesProtectedResource']);
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-authorization-server/oauth/articles', [\App\Http\Controllers\Api\McpOAuthController::class, 'articlesAuthorizationServer']);
+Route::match(['GET', 'OPTIONS'], '/oauth/articles/.well-known/oauth-authorization-server', [\App\Http\Controllers\Api\McpOAuthController::class, 'articlesAuthorizationServer']);
+Route::match(['POST', 'OPTIONS'], '/oauth/articles/register', [\App\Http\Controllers\Api\McpOAuthController::class, 'articlesRegister']);
+Route::match(['GET', 'POST', 'OPTIONS'], '/oauth/articles/authorize', [\App\Http\Controllers\Api\McpOAuthController::class, 'articlesAuthorize']);
+Route::match(['POST', 'OPTIONS'], '/oauth/articles/token', [\App\Http\Controllers\Api\McpOAuthController::class, 'articlesToken']);
+
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/katalog', [HomeController::class, 'katalog'])->name('katalog');
 Route::get('/katalog/{slug}', [HomeController::class, 'katalogDetail'])->name('katalog.detail');

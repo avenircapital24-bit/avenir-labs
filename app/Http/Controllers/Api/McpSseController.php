@@ -57,9 +57,11 @@ class McpSseController extends Controller
      */
     protected function authenticateMcp(Request $request, array $headers = [], string $scope = 'full'): ?\Illuminate\Http\JsonResponse
     {
-        $expectedToken = $scope === 'news'
-            ? (config('services.mcp.news_secret') ?: env('MCP_NEWS_SECRET_KEY'))
-            : (config('services.mcp.secret') ?: env('MCP_SECRET_KEY'));
+        $expectedToken = match ($scope) {
+            'news' => (config('services.mcp.news_secret') ?: env('MCP_NEWS_SECRET_KEY')),
+            'articles' => (config('services.mcp.articles_secret') ?: env('MCP_ARTICLES_SECRET_KEY') ?: config('services.mcp.secret') ?: env('MCP_SECRET_KEY')),
+            default => (config('services.mcp.secret') ?: env('MCP_SECRET_KEY')),
+        };
 
         if ($scope === 'news' && empty($expectedToken)) {
             $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/news/sse') . '"';
@@ -83,11 +85,14 @@ class McpSseController extends Controller
             ?: $request->query('token')
             ?: $request->header('mcp-token');
 
-        $isValidNewsOAuth = $scope === 'news' && McpOAuthController::verifyNewsOAuthToken($providedToken);
+        $isValidScopedOAuth = ($scope === 'news' && McpOAuthController::verifyNewsOAuthToken($providedToken))
+            || ($scope === 'articles' && McpOAuthController::verifyArticlesOAuthToken($providedToken));
 
-        if (!$providedToken || (!$isValidNewsOAuth && !hash_equals((string)$expectedToken, (string)$providedToken))) {
+        if (!$providedToken || (!$isValidScopedOAuth && !hash_equals((string)$expectedToken, (string)$providedToken))) {
             if ($scope === 'news') {
                 $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/news/sse') . '"';
+            } elseif ($scope === 'articles') {
+                $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/articles/sse') . '"';
             }
             return response()->json([
                 'jsonrpc' => '2.0',
@@ -111,6 +116,16 @@ class McpSseController extends Controller
     public function handleNewsMessage(Request $request)
     {
         return $this->handleMessage($request, 'news');
+    }
+
+    public function handleArticlesSse(Request $request)
+    {
+        return $this->handleSse($request, 'articles');
+    }
+
+    public function handleArticlesMessage(Request $request)
+    {
+        return $this->handleMessage($request, 'articles');
     }
 
     /**
@@ -148,7 +163,11 @@ class McpSseController extends Controller
 
             // Send 8KB padding to immediately bypass proxy and Apache output buffers
             echo ":" . str_repeat(" ", 8192) . "\n\n";
-            $baseMsgPath = $scope === 'news' ? '/api/mcp/news/messages' : '/api/mcp/messages';
+            $baseMsgPath = match ($scope) {
+                'news' => '/api/mcp/news/messages',
+                'articles' => '/api/mcp/articles/messages',
+                default => '/api/mcp/messages',
+            };
             $messageUrl = url($baseMsgPath . "?sessionId={$sessionId}" . ($queryToken ? '&token=' . urlencode((string)$queryToken) : ''));
             echo "event: endpoint\n";
             echo "data: " . $messageUrl . "\n\n";
@@ -270,8 +289,8 @@ class McpSseController extends Controller
 
             case 'resources/read':
                 $uri = $payload['params']['uri'] ?? '';
-                if ($scope === 'news' && $uri !== 'avenir://news/latest') {
-                    $resourceResult = ['contents' => [['uri' => $uri, 'mimeType' => 'text/plain', 'text' => 'Akses resource ditolak pada scope News MCP.']]];
+                if (($scope === 'news' && $uri !== 'avenir://news/latest') || $scope === 'articles') {
+                    $resourceResult = ['contents' => [['uri' => $uri, 'mimeType' => 'text/plain', 'text' => "Akses resource ditolak pada scope {$scope} MCP."]]];
                 } else {
                     $resourceResult = $this->readResource($uri);
                 }
@@ -347,8 +366,11 @@ class McpSseController extends Controller
         if ($scope === 'news') {
             return $this->getNewsToolsSchema();
         }
+        if ($scope === 'articles') {
+            return $this->getArticlesEditorialToolsSchema();
+        }
 
-        return [
+        return array_merge([
             [
                 'name' => 'calculate_stock_pe_valuation',
                 'description' => 'Menghitung analisis valuasi P/E historis emiten dengan metodologi Avenir: Point-in-time filing lag OJK, Filter P/E > 0, 10% Trimmed mean & deviasi standar terkoreksi (sigma_trim / 0.70), Persentil midpoint, dan Kisaran Wajar (mean +- 1 sigma).',
@@ -673,6 +695,78 @@ class McpSseController extends Controller
                     ]
                 ]
             ]
+        ], $this->getArticlesEditorialToolsSchema());
+    }
+
+    /**
+     * Skema Tools Editorial CMS Artikel (scoped untuk Baskara / /api/mcp/articles)
+     */
+    private function getArticlesEditorialToolsSchema(): array
+    {
+        return [
+            [
+                'name' => 'list_draft_articles',
+                'description' => 'Menampilkan daftar artikel internal yang belum tayang (draft, pending_approval, menunggu_approval, rejected). Artikel mitra dan artikel yang sudah published otomatis dikecualikan.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'status' => ['type' => 'string', 'enum' => ['all_unpublished', 'draft', 'pending_approval', 'rejected'], 'description' => 'Filter status draft/belum tayang (default: all_unpublished)'],
+                        'keyword' => ['type' => 'string', 'description' => 'Filter judul/kategori artikel (opsional)'],
+                        'limit' => ['type' => 'integer', 'description' => 'Jumlah hasil per halaman (default 30, maks 100)'],
+                        'offset' => ['type' => 'integer', 'description' => 'Offset pagination (default 0)']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'get_draft_article_detail',
+                'description' => 'Mengambil detail lengkap artikel internal yang belum tayang berdasarkan id atau slug, termasuk konten HTML/teks, status, badge Pilihan Editor, dan URL cover.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'id' => ['type' => 'integer', 'description' => 'ID artikel internal'],
+                        'slug' => ['type' => 'string', 'description' => 'Slug artikel internal']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'upload_article_cover',
+                'description' => 'Mengunggah atau mengganti cover editorial 16:9 (dikonversi ke WebP di articles-covers CMS) dari image_base64 atau image_url. Jika article_id diisi, cover langsung dipasang ke artikel internal yang belum tayang tanpa mengubah isi asli.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'article_id' => ['type' => 'integer', 'description' => 'ID artikel internal yang belum tayang (opsional; jika diisi langsung memasang cover ke artikel)'],
+                        'image_base64' => ['type' => 'string', 'description' => 'Data gambar dalam base64 atau data URI (data:image/png;base64,...)'],
+                        'image_url' => ['type' => 'string', 'description' => 'URL publik gambar (http/https) untuk diunduh & dikonversi ke WebP']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'approve_internal_article',
+                'description' => 'Menyetujui & mempublikasikan artikel internal yang belum tayang berdasarkan ID, tanpa mengubah isi asli. Mendukung pemasangan cover dan aktivasi Pilihan Editor sekaligus, dengan read-back status serta URL cover/publikasi.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['id'],
+                    'properties' => [
+                        'id' => ['type' => 'integer', 'description' => 'ID artikel internal yang akan di-approve/publish'],
+                        'is_editor_pick' => ['type' => 'boolean', 'description' => 'Jika true, aktifkan badge Pilihan Editor sebelum publish (opsional)'],
+                        'cover_image' => ['type' => 'string', 'description' => 'Path cover dari upload_article_cover (/storage/articles-covers/xxx.webp) (opsional)'],
+                        'cover_image_base64' => ['type' => 'string', 'description' => 'Data base64 / data URI gambar cover baru (opsional)'],
+                        'cover_image_url' => ['type' => 'string', 'description' => 'URL gambar eksternal cover baru (opsional)']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'set_article_editor_pick',
+                'description' => 'Mengaktifkan atau menonaktifkan badge Pilihan Editor pada artikel internal yang belum tayang berdasarkan ID (tanpa mengubah isi asli).',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['id'],
+                    'properties' => [
+                        'id' => ['type' => 'integer', 'description' => 'ID artikel internal yang belum tayang'],
+                        'is_editor_pick' => ['type' => 'boolean', 'description' => 'true untuk mengaktifkan Pilihan Editor, false untuk menghapus (default: true)']
+                    ]
+                ]
+            ],
         ];
     }
 
@@ -787,6 +881,14 @@ class McpSseController extends Controller
      */
     private function executeTool(string $toolName, array $args, string $scope = 'full'): array
     {
+        $articleEditorialTools = [
+            'list_draft_articles',
+            'get_draft_article_detail',
+            'upload_article_cover',
+            'approve_internal_article',
+            'set_article_editor_pick',
+        ];
+
         if ($scope === 'news' && !in_array($toolName, ['search_news', 'get_news_detail', 'create_news', 'update_news', 'upload_news_cover'], true)) {
             return [
                 'status' => 'error',
@@ -794,8 +896,30 @@ class McpSseController extends Controller
             ];
         }
 
+        if ($scope === 'articles' && !in_array($toolName, $articleEditorialTools, true)) {
+            return [
+                'status' => 'error',
+                'message' => "Akses ditolak: Endpoint Articles Editorial MCP hanya mengizinkan daftar/detail draft internal, upload cover, set Pilihan Editor, dan approval artikel internal yang belum tayang."
+            ];
+        }
+
         try {
             switch ($toolName) {
+                case 'list_draft_articles':
+                    return $this->toolListDraftArticles($args);
+
+                case 'get_draft_article_detail':
+                    return $this->toolGetDraftArticleDetail($args);
+
+                case 'upload_article_cover':
+                    return $this->toolUploadArticleCover($args);
+
+                case 'approve_internal_article':
+                    return $this->toolApproveInternalArticle($args);
+
+                case 'set_article_editor_pick':
+                    return $this->toolSetArticleEditorPick($args);
+
                 case 'search_news':
                     return $this->toolSearchNews($args);
 
@@ -1576,7 +1700,7 @@ class McpSseController extends Controller
      */
     private function getResourcesList(string $scope = 'full'): array
     {
-        if ($scope === 'news') {
+        if (in_array($scope, ['news', 'articles'], true)) {
             return [];
         }
         $resources = [
@@ -4016,7 +4140,316 @@ class McpSseController extends Controller
         );
     }
 
+    /**
+     * Endpoint HTTP Multipart Upload Cover khusus Articles Editorial MCP
+     */
+    public function uploadArticleCoverEndpoint(Request $request)
+    {
+        if ($authError = $this->authenticateMcp($request, [], 'articles')) {
+            return $authError;
+        }
+
+        if ($err = $this->checkMcpWritePermission('upload_article_cover')) {
+            return response()->json($err, 403);
+        }
+
+        if ($request->hasFile('image')) {
+            $request->validate(['image' => 'required|image|max:8192']);
+            $path = ImageService::uploadAsWebp($request->file('image'), 'articles-covers', 80, 1600);
+            $coverImage = '/storage/' . $path;
+            Log::info('MCP_ARTICLE_COVER_UPLOAD', ['cover_image' => $coverImage, 'ip' => $request->ip()]);
+
+            return response()->json([
+                'status' => 'success',
+                'cover_image' => $coverImage,
+                'cover_url' => url($coverImage),
+            ]);
+        }
+
+        $res = $this->saveCoverFromInput(
+            $request->input('image_base64'),
+            $request->input('image_url'),
+            'articles-covers',
+            'MCP_ARTICLE_COVER_UPLOAD'
+        );
+
+        return response()->json($res, ($res['status'] ?? '') === 'success' ? 200 : 422);
+    }
+
+    private function isInternalArticle(Article $article): bool
+    {
+        if (!$article->user_id) {
+            return true;
+        }
+
+        $user = $article->user;
+        if (!$user) {
+            return true;
+        }
+
+        if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+            return true;
+        }
+
+        return !$user->hasRole('mitra');
+    }
+
+    private function formatArticleReadBack(Article $article, bool $includeContent = false): array
+    {
+        $payload = [
+            'id' => $article->id,
+            'title' => $article->title,
+            'slug' => $article->slug,
+            'status' => $article->status,
+            'category' => $article->category,
+            'badge' => $article->badge,
+            'is_editor_pick' => $article->badge === 'Pilihan Editor',
+            'author' => $article->author ?? 'Tim Avenir Research',
+            'cover_image' => $article->cover_image,
+            'cover_url' => $article->cover_image ? url($article->cover_image) : null,
+            'has_cover' => !empty($article->cover_image),
+            'published_at' => $article->published_at?->toIso8601String(),
+            'created_at' => $article->created_at?->toIso8601String(),
+            'updated_at' => $article->updated_at?->toIso8601String(),
+            'view_url' => url("/artikel/{$article->slug}"),
+            'admin_edit_url' => url("/admin/articles/{$article->id}/edit"),
+        ];
+
+        if ($includeContent) {
+            $payload['excerpt'] = $article->excerpt;
+            $payload['primary_ticker'] = $article->primary_ticker;
+            $payload['sentiment'] = $article->sentiment;
+            $payload['is_paid'] = (bool)$article->is_paid;
+            $payload['tickers'] = $article->tickers()->pluck('symbol')->all();
+            $payload['content_text'] = $this->cleanHtmlToText($article->content ?? '');
+            $payload['content_html'] = $article->content;
+        }
+
+        return $payload;
+    }
+
+    private function findInternalUnpublishedArticle(?int $id, ?string $slug = null): array
+    {
+        if (!$id && !$slug) {
+            return [null, ['status' => 'error', 'message' => 'Parameter id atau slug artikel wajib diisi.']];
+        }
+
+        $article = $id
+            ? Article::with('user.roles')->find($id)
+            : Article::with('user.roles')->where('slug', $slug)->first();
+
+        if (!$article) {
+            return [null, ['status' => 'error', 'message' => 'Artikel tidak ditemukan.']];
+        }
+
+        if (!$this->isInternalArticle($article)) {
+            return [null, ['status' => 'error', 'message' => 'Akses ditolak: Artikel milik mitra tidak dapat dimodifikasi melalui MCP ini.']];
+        }
+
+        if ($article->status === 'published') {
+            return [null, ['status' => 'error', 'message' => 'Akses ditolak: Artikel sudah tayang (published). Kontrol akses dibatasi pada artikel internal yang belum tayang.']];
+        }
+
+        return [$article, null];
+    }
+
+    private function toolListDraftArticles(array $args): array
+    {
+        $statusFilter = strtolower(trim((string)($args['status'] ?? 'all_unpublished')));
+        $keyword = !empty($args['keyword']) ? trim((string)$args['keyword']) : null;
+        $limit = min(max((int)($args['limit'] ?? 30), 1), 100);
+        $offset = max((int)($args['offset'] ?? 0), 0);
+
+        $query = Article::query()
+            ->with('user.roles')
+            ->where(function ($q) {
+                $q->whereNull('user_id')
+                  ->orWhereHas('user.roles', fn ($rq) => $rq->whereIn('name', ['admin', 'tim_internal']))
+                  ->orWhereDoesntHave('user.roles', fn ($rq) => $rq->where('name', 'mitra'));
+            });
+
+        if ($statusFilter === 'all_unpublished') {
+            $query->where('status', '!=', 'published');
+        } elseif ($statusFilter === 'pending_approval') {
+            $query->whereIn('status', ['pending', 'pending_approval', 'menunggu_approval']);
+        } elseif (in_array($statusFilter, ['draft', 'rejected'], true)) {
+            $query->where('status', $statusFilter);
+        } else {
+            return ['status' => 'error', 'message' => 'Filter status tidak valid. Pilih: all_unpublished, draft, pending_approval, atau rejected.'];
+        }
+
+        if ($keyword) {
+            $query->where(function ($q) use ($keyword) {
+                $q->where('title', 'like', "%{$keyword}%")
+                  ->orWhere('category', 'like', "%{$keyword}%")
+                  ->orWhere('author', 'like', "%{$keyword}%");
+            });
+        }
+
+        $total = (clone $query)->count();
+        $articles = $query->orderBy('created_at', 'desc')
+            ->offset($offset)
+            ->limit($limit)
+            ->get()
+            ->map(fn (Article $a) => $this->formatArticleReadBack($a, false))
+            ->values()
+            ->all();
+
+        return [
+            'status' => 'success',
+            'total' => $total,
+            'count' => count($articles),
+            'offset' => $offset,
+            'limit' => $limit,
+            'articles' => $articles,
+        ];
+    }
+
+    private function toolGetDraftArticleDetail(array $args): array
+    {
+        $id = !empty($args['id']) ? (int)$args['id'] : null;
+        $slug = !empty($args['slug']) ? trim((string)$args['slug']) : null;
+
+        [$article, $err] = $this->findInternalUnpublishedArticle($id, $slug);
+        if ($err) {
+            return $err;
+        }
+
+        return [
+            'status' => 'success',
+            'article' => $this->formatArticleReadBack($article, true),
+        ];
+    }
+
+    private function toolUploadArticleCover(array $args): array
+    {
+        if ($err = $this->checkMcpWritePermission('upload_article_cover')) {
+            return $err;
+        }
+
+        $article = null;
+        if (!empty($args['article_id'])) {
+            [$article, $findErr] = $this->findInternalUnpublishedArticle((int)$args['article_id']);
+            if ($findErr) {
+                return $findErr;
+            }
+        }
+
+        $coverRes = $this->saveCoverFromInput(
+            isset($args['image_base64']) ? (string)$args['image_base64'] : null,
+            isset($args['image_url']) ? (string)$args['image_url'] : null,
+            'articles-covers',
+            'MCP_ARTICLE_COVER_UPLOAD'
+        );
+
+        if (($coverRes['status'] ?? '') !== 'success') {
+            return $coverRes;
+        }
+
+        if ($article) {
+            $this->deleteOldCoverIfLocal($article->cover_image, '/storage/articles-covers/');
+            $article->update(['cover_image' => $coverRes['cover_image']]);
+            $article->refresh();
+            $this->auditMcpWrite('upload_article_cover', 'article', $article->id, $article->slug, $article->status);
+
+            return [
+                'status' => 'success',
+                'message' => 'Cover artikel berhasil diunggah dan dipasang ke draft artikel.',
+                'cover_image' => $coverRes['cover_image'],
+                'cover_url' => $coverRes['cover_url'],
+                'article' => $this->formatArticleReadBack($article, false),
+            ];
+        }
+
+        return $coverRes;
+    }
+
+    private function toolApproveInternalArticle(array $args): array
+    {
+        if ($err = $this->checkMcpWritePermission('approve_internal_article')) {
+            return $err;
+        }
+
+        $id = !empty($args['id']) ? (int)$args['id'] : null;
+        [$article, $findErr] = $this->findInternalUnpublishedArticle($id);
+        if ($findErr) {
+            return $findErr;
+        }
+
+        $updates = [
+            'status' => 'published',
+            'published_at' => $article->published_at ?? now(),
+            'rejection_reason' => null,
+        ];
+
+        if (!empty($args['cover_image_base64']) || !empty($args['cover_image_url'])) {
+            $coverRes = $this->saveCoverFromInput(
+                !empty($args['cover_image_base64']) ? (string)$args['cover_image_base64'] : null,
+                !empty($args['cover_image_url']) ? (string)$args['cover_image_url'] : null,
+                'articles-covers',
+                'MCP_ARTICLE_COVER_UPLOAD'
+            );
+            if (($coverRes['status'] ?? '') !== 'success') {
+                return $coverRes;
+            }
+            $this->deleteOldCoverIfLocal($article->cover_image, '/storage/articles-covers/');
+            $updates['cover_image'] = $coverRes['cover_image'];
+        } elseif (!empty($args['cover_image'])) {
+            $coverPath = Str::limit(trim((string)$args['cover_image']), 500, '');
+            if ($coverPath !== $article->cover_image) {
+                $this->deleteOldCoverIfLocal($article->cover_image, '/storage/articles-covers/');
+            }
+            $updates['cover_image'] = $coverPath;
+        }
+
+        if (array_key_exists('is_editor_pick', $args)) {
+            $updates['badge'] = $args['is_editor_pick'] ? 'Pilihan Editor' : null;
+        }
+
+        $article->update($updates);
+        $article->refresh();
+        Cache::flush();
+
+        $this->auditMcpWrite('approve_internal_article', 'article', $article->id, $article->slug, $article->status);
+
+        return [
+            'status' => 'success',
+            'message' => 'Artikel internal berhasil di-approve dan dipublikasikan.',
+            'article' => $this->formatArticleReadBack($article, false),
+        ];
+    }
+
+    private function toolSetArticleEditorPick(array $args): array
+    {
+        if ($err = $this->checkMcpWritePermission('set_article_editor_pick')) {
+            return $err;
+        }
+
+        $id = !empty($args['id']) ? (int)$args['id'] : null;
+        [$article, $findErr] = $this->findInternalUnpublishedArticle($id);
+        if ($findErr) {
+            return $findErr;
+        }
+
+        $isEditorPick = array_key_exists('is_editor_pick', $args) ? (bool)$args['is_editor_pick'] : true;
+        $article->update(['badge' => $isEditorPick ? 'Pilihan Editor' : null]);
+        $article->refresh();
+
+        $this->auditMcpWrite('set_article_editor_pick', 'article', $article->id, $article->slug, $article->status);
+
+        return [
+            'status' => 'success',
+            'message' => $isEditorPick ? 'Artikel ditandai sebagai Pilihan Editor.' : 'Label Pilihan Editor dihapus dari artikel.',
+            'article' => $this->formatArticleReadBack($article, false),
+        ];
+    }
+
     private function saveNewsCoverFromInput(?string $base64Input, ?string $imageUrl): array
+    {
+        return $this->saveCoverFromInput($base64Input, $imageUrl, 'news-covers', 'MCP_NEWS_COVER_UPLOAD');
+    }
+
+    private function saveCoverFromInput(?string $base64Input, ?string $imageUrl, string $directory = 'news-covers', string $logTag = 'MCP_NEWS_COVER_UPLOAD'): array
     {
         $binary = null;
 
@@ -4058,13 +4491,13 @@ class McpSseController extends Controller
             return ['status' => 'error', 'message' => 'Ukuran gambar maksimal 8 MB.'];
         }
 
-        $relPath = ImageService::storeBinaryAsWebp($binary, 'news-covers', 80, 1600);
+        $relPath = ImageService::storeBinaryAsWebp($binary, $directory, 80, 1600);
         if (!$relPath) {
             return ['status' => 'error', 'message' => 'File bukan gambar yang valid (mendukung PNG, JPG, WEBP, GIF).'];
         }
 
         $coverImage = '/storage/' . $relPath;
-        Log::info('MCP_NEWS_COVER_UPLOAD', ['cover_image' => $coverImage, 'ip' => request()->ip()]);
+        Log::info($logTag, ['cover_image' => $coverImage, 'ip' => request()->ip()]);
 
         return [
             'status' => 'success',
@@ -4076,7 +4509,12 @@ class McpSseController extends Controller
 
     private function deleteOldNewsCoverIfLocal(?string $coverImage): void
     {
-        if (!$coverImage || !str_starts_with($coverImage, '/storage/news-covers/')) {
+        $this->deleteOldCoverIfLocal($coverImage, '/storage/news-covers/');
+    }
+
+    private function deleteOldCoverIfLocal(?string $coverImage, string $prefix): void
+    {
+        if (!$coverImage || !str_starts_with($coverImage, $prefix)) {
             return;
         }
         $oldPath = str_replace('/storage/', '', $coverImage);

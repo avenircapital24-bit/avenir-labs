@@ -84,6 +84,7 @@ return [
     'mcp' => [
         'secret' => env('MCP_SECRET_KEY'),
         'news_secret' => env('MCP_NEWS_SECRET_KEY'),
+        'articles_secret' => env('MCP_ARTICLES_SECRET_KEY'),
     ],
 
 ];
