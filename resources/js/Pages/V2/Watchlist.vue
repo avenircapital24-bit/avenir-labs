@@ -7,6 +7,10 @@ const props = defineProps({
     type: Object,
     default: () => ({}),
   },
+  tesisComingSoon: {
+    type: Boolean,
+    default: false,
+  },
 });
 </script>
 

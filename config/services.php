@@ -103,4 +103,12 @@ return [
         'key' => env('FRED_API_KEY'),
     ],
 
+    'watchlist' => [
+        'tesis_coming_soon' => env('WATCHLIST_TESIS_COMING_SOON'),
+    ],
+
+    'order_desk_agent' => [
+        'token' => env('ORDER_DESK_AGENT_TOKEN'),
+    ],
+
 ];

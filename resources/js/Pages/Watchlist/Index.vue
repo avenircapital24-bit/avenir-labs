@@ -35,10 +35,13 @@
                     <button :class="{ on: currentMode === 'picks' }" @click="switchMode('picks')">
                         Avenir Picks <span class="ai-new">NEW</span>
                     </button>
+                    <button :class="{ on: currentMode === 'tesis' }" @click="switchMode('tesis')">
+                        Tesis &amp; Forecast <span class="ai-new">{{ tesisComingSoon ? 'SOON' : 'NEW' }}</span>
+                    </button>
                 </div>
 
                 <!-- AI Screener & Avenir Picks Skeleton Loader (1:1 gaya Terminal) -->
-                <div v-if="(currentMode === 'ai' || currentMode === 'picks') && (aiPicksLoading || (!aiPicksData && !aiPicksError))" class="wl-skel-wrap">
+                <div v-if="(currentMode === 'ai' || currentMode === 'picks' || (currentMode === 'tesis' && !tesisComingSoon)) && (aiPicksLoading || (!aiPicksData && !aiPicksError))" class="wl-skel-wrap">
                     <div class="wl-skel-panel">
                         <div class="wl-skel-head">
                             <div class="wl-skel-head-left">
@@ -77,7 +80,7 @@
                         </div>
                     </div>
                 </div>
-                <div v-else-if="(currentMode === 'ai' || currentMode === 'picks') && aiPicksError" class="ai-picks-error">
+                <div v-else-if="(currentMode === 'ai' || currentMode === 'picks' || (currentMode === 'tesis' && !tesisComingSoon)) && aiPicksError" class="ai-picks-error">
                     <p>{{ aiPicksError }}</p>
                     <button type="button" class="retry-btn" @click="loadAiPicksData(true)">Coba lagi</button>
                 </div>
@@ -95,6 +98,14 @@
                     :uni="aiPicksData.uni"
                     :benchmarks="aiPicksData.benchmarks"
                     :investing-index="aiPicksData.investingIndex"
+                />
+
+                <WatchlistTesisForecast
+                    v-if="mountedTabs.tesis && (tesisComingSoon || aiPicksData)"
+                    v-show="currentMode === 'tesis'"
+                    :uni="aiPicksData?.uni || { days: [], e: {} }"
+                    :benchmarks="aiPicksData?.benchmarks || { ihsg: { d: [], c: [] }, lq45: { d: [], c: [] } }"
+                    :coming-soon="tesisComingSoon"
                 />
 
                 <template v-if="currentMode === 'trading' || currentMode === 'investing'">
@@ -190,6 +201,7 @@ import WatchlistStockModal from './Components/WatchlistStockModal.vue';
 import WatchlistFootnote from './Components/WatchlistFootnote.vue';
 import WatchlistAiScreener from './Components/WatchlistAiScreener.vue';
 import WatchlistPicks from './Components/WatchlistPicks.vue';
+import WatchlistTesisForecast from './Components/WatchlistTesisForecast.vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -198,16 +210,19 @@ const props = defineProps({
         default: () => ({}),
     },
     bare: { type: Boolean, default: false },
+    tesisComingSoon: { type: Boolean, default: false },
 });
 
 const initialHash = typeof window !== 'undefined' ? window.location.hash : '';
-const initialMode = initialHash === '#avenir-picks'
-    ? 'picks'
-    : initialHash === '#ai-screener'
-        ? 'ai'
-        : initialHash === '#investing'
-            ? 'investing'
-            : 'trading';
+const initialMode = initialHash === '#tesis-forecast'
+    ? 'tesis'
+    : initialHash === '#avenir-picks'
+        ? 'picks'
+        : initialHash === '#ai-screener'
+            ? 'ai'
+            : initialHash === '#investing'
+                ? 'investing'
+                : 'trading';
 
 const currentMode = ref(initialMode);
 const activeSection = ref('all');
@@ -268,22 +283,25 @@ const handleChangeDate = (newDate) => {
     });
 };
 
-const mountedTabs = ref({ ai: initialMode === 'ai', picks: initialMode === 'picks' });
+const mountedTabs = ref({ ai: initialMode === 'ai', picks: initialMode === 'picks', tesis: initialMode === 'tesis' });
 
 const switchMode = (mode) => {
     currentMode.value = mode;
     activeSection.value = 'all';
-    const hashMap = { trading: '#trading', investing: '#investing', ai: '#ai-screener', picks: '#avenir-picks' };
+    const hashMap = { trading: '#trading', investing: '#investing', ai: '#ai-screener', picks: '#avenir-picks', tesis: '#tesis-forecast' };
     try { history.replaceState(null, '', hashMap[mode] || '#trading'); } catch {}
-    if (mode === 'ai' || mode === 'picks') {
+    if (mode === 'ai' || mode === 'picks' || mode === 'tesis') {
         mountedTabs.value[mode] = true;
-        loadAiPicksData();
+        if (mode !== 'tesis' || !props.tesisComingSoon) {
+            loadAiPicksData();
+        }
     }
 };
 
 onMounted(() => {
     const h = window.location.hash;
-    if (h === '#ai-screener') switchMode('ai');
+    if (h === '#tesis-forecast') switchMode('tesis');
+    else if (h === '#ai-screener') switchMode('ai');
     else if (h === '#avenir-picks') switchMode('picks');
     else if (h === '#investing') switchMode('investing');
     else {

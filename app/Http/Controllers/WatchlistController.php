@@ -50,8 +50,14 @@ class WatchlistController extends Controller
             return $data;
         });
 
+        $tesisFlag = config('services.watchlist.tesis_coming_soon');
+        $tesisComingSoon = $tesisFlag !== null
+            ? filter_var($tesisFlag, FILTER_VALIDATE_BOOLEAN)
+            : app()->environment('production');
+
         return Inertia::render('V2/Watchlist', [
             'watchlist' => $data,
+            'tesisComingSoon' => $tesisComingSoon,
         ]);
     }
 
