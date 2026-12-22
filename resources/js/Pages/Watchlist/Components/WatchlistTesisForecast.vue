@@ -292,4 +292,17 @@ html[data-theme=light] .bt-box,html[data-theme=light] .bt-card,html[data-theme=l
 
 /* produksi: sembunyikan catatan internal */
 .dkWarn,.konsnote,.ai-how,.ai-data-note,#tfNarrNote,.tf-src,.at-chart-footer,.at-benchmark-source,.at-rules-strip,#apMethod,.apx-hint,#apTableFoot,#aiAssist.off{display:none!important}
+
+/* Penyelarasan UI/UX dengan card Watchlist & Avenir Picks + Icon Ticker */
+.tf-card,.tf-box,.tf-chart,.tf-calib,.tf-note,.tf-empty{background:#141f18;border-color:#26392c;border-radius:8px}
+.tf-card{transition:border-color .16s ease,background .16s ease,transform .16s ease}
+.tf-card:hover{border-color:#3f5e48;background:#19281f;transform:translateY(-1px)}
+.tf-ctl select,.tf-btn{border-radius:6px}
+.tf-sym-wrap{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.tf-head-main{display:flex;align-items:flex-start;gap:12px}
+.tf-head-main .tf-logo-wrap{width:34px;height:34px;margin-top:2px}
+.tf-head-main .tf-logo-img,.tf-head-main .tf-logo-fallback{width:34px;height:34px;border-radius:8px;font-size:13px}
+.tf-logo-wrap{width:24px;height:24px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center}
+.tf-logo-img{width:24px;height:24px;border-radius:6px;object-fit:contain;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06)}
+.tf-logo-fallback{width:24px;height:24px;border-radius:6px;background:rgba(16,185,129,.18);color:#34d399;font-weight:700;font-size:10px;display:inline-flex;align-items:center;justify-content:center;text-transform:uppercase}
 </style>

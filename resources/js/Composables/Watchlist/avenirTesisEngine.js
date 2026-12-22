@@ -341,6 +341,11 @@ const state={at:N-1,sel:null,minScore:3};
 let host=null;
 function list(){return picksEngine.consensus(state.at,state.minScore).map(it=>build(it,state.at)).filter(Boolean);}
 function tagCls(b){return b==='Bullish'?'tf-up':b==='Bearish'?'tf-dn':'tf-flat';}
+function logoHTML(symbol){
+ const cleanSym=esc(String(symbol||'').replace(/\.JK$/i,''));
+ const fallback=cleanSym.slice(0,2);
+ return `<span class="tf-logo-wrap"><img src="https://assets.stockbit.com/logos/companies/${cleanSym}.png" class="tf-logo-img" alt="${cleanSym}" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'" /><span class="tf-logo-fallback" style="display:none">${fallback}</span></span>`;
+}
 function renderList(){
  const items=list(),opts=[];for(let i=N-1;i>=Math.max(MINI+5,N-40);i--)opts.push(`<option value="${i}"${i===state.at?' selected':''}>${dLong(U.days[i])}</option>`);
  const past=state.at+H<N;
@@ -350,7 +355,7 @@ function renderList(){
  ${past?`<p class="tf-note">Tanggal lampau: realisasi 10 sesi sesudahnya sudah diketahui dan ditampilkan apa adanya.</p>`:''}
  <div id="tfCalib"></div>
  ${items.length?`<div class="tf-grid">${items.map(T=>{const f=T.fc,real=past&&E[T.sym].c[T.at+H]>0?E[T.sym].c[T.at+H]:null;return `<button type="button" class="tf-card" data-tf="open" data-s="${T.sym}">
-  <span class="tf-row"><b class="tf-sym">${T.sym}</b><span class="tf-tag ${tagCls(f&&f.bias)}">${f?f.bias:'–'}</span></span>
+  <span class="tf-row"><span class="tf-sym-wrap">${logoHTML(T.sym)}<b class="tf-sym">${T.sym}</b></span><span class="tf-tag ${tagCls(f&&f.bias)}">${f?f.bias:'–'}</span></span>
   <span class="tf-name">${esc(T.name)}</span>
   <span class="tf-row"><span class="tf-px">Rp${rp(T.c)}</span><span class="${T.chg>=0?'tf-up':'tf-dn'}">${pct(T.chg)}</span></span>
   <span class="tf-kv"><span>Struktur</span><b>${T.st.k}</b></span>
@@ -438,7 +443,7 @@ function renderDetail(sym){
  const f=T.fc,lv=T.lv,past=state.at+H<N,real=past&&E[sym].c[state.at+H]>0?E[sym].c[state.at+H]:null;
  host.innerHTML=`<section class="tf">
  <button type="button" class="tf-back" data-tf="back">← Semua tesis ${dLong(T.date)}</button>
- <header class="tf-head"><div><p class="tf-kick">${T.sym} · KONSENSUS +${T.item.net} · ${T.st.k}</p><h1>${esc(T.name)}</h1><p class="tf-sub">Penutupan ${dLong(T.date)} Rp${rp(T.c)} (${pct(T.chg)}). Masuk konsensus sejak ${dLong(T.item.entryDate)}, umur ${T.item.age} sesi.</p></div>
+ <header class="tf-head"><div class="tf-head-main">${logoHTML(T.sym)}<div><p class="tf-kick">${T.sym} · KONSENSUS +${T.item.net} · ${T.st.k}</p><h1>${esc(T.name)}</h1><p class="tf-sub">Penutupan ${dLong(T.date)} Rp${rp(T.c)} (${pct(T.chg)}). Masuk konsensus sejak ${dLong(T.item.entryDate)}, umur ${T.item.age} sesi.</p></div></div>
  <div class="tf-ctl"><button type="button" class="tf-btn" data-tf="copy">Salin teks Telegram</button><button type="button" class="tf-btn tf-main" data-tf="png">Unduh grafik PNG</button></div></header>
  <div class="tf-split"><div class="tf-chart tf-ic" id="tfChart"></div>
  <div class="tf-side">
