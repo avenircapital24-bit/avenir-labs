@@ -2602,8 +2602,8 @@ function drawTrx(tk){
     row('Harga terakhir vs VWAP',pf(S.last_vs_vwap),S.last_vs_vwap>=0?C.grn:C.red)+
     row('Sesi diperdagangkan',S.days+' hari');
   $('trxStat2').innerHTML=
-    row('Volume hari naik','Rp '+nf(S.upvol,1)+' M lembar',C.grn)+
-    row('Volume hari turun','Rp '+nf(S.dnvol,1)+' M lembar',C.red)+
+    row('Volume hari naik',nf(S.upvol,1)+' M lembar',C.grn)+
+    row('Volume hari turun',nf(S.dnvol,1)+' M lembar',C.red)+
     row('Rasio naik : turun',nf(S.updn_ratio),S.updn_ratio>=1?C.grn:C.red)+
     row('Rentang harian rata-rata',nf(S.avg_rng)+'%')+
     row('Rentang harian maks',nf(S.max_rng)+'%',C.amb)+

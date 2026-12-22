@@ -179,8 +179,15 @@ function formatQrealFallback(qData) {
     const cogsCalc = (gp !== undefined && gp !== null && rev !== undefined && rev !== null) ? (gp - rev) : null;
     const opexCalc = (op !== undefined && op !== null && gp !== undefined && gp !== null) ? (op - gp) : null;
 
+    const rawLbl = String(lbl ?? '').trim();
+    const match4 = rawLbl.match(/(\d{4})/);
+    const match2 = !match4 ? rawLbl.match(/\b(\d{2})\b/) : null;
+    const parsedYear = match4
+      ? parseInt(match4[1], 10)
+      : (match2 ? 2000 + parseInt(match2[1], 10) : (2025 - idx));
+
     return {
-      year: parseInt(String(lbl).replace('12M ', '')) || (2025 - idx),
+      year: parsedYear,
       period: 'FY',
       period_type: 'Annual',
       revenue: rev,
