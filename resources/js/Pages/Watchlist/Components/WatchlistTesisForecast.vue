@@ -21,21 +21,31 @@ const props = defineProps({
   uni: { type: Object, required: true },
   benchmarks: { type: Object, default: () => ({ ihsg: { d: [], c: [] }, lq45: { d: [], c: [] } }) },
   comingSoon: { type: Boolean, default: false },
+  selectedDate: { type: String, default: '' },
 });
 
 const hostEl = ref(null);
 let mounted = false;
+let tesisEngine = null;
 
 function initEngine() {
   if (props.comingSoon || mounted || !hostEl.value || !props.uni?.days?.length) return;
   mounted = true;
   const picksEngine = createAvenirPicksEngine(props.uni, props.benchmarks || { ihsg: { d: [], c: [] }, lq45: { d: [], c: [] } });
-  const tesisEngine = createAvenirTesisEngine(props.uni, picksEngine, hostEl.value);
+  tesisEngine = createAvenirTesisEngine(props.uni, picksEngine, hostEl.value);
+  if (props.selectedDate) {
+    tesisEngine.setDate(props.selectedDate);
+  }
   tesisEngine.open();
 }
 
 onMounted(initEngine);
 watch(() => [props.uni, props.comingSoon], initEngine);
+watch(() => props.selectedDate, (newDate) => {
+  if (tesisEngine && newDate) {
+    tesisEngine.setDate(newDate);
+  }
+});
 </script>
 
 <style scoped>

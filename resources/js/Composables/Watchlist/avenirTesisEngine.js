@@ -504,10 +504,14 @@ function onChange(e){
  if(e.target.id==='tfDate'){state.at=Number(e.target.value);state.sel=null;renderList();}
  if(e.target.id==='tfMin'){state.minScore=Number(e.target.value);state.sel=null;renderList();}
 }
+function setDate(dateStr){
+ const idx=dateStr?U.days.indexOf(dateStr):-1;
+ if(idx>=0&&idx!==state.at){state.at=idx;state.sel=null;if(host)renderList();}
+}
 function open(){
  if(!host){host=hostEl;host.addEventListener('click',onClick);host.addEventListener('change',onChange);}
  if(!host.innerHTML)host.innerHTML='<div class="loading"><span class="spin"></span>Menyusun tesis…</div>';
  setTimeout(()=>state.sel?renderDetail(state.sel):renderList(),10);
 }
-return {bank,CFG,calibStats,open,build,forecast,levels,telegramText,state};
+return {bank,CFG,calibStats,open,setDate,build,forecast,levels,telegramText,state};
 }

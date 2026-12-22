@@ -106,6 +106,7 @@
                     :uni="aiPicksData?.uni || { days: [], e: {} }"
                     :benchmarks="aiPicksData?.benchmarks || { ihsg: { d: [], c: [] }, lq45: { d: [], c: [] } }"
                     :coming-soon="tesisComingSoon"
+                    :selected-date="selectedDate || watchlist?.trade_date || ''"
                 />
 
                 <template v-if="currentMode === 'trading' || currentMode === 'investing'">
