@@ -10,6 +10,11 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Tabel kosong (instalasi baru, tes SQLite) tidak punya baris yang perlu diperbaiki.
+        if (!DB::table('stock_prices')->exists()) {
+            return;
+        }
+
         DB::statement("
             UPDATE stock_prices 
             SET open = CASE WHEN open > 0 THEN open WHEN last_price > 0 THEN last_price ELSE close END,
