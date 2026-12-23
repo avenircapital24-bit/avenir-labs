@@ -61,7 +61,23 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'google_id',
+        'google2fa_secret',
+        'recovery_codes',
     ];
+
+    /**
+     * Data penulis yang dipakai halaman publik. Kolom lain di akun tidak perlu ikut terkirim ke browser.
+     */
+    public const PUBLIC_AUTHOR_FIELDS = ['name', 'profile_photo_url'];
+
+    /**
+     * Batasi hasil serialisasi akun ini ke data penulis publik. Pakai untuk tiap penulis yang dikirim ke halaman publik.
+     */
+    public function asPublicAuthor(): static
+    {
+        return $this->setVisible(self::PUBLIC_AUTHOR_FIELDS);
+    }
 
     protected $appends = [
         'profile_photo_url',
