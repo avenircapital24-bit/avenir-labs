@@ -33,7 +33,7 @@ class SitemapController extends Controller
 
         $latestNews = News::where('status', 'published')->latest('updated_at')->first(['updated_at']);
         $latestArticle = Article::where('status', 'published')->latest('updated_at')->first(['updated_at']);
-        $latestResearch = Research::latest('updated_at')->first(['updated_at']);
+        $latestResearch = Research::tayang()->latest('updated_at')->first(['updated_at']);
 
         $nowAtom = now()->toAtomString();
         $newsLastMod = $latestNews && $latestNews->updated_at ? $latestNews->updated_at->toAtomString() : $nowAtom;
@@ -98,7 +98,7 @@ class SitemapController extends Controller
             ['loc' => $baseUrl . '/kode-etik-analis',   'changefreq' => 'monthly', 'priority' => '0.4'],
         ];
 
-        $researches = Research::select(['slug', 'updated_at', 'date'])
+        $researches = Research::tayang()->select(['slug', 'updated_at', 'date'])
             ->whereNotNull('slug')
             ->where('slug', '!=', '')
             ->latest('date')

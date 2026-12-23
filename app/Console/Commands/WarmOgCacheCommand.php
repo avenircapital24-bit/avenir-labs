@@ -34,7 +34,7 @@ class WarmOgCacheCommand extends Command
         $count = 0;
 
         // 1. Research Catalog
-        $researches = Research::all();
+        $researches = Research::tayang()->get();
         $this->info("Processing {$researches->count()} Research items...");
         foreach ($researches as $research) {
             $rawImage = $research->og_image ?? $research->cover_image ?? $research->image ?? null;

@@ -17,7 +17,7 @@ class HomeController extends Controller
     public function index()
     {
         // 1. Fetch Research as Research Desk
-        $dbResearches = \App\Models\Research::with('emiten')
+        $dbResearches = \App\Models\Research::tayang()->with('emiten')
             ->whereNotNull('ticker')
             ->where('ticker', '!=', '')
             ->orderBy('date', 'desc')
@@ -137,7 +137,7 @@ class HomeController extends Controller
      */
     public function katalog()
     {
-        $researchCollection = Research::with(['author', 'emiten'])->select([
+        $researchCollection = Research::tayang()->with(['author', 'emiten'])->select([
             'id',
             'title',
             'ticker',
@@ -217,7 +217,7 @@ class HomeController extends Controller
         // Redirect legacy slugs to modern normalized slugs for consistency and SEO
         if (preg_match('/-[a-f0-9]{13}$/', $slug)) {
             $cleanSlug = preg_replace('/-[a-f0-9]{13}$/', '', $slug);
-            $target = Research::where('slug', $cleanSlug)->first();
+            $target = Research::tayang()->where('slug', $cleanSlug)->first();
             if ($target) {
                 return redirect()->route('katalog.detail', $target->slug, 301);
             }
@@ -229,9 +229,14 @@ class HomeController extends Controller
         if (!$research && is_numeric($slug)) {
             $research = Research::with(['author', 'emiten'])->find((int) $slug);
             // Redirect ke URL slug jika ditemukan
-            if ($research && $research->slug) {
+            if ($research && $research->slug && $research->bolehDibukaOleh(auth()->user())) {
                 return redirect()->route('katalog.detail', ['slug' => $research->slug], 301);
             }
+        }
+
+        // Riset yang belum tayang diperlakukan sama seperti tidak ada, kecuali buat admin, tim internal, dan penulisnya
+        if ($research && ! $research->bolehDibukaOleh(auth()->user())) {
+            $research = null;
         }
 
         if (!$research) {
@@ -338,7 +343,7 @@ class HomeController extends Controller
         }
         $content = $this->cleanHtmlForDarkMode($content);
 
-        $relatedResearches = Research::where('id', '!=', $research->id)
+        $relatedResearches = Research::tayang()->where('id', '!=', $research->id)
             ->when($research->sector, function ($q) use ($research) {
                 $q->orderByRaw('CASE WHEN sector = ? THEN 0 ELSE 1 END', [$research->sector]);
             })
@@ -508,8 +513,8 @@ class HomeController extends Controller
 
         if (!$article) {
             // Fallback 1: Cek apakah slug ini sebenarnya Research di katalog (e.g. /artikel/dewa -> /katalog/dewa)
-            $research = Research::where('slug', $slug)
-                ->orWhere('ticker', strtoupper($slug))
+            $research = Research::tayang()
+                ->where(fn ($q) => $q->where('slug', $slug)->orWhere('ticker', strtoupper($slug)))
                 ->first();
             if ($research && !empty($research->slug)) {
                 return redirect()->route('katalog.detail', ['slug' => $research->slug], 301);
@@ -875,7 +880,7 @@ class HomeController extends Controller
                 return redirect()->route('artikel.detail', ['slug' => $article->slug], 301);
             }
 
-            $research = Research::where('slug', $slug)->first();
+            $research = Research::tayang()->where('slug', $slug)->first();
             if ($research && !empty($research->slug)) {
                 return redirect()->route('katalog.detail', ['slug' => $research->slug], 301);
             }
@@ -1054,7 +1059,9 @@ class HomeController extends Controller
                     'articles as articles_count' => function ($query) {
                         $query->where('status', 'published');
                     },
-                    'researches as researches_count'
+                    'researches as researches_count' => function ($query) {
+                        $query->where('status', 'published');
+                    }
                 ]);
             }])
             ->where('is_verified', true)
@@ -1113,7 +1120,7 @@ class HomeController extends Controller
 
         abort_unless($user->partner && $user->hasAnyRole(['mitra', 'kontributor']), 404);
 
-        $researches = Research::query()
+        $researches = Research::tayang()
             ->where('author_id', $user->id)
             ->orderByDesc('date')
             ->orderByDesc('created_at')
@@ -1424,7 +1431,7 @@ class HomeController extends Controller
     {
         $trialLimit = max(0, (int) \App\Models\Setting::getValue('trial_riset_limit', 999));
 
-        return Research::where('is_premium', true)
+        return Research::tayang()->where('is_premium', true)
             ->whereNotNull('pdf_path')
             ->where('pdf_path', '!=', '')
             ->orderByRaw("COALESCE(NULLIF(date, ''), created_at) DESC")
@@ -1442,6 +1449,7 @@ class HomeController extends Controller
     public function downloadKatalogPdf($id)
     {
         $research = \App\Models\Research::findOrFail($id);
+        abort_unless($research->bolehDibukaOleh(auth()->user()), 404);
 
         $isSubscriber = false;
         $isUnlocked = false;

@@ -25,7 +25,7 @@ class BookmarkController extends Controller
         $bookmarks = ResearchBookmark::where('user_id', $userId)
             ->with([
                 'research' => function ($query) {
-                    $query->with(['author', 'emiten'])
+                    $query->tayang()->with(['author', 'emiten'])
                         ->withCount(['likes', 'polyComments', 'comments', 'shares']);
                 }
             ])
@@ -118,7 +118,7 @@ class BookmarkController extends Controller
      */
     public function toggle(Request $request, int $id): \Illuminate\Http\JsonResponse
     {
-        $research = Research::findOrFail($id);
+        $research = Research::tayang()->findOrFail($id);
         $userId = auth()->id();
 
         $existing = ResearchBookmark::where('research_id', $research->id)
