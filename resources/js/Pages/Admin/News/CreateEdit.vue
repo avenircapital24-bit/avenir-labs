@@ -15,6 +15,7 @@ import 'quill-better-table/dist/quill-better-table.css';
 
 import Cropper from 'cropperjs';
 import 'cropperjs/dist/cropper.css';
+import Swal from 'sweetalert2';
 
 try {
   if (Quill && typeof Quill.register === 'function') {
@@ -61,7 +62,7 @@ const form = useForm({
   published_at: props.news?.published_at ? new Date(new Date(props.news.published_at).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16),
   status: props.news?.status || 'published',
   is_paid: props.news?.is_paid ? true : false,
-  image: '',
+  image: null,
   seo_title: props.news?.seo_title || '',
   meta_description: props.news?.meta_description || '',
   seo_keywords: props.news?.seo_keywords || '',
@@ -139,7 +140,7 @@ const processBase64ImagesInContent = async (htmlContent) => {
   for (const img of imgs) {
     const base64Src = img.getAttribute('src');
     try {
-      const res = await fetch(route('mitra.articles.upload-base64'), {
+      const res = await fetch(route('admin.articles.upload-base64'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -160,7 +161,11 @@ const processBase64ImagesInContent = async (htmlContent) => {
   return doc.body.innerHTML;
 };
 
+const errorBannerRef = ref(null);
+
 const submit = async () => {
+  form.clearErrors();
+
   let html = form.content;
   if (!isRawHtmlMode.value && quillInstance.value?.root) {
     html = quillInstance.value.root.innerHTML;
@@ -173,7 +178,33 @@ const submit = async () => {
 
   const options = {
     forceFormData: true,
-    preserveScroll: true
+    preserveScroll: true,
+    onSuccess: () => {
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: isEdit ? 'Berita berhasil diperbarui!' : 'Berita berhasil disimpan!',
+        showConfirmButton: false,
+        timer: 2500,
+        background: '#121614',
+        color: '#f8fafc'
+      });
+    },
+    onError: (errors) => {
+      const firstMsg = Object.values(errors || {})[0] || 'Mohon periksa kembali kolom yang bertanda merah.';
+      Swal.fire({
+        icon: 'error',
+        title: 'Gagal Menyimpan Berita',
+        text: firstMsg,
+        confirmButtonColor: '#10b981',
+        background: '#121614',
+        color: '#f8fafc'
+      });
+      if (errorBannerRef.value) {
+        errorBannerRef.value.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
   };
 
   if (isEdit) {
@@ -700,7 +731,7 @@ const uploadAndInsertImage = async (file) => {
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
   try {
-    const res = await fetch(route('mitra.articles.upload-editor-image'), {
+    const res = await fetch(route('admin.articles.upload-image'), {
       method: 'POST',
       headers: {
         'X-CSRF-TOKEN': csrfToken,
@@ -976,8 +1007,22 @@ const openPreviewModal = () => {
         </div>
       </div>
 
-      <form @submit.prevent="submit" class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
+      <form @submit.prevent="submit" novalidate class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
         <div class="p-6 md:p-8 space-y-6">
+          <div
+            v-if="Object.keys(form.errors).length > 0"
+            ref="errorBannerRef"
+            class="bg-rose-950/50 border border-rose-500/40 rounded-xl p-4 text-sm text-rose-200 flex items-start gap-3"
+          >
+            <AlertTriangle class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+            <div>
+              <p class="font-bold text-rose-300">Gagal menyimpan berita. Periksa kolom berikut:</p>
+              <ul class="list-disc list-inside mt-1 space-y-0.5 text-xs">
+                <li v-for="(msg, field) in form.errors" :key="field">{{ msg }}</li>
+              </ul>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Title -->
             <div class="space-y-1 md:col-span-2">
@@ -1010,7 +1055,9 @@ const openPreviewModal = () => {
                 <option value="Energi">Energi</option>
                 <option value="Green Energy">Green Energy</option>
                 <option value="Teknologi">Teknologi</option>
+                <option value="Kripto">Kripto</option>
               </select>
+              <div v-if="form.errors.category" class="text-xs text-rose-500 font-semibold">{{ form.errors.category }}</div>
             </div>
             
             <div class="space-y-1">
@@ -1024,6 +1071,7 @@ const openPreviewModal = () => {
                 <option value="neutral">Netral</option>
                 <option value="negative">Negatif</option>
               </select>
+              <div v-if="form.errors.sentiment" class="text-xs text-rose-500 font-semibold">{{ form.errors.sentiment }}</div>
             </div>
 
             <!-- Source & URL -->
@@ -1036,6 +1084,7 @@ const openPreviewModal = () => {
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
                 placeholder="Contoh: Avenir Research"
               />
+              <div v-if="form.errors.source" class="text-xs text-rose-500 font-semibold">{{ form.errors.source }}</div>
             </div>
 
             <div class="space-y-1">
@@ -1047,6 +1096,7 @@ const openPreviewModal = () => {
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
                 placeholder="https://..."
               />
+              <div v-if="form.errors.source_url" class="text-xs text-rose-500 font-semibold">{{ form.errors.source_url }}</div>
             </div>
 
             <!-- Date & Status -->
@@ -1058,6 +1108,7 @@ const openPreviewModal = () => {
                 type="datetime-local" 
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all"
               />
+              <div v-if="form.errors.published_at" class="text-xs text-rose-500 font-semibold">{{ form.errors.published_at }}</div>
             </div>
 
             <div class="space-y-1">
@@ -1070,6 +1121,7 @@ const openPreviewModal = () => {
                 <option value="published">Published</option>
                 <option value="draft">Draft</option>
               </select>
+              <div v-if="form.errors.status" class="text-xs text-rose-500 font-semibold">{{ form.errors.status }}</div>
             </div>
             
             <div class="space-y-1 flex items-center pt-5">
@@ -1116,6 +1168,7 @@ const openPreviewModal = () => {
                   </div>
                 </div>
               </div>
+              <div v-if="form.errors.image" class="text-xs text-rose-500 font-semibold mt-1">{{ form.errors.image }}</div>
             </div>
           </div>
 
@@ -1127,6 +1180,7 @@ const openPreviewModal = () => {
               rows="3"
               class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all resize-none"
             ></textarea>
+            <div v-if="form.errors.excerpt" class="text-xs text-rose-500 font-semibold">{{ form.errors.excerpt }}</div>
           </div>
 
           <!-- Professional Rich Text Editor Section -->
@@ -1384,7 +1438,7 @@ const openPreviewModal = () => {
             class="inline-flex items-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
           >
             <Save class="w-4 h-4 mr-2" />
-            {{ isEdit ? 'Perbarui Berita' : 'Simpan Berita' }}
+            {{ form.processing ? 'Menyimpan...' : (isEdit ? 'Perbarui Berita' : 'Simpan Berita') }}
           </button>
         </div>
       </form>
