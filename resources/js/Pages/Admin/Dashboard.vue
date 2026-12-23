@@ -335,26 +335,26 @@ const getHeatmapClass = (day, hour) => {
   <Head title="Admin Dashboard" />
 
   <AdminLayout>
-    <div class="-mx-3 space-y-4 pb-12 sm:mx-0 sm:space-y-6">
+    <div id="admin-dashboard" class="-mx-3 space-y-4 pb-12 sm:mx-0 sm:space-y-6">
       <!-- Title Page -->
       <div class="flex items-center justify-between">
         <div>
           <h2 class="text-2xl sm:text-[28px] font-extrabold tracking-tight text-white flex items-center gap-2">
             Halo, Avenir <span class="text-xl sm:text-2xl">👋</span>
           </h2>
-          <p class="text-xs sm:text-sm text-slate-400 mt-1">Sistem pemantauan dan analitik Avenir Research.</p>
+          <p class="admin-dashboard-description text-xs sm:text-sm text-slate-400 mt-1">Sistem pemantauan dan analitik Avenir Research.</p>
         </div>
       </div>
 
       <!-- Filter Tabs -->
       <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 border-b border-emerald-950/30 pb-4">
-        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mr-1 sm:mr-2">Views Filter:</div>
+        <div class="admin-dashboard-filter-label text-[10px] font-bold text-slate-500 uppercase tracking-widest mr-1 sm:mr-2">Views Filter:</div>
         <button 
           v-for="filter in filters" 
           :key="filter"
           @click="activeFilter = filter"
           :class="[
-            'px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[10px] sm:text-xs transition-all',
+            'admin-dashboard-filter px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[10px] sm:text-xs transition-all',
             activeFilter === filter 
               ? 'border border-emerald-500 bg-emerald-500 text-white font-bold'
               : 'border border-emerald-950/50 bg-[#121614] text-slate-300 hover:border-emerald-700 font-semibold'
@@ -365,7 +365,7 @@ const getHeatmapClass = (day, hour) => {
       </div>
 
       <!-- Stats Grid (6 cards) -->
-      <div class="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-6">
+      <div class="admin-stat-grid grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-6">
         <div class="min-h-[92px] bg-[#0f3823] border border-[#0f3823] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
           <div class="text-[11px] font-semibold text-emerald-300 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <span>⚡</span> Total Akun
@@ -702,7 +702,7 @@ const getHeatmapClass = (day, hour) => {
                   v-show="arc.pct > 0" class="transition-all duration-500 ease-out" />
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span class="text-[28px] sm:text-[32px] font-black font-mono tabular-nums text-white">{{ totalUsers.toLocaleString('id-ID') }}</span>
+                <span class="admin-dashboard-summary-value text-[28px] sm:text-[32px] font-black font-mono tabular-nums text-white">{{ totalUsers.toLocaleString('id-ID') }}</span>
                 <span class="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Total User</span>
               </div>
             </div>
@@ -730,7 +730,7 @@ const getHeatmapClass = (day, hour) => {
             <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl flex items-center justify-between">
               <div>
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Estimated MRR</div>
-                <div class="text-[28px] sm:text-[32px] font-black text-emerald-500 font-mono tabular-nums"><span class="text-sm">Rp</span> 5.9M</div>
+                <div class="admin-dashboard-financial-value text-[28px] sm:text-[32px] font-black text-emerald-500 font-mono tabular-nums"><span class="text-sm">Rp</span> 5.9M</div>
               </div>
               <div class="w-12 h-12 rounded-full border-4 border-emerald-900 flex items-center justify-center">
                 <Award class="w-5 h-5 text-emerald-500" />
@@ -740,14 +740,14 @@ const getHeatmapClass = (day, hour) => {
             <div class="grid grid-cols-2 gap-4">
               <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl">
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Conversion Rate</div>
-                <div class="text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">5.0<span class="text-slate-400">%</span></div>
+                <div class="admin-dashboard-financial-value text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">5.0<span class="text-slate-400">%</span></div>
                 <div class="w-full bg-slate-800 h-1.5 mt-3 rounded overflow-hidden">
                   <div class="bg-emerald-500 h-full" style="width: 5%"></div>
                 </div>
               </div>
               <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl">
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Trial Drop-off</div>
-                <div class="text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">87.4<span class="text-slate-400">%</span></div>
+                <div class="admin-dashboard-financial-value text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">87.4<span class="text-slate-400">%</span></div>
                 <div class="w-full bg-slate-800 h-1.5 mt-3 rounded overflow-hidden">
                   <div class="bg-rose-500 h-full" style="width: 87.4%"></div>
                 </div>
@@ -805,7 +805,7 @@ const getHeatmapClass = (day, hour) => {
             <div class="flex items-center justify-between border-b border-emerald-800/40 pb-4 mb-4">
               <div>
                 <div class="text-[10px] font-bold text-emerald-500 uppercase tracking-widest mb-1">Tim Avenir</div>
-                <div class="text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">Rp 0</div>
+                <div class="admin-dashboard-financial-value text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">Rp 0</div>
               </div>
               <div class="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold rounded-full">CURRENT POOL</div>
             </div>
@@ -927,7 +927,7 @@ const getHeatmapClass = (day, hour) => {
             <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl flex items-center justify-between transition hover:border-emerald-500/30">
               <div>
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Total Likes</div>
-                <div class="text-[28px] sm:text-[32px] font-black text-emerald-500 font-mono tabular-nums">{{ totalLikes.toLocaleString('id-ID') }}</div>
+                <div class="admin-dashboard-summary-value text-[28px] sm:text-[32px] font-black text-emerald-500 font-mono tabular-nums">{{ totalLikes.toLocaleString('id-ID') }}</div>
               </div>
               <div class="w-10 h-10 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
                  <span class="text-emerald-500 text-sm">👍</span>
@@ -936,7 +936,7 @@ const getHeatmapClass = (day, hour) => {
             <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl flex items-center justify-between transition hover:border-blue-500/30">
               <div>
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Total Comments</div>
-                <div class="text-[28px] sm:text-[32px] font-black text-blue-500 font-mono tabular-nums">{{ totalComments.toLocaleString('id-ID') }}</div>
+                <div class="admin-dashboard-summary-value text-[28px] sm:text-[32px] font-black text-blue-500 font-mono tabular-nums">{{ totalComments.toLocaleString('id-ID') }}</div>
               </div>
               <div class="w-10 h-10 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
                  <span class="text-blue-500 text-sm">💬</span>
@@ -948,7 +948,7 @@ const getHeatmapClass = (day, hour) => {
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                   Overall Score
                 </div>
-                <div class="text-3xl font-black text-white font-mono">{{ totalEngagement.toLocaleString('id-ID') }}</div>
+                <div class="admin-dashboard-summary-value text-3xl font-black text-white font-mono">{{ totalEngagement.toLocaleString('id-ID') }}</div>
               </div>
               <div class="w-12 h-12 rounded-full bg-emerald-500 flex items-center justify-center shadow-lg shadow-emerald-500/40 border-2 border-emerald-300/20">
                  <span class="text-white font-bold text-lg">⚡</span>
@@ -985,11 +985,11 @@ const getHeatmapClass = (day, hour) => {
             <div class="grid grid-cols-2 gap-4 mt-6">
               <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl">
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Conversion Rate</div>
-                <div class="text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">{{ conversionRate }}<span class="text-slate-400">%</span></div>
+                <div class="admin-dashboard-financial-value text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">{{ conversionRate }}<span class="text-slate-400">%</span></div>
               </div>
               <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl">
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">MRR (30 Hari)</div>
-                <div class="text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">Rp {{ mrr.toLocaleString('id-ID') }}</div>
+                <div class="admin-dashboard-financial-value text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">Rp {{ mrr.toLocaleString('id-ID') }}</div>
               </div>
             </div>
         </div>
@@ -1060,23 +1060,23 @@ const getHeatmapClass = (day, hour) => {
         <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
           <div class="bg-[#090b0a]/20 border-l-2 border-emerald-400 p-4 rounded-lg">
             <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-2 font-mono">Total Accounts</div>
-            <div class="text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalAccounts.toLocaleString('id-ID') }}</div>
+            <div class="admin-dashboard-summary-value text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalAccounts.toLocaleString('id-ID') }}</div>
           </div>
           <div class="bg-[#090b0a]/20 border-l-2 border-amber-400 p-4 rounded-lg">
             <div class="text-[10px] font-bold text-amber-400 uppercase tracking-widest mb-2 font-mono">Active Mitra</div>
-            <div class="text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalMitra }}</div>
+            <div class="admin-dashboard-summary-value text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalMitra }}</div>
           </div>
           <div class="bg-[#090b0a]/20 border-l-2 border-emerald-400 p-4 rounded-lg">
             <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-2 font-mono">Full Access</div>
-            <div class="text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ activeSubscribers + activeTrials }} <span class="text-xs font-normal text-emerald-600">({{activeTrials}}T+{{activeSubscribers}}S)</span></div>
+            <div class="admin-dashboard-summary-value text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ activeSubscribers + activeTrials }} <span class="text-xs font-normal text-emerald-600">({{activeTrials}}T+{{activeSubscribers}}S)</span></div>
           </div>
           <div class="bg-[#090b0a]/20 border-l-2 border-emerald-400 p-4 rounded-lg">
             <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-2 font-mono">Research Views</div>
-            <div class="text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalViews.toLocaleString('id-ID') }}</div>
+            <div class="admin-dashboard-summary-value text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalViews.toLocaleString('id-ID') }}</div>
           </div>
           <div class="bg-[#090b0a]/20 border-l-2 border-emerald-400 p-4 rounded-lg">
             <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-2 font-mono">Engagement</div>
-            <div class="text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalEngagement.toLocaleString('id-ID') }}</div>
+            <div class="admin-dashboard-summary-value text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalEngagement.toLocaleString('id-ID') }}</div>
           </div>
         </div>
       </div>
@@ -1084,3 +1084,46 @@ const getHeatmapClass = (day, hour) => {
     </div>
   </AdminLayout>
 </template>
+
+<style scoped>
+@media (max-width: 767px) {
+  #admin-dashboard > div:first-child h2 {
+    font-size: 24px !important;
+  }
+
+  #admin-dashboard h3 {
+    font-size: 18px !important;
+  }
+
+  #admin-dashboard .admin-stat-grid h3,
+  #admin-dashboard .admin-dashboard-summary-value {
+    font-size: 15px !important;
+  }
+
+  #admin-dashboard .admin-dashboard-financial-value {
+    font-size: 18px !important;
+  }
+
+  #admin-dashboard .admin-stat-grid > div > div:first-child {
+    font-size: 12px !important;
+  }
+
+  #admin-dashboard .admin-dashboard-description {
+    font-size: 10.5px !important;
+  }
+
+  #admin-dashboard .admin-dashboard-filter-label,
+  #admin-dashboard .admin-dashboard-filter {
+    font-size: 9px !important;
+  }
+
+  #admin-dashboard table,
+  #admin-dashboard table td {
+    font-size: 9px !important;
+  }
+
+  #admin-dashboard table th {
+    font-size: 8px !important;
+  }
+}
+</style>
