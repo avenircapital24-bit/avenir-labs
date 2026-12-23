@@ -277,7 +277,7 @@ const ingatSeo = {};
 const alamat = (p, s) => `${SITUS}/${JALUR[p]}/${s}`;
 function skemaOtomatis(p, H, waktu) {
   const g = val(p + '-seo9') || COVER_LAMA[p] || (COVER[p] ? '' : H.isi.gambar);
-  return buatSkema({ jenis: val(p + '-seo10'), url: val(p + '-seo6') || alamat(p, val(p + '-seo5')), judul: H.judul, desk: val(p + '-seo3'), gambar: /^https:\/\//.test(g) ? g : '', lang: H.lang, bagian: p === 'k' ? val('k-sektor') : val(p + '-kategori'), kunci: val(p + '-seo4').split(',').map(rapat).filter(Boolean), kode: H.kode.filter(k => KODE.has(k) || k.length < 6).slice(0, 5), sebut: H.sebut, gratis: gratis(p), penulis: API.penulis || null, ...waktu });
+  return buatSkema({ jenis: val(p + '-seo10'), url: val(p + '-seo6') || alamat(p, val(p + '-seo5')), judul: H.judul, desk: val(p + '-seo3'), gambar: /^https:\/\//.test(g) ? g : '', lang: H.lang, bagian: p === 'k' ? val('k-sektor') : val(p + '-kategori'), kunci: val(p + '-seo4').split(',').map(rapat).filter(Boolean), kode: H.kode.filter(k => KODE.has(k) || k.length < 6).slice(0, 5), sebut: H.sebut, penulis: API.penulis || null, ...waktu });
 }
 const ASAL = {
   seo2: H => H.seo2 !== H.judul ? 'Dari judul, ditambah kode emitennya.' : H.judul.length > JUDUL_MAKS ? 'Sama dengan judul. Kalau nggak muat, Google memendekkan tampilannya sendiri.' : 'Sama dengan judul.', seo3: H => H.dariIsi ? 'Dari paragraf awal, karena ringkasannya kosong.' : 'Dari ringkasan.',
