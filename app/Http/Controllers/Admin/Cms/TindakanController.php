@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -653,9 +654,10 @@ class TindakanController extends Controller
 
     private function timBuat(Request $r): void
     {
-        $v = $this->cek($r, ['nama' => 'required|string|max:255', 'email' => 'required|email|max:255', 'jabatan' => 'nullable|string|max:255', 'peran' => 'required|in:admin,editor,tim_internal', 'sandi' => 'required|string|min:8'], ['nama' => 'Nama', 'peran' => 'Peran', 'sandi' => 'Password']);
-        $this->lama(Admin\TimInternalController::class, 'store', ['name' => $v['nama'], 'email' => strtolower($v['email']), 'position' => $v['jabatan'] ?? null, 'password' => $v['sandi'], 'password_confirmation' => $v['sandi']]);
-        $u = User::where('email', strtolower($v['email']))->firstOrFail();
+        $r->merge(['email' => strtolower(trim((string) $r->input('email')))]);
+        $v = $this->cek($r, ['nama' => 'required|string|max:255', 'email' => 'required|email|max:255|unique:users,email', 'jabatan' => 'nullable|string|max:255', 'peran' => 'required|in:admin,editor,tim_internal', 'sandi' => 'required|string|min:8'], ['nama' => 'Nama', 'email' => 'Email', 'peran' => 'Peran', 'sandi' => 'Password']);
+        $this->lama(Admin\TimInternalController::class, 'store', ['name' => $v['nama'], 'email' => $v['email'], 'position' => $v['jabatan'] ?? null, 'password' => $v['sandi'], 'password_confirmation' => $v['sandi']]);
+        $u = User::where('email', $v['email'])->firstOrFail();
         if ($v['peran'] !== 'tim_internal') {
             $u->syncRoles([$v['peran']]);
         }
@@ -665,7 +667,8 @@ class TindakanController extends Controller
 
     private function timUbah(Request $r): void
     {
-        $v = $this->cek($r, ['id' => 'required|exists:users,id', 'nama' => 'required|string|max:255', 'email' => 'required|email|max:255', 'jabatan' => 'nullable|string|max:255', 'peran' => 'required|in:admin,editor,tim_internal', 'sandi' => 'nullable|string|min:8'], ['nama' => 'Nama', 'peran' => 'Peran', 'sandi' => 'Password']);
+        $r->merge(['email' => strtolower(trim((string) $r->input('email')))]);
+        $v = $this->cek($r, ['id' => 'required|exists:users,id', 'nama' => 'required|string|max:255', 'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($r->input('id'))], 'jabatan' => 'nullable|string|max:255', 'peran' => 'required|in:admin,editor,tim_internal', 'sandi' => 'nullable|string|min:8'], ['nama' => 'Nama', 'email' => 'Email', 'peran' => 'Peran', 'sandi' => 'Password']);
         $u = User::findOrFail($v['id']);
         abort_unless($u->hasAnyRole(['admin', 'editor', 'tim_internal']), 404);
         if ($v['peran'] !== 'admin' && $u->hasRole('admin')) {
@@ -676,7 +679,7 @@ class TindakanController extends Controller
                 throw new Tolak('Harus ada minimal satu admin.');
             }
         }
-        $this->lama(Admin\TimInternalController::class, 'update', ['name' => $v['nama'], 'email' => strtolower($v['email']), 'position' => $v['jabatan'] ?? null] + (empty($v['sandi']) ? [] : ['password' => $v['sandi'], 'password_confirmation' => $v['sandi']]), ['id' => $u->id]);
+        $this->lama(Admin\TimInternalController::class, 'update', ['name' => $v['nama'], 'email' => $v['email'], 'position' => $v['jabatan'] ?? null] + (empty($v['sandi']) ? [] : ['password' => $v['sandi'], 'password_confirmation' => $v['sandi']]), ['id' => $u->id]);
         $u = $u->fresh();
         if (! $u->hasRole($v['peran']) || $u->roles->whereIn('name', ['admin', 'editor', 'tim_internal'])->count() > 1) {
             $u->syncRoles($u->roles->pluck('name')->diff(['admin', 'editor', 'tim_internal'])->push($v['peran'])->all());

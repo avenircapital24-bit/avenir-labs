@@ -1,0 +1,69 @@
+<?php
+
+namespace Tests\Feature\Admin\Cms;
+
+class HakAksesTest extends CmsTestCase
+{
+    public function test_hanya_admin_dan_tim_internal_yang_bisa_membuka(): void
+    {
+        foreach (['/admin/dashboard', '/admin/tulis', '/admin/cms/data', '/admin/cms/menu/news'] as $url) {
+            auth()->logout();
+            $this->get($url)->assertRedirect(route('login'));
+            $this->actingAs($this->akun('Pembaca', 'subscriber'))->get($url)->assertForbidden();
+            $this->actingAs($this->mitra('Mitra '.$url))->get($url)->assertForbidden();
+            $this->actingAs($this->admin)->get($url)->assertOk();
+            $this->actingAs($this->tim)->get($url)->assertOk();
+        }
+    }
+
+    public function test_tim_internal_tidak_menerima_data_member_dan_pembayaran(): void
+    {
+        $u = $this->akun('Budi Rahasia', 'subscriber');
+        $this->transfer($u);
+        $isi = $this->actingAs($this->tim)->getJson('/admin/cms/data')->assertOk()->getContent();
+        $this->assertStringNotContainsString('Budi Rahasia', $isi);
+        $this->assertStringNotContainsString($u->email, $isi);
+        foreach (['members', 'akunLain', 'pendings', 'pool', 'log', 'budget'] as $k) {
+            $this->assertArrayNotHasKey($k, json_decode($isi, true));
+        }
+        foreach (['pembayaran', 'mitra', 'tim', 'emiten', 'kurs', 'setting'] as $menu) {
+            $this->getJson('/admin/cms/menu/'.$menu)->assertForbidden();
+        }
+    }
+
+    public function test_tindakan_khusus_admin_ditolak_buat_tim_internal(): void
+    {
+        $aksi = ['payment.verify', 'payment.reject', 'member.remind', 'account.update', 'package.update', 'promo.extend', 'promo.keep', 'target.set', 'pool.approve', 'pool.budget', 'emiten.create', 'emiten.update', 'emiten.import', 'emiten.delete', 'rate.create', 'rate.update', 'mitra.approve', 'mitra.revoke', 'mitra.update', 'mitra.delete', 'team.create', 'team.update', 'tim.delete', 'setting.update', 'setting.bank', 'setting.maintenance', 'page.update'];
+        foreach ($aksi as $a) {
+            $this->lakukan($a, [], $this->tim)->assertForbidden();
+            $this->lakukan($a.'.undo', ['ref' => 1], $this->tim)->assertForbidden();
+        }
+        $this->lakukan('entah.apa')->assertNotFound();
+    }
+
+    public function test_tim_internal_cuma_bisa_mengubah_beritanya_sendiri(): void
+    {
+        $punyaAdmin = $this->berita();
+        $sendiri = $this->berita(['author_id' => $this->tim->id]);
+        $this->lakukan('news.status', ['ids' => [$punyaAdmin], 'status' => 'draft'], $this->tim)->assertForbidden();
+        $this->lakukan('news.delete', ['ids' => [$punyaAdmin]], $this->tim)->assertForbidden();
+        $this->actingAs($this->tim)->getJson('/admin/cms/isi/news/'.$punyaAdmin)->assertForbidden();
+        $this->lakukan('news.status', ['ids' => [$sendiri], 'status' => 'draft'], $this->tim)->assertOk();
+        $this->assertDatabaseHas('news', ['id' => $punyaAdmin, 'status' => 'published']);
+    }
+
+    public function test_tampilan_lama_kembali_kalau_dimatikan(): void
+    {
+        config(['cms.admin_baru' => false]);
+        $this->actingAs($this->admin)->get('/admin/dashboard')->assertOk()->assertInertia(fn ($p) => $p->component('Admin/Dashboard'));
+        $this->get('/admin/articles/create')->assertOk();
+    }
+
+    public function test_tombol_lama_membuka_editor_baru(): void
+    {
+        $id = $this->artikel();
+        $this->actingAs($this->admin)->get("/admin/articles/$id/edit")->assertRedirect(route('admin.cms.tulis').'#artikel/'.$id);
+        $this->get("/admin/articles/$id/edit?lama=1")->assertOk();
+        $this->get('/admin/dashboard', ['X-Inertia' => 'true'])->assertStatus(409)->assertHeader('X-Inertia-Location');
+    }
+}

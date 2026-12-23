@@ -2,9 +2,12 @@
 
 namespace App\Services\Cms;
 
+use App\Models\Article;
+use App\Models\Research;
 use App\Models\Setting;
 use App\Services\Idx\IdxFinancialReportService;
 use App\Services\MitraIncomeService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -114,7 +117,7 @@ class DasborData
     {
         $baca = $this->bacaan();
         $suka = fn (string $tabel, string $jenis, string $kelas) => DB::table($tabel)->where($jenis.'_type', $kelas)->groupBy($jenis.'_id')->selectRaw("{$jenis}_id as id, count(*) as n")->pluck('n', 'id');
-        $kelas = ['a' => \App\Models\Article::class, 'r' => \App\Models\Research::class];
+        $kelas = ['a' => Article::class, 'r' => Research::class];
         $mitra = DB::table('partners')->pluck('user_id')->flip();
         $terbit = $antrean = [];
 
@@ -166,7 +169,7 @@ class DasborData
         foreach ([$x->tayang ?? null, $x->date ?? null] as $w) {
             if ($w) {
                 try {
-                    return \Illuminate\Support\Carbon::parse($w)->toDateTimeString();
+                    return Carbon::parse($w)->toDateTimeString();
                 } catch (\Throwable) {
                 }
             }
@@ -484,7 +487,7 @@ class DasborData
 
         return [
             'members' => $anggota, 'akunLain' => $lain,
-            'pendings' => ($bayar['pending'] ?? collect())->map(fn ($x) => $kirim($x) + ['jam' => max(0, (int) \Illuminate\Support\Carbon::parse($x->submitted_at ?: $x->created_at)->diffInHours(now(), true)), 'day' => $this->hari($x->submitted_at ?: $x->created_at)])->values()->all(),
+            'pendings' => ($bayar['pending'] ?? collect())->map(fn ($x) => $kirim($x) + ['jam' => max(0, (int) Carbon::parse($x->submitted_at ?: $x->created_at)->diffInHours(now(), true)), 'day' => $this->hari($x->submitted_at ?: $x->created_at)])->values()->all(),
             'ditolak' => ($bayar['rejected'] ?? collect())->map(fn ($x) => $kirim($x) + ['day' => $this->hari($x->verified_at ?: $x->updated_at), 'alasan' => (string) $x->admin_notes])->reverse()->values()->all(),
             'bukti' => (object) ($bayar['verified'] ?? collect())->mapWithKeys(fn ($x) => [$x->user_id.'|'.$this->hari($x->verified_at ?: $x->created_at) => $this->bukti($x)])->filter()->all(),
         ];
@@ -632,7 +635,7 @@ class DasborData
     {
         $w = Cache::get(IdxFinancialReportService::CACHE_KEY_LAST_CHECKED) ?: DB::table('idx_financial_reports')->max('created_at');
 
-        return $w ? \Illuminate\Support\Carbon::parse($w)->toDateTimeString() : null;
+        return $w ? Carbon::parse($w)->toDateTimeString() : null;
     }
 
     private function log(): array
@@ -643,10 +646,10 @@ class DasborData
 
         /* Catatan masuk jumlahnya jauh lebih banyak, jadi dibatasi supaya nggak menutupi yang lain */
         return (clone $q)->where('action', 'not like', 'Login%')->limit(300)->get()->concat($q->where('action', 'like', 'Login%')->limit(50)->get())->sortByDesc('id')->values()->map(function ($x) use ($jenis) {
-                $i = $this->hari($x->created_at);
-                $depan = strtolower(preg_split('/[\s._-]/', Str::after($x->action, 'cms.'))[0]);
+            $i = $this->hari($x->created_at);
+            $depan = strtolower(preg_split('/[\s._-]/', Str::after($x->action, 'cms.'))[0]);
 
-                return ['id' => $x->id, 'hari' => $i, 'jam' => self::pukul($x->created_at), 'siapa' => $x->name ?: 'Sistem', 'apa' => $x->description ?: $x->action, 'jenis' => $jenis[$depan] ?? 'Lainnya'];
-            })->all();
+            return ['id' => $x->id, 'hari' => $i, 'jam' => self::pukul($x->created_at), 'siapa' => $x->name ?: 'Sistem', 'apa' => $x->description ?: $x->action, 'jenis' => $jenis[$depan] ?? 'Lainnya'];
+        })->all();
     }
 }
