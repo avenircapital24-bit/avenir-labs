@@ -7,6 +7,8 @@ use App\Services\Auth\PostAuthRedirect;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -37,6 +39,7 @@ class AuthenticationTest extends TestCase
             'password' => 'password',
         ]);
 
+        $response = $this->completePasswordLogin($response);
         $this->assertAuthenticated();
         $response->assertRedirect(PostAuthRedirect::trialActivationUrl());
         $response->assertSessionHas('focus_trial', true);
@@ -54,6 +57,7 @@ class AuthenticationTest extends TestCase
                 'password' => 'password',
             ]);
 
+        $response = $this->completePasswordLogin($response);
         $this->assertAuthenticated();
         $response->assertRedirect(PostAuthRedirect::trialActivationUrl());
         $response->assertSessionHas('focus_trial', true);
@@ -80,6 +84,7 @@ class AuthenticationTest extends TestCase
             'password' => 'password',
         ]);
 
+        $response = $this->completePasswordLogin($response);
         $this->assertAuthenticated();
         $response->assertRedirect('/');
         $response->assertSessionMissing('focus_trial');
@@ -105,6 +110,7 @@ class AuthenticationTest extends TestCase
             'password' => 'password',
         ]);
 
+        $response = $this->completePasswordLogin($response);
         $this->assertAuthenticated();
         $response->assertRedirect('/');
         $response->assertSessionMissing('focus_trial');
@@ -122,6 +128,7 @@ class AuthenticationTest extends TestCase
             'password' => 'password',
         ]);
 
+        $response = $this->completePasswordLogin($response);
         $this->assertAuthenticated();
         $response->assertRedirect(route('admin.dashboard'));
     }
@@ -137,6 +144,7 @@ class AuthenticationTest extends TestCase
             'password' => 'password',
         ]);
 
+        $response = $this->completePasswordLogin($response);
         $this->assertAuthenticated();
         $response->assertRedirect(route('verification.notice', absolute: false));
     }
@@ -161,5 +169,30 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
         $response->assertRedirect('/');
+    }
+
+    public function test_account_with_two_factor_is_not_authenticated_until_it_completes_the_challenge(): void
+    {
+        $authenticator = new Google2FA;
+        $secret = $authenticator->generateSecretKey();
+        $user = User::factory()->create(['google2fa_secret' => $secret]);
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect(route('2fa.challenge'));
+        $this->assertGuest();
+        $this->get(route('2fa.challenge'))->assertOk();
+        $this->assertGuest();
+
+        $this->post(route('2fa.confirm-challenge'), ['code' => $authenticator->getCurrentOtp($secret)])
+            ->assertRedirect();
+        $this->assertAuthenticatedAs($user);
+    }
+
+    private function completePasswordLogin(TestResponse $response): TestResponse
+    {
+        $response->assertRedirect(route('2fa.challenge'));
+        $this->assertGuest();
+
+        return $this->get(route('2fa.challenge'));
     }
 }
