@@ -11,18 +11,18 @@ const rp = n => { const a = Math.abs(n), s = n < 0 ? '-' : ''; return a >= 1e9 ?
 const sg = (n, f) => (n > 0 ? '+' : '') + f(n);
 const pc = (n, d = 1) => Number.isFinite(n) ? nf(n * 100, d) + '%' : '-';
 const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-const tgl = i => { const d = at(i); return `${d.getUTCDate()} ${BLN[d.getUTCMonth()]}`; };
+const tgl = i => { if (i > TANPA_BATAS) return 'tanpa batas'; const d = at(i); return `${d.getUTCDate()} ${BLN[d.getUTCMonth()]}`; };
 const tglx = i => { const d = at(i); return `${HARI[d.getUTCDay()]}, ${tgl(i)} ${d.getUTCFullYear()}`; };
 const iso = i => at(i).toISOString().slice(0, 10), idx = s => Math.round((Date.parse(s + 'T00:00:00Z') - TODAY) / DAY) + T;
 /* Semua tanggal dihitung dari hari ini, nggak ada bulan atau tahun yang ditulis langsung */
 const BLNP = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const awalBulan = T - (at(T).getUTCDate() - 1), ujungBulan = Math.round((Date.UTC(at(T).getUTCFullYear(), at(T).getUTCMonth() + 1, 0) - TODAY) / DAY) + T;
 const bulanIni = `${BLNP[at(T).getUTCMonth()]} ${at(T).getUTCFullYear()}`, sejakBulan = `sejak ${tgl(awalBulan)}`;
-const lama = i => i === T ? 'hari ini' : i === T + 1 ? 'besok' : i > T ? `${i - T} hari lagi` : i === T - 1 ? 'kemarin' : `${T - i} hari lalu`;
+const lama = i => i > TANPA_BATAS ? 'tanpa batas' : i === T ? 'hari ini' : i === T + 1 ? 'besok' : i > T ? `${i - T} hari lagi` : i === T - 1 ? 'kemarin' : `${T - i} hari lalu`;
 const save = (k, v) => { try { localStorage.setItem('avenir-dash-' + k, JSON.stringify(v)); } catch { /* mode privat */ } };
 const load = (k, v) => { try { return JSON.parse(localStorage.getItem('avenir-dash-' + k)) ?? v; } catch { return v; } };
 
-/* Mode tampilan. TOK dibuat build.py dari tokens.css, jadi grafik dan CSS selalu pakai warna yang sama. */
+/* Mode tampilan. TOK dibuat vite-gabung.js dari tokens.css, jadi grafik dan CSS selalu pakai warna yang sama. */
 let TEMA = document.documentElement.dataset.theme === 'terang' ? 'terang' : 'gelap', C = TOK[TEMA];
 const terang = () => TEMA === 'terang';
 
@@ -36,23 +36,23 @@ function periodeAman(r) {
 }
 const hariKe = v => typeof v === 'number' ? v : idx(v);
 let D;
-const S = { view: 'hari', tab: '', range: periodeAman(load('range')), cmp: load('cmp', true) !== false, target: angkaAman(load('target'), 45e6), stack: [], tbl: new Set(), buka: new Set(), kirim: false, kind: '', kpi: 'mrr', lihat: 'uang', semua: false, antre: false, met: 'web', mode: 'harian', lawan: '', seri: '', mrr: 'total', ubah: 'jenis', tempo: 'kal', corong: 'akun', jam: 'semua', rapor: 'saham', cakup: 'daftar',
-  due: 'semua', dueDay: null, kin: { t: 'semua', cat: '', author: '', q: '', sort: 'v', dir: -1, all: false }, rek: 'semua', gsc: 'semua',
-  l: {}, bag: {}, muat: {}, pf: 'picks', broker: null, engine: { fokus: 'LMBH', tingkat: 'semua', tgl: T - 1, sektor: 'Energy', a: T - 180, b: T - 1 } };
+const S = { view: 'hari', tab: '', range: periodeAman(load('range')), cmp: load('cmp', true) !== false, target: 0, stack: [], tbl: new Set(), buka: new Set(), kirim: false, kind: '', kpi: 'mrr', lihat: 'uang', semua: false, antre: false, met: ADMIN ? 'web' : 'r', mode: 'harian', lawan: '', seri: '', mrr: 'total', ubah: 'jenis', tempo: 'kal', corong: 'akun', jam: 'semua', rapor: 'saham', cakup: 'daftar',
+  due: 'semua', dueDay: null, kin: { t: 'semua', cat: '', author: '', q: '', sort: 'v', dir: -1, all: false }, rek: 'semua',
+  l: {}, bag: {}, muat: {}, naskah: {} };
 
 /* ---------- Hitungan bisnis ---------- */
-const pkgOf = id => D.packages.find(p => p.id === id);
-const mem = id => D.members.find(m => m.id === id), con = id => D.contents.find(c => c.id === id);
+/* Paket lama yang sudah dihapus dari daftar tetap punya nama dan hitungan */
+const pkgOf = id => D.packages.find(p => p.id === id) || { id, name: id || 'Tanpa paket', price: 0, months: 1, days: 30, off: 0, promo: null, tampil: false, kel: 'Lainnya' };
+/* Orang yang mengirim transfer pertamanya belum ada di daftar member, jadi dibuatkan catatan sementara */
+const mem = id => D.members.find(m => m.id === id) || (l => ({ id, name: l?.nama || D.pendings.find(p => p.m === id)?.nama || 'Akun baru', email: l?.email || D.pendings.find(p => p.m === id)?.email || '', hp: l?.hp || '', aktif: !!l?.aktif, pays: [], start: l?.gabung ?? T, until: l?.st === 'akses' ? l.sampai : T, reads: 0, seen: null, via: null, reminded: null, baru: true }))(D.akunLain.find(m => m.id === id)), con = id => D.contents.find(c => c.id === id);
 const payAt = (m, i) => m.pays.filter(p => p.day <= i && i < p.until).at(-1);
-const mon = (m, i) => { const p = payAt(m, i); return p ? p.price / pkgOf(p.pkg).months : 0; };
+const mon = (m, i) => { const p = payAt(m, i); return p ? p.price / p.bln : 0; };
 const mrr = i => sum(D.members, m => mon(m, i));
 const aktif = i => D.members.filter(m => payAt(m, i));
 const jml = (k, a, b) => sum(D.series[k].slice(Math.max(0, a), b + 1));
-/* price = nilai paketnya, dasar MRR. masuk = uang yang benar-benar diterima, dasar kas. Bedanya cuma ada kalau member transfer kelebihan. */
-const uang = p => p.masuk ?? p.price;
+/* Situs cuma menyimpan harga paket waktu member mengirim bukti, bukan nominal yang diketik member. Jadi kas dan MRR memakai angka yang sama. */
+const uang = p => p.price;
 const kas = (a, b) => sum(D.payments.filter(p => p.day >= a && p.day <= b), uang);
-/* Selisih transfer dari harga paket: minus berarti kurang, plus berarti lebih */
-const selisih = p => { const d = p.nominal - p.harga; return { d, kata: d < 0 ? 'kurang' : d > 0 ? 'lebih' : '', rp: rpx(Math.abs(d)) }; };
 const rng = () => {
   const r = S.range, b = r.n ? T : Math.min(T, hariKe(r.b)), a = r.n ? T - r.n + 1 : Math.max(0, hariKe(r.a)), n = b - a + 1;
   return { a, b, n, pa: a - n, pb: a - 1, cmp: S.cmp && a - n >= 0, label: r.n ? `${r.n} hari terakhir` : `${tgl(a)} sampai ${tgl(b)}` };
@@ -79,9 +79,9 @@ const masaTunggu = () => D.members.filter(m => m.until <= T && m.until + TUNGGU 
 const nunggu = m => D.pendings.some(p => p.m === m.id);
 const perluIngat = n => due(1, n).filter(m => !m.reminded && !nunggu(m));
 const rawan = m => m.reads < 3;
-const nilai = m => mon(m, T) || m.pays.at(-1).price / pkgOf(m.pays.at(-1).pkg).months;
+const nilai = m => mon(m, T) || m.pays.at(-1).price / m.pays.at(-1).bln;
 /* Nilai perpanjangan: harga paketnya di tanggal masa aktifnya habis, jadi promo cuma ikut kalau saat itu masih berlaku. Bukan harga yang terakhir dibayar. */
-const hargaTempo = m => { const p = pkgOf(m.pays.at(-1).pkg); return hargaKini(p, Math.max(m.until, T)); };
+const hargaTempo = m => { const p = pkgOf(m.pays.at(-1).pkg); return hargaKini(p, Math.max(m.until, T)) || m.pays.at(-1).price; };
 const due = (from, to) => D.members.filter(m => m.until >= T + from && m.until <= T + to && m.until > T - 15).sort((x, y) => x.until - y.until);
 const dv = (now, prev, invert) => { const d = (now - prev) / prev; return { d, cls: Math.abs(d) < .005 ? '' : (d > 0) !== !!invert ? 'up' : 'down', txt: Number.isFinite(d) ? sg(d, pc) : '-' }; };
 /* Angka yang satuannya sudah persen dibandingkan dalam poin persen */
@@ -93,31 +93,23 @@ const delta = (now, prev, r, invert) => { if (!r.cmp) return r.label; const x = 
 function tasks() {
   const list = [];
   for (const p of D.pendings) {
-    const { d: beda, kata, rp: jml_ } = selisih(p), m = mem(p.m);
-    list.push({ id: 'pay:' + p.id, a: 'Cek', kind: 'bayar', icon: 'cash', hot: beda ? 'hot' : '', title: beda ? `Transfer ${m.name} ${kata} ${jml_}` : `Cek transfer ${m.name}`, sub: `${esc(pkgOf(p.pkg).name)}, masuk ${esc(p.jam)} jam lalu`, end: rpx(p.nominal), w: beda ? 95 : 90 + p.jam / 10 });
+    const m = mem(p.m);
+    list.push({ id: 'pay:' + p.id, a: 'Cek', kind: 'bayar', icon: 'cash', hot: p.jam >= 24 ? 'hot' : '', title: `Cek transfer ${m.name}`, sub: `${esc(pkgOf(p.pkg).name)}, masuk ${jamLalu(p.jam)}`, end: rpx(p.harga), w: 90 + Math.min(p.jam, 90) / 20 });
   }
-  for (const s of D.sources) if (s.runs.at(-1) === 2) list.push({ id: 'src:' + s.id, a: 'Ulangi', go: 'sync:' + s.id, kind: 'sistem', icon: 'pulse', hot: 'bad', title: `${s.name} gagal diperbarui`, sub: `Terakhir berhasil ${esc(s.last)}`, end: '', w: 87.5 });
+  for (const s of D.sources) if (s.runs.at(-1) === 2) list.push({ id: 'src:' + s.id, a: s.sync ? 'Ulangi' : 'Lihat', go: s.sync ? 'sync:' + s.id : 'open:src:' + s.id, kind: 'sistem', icon: 'pulse', hot: 'bad', title: `${s.name} gagal diperbarui`, sub: `Data terakhir ${esc(s.last)}`, end: '', w: 87.5 });
   const soon = perluIngat(3), sudah = due(1, 3).filter(m => m.reminded).length;
   if (soon.length) list.push({ id: 'due:3', a: 'Ingatkan', kind: 'member', icon: 'clock', hot: 'hot', title: `${soon.length} member habis masa aktif dalam 3 hari`, sub: `${soon.filter(rawan).length} jarang baca, ${sudah ? `${sudah} lainnya sudah diingatkan` : 'belum ada yang diingatkan'}`, end: rp(sum(soon, hargaTempo)), w: 88 });
-  for (const q of D.queue) if (q.status === 'pending') list.push({ id: 'art:' + q.id, a: 'Baca', kind: 'konten', icon: q.t === 'r' ? 'doc' : 'pen', hot: '', title: q.title, sub: `${esc(q.author)} nunggu persetujuan ${esc(q.umur)} hari`, end: '', w: 70 + q.umur });
+  for (const q of D.queue) if (q.status === 'pending') list.push({ id: 'art:' + q.id, a: 'Baca', kind: 'konten', icon: q.t === 'r' ? 'doc' : 'pen', hot: '', title: q.title, sub: `${esc(q.author)} nunggu persetujuan ${esc(q.umur)} hari`, end: '', w: 70 + Math.min(q.umur, 15) });
   const promo = promoHabis(), cepat = Math.min(...promo.map(p => p.promo));
-  if (promo.length && !D.promoOk) list.push({ id: 'promo:x', a: 'Atur', kind: 'member', icon: 'tag', hot: '', title: `Promo ${promo.length} paket mau habis`, sub: `Paling cepat ${tgl(cepat)}, ${lama(cepat)}`, end: `-${promo[0].off}%`, w: 50 });
-  if (!D.poolOk) list.push({ id: 'pool:x', a: 'Periksa', kind: 'konten', icon: 'users', hot: '', title: `Setujui honor mitra ${BLNP[at(T).getUTCMonth()]}`, sub: `Batas akhir ${tgl(ujungBulan)}`, end: rp(pool().total), w: 45 });
+  if (promo.length && D.promoOk !== iso(cepat)) list.push({ id: 'promo:x', a: 'Atur', kind: 'member', icon: 'tag', hot: '', title: `Promo ${promo.length} paket mau habis`, sub: `Paling cepat ${tgl(cepat)}, ${lama(cepat)}`, end: `-${promo[0].off}%`, w: 50 });
+  if (ADMIN && !D.pool.ok && D.pool.rows.some(x => x.v)) list.push(D.pool.total ? { id: 'pool:x', a: 'Periksa', kind: 'konten', icon: 'users', hot: '', title: `Setujui honor mitra ${BLNP[at(T).getUTCMonth()]}`, sub: `Angkanya bergerak sampai ${tgl(ujungBulan)}`, end: rp(D.pool.total), w: 45 } : { id: 'pool:x', a: 'Atur', go: 'open:form:budget', kind: 'konten', icon: 'users', hot: '', title: `Budget honor ${BLNP[at(T).getUTCMonth()]} belum diatur`, sub: 'Tanpa budget, honor mitra dihitung Rp0', end: '', w: 45 });
   return list.sort((a, b) => b.w - a.w);
 }
-/* Mitra yang nggak ikut pembagian honor. Dicocokkan lewat kunci penulis yang tetap, jadi ganti nama nggak memutus statistiknya. */
-const ketHonor = x => x.tahan ? `Nggak ikut, ${x.tahan}` : x.sampai != null ? `Dihitung sampai dicabut ${tgl(x.sampai)}` : '';
-const ATURAN_HONOR = 'Mitra yang aksesnya dicabut di tengah bulan tetap dibayar, tayangannya dihitung sampai tanggal dicabut. Aturan contoh: yang honornya dimatikan atau statusnya Banned nggak ikut pembagian bulan berjalan. Honor yang sudah disetujui nggak berubah.';
-function pool() {
-  if (D.poolOk?.rows) return D.poolOk;
-  const a = awalBulan, set = D.budget.find(b => b.bl === at(T).getUTCMonth() + 1 && b.th === at(T).getUTCFullYear()), total = set ? set.total : kas(a, T) * .1, M = D.kel?.mitra?.rows, bekas = D.kel?.mitra?.bekas || [], rows = D.authors.filter(n => n !== 'Tim Avenir').map(kunci => {
-    const own = D.contents.filter(c => c.author === kunci), m = M?.find(x => x.kunci === kunci) || bekas.find(x => x.kunci === kunci), cabut = m?.status === 'cabut', sampai = cabut && m.dicabut >= a ? Math.min(T, m.dicabut) : T;
-    return { kunci, name: m?.nama || kunci, sampai: sampai < T || (cabut && m.dicabut >= a) ? sampai : null, v: sum(own, c => D.views(c, a, sampai)), q: own.filter(c => c.kata >= 1000 && c.day >= T - 60).length, tahan: !M ? '' : !m ? 'sudah dihapus dari daftar mitra' : cabut && !(m.dicabut >= a) ? m.dicabut == null ? 'tanggal dicabutnya belum tercatat' : 'aksesnya dicabut sebelum bulan ini' : !cabut && m.status !== 'aktif' ? 'belum jadi mitra aktif' : m.patuh === 'Banned' ? 'statusnya Banned' : !m.honor ? 'honornya dimatikan' : '' };
-  }).sort((x, y) => !!x.tahan - !!y.tahan || y.v - x.v), ikut = rows.filter(r => !r.tahan), all = sum(ikut, r => r.v);
-  rows.forEach(r => { r.share = r.tahan ? 0 : r.v / (all || 1); r.pay = total * r.share; });
-  return { set: !!set, total, rows, v: all, q: sum(ikut, r => r.q), target: 14 };
-}
-
+/* Honor mitra memakai aturan yang sudah dipakai situs: budget bulan itu dibagi menurut peringkat tayangan. Peringkat dan persentasenya dari server. */
+const ketHonor = x => [x.rank ? `Peringkat ${x.rank}` : 'Belum ada tayangan', x.sampai != null ? `dihitung sampai dicabut ${tgl(x.sampai)}` : ''].filter(Boolean).join(', ');
+const ATURAN_HONOR = 'Budget bulan ini dibagi menurut peringkat tayangan: 25%, 20%, 15%, 10%, 8%, 7%, 6%, 5%, 3%, dan 1% buat peringkat 1 sampai 10. Mitra yang aksesnya dicabut di tengah bulan dihitung sampai tanggal dicabut.';
+const pool = () => { const p = D.pool, rows = p.rows.map(x => ({ ...x, pay: p.total * x.persen })); return { ...p, rows, v: sum(rows, x => x.v), q: sum(rows, x => x.q), pay: sum(rows, x => x.pay) }; };
+const jamLalu = j => j < 1 ? 'barusan' : j < 48 ? `${nf(j)} jam lalu` : `${nf(Math.floor(j / 24))} hari lalu`;
 
 /* ---------- Deret harian setahun, dihitung ulang cuma kalau datanya berubah ---------- */
 let VER = 0, memo = { v: -1 };
@@ -139,27 +131,27 @@ function metrik(r = rng()) {
     kas: { l: 'Kas masuk', s: acc(kas0), p: ada ? acc(old(q.kas)) : null, v: kv, d: ada ? kv / sum(old(q.kas)) - 1 : null, f: rp, fx: rpx, vol: kas0, vl: 'Kas masuk per hari', pil: ['Terkumpul', 'Per hari'], vfx: rpx, vf: rp, ket: 'terkumpul', href: 'member-pendapatan' },
     member: stok(q.member, { l: 'Member aktif', f: nf, fx: nf, vol: now(q.baru), pil: ['Member aktif', 'Member baru'], vfx: nf, vl: 'Member baru per hari', vf: nf, href: 'member-daftar' }),
     renew: { l: 'Perpanjangan', s: now(q.renew), p: old(q.renew), v: rr.rate, d: ada && r0 ? rr.rate - r0 : null, pp: true, f: v => pc(v, 0), fx: v => pc(v), vol: now(q.tempo), pil: ['Perpanjangan', 'Jatuh tempo'], vfx: nf, vl: 'Jatuh tempo per hari', vf: nf, ket: `bayar lagi dalam ${TUNGGU} hari`, sub: `${rr.ok} dari ${rr.due}`, stok: true, href: 'member-tempo' },
-    unik: alir(D.series.unik, { l: 'Pengunjung unik', f: nf, fx: nf, vol: now(D.series.daftar), pil: ['Pengunjung', 'Akun baru'], vfx: nf, vl: 'Akun baru per hari', vf: nf, ket: 'per hari', href: 'pembaca-trafik' }),
+    unik: alir(D.series.unik, { l: 'Pengunjung harian', f: nf, fx: nf, vol: now(D.series.daftar), pil: ['Pengunjung', 'Akun baru'], vfx: nf, vl: 'Akun baru per hari', vf: nf, ket: 'per hari', href: 'pembaca-trafik' }),
     tayang: alir(D.series.web, { l: 'Tayangan', f: nf, fx: nf, vol: now(q.baca), pil: ['Semua', 'Riset dan artikel'], vfx: nf, vl: 'Tayangan riset dan artikel', vf: nf, ket: 'per hari', href: 'pembaca-trafik' }),
   };
 }
-const jenis = id => id.startsWith('pro') ? 'Pro' : 'Platinum';
+const jenis = id => pkgOf(id).kel;
+/* Kelompok paket yang pernah dipakai, urutannya tetap */
+const KELOMPOK = () => ['Pro', 'Platinum', 'Lainnya'].filter(k => k !== 'Lainnya' || D.payments.some(p => jenis(p.pkg) === k));
 /* Satu-satunya tempat yang menentukan promo masih jalan atau nggak: hari terakhirnya (p.promo) masih ikut, besoknya sudah harga normal.
    Dipakai halaman Paket, daftar tindakan, nilai jatuh tempo, dan harga yang dicocokkan dengan transfer. */
 const promoAktif = (p, i = T) => p.off > 0 && (p.promo == null || i <= p.promo);
 const hargaKini = (p, i = T) => Math.round(p.price * (promoAktif(p, i) ? 1 - p.off / 100 : 1));
-const promoHabis = () => D.packages.filter(p => p.promo != null && promoAktif(p) && p.promo - T <= 8);
-const perJenis = i => { const o = { Pro: 0, Platinum: 0 }; for (const m of D.members) { const p = payAt(m, i); if (p) o[jenis(p.pkg)] += mon(m, i); } return o; };
+const promoHabis = () => D.packages.filter(p => p.tampil && p.promo != null && promoAktif(p) && p.promo - T <= 8);
+const perJenis = i => { const o = { Pro: 0, Platinum: 0, Lainnya: 0 }; for (const m of D.members) { const p = payAt(m, i); if (p) o[jenis(p.pkg)] += mon(m, i); } return o; };
 /* Akhir 12 bulan terakhir, bulan berjalan ditutup di hari ini */
 const akhirBulan = Array.from({ length: 12 }, (_, b) => Math.min(T, Math.round((Date.UTC(at(T).getUTCFullYear(), at(T).getUTCMonth() - 10 + b, 0) - TODAY) / DAY) + T)).filter(i => i >= 0);
-/* Alamat form menulis (r = katalog riset, a = artikel). Di halaman pribadi claude.ai pakai alamat lengkap, di file yang diunduh cukup file sebelahnya.
-   Waktu dipasang di situs, ganti jadi ADM + 'katalog-riset' atau ADM + 'articles' beserta id tulisannya. */
-const diClaude = () => location.protocol !== 'file:' && (!!window.claude || !/^https?:$/.test(location.protocol) || /claude/.test(location.hostname));
-/* t = a artikel, r katalog riset, n berita. Berita punya alamat sendiri buat yang baru (#news/baru) dan yang diubah (#news/ID). */
-const formTulis = (t, id) => (diClaude() ? 'https://claude.ai/artifact/JxDucSN3eiGBEMMnJBLyQq' : 'avenir-form-admin.html') + ({ r: '#katalog', n: '#news/' + encodeURIComponent(id || 'baru') }[t] || '#artikel');
-/* Tautan ke form selalu di tab baru, jadi panel dan catatan yang sedang diketik tetap ada */
-const keForm = (t, l, cls = 'btn', id = '') => `<a class="${cls}" href="${esc(formTulis(t, id))}"${id ? ` data-titip="${esc(id)}"` : ''} target="_blank" rel="noopener" aria-label="${l.replace(/<[^>]*>/g, '')} (tab baru)">${l}</a>`;
-const KOSONG = 'Kebuka di tab baru. Di versi contoh, naskahnya belum ikut terbuka.';
+/* Alamat editor. t = a artikel, r katalog riset, n berita. id tulisan boleh memakai huruf depannya (a12, r7). */
+const formTulis = (t, id) => `${RUTE.tulis}#${{ a: 'artikel', r: 'katalog', n: 'news' }[t]}/${id ? encodeURIComponent(String(id).replace(/^[ar](?=\d)/, '')) : 'baru'}`;
+/* Tautan ke editor selalu di tab baru, jadi panel dan catatan yang sedang diketik tetap ada */
+const keForm = (t, l, cls = 'btn', id = '') => `<a class="${cls}" href="${esc(formTulis(t, id))}" target="_blank" rel="noopener" aria-label="${l.replace(/<[^>]*>/g, '')} (tab baru)">${l}</a>`;
+/* Halaman lama yang belum punya tampilan baru, dan halaman situsnya sendiri */
+const keluar = (url, l, cls = 'btn') => `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener">${l}</a>`;
 const namaBulan = i => `${BLN[at(i).getUTCMonth()]} ${at(i).getUTCFullYear()}`, blnPendek = i => BLN[at(i).getUTCMonth()];
 
 /* Semua tombol data-do, diisi per berkas */

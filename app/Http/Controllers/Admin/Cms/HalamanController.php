@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Cms;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 /**
  * Membuka halaman dashboard dan editor admin yang baru. Datanya diambil terpisah lewat DataController dan TulisanController.
@@ -16,6 +17,9 @@ class HalamanController extends Controller
         if (! config('cms.admin_baru')) {
             return app()->call([app(DashboardController::class), 'index']);
         }
+        if ($request->header('X-Inertia')) {
+            return Inertia::location($request->fullUrl());
+        }
 
         return response()->view('admin-cms.dashboard', ['cms' => $this->dasar($request) + [
             'hari' => now()->toDateString(),
@@ -23,6 +27,7 @@ class HalamanController extends Controller
             'rute' => [
                 'data' => route('admin.cms.data', [], false),
                 'menu' => '/admin/cms/menu',
+                'isi' => '/admin/cms/isi',
                 'tindakan' => '/admin/cms/tindakan',
                 'tulis' => route('admin.cms.tulis', [], false),
                 'keluar' => route('logout', [], false),
@@ -35,6 +40,9 @@ class HalamanController extends Controller
     {
         if (! config('cms.admin_baru')) {
             return redirect()->route('admin.articles.create');
+        }
+        if ($request->header('X-Inertia')) {
+            return Inertia::location($request->fullUrl());
         }
 
         return response()->view('admin-cms.form', ['cms' => $this->dasar($request) + [

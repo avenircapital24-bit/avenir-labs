@@ -507,3 +507,9 @@ th .cek{margin-right:12px}
 @media (max-width:639px){.filters.filters.f2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:374px){.filters.filters.filters{grid-template-columns:minmax(0,1fr)}.filters.filters.filters>:nth-child(n){grid-column:auto}}
 .sec{scroll-margin-top:calc(var(--head) + 52px)}
+
+/* Bukti transfer dan naskah asli di panel */
+a.proof.ada { display: block; padding: 0; overflow: hidden; }
+.proof img { display: block; width: 100%; max-height: 420px; object-fit: contain; }
+.naskah-isi { display: block; width: 100%; height: min(60vh, 520px); border: 1px solid var(--line); border-radius: 4px; }
+.naskah .cover { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 4px; margin-bottom: 12px; }

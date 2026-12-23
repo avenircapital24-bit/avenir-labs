@@ -4,8 +4,6 @@ const turun = (d, pp) => d == null ? '' : pp ? `<span class="dl ${Math.abs(d) < 
 const pilih = t => S.kind && S.kind !== 'semua' ? t.filter(x => x.kind === S.kind) : t;
 const kunci = t => { const c = S.stack[0]; return c && c.k + ':' + c.id === t.id ? 'aria-current="true"' : ''; };
 const antre = l => l.length ? `<ul class="queue">${l.map(t => `<li>${row({ ...t, do: 'task:' + t.id, sub: `${t.end ? `<span class="nom">${t.end}. </span>` : ''}${t.sub}` }, kunci(t))}<button type="button" class="btn kecil" data-do="${esc(t.go || 'task:' + t.id)}" aria-label="${t.a}: ${esc(t.title)}">${t.a}</button></li>`).join('')}</ul>` : empty('Bagian ini kosong', 'Hal baru muncul di sini begitu ada yang perlu diputuskan.');
-const cocok = () => D.pendings.filter(p => p.harga === p.nominal);
-const massal = (cls = '') => cocok().length > 1 ? `<button type="button" class="btn ${cls}" data-do="verifyall">${ic('check')}Verifikasi ${cocok().length} yang cocok</button>` : '';
 
 /* Kalender lima minggu. Makin tua warnanya, makin banyak member yang habis di hari itu. */
 function kalender() {
@@ -18,7 +16,7 @@ const kerja = c => ({ c, h: hasil(c) });
 const posisi = ({ c, h }) => { const lo = Math.min(c.awal, c.kini, c.target), hi = Math.max(c.awal, c.kini, c.target), p = v => (v - lo) / (hi - lo) * 100; return `<span class="price ${h.salah ? 'down' : ''}" data-tip="${esc(c.kode)}|${nf(c.kini)} sekarang|Awal ${nf(c.awal)}, target ${nf(c.target)}"><i style="left:${Math.min(p(c.awal), p(c.kini))}%;width:${Math.abs(p(c.kini) - p(c.awal))}%"></i><s style="left:${p(c.awal)}%"></s><s class="aim" style="left:${p(c.target)}%"></s><s class="now" style="left:${p(c.kini)}%"></s></span>`; };
 const raporTitik = (daftar_ = D.calls) => `<div class="titik">${[['hit', 'Tepat sasaran', h => h.hit], ['go', 'Masih berjalan', h => !h.hit && !h.salah], ['no', 'Berlawanan arah', h => h.salah]].map(([k, l, f]) => { const x = daftar_.map(kerja).filter(z => f(z.h)); return `<div><p>${l}<b>${x.length}</b></p><span>${x.map(({ c, h }) => `<button type="button" class="${k}" data-do="open:call:${esc(c.id)}" data-tip="${esc(c.kode)}, ${esc(c.rek)}|${sg(h.ret, pc)}|sejak terbit ${lama(c.day)}">${esc(c.kode)}</button>`).join('') || '<small>Nggak ada</small>'}</span></div>`; }).join('')}</div>`;
 /* MRR yang masuk dan berhenti per paket, seperti bid dan offer */
-const singkat = id => `${jenis(id)} ${id.endsWith('tahun') ? 'tahunan' : 'bulanan'}`;
+const singkat = id => pkgOf(id).name;
 const gerakan = r => { const g = bridge(r.a, r.b).g; return [...g.baru.map(x => ({ ...x, t: 'Baru', i: x.m.pays[0].day })), ...g.kembali.map(x => ({ ...x, t: 'Kembali', i: payAt(x.m, r.b).day })), ...g.berhenti.map(x => ({ ...x, t: 'Berhenti', i: x.m.pays.filter(p => p.until <= r.b).at(-1).until }))].sort((a, b) => b.i - a.i); };
 /* Kenapa MRR berubah. Satu isi, dua cara lihat: per sebab atau per paket. Tiap baris membuka daftar membernya. */
 function ubahMrr(r) {
@@ -34,9 +32,9 @@ const paketGerak = (x, r) => (x.d > 0 ? payAt(x.m, r.b) : payAt(x.m, r.a - 1)).p
 /* MRR tiap akhir bulan, total atau dibagi per paket */
 function mrrBulan(h, d) {
   const per = S.mrr === 'paket', tot = akhirBulan.map(mrr), pk = akhirBulan.map(perJenis), n = tot.length;
-  return `<div class="atur-g">${seg('mrr', S.mrr, [['total', 'Total'], ['paket', 'Per paket']], 'Cara lihat')}</div>` + grafik({ id: 'mrr', h, d, jenis: 'batang', seri: per ? [{ l: 'Pro', v: pk.map(x => x.Pro), c: 'p1' }, { l: 'Platinum', v: pk.map(x => x.Platinum), c: 'p2' }] : [{ l: 'MRR', v: tot }], target: S.target, sorot: n - 1, f: rp, fx: rpx,
-    v: rpx(tot[n - 1]), sub: `${tgl(T)}, ${pc(tot[n - 1] / S.target, 0)} dari target`, head: i => akhirBulan[i] === T ? `${tgl(T)} ${at(T).getUTCFullYear()}` : 'Akhir ' + namaBulan(akhirBulan[i]), ket: i => `${pc(tot[i] / S.target, 0)} dari target`, lab: i => blnPendek(akhirBulan[i]), pick: i => openD('bulan', String(i)), aria: 'MRR tiap akhir bulan',
-    tabel: () => table([['Bulan'], ['Pro', 1], ['Platinum', 1], ['MRR', 1]], tot.map((v, i) => `<tr>${td(namaBulan(akhirBulan[i]))}${num(rpx(pk[i].Pro))}${num(rpx(pk[i].Platinum))}${num(rpx(v))}</tr>`)) });
+  return `<div class="atur-g">${seg('mrr', S.mrr, [['total', 'Total'], ['paket', 'Per paket']], 'Cara lihat')}</div>` + grafik({ id: 'mrr', h, d, jenis: 'batang', seri: per ? KELOMPOK().map((k, i) => ({ l: k, v: pk.map(x => x[k]), c: ['p1', 'p2', 's3'][i] })) : [{ l: 'MRR', v: tot }], target: D.target || null, sorot: n - 1, f: rp, fx: rpx,
+    v: rpx(tot[n - 1]), sub: `${tgl(T)}${D.target ? `, ${pc(tot[n - 1] / D.target, 0)} dari target` : ''}`, head: i => akhirBulan[i] === T ? `${tgl(T)} ${at(T).getUTCFullYear()}` : 'Akhir ' + namaBulan(akhirBulan[i]), ket: i => D.target ? `${pc(tot[i] / D.target, 0)} dari target` : `${nf(aktif(akhirBulan[i]).length)} member aktif`, lab: i => blnPendek(akhirBulan[i]), pick: i => openD('bulan', String(i)), aria: 'MRR tiap akhir bulan',
+    tabel: () => table([['Bulan'], ...KELOMPOK().map(k => [k, 1]), ['MRR', 1]], tot.map((v, i) => `<tr>${td(namaBulan(akhirBulan[i]))}${KELOMPOK().map(k => num(rpx(pk[i][k]))).join('')}${num(rpx(v))}</tr>`)) });
 }
 /* Jatuh tempo: kalender atau grafik nilai per hari, isinya sama. Tekan satu tanggal menyaring daftarnya. */
 function jatuhTempo(h, d) {
@@ -52,12 +50,11 @@ function jatuhTempo(h, d) {
 const bukaHari = (r, apa) => i => openD('day', `${r.a + i}:${apa}`);
 const pita = (r, n) => { const l = gerakan(r).slice(0, n); return l.length ? `<ul class="pita">${l.map(x => `<li><button type="button" data-do="open:member:${esc(x.m.id)}"><span>${tgl(x.i)}</span><b>${esc(x.m.name)}</b><span>${x.t}</span><em class="${x.d > 0 ? 'up' : 'down'}">${sg(x.d, rp)}</em></button></li>`).join('')}</ul>` : empty('Belum ada perubahan', 'Pilih periode yang lebih panjang.'); };
 const bacaan = (a, b) => D.contents.map(c => ({ c, v: D.views(c, a, b) })).sort((x, y) => y.v - x.v);
-const sumber = () => `<ul class="sumber">${[...D.sources].sort((a, b) => b.runs.at(-1) - a.runs.at(-1)).slice(0, 7).map(s => `<li><button type="button" data-do="open:src:${esc(s.id)}"><b>${esc(s.name)}</b><span class="${s.runs.at(-1) === 2 ? 'down' : ''}">${s.runs.at(-1) === 2 ? 'Gagal' : esc(s.last.replace('hari ini ', ''))}</span><span class="runs" aria-hidden="true">${s.runs.map(x => `<i class="k${x}"></i>`).join('')}</span></button></li>`).join('')}</ul>`;
+const sumber = () => `<ul class="sumber">${[...D.sources].sort((a, b) => b.runs.at(-1) - a.runs.at(-1)).slice(0, 7).map(s => `<li><button type="button" data-do="open:src:${esc(s.id)}"><b>${esc(s.name)}</b><span class="${s.runs.at(-1) === 2 ? 'down' : ''}">${s.runs.at(-1) === 2 ? 'Perlu dicek' : esc(s.last.replace('hari ini ', ''))}</span><span class="runs" aria-hidden="true">${s.runs.map(x => `<i class="k${x}"></i>`).join('')}</span></button></li>`).join('')}</ul>`;
 
-const HEAT = (d, h) => { const pk = (c, w) => Math.exp(-((h - c) ** 2) / w); return (.06 + pk(8.5, 5) * .9 + pk(12.5, 3) * .5 + pk(20, 7) * .8) * (d === 0 || d === 6 ? .48 : 1) * (1 + .12 * Math.sin(d * 5 + h * 3)); };
-/* Jam ramai: 24 batang, semua hari dijumlah atau satu hari saja */
-function jam(r, h, d) {
-  const hs = [1, 2, 3, 4, 5, 6, 0], cells = hs.flatMap(d_ => Array.from({ length: 24 }, (_, j) => HEAT(d_, j))), tot = sum(cells), W = jml('web', r.a, r.b), pk = cells.indexOf(Math.max(...cells)), n = (a, j) => Math.round(cells[a * 24 + j] / tot * W), jj = j => String(j % 24).padStart(2, '0') + '.00';
+/* Jam ramai 30 hari terakhir: 24 batang, semua hari dijumlah atau satu hari saja. D.jamRamai[0] = Minggu */
+function jam(h, d) {
+  const hs = [1, 2, 3, 4, 5, 6, 0], cells = hs.flatMap(x => D.jamRamai[x]), pk = cells.indexOf(Math.max(...cells)), n = (a, j) => cells[a * 24 + j], jj = j => String(j % 24).padStart(2, '0') + '.00';
   const satu = S.jam === 'semua' ? null : hs.indexOf(+S.jam), v = Array.from({ length: 24 }, (_, j) => satu == null ? sum(hs.map((_, a) => n(a, j))) : n(satu, j)), m = v.indexOf(Math.max(...v));
   return { puncak: `${HARI[hs[pk / 24 | 0]]} jam ${jj(pk % 24)}`, html: `<div class="atur-g">${saringGrafik('jam', S.jam, [['semua', 'Semua hari'], ...hs.map(x => [String(x), wide() ? HARI[x].slice(0, 3) : HARI[x]])], 'Hari')}</div>` + grafik({ id: 'jam', h, d, jenis: 'batang', seri: [{ l: 'Tayangan', v }], sorot: m, fx: nf, v: nf(v[m]), sub: `tayangan jam ${jj(m)}, paling ramai`, head: j => `tayangan jam ${jj(j)} sampai ${jj(j + 1)}`, lab: jj, labI: [0, 6, 12, 18], aria: 'Tayangan per jam',
     tabel: () => table([['Jam'], ...hs.map(x => [HARI[x].slice(0, 3), 1])], Array.from({ length: 24 }, (_, j) => `<tr>${td(jj(j))}${hs.map((_, a) => num(nf(n(a, j)))).join('')}</tr>`)) }) };
@@ -75,23 +72,30 @@ function grafikUtama(k, r) {
 /* ---------- Layar utama: angka kunci, satu grafik, daftar yang perlu diurus. Sisanya di balik lima tab. ---------- */
 const LIHAT = { uang: 'Pendapatan', tempo: 'Jatuh tempo', konten: 'Konten', pembaca: 'Trafik', sistem: 'Sumber data' };
 const V = {};
+/* Tim internal nggak menerima data member dan pembayaran, jadi Ringkasannya cuma soal tulisan */
+const ringkasanTim = () => {
+  const t = tasks(), r = rng();
+  return { html: top(t.length ? `${t.length} tulisan nunggu persetujuan` : 'Nggak ada tulisan yang nunggu', `${nf(jml('r', r.a, r.b) + jml('a', r.a, r.b))} tayangan riset dan artikel, ${r.label}.`, rangeBtn(), `Ringkasan, ${tglx(T)}`)
+    + grid(sec('Perlu dibaca', '', antre(t.slice(0, 8)), '', 'w7'), sec('Paling dibaca minggu ini', '', `<ol class="baca">${bacaan(T - 6, T).slice(0, 5).map((x, i) => `<li><button type="button" data-do="open:content:${esc(x.c.id)}"><i>${i + 1}</i><span><b>${esc(x.c.title)}</b><small>${x.c.t === 'r' ? 'Riset' : 'Artikel'}, ${esc(x.c.author)}</small></span><em>${nf(x.v)}</em></button></li>`).join('')}</ol>`, '<a class="link" href="#konten-kinerja">Semua</a>', 'w5'), sec('Rapor rekomendasi', '', raporTitik(), '<a class="link" href="#konten-rapor">Rincian</a>', '')) };
+};
 V.hari = () => {
+  if (!ADMIN) return ringkasanTim();
   const r = rng(), m = metrik(r), k = m[S.kpi], t = tasks(), minggu = due(1, 7), d = m.mrr.d, tampil = pilih(t), batas = 5;
   const judul = top(`${t.length ? `${t.length} hal perlu kamu urus` : 'Semua sudah beres'}, MRR ${d == null ? rp(m.mrr.v) : `${d < 0 ? 'turun' : 'naik'} ${pc(Math.abs(d))}`}`, `${minggu.length} member habis masa aktif minggu ini, nilainya ${rp(sum(minggu, hargaTempo))}.`, '', `Ringkasan, ${tglx(T)}`);
   const kpi = `<div class="kpis" role="group" aria-label="Angka kunci, tekan buat mengganti grafik">${Object.entries(m).map(([key, x]) => `<button type="button" class="kpi" data-do="kpi:${key}" ${x.pp ? 'data-pp' : ''} aria-pressed="${S.kpi === key}"><small>${x.l}</small><strong>${x.f(x.v)}</strong><em>${turun(x.d, x.pp) || x.sub || x.ket || ''}</em></button>`).join('')}</div>`;
-  const target = S.kpi === 'mrr' ? `<div class="goal"><div class="track"><i style="width:${Math.min(100, m.mrr.v / S.target * 100).toFixed(0)}%"></i></div><p><span>${pc(m.mrr.v / S.target, 0)} dari target ${rp(S.target)}</span><button type="button" class="link" data-do="target">Ubah</button></p></div>` : S.kpi === 'renew' ? `<p class="goal">${k.sub} member ${k.ket}</p>` : '<span></span>';
+  const target = S.kpi === 'mrr' ? D.target ? `<div class="goal"><div class="track"><i style="width:${Math.min(100, m.mrr.v / D.target * 100).toFixed(0)}%"></i></div><p><span>${pc(m.mrr.v / D.target, 0)} dari target ${rp(D.target)}</span><button type="button" class="link" data-do="target">Ubah</button></p></div>` : '<p class="goal">Belum ada target. <button type="button" class="link" data-do="target">Atur target MRR</button></p>' : S.kpi === 'renew' ? `<p class="goal">${k.sub} member ${k.ket}</p>` : '<span></span>';
   const besar = `<section class="hero w7" aria-labelledby="h-utama"><h3 class="sr" id="h-utama">Grafik ${k.l}</h3>${grafikUtama(k, r)}<footer>${target}<a class="link" href="#${k.href}">Rincian ${k.l === 'MRR' ? 'MRR' : k.l.toLowerCase()}</a></footer></section>`;
   const cnt = x => t.filter(y => y.kind === x).length, saring = chips('kind', S.kind || 'semua', [['semua', 'Semua', t.length], ...Object.entries(KAT).filter(([x]) => cnt(x)).map(([x, [n]]) => [x, n, cnt(x)])]);
-  const urus = `<section class="tugas w5" id="kerja"><header><h3>Perlu tindakan</h3>${tampil.length > batas ? `<button type="button" class="link" data-do="set:semua:${S.semua ? '' : 1}" aria-expanded="${!!S.semua}">${S.semua ? 'Ringkas' : `Semua ${tampil.length}`}</button>` : ''}</header>${saring}${antre(S.semua ? tampil : tampil.slice(0, batas))}${S.kind === 'bayar' || !S.kind || S.kind === 'semua' ? massal('penuh') : ''}</section>`;
+  const urus = `<section class="tugas w5" id="kerja"><header><h3>Perlu tindakan</h3>${tampil.length > batas ? `<button type="button" class="link" data-do="set:semua:${S.semua ? '' : 1}" aria-expanded="${!!S.semua}">${S.semua ? 'Ringkas' : `Semua ${tampil.length}`}</button>` : ''}</header>${saring}${antre(S.semua ? tampil : tampil.slice(0, batas))}</section>`;
   const baca = n => `<ol class="baca">${bacaan(T - 6, T).slice(0, n).map((x, i) => `<li><button type="button" data-do="open:content:${esc(x.c.id)}"><i>${i + 1}</i><span><b>${esc(x.c.title)}</b><small>${x.c.t === 'r' ? 'Riset' : 'Artikel'}, ${esc(x.c.author)}</small></span><em>${nf(x.v)}</em></button></li>`).join('')}</ol>`;
   const tempo = () => { const ms = minggu.slice(0, 7); return ms.length ? table([['Member'], ['Paket'], ['Sisa', 1], ['Nilai', 1]], ms.map(x => { const p = x.pays.at(-1), s = x.until - T; return `<tr data-open="open:member:${esc(x.id)}">${td(`<button type="button" class="cell" data-do="open:member:${esc(x.id)}">${esc(x.name)}</button>`)}${td(singkat(p.pkg), 'class="mt"')}${num(`<span class="${s < 4 ? 'warn' : ''}">${s} hari</span>`)}${num(rpx(hargaTempo(x)))}</tr>`; }), 'padat') : empty('Nggak ada yang habis minggu ini', ''); };
-  const J = S.lihat === 'pembaca' ? jam(r, 190, 236) : null, link = (h, l) => `<a class="link" href="#${h}">${l}</a>`;
+  const J = S.lihat === 'pembaca' ? jam(190, 236) : null, link = (h, l) => `<a class="link" href="#${h}">${l}</a>`;
   const isi = {
     uang: () => sec('MRR per bulan', '', mrrBulan(200, 268), link('member-pendapatan', 'Rincian'), 'w7') + sec('Perubahan MRR', '', ubahMrr(r), link('member-pendapatan', 'Rincian'), 'w5'),
     tempo: () => sec('Jatuh tempo', 'Tekan satu tanggal buat lihat membernya', jatuhTempo(200, 262), link('member-tempo', 'Semua'), 'w6') + sec('Habis dalam 7 hari', `${minggu.length} member, ${rp(sum(minggu, hargaTempo))}`, tempo(), link('member-tempo', 'Semua'), 'w6'),
     konten: () => sec('Paling dibaca minggu ini', '', baca(5), link('konten-kinerja', 'Semua'), 'w7') + sec('Rapor rekomendasi', '', raporTitik(), link('konten-rapor', 'Rincian'), 'w5'),
     pembaca: () => sec('Jam ramai', `Puncaknya ${J.puncak} WIB`, J.html, link('pembaca-trafik', 'Rincian'), 'w7') + sec('Sektor paling jarang dibahas', 'Porsi emiten yang sudah punya riset atau artikel', barSektor([...D.sectors].sort((a, b) => a.isi / a.total - b.isi / b.total).slice(0, 6)), link('konten-cakupan', 'Semua'), 'w5'),
-    sistem: () => sec('Sumber data', '14 sinkron terakhir', sumber(), link('sistem-data', 'Rincian'), ''),
+    sistem: () => sec('Sumber data', 'Kapan tiap data terakhir masuk', sumber(), link('sistem-data', 'Rincian'), ''),
   }[S.lihat]();
   return {
     html: judul + kpi + `<div class="muka pg">${besar}${urus}</div><section class="lihat"><header><h3>Lihat lebih dalam</h3>${saringGrafik('lihat', S.lihat, Object.entries(LIHAT), 'Yang ditampilkan')}</header>${grid(isi)}</section>`,

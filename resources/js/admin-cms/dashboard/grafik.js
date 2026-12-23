@@ -24,7 +24,7 @@ function grafik(o) {
   GR[o.id] = o; const t = wide() ? o.d || o.h : o.h, n = o.seri[0].v.length, ujung = o.sorot ?? n - 1, tumpuk = o.seri.length > 1;
   const leg = [...(tumpuk ? o.seri.map((s, k) => `<span><i style="--c:var(--${s.c})"></i>${s.l} <b data-k="${k}">${o.fx(s.v[ujung])}</b></span>`) : []), ...(o.target ? [`<span><i class="ds" style="--c:var(--mute)"></i>Target ${o.f ? o.f(o.target) : o.fx(o.target)}</span>`] : [])];
   /* Satu titik nggak membentuk cerita, jadi cukup angkanya */
-  const isi = n < 2 ? '<p class="petunjuk">Periode satu hari cuma punya satu angka. Pilih yang lebih panjang buat melihat grafiknya.</p>' : o.tabel && S.tbl.has(o.id) ? `<div class="scroll tabel-g">${o.tabel()}</div>` : `<div class="plot" id="p-${o.id}" data-gr="${o.id}" data-h="${t}" style="min-height:${t}px"></div>${leg.length ? `<div class="legend" id="l-${o.id}">${leg.join('')}</div>` : ''}`;
+  const isi = o.tabel && S.tbl.has(o.id) ? `<div class="scroll tabel-g">${o.tabel()}</div>` : n < 2 ? '<p class="petunjuk">Periode satu hari cuma punya satu angka. Pilih yang lebih panjang buat melihat grafiknya.</p>' : `<div class="plot" id="p-${o.id}" data-gr="${o.id}" data-h="${t}" style="min-height:${t}px"></div>${leg.length ? `<div class="legend" id="l-${o.id}">${leg.join('')}</div>` : ''}`;
   return `<div class="gr${o.medan ? ' medan' : ''}">${o.v == null ? '' : `<p class="angka${o.kecil ? ' kecil' : ''}" id="a-${o.id}">${angka(o)}</p>`}${isi}${o.medan && n > 1 && !load('geser') ? '<p class="petunjuk">Geser di grafiknya buat lihat angka per tanggal, tekan buat rinciannya.</p>' : ''}</div>`;
 }
 /* Tombol pembanding, sekaligus keterangan garis putusnya */
