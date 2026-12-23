@@ -20,6 +20,7 @@ class HomePageParityTest extends TestCase
             'database/migrations/2026_06_04_135007_add_slug_to_research_table.php',
             'database/migrations/2026_06_07_045031_create_article_ticker_table.php',
             'database/migrations/2026_06_15_144917_create_news_table.php',
+            'database/migrations/2026_08_27_110000_add_status_and_rejection_reason_to_research_table.php',
         ]])->assertSuccessful();
     }
 
