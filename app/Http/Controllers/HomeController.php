@@ -235,6 +235,7 @@ class HomeController extends Controller
             
             $authorProfilePos = $r->author_id ? ($authorPositions[$r->author_id] ?? null) : null;
             $r->author_role = $authorProfilePos ?: ($r->author_role ?: ($r->author && $r->author->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst'));
+            $r->author?->asPublicAuthor();
 
             return $r;
         });
@@ -444,7 +445,7 @@ class HomeController extends Controller
                 'is_premium' => (bool) $research->is_premium,
                 'pdf_path' => $isUnlocked ? $research->pdf_path : null,
                 'content' => $content,
-                'author' => $research->author,
+                'author' => $research->author?->asPublicAuthor(),
                 'author_role' => $authorRole,
                 'created_at' => $research->created_at ? $research->created_at->translatedFormat('d F Y') : null,
                 'is_paid' => (bool) $research->is_premium,
@@ -511,6 +512,10 @@ class HomeController extends Controller
             ->inRandomOrder()
             ->take(5)
             ->get();
+
+        foreach ([$articles, $editorPicks, $trendingArticles] as $list) {
+            $list->each(fn ($article) => $article->getRelation('author')?->asPublicAuthor());
+        }
 
         // Topik Populer
         $populerTopics = \Illuminate\Support\Facades\DB::table('articles')
@@ -677,6 +682,8 @@ class HomeController extends Controller
                 'date' => $comment->created_at->diffForHumans(),
             ];
         });
+
+        $article->getRelation('author')?->asPublicAuthor();
 
         $relatedArticles = Article::query()
             ->where('status', 'published')
@@ -865,7 +872,7 @@ class HomeController extends Controller
                     'published_time' => $news->published_at ? $news->published_at->format('H:i') : null,
                     'created_at' => $news->created_at ? $news->created_at->format('d M Y H:i') : null,
                     'cover_image' => $news->cover_image,
-                    'author' => $news->author,
+                    'author' => $news->author?->asPublicAuthor(),
                     'is_paid' => (bool)$news->is_paid,
                     'is_featured' => (bool)$news->is_featured,
                 ];
@@ -1142,6 +1149,8 @@ class HomeController extends Controller
                 'published_at' => $item->published_at?->format('d M Y'),
                 'is_paid' => (bool) $item->is_paid,
             ]);
+
+        $news->author?->asPublicAuthor();
 
         $robotsDirective = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
 
