@@ -1,5 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
 @import "tailwindcss";
+/* Dashboard dan editor admin punya CSS sendiri, jadi kata di dalamnya tidak dijadikan class Tailwind */
+@source not "../js/admin-cms";
+@source not "../views/admin-cms";
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *, .dark, .dark *));
 
 :root,

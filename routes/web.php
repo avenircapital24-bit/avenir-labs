@@ -358,8 +358,10 @@ Route::middleware(['auth'])->prefix('mitra')->name('mitra.')->group(function () 
 Route::prefix('admin')->name('admin.')->group(function () {
 
     // Shared Routes for Admin & Tim Internal
-    Route::middleware(['auth', 'role:admin|tim_internal'])->group(function () {
-        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::middleware(['auth', 'role:admin|tim_internal', \App\Http\Middleware\BukaEditorBaru::class])->group(function () {
+        Route::get('/dashboard', [\App\Http\Controllers\Admin\Cms\HalamanController::class, 'dashboard'])->name('dashboard');
+        Route::get('/dashboard-lama', [DashboardController::class, 'index'])->name('dashboard.lama');
+        require __DIR__ . '/admin-cms.php';
 
         // Katalog Riset
         Route::delete('katalog-riset/bulk-delete', [\App\Http\Controllers\Admin\ResearchController::class, 'bulkDestroy'])->name('katalog-riset.bulk-destroy');
