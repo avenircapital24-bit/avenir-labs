@@ -20,6 +20,11 @@ class Partner extends Model
         'is_verified',
     ];
 
+    /** Data rekening hanya untuk pemiliknya dan admin. Halaman yang membutuhkannya memanggil makeVisible(). */
+    public const BANK_FIELDS = ['bank_name', 'bank_account_number', 'bank_account_name'];
+
+    protected $hidden = self::BANK_FIELDS;
+
     protected $casts = [
         'specializations' => 'array',
         'is_verified' => 'boolean',

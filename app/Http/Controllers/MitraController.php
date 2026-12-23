@@ -79,7 +79,7 @@ class MitraController extends Controller
         $user = Auth::user()->load('partner');
         return Inertia::render('Mitra/Profile', [
             'user' => $user,
-            'partner' => $user->partner,
+            'partner' => $user->partner?->makeVisible(Partner::BANK_FIELDS),
         ]);
     }
 
