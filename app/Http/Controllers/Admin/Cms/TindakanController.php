@@ -614,7 +614,6 @@ class TindakanController extends Controller
     {
         $p = $this->mitra($r);
         $this->lama(Admin\MitraController::class, 'approve', [], ['id' => $p->id]);
-        $p->forceFill(['revoked_at' => null])->save();
     }
 
     private function mitraCabut(Request $r): void
@@ -624,7 +623,6 @@ class TindakanController extends Controller
             throw new Tolak('Akses mitra ini sudah dicabut.');
         }
         $this->lama(Admin\MitraController::class, 'revoke', [], ['id' => $p->id]);
-        $p->refresh()->forceFill(['revoked_at' => now()])->save();
     }
 
     private function mitraUbah(Request $r): void

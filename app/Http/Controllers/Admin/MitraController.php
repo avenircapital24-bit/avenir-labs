@@ -45,7 +45,7 @@ class MitraController extends Controller
     public function approve($id)
     {
         $partner = Partner::findOrFail($id);
-        $partner->update(['is_verified' => true]);
+        $partner->forceFill(['is_verified' => true, 'revoked_at' => null])->save();
         
         // Assign role 'mitra' ke user & set default position jika belum ada
         if ($partner->user && !$partner->user->hasRole('mitra')) {
@@ -68,7 +68,8 @@ class MitraController extends Controller
     public function revoke($id)
     {
         $partner = Partner::findOrFail($id);
-        $partner->update(['is_verified' => false]);
+        // Honor bulan ini tetap dihitung sampai tanggal dicabut
+        $partner->forceFill(['is_verified' => false, 'revoked_at' => now()])->save();
 
         return redirect()->back()->with('success', 'Akses premium Mitra berhasil dicabut!');
     }
