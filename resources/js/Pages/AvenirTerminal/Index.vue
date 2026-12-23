@@ -356,11 +356,19 @@ function initTerminalApp(loadScriptFn) {
 .av-app.shell {
   max-width: 100%;
   margin: 0 auto;
-  padding: 0;
+  padding: 12px 23px;
+}
+@media (min-width: 860px) {
+  .av-app.shell {
+    padding-left: calc(var(--terminal-nav-w, 186px) + var(--terminal-nav-gap, 24px));
+  }
 }
 @media (max-width: 767px) {
+  .terminal-header-wrapper {
+    display: contents;
+  }
   .terminal-page-wrapper {
-    padding: 0 !important;
+    padding: 10px 10px 40px !important;
   }
 }
 </style>

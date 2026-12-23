@@ -7,32 +7,62 @@
 
 :root,
 html[data-theme='light'] {
-  --brand-ink: #101411;
-  --brand-paper: #ffffff;
-  --brand-emerald: #007a4d;
-  --brand-nav: #4D7C3F;
-  --brand-muted: #5c6660;
-  --brand-border: #cbd3cd;
+  --brand-ink: #18251B;
+  --brand-paper: #F4F6F0;
+  --brand-emerald: #265A3E;
+  --brand-nav: #204330;
+  --brand-muted: #526457;
+  --brand-border: #CCD8CA;
   --brand-surface: #ffffff;
-  --brand-soft: #f4f6f4;
-  --brand-header: var(--brand-paper);
+  --brand-soft: #E6EEE3;
+  --brand-header: #ffffff;
   --brand-header-text: var(--brand-ink);
+  --brand-primary: #265A3E;
+  --brand-primary-hover: #204330;
+  --brand-primary-ink: #FFFFFF;
+  --brand-accent: #265A3E;
+  --brand-link: #265A3E;
+  --brand-link-hover: #204330;
+  --brand-focus: #8A9D3D;
+  --status-up: #15803D;
+  --status-down: #B91C1C;
 }
 
 html[data-theme='dark'] {
-  --brand-ink: #f0f4f1;
-  --brand-paper: #090b0a;
-  --brand-emerald: #22c55e;
-  --brand-nav: #9ca3af;
-  --brand-muted: #9ca3af;
-  --brand-border: #2a342d;
-  --brand-surface: #121614;
-  --brand-soft: #18201b;
+  --brand-ink: #EFF6EC;
+  --brand-paper: #15221A;
+  --brand-emerald: #B9DBB6;
+  --brand-nav: #CEE4CB;
+  --brand-muted: #BDD0C0;
+  --brand-border: #465E4C;
+  --brand-surface: #1D2E23;
+  --brand-soft: #253B2D;
   --brand-header: var(--brand-paper);
   --brand-header-text: var(--brand-ink);
+  --brand-primary: #B9DBB6;
+  --brand-primary-hover: #CEE4CB;
+  --brand-primary-ink: #183824;
+  --brand-accent: #B9DBB6;
+  --brand-link: #B9DBB6;
+  --brand-link-hover: #DDEDDA;
+  --brand-focus: #BFD47D;
+  --status-up: #34D399;
+  --status-down: #F87171;
+}
+
+.editorial-bg-theme {
+  --brand-header: var(--brand-paper);
 }
 
 @theme {
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-hover: var(--brand-primary-hover);
+  --color-brand-primary-ink: var(--brand-primary-ink);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-link: var(--brand-link);
+  --color-brand-link-hover: var(--brand-link-hover);
+  --color-status-up: var(--status-up);
+  --color-status-down: var(--status-down);
   --color-brand-ink: var(--brand-ink);
   --color-brand-paper: var(--brand-paper);
   --color-brand-emerald: var(--brand-emerald);

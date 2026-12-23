@@ -27,22 +27,23 @@ class HomeController extends Controller
 
         $risetUnggulan = [];
         foreach ($dbResearches as $r) {
-            $rating = strtoupper($r->recommendation ?? '');
-            if (empty($rating)) {
-                $rating = 'BUY';
-            }
-
-            $upsideVal = floatval($r->upside);
+            $rating = strtoupper(trim((string) $r->recommendation));
+            $upsideVal = is_numeric($r->upside) ? (float) $r->upside : null;
+            $targetPrice = is_numeric($r->target_price) ? (float) $r->target_price : null;
 
             $risetUnggulan[] = [
                 'ticker' => $r->ticker,
                 'name' => $r->emiten ? $r->emiten->company_name : $r->title,
                 'sector' => $r->sector ?? 'Financials',
-                'targetPrice' => 'Rp ' . number_format((float) $r->target_price, 0, ',', '.'),
-                'upside' => ($upsideVal >= 0 ? '+' : '') . number_format($upsideVal, 1) . '%',
+                'targetPrice' => $targetPrice > 0 ? 'Rp ' . number_format($targetPrice, 0, ',', '.') : null,
+                'upside' => $upsideVal === null ? null : (($upsideVal >= 0 ? '+' : '') . number_format($upsideVal, 1) . '%'),
                 'rating' => $rating,
                 'date' => $r->date ? \Carbon\Carbon::parse($r->date)->format('d M Y') : ($r->created_at ? $r->created_at->format('d M Y') : now()->format('d M Y')),
-                'slug' => $r->slug
+                'slug' => $r->slug,
+                'headline' => $r->title,
+                'image' => $r->image,
+                'has_pdf' => (bool) $r->pdf_path,
+                'report_type' => $r->report_type,
             ];
         }
 

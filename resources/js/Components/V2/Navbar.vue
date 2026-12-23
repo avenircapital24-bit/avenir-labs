@@ -223,15 +223,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 w-full border-b border-brand-border bg-brand-header text-brand-header-text transition-colors">
-    <div data-app-topbar class="mx-auto flex h-[62px] sm:h-[68px] w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6 lg:grid lg:grid-cols-[minmax(150px,auto)_minmax(0,1fr)_auto] lg:gap-6 lg:px-0">
+  <header data-app-navbar class="sticky top-0 z-40 w-full border-b border-brand-border bg-brand-header text-brand-header-text transition-colors">
+    <div data-app-topbar class="mx-auto flex h-[58px] sm:h-[65px] w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6 lg:grid lg:grid-cols-[minmax(150px,auto)_minmax(0,1fr)_auto] lg:gap-6">
       <Link href="/" class="inline-flex w-fit shrink-0 items-center" aria-label="AvenirLabs, halaman utama">
         <img
           :src="isDark ? '/images/logo-navbar-dark.png' : '/images/logo-navbar-light.png'"
           alt="AvenirLabs"
           width="154"
           height="24"
-          class="block h-auto w-[118px] object-contain xs:w-[130px] sm:w-[144px]"
+          class="block h-auto w-[108px] object-contain xs:w-[118px] sm:w-[124px]"
         >
       </Link>
 

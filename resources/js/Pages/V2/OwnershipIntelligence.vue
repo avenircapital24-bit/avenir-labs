@@ -5,6 +5,9 @@ import OwnershipIntelligenceIndex from '@/Pages/OwnershipIntelligence/Index.vue'
 const props = defineProps({
   dataUrl: { type: String, default: null },
   historyUrl: { type: String, default: null },
+  lbreUrl: { type: String, default: null },
+  eodUrl: { type: String, default: null },
+  kongloUrl: { type: String, default: null },
   manualInputs: { type: Object, default: () => ({}) },
 });
 </script>
@@ -13,7 +16,7 @@ const props = defineProps({
   <PublicLayout active="ownership">
     <section
       aria-label="Ownership Intelligence"
-      class="min-w-0 w-full overflow-x-clip bg-[#070E0B]"
+      class="min-w-0 w-full overflow-x-clip bg-brand-paper"
     >
       <OwnershipIntelligenceIndex v-bind="props" bare />
     </section>
