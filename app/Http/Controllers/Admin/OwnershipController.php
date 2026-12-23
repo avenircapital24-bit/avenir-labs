@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use App\Models\MasterStock;
 use App\Models\OwnershipManualInput;
 use App\Jobs\ProcessOwnershipCsvJob;
+use App\Services\Ownership\LbreCompletenessMatrix;
 
 class OwnershipController extends Controller
 {
@@ -116,53 +117,8 @@ class OwnershipController extends Controller
             ];
         }
 
-        $lbreMonths = [];
-        $lbreYears = ['2025', '2026'];
         $lbrePath = Storage::disk('public')->path('ownership_data/lbre_data.json');
-        if (file_exists($lbrePath)) {
-            $decodedLbre = json_decode((string) file_get_contents($lbrePath), true);
-            if (is_array($decodedLbre)) {
-                foreach ($decodedLbre as $ym => $tickersMap) {
-                    if (!preg_match('/^(\d{4})-(\d{2})$/', (string) $ym, $m) || !is_array($tickersMap)) {
-                        continue;
-                    }
-                    foreach ($tickersMap as $ticker => $rec) {
-                        $targetYms = [];
-                        if (is_array($rec) && !empty($rec['sent_months']) && is_array($rec['sent_months'])) {
-                            foreach ($rec['sent_months'] as $smItem) {
-                                if (preg_match('/^(\d{4})-(\d{2})$/', (string) $smItem)) {
-                                    $targetYms[] = (string) $smItem;
-                                }
-                            }
-                        }
-                        if (empty($targetYms)) {
-                            $targetYm = (string) $ym;
-                            $sent = is_array($rec) ? trim((string) ($rec['sent'] ?? '')) : '';
-                            if ($sent !== '') {
-                                if (preg_match('/^\d{2}[-\/](\d{2})[-\/](\d{4})/', $sent, $sm)) {
-                                    $targetYm = "{$sm[2]}-{$sm[1]}";
-                                } elseif (preg_match('/^(\d{4})[-\/](\d{2})[-\/]\d{2}/', $sent, $sm)) {
-                                    $targetYm = "{$sm[1]}-{$sm[2]}";
-                                }
-                            }
-                            $targetYms[] = $targetYm;
-                        }
-                        foreach ($targetYms as $targetYm) {
-                            if (preg_match('/^(\d{4})-(\d{2})$/', $targetYm, $tm)) {
-                                if (!in_array($tm[1], $lbreYears, true)) {
-                                    $lbreYears[] = $tm[1];
-                                }
-                                $lbreMonths[$targetYm][$ticker] = true;
-                            }
-                        }
-                    }
-                }
-                foreach ($lbreMonths as $k => $map) {
-                    $lbreMonths[$k] = array_keys($map);
-                }
-            }
-        }
-        sort($lbreYears);
+        $decodedLbre = file_exists($lbrePath) ? json_decode((string) file_get_contents($lbrePath), true) : null;
 
         return Inertia::render('Admin/Ownership/Index', [
             'recentSnapshots' => $recentSnapshots,
@@ -174,10 +130,7 @@ class OwnershipController extends Controller
             'issuers' => $issuers,
             'manualInputs' => $manualInputs,
             'kongloMeta' => $kongloMeta,
-            'lbreMatrix' => [
-                'years' => $lbreYears,
-                'months' => $lbreMonths,
-            ],
+            'lbreMatrix' => LbreCompletenessMatrix::fromReports(is_array($decodedLbre) ? $decodedLbre : []),
         ]);
     }
 

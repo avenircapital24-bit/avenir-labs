@@ -31,7 +31,7 @@ const props = defineProps({
     issuers: { type: Array, default: () => [] },
     manualInputs: { type: Array, default: () => [] },
     kongloMeta: { type: Object, default: null },
-    lbreMatrix: { type: Object, default: () => ({ years: ['2025', '2026'], months: {} }) },
+    lbreMatrix: { type: Object, default: () => ({ years: ['2026'], months: {} }) },
 });
 
 const snapSearch = ref(props.filters?.search || '');
@@ -113,7 +113,10 @@ const lbreMonthSets = computed(() => {
     return out;
 });
 
-const matrixYears = computed(() => props.lbreMatrix?.years?.length ? props.lbreMatrix.years : ['2025', '2026']);
+const matrixYears = computed(() => props.lbreMatrix?.years?.length ? props.lbreMatrix.years : ['2026']);
+const matrixYearLabel = computed(() => matrixYears.value.length === 1
+    ? matrixYears.value[0]
+    : `${matrixYears.value[0]} - ${matrixYears.value[matrixYears.value.length - 1]}`);
 
 const filteredMatrixIssuers = computed(() => {
     const q = matrixSearch.value.trim().toLowerCase();
@@ -653,7 +656,7 @@ const loadBumiExample = () => {
                     <Layers class="w-4 h-4" />
                     Matriks Kelengkapan Bulanan
                     <span class="px-2 py-0.5 text-[11px] rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-semibold">
-                        {{ matrixYears[0] }} - {{ matrixYears[matrixYears.length - 1] }}
+                        {{ matrixYearLabel }}
                     </span>
                     <span class="px-2 py-0.5 text-[11px] rounded-full bg-gray-800 text-gray-300 font-semibold">
                         {{ props.issuers.length }} Emiten
@@ -1236,21 +1239,21 @@ const loadBumiExample = () => {
                     <div>
                         <h3 class="text-base font-bold text-white flex items-center gap-2">
                             <Layers class="w-4 h-4 text-emerald-400" />
-                            Matriks Status Upload Emiten per Bulan (Registrasi / LBRE)
+                            Matriks Kelengkapan LBRE per Periode Laporan
                         </h3>
                         <p class="text-xs text-gray-400 mt-1">
-                            Tabel pemantauan kelengkapan file Registrasi / LBRE bulanan ({{ matrixYears[0] }} - {{ matrixYears[matrixYears.length - 1] }}, 12 kolom per tahun). Scroll ke samping dan ke bawah untuk melihat semua bulan &amp; emiten.
+                            Kelengkapan laporan Registrasi / LBRE periode {{ matrixYearLabel }}, berdasarkan bulan laporan, bukan bulan pengiriman. Scroll untuk melihat semua bulan &amp; emiten.
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
                         <div class="flex items-center gap-3 text-xs text-gray-300 mr-2">
                             <span class="inline-flex items-center gap-1.5">
                                 <span class="w-4 h-4 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 inline-flex items-center justify-center"><Check class="w-3 h-3" /></span>
-                                Sudah Di-upload
+                                Laporan tersedia
                             </span>
                             <span class="inline-flex items-center gap-1.5">
                                 <span class="w-4 h-4 rounded bg-rose-500/15 border border-rose-500/40 text-rose-400 inline-flex items-center justify-center"><X class="w-3 h-3" /></span>
-                                Belum Di-upload
+                                Laporan belum tercatat
                             </span>
                         </div>
                         <div class="relative">
@@ -1307,14 +1310,14 @@ const loadBumiExample = () => {
                                     >
                                         <span
                                             v-if="hasLbreMonth(stock.code, yr, mo.num)"
-                                            :title="`${stock.code} · ${mo.label} ${yr}: Sudah Di-upload`"
+                                            :title="`${stock.code} · ${mo.label} ${yr}: Laporan tersedia`"
                                             class="inline-flex w-5 h-5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 items-center justify-center"
                                         >
                                             <Check class="w-3 h-3" />
                                         </span>
                                         <span
                                             v-else
-                                            :title="`${stock.code} · ${mo.label} ${yr}: Belum Di-upload`"
+                                            :title="`${stock.code} · ${mo.label} ${yr}: Laporan belum tercatat`"
                                             class="inline-flex w-5 h-5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-400 items-center justify-center"
                                         >
                                             <X class="w-3 h-3" />
