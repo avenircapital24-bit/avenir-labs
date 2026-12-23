@@ -2409,7 +2409,7 @@ const insertDivider = () => {
 
         </div>
 
-        <div class="px-6 py-4 bg-[#090b0a]/40 border-t border-emerald-950/30 flex items-center justify-between">
+        <div class="px-6 py-4 bg-[#090b0a]/40 border-t border-emerald-950/30 flex flex-wrap items-center justify-between gap-3">
           <!-- Live Preview Action Button at Bottom -->
           <button 
             type="button" 
