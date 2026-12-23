@@ -70,6 +70,8 @@ php artisan migrate:fresh --seed
 ```
 
 ### 4. Impor Data Historis Supabase (Legacy Data Ingestion)
+Langkah opsional, bukan bagian deploy. Jika diotorisasi, siapkan CSV di `storage/app/private/legacy-import/csv-supabase/` dengan akses terbatas. Jangan simpan CSV di `public/`, storage publik, atau Git. Gunakan data sintetis atau tersanitasi untuk pengujian.
+
 ```bash
 php artisan avenir:import-legacy-data
 ```
