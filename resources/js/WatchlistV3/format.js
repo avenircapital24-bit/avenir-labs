@@ -1,7 +1,7 @@
 // Format angka dan tanggal Indonesia, dipakai server dan browser.
 export const sah = x => typeof x === 'number' && Number.isFinite(x);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const num = (v, d = 2) => v == null || !Number.isFinite(+v) ? '–' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+export const num = (v, d = 2) => v == null || !Number.isFinite(+v) ? '–' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/^-(?=[0,.]*$)/, '').replace('-', '−');
 /** Persen bertanda, contoh +3,5%. */
 export const pct = (v, d = 1) => v == null || !Number.isFinite(+v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), d) + '%';
 export const rp = v => sah(v) ? Math.round(v).toLocaleString('id-ID') : '–';

@@ -12,6 +12,9 @@ export const KONS_RNG = 10;
 /** Kelompok yang rekam jejaknya terlalu pendek untuk menggerakkan skor konsensus. */
 export const DI_LUAR_KONSENSUS = new Set(['baru', 'senyap']);
 
+/** Sembilan ukuran yang dipakai mencocokkan kejadian serupa di Tesis & Forecast. */
+export const FITUR_ANALOG = ['return 5 sesi', 'return 20 sesi', 'jarak MA20', 'jarak MA60', 'RSI', 'histogram MACD', 'volume', 'ATR', 'posisi 20 sesi'];
+
 /** Area entri, target, dan batas risiko dari volatilitas saham itu sendiri. */
 export function levels(r) {
   const a = r.atr;

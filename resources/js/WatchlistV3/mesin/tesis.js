@@ -1,11 +1,10 @@
 // Tesis & Forecast: tesis teknikal tiap saham konsensus dan kisaran 10 hari bursa dari analog historis.
 // Forecast pada hari `at` hanya memakai kejadian analog yang hasil 10 sesinya sudah diketahui pada hari itu.
-import { AMBANG_NILAI, SECTIONS } from '../aturan.js';
+import { AMBANG_NILAI, FITUR_ANALOG, SECTIONS } from '../aturan.js';
 import { deret } from '../deret.js';
 import { esc, num, pct as persen, rp, sah } from '../format.js';
 
 const H = 10, K = 80, MINI = 60, LEBAR = 1.65;
-export const FITUR_ANALOG = ['return 5 sesi', 'return 20 sesi', 'jarak MA20', 'jarak MA60', 'RSI', 'histogram MACD', 'volume', 'ATR', 'posisi 20 sesi'];
 const GRUP = new Map(SECTIONS.flatMap(S => S.items.map(F => [F.n, S.n])));
 const dec = (x, d = 2) => num(x, d);
 const pct = (x, d = 2) => persen(x, d);

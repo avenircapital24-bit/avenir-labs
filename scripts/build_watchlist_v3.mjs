@@ -39,6 +39,8 @@ const buku = simulasi(semua, i => pasarPenuh.consensus(i, ATURAN.skorKonsensus).
 const urutan = new Map(semua.days.map((d, i) => [d, i])), nama = {};
 for (const p of buku.titik) {
   const i = urutan.get(p.date);
+  const bukti = p.plan.some(x => x.net != null) && new Map(pasarPenuh.consensus(i, ATURAN.skorKonsensus).map(x => [x.symbol, x]));
+  for (const x of p.plan) if (x.net != null) { const k = bukti.get(x.symbol); x.positif = k.positive; x.peringatan = k.warnings; }
   for (const x of [...p.active, ...p.plan]) { nama[x.symbol] = semua.e[x.symbol].n; x.tek = pasarPenuh.teknikal(x.symbol, i); }
 }
 for (const o of buku.orders) nama[o.symbol] = semua.e[o.symbol].n;
