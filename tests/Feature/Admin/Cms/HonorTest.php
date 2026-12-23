@@ -107,6 +107,26 @@ class HonorTest extends CmsTestCase
         $this->assertEquals([$a->id => 3, $b->id => 5], $jumlah(12, 2026));
     }
 
+    public function test_mitra_yang_sebulan_penuh_dicabut_tidak_dapat_honor_bulan_itu_sesudah_aktif_lagi(): void
+    {
+        config(['cms.honor_mulai' => '2026-12']);
+        [$a, $b] = [$this->mitra('Mitra A'), $this->mitra('Mitra B')];
+        $id = DB::table('partners')->where('user_id', $a->id)->value('id');
+        $this->lihat($this->artikel(['user_id' => $a->id]), 9, '2026-12-15 08:00:00');
+        $this->lihat($this->artikel(['user_id' => $b->id]), 5, '2026-12-15 08:00:00');
+        $this->travelTo('2026-11-20 10:00:00');
+        $this->lakukan('mitra.revoke', ['id' => $id])->assertOk();
+        $this->travelTo('2027-01-02 09:00:00');
+        $this->lakukan('pool.budget', ['bl' => 12, 'th' => 2026, 'total' => 1000000])->assertOk();
+        $this->lakukan('mitra.approve', ['id' => $id])->assertOk();
+
+        $baris = collect($this->lakukan('pool.approve', ['th' => 2026, 'bl' => 12])->assertOk()->json('pool.rows'))->keyBy('kunci');
+        $this->assertSame([5, 1], [$baris[$b->id]['v'], $baris[$b->id]['rank']]);
+        $this->assertEquals(0.25, $baris[$b->id]['persen']);
+        $this->assertSame([0, null], [$baris[$a->id]['v'], $baris[$a->id]['rank']]);
+        $this->assertEquals(0, $baris[$a->id]['persen']);
+    }
+
     public function test_mitra_baru_tidak_punya_masa_dicabut(): void
     {
         $m = $this->mitra('Pelamar', false);
