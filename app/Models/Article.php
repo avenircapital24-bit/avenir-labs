@@ -4,11 +4,12 @@ namespace App\Models;
 
 use App\Events\ArticlePublished;
 use App\Traits\HasSeoMeta;
+use App\Traits\MencatatPernahTayang;
 use Illuminate\Database\Eloquent\Model;
 
 class Article extends Model
 {
-    use HasSeoMeta;
+    use HasSeoMeta, MencatatPernahTayang;
 
     protected $guarded = [];
 

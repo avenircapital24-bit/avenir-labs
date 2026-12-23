@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin\Cms;
 use App\Models\Article;
 use App\Models\Research;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
@@ -108,5 +109,48 @@ class TulisanTest extends CmsTestCase
         DB::table('articles')->where('id', $a->id)->update(['seo_manual' => null]);
         $this->assertSame('2020-01-01', $a->fresh()->generateJsonLdSchema()['datePublished']);
         $this->assertSame('Article', Research::find($this->riset())->generateJsonLdSchema()['@type']);
+    }
+
+    public function test_alamat_yang_pernah_tayang_tetap_sesudah_ditarik_ganti_judul_dan_terbit_lagi(): void
+    {
+        foreach (['artikel' => 'articles', 'katalog' => 'research', 'news' => 'news'] as $jenis => $tabel) {
+            $id = $this->{['artikel' => 'artikel', 'katalog' => 'riset', 'news' => 'berita'][$jenis]}(['slug' => "lama-$jenis"]);
+            foreach ([['Judul kedua', 'draft'], ['Judul ketiga', 'draft'], ['Judul keempat', 'published'], ['Judul kelima', 'published']] as [$judul, $status]) {
+                $this->simpan($jenis, ['id' => $id, 'title' => $judul, 'status' => $status])->assertOk()->assertJsonMissingPath('baris.first_published_at');
+                $this->assertDatabaseHas($tabel, ['id' => $id, 'slug' => "lama-$jenis", 'title' => $judul]);
+            }
+            $this->simpan($jenis, ['id' => $id, 'slug' => "ketik-$jenis", 'status' => 'published', 'seo_manual' => '["slug"]'])->assertOk();
+            $this->assertDatabaseHas($tabel, ['id' => $id, 'slug' => "ketik-$jenis"]);
+        }
+        // Yang belum pernah tayang masih ikut judulnya
+        $id = $this->simpan('katalog', ['title' => 'Riset satu'])->assertOk()->json('baris.id');
+        $this->simpan('katalog', ['id' => $id, 'title' => 'Riset dua'])->assertOk();
+        $this->assertDatabaseHas('research', ['id' => $id, 'slug' => 'riset-dua']);
+        // Ditarik dari dashboard, bukan dari editor
+        $n = $this->berita(['slug' => 'berita-dasbor']);
+        $this->lakukan('news.status', ['ids' => [$n], 'status' => 'draft'])->assertOk();
+        $this->simpan('news', ['id' => $n, 'title' => 'Judul baru'])->assertOk();
+        $this->simpan('news', ['id' => $n, 'title' => 'Judul lebih baru', 'status' => 'published'])->assertOk();
+        $this->assertDatabaseHas('news', ['id' => $n, 'slug' => 'berita-dasbor']);
+    }
+
+    /** Dikirim seperti browser: form biasa dengan header Accept JSON, bukan postJson */
+    private function kirim(string $url, array $isi, array $berkas = []): TestResponse
+    {
+        return $this->call('POST', $url, $isi, [], $berkas, ['HTTP_ACCEPT' => 'application/json', 'HTTP_REFERER' => 'http://localhost/admin/tulis']);
+    }
+
+    public function test_penolakan_server_sampai_ke_editor_dengan_penjelasannya(): void
+    {
+        $isi = ['title' => 'Judul', 'content' => '<p>x</p>', 'status' => 'draft', 'seo_manual' => '[]', 'format_type' => 'html'];
+        $this->kirim('/admin/cms/tulisan/katalog', $isi)->assertUnauthorized()->assertHeader('Content-Type', 'application/json');
+        $this->kirim('/admin/articles/upload-editor-image', [])->assertUnauthorized();
+        $this->actingAs($this->admin);
+        $this->kirim('/admin/cms/tulisan/katalog', $isi + ['ticker' => str_repeat('A', 60)])->assertOk();
+        $this->kirim('/admin/cms/tulisan/katalog', $isi + ['ticker' => str_repeat('A', 61)])->assertStatus(422)->assertJsonPath('errors.ticker.0', 'Kode emiten terlalu panjang, paling banyak 60 huruf');
+        $this->kirim('/admin/cms/tulisan/news', $isi + ['source_url' => 'https://contoh.test/'.str_repeat('a', 300)])->assertStatus(422)->assertJsonPath('errors.source_url.0', 'Link sumber terlalu panjang, paling banyak 255 huruf');
+        $this->kirim('/admin/articles/upload-editor-image', [], ['image' => UploadedFile::fake()->create('a.txt', 5)])->assertStatus(422);
+        $this->actingAs($this->akun('Pembaca', 'user'))->kirim('/admin/cms/tulisan/news', $isi)->assertForbidden();
+        $this->call('POST', '/admin/cms/tulisan/news', [], [], [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_LENGTH' => 1 << 40])->assertStatus(413)->assertJsonStructure(['message']);
     }
 }

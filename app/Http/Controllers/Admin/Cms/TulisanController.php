@@ -21,9 +21,21 @@ use Illuminate\Validation\Rule;
  */
 class TulisanController extends Controller
 {
+    private const PESAN = [
+        'required' => ':attribute belum diisi', 'max' => ['string' => ':attribute terlalu panjang, paling banyak :max huruf', 'file' => ':attribute terlalu besar, paling besar :max KB'], 'uploaded' => ':attribute gagal terkirim, mungkin terlalu besar buat server',
+        'url' => ':attribute harus alamat lengkap yang diawali https://', 'image' => ':attribute harus gambar', 'mimes' => ':attribute harus file :values', 'json' => ':attribute bukan JSON yang benar', 'date' => ':attribute belum benar', 'in' => ':attribute nggak dikenal',
+    ];
+
+    private const NAMA = [
+        'title' => 'Judul', 'slug' => 'Alamat', 'content' => 'Isi', 'status' => 'Status', 'cover_image' => 'Cover', 'image' => 'Cover', 'pdf' => 'PDF', 'seo_title' => 'Judul Google', 'meta_description' => 'Deskripsi Google', 'seo_keywords' => 'Kata kunci', 'canonical_url' => 'Canonical URL', 'og_title' => 'Judul saat dibagikan', 'og_description' => 'Deskripsi saat dibagikan', 'og_image' => 'Gambar saat dibagikan', 'schema_type' => 'Tipe schema', 'structured_data' => 'JSON-LD',
+        'category' => 'Kategori', 'badge' => 'Badge', 'sentiment' => 'Sentimen', 'excerpt' => 'Ringkasan', 'primary_ticker' => 'Emiten utama', 'subtitle' => 'Ringkasan', 'ticker' => 'Kode emiten', 'sector' => 'Sektor', 'recommendation' => 'Rekomendasi', 'target_price' => 'Target harga', 'upside' => 'Upside', 'report_type' => 'Tipe laporan', 'format_type' => 'Format', 'source' => 'Sumber', 'source_url' => 'Link sumber', 'published_at' => 'Waktu tayang',
+    ];
+
     public function show(string $jenis, int $id): JsonResponse
     {
         $row = (Tulisan::JENIS[$jenis]['model'])::query()->find($id);
+
+        abort_if($row && ! Tulisan::boleh($row, request()->user()), 403);
 
         return response()->json(['baris' => $row ? Tulisan::baris($jenis, $row) : null]);
     }
@@ -32,12 +44,13 @@ class TulisanController extends Controller
     {
         $J = Tulisan::JENIS[$jenis];
         $row = $request->filled('id') ? Tulisan::cari($jenis, $request->input('id')) : new $J['model'];
+        abort_if($row->exists && ! Tulisan::boleh($row, $request->user()), 403);
 
         if ($row->exists && $request->filled('rev') && $request->input('rev') !== Tulisan::rev($row)) {
             return response()->json(['message' => 'Tulisan ini sudah diubah orang lain.'], 409);
         }
 
-        $data = $request->validate($this->aturan($jenis));
+        $data = $request->validate($this->aturan($jenis), self::PESAN, self::NAMA);
         foreach (['id', 'rev', $J['cover'], 'pdf', $J['cover'].'_aksi', 'pdf_aksi', 'slug', 'seo_manual', 'primary_ticker', 'is_paid', 'is_premium', 'published_at'] as $k) {
             unset($data[$k]);
         }
@@ -178,7 +191,7 @@ class TulisanController extends Controller
             ],
             'katalog' => [
                 'subtitle' => 'nullable|string',
-                'ticker' => 'nullable|string|max:50',
+                'ticker' => 'nullable|string|max:60',
                 'sector' => 'nullable|string|max:255',
                 'recommendation' => 'nullable|string|max:50',
                 'target_price' => 'nullable|string|max:255',
@@ -211,7 +224,7 @@ class TulisanController extends Controller
     {
         $isi = $request->input('slug') ?: $request->input('title');
         if ($row->exists && $row->slug) {
-            $pernahTayang = ! in_array($row->status, ['draft', JadwalTerbit::STATUS, ...Tulisan::MENUNGGU])
+            $pernahTayang = $row->first_published_at || ! in_array($row->status, ['draft', JadwalTerbit::STATUS, ...Tulisan::MENUNGGU])
                 || ($jenis !== 'katalog' && $row->published_at?->isPast());
             if ($row->slug === $isi || ($pernahTayang && ! in_array('slug', $manual))) {
                 return $row->slug;

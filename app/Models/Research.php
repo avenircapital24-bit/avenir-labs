@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\HasSeoMeta;
+use App\Traits\MencatatPernahTayang;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Research extends Model
 {
-    use HasSeoMeta;
+    use HasSeoMeta, MencatatPernahTayang;
 
     protected $guarded = [];
 

@@ -50,7 +50,7 @@ const tulisAlamat = h => { try { history.replaceState(null, '', h); } catch { /*
    #artikel/ID                 ubah tulisan. Barisnya selalu diambil lagi dari situs, lalu dicocokkan dengan draft di sini */
 let ruteTerakhir = '';
 async function ambilBaris(p, id) { // [baris atau null, gagal]
-  try { const d = await API.ambil(p, id); return [d && typeof d === 'object' ? d : null, false]; } catch { return [null, true]; }
+  try { const d = await API.ambil(p, id); return [d && typeof d === 'object' ? d : null, false]; } catch (e) { return [null, e]; }
 }
 async function ruteTulisan() {
   const p = page, m = new RegExp(`^#${JENIS[p]}/([\\w-]+)$`).exec(location.hash), punyaId = idTerbit(p), id = m ? m[1] : punyaId, ke = id && `${p}/${id}`, nama = NAMA_FORM[p].toLowerCase(); // tanpa ID: tulisan yang sedang diubah tetap dicocokkan dengan situs
@@ -68,14 +68,14 @@ async function ruteTulisan() {
   if (d) { if (m || idTerbit(p) === id) { if (m) bukaTulisan(p, d); else if (samakan(p, d) === 'baru') toast('Versi terbaru dari situs sudah dibuka.'); alamatTulisan(p); } return; }
   ruteTerakhir = '';
   const draft = idTerbit(p) === id;
-  toast(draft ? (gagal ? 'Versi terbaru dari situs gagal diambil. Yang tampil draft di perangkat ini.' : `${NAMA_FORM[p]} ini nggak ketemu di situs. Yang tampil draft di perangkat ini.`)
-    : gagal ? `${NAMA_FORM[p]}nya gagal dibuka. Isian di sini nggak berubah.` : `${NAMA_FORM[p]} itu nggak ketemu. Isian di sini nggak berubah.`, { lama: 8000, aksi: [['Coba lagi', ruteTulisan]] });
+  toast(draft ? (gagal ? `Versi terbaru dari situs gagal diambil (${gagal.message}). Yang tampil draft di perangkat ini.` : `${NAMA_FORM[p]} ini nggak ketemu di situs. Yang tampil draft di perangkat ini.`)
+    : gagal ? `${NAMA_FORM[p]}nya gagal dibuka (${gagal.message}). Isian di sini nggak berubah.` : `${NAMA_FORM[p]} itu nggak ketemu. Isian di sini nggak berubah.`, { lama: 8000, aksi: [['Coba lagi', ruteTulisan]] });
 }
 async function cekSebelumKirim(p) { // situs bisa berubah selama form ini terbuka. false: jangan dikirim dulu
   const id = idTerbit(p);
   if (!id) return true;
   const [d, gagal] = await ambilBaris(p, id);
-  if (gagal) throw new Error('versi terbaru dari situs gagal dicek');
+  if (gagal) throw gagal;
   if (!d) throw new Error('tulisannya sudah nggak ada di situs');
   if (idTerbit(p) !== id) return true;
   if (!bedaSitus(p, d).length) { setTerbit(p, { ...dataTerbit(p), rev: d.rev }); return true; } // isinya sama: tanda versinya disamakan

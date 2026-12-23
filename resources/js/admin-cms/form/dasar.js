@@ -7,16 +7,22 @@
 const CMS = window.AVENIR_CMS;
 const JENIS = { a: 'artikel', k: 'katalog', n: 'news' };
 class Berubah extends Error {} // tulisannya sudah diubah orang lain sejak dibuka di sini
+/* Token dari cookie ikut diperbarui waktu login lagi di tab lain, jadi form yang sudah lama terbuka tetap bisa menyimpan */
+const tokenAman = () => { const m = /(?:^|; )XSRF-TOKEN=([^;]+)/.exec(document.cookie); return m ? { 'X-XSRF-TOKEN': decodeURIComponent(m[1]) } : { 'X-CSRF-TOKEN': CMS.csrf }; };
 async function minta(alamat, opsi = {}) {
   let r;
-  try { r = await fetch(alamat, { credentials: 'same-origin', ...opsi, headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': CMS.csrf, ...opsi.headers } }); }
+  try { r = await fetch(alamat, { credentials: 'same-origin', ...opsi, headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...tokenAman(), ...opsi.headers } }); }
   catch { throw new Error('nggak ada koneksi ke situs'); }
+  if (r.redirected && /\/login\b/.test(r.url)) r = { status: 401, json: async () => null };
   const d = await r.json().catch(() => null);
   if (r.ok && d) return d;
   if (r.status === 409) throw new Berubah('tulisannya sudah berubah di situs');
   if (r.status === 401 || r.status === 419) throw new Error('sesi loginmu habis, buka login di tab lain lalu coba lagi');
-  if (r.status === 413) throw new Error('filenya terlalu besar buat server');
-  const E = d && d.errors ? Object.values(d.errors).flat()[0] : d && r.status < 500 && d.message;
+  if (r.status === 413) throw new Error('file atau isinya terlalu besar buat server');
+  if (r.status === 403) throw new Error('akunmu nggak punya akses ke tulisan ini');
+  if (r.status === 404) throw new Error('nggak ketemu di situs');
+  if (r.status >= 500) throw new Error('server situs lagi bermasalah');
+  const E = d && d.errors ? Object.values(d.errors).flat()[0] : d && d.message;
   throw new Error(E || `situs menjawab ${r.status}`);
 }
 const API = {

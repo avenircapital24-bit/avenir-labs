@@ -8,7 +8,7 @@ class HakAksesTest extends CmsTestCase
     {
         foreach (['/admin/dashboard', '/admin/tulis', '/admin/cms/data', '/admin/cms/menu/news'] as $url) {
             auth()->logout();
-            $this->get($url)->assertRedirect(route('login'));
+            str_starts_with($url, '/admin/cms/') ? $this->get($url)->assertUnauthorized() : $this->get($url)->assertRedirect(route('login'));
             $this->actingAs($this->akun('Pembaca', 'subscriber'))->get($url)->assertForbidden();
             $this->actingAs($this->mitra('Mitra '.$url))->get($url)->assertForbidden();
             $this->actingAs($this->admin)->get($url)->assertOk();
@@ -49,6 +49,13 @@ class HakAksesTest extends CmsTestCase
         $this->lakukan('news.delete', ['ids' => [$punyaAdmin]], $this->tim)->assertForbidden();
         $this->actingAs($this->tim)->getJson('/admin/cms/isi/news/'.$punyaAdmin)->assertForbidden();
         $this->lakukan('news.status', ['ids' => [$sendiri], 'status' => 'draft'], $this->tim)->assertOk();
+        $isi = ['title' => 'Diubah tim', 'content' => '<p>x</p>', 'status' => 'published', 'seo_manual' => '[]'];
+        $this->getJson('/admin/cms/tulisan/news/'.$punyaAdmin)->assertForbidden();
+        $this->postJson('/admin/cms/tulisan/news', $isi + ['id' => $punyaAdmin])->assertForbidden();
+        $this->getJson('/admin/cms/tulisan/news/'.$sendiri)->assertOk();
+        $this->postJson('/admin/cms/tulisan/news', $isi + ['id' => $sendiri])->assertOk();
+        $this->assertDatabaseHas('news', ['id' => $sendiri, 'title' => 'Diubah tim']);
+        $this->assertDatabaseMissing('news', ['id' => $punyaAdmin, 'title' => 'Diubah tim']);
         $this->assertDatabaseHas('news', ['id' => $punyaAdmin, 'status' => 'published']);
     }
 
