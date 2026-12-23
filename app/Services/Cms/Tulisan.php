@@ -6,6 +6,7 @@ use App\Models\Article;
 use App\Models\News;
 use App\Models\Research;
 use App\Models\Ticker;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,12 @@ class Tulisan
     public static function cari(string $jenis, $id): Model
     {
         return (self::JENIS[$jenis]['model'])::query()->findOrFail($id);
+    }
+
+    /** Berita cuma boleh dibuka dan diubah admin atau penulisnya sendiri. Artikel dan riset dikerjakan bersama oleh redaksi. */
+    public static function boleh(Model $row, User $user): bool
+    {
+        return ! $row instanceof News || $user->hasRole('admin') || $row->author_id === $user->id;
     }
 
     /** Alamat unik. Alamat tulisan lain tidak pernah diambil, yang kembar diberi angka di belakang. */
@@ -67,7 +74,7 @@ class Tulisan
     public static function baris(string $jenis, Model $row): array
     {
         $a = $row->attributesToArray();
-        unset($a['position_disclosure'], $a['created_at'], $a['updated_at'], $a['author'], $a['revenue'], $a['patmi'], $a['sales'], $a['price'], $a['date']);
+        unset($a['position_disclosure'], $a['created_at'], $a['updated_at'], $a['author'], $a['revenue'], $a['patmi'], $a['sales'], $a['price'], $a['date'], $a['first_published_at']);
         $jadwal = $row->status === JadwalTerbit::STATUS;
         $waktu = self::waktu($row);
 

@@ -55,9 +55,9 @@ const DET = {
     const l = promoHabis(); if (!l.length) return { title: 'Promo', body: empty('Nggak ada promo yang mau habis', 'Atur promo baru di halaman Paket.'), foot: B('Tutup', 'close') };
     return { title: 'Promo mau habis', body: `<p class="say">Kalau dibiarkan, harga balik normal setelah tanggal ini. Member yang mau perpanjang bakal lihat harga lebih mahal.</p>${facts(l.map(p => [esc(p.name), `${rpx(hargaKini(p))}<br><span style="font-weight:400;color:var(--mute)">sampai ${tgl(p.promo)}</span>`]))}<div><label class="label" for="d-promo">Perpanjang sampai</label><input class="in" id="d-promo" type="date" min="${iso(T + 1)}" value="${iso(T + 39)}"></div>`, foot: B('Biarkan habis', 'promoend') + B('Perpanjang promo', 'promo', 'main') };
   },
-  pool() {
-    const p = pool();
-    return { title: `Honor mitra ${bulanIni}`, body: `<div><p class="big">${rpx(p.pay)}</p><p>dari budget ${rpx(p.total)}</p></div>${facts(p.rows.map(x => [`${esc(x.name)}<br><span style="font-size:12px">${nf(x.v)} tayangan. ${ketHonor(x)}</span>`, rpx(x.pay)]))}<p class="say">${ATURAN_HONOR}</p><p class="say">${p.ok ? 'Daftarnya sudah terkunci.' : `Angkanya masih bergerak sampai ${tgl(ujungBulan)}. Setelah disetujui, daftar ini terkunci dan siap ditransfer.`}</p>`, foot: p.ok ? B('Tutup', 'close') : B('Ekspor CSV', 'csv:penulis') + B('Setujui', 'pool', 'main') };
+  pool(id) {
+    const asal = semuaPool().find(x => x.id === id); if (!asal) return; const p = pool(asal), jalan = asal === D.pool;
+    return { title: `Honor mitra ${bulanPool(asal)}`, body: `<div><p class="big">${rpx(p.pay)}</p><p>dari budget ${rpx(p.total)}</p></div>${facts(p.rows.map(x => [`${esc(x.name)}<br><span style="font-size:12px">${nf(x.v)} tayangan. ${ketHonor(x)}</span>`, rpx(x.pay)]))}<p class="say">${ATURAN_HONOR}</p><p class="say">${p.ok ? 'Daftarnya sudah terkunci.' : jalan ? `Angkanya masih bergerak sampai ${tgl(ujungBulan)}, dan bisa disetujui mulai tanggal 1. Kalau disetujui sekarang, tayangan sesudah ini nggak ikut dihitung.` : 'Bulannya sudah selesai, jadi angkanya nggak bergerak lagi. Setelah disetujui, daftar ini terkunci dan siap ditransfer.'}</p>`, foot: p.ok ? B('Tutup', 'close') + B('Ekspor CSV', 'csv:penulis:' + id) : B('Ekspor CSV', 'csv:penulis:' + id) + (jalan ? B('Setujui lebih awal', 'open:yakin:honor.awal:' + id) : B('Setujui', 'pool:' + id, 'main')) };
   },
   src(id) {
     const s = D.sources.find(x => x.id === id); if (!s) return; const bad = s.runs.at(-1) === 2, n = s.runs.length;

@@ -11,6 +11,9 @@ return [
     */
     'admin_baru' => (bool) env('ADMIN_CMS_BARU', true),
 
+    // Honor mitra bulan ini dan sesudahnya disetujui lewat dashboard. Bulan sebelumnya dibayar dengan cara lama, jadi tidak dimunculkan.
+    'honor_mulai' => env('ADMIN_CMS_HONOR_MULAI', '2026-12'),
+
     // Data ringkasan yang berat (trafik setahun, kelengkapan emiten) disimpan sebentar supaya halaman cepat dibuka.
     'cache_menit' => (int) env('ADMIN_CMS_CACHE_MENIT', 10),
 ];

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin\Cms;
 
 use App\Http\Controllers\Controller;
-use App\Models\News;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\MenuData;
 use App\Services\Cms\Tulisan;
@@ -31,7 +30,7 @@ class DataController extends Controller
     public function isi(Request $request, string $jenis, int $id)
     {
         $row = Tulisan::cari($jenis, $id);
-        abort_if($row instanceof News && ! $request->user()->hasRole('admin') && $row->author_id !== $request->user()->id, 403);
+        abort_unless(Tulisan::boleh($row, $request->user()), 403);
         $cover = (string) $row->{Tulisan::JENIS[$jenis]['cover']};
 
         return $this->json([

@@ -88,7 +88,7 @@ Object.assign(ACT, {
   copymsg() { save('pesan', $('d-msg').value); copy($('d-msg').value, 'Pesan disalin'); }, copyone(id) { copy(isi(mem(id), $('d-msg')?.value || pesanIngat()), 'Pesan disalin'); },
   promo() { const i = idx($('d-promo').value); if (!(i >= T)) return toast('Pilih tanggal hari ini atau sesudahnya'); const paket = promoHabis().map(p => p.id); change('promo.extend', { paket, sampai: iso(i) }, `Promo diperpanjang sampai ${tgl(i)}`, 'Paket', () => { D.packages.forEach(p => { if (paket.includes(p.id)) p.promo = i; }); D.promoOk = ''; }); },
   promoend() { const cepat = iso(Math.min(...promoHabis().map(p => p.promo))); change('promo.keep', { sampai: cepat }, 'Promo dibiarkan habis sesuai tanggal', 'Paket', () => { D.promoOk = cepat; }); },
-  pool() { change('pool.approve', {}, `Honor mitra ${bulanIni} disetujui`, 'Honor', ref => { D.pool = ref.pool || { ...D.pool, ok: true }; }); },
+  pool(id) { const p = semuaPool().find(x => x.id === id); if (p) change('pool.approve', { th: p.th, bl: p.bl }, `Honor mitra ${bulanPool(p)} disetujui`, 'Honor', ref => { const q = semuaPool().find(x => x.id === id); if (q) Object.assign(q, ref.pool || {}, { ok: true }); }); },
   sync(id) { const s = D.sources.find(x => x.id === id); $('canvas').classList.add('is-busy'); toast(`${s.name} sedang diambil. Bisa sampai satu atau dua menit.`, null, null, true); change('source.sync', { id }, `${s.name} sudah diperbarui`, 'Data', () => {}).finally(() => $('canvas').classList.remove('is-busy')); },
   batal(no) { const r = RIWAYAT.find(x => x.no === +no); if (r) batalkan(r); },
   bersih() { delete DRAF[puncak()]; $('insp').dataset.key = ''; paintInsp(); $('insp').querySelector('h2')?.focus({ preventScroll: true }); },
@@ -120,7 +120,7 @@ function toast(msg, fn, label = 'Urungkan', diam) {
   if (fn) { const u = document.createElement('button'); u.type = 'button'; u.textContent = label; u.onclick = () => { b.hidden = true; fn(); }; b.append(u); }
   if (!diam) toastT = setTimeout(() => { b.hidden = true; }, fn ? label === 'Urungkan' ? 7000 : 15000 : 3600);
 }
-async function exportCSV(k) {
+async function exportCSV(k, bagian = '') {
   const r = rng(), rows = k.startsWith('l.') ? csvDaftar(k.slice(2)) : ({
     mrr: () => { const b = bridge(r.a, r.b); return [['jenis', 'email', 'nama', 'perubahan_mrr'], ...Object.entries(b.g).flatMap(([j, l]) => l.map(x => [j, x.m.email, x.m.name, Math.round(x.d)]))]; },
     tempo: () => [['email', 'nama', 'paket', 'habis', 'nilai_perpanjangan', 'dibaca_30_hari'], ...due(1, 30).map(m => [m.email, m.name, pkgOf(m.pays.at(-1).pkg).name, iso(m.until), hargaTempo(m), m.reads])],
@@ -128,13 +128,13 @@ async function exportCSV(k) {
     konten: () => [['jenis', 'judul', 'kategori', 'penulis', 'terbit', 'tayangan', 'pembaca', 'jadi_member'], ...kinRows().map(x => [x.c.t === 'r' ? 'riset' : 'artikel', x.c.title, x.c.cat, x.c.author, iso(x.c.day), x.v, x.u, x.k])],
     rapor: () => [['kode', 'rekomendasi', 'terbit', 'harga_awal', 'harga_sekarang', 'target', 'hasil_persen'], ...D.calls.map(c => [c.kode, c.rek, iso(c.day), c.awal, c.kini, c.target, Math.round(hasil(c).ret * 1000) / 10])],
     cakupan: () => [['sektor', 'emiten', 'sudah_dibahas', 'perlu_diperbarui'], ...D.sectors.map(s => [s.name, s.total, s.isi, s.basi])],
-    penulis: () => [['mitra', 'tulisan', 'tayangan', 'porsi_persen', 'honor', 'keterangan'], ...pool().rows.map(x => [x.name, x.q, x.v, Math.round(x.persen * 100), Math.round(x.pay), ketHonor(x)])],
+    penulis: () => [['mitra', 'tulisan', 'tayangan', 'porsi_persen', 'honor', 'keterangan'], ...pool(semuaPool().find(x => x.id === bagian)).rows.map(x => [x.name, x.q, x.v, Math.round(x.persen * 100), Math.round(x.pay), ketHonor(x)])],
     trafik: () => [['tanggal', 'website', 'riset', 'artikel', 'unik', 'akun_baru'], ...Array.from({ length: r.n }, (_, i) => r.a + i).map(i => [iso(i), D.series.web[i], D.series.r[i], D.series.a[i], D.series.unik[i], D.series.daftar[i]])],
     log: () => [['waktu', 'oleh', 'tindakan', 'jenis'], ...D.log.map(l => [`${iso(l.hari)} ${l.jam}`, l.siapa, l.apa, l.jenis])],
   })[k]();
   /* Excel berbahasa Indonesia memakai titik koma sebagai pemisah dan koma untuk desimal. Teks yang bisa dibaca sebagai rumus diberi tanda petik di depan. */
   const cell = v => { if (typeof v === 'number') return Number.isFinite(v) ? String(v).replace('.', ',') : ''; v = String(v ?? ''); if (/^[\s]*[=+\-@\t\r]/.test(v)) v = "'" + v; return /[";,\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
-  const data = rows.map(x => x.map(cell).join(';')).join('\r\n'), filename = `avenir-${k.replace('l.', '')}-${iso(T)}.csv`, n = nf(rows.length - 1);
+  const data = rows.map(x => x.map(cell).join(';')).join('\r\n'), filename = `avenir-${k.replace('l.', '')}${bagian && '-' + bagian}-${iso(T)}.csv`, n = nf(rows.length - 1);
   return unduh(filename, data, 'text/csv', `${n} baris diekspor`);
 }
 async function unduh(filename, data, type, pesan) {
@@ -206,7 +206,7 @@ const BAGIAN = {
       ['kelola-news', 'news', 'News', 'Berita pasar di situs', { cari: 'berita utama draft terbit artikel pasar' }]],
     'Mitra': [
       ['kelola-mitra', 'star', 'Mitra Analis', 'Lamaran, data, dan akses mitra', { admin: 1, cari: 'penulis kontributor contributor partner cabut banned rekening' }],
-      ['konten-penulis', 'cash', 'Pool Mitra', 'Honor dan budget per bulan', { admin: 1, cari: 'penulis dan honor pembagian bayaran budget anggaran', tanda: () => D.pool.ok || !D.pool.rows.length ? '' : 'belum disetujui' }]],
+      ['konten-penulis', 'cash', 'Pool Mitra', 'Honor dan budget per bulan', { admin: 1, cari: 'penulis dan honor pembagian bayaran budget anggaran', tanda: () => D.poolLalu.some(p => !p.ok) ? 'belum disetujui' : '' }]],
     'Hasilnya': [
       ['konten-kinerja', 'chart', 'Kinerja', 'Tulisan yang paling dibaca', { cari: 'performa terpopuler tayangan views pembaca konten' }],
       ['konten-rapor', 'candle', 'Rapor rekomendasi', 'Hasil BUY, HOLD, dan SELL', { cari: 'target harga akurasi performa riset' }],

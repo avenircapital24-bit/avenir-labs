@@ -102,13 +102,19 @@ function tasks() {
   for (const q of D.queue) if (q.status === 'pending') list.push({ id: 'art:' + q.id, a: 'Baca', kind: 'konten', icon: q.t === 'r' ? 'doc' : 'pen', hot: '', title: q.title, sub: `${esc(q.author)} nunggu persetujuan ${esc(q.umur)} hari`, end: '', w: 70 + Math.min(q.umur, 15) });
   const promo = promoHabis(), cepat = Math.min(...promo.map(p => p.promo));
   if (promo.length && D.promoOk !== iso(cepat)) list.push({ id: 'promo:x', a: 'Atur', kind: 'member', icon: 'tag', hot: '', title: `Promo ${promo.length} paket mau habis`, sub: `Paling cepat ${tgl(cepat)}, ${lama(cepat)}`, end: `-${promo[0].off}%`, w: 50 });
-  if (ADMIN && !D.pool.ok && D.pool.rows.some(x => x.v)) list.push(D.pool.total ? { id: 'pool:x', a: 'Periksa', kind: 'konten', icon: 'users', hot: '', title: `Setujui honor mitra ${BLNP[at(T).getUTCMonth()]}`, sub: `Angkanya bergerak sampai ${tgl(ujungBulan)}`, end: rp(D.pool.total), w: 45 } : { id: 'pool:x', a: 'Atur', go: 'open:form:budget', kind: 'konten', icon: 'users', hot: '', title: `Budget honor ${BLNP[at(T).getUTCMonth()]} belum diatur`, sub: 'Tanpa budget, honor mitra dihitung Rp0', end: '', w: 45 });
+  /* Honor baru ditagih setelah bulannya selesai, supaya tayangan sampai hari terakhir ikut. Selama bulannya jalan yang diingatkan cuma budgetnya. */
+  if (ADMIN) for (const p of semuaPool()) {
+    if (p.ok || !p.rows.some(x => x.v) || (p.total && p === D.pool)) continue;
+    list.push(p.total ? { id: 'pool:' + p.id, a: 'Periksa', kind: 'konten', icon: 'users', hot: 'hot', title: `Setujui honor mitra ${bulanPool(p)}`, sub: 'Bulannya sudah selesai, angkanya nggak bergerak lagi', end: rp(p.total), w: 60 }
+      : { id: 'pool:' + p.id, a: 'Atur', go: 'open:form:budget:' + p.id, kind: 'konten', icon: 'users', hot: '', title: `Budget honor ${bulanPool(p)} belum diatur`, sub: 'Tanpa budget, honor mitra dihitung Rp0', end: '', w: p === D.pool ? 45 : 60 });
+  }
   return list.sort((a, b) => b.w - a.w);
 }
 /* Honor mitra memakai aturan yang sudah dipakai situs: budget bulan itu dibagi menurut peringkat tayangan. Peringkat dan persentasenya dari server. */
 const ketHonor = x => [x.rank ? `Peringkat ${x.rank}` : 'Belum ada tayangan', x.sampai != null ? `dihitung sampai dicabut ${tgl(x.sampai)}` : ''].filter(Boolean).join(', ');
-const ATURAN_HONOR = 'Budget bulan ini dibagi menurut peringkat tayangan: 25%, 20%, 15%, 10%, 8%, 7%, 6%, 5%, 3%, dan 1% buat peringkat 1 sampai 10. Mitra yang aksesnya dicabut di tengah bulan dihitung sampai tanggal dicabut.';
-const pool = () => { const p = D.pool, rows = p.rows.map(x => ({ ...x, pay: p.total * x.persen })); return { ...p, rows, v: sum(rows, x => x.v), q: sum(rows, x => x.q), pay: sum(rows, x => x.pay) }; };
+const ATURAN_HONOR = 'Budget sebulan dibagi menurut peringkat tayangan: 25%, 20%, 15%, 10%, 8%, 7%, 6%, 5%, 3%, dan 1% buat peringkat 1 sampai 10. Mitra yang aksesnya dicabut di tengah bulan dihitung sampai tanggal dicabut.';
+const semuaPool = () => [D.pool, ...D.poolLalu], bulanPool = p => p === D.pool ? bulanIni : `${BLNP[p.bl - 1]} ${p.th}`;
+const pool = (p = D.pool) => { const rows = p.rows.map(x => ({ ...x, pay: p.total * x.persen })); return { ...p, rows, v: sum(rows, x => x.v), q: sum(rows, x => x.q), pay: sum(rows, x => x.pay) }; };
 const jamLalu = j => j < 1 ? 'barusan' : j < 48 ? `${nf(j)} jam lalu` : `${nf(Math.floor(j / 24))} hari lalu`;
 
 /* ---------- Deret harian setahun, dihitung ulang cuma kalau datanya berubah ---------- */

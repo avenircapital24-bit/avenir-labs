@@ -291,17 +291,22 @@ class TindakanController extends Controller
 
     /* ---------- Honor mitra ---------- */
 
-    /** Angkanya dihitung ulang di server saat disetujui, bukan diambil dari layar */
+    /** Angkanya dihitung ulang di server saat disetujui, bukan diambil dari layar. Bulannya dikirim layar, jadi tidak tertukar waktu bulan berganti. */
     private function honorSetuju(Request $r): void
     {
-        $p = app(DasborData::class)->pool();
+        $v = $this->cek($r, ['th' => 'required|integer|min:2000|max:2099', 'bl' => 'required|integer|min:1|max:12'], ['th' => 'Tahun', 'bl' => 'Bulan']);
+        $data = app(DasborData::class);
+        if (! $data->honorTerbuka((int) $v['th'], (int) $v['bl'])) {
+            throw new Tolak('Honor bulan itu nggak bisa disetujui dari sini.');
+        }
+        $p = $data->pool((int) $v['th'], (int) $v['bl']);
         if ($p['ok']) {
-            throw new Tolak('Honor bulan ini sudah disetujui.');
+            throw new Tolak('Honor bulan itu sudah disetujui.');
         }
         if (! $p['total']) {
-            throw new Tolak('Budget bulan ini belum diatur.');
+            throw new Tolak('Budget bulan itu belum diatur.');
         }
-        $id = DB::table('pool_approvals')->insertGetId(['period_year' => now()->year, 'period_month' => now()->month, 'total' => $p['total'], 'rows' => json_encode($p['rows']), 'approved_by' => $r->user()->id, 'created_at' => now(), 'updated_at' => now()]);
+        $id = DB::table('pool_approvals')->insertGetId(['period_year' => $p['th'], 'period_month' => $p['bl'], 'total' => $p['total'], 'rows' => json_encode($p['rows']), 'approved_by' => $r->user()->id, 'created_at' => now(), 'updated_at' => now()]);
         $this->rekam->catatan[] = ['t' => 'pool_approvals', 'w' => ['id' => $id], 'lama' => null, 'baru' => []];
         $this->balasan['pool'] = ['ok' => true] + $p;
     }
@@ -447,7 +452,7 @@ class TindakanController extends Controller
         if ($rows->count() !== count(array_unique($ids))) {
             throw new Tolak('Ada berita yang sudah dihapus. Muat ulang data dulu.');
         }
-        if (! $r->user()->hasRole('admin') && $rows->contains(fn ($n) => $n->author_id !== $r->user()->id)) {
+        if ($rows->contains(fn ($n) => ! Tulisan::boleh($n, $r->user()))) {
             abort(403);
         }
         $this->sasaran = $rows->map(fn ($n) => 'berita #'.$n->id)->all();
@@ -466,7 +471,8 @@ class TindakanController extends Controller
         $v = $this->cek($r, ['status' => 'required|in:published,draft']);
         foreach ($this->berita($r, $this->idBerita($r)) as $n) {
             $terbit = $v['status'] === 'published';
-            $this->rekam->ubah('news', ['id' => $n->id], ['status' => $v['status']] + ($terbit && (! $n->published_at || Carbon::parse($n->published_at)->isFuture()) ? ['published_at' => now()] : []));
+            $this->rekam->ubah('news', ['id' => $n->id], ['status' => $v['status']] + ($terbit && (! $n->published_at || Carbon::parse($n->published_at)->isFuture()) ? ['published_at' => now()] : [])
+                + (! $terbit && $n->status === 'published' && ! $n->first_published_at ? ['first_published_at' => $n->published_at ?? $n->created_at] : []));
         }
     }
 

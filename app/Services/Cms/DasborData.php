@@ -56,7 +56,8 @@ class DasborData
             'halaman' => $this->halamanRamai(),
             'sources' => $this->sumber(),
             'log' => $this->log(),
-            'pool' => $this->pool(),
+            'pool' => $this->pool(now()->year, now()->month),
+            'poolLalu' => $this->poolLalu(),
             'budget' => $this->budget(),
             'target' => (int) $this->setelan('cms_target_mrr', 0),
             'promoOk' => $this->setelan('cms_promo_dibiarkan', ''),
@@ -534,20 +535,50 @@ class DasborData
 
     /* ---------- Honor mitra ---------- */
 
-    /** Pembagian bulan berjalan dengan aturan yang sudah dipakai situs: persentase per peringkat dari budget bulan itu */
-    public function pool(): array
+    /** Bulan lalu yang belum disetujui tetap terbuka selama ini, supaya honornya tidak hilang waktu bulan berganti */
+    private const BULAN_TERBUKA = 3;
+
+    public function honorTerbuka(int $th, int $bl): bool
     {
-        [$th, $bl] = [now()->year, now()->month];
+        $selisih = (now()->year - $th) * 12 + now()->month - $bl;
+
+        return $selisih === 0 || ($selisih > 0 && $selisih <= self::BULAN_TERBUKA && sprintf('%04d-%02d', $th, $bl) >= config('cms.honor_mulai'));
+    }
+
+    /** Bulan yang sudah lewat: semua yang belum disetujui dan ada tayangannya, plus bulan lalu yang sudah disetujui supaya daftarnya masih bisa dilihat */
+    private function poolLalu(): array
+    {
+        $hasil = [];
+        for ($i = 1; $i <= self::BULAN_TERBUKA; $i++) {
+            $w = now()->startOfMonth()->subMonths($i);
+            if (! $this->honorTerbuka($w->year, $w->month)) {
+                break;
+            }
+            $p = $this->pool($w->year, $w->month);
+            if ($p['ok'] ? $i === 1 : collect($p['rows'])->contains(fn ($x) => $x['v'] > 0)) {
+                $hasil[] = $p;
+            }
+        }
+
+        return $hasil;
+    }
+
+    /** Pembagian satu bulan dengan aturan yang sudah dipakai situs: persentase per peringkat dari budget bulan itu */
+    public function pool(int $th, int $bl): array
+    {
+        $awal = Carbon::create($th, $bl, 1)->startOfDay();
+        $akhir = $awal->copy()->endOfMonth();
+        $id = ['id' => "$th-$bl", 'th' => $th, 'bl' => $bl];
         $setuju = DB::table('pool_approvals')->where('period_year', $th)->where('period_month', $bl)->first();
         if ($setuju) {
-            return ['ok' => true, 'set' => true, 'total' => (float) $setuju->total, 'rows' => json_decode($setuju->rows, true)];
+            return $id + ['ok' => true, 'set' => true, 'total' => (float) $setuju->total, 'rows' => json_decode($setuju->rows, true)];
         }
-        $q = collect(['articles' => 'user_id', 'research' => 'author_id'])->flatMap(fn ($kol, $tabel) => DB::table($tabel)->where('status', 'published')->where('created_at', '>=', now()->startOfMonth())->whereNotNull($kol)->selectRaw("$kol as id, count(*) as n")->groupBy($kol)->get())->groupBy('id')->map->sum('n');
+        $q = collect(['articles' => 'user_id', 'research' => 'author_id'])->flatMap(fn ($kol, $tabel) => DB::table($tabel)->where('status', 'published')->whereBetween('created_at', [$awal, $akhir])->whereNotNull($kol)->selectRaw("$kol as id, count(*) as n")->groupBy($kol)->get())->groupBy('id')->map->sum('n');
 
-        return [
+        return $id + [
             'ok' => false, 'set' => DB::table('pool_config')->where('period_year', $th)->where('period_month', $bl)->exists(), 'total' => $this->honor->getMonthlyPool($bl, $th),
             'rows' => collect($this->honor->getMonthlyRanking($bl, $th))->map(fn ($x) => [
-                'kunci' => $x['user_id'], 'name' => $x['name'], 'v' => (int) $x['total_views'], 'q' => (int) ($q[$x['user_id']] ?? 0), 'rank' => $x['rank'], 'persen' => $x['tier_percentage'] / 100, 'sampai' => isset($x['revoked_at']) ? $this->hari($x['revoked_at']) : null,
+                'kunci' => $x['user_id'], 'name' => $x['name'], 'v' => (int) $x['total_views'], 'q' => (int) ($q[$x['user_id']] ?? 0), 'rank' => $x['rank'], 'persen' => $x['tier_percentage'] / 100, 'sampai' => isset($x['revoked_at']) && $x['revoked_at'] <= $akhir->toDateTimeString() ? $this->hari($x['revoked_at']) : null,
             ])->values()->all(),
         ];
     }
