@@ -28,6 +28,15 @@ class CalculateWatchlistCommand extends Command
      */
     public function handle()
     {
+        // Halaman Watchlist versi database disusun lebih dulu dan berdiri sendiri: gagal di sini tidak menghentikan
+        // perhitungan lama yang masih dipakai Order Desk, MCP Picks, dan rekap konsensus.
+        try {
+            $this->call('watchlist:build-v3');
+        } catch (\Throwable $e) {
+            report($e);
+            $this->warn('Watchlist versi database belum diperbarui: ' . $e->getMessage());
+        }
+
         $this->info('Membangun dataset AI Screener & Avenir Picks (mulai 2026-06-10 + snapshot + benchmark)...');
         $aiPicksService = app(\App\Services\WatchlistAiPicksService::class);
         $fullUni = $aiPicksService->buildUniJson(130, 'watchlist_uni_full.json');

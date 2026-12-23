@@ -17,6 +17,10 @@ class WatchlistController extends Controller
      */
     public function index(Request $request): Response
     {
+        if (config('services.watchlist.versi') === 3 && ($meta = app(\App\Services\WatchlistV3\WatchlistStore::class)->meta())) {
+            return Inertia::render('V2/WatchlistV3', WatchlistV3Controller::props($meta));
+        }
+
         $jsonPath = storage_path('app/watchlist_latest.json');
         $requestedDate = $request->query('date');
         $mtime = File::exists($jsonPath) ? File::lastModified($jsonPath) : 0;

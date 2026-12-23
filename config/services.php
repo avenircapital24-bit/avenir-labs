@@ -105,6 +105,8 @@ return [
 
     'watchlist' => [
         'tesis_coming_soon' => env('WATCHLIST_TESIS_COMING_SOON'),
+        // 3 = halaman yang membaca database (php artisan watchlist:build-v3), 2 = halaman sebelumnya.
+        'versi' => (int) env('WATCHLIST_VERSI', 3),
     ],
 
     'order_desk_agent' => [
