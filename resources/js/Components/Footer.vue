@@ -62,7 +62,6 @@ import { Link } from '@inertiajs/vue3';
               <li><Link href="/katalog" class="hover:text-emerald-400 transition-colors">Riset Premium</Link></li>
               <li><Link href="/katalog" class="hover:text-emerald-400 transition-colors">Katalog Riset</Link></li>
               <li><Link href="/disclosure-radar" class="hover:text-emerald-400 transition-colors">Disclosure Radar</Link></li>
-              <li><Link href="/emiten" class="hover:text-emerald-400 transition-colors">Emiten Hub</Link></li>
             </ul>
           </div>
           

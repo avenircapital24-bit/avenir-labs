@@ -289,8 +289,7 @@ Route::get('/api/proxy-image', function (\Illuminate\Http\Request $request) {
     return response('Failed to fetch image', 500);
 })->name('api.proxy-image');
 
-// Deprecated Market Hub Routes
-Route::get('/emiten', [\App\Http\Controllers\EmitenHubController::class, 'index'])->name('emiten.index');
+// Legacy ticker URLs still redirect to Avenir Terminal.
 Route::get('/emiten/{symbol}', function (\Illuminate\Http\Request $request, $symbol) {
     $sym = strtoupper(trim((string)$symbol));
     return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($sym), 301);

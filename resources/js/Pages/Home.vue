@@ -378,24 +378,7 @@ const headlinesPasar = computed(() => {
               </div>
             </Link>
             
-            <!-- Card 4: Emiten Hub -->
-            <Link href="/emiten" class="feature-card-glass text-left">
-              <div class="feature-icon-wrapper">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-emerald-500">
-                  <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
-                  <line x1="9" y1="22" x2="9" y2="16"></line>
-                  <line x1="8" y1="6" x2="16" y2="6"></line>
-                  <line x1="16" y1="22" x2="16" y2="16"></line>
-                  <line x1="12" y1="22" x2="12" y2="16"></line>
-                </svg>
-              </div>
-              <div class="feature-text-wrapper">
-                <h3 class="feature-title">Emiten Hub</h3>
-                <p class="feature-desc">Profil emiten, kinerja, dan key financials.</p>
-              </div>
-            </Link>
-            
-            <!-- Card 5: Market News -->
+            <!-- Card 4: Market News -->
             <Link href="/news" class="feature-card-glass text-left">
               <div class="feature-icon-wrapper">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-emerald-500">
@@ -411,7 +394,7 @@ const headlinesPasar = computed(() => {
               </div>
             </Link>
             
-            <!-- Card 6: Katalog Riset -->
+            <!-- Card 5: Katalog Riset -->
             <Link href="/katalog" class="feature-card-glass text-left">
               <div class="feature-icon-wrapper">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-emerald-500">
