@@ -96,7 +96,7 @@
         @if($jsonLd)
         <!-- Google Search Console Structured Data (JSON-LD) -->
         <script type="application/ld+json">
-        {!! json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+        {!! json_encode($jsonLd, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
         </script>
         @endif
 

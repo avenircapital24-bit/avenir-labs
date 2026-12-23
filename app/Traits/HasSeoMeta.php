@@ -102,8 +102,15 @@ trait HasSeoMeta
      */
     public function generateJsonLdSchema(): array
     {
+        $tersimpan = null;
         if (!empty($this->structured_data)) {
-            return is_array($this->structured_data) ? $this->structured_data : (json_decode($this->structured_data, true) ?: []);
+            $tersimpan = is_array($this->structured_data) ? $this->structured_data : (json_decode($this->structured_data, true) ?: []);
+            /* Yang ditulis tangan dipakai apa adanya. Yang dibuat otomatis oleh editor baru dilengkapi di bawah dengan
+               tanggal, alamat, gambar, dan penulis dari database, karena itu bisa berubah setelah tulisannya disimpan. */
+            $manual = isset($this->seo_manual) ? json_decode((string) $this->seo_manual, true) : null;
+            if (!$tersimpan || !is_array($manual) || in_array('structured_data', $manual)) {
+                return $tersimpan;
+            }
         }
 
         $authorName = 'Tim Avenir Research';
@@ -118,7 +125,7 @@ trait HasSeoMeta
         $datePublished = isset($this->published_at) && $this->published_at ? \Carbon\Carbon::parse($this->published_at)->toIso8601String() : ($this->created_at ? $this->created_at->toIso8601String() : now()->toIso8601String());
         $dateModified = isset($this->updated_at) && $this->updated_at ? $this->updated_at->toIso8601String() : $datePublished;
 
-        return [
+        $skema = [
             '@context' => 'https://schema.org',
             '@type' => $this->resolved_schema_type,
             'headline' => $this->resolved_seo_title,
@@ -143,5 +150,7 @@ trait HasSeoMeta
                 ],
             ],
         ];
+
+        return $tersimpan ? array_replace($tersimpan, array_intersect_key($skema, array_flip(['image', 'datePublished', 'dateModified', 'mainEntityOfPage', 'author', 'publisher']))) : $skema;
     }
 }

@@ -188,7 +188,6 @@ function buatSkema(x) {
   if (x.kode.length) o.about = x.kode.map(perusahaan);
   if (x.sebut.length) o.mentions = x.sebut.map(perusahaan);
   o.isAccessibleForFree = !!x.gratis; // semua isi baru premium; cuma tulisan lama yang memang gratis tetap gratis
-  if (!x.gratis) o.hasPart = { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.paywall' };
   return o;
 }
 const tulisJSON = o => JSON.stringify(o, null, 2).replace(/</g, '\\u003c'); // aman di dalam tag script
