@@ -310,7 +310,6 @@ Route::get('/mitra/contributor', function () {
 Route::get('/langganan', [HomeController::class, 'langganan'])->name('langganan');
 
 
-Route::post('/login', [AuthController::class, 'login']);
 Route::post('/register', [AuthController::class, 'register']);
 
 Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'redirect'])->name('google.login');

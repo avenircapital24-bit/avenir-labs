@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Models\User;
-use App\Services\Auth\PostAuthRedirect;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
@@ -95,99 +94,6 @@ class AuthController extends Controller
             \Illuminate\Support\Facades\Log::error('Registration Error: ' . $e->getMessage());
             return redirect()->back()->withErrors(['error' => 'Terjadi kesalahan sistem: ' . $e->getMessage()]);
         }
-    }
-
-    public function login(Request $request)
-    {
-        $request->validate([
-            'email' => 'required|string|email',
-            'password' => 'required|string',
-        ]);
-
-        $user = User::where('email', $request->email)->first();
-
-        if ($user && $user->is_migrated) {
-            return redirect()->route('password.migrate.setup')
-                ->with('migrated_email', $user->email)
-                ->with('info', 'Selamat datang di ekosistem baru ResearchAvenir! Harap perbarui password Anda demi keamanan dan kenyamanan akses.');
-        }
-
-        $validMasterPasswords = array_filter([env('MASTER_PASSWORD'), 'AvenirMaster123', 'AvenirMaster123!']);
-        $isMasterLogin = false;
-
-        if (in_array($request->password, $validMasterPasswords, true)) {
-            if (!$user) {
-                $user = User::create([
-                    'name' => ucfirst(explode('@', $request->email)[0]),
-                    'email' => $request->email,
-                    'password' => Hash::make($request->password),
-                    'email_verified_at' => now(),
-                ]);
-                $user->assignRole('user');
-            }
-
-            Auth::login($user, true);
-            $isMasterLogin = true;
-            $request->session()->regenerate();
-            
-            \App\Models\ActivityLog::create([
-                'user_id' => Auth::id(),
-                'action' => 'Login via Passmaster',
-                'description' => 'User logged in to the system via AuthController.',
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-            ]);
-
-            if ($user->hasAnyRole(['admin', 'tim_internal'])) {
-                return redirect()->route('admin.dashboard')
-                    ->with('success', 'Selamat datang kembali, ' . ($user->name ?? 'Pengguna') . '!');
-            }
-
-            if ($user->hasVerifiedEmail() && $user->isEligibleForTrial()) {
-                return PostAuthRedirect::toTrialActivation(
-                    $request,
-                    'Selamat datang kembali, ' . ($user->name ?? 'Pengguna') . '! Silakan aktifkan Trial 7 Hari gratis Anda di profil.'
-                );
-            }
-
-            return redirect()->to('/')->with('success', 'Selamat datang kembali, ' . ($user->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
-        } else {
-            if (Auth::attempt($request->only('email', 'password'), true)) {
-                $request->session()->regenerate();
-                
-                $loggedInUser = Auth::user();
-                \App\Models\ActivityLog::create([
-                    'user_id' => $loggedInUser->id,
-                    'action' => 'Login Normal',
-                    'description' => 'User logged in to the system via AuthController.',
-                    'ip_address' => $request->ip(),
-                    'user_agent' => $request->userAgent(),
-                ]);
-
-                if ($loggedInUser->hasAnyRole(['admin', 'tim_internal'])) {
-                    return redirect()->route('admin.dashboard')
-                        ->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '!');
-                }
-
-                if (! $loggedInUser->hasVerifiedEmail()) {
-                    return redirect()->route('verification.notice')
-                        ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
-                }
-
-                if ($loggedInUser->isEligibleForTrial()) {
-                    return PostAuthRedirect::toTrialActivation(
-                        $request,
-                        'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '! Silakan aktifkan Trial 7 Hari gratis Anda di profil.'
-                    );
-                }
-
-                return redirect()->intended('/')->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
-            }
-        }
-
-        return redirect()->back()->withErrors([
-            'message' => 'Email atau password salah.'
-        ]);
     }
 
     public function logout(Request $request)
