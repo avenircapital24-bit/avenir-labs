@@ -76,4 +76,41 @@ class HonorTest extends CmsTestCase
         }
         $this->lakukan('pool.approve', ['th' => 2026, 'bl' => 12], $this->tim)->assertForbidden();
     }
+
+    public function test_tayangan_selama_dicabut_tetap_tidak_dihitung_sesudah_mitra_aktif_lagi(): void
+    {
+        [$a, $b] = [$this->mitra('Mitra A'), $this->mitra('Mitra B')];
+        [$ta, $rb, $tb] = [$this->artikel(['user_id' => $a->id]), $this->riset(['author_id' => $a->id]), $this->artikel(['user_id' => $b->id])];
+        $id = DB::table('partners')->where('user_id', $a->id)->value('id');
+        $this->lihat($ta, 2, '2026-12-05 08:00:00');
+        $this->lihat($ta, 9, '2026-12-15 08:00:00');
+        DB::table('research_view_logs')->insert(['research_id' => $rb, 'ip_address' => '10.0.0.1', 'created_at' => '2026-12-16 08:00:00']);
+        $this->lihat($ta, 1, '2026-12-28 08:00:00');
+        $this->lihat($tb, 5, '2026-12-15 08:00:00');
+        $jumlah = fn (int $bl, int $th) => collect(app(MitraIncomeService::class)->getMonthlyRanking($bl, $th))->pluck('total_views', 'user_id')->all();
+
+        $this->travelTo('2026-12-10 10:00:00');
+        $this->lakukan('mitra.revoke', ['id' => $id])->assertOk();
+        // Aktif lagi sesudah bulannya selesai: tetap dihitung sampai tanggal dicabut
+        $this->travelTo('2027-01-02 09:00:00');
+        $this->assertEquals([$a->id => 2, $b->id => 5], $jumlah(12, 2026));
+        $this->lakukan('mitra.approve', ['id' => $id])->assertOk();
+        $this->assertEquals([$a->id => 2, $b->id => 5], $jumlah(12, 2026));
+        $this->assertSame('2026-12-10 10:00:00', collect(app(MitraIncomeService::class)->getMonthlyRanking(12, 2026))->firstWhere('user_id', $a->id)['revoked_at']);
+        // Januari dihitung lagi sejak aktif
+        $this->lihat($ta, 4, '2027-01-01 08:00:00');
+        $this->lihat($ta, 3, '2027-01-02 12:00:00');
+        $this->assertSame(3, $jumlah(1, 2027)[$a->id]);
+
+        // Aktif lagi di bulan yang sama: cuma masa dicabutnya yang hilang
+        DB::table('partner_access_gaps')->update(['restored_at' => '2026-12-20 09:00:00']);
+        $this->assertEquals([$a->id => 3, $b->id => 5], $jumlah(12, 2026));
+    }
+
+    public function test_mitra_baru_tidak_punya_masa_dicabut(): void
+    {
+        $m = $this->mitra('Pelamar', false);
+        $this->lakukan('mitra.approve', ['id' => DB::table('partners')->where('user_id', $m->id)->value('id')])->assertOk();
+        $this->assertDatabaseCount('partner_access_gaps', 0);
+    }
 }
