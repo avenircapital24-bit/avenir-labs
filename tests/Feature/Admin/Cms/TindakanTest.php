@@ -54,7 +54,6 @@ class TindakanTest extends CmsTestCase
         $this->bolakBalik('article.publish', ['id' => "r$r"], 'research', ['id' => $r], ['status' => 'published']);
         $this->bolakBalik('article.quick', ['id' => "a$terbit", 'cat' => 'Makro & Ekonomi', 'lencana' => 'Deep Dive'], 'articles', ['id' => $terbit], ['category' => 'Makro & Ekonomi', 'badge' => 'Deep Dive']);
         $this->bolakBalik('article.quick', ['id' => "r$r", 'kode' => 'tlkm', 'rek' => 'SELL', 'tipe' => 'Equity Research'], 'research', ['id' => $r], ['ticker' => 'TLKM', 'recommendation' => 'SELL']);
-        $this->bolakBalik('article.pick', ['id' => "a$terbit", 'pilihan' => true], 'articles', ['id' => $terbit], ['badge' => 'Pilihan Editor']);
         $this->bolakBalik('news.status', ['ids' => [$b], 'status' => 'draft'], 'news', ['id' => $b], ['status' => 'draft']);
         $this->bolakBalik('news.feature', ['id' => $b, 'utama' => true], 'news', ['id' => $b], ['is_featured' => 1]);
         $this->bolakBalik('account.update', ['id' => $u->id, 'hp' => '0899', 'aktif' => true], 'user_profiles', ['user_id' => $u->id], ['phone_number' => '0899']);

@@ -405,7 +405,7 @@ class TindakanController extends Controller
         $v = $this->cek($r, ['cover' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240'] + ($artikel
             ? ['cat' => 'required|string|max:255', 'lencana' => 'nullable|string|max:255']
             : ['kode' => ['nullable', 'string', 'max:60', 'regex:/^[A-Za-z]{4,5}(\s*,\s*[A-Za-z]{4,5})*$/'], 'rek' => 'nullable|in:BUY,HOLD,SELL', 'tipe' => 'nullable|string|max:255']), ['cat' => 'Kategori', 'kode' => 'Kode emiten', 'cover' => 'Cover']);
-        $data = $artikel ? ['category' => $v['cat'], 'badge' => ($v['lencana'] ?? '') ?: null] : ['ticker' => strtoupper((string) ($v['kode'] ?? '')) ?: null, 'recommendation' => ($v['rek'] ?? '') ?: null, 'report_type' => ($v['tipe'] ?? '') ?: $row->report_type];
+        $data = $artikel ? Tulisan::rapikanBadge(['category' => $v['cat'], 'badge' => ($v['lencana'] ?? '') ?: null]) : ['ticker' => strtoupper((string) ($v['kode'] ?? '')) ?: null, 'recommendation' => ($v['rek'] ?? '') ?: null, 'report_type' => ($v['tipe'] ?? '') ?: $row->report_type];
         if ($r->hasFile('cover')) {
             $j = Tulisan::JENIS[$artikel ? 'artikel' : 'katalog'];
             $data[$j['cover']] = '/storage/'.$r->file('cover')->store($j['folder'], 'public'); // cover lama dibiarkan supaya perubahan ini bisa dibatalkan
@@ -421,7 +421,8 @@ class TindakanController extends Controller
         if (! $row instanceof Article) {
             throw new Tolak('Pilihan editor cuma buat artikel.');
         }
-        $this->rekam->ubah('articles', ['id' => $row->id], ['badge' => $r->boolean('pilihan') ? 'Pilihan Editor' : null]);
+        $pilihan = $r->boolean('pilihan');
+        $this->rekam->ubah('articles', ['id' => $row->id], Tulisan::pilihanTerpisah() ? ['is_editor_pick' => $pilihan] : ['badge' => $pilihan ? Tulisan::PILIHAN : null]);
         $this->segarkan = true;
     }
 

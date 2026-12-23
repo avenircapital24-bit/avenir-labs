@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -37,6 +38,25 @@ class Tulisan
     public static function boleh(Model $row, User $user): bool
     {
         return ! $row instanceof News || $user->hasRole('admin') || $row->author_id === $user->id;
+    }
+
+    public const PILIHAN = 'Pilihan Editor';
+
+    /** Pilihan Editor punya kolom sendiri kalau migrasinya sudah dijalankan. Sebelum itu tandanya masih menumpang di badge. */
+    public static function pilihanTerpisah(): bool
+    {
+        return Schema::hasColumn('articles', 'is_editor_pick');
+    }
+
+    /** Badge "Pilihan Editor" yang masih diketik atau terbawa dari draft lama dijadikan tanda pilihan, bukan label. */
+    public static function rapikanBadge(array $data): array
+    {
+        if (strcasecmp(trim((string) ($data['badge'] ?? '')), self::PILIHAN) === 0 && self::pilihanTerpisah()) {
+            $data['badge'] = null;
+            $data['is_editor_pick'] = true;
+        }
+
+        return $data;
     }
 
     /** Alamat unik. Alamat tulisan lain tidak pernah diambil, yang kembar diberi angka di belakang. */
@@ -74,7 +94,7 @@ class Tulisan
     public static function baris(string $jenis, Model $row): array
     {
         $a = $row->attributesToArray();
-        unset($a['position_disclosure'], $a['created_at'], $a['updated_at'], $a['author'], $a['revenue'], $a['patmi'], $a['sales'], $a['price'], $a['date'], $a['first_published_at']);
+        unset($a['position_disclosure'], $a['created_at'], $a['updated_at'], $a['author'], $a['revenue'], $a['patmi'], $a['sales'], $a['price'], $a['date'], $a['first_published_at'], $a['is_editor_pick']);
         $jadwal = $row->status === JadwalTerbit::STATUS;
         $waktu = self::waktu($row);
 
