@@ -25,14 +25,13 @@ class ImportAvenirLegacyData extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): int
     {
-        $basePath = base_path('public/csv-supabase');
+        $basePath = storage_path('app/private/legacy-import/csv-supabase');
 
-        if (!File::isDirectory($basePath)) {
-            $this->error("Directory not found: {$basePath}");
-            $this->info("Please create the directory and copy the CSV files there.");
-            return;
+        if (!File::isDirectory($basePath) || realpath($basePath) !== $basePath) {
+            $this->error('Legacy import requires a real directory at storage/app/private/legacy-import/csv-supabase.');
+            return self::FAILURE;
         }
 
         $filesToImport = [
@@ -49,6 +48,14 @@ class ImportAvenirLegacyData extends Command
             'pool_config_rows.csv' => 'pool_config',
             // 'unlocked_research_rows.csv' => 'unlocked_research', // Skiped as requested if not present
         ];
+
+        foreach (array_keys($filesToImport) as $file) {
+            $filePath = $basePath . '/' . $file;
+            if (is_link($filePath) || (File::exists($filePath) && !is_file($filePath))) {
+                $this->error('Legacy import only accepts regular CSV files, not symlinks or directories.');
+                return self::FAILURE;
+            }
+        }
 
         \Illuminate\Support\Facades\Schema::disableForeignKeyConstraints();
         try {
@@ -123,6 +130,7 @@ class ImportAvenirLegacyData extends Command
         }
 
         $this->info('All legacy CSV data imported successfully!');
+        return self::SUCCESS;
     }
 
     /**
