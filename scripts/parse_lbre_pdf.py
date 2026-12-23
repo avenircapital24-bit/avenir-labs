@@ -15,6 +15,8 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+from datetime import date
 
 BULAN_MAP = {
     "januari": "01", "februari": "02", "maret": "03", "april": "04",
@@ -89,13 +91,22 @@ def layout_text(pdf_path):
     return ""
 
 
+PER_DATE_PATTERN = r"\bper\b\s*:?\s*(?:tanggal\s+)?(\d{1,2})[\s\-/]+([A-Za-z]+|\d{1,2})[\s\-/]+(\d{4})\b"
+
+
 def parse_period_str(text):
-    m = re.search(r"akhir\s+bulan\s+([A-Za-z]+)\s*[-–]?\s*(\d{4})", text, re.I)
-    if not m:
-        m = re.search(r"PER\s*:\s*\d{1,2}\s+([A-Za-z]+)\s+(\d{4})", text, re.I)
-    if m:
-        mon = BULAN_MAP.get(m.group(1).lower(), "01")
-        return f"{m.group(2)}-{mon}"
+    # Prefer explicit reporting periods over dates in table headings.
+    for match in re.finditer(r"\bakhir\s+bulan\s+([A-Za-z]+)\s*[-–]?\s*(\d{4})\b", text, re.I):
+        month = BULAN_MAP.get(match[1].lower())
+        if month and int(match[2]) > 0:
+            return f"{match[2]}-{month}"
+    for match in re.finditer(PER_DATE_PATTERN, text, re.I):
+        day, raw_month, year = match.groups()
+        month = int(raw_month) if raw_month.isdigit() else int(BULAN_MAP.get(raw_month.lower(), 0))
+        try:
+            return date(int(year), month, int(day)).isoformat()[:7]
+        except ValueError:
+            continue
     return None
 
 
@@ -131,7 +142,7 @@ def parse_lbre(pdf_path):
             all_tables.extend(tables)
 
     full_txt = "\n".join(pages_text)
-    period = parse_period_str(id_part or full_txt)
+    period = parse_period_str(id_part) or parse_period_str(full_txt)
     if not period:
         return None
 
@@ -465,21 +476,34 @@ def main():
         try:
             with open(args.output, "r", encoding="utf-8") as f:
                 existing = json.load(f)
-        except Exception:
-            existing = {}
+            if not isinstance(existing, dict) or any(not isinstance(v, dict) for v in existing.values()):
+                raise ValueError("expected an object keyed by period and ticker")
+        except (OSError, ValueError) as exc:
+            ap.exit(1, f"LBRE: existing dataset was not overwritten: {exc}\n")
 
     records, lamps = [], []
     for p in pdfs:
         p1 = first_page_text(p)
         fn_low = os.path.basename(p).lower()
-        if "daftar komposisi pemilikan saham" in p1.lower() or ("lamp" in fn_low and "per :" in p1.lower()):
-            res = parse_lamp(p)
+        title = " ".join(p1.lower().split())
+        if "daftar komposisi pemilikan saham" in title or ("lamp" in fn_low and re.search(PER_DATE_PATTERN, p1, re.I)):
+            parser, target = parse_lamp, lamps
+        elif "laporan bulanan registrasi pemegang efek" in title:
+            parser, target = parse_lbre, records
+        else:
+            continue
+        try:
+            res = parser(p)
             if res:
-                lamps.append(res)
-        elif "laporan bulanan registrasi pemegang efek" in p1.lower():
-            res = parse_lbre(p)
-            if res:
-                records.append(res)
+                target.append(res)
+            else:
+                print(f"LBRE skipped {os.path.basename(p)}: period or ticker not recognized", file=sys.stderr)
+        except Exception as exc:
+            print(f"LBRE skipped {os.path.basename(p)}: {type(exc).__name__}", file=sys.stderr)
+
+    if not records and not lamps:
+        print(f"Parsed 0 LBRE & 0 BAE Lampiran -> {args.output} (unchanged)")
+        return
 
     merged = merge_lbre(existing, records, lamps)
     import math
@@ -492,9 +516,19 @@ def main():
             return [_clean_nan(v) for v in o]
         return o
 
-    os.makedirs(os.path.dirname(args.output), exist_ok=True)
-    with open(args.output, "w", encoding="utf-8") as f:
-        json.dump(_clean_nan(merged), f, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    output_dir = os.path.dirname(args.output) or "."
+    os.makedirs(output_dir, exist_ok=True)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output_dir, delete=False) as f:
+            tmp_path = f.name
+            json.dump(_clean_nan(merged), f, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        mode = os.stat(args.output).st_mode & 0o777 if os.path.exists(args.output) else 0o664
+        os.chmod(tmp_path, mode)
+        os.replace(tmp_path, args.output)
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
     print(f"Parsed {len(records)} LBRE & {len(lamps)} BAE Lampiran -> {args.output}")
 
 

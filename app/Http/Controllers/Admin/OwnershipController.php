@@ -297,11 +297,19 @@ class OwnershipController extends Controller
                     $lbreOutPath = storage_path('app/public/ownership_data/lbre_data.json');
                     $demoOutPath = base_path('../public_html/storage/app/public/ownership_data/lbre_data.json');
                     $lbreCmd = "python3 " . escapeshellarg($lbreScript) . " " . implode(' ', $lbrePdfPaths) . " --output=" . escapeshellarg($lbreOutPath);
-                    $outputStr = @shell_exec($lbreCmd);
-                    if ($outputStr && preg_match('/Parsed\s+(\d+)\s+LBRE\s*&\s*(\d+)\s+BAE/i', $outputStr, $m)) {
+                    $lbreOutput = [];
+                    exec($lbreCmd . ' 2>&1', $lbreOutput, $lbreExitCode);
+                    $outputStr = implode("\n", $lbreOutput);
+                    if ($lbreExitCode !== 0 || str_contains($outputStr, 'LBRE skipped ')) {
+                        Log::warning('Ownership LBRE import reported issues', [
+                            'exit_code' => $lbreExitCode,
+                            'output' => substr($outputStr, 0, 4000),
+                        ]);
+                    }
+                    if ($lbreExitCode === 0 && preg_match('/^Parsed\s+(\d+)\s+LBRE\s*&\s*(\d+)\s+BAE/im', $outputStr, $m)) {
                         $lbreDetectedCount += (int) $m[1] + (int) $m[2];
                     }
-                    if (file_exists($lbreOutPath) && is_dir(dirname($demoOutPath))) {
+                    if ($lbreDetectedCount > 0 && file_exists($lbreOutPath) && is_dir(dirname($demoOutPath))) {
                         @copy($lbreOutPath, $demoOutPath);
                     }
                 }
