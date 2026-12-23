@@ -954,6 +954,13 @@ class OwnershipController extends Controller
 
         $ingestedCount = 0;
         foreach ($items as $item) {
+            if (($item['status'] ?? '') === 'quarantined') {
+                Log::warning('Ownership IDX disclosure quarantined', [
+                    'pdf' => $item['pdf_url'] ?? null,
+                    'ticker' => $item['ticker'] ?? null,
+                    'reasons' => $item['reasons'] ?? [],
+                ]);
+            }
             if (($item['status'] ?? '') !== 'success') continue;
             $ticker = strtoupper(trim($item['ticker'] ?? ''));
             if (!$ticker) continue;
@@ -966,7 +973,7 @@ class OwnershipController extends Controller
             $deltaPct = $item['delta_pct'] ?? null;
             $action = strtoupper($item['action'] ?? 'BUY');
             $pdfUrl = $item['pdf_url'] ?? null;
-            $date = $item['date'] ?? date('d-M-Y');
+            $date = $item['transaction_date'];
             $isController = !empty($item['is_controller']);
             $isCorporate = (bool) preg_match('/\b(PT|CV|UD|Yayasan|Koperasi|Limited|Ltd|Pte|Corp|Inc|Internasional|Investama|Persero)\b/i', $reporter);
             $rawPosition = trim((string) ($item['position'] ?? ''));
@@ -1028,6 +1035,8 @@ class OwnershipController extends Controller
                 'source' => 'Laporan IDX',
                 'pdfUrl' => $pdfUrl,
                 'date' => $date,
+                'transactionDate' => $date,
+                'reportDate' => $item['report_date'] ?? null,
                 'avgPrice' => $item['avg_price'] ?? null,
                 'totalValue' => $item['total_value'] ?? null,
                 'position' => $position
@@ -1077,6 +1086,10 @@ class OwnershipController extends Controller
                         'source' => 'Laporan IDX',
                         'lf' => 'L',
                         'type' => $position,
+                        'transactionDate' => $date,
+                        'reportDate' => $item['report_date'] ?? null,
+                        'avgPrice' => $item['avg_price'] ?? null,
+                        'totalValue' => $item['total_value'] ?? null,
                         'pdfUrl' => $pdfUrl
                     ];
                 }

@@ -118,6 +118,13 @@ const BULAN_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Se
 
 export function parseDateSortable(t) {
   const s = String(t || '').trim();
+  const numeric = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (numeric) {
+    const [, day, month, year] = numeric;
+    const d = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+    if (d.getUTCDate() !== Number(day) || d.getUTCMonth() !== Number(month) - 1) return { urut: 0, label: s };
+    return parseDateSortable(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`);
+  }
   const parts = s.includes('-') ? s.split('-') : s.split(/\s+/);
   if (parts.length === 3 && BULAN_MAP[parts[1]?.toUpperCase()]) {
     const dd = parts[0].padStart(2, '0');

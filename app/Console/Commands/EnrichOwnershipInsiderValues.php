@@ -85,7 +85,7 @@ class EnrichOwnershipInsiderValues extends Command
                 $out = shell_exec('python3 ' . escapeshellarg($script) . ' ' . implode(' ', $chunk));
                 $res = json_decode((string) $out, true);
                 foreach ($res['items'] ?? [] as $it) {
-                    if (!empty($it['pdf_url'])) {
+                    if (($it['status'] ?? null) === 'success' && !empty($it['pdf_url'])) {
                         $pdfMetaByUrl[$it['pdf_url']] = $it;
                     }
                 }

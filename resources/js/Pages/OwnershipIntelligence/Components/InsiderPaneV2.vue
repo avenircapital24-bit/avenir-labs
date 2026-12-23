@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { rawOwnershipData, historyOwnershipData, eodData, setSelected } from '@/Composables/useOwnershipLogic';
+import { idxTransactionKey, isValidIdxTransaction } from '@/Composables/ownershipIdxFeed';
 import {
   OI_COLORS,
   fmtNum,
@@ -59,19 +60,22 @@ const allFeedItems = computed(() => {
 
   const seenIdxKeys = new Set();
   const seen5PctKeys = new Set();
+  const corePdfUrls = new Set((data.changes || []).map((r) => r.pdfUrl).filter(Boolean));
 
   // 1. KSEI 5% daily snapshots (dan entri Laporan IDX historis jika ada di snapshot)
   const snaps = data.insiderData?.snapshots || historyOwnershipData.value?.insiderData?.snapshots || historyOwnershipData.value?.snapshots || [];
   snaps.forEach((s) => {
-    const tgl = s.dateNow || s.date || latestDate;
     Object.keys(s.issuers || {}).forEach((tkr) => {
       (s.issuers[tkr] || []).forEach((r) => {
         const isIdx = r.source === 'Laporan IDX' || Boolean(r.pdfUrl);
+        const tgl = isIdx ? r.transactionDate : (s.dateNow || s.date || latestDate);
+        // Never fall back to the containing KSEI snapshot date for an IDX PDF.
+        if (isIdx && (corePdfUrls.has(r.pdfUrl) || !parseDateSortable(tgl).urut)) return;
         const hasFullPos = !isIdx && r.sharesNow != null && r.sharesPrev != null;
-        const effectiveChange = hasFullPos ? (r.sharesNow - r.sharesPrev) : (r.change || 0);
+        const effectiveChange = hasFullPos ? (r.sharesNow - r.sharesPrev) : Number(r.change || 0);
         if (!effectiveChange) return;
 
-        let computedNilai = r.totalValue || r.estValue || null;
+        let computedNilai = isIdx ? (r.totalValue == null ? null : Number(r.totalValue)) : (r.totalValue || r.estValue || null);
         if (hasFullPos && effectiveChange !== r.change) {
           if (r.estPrice) {
             computedNilai = Math.round(Math.abs(effectiveChange) * r.estPrice);
@@ -81,7 +85,8 @@ const allFeedItems = computed(() => {
         }
 
         if (isIdx) {
-          const dedupKey = `${tkr}|${r.investor || ''}|${tgl}|${effectiveChange}`;
+          if (!isValidIdxTransaction(r, effectiveChange)) return;
+          const dedupKey = idxTransactionKey(tkr, r, tgl, effectiveChange);
           if (seenIdxKeys.has(dedupKey)) return;
           seenIdxKeys.add(dedupKey);
         } else {
@@ -123,11 +128,11 @@ const allFeedItems = computed(() => {
     const rawDelta = hasFullPos ? (c.latestShares - c.prevShares) : (c.deltaShares || 0);
     if (!rawDelta) return;
 
-    const tgl = c.date || latestDate;
+    const tgl = isIdx ? (c.transactionDate || c.date) : (c.date || latestDate);
     const isSell = hasFullPos ? rawDelta < 0 : (c.direction === 'SELL' || rawDelta < 0);
     const signedDelta = isSell ? -Math.abs(rawDelta) : Math.abs(rawDelta);
 
-    let computedNilai = c.totalValue || c.estValue || null;
+    let computedNilai = isIdx ? (c.totalValue == null ? null : Number(c.totalValue)) : (c.totalValue || c.estValue || null);
     if (hasFullPos && Math.abs(rawDelta) !== Math.abs(c.deltaShares || 0)) {
       if (c.estPrice) {
         computedNilai = Math.round(Math.abs(signedDelta) * c.estPrice);
@@ -135,7 +140,7 @@ const allFeedItems = computed(() => {
         computedNilai = Math.round((c.estValue / Math.abs(c.deltaShares)) * Math.abs(signedDelta));
       }
     }
-    if (computedNilai == null && signedDelta) {
+    if (!isIdx && computedNilai == null && signedDelta) {
       const eod = getEodClose(c.ticker, tgl, eodData.value);
       if (eod?.price) {
         computedNilai = Math.round(Math.abs(signedDelta) * eod.price);
@@ -143,7 +148,8 @@ const allFeedItems = computed(() => {
     }
 
     if (isIdx) {
-      const dedupKey = `${c.ticker || ''}|${c.investor || ''}|${tgl}|${signedDelta}`;
+      if (!parseDateSortable(tgl).urut || !['BUY', 'SELL'].includes(c.direction) || !isValidIdxTransaction(c, signedDelta)) return;
+      const dedupKey = idxTransactionKey(c.ticker, c, tgl, signedDelta);
       if (seenIdxKeys.has(dedupKey)) return;
       seenIdxKeys.add(dedupKey);
     } else {
@@ -219,7 +225,10 @@ const summary = computed(() => {
   const list = filteredItems.value;
   const buy = list.filter((r) => r.aksi === 'Buy').length;
   const sell = list.length - buy;
-  const totalVal = list.reduce((acc, r) => acc + (r.nilai || 0), 0);
+  const totalVal = list.reduce((acc, r) => {
+    const value = Number(r.nilai);
+    return acc + (Number.isFinite(value) ? value : 0);
+  }, 0);
   const lastDate = allFeedItems.value.length ? allFeedItems.value[0]._u.label : '—';
   return { buy, sell, totalVal, lastDate };
 });
