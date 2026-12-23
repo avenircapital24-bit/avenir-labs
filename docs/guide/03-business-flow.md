@@ -134,7 +134,7 @@ php artisan avenir:import-legacy-data
 
 ```mermaid
 flowchart TD
-    Start["Jalankan Command artisan avenir:import-legacy-data"] --> ReadCSV["Baca File CSV di public/csv-supabase/"]
+    Start["Jalankan Command artisan avenir:import-legacy-data"] --> ReadCSV["Baca CSV privat di storage/app/private/legacy-import/csv-supabase/"]
     ReadCSV --> CleanTimestamp["Membersihkan Timestamp PostgreSQL ke format MariaDB/MySQL"]
     CleanTimestamp --> ImportProfiles["Import profiles -> legacy_profiles & users"]
     ImportProfiles --> ImportResearch["Import research_metas & research_views"]

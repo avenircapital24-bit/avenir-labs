@@ -19,6 +19,8 @@
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage
+/public/csv-supabase/
+/storage/app/private/legacy-import/
 /storage/*.key
 /storage/pail
 /vendor
