@@ -13,7 +13,8 @@ use Illuminate\Support\Str;
 
 class SitemapController extends Controller
 {
-    /** Jumlah berita terbaru di sitemap-news.xml. Sisanya masuk sitemap-news-archive.xml. */
+    /** Google News hanya membaca berita 2 hari terakhir. Sisanya masuk sitemap-news-archive.xml. */
+    private const LATEST_NEWS_HOURS = 48;
     private const LATEST_NEWS_LIMIT = 500;
 
     /**
@@ -204,11 +205,11 @@ class SitemapController extends Controller
 
     /**
      * News sitemap: Google News-compliant XML sitemap.
-     * Latest eligible news only (see eligibleNews()); older ones are listed in sitemap-news-archive.xml.
+     * Eligible news from the last 48 hours only (see eligibleNews()); the rest is in sitemap-news-archive.xml.
      */
     private function newsSitemap(string $baseUrl): Response
     {
-        $newsItems = $this->eligibleNews()->take(self::LATEST_NEWS_LIMIT);
+        $newsItems = $this->latestNews($this->eligibleNews());
 
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . PHP_EOL;
@@ -234,7 +235,7 @@ class SitemapController extends Controller
             $xml .= "    <priority>0.8</priority>\n";
             $xml .= "    <news:news>\n";
             $xml .= "      <news:publication>\n";
-            $xml .= "        <news:name>Avenir News</news:name>\n";
+            $xml .= "        <news:name>Avenir Research</news:name>\n";
             $xml .= "        <news:language>id</news:language>\n";
             $xml .= "      </news:publication>\n";
             $xml .= "      <news:publication_date>{$pubDate}</news:publication_date>\n";
@@ -344,10 +345,13 @@ class SitemapController extends Controller
      */
     private function newsArchiveSitemap(string $baseUrl): Response
     {
+        $eligible = $this->eligibleNews();
+        $latestIds = $this->latestNews($eligible)->pluck('id')->flip();
+
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . PHP_EOL;
 
-        foreach ($this->eligibleNews()->slice(self::LATEST_NEWS_LIMIT) as $news) {
+        foreach ($eligible->reject(fn ($news) => $latestIds->has($news->id)) as $news) {
             $lastmod = ($news->updated_at ?? $news->published_at ?? now())->toAtomString();
             $xml .= $this->urlEntry($baseUrl . '/news/' . $news->slug, $lastmod, 'monthly', '0.5');
         }
@@ -385,6 +389,15 @@ class SitemapController extends Controller
             ->reject(fn ($news) => $this->hasForeignCanonical($news, '/news/' . $news->slug))
             ->unique('slug')
             ->sortByDesc(fn ($news) => [$news->published_at?->timestamp ?? 0, $news->id])
+            ->values();
+    }
+
+    private function latestNews(Collection $eligible): Collection
+    {
+        $cutoff = now()->subHours(self::LATEST_NEWS_HOURS);
+
+        return $eligible->filter(fn ($news) => $news->published_at && $news->published_at->gte($cutoff))
+            ->take(self::LATEST_NEWS_LIMIT)
             ->values();
     }
 

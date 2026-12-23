@@ -95,14 +95,16 @@ class SitemapTest extends TestCase
         $this->assertStringNotContainsString('/news/cuplikan', $feed);
     }
 
-    public function test_older_news_moves_to_the_archive_without_overlap(): void
+    public function test_news_older_than_two_days_moves_to_the_archive_without_overlap(): void
     {
         $rows = [];
-        foreach (range(1, 503) as $i) {
+        foreach (range(1, 505) as $i) {
             $rows[] = [
                 'title' => "Berita $i", 'slug' => "berita-$i", 'status' => 'published', 'is_paid' => 0,
                 'content' => self::LONG_BODY, 'author_id' => $this->author->id,
-                'published_at' => now()->subMinutes($i), 'created_at' => now(), 'updated_at' => now(),
+                // 502 berita dalam dua hari terakhir, 3 lebih lama.
+                'published_at' => $i <= 502 ? now()->subMinutes($i) : now()->subHours(49),
+                'created_at' => now(), 'updated_at' => now(),
             ];
         }
         foreach (array_chunk($rows, 100) as $chunk) {
@@ -114,8 +116,9 @@ class SitemapTest extends TestCase
 
         $this->assertCount(500, $latest);
         $this->assertSame('https://researchavenir.com/news/berita-1', $latest[0]);
-        $this->assertCount(3, $archive);
+        $this->assertCount(5, $archive);
         $this->assertSame([], array_intersect($latest, $archive));
+        $this->assertContains('https://researchavenir.com/news/berita-505', $archive);
         $this->assertContains('https://researchavenir.com/sitemap-news-archive.xml', $this->locs(null));
     }
 
