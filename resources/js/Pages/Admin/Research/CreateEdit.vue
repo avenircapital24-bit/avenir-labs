@@ -188,7 +188,7 @@ const processBase64ImagesInContent = async (htmlContent) => {
   for (const img of imgs) {
     const base64Src = img.getAttribute('src');
     try {
-      const res = await fetch(route('mitra.articles.upload-base64'), {
+      const res = await fetch(route('admin.articles.upload-base64'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -749,7 +749,7 @@ const uploadAndInsertImage = async (file) => {
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
   try {
-    const res = await fetch(route('mitra.articles.upload-editor-image'), {
+    const res = await fetch(route('admin.articles.upload-image'), {
       method: 'POST',
       headers: {
         'X-CSRF-TOKEN': csrfToken,
