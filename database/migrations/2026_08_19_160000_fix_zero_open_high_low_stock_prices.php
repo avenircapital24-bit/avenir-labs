@@ -10,8 +10,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Tabel kosong (instalasi baru, tes SQLite) tidak punya baris yang perlu diperbaiki.
-        if (!DB::table('stock_prices')->exists()) {
+        if (DB::getDriverName() === 'sqlite') {
             return;
         }
 

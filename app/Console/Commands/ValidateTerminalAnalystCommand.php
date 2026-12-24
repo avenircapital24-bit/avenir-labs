@@ -75,7 +75,7 @@ class ValidateTerminalAnalystCommand extends Command
         $allCopasRows = [];
 
         foreach ($rowsByTicker as $ticker => $items) {
-            $jsonPath = public_path("js/terminal-data/{$ticker}.json");
+            $jsonPath = storage_path("app/terminal/terminal-data/{$ticker}.json");
             $terminalData = null;
             if (File::exists($jsonPath)) {
                 $rawContent = File::get($jsonPath);

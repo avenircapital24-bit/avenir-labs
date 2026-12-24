@@ -46,6 +46,7 @@ class BookmarkController extends Controller
             $r->author_role = $authorProfilePos ?: ($r->author_role ?: ($r->author && $r->author->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst'));
             $r->bookmarked_at = $b->created_at ? $b->created_at->toISOString() : null;
             $r->is_bookmarked = true;
+            $r->author?->asPublicAuthor();
 
             return $r;
         })->values();

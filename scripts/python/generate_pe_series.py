@@ -30,7 +30,7 @@ from datetime import datetime
 import pandas as pd
 import numpy as np
 
-def extract_issuer_meta(terminal_data_js='public/js/avenir-terminal-data.js', sector_master_json='resources/js/Composables/Watchlist/avenirSectorMaster.json'):
+def extract_issuer_meta(terminal_data_js='storage/app/terminal/avenir-terminal-data.js', sector_master_json='resources/js/Composables/Watchlist/avenirSectorMaster.json'):
     """Mengekstrak metadata emiten (Sektor, Sub-sektor, Saham Beredar) dari terminal data + fallback avenirSectorMaster.json."""
     out = {}
     if os.path.exists(sector_master_json):
@@ -333,7 +333,7 @@ def main():
     parser = argparse.ArgumentParser(description="Avenir P/E Generator - Emiten, Sektor, & IHSG")
     parser.add_argument('--ticker', type=str, default=None, help="Kode emiten spesifik (misal: PTBA), atau kosongkan untuk semua emiten")
     parser.add_argument('--output-dir', type=str, default='storage/app/pe_output', help="Direktori output file CSV")
-    parser.add_argument('--data-dir', type=str, default='public/js/terminal-data', help="Direktori file terminal data emiten")
+    parser.add_argument('--data-dir', type=str, default='storage/app/terminal/terminal-data', help="Direktori file terminal data emiten")
     parser.add_argument('--calc-aggregates', action='store_true', default=True, help="Hitung juga P/E Sektor dan IHSG")
     args = parser.parse_args()
 
