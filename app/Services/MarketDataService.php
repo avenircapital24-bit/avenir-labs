@@ -117,7 +117,7 @@ class MarketDataService
     /**
      * Fetch historical OHLC data for a specific symbol and timeframe.
      */
-    public function getHistoricalData($symbol, $range = '1D')
+    public function getHistoricalData($symbol, $range = '1D', bool $dailyImport = false)
     {
         // Auto-format symbol for IDX stocks if needed
         $cleanSymbol = strtoupper(trim($symbol));
@@ -133,6 +133,7 @@ class MarketDataService
             '1W' => '15m',
             '1M' => '1d',
             '3M' => '1d',
+            '6M' => '1d',
             'YTD' => '1d',
             '1Y' => '1d',
             '3Y' => '1wk',
@@ -145,13 +146,14 @@ class MarketDataService
             '1W' => '5d',
             '1M' => '1mo',
             '3M' => '3mo',
+            '6M' => '6mo',
             'YTD' => 'ytd',
             '1Y' => '1y',
             '3Y' => '3y',
             '5Y' => '5y',
         ];
 
-        $interval = $intervalMap[$range] ?? '1d';
+        $interval = $dailyImport ? '1d' : ($intervalMap[$range] ?? '1d');
         $yahooRange = $yahooRangeMap[$range] ?? '1mo';
 
         $startedAt = now();
@@ -167,14 +169,13 @@ class MarketDataService
             ]);
 
             if ($response->successful()) {
-                $parsed = $this->parseYahooChartResponse($response->json());
+                $payload = $response->json();
+                if ($dailyImport && data_get($payload, 'chart.result.0.meta.dataGranularity') !== '1d') {
+                    return ['points' => [], 'prevClose' => 0];
+                }
+                $parsed = $this->parseYahooChartResponse($payload);
                 if (!empty($parsed['points'])) {
                     $this->logApiSync('yahoo_finance', $formattedSymbol, 'success', 0, "Fetch chart intraday/history ($range) OK");
-                    // Asynchronously queue DB persistence in background
-                    try {
-                        \App\Jobs\PersistYFinanceStockPricesJob::dispatch($formattedSymbol, $parsed['points']);
-                    } catch (\Throwable $th) {}
-
                     return $parsed;
                 } else {
                     $this->logApiSync('yahoo_finance', $formattedSymbol, 'warning', 0, "Respons JSON Yahoo Finance Public kosong/tanpa data points");
@@ -188,7 +189,7 @@ class MarketDataService
         }
 
         // 2. Fallback to RapidAPI Yahoo Finance if API Key is configured
-        if (!empty($this->apiKey)) {
+        if (!$dailyImport && !empty($this->apiKey)) {
             try {
                 $rapidEndpoint = "https://{$this->apiHost}/api/stock/get-histories?symbol=" . urlencode($formattedSymbol);
                 $rapidResponse = \Illuminate\Support\Facades\Http::withHeaders([
@@ -204,11 +205,6 @@ class MarketDataService
                     $parsed = $this->parseYahooChartResponse($rapidResponse->json());
                     if (!empty($parsed['points'])) {
                         $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'success', 1, "Fetch RapidAPI Yahoo Finance ($range) OK");
-                        // Asynchronously queue DB persistence in background
-                        try {
-                            \App\Jobs\PersistYFinanceStockPricesJob::dispatch($formattedSymbol, $parsed['points']);
-                        } catch (\Throwable $th) {}
-
                         return $parsed;
                     } else {
                         $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'warning', 1, "Data RapidAPI Yahoo Finance kosong untuk {$formattedSymbol}");
