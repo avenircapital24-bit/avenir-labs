@@ -23,9 +23,13 @@ class TerminalAssetController extends Controller
 
     private function serve(string $path, string $type): BinaryFileResponse
     {
-        abort_unless(is_file($path) && realpath($path) === $path, 404);
+        $normalized = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path);
+        if (DIRECTORY_SEPARATOR === '\\' && preg_match('/^[a-z]:\\\\/', $normalized)) {
+            $normalized = strtoupper($normalized[0]).substr($normalized, 1);
+        }
+        abort_unless(!is_link($normalized) && is_file($normalized) && realpath($normalized) === $normalized, 404);
 
-        return response()->file($path, [
+        return response()->file($normalized, [
             'Content-Type' => $type,
             'Cache-Control' => 'private, no-store, max-age=0',
             'X-Content-Type-Options' => 'nosniff',

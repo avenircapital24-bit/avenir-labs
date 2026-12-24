@@ -27,6 +27,7 @@ class ChartDrawingTest extends TestCase
         $this->artisan('migrate', ['--path' => 'database/migrations/2026_06_22_201649_add_subscription_ends_at_to_user_profiles_table.php']);
         $this->artisan('migrate', ['--path' => 'database/migrations/2026_09_14_000000_add_subscription_package_id_to_user_profiles_table.php']);
         $this->artisan('migrate', ['--path' => 'database/migrations/2026_12_15_000001_create_chart_drawings_table.php']);
+        $this->artisan('migrate', ['--path' => 'database/migrations/2026_12_24_000001_add_indicators_to_chart_drawings_table.php']);
 
         Role::findOrCreate('admin', 'web');
         Role::findOrCreate('user', 'web');
@@ -293,5 +294,149 @@ class ChartDrawingTest extends TestCase
         $this->assertNotNull($row);
         $this->assertCount(1, $row->drawings);
         $this->assertSame('hline', $row->drawings[0]['type']);
+    }
+
+    public function test_indicators_persist_per_symbol_user_and_preserve_order_for_duplicates(): void
+    {
+        $indicators = [
+            'v' => 1,
+            'items' => [
+                ['id' => 'ma', 'params' => ['n' => 20], 'on' => true],
+                ['id' => 'ma', 'params' => ['n' => 50], 'on' => false],
+                ['id' => 'bb', 'params' => ['n' => 20, 'k' => 2.5], 'on' => true],
+                ['id' => 'macd', 'params' => ['f' => 12, 's' => 26, 'g' => 9], 'on' => true],
+                ['id' => 'vol', 'params' => [], 'on' => true],
+            ],
+        ];
+
+        $this->actingAs($this->userA)
+            ->putJson('/api/terminal/chart-drawings/COCO', [
+                'drawings' => [],
+                'indicators' => $indicators,
+            ])
+            ->assertOk()
+            ->assertJson([
+                'success' => true,
+                'symbol' => 'COCO',
+                'count' => 0,
+                'indicators' => $indicators,
+            ]);
+
+        // Row must NOT be deleted when drawings are empty but indicators exist
+        $this->assertDatabaseHas('chart_drawings', [
+            'user_id' => $this->userA->id,
+            'symbol' => 'COCO',
+        ]);
+
+        // User A reads back exact order and duplicate MA entries
+        $this->actingAs($this->userA)
+            ->getJson('/api/terminal/chart-drawings/COCO')
+            ->assertOk()
+            ->assertJson([
+                'success' => true,
+                'symbol' => 'COCO',
+                'drawings' => [],
+                'indicators' => $indicators,
+            ]);
+
+        // User B is isolated
+        $this->actingAs($this->userB)
+            ->getJson('/api/terminal/chart-drawings/COCO')
+            ->assertOk()
+            ->assertJson([
+                'success' => true,
+                'symbol' => 'COCO',
+                'drawings' => [],
+                'indicators' => null,
+            ]);
+
+        // Legacy PUT without 'indicators' key preserves saved indicators
+        $line = [['type' => 'hline', 'color' => '#e0a940', 'pts' => [['t' => '2026-10-01', 'o' => 0, 'p' => 100]]]];
+        $this->actingAs($this->userA)
+            ->putJson('/api/terminal/chart-drawings/COCO', ['drawings' => $line])
+            ->assertOk()
+            ->assertJson(['count' => 1, 'indicators' => $indicators]);
+
+        $this->actingAs($this->userA)
+            ->getJson('/api/terminal/chart-drawings/COCO')
+            ->assertOk()
+            ->assertJson(['drawings' => $line, 'indicators' => $indicators]);
+    }
+
+    public function test_empty_indicators_items_persists_row_and_only_deletes_when_indicators_null(): void
+    {
+        $emptyInds = ['v' => 1, 'items' => []];
+
+        $this->actingAs($this->userA)
+            ->putJson('/api/terminal/chart-drawings/BBCA', [
+                'drawings' => [],
+                'indicators' => $emptyInds,
+            ])
+            ->assertOk()
+            ->assertJson(['success' => true, 'count' => 0, 'indicators' => $emptyInds]);
+
+        $this->assertDatabaseHas('chart_drawings', [
+            'user_id' => $this->userA->id,
+            'symbol' => 'BBCA',
+        ]);
+
+        $this->actingAs($this->userA)
+            ->getJson('/api/terminal/chart-drawings/BBCA')
+            ->assertOk()
+            ->assertJson(['drawings' => [], 'indicators' => $emptyInds]);
+
+        // Clearing indicators to null with empty drawings deletes the row
+        $this->actingAs($this->userA)
+            ->putJson('/api/terminal/chart-drawings/BBCA', [
+                'drawings' => [],
+                'indicators' => null,
+            ])
+            ->assertOk()
+            ->assertExactJson([
+                'success' => true,
+                'symbol' => 'BBCA',
+                'count' => 0,
+                'updated_at' => null,
+            ]);
+
+        $this->assertDatabaseMissing('chart_drawings', [
+            'user_id' => $this->userA->id,
+            'symbol' => 'BBCA',
+        ]);
+    }
+
+    public function test_indicators_validation_rejects_invalid_ids_bounds_types_and_macd_order(): void
+    {
+        $invalidPayloads = [
+            // Unknown indicator id (non-target legacy indicator)
+            ['v' => 1, 'items' => [['id' => 'wma', 'params' => ['n' => 20], 'on' => true]]],
+            // Wrong version
+            ['v' => 2, 'items' => []],
+            // Out of bounds integer param
+            ['v' => 1, 'items' => [['id' => 'ma', 'params' => ['n' => 1], 'on' => true]]],
+            ['v' => 1, 'items' => [['id' => 'ma', 'params' => ['n' => 501], 'on' => true]]],
+            // Out of bounds float param
+            ['v' => 1, 'items' => [['id' => 'bb', 'params' => ['n' => 20, 'k' => 9], 'on' => true]]],
+            // Non-integer for integer param
+            ['v' => 1, 'items' => [['id' => 'rsi', 'params' => ['n' => 14.5], 'on' => true]]],
+            // Unknown param key
+            ['v' => 1, 'items' => [['id' => 'ma', 'params' => ['n' => 20, 'foo' => 1], 'on' => true]]],
+            // Missing required param key
+            ['v' => 1, 'items' => [['id' => 'bb', 'params' => ['n' => 20], 'on' => true]]],
+            // MACD s <= f
+            ['v' => 1, 'items' => [['id' => 'macd', 'params' => ['f' => 26, 's' => 26, 'g' => 9], 'on' => true]]],
+            ['v' => 1, 'items' => [['id' => 'macd', 'params' => ['f' => 30, 's' => 20, 'g' => 9], 'on' => true]]],
+            // > 20 items
+            ['v' => 1, 'items' => array_fill(0, 21, ['id' => 'vol', 'params' => [], 'on' => true])],
+        ];
+
+        foreach ($invalidPayloads as $payload) {
+            $this->actingAs($this->userA)
+                ->putJson('/api/terminal/chart-drawings/COCO', [
+                    'drawings' => [],
+                    'indicators' => $payload,
+                ])
+                ->assertStatus(422);
+        }
     }
 }
