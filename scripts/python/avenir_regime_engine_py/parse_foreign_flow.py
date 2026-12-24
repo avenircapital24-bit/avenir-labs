@@ -13,14 +13,19 @@ def run(input_path, output_path):
     low_col  = [c for c in df.columns if 'low' == c][0]
     price_col = [c for c in df.columns if 'price' == c or 'close' == c][0]
 
-    df[date_col] = pd.to_datetime(df[date_col], format='mixed').dt.strftime('%Y-%m-%d')
+    parsed_dates = pd.to_datetime(df[date_col], format='mixed', errors='coerce')
+    df['_parsed_date'] = parsed_dates
+    df[date_col] = parsed_dates.dt.strftime('%Y-%m-%d')
     
     from common import parse_number
 
     results = {}
     for _, row in df.iterrows():
         d = row[date_col]
-        if pd.isna(d): continue
+        dt_obj = row['_parsed_date']
+        if pd.isna(d) or pd.isna(dt_obj): continue
+        # Skip weekends (Saturday=5, Sunday=6)
+        if dt_obj.weekday() >= 5: continue
 
         fnet = parse_number(row[fnet_col])
         val  = parse_number(row[val_col])

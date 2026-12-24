@@ -554,45 +554,22 @@ PYTHON;
             $lastIhsg = null;
 
             foreach ($payload as $d => $metrics) {
-                foreach ($metrics as $metric => $val) {
-                    if ($metric === 'PRICE') {
-                        $ihsg = \App\Models\MarketSnapshot::firstOrNew([
-                            'date' => $d, 'symbol_or_metric' => 'IHSG'
-                        ]);
-                        $ihsg->value = $val;
-                        
-                        // Because we're iterating in chronological order, $lastIhsg is the previous trading day's data
-                        if (!$lastIhsg) {
-                            $lastIhsg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
-                                ->whereDate('date', '<', $d)
-                                ->orderBy('date', 'desc')
-                                ->first();
-                            if ($lastIhsg && is_array($lastIhsg->sparkline_json)) {
-                                $sparkline = $lastIhsg->sparkline_json;
-                            }
-                        }
+                // Skip invalid weekend dates (Sat/Sun)
+                if (\Carbon\Carbon::parse($d)->isWeekend()) {
+                    continue;
+                }
 
-                        if ($lastIhsg) {
-                            $prevVal = (float) ($lastIhsg->value ?? $lastIhsg['value'] ?? 0);
-                            $ihsg->change_abs = $ihsg->value - $prevVal;
-                            $ihsg->change_pct = $prevVal > 0 ? (($ihsg->change_abs / $prevVal) * 100) : 0;
-                        }
-                        
-                        $sparkline[] = (float) $ihsg->value;
-                        if (count($sparkline) > 30) {
-                            $sparkline = array_slice($sparkline, -30);
-                        }
-                        $ihsg->sparkline_json = $sparkline;
-                        $ihsg->source = 'foreign_flow_excel';
-                        $ihsg->save();
-                        
-                        $lastIhsg = $ihsg;
-                    } else {
-                        \App\Models\MarketSnapshot::updateOrCreate(
-                            ['date' => $d, 'symbol_or_metric' => $metric],
-                            ['value' => $val, 'source' => 'foreign_flow_excel']
-                        );
+                foreach ($metrics as $metric => $val) {
+                    // Block foreign_flow_excel from writing/overwriting IHSG close prices;
+                    // IHSG snapshots are managed authoritatively by sectors:fetch-ihsg.
+                    if ($metric === 'PRICE') {
+                        continue;
                     }
+
+                    \App\Models\MarketSnapshot::updateOrCreate(
+                        ['date' => $d, 'symbol_or_metric' => $metric],
+                        ['value' => $val, 'source' => 'foreign_flow_excel']
+                    );
                 }
             }
 
