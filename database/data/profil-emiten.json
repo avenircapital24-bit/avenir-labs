@@ -1035,7 +1035,7 @@
     {
      "badan": "komisaris",
      "nama": "Mohammad Effendi",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST, 2 Juni 2025",
      "sumber": "LK3Q26",
@@ -1044,7 +1044,7 @@
     {
      "badan": "komisaris",
      "nama": "Lindawati Gani",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST, 2 Juni 2025",
      "sumber": "LK3Q26",
@@ -1431,7 +1431,7 @@
     {
      "badan": "komisaris",
      "nama": "Mohammad Effendi",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 44, 22 Mei 2023",
      "sumber": "LK3Q26",
@@ -1440,7 +1440,7 @@
     {
      "badan": "komisaris",
      "nama": "Budi Bowoleksono",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 44, 22 Mei 2023",
      "sumber": "LK3Q26",
@@ -2149,7 +2149,7 @@
     {
      "badan": "komisaris",
      "nama": "Moh. Fauzi M. Ichsan",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST dan RUPSLB, 27 April 2026",
      "sumber": "LK3Q26",
@@ -2725,7 +2725,7 @@
     {
      "badan": "komisaris",
      "nama": "Markus Permadi",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK2Q26",
@@ -2734,7 +2734,7 @@
     {
      "badan": "komisaris",
      "nama": "Teguh Boentoro",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK2Q26",
@@ -3222,7 +3222,7 @@
     {
      "badan": "komisaris",
      "nama": "Setyo Wasisto",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 60, 4 Juni 2026",
      "sumber": "LK3Q26",
@@ -3231,7 +3231,7 @@
     {
      "badan": "komisaris",
      "nama": "Budi Setiyadi",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 60, 4 Juni 2026",
      "sumber": "LK3Q26",
@@ -3534,7 +3534,7 @@
     {
      "badan": "komisaris",
      "nama": "Pius Lustrilanang",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan Tahun Buku 2024, 12 Juni 2025",
      "sumber": "LT2025",
@@ -3543,7 +3543,7 @@
     {
      "badan": "komisaris",
      "nama": "Ridwan",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan Tahun Buku 2024, 12 Juni 2025",
      "sumber": "LT2025",
@@ -4349,7 +4349,7 @@
     {
      "badan": "komisaris",
      "nama": "Sri Indrastuti Hadiputranto",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST, 23 April 2026",
      "sumber": "LK3Q26",
@@ -4358,7 +4358,7 @@
     {
      "badan": "komisaris",
      "nama": "Muliaman Darmansyah Hadad",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST, 23 April 2026",
      "sumber": "LK3Q26",
@@ -4367,7 +4367,7 @@
     {
      "badan": "komisaris",
      "nama": "Muhamad Chatib Basri",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST, 23 April 2026",
      "sumber": "LK3Q26",
@@ -4376,7 +4376,7 @@
     {
      "badan": "komisaris",
      "nama": "Pariya Tangtongpairoth",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST, 23 April 2026",
      "sumber": "LK3Q26",
@@ -5297,7 +5297,7 @@
     {
      "badan": "komisaris",
      "nama": "Raden Pardede",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan, 12 Maret 2026",
      "sumber": "RUPS2026",
@@ -5306,7 +5306,7 @@
     {
      "badan": "komisaris",
      "nama": "Sumantri Slamet",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan, 12 Maret 2026",
      "sumber": "RUPS2026",
@@ -5692,7 +5692,7 @@
     {
      "badan": "komisaris",
      "nama": "Vera Febyanthy",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-KOM",
@@ -5701,7 +5701,7 @@
     {
      "badan": "komisaris",
      "nama": "Didik Junaedi Rachbini",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-KOM",
@@ -5920,7 +5920,7 @@
    "sumber": [
     {
      "id": "LT2025",
-     "judul": "Laporan Tahunan 2025, hlm 1-52",
+     "judul": "Laporan Tahunan 2025",
      "tahun": 2025,
      "per": "2025-12-31",
      "url": "https://www.ir-bri.com/newsroom/AnnualReport2025-BBRI-att4.pdf"
@@ -6171,7 +6171,7 @@
     {
      "badan": "komisaris",
      "nama": "Parman Nataatmadja",
-     "jabatan": "Wakil Komisaris Utama/Komisaris Independen",
+     "jabatan": "Wakil Komisaris Utama",
      "independen": true,
      "dasar": null,
      "sumber": "RUPS2026",
@@ -6198,7 +6198,7 @@
     {
      "badan": "komisaris",
      "nama": "Edi Susianto",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "KI2026",
@@ -6207,7 +6207,7 @@
     {
      "badan": "komisaris",
      "nama": "Lukmanul Khakim",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "KI2026",
@@ -6600,7 +6600,7 @@
     {
      "badan": "komisaris",
      "nama": "Pietra Machreza Paloh",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-PENGURUS",
@@ -6609,7 +6609,7 @@
     {
      "badan": "komisaris",
      "nama": "Panangian Simanungkalit",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-PENGURUS",
@@ -6618,7 +6618,7 @@
     {
      "badan": "komisaris",
      "nama": "Ida Nuryanti",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-PENGURUS",
@@ -6948,7 +6948,7 @@
     {
      "badan": "komisaris",
      "nama": "Zulkifli Zaini",
-     "jabatan": "Komisaris Utama/Komisaris Independen",
+     "jabatan": "Komisaris Utama",
      "independen": true,
      "dasar": "RUPS Tahunan, 29 April 2026",
      "sumber": "SITUS",
@@ -6984,7 +6984,7 @@
     {
      "badan": "komisaris",
      "nama": "Mia Amiati",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan, 29 April 2026",
      "sumber": "SITUS",
@@ -6993,7 +6993,7 @@
     {
      "badan": "komisaris",
      "nama": "Bintoro K. Pardewo",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan, 29 April 2026",
      "sumber": "SITUS",
@@ -7413,7 +7413,7 @@
     {
      "badan": "komisaris",
      "nama": "Henky Susanto",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -7422,7 +7422,7 @@
     {
      "badan": "komisaris",
      "nama": "Salwati Agustina",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -8695,28 +8695,28 @@
    "sumber": [
     {
      "id": "SITUS-TENTANG",
-     "judul": "Situs Bumi Resources, About Us (dibaca 24 Desember 2026)",
+     "judul": "Situs Bumi Resources, About Us",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.bumiresources.com/en/about-us"
     },
     {
      "id": "SITUS-DIREKSI",
-     "judul": "Situs Bumi Resources, Board of Directors (dibaca 24 Desember 2026)",
+     "judul": "Situs Bumi Resources, Board of Directors",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.bumiresources.com/about-us/board-of-directors"
     },
     {
      "id": "SITUS-KOMISARIS",
-     "judul": "Situs Bumi Resources, Board of Commissioners (dibaca 24 Desember 2026)",
+     "judul": "Situs Bumi Resources, Board of Commissioners",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.bumiresources.com/about-us/board-of-commissioners"
     },
     {
      "id": "SITUS-TATAKELOLA",
-     "judul": "Situs Bumi Resources, Governance (dibaca 24 Desember 2026)",
+     "judul": "Situs Bumi Resources, Governance",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.bumiresources.com/governance"
@@ -8896,7 +8896,7 @@
     {
      "badan": "komisaris",
      "nama": "Y.A. Didik Cahyanto",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-KOMISARIS",
@@ -8905,7 +8905,7 @@
     {
      "badan": "komisaris",
      "nama": "Anggawira",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-KOMISARIS",
@@ -9140,7 +9140,7 @@
     {
      "badan": "komisaris",
      "nama": "Suparman Sastrodimedjo",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -9149,7 +9149,7 @@
     {
      "badan": "komisaris",
      "nama": "Hendri Murtany",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -9995,7 +9995,7 @@
     {
      "badan": "komisaris",
      "nama": "Henky Susanto",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 46, 21 April 2025",
      "sumber": "LK2Q26",
@@ -10800,21 +10800,21 @@
     },
     {
      "id": "SITUS-INVESTOR",
-     "judul": "Situs Darma Henwa, Shareholders Information (dibaca 24 Desember 2026)",
+     "judul": "Situs Darma Henwa, Shareholders Information",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://ptdh.co.id/investor/shareholders-information"
     },
     {
      "id": "SITUS-TENTANG",
-     "judul": "Situs Darma Henwa, About Us (dibaca 24 Desember 2026)",
+     "judul": "Situs Darma Henwa, About Us",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://ptdh.co.id/about-us"
     },
     {
      "id": "SITUS-KONTAK",
-     "judul": "Situs Darma Henwa, Contact Us (dibaca 24 Desember 2026)",
+     "judul": "Situs Darma Henwa, Contact Us",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://ptdh.co.id/contact-us"
@@ -11021,7 +11021,7 @@
     {
      "badan": "komisaris",
      "nama": "Gories Mere",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -11030,7 +11030,7 @@
     {
      "badan": "komisaris",
      "nama": "Agus Suharyono",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -11039,7 +11039,7 @@
     {
      "badan": "komisaris",
      "nama": "Sukarni Ilyas",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -11545,7 +11545,7 @@
     {
      "badan": "komisaris",
      "nama": "Stan Maringka",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPSLB 11 Agustus 2026",
      "sumber": "RUPS2026",
@@ -11554,7 +11554,7 @@
     {
      "badan": "komisaris",
      "nama": "Marianna Sutadi",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPSLB 11 Agustus 2026",
      "sumber": "RUPS2026",
@@ -14747,7 +14747,7 @@
     {
      "badan": "komisaris",
      "nama": "I Gusti Putu Suryawirawan",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST 29 Juni 2026",
      "sumber": "RUPS2026",
@@ -14756,7 +14756,7 @@
     {
      "badan": "komisaris",
      "nama": "Rudiantara",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST 29 Juni 2026",
      "sumber": "RUPS2026",
@@ -15931,7 +15931,7 @@
     {
      "badan": "komisaris",
      "nama": "Hamid Awaluddin",
-     "jabatan": "Presiden Komisaris dan Komisaris Independen",
+     "jabatan": "Presiden Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "RUPS2026",
@@ -15967,7 +15967,7 @@
     {
      "badan": "komisaris",
      "nama": "Ida Bagus Rahmadi Supancana",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "RUPS2026",
@@ -16311,7 +16311,7 @@
     {
      "badan": "komisaris",
      "nama": "Retno Lestari Priansari Marsudi",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -16320,7 +16320,7 @@
     {
      "badan": "komisaris",
      "nama": "Robert Pakpahan",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -16329,7 +16329,7 @@
     {
      "badan": "komisaris",
      "nama": "Willem Lucas Timmermans",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -16652,7 +16652,7 @@
     {
      "badan": "komisaris",
      "nama": "Frank Willem van Gelder",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST 25 Juni 2025",
      "sumber": "RUPS2026",
@@ -16661,7 +16661,7 @@
     {
      "badan": "komisaris",
      "nama": "Gotama Hengdratsonata",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST 25 Juni 2025",
      "sumber": "RUPS2026",
@@ -16670,7 +16670,7 @@
     {
      "badan": "komisaris",
      "nama": "Hanlim Suprianto",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPST 25 Juni 2025",
      "sumber": "RUPS2026",
@@ -17172,28 +17172,28 @@
    "sumber": [
     {
      "id": "SITUS-PENGURUS",
-     "judul": "Situs GoTo, About Us (dibaca 24 Desember 2026)",
+     "judul": "Situs GoTo, About Us",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.gotocompany.com/en/about-us"
     },
     {
      "id": "SITUS-KOMITE-AUDIT",
-     "judul": "Situs GoTo, Audit Committee (dibaca 24 Desember 2026)",
+     "judul": "Situs GoTo, Audit Committee",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.gotocompany.com/en/corporate-governance/audit"
     },
     {
      "id": "SITUS-SEKRETARIS",
-     "judul": "Situs GoTo, Corporate Secretary (dibaca 24 Desember 2026)",
+     "judul": "Situs GoTo, Corporate Secretary",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.gotocompany.com/en/corporate-governance/secretary"
     },
     {
      "id": "SITUS-INVESTOR",
-     "judul": "Situs GoTo, Shareholders' Information (dibaca 24 Desember 2026)",
+     "judul": "Situs GoTo, Shareholders' Information",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://gotocompany.com/investor-relations/en/shareholders-information"
@@ -17314,7 +17314,7 @@
     {
      "badan": "komisaris",
      "nama": "John Aristianto Prasetio",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-PENGURUS",
@@ -17323,7 +17323,7 @@
     {
      "badan": "komisaris",
      "nama": "Dirk Van den Berghe",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-PENGURUS",
@@ -17332,7 +17332,7 @@
     {
      "badan": "komisaris",
      "nama": "Marjorie Tiu Lao",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-PENGURUS",
@@ -17567,7 +17567,7 @@
     {
      "badan": "komisaris",
      "nama": "Suprihadi Usman",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 94, 27 Juni 2024",
      "sumber": "SITUS",
@@ -17977,7 +17977,7 @@
     {
      "badan": "komisaris",
      "nama": "Florentinus Gregorius Winarno",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -17986,7 +17986,7 @@
     {
      "badan": "komisaris",
      "nama": "Adi Pranoto Leman",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -18600,7 +18600,7 @@
     {
      "badan": "komisaris",
      "nama": "Rudiantara",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-DK",
@@ -18609,7 +18609,7 @@
     {
      "badan": "komisaris",
      "nama": "Retno Marsudi",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-DK",
@@ -18618,7 +18618,7 @@
     {
      "badan": "komisaris",
      "nama": "Marita Alisjahbana",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-DK",
@@ -18704,35 +18704,35 @@
    "sumber": [
     {
      "id": "SITUS-PENGURUS",
-     "judul": "Situs Indofood, Management Structure (dibaca 24 Desember 2026)",
+     "judul": "Situs Indofood, Management Structure",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.indofood.com/page/management-structure"
     },
     {
      "id": "SITUS-TATAKELOLA",
-     "judul": "Situs Indofood, Corporate Governance Overview (dibaca 24 Desember 2026)",
+     "judul": "Situs Indofood, Corporate Governance Overview",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.indofood.com/investor-relation/governance-overview"
     },
     {
      "id": "SITUS-USAHA",
-     "judul": "Situs Indofood, Indofood at a Glance (dibaca 24 Desember 2026)",
+     "judul": "Situs Indofood, Indofood at a Glance",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.indofood.com/company/indofood-at-a-glance"
     },
     {
      "id": "SITUS-SAHAM",
-     "judul": "Situs Indofood, riwayat pencatatan saham (dibaca 24 Desember 2026)",
+     "judul": "Situs Indofood, riwayat pencatatan saham",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.indofood.com/investor-relation/chronological-shares-listing"
     },
     {
      "id": "SITUS-PENUNJANG",
-     "judul": "Situs Indofood, lembaga penunjang pasar modal (dibaca 24 Desember 2026)",
+     "judul": "Situs Indofood, lembaga penunjang pasar modal",
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.indofood.com/page/capital-market-supporting-institutionsprofessionals"
@@ -18930,7 +18930,7 @@
     {
      "badan": "komisaris",
      "nama": "Hans Kartikahadi",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-PENGURUS",
@@ -18939,7 +18939,7 @@
     {
      "badan": "komisaris",
      "nama": "Sulaiman Arif Arianto",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-PENGURUS",
@@ -18948,7 +18948,7 @@
     {
      "badan": "komisaris",
      "nama": "Notariza Taher",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "SITUS-PENGURUS",
@@ -19169,7 +19169,7 @@
     {
      "badan": "komisaris",
      "nama": "Farid Harianto",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -19178,7 +19178,7 @@
     {
      "badan": "komisaris",
      "nama": "Feri Wibisono",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -20649,7 +20649,7 @@
     {
      "badan": "komisaris",
      "nama": "Widyo Pramono",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK1Q26",
@@ -20658,7 +20658,7 @@
     {
      "badan": "komisaris",
      "nama": "Rizal Affandi Lukman",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK1Q26",
@@ -20667,7 +20667,7 @@
     {
      "badan": "komisaris",
      "nama": "Baharudin",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK1Q26",
@@ -21103,7 +21103,7 @@
     {
      "badan": "komisaris",
      "nama": "Elisa Lumbantoruan",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -21112,7 +21112,7 @@
     {
      "badan": "komisaris",
      "nama": "Wijayanto ST",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -21121,7 +21121,7 @@
     {
      "badan": "komisaris",
      "nama": "Ajay Bahri",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -21130,7 +21130,7 @@
     {
      "badan": "komisaris",
      "nama": "Sidharta Prawira Oetama",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -21139,7 +21139,7 @@
     {
      "badan": "komisaris",
      "nama": "Rudiantara",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -21442,7 +21442,7 @@
     {
      "badan": "komisaris",
      "nama": "Ito Sumardi Djuni Sanyoto",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -22213,7 +22213,7 @@
     {
      "badan": "komisaris",
      "nama": "Herijanto Irawan",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan, 22 Mei 2025",
      "sumber": "LK2Q26",
@@ -22222,7 +22222,7 @@
     {
      "badan": "komisaris",
      "nama": "Sidharta Utama",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK2Q26",
@@ -23083,7 +23083,7 @@
     {
      "badan": "komisaris",
      "nama": "Didi Achjari",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -23697,7 +23697,7 @@
     {
      "badan": "komisaris",
      "nama": "Muhamad Munir",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -23706,7 +23706,7 @@
     {
      "badan": "komisaris",
      "nama": "Budi Bowoleksono",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -24701,7 +24701,7 @@
     {
      "badan": "komisaris",
      "nama": "Marsillam Simandjuntak",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 49, 22 Juni 2026",
      "sumber": "LK3Q26",
@@ -24710,7 +24710,7 @@
     {
      "badan": "komisaris",
      "nama": "Royke Tumilaar",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 49, 22 Juni 2026",
      "sumber": "LK3Q26",
@@ -27206,7 +27206,7 @@
     {
      "badan": "komisaris",
      "nama": "Dyah Pradnyaparamita Duarsa",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "RUPS2026",
@@ -27215,7 +27215,7 @@
     {
      "badan": "komisaris",
      "nama": "Sudiman Sidabukke",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPSLB 11 Juni 2026",
      "sumber": "RUPS2026",
@@ -27606,7 +27606,7 @@
     {
      "badan": "komisaris",
      "nama": "Sigit Widyawan",
-     "jabatan": "Komisaris Utama merangkap Komisaris Independen",
+     "jabatan": "Komisaris Utama",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -27624,7 +27624,7 @@
     {
      "badan": "komisaris",
      "nama": "Agung Budi Mulyanto",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -27642,7 +27642,7 @@
     {
      "badan": "komisaris",
      "nama": "Saor Siagian",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "LK3Q26",
@@ -27660,7 +27660,7 @@
     {
      "badan": "komisaris",
      "nama": "Ratna Irsana",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": null,
      "sumber": "RUPS2026",
@@ -28293,14 +28293,14 @@
    "sumber": [
     {
      "id": "LT2025",
-     "judul": "Annual Report 2025 (Inggris), hlm 92-95",
+     "judul": "Annual Report 2025 (Inggris)",
      "tahun": 2025,
      "per": "2025-12-31",
      "url": "https://www.telkom.co.id/minio/show/data/image_upload/page/1787710432696_original_B-6-2-Annual-Report-FY-2025-page-92-95.pdf"
     },
     {
      "id": "LT2025-608",
-     "judul": "Annual Report 2025 (Inggris), hlm 608",
+     "judul": "Annual Report 2025 (Inggris)",
      "tahun": 2025,
      "per": "2025-12-31",
      "url": "https://www.telkom.co.id/minio/show/data/image_upload/page/1787710245451_original_B-5-1-Telkom-Annual-Report-FY-2025-Back-Cover-on-page-610.pdf"
@@ -28485,7 +28485,7 @@
     {
      "badan": "komisaris",
      "nama": "Rofikoh Rokhim",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 11, 30 September 2026",
      "sumber": "LK3Q26",
@@ -28494,7 +28494,7 @@
     {
      "badan": "komisaris",
      "nama": "Deswandhy Agusman",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 11, 30 September 2026",
      "sumber": "LK3Q26",
@@ -28503,7 +28503,7 @@
     {
      "badan": "komisaris",
      "nama": "Ira Noviarti",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 11, 30 September 2026",
      "sumber": "LK3Q26",
@@ -28512,7 +28512,7 @@
     {
      "badan": "komisaris",
      "nama": "Anthony Leong",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 11, 30 September 2026",
      "sumber": "LK3Q26",
@@ -29414,7 +29414,7 @@
     {
      "badan": "komisaris",
      "nama": "Paulus Bambang Widjanarko",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 112, 16 April 2026",
      "sumber": "LK3Q26",
@@ -29423,7 +29423,7 @@
     {
      "badan": "komisaris",
      "nama": "Bruce Malcolm Cox",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 112, 16 April 2026",
      "sumber": "LK3Q26",
@@ -29432,7 +29432,7 @@
     {
      "badan": "komisaris",
      "nama": "Ignasius Jonan",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris, surat pengunduran diri diterima 8 Mei 2026",
      "independen": true,
      "dasar": "Akta No. 112, 16 April 2026; surat pengunduran diri diterima 8 Mei 2026",
      "sumber": "LK3Q26",
@@ -29477,7 +29477,7 @@
     {
      "badan": "komite_audit",
      "nama": "Ignasius Jonan",
-     "jabatan": "Ketua",
+     "jabatan": "Ketua, surat pengunduran diri diterima 8 Mei 2026",
      "independen": null,
      "dasar": "Surat pengunduran diri sebagai komisaris diterima 8 Mei 2026",
      "sumber": "LK3Q26",
@@ -30578,7 +30578,7 @@
     {
      "badan": "komisaris",
      "nama": "Alexander Steven Rusli",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan 2024",
      "sumber": "LK3Q26",
@@ -30587,7 +30587,7 @@
     {
      "badan": "komisaris",
      "nama": "Debora Herawati Sadrach",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan 2024",
      "sumber": "LK3Q26",
@@ -30596,7 +30596,7 @@
     {
      "badan": "komisaris",
      "nama": "Ignasius Jonan",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan 2024",
      "sumber": "LK3Q26",
@@ -30605,7 +30605,7 @@
     {
      "badan": "komisaris",
      "nama": "Alissa Wahid",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan 2024",
      "sumber": "LK3Q26",
@@ -30614,7 +30614,7 @@
     {
      "badan": "komisaris",
      "nama": "Fauzi Ichsan",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "RUPS Tahunan 2024",
      "sumber": "LK3Q26",
@@ -30835,7 +30835,7 @@
     {
      "badan": "komisaris",
      "nama": "Doni Satiaji Soetadi",
-     "jabatan": "Komisaris Independen",
+     "jabatan": "Komisaris",
      "independen": true,
      "dasar": "Akta No. 29, 21 Oktober 2026",
      "sumber": "RUPS2026",
