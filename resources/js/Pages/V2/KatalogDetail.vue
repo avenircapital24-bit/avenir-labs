@@ -498,7 +498,7 @@ watch(() => props.research.content, enhanceContent);
 
                 <div class="pdf-action-wrap shrink-0">
                   <a
-                    v-if="!isLocked && research.pdf_path"
+                    v-if="!isLocked && research.has_pdf"
                     :href="`/katalog/${research.id}/download`"
                     target="_blank"
                     download

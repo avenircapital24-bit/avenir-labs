@@ -42,8 +42,8 @@ class BuildTerminalDataCommand extends Command
 
         $this->info("Memulai generasi dataset Avenir Terminal (Modul: [{$targetTab}], Ticker: [" . ($targetTicker ?: 'ALL') . "])...");
 
-        $dataPath = public_path('js/avenir-terminal-data.js');
-        $tickerDataDir = public_path('js/terminal-data');
+        $dataPath = storage_path('app/terminal/avenir-terminal-data.js');
+        $tickerDataDir = storage_path('app/terminal/terminal-data');
         if (!file_exists($tickerDataDir)) @mkdir($tickerDataDir, 0755, true);
         $extStorageDir = storage_path('app/terminal');
         if (!file_exists($extStorageDir)) @mkdir($extStorageDir, 0755, true);

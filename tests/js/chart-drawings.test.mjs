@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const engineSrc = fs.readFileSync(new URL('../../public/js/avenir-terminal-engine.js', import.meta.url), 'utf8');
+const engineSrc = fs.readFileSync(new URL('../../resources/js/terminal/avenir-terminal-engine.js', import.meta.url), 'utf8');
 
 function extractSlice(src, startMarker, endMarker) {
   const s = src.indexOf(startMarker);

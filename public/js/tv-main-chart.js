@@ -8,7 +8,7 @@
  * CARA PASANG:
  *   Muat script ini SETELAH engine, SEBELUM bootTerminal() dipanggil:
  *
- *     <script src="/js/avenir-terminal-engine.js"></script>
+ *     <script src="/api/terminal/assets/engine.js"></script>
  *     <script src="/js/tv-main-chart.js"></script>
  *
  * CARA KERJA:

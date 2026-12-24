@@ -106,7 +106,7 @@ const formatTargetDisplay = (raw) => {
 
 const isNoTarget = (raw) => formatTargetDisplay(raw) === 'Tanpa target';
 
-const formatBadge = (item) => (item?.format_type === 'html' && !item?.pdf_path ? 'Web Brief' : 'PDF');
+const formatBadge = (item) => (item?.format_type === 'html' && !item?.has_pdf ? 'Web Brief' : 'PDF');
 
 const cleanValues = (values) => ['Semua', ...new Set(values.filter(Boolean).map((value) => String(value).trim()))];
 const uniqueSectors = computed(() => cleanValues(props.researches.map((item) => item.sector)));

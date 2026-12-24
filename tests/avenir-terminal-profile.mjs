@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const vue = read('resources/js/Pages/AvenirTerminal/Partials/TabProfile.vue');
-const engine = read('public/js/avenir-terminal-engine.js');
+const engine = read('resources/js/terminal/avenir-terminal-engine.js');
 const section = (start, end) => engine.slice(engine.indexOf(start), engine.indexOf(end, engine.indexOf(start)));
 const tmp = mkdtempSync(join(tmpdir(), 'avenir-profile-'));
 

@@ -443,7 +443,7 @@ class HomeController extends Controller
                 'upside' => $research->upside,
                 'report_type' => $research->report_type,
                 'is_premium' => (bool) $research->is_premium,
-                'pdf_path' => $isUnlocked ? $research->pdf_path : null,
+                'has_pdf' => $isUnlocked && $research->has_pdf,
                 'content' => $content,
                 'author' => $research->author?->asPublicAuthor(),
                 'author_role' => $authorRole,
@@ -1656,7 +1656,7 @@ class HomeController extends Controller
             }
         }
 
-        if ($research->is_premium && !$isSubscriber && !$isUnlocked) {
+        if ($research->is_premium && !$isSubscriber && !$isUnlocked && $research->author_id !== auth()->id()) {
             abort(403, 'Anda belum memiliki akses untuk mengunduh laporan ini.');
         }
 
@@ -1664,10 +1664,9 @@ class HomeController extends Controller
             abort(404, 'File PDF tidak ditemukan.');
         }
 
-        $relativePath = str_replace('/storage/', '', $research->pdf_path);
-        $absolutePath = storage_path('app/public/' . $relativePath);
+        $absolutePath = \App\Services\ResearchPdf::resolve($research->pdf_path);
 
-        if (!file_exists($absolutePath)) {
+        if (!$absolutePath) {
             abort(404, 'File PDF tidak ditemukan di server.');
         }
 
@@ -1678,7 +1677,7 @@ class HomeController extends Controller
             $pageCount = $pdf->setSourceFile($absolutePath);
         } catch (\Exception $e) {
             // Jika ada error (misal versi PDF terlalu baru), kirim file asli saja
-            return response()->download($absolutePath, $research->slug . '.pdf');
+            return response()->download($absolutePath, $research->slug . '.pdf', ['Cache-Control' => 'private, no-store']);
         }
 
         $logoPath = public_path('images/logo.png');
@@ -1718,8 +1717,11 @@ class HomeController extends Controller
         $filename = $research->slug ? $research->slug . '.pdf' : 'Katalog-Riset.pdf';
         
         // Output ke browser sebagai download
-        $pdf->Output('D', $filename);
-        exit;
+        return response($pdf->Output('S'), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => \Symfony\Component\HttpFoundation\HeaderUtils::makeDisposition('attachment', $filename, 'Katalog-Riset.pdf'),
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     /**

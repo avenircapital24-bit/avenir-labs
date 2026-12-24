@@ -2485,7 +2485,7 @@ class McpSseController extends Controller
                 'format_type' => $r->format_type ?? 'pdf',
                 'is_premium' => (bool)($r->is_premium ?? false),
                 'published_at' => $r->date ?? $r->created_at,
-                'pdf_url' => !empty($r->pdf_path) ? url(Storage::url($r->pdf_path)) : null,
+                'pdf_url' => $r->has_pdf ? route('katalog.download', $r->id) : null,
                 'view_url' => !empty($r->slug) ? url("/katalog/{$r->slug}") : null,
                 'content_text' => $cleanText ?: ($r->subtitle ?? 'Tidak ada teks isi.'),
                 'content_html' => ($r->format_type ?? 'pdf') === 'html' ? $r->content : null,
@@ -2730,7 +2730,7 @@ class McpSseController extends Controller
      */
     private function toolGetIncomeStatementSankey(array $args): array
     {
-        $dataPath = public_path('js/avenir-terminal-data.js');
+        $dataPath = storage_path('app/terminal/avenir-terminal-data.js');
         if (!is_file($dataPath)) {
             return ['status' => 'error', 'message' => 'Dataset avenir-terminal-data.js belum tersedia.'];
         }
