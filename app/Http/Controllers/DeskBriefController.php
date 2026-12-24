@@ -102,6 +102,129 @@ class DeskBriefController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Symbol required'], 400);
         }
 
+        // Dedicated path for IHSG composite index: fetch 5Y daily OHLCV from ^JKSE with cache (no stock_prices writes)
+        if (in_array($symbol, ['IHSG', 'JKSE', '^JKSE', 'COMPOSITE'], true)) {
+            $cacheKey = 'terminal_realtime_chart_IHSG_5y';
+            $byDate = Cache::get($cacheKey);
+            $source = 'yahoo_jkse';
+
+            if (!is_array($byDate) || empty($byDate)) {
+                $byDate = [];
+                try {
+                    $hist = $marketService->getHistoricalData('^JKSE', '5Y', true);
+                    if (empty($hist['points'])) {
+                        $hist = $marketService->getHistoricalData('^JKSE', '1Y', true);
+                    }
+                    if (!empty($hist['points'])) {
+                        foreach ($hist['points'] as $pt) {
+                            if (empty($pt['time'])) {
+                                continue;
+                            }
+                            $c = round((float) ($pt['close'] ?? 0), 2);
+                            if ($c <= 0) {
+                                continue;
+                            }
+                            $d = \Carbon\Carbon::createFromTimestamp((int) $pt['time'], 'Asia/Jakarta')->toDateString();
+                            $o = round((float) (($pt['open'] ?? 0) > 0 ? $pt['open'] : $c), 2);
+                            $hRaw = (float) (($pt['high'] ?? 0) > 0 ? $pt['high'] : max($o, $c));
+                            $lRaw = (float) (($pt['low'] ?? 0) > 0 ? $pt['low'] : min($o, $c));
+                            $byDate[$d] = [
+                                'open' => $o,
+                                'high' => round(max($hRaw, $o, $c), 2),
+                                'low' => round(min($lRaw, $o, $c), 2),
+                                'close' => $c,
+                                'vol' => max(0.0, (float) ($pt['volume'] ?? 0)),
+                            ];
+                        }
+                        if (!empty($byDate)) {
+                            ksort($byDate);
+                            Cache::put($cacheKey, $byDate, 900);
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning("realtimeChart ^JKSE exception for {$symbol}: " . $e->getMessage());
+                }
+            }
+
+            if (empty($byDate)) {
+                $fallbackPath = storage_path('app/terminal/terminal-data/IHSG.json');
+                if (is_file($fallbackPath)) {
+                    $decoded = json_decode((string) @file_get_contents($fallbackPath), true);
+                    $risk = $decoded['RISKDATA'] ?? null;
+                    if (!empty($risk['dates']) && !empty($risk['close'])) {
+                        $source = 'ihsg_json_fallback';
+                        $cnt = count($risk['dates']);
+                        for ($i = 0; $i < $cnt; $i++) {
+                            $c = round((float) ($risk['close'][$i] ?? 0), 2);
+                            if ($c <= 0) {
+                                continue;
+                            }
+                            $d = substr((string) $risk['dates'][$i], 0, 10);
+                            $o = round((float) (($risk['open'][$i] ?? 0) > 0 ? $risk['open'][$i] : $c), 2);
+                            $hRaw = (float) (($risk['high'][$i] ?? 0) > 0 ? $risk['high'][$i] : max($o, $c));
+                            $lRaw = (float) (($risk['low'][$i] ?? 0) > 0 ? $risk['low'][$i] : min($o, $c));
+                            $byDate[$d] = [
+                                'open' => $o,
+                                'high' => round(max($hRaw, $o, $c), 2),
+                                'low' => round(min($lRaw, $o, $c), 2),
+                                'close' => $c,
+                                'vol' => max(0.0, (float) ($risk['vol'][$i] ?? 0)),
+                            ];
+                        }
+                        ksort($byDate);
+                    }
+                }
+            }
+
+            if (!empty($byDate)) {
+                ksort($byDate);
+                $dates = [];
+                $open = [];
+                $high = [];
+                $low = [];
+                $close = [];
+                $vol = [];
+
+                foreach ($byDate as $d => $row) {
+                    $dates[] = $d;
+                    $open[] = $row['open'];
+                    $high[] = $row['high'];
+                    $low[] = $row['low'];
+                    $close[] = $row['close'];
+                    $vol[] = $row['vol'];
+                }
+
+                $n = count($close);
+                $lastClose = $close[$n - 1];
+                $prevClose = $n > 1 ? $close[$n - 2] : $open[$n - 1];
+
+                return response()->json([
+                    'status' => 'success',
+                    'source' => $source,
+                    'symbol' => 'IHSG',
+                    'dates' => $dates,
+                    'open' => $open,
+                    'high' => $high,
+                    'low' => $low,
+                    'close' => $close,
+                    'vol' => $vol,
+                    'regularMarketPrice' => $lastClose,
+                    'previousClose' => $prevClose,
+                    'summary' => [
+                        'last' => $lastClose,
+                        'start' => $dates[0],
+                        'end' => $dates[$n - 1],
+                        'n' => $n,
+                    ],
+                ]);
+            }
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data harga IHSG tidak ditemukan',
+            ], 404);
+        }
+
         // 1. Load existing OHLC rows from stock_prices
         $dbPrices = DB::table('stock_prices')
             ->where('kode', $symbol)

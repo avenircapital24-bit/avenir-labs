@@ -223,45 +223,118 @@ class BuildTerminalDataCommand extends Command
 
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
 
-        // 2b. Bangun dataset IHSG harian dari market_snapshots (close harian) + agregat volume bursa
+        // 2b. Bangun dataset IHSG harian dari feed OHLCV resmi ^JKSE (fallback ke IHSG.json non-flat / market_snapshots)
         $ihsgRiskData = null;
         $ihsgLatestPx = null;
         if (empty($targetTicker) || $targetTicker === 'IHSG') {
-            $ihsgRows = DB::table('market_snapshots')
-                ->where('symbol_or_metric', 'IHSG')
-                ->where('date', '>=', '2021-01-01')
-                ->where('value', '>', 0)
-                ->orderBy('date', 'asc')
-                ->get(['date', 'value']);
+            $ihsgByDate = [];
+            try {
+                $marketService = app(\App\Services\MarketDataService::class);
+                $jkseHist = $marketService->getHistoricalData('^JKSE', '5Y', true);
+                if (!empty($jkseHist['points'])) {
+                    foreach ($jkseHist['points'] as $pt) {
+                        if (empty($pt['time'])) continue;
+                        $cVal = round((float) ($pt['close'] ?? 0), 2);
+                        if ($cVal <= 0) continue;
+                        $dStr = \Carbon\Carbon::createFromTimestamp((int) $pt['time'], 'Asia/Jakarta')->toDateString();
+                        $oVal = round((float) (($pt['open'] ?? 0) > 0 ? $pt['open'] : $cVal), 2);
+                        $hRaw = (float) (($pt['high'] ?? 0) > 0 ? $pt['high'] : max($oVal, $cVal));
+                        $lRaw = (float) (($pt['low'] ?? 0) > 0 ? $pt['low'] : min($oVal, $cVal));
+                        $hVal = round(max($hRaw, $oVal, $cVal), 2);
+                        $lVal = round(min($lRaw, $oVal, $cVal), 2);
+                        $vVal = max(0.0, (float) ($pt['volume'] ?? 0));
+                        $ihsgByDate[$dStr] = [
+                            'open' => $oVal,
+                            'high' => $hVal,
+                            'low' => $lVal,
+                            'close' => $cVal,
+                            'vol' => $vVal,
+                        ];
+                    }
+                }
+            } catch (\Throwable $e) {
+                $this->warn('Gagal mengambil OHLCV ^JKSE dari MarketDataService: ' . $e->getMessage());
+            }
 
-            if ($ihsgRows->isNotEmpty()) {
-                $volByDate = DB::table('stock_prices')
-                    ->select('date', DB::raw('SUM(COALESCE(volume, 0)) as total_vol'))
-                    ->where('date', '>=', '2021-01-01')
-                    ->groupBy('date')
-                    ->pluck('total_vol', 'date')
-                    ->toArray();
-
+            if (!empty($ihsgByDate)) {
+                ksort($ihsgByDate);
                 $ihsgRiskData = ['dates' => [], 'open' => [], 'high' => [], 'low' => [], 'close' => [], 'vol' => []];
-                $seenIhsgDates = [];
-                foreach ($ihsgRows as $ir) {
-                    $dStr = substr((string) $ir->date, 0, 10);
-                    if (isset($seenIhsgDates[$dStr])) continue;
-                    $seenIhsgDates[$dStr] = true;
-                    $cVal = round((float) $ir->value, 2);
-                    if ($cVal <= 0) continue;
+                foreach ($ihsgByDate as $dStr => $row) {
                     $ihsgRiskData['dates'][] = $dStr;
-                    $ihsgRiskData['open'][] = $cVal;
-                    $ihsgRiskData['high'][] = $cVal;
-                    $ihsgRiskData['low'][] = $cVal;
-                    $ihsgRiskData['close'][] = $cVal;
-                    $ihsgRiskData['vol'][] = (float) ($volByDate[$dStr] ?? 0);
-                    $ihsgLatestPx = $cVal;
+                    $ihsgRiskData['open'][] = $row['open'];
+                    $ihsgRiskData['high'][] = $row['high'];
+                    $ihsgRiskData['low'][] = $row['low'];
+                    $ihsgRiskData['close'][] = $row['close'];
+                    $ihsgRiskData['vol'][] = $row['vol'];
+                    $ihsgLatestPx = $row['close'];
+                }
+                $this->info('Dataset IHSG berhasil dibangun dari ^JKSE (' . count($ihsgRiskData['dates']) . ' bar).');
+            } else {
+                // Fallback 1: Pertahankan IHSG.json yang sudah ada jika mayoritas bar tidak flat (O=H=L=C)
+                $existingIhsgPath = $tickerDataDir . '/IHSG.json';
+                if (file_exists($existingIhsgPath)) {
+                    $existingDecoded = json_decode((string) @file_get_contents($existingIhsgPath), true);
+                    $existingRisk = $existingDecoded['RISKDATA'] ?? null;
+                    if (!empty($existingRisk['dates']) && !empty($existingRisk['close'])) {
+                        $totalBars = count($existingRisk['dates']);
+                        $flatBars = 0;
+                        for ($i = 0; $i < $totalBars; $i++) {
+                            $o = $existingRisk['open'][$i] ?? null;
+                            $h = $existingRisk['high'][$i] ?? null;
+                            $l = $existingRisk['low'][$i] ?? null;
+                            $c = $existingRisk['close'][$i] ?? null;
+                            if ($o == $h && $h == $l && $l == $c) {
+                                $flatBars++;
+                            }
+                        }
+                        if ($totalBars > 0 && ($flatBars / $totalBars) < 0.8) {
+                            $ihsgRiskData = $existingRisk;
+                            $ihsgLatestPx = (float) end($existingRisk['close']);
+                            $this->warn('Fetch ^JKSE gagal; menggunakan ulang IHSG.json non-flat yang sudah ada.');
+                        }
+                    }
                 }
 
-                if (!empty($ihsgRiskData['dates']) && in_array($targetTab, ['all', 'risk', 'technical', 'core'])) {
-                    $this->mergeAndSaveTickerData('IHSG', ['RISKDATA' => $ihsgRiskData], $tickerDataDir);
+                // Fallback 2: Fallback terakhir ke market_snapshots agar build tidak gagal saat offline
+                if (empty($ihsgRiskData['dates'])) {
+                    $ihsgRows = DB::table('market_snapshots')
+                        ->where('symbol_or_metric', 'IHSG')
+                        ->where('date', '>=', '2021-01-01')
+                        ->where('value', '>', 0)
+                        ->orderBy('date', 'asc')
+                        ->get(['date', 'value']);
+
+                    if ($ihsgRows->isNotEmpty()) {
+                        $volByDate = DB::table('stock_prices')
+                            ->select('date', DB::raw('SUM(COALESCE(volume, 0)) as total_vol'))
+                            ->where('date', '>=', '2021-01-01')
+                            ->groupBy('date')
+                            ->pluck('total_vol', 'date')
+                            ->toArray();
+
+                        $ihsgRiskData = ['dates' => [], 'open' => [], 'high' => [], 'low' => [], 'close' => [], 'vol' => []];
+                        $seenIhsgDates = [];
+                        foreach ($ihsgRows as $ir) {
+                            $dStr = substr((string) $ir->date, 0, 10);
+                            if (isset($seenIhsgDates[$dStr])) continue;
+                            $seenIhsgDates[$dStr] = true;
+                            $cVal = round((float) $ir->value, 2);
+                            if ($cVal <= 0) continue;
+                            $ihsgRiskData['dates'][] = $dStr;
+                            $ihsgRiskData['open'][] = $cVal;
+                            $ihsgRiskData['high'][] = $cVal;
+                            $ihsgRiskData['low'][] = $cVal;
+                            $ihsgRiskData['close'][] = $cVal;
+                            $ihsgRiskData['vol'][] = (float) ($volByDate[$dStr] ?? 0);
+                            $ihsgLatestPx = $cVal;
+                        }
+                        $this->warn('Fetch ^JKSE dan fallback IHSG.json tidak tersedia; menggunakan fallback market_snapshots.');
+                    }
                 }
+            }
+
+            if (!empty($ihsgRiskData['dates']) && in_array($targetTab, ['all', 'risk', 'technical', 'core', 'idx'])) {
+                $this->mergeAndSaveTickerData('IHSG', ['RISKDATA' => $ihsgRiskData], $tickerDataDir);
             }
         }
 

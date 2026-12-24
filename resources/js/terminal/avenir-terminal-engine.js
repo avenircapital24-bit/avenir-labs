@@ -530,10 +530,11 @@ function fmtMc(v){
   return v.toLocaleString('id-ID');
 }
 function fmtVol(v){ if(v==null||!isFinite(v))return '—'; const a=Math.abs(v);
+  if(a>=1e12) return (v/1e12).toFixed(2) + ' T';
   if(a>=1e9)  return (v/1e9).toFixed(2) + ' B';
   if(a>=1e6)  return (v/1e6).toFixed(2) + ' M';
   if(a>=1e3)  return (v/1e3).toFixed(1) + ' K';
-  return v.toLocaleString('id-ID'); }
+  return Math.round(v).toLocaleString('id-ID'); }
 const med=a=>{const v=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null;};
 const avgf=a=>{const v=a.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((x,y)=>x+y,0)/v.length:null;};
 
@@ -3490,11 +3491,19 @@ function fetchAndApplyRealtime(sym) {
 /* ---------- TRADINGVIEW FULLSCREEN WIDGET INTEGRATION ---------- */
 let tvWidgetInstance = null;
 
+function resolveTradingViewSymbol(sym) {
+  const clean = String(sym || 'ADRO').trim().toUpperCase().replace(/\.JK$/, '');
+  if (clean === 'IHSG' || clean === 'JKSE' || clean === '^JKSE' || clean === 'COMPOSITE' || clean === 'IDX:COMPOSITE') {
+    return 'IDX:COMPOSITE';
+  }
+  return clean.includes(':') ? clean : ('IDX:' + clean);
+}
+
 function createFallbackTvIframe(container, sym) {
   if (!container) return;
   const config = {
     autosize: true,
-    symbol: "IDX:" + sym,
+    symbol: resolveTradingViewSymbol(sym),
     interval: "D",
     timezone: "Asia/Jakarta",
     theme: "dark",
@@ -3548,7 +3557,7 @@ function initTradingViewWidget(symbol) {
   script.async = true;
   script.innerHTML = JSON.stringify({
     "autosize": true,
-    "symbol": "IDX:" + sym,
+    "symbol": resolveTradingViewSymbol(sym),
     "interval": "D",
     "timezone": "Asia/Jakarta",
     "theme": "dark",
@@ -10678,7 +10687,7 @@ function indCompute(ind, D){
       const m={}; if(F) F.daily.forEach(d=>{ let n=0; d.brokers.forEach(b=>n+=b.bval-b.sval); m[d.date]=n; });
       return {bars:{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null)}, fmt:x=>x.toFixed(0)+'M', zero:true}; }
 
-    case 'vol':  return {bars:{data:v, byDir:true}, fmt:v=>v>=1e12?(v/1e12).toFixed(1)+'T':v>=1e9?(v/1e9).toFixed(1)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':Math.round(v)};
+    case 'vol':  return {bars:{data:v, byDir:true}, fmt:v=>fmtVol(v)};
     case 'rsi':  return {lines:[{data:T.rsi(c,P.n),color:ind.color}], range:[0,100], levels:[30,70], fmt:v=>v.toFixed(1)};
     case 'macd': {
       const m=T.macd(c,P.f,P.s,P.g);

@@ -121,7 +121,9 @@ class MarketDataService
     {
         // Auto-format symbol for IDX stocks if needed
         $cleanSymbol = strtoupper(trim($symbol));
-        if (!str_contains($cleanSymbol, '.') && !str_contains($cleanSymbol, '^') && !str_contains($cleanSymbol, '=')) {
+        if (in_array($cleanSymbol, ['IHSG', 'JKSE', '^JKSE', 'COMPOSITE', 'IDX:COMPOSITE'], true)) {
+            $formattedSymbol = '^JKSE';
+        } elseif (!str_contains($cleanSymbol, '.') && !str_contains($cleanSymbol, '^') && !str_contains($cleanSymbol, '=')) {
             $formattedSymbol = $cleanSymbol . '.JK';
         } else {
             $formattedSymbol = $cleanSymbol;
@@ -173,7 +175,8 @@ class MarketDataService
                 if ($dailyImport && data_get($payload, 'chart.result.0.meta.dataGranularity') !== '1d') {
                     return ['points' => [], 'prevClose' => 0];
                 }
-                $parsed = $this->parseYahooChartResponse($payload);
+                $volumeMultiplier = ($formattedSymbol === '^JKSE') ? 100 : 1;
+                $parsed = $this->parseYahooChartResponse($payload, $volumeMultiplier);
                 if (!empty($parsed['points'])) {
                     $this->logApiSync('yahoo_finance', $formattedSymbol, 'success', 0, "Fetch chart intraday/history ($range) OK");
                     return $parsed;
@@ -202,7 +205,8 @@ class MarketDataService
                 ]);
 
                 if ($rapidResponse->successful()) {
-                    $parsed = $this->parseYahooChartResponse($rapidResponse->json());
+                    $volumeMultiplier = ($formattedSymbol === '^JKSE') ? 100 : 1;
+                    $parsed = $this->parseYahooChartResponse($rapidResponse->json(), $volumeMultiplier);
                     if (!empty($parsed['points'])) {
                         $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'success', 1, "Fetch RapidAPI Yahoo Finance ($range) OK");
                         return $parsed;
@@ -249,7 +253,7 @@ class MarketDataService
     /**
      * Helper to parse standard Yahoo Finance chart JSON response structure.
      */
-    protected function parseYahooChartResponse($data)
+    protected function parseYahooChartResponse($data, int $volumeMultiplier = 1)
     {
         $result = $data['chart']['result'][0] ?? null;
         if (!$result) {
@@ -276,7 +280,7 @@ class MarketDataService
                     'high' => round($highs[$i] ?? $c, 2),
                     'low' => round($lows[$i] ?? $c, 2),
                     'close' => round($c, 2),
-                    'volume' => (int) round((float) ($volumes[$i] ?? 0)),
+                    'volume' => (int) round((float) ($volumes[$i] ?? 0)) * $volumeMultiplier,
                 ];
             }
         }
