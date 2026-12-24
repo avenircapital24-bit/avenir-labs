@@ -24,7 +24,7 @@ html[data-theme='light'] .wl { --wl-naik: #1f7a45; --wl-turun: #b53a26; --wl-sed
 .wl-tombol, .wl-alat input, .wl-alat select, .wl-bar select, .wl-form input, .wl-form select { min-height: 36px; padding: 6px 12px; border: 1px solid var(--wl-garis); border-radius: 4px; background: var(--wl-dasar); font-size: 13px; }
 .wl-tombol:hover:not(:disabled) { border-color: var(--wl-utama); }
 .wl-tombol.utama { background: var(--brand-primary); border-color: var(--brand-primary); color: var(--brand-primary-ink); font-weight: 600; }
-.wl-tautan { padding: 4px 0; border: 0; background: none; color: var(--brand-link) !important; font-size: 13px !important; text-decoration: underline; text-underline-offset: 3px; }
+.wl-tautan { flex: none; white-space: nowrap; padding: 4px 0; border: 0; background: none; color: var(--brand-link) !important; font-size: 13px !important; text-decoration: underline; text-underline-offset: 3px; }
 
 .wl-tab { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--wl-garis); overflow-x: auto; scrollbar-width: none; }
 .wl-tab::-webkit-scrollbar { display: none; }

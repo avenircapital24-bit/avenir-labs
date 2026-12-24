@@ -27,7 +27,7 @@ class WatchlistV3Controller extends Controller
             unset($meta['kalibrasi'], $meta['tanggalTesis']);
         }
 
-        return ['meta' => $meta, 'tesisSegera' => $segera];
+        return ['meta' => $meta, 'tesisSegera' => $segera, 'picksFinal' => (bool) config('services.watchlist.picks.aturan_final')];
     }
 
     public function data(Request $request, string $bagian): Response

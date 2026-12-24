@@ -11,7 +11,7 @@ import { buatTrading } from './trading.js';
 
 const TAB = [['trading', 'Trading', 'trading', buatTrading], ['investing', 'Investing', 'investing', buatInvesting], ['ai', 'AI Screener', 'ai-screener', buatAi], ['picks', 'Avenir Picks', 'avenir-picks', buatPicks], ['tesis', 'Tesis & Forecast', 'tesis-forecast', buatTesisTab]];
 
-/** @param opsi { meta, tesisSegera } dari server @returns fungsi untuk melepas halaman */
+/** @param opsi { meta, tesisSegera, picksFinal } dari server @returns fungsi untuk melepas halaman */
 export function pasang(akar, opsi) {
   // Tanpa akses, server mengalihkan ke halaman langganan (HTML), jadi jawaban yang bukan JSON dibaca sebagai akses ditolak.
   const simpan = new Map(), http = axios.create({ headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
@@ -42,7 +42,7 @@ export function pasang(akar, opsi) {
     },
   };
   function galat(host, e, ulang) {
-    const s = e?.response?.status, pesan = s === 401 || s === 419 ? ['Sesi Anda sudah berakhir.', 'Muat ulang halaman, lalu masuk lagi.'] : s === 403 ? ['Bagian ini tidak termasuk dalam paket Anda.', ''] : s === 404 ? ['Data baru saja diperbarui.', 'Muat ulang halaman untuk membuka data terbaru.'] : ['Data belum bisa dimuat.', 'Periksa koneksi Anda, lalu coba lagi.'];
+    const s = e?.response?.status, pesan = s === 401 || s === 419 ? ['Sesi Anda sudah berakhir.', 'Muat ulang halaman, lalu masuk lagi.'] : s === 403 ? ['Bagian ini tidak termasuk dalam paket Anda.', ''] : s === 404 ? ['Data baru saja diperbarui.', 'Muat ulang halaman untuk membuka data terbaru.'] : s === 429 ? ['Terlalu banyak permintaan dalam waktu singkat.', 'Tunggu sebentar, lalu coba lagi.'] : s >= 500 ? ['Server sedang bermasalah.', 'Ini bukan dari koneksi Anda. Coba lagi beberapa menit lagi.'] : ['Data belum bisa dimuat.', 'Periksa koneksi Anda, lalu coba lagi.'];
     if (!s) console.error(e);
     host.innerHTML = kosong(...pesan) + '<p class="wl-tengah"><button type="button" class="wl-tombol">Coba lagi</button></p>';
     host.querySelector('button').onclick = ev => { ev.stopPropagation(); ulang(); };
@@ -58,7 +58,7 @@ export function pasang(akar, opsi) {
     if (!host.innerHTML) host.innerHTML = '<div class="wl-muat" role="status">Memuat data…</div>';
     try { await tab[id].buka(host); } catch (e) { galat(host, e, () => { host.innerHTML = ''; buka(id); }); }
   }
-  const rute = () => TAB.find(t => '#' + t[2] === location.hash)?.[0] || 'picks', pindah = () => buka(rute(), false);
+  const rute = () => TAB.find(t => '#' + t[2] === location.hash)?.[0] || (opsi.picksFinal ? 'picks' : 'trading'), pindah = () => buka(rute(), false);
 
   akar.querySelector('.wl-tab').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) buka(b.dataset.tab); });
   akar.querySelector('.wl-tab').addEventListener('keydown', e => {

@@ -31,7 +31,9 @@ class CalculateWatchlistCommand extends Command
         // Halaman Watchlist versi database disusun lebih dulu dan berdiri sendiri: gagal di sini tidak menghentikan
         // perhitungan lama yang masih dipakai Order Desk, MCP Picks, dan rekap konsensus.
         try {
-            $this->call('watchlist:build-v3');
+            if (config('services.watchlist.versi') === 3) {
+                $this->call('watchlist:build-v3');
+            }
         } catch (\Throwable $e) {
             report($e);
             $this->warn('Watchlist versi database belum diperbarui: ' . $e->getMessage());

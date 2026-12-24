@@ -7,11 +7,13 @@ const props = defineProps({
   /** Tanggal data, cakupan, dan rekam jejak. Isi tiap tab diambil saat tabnya dibuka. */
   meta: { type: Object, required: true },
   tesisSegera: { type: Boolean, default: false },
+  /** Aturan simulasi Avenir Picks sudah ditetapkan. Selama belum, angkanya ditandai sebagai angka uji. */
+  picksFinal: { type: Boolean, default: false },
 });
 
 const akar = ref(null);
 let lepas = null;
-onMounted(() => { lepas = pasang(akar.value, { meta: props.meta, tesisSegera: props.tesisSegera }); });
+onMounted(() => { lepas = pasang(akar.value, { meta: props.meta, tesisSegera: props.tesisSegera, picksFinal: props.picksFinal }); });
 onBeforeUnmount(() => lepas?.());
 </script>
 

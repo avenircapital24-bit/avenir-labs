@@ -6,7 +6,7 @@ import { num, pct } from '../resources/js/WatchlistV3/format.js';
 import { bersihkanIndeks } from '../resources/js/WatchlistV3/mesin/bahan.js';
 import { susunLaporan } from '../resources/js/WatchlistV3/mesin/fundamental.js';
 import { buatPasar } from '../resources/js/WatchlistV3/mesin/pasar.js';
-import { filterIhsg, simulasi } from '../resources/js/WatchlistV3/mesin/portofolio.js';
+import { filterIhsg, lanjutkan, simulasi, susunBar } from '../resources/js/WatchlistV3/mesin/portofolio.js';
 import { buatTesis } from '../resources/js/WatchlistV3/mesin/tesis.js';
 import { F, PRESETS, buatKriteria } from '../resources/js/WatchlistV3/tampilan/kriteria.js';
 
@@ -34,6 +34,23 @@ const sampai = days[100]; assert.deepEqual(a.titik.filter(p => p.date <= sampai)
 for (const p of a.titik) assert.ok(Math.abs(p.nav - p.cash - p.active.reduce((s, x) => s + x.qty * x.close, 0)) < 0.01, 'nilai = kas + posisi');
 assert.ok(a.titik.every(p => p.active.length <= 10 && p.cash >= 0)); assert.ok(a.orders.filter(o => o.side === 'BUY').every(o => o.signalDate < o.date), 'beli selalu sesudah hari sinyal');
 assert.ok(simulasi(uni, skor(pasar), days.map(() => null)).titik.every(p => p.active.length <= 2), 'filter IHSG kosong diperlakukan tidak aktif');
+
+/* Buku tercatat: menyambung hari demi hari sama dengan sekali hitung, dan membetulkan data lama tidak mengubah yang sudah tercatat. */
+const hidup = days.map(() => true); let buku = null;
+for (const n of [90, 91, 95, 95, 95, 94, 95, 96, 130]) { const u = potong(n), P = buatPasar(u), lama = lanjutkan(buku, u.days.at(-1), 'a'); buku = { sidik: 'a', ...JSON.parse(JSON.stringify(simulasi(u, skor(P), hidup, { lama }))) }; }
+assert.ok(a.orders.length > 20); assert.deepEqual([buku.titik, buku.orders, buku.selesai], JSON.parse(JSON.stringify([a.titik, a.orders, a.selesai])));
+const tengah = { sidik: 'a', ...simulasi(potong(100), skor(buatPasar(potong(100))), hidup) }, ubah = simulasi(uni, () => [], days.map(() => false), { lama: lanjutkan(tengah, days.at(-1), 'a') });
+assert.deepEqual(ubah.titik.filter(p => p.date <= days[99]), tengah.titik); assert.deepEqual(ubah.orders.filter(o => o.date <= days[99]), tengah.orders);
+assert.equal(lanjutkan(tengah, days.at(-1), 'aturan lain'), null); assert.throws(() => lanjutkan(tengah, days[50], 'a'), /lebih lama/);
+/* Hari suspensi: dilewati membuat ATR tetap, dihitung membuat ATR mengecil. */
+const diam = structuredClone(e.AAAX); for (const i of [60, 61, 62]) { for (const k of ['o', 'h', 'l', 'c']) diam[k][i] = diam.c[59]; diam.v[i] = diam.val[i] = 0; }
+const [lewat, hitung] = [false, true].map(x => susunBar({ days, e: { AAAX: diam } }, x).get('AAAX'));
+assert.equal(lewat.pos.has(61), false); assert.equal(hitung.pos.has(61), true); assert.ok(hitung.atr[62] < hitung.atr[59] * 0.85);
+/* Stock split yang membuat seluruh riwayat disesuaikan ulang: nilai posisi terbuka tetap, bukan dianggap rugi. */
+const pegang = tengah.titik.at(-1).active[0], split = structuredClone(uni); assert.ok(pegang);
+for (const k of ['o', 'h', 'l', 'c']) split.e[pegang.symbol][k] = split.e[pegang.symbol][k].map(x => x / 5);
+const s0 = simulasi(potong(101), () => [], hidup, { lama: lanjutkan(tengah, days[100], 'a') }), s1 = simulasi({ ...split, days: days.slice(0, 101) }, () => [], hidup, { lama: lanjutkan(tengah, days[100], 'a') });
+assert.ok(Math.abs(s0.titik.at(-1).nav / s1.titik.at(-1).nav - 1) < 1e-9);
 
 const T = buatTesis(pasar), T0 = buatTesis(dulu);
 for (const x of dulu.consensus(100, 3)) assert.deepEqual(T.susun(x, 100)?.fc, T0.susun(x, 100)?.fc, 'forecast hanya memakai kejadian yang sudah selesai');

@@ -18,12 +18,10 @@ use RuntimeException;
  *   indeks.json   IHSG dan LQ45 apa adanya (market_snapshots)
  *   laporan.json  laporan keuangan kuartalan (emiten_financials)
  *   kurs.json     kurs USD/IDR per kuartal (exchange_rates)
+ *   picks.json    pilihan aturan simulasi Avenir Picks (config/services.php)
  */
 class DatasetExporter
 {
-    /** Awal portofolio model Avenir Picks. Harga diambil lebih awal untuk ATR, MA50, dan puncak 55 hari. */
-    public const MULAI_HARGA = '2024-10-01';
-
     /** Tanggal dianggap hari bursa bila sedikitnya sekian emiten diperdagangkan. */
     public const MIN_EMITEN_AKTIF = 300;
 
@@ -44,6 +42,7 @@ class DatasetExporter
         $this->tulisJson("$dir/emiten.json", $this->emiten());
         $this->tulisJson("$dir/indeks.json", $this->indeks());
         $this->tulisJson("$dir/laporan.json", $this->laporan());
+        $this->tulisJson("$dir/picks.json", ['hitungSuspensi' => config('services.watchlist.picks.hitung_suspensi')]);
         $this->tulisJson("$dir/kurs.json", DB::table('exchange_rates')
             ->where('currency', 'USD')->where('target_currency', 'IDR')
             ->orderBy('period_date')
@@ -59,8 +58,9 @@ class DatasetExporter
      *
      * @return array{pakai: list<string>, lewati: list<array{0: string, 1: string}>}
      */
-    public function sesi(string $mulai = self::MULAI_HARGA): array
+    public function sesi(): array
     {
+        $mulai = config('services.watchlist.picks.riwayat_sejak');
         $pakai = $lewati = [];
         $rows = DB::table('stock_prices')
             ->where('date', '>=', $mulai)
@@ -115,7 +115,7 @@ class DatasetExporter
                 ->whereIn('date', $potong)
                 ->whereRaw('LENGTH(kode) = 4')
                 ->where('close', '>', 0)
-                ->orderBy('date')
+                ->orderBy('date')->orderBy('kode')
                 ->get(['kode', 'date', ...$kolom]);
 
             foreach ($rows as $r) {
@@ -140,7 +140,7 @@ class DatasetExporter
         $out = [];
         foreach (['IHSG', 'LQ45'] as $nama) {
             $out[strtolower($nama)] = DB::table('market_snapshots')->where('symbol_or_metric', $nama)
-                ->where('date', '>=', self::MULAI_HARGA)->orderBy('date')->get(['date', 'value'])
+                ->where('date', '>=', config('services.watchlist.picks.riwayat_sejak'))->orderBy('date')->get(['date', 'value'])
                 ->map(fn ($r) => [substr((string) $r->date, 0, 10), (float) $r->value])->all();
         }
 

@@ -1,24 +1,27 @@
 /**
  * Menyusun isi halaman Watchlist dari ekspor database.
  *
- *   node scripts/build_watchlist_v3.mjs <folder-ekspor> <folder-hasil>
+ *   node scripts/build_watchlist_v3.mjs <folder-ekspor> <folder-hasil> [buku-picks.json.gz] [--ulang-picks]
+ *
+ * Buku Avenir Picks yang sudah tercatat tidak dihitung ulang: hanya sesi baru yang ditambahkan. Aturan yang berubah atau
+ * --ulang-picks membuat buku baru dengan nomor versi berikutnya, dan versi itu tampil di halaman.
  *
  * Dipanggil oleh `php artisan watchlist:build-v3`. Semua angka dihitung di sini, sekali per pembaruan data, supaya browser
  * pengunjung hanya mengunduh hasil untuk tanggal dan tab yang dibuka.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { FUND_SECTIONS, KONS_MIN, SECTIONS } from '../resources/js/WatchlistV3/aturan.js';
 import { bacaHarga, bacaJson, bersihkanIndeks, jendela } from '../resources/js/WatchlistV3/mesin/bahan.js';
 import { rasioInvesting, susunLaporan } from '../resources/js/WatchlistV3/mesin/fundamental.js';
 import { susunModel } from '../resources/js/WatchlistV3/mesin/ml.js';
 import { buatPasar } from '../resources/js/WatchlistV3/mesin/pasar.js';
-import { ATURAN, filterIhsg, simulasi } from '../resources/js/WatchlistV3/mesin/portofolio.js';
+import { ATURAN, filterIhsg, lanjutkan, simulasi } from '../resources/js/WatchlistV3/mesin/portofolio.js';
 import { susunRingkasan } from '../resources/js/WatchlistV3/mesin/ringkasan.js';
 import { buatTesis } from '../resources/js/WatchlistV3/mesin/tesis.js';
 
-const [masuk, keluar] = process.argv.slice(2);
+const [masuk, keluar, bukuLama] = process.argv.slice(2).filter(a => !a.startsWith('--')), ulang = process.argv.includes('--ulang-picks');
 if (!masuk || !keluar) { console.error('Pakai: node scripts/build_watchlist_v3.mjs <folder-ekspor> <folder-hasil>'); process.exit(1); }
 
 /** Riwayat yang ditampilkan, dan sesi pertama yang riwayatnya cukup untuk disaring. */
@@ -33,19 +36,24 @@ const pasar = buatPasar(uni), { days, N } = pasar, ihsg = bersihkanIndeks(indeks
 const saham = k => semua.e[k]?.ls, hargaAkhir = k => uni.e[k]?.c[N - 1] || null;
 const { data: laporan, tolak } = susunLaporan(bacaJson(masuk, 'laporan.json'), bacaJson(masuk, 'kurs.json'), emiten, saham);
 
-/* ---------- Avenir Picks: seluruh riwayat sejak awal portofolio ---------- */
+/* ---------- Avenir Picks: sesi baru disambung ke buku yang sudah tercatat ---------- */
 const pasarPenuh = buatPasar(semua), rezim = filterIhsg(semua.days, ihsg.nilai);
-const buku = simulasi(semua, i => pasarPenuh.consensus(i, ATURAN.skorKonsensus).map(x => [x.symbol, x.net]), rezim);
+const tercatat = bukuLama && existsSync(bukuLama) ? JSON.parse(gunzipSync(readFileSync(bukuLama))) : null, { hitungSuspensi } = bacaJson(masuk, 'picks.json'), aturan = { ...ATURAN, hitungSuspensi, riwayatSejak: semua.days[0] }, sidik = JSON.stringify(aturan), terakhir = semua.days.at(-1);
+const lama = ulang ? null : lanjutkan(tercatat, terakhir, sidik), sudahAda = lama?.titik.length || 0;
+const buku = simulasi(semua, i => pasarPenuh.consensus(i, ATURAN.skorKonsensus).map(x => [x.symbol, x.net]), rezim, { lama, hitungSuspensi });
+const catatanBuku = lama ? tercatat.catatan : { versi: (tercatat?.catatan.versi || 0) + 1, disusun: terakhir };
 const urutan = new Map(semua.days.map((d, i) => [d, i])), nama = {};
-for (const p of buku.titik) {
+for (const p of buku.titik.slice(sudahAda)) {
   const i = urutan.get(p.date);
   const bukti = p.plan.some(x => x.net != null) && new Map(pasarPenuh.consensus(i, ATURAN.skorKonsensus).map(x => [x.symbol, x]));
   for (const x of p.plan) if (x.net != null) { const k = bukti.get(x.symbol); x.positif = k.positive; x.peringatan = k.warnings; }
-  for (const x of [...p.active, ...p.plan]) { nama[x.symbol] = semua.e[x.symbol].n; x.tek = pasarPenuh.teknikal(x.symbol, i); }
+  for (const x of [...p.active, ...p.plan]) x.tek = pasarPenuh.teknikal(x.symbol, i);
 }
-for (const o of buku.orders) nama[o.symbol] = semua.e[o.symbol].n;
+for (const x of [...buku.orders, ...buku.titik.flatMap(p => p.plan)]) nama[x.symbol] = semua.e[x.symbol]?.n || x.symbol;
+const { keadaan, ...isiBuku } = buku;
+writeFileSync(join(keluar, 'buku-picks.json.gz'), gzipSync(JSON.stringify({ sidik, catatan: catatanBuku, ...buku })));
 const sejak = semua.days.filter(d => d >= ATURAN.mulai), deretIndeks = x => sejak.map(d => x.nilai.get(d) ?? null);
-tulis('picks', { aturan: ATURAN, nama, ...buku, indeks: { hari: sejak, ihsg: deretIndeks(ihsg), lq45: deretIndeks(lq45) } });
+tulis('picks', { aturan, catatan: catatanBuku, nama, ...isiBuku, indeks: { hari: sejak, ihsg: deretIndeks(ihsg), lq45: deretIndeks(lq45) } });
 
 /* ---------- Trading dan Tesis per tanggal ---------- */
 const KOLOM = ['t', 'n', 'c', 'o', 'hi', 'lo', 'chg', 'val', 'atr', 'ma5', 'ma10', 'ma20', 'ma5p', 'ma20p', 'r3', 'r5', 'trend', 'LH', 'LL', 'volr', 'volr20', 'freqr', 'lotR', 'freqTr', 'volTr10', 'bidof', 'boSlope', 'fnet5', 'turn', 'mcapT', 'clsPos', 'rng10', 'rngPct', 'dLo', 'dHi', 'gap', 'ext5'];

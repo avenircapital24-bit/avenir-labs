@@ -83,7 +83,7 @@ export function rasioInvesting(data, emiten, harga, saham) {
     out[m.code] = {
       symbol: m.code, name: m.name, sector: m.sector, period: labelPeriode(i), isFinancial: keu, price: px, mcap,
       roe: L.eq > 0 ? 100 * ni / L.eq : null, per: ni > 0 ? mcap / ni : null, pbv: L.eq > 0 ? mcap / L.eq : null,
-      der: L.eq > 0 && L.lb != null ? L.lb / L.eq : null, npm: rev > 0 ? 100 * ni / rev : null, ni_ttm: ni,
+      der: L.eq > 0 && L.lb != null ? L.lb / L.eq : null, npm: marjin(ni, rev), ni_ttm: ni,
       eps_yoy: tumbuh(ni, ni1), eps_cagr3: ni > 0 && ni3 > 0 ? 100 * ((ni / ni3) ** (1 / 3) - 1) : null, rev_yoy: rapi ? tumbuh(kuartal(D, i, 'rev'), kuartal(D, i - 4, 'rev')) : null,
       roic: ebt != null && L.lb != null && L.eq + L.lb > 0 ? 100 * ebt * (1 - pajak) / (L.eq + L.lb) : null, liab: L.lb,
       fcf_ttm: cfo != null && cfi != null ? cfo + cfi : null, cfo_q: kuartal(D, i, 'cfo'), cash_conv: cfo != null && ni ? cfo / ni : null,
@@ -92,12 +92,15 @@ export function rasioInvesting(data, emiten, harga, saham) {
   }
   return { periode: labelPeriode(baru), data: out };
 }
+/* Laba bersih di atas 10 kali pendapatan (perusahaan investasi, pendapatan hampir nol) bukan marjin yang bisa dibaca. */
+function marjin(ni, rev) { const m = rev > 0 && ni != null ? 100 * ni / rev : null; return m == null || Math.abs(m) > 1000 ? null : m; }
+
 /** Pertumbuhan untuk AI Screener: kumulatif tahun berjalan terhadap periode sama setahun lalu, dan TTM. */
 export function pertumbuhan(D, keu) {
   const i = terakhir(D), a = D.get(i), b = D.get(i - 4), rev = ttm(D, i, 'rev'), ni = ttm(D, i, 'ni');
   return {
     report_period: labelPeriode(i),
     profit_growth: tumbuh(a.ni, b?.ni), profit_growth_ttm: tumbuh(ni, ttm(D, i - 4, 'ni')), revenue_growth: keu ? null : tumbuh(a.rev, b?.rev),
-    npm_ttm: keu || !(rev > 0) || ni == null ? null : 100 * ni / rev, der: keu || a.ibd == null || !(a.eq > 0) || a.ibd > (a.lb ?? 0) * 1.01 ? null : a.ibd / a.eq,
+    npm_ttm: keu ? null : marjin(ni, rev), der: keu || a.ibd == null || !(a.eq > 0) || a.ibd > (a.lb ?? 0) * 1.01 ? null : a.ibd / a.eq,
   };
 }

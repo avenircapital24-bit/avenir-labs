@@ -200,6 +200,7 @@ class WatchlistV3Test extends TestCase
         $this->get('/api/watchlist/v3/tesis/2026-12-23')->assertNotFound();
         $props = \App\Http\Controllers\WatchlistV3Controller::props(app(WatchlistStore::class)->meta());
         $this->assertTrue($props['tesisSegera']);
+        $this->assertFalse($props['picksFinal'], 'angka Picks ditandai uji sampai aturannya ditetapkan');
         $this->assertArrayNotHasKey('kalibrasi', $props['meta']);
         $this->assertArrayNotHasKey('tanggalTesis', $props['meta']);
     }
@@ -263,6 +264,60 @@ class WatchlistV3Test extends TestCase
         $meta = app(WatchlistStore::class)->meta();
         $this->assertTrue($meta['bidOffer']);
         $this->assertSame([], $meta['belumDihitung']);
+    }
+
+    public function test_trade_yang_sudah_tercatat_tidak_berubah_saat_data_lama_dibetulkan(): void
+    {
+        $this->siapkanTabel();
+        $hari = $this->isiPasar(85);
+        $store = app(WatchlistStore::class);
+        $picks = fn () => json_decode(gzdecode($store->baca('picks')[0]), true);
+        $sampai = fn (array $p, string $d) => [array_filter($p['titik'], fn ($t) => $t['date'] < $d), array_filter($p['orders'], fn ($o) => $o['date'] < $d)];
+        File::ensureDirectoryExists(storage_path('app/watchlist-v3/bahan-20261201000000-sisa'));
+
+        $store->susun(new DatasetExporter);
+        $this->assertDirectoryDoesNotExist(storage_path('app/watchlist-v3/bahan-20261201000000-sisa'));
+        $awal = $picks();
+        $this->assertNotEmpty($awal['orders']);
+        $this->assertSame(['versi' => 1, 'disusun' => end($hari)], $awal['catatan']);
+
+        // Data lama dibetulkan: buku yang sudah tercatat tetap, kecuali sesi terakhir yang memang boleh disusul.
+        DB::table('market_snapshots')->update(['value' => DB::raw('20000 - value')]);
+        DB::table('stock_prices')->where('date', $hari[70])->update(['value' => 1]);
+        $store->susun(new DatasetExporter);
+        $this->assertEquals($sampai($awal, end($hari)), $sampai($picks(), end($hari)));
+        $this->assertSame(1, $picks()['catatan']['versi']);
+
+        // Aturan yang diganti lewat pengaturan membuat versi baru dengan sendirinya.
+        config(['services.watchlist.picks.hitung_suspensi' => true]);
+        $store->susun(new DatasetExporter);
+        $this->assertSame(2, $picks()['catatan']['versi']);
+        $this->assertTrue($picks()['aturan']['hitungSuspensi']);
+
+        $this->artisan('watchlist:build-v3', ['--ulang-picks' => true])->assertSuccessful();
+        $this->assertSame(3, $picks()['catatan']['versi']);
+        $this->assertNotEquals($sampai($awal, end($hari)), $sampai($picks(), end($hari)));
+    }
+
+    public function test_dua_hitungan_tidak_berjalan_bersamaan(): void
+    {
+        $this->susunPalsu();
+        $kunci = fopen(storage_path('app/watchlist-v3/kunci'), 'c');
+        flock($kunci, LOCK_EX);
+
+        try {
+            app(WatchlistStore::class)->susun(new DatasetExporter);
+            $this->fail('hitungan kedua seharusnya ditolak');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('masih berjalan', $e->getMessage());
+        } finally {
+            fclose($kunci);
+        }
+    }
+
+    public function test_tanpa_pengaturan_halaman_lama_yang_dipakai(): void
+    {
+        $this->assertStringContainsString("env('WATCHLIST_VERSI', 2)", File::get(config_path('services.php')));
     }
 
     public function test_gagal_menyusun_tidak_mengganti_versi_yang_dipakai(): void

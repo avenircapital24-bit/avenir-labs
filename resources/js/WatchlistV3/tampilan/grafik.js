@@ -21,11 +21,11 @@ export function gambar(host, c) {
     const semua = P.flatMap(p => S.map(s => p[s.kunci])).filter(ada);
     let mn = Math.min(...semua, c.persen ? 0 : Infinity), mx = Math.max(...semua, c.persen ? 0 : -Infinity);
     const jeda = (mx - mn) * 0.08 || Math.abs(mx) * 0.01 || 1; mn -= jeda; mx += jeda;
-    const kira = (mx - mn) / 4, p10 = 10 ** Math.floor(Math.log10(kira)), langkah = ([1, 2, 2.5, 5, 10].find(f => f >= kira / p10) || 10) * p10;
+    const kira = (mx - mn) / 4, p10 = 10 ** Math.floor(Math.log10(kira)), langkah = ([1, 2, 2.5, 5, 10].find(f => f >= kira / p10) || 10) * p10, desimal = [0, 1, 2, 3].find(d => Math.abs(langkah * 10 ** d - Math.round(langkah * 10 ** d)) < 1e-6) ?? 3;
     const x = i => 2 + (pw - 6) * i / (P.length - 1), y = v => at + ph * (mx - v) / (mx - mn);
     const jejak = k => { let d = '', sambung = false; P.forEach((p, i) => { const v = p[k]; if (!ada(v)) { sambung = false; return; } d += (sambung ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); sambung = true; }); return d; };
     let kisi = '';
-    for (let v = Math.ceil(mn / langkah) * langkah; v <= mx; v += langkah) kisi += `<line x1="0" x2="${pw}" y1="${y(v)}" y2="${y(v)}" class="kisi${Math.abs(v) < langkah / 100 ? ' nol' : ''}"/><text x="${lebar - 2}" y="${y(v) + 4}" text-anchor="end">${num(v, langkah < 1 ? 1 : 0)}${c.persen ? '%' : ''}</text>`;
+    for (let v = Math.ceil(mn / langkah) * langkah; v <= mx; v += langkah) kisi += `<line x1="0" x2="${pw}" y1="${y(v)}" y2="${y(v)}" class="kisi${Math.abs(v) < langkah / 100 ? ' nol' : ''}"/><text x="${lebar - 2}" y="${y(v) + 4}" text-anchor="end">${num(v, desimal)}${c.persen ? '%' : ''}</text>`;
     const nt = Math.min(P.length, kecil ? 3 : 5), tanggal = Array.from({ length: nt }, (_, k) => Math.round((P.length - 1) * k / (nt - 1)));
     const utama = S[0], dasar = c.persen ? y(Math.max(mn, Math.min(mx, 0))) : at + ph, penuh = c.isi && P.every(p => ada(p[utama.kunci]));
     kotak.innerHTML = `<svg viewBox="0 0 ${lebar} ${T}" width="100%" height="${T}" role="slider" tabindex="0" aria-label="${esc(c.label)}. Panah kiri dan kanan untuk pindah tanggal" aria-valuemin="0" aria-valuemax="${P.length - 1}">${kisi}` +

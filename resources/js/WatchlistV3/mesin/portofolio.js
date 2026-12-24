@@ -7,16 +7,17 @@ export const ATURAN = {
 };
 const A = ATURAN;
 
-/* Deret bar per saham: hanya sesi yang benar-benar diperdagangkan. */
-export function susunBar(uni) {
+/* Deret bar per saham: hari suspensi (volume nol) dilewati supaya ATR tidak mengecil dan SL tidak merapat selama saham tidak bisa
+   dijual, atau ikut dihitung bila `hitungSuspensi`. Hasil portofolio peka terhadap pilihan ini. */
+export function susunBar(uni, hitungSuspensi = false) {
   const out = new Map();
   for (const [t, e] of Object.entries(uni.e)) {
     const pos = new Map(), hari = [], o = [], h = [], l = [], c = [], val = [];
     for (let i = 0; i < uni.days.length; i++) {
-      if (!(e.c[i] && e.h[i] && e.l[i]) || e.v[i] === 0) continue;
+      if (!e.c[i] || !hitungSuspensi && (!e.h[i] || !e.l[i] || e.v[i] === 0)) continue;
       const pc = c.length ? c.at(-1) : e.c[i];
       pos.set(i, hari.length); hari.push(i);
-      h.push(Math.max(e.h[i], e.c[i])); l.push(Math.min(e.l[i], e.c[i])); c.push(e.c[i]); val.push(e.val[i]);
+      h.push(Math.max(e.h[i] || e.c[i], e.c[i])); l.push(Math.min(e.l[i] || e.c[i], e.c[i])); c.push(e.c[i]); val.push(e.val[i]);
       // pembukaan yang kosong di database memakai penutupan sebelumnya, dijepit ke rentang hari itu
       o.push(e.o[i] || Math.min(h.at(-1), Math.max(l.at(-1), pc)));
     }
@@ -54,15 +55,45 @@ export function filterIhsg(days, nilai) {
   return days.map((_, i) => { const a = ma(i, 20), b = ma(i, 50); return a == null || b == null ? null : a > b; });
 }
 
+/** Banyaknya sesi terakhir yang keadaannya disimpan, supaya hari yang datanya disusul masih bisa dihitung ulang. */
+const SIMPAN_KEADAAN = 5;
+
+/* Harga lama yang disesuaikan ulang di database (misalnya setelah stock split) ikut mengubah harga dan jumlah posisi terbuka.
+   Hanya bila hari masuk dan hari terakhir bergeser dengan rasio yang sama, jadi koreksi satu hari tidak dianggap aksi korporasi. */
+function sesuaikan(s, days, p, tanggal) {
+  if (!s) return;
+  const i = days.findLastIndex(d => d <= tanggal);
+  let j = s.hari.length - 1; while (j >= 0 && s.hari[j] > i) j--;
+  const m = s.pos.get(days.indexOf(p.ent)); if (j < 0 || m === undefined || !p.tutup) return;
+  const r = s.c[j] / p.tutup, r0 = s.o[m] / p.px;
+  if (Math.abs(r - 1) < 0.01 || Math.abs(r / r0 - 1) > 0.01) return;
+  for (const k of ['px', 'avgCost', 'stop', 'tp1', 'peak', 'tutup']) p[k] *= r;
+  p.qty /= r;
+}
+
+/** Buku tercatat yang dipotong sampai sesi terakhir sebelum `terakhir`, siap dilanjutkan. null bila aturannya sudah berbeda. */
+export function lanjutkan(buku, terakhir, sidik) {
+  if (!buku || buku.sidik !== sidik) return null;
+  const keadaan = buku.keadaan.filter(k => k.tanggal < terakhir).at(-1);
+  if (!keadaan) throw new Error(`Tanggal terakhir di database (${terakhir}) lebih lama dari buku Avenir Picks. Periksa stock_prices.`);
+  const sampai = a => a.filter(x => (x.date ?? x.exitDate) <= keadaan.tanggal);
+  return { titik: sampai(buku.titik), orders: sampai(buku.orders), selesai: sampai(buku.selesai), keadaan, jejak: buku.keadaan.filter(k => k.tanggal <= keadaan.tanggal) };
+}
+
 /**
  * @param uni harga sejak sebelum tanggal mulai
  * @param skor (i) => [[kode, skor bersih]] saham konsensus aktif berskor minimal 4 pada sesi i
  * @param rezim keluaran filterIhsg
+ * @param opsi.lama buku yang sudah tercatat { titik, orders, selesai, keadaan }. Bila diisi, hanya sesi sesudahnya yang dihitung.
  */
-export function simulasi(uni, skor, rezim) {
-  const { days } = uni, bar = susunBar(uni), awal = days.findIndex(d => d >= A.mulai);
-  const pos = new Map(), orders = [], selesai = [], titik = [];
-  let kas = A.modal, serial = 0, siklus = 0, realisasi = 0, biaya = 0, puncak = A.modal;
+export function simulasi(uni, skor, rezim, { lama = null, hitungSuspensi = false } = {}) {
+  const { days } = uni, bar = susunBar(uni, hitungSuspensi), awal = days.findIndex(d => d >= A.mulai), asal = lama?.keadaan;
+  const pos = new Map((asal?.pos || []).map(([t, p]) => [t, { ...p }])), orders = [...(lama?.orders || [])], selesai = [...(lama?.selesai || [])], titik = [...(lama?.titik || [])], keadaan = [...(lama?.jejak || [])];
+  let { kas, serial, siklus, realisasi, biaya, puncak } = asal || { kas: A.modal, serial: 0, siklus: 0, realisasi: 0, biaya: 0, puncak: A.modal };
+  const dari = asal ? days.findIndex(d => d > asal.tanggal) : awal, sebelum = asal && titik.at(-1);
+  if (asal) for (const [t, p] of pos) sesuaikan(bar.get(t), days, p, asal.tanggal);
+  // filter IHSG kemarin memakai yang sudah tercatat, bukan nilai yang mungkin baru diperbaiki
+  const filter = i => sebelum && i === dari - 1 ? sebelum.reg : rezim[i];
 
   const SINYAL = new Map();
   function sinyal(i) {
@@ -90,7 +121,7 @@ export function simulasi(uni, skor, rezim) {
     if (p.hit && s.atr[j]) p.stop = Math.max(p.stop, p.peak - A.atrTrailing * s.atr[j], p.px * A.kunciModal);
   }
 
-  for (let i = awal; i >= 0 && i < days.length; i++) {
+  for (let i = dari; i >= 0 && i < days.length; i++) {
     // 1. keluar: stop loss, trailing stop, atau aksi korporasi
     for (const [t, p] of [...pos]) {
       const s = bar.get(t), j = s.pos.get(i);
@@ -102,7 +133,7 @@ export function simulasi(uni, skor, rezim) {
     }
     // 2. masuk: sinyal kemarin, di pembukaan hari ini
     if (i > awal) {
-      const normal = rezim[i - 1] === true, batas = normal ? A.slot : A.slotLemah;
+      const normal = filter(i - 1) === true, batas = normal ? A.slot : A.slotLemah;
       const ekuitas = kas + [...pos.values()].reduce((a, p) => a + p.qty * p.avgCost, 0);
       for (const x of sinyal(i - 1)) {
         if (pos.size >= batas) break;
@@ -127,7 +158,7 @@ export function simulasi(uni, skor, rezim) {
       const s = bar.get(t);
       let j = s.pos.get(i);
       if (j === undefined) { j = s.hari.length - 1; while (j >= 0 && s.hari[j] > i) j--; }
-      nilai += p.qty * s.c[j];
+      p.tutup = s.c[j]; nilai += p.qty * s.c[j];
       aktif.push({ symbol: t, qty: p.qty, avgEntry: p.px, avgCost: p.avgCost, entryDate: p.ent, signalDate: p.sig, stop: p.stop, target: p.tp1, tpHit: p.hit, age: p.k, cyc: p.cyc, model: p.model, close: s.c[j] });
     }
     const nav = kas + nilai, normal = rezim[i] === true, rencana = [];
@@ -141,6 +172,7 @@ export function simulasi(uni, skor, rezim) {
       rencana.push({ symbol: x.t, last: s.c[j], sl: s.c[j] - A.atrStop * s.atr[j], tp: s.c[j] + A.atrTarget * s.atr[j], model: x.model, net: x.k ?? null });
     }
     titik.push({ date: days[i], nav, cash: kas, realized: realisasi, fees: biaya, dd: 100 * (nav / puncak - 1), reg: rezim[i], active: aktif, plan: rencana });
+    if (i >= days.length - SIMPAN_KEADAAN) keadaan.push({ tanggal: days[i], kas, serial, siklus, realisasi, biaya, puncak, pos: [...pos].map(([t, p]) => [t, { ...p }]) });
   }
-  return { titik, orders, selesai };
+  return { titik, orders, selesai, keadaan: keadaan.slice(-SIMPAN_KEADAAN) };
 }

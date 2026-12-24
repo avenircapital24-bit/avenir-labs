@@ -59,7 +59,7 @@ export const PRESETS=[
  {name:'Tenang & murah',query:'Volatilitas < 2%, PE < 12, ROE > 10%'}
 ];
 export const ops={'<':'<','>':'>','<=':'≤','>=':'≥','=':'=','!=':'≠'};
-export function format(key,v){if(v==null||typeof v==='number'&&!Number.isFinite(v))return '–';const unit=F[key]?.unit;if(unit==='money')return uang(v);if(unit==='pct')return num(v,2)+'%';if(unit==='multiple')return num(v,2)+'×';if(unit==='shares')return short(v)+' lbr';if(unit==='lots')return num(v,1)+' lot';if(unit==='bool')return v?'Ya':'Tidak';if(unit==='sector')return SECTORS[v]||v;return typeof v==='string'?v:num(v,0);}
+export function format(key,v){if(v==null||typeof v==='number'&&!Number.isFinite(v))return '–';const unit=F[key]?.unit;if(unit==='money')return uang(v);if(unit==='pct')return num(v,2)+'%';if(unit==='multiple')return num(v,2)+'×';if(unit==='shares')return short(v)+' lbr';if(unit==='lots')return num(v,1)+' lot';if(unit==='bool')return v?'Ya':'Tidak';if(unit==='sector')return SECTORS[v]||v;return typeof v==='string'?v:num(v,Number.isInteger(v)?0:key==='anomaly'?2:1);}
 export function validRule(r){return r&&F[r.key]&&Object.hasOwn(ops,r.op)&&(['text','sector'].includes(F[r.key].unit)?typeof r.value==='string'&&r.value.length>0&&r.value.length<100:typeof r.value==='number'&&Number.isFinite(r.value));}
 export function uniqueRules(rr){return rr.filter((r,i,a)=>validRule(r)&&a.findIndex(x=>x.key===r.key&&x.op===r.op&&x.value===r.value)===i);}
 

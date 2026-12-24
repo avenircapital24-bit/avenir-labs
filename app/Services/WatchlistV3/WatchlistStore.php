@@ -66,15 +66,38 @@ class WatchlistStore
         ];
     }
 
-    /** Ekspor database, hitung, lalu aktifkan. Versi sebelumnya disimpan satu untuk berjaga-jaga. */
-    public function susun(DatasetExporter $exporter): string
+    /**
+     * Ekspor database, hitung, lalu aktifkan. Versi sebelumnya disimpan satu untuk berjaga-jaga.
+     * Buku Avenir Picks dari versi aktif diteruskan, jadi trade yang sudah tercatat tidak berubah bila data lama dibetulkan.
+     */
+    public function susun(DatasetExporter $exporter, bool $ulangPicks = false): string
     {
+        File::ensureDirectoryExists($this->dir());
+        $kunci = fopen($this->dir('kunci'), 'c');
+        if (! flock($kunci, LOCK_EX | LOCK_NB)) {
+            fclose($kunci);
+            throw new RuntimeException('Perhitungan Watchlist lain masih berjalan.');
+        }
+
+        try {
+            return $this->hitung($exporter, $ulangPicks);
+        } finally {
+            flock($kunci, LOCK_UN);
+            fclose($kunci);
+        }
+    }
+
+    private function hitung(DatasetExporter $exporter, bool $ulangPicks): string
+    {
+        $lama = $this->aktif()['versi'] ?? null;
+        $this->bersihkan([$lama]);
+
         $versi = now()->format('YmdHis').'-'.Str::lower(Str::random(4));
         $bahan = $this->dir("bahan-$versi");
 
         try {
             $exporter->export($bahan);
-            $proses = new Process(['node', '--max-old-space-size=2048', base_path('scripts/build_watchlist_v3.mjs'), $bahan, $this->dir($versi)]);
+            $proses = new Process(['node', '--max-old-space-size=2048', base_path('scripts/build_watchlist_v3.mjs'), $bahan, $this->dir($versi), ...($lama ? [$this->dir("$lama/buku-picks.json.gz")] : []), ...($ulangPicks ? ['--ulang-picks'] : [])]);
             $proses->setTimeout(600);
             $proses->run();
 
@@ -86,14 +109,19 @@ class WatchlistStore
             File::deleteDirectory($bahan);
         }
 
-        $lama = $this->aktif()['versi'] ?? null;
         File::replace($this->dir('aktif.json'), json_encode(['versi' => $versi, 'dibuat' => now()->toIso8601String()]));
+        $this->bersihkan([$versi, $lama]);
+
+        return trim($proses->getOutput());
+    }
+
+    /** Membuang versi yang tidak dipakai lagi dan sisa hitungan yang terhenti di tengah jalan. Dipanggil saat kunci dipegang. */
+    private function bersihkan(array $simpan): void
+    {
         foreach (File::directories($this->dir()) as $folder) {
-            if (preg_match('/^\d{14}-\w{4}$/', basename($folder)) && ! in_array(basename($folder), [$versi, $lama], true)) {
+            if (preg_match('/^(bahan-)?\d{14}-\w{4}$/', basename($folder)) && ! in_array(basename($folder), $simpan, true)) {
                 File::deleteDirectory($folder);
             }
         }
-
-        return trim($proses->getOutput());
     }
 }
