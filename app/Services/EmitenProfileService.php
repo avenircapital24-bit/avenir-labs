@@ -20,6 +20,12 @@ class EmitenProfileService
         'modal_disetor', 'biro_administrasi_efek', 'akuntan_publik', 'karyawan_tetap',
     ];
 
+    /** Panjang kolom di tabel; dicek di sini supaya impor gagal dengan pesan jelas, bukan galat basis data. */
+    private const LIMITS = [
+        'nama' => 255, 'jabatan' => 255, 'dasar' => 255, 'kegiatan' => 255, 'kedudukan' => 255, 'catatan' => 255,
+        'mulai_komersial' => 60, 'sumber' => 20, 'hlm' => 80,
+    ];
+
     /** @return string[] daftar masalah; kosong berarti data boleh disimpan */
     public function problems(string $code, array $p): array
     {
@@ -49,6 +55,11 @@ class EmitenProfileService
         $cited = function (array $row, string $what) use (&$out, $sources, $filled) {
             if (!isset($sources[$row['sumber'] ?? '']) || !$filled($row['hlm'] ?? null)) {
                 $out[] = "{$what}: sumber atau halaman kosong";
+            }
+            foreach (self::LIMITS as $key => $max) {
+                if (mb_strlen((string) ($row[$key] ?? '')) > $max) {
+                    $out[] = "{$what}: {$key} lebih dari {$max} huruf";
+                }
             }
         };
 
@@ -104,6 +115,14 @@ class EmitenProfileService
         return $out;
     }
 
+    /** Tanggal data = laporan terbaru. Halaman situs hanya punya tanggal dibaca, jadi dipakai kalau tidak ada laporan. */
+    private function asOf(array $sources): string
+    {
+        $reports = array_filter($sources, fn ($s) => !str_starts_with($s['id'], 'SITUS'));
+
+        return max(array_column($reports ?: $sources, 'per'));
+    }
+
     public function save(string $code, array $p): void
     {
         if ($problems = $this->problems($code, $p)) {
@@ -118,7 +137,7 @@ class EmitenProfileService
                 'sources' => json_encode(array_values($p['sumber']), JSON_UNESCAPED_UNICODE),
                 'missing' => json_encode(array_values($p['kosong'] ?? []), JSON_UNESCAPED_UNICODE),
                 'assets_unit' => $p['satuan_aset'] ?? null,
-                'as_of' => max(array_column($p['sumber'], 'per')),
+                'as_of' => $this->asOf($p['sumber']),
                 'checked_at' => $p['dicek'],
                 'created_at' => $now,
                 'updated_at' => $now,

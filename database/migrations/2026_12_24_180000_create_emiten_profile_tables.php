@@ -29,7 +29,7 @@ return new class extends Migration
             $table->boolean('is_independent')->nullable();
             $table->string('basis')->nullable();
             $table->string('source_id', 20);
-            $table->string('source_page', 30);
+            $table->string('source_page', 80);
             $table->unsignedSmallInteger('sort');
         });
 
@@ -41,13 +41,13 @@ return new class extends Migration
             $table->string('name');
             $table->string('activity')->nullable();
             $table->string('domicile')->nullable();
-            $table->string('commercial_since', 20)->nullable();
-            $table->decimal('ownership_pct', 7, 4)->nullable();
+            $table->string('commercial_since', 60)->nullable();
+            $table->decimal('ownership_pct', 9, 6)->nullable();
             $table->decimal('total_assets', 24, 2)->nullable();
             $table->string('status', 10)->default('aktif'); // aktif, dilepas
             $table->string('note')->nullable();
             $table->string('source_id', 20);
-            $table->string('source_page', 30);
+            $table->string('source_page', 80);
             $table->unsignedSmallInteger('sort');
         });
     }

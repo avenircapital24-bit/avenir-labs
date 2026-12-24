@@ -106,4 +106,19 @@ class ImportEmitenProfilesTest extends TestCase
         $p['fakta']['email']['nilai'] = '';
         $this->assertStringContainsString('fakta email: nilainya kosong', implode(' ', app(EmitenProfileService::class)->problems('AADI', $p)));
     }
+
+    public function test_the_data_date_comes_from_a_report_not_from_a_website_visit(): void
+    {
+        $p = $this->issuers()['AADI'];
+        $p['sumber'][] = ['id' => 'SITUS', 'judul' => 'Situs perusahaan', 'tahun' => 2026, 'per' => '2026-12-24', 'url' => 'https://contoh.test/'];
+        app(EmitenProfileService::class)->save('AADI', $p);
+        $this->assertSame('2026-09-30', app(EmitenProfileService::class)->detail('AADI')['as_of']);
+    }
+
+    public function test_text_longer_than_its_column_is_refused(): void
+    {
+        $p = $this->issuers()['AADI'];
+        $p['entitas'][0]['catatan'] = str_repeat('a', 256);
+        $this->assertStringContainsString('catatan lebih dari 255 huruf', implode(' ', app(EmitenProfileService::class)->problems('AADI', $p)));
+    }
 }
