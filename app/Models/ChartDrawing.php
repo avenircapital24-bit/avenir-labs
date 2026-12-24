@@ -14,6 +14,7 @@ class ChartDrawing extends Model
         'user_id',
         'symbol',
         'drawings',
+        'indicators',
     ];
 
     /**
@@ -23,6 +24,7 @@ class ChartDrawing extends Model
     {
         return [
             'drawings' => 'array',
+            'indicators' => 'array',
         ];
     }
 

@@ -2917,7 +2917,7 @@ function chWireDraw(){
 }
 
 /* ---------- PERSISTENSI GAMBAR CHART PER USER & SIMBOL ---------- */
-const CHDRAW = { cache: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, rev: {}, persist: false };
+const CHDRAW = { cache: {}, ind: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, rev: {}, persist: false };
 const drIso = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''));
 const drTfScale = tf => tf === 'W' ? 5 : (tf === 'M' ? 21 : 1);
 function drIsoDates(ds) { return Array.isArray(ds) && ds.length > 1 && drIso(ds[0]) && drIso(ds[ds.length - 1]); }
@@ -2978,12 +2978,22 @@ function chDrawLoad(sym) {
     .then(res => {
       if (!res || !res.success) throw new Error('Invalid response');
       CHDRAW.cache[sym] = Array.isArray(res.drawings) ? res.drawings : [];
+      if (!CHDRAW.ind) CHDRAW.ind = {};
+      if (CHDRAW.ind[sym] === undefined) {
+        CHDRAW.ind[sym] = (res.indicators && typeof res.indicators === 'object' && Array.isArray(res.indicators.items))
+          ? res.indicators
+          : null;
+      }
       delete CHDRAW.failed[sym];
       chDrawSetStatus('ok');
+      if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.onServerLoaded === 'function') {
+        window.AvInd.onServerLoaded(sym);
+      }
     })
     .catch(err => {
       console.warn('[chDrawLoad] Gagal memuat gambar ' + sym + ':', err);
       delete CHDRAW.cache[sym];
+      if (CHDRAW.ind) delete CHDRAW.ind[sym];
       CHDRAW.failed[sym] = Date.now();
       chDrawSetStatus('err', 'Gagal memuat gambar tersimpan — klik alat gambar untuk coba lagi');
     })
@@ -3000,7 +3010,11 @@ function chDrawFlush(sym, keepalive) {
     return;
   }
   const rev = (CHDRAW.rev[sym] = (CHDRAW.rev[sym] || 0) + 1);
-  const body = JSON.stringify({ drawings: CHDRAW.cache[sym] || [] });
+  const payload = { drawings: CHDRAW.cache[sym] || [] };
+  if (CHDRAW.ind && CHDRAW.ind[sym] && typeof CHDRAW.ind[sym] === 'object') {
+    payload.indicators = CHDRAW.ind[sym];
+  }
+  const body = JSON.stringify(payload);
   return fetch('/api/terminal/chart-drawings/' + encodeURIComponent(sym), {
     method: 'PUT',
     credentials: 'same-origin',
@@ -3292,12 +3306,33 @@ function loadChart(sym){
   cv.style.display = 'block';
 
   if(!AVC){
-    AVC=AvChart(cv,{ onInfo:chRenderLegend, onInds:()=>chRenderLegend(null), onDraws: chOnDraws });
+    AVC=AvChart(cv,{
+      onInfo:chRenderLegend,
+      onInds:inds=>{
+        chRenderLegend(null);
+        if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.onInds === 'function') {
+          window.AvInd.onInds(inds);
+        }
+      },
+      onDraws: chOnDraws,
+      onGear:(ind,anchor)=>{
+        if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.openGear === 'function') {
+          window.AvInd.openGear(ind, anchor);
+        }
+      }
+    });
     AVC.onManage(openIndMgr);
     chWireTools(); wireIndMgr(); wireGrp(); chWireDraw(); wireTradingViewModalEvents();
-    ['vol'].forEach((t,k)=>AVC.addInd(t, {}));   // bawaan (hanya volume)
+    if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.bind === 'function') {
+      window.AvInd.bind({ getAVC: () => AVC, CH, CHDRAW, chDrawSave, chDrawLoad, chDrawFlushPending });
+    } else {
+      ['vol'].forEach((t,k)=>AVC.addInd(t, {}));   // bawaan (hanya volume)
+    }
   }
   CH.sym=sym; CH.agg={};
+  if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.onSymbol === 'function') {
+    window.AvInd.onSymbol(sym);
+  }
   chFillIdxSel();
   if(CH.show==='group'){
     const G=buildGroup();
@@ -10346,8 +10381,8 @@ function drawAlgo() {
 /* ---------- registry indikator ---------- */
 const IND_DEFS = {
   /* ---- overlay pada panel harga ---- */
-  ma:    {name:'Moving Average',        cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#e0a940'},
-  ema:   {name:'Moving Average Exp.',   cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#4dd0e1'},
+  ma:    {name:'Moving Average',        cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1}], color:'#e0a940', abbr:'MA', group:'Moving Average', desc:'Rata-rata pergerakan harga penutupan sederhana (SMA)'},
+  ema:   {name:'Moving Average Exp.',   cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1}], color:'#4dd0e1', abbr:'EMA', group:'Moving Average', desc:'Rata-rata pergerakan eksponensial yang lebih responsif pada harga terbaru'},
   wma:   {name:'Moving Average Weighted',cat:'Teknikal',pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#f78fb3'},
   hamma: {name:'Moving Average Hamming',cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#b794f6'},
   dema:  {name:'Moving Average Double', cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#22c98d'},
@@ -10357,10 +10392,10 @@ const IND_DEFS = {
   guppy: {name:'Guppy Multi MA',        cat:'Teknikal', pane:'price', p:[], color:'#4dd0e1'},
   macross:{name:'MA Cross',             cat:'Teknikal', pop:1, pane:'price', p:[{k:'f',label:'Cepat',def:20},{k:'s',label:'Lambat',def:50}], color:'#e0a940'},
   emacross:{name:'MA with EMA Cross',   cat:'Teknikal', pane:'price', p:[{k:'f',label:'MA',def:20},{k:'s',label:'EMA',def:50}], color:'#4d9fff'},
-  bb:    {name:'Bollinger Bands',       cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20},{k:'k',label:'σ',def:2}], color:'#b794f6'},
+  bb:    {name:'Bollinger Bands',       cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1},{k:'k',label:'σ',def:2,min:0.5,max:5,step:0.1}], color:'#b794f6', abbr:'BB', group:'Pita dan Kanal', desc:'Pita volatilitas berbasis rata-rata bergerak dan standar deviasi'},
   keltner:{name:'Keltner Channel',      cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20},{k:'k',label:'×ATR',def:2}], color:'#4dd0e1'},
   seband:{name:'Standard Error Bands',  cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20},{k:'k',label:'×SE',def:2}], color:'#f78fb3'},
-  donch: {name:'Donchian Channel',      cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#7a808c'},
+  donch: {name:'Donchian Channel',      cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1}], color:'#7a808c', abbr:'DONCH', group:'Pita dan Kanal', desc:'Kanal harga tertinggi, terendah, dan garis tengah periode n'},
   vwap:  {name:'VWAP',                  cat:'Teknikal', pop:1, pane:'price', p:[], color:'#f78fb3'},
   psar:  {name:'Parabolic SAR',         cat:'Teknikal', pane:'price', p:[{k:'st',label:'Step',def:0.02},{k:'mx',label:'Maks',def:0.2}], color:'#ff9f43'},
   supert:{name:'Supertrend',            cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'ATR',def:10},{k:'k',label:'×',def:3}], color:'#22c98d'},
@@ -10380,12 +10415,12 @@ const IND_DEFS = {
   indpe:{name:'P/E Sub-Sektor',         cat:'Indeks', pane:'sub', p:[], color:'#e0a940', h:0.18},
 
   /* ---- panel terpisah ---- */
-  vol:   {name:'Volume',                cat:'Teknikal', pop:1, pane:'sub', p:[], color:'#4d9fff', h:0.16},
+  vol:   {name:'Volume',                cat:'Teknikal', pop:1, pane:'sub', p:[], color:'#4d9fff', h:0.16, abbr:'VOL', group:'Volume', desc:'Volume transaksi per bar dengan warna mengikuti arah candle'},
   value: {name:'Value (Rp)',            cat:'Teknikal', pane:'sub', p:[], color:'#4dd0e1', h:0.16},
-  rsi:   {name:'RSI',                   cat:'Teknikal', pop:1, pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#4d9fff', h:0.18},
+  rsi:   {name:'RSI',                   cat:'Teknikal', pop:1, pane:'sub', p:[{k:'n',label:'Periode',def:14,min:2,max:100,step:1}], color:'#4d9fff', h:0.18, abbr:'RSI', group:'Osilator', desc:'Osilator momentum Wilder (0–100) untuk area jenuh beli dan jenuh jual'},
   stochrsi:{name:'Stochastic RSI',      cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#b794f6', h:0.18},
-  macd:  {name:'MACD',                  cat:'Teknikal', pop:1, pane:'sub', p:[{k:'f',label:'Cepat',def:12},{k:'s',label:'Lambat',def:26},{k:'g',label:'Signal',def:9}], color:'#4d9fff', h:0.20},
-  stoch: {name:'Stochastic',            cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14},{k:'d',label:'Smooth',def:3}], color:'#4dd0e1', h:0.18},
+  macd:  {name:'MACD',                  cat:'Teknikal', pop:1, pane:'sub', p:[{k:'f',label:'Cepat',def:12,min:2,max:100,step:1},{k:'s',label:'Lambat',def:26,min:3,max:200,step:1},{k:'g',label:'Signal',def:9,min:2,max:100,step:1}], color:'#4d9fff', h:0.20, abbr:'MACD', group:'Osilator', desc:'Selisih dua EMA beserta garis sinyal dan histogram momentum'},
+  stoch: {name:'Stochastic',            cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14,min:2,max:100,step:1},{k:'d',label:'Smooth',def:3,min:1,max:20,step:1}], color:'#4dd0e1', h:0.18, abbr:'STOCH', group:'Osilator', desc:'Posisi harga penutupan relatif terhadap rentang tertinggi–terendah'},
   wr:    {name:'Williams %R',           cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#f78fb3', h:0.18},
   cci:   {name:'Commodity Channel Index',cat:'Teknikal',pane:'sub', p:[{k:'n',label:'Periode',def:20}], color:'#ff9f43', h:0.18},
   adx:   {name:'Trend Strength Index',  cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#e0a940', h:0.18},
@@ -10414,6 +10449,35 @@ const IND_DEFS = {
 };
 const MA_COLORS = ['#e0a940','#4d9fff','#b794f6','#22c98d','#4dd0e1','#f78fb3'];
 
+function indClampParams(type, rawParams, baseParams){
+  const d = IND_DEFS[type];
+  if (!d) return {};
+  const P = {};
+  d.p.forEach(spec => {
+    const hasBase = baseParams && typeof baseParams[spec.k] === 'number' && isFinite(baseParams[spec.k]);
+    const fb = hasBase ? baseParams[spec.k] : spec.def;
+    let v = fb;
+    if (rawParams && rawParams[spec.k] != null && rawParams[spec.k] !== '') {
+      const parsed = Number(rawParams[spec.k]);
+      if (isFinite(parsed)) v = parsed;
+    }
+    if (spec.step != null && spec.step > 0) {
+      v = spec.step === 1 ? Math.round(v) : +(Math.round(v / spec.step) * spec.step).toFixed(4);
+    }
+    if (spec.min != null && v < spec.min) v = spec.min;
+    if (spec.max != null && v > spec.max) v = spec.max;
+    P[spec.k] = v;
+  });
+  if (type === 'macd' && P.s <= P.f) {
+    P.s = Math.min(200, P.f + 1);
+  }
+  return P;
+}
+if (typeof window !== 'undefined') {
+  window.IND_DEFS = IND_DEFS;
+  window.indClampParams = indClampParams;
+}
+
 function indLabel(ind){
   const d = IND_DEFS[ind.type];
   const ps = d.p.map(x=>ind.params[x.k]).join(' ');
@@ -10433,11 +10497,12 @@ function _crossMarks(a,b,c){
 
 function indCompute(ind, D){
   const c = D.close, h = D.high, l = D.low, v = D.vol, P = ind.params;
+  const T = (typeof window !== 'undefined' && window.AvIndTA) ? window.AvIndTA : TA;
   switch(ind.type){
-    case 'ma':   return {lines:[{data:TA.sma(c,P.n), color:ind.color}]};
-    case 'ema':  return {lines:[{data:TA.ema(c,P.n), color:ind.color}]};
+    case 'ma':   return {lines:[{data:T.sma(c,P.n), color:ind.color}]};
+    case 'ema':  return {lines:[{data:T.ema(c,P.n), color:ind.color}]};
     case 'bb': {
-      const b = TA.bollinger(c,P.n,P.k);
+      const b = T.bollinger(c,P.n,P.k);
       return {lines:[{data:b.up,color:ind.color,dash:[4,3]},{data:b.mid,color:ind.color},{data:b.lo,color:ind.color,dash:[4,3]}]};
     }
     case 'vwap': {
@@ -10450,14 +10515,21 @@ function indCompute(ind, D){
       return {lines:[{data:out,color:ind.color}]};
     }
     case 'donch': {
-      const up=[],lo=[];
-      for(let i=0;i<c.length;i++){
-        if(i<P.n-1){up.push(null);lo.push(null);continue;}
-        let H=-Infinity,L=Infinity;
-        for(let k=i-P.n+1;k<=i;k++){H=Math.max(H,h[k]!=null?h[k]:c[k]);L=Math.min(L,l[k]!=null?l[k]:c[k]);}
-        up.push(H);lo.push(L);
+      if (typeof T.donchian === 'function') {
+        const dc = T.donchian(h, l, P.n);
+        return {lines:[{data:dc.up,color:ind.color},{data:dc.mid,color:ind.color,dash:[4,3]},{data:dc.lo,color:ind.color}]};
       }
-      return {lines:[{data:up,color:ind.color},{data:lo,color:ind.color}]};
+      const up=[],mid=[],lo=[];
+      for(let i=0;i<c.length;i++){
+        if(i<P.n-1){up.push(null);mid.push(null);lo.push(null);continue;}
+        let H=-Infinity,L=Infinity,ok=true;
+        for(let k=i-P.n+1;k<=i;k++){
+          if(h[k]==null||l[k]==null||!isFinite(h[k])||!isFinite(l[k])){ok=false;break;}
+          H=Math.max(H,h[k]);L=Math.min(L,l[k]);
+        }
+        up.push(ok?H:null);lo.push(ok?L:null);mid.push(ok?(H+L)/2:null);
+      }
+      return {lines:[{data:up,color:ind.color},{data:mid,color:ind.color,dash:[4,3]},{data:lo,color:ind.color}]};
     }
     case 'zigzag': {
       const pv=zigzag(h,l,P.pct>0?P.pct/100:autoSwingPct({close:c})), out=new Array(c.length).fill(null);
@@ -10607,18 +10679,18 @@ function indCompute(ind, D){
       return {bars:{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null)}, fmt:x=>x.toFixed(0)+'M', zero:true}; }
 
     case 'vol':  return {bars:{data:v, byDir:true}, fmt:v=>v>=1e12?(v/1e12).toFixed(1)+'T':v>=1e9?(v/1e9).toFixed(1)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':Math.round(v)};
-    case 'rsi':  return {lines:[{data:TA.rsi(c,P.n),color:ind.color}], range:[0,100], levels:[30,70]};
+    case 'rsi':  return {lines:[{data:T.rsi(c,P.n),color:ind.color}], range:[0,100], levels:[30,70], fmt:v=>v.toFixed(1)};
     case 'macd': {
-      const m=TA.macd(c,P.f,P.s,P.g);
-      return {hist:{data:m.hist}, lines:[{data:m.line,color:'#4d9fff'},{data:m.signal,color:'#e0a940'}], zero:true};
+      const m=T.macd(c,P.f,P.s,P.g);
+      return {hist:{data:m.hist}, lines:[{data:m.line,color:'#4d9fff'},{data:m.signal,color:'#e0a940'}], zero:true, fmt:v=>Math.abs(v)>=100?v.toFixed(1):v.toFixed(2)};
     }
     case 'atr': {
       const a=TA.atr(h,l,c,P.n);
       return {lines:[{data:a.map((x,i)=>x==null||!c[i]?null:x/c[i]*100),color:ind.color}], fmt:v=>v.toFixed(2)+'%'};
     }
     case 'stoch': {
-      const s=TA.stochastic(h,l,c,P.n,P.d);
-      return {lines:[{data:s.k,color:ind.color},{data:s.d,color:'#e0a940'}], range:[0,100], levels:[20,80]};
+      const s=T.stochastic(h,l,c,P.n,P.d);
+      return {lines:[{data:s.k,color:ind.color},{data:s.d,color:'#e0a940'}], range:[0,100], levels:[20,80], fmt:v=>v.toFixed(1)};
     }
     case 'obv': {
       const o=[0];
@@ -10643,6 +10715,7 @@ function AvChart(canvas, opts) {
     onInfo: (opts && opts.onInfo) || null,
     onInds: (opts && opts.onInds) || null,
     onDraws: (opts && opts.onDraws) || null,
+    onGear: (opts && opts.onGear) || null,
   };
   const emitDraws = r => { if (!S.dead && S.onDraws) { try { S.onDraws(r); } catch (e) { console.warn('draws:', e); } } };
   const CLR = {
@@ -11124,13 +11197,25 @@ function AvChart(canvas, opts) {
       if (!s.levels) {
         [hi, lo].forEach(v => { ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText((s.fmt ? s.fmt(v) : fmtP(v)), W() - PAD.r + 7, yAtIn(v, pn, lo, hi) + (v === hi ? 6 : -6)); });
       }
+      if (s.zero && !(s.levels && s.levels.includes(0))) {
+        const y0 = yAtIn(0, pn, lo, hi);
+        if (y0 >= pn.top && y0 <= pn.top + pn.h) {
+          ctx.strokeStyle = CLR.lvl; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(PAD.l, y0); ctx.lineTo(W() - PAD.r, y0); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText('0', W() - PAD.r + 7, y0);
+        }
+      }
       ctx.save();
       ctx.beginPath(); ctx.rect(PAD.l, pn.top - 2, plotW(), pn.h + 4); ctx.clip();
       // batang
       if (s.bars) for (let i = a; i <= b; i++) {
         const v = s.bars.data[i]; if (v == null) continue;
         const x = xAt(i); if (x < PAD.l - bw || x > W() - PAD.r + bw) continue;
-        const up = i > 0 ? D.close[i] >= D.close[i - 1] : true;
+        const cBar = D.close[i];
+        const oBar = (D.open && D.open[i] != null && D.open[i] > 0) ? D.open[i] : null;
+        const up = (oBar != null && cBar != null && cBar !== oBar)
+          ? (cBar > oBar)
+          : (i > 0 && cBar != null && D.close[i - 1] != null ? cBar >= D.close[i - 1] : true);
         const y0 = yAtIn(0, pn, lo, hi), y1 = yAtIn(v, pn, lo, hi);
         ctx.fillStyle = s.bars.byDir ? (up ? CLR.volUp : CLR.volDn) : 'rgba(77,159,255,.4)';
         ctx.fillRect(x - body / 2, Math.min(y0, y1), body, Math.abs(y1 - y0));
@@ -11144,13 +11229,15 @@ function AvChart(canvas, opts) {
       }
       (s.lines || []).forEach(ln => {
         if (!Array.isArray(ln.data)) return;
-        ctx.strokeStyle = ln.color; ctx.lineWidth = 1.3; ctx.beginPath(); let st = false;
+        ctx.strokeStyle = ln.color; ctx.lineWidth = 1.3;
+        if (ln.dash) ctx.setLineDash(ln.dash);
+        ctx.beginPath(); let st = false;
         for (let i = a; i <= b; i++) {
           const v = ln.data[i]; if (v == null) { st = false; continue; }
           const px = xAt(i), py = yAtIn(v, pn, lo, hi);
           if (!st) { ctx.moveTo(px, py); st = true; } else ctx.lineTo(px, py);
         }
-        ctx.stroke(); ctx.lineWidth = 1;
+        ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
       });
       ctx.restore();
       pn._lo = lo; pn._hi = hi;
@@ -11197,88 +11284,124 @@ function AvChart(canvas, opts) {
       };
     }
     /* ---------- legend indikator DI DALAM kanvas ----------
-       Sebelumnya legend berupa baris HTML di atas kanvas, sehingga makin
-       banyak indikator makin turun chartnya. Sekarang digambar melayang
-       di atas panel harga dan bisa dilipat.                              */
+       Digambar melayang di atas panel harga dan sub-pane, adaptif tema
+       terang/gelap, mendukung desktop & mobile, serta ikon gear parameter. */
     S.hits = [];
     const pri = S.inds.filter(x => IND_DEFS[x.type].pane === 'price');
+    const hidSubs = S.inds.filter(x => !x.on && IND_DEFS[x.type].pane === 'sub');
+    const topInds = pri.concat(hidSubs);
     const vmap = {};
     if (info && info.inds) info.inds.forEach(x => vmap[x.id] = x);
-    const x0 = PAD.l + 6;
+    const isLightTheme = typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme === 'light';
+    const legBg = isLightTheme ? 'rgba(255,255,255,0.86)' : 'rgba(14,26,20,0.82)';
+    const indDispLabel = ind => {
+      const d = IND_DEFS[ind.type];
+      if (isMobileView && d && d.abbr) {
+        const ps = d.p.map(x => ind.params[x.k]).join(' ');
+        return d.abbr + (ps ? ' ' + ps : '');
+      }
+      const v = vmap[ind.id];
+      return v ? v.label : indLabel(ind);
+    };
+    const indHasParams = ind => {
+      const d = IND_DEFS[ind.type];
+      return !!(d && Array.isArray(d.p) && d.p.length > 0);
+    };
+    const legOff = 50;   // geser kanan agar tidak menempel pada toolbar alat gambar
+    const x0 = PAD.l + 6 + legOff;
     let ly = PAD.t + 9;
-    const iconSize = isMobileView ? 20 : 15;
+    const iconSize = isMobileView ? 18 : 15;
     const icon = (t, x, y, act, id, col) => {
-      ctx.fillStyle = col || 'rgba(232,234,237,.45)'; ctx.textAlign = 'left';
+      ctx.fillStyle = col || CLR.text; ctx.textAlign = 'left';
       ctx.fillText(t, x, y);
       S.hits.push({ x: x - 3, y: y - (isMobileView ? 9 : 7), w: iconSize, h: isMobileView ? 18 : 14, act, id });
       return x + iconSize;
     };
-    if (false && !isMobileView && S.inds.length) {
+    if (topInds.length) {
+      ctx.font = FONT;
       if (!S.legendOpen) {
-        const lbl = S.inds.length + ' indikator';
+        const lbl = topInds.length + ' indikator';
         const w = ctx.measureText(lbl).width;
-        ctx.fillStyle = 'rgba(17,19,24,.82)'; ctx.fillRect(x0 - 5, ly - 8, w + 46, 16);
-        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(lbl, x0 + 13, ly);
+        const showMgr = !isMobileView && !!S.onManage;
+        const boxW = Math.min(w + (showMgr ? 46 : 26), plotW() - 4 - legOff);
+        ctx.fillStyle = legBg; ctx.fillRect(x0 - 5, ly - 8, boxW, 16);
+        ctx.strokeStyle = CLR.axis; ctx.lineWidth = 1; ctx.strokeRect(x0 - 5, ly - 8, boxW, 16);
         icon('\u203A', x0, ly, 'collapse', null, CLR.textHi);
-        icon('\u2699', x0 + w + 20, ly, 'manage', null);
+        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(lbl, x0 + 13, ly);
+        if (showMgr) icon('\u2699', x0 + w + 20, ly, 'manage', null);
       } else {
-        // latar semi-transparan supaya teks terbaca di atas candle
-        const rowW = ind2 => {
-          const v = vmap[ind2.id], nm = v ? v.label : indLabel(ind2);
-          const vals = v ? v.vals.filter(z => z != null).slice(0, 4).join(' ') : '';
-          return 26 + ctx.measureText(nm).width + ctx.measureText(vals).width + 30;
-        };
-        let mw = 13 + ctx.measureText(S.inds.length + ' indikator').width + 22;
-        pri.forEach(z => { mw = Math.max(mw, rowW(z)); });
-        ctx.fillStyle = 'rgba(17,19,24,.78)';
-        ctx.fillRect(x0 - 6, ly - 9, mw + 10, LH * (pri.length + 1) + 4);
-        icon('\u2039', x0, ly, 'collapse', null, CLR.textHi);
-        ctx.fillStyle = CLR.text; ctx.textAlign = 'left';
-        ctx.fillText(S.inds.length + ' indikator', x0 + 13, ly);
-        icon('\u2699', x0 + 13 + ctx.measureText(S.inds.length + ' indikator').width + 7, ly, 'manage', null);
-        ly += LH;
-        pri.forEach(ind => {
+        const maxBoxW = Math.max(80, plotW() - 4 - legOff);
+        const rows = topInds.map(ind => {
           const v = vmap[ind.id];
-          const nm = v ? v.label : indLabel(ind);
-          const vals = v ? v.vals.filter(z => z != null).slice(0, 4).join(' ') : '';
-          ctx.globalAlpha = ind.on ? 1 : .42;
-          ctx.fillStyle = ind.color; ctx.fillRect(x0, ly - 1, 9, 2);
-          ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(nm, x0 + 14, ly);
+          const nm = indDispLabel(ind);
+          const hasP = indHasParams(ind);
+          const iconsW = (hasP ? 3 : 2) * iconSize;
+          let vals = v ? v.vals.filter(z => z != null).slice(0, isMobileView ? 3 : 4).join(' ') : '';
           const wn = ctx.measureText(nm).width;
-          ctx.fillStyle = CLR.textHi; ctx.fillText(vals, x0 + 20 + wn, ly);
-          const wv = ctx.measureText(vals).width;
-          let ix = x0 + 26 + wn + wv;
+          let wv = vals ? ctx.measureText(vals).width : 0;
+          if (vals && (26 + wn + wv + iconsW > maxBoxW - 10)) { vals = ''; wv = 0; }
+          const rowW = 26 + wn + (vals ? wv + 6 : 0) + iconsW;
+          return { ind, nm, hasP, vals, wn, wv, rowW };
+        });
+        const hdrLbl = topInds.length + ' indikator';
+        let mw = 13 + ctx.measureText(hdrLbl).width + (S.onManage ? 24 : 8);
+        rows.forEach(r => { mw = Math.max(mw, r.rowW); });
+        const boxW = Math.min(mw + 10, maxBoxW);
+        const boxH = LH * (rows.length + 1) + 4;
+        ctx.fillStyle = legBg; ctx.fillRect(x0 - 6, ly - 9, boxW, boxH);
+        ctx.strokeStyle = CLR.axis; ctx.lineWidth = 1; ctx.strokeRect(x0 - 6, ly - 9, boxW, boxH);
+        icon('\u2039', x0, ly, 'collapse', null, CLR.textHi);
+        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(hdrLbl, x0 + 13, ly);
+        if (S.onManage) icon('\u2699', x0 + 13 + ctx.measureText(hdrLbl).width + 7, ly, 'manage', null);
+        ly += LH;
+        rows.forEach(r => {
+          const ind = r.ind;
+          ctx.globalAlpha = ind.on ? 1 : .48;
+          ctx.fillStyle = ind.color; ctx.fillRect(x0, ly - 1, 9, 2);
+          ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(r.nm, x0 + 14, ly);
+          let ix = x0 + 20 + r.wn;
+          if (r.vals) {
+            ctx.fillStyle = CLR.textHi; ctx.fillText(r.vals, ix, ly);
+            ix += r.wv + 6;
+          }
           ix = icon(ind.on ? '\u25C9' : '\u25CB', ix, ly, 'eye', ind.id);
-          ix = icon('\u2715', ix, ly, 'del', ind.id);
+          if (r.hasP) ix = icon('\u2699', ix, ly, 'gear', ind.id);
+          icon('\u2715', ix, ly, 'del', ind.id);
           ctx.globalAlpha = 1;
           ly += LH;
         });
       }
     }
 
-    /* label indikator di panel masing-masing */
-    if (!isMobileView) {
-      PN.slice(1).forEach(pn => {
-        const ind = pn.ind, v = vmap[ind.id];
-        const nm = v ? v.label : indLabel(ind);
-        const vals = v ? v.vals.filter(z => z != null).slice(0, 4).join(' ') : '';
-        const y = pn.top + 9;
-        ctx.globalAlpha = ind.on ? 1 : .42;
-        ctx.font = FONT;
-        const wLbl = 32 + ctx.measureText(nm).width + ctx.measureText(vals).width + 30;
-        ctx.fillStyle = 'rgba(17,19,24,.78)'; ctx.fillRect(PAD.l, y - 9, wLbl, 17);
-        ctx.fillStyle = ind.color; ctx.fillRect(PAD.l + 6, y - 1, 9, 2);
-        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.font = FONT;
-        ctx.fillText(nm, PAD.l + 20, y);
-        const wn = ctx.measureText(nm).width;
-        ctx.fillStyle = CLR.textHi; ctx.fillText(vals, PAD.l + 26 + wn, y);
-        const wv = ctx.measureText(vals).width;
-        let ix = PAD.l + 32 + wn + wv;
-        ix = icon(ind.on ? '\u25C9' : '\u25CB', ix, y, 'eye', ind.id);
-        icon('\u2715', ix, y, 'del', ind.id);
-        ctx.globalAlpha = 1;
-      });
-    }
+    /* label indikator di panel masing-masing (desktop & mobile) */
+    PN.slice(1).forEach(pn => {
+      const ind = pn.ind, v = vmap[ind.id];
+      const nm = indDispLabel(ind);
+      const hasP = indHasParams(ind);
+      const iconsW = (hasP ? 3 : 2) * iconSize;
+      ctx.font = FONT;
+      let vals = v ? v.vals.filter(z => z != null).slice(0, isMobileView ? 3 : 4).join(' ') : '';
+      const wn = ctx.measureText(nm).width;
+      let wv = vals ? ctx.measureText(vals).width : 0;
+      const maxChipW = Math.max(80, plotW() - 4 - legOff);
+      if (vals && (32 + wn + wv + iconsW > maxChipW - 8)) { vals = ''; wv = 0; }
+      const y = pn.top + 9;
+      const wLbl = Math.min(26 + wn + (vals ? wv + 6 : 0) + iconsW + 4, maxChipW);
+      ctx.globalAlpha = ind.on ? 1 : .48;
+      ctx.fillStyle = legBg; ctx.fillRect(PAD.l + legOff, y - 9, wLbl, 17);
+      ctx.strokeStyle = CLR.axis; ctx.lineWidth = 1; ctx.strokeRect(PAD.l + legOff, y - 9, wLbl, 17);
+      ctx.fillStyle = ind.color; ctx.fillRect(PAD.l + legOff + 6, y - 1, 9, 2);
+      ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(nm, PAD.l + legOff + 20, y);
+      let ix = PAD.l + legOff + 26 + wn;
+      if (vals) {
+        ctx.fillStyle = CLR.textHi; ctx.fillText(vals, ix, y);
+        ix += wv + 6;
+      }
+      ix = icon(ind.on ? '\u25C9' : '\u25CB', ix, y, 'eye', ind.id);
+      if (hasP) ix = icon('\u2699', ix, y, 'gear', ind.id);
+      icon('\u2715', ix, y, 'del', ind.id);
+      ctx.globalAlpha = 1;
+    });
 
     if (S.onInfo) S.onInfo(info);
   }
@@ -11387,6 +11510,17 @@ function AvChart(canvas, opts) {
     if (hit.act === 'collapse') { S.legendOpen = !S.legendOpen; draw(); }
     else if (hit.act === 'manage') { if (S.onManage) S.onManage(); }
     else if (hit.act === 'eye') { const i = S.inds.find(z => z.id === hit.id); if (i) { i.on = !i.on; draw(); if (S.onInds) S.onInds(S.inds); } }
+    else if (hit.act === 'gear') {
+      const i = S.inds.find(z => z.id === hit.id);
+      if (i) {
+        const r = cv.getBoundingClientRect();
+        const anchor = { left: r.left + hit.x, top: r.top + hit.y, width: hit.w, height: hit.h, canvasRect: r };
+        if (S.onGear) S.onGear(i, anchor);
+        else if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.openGear === 'function') {
+          window.AvInd.openGear(i, anchor);
+        }
+      }
+    }
     else if (hit.act === 'del') { S.inds = S.inds.filter(z => z.id !== hit.id); invalidate(); draw(); if (S.onInds) S.onInds(S.inds); }
   });
   function onWinMouseUp() {
@@ -11475,7 +11609,11 @@ function AvChart(canvas, opts) {
   let touch = null;
   cv.addEventListener('touchstart', e => {
     const r = cv.getBoundingClientRect();
-    if (e.touches.length === 1) touch = { mode: 'pan', x: e.touches[0].clientX - r.left, i0: S.i0, i1: S.i1 };
+    if (e.touches.length === 1) {
+      const tx = e.touches[0].clientX - r.left, ty = e.touches[0].clientY - r.top;
+      if (hitAt(tx, ty)) { touch = null; return; }
+      touch = { mode: 'pan', x: tx, i0: S.i0, i1: S.i1 };
+    }
     else if (e.touches.length === 2) {
       const d = Math.abs(e.touches[0].clientX - e.touches[1].clientX);
       touch = { mode: 'pinch', d: Math.max(10, d), mid: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, i0: S.i0, i1: S.i1 };
@@ -11520,7 +11658,7 @@ function AvChart(canvas, opts) {
   }
   function addInd(type, params) {
     const d = IND_DEFS[type]; if (!d) return null;
-    const P = {}; d.p.forEach(x => P[x.k] = (params && params[x.k] != null) ? +params[x.k] : x.def);
+    const P = indClampParams(type, params, null);
     const nMA = S.inds.filter(x => x.type === 'ma' || x.type === 'ema').length;
     const color = (type === 'ma' || type === 'ema') ? MA_COLORS[nMA % MA_COLORS.length] : d.color;
     const ind = { id: 'i' + (S.seq++), type, params: P, on: true, color };
@@ -11538,7 +11676,7 @@ function AvChart(canvas, opts) {
 
   function updateInd(id, params) {
     const x = S.inds.find(z => z.id === id); if (!x) return;
-    Object.keys(params).forEach(k => { const v = parseFloat(params[k]); if (!isNaN(v)) x.params[k] = v; });
+    x.params = indClampParams(x.type, params, x.params);
     invalidate(); draw(); if (S.onInds) S.onInds(S.inds);
   }
   function setAllVisible(v) { S.inds.forEach(x => x.on = v); draw(); if (S.onInds) S.onInds(S.inds); }
@@ -11554,6 +11692,7 @@ function AvChart(canvas, opts) {
     xyOf: pt => ({ x: xAt(pt.i), y: yAt(pt.p) }),
     selected: () => S.sel,
     onManage: f => { S.onManage = f; },
+    onGear: f => { S.onGear = f; },
     inds: () => S.inds,
     setType: t => { S.type = t; draw(); },
     getType: () => S.type,

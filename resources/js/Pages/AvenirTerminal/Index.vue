@@ -239,10 +239,11 @@ onUnmounted(() => {
     if (tabSwitchedListener) window.removeEventListener('terminal-tab-switched', tabSwitchedListener);
     const cssLink = document.getElementById('avenir-terminal-css');
     if (cssLink) cssLink.remove();
-    ['flPeriodModalWrap', 'flBrokerModalWrap'].forEach(id => {
+    ['flPeriodModalWrap', 'flBrokerModalWrap', 'avIndModal', 'avIndGearPop'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.remove();
     });
+    document.body.classList.remove('fx-lock');
 });
 
 function initTerminalApp(loadScriptFn) {
@@ -261,6 +262,7 @@ function initTerminalApp(loadScriptFn) {
         const vCache = Date.now();
         fetchScript(`/api/terminal/assets/data.js?v=${vCache}`, 'avenir-terminal-data-script')
             .then(() => fetchScript(`/api/terminal/assets/engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
+            .then(() => fetchScript(`/js/avenir-indicators.js?v=${vCache}`, 'avenir-indicators-script').catch(() => null))
             .then(() => {
                 setTimeout(() => {
                     if (typeof window['bootTerminal'] === 'function') {

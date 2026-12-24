@@ -51,6 +51,13 @@ function handleOpenTvModal() {
               </svg>
             </button>
           </span>
+          <span class="ch-sep shrink-0"></span>
+          <button type="button" id="avIndBtn" class="avind-btn shrink-0" title="Indikator Teknikal" aria-haspopup="dialog">
+            <svg class="w-3.5 h-3.5 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l5-5 4 4 9-9M17 7h4v4"/>
+            </svg>
+            <span>Indikator</span>
+          </button>
         </div>
 
         <div class="flex items-center gap-2 ml-auto shrink-0">
@@ -95,6 +102,12 @@ function handleOpenTvModal() {
               </svg>
             </button>
           </span>
+
+          <button type="button" id="avIndBtnMobile" class="m-ch-ind" title="Indikator" aria-label="Indikator" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l5-5 4 4 9-9M17 7h4v4"/>
+            </svg>
+          </button>
 
           <button type="button" @click="handleOpenTvModal" class="m-ch-full" title="TradingView Fullscreen" aria-label="TradingView Fullscreen">
             <svg viewBox="0 0 24 24" fill="currentColor">

@@ -30,7 +30,11 @@ final class ResearchPdf
     {
         $dir = storage_path('app/'.($private ? 'private' : 'public').'/reports');
         $path = $dir.'/'.self::filename($reference);
-        if (is_link($path) || (file_exists($dir) && realpath($dir) !== $dir)) {
+        $normalizedDir = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $dir);
+        if (DIRECTORY_SEPARATOR === '\\' && preg_match('/^[a-z]:\\\\/', $normalizedDir)) {
+            $normalizedDir = strtoupper($normalizedDir[0]).substr($normalizedDir, 1);
+        }
+        if (is_link($path) || is_link($normalizedDir) || (file_exists($normalizedDir) && realpath($normalizedDir) !== $normalizedDir)) {
             throw new RuntimeException('Lokasi PDF tidak aman.');
         }
 
