@@ -23,6 +23,12 @@ class EmailBlastControllerTest extends TestCase
     {
         parent::setUp();
 
+        config([
+            'services.brevo.api_key' => 'test-brevo-api-key',
+            'services.brevo.sender_email' => 'noreply@avenir.co.id',
+            'services.brevo.sender_name' => 'Avenir Support',
+        ]);
+
         Role::findOrCreate('admin', 'web');
         $this->adminUser = User::factory()->create([
             'email' => 'admin@avenir.co.id',
