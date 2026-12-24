@@ -440,7 +440,7 @@ watch(() => props.research.content, enhanceContent);
 
           <!-- Direct PDF Download action on top bar for quick access -->
           <a
-            v-if="research.pdf_path && !isLocked"
+            v-if="research.has_pdf && !isLocked"
             :href="`/katalog/${research.id}/download`"
             target="_blank"
             download
@@ -471,7 +471,7 @@ watch(() => props.research.content, enhanceContent);
 
                 <div class="pdf-action-wrap shrink-0">
                   <a
-                    v-if="!isLocked && research.pdf_path"
+                    v-if="!isLocked && research.has_pdf"
                     :href="`/katalog/${research.id}/download`"
                     target="_blank"
                     download

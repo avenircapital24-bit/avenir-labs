@@ -1,0 +1,106 @@
+name: Test & Deploy Demo (master)
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths-ignore:
+      - '**/*.md'
+      - '.agents/**'
+      - '.cursorrules'
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - '**/*.md'
+      - '.agents/**'
+      - '.cursorrules'
+
+concurrency:
+  group: deploy-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, sqlite3, pdo_sqlite, gd, zip
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Build Frontend
+        run: |
+          npm ci --no-audit
+          npm run build
+
+      - name: Prepare Laravel testing env & run tests
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Backup & Deploy Demo via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: 50008
+          command_timeout: 20m
+          script_stop: true
+          script: |
+            set -e
+            cd /home/avenir/public_html
+
+            # 1. Simpan commit terakhir untuk rollback cepat & backup DB Demo
+            mkdir -p /home/avenir/backups/demo
+            git rev-parse HEAD > /home/avenir/backups/demo/last_good_sha.txt || true
+            mysqldump --single-transaction db_avenir | gzip > /home/avenir/backups/demo/db_avenir_$(date +%F_%H%M%S).sql.gz
+            ls -1t /home/avenir/backups/demo/db_avenir_*.sql.gz | tail -n +8 | xargs -r rm -f
+
+            # 2. Tarik kode terbaru dari branch master
+            git remote set-url origin git@github.com:hasanarofid/avenir-new.git || true
+            rm -f .git/index.lock
+            git fetch origin master --prune
+            git checkout -f master
+            git reset --hard origin/master
+            git clean -fd
+
+            # 3. Install dependency & build frontend
+            export COMPOSER_ALLOW_SUPERUSER=1
+            /usr/bin/php8.3 /usr/local/bin/composer install --no-interaction --prefer-dist --optimize-autoloader
+            export NODE_OPTIONS="--max-old-space-size=2048"
+            npm ci --no-audit
+            npm run build
+
+            # 4. Migrasi & refresh cache
+            /usr/bin/php8.3 artisan migrate --force
+            /usr/bin/php8.3 artisan optimize:clear
+            /usr/bin/php8.3 artisan view:clear
+            /usr/bin/php8.3 artisan queue:restart || true
+            /usr/bin/php8.3 artisan storage:link || true
+
+            # 5. Rapikan hak akses
+            chown -R avenir:avenir /home/avenir/public_html || true
+            chmod -R 775 /home/avenir/public_html/storage /home/avenir/public_html/bootstrap/cache || true
+
+            # 6. Smoke check HTTP Demo (langsung ke loopback VPS agar tidak kena hairpin/SSL Cloudflare)
+            curl -fsS -k --resolve demo.researchavenir.com:443:127.0.0.1 -o /dev/null -w "Demo HTTP %{http_code}\n" https://demo.researchavenir.com/

@@ -35,7 +35,7 @@ class DataController extends Controller
 
         return $this->json([
             'html' => (string) $row->content, 'cover' => $cover !== '' ? (preg_match('~^(https?://|/)~i', $cover) ? $cover : '/storage/'.$cover) : null,
-            'pdf' => $row->pdf_path ? (preg_match('~^(https?://|/)~i', $row->pdf_path) ? $row->pdf_path : '/storage/'.$row->pdf_path) : null,
+            'pdf' => Tulisan::tautanPdf($row),
         ] + DasborData::ukur((string) $row->content));
     }
 
