@@ -10,7 +10,7 @@
  * pengunjung hanya mengunduh hasil untuk tanggal dan tab yang dibuka.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { FUND_SECTIONS, KONS_MIN, SECTIONS } from '../resources/js/WatchlistV3/aturan.js';
 import { bacaHarga, bacaJson, bersihkanIndeks, jendela } from '../resources/js/WatchlistV3/mesin/bahan.js';
@@ -36,9 +36,19 @@ const pasar = buatPasar(uni), { days, N } = pasar, ihsg = bersihkanIndeks(indeks
 const saham = k => semua.e[k]?.ls, hargaAkhir = k => uni.e[k]?.c[N - 1] || null;
 const { data: laporan, tolak } = susunLaporan(bacaJson(masuk, 'laporan.json'), bacaJson(masuk, 'kurs.json'), emiten, saham);
 
+/** Buku yang rusak tidak diam-diam diganti: rekam jejaknya harus dipulihkan, atau dihitung ulang dengan sadar. */
+function bacaBuku() {
+  if (!bukuLama || !existsSync(bukuLama)) return null;
+  const buka = f => JSON.parse(gunzipSync(readFileSync(f)));
+  try { return buka(bukuLama); } catch {
+    if (!ulang) { console.error('Buku Avenir Picks (buku-picks.json.gz) rusak. Pulihkan dari cadangan, atau jalankan watchlist:build-v3 --ulang-picks untuk membuat versi baru.'); process.exit(1); }
+    try { return { catatan: buka(join(dirname(bukuLama), 'picks.json.gz')).catatan }; } catch { return null; }
+  }
+}
+
 /* ---------- Avenir Picks: sesi baru disambung ke buku yang sudah tercatat ---------- */
 const pasarPenuh = buatPasar(semua), rezim = filterIhsg(semua.days, ihsg.nilai);
-const tercatat = bukuLama && existsSync(bukuLama) ? JSON.parse(gunzipSync(readFileSync(bukuLama))) : null, { hitungSuspensi } = bacaJson(masuk, 'picks.json'), aturan = { ...ATURAN, hitungSuspensi, riwayatSejak: semua.days[0] }, sidik = JSON.stringify(aturan), terakhir = semua.days.at(-1);
+const tercatat = bacaBuku(), { hitungSuspensi } = bacaJson(masuk, 'picks.json'), aturan = { ...ATURAN, hitungSuspensi, riwayatSejak: semua.days[0] }, sidik = JSON.stringify(aturan), terakhir = semua.days.at(-1);
 const lama = ulang ? null : lanjutkan(tercatat, terakhir, sidik), sudahAda = lama?.titik.length || 0;
 const buku = simulasi(semua, i => pasarPenuh.consensus(i, ATURAN.skorKonsensus).map(x => [x.symbol, x.net]), rezim, { lama, hitungSuspensi });
 const catatanBuku = lama ? tercatat.catatan : { versi: (tercatat?.catatan.versi || 0) + 1, disusun: terakhir };

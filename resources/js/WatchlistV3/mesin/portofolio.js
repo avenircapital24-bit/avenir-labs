@@ -95,13 +95,15 @@ export function simulasi(uni, skor, rezim, { lama = null, hitungSuspensi = false
   // filter IHSG kemarin memakai yang sudah tercatat, bukan nilai yang mungkin baru diperbaiki
   const filter = i => sebelum && i === dari - 1 ? sebelum.reg : rezim[i];
 
-  const SINYAL = new Map();
+  // Sinyal malam sebelumnya memakai yang sudah tercatat, jadi pembelian pagi harinya selalu cocok dengan rencana yang tampil.
+  const SINYAL = new Map(asal?.sinyal ? [[dari - 1, asal.sinyal]] : []);
+  const ukuran = (t, i) => { const s = bar.get(t), j = s.pos.get(i); return j === undefined ? { atr: null } : { c: s.c[j], atr: barusanMelonjak(s, j) ? null : s.atr[j] }; };
   function sinyal(i) {
     if (SINYAL.has(i)) return SINYAL.get(i);
     const m = new Map();
     for (const [t, s] of bar) { const j = s.pos.get(i); if (j === undefined) continue; const b = breakout(s, j); if (b != null) m.set(t, { b }); }
     for (const [t, k] of skor(i)) if (bar.has(t)) m.set(t, { ...m.get(t), k });
-    const out = [...m].map(([t, x]) => ({ t, ...x, pr: (x.b != null && x.k != null ? 3e6 : x.b != null ? 2e6 : 1e6) + (x.b || 0) * 1e3 + (x.k || 0), model: x.b != null && x.k != null ? 'Keduanya' : x.b != null ? 'Breakout 55' : 'Konsensus' }))
+    const out = [...m].map(([t, x]) => ({ t, ...x, pr: (x.b != null && x.k != null ? 3e6 : x.b != null ? 2e6 : 1e6) + (x.b || 0) * 1e3 + (x.k || 0), model: x.b != null && x.k != null ? 'Keduanya' : x.b != null ? 'Breakout 55' : 'Konsensus', ...ukuran(t, i) }))
       .sort((a, b) => b.pr - a.pr || (a.t < b.t ? -1 : 1));
     SINYAL.set(i, out);
     return out;
@@ -138,9 +140,9 @@ export function simulasi(uni, skor, rezim, { lama = null, hitungSuspensi = false
       for (const x of sinyal(i - 1)) {
         if (pos.size >= batas) break;
         if (pos.has(x.t) || !boleh(x, normal)) continue;
-        const s = bar.get(x.t), j = s.pos.get(i), j0 = s.pos.get(i - 1);
-        if (j === undefined || j0 === undefined || s.buruk[j] || barusanMelonjak(s, j0) || !s.atr[j0]) continue;
-        const o = s.o[j], atr = s.atr[j0], qty = Math.floor(Math.min(kas, ekuitas / A.slot) / (o * (1 + A.beli)) / A.lot) * A.lot;
+        const s = bar.get(x.t), j = s?.pos.get(i);
+        if (j === undefined || s.buruk[j] || !x.atr) continue;
+        const geserHarga = s.c[s.pos.get(i - 1)] / x.c, o = s.o[j], atr = x.atr * (Math.abs(geserHarga - 1) > A.lonjakan ? geserHarga : 1), qty = Math.floor(Math.min(kas, ekuitas / A.slot) / (o * (1 + A.beli)) / A.lot) * A.lot;
         if (qty <= 0) continue;
         const gross = qty * o, fee = gross * A.beli, modal = gross + fee;
         kas -= modal; biaya += fee;
@@ -166,13 +168,12 @@ export function simulasi(uni, skor, rezim, { lama = null, hitungSuspensi = false
     let sisa = (normal ? A.slot : A.slotLemah) - pos.size;
     for (const x of sinyal(i)) {
       if (sisa <= 0) break;
-      const s = bar.get(x.t), j = s.pos.get(i);
-      if (pos.has(x.t) || !boleh(x, normal) || j === undefined || barusanMelonjak(s, j) || !s.atr[j]) continue;
+      if (pos.has(x.t) || !boleh(x, normal) || !x.atr) continue;
       sisa--;
-      rencana.push({ symbol: x.t, last: s.c[j], sl: s.c[j] - A.atrStop * s.atr[j], tp: s.c[j] + A.atrTarget * s.atr[j], model: x.model, net: x.k ?? null });
+      rencana.push({ symbol: x.t, last: x.c, sl: x.c - A.atrStop * x.atr, tp: x.c + A.atrTarget * x.atr, model: x.model, net: x.k ?? null });
     }
     titik.push({ date: days[i], nav, cash: kas, realized: realisasi, fees: biaya, dd: 100 * (nav / puncak - 1), reg: rezim[i], active: aktif, plan: rencana });
-    if (i >= days.length - SIMPAN_KEADAAN) keadaan.push({ tanggal: days[i], kas, serial, siklus, realisasi, biaya, puncak, pos: [...pos].map(([t, p]) => [t, { ...p }]) });
+    if (i >= days.length - SIMPAN_KEADAAN) keadaan.push({ tanggal: days[i], kas, serial, siklus, realisasi, biaya, puncak, sinyal: sinyal(i), pos: [...pos].map(([t, p]) => [t, { ...p }]) });
   }
   return { titik, orders, selesai, keadaan: keadaan.slice(-SIMPAN_KEADAAN) };
 }

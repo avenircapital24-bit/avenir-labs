@@ -42,6 +42,10 @@ assert.ok(a.orders.length > 20); assert.deepEqual([buku.titik, buku.orders, buku
 const tengah = { sidik: 'a', ...simulasi(potong(100), skor(buatPasar(potong(100))), hidup) }, ubah = simulasi(uni, () => [], days.map(() => false), { lama: lanjutkan(tengah, days.at(-1), 'a') });
 assert.deepEqual(ubah.titik.filter(p => p.date <= days[99]), tengah.titik); assert.deepEqual(ubah.orders.filter(o => o.date <= days[99]), tengah.orders);
 assert.equal(lanjutkan(tengah, days.at(-1), 'aturan lain'), null); assert.throws(() => lanjutkan(tengah, days[50], 'a'), /lebih lama/);
+/* Pembelian memakai sinyal yang tercatat semalam, walau data hari itu dikoreksi sesudahnya. */
+const hariBeli = a.orders.find(o => o.side === 'BUY' && days.indexOf(o.date) > 60), iB = days.indexOf(hariBeli.date), sblm = potong(iB), malam = { sidik: 'a', ...JSON.parse(JSON.stringify(simulasi(sblm, skor(buatPasar(sblm)), hidup))) };
+assert.ok(malam.titik.at(-1).plan.some(x => x.symbol === hariBeli.symbol)); const pagi = simulasi(potong(iB + 1), () => [], hidup, { lama: lanjutkan(malam, hariBeli.date, 'a') });
+assert.deepEqual(pagi.orders.filter(o => o.date === hariBeli.date), a.orders.filter(o => o.date === hariBeli.date));
 /* Hari suspensi: dilewati membuat ATR tetap, dihitung membuat ATR mengecil. */
 const diam = structuredClone(e.AAAX); for (const i of [60, 61, 62]) { for (const k of ['o', 'h', 'l', 'c']) diam[k][i] = diam.c[59]; diam.v[i] = diam.val[i] = 0; }
 const [lewat, hitung] = [false, true].map(x => susunBar({ days, e: { AAAX: diam } }, x).get('AAAX'));

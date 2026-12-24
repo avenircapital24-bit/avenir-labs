@@ -299,6 +299,27 @@ class WatchlistV3Test extends TestCase
         $this->assertNotEquals($sampai($awal, end($hari)), $sampai($picks(), end($hari)));
     }
 
+    public function test_buku_yang_rusak_ditolak_dengan_pesan_jelas_dan_bisa_disusun_ulang(): void
+    {
+        $this->siapkanTabel();
+        $this->isiPasar(70);
+        $store = app(WatchlistStore::class);
+        $store->susun(new DatasetExporter);
+        $versi = $store->meta()['versi'];
+        File::put(storage_path("app/watchlist-v3/$versi/buku-picks.json.gz"), 'rusak');
+
+        try {
+            $store->susun(new DatasetExporter);
+            $this->fail('buku yang rusak seharusnya ditolak');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Buku Avenir Picks (buku-picks.json.gz) rusak', $e->getMessage());
+        }
+        $this->assertSame($versi, $store->meta()['versi']);
+
+        $store->susun(new DatasetExporter, ulangPicks: true);
+        $this->assertSame(2, json_decode(gzdecode($store->baca('picks')[0]), true)['catatan']['versi']);
+    }
+
     public function test_dua_hitungan_tidak_berjalan_bersamaan(): void
     {
         $this->susunPalsu();

@@ -112,9 +112,9 @@ return [
             // Harga pertama yang dibaca. Simulasi selalu mulai 3 Jan 2025, riwayat lebih panjang membuka sinyal lebih awal.
             'riwayat_sejak' => env('WATCHLIST_PICKS_RIWAYAT_SEJAK', '2025-01-02'),
             // true: hari suspensi (volume nol) ikut dihitung di ATR dan SL. false: dilewati.
-            'hitung_suspensi' => (bool) env('WATCHLIST_PICKS_HITUNG_SUSPENSI', false),
+            'hitung_suspensi' => filter_var(env('WATCHLIST_PICKS_HITUNG_SUSPENSI', false), FILTER_VALIDATE_BOOLEAN),
             // Selama false, tab Picks menandai angkanya sebagai angka uji dan bukan tab pertama yang terbuka.
-            'aturan_final' => (bool) env('WATCHLIST_PICKS_ATURAN_FINAL', false),
+            'aturan_final' => filter_var(env('WATCHLIST_PICKS_ATURAN_FINAL', false), FILTER_VALIDATE_BOOLEAN),
         ],
     ],
 

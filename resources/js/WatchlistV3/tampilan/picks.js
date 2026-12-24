@@ -64,6 +64,8 @@ export function buatPicks(ctx) {
   /** Dari mana angkanya: backtest sampai buku disusun, tercatat harian sesudahnya. */
   const asalAngka = () => { const c = D.catatan; return `Bukan transaksi sungguhan. ${h.p.date > c.disusun ? `Sampai ${tgl(c.disusun)} hasil backtest, sesudahnya dicatat harian.` : 'Seluruhnya hasil backtest.'}${c.versi > 1 ? ` Perhitungan versi ${c.versi}.` : ''}`; };
 
+  const keterangan = () => ['Keterangan', `${ctx.picksFinal ? '' : 'Angka uji, bukan kinerja Avenir Picks. '}Portofolio simulasi. ${asalAngka()}`];
+
   function lukis() {
     h = keadaan(); const p = h.p, f = filterPasar(p.reg);
     host.innerHTML = `${ctx.picksFinal ? '' : catatan('<b>Angka uji, bukan kinerja Avenir Picks.</b> Aturan simulasinya masih menunggu keputusan, dan hasilnya bisa berubah banyak sesudah ditetapkan.', 'sorot')}<div class="wl-bar"><label>Tanggal evaluasi<select data-tanggal>${pilihan(D.titik.map((x, i) => [i, tgl(x.date)]).reverse(), st.at)}</select></label><p class="${f[2]}"><b>${f[0]}</b>, ${f[1]}</p><div class="wl-aksi"><button type="button" class="wl-tombol" data-a="aturan">Aturan portofolio</button><button type="button" class="wl-tombol" data-a="csv">Unduh CSV</button></div></div>
@@ -101,12 +103,12 @@ export function buatPicks(ctx) {
   }
   function audit() {
     const w = jendela(), t = w.titik.at(-1), k = v => v == null ? '–' : num(v, 2);
-    const d = ctx.dialog(`<h2>Angka harian</h2><p class="wl-sub">${tgl(w.awal.date)} sampai ${tgl(w.akhir.date)}, ${w.titik.length} sesi. Return dihitung dari hari pertama rentang ini.</p>${strip([angka('Avenir Picks', persen(t.picks, 2)), angka('IHSG', t.ihsg == null ? '–' : persen(t.ihsg, 2), t.ihsg == null ? 'data belum lengkap' : ''), angka('Selisih', t.ihsg == null ? '–' : persen(t.picks - t.ihsg, 2), 'poin persentase')])}<button type="button" class="wl-tombol" data-unduh>Unduh CSV</button>${tabel(['Tanggal', 'Nilai portofolio', 'IHSG', 'Return Picks', 'Return IHSG'], w.titik.slice().reverse().map(p => [tgl(p.date), 'Rp' + num(p.nav, 0), k(p.ihsgHarga), persen(p.picks, 2), p.ihsg == null ? '–' : persen(p.ihsg, 2)]), 'Perbandingan harian')}`);
-    d.querySelector('[data-unduh]').onclick = () => unduh(`Avenir_Picks_IHSG_${w.awal.date}_${w.akhir.date}.csv`, csv([['tanggal', 'nilai_portofolio', 'ihsg', 'lq45', 'return_picks_pct', 'return_ihsg_pct', 'return_lq45_pct'], ...w.titik.map(p => [p.date, p.nav, p.ihsgHarga, p.lq45Harga, p.picks, p.ihsg, p.lq45])]));
+    const d = ctx.dialog(`<h2>Angka harian</h2><p class="wl-sub">${tgl(w.awal.date)} sampai ${tgl(w.akhir.date)}, ${w.titik.length} sesi. Return dihitung dari hari pertama rentang ini.</p>${catatan(keterangan()[1], ctx.picksFinal ? '' : 'sorot')}${strip([angka('Avenir Picks', persen(t.picks, 2)), angka('IHSG', t.ihsg == null ? '–' : persen(t.ihsg, 2), t.ihsg == null ? 'data belum lengkap' : ''), angka('Selisih', t.ihsg == null ? '–' : persen(t.picks - t.ihsg, 2), 'poin persentase')])}<button type="button" class="wl-tombol" data-unduh>Unduh CSV</button>${tabel(['Tanggal', 'Nilai portofolio', 'IHSG', 'Return Picks', 'Return IHSG'], w.titik.slice().reverse().map(p => [tgl(p.date), 'Rp' + num(p.nav, 0), k(p.ihsgHarga), persen(p.picks, 2), p.ihsg == null ? '–' : persen(p.ihsg, 2)]), 'Perbandingan harian')}`);
+    d.querySelector('[data-unduh]').onclick = () => unduh(`Avenir_Picks_simulasi_IHSG_${w.awal.date}_${w.akhir.date}.csv`, csv([keterangan(), [], ['tanggal', 'nilai_portofolio', 'ihsg', 'lq45', 'return_picks_pct', 'return_ihsg_pct', 'return_lq45_pct'], ...w.titik.map(p => [p.date, p.nav, p.ihsgHarga, p.lq45Harga, p.picks, p.ihsg, p.lq45])]));
   }
   function keCsv() {
     const K = { aktif: ['symbol', 'entryDate', 'age', 'qty', 'avgEntry', 'avgCost', 'close', 'stop', 'target', 'bobot', 'laba', 'ret', 'model'], rencana: ['symbol', 'last', 'sl', 'tp', 'model', 'net', 'tek'] }[st.tab] || ['date', 'symbol', 'cycleId', 'signalDate', 'entryDate', 'side', 'qty', 'price', 'gross', 'fee', 'cashFlow', 'cost', 'pnl', 'returnPct', 'reason', 'stop', 'target', 'model'];
-    unduh(`Avenir_Picks_${st.tab}_${h.p.date}.csv`, csv([['tanggal_evaluasi', ...K], ...isiTab().map(r => [h.p.date, ...K.map(k => r[k] ?? '')])]));
+    unduh(`Avenir_Picks_simulasi_${st.tab}_${h.p.date}.csv`, csv([keterangan(), [], ['tanggal_evaluasi', ...K], ...isiTab().map(r => [h.p.date, ...K.map(k => r[k] ?? '')])]));
   }
 
   return {
