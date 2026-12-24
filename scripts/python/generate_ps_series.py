@@ -118,7 +118,7 @@ def main():
     parser = argparse.ArgumentParser(description="Avenir P/S Generator - Emiten, Sektor, & IHSG")
     parser.add_argument('--ticker', type=str, default=None, help="Kode emiten spesifik (misal: MDKA), atau kosongkan untuk semua emiten")
     parser.add_argument('--output-dir', type=str, default='storage/app/ps_output', help="Direktori output file CSV")
-    parser.add_argument('--data-dir', type=str, default='public/js/terminal-data', help="Direktori file terminal data emiten")
+    parser.add_argument('--data-dir', type=str, default='storage/app/terminal/terminal-data', help="Direktori file terminal data emiten")
     parser.add_argument('--calc-aggregates', action='store_true', default=True, help="Hitung juga P/S Sektor dan IHSG")
     args = parser.parse_args()
 

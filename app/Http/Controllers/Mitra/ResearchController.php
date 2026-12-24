@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Mitra;
 
 use App\Http\Controllers\Controller;
 use App\Models\Research;
+use App\Services\ResearchPdf;
 use App\Services\ImageService; //Convert image to webp
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -72,7 +73,7 @@ class ResearchController extends Controller
             'author_role' => 'nullable|string|max:255',
             'status' => 'nullable|string',
             'is_premium' => 'boolean',
-            'pdf_path' => 'nullable',
+            'pdf_path' => 'nullable|file|mimes:pdf',
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
@@ -95,7 +96,7 @@ class ResearchController extends Controller
         }
 
         if ($request->hasFile('pdf_path')) {
-            $validated['pdf_path'] = '/storage/' . $request->file('pdf_path')->store('reports', 'public');
+            $validated['pdf_path'] = ResearchPdf::store($request->file('pdf_path'), true);
         }
 
         if ($request->hasFile('image')) {
@@ -164,7 +165,7 @@ class ResearchController extends Controller
             'author_role' => 'nullable|string|max:255',
             'status' => 'nullable|string',
             'is_premium' => 'boolean',
-            'pdf_path' => 'nullable',
+            'pdf_path' => 'nullable|file|mimes:pdf',
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
@@ -186,13 +187,7 @@ class ResearchController extends Controller
         }
 
         if ($request->hasFile('pdf_path')) {
-            if ($research->pdf_path) {
-                $oldPath = str_replace('/storage/', '', $research->pdf_path);
-                if (Storage::disk('public')->exists($oldPath)) {
-                    Storage::disk('public')->delete($oldPath);
-                }
-            }
-            $validated['pdf_path'] = '/storage/' . $request->file('pdf_path')->store('reports', 'public');
+            $validated['pdf_path'] = ResearchPdf::store($request->file('pdf_path'), true);
         } elseif ($request->has('pdf_path') && $request->pdf_path === null) {
             $validated['pdf_path'] = null; // Allow clearing
         } else {
@@ -292,12 +287,6 @@ class ResearchController extends Controller
             abort(403);
         }
 
-        if ($research->pdf_path) {
-            $oldPath = str_replace('/storage/', '', $research->pdf_path);
-            if (Storage::disk('public')->exists($oldPath)) {
-                Storage::disk('public')->delete($oldPath);
-            }
-        }
         if ($research->image) {
             $oldPath = str_replace('/storage/', '', $research->image);
             if (Storage::disk('public')->exists($oldPath)) {
@@ -322,12 +311,6 @@ class ResearchController extends Controller
         $researches = Research::whereIn('id', $request->ids)->where('author_id', auth()->id())->get();
 
         foreach ($researches as $research) {
-            if ($research->pdf_path) {
-                $oldPath = str_replace('/storage/', '', $research->pdf_path);
-                if (Storage::disk('public')->exists($oldPath)) {
-                    Storage::disk('public')->delete($oldPath);
-                }
-            }
             if ($research->image) {
                 $oldPath = str_replace('/storage/', '', $research->image);
                 if (Storage::disk('public')->exists($oldPath)) {

@@ -15,7 +15,7 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
 
-def load_benchmark_pbv_maps(output_base='storage/app/pbv_output', sector_js='public/js/avenir-terminal-data.js', sector_master_json='resources/js/Composables/Watchlist/avenirSectorMaster.json'):
+def load_benchmark_pbv_maps(output_base='storage/app/pbv_output', sector_js='storage/app/terminal/avenir-terminal-data.js', sector_master_json='resources/js/Composables/Watchlist/avenirSectorMaster.json'):
     """Memuat map PBV IHSG harian, PBV Sektor harian, dan mapping sektor emiten."""
     ihsg_map, sector_pbv_map, ticker_sector_map = {}, {}, {}
 
