@@ -30,9 +30,9 @@ class ValidateTerminalDataCommand extends Command
         $this->info('  AVENIR TERMINAL - AUTOMATED DATA SANITY AUDITOR   ');
         $this->info('====================================================');
 
-        $mainFilePath = public_path('js/avenir-terminal-data.js');
+        $mainFilePath = storage_path('app/terminal/avenir-terminal-data.js');
         if (!File::exists($mainFilePath)) {
-            $this->error('File public/js/avenir-terminal-data.js tidak ditemukan! Jalankan php artisan terminal:build-data dulu.');
+            $this->error('File storage/app/terminal/avenir-terminal-data.js tidak ditemukan! Jalankan php artisan terminal:build-data dulu.');
             return 1;
         }
 
@@ -169,7 +169,7 @@ class ValidateTerminalDataCommand extends Command
             }
 
             // 5. Audit File JSON Detail Emiten & Panel Income Statement (Revenue, GP, NP, EBITDA, TTM, YoY)
-            $jsonPath = public_path("js/terminal-data/{$code}.json");
+            $jsonPath = storage_path("app/terminal/terminal-data/{$code}.json");
             if (File::exists($jsonPath)) {
                 $detailContent = File::get($jsonPath);
                 $detailData = json_decode($detailContent, true);

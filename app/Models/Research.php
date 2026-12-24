@@ -13,6 +13,14 @@ class Research extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['pdf_path'];
+    protected $appends = ['has_pdf'];
+
+    public function getHasPdfAttribute(): bool
+    {
+        return filled($this->attributes['pdf_path'] ?? null);
+    }
+
     protected $casts = [
         'is_premium' => 'boolean',
     ];
