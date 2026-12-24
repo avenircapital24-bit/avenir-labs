@@ -531,16 +531,16 @@ const handleBulkDelete = async () => {
           <!-- PDF or HTML Content Preview -->
           <div class="space-y-2">
             <label class="text-xs font-bold text-slate-400 uppercase font-mono">Format &amp; File Lampiran</label>
-            <div v-if="reviewingItem.pdf_path" class="p-4 bg-[#141a17] border border-slate-800 rounded-xl flex items-center justify-between">
+            <div v-if="reviewingItem.has_pdf" class="p-4 bg-[#141a17] border border-slate-800 rounded-xl flex items-center justify-between">
               <div class="flex items-center gap-3">
                 <FileText class="w-8 h-8 text-purple-400" />
                 <div>
                   <div class="font-bold text-white text-xs">Dokumen Laporan PDF</div>
-                  <div class="text-[11px] text-slate-400 truncate max-w-md">{{ reviewingItem.pdf_path }}</div>
+                  <div class="text-[11px] text-slate-400 truncate max-w-md">PDF laporan</div>
                 </div>
               </div>
               <a 
-                :href="reviewingItem.pdf_path" 
+                :href="`/katalog/${reviewingItem.id}/download`"
                 target="_blank"
                 class="px-3.5 py-1.5 bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/40 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all"
               >

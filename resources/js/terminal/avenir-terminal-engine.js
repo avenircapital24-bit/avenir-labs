@@ -4066,7 +4066,7 @@ function setEmiten(code){
   if (window.__LOADED_TICKERS[code]) {
       runAfterLoad();
   } else {
-      fetch(`/js/terminal-data/${code}.json?v=` + Math.floor(Date.now() / 60000))
+      fetch(`/api/terminal/assets/ticker/${code}.json?v=` + Math.floor(Date.now() / 60000))
           .then(res => {
              if (!res.ok) throw new Error('Network response was not ok');
              return res.json();
@@ -9087,7 +9087,7 @@ async function qlMuatOHLC(code) {
   if (cad) return cad;
 
   try {
-    const res = await fetch(`/js/terminal-data/${code}.json?v=` + Math.floor(Date.now() / 60000));
+    const res = await fetch(`/api/terminal/assets/ticker/${code}.json?v=` + Math.floor(Date.now() / 60000));
     if (res.ok) {
       const json = await res.json();
       if (typeof window !== 'undefined') {

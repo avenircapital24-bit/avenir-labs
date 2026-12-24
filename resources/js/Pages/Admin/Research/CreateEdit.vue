@@ -70,7 +70,7 @@ const form = useForm({
   report_type: props.research?.report_type || 'Equity Research',
   format_type: props.research?.format_type || 'pdf',
   is_premium: props.research?.is_premium ? true : false,
-  pdf_path: props.research?.pdf_path || '',
+  pdf_path: null,
   image: props.research?.image || '',
   subtitle: props.research?.subtitle || '',
   content: props.research?.content || '',
@@ -226,9 +226,9 @@ const submit = async () => {
   };
 
   if (isEdit) {
-    form.post(route('admin.katalog-riset.update', props.research.id), options);
+    form.transform(({ pdf_path, ...data }) => pdf_path ? { ...data, pdf_path } : data).post(route('admin.katalog-riset.update', props.research.id), options);
   } else {
-    form.post(route('admin.katalog-riset.store'), options);
+    form.transform(({ pdf_path, ...data }) => pdf_path ? { ...data, pdf_path } : data).post(route('admin.katalog-riset.store'), options);
   }
 };
 
@@ -1176,7 +1176,7 @@ const openPreviewModal = () => {
                   @change="handlePdfChange"
                   class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-emerald-500/10 file:text-emerald-500 hover:file:bg-emerald-500/20"
                 />
-                <a v-if="isEdit && typeof form.pdf_path === 'string' && form.pdf_path" :href="form.pdf_path" target="_blank" class="text-xs text-emerald-400 hover:underline whitespace-nowrap">Lihat PDF Saat Ini</a>
+                <a v-if="isEdit && props.research?.has_pdf" :href="`/katalog/${props.research.id}/download`" target="_blank" class="text-xs text-emerald-400 hover:underline whitespace-nowrap">Lihat PDF Saat Ini</a>
               </div>
             </div>
 

@@ -201,47 +201,12 @@ Route::middleware(['auth', 'verified', 'premium:ownership'])->group(function () 
     Route::get('/desk-brief/ownership-intelligence/konglo-data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getKongloData'])->name('desk-brief.ownership.konglo-data');
 });
 
-Route::get('/js/avenir-terminal-data.js', function () {
-    $path = public_path('js/avenir-terminal-data.js');
-    if (!file_exists($path)) {
-        return response("window.__TERMINAL_DB = window.__TERMINAL_DB || {};", 200, ['Content-Type' => 'text/javascript']);
-    }
-    return response()->file($path, [
-        'Content-Type' => 'text/javascript',
-        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
-        'Pragma' => 'no-cache',
-        'Expires' => '0',
-    ]);
-})->middleware(['auth', 'verified', 'premium:terminal']);
-
-Route::get('/js/avenir-terminal-engine.js', function () {
-    $path = public_path('js/avenir-terminal-engine.js');
-    if (!file_exists($path)) {
-        return response("// Engine not found", 404, ['Content-Type' => 'text/javascript']);
-    }
-    return response()->file($path, [
-        'Content-Type' => 'text/javascript',
-        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
-        'Pragma' => 'no-cache',
-        'Expires' => '0',
-    ]);
-})->middleware(['auth', 'verified', 'premium:terminal']);
-
-Route::get('/js/avenir-terminal-data-extended.js', function () {
-    $path = public_path('js/avenir-terminal-data-extended.js');
-    if (!file_exists($path)) {
-        $path = storage_path('app/terminal/avenir-terminal-data-extended.js');
-    }
-    if (!file_exists($path)) {
-        return response("window.__TERMINAL_DB = window.__TERMINAL_DB || {};", 200, ['Content-Type' => 'text/javascript']);
-    }
-    return response()->file($path, [
-        'Content-Type' => 'text/javascript',
-        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
-        'Pragma' => 'no-cache',
-        'Expires' => '0',
-    ]);
-})->middleware(['auth', 'verified', 'premium:terminal']);
+Route::middleware(['auth', 'verified', 'premium:terminal'])->prefix('api/terminal/assets')->group(function () {
+    Route::get('/data.js', [\App\Http\Controllers\TerminalAssetController::class, 'data']);
+    Route::get('/engine.js', [\App\Http\Controllers\TerminalAssetController::class, 'engine']);
+    Route::get('/ticker/{code}.json', [\App\Http\Controllers\TerminalAssetController::class, 'ticker'])
+        ->where('code', '[A-Za-z0-9^._-]{1,30}');
+});
 
 Route::get('/api/terminal/realtime-chart/{symbol}', [\App\Http\Controllers\DeskBriefController::class, 'realtimeChart'])
     ->middleware(['auth', 'verified', 'premium:terminal'])
@@ -255,6 +220,7 @@ Route::middleware(['auth', 'verified', 'premium:terminal'])->group(function () {
 });
 
 Route::get('/api/terminal/flow-sme/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalFlowController::class, 'show'])
+    ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('terminal.flow-sme');
 
 Route::get('/api/terminal/content/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalContentController::class, 'show'])
