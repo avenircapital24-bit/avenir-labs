@@ -63,10 +63,10 @@ class SyncMissingYFinancePricesCommand extends Command
             }
 
             // Fetch historical OHLC from Yahoo Finance
-            $hist = $marketService->getHistoricalData($symClean, $range);
+            $hist = $marketService->getHistoricalData($symClean, $range, dailyImport: true);
             if (!empty($hist['points'])) {
                 // Dispatch job directly synchronously during artisan command execution
-                (new PersistYFinanceStockPricesJob($symClean, $hist['points']))->handle();
+                (new PersistYFinanceStockPricesJob($symClean, $hist['points'], '1d'))->handle();
                 $syncedCount++;
             }
 
