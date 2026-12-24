@@ -1,0 +1,875 @@
+{
+ "versi": 1,
+ "emiten": {
+  "AADI": {
+   "sumber": [
+    {
+     "id": "LT2025",
+     "judul": "Laporan Tahunan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://adaroindonesia.com/app/webroot/upload/files/Laporan%20Tahunan/AADI%20Annual%20Report%202025.pdf"
+    },
+    {
+     "id": "LK3Q26",
+     "judul": "Laporan keuangan 3Q26",
+     "tahun": 2026,
+     "per": "2026-09-30",
+     "url": "https://www.adaroindonesia.com/app/webroot/upload/files/Kinerja_perusahaan/FS%20Adaro%20Andalan%20Indonesia%20Tbk%20-%2030%20September%202026_full.pdf"
+    }
+   ],
+   "satuan_aset": "ribu US$",
+   "ringkasan": "AADI adalah perusahaan induk Grup Adaro untuk batu bara termal. Anak usahanya menambang di Kalimantan dan Sumatera Selatan, lalu mengangkut dan memuat batu bara lewat armada tongkang dan terminal sendiri. Grup ini juga mengelola air, lahan, dan pembangkit listrik.",
+   "fakta": {
+    "nama": {
+     "nilai": "PT Adaro Andalan Indonesia Tbk",
+     "sumber": "LT2025",
+     "hlm": "16"
+    },
+    "bidang_usaha": {
+     "nilai": "Perusahaan induk dengan anak usaha di pertambangan batu bara, jasa pertambangan, pengelolaan air, ketenagalistrikan, dan pengangkutan",
+     "sumber": "LT2025",
+     "hlm": "16"
+    },
+    "alamat": {
+     "nilai": "Cyber 2 Tower Lt. 26, Jl. H.R. Rasuna Said Blok X-5 No. 13, Jakarta 12950",
+     "sumber": "LT2025",
+     "hlm": "16"
+    },
+    "telepon": {
+     "nilai": "+62 21 2553 3065",
+     "sumber": "LT2025",
+     "hlm": "16"
+    },
+    "email": {
+     "nilai": "investor.relations@adaro.com",
+     "sumber": "LT2025",
+     "hlm": "16"
+    },
+    "situs": {
+     "nilai": "www.adaroindonesia.com",
+     "sumber": "LT2025",
+     "hlm": "16"
+    },
+    "tanggal_pendirian": {
+     "nilai": "2004-12-01",
+     "sumber": "LT2025",
+     "hlm": "16"
+    },
+    "tanggal_pencatatan": {
+     "nilai": "2024-12-05",
+     "sumber": "LT2025",
+     "hlm": "16"
+    },
+    "modal_disetor": {
+     "nilai": "Rp24.334.036.750.000",
+     "sumber": "LT2025",
+     "hlm": "16"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Datindo Entrycom",
+     "sumber": "LT2025",
+     "hlm": "16"
+    },
+    "akuntan_publik": {
+     "nilai": "Rintis, Jumadi, Rianto & Rekan (PwC)",
+     "sumber": "LT2025",
+     "hlm": "17"
+    },
+    "karyawan_tetap": {
+     "nilai": "2.982",
+     "sumber": "LK3Q26",
+     "hlm": "Lamp. 5/5"
+    }
+   },
+   "orang": [
+    {
+     "badan": "direksi",
+     "nama": "Julius Aslan",
+     "jabatan": "Direktur Utama",
+     "independen": null,
+     "dasar": "Akta No. 1, 3 September 2024",
+     "sumber": "LT2025",
+     "hlm": "96"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Lie Luckman",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": "Akta No. 1, 3 September 2024",
+     "sumber": "LT2025",
+     "hlm": "97"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Priyadi",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": "Akta No. 1, 3 September 2024",
+     "sumber": "LT2025",
+     "hlm": "98"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Susanti",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": "Akta No. 1, 3 September 2024",
+     "sumber": "LT2025",
+     "hlm": "99"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Budi Bowoleksono",
+     "jabatan": "Komisaris Utama",
+     "independen": true,
+     "dasar": "Akta No. 1, 3 September 2024",
+     "sumber": "LT2025",
+     "hlm": "94"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Primus Dorimulu",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": "Akta No. 1, 3 September 2024",
+     "sumber": "LT2025",
+     "hlm": "95"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Budi Bowoleksono",
+     "jabatan": "Ketua",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "280"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Ignatius Robby Sani",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "280"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Lindawati Gani",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "280"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Ray Aryaputra",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": "Keputusan Direksi, 12 September 2024",
+     "sumber": "LT2025",
+     "hlm": "196"
+    }
+   ],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Adaro Indonesia",
+     "kegiatan": "Pertambangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "1992",
+     "persen": 88.47,
+     "total_aset": 1645056,
+     "sumber": "LT2025",
+     "hlm": "280"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Dianlia Setyamukti",
+     "kegiatan": "Investasi",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 99.99,
+     "total_aset": 37593,
+     "sumber": "LT2025",
+     "hlm": "280"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Viscaya Investments",
+     "kegiatan": "Investasi",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 99.99,
+     "total_aset": 230260,
+     "sumber": "LT2025",
+     "hlm": "280"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "Arindo Holdings (Mauritius) Ltd",
+     "kegiatan": "Investasi",
+     "kedudukan": "Mauritius",
+     "mulai_komersial": "2005",
+     "persen": 90.0,
+     "total_aset": 1582659,
+     "sumber": "LT2025",
+     "hlm": "280"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Adaro Logistics",
+     "kegiatan": "Jasa",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2015",
+     "persen": 99.99,
+     "total_aset": 778088,
+     "sumber": "LT2025",
+     "hlm": "280"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Mustika Indah Permai",
+     "kegiatan": "Pertambangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2019",
+     "persen": 75.0,
+     "total_aset": 218768,
+     "sumber": "LT2025",
+     "hlm": "280"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Adaro Persada Mandiri",
+     "kegiatan": "Jasa",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2006",
+     "persen": 90.59,
+     "total_aset": 76428,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Adaro Mining Technologies",
+     "kegiatan": "Jasa",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2023",
+     "persen": 99.99,
+     "total_aset": 19535,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Paramitha Cipta Sarana",
+     "kegiatan": "Pertambangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2024",
+     "persen": 75.0,
+     "total_aset": 78360,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Adaro Tirta Mandiri",
+     "kegiatan": "Kantor pusat dan perdagangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2019",
+     "persen": 99.02,
+     "total_aset": 106362,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Semesta Centramas",
+     "kegiatan": "Pertambangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2014",
+     "persen": 75.0,
+     "total_aset": 141525,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Laskar Semesta Alam",
+     "kegiatan": "Pertambangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2016",
+     "persen": 75.2,
+     "total_aset": 123128,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Pari Coal",
+     "kegiatan": "Pertambangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 64.9,
+     "total_aset": 28660,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Ratah Coal",
+     "kegiatan": "Pertambangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 99.9,
+     "total_aset": 319,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Indoprima Niaga Sejahtera",
+     "kegiatan": "Investasi",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 65.0,
+     "total_aset": 43208,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Kaltara Power Indonesia",
+     "kegiatan": "Penyewaan pembangkit dan jasa penunjang listrik",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 83.99,
+     "total_aset": 746513,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Sarana Daya Mandiri",
+     "kegiatan": "Jasa",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2009",
+     "persen": 30.25,
+     "total_aset": 25319,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Rehabilitasi Lingkungan Indonesia",
+     "kegiatan": "Jasa",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2016",
+     "persen": 90.59,
+     "total_aset": 10547,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Harapan Insani Millenia",
+     "kegiatan": "Kawasan industri",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 90.59,
+     "total_aset": 7923,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Adaro Jasabara Indonesia",
+     "kegiatan": "Jasa",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2007",
+     "persen": 99.99,
+     "total_aset": 11181,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Indonesia Bulk Terminal",
+     "kegiatan": "Jasa pengelolaan terminal",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "1997",
+     "persen": 99.99,
+     "total_aset": 64944,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "Vindoor Investments (Mauritius) Ltd",
+     "kegiatan": "Investasi",
+     "kedudukan": "Mauritius",
+     "mulai_komersial": "2001",
+     "persen": 90.0,
+     "total_aset": 1057976,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "Adaro International (Singapore) Pte Ltd",
+     "kegiatan": "Perdagangan batu bara",
+     "kedudukan": "Singapura",
+     "mulai_komersial": "2001",
+     "persen": 90.0,
+     "total_aset": 791909,
+     "sumber": "LT2025",
+     "hlm": "281"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Maritim Barito Perkasa",
+     "kegiatan": "Pengangkutan laut",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2005",
+     "persen": 99.99,
+     "total_aset": 559881,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Harapan Bahtera Internusa",
+     "kegiatan": "Pengangkutan laut",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2004",
+     "persen": 99.99,
+     "total_aset": 22665,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Puradika Bongkar Muat Makmur",
+     "kegiatan": "Jasa",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2013",
+     "persen": 99.99,
+     "total_aset": 10608,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Indonesia Multi Purpose Terminal",
+     "kegiatan": "Jasa pengelolaan terminal",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2013",
+     "persen": 99.99,
+     "total_aset": 15833,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "Orchard Maritime Logistics Pte Ltd",
+     "kegiatan": "Penanganan dan pengangkutan batu bara",
+     "kedudukan": "Singapura",
+     "mulai_komersial": "2006",
+     "persen": 99.99,
+     "total_aset": 263,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Agri Multi Lestari",
+     "kegiatan": "Peternakan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2016",
+     "persen": 90.59,
+     "total_aset": 5346,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Adaro Tirta Sarana",
+     "kegiatan": "Jasa penunjang pertambangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2021",
+     "persen": 99.02,
+     "total_aset": 42749,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Drupadi Tirta Intan",
+     "kegiatan": "Pengolahan air",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2016",
+     "persen": 99.02,
+     "total_aset": 7146,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Adaro Tirta Gresik",
+     "kegiatan": "Pengolahan air",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2016",
+     "persen": 99.02,
+     "total_aset": 10255,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "Adaro Capital Limited",
+     "kegiatan": "Investasi",
+     "kedudukan": "Malaysia",
+     "mulai_komersial": "2017",
+     "persen": 90.0,
+     "total_aset": 852847,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Alam Sukses Lestari",
+     "kegiatan": "Kehutanan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2018",
+     "persen": 90.59,
+     "total_aset": 2656,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Barito Galangan Nusantara",
+     "kegiatan": "Pembuatan dan perawatan angkutan laut",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2019",
+     "persen": 99.99,
+     "total_aset": 17668,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Hutan Amanah Lestari",
+     "kegiatan": "Kehutanan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2018",
+     "persen": 67.94,
+     "total_aset": 1481,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Adaro Tirta Mentaya",
+     "kegiatan": "Pengolahan air",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2018",
+     "persen": 89.12,
+     "total_aset": 8286,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Adaro Wamco Prima",
+     "kegiatan": "Jasa penunjang pertambangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2019",
+     "persen": 59.41,
+     "total_aset": 13919,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "Adaro Australia Pty Ltd",
+     "kegiatan": "Investasi",
+     "kedudukan": "Australia",
+     "mulai_komersial": "2021",
+     "persen": 90.0,
+     "total_aset": 4787,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Sarana Mekar Pratama",
+     "kegiatan": "Investasi",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 54.99,
+     "total_aset": 25325,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Sarana Multi Talenta",
+     "kegiatan": "Jasa",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2022",
+     "persen": 99.99,
+     "total_aset": 6406,
+     "sumber": "LT2025",
+     "hlm": "282"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Adaro Tirta Wening",
+     "kegiatan": "Jasa penunjang pengelolaan air",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2023",
+     "persen": 99.02,
+     "total_aset": 5252,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Adaro Tirta Brayan",
+     "kegiatan": "Pengolahan air",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2025",
+     "persen": 99.02,
+     "total_aset": 12966,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Adaro Jasa Tirta",
+     "kegiatan": "Jasa penunjang pengelolaan air",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2024",
+     "persen": 99.02,
+     "total_aset": 7121,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Persada Wana Lestari",
+     "kegiatan": "Kehutanan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 90.59,
+     "total_aset": 3,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Cakra Wana Lestari",
+     "kegiatan": "Kehutanan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 90.59,
+     "total_aset": 198,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Mandiri Wana Lestari",
+     "kegiatan": "Kehutanan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 90.59,
+     "total_aset": 4,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Indotama Semesta Manunggal",
+     "kegiatan": "Jasa pertambangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 64.97,
+     "total_aset": 29473,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Indovisi Sentosa Mandiri",
+     "kegiatan": "Kepelabuhan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 64.97,
+     "total_aset": 15159,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Mitra Rimba Indoprima",
+     "kegiatan": "Usaha kehutanan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 64.97,
+     "total_aset": 14,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Indo Mitra Konstruksi",
+     "kegiatan": "Jasa pertambangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 64.97,
+     "total_aset": 99,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Grenex Tirta Mandiri",
+     "kegiatan": "Pengolahan air",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2024",
+     "persen": 74.26,
+     "total_aset": 5540,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Kaltara Power Services",
+     "kegiatan": "Jasa penunjang tenaga listrik",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 83.99,
+     "total_aset": 13761,
+     "sumber": "LT2025",
+     "hlm": "283"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Bhakti Energi Persada",
+     "kegiatan": "Pengangkutan batu bara",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 17.55,
+     "total_aset": null,
+     "sumber": "LK3Q26",
+     "hlm": "Lamp. 5/65",
+     "status": "aktif",
+     "catatan": "18,50% di Laporan Tahunan 2025"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Dumai Tirta Persada",
+     "kegiatan": "Pengolahan air",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 49.0,
+     "total_aset": null,
+     "sumber": "LT2025",
+     "hlm": "347",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Terminal Curah Utama",
+     "kegiatan": "Jasa pemeliharaan fasilitas terminal",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": 49.0,
+     "total_aset": null,
+     "sumber": "LT2025",
+     "hlm": "347",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "Kestrel Coal Group Pty Ltd",
+     "kegiatan": "Pertambangan batu bara kokas",
+     "kedudukan": "Australia",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LK3Q26",
+     "hlm": "Lamp. 5/65",
+     "status": "dilepas",
+     "catatan": "47,99% per 31 Desember 2025, tidak lagi dimiliki per 30 September 2026"
+    }
+   ],
+   "kosong": [],
+   "dicek": "2026-12-24"
+  }
+ }
+}

@@ -905,6 +905,7 @@ class DeskBriefController extends Controller
             return [
                 'symbol' => $symbol,
                 'stock' => $stock,
+                'profileDetail' => app(\App\Services\EmitenProfileService::class)->detail($symbol),
                 'manualInput' => $manualData,
                 'peers' => $peersArr,
                 'ownership' => [
