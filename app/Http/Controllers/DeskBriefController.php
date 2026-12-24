@@ -109,7 +109,6 @@ class DeskBriefController extends Controller
             ->get();
 
         $byDate = [];
-        $existingLastPrice = [];
         foreach ($dbPrices as $p) {
             $cVal = (float) ($p->close ?? 0);
             if ($cVal <= 0) {
@@ -126,13 +125,10 @@ class DeskBriefController extends Controller
                 'close' => $cVal,
                 'vol' => (float) ($p->volume ?? 0),
             ];
-            if ((float) ($p->last_price ?? 0) > 0) {
-                $existingLastPrice[$d] = (float) $p->last_price;
-            }
         }
         ksort($byDate);
 
-        // 2. Detect missing recent trading days or flat/wickless EOD bars & auto-heal via 1Y OHLC
+        // 2. Detect missing recent trading days or flat/wickless EOD bars & supplement the response via 1Y OHLC without writing prices
         $recent = array_slice($byDate, -25, 25, true);
         $flatCount = 0;
         foreach ($recent as $r) {
@@ -153,92 +149,20 @@ class DeskBriefController extends Controller
                 $hist = $marketService->getHistoricalData($symbol, '1Y');
                 if (!empty($hist['points'])) {
                     Cache::put($syncCacheKey, true, 900);
-                    $toUpsert = [];
-                    $now = now();
-                    $points = $hist['points'];
-                    usort($points, static fn (array $a, array $b): int => ((int) ($a['time'] ?? 0)) <=> ((int) ($b['time'] ?? 0)));
-                    $prevClose = 0.0;
-
-                    foreach ($points as $pt) {
-                        if (empty($pt['time'])) {
+                    foreach ($hist['points'] as $pt) {
+                        if (empty($pt['time']) || ($pt['close'] ?? 0) <= 0) {
                             continue;
                         }
                         $d = \Carbon\Carbon::createFromTimestamp((int) $pt['time'], 'Asia/Jakarta')->toDateString();
-                        $c = (float) ($pt['close'] ?? 0);
-                        if ($c <= 0) {
-                            continue;
-                        }
-                        $o = (float) ($pt['open'] ?? 0) > 0 ? (float) $pt['open'] : $c;
-                        $h = (float) ($pt['high'] ?? 0) > 0 ? max((float) $pt['high'], $o, $c) : max($o, $c);
-                        $l = (float) ($pt['low'] ?? 0) > 0 ? min((float) $pt['low'], $o, $c) : min($o, $c);
-                        $v = (float) ($pt['volume'] ?? 0);
-
-                        $effectivePrevClose = $prevClose;
-                        if ($effectivePrevClose <= 0 && !empty($byDate)) {
-                            foreach ($byDate as $existingDate => $existingRow) {
-                                if ($existingDate < $d && $existingRow['close'] > 0) {
-                                    $effectivePrevClose = $existingRow['close'];
-                                }
-                            }
-                        }
-                        if ($effectivePrevClose <= 0) {
-                            $effectivePrevClose = $o;
-                        }
-
-                        if (!isset($byDate[$d])) {
-                            $byDate[$d] = ['open' => $o, 'high' => $h, 'low' => $l, 'close' => $c, 'vol' => $v];
-                            $toUpsert[] = [
-                                'kode' => $symbol,
-                                'date' => $d,
-                                'open' => $o,
-                                'high' => $h,
-                                'low' => $l,
-                                'close' => $c,
-                                'last_price' => $effectivePrevClose,
-                                'volume' => (int) round($v),
-                                'source' => 'yfinance',
-                                'price_type' => 'close',
-                                'created_at' => $now,
-                                'updated_at' => $now,
-                            ];
-                        } elseif (abs($byDate[$d]['close'] - $c) / max(1.0, $c) < 0.05) {
-                            $finalC = $byDate[$d]['close'] > 0 ? $byDate[$d]['close'] : $c;
-                            $finalH = max($h, $o, $finalC);
-                            $finalL = min($l, $o, $finalC);
-                            $finalV = $byDate[$d]['vol'] > 0 ? $byDate[$d]['vol'] : $v;
-                            $finalLastPrice = ($existingLastPrice[$d] ?? 0) > 0 ? $existingLastPrice[$d] : $effectivePrevClose;
-                            $byDate[$d] = ['open' => $o, 'high' => $finalH, 'low' => $finalL, 'close' => $finalC, 'vol' => $finalV];
-                            $toUpsert[] = [
-                                'kode' => $symbol,
-                                'date' => $d,
-                                'open' => $o,
-                                'high' => $finalH,
-                                'low' => $finalL,
-                                'close' => $finalC,
-                                'last_price' => $finalLastPrice,
-                                'volume' => (int) round($finalV),
-                                'source' => 'yfinance',
-                                'price_type' => 'close',
-                                'created_at' => $now,
-                                'updated_at' => $now,
-                            ];
-                        }
-
-                        $prevClose = isset($byDate[$d]) ? $byDate[$d]['close'] : $c;
-                    }
-
-                    if (!empty($toUpsert)) {
-                        try {
-                            foreach (array_chunk($toUpsert, 200) as $chunk) {
-                                DB::table('stock_prices')->upsert(
-                                    $chunk,
-                                    ['kode', 'date'],
-                                    ['open', 'high', 'low', 'close', 'last_price', 'volume', 'updated_at']
-                                );
-                            }
-                        } catch (\Throwable $e) {
-                            \Illuminate\Support\Facades\Log::warning("realtimeChart OHLC persist warning for {$symbol}: " . $e->getMessage());
-                        }
+                        $c = (float) $pt['close'];
+                        $o = (float) ($pt['open'] ?? $c);
+                        $byDate[$d] ??= [
+                            'open' => $o,
+                            'high' => max((float) ($pt['high'] ?? $c), $o, $c),
+                            'low' => min((float) ($pt['low'] ?? $c), $o, $c),
+                            'close' => $c,
+                            'vol' => (float) ($pt['volume'] ?? 0),
+                        ];
                     }
                 }
             } catch (\Throwable $e) {

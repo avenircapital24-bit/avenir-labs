@@ -17,6 +17,7 @@ class PersistYFinanceStockPricesJob implements ShouldQueue
 
     protected string $symbol;
     protected array $points;
+    protected ?string $interval = null;
 
     /**
      * Create a new job instance.
@@ -24,8 +25,9 @@ class PersistYFinanceStockPricesJob implements ShouldQueue
      * @param string $symbol
      * @param array $points OHLC points with keys: time, open, high, low, close
      */
-    public function __construct(string $symbol, array $points)
+    public function __construct(string $symbol, array $points, ?string $interval = null)
     {
+        $this->interval = $interval;
         $this->symbol = strtoupper(trim(str_replace('.JK', '', $symbol)));
         $this->points = $points;
     }
@@ -35,7 +37,7 @@ class PersistYFinanceStockPricesJob implements ShouldQueue
      */
     public function handle(): void
     {
-        if (empty($this->symbol) || empty($this->points)) {
+        if ($this->interval !== '1d' || empty($this->symbol) || empty($this->points)) {
             return;
         }
 
@@ -84,11 +86,7 @@ class PersistYFinanceStockPricesJob implements ShouldQueue
                 // Chunk to prevent large SQL queries
                 $chunks = array_chunk($upsertData, 200);
                 foreach ($chunks as $chunk) {
-                    DB::table('stock_prices')->upsert(
-                        $chunk,
-                        ['kode', 'date'],
-                        ['open', 'high', 'low', 'close', 'last_price', 'source', 'updated_at']
-                    );
+                    DB::table('stock_prices')->insertOrIgnore($chunk);
                 }
             }
         } catch (\Exception $e) {
