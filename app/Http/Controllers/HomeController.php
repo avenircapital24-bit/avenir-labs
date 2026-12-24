@@ -177,6 +177,7 @@ class HomeController extends Controller
             
             $authorProfilePos = $r->author_id ? ($authorPositions[$r->author_id] ?? null) : null;
             $r->author_role = $authorProfilePos ?: ($r->author_role ?: ($r->author && $r->author->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst'));
+            $r->author?->asPublicAuthor();
 
             return $r;
         });
@@ -389,9 +390,9 @@ class HomeController extends Controller
                 'upside' => $research->upside,
                 'report_type' => $research->report_type,
                 'is_premium' => (bool) $research->is_premium,
-                'pdf_path' => $isUnlocked ? $research->pdf_path : null,
+                'has_pdf' => $isUnlocked && $research->has_pdf,
                 'content' => $content,
-                'author' => $research->author,
+                'author' => $research->author?->asPublicAuthor(),
                 'author_role' => $authorRole,
                 'created_at' => $research->created_at ? $research->created_at->translatedFormat('d F Y') : null,
                 'is_paid' => (bool) $research->is_premium,
@@ -457,6 +458,10 @@ class HomeController extends Controller
             ->inRandomOrder()
             ->take(5)
             ->get();
+
+        foreach ([$articles, $editorPicks, $trendingArticles] as $list) {
+            $list->each(fn ($article) => $article->getRelation('author')?->asPublicAuthor());
+        }
 
         // Topik Populer
         $populerTopics = \Illuminate\Support\Facades\DB::table('articles')
@@ -621,6 +626,8 @@ class HomeController extends Controller
                 'date' => $comment->created_at->diffForHumans(),
             ];
         });
+
+        $article->getRelation('author')?->asPublicAuthor();
 
         $relatedArticles = Article::query()
             ->where('status', 'published')
@@ -817,7 +824,7 @@ class HomeController extends Controller
                     'published_time' => $news->published_at ? $news->published_at->format('H:i') : null,
                     'created_at' => $news->created_at ? $news->created_at->format('d M Y H:i') : null,
                     'cover_image' => $news->cover_image,
-                    'author' => $news->author,
+                    'author' => $news->author?->asPublicAuthor(),
                     'is_paid' => (bool)$news->is_paid,
                     'is_featured' => (bool)$news->is_featured,
                 ];
@@ -982,6 +989,8 @@ class HomeController extends Controller
                 'published_at' => $item->published_at?->format('d M Y'),
                 'is_paid' => (bool) $item->is_paid,
             ]);
+
+        $news->author?->asPublicAuthor();
 
         $robotsDirective = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
 
@@ -1475,7 +1484,7 @@ class HomeController extends Controller
             }
         }
 
-        if ($research->is_premium && !$isSubscriber && !$isUnlocked) {
+        if ($research->is_premium && !$isSubscriber && !$isUnlocked && $research->author_id !== auth()->id()) {
             abort(403, 'Anda belum memiliki akses untuk mengunduh laporan ini.');
         }
 
@@ -1483,10 +1492,9 @@ class HomeController extends Controller
             abort(404, 'File PDF tidak ditemukan.');
         }
 
-        $relativePath = str_replace('/storage/', '', $research->pdf_path);
-        $absolutePath = storage_path('app/public/' . $relativePath);
+        $absolutePath = \App\Services\ResearchPdf::resolve($research->pdf_path);
 
-        if (!file_exists($absolutePath)) {
+        if (!$absolutePath) {
             abort(404, 'File PDF tidak ditemukan di server.');
         }
 
@@ -1497,7 +1505,7 @@ class HomeController extends Controller
             $pageCount = $pdf->setSourceFile($absolutePath);
         } catch (\Exception $e) {
             // Jika ada error (misal versi PDF terlalu baru), kirim file asli saja
-            return response()->download($absolutePath, $research->slug . '.pdf');
+            return response()->download($absolutePath, $research->slug . '.pdf', ['Cache-Control' => 'private, no-store']);
         }
 
         $logoPath = public_path('images/logo.png');
@@ -1537,8 +1545,11 @@ class HomeController extends Controller
         $filename = $research->slug ? $research->slug . '.pdf' : 'Katalog-Riset.pdf';
         
         // Output ke browser sebagai download
-        $pdf->Output('D', $filename);
-        exit;
+        return response($pdf->Output('S'), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => \Symfony\Component\HttpFoundation\HeaderUtils::makeDisposition('attachment', $filename, 'Katalog-Riset.pdf'),
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     /**

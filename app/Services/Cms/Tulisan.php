@@ -94,7 +94,10 @@ class Tulisan
     public static function baris(string $jenis, Model $row): array
     {
         $a = $row->attributesToArray();
-        unset($a['position_disclosure'], $a['created_at'], $a['updated_at'], $a['author'], $a['revenue'], $a['patmi'], $a['sales'], $a['price'], $a['date'], $a['first_published_at'], $a['is_editor_pick']);
+        unset($a['position_disclosure'], $a['created_at'], $a['updated_at'], $a['author'], $a['revenue'], $a['patmi'], $a['sales'], $a['price'], $a['date'], $a['first_published_at'], $a['has_pdf'], $a['is_editor_pick']);
+        if ($jenis === 'katalog') {
+            $a['pdf_path'] = self::tautanPdf($row);
+        }
         $jadwal = $row->status === JadwalTerbit::STATUS;
         $waktu = self::waktu($row);
 
@@ -104,6 +107,12 @@ class Tulisan
             'published_at' => $waktu?->format('Y-m-d H:i:s'),
             'rev' => self::rev($row),
         ]);
+    }
+
+    /** PDF riset cuma dibuka lewat jalur unduh yang memeriksa hak akses. Tanda di belakangnya berubah kalau berkasnya diganti. */
+    public static function tautanPdf(Model $row): ?string
+    {
+        return $row->pdf_path ? route('katalog.download', $row->id, false).'#'.substr(sha1($row->pdf_path), 0, 8) : null;
     }
 
     /** Tanda versi, supaya simpan dari dua orang tidak saling menimpa. */

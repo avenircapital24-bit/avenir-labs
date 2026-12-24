@@ -7,6 +7,8 @@ use App\Models\Research;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 
 class TulisanTest extends CmsTestCase
@@ -152,5 +154,38 @@ class TulisanTest extends CmsTestCase
         $this->kirim('/admin/articles/upload-editor-image', [], ['image' => UploadedFile::fake()->create('a.txt', 5)])->assertStatus(422);
         $this->actingAs($this->akun('Pembaca', 'user'))->kirim('/admin/cms/tulisan/news', $isi)->assertForbidden();
         $this->call('POST', '/admin/cms/tulisan/news', [], [], [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_LENGTH' => 1 << 40])->assertStatus(413)->assertJsonStructure(['message']);
+    }
+
+    public function test_pdf_riset_disimpan_tertutup_dan_tidak_hilang_waktu_tulisannya_disimpan_lagi(): void
+    {
+        $semula = $this->app->storagePath();
+        $tmp = sys_get_temp_dir().'/avenir-pdf-'.bin2hex(random_bytes(6));
+        $this->app->useStoragePath($tmp);
+        config(['filesystems.disks.local.root' => $tmp.'/app/private', 'filesystems.disks.public.root' => $tmp.'/app/public']);
+        Storage::forgetDisk(['local', 'public']);
+        try {
+            $this->actingAs($this->admin)->post('/admin/cms/tulisan/katalog', ['title' => 'Riset PDF', 'status' => 'published', 'format_type' => 'pdf', 'seo_manual' => '[]', 'pdf' => UploadedFile::fake()->createWithContent('a.pdf', "%PDF-1.4\n%%EOF")], ['Accept' => 'application/json'])->assertOk();
+            $r = Research::where('title', 'Riset PDF')->firstOrFail();
+            $this->assertStringStartsWith('reports/', $r->pdf_path);
+            $this->assertFileExists("$tmp/app/private/$r->pdf_path");
+            $this->assertFileDoesNotExist("$tmp/app/public/$r->pdf_path");
+
+            // Editor dan panel review dapat tautan unduh, bukan lokasi berkasnya
+            $tautan = "/katalog/$r->id/download#".substr(sha1($r->pdf_path), 0, 8);
+            $baris = $this->getJson("/admin/cms/tulisan/katalog/$r->id")->assertOk()->assertDontSee($r->pdf_path, false)->json('baris');
+            $this->assertSame($tautan, $baris['pdf_path']);
+            $this->assertSame($tautan, $this->getJson("/admin/cms/isi/katalog/$r->id")->assertOk()->json('pdf'));
+            $this->actingAs($this->tim)->get("/katalog/$r->id/download")->assertOk();
+            $this->actingAs($this->akun('Pembaca', 'user'))->get("/katalog/$r->id/download")->assertForbidden();
+
+            $isi = ['id' => $r->id, 'title' => 'Riset PDF', 'status' => 'published', 'format_type' => 'pdf'];
+            $this->simpan('katalog', $isi + ['pdf_aksi' => 'tetap'])->assertOk();
+            $this->assertSame($r->pdf_path, $r->fresh()->pdf_path);
+            $this->simpan('katalog', $isi + ['pdf_aksi' => 'hapus'])->assertOk();
+            $this->assertNull($r->fresh()->pdf_path);
+        } finally {
+            $this->app->useStoragePath($semula);
+            File::deleteDirectory($tmp);
+        }
     }
 }

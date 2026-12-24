@@ -8,6 +8,7 @@ use App\Models\Research;
 use App\Services\Cms\JadwalTerbit;
 use App\Services\Cms\Tulisan;
 use App\Services\ImageService;
+use App\Services\ResearchPdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -83,7 +84,7 @@ class TulisanController extends Controller
         }
         if ($jenis === 'katalog') {
             if ($request->hasFile('pdf')) {
-                $data['pdf_path'] = '/storage/'.$request->file('pdf')->store('reports', 'public');
+                $data['pdf_path'] = ResearchPdf::store($request->file('pdf'), true);
             } elseif ($row->exists && $request->input('pdf_aksi') === 'hapus') {
                 $data['pdf_path'] = null;
             }

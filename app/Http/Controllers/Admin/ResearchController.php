@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Research;
+use App\Services\ResearchPdf;
 use App\Services\ImageService; //Convert image to webp
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -123,7 +124,7 @@ class ResearchController extends Controller
             'format_type' => 'nullable|string|in:pdf,html',
             'status' => 'nullable|string|in:published,draft,pending_approval',
             'is_premium' => 'boolean',
-            'pdf_path' => 'nullable',
+            'pdf_path' => 'nullable|file|mimes:pdf',
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
@@ -153,7 +154,7 @@ class ResearchController extends Controller
         }
 
         if ($request->hasFile('pdf_path')) {
-            $validated['pdf_path'] = '/storage/' . $request->file('pdf_path')->store('reports', 'public');
+            $validated['pdf_path'] = ResearchPdf::store($request->file('pdf_path'), true);
         }
 
         if ($request->hasFile('image')) {
@@ -214,7 +215,7 @@ class ResearchController extends Controller
             'status' => 'nullable|string',
             'rejection_reason' => 'nullable|string',
             'is_premium' => 'boolean',
-            'pdf_path' => 'nullable',
+            'pdf_path' => 'nullable|file|mimes:pdf',
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
@@ -242,7 +243,7 @@ class ResearchController extends Controller
         }
 
         if ($request->hasFile('pdf_path')) {
-            $validated['pdf_path'] = '/storage/' . $request->file('pdf_path')->store('reports', 'public');
+            $validated['pdf_path'] = ResearchPdf::store($request->file('pdf_path'), true);
         } elseif ($request->has('pdf_path') && $request->pdf_path === null) {
             $validated['pdf_path'] = null; // Allow clearing
         } else {

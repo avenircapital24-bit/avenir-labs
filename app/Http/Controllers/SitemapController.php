@@ -6,11 +6,17 @@ use App\Models\Article;
 use App\Models\News;
 use App\Models\Page;
 use App\Models\Research;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class SitemapController extends Controller
 {
+    /** Google News hanya membaca berita 2 hari terakhir. Sisanya masuk sitemap-news-archive.xml. */
+    private const LATEST_NEWS_HOURS = 48;
+    private const LATEST_NEWS_LIMIT = 500;
+
     /**
      * Get the canonical base URL without trailing slash or www.
      */
@@ -54,6 +60,10 @@ class SitemapController extends Controller
         $xml .= "    <loc>{$baseUrl}/sitemap-news.xml</loc>\n";
         $xml .= "    <lastmod>{$newsLastMod}</lastmod>\n";
         $xml .= "  </sitemap>\n";
+        $xml .= "  <sitemap>\n";
+        $xml .= "    <loc>{$baseUrl}/sitemap-news-archive.xml</loc>\n";
+        $xml .= "    <lastmod>{$newsLastMod}</lastmod>\n";
+        $xml .= "  </sitemap>\n";
         $xml .= '</sitemapindex>';
 
         return response($xml, 200, [
@@ -63,7 +73,7 @@ class SitemapController extends Controller
     }
 
     /**
-     * Generate XML Sitemap for specific section (main, articles, news).
+     * Generate XML Sitemap for specific section (main, articles, news, news-archive).
      */
     public function section(string $type): Response
     {
@@ -73,6 +83,7 @@ class SitemapController extends Controller
             'main' => $this->mainSitemap($baseUrl),
             'articles' => $this->articlesSitemap($baseUrl),
             'news' => $this->newsSitemap($baseUrl),
+            'news-archive' => $this->newsArchiveSitemap($baseUrl),
             default => abort(404),
         };
     }
@@ -98,12 +109,19 @@ class SitemapController extends Controller
             ['loc' => $baseUrl . '/kode-etik-analis',   'changefreq' => 'monthly', 'priority' => '0.4'],
         ];
 
-        $researches = Research::select(['slug', 'updated_at', 'date'])
+        $researches = Research::select(['slug', 'canonical_url', 'updated_at', 'date'])
+            ->where('status', 'published')
             ->whereNotNull('slug')
             ->where('slug', '!=', '')
-            ->where('status', 'published')
             ->latest('date')
             ->get();
+
+        // Sama dengan aturan 301 di HomeController::katalogDetail: slug berakhiran kode 13 digit
+        // hanya dialihkan kalau versi tanpa kodenya benar-benar ada.
+        $cleanSlugs = $researches->pluck('slug')
+            ->filter(fn ($slug) => preg_match('/-[a-f0-9]{13}$/', $slug))
+            ->map(fn ($slug) => preg_replace('/-[a-f0-9]{13}$/', '', $slug));
+        $existingCleanSlugs = Research::whereIn('slug', $cleanSlugs->unique()->values())->pluck('slug')->flip();
 
         $cmsPages = Page::select(['slug', 'updated_at'])
             ->where('is_active', true)
@@ -122,8 +140,8 @@ class SitemapController extends Controller
         $seenResearchSlugs = [];
         foreach ($researches as $research) {
             if (empty($research->slug)) continue;
-            // Reject legacy slugs ending in hex hash (e.g. -652a1b2c3d4e5) that redirect
-            if (preg_match('/-[a-f0-9]{8,}$/', $research->slug)) continue;
+            if (preg_match('/^(.*)-[a-f0-9]{13}$/', $research->slug, $m) && $existingCleanSlugs->has($m[1])) continue;
+            if ($this->hasForeignCanonical($research, '/katalog/' . $research->slug)) continue;
             if (isset($seenResearchSlugs[$research->slug])) continue;
             $seenResearchSlugs[$research->slug] = true;
 
@@ -150,12 +168,15 @@ class SitemapController extends Controller
      */
     private function articlesSitemap(string $baseUrl): Response
     {
-        $articles = Article::select(['slug', 'updated_at', 'published_at'])
+        $articles = Article::select(['id', 'title', 'slug', 'canonical_url', 'updated_at', 'published_at'])
             ->where('status', 'published')
             ->whereNotNull('slug')
             ->where('slug', '!=', '')
             ->latest('published_at')
             ->get();
+
+        $articles = $this->withoutRedirectingDuplicates($articles, Article::class);
+        $emptyIds = $this->emptyArticleIds();
 
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . PHP_EOL;
@@ -163,8 +184,8 @@ class SitemapController extends Controller
         $seenArticleSlugs = [];
         foreach ($articles as $article) {
             if (empty($article->slug)) continue;
-            // Skip duplicate slugs with numerical suffix (-2, -3) that return 301 redirects
-            if (preg_match('/-\d+$/', $article->slug)) continue;
+            if (isset($emptyIds[$article->id])) continue;
+            if ($this->hasForeignCanonical($article, '/artikel/' . $article->slug)) continue;
             if (isset($seenArticleSlugs[$article->slug])) continue;
             $seenArticleSlugs[$article->slug] = true;
 
@@ -184,38 +205,11 @@ class SitemapController extends Controller
 
     /**
      * News sitemap: Google News-compliant XML sitemap.
-     * Prioritizes high-quality in-house, featured, or substantial news.
-     * Excludes thin syndicated RSS snippets and duplicate redirected slugs to protect crawl budget and indexing score.
+     * Eligible news from the last 48 hours only (see eligibleNews()); the rest is in sitemap-news-archive.xml.
      */
     private function newsSitemap(string $baseUrl): Response
     {
-        $newsItems = News::select(['id', 'title', 'slug', 'updated_at', 'published_at', 'author_id', 'is_paid', 'content'])
-            ->where('status', 'published')
-            ->whereNotNull('slug')
-            ->where('slug', '!=', '')
-            ->where(function ($query) {
-                // Pre-filter: hanya berita in-house, premium, atau konten yang ada isinya
-                $query->whereNotNull('author_id')
-                    ->orWhere('is_paid', 1)
-                    ->orWhereRaw('LENGTH(content) >= 300');
-            })
-            ->latest('published_at')
-            ->limit(700)
-            ->get()
-            ->filter(function ($news) {
-                if (empty($news->slug) || preg_match('/-\d+$/', $news->slug)) {
-                    return false;
-                }
-
-                // Wajib lolos aturan indexing (TIDAK BOLEH thin content yang ber-noindex masuk ke sitemap)
-                $rawContent = (string) ($news->content ?? '');
-                $cleanText = trim(strip_tags($rawContent));
-                $isThin = empty($news->author_id) && ! $news->is_paid && mb_strlen($cleanText) < 300;
-
-                return ! $isThin;
-            })
-            ->values()
-            ->take(500);
+        $newsItems = $this->latestNews($this->eligibleNews());
 
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . PHP_EOL;
@@ -241,7 +235,7 @@ class SitemapController extends Controller
             $xml .= "    <priority>0.8</priority>\n";
             $xml .= "    <news:news>\n";
             $xml .= "      <news:publication>\n";
-            $xml .= "        <news:name>Avenir News</news:name>\n";
+            $xml .= "        <news:name>Avenir Research</news:name>\n";
             $xml .= "        <news:language>id</news:language>\n";
             $xml .= "      </news:publication>\n";
             $xml .= "      <news:publication_date>{$pubDate}</news:publication_date>\n";
@@ -278,16 +272,9 @@ class SitemapController extends Controller
             ->latest('published_at')
             ->limit(100)
             ->get()
-            ->filter(function ($news) {
-                if (empty($news->slug) || preg_match('/-\d+$/', $news->slug)) {
-                    return false;
-                }
-                $rawContent = (string) ($news->content ?? '');
-                $cleanText = trim(strip_tags($rawContent));
-                $isThin = empty($news->author_id) && ! $news->is_paid && mb_strlen($cleanText) < 300;
-                return ! $isThin;
-            })
-            ->values()
+            ->filter(fn ($news) => ! $this->isThinSyndicatedNews($news))
+            ->values();
+        $newsItems = $this->withoutRedirectingDuplicates($newsItems, News::class)
             ->take(60);
 
         $latestItem = $newsItems->first();
@@ -351,6 +338,130 @@ class SitemapController extends Controller
             'Content-Type' => 'application/rss+xml; charset=utf-8',
             'Cache-Control' => 'public, max-age=1800, s-maxage=1800',
         ]);
+    }
+
+    /**
+     * Arsip berita: berita layak yang sudah tidak termuat di sitemap-news.xml.
+     */
+    private function newsArchiveSitemap(string $baseUrl): Response
+    {
+        $eligible = $this->eligibleNews();
+        $latestIds = $this->latestNews($eligible)->pluck('id')->flip();
+
+        $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . PHP_EOL;
+
+        foreach ($eligible->reject(fn ($news) => $latestIds->has($news->id)) as $news) {
+            $lastmod = ($news->updated_at ?? $news->published_at ?? now())->toAtomString();
+            $xml .= $this->urlEntry($baseUrl . '/news/' . $news->slug, $lastmod, 'monthly', '0.5');
+        }
+
+        $xml .= '</urlset>';
+
+        return response($xml, 200, [
+            'Content-Type' => 'application/xml; charset=utf-8',
+            'Cache-Control' => 'public, max-age=3600, s-maxage=3600',
+        ]);
+    }
+
+    /**
+     * Semua berita yang layak masuk sitemap, terbaru dulu: tulisan tim Avenir, berita premium,
+     * dan berita lain yang isinya minimal 300 karakter. Cuplikan RSS pendek tidak ikut.
+     */
+    private function eligibleNews(): Collection
+    {
+        $columns = ['id', 'title', 'slug', 'canonical_url', 'updated_at', 'published_at', 'author_id', 'is_paid'];
+        $published = fn () => News::where('status', 'published')->whereNotNull('slug')->where('slug', '!=', '');
+
+        $ownNews = $published()->select($columns)
+            ->where(fn ($query) => $query->whereNotNull('author_id')->orWhere('is_paid', 1))
+            ->get();
+
+        // Isi berita cuma dibaca untuk kelompok ini, karena kelayakannya bergantung pada panjang teks.
+        $longNews = $published()->select([...$columns, 'content'])
+            ->whereNull('author_id')
+            ->where(fn ($query) => $query->where('is_paid', 0)->orWhereNull('is_paid'))
+            ->whereRaw('LENGTH(content) >= 300')
+            ->get()
+            ->filter(fn ($news) => ! $this->isThinSyndicatedNews($news));
+
+        return $this->withoutRedirectingDuplicates($ownNews->concat($longNews), News::class)
+            ->reject(fn ($news) => $this->hasForeignCanonical($news, '/news/' . $news->slug))
+            ->unique('slug')
+            ->sortByDesc(fn ($news) => [$news->published_at?->timestamp ?? 0, $news->id])
+            ->values();
+    }
+
+    private function latestNews(Collection $eligible): Collection
+    {
+        $cutoff = now()->subHours(self::LATEST_NEWS_HOURS);
+
+        return $eligible->filter(fn ($news) => $news->published_at && $news->published_at->gte($cutoff))
+            ->take(self::LATEST_NEWS_LIMIT)
+            ->values();
+    }
+
+    private function isThinSyndicatedNews(News $news): bool
+    {
+        return empty($news->author_id)
+            && ! $news->is_paid
+            && mb_strlen(trim(strip_tags((string) $news->content))) < 300;
+    }
+
+    /**
+     * Buang slug kembar (judul-2, judul-3) yang dijawab 301 oleh HomeController::artikelDetail dan newsDetail,
+     * yaitu yang slug dasarnya terbit dengan judul yang sama. Angka di akhir judul, seperti
+     * "target-ihsg-2027", bukan tanda kembar dan harus tetap masuk.
+     *
+     * @param  class-string<Model>  $model
+     */
+    private function withoutRedirectingDuplicates(Collection $items, string $model): Collection
+    {
+        $baseSlugOf = fn ($slug) => preg_match('/^(.*)-\d+$/', (string) $slug, $m) ? $m[1] : null;
+
+        $titlesByBaseSlug = $items->map(fn ($item) => $baseSlugOf($item->slug))->filter()->unique()
+            ->chunk(500)
+            ->flatMap(fn ($slugs) => $model::where('status', 'published')
+                ->whereIn('slug', $slugs->values())
+                ->get(['slug', 'title'])
+                ->mapWithKeys(fn ($base) => ['s:' . $base->slug => trim((string) $base->title)])
+                ->all());
+
+        return $items->reject(function ($item) use ($baseSlugOf, $titlesByBaseSlug) {
+            $base = $baseSlugOf($item->slug);
+
+            return $base !== null && $titlesByBaseSlug->get('s:' . $base) === trim((string) $item->title);
+        })->values();
+    }
+
+    /**
+     * Canonical yang diisi manual ke halaman lain berarti halaman ini bukan versi utamanya.
+     */
+    private function hasForeignCanonical(Model $item, string $ownPath): bool
+    {
+        if (empty($item->canonical_url)) {
+            return false;
+        }
+
+        $canonical = $item->resolved_canonical_url;
+        $host = parse_url($canonical, PHP_URL_HOST);
+        $path = rtrim((string) parse_url($canonical, PHP_URL_PATH), '/');
+
+        return ($host !== null && $host !== 'researchavenir.com') || $path !== $ownPath;
+    }
+
+    /**
+     * ID artikel terbit yang isinya kosong (cuma tag HTML tanpa teks atau gambar).
+     */
+    private function emptyArticleIds(): array
+    {
+        return Article::where('status', 'published')
+            ->where(fn ($query) => $query->whereNull('content')->orWhereRaw('LENGTH(content) < 500'))
+            ->get(['id', 'content'])
+            ->filter(fn ($article) => preg_replace('/[\s\x{00A0}]+/u', '', html_entity_decode(strip_tags((string) $article->content, '<img><iframe><table>'))) === '')
+            ->pluck('id')
+            ->flip()
+            ->all();
     }
 
     private function urlEntry(string $loc, string $lastmod, string $changefreq, string $priority): string
