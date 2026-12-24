@@ -102,5 +102,5 @@ jobs:
             chown -R avenir:avenir /home/avenir/public_html || true
             chmod -R 775 /home/avenir/public_html/storage /home/avenir/public_html/bootstrap/cache || true
 
-            # 6. Smoke check HTTP Demo
-            curl -fsS -o /dev/null -w "Demo HTTP %{http_code}\n" https://demo.researchavenir.com/
+            # 6. Smoke check HTTP Demo (langsung ke loopback VPS agar tidak kena hairpin/SSL Cloudflare)
+            curl -fsS -k --resolve demo.researchavenir.com:443:127.0.0.1 -o /dev/null -w "Demo HTTP %{http_code}\n" https://demo.researchavenir.com/
