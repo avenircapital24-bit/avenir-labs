@@ -91,7 +91,7 @@ function tabelDaftar(id) {
   const semua = show.every(x => s.sel.has(x.id)), buka = x => c.buka ? c.buka(x) : `open:k:${id}:${x.id}`;
   const head = c.kolom.map((k, i) => [`${i === 0 && c.massal ? `<input type="checkbox" class="cek" data-semua="${id}" aria-label="Pilih semua yang tampil" ${semua ? 'checked' : ''}>` : ''}${k.s ? `<button type="button" data-do="lsort:${id}:${esc(k.l)}">${k.l}${s.sort === k.l ? ic(s.dir > 0 ? 'upw' : 'down') : ''}</button>` : k.l}`, k.num, `${k.drop ? 'data-drop' : ''} ${s.sort === k.l ? `aria-sort="${s.dir > 0 ? 'ascending' : 'descending'}"` : ''}`]);
   /* Jumlah di pembatas dihitung dari semua baris yang cocok, bukan cuma yang sudah tampil */
-  const g = c.grup && (!s.sort || s.sort === c.grup.kol) && c.grup, isiGrup = {}; if (g) for (const x of rows) (isiGrup[g.f(x)[0]] ||= []).push(x);
+  const g = c.grup && (!s.sort || s.sort === c.grup.kol) && (s.sort && c.grup.urut ? { ...c.grup, f: c.grup.urut } : c.grup), isiGrup = {}; if (g) for (const x of rows) (isiGrup[g.f(x)[0]] ||= []).push(x);
   let grupLalu;
   const isi = show.map(x => { const [gk, gl] = g ? g.f(x) : [], batas = g && gk !== grupLalu ? `<tr class="grup"><th colspan="${c.kolom.length}" scope="colgroup"><span>${esc(gl)}</span><small>${g.ket ? g.ket(isiGrup[gk]) : `${nf(isiGrup[gk].length)} ${c.satuan}`}</small></th></tr>` : ''; grupLalu = gk; return batas + `<tr data-open="${esc(buka(x))}">${c.kolom.map((k, i) => {
     /* pos = letaknya di HP: kanan (sejajar judul), status (baris paling bawah), sisanya di tengah. Isi yang kosong nggak ikut tampil di HP. */
