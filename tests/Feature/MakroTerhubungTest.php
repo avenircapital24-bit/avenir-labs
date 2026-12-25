@@ -253,6 +253,20 @@ class MakroTerhubungTest extends TestCase
         $this->assertNull(Simpanan::akhirPeriode('daily', 'Nov 2026'));
     }
 
+    public function test_seri_bertanggal_sendiri_boleh_di_mana_saja_dalam_periodenya(): void
+    {
+        $this->assertSame(['Q4 2026', '2026-10-31', null], Simpanan::rapikan('us_sloos', 'quarterly', '4Q26', '2026-10-31'));
+        $this->assertSame(['Des 2026', '2026-12-16', null], Simpanan::rapikan('bi_rate', 'monthly', 'Des 2026', '2026-12-16'));
+        foreach ([['us_sloos', 'quarterly', '4Q26', '2026-09-30'], ['bi_rate', 'monthly', 'Des 2026', '2026-11-18']] as $x) {
+            try {
+                Simpanan::rapikan(...$x);
+                $this->fail($x[0]);
+            } catch (\InvalidArgumentException $e) {
+                $this->assertStringContainsString('di luar', $e->getMessage());
+            }
+        }
+    }
+
     public function test_baris_lama_di_tanggal_rilis_jatuh_di_periodenya(): void
     {
         $this->travelTo(Carbon::parse('2026-12-25 22:00', 'Asia/Jakarta'));
@@ -261,8 +275,13 @@ class MakroTerhubungTest extends TestCase
         $b(['series_key' => 'us_cpi_yoy', 'period_label' => 'Nov 2026', 'as_of_date' => '2026-12-10', 'value' => 3.71]);
         $b(['series_key' => 'us_cpi_yoy', 'period_label' => 'Nov 2026', 'as_of_date' => '2026-11-30', 'value' => 3.68, 'status' => 'live']);
         $b(['series_key' => 'bi_rate', 'region' => 'domestik', 'period_label' => 'Des 2026', 'as_of_date' => '2026-12-16', 'value' => 6.25]);
+        $b(['series_key' => 'us_sloos', 'frequency' => 'quarterly', 'period_label' => 'Q4 2026', 'as_of_date' => '2026-10-31', 'value' => 1.7, 'status' => 'live']);
         $uji = function () {
-            $S = Internasional::isi()['seri'];
+            $X = Internasional::isi();
+            $S = $X['seri'];
+            // SLOOS memakai bulan surveinya, jadi tetap Oktober dan tidak bergeser ke Desember
+            $this->assertSame('2026-10', $X['silang']['last']['SLOOS']);
+            $this->assertEquals(['2026-10-31', 1.7], [Domestik::iso(end($X['silang']['s']['SLOOS'])[0]), end($X['silang']['s']['SLOOS'])[1]]);
             $this->assertEquals(['2026-07-01', 2.31], [Domestik::iso(end($S['GDP'])[0]), end($S['GDP'])[1]]);
             $this->assertEquals(['2026-11-01', 3.71], [Domestik::iso(end($S['CPI'])[0]), end($S['CPI'])[1]]);
         };
@@ -272,7 +291,8 @@ class MakroTerhubungTest extends TestCase
         $this->assertSame('2026-09-30', MacroSeries::where('series_key', 'us_gdp_yoy')->first()->as_of_date->format('Y-m-d'));
         $this->assertStringContainsString('2026-12-23', MacroSeries::where('series_key', 'us_gdp_yoy')->first()->notes);
         $this->assertSame('2026-12-16', MacroSeries::where('series_key', 'bi_rate')->first()->as_of_date->format('Y-m-d'));
-        $this->assertSame(4, MacroSeries::count());
+        $this->assertSame('2026-10-31', MacroSeries::where('series_key', 'us_sloos')->first()->as_of_date->format('Y-m-d'));
+        $this->assertSame(5, MacroSeries::count());
         $uji();
     }
 

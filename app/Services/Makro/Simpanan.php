@@ -83,8 +83,8 @@ class Simpanan
     /** Tanggal paling lama yang diterima dari isian tangan, supaya salah ketik tahun tidak masuk ke grafik. */
     public const TANGAN_SEJAK = '2020-01-01';
 
-    /** Seri yang tanggalnya memang hari keputusan atau hari pasarnya, bukan akhir periode. */
-    private const TANGGAL_SENDIRI = ['bi_rate', 'effr'];
+    /** Seri yang tanggalnya memang hari keputusan, hari pasar, atau bulan surveinya (SLOOS disurvei di awal kuartal), bukan akhir periode. */
+    private const TANGGAL_SENDIRI = ['bi_rate', 'effr', 'us_sloos'];
 
     private const NAMA_BULAN = [
         ['jan', 'januari', 'january'], ['feb', 'februari', 'pebruari', 'february'], ['mar', 'maret', 'march'], ['apr', 'april'], ['mei', 'may'], ['jun', 'juni', 'june'], ['jul', 'juli', 'july'],
@@ -269,8 +269,9 @@ class Simpanan
         }
         $per = self::akhirPeriode($frekuensi, $label) ?? throw new \InvalidArgumentException('Periodenya belum terbaca. Tulis seperti '.($frekuensi === 'quarterly' ? '3Q26.' : 'Nov 2026.'));
         $nama = self::namaPeriode($frekuensi, $per);
+        $awal = gmdate('Y-m-01', strtotime(substr($per, 0, 7).'-01 -'.($frekuensi === 'quarterly' ? 2 : 0).' month UTC'));
         if (in_array($kunci, self::TANGGAL_SENDIRI, true)) {
-            if (substr($tanggal, 0, 7) !== substr($per, 0, 7)) {
+            if ($tanggal < $awal || $tanggal > $per) {
                 throw new \InvalidArgumentException("Tanggalnya di luar {$nama}. Cek lagi periode atau tanggalnya.");
             }
 
@@ -279,7 +280,6 @@ class Simpanan
         if ($per > now('Asia/Jakarta')->toDateString()) {
             throw new \InvalidArgumentException("{$nama} belum selesai, jadi angkanya belum mungkin terbit.");
         }
-        $awal = gmdate('Y-m-01', strtotime(substr($per, 0, 7).'-01 -'.($frekuensi === 'quarterly' ? 2 : 0).' month UTC'));
         if ($tanggal < $awal) {
             throw new \InvalidArgumentException("Tanggal rilisnya lebih dulu dari {$nama}. Cek lagi periode atau tanggalnya.");
         }

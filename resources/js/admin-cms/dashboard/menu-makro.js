@@ -11,7 +11,7 @@ const mkTag = x => tag(...{ kosong: ['Belum diisi', 'warn'], opsional: ['Opsiona
 /* Seri harian tanpa sumber otomatis punya batas wajar dari server dan diisi tangan */
 const mkTagHarian = x => x.batas ? tag(...{ basi: [`Perlu diisi, terakhir ${tgl(x.day ?? T)}`, 'warn'], isi: ['Diisi tangan', 'diam'] }[mkSt(x)] || ['Belum diisi', 'warn']) : tag(...{ kosong: ['Belum tersedia', 'warn'], opsional: ['Opsional, belum tersedia', 'mati'], basi: [`Berhenti ${tgl(x.day ?? T)}`, 'warn'], isi: ['Dari API', 'diam'] }[mkSt(x)]);
 /* Periode yang diketik dibaca jadi hari terakhirnya, sama dengan yang dihitung server. Angkanya disimpan di hari itu, bukan di tanggal rilisnya. */
-const MK_BULAN = 'jan feb mar apr mei jun jul agu sep okt nov des'.split(' '), MK_LAIN = { may: 4, ags: 7, agt: 7, aug: 7, oct: 9, nop: 10, dec: 11, peb: 1 }, MK_SENDIRI = ['bi_rate', 'effr'];
+const MK_BULAN = 'jan feb mar apr mei jun jul agu sep okt nov des'.split(' '), MK_LAIN = { may: 4, ags: 7, agt: 7, aug: 7, oct: 9, nop: 10, dec: 11, peb: 1 }, MK_SENDIRI = ['bi_rate', 'effr', 'us_sloos'];
 function mkAkhir(x, s) {
   const l = String(s || '').toLowerCase().replace(/[\s.\-/'’]+/g, ' ').trim(), th = t => t.length === 2 ? 2000 + +t : +t; let b = null, t = null, m;
   if ((m = l.match(/^([a-z]+) ?(\d{4}|\d{2})$/))) { const k = m[1].slice(0, 3), i = MK_BULAN.indexOf(k); b = i >= 0 ? i : MK_LAIN[k] ?? null; t = th(m[2]); }
@@ -84,10 +84,10 @@ F.mkangka = {
   judul: x => esc(x.nama), ambil: r => cariBaris('mkangka', r), tombol: 'Periksa dulu', pesan: x => MK_SENDIRI.includes(x.id) ? 'Tanggal yang sama menimpa angka lama. Tanggal baru menambah riwayat.' : 'Posisinya di grafik ikut periodenya. Periode yang sama menimpa angka lama, periode baru menambah riwayat.',
   isi: x => [{ k: 'nilai', l: `Nilai (${esc(x.satuan)})`, t: 'angka', s: 1, min: -1e12, d: x.nilai, h: 'Kosongkan kalau memang belum ada' }, { k: 'lalu', l: 'Angka sebelumnya', t: 'angka', s: 1, min: -1e12, d: x.lalu, ...(x.nilai == null ? {} : { h: `Buat periode baru: ${mkNilai(x.nilai, x.satuan)}` }) }, { k: 'periode', l: 'Periode', s: 1, w: 1, max: 48, p: x.per === 'quarterly' ? '3Q26' : 'Des 2026' }, MK_SENDIRI.includes(x.id) ? { k: 'tanggal', l: 'Tanggal berlaku', t: 'date', s: 1, w: 1, d: x.day ?? T } : { k: 'tanggal', l: 'Tanggal rilis', t: 'date', s: 1, w: 1, d: T, h: 'Cuma masuk ke catatan' }, { k: 'sumber', l: 'Sumber resmi', w: 1, max: 120, p: 'Bank Indonesia, BPS' }, { k: 'catatan', l: 'Catatan', max: 255 }],
   cek(v, x) {
-    const a = mkAkhir(x, v.periode), contoh = x.per === 'quarterly' ? '3Q26' : 'Nov 2026';
+    const a = mkAkhir(x, v.periode), contoh = x.per === 'quarterly' ? '3Q26' : 'Nov 2026', awal = a == null ? '' : iso(a - (x.per === 'quarterly' ? 62 : 0)).slice(0, 7);
     if (a == null) return ['periode', `Periodenya belum terbaca, tulis seperti ${contoh}`];
-    if (MK_SENDIRI.includes(x.id)) return iso(v.tanggal).slice(0, 7) === iso(a).slice(0, 7) ? null : ['tanggal', 'Tanggalnya di luar periode itu'];
-    return a > T ? ['periode', 'Periodenya belum selesai'] : v.tanggal > T ? ['tanggal', 'Tanggal rilisnya belum lewat'] : iso(v.tanggal).slice(0, 7) < iso(a - (x.per === 'quarterly' ? 62 : 0)).slice(0, 7) ? ['tanggal', 'Tanggal rilisnya lebih dulu dari periodenya'] : null;
+    if (MK_SENDIRI.includes(x.id)) return iso(v.tanggal).slice(0, 7) >= awal && v.tanggal <= a ? null : ['tanggal', 'Tanggalnya di luar periode itu'];
+    return a > T ? ['periode', 'Periodenya belum selesai'] : v.tanggal > T ? ['tanggal', 'Tanggal rilisnya belum lewat'] : iso(v.tanggal).slice(0, 7) < awal ? ['tanggal', 'Tanggal rilisnya lebih dulu dari periodenya'] : null;
   },
   simpan: (v, x) => mkPeriksa('mk.angka', x, v),
 };
