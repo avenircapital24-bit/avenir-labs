@@ -228,13 +228,13 @@ def main():
         else:
             # Jika belum ada file CSV gabungan, baca langsung dari terminal-data
             meta = extract_issuer_meta()
-            files = glob.glob('public/js/terminal-data/*.json')
+            files = glob.glob('storage/app/terminal/terminal-data/*.json')
             all_tickers = sorted([os.path.basename(f).replace('.json', '').upper() for f in files if not f.endswith('db.json')])
             total = len(all_tickers)
             print(f"[*] Memproses {total} emiten dari terminal-data...")
             count = 0
             for idx, ticker in enumerate(all_tickers, 1):
-                rows = calculate_emiten_pe(ticker, 'public/js/terminal-data', meta)
+                rows = calculate_emiten_pe(ticker, 'storage/app/terminal/terminal-data', meta)
                 if rows:
                     count += 1
                     sub_df = pd.DataFrame(rows)
@@ -265,14 +265,14 @@ def main():
             df = sub
         else:
             meta = extract_issuer_meta()
-            rows = calculate_emiten_pe(ticker, 'public/js/terminal-data', meta)
+            rows = calculate_emiten_pe(ticker, 'storage/app/terminal/terminal-data', meta)
             if not rows:
                 print(f"[!] Gagal: Data untuk {ticker} tidak ditemukan.")
                 return
             df = pd.DataFrame(rows)
     else:
         meta = extract_issuer_meta()
-        rows = calculate_emiten_pe(ticker, 'public/js/terminal-data', meta)
+        rows = calculate_emiten_pe(ticker, 'storage/app/terminal/terminal-data', meta)
         if not rows:
             print(f"[!] Gagal: Data untuk {ticker} tidak ditemukan.")
             return

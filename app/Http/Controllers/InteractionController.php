@@ -16,7 +16,7 @@ class InteractionController extends Controller
         } elseif ($type === 'news') {
             return News::findOrFail($id);
         } elseif ($type === 'research') {
-            return Research::findOrFail($id);
+            return Research::tayang()->findOrFail($id);
         }
         abort(404);
     }

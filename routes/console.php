@@ -129,3 +129,8 @@ Schedule::command('macro:sync-daily')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()
     ->runInBackground();
+
+// Terbitkan artikel, riset, dan berita yang dijadwalkan dari dashboard admin
+Schedule::command('cms:terbitkan-terjadwal')
+    ->everyMinute()
+    ->withoutOverlapping();

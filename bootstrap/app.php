@@ -52,18 +52,36 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Alamat yang dipanggil dari dashboard dan editor admin. Penolakannya harus sampai sebagai JSON supaya pesannya bisa ditampilkan.
+        $cms = fn (Request $request) => $request->is('admin/cms/*', 'admin/articles/upload-*');
+
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->is('.well-known/*') || $request->is('admin/emitens/generate-ai'),
+            fn (Request $request) => $request->is('api/*') || $request->is('.well-known/*') || $request->is('admin/emitens/generate-ai') || $cms($request),
         );
         // Handle PostTooLargeException globally
-        $exceptions->render(function (\Illuminate\Http\Exceptions\PostTooLargeException $e, Request $request) {
+        $exceptions->render(function (\Illuminate\Http\Exceptions\PostTooLargeException $e, Request $request) use ($cms) {
+            if ($cms($request)) {
+                return response()->json(['message' => 'File atau isinya terlalu besar buat server.'], 413);
+            }
+
             return redirect()->back()->withErrors([
                 'portfolio_pdf' => 'Ukuran file atau data yang dikirim terlalu besar. Maksimal 2MB.',
                 'error' => 'Ukuran file atau form data terlalu besar.'
             ]);
         });
 
-        $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
+        $exceptions->respond(function (Response $response, Throwable $exception, Request $request) use ($cms) {
+            if ($cms($request)) {
+                // Admin melihat tempat gagalnya di kode kita (nama berkas dan baris saja), supaya penyebabnya bisa dicari tanpa membuka server
+                if ($response->getStatusCode() === 500 && $response instanceof \Illuminate\Http\JsonResponse && rescue(fn () => $request->user()?->hasRole('admin'), false, false)) {
+                    $jejak = collect([['file' => $exception->getFile(), 'line' => $exception->getLine()], ...$exception->getTrace()])
+                        ->first(fn ($x) => str_starts_with($x['file'] ?? '', app_path()));
+                    $response->setData((array) $response->getData(true) + ['kode' => $jejak ? basename($jejak['file'], '.php').'-'.$jejak['line'] : class_basename($exception)]);
+                }
+
+                return $response;
+            }
+
             if ($response->getStatusCode() === 503) {
                 return \Inertia\Inertia::render('V2/Error', ['status' => 503])
                     ->toResponse($request)

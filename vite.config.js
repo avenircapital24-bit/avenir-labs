@@ -2,11 +2,20 @@ import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
+import gabung from './vite-gabung.js';
 
 export default defineConfig({
     plugins: [
+        gabung(),
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.js',
+                'resources/css/admin-cms/dash.css',
+                'resources/js/admin-cms/dashboard.js',
+                'resources/css/admin-cms/form.css',
+                'resources/js/admin-cms/form.js',
+            ],
             refresh: true,
         }),
         tailwindcss(),

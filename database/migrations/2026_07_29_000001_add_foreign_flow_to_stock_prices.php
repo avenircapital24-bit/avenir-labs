@@ -3,7 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -22,12 +21,10 @@ return new class extends Migration
         });
 
         // Add index on (date, foreign_net) for fast Top Movers net buy/sell queries
-        $indexExists = collect(DB::select("SHOW INDEXES FROM stock_prices"))
-            ->pluck('Key_name')
-            ->contains('stock_prices_date_foreign_net_index');
-
-        if (!$indexExists) {
-            DB::statement('ALTER TABLE stock_prices ADD INDEX stock_prices_date_foreign_net_index (date, foreign_net)');
+        if (!Schema::hasIndex('stock_prices', 'stock_prices_date_foreign_net_index')) {
+            Schema::table('stock_prices', function (Blueprint $table) {
+                $table->index(['date', 'foreign_net'], 'stock_prices_date_foreign_net_index');
+            });
         }
     }
 
