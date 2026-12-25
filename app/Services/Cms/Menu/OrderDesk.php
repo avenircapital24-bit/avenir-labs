@@ -127,6 +127,8 @@ class OrderDesk extends Modul
     private function simpan(array $o): array
     {
         $this->sekaliBaca();
+        /* Dua order yang masuk bersamaan antre di sini, supaya kas dan lotnya nggak dipakai dua kali */
+        DB::table('order_desk_configs')->where('pf', (string) ($o['pf'] ?? ''))->lockForUpdate()->value('pf');
         try {
             $baru = $this->lama(OrderDeskController::class, 'storeOrder', $o + ['match_immediately' => true]);
         } catch (Tolak $e) {
@@ -162,6 +164,9 @@ class OrderDesk extends Modul
         $o = DB::table('order_desk_orders')->where('id', $v['id'])->lockForUpdate()->first() ?: throw new Tolak('Ordernya nggak ketemu. Muat ulang data dulu.');
         if ($o->src === self::KONEKTOR && $aksi !== 'cancel') {
             throw new Tolak('Order ini dari konektor Picks, jadi cuma bisa dibatalkan dari sini.');
+        }
+        if ($aksi !== 'reopen' && $o->status !== 'antre') {
+            throw new Tolak('Order ini sudah nggak antre. Muat ulang data buat lihat statusnya.');
         }
         if ($aksi === 'reopen' && $o->status === 'antre') {
             throw new Tolak('Order ini masih antre.');

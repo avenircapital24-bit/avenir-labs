@@ -55,6 +55,17 @@ class DeskBrief extends Modul
             return ['row' => $this->baris($x), 'isi' => $this->isi($id)];
         }
 
+        /* Hitung ulang skor satu tanggal dan tampilkan bahannya. Cuma membaca, briefnya nggak berubah. */
+        if ($request->filled('simulasi')) {
+            $this->cek($request, ['simulasi' => 'required|date_format:Y-m-d|before_or_equal:today']);
+            try {
+                return array_diff_key($this->lama(DeskBriefController::class, 'runTester', ['date' => $request->query('simulasi')]), ['pesan' => 1]);
+            } catch (Tolak $e) {
+                report($e);
+                abort(422, 'Skor tanggal itu belum bisa dihitung. Biasanya karena data harganya belum lengkap.');
+            }
+        }
+
         $cari = trim((string) $request->query('q'));
         if ($cari !== '') {
             $pola = '%'.addcslashes(mb_substr($cari, 0, 100), '%_\\').'%';

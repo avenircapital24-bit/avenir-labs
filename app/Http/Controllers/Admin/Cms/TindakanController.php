@@ -19,6 +19,7 @@ use App\Services\Cms\MenuData;
 use App\Services\Cms\Modul;
 use App\Services\Cms\Rekam;
 use App\Services\Cms\Tulisan;
+use App\Services\Honor\HonorMitra;
 use App\Services\Idx\IdxFinancialReportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -39,6 +40,7 @@ use Illuminate\Validation\ValidationException;
 class TindakanController extends Controller
 {
     use PakaiLama;
+    use TindakanHonor;
 
     /** nama tindakan => [metode, boleh dibuka tim internal, bisa dibatalkan] */
     private const AKSI = [
@@ -103,8 +105,8 @@ class TindakanController extends Controller
     {
         $undo = str_ends_with($nama, '.undo');
         $asal = $undo ? substr($nama, 0, -5) : $nama;
-        $modul = isset(self::AKSI[$asal]) ? null : Modul::untukAksi($asal);
-        [$metode, $tim, $urung, $luar] = (self::AKSI[$asal] ?? $modul::AKSI[$asal] ?? abort(404)) + [3 => false];
+        $modul = isset(self::AKSI[$asal]) || isset(self::AKSI_HONOR[$asal]) ? null : Modul::untukAksi($asal);
+        [$metode, $tim, $urung, $luar] = (self::AKSI[$asal] ?? self::AKSI_HONOR[$asal] ?? $modul::AKSI[$asal] ?? abort(404)) + [3 => false];
         abort_unless($tim || $request->user()->hasRole('admin'), 403);
         $modul = $modul ? app($modul) : $this;
 
@@ -124,23 +126,28 @@ class TindakanController extends Controller
                 return response()->json(['ref' => $ref, 'urung' => false] + $modul->balasan);
             }
             $ref = DB::transaction(function () use ($request, $nama, $asal, $metode, $undo, $urung, $kunci, $modul) {
+                $modul->sasaran = $modul->balasan = [];
+                $modul->rekam = $this->rekam = new Rekam; // transaksinya bisa diulang kalau dua orang menyimpan bersamaan
                 $user = $request->user();
                 /* Kunci yang sama berarti tindakan yang sama dikirim ulang, misalnya karena koneksi putus. Jawabannya diulang, tindakannya tidak. */
                 $masuk = DB::table('cms_actions')->insertOrIgnore(['user_id' => $user->id, 'kunci' => $kunci, 'nama' => $nama, 'created_at' => now(), 'updated_at' => now()]);
                 $ref = DB::table('cms_actions')->where('user_id', $user->id)->where('kunci', $kunci)->first();
                 if (! $masuk) {
+                    $modul->balasan = json_decode((string) $ref->balasan, true) ?: [];
+
                     return $ref->nama === $nama ? $ref->id : throw new Tolak('Permintaannya nggak cocok. Muat ulang halaman, lalu coba lagi.');
                 }
 
                 $undo ? $this->batalkan($request, $asal, $urung) : $modul->{$metode}($request);
 
-                if ($this->rekam->catatan) {
-                    DB::table('cms_actions')->where('id', $ref->id)->update(['sebelum' => json_encode($this->rekam->catatan)]);
+                $simpan = array_filter(['sebelum' => $this->rekam->catatan, 'balasan' => $modul->balasan]);
+                if ($simpan) {
+                    DB::table('cms_actions')->where('id', $ref->id)->update(array_map(json_encode(...), $simpan));
                 }
                 $this->catatLog($request, $nama, $modul->sasaran);
 
                 return $ref->id;
-            });
+            }, 3);
         } catch (Tolak $e) {
             return $this->gagal($e->getMessage(), 409);
         } catch (ValidationException $e) {
@@ -184,6 +191,7 @@ class TindakanController extends Controller
             if ($ref->sebelum) {
                 throw new Tolak('Tindakan ini masih diproses server. Tunggu sebentar, lalu muat ulang data buat lihat hasilnya.');
             }
+            $modul->balasan = json_decode((string) $ref->balasan, true) ?: [];
 
             return $ref->id;
         }
@@ -193,7 +201,7 @@ class TindakanController extends Controller
             DB::table('cms_actions')->where('id', $ref->id)->delete();
             throw $e;
         }
-        DB::table('cms_actions')->where('id', $ref->id)->update(['sebelum' => null, 'updated_at' => now()]);
+        DB::table('cms_actions')->where('id', $ref->id)->update(['sebelum' => null, 'balasan' => $modul->balasan ? json_encode($modul->balasan) : null, 'updated_at' => now()]);
         $this->catatLog($request, $nama, $modul->sasaran);
         if ($modul->segarkan) {
             Cache::flush();
@@ -222,6 +230,14 @@ class TindakanController extends Controller
             throw new Tolak('Datanya sudah diubah lagi setelah itu, jadi nggak bisa dibatalkan otomatis.');
         }
         DB::table('cms_actions')->where('id', $r->id)->update(['dibatalkan_at' => now()]);
+        if (HonorMitra::aktif() && str_starts_with($asal, 'article.')) {
+            foreach (json_decode((string) $r->sebelum, true) ?: [] as $c) {
+                if (in_array($c['t'], ['articles', 'research']) && ($c['baru']['status'] ?? null) === 'published') {
+                    app(HonorMitra::class)->batalTayang($c['t'] === 'articles' ? 'a' : 'r', (int) $c['w']['id']);
+                }
+            }
+            app(HonorMitra::class)->selaraskan();
+        }
         $this->segarkan = (bool) preg_match('/^(article|news|setting|page|emiten|master|package|promo)/', $asal);
     }
 
@@ -320,6 +336,7 @@ class TindakanController extends Controller
     private function honorSetuju(Request $r): void
     {
         $v = $this->cek($r, ['th' => 'required|integer|min:2000|max:2099', 'bl' => 'required|integer|min:1|max:12'], ['th' => 'Tahun', 'bl' => 'Bulan']);
+        $this->poolLama();
         $data = app(DasborData::class);
         if (! $data->honorTerbuka((int) $v['th'], (int) $v['bl'])) {
             throw new Tolak('Honor bulan itu nggak bisa disetujui dari sini.');
@@ -336,8 +353,17 @@ class TindakanController extends Controller
         $this->balasan['pool'] = ['ok' => true] + $p;
     }
 
+    /** Pembagian menurut tayangan sudah diganti pedoman. Catatan yang lama tetap bisa dibaca. */
+    private function poolLama(): void
+    {
+        if (HonorMitra::aktif()) {
+            throw new Tolak('Honor mitra sekarang dihitung per tulisan menurut pedoman, bukan dari budget bulanan.');
+        }
+    }
+
     private function honorBudget(Request $r): void
     {
+        $this->poolLama();
         $v = $this->cek($r, ['bl' => 'required|integer|min:1|max:12', 'th' => 'required|integer|min:2000|max:2099', 'total' => 'required|numeric|min:0', 'catatan' => 'nullable|string|max:1000'], ['total' => 'Budget']);
         if (DB::table('pool_approvals')->where('period_year', $v['th'])->where('period_month', $v['bl'])->exists()) {
             throw new Tolak('Honor bulan itu sudah disetujui, jadi budgetnya terkunci.');
@@ -361,6 +387,10 @@ class TindakanController extends Controller
 
     private function terbitkan(Article|Research $row, ?Carbon $kapan): void
     {
+        $jenis = $row instanceof Article ? 'a' : 'r';
+        if (! app(HonorMitra::class)->bolehTerbit($jenis, $row)) {
+            throw new Tolak('“'.Str::limit($row->title, 60).'” ditulis mitra, jadi nilainya harus disetujui dulu sebelum terbit.');
+        }
         $nanti = $kapan && $kapan->isFuture();
         $data = ['status' => $nanti ? JadwalTerbit::STATUS : 'published', 'rejection_reason' => null];
         $kolom = $row instanceof Article ? 'published_at' : 'scheduled_at';
@@ -375,6 +405,10 @@ class TindakanController extends Controller
             }
         }
         $this->rekam->ubah($row->getTable(), ['id' => $row->id], $data);
+        if (HonorMitra::mitra($jenis === 'a' ? $row->user_id : $row->author_id) && in_array($row->status, [null, 'draft']) && ! $row->first_published_at) {
+            HonorMitra::catatKirim($jenis, $row->id, now()); // draf yang langsung diterbitkan tanpa dikirim dulu
+        }
+        app(HonorMitra::class)->selaraskan($jenis, $row->id, true);
         $this->segarkan = true;
     }
 
@@ -419,6 +453,9 @@ class TindakanController extends Controller
         $row = $this->tulisan((string) $r->input('id'));
         if (! in_array($row->status, Tulisan::MENUNGGU)) {
             throw new Tolak('Tulisan ini sudah diproses orang lain. Muat ulang data buat lihat statusnya.');
+        }
+        if (HonorMitra::aktif() && DB::table('honor_nilai')->where('jenis', $row instanceof Article ? 'a' : 'r')->where('tulisan_id', $row->id)->whereNotNull('kualitas')->exists()) {
+            throw new Tolak('Tulisan ini sudah mulai dinilai, jadi dikembalikannya lewat Minta revisi di formulir nilai.');
         }
         $this->lama($row instanceof Article ? Admin\ArticleController::class : Admin\ResearchController::class, 'reject', ['rejection_reason' => $v['alasan']], [$row instanceof Article ? 'article' : 'katalog_riset' => $row]);
     }
@@ -673,6 +710,9 @@ class TindakanController extends Controller
         foreach (Partner::query()->whereIn('id', $v['ids'])->get() as $p) {
             if ($p->is_verified) {
                 throw new Tolak('Cabut dulu aksesnya, baru bisa dihapus.');
+            }
+            if (DB::table('honor_nilai as n')->leftJoin('honor_batch as b', 'b.id', '=', 'n.batch_id')->where('n.user_id', $p->user_id)->where('n.status', 'disetujui')->where(fn ($q) => $q->whereNull('b.id')->orWhere('b.status', '!=', 'dibayar'))->exists()) {
+                throw new Tolak('Mitra ini masih punya honor yang belum dibayar, jadi datanya belum bisa dihapus.');
             }
             $this->sasaran[] = 'mitra #'.$p->id;
             $this->lama(Admin\MitraController::class, 'destroy', [], ['id' => $p->id]);

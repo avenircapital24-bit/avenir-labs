@@ -28,7 +28,7 @@ const deskKurang = d => ['ringkasan', 'flow'].filter(k => !(d.sumber[k]?.day >= 
 KEL.deskbrief = {
   label: 'Desk Brief', ket: 'Unggah data tiap bursa tutup, cek skor regime, lalu rapikan narasinya.',
   judul(d) { const k = deskKurang(d), n = d.jumlah.semua - d.jumlah.terbit; return k.length ? `${k.map(x => DESK_FILE[x].l).join(' dan ')} ${tgl(deskHari(d))} belum masuk` : n ? `${nf(n)} brief belum terbit` : d.rows.length ? `Brief ${tgl(d.rows[0].day)} sudah terbit` : 'Belum ada brief'; },
-  alat: () => csvBtn('l.deskbrief'),
+  alat: () => B('Hitung skor', 'open:deskhitung:x') + csvBtn('l.deskbrief'),
   angka(d) {
     const x = d.rows[0], y = d.rows.slice(1).find(r => r.skor != null), n = d.jumlah.semua - d.jumlah.terbit, t = d.rows.find(r => r.terbit != null);
     return [['Skor regime', x?.skor == null ? '-' : `<span class="${deskWarna(x.skor)}">${x.skor}</span>`, x ? `${esc(x.label || 'tanpa skor')}, ${tgl(x.day)}` : 'belum ada brief'], ['Dari brief sebelumnya', x?.skor != null && y ? `<span class="${x.skor >= y.skor ? 'up' : 'down'}">${sg(x.skor - y.skor, nf)}</span>` : '-', y ? `${y.skor} di ${tgl(y.day)}` : 'belum ada pembanding'], ['Belum terbit', nf(n), n ? 'masih draft' : `dari ${nf(d.jumlah.semua)} brief`, ...(n ? ['kelist:deskbrief:draft'] : [])], ['Terakhir terbit', t ? tgl(t.terbit) : '-', t?.jam ? `jam ${esc(t.jam)}` : 'belum ada']];
@@ -102,3 +102,16 @@ DET.deskhasil = k => {
 };
 /* Datanya sedang dibaca ulang setelah unggah, jadi ditunggu dulu */
 ACT['desk.lihat'] = id => { const buka = n => K('deskbrief') ? deskAmbil(id).then(() => openD('k', 'deskbrief:' + id)).catch(e => toast(e.message)) : n < 100 && setTimeout(() => buka(n + 1), 100); buka(0); };
+/* Hitung ulang skor satu tanggal, pengganti simulator di halaman lama. Cuma membaca, briefnya nggak berubah. */
+DET.deskhitung = () => {
+  const t = S.deskHitung, n = (v, d = 2) => v == null || !Number.isFinite(+v) ? '-' : nf(+v, d), p = v => v == null || !Number.isFinite(+v) ? '-' : pc(+v, 2);
+  const BAHAN = [['price_trend', 'Momentum', .3, r => [['Penutupan IHSG', n(r.close)], ['MA20', n(r.ma20)], ['MA60', n(r.ma60)], ['Return 5 hari', p(r.ret_5d)], ['Return 20 hari', p(r.ret_20d)], ['Drawdown 20 hari', p(r.drawdown_20d)]]], ['breadth', 'Market breadth', .25, r => [['Saham naik', n(r.advancers, 0)], ['Saham turun', n(r.decliners, 0)]]], ['flow', 'Foreign flow', .2, r => [['Net asing 5 hari', rpm(r.foreign_net_5d)], ['Net institusi 5 hari', rpm(r.institutional_net_5d)]]], ['sector_rotation', 'Sector rotation', .15, () => []], ['volatility_stability', 'Volatility', .1, () => []]];
+  return {
+    title: 'Hitung skor regime', lebar: true, body: `<p class="say">Menghitung ulang skor satu tanggal dari data pasar yang tersimpan, buat memeriksa angkanya. Brief yang sudah ada nggak berubah.</p>
+      <div><label class="label" for="d-hitung">Tanggal</label><input class="in" id="d-hitung" type="date" max="${iso(T)}" value="${t || iso(deskHari(K('deskbrief')))}"></div>
+      ${t ? rinci('deskhitung' + t, () => API.menu('deskbrief', { simulasi: t }), h => `<div><p class="big ${deskWarna(h.final_score)}">${n(h.final_score, 0)} dari 100</p><p>${esc(String(h.regime || '-').replaceAll('_', ' '))}, ${thn(idx(h.date))}</p></div>
+      ${BAHAN.map(([k, l, w, f]) => { const v = h.scores?.[k]; return `<div><h3>${l}</h3>${facts([['Skor', `<b>${n(v, 1)}</b> × ${Math.round(w * 100)}% = ${n((v ?? 0) * w)}`], ...f(h.raw_data || {})])}</div>`; }).join('')}`) : ''}`,
+    foot: B('Tutup', 'close') + B('Hitung', 'desk.hitung', 'main'),
+  };
+};
+ACT['desk.hitung'] = () => { const v = $('d-hitung').value; if (!v || v > iso(T)) return toast('Pilih tanggal yang sudah lewat atau hari ini'); delete S.naskah['deskhitung' + v]; S.deskHitung = v; $('insp').dataset.jaga = '1'; paintInsp(); };

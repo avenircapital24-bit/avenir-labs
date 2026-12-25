@@ -92,7 +92,7 @@ KEL.eod = {
   },
   bagian: d => ({
     file: { l: 'Stock Summary', n: d.jumlah.semua, isi: () => grid(polos(daftar('eod'))) },
-    broker: { l: 'Broker Summary', isi: () => grid(polos(daftar('eodbroker')), sec('Sambungan Invezgo', 'Broker summary diambil otomatis tiap hari bursa jam 18.30 sampai 21.00, kalau harganya sudah masuk dan brokernya belum.', facts([['Kunci API', d.invezgo.kunci ? 'Tersimpan' : '<span class="down">Belum diisi</span>'], ['Data broker terbaru', brokerAkhir(d) == null ? 'Belum ada' : `<span class="${brokerMacet(d) ? 'down' : ''}">${thn(brokerAkhir(d))}</span>${brokerMacet(d) ? `<br><span style="font-weight:400;font-size:12px">harga sudah sampai ${tgl(d.harga)}, jadi kemungkinan Invezgo menolak</span>` : ''}`], ['Permintaan terakhir yang tercatat', d.invezgo.day == null ? 'Belum pernah' : `<span class="${/^(success|no_data)$/.test(d.invezgo.status) ? '' : 'warn'}">${esc(STATUS_LOG[d.invezgo.status] || d.invezgo.status)}</span>, ${tglJam(d.invezgo.day, d.invezgo.jam)}`], ['Baris tersimpan', nf(sum(Object.values(d.pasar)))], ...PASAR.map(([k, l]) => [`Pasar ${l.toLowerCase()}`, nf(d.pasar[k] || 0)])]))) },
+    broker: { l: 'Broker Summary', isi: () => grid(polos(daftar('eodbroker')), sec('Sambungan Invezgo', 'Broker summary diambil otomatis tiap hari bursa jam 18.30 sampai 21.00, kalau harganya sudah masuk dan brokernya belum.', facts([['Kunci API', d.invezgo.kunci ? 'Tersimpan' : '<span class="down">Belum diisi</span>'], ['Data broker terbaru', brokerAkhir(d) == null ? 'Belum ada' : `<span class="${brokerMacet(d) ? 'down' : ''}">${thn(brokerAkhir(d))}</span>${brokerMacet(d) ? `<br><span style="font-weight:400;font-size:12px">harga sudah sampai ${tgl(d.harga)}, jadi kemungkinan Invezgo menolak</span>` : ''}`], ['Permintaan terakhir yang tercatat', d.invezgo.day == null ? 'Belum pernah' : `<span class="${/^(success|no_data)$/.test(d.invezgo.status) ? '' : 'warn'}">${esc(STATUS_LOG[d.invezgo.status] || d.invezgo.status)}</span>, ${tglJam(d.invezgo.day, d.invezgo.jam)}`], ['Baris tersimpan', nf(sum(Object.values(d.pasar), n => +n || 0))], ...PASAR.map(([k, l]) => [`Pasar ${l.toLowerCase()}`, nf(d.pasar[k] || 0)])]))) },
     data: { l: 'Data per emiten', n: d.emiten.length, isi: () => grid(polos(daftar('eoddata'))) },
   }),
 };
@@ -133,7 +133,14 @@ L.eodbroker = {
   kolom: [kolomEmiten, { l: 'Sektor', drop: 1, v: x => esc(x.sektor || '-'), s: x => x.sektor || null }, { l: 'Status', hp: '', pos: 'status', v: x => tag(...BROKER[lengkapBroker(x)]), s: x => x.hari }, { l: 'Hari bursa', hp: '', num: 1, pos: 'kanan', v: x => `<b>${nf(x.hari)}</b><span class="hp mt">hari</span>`, s: x => x.hari, nihil: x => !x.hari }, { l: 'Rentang data', hp: '', v: x => x.hari ? `${thn(x.dari)} sampai ${thn(x.sampai)}` : '-', s: x => x.hari ? x.sampai : null }, { l: 'Baris', num: 1, drop: 1, v: x => nf(x.bb), s: x => x.bb }],
   kosong: ['Belum ada emiten', 'Import data induk di Emiten Hub dulu.'],
 };
-DET.eodbroker = kode => ({
+/* Bisa dibuka dari Emiten Hub dan Financial Ratios, jadi data EOD-nya diambil dulu */
+DET.eodbroker = kode => {
+  if (K('eod')) return panelBroker(kode);
+  if (S.muat.eod !== 'gagal') { muat('eod'); const tunggu = () => K('eod') || S.muat.eod === 'gagal' ? puncak() === 'eodbroker:' + kode && paintInsp() : setTimeout(tunggu, 100); setTimeout(tunggu, 100); }
+  return { title: `Broker summary ${esc(kode)}`, lebar: true, body: S.muat.eod === 'gagal' ? `<p class="say"><b class="down">Datanya gagal dimuat.</b> ${esc(S.galat || '')}</p>${B('Coba lagi', 'brokerulang')}` : '<div class="rangka" role="status" aria-label="Memuat data"><div class="isi"><i class="g"></i><i class="g"></i><i class="g"></i></div></div>', foot: B('Tutup', 'close') };
+};
+ACT.brokerulang = () => { delete S.muat.eod; paintInsp(); };
+const panelBroker = kode => ({
   title: `Broker summary ${esc(kode)}`, lebar: true, body: rinciEod('eod', { broker: kode }, x => {
     const n = S.brokern?.[kode] || 20;
     return `<div><p class="jdl">${esc(x.nama)}</p><p class="say" style="margin-top:4px;color:var(--mute)">${esc(x.sektor)}, ${esc(x.sub)}</p></div>${facts([['Status', tag(...BROKER[lengkapBroker(x)])], ['Hari bursa', nf(x.hari)], ['Baris data', nf(x.baris)], ['Rentang', x.hari ? `${hariAtau(x.dari, thn)} sampai ${hariAtau(x.sampai, thn)}` : '-'], ['Total nilai beli', rpm(x.beli)]])}
