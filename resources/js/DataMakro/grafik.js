@@ -128,13 +128,15 @@ export function kurva(host, c) {
 
 /** Menaruh label tanpa saling menimpa. Label yang tidak kebagian tempat dilewati. */
 export function penataLabel(batas) {
-  const isi = [], tabrak = a => a.x < batas.x || a.y < batas.y || a.x + a.w > batas.x + batas.w || a.y + a.h > batas.y + batas.h || isi.some(b => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y);
+  const isi = [], garis = [], kena = (a, L) => L.some(b => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y), tabrak = a => a.x < batas.x || a.y < batas.y || a.x + a.w > batas.x + batas.w || a.y + a.h > batas.y + batas.h || kena(a, isi);
   return {
     tetap(teks, x, y, w) { isi.push({ x, y, w, h: 16 }); return `<text x="${x + 2}" y="${y + 12}">${esc(teks)}</text>`; },
+    /** Garis penghubung dihindari selama masih ada tempat lain. */
+    hindari(x1, y1, x2, y2) { const n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 4); for (let i = 0; i <= n; i++) garis.push({ x: x1 + (x2 - x1) * i / n - 1, y: y1 + (y2 - y1) * i / n - 1, w: 2, h: 2 }); },
     halangi: (x, y, r) => { isi.push({ x: x - r, y: y - r, w: 2 * r, h: 2 * r }); },
     taruh(teks, x, y, jarak = 8, u = 11) {
       const w = lebarTeks(teks, u) + 4, h = u + 4;
-      for (const [dx, dy] of [[jarak, -h / 2], [-jarak - w, -h / 2], [-w / 2, -jarak - h], [-w / 2, jarak], [jarak, -jarak - h / 2], [-jarak - w, -jarak - h / 2], [jarak, jarak - h / 2], [-jarak - w, jarak - h / 2]]) { const a = { x: x + dx, y: y + dy, w, h }; if (!tabrak(a)) { isi.push(a); return `<text x="${(a.x + 2).toFixed(1)}" y="${(a.y + h - 4).toFixed(1)}">${esc(teks)}</text>`; } }
+      for (const longgar of [false, true]) for (const [dx, dy] of [[jarak, -h / 2], [-jarak - w, -h / 2], [-w / 2, -jarak - h], [-w / 2, jarak], [jarak, -jarak - h / 2], [-jarak - w, -jarak - h / 2], [jarak, jarak - h / 2], [-jarak - w, jarak - h / 2]]) { const a = { x: x + dx, y: y + dy, w, h }; if (!tabrak(a) && (longgar || !kena(a, garis))) { isi.push(a); return `<text x="${(a.x + 2).toFixed(1)}" y="${(a.y + h - 4).toFixed(1)}">${esc(teks)}</text>`; } }
       return '';
     },
   };
@@ -145,13 +147,15 @@ export function kuadran(host, c) {
   host.innerHTML = '<div class="wl-baca"></div><div class="wl-svg"></div>';
   const baca = host.firstChild, kotak = host.lastChild, P = c.titik; let pilih = P.length - 1;
   pasangLukis(host, kotak, lebar => {
-    const T = lebar < 560 ? 250 : 300, at = 6, bw = 24, mr = 38, pw = lebar - mr, ph = T - at - bw, rentang = (k, b) => { const v = [...P.map(p => p[k]), b], a = Math.min(...v), z = Math.max(...v), j = (z - a) * 0.16; return [a - j, z + j]; };
-    const [x0, x1] = rentang('x', c.batas[0]), [y0, y1] = rentang('y', c.batas[1]), x = v => pw * (v - x0) / (x1 - x0), y = v => at + ph * (y1 - v) / (y1 - y0), bx = x(c.batas[0]), by = y(c.batas[1]);
+    const T = lebar < 560 ? 250 : 300, at = 6, bw = 24, mr = 38, pw = lebar - mr, ph = T - at - bw, rentang = (k, b, sela = 0.16) => { const v = [...P.map(p => p[k]), b], a = Math.min(...v), z = Math.max(...v), j = (z - a) * sela; return [a - j, z + j]; };
+    const [x0, x1] = rentang('x', c.batas[0]), [y0, y1] = rentang('y', c.batas[1], lebar < 560 ? 0.26 : 0.16), x = v => pw * (v - x0) / (x1 - x0), y = v => at + ph * (y1 - v) / (y1 - y0), bx = x(c.batas[0]), by = y(c.batas[1]);
     const Lx = langkahSumbu(x0, x1, lebar < 560 ? 3 : 5), Ly = langkahSumbu(y0, y1), lab = penataLabel({ x: 0, y: at, w: pw, h: ph });
     let o = `<rect x="${bx}" y="${by}" width="${pw - bx}" height="${at + ph - by}" style="fill:var(--wl-naik);opacity:.08"/>` + Ly.nilai.map(v => `<line x1="0" x2="${pw}" y1="${y(v)}" y2="${y(v)}" class="kisi"/><text x="${lebar - 1}" y="${y(v) + 4}" text-anchor="end">${num(v, Ly.desimal)}%</text>`).join('') + Lx.nilai.filter(v => x(v) > 16 && x(v) < pw - 16).map(v => `<text x="${x(v)}" y="${T - 6}" text-anchor="middle">${num(v, Lx.desimal)}%</text>`).join('');
     o += `<line x1="${bx}" x2="${bx}" y1="${at}" y2="${at + ph}" class="kisi nol"/><line x1="0" x2="${pw}" y1="${by}" y2="${by}" class="kisi nol"/>`;
-    const sudut = c.sudut.map((t, i) => { const w = lebarTeks(t) + 6, kn = i % 2, bawah = i > 1; return w > pw / 2 - 6 ? '' : lab.tetap(t, kn ? pw - w - 4 : 4, bawah ? at + ph - 19 : at + 3, w); }).join('').replaceAll('<text ', '<text class="dm-sudut" ');
-    P.forEach(p => lab.halangi(x(p.x), y(p.y), 5));
+    // Label kiri yang melewati garis batas dipecah menjadi dua baris.
+    const sudut = c.sudut.map((t, i) => { const kn = i % 2, bawah = i > 1, w = lebarTeks(t) + 6, L = !kn && w > bx - 8 && t.includes(', ') ? t.split(/(?<=,) /) : [t]; return L.length === 1 && w > pw / 2 - 6 ? '' : L.map((u, k) => { const lw = lebarTeks(u) + 6; return lab.tetap(u, kn ? pw - lw - 4 : 4, bawah ? at + ph - 19 - 14 * (L.length - 1 - k) : at + 3 + 14 * k, lw); }).join('').replaceAll('<text ', `<text class="dm-sudut${kn ? '' : ' kiri'}" `); }).join('');
+    P.forEach((p, i) => { lab.halangi(x(p.x), y(p.y), 5); if (i) lab.hindari(x(P[i - 1].x), y(P[i - 1].y), x(p.x), y(p.y)); });
+    lab.hindari(bx, at, bx, at + ph); lab.hindari(0, by, pw, by);
     const teks = [], n = P.length - 1; for (const i of [n, 0, ...P.keys()]) { if (teks[i] === undefined) teks[i] = lab.taruh(P[i].nama, x(P[i].x), y(P[i].y), i === n ? 13 : 8); }
     o += `${sudut}<path d="M${P.map(p => `${x(p.x)},${y(p.y)}`).join('L')}" fill="none" style="stroke:var(--wl-redup);opacity:.6" stroke-width="1.3"/>` + P.map((p, i) => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="${i === n ? 5.5 : 3.5}" style="fill:var(--${i === n ? 'wl-utama' : 'wl-redup'})"/>`).join('') + teks.join('').replaceAll('<text ', '<text class="dm-titik" ') + '<circle class="dm-lingkar" r="9" fill="none"/>';
     kotak.innerHTML = `<svg viewBox="0 0 ${lebar} ${T}" width="100%" height="${T}" role="slider" tabindex="0" aria-label="${esc(c.label)}. Panah kiri dan kanan untuk pindah kuartal" aria-valuemin="0" aria-valuemax="${n}">${o}</svg>`;

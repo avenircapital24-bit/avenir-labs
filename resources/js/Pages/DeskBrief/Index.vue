@@ -45,6 +45,8 @@ const props = defineProps({
   riskData: { type: Object, default: () => ({}) },
   processingStatus: { type: Object, default: () => ({ is_processing: false }) },
   bare: { type: Boolean, default: false },
+  // Dipasang di dalam halaman lain yang sudah punya judul dan pemuat sendiri.
+  menyatu: { type: Boolean, default: false },
 });
 
 // ──────────────────────────────────────────────
@@ -827,7 +829,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 
 
 <template>
-    <Head>
+    <Head v-if="!menyatu">
         <title>Desk Brief | Avenir</title>
         <meta name="description" content="Desk Brief - Avenir Research Market Intelligence." />
         <meta property="og:title" content="Desk Brief | Avenir" />
@@ -843,11 +845,11 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
         <meta name="language" content="id-ID" />
     </Head>
   <component :is="bare ? 'div' : AppLayout">
-    <Head title="Desk Brief - Avenir" />
+    <Head v-if="!menyatu" title="Desk Brief - Avenir" />
     
     <!-- Professional Full-Screen App Loader -->
     <AppLoader 
-      :show="isDeskBriefLoading" 
+      :show="isDeskBriefLoading && !menyatu" 
       title="Memuat Intelligence Desk Brief..."
       subtitle="Menyiapkan Radar Pasar 7 Panel, Matriks Rotasi Sektoral, & Engine Regime"
       :progress="loadProgress"
