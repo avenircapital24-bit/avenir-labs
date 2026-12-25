@@ -17,6 +17,11 @@ class WatchlistController extends Controller
      */
     public function index(Request $request): Response
     {
+        // ?lama=1 membuka halaman sebelumnya, untuk membandingkan atau bila versi baru bermasalah.
+        if (\App\Services\WatchlistV3\WatchlistStore::dipakai() && ! $request->boolean('lama')) {
+            return Inertia::render('V2/WatchlistV3', WatchlistV3Controller::props(app(\App\Services\WatchlistV3\WatchlistStore::class)->meta()));
+        }
+
         $jsonPath = storage_path('app/watchlist_latest.json');
         $requestedDate = $request->query('date');
         $mtime = File::exists($jsonPath) ? File::lastModified($jsonPath) : 0;
