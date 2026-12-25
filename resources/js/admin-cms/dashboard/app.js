@@ -147,7 +147,7 @@ const opt = (icon, l, s, o) => `<${o.href ? 'a' : 'button type="button"'} class=
 const rangeMenu = () => { const r = rng(); return `<h3>Periode</h3>${[7, 14, 28, 30, 90].map(n => opt('', `${n} hari terakhir`, '', { do: 'preset:' + n, on: S.range.n === n })).join('')}<hr><h3>Pilih tanggal</h3><div class="custom"><input class="in" id="r-a" type="date" aria-label="Dari" min="${iso(0)}" max="${iso(T)}" value="${iso(r.a)}"><input class="in" id="r-b" type="date" aria-label="Sampai" min="${iso(0)}" max="${iso(T)}" value="${iso(r.b)}"><button type="button" class="btn" data-do="custom">Pakai tanggal ini</button></div><hr><label class="switch"><span>Bandingkan periode sebelumnya</span><input type="checkbox" id="r-cmp" role="switch" ${S.cmp ? 'checked' : ''}></label>`; };
 const bellMenu = () => `<h3>Lapkeu IDX terbaru</h3>${lapkeuBaru().length ? lapkeuBaru().slice(0, 6).map(x => opt('doc', `<b>${esc(x.kode)}</b> ${kuartalLap(x)}`, tglJam(x.day, x.jam), { do: `lapkeu.buka:${esc(x.id)}` })).join('') + '<hr>' + opt('check', `Tandai ${lapkeuBaru().length} terbaru sudah dibaca`, '', { do: 'bellread' }) : '<p style="padding:4px 10px 12px;font-size:13px;color:var(--mute)">Belum ada laporan baru.</p><hr>'}${opt('list', 'Buka semua laporan', nunggu_(jmlLapkeu(), 'belum dibaca'), { href: '#kelola-lapkeu' })}`;
 const addMenu = () => `<h3>Buat baru</h3>${opt('pen', 'Artikel', '', { href: formTulis('a'), baru: 1 })}${opt('doc', 'Katalog riset', '', { href: formTulis('r'), baru: 1 })}${opt('news', 'Berita pasar', '', { href: formTulis('n'), baru: 1 })}${opt('send', 'Email ke member', '', { href: '#kelola-emailtulis-baru' })}${opt('pulse', 'Desk Brief', '', { href: '#kelola-deskbrief' })}${opt('candle', 'Order saham', '', { do: 'baru:orderdesk:order.baru' })}`;
-const meMenu = () => `<h3>${esc(CMS.saya.nama)}</h3>${matchMedia('(min-width:350px)').matches ? '' : opt('find', 'Cari', '', { do: 'palette' }) + opt('bell', 'Lapkeu IDX', nunggu_(jmlLapkeu(), 'laporan baru'), { href: '#kelola-lapkeu' })}${opt('globe', 'Lihat situs', '', { href: '/' })}${opt('users', 'Profil', '', { href: RUTE.profil })}${opt('sync', 'Muat ulang data', '', { do: 'refresh' })}${opt('back', 'Dashboard lama', '', { href: '/admin/dashboard-lama?lama=1' })}<hr>${opt('exit', 'Keluar', '', { do: 'keluar' })}`;
+const meMenu = () => `<h3>${esc(CMS.saya.nama)}</h3>${matchMedia('(min-width:350px)').matches ? '' : opt('find', 'Cari', '', { do: 'palette' }) + opt('bell', 'Lapkeu IDX', nunggu_(jmlLapkeu(), 'laporan baru'), { href: '#kelola-lapkeu' })}${opt('globe', 'Lihat situs', '', { href: '/' })}${opt('users', 'Profil', '', { href: RUTE.profil })}${opt('sync', 'Muat ulang data', '', { do: 'refresh' })}${opt('back', 'Dashboard lama', 'Tampilan lama, buat jaga-jaga', { href: '/admin/dashboard-lama?lama=1' })}<hr>${opt('exit', 'Keluar', '', { do: 'keluar' })}`;
 ACT['lapkeu.buka'] = id => { unmenu(); if (S.tab !== 'lapkeu') pergi('#kelola-lapkeu'); const buka = n => K('lapkeu') ? openD('k', 'lapkeu:' + id) : n < 100 && S.muat.lapkeu !== 'gagal' && setTimeout(() => buka(n + 1), 100); setTimeout(() => buka(0), 0); };
 let menuBtn;
 function menu(btn, html) {
@@ -164,7 +164,7 @@ let palSel = 0, palList = [];
 /* Emiten membuka panelnya di Emiten Hub. Datanya diambil waktu pencarian pertama kali dipakai. */
 const cariEmiten = hit => (K('master')?.rows || []).filter(x => hit(`${x.kode} ${x.nama}`)).slice(0, 6).map(x => ({ g: 'Emiten', i: 'globe', l: x.kode, s: x.nama, go: () => ACT.baru('emiten', 'emiten.' + x.kode) }));
 function palItems(q) {
-  const hal = Object.entries(BAGIAN).flatMap(([b, o]) => o.isi ? daftarHalaman(b).map(h => ({ g: q ? 'Halaman' : o.label, i: h.icon, l: h.label, s: q ? o.label : '', cari: `${h.label} ${h.ket} ${h.cari || ''} ${o.label}`, go: () => h.url ? location.assign(h.url) : pergi('#' + h.id) })) : [{ g: q ? 'Halaman' : 'Buka', i: o.icon, l: o.label, s: '', cari: o.label, go: () => pergi('#' + b) }]);
+  const hal = Object.entries(BAGIAN).flatMap(([b, o]) => o.isi ? daftarHalaman(b).map(h => ({ g: q ? 'Halaman' : o.label, i: h.icon, l: h.label, s: q ? o.label : '', cari: `${h.label} ${h.ket} ${h.cari || ''} ${o.label}`, go: () => pergi(h.url || '#' + h.id) })) : [{ g: q ? 'Halaman' : 'Buka', i: o.icon, l: o.label, s: '', cari: o.label, go: () => pergi('#' + b) }]);
   const base = !ADMIN ? [] : [{ g: 'Tindakan', i: 'cash', l: 'Cek transfer yang masuk', s: `${D.pendings.length} nunggu`, go: () => { S.kind = 'bayar'; pergi('#hari'); render(true); if (D.pendings[0]) openD('pay', D.pendings[0].id); } },
     { g: 'Tindakan', i: 'send', l: 'Ingatkan member yang mau habis', s: '7 hari', go: () => { pergi('#member-tempo'); setTimeout(() => openD('due', '7'), 0); } },
     { g: 'Tindakan', i: 'save', l: 'Ekspor data member', s: 'CSV', go: () => exportCSV('member') }];
@@ -298,42 +298,11 @@ function route() {
 }
 /* Kalau menunya sudah tampil di samping, bagian langsung membuka halaman pertamanya */
 function bukaPertama() { const h = !S.tab && BAGIAN[S.view].isi && adaSisi() && daftarHalaman(S.view).find(x => !x.url); if (h) [S.view, S.tab] = h.id.split('-'); }
-/* ---------- Tombol kembali di HP ----------
-   Panel, menu kecil, dan pencarian di HP nyaris setinggi layar, jadi orang mengiranya halaman baru. Selama ada yang terbuka, riwayat ditambah
-   satu langkah (LAPIS.ada). Kembali menutup yang paling atas dulu. Kalau ditutup lewat tombolnya, langkah itu dibuang lagi,
-   dan kalau dari situ pindah halaman, langkah itu dipakai buat halaman barunya. Jadi satu kali kembali selalu satu langkah yang kelihatan. */
-const LAPIS = { ada: false, buang: false, tunda: null, jadwal: 0 };
-const adaLapis = () => !wide() && (S.stack.length > 0 || !$('menu').hidden || $('pal').open);
-function selaras() { if (!LAPIS.jadwal) LAPIS.jadwal = setTimeout(() => {
-  LAPIS.jadwal = 0; if (LAPIS.buang) return;
-  const perlu = adaLapis(); if (perlu === LAPIS.ada) return;
-  if (perlu) { try { history.pushState({ lapis: 1 }, ''); LAPIS.ada = true; } catch { /* riwayat nggak boleh diubah, misalnya di bingkai tertutup */ } } else buangLapis();
-}, 0); }
-function buangLapis() {
-  LAPIS.ada = false; LAPIS.buang = true; history.back();
-  setTimeout(() => { if (LAPIS.buang) selesaiBuang(); }, 700);
-}
-function selesaiBuang() { LAPIS.buang = false; const t = LAPIS.tunda; LAPIS.tunda = null; if (t) pergi(t); else selaras(); }
-function tutupAtas() { if ($('pal').open) $('pal').close(); else if (!$('menu').hidden) unmenu(); else if (S.stack.length > 1) ACT.pop(); else if (S.stack.length) closeD(); }
-addEventListener('popstate', e => {
-  if (LAPIS.buang) return selesaiBuang();
-  const lapis = !!e.state?.lapis;
-  if (LAPIS.ada && !lapis) { LAPIS.ada = false; tutupAtas(); selaras(); }
-  /* Maju lagi ke langkah yang panelnya sudah ditutup: dilewati, supaya nggak ada langkah kosong */
-  else if (!LAPIS.ada && lapis) buangLapis();
-});
-/* Semua pindah halaman dari kode lewat sini */
-function pergi(ke) {
-  if (LAPIS.buang) { LAPIS.tunda = ke; return; }
-  if (location.hash === ke) { if (LAPIS.ada) { if ($('pal').open) $('pal').close(); unmenu(); if (S.stack.length) closeD(); } return; }
-  const ganti = LAPIS.ada; LAPIS.ada = false;
-  try { history[ganti ? 'replaceState' : 'pushState'](null, '', ke); } catch { location.hash = ke; return; }
-  route();
-}
 /* Tindakan dari tombol, baris, dan daftar pilih: nama:isi, atau alamat yang diawali # */
 function lakukan(s, btn) { if (s[0] === '#') return pergi(s); const [name, x, ...rest] = s.split(':'); return ACT[name](...(x == null ? [btn] : [x, rest.join(':')])); }
 
 document.addEventListener('click', e => {
+  const luar = tautanLuar(e); if (luar) { e.preventDefault(); keluarHalaman(luar); return unmenu(); }
   const pal = e.target.closest('[data-pal]'); if (pal) return palGo(+pal.dataset.pal);
   const b = e.target.closest('[data-do]');
   if (!e.target.closest('#menu') && b !== menuBtn && !(b && ['range', 'bell', 'add', 'me'].includes(b.dataset.do))) unmenu();
