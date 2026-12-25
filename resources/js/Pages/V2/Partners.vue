@@ -311,7 +311,7 @@ const openAuth = (tab = 'login') => {
             <div class="metric-box">
               <span class="box-num">03</span>
               <h4>Link Pribadi</h4>
-              <p>Tiap mitra punya link untuk membagikan tulisannya sendiri dan bisa melihat berapa pembaca yang datang dari sana. Kunjungan penulis, tim, sesama mitra, dan mesin tidak dihitung.</p>
+              <p>Tiap mitra punya link untuk membagikan tulisannya sendiri dan bisa melihat berapa pembaca yang datang dari sana. Kunjungan penulis, tim, sesama mitra, dan yang tampak seperti mesin tidak dihitung.</p>
             </div>
             <div class="metric-box">
               <span class="box-num">04</span>
