@@ -9,9 +9,24 @@ const K = id => D.kel[id];
 const kosongkan = () => ({ q: '', tab: null, f: {}, sort: null, dir: 1, n: 12, sel: new Set() });
 const lst = id => S.l[id] ||= kosongkan();
 const SEKTOR = () => [...new Set([...(D.sectors || []).map(s => s.name), ...(K('emiten')?.rows || []).map(x => x.sektor)])].filter(Boolean).sort();
-const tag = (l, c = '') => `<span class="tag ${c}"><i class="dot"></i>${esc(l)}</span>`;
+/* Status. Yang butuh perhatian berwarna (warn, down), yang sudah beres tenang (diam), jadi mata langsung ke yang perlu dikerjakan. Tulisannya selalu ada, jadi nggak bergantung warna. */
+const tag = (l, c = '') => `<span class="tag ${c}">${c === 'diam' ? ic('check') : '<i class="dot"></i>'}${esc(l)}</span>`;
+const cap = (l, c = '') => `<span class="cap ${c}">${esc(l)}</span>`;
+/* Nama paket jadi lencana: Pro bergaris, Platinum penuh, gabungan memakai dua-duanya. Paket di luar itu memakai lencana netral. */
+function lencanaPaket(id) {
+  const n = pkgOf(id).name, per = /bulanan|tahunan/i.exec(n)?.[0] || '', dasar = n.replace(/\([^)]*\)/g, '').replace(/\bavenir\b|\bbulanan\b|\btahunan\b/gi, '').replace(/\s+/g, ' ').trim();
+  const isi = /^(pro|platinum)( ?[+&] ?(pro|platinum))?$/i.test(dasar) ? dasar.split(/ ?[+&] ?/).map(x => cap(x, /pro/i.test(x) ? 'pro' : 'plat')).join('<span class="sr"> + </span>') : cap(dasar || n);
+  return `<span class="paket"><span class="caps">${isi}</span>${per ? `<span class="mt"> ${esc(per)}</span>` : ''}</span>`;
+}
+/* Status akses dihitung dari tanggal habisnya, terpisah dari status pembayarannya */
+const SEGERA = 7;
+const kelAkses = u => u > T + SEGERA ? 'aktif' : u > T ? 'segera' : 'habis';
+const AKSES = { aktif: ['Aktif', 'up'], segera: ['Segera habis', 'warn'], habis: ['Habis', 'mati'], lama: ['Pembayaran lama', 'mati'] };
+/* Pembatas di dalam daftar, per hari atau per bulan. kol = kolom tanggalnya: kalau daftarnya diurutkan pakai kolom lain, pembatasnya hilang. */
+const perHari = f => x => [f(x), f(x) === T ? 'Hari ini' : f(x) === T - 1 ? 'Kemarin' : tglx(f(x))];
+const perBulan = f => x => { const d = at(f(x)); return [d.getUTCFullYear() * 12 + d.getUTCMonth(), `${BLNP[d.getUTCMonth()]} ${d.getUTCFullYear()}`]; };
 const tglJam = (d, j) => `${tgl(d)}${j ? `, ${esc(j)}` : ''}`;
-const thn = i => `${tgl(i)} ${at(i).getUTCFullYear()}`;
+const thn = i => i > TANPA_BATAS ? 'tanpa batas' : `${tgl(i)} ${at(i).getUTCFullYear()}`;
 const teks = h => String(h ?? '').replace(/<(small|br)[^>]*>/g, ' ').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
 /* Angka gaya Indonesia: titik ribuan, koma desimal */
 const keAngka = s => { s = String(s).trim().replace(/\./g, '').replace(',', '.'); return s && /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; };
@@ -75,11 +90,15 @@ function tabelDaftar(id) {
   if (!rows.length) return c.data().length && disaring ? empty('Nggak ada yang cocok', 'Cek ejaannya, atau longgarkan filternya.', B('Hapus filter', 'lreset:' + id)) : empty(c.kosong[0], c.kosong[1], c.kosong[2] || '');
   const semua = show.every(x => s.sel.has(x.id)), buka = x => c.buka ? c.buka(x) : `open:k:${id}:${x.id}`;
   const head = c.kolom.map((k, i) => [`${i === 0 && c.massal ? `<input type="checkbox" class="cek" data-semua="${id}" aria-label="Pilih semua yang tampil" ${semua ? 'checked' : ''}>` : ''}${k.s ? `<button type="button" data-do="lsort:${id}:${esc(k.l)}">${k.l}${s.sort === k.l ? ic(s.dir > 0 ? 'upw' : 'down') : ''}</button>` : k.l}`, k.num, `${k.drop ? 'data-drop' : ''} ${s.sort === k.l ? `aria-sort="${s.dir > 0 ? 'ascending' : 'descending'}"` : ''}`]);
-  const isi = show.map(x => `<tr data-open="${esc(buka(x))}">${c.kolom.map((k, i) => {
-    if (i) return td(k.v(x), `${k.num || k.drop || k.w ? `class="${[k.num && 'r', k.drop && 'drop', k.w && 'lebar-'].filter(Boolean).join(' ')}"` : ''} data-l="${esc(k.hp ?? k.l)}"`);
+  /* Jumlah di pembatas dihitung dari semua baris yang cocok, bukan cuma yang sudah tampil */
+  const g = c.grup && (!s.sort || s.sort === c.grup.kol) && (s.sort && c.grup.urut ? { ...c.grup, f: c.grup.urut } : c.grup), isiGrup = {}; if (g) for (const x of rows) (isiGrup[g.f(x)[0]] ||= []).push(x);
+  let grupLalu;
+  const isi = show.map(x => { const [gk, gl] = g ? g.f(x) : [], batas = g && gk !== grupLalu ? `<tr class="grup"><th colspan="${c.kolom.length}" scope="colgroup"><span>${esc(gl)}</span><small>${g.ket ? g.ket(isiGrup[gk]) : `${nf(isiGrup[gk].length)} ${c.satuan}`}</small></th></tr>` : ''; grupLalu = gk; return batas + `<tr data-open="${esc(buka(x))}">${c.kolom.map((k, i) => {
+    /* pos = letaknya di HP: kanan (sejajar judul), status (baris paling bawah), sisanya di tengah. Isi yang kosong nggak ikut tampil di HP. */
+    if (i) { const v = k.v(x), kelas = [k.num && 'r', k.drop && 'drop', k.w && 'lebar-', k.pos && 'p-' + k.pos, k.xhp && 'hide', (v === '-' || v === '' || k.nihil?.(x)) && 'nihil'].filter(Boolean).join(' '); return td(v, `${kelas ? `class="${kelas}"` : ''} data-l="${esc(k.hp ?? k.l)}"`); }
     const isi = `<button type="button" class="cell" data-do="${esc(buka(x))}">${esc(k.v(x))}</button>${k.sub ? `<small>${k.sub(x)}</small>` : ''}`;
     return td(c.massal ? `<div class="pil"><input type="checkbox" class="cek" data-pilih="${id}:${esc(x.id)}" aria-label="Pilih ${esc(k.v(x))}" ${s.sel.has(x.id) ? 'checked' : ''}><div>${isi}</div></div>` : isi);
-  }).join('')}</tr>`);
+  }).join('')}</tr>`; });
   const pilihan = c.massal && s.sel.size ? `<div class="massal" role="group" aria-label="Tindakan buat yang dipilih"><b>${s.sel.size} dipilih</b>${c.massal.map(m => { const n = rows.filter(x => s.sel.has(x.id) && (!m.boleh || m.boleh(x))).length; return `<button type="button" class="btn ${m.c || ''}" data-do="lmassal:${id}:${m.k}" ${n ? '' : 'disabled'}>${m.l}${n && n < s.sel.size ? ` (${n})` : ''}</button>`; }).join('')}<button type="button" class="link" data-do="lbatal:${id}">Batal pilih</button></div>` : '';
   return pilihan + table(head, isi, 'stackable') + `<div class="more"><span>${nf(show.length)} dari ${nf(rows.length)} ${c.satuan}</span>${show.length < rows.length ? `<button type="button" class="link" data-do="lmore:${id}">Tampilkan lagi</button>` : c.jauh?.lagi && !s.q && K(id).batas ? `<button type="button" class="link" data-do="ljauh:${id}">Muat yang lebih lama</button>` : ''}</div>`;
 }
