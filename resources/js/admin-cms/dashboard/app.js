@@ -28,7 +28,7 @@ function kirim(name, payload, sukses, ulang) {
   antri = p.catch(e => { console.error(e); }); return p;
 }
 /* Sinkron, import, menyetujui honor, dan mengirim email massal memproses banyak data, jadi ditunggu lebih lama. Setelahnya semua angka dibaca ulang. */
-const BACA_BANYAK = /^(source\.sync|makro\.sync|master\.(import|logo)|emiten\.(import|ai)|email\.send|notifikasi\.(create|blast)|brief\.(ringkasan|flow|master|ihsg|pdf|makro)|ownership\.upload|rekap\.buat|eod\.(upload|reprocess|ksei|terminal|watchlist)|(broker|rasio|sectors)\.\w+)$/;
+const BACA_BANYAK = /^(source\.sync|makro\.sync|master\.(import|logo)|emiten\.(import|ai)|email\.send|notifikasi\.(create|blast)|brief\.(ringkasan|flow|master|ihsg|pdf|makro)|ownership\.upload|rekap\.buat|eod\.(upload|reprocess|ksei|terminal|watchlist)|(broker|rasio|sectors)\.\w+)$|^(nilai|honor)\./;
 function change(name, payload, msg, jenis, fn, kunci = kunciBaru()) {
   const asal = puncak(); tahan(); const draf = DRAF[asal];
   return kirim(name, { ...payload, kunci, catatan_log: msg }, ref => {
@@ -111,7 +111,7 @@ Object.assign(ACT, {
   preset(n) { S.range = { n: +n }; save('range', S.range); unmenu(); render(true); },
   custom() { const a = idx($('r-a').value), b = idx($('r-b').value); if (!(a >= 0 && b <= T && a <= b)) return toast('Tanggal mulai harus sebelum tanggal selesai, paling jauh setahun ke belakang'); S.range = { a: iso(a), b: iso(b) }; save('range', S.range); unmenu(); render(true); },
   bellread() { const l = lapkeuBaru(); unmenu(); if (l.length) setBaca(l, true); },
-  keluar() { const f = document.createElement('form'); f.method = 'POST'; f.action = RUTE.keluar; f.innerHTML = `<input type="hidden" name="_token" value="${esc(CMS.csrf)}">`; document.body.append(f); f.submit(); },
+  keluar() { const f = document.createElement('form'); f.method = 'POST'; f.action = RUTE.keluar; f.innerHTML = `<input type="hidden" name="_token" value="${esc(CMS.csrf)}">`; document.body.append(f); berangkat(); unmenu(); f.submit(); },
 });
 async function copy(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg); } catch { toast('Browser ini menolak salin otomatis'); } }
 let toastT;
@@ -128,6 +128,7 @@ async function exportCSV(k, bagian = '') {
     konten: () => [['jenis', 'judul', 'kategori', 'penulis', 'terbit', 'tayangan', 'pembaca', 'jadi_member'], ...kinRows().map(x => [x.c.t === 'r' ? 'riset' : 'artikel', x.c.title, x.c.cat, x.c.author, iso(x.c.day), x.v, x.u, x.k])],
     rapor: () => [['kode', 'rekomendasi', 'terbit', 'harga_awal', 'harga_sekarang', 'target', 'hasil_persen'], ...D.calls.map(c => [c.kode, c.rek, iso(c.day), c.awal, c.kini, c.target, Math.round(hasil(c).ret * 1000) / 10])],
     cakupan: () => [['sektor', 'emiten', 'sudah_dibahas', 'perlu_diperbarui'], ...D.sectors.map(s => [s.name, s.total, s.isi, s.basi])],
+    honor: csvHonor,
     penulis: () => [['mitra', 'tulisan', 'tayangan', 'porsi_persen', 'honor', 'keterangan'], ...pool(semuaPool().find(x => x.id === bagian)).rows.map(x => [x.name, x.q, x.v, Math.round(x.persen * 100), Math.round(x.pay), ketHonor(x)])],
     trafik: () => [['tanggal', 'website', 'riset', 'artikel', 'unik', 'akun_baru'], ...Array.from({ length: r.n }, (_, i) => r.a + i).map(i => [iso(i), D.series.web[i], D.series.r[i], D.series.a[i], D.series.unik[i], D.series.daftar[i]])],
     log: () => [['waktu', 'oleh', 'email', 'tindakan', 'jenis', 'ip'], ...baris('log').map(({ l }) => [`${iso(l.hari)} ${l.jam}`, l.siapa, l.email || '', l.apa, l.jenis, l.ip || ''])],
@@ -206,7 +207,7 @@ const BAGIAN = {
       ['kelola-news', 'news', 'News', 'Berita pasar di situs', { cari: 'berita utama draft terbit artikel pasar' }]],
     'Mitra': [
       ['kelola-mitra', 'star', 'Mitra Analis', 'Lamaran, data, dan akses mitra', { admin: 1, cari: 'penulis kontributor contributor partner cabut banned rekening' }],
-      ['konten-penulis', 'cash', 'Pool Mitra', 'Honor dan budget per bulan', { admin: 1, cari: 'penulis dan honor pembagian bayaran budget anggaran', tanda: () => D.poolLalu.some(p => !p.ok) ? 'belum disetujui' : '' }]],
+      PEDOMAN ? ['kelola-honor', 'cash', 'Honor Mitra', 'Nilai, saldo, dan pencairan', { admin: 1, cari: 'penulis honor pool mitra pembagian bayaran skor qc nilai batch transfer pencairan', tanda: () => nunggu_(daftarNilai().filter(menungguNilai).length, 'perlu dinilai') }] : ['konten-penulis', 'cash', 'Pool Mitra', 'Honor dan budget per bulan', { admin: 1, cari: 'penulis dan honor pembagian bayaran budget anggaran', tanda: () => D.poolLalu.some(p => !p.ok) ? 'belum disetujui' : '' }]],
     'Hasilnya': [
       ['konten-kinerja', 'chart', 'Kinerja', 'Tulisan yang paling dibaca', { cari: 'performa terpopuler tayangan views pembaca konten' }],
       ['konten-rapor', 'candle', 'Rapor rekomendasi', 'Hasil BUY, HOLD, dan SELL', { cari: 'target harga akurasi performa riset' }],
@@ -252,7 +253,7 @@ for (const b in BAGIAN) if (BAGIAN[b].isi) V[b] = () => ({
   html: `<div class="top"><div><h2>${BAGIAN[b].label}</h2><p>${daftarHalaman(b).length} halaman</p></div></div><nav class="indeks" aria-label="Halaman ${BAGIAN[b].label}">${barisMenu(b, h => { const n = h.tanda?.(); return `<a href="${menuju(h)}">${ic(h.icon)}<span><b>${esc(h.label)}</b><small>${esc(h.ket)}</small></span>${n ? `<em>${esc(n)}</em>` : ''}${ic('fwd')}</a>`; })}</nav>`,
 });
 /* Alamat lama yang halamannya digabung, supaya link lama tetap sampai */
-const PINDAH = { 'konten-antrean': ['kelola-artikel', () => { S.l.artikel = { ...kosongkan(), tab: 'pending' }; }], 'kelola-master': ['kelola-emiten-laporan'], pembaca: [ADMIN ? 'pembaca-trafik' : 'konten-kinerja'], kelola: ['kelola-artikel'] };
+const PINDAH = { 'konten-antrean': ['kelola-artikel', () => { S.l.artikel = { ...kosongkan(), tab: 'pending' }; }], 'kelola-master': ['kelola-emiten-laporan'], pembaca: [ADMIN ? 'pembaca-trafik' : 'konten-kinerja'], kelola: ['kelola-artikel'], ...(PEDOMAN ? { 'konten-penulis': ['kelola-honor'] } : {}) };
 let after;
 const drawAll = () => { pasang($('canvas')); if (S.stack.length) pasang($('insp')); after?.(); };
 /* Tombol matahari dan bulan, cara kerjanya sama dengan halaman depan */

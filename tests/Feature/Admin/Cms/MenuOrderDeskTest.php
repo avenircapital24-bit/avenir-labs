@@ -201,4 +201,15 @@ class MenuOrderDeskTest extends CmsTestCase
         $this->assertStringContainsString('BBRI', DB::table('order_desk_plans')->value('items'));
         $this->getJson('/admin/cms/menu/orderdesk')->assertJson(['rencana' => ['picks']]);
     }
+
+    public function test_kiriman_ulang_mendapat_jawaban_yang_sama(): void
+    {
+        $this->harga();
+        $this->mulai();
+        $kirim = fn () => $this->actingAs($this->admin)->postJson('/admin/cms/tindakan/order.create', $this->order() + ['kunci' => 'kunci-ulangan-1'])->json();
+        $satu = $kirim();
+        $this->assertNotEmpty($satu['order']);
+        $this->assertSame($satu, $kirim());
+        $this->assertSame(1, OrderDeskOrder::count());
+    }
 }

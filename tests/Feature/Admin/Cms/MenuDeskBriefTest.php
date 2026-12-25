@@ -153,4 +153,20 @@ class MenuDeskBriefTest extends CmsTestCase
         $this->get('/admin/desk-brief?lama=1')->assertOk();
         $this->get("/admin/desk-brief/$id/edit?lama=1")->assertOk();
     }
+
+    public function test_hitung_skor_satu_tanggal_cuma_membaca(): void
+    {
+        $mesin = \Mockery::mock(\App\Services\MarketIntelligence\ScoringEngine::class);
+        $mesin->shouldReceive('runPythonScoring')->once()->with('2026-12-22')->andReturn(['scores' => ['price_trend' => 60], 'payloads' => ['price_trend' => ['close' => 7000]]]);
+        $mesin->shouldReceive('runPythonScoring')->once()->with('2026-12-21')->andThrow(new \Exception('Python rahasia'));
+        $mesin->shouldReceive('calculateFinalRegimeScore')->andReturn(55);
+        $mesin->shouldReceive('classifyMarketRegime')->andReturn('RISK_ON');
+        $this->app->instance(\App\Services\MarketIntelligence\ScoringEngine::class, $mesin);
+        $n = \DB::table('desk_briefs')->count();
+        $this->actingAs($this->tim)->getJson('/admin/cms/menu/deskbrief?simulasi=2026-12-22')->assertOk()->assertJson(['final_score' => 55, 'regime' => 'RISK_ON', 'raw_data' => ['close' => 7000]]);
+        $r = $this->getJson('/admin/cms/menu/deskbrief?simulasi=2026-12-21')->assertStatus(422);
+        $this->assertStringNotContainsString('rahasia', $r->getContent());
+        $this->getJson('/admin/cms/menu/deskbrief?simulasi=ngawur')->assertStatus(422);
+        $this->assertSame($n, \DB::table('desk_briefs')->count());
+    }
 }

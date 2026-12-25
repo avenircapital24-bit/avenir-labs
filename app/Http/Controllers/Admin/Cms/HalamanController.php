@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Cms;
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Controller;
+use App\Services\Honor\HonorMitra;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -63,6 +64,7 @@ class HalamanController extends Controller
 
         return [
             'csrf' => csrf_token(),
+            'pedoman' => HonorMitra::aktif(),
             'saya' => ['nama' => $user->name, 'email' => $user->email, 'admin' => $user->hasRole('admin')],
         ];
     }

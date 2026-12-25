@@ -5,6 +5,8 @@ namespace App\Services\Cms;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\CurrencyExchangeService;
+use App\Services\Honor\HonorMitra;
+use App\Services\Honor\RekapHonor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +19,7 @@ class MenuData
     /** Menu yang juga boleh dibuka tim internal, sama dengan hak aksesnya di menu lama. Sisanya khusus admin. */
     public const TIM = ['artikel', 'katalog', 'news', 'lapkeu', 'master'];
 
-    public const ADMIN = ['pembayaran', 'mitra', 'tim', 'emiten', 'kurs', 'setting'];
+    public const ADMIN = ['pembayaran', 'mitra', 'tim', 'emiten', 'kurs', 'setting', 'honor'];
 
     public const PERAWATAN = [
         'maint_home' => 'Beranda', 'maint_katalog' => 'Katalog riset', 'maint_artikel' => 'Artikel', 'maint_news' => 'Berita', 'maint_emiten' => 'Emiten', 'maint_ki_brief' => 'KI Brief', 'maint_disclosure' => 'Keterbukaan informasi',
@@ -178,6 +180,15 @@ class MenuData
                 'spesialis' => implode(', ', array_filter((array) (json_decode((string) $x->specializations, true) ?: []), 'is_string')), 'link' => preg_match('~^https?://~i', (string) $x->portfolio_link) ? $x->portfolio_link : '', 'pdf' => $x->portfolio_pdf ? '/storage/'.ltrim(preg_replace('~^/?storage/~', '', $x->portfolio_pdf), '/') : '',
                 'bank' => (string) $x->bank_name, 'norek' => (string) $x->bank_account_number, 'atasnama' => (string) $x->bank_account_name, 'status' => $x->is_verified ? 'aktif' : ($x->revoked_at ? 'cabut' : 'lamar'), 'dicabut' => $this->data->hari($x->revoked_at), 'day' => $this->data->hari($x->created_at),
             ])->all()];
+    }
+
+    /** Saldo dan batch dicocokkan dulu dengan keadaan tulisannya, supaya tidak bergantung pada jadwal malam */
+    private function honor(): array
+    {
+        abort_unless(HonorMitra::aktif(), 404);
+        app(HonorMitra::class)->selaraskan();
+
+        return app(RekapHonor::class)->halaman($this->data);
     }
 
     private function tim(): array

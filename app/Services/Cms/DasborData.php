@@ -6,6 +6,8 @@ use App\Models\Article;
 use App\Models\Research;
 use App\Models\Setting;
 use App\Services\Idx\IdxFinancialReportService;
+use App\Services\Honor\HonorMitra;
+use App\Services\Honor\RekapHonor;
 use App\Services\MitraIncomeService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -44,7 +46,7 @@ class DasborData
             'authors' => collect($tulisan['terbit'])->pluck('author')->unique()->sort()->values(),
             'lapkeu' => $this->lapkeuBaru(),
             'pilihTerpisah' => Tulisan::pilihanTerpisah(),
-        ];
+        ] + (HonorMitra::aktif() ? app(RekapHonor::class)->untukReview($this) : []);
         $harian = $this->harian();
         if (! $admin) {
             return $data + ['series' => ['r' => $harian['r'], 'a' => $harian['a']]];
@@ -715,7 +717,7 @@ class DasborData
     }
 
     /** Kata pertama nama tindakan => kelompoknya di halaman log */
-    public const JENIS_LOG = ['payment' => 'Pembayaran', 'promo' => 'Paket', 'package' => 'Paket', 'pool' => 'Honor', 'article' => 'Konten', 'artikel' => 'Konten', 'katalog' => 'Konten', 'research' => 'Konten', 'news' => 'News', 'mitra' => 'Mitra', 'team' => 'Tim', 'tim' => 'Tim', 'setting' => 'Sistem', 'page' => 'Sistem', 'target' => 'Sistem', 'member' => 'Member', 'account' => 'Member', 'emiten' => 'Emiten', 'master' => 'Emiten', 'rate' => 'Data', 'lapkeu' => 'Data', 'source' => 'Data', 'login' => 'Masuk', 'logout' => 'Masuk', 'aktivasi' => 'Member', 'eod' => 'Data', 'broker' => 'Data', 'rasio' => 'Data', 'sectors' => 'Data', 'makro' => 'Data', 'makrojadwal' => 'Data', 'brief' => 'Data', 'deskbrief' => 'Data', 'ownership' => 'Data', 'ubo' => 'Data', 'snap' => 'Data', 'rekap' => 'Data', 'order' => 'Portofolio', 'portfolio' => 'Portofolio', 'plan' => 'Portofolio', 'email' => 'Email', 'notifikasi' => 'Email'];
+    public const JENIS_LOG = ['payment' => 'Pembayaran', 'promo' => 'Paket', 'package' => 'Paket', 'pool' => 'Honor', 'honor' => 'Honor', 'nilai' => 'Honor', 'article' => 'Konten', 'artikel' => 'Konten', 'katalog' => 'Konten', 'research' => 'Konten', 'news' => 'News', 'mitra' => 'Mitra', 'team' => 'Tim', 'tim' => 'Tim', 'setting' => 'Sistem', 'page' => 'Sistem', 'target' => 'Sistem', 'member' => 'Member', 'account' => 'Member', 'emiten' => 'Emiten', 'master' => 'Emiten', 'rate' => 'Data', 'lapkeu' => 'Data', 'source' => 'Data', 'login' => 'Masuk', 'logout' => 'Masuk', 'aktivasi' => 'Member', 'eod' => 'Data', 'broker' => 'Data', 'rasio' => 'Data', 'sectors' => 'Data', 'makro' => 'Data', 'makrojadwal' => 'Data', 'brief' => 'Data', 'deskbrief' => 'Data', 'ownership' => 'Data', 'ubo' => 'Data', 'snap' => 'Data', 'rekap' => 'Data', 'order' => 'Portofolio', 'portfolio' => 'Portofolio', 'plan' => 'Portofolio', 'email' => 'Email', 'notifikasi' => 'Email'];
 
     public const LOG_LAIN = 'Lainnya';
 

@@ -28,7 +28,7 @@ class MenuEodTest extends CmsTestCase
         }
         self::$perintah = [];
         Storage::fake('local');
-        config(['services.invezgo.api_key' => 'KUNCI-UJI', 'services.telegram.bot_token' => '', 'services.telegram.chat_id' => '']);
+        config(['filesystems.default' => 'local', 'services.invezgo.api_key' => 'KUNCI-UJI', 'services.telegram.bot_token' => '', 'services.telegram.chat_id' => '']);
         foreach (['BBRI', 'TLKM'] as $k) {
             DB::table('master_stocks')->insert(['code' => $k, 'name' => "PT $k", 'sector' => 'Financials']);
         }
@@ -171,7 +171,7 @@ class MenuEodTest extends CmsTestCase
         Http::fake(['*' => Http::response(['message' => 'x'], 401)]);
         $this->lakukan('broker.sync', ['ulang' => true] + $isi)->assertOk()->assertJson(['gagal' => 1]);
         $this->assertDatabaseCount('broker_summaries', 0);
-        config(['services.invezgo.api_key' => '']);
+        config(['filesystems.default' => 'local', 'services.invezgo.api_key' => '']);
         $this->lakukan('broker.sync', $isi)->assertStatus(409);
     }
 

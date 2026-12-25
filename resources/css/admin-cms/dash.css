@@ -620,3 +620,15 @@ daftar-ulang { display: block; margin: 6px 0 8px; }
 .kait small, .ringkas-kait small { display: block; font-size: 12px; line-height: 16px; color: var(--mute); }
 .ringkas-kait { margin: 6px 0 10px; }
 @media (min-width: 640px) { .ulang-4 { grid-template-columns: 1.6fr 1fr 1fr 1fr; } }
+/* Honor mitra: formulir nilai, kotak hitungan tulisan, dan kabar aturan yang belum berlaku */
+.qc-skor{display:grid;border:1px solid var(--line);border-radius:var(--r2);overflow:hidden}
+.qc-skor label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px}.qc-skor label+label{border-top:1px solid var(--line2)}
+.qc-skor span{font-weight:var(--semi)}.qc-skor small{display:block;font-size:var(--fs-s);line-height:var(--lh-s);font-weight:400;color:var(--mute)}
+.qc-skor .in{flex:none;width:78px;text-align:right}
+.qc-hasil{padding:12px 14px;border-radius:var(--r2);background:var(--raise)}.qc-hasil p+p{margin-top:4px}.qc-hasil .big small{font-size:var(--fs);line-height:var(--lh);font-weight:400;letter-spacing:0;color:var(--mute)}
+.qc-cek label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}.qc-cek label+label{border-top:1px solid var(--line2)}
+.qc-lain{display:flex;flex-wrap:wrap;gap:4px 18px}
+.petak{display:inline-flex;flex-wrap:wrap;gap:3px;vertical-align:middle}.petak i{width:10px;height:10px;border:1px solid var(--edge-in);border-radius:2px}.petak .on{border-color:var(--s1);background:var(--s1)}
+.kabar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:0 var(--page) var(--gap);padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--warn-bg)}.kabar>span{flex:1 1 260px}.kabar .i{flex:none;color:var(--warn)}
+/* Kata sangat panjang tanpa spasi, misalnya nama model AI, tetap di dalam kartunya */
+.stackable td{overflow-wrap:break-word}
