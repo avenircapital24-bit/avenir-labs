@@ -1,0 +1,175 @@
+// Grafik Data Makro dengan tampilan grafik Watchlist: nilai dibaca di baris atas, geser atau panah kiri kanan untuk pindah tanggal.
+import { esc } from '../WatchlistV3/format.js';
+import { hariBulanPendek, hariTgl, num } from './format.js';
+
+const ada = v => typeof v === 'number' && Number.isFinite(v);
+const aktif = new WeakMap();
+const lebarTeks = (s, u = 11) => String(s).length * u * 0.56;
+
+/** Memasang pelukis yang menggambar ulang saat lebarnya berubah. */
+function pasangLukis(host, kotak, lukis) {
+  aktif.get(host)?.();
+  let lebar = 0;
+  const ulang = () => { const w = Math.floor(kotak.clientWidth || 0); if (!w || Math.abs(w - lebar) <= 2) return; lebar = w; lukis(w); };
+  const amati = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { if (!kotak.isConnected) amati.disconnect(); else ulang(); });
+  lebar = Math.floor(kotak.clientWidth || 0) || 640; lukis(lebar); amati?.observe(kotak);
+  aktif.set(host, () => amati?.disconnect());
+}
+
+export function langkahSumbu(mn, mx, bagian = 4) {
+  const kira = (mx - mn) / bagian, p = 10 ** Math.floor(Math.log10(kira)), langkah = ([1, 2, 2.5, 5, 10].find(f => f >= kira / p - 1e-9) || 10) * p;
+  const desimal = [0, 1, 2, 3].find(d => Math.abs(langkah * 10 ** d - Math.round(langkah * 10 ** d)) < 1e-6) ?? 3, nilai = [];
+  for (let v = Math.ceil(mn / langkah - 1e-9) * langkah; v <= mx + 1e-9; v += langkah) nilai.push(Math.abs(v) < langkah / 1e6 ? 0 : v);
+  return { nilai, desimal };
+}
+
+/** Tanda waktu yang jumlahnya mengikuti lebar grafik, dihitung mundur dari yang terbaru. */
+export function tandaWaktu(d0, d1, lebar) {
+  const muat = Math.max(2, Math.floor(lebar / 58)), a = new Date(d0 * 864e5), b = new Date(d1 * 864e5), y0 = a.getUTCFullYear(), y1 = b.getUTCFullYear(), hasil = [];
+  if ((d1 - d0) / 365.25 > 2) {
+    const n = y1 - y0, st = [1, 2, 3, 5, 10].find(k => Math.ceil(n / k) <= muat) || 10;
+    for (let y = y1; y > y0; y -= st) hasil.push([Date.UTC(y, 0, 1) / 864e5, String(y)]);
+  } else {
+    const m0 = y0 * 12 + a.getUTCMonth() + 1, m1 = y1 * 12 + b.getUTCMonth(), st = [1, 2, 3, 4, 6, 12].find(k => Math.ceil((m1 - m0 + 1) / k) <= muat) || 12;
+    for (let m = m1; m >= m0; m -= st) { const d = Date.UTC(Math.floor(m / 12), m % 12, 1) / 864e5; hasil.push([d, hariBulanPendek(d)]); }
+  }
+  return hasil.filter(([d]) => d >= d0 && d <= d1).reverse();
+}
+
+const terdekat = (a, x) => { let lo = 0, hi = a.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m][0] < x) lo = m; else hi = m; } return Math.abs(a[lo][0] - x) <= Math.abs(a[hi][0] - x) ? lo : hi; };
+const kunciPindah = (e, j, n) => { const k = { ArrowLeft: j - 1, ArrowRight: j + 1, Home: 0, End: n - 1 }[e.key]; if (k === undefined) return null; e.preventDefault(); return Math.max(0, Math.min(n - 1, k)); };
+
+/**
+ * Deret waktu. seri: [{ nama, warna, titik: [[hari, nilai, lo68, hi68, lo95, hi95]], jenis: 'garis'|'tangga'|'batang', putus, isi, bulat, pita, celah, warnaPlus, kiri, balik, teks }]
+ * c: { teks, sumbu, sumbuKiri, tanggal, ref: [nilai, nama], pita: [lo, hi], nol, min, max, batas, awal, tinggi, toleransi, label }
+ */
+export function deret(host, c) {
+  const S = c.seri.filter(s => s.titik.length > 1);
+  if (!S.length) { host.innerHTML = '<div class="wl-kosong"><b>Belum ada data untuk periode ini.</b></div>'; return; }
+  host.innerHTML = '<div class="wl-baca" aria-live="off"></div><div class="wl-svg"></div>';
+  const baca = host.firstChild, kotak = host.lastChild, tanggal = c.tanggal || hariTgl, tol = c.toleransi || 45, teks = c.teks || (v => num(v, 2)), sumbu = c.sumbu || ((v, d) => num(v, d));
+  const hariSemua = [...new Set(S.flatMap(s => s.titik.map(p => p[0])))].sort((a, b) => a - b).map(d => [d]);
+  let pilih = null;
+
+  pasangLukis(host, kotak, lebar => {
+    const T = c.tinggi || (lebar < 560 ? 220 : 280), at = 10, bw = 24, ph = T - at - bw, dua = S.some(s => s.kiri);
+    let d0 = hariSemua[0][0], d1 = hariSemua.at(-1)[0];
+    const btg = S.find(s => s.jenis === 'batang'); if (btg) { const j = (d1 - d0) / btg.titik.length / 1.6; d0 -= j; d1 += j; }
+    const skala = (grup, utama) => {
+      const v = grup.flatMap(s => s.titik.flatMap(p => s.pita ? p.slice(1).filter(ada) : [p[1]]));
+      if (utama) { if (c.nol || grup.some(s => s.jenis === 'batang')) v.push(0); if (c.pita) v.push(...c.pita); if (c.ref) v.push(c.ref[0]); if (c.min != null) v.push(c.min); if (c.max != null) v.push(c.max); }
+      let mn = Math.min(...v), mx = Math.max(...v); const j = (mx - mn) * 0.07 || Math.abs(mx) * 0.02 || 1; mn = c.min != null && utama && mn >= c.min ? mn : mn - j; mx += j;
+      const L = langkahSumbu(mn, mx), bal = grup.some(s => s.balik); return { mn, mx, L, y: v2 => bal ? at + ph * (v2 - mn) / (mx - mn) : at + ph * (mx - v2) / (mx - mn) };
+    };
+    const kanan = skala(S.filter(s => !s.kiri), true), kiri = dua ? skala(S.filter(s => s.kiri), false) : null;
+    const tk = v => sumbu(v, kanan.L.desimal), ti = v => (c.sumbuKiri || sumbu)(v, kiri.L.desimal);
+    const mr = Math.ceil(Math.max(...kanan.L.nilai.map(v => lebarTeks(tk(v))))) + 10, ml = dua ? Math.ceil(Math.max(...kiri.L.nilai.map(v => lebarTeks(ti(v))))) + 10 : 2, pw = lebar - mr - ml;
+    const x = d => ml + 4 + (pw - 8) * (d - d0) / (d1 - d0 || 1), Y = s => (s.kiri ? kiri : kanan).y, wk = S.find(s => !s.kiri), wi = S.find(s => s.kiri);
+    let o = '';
+    if (c.pita) o += `<rect x="${ml}" width="${pw}" y="${kanan.y(c.pita[1])}" height="${Math.abs(kanan.y(c.pita[0]) - kanan.y(c.pita[1]))}" style="fill:var(--wl-utama);opacity:.1"/>`;
+    const grid = dua ? kiri : kanan;
+    for (const v of grid.L.nilai) o += `<line x1="${ml}" x2="${ml + pw}" y1="${grid.y(v)}" y2="${grid.y(v)}" class="kisi${v === 0 ? ' nol' : ''}"/>`;
+    for (const v of kanan.L.nilai) o += `<text x="${lebar - 1}" y="${kanan.y(v) + 4}" text-anchor="end"${dua ? ` style="fill:${wk.warna}"` : ''}>${tk(v)}</text>`;
+    if (dua) for (const v of kiri.L.nilai) o += `<text x="1" y="${kiri.y(v) + 4}" style="fill:${wi.warna}">${ti(v)}</text>`;
+    for (const [d, l] of tandaWaktu(d0, d1, pw)) { const p = x(d), s = lebarTeks(l) / 2; o += `<text x="${Math.max(ml + s, Math.min(ml + pw - s, p))}" y="${T - 6}" text-anchor="middle">${l}</text>`; }
+    if (c.batas) o += `<line x1="${x(c.batas)}" x2="${x(c.batas)}" y1="${at}" y2="${at + ph}" class="dm-batas"/>`;
+    if (c.ref) o += `<line x1="${ml}" x2="${ml + pw}" y1="${kanan.y(c.ref[0])}" y2="${kanan.y(c.ref[0])}" class="dm-ref"/>`;
+    for (const s of S.slice().reverse()) {
+      const y = Y(s), P = s.titik;
+      if (s.pita) for (const [i, j, op] of [[4, 5, .12], [2, 3, .2]]) o += `<path d="M${P.map(p => `${x(p[0]).toFixed(1)},${y(p[j]).toFixed(1)}`).join('L')}L${P.slice().reverse().map(p => `${x(p[0]).toFixed(1)},${y(p[i]).toFixed(1)}`).join('L')}Z" style="fill:${s.warna};opacity:${op}"/>`;
+      if (s.jenis === 'batang') {
+        const lb = Math.max(2, Math.min(34, (pw - 8) / ((d1 - d0) / Math.max(1, (P.at(-1)[0] - P[0][0]) / (P.length - 1))) * 0.66)), y0 = y(0);
+        o += P.map(p => { const yy = y(p[1]); return `<rect x="${(x(p[0]) - lb / 2).toFixed(1)}" width="${lb.toFixed(1)}" y="${Math.min(yy, y0).toFixed(1)}" height="${Math.max(1, Math.abs(yy - y0)).toFixed(1)}" style="fill:${p[1] >= 0 && s.warnaPlus ? s.warnaPlus : s.warna}"/>`; }).join('');
+        continue;
+      }
+      let d = '', sela = '';
+      P.forEach((p, i) => { const px = x(p[0]).toFixed(1), py = y(p[1]).toFixed(1); if (!i) d += `M${px},${py}`; else if (s.celah && p[0] - P[i - 1][0] > s.celah) { sela += `M${x(P[i - 1][0]).toFixed(1)},${y(P[i - 1][1]).toFixed(1)}L${px},${py}`; d += `M${px},${py}`; } else d += s.jenis === 'tangga' ? `H${px}V${py}` : `L${px},${py}`; });
+      if (s.isi) { const dasar = y(Math.max(kanan.mn, Math.min(kanan.mx, 0))); o += `<path d="${d}L${x(P.at(-1)[0])},${dasar}L${x(P[0][0])},${dasar}Z" style="fill:${s.warna};opacity:.1"/>`; }
+      o += `<path d="${d}" fill="none" style="stroke:${s.warna}" stroke-width="${s.putus ? 1.5 : 2}"${s.putus ? ' stroke-dasharray="5 4"' : ''} stroke-linejoin="round"/>`;
+      if (sela) o += `<path d="${sela}" fill="none" style="stroke:${s.warna};opacity:.5" stroke-width="1.2" stroke-dasharray="2 4"/>`;
+      if (s.bulat) o += P.map(p => `<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="2.6" style="fill:${s.warna}"/>`).join('');
+    }
+    kotak.innerHTML = `<svg viewBox="0 0 ${lebar} ${T}" width="100%" height="${T}" role="slider" tabindex="0" aria-label="${esc(c.label)}. Panah kiri dan kanan untuk pindah tanggal" aria-valuemin="0" aria-valuemax="${hariSemua.length - 1}">${o}<g class="fokus" visibility="hidden"><line y1="${at}" y2="${at + ph}"/>${S.map(s => `<circle r="3.5" style="fill:${s.warna}"/>`).join('')}</g></svg>`;
+    const svg = kotak.firstChild, fokus = svg.querySelector('.fokus'), awal = c.awal ? terdekat(hariSemua, c.awal) : hariSemua.length - 1;
+    const adaPita = S.some(s => s.pita);
+    const tunjuk = i => {
+      pilih = i; const j = i ?? awal, d = hariSemua[j][0], isi = S.map(s => { const p = s.titik[terdekat(s.titik, d)]; return Math.abs(p[0] - d) <= tol && !(s.lewatPertama && p === s.titik[0]) ? p : null; });
+      baca.innerHTML = `<b>${tanggal(d)}</b>` + S.map((s, k) => isi[k] ? `<span><i style="background:${s.jenis === 'batang' && s.warnaPlus && isi[k][1] >= 0 ? s.warnaPlus : s.warna}"></i>${esc(s.nama)} <b>${(s.teks || teks)(isi[k][1])}</b>${s.pita ? ` (${(s.teks || teks)(isi[k][2])} sampai ${(s.teks || teks)(isi[k][3])})` : ''}</span>` : adaPita ? '' : `<span><i style="background:${s.warna}"></i>${esc(s.nama)} <b>–</b></span>`).join('') + (c.ref?.[1] ? `<span class="dm-ket-ref">${esc(c.ref[1])}</span>` : '');
+      svg.setAttribute('aria-valuenow', j); svg.setAttribute('aria-valuetext', baca.textContent);
+      fokus.setAttribute('visibility', i == null ? 'hidden' : 'visible'); if (i == null) return;
+      const g = fokus.querySelector('line'); g.setAttribute('x1', x(d)); g.setAttribute('x2', x(d));
+      fokus.querySelectorAll('circle').forEach((b, k) => { const p = isi[k]; b.setAttribute('visibility', p ? 'inherit' : 'hidden'); if (p) { b.setAttribute('cx', x(p[0])); b.setAttribute('cy', Y(S[k])(p[1])); } });
+    };
+    const dari = e => { const b = svg.getBoundingClientRect(); tunjuk(terdekat(hariSemua, d0 + ((e.clientX - b.left) / b.width * lebar - ml - 4) / (pw - 8) * (d1 - d0))); };
+    svg.onpointermove = dari; svg.onpointerdown = dari; svg.onpointerleave = e => { if (e.pointerType === 'mouse') tunjuk(null); };
+    svg.onkeydown = e => { const k = kunciPindah(e, pilih ?? awal, hariSemua.length); if (k != null) tunjuk(k); else if (e.key === 'Escape') tunjuk(null); };
+    tunjuk(pilih);
+  });
+}
+
+/** Garis per kategori, misalnya kurva imbal hasil per tenor. c: { kategori, seri: [{ nama, warna, nilai, putus }], teks, sumbu, tertulis, label } */
+export function kurva(host, c) {
+  host.innerHTML = '<div class="wl-baca" aria-live="off"></div><div class="wl-svg"></div>';
+  const baca = host.firstChild, kotak = host.lastChild, K = c.kategori, S = c.seri; let pilih = null;
+  pasangLukis(host, kotak, lebar => {
+    const T = c.tinggi || (lebar < 560 ? 220 : 280), at = 20, bw = 24, ph = T - at - bw, v = S.flatMap(s => s.nilai).filter(ada); let mn = Math.min(...v), mx = Math.max(...v); const j = (mx - mn) * 0.12 || 1; mn -= j; mx += j;
+    const L = langkahSumbu(mn, mx), mr = Math.ceil(Math.max(...L.nilai.map(n => lebarTeks(c.sumbu(n, L.desimal))))) + 10, pw = lebar - mr, x = i => 24 + (pw - 48) * i / (K.length - 1), y = n => at + ph * (mx - n) / (mx - mn);
+    let o = L.nilai.map(n => `<line x1="0" x2="${pw}" y1="${y(n)}" y2="${y(n)}" class="kisi${n === 0 ? ' nol' : ''}"/><text x="${lebar - 1}" y="${y(n) + 4}" text-anchor="end">${c.sumbu(n, L.desimal)}</text>`).join('') + K.map((k, i) => `<text x="${x(i)}" y="${T - 6}" text-anchor="middle">${k}</text>`).join('');
+    for (const s of S.slice().reverse()) o += `<path d="M${s.nilai.map((n, i) => `${x(i)},${y(n)}`).join('L')}" fill="none" style="stroke:${s.warna}" stroke-width="${s.putus ? 1.5 : 2}"${s.putus ? ' stroke-dasharray="5 4"' : ''} stroke-linejoin="round"/>` + s.nilai.map((n, i) => `<circle cx="${x(i)}" cy="${y(n)}" r="3" style="fill:${s.warna}"/>`).join('');
+    kotak.innerHTML = `<svg viewBox="0 0 ${lebar} ${T}" width="100%" height="${T}" role="slider" tabindex="0" aria-label="${esc(c.label)}. Panah kiri dan kanan untuk pindah tenor" aria-valuemin="0" aria-valuemax="${K.length - 1}">${o}<g class="fokus" visibility="hidden"><line y1="${at}" y2="${at + ph}"/></g></svg>`;
+    const svg = kotak.firstChild, fokus = svg.querySelector('.fokus'), awal = c.awal ?? K.length - 1;
+    const tunjuk = i => { pilih = i; const n = i ?? awal; baca.innerHTML = `<b>${K[n]}</b>` + S.map(s => `<span><i style="background:${s.warna}"></i>${esc(s.nama)} <b>${c.teks(s.nilai[n])}</b></span>`).join(''); svg.setAttribute('aria-valuenow', n); svg.setAttribute('aria-valuetext', baca.textContent); fokus.setAttribute('visibility', i == null ? 'hidden' : 'visible'); const g = fokus.firstChild; g.setAttribute('x1', x(n)); g.setAttribute('x2', x(n)); };
+    const dari = e => { const b = svg.getBoundingClientRect(); tunjuk(Math.max(0, Math.min(K.length - 1, Math.round(((e.clientX - b.left) / b.width * lebar - 24) / (pw - 48) * (K.length - 1))))); };
+    svg.onpointermove = dari; svg.onpointerdown = dari; svg.onpointerleave = e => { if (e.pointerType === 'mouse') tunjuk(null); };
+    svg.onkeydown = e => { const k = kunciPindah(e, pilih ?? awal, K.length); if (k != null) tunjuk(k); };
+    tunjuk(pilih);
+  });
+}
+
+/** Menaruh label tanpa saling menimpa. Label yang tidak kebagian tempat dilewati. */
+export function penataLabel(batas) {
+  const isi = [], tabrak = a => a.x < batas.x || a.y < batas.y || a.x + a.w > batas.x + batas.w || a.y + a.h > batas.y + batas.h || isi.some(b => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y);
+  return {
+    tetap(teks, x, y, w) { isi.push({ x, y, w, h: 16 }); return `<text x="${x + 2}" y="${y + 12}">${esc(teks)}</text>`; },
+    halangi: (x, y, r) => { isi.push({ x: x - r, y: y - r, w: 2 * r, h: 2 * r }); },
+    taruh(teks, x, y, jarak = 8, u = 11) {
+      const w = lebarTeks(teks, u) + 4, h = u + 4;
+      for (const [dx, dy] of [[jarak, -h / 2], [-jarak - w, -h / 2], [-w / 2, -jarak - h], [-w / 2, jarak], [jarak, -jarak - h / 2], [-jarak - w, -jarak - h / 2], [jarak, jarak - h / 2], [-jarak - w, jarak - h / 2]]) { const a = { x: x + dx, y: y + dy, w, h }; if (!tabrak(a)) { isi.push(a); return `<text x="${(a.x + 2).toFixed(1)}" y="${(a.y + h - 4).toFixed(1)}">${esc(teks)}</text>`; } }
+      return '';
+    },
+  };
+}
+
+/** Peta pertumbuhan dan inflasi. c: { titik: [{ nama, x, y }], batas: [x, y], sudut: [kiriAtas, kananAtas, kiriBawah, kananBawah], label } */
+export function kuadran(host, c) {
+  host.innerHTML = '<div class="wl-baca"></div><div class="wl-svg"></div>';
+  const baca = host.firstChild, kotak = host.lastChild, P = c.titik; let pilih = P.length - 1;
+  pasangLukis(host, kotak, lebar => {
+    const T = lebar < 560 ? 250 : 300, at = 6, bw = 24, mr = 38, pw = lebar - mr, ph = T - at - bw, rentang = (k, b) => { const v = [...P.map(p => p[k]), b], a = Math.min(...v), z = Math.max(...v), j = (z - a) * 0.16; return [a - j, z + j]; };
+    const [x0, x1] = rentang('x', c.batas[0]), [y0, y1] = rentang('y', c.batas[1]), x = v => pw * (v - x0) / (x1 - x0), y = v => at + ph * (y1 - v) / (y1 - y0), bx = x(c.batas[0]), by = y(c.batas[1]);
+    const Lx = langkahSumbu(x0, x1, lebar < 560 ? 3 : 5), Ly = langkahSumbu(y0, y1), lab = penataLabel({ x: 0, y: at, w: pw, h: ph });
+    let o = `<rect x="${bx}" y="${by}" width="${pw - bx}" height="${at + ph - by}" style="fill:var(--wl-naik);opacity:.08"/>` + Ly.nilai.map(v => `<line x1="0" x2="${pw}" y1="${y(v)}" y2="${y(v)}" class="kisi"/><text x="${lebar - 1}" y="${y(v) + 4}" text-anchor="end">${num(v, Ly.desimal)}%</text>`).join('') + Lx.nilai.filter(v => x(v) > 16 && x(v) < pw - 16).map(v => `<text x="${x(v)}" y="${T - 6}" text-anchor="middle">${num(v, Lx.desimal)}%</text>`).join('');
+    o += `<line x1="${bx}" x2="${bx}" y1="${at}" y2="${at + ph}" class="kisi nol"/><line x1="0" x2="${pw}" y1="${by}" y2="${by}" class="kisi nol"/>`;
+    const sudut = c.sudut.map((t, i) => { const w = lebarTeks(t) + 6, kn = i % 2, bawah = i > 1; return w > pw / 2 - 6 ? '' : lab.tetap(t, kn ? pw - w - 4 : 4, bawah ? at + ph - 19 : at + 3, w); }).join('').replaceAll('<text ', '<text class="dm-sudut" ');
+    P.forEach(p => lab.halangi(x(p.x), y(p.y), 5));
+    const teks = [], n = P.length - 1; for (const i of [n, 0, ...P.keys()]) { if (teks[i] === undefined) teks[i] = lab.taruh(P[i].nama, x(P[i].x), y(P[i].y), i === n ? 13 : 8); }
+    o += `${sudut}<path d="M${P.map(p => `${x(p.x)},${y(p.y)}`).join('L')}" fill="none" style="stroke:var(--wl-redup);opacity:.6" stroke-width="1.3"/>` + P.map((p, i) => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="${i === n ? 5.5 : 3.5}" style="fill:var(--${i === n ? 'wl-utama' : 'wl-redup'})"/>`).join('') + teks.join('').replaceAll('<text ', '<text class="dm-titik" ') + '<circle class="dm-lingkar" r="9" fill="none"/>';
+    kotak.innerHTML = `<svg viewBox="0 0 ${lebar} ${T}" width="100%" height="${T}" role="slider" tabindex="0" aria-label="${esc(c.label)}. Panah kiri dan kanan untuk pindah kuartal" aria-valuemin="0" aria-valuemax="${n}">${o}</svg>`;
+    const svg = kotak.firstChild, ring = svg.querySelector('.dm-lingkar');
+    const tunjuk = i => { pilih = i; const p = P[i]; baca.innerHTML = `<b>${p.nama}</b><span>PDB <b>${num(p.x, 2)}%</b></span><span>Inflasi <b>${num(p.y, 2)}%</b></span>`; ring.setAttribute('cx', x(p.x)); ring.setAttribute('cy', y(p.y)); svg.setAttribute('aria-valuenow', i); svg.setAttribute('aria-valuetext', baca.textContent); };
+    const dari = e => { const b = svg.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * lebar, py = e.clientY - b.top; let k = 0, m = 1e9; P.forEach((p, i) => { const r = (x(p.x) - px) ** 2 + (y(p.y) - py) ** 2; if (r < m) { m = r; k = i; } }); tunjuk(k); };
+    svg.onpointermove = dari; svg.onpointerdown = dari; svg.onkeydown = e => { const k = kunciPindah(e, pilih, P.length); if (k != null) tunjuk(k); };
+    tunjuk(pilih);
+  });
+}
+
+/** Peta dunia dengan perubahan indeks. Hanya dipakai di layar lebar. */
+export function peta(host, { MP, titik }) {
+  host.innerHTML = '<div class="wl-svg dm-peta"></div>';
+  const kotak = host.firstChild;
+  pasangLukis(host, kotak, lebar => {
+    const sk = lebar / MP.W, T = MP.H * sk, X = l => (l - MP.lon0) * MP.s * sk, Y = a => (MP.lat0 - a) * MP.s * sk, lab = penataLabel({ x: 0, y: 0, w: lebar, h: T });
+    titik.forEach(t => lab.halangi(X(t.lon), Y(t.lat), 4));
+    kotak.innerHTML = `<svg viewBox="0 0 ${lebar} ${T}" width="100%" height="${T}" role="img" aria-label="Peta perubahan indeks saham dunia"><g transform="scale(${sk})"><path class="dm-daratan" d="${MP.d}" stroke-width="${Math.max(2.4, 1.6 / sk)}"/></g>${titik.map(t => `<circle cx="${X(t.lon)}" cy="${Y(t.lat)}" r="4" style="fill:var(--wl-${t.v >= 0 ? 'naik' : 'turun'})"/>${lab.taruh(t.nama, X(t.lon), Y(t.lat), 7).replace('<text ', `<text class="${t.v >= 0 ? 'naik' : 'turun'}" `)}`).join('')}</svg>`;
+  });
+}

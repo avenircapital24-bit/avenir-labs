@@ -134,6 +134,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
         Route::get('/dashboard-makro/domestik', [\App\Http\Controllers\DashboardMakroController::class, 'domestik'])->name('dashboard-makro.domestik');
         Route::get('/dashboard-makro/global', [\App\Http\Controllers\DashboardMakroController::class, 'global'])->name('dashboard-makro.global');
+        Route::get('/dashboard-makro/data/{wilayah}', [\App\Http\Controllers\DashboardMakroController::class, 'data'])->whereIn('wilayah', ['domestik', 'global'])->name('dashboard-makro.data');
         Route::get('/dashboard-makro/raw/domestik', [\App\Http\Controllers\DashboardMakroController::class, 'rawDomestik'])->name('dashboard-makro.raw.domestik');
         Route::get('/dashboard-makro/raw/global', [\App\Http\Controllers\DashboardMakroController::class, 'rawGlobal'])->name('dashboard-makro.raw.global');
         Route::get('/dashboard-makro/pasar-saham-data', [\App\Http\Controllers\DeskBriefController::class, 'data'])->name('dashboard-makro.pasar-saham-data');

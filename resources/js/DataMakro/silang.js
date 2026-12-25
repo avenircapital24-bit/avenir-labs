@@ -1,0 +1,35 @@
+// Quant Lab: dua deret dalam satu grafik dengan dua sumbu, beserta korelasinya.
+import { angka, saklar, strip } from '../WatchlistV3/tampilan/alat.js';
+import { esc } from '../WatchlistV3/format.js';
+import { deret } from './grafik.js';
+import { hariBulan, kunciBulan, num, tanda } from './format.js';
+
+const min = v => v < 0 ? '−' : '', a = Math.abs;
+const TEKS = {
+  bn: v => 'US$' + num(v, 0) + ' miliar', bps: v => num(v, 1) + ' bp', f1n: v => num(v, 1), usd: v => 'US$' + num(v, 0), usd2: v => 'US$' + num(v, 2), f2: v => num(v, 2), idr: v => num(v, 0), tri: v => 'US$' + num(v, 2) + ' T', pct: v => min(v) + num(a(v), 2) + '%', pp: v => tanda(v, 2),
+};
+const akhiran = { pct: '%' };
+const SUMBER = {
+  SBN10: 'pasar SBN', IHSG: 'BEI', BI: 'Bank Indonesia', INF: 'BPS', M2ID: 'Bank Indonesia', CADEV: 'Bank Indonesia', EMP: 'hitungan Avenir', PHK: 'model Avenir', BIFF: 'Bank Indonesia, Federal Reserve', BIZD: 'Alpha Vantage', BKLN: 'Alpha Vantage', KRE: 'Alpha Vantage', NDFI: 'FRED', SLOOS: 'FRED', CDS: 'pasar CDS', TIPS: 'FRED', BE: 'US Treasury, FRED', DXR: 'FRED', SAHM: 'hitungan Avenir dari BLS', GOLD: 'Alpha Vantage', CU: 'Alpha Vantage', WTI: 'Alpha Vantage', BTC: 'Alpha Vantage', JPY: 'Alpha Vantage', IDR: 'Alpha Vantage', M2: 'FRED', M2Y: 'FRED', Y10: 'US Treasury', Y2: 'US Treasury', S102: 'US Treasury', S103: 'US Treasury', EFFR: 'Federal Reserve', CPI: 'BLS', UN: 'BLS', CUAU: 'Alpha Vantage',
+};
+const RENTANG = [['3', '3T'], ['5', '5T'], ['10', '10T'], ['maks', 'Maks']];
+
+export function buatSilang(Q) {
+  const nama = k => Q.lab[k][0], judul = c => `${nama(c.a)} dan ${/^([A-Z0-9]{2,}|Bitcoin|Fed)/.test(nama(c.b)) ? nama(c.b) : nama(c.b)[0].toLowerCase() + nama(c.b).slice(1)}`;
+  let pilih = Q.ch[0].id, rentang = 'maks';
+  const kartu = () => `<section class="wl-kartu"><div class="dm-alat"><label class="dm-pilih"><span class="dm-sr">Pasangan data</span><select data-silang>${[...new Set(Q.ch.map(c => c.g))].map(g => `<optgroup label="${esc(g)}">${Q.ch.filter(c => c.g === g).map(c => `<option value="${c.id}"${c.id === pilih ? ' selected' : ''}>${esc(judul(c))}</option>`).join('')}</optgroup>`).join('')}</select></label><div data-silang-rentang></div></div><div class="wl-grafik" data-silang-grafik></div><div data-silang-angka></div><p class="dm-sumber" data-silang-sumber></p></section>`;
+  function lukis(host) {
+    const c = Q.ch.find(x => x.id === pilih), A = Q.s[c.a], B = c.lag ? Q.s[c.b].map(p => [p[0] + c.lag * 30.44, p[1]]) : Q.s[c.b], fa = Q.lab[c.a][2], fb = Q.lab[c.b][2], akhir = Math.max(A.at(-1)[0], B.at(-1)[0]);
+    const dari = Math.max(A[0][0], B[0][0], rentang === 'maks' ? -Infinity : akhir - rentang * 365.25), potong = t => t.filter(p => p[0] >= dari), $ = s => host.querySelector(s);
+    $('[data-silang-rentang]').innerHTML = saklar('silangr', RENTANG, rentang, 'Rentang grafik');
+    // Skala log (Bitcoin): digambar sebagai log, dibaca sebagai nilai aslinya.
+    const lg = c.la ? Math.log10 : v => v, bk = c.la ? v => 10 ** v : v => v;
+    deret($('[data-silang-grafik]'), {
+      seri: [{ nama: nama(c.a), warna: 'var(--wl-sedang)', kiri: true, titik: potong(A).map(p => [p[0], lg(p[1])]), teks: v => TEKS[fa](bk(v)) }, { nama: nama(c.b) + (c.lag ? `, digeser ${c.lag} bulan` : '') + (c.ib ? ', sumbu dibalik' : ''), warna: 'var(--wl-biru)', titik: potong(B), balik: !!c.ib, teks: TEKS[fb] }],
+      sumbu: (v, d) => num(v, d) + (akhiran[fb] || ''), sumbuKiri: (v, d) => c.la ? num(bk(v), 0) : num(v, d) + (akhiran[fa] || ''), tanggal: hariBulan, toleransi: 40, tinggi: host.clientWidth > 900 ? 320 : 0, label: judul(c),
+    });
+    $('[data-silang-angka]').innerHTML = strip([angka(nama(c.a), TEKS[fa](A.at(-1)[1]), kunciBulan(Q.last[c.a])), angka(nama(c.b), TEKS[fb](Q.s[c.b].at(-1)[1]), kunciBulan(Q.last[c.b])), angka('Korelasi 36 bulan', tanda(c.c36, 2)), angka('Korelasi penuh', tanda(c.c, 2), 'sejak ' + kunciBulan(c.n0)), ...(c.d ? [angka(c.d[2], tanda(c.d[0], 2), kunciBulan(c.d[1]))] : [])]);
+    $('[data-silang-sumber]').textContent = 'Sumber: ' + [...new Set([SUMBER[c.a], SUMBER[c.b]])].join(', ');
+  }
+  return { kartu, lukis, ubah(host, e) { const s = e.target; if (s.matches?.('[data-silang]')) { pilih = s.value; lukis(host); } }, klik(host, b) { if (b.dataset.silangr) { rentang = b.dataset.silangr; lukis(host); return true; } return false; } };
+}
