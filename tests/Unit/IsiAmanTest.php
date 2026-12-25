@@ -73,6 +73,14 @@ class IsiAmanTest extends TestCase
             ['</div></div><p>a', '<p>a'],
             ['<div><p>a</div>', '<div><p>a</div>'],
             ["<scr\0ipt>a</scr\0ipt>b", 'b'],
+            ['<a href="javascript&#00000000000058;alert(1)">a</a>', '<a>a</a>'],
+            ['<a href="javascript&#x000000000003a;alert(1)">a</a>', '<a>a</a>'],
+            ['<a href="&#0000000000000000106;avascript:alert(1)">a</a>', '<a>a</a>'],
+            ['<svg><a xlink:href="javascript&#x00000000000000003A;a()"><text>t</text></a></svg>', '<svg><a><text>t</text></a></svg>'],
+            ['<p style="posi&#0000000000116;ion:fixed">a</p>', '<p>a</p>'],
+            ['<svg><rect fill="&#00000000117;rl(https://x.test/a)"/></svg>', '<svg><rect/></svg>'],
+            ['<a class="fixed inset-0 z-50 md:sticky biru" href="/a">a</a>', '<a class="inset-0 z-50 biru" href="/a">a</a>'],
+            ['<a class="&#102;ixed !fixed fixed-kolom">a</a>', '<a class="fixed-kolom">a</a>'],
         ];
     }
 
@@ -111,6 +119,48 @@ class IsiAmanTest extends TestCase
                 }
             }
         }
+    }
+
+    public static function ringkasan(): array
+    {
+        return [
+            ['Saham <Rp100 yang masih murah', 'Saham < Rp100 yang masih murah'],
+            ['PER <rata-rata sektor, layak beli?', 'PER < rata-rata sektor, layak beli?'],
+            ['PBV <1x, ROE >15%, DER <= 0,5', 'PBV <1x, ROE >15%, DER <= 0,5'],
+            ['Laba <b>naik</b> 12%<br>di 3Q26', 'Laba naik 12%di 3Q26'],
+            ['<<b>img src=x onerror=alert(1)>', ''],
+            ['<<script></script>img src=x onerror=alert(1)>', ''],
+            ['<<x>svg/onload=alert(1)//', '<< x>svg/onload=alert(1)//'],
+            ['<x onclick=alert(1)>a', '< x onclick=alert(1)>a'],
+            ['<img src=x onerror=alert(1) ', '< img src=x onerror=alert(1) '],
+            ['a<!-- b -->c<!--', 'ac< !--'],
+        ];
+    }
+
+    #[DataProvider('ringkasan')]
+    public function test_ringkasan_tidak_terpotong_dan_tidak_menyisakan_tag(string $s, string $hasil): void
+    {
+        $a = new IsiAman;
+        $this->assertSame($hasil, $a->teks($s));
+        $this->assertSame($hasil, $a->teks($hasil));
+        $dalam = 'img src=x onerror=a()>';
+        for ($i = 0; $i < 30; $i++) {
+            $dalam = '<<b>'.$dalam;
+        }
+        $this->assertDoesNotMatchRegularExpression('~<[a-z/!?]~i', $a->teks($dalam));
+    }
+
+    public function test_tag_yang_sangat_banyak_tetap_cepat(): void
+    {
+        $a = new IsiAman;
+        $mulai = microtime(true);
+        $this->assertSame(str_repeat('<b>', 60000).str_repeat('</b>', 60000), $a->bersihkan(str_repeat('<b>', 60000)));
+        $a->bersihkan(str_repeat('<b></i>', 60000));
+        $a->bersihkan(str_repeat('<svg><g>', 30000));
+        foreach (['<<b>', '<script>', '<style></script>', '<b ', '<!--', '<script '] as $x) {
+            $a->teks(str_repeat($x, 60000));
+        }
+        $this->assertLessThan(5, microtime(true) - $mulai);
     }
 
     public function test_judul_dan_ringkasan_jadi_teks_biasa(): void

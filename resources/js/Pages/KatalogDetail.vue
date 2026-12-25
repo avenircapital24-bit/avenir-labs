@@ -662,7 +662,7 @@ const jsonLdSchema = computed(() => {
             <div class="guest-lock-wrap" :class="{ 'is-guest': isLocked }">
               <div class="guest-lock-content" :class="{ 'db-content': !isHtmlFormat && !hasCustomHtml }">
                 <div v-if="research.content" v-html="research.content"></div>
-                <div v-else-if="research.subtitle" v-html="research.subtitle"></div>
+                <div v-else-if="research.subtitle">{{ research.subtitle }}</div>
                 <div v-else class="empty-summary text-slate-400">
                   Ringkasan detail belum tersedia untuk laporan ini. Silakan unduh dokumen PDF untuk membaca analisis selengkapnya.
                 </div>

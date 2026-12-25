@@ -24,6 +24,9 @@ class IsiAman
     /** Dilepas beserta isinya, karena isinya bukan tulisan */
     private const BUANG_ISI = 'script style iframe noscript noembed noframes textarea title xmp plaintext';
 
+    /** Selain daftar di atas, nama tag yang dibuang dari judul dan ringkasan */
+    private const TAG_LAIN = 'html head body meta link base form input button select option optgroup label fieldset legend output progress meter datalist video audio track object embed param applet canvas map area template slot dialog menu marquee math frame frameset foreignobject desc metadata animate animatemotion animatetransform set';
+
     private const ATRIBUT = 'class style title lang dir alt width height loading decoding colspan rowspan scope span align valign border cellpadding cellspacing bgcolor color face size start reversed type value datetime open headers abbr role rel target hidden tabindex sizes';
 
     /** Penanda dari editor baru dan editor lama. data- lain dilepas, karena dashboard memakai data- buat tombolnya */
@@ -37,6 +40,9 @@ class IsiAman
     /** Ada yang dilepas dari isi terakhir yang diperiksa */
     public bool $berubah = false;
 
+    /** @var array<string, int> berapa tag tiap nama yang masih terbuka */
+    private array $terbuka = [];
+
     public function bersihkan(?string $html): ?string
     {
         $this->berubah = false;
@@ -48,6 +54,7 @@ class IsiAman
         $n = strlen($h);
         $hasil = '';
         $buka = []; // [nama kecil, nama asli]
+        $this->terbuka = [];
         for ($i = 0; $i < $n;) {
             $l = strpos($h, '<', $i);
             if ($l === false) {
@@ -104,21 +111,31 @@ class IsiAman
         return $data;
     }
 
-    /** Buat isian yang ditampilkan sebagai teks biasa, misalnya ringkasan */
+    /** Buat isian yang ditampilkan sebagai teks biasa, misalnya ringkasan. Tanda < di tulisan biasa ("PER <10x") tetap ada. */
     public function teks(?string $s): ?string
     {
-        return $s === null ? null : preg_replace('~<(?:script|style)\b.*?(?:</(?:script|style)\s*>|\z)|</?[a-zA-Z!?][^>]*(?:>|\z)~is', '', $s);
+        if ($s === null || ! str_contains($s, '<')) {
+            return $s;
+        }
+        $nama = str_replace(' ', '|', implode(' ', [self::HTML, self::SVG, self::BUANG_ISI, self::TAG_LAIN]));
+        $habis = '(*COMMIT)(*F)'; // penutupnya sudah tidak ada sampai ujung, jadi tidak perlu dicari lagi dari tag berikutnya
+        $pola = [
+            "~<script(?=[\\s/>])[^>]*>(?:.*?</script\\s*>|$habis)~is", "~<style(?=[\\s/>])[^>]*>(?:.*?</style\\s*>|$habis)~is",
+            "~<!--(?:.*?-->|$habis)~s", "~</?(?:$nama)(?=[\\s/>])[^>]*(?:>|$habis)~i",
+        ];
+        $sisa = 10;
+        do { // potongan yang dibuang bisa menyambung potongan lain
+            $lama = $s;
+            $s = preg_replace($pola, '', $lama) ?? $lama;
+        } while ($s !== $lama && --$sisa > 0);
+
+        return preg_replace('~<(?=[a-zA-Z/!?])~', '< ', $s); // spasi membuat sisanya tidak pernah dibaca sebagai tag
     }
 
     /** Alamat yang boleh dipakai link, dan kalau $gambar, juga gambar yang disimpan langsung di dalam isi */
     public function alamat(string $v, bool $gambar = false): bool
     {
-        $s = preg_replace_callback('~&#(?:x([0-9a-f]+)|([0-9]+));?~i', function ($m) {
-            $k = $m[1] !== '' ? hexdec(substr($m[1], 0, 8)) : (int) substr($m[2], 0, 10);
-
-            return $k > 0 && $k < 0x110000 ? (mb_chr($k, 'UTF-8') ?: ' ') : ' ';
-        }, $v);
-        $s = html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $s = $this->baca($v);
         $s = preg_replace('~[\x00-\x20\x7f]|\xc2[\x80-\xa0\xad]|\xe2\x80[\x8b-\x8f\xa8-\xaf]|\xe2\x81\xa0|\xef\xbb\xbf~', '', $s);
         if (preg_match('~^(?:https?|mailto|tel):~i', $s)) {
             return true;
@@ -128,6 +145,22 @@ class IsiAman
         }
 
         return ! preg_match('~^[^/?#]*[:&\\\\]~', $s); // alamat di situs sendiri tidak punya skema
+    }
+
+    /** Nilai atribut seperti yang dibaca browser, sesudah entitasnya diuraikan */
+    private function baca(string $v): string
+    {
+        $s = preg_replace_callback('~&#(?:x0*([0-9a-f]*)|0*([0-9]*));?~i', function ($m) {
+            $angka = ($m[2] ?? '') !== '' ? $m[2] : $m[1];
+            if (strlen($angka) > 7) {
+                return ' ';
+            }
+            $k = ($m[2] ?? '') !== '' ? (int) $angka : (int) hexdec($angka);
+
+            return $k > 0 && $k < 0x110000 ? (mb_chr($k, 'UTF-8') ?: ' ') : ' ';
+        }, $v);
+
+        return html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     /** @return array{0: ?array, 1: bool, 2: int} atributnya, ditutup sendiri atau tidak, dan posisi sesudah tagnya */
@@ -180,7 +213,7 @@ class IsiAman
 
     private function buka(string $nama, string $asli, array $atribut, bool $sendiri, array &$buka): string
     {
-        $svg = $nama === 'svg' || in_array('svg', array_column($buka, 0), true);
+        $svg = $nama === 'svg' || ! empty($this->terbuka['svg']);
         if (! $this->ada($svg ? 'SVG' : 'HTML', $nama)) {
             $this->berubah = true;
 
@@ -204,6 +237,7 @@ class IsiAman
         }
         if (! $kosong && ! ($svg && $sendiri)) {
             $buka[] = [$nama, $tag];
+            $this->terbuka[$nama] = ($this->terbuka[$nama] ?? 0) + 1;
         }
 
         return "<$tag$isi".($svg && $sendiri ? '/>' : '>');
@@ -215,6 +249,16 @@ class IsiAman
         $s = (string) $v;
         if ($nama === 'style') {
             return $this->gaya($s);
+        }
+        if ($nama === 'class') { // kelas yang menempel di layar bisa menutupi halaman
+            $kelas = $this->baca($s);
+            $bersih = preg_replace('~(?<!\S)(?:\S*:)?!?-?(?:fixed|sticky|\[position:\S*)!?(?!\S)\s*~i', '', $kelas);
+            if ($bersih === $kelas) {
+                return $v;
+            }
+            $this->berubah = true;
+
+            return str_replace('&', '&amp;', trim($bersih));
         }
         if (in_array($nama, ['href', 'xlink:href'], true)) {
             $boleh = match (true) {
@@ -247,7 +291,7 @@ class IsiAman
             return strtolower($s) === 'false' ? $v : false;
         }
         if ($svg && $this->ada('ATRIBUT_SVG', $nama)) {
-            return preg_match('~url\s*\(~i', $s) && ! preg_match('~^\s*url\(\s*(?:["\']|&quot;)?#[\w.:-]+(?:["\']|&quot;)?\s*\)\s*$~i', $s) ? false : $v;
+            return preg_match('~url\s*\(~i', $this->baca($s)) && ! preg_match('~^\s*url\(\s*(?:["\']|&quot;)?#[\w.:-]+(?:["\']|&quot;)?\s*\)\s*$~i', $s) ? false : $v;
         }
 
         return $this->ada('ATRIBUT', $nama) || $this->ada('PENANDA', $nama) ? $v : false;
@@ -255,7 +299,7 @@ class IsiAman
 
     private function gaya(string $v): string|false
     {
-        $s = html_entity_decode($v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $s = $this->baca($v);
         if (preg_match('~[\\\\<]|/\*|&#|@import|expression\s*\(|javascript:|-moz-binding|behavior\s*:~i', $s)) {
             return false;
         }
@@ -266,7 +310,7 @@ class IsiAman
             }
         }
         $bersih = preg_replace('~position\s*:\s*(?:fixed|sticky)\s*(?:!\s*important)?\s*;?\s*~i', '', $v);
-        if (preg_match('~position\s*:\s*(?:fixed|sticky|-webkit-sticky|var\s*\()~i', html_entity_decode($bersih, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
+        if (preg_match('~position\s*:\s*(?:fixed|sticky|-webkit-sticky|var\s*\()~i', $this->baca($bersih))) {
             return false;
         }
         if ($bersih !== $v) {
@@ -278,8 +322,7 @@ class IsiAman
 
     private function tutup(string $nama, array &$buka): string
     {
-        $k = array_search($nama, array_reverse(array_column($buka, 0), true), true);
-        if ($k === false) {
+        if (empty($this->terbuka[$nama])) {
             if ($this->ada('HTML', $nama) || $this->ada('SVG', $nama)) {
                 $this->berubah = $this->berubah || ! $this->ada('KOSONG', $nama);
             }
@@ -287,10 +330,11 @@ class IsiAman
             return '';
         }
         $hasil = '';
-        while (count($buka) > $k) {
+        do {
             [$ini, $asli] = array_pop($buka);
-            $hasil .= count($buka) > $k && $this->ada('TUTUP_BEBAS', $ini) ? '' : "</$asli>";
-        }
+            $this->terbuka[$ini]--;
+            $hasil .= $ini !== $nama && $this->ada('TUTUP_BEBAS', $ini) ? '' : "</$asli>";
+        } while ($ini !== $nama);
 
         return $hasil;
     }
