@@ -92,6 +92,33 @@ class MenuMakroTest extends CmsTestCase
         $this->assertSame(0, MacroSeries::count());
     }
 
+    public function test_seri_harian_tanpa_sumber_otomatis_diisi_tangan(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-24 10:00', 'Asia/Jakarta'));
+        $id = $this->seri(['series_key' => 'sbn_1y', 'label' => 'SBN 1 Tahun', 'frequency' => 'daily', 'as_of_date' => '2026-12-22', 'period_label' => '2026-12-22', 'value' => 7.78, 'status' => 'live']);
+        $isi = fn (array $o = []) => $o + ['id' => 'sbn_1y', 'nilai' => 7.7, 'tanggal' => '2026-12-23', 'sumber' => 'Bloomberg', 'catatan' => null];
+        foreach ([['nilai' => 77], ['nilai' => null], ['nilai' => 0.7], ['sumber' => ''], ['tanggal' => 'besok']] as $o) {
+            $this->lakukan('makro.save', $isi($o))->assertStatus(422);
+        }
+        // Akhir pekan dan tanggal yang belum lewat ditolak
+        foreach (['2026-12-20', '2026-12-28'] as $t) {
+            $this->lakukan('makro.save', $isi(['tanggal' => $t]))->assertStatus(409);
+        }
+        $this->assertSame(1, MacroSeries::count());
+
+        $r = $this->lakukan('makro.save', $isi())->assertOk()->assertJsonPath('baris.nilai', 7.7)->assertJsonPath('baris.lalu', 7.78)->assertJsonPath('baris.per', 'daily')->assertJsonPath('baris.batas', [1, 25]);
+        $this->assertDatabaseHas('macro_series', ['series_key' => 'sbn_1y', 'value' => 7.7, 'source' => 'Bloomberg', 'status' => 'manual', 'frequency' => 'daily', 'period_label' => '2026-12-23', 'updated_by' => $this->admin->id]);
+        $this->lakukan('makro.save.undo', ['ref' => $r->json('ref')])->assertOk();
+        $this->assertSame(1, MacroSeries::count());
+
+        // Tanggal yang sama menimpa, tidak menggandakan
+        $this->lakukan('makro.save', $isi(['tanggal' => '2026-12-22', 'nilai' => 7.75]))->assertOk();
+        $this->assertSame(1, MacroSeries::count());
+        $this->assertDatabaseHas('macro_series', ['id' => $id, 'value' => 7.75]);
+        // Seri yang ditarik otomatis tetap tidak bisa diisi dari sini
+        $this->lakukan('makro.save', $isi(['id' => 'sbn_10y', 'periode' => 'x']))->assertStatus(409);
+    }
+
     public function test_kalender_ditambah_diubah_dan_dihapus(): void
     {
         $this->bolakBalik('makrojadwal.create', $this->jadwal(), 'macro_calendar', ['event_name' => 'RDG BI Rate'], ['impact' => 'high', 'updated_by' => $this->admin->id]);
@@ -113,7 +140,8 @@ class MenuMakroTest extends CmsTestCase
         Http::swap(new Factory);
         Http::fake(['scanner.tradingview.com/*' => Http::sequence()->push(['data' => []])->push(['data' => [['s' => 'FX_IDC:USDIDR', 'd' => ['USDIDR', 16300, .1]], ['s' => 'TVC:ID10Y', 'd' => ['ID10Y', 6.7, .1]]]]), '*' => Http::response([], 500)]);
         $this->lakukan('makro.sync')->assertStatus(409);
-        $this->lakukan('makro.sync', [], $this->tim)->assertOk()->assertJson(['masuk' => 2, 'urung' => false]);
+        $this->lakukan('makro.sync', [], $this->tim)->assertOk()->assertJson(['masuk' => 2, 'urung' => false])
+            ->assertJsonFragment(['nama' => 'TradingView', 'hasil' => 'berhasil'])->assertJsonFragment(['nama' => 'JISDOR', 'hasil' => 'gagal']);
         $this->assertDatabaseHas('macro_series', ['series_key' => 'usdidr', 'value' => 16300, 'status' => 'live']);
     }
 }

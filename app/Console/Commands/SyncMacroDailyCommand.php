@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\MacroSeries;
+use App\Services\Makro\CatatanTarik;
 use App\Services\Makro\SumberResmi;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
@@ -43,10 +44,13 @@ class SyncMacroDailyCommand extends Command
         }
 
         $tvFetchedKeys = [];
+        // Tetap null bila pasar belum tutup, supaya hasil penarikan kemarin sore tidak tertutup penarikan pagi.
+        $tv = null;
         try {
             if (! $sudahTutup) {
                 throw new \RuntimeException('pasar belum tutup, SBN tidak diambil');
             }
+            $tv = 'gagal: tidak ada angka yang terbaca';
             $res = Http::timeout(12)
                 ->withHeaders(['User-Agent' => 'Mozilla/5.0'])
                 ->post('https://scanner.tradingview.com/global/scan', [
@@ -69,11 +73,12 @@ class SyncMacroDailyCommand extends Command
                         ->orderByDesc('as_of_date')
                         ->value('value');
 
+                    $tv = is_int($tv) ? $tv : 0;
                     if (MacroSeries::where('series_key', $meta['key'])->whereDate('as_of_date', $hariKerja)->where(fn ($q) => $q->whereNotNull('updated_by')->orWhere('source', 'not like', 'TradingView%'))->exists()) {
                         continue;
                     }
 
-                    MacroSeries::updateOrCreate(
+                    $baris = MacroSeries::updateOrCreate(
                         ['series_key' => $meta['key'], 'as_of_date' => $hariKerja],
                         [
                             'label' => $meta['label'],
@@ -90,13 +95,16 @@ class SyncMacroDailyCommand extends Command
                         ]
                     );
                     $tvFetchedKeys[] = $meta['key'];
+                    $tv += (int) ($baris->wasRecentlyCreated || $baris->wasChanged('value'));
                     $this->line("  [OK] {$meta['label']} ({$meta['key']}): {$close} {$meta['unit']} ({$hariKerja})");
                 }
             } else {
+                $tv = 'gagal: HTTP '.$res->status();
                 Log::warning('MacroSync: TradingView HTTP ' . $res->status());
                 $this->warn('TradingView gagal HTTP ' . $res->status());
             }
         } catch (\Throwable $e) {
+            $tv = $sudahTutup ? 'gagal: '.$e->getMessage() : null;
             Log::warning('MacroSync TradingView error: ' . $e->getMessage());
             $this->warn('TradingView error: ' . $e->getMessage());
         }
@@ -132,6 +140,7 @@ class SyncMacroDailyCommand extends Command
         // 3. FRED API untuk VIX, Broad Dollar, dan WTI. Imbal hasil UST ikut dari sini hanya bila US Treasury gagal ditarik.
         $fredKey = (string) config('services.fred.key');
         if ($fredKey === '') {
+            CatatanTarik::simpan($resmi + ($tv === null ? [] : ['TradingView' => $tv]) + ['FRED' => 'dilewati, FRED_API_KEY belum diisi']);
             $this->warn('FRED_API_KEY belum dikonfigurasi di .env — seri global dilewati.');
             return self::SUCCESS;
         }
@@ -152,7 +161,10 @@ class SyncMacroDailyCommand extends Command
             $fredMap = array_filter($fredMap, fn ($m) => ! str_starts_with($m['key'], 'ust_') && $m['key'] !== 't10y2y');
         }
 
+        $fred = 0;
+        $fredGagal = [];
         foreach ($fredMap as $seriesId => $meta) {
+            $fredGagal[$seriesId] = $meta['label'];
             try {
                 $res = Http::timeout(12)->get('https://api.stlouisfed.org/fred/series/observations', [
                     'series_id' => $seriesId,
@@ -182,7 +194,7 @@ class SyncMacroDailyCommand extends Command
                 foreach ($sorted as $item) {
                     $val = (float) $item['value'];
                     $dateStr = (string) $item['date'];
-                    MacroSeries::updateOrCreate(
+                    $baris = MacroSeries::updateOrCreate(
                         ['series_key' => $meta['key'], 'as_of_date' => $dateStr],
                         [
                             'label' => $meta['label'],
@@ -199,8 +211,10 @@ class SyncMacroDailyCommand extends Command
                         ]
                     );
                     $prevVal = $val;
+                    $fred += (int) ($baris->wasRecentlyCreated || $baris->wasChanged('value'));
                 }
 
+                unset($fredGagal[$seriesId]);
                 $latest = $sorted->last();
                 $this->line("  [OK] {$meta['label']} ({$seriesId}): {$latest['value']} {$meta['unit']} ({$latest['date']})");
             } catch (\Throwable $e) {
@@ -209,6 +223,7 @@ class SyncMacroDailyCommand extends Command
             }
         }
 
+        CatatanTarik::simpan($resmi + ($tv === null ? [] : ['TradingView' => $tv]) + ['FRED' => $fredGagal ? 'gagal: '.implode(', ', $fredGagal) : $fred]);
         $this->info('Sinkronisasi makro harian selesai.');
         return self::SUCCESS;
     }

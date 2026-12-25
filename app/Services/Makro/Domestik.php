@@ -21,7 +21,7 @@ class Domestik
     private const POTENSI = 5.0;
 
     /** Jadwal RDG bulanan 2027 (siaran pers BI 23 Des 2026): hari pertama dan hari pengumuman. */
-    private const RDG = [
+    public const RDG = [
         ['2027-01-19', '2027-01-20'], ['2027-02-16', '2027-02-17'], ['2027-03-23', '2027-03-24'], ['2027-04-20', '2027-04-21'], ['2027-05-25', '2027-05-26'], ['2027-06-22', '2027-06-23'],
         ['2027-07-20', '2027-07-21'], ['2027-08-18', '2027-08-19'], ['2027-09-21', '2027-09-22'], ['2027-10-19', '2027-10-20'], ['2027-11-16', '2027-11-17'], ['2027-12-14', '2027-12-15'],
     ];
@@ -31,9 +31,9 @@ class Domestik
     {
         $dasar = json_decode(file_get_contents(resource_path('data-makro/domestik.json')), true, 512, JSON_THROW_ON_ERROR);
         try {
-            $tanda = [MacroSeries::max('updated_at'), MacroSeries::count(), DB::table('market_snapshots')->whereIn('symbol_or_metric', ['IHSG', 'FOREIGN_NET_TODAY'])->max('updated_at'), filemtime(__FILE__)];
+            $tanda = [MacroSeries::max('updated_at'), MacroSeries::count(), DB::table('market_snapshots')->whereIn('symbol_or_metric', ['IHSG', 'FOREIGN_NET_TODAY'])->max('updated_at'), filemtime(__FILE__), md5_file(resource_path('data-makro/bursa.csv')), md5_file(resource_path('data-makro/sbn.csv'))];
 
-            return Cache::remember('makro:domestik:'.md5(json_encode($tanda)), now()->addHours(12), fn () => (new self)->rakit($dasar, self::baris(), Simpanan::jisdor(), self::bursa()));
+            return Cache::remember('makro:domestik:'.md5(json_encode($tanda)), now()->addHours(12), fn () => (new self)->rakit(self::denganSbn(self::denganBursa($dasar, Simpanan::bursa()), Simpanan::sbn()), self::gabungSbn(self::baris(), Simpanan::sbn()), Simpanan::jisdor(), self::bursa()));
         } catch (\Throwable $e) {
             Log::warning('Dashboard Makro memakai data riset terakhir: '.$e->getMessage());
 
@@ -48,6 +48,82 @@ class Domestik
             ->groupBy('series_key')->map(fn ($g) => $g->mapWithKeys(fn ($x) => [$x->as_of_date->format('Y-m-d') => (float) $x->value])->all())->all();
     }
 
+    /**
+     * Ganti IHSG dan arus asing di berkas riset dengan data bursa harian yang sudah dicocokkan. Drawdown, volatilitas,
+     * dan korelasinya dikosongkan supaya dihitung ulang dari angka yang baru.
+     *
+     * @param  array{ihsg: array<string, float>, asing: array<string, float>}  $P
+     */
+    public static function denganBursa(array $X, array $P): array
+    {
+        $awal = array_key_first($P['ihsg']);
+        $X['S']['ihsg'] = self::titik(array_filter(self::peta($X['S']['ihsg']), fn ($d) => $d < $awal, ARRAY_FILTER_USE_KEY) + $P['ihsg'], 2);
+        $jumlah = 0;
+        $X['S']['flow'] = self::titik(array_map(function ($v) use (&$jumlah) {
+            return $jumlah += $v / 1000;
+        }, $P['asing']), 2);
+        $X['S']['dd'] = $X['S']['vol'] = $X['S']['corr'] = [];
+
+        return $X;
+    }
+
+    /** Riwayat SBN tahun berjalan memakai kuotasi harian DJPPR. Tenor yang tidak ada di sana dibiarkan. */
+    public static function denganSbn(array $X, array $sbn): array
+    {
+        foreach (['sbn_5y' => 'sbn5', 'sbn_10y' => 'sbn', 'sbn_15y' => 'sbn15', 'sbn_20y' => 'sbn20'] as $k => $s) {
+            $awal = array_key_first($sbn[$k]);
+            $X['S'][$s] = self::titik(array_filter(self::peta($X['S'][$s] ?? []), fn ($d) => $d < $awal, ARRAY_FILTER_USE_KEY) + $sbn[$k]);
+        }
+
+        return $X;
+    }
+
+    /** Kuotasi DJPPR ikut mengisi kurva untuk tanggal yang belum ada di tabel. */
+    public static function gabungSbn(array $B, array $sbn): array
+    {
+        foreach ($sbn as $k => $isi) {
+            $B[$k] = ($B[$k] ?? []) + $isi;
+            ksort($B[$k]);
+        }
+
+        return $B;
+    }
+
+    /**
+     * Arus asing harian dalam Rp miliar. Berkas unggahan kadang mencatat hari besar dalam triliun, dan beberapa harinya
+     * tertukar bulan, jadi tiap hari dicocokkan dengan jumlah per saham.
+     *
+     * @param  array<string, float>  $resmi  FOREIGN_NET_TODAY dari berkas unggahan
+     * @param  array<string, float>  $saham  jumlah beli bersih asing semua saham, Rp miliar
+     * @return array<string, float>
+     */
+    public static function arusAsing(array $resmi, array $saham): array
+    {
+        $isi = [];
+        foreach ($resmi + $saham as $d => $_) {
+            $v = $resmi[$d] ?? null;
+            $s = $saham[$d] ?? null;
+            if (gmdate('N', strtotime($d.' UTC')) > 5) {
+                continue;
+            }
+            if ($v === null || $s === null) {
+                // Angka kecil tanpa pembanding bisa berarti triliun, jadi hari itu dilewati.
+                if ($s !== null || abs($v) >= 10) {
+                    $isi[$d] = $s ?? $v;
+                }
+
+                continue;
+            }
+            if (abs($v) < 100 && abs($v * 1000 - $s) < abs($v - $s)) {
+                $v *= 1000;
+            }
+            $isi[$d] = abs($v - $s) > max(250, 0.35 * abs($s)) ? $s : $v;
+        }
+        ksort($isi);
+
+        return $isi;
+    }
+
     /** Penutupan IHSG dan beli bersih asing (Rp miliar) sesudah riwayat di berkas. */
     private static function bursa(string $sejak = '2026-12-03'): array
     {
@@ -56,10 +132,8 @@ class Domestik
         // Hari yang belum punya angka resmi arus asing diisi dari jumlah per saham.
         $saham = DB::table('stock_prices')->where('date', '>=', $sejak)->where('close', '>', 0)->whereNotNull('foreign_net')->groupBy('date')->orderBy('date')
             ->selectRaw('date, SUM(foreign_net * close) / 1000000000 as v')->get()->mapWithKeys(fn ($x) => [substr((string) $x->date, 0, 10) => (float) $x->v])->all();
-        $asing = $ambil('FOREIGN_NET_TODAY', 'foreign_flow_excel') + $saham;
-        ksort($asing);
 
-        return ['ihsg' => $ambil('IHSG'), 'asing' => $asing];
+        return ['ihsg' => $ambil('IHSG'), 'asing' => self::arusAsing($ambil('FOREIGN_NET_TODAY', 'foreign_flow_excel'), $saham)];
     }
 
     /** Riwayat bulanan di berkas, untuk mencocokkan sumber baru. @return array<string, array<string, float>> seri => 'YYYY-MM' => nilai */
@@ -187,15 +261,28 @@ class Domestik
         $S['real'] = self::titik($riil, 2);
 
         // Obligasi dan CDS
-        foreach (['sbn_10y' => 'sbn', 'sbn_5y' => 'sbn5', 'cds_5y' => 'cds'] as $k => $s) {
+        foreach (['sbn_10y' => 'sbn', 'sbn_5y' => 'sbn5', 'sbn_1y' => 'sbn1', 'sbn_3y' => 'sbn3', 'sbn_15y' => 'sbn15', 'sbn_20y' => 'sbn20', 'sbn_30y' => 'sbn30', 'cds_5y' => 'cds'] as $k => $s) {
+            if (! isset($S[$s])) {
+                continue;
+            }
             $m = self::peta($S[$s]);
             $akhir = array_key_last($m);
             $S[$s] = self::titik($m + array_filter($B[$k] ?? [], fn ($d) => $d > $akhir, ARRAY_FILTER_USE_KEY));
         }
 
+        $slope = self::peta($S['sbnsl']);
+        $akhir = array_key_last($slope);
+        foreach (array_intersect_key(self::peta($S['sbn']), $pendek = self::peta($S['sbn1'])) as $d => $v) {
+            if ($d > $akhir) {
+                $slope[$d] = ($v - $pendek[$d]) * 100;
+            }
+        }
+        $S['sbnsl'] = self::titik($slope, 1);
+
         $this->bursaDanArus($S, $P);
         $emp = $this->tekananValas($X, $infl, $cadev, $bi);
         $kurva = $this->kurva($X['E'], $B);
+        self::kurvaTampil($X['E']['curve'], $B);
         $this->kuantitatif($X, $kurs, $bi, $infl, $pdb, $kurva);
         $this->rdg($X, $emp, $infl, $bi, $rdgAkhir);
         $this->kuadran($X, $pdb, $infl);
@@ -238,7 +325,7 @@ class Domestik
         $puncak = 0;
         foreach ($ihsg as $d => $v) {
             $puncak = max($puncak, $v);
-            if ($d > array_key_last($dd)) {
+            if ($d >= '2025-09-01' && $d > array_key_last($dd)) {
                 $dd[$d] = ($v / $puncak - 1) * 100;
             }
         }
@@ -320,6 +407,34 @@ class Domestik
         $c['ust'][array_search(10, $c['ten'], true)] = self::pada($ust, max($per, array_key_last($ust) ?? '')) ?? $c['ust'][array_search(10, $c['ten'], true)];
 
         return ['per' => $per, 'y10' => $Y[10], 'ust10' => $c['ust'][array_search(10, $c['ten'], true)]];
+    }
+
+    /**
+     * Kurva yang digambar. Tiap tenor memakai angka terakhirnya sendiri beserta tanggalnya, paling lama 14 hari sebelum
+     * tenor yang paling baru. Tenor tanpa angka dikosongkan, tidak disisipkan dari tenor sebelahnya.
+     */
+    private static function kurvaTampil(array &$c, array $B): void
+    {
+        $tenor = [1, 2, 3, 5, 10, 15, 20, 30];
+        $isi = array_filter(array_combine($tenor, array_map(fn ($t) => $B["sbn_{$t}y"] ?? [], $tenor)));
+        $akhir = $isi ? max(array_map(fn ($m) => max(array_keys($m)), $isi)) : '';
+        if ($akhir <= '2026-12-02') {
+            return;
+        }
+        $ambil = function (int $t, string $sampai, int $jarak) use ($isi) {
+            $dari = self::iso(self::hari($sampai) - $jarak);
+            $d = array_filter(array_keys($isi[$t] ?? []), fn ($d) => $d <= $sampai && $d >= $dari);
+
+            return $d ? max($d) : null;
+        };
+        $lama = fn (string $k) => array_combine($c['ten'], $c[$k]);
+        [$ytd, $ust] = [$lama('ytd'), $lama('ust')];
+        $pekan = self::iso(self::hari($akhir) - 7);
+        $kini = array_map(fn ($t) => $ambil($t, $akhir, 14), $tenor);
+        $lalu = array_map(fn ($t) => $ambil($t, $pekan, 7), $tenor);
+        $nilai = fn (array $tgl) => array_map(fn ($t, $d) => $d ? $isi[$t][$d] : null, $tenor, $tgl);
+        $c = ['ten' => $tenor, 'now' => $nilai($kini), 'tgl' => $kini, 'w1' => $nilai($lalu), 'tglw1' => $lalu,
+            'ytd' => array_map(fn ($t) => $ytd[$t] ?? $isi[$t]['2025-12-31'] ?? null, $tenor), 'ust' => array_map(fn ($t) => $ust[$t] ?? null, $tenor)] + $c;
     }
 
     /** Durasi modifikasian obligasi par dengan kupon tahunan. */
@@ -548,7 +663,8 @@ class Domestik
             foreach ($L['s'][$k] as [$h, $v]) {
                 $m[substr(self::iso($h), 0, 7)] = $v;
             }
-            $ulang = in_array($k, ['EMP', 'PHK'], true);
+            // Deret ini ikut angka di grafiknya sendiri, supaya koreksi dan revisi terbaca juga di Quant Lab.
+            $ulang = in_array($k, ['EMP', 'PHK', 'INF', 'CADEV', 'M2ID', 'IHSG'], true);
             foreach ($titik as [$h, $v]) {
                 $b = substr(self::iso($h), 0, 7);
                 if ($ulang || $b > '2026-11' || ! isset($m[$b]) && $b > '2016-06') {

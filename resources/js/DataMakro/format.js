@@ -6,7 +6,7 @@ const pecah = d => { const x = new Date(d * 864e5); return [x.getUTCFullYear(), 
 export const hariTgl = d => { const [y, m, h] = pecah(d); return `${h} ${BLN[m]} ${y}`; };
 export const hariBulan = d => { const [y, m] = pecah(d); return `${BLN[m]} ${y}`; };
 export const hariBulanPendek = d => { const [y, m] = pecah(d); return `${BLN[m]} ${String(y).slice(2)}`; };
-export const hariKuartal = d => { const [y, m] = pecah(d); return `Q${Math.floor(m / 3) + 1} ${y}`; };
+export const hariKuartal = d => { const [y, m] = pecah(d); return `${Math.floor(m / 3) + 1}Q${String(y).slice(2)}`; };
 export const kunciBulan = k => { const [y, m] = k.split('-'); return `${BLN[m - 1]} ${y}`; };
 export const keHari = iso => Math.floor(Date.parse(iso + 'T00:00:00Z') / 864e5);
 export const keIso = d => new Date(d * 864e5).toISOString().slice(0, 10);

@@ -13,6 +13,7 @@ const persen = v => num(v, 2) + '%', sp = (v, d) => num(v, d) + '%', warna = (v,
 /** Imbal hasil naik berarti harga obligasi turun, jadi warnanya dibalik. */
 const bp = v => v == null ? '–' : `<span class="${nada(-v)}">${tanda(v, 0)}</span>`;
 const skorZ = z => `<span class="wl-skor${Math.abs(z) >= 2 ? ' lemah' : ''}">${tanda(z, 2)}</span>`;
+const kuartal = q => String(q).replace(/^Q([1-4]) (?:20)?(\d\d)$/, '$1Q$2');
 const TENOR = ['3M', '2Y', '5Y', '10Y', '30Y'], lipat = n => `<b class="dm-lipat">${n}</b>`;
 
 export const INFO = {
@@ -57,7 +58,7 @@ export function buatGlobal(ctx, { statis: X, live }) {
   function indikator(h) {
     const v = [['PDB riil YoY', tanda(akhir(D.q).gdp_yoy) + '%', akhir(D.q).q], ['PDB riil QoQ disetahunkan', '+6,0%', akhir(D.q).q], ['Inflasi CPI YoY', persen(cpi), 'Sep 2026'], ['CPI 3 bulan disetahunkan', persen(D.cpi_3m_ann), 'Jul–Okt 2026'], ['CPI MoM, konsensus', '+0,4%, +0,3%', 'Okt 2026'], ['Pengangguran, rata-rata 3 bulan', `${num(D.un, 1)}%, ${persen(D.un_3m)}`, 'Okt 2026'], ['Payrolls per bulan, rata-rata 12 bulan', `${tanda(akhir(S.NFP)[1], 0)}K`, 'Okt 2026'], ['Penjualan ritel YoY', `${tanda(akhir(S.RET)[1])}%`, 'Okt 2026'], ['Indikator Sahm, ambang 0,5', num(D.sahm, 2), 'Okt 2026'], ['Fed funds riil', tanda(riil) + '%', 'Nov 2026'], ['UST 10 tahun riil', tanda(T['10Y'].last - cpi) + '%', hariTgl(per)]];
     h.innerHTML = `<div class="wl-dua">${kartu('Indikator ekonomi AS', tabel(['Indikator', 'Terakhir', 'Periode'], v.map(([a, b, c]) => [lipat(a), `<b>${b}</b>`, c]), 'Indikator ekonomi AS'))}${kartu('Pertumbuhan dan inflasi', wadah('kuadran'))}</div>`;
-    kuadran(g(h, 'kuadran'), { titik: D.q.map(q => ({ nama: q.q, x: q.gdp_yoy, y: q.cpi })), batas: [2, 2], sudut: ['Stagflasi', 'Memanas', 'Resesi', 'Ideal'], label: 'PDB dan inflasi AS per kuartal' });
+    kuadran(g(h, 'kuadran'), { titik: D.q.map(q => ({ nama: kuartal(q.q), x: q.gdp_yoy, y: q.cpi })), batas: [2, 2], sudut: ['Stagflasi', 'Memanas', 'Resesi', 'Ideal'], label: 'PDB dan inflasi AS per kuartal' });
   }
   const PJ = { cpi: ['Inflasi CPI', M], un: ['Pengangguran', H], u10: ['UST 10Y', B] };
   let pj = 'cpi';

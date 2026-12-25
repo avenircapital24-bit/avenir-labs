@@ -10,7 +10,7 @@ const TEKS = {
 };
 const akhiran = { pct: '%' };
 const SUMBER = {
-  SBN10: 'pasar SBN', IHSG: 'BEI', BI: 'Bank Indonesia', INF: 'BPS', M2ID: 'Bank Indonesia', CADEV: 'Bank Indonesia', EMP: 'hitungan Avenir', PHK: 'model Avenir', BIFF: 'Bank Indonesia, Federal Reserve', BIZD: 'Alpha Vantage', BKLN: 'Alpha Vantage', KRE: 'Alpha Vantage', NDFI: 'FRED', SLOOS: 'FRED', CDS: 'pasar CDS', TIPS: 'FRED', BE: 'US Treasury, FRED', DXR: 'FRED', SAHM: 'hitungan Avenir dari BLS', GOLD: 'Alpha Vantage', CU: 'Alpha Vantage', WTI: 'Alpha Vantage', BTC: 'Alpha Vantage', JPY: 'Alpha Vantage', IDR: 'Bank Indonesia (JISDOR), Alpha Vantage', M2: 'FRED', M2Y: 'FRED', Y10: 'US Treasury', Y2: 'US Treasury', S102: 'US Treasury', S103: 'US Treasury', EFFR: 'Federal Reserve', CPI: 'BLS', UN: 'BLS', CUAU: 'Alpha Vantage',
+  SBN10: 'DJPPR Kementerian Keuangan, riset Avenir', IHSG: 'BEI', BI: 'Bank Indonesia', INF: 'BPS', M2ID: 'Bank Indonesia', CADEV: 'Bank Indonesia', EMP: 'hitungan Avenir', PHK: 'model Avenir', BIFF: 'Bank Indonesia, Federal Reserve', BIZD: 'Alpha Vantage', BKLN: 'Alpha Vantage', KRE: 'Alpha Vantage', NDFI: 'FRED', SLOOS: 'FRED', CDS: 'riset Avenir, Bloomberg', TIPS: 'FRED', BE: 'US Treasury, FRED', DXR: 'FRED', SAHM: 'hitungan Avenir dari BLS', GOLD: 'Alpha Vantage', CU: 'Alpha Vantage', WTI: 'Alpha Vantage', BTC: 'Alpha Vantage', JPY: 'Alpha Vantage', IDR: 'Bank Indonesia (JISDOR), Alpha Vantage', M2: 'FRED', M2Y: 'FRED', Y10: 'US Treasury', Y2: 'US Treasury', S102: 'US Treasury', S103: 'US Treasury', EFFR: 'Federal Reserve', CPI: 'BLS', UN: 'BLS', CUAU: 'Alpha Vantage',
 };
 /** Nama singkat di pemilih, supaya satu baris di HP. Nama lengkapnya tampil di grafik. */
 const PENDEK = {
