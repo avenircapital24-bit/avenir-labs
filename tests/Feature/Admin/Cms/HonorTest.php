@@ -5,8 +5,15 @@ namespace Tests\Feature\Admin\Cms;
 use App\Services\MitraIncomeService;
 use Illuminate\Support\Facades\DB;
 
+/** Pembagian budget menurut tayangan, cara lama yang dipakai kalau honor menurut pedoman dimatikan */
 class HonorTest extends CmsTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['cms.honor_pedoman' => false]);
+    }
+
     private function lihat(int $artikel, int $n, $kapan): void
     {
         for ($i = 0; $i < $n; $i++) {

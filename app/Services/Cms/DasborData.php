@@ -6,6 +6,8 @@ use App\Models\Article;
 use App\Models\Research;
 use App\Models\Setting;
 use App\Services\Idx\IdxFinancialReportService;
+use App\Services\Honor\HonorMitra;
+use App\Services\Honor\RekapHonor;
 use App\Services\MitraIncomeService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -44,7 +46,7 @@ class DasborData
             'authors' => collect($tulisan['terbit'])->pluck('author')->unique()->sort()->values(),
             'lapkeu' => $this->lapkeuBaru(),
             'pilihTerpisah' => Tulisan::pilihanTerpisah(),
-        ];
+        ] + (HonorMitra::aktif() ? app(RekapHonor::class)->untukReview($this) : []);
         $harian = $this->harian();
         if (! $admin) {
             return $data + ['series' => ['r' => $harian['r'], 'a' => $harian['a']]];
@@ -673,7 +675,7 @@ class DasborData
 
     private function log(): array
     {
-        $jenis = ['payment' => 'Pembayaran', 'promo' => 'Paket', 'package' => 'Paket', 'pool' => 'Honor', 'article' => 'Konten', 'artikel' => 'Konten', 'katalog' => 'Konten', 'research' => 'Konten', 'news' => 'News', 'mitra' => 'Mitra', 'team' => 'Tim', 'tim' => 'Tim', 'setting' => 'Sistem', 'page' => 'Sistem', 'target' => 'Sistem', 'member' => 'Member', 'account' => 'Member', 'emiten' => 'Emiten', 'master' => 'Emiten', 'rate' => 'Data', 'lapkeu' => 'Data', 'source' => 'Data', 'login' => 'Masuk', 'logout' => 'Masuk', 'aktivasi' => 'Member'];
+        $jenis = ['payment' => 'Pembayaran', 'promo' => 'Paket', 'package' => 'Paket', 'pool' => 'Honor', 'honor' => 'Honor', 'nilai' => 'Honor', 'article' => 'Konten', 'artikel' => 'Konten', 'katalog' => 'Konten', 'research' => 'Konten', 'news' => 'News', 'mitra' => 'Mitra', 'team' => 'Tim', 'tim' => 'Tim', 'setting' => 'Sistem', 'page' => 'Sistem', 'target' => 'Sistem', 'member' => 'Member', 'account' => 'Member', 'emiten' => 'Emiten', 'master' => 'Emiten', 'rate' => 'Data', 'lapkeu' => 'Data', 'source' => 'Data', 'login' => 'Masuk', 'logout' => 'Masuk', 'aktivasi' => 'Member'];
 
         $q = DB::table('activity_logs')->leftJoin('users', 'users.id', '=', 'activity_logs.user_id')->orderByDesc('activity_logs.id')->select('activity_logs.id', 'users.name', 'action', 'description', 'activity_logs.created_at');
 

@@ -134,3 +134,9 @@ Schedule::command('macro:sync-daily')
 Schedule::command('cms:terbitkan-terjadwal')
     ->everyMinute()
     ->withoutOverlapping();
+
+// Kunci honor tulisan mitra yang masa hitung pembacanya sudah lewat, dan tutup batch honor bulan yang sudah selesai (cuma mencatat, tidak mentransfer)
+Schedule::command('honor:harian')
+    ->dailyAt('00:20')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping();

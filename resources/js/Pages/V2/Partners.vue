@@ -22,7 +22,7 @@ const openAuth = (tab = 'login') => {
 <template>
   <Head>
     <title>Contributor Research | Avenir Research</title>
-    <meta name="description" content="Terbitkan riset ekuitas dan ulasan pasar modal di Avenir Research. Distribusi langsung ke investor berbayar dengan skema Avenir Mitra Pool." />
+    <meta name="description" content="Terbitkan riset ekuitas dan ulasan pasar modal di Avenir Research. Distribusi langsung ke investor berbayar dengan honor yang jelas hitungannya." />
     <meta property="og:title" content="Contributor Research | Avenir Research" />
     <meta property="og:description" content="Terbitkan riset ekuitas dan bangun reputasi analis pasar modal Anda bersama ekosistem Avenir Research." />
     <meta property="og:type" content="website" />
@@ -64,7 +64,7 @@ const openAuth = (tab = 'login') => {
           <div class="hero-cred-bar">
             <span>Profil ditinjau</span>
             <span>Karya tetap atas nama Anda</span>
-            <span>Bagi hasil bulanan</span>
+            <span>Honor tiap akhir bulan</span>
           </div>
         </div>
 
@@ -133,7 +133,7 @@ const openAuth = (tab = 'login') => {
         <div class="pillar-item">
           <span class="pillar-num">03</span>
           <h4>Avenir Mitra Pool</h4>
-            <p>Apresiasi dari langganan berdasarkan keterlibatan pembaca.</p>
+            <p>Honor per tulisan dari nilai mutu dan peringkat pembaca.</p>
         </div>
         <div class="pillar-item">
           <span class="pillar-num">04</span>
@@ -260,12 +260,12 @@ const openAuth = (tab = 'login') => {
 
           <div class="workflow-step">
             <div class="step-num">TAHAP 03</div>
-            <h3>Publikasi & Bagi Hasil</h3>
-            <p>Karya Anda terbit ke ribuan pelanggan berbayar dan otomatis masuk perhitungan Mitra Pool.</p>
+            <h3>Publikasi & Honor</h3>
+            <p>Setelah nilai mutunya disetujui, karya Anda terbit di Avenir dan pembacanya mulai dihitung.</p>
             <ul class="step-points">
               <li>Distribusi eksklusif di dashboard subscriber</li>
-              <li>Laporan performa baca & bookmark transparan</li>
-              <li>Penyaluran apresiasi bulanan ke rekening bank</li>
+              <li>Nilai, pembaca, dan saldo terlihat di ruang kerja mitra</li>
+              <li>Transfer ke rekening bank tiap akhir bulan setelah ambangnya tercapai</li>
             </ul>
           </div>
         </div>
@@ -275,45 +275,48 @@ const openAuth = (tab = 'login') => {
       <section class="content-section shell" aria-labelledby="pool-title">
         <div class="section-heading">
           <div>
-            <h2 id="pool-title">Apresiasi untuk karya yang dibaca.</h2>
-            <p class="section-subtitle">Mitra Pool menghubungkan pendapatan langganan dengan keterlibatan pembaca.</p>
+            <h2 id="pool-title">Honor dari mutu dan pembaca.</h2>
+            <p class="section-subtitle">Avenir Mitra Pool membayar tiap riset dan artikel yang lolos penilaian editor dan sudah tayang.</p>
           </div>
         </div>
 
         <div class="pool-layout">
           <div class="pool-manifesto">
             <p class="lead-p">
-              Analisis yang baik membutuhkan waktu dan disiplin. Avenir mengalokasikan sebagian pendapatan langganan ke dalam <strong>Avenir Mitra Pool</strong>.
+              Satu tulisan mendapat satu honor dari dua bagian: <strong>nilai mutu</strong> dari editor dan <strong>peringkat pembaca</strong> dari sistem.
             </p>
             <p>
-              Distribusi mempertimbangkan <strong>durasi membaca aktif</strong> dan <strong>penyimpanan karya</strong> oleh pelanggan. Statistiknya tersedia di dashboard kontributor.
+              Riset dibayar <strong>Rp70.000 sampai Rp150.000</strong>, artikel <strong>Rp10.000 sampai Rp50.000</strong>. Nilai, jumlah pembaca, dan saldonya bisa Anda lihat di ruang kerja mitra.
+            </p>
+            <p>
+              Berlaku untuk penugasan yang dimulai sejak tanggal mulai yang diumumkan ke mitra. Penugasan yang sudah berjalan memakai ketentuan sebelumnya.
             </p>
             <div class="callout-box">
-              <strong>PRINSIP KEPATUHAN & TRANSPARANSI</strong>
-              <p>Mitra Pool bukan komisi transaksi saham atau fee penasihat perorangan. Ini adalah skema bagi hasil konten intelektual berstandar OJK dan kode etik pasar modal.</p>
+              <strong>YANG PERLU DIKETAHUI</strong>
+              <p>Honor ini dibayar untuk karya tulis, bukan komisi transaksi saham atau fee penasihat perorangan. Fabrikasi data, plagiarisme, sumber fiktif, kesalahan material yang tidak diperbaiki, atau konflik kepentingan yang disembunyikan membuat tulisan tidak dibayar, setinggi apa pun nilainya.</p>
             </div>
           </div>
 
           <div class="pool-metrics">
             <div class="metric-box">
               <span class="box-num">01</span>
-              <h4>Durasi Baca Aktif</h4>
-              <p>Hanya waktu membaca nyata dari subscriber berbayar yang dihitung, menyaring klik palsu atau scrolling cepat.</p>
+              <h4>Nilai Mutu</h4>
+              <p>Editor menilai akurasi 30%, analisis 30%, orisinalitas 25%, dan penyajian 15%. Honor mutunya sampai Rp100.000 per riset dan Rp25.000 per artikel.</p>
             </div>
             <div class="metric-box">
               <span class="box-num">02</span>
-              <h4>Bookmark & Referensi</h4>
-              <p>Riset yang disimpan sebagai acuan jangka panjang mendapat bobot perhitungan lebih tinggi.</p>
+              <h4>Peringkat Pembaca</h4>
+              <p>Pembaca 14 hari pertama dibandingkan dengan tulisan mitra sejenis. Yang terbanyak mendapat nilai 100 dan lima besar mendekatinya, menambah sampai Rp50.000 per riset dan Rp25.000 per artikel.</p>
             </div>
             <div class="metric-box">
               <span class="box-num">03</span>
-              <h4>Kelengkapan Model</h4>
-              <p>Naskah dengan kertas kerja finansial terverifikasi mendapatkan pengali apresiasi khusus.</p>
+              <h4>Link Pribadi</h4>
+              <p>Tiap mitra punya link untuk membagikan tulisannya sendiri dan bisa melihat berapa pembaca yang datang dari sana. Kunjungan penulis, tim, dan sesama mitra yang sedang masuk akun, serta yang tampak seperti mesin, tidak dihitung.</p>
             </div>
             <div class="metric-box">
               <span class="box-num">04</span>
-              <h4>Rekonsiliasi Bulanan</h4>
-              <p>Statistik performa dapat dipantau langsung di dashboard dengan tanggal transfer yang pasti setiap bulan.</p>
+              <h4>Cair Tiap Akhir Bulan</h4>
+              <p>Mulai dari 3 riset atau 10 artikel yang honornya sudah terkunci, dihitung terpisah. Yang belum cukup pindah ke bulan berikutnya. Transfer paling lambat 7 hari kerja setelah akhir bulan.</p>
             </div>
           </div>
         </div>
