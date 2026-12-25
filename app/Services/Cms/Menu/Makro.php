@@ -118,6 +118,12 @@ class Makro extends Modul
             $v['lalu'] = DB::table('macro_series')->where('series_key', $id)->whereNotNull('value')->whereDate('as_of_date', '<', $v['tanggal'])->orderByDesc('as_of_date')->value('value');
         }
 
+        // Bulanan dan kuartalan disimpan di akhir periodenya. Tanggal yang diketik jadi tanggal rilis di catatan.
+        try {
+            [$v['periode'], $v['tanggal'], $v['catatan']] = Simpanan::rapikan($k['series_key'], $k['frequency'], $v['periode'], $v['tanggal'], $v['catatan'] ?? null);
+        } catch (\InvalidArgumentException $e) {
+            throw new Tolak($e->getMessage());
+        }
         $ada = DB::table('macro_series')->where('series_key', $k['series_key'])->whereDate('as_of_date', $v['tanggal'])->value('id');
         $simpan = fn () => $this->lama(MacroController::class, 'upsertSeries', [
             'series_key' => $k['series_key'], 'label' => $k['label'], 'region' => $k['region'], 'frequency' => $k['frequency'], 'unit' => $satuan, 'period_label' => $v['periode'], 'as_of_date' => $v['tanggal'],

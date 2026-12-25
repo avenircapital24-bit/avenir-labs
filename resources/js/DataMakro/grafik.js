@@ -54,7 +54,11 @@ function pasangTahan(svg, tampil, lepas) {
   svg.onpointermove = e => {
     if (e.pointerType !== 'touch') return tampil(e);
     if (e.pointerId !== jari) return;
-    if (tunda) { if (Math.abs(e.clientX - mula.clientX) < 6) return; clearTimeout(tunda); tunda = 0; }
+    if (tunda) {
+      const dx = Math.abs(e.clientX - mula.clientX), dy = Math.abs(e.clientY - mula.clientY);
+      if (dy > 8 && dy > dx) return selesai();
+      if (dx < 6) return; clearTimeout(tunda); tunda = 0;
+    }
     tampil(e);
   };
   const akhir = e => { if (e.pointerType !== 'touch' || e.pointerId === jari) selesai(); };

@@ -35,6 +35,21 @@ class Simpanan
         'wti' => ['WTI Crude Oil', 'global', 'US$/bbl'],
         'dxy_broad' => ['Broad Dollar Index', 'global', 'pts'],
         'vix' => ['CBOE VIX Index', 'global', 'pts'],
+        'idx_spx' => ['S&P 500', 'global', 'pts'],
+        'idx_ixic' => ['Nasdaq Composite', 'global', 'pts'],
+        'idx_dji' => ['Dow Jones', 'global', 'pts'],
+        'idx_n225' => ['Nikkei 225', 'global', 'pts'],
+        'idx_hsi' => ['Hang Seng', 'global', 'pts'],
+        'idx_ks11' => ['KOSPI', 'global', 'pts'],
+        'idx_sx5e' => ['Euro Stoxx 50', 'global', 'pts'],
+        'idx_hstech' => ['Hang Seng TECH', 'global', 'pts'],
+        'idx_csi' => ['CSI 300', 'global', 'pts'],
+        'idx_sti' => ['Straits Times', 'global', 'pts'],
+        'idx_asx' => ['S&P/ASX 200', 'global', 'pts'],
+        'idx_sxxp' => ['Stoxx 600', 'global', 'pts'],
+        'idx_ftse' => ['FTSE 100', 'global', 'pts'],
+        'idx_dax' => ['DAX 40', 'global', 'pts'],
+        'idx_cac' => ['CAC 40', 'global', 'pts'],
     ];
 
     /** Rilis Amerika Serikat yang ditarik otomatis dan tidak ada di daftar isian tangan. */
@@ -61,10 +76,20 @@ class Simpanan
     public const TANGAN = [
         'sbn_1y' => [1, 25], 'sbn_2y' => [1, 25], 'sbn_3y' => [1, 25], 'sbn_5y' => [1, 25], 'sbn_10y' => [1, 25], 'sbn_15y' => [1, 25], 'sbn_20y' => [1, 25], 'sbn_30y' => [1, 25],
         'cds_5y' => [10, 1500], 'vix' => [5, 150],
+        'idx_spx' => [2000, 30000], 'idx_ixic' => [6000, 100000], 'idx_dji' => [15000, 200000], 'idx_n225' => [15000, 250000], 'idx_hsi' => [7000, 90000], 'idx_ks11' => [1300, 22000], 'idx_sx5e' => [1500, 25000],
+        'idx_hstech' => [1000, 15000], 'idx_csi' => [1000, 16000], 'idx_sti' => [1200, 20000], 'idx_asx' => [2500, 36000], 'idx_sxxp' => [180, 2600], 'idx_ftse' => [3000, 44000], 'idx_dax' => [7000, 100000], 'idx_cac' => [2000, 34000],
     ];
 
     /** Tanggal paling lama yang diterima dari isian tangan, supaya salah ketik tahun tidak masuk ke grafik. */
     public const TANGAN_SEJAK = '2020-01-01';
+
+    /** Seri yang tanggalnya memang hari keputusan, hari pasar, atau bulan surveinya (SLOOS disurvei di awal kuartal), bukan akhir periode. */
+    private const TANGGAL_SENDIRI = ['bi_rate', 'effr', 'us_sloos'];
+
+    private const NAMA_BULAN = [
+        ['jan', 'januari', 'january'], ['feb', 'februari', 'pebruari', 'february'], ['mar', 'maret', 'march'], ['apr', 'april'], ['mei', 'may'], ['jun', 'juni', 'june'], ['jul', 'juli', 'july'],
+        ['agu', 'ags', 'agt', 'aug', 'agustus', 'august'], ['sep', 'sept', 'september'], ['okt', 'oct', 'oktober', 'october'], ['nov', 'nop', 'november', 'nopember'], ['des', 'dec', 'desember', 'december'],
+    ];
 
     private const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
@@ -191,6 +216,137 @@ class Simpanan
         ])->save();
 
         return true;
+    }
+
+    /** Hari terakhir dari periode yang ditulis orang, misalnya "Nov 2026", "3Q26", atau "Kuartal III 2026". Null bila tulisannya tidak dikenali. */
+    public static function akhirPeriode(string $frekuensi, ?string $label): ?string
+    {
+        $l = trim(preg_replace('/[\\s.\\-\\/\x27’]+/u', ' ', mb_strtolower((string) $label)));
+        $bulan = null;
+        if (preg_match('/^([a-z]+) ?(\d{4}|\d{2})$/', $l, $m)) {
+            foreach (self::NAMA_BULAN as $i => $nama) {
+                if (in_array($m[1], $nama, true)) {
+                    [$bulan, $tahun] = [$i + 1, $m[2]];
+                }
+            }
+        } elseif (preg_match('/^(\d{4}) (\d{1,2})$/', $l, $m) || preg_match('/^(?<b>\d{1,2}) (?<t>\d{4})$/', $l, $m)) {
+            [$bulan, $tahun] = isset($m['b']) ? [(int) $m['b'], $m['t']] : [(int) $m[2], $m[1]];
+        }
+        if ($frekuensi === 'quarterly') {
+            if (preg_match('/^([1-4]) ?q ?(\d{4}|\d{2})$/', $l, $m) || preg_match('/^(?:q|kuartal|triwulan|tw) ?([1-4]|iv|i{1,3}) (\d{4}|\d{2})$/', $l, $m)) {
+                $q = ['i' => 1, 'ii' => 2, 'iii' => 3, 'iv' => 4][$m[1]] ?? (int) $m[1];
+                [$bulan, $tahun] = [$q * 3, $m[2]];
+            } elseif ($bulan) {
+                $bulan = intdiv($bulan + 2, 3) * 3;
+            }
+        } elseif ($frekuensi !== 'monthly') {
+            return null;
+        }
+        if (! $bulan || $bulan > 12) {
+            return null;
+        }
+        $tahun = (int) $tahun + (strlen((string) $tahun) === 2 ? 2000 : 0);
+
+        return $tahun < 1950 || $tahun > 2100 ? null : gmdate('Y-m-t', gmmktime(0, 0, 0, $bulan, 1, $tahun));
+    }
+
+    public static function namaPeriode(string $frekuensi, string $per): string
+    {
+        return $frekuensi === 'quarterly' ? 'Q'.intdiv((int) substr($per, 5, 2) + 2, 3).' '.substr($per, 0, 4) : self::namaBulan($per);
+    }
+
+    /**
+     * Angka bulanan dan kuartalan selalu disimpan di hari terakhir periodenya. Tanggal yang diketik orang dibaca sebagai tanggal rilis dan masuk ke catatan.
+     *
+     * @return array{0: string, 1: string, 2: ?string} periode, tanggal, catatan
+     *
+     * @throws \InvalidArgumentException dengan kalimat yang bisa langsung dibaca pengisinya
+     */
+    public static function rapikan(string $kunci, string $frekuensi, string $label, string $tanggal, ?string $catatan = null): array
+    {
+        if (! in_array($frekuensi, ['monthly', 'quarterly'], true)) {
+            return [$label, $tanggal, $catatan];
+        }
+        $per = self::akhirPeriode($frekuensi, $label) ?? throw new \InvalidArgumentException('Periodenya belum terbaca. Tulis seperti '.($frekuensi === 'quarterly' ? '3Q26.' : 'Nov 2026.'));
+        $nama = self::namaPeriode($frekuensi, $per);
+        $awal = gmdate('Y-m-01', strtotime(substr($per, 0, 7).'-01 -'.($frekuensi === 'quarterly' ? 2 : 0).' month UTC'));
+        if (in_array($kunci, self::TANGGAL_SENDIRI, true)) {
+            if ($tanggal < $awal || $tanggal > $per) {
+                throw new \InvalidArgumentException("Tanggalnya di luar {$nama}. Cek lagi periode atau tanggalnya.");
+            }
+
+            return [$nama, $tanggal, $catatan];
+        }
+        if ($per > now('Asia/Jakarta')->toDateString()) {
+            throw new \InvalidArgumentException("{$nama} belum selesai, jadi angkanya belum mungkin terbit.");
+        }
+        if ($tanggal < $awal) {
+            throw new \InvalidArgumentException("Tanggal rilisnya lebih dulu dari {$nama}. Cek lagi periode atau tanggalnya.");
+        }
+        if ($tanggal > $per && ! str_starts_with((string) $catatan, 'Rilis ')) {
+            $catatan = mb_substr(trim("Rilis {$tanggal}. {$catatan}"), 0, 255);
+        }
+
+        return [$nama, $per, $catatan];
+    }
+
+    /**
+     * Deret tiap seri menurut periodenya. Baris lama yang tanggalnya bukan akhir periode tetap jatuh di periode yang tertulis.
+     * Bila satu periode punya dua baris, yang diisi orang menang, lalu yang tanggalnya pas.
+     *
+     * @return array<string, array<string, float>> seri => tanggal => nilai
+     */
+    public static function deret(iterable $baris): array
+    {
+        $isi = $bobot = [];
+        foreach ($baris as $x) {
+            $k = $x->series_key;
+            $asli = $x->as_of_date->format('Y-m-d');
+            $per = in_array($k, self::TANGGAL_SENDIRI, true) ? $asli : self::akhirPeriode((string) $x->frequency, $x->period_label) ?? $asli;
+            $w = ($x->status === 'live' && $x->updated_by === null ? 0 : 2) + ($per === $asli ? 1 : 0);
+            if ($w >= ($bobot[$k][$per] ?? 0)) {
+                $isi[$k][$per] = (float) $x->value;
+                $bobot[$k][$per] = $w;
+            }
+        }
+        foreach ($isi as &$m) {
+            ksort($m);
+        }
+
+        return $isi;
+    }
+
+    /** Pindahkan baris bulanan dan kuartalan yang tanggalnya bukan akhir periode. Nilainya tidak disentuh, dan periode yang sudah punya baris dilewati. */
+    public static function rapikanTanggal(): int
+    {
+        $n = 0;
+        $pas = MacroSeries::whereIn('frequency', ['monthly', 'quarterly'])->whereNotIn('series_key', self::TANGGAL_SENDIRI)->whereNotNull('as_of_date')->orderByDesc('as_of_date')->get();
+        foreach ($pas as $x) {
+            $asli = $x->as_of_date->format('Y-m-d');
+            $per = self::akhirPeriode($x->frequency, $x->period_label);
+            if (! $per || $per === $asli || $per > now('Asia/Jakarta')->toDateString() || MacroSeries::where('series_key', $x->series_key)->whereDate('as_of_date', $per)->exists()) {
+                continue;
+            }
+            $x->fill(['as_of_date' => $per, 'period_label' => self::namaPeriode($x->frequency, $per), 'notes' => mb_substr(trim("Tanggal semula {$asli}. {$x->notes}"), 0, 255)])->save();
+            $n++;
+        }
+
+        return $n;
+    }
+
+    /** Penutupan indeks saham dunia yang sekarang tampil, supaya serinya muncul di Admin dan bisa diteruskan dengan tangan. */
+    public static function sisipkanIndeks(): int
+    {
+        $n = 0;
+        $isi = json_decode(file_get_contents(resource_path('data-makro/internasional.json')), true, 512, JSON_THROW_ON_ERROR)['indeks'];
+        foreach ($isi as $k => $r) {
+            $n += self::banyak('idx_'.$k, [$r['per'] => $r['nilai']], preg_replace('/^www\./', '', (string) parse_url($r['url'], PHP_URL_HOST)), $r['url'], false);
+        }
+        foreach (['sx5e' => ['2026-12-02', 6210.59], 'hstech' => ['2026-12-03', 3515.12], 'csi' => ['2026-12-03', 4059.93]] as $k => [$d, $v]) {
+            $n += self::banyak('idx_'.$k, [$d => $v], 'Data riset, penerbitnya belum tercatat', null, false);
+        }
+
+        return $n;
     }
 
     /** @return array{0: string, 1: string, 2: string, 3: string} nama, wilayah, satuan, frekuensi */
