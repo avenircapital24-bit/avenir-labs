@@ -44,8 +44,8 @@ class Internasional
     /** @return array<string, array<string, float>> seri => tanggal => nilai */
     private static function baris(): array
     {
-        return MacroSeries::where(fn ($q) => $q->where('region', 'global')->orWhere('series_key', 'usdidr'))->whereNotNull('value')->whereNotNull('as_of_date')->where('status', '!=', 'unavailable')->orderBy('as_of_date')
-            ->get(['series_key', 'as_of_date', 'value'])->groupBy('series_key')->map(fn ($g) => $g->mapWithKeys(fn ($x) => [$x->as_of_date->format('Y-m-d') => (float) $x->value])->all())->all();
+        return Simpanan::deret(MacroSeries::where(fn ($q) => $q->where('region', 'global')->orWhere('series_key', 'usdidr'))->whereNotNull('value')->whereNotNull('as_of_date')->where('status', '!=', 'unavailable')->orderBy('as_of_date')
+            ->get(['series_key', 'frequency', 'period_label', 'as_of_date', 'value', 'status', 'updated_by']));
     }
 
     /** Dua penutupan IHSG terakhir. @return array<string, float> */
@@ -86,7 +86,7 @@ class Internasional
         $this->hitungan($X, $Y, $wti);
         $this->resesi($X, $Y);
         $this->proyeksi($X, $Y);
-        $this->pasar($X, $K, $ihsg);
+        $this->pasar($X, self::indeks($K, $B), $ihsg);
         $this->jadwal($X, $K, $kini);
         $this->lintasAset($X, $B, $Y, $wti);
 
@@ -466,6 +466,32 @@ class Internasional
     }
 
     /* ---------- Pasar dan jadwal ---------- */
+
+    /** Penutupan yang diisi tim menggantikan angka di berkas bila tanggalnya lebih baru. */
+    private static function indeks(array $K, array $B): array
+    {
+        foreach (['spx', 'ixic', 'dji', 'n225', 'hsi', 'ks11', 'sx5e', 'hstech', 'csi', 'sti', 'asx', 'sxxp', 'ftse', 'dax', 'cac'] as $k) {
+            $m = $B['idx_'.$k] ?? [];
+            ksort($m);
+            $per = array_key_last($m);
+            $i = $K['indeks'][$k] ?? null;
+            if (! $per || $per <= ($i['per'] ?? '2026-12-03')) {
+                continue;
+            }
+            $nilai = $m[$per];
+            if ($i) {
+                $m[$i['per']] ??= $i['nilai'];
+            }
+            unset($m[$per]);
+            ksort($m);
+            $lalu = array_key_last($m);
+            // Lebih dari lima hari berarti ada hari bursa yang tidak diisi, jadi perubahan hariannya dikosongkan.
+            $dekat = $lalu && Domestik::hari($per) - Domestik::hari($lalu) <= 5;
+            $K['indeks'][$k] = ['nilai' => $nilai, 'harian' => $dekat ? round(($nilai / $m[$lalu] - 1) * 100, 2) : null, 'per' => $per] + (isset($i['ytd']) ? ['ytd' => round(($nilai / $i['nilai'] * (1 + $i['ytd'] / 100) - 1) * 100, 2)] : []);
+        }
+
+        return $K;
+    }
 
     private function pasar(array &$X, array $K, array $ihsg): void
     {

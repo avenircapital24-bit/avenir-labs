@@ -19,12 +19,14 @@ export function tahanGrafik(host) {
   const putus = new AbortController(), o = { signal: putus.signal, passive: true, capture: true };
   host.addEventListener('touchstart', e => {
     lepas(); if (!diGrafik(e) || e.touches.length > 1) return;
-    const { clientX: x, clientY: y } = e.touches[0]; kena = { el: e.target, x, y, x0: x, buka: false }; tunda = setTimeout(tampil, 120);
+    const { clientX: x, clientY: y } = e.touches[0]; kena = { el: e.target, x, y, x0: x, y0: y, buka: false }; tunda = setTimeout(tampil, 120);
   }, o);
-  // Geser ke samping langsung membaca nilai. Geser ke atas atau bawah menggulir halaman, dan peramban mengirim touchcancel.
+  // Geser ke samping langsung membaca nilai. Geser ke atas atau bawah menggulir halaman, dan tidak semua peramban mengirim touchcancel.
   host.addEventListener('touchmove', e => {
     if (!diGrafik(e) || !kena) return;
-    kena.x = e.touches[0].clientX; kena.y = e.touches[0].clientY; if (kena.buka || Math.abs(kena.x - kena.x0) > 6) tampil();
+    kena.x = e.touches[0].clientX; kena.y = e.touches[0].clientY; const dx = Math.abs(kena.x - kena.x0), dy = Math.abs(kena.y - kena.y0);
+    if (dy > (kena.buka ? 40 : 8) && dy > dx * (kena.buka ? 2 : 1)) return lepas();
+    if (kena.buka || Math.abs(kena.x - kena.x0) > 6) tampil();
   }, o);
   // Tanpa preventDefault peramban mengirim gerakan tetikus tiruan sesudah ketukan, dan nilainya muncul lagi.
   host.addEventListener('touchend', e => { diGrafik(e); if (!kena) return; if (e.cancelable) e.preventDefault(); lepas(); }, { ...o, passive: false });

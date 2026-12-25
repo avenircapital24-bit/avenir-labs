@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\MacroCalendar;
 use App\Models\MacroSeries;
+use App\Services\Makro\Simpanan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -132,6 +134,12 @@ class MacroController extends Controller
         ]);
 
         $hasValue = $data['value'] !== null && $data['value'] !== '';
+        // Bulanan dan kuartalan ditaruh di akhir periodenya, bukan di tanggal rilisnya.
+        try {
+            [$data['period_label'], $data['as_of_date'], $data['notes']] = Simpanan::rapikan($data['series_key'], $data['frequency'], trim($data['period_label']), date('Y-m-d', strtotime($data['as_of_date'])), $data['notes'] ?? null);
+        } catch (\InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['period_label' => $e->getMessage()]);
+        }
 
         MacroSeries::updateOrCreate(
             [

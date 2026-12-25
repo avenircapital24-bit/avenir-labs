@@ -238,6 +238,73 @@ class MakroTerhubungTest extends TestCase
         $this->assertSame('CPI', Internasional::isi()['rilis'][0][0][0]);
     }
 
+    public function test_periode_dibaca_dari_tulisannya(): void
+    {
+        foreach (['Nov 2026', 'november 2026', 'Nop 26', 'Nov-26', '2026-11', '11/2026'] as $l) {
+            $this->assertSame('2026-11-30', Simpanan::akhirPeriode('monthly', $l), $l);
+        }
+        foreach (['3Q26', '3Q 2026', 'Q3 2026', "Q3'26", 'Kuartal III 2026', 'Triwulan 3-2026', 'Sep 2026'] as $l) {
+            $this->assertSame('2026-09-30', Simpanan::akhirPeriode('quarterly', $l), $l);
+        }
+        foreach (['', null, 'terbaru', '5Q26', '13/2026', '2026', '3Q26 revisi'] as $l) {
+            $this->assertNull(Simpanan::akhirPeriode('quarterly', $l), (string) $l);
+        }
+        $this->assertNull(Simpanan::akhirPeriode('monthly', '3Q26'));
+        $this->assertNull(Simpanan::akhirPeriode('daily', 'Nov 2026'));
+    }
+
+    public function test_baris_lama_di_tanggal_rilis_jatuh_di_periodenya(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-25 22:00', 'Asia/Jakarta'));
+        $b = fn (array $o) => MacroSeries::create($o + ['label' => 'x', 'region' => 'global', 'frequency' => 'monthly', 'unit' => '%', 'source' => 'Uji', 'status' => 'manual']);
+        $b(['series_key' => 'us_gdp_yoy', 'frequency' => 'quarterly', 'period_label' => 'Q3 2026', 'as_of_date' => '2026-12-23', 'value' => 2.31]);
+        $b(['series_key' => 'us_cpi_yoy', 'period_label' => 'Nov 2026', 'as_of_date' => '2026-12-10', 'value' => 3.71]);
+        $b(['series_key' => 'us_cpi_yoy', 'period_label' => 'Nov 2026', 'as_of_date' => '2026-11-30', 'value' => 3.68, 'status' => 'live']);
+        $b(['series_key' => 'bi_rate', 'region' => 'domestik', 'period_label' => 'Des 2026', 'as_of_date' => '2026-12-16', 'value' => 6.25]);
+        $uji = function () {
+            $S = Internasional::isi()['seri'];
+            $this->assertEquals(['2026-07-01', 2.31], [Domestik::iso(end($S['GDP'])[0]), end($S['GDP'])[1]]);
+            $this->assertEquals(['2026-11-01', 3.71], [Domestik::iso(end($S['CPI'])[0]), end($S['CPI'])[1]]);
+        };
+        $uji();
+        // Yang periodenya masih kosong dipindah sekali, yang sudah terisi dan BI Rate dibiarkan
+        $this->assertSame([1, 0], [Simpanan::rapikanTanggal(), Simpanan::rapikanTanggal()]);
+        $this->assertSame('2026-09-30', MacroSeries::where('series_key', 'us_gdp_yoy')->first()->as_of_date->format('Y-m-d'));
+        $this->assertStringContainsString('2026-12-23', MacroSeries::where('series_key', 'us_gdp_yoy')->first()->notes);
+        $this->assertSame('2026-12-16', MacroSeries::where('series_key', 'bi_rate')->first()->as_of_date->format('Y-m-d'));
+        $this->assertSame(4, MacroSeries::count());
+        $uji();
+    }
+
+    public function test_indeks_saham_diteruskan_dari_isian_tangan(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-29 20:00', 'Asia/Jakarta'));
+        $this->assertSame([15, 0], [Simpanan::sisipkanIndeks(), Simpanan::sisipkanIndeks()]);
+        $awal = Internasional::isi();
+        $this->assertEquals([7430.93, 0.71, '24 Des'], array_slice($awal['indeks'][0], 3, 3));
+        Simpanan::simpan('idx_spx', '2026-12-28', 7505.24, 'Uji');
+        Simpanan::simpan('idx_csi', '2026-12-28', 4100, 'Uji');
+        $Y = Internasional::isi();
+        $this->assertEquals([7505.24, 1.0, '28 Des'], array_slice($Y['indeks'][0], 3, 3));
+        $this->assertEquals([4100, null, '28 Des'], array_slice($Y['indeks'][9], 3, 3));
+        $this->assertEqualsWithDelta(9.64, $Y['D']['eq'][0]['ytd'], 0.02);
+        $this->assertSame('2026-12-28', $Y['D']['eq'][0]['per']);
+    }
+
+    public function test_quant_lab_tidak_memasangkan_harga_yang_tanggalnya_berjauhan(): void
+    {
+        $t = fn (array $m) => array_map(fn ($b, $v) => [Domestik::hari(gmdate('Y-m-t', strtotime($b.'-01 UTC'))), $v], array_keys($m), $m);
+        $bulan = array_map(fn ($i) => gmdate('Y-m', strtotime("2025-12-01 +{$i} month UTC")), range(0, 12));
+        $a = array_combine($bulan, [...range(1, 12), 100]);
+        $L = ['s' => ['A' => $t($a), 'B' => $t(array_combine($bulan, [...range(1, 12), -100]))], 'tgl' => ['A' => '2026-12-02', 'B' => '2026-12-24'], 'ch' => [['a' => 'A', 'b' => 'B', 'lag' => 0, 'd' => null]]];
+        $M = $L;
+        Domestik::korelasiPasangan($L);
+        $this->assertEquals(1.0, $L['ch'][0]['c']);
+        $M['tgl']['A'] = '2026-12-23';
+        Domestik::korelasiPasangan($M);
+        $this->assertLessThan(0, $M['ch'][0]['c']);
+    }
+
     public function test_fred_hanya_dipakai_bila_cocok_dan_kuncinya_tidak_bocor(): void
     {
         $this->travelTo(Carbon::parse('2026-12-25 18:00', 'Asia/Jakarta'));

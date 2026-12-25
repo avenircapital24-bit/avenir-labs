@@ -49,7 +49,7 @@ export function buatGlobal(ctx, { statis: X, live }) {
   /* Indeks saham dunia */
   const indeks = X.indeks.map(r => ({ nama: r[1], v: r[4], nilai: r[3], tgl: r[5].replace('*', ''), grup: r[6].split(' '), lon: r[7], lat: r[8], pendek: r[9] }));
   const tabelIndeks = L => tabel(['Indeks', 'Penutupan', 'Harian'], L.map(r => [`<b>${esc(r.nama)}</b><span class="wl-nama">${r.tgl}</span>`, num(r.nilai, 2), warna(r.v, 2, '%')]), 'Indeks saham dunia');
-  const lukisPeta = h => { const w = g(h, 'peta'); if (w) peta(w, { MP: X.peta, titik: indeks.filter(r => r.lon != null).map(r => ({ ...r, nama: `${r.pendek} ${tanda(r.v, 2)}%` })) }); };
+  const lukisPeta = h => { const w = g(h, 'peta'); if (w) peta(w, { MP: X.peta, titik: indeks.filter(r => r.lon != null).map(r => ({ ...r, nama: r.v == null ? r.pendek : `${r.pendek} ${tanda(r.v, 2)}%` })) }); };
 
   /** Tiap baris menulis tanggal datanya sendiri, karena rilisnya tidak terbit bersamaan. */
   function baca() {

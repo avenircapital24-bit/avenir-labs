@@ -44,8 +44,7 @@ class Domestik
     /** Semua angka di macro_series. @return array<string, array<string, float>> seri => tanggal => nilai */
     private static function baris(): array
     {
-        return MacroSeries::whereNotNull('value')->whereNotNull('as_of_date')->where('status', '!=', 'unavailable')->orderBy('as_of_date')->get(['series_key', 'as_of_date', 'value'])
-            ->groupBy('series_key')->map(fn ($g) => $g->mapWithKeys(fn ($x) => [$x->as_of_date->format('Y-m-d') => (float) $x->value])->all())->all();
+        return Simpanan::deret(MacroSeries::whereNotNull('value')->whereNotNull('as_of_date')->where('status', '!=', 'unavailable')->orderBy('as_of_date')->get(['series_key', 'frequency', 'period_label', 'as_of_date', 'value', 'status', 'updated_by']));
     }
 
     /**
@@ -681,6 +680,12 @@ class Domestik
     /** Hitung ulang korelasi tiap pasangan di Quant Lab dari deret bulanannya. */
     public static function korelasiPasangan(array &$L): void
     {
+        // Harga yang berhenti di awal bulan tidak dipasangkan dengan harga akhir bulan yang sama.
+        $beda = function (string $a, string $b, string $k) use ($L) {
+            $t = array_map(fn ($s) => str_starts_with($d = $L['tgl'][$s] ?? '', $k) ? $d : self::akhirBulan($k.'-01'), [$a, $b]);
+
+            return abs(self::hari($t[0]) - self::hari($t[1])) > 7;
+        };
         foreach ($L['ch'] as &$c) {
             $b = [];
             foreach ($L['s'][$c['b']] as [$h, $v]) {
@@ -688,7 +693,7 @@ class Domestik
             }
             $x = $y = [];
             foreach ($L['s'][$c['a']] as [$h, $v]) {
-                if (isset($b[$k = substr(self::iso($h), 0, 7)])) {
+                if (isset($b[$k = substr(self::iso($h), 0, 7)]) && ($c['lag'] || ! $beda($c['a'], $c['b'], $k))) {
                     $x[$k] = $v;
                     $y[$k] = $b[$k];
                 }

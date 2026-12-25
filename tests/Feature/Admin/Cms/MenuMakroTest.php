@@ -65,7 +65,7 @@ class MenuMakroTest extends CmsTestCase
     public function test_mengisi_angka_menimpa_tanggal_yang_sama_atau_menambah_baris_dan_bisa_dibatalkan(): void
     {
         $id = $this->seri();
-        $r = $this->lakukan('makro.save', $this->angka(['tanggal' => '2026-11-20']))->assertOk()->assertJson(['urung' => true])->assertJsonPath('baris.nilai', 5.75);
+        $r = $this->lakukan('makro.save', $this->angka(['periode' => 'Nov 2026', 'tanggal' => '2026-11-20']))->assertOk()->assertJson(['urung' => true])->assertJsonPath('baris.nilai', 5.75);
         $this->assertSame(1, MacroSeries::count());
         $this->assertDatabaseHas('macro_series', ['id' => $id, 'value' => 5.75, 'updated_by' => $this->admin->id, 'status' => 'manual', 'label' => 'BI Rate']);
         $this->lakukan('makro.save.undo', ['ref' => $r->json('ref')])->assertOk();
@@ -78,10 +78,31 @@ class MenuMakroTest extends CmsTestCase
         $this->assertSame(1, MacroSeries::count());
 
         // Tanggal yang lebih lama tidak mengganti angka utama
-        $this->lakukan('makro.save', $this->angka(['tanggal' => '2026-01-20']))->assertOk()->assertJsonPath('baris.nilai', 6);
+        $this->lakukan('makro.save', $this->angka(['periode' => 'Jan 2026', 'tanggal' => '2026-01-20']))->assertOk()->assertJsonPath('baris.nilai', 6);
         // Nilai kosong berarti belum tersedia
         $this->lakukan('makro.save', $this->angka(['nilai' => null]))->assertOk()->assertJsonPath('baris.status', 'kosong');
         $this->assertDatabaseHas('macro_series', ['period_label' => 'Des 2026', 'value' => null, 'status' => 'unavailable']);
+    }
+
+    public function test_bulanan_dan_kuartalan_disimpan_di_periodenya_bukan_di_tanggal_rilis(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-25 12:00', 'Asia/Jakarta'));
+        $pdb = fn (array $o = []) => $this->angka($o + ['id' => 'us_gdp_yoy', 'nilai' => 2.3, 'lalu' => 2.4, 'periode' => '3Q26', 'tanggal' => '2026-12-23', 'sumber' => 'US BEA']);
+        $r = $this->lakukan('makro.save', $pdb())->assertOk()->assertJsonPath('baris.periode', 'Q3 2026');
+        $this->assertDatabaseHas('macro_series', ['series_key' => 'us_gdp_yoy', 'period_label' => 'Q3 2026', 'notes' => 'Rilis 2026-12-23.']);
+        $this->assertSame('2026-09-30', MacroSeries::first()->as_of_date->format('Y-m-d'));
+        // Revisi periode yang sama menimpa, bukan menambah, dan bisa diurungkan
+        $r = $this->lakukan('makro.save', $pdb(['nilai' => 2.5, 'tanggal' => '2026-12-24']))->assertOk();
+        $this->assertSame([1, 2.5], [MacroSeries::count(), (float) MacroSeries::first()->value]);
+        $this->lakukan('makro.save.undo', ['ref' => $r->json('ref')])->assertOk();
+        $this->assertEquals(2.3, MacroSeries::first()->value);
+        // Periode yang belum selesai, rilis sebelum periodenya, dan tulisan yang tidak terbaca ditolak
+        foreach ([['periode' => '4Q26'], ['tanggal' => '2026-06-20'], ['periode' => 'terbaru'], ['id' => 'us_cpi_yoy', 'periode' => 'Des 2026'], ['id' => 'bi_rate', 'periode' => 'Nov 2026', 'tanggal' => '2026-12-16']] as $o) {
+            $this->lakukan('makro.save', $pdb($o))->assertStatus(409);
+        }
+        $this->assertSame(1, MacroSeries::count());
+        $this->lakukan('makro.save', $pdb(['id' => 'us_cpi_yoy', 'periode' => 'Nov 2026', 'tanggal' => '2026-12-10']))->assertOk();
+        $this->assertSame('2026-11-30', MacroSeries::where('series_key', 'us_cpi_yoy')->first()->as_of_date->format('Y-m-d'));
     }
 
     public function test_isian_angka_diperiksa(): void
