@@ -35,13 +35,13 @@
   <div class="kiri"><div><h2>{{ $b->nama_mitra }}</h2><p>ID mitra {{ $b->mitra_id ?? 'sudah dihapus' }}, batch {{ $no }}, {{ $b->jumlah }} {{ $b->jenis === 'r' ? 'laporan riset' : 'artikel' }}</p></div>
   <p>{{ $b->status === 'dibayar' ? 'Ditransfer '.$tgl($b->tanggal_transfer) : 'Belum ditransfer, target '.$tgl($b->target_transfer) }}<br>Bukti: {{ $b->bukti_ref ?: ($b->bukti_path ? 'file terlampir di dashboard' : '-') }}</p></div>
   <div class="geser"><table>
-    <thead><tr><th>Judul</th><th class="n">Nilai</th><th>Disetujui</th><th>Tayang</th><th>Terkunci</th><th class="n">Honor mutu</th><th class="n">Pembaca</th><th class="n">Honor pembaca</th><th class="n">Honor</th></tr></thead>
+    <thead><tr><th>Judul</th><th class="n">Nilai</th><th>Disetujui</th><th>Tayang</th><th class="n">Honor mutu</th><th class="n">Pembaca</th><th class="n">Dana pembaca</th><th class="n">Honor</th></tr></thead>
     <tbody>
     @foreach ($l as $n)
-      <tr><td>@if ($n->url)<a href="{{ url($n->url) }}">{{ $n->judul }}</a><br><small>{{ url($n->url) }}</small>@else{{ $n->judul }}@endif</td><td class="n">{{ $n->kualitas }}</td><td>{{ $tgl($n->disetujui_at) }}</td><td>{{ $tgl($n->terbit_at) }}</td><td>{{ $tgl($n->final_at) }}</td><td class="n">{{ $rp($n->honor_mutu) }}</td><td class="n">@if ($n->pembaca !== null){{ $n->pembaca }}<br><small>peringkat {{ $n->peringkat }} dari {{ $n->peserta }}, skor {{ $n->skor_pembaca }}</small>@else-@endif</td><td class="n">{{ $n->honor_pembaca ? $rp($n->honor_pembaca) : '-' }}</td><td class="n">{{ $rp($n->honor) }}</td></tr>
+      <tr><td>@if ($n->url)<a href="{{ url($n->url) }}">{{ $n->judul }}</a><br><small>{{ url($n->url) }}</small>@else{{ $n->judul }}@endif</td><td class="n">{{ $n->kualitas ?? '-' }}</td><td>{{ $tgl($n->disetujui_at) }}</td><td>{{ $tgl($n->terbit_at) }}</td><td class="n">{{ $n->honor_mutu === null ? '-' : $rp($n->honor_mutu) }}</td><td class="n">@forelse ($n->pembaca as $x)<div>{{ Carbon::parse($x['periode'].'-01')->locale('id')->translatedFormat('M Y') }}: {{ number_format($x['pembaca'], 0, ',', '.') }}</div>@empty-@endforelse</td><td class="n">{{ $n->honor_pembaca ? $rp($n->honor_pembaca) : '-' }}</td><td class="n">{{ $rp($n->honor) }}</td></tr>
     @endforeach
     </tbody>
-    <tfoot><tr><td colspan="8">Total</td><td class="n">{{ $rp($b->total) }}</td></tr></tfoot>
+    <tfoot><tr><td colspan="7">Total</td><td class="n">{{ $rp($b->total) }}</td></tr></tfoot>
   </table></div>
 </section>
 @empty

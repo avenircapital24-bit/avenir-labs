@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 
 const props = defineProps({
   saldo: Object,
+  dana: Object,
   tulisan: Array,
   batch: Array,
   aturan: Object,
@@ -26,17 +27,19 @@ const daftar = computed(() => props.tulisan.filter((t) => saring.value === 'semu
 const mulaiBaru = computed(() => (props.nanti.r || props.nanti.a)?.mulai);
 
 const warna = (t) => ({ ditolak: 'text-rose-400', saldo: 'text-emerald-400', dibayar: 'text-emerald-400' })[t] || 'text-slate-400';
-const angka = (t) => (t.honor != null ? rp(t.honor) : t.kira != null ? `${rp(t.kira)}` : t.honorMutu != null ? rp(t.honorMutu) : '');
-const ketAngka = (t) => (t.honor != null ? '' : t.kira != null ? 'sementara' : t.honorMutu != null ? 'honor mutu' : '');
+const jumlahDana = (t) => t.dana.reduce((n, d) => n + d.honor, 0);
+const angka = (t) => { const n = (t.honor ?? t.honorMutu ?? 0) + jumlahDana(t); return n || t.honorMutu != null ? rp(n) : ''; };
+const ketAngka = (t) => (jumlahDana(t) ? (t.honorMutu != null ? 'mutu dan pembaca' : 'dana pembaca') : t.honorMutu != null ? 'honor mutu' : '');
+const statusDana = (d) => (d.dibayar ? `dibayar ${bulan(d.cair)}` : d.cair ? `masuk pencairan ${bulan(d.cair)}` : 'masuk saldo');
 const kabar = (t) => {
-  if (t.tahap === 'hitung') return `Pembaca masih dihitung sampai ${tgl(t.selesai)}, lalu honornya dikunci.`;
-  if (t.tahap === 'tayang') return 'Sudah disetujui. Honornya mulai jalan setelah tulisannya tayang.';
+  if (t.tahap === 'hitung') return 'Sudah tayang. Honornya masuk saldo malam ini.';
+  if (t.tahap === 'tayang') return 'Sudah disetujui. Honornya masuk saldo setelah tulisannya tayang.';
   if (t.tahap === 'revisi') return `Revisi putaran ${t.putaran} dari 2. Perbaiki lalu kirim ulang.`;
   if (t.tahap === 'siap') return `Masuk pencairan ${bulan(t.periode)}.`;
   if (t.tahap === 'dibayar') return `Ditransfer ${tgl(t.transfer)}, pencairan ${bulan(t.periode)}.`;
   return '';
 };
-const adaRincian = (t) => t.skor || t.kekuatan || t.perbaikan || t.alasan || t.link;
+const adaRincian = (t) => t.skor || t.kekuatan || t.perbaikan || t.alasan || t.link || t.dana.length;
 
 const tersalin = ref('');
 const salin = async (t) => {
@@ -52,12 +55,12 @@ const salin = async (t) => {
     <div class="space-y-5 pb-12 text-[13px] leading-5">
       <div class="border-b border-emerald-950/30 pb-4">
         <h2 class="text-xl font-bold tracking-tight text-white">Nilai dan honor</h2>
-        <p class="text-slate-400 mt-1">Nilai mutu dari editor, skor pembaca dari peringkat, dan saldo yang belum dibayar.</p>
+        <p class="text-slate-400 mt-1">{{ dana.jalan ? 'Honor mutu sekali per tulisan, dana pembaca tiap bulan, dan saldo yang belum dibayar.' : 'Nilai dari editor dan saldo yang belum dibayar.' }}</p>
       </div>
 
       <div v-if="mulaiBaru" class="bg-[#121614] border border-emerald-500/30 rounded-lg p-4">
         <p class="font-semibold text-white">Aturan honor baru mulai {{ tgl(mulaiBaru) }}</p>
-        <p class="text-slate-400 mt-1">Honor jadi dua bagian, mutu dan pembaca, dan artikel ikut dibayar. Berlaku buat penugasan yang dimulai sejak tanggal itu. Yang sudah berjalan tetap memakai aturan sebelumnya.</p>
+        <p class="text-slate-400 mt-1">Honor jadi dua macam: honor mutu yang dibayar sekali, dan dana pembaca yang dibagi tiap bulan. Artikel ikut dibayar, dan tulisan lamamu ikut dana pembaca. Honor mutunya berlaku buat penugasan yang dimulai sejak tanggal itu.</p>
       </div>
 
       <!-- Saldo -->
@@ -74,12 +77,24 @@ const salin = async (t) => {
             <template v-else>Sudah cukup, cair setelah bulannya selesai.</template>
           </p>
           <dl class="mt-3 divide-y divide-emerald-950/30">
+            <div v-if="saldo[j].pembaca" class="baris"><dt>Dari dana pembaca</dt><dd>{{ rp(saldo[j].pembaca) }}</dd></div>
+            <div v-if="saldo[j].tahan" class="baris"><dt>Ditahan, tulisannya sedang nggak tayang</dt><dd>{{ rp(saldo[j].tahan) }}</dd></div>
             <div v-if="saldo[j].siap" class="baris"><dt>Siap ditransfer</dt><dd>{{ rp(saldo[j].siap) }}</dd></div>
-            <div class="baris"><dt>Disetujui, belum terkunci</dt><dd>{{ saldo[j].nunggu }} {{ satuan }}</dd></div>
+            <div class="baris"><dt>Disetujui, belum tayang</dt><dd>{{ saldo[j].nunggu }} {{ satuan }}</dd></div>
             <div class="baris"><dt>Sudah dibayar</dt><dd>{{ rp(saldo[j].dibayar) }}</dd></div>
           </dl>
         </section>
       </div>
+
+      <!-- Dana pembaca bulan berjalan -->
+      <section v-if="dana.jalan" class="bg-[#121614] border border-emerald-950/30 rounded-lg p-4">
+        <h3 class="text-slate-400">Dana pembaca {{ bulan(dana.bulan) }}, perkiraan</h3>
+        <template v-if="dana.ada">
+          <p class="text-2xl font-bold text-white mt-1 tabular-nums">{{ rp(dana.kira) }}</p>
+          <p class="text-slate-300 mt-2">Dari {{ dana.pembaca.toLocaleString('id-ID') }} pembaca tulisanmu sampai hari ini. Angkanya masih berubah mengikuti pembaca tulisan lain, dan baru masuk saldo setelah bulannya selesai.</p>
+        </template>
+        <p v-else class="text-slate-300 mt-1">Bulan ini belum ada dana pembaca, jadi belum ada perkiraannya. Pembaca tulisanmu tetap dihitung: {{ dana.pembaca.toLocaleString('id-ID') }} sejauh ini.</p>
+      </section>
 
       <!-- Tulisan -->
       <section class="bg-[#121614] border border-emerald-950/30 rounded-lg">
@@ -100,9 +115,10 @@ const salin = async (t) => {
               <p v-if="angka(t)" class="shrink-0 text-right font-semibold text-white tabular-nums">{{ angka(t) }}<span v-if="ketAngka(t)" class="block font-normal text-slate-400">{{ ketAngka(t) }}</span></p>
             </div>
 
-            <p v-if="t.nilai != null" class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-slate-300">
-              <span>Nilai mutu <b class="text-white">{{ t.nilai }}</b></span>
-              <span v-if="t.skorPembaca != null">Skor pembaca <b class="text-white">{{ t.skorPembaca }}</b> dari 100</span>
+            <p v-if="t.nilai != null || t.kini" class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-slate-300">
+              <span v-if="t.nilai != null">Nilai mutu <b class="text-white">{{ t.nilai }}</b></span>
+              <span v-if="t.kini">Pembaca bulan ini <b class="text-white">{{ t.kini.pembaca }}</b><template v-if="t.kini.link">, {{ t.kini.link }} dari link kamu</template></span>
+              <span v-if="t.kini?.honor != null">Perkiraan <b class="text-white">{{ rp(t.kini.honor) }}</b></span>
             </p>
             <p v-if="kabar(t)" class="mt-2 text-slate-400">{{ kabar(t) }}</p>
 
@@ -112,7 +128,6 @@ const salin = async (t) => {
                 <dl v-if="t.skor" class="divide-y divide-emerald-950/30">
                   <div v-for="[k, l, b] in UNSUR" :key="k" class="baris"><dt>{{ l }}, {{ b }}%</dt><dd>{{ t.skor[k] }}</dd></div>
                   <div class="baris"><dt>{{ t.khusus ? 'Tarif brief khusus' : 'Honor mutu' }}</dt><dd>{{ rp(t.honorMutu) }}</dd></div>
-                  <div v-if="t.honorPembaca" class="baris"><dt>Honor pembaca</dt><dd>{{ rp(t.honorPembaca) }}</dd></div>
                   <div class="baris"><dt>Disetujui</dt><dd>{{ tgl(t.disetujui) }}</dd></div>
                   <div v-if="t.versi" class="baris"><dt>Versi yang dinilai</dt><dd class="break-all">{{ t.versi }}</dd></div>
                 </dl>
@@ -120,11 +135,12 @@ const salin = async (t) => {
                   <div v-if="t.alasan"><h4 class="text-slate-400">Alasan ditolak</h4><p class="text-slate-300 whitespace-pre-line">{{ t.alasan }}</p></div>
                   <div v-if="t.kekuatan"><h4 class="text-slate-400">Yang sudah kuat</h4><p class="text-slate-300 whitespace-pre-line">{{ t.kekuatan }}</p></div>
                   <div v-if="t.perbaikan"><h4 class="text-slate-400">Yang perlu diperbaiki</h4><p class="text-slate-300 whitespace-pre-line">{{ t.perbaikan }}</p></div>
-                  <dl v-if="t.pembaca != null" class="divide-y divide-emerald-950/30">
-                    <div class="baris"><dt>Pembaca</dt><dd>{{ t.pembaca }}</dd></div>
-                    <div class="baris"><dt>Datang dari link kamu</dt><dd>{{ t.dariLink || 0 }}</dd></div>
-                    <div v-if="t.pembaca" class="baris"><dt>Peringkat</dt><dd>{{ t.peringkat }} dari {{ t.peserta }} {{ t.jenis === 'r' ? 'riset' : 'artikel' }} mitra</dd></div>
-                  </dl>
+                  <div v-if="t.dana.length">
+                    <h4 class="text-slate-400">Dana pembaca</h4>
+                    <dl class="divide-y divide-emerald-950/30">
+                      <div v-for="d in t.dana" :key="d.periode" class="baris"><dt>{{ bulan(d.periode) }}, {{ d.pembaca }} pembaca, {{ statusDana(d) }}</dt><dd>{{ rp(d.honor) }}</dd></div>
+                    </dl>
+                  </div>
                   <div v-if="t.link">
                     <label class="text-slate-400" :for="'link-' + t.id">Link buat dibagikan</label>
                     <div class="mt-1 flex gap-2">
@@ -148,7 +164,7 @@ const salin = async (t) => {
         <h3 class="font-semibold text-white">Pencairan</h3>
         <dl v-if="batch.length" class="mt-2 divide-y divide-emerald-950/30">
           <div v-for="b in batch" :key="b.id" class="baris">
-            <dt><span class="block font-semibold text-white">{{ bulan(b.periode) }}, {{ b.jumlah }} {{ b.jenis === 'r' ? 'riset' : 'artikel' }}</span>{{ b.status === 'dibayar' ? `Ditransfer ${tgl(b.transfer)}${b.ref ? `, ref ${b.ref}` : ''}` : `Target transfer ${tgl(b.target)}` }}</dt>
+            <dt><span class="block font-semibold text-white">{{ bulan(b.periode) }}, {{ b.jumlah }} {{ b.jenis === 'r' ? 'riset' : 'artikel' }}</span><span v-if="b.dana" class="block">{{ rp(b.dana) }} dari dana pembaca</span>{{ b.status === 'dibayar' ? `Ditransfer ${tgl(b.transfer)}${b.ref ? `, ref ${b.ref}` : ''}` : `Target transfer ${tgl(b.target)}` }}</dt>
             <dd>{{ rp(b.total) }}</dd>
           </div>
         </dl>
@@ -164,16 +180,15 @@ const salin = async (t) => {
             <p v-if="!aturan[j]" class="mt-1 text-slate-300">Honor artikel belum mulai berlaku.</p>
             <dl v-else class="mt-1 divide-y divide-emerald-950/30">
               <div v-for="(p, i) in aturan[j].tarif" :key="p.min" class="baris"><dt>Nilai mutu {{ i ? `${p.min} sampai ${aturan[j].tarif[i - 1].min - 1}` : `${p.min} ke atas` }}</dt><dd>{{ rp(p.honor) }}</dd></div>
-              <div v-if="aturan[j].pembaca" class="baris"><dt>Honor pembaca, skor 100</dt><dd>{{ rp(aturan[j].pembaca) }}</dd></div>
               <div v-if="aturan[j].minimal" class="baris"><dt>Paling rendah per tulisan</dt><dd>{{ rp(aturan[j].minimal) }}</dd></div>
               <div class="baris"><dt>Cair mulai dari</dt><dd>{{ aturan[j].ambang }} {{ satuan }}</dd></div>
             </dl>
           </div>
         </div>
-        <p v-if="aturan.a?.pembaca || aturan.r?.pembaca" class="mt-3 text-slate-400">
-          Skor pembaca dari peringkat jumlah pembaca {{ (aturan.r || aturan.a).hari }} hari pertama, dibandingkan dengan tulisan mitra sejenis {{ (aturan.r || aturan.a).jendela }} hari terakhir. Peringkat 1 sampai 5 dapat {{ (aturan.r?.pembaca ? aturan.r : aturan.a).skor.slice(0, 5).join(', ') }}, sisanya turun merata. Tanpa pembaca dapat 0.
+        <p v-if="dana.jalan" class="mt-3 text-slate-400">
+          Dana pembaca ditetapkan Avenir tiap bulan, dengan bagian sendiri buat riset dan buat artikel. Tiap tulisan dapat bagian sebesar porsi pembacanya di bulan itu, paling banyak {{ dana.batas }}% dari dana jenisnya. Satu orang dihitung sekali per tulisan tiap bulan. Tulisan lama tetap ikut selama masih dibaca. Brief khusus nggak ikut karena honornya tetap.
         </p>
-        <p class="mt-2 text-slate-400">Yang belum cukup pindah ke bulan berikutnya, nggak hangus. Transfer ditargetkan paling lambat 7 hari kerja setelah akhir bulan.</p>
+        <p class="mt-2 text-slate-400">Yang dihitung buat pencairan adalah tulisan yang punya honor di saldo, dari mutu atau dari pembaca, satu tulisan sekali. Yang belum cukup pindah ke bulan berikutnya, nggak hangus. Transfer ditargetkan paling lambat 7 hari kerja setelah akhir bulan.</p>
       </section>
 
       <section v-if="lama.length" class="bg-[#121614] border border-emerald-950/30 rounded-lg p-4">

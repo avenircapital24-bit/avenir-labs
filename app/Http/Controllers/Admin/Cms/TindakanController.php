@@ -734,7 +734,8 @@ class TindakanController extends Controller
             if ($p->is_verified) {
                 throw new Tolak('Cabut dulu aksesnya, baru bisa dihapus.');
             }
-            if (DB::table('honor_nilai as n')->leftJoin('honor_batch as b', 'b.id', '=', 'n.batch_id')->where('n.user_id', $p->user_id)->where('n.status', 'disetujui')->where(fn ($q) => $q->whereNull('b.id')->orWhere('b.status', '!=', 'dibayar'))->exists()) {
+            if (DB::table('honor_nilai as n')->leftJoin('honor_batch as b', 'b.id', '=', 'n.batch_id')->where('n.user_id', $p->user_id)->where('n.status', 'disetujui')->where(fn ($q) => $q->whereNull('b.id')->orWhere('b.status', '!=', 'dibayar'))->exists()
+                || DB::table('honor_dana_bagi as n')->leftJoin('honor_batch as b', 'b.id', '=', 'n.batch_id')->where('n.user_id', $p->user_id)->where('n.honor', '>', 0)->where(fn ($q) => $q->whereNull('b.id')->orWhere('b.status', '!=', 'dibayar'))->exists()) {
                 throw new Tolak('Mitra ini masih punya honor yang belum dibayar, jadi datanya belum bisa dihapus.');
             }
             $this->sasaran[] = 'mitra #'.$p->id;

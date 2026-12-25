@@ -9,7 +9,7 @@ class HonorMitraHarian extends Command
 {
     protected $signature = 'honor:harian';
 
-    protected $description = 'Mengunci honor yang masa hitung pembacanya sudah lewat, lalu menutup batch honor bulan yang sudah selesai. Tidak mentransfer apa pun.';
+    protected $description = 'Mengunci honor tulisan yang sudah tayang, membagi dana pembaca bulan yang sudah selesai, lalu membuat batch pencairannya. Tidak mentransfer apa pun.';
 
     public function handle(HonorMitra $honor): int
     {
