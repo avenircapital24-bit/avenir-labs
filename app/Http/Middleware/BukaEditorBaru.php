@@ -55,6 +55,8 @@ class BukaEditorBaru
         'admin.email-blasts.edit' => '#kelola-emailtulis-{email_blast}',
         'admin.email-blasts.show' => '#kelola-emaillihat-{email_blast}',
         'admin.notifications.index' => '#kelola-notifikasi',
+        'admin.order-desk.index' => '#kelola-orderdesk',
+        'admin.macro.index' => '#kelola-makro',
     ];
 
     public function handle(Request $request, Closure $next): Response

@@ -218,14 +218,14 @@ const BAGIAN = {
       ['kelola-lapkeu', 'doc', 'Lapkeu IDX', 'Laporan keuangan yang baru masuk', { cari: 'bei keterbukaan', tanda: () => nunggu_(jmlLapkeu(), 'baru') }],
       ['kelola-ownership', 'link', 'Ownership Intel', 'Kepemilikan dan pengendali akhir', { cari: 'ksei ubo pemegang saham konglomerat snapshot unggah upload' }]],
     'Harian': [
-      ['lama-orderdesk', 'candle', 'Order Desk', 'Portofolio, order, dan usulan', { url: '/admin/order-desk', cari: 'saham beli jual transaksi picks investing konsensus realisasi riwayat' }],
+      ['kelola-orderdesk', 'candle', 'Order Desk', 'Portofolio, order, dan usulan', { cari: 'saham beli jual transaksi picks investing konsensus realisasi riwayat' }],
       ['kelola-deskbrief', 'pulse', 'Desk Brief', 'Ringkasan pasar tiap pagi', { cari: 'unggah upload skor harian narasi' }],
       ['kelola-rekap', 'table', 'Rekap Sinyal Konsensus', 'Sinyal harian dari watchlist', { cari: 'watchlist recap' }]],
     'Data masuk': [
       ['kelola-eod', 'import', 'EOD Uploads', 'Harga harian, broker, API Sectors', { cari: 'stock summary broker summary unggah upload file sinkron token' }],
       ['kelola-rasio', 'table', 'Financial Ratios', 'File laporan dan rasio industri', { cari: 'unggah upload excel laporan keuangan per pbv riwayat' }],
       ['kelola-kurs', 'sync', 'Kurs Valuta', 'Kurs USD per kuartal', { admin: 1, cari: 'dolar rupiah exchange rate mata uang' }],
-      ['lama-makro', 'chart', 'Data Makro', 'Angka ekonomi yang tampil di situs', { url: '/admin/macro', cari: 'inflasi bunga pdb ekonomi' }]] } },
+      ['kelola-makro', 'chart', 'Data Makro', 'Angka ekonomi yang tampil di situs', { cari: 'inflasi bunga pdb ekonomi bi rate kalender rilis catalyst calendar sync harian sbn yield fred' }]] } },
   sistem: { label: 'Sistem', icon: 'gear', isi: {
     'Pantau': [
       ['sistem-data', 'pulse', 'Sumber data', 'Kapan tiap data terakhir masuk', { admin: 1, cari: 'status sinkron error gagal kesehatan koneksi', tanda: () => nunggu_(D.sources.filter(s => s.runs.at(-1) === 2).length, 'perlu dicek') }],

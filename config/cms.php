@@ -31,5 +31,7 @@ return [
         App\Services\Cms\Menu\Rasio::class,
         App\Services\Cms\Menu\Email::class,
         App\Services\Cms\Menu\Notifikasi::class,
+        App\Services\Cms\Menu\OrderDesk::class,
+        App\Services\Cms\Menu\Makro::class,
     ],
 ];
