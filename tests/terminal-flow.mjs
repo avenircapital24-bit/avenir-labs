@@ -63,6 +63,13 @@ const D = hari(120);
   assert.equal(H.ubahHarga(h, D[0], D[5]), null); dekat(H.ubahHarga(h, D[2], D[5]), 208 / 205 - 1); assert.equal(H.potong(s, h).sesi.length, 1);
 }
 
+/* Split sesudah sesi broker terakhir: posisi dinilai di basis harga yang sama dengan modalnya. */
+{
+  const h = { d: D.slice(0, 5), c: [1500, 1510, 1490, 300, 299] };
+  assert.deepEqual(H.hargaNilai(h, D[1]), { d: D[1], c: 1510, lompat: D[3] }); assert.deepEqual(H.hargaNilai(h, D[3]), { d: D[4], c: 299, lompat: null });
+  assert.equal(H.hargaNilai({ d: [], c: [] }, D[1]), null);
+}
+
 /* Golongan berjumlah nol; broker yang belum terdaftar masuk campuran. */
 {
   const g = H.golongan(H.jumlahkan([sesi(D[0], { AK: [10, 4, 1, 1, 1, 1], YP: [2, 5, 1, 1, 1, 1], '??': [1, 4, 1, 1, 1, 1] })]), { AK: { golongan: 'institutional' }, YP: { golongan: 'retail' } });

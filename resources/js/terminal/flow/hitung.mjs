@@ -226,6 +226,15 @@ export function lompatan(harga, dari, sampai) {
   return null;
 }
 
+/**
+ * Harga untuk menilai sisa posisi: penutupan terakhir. Kalau basis harga berubah sesudah sesi broker terakhir
+ * (stock split misalnya), lot dan modalnya masih basis lama, jadi dipakai penutupan di sesi broker itu.
+ */
+export function hargaNilai(harga, sesiAkhir) {
+  const kini = hargaPada(harga), lompat = kini ? lompatan(harga, sesiAkhir, kini.d) : null;
+  return lompat ? { ...hargaPada(harga, sesiAkhir), lompat } : kini && { ...kini, lompat: null };
+}
+
 /** Potongan rentang yang aman dijumlahkan lotnya: mulai dari lompatan harga terakhir kalau ada. */
 export function potong(sesi, harga) {
   if (!sesi.length) return { sesi, lompat: null };

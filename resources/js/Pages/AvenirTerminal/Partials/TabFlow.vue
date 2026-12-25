@@ -17,6 +17,19 @@ const kode = ref(''), data = shallowRef(null), keadaan = ref('muat'), pilihan = 
 const simpanan = new Map(), UMUR = 10 * 60 * 1000;
 let batal = null;
 
+async function ambil(k, signal) {
+  const r = await fetch(`/api/terminal/flow-sme/${encodeURIComponent(k)}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal });
+  if (r.redirected) throw Object.assign(new Error('akses'), { kode: 403 }); // tanpa akses, server mengalihkan ke halaman langganan
+  if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { kode: r.status });
+  const j = await r.json();
+  if (!['success', 'empty'].includes(j.status)) throw new Error('jawaban tidak dikenal');
+  const d = markRaw(buka(j));
+  if (simpanan.size >= 8) simpanan.delete(simpanan.keys().next().value);
+  simpanan.set(k, { t: Date.now(), data: d });
+  bagikan(d);
+  return d;
+}
+
 async function tampil(k) {
   if (!k || (k === kode.value && keadaan.value === 'muat' && batal)) return;
   const ganti = k !== kode.value;
@@ -28,16 +41,8 @@ async function tampil(k) {
   data.value = null; keadaan.value = 'muat';
   const ini = batal = new AbortController();
   try {
-    const r = await fetch(`/api/terminal/flow-sme/${encodeURIComponent(k)}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: ini.signal });
-    if (r.redirected) throw Object.assign(new Error('akses'), { kode: 403 }); // tanpa akses, server mengalihkan ke halaman langganan
-    if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { kode: r.status });
-    const j = await r.json();
-    if (!['success', 'empty'].includes(j.status)) throw new Error('jawaban tidak dikenal');
-    const d = markRaw(buka(j));
-    if (simpanan.size >= 8) simpanan.delete(simpanan.keys().next().value);
-    simpanan.set(k, { t: Date.now(), data: d });
-    if (batal !== ini) return;
-    bagikan(d); pasang(d);
+    const d = await ambil(k, ini.signal);
+    if (batal === ini) pasang(d);
   } catch (e) {
     if (e.name === 'AbortError' || batal !== ini) return;
     // Tidak dicoba ulang sendiri: permintaan berulang justru membebani server yang sedang bermasalah.
@@ -49,16 +54,21 @@ const ulang = () => { const k = kode.value; kode.value = ''; tampil(k); };
 
 /** Tab Transaksi membaca hari broker terakhir dari FLOWDATA dan indikator grafik membaca arus asingnya. */
 function bagikan(d) {
-  if (!window.FLOWDATA || !d.sesi.length) return;
-  const s = d.sesi.at(-1);
+  if (!window.FLOWDATA) return;
+  const s = d.sesi.at(-1), foreign = asing(d.harga, '', '9999').filter(x => x.net != null).map(x => ({ date: x.d, net: x.net }));
+  if (!s) { window.FLOWDATA[d.kode] = { daily: [], registry: {}, foreign }; return; }
   window.FLOWDATA[d.kode] = { daily: [{ date: s.d, brokers: [...s.isi].map(([code, a]) => ({ code, market: 'RG', bval: a[0], sval: a[1], blot: a[2], slot: a[3], bfreq: a[4], sfreq: a[5] })) }],
-    registry: Object.fromEntries(Object.entries(d.reg).map(([k, r]) => [k, { name: r.nama, origin: r.asal, cohort: r.golongan }])),
-    foreign: asing(d.harga, '', '9999').filter(x => x.net != null).map(x => ({ date: x.d, net: x.net })) };
+    registry: Object.fromEntries(Object.entries(d.reg).map(([k, r]) => [k, { name: r.nama, origin: r.asal, cohort: r.golongan }])), foreign };
 }
 
 const dengar = e => tampil(e.detail?.kode);
-onMounted(() => window.addEventListener('terminal-flow-tampil', dengar));
-onBeforeUnmount(() => { window.removeEventListener('terminal-flow-tampil', dengar); batal?.abort(); });
+/** Indikator arus asing di grafik butuh data ini walau menu Flow belum dibuka. */
+const siapkan = async e => {
+  const k = e.detail?.kode; if (!k) return;
+  try { await ambil(k); window.dispatchEvent(new CustomEvent('terminal-flow-siap', { detail: { kode: k } })); } catch { /* indikatornya tetap kosong, menu Flow punya pesan dan tombol coba lagi sendiri */ }
+};
+onMounted(() => { window.addEventListener('terminal-flow-tampil', dengar); window.addEventListener('terminal-flow-siapkan', siapkan); });
+onBeforeUnmount(() => { window.removeEventListener('terminal-flow-tampil', dengar); window.removeEventListener('terminal-flow-siapkan', siapkan); batal?.abort(); });
 
 const akhir = computed(() => (data.value ? posisiSesi(data.value.sesi, pilihan.value) : -1));
 const terakhir = computed(() => (data.value?.sesi.length ? data.value.sesi.length - 1 : -1));

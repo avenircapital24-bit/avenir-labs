@@ -148,3 +148,9 @@
   .flw-angka.tiga>div{padding:8px}
   .av-app .flw .flw-pilih button{padding:0 8px}
 }
+@media(pointer:coarse){
+  .av-app .flw :is(.flw-info,.flw-tombol,.flw-lagi,.flw-chip button,.flw-pilih button){height:36px}
+  .av-app .flw :is(.flw-geser button,.flw-geser label,select){height:38px}
+  .av-app .flw .flw-tabel.dua td{height:34px}
+  .av-app .flw .flw-tabel td button{height:34px}
+}

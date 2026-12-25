@@ -90,6 +90,16 @@ class FlowTerminalTest extends TestCase
         $this->assertSame(5000, $layanan->getFlowData('UJIX')['broker']['hari'][0][1][1]);
     }
 
+    public function test_koreksi_harga_lama_langsung_terlihat(): void
+    {
+        $this->harga('2026-07-23', 100, 500, 50, 20);
+        $this->harga('2026-07-24', 110, 600, 60, 30);
+        $layanan = app(AvenirTerminalFlowService::class);
+        $this->assertSame([100.0, 110.0], $layanan->getFlowData('UJIX')['harga']['c']);
+        DB::table('stock_prices')->where('date', '2026-07-23')->update(['close' => 101]);
+        $this->assertSame([101.0, 110.0], $layanan->getFlowData('UJIX')['harga']['c']);
+    }
+
     public function test_api_menolak_kode_aneh_dan_tidak_tersimpan_di_peramban(): void
     {
         $this->withoutMiddleware();

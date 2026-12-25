@@ -142,10 +142,11 @@ class AvenirTerminalFlowService
     {
         $broker = DB::table('broker_summaries')->whereIn('kode', $this->varian($code))
             ->selectRaw('COUNT(*) as n, MAX(date) as akhir')->first();
+        // Jumlahnya ikut dibaca supaya koreksi harga lama juga langsung terlihat, bukan cuma baris baru.
         $harga = DB::table('stock_prices')->whereIn('kode', $this->varian($code))
-            ->orderByDesc('date')->first(['date', 'close', 'volume', 'value', 'foreign_net']);
+            ->selectRaw('COUNT(*) as n, MAX(date) as akhir, SUM(close) as c, SUM(volume) as v, SUM(value) as r, SUM(foreign_buy) as fb, SUM(foreign_sell) as fs')->first();
 
-        return [(int) ($broker->n ?? 0), $broker->akhir ?? null, $harga ? array_values((array) $harga) : null,
+        return [(int) ($broker->n ?? 0), $broker->akhir ?? null, array_values((array) $harga),
             Cache::get("avenir_flow_versi_{$code}")];
     }
 
