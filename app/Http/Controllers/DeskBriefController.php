@@ -1391,43 +1391,18 @@ class DeskBriefController extends Controller
             }
         }
 
-        // Auto-sync IHSG MarketSnapshot for $date if missing
-        $ihsgToday = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')->whereDate('date', $date)->first();
-        if (!$ihsgToday) {
-            $prevIhsg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
-                ->whereDate('date', '<', $date)
-                ->orderBy('date', 'desc')
-                ->first();
-            if ($prevIhsg && $prevIhsg->value > 0) {
-                $avgRet = \App\Models\SectorBiasDaily::whereDate('date', $date)->avg('return_1d') ?? 0;
-                $close = round((float)$prevIhsg->value * (1 + ($avgRet / 100)), 2);
-                $changeAbs = round($close - (float)$prevIhsg->value, 2);
-                $changePct = round((float)$avgRet, 4);
-
-                $sparkline = is_array($prevIhsg->sparkline_json) ? $prevIhsg->sparkline_json : [];
-                $sparkline[] = (float)$close;
-                if (count($sparkline) > 60) $sparkline = array_slice($sparkline, -60);
-
-                \App\Models\MarketSnapshot::updateOrCreate(
-                    ['date' => $date, 'symbol_or_metric' => 'IHSG'],
-                    [
-                        'value'          => $close,
-                        'change_abs'     => $changeAbs,
-                        'change_pct'     => $changePct,
-                        'sparkline_json' => $sparkline,
-                        'source'         => 'calculated_auto'
-                    ]
-                );
-            }
-        }
-
-        $dates22 = MarketSnapshot::where('symbol_or_metric', 'IHSG')
+        $dates22 = MarketSnapshot::ihsgResmi()
             ->where('date', '<=', $date)
             ->orderBy('date', 'desc')
             ->limit(22)
             ->pluck('date')
             ->map(fn($d) => $d->toDateString())
             ->toArray();
+
+        // Sesi hari ini tetap ikut walau penutupan IHSG-nya belum tersedia
+        if (!in_array($date, $dates22, true) && \App\Models\StockPrice::whereDate('date', $date)->exists()) {
+            $dates22 = array_slice(array_merge([$date], $dates22), 0, 22);
+        }
 
         if (count($dates22) < 22) {
             $spDates = \App\Models\StockPrice::where('date', '<=', $date . ' 23:59:59')
@@ -1778,7 +1753,7 @@ class DeskBriefController extends Controller
             'date' => $date,
             'isPreview' => $previewId && $latestBrief && $latestBrief->status !== 'published',
             'deskBrief' => $latestBrief,
-            'snapshots' => $this->getSnapshots(),
+            'snapshots' => $this->getSnapshots($date),
             'topMovers' => $this->getTopMovers($date),
             'conf' => $confData,
             'ffd' => $ffd,
@@ -1808,12 +1783,12 @@ class DeskBriefController extends Controller
                     })->toArray();
             }),
             'ihsgHistory' => \Illuminate\Support\Facades\Cache::remember("ihsg_history_{$date}_v4", 300, function () use ($date) {
-                return \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+                return \App\Models\MarketSnapshot::ihsgResmi()
                     ->where('date', '<=', $date . ' 23:59:59')
-                    ->whereNotNull('value')
-                    ->where('value', '>', 0)
                     ->orderBy('date', 'asc')
                     ->get(['date', 'value', 'change_abs', 'change_pct'])
+                    // Tanggal bursa apa adanya: ISO UTC dari model mundur satu hari di WIB
+                    ->map(fn ($r) => ['date' => $r->date->toDateString()] + $r->toArray())
                     ->values()
                     ->toArray();
             }),
@@ -1883,14 +1858,26 @@ class DeskBriefController extends Controller
 
     /**
      * Build snapshot cards from DB (market_snapshots) populated by Admin uploads.
+     * Kartu indeks yang belum punya penutupan untuk $date ditandai 'stale' (nilai terakhir
+     * beserta tanggalnya) atau 'missing', tidak pernah diisi perkiraan.
      */
-    private function getSnapshots(): array
+    private function getSnapshots(string $date): array
     {
         $indexSymbols = ['IHSG', 'LQ45', 'IDX30'];
         $macroSymbols = ['USD/IDR', '10Y YIELD', 'BRENT', 'GOLD'];
         $allSymbols   = array_merge($indexSymbols, $macroSymbols);
 
+        $sourceLabels = [
+            'pdf_upload'         => 'PDF harian BEI',
+            'ringkasan_saham'    => 'Ringkasan Indeks BEI',
+            'sectors_api'        => 'Sectors',
+            'yfinance_jkse'      => 'Yahoo Finance',
+            'csv_upload'         => 'CSV historis',
+            'foreign_flow_excel' => 'Excel arus asing',
+        ];
+
         $dbSnaps = MarketSnapshot::whereIn('symbol_or_metric', $allSymbols)
+            ->where(fn ($q) => $q->where('symbol_or_metric', '!=', 'IHSG')->orWhere(fn ($i) => $i->ihsgResmi()))
             ->orderBy('date', 'desc')
             ->orderBy('id', 'desc')
             ->get()
@@ -1911,6 +1898,9 @@ class DeskBriefController extends Controller
                     $pct = ($abs / $prevVal) * 100.0;
                 }
 
+                $isStale = in_array($sym, $indexSymbols, true)
+                    && $snap->date && $snap->date->toDateString() < $date;
+
                 $formatted[] = [
                     'symbol'    => $sym,
                     'value'     => number_format($value, 2, '.', ','),
@@ -1920,10 +1910,12 @@ class DeskBriefController extends Controller
                     'ytd'       => '—',
                     'sparkline' => $snap->sparkline_json ?? [],
                     'lastSync'  => ($snap->updated_at ?? $snap->last_sync)?->format('d M Y H:i') . ' WIB',
-                    'isLive'    => true,
+                    'isLive'    => !$isStale,
+                    'status'    => $isStale ? 'stale' : 'ok',
+                    'source'    => $sourceLabels[$snap->source] ?? null,
                     'date'      => $snap->date?->format('Y-m-d'),
                 ];
-            } elseif (in_array($sym, $macroSymbols, true)) {
+            } else {
                 $formatted[] = [
                     'symbol'    => $sym,
                     'value'     => '—',
@@ -1934,6 +1926,8 @@ class DeskBriefController extends Controller
                     'sparkline' => [],
                     'lastSync'  => null,
                     'isLive'    => false,
+                    'status'    => 'missing',
+                    'source'    => null,
                     'date'      => null,
                 ];
             }
@@ -2602,10 +2596,8 @@ class DeskBriefController extends Controller
                         else $mPhase = 'Overheated Bull';
 
                         // 1. Fetch real IHSG close prices
-                        $ihsgRecords = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+                        $ihsgRecords = \App\Models\MarketSnapshot::ihsgResmi()
                             ->where('date', '<=', $date . ' 23:59:59')
-                            ->whereNotNull('value')
-                            ->where('value', '>', 0)
                             ->orderBy('date', 'asc')
                             ->get(['date', 'value']);
 

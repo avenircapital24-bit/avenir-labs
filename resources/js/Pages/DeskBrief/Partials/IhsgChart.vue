@@ -4,6 +4,7 @@ import VueApexCharts from 'vue3-apexcharts';
 
 const props = defineProps({
   history: { type: [Array, Object], required: true, default: () => [] },
+  briefDate: { type: String, default: null },
 });
 
 const safeHistory = computed(() => {
@@ -11,6 +12,14 @@ const safeHistory = computed(() => {
   if (props.history && typeof props.history === 'object') return Object.values(props.history);
   return [];
 });
+
+// Tanggal penutupan terakhir, dan penanda bila sesi brief belum punya penutupan IHSG
+const lastCloseDate = computed(() => String(safeHistory.value[safeHistory.value.length - 1]?.date ?? '').slice(0, 10));
+const isStale = computed(() => !!props.briefDate && lastCloseDate.value !== '' && lastCloseDate.value < String(props.briefDate).slice(0, 10));
+const fmtTgl = (d) => new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+const closeLabel = computed(() => lastCloseDate.value
+  ? `Penutupan ${fmtTgl(lastCloseDate.value)}` + (isStale.value ? `. Penutupan ${fmtTgl(props.briefDate)} belum tersedia` : '')
+  : '');
 
 const timeframes = ['1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y', 'All'];
 const activeTimeframe = ref('1Y');
@@ -229,7 +238,7 @@ const chartOptions = computed(() => ({
           <span class="text-xs font-semibold" style="color:var(--muted); background:var(--bg2); padding:3px 8px; border-radius:4px">Indeks Harga Saham Gabungan</span>
         </div>
         <div class="mt-2 flex items-baseline gap-3">
-          <span class="text-2xl font-bold" style="font-variant-numeric:tabular-nums;color:var(--ink)">{{ displayData ? parseFloat(displayData.value).toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2}) : '0' }}</span>
+          <span class="text-2xl font-bold" style="font-variant-numeric:tabular-nums;color:var(--ink)">{{ displayData ? parseFloat(displayData.value).toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2}) : '—' }}</span>
           <span :class="['text-sm font-semibold flex items-center']" :style="{ color: displayIsUp ? 'var(--green)' : 'var(--red)' }">
             <svg v-if="displayIsUp" class="w-4 h-4 mr-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
             <svg v-else class="w-4 h-4 mr-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0v-8m0 8l-8-8-4 4-6-6" /></svg>
@@ -238,6 +247,7 @@ const chartOptions = computed(() => ({
             <span style="color:var(--muted); font-weight:normal; margin-left:8px">{{ displayDateLabel }}</span>
           </span>
         </div>
+        <div v-if="closeLabel" class="text-xs" :style="{ color: isStale ? 'var(--amber)' : 'var(--muted)', marginTop: '4px' }">{{ closeLabel }}</div>
       </div>
       
       <div class="flex flex-wrap gap-1 p-1 rounded-lg" style="background:var(--bg)">
@@ -257,7 +267,7 @@ const chartOptions = computed(() => ({
     <div class="flex md:hidden flex-col mb-4">
       <div class="text-xs font-medium" style="color:var(--muted); margin-bottom:4px">Indeks Harga Saham Gabungan</div>
       <div class="flex justify-between items-center">
-        <div class="text-2xl font-bold tracking-tight" style="font-variant-numeric:tabular-nums;color:var(--ink)">{{ displayData ? parseFloat(displayData.value).toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2}) : '0' }}</div>
+        <div class="text-2xl font-bold tracking-tight" style="font-variant-numeric:tabular-nums;color:var(--ink)">{{ displayData ? parseFloat(displayData.value).toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2}) : '—' }}</div>
         <img src="/favicon.png" alt="Logo" class="w-8 h-8 rounded-full object-contain bg-white p-1" />
       </div>
       <div class="mt-1 flex items-center text-sm font-semibold" :style="{ color: displayIsUp ? 'var(--green)' : 'var(--red)' }">
@@ -265,6 +275,7 @@ const chartOptions = computed(() => ({
         <svg v-else class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 7L7 17M7 17H17M7 17V7" /></svg>
         <span>{{ displayChangeAbs > 0 ? '+' : '' }}{{ displayChangeAbs.toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2}) }} ({{ displayChangePct > 0 ? '+' : '' }}{{ displayChangePct.toFixed(2) }}%) <span style="color:var(--muted); font-weight:normal; margin-left:4px">{{ periodLabel }}</span></span>
       </div>
+      <div v-if="closeLabel" class="text-xs" :style="{ color: isStale ? 'var(--amber)' : 'var(--muted)', marginTop: '4px' }">{{ closeLabel }}</div>
     </div>
     
     <div class="h-72 w-full">

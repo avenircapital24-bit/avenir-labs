@@ -34,7 +34,7 @@
             <span class="vtr">P/E <b style="color:var(--ink2)">{{ o.val.pe.toFixed(2) }}</b> <span :style="{ color: o.val.d1 > 0.3 ? 'var(--red)' : o.val.d1 < -0.3 ? 'var(--green)' : 'var(--muted)' }">{{ o.val.d1 >= 0 ? '+' : '' }}{{ o.val.d1.toFixed(2) }}%</span></span>
           </td>
           <td class="sig" :title="'Nilai transaksi 10 sesi rata-rata ' + o.liq.avg.toFixed(0) + ' M/hari, ' + (o.liq.chg >= 0 ? '+' : '') + o.liq.chg.toFixed(1) + '% vs rata-rata 22 sesi'" v-html="ico(o.liq.sig)"></td>
-          <td class="sig" :title="'Return 10 sesi ' + (o.mom.abs_ >= 0 ? '+' : '') + o.mom.abs_.toFixed(2) + '%, relatif benchmark ' + (o.mom.rel >= 0 ? '+' : '') + o.mom.rel.toFixed(2) + '%'" v-html="ico(o.mom.sig)"></td>
+          <td class="sig" :title="'Return 10 sesi ' + (o.mom.abs_ >= 0 ? '+' : '') + o.mom.abs_.toFixed(2) + '%, ' + (o.mom.rel == null ? 'penutupan IHSG belum tersedia sebagai benchmark' : 'relatif benchmark ' + (o.mom.rel >= 0 ? '+' : '') + o.mom.rel.toFixed(2) + '%')" v-html="ico(o.mom.sig)"></td>
           <td>
             <span :class="['confscore', CLS[o.label]]">{{ MARK[o.label] }} {{ o.label.toUpperCase() }}</span>
             <div class="tot">{{ o.tot >= 0 ? '+' : '' }}{{ o.tot }}</div>

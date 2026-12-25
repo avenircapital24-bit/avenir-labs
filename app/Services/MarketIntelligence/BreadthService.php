@@ -345,31 +345,26 @@ class BreadthService
             );
         }
 
-        $prevIhsg = MarketSnapshot::where('symbol_or_metric', 'IHSG')
+        // Tanpa penutupan resmi, baris IHSG tidak ditulis: indeks tidak boleh diganti rata-rata sektor.
+        // Baris yang sudah ada (mis. dari PDF) dibiarkan utuh beserta sumbernya.
+        if ($close === null || $close <= 0) {
+            if (!MarketSnapshot::ihsgResmi()->whereDate('date', $date)->exists()) {
+                \Illuminate\Support\Facades\Log::warning("[BreadthService] Penutupan resmi IHSG {$date} belum tersedia, baris IHSG tidak ditulis.");
+            }
+            return;
+        }
+
+        $prevIhsg = MarketSnapshot::ihsgResmi()
             ->whereDate('date', '<', $date)
             ->orderBy('date', 'desc')
             ->first();
 
-        if ($close === null || $close <= 0) {
-            $existingSnap = MarketSnapshot::where('symbol_or_metric', 'IHSG')->whereDate('date', $date)->first();
-            if ($existingSnap && $existingSnap->value > 0) {
-                $close = (float)$existingSnap->value;
-                $changeAbs = (float)$existingSnap->change_abs;
-                $changePct = (float)$existingSnap->change_pct;
-            } elseif ($prevIhsg && $prevIhsg->value > 0) {
-                $avgRet = \App\Models\SectorBiasDaily::whereDate('date', $date)->avg('return_1d') ?? 0;
-                $close = round((float)$prevIhsg->value * (1 + ((float)$avgRet / 100)), 2);
-                $changeAbs = round($close - (float)$prevIhsg->value, 2);
-                $changePct = round((float)$avgRet, 4);
-            }
-        } else {
-            if ($prev > 0) {
-                $changeAbs = $close - $prev;
-                $changePct = ($changeAbs / $prev) * 100;
-            } elseif ($prevIhsg && $prevIhsg->value > 0) {
-                $changeAbs = $close - (float)$prevIhsg->value;
-                $changePct = ($changeAbs / (float)$prevIhsg->value) * 100;
-            }
+        if ($prev > 0) {
+            $changeAbs = $close - $prev;
+            $changePct = ($changeAbs / $prev) * 100;
+        } elseif ($prevIhsg) {
+            $changeAbs = $close - (float)$prevIhsg->value;
+            $changePct = ($changeAbs / (float)$prevIhsg->value) * 100;
         }
 
         if ($close > 0) {

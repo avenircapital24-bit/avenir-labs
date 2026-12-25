@@ -19,4 +19,15 @@ class MarketSnapshot extends Model
         'change_abs' => 'decimal:4',
         'change_pct' => 'decimal:4',
     ];
+
+    /**
+     * Penutupan IHSG yang boleh dipakai: ada nilainya dan bukan perkiraan rata-rata sektor
+     * ('calculated_auto', sisa fallback lama). Dipakai semua pembaca IHSG Desk Brief.
+     */
+    public function scopeIhsgResmi($query)
+    {
+        return $query->where('symbol_or_metric', 'IHSG')
+            ->where('value', '>', 0)
+            ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', 'calculated_auto'));
+    }
 }

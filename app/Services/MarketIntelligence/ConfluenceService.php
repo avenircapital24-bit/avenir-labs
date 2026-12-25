@@ -80,7 +80,7 @@ class ConfluenceService
             ];
         })->toArray();
 
-        $ihsgSnapshots = MarketSnapshot::where('symbol_or_metric', 'IHSG')
+        $ihsgSnapshots = MarketSnapshot::ihsgResmi()
             ->where('date', '<=', $date . ' 23:59:59')
             ->orderBy('date', 'desc')
             ->limit(25)

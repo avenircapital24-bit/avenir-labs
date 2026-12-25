@@ -424,12 +424,10 @@ onUnmounted(() => {
 const idxSnapshots = computed(() => {
   const fromDb = props.snapshots.filter(s => ['IHSG', 'LQ45', 'IDX30'].includes(s.symbol));
   if (fromDb.length > 0) return fromDb;
-  return [
-    { symbol: 'IHSG',  value: '7,142.50', change: '+0.54%', isUp: true, sparkline: [7100, 7120, 7110, 7135, 7142], isLive: true },
-    { symbol: 'LQ45',  value: '892.15',   change: '+0.82%', isUp: true, sparkline: [885, 888, 890, 889, 892], isLive: true },
-    { symbol: 'IDX30', value: '451.80',   change: '+0.95%', isUp: true, sparkline: [448, 449, 451, 450, 451.8], isLive: true },
-  ];
+  return ['IHSG', 'LQ45', 'IDX30'].map(symbol => ({ symbol, value: '—', change: '—', isUp: null, sparkline: [], isLive: false, status: 'missing' }));
 });
+
+const tglSnapshot = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
 const otherSnapshots = computed(() =>
   props.snapshots.filter(s => !['IHSG', 'LQ45', 'IDX30'].includes(s.symbol))
@@ -894,7 +892,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 </div>
 
 <div class="wrap">
-  <IhsgChart :history="ihsgHistory" />
+  <IhsgChart :history="ihsgHistory" :brief-date="date" />
 
   <!-- HERO -->
   <div class="hero dh">
@@ -1092,6 +1090,9 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
           <div class="k">{{ s.symbol }}</div>
           <!-- <div class="v">{{ s.value ?? s.price }}</div> -->
           <div class="c" :class="parseFloat(s.change) > 0 ? 'pos' : (parseFloat(s.change) < 0 ? 'neg' : 'amb')">{{ s.change }}</div>
+          <div v-if="s.status === 'stale'" style="font-size:9.5px;color:var(--amber);margin-top:2px" :title="s.source ? `Sumber: ${s.source}` : null">Data {{ tglSnapshot(s.date) }}</div>
+          <div v-else-if="s.status === 'missing'" style="font-size:9.5px;color:var(--amber);margin-top:2px">Belum tersedia</div>
+          <div v-else-if="s.date" style="font-size:9.5px;color:var(--muted);margin-top:2px" :title="s.source ? `Sumber: ${s.source}` : null">{{ tglSnapshot(s.date) }}</div>
         </div>
       </div>
       <div class="oalbl">Other Assets <span style="color:var(--faint);font-weight:600;letter-spacing:0;text-transform:none">&middot; tanggal per baris</span></div>

@@ -33,6 +33,7 @@ class PythonBridge
                 'IHSG', 'OPEN', 'HIGH', 'LOW', 'FOREIGN_NET_TODAY', 'VALUE_TRADED_BN_IDR'
             ])
             ->whereDate('date', '<=', $date)
+            ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', 'calculated_auto'))
             ->orderBy('date', 'desc')
             ->limit($days * 6)
             ->get()
@@ -44,6 +45,9 @@ class PythonBridge
         foreach ($rows as $d => $snaps) {
             $map = $snaps->keyBy('symbol_or_metric');
             $close = (float) ($map->get('IHSG')->value  ?? 0);
+            if ($close <= 0) {
+                continue; // penutupan IHSG belum tersedia: jangan dihitung sebagai 0
+            }
             $open  = (float) ($map->get('OPEN')->value  ?? 0);
             $high  = (float) ($map->get('HIGH')->value  ?? 0);
             $low   = (float) ($map->get('LOW')->value   ?? 0);
@@ -179,7 +183,7 @@ class PythonBridge
             ->values();
 
         $sortedDates = $dates->sort()->values();
-        $snapshots = MarketSnapshot::where('symbol_or_metric', 'IHSG')
+        $snapshots = MarketSnapshot::ihsgResmi()
             ->whereIn('date', $sortedDates)
             ->get(['date', 'value'])
             ->keyBy(fn($item) => substr((string)$item->date, 0, 10));

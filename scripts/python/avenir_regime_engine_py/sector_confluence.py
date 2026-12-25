@@ -3,6 +3,7 @@ import os
 import json
 import sqlite3
 import pandas as pd
+from confluence_momentum import hitung_momentum
 import numpy as np
 from datetime import datetime, timedelta
 
@@ -292,22 +293,13 @@ def calculate_confluence(stock_prices_df, master_stocks_df, rrg_sector_json, ihs
         ret_abs = ((p_latest - p_10_ago) / p_10_ago * 100.0) if p_10_ago > 0 else 0.0
         
         # Benchmark return
-        bm_ret = 0.0
+        bm_latest = bm_10_ago = None
         if ihsg_df is not None and not ihsg_df.empty:
-            bm_latest = ihsg_df[ihsg_df['date'] == latest_date]['close'].values
-            bm_10_ago = ihsg_df[ihsg_df['date'] == dates_10[0]]['close'].values
-            if len(bm_latest) > 0 and len(bm_10_ago) > 0 and bm_10_ago[0] > 0:
-                bm_ret = ((bm_latest[0] - bm_10_ago[0]) / bm_10_ago[0] * 100.0)
-                
-        ret_rel = ret_abs - bm_ret
-        if ret_rel > 1.5:
-            mom_sig = 1
-        elif ret_rel < -1.5:
-            mom_sig = -1
-        else:
-            mom_sig = 0
-            
-        mom_data = {'abs_': float(ret_abs), 'rel': float(ret_rel), 'sig': mom_sig}
+            bm_latest = next(iter(ihsg_df[ihsg_df['date'] == latest_date]['close'].values), None)
+            bm_10_ago = next(iter(ihsg_df[ihsg_df['date'] == dates_10[0]]['close'].values), None)
+
+        mom_data = hitung_momentum(ret_abs, bm_latest, bm_10_ago)
+        mom_sig = mom_data['sig']
 
         # Confluence Total Score & Label
         tot_score = rot['sig'] + flow_sig + val_sig + liq_sig + mom_sig

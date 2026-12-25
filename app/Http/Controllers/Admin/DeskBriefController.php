@@ -285,6 +285,13 @@ class DeskBriefController extends Controller
                 ];
             }
 
+            // Penutupan IHSG yang tidak terbaca di PDF tidak boleh tersimpan sebagai 0
+            $ihsgTerbaca = ($parsed['ihsg_close'] ?? 0) > 0;
+            if (!$ihsgTerbaca) {
+                unset($metrics['IHSG']);
+                \Illuminate\Support\Facades\Log::warning("[DeskBrief] Penutupan IHSG {$date} tidak terbaca di PDF, baris IHSG tidak diubah.");
+            }
+
             foreach ($metrics as $metric => $data) {
                 $existing = \App\Models\MarketSnapshot::where('date', $date)
                             ->where('symbol_or_metric', $metric)
@@ -296,6 +303,8 @@ class DeskBriefController extends Controller
 
                 if (in_array($metric, ['IHSG', 'LQ45', 'IDX30', 'USD/IDR']) && isset($data['value']) && $data['value'] > 0) {
                     $prevSnap = \App\Models\MarketSnapshot::where('symbol_or_metric', $metric)
+                        ->where('value', '>', 0)
+                        ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', 'calculated_auto'))
                         ->whereDate('date', '<', $date)
                         ->orderBy('date', 'desc')
                         ->first();
@@ -321,6 +330,15 @@ class DeskBriefController extends Controller
                 }
             }
 
+            // Panel 5 memakai IHSG sebagai benchmark: hitung ulang setelah penutupan resmi masuk
+            if ($ihsgTerbaca) {
+                try {
+                    app(\App\Services\MarketIntelligence\ConfluenceService::class)->calculateAndStore($date);
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::warning('Signal Confluence recalculation warning: ' . $e->getMessage());
+                }
+            }
+
             // Generate Draft automatically
             \Illuminate\Support\Facades\Artisan::call('deskbrief:draft', [
                 'date' => $date,
@@ -329,7 +347,8 @@ class DeskBriefController extends Controller
 
             \Illuminate\Support\Facades\Cache::flush();
 
-            return back()->with('success', 'PDF berhasil diupload, data di-ekstrak, dan Draft berhasil dibuat untuk tanggal ' . $date);
+            return back()->with('success', 'PDF berhasil diupload, data di-ekstrak, dan Draft berhasil dibuat untuk tanggal ' . $date
+                . ($ihsgTerbaca ? '' : '. Penutupan IHSG tidak terbaca di PDF, periksa sebelum brief dipakai.'));
 
         } catch (\Exception $e) {
             return back()->withErrors(['pdf_file' => 'Terjadi kesalahan sistem: ' . $e->getMessage()]);
@@ -704,9 +723,12 @@ PYTHON;
                 \Illuminate\Support\Facades\Log::warning('Terminal rebuild queue warning: ' . $e->getMessage());
             }
 
+            $ihsgAda = \App\Models\MarketSnapshot::ihsgResmi()->whereDate('date', $date)->exists();
+
             return back()
                 ->with('market_breadth_summary', $summary)
-                ->with('success', 'File Ringkasan Saham berhasil diproses & Draft otomatis diperbarui.');
+                ->with('success', 'File Ringkasan Saham berhasil diproses & Draft otomatis diperbarui.'
+                    . ($ihsgAda ? '' : " Penutupan resmi IHSG {$date} belum ada: unggah PDF harian BEI sebelum brief dipakai."));
 
         } catch (\Exception $e) {
             return back()->withErrors(['ringkasan_saham' => 'Terjadi kesalahan sistem: ' . $e->getMessage()]);
