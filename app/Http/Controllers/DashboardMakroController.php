@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MacroCalendar;
 use App\Models\MacroSeries;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -12,20 +13,41 @@ use Inertia\Response;
 
 class DashboardMakroController extends Controller
 {
-    public function domestik(): Response
+    public function domestik(Request $request): Response
     {
-        return Inertia::render('DashboardMakro/Show', [
-            'title' => 'Domestik Makro | Avenir Research',
-            'iframeSrc' => route('dashboard-makro.raw.domestik'),
-        ]);
+        return $this->halaman($request, 'domestik', 'Domestik Makro | Avenir Research');
     }
 
-    public function global(): Response
+    public function global(Request $request): Response
     {
-        return Inertia::render('DashboardMakro/Show', [
-            'title' => 'Global Macro Monitor | Avenir Research',
-            'iframeSrc' => route('dashboard-makro.raw.global'),
-        ]);
+        return $this->halaman($request, 'global', 'Global Macro Monitor | Avenir Research');
+    }
+
+    private function halaman(Request $request, string $wilayah, string $judulLama): Response
+    {
+        // ?lama=1 membuka halaman sebelumnya, untuk membandingkan atau bila versi baru bermasalah.
+        if ($request->boolean('lama')) {
+            return Inertia::render('DashboardMakro/Show', [
+                'title' => $judulLama,
+                'iframeSrc' => route('dashboard-makro.raw.'.$wilayah),
+            ]);
+        }
+
+        return Inertia::render('V2/DataMakro', ['wilayah' => $wilayah]);
+    }
+
+    /** Isi halaman: data riset dari resources/data-makro dan nilai terbaru dari Admin, Data Makro. */
+    public function data(string $wilayah): JsonResponse
+    {
+        $berkas = resource_path("data-makro/{$wilayah}.json");
+        abort_unless(is_file($berkas), 404);
+        $live = $this->buildMacroPayload();
+        unset($live['history']);
+
+        return response()->json([
+            'statis' => json_decode(file_get_contents($berkas), true, 512, JSON_THROW_ON_ERROR),
+            'live' => $live,
+        ], 200, [], JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }
 
     public function rawDomestik(): HttpResponse
