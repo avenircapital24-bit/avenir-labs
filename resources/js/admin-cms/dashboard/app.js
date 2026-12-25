@@ -27,8 +27,8 @@ function kirim(name, payload, sukses, ulang) {
   });
   antri = p.catch(e => { console.error(e); }); return p;
 }
-/* Sinkron, import, dan menyetujui honor membaca banyak data, jadi ditunggu lebih lama. Setelahnya semua angka dibaca ulang. */
-const BACA_BANYAK = /^(source\.sync|master\.(import|logo)|emiten\.import)$/;
+/* Sinkron, import, menyetujui honor, dan mengirim email massal memproses banyak data, jadi ditunggu lebih lama. Setelahnya semua angka dibaca ulang. */
+const BACA_BANYAK = /^(email\.send|notifikasi\.(create|blast)|source\.sync|master\.(import|logo)|emiten\.import)$/;
 function change(name, payload, msg, jenis, fn, kunci = kunciBaru()) {
   const asal = puncak(); tahan(); const draf = DRAF[asal];
   return kirim(name, { ...payload, kunci, catatan_log: msg }, ref => {
@@ -146,7 +146,7 @@ async function unduh(filename, data, type, pesan) {
 const opt = (icon, l, s, o) => `<${o.href ? 'a' : 'button type="button"'} class="opt" ${o.href ? `href="${o.href}"${o.baru ? ' target="_blank" rel="noopener"' : ''}` : `data-do="${o.do}"`}>${icon ? ic(icon) : ''}<span>${l}${s ? `<small>${s}</small>` : ''}</span>${o.on ? ic('check') : ''}</${o.href ? 'a' : 'button'}>`;
 const rangeMenu = () => { const r = rng(); return `<h3>Periode</h3>${[7, 14, 28, 30, 90].map(n => opt('', `${n} hari terakhir`, '', { do: 'preset:' + n, on: S.range.n === n })).join('')}<hr><h3>Pilih tanggal</h3><div class="custom"><input class="in" id="r-a" type="date" aria-label="Dari" min="${iso(0)}" max="${iso(T)}" value="${iso(r.a)}"><input class="in" id="r-b" type="date" aria-label="Sampai" min="${iso(0)}" max="${iso(T)}" value="${iso(r.b)}"><button type="button" class="btn" data-do="custom">Pakai tanggal ini</button></div><hr><label class="switch"><span>Bandingkan periode sebelumnya</span><input type="checkbox" id="r-cmp" role="switch" ${S.cmp ? 'checked' : ''}></label>`; };
 const bellMenu = () => `<h3>Lapkeu IDX terbaru</h3>${lapkeuBaru().length ? lapkeuBaru().slice(0, 6).map(x => opt('doc', `<b>${esc(x.kode)}</b> ${kuartalLap(x)}`, tglJam(x.day, x.jam), { do: `lapkeu.buka:${esc(x.id)}` })).join('') + '<hr>' + opt('check', `Tandai ${lapkeuBaru().length} terbaru sudah dibaca`, '', { do: 'bellread' }) : '<p style="padding:4px 10px 12px;font-size:13px;color:var(--mute)">Belum ada laporan baru.</p><hr>'}${opt('list', 'Buka semua laporan', nunggu_(jmlLapkeu(), 'belum dibaca'), { href: '#kelola-lapkeu' })}`;
-const addMenu = () => `<h3>Buat baru</h3>${opt('pen', 'Artikel', '', { href: formTulis('a'), baru: 1 })}${opt('doc', 'Katalog riset', '', { href: formTulis('r'), baru: 1 })}${opt('news', 'Berita pasar', '', { href: formTulis('n'), baru: 1 })}${opt('send', 'Email ke member', '', { href: '/admin/email-blasts', baru: 1 })}${opt('pulse', 'Desk Brief', '', { href: '/admin/desk-brief', baru: 1 })}${opt('candle', 'Order saham', '', { href: '/admin/order-desk', baru: 1 })}`;
+const addMenu = () => `<h3>Buat baru</h3>${opt('pen', 'Artikel', '', { href: formTulis('a'), baru: 1 })}${opt('doc', 'Katalog riset', '', { href: formTulis('r'), baru: 1 })}${opt('news', 'Berita pasar', '', { href: formTulis('n'), baru: 1 })}${opt('send', 'Email ke member', '', { href: '#kelola-emailtulis-baru' })}${opt('pulse', 'Desk Brief', '', { href: '/admin/desk-brief', baru: 1 })}${opt('candle', 'Order saham', '', { href: '/admin/order-desk', baru: 1 })}`;
 const meMenu = () => `<h3>${esc(CMS.saya.nama)}</h3>${matchMedia('(min-width:350px)').matches ? '' : opt('find', 'Cari', '', { do: 'palette' }) + opt('bell', 'Lapkeu IDX', nunggu_(jmlLapkeu(), 'laporan baru'), { href: '#kelola-lapkeu' })}${opt('globe', 'Lihat situs', '', { href: '/' })}${opt('users', 'Profil', '', { href: RUTE.profil })}${opt('sync', 'Muat ulang data', '', { do: 'refresh' })}${opt('back', 'Dashboard lama', '', { href: '/admin/dashboard-lama?lama=1' })}<hr>${opt('exit', 'Keluar', '', { do: 'keluar' })}`;
 ACT['lapkeu.buka'] = id => { unmenu(); if (S.tab !== 'lapkeu') pergi('#kelola-lapkeu'); const buka = n => K('lapkeu') ? openD('k', 'lapkeu:' + id) : n < 100 && S.muat.lapkeu !== 'gagal' && setTimeout(() => buka(n + 1), 100); setTimeout(() => buka(0), 0); };
 let menuBtn;
@@ -194,8 +194,8 @@ const BAGIAN = {
       ['member-daftar', 'users', 'Subscriber', 'Semua akun, jatuh tempo, dan pengingat', { admin: 1, juga: ['member-tempo'], cari: 'daftar member perpanjangan pengguna user akun pelanggan trial gratis nonaktif habis langganan whatsapp wa', tanda: () => nunggu_(perluIngat(7).length, 'perlu diingatkan') }],
       ['kelola-pembayaran', 'cash', 'Pembayaran', 'Cek dan verifikasi transfer', { admin: 1, cari: 'bukti bayar rekening transaksi verifikasi tolak riwayat uang masuk', tanda: () => nunggu_(D.pendings.length, 'nunggu') }],
       ['member-paket', 'tag', 'Paket Langganan', 'Harga, durasi, dan promo', { admin: 1, cari: 'diskon harga paket pro platinum bulanan tahunan' }],
-      ['lama-email', 'send', 'Email Marketing', 'Kirim dan jadwalkan email', { url: '/admin/email-blasts', cari: 'blast newsletter kampanye penerima kuota draft riwayat' }],
-      ['lama-notifikasi', 'bell', 'Notifikasi', 'Pesan ke akun member', { admin: 1, url: '/admin/notifications', cari: 'blast pengumuman' }]],
+      ['kelola-email', 'send', 'Email Marketing', 'Kirim dan jadwalkan email', { juga: ['kelola-emaillihat', 'kelola-emailtulis'], cari: 'blast newsletter kampanye penerima kuota draft riwayat' }],
+      ['kelola-notifikasi', 'bell', 'Notifikasi', 'Pesan ke akun member', { admin: 1, cari: 'blast pengumuman' }]],
     'Laporan': [
       ['member-pendapatan', 'chart', 'Pendapatan', 'MRR, kas masuk, dan yang berhenti', { admin: 1, cari: 'omzet revenue penghasilan churn target keuangan' }],
       ['member-corong', 'check', 'Konversi', 'Dari daftar, trial, sampai bayar', { admin: 1, cari: 'corong funnel conversion trial bayar pertama daftar akun' }]] } },

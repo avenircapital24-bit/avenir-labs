@@ -541,3 +541,29 @@ a.proof.ada { display: block; padding: 0; overflow: hidden; }
 .proof img { display: block; width: 100%; max-height: 420px; object-fit: contain; }
 .naskah-isi { display: block; width: 100%; height: min(60vh, 520px); border: 1px solid var(--line); border-radius: 4px; }
 .naskah .cover { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 4px; margin-bottom: 12px; }
+
+/* Email Marketing: pratinjau surat dan penyusun blok */
+.figs:empty { display: none; }
+.tumpuk { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); align-content: start; min-width: 0; }
+.surat { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: #fff; }
+.surat iframe { display: block; width: 100%; height: min(72vh, 640px); border: 0; background: #fff; }
+.surat.hp- { max-width: 392px; margin-inline: auto; }
+.skor { margin-top: 12px; }
+.kode { font: 12px/18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.warna { height: var(--ctl); padding: 3px 5px; }
+.in.diam- { display: flex; align-items: center; background: none; color: var(--mute); overflow-wrap: anywhere; }
+.berkas { position: relative; cursor: pointer; }
+.berkas input { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 0; cursor: pointer; }
+.alat .pilihan { width: auto; flex: 1 1 150px; max-width: 260px; }
+.dua-tombol { display: inline-flex; gap: 6px; }
+.blok { border: 1px solid var(--line); border-radius: var(--r2); overflow: hidden; }
+.blok > li + li { border-top: 1px solid var(--line2); }
+.blok .kop { display: flex; align-items: center; padding-right: 4px; }
+.blok .nm { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: var(--row); padding: 6px 10px; border: 0; background: none; text-align: left; }
+.blok .nm > .i { flex: none; width: 16px; height: 16px; color: var(--mute); }
+.blok .nm span { min-width: 0; }
+.blok .nm small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-s); line-height: var(--lh-s); color: var(--mute); }
+.blok .nm small:empty { display: none; }
+.blok .buka { background: var(--bg); }
+.blok .fields { padding: 6px 12px 12px; }
+.blok .buka > .alat { margin: 0; padding: 0 12px 12px; }
