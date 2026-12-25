@@ -20,5 +20,9 @@ return [
 
     // Menu dashboard yang isinya satu file per menu (app/Services/Cms/Menu)
     'modul' => [
+        App\Services\Cms\Menu\Ai::class,
+        App\Services\Cms\Menu\Mcp::class,
+        App\Services\Cms\Menu\Log::class,
+        App\Services\Cms\Menu\Halaman::class,
     ],
 ];

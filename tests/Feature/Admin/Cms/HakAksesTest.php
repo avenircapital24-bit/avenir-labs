@@ -77,9 +77,9 @@ class HakAksesTest extends CmsTestCase
     public function test_alamat_admin_lama_membuka_dashboard_baru(): void
     {
         $baru = route('admin.dashboard');
-        $tim = ['dashboard-lama' => '', 'articles' => '#kelola-artikel', 'katalog-riset' => '#kelola-katalog', 'news' => '#kelola-news', 'idx-financial-reports' => '#kelola-lapkeu', 'master-stock' => '#kelola-master'];
+        $tim = ['dashboard-lama' => '', 'articles' => '#kelola-artikel', 'katalog-riset' => '#kelola-katalog', 'news' => '#kelola-news', 'idx-financial-reports' => '#kelola-lapkeu', 'master-stock' => '#kelola-master', 'ai-usage' => '#kelola-ai', 'mcp-connector' => '#kelola-mcp'];
         $admin = ['emitens' => '#kelola-emiten', 'payments' => '#kelola-pembayaran', 'packages' => '#member-paket', 'users' => '#member-daftar', 'mitra' => '#kelola-mitra', 'pool' => '#konten-penulis',
-            'tim-internal' => '#kelola-tim', 'exchange-rates' => '#kelola-kurs', 'settings' => '#kelola-setting', 'activity-logs' => '#sistem-log'];
+            'tim-internal' => '#kelola-tim', 'exchange-rates' => '#kelola-kurs', 'settings' => '#kelola-setting', 'activity-logs' => '#sistem-log', 'ai-logs' => '#kelola-ai-audit', 'pages' => '#kelola-setting-halaman'];
 
         foreach ($tim as $lama => $ke) {
             $this->actingAs($this->tim)->get("/admin/$lama")->assertRedirect($baru.$ke);

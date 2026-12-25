@@ -89,7 +89,6 @@ class TindakanController extends Controller
         'setting.update' => ['setelan', false, true],
         'setting.bank' => ['setelanRekening', false, true],
         'setting.maintenance' => ['setelanTutup', false, true],
-        'page.update' => ['halamanUbah', false, true],
     ];
 
     public Rekam $rekam;
@@ -749,7 +748,7 @@ class TindakanController extends Controller
         $v = $this->cek($r, [
             'site_name' => 'sometimes|required|string|max:100', 'site_description' => 'sometimes|nullable|string|max:500', 'whatsapp_number' => 'sometimes|nullable|string|max:20', 'playstore_link' => 'sometimes|nullable|url|max:255',
             'trial_artikel_limit' => 'sometimes|required|integer|min:0|max:100', 'trial_riset_limit' => 'sometimes|required|integer|min:0|max:100', 'market_top_tickers' => 'sometimes|nullable|string|max:500', 'market_watchlist_tickers' => 'sometimes|nullable|string|max:500', 'market_trending_tickers' => 'sometimes|nullable|string|max:500',
-            'openrouter_default_model' => 'sometimes|required|string|max:100', 'openrouter_fallback_model' => 'sometimes|nullable|string|max:100', 'site_logo' => 'sometimes|file|mimes:png,jpg,jpeg,webp|max:2048',
+            'openrouter_default_model' => 'sometimes|required|string|max:100', 'openrouter_fallback_model' => 'sometimes|nullable|string|max:100', 'site_logo' => 'sometimes|image|mimes:png,jpg,jpeg,webp|max:2048',
         ], ['site_name' => 'Nama situs', 'site_logo' => 'Logo']);
         foreach (array_intersect_key($v, array_flip(MenuData::SETELAN)) as $k => $nilai) {
             $this->simpanSetelan($k, (string) $nilai);
@@ -775,14 +774,6 @@ class TindakanController extends Controller
     {
         $v = $this->cek($r, ['id' => 'required|in:'.implode(',', array_keys(MenuData::PERAWATAN)), 'tutup' => 'required|boolean']);
         $this->simpanSetelan($v['id'], $v['tutup'] ? '1' : '0', 'boolean');
-        $this->segarkan = true;
-    }
-
-    private function halamanUbah(Request $r): void
-    {
-        $v = $this->cek($r, ['id' => 'required|exists:pages,id', 'nama' => 'required|string|max:100', 'seo' => 'nullable|string|max:500', 'aktif' => 'required|boolean'], ['nama' => 'Judul']);
-        $this->rekam->ubah('pages', ['id' => (int) $v['id']], ['title' => $v['nama'], 'meta_description' => $v['seo'] ?? null, 'is_active' => (bool) $v['aktif']]);
-        $this->sasaran[] = 'halaman #'.$v['id'];
         $this->segarkan = true;
     }
 }
