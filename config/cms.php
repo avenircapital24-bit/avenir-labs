@@ -29,5 +29,7 @@ return [
         App\Services\Cms\Menu\Rekap::class,
         App\Services\Cms\Menu\Eod::class,
         App\Services\Cms\Menu\Rasio::class,
+        App\Services\Cms\Menu\Email::class,
+        App\Services\Cms\Menu\Notifikasi::class,
     ],
 ];

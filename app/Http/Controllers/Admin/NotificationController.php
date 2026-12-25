@@ -249,13 +249,11 @@ class NotificationController extends Controller
         return redirect()->back()->with('success', 'Notifikasi berhasil dihapus.');
     }
 
-    private function sendEmailBlast($title, $category, $url, $targetAudience = 'Semua User', $customEmails = [], $excerpt = '')
+    /**
+     * Alamat yang dikirimi email. Dipakai waktu mengirim dan waktu dashboard menghitung jumlahnya, jadi angkanya selalu sama.
+     */
+    public function penerima($targetAudience = 'Semua User', $customEmails = []): \Illuminate\Support\Collection
     {
-        $targetUrl = $url ?: config('app.url', 'https://researchavenir.com');
-        if (!preg_match('/^https?:\/\//i', $targetUrl)) {
-            $targetUrl = rtrim(config('app.url', 'https://researchavenir.com'), '/') . '/' . ltrim($targetUrl, '/');
-        }
-
         $emails = collect([]);
 
         // Sanitize and filter valid emails from customEmails array
@@ -270,7 +268,7 @@ class NotificationController extends Controller
             // 2. Otherwise use target audience grouping from DB
             if ($targetAudience === 'Pilih Email Spesifik (Multi-Select)') {
                 // Do not fallback to all users if specific mode is explicitly set without emails
-                return ['sent' => 0, 'total' => 0, 'error' => 'Alamat email spesifik belum dimasukkan.'];
+                return collect([]);
             } elseif ($targetAudience === 'Mitra & Subscriber Aktif') {
                 try {
                     if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
@@ -307,12 +305,26 @@ class NotificationController extends Controller
             }
         }
 
+        return $emails->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->unique()->values();
+    }
+
+    private function sendEmailBlast($title, $category, $url, $targetAudience = 'Semua User', $customEmails = [], $excerpt = '')
+    {
+        $targetUrl = $url ?: config('app.url', 'https://researchavenir.com');
+        if (!preg_match('/^https?:\/\//i', $targetUrl)) {
+            $targetUrl = rtrim(config('app.url', 'https://researchavenir.com'), '/') . '/' . ltrim($targetUrl, '/');
+        }
+
+        if ($targetAudience === 'Pilih Email Spesifik (Multi-Select)' && $this->penerima($targetAudience, $customEmails)->isEmpty()) {
+            return ['sent' => 0, 'total' => 0, 'error' => 'Alamat email spesifik belum dimasukkan.'];
+        }
+
         $cleanTitle = trim(mb_convert_encoding($title, 'UTF-8', 'UTF-8'));
         $cleanCategory = trim(mb_convert_encoding($category, 'UTF-8', 'UTF-8'));
         $cleanExcerpt = trim(mb_convert_encoding($excerpt, 'UTF-8', 'UTF-8'));
         $subjectLine = str_replace(["\r", "\n"], ' ', $cleanTitle);
 
-        $uniqueEmails = $emails->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->unique()->values();
+        $uniqueEmails = $this->penerima($targetAudience, $customEmails);
         $dateStr = now()->translatedFormat('d M Y');
 
         $displayExcerpt = $cleanExcerpt ?: 'Berikut adalah rangkuman ulasan dan analisa terbaru dari Avenir Research. Klik tombol di bawah untuk membaca selengkapnya.';

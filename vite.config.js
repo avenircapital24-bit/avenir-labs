@@ -15,6 +15,7 @@ export default defineConfig({
                 'resources/js/admin-cms/dashboard.js',
                 'resources/css/admin-cms/form.css',
                 'resources/js/admin-cms/form.js',
+                'resources/js/admin-cms/email-alat.js',
             ],
             refresh: true,
         }),

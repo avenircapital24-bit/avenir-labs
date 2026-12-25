@@ -22,7 +22,7 @@ class BukaEditorBaru
         'admin.news.edit' => ['news', 'news'],
     ];
 
-    /** Halaman daftar di menu lama => alamat halamannya di dashboard baru. Yang belum punya tampilan baru tidak ada di sini. {id} diisi nomor di alamat lamanya. */
+    /** Halaman di menu lama => alamat halamannya di dashboard baru. {nama} diisi nomor dari alamat lamanya. Yang belum punya tampilan baru tidak ada di sini. */
     private const HALAMAN = [
         'admin.dashboard.lama' => '',
         'admin.articles.index' => '#kelola-artikel',
@@ -50,6 +50,11 @@ class BukaEditorBaru
         'admin.desk-brief.edit' => '#kelola-deskbrief-{id}',
         'admin.desk-brief.ownership.index' => '#kelola-ownership',
         'admin.watchlist-recap.index' => '#kelola-rekap',
+        'admin.email-blasts.index' => '#kelola-email',
+        'admin.email-blasts.create' => '#kelola-emailtulis-baru',
+        'admin.email-blasts.edit' => '#kelola-emailtulis-{email_blast}',
+        'admin.email-blasts.show' => '#kelola-emaillihat-{email_blast}',
+        'admin.notifications.index' => '#kelola-notifikasi',
     ];
 
     public function handle(Request $request, Closure $next): Response

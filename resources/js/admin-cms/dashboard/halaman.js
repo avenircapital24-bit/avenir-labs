@@ -74,7 +74,7 @@ const pilihStatus = cur => { const l = barisAkun(); return barisPilih(pilihan('s
 V['member-daftar'] = () => {
   if (isiDaftar('member') === 'tempo') lst('member').tab = 'aktif';
   const l = barisAkun(), n = v => l.filter(x => L.member.tab.cocok(x, v)).length, segera = l.filter(x => L.member.saring[0].cocok(x, '7')).length, belum = l.filter(x => L.member.tab.cocok(x, 'aktif') && !x.aktif).length, hadiah = l.filter(x => x.st === 'akses').length;
-  return { html: top(`${nf(n('aktif'))} subscriber aktif`, `${hadiah ? `Termasuk ${nf(hadiah)} yang aksesnya diberi tanpa pembayaran. ` : ''}${nf(n('trial'))} orang lagi trial dan ${nf(n('gratis'))} akun gratis bisa ditawari.`, keluar('/admin/email-blasts', ic('send') + 'Kirim email') + csvBtn(['trial', 'gratis'].includes(isiDaftar('member')) ? 'l.member' : 'member')) + pilihStatus(isiDaftar('member'))
+  return { html: top(`${nf(n('aktif'))} subscriber aktif`, `${hadiah ? `Termasuk ${nf(hadiah)} yang aksesnya diberi tanpa pembayaran. ` : ''}${nf(n('trial'))} orang lagi trial dan ${nf(n('gratis'))} akun gratis bisa ditawari.`, `<a class="btn" href="#kelola-emailtulis-baru">${ic('send')}Kirim email</a>` + csvBtn(['trial', 'gratis'].includes(isiDaftar('member')) ? 'l.member' : 'member')) + pilihStatus(isiDaftar('member'))
     + figs([['Subscriber', nf(n('aktif')), `${segera} habis 7 hari ini`, 'member-tempo'], ['Trial', nf(n('trial')), 'masih jalan'], ['Nonaktif', nf(n('habis')), 'langganan atau trial sudah habis'], ['Belum aktivasi', nf(belum), 'subscriber yang emailnya belum aktif']]) + grid(polos(daftar('member'))) };
 };
 
