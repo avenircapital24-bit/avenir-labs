@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\JadwalTerbit;
 use App\Services\Cms\MenuData;
+use App\Services\Cms\Modul;
 use App\Services\Cms\Rekam;
 use App\Services\Cms\Tulisan;
 use App\Services\Idx\IdxFinancialReportService;
@@ -37,6 +38,8 @@ use Illuminate\Validation\ValidationException;
  */
 class TindakanController extends Controller
 {
+    use PakaiLama;
+
     /** nama tindakan => [metode, boleh dibuka tim internal, bisa dibatalkan] */
     private const AKSI = [
         'payment.verify' => ['bayarTerima', false, false],
@@ -89,20 +92,22 @@ class TindakanController extends Controller
         'page.update' => ['halamanUbah', false, true],
     ];
 
-    private Rekam $rekam;
+    public Rekam $rekam;
 
     /** Cache publik dikosongkan setelah datanya benar-benar tersimpan */
-    private bool $segarkan = false;
+    public bool $segarkan = false;
 
     /** Yang ditulis di log selain pesan dari layar, misalnya nomor tulisannya */
-    private array $sasaran = [];
+    public array $sasaran = [];
 
     public function jalankan(Request $request, string $nama)
     {
         $undo = str_ends_with($nama, '.undo');
         $asal = $undo ? substr($nama, 0, -5) : $nama;
-        [$metode, $tim, $urung] = self::AKSI[$asal] ?? abort(404);
+        $modul = isset(self::AKSI[$asal]) ? null : Modul::untukAksi($asal);
+        [$metode, $tim, $urung, $luar] = (self::AKSI[$asal] ?? $modul::AKSI[$asal] ?? abort(404)) + [3 => false];
         abort_unless($tim || $request->user()->hasRole('admin'), 403);
+        $modul = $modul ? app($modul) : $this;
 
         $kunci = (string) $request->input('kunci');
         if (strlen($kunci) < 8 || strlen($kunci) > 64) {
@@ -110,8 +115,16 @@ class TindakanController extends Controller
         }
 
         $this->rekam = new Rekam;
+        if ($modul !== $this) {
+            $modul->rekam = $this->rekam;
+        }
         try {
-            $ref = DB::transaction(function () use ($request, $nama, $asal, $metode, $undo, $urung, $kunci) {
+            if ($luar && ! $undo) {
+                $ref = $this->jalankanLuar($request, $nama, $kunci, $modul, $metode);
+
+                return response()->json(['ref' => $ref, 'urung' => false] + $modul->balasan);
+            }
+            $ref = DB::transaction(function () use ($request, $nama, $asal, $metode, $undo, $urung, $kunci, $modul) {
                 $user = $request->user();
                 /* Kunci yang sama berarti tindakan yang sama dikirim ulang, misalnya karena koneksi putus. Jawabannya diulang, tindakannya tidak. */
                 $masuk = DB::table('cms_actions')->insertOrIgnore(['user_id' => $user->id, 'kunci' => $kunci, 'nama' => $nama, 'created_at' => now(), 'updated_at' => now()]);
@@ -120,16 +133,12 @@ class TindakanController extends Controller
                     return $ref->nama === $nama ? $ref->id : throw new Tolak('Permintaannya nggak cocok. Muat ulang halaman, lalu coba lagi.');
                 }
 
-                $undo ? $this->batalkan($request, $asal, $urung) : $this->{$metode}($request);
+                $undo ? $this->batalkan($request, $asal, $urung) : $modul->{$metode}($request);
 
                 if ($this->rekam->catatan) {
                     DB::table('cms_actions')->where('id', $ref->id)->update(['sebelum' => json_encode($this->rekam->catatan)]);
                 }
-                $pesan = Str::limit(trim(strip_tags((string) $request->input('catatan_log'))) ?: $nama, 220);
-                ActivityLog::create([
-                    'user_id' => $user->id, 'action' => 'cms.'.$nama, 'ip_address' => $request->ip(), 'user_agent' => Str::limit((string) $request->userAgent(), 250),
-                    'description' => $pesan.($this->sasaran ? ' ('.Str::limit(implode(', ', $this->sasaran), 160).')' : ''),
-                ]);
+                $this->catatLog($request, $nama, $modul->sasaran);
 
                 return $ref->id;
             });
@@ -143,14 +152,58 @@ class TindakanController extends Controller
         foreach (['bacaan', 'harian', 'sektor', 'master'] as $k) {
             Cache::forget("cms.$k.".now()->toDateString());
         }
-        if ($this->segarkan) {
+        if ($this->segarkan || $modul->segarkan) {
             Cache::flush();
         }
 
-        return response()->json(['ref' => $ref, 'urung' => ! $undo && $urung] + $this->balasan);
+        return response()->json(['ref' => $ref, 'urung' => ! $undo && $urung] + $modul->balasan);
     }
 
-    private array $balasan = [];
+    private function catatLog(Request $request, string $nama, array $sasaran): void
+    {
+        $pesan = Str::limit(trim(strip_tags((string) $request->input('catatan_log'))) ?: $nama, 220);
+        ActivityLog::create([
+            'user_id' => $request->user()->id, 'action' => 'cms.'.$nama, 'ip_address' => $request->ip(), 'user_agent' => Str::limit((string) $request->userAgent(), 250),
+            'description' => $pesan.($sasaran ? ' ('.Str::limit(implode(', ', $sasaran), 160).')' : ''),
+        ]);
+    }
+
+    /**
+     * Tindakan yang mengirim email, memanggil layanan luar, atau memproses file besar tidak dibungkus satu transaksi:
+     * yang sudah terkirim tidak bisa ditarik kembali, dan tabelnya tidak boleh terkunci selama menunggu.
+     * Kuncinya disimpan lebih dulu, jadi permintaan yang sama tidak pernah berjalan dua kali bersamaan.
+     */
+    private function jalankanLuar(Request $request, string $nama, string $kunci, Modul $modul, string $metode): int
+    {
+        $user = $request->user();
+        $baru = DB::table('cms_actions')->insertOrIgnore(['user_id' => $user->id, 'kunci' => $kunci, 'nama' => $nama, 'sebelum' => '{"jalan":true}', 'created_at' => now(), 'updated_at' => now()]);
+        $ref = DB::table('cms_actions')->where('user_id', $user->id)->where('kunci', $kunci)->first();
+        if (! $baru) {
+            if ($ref->nama !== $nama) {
+                throw new Tolak('Permintaannya nggak cocok. Muat ulang halaman, lalu coba lagi.');
+            }
+            if ($ref->sebelum) {
+                throw new Tolak('Tindakan ini masih diproses server. Tunggu sebentar, lalu muat ulang data buat lihat hasilnya.');
+            }
+
+            return $ref->id;
+        }
+        try {
+            $modul->{$metode}($request);
+        } catch (\Throwable $e) {
+            DB::table('cms_actions')->where('id', $ref->id)->delete();
+            throw $e;
+        }
+        DB::table('cms_actions')->where('id', $ref->id)->update(['sebelum' => null, 'updated_at' => now()]);
+        $this->catatLog($request, $nama, $modul->sasaran);
+        if ($modul->segarkan) {
+            Cache::flush();
+        }
+
+        return $ref->id;
+    }
+
+    public array $balasan = [];
 
     private function gagal(string $pesan, int $kode = 422)
     {
@@ -171,33 +224,6 @@ class TindakanController extends Controller
         }
         DB::table('cms_actions')->where('id', $r->id)->update(['dibatalkan_at' => now()]);
         $this->segarkan = (bool) preg_match('/^(article|news|setting|page|emiten|master|package|promo)/', $asal);
-    }
-
-    /** Memanggil controller lama dengan permintaan tersendiri, lalu membaca pesan berhasil atau gagalnya */
-    private function lama(string $kelas, string $metode, array $data = [], array $param = [], array $files = []): void
-    {
-        $asal = request();
-        $r = Request::create($asal->getPathInfo(), 'POST', $data, [], $files, ['REMOTE_ADDR' => $asal->ip()]);
-        $r->setLaravelSession($asal->session());
-        $r->setUserResolver($asal->getUserResolver());
-        $r->setRouteResolver($asal->getRouteResolver());
-        app()->call([app($kelas), $metode], $param + ['request' => $r]);
-        $s = $asal->session();
-        $galat = $s->pull('error');
-        $bag = $s->pull('errors');
-        $galat = $galat ?: ($bag ? $bag->first() : null);
-        $s->forget(['success', 'info', '_flash.new', '_flash.old']);
-        if ($galat) {
-            throw new Tolak(Str::limit((string) $galat, 200));
-        }
-    }
-
-    private function cek(Request $r, array $aturan, array $nama = []): array
-    {
-        return Validator::make($r->all(), $aturan, [
-            'required' => ':attribute belum diisi.', 'email' => 'Alamat emailnya belum benar.', 'unique' => ':attribute ini sudah dipakai.', 'max' => ':attribute terlalu panjang atau terlalu besar.',
-            'min' => ':attribute terlalu kecil atau terlalu pendek.', 'date_format' => 'Tanggalnya belum benar.', 'url' => 'Linknya harus diawali https://', 'in' => ':attribute nggak dikenal.', 'numeric' => ':attribute harus angka.', 'integer' => ':attribute harus bilangan bulat.', 'mimes' => 'Jenis filenya nggak didukung.',
-        ], $nama)->validate();
     }
 
     /* ---------- Pembayaran ---------- */

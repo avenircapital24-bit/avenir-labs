@@ -17,4 +17,8 @@ return [
 
     // Data ringkasan yang berat (trafik setahun, kelengkapan emiten) disimpan sebentar supaya halaman cepat dibuka.
     'cache_menit' => (int) env('ADMIN_CMS_CACHE_MENIT', 10),
+
+    // Menu dashboard yang isinya satu file per menu (app/Services/Cms/Menu)
+    'modul' => [
+    ],
 ];

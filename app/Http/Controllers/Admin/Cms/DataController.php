@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Cms;
 use App\Http\Controllers\Controller;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\MenuData;
+use App\Services\Cms\Modul;
 use App\Services\Cms\Tulisan;
 use Illuminate\Http\Request;
 
@@ -20,6 +21,11 @@ class DataController extends Controller
 
     public function menu(Request $request, MenuData $menu, string $id)
     {
+        if ($modul = Modul::untukMenu($id)) {
+            abort_unless($modul::TIM || $request->user()->hasRole('admin'), 403);
+
+            return $this->json(app($modul)->data($request));
+        }
         $boleh = in_array($id, MenuData::TIM) || (in_array($id, MenuData::ADMIN) && $request->user()->hasRole('admin'));
         abort_unless($boleh, in_array($id, MenuData::ADMIN) ? 403 : 404);
 
