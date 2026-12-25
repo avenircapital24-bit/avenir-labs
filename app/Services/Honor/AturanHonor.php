@@ -9,9 +9,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Satu-satunya tempat rumus honor mitra. Angkanya dari tabel honor_aturan, hitungannya bilangan bulat supaya pembulatannya tidak pernah meleset.
  *
- * Nilai mutu    = empat skor editor dikali bobotnya (30, 30, 25, 15). Menentukan lolos atau tidaknya dan honor mutu.
- * Skor pembaca  = dari peringkat pembaca di antara tulisan mitra sejenis. Peringkat 1 selalu 100, berapa pun pembacanya.
- * Honor         = honor mutu + skor pembaca% x honor pembaca maksimal, paling rendah batas minimalnya.
+ * Nilai mutu    = empat skor editor dikali bobotnya (30, 30, 25, 15). Menentukan lolos atau tidaknya dan honor mutu, yang dibayar sekali per tulisan.
+ * Dana pembaca  = nominal sebulan yang diisi admin, dibagi menurut porsi pembaca tiap tulisan di bulan itu. Lihat DanaPembaca.
  */
 final class AturanHonor
 {
@@ -32,8 +31,8 @@ final class AturanHonor
 
     public const MAKS_REVISI = 2;
 
-    /** Batas total honor satu tulisan yang ditetapkan pemilik, 25 Desember 2026. Setelan di luar batas ini ditolak. */
-    public const BATAS = ['r' => [0, 150000], 'a' => [10000, 50000]];
+    /** Batas honor mutu satu tulisan yang ditetapkan pemilik, 25 Desember 2026. Setelan di luar batas ini ditolak. */
+    public const BATAS = ['r' => [0, 100000], 'a' => [10000, 50000]];
 
     /** Nilai mutu minimal buat riset. Artikel tidak punya nilai minimal, editor yang memutuskan diterima atau tidak. */
     public const RISET_LULUS = 60;
@@ -50,28 +49,6 @@ final class AturanHonor
         }
 
         return intdiv($n + 50, 100);
-    }
-
-    /** Peringkat 1 sampai 5 memakai skor tetap. Sisanya turun merata dari skor peringkat 6 sampai peringkat terakhir. Tanpa pembaca selalu 0. */
-    public static function skorPembaca(object $aturan, int $pembaca, int $peringkat, int $peserta): int
-    {
-        if ($pembaca <= 0) {
-            return 0;
-        }
-        $skor = self::skorPeringkat($aturan);
-        $atas = count($skor) - 1;
-        if ($peringkat <= $atas) {
-            return $skor[$peringkat - 1];
-        }
-        $sisa = $peserta - $atas;
-
-        return intdiv(2 * $skor[$atas] * ($peserta - $peringkat + 1) + $sisa, 2 * $sisa);
-    }
-
-    /** @return int[] skor peringkat 1 sampai 5, lalu skor peringkat 6 */
-    public static function skorPeringkat(object $aturan): array
-    {
-        return array_map('intval', json_decode((string) ($aturan->skor_peringkat ?? ''), true) ?: [100, 98, 96, 94, 92, 90]);
     }
 
     public static function lolos(string $jenis, int $kualitas): bool
@@ -95,21 +72,26 @@ final class AturanHonor
         return end($tarif)['honor'];
     }
 
-    /** Apakah honornya masih menunggu hitungan pembaca */
-    public static function pakaiPembaca(object $aturan, bool $khusus = false): bool
+    /** Honor satu tulisan yang masuk saldo. Brief khusus nominalnya tetap, yang lain paling rendah batas minimalnya. */
+    public static function total(object $aturan, int $mutu, bool $khusus = false): int
     {
-        return $aturan->pembaca_maks > 0 && ! $khusus;
+        return $khusus ? $mutu : max((int) $aturan->minimal, $mutu);
     }
 
-    /** Tiap 1 poin skor pembaca bernilai 1% dari honor pembaca maksimal, dibulatkan ke rupiah terdekat */
-    public static function pembaca(object $aturan, int $skor): int
+    /**
+     * Dana satu jenis tulisan dibagi menurut porsi pembacanya, dibulatkan ke bawah, dan satu tulisan paling banyak sekian persen dananya.
+     * Yang tidak terbagi (batas, pembulatan, atau tidak ada pembaca sama sekali) jadi sisa, jadi yang dibayar tidak pernah melebihi dananya.
+     *
+     * @param  array<int, int>  $pembaca  nomor tulisan => jumlah pembaca
+     * @return array{0: array<int, int>, 1: int} bagian tiap tulisan dan sisanya
+     */
+    public static function bagi(int $dana, int $batas, array $pembaca): array
     {
-        return intdiv((int) $aturan->pembaca_maks * $skor + 50, 100);
-    }
+        $semua = array_sum($pembaca);
+        $maks = intdiv($dana * $batas, 100);
+        $bagi = array_map(fn ($n) => $semua > 0 ? min($maks, intdiv($dana * $n, $semua)) : 0, $pembaca);
 
-    public static function total(object $aturan, int $mutu, int $pembaca): int
-    {
-        return max((int) $aturan->minimal, $mutu + $pembaca);
+        return [$bagi, $dana - array_sum($bagi)];
     }
 
     /** @return array<int, array{min: int, honor: int}> dari nilai tertinggi */
@@ -146,17 +128,20 @@ final class AturanHonor
 
     /**
      * Berapa tulisan di saldo yang ikut dihitung dan ambangnya. Tiap tulisan membawa aturannya sendiri, jadi ambang yang dinaikkan tidak menahan tulisan lama.
+     * Satu tulisan dihitung sekali, entah yang menunggu cair honor mutunya, bagian dana pembacanya, atau dua-duanya.
      *
+     * @param  Collection  $dana  nomor tulisan yang bagian dana pembacanya sudah terkunci dan belum cair
      * @return array{0: int, 1: int}
      */
-    public static function ambangSaldo(string $jenis, Collection $nilai, ?Collection $aturan = null): array
+    public static function ambangSaldo(string $jenis, Collection $nilai, Collection $dana, ?Collection $aturan = null): array
     {
         $aturan ??= DB::table('honor_aturan')->whereIn('id', $nilai->pluck('aturan_id')->unique())->get();
         $per = $aturan->keyBy('id');
         $pakai = $nilai->pluck('aturan_id')->unique()->map(fn ($i) => $per[$i] ?? null)->filter();
-        $ambang = $pakai->isEmpty() ? (int) (self::pada($jenis, now()) ?? self::menunggu($jenis))->ambang : (int) $pakai->min('ambang');
+        $kini = $pakai->isEmpty() || $dana->isNotEmpty() ? (self::pada($jenis, now()) ?? self::menunggu($jenis)) : null;
+        $ambang = (int) $pakai->push($kini)->filter()->min('ambang');
 
-        return [$nilai->filter(fn ($n) => ! $n->khusus || $per[$n->aturan_id]->khusus_dihitung)->count(), $ambang];
+        return [$nilai->filter(fn ($n) => ! $n->khusus || $per[$n->aturan_id]->khusus_dihitung)->pluck('tulisan_id')->concat($dana)->map(fn ($i) => (int) $i)->unique()->count(), $ambang];
     }
 
     /** Jumlah tulisan yang dihitung buat ambang pencairan */

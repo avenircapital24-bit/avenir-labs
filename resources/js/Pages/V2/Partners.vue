@@ -133,7 +133,7 @@ const openAuth = (tab = 'login') => {
         <div class="pillar-item">
           <span class="pillar-num">03</span>
           <h4>Avenir Mitra Pool</h4>
-            <p>Honor per tulisan dari nilai mutu dan peringkat pembaca.</p>
+            <p>Honor mutu untuk tiap tulisan, ditambah dana pembaca tiap bulan.</p>
         </div>
         <div class="pillar-item">
           <span class="pillar-num">04</span>
@@ -283,13 +283,13 @@ const openAuth = (tab = 'login') => {
         <div class="pool-layout">
           <div class="pool-manifesto">
             <p class="lead-p">
-              Satu tulisan mendapat satu honor dari dua bagian: <strong>nilai mutu</strong> dari editor dan <strong>peringkat pembaca</strong> dari sistem.
+              Ada dua macam honor: <strong>honor mutu</strong> yang dibayar sekali untuk tiap tulisan, dan <strong>dana pembaca</strong> yang dibagi tiap bulan.
             </p>
             <p>
-              Riset dibayar <strong>Rp70.000 sampai Rp150.000</strong>, artikel <strong>Rp10.000 sampai Rp50.000</strong>. Nilai, jumlah pembaca, dan saldonya bisa Anda lihat di ruang kerja mitra.
+              Honor mutu riset <strong>Rp70.000 sampai Rp100.000</strong>, artikel <strong>Rp10.000 sampai Rp25.000</strong>. Selama tulisan Anda masih dibaca, tulisan itu ikut mendapat bagian dari dana pembaca, juga di bulan-bulan berikutnya.
             </p>
             <p>
-              Berlaku untuk penugasan yang dimulai sejak tanggal mulai yang diumumkan ke mitra. Penugasan yang sudah berjalan memakai ketentuan sebelumnya.
+              Berlaku sejak bulan mulai yang diumumkan ke mitra. Penugasan yang sudah berjalan sebelum itu memakai tarif sebelumnya.
             </p>
             <div class="callout-box">
               <strong>YANG PERLU DIKETAHUI</strong>
@@ -305,8 +305,8 @@ const openAuth = (tab = 'login') => {
             </div>
             <div class="metric-box">
               <span class="box-num">02</span>
-              <h4>Peringkat Pembaca</h4>
-              <p>Pembaca 14 hari pertama dibandingkan dengan tulisan mitra sejenis. Yang terbanyak mendapat nilai 100 dan lima besar mendekatinya, menambah sampai Rp50.000 per riset dan Rp25.000 per artikel.</p>
+              <h4>Dana Pembaca</h4>
+              <p>Tiap bulan Avenir menetapkan satu dana, dengan bagian untuk riset dan untuk artikel. Tiap tulisan mendapat bagian sebesar porsi pembacanya, paling banyak 20% dari dana jenisnya. Pada bulan yang dananya tidak ditetapkan, tidak ada honor pembaca.</p>
             </div>
             <div class="metric-box">
               <span class="box-num">03</span>
@@ -316,7 +316,7 @@ const openAuth = (tab = 'login') => {
             <div class="metric-box">
               <span class="box-num">04</span>
               <h4>Cair Tiap Akhir Bulan</h4>
-              <p>Mulai dari 3 riset atau 10 artikel yang honornya sudah terkunci, dihitung terpisah. Yang belum cukup pindah ke bulan berikutnya. Transfer paling lambat 7 hari kerja setelah akhir bulan.</p>
+              <p>Mulai dari 3 riset atau 10 artikel yang punya honor di saldo, dihitung terpisah. Yang belum cukup pindah ke bulan berikutnya. Transfer paling lambat 7 hari kerja setelah akhir bulan.</p>
             </div>
           </div>
         </div>

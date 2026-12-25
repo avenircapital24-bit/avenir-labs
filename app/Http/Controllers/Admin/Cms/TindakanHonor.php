@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin;
 use App\Models\Article;
 use App\Services\Cms\Tulisan;
 use App\Services\Honor\AturanHonor;
+use App\Services\Honor\DanaPembaca;
 use App\Services\Honor\HonorMitra;
 use Illuminate\Http\Request;
 
@@ -31,6 +32,9 @@ trait TindakanHonor
         'honor.batalbayar' => ['honorBatalBayar', false, false],
         'honor.aturan' => ['honorAturan', false, false],
         'honor.mulai' => ['honorMulai', false, false],
+        'dana.isi' => ['danaIsi', false, false],
+        'dana.setelan' => ['danaSetelan', false, false],
+        'dana.koreksi' => ['danaKoreksi', false, false],
     ];
 
     private function honor(): HonorMitra
@@ -116,7 +120,7 @@ trait TindakanHonor
     private function nilaiKoreksi(Request $r): void
     {
         $s = 'nullable|integer|min:0|max:100';
-        $v = $this->cek($r, ['id' => 'required|integer', 'akurasi' => $s, 'analisis' => $s, 'originalitas' => $s, 'penyajian' => $s, 'terbit' => 'nullable|date_format:Y-m-d', 'pembaca' => 'nullable|integer|min:0|max:1000000', 'pembaca_sistem' => 'nullable|boolean', 'alasan' => 'required|string|max:1000'], ['alasan' => 'Alasan koreksi']);
+        $v = $this->cek($r, ['id' => 'required|integer', 'akurasi' => $s, 'analisis' => $s, 'originalitas' => $s, 'penyajian' => $s, 'terbit' => 'nullable|date_format:Y-m-d', 'alasan' => 'required|string|max:1000'], ['alasan' => 'Alasan koreksi']);
         $this->sasaran[] = 'nilai #'.$v['id'];
         $this->honor()->koreksi($r->user(), (int) $v['id'], $v);
     }
@@ -150,16 +154,46 @@ trait TindakanHonor
 
     private function honorAturan(Request $r): void
     {
-        $v = $this->cek($r, ['jenis' => 'required|in:r,a', 'ambang' => 'required|integer|min:1|max:100', 'tarif' => 'required|array|size:'.($r->input('jenis') === 'a' ? 5 : 4), 'tarif.*' => 'required|integer|min:0|max:10000000', 'khusus' => 'required_if:jenis,r|nullable|integer|min:0|max:10000000', 'khusus_dihitung' => 'nullable|boolean', 'pembaca_maks' => 'required|integer|min:0|max:10000000', 'minimal' => 'required|integer|min:0|max:10000000', 'skor_peringkat' => 'required|array|size:6', 'skor_peringkat.*' => 'required|integer|min:0|max:100', 'mesin_tulisan' => 'nullable|integer|min:3|max:500', 'mesin_menit' => 'nullable|integer|min:1|max:1440', 'mulai' => 'nullable|date_format:Y-m-d', 'alasan' => 'required|string|max:500'], ['mesin_tulisan' => 'Jumlah tulisan', 'mesin_menit' => 'Menit', 'ambang' => 'Ambang', 'tarif.*' => 'Honor', 'khusus' => 'Tarif khusus', 'pembaca_maks' => 'Honor pembaca', 'skor_peringkat.*' => 'Skor peringkat', 'minimal' => 'Honor minimal', 'alasan' => 'Alasan']);
+        $v = $this->cek($r, ['jenis' => 'required|in:r,a', 'ambang' => 'required|integer|min:1|max:100', 'tarif' => 'required|array|size:'.($r->input('jenis') === 'a' ? 5 : 4), 'tarif.*' => 'required|integer|min:0|max:10000000', 'khusus' => 'required_if:jenis,r|nullable|integer|min:0|max:10000000', 'khusus_dihitung' => 'nullable|boolean', 'minimal' => 'required|integer|min:0|max:10000000', 'mulai' => 'nullable|date_format:Y-m-d', 'alasan' => 'required|string|max:500'], ['ambang' => 'Ambang', 'tarif.*' => 'Honor', 'khusus' => 'Tarif khusus', 'minimal' => 'Honor minimal', 'alasan' => 'Alasan']);
         $this->sasaran[] = 'aturan '.AturanHonor::JENIS[$v['jenis']];
         $this->honor()->ubahAturan($r->user(), $v);
     }
 
-    /** Tanggal kosong berarti ditunda lagi */
+    /** Bulan kosong berarti ditunda lagi */
     private function honorMulai(Request $r): void
     {
-        $v = $this->cek($r, ['tanggal' => 'nullable|date_format:Y-m-d'], ['tanggal' => 'Tanggal mulai']);
+        $v = $this->cek($r, ['bulan' => 'nullable|date_format:Y-m'], ['bulan' => 'Bulan mulai']);
         $this->sasaran[] = 'aturan honor';
-        $this->honor()->mulaiAturan($r->user(), $v['tanggal'] ?? null);
+        $this->dana()->mulai($r->user(), $v['bulan'] ?? null);
+    }
+
+    private function dana(): DanaPembaca
+    {
+        $this->honor(); // menolak kalau honornya sedang dimatikan
+
+        return app(DanaPembaca::class);
+    }
+
+    /** Nominal kosong berarti bulan itu tidak ada honor pembaca */
+    private function danaIsi(Request $r): void
+    {
+        $v = $this->cek($r, ['periode' => 'required|date_format:Y-m', 'nominal' => 'nullable|integer|min:0|max:'.DanaPembaca::MAKS, 'alasan' => 'nullable|string|max:500'], ['periode' => 'Bulan', 'nominal' => 'Dana pembaca', 'alasan' => 'Alasan']);
+        $this->sasaran[] = 'dana pembaca '.$v['periode'];
+        $this->dana()->isi($r->user(), $v['periode'], isset($v['nominal']) ? (int) $v['nominal'] : null, $v['alasan'] ?? null);
+    }
+
+    private function danaSetelan(Request $r): void
+    {
+        $v = $this->cek($r, ['porsi_riset' => 'required|integer|min:0|max:100', 'batas_tulisan' => 'required|integer|min:1|max:100', 'persen_usulan' => 'required|integer|min:0|max:100', 'mesin_tulisan' => 'required|integer|min:3|max:500', 'mesin_menit' => 'required|integer|min:1|max:1440', 'alasan' => 'required|string|max:500'], ['porsi_riset' => 'Bagian riset', 'batas_tulisan' => 'Batas per tulisan', 'persen_usulan' => 'Persen usulan', 'mesin_tulisan' => 'Jumlah tulisan', 'mesin_menit' => 'Menit', 'alasan' => 'Alasan']);
+        $this->sasaran[] = 'setelan dana pembaca';
+        $this->dana()->ubahSetelan($r->user(), $v);
+    }
+
+    /** Pembaca kosong berarti kembali ke hitungan sistem */
+    private function danaKoreksi(Request $r): void
+    {
+        $v = $this->cek($r, ['id' => 'required|string|max:20', 'pembaca' => 'nullable|integer|min:0|max:1000000', 'alasan' => 'required|string|max:1000'], ['pembaca' => 'Jumlah pembaca', 'alasan' => 'Alasan koreksi']);
+        $this->sasaran[] = $v['id'];
+        $this->dana()->koreksi($r->user(), $v['id'], isset($v['pembaca']) ? (int) $v['pembaca'] : null, $v['alasan']);
     }
 }

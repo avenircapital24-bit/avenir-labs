@@ -20,6 +20,7 @@ use App\Services\Cms\Modul;
 use App\Services\Cms\Rekam;
 use App\Services\Cms\Tulisan;
 use App\Services\Honor\HonorMitra;
+use App\Services\Honor\RekapHonor;
 use App\Services\Idx\IdxFinancialReportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -734,7 +735,7 @@ class TindakanController extends Controller
             if ($p->is_verified) {
                 throw new Tolak('Cabut dulu aksesnya, baru bisa dihapus.');
             }
-            if (DB::table('honor_nilai as n')->leftJoin('honor_batch as b', 'b.id', '=', 'n.batch_id')->where('n.user_id', $p->user_id)->where('n.status', 'disetujui')->where(fn ($q) => $q->whereNull('b.id')->orWhere('b.status', '!=', 'dibayar'))->exists()) {
+            if ($p->user_id && app()->make(RekapHonor::class)->belumLunas($p->user_id)) {
                 throw new Tolak('Mitra ini masih punya honor yang belum dibayar, jadi datanya belum bisa dihapus.');
             }
             $this->sasaran[] = 'mitra #'.$p->id;
