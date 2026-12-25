@@ -130,10 +130,11 @@ class RekapHonor
     {
         $semua = $this->tulisan();
         $aktif = DB::table('partners')->whereNotNull('user_id')->pluck('is_verified', 'user_id');
+        $no = DB::table('partners')->whereNotNull('user_id')->pluck('id', 'user_id');
         $batch = DB::table('honor_batch')->orderByDesc('periode')->orderBy('nama_mitra')->get();
 
         return [
-            'mitra' => $semua->groupBy('kunci')->map(fn ($l, $k) => ['id' => (string) $k, 'nama' => $l->first()['nama'], 'aktif' => (bool) ($aktif[$k] ?? false)] + $this->saldo($l))->sortBy('nama')->values()->all(),
+            'mitra' => $semua->groupBy('kunci')->map(fn ($l, $k) => ['id' => (string) $k, 'no' => $no[$k] ?? null, 'nama' => $l->first()['nama'], 'aktif' => (bool) ($aktif[$k] ?? false)] + $this->saldo($l))->sortBy('nama')->values()->all(),
             'batch' => $batch->map(fn ($b) => ['id' => (string) $b->id, 'j' => $b->jenis, 'kunci' => $b->user_id, 'nama' => $b->nama_mitra, 'periode' => $b->periode, 'jumlah' => (int) $b->jumlah, 'total' => (int) $b->total, 'ambang' => (int) $b->ambang, 'target' => $d->hari($b->target_transfer), 'dibuat' => $d->hari($b->created_at),
                 'status' => $b->status, 'transfer' => $d->hari($b->tanggal_transfer), 'ref' => (string) $b->bukti_ref, 'bukti' => $b->bukti_path ? '/admin/cms/honor/bukti/'.$b->id : null])->all(),
             'catatan' => DB::table('honor_catatan')->orderByDesc('id')->limit(300)->get()->map(fn ($c) => ['id' => (string) $c->id, 'objek' => $c->objek, 'no' => (int) $c->objek_id, 'aksi' => $c->aksi, 'alasan' => (string) $c->alasan, 'siapa' => $c->nama_oleh ?: 'Sistem', 'hari' => $d->hari($c->created_at), 'jam' => DasborData::pukul($c->created_at)])->all(),
