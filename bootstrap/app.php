@@ -73,7 +73,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request) use ($cms) {
             if ($cms($request)) {
                 // Admin melihat tempat gagalnya di kode kita (nama berkas dan baris saja), supaya penyebabnya bisa dicari tanpa membuka server
-                if ($response->getStatusCode() === 500 && $response instanceof \Illuminate\Http\JsonResponse && $request->user()?->hasRole('admin')) {
+                if ($response->getStatusCode() === 500 && $response instanceof \Illuminate\Http\JsonResponse && rescue(fn () => $request->user()?->hasRole('admin'), false, false)) {
                     $jejak = collect([['file' => $exception->getFile(), 'line' => $exception->getLine()], ...$exception->getTrace()])
                         ->first(fn ($x) => str_starts_with($x['file'] ?? '', app_path()));
                     $response->setData((array) $response->getData(true) + ['kode' => $jejak ? basename($jejak['file'], '.php').'-'.$jejak['line'] : class_basename($exception)]);

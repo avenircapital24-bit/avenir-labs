@@ -4,8 +4,10 @@ namespace Tests\Feature\Admin\Cms;
 
 use App\Services\Cms\DasborData;
 use App\Services\Cms\MenuData;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /** Data asli tidak selalu lengkap. Kolom yang boleh kosong harus benar-benar boleh kosong di semua halaman dashboard. */
@@ -65,6 +67,17 @@ class DataKosongTest extends CmsTestCase
 
         $r = $this->actingAs($this->admin)->getJson('/admin/cms/data')->assertStatus(500)->assertJsonStructure(['kode']);
         $this->assertStringNotContainsString('rahasia', $r->getContent());
-        $this->actingAs($this->tim)->getJson('/admin/cms/data')->assertStatus(500)->assertJsonMissing(['kode']);
+        $this->actingAs($this->tim)->getJson('/admin/cms/data')->assertStatus(500)->assertJsonMissingPath('kode');
+    }
+
+    /** Waktu database putus, akunnya sendiri tidak bisa dibaca. Jawabannya harus tetap JSON biasa. */
+    public function test_kegagalan_server_tetap_json_kalau_akun_tidak_bisa_dibaca(): void
+    {
+        config(['app.debug' => false]);
+        Log::spy();
+        $sesi = [Auth::guard('web')->getName() => $this->admin->id];
+        Schema::rename('users', 'users_x');
+
+        $this->withSession($sesi)->getJson('/admin/cms/data')->assertStatus(500)->assertJsonStructure(['message'])->assertJsonMissingPath('kode');
     }
 }
