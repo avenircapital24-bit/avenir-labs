@@ -32,14 +32,18 @@ class Akun extends Modul
 
     public function data(Request $request): array
     {
-        $v = $this->cek($request, ['q' => 'nullable|string|max:100', 'peran' => 'nullable|string|max:50', 'st' => 'nullable|string|max:20', 'ak' => 'nullable|in:sudah,belum', 'sebelum' => 'nullable|date_format:Y-m-d H:i:s']);
+        $v = $this->cek($request, ['q' => 'nullable|string|max:100', 'peran' => 'nullable|string|max:50', 'st' => 'nullable|string|max:20', 'ak' => 'nullable|in:sudah,belum', 'sebelum' => ['nullable', 'string', 'regex:/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\|[\w-]{1,36}$/D']]);
         $saring = Request::create('/', 'GET', array_filter([
             'search' => $v['q'] ?? null, 'role' => $v['peran'] ?? null, 'tab' => self::TAB[$v['st'] ?? ''] ?? 'semua', 'activation' => ['sudah' => 'verified', 'belum' => 'unverified'][$v['ak'] ?? ''] ?? null,
         ]));
-        $rows = app(UserController::class)->buildFilteredQuery($saring)->when($v['sebelum'] ?? null, fn ($q, $w) => $q->where('users.created_at', '<=', $w))->limit(self::BATAS + 1)->get();
+        // Akun hasil impor bisa punya waktu daftar yang sama persis, jadi lanjutannya memakai waktu dan id
+        $rows = app(UserController::class)->buildFilteredQuery($saring)->orderByDesc('users.id')->when($v['sebelum'] ?? null, function ($q, $x) {
+            [$waktu, $id] = explode('|', $x);
+            $q->where(fn ($w) => $w->where('users.created_at', '<', $waktu)->orWhere(fn ($s) => $s->where('users.created_at', $waktu)->where('users.id', '<=', $id)));
+        })->limit(self::BATAS + 1)->get();
 
         return [
-            'batas' => $rows->count() > self::BATAS ? (string) $rows->last()->created_at : null,
+            'batas' => $rows->count() > self::BATAS && $rows->last()->created_at ? $rows->last()->created_at.'|'.$rows->last()->id : null,
             'rows' => app(DasborData::class)->akunDicari($rows->pluck('id')->all()),
         ];
     }

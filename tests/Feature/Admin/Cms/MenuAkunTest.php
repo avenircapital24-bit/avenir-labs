@@ -52,14 +52,23 @@ class MenuAkunTest extends CmsTestCase
     public function test_lanjutan_daftar_dan_akun_tanpa_profil(): void
     {
         $baris = [];
-        for ($i = 0; $i < 203; $i++) {
-            $w = now()->subDays(3)->subMinutes($i);
+        for ($i = 0; $i < 405; $i++) {
+            $w = now()->subDays(3)->subMinutes($i > 390 ? $i : 0); // sebagian besar daftar di detik yang sama, seperti hasil impor
             $baris[] = ['id' => (string) Str::uuid(), 'name' => "Massal $i", 'email' => "massal$i@lokal.test", 'password' => 'x', 'created_at' => $w, 'updated_at' => $w];
         }
         DB::table('users')->insert($baris);
-        $r = $this->actingAs($this->admin)->getJson('/admin/cms/menu/member?q=Massal')->assertOk();
-        $sisa = $this->getJson('/admin/cms/menu/member?q=Massal&sebelum='.urlencode($r->json('batas')))->assertOk()->assertJsonPath('batas', null);
-        $this->assertCount(203, collect($r->json('rows'))->concat($sisa->json('rows'))->pluck('id')->unique());
+        $ids = [];
+        $batas = '';
+        for ($n = 0; $batas !== null && $n < 5; $n++) {
+            $r = $this->actingAs($this->admin)->getJson('/admin/cms/menu/member?q=Massal'.($batas ? '&sebelum='.urlencode($batas) : ''))->assertOk();
+            $ids = [...$ids, ...collect($r->json('rows'))->pluck('id')];
+            $batas = $r->json('batas');
+        }
+        $this->assertSame(3, $n);
+        $this->assertCount(405, array_unique($ids));
+        foreach (['2026-12-25 10:00:00', "2026-12-25 10:00:00|a' or 1", 'x|y'] as $x) {
+            $this->getJson('/admin/cms/menu/member?sebelum='.urlencode($x))->assertStatus(422);
+        }
     }
 
     public function test_aktivasi_bisa_dibatalkan_dan_dua_kali_tekan_tidak_membaliknya(): void

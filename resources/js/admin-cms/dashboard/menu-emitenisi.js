@@ -177,5 +177,7 @@ function lewatAlamat(menu, bagian, pola, buka) { const m = pola.exec(S.bag[menu]
 function lewatEmiten() { lewatAlamat('emiten', 'profil', /^(isi|lihat)(\w+)$/, (apa, r) => { const p = K('emiten')?.rows.find(x => x.id === r); if (apa === 'isi' && (p || r === 'baru')) return ACT.isiemiten(r); p ? openD('emiten', p.kode) : toast('Profil emitennya sudah nggak ada'); }); }
 for (const [m, t] of [['artikel', 'a'], ['katalog', 'r'], ['news', '']]) {
   const asli = KEL[m].isi;
-  KEL[m].isi = d => { lewatAlamat(m, '', /^(\d+)$/, r => { const x = cariBaris(m, t + r); x ? lakukan(L[m].buka ? L[m].buka(x) : `open:k:${m}:${r}`) : keluarHalaman(formTulis(t || 'n', r)); }); return asli(d); };
+  KEL[m].isi = d => { lewatAlamat(m, '', /^(\d+)$/, r => { const x = cariBaris(m, t + r); if (x) return lakukan(L[m].buka ? L[m].buka(x) : `open:k:${m}:${r}`);
+    if (L[m].jauh) return keluarHalaman(formTulis('n', r)); /* berita lama nggak semuanya ada di sini, jadi editornya yang mencari */
+    toast(`${m === 'artikel' ? 'Artikel' : 'Riset'}nya sudah nggak ada`); }); return asli(d); };
 }
