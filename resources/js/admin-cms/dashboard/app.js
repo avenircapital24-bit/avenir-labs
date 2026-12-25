@@ -286,6 +286,7 @@ function lukis(keep) {
 function render(keep) { lukis(keep); paintInsp(); }
 /* Alamat: #bagian, #kelompok-halaman, atau #kelompok-halaman-isi. Yang nggak dikenal jatuh ke bagiannya, lalu ke Ringkasan. */
 function route() {
+  if (!D) return; /* datanya belum datang: mulai() memanggilnya lagi */
   let a = location.hash.slice(1) || 'hari'; const pindah = Object.hasOwn(PINDAH, a) && PINDAH[a];
   if (pindah) { a = pindah[0]; pindah[1]?.(); try { history.replaceState(null, '', '#' + a); } catch { location.replace('#' + a); return; } }
   let [v, t = '', b] = a.split('-');
