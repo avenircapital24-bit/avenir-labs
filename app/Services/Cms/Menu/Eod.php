@@ -303,7 +303,8 @@ class Eod extends Modul
 
             return;
         }
-        $this->balasan = ['gagal' => 1, 'pesan' => ($token ? "Invezgo nggak punya data {$v['kode']} di rentang itu, $token token terpakai" : 'Invezgo menolak atau nggak menjawab. Cek kunci atau kuotanya').'. Nggak ada baris yang masuk'.($v['ulang'] ? ', dan data lama di rentang itu sudah terhapus' : '')];
+        $ditolak = DB::table('api_sync_logs')->where('id', '>', $log)->where('provider', 'invezgo')->whereIn('status', ['unauthorized', 'rate_limited', 'error'])->exists();
+        $this->balasan = ['gagal' => 1, 'pesan' => ($token && ! $ditolak ? "Invezgo nggak punya data {$v['kode']} di rentang itu, $token token terpakai" : 'Invezgo menolak atau nggak menjawab. Cek kunci atau kuotanya').'. Nggak ada baris yang masuk'.($v['ulang'] ? ', data lama di rentang itu tetap ada' : '')];
     }
 
     public function brokerUnggah(Request $r): void

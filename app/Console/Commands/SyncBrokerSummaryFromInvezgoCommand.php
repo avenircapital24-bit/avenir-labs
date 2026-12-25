@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\InvezgoApiService;
@@ -32,6 +33,48 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                             {--fresh     : Hapus data lama untuk range yang dipilih sebelum re-fetch.}';
 
     protected $description = 'Sync data Broker Summary dari Invezgo API ke tabel broker_summaries.';
+
+    /**
+     * Filter keluar kode waran dan indeks yang tidak memiliki broker summary di Invezgo.
+     */
+    public static function isSyncableStockCode(string $code): bool
+    {
+        return !str_contains($code, '-W')
+            && !str_contains($code, '.WS')
+            && !in_array($code, ['IHSG', 'COMPOSITE', 'NQ100'], true);
+    }
+
+    /**
+     * Tentukan apakah tanggal bursa masih perlu dijalankan sync broker summary.
+     * Mencegah false-skip jika data baru terisi sebagian (partial sync).
+     */
+    public static function needsSyncForDate(string $date, string $market = 'RG'): bool
+    {
+        $activeCodes = DB::table('stock_prices')
+            ->where('date', $date)
+            ->where('volume', '>', 0)
+            ->distinct()
+            ->pluck('kode')
+            ->filter(fn ($code) => self::isSyncableStockCode((string) $code))
+            ->values();
+
+        $activeCount = $activeCodes->count();
+        if ($activeCount === 0) {
+            return false;
+        }
+
+        $syncedCount = DB::table('broker_summaries')
+            ->where('date', $date)
+            ->where('market', $market)
+            ->whereIn('kode', $activeCodes)
+            ->distinct('kode')
+            ->count('kode');
+
+        // Toleransi 10% untuk emiten suspensi / 204 No Data; jika di bawah 90%, retry tetap berjalan
+        $requiredCount = max(1, (int) floor($activeCount * 0.9));
+
+        return $syncedCount < $requiredCount;
+    }
 
     public function handle(InvezgoApiService $invezgoApi, InvezgoQuotaNotificationService $quotaNotifier): int
     {
@@ -121,8 +164,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             }
 
             foreach ($tradedTickersOnDate as $code) {
-                // Filter waran dan indeks
-                if (str_contains($code, '-W') || str_contains($code, '.WS') || in_array($code, ['IHSG', 'COMPOSITE', 'NQ100'])) {
+                if (!self::isSyncableStockCode((string) $code)) {
                     continue;
                 }
                 $tasks[] = ['code' => $code, 'date' => $dStr];
@@ -146,15 +188,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $dStr = $task['date'];
             $bar->setMessage("{$code} ({$dStr})");
 
-            if ($fresh) {
-                $delQ = DB::table('broker_summaries')
-                    ->where('kode', $code)
-                    ->where('date', $dStr);
-                if ($market !== 'ALL') {
-                    $delQ->where('market', $market);
-                }
-                $delQ->delete();
-            } else {
+            if (!$fresh) {
                 // Pre-check data lokal: Jika data broker summary tanggal & market tersebut sudah ada, skip request API
                 $alreadyExistsQ = DB::table('broker_summaries')
                     ->where('kode', $code)
@@ -173,39 +207,58 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                 }
             }
 
-            $totalRequests++;
             $bar->advance();
 
-            // Proteksi Kuota Habis: Hentikan loop jika terkena 429 berturut-turut
-            if ($invezgoApi->getConsecutive429Count() >= 3) {
+            // Proteksi Paket Expired (401) atau Kuota Habis (429)
+            if ($invezgoApi->getConsecutive401Count() > 0) {
                 $this->newLine();
-                $this->error("🚨 TERDETEKSI HTTP 429: Kuota Token Invezgo API telah habis!");
+                $this->error("🚨 TERDETEKSI HTTP 401: Paket/Session Invezgo API expired atau tidak valid!");
+                $this->warn("Menghentikan loop penarikan data lebih awal dan mengirim notifikasi ke admin.");
+                break;
+            }
+
+            if ($invezgoApi->getConsecutive429Count() > 0) {
+                $this->newLine();
+                $this->error("🚨 TERDETEKSI HTTP 429: Rate limit atau batas kuota Invezgo API!");
                 $this->warn("Menghentikan loop penarikan data lebih awal untuk menghemat resource server.");
                 break;
             }
 
             try {
+                $beforeRequests = $invezgoApi->getRequestCount();
                 $rows = $invezgoApi->fetchBrokerSummary($code, $dStr, $dStr, 'all', $market);
+                $totalRequests += $invezgoApi->getRequestCount() - $beforeRequests;
 
                 if (empty($rows)) {
-                    $skipped++;
+                    $status = $invezgoApi->getLastResponseStatus();
+                    if ($status < 200 || $status >= 300) {
+                        $errors++;
+                        if (in_array($status, [401, 429], true) || $beforeRequests === $invezgoApi->getRequestCount()) break;
+                    } else {
+                        $skipped++;
+                    }
                     continue;
                 }
 
                 // Upsert ke database
-                $now = now()->toDateTimeString();
-                foreach (array_chunk($rows, 200) as $batch) {
-                    DB::table('broker_summaries')->upsert(
-                        array_map(fn($r) => array_merge($r, [
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ]), $batch),
-                        ['kode', 'date', 'broker_code', 'market'],
-                        ['buy_value', 'buy_lot', 'buy_freq', 'buy_avg',
-                         'sell_value', 'sell_lot', 'sell_freq', 'sell_avg',
-                         'updated_at']
-                    );
-                }
+                DB::transaction(function () use ($fresh, $code, $dStr, $market, $rows) {
+                    if ($fresh) {
+                        DB::table('broker_summaries')->where('kode', $code)->where('date', $dStr)->where('market', $market)->delete();
+                    }
+                    $now = now()->toDateTimeString();
+                    foreach (array_chunk($rows, 200) as $batch) {
+                        DB::table('broker_summaries')->upsert(
+                            array_map(fn($r) => array_merge($r, [
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ]), $batch),
+                            ['kode', 'date', 'broker_code', 'market'],
+                            ['buy_value', 'buy_lot', 'buy_freq', 'buy_avg',
+                             'sell_value', 'sell_lot', 'sell_freq', 'sell_avg',
+                             'updated_at']
+                        );
+                    }
+                });
 
                 $inserted += count($rows);
                 $success++;
@@ -252,7 +305,9 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                 DB::table('api_sync_logs')->insert([
                     'provider'     => 'invezgo',
                     'endpoint'     => '/analysis/summary/stock/batch',
-                    'status'       => ($invezgoApi->getConsecutive429Count() > 0) ? 'rate_limited' : 'success',
+                    'status'       => ($invezgoApi->getConsecutive401Count() > 0)
+                        ? 'unauthorized'
+                        : (($invezgoApi->getConsecutive429Count() > 0) ? 'rate_limited' : ($errors > 0 ? 'error' : 'success')),
                     'credits_used' => 0, // Credits per request sudah tercatat di InvezgoApiService
                     'started_at'   => Carbon::parse($startDate)->startOfDay(),
                     'completed_at' => now(),
@@ -266,7 +321,8 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
 
         // ── Evaluasi Sisa Kuota & Kirim Notifikasi Multi-Channel ──────────────────
         $hit429 = ($invezgoApi->getConsecutive429Count() > 0) || ($invezgoApi->getLastResponseStatus() === 429);
-        $quotaStatus = $quotaNotifier->getQuotaStatus($hit429);
+        $hit401 = ($invezgoApi->getConsecutive401Count() > 0) || ($invezgoApi->getLastResponseStatus() === 401);
+        $quotaStatus = $quotaNotifier->getQuotaStatus($hit429, $hit401);
 
         $this->newLine();
         $this->info("=== Status Kuota Invezgo API ===");
@@ -279,20 +335,21 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                 ['Estimasi Kebutuhan Harian', '~' . number_format($quotaStatus['daily_requirement'], 0, ',', '.') . ' Token / hari bursa'],
                 ['Daya Tahan Kuota',          '± ' . $quotaStatus['days_remaining'] . ' Hari Kerja Bursa'],
                 ['Cukup untuk Hari Kerja Besok?', $quotaStatus['is_sufficient_for_tomorrow'] ? '✅ YA (CUKUP)' : '❌ TIDAK (KURANG / HABIS)'],
-                ['Status Kuota',              $quotaStatus['status_label']],
+                ['Status API',                $quotaStatus['api_status']],
+                ['Status Monitoring',         $quotaStatus['status_label']],
             ]
         );
 
         // Kirim alert jika kuota tidak cukup untuk besok atau status warning/critical/exhausted
         if (!$quotaStatus['is_sufficient_for_tomorrow'] || $quotaStatus['status'] !== 'safe') {
             $contextMsg = "Sync Broker Summary: {$success} emiten sukses, {$errors} error, {$totalRequests} request.";
-            $notifyRes = $quotaNotifier->checkAndNotify($hit429, force: false, context: $contextMsg);
+            $notifyRes = $quotaNotifier->checkAndNotify($hit429, force: false, context: $contextMsg, hit401: $hit401);
             if ($notifyRes['notified']) {
                 $ch = $notifyRes['channels'];
                 $this->warn("📢 Notifikasi Alert Terkirim: Telegram=" . ($ch['telegram'] ? 'OK' : 'FAIL') . ", Email=" . ($ch['email'] ? 'OK' : 'FAIL') . ", Sistem=" . ($ch['system'] ? 'OK' : 'FAIL'));
             }
         }
 
-        return self::SUCCESS;
+        return $errors > 0 || $hit401 || $hit429 ? self::FAILURE : self::SUCCESS;
     }
 }
