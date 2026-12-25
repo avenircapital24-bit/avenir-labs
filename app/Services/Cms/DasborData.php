@@ -120,7 +120,7 @@ class DasborData
         $baca = $this->bacaan();
         $suka = fn (string $tabel, string $jenis, string $kelas) => DB::table($tabel)->where($jenis.'_type', $kelas)->groupBy($jenis.'_id')->selectRaw("{$jenis}_id as id, count(*) as n")->pluck('n', 'id');
         $kelas = ['a' => Article::class, 'r' => Research::class];
-        $mitra = DB::table('partners')->pluck('user_id')->flip();
+        $mitra = DB::table('partners')->whereNotNull('user_id')->pluck('user_id')->flip(); // user_id mitra jadi kosong kalau akunnya dihapus
         $terbit = $antrean = [];
         $terpisah = Tulisan::pilihanTerpisah();
 

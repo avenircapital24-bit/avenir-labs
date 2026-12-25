@@ -17,7 +17,7 @@ async function minta(url, o = {}) {
   if (r.status === 403) throw new Error('Akunmu nggak punya akses buat ini.');
   if (r.status === 413) throw new Error('Filenya terlalu besar buat server.');
   const d = await r.json().catch(() => null);
-  if (!r.ok || !d) throw new Error(d?.pesan || 'Gagal, server belum bisa memprosesnya. Belum ada yang berubah.');
+  if (!r.ok || !d) throw new Error(d?.pesan || 'Gagal, server belum bisa memprosesnya. Belum ada yang berubah.' + (d?.kode ? ` Kode: ${d.kode}.` : ''));
   return d;
 }
 const adaFile = v => v instanceof File || (Array.isArray(v) && v[0] instanceof File);

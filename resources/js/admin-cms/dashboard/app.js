@@ -363,7 +363,7 @@ const ro = new ResizeObserver(() => { const w = $('canvas').clientWidth; if (sus
 
 async function mulai() {
   $('canvas').innerHTML = kerangka();
-  try { D = await API.load(); } catch (e) { $('canvas').innerHTML = `<div class="top"><div><h2>Dashboard belum bisa dibuka</h2><p>${esc(e.message)}</p></div></div>${B(ic('sync') + 'Coba lagi', 'mulai', 'main')} <a class="btn" href="/admin/dashboard-lama">Dashboard lama</a>`; return; }
+  try { D = await API.load(); } catch (e) { $('canvas').innerHTML = `<div class="top"><div><h2>Dashboard belum bisa dibuka</h2><p>${esc(e.message)}</p></div></div><div class="gagal">${B(ic('sync') + 'Coba lagi', 'mulai', 'main')}<a class="btn" href="/admin/dashboard-lama">Dashboard lama</a></div>`; return; }
   S.kpi = load('kpi', 'mrr'); if (!metrik()[S.kpi]) S.kpi = 'mrr';
   /* Dimuat ulang waktu panel terbuka: panelnya sudah nggak ada, jadi langkahnya dibuang */
   if (history.state?.lapis) buangLapis();
