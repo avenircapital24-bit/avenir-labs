@@ -1,11 +1,11 @@
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { pasang } from '@/DataMakro/index.js';
 
 // Isi tab Pasar untuk Indonesia adalah Desk Brief, dimuat saat tabnya dibuka.
-const DeskBrief = defineAsyncComponent(() => import('@/Pages/DeskBrief/Index.vue'));
+const DeskBrief = shallowRef(null);
 
 const props = defineProps({ wilayah: { type: String, required: true } });
 
@@ -16,9 +16,11 @@ let lepas = null;
 async function muatPasar() {
   galat.value = false;
   try {
-    const r = await fetch('/dashboard-makro/pasar-saham-data', { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+    const [modul, r] = await Promise.all([import('@/Pages/DeskBrief/Index.vue'), fetch('/dashboard-makro/pasar-saham-data', { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })]);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    pasar.value = await r.json();
+    const isi = await r.json();
+    DeskBrief.value = modul.default;
+    pasar.value = isi;
   } catch { galat.value = true; }
 }
 
@@ -46,7 +48,7 @@ onBeforeUnmount(() => { hostPasar.value = null; lepas?.(); });
         <p class="wl-tengah"><button type="button" class="wl-tombol" @click="muatPasar">Coba lagi</button></p>
       </div>
       <div v-else-if="!pasar" class="wl-muat" role="status">Memuat data…</div>
-      <div v-else class="dm-pasar"><DeskBrief v-bind="pasar" bare /></div>
+      <div v-else class="dm-pasar"><component :is="DeskBrief" v-bind="pasar" bare menyatu /></div>
     </Teleport>
   </PublicLayout>
 </template>

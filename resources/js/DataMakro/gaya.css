@@ -1,7 +1,7 @@
 /* Data Makro memakai gaya Watchlist (.wl). Di sini hanya tambahannya. */
 .dm { padding-bottom: 32px; }
 .dm-kepala { align-items: center; margin-bottom: 12px; }
-.dm-wilayah { flex: none; } .dm-wilayah button { min-width: 104px; min-height: 40px; }
+.dm-kepala > .dm-wilayah { flex: none; gap: 0; flex-wrap: nowrap; } .dm-wilayah button { min-width: 104px; min-height: 40px; }
 .dm .dm-wilayah button[aria-pressed='true'] { background: var(--brand-primary); color: var(--brand-primary-ink); }
 
 /* Bilah tab menempel di bawah navbar situs */
@@ -14,6 +14,12 @@
 .dm-bagian { margin: 0 0 14px !important; } .dm-bagian button { min-height: 38px; padding-inline: 14px; }
 .dm-lanjut { display: flex; justify-content: space-between; gap: 10px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--wl-garis); }
 .dm-lanjut button { min-width: 150px; min-height: 52px; padding: 8px 14px; border: 1px solid var(--wl-garis); border-radius: 4px; background: var(--wl-dasar); font-size: 14px; font-weight: 600; text-align: left; } .dm-lanjut button:last-child:not(:first-child) { text-align: right; } .dm-lanjut button:hover { border-color: var(--wl-utama); } .dm-lanjut small { display: block; }
+
+/* Desk Brief di tab Pasar Indonesia: lebar dan latarnya sama dengan tab lain, navbar situs tidak bergeser. */
+.dm-pasar .deskbrief-page { background: transparent !important; }
+.dm-pasar .deskbrief-page > .phead { justify-content: flex-end; padding: 0 0 10px; border: 0; background: none; } .dm-pasar .phead > div:first-child, .dm-pasar .lastupd br, .dm-pasar .lastupd span { display: none; } .dm-pasar .lastupd { font-size: 12px; }
+.dm-pasar .deskbrief-page > .wrap { max-width: none; margin-top: 0; padding: 0; }
+body:has(.dm .dm-pasar) [data-app-topbar] { max-width: 1440px !important; margin-inline: auto !important; padding-inline: 24px !important; }
 
 /* Angka utama. Tanda panah berarti grafiknya bisa dibuka. */
 .dm-utama { grid-template-columns: repeat(6, minmax(0, 1fr)); } .dm-utama > div { position: relative; } .dm-utama small { overflow-wrap: anywhere; } .dm .wl-strip.dm-utama dd { font-size: 19px; }
@@ -36,13 +42,15 @@
 /* Grafik */
 .wl-svg .dm-batas { stroke: var(--wl-redup); stroke-dasharray: 3 4; } .wl-svg .dm-ref { stroke: var(--wl-sedang); stroke-dasharray: 5 4; } .dm-ket-ref { color: var(--wl-sedang); } .dm-ket-ref::before { content: ''; display: inline-block; width: 14px; margin-right: 5px; vertical-align: middle; border-top: 2px dashed; }
 .wl-svg .dm-sudut { opacity: .8; } .wl-svg .dm-titik { fill: var(--wl-tinta); } .dm-lingkar { stroke: var(--wl-utama); stroke-width: 1.5; }
-.wl-svg .dm-titik, .dm-peta text { paint-order: stroke; stroke: var(--wl-dasar); stroke-width: 3px; stroke-linejoin: round; }
+.wl-svg .dm-titik, .wl-svg .dm-sudut.kiri, .dm-peta text { paint-order: stroke; stroke: var(--wl-dasar); stroke-width: 3px; stroke-linejoin: round; }
 .dm-peta svg { cursor: default; } .dm-daratan { fill: none; stroke: var(--wl-garis); stroke-linecap: round; } .wl-svg text.naik { fill: var(--wl-naik); } .wl-svg text.turun { fill: var(--wl-turun); }
 .dm-dua-arah > div { display: grid; grid-template-columns: minmax(110px, 170px) 1fr 62px; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px; } .dm-dua-arah i { position: relative; height: 8px; } .dm-dua-arah i::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--wl-garis); } .dm-dua-arah i b { position: absolute; top: 0; bottom: 0; border-radius: 2px; } .dm-dua-arah i b.naik { left: 50%; background: var(--wl-naik); } .dm-dua-arah i b.turun { right: 50%; background: var(--wl-turun); } .dm-dua-arah em { font-style: normal; text-align: right; }
 .dm-korelasi .wl-tabel td, .dm-korelasi .wl-tabel th { padding: 2px; text-align: center; } .dm-korelasi .wl-tabel th { padding-block: 6px; } .dm-korelasi .wl-tabel td { border: 0; } .dm-korelasi i { display: block; min-width: 52px; padding: 7px 4px; border-radius: 3px; font-style: normal; font-size: 12px; color: var(--wl-tinta); } .dm-korelasi i.naik { background: color-mix(in srgb, var(--wl-naik) var(--k), transparent); color: var(--wl-tinta); } .dm-korelasi i.turun { background: color-mix(in srgb, var(--wl-turun) var(--k), transparent); color: var(--wl-tinta); } .dm-korelasi .wl-tabel td:first-child { padding-right: 10px; text-align: left; }
 
+@media (min-width: 1024px) { .dm-nav { padding-top: 8px; margin-top: -8px; } }
 @media (max-width: 1100px) { .dm-utama { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dm-tiga { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .dm-tiga { grid-template-columns: minmax(0, 1fr); } .dm-lebar-saja { display: none; } }
+@media (max-width: 639px) { body:has(.dm .dm-pasar) [data-app-topbar] { padding-inline: 12px !important; } }
 @media (max-width: 640px) {
   .dm-kepala { gap: 12px; } .dm-kepala > div:first-child { flex: 1 1 100%; } .dm-wilayah { width: 100%; } .dm-wilayah button { flex: 1; min-height: 44px; }
   .dm-nav { margin: 0 -14px 14px; padding: 0; } .dm-nav .wl-tab { margin: 0; padding-inline: 4px; } .dm-nav .wl-tab button { min-height: 48px; padding-inline: 12px; }
