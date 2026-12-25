@@ -192,10 +192,12 @@ class TickerController extends Controller
         $companyName = $request->company_name ?? $symbol;
         $currentPrice = $request->current_price;
         $pdfText = "";
+        $gagalBaca = []; // PDF yang rusak atau hasil pindai tanpa teks
 
         if ($request->has('pdf_base64') && is_array($request->pdf_base64)) {
-            foreach ($request->pdf_base64 as $base64) {
+            foreach ($request->pdf_base64 as $urutan => $base64) {
                 if (strlen($pdfText) > 100000) break;
+                $namaFile = 'PDF nomor ' . ((int) $urutan + 1);
                 try {
                     if (strpos($base64, ',') !== false) {
                         $base64 = explode(',', $base64)[1];
@@ -207,10 +209,13 @@ class TickerController extends Controller
 
                     $parser = new \Smalot\PdfParser\Parser();
                     $pdf = $parser->parseFile($tempPath);
-                    $pdfText .= "\n--- Document ---\n" . $pdf->getText();
+                    $teks = $pdf->getText();
+                    if (trim($teks) === '') $gagalBaca[] = $namaFile;
+                    $pdfText .= "\n--- Document ---\n" . $teks;
                     
                     unlink($tempPath);
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
+                    $gagalBaca[] = $namaFile;
                     \Log::error("PDF Base64 Parse error: " . $e->getMessage());
                 }
             }
@@ -222,11 +227,19 @@ class TickerController extends Controller
                 try {
                     $parser = new \Smalot\PdfParser\Parser();
                     $pdf = $parser->parseFile($file->path());
-                    $pdfText .= "\n--- Document ---\n" . $pdf->getText();
-                } catch (\Exception $e) {
+                    $teks = $pdf->getText();
+                    if (trim($teks) === '') $gagalBaca[] = $file->getClientOriginalName();
+                    $pdfText .= "\n--- Document ---\n" . $teks;
+                } catch (\Throwable $e) {
+                    $gagalBaca[] = $file->getClientOriginalName();
                     \Log::error("PDF Parse error: " . $e->getMessage());
                 }
             }
+        }
+
+        // Tanpa isi dokumennya, model akan mengarang angka. Jadi berhenti di sini dan sebutkan file yang nggak kebaca.
+        if ($gagalBaca) {
+            return response()->json(['message' => 'Teks di ' . implode(', ', $gagalBaca) . ' nggak kebaca. Filenya rusak atau hasil pindai. Ganti atau lepas filenya, lalu coba lagi.'], 422);
         }
 
         // Truncate to avoid massive payload overall

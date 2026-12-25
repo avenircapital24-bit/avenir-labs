@@ -7,9 +7,12 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class UsersExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize, WithStyles
+/** Semua kolomnya ditulis sebagai teks, jadi nomor HP tetap berawalan 0 dan nama tampil apa adanya */
+class UsersExport extends StringValueBinder implements WithCustomValueBinder, FromCollection, WithHeadings, WithMapping, ShouldAutoSize, WithStyles
 {
     protected $usersCollection;
 

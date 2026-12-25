@@ -142,4 +142,20 @@ class MenuAkunTest extends CmsTestCase
         $this->assertArrayNotHasKey('peran', $lain[$g->id]);
         $this->assertContains('tim_internal', $r->json('peranAda'));
     }
+
+    public function test_isi_unduhan_akun_ditulis_sebagai_teks(): void
+    {
+        $this->paket();
+        $this->akun('=RUSAK(', 'subscriber', ['is_subscriber' => true, 'subscription_package_id' => 'pro_bulan', 'subscription_ends_at' => now()->addDays(3)]);
+        $f = $this->actingAs($this->admin)->get('/admin/users/export?tab=subscriber_active')->assertOk()->baseResponse->getFile()->getPathname();
+        $l = \PhpOffice\PhpSpreadsheet\IOFactory::load($f)->getActiveSheet();
+        $ada = false;
+        foreach ($l->getRowIterator() as $baris) {
+            foreach ($baris->getCellIterator() as $sel) {
+                $this->assertContains($sel->getDataType(), ['s', 'inlineStr', 'null'], $sel->getCoordinate());
+                $ada = $ada || $sel->getValue() === '=RUSAK(';
+            }
+        }
+        $this->assertTrue($ada);
+    }
 }
