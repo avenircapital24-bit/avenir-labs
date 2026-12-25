@@ -2524,8 +2524,9 @@ function drawTrx(tk){
   const elB = $('trxBrokerDaily');
   if (elB) {
     const F = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
-    if (F && F.daily && F.daily.length) {
-      const lastDay = F.daily[F.daily.length - 1];
+    // Harga bisa lebih baru daripada broker summary, jadi yang dicari hari terakhir yang data brokernya sudah masuk.
+    const lastDay = ((F && F.daily) || []).filter(d => (d.brokers || []).some(b => (b.market || 'RG') === 'RG')).pop();
+    if (lastDay) {
       _setT('trxBrokerDailyHd', 'Aktivitas Harian (' + (lastDay.date || '') + ') · Net Beli dan Net Jual Broker');
       elB.innerHTML = flowSummaryDay(lastDay, F.registry || {});
     } else {
@@ -4165,6 +4166,21 @@ function refreshSelect2Options() {
 function renderFlow() {
   if (active) window.dispatchEvent(new CustomEvent('terminal-flow-tampil', { detail: { kode: active } }));
 }
+
+/* Arus asing untuk indikator grafik. Kalau data Flow emiten ini belum ada, diminta sekali ke TabFlow.vue lalu
+   indikatornya digambar ulang begitu datanya datang. */
+const _asingDiminta = new Set();
+function arusAsing(code) {
+  const F = FLOWDATA[code];
+  if (F && F.foreign) return F.foreign;
+  if (code && !_asingDiminta.has(code)) { _asingDiminta.add(code); setTimeout(() => window.dispatchEvent(new CustomEvent('terminal-flow-siapkan', { detail: { kode: code } })), 0); }
+  return [];
+}
+window.addEventListener('terminal-flow-siap', e => {
+  if (!AVC || e.detail.kode !== active) return;
+  const ind = AVC.state.inds.find(x => x.type === 'fflow' || x.type === 'fcum');
+  if (ind) AVC.updateInd(ind.id, {});
+});
 
 const FLB = {
   // Satuan Indonesia: rb, jt, M (miliar), T (triliun).
@@ -7553,10 +7569,10 @@ function indCompute(ind, D){
     case 'feps': return {lines:[{data:fundStep(D.dates,'eps'),color:ind.color}]};
     case 'fder': return {lines:[{data:fundStep(D.dates,'der'),color:ind.color}], fmt:x=>x.toFixed(2)+'×'};
 
-    // Net asing resmi bursa dalam rupiah. Terisi setelah data Flow emiten ini dimuat.
-    case 'fflow': { const m={}; ((FLOWDATA[active]||{}).foreign||[]).forEach(x=>m[x.date]=x.net);
+    // Net asing resmi bursa dalam rupiah.
+    case 'fflow': { const m={}; arusAsing(active).forEach(x=>m[x.date]=x.net);
       return {bars:{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null)}, fmt:x=>x.toFixed(0)+'M', zero:true}; }
-    case 'fcum': { const m={}; let s=0; ((FLOWDATA[active]||{}).foreign||[]).forEach(x=>{s+=x.net; m[x.date]=s;});
+    case 'fcum': { const m={}; let s=0; arusAsing(active).forEach(x=>{s+=x.net; m[x.date]=s;});
       return {lines:[{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null),color:ind.color}], fmt:x=>x.toFixed(0)+'M', zero:true}; }
 
     case 'vol':  return {bars:{data:v, byDir:true}, fmt:v=>v>=1e12?(v/1e12).toFixed(1)+'T':v>=1e9?(v/1e9).toFixed(1)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':Math.round(v)};
