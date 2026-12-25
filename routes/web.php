@@ -312,8 +312,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 // Authenticated Mitra Routes
 Route::middleware(['auth'])->prefix('mitra')->name('mitra.')->group(function () {
     // Route mitra lainnya yang butuh role 'mitra'
-    Route::middleware(['role:mitra'])->group(function () {
-        Route::get('/dashboard', [\App\Http\Controllers\MitraController::class, 'dashboard'])->name('dashboard');
+    Route::middleware(['role:mitra', \App\Http\Middleware\BukaMitraBaru::class])->group(function () {
+        require __DIR__ . '/mitra-dasbor.php';
         Route::post('articles/upload-editor-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadEditorImage'])->name('articles.upload-image');
         Route::post('articles/upload-base64-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
         Route::delete('articles/bulk-delete', [\App\Http\Controllers\Mitra\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');

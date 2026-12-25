@@ -106,7 +106,7 @@ class DasborData
             ->whereIn('roles.name', ['admin', 'superadmin'])->pluck('model_id')->unique()->values()->all();
     }
 
-    private function tanpaAdmin($query, string $kolom = 'user_id')
+    public function tanpaAdmin($query, string $kolom = 'user_id')
     {
         $admin = $this->idAdmin();
 

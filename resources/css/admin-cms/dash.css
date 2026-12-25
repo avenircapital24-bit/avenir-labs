@@ -605,3 +605,11 @@ teks-kaya.kosong::before{content:attr(data-kosong);position:absolute;inset:9px 1
 .blok .buka { background: var(--bg); }
 .blok .fields { padding: 6px 12px 12px; }
 .blok .buka > .alat { margin: 0; padding: 0 12px 12px; }
+/* Workspace mitra: satu tingkat menu, jadi di laptop cukup menu samping. Catatan editor tampil penuh di Beranda */
+.mitra .akun{margin-left:4px}
+.tumpuk{display:grid;align-content:start;gap:var(--gap);min-width:0}
+.revisi>li+li{margin-top:16px;padding-top:16px;border-top:1px solid var(--line2)}.revisi small{display:block;font-size:var(--fs-s);line-height:var(--lh-s);color:var(--mute)}.revisi .btn{margin-top:10px}
+.orang{display:flex;align-items:center;gap:12px;margin-bottom:8px}.orang>:first-child{flex:none;width:52px;height:52px;border-radius:var(--r2);object-fit:cover}.orang .face{font-size:18px;line-height:52px}.orang div{min-width:0;overflow-wrap:anywhere}.orang small{display:block;color:var(--mute)}
+.aksi-{display:flex;flex-wrap:wrap;gap:0 18px}
+.mitra .facts dd{min-width:0;overflow-wrap:anywhere}.mitra .facts dt{flex:none}
+@media (min-width:1200px){.mitra .menu-atas{display:none}.mitra .logo{margin-right:auto}}

@@ -13,6 +13,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/css/admin-cms/dash.css',
                 'resources/js/admin-cms/dashboard.js',
+                'resources/js/admin-cms/mitra.js',
                 'resources/css/admin-cms/form.css',
                 'resources/js/admin-cms/form.js',
                 'resources/js/admin-cms/email-alat.js',

@@ -15,9 +15,6 @@ class MitraController extends Controller
 {
     public function dashboard()
     {
-        $currentMonth = now()->month;
-        $currentYear = now()->year;
-
         /** @var \App\Models\User $user */
         $user = Auth::user()->load('partner');
         
@@ -37,21 +34,7 @@ class MitraController extends Controller
             $articles = [];
         }
         
-        $partnerProfile = \App\Models\PartnerProfile::where('user_id', $user->id)->first();
-        
-        $monthlyIncome = 0;
-        $cumulativeIncome = 0;
-
-        if ($partnerProfile) {
-            $monthlyIncome = $partnerProfile->payouts()
-                ->whereHas('period', function($q) use ($currentMonth, $currentYear) {
-                    $q->whereYear('period_month', $currentYear)
-                      ->whereMonth('period_month', $currentMonth);
-                })
-                ->sum('payout_amount');
-            
-            $cumulativeIncome = $partnerProfile->payouts()->sum('payout_amount');
-        }
+        [$monthlyIncome, $cumulativeIncome] = \App\Services\Mitra\Pendapatan::lama($user->id);
 
         return Inertia::render('Mitra/Dashboard', [
             'researches' => $researches,

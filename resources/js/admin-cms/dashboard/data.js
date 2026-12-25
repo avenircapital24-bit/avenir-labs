@@ -37,6 +37,7 @@ const API = {
   },
 };
 
+/*@admin*/
 /* Melengkapi data mentah: deret tayangan per tulisan dibuka jadi 365 hari, dan bagian yang nggak dikirim (khusus admin) diisi kosong */
 function siapkan(d) {
   const nol = () => new Array(N).fill(0);

@@ -101,8 +101,9 @@ class PublicAuthorFieldsTest extends TestCase
 
     public function test_partner_still_sees_own_bank_account_and_admin_still_sees_it_for_payouts(): void
     {
-        $this->actingAs($this->author)->get(route('mitra.profile'))->assertOk()->assertInertia(fn ($page) => $page
+        $this->actingAs($this->author)->get(route('mitra.profile', ['lama' => 1]))->assertOk()->assertInertia(fn ($page) => $page
             ->where('partner.bank_account_number', 'NILAI-REKENING-UJI')->where('partner.bank_name', 'NILAI-BANK-UJI')->where('user.email', 'penulis-uji@contoh.test'));
+        $this->getJson(route('mitra.cms.data'))->assertOk()->assertJsonPath('profil.rekening', 'NILAI-REKENING-UJI')->assertJsonPath('profil.bank', 'NILAI-BANK-UJI');
         $admin = User::factory()->create();
         $admin->assignRole('admin');
         $this->actingAs($admin)->get(route('admin.mitra.index', ['lama' => 1]))->assertOk()->assertInertia(fn ($page) => $page->where('mitra.data.0.bank_account_number', 'NILAI-REKENING-UJI'));

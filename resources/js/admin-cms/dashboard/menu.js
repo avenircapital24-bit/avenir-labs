@@ -8,10 +8,13 @@ const KEL = {}, L = {}, F = {}, AKSI = {};
 const K = id => D.kel[id];
 const kosongkan = () => ({ q: '', tab: null, f: {}, sort: null, dir: 1, n: 12, sel: new Set() });
 const lst = id => S.l[id] ||= kosongkan();
+/*@admin*/
 const SEKTOR = () => [...new Set([...(D.sectors || []).map(s => s.name), ...(K('emiten')?.rows || []).map(x => x.sektor)])].filter(Boolean).sort();
+/*@umum*/
 /* Status. Yang butuh perhatian berwarna (warn, down), yang sudah beres tenang (diam), jadi mata langsung ke yang perlu dikerjakan. Tulisannya selalu ada, jadi nggak bergantung warna. */
 const tag = (l, c = '') => `<span class="tag ${c}">${c === 'diam' ? ic('check') : '<i class="dot"></i>'}${esc(l)}</span>`;
 const cap = (l, c = '') => `<span class="cap ${c}">${esc(l)}</span>`;
+/*@admin*/
 /* Nama paket jadi lencana: Pro bergaris, Platinum penuh, gabungan memakai dua-duanya. Paket di luar itu memakai lencana netral. */
 function lencanaPaket(id) {
   const n = pkgOf(id).name, per = /bulanan|tahunan/i.exec(n)?.[0] || '', dasar = n.replace(/\([^)]*\)/g, '').replace(/\bavenir\b|\bbulanan\b|\btahunan\b/gi, '').replace(/\s+/g, ' ').trim();
@@ -22,6 +25,7 @@ function lencanaPaket(id) {
 const SEGERA = 7;
 const kelAkses = u => u > T + SEGERA ? 'aktif' : u > T ? 'segera' : 'habis';
 const AKSES = { aktif: ['Aktif', 'up'], segera: ['Segera habis', 'warn'], habis: ['Habis', 'mati'], lama: ['Pembayaran lama', 'mati'] };
+/*@umum*/
 /* Pembatas di dalam daftar, per hari atau per bulan. kol = kolom tanggalnya: kalau daftarnya diurutkan pakai kolom lain, pembatasnya hilang. */
 const perHari = f => x => [f(x), f(x) === T ? 'Hari ini' : f(x) === T - 1 ? 'Kemarin' : tglx(f(x))];
 const perBulan = f => x => { const d = at(f(x)); return [d.getUTCFullYear() * 12 + d.getUTCMonth(), `${BLNP[d.getUTCMonth()]} ${d.getUTCFullYear()}`]; };
