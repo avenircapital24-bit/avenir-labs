@@ -47,6 +47,7 @@ DET.qc = id => {
   return { title, lebar: true, body: `${kepala}
     ${n.tanpaNilai ? '<p class="say"><b class="warn">Terbit tanpa nilai.</b> Tulisan ini tayang sebelum nilainya disetujui. Honornya baru dihitung setelah kamu menilai dan menyetujuinya.</p>' : lamaTayang ? '<p class="say"><b class="warn">Sudah tayang sebelum sistem nilai ini ada.</b> Kalau disetujui, honornya ikut dihitung dan dibayar. Pastikan memang sudah diputuskan ikut.</p>' : ''}
     ${facts([...(n.target == null ? [] : [['Target keputusan', `<span class="${n.target < T ? 'warn' : ''}">${thn(n.target)}</span>`]]), ['Putaran revisi', `${n.putaran || 0} dari 2`], ['Aturan honor', n.khusus ? `Brief khusus ${rpx(a.khusus)}` : `${namaAturan(a)}, sejak ${thn(a.mulai)}`], ...(n.khusus ? [['Kesepakatan', esc(n.ketKhusus)]] : [])])}
+    <div id="qc-ai">${kotakAgen(id)}</div>
     <div class="qc-skor">${UNSUR.map(([k, l, b], i) => `<label for="qc-${k}"><span>${l}<small>bobot ${b}%</small></span><input class="in n" id="qc-${k}" type="text" inputmode="numeric" maxlength="3" autocomplete="off" value="${esc(n[k] ?? '')}" placeholder="0-100"></label>`).join('')}</div>
     <div class="qc-hasil" id="qc-hasil" aria-live="polite">${hasilNilai(id)}</div>
     <div id="qc-w-alasan" ${skorBerubah(v) ? '' : 'hidden'}><label class="label" for="qc-alasan">Alasan skornya diubah<span class="wajib"> wajib</span></label><input class="in" id="qc-alasan" maxlength="1000" autocomplete="off"></div>
@@ -56,6 +57,29 @@ DET.qc = id => {
     ${n.j === 'r' ? `<div class="qc-lain">${n.khusus ? `<button type="button" class="link" data-do="push:form:honorkhusus:${id}">Lepas tarif brief khusus</button>` : n.kualitas == null && a.khusus ? `<button type="button" class="link" data-do="push:form:honorkhusus:${id}">Ini brief khusus ${rpx(a.khusus)}</button>` : ''}${n.aturanAsli !== n.aturan ? `<button type="button" class="link" data-do="push:form:honorpenugasan:${id}">Pakai aturan yang berlaku waktu naskahnya masuk</button>` : Object.values(D.aturan).some(x => x.j === n.j && x.mulai != null && x.id < a.id && x.mulai <= a.mulai) ? `<button type="button" class="link" data-do="push:form:honorpenugasan:${id}">Penugasannya sebelum tanggal mulai aturan ini</button>` : ''}</div>` : ''}`,
   foot: baca + B('Simpan', 'qcsimpan:' + id) + (n.st === 'pending_approval' || q?.status === 'pending' ? (n.putaran < 2 ? B('Minta revisi', 'qcrevisi:' + id) : '') : '') + B('Tolak', 'push:form:honortolak:' + id, 'bad') + B('Setujui nilai', 'qcsetuju:' + id, 'main') };
 };
+/* Usulan AI. Cuma mengisi kolom yang masih kosong setelah editor menekan tombolnya, nggak pernah mencentang syarat dasar, menyimpan, atau menyetujui. */
+const agenSibuk = new Set();
+function kotakAgen(id) {
+  const g = D.agen, n = nilaiTulis(id); if (!g || !n) return '';
+  const u = g.usulan?.[id], sibuk = agenSibuk.has(id), minta_ = g.siap && g.sisa > 0;
+  const tombol = `<div class="qc-lain"><button type="button" class="btn" data-do="qcagen:${id}" ${sibuk || !minta_ ? 'disabled' : ''}>${sibuk ? 'AI sedang membaca naskah...' : u ? 'Baca lagi kalau naskahnya berubah' : 'Minta usulan AI'}</button></div>`;
+  const jatah = `<p class="bantu">${!g.siap ? 'Layanan AI-nya belum disambungkan di server.' : g.sisa ? `AI cuma mengusulkan, kamu yang memutuskan. Sisa ${g.sisa} dari ${g.batas} usulan bulan ini.` : `Jatah ${g.batas} usulan bulan ini sudah habis.`}</p>`;
+  if (!u) return `<div class="qc-ai"><h3>Usulan AI</h3>${jatah}${tombol}</div>`;
+  const beda = (k, v) => n[k] != null && v != null && n[k] !== v ? `, kamu ${n[k]}` : '';
+  return `<div class="qc-ai"><h3>Usulan AI</h3>
+    ${u.perintah.length ? `<p class="say"><b class="down">Ada kalimat yang mencoba mengatur penilaian.</b> Skornya jangan dipakai sebelum kamu baca sendiri: ${u.perintah.map(k => `“${esc(k)}”`).join(' ')}</p>` : ''}
+    ${u.yakin === 'rendah' ? `<p class="say"><b class="warn">AI nggak yakin.</b> ${esc(u.ragu) || 'Baca naskahnya sendiri sebelum memakai skornya.'}</p>` : ''}
+    <ul class="qc-usul">${UNSUR.map(([k, l]) => { const x = u.skor[k]; return `<li><b>${l}: ${x.skor ?? 'nggak ada skor'}${beda(k, x.skor)}</b><p>${esc(x.alasan)}</p>${x.kutipan.length ? x.kutipan.map(q => `<q>${esc(q)}</q>`).join('') : '<p class="warn">Kutipannya nggak ketemu di naskah, jadi skornya nggak dipakai.</p>'}</li>`; }).join('')}</ul>
+    ${u.syarat.length ? `<div><b class="warn">Perlu kamu cek sebelum mencentang syarat dasar</b><ul class="qc-usul">${u.syarat.map(x => `<li><b>${esc(GERBANG.find(([k]) => k === x.kode)?.[1] || x.kode)}</b><p>${esc(x.catatan)}</p>${x.kutipan ? `<q>${esc(x.kutipan)}</q>` : ''}</li>`).join('')}</ul></div>` : ''}
+    ${u.cek.length ? `<div><b>Cocokkan ke sumbernya</b><ul class="qc-usul">${u.cek.map(x => `<li><p>${esc(x)}</p></li>`).join('')}</ul></div>` : ''}
+    <p class="bantu">AI nggak membuka internet dan nggak melihat gambar atau grafik. ${esc(u.model)}, ${esc(u.kapan.slice(0, 16))}.</p>
+    ${u.perintah.length ? '' : `<div class="qc-lain"><button type="button" class="link" data-do="qcpakai:${id}">Isi kolom yang masih kosong dengan usulan ini</button></div>`}${jatah}${tombol}</div>`;
+}
+function pakaiAgen(id) {
+  const u = D.agen?.usulan?.[id]; if (!u || u.perintah.length || $('insp').dataset.key !== 'qc:' + id) return 0; let n = 0;
+  const isi = (k, v) => { const e = $('qc-' + k); if (e && !e.value.trim() && v != null && v !== '') { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); n++; } };
+  UNSUR.forEach(([k]) => isi(k, u.skor[k].skor)); isi('kekuatan', u.kekuatan); isi('perbaikan', u.perbaikan); return n;
+}
 const kirimanNilai = id => { const v = isianNilai(id); return { v, data: { id, rev: v.n.rev, ...Object.fromEntries(UNSUR.map((u, i) => [u[0], v.skor[i] === '' ? null : v.skor[i]])), gate: v.gate, kekuatan: v.kekuatan, perbaikan: v.perbaikan, catatan: v.catatan, perbaikan_final: v.final, alasan: v.alasan } }; };
 /* Isian diperiksa di sini dulu supaya yang kurang langsung dituju. Server memeriksanya lagi. */
 function cekNilai(id, lengkap) {
@@ -70,6 +94,17 @@ const lupaDraf = id => () => { delete DRAF['qc:' + id]; };
 YAKIN['nilai.setuju'] = id => { const n = nilaiTulis(id); if (!n) return; const v = isianNilai(id), q = hitungMutu(v.skor), a = aturanNo(n.aturan); if (q == null) return; return { judul: 'Setujui nilainya?', isi: `Nilai, honor mutu, dan versi naskah <b>${esc(n.judul)}</b> dikunci. Setelah ini cuma admin yang bisa mengoreksi, dengan alasan yang tercatat.`, fakta: [['Nilai mutu', q], [n.khusus ? 'Honor brief khusus' : 'Honor mutu', rpx(honorMutu(a, q, n.khusus))], ...(pakaiPembaca(a, n.khusus) ? [['Honor pembaca', `dihitung ${a.hari} hari setelah tayang`]] : [])], c: 'main', tombol: 'Setujui dan kunci', lakukan: () => change('nilai.setuju', kirimanNilai(id).data, `Nilai “${n.judul}” disetujui, ${q}`, 'Honor', lupaDraf(id)) }; };
 YAKIN['nilai.revisi'] = id => { const n = nilaiTulis(id); return n && { judul: `Minta revisi putaran ${n.putaran + 1}?`, isi: `<b>${esc(n.nama)}</b> dikirimi email berisi yang sudah kuat dan yang perlu diperbaiki. Revisi paling banyak 2 putaran.`, c: 'main', tombol: 'Minta revisi', lakukan: () => change('nilai.revisi', kirimanNilai(id).data, `Revisi “${n.judul}” diminta`, 'Honor', lupaDraf(id)) }; };
 Object.assign(ACT, {
+  qcpakai(id) { toast(pakaiAgen(id) ? 'Diisi dari usulan AI. Periksa dulu sebelum disimpan.' : 'Nggak ada kolom kosong yang bisa diisi'); },
+  async qcagen(id) {
+    if (agenSibuk.has(id)) return; const gambar = () => { if ($('insp').dataset.key === 'qc:' + id && $('qc-ai')) $('qc-ai').innerHTML = kotakAgen(id); };
+    agenSibuk.add(id); gambar();
+    try {
+      const { usulan, sisa } = await minta(`${RUTE.data.replace(/data$/, '')}honor/agen/${id}`, { method: 'POST', headers: { 'X-CSRF-TOKEN': CMS.csrf } });
+      if (Array.isArray(D.agen.usulan)) D.agen.usulan = {}; D.agen.usulan[id] = usulan; D.agen.sisa = sisa; agenSibuk.delete(id); gambar();
+      /* Nggak pernah mengisi kolom sendiri. Editor membaca alasannya dulu, lalu menekan tombolnya kalau setuju. */
+      toast(usulan.perintah.length || usulan.yakin === 'rendah' ? 'Usulannya ada, tapi baca dulu peringatannya' : 'Usulan AI sudah ada. Baca alasannya dulu.');
+    } catch (e) { agenSibuk.delete(id); gambar(); toast(e.message); }
+  },
   qcsimpan(id) { const d = cekNilai(id); if (d) change('nilai.simpan', d, `Nilai “${nilaiTulis(id).judul}” disimpan`, 'Honor', lupaDraf(id)); },
   qcrevisi(id) { if (cekNilai(id, true)) openD('yakin', 'nilai.revisi:' + id, true); },
   qcsetuju(id) {

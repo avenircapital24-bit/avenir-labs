@@ -19,6 +19,7 @@ Route::prefix('cms')->name('cms.')->group(function () {
     Route::get('/isi/{jenis}/{id}', [DataController::class, 'isi'])->whereIn('jenis', ['artikel', 'katalog', 'news'])->whereNumber('id')->name('isi');
     Route::post('/tindakan/{nama}', [TindakanController::class, 'jalankan'])->where('nama', '[a-z.]+')->name('tindakan');
 
+    Route::post('/honor/agen/{id}', [HonorController::class, 'agen'])->where('id', '[ra]\d+')->middleware('throttle:10,1')->name('honor.agen');
     Route::get('/honor/bukti/{id}', [HonorController::class, 'bukti'])->whereNumber('id')->name('honor.bukti');
     Route::get('/honor/rekap/{periode}', [HonorController::class, 'rekap'])->where('periode', '20\d\d-(0[1-9]|1[0-2])')->name('honor.rekap');
 

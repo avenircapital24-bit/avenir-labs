@@ -16,6 +16,11 @@ return [
     // false : kembali ke pembagian budget bulanan menurut tayangan. Catatan keduanya tidak saling menghapus.
     'honor_pedoman' => (bool) env('ADMIN_CMS_HONOR_PEDOMAN', true),
 
+    // Agen AI yang mengusulkan nilai tulisan mitra. Mati dari awal, karena naskah yang belum tayang dikirim ke penyedia AI dan tiap pemakaian berbayar.
+    // Sebelum dinyalakan: GEMINI_API_KEY harus dari proyek Google yang penagihannya aktif. Di kuota gratis, Google boleh memakai isi naskah untuk memperbaiki produknya.
+    'agen_nilai' => (bool) env('ADMIN_CMS_AGEN_NILAI', false),
+    'agen_nilai_batas' => (int) env('ADMIN_CMS_AGEN_NILAI_BATAS', 60), // paling banyak segini usulan sebulan, seluruh tim
+
     // Cara lama. Honor mitra bulan ini dan sesudahnya disetujui lewat dashboard. Bulan sebelumnya dibayar dengan cara lama, jadi tidak dimunculkan.
     'honor_mulai' => env('ADMIN_CMS_HONOR_MULAI', '2026-12'),
 
