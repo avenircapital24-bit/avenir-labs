@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { pasang } from '@/DataMakro/index.js';
+import { tahanGrafik } from '@/DataMakro/tahan.js';
 
 // Isi tab Pasar untuk Indonesia adalah Desk Brief, dimuat saat tabnya dibuka.
 const DeskBrief = shallowRef(null);
@@ -11,7 +12,7 @@ const props = defineProps({ wilayah: { type: String, required: true } });
 
 const akar = ref(null), hostPasar = ref(null), pasar = ref(null), galat = ref(false);
 const judul = computed(() => `Dashboard Makro ${props.wilayah === 'global' ? 'Global' : 'Indonesia'} | Avenir Research`);
-let lepas = null;
+let lepas = null, lepasTahan = null;
 
 async function muatPasar() {
   galat.value = false;
@@ -28,10 +29,10 @@ onMounted(() => {
   lepas = pasang(akar.value, {
     wilayah: props.wilayah,
     pindah: (w, tab) => router.visit(`/dashboard-makro/${w}#${tab}`, { preserveScroll: true }),
-    pasar: host => { hostPasar.value = host; muatPasar(); },
+    pasar: host => { hostPasar.value = host; lepasTahan?.(); lepasTahan = tahanGrafik(host); muatPasar(); },
   });
 });
-onBeforeUnmount(() => { hostPasar.value = null; lepas?.(); });
+onBeforeUnmount(() => { hostPasar.value = null; lepasTahan?.(); lepas?.(); });
 </script>
 
 <template>
