@@ -4,6 +4,7 @@ namespace App\Services\Cms;
 
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\CurrencyExchangeService;
 use App\Services\Honor\HonorMitra;
 use App\Services\Honor\RekapHonor;
 use Illuminate\Http\Request;
@@ -154,7 +155,7 @@ class MenuData
                     return [
                         'id' => $s->code, 'kode' => $s->code, 'nama' => $s->name ?: $s->code, 'sektor' => (string) $s->sector, 'sub' => (string) $s->sub_industry, 'isi' => count($ada[$s->code] ?? []), 'per' => $f[1] ?? '', 'uang' => $f ? (string) $f[2]->currency : '',
                         'rev' => $f ? $a($f[2]->revenue, $kali) : null, 'laba' => $f ? $a($f[2]->net_profit_parent ?? $f[2]->net_profit, $kali) : null, 'ekuitas' => $f ? $a($f[2]->total_equity, $kali) : null, 'eps' => $f ? $a($f[2]->eps) : null, 'bvps' => $f ? $a($f[2]->bvps) : null,
-                        'sesi' => (int) ($sesi[$s->code] ?? 0), 'syariah' => (bool) $s->is_sharia, 'logo' => (bool) $s->logo_url,
+                        'sesi' => (int) ($sesi[$s->code] ?? 0), 'syariah' => (bool) $s->is_sharia, 'logo' => (string) $s->logo_url, 'subkode' => (string) $s->sub_industry_code, 'lk' => (string) $s->fs_date, 'tutup' => (string) $s->fiscal_year_end,
                     ];
                 })->all(),
             ];
@@ -173,9 +174,9 @@ class MenuData
 
     private function mitra(): array
     {
-        return ['rows' => DB::table('partners')->join('users', 'users.id', '=', 'partners.user_id')->leftJoin('user_profiles as p', 'p.user_id', '=', 'users.id')->orderByDesc('partners.id')
+        return ['rows' => DB::table('partners')->leftJoin('users', 'users.id', '=', 'partners.user_id')->leftJoin('user_profiles as p', 'p.user_id', '=', 'users.id')->orderByDesc('partners.id')
             ->get(['partners.*', 'users.name', 'users.email', 'p.phone_number', 'p.position'])->map(fn ($x) => [
-                'id' => (string) $x->id, 'kunci' => $x->user_id, 'nama' => $x->name, 'email' => $x->email, 'hp' => (string) $x->phone_number, 'jabatan' => (string) $x->position, 'sertifikasi' => (string) $x->certification,
+                'id' => (string) $x->id, 'kunci' => (string) $x->user_id, 'nama' => $x->name ?: 'Akun terhapus', 'email' => (string) $x->email, 'yatim' => $x->name === null, 'hp' => (string) $x->phone_number, 'jabatan' => (string) $x->position, 'sertifikasi' => (string) $x->certification,
                 'spesialis' => implode(', ', array_filter((array) (json_decode((string) $x->specializations, true) ?: []), 'is_string')), 'link' => preg_match('~^https?://~i', (string) $x->portfolio_link) ? $x->portfolio_link : '', 'pdf' => $x->portfolio_pdf ? '/storage/'.ltrim(preg_replace('~^/?storage/~', '', $x->portfolio_pdf), '/') : '',
                 'bank' => (string) $x->bank_name, 'norek' => (string) $x->bank_account_number, 'atasnama' => (string) $x->bank_account_name, 'status' => $x->is_verified ? 'aktif' : ($x->revoked_at ? 'cabut' : 'lamar'), 'dicabut' => $this->data->hari($x->revoked_at), 'day' => $this->data->hari($x->created_at),
             ])->all()];
@@ -201,13 +202,22 @@ class MenuData
         return ['rows' => $rows];
     }
 
-    private function kurs(): array
+    private function kurs(Request $request): array
     {
+        /* Kurs hari ini dari penyedia, diminta terpisah supaya halamannya nggak ikut menunggu */
+        if ($request->has('kini')) {
+            $x = Cache::get('cms.kurs.kini') ?: app(CurrencyExchangeService::class)->getLatestLiveRate();
+            if ($x) {
+                Cache::put('cms.kurs.kini', $x, now()->addMinutes(30));
+            }
+
+            return ['kini' => $x ? ['n' => (float) $x['rate'], 'day' => $this->data->hari($x['date']), 'sumber' => (string) $x['source']] : null];
+        }
         $rows = DB::table('exchange_rates')->where('currency', 'USD')->where('target_currency', 'IDR')->orderByDesc('year')->orderByDesc('quarter')->get();
 
         return [
             'ubah' => $this->data->hari($rows->max('updated_at')),
-            'rows' => $rows->map(fn ($x) => ['id' => (string) $x->id, 'th' => (int) $x->year, 'k' => (int) $x->quarter, 'tutup' => (float) ($x->rate_closing ?: $x->rate), 'rata' => (float) ($x->rate_avg ?: $x->rate_closing ?: $x->rate), 'sumber' => (string) $x->source, 'day' => $this->data->hari($x->period_date)])->all(),
+            'rows' => $rows->map(fn ($x) => ['id' => (string) $x->id, 'th' => (int) $x->year, 'k' => (int) $x->quarter, 'tutup' => (float) ($x->rate_closing ?: $x->rate), 'rata' => (float) ($x->rate_avg ?: $x->rate_closing ?: $x->rate), 'sumber' => (string) $x->source, 'day' => $this->data->hari($x->period_date), 'ubah' => $this->data->hari($x->updated_at), 'jam' => DasborData::pukul($x->updated_at)])->all(),
         ];
     }
 

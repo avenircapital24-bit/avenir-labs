@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Admin\Cms;
 
+use Illuminate\Support\Facades\DB;
+
 class HakAksesTest extends CmsTestCase
 {
     public function test_hanya_admin_dan_tim_internal_yang_bisa_membuka(): void
@@ -26,14 +28,14 @@ class HakAksesTest extends CmsTestCase
         foreach (['members', 'akunLain', 'pendings', 'pool', 'log', 'budget'] as $k) {
             $this->assertArrayNotHasKey($k, json_decode($isi, true));
         }
-        foreach (['pembayaran', 'mitra', 'tim', 'emiten', 'kurs', 'setting'] as $menu) {
+        foreach (['pembayaran', 'mitra', 'tim', 'emiten', 'kurs', 'setting', 'member', 'emitenisi'] as $menu) {
             $this->getJson('/admin/cms/menu/'.$menu)->assertForbidden();
         }
     }
 
     public function test_tindakan_khusus_admin_ditolak_buat_tim_internal(): void
     {
-        $aksi = ['payment.verify', 'payment.reject', 'member.remind', 'account.update', 'package.update', 'promo.extend', 'promo.keep', 'target.set', 'pool.approve', 'pool.budget', 'emiten.create', 'emiten.update', 'emiten.import', 'emiten.delete', 'rate.create', 'rate.update', 'mitra.approve', 'mitra.revoke', 'mitra.update', 'mitra.delete', 'team.create', 'team.update', 'tim.delete', 'setting.update', 'setting.bank', 'setting.maintenance', 'page.update'];
+        $aksi = ['payment.verify', 'payment.reject', 'member.remind', 'account.update', 'package.update', 'promo.extend', 'promo.keep', 'target.set', 'pool.approve', 'pool.budget', 'emiten.create', 'emiten.update', 'emiten.import', 'emiten.delete', 'rate.create', 'rate.update', 'mitra.approve', 'mitra.revoke', 'mitra.update', 'mitra.delete', 'team.create', 'team.update', 'tim.delete', 'setting.update', 'setting.bank', 'setting.maintenance', 'page.update', 'account.active', 'account.role', 'member.delete', 'emiten.lengkap', 'emiten.kait', 'emiten.ai'];
         foreach ($aksi as $a) {
             $this->lakukan($a, [], $this->tim)->assertForbidden();
             $this->lakukan($a.'.undo', ['ref' => 1], $this->tim)->assertForbidden();
@@ -92,6 +94,28 @@ class HakAksesTest extends CmsTestCase
         }
         foreach (array_keys($admin) as $lama) {
             $this->actingAs($this->tim)->get("/admin/$lama")->assertForbidden();
+        }
+    }
+
+    public function test_alamat_rincian_yang_lama_membuka_panel_yang_sama(): void
+    {
+        $baru = route('admin.dashboard');
+        $e = DB::table('tickers')->insertGetId(['symbol' => 'BBRI', 'company_name' => 'BRI', 'sector' => 'Financials', 'created_at' => now(), 'updated_at' => now()]);
+        $p = DB::table('pages')->insertGetId(['title' => 'Tentang', 'slug' => 'tentang-uji', 'created_at' => now(), 'updated_at' => now()]);
+        [$a, $r, $b] = [$this->artikel(), $this->riset(), $this->berita()];
+        $tim = ["articles/$a" => "#kelola-artikel-$a", "katalog-riset/$r" => "#kelola-katalog-$r", "news/$b" => "#kelola-news-$b"];
+        $admin = ['emitens/create' => '#kelola-emiten-isibaru', "emitens/$e/edit" => "#kelola-emiten-isi$e", "emitens/$e" => "#kelola-emiten-lihat$e", 'pages/create' => '#kelola-setting-halamanbaru', "pages/$p/edit" => "#kelola-setting-halaman$p", "pages/$p" => "#kelola-setting-halaman$p"];
+        foreach ($tim + $admin as $lama => $ke) {
+            $this->actingAs($this->admin)->get("/admin/$lama")->assertRedirect($baru.$ke);
+        }
+        foreach ($tim as $lama => $ke) {
+            $this->actingAs($this->tim)->get("/admin/$lama")->assertRedirect($baru.$ke);
+        }
+        foreach (array_keys($admin) as $lama) {
+            $this->actingAs($this->tim)->get("/admin/$lama")->assertForbidden();
+        }
+        foreach (['emitens/create', "emitens/$e/edit", "pages/$p/edit"] as $lama) {
+            $this->actingAs($this->admin)->get("/admin/$lama?lama=1")->assertOk();
         }
     }
 

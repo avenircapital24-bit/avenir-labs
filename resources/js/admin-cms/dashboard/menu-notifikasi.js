@@ -69,7 +69,7 @@ DET.notifkirim = id => {
   if (h.galat || h.pesan || !h.n) return { title: judul, body: `<p class="say"><b class="warn">Belum bisa.</b> ${esc(h.galat || h.pesan || 'Nggak ada penerimanya.')}</p>`, foot: kembali };
   const campur = ['Mitra & Subscriber Aktif', 'User Trial'].includes(x.kelompok) && !x.emails.length;
   return {
-    title: judul, body: `<div><p class="big">${orangKirim(h.n)}</p><p>${esc(sasaran(x))}</p></div>${campur ? `<ul class="checks"><li class="no">${ic('need')}<span>Server belum memisahkan kelompok ini. Emailnya terkirim ke semua akun, bukan cuma ${esc(TUJUAN_NOTIF[x.kelompok][0].toLowerCase())}</span></li></ul>` : ''}
+    title: judul, body: `<div><p class="big">${orangKirim(h.n)}</p><p>${esc(sasaran(x))}</p></div>${campur || AWAS_DEMO ? `<ul class="checks">${[AWAS_DEMO, campur ? `Server belum memisahkan kelompok ini. Emailnya terkirim ke semua akun, bukan cuma ${esc(TUJUAN_NOTIF[x.kelompok][0].toLowerCase())}` : ''].filter(Boolean).map(t => `<li class="no">${ic('need')}<span>${t}</span></li>`).join('')}</ul>` : ''}
       <p class="say"><b>${esc(x.judul)}</b> ${baru ? `langsung tampil di lonceng situs buat semua pengunjung, dan emailnya langsung dikirim${x.day > T ? ` hari ini juga, walaupun tanggalnya ${tgl(x.day)}` : ''}.` : 'dikirim lagi lewat email, termasuk ke orang yang dulu sudah menerima.'} Email yang sudah dikirim <b>nggak bisa ditarik</b>.</p>
       ${facts([['Tipe', esc(x.kat)], ['Link', esc(x.url || 'halaman depan situs')], ...(baru ? [['Tanggal di lonceng', `${thn(x.day)}, ${esc(x.jam)}`]] : []), ['Selesai terkirim', lamaKirim(h.n)]])}`,
     foot: kembali + B(`Kirim ke ${orangKirim(h.n)}`, 'notif.kirim:' + id, 'main'),

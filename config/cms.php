@@ -42,5 +42,7 @@ return [
         App\Services\Cms\Menu\Notifikasi::class,
         App\Services\Cms\Menu\OrderDesk::class,
         App\Services\Cms\Menu\Makro::class,
+        App\Services\Cms\Menu\Akun::class,
+        App\Services\Cms\Menu\ProfilEmiten::class,
     ],
 ];

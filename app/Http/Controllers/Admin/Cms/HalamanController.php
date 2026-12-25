@@ -65,6 +65,8 @@ class HalamanController extends Controller
         return [
             'csrf' => csrf_token(),
             'pedoman' => HonorMitra::aktif(),
+            // Bukan situs asli: konfirmasi kirim email mengingatkan bahwa alamat penerimanya bisa asli
+            'demo' => $request->getHost() === 'demo.researchavenir.com' || ! app()->isProduction(),
             'saya' => ['nama' => $user->name, 'email' => $user->email, 'admin' => $user->hasRole('admin')],
         ];
     }

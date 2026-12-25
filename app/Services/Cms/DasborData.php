@@ -437,10 +437,10 @@ class DasborData
         $kini = now()->toDateTimeString();
         $bayar = DB::table('payment_submissions')->where('nominal', '>', 0)->where('paket', '!=', 'trial')->orderByRaw('coalesce(verified_at, submitted_at, created_at)')->get()->groupBy('status');
         $lunas = ($bayar['verified'] ?? collect())->groupBy('user_id');
-        $khusus = DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')->whereIn('roles.name', ['admin', 'superadmin', 'editor', 'tim_internal', 'mitra'])->pluck('model_id')->flip();
-        $akun = DB::table('users')->leftJoin('user_profiles as p', 'p.user_id', '=', 'users.id')
-            ->select('users.id', 'users.name', 'users.email', 'users.email_verified_at', 'users.created_at', 'p.phone_number', 'p.is_subscriber', 'p.subscription_package_id as paket', 'p.subscription_ends_at as habis');
-        $pernahTrial = DB::table('trial_email_history')->whereNotNull('first_trial_at')->pluck('email_lower')->flip();
+        $peran = $this->peran();
+        $khusus = array_filter($peran, fn ($l) => array_intersect($l, ['admin', 'superadmin', 'editor', 'tim_internal', 'mitra']));
+        $akun = $this->kueriAkun();
+        $pernahTrial = DB::table('trial_email_history')->whereNotNull('first_trial_at')->pluck('first_trial_at', 'email_lower')->all();
 
         /* Yang pernah bayar, dibaca per kelompok supaya aman untuk ribuan akun */
         $data = collect();
@@ -459,7 +459,7 @@ class DasborData
             foreach ($l as $x) {
                 $d = $this->hari($x->verified_at ?: $x->created_at);
                 $ujung = max($ujung, $d) + max(1, (int) $x->durasi_hari);
-                $pays[] = ['day' => $d, 'pkg' => $x->paket, 'price' => (int) $x->nominal, 'bln' => self::bulan((int) $x->durasi_hari), 'until' => $ujung];
+                $pays[] = ['day' => $d, 'pkg' => $x->paket, 'price' => (int) $x->nominal, 'bln' => self::bulan((int) $x->durasi_hari), 'until' => $ujung, 'hari' => (int) $x->durasi_hari, 'kirim' => $this->hari($x->submitted_at ?: $x->created_at), 'jam' => self::pukul($x->submitted_at ?: $x->created_at)];
             }
             $punya = $u && $u->is_subscriber && $u->paket !== 'trial';
             $sampai = ! $u ? min($ujung, self::T) : ($punya && ! $u->habis ? self::SELAMANYA : ($u->habis ? $this->sampai($u->habis, $kini) : min($ujung, self::T)));
@@ -477,25 +477,68 @@ class DasborData
                 'id' => $uid, 'name' => $u->name ?? ($l->last()->user_nama ?: 'Akun terhapus'), 'email' => $u->email ?? (string) $l->last()->user_email, 'hp' => (string) ($u->phone_number ?? ''), 'aktif' => (bool) ($u->email_verified_at ?? false),
                 'pays' => $pays, 'start' => $pays[0]['day'], 'until' => $sampai, 'reads' => $r['n'] ?? 0, 'seen' => isset($r['akhir']) ? self::T - $r['akhir'] : null, 'via' => $r['via'] ?? null,
                 'reminded' => $pengingat && $u && $u->habis && (string) $pengingat->untuk_masa === (string) $u->habis ? $this->hari($pengingat->created_at) : null,
-            ];
+            ] + ($u ? ['gabung' => $this->hari($u->created_at)] + $this->ciriAkun($u, $peran, $pernahTrial) : []);
         }
 
         $lain = (clone $akun)->whereNotIn('users.id', DB::table('payment_submissions')->where('status', 'verified')->where('nominal', '>', 0)->where('paket', '!=', 'trial')->whereNotNull('user_id')->select('user_id'))
-            ->orderByDesc('users.created_at')->limit(10000)->get()->reject(fn ($u) => isset($khusus[$u->id]))->map(function ($u) use ($kini, $pernahTrial) {
-                $jalan = $u->is_subscriber && (! $u->habis || $u->habis >= $kini);
-                $st = $jalan ? ($u->paket === 'trial' ? 'trial' : 'akses') : ($u->habis || isset($pernahTrial[strtolower($u->email)]) ? 'bekas' : 'gratis');
+            ->orderByDesc('users.created_at')->limit(self::AKUN_MAKS)->get();
+        $penuh = $lain->count() === self::AKUN_MAKS;
+        $lain = $lain->reject(fn ($u) => isset($khusus[$u->id]))->map(fn ($u) => $this->barisAkun($u, $kini, $peran, $pernahTrial))->values()->all();
 
-                return ['id' => $u->id, 'nama' => $u->name, 'email' => $u->email, 'hp' => (string) $u->phone_number, 'aktif' => (bool) $u->email_verified_at, 'st' => $st, 'pkg' => $u->paket, 'gabung' => $this->hari($u->created_at), 'sampai' => $jalan && ! $u->habis ? self::SELAMANYA : ($u->habis ? $this->sampai($u->habis, $kini) : null)];
-            })->values()->all();
-
-        $kirim = fn ($x) => ['id' => $x->id, 'm' => $x->user_id, 'nama' => $x->user_nama ?: null, 'email' => $x->user_email, 'pkg' => $x->paket, 'harga' => (int) $x->nominal, 'hari' => (int) $x->durasi_hari, 'bukti' => $this->bukti($x)];
+        $kirim = fn ($x) => ['id' => $x->id, 'm' => $x->user_id, 'nama' => $x->user_nama ?: null, 'email' => $x->user_email, 'pkg' => $x->paket, 'harga' => (int) $x->nominal, 'hari' => (int) $x->durasi_hari, 'kirim' => $this->hari($x->submitted_at ?: $x->created_at), 'pukul' => self::pukul($x->submitted_at ?: $x->created_at), 'bukti' => $this->bukti($x)];
 
         return [
-            'members' => $anggota, 'akunLain' => $lain,
+            'members' => $anggota, 'akunLain' => $lain, 'akunPenuh' => $penuh, 'peranAda' => DB::table('roles')->orderBy('name')->pluck('name')->unique()->values()->all(),
             'pendings' => ($bayar['pending'] ?? collect())->map(fn ($x) => $kirim($x) + ['jam' => max(0, (int) Carbon::parse($x->submitted_at ?: $x->created_at)->diffInHours(now(), true)), 'day' => $this->hari($x->submitted_at ?: $x->created_at)])->values()->all(),
             'ditolak' => ($bayar['rejected'] ?? collect())->map(fn ($x) => $kirim($x) + ['day' => $this->hari($x->verified_at ?: $x->updated_at), 'alasan' => (string) $x->admin_notes])->reverse()->values()->all(),
             'bukti' => (object) ($bayar['verified'] ?? collect())->mapWithKeys(fn ($x) => [$x->user_id.'|'.$this->hari($x->verified_at ?: $x->created_at) => $this->bukti($x)])->filter()->all(),
         ];
+    }
+
+    /** Akun yang belum pernah bayar dikirim sebanyak ini, yang terbaru dulu. Selebihnya dicari lewat Menu\Akun. */
+    private const AKUN_MAKS = 10000;
+
+    private function kueriAkun()
+    {
+        return DB::table('users')->leftJoin('user_profiles as p', 'p.user_id', '=', 'users.id')
+            ->select('users.id', 'users.name', 'users.email', 'users.email_verified_at', 'users.created_at', 'p.phone_number', 'p.position', 'p.is_subscriber', 'p.subscription_package_id as paket', 'p.subscription_ends_at as habis');
+    }
+
+    /** id akun => nama perannya. Peran user nggak ikut, karena itu bawaan semua akun. */
+    private function peran(?array $ids = null): array
+    {
+        $o = [];
+        foreach (DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')->where('roles.name', '!=', 'user')->when($ids !== null, fn ($q) => $q->whereIn('model_id', $ids))->orderBy('roles.name')->get(['model_id', 'roles.name']) as $x) {
+            $o[$x->model_id][] = $x->name;
+        }
+
+        return $o;
+    }
+
+    /** Cuma yang ada isinya yang dikirim, supaya daftar ribuan akun tetap ringan */
+    private function ciriAkun(object $u, array $peran, array $trial): array
+    {
+        return array_filter(['peran' => $peran[$u->id] ?? null, 'jabatan' => (string) $u->position, 'trial' => $this->hari($trial[strtolower((string) $u->email)] ?? null)], fn ($v) => $v !== null && $v !== '');
+    }
+
+    /** Satu akun yang belum pernah bayar: gratis, trial, bekas (trial atau aksesnya habis), atau akses (diberi tanpa pembayaran) */
+    private function barisAkun(object $u, string $kini, array $peran, array $trial): array
+    {
+        $jalan = $u->is_subscriber && (! $u->habis || $u->habis >= $kini);
+        $st = $jalan ? ($u->paket === 'trial' ? 'trial' : 'akses') : ($u->habis || isset($trial[strtolower((string) $u->email)]) ? 'bekas' : 'gratis');
+
+        return ['id' => $u->id, 'nama' => $u->name, 'email' => $u->email, 'hp' => (string) $u->phone_number, 'aktif' => (bool) $u->email_verified_at, 'st' => $st, 'pkg' => $u->paket, 'gabung' => $this->hari($u->created_at), 'sampai' => $jalan && ! $u->habis ? self::SELAMANYA : ($u->habis ? $this->sampai($u->habis, $kini) : null)] + $this->ciriAkun($u, $peran, $trial);
+    }
+
+    /** Akun yang dicari di server, bentuknya sama dengan akunLain. Urutannya mengikuti $ids. */
+    public function akunDicari(array $ids): array
+    {
+        $rows = $this->kueriAkun()->whereIn('users.id', $ids)->get()->unique('id')->keyBy('id');
+        $trial = DB::table('trial_email_history')->whereNotNull('first_trial_at')->whereIn('email_lower', $rows->map(fn ($u) => strtolower((string) $u->email))->values())->pluck('first_trial_at', 'email_lower')->all();
+        $peran = $this->peran($ids);
+        $kini = now()->toDateTimeString();
+
+        return collect($ids)->unique()->filter(fn ($id) => isset($rows[$id]))->map(fn ($id) => $this->barisAkun($rows[$id], $kini, $peran, $trial))->values()->all();
     }
 
     /** Akses yang habis hari ini tapi jamnya belum lewat masih dihitung aktif, sama dengan pemeriksaan di situs */
