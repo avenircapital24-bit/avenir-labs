@@ -6,7 +6,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
+use Throwable;
 
 /**
  * Hasil hitung halaman Watchlist: satu folder per versi, dan aktif.json yang menunjuk versi yang dipakai.
@@ -14,6 +16,21 @@ use Symfony\Component\Process\Process;
  */
 class WatchlistStore
 {
+    /** Kode galat susun() yang ditolak karena hitungan lain masih memegang kunci. Bukan kegagalan. */
+    public const SEDANG_BERJALAN = 409;
+
+    /** Halaman mana yang dipakai: WATCHLIST_VERSI, dan bila tidak diisi versi 3 hanya di Demo. */
+    public static function dipakai(): bool
+    {
+        return (int) (config('services.watchlist.versi') ?: (self::diDemo() ? 3 : 2)) === 3;
+    }
+
+    /** Di konsol, host permintaan berasal dari APP_URL. */
+    public static function diDemo(): bool
+    {
+        return request()->getHost() === 'demo.researchavenir.com';
+    }
+
     private function dir(string $path = ''): string
     {
         return storage_path('app/watchlist-v3'.($path === '' ? '' : "/$path"));
@@ -33,6 +50,29 @@ class WatchlistStore
         $path = $versi ? $this->dir("$versi/meta.json") : null;
 
         return $path && File::exists($path) ? ['versi' => $versi, ...json_decode(File::get($path), true)] : null;
+    }
+
+    /** @return array{siap: bool, berjalan: bool, gagal: array{kode: string, pesan: string, jam: string}|null} */
+    public function keadaan(): array
+    {
+        $gagal = $this->dir('gagal.json');
+
+        return [
+            'siap' => $this->meta() !== null,
+            'berjalan' => $this->terkunci(),
+            'gagal' => File::exists($gagal) ? json_decode(File::get($gagal), true) : null,
+        ];
+    }
+
+    private function terkunci(): bool
+    {
+        if (! File::exists($this->dir('kunci')) || ! ($kunci = @fopen($this->dir('kunci'), 'r'))) {
+            return false;
+        }
+        $bebas = flock($kunci, LOCK_SH | LOCK_NB);
+        fclose($kunci);
+
+        return ! $bebas;
     }
 
     /** @return array{0: string, 1: string}|null isi terkompresi gzip dan ETag */
@@ -76,11 +116,21 @@ class WatchlistStore
         $kunci = fopen($this->dir('kunci'), 'c');
         if (! flock($kunci, LOCK_EX | LOCK_NB)) {
             fclose($kunci);
-            throw new RuntimeException('Perhitungan Watchlist lain masih berjalan.');
+            throw new RuntimeException('Perhitungan Watchlist lain masih berjalan.', self::SEDANG_BERJALAN);
         }
 
         try {
-            return $this->hitung($exporter, $ulangPicks);
+            $hasil = $this->hitung($exporter, $ulangPicks);
+            File::delete($this->dir('gagal.json'));
+
+            return $hasil;
+        } catch (Throwable $e) {
+            // Kode pendek untuk pengunjung. Pesannya hanya dikirim ke admin.
+            File::put($this->dir('gagal.json'), json_encode([
+                'kode' => 'WL-'.Str::upper(substr(hash('sha256', get_class($e).$e->getFile().$e->getLine()), 0, 5)),
+                'pesan' => Str::limit($e->getMessage(), 500), 'jam' => now()->toIso8601String(),
+            ], JSON_INVALID_UTF8_SUBSTITUTE));
+            throw $e;
         } finally {
             flock($kunci, LOCK_UN);
             fclose($kunci);
@@ -97,7 +147,7 @@ class WatchlistStore
 
         try {
             $exporter->export($bahan);
-            $proses = new Process(['node', '--max-old-space-size=2048', base_path('scripts/build_watchlist_v3.mjs'), $bahan, $this->dir($versi), ...($lama ? [$this->dir("$lama/buku-picks.json.gz")] : []), ...($ulangPicks ? ['--ulang-picks'] : [])]);
+            $proses = new Process([(new ExecutableFinder)->find('node', 'node', ['/usr/local/bin', '/usr/bin']), '--max-old-space-size=2048', base_path('scripts/build_watchlist_v3.mjs'), $bahan, $this->dir($versi), ...($lama ? [$this->dir("$lama/buku-picks.json.gz")] : []), ...($ulangPicks ? ['--ulang-picks'] : [])]);
             $proses->setTimeout(600);
             $proses->run();
 

@@ -16,6 +16,13 @@ class WatchlistV3User extends User
 {
     public bool $boleh = true;
 
+    public bool $pengelola = false;
+
+    public function hasAnyRole(...$roles): bool
+    {
+        return $this->pengelola;
+    }
+
     public function hasAccessTo(string $feature): bool
     {
         return $this->boleh && $feature === 'watchlist';
@@ -336,9 +343,68 @@ class WatchlistV3Test extends TestCase
         }
     }
 
-    public function test_tanpa_pengaturan_halaman_lama_yang_dipakai(): void
+    public function test_tanpa_pengaturan_versi_baru_hanya_dipakai_di_demo(): void
     {
-        $this->assertStringContainsString("env('WATCHLIST_VERSI', 2)", File::get(config_path('services.php')));
+        $dipakai = function (string $host, mixed $versi) {
+            config(['services.watchlist.versi' => $versi]);
+            $this->app->instance('request', \Illuminate\Http\Request::create("https://$host/desk-brief/watchlist"));
+
+            return WatchlistStore::dipakai();
+        };
+
+        foreach ([null, ''] as $kosong) {
+            $this->assertTrue($dipakai('demo.researchavenir.com', $kosong));
+            $this->assertFalse($dipakai('researchavenir.com', $kosong));
+            $this->assertFalse($dipakai('www.researchavenir.com', $kosong));
+        }
+        $this->assertFalse($dipakai('demo.researchavenir.com', '2'), 'pengaturan di server menang');
+        $this->assertTrue($dipakai('researchavenir.com', '3'));
+    }
+
+    public function test_kunjungan_pertama_menyusun_data_sendiri(): void
+    {
+        $this->siapkanTabel();
+        $this->isiPasar();
+        $this->getJson('/api/watchlist/v3/keadaan')->assertUnauthorized();
+        $this->postJson('/api/watchlist/v3/susun')->assertUnauthorized();
+        $this->actingAs($this->akun());
+        $this->getJson('/api/watchlist/v3/keadaan')->assertOk()->assertExactJson(['siap' => false, 'berjalan' => false, 'gagal' => null]);
+
+        $this->postJson('/api/watchlist/v3/susun')->assertOk()->assertExactJson(['siap' => true, 'berjalan' => false, 'gagal' => null]);
+        $versi = app(WatchlistStore::class)->meta()['versi'];
+        $this->postJson('/api/watchlist/v3/susun')->assertOk();
+        $this->assertSame($versi, app(WatchlistStore::class)->meta()['versi'], 'yang sudah siap tidak disusun ulang dari halaman');
+
+        config(['services.watchlist.versi' => 2]);
+        $this->postJson('/api/watchlist/v3/susun')->assertNotFound();
+    }
+
+    public function test_penyusunan_yang_gagal_memberi_kode_dan_pesannya_hanya_untuk_admin(): void
+    {
+        $this->siapkanTabel();
+        $this->actingAs($this->akun());
+        $kode = $this->postJson('/api/watchlist/v3/susun')->assertOk()->assertJsonPath('siap', false)->assertJsonMissingPath('gagal.pesan')->json('gagal.kode');
+        $this->assertMatchesRegularExpression('/^WL-[0-9A-F]{5}$/', $kode);
+
+        $this->isiPasar();
+        $this->postJson('/api/watchlist/v3/susun')->assertJsonPath('siap', false);
+
+        $admin = $this->akun();
+        $admin->pengelola = true;
+        $this->actingAs($admin);
+        $this->assertStringContainsString('belum cukup', $this->getJson('/api/watchlist/v3/keadaan')->json('gagal.pesan'));
+        $this->postJson('/api/watchlist/v3/susun')->assertExactJson(['siap' => true, 'berjalan' => false, 'gagal' => null]);
+    }
+
+    public function test_penyusunan_yang_sedang_berjalan_tidak_diulang(): void
+    {
+        File::ensureDirectoryExists(storage_path('app/watchlist-v3'));
+        $kunci = fopen(storage_path('app/watchlist-v3/kunci'), 'c');
+        flock($kunci, LOCK_EX);
+        $this->actingAs($this->akun());
+        $this->postJson('/api/watchlist/v3/susun')->assertOk()->assertExactJson(['siap' => false, 'berjalan' => true, 'gagal' => null]);
+        fclose($kunci);
+        $this->getJson('/api/watchlist/v3/keadaan')->assertJsonPath('berjalan', false);
     }
 
     public function test_gagal_menyusun_tidak_mengganti_versi_yang_dipakai(): void

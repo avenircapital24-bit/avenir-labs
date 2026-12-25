@@ -181,6 +181,8 @@ Route::post('/api/watchlist/ai-assist', [\App\Http\Controllers\WatchlistControll
     ->middleware(['auth', 'verified', 'premium:watchlist'])
     ->name('watchlist.api.ai-assist');
 Route::middleware(['auth', 'verified', 'premium:watchlist'])->prefix('/api/watchlist/v3')->name('watchlist.v3.')->group(function () {
+    Route::get('/keadaan', [\App\Http\Controllers\WatchlistV3Controller::class, 'keadaan'])->name('keadaan');
+    Route::post('/susun', [\App\Http\Controllers\WatchlistV3Controller::class, 'susun'])->middleware('throttle:10,1')->name('susun');
     Route::get('/data/{bagian}', [\App\Http\Controllers\WatchlistV3Controller::class, 'data'])->whereIn('bagian', ['ai', 'investing', 'picks'])->name('data');
     Route::get('/{jenis}/{tanggal}', [\App\Http\Controllers\WatchlistV3Controller::class, 'harian'])->whereIn('jenis', ['hari', 'tesis'])->where('tanggal', '\d{4}-\d{2}-\d{2}')->name('harian');
     Route::get('/saham/{symbol}', [\App\Http\Controllers\WatchlistV3Controller::class, 'saham'])->where('symbol', '[A-Za-z]{4}')->name('saham');
