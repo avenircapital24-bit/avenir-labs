@@ -10,7 +10,7 @@ export const WILAYAH = { domestik: ['Indonesia', () => import('./indonesia.js').
 /** Alamat bagian dari halaman lama tetap bisa dibuka. */
 const LAMA = { kurva: 'obligasi', ekonomi: 'indikator', aset: 'pasar' };
 const simpan = new Map();
-const ambil = w => { if (!simpan.has(w)) simpan.set(w, axios.get('/dashboard-makro/data/' + w, { headers: { Accept: 'application/json' }, timeout: 45000 }).then(r => { if (typeof r.data !== 'object') throw { response: { status: 403 } }; return r.data; }).catch(e => { simpan.delete(w); throw e; })); return simpan.get(w); };
+const ambil = w => { if (!simpan.has(w)) simpan.set(w, axios.get('/dashboard-makro/data/' + w, { headers: { Accept: 'application/json' }, timeout: 45000 }).then(r => { if (typeof r.data !== 'object') throw { response: { status: /\/login/.test(r.request?.responseURL || '') ? 401 : 403 } }; return r.data; }).catch(e => { simpan.delete(w); throw e; })); return simpan.get(w); };
 
 export const bacaTab = hash => { const h = (hash || '').replace('#', ''), id = LAMA[h] || h; return TAB.some(t => t[0] === id) ? id : 'ringkasan'; };
 

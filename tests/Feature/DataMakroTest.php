@@ -73,8 +73,8 @@ class DataMakroTest extends TestCase
 
     public function test_data_hanya_untuk_akun_dengan_akses(): void
     {
-        $this->getJson('/dashboard-makro/data/domestik')->assertUnauthorized();
-        $status = $this->actingAs($this->akun(false))->getJson('/dashboard-makro/data/domestik')->getStatusCode();
-        $this->assertNotSame(200, $status, 'Akun tanpa akses harus diarahkan ke halaman langganan.');
+        // Halaman membaca alamat tujuan ini untuk membedakan sesi yang berakhir dan paket yang belum mencakup fitur.
+        $this->getJson('/dashboard-makro/data/domestik')->assertRedirect(route('login'));
+        $this->actingAs($this->akun(false))->getJson('/dashboard-makro/data/domestik')->assertRedirect(route('langganan'));
     }
 }
