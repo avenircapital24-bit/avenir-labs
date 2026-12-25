@@ -8,6 +8,7 @@ use App\Models\MacroSeries;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 class MenuMakroTest extends CmsTestCase
 {
@@ -100,8 +101,8 @@ class MenuMakroTest extends CmsTestCase
         foreach ([['nilai' => 77], ['nilai' => null], ['nilai' => 0.7], ['sumber' => ''], ['tanggal' => 'besok']] as $o) {
             $this->lakukan('makro.save', $isi($o))->assertStatus(422);
         }
-        // Akhir pekan dan tanggal yang belum lewat ditolak
-        foreach (['2026-12-20', '2026-12-28'] as $t) {
+        // Akhir pekan, tanggal yang belum lewat, dan tahun yang salah ketik ditolak
+        foreach (['2026-12-20', '2026-12-28', '1990-01-02'] as $t) {
             $this->lakukan('makro.save', $isi(['tanggal' => $t]))->assertStatus(409);
         }
         $this->assertSame(1, MacroSeries::count());
@@ -116,7 +117,8 @@ class MenuMakroTest extends CmsTestCase
         $this->assertSame(1, MacroSeries::count());
         $this->assertDatabaseHas('macro_series', ['id' => $id, 'value' => 7.75]);
         // Seri yang ditarik otomatis tetap tidak bisa diisi dari sini
-        $this->lakukan('makro.save', $isi(['id' => 'sbn_10y', 'periode' => 'x']))->assertStatus(409);
+        $this->lakukan('makro.save', $isi(['id' => 'indonia', 'periode' => 'x']))->assertStatus(409);
+        $this->lakukan('makro.save', $isi(['id' => 'sbn_10y', 'nilai' => 8.15]))->assertOk()->assertJsonPath('baris.nilai', 8.15);
     }
 
     public function test_kalender_ditambah_diubah_dan_dihapus(): void
@@ -134,14 +136,20 @@ class MenuMakroTest extends CmsTestCase
 
     public function test_tarik_harian_menghitung_yang_benar_benar_masuk(): void
     {
-        config(['services.fred.key' => '']);
-        // Imbal hasil SBN baru diambil sesudah pasar tutup.
+        config(['services.fred.key' => '', 'services.bps.key' => '']);
+        Storage::fake('local');
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-22 18:00', 'Asia/Jakarta'));
         Http::swap(new Factory);
-        Http::fake(['scanner.tradingview.com/*' => Http::sequence()->push(['data' => []])->push(['data' => [['s' => 'FX_IDC:USDIDR', 'd' => ['USDIDR', 16300, .1]], ['s' => 'TVC:ID10Y', 'd' => ['ID10Y', 6.7, .1]]]]), '*' => Http::response([], 500)]);
+        $kurs = '<Table><jual_subkursasing>18442.0000</jual_subkursasing><tgl_subkursasing>2026-12-22T00:00:00+07:00</tgl_subkursasing></Table>';
+        Http::fake(['*getSubKursJisdor3*' => Http::sequence()->push('rusak', 500)->push($kurs)->push($kurs), '*' => Http::response([], 500)]);
         $this->lakukan('makro.sync')->assertStatus(409);
-        $this->lakukan('makro.sync', [], $this->tim)->assertOk()->assertJson(['masuk' => 2, 'urung' => false])
-            ->assertJsonFragment(['nama' => 'TradingView', 'hasil' => 'berhasil'])->assertJsonFragment(['nama' => 'JISDOR', 'hasil' => 'gagal']);
-        $this->assertDatabaseHas('macro_series', ['series_key' => 'usdidr', 'value' => 16300, 'status' => 'live']);
+        $this->lakukan('makro.sync', [], $this->tim)->assertOk()->assertJson(['masuk' => 1, 'urung' => false])
+            ->assertJsonFragment(['nama' => 'JISDOR', 'hasil' => 'berhasil'])->assertJsonFragment(['nama' => 'INDONIA', 'hasil' => 'gagal']);
+        // Ditarik ulang di hari yang sama: tidak ada angka baru, tapi tidak dianggap gagal
+        $this->lakukan('makro.sync')->assertOk()->assertJson(['masuk' => 0]);
+        // Di luar Demo, TradingView mati kecuali dinyalakan
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'tradingview'));
+        $this->assertSame(0, MacroSeries::whereIn('series_key', ['sbn_5y', 'sbn_10y'])->count());
+        $this->assertDatabaseHas('macro_series', ['series_key' => 'usdidr', 'value' => 18442, 'status' => 'live']);
     }
 }

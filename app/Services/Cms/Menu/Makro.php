@@ -2,6 +2,7 @@
 
 namespace App\Services\Cms\Menu;
 
+use App\Console\Commands\SyncMacroDailyCommand;
 use App\Http\Controllers\Admin\Cms\Tolak;
 use App\Http\Controllers\Admin\MacroController;
 use App\Models\MacroCalendar;
@@ -50,6 +51,7 @@ class Makro extends Modul
             'jadwal' => $jadwal->take(self::JADWAL)->map(fn ($x) => $this->barisJadwal($x))->values()->all(),
             'jadwalPenuh' => $jadwal->count() > self::JADWAL,
             'fred' => filled(config('services.fred.key')),
+            'tradingview' => SyncMacroDailyCommand::tradingViewNyala(),
             'tarik' => CatatanTarik::semua(),
         ];
     }
@@ -106,6 +108,9 @@ class Makro extends Modul
 
         if ($batas) {
             // Harga pasar cuma ada di hari kerja yang sudah lewat, dan angka sebelumnya selalu dari tanggal sebelumnya.
+            if ($v['tanggal'] < Simpanan::TANGAN_SEJAK) {
+                throw new Tolak('Tanggalnya terlalu lama, cek lagi tahunnya.');
+            }
             if ($v['tanggal'] > now('Asia/Jakarta')->toDateString() || date('N', strtotime($v['tanggal'])) > 5) {
                 throw new Tolak('Tanggalnya harus hari kerja dan nggak boleh lewat dari hari ini.');
             }

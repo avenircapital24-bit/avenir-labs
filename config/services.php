@@ -103,6 +103,12 @@ return [
         'key' => env('FRED_API_KEY'),
     ],
 
+    'tradingview' => [
+        // Tarikan SBN 5Y dan 10Y untuk Dashboard Makro. Tidak diisi: nyala di demo.researchavenir.com, mati di tempat lain.
+        // Syarat TradingView melarang pemakaian ini tanpa perjanjian, jadi situs asli menunggu izin atau sumber pengganti.
+        'makro' => env('MAKRO_TRADINGVIEW'),
+    ],
+
     'bps' => [
         'key' => env('BPS_API_KEY'),
     ],

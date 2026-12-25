@@ -2,7 +2,7 @@
 import { angka, saklar, strip } from '../WatchlistV3/tampilan/alat.js';
 import { deret } from './grafik.js';
 import { bukaPemilih, isiTombol, tombolPemilih } from './pemilih.js';
-import { hariBulan, kunciBulan, num, tanda } from './format.js';
+import { hariBulan, hariTgl, keHari, kunciBulan, num, tanda } from './format.js';
 
 const min = v => v < 0 ? '−' : '', a = Math.abs;
 const TEKS = {
@@ -10,7 +10,7 @@ const TEKS = {
 };
 const akhiran = { pct: '%' };
 const SUMBER = {
-  SBN10: 'DJPPR Kementerian Keuangan, riset Avenir', IHSG: 'BEI', BI: 'Bank Indonesia', INF: 'BPS', M2ID: 'Bank Indonesia', CADEV: 'Bank Indonesia', EMP: 'hitungan Avenir', PHK: 'model Avenir', BIFF: 'Bank Indonesia, Federal Reserve', BIZD: 'Alpha Vantage', BKLN: 'Alpha Vantage', KRE: 'Alpha Vantage', NDFI: 'FRED', SLOOS: 'FRED', CDS: 'riset Avenir, Bloomberg', TIPS: 'FRED', BE: 'US Treasury, FRED', DXR: 'FRED', SAHM: 'hitungan Avenir dari BLS', GOLD: 'Alpha Vantage', CU: 'Alpha Vantage', WTI: 'Alpha Vantage', BTC: 'Alpha Vantage', JPY: 'Alpha Vantage', IDR: 'Bank Indonesia (JISDOR), Alpha Vantage', M2: 'FRED', M2Y: 'FRED', Y10: 'US Treasury', Y2: 'US Treasury', S102: 'US Treasury', S103: 'US Treasury', EFFR: 'Federal Reserve', CPI: 'BLS', UN: 'BLS', CUAU: 'Alpha Vantage',
+  SBN10: 'DJPPR Kementerian Keuangan, riset Avenir', IHSG: 'BEI', BI: 'Bank Indonesia', INF: 'BPS', M2ID: 'Bank Indonesia', CADEV: 'Bank Indonesia', EMP: 'hitungan Avenir', PHK: 'model Avenir', BIFF: 'Bank Indonesia, Federal Reserve', BIZD: 'Alpha Vantage', BKLN: 'Alpha Vantage', KRE: 'Alpha Vantage', NDFI: 'FRED', SLOOS: 'FRED', CDS: 'riset Avenir, Bloomberg', TIPS: 'US Treasury', BE: 'US Treasury', DXR: 'FRED', SAHM: 'hitungan Avenir dari BLS', GOLD: 'Alpha Vantage', CU: 'Alpha Vantage', WTI: 'Alpha Vantage', BTC: 'Alpha Vantage', JPY: 'Alpha Vantage', IDR: 'Bank Indonesia (JISDOR), Alpha Vantage', M2: 'FRED', M2Y: 'FRED', Y10: 'US Treasury', Y2: 'US Treasury', S102: 'US Treasury', S103: 'US Treasury', EFFR: 'Federal Reserve', CPI: 'BLS', UN: 'BLS', CUAU: 'Alpha Vantage',
 };
 /** Nama singkat di pemilih, supaya satu baris di HP. Nama lengkapnya tampil di grafik. */
 const PENDEK = {
@@ -19,6 +19,8 @@ const PENDEK = {
 const RENTANG = [['3', '3T'], ['5', '5T'], ['10', '10T'], ['maks', 'Maks']];
 
 export function buatSilang(Q) {
+  /** Harga pasar ditulis dengan tanggalnya, rilis bulanan dengan bulannya. */
+  const waktu = k => Q.tgl?.[k] ? hariTgl(keHari(Q.tgl[k])) : kunciBulan(Q.last[k]);
   const nama = k => Q.lab[k][0], gabung = (a, b) => `${a} dan ${/^([A-Z0-9]{2,}|Bitcoin|Fed|Sahm)/.test(b) ? b : b[0].toLowerCase() + b.slice(1)}`, judul = c => gabung(nama(c.a), nama(c.b)), pendek = k => PENDEK[k] || nama(k), singkat = c => gabung(pendek(c.a), pendek(c.b));
   const grup = [...new Set(Q.ch.map(c => c.g))].map(g => [g.replace(' & ', ' dan '), Q.ch.filter(c => c.g === g).map(c => ({ id: c.id, nama: singkat(c), cari: judul(c) }))]);
   let pilih = Q.ch[0].id, rentang = 'maks';
@@ -34,7 +36,7 @@ export function buatSilang(Q) {
       seri: [{ nama: nama(c.a), warna: 'var(--wl-sedang)', kiri: true, titik: potong(A).map(p => [p[0], lg(p[1])]), teks: v => TEKS[fa](bk(v)) }, { nama: nama(c.b) + (c.lag ? `, digeser ${c.lag} bulan` : '') + (c.ib ? ', sumbu dibalik' : ''), warna: 'var(--wl-biru)', titik: potong(B), balik: !!c.ib, teks: TEKS[fb] }],
       sumbu: (v, d) => num(v, d) + (akhiran[fb] || ''), sumbuKiri: (v, d) => c.la ? num(bk(v), 0) : num(v, d) + (akhiran[fa] || ''), tanggal: hariBulan, toleransi: 40, tinggi: host.clientWidth > 900 ? 320 : 0, label: judul(c),
     });
-    $('[data-silang-angka]').innerHTML = strip([angka(nama(c.a), TEKS[fa](A.at(-1)[1]), kunciBulan(Q.last[c.a])), angka(nama(c.b), TEKS[fb](Q.s[c.b].at(-1)[1]), kunciBulan(Q.last[c.b])), angka('Korelasi 36 bulan', tanda(c.c36, 2)), angka('Korelasi penuh', tanda(c.c, 2), 'sejak ' + kunciBulan(c.n0)), ...(c.d ? [angka(c.d[2], tanda(c.d[0], 2), kunciBulan(c.d[1]))] : [])]);
+    $('[data-silang-angka]').innerHTML = strip([angka(nama(c.a), TEKS[fa](A.at(-1)[1]), waktu(c.a)), angka(nama(c.b), TEKS[fb](Q.s[c.b].at(-1)[1]), waktu(c.b)), angka('Korelasi 36 bulan', tanda(c.c36, 2)), angka('Korelasi penuh', tanda(c.c, 2), 'sejak ' + kunciBulan(c.n0)), ...(c.d ? [angka(c.d[2], tanda(c.d[0], 2), kunciBulan(c.d[1]))] : [])]);
     $('[data-silang-sumber]').textContent = 'Sumber: ' + [...new Set([SUMBER[c.a], SUMBER[c.b]])].join(', ');
   }
   return {

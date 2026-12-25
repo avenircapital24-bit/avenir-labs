@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MacroCalendar;
 use App\Models\MacroSeries;
 use App\Services\Makro\Domestik;
+use App\Services\Makro\Internasional;
 use App\Services\Makro\Penyegar;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,7 @@ class DashboardMakroController extends Controller
         unset($live['history']);
 
         return response()->json([
-            'statis' => $wilayah === 'domestik' ? Domestik::isi() : json_decode(file_get_contents($berkas), true, 512, JSON_THROW_ON_ERROR),
+            'statis' => $wilayah === 'domestik' ? Domestik::isi() : Internasional::isi(),
             'live' => $live,
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }

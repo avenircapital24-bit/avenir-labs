@@ -2,6 +2,7 @@
 
 namespace App\Services\Makro;
 
+use App\Models\MacroSeries;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -21,7 +22,10 @@ class SumberResmi
     ];
 
     /** Batas wajar supaya salah baca halaman tidak pernah masuk ke tabel. */
-    private const WAJAR = ['usdidr' => [10000, 30000], 'indonia' => [0.5, 20], 'bi_rate' => [2, 15], 'effr' => [0, 15], 'us_cpi_yoy' => [-5, 20], 'us_unrate' => [1, 25], 'ust' => [-1, 20], 'cpi_yoy' => [-5, 30], 'trade_balance' => [-20, 20]];
+    private const WAJAR = ['usdidr' => [10000, 30000], 'indonia' => [0.5, 20], 'bi_rate' => [2, 15], 'effr' => [0, 15], 'us_cpi_yoy' => [-5, 20], 'us_unrate' => [1, 25], 'ust' => [-1, 20], 'cpi_yoy' => [-5, 30], 'trade_balance' => [-20, 20],
+        'us_core_cpi_yoy' => [-5, 20], 'us_cpi_mom' => [-5, 5], 'us_cpi_3m' => [-20, 30], 'us_nfp' => [-25000, 10000], 'us_nfp_12b' => [-3000, 3000], 'us_jolts' => [1, 20], 'us_selisih_kerja' => [-20, 10],
+        'us_klaim' => [50, 10000], 'fed_aset' => [2, 20], 'us_retail_yoy' => [-40, 80], 'us_core_pce_yoy' => [-5, 20], 'us_rpce_yoy' => [-30, 50], 'us_gdp_yoy' => [-20, 30], 'us_gdp_qoq' => [-50, 60],
+        'us_m2' => [10, 60], 'us_kredit_ndfi' => [200, 10000], 'us_sloos' => [-100, 100], 'dxr_broad' => [70, 200], 'dxy_broad' => [70, 200], 'wti' => [-50, 300]];
 
     /** @return array<string, int|string> sumber => jumlah baris baru, atau pesan gagal */
     public static function tarik(): array
@@ -113,34 +117,52 @@ class SumberResmi
         return $isi;
     }
 
-    /** Kurva par harian US Treasury, bulan ini dan bulan lalu. */
+    /** Kurva par dan imbal hasil riil harian US Treasury. Biasanya bulan ini dan bulan lalu, atau dua tahun bila riwayat hariannya belum ada. */
     private static function treasury(): int
     {
-        $n = 0;
-        foreach ([now()->subMonthNoOverflow()->format('Ym'), now()->format('Ym')] as $bulan) {
-            $isi = self::http()->get('https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml', ['data' => 'daily_treasury_yield_curve', 'field_tdr_date_value_month' => $bulan])->body();
-            foreach (preg_split('#</entry>#', $isi) as $e) {
-                if (! preg_match('#<d:NEW_DATE[^>]*>(\d{4}-\d{2}-\d{2})#', $e, $t)) {
-                    continue;
-                }
-                $v = [];
-                foreach (['3MONTH' => 'ust_3m', '2YEAR' => 'ust_2y', '5YEAR' => 'ust_5y', '10YEAR' => 'ust_10y', '30YEAR' => 'ust_30y'] as $f => $k) {
-                    if (preg_match("#<d:BC_{$f}\b[^>]*>(-?[\d.]+)<#", $e, $x)) {
-                        $n += self::tulis($k, $t[1], $v[$k] = (float) $x[1], 'US Treasury', null, 'ust');
+        $punya = MacroSeries::where('series_key', 'ust_10y')->whereDate('as_of_date', '>=', now()->subDays(380)->toDateString())->count();
+        $rentang = $punya >= 230
+            ? [['field_tdr_date_value_month' => now()->subMonthNoOverflow()->format('Ym')], ['field_tdr_date_value_month' => now()->format('Ym')]]
+            : [['field_tdr_date_value' => (string) (now()->year - 1)], ['field_tdr_date_value' => (string) now()->year]];
+        $isi = [];
+        foreach (['daily_treasury_yield_curve' => ['BC_3MONTH' => 'ust_3m', 'BC_2YEAR' => 'ust_2y', 'BC_5YEAR' => 'ust_5y', 'BC_10YEAR' => 'ust_10y', 'BC_30YEAR' => 'ust_30y'], 'daily_treasury_real_yield_curve' => ['TC_10YEAR' => 'ust_10y_riil']] as $data => $ruas) {
+            foreach ($rentang as $r) {
+                foreach (preg_split('#</entry>#', self::http()->timeout(30)->get('https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml', ['data' => $data] + $r)->body()) as $e) {
+                    if (! preg_match('#<d:NEW_DATE[^>]*>(\d{4}-\d{2}-\d{2})#', $e, $t)) {
+                        continue;
                     }
-                }
-                if (isset($v['ust_10y'], $v['ust_2y'])) {
-                    $n += self::tulis('t10y2y', $t[1], round($v['ust_10y'] - $v['ust_2y'], 2), 'US Treasury', null, 'ust');
+                    $v = [];
+                    foreach ($ruas as $f => $k) {
+                        if (preg_match("#<d:{$f}\b[^>]*>(-?[\d.]+)<#", $e, $x)) {
+                            $isi[$k][$t[1]] = $v[$k] = (float) $x[1];
+                        }
+                    }
+                    if (isset($v['ust_10y'], $v['ust_2y'])) {
+                        $isi['t10y2y'][$t[1]] = round($v['ust_10y'] - $v['ust_2y'], 2);
+                    }
                 }
             }
         }
 
-        return $n;
+        return array_sum(array_map(fn ($k, $m) => self::tulisBanyak($k, $m, 'US Treasury', 'ust'), array_keys($isi), $isi));
+    }
+
+    /** @param array<string, float> $isi tanggal => nilai. Satu angka di luar batas wajar membatalkan seluruh serinya. */
+    public static function tulisBanyak(string $kunci, array $isi, string $sumber, ?string $wajar = null): int
+    {
+        [$min, $maks] = self::WAJAR[$wajar ?? $kunci];
+        foreach ($isi as $d => $v) {
+            if ($v < $min || $v > $maks || substr($d, 0, 7) > now()->format('Y-m')) {
+                throw new \RuntimeException("{$kunci} {$d} di luar batas wajar: {$v}");
+            }
+        }
+
+        return Simpanan::banyak($kunci, $isi, $sumber);
     }
 
     private static function effr(): int
     {
-        $isi = self::http()->get('https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json', ['startDate' => now()->subDays(20)->toDateString(), 'endDate' => now()->toDateString()])->json();
+        $isi = self::http()->get('https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json', ['startDate' => now()->subDays(45)->toDateString(), 'endDate' => now()->toDateString()])->json();
         $baris = collect($isi['refRates'] ?? $isi)->filter(fn ($x) => is_array($x) && isset($x['effectiveDate'], $x['percentRate']))->sortBy('effectiveDate');
         if ($baris->isEmpty()) {
             throw new \RuntimeException('tidak ada baris suku bunga yang terbaca');
@@ -149,33 +171,57 @@ class SumberResmi
         return $baris->sum(fn ($x) => self::tulis('effr', $x['effectiveDate'], (float) $x['percentRate'], 'Federal Reserve Bank of New York'));
     }
 
-    /** CPI (indeks tanpa penyesuaian musim, jadi perubahan setahun) dan pengangguran AS. */
+    /** CPI, tenaga kerja, dan lowongan kerja AS. Perubahan setahun memakai indeks tanpa penyesuaian musim, seperti di rilisnya. */
     private static function bls(): int
     {
-        $isi = self::http()->post('https://api.bls.gov/publicAPI/v1/timeseries/data/', ['seriesid' => ['CUUR0000SA0', 'LNS14000000'], 'startyear' => (string) (now()->year - 2), 'endyear' => (string) now()->year])->json();
+        $isi = self::http()->timeout(30)->post('https://api.bls.gov/publicAPI/v1/timeseries/data/', [
+            'seriesid' => ['CUUR0000SA0', 'CUUR0000SA0L1E', 'CUSR0000SA0', 'LNS14000000', 'LNS11000000', 'CES0000000001', 'JTS000000000000000JOL'], 'startyear' => (string) (now()->year - 3), 'endyear' => (string) now()->year,
+        ])->json();
         if (($isi['status'] ?? '') !== 'REQUEST_SUCCEEDED') {
             throw new \RuntimeException(implode(' ', $isi['message'] ?? ['jawaban tidak dikenal']));
         }
-        $deret = [];
+        $D = [];
         foreach ($isi['Results']['series'] as $s) {
             foreach ($s['data'] as $x) {
                 if (preg_match('/^M(0[1-9]|1[0-2])$/', $x['period'], $b) && is_numeric($x['value'])) {
-                    $deret[$s['seriesID']][$x['year'].'-'.$b[1]] = (float) $x['value'];
+                    $D[$s['seriesID']][$x['year'].'-'.$b[1]] = (float) $x['value'];
                 }
             }
         }
-        $n = 0;
-        $akhir = fn (string $b) => gmdate('Y-m-t', strtotime($b.'-01 UTC'));
-        foreach (['CUUR0000SA0' => 'us_cpi_yoy', 'LNS14000000' => 'us_unrate'] as $id => $k) {
-            $m = $deret[$id] ?? throw new \RuntimeException("{$id} kosong");
-            ksort($m);
-            foreach (array_slice($m, -4, null, true) as $b => $v) {
-                $lalu = $m[((int) substr($b, 0, 4) - 1).substr($b, 4)] ?? null;
-                if ($k === 'us_cpi_yoy' && ! $lalu) {
-                    continue;
+        $D += array_fill_keys(['CUUR0000SA0', 'CUUR0000SA0L1E', 'CUSR0000SA0', 'LNS14000000', 'LNS11000000', 'CES0000000001', 'JTS000000000000000JOL'], []);
+        if (! $D['CUUR0000SA0'] || ! $D['LNS14000000']) {
+            throw new \RuntimeException('CPI atau pengangguran kosong');
+        }
+        $lalu = fn (string $b, int $n) => gmdate('Y-m', strtotime("{$b}-01 -{$n} month UTC"));
+        // Bulan yang pembandingnya tidak terbit dilewati, tidak diisi perkiraan.
+        $hitung = function (array $m, int $jarak, callable $f) use ($lalu) {
+            $r = [];
+            foreach ($m as $b => $v) {
+                if (isset($m[$l = $lalu($b, $jarak)])) {
+                    $r[$b] = $f($v, $m[$l]);
                 }
-                $n += self::tulis($k, $akhir($b), $k === 'us_cpi_yoy' ? round(($v / $lalu - 1) * 100, 2) : $v, 'US BLS', Simpanan::namaBulan($b));
             }
+
+            return $r;
+        };
+        $yoy = fn ($v, $l) => round(($v / $l - 1) * 100, 2);
+        $kerja = $D['CES0000000001'];
+        $jolts = $D['JTS000000000000000JOL'];
+        $selisih = [];
+        foreach ($jolts as $b => $v) {
+            if (isset($D['LNS11000000'][$b], $D['LNS14000000'][$b])) {
+                $selisih[$b] = round($v / $D['LNS11000000'][$b] * 100 - $D['LNS14000000'][$b], 2);
+            }
+        }
+        $n = 0;
+        foreach ([
+            'us_cpi_yoy' => $hitung($D['CUUR0000SA0'], 12, $yoy), 'us_core_cpi_yoy' => $hitung($D['CUUR0000SA0L1E'], 12, $yoy), 'us_cpi_mom' => $hitung($D['CUSR0000SA0'], 1, $yoy),
+            'us_cpi_3m' => $hitung($D['CUSR0000SA0'], 3, fn ($v, $l) => round((($v / $l) ** 4 - 1) * 100, 2)), 'us_unrate' => $D['LNS14000000'], 'us_nfp' => $hitung($kerja, 1, fn ($v, $l) => $v - $l),
+            'us_nfp_12b' => $hitung($kerja, 12, fn ($v, $l) => round(($v - $l) / 12, 2)), 'us_jolts' => array_map(fn ($v) => round($v / 1000, 3), $jolts), 'us_selisih_kerja' => $selisih,
+        ] as $k => $m) {
+            ksort($m);
+            $m = array_slice($m, -15, null, true);
+            $n += self::tulisBanyak($k, array_combine(array_map(fn ($b) => gmdate('Y-m-t', strtotime($b.'-01 UTC')), array_keys($m)), $m), 'US BLS');
         }
 
         return $n;
