@@ -218,8 +218,10 @@ class MakroTerhubungTest extends TestCase
         // Tabel kosong: riwayat di berkas tetap tampil dan tidak ada yang rusak.
         $this->assertSame('2026-12-02', Internasional::isi()['D']['asof']);
 
+        MacroSeries::create(['series_key' => 'vix', 'label' => 'VIX', 'region' => 'global', 'frequency' => 'daily', 'unit' => 'pts', 'as_of_date' => '2026-12-24', 'value' => null, 'source' => 'x', 'status' => 'unavailable']);
         $this->assertGreaterThan(200, Simpanan::sisipkanInternasional());
         $this->assertSame(0, Simpanan::sisipkanInternasional());
+        $this->assertSame(1, MacroSeries::where('series_key', 'vix')->whereNotNull('value')->count());
         $Y = Internasional::isi();
         $akhir = fn (string $k) => [Domestik::iso(end($Y['seri'][$k])[0]), end($Y['seri'][$k])[1]];
         $this->assertEquals(['2026-12-24', 5.04], $akhir('10Y'));

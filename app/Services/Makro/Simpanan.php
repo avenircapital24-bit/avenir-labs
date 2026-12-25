@@ -161,11 +161,12 @@ class Simpanan
                 'previous_value' => $sebelum[$d], 'source' => $sumber, 'status' => 'live', 'is_optional' => false, 'notes' => $catatan ? mb_substr($catatan, 0, 255) : null, 'created_at' => now(), 'updated_at' => now(),
             ];
         }
+        // Tanggal yang barisnya sudah ada tapi dikosongkan orang, atau baru ditulis penarikan lain, dilewati.
         foreach (array_chunk($baru, 200) as $b) {
-            MacroSeries::insert($b);
+            $n += MacroSeries::insertOrIgnore($b);
         }
 
-        return $n + count($baru);
+        return $n;
     }
 
     /**
