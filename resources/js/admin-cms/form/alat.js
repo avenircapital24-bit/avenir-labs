@@ -231,7 +231,7 @@ function openStats(ed) {
 $('h-target').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; view.goal = { ...view.goal, [target.p]: +b.dataset.v }; saveView(); all('#h-target button').forEach(x => x.setAttribute('aria-pressed', x === b)); target.changed(true); });
 
 /* ---- Versi: salinan berkala di perangkat ini ---- */
-const VKEY = 'avenir-versi-v1';
+const VKEY = 'avenir-versi-v1' + SIMPANAN;
 const loadVersions = () => { let v = null; try { v = JSON.parse(localStorage.getItem(VKEY)); } catch { /* rusak, dianggap kosong */ } const L = k => v && Array.isArray(v[k]) ? v[k].filter(x => x && typeof x.h === 'string' && x.at) : []; return Object.fromEntries(Object.keys(FORM).map(k => [k, L(k)])); };
 const banyakVersi = v => Object.keys(FORM).reduce((n, k) => n + (Array.isArray(v[k]) ? v[k].length : 0), 0), versiTertua = v => Object.keys(FORM).filter(k => Array.isArray(v[k]) && v[k].length).sort((x, y) => v[x][0].at - v[y][0].at)[0];
 function storeVersions(v) { // kalau penyimpanan penuh, versi paling lama dibuang dulu

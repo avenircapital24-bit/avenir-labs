@@ -52,8 +52,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Alamat yang dipanggil dari dashboard dan editor admin. Penolakannya harus sampai sebagai JSON supaya pesannya bisa ditampilkan.
-        $cms = fn (Request $request) => $request->is('admin/cms/*', 'admin/articles/upload-*');
+        // Alamat yang dipanggil dari dashboard dan editor admin, dan dari editor mitra. Penolakannya harus sampai sebagai JSON supaya pesannya bisa ditampilkan.
+        $cms = fn (Request $request) => $request->is('admin/cms/*', 'admin/articles/upload-*', 'mitra/cms/*');
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->is('.well-known/*') || $request->is('admin/emitens/generate-ai') || $cms($request),

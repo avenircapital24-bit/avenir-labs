@@ -175,7 +175,7 @@ class ArticleController extends Controller
     /**
      * Kirim email notifikasi ke Tim Internal ketika ada artikel mitra yang butuh diapprove.
      */
-    protected function sendApprovalNotificationToInternalTeam(Article $article): void
+    public function sendApprovalNotificationToInternalTeam(Article $article): void
     {
         try {
             $recipients = \App\Models\User::role(['admin', 'tim_internal'])->pluck('email')->filter()->unique()->toArray();
