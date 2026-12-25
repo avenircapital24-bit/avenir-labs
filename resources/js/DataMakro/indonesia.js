@@ -93,14 +93,14 @@ export function buatIndonesia(ctx, { statis: X, live }) {
     const lama = d => new Date(d * 864e5), maju = (d, n) => Date.UTC(lama(d).getUTCFullYear(), lama(d).getUTCMonth() + n + 1, 0) / 864e5;
     return RILIS.map(([kunci, nama, pola, bulan]) => {
       const s = hidup(live, kunci), akhirnya = s && keHari(s.as_of_date), hari = s && bulan ? maju(akhirnya, bulan) : null;
-      // Rilis yang tanggalnya sudah lewat tapi angkanya belum diisi tetap ditunggu paling lama sepuluh hari.
-      const c = L.filter(c => pola.test(c.event_name) && !c.actual && keHari(c.event_date) >= HARI_INI - (bulan ? 10 : 0) && (!s || keHari(c.event_date) > (hari ?? akhirnya)) && (!hari || periodeCocok(c.period_label, namaPeriode(hari, bulan)))).sort((a, b) => a.event_date.localeCompare(b.event_date))[0];
+      // Rilis yang tanggalnya sudah lewat tetap ditunggu sampai angkanya masuk. RDG dua hari, jadi yang berdekatan dengan angka terakhir dianggap sudah masuk.
+      const c = L.filter(c => pola.test(c.event_name) && !c.actual && (!s ? keHari(c.event_date) >= HARI_INI : keHari(c.event_date) > (hari ?? akhirnya + 5)) && (!hari || periodeCocok(c.period_label, namaPeriode(hari, bulan)))).sort((a, b) => a.event_date.localeCompare(b.event_date))[0];
       return { c, nama, periode: hari ? namaPeriode(hari, bulan) : c?.period_label, lalu: s ? [nilaiHidup(s), waktuHidup(s)] : ['–'], model: hari || !bulan ? pembanding(kunci, hari) : ['–'], urut: c ? keHari(c.event_date) : 1e6 };
     }).sort((a, b) => a.urut - b.urut);
   }
   function konsensus(h) {
     const L = (live.calendar || []).filter(c => !c.region || c.region === 'domestik'), depan = rilisBerikut(L), sisa = L.filter(c => !depan.some(d => d.c === c) && (c.actual || keHari(c.event_date) >= HARI_INI));
-    const nama = (n, p) => `<b class="dm-lipat">${esc(n)}</b>${p ? `<span class="wl-nama">${esc(p)}</span>` : ''}`, jadwal = c => `${tgl(c.event_date)}${c.time_wib ? `<small>${esc(c.time_wib)} WIB</small>` : ''}`, dua = ([a, b]) => `${a}${b ? `<small>${b}</small>` : ''}`;
+    const nama = (n, p) => `<b class="dm-lipat">${esc(n)}</b>${p ? `<span class="wl-nama">${esc(p)}</span>` : ''}`, jadwal = c => `${tgl(c.event_date)}${!c.actual && keHari(c.event_date) < HARI_INI ? '<small>Menunggu angka</small>' : `${c.time_wib ? `<small>${esc(c.time_wib)} WIB</small>` : ''}${/perkiraan/i.test(c.source || '') ? '<small>Perkiraan</small>' : ''}`}`, dua = ([a, b]) => `${a}${b ? `<small>${b}</small>` : ''}`;
     h.innerHTML = kartu('Jadwal rilis', tabel(['Rilis', 'Jadwal', 'Konsensus', 'Sebelumnya', 'Pembanding Avenir'], depan.map(d => [nama(d.nama, d.periode), d.c ? jadwal(d.c) : '<small>Tanggalnya belum diumumkan</small>', esc(d.c?.forecast || '–'), dua(d.lalu), dua(d.model)]), 'Jadwal rilis data Indonesia'), { info: 'pembanding' }) +
       (sisa.length ? kartu('Jadwal lainnya', tabel(['Rilis', 'Jadwal', 'Konsensus', 'Sebelumnya', 'Aktual'], sisa.map(c => [nama(c.event_name, c.period_label), jadwal(c), esc(c.forecast || '–'), esc(c.previous || '–'), c.actual ? `<b>${esc(c.actual)}</b>` : '<small>Belum terbit</small>']), 'Jadwal rilis lainnya')) : '') +
       `<div class="wl-dua lebar">${kartu('Proyeksi', `<div data-pj-isi></div>${wadah('pj')}<div data-pj-tabel></div>`, { label: 'Model Avenir', info: 'proyeksi' })}${kartu('Aktual dibanding konsensus', tabel(['Data', 'Aktual', 'Konsensus', 'Selisih'], X.kejutan.map(b => [`<b>${esc(b[0][0])}</b>`, b[1][0], b[2][0], `<span class="${arah[b[3][2]]}">${b[3][0]}</span>`]), 'Aktual dibanding konsensus'))}</div>`;
@@ -111,9 +111,11 @@ export function buatIndonesia(ctx, { statis: X, live }) {
   /** Angka ringkas di bawah kurva SBN dan CDS, tiap angka dengan tanggal datanya. */
   function ringkasKurva() {
     const c = E.curve, k = n => c.ten.indexOf(n), a = k(2), b = k(10), bp = v => num(v * 100, 0) + ' bp', beda = v => `<span class="${nada(-v)}">${tanda(v * 100, 0)} bp</span>`, per = i => c.tgl?.[i] ? tgl(c.tgl[i]).slice(0, -5) : hariTgl(X.per.sbn).slice(0, -5), L = [];
-    if (c.now[a] != null && c.now[b] != null) L.push(angka('Selisih 10Y dan 2Y', bp(c.now[b] - c.now[a]), `per ${per(a) === per(b) ? per(b) : `${per(b)} dan ${per(a)}`}, akhir 2025 ${bp(c.ytd[b] - c.ytd[a])}`));
+    // Dihitung server dari hari yang dimiliki dua-duanya. Data riset lama memang satu tanggal.
+    const s = c.tgl ? c.selisih : c.now[a] != null && c.now[b] != null ? { nilai: c.now[b] - c.now[a] } : null;
+    if (s) L.push(angka('Selisih 10Y dan 2Y', bp(s.nilai), `per ${s.tgl ? tgl(s.tgl).slice(0, -5) : per(b)}, akhir 2025 ${bp(c.ytd[b] - c.ytd[a])}`));
     if (c.now[a] != null) L.push(angka('SBN 2Y dikurangi BI Rate', `${tanda((c.now[a] - Q.taylor.bi) * 100, 0)} bp`, `per ${per(a)}, BI Rate ${persen(Q.taylor.bi)}`));
-    if (c.now[b] != null) L.push(angka('SBN 10Y sejak awal 2026', beda(c.now[b] - c.ytd[b]), `per ${per(b)}${c.now[a] != null ? `, 2Y ${tanda((c.now[a] - c.ytd[a]) * 100, 0)} bp` : ''}`));
+    if (c.now[b] != null) L.push(angka('SBN 10Y sejak awal 2026', beda(c.now[b] - c.ytd[b]), `per ${per(b)}${c.now[a] != null ? `, 2Y ${tanda((c.now[a] - c.ytd[a]) * 100, 0)} bp${per(a) === per(b) ? '' : ` per ${per(a)}`}` : ''}`));
     return L.length ? strip(L) : '';
   }
   function ringkasCds() {

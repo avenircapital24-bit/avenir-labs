@@ -431,8 +431,11 @@ class Domestik
         $pekan = self::iso(self::hari($akhir) - 7);
         $kini = array_map(fn ($t) => $ambil($t, $akhir, 14), $tenor);
         $lalu = array_map(fn ($t) => $ambil($t, $pekan, 7), $tenor);
+        // Selisih 10Y dan 2Y hanya dari hari yang dimiliki dua-duanya, karena 10Y ditarik harian sedangkan 2Y tidak.
+        $sama = array_filter(array_keys(array_intersect_key($isi[10] ?? [], $isi[2] ?? [])), fn ($d) => $d <= $akhir && $d >= self::iso(self::hari($akhir) - 14));
+        $s = $sama ? max($sama) : null;
         $nilai = fn (array $tgl) => array_map(fn ($t, $d) => $d ? $isi[$t][$d] : null, $tenor, $tgl);
-        $c = ['ten' => $tenor, 'now' => $nilai($kini), 'tgl' => $kini, 'w1' => $nilai($lalu), 'tglw1' => $lalu,
+        $c = ['ten' => $tenor, 'now' => $nilai($kini), 'tgl' => $kini, 'w1' => $nilai($lalu), 'tglw1' => $lalu, 'selisih' => $s ? ['tgl' => $s, 'nilai' => round($isi[10][$s] - $isi[2][$s], 4)] : null,
             'ytd' => array_map(fn ($t) => $ytd[$t] ?? $isi[$t]['2025-12-31'] ?? null, $tenor), 'ust' => array_map(fn ($t) => $ust[$t] ?? null, $tenor)] + $c;
     }
 
