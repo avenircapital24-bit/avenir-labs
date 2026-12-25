@@ -1,0 +1,91 @@
+/* ================= Data Makro =================
+   Angka yang diisi tangan, kalender rilis, dan seri harian dari API. Semuanya langsung dibaca halaman Dashboard Makro di situs. */
+const MK_WILAYAH = { domestik: 'Domestik', global: 'Global (AS)' }, MK_PER = { monthly: 'Bulanan', quarterly: 'Kuartalan', daily: 'Harian' }, MK_DAMPAK = { high: 'Tinggi', med: 'Sedang', low: 'Rendah' };
+/* Waktu data dibaca ulang, panel yang sedang terbuka memakai data terakhir dulu */
+let mkLalu = { manual: [], harian: [], jadwal: [] }; const mkD = () => mkLalu = K('makro') || mkLalu;
+const mkNilai = (v, satuan) => v == null ? '-' : `${nf(v, Math.min(4, String(v).split('.')[1]?.length || 0))}${satuan ? (satuan[0] === '%' ? '' : ' ') + esc(satuan) : ''}`;
+/* Rilis berikutnya biasanya sudah keluar setelah selama ini. Cuma pengingat, angkanya di situs tetap tampil. */
+const mkBasi = x => x.status !== 'kosong' && x.day != null && T - x.day > { monthly: 70, quarterly: 150, daily: 6 }[x.per];
+const mkSt = x => x.status === 'kosong' ? x.opsional ? 'opsional' : 'kosong' : mkBasi(x) ? 'basi' : 'isi';
+const mkTag = x => tag(...{ kosong: ['Belum diisi', 'warn'], opsional: ['Opsional, belum ada', 'mati'], basi: ['Cek rilis baru', 'warn'], isi: ['Terisi', 'diam'] }[mkSt(x)]);
+const mkTagHarian = x => tag(...{ kosong: ['Belum tersedia', 'warn'], opsional: ['Opsional, belum tersedia', 'mati'], basi: [`Berhenti ${tgl(x.day ?? T)}`, 'warn'], isi: ['Dari API', 'diam'] }[mkSt(x)]);
+const mkGerak = x => { const d = x.nilai - x.lalu; return x.nilai == null || x.lalu == null || !d ? '' : `<span class="mt">${d > 0 ? 'naik' : 'turun'} dari ${mkNilai(x.lalu, x.satuan)}</span>`; };
+const mkHasilKosong = x => x.day != null && x.day <= T && x.day > T - 15 && !x.aktual;
+KEL.makro = {
+  label: 'Data Makro', ket: 'Angka ekonomi dan kalender rilis yang tampil di Dashboard Makro, domestik dan global.',
+  judul: d => { const k = d.manual.filter(x => mkSt(x) === 'kosong').length, b = d.manual.filter(mkBasi).length, h = d.jadwal.filter(mkHasilKosong).length; return k ? `${k} indikator belum diisi` : b ? `${b} indikator waktunya dicek lagi` : h ? `${h} rilis belum ada hasilnya` : 'Semua angka makro sudah terisi'; },
+  alat: (d, b) => (b === 'kalender' ? B(ic('plus') + 'Tambah jadwal', 'open:form:mkjadwal', 'main') : '') + B(ic('sync') + 'Tarik data harian', 'open:yakin:mk.sync:x', b === 'harian' ? 'main' : ''),
+  angka(d) { const n = f => d.manual.filter(f).length, dekat = d.jadwal.filter(x => x.day >= T && x.day < T + 7).length, api = d.harian.filter(x => x.status !== 'kosong'), akhir = Math.max(...api.map(x => x.day ?? -1)); return [['Belum diisi', nf(n(x => mkSt(x) === 'kosong')), `dari ${d.manual.length} indikator`], ['Waktunya dicek', nf(n(mkBasi)), 'rilis barunya mungkin sudah keluar'], ['Rilis 7 hari ini', nf(dekat), 'di kalender'], ['Seri harian', `${api.length} dari ${d.harian.length}`, api.length && akhir >= 0 ? `terbaru ${tgl(akhir)}` : 'belum ada data']]; },
+  bagian: d => ({
+    angka: { l: 'Bulanan dan kuartalan', n: d.manual.length, isi: () => grid(polos(daftar('mkangka'))) },
+    kalender: { l: 'Kalender rilis', n: d.jadwal.length, isi: () => grid(polos(daftar('makrojadwal') + (d.jadwalPenuh ? '<p class="bantu">Yang dimuat 100 jadwal terbaru.</p>' : ''))) },
+    harian: { l: 'Seri harian', n: d.harian.length, isi: () => grid(polos(daftar('mkharian', `<p class="bantu" style="margin:0 0 12px">Ditarik otomatis Senin sampai Jumat jam 18.00 dari TradingView dan FRED.${d.fred ? '' : ' <b class="warn">Kunci FRED belum diisi di server, jadi seri global dilewati.</b>'}</p>`))) },
+  }),
+};
+const mkSaringWilayah = { k: 'w', l: 'Semua wilayah', o: () => Object.entries(MK_WILAYAH), cocok: (x, v) => x.wilayah === v };
+const mkKolNama = l => ({ l, v: x => x.nama, sub: x => `${MK_WILAYAH[x.wilayah] || esc(x.wilayah)}${x.per === 'daily' ? '' : `, ${(MK_PER[x.per] || '').toLowerCase()}`}`, s: x => x.nama });
+const mkKolNilai = { l: 'Nilai', hp: '', num: 1, pos: 'kanan', v: x => x.status === 'kosong' ? '<span class="mt">Belum ada</span>' : `<b>${mkNilai(x.nilai, x.satuan)}</b>`, s: x => x.nilai, c: x => x.nilai ?? '' };
+/* Riwayat satu seri diambil waktu panelnya dibuka */
+function mkRiwayat(x) {
+  const r = (S.mk ||= {})[x.id];
+  if (!r) { S.mk[x.id] = { muat: 1 }; API.menu('makro', { riwayat: x.id }).then(d => { S.mk[x.id] = d.riwayat; }).catch(e => { S.mk[x.id] = { gagal: e.message }; }).then(() => { if (S.stack.at(-1)?.id.endsWith(':' + x.id)) { $('insp').dataset.jaga = '1'; paintInsp(); } }); }
+  const l = S.mk[x.id]; if (l.muat) return `<div class="rangka" role="status" aria-label="Memuat riwayat"><div class="isi">${'<i class="g"></i>'.repeat(3)}</div></div>`;
+  if (l.gagal) return `<p class="say"><b class="down">Riwayatnya gagal dimuat.</b> ${esc(l.gagal)}</p>`;
+  if (!l.length) return '<p class="say">Belum ada angka yang tersimpan.</p>';
+  const f = v => mkNilai(v, x.satuan).replace(/&#39;|&quot;|&amp;/g, ''), a = l.at(-1), label = y => x.per === 'daily' || !y.periode ? tgl(y.day) : y.periode;
+  return (l.length > 1 ? grafik({ id: 'mkriwayat', h: 120, kecil: true, seri: [{ l: x.nama, v: l.map(y => y.nilai) }], fx: f, sumbu: (v, d = 0) => nf(v, Math.max(d, Number.isInteger(v) ? 0 : 1)), v: f(a.nilai), sub: esc(label(a)), head: i => label(l[i]), lab: i => label(l[i]), aria: `Riwayat ${x.nama}` }) : '')
+    + (x.per === 'daily' ? '' : facts(l.slice(-6).reverse().map(y => [`${esc(y.periode || tgl(y.day))}<br><span style="font-size:12px">berlaku ${thn(y.day)}, ${esc(y.sumber)}</span>`, mkNilai(y.nilai, x.satuan)])));
+}
+const mkDetail = (x, foot, st) => ({ title: esc(x.nama), body: `<div><p class="big">${x.status === 'kosong' ? 'Belum ada' : mkNilai(x.nilai, x.satuan)}</p><p>${x.status === 'kosong' ? 'Di situs tertulis Data belum tersedia' : `${esc(x.periode && x.per !== 'daily' ? x.periode : x.day != null ? thn(x.day) : '-')}${x.lalu == null ? '' : `, ${mkGerak(x) || 'sama dengan sebelumnya'}`}`}</p></div>${facts([['Status', st(x)], ['Wilayah', MK_WILAYAH[x.wilayah] || esc(x.wilayah)], ['Berlaku', x.day == null ? '-' : thn(x.day)], ['Sumber', esc(x.sumber || '-')], ...(x.ubah != null ? [['Terakhir disimpan', thn(x.ubah)]] : []), ...(x.catatan ? [['Catatan', esc(x.catatan)]] : []), ['Kunci seri', esc(x.id)]])}<div><h3>Riwayat</h3>${mkRiwayat(x)}</div>`, foot });
+
+L.mkangka = {
+  menu: 'makro', satuan: 'indikator', hint: 'Cari indikator atau sumber', data: () => mkD().manual, cari: x => `${x.nama} ${x.id} ${x.sumber}`,
+  tab: { opsi: () => [['semua', 'Semua status'], ['kosong', 'Belum diisi'], ['basi', 'Cek rilis baru'], ['isi', 'Terisi']], ...cbg(mkSt) },
+  saring: [mkSaringWilayah, { k: 'p', l: 'Bulanan dan kuartalan', o: () => [['monthly', 'Bulanan'], ['quarterly', 'Kuartalan']], cocok: (x, v) => x.per === v }],
+  kolom: [mkKolNama('Indikator'), mkKolNilai, { l: 'Sebelumnya', num: 1, v: x => mkNilai(x.lalu, x.satuan), s: x => x.lalu }, { l: 'Periode', hp: '', v: x => esc(x.periode || '-'), s: x => x.periode || null }, { l: 'Berlaku', v: x => x.day == null || x.status === 'kosong' ? '-' : thn(x.day), s: x => x.day }, { l: 'Sumber', drop: 1, v: x => esc(x.sumber || '-'), s: x => x.sumber }, { l: 'Status', hp: '', pos: 'status', v: mkTag, s: mkSt }],
+  detail: x => mkDetail(x, B('Isi angka', 'push:form:mkangka:' + x.id, 'main'), mkTag), kosong: ['Belum ada indikator', 'Daftarnya diatur di server.'],
+};
+L.mkharian = {
+  menu: 'makro', satuan: 'seri', hint: 'Cari seri', data: () => mkD().harian, cari: x => `${x.nama} ${x.id} ${x.sumber}`, saring: [mkSaringWilayah],
+  kolom: [mkKolNama('Seri'), mkKolNilai, { l: 'Sebelumnya', num: 1, v: x => mkNilai(x.lalu, x.satuan), s: x => x.lalu }, { l: 'Tanggal data', hp: '', v: x => x.day == null ? '-' : thn(x.day), s: x => x.day }, { l: 'Sumber', hp: '', v: x => esc(x.sumber || '-'), s: x => x.sumber }, { l: 'Status', hp: '', pos: 'status', v: mkTagHarian, s: mkSt }],
+  detail: x => mkDetail(x, B('Tutup', 'close'), mkTagHarian), kosong: ['Belum ada data harian', 'Tekan Tarik data harian di atas.'],
+};
+/* Yang akan datang dari yang paling dekat, lalu yang sudah lewat dari yang paling baru */
+const mkUrut = l => [...l.filter(x => x.day >= T).sort((a, b) => a.day - b.day || a.jam.localeCompare(b.jam)), ...l.filter(x => !(x.day >= T)).sort((a, b) => (b.day ?? 0) - (a.day ?? 0) || b.jam.localeCompare(a.jam))];
+L.makrojadwal = {
+  menu: 'makro', satuan: 'jadwal', hint: 'Cari rilis atau sumber', data: () => mkUrut(mkD().jadwal), cari: x => `${x.nama} ${x.periode} ${x.sumber}`,
+  tab: { opsi: () => [['semua', 'Semua jadwal'], ['nanti', 'Akan datang'], ['lewat', 'Sudah lewat'], ['hasil', 'Hasil belum diisi']], cocok: (x, v) => v === 'semua' || (v === 'nanti' ? x.day >= T : v === 'lewat' ? x.day < T : mkHasilKosong(x)) },
+  saring: [mkSaringWilayah, { k: 'd', l: 'Semua dampak', o: () => Object.entries(MK_DAMPAK), cocok: (x, v) => x.dampak === v }],
+  kolom: [{ l: 'Rilis', v: x => x.nama, sub: x => `${MK_WILAYAH[x.wilayah] || esc(x.wilayah)}${x.periode ? `, ${esc(x.periode)}` : ''}`, s: x => x.nama }, { l: 'Tanggal', xhp: 1, v: x => x.day == null ? '-' : tgl(x.day), s: x => x.day }, { l: 'Jam', hp: '', pos: 'kanan', v: x => esc(x.jam || '-'), s: x => x.jam || null }, { l: 'Dampak', v: x => esc(MK_DAMPAK[x.dampak] || x.dampak || '-'), s: x => ['high', 'med', 'low'].indexOf(x.dampak) }, { l: 'Hasil', v: x => x.aktual ? `<b>${esc(x.aktual)}</b>` : '-', s: x => x.aktual || null }, { l: 'Perkiraan', v: x => esc(x.perkiraan || '-') }, { l: 'Sebelumnya', v: x => esc(x.lalu || '-') }, { l: 'Sumber', drop: 1, v: x => esc(x.sumber || '-'), s: x => x.sumber }, { l: '', hp: '', pos: 'status', v: x => mkHasilKosong(x) ? tag('Hasil belum diisi', 'warn') : '', nihil: x => !mkHasilKosong(x) }],
+  grup: { kol: 'Tanggal', f: perHari(x => x.day ?? 0) },
+  detail: x => ({ title: 'Jadwal rilis', body: `<div><p class="jdl">${esc(x.nama)}</p><p class="say" style="margin-top:4px;color:var(--mute)">${x.day == null ? '-' : tglx(x.day)}${x.jam ? `, ${esc(x.jam)} WIB` : ''}</p></div>${facts([['Wilayah', MK_WILAYAH[x.wilayah] || esc(x.wilayah)], ['Periode', esc(x.periode || '-')], ['Dampak', esc(MK_DAMPAK[x.dampak] || x.dampak)], ['Hasil', x.aktual ? esc(x.aktual) : mkHasilKosong(x) ? '<span class="warn">Belum diisi</span>' : '-'], ['Perkiraan', esc(x.perkiraan || '-')], ['Sebelumnya', esc(x.lalu || '-')], ['Sumber', esc(x.sumber || '-')]])}`, foot: tombolHapus('makrojadwal', x) + tombolUbah('mkjadwal', x) }),
+  kosong: ['Belum ada jadwal', 'Tambah rilis pertama dari tombol di atas.'],
+};
+bisaHapus('makrojadwal', 'jadwal', 'hilang dari kalender di Dashboard Makro. Nggak bisa diurungkan, jadi harus diisi ulang kalau ternyata masih perlu.', ids => { const d = mkD(); d.jadwal = d.jadwal.filter(x => !ids.includes(x.id)); });
+
+/* ---------- Form ----------
+   Angkanya langsung dilihat pengunjung, jadi selalu diperiksa sekali lagi sebelum disimpan */
+const mkPeriksa = (kunci, x, v) => { S.mkBaru = { kunci, id: x?.id || '', v }; openD('yakin', `${kunci}:${x?.id || 'baru'}`, true); };
+const mkSelesai = form => ok => { if (ok) { delete DRAF['form:' + form]; S.mkBaru = null; } };
+F.mkangka = {
+  judul: x => esc(x.nama), ambil: r => cariBaris('mkangka', r), tombol: 'Periksa dulu', pesan: 'Tanggal berlaku yang sama menimpa angka lama. Buat periode baru, ganti tanggalnya juga, supaya yang lama tetap jadi riwayat.',
+  isi: x => [{ k: 'nilai', l: `Nilai (${esc(x.satuan)})`, t: 'angka', s: 1, min: -1e12, d: x.nilai, h: 'Kosongkan kalau memang belum ada' }, { k: 'lalu', l: 'Angka sebelumnya', t: 'angka', s: 1, min: -1e12, d: x.lalu, ...(x.nilai == null ? {} : { h: `Buat periode baru: ${mkNilai(x.nilai, x.satuan)}` }) }, { k: 'periode', l: 'Periode', s: 1, w: 1, max: 48, p: x.per === 'quarterly' ? '3Q26' : 'Des 2026' }, { k: 'tanggal', l: 'Tanggal berlaku', t: 'date', s: 1, w: 1, d: x.day ?? T }, { k: 'sumber', l: 'Sumber resmi', w: 1, max: 120, p: 'Bank Indonesia, BPS' }, { k: 'catatan', l: 'Catatan', max: 255 }],
+  simpan: (v, x) => mkPeriksa('mk.angka', x, v),
+};
+YAKIN['mk.angka'] = r => {
+  const b = S.mkBaru, x = cariBaris('mkangka', r); if (!x || b?.kunci !== 'mk.angka' || b.id !== r) return; const v = b.v, ada = x.day != null && x.ubah != null, lebihTua = ada && v.tanggal < x.day, sama = ada && v.tanggal === x.day;
+  return { judul: `Pakai angka ini buat ${esc(x.nama)}?`, isi: `${lebihTua ? `Tanggalnya lebih lama dari angka yang tampil sekarang (${thn(x.day)}), jadi di situs angka utamanya tetap. Angka ini cuma masuk ke riwayat dan grafiknya.` : `Dashboard Makro langsung menampilkan ${v.nilai == null ? '<b>Data belum tersedia</b> buat indikator ini' : 'angka ini'}. ${sama ? 'Angka lama di tanggal yang sama ditimpa.' : ada ? 'Angka lama tetap jadi riwayat.' : ''}`} Bisa diurungkan.${v.tanggal > T ? ' <b class="warn">Tanggal berlakunya belum lewat.</b>' : ''}`,
+    fakta: [['Tampil sekarang', x.status === 'kosong' ? 'Belum ada' : `${mkNilai(x.nilai, x.satuan)}, ${esc(x.periode)}`], ['Jadi', `<b>${v.nilai == null ? 'Kosong' : mkNilai(v.nilai, x.satuan)}</b>, ${esc(v.periode)}`], ['Angka sebelumnya', mkNilai(v.lalu, x.satuan)], ['Berlaku', thn(v.tanggal)], ['Sumber', esc(v.sumber)]], tombol: 'Simpan', c: 'main',
+    lakukan: () => change('makro.save', { id: r, ...v, tanggal: iso(v.tanggal) }, `${x.nama} ${v.periode} disimpan`, 'Data', ref => { const l = mkD().manual, i = l.findIndex(y => y.id === r); if (i >= 0) l[i] = ref.baris; delete S.mk?.[r]; }).then(mkSelesai('mkangka:' + r)) };
+};
+F.mkjadwal = {
+  judul: x => x ? 'Ubah jadwal' : 'Tambah jadwal', ambil: r => cariBaris('makrojadwal', r), tombol: 'Periksa dulu',
+  isi: x => [{ k: 'nama', l: 'Nama rilis', w: 1, max: 160, p: 'RDG BI Rate' }, { k: 'tanggal', l: 'Tanggal rilis', t: 'date', s: 1, w: 1, d: x ? x.day : T }, { k: 'jam', l: 'Jam (WIB)', s: 1, max: 16, d: x ? '' : '14:30', p: '14:30' }, { k: 'wilayah', l: 'Wilayah', t: 'select', s: 1, d: 'domestik', o: Object.entries(MK_WILAYAH) }, { k: 'dampak', l: 'Dampak', t: 'select', s: 1, d: 'high', o: Object.entries(MK_DAMPAK) }, { k: 'periode', l: 'Periode', s: 1, max: 48, p: 'Des 2026' }, { k: 'sumber', l: 'Sumber', s: 1, w: 1, max: 120, d: x ? '' : 'Bank Indonesia' }, { k: 'perkiraan', l: 'Perkiraan', s: 1, max: 48, p: '6,00%' }, { k: 'lalu', l: 'Sebelumnya', s: 1, max: 48, p: '6,00%' }, { k: 'aktual', l: 'Hasil', max: 48, h: 'Diisi setelah rilisnya keluar' }],
+  simpan: (v, x) => mkPeriksa('mk.jadwal', x, v),
+};
+YAKIN['mk.jadwal'] = r => {
+  const b = S.mkBaru, x = r === 'baru' ? null : cariBaris('makrojadwal', r); if (b?.kunci !== 'mk.jadwal' || (b.id || 'baru') !== r || (r !== 'baru' && !x)) return; const v = b.v;
+  return { judul: x ? 'Simpan perubahan jadwal ini?' : 'Tambah jadwal ini?', isi: `Langsung tampil di kalender Dashboard Makro${v.aktual ? ', termasuk hasilnya' : ''}. Bisa diurungkan.`, fakta: [['Rilis', esc(v.nama)], ['Tanggal', `${tglx(v.tanggal)}${v.jam ? `, ${esc(v.jam)} WIB` : ''}`], ['Wilayah dan dampak', `${MK_WILAYAH[v.wilayah]}, ${MK_DAMPAK[v.dampak].toLowerCase()}`], ['Hasil', esc(v.aktual || '-')], ['Perkiraan', esc(v.perkiraan || '-')], ['Sebelumnya', esc(v.lalu || '-')], ['Sumber', esc(v.sumber)]], tombol: x ? 'Simpan' : 'Tambah jadwal', c: 'main',
+    lakukan: () => change(x ? 'makrojadwal.update' : 'makrojadwal.create', { id: x?.id, ...v, tanggal: iso(v.tanggal) }, `Jadwal ${v.nama} ${x ? 'disimpan' : 'ditambahkan'}`, 'Data', ref => { const d = mkD(); d.jadwal = [ref.baris, ...d.jadwal.filter(y => y.id !== ref.baris.id)]; }).then(mkSelesai(x ? 'mkjadwal:' + x.id : 'mkjadwal')) };
+};
+YAKIN['mk.sync'] = () => { const d = mkD(), n = d.fred ? 12 : 3; return { judul: 'Tarik data harian sekarang?', isi: `Mengambil ${n} seri terbaru: SBN dan USD/IDR dari TradingView${d.fred ? ', yield AS, VIX, dolar, dan minyak dari FRED' : ''}. Angka hari ini dan 30 hari terakhir ditimpa dan langsung tampil di Dashboard Makro. Nggak bisa diurungkan, tapi bisa ditarik ulang kapan saja.${d.fred ? '' : ' Seri global dilewati karena kunci FRED belum diisi.'}`, tombol: 'Tarik sekarang', c: 'main', lakukan: () => { let masuk = 0; $('canvas').classList.add('is-busy'); change('makro.sync', {}, 'Data makro harian ditarik', 'Data', ref => { masuk = ref.masuk; S.mk = {}; }).then(ok => { if (ok) toast(`${masuk} dari ${n} seri masuk`); }).finally(() => $('canvas').classList.remove('is-busy')); } }; };

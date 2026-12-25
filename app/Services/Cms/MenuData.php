@@ -221,7 +221,6 @@ class MenuData
             'kunci' => filled($s['openrouter_api_key'] ?? null), 'logo' => filled($s['site_logo'] ?? null) ? '/storage/'.$s['site_logo'] : null,
             'rekening' => (string) ($rek?->value ?? ''), 'rekeningUbah' => $this->data->hari($rek?->updated_at),
             'rawat' => collect(self::PERAWATAN)->map(fn ($nama, $id) => ['id' => $id, 'nama' => $nama, 'tutup' => in_array((string) ($s[$id] ?? '0'), ['1', 'true'], true)])->values()->all(),
-            'halaman' => DB::table('pages')->orderBy('title')->get()->map(fn ($x) => ['id' => (string) $x->id, 'nama' => $x->title, 'slug' => $x->slug, 'seo' => (string) $x->meta_description, 'aktif' => (bool) $x->is_active])->all(),
         ];
     }
 }

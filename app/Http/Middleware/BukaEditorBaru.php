@@ -22,7 +22,7 @@ class BukaEditorBaru
         'admin.news.edit' => ['news', 'news'],
     ];
 
-    /** Halaman daftar di menu lama => alamat halamannya di dashboard baru. Yang belum punya tampilan baru tidak ada di sini. */
+    /** Halaman di menu lama => alamat halamannya di dashboard baru. {nama} diisi nomor dari alamat lamanya. Yang belum punya tampilan baru tidak ada di sini. */
     private const HALAMAN = [
         'admin.dashboard.lama' => '',
         'admin.articles.index' => '#kelola-artikel',
@@ -38,8 +38,25 @@ class BukaEditorBaru
         'admin.pool.index' => '#konten-penulis',
         'admin.tim-internal.index' => '#kelola-tim',
         'admin.exchange-rates.index' => '#kelola-kurs',
+        'admin.eod-uploads.index' => '#kelola-eod',
+        'admin.financial-ratios.index' => '#kelola-rasio',
         'admin.settings.index' => '#kelola-setting',
         'admin.activity-logs.index' => '#sistem-log',
+        'admin.ai-usage.index' => '#kelola-ai',
+        'admin.ai-logs.index' => '#kelola-ai-audit',
+        'admin.mcp-connector.index' => '#kelola-mcp',
+        'admin.pages.index' => '#kelola-setting-halaman',
+        'admin.desk-brief.index' => '#kelola-deskbrief',
+        'admin.desk-brief.edit' => '#kelola-deskbrief-{id}',
+        'admin.desk-brief.ownership.index' => '#kelola-ownership',
+        'admin.watchlist-recap.index' => '#kelola-rekap',
+        'admin.email-blasts.index' => '#kelola-email',
+        'admin.email-blasts.create' => '#kelola-emailtulis-baru',
+        'admin.email-blasts.edit' => '#kelola-emailtulis-{email_blast}',
+        'admin.email-blasts.show' => '#kelola-emaillihat-{email_blast}',
+        'admin.notifications.index' => '#kelola-notifikasi',
+        'admin.order-desk.index' => '#kelola-orderdesk',
+        'admin.macro.index' => '#kelola-makro',
     ];
 
     public function handle(Request $request, Closure $next): Response
@@ -49,7 +66,9 @@ class BukaEditorBaru
             return $next($request);
         }
         if (isset(self::HALAMAN[$nama]) && ! $this->masihDiHalamanLama($request)) {
-            return Inertia::location(route('admin.dashboard').self::HALAMAN[$nama]);
+            $ke = preg_replace_callback('/\{(\w+)\}/', fn ($m) => is_object($p = $request->route($m[1])) ? $p->getKey() : (int) $p, self::HALAMAN[$nama]);
+
+            return Inertia::location(route('admin.dashboard').$ke);
         }
         $r = self::RUTE[$nama] ?? null;
         if (! $r) {

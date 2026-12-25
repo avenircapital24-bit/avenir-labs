@@ -52,7 +52,7 @@ class EmailBlastControllerTest extends TestCase
             'status' => 'completed',
         ]);
 
-        $response = $this->actingAs($this->adminUser)->get(route('admin.email-blasts.index'));
+        $response = $this->actingAs($this->adminUser)->get(route('admin.email-blasts.index', ['lama' => 1]));
 
         $response->assertOk();
         $response->assertInertia(fn ($page) => $page

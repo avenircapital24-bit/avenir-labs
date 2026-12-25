@@ -21,4 +21,21 @@ return [
 
     // Data ringkasan yang berat (trafik setahun, kelengkapan emiten) disimpan sebentar supaya halaman cepat dibuka.
     'cache_menit' => (int) env('ADMIN_CMS_CACHE_MENIT', 10),
+
+    // Menu dashboard yang isinya satu file per menu (app/Services/Cms/Menu)
+    'modul' => [
+        App\Services\Cms\Menu\Ai::class,
+        App\Services\Cms\Menu\Mcp::class,
+        App\Services\Cms\Menu\Log::class,
+        App\Services\Cms\Menu\Halaman::class,
+        App\Services\Cms\Menu\DeskBrief::class,
+        App\Services\Cms\Menu\Ownership::class,
+        App\Services\Cms\Menu\Rekap::class,
+        App\Services\Cms\Menu\Eod::class,
+        App\Services\Cms\Menu\Rasio::class,
+        App\Services\Cms\Menu\Email::class,
+        App\Services\Cms\Menu\Notifikasi::class,
+        App\Services\Cms\Menu\OrderDesk::class,
+        App\Services\Cms\Menu\Makro::class,
+    ],
 ];

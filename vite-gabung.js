@@ -22,6 +22,28 @@ function token(css, pilih) {
     );
 }
 
+/**
+ * Menyisipkan modul lain sebagai fungsi, supaya kode yang juga dipakai halaman lain cuma punya satu sumber dan tetap satu blok.
+ * Penandanya: /*@sisip alamat namaA,namaB*\/ null. Hasilnya fungsi yang mengembalikan { namaA, namaB }.
+ */
+export function sisip(file, baca, sudah = new Set()) {
+    if (sudah.has(file)) return '';
+    sudah.add(file);
+    if (file.endsWith('.json')) throw new Error(`${file}: JSON harus lewat import`);
+    const kode = baca(file)
+        .replace(/^import\s+(\{[^}]*\}|\w+)\s+from\s+'([^']+)'(?:\s+with\s*\{[^}]*\})?;?/gm, (_, nama, dari) => {
+            const tujuan = resolve(dirname(file), dari);
+            if (dari.endsWith('.json')) return `const ${nama} = ${JSON.stringify(JSON.parse(baca(tujuan)))};`;
+            if (/\bas\b/.test(nama)) throw new Error(`${file}: import dengan nama lain belum didukung`);
+            return sisip(tujuan, baca, sudah);
+        })
+        .replace(/^export (?=(?:const|let|function|class) )/gm, '');
+    const sisa = kode.match(/^(?:import|export)\b.*/m);
+    if (sisa) throw new Error(`${file}: belum bisa disisipkan, ${sisa[0]}`);
+    return kode;
+}
+export const isiSisip = (kode, akar, baca) => kode.replace(/\/\*@sisip (\S+) (\S+)\*\/ null/g, (_, dari, nama) => `() => {\n${sisip(resolve(akar, dari), baca)}\nreturn { ${nama} };\n}`);
+
 export default function gabung() {
     const baca = (ctx, f) => { ctx.addWatchFile(f); return readFileSync(f, 'utf8'); };
 
@@ -41,7 +63,7 @@ export default function gabung() {
             if (!m) return null;
 
             const daftar = JSON.parse(kode.match(/@gabung\s+(\[[^\]]*\])/)[1]);
-            const isi = daftar.map((n) => baca(this, resolve(dirname(file), m[1], `${n}.js`))).join('\n');
+            const isi = isiSisip(daftar.map((n) => baca(this, resolve(dirname(file), m[1], `${n}.js`))).join('\n'), resolve(dirname(file), m[1]), (f) => baca(this, f));
             let awal;
             if (m[1] === 'dashboard') {
                 const css = baca(this, resolve(CSS, 'tokens.css')).replace(/\/\*[\s\S]*?\*\//g, '');

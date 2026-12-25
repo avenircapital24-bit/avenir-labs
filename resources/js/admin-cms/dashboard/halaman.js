@@ -74,7 +74,7 @@ const pilihStatus = cur => { const l = barisAkun(); return barisPilih(pilihan('s
 V['member-daftar'] = () => {
   if (isiDaftar('member') === 'tempo') lst('member').tab = 'aktif';
   const l = barisAkun(), n = v => l.filter(x => L.member.tab.cocok(x, v)).length, segera = l.filter(x => L.member.saring[0].cocok(x, '7')).length, belum = l.filter(x => L.member.tab.cocok(x, 'aktif') && !x.aktif).length, hadiah = l.filter(x => x.st === 'akses').length;
-  return { html: top(`${nf(n('aktif'))} subscriber aktif`, `${hadiah ? `Termasuk ${nf(hadiah)} yang aksesnya diberi tanpa pembayaran. ` : ''}${nf(n('trial'))} orang lagi trial dan ${nf(n('gratis'))} akun gratis bisa ditawari.`, keluar('/admin/email-blasts', ic('send') + 'Kirim email') + csvBtn(['trial', 'gratis'].includes(isiDaftar('member')) ? 'l.member' : 'member')) + pilihStatus(isiDaftar('member'))
+  return { html: top(`${nf(n('aktif'))} subscriber aktif`, `${hadiah ? `Termasuk ${nf(hadiah)} yang aksesnya diberi tanpa pembayaran. ` : ''}${nf(n('trial'))} orang lagi trial dan ${nf(n('gratis'))} akun gratis bisa ditawari.`, `<a class="btn" href="#kelola-emailtulis-baru">${ic('send')}Kirim email</a>` + csvBtn(['trial', 'gratis'].includes(isiDaftar('member')) ? 'l.member' : 'member')) + pilihStatus(isiDaftar('member'))
     + figs([['Subscriber', nf(n('aktif')), `${segera} habis 7 hari ini`, 'member-tempo'], ['Trial', nf(n('trial')), 'masih jalan'], ['Nonaktif', nf(n('habis')), 'langganan atau trial sudah habis'], ['Belum aktivasi', nf(belum), 'subscriber yang emailnya belum aktif']]) + grid(polos(daftar('member'))) };
 };
 
@@ -166,15 +166,24 @@ V['sistem-data'] = () => {
   };
 };
 const waktuLog = l => l.hari === T ? `Hari ini, ${esc(l.jam)}` : tglJam(l.hari, l.jam);
+/* D.log = yang terbaru dan tindakan dari halaman ini (yang masih bisa dibatalkan). K('log') = isi lengkapnya, hasil pencarian, dan yang lebih lama.
+   Keduanya disatukan lewat nomor catatannya. Tindakan barusan belum punya nomor, jadi dicocokkan lewat tulisannya. */
+function barisLog() {
+  const luar = new Map((K('log')?.rows || []).map(x => [+x.id, x])), isi_ = D.log.filter(l => l.id).map(l => +l.id), ada = new Set(isi_);
+  const satu = l => { let y = l.id ? luar.get(+l.id) : null; if (!l.id && l.hari === T) for (const x of luar.values()) if (x.saya && x.day === T && !ada.has(+x.id) && x.apa.startsWith(l.apa.slice(0, 200))) { y = x; break; } if (y) ada.add(+y.id); return { ...y, ...l, id: l.id || y?.id, oleh: y?.oleh ?? (l.id ? undefined : 'tim') }; };
+  const l = D.log.map(satu), baru = l.filter(x => !x.id), lain = [...luar.values()].filter(x => !ada.has(+x.id)).map(x => ({ ...x, hari: x.day }));
+  return [...baru.map((x, i) => ({ id: 'g' + (baru.length - i), l: x })), ...[...l.filter(x => x.id), ...lain].sort((a, b) => b.id - a.id).map(x => ({ id: 's' + x.id, l: x }))];
+}
+const OLEH = [['tim', 'Admin dan tim'], ['member', 'Member'], ['sistem', 'Tanpa akun']], KAPAN = [['1', 'Hari ini'], ['7', '7 hari terakhir'], ['30', '30 hari terakhir'], ['90', '90 hari terakhir']];
 L.log = {
-  satuan: 'tindakan', hint: 'Cari tindakan atau orangnya', data: () => D.log.map((l, i) => ({ id: l.id ? 's' + l.id : 'g' + (D.log.length - i), l })), cari: x => `${x.l.apa} ${x.l.siapa}`,
-  tab: { l: 'Jenis', opsi: () => [['semua', 'Semua'], ...[...new Set(D.log.map(l => l.jenis))].map(j => [j, j])], ...cbg(x => x.l.jenis) },
+  satuan: 'tindakan', hint: 'Cari tindakan, nama, email, atau IP', data: barisLog, cari: x => `${x.l.apa} ${x.l.siapa} ${x.l.email || ''} ${x.l.aksi || ''} ${x.l.ip || ''}`, jauh: { lagi: true, saring: true },
+  saring: [{ k: 'jenis', l: 'Semua jenis', o: () => K('log')?.jenis || [...new Set(D.log.map(l => l.jenis))], cocok: (x, v) => x.l.jenis === v }, { k: 'oleh', l: 'Semua orang', o: () => OLEH, cocok: (x, v) => x.l.oleh === v }, { k: 'kapan', l: 'Semua waktu', o: () => KAPAN, cocok: (x, v) => x.l.hari > T - v }],
   kolom: [{ l: 'Tindakan', v: x => x.l.apa, sub: x => `${esc(x.l.siapa)}${x.l.batal ? ', sudah dibatalkan' : ''}` }, { l: 'Jenis', hp: '', v: x => cap(x.l.jenis), s: x => x.l.jenis }, { l: 'Waktu', hp: '', v: x => waktuLog(x.l), s: x => x.l.hari + parseFloat(x.l.jam) / 100 }, { l: '', num: 1, v: x => x.l.no && !x.l.batal ? `<button type="button" class="btn kecil" data-do="batal:${x.l.no}">Batalkan</button>` : '' }],
   grup: { kol: 'Waktu', f: perHari(x => x.l.hari) },
-  detail: ({ l }) => ({ title: 'Tindakan', body: `<p class="jdl">${esc(l.apa)}</p>${facts([['Oleh', esc(l.siapa)], ['Waktu', waktuLog(l)], ['Jenis', esc(l.jenis)], ['Status', l.batal ? 'Sudah dibatalkan' : l.no ? 'Masih bisa dibatalkan' : 'Tersimpan']])}`, foot: l.no && !l.batal ? B('Batalkan tindakan ini', 'batal:' + l.no, 'bad') : B('Tutup', 'close') }),
+  detail: ({ l }) => ({ title: 'Tindakan', body: `<p class="jdl">${esc(l.apa)}</p>${facts([['Oleh', `${esc(l.siapa)}${l.email ? `<br><span style="font-weight:400;font-size:12px;color:var(--mute)">${esc(l.email)}</span>` : ''}`], ['Waktu', waktuLog(l)], ['Jenis', esc(l.jenis)], ...(l.aksi ? [['Nama tindakan', esc(l.aksi)], ['Nomor', '#' + esc(l.id)], ['Alamat IP', esc(l.ip || '-')], ['Perangkat', esc(l.alat || '-')]] : []), ['Status', l.batal ? 'Sudah dibatalkan' : l.no ? 'Masih bisa dibatalkan' : 'Tersimpan']])}`, foot: l.no && !l.batal ? B('Batalkan tindakan ini', 'batal:' + l.no, 'bad') : B('Tutup', 'close') }),
   kosong: ['Belum ada catatan', 'Tiap perubahan tercatat di sini.'],
 };
-V['sistem-log'] = () => ({ html: top('Siapa mengubah apa', 'Tiap tindakan dan pembatalannya tercatat, paling banyak 350 yang terbaru di sini. Tindakanmu sejak halaman ini dibuka masih bisa dibatalkan dari sini.', csvBtn('log') + keluar('/admin/activity-logs?lama=1', 'Semua catatan')) + grid(polos(daftar('log'))) });
+V['sistem-log'] = () => { muat('log'); const n = K('log')?.semua; return { html: top('Siapa mengubah apa', `Tiap tindakan dan pembatalannya tercatat${n ? `, semuanya ${nf(n)}` : ''}. Pencarian dan saringan membaca semua catatan, bukan cuma yang tampil. Tindakanmu sejak halaman ini dibuka masih bisa dibatalkan dari sini.`, csvBtn('log')) + (S.muat.log === 'gagal' ? `<p class="say"><b class="down">Catatan lamanya gagal dimuat.</b> ${esc(S.galat || '')} ${B('Coba lagi', 'muat:log')}</p>` : '') + grid(polos(daftar('log'))) }; };
 
 /* Paket dan budget pool, dibuka dari halaman yang sudah ada */
 F.paket = {

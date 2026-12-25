@@ -641,9 +641,9 @@ class DasborData
         $eod = DB::table('stock_prices')->max('date');
         $file = DB::table('eod_uploads')->orderByDesc('id')->limit(14)->get(['status', 'error_message', 'created_at'])->reverse()->values();
         $r = $file->map(fn ($x) => $x->status === 'failed' ? 2 : ($x->status === 'completed' ? 0 : 1))->all();
-        $tambah('harga', 'Harga penutupan (EOD)', $eod, $r ?: [$telat($eod) ? 2 : 0], 'Tiap hari bursa', $telat($eod) ? 'Ada hari bursa yang datanya belum masuk.' : (string) ($file->last()?->status === 'failed' ? $file->last()->error_message : ''), false, '/admin/eod-uploads');
+        $tambah('harga', 'Harga penutupan (EOD)', $eod, $r ?: [$telat($eod) ? 2 : 0], 'Tiap hari bursa', $telat($eod) ? 'Ada hari bursa yang datanya belum masuk.' : (string) ($file->last()?->status === 'failed' ? $file->last()->error_message : ''), false, '#kelola-eod');
 
-        foreach (['invezgo' => ['Broker summary', 'broker_summaries', '/admin/eod-uploads'], 'sectors_app' => ['Laporan dari Sectors', null, '/admin/eod-uploads']] as $p => [$nama, $tabel, $ke]) {
+        foreach (['invezgo' => ['Broker summary', 'broker_summaries', '#kelola-eod-broker'], 'sectors_app' => ['Laporan dari Sectors', null, '#kelola-rasio-lengkap']] as $p => [$nama, $tabel, $ke]) {
             $log = DB::table('api_sync_logs')->where('provider', $p)->orderByDesc('id')->limit(14)->get(['status', 'error_message', 'created_at'])->reverse()->values();
             $akhir = $tabel ? DB::table($tabel)->max('date') : DB::table('api_sync_logs')->where('provider', $p)->where('status', 'success')->max('created_at');
             $r = $log->map(fn ($x) => match (true) {
@@ -673,18 +673,25 @@ class DasborData
         return $w ? Carbon::parse($w)->toDateTimeString() : null;
     }
 
+    /** Kata pertama nama tindakan => kelompoknya di halaman log */
+    public const JENIS_LOG = ['payment' => 'Pembayaran', 'promo' => 'Paket', 'package' => 'Paket', 'pool' => 'Honor', 'honor' => 'Honor', 'nilai' => 'Honor', 'article' => 'Konten', 'artikel' => 'Konten', 'katalog' => 'Konten', 'research' => 'Konten', 'news' => 'News', 'mitra' => 'Mitra', 'team' => 'Tim', 'tim' => 'Tim', 'setting' => 'Sistem', 'page' => 'Sistem', 'target' => 'Sistem', 'member' => 'Member', 'account' => 'Member', 'emiten' => 'Emiten', 'master' => 'Emiten', 'rate' => 'Data', 'lapkeu' => 'Data', 'source' => 'Data', 'login' => 'Masuk', 'logout' => 'Masuk', 'aktivasi' => 'Member', 'eod' => 'Data', 'broker' => 'Data', 'rasio' => 'Data', 'sectors' => 'Data', 'makro' => 'Data', 'makrojadwal' => 'Data', 'brief' => 'Data', 'deskbrief' => 'Data', 'ownership' => 'Data', 'ubo' => 'Data', 'snap' => 'Data', 'rekap' => 'Data', 'order' => 'Portofolio', 'portfolio' => 'Portofolio', 'plan' => 'Portofolio', 'email' => 'Email', 'notifikasi' => 'Email'];
+
+    public const LOG_LAIN = 'Lainnya';
+
+    public static function jenisLog(string $aksi): string
+    {
+        return self::JENIS_LOG[strtolower(preg_split('/[\s._-]/', Str::after($aksi, 'cms.'))[0])] ?? self::LOG_LAIN;
+    }
+
     private function log(): array
     {
-        $jenis = ['payment' => 'Pembayaran', 'promo' => 'Paket', 'package' => 'Paket', 'pool' => 'Honor', 'honor' => 'Honor', 'nilai' => 'Honor', 'article' => 'Konten', 'artikel' => 'Konten', 'katalog' => 'Konten', 'research' => 'Konten', 'news' => 'News', 'mitra' => 'Mitra', 'team' => 'Tim', 'tim' => 'Tim', 'setting' => 'Sistem', 'page' => 'Sistem', 'target' => 'Sistem', 'member' => 'Member', 'account' => 'Member', 'emiten' => 'Emiten', 'master' => 'Emiten', 'rate' => 'Data', 'lapkeu' => 'Data', 'source' => 'Data', 'login' => 'Masuk', 'logout' => 'Masuk', 'aktivasi' => 'Member'];
-
         $q = DB::table('activity_logs')->leftJoin('users', 'users.id', '=', 'activity_logs.user_id')->orderByDesc('activity_logs.id')->select('activity_logs.id', 'users.name', 'action', 'description', 'activity_logs.created_at');
 
         /* Catatan masuk jumlahnya jauh lebih banyak, jadi dibatasi supaya nggak menutupi yang lain */
-        return (clone $q)->where('action', 'not like', 'Login%')->limit(300)->get()->concat($q->where('action', 'like', 'Login%')->limit(50)->get())->sortByDesc('id')->values()->map(function ($x) use ($jenis) {
+        return (clone $q)->where('action', 'not like', 'Login%')->limit(300)->get()->concat($q->where('action', 'like', 'Login%')->limit(50)->get())->sortByDesc('id')->values()->map(function ($x) {
             $i = $this->hari($x->created_at);
-            $depan = strtolower(preg_split('/[\s._-]/', Str::after($x->action, 'cms.'))[0]);
 
-            return ['id' => $x->id, 'hari' => $i, 'jam' => self::pukul($x->created_at), 'siapa' => $x->name ?: 'Sistem', 'apa' => $x->description ?: $x->action, 'jenis' => $jenis[$depan] ?? 'Lainnya'];
+            return ['id' => $x->id, 'hari' => $i, 'jam' => self::pukul($x->created_at), 'siapa' => $x->name ?: 'Sistem', 'apa' => $x->description ?: $x->action, 'jenis' => self::jenisLog($x->action)];
         })->all();
     }
 }

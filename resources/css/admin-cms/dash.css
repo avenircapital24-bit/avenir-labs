@@ -547,6 +547,64 @@ a.proof.ada { display: block; padding: 0; overflow: hidden; }
 .proof img { display: block; width: 100%; max-height: 420px; object-fit: contain; }
 .naskah-isi { display: block; width: 100%; height: min(60vh, 520px); border: 1px solid var(--line); border-radius: 4px; }
 .naskah .cover { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 4px; margin-bottom: 12px; }
+/* AI Usage, MCP, dan halaman statis: teks panjang di panel, langkah menyambung, dan penulis kecil */
+.kotak-teks{margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--in-bg);white-space:pre-wrap;overflow-wrap:anywhere}
+.kotak-teks.kode{max-height:340px;overflow:auto}.kode{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.55}
+.langkah{display:grid;gap:6px;padding-left:18px;list-style:decimal;color:var(--mute)}
+.butir{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hal-alat{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}.hal-alat .btn.kecil{min-width:36px}.hal-alat .link{margin-left:auto}
+.hal-isi{min-height:220px;max-height:60vh;overflow:auto;contain:content;padding:12px 14px;border:1px solid var(--edge-in);border-radius:var(--r);background:var(--in-bg);line-height:1.65;overflow-wrap:anywhere}
+.hal-isi:focus{outline:2px solid var(--focus);outline-offset:1px}.hal-isi>*+*{margin-top:.8em}.hal-isi :is(ul,ol){padding-left:20px;list-style:disc}.hal-isi ol{list-style:decimal}.hal-isi :is(h1,h2,h3){font-size:1.12em;font-weight:var(--semi)}.hal-isi a{color:var(--acc);text-decoration:underline}.hal-isi img{max-width:100%;height:auto}
+.fields.mesin{align-items:end}@media (max-width:639px){.fields.tiga.mesin{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fields.mesin>:first-child{grid-column:1/3}}
+
+/* Kolom teks berformat dan daftar file terpilih (kaya.js) */
+.kaya{border:1px solid var(--edge-in);border-radius:var(--r);background:var(--in-bg)}.kaya:focus-within{border-color:var(--focus);outline:1px solid var(--focus)}
+.kaya-alat{display:flex;flex-wrap:wrap;gap:2px;padding:4px;border-bottom:1px solid var(--line2)}
+.kaya-alat button{display:grid;place-items:center;min-width:34px;height:32px;padding:0 6px;border:0;border-radius:4px;background:none;color:var(--soft);font-size:13px}.kaya-alat button:hover{background:var(--raise);color:var(--ink)}.kaya-alat .i{width:16px;height:16px}
+.kaya-link{display:flex;gap:8px;padding:6px;border-bottom:1px solid var(--line2)}.kaya-link[hidden]{display:none}.kaya-link .in{flex:1;min-width:0}
+teks-kaya{position:relative;display:block;min-height:92px;max-height:320px;overflow-y:auto;padding:9px 12px;outline:0;overflow-wrap:anywhere;line-height:1.6}
+teks-kaya.kosong::before{content:attr(data-kosong);position:absolute;inset:9px 12px auto;color:var(--mute);pointer-events:none}
+:is(teks-kaya,.isi-html) :is(p,ul,ol,h1,h2,h3,blockquote)+*{margin-top:8px}:is(teks-kaya,.isi-html) :is(ul,ol){padding-left:20px}:is(teks-kaya,.isi-html) ul{list-style:disc}:is(teks-kaya,.isi-html) ol{list-style:decimal}:is(teks-kaya,.isi-html) :is(h1,h2,h3){font-size:15px;line-height:21px;font-weight:var(--bold)}:is(teks-kaya,.isi-html) a{color:var(--acc);text-decoration:underline}:is(teks-kaya,.isi-html) blockquote{padding-left:10px;border-left:2px solid var(--line)}.isi-html{line-height:1.6;overflow-wrap:anywhere}
+.berkas{margin-top:8px}.berkas li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;border-top:1px solid var(--line2)}.berkas li:first-child{border-top:0}.berkas span{overflow-wrap:anywhere}.berkas small{font-size:var(--fs-s);color:var(--mute)}
+/* Desk Brief dan Rekap Sinyal */
+.bars.desk- .bantu{margin:0 0 8px}
+.rapat- .figs{margin:0}
+.rentang{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}.rentang label{display:grid;gap:3px;font-size:var(--fs-s);line-height:var(--lh-s);color:var(--mute)}.rentang .link{grid-column:1/3;justify-self:start}
+@media (min-width:640px){.rentang{display:flex;align-items:end;gap:12px}.rentang .in{width:160px}}
+
+/* EOD Uploads dan Financial Ratios: tabel laporan yang digeser ke samping, dan kotak kuartal dua tahun terakhir */
+.lap { width: auto; min-width: 100%; }
+.lap :is(th, td) { height: 30px; padding: 0 0 0 16px; text-align: right; white-space: nowrap; }
+.lap :is(th, td):first-child { position: sticky; left: 0; z-index: 1; padding: 0 10px 0 0; background: var(--pop); text-align: left; }
+.lap tbody tr:hover td { background: var(--pop); }
+.dua-th { display: inline-flex; align-items: center; gap: 3px; margin-right: 12px; }
+.dua-th small { margin: 0 3px 0 0; } .dua-th i + small { margin-left: 8px; }
+.dua-th i { width: 11px; height: 11px; border: 1px solid var(--edge); border-radius: 2px; } .dua-th .ada { border-color: var(--up); background: var(--up); }
+
+/* Email Marketing: pratinjau surat dan penyusun blok */
+.figs:empty { display: none; }
+.tumpuk { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); align-content: start; min-width: 0; }
+.surat { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: #fff; }
+.surat iframe { display: block; width: 100%; height: min(72vh, 640px); border: 0; background: #fff; }
+.surat.hp- { max-width: 392px; margin-inline: auto; }
+.skor { margin-top: 12px; }
+.warna { height: var(--ctl); padding: 3px 5px; }
+.in.diam- { display: flex; align-items: center; background: none; color: var(--mute); overflow-wrap: anywhere; }
+.pilih-file { position: relative; cursor: pointer; }
+.pilih-file input { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 0; cursor: pointer; }
+.alat .pilihan { width: auto; flex: 1 1 150px; max-width: 260px; }
+.dua-tombol { display: inline-flex; gap: 6px; }
+.blok { border: 1px solid var(--line); border-radius: var(--r2); overflow: hidden; }
+.blok > li + li { border-top: 1px solid var(--line2); }
+.blok .kop { display: flex; align-items: center; padding-right: 4px; }
+.blok .nm { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: var(--row); padding: 6px 10px; border: 0; background: none; text-align: left; }
+.blok .nm > .i { flex: none; width: 16px; height: 16px; color: var(--mute); }
+.blok .nm span { min-width: 0; }
+.blok .nm small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-s); line-height: var(--lh-s); color: var(--mute); }
+.blok .nm small:empty { display: none; }
+.blok .buka { background: var(--bg); }
+.blok .fields { padding: 6px 12px 12px; }
+.blok .buka > .alat { margin: 0; padding: 0 12px 12px; }
 
 /* Honor mitra: formulir nilai, kotak hitungan tulisan, dan kabar aturan yang belum berlaku */
 .qc-skor{display:grid;border:1px solid var(--line);border-radius:var(--r2);overflow:hidden}
@@ -558,3 +616,5 @@ a.proof.ada { display: block; padding: 0; overflow: hidden; }
 .qc-lain{display:flex;flex-wrap:wrap;gap:4px 18px}
 .petak{display:inline-flex;flex-wrap:wrap;gap:3px;vertical-align:middle}.petak i{width:10px;height:10px;border:1px solid var(--edge-in);border-radius:2px}.petak .on{border-color:var(--s1);background:var(--s1)}
 .kabar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:0 var(--page) var(--gap);padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--warn-bg)}.kabar>span{flex:1 1 260px}.kabar .i{flex:none;color:var(--warn)}
+/* Kata sangat panjang tanpa spasi, misalnya nama model AI, tetap di dalam kartunya */
+.stackable td{overflow-wrap:break-word}

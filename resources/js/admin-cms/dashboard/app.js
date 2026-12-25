@@ -27,8 +27,8 @@ function kirim(name, payload, sukses, ulang) {
   });
   antri = p.catch(e => { console.error(e); }); return p;
 }
-/* Sinkron, import, dan menyetujui honor membaca banyak data, jadi ditunggu lebih lama. Setelahnya semua angka dibaca ulang. */
-const BACA_BANYAK = /^(source\.sync|master\.(import|logo)|emiten\.import)$|^(nilai|honor)\./;
+/* Sinkron, import, menyetujui honor, dan mengirim email massal memproses banyak data, jadi ditunggu lebih lama. Setelahnya semua angka dibaca ulang. */
+const BACA_BANYAK = /^(source\.sync|makro\.sync|master\.(import|logo)|emiten\.import|email\.send|notifikasi\.(create|blast)|brief\.(ringkasan|flow|master|ihsg|pdf|makro)|ownership\.upload|rekap\.buat|eod\.(upload|reprocess|ksei|terminal|watchlist)|(broker|rasio|sectors)\.\w+)$|^(nilai|honor)\./;
 function change(name, payload, msg, jenis, fn, kunci = kunciBaru()) {
   const asal = puncak(); tahan(); const draf = DRAF[asal];
   return kirim(name, { ...payload, kunci, catatan_log: msg }, ref => {
@@ -131,7 +131,7 @@ async function exportCSV(k, bagian = '') {
     honor: csvHonor,
     penulis: () => [['mitra', 'tulisan', 'tayangan', 'porsi_persen', 'honor', 'keterangan'], ...pool(semuaPool().find(x => x.id === bagian)).rows.map(x => [x.name, x.q, x.v, Math.round(x.persen * 100), Math.round(x.pay), ketHonor(x)])],
     trafik: () => [['tanggal', 'website', 'riset', 'artikel', 'unik', 'akun_baru'], ...Array.from({ length: r.n }, (_, i) => r.a + i).map(i => [iso(i), D.series.web[i], D.series.r[i], D.series.a[i], D.series.unik[i], D.series.daftar[i]])],
-    log: () => [['waktu', 'oleh', 'tindakan', 'jenis'], ...D.log.map(l => [`${iso(l.hari)} ${l.jam}`, l.siapa, l.apa, l.jenis])],
+    log: () => [['waktu', 'oleh', 'email', 'tindakan', 'jenis', 'ip'], ...baris('log').map(({ l }) => [`${iso(l.hari)} ${l.jam}`, l.siapa, l.email || '', l.apa, l.jenis, l.ip || ''])],
   })[k]();
   /* Excel berbahasa Indonesia memakai titik koma sebagai pemisah dan koma untuk desimal. Teks yang bisa dibaca sebagai rumus diberi tanda petik di depan. */
   const cell = v => { if (typeof v === 'number') return Number.isFinite(v) ? String(v).replace('.', ',') : ''; v = String(v ?? ''); if (/^[\s]*[=+\-@\t\r]/.test(v)) v = "'" + v; return /[";,\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
@@ -147,7 +147,7 @@ async function unduh(filename, data, type, pesan) {
 const opt = (icon, l, s, o) => `<${o.href ? 'a' : 'button type="button"'} class="opt" ${o.href ? `href="${o.href}"${o.baru ? ' target="_blank" rel="noopener"' : ''}` : `data-do="${o.do}"`}>${icon ? ic(icon) : ''}<span>${l}${s ? `<small>${s}</small>` : ''}</span>${o.on ? ic('check') : ''}</${o.href ? 'a' : 'button'}>`;
 const rangeMenu = () => { const r = rng(); return `<h3>Periode</h3>${[7, 14, 28, 30, 90].map(n => opt('', `${n} hari terakhir`, '', { do: 'preset:' + n, on: S.range.n === n })).join('')}<hr><h3>Pilih tanggal</h3><div class="custom"><input class="in" id="r-a" type="date" aria-label="Dari" min="${iso(0)}" max="${iso(T)}" value="${iso(r.a)}"><input class="in" id="r-b" type="date" aria-label="Sampai" min="${iso(0)}" max="${iso(T)}" value="${iso(r.b)}"><button type="button" class="btn" data-do="custom">Pakai tanggal ini</button></div><hr><label class="switch"><span>Bandingkan periode sebelumnya</span><input type="checkbox" id="r-cmp" role="switch" ${S.cmp ? 'checked' : ''}></label>`; };
 const bellMenu = () => `<h3>Lapkeu IDX terbaru</h3>${lapkeuBaru().length ? lapkeuBaru().slice(0, 6).map(x => opt('doc', `<b>${esc(x.kode)}</b> ${kuartalLap(x)}`, tglJam(x.day, x.jam), { do: `lapkeu.buka:${esc(x.id)}` })).join('') + '<hr>' + opt('check', `Tandai ${lapkeuBaru().length} terbaru sudah dibaca`, '', { do: 'bellread' }) : '<p style="padding:4px 10px 12px;font-size:13px;color:var(--mute)">Belum ada laporan baru.</p><hr>'}${opt('list', 'Buka semua laporan', nunggu_(jmlLapkeu(), 'belum dibaca'), { href: '#kelola-lapkeu' })}`;
-const addMenu = () => `<h3>Buat baru</h3>${opt('pen', 'Artikel', '', { href: formTulis('a'), baru: 1 })}${opt('doc', 'Katalog riset', '', { href: formTulis('r'), baru: 1 })}${opt('news', 'Berita pasar', '', { href: formTulis('n'), baru: 1 })}${opt('send', 'Email ke member', '', { href: '/admin/email-blasts', baru: 1 })}${opt('pulse', 'Desk Brief', '', { href: '/admin/desk-brief', baru: 1 })}${opt('candle', 'Order saham', '', { href: '/admin/order-desk', baru: 1 })}`;
+const addMenu = () => `<h3>Buat baru</h3>${opt('pen', 'Artikel', '', { href: formTulis('a'), baru: 1 })}${opt('doc', 'Katalog riset', '', { href: formTulis('r'), baru: 1 })}${opt('news', 'Berita pasar', '', { href: formTulis('n'), baru: 1 })}${opt('send', 'Email ke member', '', { href: '#kelola-emailtulis-baru' })}${opt('pulse', 'Desk Brief', '', { href: '#kelola-deskbrief' })}${opt('candle', 'Order saham', '', { do: 'baru:orderdesk:order.baru' })}`;
 const meMenu = () => `<h3>${esc(CMS.saya.nama)}</h3>${matchMedia('(min-width:350px)').matches ? '' : opt('find', 'Cari', '', { do: 'palette' }) + opt('bell', 'Lapkeu IDX', nunggu_(jmlLapkeu(), 'laporan baru'), { href: '#kelola-lapkeu' })}${opt('globe', 'Lihat situs', '', { href: '/' })}${opt('users', 'Profil', '', { href: RUTE.profil })}${opt('sync', 'Muat ulang data', '', { do: 'refresh' })}${opt('back', 'Dashboard lama', 'Tampilan lama, buat jaga-jaga', { href: '/admin/dashboard-lama?lama=1' })}<hr>${opt('exit', 'Keluar', '', { do: 'keluar' })}`;
 ACT['lapkeu.buka'] = id => { unmenu(); if (S.tab !== 'lapkeu') pergi('#kelola-lapkeu'); const buka = n => K('lapkeu') ? openD('k', 'lapkeu:' + id) : n < 100 && S.muat.lapkeu !== 'gagal' && setTimeout(() => buka(n + 1), 100); setTimeout(() => buka(0), 0); };
 let menuBtn;
@@ -195,8 +195,8 @@ const BAGIAN = {
       ['member-daftar', 'users', 'Subscriber', 'Semua akun, jatuh tempo, dan pengingat', { admin: 1, juga: ['member-tempo'], cari: 'daftar member perpanjangan pengguna user akun pelanggan trial gratis nonaktif habis langganan whatsapp wa', tanda: () => nunggu_(perluIngat(7).length, 'perlu diingatkan') }],
       ['kelola-pembayaran', 'cash', 'Pembayaran', 'Cek dan verifikasi transfer', { admin: 1, cari: 'bukti bayar rekening transaksi verifikasi tolak riwayat uang masuk', tanda: () => nunggu_(D.pendings.length, 'nunggu') }],
       ['member-paket', 'tag', 'Paket Langganan', 'Harga, durasi, dan promo', { admin: 1, cari: 'diskon harga paket pro platinum bulanan tahunan' }],
-      ['lama-email', 'send', 'Email Marketing', 'Kirim dan jadwalkan email', { url: '/admin/email-blasts', cari: 'blast newsletter kampanye penerima kuota draft riwayat' }],
-      ['lama-notifikasi', 'bell', 'Notifikasi', 'Pesan ke akun member', { admin: 1, url: '/admin/notifications', cari: 'blast pengumuman' }]],
+      ['kelola-email', 'send', 'Email Marketing', 'Kirim dan jadwalkan email', { juga: ['kelola-emaillihat', 'kelola-emailtulis'], cari: 'blast newsletter kampanye penerima kuota draft riwayat' }],
+      ['kelola-notifikasi', 'bell', 'Notifikasi', 'Pesan ke akun member', { admin: 1, cari: 'blast pengumuman' }]],
     'Laporan': [
       ['member-pendapatan', 'chart', 'Pendapatan', 'MRR, kas masuk, dan yang berhenti', { admin: 1, cari: 'omzet revenue penghasilan churn target keuangan' }],
       ['member-corong', 'check', 'Konversi', 'Dari daftar, trial, sampai bayar', { admin: 1, cari: 'corong funnel conversion trial bayar pertama daftar akun' }]] } },
@@ -217,24 +217,24 @@ const BAGIAN = {
     'Emiten': [
       ['kelola-emiten', 'globe', 'Emiten Hub', 'Profil, data induk, dan kelengkapannya', { cari: 'master emiten data per emiten kelengkapan kuartal saham perusahaan sektor logo import' }],
       ['kelola-lapkeu', 'doc', 'Lapkeu IDX', 'Laporan keuangan yang baru masuk', { cari: 'bei keterbukaan', tanda: () => nunggu_(jmlLapkeu(), 'baru') }],
-      ['lama-ownership', 'link', 'Ownership Intel', 'Kepemilikan dan pengendali akhir', { url: '/admin/desk-brief/ownership', cari: 'ksei ubo pemegang saham konglomerat snapshot unggah upload' }]],
+      ['kelola-ownership', 'link', 'Ownership Intel', 'Kepemilikan dan pengendali akhir', { cari: 'ksei ubo pemegang saham konglomerat snapshot unggah upload' }]],
     'Harian': [
-      ['lama-orderdesk', 'candle', 'Order Desk', 'Portofolio, order, dan usulan', { url: '/admin/order-desk', cari: 'saham beli jual transaksi picks investing konsensus realisasi riwayat' }],
-      ['lama-deskbrief', 'pulse', 'Desk Brief', 'Ringkasan pasar tiap pagi', { url: '/admin/desk-brief', cari: 'unggah upload skor harian narasi' }],
-      ['lama-rekap', 'table', 'Rekap Sinyal Konsensus', 'Sinyal harian dari watchlist', { url: '/admin/watchlist-recap', cari: 'watchlist recap' }]],
+      ['kelola-orderdesk', 'candle', 'Order Desk', 'Portofolio, order, dan usulan', { cari: 'saham beli jual transaksi picks investing konsensus realisasi riwayat' }],
+      ['kelola-deskbrief', 'pulse', 'Desk Brief', 'Ringkasan pasar tiap pagi', { cari: 'unggah upload skor harian narasi' }],
+      ['kelola-rekap', 'table', 'Rekap Sinyal Konsensus', 'Sinyal harian dari watchlist', { cari: 'watchlist recap' }]],
     'Data masuk': [
-      ['lama-eod', 'import', 'EOD Uploads', 'Harga harian, broker, API Sectors', { url: '/admin/eod-uploads', cari: 'stock summary broker summary unggah upload file sinkron token' }],
-      ['lama-rasio', 'table', 'Financial Ratios', 'File laporan dan rasio industri', { url: '/admin/financial-ratios', cari: 'unggah upload excel laporan keuangan per pbv riwayat' }],
+      ['kelola-eod', 'import', 'EOD Uploads', 'Harga harian, broker, API Sectors', { cari: 'stock summary broker summary unggah upload file sinkron token' }],
+      ['kelola-rasio', 'table', 'Financial Ratios', 'File laporan dan rasio industri', { cari: 'unggah upload excel laporan keuangan per pbv riwayat' }],
       ['kelola-kurs', 'sync', 'Kurs Valuta', 'Kurs USD per kuartal', { admin: 1, cari: 'dolar rupiah exchange rate mata uang' }],
-      ['lama-makro', 'chart', 'Data Makro', 'Angka ekonomi yang tampil di situs', { url: '/admin/macro', cari: 'inflasi bunga pdb ekonomi' }]] } },
+      ['kelola-makro', 'chart', 'Data Makro', 'Angka ekonomi yang tampil di situs', { cari: 'inflasi bunga pdb ekonomi bi rate kalender rilis catalyst calendar sync harian sbn yield fred' }]] } },
   sistem: { label: 'Sistem', icon: 'gear', isi: {
     'Pantau': [
       ['sistem-data', 'pulse', 'Sumber data', 'Kapan tiap data terakhir masuk', { admin: 1, cari: 'status sinkron error gagal kesehatan koneksi', tanda: () => nunggu_(D.sources.filter(s => s.runs.at(-1) === 2).length, 'perlu dicek') }],
       ['sistem-log', 'list', 'Log aktivitas', 'Siapa mengubah apa, dan pembatalannya', { admin: 1, cari: 'riwayat history aktivitas urungkan batalkan perubahan' }],
-      ['lama-ai', 'pulse', 'AI Usage & Logs', 'Pemakaian dan biaya model AI', { url: '/admin/ai-usage', cari: 'token openrouter biaya log audit' }]],
+      ['kelola-ai', 'pulse', 'AI Usage & Logs', 'Pemakaian dan token model AI', { cari: 'token openrouter biaya log audit' }]],
     'Atur': [
       ['kelola-tim', 'users', 'Tim Internal', 'Akun dan peran tim', { admin: 1, cari: 'admin editor pengguna user staf hak akses password' }],
-      ['lama-mcp', 'code', 'MCP dan Sektor Engine', 'Sambungan Claude dan indeks sektor', { url: '/admin/mcp-connector', cari: 'connector konektor token api ai pe sektor' }],
+      ['kelola-mcp', 'code', 'MCP dan Sektor Engine', 'Sambungan Claude dan indeks sektor', { cari: 'connector konektor token api ai pe sektor' }],
       ['kelola-setting', 'gear', 'Web Settings', 'Setelan situs dan model AI', { admin: 1, cari: 'pengaturan settings rekening bank whatsapp wa kontak maintenance perbaikan tutup sementara logo nama situs trial batas baca api key kunci halaman statis' }]] } },
 };
 /* Halaman yang nggak boleh dibuka akun ini nggak ikut tampil. Penjagaan sebenarnya tetap di server. */

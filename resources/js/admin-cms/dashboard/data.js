@@ -31,7 +31,7 @@ const API = {
     const o = { method: 'POST', signal: sinyal, headers: { 'X-CSRF-TOKEN': CMS.csrf } }, isi = Object.entries(payload).filter(([, v]) => v !== undefined);
     if (isi.some(([, v]) => adaFile(v))) {
       o.body = new FormData();
-      for (const [k, v] of isi) if (adaFile(v)) o.body.append(k, Array.isArray(v) ? v[0] : v); else if (Array.isArray(v)) v.forEach(x => o.body.append(k + '[]', x)); else o.body.append(k, v == null ? '' : v === true ? '1' : v === false ? '0' : v);
+      for (const [k, v] of isi) if (adaFile(v)) { if (Array.isArray(v) && v.length > 1) v.forEach(f => o.body.append(k + '[]', f)); else o.body.append(k, Array.isArray(v) ? v[0] : v); } else if (Array.isArray(v)) v.forEach(x => o.body.append(k + '[]', x)); else o.body.append(k, v == null ? '' : v === true ? '1' : v === false ? '0' : v);
     } else { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(Object.fromEntries(isi)); }
     return minta(`${RUTE.tindakan}/${name}`, o);
   },
