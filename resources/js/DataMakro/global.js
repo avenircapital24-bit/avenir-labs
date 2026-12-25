@@ -3,6 +3,7 @@ import { angka, batang, nada, saklar, strip, tabel } from '../WatchlistV3/tampil
 import { garisKecil } from '../WatchlistV3/tampilan/grafik.js';
 import { esc } from '../WatchlistV3/format.js';
 import { arah, bacaan, barisProyeksi, daftar, kartu, pilahan, utama, wadah } from './alat.js';
+import { bendera } from './bendera.js';
 import { deret, kuadran, kurva, peta } from './grafik.js';
 import { hariBulan, hariKuartal, hariTgl, keHari, kunciBulan, num, tanda } from './format.js';
 import { buatSeri } from './seri.js';
@@ -47,9 +48,9 @@ export function buatGlobal(ctx, { statis: X, live }) {
   const silang = buatSilang(X.silang);
 
   /* Indeks saham dunia */
-  const indeks = X.indeks.map(r => ({ nama: r[1], v: r[4], nilai: r[3], tgl: r[5].replace('*', ''), grup: r[6].split(' '), lon: r[7], lat: r[8], pendek: r[9] }));
-  const tabelIndeks = L => tabel(['Indeks', 'Penutupan', 'Harian'], L.map(r => [`<b>${esc(r.nama)}</b><span class="wl-nama">${r.tgl}</span>`, num(r.nilai, 2), warna(r.v, 2, '%')]), 'Indeks saham dunia');
-  const lukisPeta = h => { const w = g(h, 'peta'); if (w) peta(w, { MP: X.peta, titik: indeks.filter(r => r.lon != null).map(r => ({ ...r, nama: `${r.pendek} ${tanda(r.v, 2)}%` })) }); };
+  const indeks = X.indeks.map(r => ({ nama: r[1], v: r[4], nilai: r[3], tgl: r[5].replace('*', ''), grup: r[6].split(' '), lon: r[7], lat: r[8], pendek: r[9], dx: r[10], dy: r[11], jangkar: r[12], bendera: r[2] }));
+  const daftarIndeks = L => `<ul class="dm-indeks">${L.map(r => `<li>${bendera(r.bendera)}<div><b>${esc(r.nama)}</b><small>${esc(r.tgl)}</small></div><div><b>${num(r.nilai, 2)}</b>${warna(r.v, 2, '%')}</div></li>`).join('')}</ul>`;
+  const lukisPeta = h => peta(g(h, 'peta'), { MP: X.peta, titik: indeks.filter(r => r.lon != null) });
 
   /** Tiap baris menulis tanggal datanya sendiri, karena rilisnya tidak terbit bersamaan. */
   function baca() {
@@ -64,9 +65,10 @@ export function buatGlobal(ctx, { statis: X, live }) {
   }
   function ringkasan(h) {
     h.innerHTML = utama(live, [['ust_10y', 'UST 10 tahun', 'u10'], ['ust_2y', 'UST 2 tahun', 'u2'], ['t10y2y', 'Selisih 10Y dan 2Y', 'curve'], ['ust_3m', 'UST 3 bulan'], ['ust_5y', 'UST 5 tahun'], ['ust_30y', 'UST 30 tahun'], ['effr', 'Fed funds', 'effr'], ['us_cpi_yoy', 'Inflasi CPI AS', 'cpi'], ['us_unrate', 'Pengangguran AS', 'un'], ['vix', 'VIX'], ['dxy_broad', 'Dolar broad'], ['wti', 'Minyak WTI', 'wti']]) +
-      `<div class="wl-dua">${kartu('Bacaan', bacaan(baca()))}
-      ${kartu('Indeks global', tabelIndeks(indeks.filter(r => r.grup.includes('u')).slice(0, 6)), { aksi: '<button type="button" class="wl-tautan" data-ke="pasar">Semua indeks</button>' })}</div>
+      kartu('Indeks global', `<div class="dm-indeks-global">${wadah('peta')}${daftarIndeks(indeks.filter(r => r.grup.includes('u')).slice(0, 6))}</div>`, { aksi: '<button type="button" class="wl-tautan" data-ke="pasar">Semua indeks</button>' }) +
+      `${kartu('Bacaan', bacaan(baca()))}
       <p class="dm-sumber">Sebagian data diambil lewat FRED. This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. <a href="https://fred.stlouisfed.org/docs/api/terms_of_use.html" target="_blank" rel="noopener">Ketentuan FRED</a></p>`;
+    lukisPeta(h);
   }
   function indikator(h) {
     const v = [['PDB riil YoY', tanda(pdb.gdp_yoy) + '%', kuartal(pdb.q)], ...(ind.pdbqoq ? [['PDB riil QoQ disetahunkan', tanda(ind.pdbqoq.nilai, 1) + '%', kq(ind.pdbqoq.per)]] : []), ['Inflasi CPI YoY', persen(cpi), bl(ind.cpi.per)], ['CPI 3 bulan disetahunkan', persen(ind.cpi3m.nilai), bl(ind.cpi3m.per)], ['CPI MoM', tanda(ind.cpimom.nilai) + '%', bl(ind.cpimom.per)], ['CPI inti YoY', persen(akhir(S.CCPI)[1]), hariBulan(akhir(S.CCPI)[0])], ['Pengangguran, rata-rata 3 bulan', `${num(D.un, 1)}%, ${persen(D.un_3m)}`, bl(ind.un.per)], ...(ind.nfp ? [['Payrolls sebulan', `${tanda(ind.nfp.nilai, 0)}K`, bl(ind.nfp.per)]] : []), ['Payrolls per bulan, rata-rata 12 bulan', `${tanda(akhir(S.NFP)[1], 0)}K`, hariBulan(akhir(S.NFP)[0])], ['Penjualan ritel YoY', `${tanda(akhir(S.RET)[1], 1)}%`, hariBulan(akhir(S.RET)[0])], ['Indikator Sahm, ambang 0,5', num(D.sahm, 2), bl(ind.un.per)], ['Fed funds riil', tanda(riil) + '%', hr(D.ff_kini.per)], ['UST 10 tahun riil', tanda(T['10Y'].last - cpi) + '%', hariTgl(per)]];
@@ -118,7 +120,7 @@ export function buatGlobal(ctx, { statis: X, live }) {
   const nama = Object.fromEntries(A.rows.map(r => [r.k, r.n]));
   let bagianPasar = 'indeks', grupAset = 'Ekuitas AS', kinerja = 1;
   const PASAR_ISI = {
-    indeks: h => { h.innerHTML = kartu('Peta indeks', wadah('peta'), { kelas: 'dm-lebar-saja' }) + `<div class="wl-kisi dm-tiga">${[['as', 'Asia'], ['eu', 'Eropa'], ['am', 'Amerika']].map(([k, n]) => kartu(n, tabelIndeks(indeks.filter(r => r.grup.includes(k))))).join('')}</div>`; lukisPeta(h); },
+    indeks: h => { h.innerHTML = kartu('Peta indeks', wadah('peta')) + `<div class="wl-kisi dm-tiga">${[['as', 'Asia'], ['eu', 'Eropa'], ['am', 'Amerika']].map(([k, n]) => kartu(n, daftarIndeks(indeks.filter(r => r.grup.includes(k))))).join('')}</div>`; lukisPeta(h); },
     aset: h => {
       const des = r => r.k === 'EUR' ? 4 : ['BTC', 'IDR', 'CU'].includes(r.k) ? 0 : 2, G = ['Ekuitas AS', ...A.grp], bunga = grupAset === 'Suku bunga AS', f = v => bunga ? v == null ? '–' : bp(v) : warna(v, 2, '%');
       const baris = grupAset === 'Ekuitas AS' ? D.eq.map(e => [`<b>${esc(e.n)}</b><span class="wl-nama">${hr(e.per || D.eqd)}</span>`, num(e.l, 2), f(e.nov), '–', f(e.ytd), '–', '–', f(e.dd)]) : A.rows.filter(r => r.g === grupAset).map(r => [`<b>${esc(r.n)}</b><span class="wl-nama">${kunciBulan(r.m)}</span>`, bunga ? persen(r.v) : num(r.v, des(r)), f(r.m1), f(r.m3), f(r.ytd), f(r.y1), bunga ? r.vol : num(r.vol, 1) + '%', f(r.dd)]);
