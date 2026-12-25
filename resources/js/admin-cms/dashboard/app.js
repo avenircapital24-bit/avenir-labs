@@ -130,7 +130,7 @@ async function exportCSV(k, bagian = '') {
     cakupan: () => [['sektor', 'emiten', 'sudah_dibahas', 'perlu_diperbarui'], ...D.sectors.map(s => [s.name, s.total, s.isi, s.basi])],
     penulis: () => [['mitra', 'tulisan', 'tayangan', 'porsi_persen', 'honor', 'keterangan'], ...pool(semuaPool().find(x => x.id === bagian)).rows.map(x => [x.name, x.q, x.v, Math.round(x.persen * 100), Math.round(x.pay), ketHonor(x)])],
     trafik: () => [['tanggal', 'website', 'riset', 'artikel', 'unik', 'akun_baru'], ...Array.from({ length: r.n }, (_, i) => r.a + i).map(i => [iso(i), D.series.web[i], D.series.r[i], D.series.a[i], D.series.unik[i], D.series.daftar[i]])],
-    log: () => [['waktu', 'oleh', 'tindakan', 'jenis'], ...D.log.map(l => [`${iso(l.hari)} ${l.jam}`, l.siapa, l.apa, l.jenis])],
+    log: () => [['waktu', 'oleh', 'email', 'tindakan', 'jenis', 'ip'], ...baris('log').map(({ l }) => [`${iso(l.hari)} ${l.jam}`, l.siapa, l.email || '', l.apa, l.jenis, l.ip || ''])],
   })[k]();
   /* Excel berbahasa Indonesia memakai titik koma sebagai pemisah dan koma untuk desimal. Teks yang bisa dibaca sebagai rumus diberi tanda petik di depan. */
   const cell = v => { if (typeof v === 'number') return Number.isFinite(v) ? String(v).replace('.', ',') : ''; v = String(v ?? ''); if (/^[\s]*[=+\-@\t\r]/.test(v)) v = "'" + v; return /[";,\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
@@ -230,10 +230,10 @@ const BAGIAN = {
     'Pantau': [
       ['sistem-data', 'pulse', 'Sumber data', 'Kapan tiap data terakhir masuk', { admin: 1, cari: 'status sinkron error gagal kesehatan koneksi', tanda: () => nunggu_(D.sources.filter(s => s.runs.at(-1) === 2).length, 'perlu dicek') }],
       ['sistem-log', 'list', 'Log aktivitas', 'Siapa mengubah apa, dan pembatalannya', { admin: 1, cari: 'riwayat history aktivitas urungkan batalkan perubahan' }],
-      ['lama-ai', 'pulse', 'AI Usage & Logs', 'Pemakaian dan biaya model AI', { url: '/admin/ai-usage', cari: 'token openrouter biaya log audit' }]],
+      ['kelola-ai', 'pulse', 'AI Usage & Logs', 'Pemakaian dan token model AI', { cari: 'token openrouter biaya log audit' }]],
     'Atur': [
       ['kelola-tim', 'users', 'Tim Internal', 'Akun dan peran tim', { admin: 1, cari: 'admin editor pengguna user staf hak akses password' }],
-      ['lama-mcp', 'code', 'MCP dan Sektor Engine', 'Sambungan Claude dan indeks sektor', { url: '/admin/mcp-connector', cari: 'connector konektor token api ai pe sektor' }],
+      ['kelola-mcp', 'code', 'MCP dan Sektor Engine', 'Sambungan Claude dan indeks sektor', { cari: 'connector konektor token api ai pe sektor' }],
       ['kelola-setting', 'gear', 'Web Settings', 'Setelan situs dan model AI', { admin: 1, cari: 'pengaturan settings rekening bank whatsapp wa kontak maintenance perbaikan tutup sementara logo nama situs trial batas baca api key kunci halaman statis' }]] } },
 };
 /* Halaman yang nggak boleh dibuka akun ini nggak ikut tampil. Penjagaan sebenarnya tetap di server. */

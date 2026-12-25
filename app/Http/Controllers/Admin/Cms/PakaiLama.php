@@ -45,7 +45,7 @@ trait PakaiLama
     {
         return Validator::make($r->all(), $aturan, [
             'required' => ':attribute belum diisi.', 'email' => 'Alamat emailnya belum benar.', 'unique' => ':attribute ini sudah dipakai.', 'max' => ':attribute terlalu panjang atau terlalu besar.',
-            'min' => ':attribute terlalu kecil atau terlalu pendek.', 'date_format' => 'Tanggalnya belum benar.', 'date' => 'Tanggalnya belum benar.', 'url' => 'Linknya harus diawali https://', 'in' => ':attribute nggak dikenal.', 'numeric' => ':attribute harus angka.', 'integer' => ':attribute harus bilangan bulat.', 'mimes' => 'Jenis filenya nggak didukung.', 'extensions' => 'Jenis filenya nggak didukung.', 'exists' => ':attribute nggak ketemu.',
+            'min' => ':attribute terlalu kecil atau terlalu pendek.', 'date_format' => 'Tanggalnya belum benar.', 'date' => 'Tanggalnya belum benar.', 'url' => 'Linknya harus diawali https://', 'in' => ':attribute nggak dikenal.', 'numeric' => ':attribute harus angka.', 'integer' => ':attribute harus bilangan bulat.', 'mimes' => 'Jenis filenya nggak didukung.', 'image' => 'Filenya harus gambar.', 'extensions' => 'Jenis filenya nggak didukung.', 'exists' => ':attribute nggak ketemu.',
         ], $nama)->validate();
     }
 }

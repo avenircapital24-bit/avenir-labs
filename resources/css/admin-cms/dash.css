@@ -541,3 +541,12 @@ a.proof.ada { display: block; padding: 0; overflow: hidden; }
 .proof img { display: block; width: 100%; max-height: 420px; object-fit: contain; }
 .naskah-isi { display: block; width: 100%; height: min(60vh, 520px); border: 1px solid var(--line); border-radius: 4px; }
 .naskah .cover { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 4px; margin-bottom: 12px; }
+/* AI Usage, MCP, dan halaman statis: teks panjang di panel, langkah menyambung, dan penulis kecil */
+.kotak-teks{margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--in-bg);white-space:pre-wrap;overflow-wrap:anywhere}
+.kotak-teks.kode{max-height:340px;overflow:auto}.kode{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.55}
+.langkah{display:grid;gap:6px;padding-left:18px;list-style:decimal;color:var(--mute)}
+.butir{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.kaya-alat{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}.kaya-alat .btn.kecil{min-width:36px}.kaya-alat .link{margin-left:auto}
+.kaya-isi{min-height:220px;max-height:60vh;overflow:auto;contain:content;padding:12px 14px;border:1px solid var(--edge-in);border-radius:var(--r);background:var(--in-bg);line-height:1.65;overflow-wrap:anywhere}
+.kaya-isi:focus{outline:2px solid var(--focus);outline-offset:1px}.kaya-isi>*+*{margin-top:.8em}.kaya-isi :is(ul,ol){padding-left:20px;list-style:disc}.kaya-isi ol{list-style:decimal}.kaya-isi :is(h1,h2,h3){font-size:1.12em;font-weight:var(--semi)}.kaya-isi a{color:var(--acc);text-decoration:underline}.kaya-isi img{max-width:100%;height:auto}
+.fields.mesin{align-items:end}@media (max-width:639px){.fields.tiga.mesin{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fields.mesin>:first-child{grid-column:1/3}}
