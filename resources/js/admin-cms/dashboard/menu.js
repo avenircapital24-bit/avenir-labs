@@ -64,6 +64,8 @@ function halamanMenu(id) {
 }
 
 /* ---------- Daftar ---------- */
+/* Satu menu bisa punya beberapa daftar. Datanya diambil dari menunya, bukan dari nama daftarnya. */
+const menuDaftar = id => L[id].menu || id;
 const isiDaftar = id => { const c = L[id], s = lst(id); return c.tab ? s.tab ?? c.tab.awal?.() ?? c.tab.opsi()[0][0] : null; };
 function saringan(id, { tab = true } = {}) {
   const c = L[id], s = lst(id), q = s.q.trim().toLowerCase(), t = isiDaftar(id);
@@ -107,7 +109,8 @@ const gambarTabel = id => { const e = $('lt-' + id); if (e) e.innerHTML = tabelD
 const csvDaftar = id => [L[id].kolom.flatMap(k => k.sub ? [k.l, 'keterangan'] : [k.l]), ...baris(id).map(x => L[id].kolom.flatMap(k => { const v = k.c ? k.c(x) : k.num && k.s ? k.s(x) : teks(k.sub ? esc(k.v(x)) : k.v(x)); return k.sub ? [v, teks(k.sub(x))] : [v]; }))];
 
 /* ---------- Form ----------
-   F[nama] = { judul, isi: [kolom], cek, simpan }. Kolom: k kunci, l label, t jenis, w wajib, o pilihan, p contoh isian, h keterangan. */
+   F[nama] = { judul, isi: [kolom], cek, simpan }. Kolom: k kunci, l label, t jenis, w wajib, o pilihan, p contoh isian, h keterangan.
+   Jenis 'kaya' = teks berformat (kaya.js). File dengan multi dan kumpul bisa dipilih bertahap dan dibuang satu per satu. */
 const BERKAS = {};
 const kolomForm = (f, x) => (typeof f.isi === 'function' ? f.isi(x) : f.isi).filter(Boolean);
 const nilaiForm = (c, x) => { const v = x?.[c.k] ?? (typeof c.d === 'function' ? c.d(x) : c.d) ?? ''; return c.t === 'date' && typeof v === 'number' ? iso(v) : c.t === 'time' ? String(v).replace('.', ':') : c.t === 'uang' && typeof v === 'number' ? nf(v) : c.t === 'angka' && typeof v === 'number' ? nf(v, String(v).split('.')[1]?.length || 0) : v; };
@@ -116,9 +119,9 @@ function kotakForm(c, x, key) {
   if (c.t === 'judul') return `<h3 class="penuh">${c.l}</h3>`;
   if (c.gambar) return c.gambar(id, v, c);
   if (c.t === 'switch') return `<label class="switch ${c.s ? '' : 'penuh'}"><span>${c.l}${c.h ? `<small>${c.h}</small>` : ''}</span><input id="${id}" type="checkbox" role="switch" ${v ? 'checked' : ''}></label>`;
-  if (c.t === 'file') { const l = (BERKAS[key + c.k] || []).map(f => f.name); return `<div class="penuh"><span class="label">${c.l}${wajib}</span><label class="unggah">${ic(c.icon || 'import')}<span><b>${l.length ? esc(l.length > 2 ? `${l[0]} dan ${l.length - 1} lainnya` : l.join(', ')) : c.ada ? 'Ganti filenya' : c.multi ? 'Pilih file' : 'Pilih satu file'}</b><small>${c.ada && !l.length ? 'Yang lama tetap dipakai kalau nggak diganti. ' : ''}${c.h || ''}</small></span><input type="file" id="${id}" data-berkas="${esc(key + c.k)}" accept="${c.accept || ''}" ${c.multi ? 'multiple' : ''} aria-label="${esc(teks(c.l))}"></label></div>`; }
+  if (c.t === 'file') { const l = (BERKAS[key + c.k] || []).map(f => f.name); return `<div class="penuh"><span class="label">${c.l}${wajib}</span><label class="unggah">${ic(c.icon || 'import')}<span><b>${l.length ? esc(l.length > 2 ? `${l[0]} dan ${l.length - 1} lainnya` : l.join(', ')) : c.ada ? 'Ganti filenya' : c.multi ? 'Pilih file' : 'Pilih satu file'}</b><small>${c.ada && !l.length ? 'Yang lama tetap dipakai kalau nggak diganti. ' : ''}${c.h || ''}</small></span><input type="file" id="${id}" data-berkas="${esc(key + c.k)}" accept="${c.accept || ''}" ${c.multi ? 'multiple' : ''} ${c.kumpul ? 'data-kumpul="1"' : ''} aria-label="${esc(teks(c.l))}"></label>${c.kumpul ? daftarBerkas(key + c.k) : ''}</div>`; }
   const isi = c.t === 'select' ? `<select class="in" ${atr}>${c.kosong ? `<option value="">${c.kosong}</option>` : ''}${opsi(typeof c.o === 'function' ? c.o(x) : c.o, v)}</select>`
-    : c.t === 'area' ? `<textarea class="in" ${atr} rows="${c.r || 4}">${esc(v)}</textarea>`
+    : c.t === 'kaya' ? kotakKaya(c, id, v) : c.t === 'area' ? `<textarea class="in" ${atr} rows="${c.r || 4}">${esc(v)}</textarea>`
       : `<input class="in" ${atr} type="${{ date: 'date', time: 'time', email: 'email', url: 'url', tel: 'tel', password: 'password' }[c.t] || 'text'}" ${['uang', 'angka'].includes(c.t) ? 'inputmode="decimal"' : ''} ${c.t === 'password' ? 'autocomplete="new-password"' : ''} ${c.max ? `maxlength="${c.max}"` : ''} value="${esc(v)}" autocomplete="off">`;
   return `<div class="${c.s ? '' : 'penuh'}"><label class="label" for="${id}">${c.l}${wajib}</label>${isi}${ket}</div>`;
 }
@@ -223,7 +226,7 @@ document.addEventListener('change', e => {
   if (d.saring) { const [id, k] = d.saring.split(':'); Object.assign(lst(id), { n: 12 }).f[k] = t.value; hitungTab(id); gambarTabel(id); if (L[id].jauh?.saring) cariJauh(id); }
   if (d.pilih) { const [id, r] = pisah(d.pilih), s = lst(id).sel; t.checked ? s.add(r) : s.delete(r); gambarTabel(id); all('[data-pilih]', $('lt-' + id)).find(x => x.dataset.pilih === d.pilih)?.focus({ preventScroll: true }); }
   if (d.semua) { const s = lst(d.semua), l = baris(d.semua).slice(0, s.n); for (const x of l) t.checked ? s.sel.add(x.id) : s.sel.delete(x.id); gambarTabel(d.semua); $('lt-' + d.semua).querySelector('[data-semua]')?.focus({ preventScroll: true }); }
-  if (d.berkas) { BERKAS[d.berkas] = [...t.files]; const y = scrollY; $('insp').dataset.jaga = '1'; tahan(); paintInsp(); scrollTo(0, y); $(t.id)?.focus({ preventScroll: true }); }
+  if (d.berkas) { BERKAS[d.berkas] = [...(d.kumpul ? BERKAS[d.berkas] || [] : []), ...t.files]; const y = scrollY; $('insp').dataset.jaga = '1'; tahan(); paintInsp(); scrollTo(0, y); $(t.id)?.focus({ preventScroll: true }); }
 });
 function hitungTab(id) {
   const c = L[id]; if (!c.tab || c.tab.luar) return; const hit = saringan(id, { tab: false }), sel = $('pl-st-' + id);

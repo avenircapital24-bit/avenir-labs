@@ -24,5 +24,8 @@ return [
         App\Services\Cms\Menu\Mcp::class,
         App\Services\Cms\Menu\Log::class,
         App\Services\Cms\Menu\Halaman::class,
+        App\Services\Cms\Menu\DeskBrief::class,
+        App\Services\Cms\Menu\Ownership::class,
+        App\Services\Cms\Menu\Rekap::class,
     ],
 ];
