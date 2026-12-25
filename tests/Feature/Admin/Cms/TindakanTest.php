@@ -3,8 +3,10 @@
 namespace Tests\Feature\Admin\Cms;
 
 use App\Models\User;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
 class TindakanTest extends CmsTestCase
@@ -145,5 +147,47 @@ class TindakanTest extends CmsTestCase
         $this->lakukan('setting.update', ['openrouter_api_key' => 'x', 'site_name' => 'Baru'])->assertOk();
         $this->assertDatabaseHas('settings', ['key' => 'openrouter_api_key', 'value' => 'KUNCI-UJI']);
         $this->assertStringNotContainsString('KUNCI-UJI', $this->getJson('/admin/cms/menu/setting')->assertOk()->getContent());
+    }
+
+    public function test_tandai_semua_laporan_dibaca(): void
+    {
+        foreach (['BBRI', 'TLKM'] as $k) {
+            DB::table('idx_financial_reports')->insert(['ticker' => $k, 'emiten_name' => $k, 'year' => '2026', 'period' => 'TW3', 'is_read' => false]);
+        }
+        $this->lakukan('lapkeu.readall', [], $this->akun('Pembaca', 'subscriber'))->assertForbidden();
+        $this->lakukan('lapkeu.readall', [], $this->tim)->assertOk()->assertJson(['urung' => false]);
+        $this->assertDatabaseMissing('idx_financial_reports', ['is_read' => false]);
+    }
+
+    public function test_kolom_tambahan_data_induk_cuma_berubah_kalau_dikirim(): void
+    {
+        DB::table('master_stocks')->insert(['code' => 'BBRI', 'name' => 'Bank Rakyat', 'sector' => 'Financials', 'is_sharia' => true, 'logo_url' => 'https://contoh.test/a.png']);
+        $isi = ['id' => 'BBRI', 'nama' => 'Bank Rakyat', 'sektor' => 'Financials', 'sub' => 'Bank'];
+        $this->lakukan('master.update', $isi)->assertOk();
+        $this->assertDatabaseHas('master_stocks', ['code' => 'BBRI', 'is_sharia' => true, 'logo_url' => 'https://contoh.test/a.png']);
+        $this->bolakBalik('master.update', $isi + ['logo' => 'https://contoh.test/b.png', 'syariah' => false, 'subkode' => 'G111', 'tutup' => '12-31', 'lk' => '30-Sep-2026'], 'master_stocks', ['code' => 'BBRI'], ['logo_url' => 'https://contoh.test/b.png', 'is_sharia' => 0, 'sub_industry_code' => 'G111', 'fiscal_year_end' => '12-31']);
+        $this->lakukan('master.update', $isi + ['logo' => 'javascript:alert(1)'])->assertStatus(422);
+    }
+
+    public function test_mitra_yang_akunnya_sudah_dihapus_cuma_bisa_dilihat(): void
+    {
+        $id = DB::table('partners')->insertGetId(['user_id' => null, 'certification' => 'CSA', 'is_verified' => false, 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($this->admin)->getJson('/admin/cms/menu/mitra')->assertOk()->assertJsonPath('rows.0.yatim', true)->assertJsonPath('rows.0.nama', 'Akun terhapus')->assertJsonPath('rows.0.kunci', '');
+        $this->lakukan('mitra.approve', ['id' => $id])->assertStatus(409);
+        $this->lakukan('mitra.update', ['id' => $id])->assertStatus(409);
+        $this->assertDatabaseHas('partners', ['id' => $id, 'is_verified' => false]);
+    }
+
+    public function test_kurs_hari_ini_diminta_terpisah_dan_disimpan_sebentar(): void
+    {
+        Http::swap(new Factory);
+        Http::fake(['api.frankfurter.app/*' => Http::sequence()->push([], 500)->push(['date' => now()->toDateString(), 'rates' => ['IDR' => 16300]])->whenEmpty(Http::response([], 500))]);
+        $this->actingAs($this->admin)->getJson('/admin/cms/menu/kurs')->assertOk()->assertJsonMissingPath('kini');
+        Http::assertNothingSent();
+        $this->getJson('/admin/cms/menu/kurs?kini=1')->assertOk()->assertJsonPath('kini', null);
+        $this->getJson('/admin/cms/menu/kurs?kini=1')->assertOk()->assertJsonPath('kini.n', 16300);
+        $this->getJson('/admin/cms/menu/kurs?kini=1')->assertOk()->assertJsonPath('kini.n', 16300);
+        Http::assertSentCount(2);
+        $this->actingAs($this->tim)->getJson('/admin/cms/menu/kurs?kini=1')->assertForbidden();
     }
 }

@@ -66,6 +66,7 @@ class TindakanController extends Controller
         'news.delete' => ['hapusBerita', true, false],
 
         'lapkeu.read' => ['lapkeuBaca', true, true],
+        'lapkeu.readall' => ['lapkeuBacaSemua', true, false],
         'source.sync' => ['sinkron', true, false],
         'master.update' => ['indukUbah', true, true],
         'master.delete' => ['hapusInduk', true, false],
@@ -270,13 +271,13 @@ class TindakanController extends Controller
 
     private function akunUbah(Request $r): void
     {
-        $v = $this->cek($r, ['id' => 'required|exists:users,id', 'hp' => 'nullable|string|max:20', 'aktif' => 'required|boolean']);
+        $v = $this->cek($r, ['id' => 'required|exists:users,id', 'hp' => 'nullable|string|max:20', 'aktif' => 'required|boolean', 'jabatan' => 'sometimes|nullable|string|max:255'], ['jabatan' => 'Jabatan']);
         $u = User::findOrFail($v['id']);
         $this->sasaran[] = $u->email;
         if ((bool) $u->email_verified_at !== (bool) $v['aktif']) {
             $this->rekam->ubah('users', ['id' => $u->id], ['email_verified_at' => $v['aktif'] ? now() : null]);
         }
-        $this->rekam->baris('user_profiles', ['user_id' => $u->id], fn () => DB::table('user_profiles')->updateOrInsert(['user_id' => $u->id], ['phone_number' => $v['hp'] ?? null, 'updated_at' => now()]));
+        $this->rekam->baris('user_profiles', ['user_id' => $u->id], fn () => DB::table('user_profiles')->updateOrInsert(['user_id' => $u->id], ['phone_number' => $v['hp'] ?? null, 'updated_at' => now()] + (array_key_exists('jabatan', $v) ? ['position' => $v['jabatan']] : [])));
     }
 
     private function paketUbah(Request $r): void
@@ -525,6 +526,11 @@ class TindakanController extends Controller
         }
     }
 
+    private function lapkeuBacaSemua(): void
+    {
+        $this->lama(Admin\IdxFinancialReportController::class, 'markAllAsRead');
+    }
+
     private function sinkron(Request $r): void
     {
         $id = (string) $r->input('id');
@@ -546,8 +552,18 @@ class TindakanController extends Controller
 
     private function indukUbah(Request $r): void
     {
-        $v = $this->cek($r, ['id' => 'required|exists:master_stocks,code', 'nama' => 'required|string|max:255', 'sektor' => 'nullable|string|max:100', 'sub' => 'nullable|string|max:255'], ['nama' => 'Nama perusahaan']);
-        $this->rekam->ubah('master_stocks', ['code' => $v['id']], ['name' => $v['nama'], 'sector' => ($v['sektor'] ?? '') ?: null, 'sub_industry' => ($v['sub'] ?? '') ?: null]);
+        $v = $this->cek($r, ['id' => 'required|exists:master_stocks,code', 'nama' => 'required|string|max:255', 'sektor' => 'nullable|string|max:100', 'sub' => 'nullable|string|max:255',
+            'subkode' => 'sometimes|nullable|string|max:10', 'logo' => 'sometimes|nullable|url|max:500', 'lk' => 'sometimes|nullable|string|max:20', 'tutup' => 'sometimes|nullable|string|max:10', 'syariah' => 'sometimes|boolean'], ['nama' => 'Nama perusahaan', 'subkode' => 'Kode sub-industri', 'lk' => 'Tanggal laporan', 'tutup' => 'Tutup buku']);
+        $data = ['name' => $v['nama'], 'sector' => ($v['sektor'] ?? '') ?: null, 'sub_industry' => ($v['sub'] ?? '') ?: null];
+        foreach (['subkode' => 'sub_industry_code', 'logo' => 'logo_url', 'lk' => 'fs_date', 'tutup' => 'fiscal_year_end'] as $k => $kolom) {
+            if (array_key_exists($k, $v)) {
+                $data[$kolom] = ($v[$k] ?? '') ?: null;
+            }
+        }
+        if (array_key_exists('syariah', $v)) {
+            $data['is_sharia'] = (bool) $v['syariah'];
+        }
+        $this->rekam->ubah('master_stocks', ['code' => $v['id']], $data);
         $this->sasaran[] = $v['id'];
         $this->segarkan = true;
     }
@@ -646,6 +662,9 @@ class TindakanController extends Controller
     private function mitraTerima(Request $r): void
     {
         $p = $this->mitra($r);
+        if (! $p->user) {
+            throw new Tolak('Akun mitra ini sudah dihapus, jadi nggak bisa diaktifkan.');
+        }
         $this->lama(Admin\MitraController::class, 'approve', [], ['id' => $p->id]);
     }
 
@@ -661,6 +680,9 @@ class TindakanController extends Controller
     private function mitraUbah(Request $r): void
     {
         $p = $this->mitra($r);
+        if (! $p->user) {
+            throw new Tolak('Akun mitra ini sudah dihapus, jadi datanya nggak bisa diubah.');
+        }
         $v = $this->cek($r, ['sertifikasi' => 'required|string|max:255', 'spesialis' => 'required|string|max:255', 'link' => 'nullable|url|max:255', 'bank' => 'required|string|max:255', 'norek' => 'required|string|max:255', 'atasnama' => 'required|string|max:255', 'hp' => 'nullable|string|max:20', 'jabatan' => 'nullable|string|max:255'], ['sertifikasi' => 'Sertifikasi', 'spesialis' => 'Spesialisasi', 'bank' => 'Nama bank', 'norek' => 'Nomor rekening', 'atasnama' => 'Atas nama']);
         $this->rekam->baris('partners', ['id' => $p->id], fn () => $this->rekam->baris('user_profiles', ['user_id' => $p->user_id], fn () => $this->lama(Admin\MitraController::class, 'update', [
             'certification' => $v['sertifikasi'], 'specializations' => $v['spesialis'], 'portfolio_link' => $v['link'] ?? null, 'bank_name' => $v['bank'], 'bank_account_number' => $v['norek'], 'bank_account_name' => $v['atasnama'], 'phone_number' => $v['hp'] ?? null, 'position' => $v['jabatan'] ?? null,

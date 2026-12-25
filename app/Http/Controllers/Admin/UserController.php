@@ -60,7 +60,8 @@ class UserController extends Controller
         return $query;
     }
 
-    private function buildFilteredQuery(Request $request)
+    /** Dipakai juga pencarian akun di dashboard baru, jadi daftar dan ekspornya memakai saringan yang sama */
+    public function buildFilteredQuery(Request $request)
     {
         $query = DB::table('users')
             ->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
@@ -100,6 +101,14 @@ class UserController extends Controller
                 $packagePrefix = $tier === 'premium' ? 'plat_' : $tier . '_';
                 $query->where('user_profiles.subscription_package_id', 'like', $packagePrefix . '%');
             }
+        }
+
+        if ($request->filled('package')) {
+            $query->where('user_profiles.subscription_package_id', $request->package);
+        }
+
+        if ($request->filled('expires_in')) {
+            $query->whereBetween('user_profiles.subscription_ends_at', [now(), now()->addDays((int) $request->expires_in)->endOfDay()]);
         }
 
         if ($request->filled('period') && $request->period !== 'all') {

@@ -28,7 +28,7 @@ function kirim(name, payload, sukses, ulang) {
   antri = p.catch(e => { console.error(e); }); return p;
 }
 /* Sinkron, import, menyetujui honor, dan mengirim email massal memproses banyak data, jadi ditunggu lebih lama. Setelahnya semua angka dibaca ulang. */
-const BACA_BANYAK = /^(source\.sync|makro\.sync|master\.(import|logo)|emiten\.import|email\.send|notifikasi\.(create|blast)|brief\.(ringkasan|flow|master|ihsg|pdf|makro)|ownership\.upload|rekap\.buat|eod\.(upload|reprocess|ksei|terminal|watchlist)|(broker|rasio|sectors)\.\w+)$/;
+const BACA_BANYAK = /^(source\.sync|makro\.sync|master\.(import|logo)|emiten\.(import|ai)|email\.send|notifikasi\.(create|blast)|brief\.(ringkasan|flow|master|ihsg|pdf|makro)|ownership\.upload|rekap\.buat|eod\.(upload|reprocess|ksei|terminal|watchlist)|(broker|rasio|sectors)\.\w+)$/;
 function change(name, payload, msg, jenis, fn, kunci = kunciBaru()) {
   const asal = puncak(); tahan(); const draf = DRAF[asal];
   return kirim(name, { ...payload, kunci, catatan_log: msg }, ref => {
@@ -170,7 +170,7 @@ function palItems(q) {
     { g: 'Tindakan', i: 'save', l: 'Ekspor data member', s: 'CSV', go: () => exportCSV('member') }];
   if (!q) return [...hal, ...base];
   const kata = q.split(/\s+/), hit = s => { s = s.toLowerCase(); return kata.every(k => s.includes(k)); }, depan = hal.filter(x => x.l.toLowerCase().startsWith(q));
-  return [...depan, ...hal.filter(x => !depan.includes(x) && hit(x.cari)), ...base.filter(x => hit(x.l + ' ' + x.s)), ...cariEmiten(hit), ...D.members.filter(m => hit(m.name + ' ' + m.email)).slice(0, 6).map(m => ({ g: 'Member', i: 'users', l: m.name, s: m.email, go: () => openD('member', m.id) })), ...D.contents.filter(c => hit(c.title + ' ' + c.author)).slice(0, 6).map(c => ({ g: 'Konten', i: c.t === 'r' ? 'doc' : 'pen', l: c.title, s: c.author, go: () => openD('content', c.id) })), ...D.calls.filter(c => hit(c.kode)).map(c => ({ g: 'Rekomendasi', i: 'candle', l: c.kode, s: c.rek, go: () => openD('call', c.id) })), ...D.sectors.filter(s => hit(s.name)).map(s => ({ g: 'Sektor', i: 'chart', l: s.name, s: `${s.isi}/${s.total}`, go: () => openD('sector', s.id) }))].slice(0, 24);
+  return [...depan, ...hal.filter(x => !depan.includes(x) && hit(x.cari)), ...base.filter(x => hit(x.l + ' ' + x.s)), ...cariEmiten(hit), ...(ADMIN ? cariAkunCepat(hit, q) : []), ...D.contents.filter(c => hit(c.title + ' ' + c.author)).slice(0, 6).map(c => ({ g: 'Konten', i: c.t === 'r' ? 'doc' : 'pen', l: c.title, s: c.author, go: () => openD('content', c.id) })), ...D.calls.filter(c => hit(c.kode)).map(c => ({ g: 'Rekomendasi', i: 'candle', l: c.kode, s: c.rek, go: () => openD('call', c.id) })), ...D.sectors.filter(s => hit(s.name)).map(s => ({ g: 'Sektor', i: 'chart', l: s.name, s: `${s.isi}/${s.total}`, go: () => openD('sector', s.id) }))].slice(0, 24);
 }
 function paintPal() {
   const q = $('pal-q').value.trim().toLowerCase(); palList = palItems(q); palSel = Math.min(palSel, Math.max(0, palList.length - 1));
