@@ -38,6 +38,8 @@ class BukaEditorBaru
         'admin.pool.index' => '#konten-penulis',
         'admin.tim-internal.index' => '#kelola-tim',
         'admin.exchange-rates.index' => '#kelola-kurs',
+        'admin.eod-uploads.index' => '#kelola-eod',
+        'admin.financial-ratios.index' => '#kelola-rasio',
         'admin.settings.index' => '#kelola-setting',
         'admin.activity-logs.index' => '#sistem-log',
         'admin.ai-usage.index' => '#kelola-ai',

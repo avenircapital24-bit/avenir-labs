@@ -68,7 +68,7 @@ AKSI['lapkeu.baca'] = r => { const x = cariBaris('lapkeu', r); setBaca([x], !x.b
 ACT['lapkeu.saja'] = k => { S.l.lapkeu = { ...kosongkan(), q: k, tab: 'semua' }; closeD(); render(true); cariJauh('lapkeu'); };
 
 /* ================= Emiten Hub =================
-   Profil di situs (khusus admin) dan data induk dengan laporan keuangannya. Unggah data harian dan rasio masih di halaman lamanya. */
+   Profil di situs (khusus admin) dan data induk dengan laporan keuangannya. Unggah file harian ada di EOD Uploads, unggah laporan di Financial Ratios. */
 const jmlKuartal = () => K('master').jml;
 KEL.emiten = {
   label: 'Emiten Hub', ket: 'Satu tempat buat tiap emiten: profil di situs, data induk, dan kelengkapan laporan keuangannya.', butuh: ADMIN ? ['master', 'emiten'] : ['master'],
@@ -76,7 +76,7 @@ KEL.emiten = {
     if (b === 'profil') { const n = K('emiten').rows.filter(x => !x.sektor || !x.rek).length; return n ? `${nf(n)} profil emiten belum lengkap` : 'Semua profil emiten lengkap'; }
     const n = K('master').rows.filter(x => !x.isi).length; return n ? `${nf(n)} emiten belum punya laporan keuangan` : 'Semua emiten sudah punya laporan keuangan';
   },
-  alat: (d, b) => b === 'profil' ? B(ic('import') + 'Import Excel', 'open:form:emitenimpor') + B(ic('plus') + 'Tambah emiten', 'open:form:emiten', 'main') : keluar('/admin/financial-ratios', 'Unggah laporan') + csvBtn('l.master') + B(ic('import') + 'Import master', 'open:form:masterimpor', 'main'),
+  alat: (d, b) => b === 'profil' ? B(ic('import') + 'Import Excel', 'open:form:emitenimpor') + B(ic('plus') + 'Tambah emiten', 'open:form:emiten', 'main') : '<a class="btn" href="#kelola-rasio">Unggah laporan</a>' + csvBtn('l.master') + B(ic('import') + 'Import master', 'open:form:masterimpor', 'main'),
   angka(d, b) {
     const m = K('master'), n = k => m.rows.filter(x => lengkap(x) === k).length, r = K('emiten')?.rows;
     if (b === 'profil') return [['Emiten', nf(r.length), 'punya halaman profil'], ['Tanpa sektor', nf(r.filter(x => !x.sektor).length), 'perlu diisi'], ['Tanpa rekomendasi', nf(r.filter(x => !x.rek).length), 'belum dinilai'], ['Diperbarui 30 hari', nf(r.filter(x => x.day >= T - 29).length), 'dari semua profil']];
@@ -96,7 +96,7 @@ DET.emiten = kode => {
     laporan: `<div><h3>Data induk dan laporan</h3>${m ? `${facts([['Kelengkapan', `<span class="${{ lengkap: 'up', kurang: 'warn', kosong: 'down' }[lengkap(m)]}">${m.isi} dari ${jmlKuartal()} kuartal</span>`], ['Sektor', esc(m.sektor || '-')], ['Sub-industri', esc(m.sub || '-')], ['Laporan terakhir', esc(m.per || '-')], ['Pendapatan', rpm(m.rev, m.uang)], ['Laba bersih', rpm(m.laba, m.uang)], ['Ekuitas', rpm(m.ekuitas, m.uang)], ['EPS', m.eps == null ? '-' : nf(m.eps, 1)], ['BVPS', m.bvps == null ? '-' : nf(m.bvps)], ['Harga harian', m.sesi ? `${nf(m.sesi)} hari bursa` : 'Belum ada'], ['Logo', m.logo ? 'Ada' : 'Belum ada']])}${aksi(B('Ubah data induk', 'push:form:master:' + m.id), B('Hapus dari induk', 'push:yakin:hapus.master:' + m.id, 'bad'))}` : '<p class="say">Nggak ada di daftar induk.</p>'}</div>`,
     ...(ADMIN ? { profil: `<div><h3>Profil di situs</h3>${p ? `${facts([['Sektor', p.sektor ? esc(p.sektor) : '<span class="warn">Belum diisi</span>'], ['Rekomendasi', esc(p.rek || 'Belum ada')], ['Keterbukaan informasi', nf(p.dok)], ['Diperbarui', thn(p.day)]])}<p class="say" style="margin-top:10px"><b>Profil.</b> ${esc(p.profil || 'Belum diisi')}</p><p class="say"><b>Risiko.</b> ${esc(p.risiko || 'Belum diisi')}</p>${aksi(B('Ubah profil', 'push:form:emiten:' + p.id), keluar(`/admin/emitens/${p.id}/edit`, 'Isian lengkap'), B('Hapus profil', 'push:yakin:hapus.emiten:' + p.id, 'bad'))}` : `<p class="say">Belum punya halaman profil.</p>${aksi(B('Tambah profil', 'push:form:emiten:baru.' + kode, 'main'))}`}</div>` } : {}),
   }, b = isi_[S.bag.emiten] != null ? S.bag.emiten : 'laporan';
-  return { title: `${esc(kode)}, ${esc(x.nama)}`, lebar: true, body: [b, ...Object.keys(isi_).filter(k => k !== b)].map(k => isi_[k]).join(''), foot: B('Tutup', 'close') };
+  return { title: `${esc(kode)}, ${esc(x.nama)}`, lebar: true, body: [b, ...Object.keys(isi_).filter(k => k !== b)].map(k => isi_[k]).join(''), foot: B('Tutup', 'close') + (m ? B('Data tersimpan', 'push:dataemiten:' + kode) : '') };
 };
 L.emiten = {
   satuan: 'emiten', hint: 'Cari nama atau kode', data: () => K('emiten').rows, cari: x => `${x.kode} ${x.nama}`, saring: [{ k: 's', l: 'Semua sektor', o: () => [...SEKTOR(), ['-', 'Belum diisi']], cocok: (x, v) => (x.sektor || '-') === v }, { k: 'r', l: 'Rekomendasi', o: () => [...REK, ['-', 'Belum ada']], cocok: (x, v) => (x.rek || '-') === v }],

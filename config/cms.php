@@ -27,5 +27,7 @@ return [
         App\Services\Cms\Menu\DeskBrief::class,
         App\Services\Cms\Menu\Ownership::class,
         App\Services\Cms\Menu\Rekap::class,
+        App\Services\Cms\Menu\Eod::class,
+        App\Services\Cms\Menu\Rasio::class,
     ],
 ];
