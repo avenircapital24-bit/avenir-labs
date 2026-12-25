@@ -40,6 +40,8 @@ class BukaEditorBaru
         'admin.exchange-rates.index' => '#kelola-kurs',
         'admin.settings.index' => '#kelola-setting',
         'admin.activity-logs.index' => '#sistem-log',
+        'admin.order-desk.index' => '#kelola-orderdesk',
+        'admin.macro.index' => '#kelola-makro',
     ];
 
     public function handle(Request $request, Closure $next): Response
