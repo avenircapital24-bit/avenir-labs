@@ -101,11 +101,11 @@ class AgenNilaiTest extends CmsTestCase
     public function test_bentuk_data_pribadi_lain_ikut_disamarkan(): void
     {
         $diri = ['nama' => ['Budi Santoso Wijaya, S.E., CSA'], 'rekening' => '8881234567', 'link' => 'https://www.budiriset.test/profil'];
-        foreach (['Budi Santoso menilai', 'Wijaya, Budi', 'budi_santoso', '+62 812 3456 7890', '(0812) 3456 7890', 'Transfer BCA 1234567890', "No. rekening:\n1234567890", '8881-234-567', 'NIK 3174012345678901', '12.345.678.9-012.345', 'budi(at)contoh.id', 'budi [at] contoh [dot] com', 'linkedin.com/in/budi-santoso', '@budisantoso', 'budiriset.test/profil'] as $t) {
+        foreach (['Budi Santoso menilai', 'Wijaya, Budi', 'budi_santoso', '+62 812 3456 7890', '(0812) 3456 7890', '(021) 555 12345', '+65 9123 4567', 'Transfer BCA 1234567890', "No. rekening:\n1234567890", '8881-234-567', 'NIK 3174012345678901', '12.345.678.9-012.345', 'budi(at)contoh.id', 'budi [at] contoh [dot] com', 'linkedin.com/in/budi-santoso', '@budisantoso', 'budiriset.test/profil'] as $t) {
             $this->assertDoesNotMatchRegularExpression('/budi|santoso|contoh|\d{3}/i', Samaran::samarkan($t, $diri), $t);
         }
         // Angka keuangan dan nama emiten tidak boleh rusak
-        foreach (['Laba BCA Rp54.836.000.000 naik', 'kredit Bank Mandiri 1.670.543.210 ribu', 'Jumlah rekening mencapai 12.345.678 nasabah', 'Wijaya Karya (WIKA) naik', 'BRI 2024 2025 2026 45.123 51.234', 'total aset 1234567890123'] as $t) {
+        foreach (['Laba BCA Rp54.836.000.000 naik', 'kredit Bank Mandiri 1.670.543.210 ribu', 'Jumlah rekening mencapai 12.345.678 nasabah', 'Wijaya Karya (WIKA) naik', 'BRI 2024 2025 2026 45.123 51.234', 'total aset 1234567890123', 'arus kas (045) 1.234.567'] as $t) {
             $this->assertSame($t, Samaran::samarkan($t, $diri));
         }
     }

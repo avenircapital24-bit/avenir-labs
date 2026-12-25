@@ -28,6 +28,8 @@ class Samaran
         $t = $ganti('/((?:NIK|KTP|NPWP|paspor|passport)\b[^\n\d]{0,20}\n?[^\n\d]{0,20})\d[\d .-]{6,24}\d/iu', '$1[nomor identitas]', $t);
         $t = $ganti('/(?<![\d.,])\d{16}(?![\d]|[.,]\d)/u', '[nomor identitas]', $t);
         $t = $ganti('/(?<!\d)(?:\+?62|\(?0)[\s().-]{0,3}8(?:[\s().-]{0,3}\d){7,11}(?!\d)/u', '[telepon]', $t);
+        // Telepon kantor dengan kode area, dan nomor luar negeri
+        $t = $ganti('/(?<![\w.,])(?:\(0\d{2,3}\)[\s.-]{0,3}(?!\d{1,3}(?:\.\d{3})+(?!\d))\d(?:[\s.-]?\d){5,8}|0\d{2,3}-\d(?:[\s.-]?\d){5,8}|\+[1-9]\d{0,2}(?:[\s().-]{0,2}\d){7,12})(?!\d|[.,]\d)/u', '[telepon]', $t);
         // Rekening: angka berpemisah ribuan (12.345.678) dibiarkan, karena itu data keuangan
         $no = '(?!\d{1,3}(?:[.,]\d{3})+(?!\d))\d(?:[ -]?\d){6,18}(?![\d]|[.,]\d)';
         $t = $ganti('/((?:no\.?|nomor)?\s*rek(?:ening)?\b[^\d]{0,60})'.$no.'/iu', '$1[rekening]', $t);

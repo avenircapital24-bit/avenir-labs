@@ -22,7 +22,7 @@ use Spatie\PdfToText\Pdf;
  */
 class AgenNilai
 {
-    public const VERSI = '2026-12-25.2';
+    public const VERSI = '2026-12-25.3';
 
     private const MAKS_HURUF = 120000;
 
