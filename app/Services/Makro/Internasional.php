@@ -248,7 +248,12 @@ class Internasional
             $D['spreads'][$k]['last'] = (int) $D['spreads'][$k]['last'];
             $D['spreads'][$k]['spark'] = array_map(fn ($v) => (int) round($v * 100), self::garis($m, 4));
         }
-        $D['wti'] = ['date' => array_key_last($wti), 'last' => end($wti)] + $D['wti'];
+        $w = array_key_last($wti);
+        $x = end($wti);
+        $p = self::posisi($wti);
+        // Riwayat lamanya mingguan. Acuan yang jauh dari tanggalnya tidak dipakai, kolomnya kosong.
+        $ubah = fn (string $d, int $jarak = 7) => ($a = self::pada($wti, $d)) && Domestik::hari($d) - Domestik::hari(self::tanggalPada($wti, $d)) <= $jarak ? round(($x / $a - 1) * 100, 1) : null;
+        $D['wti'] = ['date' => $w, 'last' => $x, 'd1w' => $ubah(gmdate('Y-m-d', strtotime($w.' -7 day UTC')), 4), 'd1m' => $ubah(self::mundur($w, 1)), 'd3m' => $ubah(self::mundur($w, 3)), 'ytd' => $ubah(((int) substr($w, 0, 4) - 1).'-12-31'), 'z' => $p['z'], 'pct' => $p['pct'], 'lo' => $p['min'], 'hi' => $p['max'], 'spark' => self::garis($wti)];
     }
 
     /** 52 pekan terakhir untuk garis kecil di tabel. */

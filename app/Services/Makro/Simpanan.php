@@ -131,11 +131,35 @@ class Simpanan
         return $n;
     }
 
+    /** Tanggal rilis berikutnya yang sudah diketahui: nama, periode, tanggal, jam WIB. BI belum mengumumkan tanggal cadangan devisa dan survei konsumen. */
+    private const JADWAL_RILIS = [
+        ['Inflasi', 'Des 2026', '2027-01-04', '11.00'],
+        ['Neraca perdagangan', 'Nov 2026', '2027-01-04', '11.00'],
+        ['PDB', 'Q4 2026', '2027-02-04', '09.00'],
+    ];
+
+    /** Pengangguran, inflasi inti, harga harian WTI setahun, dan jadwal rilis BPS berikutnya. Yang sudah ada, termasuk yang diubah orang, dilewati. */
+    public static function sisipkanPelengkap(): int
+    {
+        $n = self::sisipkanRilis(resource_path('data-makro/rilis-pengangguran-inti.json')) + self::sisipkanInternasional('wti');
+        foreach (self::JADWAL_RILIS as [$nama, $periode, $tgl, $jam]) {
+            if (! MacroCalendar::where('region', 'domestik')->where('event_name', 'like', "%{$nama}%")->whereDate('event_date', '>', '2026-12-25')->exists()) {
+                MacroCalendar::create(['region' => 'domestik', 'event_date' => $tgl, 'time_wib' => $jam, 'event_name' => $nama, 'period_label' => $periode, 'impact' => 'high', 'source' => 'BPS, tanggalnya menurut kalender Trading Economics']);
+                $n++;
+            }
+        }
+
+        return $n;
+    }
+
     /** Sisipkan angka makro global yang sudah dibaca di penerbitnya sampai 25 Desember 2026. Tanggal yang sudah ada dilewati. */
-    public static function sisipkanInternasional(): int
+    public static function sisipkanInternasional(?string $hanya = null): int
     {
         $n = 0;
         foreach (json_decode(file_get_contents(resource_path('data-makro/internasional.json')), true, 512, JSON_THROW_ON_ERROR)['seri'] as $r) {
+            if ($hanya !== null && $r['seri'] !== $hanya) {
+                continue;
+            }
             $isi = [];
             foreach ($r['data'] as $d => $v) {
                 $isi[strlen($d) === 10 ? $d : gmdate('Y-m-t', strtotime($d.'-01 UTC'))] = $v;
