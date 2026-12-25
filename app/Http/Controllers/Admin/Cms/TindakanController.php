@@ -132,7 +132,8 @@ class TindakanController extends Controller
                 $user = $request->user();
                 /* Kunci yang sama berarti tindakan yang sama dikirim ulang, misalnya karena koneksi putus. Jawabannya diulang, tindakannya tidak. */
                 $masuk = DB::table('cms_actions')->insertOrIgnore(['user_id' => $user->id, 'kunci' => $kunci, 'nama' => $nama, 'created_at' => now(), 'updated_at' => now()]);
-                $ref = DB::table('cms_actions')->where('user_id', $user->id)->where('kunci', $kunci)->first();
+                /* Dibaca sambil dikunci: di MySQL, bacaan biasa menetapkan keadaan data buat sisa transaksi, jadi order yang antre nggak melihat order sebelumnya */
+                $ref = DB::table('cms_actions')->where('user_id', $user->id)->where('kunci', $kunci)->lockForUpdate()->first();
                 if (! $masuk) {
                     $modul->balasan = json_decode((string) $ref->balasan, true) ?: [];
 

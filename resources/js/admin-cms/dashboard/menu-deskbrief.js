@@ -109,7 +109,7 @@ DET.deskhitung = () => {
   return {
     title: 'Hitung skor regime', lebar: true, body: `<p class="say">Menghitung ulang skor satu tanggal dari data pasar yang tersimpan, buat memeriksa angkanya. Brief yang sudah ada nggak berubah.</p>
       <div><label class="label" for="d-hitung">Tanggal</label><input class="in" id="d-hitung" type="date" max="${iso(T)}" value="${t || iso(deskHari(K('deskbrief')))}"></div>
-      ${t ? rinci('deskhitung' + t, () => API.menu('deskbrief', { simulasi: t }), h => `<div><p class="big ${deskWarna(h.final_score)}">${n(h.final_score, 0)} dari 100</p><p>${esc(String(h.regime || '-').replaceAll('_', ' '))}, ${thn(idx(h.date))}</p></div>
+      ${t ? rinci('deskhitung' + t, () => API.menu('deskbrief', { simulasi: t }), h => `${['close', 'ma20', 'advancers', 'decliners'].every(k => !+h.raw_data?.[k]) ? `<ul class="checks"><li class="no">${ic('need')}<span>Data pasar tanggal ini belum ada, jadi skornya cuma nilai bawaan dan jangan dipakai</span></li></ul>` : ''}<div><p class="big ${deskWarna(h.final_score)}">${n(h.final_score, 0)} dari 100</p><p>${esc(String(h.regime || '-').replaceAll('_', ' '))}, ${thn(idx(h.date))}</p></div>
       ${BAHAN.map(([k, l, w, f]) => { const v = h.scores?.[k]; return `<div><h3>${l}</h3>${facts([['Skor', `<b>${n(v, 1)}</b> × ${Math.round(w * 100)}% = ${n((v ?? 0) * w)}`], ...f(h.raw_data || {})])}</div>`; }).join('')}`) : ''}`,
     foot: B('Tutup', 'close') + B('Hitung', 'desk.hitung', 'main'),
   };

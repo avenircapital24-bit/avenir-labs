@@ -210,6 +210,11 @@ class ProfilEmiten extends Modul
         if (count($files) + count($v['pdf_base64'] ?? []) > 7) {
             throw new Tolak('Paling banyak 7 file PDF sekaligus.');
         }
+        foreach ($files as $f) {
+            if ($f->getMimeType() !== 'application/pdf' || $f->getSize() > 20480 * 1024) {
+                throw new Tolak($f->getClientOriginalName().' harus PDF, paling besar 20 MB.');
+            }
+        }
         if (blank(Setting::getValue('openrouter_api_key')) && blank(config('services.openrouter.api_key'))) {
             throw new Tolak('Kunci AI-nya belum diisi. Isi dulu di Web Settings.');
         }

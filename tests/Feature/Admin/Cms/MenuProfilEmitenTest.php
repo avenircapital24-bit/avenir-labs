@@ -126,8 +126,42 @@ class MenuProfilEmitenTest extends CmsTestCase
         config(['services.openrouter.api_key' => 'KUNCI-UJI']);
         $this->jawabanAi(['company_name' => 'x']);
         $kirim = fn (array $f) => $this->actingAs($this->admin)->post('/admin/cms/tindakan/emiten.ai', ['kunci' => uniqid('ai-uji-'), 'kode' => 'BBRI', 'pdf_files' => $f], ['Accept' => 'application/json']);
-        $kirim([UploadedFile::fake()->create('a.txt', 5, 'text/plain')])->assertStatus(422);
+        $kirim([UploadedFile::fake()->create('a.txt', 5, 'text/plain')])->assertStatus(409)->assertJsonPath('pesan', 'a.txt harus PDF, paling besar 20 MB.');
         $kirim(array_map(fn ($i) => UploadedFile::fake()->create("$i.pdf", 1, 'application/pdf'), range(1, 8)))->assertStatus(409);
         Http::assertNothingSent();
+    }
+
+    public function test_pdf_yang_nggak_kebaca_menghentikan_ai(): void
+    {
+        config(['services.openrouter.api_key' => 'KUNCI-UJI']);
+        $this->jawabanAi(['company_name' => 'Dari dokumen']);
+        $kirim = fn (array $isi) => $this->actingAs($this->admin)->post('/admin/cms/tindakan/emiten.ai', ['kunci' => uniqid('ai-uji-'), 'kode' => 'BBRI'] + $isi, ['Accept' => 'application/json']);
+        $baik = $this->pdf('Laba bersih 15 T');
+        $kosong = $this->pdf('');
+        $rusak = "%PDF-1.4\nbukan isi pdf";
+        foreach (['hasil pindai.pdf' => $kosong, 'rusak.pdf' => $rusak] as $nama => $isi) {
+            $kirim(['pdf_files' => [UploadedFile::fake()->createWithContent('baik.pdf', $baik), UploadedFile::fake()->createWithContent($nama, $isi)]])->assertStatus(409)
+                ->assertJsonPath('pesan', "Teks di $nama nggak kebaca. Filenya rusak atau hasil pindai. Ganti atau lepas filenya, lalu coba lagi.");
+            $r = $kirim(['pdf_base64' => ['data:application/pdf;base64,'.base64_encode($baik), 'data:application/pdf;base64,'.base64_encode($isi)]])->assertStatus(409);
+            $this->assertStringContainsString('PDF nomor 2', $r->json('pesan'));
+        }
+        Http::assertNothingSent();
+        $kirim(['pdf_files' => [UploadedFile::fake()->createWithContent('baik.pdf', $baik)]])->assertOk()->assertJsonPath('hasil.company_name', 'Dari dokumen');
+        Http::assertSent(fn ($r) => str_contains($r->body(), 'Laba bersih 15 T'));
+    }
+
+    private function pdf(string $teks): string
+    {
+        $isi = $teks === '' ? '0 0 10 10 re f' : "BT /F1 12 Tf 20 100 Td ($teks) Tj ET";
+        $o = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', '<< /Length '.strlen($isi)." >>\nstream\n$isi\nendstream", '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+        $h = "%PDF-1.4\n";
+        $letak = [];
+        foreach ($o as $i => $x) {
+            $letak[] = strlen($h);
+            $h .= ($i + 1)." 0 obj\n$x\nendobj\n";
+        }
+        $x = strlen($h);
+
+        return $h."xref\n0 6\n0000000000 65535 f \n".implode('', array_map(fn ($l) => sprintf("%010d 00000 n \n", $l), $letak))."trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n$x\n%%EOF";
     }
 }
