@@ -373,6 +373,11 @@ class DanaPembaca
             throw new Tolak('Pilih bulan depan atau sesudahnya, supaya bulan pertamanya penuh.');
         }
         DB::table('honor_setelan')->where('id', $s->id)->update(['mulai' => $periode, 'updated_at' => now()]);
+        // Nominal yang disiapkan buat bulan sebelum mulainya yang baru tidak akan pernah dibagi, jadi dibuang dan nilainya dicatat
+        foreach ($periode ? DB::table('honor_dana')->where('periode', '<', $periode)->whereNull('ditutup_at')->get() : [] as $b) {
+            DB::table('honor_dana')->where('id', $b->id)->delete();
+            $this->catat($b->periode, 'dana.batal', 'Bulan mulainya dimundurkan', ['nominal' => $b->nominal], ['nominal' => null], $u);
+        }
         app(HonorMitra::class)->catat('setelan', $s->id, 'mulai', null, ['mulai' => $s->mulai], ['mulai' => $periode], $u);
         $mulai = $periode ? $periode.'-01 00:00:00' : null;
         foreach (array_filter([AturanHonor::menunggu('r'), AturanHonor::menunggu('a')]) as $a) {

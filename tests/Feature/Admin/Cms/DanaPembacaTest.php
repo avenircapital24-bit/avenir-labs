@@ -484,6 +484,41 @@ class DanaPembacaTest extends CmsTestCase
         $this->lakukan('mitra.delete', ['ids' => [$p]])->assertStatus(409); // bagiannya belum dibayar
     }
 
+    public function test_bagian_tulisan_yang_dihapus_tidak_menahan_apa_pun(): void
+    {
+        [$a, $b, $c] = [$this->lama('r'), $this->lama('r'), $this->lama('r')];
+        $this->mulai(1000000);
+        foreach ([$a, $b, $c] as $id) {
+            $this->dibaca($id, 1);
+        }
+        $this->travelTo('2027-02-01 00:10:00');
+        app(DanaPembaca::class)->tutup();
+        $keadaan = fn () => collect(app()->make(RekapHonor::class)->untukMitra($this->m->id)['tulisan'])->mapWithKeys(fn ($t) => [$t['id'] => $t['dana'][0]['k'] ?? null])->sortKeys()->all();
+        $hapus = fn () => $this->lakukan('mitra.delete', ['ids' => [DB::table('partners')->where('user_id', $this->m->id)->value('id')]]);
+        DB::table('research')->where('id', substr($a, 1))->update(['status' => 'draft']);
+        DB::table('research')->where('id', substr($b, 1))->delete();
+        $this->assertEquals([$a => 'tahan', $b => 'hangus', $c => 'saldo'], $keadaan());
+        $s = $this->saldo()['r'];
+        $this->assertSame([100000, 100000, 1], [$s['saldo'], $s['tahan'], $s['n']]);
+        $this->lakukan('mitra.revoke', ['id' => DB::table('partners')->where('user_id', $this->m->id)->value('id')])->assertOk();
+        DB::table('research')->where('id', substr($c, 1))->delete();
+        $hapus()->assertStatus(409); // satu masih bisa tayang lagi
+        DB::table('research')->where('id', substr($a, 1))->delete();
+        $hapus()->assertOk();
+    }
+
+    public function test_nominal_yang_disiapkan_ikut_bulan_mulainya(): void
+    {
+        $this->lakukan('honor.mulai', ['bulan' => '2027-01'])->assertOk();
+        $this->isi(500000, '2027-01');
+        $this->isi(700000, '2027-03');
+        $this->lakukan('honor.mulai', ['bulan' => null])->assertOk();
+        $this->assertDatabaseCount('honor_dana', 2);
+        $this->lakukan('honor.mulai', ['bulan' => '2027-03'])->assertOk();
+        $this->assertSame(['2027-03'], DB::table('honor_dana')->pluck('periode')->all());
+        $this->assertDatabaseHas('honor_catatan', ['aksi' => 'dana.batal', 'objek_id' => 202701]);
+    }
+
     /* ---------- Yang dilihat mitra ---------- */
 
     public function test_mitra_cuma_melihat_bagiannya_sendiri_dan_perkiraannya_ditandai(): void

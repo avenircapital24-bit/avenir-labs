@@ -38,15 +38,20 @@ class RekapHonor
         $bagi = DB::table('honor_dana_bagi as d')->leftJoin('honor_batch as b', 'b.id', '=', 'd.batch_id')->when($userId, fn ($q) => $q->where('d.user_id', $userId))->whereNotNull('d.honor')->orderByDesc('d.periode')
             ->get(['d.*', 'b.status as batch_status', 'b.periode as batch_periode'])->groupBy(fn ($d) => $d->jenis.$d->tulisan_id);
         $ada = $rows->pluck('id')->flip();
+        // Yang tidak ada di daftar: sedang diturunkan jadi draf, atau sudah dihapus
+        $masih = [];
+        foreach ($nilai->keys()->concat($bagi->keys())->unique()->reject(fn ($k) => isset($ada[$k]))->groupBy(fn ($k) => $k[0]) as $j => $l) {
+            $masih += DB::table(HonorMitra::KOLOM[$j]['tabel'])->whereIn('id', $l->map(fn ($k) => substr($k, 1)))->pluck('id')->mapWithKeys(fn ($id) => [$j.$id => true])->all();
+        }
         foreach ($nilai as $k => $n) {
             if (! isset($ada[$k])) {
-                $rows->push(['id' => $k, 'j' => $n->jenis, 'judul' => $n->judul, 'kunci' => $n->user_id, 'nama' => $n->nama_mitra, 'st' => 'hilang', 'url' => null, 'masuk' => (string) $n->diterima_at, 'tayang' => null]);
+                $rows->push(['id' => $k, 'j' => $n->jenis, 'judul' => $n->judul, 'kunci' => $n->user_id, 'nama' => $n->nama_mitra, 'st' => 'hilang', 'url' => null, 'masuk' => (string) $n->diterima_at, 'tayang' => null, 'dihapus' => ! isset($masih[$k])]);
             }
         }
 
         foreach ($bagi as $k => $l) {
             if (! isset($ada[$k]) && ! isset($nilai[$k])) {
-                $rows->push(['id' => $k, 'j' => $l[0]->jenis, 'judul' => $l[0]->judul, 'kunci' => $l[0]->user_id, 'nama' => $l[0]->nama_mitra, 'st' => 'hilang', 'url' => null, 'masuk' => null, 'tayang' => null]);
+                $rows->push(['id' => $k, 'j' => $l[0]->jenis, 'judul' => $l[0]->judul, 'kunci' => $l[0]->user_id, 'nama' => $l[0]->nama_mitra, 'st' => 'hilang', 'url' => null, 'masuk' => null, 'tayang' => null, 'dihapus' => ! isset($masih[$k])]);
             }
         }
 
@@ -68,14 +73,23 @@ class RekapHonor
         return $t['st'] !== 'published' ? 'tayang' : ($n->final_at ? 'saldo' : 'hitung');
     }
 
-    /** Bagian dana pembaca satu tulisan menurut keadaannya: saldo, siap, dibayar, atau tahan (tulisannya sedang tidak tayang atau ditolak) */
+    /** saldo, tahan (tulisannya sedang tidak tayang), hangus (tulisannya dihapus atau ditolak, jadi tidak akan dibayar), siap, atau dibayar */
+    private static function keadaanDana(array $t, object $d): string
+    {
+        return match (true) {
+            (bool) $d->batch_id => $d->batch_status === 'dibayar' ? 'dibayar' : 'siap',
+            ! empty($t['dihapus']) || $t['tahap'] === 'ditolak' => 'hangus',
+            $t['st'] !== 'published' => 'tahan',
+            default => 'saldo',
+        };
+    }
+
+    /** Bagian dana pembaca satu tulisan, dijumlah menurut keadaannya */
     private static function danaTulisan(array $t): array
     {
-        $o = ['saldo' => 0, 'tahan' => 0, 'siap' => 0, 'dibayar' => 0];
+        $o = ['saldo' => 0, 'tahan' => 0, 'hangus' => 0, 'siap' => 0, 'dibayar' => 0];
         foreach ($t['dana'] as $d) {
-            $o[match (true) {
-                (bool) $d->batch_id => $d->batch_status === 'dibayar' ? 'dibayar' : 'siap', $t['st'] !== 'published' || $t['tahap'] === 'ditolak' => 'tahan', default => 'saldo'
-            }] += (int) $d->honor;
+            $o[self::keadaanDana($t, $d)] += (int) $d->honor;
         }
 
         return $o;
@@ -91,11 +105,17 @@ class RekapHonor
             $dana = $l->map(fn ($t) => self::danaTulisan($t) + ['no' => (int) substr($t['id'], 1)]);
             [$n, $ambang] = AturanHonor::ambangSaldo($j, $jml('saldo')->pluck('n'), $dana->where('saldo', '>', 0)->pluck('no'), $this->semuaAturan ??= DB::table('honor_aturan')->get());
             $mutu = fn (string $t) => (int) $jml($t)->sum(fn ($x) => $x['n']->honor);
-            $o[$j] = ['ambang' => $ambang, 'n' => $n, 'saldo' => $mutu('saldo') + $dana->sum('saldo'), 'pembaca' => $dana->sum('saldo'), 'tahan' => $dana->sum('tahan'), 'kurang' => max(0, $ambang - $n), 'nunggu' => $jml('tayang', 'hitung')->count(), 'belum' => $jml('belum', 'dinilai', 'revisi')->count(),
+            $o[$j] = ['ambang' => $ambang, 'n' => $n, 'saldo' => $mutu('saldo') + $dana->sum('saldo'), 'pembaca' => $dana->sum('saldo'), 'tahan' => $dana->sum('tahan'), 'kurang' => max(0, $ambang - $n), 'nunggu' => $jml('tayang', 'hitung')->filter(fn ($t) => empty($t['dihapus']))->count(), 'belum' => $jml('belum', 'dinilai', 'revisi')->count(),
                 'siap' => $mutu('siap') + $dana->sum('siap'), 'dibayar' => $mutu('dibayar') + $dana->sum('dibayar'), 'nDibayar' => $l->filter(fn ($t) => $t['tahap'] === 'dibayar')->count()];
         }
 
         return $o;
+    }
+
+    /** Masih ada honor yang bisa atau akan dibayar. Yang tulisannya sudah dihapus atau ditolak tidak ikut. */
+    public function belumLunas(string $userId): bool
+    {
+        return collect($this->saldo($this->tulisan($userId)))->contains(fn ($s) => $s['saldo'] || $s['siap'] || $s['tahan'] || $s['nunggu']);
     }
 
     private ?Collection $aturan = null;
@@ -141,7 +161,7 @@ class RekapHonor
             $o['kini'] = $k;
         }
         if ($t['dana']->isNotEmpty()) {
-            $o['dana'] = $t['dana']->map(fn ($x) => ['periode' => $x->periode, 'pembaca' => (int) ($x->koreksi ?? $x->pembaca), 'honor' => (int) $x->honor, 'batch' => $x->batch_id, 'cair' => $x->batch_periode, 'dibayar' => $x->batch_status === 'dibayar'])->all();
+            $o['dana'] = $t['dana']->map(fn ($x) => ['periode' => $x->periode, 'pembaca' => (int) ($x->koreksi ?? $x->pembaca), 'honor' => (int) $x->honor, 'batch' => $x->batch_id, 'cair' => $x->batch_periode, 'k' => self::keadaanDana($t, $x)])->all();
         }
         if ($t['masuk'] && in_array($t['st'], Tulisan::MENUNGGU) && in_array($t['tahap'], ['belum', 'dinilai'])) {
             $o['target'] = $d->hari(HonorMitra::hariKerja(Carbon::parse($t['masuk']), self::HARI_QC));
@@ -262,7 +282,7 @@ class RekapHonor
                 return [
                     'id' => $t['id'], 'jenis' => $t['j'], 'judul' => $t['judul'], 'url' => $t['url'], 'link' => $t['url'] ? $dasar.$t['url'].'?m='.$kode : null, 'tahap' => $t['tahap'], 'label' => self::TAHAP[$t['tahap']], 'masuk' => $t['masuk'], 'tayang' => $n->terbit_at ?? $t['tayang'], 'putaran' => (int) ($n->putaran ?? 0),
                     'kini' => $k ? ['pembaca' => $k['pembaca'], 'link' => $k['link'], 'honor' => $k['honor']] : null,
-                    'dana' => $t['dana']->map(fn ($x) => ['periode' => $x->periode, 'pembaca' => (int) ($x->koreksi ?? $x->pembaca), 'link' => (int) $x->pembaca_link, 'honor' => (int) $x->honor, 'cair' => $x->batch_periode, 'dibayar' => $x->batch_status === 'dibayar'])->all(),
+                    'dana' => $t['dana']->map(fn ($x) => ['periode' => $x->periode, 'pembaca' => (int) ($x->koreksi ?? $x->pembaca), 'link' => (int) $x->pembaca_link, 'honor' => (int) $x->honor, 'cair' => $x->batch_periode, 'k' => self::keadaanDana($t, $x)])->all(),
                 ] + ($buka ? [
                     'kekuatan' => $n->kekuatan, 'perbaikan' => $n->perbaikan,
                     'alasan' => $n->status === 'ditolak' ? DB::table('honor_catatan')->where(['objek' => 'nilai', 'objek_id' => $n->id, 'aksi' => 'tolak'])->orderByDesc('id')->value('alasan') : null,

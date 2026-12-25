@@ -27,10 +27,10 @@ const daftar = computed(() => props.tulisan.filter((t) => saring.value === 'semu
 const mulaiBaru = computed(() => (props.nanti.r || props.nanti.a)?.mulai);
 
 const warna = (t) => ({ ditolak: 'text-rose-400', saldo: 'text-emerald-400', dibayar: 'text-emerald-400' })[t] || 'text-slate-400';
-const jumlahDana = (t) => t.dana.reduce((n, d) => n + d.honor, 0);
+const jumlahDana = (t) => t.dana.reduce((n, d) => n + (d.k === 'hangus' ? 0 : d.honor), 0);
 const angka = (t) => { const n = (t.honor ?? t.honorMutu ?? 0) + jumlahDana(t); return n || t.honorMutu != null ? rp(n) : ''; };
 const ketAngka = (t) => (jumlahDana(t) ? (t.honorMutu != null ? 'mutu dan pembaca' : 'dana pembaca') : t.honorMutu != null ? 'honor mutu' : '');
-const statusDana = (d) => (d.dibayar ? `dibayar ${bulan(d.cair)}` : d.cair ? `masuk pencairan ${bulan(d.cair)}` : 'masuk saldo');
+const statusDana = (d) => ({ dibayar: `dibayar, pencairan ${d.cair && bulan(d.cair)}`, siap: `masuk pencairan ${d.cair && bulan(d.cair)}`, tahan: 'ditahan, tulisannya sedang nggak tayang', hangus: 'nggak dibayar, tulisannya dihapus atau ditolak', saldo: 'masuk saldo' })[d.k];
 const kabar = (t) => {
   if (t.tahap === 'hitung') return 'Sudah tayang. Honornya masuk saldo malam ini.';
   if (t.tahap === 'tayang') return 'Sudah disetujui. Honornya masuk saldo setelah tulisannya tayang.';

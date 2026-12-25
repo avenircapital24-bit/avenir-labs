@@ -117,6 +117,7 @@ option{background:var(--panel);color:var(--ink)}
 .sec>header{display:flex;align-items:flex-start;justify-content:space-between;gap:4px 16px;padding:calc(var(--pad) - 2px) var(--pad) 0}
 .sec>header>div{min-width:0}.sec>header>:last-child:not(:first-child){flex:none}
 .sec>header .link{min-height:0;padding:2px 0}
+.sec>header:has(>.sec-alat){flex-wrap:wrap;row-gap:10px}.sec>header:has(>.sec-alat)>div:first-child{flex:1 1 220px}.sec-alat{display:flex;flex-wrap:wrap;gap:8px}
 .sec h3,.tugas h3,.lihat h3{font-size:var(--fs-h);line-height:var(--lh-h);font-weight:var(--bold);letter-spacing:var(--track)}.tugas h3,.lihat h3{flex:none;white-space:nowrap}
 .sec header p{margin-top:1px;font-size:var(--fs-s);line-height:var(--lh-s);color:var(--mute)}
 .isi{padding:14px var(--pad) var(--pad)}

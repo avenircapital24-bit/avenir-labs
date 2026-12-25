@@ -345,18 +345,24 @@ class HonorMitra
     public function selaraskan(?string $jenis = null, ?int $id = null, bool $barusan = false): void
     {
         $jenis || app(DanaPembaca::class)->tutup();
-        $rows = DB::table('honor_nilai')->where('status', 'disetujui')->whereNull('final_at')->when($jenis, fn ($q) => $q->where('jenis', $jenis)->where('tulisan_id', $id))->get();
-        foreach ($rows as $n) {
-            $t = $this->tulisan($n->jenis, $n->tulisan_id);
-            $tayang = $t && $t->status === 'published';
-            if ($tayang && ! $n->terbit_at) {
-                $this->ubah($n, ['terbit_at' => $this->tayangPertama($n, $t, $barusan), 'url' => self::KOLOM[$n->jenis]['url'].$t->slug, 'judul' => Str::limit($t->title, 250, '')], 'tayang');
-            } elseif (! $tayang && $n->url) {
-                $this->ubah($n, ['url' => null], 'turun'); // tanggal tayang dan pembacanya tetap, cuma pencairannya yang menunggu tayang lagi
-            } elseif ($tayang && ! $n->url) {
-                $this->ubah($n, ['url' => self::KOLOM[$n->jenis]['url'].$t->slug], 'tayang.lagi');
-            }
-            $this->finalkan($n->id);
+        $ids = DB::table('honor_nilai')->where('status', 'disetujui')->whereNull('final_at')->when($jenis, fn ($q) => $q->where('jenis', $jenis)->where('tulisan_id', $id))->pluck('id');
+        foreach ($ids as $no) {
+            DB::transaction(function () use ($no, $barusan) {
+                $n = $this->ambil($no, true); // halaman yang dibuka bersamaan antre di sini, supaya catatannya tidak dobel
+                if ($n->final_at) {
+                    return;
+                }
+                $t = $this->tulisan($n->jenis, $n->tulisan_id);
+                $tayang = $t && $t->status === 'published';
+                if ($tayang && ! $n->terbit_at) {
+                    $this->ubah($n, ['terbit_at' => $this->tayangPertama($n, $t, $barusan), 'url' => self::KOLOM[$n->jenis]['url'].$t->slug, 'judul' => Str::limit($t->title, 250, '')], 'tayang');
+                } elseif (! $tayang && $n->url) {
+                    $this->ubah($n, ['url' => null], 'turun'); // tanggal tayangnya tetap, cuma pencairannya yang menunggu tayang lagi
+                } elseif ($tayang && ! $n->url) {
+                    $this->ubah($n, ['url' => self::KOLOM[$n->jenis]['url'].$t->slug], 'tayang.lagi');
+                }
+                $this->finalkan($n->id);
+            });
         }
     }
 
