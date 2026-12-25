@@ -13,7 +13,9 @@ class HonorController extends Controller
     /** Nilai, saldo, dan pencairan milik mitra yang sedang masuk */
     public function index(Request $request, HonorMitra $honor, RekapHonor $rekap)
     {
-        abort_unless(HonorMitra::aktif(), 404);
+        if (! HonorMitra::aktif()) {
+            return redirect()->route('mitra.dashboard');
+        }
         $honor->selaraskan();
 
         return Inertia::render('Mitra/Honor', $rekap->untukMitra($request->user()->id));

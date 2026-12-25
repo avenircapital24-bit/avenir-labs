@@ -2,13 +2,16 @@
 
 namespace Tests\Feature\Admin\Cms;
 
+use App\Models\Research;
 use App\Models\User;
 use App\Services\Honor\AturanHonor;
 use App\Services\Honor\HonorMitra;
 use App\Services\Honor\RekapHonor;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 /** Honor mitra menurut pedoman v1.1 dan aturan hybrid. Semua nama, tulisan, dan angkanya karangan. */
 class NilaiHonorTest extends CmsTestCase
@@ -29,7 +32,7 @@ class NilaiHonorTest extends CmsTestCase
 
     protected function tearDown(): void
     {
-        (new \Illuminate\Filesystem\Filesystem)->deleteDirectory($this->folder);
+        (new Filesystem)->deleteDirectory($this->folder);
         parent::tearDown();
     }
 
@@ -274,7 +277,7 @@ class NilaiHonorTest extends CmsTestCase
         $baru = $this->naskah();
         $this->lakukan('nilai.setuju', $this->isi($baru, 92))->assertOk();
         $this->assertSame(90000, (int) $this->nilai($baru)->honor_mutu);
-        $a = ['jenis' => 'a', 'tarif' => [25000, 20000, 15000, 10000, 5000], 'pembaca_maks' => 25000, 'minimal' => 9999,] + $v;
+        $a = ['jenis' => 'a', 'tarif' => [25000, 20000, 15000, 10000, 5000], 'pembaca_maks' => 25000, 'minimal' => 9999] + $v;
         $this->lakukan('honor.aturan', $a)->assertStatus(409); // artikel paling rendah Rp10.000
     }
 
@@ -299,12 +302,12 @@ class NilaiHonorTest extends CmsTestCase
         $this->lakukan('nilai.simpan', $this->isi($id, 95))->assertStatus(409);
 
         // Penulisnya tidak bisa lagi mengganti atau menghapus, editor bisa
-        $row = \App\Models\Research::find((int) substr($id, 1));
+        $row = Research::find((int) substr($id, 1));
         $this->actingAs($this->m);
         try {
             $row->update(['title' => 'Diganti']);
             $this->fail('Versinya harusnya terkunci.');
-        } catch (\Illuminate\Validation\ValidationException) {
+        } catch (ValidationException) {
         }
         $this->actingAs($this->admin);
         $row->refresh()->update(['title' => 'Judul dari editor']);
@@ -651,7 +654,7 @@ class NilaiHonorTest extends CmsTestCase
         $r->assertSee('?m='.HonorMitra::kode($this->m->id), false);
         $this->assertSame($punya, app(RekapHonor::class)->untukMitra($this->m->id)['tulisan'][0]['id'] ?? null);
         config(['cms.honor_pedoman' => false]);
-        $this->actingAs($this->m)->get('/mitra/honor')->assertNotFound();
+        $this->actingAs($this->m)->get('/mitra/honor')->assertRedirect('/mitra/dashboard');
     }
 
     public function test_pool_lama_tidak_bisa_disetujui_dan_catatannya_tetap_ada(): void

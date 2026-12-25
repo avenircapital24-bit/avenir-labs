@@ -33,7 +33,7 @@ function hasilNilai(id) {
 document.addEventListener('input', e => { if (!e.target.id?.startsWith('qc-')) return; const id = S.stack.at(-1)?.id, h = $('qc-hasil'); if (!h || !nilaiTulis(id)) return; h.innerHTML = hasilNilai(id); const w = $('qc-w-alasan'); if (w) w.hidden = !skorBerubah(isianNilai(id)); const f = $('qc-w-final'); if (f) { const q = hitungMutu(isianNilai(id).skor); f.hidden = !(q >= 60 && q < 70); } });
 
 /* Rincian yang sudah disetujui */
-const barisPembaca = n => { const k = n.kira || n, a = aturanNo(n.aturan); return !a || !pakaiPembaca(a, n.khusus) ? [] : n.pembaca == null && !n.kira ? [['Skor pembaca', 'dihitung setelah tayang']] : [['Pembaca', `${nf(k.pembaca)}${k.link ? `, ${nf(k.link)} dari link mitra` : ''}`], ['Peringkat', k.pembaca ? `${nf(k.peringkat)} dari ${nf(k.peserta)} ${kataJenis(n.j)} mitra` : 'belum ada pembaca'], [n.kira ? 'Skor pembaca sementara' : 'Skor pembaca', `<b>${k.skor}</b> dari 100`]]; };
+const barisPembaca = n => { const k = n.kira || n, a = aturanNo(n.aturan); return !a || !pakaiPembaca(a, n.khusus) || n.tahap === 'ditolak' ? [] : n.pembaca == null && !n.kira ? [['Skor pembaca', 'dihitung setelah tayang']] : [['Pembaca', `${nf(k.pembaca)}${k.link ? `, ${nf(k.link)} dari link mitra` : ''}`], ['Peringkat', k.pembaca ? `${nf(k.peringkat)} dari ${nf(k.peserta)} ${kataJenis(n.j)} mitra` : 'belum ada pembaca'], [n.kira ? 'Skor pembaca sementara' : 'Skor pembaca', `<b>${k.skor}</b> dari 100`]]; };
 const rincianNilai = n => facts([['Tahap', tag(...TAHAP[n.tahap])], ['Nilai mutu', n.kualitas ?? '-'], ...barisPembaca(n), ...(n.mutu == null ? [] : [['Honor mutu', rpx(n.mutu)]]), ...(n.hPembaca ? [['Honor pembaca', rpx(n.hPembaca)]] : []), ...(n.honor != null ? [['Honor', `<b>${rpx(n.honor)}</b>`]] : n.kira ? [['Honor sementara', rpx(n.kira.honor)]] : []), ...(n.setuju == null ? [] : [['Disetujui', thn(n.setuju)]]), ...(n.tayang == null ? [] : [['Tayang', thn(n.tayang)]]), ...(n.selesai == null ? [] : [[n.honor == null ? 'Dikunci' : 'Terkunci', thn(n.selesai)]]), ...(n.versi ? [['Versi yang dinilai', `<span class="n">${esc(n.versi)}</span>`]] : []), ...(n.periode ? [['Batch', bulanBatch(n.periode)]] : []), ...(n.transfer == null ? [] : [['Ditransfer', thn(n.transfer)]])]);
 const kotakArea = (k, l, v, h, r = 3) => `<div><label class="label" for="qc-${k}">${l}</label><textarea class="in" id="qc-${k}" rows="${r}" maxlength="3000"${h ? ` aria-describedby="qc-${k}-h"` : ''}>${esc(v)}</textarea>${h ? `<p class="bantu" id="qc-${k}-h">${h}</p>` : ''}</div>`;
 
@@ -93,7 +93,7 @@ function tugasHonor() {
     if (n.tahap === 'siap') { const k = `${n.kunci}|${n.j}|${n.periode}`; siap[k] ||= { n, t: 0 }; siap[k].t += n.honor; }
     if (n.tanda?.length && ['saldo', 'hitung'].includes(n.tahap) && ADMIN) l.push({ id: 'qc:' + n.id, a: 'Cek', kind: 'konten', icon: 'need', hot: 'hot', title: `Pembaca “${n.judul}” perlu dicek`, sub: esc(n.tanda[0]), end: '', w: 58 });
   }
-  if (ADMIN) for (const { n, t } of Object.values(siap)) l.push({ id: 'batch:' + n.batch, a: 'Transfer', go: '#kelola-honor-batch', kind: 'konten', icon: 'cash', hot: 'hot', title: `Transfer honor ${n.nama}`, sub: `${n.j === 'r' ? 'Riset' : 'Artikel'}, ${bulanBatch(n.periode)}`, end: rpx(t), w: 72 });
+  if (ADMIN) for (const { n, t } of Object.values(siap)) l.push({ id: 'batch:' + n.batch, a: 'Transfer', go: '#kelola-honor-batch', kind: 'konten', icon: 'cash', hot: 'hot', title: `Transfer honor ${n.nama}`, sub: `${n.j === 'r' ? 'Riset' : 'Artikel'}, ${bulanBatch(n.periode)}`, end: rpx(t), w: 86 });
   return l;
 }
 

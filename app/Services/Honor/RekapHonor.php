@@ -6,6 +6,7 @@ use App\Services\Cms\DasborData;
 use App\Services\Cms\Tulisan;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /** Membaca catatan honor buat dashboard admin dan halaman mitra. Mitra cuma menerima miliknya sendiri, tanpa nama atau angka mitra lain. */
@@ -75,13 +76,21 @@ class RekapHonor
         return $o;
     }
 
+    private ?Collection $aturan = null;
+
+    private function pada(string $jenis, $waktu): ?object
+    {
+        return AturanHonor::pada($jenis, $waktu, $this->aturan ??= AturanHonor::semua());
+    }
+
     private function perkiraan(object $n): ?array
     {
         $a = $this->honor->aturan($n);
         if (! $n->terbit_at || ! AturanHonor::pakaiPembaca($a, (bool) $n->khusus)) {
             return null;
         }
-        $e = $this->honor->hitungPembaca($n, $a, true);
+        // Peringkat sementara membaca catatan tayangan semua tulisan pembandingnya, jadi hasilnya disimpan sepuluh menit
+        $e = Cache::remember("honor:sementara:$n->id:$n->terbit_at:$n->pembaca_koreksi", 600, fn () => $this->honor->hitungPembaca($n, $a, true));
 
         return ['pembaca' => $e['pembaca'], 'link' => $e['pembaca_link'], 'peringkat' => $e['peringkat'], 'peserta' => $e['peserta'], 'skor' => $e['skor_pembaca'], 'hPembaca' => $e['honor_pembaca'], 'honor' => AturanHonor::total($a, (int) $n->honor_mutu, $e['honor_pembaca']), 'selesai' => Carbon::parse($n->terbit_at)->addDays((int) $a->hari)->toDateTimeString()];
     }
@@ -98,16 +107,16 @@ class RekapHonor
     {
         $n = $t['n'];
         $o = ['id' => $t['id'], 'j' => $t['j'], 'judul' => $t['judul'], 'kunci' => $t['kunci'], 'nama' => $t['nama'], 'st' => $t['st'], 'url' => $t['url'], 'masuk' => $d->hari($t['masuk']), 'tahap' => $t['tahap'], 'tayang' => $d->hari($n->terbit_at ?? $t['tayang'])];
-        if ($t['masuk'] && in_array($t['tahap'], ['belum', 'dinilai'])) {
+        if ($t['masuk'] && in_array($t['st'], Tulisan::MENUNGGU) && in_array($t['tahap'], ['belum', 'dinilai'])) {
             $o['target'] = $d->hari(HonorMitra::hariKerja(Carbon::parse($t['masuk']), self::HARI_QC));
         }
         if (! $n) {
-            return $o + ['aturan' => ($a = AturanHonor::pada($t['j'], $t['masuk'])) ? (int) $a->id : null];
+            return $o + ['aturan' => ($a = $this->pada($t['j'], $t['masuk'])) ? (int) $a->id : null];
         }
         $kira = $t['tahap'] === 'hitung' ? $this->perkiraan($n) : null;
 
         return $o + [
-            'no' => (int) $n->id, 'rev' => HonorMitra::rev($n), 'aturan' => (int) $n->aturan_id, 'aturanAsli' => AturanHonor::pada($n->jenis, $n->diterima_at)?->id, 'khusus' => (bool) $n->khusus, 'ketKhusus' => $n->khusus_catatan, 'akurasi' => $n->akurasi, 'analisis' => $n->analisis, 'originalitas' => $n->originalitas, 'penyajian' => $n->penyajian, 'kualitas' => $n->kualitas,
+            'no' => (int) $n->id, 'rev' => HonorMitra::rev($n), 'aturan' => (int) $n->aturan_id, 'aturanAsli' => $this->pada($n->jenis, $n->diterima_at)?->id, 'khusus' => (bool) $n->khusus, 'ketKhusus' => $n->khusus_catatan, 'akurasi' => $n->akurasi, 'analisis' => $n->analisis, 'originalitas' => $n->originalitas, 'penyajian' => $n->penyajian, 'kualitas' => $n->kualitas,
             'gate' => json_decode((string) $n->gate, true) ?: (object) [], 'kekuatan' => (string) $n->kekuatan, 'perbaikan' => (string) $n->perbaikan, 'catatan' => (string) $n->catatan, 'putaran' => (int) $n->putaran, 'final' => (bool) $n->perbaikan_final,
             'setuju' => $d->hari($n->disetujui_at), 'versi' => $n->versi_sha ? substr($n->versi_sha, 0, 12) : null, 'mutu' => $n->honor_mutu, 'pembaca' => $n->pembaca, 'link' => $n->pembaca_link, 'peringkat' => $n->peringkat, 'peserta' => $n->peserta, 'skor' => $n->skor_pembaca, 'hPembaca' => $n->honor_pembaca, 'honor' => $n->honor,
             'tanda' => json_decode((string) $n->tanda, true) ?: [], 'selesai' => $d->hari($n->final_at ?? $kira['selesai'] ?? null), 'kira' => $kira, 'batch' => $n->batch_id, 'periode' => $n->periode, 'transfer' => $d->hari($n->tanggal_transfer),

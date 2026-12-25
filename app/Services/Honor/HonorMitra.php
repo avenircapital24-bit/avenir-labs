@@ -373,11 +373,18 @@ class HonorMitra
 
     private array $mesin = [];
 
+    private array $terhitung = [];
+
     /**
      * Pembaca unik: akun yang masuk ditambah tamu, masing-masing sekali berapa kali pun dibuka.
      * link = yang datang lewat link mitra. tanda = hal janggal buat dilihat editor.
      */
     public function pembaca(string $jenis, int $id, ?string $penulis, Carbon $tayang, int $hari): array
+    {
+        return $this->terhitung["$jenis$id|$tayang|$hari"] ??= $this->hitungOrang($jenis, $id, $penulis, $tayang, $hari);
+    }
+
+    private function hitungOrang(string $jenis, int $id, ?string $penulis, Carbon $tayang, int $hari): array
     {
         $k = self::KOLOM[$jenis];
         $akhir = $tayang->copy()->addDays($hari);

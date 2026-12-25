@@ -3,6 +3,7 @@
 namespace App\Services\Honor;
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -124,12 +125,17 @@ final class AturanHonor
      * Aturan yang berlaku di waktu itu. Riset sebelum aturan pertama memakai aturan pertama.
      * Artikel sebelum aturan artikel berlaku tidak punya aturan (null), jadi tidak bisa dinilai dan tidak ada angkanya.
      */
-    public static function pada(string $jenis, $waktu): ?object
+    public static function pada(string $jenis, $waktu, ?Collection $semua = null): ?object
     {
-        $q = fn () => DB::table('honor_aturan')->where('jenis', $jenis)->whereNotNull('berlaku_mulai');
+        $l = ($semua ?? self::semua())->where('jenis', $jenis);
 
-        return $q()->where('berlaku_mulai', '<=', Carbon::parse($waktu)->toDateTimeString())->orderByDesc('berlaku_mulai')->orderByDesc('id')->first()
-            ?? ($jenis === 'r' ? $q()->orderBy('berlaku_mulai')->orderBy('id')->first() : null);
+        return $l->where('berlaku_mulai', '<=', Carbon::parse($waktu)->toDateTimeString())->last() ?? ($jenis === 'r' ? $l->first() : null);
+    }
+
+    /** Semua aturan yang punya tanggal mulai, dari yang paling lama */
+    public static function semua(): Collection
+    {
+        return DB::table('honor_aturan')->whereNotNull('berlaku_mulai')->orderBy('berlaku_mulai')->orderBy('id')->get();
     }
 
     /** Aturan yang berlaku tepat sebelum aturan ini */
