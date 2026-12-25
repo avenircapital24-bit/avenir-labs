@@ -98,10 +98,30 @@ trait HasSeoMeta
     }
 
     /**
+     * Skema yang dibuat otomatis oleh editor baru dilengkapi dengan tanggal, alamat, gambar, dan penulis dari database,
+     * karena itu bisa berubah setelah tulisannya disimpan. Skema yang ditulis tangan atau dari editor lama tidak lewat sini.
+     */
+    private function skemaDariEditor(): ?array
+    {
+        $manual = isset($this->seo_manual) ? json_decode((string) $this->seo_manual, true) : null;
+        $tersimpan = is_string($this->structured_data) ? json_decode($this->structured_data, true) : $this->structured_data;
+        if (! is_array($manual) || in_array('structured_data', $manual) || ! $tersimpan || ! is_array($tersimpan)) {
+            return null;
+        }
+        $dasar = (clone $this)->forceFill(['structured_data' => null])->generateJsonLdSchema();
+
+        return array_replace($tersimpan, array_intersect_key($dasar, array_flip(['image', 'datePublished', 'dateModified', 'mainEntityOfPage', 'author', 'publisher', 'isAccessibleForFree', 'hasPart'])));
+    }
+
+    /**
      * Generate Google Search Console compliant JSON-LD Structured Data.
      */
     public function generateJsonLdSchema(): array
     {
+        if ($skema = $this->skemaDariEditor()) {
+            return $skema;
+        }
+
         if (!empty($this->structured_data)) {
             return is_array($this->structured_data) ? $this->structured_data : (json_decode($this->structured_data, true) ?: []);
         }

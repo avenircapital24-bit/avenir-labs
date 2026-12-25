@@ -41,6 +41,7 @@ class PrivateResearchAndTerminalTest extends TestCase
                 '2026_07_28_195000_add_format_type_to_research_table',
                 '2026_07_28_211000_add_author_role_to_research_and_position_to_user_profiles',
                 '2026_09_14_000000_add_subscription_package_id_to_user_profiles_table',
+                '2026_08_27_110000_add_status_and_rejection_reason_to_research_table',
             ],
         )])->assertSuccessful();
         Http::fake();

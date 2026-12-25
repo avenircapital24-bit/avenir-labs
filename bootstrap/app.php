@@ -52,18 +52,29 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Alamat yang dipanggil dari dashboard dan editor admin. Penolakannya harus sampai sebagai JSON supaya pesannya bisa ditampilkan.
+        $cms = fn (Request $request) => $request->is('admin/cms/*', 'admin/articles/upload-*');
+
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->is('.well-known/*') || $request->is('admin/emitens/generate-ai'),
+            fn (Request $request) => $request->is('api/*') || $request->is('.well-known/*') || $request->is('admin/emitens/generate-ai') || $cms($request),
         );
         // Handle PostTooLargeException globally
-        $exceptions->render(function (\Illuminate\Http\Exceptions\PostTooLargeException $e, Request $request) {
+        $exceptions->render(function (\Illuminate\Http\Exceptions\PostTooLargeException $e, Request $request) use ($cms) {
+            if ($cms($request)) {
+                return response()->json(['message' => 'File atau isinya terlalu besar buat server.'], 413);
+            }
+
             return redirect()->back()->withErrors([
                 'portfolio_pdf' => 'Ukuran file atau data yang dikirim terlalu besar. Maksimal 2MB.',
                 'error' => 'Ukuran file atau form data terlalu besar.'
             ]);
         });
 
-        $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
+        $exceptions->respond(function (Response $response, Throwable $exception, Request $request) use ($cms) {
+            if ($cms($request)) {
+                return $response;
+            }
+
             if ($response->getStatusCode() === 503) {
                 return \Inertia\Inertia::render('V2/Error', ['status' => 503])
                     ->toResponse($request)

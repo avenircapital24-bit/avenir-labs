@@ -122,6 +122,7 @@ class ResearchController extends Controller
             'report_type' => 'nullable|string|max:255',
             'author_role' => 'nullable|string|max:255',
             'format_type' => 'nullable|string|in:pdf,html',
+            'status' => 'nullable|string|in:published,draft,pending_approval',
             'is_premium' => 'boolean',
             'pdf_path' => 'nullable|file|mimes:pdf',
             'image' => 'nullable',
@@ -160,6 +161,9 @@ class ResearchController extends Controller
             $path = ImageService::uploadAsWebP($request->file('image'), 'covers', 80, 1600);
             $validated['image'] = '/storage/' . $path;
         }
+
+        // Tanpa pilihan status, riset baru dari form lama tetap langsung terbit seperti sebelumnya
+        $validated['status'] = $validated['status'] ?? 'published';
 
         Research::create($validated);
 

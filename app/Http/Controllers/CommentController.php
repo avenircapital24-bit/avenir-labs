@@ -16,7 +16,7 @@ class CommentController extends Controller
             'guest_name' => 'nullable|string|max:255',
         ]);
 
-        $research = Research::findOrFail($id);
+        $research = Research::tayang()->findOrFail($id);
         
         $isLoggedIn = auth()->check();
         $ip = $request->ip();

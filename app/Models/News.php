@@ -3,11 +3,12 @@
 namespace App\Models;
 
 use App\Traits\HasSeoMeta;
+use App\Traits\MencatatPernahTayang;
 use Illuminate\Database\Eloquent\Model;
 
 class News extends Model
 {
-    use HasSeoMeta;
+    use HasSeoMeta, MencatatPernahTayang;
 
     protected $guarded = [];
 
