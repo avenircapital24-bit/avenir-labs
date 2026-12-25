@@ -78,10 +78,9 @@ export function pasang(akar, opsi) {
     else if (d.info && isi) { const [j, t] = isi.INFO[d.info]; dlg.innerHTML = `<button type="button" class="wl-tutup" data-tutup aria-label="Tutup">×</button><div class="wl-isi"><h2>${j}</h2><p>${t}</p></div>`; dlg.showModal(); }
     else if (!d.tab && isi && b.closest('.wl-panel')) isi.klik(panel(kini), b, kini);
   }, { signal });
-  akar.addEventListener('change', e => { if (isi && kini && !luar(e) && e.target.closest?.('.wl-panel')) isi.ubah(panel(kini), e); }, { signal });
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-tutup]')) dlg.close(); });
   const saatUbah = () => { ukur(); tepi(); };
   window.addEventListener('resize', saatUbah, { signal }); window.addEventListener('hashchange', pindahHash, { signal });
   ukur(); buka(bacaTab(location.hash), { tulis: false, atas: false }); tepi();
-  return () => { lepas = true; putus.abort(); if (dlg.open) dlg.close(); akar.innerHTML = ''; };
+  return () => { lepas = true; putus.abort(); akar.querySelectorAll('dialog[open]').forEach(x => x.close()); akar.innerHTML = ''; };
 }
