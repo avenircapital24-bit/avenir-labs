@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Admin\MacroController;
+use App\Models\MacroCalendar;
 use App\Models\MacroSeries;
 use App\Services\Makro\CatatanTarik;
 use App\Services\Makro\Domestik;
@@ -236,6 +238,38 @@ class MakroTerhubungTest extends TestCase
 
         $this->travelTo(Carbon::parse('2027-01-09 08:00', 'Asia/Jakarta'));
         $this->assertSame('CPI', Internasional::isi()['rilis'][0][0][0]);
+    }
+
+    public function test_pengangguran_inflasi_inti_dan_jadwal_rilis_disisipkan_sekali(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-25 23:30', 'Asia/Jakarta'));
+        // Tanggal yang sudah diisi orang tidak ditimpa dan tidak digandakan.
+        MacroCalendar::create(['region' => 'domestik', 'event_date' => '2027-02-05', 'event_name' => 'Pertumbuhan PDB', 'period_label' => 'Q4 2026', 'source' => 'BPS']);
+        Simpanan::sisipkanRilis();
+        $this->assertGreaterThan(200, Simpanan::sisipkanPelengkap());
+        $this->assertSame(0, Simpanan::sisipkanPelengkap());
+
+        $nilai = fn (string $k) => MacroSeries::where('series_key', $k)->orderBy('as_of_date')->get()->map(fn ($r) => [$r->as_of_date->toDateString(), (float) $r->value, $r->source])->all();
+        $this->assertEquals([['2026-10-31', 2.56, 'BPS'], ['2026-11-30', 2.41, 'BPS']], $nilai('core_cpi_yoy'));
+        $this->assertEquals([['2026-02-28', 4.68, 'BPS'], ['2026-05-31', 4.65, 'BPS'], ['2026-08-31', 4.75, 'BPS']], $nilai('unemployment_rate'));
+        $this->assertSame(['Inflasi 2027-01-04', 'Neraca perdagangan 2027-01-04', 'Pertumbuhan PDB 2027-02-05'], MacroCalendar::where('region', 'domestik')->orderBy('event_date')->orderBy('event_name')->get()->map(fn ($r) => $r->event_name.' '.$r->event_date->toDateString())->all());
+        $kunci = array_column(MacroController::manualCatalog(), 'series_key');
+        $this->assertContains('core_cpi_yoy', $kunci);
+        $this->assertContains('unemployment_rate', $kunci);
+    }
+
+    public function test_papan_skor_wti_dihitung_dari_harganya_sendiri(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-25 22:00', 'Asia/Jakarta'));
+        Simpanan::sisipkanInternasional();
+        $w = Internasional::isi()['D']['wti'];
+        // Penutupan 15 Des 77,73, 20 Nov 87,59, 22 Sep 96,41, dan 31 Des 2025 57,26 dari EIA.
+        $this->assertEquals(['2026-12-22', 86.64, 11.5, -1.1, -10.1, 51.3], [$w['date'], $w['last'], $w['d1w'], $w['d1m'], $w['d3m'], $w['ytd']]);
+        $this->assertEquals([56.01, 114.58], [$w['lo'], $w['hi']]);
+
+        // Acuan sepekan yang tidak ada harganya dikosongkan, tidak diganti harga yang jauh lebih lama.
+        MacroSeries::where('series_key', 'wti')->whereBetween('as_of_date', ['2026-12-03', '2026-12-15'])->delete();
+        $this->assertNull(Internasional::isi()['D']['wti']['d1w']);
     }
 
     public function test_periode_dibaca_dari_tulisannya(): void

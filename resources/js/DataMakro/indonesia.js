@@ -3,16 +3,23 @@ import { angka, batang, csv, kosong, nada, saklar, strip, tabel, unduh } from '.
 import { esc, tgl } from '../WatchlistV3/format.js';
 import { arah, asal, bacaan, barisProyeksi, daftar, hidup, kartu, nilaiHidup, nilaiLalu, pilahan, utama, wadah, waktuHidup } from './alat.js';
 import { deret, kuadran, kurva } from './grafik.js';
-import { hariBulan, hariKuartal, hariRentang, hariTgl, num, tanda } from './format.js';
+import { hariBulan, hariKuartal, hariRentang, hariTgl, keHari, num, tanda } from './format.js';
 import { buatSeri } from './seri.js';
 import { buatSilang } from './silang.js';
 
 const H = 'var(--wl-utama)', B = 'var(--wl-biru)', K = 'var(--wl-sedang)', M = 'var(--wl-turun)', N = 'var(--wl-naik)', persen = v => num(v, 2) + '%', TARGET = [1.5, 3.5];
 const warna = (v, d = 2, u = '') => `<span class="${nada(v)}">${tanda(v, d)}${u}</span>`;
-const INDIKATOR = ['bi_rate', 'cpi_yoy', 'gdp_yoy', 'ikk', 'retail_sales', 'credit_growth', 'current_account', 'pmi_manufaktur', 'trade_balance', 'cadangan_devisa', 'm2_yoy'];
-const NAMA = { bi_rate: 'BI Rate', cpi_yoy: 'Inflasi YoY', gdp_yoy: 'PDB YoY', ikk: 'Keyakinan konsumen', retail_sales: 'Penjualan eceran YoY', credit_growth: 'Kredit perbankan YoY', current_account: 'Transaksi berjalan', pmi_manufaktur: 'PMI manufaktur', trade_balance: 'Neraca perdagangan', cadangan_devisa: 'Cadangan devisa', m2_yoy: 'Uang beredar M2 YoY' };
+const INDIKATOR = ['bi_rate', 'cpi_yoy', 'core_cpi_yoy', 'gdp_yoy', 'unemployment_rate', 'ikk', 'retail_sales', 'credit_growth', 'current_account', 'pmi_manufaktur', 'trade_balance', 'cadangan_devisa', 'm2_yoy'];
+const NAMA = { bi_rate: 'BI Rate', cpi_yoy: 'Inflasi YoY', core_cpi_yoy: 'Inflasi inti YoY', gdp_yoy: 'PDB YoY', unemployment_rate: 'Pengangguran terbuka', ikk: 'Keyakinan konsumen', retail_sales: 'Penjualan eceran YoY', credit_growth: 'Kredit perbankan YoY', current_account: 'Transaksi berjalan', pmi_manufaktur: 'PMI manufaktur', trade_balance: 'Neraca perdagangan', cadangan_devisa: 'Cadangan devisa', m2_yoy: 'Uang beredar M2 YoY' };
+
+/** Rilis yang selalu punya baris di jadwal: seri, nama, cara mengenalinya di kalender, dan panjang periodenya dalam bulan. */
+const RILIS = [
+  ['bi_rate', 'Keputusan BI Rate (RDG)', /RDG|BI.?Rate/i], ['cpi_yoy', 'Inflasi', /^(?!.*\binti\b).*(inflasi|\bIHK\b)/i, 1], ['gdp_yoy', 'PDB', /\bPDB\b|pertumbuhan ekonomi/i, 3],
+  ['cadangan_devisa', 'Cadangan devisa', /cadangan devisa/i, 1], ['ikk', 'Keyakinan konsumen', /keyakinan konsumen|survei konsumen|\bIKK\b/i, 1], ['trade_balance', 'Neraca perdagangan', /neraca (per)?dagang/i, 1],
+];
 
 export const INFO = {
+  pembanding: ['Pembanding Avenir', 'Keluaran model Avenir untuk rilis itu, bukan konsensus analis: aturan Taylor untuk BI Rate, proyeksi model untuk inflasi dan PDB, dan tekanan valas untuk cadangan devisa.'],
   proyeksi: ['Proyeksi model', 'Keluaran model statistik Avenir, bukan konsensus analis. Pita menunjukkan rentang 68% dan 95%.'],
   skenario: ['Skenario kurva', 'Perubahan harga obligasi per tenor bila imbal hasil bergeser sesuai skenario. Hipotetis, bukan proyeksi.'],
   taylor: ['Aturan Taylor', 'Perkiraan suku bunga dari inflasi dan kesenjangan output. Hasilnya bergantung pada asumsi suku bunga riil netral (r*).'],
@@ -71,20 +78,55 @@ export function buatIndonesia(ctx, { statis: X, live }) {
     deret(g(h, 'pj'), { seri: [{ nama, warna: w, titik: o.hist, bulat: pj === 'gdp' }, { nama: 'Proyeksi', warna: w, putus: true, pita: true, lewatPertama: true, titik: [awal, ...o.fc] }], teks, sumbu: pj === 'idr' ? num : (v, d) => num(v, d) + '%', tanggal: tg, batas: o.lastd, awal: o.lastd, toleransi: pj === 'gdp' ? 60 : 20, label: 'Proyeksi ' + nama });
     h.querySelector('[data-pj-tabel]').innerHTML = tabel(['Horizon', 'Proyeksi', 'Rentang 68%', 'Rentang 95%'], barisProyeksi(hz.map(k => o.tab[k]), teks, p => tg(p[0])), 'Proyeksi ' + nama);
   }
+  const HARI_INI = Math.floor((Date.now() + 252e5) / 864e5), namaPeriode = (d, n) => n === 3 ? hariKuartal(d) : hariBulan(d);
+  /** Angka model untuk satu rilis. Kosong kalau modelnya tidak punya hitungan di periode itu. */
+  function pembanding(kunci, hari) {
+    if (kunci === 'bi_rate') { const T = Q.taylor, s = Math.round((T.bi - T.base) * 100); return [`Aturan Taylor ${persen(T.base)}`, s === 0 ? 'BI Rate sama dengan aturan' : `BI Rate ${Math.abs(s)} bp di ${s > 0 ? 'atas' : 'bawah'} aturan`]; }
+    if (kunci === 'cadangan_devisa') return [`Tekanan valas ${num(E.emp.last)}`, `${hariBulan(keHari(E.emp.lastk + '-01'))}, ambang ${num(E.emp.thr)}`];
+    const n = kunci === 'gdp_yoy' ? 3 : 1, p = { cpi_yoy: P.infl, gdp_yoy: P.gdp }[kunci]?.fc.find(p => namaPeriode(p[0], n) === namaPeriode(hari, n));
+    return p ? [`Model ${persen(p[1])}`, `rentang 68% ${persen(p[2])} sampai ${persen(p[3])}`] : ['–'];
+  }
+  /** Periode di kalender ditulis orang, jadi hanya dicocokkan kalau bentuknya dikenali. */
+  const periodeCocok = (label, p) => { const k = String(label || '').trim(), q = k.match(/^Q([1-4]) ?20(\d\d)$/i), s = q ? `${q[1]}Q${q[2]}` : k; return !/^[A-Z][a-z]{2} 20\d\d$|^[1-4]Q\d\d$/.test(s) || s === p; };
+  /** Rilis berikutnya tiap seri. Periodenya melanjutkan angka terakhir, dan tanggalnya diambil dari kalender kalau sudah ada. */
+  function rilisBerikut(L) {
+    const lama = d => new Date(d * 864e5), maju = (d, n) => Date.UTC(lama(d).getUTCFullYear(), lama(d).getUTCMonth() + n + 1, 0) / 864e5;
+    return RILIS.map(([kunci, nama, pola, bulan]) => {
+      const s = hidup(live, kunci), akhirnya = s && keHari(s.as_of_date), hari = s && bulan ? maju(akhirnya, bulan) : null;
+      // Rilis yang tanggalnya sudah lewat tapi angkanya belum diisi tetap ditunggu paling lama sepuluh hari.
+      const c = L.filter(c => pola.test(c.event_name) && !c.actual && keHari(c.event_date) >= HARI_INI - (bulan ? 10 : 0) && (!s || keHari(c.event_date) > (hari ?? akhirnya)) && (!hari || periodeCocok(c.period_label, namaPeriode(hari, bulan)))).sort((a, b) => a.event_date.localeCompare(b.event_date))[0];
+      return { c, nama, periode: hari ? namaPeriode(hari, bulan) : c?.period_label, lalu: s ? [nilaiHidup(s), waktuHidup(s)] : ['–'], model: hari || !bulan ? pembanding(kunci, hari) : ['–'], urut: c ? keHari(c.event_date) : 1e6 };
+    }).sort((a, b) => a.urut - b.urut);
+  }
   function konsensus(h) {
-    const L = (live.calendar || []).filter(c => !c.region || c.region === 'domestik');
-    h.innerHTML = kartu('Jadwal rilis', L.length ? tabel(['Rilis', 'Jadwal', 'Konsensus', 'Sebelumnya', 'Aktual'], L.map(c => [`<b>${esc(c.event_name)}</b>${c.period_label ? `<span class="wl-nama">${esc(c.period_label)}</span>` : ''}`, `${tgl(c.event_date)}${c.time_wib ? `<small>${esc(c.time_wib)} WIB</small>` : ''}`, esc(c.forecast || '–'), esc(c.previous || '–'), c.actual ? `<b>${esc(c.actual)}</b>` : '<small>Belum terbit</small>']), 'Jadwal rilis data Indonesia') : kosong('Jadwal rilis belum diisi.')) +
+    const L = (live.calendar || []).filter(c => !c.region || c.region === 'domestik'), depan = rilisBerikut(L), sisa = L.filter(c => !depan.some(d => d.c === c) && (c.actual || keHari(c.event_date) >= HARI_INI));
+    const nama = (n, p) => `<b class="dm-lipat">${esc(n)}</b>${p ? `<span class="wl-nama">${esc(p)}</span>` : ''}`, jadwal = c => `${tgl(c.event_date)}${c.time_wib ? `<small>${esc(c.time_wib)} WIB</small>` : ''}`, dua = ([a, b]) => `${a}${b ? `<small>${b}</small>` : ''}`;
+    h.innerHTML = kartu('Jadwal rilis', tabel(['Rilis', 'Jadwal', 'Konsensus', 'Sebelumnya', 'Pembanding Avenir'], depan.map(d => [nama(d.nama, d.periode), d.c ? jadwal(d.c) : '<small>Tanggalnya belum diumumkan</small>', esc(d.c?.forecast || '–'), dua(d.lalu), dua(d.model)]), 'Jadwal rilis data Indonesia'), { info: 'pembanding' }) +
+      (sisa.length ? kartu('Jadwal lainnya', tabel(['Rilis', 'Jadwal', 'Konsensus', 'Sebelumnya', 'Aktual'], sisa.map(c => [nama(c.event_name, c.period_label), jadwal(c), esc(c.forecast || '–'), esc(c.previous || '–'), c.actual ? `<b>${esc(c.actual)}</b>` : '<small>Belum terbit</small>']), 'Jadwal rilis lainnya')) : '') +
       `<div class="wl-dua lebar">${kartu('Proyeksi', `<div data-pj-isi></div>${wadah('pj')}<div data-pj-tabel></div>`, { label: 'Model Avenir', info: 'proyeksi' })}${kartu('Aktual dibanding konsensus', tabel(['Data', 'Aktual', 'Konsensus', 'Selisih'], X.kejutan.map(b => [`<b>${esc(b[0][0])}</b>`, b[1][0], b[2][0], `<span class="${arah[b[3][2]]}">${b[3][0]}</span>`]), 'Aktual dibanding konsensus'))}</div>`;
     proyeksi(h);
   }
   /* Obligasi */
   const barisSkenario = polos => { const f = polos ? v => v : v => warna(v), c = E.scen; return [['Durasi', ...c.dur.map(v => polos ? v : num(v, 2))], ...c.rows.map(([n, v]) => [n, ...v.map(f)]), ['Carry dan roll-down 12 bulan', ...c.carry.map(f)], ['Kenaikan imbal hasil impas (bp)', ...c.be.map(v => polos ? v : num(v, 0))]]; };
+  /** Angka ringkas di bawah kurva SBN dan CDS, tiap angka dengan tanggal datanya. */
+  function ringkasKurva() {
+    const c = E.curve, k = n => c.ten.indexOf(n), a = k(2), b = k(10), bp = v => num(v * 100, 0) + ' bp', beda = v => `<span class="${nada(-v)}">${tanda(v * 100, 0)} bp</span>`, per = i => c.tgl?.[i] ? tgl(c.tgl[i]).slice(0, -5) : hariTgl(X.per.sbn).slice(0, -5), L = [];
+    if (c.now[a] != null && c.now[b] != null) L.push(angka('Selisih 10Y dan 2Y', bp(c.now[b] - c.now[a]), `per ${per(a) === per(b) ? per(b) : `${per(b)} dan ${per(a)}`}, akhir 2025 ${bp(c.ytd[b] - c.ytd[a])}`));
+    if (c.now[a] != null) L.push(angka('SBN 2Y dikurangi BI Rate', `${tanda((c.now[a] - Q.taylor.bi) * 100, 0)} bp`, `per ${per(a)}, BI Rate ${persen(Q.taylor.bi)}`));
+    if (c.now[b] != null) L.push(angka('SBN 10Y sejak awal 2026', beda(c.now[b] - c.ytd[b]), `per ${per(b)}${c.now[a] != null ? `, 2Y ${tanda((c.now[a] - c.ytd[a]) * 100, 0)} bp` : ''}`));
+    return L.length ? strip(L) : '';
+  }
+  function ringkasCds() {
+    const batas = keHari('2026-01-01'), dulu = S.cds.filter(p => p[0] < batas).at(-1), kini = S.cds.filter(p => p[0] >= batas), z = kini.at(-1); if (!z || !dulu) return '';
+    const puncak = kini.reduce((a, p) => p[1] > a[1] ? p : a), v = z[1] - dulu[1];
+    return strip([angka('Terakhir', num(z[1], 1) + ' bp', hariTgl(z[0])), angka('Sejak awal 2026', `<span class="${nada(-v)}">${tanda(v, 1)} bp</span>`, `akhir 2025 ${num(dulu[1], 1)} bp`), angka('Puncak 2026', num(puncak[1], 1) + ' bp', hariTgl(puncak[0]))]);
+  }
   function obligasi(h) {
     const c = E.curve, i = c.now.map((v, k) => k).filter(k => c.now[k] != null), cds = hidup(live, 'cds_5y'), isi = v => v == null ? '–' : persen(v), pendek = t => t ? tgl(t) : '';
     // Tenor yang angkanya sudah lama tidak ikut digambar, tapi tetap tertulis di tabel dengan tanggalnya.
     const tenor = c.ten.map((t, k) => { const s = hidup(live, `sbn_${t}y`); return [`<b>${t}Y</b>`, c.now[k] != null ? `<b>${persen(c.now[k])}</b>` : isi(s?.value), isi(c.w1[k]) + (c.tglw1?.[k] ? ` <small>${tgl(c.tglw1[k]).slice(0, -5)}</small>` : ''), isi(c.ytd[k]), c.tgl?.[k] ? tgl(c.tgl[k]) : s ? tgl(s.as_of_date) : '–', s && s.as_of_date === c.tgl?.[k] ? esc(s.source) : [5, 10, 15, 20].includes(t) && c.tgl?.[k] ? 'DJPPR Kementerian Keuangan' : esc(s?.source || '–')]; });
     h.innerHTML = utama(live, [['sbn_2y', 'SBN 2 tahun'], ['sbn_5y', 'SBN 5 tahun', 'sbn5'], ['sbn_10y', 'SBN 10 tahun', 'sbn'], ['indonia', 'INDONIA']]) +
-      `<div class="wl-dua">${kartu('Kurva SBN', wadah('kurva'), { ket: c.tgl ? `per ${tgl(c.tgl.filter(Boolean).sort().at(-1))}` : `per ${hariTgl(per.sbn)}` })}${kartu('CDS 5 tahun', cds ? wadah('cds') : kosong('Data CDS belum tersedia.'), cds ? { ket: `${nilaiHidup(cds)}, ${waktuHidup(cds)}` } : {})}</div>` +
+      `<div class="wl-dua">${kartu('Kurva SBN', wadah('kurva') + ringkasKurva(), { ket: c.tgl ? `per ${tgl(c.tgl.filter(Boolean).sort().at(-1))}` : `per ${hariTgl(per.sbn)}` })}${kartu('CDS 5 tahun', cds ? wadah('cds') + ringkasCds() : kosong('Data CDS belum tersedia.'), cds ? { ket: `${nilaiHidup(cds)}, ${waktuHidup(cds)}` } : {})}</div>` +
       (c.tgl ? kartu('Imbal hasil per tenor', tabel(['Tenor', 'Imbal hasil', 'Sepekan lalu', 'Akhir 2025', 'Per', 'Sumber'], tenor, 'Imbal hasil SBN per tenor')) : '') +
       kartu('Skenario kurva', tabel(['Perubahan harga, %', 'SBN 2Y', 'SBN 5Y', 'SBN 10Y'], barisSkenario().map(([n, ...v]) => [`<b class="dm-lipat">${n}</b>`, ...v]), 'Skenario kurva SBN'), { label: 'Simulasi', info: 'skenario', aksi: '<button type="button" class="wl-tautan" data-csv="skenario">Unduh CSV</button>' });
     kurva(g(h, 'kurva'), { kategori: i.map(k => c.ten[k] + 'Y'), awal: i.findIndex(k => c.ten[k] === 10), seri: [['Terkini', c.now, H, false, c.tgl], ['Sepekan lalu', c.w1, K, true, c.tglw1], ['Akhir 2025', c.ytd, B]].map(([nama, v, w, putus, per]) => ({ nama, warna: w, putus, nilai: i.map(k => v[k]), per: per && i.map(k => pendek(per[k])) })), teks: persen, sumbu: (v, d) => num(v, d) + '%', label: 'Kurva imbal hasil SBN' });

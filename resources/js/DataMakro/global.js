@@ -1,11 +1,11 @@
 // Data Makro Global: isi tiap tab.
-import { angka, batang, nada, saklar, strip, tabel } from '../WatchlistV3/tampilan/alat.js';
+import { angka, batang, csv, nada, saklar, strip, tabel, unduh } from '../WatchlistV3/tampilan/alat.js';
 import { garisKecil } from '../WatchlistV3/tampilan/grafik.js';
 import { esc } from '../WatchlistV3/format.js';
 import { arah, bacaan, barisProyeksi, daftar, kartu, pilahan, utama, wadah } from './alat.js';
 import { bendera } from './bendera.js';
 import { deret, kuadran, kurva, peta } from './grafik.js';
-import { hariBulan, hariKuartal, hariTgl, keHari, kunciBulan, num, tanda } from './format.js';
+import { hariBulan, hariKuartal, hariTgl, keHari, keIso, kunciBulan, num, tanda } from './format.js';
 import { buatSeri } from './seri.js';
 import { buatSilang } from './silang.js';
 
@@ -71,7 +71,7 @@ export function buatGlobal(ctx, { statis: X, live }) {
     lukisPeta(h);
   }
   function indikator(h) {
-    const v = [['PDB riil YoY', tanda(pdb.gdp_yoy) + '%', kuartal(pdb.q)], ...(ind.pdbqoq ? [['PDB riil QoQ disetahunkan', tanda(ind.pdbqoq.nilai, 1) + '%', kq(ind.pdbqoq.per)]] : []), ['Inflasi CPI YoY', persen(cpi), bl(ind.cpi.per)], ['CPI 3 bulan disetahunkan', persen(ind.cpi3m.nilai), bl(ind.cpi3m.per)], ['CPI MoM', tanda(ind.cpimom.nilai) + '%', bl(ind.cpimom.per)], ['CPI inti YoY', persen(akhir(S.CCPI)[1]), hariBulan(akhir(S.CCPI)[0])], ['Pengangguran, rata-rata 3 bulan', `${num(D.un, 1)}%, ${persen(D.un_3m)}`, bl(ind.un.per)], ...(ind.nfp ? [['Payrolls sebulan', `${tanda(ind.nfp.nilai, 0)}K`, bl(ind.nfp.per)]] : []), ['Payrolls per bulan, rata-rata 12 bulan', `${tanda(akhir(S.NFP)[1], 0)}K`, hariBulan(akhir(S.NFP)[0])], ['Penjualan ritel YoY', `${tanda(akhir(S.RET)[1], 1)}%`, hariBulan(akhir(S.RET)[0])], ['Indikator Sahm, ambang 0,5', num(D.sahm, 2), bl(ind.un.per)], ['Fed funds riil', tanda(riil) + '%', hr(D.ff_kini.per)], ['UST 10 tahun riil', tanda(T['10Y'].last - cpi) + '%', hariTgl(per)]];
+    const v = [['PDB riil YoY', tanda(pdb.gdp_yoy) + '%', kuartal(pdb.q)], ...(ind.pdbqoq ? [['PDB riil QoQ disetahunkan', tanda(ind.pdbqoq.nilai, 1) + '%', kq(ind.pdbqoq.per)]] : []), ['Inflasi CPI YoY', persen(cpi), bl(ind.cpi.per)], ['CPI 3 bulan disetahunkan', persen(ind.cpi3m.nilai), bl(ind.cpi3m.per)], ['CPI MoM', tanda(ind.cpimom.nilai) + '%', bl(ind.cpimom.per)], ['CPI inti YoY', persen(akhir(S.CCPI)[1]), hariBulan(akhir(S.CCPI)[0])], ['Pengangguran, rata-rata 3 bulan', `${num(D.un, 1)}%, ${persen(D.un_3m)}`, bl(ind.un.per)], ...(ind.nfp ? [['Payrolls sebulan', `${tanda(ind.nfp.nilai, 0)}K`, bl(ind.nfp.per)]] : []), ['Payrolls per bulan, rata-rata 12 bulan', `${tanda(akhir(S.NFP)[1], 0)}K`, hariBulan(akhir(S.NFP)[0])], ['Penjualan ritel YoY', `${tanda(akhir(S.RET)[1], 1)}%`, hariBulan(akhir(S.RET)[0])], ['Penjualan ritel YoY, rata-rata 3 bulan', `${tanda(akhir(rata3(S.RET))[1], 1)}%`, hariBulan(akhir(S.RET)[0])], ['Indikator Sahm, ambang 0,5', num(D.sahm, 2), bl(ind.un.per)], ['Fed funds riil', tanda(riil) + '%', hr(D.ff_kini.per)], ['UST 10 tahun riil', tanda(T['10Y'].last - cpi) + '%', hariTgl(per)]];
     h.innerHTML = `<div class="wl-dua">${kartu('Indikator ekonomi AS', tabel(['Indikator', 'Terakhir', 'Periode'], v.map(([a, b, c]) => [lipat(a), `<b>${b}</b>`, c]), 'Indikator ekonomi AS'))}${kartu('Pertumbuhan dan inflasi', wadah('kuadran'))}</div>`;
     kuadran(g(h, 'kuadran'), { titik: D.q.map(q => ({ nama: kuartal(q.q), x: q.gdp_yoy, y: q.cpi })), batas: [2, 2], sudut: ['Stagflasi', 'Memanas', 'Resesi', 'Ideal'], label: 'PDB dan inflasi AS per kuartal' });
   }
@@ -98,20 +98,26 @@ export function buatGlobal(ctx, { statis: X, live }) {
     kurva(g(h, 'kurva'), { kategori: TENOR, awal: 3, seri: [{ nama: 'Terkini', warna: H, nilai: TENOR.map(k => D.curve.now[k]) }, { nama: hariTgl(keHari(D.ref[banding])), warna: B, putus: true, nilai: TENOR.map(k => D.curve[banding][k]) }], teks: persen, sumbu: sp, label: 'Kurva imbal hasil US Treasury' });
   }
   /** Perubahan harga per skenario = −durasi × perubahan imbal hasil, obligasi par per tenor. */
-  function skenario() {
+  function skenario(polos = false) {
+    const f = polos ? v => +v.toFixed(2) : v => warna(v), bulat = d => v => polos ? +v.toFixed(d) : num(v, d);
     const Y = D.curve.now, n = { '2Y': 2, '5Y': 5, '10Y': 10, '30Y': 30 }, k = Object.keys(n);
     const dur = (y, t) => { const r = y / 100; return (1 - 1 / (1 + r / 2) ** (2 * t)) / r; };
     const titik = [[0.25, Y['3M']], [2, Y['2Y']], [5, Y['5Y']], [10, Y['10Y']], [30, Y['30Y']]], sisip = t => { for (let i = 1; i < titik.length; i++) if (t <= titik[i][0]) { const [a, ya] = titik[i - 1], [b, yb] = titik[i]; return ya + (yb - ya) * (t - a) / (b - a); } };
     const carry = t => Y[t] - Y['3M'] + (Y[t] - sisip(n[t] - 1)) * dur(sisip(n[t] - 1), n[t] - 1), harga = (t, d) => -dur(Y[t], n[t]) * d / 100;
-    return [['Durasi', ...k.map(t => num(dur(Y[t], n[t]), 2))], ...[['Paralel +50 bp', 50, 50, 50, 50], ['Paralel −50 bp', -50, -50, -50, -50], ['Fed naik lagi (bear flattener)', 40, 25, 10, 0], ['Fed berbalik (bull steepener)', -60, -40, -20, -10], ['Premi tenor naik (bear steepener)', 0, 15, 35, 50]].map(([nm, ...d]) => [nm, ...d.map((x, i) => warna(harga(k[i], x)))]), ['Carry dan roll-down 12 bulan', ...k.map(t => warna(carry(t)))], ['Kenaikan imbal hasil impas (bp)', ...k.map(t => num(carry(t) / dur(Y[t], n[t]) * 100, 0))]];
+    return [['Durasi', ...k.map(t => bulat(2)(dur(Y[t], n[t])))], ...[['Paralel +50 bp', 50, 50, 50, 50], ['Paralel −50 bp', -50, -50, -50, -50], ['Fed naik lagi (bear flattener)', 40, 25, 10, 0], ['Fed berbalik (bull steepener)', -60, -40, -20, -10], ['Premi tenor naik (bear steepener)', 0, 15, 35, 50]].map(([nm, ...d]) => [nm, ...d.map((x, i) => f(harga(k[i], x)))]), ['Carry dan roll-down 12 bulan', ...k.map(t => f(carry(t)))], ['Kenaikan imbal hasil impas (bp)', ...k.map(t => bulat(0)(carry(t) / dur(Y[t], n[t]) * 100))]];
   }
+  const KEMIRINGAN = [['2s10s', 'Selisih 10Y dan 2Y'], ['10s3m', 'Selisih 10Y dan 3M'], ['30s10s', 'Selisih 30Y dan 10Y']];
+  const csvPapan = () => [['Instrumen', 'Satuan', 'Satuan perubahan', 'Terakhir', '1 pekan', '1 bulan', '3 bulan', 'YTD', 'z-score', 'Persentil', 'Terendah 1 tahun', 'Tertinggi 1 tahun', 'Per'],
+    ...TENOR.map(k => { const t = T[k]; return [`UST ${k}`, '%', 'bp', t.last, t.d1w, t.d1m, t.d3m, t.ytd, t.z, t.pct, t.lo, t.hi, D.asof]; }), ...KEMIRINGAN.map(([k, n]) => { const t = D.spreads[k]; return [n, 'bp', '', t.last, '', '', '', '', t.z, t.pct, t.min, t.max, D.asof]; }),
+    ['Minyak WTI', 'US$ per barel', '%', D.wti.last, D.wti.d1w, D.wti.d1m, D.wti.d3m, D.wti.ytd, D.wti.z, D.wti.pct, D.wti.lo, D.wti.hi, D.wti.date]];
   function obligasi(h) {
-    const kemiringan = [['2s10s', 'Selisih 10Y dan 2Y'], ['10s3m', 'Selisih 10Y dan 3M'], ['30s10s', 'Selisih 30Y dan 10Y']];
+    const w = D.wti, pw = v => warna(v, 1, '%');
     h.innerHTML = kartu('Papan skor', tabel(['Instrumen', 'Terakhir', '1 pekan', '1 bulan', '3 bulan', 'YTD', 'z-score', 'Persentil', 'Rentang 1 tahun', 'Tren 1 tahun'], [
       ...TENOR.map(k => { const t = T[k], id = { '2Y': 'u2', '10Y': 'u10' }[k]; return [id ? `<button type="button" class="wl-kode" data-seri="${id}">UST ${k}</button>` : `<b>UST ${k}</b>`, `<b>${persen(t.last)}</b>`, bp(t.d1w), bp(t.d1m), bp(t.d3m), bp(t.ytd), skorZ(t.z), t.pct, `${num(t.lo)}–${num(t.hi)}`, garisKecil(t.spark, 'Tren UST ' + k)]; }),
-      ...kemiringan.map(([k, n]) => { const t = D.spreads[k]; return [`<button type="button" class="wl-kode dm-lipat" data-seri="curve">${n}</button>`, `<b>${t.last} bp</b>`, '–', '–', '–', '–', skorZ(t.z), t.pct, `${num(t.min, 0)}–${num(t.max, 0)}`, garisKecil(t.spark, n)]; }),
-    ], 'Papan skor suku bunga AS'), { info: 'z', ket: `perubahan dalam bp, per ${hariTgl(per)}` }) +
-      `<div class="wl-dua">${kartu('Kurva Treasury', `<div data-banding-isi></div>${wadah('kurva')}`)}${kartu('Skenario kurva', tabel(['Perubahan harga, %', '2Y', '5Y', '10Y', '30Y'], skenario().map(([n, ...v]) => [lipat(n), ...v]), 'Skenario kurva Treasury'), { label: 'Simulasi', info: 'skenario' })}</div>`;
+      ...KEMIRINGAN.map(([k, n]) => { const t = D.spreads[k]; return [`<button type="button" class="wl-kode dm-lipat" data-seri="curve">${n}</button>`, `<b>${t.last} bp</b>`, '–', '–', '–', '–', skorZ(t.z), t.pct, `${num(t.min, 0)}–${num(t.max, 0)}`, garisKecil(t.spark, n)]; }),
+      [`<button type="button" class="wl-kode dm-lipat" data-seri="wti">Minyak WTI</button><span class="wl-nama">${hr(w.date)}</span>`, `<b>US$${num(w.last, 2)}</b>`, pw(w.d1w), pw(w.d1m), pw(w.d3m), pw(w.ytd), skorZ(w.z), w.pct, `${num(w.lo)}–${num(w.hi)}`, garisKecil(w.spark, 'Tren WTI')],
+    ], 'Papan skor suku bunga AS'), { info: 'z', ket: `perubahan dalam bp, WTI dalam persen, per ${hariTgl(per)}`, aksi: '<button type="button" class="wl-tautan" data-csv="papan">Unduh CSV</button>' }) +
+      `<div class="wl-dua">${kartu('Kurva Treasury', `<div data-banding-isi></div>${wadah('kurva')}`)}${kartu('Skenario kurva', tabel(['Perubahan harga, %', '2Y', '5Y', '10Y', '30Y'], skenario().map(([n, ...v]) => [lipat(n), ...v]), 'Skenario kurva Treasury'), { label: 'Simulasi', info: 'skenario', aksi: '<button type="button" class="wl-tautan" data-csv="skenario">Unduh CSV</button>' })}</div>`;
     lukisKurva(h);
   }
 
@@ -124,7 +130,7 @@ export function buatGlobal(ctx, { statis: X, live }) {
     aset: h => {
       const des = r => r.k === 'EUR' ? 4 : ['BTC', 'IDR', 'CU'].includes(r.k) ? 0 : 2, G = ['Ekuitas AS', ...A.grp], bunga = grupAset === 'Suku bunga AS', f = v => bunga ? v == null ? '–' : bp(v) : warna(v, 2, '%');
       const baris = grupAset === 'Ekuitas AS' ? D.eq.map(e => [`<b>${esc(e.n)}</b><span class="wl-nama">${hr(e.per || D.eqd)}</span>`, num(e.l, 2), f(e.nov), '–', f(e.ytd), '–', '–', f(e.dd)]) : A.rows.filter(r => r.g === grupAset).map(r => [`<b>${esc(r.n)}</b><span class="wl-nama">${kunciBulan(r.m)}</span>`, bunga ? persen(r.v) : num(r.v, des(r)), f(r.m1), f(r.m3), f(r.ytd), f(r.y1), bunga ? r.vol : num(r.vol, 1) + '%', f(r.dd)]);
-      h.innerHTML = `<div class="dm-geser-pilihan">${saklar('aset', G.map(x => [esc(x), esc(x)]), esc(grupAset), 'Kelompok aset')}</div>` + kartu(esc(grupAset), tabel(['Aset', 'Terakhir', '1 bulan', '3 bulan', 'YTD', '1 tahun', 'Volatilitas', 'Dari puncak'], baris, grupAset), { ket: bunga ? 'perubahan dalam bp' : grupAset === 'Ekuitas AS' ? '1 bulan = November' : '' });
+      h.innerHTML = `<div class="dm-geser-pilihan">${saklar('aset', G.map(x => [esc(x), esc(x)]), esc(grupAset), 'Kelompok aset')}</div>` + kartu(esc(grupAset), tabel(['Aset', 'Terakhir', '1 bulan', '3 bulan', 'YTD', '1 tahun', 'Volatilitas', 'Dari puncak'], baris, grupAset), { ket: bunga ? 'perubahan dalam bp' : grupAset === 'Ekuitas AS' ? '1 bulan = November' : '', aksi: '<button type="button" class="wl-tautan" data-csv="aset">Unduh CSV</button>' });
     },
     kinerja: h => {
       const L = [...D.eq.map(e => [e.n, e.ytd]), ...A.rows.filter(r => r.t === 'p' && r.ytd != null).map(r => [r.n, r.ytd])].sort((a, b) => b[1] - a[1]), mx = Math.max(...L.map(x => Math.abs(x[1]))), ks = KINERJA[kinerja][1];
@@ -133,6 +139,8 @@ export function buatGlobal(ctx, { statis: X, live }) {
     },
     korelasi: h => { h.innerHTML = kartu('Korelasi return bulanan', `<div class="dm-korelasi">${tabel(['', ...A.ck.map(k => k[1])], A.ck.map((a, i) => [`<b>${a[1]}</b>`, ...A.ck.map((b, j) => i === j ? '<i>1</i>' : `<i class="${A.c[i][j] >= 0 ? 'naik' : 'turun'}" style="--k:${Math.round(Math.abs(A.c[i][j]) * 60)}%">${tanda(A.c[i][j], 2)}</i>`)]), 'Korelasi return bulanan')}</div>`, { info: 'korelasi', ket: `${kunciBulan(A.c0)} sampai ${kunciBulan(A.c1)}` }); },
   };
+  const csvAset = () => [['Kelompok', 'Aset', 'Satuan perubahan', 'Terakhir', '1 bulan', '3 bulan', 'YTD', '1 tahun', 'Volatilitas', 'Dari puncak', 'Per'],
+    ...D.eq.map(e => ['Ekuitas AS', e.n, '%', e.l, e.nov ?? '', '', e.ytd ?? '', '', '', e.dd ?? '', e.per || D.eqd]), ...A.rows.map(r => [r.g, r.n, r.g === 'Suku bunga AS' ? 'bp' : '%', r.v, r.m1 ?? '', r.m3 ?? '', r.ytd ?? '', r.y1 ?? '', r.vol ?? '', r.dd ?? '', r.m])];
   function pasar(h) { h.innerHTML = pilahan(PASAR, bagianPasar) + '<div data-bagian-isi></div>'; PASAR_ISI[bagianPasar](h.querySelector('[data-bagian-isi]')); }
 
   /* Quant Lab */
@@ -164,7 +172,8 @@ export function buatGlobal(ctx, { statis: X, live }) {
   return {
     per, INFO, seri, tab: { ringkasan, indikator, konsensus, obligasi, pasar, seri: h => seri.buka(h), quant },
     klik(h, b, tab) {
-      const d = b.dataset;
+      const d = b.dataset, C = { papan: ['papan-skor-as', csvPapan], skenario: ['skenario-kurva-treasury', () => [['Skenario, perubahan harga %', '2Y', '5Y', '10Y', '30Y'], ...skenario(true)]], aset: ['lintas-aset', csvAset] }[d.csv];
+      if (C) return unduh(`avenir-${C[0]}-${keIso(per)}.csv`, csv(C[1]()));
       if (d.pj) { pj = d.pj; proyeksi(h); } else if (d.banding) { banding = d.banding; lukisKurva(h); } else if (d.aset) { grupAset = d.aset; pasar(h); } else if (d.kinerja) { kinerja = +d.kinerja; pasar(h); } else if (d.bagian) { if (tab === 'pasar') { bagianPasar = d.bagian; pasar(h); } else { bagianQuant = d.bagian; quant(h); } } else silang.klik(h, b);
     },
   };

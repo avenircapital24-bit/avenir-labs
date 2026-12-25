@@ -20,6 +20,7 @@ class MacroController extends Controller
         return [
             ['series_key' => 'bi_rate', 'label' => 'BI Rate', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => '%', 'default_source' => 'Bank Indonesia'],
             ['series_key' => 'cpi_yoy', 'label' => 'Inflasi (IHK YoY)', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => '%', 'default_source' => 'BPS'],
+            ['series_key' => 'core_cpi_yoy', 'label' => 'Inflasi Inti (YoY)', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => '%', 'default_source' => 'BPS'],
             ['series_key' => 'gdp_yoy', 'label' => 'Pertumbuhan PDB (YoY)', 'region' => 'domestik', 'frequency' => 'quarterly', 'unit' => '%', 'default_source' => 'BPS'],
             ['series_key' => 'cadangan_devisa', 'label' => 'Cadangan Devisa', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => 'US$ Miliar', 'default_source' => 'Bank Indonesia'],
             ['series_key' => 'ikk', 'label' => 'Indeks Keyakinan Konsumen (IKK)', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => 'pts', 'default_source' => 'Bank Indonesia'],
@@ -27,6 +28,7 @@ class MacroController extends Controller
             ['series_key' => 'credit_growth', 'label' => 'Pertumbuhan Kredit Perbankan (YoY)', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => '%', 'default_source' => 'Bank Indonesia / OJK'],
             ['series_key' => 'm2_yoy', 'label' => 'Uang Beredar M2 (YoY)', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => '%', 'default_source' => 'Bank Indonesia'],
             ['series_key' => 'current_account', 'label' => 'Transaksi Berjalan (% PDB)', 'region' => 'domestik', 'frequency' => 'quarterly', 'unit' => '% PDB', 'default_source' => 'Bank Indonesia'],
+            ['series_key' => 'unemployment_rate', 'label' => 'Pengangguran Terbuka (TPT)', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => '%', 'default_source' => 'BPS'],
             ['series_key' => 'pmi_manufaktur', 'label' => 'PMI Manufaktur Indonesia', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => 'pts', 'default_source' => 'S&P Global'],
             ['series_key' => 'trade_balance', 'label' => 'Neraca Perdagangan', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => 'US$ Miliar', 'default_source' => 'BPS'],
 
