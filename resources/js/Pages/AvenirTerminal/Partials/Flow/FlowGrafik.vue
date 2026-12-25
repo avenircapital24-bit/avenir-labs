@@ -1,0 +1,167 @@
+<script setup>
+/**
+ * Grafik deret waktu untuk menu Flow: satu atau dua panel di atas sumbu tanggal yang sama.
+ *
+ * Nilai hanya muncul selama ditahan. Dengan jari ada jeda singkat supaya menggulir halaman tidak
+ * memunculkan nilai, dan begitu jari diangkat nilainya hilang. Dengan tetikus nilainya mengikuti penunjuk.
+ *
+ * panel: [{ tinggi, seri: [{ jenis: 'garis'|'batang', data, warna, warnaMinus, putus }], tulis, nol, nama }]
+ */
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { tanggal } from '@/terminal/flow/format.mjs';
+
+const props = defineProps({
+  tanggal: { type: Array, required: true },
+  panel: { type: Array, required: true },
+  baca: { type: Function, required: true },
+  label: { type: String, required: true },
+  kosong: { type: Array, default: () => [] },
+});
+
+const KANAN = 50, JEDA = 26, BAWAH = 18;
+const akar = ref(null), lebar = ref(320), tunjuk = ref(null);
+let pengamat = null;
+onMounted(() => {
+  pengamat = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w > 0) lebar.value = w; });
+  pengamat.observe(akar.value);
+});
+onBeforeUnmount(() => { pengamat?.disconnect(); clearTimeout(tunda); });
+
+const n = computed(() => props.tanggal.length);
+const dalam = computed(() => Math.max(40, lebar.value - KANAN));
+const jarak = computed(() => dalam.value / Math.max(1, n.value));
+const x = i => (i + 0.5) * jarak.value;
+const ATAS = computed(() => (props.panel[0]?.nama ? 18 : 8));
+const tinggi = computed(() => ATAS.value + props.panel.reduce((s, p) => s + p.tinggi, 0) + JEDA * (props.panel.length - 1) + BAWAH);
+
+function langkah(rentang, banyak) {
+  const kasar = rentang / banyak, p = 10 ** Math.floor(Math.log10(kasar)), k = kasar / p;
+  return (k > 5 ? 10 : k > 2.5 ? 5 : k > 2 ? 2.5 : k > 1 ? 2 : 1) * p;
+}
+
+const susunan = computed(() => {
+  let y0 = ATAS.value;
+  return props.panel.map(p => {
+    let lo = Infinity, hi = -Infinity;
+    for (const s of p.seri) for (const v of s.data) if (v != null) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
+    if (p.nol) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+    if (hi === lo) { const g = Math.abs(hi) * 0.02 || 1; hi += g; lo -= g; }
+    const ruang = (hi - lo) * 0.06;
+    if (!(p.nol && lo === 0)) lo -= ruang;
+    if (!(p.nol && hi === 0)) hi += ruang;
+    const atas = y0, y = v => atas + (hi - v) / (hi - lo) * p.tinggi;
+    y0 += p.tinggi + JEDA;
+    const st = langkah(hi - lo, p.tinggi > 120 ? 4 : 2), garis = [];
+    for (let v = Math.ceil(lo / st) * st; v <= hi + st * 1e-6; v += st) garis.push({ v, y: y(v), teks: p.tulis(Math.abs(v) < st * 1e-6 ? 0 : v, st) });
+    const seri = p.seri.map(s => {
+      if (s.jenis === 'batang') {
+        const w = Math.max(1, Math.min(14, jarak.value * 0.72)), y00 = y(0);
+        const jalur = tanda => s.data.map((v, i) => {
+          if (v == null || v === 0 || v > 0 !== tanda) return '';
+          const a = y(v), t = Math.max(0.8, Math.abs(a - y00));
+          return `M${(x(i) - w / 2).toFixed(1)},${(v > 0 ? y00 - t : y00).toFixed(1)}h${w.toFixed(1)}v${t.toFixed(1)}h${(-w).toFixed(1)}z`;
+        }).join('');
+        return { ...s, plus: jalur(true), minus: jalur(false) };
+      }
+      // Hari tanpa data memutus garis broker, tapi tidak memutus garis harga yang memang lengkap.
+      // Satu hari yang berdiri sendiri digambar sebagai titik.
+      let d = '', putus = true; const lepas = [];
+      s.data.forEach((v, i) => { if (v == null) { putus = true; return; } const t = `${x(i).toFixed(1)},${y(v).toFixed(1)}`; if (putus && s.data[i + 1] == null) lepas.push([x(i), y(v)]); d += (putus ? 'M' : 'L') + t; putus = false; });
+      return { ...s, d, lepas };
+    });
+    return { ...p, atas, y, garis, seri, nolY: lo <= 0 && hi >= 0 ? y(0) : null };
+  });
+});
+
+const tandaTanggal = computed(() => {
+  const muat = Math.max(2, Math.floor(dalam.value / 74)), st = Math.max(1, Math.ceil(n.value / muat)), r = [];
+  for (let i = n.value - 1; i >= 0; i -= st) r.push(i);
+  return r.reverse().filter(i => x(i) > 18 || n.value < 3).map(i => ({ i, x: x(i), ujung: x(i) > dalam.value - 18, teks: tanggal(props.tanggal[i], false) }));
+});
+
+/** Rentang tanpa data broker diarsir supaya tidak terbaca sebagai nol. */
+const arsir = computed(() => {
+  const s = new Set(props.kosong), r = []; let a = null;
+  props.tanggal.forEach((d, i) => { if (s.has(d)) { a ??= i; } else if (a !== null) { r.push([a, i - 1]); a = null; } });
+  if (a !== null) r.push([a, n.value - 1]);
+  return r.map(([p, q]) => ({ x: p * jarak.value, w: (q - p + 1) * jarak.value, luas: (q - p + 1) * jarak.value > 74 }));
+});
+
+const isi = computed(() => (tunjuk.value == null || tunjuk.value >= n.value ? null : props.baca(tunjuk.value)));
+const kiri = computed(() => tunjuk.value != null && x(tunjuk.value) > dalam.value / 2);
+
+let jari = null, tunda = 0, mula = null;
+const pilih = e => {
+  const r = akar.value.getBoundingClientRect();
+  tunjuk.value = Math.max(0, Math.min(n.value - 1, Math.floor((e.clientX - r.left) / jarak.value)));
+};
+const lepas = () => { clearTimeout(tunda); tunda = 0; jari = mula = null; tunjuk.value = null; };
+function turun(e) {
+  if (e.pointerType !== 'touch') return pilih(e);
+  if (jari !== null) return lepas();
+  jari = e.pointerId; mula = { clientX: e.clientX, clientY: e.clientY };
+  tunda = setTimeout(() => { tunda = 0; if (mula) pilih(mula); }, 120);
+}
+function gerak(e) {
+  if (e.pointerType !== 'touch') return pilih(e);
+  if (e.pointerId !== jari) return;
+  if (tunda) {
+    const dx = Math.abs(e.clientX - mula.clientX), dy = Math.abs(e.clientY - mula.clientY);
+    if (dy > 8 && dy > dx) return lepas();
+    if (dx < 6) return;
+    clearTimeout(tunda); tunda = 0;
+  }
+  pilih(e);
+}
+const akhir = e => { if (e.pointerType !== 'touch' || e.pointerId === jari) lepas(); };
+const naik = e => { if (e.pointerType === 'touch') akhir(e); };
+const menu = e => { if (jari !== null) e.preventDefault(); };
+function tuts(e) {
+  const j = tunjuk.value ?? n.value - 1, k = { ArrowLeft: tunjuk.value == null ? j : j - 1, ArrowRight: tunjuk.value == null ? j : j + 1, Home: 0, End: n.value - 1 }[e.key];
+  if (e.key === 'Escape') return lepas();
+  if (k === undefined) return;
+  e.preventDefault(); tunjuk.value = Math.max(0, Math.min(n.value - 1, k));
+}
+</script>
+
+<template>
+  <div ref="akar" class="flw-grafik" tabindex="0" role="img" :aria-label="label"
+    @pointerdown="turun" @pointermove="gerak" @pointerup="naik" @pointercancel="akhir" @pointerleave="akhir"
+    @contextmenu="menu" @keydown="tuts" @blur="lepas">
+    <svg :width="lebar" :height="tinggi" aria-hidden="true">
+      <template v-for="(a, i) in arsir" :key="'k' + i">
+        <rect :x="a.x" :y="ATAS" :width="a.w" :height="tinggi - ATAS - BAWAH" class="kosong" />
+        <text v-if="a.luas" :x="a.x + a.w / 2" :y="tinggi - BAWAH - 6" text-anchor="middle" class="angka">data kosong</text>
+      </template>
+      <g v-for="(p, i) in susunan" :key="i">
+        <g v-for="g in p.garis" :key="g.v">
+          <line :x1="0" :x2="dalam" :y1="g.y" :y2="g.y" class="kisi" />
+          <text :x="dalam + 6" :y="g.y + 3" class="angka">{{ g.teks }}</text>
+        </g>
+        <line v-if="p.nol && p.nolY != null" :x1="0" :x2="dalam" :y1="p.nolY" :y2="p.nolY" class="nol" />
+        <template v-for="(s, k) in p.seri" :key="k">
+          <template v-if="s.jenis === 'batang'">
+            <path :d="s.plus" :fill="s.warna" /><path :d="s.minus" :fill="s.warnaMinus || s.warna" />
+          </template>
+          <path v-if="s.jenis !== 'batang'" :d="s.d" fill="none" :stroke="s.warna" :stroke-width="s.tebal || 1.6" :stroke-dasharray="s.putus ? '4 3' : null" stroke-linejoin="round" stroke-linecap="round" />
+          <circle v-for="[a, b] in s.lepas" :key="a" :cx="a" :cy="b" r="2.4" :fill="s.warna" />
+        </template>
+        <text v-if="p.nama" :x="2" :y="p.atas - 6" class="nama">{{ p.nama }}</text>
+      </g>
+      <text v-for="t in tandaTanggal" :key="t.i" :x="t.ujung ? dalam : t.x" :y="tinggi - 4" :text-anchor="t.ujung ? 'end' : 'middle'" class="angka">{{ t.teks }}</text>
+      <g v-if="isi">
+        <line :x1="x(tunjuk)" :x2="x(tunjuk)" :y1="ATAS" :y2="tinggi - BAWAH" class="tunjuk" />
+        <template v-for="(p, i) in susunan" :key="'t' + i">
+          <template v-for="(s, k) in p.seri" :key="k">
+            <circle v-if="s.jenis !== 'batang' && s.data[tunjuk] != null" :cx="x(tunjuk)" :cy="p.y(s.data[tunjuk])" r="3" :fill="s.warna" class="titik" />
+          </template>
+        </template>
+      </g>
+    </svg>
+    <div v-if="isi" class="flw-nilai" :class="{ kiri }" :style="kiri ? null : { right: KANAN + 4 + 'px' }">
+      <b>{{ isi.judul }}</b>
+      <div v-for="(b, i) in isi.baris" :key="i"><i v-if="b.warna" :style="{ background: b.warna }"></i><span>{{ b.nama }}</span><em>{{ b.nilai }}</em></div>
+    </div>
+  </div>
+</template>
