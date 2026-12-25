@@ -579,3 +579,13 @@ details>div{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-to
 .write hr[data-simpan]::before{content:attr(data-nama) ", tersimpan di Kode HTML"}
 .write img[data-simpan]{display:inline-block;width:auto;max-width:100%;vertical-align:middle}
 .peringatan{padding:10px 12px;border-radius:var(--r);background:var(--warn-bg);color:var(--warn);font-size:var(--fs)}
+/* ---- Editor mitra: kabar di atas judul ---- */
+.kabar{margin-bottom:14px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--acc-line);border-radius:var(--r);background:var(--panel);color:var(--soft);font-size:var(--fs-s);line-height:1.5}
+.kabar>b{color:var(--ink);font-size:var(--fs)}
+.kabar.is-revisi{border-left-color:var(--down)}.kabar.is-revisi>b{color:var(--down)}
+.kabar.is-tayang{border-left-color:var(--warn)}.kabar.is-tayang>b{color:var(--warn)}
+.kabar blockquote{margin:6px 0;color:var(--ink);font-size:var(--fs);white-space:pre-wrap;overflow-wrap:anywhere}
+.kabar blockquote small{display:block;color:var(--mute);font-size:var(--fs-s)}
+.kabar+.cap{margin-top:0}
+input[readonly]{color:var(--mute)}
+@media (max-width:559px){.mitra #c-salin{display:none}} /* tombolnya sudah ada di bawah editor */

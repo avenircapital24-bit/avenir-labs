@@ -342,6 +342,7 @@ function kirimSeo(p, out) { // yang dihitung waktu disimpan
 }
 /* Draft yang belum pernah tayang belum punya tautan yang perlu dijaga, jadi slug-nya masih ikut judul */
 function slugBebas(d, M) {
+  if (MITRA) return !d.pernah_tayang && !(M && M.includes('slug'));
   const w = waktuDb(d.published_at);
   if (!d.status || d.status === 'published' || d.status === 'rejected' || (w && w <= wib(new Date()))) return false;
   return M ? !M.includes('slug') : /^(?:draft|tanpa-judul)-[a-z0-9]{6,10}$/.test(d.slug || '');
@@ -354,10 +355,11 @@ function isiBaris(p, d) {
   if (!Array.isArray(M)) M = null;
   kosongkan(p);
   all('[name]', FORM[p]).forEach(e => { const x = d[e.name]; if (x === undefined || x === null || e.type === 'file' || S[e.name] || /^(slug|structured_data)$/.test(e.name) || (p === 'n' && KHUSUS_NEWS.test(e.name))) return; if (e.type === 'radio') e.checked = e.value === String(x); else { if (e.tagName === 'SELECT') pastikanPilihan(e, String(x)); e.value = String(x); } });
+  if (MITRA) { $(p + '-status').value = 'pending_approval'; if (p === 'a') $('a-emiten').value = d.primary_ticker || ''; } // yang dikirim ditentukan tombolnya
   if (d.content) ED[p].set(d.content, { raw: jejak(d.content).ada || /<style\b/i.test(d.content), diam: true });
   if (p === 'n') bukaNews(d);
   const akses = d[p === 'k' ? 'is_premium' : 'is_paid'], teks = x => typeof x === 'string' && x.length < 600 ? x : '';
-  if (d.slug) setTerbit(p, { slug: String(d.slug), at: d.published_at || '', id: d.id || '', rev: d.rev || '', st: d.status || '', jadwal: d.scheduled_at || '', naskah: !!d.status && d.status !== 'published' || !!d.scheduled_at, bebas: slugBebas(d, M), gratis: akses !== undefined && akses !== null && !+akses, cover: teks(d.cover_image || d.image) || (d.cover_image || d.image ? 'ada' : ''), pdf: teks(d.pdf_path) });
+  if (d.slug) setTerbit(p, { slug: String(d.slug), at: d.published_at || '', id: d.id || '', rev: d.rev || '', st: d.status || '', jadwal: d.scheduled_at || '', naskah: !!d.status && d.status !== 'published' || !!d.scheduled_at, bebas: slugBebas(d, M), gratis: akses !== undefined && akses !== null && !+akses, cover: teks(d.cover_image || d.image) || (d.cover_image || d.image ? 'ada' : ''), pdf: teks(d.pdf_path), ...(MITRA ? barisMitra(d) : {}) });
   lukisLama(p);
   const H = hitungSeo(p);
   const sama = { seo_title: [d.title], og_title: [d.title, d.seo_title], meta_description: [d.excerpt || d.subtitle], og_description: [d.excerpt || d.subtitle, d.meta_description], canonical_url: [alamat(p, d.slug)] }; // salinan judul atau ringkasan bukan tulisan tangan

@@ -27,6 +27,9 @@ return [
     // Data ringkasan yang berat (trafik setahun, kelengkapan emiten) disimpan sebentar supaya halaman cepat dibuka.
     'cache_menit' => (int) env('ADMIN_CMS_CACHE_MENIT', 10),
 
+    // true : workspace mitra (/mitra/dashboard) memakai tampilan baru, ?lama=1 di belakang alamat lamanya membuka yang lama. false : semuanya kembali ke yang lama.
+    'mitra_baru' => (bool) env('CMS_MITRA_BARU', true),
+
     // Menu dashboard yang isinya satu file per menu (app/Services/Cms/Menu)
     'modul' => [
         App\Services\Cms\Menu\Ai::class,

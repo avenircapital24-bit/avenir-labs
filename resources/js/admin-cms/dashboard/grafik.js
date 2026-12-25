@@ -116,12 +116,14 @@ function duaArah(l) {
 
 /* Peta cakupan: luas = jumlah emiten, warna = di bawah atau di atas rata-rata */
 const campur = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+/*@admin*/
 const PENDEK = { 'Consumer Cyclicals': 'Cyclicals', 'Consumer Non-Cyclicals': 'Non-Cyclicals', 'Properties & Real Estate': 'Properties', 'Transportation & Logistic': 'Transport', 'Infrastructures': 'Infra', 'Basic Materials': 'Materials' };
 function petaChart(el) {
   const w = widthOf(el), h = +el.dataset.h, s = D.sectors, tot = sum(s, x => x.total), rata = sum(s, x => x.isi) / tot, brs = w < 420 ? [s.slice(0, 3), s.slice(3, 6), s.slice(6, 9), s.slice(9)] : [s.slice(0, 3), s.slice(3, 7), s.slice(7)], g = 2; let y = 0;
   el.innerHTML = svg(w, h, brs.map(b => { const t = sum(b, x => x.total), hh = (t / tot * .5 + .5 / brs.length) * h; let x = 0; const o = b.map(z => { const ww = z.total / t * w, q = z.isi / z.total, e = Math.max(-1, Math.min(1, (q - rata) / .11)), muat = s => ww > s.length * 6.4 + 14, nm = muat(z.name) ? z.name : PENDEK[z.name] || z.name, r = `<g data-do="open:sector:${esc(z.id)}" data-tip="${esc(z.name)}|${pc(q, 0)} tercakup|${z.isi} dari ${z.total} emiten" tabindex="0" role="button" aria-label="${esc(z.name)}, ${pc(q, 0)}" style="cursor:pointer"><rect x="${f1(x)}" y="${f1(y)}" width="${f1(ww - g)}" height="${f1(hh - g)}" rx="4" fill="${campur(C.t1, e < 0 ? C.t0 : C.t2, Math.abs(e))}"/>` + (muat(nm) && hh > 38 ? txt(x + 8, y + 19, nm, 'start', C['t-ink']) : '') + txt(x + 8, y + (hh > 44 ? 40 : 18), pc(q, 0), 'start', C['t-ink'], 600, hh > 56 ? 17 : 14) + '</g>'; x += ww; return r; }).join(''); y += hh; return o; }).join(''), 'Cakupan riset per sektor', 'group');
 }
 GR.peta = { lukis: petaChart };
+/*@umum*/
 let tipKey;
 function tip(x, y, head, rows, foot) {
   const box = $('tip');

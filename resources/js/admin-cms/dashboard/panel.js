@@ -1,6 +1,7 @@
 /* ---------- Panel detail ---------- */
 const facts = l => `<dl class="facts">${l.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const B = (t, d, c = '') => `<button type="button" class="btn ${c}" data-do="${esc(d)}">${t}</button>`;
+/*@admin*/
 const list = ms => `<ul class="queue">${ms.map(({ m, end, sub }) => `<li>${row({ do: 'push:member:' + m.id, title: m.name, sub: sub || esc(pkgOf(m.pays.at(-1).pkg).name), end })}</li>`).join('')}</ul>`;
 /* Pesan pengingat yang diubah tersimpan di browser ini, jadi nggak perlu diketik ulang */
 const pesanIngat = () => load('pesan') || TEKS;
@@ -110,6 +111,7 @@ const DET = {
   },
   target() { return { title: 'Target MRR', body: `<p class="say">Garis target ini tampil di grafik MRR per bulan, sama buat semua admin.</p><div><label class="label" for="d-target">Target per bulan (Rp)</label><input class="in" id="d-target" inputmode="numeric" value="${D.target ? nf(D.target) : ''}"></div>`, foot: B('Batal', 'close') + B('Simpan', 'settarget', 'main') }; },
 };
+/*@umum*/
 /* Isian yang belum disimpan ditahan per panel, jadi filter, putar layar, ganti mode, atau panel yang ketutup nggak menghapusnya.
    Waktu halaman ditinggal, isian disimpan di tab ini saja (sessionStorage) dan kembali kalau halamannya dibuka lagi. */
 const DRAF = (() => { try { const o = JSON.parse(sessionStorage.getItem('avenir-dash-draf')); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } })();

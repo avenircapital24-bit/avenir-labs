@@ -9,6 +9,7 @@ use Inertia\Inertia;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use App\Services\ImageService; //Convert image to webp
+use App\Services\Mitra\IsiAman;
 
 class ArticleController extends Controller
 {
@@ -81,7 +82,7 @@ class ArticleController extends Controller
         }
         $data['published_at'] = null;
 
-        $article = Article::create($data);
+        $article = Article::create(app(IsiAman::class)->tulisan($data));
 
         // Jika diajukan untuk approval (pending_approval), kirim notifikasi email ke tim internal
         if ($article->status === 'pending_approval') {
@@ -161,7 +162,7 @@ class ArticleController extends Controller
         $data['author'] = auth()->user()->name;
         $data['is_paid'] = true;
 
-        $article->update($data);
+        $article->update(app(IsiAman::class)->tulisan($data));
 
         // Kirim email jika status berubah atau diajukan kembali untuk approval
         if ($article->status === 'pending_approval' && $previousStatus !== 'pending_approval') {
@@ -175,7 +176,7 @@ class ArticleController extends Controller
     /**
      * Kirim email notifikasi ke Tim Internal ketika ada artikel mitra yang butuh diapprove.
      */
-    protected function sendApprovalNotificationToInternalTeam(Article $article): void
+    public function sendApprovalNotificationToInternalTeam(Article $article): void
     {
         try {
             $recipients = \App\Models\User::role(['admin', 'tim_internal'])->pluck('email')->filter()->unique()->toArray();
@@ -285,19 +286,20 @@ class ArticleController extends Controller
             'image_base64' => 'required|string',
         ]);
 
-        $imageBase64 = $request->input('image_base64');
-        if (preg_match('/^data:image\/(\w+);base64,/', $imageBase64, $type)) {
-            $data = substr($imageBase64, strpos($imageBase64, ',') + 1);
-            $type = strtolower($type[1]);
-            if (!in_array($type, ['jpg', 'jpeg', 'gif', 'png', 'webp'])) {
-                $type = 'png';
-            }
-            $data = base64_decode($data);
-            if ($data === false) {
-                return response()->json(['error' => 'Base64 decode failed'], 400);
-            }
-        } else {
+        // Jenis dan ukurannya dibaca dari gambarnya sendiri, bukan dari keterangan yang dikirim
+        if (! preg_match('/^data:image\/[\w.+-]+;base64,/', $request->input('image_base64'), $awal)) {
             return response()->json(['error' => 'Invalid base64 string'], 400);
+        }
+        $data = base64_decode(substr($request->input('image_base64'), strlen($awal[0])), true);
+        if ($data === false) {
+            return response()->json(['error' => 'Base64 decode failed'], 400);
+        }
+        if (strlen($data) > 10 * 1024 * 1024) {
+            return response()->json(['error' => 'Ukuran gambar paling besar 10 MB'], 422);
+        }
+        $type = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp'][@getimagesizefromstring($data)[2] ?? 0] ?? null;
+        if (! $type) {
+            return response()->json(['error' => 'Gambarnya harus JPG, PNG, GIF, atau WebP'], 422);
         }
 
         $fileName = 'editor-images/' . Str::random(40) . '.' . $type;

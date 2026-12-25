@@ -21,15 +21,16 @@ use Illuminate\Validation\ValidationException;
 /**
  * Penerima editor admin (/admin/tulis): buka, simpan, cari artikel, dan cek judul kembar.
  * Hanya kolom yang ada di form yang disimpan, kolom lain di baris lama tidak disentuh.
+ * Editor mitra memakai aturan isian, alamat, dan berkas yang sama lewat Mitra\TulisController.
  */
 class TulisanController extends Controller
 {
-    private const PESAN = [
+    protected const PESAN = [
         'required' => ':attribute belum diisi', 'max' => ['string' => ':attribute terlalu panjang, paling banyak :max huruf', 'file' => ':attribute terlalu besar, paling besar :max KB'], 'uploaded' => ':attribute gagal terkirim, mungkin terlalu besar buat server',
         'url' => ':attribute harus alamat lengkap yang diawali https://', 'image' => ':attribute harus gambar', 'mimes' => ':attribute harus file :values', 'json' => ':attribute bukan JSON yang benar', 'date' => ':attribute belum benar', 'in' => ':attribute nggak dikenal',
     ];
 
-    private const NAMA = [
+    protected const NAMA = [
         'title' => 'Judul', 'slug' => 'Alamat', 'content' => 'Isi', 'status' => 'Status', 'cover_image' => 'Cover', 'image' => 'Cover', 'pdf' => 'PDF', 'seo_title' => 'Judul Google', 'meta_description' => 'Deskripsi Google', 'seo_keywords' => 'Kata kunci', 'canonical_url' => 'Canonical URL', 'og_title' => 'Judul saat dibagikan', 'og_description' => 'Deskripsi saat dibagikan', 'og_image' => 'Gambar saat dibagikan', 'schema_type' => 'Tipe schema', 'structured_data' => 'JSON-LD',
         'category' => 'Kategori', 'badge' => 'Badge', 'sentiment' => 'Sentimen', 'excerpt' => 'Ringkasan', 'primary_ticker' => 'Emiten utama', 'subtitle' => 'Ringkasan', 'ticker' => 'Kode emiten', 'sector' => 'Sektor', 'recommendation' => 'Rekomendasi', 'target_price' => 'Target harga', 'upside' => 'Upside', 'report_type' => 'Tipe laporan', 'format_type' => 'Format', 'source' => 'Sumber', 'source_url' => 'Link sumber', 'published_at' => 'Waktu tayang',
     ];
@@ -79,21 +80,7 @@ class TulisanController extends Controller
         $this->penulis($request, $jenis, $row, $data);
 
         $catatan = '';
-        $lama = [];
-        if ($request->hasFile($J['cover'])) {
-            $lama[] = $row->{$J['cover']};
-            $data[$J['cover']] = '/storage/'.ImageService::uploadAsWebp($request->file($J['cover']), $J['folder'], 80, 1600);
-        } elseif ($row->exists && $request->input($J['cover'].'_aksi') === 'hapus') {
-            $lama[] = $row->{$J['cover']};
-            $data[$J['cover']] = null;
-        }
-        if ($jenis === 'katalog') {
-            if ($request->hasFile('pdf')) {
-                $data['pdf_path'] = ResearchPdf::store($request->file('pdf'), true);
-            } elseif ($row->exists && $request->input('pdf_aksi') === 'hapus') {
-                $data['pdf_path'] = null;
-            }
-        }
+        $lama = $this->berkas($request, $jenis, $row, $data);
         if ($jenis === 'artikel') {
             $data['primary_ticker'] = $request->input('primary_ticker');
             $data = Tulisan::rapikanBadge($data);
@@ -106,7 +93,7 @@ class TulisanController extends Controller
             }
         });
         // Berkas lama baru dihapus setelah barisnya tersimpan. PDF lama sengaja dibiarkan, sama seperti form yang lama.
-        array_map([Tulisan::class, 'hapusBerkas'], array_filter($lama));
+        array_map([Tulisan::class, 'hapusBerkas'], $lama);
 
         if ($jenis === 'katalog') {
             Cache::flush(); // daftar katalog publik disimpan di cache, sama seperti waktu riset disetujui
@@ -166,7 +153,7 @@ class TulisanController extends Controller
         return response()->json(['emiten' => DB::table('master_stocks')->orderBy('code')->get(['code', 'name', 'sector'])->map(fn ($r) => [$r->code, $r->name, $r->sector])]);
     }
 
-    private function aturan(string $jenis): array
+    protected function aturan(string $jenis): array
     {
         $cover = Tulisan::JENIS[$jenis]['cover'];
         $umum = [
@@ -218,8 +205,31 @@ class TulisanController extends Controller
         };
     }
 
+    /** Cover dan PDF yang dikirim. Jawabannya cover lama yang dihapus sesudah barisnya tersimpan. */
+    protected function berkas(Request $request, string $jenis, $row, array &$data): array
+    {
+        $J = Tulisan::JENIS[$jenis];
+        $lama = [];
+        if ($request->hasFile($J['cover'])) {
+            $lama[] = $row->{$J['cover']};
+            $data[$J['cover']] = '/storage/'.ImageService::uploadAsWebp($request->file($J['cover']), $J['folder'], 80, 1600);
+        } elseif ($row->exists && $request->input($J['cover'].'_aksi') === 'hapus') {
+            $lama[] = $row->{$J['cover']};
+            $data[$J['cover']] = null;
+        }
+        if ($jenis === 'katalog') {
+            if ($request->hasFile('pdf')) {
+                $data['pdf_path'] = ResearchPdf::store($request->file('pdf'), true);
+            } elseif ($row->exists && $request->input('pdf_aksi') === 'hapus') {
+                $data['pdf_path'] = null;
+            }
+        }
+
+        return array_filter($lama);
+    }
+
     /** Kolom SEO yang ditulis tangan. Yang tidak ada di sini dibuat ulang otomatis waktu tulisannya dibuka lagi. */
-    private function manual(Request $request): array
+    protected function manual(Request $request): array
     {
         $m = json_decode((string) $request->input('seo_manual'), true);
 
@@ -227,18 +237,22 @@ class TulisanController extends Controller
     }
 
     /** Alamat yang sudah pernah tayang tidak ikut berubah waktu judulnya diganti, kecuali memang diketik sendiri. */
-    private function slug(Request $request, string $jenis, $row, array $manual): string
+    protected function slug(Request $request, string $jenis, $row, array $manual): string
     {
         $isi = $request->input('slug') ?: $request->input('title');
         if ($row->exists && $row->slug) {
-            $pernahTayang = $row->first_published_at || ! in_array($row->status, ['draft', JadwalTerbit::STATUS, ...Tulisan::MENUNGGU])
-                || ($jenis !== 'katalog' && $row->published_at?->isPast());
-            if ($row->slug === $isi || ($pernahTayang && ! in_array('slug', $manual))) {
+            if ($row->slug === $isi || ($this->alamatTetap($jenis, $row) && ! in_array('slug', $manual))) {
                 return $row->slug;
             }
         }
 
         return Tulisan::slugUnik($jenis, $isi, $row->id);
+    }
+
+    protected function alamatTetap(string $jenis, $row): bool
+    {
+        return $row->first_published_at || ! in_array($row->status, ['draft', JadwalTerbit::STATUS, ...Tulisan::MENUNGGU])
+            || ($jenis !== 'katalog' && $row->published_at?->isPast());
     }
 
     /** @return array{0: array, 1: ?Carbon} data dan waktu tayang kalau dijadwalkan */

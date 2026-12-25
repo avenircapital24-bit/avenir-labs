@@ -44,6 +44,12 @@ export function sisip(file, baca, sudah = new Set()) {
 }
 export const isiSisip = (kode, akar, baca) => kode.replace(/\/\*@sisip (\S+) (\S+)\*\/ null/g, (_, dari, nama) => `() => {\n${sisip(resolve(akar, dari), baca)}\nreturn { ${nama} };\n}`);
 
+/**
+ * Workspace mitra memakai alat yang sama dengan dashboard admin, tapi kode bisnis admin tidak ikut dikirim ke mitra.
+ * Yang ada di antara /*@admin*\/ dan /*@umum*\/ (atau akhir file) cuma masuk ke dashboard admin.
+ */
+export const tanpaAdmin = (kode) => kode.replace(/\/\*@admin\*\/[\s\S]*?(?:\/\*@umum\*\/|$(?![\s\S]))/g, '');
+
 export default function gabung() {
     const baca = (ctx, f) => { ctx.addWatchFile(f); return readFileSync(f, 'utf8'); };
 
@@ -59,13 +65,19 @@ export default function gabung() {
                     .replace('/*ISI*/', () => baca(this, resolve(CSS, 'isi.css')).replaceAll('&', '.write'));
             }
 
-            const m = file.match(/\/js\/admin-cms\/(dashboard|form)\.js$/);
+            const m = file.match(/\/js\/admin-cms\/(dashboard|form|mitra)\.js$/);
             if (!m) return null;
 
             const daftar = JSON.parse(kode.match(/@gabung\s+(\[[^\]]*\])/)[1]);
-            const isi = isiSisip(daftar.map((n) => baca(this, resolve(dirname(file), m[1], `${n}.js`))).join('\n'), resolve(dirname(file), m[1]), (f) => baca(this, f));
+            /* Nama yang memakai garis miring diambil dari folder lain, misalnya "dashboard/grafik" */
+            const mitra = m[1] === 'mitra';
+            const ambil = (n) => baca(this, resolve(dirname(file), n.includes('/') ? '.' : m[1], `${n}.js`));
+            let isi = daftar.map((n) => (mitra ? tanpaAdmin(ambil(n)) : ambil(n))).join('\n');
+            const bocor = mitra && isi.match(/\/admin\/[\w-]+|\bD\.(members|payments|packages|pendings|pool|log)\b/);
+            if (bocor) throw new Error(`mitra.js: kode admin ikut terbawa, ${bocor[0]}`);
+            isi = isiSisip(isi, resolve(dirname(file), m[1]), (f) => baca(this, f));
             let awal;
-            if (m[1] === 'dashboard') {
+            if (m[1] !== 'form') {
                 const css = baca(this, resolve(CSS, 'tokens.css')).replace(/\/\*[\s\S]*?\*\//g, '');
                 awal = `const TOK=${JSON.stringify({ gelap: token(css, ':root,[data-theme=gelap]'), terang: token(css, '[data-theme=terang]') })};`;
             } else {

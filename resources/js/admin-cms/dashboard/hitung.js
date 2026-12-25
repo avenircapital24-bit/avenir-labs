@@ -36,6 +36,7 @@ function periodeAman(r) {
 }
 const hariKe = v => typeof v === 'number' ? v : idx(v);
 let D;
+/*@admin*/
 const S = { view: 'hari', tab: '', range: periodeAman(load('range')), cmp: load('cmp', true) !== false, target: 0, stack: [], tbl: new Set(), buka: new Set(), kirim: false, kind: '', kpi: 'mrr', lihat: 'uang', semua: false, antre: false, met: ADMIN ? 'web' : 'r', mode: 'harian', lawan: '', seri: '', mrr: 'total', ubah: 'jenis', tempo: 'kal', corong: 'akun', jam: 'semua', rapor: 'saham', cakup: 'daftar',
   due: 'semua', dueDay: null, kin: { t: 'semua', cat: '', author: '', q: '', sort: 'v', dir: -1, all: false }, rek: 'semua',
   l: {}, bag: {}, muat: {}, naskah: {} };
@@ -53,10 +54,12 @@ const jml = (k, a, b) => sum(D.series[k].slice(Math.max(0, a), b + 1));
 /* Situs cuma menyimpan harga paket waktu member mengirim bukti, bukan nominal yang diketik member. Jadi kas dan MRR memakai angka yang sama. */
 const uang = p => p.price;
 const kas = (a, b) => sum(D.payments.filter(p => p.day >= a && p.day <= b), uang);
+/*@umum*/
 const rng = () => {
   const r = S.range, b = r.n ? T : Math.min(T, hariKe(r.b)), a = r.n ? T - r.n + 1 : Math.max(0, hariKe(r.a)), n = b - a + 1;
   return { a, b, n, pa: a - n, pb: a - 1, cmp: S.cmp && a - n >= 0, label: r.n ? `${r.n} hari terakhir` : `${tgl(a)} sampai ${tgl(b)}` };
 };
+/*@admin*/
 function bridge(a, b) {
   const g = { baru: [], kembali: [], ganti: [], berhenti: [] };
   for (const m of D.members) {
@@ -83,12 +86,14 @@ const nilai = m => mon(m, T) || m.pays.at(-1).price / m.pays.at(-1).bln;
 /* Nilai perpanjangan: harga paketnya di tanggal masa aktifnya habis, jadi promo cuma ikut kalau saat itu masih berlaku. Bukan harga yang terakhir dibayar. */
 const hargaTempo = m => { const p = pkgOf(m.pays.at(-1).pkg); return hargaKini(p, Math.max(m.until, T)) || m.pays.at(-1).price; };
 const due = (from, to) => D.members.filter(m => m.until >= T + from && m.until <= T + to && m.until > T - 15).sort((x, y) => x.until - y.until);
+/*@umum*/
 const dv = (now, prev, invert) => { const d = (now - prev) / prev; return { d, cls: Math.abs(d) < .005 ? '' : (d > 0) !== !!invert ? 'up' : 'down', txt: Number.isFinite(d) ? sg(d, pc) : '-' }; };
 /* Angka yang satuannya sudah persen dibandingkan dalam poin persen */
 const poin = d => { const v = Math.round(d * 1e4) / 100; return `${sg(v, x => nf(x, Math.abs(x) < 1 ? 2 : 1))} poin<span class="ps"> persen</span>`; };
 const deltaP = (now, prev, r, invert) => { const d = now - prev; return !r.cmp || !Number.isFinite(d) ? r.label : `<span class="${Math.abs(d) < 5e-5 ? '' : (d > 0) !== !!invert ? 'up' : 'down'}">${poin(d)}</span>`; };
 const delta = (now, prev, r, invert) => { if (!r.cmp) return r.label; const x = dv(now, prev, invert); return `<span class="${x.cls} n">${x.txt}</span> dari sebelumnya`; };
 
+/*@admin*/
 /* ---------- Daftar yang perlu diurus, dihitung dari data ---------- */
 function tasks() {
   const list = [];
@@ -157,6 +162,7 @@ const akhirBulan = Array.from({ length: 12 }, (_, b) => Math.min(T, Math.round((
 const formTulis = (t, id) => `${RUTE.tulis}#${{ a: 'artikel', r: 'katalog', n: 'news' }[t]}/${id ? encodeURIComponent(String(id).replace(/^[ar](?=\d)/, '')) : 'baru'}`;
 /* Tautan ke editor selalu di tab baru, jadi panel dan catatan yang sedang diketik tetap ada */
 const keForm = (t, l, cls = 'btn', id = '') => `<a class="${cls}" href="${esc(formTulis(t, id))}" target="_blank" rel="noopener" aria-label="${l.replace(/<[^>]*>/g, '')} (tab baru)">${l}</a>`;
+/*@umum*/
 /* Halaman lama yang belum punya tampilan baru, dan halaman situsnya sendiri */
 const keluar = (url, l, cls = 'btn') => `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener">${l}</a>`;
 const namaBulan = i => `${BLN[at(i).getUTCMonth()]} ${at(i).getUTCFullYear()}`, blnPendek = i => BLN[at(i).getUTCMonth()];

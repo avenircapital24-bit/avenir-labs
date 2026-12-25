@@ -116,17 +116,17 @@ class MenuAkunTest extends CmsTestCase
 
     public function test_ekspor_ikut_saringan_paket_dan_masa_habis(): void
     {
-        Excel::fake();
         $this->travelTo(now()->startOfDay()->addHours(9));
         $this->paket();
         $this->paket('plat_bulan', ['name' => 'Platinum']);
         $this->akun('Dekat', 'subscriber', ['is_subscriber' => true, 'subscription_package_id' => 'pro_bulan', 'subscription_ends_at' => now()->addDays(3)]);
         $this->akun('Jauh', 'subscriber', ['is_subscriber' => true, 'subscription_package_id' => 'pro_bulan', 'subscription_ends_at' => now()->addDays(40)]);
         $this->akun('Platinum', 'subscriber', ['is_subscriber' => true, 'subscription_package_id' => 'plat_bulan', 'subscription_ends_at' => now()->addDays(3)]);
-        $berkas = 'Data_User_Subscriber_'.date('Y-m-d_His').'.xlsx';
         foreach (['package=pro_bulan' => ['Dekat', 'Jauh'], 'package=pro_bulan&expires_in=7' => ['Dekat'], 'expires_in=7' => ['Dekat', 'Platinum']] as $q => $harap) {
+            Excel::fake(); // nama filenya memuat detik unduhan, jadi dicocokkan polanya
+            Excel::matchByRegex();
             $this->actingAs($this->admin)->get('/admin/users/export?tab=subscriber_active&'.$q)->assertOk();
-            Excel::assertDownloaded($berkas, fn (UsersExport $e) => $e->collection()->pluck('name')->sort()->values()->all() === $harap);
+            Excel::assertDownloaded('/^Data_User_Subscriber_[\d_-]+\.xlsx$/', fn (UsersExport $e) => $e->collection()->pluck('name')->sort()->values()->all() === $harap);
         }
         $this->actingAs($this->tim)->get('/admin/users/export')->assertForbidden();
     }

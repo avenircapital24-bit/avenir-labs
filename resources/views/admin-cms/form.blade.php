@@ -1,3 +1,6 @@
+{{-- Editor admin dan editor mitra memakai halaman yang sama. $mitra menghilangkan bagian yang cuma milik tim. --}}
+@php($mitra = $mitra ?? false)
+@php($kembali = $mitra ? route('mitra.dashboard', [], false) : '/admin/dashboard')
 <!DOCTYPE html>
 <html lang="id" data-theme="gelap">
 <head>
@@ -11,7 +14,7 @@
 @vite(['resources/css/admin-cms/form.css', 'resources/js/admin-cms/form.js'])
 <script>window.AVENIR_CMS=@json($cms, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)</script>
 </head>
-<body>
+<body{!! $mitra ? ' class="mitra"' : '' !!}>
 @include('admin-cms._form')
 </body>
 </html>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Research;
 use App\Services\ResearchPdf;
 use App\Services\ImageService; //Convert image to webp
+use App\Services\Mitra\IsiAman;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
@@ -108,7 +109,7 @@ class ResearchController extends Controller
         $validated['status'] = ($statusInput === 'draft') ? 'draft' : 'pending_approval';
         $validated['is_premium'] = true;
 
-        $research = Research::create($validated);
+        $research = Research::create(app(IsiAman::class)->tulisan($validated));
 
         if ($research->status === 'pending_approval') {
             $this->sendApprovalNotificationToInternalTeam($research);
@@ -213,7 +214,7 @@ class ResearchController extends Controller
         $validated['status'] = ($statusInput === 'draft') ? 'draft' : 'pending_approval';
         $validated['is_premium'] = true;
 
-        $research->update($validated);
+        $research->update(app(IsiAman::class)->tulisan($validated));
 
         if ($research->status === 'pending_approval' && $previousStatus !== 'pending_approval') {
             $this->sendApprovalNotificationToInternalTeam($research);
@@ -226,7 +227,7 @@ class ResearchController extends Controller
     /**
      * Kirim email notifikasi ke Tim Internal ketika ada katalog riset mitra yang butuh diapprove.
      */
-    protected function sendApprovalNotificationToInternalTeam(Research $research): void
+    public function sendApprovalNotificationToInternalTeam(Research $research): void
     {
         try {
             $recipients = \App\Models\User::role(['admin', 'tim_internal'])->pluck('email')->filter()->unique()->toArray();
@@ -247,7 +248,7 @@ class ResearchController extends Controller
                     ticker: $research->ticker ?? '',
                     recommendation: $research->recommendation ?? 'NO RECOMMENDATIONS',
                     submittedAt: now()->format('d M Y, H:i') . ' WIB',
-                    reviewUrl: route('admin.researches.edit', $research->id)
+                    reviewUrl: route('admin.katalog-riset.edit', $research->id)
                 );
 
                 \Illuminate\Support\Facades\Mail::to($recipients)->send($mailable);

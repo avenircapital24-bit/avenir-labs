@@ -3,7 +3,7 @@
    satu langkah (LAPIS.ada). Kembali menutup yang paling atas dulu. Kalau ditutup lewat tombolnya, langkah itu dibuang lagi,
    dan kalau dari situ pindah halaman, langkah itu dipakai buat halaman barunya. Jadi satu kali kembali selalu satu langkah yang kelihatan. */
 const LAPIS = { ada: false, buang: false, tunda: null, jadwal: 0, pergi: false };
-const adaLapis = () => !wide() && (S.stack.length > 0 || !$('menu').hidden || $('pal').open);
+const adaLapis = () => !wide() && (S.stack.length > 0 || !$('menu').hidden || !!$('pal')?.open);
 function selaras() { if (!LAPIS.jadwal) LAPIS.jadwal = setTimeout(() => {
   LAPIS.jadwal = 0; if (LAPIS.buang || LAPIS.pergi) return;
   const perlu = adaLapis(); if (perlu === LAPIS.ada) return;
@@ -14,7 +14,7 @@ function buangLapis() {
   setTimeout(() => { if (LAPIS.buang) selesaiBuang(); }, 700);
 }
 function selesaiBuang() { LAPIS.buang = false; const t = LAPIS.tunda; LAPIS.tunda = null; if (t) pergi(t); else selaras(); }
-function tutupAtas() { if ($('pal').open) $('pal').close(); else if (!$('menu').hidden) unmenu(); else if (S.stack.length > 1) ACT.pop(); else if (S.stack.length) closeD(); }
+function tutupAtas() { if ($('pal')?.open) $('pal').close(); else if (!$('menu').hidden) unmenu(); else if (S.stack.length > 1) ACT.pop(); else if (S.stack.length) closeD(); }
 addEventListener('popstate', e => {
   if (LAPIS.buang) return selesaiBuang();
   const lapis = !!e.state?.lapis;
@@ -26,7 +26,7 @@ addEventListener('popstate', e => {
 function pergi(ke) {
   if (ke[0] !== '#') return keluarHalaman(ke);
   if (LAPIS.buang) { LAPIS.tunda = ke; return; }
-  if (location.hash === ke) { if (LAPIS.ada) { if ($('pal').open) $('pal').close(); unmenu(); if (S.stack.length) closeD(); } return; }
+  if (location.hash === ke) { if (LAPIS.ada) { if ($('pal')?.open) $('pal').close(); unmenu(); if (S.stack.length) closeD(); } return; }
   const ganti = LAPIS.ada; LAPIS.ada = false;
   try { history[ganti ? 'replaceState' : 'pushState'](null, '', ke); } catch { location.hash = ke; return; }
   route();
