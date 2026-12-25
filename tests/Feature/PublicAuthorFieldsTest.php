@@ -105,7 +105,7 @@ class PublicAuthorFieldsTest extends TestCase
             ->where('partner.bank_account_number', 'NILAI-REKENING-UJI')->where('partner.bank_name', 'NILAI-BANK-UJI')->where('user.email', 'penulis-uji@contoh.test'));
         $admin = User::factory()->create();
         $admin->assignRole('admin');
-        $this->actingAs($admin)->get(route('admin.mitra.index'))->assertOk()->assertInertia(fn ($page) => $page->where('mitra.data.0.bank_account_number', 'NILAI-REKENING-UJI'));
+        $this->actingAs($admin)->get(route('admin.mitra.index', ['lama' => 1]))->assertOk()->assertInertia(fn ($page) => $page->where('mitra.data.0.bank_account_number', 'NILAI-REKENING-UJI'));
     }
 
     public function test_two_factor_challenge_and_setup_page_still_work(): void
