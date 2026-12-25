@@ -34,7 +34,7 @@ class GeminiService
      * @param  array<int, array{role: string, text: string}>  $messages
      * @return array<string, mixed>
      */
-    public function generateJson(string $systemPrompt, array $messages, array $schema, int $maxTokens = 1200): array
+    public function generateJson(string $systemPrompt, array $messages, array $schema, int $maxTokens = 1200, int $timeout = 25, float $temperature = 0.4, bool $satuModel = false): array
     {
         if (!$this->isConfigured()) {
             throw new RuntimeException('GEMINI_API_KEY belum dikonfigurasi.');
@@ -49,7 +49,7 @@ class GeminiService
             'systemInstruction' => ['parts' => [['text' => $systemPrompt]]],
             'contents' => $contents,
             'generationConfig' => [
-                'temperature' => 0.4,
+                'temperature' => $temperature,
                 'maxOutputTokens' => $maxTokens,
                 'responseMimeType' => 'application/json',
                 'responseSchema' => $schema,
@@ -60,10 +60,10 @@ class GeminiService
         $response = null;
         $lastStatus = 0;
         $usedModel = $this->models[0] ?? 'gemini-3.8-flash';
-        foreach ($this->models as $model) {
+        foreach ($satuModel ? array_slice($this->models, 0, 1) : $this->models as $model) {
             $usedModel = $model;
             try {
-                $response = Http::timeout(25)
+                $response = Http::timeout($timeout)
                     ->withHeaders(['x-goog-api-key' => $this->apiKey])
                     ->post(sprintf(self::ENDPOINT, $model), $payload);
             } catch (\Illuminate\Http\Client\ConnectionException $e) {
