@@ -22,6 +22,7 @@ trait TindakanHonor
         'nilai.revisi' => ['nilaiRevisi', true, false],
         'nilai.tolak' => ['nilaiTolak', true, false],
         'nilai.khusus' => ['nilaiKhusus', true, false],
+        'nilai.penugasan' => ['nilaiPenugasan', true, false],
         'nilai.koreksi' => ['nilaiKoreksi', false, false],
         'nilai.buka' => ['nilaiBuka', false, false],
         'honor.tutup' => ['honorTutup', false, false],
@@ -97,6 +98,13 @@ trait TindakanHonor
         $this->honor()->khusus($r->user(), $v['id'], (bool) $v['pasang'], $v['tanggal'] ?? null, $v['catatan']);
     }
 
+    private function nilaiPenugasan(Request $r): void
+    {
+        $v = $this->cek($r, ['id' => 'required|string|max:20', 'lama' => 'required|boolean', 'alasan' => 'required|string|max:400'], ['alasan' => 'Alasan']);
+        $this->sasaran[] = $v['id'];
+        $this->honor()->penugasanLama($r->user(), $v['id'], (bool) $v['lama'], $v['alasan']);
+    }
+
     private function nilaiKoreksi(Request $r): void
     {
         $s = 'nullable|integer|min:0|max:100';
@@ -134,7 +142,7 @@ trait TindakanHonor
 
     private function honorAturan(Request $r): void
     {
-        $v = $this->cek($r, ['jenis' => 'required|in:r,a', 'ambang' => 'required|integer|min:1|max:100', 'tarif' => 'required|array|size:'.($r->input('jenis') === 'a' ? 5 : 4), 'tarif.*' => 'required|integer|min:0|max:10000000', 'khusus' => 'required_if:jenis,r|nullable|integer|min:0|max:10000000', 'pembaca_maks' => 'required|integer|min:0|max:10000000', 'minimal' => 'required|integer|min:0|max:10000000', 'patokan' => 'required|integer|min:1|max:100000', 'mulai' => 'nullable|date_format:Y-m-d', 'alasan' => 'required|string|max:500'], ['ambang' => 'Ambang', 'tarif.*' => 'Honor', 'khusus' => 'Tarif khusus', 'pembaca_maks' => 'Honor pembaca', 'minimal' => 'Honor minimal', 'patokan' => 'Patokan pembaca', 'alasan' => 'Alasan']);
+        $v = $this->cek($r, ['jenis' => 'required|in:r,a', 'ambang' => 'required|integer|min:1|max:100', 'tarif' => 'required|array|size:'.($r->input('jenis') === 'a' ? 5 : 4), 'tarif.*' => 'required|integer|min:0|max:10000000', 'khusus' => 'required_if:jenis,r|nullable|integer|min:0|max:10000000', 'khusus_dihitung' => 'nullable|boolean', 'pembaca_maks' => 'required|integer|min:0|max:10000000', 'minimal' => 'required|integer|min:0|max:10000000', 'skor_peringkat' => 'required|array|size:6', 'skor_peringkat.*' => 'required|integer|min:0|max:100', 'mulai' => 'nullable|date_format:Y-m-d', 'alasan' => 'required|string|max:500'], ['ambang' => 'Ambang', 'tarif.*' => 'Honor', 'khusus' => 'Tarif khusus', 'pembaca_maks' => 'Honor pembaca', 'skor_peringkat.*' => 'Skor peringkat', 'minimal' => 'Honor minimal', 'alasan' => 'Alasan']);
         $this->sasaran[] = 'aturan '.AturanHonor::JENIS[$v['jenis']];
         $this->honor()->ubahAturan($r->user(), $v);
     }

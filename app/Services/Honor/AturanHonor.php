@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
  * Satu-satunya tempat rumus honor mitra. Angkanya dari tabel honor_aturan, hitungannya bilangan bulat supaya pembulatannya tidak pernah meleset.
  *
  * Nilai mutu    = empat skor editor dikali bobotnya (30, 30, 25, 15). Menentukan lolos atau tidaknya dan honor mutu.
- * Skor pembaca  = pembaca nyata dibagi pembaca tulisan teratas di antara tulisan mitra sejenis, 0 sampai 100.
+ * Skor pembaca  = dari peringkat pembaca di antara tulisan mitra sejenis. Peringkat 1 selalu 100, berapa pun pembacanya.
  * Honor         = honor mutu + skor pembaca% x honor pembaca maksimal, paling rendah batas minimalnya.
  */
 final class AturanHonor
@@ -51,12 +51,26 @@ final class AturanHonor
         return intdiv($n + 50, 100);
     }
 
-    /** Pembaca tulisan ini dibanding tulisan teratas. Yang teratas dapat 100, separuh pembacanya dapat 50, tanpa pembaca 0. Kalau yang teratas pun masih di bawah patokan, pembandingnya patokan. */
-    public static function skorPembaca(object $aturan, int $pembaca, int $teratas): int
+    /** Peringkat 1 sampai 5 memakai skor tetap. Sisanya turun merata dari skor peringkat 6 sampai peringkat terakhir. Tanpa pembaca selalu 0. */
+    public static function skorPembaca(object $aturan, int $pembaca, int $peringkat, int $peserta): int
     {
-        $pembanding = max(1, (int) $aturan->patokan, $teratas, $pembaca);
+        if ($pembaca <= 0) {
+            return 0;
+        }
+        $skor = self::skorPeringkat($aturan);
+        $atas = count($skor) - 1;
+        if ($peringkat <= $atas) {
+            return $skor[$peringkat - 1];
+        }
+        $sisa = $peserta - $atas;
 
-        return intdiv(200 * max(0, $pembaca) + $pembanding, 2 * $pembanding);
+        return intdiv(2 * $skor[$atas] * ($peserta - $peringkat + 1) + $sisa, 2 * $sisa);
+    }
+
+    /** @return int[] skor peringkat 1 sampai 5, lalu skor peringkat 6 */
+    public static function skorPeringkat(object $aturan): array
+    {
+        return array_map('intval', json_decode((string) ($aturan->skor_peringkat ?? ''), true) ?: [100, 98, 96, 94, 92, 90]);
     }
 
     public static function lolos(string $jenis, int $kualitas): bool
@@ -116,6 +130,18 @@ final class AturanHonor
 
         return $q()->where('berlaku_mulai', '<=', Carbon::parse($waktu)->toDateTimeString())->orderByDesc('berlaku_mulai')->orderByDesc('id')->first()
             ?? ($jenis === 'r' ? $q()->orderBy('berlaku_mulai')->orderBy('id')->first() : null);
+    }
+
+    /** Aturan yang berlaku tepat sebelum aturan ini */
+    public static function sebelum(object $aturan): ?object
+    {
+        return DB::table('honor_aturan')->where('jenis', $aturan->jenis)->where('berlaku_mulai', '<', $aturan->berlaku_mulai)->orderByDesc('berlaku_mulai')->orderByDesc('id')->first();
+    }
+
+    /** Jumlah tulisan yang dihitung buat ambang pencairan */
+    public static function hitungan(object $aturan, iterable $nilai): int
+    {
+        return collect($nilai)->filter(fn ($n) => ! $n->khusus || $aturan->khusus_dihitung)->count();
     }
 
     /** Aturan yang sudah disiapkan tapi belum mulai: tanggalnya kosong atau masih di depan */

@@ -19,8 +19,8 @@ use Illuminate\Support\Str;
  */
 class HonorMitra
 {
-    private const KOLOM = ['r' => ['tabel' => 'research', 'penulis' => 'author_id', 'log' => 'research_view_logs', 'log_id' => 'research_id', 'simpan' => 'research_bookmarks', 'url' => '/katalog/', 'kelas' => \App\Models\Research::class],
-        'a' => ['tabel' => 'articles', 'penulis' => 'user_id', 'log' => 'article_view_logs', 'log_id' => 'article_id', 'simpan' => 'article_bookmarks', 'url' => '/artikel/', 'kelas' => \App\Models\Article::class]];
+    private const KOLOM = ['r' => ['tabel' => 'research', 'penulis' => 'author_id', 'log' => 'research_view_logs', 'log_id' => 'research_id', 'url' => '/katalog/'],
+        'a' => ['tabel' => 'articles', 'penulis' => 'user_id', 'log' => 'article_view_logs', 'log_id' => 'article_id', 'url' => '/artikel/']];
 
     /** Alamat internet yang membuka lebih banyak tulisan dari ini dalam masa hitungnya dianggap mesin, bukan pembaca */
     public const BATAS_MESIN = 5;
@@ -216,6 +216,29 @@ class HonorMitra
         return $this->ubah($n, ['khusus' => $pasang, 'khusus_catatan' => $pasang ? 'Disepakati '.Carbon::parse($tanggal)->format('d/m/Y').'. '.$catatan : null], $pasang ? 'khusus' : 'khusus.lepas', $catatan, $u);
     }
 
+    /**
+     * Pekerjaan yang dimulai sebelum aturan baru berlaku tetap memakai aturan sebelumnya, walaupun naskahnya baru dikirim sesudahnya (pedoman v1.2 halaman 2).
+     * Sistem cuma tahu tanggal naskahnya masuk, jadi editor yang menandainya.
+     */
+    public function penugasanLama(User $u, string $id, bool $lama, string $alasan): object
+    {
+        [$jenis, $no] = self::pecah($id);
+        $n = $this->baris($jenis, $no);
+        $this->bukanPenulis($u, $n);
+        if ($jenis !== 'r') {
+            throw new Tolak('Cuma buat riset, karena artikel belum diatur di pedoman sebelumnya.');
+        }
+        if (in_array($n->status, ['disetujui', 'ditolak'])) {
+            throw new Tolak('Aturannya sudah dikunci.');
+        }
+        $a = AturanHonor::pada($jenis, $n->diterima_at);
+        if ($lama) {
+            $a = AturanHonor::sebelum($a) ?? throw new Tolak('Nggak ada aturan yang lebih lama dari yang dipakai sekarang.');
+        }
+
+        return $this->ubah($n, ['aturan_id' => $a->id], $lama ? 'penugasan.lama' : 'penugasan.baru', $alasan, $u);
+    }
+
     /** Setelah disetujui, nilai cuma bisa berubah lewat koreksi administrasi yang tercatat */
     public function koreksi(User $u, int $idNilai, array $v): object
     {
@@ -320,7 +343,7 @@ class HonorMitra
         $this->ubah($n, $e + ['honor' => $n->khusus ? $n->honor_mutu : AturanHonor::total($a, $n->honor_mutu, $e['honor_pembaca']), 'final_at' => max($selesai, Carbon::parse($n->disetujui_at))->toDateTimeString()], 'final');
     }
 
-    /** Peringkat pembaca di antara tulisan mitra sejenis. Semuanya dihitung selama hari yang sama sejak tayang masing-masing. */
+    /** Peringkat pembaca di antara tulisan mitra sejenis, termasuk yang tanpa pembaca. Semuanya dihitung selama hari yang sama sejak tayang masing-masing. Pembaca yang sama banyaknya berbagi peringkat yang lebih baik. */
     public function hitungPembaca(object $n, object $a, bool $sementara = false): array
     {
         $acuan = Carbon::parse($n->terbit_at)->addDays((int) $a->hari);
@@ -328,20 +351,21 @@ class HonorMitra
         $kolomTayang = $n->jenis === 'a' ? 'coalesce(t.published_at, t.created_at)' : 't.created_at';
         $peserta = DB::table($k['tabel'].' as t')->join('partners as p', 'p.user_id', '=', 't.'.$k['penulis'])
             ->leftJoin('honor_nilai as h', fn ($j) => $j->on('h.tulisan_id', '=', 't.id')->where('h.jenis', $n->jenis))->where('t.status', 'published')
-            ->selectRaw("t.id, t.{$k['penulis']} as penulis, coalesce(h.terbit_at, $kolomTayang) as tayang")->distinct()->get()
+            ->where(fn ($q) => $q->whereNull('h.id')->orWhere('h.khusus', false)) // brief tarif khusus tidak ikut peringkat
+            ->selectRaw("t.id, t.{$k['penulis']} as penulis, coalesce(h.terbit_at, $kolomTayang) as tayang, h.pembaca_koreksi")->distinct()->get()
             ->filter(fn ($x) => (int) $x->id !== (int) $n->tulisan_id && $x->tayang > $acuan->copy()->subDays((int) $a->jendela)->toDateTimeString() && ($sementara || Carbon::parse($x->tayang)->addDays((int) $a->hari)->lte($acuan)))
-            ->push((object) ['id' => (int) $n->tulisan_id, 'penulis' => $n->user_id, 'tayang' => (string) $n->terbit_at]);
+            ->push((object) ['id' => (int) $n->tulisan_id, 'penulis' => $n->user_id, 'tayang' => (string) $n->terbit_at, 'pembaca_koreksi' => $n->pembaca_koreksi]);
 
-        $rinci = $peserta->mapWithKeys(fn ($x) => [(int) $x->id => $this->pembaca($n->jenis, (int) $x->id, $x->penulis, Carbon::parse($x->tayang), (int) $a->hari)]);
+        $rinci = $peserta->mapWithKeys(function ($x) use ($n, $a) {
+            $r = $this->pembaca($n->jenis, (int) $x->id, $x->penulis, Carbon::parse($x->tayang), (int) $a->hari);
+
+            return [(int) $x->id => ($x->pembaca_koreksi === null ? [] : ['pembaca' => (int) $x->pembaca_koreksi]) + $r];
+        });
         $saya = $rinci[(int) $n->tulisan_id];
-        if ($n->pembaca_koreksi !== null) {
-            $saya['pembaca'] = (int) $n->pembaca_koreksi;
-        }
-        $peringkat = 1 + $rinci->filter(fn ($r, $id) => $id !== (int) $n->tulisan_id && [$r['pembaca'], $r['suka']] > [$saya['pembaca'], $saya['suka']])->count();
-        $teratas = max($saya['pembaca'], $rinci->except((int) $n->tulisan_id)->max('pembaca') ?? 0);
-        $skor = AturanHonor::skorPembaca($a, $saya['pembaca'], $teratas);
+        $peringkat = 1 + $rinci->where('pembaca', '>', $saya['pembaca'])->count();
+        $skor = AturanHonor::skorPembaca($a, $saya['pembaca'], $peringkat, $rinci->count());
 
-        return ['pembaca' => $saya['pembaca'], 'pembaca_link' => $saya['link'], 'peringkat' => $peringkat, 'peserta' => $rinci->count(), 'pembaca_teratas' => $teratas, 'skor_pembaca' => $skor, 'honor_pembaca' => AturanHonor::pembaca($a, $skor), 'tanda' => $saya['tanda'] ? json_encode($saya['tanda']) : null];
+        return ['pembaca' => $saya['pembaca'], 'pembaca_link' => $saya['link'], 'peringkat' => $peringkat, 'peserta' => $rinci->count(), 'skor_pembaca' => $skor, 'honor_pembaca' => AturanHonor::pembaca($a, $skor), 'tanda' => $saya['tanda'] ? json_encode($saya['tanda']) : null];
     }
 
     /** Bukan pembaca: penulisnya, tim Avenir, dan sesama mitra */
@@ -351,7 +375,7 @@ class HonorMitra
 
     /**
      * Pembaca unik: akun yang masuk ditambah tamu, masing-masing sekali berapa kali pun dibuka.
-     * suka = yang menyimpan atau menyukai, cuma penentu kalau jumlah pembacanya sama. link = yang datang lewat link mitra. tanda = hal janggal buat dilihat editor.
+     * link = yang datang lewat link mitra. tanda = hal janggal buat dilihat editor.
      */
     public function pembaca(string $jenis, int $id, ?string $penulis, Carbon $tayang, int $hari): array
     {
@@ -366,10 +390,7 @@ class HonorMitra
         $orang = $log->filter(fn ($x) => $x->user_id ? $boleh($x->user_id) : $x->ip_address && ! isset($mesin[$x->ip_address]))
             ->groupBy(fn ($x) => $x->user_id ? 'akun:'.$x->user_id : 'tamu:'.self::jaringan($x->ip_address));
 
-        $suka = DB::table($k['simpan'])->where($k['log_id'], $id)->where('created_at', '<', $akhir)->pluck('user_id')
-            ->merge(DB::table('app_likes')->where('likeable_type', $k['kelas'])->where('likeable_id', $id)->where('created_at', '<', $akhir)->pluck('user_id'))->filter($boleh)->unique()->count();
-
-        return ['pembaca' => $orang->count(), 'suka' => $suka, 'link' => $orang->filter(fn ($l) => $l->contains('lewat_link', 1))->count(), 'tanda' => $this->janggal($orang)];
+        return ['pembaca' => $orang->count(), 'link' => $orang->filter(fn ($l) => $l->contains('lewat_link', 1))->count(), 'tanda' => $this->janggal($orang)];
     }
 
     /** Pola yang mirip klik buatan sendiri. Cuma penanda, honornya tetap dihitung sampai admin mengoreksinya. */
@@ -456,8 +477,9 @@ class HonorMitra
                 $akhir = $b->copy()->endOfMonth();
                 foreach ($this->siapCair($akhir)->groupBy(fn ($x) => $x->jenis.'|'.$x->user_id) as $kunci => $l) {
                     [$jenis, $mitra] = explode('|', $kunci);
-                    $ambang = (int) AturanHonor::pada($jenis, $akhir)->ambang;
-                    if ($l->count() < $ambang || DB::table('honor_batch')->where(['jenis' => $jenis, 'user_id' => $mitra, 'periode' => $b->format('Y-m')])->exists()) {
+                    $aturan = AturanHonor::pada($jenis, $akhir) ?? AturanHonor::menunggu($jenis);
+                    $ambang = (int) $aturan->ambang;
+                    if (AturanHonor::hitungan($aturan, $l) < $ambang || DB::table('honor_batch')->where(['jenis' => $jenis, 'user_id' => $mitra, 'periode' => $b->format('Y-m')])->exists()) {
                         continue;
                     }
                     $id = DB::table('honor_batch')->insertGetId([
@@ -536,7 +558,11 @@ class HonorMitra
         if ($tarif[0]['honor'] + $v['pembaca_maks'] > $atas || $v['minimal'] < $bawah || $v['minimal'] > $atas) {
             throw new Tolak('Total honor '.AturanHonor::JENIS[$v['jenis']].' harus antara Rp'.number_format($bawah, 0, ',', '.').' dan Rp'.number_format($atas, 0, ',', '.').' per tulisan.');
         }
-        $data = ['ambang' => $v['ambang'], 'tarif' => json_encode($tarif), 'khusus' => $v['jenis'] === 'r' ? $v['khusus'] : null, 'pembaca_maks' => $v['pembaca_maks'], 'minimal' => $v['minimal'], 'patokan' => $v['patokan'], 'usulan' => false, 'alasan' => $v['alasan'], 'oleh' => $u->id, 'updated_at' => now()];
+        $skor = array_map('intval', $v['skor_peringkat']);
+        if ($skor[0] !== 100 || $skor !== collect($skor)->sortDesc()->values()->all()) {
+            throw new Tolak('Skor pembaca peringkat 1 selalu 100, dan peringkat di bawahnya nggak boleh lebih besar.');
+        }
+        $data = ['skor_peringkat' => json_encode($skor), 'ambang' => $v['ambang'], 'tarif' => json_encode($tarif), 'khusus' => $v['jenis'] === 'r' ? $v['khusus'] : null, 'khusus_dihitung' => (bool) ($v['khusus_dihitung'] ?? true), 'pembaca_maks' => $v['pembaca_maks'], 'minimal' => $v['minimal'], 'usulan' => false, 'alasan' => $v['alasan'], 'oleh' => $u->id, 'updated_at' => now()];
         if ($nanti) {
             DB::table('honor_aturan')->where('id', $id = $nanti->id)->update($data);
         } else {

@@ -16,6 +16,9 @@ class RekapHonor
         'saldo' => 'Masuk saldo', 'siap' => 'Siap ditransfer', 'dibayar' => 'Sudah dibayar',
     ];
 
+    /** Target keputusan QC dalam hari kerja, pedoman halaman 9 */
+    public const HARI_QC = 3;
+
     public function __construct(private HonorMitra $honor) {}
 
     /** Semua tulisan mitra yang sudah dikirim, dengan nilainya kalau ada. Baris yang tulisannya sudah dihapus tetap ikut. */
@@ -62,8 +65,9 @@ class RekapHonor
         foreach (['r', 'a'] as $j) {
             $l = $tulisan->where('j', $j);
             $jml = fn (string ...$t) => $l->whereIn('tahap', $t);
-            $n = $jml('saldo')->count();
-            $ambang = (int) (AturanHonor::pada($j, now()) ?? AturanHonor::menunggu($j))->ambang;
+            $aturan = AturanHonor::pada($j, now()) ?? AturanHonor::menunggu($j);
+            $n = AturanHonor::hitungan($aturan, $jml('saldo')->pluck('n'));
+            $ambang = (int) $aturan->ambang;
             $o[$j] = ['ambang' => $ambang, 'n' => $n, 'saldo' => (int) $jml('saldo')->sum(fn ($x) => $x['n']->honor), 'kurang' => max(0, $ambang - $n), 'nunggu' => $jml('tayang', 'hitung')->count(), 'belum' => $jml('belum', 'dinilai', 'revisi')->count(),
                 'siap' => (int) $jml('siap')->sum(fn ($x) => $x['n']->honor), 'dibayar' => (int) $jml('dibayar')->sum(fn ($x) => $x['n']->honor), 'nDibayar' => $jml('dibayar')->count()];
         }
@@ -79,12 +83,12 @@ class RekapHonor
         }
         $e = $this->honor->hitungPembaca($n, $a, true);
 
-        return ['pembaca' => $e['pembaca'], 'link' => $e['pembaca_link'], 'peringkat' => $e['peringkat'], 'peserta' => $e['peserta'], 'teratas' => $e['pembaca_teratas'], 'honor' => AturanHonor::total($a, (int) $n->honor_mutu, $e['honor_pembaca']), 'selesai' => Carbon::parse($n->terbit_at)->addDays((int) $a->hari)->toDateTimeString()];
+        return ['pembaca' => $e['pembaca'], 'link' => $e['pembaca_link'], 'peringkat' => $e['peringkat'], 'peserta' => $e['peserta'], 'skor' => $e['skor_pembaca'], 'hPembaca' => $e['honor_pembaca'], 'honor' => AturanHonor::total($a, (int) $n->honor_mutu, $e['honor_pembaca']), 'selesai' => Carbon::parse($n->terbit_at)->addDays((int) $a->hari)->toDateTimeString()];
     }
 
     private static function aturanRingkas(object $a): array
     {
-        return ['id' => (int) $a->id, 'j' => $a->jenis, 'ambang' => (int) $a->ambang, 'tarif' => AturanHonor::tarif($a), 'khusus' => $a->khusus === null ? null : (int) $a->khusus, 'pembaca' => (int) $a->pembaca_maks, 'minimal' => (int) $a->minimal, 'patokan' => (int) $a->patokan, 'hari' => (int) $a->hari, 'jendela' => (int) $a->jendela, 'usulan' => (bool) $a->usulan];
+        return ['id' => (int) $a->id, 'j' => $a->jenis, 'ambang' => (int) $a->ambang, 'tarif' => AturanHonor::tarif($a), 'khusus' => $a->khusus === null ? null : (int) $a->khusus, 'khususDihitung' => (bool) $a->khusus_dihitung, 'pembaca' => (int) $a->pembaca_maks, 'skor' => AturanHonor::skorPeringkat($a), 'minimal' => (int) $a->minimal, 'hari' => (int) $a->hari, 'jendela' => (int) $a->jendela, 'usulan' => (bool) $a->usulan];
     }
 
     /* ---------- Dashboard ---------- */
@@ -94,15 +98,18 @@ class RekapHonor
     {
         $n = $t['n'];
         $o = ['id' => $t['id'], 'j' => $t['j'], 'judul' => $t['judul'], 'kunci' => $t['kunci'], 'nama' => $t['nama'], 'st' => $t['st'], 'url' => $t['url'], 'masuk' => $d->hari($t['masuk']), 'tahap' => $t['tahap'], 'tayang' => $d->hari($n->terbit_at ?? $t['tayang'])];
+        if ($t['masuk'] && in_array($t['tahap'], ['belum', 'dinilai'])) {
+            $o['target'] = $d->hari(HonorMitra::hariKerja(Carbon::parse($t['masuk']), self::HARI_QC));
+        }
         if (! $n) {
             return $o + ['aturan' => ($a = AturanHonor::pada($t['j'], $t['masuk'])) ? (int) $a->id : null];
         }
         $kira = $t['tahap'] === 'hitung' ? $this->perkiraan($n) : null;
 
         return $o + [
-            'no' => (int) $n->id, 'rev' => HonorMitra::rev($n), 'aturan' => (int) $n->aturan_id, 'khusus' => (bool) $n->khusus, 'ketKhusus' => $n->khusus_catatan, 'akurasi' => $n->akurasi, 'analisis' => $n->analisis, 'originalitas' => $n->originalitas, 'penyajian' => $n->penyajian, 'kualitas' => $n->kualitas,
+            'no' => (int) $n->id, 'rev' => HonorMitra::rev($n), 'aturan' => (int) $n->aturan_id, 'aturanAsli' => AturanHonor::pada($n->jenis, $n->diterima_at)?->id, 'khusus' => (bool) $n->khusus, 'ketKhusus' => $n->khusus_catatan, 'akurasi' => $n->akurasi, 'analisis' => $n->analisis, 'originalitas' => $n->originalitas, 'penyajian' => $n->penyajian, 'kualitas' => $n->kualitas,
             'gate' => json_decode((string) $n->gate, true) ?: (object) [], 'kekuatan' => (string) $n->kekuatan, 'perbaikan' => (string) $n->perbaikan, 'catatan' => (string) $n->catatan, 'putaran' => (int) $n->putaran, 'final' => (bool) $n->perbaikan_final,
-            'setuju' => $d->hari($n->disetujui_at), 'versi' => $n->versi_sha ? substr($n->versi_sha, 0, 12) : null, 'mutu' => $n->honor_mutu, 'pembaca' => $n->pembaca, 'link' => $n->pembaca_link, 'peringkat' => $n->peringkat, 'peserta' => $n->peserta, 'teratas' => $n->pembaca_teratas, 'skor' => $n->skor_pembaca, 'hPembaca' => $n->honor_pembaca, 'honor' => $n->honor,
+            'setuju' => $d->hari($n->disetujui_at), 'versi' => $n->versi_sha ? substr($n->versi_sha, 0, 12) : null, 'mutu' => $n->honor_mutu, 'pembaca' => $n->pembaca, 'link' => $n->pembaca_link, 'peringkat' => $n->peringkat, 'peserta' => $n->peserta, 'skor' => $n->skor_pembaca, 'hPembaca' => $n->honor_pembaca, 'honor' => $n->honor,
             'tanda' => json_decode((string) $n->tanda, true) ?: [], 'selesai' => $d->hari($n->final_at ?? $kira['selesai'] ?? null), 'kira' => $kira, 'batch' => $n->batch_id, 'periode' => $n->periode, 'transfer' => $d->hari($n->tanggal_transfer),
         ];
     }
@@ -138,7 +145,7 @@ class RekapHonor
     public function bulan(string $periode): Collection
     {
         return DB::table('honor_batch as b')->join('honor_nilai as n', 'n.batch_id', '=', 'b.id')->leftJoin('partners as p', 'p.user_id', '=', 'b.user_id')->where('b.periode', $periode)->orderBy('b.nama_mitra')->orderBy('b.jenis')->orderBy('n.final_at')
-            ->get(['b.id as batch', 'b.jenis', 'b.nama_mitra', 'b.jumlah', 'b.total', 'b.status', 'b.target_transfer', 'b.tanggal_transfer', 'b.bukti_ref', 'b.bukti_path', 'p.id as mitra_id', 'n.tulisan_id', 'n.judul', 'n.kualitas', 'n.honor_mutu', 'n.pembaca', 'n.peringkat', 'n.peserta', 'n.pembaca_teratas', 'n.honor_pembaca', 'n.honor', 'n.disetujui_at', 'n.terbit_at', 'n.url', 'n.final_at']);
+            ->get(['b.id as batch', 'b.jenis', 'b.nama_mitra', 'b.jumlah', 'b.total', 'b.status', 'b.target_transfer', 'b.tanggal_transfer', 'b.bukti_ref', 'b.bukti_path', 'p.id as mitra_id', 'n.tulisan_id', 'n.judul', 'n.kualitas', 'n.honor_mutu', 'n.pembaca', 'n.peringkat', 'n.peserta', 'n.skor_pembaca', 'n.honor_pembaca', 'n.honor', 'n.disetujui_at', 'n.terbit_at', 'n.url', 'n.final_at']);
     }
 
     /* ---------- Halaman mitra ---------- */
@@ -162,8 +169,8 @@ class RekapHonor
                     'kekuatan' => $n->kekuatan, 'perbaikan' => $n->perbaikan,
                     'alasan' => $n->status === 'ditolak' ? DB::table('honor_catatan')->where(['objek' => 'nilai', 'objek_id' => $n->id, 'aksi' => 'tolak'])->orderByDesc('id')->value('alasan') : null,
                 ] : []) + ($n && $n->status === 'disetujui' ? [
-                    'khusus' => (bool) $n->khusus, 'skor' => ['akurasi' => $n->akurasi, 'analisis' => $n->analisis, 'originalitas' => $n->originalitas, 'penyajian' => $n->penyajian], 'nilai' => $n->kualitas, 'disetujui' => $n->disetujui_at, 'honorMutu' => $n->honor_mutu, 'honorPembaca' => $n->honor_pembaca, 'honor' => $n->honor,
-                    'pembaca' => $n->pembaca ?? $kira['pembaca'] ?? null, 'dariLink' => $n->pembaca_link ?? $kira['link'] ?? null, 'peringkat' => $n->peringkat ?? $kira['peringkat'] ?? null, 'peserta' => $n->peserta ?? $kira['peserta'] ?? null, 'teratas' => $n->pembaca_teratas ?? $kira['teratas'] ?? null, 'selesai' => $n->final_at ?? $kira['selesai'] ?? null, 'kira' => $kira['honor'] ?? null, 'periode' => $n->periode, 'transfer' => $n->tanggal_transfer,
+                    'khusus' => (bool) $n->khusus, 'skor' => ['akurasi' => $n->akurasi, 'analisis' => $n->analisis, 'originalitas' => $n->originalitas, 'penyajian' => $n->penyajian], 'nilai' => $n->kualitas, 'disetujui' => $n->disetujui_at, 'versi' => substr((string) $n->versi_sha, 0, 12), 'honorMutu' => $n->honor_mutu, 'honorPembaca' => $n->honor_pembaca, 'honor' => $n->honor,
+                    'pembaca' => $n->pembaca ?? $kira['pembaca'] ?? null, 'skorPembaca' => $n->skor_pembaca ?? $kira['skor'] ?? null, 'dariLink' => $n->pembaca_link ?? $kira['link'] ?? null, 'peringkat' => $n->peringkat ?? $kira['peringkat'] ?? null, 'peserta' => $n->peserta ?? $kira['peserta'] ?? null, 'selesai' => $n->final_at ?? $kira['selesai'] ?? null, 'kira' => $kira['honor'] ?? null, 'periode' => $n->periode, 'transfer' => $n->tanggal_transfer,
                 ] : []);
             })->all(),
             'batch' => DB::table('honor_batch')->where('user_id', $userId)->orderByDesc('periode')->get()->map(fn ($b) => ['id' => $b->id, 'jenis' => $b->jenis, 'periode' => $b->periode, 'jumlah' => $b->jumlah, 'total' => (int) $b->total, 'status' => $b->status, 'target' => $b->target_transfer, 'transfer' => $b->tanggal_transfer, 'ref' => $b->bukti_ref])->all(),

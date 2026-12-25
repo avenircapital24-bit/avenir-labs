@@ -12,7 +12,11 @@ class ResearchViewLog extends Model
     /** Tanda kalau pembacanya datang lewat link yang dibagikan mitra penulisnya */
     protected static function booted(): void
     {
-        static::creating(fn ($log) => $log->lewat_link = \App\Services\Honor\HonorMitra::lewatLink('r', (int) $log->research_id));
+        static::creating(function ($log) {
+            if (\App\Services\Honor\HonorMitra::lewatLink('r', (int) $log->research_id)) {
+                $log->lewat_link = true;
+            }
+        });
     }
 
     protected $fillable = [

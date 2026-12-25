@@ -11,7 +11,13 @@ class ArticleViewLog extends Model
     /** Tanda kalau pembacanya datang lewat link yang dibagikan mitra penulisnya */
     protected static function booted(): void
     {
-        static::creating(fn ($log) => $log->lewat_link = \App\Services\Honor\HonorMitra::lewatLink('a', (int) $log->article_id));
+        static::creating(function ($log) {
+            // Tanpa ini jamnya memakai jam server database (UTC), tujuh jam lebih awal dari jam tayang tulisannya
+            $log->created_at ??= now();
+            if (\App\Services\Honor\HonorMitra::lewatLink('a', (int) $log->article_id)) {
+                $log->lewat_link = true;
+            }
+        });
     }
     
     protected $fillable = [
