@@ -3,9 +3,9 @@
 {
 const SPESIFIK = 'Pilih Email Spesifik (Multi-Select)';
 /* Dua kelompok di tengah belum pernah dipisahkan server, jadi ditulis apa adanya supaya nggak ada yang salah kirim */
-const KELOMPOK = { 'Semua User': ['Semua akun', 'termasuk pelanggan buletin'], 'Mitra & Subscriber Aktif': ['Mitra dan subscriber aktif', 'sekarang masih terkirim ke semua akun'], 'User Trial': ['User trial', 'sekarang masih terkirim ke semua akun'], [SPESIFIK]: ['Alamat tertentu', 'cuma alamat yang kamu isi'] };
-const tertentu = x => x.emails.length > 0 || !(x.kelompok in KELOMPOK) || x.kelompok === SPESIFIK;
-const sasaran = x => tertentu(x) ? x.emails.length === 1 ? x.emails[0] : x.emails.length ? `${nf(x.emails.length)} alamat` : 'Daftar alamatnya rusak' : KELOMPOK[x.kelompok][0];
+const TUJUAN_NOTIF = { 'Semua User': ['Semua akun', 'termasuk pelanggan buletin'], 'Mitra & Subscriber Aktif': ['Mitra dan subscriber aktif', 'sekarang masih terkirim ke semua akun'], 'User Trial': ['User trial', 'sekarang masih terkirim ke semua akun'], [SPESIFIK]: ['Alamat tertentu', 'cuma alamat yang kamu isi'] };
+const tertentu = x => x.emails.length > 0 || !(x.kelompok in TUJUAN_NOTIF) || x.kelompok === SPESIFIK;
+const sasaran = x => tertentu(x) ? x.emails.length === 1 ? x.emails[0] : x.emails.length ? `${nf(x.emails.length)} alamat` : 'Daftar alamatnya rusak' : TUJUAN_NOTIF[x.kelompok][0];
 const pukulRapi = s => s.replace(':', '.');
 const lamaKirim = n => { const m = Math.ceil(n * 2 / 60); return n < 2 ? 'langsung' : m < 60 ? `sekitar ${m} menit` : `sekitar ${nf(m / 60, 1)} jam`; };
 KEL.notifikasi = {
@@ -30,7 +30,7 @@ F.notifikasi = {
   pesan: x => x ? 'Cuma isi dan penerimanya yang berubah. Emailnya nggak dikirim lagi.' : 'Sebelum dikirim, jumlah penerimanya ditampilkan dulu buat dikonfirmasi.',
   isi: x => [{ k: 'kat', l: 'Tipe', t: 'select', d: 'ARTIKEL', o: () => pilihanSaja(K('notifikasi').kategori, x?.kat) },
     { k: 'judul', l: 'Judul', w: 1, max: 255, h: `<button type="button" class="taut" data-do="notif.pub:${x ? x.id : ''}">Isi dari tulisan yang sudah terbit</button>` }, { k: 'ringkas', l: 'Ringkasan', t: 'area', r: 3, h: K('notifikasi').ringkasan ? 'Tampil di isi emailnya' : 'Dipakai di emailnya, tapi belum bisa disimpan server' }, { k: 'url', l: 'Link', max: 255, p: 'https://researchavenir.com/...' },
-    { t: 'judul', l: 'Penerima email' }, { k: 'kelompok', l: 'Kelompok', t: 'select', d: 'Semua User', o: () => Object.entries(KELOMPOK).map(([k, v]) => [k, `${v[0]}, ${v[1]}`]) }, { k: 'emails', l: 'Daftar alamat', t: 'area', r: 3, h: `Diisi kalau kelompoknya alamat tertentu. Satu per baris atau dipisah koma. <button type="button" class="taut" data-do="notif.orang:${x ? x.id : ''}">Cari akun</button>` },
+    { t: 'judul', l: 'Penerima email' }, { k: 'kelompok', l: 'Kelompok', t: 'select', d: 'Semua User', o: () => Object.entries(TUJUAN_NOTIF).map(([k, v]) => [k, `${v[0]}, ${v[1]}`]) }, { k: 'emails', l: 'Daftar alamat', t: 'area', r: 3, h: `Diisi kalau kelompoknya alamat tertentu. Satu per baris atau dipisah koma. <button type="button" class="taut" data-do="notif.orang:${x ? x.id : ''}">Cari akun</button>` },
     ...(x ? [] : [{ t: 'judul', l: 'Tanggal di lonceng' }, { k: 'tgl', l: 'Tanggal', t: 'date', s: 1, w: 1, d: () => T }, { k: 'pukul', l: 'Jam, WIB', t: 'time', s: 1, w: 1, d: () => jamKini(), h: '<button type="button" class="taut" data-do="notif.waktu:kini">Sekarang</button> atau <button type="button" class="taut" data-do="notif.waktu:besok">besok 09.00</button>. Cuma tulisannya, emailnya tetap langsung dikirim' }])],
   cek: v => { const l = pecahAlamat(v.emails), s = l.filter(e => !alamatSah(e) || /</.test(e)); return v.kelompok === SPESIFIK ? !l.length ? ['emails', 'Isi minimal satu alamat'] : s.length ? ['emails', `Alamat ini belum benar: ${s.slice(0, 3).join(', ')}`] : null : l.length ? ['emails', 'Kosongkan daftar ini, atau ganti kelompoknya jadi alamat tertentu'] : null; },
   simpan: (v, x) => {
@@ -69,7 +69,7 @@ DET.notifkirim = id => {
   if (h.galat || h.pesan || !h.n) return { title: judul, body: `<p class="say"><b class="warn">Belum bisa.</b> ${esc(h.galat || h.pesan || 'Nggak ada penerimanya.')}</p>`, foot: kembali };
   const campur = ['Mitra & Subscriber Aktif', 'User Trial'].includes(x.kelompok) && !x.emails.length;
   return {
-    title: judul, body: `<div><p class="big">${orangKirim(h.n)}</p><p>${esc(sasaran(x))}</p></div>${campur ? `<ul class="checks"><li class="no">${ic('need')}<span>Server belum memisahkan kelompok ini. Emailnya terkirim ke semua akun, bukan cuma ${esc(KELOMPOK[x.kelompok][0].toLowerCase())}</span></li></ul>` : ''}
+    title: judul, body: `<div><p class="big">${orangKirim(h.n)}</p><p>${esc(sasaran(x))}</p></div>${campur ? `<ul class="checks"><li class="no">${ic('need')}<span>Server belum memisahkan kelompok ini. Emailnya terkirim ke semua akun, bukan cuma ${esc(TUJUAN_NOTIF[x.kelompok][0].toLowerCase())}</span></li></ul>` : ''}
       <p class="say"><b>${esc(x.judul)}</b> ${baru ? `langsung tampil di lonceng situs buat semua pengunjung, dan emailnya langsung dikirim${x.day > T ? ` hari ini juga, walaupun tanggalnya ${tgl(x.day)}` : ''}.` : 'dikirim lagi lewat email, termasuk ke orang yang dulu sudah menerima.'} Email yang sudah dikirim <b>nggak bisa ditarik</b>.</p>
       ${facts([['Tipe', esc(x.kat)], ['Link', esc(x.url || 'halaman depan situs')], ...(baru ? [['Tanggal di lonceng', `${thn(x.day)}, ${esc(x.jam)}`]] : []), ['Selesai terkirim', lamaKirim(h.n)]])}`,
     foot: kembali + B(`Kirim ke ${orangKirim(h.n)}`, 'notif.kirim:' + id, 'main'),

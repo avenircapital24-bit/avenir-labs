@@ -28,14 +28,14 @@ const siapkanYakin = n => v => { S.siap = v; openD('yakin', n + ':x', true); };
 
 /* Rincian yang diambil waktu panelnya dibuka. Dibuang tiap ada data yang berubah. */
 let RINCI = { v: -1 };
-function rinci(menu, cari, tampil) {
+function rinciEod(menu, cari, tampil) {
   if (RINCI.v !== VER) RINCI = { v: VER };
   const k = menu + JSON.stringify(cari), segar = () => { if (S.stack.length) { $('insp').dataset.jaga = '1'; paintInsp(); } }, simpan_ = RINCI;
   if (!simpan_[k]) { simpan_[k] = { muat: 1 }; API.menu(menu, cari).then(d => { simpan_[k] = d; }).catch(e => { simpan_[k] = { gagal: e.message }; }).then(segar); }
   const x = simpan_[k];
-  return x.muat ? '<div class="rangka" role="status"><span class="sr">Memuat data</span><div class="isi"><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i></div></div>' : x.gagal ? `<p class="say"><b class="down">Datanya gagal dimuat.</b> ${esc(x.gagal)}</p>${B('Coba lagi', 'rinci.lagi')}` : tampil(x);
+  return x.muat ? '<div class="rangka" role="status"><span class="sr">Memuat data</span><div class="isi"><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i></div></div>' : x.gagal ? `<p class="say"><b class="down">Datanya gagal dimuat.</b> ${esc(x.gagal)}</p>${B('Coba lagi', 'rinciEod.lagi')}` : tampil(x);
 }
-ACT['rinci.lagi'] = () => { RINCI = { v: -1 }; paintInsp(); };
+ACT['rinciEod.lagi'] = () => { RINCI = { v: -1 }; paintInsp(); };
 const terminalEmiten = k => '/desk-brief/terminal?symbol=' + encodeURIComponent(k);
 const tabelLebar = (kepala, baris_) => `<div class="scroll" tabindex="0" role="region" aria-label="Tabel, bisa digeser ke samping"><table class="lap"><thead><tr>${kepala.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${baris_.map(b => `<tr>${b.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
@@ -46,7 +46,7 @@ const tabelLaporan = l => tabelLebar(['', ...l.map(x => esc(x.per))], POS_LAP.ma
 const STATUS_LOG = { success: 'Berhasil', completed: 'Berhasil', no_data: 'Nggak ada data', failed: 'Gagal', error: 'Gagal', unauthorized: 'Kunci ditolak', rate_limited: 'Kuota habis', quota_alert: 'Peringatan kuota' };
 const DIPAKAI = kode => [['Terminal', terminalEmiten(kode)], ['Watchlist', '/watchlist'], ['Desk Brief', '/desk-brief'], ['Ownership', '/desk-brief/ownership-intelligence']];
 DET.dataemiten = kode => ({
-  title: `Data ${esc(kode)}`, lebar: true, body: rinci('eod', { emiten: kode }, x => {
+  title: `Data ${esc(kode)}`, lebar: true, body: rinciEod('eod', { emiten: kode }, x => {
     const thnan = S.lapjenis === 'tahunan', l = thnan ? x.tahunan : x.kuartalan, h = x.harga, ada = x.tahunan.length + x.kuartalan.length;
     return `<div><p class="jdl">${esc(x.nama)}</p><p class="say" style="margin-top:4px;color:var(--mute)">${esc(x.sektor || 'Sektor belum diisi')}${x.sub ? `, ${esc(x.sub)}` : ''}</p></div>
       <p class="say">${x.kurang.length ? `<b class="warn">Belum lengkap.</b> Yang belum ada: ${x.kurang.map(esc).join(', ')}.` : '<b class="up">Lengkap.</b> Harga, laporan, dan kepemilikannya sudah ada.'}</p>
@@ -134,7 +134,7 @@ L.eodbroker = {
   kosong: ['Belum ada emiten', 'Import data induk di Emiten Hub dulu.'],
 };
 DET.eodbroker = kode => ({
-  title: `Broker summary ${esc(kode)}`, lebar: true, body: rinci('eod', { broker: kode }, x => {
+  title: `Broker summary ${esc(kode)}`, lebar: true, body: rinciEod('eod', { broker: kode }, x => {
     const n = S.brokern?.[kode] || 20;
     return `<div><p class="jdl">${esc(x.nama)}</p><p class="say" style="margin-top:4px;color:var(--mute)">${esc(x.sektor)}, ${esc(x.sub)}</p></div>${facts([['Status', tag(...BROKER[lengkapBroker(x)])], ['Hari bursa', nf(x.hari)], ['Baris data', nf(x.baris)], ['Rentang', x.hari ? `${hariAtau(x.dari, thn)} sampai ${hariAtau(x.sampai, thn)}` : '-'], ['Total nilai beli', rpm(x.beli)]])}
       <div><h3>Per hari bursa</h3>${x.rows.length ? `<ul class="queue">${x.rows.slice(0, n).map(r => `<li>${row({ do: `push:eodhari:${x.kode}:${r.tgl}`, title: hariAtau(r.day, tglx), sub: `${nf(r.broker)} broker, ${nf(r.lot)} lot`, end: `${rpm(r.beli)}<small>jual ${rpm(r.jual)}</small>` })}</li>`).join('')}</ul>${x.rows.length > n ? `<div class="more"><span>${nf(n)} dari ${nf(x.rows.length)} hari</span><button type="button" class="link" data-do="brokerlagi:${esc(x.kode)}">Tampilkan lagi</button></div>` : ''}` : '<p class="say">Belum ada data broker buat emiten ini. Ambil dari Invezgo atau unggah filenya.</p>'}</div>`;
@@ -142,7 +142,7 @@ DET.eodbroker = kode => ({
 });
 ACT.brokerlagi = k => { (S.brokern ||= {})[k] = (S.brokern[k] || 20) + 60; $('insp').dataset.jaga = '1'; paintInsp(); };
 const tabelBroker = (l, siapa) => l.length ? tabelLebar(['Broker', 'Nilai', 'Lot', 'Frek', 'Rata-rata'], l.map(b => [`<b>${esc(b.code)}</b>`, rpm(b.val), nf(b.lot), b.freq ? nf(b.freq) : '-', b.avg ? nf(b.avg) : '-'])) : `<p class="say">Nggak ada ${siapa}.</p>`;
-DET.eodhari = s => { const [kode, t] = pisah(s); return { title: `${esc(kode)}, ${tgl(idx(t))}`, lebar: true, body: rinci('eod', { broker: kode, tanggal: t }, x => `<p class="say">${esc(x.nama)}, ${esc(x.sektor)}</p><div><h3>Pembeli terbesar (${x.beli.length})</h3>${tabelBroker(x.beli, 'pembeli')}</div><div><h3>Penjual terbesar (${x.jual.length})</h3>${tabelBroker(x.jual, 'penjual')}</div>`), foot: B('Hapus tanggal ini', `push:yakin:eod.broker:${kode}:${t}`, 'bad') + B('Kembali', S.stack.length > 1 ? 'pop' : 'close') }; };
+DET.eodhari = s => { const [kode, t] = pisah(s); return { title: `${esc(kode)}, ${tgl(idx(t))}`, lebar: true, body: rinciEod('eod', { broker: kode, tanggal: t }, x => `<p class="say">${esc(x.nama)}, ${esc(x.sektor)}</p><div><h3>Pembeli terbesar (${x.beli.length})</h3>${tabelBroker(x.beli, 'pembeli')}</div><div><h3>Penjual terbesar (${x.jual.length})</h3>${tabelBroker(x.jual, 'penjual')}</div>`), foot: B('Hapus tanggal ini', `push:yakin:eod.broker:${kode}:${t}`, 'bad') + B('Kembali', S.stack.length > 1 ? 'pop' : 'close') }; };
 YAKIN['eod.broker'] = s => { const [kode, t] = pisah(s), x = cariBaris('eodbroker', kode), semua = t === 'all'; return x?.hari && { judul: semua ? `Hapus semua data broker ${esc(kode)}?` : `Hapus data broker ${tgl(idx(t))}?`, isi: semua ? `Seluruh <b>${nf(x.bb)} baris</b> dari ${nf(x.hari)} hari bursa dihapus dari database, dan Terminal ${esc(kode)} dibangun ulang. Nggak bisa dibatalkan. Menariknya lagi memakai sekitar ${nf(x.hari)} token Invezgo.` : `Data broker <b>${esc(kode)}</b> tanggal ${thn(idx(t))} di semua pasar dihapus, dan Terminal ${esc(kode)} dibangun ulang. Nggak bisa dibatalkan. Menariknya lagi memakai 1 token Invezgo.`, tombol: 'Hapus data', lakukan: () => prosesData('broker.delete', { kode, tanggal: t }, `Data broker ${kode} ${semua ? 'semua tanggal' : tgl(idx(t))} dihapus`, 'eod') }; };
 F.broker = {
   judul: () => 'Ambil data broker', ambil: r => cariBaris('eodbroker', r), tombol: 'Cek biaya dulu', pesan: 'Diambil dari Invezgo, 1 token per emiten per hari bursa. Hari yang datanya sudah ada dilewati, jadi rentang panjang cuma memakai token buat yang bolong.',

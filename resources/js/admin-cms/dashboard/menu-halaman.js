@@ -68,14 +68,14 @@ function penulisKecil(id, v, x) {
   const isi_ = drafBagian(x)[id] ?? v, { html, utuh } = amankan(isi_), kode = !utuh || S.kodeTulis;
   return `<div class="penuh"><span class="label" id="${id}-l">Isi</span><div class="hal-alat" role="toolbar" aria-label="Format tulisan">${kode ? '' : ALAT_TULIS.map(([k, l, n]) => `<button type="button" class="btn kecil" data-do="kel:tulis:${k}" title="${n}" aria-label="${n}">${l}</button>`).join('')}${utuh ? `<button type="button" class="link" data-do="kel:tulis.kode:x">${kode ? 'Tampilan biasa' : 'Kode HTML'}</button>` : ''}</div>${utuh ? '' : '<p class="bantu">Isinya memuat kode yang nggak bisa ditampilkan di sini, jadi diubah lewat kode HTML-nya.</p>'}${kode ? '' : `<div class="hal-isi" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="${id}-l" data-kaya="${id}">${html}</div>`}<textarea class="in${kode ? ' kode' : ''}" id="${id}" rows="16" aria-labelledby="${id}-l" ${kode ? '' : 'hidden'}>${esc(v)}</textarea></div>`;
 }
-const simpanKaya = e => { const t = $(e.dataset.kaya); if (t) t.value = e.innerHTML === '<br>' ? '' : e.innerHTML; };
-document.addEventListener('input', e => { if (e.target.dataset?.kaya) simpanKaya(e.target); });
+const simpanTulis = e => { const t = $(e.dataset.kaya); if (t) t.value = e.innerHTML === '<br>' ? '' : e.innerHTML; };
+document.addEventListener('input', e => { if (e.target.dataset?.kaya) simpanTulis(e.target); });
 /* Tombol formatnya nggak boleh merebut kursor dari tulisan */
 document.addEventListener('mousedown', e => { if (e.target.closest?.('.hal-alat .btn')) e.preventDefault(); });
-document.addEventListener('paste', e => { const t = e.target.closest?.('[data-kaya]'), h = t && e.clipboardData?.getData('text/html'); if (!h) return; e.preventDefault(); const d = new DOMParser().parseFromString(amankan(h).html, 'text/html').body; for (const x of all('*', d)) { x.removeAttribute('style'); x.removeAttribute('class'); } document.execCommand('insertHTML', false, d.innerHTML); simpanKaya(t); });
+document.addEventListener('paste', e => { const t = e.target.closest?.('[data-kaya]'), h = t && e.clipboardData?.getData('text/html'); if (!h) return; e.preventDefault(); const d = new DOMParser().parseFromString(amankan(h).html, 'text/html').body; for (const x of all('*', d)) { x.removeAttribute('style'); x.removeAttribute('class'); } document.execCommand('insertHTML', false, d.innerHTML); simpanTulis(t); });
 AKSI.tulis = k => {
   const e = $('insp').querySelector('[data-kaya]'); if (!e) return; if (!e.contains(document.activeElement)) e.focus();
   if (k === 'link') { const u = prompt('Alamat linknya. Kosongkan buat melepas link.', 'https://'); if (u == null) return; const a = u.trim(); if (a && a !== 'https://' && !/^(https?:\/\/|mailto:|\/)/i.test(a)) return toast('Linknya harus diawali https://'); document.execCommand(a && a !== 'https://' ? 'createLink' : 'unlink', false, a); } else document.execCommand(...(/^(h2|h3|p)$/.test(k) ? ['formatBlock', false, `<${k}>`] : [k]));
-  simpanKaya(e);
+  simpanTulis(e);
 };
 AKSI['tulis.kode'] = () => { S.kodeTulis = !S.kodeTulis; tahan(); paintInsp(); };

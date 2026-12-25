@@ -672,7 +672,7 @@ class DasborData
     }
 
     /** Kata pertama nama tindakan => kelompoknya di halaman log */
-    public const JENIS_LOG = ['payment' => 'Pembayaran', 'promo' => 'Paket', 'package' => 'Paket', 'pool' => 'Honor', 'article' => 'Konten', 'artikel' => 'Konten', 'katalog' => 'Konten', 'research' => 'Konten', 'news' => 'News', 'mitra' => 'Mitra', 'team' => 'Tim', 'tim' => 'Tim', 'setting' => 'Sistem', 'page' => 'Sistem', 'target' => 'Sistem', 'member' => 'Member', 'account' => 'Member', 'emiten' => 'Emiten', 'master' => 'Emiten', 'rate' => 'Data', 'lapkeu' => 'Data', 'source' => 'Data', 'login' => 'Masuk', 'logout' => 'Masuk', 'aktivasi' => 'Member', 'eod' => 'Data', 'broker' => 'Data', 'rasio' => 'Data', 'sectors' => 'Data'];
+    public const JENIS_LOG = ['payment' => 'Pembayaran', 'promo' => 'Paket', 'package' => 'Paket', 'pool' => 'Honor', 'article' => 'Konten', 'artikel' => 'Konten', 'katalog' => 'Konten', 'research' => 'Konten', 'news' => 'News', 'mitra' => 'Mitra', 'team' => 'Tim', 'tim' => 'Tim', 'setting' => 'Sistem', 'page' => 'Sistem', 'target' => 'Sistem', 'member' => 'Member', 'account' => 'Member', 'emiten' => 'Emiten', 'master' => 'Emiten', 'rate' => 'Data', 'lapkeu' => 'Data', 'source' => 'Data', 'login' => 'Masuk', 'logout' => 'Masuk', 'aktivasi' => 'Member', 'eod' => 'Data', 'broker' => 'Data', 'rasio' => 'Data', 'sectors' => 'Data', 'makro' => 'Data', 'makrojadwal' => 'Data', 'brief' => 'Data', 'deskbrief' => 'Data', 'ownership' => 'Data', 'ubo' => 'Data', 'snap' => 'Data', 'rekap' => 'Data', 'order' => 'Portofolio', 'portfolio' => 'Portofolio', 'plan' => 'Portofolio', 'email' => 'Email', 'notifikasi' => 'Email'];
 
     public const LOG_LAIN = 'Lainnya';
 
