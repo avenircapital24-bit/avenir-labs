@@ -14,6 +14,9 @@ class ArticleViewLog extends Model
         static::creating(function ($log) {
             // Tanpa ini jamnya memakai jam server database (UTC), tujuh jam lebih awal dari jam tayang tulisannya
             $log->created_at ??= now();
+            if (! $log->user_id && \App\Services\Honor\HonorMitra::mesin(request()->userAgent())) {
+                $log->mesin = true;
+            }
             if (\App\Services\Honor\HonorMitra::lewatLink('a', (int) $log->article_id)) {
                 $log->lewat_link = true;
             }

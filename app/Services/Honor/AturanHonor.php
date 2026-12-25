@@ -144,6 +144,21 @@ final class AturanHonor
         return DB::table('honor_aturan')->where('jenis', $aturan->jenis)->where('berlaku_mulai', '<', $aturan->berlaku_mulai)->orderByDesc('berlaku_mulai')->orderByDesc('id')->first();
     }
 
+    /**
+     * Berapa tulisan di saldo yang ikut dihitung dan ambangnya. Tiap tulisan membawa aturannya sendiri, jadi ambang yang dinaikkan tidak menahan tulisan lama.
+     *
+     * @return array{0: int, 1: int}
+     */
+    public static function ambangSaldo(string $jenis, Collection $nilai, ?Collection $aturan = null): array
+    {
+        $aturan ??= DB::table('honor_aturan')->whereIn('id', $nilai->pluck('aturan_id')->unique())->get();
+        $per = $aturan->keyBy('id');
+        $pakai = $nilai->pluck('aturan_id')->unique()->map(fn ($i) => $per[$i] ?? null)->filter();
+        $ambang = $pakai->isEmpty() ? (int) (self::pada($jenis, now()) ?? self::menunggu($jenis))->ambang : (int) $pakai->min('ambang');
+
+        return [$nilai->filter(fn ($n) => ! $n->khusus || $per[$n->aturan_id]->khusus_dihitung)->count(), $ambang];
+    }
+
     /** Jumlah tulisan yang dihitung buat ambang pencairan */
     public static function hitungan(object $aturan, iterable $nilai): int
     {

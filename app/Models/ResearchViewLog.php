@@ -13,6 +13,9 @@ class ResearchViewLog extends Model
     protected static function booted(): void
     {
         static::creating(function ($log) {
+            if (! $log->user_id && \App\Services\Honor\HonorMitra::mesin(request()->userAgent())) {
+                $log->mesin = true;
+            }
             if (\App\Services\Honor\HonorMitra::lewatLink('r', (int) $log->research_id)) {
                 $log->lewat_link = true;
             }

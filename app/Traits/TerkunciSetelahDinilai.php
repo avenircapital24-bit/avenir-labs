@@ -4,6 +4,7 @@ namespace App\Traits;
 
 use App\Models\Research;
 use App\Services\Cms\JadwalTerbit;
+use App\Services\Cms\Tulisan;
 use App\Services\Honor\HonorMitra;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -40,6 +41,14 @@ trait TerkunciSetelahDinilai
         });
         static::deleting($jaga);
 
+        // Tanggal pertama kali dikirim, supaya draf lama yang baru dikirim memakai aturan yang berlaku sekarang
+        static::saved(function ($row) {
+            $jalan = ['published', 'approved', JadwalTerbit::STATUS, ...Tulisan::MENUNGGU];
+            if (in_array($row->status, $jalan) && ($row->wasRecentlyCreated || $row->wasChanged('status')) && ! $row->first_published_at && HonorMitra::mitra($row instanceof Research ? $row->author_id : $row->user_id)) {
+                HonorMitra::catatKirim($row instanceof Research ? 'r' : 'a', $row->getKey(), $row->created_at && ($row->wasRecentlyCreated || ! in_array($row->getOriginal('status'), [null, 'draft'])) ? min($row->created_at, now()) : now());
+            }
+        });
+
         static::updated(function ($row) {
             if (! $row->wasChanged(['status', 'pdf_path']) || ! ($n = $row->nilaiHonor())) {
                 return;
@@ -48,14 +57,14 @@ trait TerkunciSetelahDinilai
             if ($row->wasChanged('pdf_path')) {
                 $honor->catat('nilai', $n->id, 'pdf.diganti', null, null, ['versi_sha' => $n->versi_sha], auth()->user());
             }
-            $honor->selaraskan($n->jenis, $n->tulisan_id);
+            $honor->selaraskan($n->jenis, $n->tulisan_id, $row->wasChanged('status'));
         });
     }
 
     private static function jagaTerbit($row, ?string $asal, $pernahTayang): void
     {
         $riset = $row instanceof Research;
-        $lama = (object) ['id' => $row->getKey(), 'status' => $asal, 'first_published_at' => $pernahTayang, 'created_at' => $row->created_at, 'author_id' => $row->author_id, 'user_id' => $row->user_id];
+        $lama = (object) ['id' => $row->getKey(), 'status' => $asal, 'first_published_at' => $pernahTayang, 'created_at' => $row->created_at, 'published_at' => null, 'author_id' => $row->author_id, 'user_id' => $row->user_id];
         if (! app(HonorMitra::class)->bolehTerbit($riset ? 'r' : 'a', $lama)) {
             throw ValidationException::withMessages(['status' => 'Tulisan mitra harus disetujui nilainya dulu di dashboard sebelum terbit.']);
         }

@@ -132,7 +132,7 @@ const salin = async (t) => {
                       <button type="button" class="kotak shrink-0 border border-emerald-500/30 bg-emerald-600/10 font-semibold text-emerald-400" @click="salin(t)">{{ tersalin === t.id ? 'Tersalin' : 'Salin' }}</button>
                     </div>
                     <p v-if="tersalin === 'gagal' + t.id" class="mt-1 text-slate-400" role="status">Browser ini menolak salin otomatis. Tekan linknya, lalu salin sendiri.</p>
-                    <p class="mt-1 text-slate-400">Pembaca dari link ini dihitung sama seperti pembaca lain. Klik kamu sendiri nggak dihitung.</p>
+                    <p class="mt-1 text-slate-400">Pembaca dari link ini dihitung sama seperti pembaca lain. Klik kamu sendiri nggak dihitung selama kamu masuk dengan akunmu.</p>
                   </div>
                 </div>
               </div>

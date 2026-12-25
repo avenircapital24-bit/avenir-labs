@@ -115,6 +115,8 @@ class TindakanController extends Controller
         $this->rekam = new Rekam;
         try {
             $ref = DB::transaction(function () use ($request, $nama, $asal, $metode, $undo, $urung, $kunci) {
+                $this->sasaran = $this->balasan = [];
+                $this->rekam = new Rekam; // transaksinya bisa diulang kalau dua orang menyimpan bersamaan
                 $user = $request->user();
                 /* Kunci yang sama berarti tindakan yang sama dikirim ulang, misalnya karena koneksi putus. Jawabannya diulang, tindakannya tidak. */
                 $masuk = DB::table('cms_actions')->insertOrIgnore(['user_id' => $user->id, 'kunci' => $kunci, 'nama' => $nama, 'created_at' => now(), 'updated_at' => now()]);
@@ -135,7 +137,7 @@ class TindakanController extends Controller
                 ]);
 
                 return $ref->id;
-            });
+            }, 3);
         } catch (Tolak $e) {
             return $this->gagal($e->getMessage(), 409);
         } catch (ValidationException $e) {
@@ -174,6 +176,11 @@ class TindakanController extends Controller
         }
         DB::table('cms_actions')->where('id', $r->id)->update(['dibatalkan_at' => now()]);
         if (HonorMitra::aktif() && str_starts_with($asal, 'article.')) {
+            foreach (json_decode((string) $r->sebelum, true) ?: [] as $c) {
+                if (in_array($c['t'], ['articles', 'research']) && ($c['baru']['status'] ?? null) === 'published') {
+                    app(HonorMitra::class)->batalTayang($c['t'] === 'articles' ? 'a' : 'r', (int) $c['w']['id']);
+                }
+            }
             app(HonorMitra::class)->selaraskan();
         }
         $this->segarkan = (bool) preg_match('/^(article|news|setting|page|emiten|master|package|promo)/', $asal);
@@ -370,7 +377,10 @@ class TindakanController extends Controller
             }
         }
         $this->rekam->ubah($row->getTable(), ['id' => $row->id], $data);
-        app(HonorMitra::class)->selaraskan($jenis, $row->id);
+        if (HonorMitra::mitra($jenis === 'a' ? $row->user_id : $row->author_id) && in_array($row->status, [null, 'draft']) && ! $row->first_published_at) {
+            HonorMitra::catatKirim($jenis, $row->id, now()); // draf yang langsung diterbitkan tanpa dikirim dulu
+        }
+        app(HonorMitra::class)->selaraskan($jenis, $row->id, true);
         $this->segarkan = true;
     }
 

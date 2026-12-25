@@ -27,12 +27,14 @@ class RekapHonor
     {
         $nilai = DB::table('honor_nilai as n')->leftJoin('honor_batch as b', 'b.id', '=', 'n.batch_id')->when($userId, fn ($q) => $q->where('n.user_id', $userId))
             ->get(['n.*', 'b.status as batch_status', 'b.periode', 'b.tanggal_transfer'])->keyBy(fn ($n) => $n->jenis.$n->tulisan_id);
+        $kirim = DB::table('honor_kirim')->get()->mapWithKeys(fn ($k) => [$k->jenis.$k->tulisan_id => (string) $k->dikirim_at]);
+        $tim = DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')->whereIn('roles.name', ['admin', 'tim_internal'])->pluck('model_id')->flip();
         $status = ['published', 'scheduled', 'rejected', ...Tulisan::MENUNGGU];
         $rows = collect();
-        foreach (['r' => ['research', 'author_id', 'created_at'], 'a' => ['articles', 'user_id', 'coalesce(t.published_at, t.created_at)']] as $j => [$tabel, $penulis, $tayang]) {
+        foreach (['r' => ['research', 'author_id', 't.created_at'], 'a' => ['articles', 'user_id', 't.published_at']] as $j => [$tabel, $penulis, $tayang]) {
             $rows = $rows->concat(DB::table("$tabel as t")->join('partners as p', 'p.user_id', '=', "t.$penulis")->leftJoin('users as u', 'u.id', '=', "t.$penulis")->whereIn('t.status', $status)->when($userId, fn ($q) => $q->where("t.$penulis", $userId))
-                ->selectRaw("t.id, t.title, t.slug, t.status, t.created_at, t.$penulis as penulis, u.name as nama, ".($j === 'a' ? $tayang : 't.created_at').' as tayang')->distinct()->get()
-                ->map(fn ($t) => ['id' => $j.$t->id, 'j' => $j, 'judul' => (string) $t->title, 'kunci' => $t->penulis, 'nama' => $t->nama ?: 'Mitra', 'st' => $t->status, 'url' => $t->status === 'published' ? ($j === 'a' ? '/artikel/' : '/katalog/').$t->slug : null, 'masuk' => (string) $t->created_at, 'tayang' => $t->status === 'published' ? (string) $t->tayang : null]));
+                ->selectRaw("t.id, t.title, t.slug, t.status, t.created_at, t.first_published_at, t.$penulis as penulis, u.name as nama, coalesce(t.first_published_at, $tayang, t.created_at) as tayang".($j === 'a' ? ', t.published_at' : ''))->distinct()->get()
+                ->map(fn ($t) => ['id' => $j.$t->id, 'j' => $j, 'judul' => (string) $t->title, 'kunci' => $t->penulis, 'nama' => $t->nama ?: 'Mitra', 'st' => $t->status, 'url' => $t->status === 'published' ? ($j === 'a' ? '/artikel/' : '/katalog/').$t->slug : null, 'masuk' => HonorMitra::tanggalKirim($j, $t, $kirim[$j.$t->id] ?? ''), 'tim' => isset($tim[$t->penulis]), 'tayang' => $t->status === 'published' ? (string) $t->tayang : null]));
         }
         $ada = $rows->pluck('id')->flip();
         foreach ($nilai as $k => $n) {
@@ -66,9 +68,7 @@ class RekapHonor
         foreach (['r', 'a'] as $j) {
             $l = $tulisan->where('j', $j);
             $jml = fn (string ...$t) => $l->whereIn('tahap', $t);
-            $aturan = AturanHonor::pada($j, now()) ?? AturanHonor::menunggu($j);
-            $n = AturanHonor::hitungan($aturan, $jml('saldo')->pluck('n'));
-            $ambang = (int) $aturan->ambang;
+            [$n, $ambang] = AturanHonor::ambangSaldo($j, $jml('saldo')->pluck('n'), $this->semuaAturan ??= DB::table('honor_aturan')->get());
             $o[$j] = ['ambang' => $ambang, 'n' => $n, 'saldo' => (int) $jml('saldo')->sum(fn ($x) => $x['n']->honor), 'kurang' => max(0, $ambang - $n), 'nunggu' => $jml('tayang', 'hitung')->count(), 'belum' => $jml('belum', 'dinilai', 'revisi')->count(),
                 'siap' => (int) $jml('siap')->sum(fn ($x) => $x['n']->honor), 'dibayar' => (int) $jml('dibayar')->sum(fn ($x) => $x['n']->honor), 'nDibayar' => $jml('dibayar')->count()];
         }
@@ -79,6 +79,8 @@ class RekapHonor
     private ?Collection $aturan = null;
 
     private ?string $mulaiSistem = null;
+
+    private ?Collection $semuaAturan = null;
 
     private function pada(string $jenis, $waktu): ?object
     {
@@ -112,7 +114,7 @@ class RekapHonor
         if ($t['masuk'] && in_array($t['st'], Tulisan::MENUNGGU) && in_array($t['tahap'], ['belum', 'dinilai'])) {
             $o['target'] = $d->hari(HonorMitra::hariKerja(Carbon::parse($t['masuk']), self::HARI_QC));
         }
-        if ($t['st'] === 'published' && $t['tayang'] && in_array($t['tahap'], ['belum', 'dinilai', 'revisi']) && (string) $t['tayang'] >= ($this->mulaiSistem ??= (string) DB::table('honor_aturan')->min('created_at'))) {
+        if (empty($t['tim']) && $t['st'] === 'published' && $t['tayang'] && in_array($t['tahap'], ['belum', 'dinilai', 'revisi']) && (string) $t['tayang'] >= ($this->mulaiSistem ??= (string) DB::table('honor_aturan')->min('created_at'))) {
             $o['tanpaNilai'] = true; // tayang lewat jalur yang tidak melewati penjaga nilai
         }
         if (! $n) {
@@ -123,7 +125,7 @@ class RekapHonor
         return $o + [
             'no' => (int) $n->id, 'rev' => HonorMitra::rev($n), 'aturan' => (int) $n->aturan_id, 'aturanAsli' => $this->pada($n->jenis, $n->diterima_at)?->id, 'khusus' => (bool) $n->khusus, 'ketKhusus' => $n->khusus_catatan, 'akurasi' => $n->akurasi, 'analisis' => $n->analisis, 'originalitas' => $n->originalitas, 'penyajian' => $n->penyajian, 'kualitas' => $n->kualitas,
             'gate' => json_decode((string) $n->gate, true) ?: (object) [], 'kekuatan' => (string) $n->kekuatan, 'perbaikan' => (string) $n->perbaikan, 'catatan' => (string) $n->catatan, 'putaran' => (int) $n->putaran, 'final' => (bool) $n->perbaikan_final,
-            'setuju' => $d->hari($n->disetujui_at), 'versi' => $n->versi_sha ? substr($n->versi_sha, 0, 12) : null, 'mutu' => $n->honor_mutu, 'pembaca' => $n->pembaca, 'link' => $n->pembaca_link, 'peringkat' => $n->peringkat, 'peserta' => $n->peserta, 'skor' => $n->skor_pembaca, 'hPembaca' => $n->honor_pembaca, 'honor' => $n->honor,
+            'dikoreksi' => $n->pembaca_koreksi !== null, 'setuju' => $d->hari($n->disetujui_at), 'versi' => $n->versi_sha ? substr($n->versi_sha, 0, 12) : null, 'mutu' => $n->honor_mutu, 'pembaca' => $n->pembaca, 'link' => $n->pembaca_link, 'peringkat' => $n->peringkat, 'peserta' => $n->peserta, 'skor' => $n->skor_pembaca, 'hPembaca' => $n->honor_pembaca, 'honor' => $n->honor,
             'tanda' => json_decode((string) $n->tanda, true) ?: [], 'selesai' => $d->hari($n->final_at ?? $kira['selesai'] ?? null), 'kira' => $kira, 'batch' => $n->batch_id, 'periode' => $n->periode, 'transfer' => $d->hari($n->tanggal_transfer),
         ];
     }
@@ -159,8 +161,8 @@ class RekapHonor
     /** Rekap satu bulan dengan semua catatan yang diwajibkan pedoman halaman 5, tanpa data rekening */
     public function bulan(string $periode): Collection
     {
-        return DB::table('honor_batch as b')->join('honor_nilai as n', 'n.batch_id', '=', 'b.id')->leftJoin('partners as p', 'p.user_id', '=', 'b.user_id')->where('b.periode', $periode)->orderBy('b.nama_mitra')->orderBy('b.jenis')->orderBy('n.final_at')
-            ->get(['b.id as batch', 'b.jenis', 'b.nama_mitra', 'b.jumlah', 'b.total', 'b.status', 'b.target_transfer', 'b.tanggal_transfer', 'b.bukti_ref', 'b.bukti_path', 'p.id as mitra_id', 'n.tulisan_id', 'n.judul', 'n.kualitas', 'n.honor_mutu', 'n.pembaca', 'n.peringkat', 'n.peserta', 'n.skor_pembaca', 'n.honor_pembaca', 'n.honor', 'n.disetujui_at', 'n.terbit_at', 'n.url', 'n.final_at']);
+        return DB::table('honor_batch as b')->join('honor_nilai as n', 'n.batch_id', '=', 'b.id')->where('b.periode', $periode)->orderBy('b.nama_mitra')->orderBy('b.jenis')->orderBy('n.final_at')
+            ->get(['b.id as batch', 'b.jenis', 'b.nama_mitra', 'b.jumlah', 'b.total', 'b.status', 'b.target_transfer', 'b.tanggal_transfer', 'b.bukti_ref', 'b.bukti_path', DB::raw('(select min(p.id) from partners p where p.user_id = b.user_id) as mitra_id'), 'n.tulisan_id', 'n.judul', 'n.kualitas', 'n.honor_mutu', 'n.pembaca', 'n.peringkat', 'n.peserta', 'n.skor_pembaca', 'n.honor_pembaca', 'n.honor', 'n.disetujui_at', 'n.terbit_at', 'n.url', 'n.final_at']);
     }
 
     /* ---------- Halaman mitra ---------- */
