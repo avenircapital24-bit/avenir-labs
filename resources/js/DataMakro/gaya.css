@@ -54,6 +54,7 @@ body:has(.dm .dm-pasar) [data-app-topbar] { max-width: 1440px !important; margin
 [data-pj-isi], [data-banding-isi] { margin-bottom: 8px; }
 
 /* Grafik */
+.wl-svg svg { -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .wl-svg .dm-batas { stroke: var(--wl-redup); stroke-dasharray: 3 4; } .wl-svg .dm-ref { stroke: var(--wl-sedang); stroke-dasharray: 5 4; } .dm-ket-ref { color: var(--wl-sedang); } .dm-ket-ref::before { content: ''; display: inline-block; width: 14px; margin-right: 5px; vertical-align: middle; border-top: 2px dashed; }
 .wl-svg .dm-sudut { opacity: .8; } .wl-svg .dm-titik { fill: var(--wl-tinta); } .dm-lingkar { stroke: var(--wl-utama); stroke-width: 1.5; }
 .wl-svg .dm-titik, .wl-svg .dm-sudut.kiri, .dm-peta text { paint-order: stroke; stroke: var(--wl-dasar); stroke-width: 3px; stroke-linejoin: round; }

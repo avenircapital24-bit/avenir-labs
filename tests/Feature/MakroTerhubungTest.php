@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\MacroSeries;
+use App\Services\Makro\CatatanTarik;
 use App\Services\Makro\Domestik;
 use App\Services\Makro\Simpanan;
 use App\Services\Makro\SumberResmi;
@@ -147,5 +148,60 @@ class MakroTerhubungTest extends TestCase
 
         $this->sumber([]);
         $this->assertStringNotContainsString('rahasia-uji', SumberResmi::tarik()['BPS']);
+    }
+
+    public function test_ihsg_dan_arus_asing_memakai_data_bursa_yang_sudah_dicocokkan(): void
+    {
+        $bursa = Simpanan::bursa();
+        $this->assertSame([], array_filter(array_keys($bursa['ihsg']), fn ($d) => gmdate('N', strtotime("{$d} UTC")) > 5));
+
+        $kosong = ['ihsg' => [], 'asing' => []];
+        $kurs = array_filter(Simpanan::jisdor(), fn ($d) => $d <= '2026-12-02', ARRAY_FILTER_USE_KEY);
+        $Y = (new Domestik)->rakit(Domestik::denganBursa($this->dasar(), $bursa), [], $kurs, $kosong);
+        $arus = $Y['S']['flow'];
+        $this->assertEqualsWithDelta(-135.5, end($arus)[1], 0.1);
+        $this->assertEqualsWithDelta(-128.3, $Y['Q']['flow_ytd'], 0.1);
+        $this->assertEqualsWithDelta(29.1, $Y['Q']['ihsg_vol1y'], 0.1);
+        array_walk_recursive($Y, fn ($v, $k) => is_float($v) && $this->assertTrue(is_finite($v), (string) $k));
+
+        // Triliun diubah ke miliar, akhir pekan dibuang, dan yang satuannya tidak bisa dipastikan tidak dipakai.
+        $this->assertEquals(
+            ['2026-12-03' => -1420, '2026-12-04' => -512, '2026-12-08' => -200, '2026-12-09' => 77],
+            Domestik::arusAsing(['2026-12-03' => -1.42, '2026-12-04' => -512, '2026-12-05' => -3, '2026-12-07' => 5.0, '2026-12-08' => 900], ['2026-12-03' => -1390.0, '2026-12-04' => -480.0, '2026-12-08' => -200.0, '2026-12-09' => 77.0]),
+        );
+    }
+
+    public function test_riwayat_disisipkan_sekali_dan_kurva_memakai_tanggal_tiap_tenor(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-25 20:00', 'Asia/Jakarta'));
+        Simpanan::sisipkanRilis();
+        $this->assertGreaterThan(100, Simpanan::sisipkanRiwayat());
+        $jumlah = MacroSeries::count();
+        $this->assertSame(0, Simpanan::sisipkanRiwayat());
+        $this->assertSame($jumlah, MacroSeries::count());
+
+        $c = Domestik::isi()['E']['curve'];
+        $this->assertSame([1, 2, 3, 5, 10, 15, 20, 30], $c['ten']);
+        $this->assertEquals([7.7, 7.762, 7.99, 8.066, 8.15, 8.12, 8.08, 7.91], $c['now']);
+        $this->assertSame(['2026-12-23', '2026-12-23', '2026-12-23', '2026-12-23', '2026-12-23', '2026-12-18', '2026-12-18', '2026-12-21'], $c['tgl']);
+
+        // Tenor yang angkanya sudah lama dikosongkan, tidak diisi dari tenor sebelahnya.
+        Simpanan::simpan('sbn_10y', '2027-01-08', 8.2, 'Uji');
+        $c = Domestik::isi()['E']['curve'];
+        $this->assertSame([10], array_values(array_intersect_key($c['ten'], array_filter($c['now'], fn ($v) => $v !== null))));
+    }
+
+    public function test_hasil_penarikan_tiap_sumber_dicatat(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-24 18:00', 'Asia/Jakarta'));
+        CatatanTarik::simpan(['JISDOR' => 1, 'BPS' => 'dilewati, kunci belum diisi']);
+        $this->travelTo(Carbon::parse('2026-12-25 18:00', 'Asia/Jakarta'));
+        CatatanTarik::simpan(['JISDOR' => 'gagal: HTTP 500']);
+
+        $h = array_column(CatatanTarik::semua(), null, 'nama');
+        $this->assertSame('gagal', $h['JISDOR']['hasil']);
+        $this->assertSame(Carbon::parse('2026-12-24 18:00', 'Asia/Jakarta')->timestamp, $h['JISDOR']['sukses']);
+        $this->assertSame('dilewati', $h['BPS']['hasil']);
+        $this->assertNull($h['BPS']['sukses']);
     }
 }

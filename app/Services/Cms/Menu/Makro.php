@@ -5,12 +5,12 @@ namespace App\Services\Cms\Menu;
 use App\Http\Controllers\Admin\Cms\Tolak;
 use App\Http\Controllers\Admin\MacroController;
 use App\Models\MacroCalendar;
+use App\Services\Makro\CatatanTarik;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\Modul;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -49,6 +49,7 @@ class Makro extends Modul
             'jadwal' => $jadwal->take(self::JADWAL)->map(fn ($x) => $this->barisJadwal($x))->values()->all(),
             'jadwalPenuh' => $jadwal->count() > self::JADWAL,
             'fred' => filled(config('services.fred.key')),
+            'tarik' => CatatanTarik::semua(),
         ];
     }
 
@@ -116,17 +117,19 @@ class Makro extends Modul
         $this->balasan['baris'] = $this->baris($this->terbaru()->get($k['series_key']), $k);
     }
 
-    /** Perintahnya selalu dianggap selesai walaupun sumbernya nggak menjawab, jadi yang berhasil dihitung dari keluarannya */
+    /** Perintahnya selalu dianggap selesai walaupun sumbernya nggak menjawab, jadi hasilnya dibaca dari catatan tiap sumber */
     public function tarik(Request $r): void
     {
+        $mulai = now()->timestamp;
         $this->lama(MacroController::class, 'syncDaily');
-        preg_match_all('/^\s*\[OK\][^(]*\((?:\w+)\)/m', Artisan::output(), $m);
-        $n = count($m[0]);
-        if (! $n) {
-            throw new Tolak('Nggak ada angka yang masuk, TradingView dan FRED belum menjawab. Angka di situs nggak berubah.');
+        $sumber = collect(CatatanTarik::semua())->where('waktu', '>=', $mulai);
+        if (! $sumber->contains('hasil', 'berhasil')) {
+            throw new Tolak('Nggak ada angka yang masuk, semua sumbernya belum menjawab. Angka di situs nggak berubah.');
         }
+        $n = (int) $sumber->where('hasil', 'berhasil')->sum('baris');
         $this->balasan['masuk'] = $n;
-        $this->sasaran[] = $n.' seri';
+        $this->balasan['tarik'] = $sumber->values()->all();
+        $this->sasaran[] = $n.' angka';
     }
 
     /* ---------- Kalender ---------- */

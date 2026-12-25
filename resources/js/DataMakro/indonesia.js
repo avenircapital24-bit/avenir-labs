@@ -23,14 +23,17 @@ export const INFO = {
 
 export function buatIndonesia(ctx, { statis: X, live }) {
   const { S, Q, P, E } = X, akhir = a => a[a.length - 1], g = (h, n) => h.querySelector(`[data-g="${n}"]`), per = X.per;
+  // Penerbit tiap tenor: kuotasi harian DJPPR sepanjang 2026, lalu sumber angka terakhirnya di database.
+  const RIWAYAT_SBN = { 1: 'riwayat lama riset Avenir, sebagian titik 2025 dan 2026 masih dicocokkan', 5: 'sebelum 2026 riset Avenir' };
+  const sumberSbn = n => [...new Set([[5, 10, 15, 20].includes(n) ? 'DJPPR Kementerian Keuangan' : '', hidup(live, `sbn_${n}y`)?.source || '', { 1: RIWAYAT_SBN[1], 3: RIWAYAT_SBN[1], 30: RIWAYAT_SBN[1], 5: RIWAYAT_SBN[5], 10: RIWAYAT_SBN[5] }[n] || ''])].filter(Boolean).join(', ');
   const seri = buatSeri([
     ['bi', 'BI Rate', 'Suku bunga', [{ jenis: 'tangga' }], 'Bank Indonesia'], ['real', 'Suku bunga riil', 'Suku bunga', [{ isi: true, warna: K }], 'Bank Indonesia, BPS', { tanggal: hariBulan, nol: true }],
-    ['sbn', 'SBN 10 tahun', 'Suku bunga', [{ warna: B, celah: 45 }], 'pasar SBN', { toleransi: 30 }], ...[1, 3, 5, 30].map(n => ['sbn' + n, `SBN ${n} tahun`, 'Suku bunga', [{ warna: B }], 'pasar SBN', { toleransi: 30 }]),
-    ['sbnsl', 'Selisih SBN 10 dan 1 tahun', 'Suku bunga', [{ warna: K, isi: true }], 'pasar SBN', { teks: v => num(v, 0) + ' bp', sumbu: (v, d) => num(v, d), ubah: 'selisih', desimal: 0, satuanUbah: ' bp', nol: true }],
+    ['sbn', 'SBN 10 tahun', 'Suku bunga', [{ warna: B, celah: 45 }], sumberSbn(10), { toleransi: 30 }], ...[1, 3, 5, 15, 20, 30].filter(n => S['sbn' + n]?.length > 1).map(n => ['sbn' + n, `SBN ${n} tahun`, 'Suku bunga', [{ warna: B }], sumberSbn(n), { toleransi: 30 }]),
+    ['sbnsl', 'Selisih SBN 10 dan 1 tahun', 'Suku bunga', [{ warna: K, isi: true }], 'hitungan Avenir dari SBN 10 dan 1 tahun', { teks: v => num(v, 0) + ' bp', sumbu: (v, d) => num(v, d), ubah: 'selisih', desimal: 0, satuanUbah: ' bp', nol: true }],
     ['infl', 'Inflasi YoY', 'Ekonomi', [{ warna: M }], 'BPS', { tanggal: hariBulan, pita: TARGET }], ['gdp', 'PDB YoY', 'Ekonomi', [{ bulat: true }], 'BPS', { tanggal: hariKuartal, nol: true, toleransi: 60 }], ['m2', 'M2 YoY', 'Ekonomi', [{ warna: B }], 'Bank Indonesia', { tanggal: hariBulan }],
     ['pmi', 'PMI manufaktur', 'Aktivitas', [{ bulat: true }], 'S&P Global', { tanggal: hariBulan, ...poin(1), ref: [50, 'Batas ekspansi 50'] }], ['ikk', 'Keyakinan konsumen', 'Aktivitas', [{ bulat: true, warna: K }], 'Bank Indonesia', { tanggal: hariBulan, ...poin(1), ref: [100, 'Batas optimistis 100'] }],
     ['cadev', 'Cadangan devisa', 'Eksternal', [{ warna: K, isi: true }], 'Bank Indonesia', { tanggal: hariBulan, teks: v => `US$${num(v, 1)} miliar`, sumbu: num, ubah: 'persen' }], ['nd', 'Neraca perdagangan', 'Eksternal', [{ jenis: 'batang', warna: M, warnaPlus: N }], 'BPS', { tanggal: hariBulan, teks: v => `US$${num(v, 2)} miliar`, sumbu: num, ubah: 'selisih', desimal: 2 }],
-    ['ca', 'Transaksi berjalan', 'Eksternal', [{ jenis: 'batang', warna: M, warnaPlus: N }], 'Bank Indonesia', { tanggal: hariKuartal, teks: v => num(v, 1) + '% PDB', toleransi: 60 }], ['cds', 'CDS 5 tahun', 'Eksternal', [{ warna: M }], 'pasar CDS', { teks: v => num(v, 1) + ' bp', sumbu: num, ubah: 'selisih', satuanUbah: ' bp' }],
+    ['ca', 'Transaksi berjalan', 'Eksternal', [{ jenis: 'batang', warna: M, warnaPlus: N }], 'Bank Indonesia', { tanggal: hariKuartal, teks: v => num(v, 1) + '% PDB', toleransi: 60 }], ['cds', 'CDS 5 tahun', 'Eksternal', [{ warna: M }], [...new Set([hidup(live, 'cds_5y')?.source, 'riwayat riset Avenir'])].filter(Boolean).join(', '), { teks: v => num(v, 1) + ' bp', sumbu: num, ubah: 'selisih', satuanUbah: ' bp' }],
     ['idr', 'USD/IDR', 'Pasar', [{ warna: B, isi: true }], 'Bank Indonesia (JISDOR), Alpha Vantage', { teks: v => num(v, 0), sumbu: num, ubah: 'persen' }], ['ihsg', 'IHSG', 'Pasar', [{ isi: true }], 'BEI', { teks: v => num(v, 0), sumbu: num, ubah: 'persen' }],
     ['flow', 'Arus asing kumulatif', 'Pasar', [{ warna: M, isi: true }], 'BEI', { teks: v => `Rp${num(v, 1)} T`, sumbu: num, ubah: 'selisih', satuanUbah: ' T', nol: true }], ['emp', 'Tekanan valas (EMP)', 'Pasar', [{ jenis: 'batang', warna: B, warnaPlus: M }], 'hitungan Avenir', { tanggal: hariBulan, ...poin(2), ref: [E.emp.thr, `Ambang ${num(E.emp.thr, 0)}`] }],
   ].map(([id, nama, grup, s, sumber, o = {}]) => ({ id, nama, grup, sumber, ubah: 'bp', sumbu: (v, d) => num(v, d) + '%', ...o, seri: () => s.map(q => ({ nama, warna: H, ...q, titik: S[id] })) })), 'bi');
@@ -55,9 +58,9 @@ export function buatIndonesia(ctx, { statis: X, live }) {
   function indikator(h) {
     h.innerHTML = kartu('Indikator ekonomi', tabel(['Indikator', 'Terakhir', 'Sebelumnya', 'Perubahan', 'Periode'], barisIndikator(), 'Indikator ekonomi'), { aksi: '<button type="button" class="wl-tautan" data-csv="indikator">Unduh CSV</button>' }) +
       `<div class="wl-kisi dm-tiga">${kartu('Pertumbuhan dan inflasi', wadah('kuadran'))}${kartu('PMI manufaktur', wadah('pmi'))}${kartu('Neraca perdagangan', wadah('nd'))}</div>`;
-    kuadran(g(h, 'kuadran'), { titik: E.quad.map(q => ({ nama: hariKuartal(q[0]).replace(' 20', ' '), x: q[1], y: q[2] })), batas: [5, 2.5], sudut: ['Lambat, inflasi tinggi', 'Cepat, inflasi tinggi', 'Lambat, inflasi rendah', 'Cepat, inflasi rendah'], label: 'PDB dan inflasi per kuartal' });
+    kuadran(g(h, 'kuadran'), { titik: E.quad.map(q => ({ nama: hariKuartal(q[0]), x: q[1], y: q[2] })), batas: [5, 2.5], sudut: ['Lambat, inflasi tinggi', 'Cepat, inflasi tinggi', 'Lambat, inflasi rendah', 'Cepat, inflasi rendah'], label: 'PDB dan inflasi per kuartal' });
     deret(g(h, 'pmi'), { seri: [{ nama: 'PMI', warna: H, bulat: true, titik: S.pmi.slice(-13) }], teks: v => num(v, 1), sumbu: num, tanggal: hariBulan, ref: [50, 'Batas ekspansi 50'], label: 'PMI manufaktur' });
-    deret(g(h, 'nd'), { seri: [{ nama: 'Neraca', jenis: 'batang', warna: M, warnaPlus: N, titik: S.nd }], teks: v => `US$${num(v, 2)} miliar`, sumbu: num, tanggal: hariBulan, label: 'Neraca perdagangan' });
+    deret(g(h, 'nd'), { seri: [{ nama: 'Neraca', jenis: 'batang', warna: M, warnaPlus: N, titik: S.nd.slice(-13) }], teks: v => `US$${num(v, 2)} miliar`, sumbu: num, tanggal: hariBulan, label: 'Neraca perdagangan' });
   }
   /* Konsensus */
   const PJ = { infl: ['Inflasi', M, persen, hariBulan, [3, 6, 12]], gdp: ['PDB', H, persen, hariKuartal, [1, 2, 4]], idr: ['USD/IDR', B, v => num(v, 0), hariBulan, [3, 6, 12]] };
@@ -77,11 +80,14 @@ export function buatIndonesia(ctx, { statis: X, live }) {
   /* Obligasi */
   const barisSkenario = polos => { const f = polos ? v => v : v => warna(v), c = E.scen; return [['Durasi', ...c.dur.map(v => polos ? v : num(v, 2))], ...c.rows.map(([n, v]) => [n, ...v.map(f)]), ['Carry dan roll-down 12 bulan', ...c.carry.map(f)], ['Kenaikan imbal hasil impas (bp)', ...c.be.map(v => polos ? v : num(v, 0))]]; };
   function obligasi(h) {
-    const c = E.curve, i = c.now.map((v, k) => k).filter(k => c.now[k] != null), cds = hidup(live, 'cds_5y');
+    const c = E.curve, i = c.now.map((v, k) => k).filter(k => c.now[k] != null), cds = hidup(live, 'cds_5y'), isi = v => v == null ? '–' : persen(v), pendek = t => t ? tgl(t) : '';
+    // Tenor yang angkanya sudah lama tidak ikut digambar, tapi tetap tertulis di tabel dengan tanggalnya.
+    const tenor = c.ten.map((t, k) => { const s = hidup(live, `sbn_${t}y`); return [`<b>${t}Y</b>`, c.now[k] != null ? `<b>${persen(c.now[k])}</b>` : isi(s?.value), isi(c.w1[k]), isi(c.ytd[k]), c.tgl?.[k] ? tgl(c.tgl[k]) : s ? tgl(s.as_of_date) : '–', s && s.as_of_date === c.tgl?.[k] ? esc(s.source) : [5, 10, 15, 20].includes(t) && c.tgl?.[k] ? 'DJPPR Kementerian Keuangan' : esc(s?.source || '–')]; });
     h.innerHTML = utama(live, [['sbn_2y', 'SBN 2 tahun'], ['sbn_5y', 'SBN 5 tahun', 'sbn5'], ['sbn_10y', 'SBN 10 tahun', 'sbn'], ['indonia', 'INDONIA']]) +
-      `<div class="wl-dua">${kartu('Kurva SBN', wadah('kurva'), { ket: `per ${hariTgl(per.sbn)}` })}${kartu('CDS 5 tahun', cds ? wadah('cds') : kosong('Data CDS belum tersedia.'), cds ? { ket: `${nilaiHidup(cds)}, ${waktuHidup(cds)}` } : {})}</div>` +
+      `<div class="wl-dua">${kartu('Kurva SBN', wadah('kurva'), { ket: c.tgl ? `per ${tgl(c.tgl.filter(Boolean).sort().at(-1))}` : `per ${hariTgl(per.sbn)}` })}${kartu('CDS 5 tahun', cds ? wadah('cds') : kosong('Data CDS belum tersedia.'), cds ? { ket: `${nilaiHidup(cds)}, ${waktuHidup(cds)}` } : {})}</div>` +
+      (c.tgl ? kartu('Imbal hasil per tenor', tabel(['Tenor', 'Imbal hasil', 'Sepekan lalu', 'Akhir 2025', 'Per', 'Sumber'], tenor, 'Imbal hasil SBN per tenor')) : '') +
       kartu('Skenario kurva', tabel(['Perubahan harga, %', 'SBN 2Y', 'SBN 5Y', 'SBN 10Y'], barisSkenario().map(([n, ...v]) => [`<b class="dm-lipat">${n}</b>`, ...v]), 'Skenario kurva SBN'), { label: 'Simulasi', info: 'skenario', aksi: '<button type="button" class="wl-tautan" data-csv="skenario">Unduh CSV</button>' });
-    kurva(g(h, 'kurva'), { kategori: i.map(k => c.ten[k] + 'Y'), awal: i.findIndex(k => c.ten[k] === 10), seri: [['Terkini', c.now, H], ['Sepekan lalu', c.w1, K, true], ['Akhir 2025', c.ytd, B]].map(([nama, v, w, putus]) => ({ nama, warna: w, putus, nilai: i.map(k => v[k]) })), teks: persen, sumbu: (v, d) => num(v, d) + '%', label: 'Kurva imbal hasil SBN' });
+    kurva(g(h, 'kurva'), { kategori: i.map(k => c.ten[k] + 'Y'), awal: i.findIndex(k => c.ten[k] === 10), seri: [['Terkini', c.now, H, false, c.tgl], ['Sepekan lalu', c.w1, K, true, c.tglw1], ['Akhir 2025', c.ytd, B]].map(([nama, v, w, putus, per]) => ({ nama, warna: w, putus, nilai: i.map(k => v[k]), per: per && i.map(k => pendek(per[k])) })), teks: persen, sumbu: (v, d) => num(v, d) + '%', label: 'Kurva imbal hasil SBN' });
     if (cds) deret(g(h, 'cds'), { seri: [{ nama: 'CDS 5 tahun', warna: M, titik: S.cds.filter(p => p[0] >= Date.UTC(2025, 0, 1) / 864e5) }], teks: v => num(v, 1) + ' bp', sumbu: num, label: 'CDS Indonesia 5 tahun' });
   }
   /* Quant Lab */

@@ -15,7 +15,7 @@ const satuan = (v, u) => u === '%' ? num(v, 2) + '%' : u === 'IDR' ? num(v, 0) :
 export const nilaiHidup = s => satuan(s.value, s.unit);
 export const nilaiLalu = s => s.previous_value == null ? '–' : satuan(s.previous_value, s.unit);
 export const asal = s => esc(s.source || '').replace(/\s*\([^)]*\)/g, '');
-export const waktuHidup = s => s.frequency === 'daily' || !s.period_label ? tgl(s.as_of_date) : esc(s.period_label);
+export const waktuHidup = s => s.frequency === 'daily' || !s.period_label ? tgl(s.as_of_date) : esc(s.period_label.replace(/^Q([1-4]) 20(\d\d)$/, '$1Q$2'));
 
 /** Angka utama dari database. Yang belum diisi ditulis apa adanya. seri: deret yang dibuka saat angkanya ditekan. */
 export function utama(live, L) {

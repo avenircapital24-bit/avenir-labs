@@ -3,6 +3,7 @@
 namespace App\Services\Makro;
 
 use App\Http\Controllers\Admin\MacroController;
+use App\Models\MacroCalendar;
 use App\Models\MacroSeries;
 
 /**
@@ -13,9 +14,15 @@ class Simpanan
 {
     private const HARIAN = [
         'usdidr' => ['USD/IDR', 'domestik', 'IDR'],
+        'sbn_1y' => ['SBN 1 Tahun', 'domestik', '%'],
         'sbn_2y' => ['SBN 2 Tahun', 'domestik', '%'],
+        'sbn_3y' => ['SBN 3 Tahun', 'domestik', '%'],
         'sbn_5y' => ['SBN 5 Tahun', 'domestik', '%'],
         'sbn_10y' => ['SBN 10 Tahun', 'domestik', '%'],
+        'sbn_15y' => ['SBN 15 Tahun', 'domestik', '%'],
+        'sbn_20y' => ['SBN 20 Tahun', 'domestik', '%'],
+        'sbn_30y' => ['SBN 30 Tahun', 'domestik', '%'],
+        'cds_5y' => ['CDS Indonesia 5 Tahun', 'domestik', 'bp'],
         'indonia' => ['INDONIA', 'domestik', '%'],
         'ust_3m' => ['UST 3M Yield', 'global', '%'],
         'ust_2y' => ['UST 2Y Yield', 'global', '%'],
@@ -37,6 +44,30 @@ class Simpanan
         }
         foreach (array_filter(self::jisdor(), fn ($v, $d) => $d > '2026-12-02', ARRAY_FILTER_USE_BOTH) as $d => $v) {
             $n += (int) self::simpan('usdidr', $d, $v, 'Bank Indonesia (JISDOR)', null, null, null, false);
+        }
+
+        return $n;
+    }
+
+    /** Sisipkan riwayat per bulan, kuartal, dan hari yang sudah dicocokkan ke sumbernya, lalu jadwal RDG. Periode dan tanggal yang sudah ada dilewati. */
+    public static function sisipkanRiwayat(): int
+    {
+        $n = 0;
+        foreach (json_decode(file_get_contents(resource_path('data-makro/riwayat.json')), true, 512, JSON_THROW_ON_ERROR) as $r) {
+            $lalu = null;
+            foreach ($r['data'] as $bulan => $v) {
+                $harian = strlen($bulan) === 10;
+                $per = $harian ? $bulan : gmdate('Y-m-t', strtotime($bulan.'-01 UTC'));
+                $periode = $harian ? null : ($r['seri'] === 'current_account' ? 'Q'.intdiv((int) substr($bulan, 5, 2), 3).' '.substr($bulan, 0, 4) : self::namaBulan($per));
+                $n += (int) self::simpan($r['seri'], $per, $v, $r['sumber'], $periode, $lalu, trim($r['catatan'].' '.$r['url']), false);
+                $lalu = $v;
+            }
+        }
+        foreach (Domestik::RDG as [, $d]) {
+            if (! MacroCalendar::whereDate('event_date', $d)->where('region', 'domestik')->where(fn ($q) => $q->where('event_name', 'like', '%RDG%')->orWhere('event_name', 'like', '%BI%Rate%'))->exists()) {
+                MacroCalendar::create(['region' => 'domestik', 'event_date' => $d, 'event_name' => 'Keputusan BI Rate (RDG)', 'period_label' => self::namaBulan($d), 'impact' => 'high', 'source' => 'Bank Indonesia']);
+                $n++;
+            }
         }
 
         return $n;
@@ -80,6 +111,43 @@ class Simpanan
     public static function namaBulan(string $per): string
     {
         return self::BULAN[(int) substr($per, 5, 2) - 1].' '.substr($per, 0, 4);
+    }
+
+    /**
+     * Imbal hasil penutupan SUN seri acuan 5, 10, 15, dan 20 tahun, 31 Desember 2025 sampai 18 Desember 2026 (DJPPR).
+     *
+     * @return array<string, array<string, float>> kunci seri => tanggal => persen
+     */
+    public static function sbn(): array
+    {
+        $isi = [];
+        foreach (array_slice(file(resource_path('data-makro/sbn.csv'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES), 1) as $baris) {
+            $v = explode(',', $baris);
+            foreach (['sbn_5y', 'sbn_10y', 'sbn_15y', 'sbn_20y'] as $i => $k) {
+                if ($v[$i + 1] !== '') {
+                    $isi[$k][$v[0]] = (float) $v[$i + 1];
+                }
+            }
+        }
+
+        return $isi;
+    }
+
+    /**
+     * Penutupan IHSG dan beli bersih asing (Rp miliar) 1 September 2025 sampai 2 Desember 2026.
+     *
+     * @return array{ihsg: array<string, float>, asing: array<string, float>}
+     */
+    public static function bursa(): array
+    {
+        $isi = ['ihsg' => [], 'asing' => []];
+        foreach (array_slice(file(resource_path('data-makro/bursa.csv'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES), 1) as $baris) {
+            [$d, $i, $a] = explode(',', $baris);
+            $isi['ihsg'][$d] = (float) $i;
+            $isi['asing'][$d] = (float) $a;
+        }
+
+        return $isi;
     }
 
     /** Kurs JISDOR harian sejak Agustus 2025 yang ikut di repo. @return array<string, float> */

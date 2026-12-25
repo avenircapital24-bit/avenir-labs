@@ -113,7 +113,8 @@ class MenuMakroTest extends CmsTestCase
         Http::swap(new Factory);
         Http::fake(['scanner.tradingview.com/*' => Http::sequence()->push(['data' => []])->push(['data' => [['s' => 'FX_IDC:USDIDR', 'd' => ['USDIDR', 16300, .1]], ['s' => 'TVC:ID10Y', 'd' => ['ID10Y', 6.7, .1]]]]), '*' => Http::response([], 500)]);
         $this->lakukan('makro.sync')->assertStatus(409);
-        $this->lakukan('makro.sync', [], $this->tim)->assertOk()->assertJson(['masuk' => 2, 'urung' => false]);
+        $this->lakukan('makro.sync', [], $this->tim)->assertOk()->assertJson(['masuk' => 2, 'urung' => false])
+            ->assertJsonFragment(['nama' => 'TradingView', 'hasil' => 'berhasil'])->assertJsonFragment(['nama' => 'JISDOR', 'hasil' => 'gagal']);
         $this->assertDatabaseHas('macro_series', ['series_key' => 'usdidr', 'value' => 16300, 'status' => 'live']);
     }
 }
