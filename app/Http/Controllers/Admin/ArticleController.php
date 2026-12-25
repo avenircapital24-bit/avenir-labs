@@ -214,6 +214,10 @@ class ArticleController extends Controller
 
     public function approve(Article $article)
     {
+        if (! app(\App\Services\Honor\HonorMitra::class)->bolehTerbit('a', $article)) {
+            return redirect()->back()->with('error', 'Tulisan mitra harus disetujui nilainya dulu di dashboard baru sebelum terbit.');
+        }
+
         $article->update([
             'status' => 'published',
             'published_at' => $article->published_at ?? now(),

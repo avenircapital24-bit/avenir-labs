@@ -61,6 +61,7 @@ class TindakanTest extends CmsTestCase
         $this->bolakBalik('package.update', ['id' => 'pro_bulan', 'name' => 'Pro', 'price' => 300000, 'days' => 31, 'off' => 10, 'promo' => $besok, 'tampil' => true], 'subscription_packages', ['id' => 'pro_bulan'], ['name' => 'Pro', 'price' => 300000, 'duration_days' => 31]);
         $this->bolakBalik('promo.extend', ['paket' => ['pro_bulan'], 'sampai' => $besok], 'subscription_packages', ['id' => 'pro_bulan'], ['discount_end_at' => $besok.' 23:59:59']);
         $this->bolakBalik('target.set', ['nilai' => 50000000], 'settings', ['key' => 'cms_target_mrr'], ['value' => '50000000']);
+        config(['cms.honor_pedoman' => false]);
         $this->bolakBalik('pool.budget', ['bl' => 1, 'th' => 2027, 'total' => 5000000, 'catatan' => 'x'], 'pool_config', ['period_year' => 2027, 'period_month' => 1], ['pool_budget_idr' => 5000000]);
         $this->bolakBalik('lapkeu.read', ['ids' => [$lap], 'dibaca' => true], 'idx_financial_reports', ['id' => $lap], ['is_read' => 1]);
         $this->bolakBalik('master.update', ['id' => 'BBRI', 'nama' => 'Bank Rakyat Indonesia', 'sektor' => 'Financials', 'sub' => 'Bank'], 'master_stocks', ['code' => 'BBRI'], ['name' => 'Bank Rakyat Indonesia']);

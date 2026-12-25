@@ -13,7 +13,8 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  ExternalLink
+  ExternalLink,
+  Wallet
 } from '@lucide/vue';
 
 const page = usePage();
@@ -59,6 +60,7 @@ const navigationGroups = [
     items: [
       { name: 'Artikel Edukasi', href: route('mitra.articles.index'), icon: FileText, current: route().current('mitra.articles.*') },
       { name: 'Katalog Riset', href: route('mitra.researches.index'), icon: LibraryBig, current: route().current('mitra.researches.*') },
+      { name: 'Nilai dan honor', href: route('mitra.honor'), icon: Wallet, current: route().current('mitra.honor') },
     ]
   },
   {

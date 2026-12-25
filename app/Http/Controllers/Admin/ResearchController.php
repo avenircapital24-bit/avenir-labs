@@ -318,6 +318,10 @@ class ResearchController extends Controller
      */
     public function approve(Research $katalog_riset)
     {
+        if (! app(\App\Services\Honor\HonorMitra::class)->bolehTerbit('r', $katalog_riset)) {
+            return redirect()->back()->with('error', 'Tulisan mitra harus disetujui nilainya dulu di dashboard baru sebelum terbit.');
+        }
+
         $katalog_riset->update([
             'status' => 'published',
             'rejection_reason' => null
