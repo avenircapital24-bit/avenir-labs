@@ -105,6 +105,17 @@ return [
 
     'watchlist' => [
         'tesis_coming_soon' => env('WATCHLIST_TESIS_COMING_SOON'),
+        // 2 = halaman sebelumnya, 3 = halaman yang membaca database. Tidak diisi: 3 di demo.researchavenir.com, 2 di tempat lain.
+        'versi' => env('WATCHLIST_VERSI'),
+        // Aturan simulasi Avenir Picks. Mengubah salah satunya membuat buku trade baru dengan nomor versi berikutnya.
+        'picks' => [
+            // Harga pertama yang dibaca. Simulasi selalu mulai 3 Jan 2025, riwayat lebih panjang membuka sinyal lebih awal.
+            'riwayat_sejak' => env('WATCHLIST_PICKS_RIWAYAT_SEJAK', '2025-01-02'),
+            // true: hari suspensi (volume nol) ikut dihitung di ATR dan SL. false: dilewati.
+            'hitung_suspensi' => filter_var(env('WATCHLIST_PICKS_HITUNG_SUSPENSI', false), FILTER_VALIDATE_BOOLEAN),
+            // Selama false, tab Picks menandai angkanya sebagai angka uji dan bukan tab pertama yang terbuka.
+            'aturan_final' => filter_var(env('WATCHLIST_PICKS_ATURAN_FINAL', false), FILTER_VALIDATE_BOOLEAN),
+        ],
     ],
 
     'order_desk_agent' => [
