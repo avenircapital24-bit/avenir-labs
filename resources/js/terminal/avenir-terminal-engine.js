@@ -1193,10 +1193,7 @@ function fetchRealFinancialsFor(code, callback) {
       if (typeof window !== 'undefined' && window.FINDATA && window.FINDATA.fin && window.FINDATA.fin[code]) {
         delete window.FINDATA.fin[code];
       }
-      if (typeof FCH !== 'undefined') {
-        FCH.is = null; FCH.bs = null; FCH.cf = null; FCH.ft = null; FCH.ix = null;
-        FCH._is = null; FCH._bs = null; FCH._cf = null; FCH._ft = null; FCH._ix = null;
-      }
+      if (typeof _finDestroyCharts === 'function') _finDestroyCharts();
       if (typeof drawIncome === 'function') drawIncome(code);
       if (typeof drawBalance === 'function') drawBalance(code);
       if (typeof drawCashflow === 'function') drawCashflow(code);
@@ -14350,6 +14347,9 @@ function wireValTabs() {
     const g = document.getElementById(id);
     if (!g || g.dataset.wired) return;
     g.dataset.wired = '1';
+    // tombol baru kembali ke pilihan bawaan; samakan state agar label dan isi grafik cocok
+    const on = g.querySelector('button.on');
+    if (on) VAL[key] = on.dataset.m || on.dataset.p || on.dataset.b || on.dataset.lvl;
     g.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       [...g.children].forEach(x => x.classList.remove('on')); b.classList.add('on');
@@ -14377,6 +14377,7 @@ function AvMini(canvas, opt) {
     fmt: (opt && opt.fmt) || (v => v),
     fmt2: (opt && opt.fmt2) || null,
     onInfo: (opt && opt.onInfo) || null,
+    dead: false,
   };
   const CLR = {
     bg: 'transparent',
@@ -14451,6 +14452,7 @@ function AvMini(canvas, opt) {
   }
 
   function draw() {
+    if (S.dead) return;
     const dpr = window.devicePixelRatio || 1;
     if (S.dpr !== dpr || cv.width !== Math.round(W() * dpr) || cv.height !== Math.round(H() * dpr)) {
       S.dpr = dpr; cv.width = Math.round(W() * dpr); cv.height = Math.round(H() * dpr);
@@ -14538,11 +14540,14 @@ function AvMini(canvas, opt) {
   }
 
   // Pastikan canvas mendukung gesture swipe horizontal tanpa bentrok dengan scroll vertikal halaman
-  try { cv.style.touchAction = 'pan-y'; } catch (e) {}
+  // Ukuran ditulis di elemennya juga: tanpa ini, selama CSS Terminal belum datang
+  // draw() dan ResizeObserver saling membesarkan kanvas sampai melewati batas peramban.
+  try { cv.style.touchAction = 'pan-y'; cv.style.width = '100%'; cv.style.height = '100%'; } catch (e) {}
 
   const pos = e => { const r = cv.getBoundingClientRect(); return e.clientX - r.left; };
   cv.addEventListener('mousedown', e => { S.drag = { x: pos(e), i0: S.i0, i1: S.i1 }; cv.style.cursor = 'grabbing'; });
-  window.addEventListener('mouseup', () => { if (S.drag) { S.drag = null; cv.style.cursor = 'crosshair'; } });
+  const lepasSeret = () => { if (S.drag) { S.drag = null; cv.style.cursor = 'crosshair'; } };
+  window.addEventListener('mouseup', lepasSeret);
   cv.addEventListener('mouseleave', () => { S.cross = null; draw(); });
   cv.addEventListener('mousemove', e => {
     const x = pos(e);
@@ -14680,6 +14685,8 @@ function AvMini(canvas, opt) {
   }, { passive: false });
   cv.addEventListener('dblclick', () => { S.i1 = S.labels.length; S.i0 = 0; clamp(); draw(); });
 
+  // HP dapat membuang isi kanvas saat memori penuh; gambar lagi setelah dipulihkan
+  cv.addEventListener('contextrestored', draw);
   window.addEventListener('resize', draw);
   const ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => draw()) : null;
   if (ro) ro.observe(cv);
@@ -14701,6 +14708,13 @@ function AvMini(canvas, opt) {
       draw();
     },
     draw, state: S,
+    destroy() {
+      S.dead = true;
+      S.onInfo = null;
+      window.removeEventListener('resize', draw);
+      window.removeEventListener('mouseup', lepasSeret);
+      if (ro) ro.disconnect();
+    },
   };
 }
 
@@ -14721,6 +14735,17 @@ window.shiftTerminalChart = function(chartId, dir) {
     ch.shift(dir === 'left' ? -2 : 2);
   }
 };
+
+/* Lepas kelima grafik kartu Fundamental. Halaman Terminal dipasang ulang tanpa
+   memuat ulang mesin ini, jadi grafik lama masih memegang kanvas yang sudah
+   dibuang. drawIncome() dkk. membuat grafik baru di kanvas yang sedang tampil. */
+function _finDestroyCharts() {
+  ['is', 'bs', 'cf', 'ft', 'ix'].forEach(k => {
+    if (FCH[k]) FCH[k].destroy();
+    FCH[k] = null;
+    FCH['_' + k] = null;
+  });
+}
 
 function _finClearAll() {
   if (typeof FCH !== 'undefined') {
@@ -15740,6 +15765,8 @@ function wireFinCards() {
   const bind = (id, key, fn) => {
     const g = document.getElementById(id); if (!g || g.dataset.wired) return;
     g.dataset.wired = '1';
+    const on = g.querySelector('button.on');   // samakan state dengan tombol yang menyala
+    if (on) FCH[key] = on.dataset.m;
     g.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       [...g.children].forEach(x => x.classList.remove('on')); b.classList.add('on');
@@ -15752,6 +15779,8 @@ function wireFinCards() {
   const bindB = (id, key, fn) => {
     const g = document.getElementById(id); if (!g || g.dataset.wired) return;
     g.dataset.wired = '1';
+    const on = g.querySelector('button.on');
+    if (on) FCH[key] = on.dataset.b;
     g.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       [...g.children].forEach(x => x.classList.remove('on')); b.classList.add('on');
@@ -15960,6 +15989,7 @@ function bootTerminal(){
     }
     try {
       if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) AVC.destroy(); AVC = null; }
+      _finDestroyCharts();
       const chartObjs = [
         typeof RSK !== 'undefined' ? RSK : null,
         typeof TRX !== 'undefined' ? TRX : null,
