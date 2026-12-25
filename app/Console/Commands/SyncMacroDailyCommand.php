@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\MacroSeries;
+use App\Services\Makro\SumberResmi;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -10,24 +11,42 @@ use Illuminate\Support\Facades\Log;
 class SyncMacroDailyCommand extends Command
 {
     protected $signature = 'macro:sync-daily {--history=30 : Jumlah observasi historis FRED yang diambil}';
-    protected $description = 'Sinkronisasi data makro harian dari TradingView Scanner (domestik) dan FRED API (global) tanpa data dummy';
+    protected $description = 'Sinkronisasi data makro: sumber resmi (BI, US Treasury, New York Fed, BLS, BPS), lalu TradingView dan FRED untuk seri yang belum punya sumber resmi';
 
     public function handle(): int
     {
-        $today = now()->toDateString();
         $historyLimit = max(2, (int) $this->option('history'));
 
         $this->info('Memulai sinkronisasi seri makro harian...');
 
-        // 1. TradingView Global Scanner untuk Domestik (SBN 5Y, SBN 10Y, USD/IDR)
+        // 1. Sumber resmi. Yang gagal dilewati, angka lamanya tetap tampil.
+        $resmi = SumberResmi::tarik();
+        foreach ($resmi as $nama => $n) {
+            $this->line("  {$nama}: ".(is_int($n) ? "{$n} baris baru" : $n));
+        }
+
+        // 2. TradingView Global Scanner untuk SBN 5Y dan 10Y, ditambah USD/IDR bila JISDOR gagal ditarik.
+        // Angkanya dicatat pada hari kerja terakhir menurut JISDOR, jadi hari libur tidak melahirkan baris baru.
+        $kurs = is_int($resmi['JISDOR']) ? MacroSeries::where('series_key', 'usdidr')->where('source', 'like', '%JISDOR%')->max('as_of_date') : null;
+        $jam = now()->timezone('Asia/Jakarta');
+        $hariKerja = $kurs ? substr((string) $kurs, 0, 10) : $jam->toDateString();
+        // Sesi hari itu harus sudah selesai dan sesi berikutnya belum mulai. Tanpa JISDOR, hanya hari kerja sesudah pukul 17.00.
+        $sudahTutup = $hariKerja === $jam->toDateString() ? $jam->isWeekday() && $jam->hour >= 17 : $jam->isWeekend() || $jam->hour < 9 || $jam->hour >= 17;
         $tvMap = [
             'TVC:ID05Y' => ['key' => 'sbn_5y', 'label' => 'SBN 5 Tahun', 'unit' => '%', 'optional' => false],
             'TVC:ID10Y' => ['key' => 'sbn_10y', 'label' => 'SBN 10 Tahun', 'unit' => '%', 'optional' => false],
             'FX_IDC:USDIDR' => ['key' => 'usdidr', 'label' => 'USD/IDR', 'unit' => 'IDR', 'optional' => false],
         ];
 
+        if ($kurs) {
+            unset($tvMap['FX_IDC:USDIDR']);
+        }
+
         $tvFetchedKeys = [];
         try {
+            if (! $sudahTutup) {
+                throw new \RuntimeException('pasar belum tutup, SBN tidak diambil');
+            }
             $res = Http::timeout(12)
                 ->withHeaders(['User-Agent' => 'Mozilla/5.0'])
                 ->post('https://scanner.tradingview.com/global/scan', [
@@ -46,18 +65,22 @@ class SyncMacroDailyCommand extends Command
                     $meta = $tvMap[$sym];
                     $close = (float) $vals[1];
                     $prev = MacroSeries::where('series_key', $meta['key'])
-                        ->where('as_of_date', '<', $today)
+                        ->whereDate('as_of_date', '<', $hariKerja)
                         ->orderByDesc('as_of_date')
                         ->value('value');
 
+                    if (MacroSeries::where('series_key', $meta['key'])->whereDate('as_of_date', $hariKerja)->where(fn ($q) => $q->whereNotNull('updated_by')->orWhere('source', 'not like', 'TradingView%'))->exists()) {
+                        continue;
+                    }
+
                     MacroSeries::updateOrCreate(
-                        ['series_key' => $meta['key'], 'as_of_date' => $today],
+                        ['series_key' => $meta['key'], 'as_of_date' => $hariKerja],
                         [
                             'label' => $meta['label'],
                             'region' => 'domestik',
                             'frequency' => 'daily',
                             'unit' => $meta['unit'],
-                            'period_label' => $today,
+                            'period_label' => $hariKerja,
                             'value' => $close,
                             'previous_value' => $prev,
                             'source' => 'TradingView EOD',
@@ -67,7 +90,7 @@ class SyncMacroDailyCommand extends Command
                         ]
                     );
                     $tvFetchedKeys[] = $meta['key'];
-                    $this->line("  [OK] {$meta['label']} ({$meta['key']}): {$close} {$meta['unit']} ({$today})");
+                    $this->line("  [OK] {$meta['label']} ({$meta['key']}): {$close} {$meta['unit']} ({$hariKerja})");
                 }
             } else {
                 Log::warning('MacroSync: TradingView HTTP ' . $res->status());
@@ -106,7 +129,7 @@ class SyncMacroDailyCommand extends Command
             }
         }
 
-        // 2. FRED API untuk Global Harian (UST 3M-30Y, VIX, T10Y2Y, Broad Dollar, WTI)
+        // 3. FRED API untuk VIX, Broad Dollar, dan WTI. Imbal hasil UST ikut dari sini hanya bila US Treasury gagal ditarik.
         $fredKey = (string) config('services.fred.key');
         if ($fredKey === '') {
             $this->warn('FRED_API_KEY belum dikonfigurasi di .env — seri global dilewati.');
@@ -124,6 +147,10 @@ class SyncMacroDailyCommand extends Command
             'DTWEXBGS' => ['key' => 'dxy_broad', 'label' => 'Broad Dollar Index', 'unit' => 'pts'],
             'DCOILWTICO' => ['key' => 'wti', 'label' => 'WTI Crude Oil', 'unit' => 'US$/bbl'],
         ];
+
+        if (is_int($resmi['US Treasury'])) {
+            $fredMap = array_filter($fredMap, fn ($m) => ! str_starts_with($m['key'], 'ust_') && $m['key'] !== 't10y2y');
+        }
 
         foreach ($fredMap as $seriesId => $meta) {
             try {

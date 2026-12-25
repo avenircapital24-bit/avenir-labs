@@ -108,6 +108,8 @@ class MenuMakroTest extends CmsTestCase
     public function test_tarik_harian_menghitung_yang_benar_benar_masuk(): void
     {
         config(['services.fred.key' => '']);
+        // Imbal hasil SBN baru diambil sesudah pasar tutup.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-22 18:00', 'Asia/Jakarta'));
         Http::swap(new Factory);
         Http::fake(['scanner.tradingview.com/*' => Http::sequence()->push(['data' => []])->push(['data' => [['s' => 'FX_IDC:USDIDR', 'd' => ['USDIDR', 16300, .1]], ['s' => 'TVC:ID10Y', 'd' => ['ID10Y', 6.7, .1]]]]), '*' => Http::response([], 500)]);
         $this->lakukan('makro.sync')->assertStatus(409);

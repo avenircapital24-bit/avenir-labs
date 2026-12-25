@@ -1,0 +1,151 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\MacroSeries;
+use App\Services\Makro\Domestik;
+use App\Services\Makro\Simpanan;
+use App\Services\Makro\SumberResmi;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class MakroTerhubungTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function dasar(): array
+    {
+        return json_decode(file_get_contents(resource_path('data-makro/domestik.json')), true);
+    }
+
+    /** Angka acuan PRD per 2 Desember 2026. Kursnya JISDOR, jadi turunan kurs boleh berbeda tipis. */
+    public function test_hitungan_ulang_cocok_dengan_angka_acuan_prd(): void
+    {
+        $X = $this->dasar();
+        $kurs = array_filter(Simpanan::jisdor(), fn ($d) => $d <= '2026-12-02', ARRAY_FILTER_USE_KEY);
+        $Y = (new Domestik)->rakit($X, [], $kurs, ['ihsg' => [], 'asing' => []]);
+
+        foreach (['ihsg', 'ihsg_1m', 'ihsg_ytd', 'ihsg_1y', 'ihsg_z', 'ihsg_pct', 'ihsg_vol20', 'ihsg_vol60', 'ihsg_vol1y', 'dd', 'peak', 'peak_d', 'corr_flow', 'flow_ytd', 'real_bi', 'sbn', 'ust', 'spread', 'real_sbn', 'm2', 'cadev'] as $k) {
+            $this->assertEquals($X['Q'][$k], $Y['Q'][$k], "Q.{$k}");
+        }
+        foreach (['bi' => 6, 'base' => 5, 'r1' => 4.5, 'r2' => 5.5] as $k => $v) {
+            $this->assertEquals($v, $Y['Q']['taylor'][$k], "Taylor {$k}");
+        }
+        foreach (['last', 'avg3', 'thr', 'pct', 'n_ep', 'lastk', 'w'] as $k) {
+            $this->assertEquals($X['E']['emp'][$k], $Y['E']['emp'][$k], "Tekanan valas {$k}");
+        }
+        foreach (['hike' => 4, 'cut' => 14, 'hold' => 82] as $k => $v) {
+            $this->assertEquals($v, $Y['E']['bi_prob'][$k], "Peluang RDG {$k}");
+        }
+        $this->assertEquals($X['E']['scen'], $Y['E']['scen']);
+        $this->assertEquals($X['E']['quad'], $Y['E']['quad']);
+        $this->assertEqualsWithDelta(0.51, $Y['E']['stress']['last'], 0.05);
+        $this->assertEqualsWithDelta(18390, $Y['Q']['idr'], 40);
+    }
+
+    public function test_rilis_resmi_hanya_menambah_dan_tidak_menimpa_isian_admin(): void
+    {
+        MacroSeries::create(['series_key' => 'cpi_yoy', 'label' => 'Inflasi', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => '%', 'period_label' => 'Nov 2026', 'as_of_date' => '2026-12-01', 'value' => 9.99, 'source' => 'Isian tim', 'status' => 'manual', 'is_optional' => false]);
+
+        $this->assertGreaterThan(30, Simpanan::sisipkanRilis());
+        $jumlah = MacroSeries::count();
+        $this->assertSame(0, Simpanan::sisipkanRilis());
+        $this->assertSame($jumlah, MacroSeries::count());
+        $this->assertSame([9.99], MacroSeries::where('series_key', 'cpi_yoy')->where('period_label', 'Nov 2026')->pluck('value')->map(fn ($v) => (float) $v)->all());
+        $this->assertSame(0, MacroSeries::whereNull('value')->orWhereNull('source')->orWhereNull('as_of_date')->count());
+
+        $this->assertFalse(Simpanan::simpan('cpi_yoy', '2026-12-01', 3.01, 'BPS', 'Nov 2026'));
+    }
+
+    public function test_data_baru_masuk_ke_hitungan_dan_rdg_berikutnya(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-25 20:00', 'Asia/Jakarta'));
+        Simpanan::sisipkanRilis();
+        $Y = Domestik::isi();
+
+        $this->assertEquals(6.25, $Y['Q']['taylor']['bi']);
+        $this->assertEquals(3.24, $Y['Q']['real_bi']);
+        $this->assertEquals(147.9, $Y['Q']['cadev']);
+        $this->assertSame('2026-12-23', $Y['Q']['idr_d']);
+        $this->assertSame(['2027-01-19', '2027-01-20'], $Y['E']['bi_prob']['rdg']);
+        $this->assertSame(100, (int) round($Y['E']['bi_prob']['hike'] + $Y['E']['bi_prob']['hold'] + $Y['E']['bi_prob']['cut']));
+    }
+
+    private function sumber(array $palsu): void
+    {
+        Http::swap(new Factory);
+        Http::fake($palsu + ['*' => Http::response('rusak', 500)]);
+    }
+
+    public function test_sumber_resmi_masuk_dan_yang_gagal_tidak_menambah_angka(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-25 18:00', 'Asia/Jakarta'));
+        config(['services.bps.key' => '']);
+        $this->sumber([
+            '*getSubKursJisdor3*' => Http::response('<Table><jual_subkursasing>18442.0000</jual_subkursasing><tgl_subkursasing>2026-12-23T00:00:00+07:00</tgl_subkursasing></Table>'),
+            '*bi-rate.aspx' => Http::response('<table><tr><td>16 Desember 2026</td><td>6,25%</td></tr><tr><td>18 November 2026</td><td>6.00 %</td></tr></table>'),
+            '*effr/search.json*' => Http::response(['refRates' => [['effectiveDate' => '2026-12-23', 'type' => 'EFFR', 'percentRate' => 4.14]]]),
+            'home.treasury.gov/*' => Http::response('<entry><d:NEW_DATE m:type="Edm.DateTime">2026-12-24T00:00:00</d:NEW_DATE><d:BC_2YEAR m:type="Edm.Double">4.85</d:BC_2YEAR><d:BC_10YEAR m:type="Edm.Double">5.04</d:BC_10YEAR><d:BC_30YEARDISPLAY>0</d:BC_30YEARDISPLAY></entry>'),
+            'api.bls.gov/*' => Http::response(['status' => 'REQUEST_SUCCEEDED', 'Results' => ['series' => [
+                ['seriesID' => 'CUUR0000SA0', 'data' => [['year' => '2026', 'period' => 'M11', 'value' => '336.12'], ['year' => '2026', 'period' => 'M10', 'value' => '-'], ['year' => '2025', 'period' => 'M11', 'value' => '324.19']]],
+                ['seriesID' => 'LNS14000000', 'data' => [['year' => '2026', 'period' => 'M11', 'value' => '4.0']]],
+            ]]]),
+        ]);
+        $h = SumberResmi::tarik();
+
+        $this->assertSame(['JISDOR' => 1, 'BI-Rate' => 2, 'US Treasury' => 3, 'New York Fed' => 1, 'BLS' => 2], array_diff_key($h, ['INDONIA' => 1, 'BPS' => 1]));
+        $this->assertStringStartsWith('gagal', $h['INDONIA']);
+        $this->assertStringStartsWith('dilewati', $h['BPS']);
+        $this->assertSame(0, MacroSeries::whereIn('series_key', ['indonia', 'ust_30y', 'cpi_yoy'])->count());
+        $this->assertDatabaseHas('macro_series', ['series_key' => 'us_cpi_yoy', 'period_label' => 'Nov 2026', 'value' => 3.68]);
+        $this->assertDatabaseHas('macro_series', ['series_key' => 't10y2y', 'value' => 0.19]);
+        $this->assertDatabaseHas('macro_series', ['series_key' => 'bi_rate', 'value' => 6.25, 'previous_value' => 6]);
+
+        // Menarik ulang tidak menggandakan baris, dan angka yang tidak wajar ditolak.
+        $n = MacroSeries::count();
+        SumberResmi::tarik();
+        $this->assertSame($n, MacroSeries::count());
+        $this->sumber(['*bi-rate.aspx' => Http::response('<td>17 Desember 2026</td><td>62,50%</td>')]);
+        $this->assertStringContainsString('di luar batas wajar', SumberResmi::tarik()['BI-Rate']);
+        $this->assertSame($n, MacroSeries::count());
+    }
+
+    public function test_bps_dipakai_hanya_bila_cocok_dengan_riwayat_dan_kuncinya_tidak_bocor(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-25 18:00', 'Asia/Jakarta'));
+        config(['services.bps.key' => 'rahasia-uji']);
+        $r = Domestik::riwayat(['cpi_yoy' => 'infl'])['cpi_yoy'];
+        $isi = function (float $geser) use ($r) {
+            return function ($req) use ($r, $geser) {
+                preg_match('#/var/(\d+)/th/(\d+)#', $req->url(), $m);
+                if ($m[1] !== '2263') {
+                    return Http::response(['datacontent' => []]);
+                }
+                $d = [];
+                foreach (range(1, 12) as $b) {
+                    $k = sprintf('%04d-%02d', $m[2] + 1900, $b);
+                    if (isset($r[$k])) {
+                        $d['9999'.$m[1].'0'.$m[2].$b] = $r[$k] + $geser;
+                    } elseif ($k === '2026-11') {
+                        $d['9999'.$m[1].'0'.$m[2].$b] = 3.01;
+                    }
+                }
+
+                return Http::response(['vervar' => [['val' => 9999, 'label' => '<b>INDONESIA</b>']], 'turvar' => [['val' => 0]], 'datacontent' => $d]);
+            };
+        };
+        $this->sumber(['webapi.bps.go.id/*' => $isi(1.0)]);
+        $this->assertStringStartsWith('gagal', SumberResmi::tarik()['BPS']);
+        $this->assertSame(0, MacroSeries::where('series_key', 'cpi_yoy')->count());
+
+        $this->sumber(['webapi.bps.go.id/*' => $isi(0.0)]);
+        $h = SumberResmi::tarik();
+        $this->assertGreaterThan(0, MacroSeries::where('series_key', 'cpi_yoy')->count(), (string) $h['BPS']);
+
+        $this->sumber([]);
+        $this->assertStringNotContainsString('rahasia-uji', SumberResmi::tarik()['BPS']);
+    }
+}

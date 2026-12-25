@@ -103,6 +103,10 @@ return [
         'key' => env('FRED_API_KEY'),
     ],
 
+    'bps' => [
+        'key' => env('BPS_API_KEY'),
+    ],
+
     'watchlist' => [
         'tesis_coming_soon' => env('WATCHLIST_TESIS_COMING_SOON'),
         // 2 = halaman sebelumnya, 3 = halaman yang membaca database. Tidak diisi: 3 di demo.researchavenir.com, 2 di tempat lain.
