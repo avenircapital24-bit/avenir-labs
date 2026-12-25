@@ -8,7 +8,8 @@ const mkNilai = (v, satuan) => v == null ? '-' : `${nf(v, Math.min(4, String(v).
 const mkBasi = x => x.status !== 'kosong' && x.day != null && T - x.day > { monthly: 70, quarterly: 150, daily: 6 }[x.per];
 const mkSt = x => x.status === 'kosong' ? x.opsional ? 'opsional' : 'kosong' : mkBasi(x) ? 'basi' : 'isi';
 const mkTag = x => tag(...{ kosong: ['Belum diisi', 'warn'], opsional: ['Opsional, belum ada', 'mati'], basi: ['Cek rilis baru', 'warn'], isi: ['Terisi', 'diam'] }[mkSt(x)]);
-const mkTagHarian = x => tag(...{ kosong: ['Belum tersedia', 'warn'], opsional: ['Opsional, belum tersedia', 'mati'], basi: [`Berhenti ${tgl(x.day ?? T)}`, 'warn'], isi: ['Dari API', 'diam'] }[mkSt(x)]);
+/* Seri harian tanpa sumber otomatis punya batas wajar dari server dan diisi tangan */
+const mkTagHarian = x => x.batas ? tag(...{ basi: [`Perlu diisi, terakhir ${tgl(x.day ?? T)}`, 'warn'], isi: ['Diisi tangan', 'diam'] }[mkSt(x)] || ['Belum diisi', 'warn']) : tag(...{ kosong: ['Belum tersedia', 'warn'], opsional: ['Opsional, belum tersedia', 'mati'], basi: [`Berhenti ${tgl(x.day ?? T)}`, 'warn'], isi: ['Dari API', 'diam'] }[mkSt(x)]);
 const mkGerak = x => { const d = x.nilai - x.lalu; return x.nilai == null || x.lalu == null || !d ? '' : `<span class="mt">${d > 0 ? 'naik' : 'turun'} dari ${mkNilai(x.lalu, x.satuan)}</span>`; };
 const mkHasilKosong = x => x.day != null && x.day <= T && x.day > T - 15 && !x.aktual;
 /* Hasil penarikan terakhir tiap sumber. Yang gagal tetap memakai angka lama di situs, lengkap dengan tanggalnya. */
@@ -16,13 +17,13 @@ const mkGagal = d => (d.tarik || []).filter(x => x.hasil === 'gagal'), mkJam = t
 const mkSumber = d => (d.tarik || []).length ? `<div style="margin:0 0 16px"><h3>Penarikan terakhir</h3>${facts(d.tarik.map(x => [esc(x.nama), x.hasil === 'berhasil' ? `Berhasil ${mkJam(x.waktu)}, ${x.baris ? `${nf(x.baris)} angka baru` : 'belum ada angka baru'}` : x.hasil === 'dilewati' ? `<span class="mt">${esc(x.pesan[0].toUpperCase() + x.pesan.slice(1))}</span>` : `<b class="down">Gagal ${mkJam(x.waktu)}</b><br><span class="mt">${x.sukses ? `Terakhir berhasil ${mkJam(x.sukses)}` : 'Belum pernah berhasil'}. ${esc(x.pesan.replace(/^gagal: /, ''))}</span>`]))}</div>` : '';
 KEL.makro = {
   label: 'Data Makro', ket: 'Angka ekonomi dan kalender rilis yang tampil di Dashboard Makro, domestik dan global.',
-  judul: d => { const k = d.manual.filter(x => mkSt(x) === 'kosong').length, b = d.manual.filter(mkBasi).length, h = d.jadwal.filter(mkHasilKosong).length; const g = mkGagal(d); return g.length ? `${g.length} sumber data gagal ditarik: ${g.map(x => esc(x.nama)).join(', ')}` : k ? `${k} indikator belum diisi` : b ? `${b} indikator waktunya dicek lagi` : h ? `${h} rilis belum ada hasilnya` : 'Semua angka makro sudah terisi'; },
+  judul: d => { const k = d.manual.filter(x => mkSt(x) === 'kosong').length, b = d.manual.filter(mkBasi).length, h = d.jadwal.filter(mkHasilKosong).length; const g = mkGagal(d), t = d.harian.filter(x => x.batas && mkSt(x) !== 'isi').length; return g.length ? `${g.length} sumber data gagal ditarik: ${g.map(x => esc(x.nama)).join(', ')}` : k ? `${k} indikator belum diisi` : b ? `${b} indikator waktunya dicek lagi` : t ? `${t} seri harian perlu diisi` : h ? `${h} rilis belum ada hasilnya` : 'Semua angka makro sudah terisi'; },
   alat: (d, b) => (b === 'kalender' ? B(ic('plus') + 'Tambah jadwal', 'open:form:mkjadwal', 'main') : '') + B(ic('sync') + 'Tarik data harian', 'open:yakin:mk.sync:x', b === 'harian' ? 'main' : ''),
   angka(d) { const n = f => d.manual.filter(f).length, dekat = d.jadwal.filter(x => x.day >= T && x.day < T + 7).length, api = d.harian.filter(x => x.status !== 'kosong'), akhir = Math.max(...api.map(x => x.day ?? -1)); return [['Belum diisi', nf(n(x => mkSt(x) === 'kosong')), `dari ${d.manual.length} indikator`], ['Waktunya dicek', nf(n(mkBasi)), 'rilis barunya mungkin sudah keluar'], ['Rilis 7 hari ini', nf(dekat), 'di kalender'], ['Seri harian', `${api.length} dari ${d.harian.length}`, api.length && akhir >= 0 ? `terbaru ${tgl(akhir)}` : 'belum ada data']]; },
   bagian: d => ({
     angka: { l: 'Bulanan dan kuartalan', n: d.manual.length, isi: () => grid(polos(daftar('mkangka'))) },
     kalender: { l: 'Kalender rilis', n: d.jadwal.length, isi: () => grid(polos(daftar('makrojadwal') + (d.jadwalPenuh ? '<p class="bantu">Yang dimuat 100 jadwal terbaru.</p>' : ''))) },
-    harian: { l: 'Seri harian', n: d.harian.length, isi: () => grid(polos(daftar('mkharian', `<p class="bantu" style="margin:0 0 12px">Ditarik otomatis Senin sampai Jumat jam 18.00 dan 20.00, ditambah tiap pagi jam 07.30, dari BI, US Treasury, New York Fed, BLS, BPS, TradingView, dan FRED.${d.fred ? '' : ' <b class="warn">Kunci FRED belum diisi di server, jadi VIX, dolar, dan minyak dilewati.</b>'}</p>` + mkSumber(d)))) },
+    harian: { l: 'Seri harian', n: d.harian.length, isi: () => grid(polos(daftar('mkharian', `<p class="bantu" style="margin:0 0 12px">Ditarik otomatis Senin sampai Jumat jam 18.00 dan 20.00, ditambah tiap pagi jam 07.30, dari BI, US Treasury, New York Fed, BLS, BPS, TradingView, dan FRED.${d.fred ? '' : ' <b class="warn">Kunci FRED belum diisi di server, jadi VIX, dolar, dan minyak dilewati.</b>'} SBN 1Y, 2Y, 3Y, 15Y, 20Y, 30Y, dan CDS belum punya sumber otomatis, jadi diisi tangan: buka serinya, lalu tekan Isi angka.</p>` + mkSumber(d)))) },
   }),
 };
 const mkSaringWilayah = { k: 'w', l: 'Semua wilayah', o: () => Object.entries(MK_WILAYAH), cocok: (x, v) => x.wilayah === v };
@@ -51,7 +52,7 @@ L.mkangka = {
 L.mkharian = {
   menu: 'makro', satuan: 'seri', hint: 'Cari seri', data: () => mkD().harian, cari: x => `${x.nama} ${x.id} ${x.sumber}`, saring: [mkSaringWilayah],
   kolom: [mkKolNama('Seri'), mkKolNilai, { l: 'Sebelumnya', num: 1, v: x => mkNilai(x.lalu, x.satuan), s: x => x.lalu }, { l: 'Tanggal data', hp: '', v: x => x.day == null ? '-' : thn(x.day), s: x => x.day }, { l: 'Sumber', hp: '', v: x => esc(x.sumber || '-'), s: x => x.sumber }, { l: 'Status', hp: '', pos: 'status', v: mkTagHarian, s: mkSt }],
-  detail: x => mkDetail(x, B('Tutup', 'close'), mkTagHarian), kosong: ['Belum ada data harian', 'Tekan Tarik data harian di atas.'],
+  detail: x => mkDetail(x, x.batas ? B('Isi angka', 'push:form:mkharian:' + x.id, 'main') : B('Tutup', 'close'), mkTagHarian), kosong: ['Belum ada data harian', 'Tekan Tarik data harian di atas.'],
 };
 /* Yang akan datang dari yang paling dekat, lalu yang sudah lewat dari yang paling baru */
 const mkUrut = l => [...l.filter(x => x.day >= T).sort((a, b) => a.day - b.day || a.jam.localeCompare(b.jam)), ...l.filter(x => !(x.day >= T)).sort((a, b) => (b.day ?? 0) - (a.day ?? 0) || b.jam.localeCompare(a.jam))];
@@ -80,6 +81,20 @@ YAKIN['mk.angka'] = r => {
   return { judul: `Pakai angka ini buat ${esc(x.nama)}?`, isi: `${lebihTua ? `Tanggalnya lebih lama dari angka yang tampil sekarang (${thn(x.day)}), jadi di situs angka utamanya tetap. Angka ini cuma masuk ke riwayat dan grafiknya.` : `Dashboard Makro langsung menampilkan ${v.nilai == null ? '<b>Data belum tersedia</b> buat indikator ini' : 'angka ini'}. ${sama ? 'Angka lama di tanggal yang sama ditimpa.' : ada ? 'Angka lama tetap jadi riwayat.' : ''}`} Bisa diurungkan.${v.tanggal > T ? ' <b class="warn">Tanggal berlakunya belum lewat.</b>' : ''}`,
     fakta: [['Tampil sekarang', x.status === 'kosong' ? 'Belum ada' : `${mkNilai(x.nilai, x.satuan)}, ${esc(x.periode)}`], ['Jadi', `<b>${v.nilai == null ? 'Kosong' : mkNilai(v.nilai, x.satuan)}</b>, ${esc(v.periode)}`], ['Angka sebelumnya', mkNilai(v.lalu, x.satuan)], ['Berlaku', thn(v.tanggal)], ['Sumber', esc(v.sumber)]], tombol: 'Simpan', c: 'main',
     lakukan: () => change('makro.save', { id: r, ...v, tanggal: iso(v.tanggal) }, `${x.nama} ${v.periode} disimpan`, 'Data', ref => { const l = mkD().manual, i = l.findIndex(y => y.id === r); if (i >= 0) l[i] = ref.baris; delete S.mk?.[r]; }).then(mkSelesai('mkangka:' + r)) };
+};
+/* Seri harian: kotaknya selalu mulai kosong, supaya angka lama nggak tersimpan lagi dengan tanggal baru */
+F.mkharian = {
+  judul: x => esc(x.nama), ambil: r => { const x = cariBaris('mkharian', r); return x?.batas && { ...x, nilai: null, sumber: null, catatan: null, akhir: x.nilai }; }, tombol: 'Periksa dulu', pesan: x => `${x.akhir == null ? 'Belum ada angkanya.' : `Terakhir ${mkNilai(x.akhir, x.satuan)} per ${thn(x.day)}.`} Tanggal yang sama menimpa angka lama, tanggal baru menambah riwayat.`,
+  isi: x => [{ k: 'nilai', l: `Nilai (${esc(x.satuan)})`, t: 'angka', s: 1, w: 1, min: x.batas[0], maks: x.batas[1], p: x.satuan === '%' ? '7,75' : '106' }, { k: 'tanggal', l: 'Tanggal data', t: 'date', s: 1, w: 1, h: 'Tanggal penutupan di sumbernya, bukan tanggal mengisi' }, { k: 'sumber', l: 'Sumber', w: 1, max: 120, p: 'Nama penerbitnya' }, { k: 'catatan', l: 'Catatan', max: 255 }],
+  cek: v => v.tanggal > T ? ['tanggal', 'Tanggalnya belum lewat'] : [0, 6].includes(at(v.tanggal).getUTCDay()) ? ['tanggal', 'Tanggalnya akhir pekan, pasar tutup'] : null,
+  simpan: (v, x) => mkPeriksa('mk.harian', x, v),
+};
+YAKIN['mk.harian'] = r => {
+  const b = S.mkBaru, x = cariBaris('mkharian', r); if (!x || b?.kunci !== 'mk.harian' || b.id !== r) return;
+  const v = b.v, ada = x.nilai != null && x.day != null, r_ = Array.isArray(S.mk?.[r]) ? S.mk[r].find(y => y.day === v.tanggal) : null, timpa = r_ ? r_.nilai : ada && x.day === v.tanggal ? x.nilai : null, jauh = ada && Math.abs(v.nilai - x.nilai) > (x.satuan === '%' ? 1 : x.nilai * .3);
+  return { judul: `Pakai angka ini buat ${esc(x.nama)}?`, isi: `${ada && v.tanggal < x.day ? `Tanggalnya lebih lama dari yang tampil sekarang (${thn(x.day)}), jadi cuma masuk ke riwayat dan grafiknya.` : 'Dashboard Makro langsung menampilkan angka ini dengan tanggal dan sumbernya.'} ${timpa == null ? '' : `Angka lama di tanggal itu, ${mkNilai(timpa, x.satuan)}, ditimpa. `}Bisa diurungkan.${jauh ? ` <b class="warn">Bedanya jauh dari angka terakhir, ${mkNilai(x.nilai, x.satuan)}. Cek lagi ketikannya.</b>` : ''}`,
+    fakta: [['Tampil sekarang', ada ? `${mkNilai(x.nilai, x.satuan)}, ${thn(x.day)}` : 'Belum ada'], ['Jadi', `<b>${mkNilai(v.nilai, x.satuan)}</b>, ${thn(v.tanggal)}`], ['Sumber', esc(v.sumber)]], tombol: 'Simpan', c: 'main',
+    lakukan: () => change('makro.save', { id: r, ...v, tanggal: iso(v.tanggal) }, `${x.nama} ${tgl(v.tanggal)} disimpan`, 'Data', ref => { const l = mkD().harian, i = l.findIndex(y => y.id === r); if (i >= 0) l[i] = ref.baris; delete S.mk?.[r]; }).then(mkSelesai('mkharian:' + r)) };
 };
 F.mkjadwal = {
   judul: x => x ? 'Ubah jadwal' : 'Tambah jadwal', ambil: r => cariBaris('makrojadwal', r), tombol: 'Periksa dulu',

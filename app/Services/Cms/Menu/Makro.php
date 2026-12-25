@@ -5,9 +5,10 @@ namespace App\Services\Cms\Menu;
 use App\Http\Controllers\Admin\Cms\Tolak;
 use App\Http\Controllers\Admin\MacroController;
 use App\Models\MacroCalendar;
-use App\Services\Makro\CatatanTarik;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\Modul;
+use App\Services\Makro\CatatanTarik;
+use App\Services\Makro\Simpanan;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -72,6 +73,7 @@ class Makro extends Modul
             'id' => $x->series_key ?? $k['series_key'], 'nama' => $k['label'] ?? $x->label, 'wilayah' => $k['region'] ?? $x->region, 'per' => $k['frequency'] ?? $x->frequency, 'satuan' => (string) ($x->unit ?? $k['unit'] ?? ''),
             'nilai' => $a($x->value ?? null), 'lalu' => $a($x->previous_value ?? null), 'periode' => (string) ($x->period_label ?? ''), 'day' => $this->dasbor->hari($x->as_of_date ?? null), 'sumber' => (string) ($x->source ?? $k['default_source'] ?? ''),
             'status' => ($x->status ?? 'unavailable') === 'unavailable' || ($x->value ?? null) === null ? 'kosong' : ($x->status === 'live' ? 'api' : 'manual'), 'opsional' => (bool) ($x->is_optional ?? false), 'catatan' => (string) ($x->notes ?? ''), 'ubah' => $this->dasbor->hari($x->updated_at ?? null),
+            'batas' => Simpanan::TANGAN[$x->series_key ?? $k['series_key']] ?? null,
         ];
     }
 
@@ -91,14 +93,25 @@ class Makro extends Modul
             ->map(fn ($x) => ['day' => $this->dasbor->hari($x->as_of_date), 'periode' => (string) $x->period_label, 'nilai' => (float) $x->value, 'sumber' => (string) $x->source])->values()->all();
     }
 
-    /* ---------- Angka bulanan dan kuartalan ---------- */
+    /* ---------- Angka yang diisi tangan ---------- */
 
     /** Nama, wilayah, dan satuannya diambil dari daftar di server. Tanggal berlaku yang sama menimpa baris lama, yang baru menambah baris. */
     public function angka(Request $r): void
     {
-        $v = $this->cek($r, ['id' => 'required|string|max:64', 'nilai' => 'nullable|numeric', 'lalu' => 'nullable|numeric', 'periode' => 'required|string|max:48', 'tanggal' => 'required|date_format:Y-m-d', 'sumber' => 'required|string|max:120', 'catatan' => 'nullable|string|max:255'], ['nilai' => 'Nilai', 'lalu' => 'Angka sebelumnya', 'periode' => 'Periode', 'sumber' => 'Sumber', 'catatan' => 'Catatan']);
-        $k = collect(MacroController::manualCatalog())->firstWhere('series_key', $v['id']) ?? throw new Tolak('Indikator ini nggak ada di daftar.');
+        $id = (string) $r->input('id');
+        $batas = Simpanan::TANGAN[$id] ?? null;
+        $v = $this->cek($r, ['id' => 'required|string|max:64', 'nilai' => $batas ? 'required|numeric|between:'.implode(',', $batas) : 'nullable|numeric', 'lalu' => 'nullable|numeric', 'periode' => ($batas ? 'nullable' : 'required').'|string|max:48', 'tanggal' => 'required|date_format:Y-m-d', 'sumber' => 'required|string|max:120', 'catatan' => 'nullable|string|max:255'], ['nilai' => 'Nilai', 'lalu' => 'Angka sebelumnya', 'periode' => 'Periode', 'sumber' => 'Sumber', 'catatan' => 'Catatan']);
+        $k = $batas ? array_combine(['label', 'region', 'unit', 'frequency'], Simpanan::keterangan($id)) + ['series_key' => $id] : collect(MacroController::manualCatalog())->firstWhere('series_key', $v['id']) ?? throw new Tolak('Indikator ini nggak ada di daftar.');
         $satuan = DB::table('macro_series')->where('series_key', $k['series_key'])->orderByDesc('as_of_date')->orderByDesc('id')->value('unit') ?: $k['unit'];
+
+        if ($batas) {
+            // Harga pasar cuma ada di hari kerja yang sudah lewat, dan angka sebelumnya selalu dari tanggal sebelumnya.
+            if ($v['tanggal'] > now('Asia/Jakarta')->toDateString() || date('N', strtotime($v['tanggal'])) > 5) {
+                throw new Tolak('Tanggalnya harus hari kerja dan nggak boleh lewat dari hari ini.');
+            }
+            $v['periode'] = $v['tanggal'];
+            $v['lalu'] = DB::table('macro_series')->where('series_key', $id)->whereNotNull('value')->whereDate('as_of_date', '<', $v['tanggal'])->orderByDesc('as_of_date')->value('value');
+        }
 
         $ada = DB::table('macro_series')->where('series_key', $k['series_key'])->whereDate('as_of_date', $v['tanggal'])->value('id');
         $simpan = fn () => $this->lama(MacroController::class, 'upsertSeries', [
