@@ -64,7 +64,7 @@ class AdminIdxFinancialReportTest extends TestCase
             'is_read' => false,
         ]);
 
-        $response = $this->actingAs($this->adminUser)->get(route('admin.idx-financial-reports.index'));
+        $response = $this->actingAs($this->adminUser)->get(route('admin.idx-financial-reports.index', ['lama' => 1]));
 
         $response->assertStatus(200);
         $response->assertInertia(fn (Assert $page) => $page
