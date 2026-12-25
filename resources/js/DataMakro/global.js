@@ -151,6 +151,5 @@ export function buatGlobal(ctx, { statis: X, live }) {
       const d = b.dataset;
       if (d.pj) { pj = d.pj; proyeksi(h); } else if (d.banding) { banding = d.banding; lukisKurva(h); } else if (d.aset) { grupAset = d.aset; pasar(h); } else if (d.kinerja) { kinerja = +d.kinerja; pasar(h); } else if (d.bagian) { if (tab === 'pasar') { bagianPasar = d.bagian; pasar(h); } else { bagianQuant = d.bagian; quant(h); } } else silang.klik(h, b);
     },
-    ubah: (h, e) => silang.ubah(h, e),
   };
 }

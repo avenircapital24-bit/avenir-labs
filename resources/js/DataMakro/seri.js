@@ -1,7 +1,7 @@
 // Penjelajah deret historis: satu pemilih indikator, satu pemilih rentang, satu grafik.
 import { angka, csv, saklar, strip, unduh } from '../WatchlistV3/tampilan/alat.js';
-import { esc } from '../WatchlistV3/format.js';
 import { deret } from './grafik.js';
+import { bukaPemilih, isiTombol, tombolPemilih } from './pemilih.js';
 import { hariTgl, keIso, num, tanda } from './format.js';
 
 const RENTANG = [['1', '1T', 365], ['3', '3T', 1096], ['5', '5T', 1827], ['10', '10T', 3653], ['maks', 'Maks', Infinity]];
@@ -16,7 +16,7 @@ export function buatSeri(L, awal) {
     const cukup = RENTANG.map(([id, , n]) => id === 'maks' || n <= panjang * 1.1), r = cukup[RENTANG.findIndex(q => q[0] === rentang)] ? rentang : 'maks', [, namaR, n] = RENTANG.find(q => q[0] === r), dari = n === Infinity ? -Infinity : akhir - n;
     const potong = t => { const p = t.filter(q => q[0] >= dari); return p.length > 1 ? p : t.slice(-2); }, V = potong(utama), v = V.map(p => p[1]), kini = v.at(-1), mula = v[0], beda = kini - mula, teks = x.teks || (q => num(q, x.desimal ?? 2) + '%');
     const ubah = x.ubah === 'persen' ? tanda(100 * (kini / mula - 1), 1) + '%' : x.ubah === 'bp' ? tanda(beda * 100, 0) + ' bp' : tanda(beda, x.desimal ?? 1) + (x.satuanUbah || '');
-    $('select').value = pilih;
+    isiTombol($('[data-pemilih]'), x.nama, 'Indikator');
     $('[data-rentang-isi]').innerHTML = saklar('rentang', RENTANG.map(([id, nm], i) => [id, nm, cukup[i] ? '' : 'Datanya belum sepanjang ini']), r, 'Rentang grafik');
     $('[data-angka]').innerHTML = strip([angka('Terakhir', teks(kini), tg(akhir)), angka('Perubahan', ubah, r === 'maks' ? 'sejak ' + tg(V[0][0]) : namaR, beda > 0 ? 'naik' : beda < 0 ? 'turun' : ''), angka('Tertinggi', teks(Math.max(...v))), angka('Terendah', teks(Math.min(...v)))]);
     deret($('[data-grafik]'), { seri: S.map(s => ({ ...s, titik: potong(s.titik) })), teks, sumbu: x.sumbu, tanggal: tg, ref: x.ref, pita: x.pita, nol: x.nol, toleransi: x.toleransi, tinggi: host.clientWidth > 900 ? 340 : 0, label: x.nama });
@@ -30,9 +30,8 @@ export function buatSeri(L, awal) {
   return {
     buka(el) {
       if (host) return; host = el;
-      el.innerHTML = `<section class="wl-kartu dm-seri"><div class="dm-alat"><label class="dm-pilih"><span class="dm-sr">Indikator</span><select>${grup.map(g => `<optgroup label="${esc(g)}">${L.filter(l => l.grup === g).map(l => `<option value="${l.id}">${esc(l.nama)}</option>`).join('')}</optgroup>`).join('')}</select></label><div data-rentang-isi></div><button type="button" class="wl-tombol" data-csv>Unduh CSV</button></div><div data-angka></div><div class="wl-grafik" data-grafik></div><p class="dm-sumber" data-sumber></p></section>`;
-      el.addEventListener('change', e => { if (e.target.matches('select')) { pilih = e.target.value; lukis(); } });
-      el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.rentang) { rentang = b.dataset.rentang; lukis(); } else if ('csv' in b.dataset) keCsv(); });
+      el.innerHTML = `<section class="wl-kartu dm-seri"><div class="dm-alat">${tombolPemilih('seri', L.find(l => l.id === pilih).nama, 'Indikator')}<div data-rentang-isi></div><button type="button" class="wl-tombol" data-csv>Unduh CSV</button></div><div data-angka></div><div class="wl-grafik" data-grafik></div><p class="dm-sumber" data-sumber></p></section>`;
+      el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.pemilih) bukaPemilih(b, { judul: 'Pilih indikator', nilai: pilih, grup: grup.map(g => [g, L.filter(l => l.grup === g)]), saatPilih: id => { pilih = id; lukis(); } }); else if (b.dataset.rentang) { rentang = b.dataset.rentang; lukis(); } else if ('csv' in b.dataset) keCsv(); });
       lukis();
     },
     pilih(id) { if (!L.some(l => l.id === id)) return; pilih = id; if (host) lukis(); },

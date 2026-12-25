@@ -3,14 +3,14 @@ import { angka, batang, csv, kosong, nada, saklar, strip, tabel, unduh } from '.
 import { esc, tgl } from '../WatchlistV3/format.js';
 import { arah, asal, bacaan, barisProyeksi, daftar, hidup, kartu, nilaiHidup, nilaiLalu, pilahan, utama, wadah, waktuHidup } from './alat.js';
 import { deret, kuadran, kurva } from './grafik.js';
-import { hariBulan, hariKuartal, hariTgl, num, tanda } from './format.js';
+import { hariBulan, hariKuartal, hariRentang, hariTgl, num, tanda } from './format.js';
 import { buatSeri } from './seri.js';
 import { buatSilang } from './silang.js';
 
 const H = 'var(--wl-utama)', B = 'var(--wl-biru)', K = 'var(--wl-sedang)', M = 'var(--wl-turun)', N = 'var(--wl-naik)', persen = v => num(v, 2) + '%', TARGET = [1.5, 3.5];
 const warna = (v, d = 2, u = '') => `<span class="${nada(v)}">${tanda(v, d)}${u}</span>`;
-const INDIKATOR = ['bi_rate', 'cpi_yoy', 'gdp_yoy', 'ikk', 'retail_sales', 'credit_growth', 'current_account', 'pmi_manufaktur', 'trade_balance', 'cadangan_devisa'];
-const NAMA = { bi_rate: 'BI Rate', cpi_yoy: 'Inflasi YoY', gdp_yoy: 'PDB YoY', ikk: 'Keyakinan konsumen', retail_sales: 'Penjualan eceran YoY', credit_growth: 'Kredit perbankan YoY', current_account: 'Transaksi berjalan', pmi_manufaktur: 'PMI manufaktur', trade_balance: 'Neraca perdagangan', cadangan_devisa: 'Cadangan devisa' };
+const INDIKATOR = ['bi_rate', 'cpi_yoy', 'gdp_yoy', 'ikk', 'retail_sales', 'credit_growth', 'current_account', 'pmi_manufaktur', 'trade_balance', 'cadangan_devisa', 'm2_yoy'];
+const NAMA = { bi_rate: 'BI Rate', cpi_yoy: 'Inflasi YoY', gdp_yoy: 'PDB YoY', ikk: 'Keyakinan konsumen', retail_sales: 'Penjualan eceran YoY', credit_growth: 'Kredit perbankan YoY', current_account: 'Transaksi berjalan', pmi_manufaktur: 'PMI manufaktur', trade_balance: 'Neraca perdagangan', cadangan_devisa: 'Cadangan devisa', m2_yoy: 'Uang beredar M2 YoY' };
 
 export const INFO = {
   proyeksi: ['Proyeksi model', 'Keluaran model statistik Avenir, bukan konsensus analis. Pita menunjukkan rentang 68% dan 95%.'],
@@ -31,7 +31,7 @@ export function buatIndonesia(ctx, { statis: X, live }) {
     ['pmi', 'PMI manufaktur', 'Aktivitas', [{ bulat: true }], 'S&P Global', { tanggal: hariBulan, ...poin(1), ref: [50, 'Batas ekspansi 50'] }], ['ikk', 'Keyakinan konsumen', 'Aktivitas', [{ bulat: true, warna: K }], 'Bank Indonesia', { tanggal: hariBulan, ...poin(1), ref: [100, 'Batas optimistis 100'] }],
     ['cadev', 'Cadangan devisa', 'Eksternal', [{ warna: K, isi: true }], 'Bank Indonesia', { tanggal: hariBulan, teks: v => `US$${num(v, 1)} miliar`, sumbu: num, ubah: 'persen' }], ['nd', 'Neraca perdagangan', 'Eksternal', [{ jenis: 'batang', warna: M, warnaPlus: N }], 'BPS', { tanggal: hariBulan, teks: v => `US$${num(v, 2)} miliar`, sumbu: num, ubah: 'selisih', desimal: 2 }],
     ['ca', 'Transaksi berjalan', 'Eksternal', [{ jenis: 'batang', warna: M, warnaPlus: N }], 'Bank Indonesia', { tanggal: hariKuartal, teks: v => num(v, 1) + '% PDB', toleransi: 60 }], ['cds', 'CDS 5 tahun', 'Eksternal', [{ warna: M }], 'pasar CDS', { teks: v => num(v, 1) + ' bp', sumbu: num, ubah: 'selisih', satuanUbah: ' bp' }],
-    ['idr', 'USD/IDR', 'Pasar', [{ warna: B, isi: true }], 'Alpha Vantage', { teks: v => num(v, 0), sumbu: num, ubah: 'persen' }], ['ihsg', 'IHSG', 'Pasar', [{ isi: true }], 'BEI', { teks: v => num(v, 0), sumbu: num, ubah: 'persen' }],
+    ['idr', 'USD/IDR', 'Pasar', [{ warna: B, isi: true }], 'Bank Indonesia (JISDOR), Alpha Vantage', { teks: v => num(v, 0), sumbu: num, ubah: 'persen' }], ['ihsg', 'IHSG', 'Pasar', [{ isi: true }], 'BEI', { teks: v => num(v, 0), sumbu: num, ubah: 'persen' }],
     ['flow', 'Arus asing kumulatif', 'Pasar', [{ warna: M, isi: true }], 'BEI', { teks: v => `Rp${num(v, 1)} T`, sumbu: num, ubah: 'selisih', satuanUbah: ' T', nol: true }], ['emp', 'Tekanan valas (EMP)', 'Pasar', [{ jenis: 'batang', warna: B, warnaPlus: M }], 'hitungan Avenir', { tanggal: hariBulan, ...poin(2), ref: [E.emp.thr, `Ambang ${num(E.emp.thr, 0)}`] }],
   ].map(([id, nama, grup, s, sumber, o = {}]) => ({ id, nama, grup, sumber, ubah: 'bp', sumbu: (v, d) => num(v, d) + '%', ...o, seri: () => s.map(q => ({ nama, warna: H, ...q, titik: S[id] })) })), 'bi');
   function poin(d) { return { teks: v => num(v, d), sumbu: num, ubah: 'selisih', desimal: d }; }
@@ -41,7 +41,7 @@ export function buatIndonesia(ctx, { statis: X, live }) {
   function ringkasan(h) {
     const inf = akhir(S.infl), pdb = akhir(S.gdp), m2 = akhir(S.m2), cad = akhir(S.cadev);
     h.innerHTML = utama(live, [['bi_rate', 'BI Rate', 'bi'], ['cpi_yoy', 'Inflasi YoY', 'infl'], ['gdp_yoy', 'PDB YoY', 'gdp'], ['usdidr', 'USD/IDR', 'idr', v => num(v, 0)], ['sbn_10y', 'SBN 10 tahun', 'sbn'], ['cadangan_devisa', 'Cadangan devisa', 'cadev']]) +
-      `<div class="wl-dua">${kartu('Bacaan', bacaan([['Kebijakan', 'Pengetatan', 'turun', `BI Rate ${persen(Q.taylor.bi)}`, `riil ${tanda(Q.real_bi)}%`], ['Rupiah', 'Tertekan', 'turun', `Rp${num(Q.idr, 0)} per US$`, `${tanda(Q.idr_1m)}% sebulan`], ['Inflasi', 'Dalam target', 'naik', persen(inf[1]), hariBulan(inf[0])], ['Pertumbuhan', 'Solid', 'naik', persen(pdb[1]), hariKuartal(pdb[0])], ['Likuiditas', 'Moderat', 'sedang', `M2 ${tanda(m2[1], 1)}%`, `cadangan devisa US$${num(cad[1], 1)} miliar`], ['Arus asing', 'Keluar', 'turun', `Rp${num(-Q.flow_ytd, 1)} T`, 'jual bersih 2026']]), { ket: `per ${hariTgl(per.idr)}` })}
+      `<div class="wl-dua">${kartu('Bacaan', bacaan([['Kebijakan', 'Pengetatan', 'turun', `BI Rate ${persen(Q.taylor.bi)}`, `riil ${tanda(Q.real_bi)}%`], ['Rupiah', ...(Q.idr_1m > 0 ? ['Tertekan', 'turun'] : ['Menguat', 'naik']), `Rp${num(Q.idr, 0)} per US$`, `${tanda(Q.idr_1m)}% sebulan`], ['Inflasi', ...(inf[1] > TARGET[1] ? ['Di atas target', 'turun'] : inf[1] < TARGET[0] ? ['Di bawah target', 'sedang'] : ['Dalam target', 'naik']), persen(inf[1]), hariBulan(inf[0])], ['Pertumbuhan', 'Solid', 'naik', persen(pdb[1]), hariKuartal(pdb[0])], ['Likuiditas', 'Moderat', 'sedang', `M2 ${tanda(m2[1], 1)}%`, `cadangan devisa US$${num(cad[1], 1)} miliar`], ['Arus asing', ...(Q.flow_ytd < 0 ? ['Keluar', 'turun'] : ['Masuk', 'naik']), `Rp${num(Math.abs(Q.flow_ytd), 1)} T`, `${Q.flow_ytd < 0 ? 'jual' : 'beli'} bersih ${hariTgl(S.flow.at(-1)[0]).slice(-4)}`]]), { ket: `per ${hariTgl(per.idr)}` })}
       ${kartu('USD/IDR', wadah('idr'), { aksi: '<button type="button" class="wl-tautan" data-seri="idr">Buka seri</button>' })}</div>`;
     const batas = per.idr - 365; deret(g(h, 'idr'), { seri: [{ nama: 'USD/IDR', warna: B, isi: true, titik: S.idr.filter(p => p[0] >= batas) }], teks: v => num(v, 0), sumbu: num, label: 'USD/IDR 12 bulan' });
   }
@@ -93,7 +93,7 @@ export function buatIndonesia(ctx, { statis: X, live }) {
       const T = Q.taylor, b = E.bi_prob, bar = (n, v) => batang(n, v / 7 * 100, persen(v));
       h.innerHTML = `<div class="wl-dua">${kartu('BI Rate dan aturan Taylor', bar('BI Rate', T.bi) + bar('Taylor, r* 1,5%', T.base) + bar('Taylor, r* 1,0%', T.r1) + bar('Taylor, r* 2,0%', T.r2) + bar('Tanpa gap output', T.nogap), { label: 'Model Avenir', info: 'taylor' })}
         ${kartu('Carry dan imbal hasil riil', daftar([['SBN 10 tahun', persen(Q.sbn)], ['UST 10 tahun', persen(Q.ust)], ['Selisih SBN dan UST', num(Q.spread, 0) + ' bp'], ['SBN 10 tahun riil', tanda(Q.real_sbn) + '%'], ['BI Rate riil', tanda(Q.real_bi) + '%'], ['Carry per volatilitas', num(E.fxcarry.ratio)], ['Titik impas USD/IDR 12 bulan', num(E.fxcarry.be_idr, 0)]]))}</div>` +
-        kartu('Peluang keputusan RDG 16–17 Des', strip([angka('Naik', b.hike + '%', '', 'turun'), angka('Tahan', b.hold + '%'), angka('Turun', b.cut + '%', '', 'naik')]) + wadah('rdg'), { label: 'Model Avenir', info: 'rdg' });
+        kartu(`Peluang keputusan RDG ${b.rdg ? hariRentang(b.rdg) : '16–17 Des'}`, strip([angka('Naik', b.hike + '%', '', 'turun'), angka('Tahan', b.hold + '%'), angka('Turun', b.cut + '%', '', 'naik')]) + wadah('rdg'), { label: 'Model Avenir', info: 'rdg' });
       deret(g(h, 'rdg'), { seri: [{ nama: 'Peluang naik', warna: M, isi: true, titik: S.phike }], teks: v => num(v, 0) + '%', sumbu: (v, d) => num(v, d) + '%', min: 0, tanggal: hariBulan, toleransi: 20, label: 'Peluang kenaikan BI Rate' });
     },
     rupiah: h => {
@@ -118,6 +118,5 @@ export function buatIndonesia(ctx, { statis: X, live }) {
     klik(h, b) {
       if (b.dataset.pj) { pj = b.dataset.pj; proyeksi(h); } else if (b.dataset.bagian) { bagian = b.dataset.bagian; quant(h); } else if (b.dataset.csv === 'indikator') unduh('avenir-indikator-ekonomi.csv', csv([['Indikator', 'Terakhir', 'Sebelumnya', 'Perubahan', 'Periode'], ...barisIndikator(true)])); else if (b.dataset.csv === 'skenario') unduh('avenir-skenario-sbn.csv', csv([['Skenario', 'SBN 2Y', 'SBN 5Y', 'SBN 10Y'], ...barisSkenario(true)])); else silang.klik(h, b);
     },
-    ubah: (h, e) => silang.ubah(h, e),
   };
 }
