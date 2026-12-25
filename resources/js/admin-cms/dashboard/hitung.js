@@ -112,7 +112,7 @@ function tasks() {
 }
 /* Honor mitra memakai aturan yang sudah dipakai situs: budget bulan itu dibagi menurut peringkat tayangan. Peringkat dan persentasenya dari server. */
 const ketHonor = x => [x.rank ? `Peringkat ${x.rank}` : 'Belum ada tayangan', x.sampai != null ? `dihitung sampai dicabut ${tgl(x.sampai)}` : ''].filter(Boolean).join(', ');
-const ATURAN_HONOR = 'Budget sebulan dibagi menurut peringkat tayangan: 25%, 20%, 15%, 10%, 8%, 7%, 6%, 5%, 3%, dan 1% buat peringkat 1 sampai 10. Mitra yang aksesnya dicabut di tengah bulan dihitung sampai tanggal dicabut.';
+const ATURAN_HONOR = 'Budget sebulan dibagi menurut peringkat tayangan: 25%, 20%, 15%, 10%, 8%, 7%, 6%, 5%, 3%, dan 1% buat peringkat 1 sampai 10. Mitra yang aksesnya dicabut di tengah bulan dihitung sampai tanggal dicabut. Kalau nanti aktif lagi, tayangan selama dicabut tetap nggak dihitung.';
 const semuaPool = () => [D.pool, ...D.poolLalu], bulanPool = p => p === D.pool ? bulanIni : `${BLNP[p.bl - 1]} ${p.th}`;
 const pool = (p = D.pool) => { const rows = p.rows.map(x => ({ ...x, pay: p.total * x.persen })); return { ...p, rows, v: sum(rows, x => x.v), q: sum(rows, x => x.q), pay: sum(rows, x => x.pay) }; };
 const jamLalu = j => j < 1 ? 'barusan' : j < 48 ? `${nf(j)} jam lalu` : `${nf(Math.floor(j / 24))} hari lalu`;

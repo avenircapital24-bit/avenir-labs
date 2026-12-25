@@ -45,7 +45,13 @@ class MitraController extends Controller
     public function approve($id)
     {
         $partner = Partner::findOrFail($id);
-        $partner->forceFill(['is_verified' => true, 'revoked_at' => null])->save();
+        DB::transaction(function () use ($partner) {
+            // Masa dicabutnya disimpan, supaya tayangan di masa itu tetap tidak dihitung sesudah aktif lagi
+            if ($partner->revoked_at) {
+                DB::table('partner_access_gaps')->insert(['user_id' => $partner->user_id, 'revoked_at' => $partner->revoked_at, 'restored_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+            }
+            $partner->forceFill(['is_verified' => true, 'revoked_at' => null])->save();
+        });
         
         // Assign role 'mitra' ke user & set default position jika belum ada
         if ($partner->user && !$partner->user->hasRole('mitra')) {
