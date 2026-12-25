@@ -292,6 +292,7 @@ const STATUS = { // {n} diganti nama tulisannya
   rejected: ['Simpan', '{n} ditandai ditolak dan nggak tayang.'],
 };
 function statusTulisan(p) { // [tulisan di tombol simpan, keterangannya]
+  if (MITRA) return statusMitra(p);
   if (p === 'n') return statusNews();
   const T = dataTerbit(p) || {}, v = val(p + '-status');
   if (v === 'published' && T.jadwal) return ['Simpan Perubahan', 'Tetap tayang sesuai jadwal yang sudah diatur di dashboard.'];
@@ -335,7 +336,8 @@ function janggal(id) {
 }
 function tandai() {
   ['a-emiten', 'k-ticker', 'k-harga', 'k-target', 'k-upside', 'n-link', 'n-jam'].forEach(id => {
-    const e = $(id), f = e.closest('.field'), t = janggal(id);
+    const e = $(id), f = e && e.closest('.field'), t = f && janggal(id);
+    if (!f) return;
     let h = f.querySelector('[data-janggal]');
     if (!h) { h = document.createElement('p'); h.className = 'help bad'; h.dataset.janggal = ''; h.id = id + '-j'; f.append(h); e.setAttribute('aria-describedby', [e.getAttribute('aria-describedby'), h.id].filter(Boolean).join(' ')); }
     h.textContent = t; h.hidden = !t;
@@ -356,7 +358,7 @@ function checks(p) {
     add('Kategori', val('a-kategori'), true, 'a-kategori', 'Wajib dipilih');
     add('Isi Artikel', !ED.a.empty(), true, 'a-editor', 'Wajib diisi');
     add('Minimal 1.000 kata', n >= SOP, false, 'a-editor', `Baru ${n.toLocaleString('id-ID')} kata`);
-    aneh('a-emiten', 'Emiten Utama');
+    if (!MITRA) aneh('a-emiten', 'Emiten Utama');
     add('Excerpt', val('a-ringkas'), false, 'a-ringkas', 'Kosong');
     add('Cover', $('a-cover').files.length || fileLama('a-cover'), false, 'a-cover', 'Belum ada gambar');
   } else {
@@ -611,6 +613,7 @@ function openCheck(kind) {
   $('c-ok').disabled = need > 0;
   $('c-draft').hidden = draft || val(page + '-status') === 'draft';
   $('c-info').textContent = draft && !need && (dataTerbit(page) || {}).st === 'published' ? 'Tulisan ini sedang tayang. Kalau disimpan sebagai draft, dia turun dari situs.' : draft && !need ? (val(page + '-judul') ? 'Draft boleh disimpan walau belum lengkap.' : 'Draft boleh disimpan walau belum lengkap. Judulnya jadi "Tanpa judul" dulu.') : need ? `${need} hal wajib belum lengkap. Ketuk buat langsung ke kolomnya.` : statusTulisan(page)[1];
+  if (MITRA) cekMitra(page, draft);
   const J = jejak(ED[page].get());
   $('c-skrip').hidden = !J.ada && !J.sembunyi;
   $('c-skrip').textContent = [J.sembunyi && 'Ada skrip yang disembunyikan di HTML ini. Bagian itu dibuang waktu disimpan.', J.ada && !J.sembunyi && `Isinya membawa ${sebutJejak(J)}, dan semuanya jalan di layar pembaca. Pastikan memang kamu yang masukin.`].filter(Boolean).join(' ');
@@ -670,9 +673,10 @@ function paint(host, other) {
   const p = page, chip = (t, c = '') => t ? `<span class="${c}">${esc(t)}</span>` : '';
   const c = untukLihat(other || ED[p].get()), css = c.css;
   const pdf = p === 'k' && $('k-pdf').checked && $('k-file').files[0];
-  const tags = p === 'a' ? chip(val('a-kategori')) + chip(val('a-badge'), 'b') + chip(val('a-emiten').toUpperCase(), 'b') + ($('a-sentimen').value ? chip('Sentimen ' + $('a-sentimen').selectedOptions[0].text.toLowerCase(), 'b') : '') + chip(gratis(p) ? 'Gratis' : 'Premium', 'g')
-    : p === 'n' ? chip($('n-utama').checked && 'Berita utama', 's') + chip(val('n-kategori')) + ($('n-sentimen').value ? chip('Sentimen ' + $('n-sentimen').selectedOptions[0].text.toLowerCase(), 'b') : '') + chip(gratis(p) ? 'Gratis' : 'Premium', 'g')
-    : chip(val('k-ticker').toUpperCase()) + chip(val('k-sektor'), 'b') + chip(val('k-rekom'), 's') + chip(val('k-tipe'), 'b') + chip(gratis(p) ? 'Gratis' : 'Premium', 'g');
+  const akses = MITRA ? '' : chip(gratis(p) ? 'Gratis' : 'Premium', 'g');
+  const tags = p === 'a' ? chip(val('a-kategori')) + chip(val('a-badge'), 'b') + chip(val('a-emiten').toUpperCase(), 'b') + ($('a-sentimen').value ? chip('Sentimen ' + $('a-sentimen').selectedOptions[0].text.toLowerCase(), 'b') : '') + akses
+    : p === 'n' ? chip($('n-utama').checked && 'Berita utama', 's') + chip(val('n-kategori')) + ($('n-sentimen').value ? chip('Sentimen ' + $('n-sentimen').selectedOptions[0].text.toLowerCase(), 'b') : '') + akses
+    : chip(val('k-ticker').toUpperCase()) + chip(val('k-sektor'), 'b') + chip(val('k-rekom'), 's') + chip(val('k-tipe'), 'b') + akses;
   const asal = p === 'n' && (val('n-sumber') || val('n-link')) ? `<p class="asal">Sumber: ${esc(val('n-sumber') || val('n-link'))}</p>` : '';
   const facts = p === 'k' ? [['Target Harga', val('k-target')], ['Upside', val('k-upside')]].filter(f => f[1]).map(f => `<div><small>${f[0]}</small><b>${esc(f[1])}</b></div>`).join('') : '';
   host.innerHTML = `<style>:host{display:block;contain:layout paint;--mint:var(--focus);color:var(--ink);font:15px/1.7 var(--tulis);overflow-wrap:break-word}*{box-sizing:border-box}.sematan{margin:16px 0;padding:20px;border:1px dashed var(--edge);border-radius:var(--r);color:var(--mute);font-size:13px;text-align:center}.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.tags span{padding:3px 10px;border-radius:var(--r);background:var(--acc-bg);color:var(--acc);font-size:12px;line-height:1.5}.tags .b{background:var(--raise);color:var(--soft)}.tags .s{background:var(--main);color:var(--main-ink)}.tags .g{background:var(--acc-bg);color:var(--acc)}h1.t{margin:0 0 12px;font-size:22px;line-height:1.25;letter-spacing:-.02em;text-wrap:balance}.lead{margin:0 0 20px;color:var(--soft)}.cover{display:block;width:100%;border-radius:4px;margin-bottom:20px}.facts{display:flex;gap:28px;margin-bottom:20px}.facts small{display:block;color:var(--mute);font-size:13px}.facts b{font-size:20px}.asal{margin:0 0 16px;color:var(--mute);font-size:13px}.pdf{padding:14px 16px;border:1px solid var(--line);border-radius:4px;margin-bottom:20px}.isi{border-top:1px solid var(--line);padding-top:16px}${ISI_CSS}</style>${css}<div class="tags">${tags}</div><h1 class="t">${esc(val(p + '-judul') || 'Judul belum diisi')}</h1>${val(p + '-ringkas') ? `<p class="lead">${esc(val(p + '-ringkas'))}</p>` : ''}${COVER[p] ? `<img class="cover" alt="" src="${COVER[p]}">` : ''}${asal}${facts ? `<div class="facts">${facts}</div>` : ''}${pdf ? `<div class="pdf">File PDF: ${esc(pdf.name)}</div>` : ''}<div class="isi">${c.html || '<p style="opacity:.7">Isinya masih kosong.</p>'}</div>`;
@@ -681,7 +685,7 @@ function preview() { ED[page].panel(false); paint(bigHost); open('d-pratinjau');
 all('[data-size]').forEach(b => b.addEventListener('click', () => { all('[data-size]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('p-stage').classList.toggle('is-phone', b.dataset.size === 'phone'); }));
 
 /* ---------- Draft otomatis di perangkat ini ---------- */
-const KEY = 'avenir-form-v1';
+const KEY = 'avenir-form-v1' + SIMPANAN;
 const fields = p => all('input[id],textarea[id],select[id]', FORM[p]).filter(e => e.type !== 'file' && !e.disabled && !/-(raw|blok)$/.test(e.id));
 /* Bentuknya { page, slugManual, at, f: {id: nilai}, e: {a, k}, t: {a, k} }. Tiap form disimpan sendiri dan t mencatat
    waktunya, jadi tab yang membuka Katalog tidak menimpa tulisan Artikel di tab lain. */
@@ -810,7 +814,7 @@ function facts(p) { // ringkasan pengaturan di bawah judul, ketuk buat mengubah
     ['k-rekom', tone && $('k-rekom').value, 'Rekomendasi', dot], ['k-target', val('k-target') && 'Target ' + val('k-target'), 'Target harga'],
     ['k-status', $('k-status').selectedOptions[0].text, 'Status'], ['k-cover', (cover || fileLama('k-cover')) && 'Cover', 'Cover'],
   ];
-  setHTML(FORM[p].querySelector('[data-facts]'), L.filter(f => f[1] || f[2]).map(([to, v, empty, titik = '']) => `<button type="button" data-goto="${to}" class="${v ? '' : 'none'}">${v ? titik + esc(v) : icon('plus') + empty}</button>`).join('') + (p === 'n' ? '' : `<span class="kunci${gratis(p) ? ' is-gratis' : ''}">${gratis(p) ? 'Gratis' : icon('lock') + 'Premium'}</span>`));
+  setHTML(FORM[p].querySelector('[data-facts]'), (MITRA ? faktaMitra(p, L) : L).filter(f => f[1] || f[2]).map(([to, v, empty, titik = '']) => `<button type="button" data-goto="${to}" class="${v ? '' : 'none'}">${v ? titik + esc(v) : icon('plus') + empty}</button>`).join('') + (p === 'n' || MITRA ? '' : `<span class="kunci${gratis(p) ? ' is-gratis' : ''}">${gratis(p) ? 'Gratis' : icon('lock') + 'Premium'}</span>`));
 }
 function gauge() { // posisi harga sekarang dan target pada satu garis
   const box = FORM.k.querySelector('[data-gauge]'), now = hargaDari('k-harga'), to = hargaDari('k-target'), rek = $('k-rekom').value;
@@ -846,6 +850,7 @@ function refresh() {
   for (const p in FORM) titleHint(p);
   for (const p in FORM) FORM[p].querySelectorAll('[data-akses]').forEach(e => { e.hidden = (e.dataset.akses === 'gratis') !== gratis(p); });
   tandai();
+  if (MITRA) segarkanMitra();
   const L = checks(page), ok = L.filter(c => c.ok).length, need = L.some(c => c.need && !c.ok), f = FORM[page];
   document.querySelector('[data-ready]').textContent = `${ok}/${L.length}`;
   document.querySelector('.ready').classList.toggle('is-need', need);
@@ -900,6 +905,7 @@ document.addEventListener('click', e => {
 });
 function kosongkan(p) {
   lupakanBeda(p);
+  if (MITRA) lepasKunci(p);
   FORM[p].reset();
   ED[p].set('', { diam: true });
   TANGAN[p].clear(); ditunda = '';
@@ -930,7 +936,7 @@ addEventListener('pagehide', () => {
 });
 addEventListener('beforeunload', e => { if (ready && adaKotor() && !saveNow()) e.preventDefault(); }); // draft gagal tersimpan: browser bertanya dulu
 function show() {
-  page = /^#katalog(?:\/|$)/.test(location.hash) ? 'k' : /^#news(?:\/|$)/.test(location.hash) ? 'n' : 'a';
+  page = /^#katalog(?:\/|$)/.test(location.hash) ? 'k' : FORM.n && /^#news(?:\/|$)/.test(location.hash) ? 'n' : 'a';
   shut();
   hideMenu();
   for (const p in FORM) { FORM[p].hidden = p !== page; all(`[data-form=${p}]`).forEach(a => a.toggleAttribute('aria-current', p === page) && a.setAttribute('aria-current', 'page')); }
@@ -953,7 +959,7 @@ setTema(temaNow());
 try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { /* tidak didukung */ }
 ED.a = makeEditor('a');
 ED.k = makeEditor('k');
-ED.n = makeEditor('n');
+if (FORM.n) ED.n = makeEditor('n');
 async function mulai() {
   const s = bacaDraft();
   if (s) { apply(s); for (const p in FORM) terbaca[p] = s.t[p] || s.at || 0; }

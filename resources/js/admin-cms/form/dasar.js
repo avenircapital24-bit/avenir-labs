@@ -5,6 +5,8 @@
  * payload: isi form, kuncinya mengikuti nama kolom di database.
  * ------------------------------------------------------------------ */
 const CMS = window.AVENIR_CMS;
+const MITRA = !!CMS.mitra; // editor yang sama dipakai mitra, bedanya di mitra.js
+const SIMPANAN = CMS.simpanan ? '-' + CMS.simpanan : ''; // simpanan di browser dipisah per akun mitra, draft admin tetap di tempatnya
 const JENIS = { a: 'artikel', k: 'katalog', n: 'news' };
 class Berubah extends Error {} // tulisannya sudah diubah orang lain sejak dibuka di sini
 /* Token dari cookie ikut diperbarui waktu login lagi di tab lain, jadi form yang sudah lama terbuka tetap bisa menyimpan */
@@ -37,6 +39,7 @@ const API = {
     if (!(kolom in payload)) F.append(kolom + '_aksi', 'tetap');
     if (p === 'k' && !('pdf' in payload)) F.append('pdf_aksi', 'tetap');
     if (T.id && T.rev) F.append('rev', T.rev);
+    if (MITRA) { F.append('akun', CMS.akun); if (!T.id) F.append('kunci', kunciKirim(p)); }
     return minta(`${CMS.rute.tulisan}/${JENIS[p]}`, { method: 'POST', body: F });
   },
   async uploadImage(file) { // selalu mengembalikan alamat gambar di situs
@@ -53,12 +56,12 @@ const API = {
 const $ = id => document.getElementById(id);
 const all = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const val = id => $(id).value.trim();
+const val = id => { const e = $(id); return e ? e.value.trim() : ''; }; // Badge dan News nggak ada di editor mitra
 const node = markup => { const t = document.createElement('template'); t.innerHTML = markup; return t.content; };
 const icon = k => `<svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-${k}"/></svg>`;
 const wide = () => matchMedia('(min-width:1100px)').matches;
 const setHTML = (el, markup) => { if (el._html !== markup) { el._html = markup; el.innerHTML = markup; } };
-const FORM = { a: $('artikel'), k: $('katalog'), n: $('news') };
+const FORM = { a: $('artikel'), k: $('katalog'), ...(MITRA ? {} : { n: $('news') }) };
 const NAMA_FORM = { a: 'Artikel', k: 'Katalog', n: 'Berita' };
 let page = 'a';
 const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
