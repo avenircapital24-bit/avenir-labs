@@ -242,7 +242,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $uniqueTickers = array_unique(array_column($tasks, 'code'));
             $this->info("Membersihkan cache Flow Terminal (" . count($uniqueTickers) . " emiten)...");
             foreach ($uniqueTickers as $c) {
-                Cache::forget("avenir_flow_sme_v4_{$c}");
+                app(\App\Services\AvenirTerminalFlowService::class)->segarkan($c);
             }
         }
 

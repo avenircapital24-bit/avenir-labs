@@ -111,6 +111,7 @@ class SyncBrokerSummaryFromSectorsCommand extends Command
 
                 $inserted += count($rows);
                 $success++;
+                app(\App\Services\AvenirTerminalFlowService::class)->segarkan((string) $code);
 
             } catch (\Throwable $e) {
                 $errors++;
