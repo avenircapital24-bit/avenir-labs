@@ -282,4 +282,45 @@ class TulisTest extends CmsTestCase
         $id = Article::where('title', 'Dari form lama')->value('id');
         $this->getJson("/mitra/cms/tulisan/artikel/$id")->assertOk()->assertJsonPath('baris.pernah_tayang', false);
     }
+
+    public function test_isi_dan_unggahan_mitra_diperiksa_di_semua_jalur_simpan(): void
+    {
+        Mail::fake();
+        $kotor = '<p onclick="a()">Isi</p><script>a()</script><table><tbody><tr><td>1</td></tr></tbody></table>';
+        $bersih = '<p>Isi</p><table><tbody><tr><td>1</td></tr></tbody></table>';
+        foreach (['artikel' => 'excerpt', 'katalog' => 'subtitle'] as $jenis => $ringkas) {
+            [$tabel] = self::JENIS[$jenis];
+            $r = $this->simpan($jenis, ['content' => $kotor, $ringkas => 'a<img src=x onerror=a()>b'])->assertOk()->assertJsonPath('baris.content', $bersih)->assertJsonPath('catatan', 'Skrip, CSS, dan konten sematan nggak ikut tersimpan.');
+            $id = $r->json('baris.id');
+            $this->assertSame([$bersih, 'ab'], array_values((array) DB::table($tabel)->where('id', $id)->first(['content', $ringkas])));
+            $this->simpan($jenis, ['id' => $id, 'content' => $bersih])->assertOk()->assertJsonPath('catatan', '')->assertJsonPath('baris.content', $bersih);
+
+            // Form lama yang masih bisa dibuka dengan ?lama=1
+            $lama = $jenis === 'artikel' ? 'articles' : 'researches';
+            $isi = ['title' => 'Lewat form lama '.$jenis, 'status' => 'draft', 'content' => $kotor, 'format_type' => 'html'];
+            $this->actingAs($this->m)->post("/mitra/$lama", $isi)->assertSessionHasNoErrors();
+            $x = DB::table($tabel)->where('title', $isi['title'])->first();
+            $this->assertSame($bersih, $x->content);
+            $this->put("/mitra/$lama/$x->id", ['content' => $kotor.'<p>dua</p>'] + $isi)->assertSessionHasNoErrors();
+            $this->assertSame($bersih.'<p>dua</p>', DB::table($tabel)->where('id', $x->id)->value('content'));
+        }
+    }
+
+    public function test_gambar_base64_dibaca_dari_isinya(): void
+    {
+        Storage::fake('public');
+        $kirim = fn ($s) => $this->actingAs($this->m)->postJson('/mitra/articles/upload-base64-image', ['image_base64' => $s]);
+        $g = imagecreatetruecolor(4, 4);
+        ob_start();
+        imagepng($g);
+        $png = base64_encode(ob_get_clean());
+        $url = $kirim("data:image/jpeg;base64,$png")->assertOk()->json('url');
+        $this->assertStringEndsWith('.png', $url);
+        Storage::disk('public')->assertExists(Str::after($url, '/storage/'));
+        $kirim('data:image/png;base64,'.base64_encode('<svg onload="a()"></svg>'))->assertStatus(422);
+        $kirim('data:image/png;base64,'.base64_encode(base64_decode($png).str_repeat('a', 10 * 1024 * 1024)))->assertStatus(422);
+        $kirim('data:image/png;base64,@@@')->assertStatus(400);
+        $kirim('data:text/html;base64,'.$png)->assertStatus(400);
+        $this->assertCount(1, Storage::disk('public')->allFiles());
+    }
 }

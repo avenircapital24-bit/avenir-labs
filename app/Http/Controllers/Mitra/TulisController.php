@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\Cms\TulisanController;
 use App\Models\User;
 use App\Services\Cms\JadwalTerbit;
 use App\Services\Cms\Tulisan;
+use App\Services\Mitra\IsiAman;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,8 @@ class TulisController extends TulisanController
 {
     /** Diisi atau diatur tim waktu review, jadi tidak pernah diambil dari kiriman mitra */
     private const MILIK_TIM = ['badge', 'primary_ticker'];
+
+    public function __construct(private IsiAman $isi) {}
 
     public function halaman(Request $request)
     {
@@ -98,7 +101,7 @@ class TulisController extends TulisanController
                 $antre => 'Perubahanmu tersimpan. Tulisannya masih antre direview.',
                 default => 'Draft tersimpan, belum dikirim ke tim.',
             },
-            'catatan' => '',
+            'catatan' => $this->isi->berubah ? 'Skrip, CSS, dan konten sematan nggak ikut tersimpan.' : '',
             'lihat' => null,
         ]);
     }
@@ -148,6 +151,7 @@ class TulisController extends TulisanController
         if ($row->status === JadwalTerbit::STATUS) {
             $data[$jenis === 'artikel' ? 'published_at' : 'scheduled_at'] = null; // jadwalnya batal, tim memilih lagi waktu menyetujui
         }
+        $data = $this->isi->tulisan($data);
         $lama = $this->berkas($request, $jenis, $row, $data);
 
         $baru = ! $row->exists;

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Research;
 use App\Services\ResearchPdf;
 use App\Services\ImageService; //Convert image to webp
+use App\Services\Mitra\IsiAman;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
@@ -108,7 +109,7 @@ class ResearchController extends Controller
         $validated['status'] = ($statusInput === 'draft') ? 'draft' : 'pending_approval';
         $validated['is_premium'] = true;
 
-        $research = Research::create($validated);
+        $research = Research::create(app(IsiAman::class)->tulisan($validated));
 
         if ($research->status === 'pending_approval') {
             $this->sendApprovalNotificationToInternalTeam($research);
@@ -213,7 +214,7 @@ class ResearchController extends Controller
         $validated['status'] = ($statusInput === 'draft') ? 'draft' : 'pending_approval';
         $validated['is_premium'] = true;
 
-        $research->update($validated);
+        $research->update(app(IsiAman::class)->tulisan($validated));
 
         if ($research->status === 'pending_approval' && $previousStatus !== 'pending_approval') {
             $this->sendApprovalNotificationToInternalTeam($research);
