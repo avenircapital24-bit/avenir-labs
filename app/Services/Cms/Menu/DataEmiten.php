@@ -148,6 +148,14 @@ trait DataEmiten
         return filled(config('services.sectors.key')) || filled(env('SECTOR_API_KEY_2')) || filled(env('SECTOR_API_KEY_3'));
     }
 
+    /** Kuartal yang laporannya sudah ada dan yang belum, dari audit yang sama dengan menu Financial Ratios */
+    private function kuartalAda(string $kode): array
+    {
+        $ada = collect($this->emiten()['rows'])->first(fn ($x) => strtoupper(trim((string) $x['kode'])) === $kode)['ada'] ?? '';
+
+        return array_map(fn ($i) => ['per' => ($i % 4 + 1).'Q'.(22 + intdiv($i, 4)), 'ada' => ($ada[$i] ?? '0') === '1'], range(0, self::KUARTAL - 1));
+    }
+
     /** Baris laporan yang ditampilkan di rincian satu emiten, urut seperti laporan keuangannya */
     private const POS = ['revenue', 'gross_profit', 'operating_profit', 'ebitda', 'depreciation', 'profit_before_tax', 'net_profit', 'net_profit_parent', 'eps', 'total_assets', 'cash_and_equivalents', 'inventory', 'total_liabilities', 'interest_bearing_debt', 'total_equity', 'bvps', 'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow', 'shares_outstanding'];
 
@@ -167,6 +175,7 @@ trait DataEmiten
             'harga' => ['n' => (int) $e['eod_summary']['total_rows'], 'dari' => $this->hari($e['eod_summary']['earliest_date']), 'sampai' => $this->hari($e['eod_summary']['latest_date']),
                 'rows' => array_map(fn ($x) => ['day' => $this->hari($x['date']), 'sumber' => (string) ($x['source'] ?? '')] + array_map($angka, array_intersect_key($x, array_flip(['open', 'high', 'low', 'close', 'volume', 'foreign_buy', 'foreign_sell', 'foreign_net']))), $e['eod_summary']['recent_prices'])],
             'ksei' => ['n' => (int) $e['ownership_summary']['total_rows'], 'day' => $this->hari($e['ownership_summary']['latest_date'])],
+            'kuartal' => $this->kuartalAda($kode),
             'broker' => (array) DB::table('broker_summaries')->where('kode', $kode)->selectRaw('count(*) as n, count(distinct date) as hari')->first(),
             'tahunan' => $laporan($f['annual_financials']), 'kuartalan' => $laporan($f['quarterly_financials']),
             'log' => array_map(fn ($x) => ['asal' => (string) $x['provider'], 'alamat' => (string) $x['endpoint'], 'status' => (string) $x['status'], 'token' => (int) $x['credits_used'], 'pesan' => $this->galat($x['error_message'] ?? '', 200), 'day' => $this->hari($w = $x['started_at'] ?: $x['created_at']), 'jam' => DasborData::pukul($w)], $f['logs']),

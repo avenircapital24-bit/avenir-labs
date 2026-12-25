@@ -104,11 +104,12 @@ function tasks() {
   for (const s of D.sources) if (s.runs.at(-1) === 2) list.push({ id: 'src:' + s.id, a: s.sync ? 'Ulangi' : 'Lihat', go: s.sync ? 'sync:' + s.id : 'open:src:' + s.id, kind: 'sistem', icon: 'pulse', hot: 'bad', title: `${s.name} gagal diperbarui`, sub: `Data terakhir ${esc(s.last)}`, end: '', w: 87.5 });
   const soon = perluIngat(3), sudah = due(1, 3).filter(m => m.reminded).length;
   if (soon.length) list.push({ id: 'due:3', a: 'Ingatkan', kind: 'member', icon: 'clock', hot: 'hot', title: `${soon.length} member habis masa aktif dalam 3 hari`, sub: `${soon.filter(rawan).length} jarang baca, ${sudah ? `${sudah} lainnya sudah diingatkan` : 'belum ada yang diingatkan'}`, end: rp(sum(soon, hargaTempo)), w: 88 });
-  for (const q of D.queue) if (q.status === 'pending') list.push({ id: 'art:' + q.id, a: 'Baca', kind: 'konten', icon: q.t === 'r' ? 'doc' : 'pen', hot: '', title: q.title, sub: `${esc(q.author)} nunggu persetujuan ${esc(q.umur)} hari`, end: '', w: 70 + Math.min(q.umur, 15) });
+  for (const q of D.queue) if (q.status === 'pending') list.push({ id: 'art:' + q.id, a: honorTombol(q) ? 'Nilai' : 'Baca', kind: 'konten', icon: q.t === 'r' ? 'doc' : 'pen', hot: '', title: q.title, sub: `${esc(q.author)} nunggu persetujuan ${esc(q.umur)} hari`, end: '', w: 70 + Math.min(q.umur, 15) });
   const promo = promoHabis(), cepat = Math.min(...promo.map(p => p.promo));
   if (promo.length && D.promoOk !== iso(cepat)) list.push({ id: 'promo:x', a: 'Atur', kind: 'member', icon: 'tag', hot: '', title: `Promo ${promo.length} paket mau habis`, sub: `Paling cepat ${tgl(cepat)}, ${lama(cepat)}`, end: `-${promo[0].off}%`, w: 50 });
   /* Honor baru ditagih setelah bulannya selesai, supaya tayangan sampai hari terakhir ikut. Selama bulannya jalan yang diingatkan cuma budgetnya. */
-  if (ADMIN) for (const p of semuaPool()) {
+  list.push(...tugasHonor());
+  if (ADMIN && !PEDOMAN) for (const p of semuaPool()) {
     if (p.ok || !p.rows.some(x => x.v) || (p.total && p === D.pool)) continue;
     list.push(p.total ? { id: 'pool:' + p.id, a: 'Periksa', kind: 'konten', icon: 'users', hot: 'hot', title: `Setujui honor mitra ${bulanPool(p)}`, sub: 'Bulannya sudah selesai, angkanya nggak bergerak lagi', end: rp(p.total), w: 60 }
       : { id: 'pool:' + p.id, a: 'Atur', go: 'open:form:budget:' + p.id, kind: 'konten', icon: 'users', hot: '', title: `Budget honor ${bulanPool(p)} belum diatur`, sub: 'Tanpa budget, honor mitra dihitung Rp0', end: '', w: p === D.pool ? 45 : 60 });

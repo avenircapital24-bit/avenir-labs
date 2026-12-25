@@ -43,7 +43,7 @@ function siapkan(d) {
   const nol = () => new Array(N).fill(0);
   for (const c of d.contents) { c.daily = nol(); for (const i in c.hari) if (i >= 0 && i < N) c.daily[i] = c.hari[i]; delete c.hari; let s = 0; c.sum = [0, ...c.daily.map(v => s += v)]; }
   const views = (c, a, b) => c.sum[Math.min(N, b + 1)] - c.sum[Math.max(0, a)];
-  const kosong = { members: [], akunLain: [], pendings: [], ditolak: [], bukti: {}, packages: [], sources: [], log: [], budget: [], halaman: [], jamRamai: Array.from({ length: 7 }, () => new Array(24).fill(0)), pool: { id: '', ok: false, set: false, total: 0, rows: [] }, poolLalu: [], target: 0, promoOk: '' };
+  const kosong = { members: [], akunLain: [], akunJauh: null, peranAda: [], pendings: [], ditolak: [], bukti: {}, packages: [], sources: [], log: [], budget: [], halaman: [], jamRamai: Array.from({ length: 7 }, () => new Array(24).fill(0)), pool: { id: '', ok: false, set: false, total: 0, rows: [] }, poolLalu: [], target: 0, promoOk: '' };
   d = { ...kosong, ...d, views }; for (const k of ['web', 'unik', 'daftar', 'trial', 'r', 'a']) d.series[k] ||= nol();
   /* Diskon tanpa tanggal akhir nggak dihitung situs, jadi di sini juga dianggap harga normal */
   for (const k of d.packages) if (!k.off || k.promo == null) { k.off = 0; k.promo = null; }

@@ -94,6 +94,9 @@ function tabelDaftar(id) {
   const c = L[id], s = lst(id), rows = baris(id), show = rows.slice(0, s.n), ada = new Set(rows.map(x => x.id)); for (const x of s.sel) if (!ada.has(x)) s.sel.delete(x);
   const disaring = s.q || Object.values(s.f).some(Boolean) || (c.tab && s.tab != null && s.tab !== c.tab.opsi()[0][0]);
   if (!rows.length && c.jauh && wadahJauh(id)?.sibuk) return empty('Lagi dicari', 'Mencari di semua data yang tersimpan.');
+  /* Yang dicari ada, tapi di status lain */
+  const lain = !rows.length && c.tab && (s.q || Object.values(s.f).some(Boolean)) && isiDaftar(id) !== 'semua' && c.tab.opsi().some(o => o[0] === 'semua') ? saringan(id, { tab: false }).length : 0;
+  if (lain) return empty('Nggak ada di status ini', `${nf(lain)} ${c.satuan} yang cocok ada di status lain.`, B('Lihat di semua status', `ltab:${id}:semua`, 'main') + B('Hapus filter', 'lreset:' + id));
   if (!rows.length) return c.data().length && disaring ? empty('Nggak ada yang cocok', 'Cek ejaannya, atau longgarkan filternya.', B('Hapus filter', 'lreset:' + id)) : empty(c.kosong[0], c.kosong[1], c.kosong[2] || '');
   const semua = show.every(x => s.sel.has(x.id)), buka = x => c.buka ? c.buka(x) : `open:k:${id}:${x.id}`;
   const head = c.kolom.map((k, i) => [`${i === 0 && c.massal ? `<input type="checkbox" class="cek" data-semua="${id}" aria-label="Pilih semua yang tampil" ${semua ? 'checked' : ''}>` : ''}${k.s ? `<button type="button" data-do="lsort:${id}:${esc(k.l)}">${k.l}${s.sort === k.l ? ic(s.dir > 0 ? 'upw' : 'down') : ''}</button>` : k.l}`, k.num, `${k.drop ? 'data-drop' : ''} ${s.sort === k.l ? `aria-sort="${s.dir > 0 ? 'ascending' : 'descending'}"` : ''}`]);
@@ -205,11 +208,13 @@ document.addEventListener('input', e => { const id = e.target.dataset?.cari; if 
 /* Daftar yang terlalu panjang buat dikirim sekaligus (berita, lapkeu, log): yang belum ada di layar dicari di server, lalu ditambahkan.
    jauh = { lagi: ada tombol muat yang lebih lama, saring: saringan dan statusnya ikut dicari di server (tab = nama statusnya di server),
    wadah: tempat { rows, batas } kalau bukan di K(id), tambah: isi permintaan yang selalu ikut }.
+   minta: isi permintaannya disusun sendiri, layar: nama halamannya kalau beda dari nama menunya.
    batas = lanjutan daftar tanpa pencarian. Tiap pencarian dan saringan punya lanjutannya sendiri di lanjut. */
 const wadahJauh = id => L[id].jauh.wadah ? L[id].jauh.wadah() : K(L[id].menu || id);
 const ambilJauh = (id, p) => API.menu(L[id].menu || id, { ...L[id].jauh.tambah, ...p });
 function mintaJauh(id) {
   const c = L[id], s = lst(id), q = s.q.trim(), t = isiDaftar(id), p = q.length > 2 ? { q } : {};
+  if (c.jauh.minta) return c.jauh.minta(p, s, t);
   if (c.jauh.saring) { for (const [k, v] of Object.entries(s.f)) if (v) p[k] = v; if (c.jauh.tab && t !== 'semua') p[c.jauh.tab] = t; }
   return p;
 }
@@ -221,7 +226,7 @@ let jedaCari;
 function cariJauh(id) {
   clearTimeout(jedaCari); const p = mintaJauh(id), k = kunciJauh(p), w = wadahJauh(id); if (!w) return;
   if (!k || (w.lanjut && k in w.lanjut)) { if (w.sibuk) { w.sibuk = false; gambarTabel(id); } return; }
-  const selesai = () => { w.sibuk = false; if (S.tab === (L[id].menu || id) && kunciJauh(mintaJauh(id)) === k) { hitungTab(id); gambarTabel(id); } };
+  const selesai = () => { w.sibuk = false; if (S.tab === (L[id].jauh.layar || L[id].menu || id) && kunciJauh(mintaJauh(id)) === k) { hitungTab(id); gambarTabel(id); } };
   w.sibuk = true; gambarTabel(id); jedaCari = setTimeout(() => ambilJauh(id, p).then(d => { if (wadahJauh(id) !== w) return; catatSisa(w, p, d); tambahBaris(id, d.rows); selesai(); }).catch(e => { selesai(); toast(e.message); }), p.q ? 350 : 0);
 }
 document.addEventListener('change', e => {

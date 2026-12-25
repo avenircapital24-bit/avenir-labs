@@ -7,6 +7,7 @@ use App\Models\Article;
 use App\Models\Research;
 use App\Services\Cms\JadwalTerbit;
 use App\Services\Cms\Tulisan;
+use App\Services\Honor\HonorMitra;
 use App\Services\ImageService;
 use App\Services\ResearchPdf;
 use Illuminate\Http\JsonResponse;
@@ -15,6 +16,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Penerima editor admin (/admin/tulis): buka, simpan, cari artikel, dan cek judul kembar.
@@ -63,6 +65,9 @@ class TulisanController extends Controller
         $data['slug'] = $this->slug($request, $jenis, $row, $manual);
 
         [$data, $jadwal] = $this->status($request, $jenis, $row, $data);
+        if ($jenis !== 'news' && $row->exists && in_array($data['status'], ['published', JadwalTerbit::STATUS]) && ! app(HonorMitra::class)->bolehTerbit($jenis === 'artikel' ? 'a' : 'r', $row)) {
+            throw ValidationException::withMessages(['status' => 'Tulisan mitra harus disetujui nilainya dulu di dashboard sebelum terbit. Simpan sebagai menunggu persetujuan dulu.']);
+        }
 
         // Artikel dan riset baru selalu premium. Tulisan lama yang memang gratis tetap gratis.
         if ($jenis === 'news') {

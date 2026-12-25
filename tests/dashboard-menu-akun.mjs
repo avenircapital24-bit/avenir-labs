@@ -22,7 +22,6 @@ function layar({ desktop = false } = {}) {
   const bukaMenu = async () => { el.menu.hidden = false; lapis.selaras(); await tunggu(5); };
   /* Urutannya sama dengan pendengar klik di app.js */
   const ketuk = async (href, lain = {}) => {
-    dengar.pointerdown?.({});
     const a = { target: lain.baru ? '_blank' : '', hasAttribute: () => false, getAttribute: () => href };
     const e = { button: 0, ...lain, target: { closest: () => a } }, luar = lapis.tautanLuar(e);
     if (luar) { lapis.keluarHalaman(luar); unmenu(); } else { unmenu(); if (href[0] === '#') lapis.pergi(href); }
@@ -49,4 +48,8 @@ for (const href of ['/', '/profile', '/admin/dashboard-lama?lama=1']) {
   const x = layar(); x.el.pal.open = true; x.lapis.selaras(); await tunggu(5); x.el.pal.close(); x.lapis.pergi('/admin/tulis'); await tunggu(30); assert.deepEqual([x.h.menuju?.ke, x.h.batal], ['/admin/tulis', 0]);
   const y = layar(); y.el.pal.open = true; y.lapis.selaras(); await tunggu(5); y.el.pal.close(); await tunggu(1); y.lapis.pergi('/admin/tulis'); await tunggu(30); assert.deepEqual([y.h.menuju?.ke, y.h.batal], ['/admin/tulis', 0]);
 }
+{ /* Situsnya lambat, menunya dibuka lalu ditutup lagi: halaman yang ditunggu nggak batal */
+  const x = layar(); await x.bukaMenu(); await x.ketuk('/'); await x.bukaMenu(); x.el.menu.hidden = true; x.lapis.selaras(); await tunggu(30); assert.deepEqual([x.h.menuju?.ke, x.h.batal], ['/', 0]);
+}
 console.log('Menu akun di HP: semua lolos');
+process.exit(0);

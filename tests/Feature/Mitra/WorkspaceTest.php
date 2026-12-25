@@ -85,7 +85,8 @@ class WorkspaceTest extends CmsTestCase
         // Mencari dan ganti halaman di daftar lama tidak dilempar ke yang baru
         $this->get('/mitra/articles?search=x', $this->inertia(['Referer' => url('/mitra/articles?lama=1')]))->assertOk();
         $this->get('/mitra/dashboard', $this->inertia())->assertStatus(409);
-        $this->get('/mitra/articles/create')->assertOk()->assertInertia(fn ($p) => $p->component('Mitra/Articles/CreateEdit'));
+        $this->get('/mitra/articles/create')->assertRedirect(route('mitra.cms.tulis').'#artikel/baru');
+        $this->get('/mitra/articles/create?lama=1')->assertOk()->assertInertia(fn ($p) => $p->component('Mitra/Articles/CreateEdit'));
     }
 
     public function test_pesan_dari_editor_lama_sampai_di_halaman_baru_sekali_saja(): void

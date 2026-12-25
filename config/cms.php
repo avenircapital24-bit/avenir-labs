@@ -12,7 +12,11 @@ return [
     */
     'admin_baru' => (bool) env('ADMIN_CMS_BARU', true),
 
-    // Honor mitra bulan ini dan sesudahnya disetujui lewat dashboard. Bulan sebelumnya dibayar dengan cara lama, jadi tidak dimunculkan.
+    // true  : honor mitra dihitung per tulisan menurut Pedoman Penilaian dan Honorarium (app/Services/Honor).
+    // false : kembali ke pembagian budget bulanan menurut tayangan. Catatan keduanya tidak saling menghapus.
+    'honor_pedoman' => (bool) env('ADMIN_CMS_HONOR_PEDOMAN', true),
+
+    // Cara lama. Honor mitra bulan ini dan sesudahnya disetujui lewat dashboard. Bulan sebelumnya dibayar dengan cara lama, jadi tidak dimunculkan.
     'honor_mulai' => env('ADMIN_CMS_HONOR_MULAI', '2026-12'),
 
     // Data ringkasan yang berat (trafik setahun, kelengkapan emiten) disimpan sebentar supaya halaman cepat dibuka.
@@ -36,5 +40,7 @@ return [
         App\Services\Cms\Menu\Notifikasi::class,
         App\Services\Cms\Menu\OrderDesk::class,
         App\Services\Cms\Menu\Makro::class,
+        App\Services\Cms\Menu\Akun::class,
+        App\Services\Cms\Menu\ProfilEmiten::class,
     ],
 ];

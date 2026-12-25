@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\Cms\DataController;
 use App\Http\Controllers\Admin\Cms\HalamanController;
+use App\Http\Controllers\Admin\Cms\HonorController;
 use App\Http\Controllers\Admin\Cms\TindakanController;
 use App\Http\Controllers\Admin\Cms\TulisanController;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,9 @@ Route::prefix('cms')->name('cms.')->group(function () {
     Route::get('/menu/{id}', [DataController::class, 'menu'])->where('id', '[a-z]+')->name('menu');
     Route::get('/isi/{jenis}/{id}', [DataController::class, 'isi'])->whereIn('jenis', ['artikel', 'katalog', 'news'])->whereNumber('id')->name('isi');
     Route::post('/tindakan/{nama}', [TindakanController::class, 'jalankan'])->where('nama', '[a-z.]+')->name('tindakan');
+
+    Route::get('/honor/bukti/{id}', [HonorController::class, 'bukti'])->whereNumber('id')->name('honor.bukti');
+    Route::get('/honor/rekap/{periode}', [HonorController::class, 'rekap'])->where('periode', '20\d\d-(0[1-9]|1[0-2])')->name('honor.rekap');
 
     Route::get('/cari', [TulisanController::class, 'cari'])->name('cari');
     Route::get('/judul', [TulisanController::class, 'judul'])->name('judul');

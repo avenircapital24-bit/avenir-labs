@@ -35,8 +35,10 @@ function pergi(ke) {
    browser membatalkan halaman yang sedang dibuka, jadi tombolnya kelihatan nggak jalan di HP. Langkah itu dipakai buat halaman barunya. */
 function keluarHalaman(ke) {
   if (LAPIS.buang) { LAPIS.tunda = ke; return; }
-  LAPIS.pergi = true; location[LAPIS.ada ? 'replace' : 'assign'](ke);
+  berangkat(); location[LAPIS.ada ? 'replace' : 'assign'](ke);
 }
+/* Selama halaman barunya ditunggu, riwayat nggak disentuh. Kalau sesudah 15 detik masih di sini (dihentikan atau sinyalnya putus), kembali seperti biasa. */
+function berangkat() { LAPIS.pergi = true; clearTimeout(LAPIS.batas); LAPIS.batas = setTimeout(() => { LAPIS.pergi = false; selaras(); }, 15000); }
 /* Tautan ke luar dashboard yang diketuk waktu menu kecil terbuka. Tab baru dan unduhan nggak ikut, karena halaman ini tetap terbuka. */
 function tautanLuar(e) {
   if ($('menu').hidden || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return null;
@@ -44,5 +46,3 @@ function tautanLuar(e) {
 }
 /* Kembali ke dashboard yang masih disimpan browser: susunannya dicocokkan lagi */
 addEventListener('pageshow', e => { if (!e.persisted) return; LAPIS.pergi = false; LAPIS.ada = !!history.state?.lapis; selaras(); });
-/* Halamannya batal dibuka, misalnya sinyalnya putus: ketukan berikutnya kembali seperti biasa */
-addEventListener('pointerdown', () => { LAPIS.pergi = false; }, true);
