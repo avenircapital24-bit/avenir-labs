@@ -134,6 +134,7 @@ class RekapHonor
         return [
             'nilai' => $this->tulisan()->map(fn ($t) => $this->kirim($t, $d))->keyBy('id')->all(),
             'aturan' => DB::table('honor_aturan')->orderBy('id')->get()->map(fn ($a) => self::aturanRingkas($a) + ['mulai' => $d->hari($a->berlaku_mulai), 'alasan' => (string) $a->alasan])->keyBy('id')->all(),
+            'agen' => AgenNilai::keadaan(),
             'aturanKini' => array_map(fn ($j) => AturanHonor::pada($j, now())?->id, ['r' => 'r', 'a' => 'a']),
             'aturanNanti' => array_map(fn ($j) => AturanHonor::menunggu($j)?->id, ['r' => 'r', 'a' => 'a']),
         ];
