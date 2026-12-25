@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\MacroCalendar;
 use App\Models\MacroSeries;
+use App\Services\Makro\Domestik;
+use App\Services\Makro\Penyegar;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -36,16 +38,17 @@ class DashboardMakroController extends Controller
         return Inertia::render('V2/DataMakro', ['wilayah' => $wilayah]);
     }
 
-    /** Isi halaman: data riset dari resources/data-makro dan nilai terbaru dari Admin, Data Makro. */
+    /** Isi halaman: riwayat dari resources/data-makro yang disambung dan dihitung ulang dengan macro_series, dan nilai terbarunya. */
     public function data(string $wilayah): JsonResponse
     {
         $berkas = resource_path("data-makro/{$wilayah}.json");
         abort_unless(is_file($berkas), 404);
+        Penyegar::bilaPerlu();
         $live = $this->buildMacroPayload();
         unset($live['history']);
 
         return response()->json([
-            'statis' => json_decode(file_get_contents($berkas), true, 512, JSON_THROW_ON_ERROR),
+            'statis' => $wilayah === 'domestik' ? Domestik::isi() : json_decode(file_get_contents($berkas), true, 512, JSON_THROW_ON_ERROR),
             'live' => $live,
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }
@@ -179,6 +182,7 @@ HTML;
                     'value' => $isAvailable ? $s->value : null,
                     'previous_value' => $isAvailable ? $s->previous_value : null,
                     'source' => $s->source,
+                    'notes' => $isAvailable ? $s->notes : null,
                     'status' => $isAvailable ? $s->status : 'unavailable',
                     'is_optional' => (bool) $s->is_optional,
                     'display_value' => $isAvailable ? ($s->value . ' ' . $s->unit) : 'Data belum tersedia',

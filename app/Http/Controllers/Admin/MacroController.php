@@ -23,6 +23,7 @@ class MacroController extends Controller
             ['series_key' => 'ikk', 'label' => 'Indeks Keyakinan Konsumen (IKK)', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => 'pts', 'default_source' => 'Bank Indonesia'],
             ['series_key' => 'retail_sales', 'label' => 'Penjualan Eceran (IPR YoY)', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => '%', 'default_source' => 'Bank Indonesia'],
             ['series_key' => 'credit_growth', 'label' => 'Pertumbuhan Kredit Perbankan (YoY)', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => '%', 'default_source' => 'Bank Indonesia / OJK'],
+            ['series_key' => 'm2_yoy', 'label' => 'Uang Beredar M2 (YoY)', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => '%', 'default_source' => 'Bank Indonesia'],
             ['series_key' => 'current_account', 'label' => 'Transaksi Berjalan (% PDB)', 'region' => 'domestik', 'frequency' => 'quarterly', 'unit' => '% PDB', 'default_source' => 'Bank Indonesia'],
             ['series_key' => 'pmi_manufaktur', 'label' => 'PMI Manufaktur Indonesia', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => 'pts', 'default_source' => 'S&P Global'],
             ['series_key' => 'trade_balance', 'label' => 'Neraca Perdagangan', 'region' => 'domestik', 'frequency' => 'monthly', 'unit' => 'US$ Miliar', 'default_source' => 'BPS'],
