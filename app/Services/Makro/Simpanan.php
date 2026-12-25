@@ -131,7 +131,10 @@ class Simpanan
         return $n;
     }
 
-    /** Tanggal rilis berikutnya yang sudah diketahui: nama, periode, tanggal, jam WIB. BI belum mengumumkan tanggal cadangan devisa dan survei konsumen. */
+    /** Dibaca halaman Konsensus: jadwal yang sumbernya memuat kata "Perkiraan" diberi tanda sampai sumbernya diganti di Admin. */
+    public const SUMBER_JADWAL = 'Perkiraan, menurut kalender Trading Economics';
+
+    /** Tanggal rilis berikutnya: nama, periode, tanggal, jam WIB. BI belum mengumumkan tanggal cadangan devisa dan survei konsumen. */
     private const JADWAL_RILIS = [
         ['Inflasi', 'Des 2026', '2027-01-04', '11.00'],
         ['Neraca perdagangan', 'Nov 2026', '2027-01-04', '11.00'],
@@ -144,12 +147,18 @@ class Simpanan
         $n = self::sisipkanRilis(resource_path('data-makro/rilis-pengangguran-inti.json')) + self::sisipkanInternasional('wti');
         foreach (self::JADWAL_RILIS as [$nama, $periode, $tgl, $jam]) {
             if (! MacroCalendar::where('region', 'domestik')->where('event_name', 'like', "%{$nama}%")->whereDate('event_date', '>', '2026-12-25')->exists()) {
-                MacroCalendar::create(['region' => 'domestik', 'event_date' => $tgl, 'time_wib' => $jam, 'event_name' => $nama, 'period_label' => $periode, 'impact' => 'high', 'source' => 'BPS, tanggalnya menurut kalender Trading Economics']);
+                MacroCalendar::create(['region' => 'domestik', 'event_date' => $tgl, 'time_wib' => $jam, 'event_name' => $nama, 'period_label' => $periode, 'impact' => 'high', 'source' => self::SUMBER_JADWAL]);
                 $n++;
             }
         }
 
         return $n;
+    }
+
+    /** Jadwal yang disisipkan sebagai tanggal pasti ditandai perkiraan. Yang sudah diubah orang tidak disentuh. */
+    public static function tandaiPerkiraan(): int
+    {
+        return MacroCalendar::where('source', 'BPS, tanggalnya menurut kalender Trading Economics')->whereNull('updated_by')->update(['source' => self::SUMBER_JADWAL]);
     }
 
     /** Sisipkan angka makro global yang sudah dibaca di penerbitnya sampai 25 Desember 2026. Tanggal yang sudah ada dilewati. */

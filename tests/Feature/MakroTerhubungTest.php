@@ -191,9 +191,18 @@ class MakroTerhubungTest extends TestCase
         $this->assertEquals([7.7, 7.762, 7.99, 8.066, 8.15, 8.12, 8.08, 7.91], $c['now']);
         $this->assertSame(['2026-12-23', '2026-12-23', '2026-12-23', '2026-12-23', '2026-12-23', '2026-12-18', '2026-12-18', '2026-12-21'], $c['tgl']);
 
+        $this->assertEquals(['tgl' => '2026-12-23', 'nilai' => 0.388], $c['selisih']);
+
+        // 10Y yang lebih baru tidak dipasangkan dengan 2Y hari sebelumnya, dan selisih yang sudah lama dikosongkan.
+        Simpanan::simpan('sbn_10y', '2026-12-24', 8.3, 'Uji');
+        $c = Domestik::isi()['E']['curve'];
+        $this->assertEquals([8.3, 7.762], [$c['now'][4], $c['now'][1]]);
+        $this->assertEquals(['tgl' => '2026-12-23', 'nilai' => 0.388], $c['selisih']);
+
         // Tenor yang angkanya sudah lama dikosongkan, tidak diisi dari tenor sebelahnya.
         Simpanan::simpan('sbn_10y', '2027-01-08', 8.2, 'Uji');
         $c = Domestik::isi()['E']['curve'];
+        $this->assertNull($c['selisih']);
         $this->assertSame([10], array_values(array_intersect_key($c['ten'], array_filter($c['now'], fn ($v) => $v !== null))));
     }
 
@@ -253,6 +262,11 @@ class MakroTerhubungTest extends TestCase
         $this->assertEquals([['2026-10-31', 2.56, 'BPS'], ['2026-11-30', 2.41, 'BPS']], $nilai('core_cpi_yoy'));
         $this->assertEquals([['2026-02-28', 4.68, 'BPS'], ['2026-05-31', 4.65, 'BPS'], ['2026-08-31', 4.75, 'BPS']], $nilai('unemployment_rate'));
         $this->assertSame(['Inflasi 2027-01-04', 'Neraca perdagangan 2027-01-04', 'Pertumbuhan PDB 2027-02-05'], MacroCalendar::where('region', 'domestik')->orderBy('event_date')->orderBy('event_name')->get()->map(fn ($r) => $r->event_name.' '.$r->event_date->toDateString())->all());
+        $this->assertSame(2, MacroCalendar::where('source', Simpanan::SUMBER_JADWAL)->count());
+        // Baris dari pemasangan sebelumnya ikut ditandai, yang sudah diubah orang tidak.
+        MacroCalendar::where('source', Simpanan::SUMBER_JADWAL)->update(['source' => 'BPS, tanggalnya menurut kalender Trading Economics']);
+        MacroCalendar::where('event_name', 'Inflasi')->update(['updated_by' => '11111111-1111-4111-8111-111111111111']);
+        $this->assertSame(1, Simpanan::tandaiPerkiraan());
         $kunci = array_column(MacroController::manualCatalog(), 'series_key');
         $this->assertContains('core_cpi_yoy', $kunci);
         $this->assertContains('unemployment_rate', $kunci);

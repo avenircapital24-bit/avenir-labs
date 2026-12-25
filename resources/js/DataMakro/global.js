@@ -139,8 +139,8 @@ export function buatGlobal(ctx, { statis: X, live }) {
     },
     korelasi: h => { h.innerHTML = kartu('Korelasi return bulanan', `<div class="dm-korelasi">${tabel(['', ...A.ck.map(k => k[1])], A.ck.map((a, i) => [`<b>${a[1]}</b>`, ...A.ck.map((b, j) => i === j ? '<i>1</i>' : `<i class="${A.c[i][j] >= 0 ? 'naik' : 'turun'}" style="--k:${Math.round(Math.abs(A.c[i][j]) * 60)}%">${tanda(A.c[i][j], 2)}</i>`)]), 'Korelasi return bulanan')}</div>`, { info: 'korelasi', ket: `${kunciBulan(A.c0)} sampai ${kunciBulan(A.c1)}` }); },
   };
-  const csvAset = () => [['Kelompok', 'Aset', 'Satuan perubahan', 'Terakhir', '1 bulan', '3 bulan', 'YTD', '1 tahun', 'Volatilitas', 'Dari puncak', 'Per'],
-    ...D.eq.map(e => ['Ekuitas AS', e.n, '%', e.l, e.nov ?? '', '', e.ytd ?? '', '', '', e.dd ?? '', e.per || D.eqd]), ...A.rows.map(r => [r.g, r.n, r.g === 'Suku bunga AS' ? 'bp' : '%', r.v, r.m1 ?? '', r.m3 ?? '', r.ytd ?? '', r.y1 ?? '', r.vol ?? '', r.dd ?? '', r.m])];
+  const csvAset = () => [['Kelompok', 'Aset', 'Satuan perubahan', 'Terakhir', '1 bulan', 'November 2026', '3 bulan', 'YTD', '1 tahun', 'Volatilitas', 'Dari puncak', 'Per'],
+    ...D.eq.map(e => ['Ekuitas AS', e.n, '%', e.l, '', e.nov ?? '', '', e.ytd ?? '', '', '', e.dd ?? '', e.per || D.eqd]), ...A.rows.map(r => [r.g, r.n, r.g === 'Suku bunga AS' ? 'bp' : '%', r.v, r.m1 ?? '', '', r.m3 ?? '', r.ytd ?? '', r.y1 ?? '', r.vol ?? '', r.dd ?? '', r.m])];
   function pasar(h) { h.innerHTML = pilahan(PASAR, bagianPasar) + '<div data-bagian-isi></div>'; PASAR_ISI[bagianPasar](h.querySelector('[data-bagian-isi]')); }
 
   /* Quant Lab */
