@@ -1,0 +1,126 @@
+<?php
+
+namespace App\Services\Honor;
+
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Satu-satunya tempat rumus honor mitra. Angkanya dari tabel honor_aturan, hitungannya bilangan bulat supaya pembulatannya tidak pernah meleset.
+ *
+ * Nilai mutu    = empat skor editor dikali bobotnya (30, 30, 25, 15). Menentukan lolos atau tidaknya dan honor mutu.
+ * Skor pembaca  = pembaca nyata dibagi pembaca tulisan teratas di antara tulisan mitra sejenis, 0 sampai 100.
+ * Honor         = honor mutu + skor pembaca% x honor pembaca maksimal, paling rendah batas minimalnya.
+ */
+final class AturanHonor
+{
+    public const JENIS = ['r' => 'riset', 'a' => 'artikel'];
+
+    /** Bobot dalam persen, pedoman halaman 2 */
+    public const BOBOT = ['akurasi' => 30, 'analisis' => 30, 'originalitas' => 25, 'penyajian' => 15];
+
+    /** Quality gate. Semuanya harus sudah dicek dan aman, berapa pun nilainya. */
+    public const GATE = [
+        'data' => 'Datanya asli, nggak ada yang direkayasa',
+        'orisinal' => 'Tulisannya orisinal, bukan plagiarisme',
+        'sumber' => 'Sumbernya ada dan bisa dibuka',
+        'material' => 'Nggak ada kesalahan material yang belum dibetulkan',
+        'konflik' => 'Konflik kepentingan sudah diungkapkan',
+        'mandiri' => 'Karya utuh, bukan pecahan atau duplikat tulisan lain',
+    ];
+
+    public const MAKS_REVISI = 2;
+
+    /** Batas total honor satu tulisan yang ditetapkan pemilik, 25 Desember 2026. Setelan di luar batas ini ditolak. */
+    public const BATAS = ['r' => [0, 150000], 'a' => [10000, 50000]];
+
+    /** Nilai mutu minimal buat riset. Artikel tidak punya nilai minimal, editor yang memutuskan diterima atau tidak. */
+    public const RISET_LULUS = 60;
+
+    /** Riset dengan nilai mutu di bawah ini wajib perbaikan final sebelum disetujui */
+    public const RISET_TANPA_PERBAIKAN = 70;
+
+    /** Nilai mutu: 85,25 jadi 85 dan 84,5 jadi 85 */
+    public static function kualitas(array $skor): int
+    {
+        $n = 0;
+        foreach (self::BOBOT as $k => $bobot) {
+            $n += (int) $skor[$k] * $bobot;
+        }
+
+        return intdiv($n + 50, 100);
+    }
+
+    /** Pembaca tulisan ini dibanding tulisan teratas. Yang teratas dapat 100, separuh pembacanya dapat 50, tanpa pembaca 0. Kalau yang teratas pun masih di bawah patokan, pembandingnya patokan. */
+    public static function skorPembaca(object $aturan, int $pembaca, int $teratas): int
+    {
+        $pembanding = max(1, (int) $aturan->patokan, $teratas, $pembaca);
+
+        return intdiv(200 * max(0, $pembaca) + $pembanding, 2 * $pembanding);
+    }
+
+    public static function lolos(string $jenis, int $kualitas): bool
+    {
+        return $jenis !== 'r' || $kualitas >= self::RISET_LULUS;
+    }
+
+    /** Honor mutu, dikunci waktu tulisannya disetujui. Brief khusus nominalnya tetap. */
+    public static function mutu(object $aturan, int $kualitas, bool $khusus = false): int
+    {
+        if ($khusus && $aturan->khusus) {
+            return (int) $aturan->khusus;
+        }
+        $tarif = self::tarif($aturan);
+        foreach ($tarif as $p) {
+            if ($kualitas >= $p['min']) {
+                return $p['honor'];
+            }
+        }
+
+        return end($tarif)['honor'];
+    }
+
+    /** Apakah honornya masih menunggu hitungan pembaca */
+    public static function pakaiPembaca(object $aturan, bool $khusus = false): bool
+    {
+        return $aturan->pembaca_maks > 0 && ! $khusus;
+    }
+
+    /** Tiap 1 poin skor pembaca bernilai 1% dari honor pembaca maksimal, dibulatkan ke rupiah terdekat */
+    public static function pembaca(object $aturan, int $skor): int
+    {
+        return intdiv((int) $aturan->pembaca_maks * $skor + 50, 100);
+    }
+
+    public static function total(object $aturan, int $mutu, int $pembaca): int
+    {
+        return max((int) $aturan->minimal, $mutu + $pembaca);
+    }
+
+    /** @return array<int, array{min: int, honor: int}> dari nilai tertinggi */
+    public static function tarif(object $aturan): array
+    {
+        $t = array_map(fn ($p) => ['min' => (int) $p['min'], 'honor' => (int) $p['honor']], json_decode($aturan->tarif, true));
+        usort($t, fn ($a, $b) => $b['min'] <=> $a['min']);
+
+        return $t;
+    }
+
+    /**
+     * Aturan yang berlaku di waktu itu. Riset sebelum aturan pertama memakai aturan pertama.
+     * Artikel sebelum aturan artikel berlaku tidak punya aturan (null), jadi tidak bisa dinilai dan tidak ada angkanya.
+     */
+    public static function pada(string $jenis, $waktu): ?object
+    {
+        $q = fn () => DB::table('honor_aturan')->where('jenis', $jenis)->whereNotNull('berlaku_mulai');
+
+        return $q()->where('berlaku_mulai', '<=', Carbon::parse($waktu)->toDateTimeString())->orderByDesc('berlaku_mulai')->orderByDesc('id')->first()
+            ?? ($jenis === 'r' ? $q()->orderBy('berlaku_mulai')->orderBy('id')->first() : null);
+    }
+
+    /** Aturan yang sudah disiapkan tapi belum mulai: tanggalnya kosong atau masih di depan */
+    public static function menunggu(string $jenis): ?object
+    {
+        return DB::table('honor_aturan')->where('jenis', $jenis)->where(fn ($q) => $q->whereNull('berlaku_mulai')->orWhere('berlaku_mulai', '>', now()))->orderByDesc('id')->first();
+    }
+}

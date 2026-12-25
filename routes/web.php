@@ -315,6 +315,7 @@ Route::middleware(['auth'])->prefix('mitra')->name('mitra.')->group(function () 
 
         Route::delete('researches/bulk-delete', [\App\Http\Controllers\Mitra\ResearchController::class, 'bulkDestroy'])->name('researches.bulk-destroy');
         Route::resource('researches', \App\Http\Controllers\Mitra\ResearchController::class);
+        Route::get('/honor', [\App\Http\Controllers\Mitra\HonorController::class, 'index'])->name('honor');
         Route::get('/profile', [\App\Http\Controllers\MitraController::class, 'profile'])->name('profile');
     });
 });

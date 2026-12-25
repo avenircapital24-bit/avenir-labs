@@ -9,6 +9,12 @@ class ResearchViewLog extends Model
 {
     public $timestamps = false;
 
+    /** Tanda kalau pembacanya datang lewat link yang dibagikan mitra penulisnya */
+    protected static function booted(): void
+    {
+        static::creating(fn ($log) => $log->lewat_link = \App\Services\Honor\HonorMitra::lewatLink('r', (int) $log->research_id));
+    }
+
     protected $fillable = [
         'research_id',
         'user_id',
