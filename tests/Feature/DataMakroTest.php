@@ -71,6 +71,24 @@ class DataMakroTest extends TestCase
         $this->actingAs($this->akun())->getJson('/dashboard-makro/data/lain')->assertNotFound();
     }
 
+    /** Peta dan daftar indeks di Ringkasan global butuh letak, posisi label, dan bendera tiap indeks. */
+    public function test_indeks_global_lengkap_untuk_peta_dan_benderanya(): void
+    {
+        $X = json_decode(file_get_contents(resource_path('data-makro/global.json')), true);
+        preg_match_all('/^  ([a-z]{2}): \'/m', file_get_contents(resource_path('js/DataMakro/bendera.js')), $bendera);
+
+        $this->assertNotEmpty($X['peta']['d']);
+        $this->assertGreaterThanOrEqual(10, count(array_filter($X['indeks'], fn ($r) => $r[7] !== null)));
+        foreach ($X['indeks'] as $r) {
+            $this->assertCount(13, $r, $r[1]);
+            $this->assertContains($r[2], $bendera[1], 'Bendera '.$r[1]);
+            if ($r[7] !== null) {
+                $this->assertNotSame('', $r[9], $r[1]);
+                $this->assertContains($r[12], ['start', 'middle', 'end'], $r[1]);
+            }
+        }
+    }
+
     public function test_data_hanya_untuk_akun_dengan_akses(): void
     {
         // Halaman membaca alamat tujuan ini untuk membedakan sesi yang berakhir dan paket yang belum mencakup fitur.

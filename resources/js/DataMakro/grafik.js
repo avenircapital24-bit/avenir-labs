@@ -1,6 +1,6 @@
 // Grafik Data Makro dengan tampilan grafik Watchlist: nilai dibaca di baris atas selama grafiknya ditahan (di layar besar, selama penunjuk di atasnya), atau dengan panah kiri kanan.
 import { esc } from '../WatchlistV3/format.js';
-import { hariBulanPendek, hariTgl, num } from './format.js';
+import { hariBulanPendek, hariTgl, num, tanda } from './format.js';
 
 const ada = v => typeof v === 'number' && Number.isFinite(v);
 const aktif = new WeakMap();
@@ -205,13 +205,35 @@ export function kuadran(host, c) {
   });
 }
 
-/** Peta dunia dengan perubahan indeks. Hanya dipakai di layar lebar. */
+/**
+ * Peta dunia dengan perubahan indeks, gambarnya sama dengan peta di halaman lama. Label dipasang di tempat yang sudah diatur per indeks,
+ * dan di layar sempit hanya persennya. Nama, tanggal, penutupan, dan perubahan muncul selama ditahan.
+ * titik: [{ nama, pendek, tgl, nilai, v, lon, lat, dx, dy, jangkar }]
+ */
 export function peta(host, { MP, titik }) {
+  const P = [...titik].sort((a, b) => a.lon - b.lon), n = P.length - 1, arah = v => v > 0 ? 'naik' : v < 0 ? 'turun' : 'datar', persen = v => v == null ? '' : tanda(v, 2) + '%';
+  const isi = p => `<b>${esc(p.nama)}</b><small>${esc(p.tgl)}</small><p>Penutupan <b>${num(p.nilai, 2)}</b></p><p>Harian <b class="${arah(p.v)}">${persen(p.v) || '–'}</b></p>`;
   host.innerHTML = '<div class="wl-svg dm-peta"></div>';
   const kotak = host.firstChild;
   pasangLukis(host, kotak, lebar => {
-    const sk = lebar / MP.W, T = MP.H * sk, X = l => (l - MP.lon0) * MP.s * sk, Y = a => (MP.lat0 - a) * MP.s * sk, lab = penataLabel({ x: 0, y: 0, w: lebar, h: T });
-    titik.forEach(t => lab.halangi(X(t.lon), Y(t.lat), 4));
-    kotak.innerHTML = `<svg viewBox="0 0 ${lebar} ${T}" width="100%" height="${T}" role="img" aria-label="Peta perubahan indeks saham dunia"><g transform="scale(${sk})"><path class="dm-daratan" d="${MP.d}" stroke-width="${Math.max(2.4, 1.6 / sk)}"/></g>${titik.map(t => `<circle cx="${X(t.lon)}" cy="${Y(t.lat)}" r="4" style="fill:var(--wl-${t.v >= 0 ? 'naik' : 'turun'})"/>${lab.taruh(t.nama, X(t.lon), Y(t.lat), 7).replace('<text ', `<text class="${t.v >= 0 ? 'naik' : 'turun'}" `)}`).join('')}</svg>`;
+    let pilih = null;
+    const sk = lebar / MP.W, T = MP.H * sk, penuh = lebar >= 560, u = (penuh ? 12.5 : 10.5) / sk, X = l => (l - MP.lon0) * MP.s, Y = a => (MP.lat0 - a) * MP.s;
+    const gambarTitik = p => { const x = X(p.lon), y = Y(p.lat), t = penuh ? `<tspan>${esc(p.pendek)}${p.v == null ? '' : ' '}</tspan>${persen(p.v)}` : persen(p.v) || esc(p.pendek);
+      return `<g class="${arah(p.v)}"><circle class="dm-halo" cx="${x}" cy="${y}" r="${7 / sk}"/><circle cx="${x}" cy="${y}" r="${3.6 / sk}"/><text x="${x + p.dx * u}" y="${y + p.dy * u + u * 0.35}" text-anchor="${p.jangkar || 'middle'}" style="font-size:${u}px;stroke-width:${4 / sk}px">${t}</text></g>`; };
+    kotak.innerHTML = `<svg viewBox="0 0 ${MP.W} ${MP.H}" width="100%" height="${T}" role="slider" tabindex="0" aria-label="Peta indeks global. Panah kiri dan kanan untuk pindah indeks" aria-valuemin="0" aria-valuemax="${n}"><path class="dm-daratan" d="${MP.d}" stroke-width="${Math.max(2.4, 1.7 / sk)}"/>${P.map(gambarTitik).join('')}</svg><div class="dm-tip" hidden></div>`;
+    const svg = kotak.firstChild, tip = kotak.lastChild, G = svg.querySelectorAll('g');
+    const tunjuk = i => {
+      G[pilih]?.classList.remove('dipilih'); pilih = i; const p = P[i ?? 0];
+      svg.setAttribute('aria-valuenow', i ?? 0); svg.setAttribute('aria-valuetext', `${p.nama}, ${p.tgl}, ${num(p.nilai, 2)}, ${persen(p.v) || 'perubahan harian belum ada'}`);
+      tip.hidden = i == null; if (i == null) return;
+      G[i].classList.add('dipilih'); tip.innerHTML = isi(p);
+      const x = X(p.lon) * sk, y = Y(p.lat) * sk, w = tip.offsetWidth, atas = y - tip.offsetHeight - 14;
+      tip.style.left = Math.max(0, Math.min(lebar - w, x - w / 2)) + 'px'; tip.style.top = (atas >= 0 ? atas : y + 16) + 'px';
+    };
+    // Jari memilih indeks terdekat. Tetikus harus benar-benar di dekat titiknya.
+    const dari = e => { const b = svg.getBoundingClientRect(); let k = null, m = e.pointerType === 'mouse' ? 30 ** 2 : Infinity; P.forEach((p, i) => { const r = (X(p.lon) * sk - (e.clientX - b.left)) ** 2 + (Y(p.lat) * sk - (e.clientY - b.top)) ** 2; if (r < m) { m = r; k = i; } }); if (k !== pilih) tunjuk(k); };
+    pasangTahan(svg, dari, () => tunjuk(null));
+    svg.onkeydown = e => { const k = kunciPindah(e, pilih ?? -1, P.length); if (k != null) tunjuk(k); else if (e.key === 'Escape') tunjuk(null); };
+    tunjuk(null);
   });
 }
