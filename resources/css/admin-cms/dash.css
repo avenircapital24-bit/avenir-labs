@@ -541,3 +541,12 @@ a.proof.ada { display: block; padding: 0; overflow: hidden; }
 .proof img { display: block; width: 100%; max-height: 420px; object-fit: contain; }
 .naskah-isi { display: block; width: 100%; height: min(60vh, 520px); border: 1px solid var(--line); border-radius: 4px; }
 .naskah .cover { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 4px; margin-bottom: 12px; }
+
+/* EOD Uploads dan Financial Ratios: tabel laporan yang digeser ke samping, dan kotak kuartal dua tahun terakhir */
+.lap { width: auto; min-width: 100%; }
+.lap :is(th, td) { height: 30px; padding: 0 0 0 16px; text-align: right; white-space: nowrap; }
+.lap :is(th, td):first-child { position: sticky; left: 0; z-index: 1; padding: 0 10px 0 0; background: var(--pop); text-align: left; }
+.lap tbody tr:hover td { background: var(--pop); }
+.dua-th { display: inline-flex; align-items: center; gap: 3px; margin-right: 12px; }
+.dua-th small { margin: 0 3px 0 0; } .dua-th i + small { margin-left: 8px; }
+.dua-th i { width: 11px; height: 11px; border: 1px solid var(--edge); border-radius: 2px; } .dua-th .ada { border-color: var(--up); background: var(--up); }

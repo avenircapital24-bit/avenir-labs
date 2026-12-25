@@ -20,5 +20,7 @@ return [
 
     // Menu dashboard yang isinya satu file per menu (app/Services/Cms/Menu)
     'modul' => [
+        App\Services\Cms\Menu\Eod::class,
+        App\Services\Cms\Menu\Rasio::class,
     ],
 ];

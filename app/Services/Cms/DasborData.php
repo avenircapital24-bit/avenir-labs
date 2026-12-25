@@ -639,9 +639,9 @@ class DasborData
         $eod = DB::table('stock_prices')->max('date');
         $file = DB::table('eod_uploads')->orderByDesc('id')->limit(14)->get(['status', 'error_message', 'created_at'])->reverse()->values();
         $r = $file->map(fn ($x) => $x->status === 'failed' ? 2 : ($x->status === 'completed' ? 0 : 1))->all();
-        $tambah('harga', 'Harga penutupan (EOD)', $eod, $r ?: [$telat($eod) ? 2 : 0], 'Tiap hari bursa', $telat($eod) ? 'Ada hari bursa yang datanya belum masuk.' : (string) ($file->last()?->status === 'failed' ? $file->last()->error_message : ''), false, '/admin/eod-uploads');
+        $tambah('harga', 'Harga penutupan (EOD)', $eod, $r ?: [$telat($eod) ? 2 : 0], 'Tiap hari bursa', $telat($eod) ? 'Ada hari bursa yang datanya belum masuk.' : (string) ($file->last()?->status === 'failed' ? $file->last()->error_message : ''), false, '#kelola-eod');
 
-        foreach (['invezgo' => ['Broker summary', 'broker_summaries', '/admin/eod-uploads'], 'sectors_app' => ['Laporan dari Sectors', null, '/admin/eod-uploads']] as $p => [$nama, $tabel, $ke]) {
+        foreach (['invezgo' => ['Broker summary', 'broker_summaries', '#kelola-eod-broker'], 'sectors_app' => ['Laporan dari Sectors', null, '#kelola-rasio-lengkap']] as $p => [$nama, $tabel, $ke]) {
             $log = DB::table('api_sync_logs')->where('provider', $p)->orderByDesc('id')->limit(14)->get(['status', 'error_message', 'created_at'])->reverse()->values();
             $akhir = $tabel ? DB::table($tabel)->max('date') : DB::table('api_sync_logs')->where('provider', $p)->where('status', 'success')->max('created_at');
             $r = $log->map(fn ($x) => match (true) {
@@ -673,7 +673,7 @@ class DasborData
 
     private function log(): array
     {
-        $jenis = ['payment' => 'Pembayaran', 'promo' => 'Paket', 'package' => 'Paket', 'pool' => 'Honor', 'article' => 'Konten', 'artikel' => 'Konten', 'katalog' => 'Konten', 'research' => 'Konten', 'news' => 'News', 'mitra' => 'Mitra', 'team' => 'Tim', 'tim' => 'Tim', 'setting' => 'Sistem', 'page' => 'Sistem', 'target' => 'Sistem', 'member' => 'Member', 'account' => 'Member', 'emiten' => 'Emiten', 'master' => 'Emiten', 'rate' => 'Data', 'lapkeu' => 'Data', 'source' => 'Data', 'login' => 'Masuk', 'logout' => 'Masuk', 'aktivasi' => 'Member'];
+        $jenis = ['payment' => 'Pembayaran', 'promo' => 'Paket', 'package' => 'Paket', 'pool' => 'Honor', 'article' => 'Konten', 'artikel' => 'Konten', 'katalog' => 'Konten', 'research' => 'Konten', 'news' => 'News', 'mitra' => 'Mitra', 'team' => 'Tim', 'tim' => 'Tim', 'setting' => 'Sistem', 'page' => 'Sistem', 'target' => 'Sistem', 'member' => 'Member', 'account' => 'Member', 'emiten' => 'Emiten', 'master' => 'Emiten', 'rate' => 'Data', 'lapkeu' => 'Data', 'source' => 'Data', 'eod' => 'Data', 'broker' => 'Data', 'rasio' => 'Data', 'sectors' => 'Data', 'login' => 'Masuk', 'logout' => 'Masuk', 'aktivasi' => 'Member'];
 
         $q = DB::table('activity_logs')->leftJoin('users', 'users.id', '=', 'activity_logs.user_id')->orderByDesc('activity_logs.id')->select('activity_logs.id', 'users.name', 'action', 'description', 'activity_logs.created_at');
 

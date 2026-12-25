@@ -28,7 +28,7 @@ function kirim(name, payload, sukses, ulang) {
   antri = p.catch(e => { console.error(e); }); return p;
 }
 /* Sinkron, import, dan menyetujui honor membaca banyak data, jadi ditunggu lebih lama. Setelahnya semua angka dibaca ulang. */
-const BACA_BANYAK = /^(source\.sync|master\.(import|logo)|emiten\.import)$/;
+const BACA_BANYAK = /^(source\.sync|master\.(import|logo)|emiten\.import|eod\.(upload|reprocess|ksei|terminal|watchlist)|(broker|rasio|sectors)\.\w+)$/;
 function change(name, payload, msg, jenis, fn, kunci = kunciBaru()) {
   const asal = puncak(); tahan(); const draf = DRAF[asal];
   return kirim(name, { ...payload, kunci, catatan_log: msg }, ref => {
@@ -222,8 +222,8 @@ const BAGIAN = {
       ['lama-deskbrief', 'pulse', 'Desk Brief', 'Ringkasan pasar tiap pagi', { url: '/admin/desk-brief', cari: 'unggah upload skor harian narasi' }],
       ['lama-rekap', 'table', 'Rekap Sinyal Konsensus', 'Sinyal harian dari watchlist', { url: '/admin/watchlist-recap', cari: 'watchlist recap' }]],
     'Data masuk': [
-      ['lama-eod', 'import', 'EOD Uploads', 'Harga harian, broker, API Sectors', { url: '/admin/eod-uploads', cari: 'stock summary broker summary unggah upload file sinkron token' }],
-      ['lama-rasio', 'table', 'Financial Ratios', 'File laporan dan rasio industri', { url: '/admin/financial-ratios', cari: 'unggah upload excel laporan keuangan per pbv riwayat' }],
+      ['kelola-eod', 'import', 'EOD Uploads', 'Harga harian, broker, API Sectors', { cari: 'stock summary broker summary unggah upload file sinkron token' }],
+      ['kelola-rasio', 'table', 'Financial Ratios', 'File laporan dan rasio industri', { cari: 'unggah upload excel laporan keuangan per pbv riwayat' }],
       ['kelola-kurs', 'sync', 'Kurs Valuta', 'Kurs USD per kuartal', { admin: 1, cari: 'dolar rupiah exchange rate mata uang' }],
       ['lama-makro', 'chart', 'Data Makro', 'Angka ekonomi yang tampil di situs', { url: '/admin/macro', cari: 'inflasi bunga pdb ekonomi' }]] } },
   sistem: { label: 'Sistem', icon: 'gear', isi: {
