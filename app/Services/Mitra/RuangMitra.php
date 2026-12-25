@@ -56,7 +56,7 @@ class RuangMitra
                 'hari' => (object) ($baca[$x->id]['hari'] ?? []), 'tayang' => $baca[$x->id]['total'] ?? 0,
             ] + ($t === 'a'
                 ? ['kat' => (string) $x->category, 'badge' => (string) $x->badge]
-                : ['kat' => (string) $x->sector, 'kode' => strtoupper(trim((string) $x->ticker)), 'rek' => strtoupper(trim((string) $x->recommendation)), 'tipe' => (string) $x->report_type]);
+                : ['kat' => (string) $x->sector, 'kode' => strtoupper(trim((string) $x->ticker)), 'rek' => strtoupper(trim((string) $x->recommendation)) === 'NO RECOMMENDATIONS' ? '' : strtoupper(trim((string) $x->recommendation)), 'tipe' => (string) $x->report_type]);
         })->all();
     }
 

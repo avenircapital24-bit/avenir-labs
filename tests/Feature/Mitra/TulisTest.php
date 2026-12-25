@@ -323,4 +323,16 @@ class TulisTest extends CmsTestCase
         $kirim('data:text/html;base64,'.$png)->assertStatus(400);
         $this->assertCount(1, Storage::disk('public')->allFiles());
     }
+
+    public function test_tulisan_yang_sudah_dinilai_ditandai_terkunci(): void
+    {
+        foreach (['artikel' => 'a', 'katalog' => 'r'] as $jenis => $j) {
+            $id = $this->buat($jenis, ['title' => 'Semula']);
+            $this->actingAs($this->m)->getJson("/mitra/cms/tulisan/$jenis/$id")->assertOk()->assertJsonPath('baris.terkunci', false);
+            DB::table('honor_nilai')->insert(['jenis' => $j, 'tulisan_id' => $id, 'user_id' => $this->m->id, 'nama_mitra' => 'Mitra Satu', 'judul' => 'Semula', 'diterima_at' => now(), 'aturan_id' => DB::table('honor_aturan')->where('jenis', $j)->value('id'), 'kualitas' => 80, 'status' => 'disetujui']);
+            $this->getJson("/mitra/cms/tulisan/$jenis/$id")->assertOk()->assertJsonPath('baris.terkunci', true);
+            $this->simpan($jenis, ['id' => $id, 'title' => 'Diubah'])->assertStatus(422);
+            $this->assertSame('Semula', DB::table(self::JENIS[$jenis][0])->where('id', $id)->value('title'));
+        }
+    }
 }

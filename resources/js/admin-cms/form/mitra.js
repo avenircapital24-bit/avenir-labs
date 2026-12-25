@@ -15,7 +15,9 @@ function turunMitra(p) { // peringatan sebelum tulisan yang sudah disetujui diub
   return j ? `Tulisan ini sudah disetujui dan dijadwalkan tayang ${j}. Kalau kamu simpan perubahan, jadwalnya batal sampai tim menyetujuinya lagi.`
     : 'Tulisan ini lagi tayang. Kalau kamu simpan perubahan, dia turun dari situs sampai tim menyetujuinya lagi. Alamatnya tetap sama.';
 }
+const TERKUNCI = 'Tulisan ini sudah dinilai, jadi versinya terkunci. Kalau ada yang perlu dibetulkan, kabari editor.';
 function cekMitra(p, draft) {
+  if ((dataTerbit(p) || {}).kunci) { $('c-turun').textContent = TERKUNCI; $('c-turun').hidden = false; $('c-ok').disabled = true; $('c-draft').hidden = true; $('c-info').textContent = 'Perubahanmu di sini nggak bisa disimpan.'; return; }
   const t = turunMitra(p);
   $('c-turun').textContent = t; $('c-turun').hidden = !t;
   if (t && draft) $('c-ok').textContent = 'Tarik jadi draft';
@@ -25,12 +27,12 @@ function cekMitra(p, draft) {
 /* Kabar di atas judul: catatan reviewer, atau posisi tulisannya sekarang */
 function kabarMitra(p) {
   const T = dataTerbit(p) || {}, box = FORM[p].querySelector('[data-kabar]'), catatan = String(T.catatan || '').trim(), revisi = T.st === 'rejected', turun = turunMitra(p);
-  const isi = revisi ? ['is-revisi', 'Perlu direvisi', 'Perbaiki dulu, lalu tekan Kirim buat direview.'] : turun ? ['is-tayang', T.jadwal ? 'Sudah dijadwalkan' : 'Lagi tayang', turun]
+  const isi = T.kunci ? ['is-tayang', 'Versinya terkunci', TERKUNCI] : revisi ? ['is-revisi', 'Perlu direvisi', 'Perbaiki dulu, lalu tekan Kirim buat direview.'] : turun ? ['is-tayang', T.jadwal ? 'Sudah dijadwalkan' : 'Lagi tayang', turun]
     : T.st === 'pending_approval' ? ['', 'Antre review', 'Sudah terkirim ke tim Avenir. Kamu masih bisa mengubahnya.'] : catatan ? ['', 'Draft', 'Belum dikirim lagi ke tim.'] : null;
   box.hidden = !isi;
   if (!isi) return;
   box.className = 'kabar ' + isi[0];
-  setHTML(box, `<b>${isi[1]}</b>${catatan && !turun ? `<blockquote><small>${revisi ? 'Catatan reviewer' : 'Catatan reviewer sebelumnya'}</small>${esc(catatan)}</blockquote>` : ''}<p>${esc(isi[2])}</p>`);
+  setHTML(box, `<b>${isi[1]}</b>${catatan && !turun && !T.kunci ? `<blockquote><small>${revisi ? 'Catatan reviewer' : 'Catatan reviewer sebelumnya'}</small>${esc(catatan)}</blockquote>` : ''}<p>${esc(isi[2])}</p>`);
 }
 function segarkanMitra() {
   for (const p in FORM) {
@@ -43,7 +45,7 @@ function segarkanMitra() {
   if (T.pdf) a.href = T.pdf;
 }
 const faktaMitra = (p, L) => L.filter(f => f[0] !== 'a-emiten').map(f => f[0] === p + '-status' ? [`${p}-p-terbit`, posisiMitra(p), 'Status'] : f);
-const barisMitra = d => ({ catatan: d.rejection_reason || '', tetap: !!d.pernah_tayang });
+const barisMitra = d => ({ catatan: d.rejection_reason || '', tetap: !!d.pernah_tayang, kunci: !!d.terkunci });
 
 /* Tulisan baru membawa kunci sampai situs menjawab berhasil. Kalau terkirim dua kali, situs tahu itu tulisan yang sama */
 const KUNCI = 'avenir-kunci-v1' + SIMPANAN;

@@ -616,7 +616,7 @@ function openCheck(kind) {
   if (MITRA) cekMitra(page, draft);
   const J = jejak(ED[page].get());
   $('c-skrip').hidden = !J.ada && !J.sembunyi;
-  $('c-skrip').textContent = [J.sembunyi && 'Ada skrip yang disembunyikan di HTML ini. Bagian itu dibuang waktu disimpan.', J.ada && !J.sembunyi && `Isinya membawa ${sebutJejak(J)}, dan semuanya jalan di layar pembaca. Pastikan memang kamu yang masukin.`].filter(Boolean).join(' ');
+  $('c-skrip').textContent = [J.sembunyi && !MITRA && 'Ada skrip yang disembunyikan di HTML ini. Bagian itu dibuang waktu disimpan.', MITRA && (J.ada || J.sembunyi) ? 'Skrip dan konten sematan di isinya dibuang waktu disimpan.' : J.ada && !J.sembunyi && `Isinya membawa ${sebutJejak(J)}, dan semuanya jalan di layar pembaca. Pastikan memang kamu yang masukin.`].filter(Boolean).join(' ');
   open('d-cek');
 }
 const terbit = p => { const h = ED[p].get(), s = jejak(h).sembunyi ? tanpaSembunyi(h) : h; return ED[p].isRaw() ? s : isiAlt(s); }; // yang dikirim dan disalin

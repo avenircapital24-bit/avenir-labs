@@ -4,7 +4,9 @@
  * Hari ditulis sebagai nomor: T = hari ini (WIB, dari server), T - 1 = kemarin. Bentuk datanya dibuat di app/Services/Cms.
  * ------------------------------------------------------------------ */
 const CMS = window.AVENIR_CMS, RUTE = CMS.rute, ADMIN = !!CMS.saya.admin;
+/*@admin*/
 const AWAS_DEMO = CMS.demo ? 'Ini situs Demo. Emailnya tetap bisa sampai ke alamat asli yang ada di database Demo' : ''; // dipakai Email Marketing dan Notifikasi
+/*@umum*/
 const DAY = 864e5, N = 365, T = N - 1;
 const TODAY = Date.parse(CMS.hari + 'T00:00:00Z');
 /* Akses tanpa batas waktu dikirim server sebagai T + puluhan ribu hari */

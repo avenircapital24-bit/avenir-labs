@@ -80,7 +80,7 @@ class TulisController extends TulisanController
             $semula = $row->status;
 
             return [$row, $semula, null, $this->tulis($request, $jenis, $row, $user, $isian)];
-        });
+        }, 3);
         if (! $row) {
             return response()->json(['message' => 'Tulisan ini sudah berubah di situs.'], 409);
         }
@@ -178,6 +178,7 @@ class TulisController extends TulisanController
     {
         return array_diff_key(Tulisan::baris($jenis, $row), array_flip(['user_id', 'author_id', 'badge'])) + [
             'pernah_tayang' => $this->alamatTetap($jenis, $row),
+            'terkunci' => method_exists($row, 'nilaiHonor') && $row->nilaiHonor(), // sudah dinilai, jadi penulisnya tidak bisa mengubahnya lagi
         ];
     }
 
