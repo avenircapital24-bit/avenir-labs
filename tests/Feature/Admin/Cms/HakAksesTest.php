@@ -73,4 +73,37 @@ class HakAksesTest extends CmsTestCase
         $this->get("/admin/articles/$id/edit?lama=1")->assertOk();
         $this->get('/admin/dashboard', ['X-Inertia' => 'true'])->assertStatus(409)->assertHeader('X-Inertia-Location');
     }
+
+    public function test_alamat_admin_lama_membuka_dashboard_baru(): void
+    {
+        $baru = route('admin.dashboard');
+        $tim = ['dashboard-lama' => '', 'articles' => '#kelola-artikel', 'katalog-riset' => '#kelola-katalog', 'news' => '#kelola-news', 'idx-financial-reports' => '#kelola-lapkeu', 'master-stock' => '#kelola-master'];
+        $admin = ['emitens' => '#kelola-emiten', 'payments' => '#kelola-pembayaran', 'packages' => '#member-paket', 'users' => '#member-daftar', 'mitra' => '#kelola-mitra', 'pool' => '#konten-penulis',
+            'tim-internal' => '#kelola-tim', 'exchange-rates' => '#kelola-kurs', 'settings' => '#kelola-setting', 'activity-logs' => '#sistem-log'];
+
+        foreach ($tim as $lama => $ke) {
+            $this->actingAs($this->tim)->get("/admin/$lama")->assertRedirect($baru.$ke);
+        }
+        $v = $this->actingAs($this->admin)->get('/admin/articles?lama=1')->assertOk()->inertiaPage()['version'];
+        foreach ($tim + $admin as $lama => $ke) {
+            $this->actingAs($this->admin)->get("/admin/$lama")->assertRedirect($baru.$ke);
+            $this->get("/admin/$lama", ['X-Inertia' => 'true', 'X-Inertia-Version' => $v])->assertStatus(409)->assertHeader('X-Inertia-Location', $baru.$ke);
+            $this->get("/admin/$lama?lama=1")->assertOk();
+        }
+        foreach (array_keys($admin) as $lama) {
+            $this->actingAs($this->tim)->get("/admin/$lama")->assertForbidden();
+        }
+    }
+
+    public function test_halaman_lama_yang_sengaja_dibuka_tetap_bisa_dipakai(): void
+    {
+        $v = $this->actingAs($this->admin)->get('/admin/articles?lama=1')->assertOk()->inertiaPage()['version'];
+        $inertia = ['X-Inertia' => 'true', 'X-Inertia-Version' => $v];
+        $this->get('/admin/articles?page=2', $inertia + ['referer' => url('/admin/articles?lama=1')])->assertOk();
+        $this->get('/admin/articles', $inertia + ['referer' => url('/admin/news?lama=1')])->assertStatus(409);
+
+        config(['cms.admin_baru' => false]);
+        $this->get('/admin/articles')->assertOk();
+        $this->get('/admin/dashboard-lama')->assertOk();
+    }
 }

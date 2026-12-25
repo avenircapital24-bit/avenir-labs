@@ -8,8 +8,8 @@ use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tombol tambah dan ubah di halaman lama diarahkan ke editor baru. Alamat lamanya tetap ada,
- * dan ?lama=1 membuka form yang lama kalau sewaktu-waktu dibutuhkan.
+ * Halaman admin lama yang sudah punya tampilan baru diarahkan ke sana, supaya tautan, bookmark, dan menu lama membuka yang baru.
+ * ?lama=1 tetap membuka yang lama kalau sewaktu-waktu dibutuhkan.
  */
 class BukaEditorBaru
 {
@@ -22,10 +22,37 @@ class BukaEditorBaru
         'admin.news.edit' => ['news', 'news'],
     ];
 
+    /** Halaman daftar di menu lama => alamat halamannya di dashboard baru. Yang belum punya tampilan baru tidak ada di sini. */
+    private const HALAMAN = [
+        'admin.dashboard.lama' => '',
+        'admin.articles.index' => '#kelola-artikel',
+        'admin.katalog-riset.index' => '#kelola-katalog',
+        'admin.news.index' => '#kelola-news',
+        'admin.idx-financial-reports.index' => '#kelola-lapkeu',
+        'admin.master-stock.index' => '#kelola-master',
+        'admin.emitens.index' => '#kelola-emiten',
+        'admin.payments.index' => '#kelola-pembayaran',
+        'admin.packages.index' => '#member-paket',
+        'admin.users.index' => '#member-daftar',
+        'admin.mitra.index' => '#kelola-mitra',
+        'admin.pool.index' => '#konten-penulis',
+        'admin.tim-internal.index' => '#kelola-tim',
+        'admin.exchange-rates.index' => '#kelola-kurs',
+        'admin.settings.index' => '#kelola-setting',
+        'admin.activity-logs.index' => '#sistem-log',
+    ];
+
     public function handle(Request $request, Closure $next): Response
     {
-        $r = self::RUTE[$request->route()?->getName()] ?? null;
-        if (! $r || ! config('cms.admin_baru') || $request->boolean('lama')) {
+        $nama = $request->route()?->getName();
+        if (! config('cms.admin_baru') || $request->boolean('lama') || ! $request->isMethod('GET')) {
+            return $next($request);
+        }
+        if (isset(self::HALAMAN[$nama]) && ! $this->masihDiHalamanLama($request)) {
+            return Inertia::location(route('admin.dashboard').self::HALAMAN[$nama]);
+        }
+        $r = self::RUTE[$nama] ?? null;
+        if (! $r) {
             return $next($request);
         }
 
@@ -34,5 +61,11 @@ class BukaEditorBaru
 
         // Inertia::location memuat ulang halaman penuh, karena editornya bukan halaman Inertia
         return Inertia::location(route('admin.cms.tulis')."#{$r[0]}/{$id}");
+    }
+
+    /** Halaman lama yang dibuka dengan ?lama=1 tetap bisa dicari, disaring, dan diganti halamannya. Permintaan itu tidak membawa ?lama=1. */
+    private function masihDiHalamanLama(Request $request): bool
+    {
+        return $request->header('X-Inertia') && parse_url((string) $request->headers->get('referer'), PHP_URL_PATH) === '/'.$request->path();
     }
 }

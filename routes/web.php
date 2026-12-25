@@ -483,7 +483,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
 
     // Admin Only Routes
-    Route::middleware(['auth', 'role:admin'])->group(function () {
+    Route::middleware(['auth', 'role:admin', \App\Http\Middleware\BukaEditorBaru::class])->group(function () {
         // Kurs Valuta USD/IDR (Frankfurter API & Manual Edit)
         Route::get('/exchange-rates', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'index'])->name('exchange-rates.index');
         Route::post('/exchange-rates', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'store'])->name('exchange-rates.store');
