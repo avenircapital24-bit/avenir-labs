@@ -2,6 +2,7 @@
 
 namespace App\Services\Cms\Menu;
 
+use App\Console\Commands\SyncMacroDailyCommand;
 use App\Http\Controllers\Admin\Cms\Tolak;
 use App\Http\Controllers\Admin\MacroController;
 use App\Models\MacroCalendar;
@@ -50,6 +51,7 @@ class Makro extends Modul
             'jadwal' => $jadwal->take(self::JADWAL)->map(fn ($x) => $this->barisJadwal($x))->values()->all(),
             'jadwalPenuh' => $jadwal->count() > self::JADWAL,
             'fred' => filled(config('services.fred.key')),
+            'tradingview' => SyncMacroDailyCommand::tradingViewNyala(),
             'tarik' => CatatanTarik::semua(),
         ];
     }

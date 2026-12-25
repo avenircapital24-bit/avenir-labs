@@ -147,7 +147,7 @@ class MenuMakroTest extends CmsTestCase
             ->assertJsonFragment(['nama' => 'JISDOR', 'hasil' => 'berhasil'])->assertJsonFragment(['nama' => 'INDONIA', 'hasil' => 'gagal']);
         // Ditarik ulang di hari yang sama: tidak ada angka baru, tapi tidak dianggap gagal
         $this->lakukan('makro.sync')->assertOk()->assertJson(['masuk' => 0]);
-        // SBN dan CDS tidak lagi ditarik dari situs yang syaratnya melarang
+        // Di luar Demo, TradingView mati kecuali dinyalakan
         Http::assertNotSent(fn ($r) => str_contains($r->url(), 'tradingview'));
         $this->assertSame(0, MacroSeries::whereIn('series_key', ['sbn_5y', 'sbn_10y'])->count());
         $this->assertDatabaseHas('macro_series', ['series_key' => 'usdidr', 'value' => 18442, 'status' => 'live']);

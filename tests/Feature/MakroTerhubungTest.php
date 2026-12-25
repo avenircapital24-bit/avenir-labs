@@ -264,4 +264,34 @@ class MakroTerhubungTest extends TestCase
         $this->assertDatabaseHas('macro_series', ['series_key' => 'us_klaim', 'value' => 181, 'source' => 'Departemen Tenaga Kerja AS lewat FRED (ICSA)']);
         Http::assertNotSent(fn ($r) => str_contains($r->url(), 'VIXCLS'));
     }
+
+    public function test_tradingview_hanya_di_demo_dan_tidak_pernah_menimpa_hari_lain(): void
+    {
+        Storage::fake('local');
+        config(['services.fred.key' => '', 'services.bps.key' => '', 'services.tradingview.makro' => null, 'app.url' => 'https://researchavenir.com']);
+        $tarik = function (string $waktu, ?array $jisdor, float $sbn) {
+            $this->travelTo(Carbon::parse($waktu, 'Asia/Jakarta'));
+            $isi = implode('', array_map(fn ($d) => "<jual_subkursasing>18442.0000</jual_subkursasing><tgl_subkursasing>{$d}T00:00:00+07:00</tgl_subkursasing>", $jisdor ?? []));
+            $this->sumber(['*getSubKursJisdor3*' => $jisdor ? Http::response($isi) : Http::response('rusak', 500), 'scanner.tradingview.com/*' => Http::response(['data' => [['s' => 'TVC:ID10Y', 'd' => ['ID10Y', $sbn, 0]], ['s' => 'TVC:ID05Y', 'd' => ['ID05Y', 99, 0]]]])]);
+            $this->artisan('macro:sync-daily')->assertSuccessful();
+
+            return MacroSeries::where('series_key', 'sbn_10y')->orderBy('as_of_date')->get()->mapWithKeys(fn ($x) => [$x->as_of_date->format('Y-m-d') => (float) $x->value])->all();
+        };
+        $this->assertSame([], $tarik('2026-12-28 18:00', ['2026-12-28'], 8.31));
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'tradingview'));
+
+        config(['app.url' => 'https://demo.researchavenir.com']);
+        $this->assertSame([], $tarik('2026-12-28 12:00', ['2026-12-28'], 8.2), 'pasar belum tutup');
+        $satu = ['2026-12-28' => 8.31];
+        $this->assertSame($satu, $tarik('2026-12-28 18:00', ['2026-12-28'], 8.31));
+        $this->assertSame(0, MacroSeries::where('series_key', 'sbn_5y')->count(), 'di luar batas wajar');
+        $this->assertSame($satu, $tarik('2026-12-29 07:30', ['2026-12-28'], 8.4), 'pagi tidak menimpa');
+        $this->assertSame($satu, $tarik('2026-12-29 18:00', ['2026-12-28'], 8.51), 'JISDOR telat');
+        $dua = $satu + ['2026-12-29' => 8.51];
+        $this->assertSame($dua, $tarik('2026-12-30 07:30', ['2026-12-28', '2026-12-29'], 8.51), 'susulan');
+        $this->assertSame($dua, $tarik('2027-01-01 18:00', null, 8.6), 'libur dan JISDOR mati');
+        $this->assertSame($dua, $tarik('2027-01-01 20:00', ['2026-12-29'], 8.6), 'libur');
+        MacroSeries::create(['series_key' => 'sbn_10y', 'label' => 'x', 'region' => 'domestik', 'frequency' => 'daily', 'unit' => '%', 'as_of_date' => '2027-01-04', 'value' => 8.7, 'source' => 'Hasil lelang', 'status' => 'manual']);
+        $this->assertSame($dua + ['2027-01-04' => 8.7], $tarik('2027-01-04 18:00', ['2027-01-04'], 8.9), 'isian tangan menang');
+    }
 }
