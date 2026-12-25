@@ -22,9 +22,6 @@ class HonorMitra
     private const KOLOM = ['r' => ['tabel' => 'research', 'penulis' => 'author_id', 'log' => 'research_view_logs', 'log_id' => 'research_id', 'url' => '/katalog/'],
         'a' => ['tabel' => 'articles', 'penulis' => 'user_id', 'log' => 'article_view_logs', 'log_id' => 'article_id', 'url' => '/artikel/']];
 
-    /** Alamat internet yang membuka lebih banyak tulisan dari ini dalam masa hitungnya dianggap mesin, bukan pembaca */
-    public const BATAS_MESIN = 5;
-
     public static function aktif(): bool
     {
         return (bool) config('cms.honor_pedoman');
@@ -357,7 +354,7 @@ class HonorMitra
             ->push((object) ['id' => (int) $n->tulisan_id, 'penulis' => $n->user_id, 'tayang' => (string) $n->terbit_at, 'pembaca_koreksi' => $n->pembaca_koreksi]);
 
         $rinci = $peserta->mapWithKeys(function ($x) use ($n, $a) {
-            $r = $this->pembaca($n->jenis, (int) $x->id, $x->penulis, Carbon::parse($x->tayang), (int) $a->hari);
+            $r = $this->pembaca($n->jenis, (int) $x->id, $x->penulis, Carbon::parse($x->tayang), $a);
 
             return [(int) $x->id => ($x->pembaca_koreksi === null ? [] : ['pembaca' => (int) $x->pembaca_koreksi]) + $r];
         });
@@ -371,7 +368,7 @@ class HonorMitra
     /** Bukan pembaca: penulisnya, tim Avenir, dan sesama mitra */
     private ?Collection $orangDalam = null;
 
-    private array $mesin = [];
+    private array $ramai = [];
 
     private array $terhitung = [];
 
@@ -379,25 +376,27 @@ class HonorMitra
      * Pembaca unik: akun yang masuk ditambah tamu, masing-masing sekali berapa kali pun dibuka.
      * link = yang datang lewat link mitra. tanda = hal janggal buat dilihat editor.
      */
-    public function pembaca(string $jenis, int $id, ?string $penulis, Carbon $tayang, int $hari): array
+    public function pembaca(string $jenis, int $id, ?string $penulis, Carbon $tayang, object $a): array
     {
-        return $this->terhitung["$jenis$id|$tayang|$hari"] ??= $this->hitungOrang($jenis, $id, $penulis, $tayang, $hari);
+        return $this->terhitung["$jenis$id|$tayang|$a->hari|$a->mesin_tulisan|$a->mesin_menit"] ??= $this->hitungOrang($jenis, $id, $penulis, $tayang, $a);
     }
 
-    private function hitungOrang(string $jenis, int $id, ?string $penulis, Carbon $tayang, int $hari): array
+    private function hitungOrang(string $jenis, int $id, ?string $penulis, Carbon $tayang, object $a): array
     {
         $k = self::KOLOM[$jenis];
-        $akhir = $tayang->copy()->addDays($hari);
+        $akhir = $tayang->copy()->addDays((int) $a->hari);
         $this->orangDalam ??= DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')->whereIn('roles.name', ['admin', 'superadmin', 'editor', 'tim_internal', 'mitra'])->pluck('model_id')
             ->merge(DB::table('partners')->whereNotNull('user_id')->pluck('user_id'))->flip();
         $boleh = fn ($u) => $u && $u !== $penulis && ! isset($this->orangDalam[$u]);
 
         $log = DB::table($k['log'])->where($k['log_id'], $id)->where('created_at', '>=', $tayang)->where('created_at', '<', $akhir)->get(['user_id', 'ip_address', 'created_at', 'lewat_link']);
-        $mesin = $log->contains(fn ($x) => ! $x->user_id) ? $this->mesin($tayang, $akhir) : [];
-        $orang = $log->filter(fn ($x) => $x->user_id ? $boleh($x->user_id) : $x->ip_address && ! isset($mesin[$x->ip_address]))
+        $ramai = $log->contains(fn ($x) => ! $x->user_id) ? $this->ramai($tayang, $akhir, (int) $a->mesin_tulisan, (int) $a->mesin_menit) : []; // alamat => true kalau secepat mesin
+        $orang = $log->filter(fn ($x) => $x->user_id ? $boleh($x->user_id) : $x->ip_address && ! ($ramai[$x->ip_address] ?? false))
             ->groupBy(fn ($x) => $x->user_id ? 'akun:'.$x->user_id : 'tamu:'.self::jaringan($x->ip_address));
 
-        return ['pembaca' => $orang->count(), 'link' => $orang->filter(fn ($l) => $l->contains('lewat_link', 1))->count(), 'tanda' => $this->janggal($orang)];
+        $rajin = $orang->filter(fn ($l) => ! $l->first()->user_id && $l->contains(fn ($x) => isset($ramai[$x->ip_address])))->count();
+
+        return ['pembaca' => $orang->count(), 'link' => $orang->filter(fn ($l) => $l->contains('lewat_link', 1))->count(), 'tanda' => [...$this->janggal($orang), ...($rajin ? ["$rajin dari {$orang->count()} pembaca tamu yang membuka $a->mesin_tulisan tulisan atau lebih selama masa hitung"] : [])]];
     }
 
     /** Pola yang mirip klik buatan sendiri. Cuma penanda, honornya tetap dihitung sampai admin mengoreksinya. */
@@ -414,13 +413,41 @@ class HonorMitra
         ]));
     }
 
-    /** Alamat yang membuka banyak tulisan sekaligus, biasanya mesin pencari dan perayap */
-    private function mesin(Carbon $dari, Carbon $sampai): array
+    /**
+     * Alamat tamu yang membuka banyak tulisan berbeda selama masa hitung. Nilainya true kalau semuanya dibuka dalam hitungan menit seperti mesin,
+     * false kalau pelan seperti orang yang memang rajin membaca, atau satu kantor yang memakai alamat yang sama.
+     */
+    private function ramai(Carbon $dari, Carbon $sampai, int $banyak, int $menit): array
     {
-        return $this->mesin[$dari->toDateTimeString().'|'.$sampai->toDateTimeString()] ??= DB::query()->fromSub(
-            DB::table('article_view_logs')->whereNull('user_id')->where('created_at', '>=', $dari)->where('created_at', '<', $sampai)->selectRaw("ip_address, 'a' as j, article_id as tid")
-                ->union(DB::table('research_view_logs')->whereNull('user_id')->where('created_at', '>=', $dari)->where('created_at', '<', $sampai)->selectRaw("ip_address, 'r' as j, research_id as tid")), 'x')
-            ->whereNotNull('ip_address')->groupBy('ip_address')->havingRaw('count(*) > ?', [self::BATAS_MESIN])->pluck('ip_address')->flip()->all();
+        return $this->ramai["$dari|$sampai|$banyak|$menit"] ??= (function () use ($dari, $sampai, $banyak, $menit) {
+            $log = fn (string $j) => DB::table(self::KOLOM[$j]['log'])->whereNull('user_id')->whereNotNull('ip_address')->where('created_at', '>=', $dari)->where('created_at', '<', $sampai);
+            $kunci = fn (string $j) => $log($j)->select('ip_address', self::KOLOM[$j]['log_id'].' as tid')->selectRaw("'$j' as j");
+            $ip = DB::query()->fromSub($kunci('a')->union($kunci('r')), 'x')->groupBy('ip_address')->havingRaw('count(*) >= ?', [$banyak])->pluck('ip_address');
+            $buka = fn (string $j) => $log($j)->whereIn('ip_address', $ip)->select('ip_address', 'created_at', self::KOLOM[$j]['log_id'].' as tid')->get()->map(fn ($x) => [$x->ip_address, strtotime($x->created_at), $j.$x->tid]);
+
+            return $ip->isEmpty() ? [] : $buka('a')->concat($buka('r'))->groupBy(0)->map(fn ($l) => self::secepatMesin($l->sortBy(1)->values()->all(), $banyak, $menit * 60))->all();
+        })();
+    }
+
+    /** @param array $l [alamat, detik, tulisan] urut waktu */
+    private static function secepatMesin(array $l, int $banyak, int $detik): bool
+    {
+        $dalam = [];
+        $awal = 0;
+        foreach ($l as $x) {
+            $dalam[$x[2]] = ($dalam[$x[2]] ?? 0) + 1;
+            while ($detik < $x[1] - $l[$awal][1]) {
+                if (! --$dalam[$l[$awal][2]]) {
+                    unset($dalam[$l[$awal][2]]);
+                }
+                $awal++;
+            }
+            if (count($dalam) >= $banyak) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Satu HP dengan IPv6 berganti-ganti alamat di jaringan yang sama, jadi yang dihitung jaringannya (/64) */
@@ -569,7 +596,7 @@ class HonorMitra
         if ($skor[0] !== 100 || $skor !== collect($skor)->sortDesc()->values()->all()) {
             throw new Tolak('Skor pembaca peringkat 1 selalu 100, dan peringkat di bawahnya nggak boleh lebih besar.');
         }
-        $data = ['skor_peringkat' => json_encode($skor), 'ambang' => $v['ambang'], 'tarif' => json_encode($tarif), 'khusus' => $v['jenis'] === 'r' ? $v['khusus'] : null, 'khusus_dihitung' => (bool) ($v['khusus_dihitung'] ?? true), 'pembaca_maks' => $v['pembaca_maks'], 'minimal' => $v['minimal'], 'usulan' => false, 'alasan' => $v['alasan'], 'oleh' => $u->id, 'updated_at' => now()];
+        $data = ['skor_peringkat' => json_encode($skor), 'ambang' => $v['ambang'], 'tarif' => json_encode($tarif), 'khusus' => $v['jenis'] === 'r' ? $v['khusus'] : null, 'khusus_dihitung' => (bool) ($v['khusus_dihitung'] ?? true), 'pembaca_maks' => $v['pembaca_maks'], 'minimal' => $v['minimal'], 'mesin_tulisan' => $v['mesin_tulisan'] ?? $kini->mesin_tulisan, 'mesin_menit' => $v['mesin_menit'] ?? $kini->mesin_menit, 'usulan' => false, 'alasan' => $v['alasan'], 'oleh' => $u->id, 'updated_at' => now()];
         if ($nanti) {
             DB::table('honor_aturan')->where('id', $id = $nanti->id)->update($data);
         } else {

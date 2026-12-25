@@ -78,6 +78,8 @@ class RekapHonor
 
     private ?Collection $aturan = null;
 
+    private ?string $mulaiSistem = null;
+
     private function pada(string $jenis, $waktu): ?object
     {
         return AturanHonor::pada($jenis, $waktu, $this->aturan ??= AturanHonor::semua());
@@ -97,7 +99,7 @@ class RekapHonor
 
     private static function aturanRingkas(object $a): array
     {
-        return ['id' => (int) $a->id, 'j' => $a->jenis, 'ambang' => (int) $a->ambang, 'tarif' => AturanHonor::tarif($a), 'khusus' => $a->khusus === null ? null : (int) $a->khusus, 'khususDihitung' => (bool) $a->khusus_dihitung, 'pembaca' => (int) $a->pembaca_maks, 'skor' => AturanHonor::skorPeringkat($a), 'minimal' => (int) $a->minimal, 'hari' => (int) $a->hari, 'jendela' => (int) $a->jendela, 'usulan' => (bool) $a->usulan];
+        return ['id' => (int) $a->id, 'j' => $a->jenis, 'ambang' => (int) $a->ambang, 'tarif' => AturanHonor::tarif($a), 'khusus' => $a->khusus === null ? null : (int) $a->khusus, 'khususDihitung' => (bool) $a->khusus_dihitung, 'pembaca' => (int) $a->pembaca_maks, 'skor' => AturanHonor::skorPeringkat($a), 'minimal' => (int) $a->minimal, 'hari' => (int) $a->hari, 'jendela' => (int) $a->jendela, 'mesin' => [(int) $a->mesin_tulisan, (int) $a->mesin_menit], 'usulan' => (bool) $a->usulan];
     }
 
     /* ---------- Dashboard ---------- */
@@ -109,6 +111,9 @@ class RekapHonor
         $o = ['id' => $t['id'], 'j' => $t['j'], 'judul' => $t['judul'], 'kunci' => $t['kunci'], 'nama' => $t['nama'], 'st' => $t['st'], 'url' => $t['url'], 'masuk' => $d->hari($t['masuk']), 'tahap' => $t['tahap'], 'tayang' => $d->hari($n->terbit_at ?? $t['tayang'])];
         if ($t['masuk'] && in_array($t['st'], Tulisan::MENUNGGU) && in_array($t['tahap'], ['belum', 'dinilai'])) {
             $o['target'] = $d->hari(HonorMitra::hariKerja(Carbon::parse($t['masuk']), self::HARI_QC));
+        }
+        if ($t['st'] === 'published' && $t['tayang'] && in_array($t['tahap'], ['belum', 'dinilai', 'revisi']) && (string) $t['tayang'] >= ($this->mulaiSistem ??= (string) DB::table('honor_aturan')->min('created_at'))) {
+            $o['tanpaNilai'] = true; // tayang lewat jalur yang tidak melewati penjaga nilai
         }
         if (! $n) {
             return $o + ['aturan' => ($a = $this->pada($t['j'], $t['masuk'])) ? (int) $a->id : null];

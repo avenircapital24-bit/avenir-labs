@@ -32,6 +32,9 @@ return new class extends Migration
             $table->unsignedInteger('minimal')->default(0); // total paling rendah buat tulisan yang diterima
             $table->unsignedSmallInteger('hari')->default(14); // pembaca dihitung selama ini sejak tayang
             $table->unsignedSmallInteger('jendela')->default(90); // dibandingkan dengan tulisan mitra sejenis dalam rentang ini
+            // Tamu dianggap mesin kalau membuka sebanyak ini tulisan berbeda dalam menit sekian. Yang sama banyak tapi pelan tetap dihitung dan cuma ditandai.
+            $table->unsignedSmallInteger('mesin_tulisan')->default(10);
+            $table->unsignedSmallInteger('mesin_menit')->default(10);
             $table->boolean('usulan')->default(false);
             $table->dateTime('berlaku_mulai')->nullable(); // kosong berarti belum berlaku, menunggu mitra diberi tahu
             $table->string('alasan', 500)->nullable();

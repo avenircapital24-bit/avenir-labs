@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Admin\Cms;
 
+use App\Models\Article;
 use App\Models\Research;
 use App\Models\User;
+use App\Services\Cms\DasborData;
 use App\Services\Honor\AturanHonor;
 use App\Services\Honor\HonorMitra;
 use App\Services\Honor\RekapHonor;
@@ -426,10 +428,7 @@ class NilaiHonorTest extends CmsTestCase
         $this->dibaca($id, 4, now()->addDays(2)); // tamu yang sama
         DB::table('research_view_logs')->insert(array_map(fn ($ip) => ['research_id' => substr($id, 1), 'ip_address' => $ip, 'created_at' => now()], ['2001:db8:1:2::1', '2001:db8:1:2:abcd::9', '2001:db8:1:3::1'])); // dua jaringan
         $this->dibaca($id, 5, now()->addDays(14), [], '20'); // lewat 14 hari
-        for ($i = 0; $i <= HonorMitra::BATAS_MESIN; $i++) { // perayap membuka banyak tulisan
-            DB::table('article_view_logs')->insert(['article_id' => $this->artikel(), 'ip_address' => '66.249.1.1', 'created_at' => now()]);
-        }
-        DB::table('research_view_logs')->insert(['research_id' => substr($id, 1), 'ip_address' => '66.249.1.1', 'created_at' => now()]);
+        $this->bukaBanyak($id, '66.249.1.1', 9, 1); // perayap: 10 tulisan dalam 9 menit, tidak dihitung
 
         $this->malam('2026-12-15 08:59:00');
         $this->assertNull($this->nilai($id)->honor);
@@ -479,6 +478,65 @@ class NilaiHonorTest extends CmsTestCase
         $this->malam('2026-12-15 09:00:00');
         $this->assertSame([[1, 25000], [2, 24500], [2, 24500], [4, 0]], array_map(fn ($id) => [(int) $this->nilai($id)->peringkat, (int) $this->nilai($id)->honor_pembaca], $l));
         $this->assertSame([4], array_values(array_unique(array_map(fn ($id) => (int) $this->nilai($id)->peserta, $l)))); // yang tanpa pembaca tetap ikut dihitung sebagai peserta
+    }
+
+    /** Satu tamu membuka tulisan ini dan $lain artikel lain, berjarak $menit menit */
+    private function bukaBanyak(string $id, string $ip, int $lain, int $menit): void
+    {
+        $riset = $id[0] === 'r';
+        DB::table($riset ? 'research_view_logs' : 'article_view_logs')->insert([$riset ? 'research_id' : 'article_id' => substr($id, 1), 'ip_address' => $ip, 'created_at' => now()]);
+        for ($i = 1; $i <= $lain; $i++) {
+            DB::table('article_view_logs')->insert(['article_id' => $this->artikel(), 'ip_address' => $ip, 'created_at' => now()->addMinutes($i * $menit)]);
+        }
+    }
+
+    public function test_tamu_yang_rajin_membaca_tetap_dihitung_dan_cuma_ditandai(): void
+    {
+        $this->hybrid();
+        $id = $this->terima('r', 90);
+        $this->bukaBanyak($id, '36.70.1.1', 5, 1); // 6 tulisan, belum banyak
+        $this->bukaBanyak($id, '36.71.1.1', 11, 60); // 12 tulisan berselang sejam: pembaca rajin
+        $this->bukaBanyak($id, '66.249.1.1', 11, 1); // 12 tulisan dalam 11 menit: mesin
+        DB::table('research_view_logs')->insert(array_map(fn ($i) => ['research_id' => substr($id, 1), 'ip_address' => '36.72.1.1', 'created_at' => now()->addSeconds($i)], range(1, 30))); // memuat ulang tulisan yang sama
+        $this->malam('2026-12-15 09:00:00');
+        $n = $this->nilai($id);
+        $this->assertSame(3, (int) $n->pembaca);
+        $this->assertSame(['1 dari 3 pembaca tamu yang membuka 10 tulisan atau lebih selama masa hitung'], json_decode($n->tanda, true));
+    }
+
+    public function test_batas_mesin_bisa_diatur(): void
+    {
+        $this->hybrid();
+        $id = $this->terima('r', 90);
+        DB::table('honor_aturan')->where('jenis', 'r')->where('pembaca_maks', '>', 0)->update(['mesin_tulisan' => 4, 'mesin_menit' => 5]);
+        $this->bukaBanyak($id, '36.70.1.1', 3, 1);
+        $this->bukaBanyak($id, '36.71.1.1', 2, 1);
+        $this->malam('2026-12-15 09:00:00');
+        $this->assertSame(1, (int) $this->nilai($id)->pembaca);
+    }
+
+    public function test_jalur_terbit_lama_ikut_dijaga(): void
+    {
+        $this->hybrid();
+        DB::table('honor_aturan')->update(['created_at' => now()->subDay()]); // sistem nilai sudah dipasang sehari sebelumnya
+        foreach (['a' => 'admin.articles.approve', 'r' => 'admin.katalog-riset.approve'] as $j => $rute) {
+            $id = $this->naskah($j);
+            $row = $j === 'a' ? Article::find(substr($id, 1)) : Research::find(substr($id, 1));
+            $this->actingAs($this->admin)->from('/admin')->post(route($rute, $row))->assertRedirect()->assertSessionHas('error');
+            $this->assertNotSame('published', $row->fresh()->status);
+            try {
+                $row->update(['status' => 'published']);
+                $this->fail('Terbit tanpa nilai');
+            } catch (ValidationException) {
+                $this->assertNotSame('published', $row->fresh()->status);
+            }
+            // Kalau tetap tayang karena database diubah langsung, admin melihatnya sebagai terbit tanpa nilai
+            DB::table($row->getTable())->where('id', $row->id)->update(['status' => 'published', 'created_at' => now()] + ($j === 'a' ? ['published_at' => now()] : []));
+            $rekap = app(RekapHonor::class)->untukReview(app(DasborData::class));
+            $this->assertTrue($rekap['nilai'][$id]['tanpaNilai'] ?? false, $j);
+        }
+        $ok = $this->terima('a', 80);
+        $this->assertSame('published', DB::table('articles')->where('id', substr($ok, 1))->value('status'));
     }
 
     public function test_pola_janggal_ditandai_tanpa_memotong_honor(): void
