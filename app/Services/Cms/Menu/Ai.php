@@ -4,6 +4,7 @@ namespace App\Services\Cms\Menu;
 
 use App\Services\Cms\DasborData;
 use App\Services\Cms\Modul;
+use App\Services\DataduniaAiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -57,7 +58,7 @@ class Ai extends Modul
     /** Dibaca sama persis dengan yang dipakai WatchlistController::aiAssist waktu membatasi pertanyaan */
     private function batasHari(): int
     {
-        return (int) config(app(\App\Services\DataduniaAiService::class)->isConfigured() ? 'services.datadunia.daily_limit' : 'services.gemini.daily_limit', 20);
+        return (int) config(app(DataduniaAiService::class)->isConfigured() ? 'services.datadunia.daily_limit' : 'services.gemini.daily_limit', 20);
     }
 
     private function pakai(Request $r): array
