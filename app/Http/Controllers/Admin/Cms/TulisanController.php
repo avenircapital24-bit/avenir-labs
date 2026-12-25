@@ -91,6 +91,7 @@ class TulisanController extends Controller
         }
         if ($jenis === 'artikel') {
             $data['primary_ticker'] = $request->input('primary_ticker');
+            $data = Tulisan::rapikanBadge($data);
         }
 
         DB::transaction(function () use ($row, $data, $jenis, $request) {

@@ -43,6 +43,7 @@ class DasborData
             'sectors' => $this->sektor(),
             'authors' => collect($tulisan['terbit'])->pluck('author')->unique()->sort()->values(),
             'lapkeu' => $this->lapkeuBaru(),
+            'pilihTerpisah' => Tulisan::pilihanTerpisah(),
         ];
         $harian = $this->harian();
         if (! $admin) {
@@ -121,12 +122,13 @@ class DasborData
         $kelas = ['a' => Article::class, 'r' => Research::class];
         $mitra = DB::table('partners')->pluck('user_id')->flip();
         $terbit = $antrean = [];
+        $terpisah = Tulisan::pilihanTerpisah();
 
         foreach (['a', 'r'] as $t) {
             $like = $suka('app_likes', 'likeable', $kelas[$t]);
             $komentar = $suka('app_comments', 'commentable', $kelas[$t]);
             $rows = $t === 'a'
-                ? DB::table('articles')->leftJoin('users', 'users.id', '=', 'articles.user_id')->select('articles.id', 'articles.title', 'articles.slug', 'articles.category as cat', 'articles.badge', 'articles.author', 'articles.user_id as au', 'articles.status', 'articles.is_paid as premium', 'articles.published_at as tayang', 'articles.cover_image as cover', 'articles.position_disclosure as posisi', 'articles.rejection_reason as alasan', 'articles.created_at', 'articles.updated_at', 'users.name as akun')->get()
+                ? DB::table('articles')->leftJoin('users', 'users.id', '=', 'articles.user_id')->select('articles.id', 'articles.title', 'articles.slug', 'articles.category as cat', 'articles.badge', 'articles.author', 'articles.user_id as au', 'articles.status', 'articles.is_paid as premium', 'articles.published_at as tayang', 'articles.cover_image as cover', 'articles.position_disclosure as posisi', 'articles.rejection_reason as alasan', 'articles.created_at', 'articles.updated_at', 'users.name as akun')->when($terpisah, fn ($q) => $q->addSelect('articles.is_editor_pick'))->get()
                 : DB::table('research')->leftJoin('users', 'users.id', '=', 'research.author_id')->select('research.id', 'research.title', 'research.slug', 'research.sector as cat', 'research.ticker', 'research.recommendation as rek', 'research.report_type as tipe', 'research.format_type as format', 'research.author_id as au', 'research.status', 'research.is_premium as premium', 'research.scheduled_at as tayang', 'research.date', 'research.rejection_reason as alasan', 'research.created_at', 'research.updated_at', 'users.name as akun')->selectRaw("case when research.image is null or research.image = '' then 0 else 1 end as cover")->get();
             $naskah = $this->naskah($t, $rows);
 
@@ -136,7 +138,7 @@ class DasborData
                 $umum = [
                     'id' => $t.$x->id, 't' => $t, 'title' => (string) $x->title, 'cat' => $x->cat ?: 'Belum dikategorikan', 'author' => $nama, 'au' => $x->au, 'mitra' => isset($mitra[$x->au]),
                     'premium' => (bool) $x->premium, 'kata' => $n['kata'], 'url' => $x->slug ? ($t === 'a' ? '/artikel/' : '/katalog/').$x->slug : null,
-                ] + ($t === 'a' ? ['badge' => (string) $x->badge] : ['kode' => strtoupper(trim((string) $x->ticker)), 'rek' => strtoupper(trim((string) $x->rek)), 'tipe' => (string) $x->tipe, 'format' => $x->format === 'pdf' ? 'PDF' : 'HTML']);
+                ] + ($t === 'a' ? ['badge' => (string) $x->badge, 'pilih' => $terpisah ? (bool) $x->is_editor_pick : $x->badge === Tulisan::PILIHAN] : ['kode' => strtoupper(trim((string) $x->ticker)), 'rek' => strtoupper(trim((string) $x->rek)), 'tipe' => (string) $x->tipe, 'format' => $x->format === 'pdf' ? 'PDF' : 'HTML']);
 
                 if ($x->status === 'published') {
                     $b = $baca['isi'][$t.$x->id] ?? ['hari' => [], 'unik' => 0];
