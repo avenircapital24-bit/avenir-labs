@@ -22,7 +22,7 @@ class BukaEditorBaru
         'admin.news.edit' => ['news', 'news'],
     ];
 
-    /** Halaman daftar di menu lama => alamat halamannya di dashboard baru. Yang belum punya tampilan baru tidak ada di sini. */
+    /** Halaman daftar di menu lama => alamat halamannya di dashboard baru. Yang belum punya tampilan baru tidak ada di sini. {id} diisi nomor di alamat lamanya. */
     private const HALAMAN = [
         'admin.dashboard.lama' => '',
         'admin.articles.index' => '#kelola-artikel',
@@ -40,6 +40,10 @@ class BukaEditorBaru
         'admin.exchange-rates.index' => '#kelola-kurs',
         'admin.settings.index' => '#kelola-setting',
         'admin.activity-logs.index' => '#sistem-log',
+        'admin.desk-brief.index' => '#kelola-deskbrief',
+        'admin.desk-brief.edit' => '#kelola-deskbrief-{id}',
+        'admin.desk-brief.ownership.index' => '#kelola-ownership',
+        'admin.watchlist-recap.index' => '#kelola-rekap',
     ];
 
     public function handle(Request $request, Closure $next): Response
@@ -49,7 +53,7 @@ class BukaEditorBaru
             return $next($request);
         }
         if (isset(self::HALAMAN[$nama]) && ! $this->masihDiHalamanLama($request)) {
-            return Inertia::location(route('admin.dashboard').self::HALAMAN[$nama]);
+            return Inertia::location(route('admin.dashboard').str_replace('{id}', (string) (int) $request->route('id'), self::HALAMAN[$nama]));
         }
         $r = self::RUTE[$nama] ?? null;
         if (! $r) {

@@ -28,7 +28,7 @@ function kirim(name, payload, sukses, ulang) {
   antri = p.catch(e => { console.error(e); }); return p;
 }
 /* Sinkron, import, dan menyetujui honor membaca banyak data, jadi ditunggu lebih lama. Setelahnya semua angka dibaca ulang. */
-const BACA_BANYAK = /^(source\.sync|master\.(import|logo)|emiten\.import)$/;
+const BACA_BANYAK = /^(source\.sync|master\.(import|logo)|emiten\.import|brief\.(ringkasan|flow|master|ihsg|pdf|makro)|ownership\.upload|rekap\.buat)$/;
 function change(name, payload, msg, jenis, fn, kunci = kunciBaru()) {
   const asal = puncak(); tahan(); const draf = DRAF[asal];
   return kirim(name, { ...payload, kunci, catatan_log: msg }, ref => {
@@ -146,7 +146,7 @@ async function unduh(filename, data, type, pesan) {
 const opt = (icon, l, s, o) => `<${o.href ? 'a' : 'button type="button"'} class="opt" ${o.href ? `href="${o.href}"${o.baru ? ' target="_blank" rel="noopener"' : ''}` : `data-do="${o.do}"`}>${icon ? ic(icon) : ''}<span>${l}${s ? `<small>${s}</small>` : ''}</span>${o.on ? ic('check') : ''}</${o.href ? 'a' : 'button'}>`;
 const rangeMenu = () => { const r = rng(); return `<h3>Periode</h3>${[7, 14, 28, 30, 90].map(n => opt('', `${n} hari terakhir`, '', { do: 'preset:' + n, on: S.range.n === n })).join('')}<hr><h3>Pilih tanggal</h3><div class="custom"><input class="in" id="r-a" type="date" aria-label="Dari" min="${iso(0)}" max="${iso(T)}" value="${iso(r.a)}"><input class="in" id="r-b" type="date" aria-label="Sampai" min="${iso(0)}" max="${iso(T)}" value="${iso(r.b)}"><button type="button" class="btn" data-do="custom">Pakai tanggal ini</button></div><hr><label class="switch"><span>Bandingkan periode sebelumnya</span><input type="checkbox" id="r-cmp" role="switch" ${S.cmp ? 'checked' : ''}></label>`; };
 const bellMenu = () => `<h3>Lapkeu IDX terbaru</h3>${lapkeuBaru().length ? lapkeuBaru().slice(0, 6).map(x => opt('doc', `<b>${esc(x.kode)}</b> ${kuartalLap(x)}`, tglJam(x.day, x.jam), { do: `lapkeu.buka:${esc(x.id)}` })).join('') + '<hr>' + opt('check', `Tandai ${lapkeuBaru().length} terbaru sudah dibaca`, '', { do: 'bellread' }) : '<p style="padding:4px 10px 12px;font-size:13px;color:var(--mute)">Belum ada laporan baru.</p><hr>'}${opt('list', 'Buka semua laporan', nunggu_(jmlLapkeu(), 'belum dibaca'), { href: '#kelola-lapkeu' })}`;
-const addMenu = () => `<h3>Buat baru</h3>${opt('pen', 'Artikel', '', { href: formTulis('a'), baru: 1 })}${opt('doc', 'Katalog riset', '', { href: formTulis('r'), baru: 1 })}${opt('news', 'Berita pasar', '', { href: formTulis('n'), baru: 1 })}${opt('send', 'Email ke member', '', { href: '/admin/email-blasts', baru: 1 })}${opt('pulse', 'Desk Brief', '', { href: '/admin/desk-brief', baru: 1 })}${opt('candle', 'Order saham', '', { href: '/admin/order-desk', baru: 1 })}`;
+const addMenu = () => `<h3>Buat baru</h3>${opt('pen', 'Artikel', '', { href: formTulis('a'), baru: 1 })}${opt('doc', 'Katalog riset', '', { href: formTulis('r'), baru: 1 })}${opt('news', 'Berita pasar', '', { href: formTulis('n'), baru: 1 })}${opt('send', 'Email ke member', '', { href: '/admin/email-blasts', baru: 1 })}${opt('pulse', 'Desk Brief', '', { href: '#kelola-deskbrief' })}${opt('candle', 'Order saham', '', { href: '/admin/order-desk', baru: 1 })}`;
 const meMenu = () => `<h3>${esc(CMS.saya.nama)}</h3>${matchMedia('(min-width:350px)').matches ? '' : opt('find', 'Cari', '', { do: 'palette' }) + opt('bell', 'Lapkeu IDX', nunggu_(jmlLapkeu(), 'laporan baru'), { href: '#kelola-lapkeu' })}${opt('globe', 'Lihat situs', '', { href: '/' })}${opt('users', 'Profil', '', { href: RUTE.profil })}${opt('sync', 'Muat ulang data', '', { do: 'refresh' })}${opt('back', 'Dashboard lama', '', { href: '/admin/dashboard-lama?lama=1' })}<hr>${opt('exit', 'Keluar', '', { do: 'keluar' })}`;
 ACT['lapkeu.buka'] = id => { unmenu(); if (S.tab !== 'lapkeu') pergi('#kelola-lapkeu'); const buka = n => K('lapkeu') ? openD('k', 'lapkeu:' + id) : n < 100 && S.muat.lapkeu !== 'gagal' && setTimeout(() => buka(n + 1), 100); setTimeout(() => buka(0), 0); };
 let menuBtn;
@@ -216,11 +216,11 @@ const BAGIAN = {
     'Emiten': [
       ['kelola-emiten', 'globe', 'Emiten Hub', 'Profil, data induk, dan kelengkapannya', { cari: 'master emiten data per emiten kelengkapan kuartal saham perusahaan sektor logo import' }],
       ['kelola-lapkeu', 'doc', 'Lapkeu IDX', 'Laporan keuangan yang baru masuk', { cari: 'bei keterbukaan', tanda: () => nunggu_(jmlLapkeu(), 'baru') }],
-      ['lama-ownership', 'link', 'Ownership Intel', 'Kepemilikan dan pengendali akhir', { url: '/admin/desk-brief/ownership', cari: 'ksei ubo pemegang saham konglomerat snapshot unggah upload' }]],
+      ['kelola-ownership', 'link', 'Ownership Intel', 'Kepemilikan dan pengendali akhir', { cari: 'ksei ubo pemegang saham konglomerat snapshot unggah upload' }]],
     'Harian': [
       ['lama-orderdesk', 'candle', 'Order Desk', 'Portofolio, order, dan usulan', { url: '/admin/order-desk', cari: 'saham beli jual transaksi picks investing konsensus realisasi riwayat' }],
-      ['lama-deskbrief', 'pulse', 'Desk Brief', 'Ringkasan pasar tiap pagi', { url: '/admin/desk-brief', cari: 'unggah upload skor harian narasi' }],
-      ['lama-rekap', 'table', 'Rekap Sinyal Konsensus', 'Sinyal harian dari watchlist', { url: '/admin/watchlist-recap', cari: 'watchlist recap' }]],
+      ['kelola-deskbrief', 'pulse', 'Desk Brief', 'Ringkasan pasar tiap pagi', { cari: 'unggah upload skor harian narasi' }],
+      ['kelola-rekap', 'table', 'Rekap Sinyal Konsensus', 'Sinyal harian dari watchlist', { cari: 'watchlist recap' }]],
     'Data masuk': [
       ['lama-eod', 'import', 'EOD Uploads', 'Harga harian, broker, API Sectors', { url: '/admin/eod-uploads', cari: 'stock summary broker summary unggah upload file sinkron token' }],
       ['lama-rasio', 'table', 'Financial Ratios', 'File laporan dan rasio industri', { url: '/admin/financial-ratios', cari: 'unggah upload excel laporan keuangan per pbv riwayat' }],
