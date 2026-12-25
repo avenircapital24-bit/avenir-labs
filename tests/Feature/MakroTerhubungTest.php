@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\MacroSeries;
 use App\Services\Makro\CatatanTarik;
 use App\Services\Makro\Domestik;
+use App\Services\Makro\Internasional;
 use App\Services\Makro\Simpanan;
+use App\Services\Makro\SumberFred;
 use App\Services\Makro\SumberResmi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
@@ -208,5 +210,58 @@ class MakroTerhubungTest extends TestCase
         $this->assertSame(Carbon::parse('2026-12-24 18:00', 'Asia/Jakarta')->timestamp, $h['JISDOR']['sukses']);
         $this->assertSame('dilewati', $h['BPS']['hasil']);
         $this->assertNull($h['BPS']['sukses']);
+    }
+
+    public function test_makro_global_memakai_angka_terbaru_dengan_tanggalnya_sendiri(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-25 22:00', 'Asia/Jakarta'));
+        // Tabel kosong: riwayat di berkas tetap tampil dan tidak ada yang rusak.
+        $this->assertSame('2026-12-02', Internasional::isi()['D']['asof']);
+
+        $this->assertGreaterThan(200, Simpanan::sisipkanInternasional());
+        $this->assertSame(0, Simpanan::sisipkanInternasional());
+        $Y = Internasional::isi();
+        $akhir = fn (string $k) => [Domestik::iso(end($Y['seri'][$k])[0]), end($Y['seri'][$k])[1]];
+        $this->assertEquals(['2026-12-24', 5.04], $akhir('10Y'));
+        $this->assertEquals(['2026-12-22', 86.64], $akhir('WTI'));
+        $this->assertEquals(['2026-11-01', 6.2], $akhir('RET'));
+        $this->assertEquals(['2026-10-01', 7.74], $akhir('JOL'));
+        $this->assertEquals(['2026-12-19', 184.5], $akhir('ICSA4'));
+        $this->assertSame('2026-12-24', $Y['D']['asof']);
+        $this->assertSame(['2 Des', '24 Des'], [$Y['indeks'][7][5], $Y['indeks'][0][5]]);
+        $this->assertSame('Lowongan kerja JOLTS', $Y['rilis'][0][0][0]);
+        array_walk_recursive($Y, fn ($v, $k) => is_float($v) && $this->assertTrue(is_finite($v), (string) $k));
+
+        $this->travelTo(Carbon::parse('2027-01-09 08:00', 'Asia/Jakarta'));
+        $this->assertSame('CPI', Internasional::isi()['rilis'][0][0][0]);
+    }
+
+    public function test_fred_hanya_dipakai_bila_cocok_dan_kuncinya_tidak_bocor(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-25 18:00', 'Asia/Jakarta'));
+        config(['services.fred.key' => '']);
+        $this->assertStringStartsWith('dilewati', SumberFred::tarik(false));
+
+        config(['services.fred.key' => 'rahasia-uji']);
+        $klaim = json_decode(file_get_contents(resource_path('data-makro/global.json')), true)['seri']['ICSA'];
+        $jawab = fn (float $kali) => function ($r) use ($klaim, $kali) {
+            if (! str_contains($r->url(), 'series_id=ICSA')) {
+                return Http::response('rusak', 500);
+            }
+            $o = array_map(fn ($p) => ['date' => Domestik::iso($p[0]), 'value' => (string) ($p[1] * 1000 * $kali)], array_slice($klaim, -10));
+
+            return Http::response(['observations' => [['date' => '2026-12-19', 'value' => '181000'], ['date' => '2026-12-12', 'value' => '.'], ...$o]]);
+        };
+        $this->sumber(['api.stlouisfed.org/*' => $jawab(2.0)]);
+        $this->assertStringContainsString('us_klaim', SumberFred::tarik(false));
+        $this->assertSame(0, MacroSeries::count());
+
+        $this->sumber(['api.stlouisfed.org/*' => $jawab(1.0)]);
+        $h = SumberFred::tarik(false);
+        $this->assertStringNotContainsString('us_klaim', $h);
+        $this->assertStringNotContainsString('rahasia-uji', $h);
+        $this->assertSame(11, MacroSeries::where('series_key', 'us_klaim')->count());
+        $this->assertDatabaseHas('macro_series', ['series_key' => 'us_klaim', 'value' => 181, 'source' => 'Departemen Tenaga Kerja AS lewat FRED (ICSA)']);
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'VIXCLS'));
     }
 }

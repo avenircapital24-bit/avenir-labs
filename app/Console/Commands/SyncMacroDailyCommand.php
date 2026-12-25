@@ -4,15 +4,14 @@ namespace App\Console\Commands;
 
 use App\Models\MacroSeries;
 use App\Services\Makro\CatatanTarik;
+use App\Services\Makro\SumberFred;
 use App\Services\Makro\SumberResmi;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class SyncMacroDailyCommand extends Command
 {
     protected $signature = 'macro:sync-daily {--history=30 : Jumlah observasi historis FRED yang diambil}';
-    protected $description = 'Sinkronisasi data makro: sumber resmi (BI, US Treasury, New York Fed, BLS, BPS), lalu FRED untuk VIX, dolar, dan minyak';
+    protected $description = 'Sinkronisasi data makro: sumber resmi (BI, US Treasury, New York Fed, BLS, BPS), lalu FRED untuk seri pemerintah AS lainnya';
 
     public function handle(): int
     {
@@ -57,93 +56,11 @@ class SyncMacroDailyCommand extends Command
             }
         }
 
-        // 2. FRED API untuk VIX, Broad Dollar, dan WTI. Imbal hasil UST ikut dari sini hanya bila US Treasury gagal ditarik.
-        $fredKey = (string) config('services.fred.key');
-        if ($fredKey === '') {
-            CatatanTarik::simpan($resmi + ['FRED' => 'dilewati, FRED_API_KEY belum diisi']);
-            $this->warn('FRED_API_KEY belum dikonfigurasi di .env — seri global dilewati.');
-            return self::SUCCESS;
-        }
+        // 2. FRED untuk seri pemerintah AS yang belum ditarik langsung. Imbal hasil UST ikut dari sini hanya bila US Treasury gagal.
+        $fred = SumberFred::tarik(! is_int($resmi['US Treasury']), $historyLimit);
+        $this->line('  FRED: '.(is_int($fred) ? "{$fred} baris baru" : $fred));
 
-        $fredMap = [
-            'DGS3MO' => ['key' => 'ust_3m', 'label' => 'UST 3M Yield', 'unit' => '%'],
-            'DGS2' => ['key' => 'ust_2y', 'label' => 'UST 2Y Yield', 'unit' => '%'],
-            'DGS5' => ['key' => 'ust_5y', 'label' => 'UST 5Y Yield', 'unit' => '%'],
-            'DGS10' => ['key' => 'ust_10y', 'label' => 'UST 10Y Yield', 'unit' => '%'],
-            'DGS30' => ['key' => 'ust_30y', 'label' => 'UST 30Y Yield', 'unit' => '%'],
-            'VIXCLS' => ['key' => 'vix', 'label' => 'CBOE VIX Index', 'unit' => 'pts'],
-            'T10Y2Y' => ['key' => 't10y2y', 'label' => 'US 10Y-2Y Spread', 'unit' => '%'],
-            'DTWEXBGS' => ['key' => 'dxy_broad', 'label' => 'Broad Dollar Index', 'unit' => 'pts'],
-            'DCOILWTICO' => ['key' => 'wti', 'label' => 'WTI Crude Oil', 'unit' => 'US$/bbl'],
-        ];
-
-        if (is_int($resmi['US Treasury'])) {
-            $fredMap = array_filter($fredMap, fn ($m) => ! str_starts_with($m['key'], 'ust_') && $m['key'] !== 't10y2y');
-        }
-
-        $fred = 0;
-        $fredGagal = [];
-        foreach ($fredMap as $seriesId => $meta) {
-            $fredGagal[$seriesId] = $meta['label'];
-            try {
-                $res = Http::timeout(12)->get('https://api.stlouisfed.org/fred/series/observations', [
-                    'series_id' => $seriesId,
-                    'api_key' => $fredKey,
-                    'file_type' => 'json',
-                    'sort_order' => 'desc',
-                    'limit' => $historyLimit,
-                ]);
-
-                if (!$res->successful()) {
-                    $this->warn("  [WARN] FRED {$seriesId} HTTP " . $res->status());
-                    continue;
-                }
-
-                $obs = collect($res->json('observations', []))
-                    ->filter(fn ($o) => isset($o['value']) && $o['value'] !== '.' && is_numeric($o['value']))
-                    ->values();
-
-                if ($obs->isEmpty()) {
-                    $this->warn("  [WARN] FRED {$seriesId} kosong");
-                    continue;
-                }
-
-                // Simpan histori dari terlama ke terbaru supaya previous_value akurat
-                $sorted = $obs->sortBy('date')->values();
-                $prevVal = null;
-                foreach ($sorted as $item) {
-                    $val = (float) $item['value'];
-                    $dateStr = (string) $item['date'];
-                    $baris = MacroSeries::updateOrCreate(
-                        ['series_key' => $meta['key'], 'as_of_date' => $dateStr],
-                        [
-                            'label' => $meta['label'],
-                            'region' => 'global',
-                            'frequency' => 'daily',
-                            'unit' => $meta['unit'],
-                            'period_label' => $dateStr,
-                            'value' => $val,
-                            'previous_value' => $prevVal,
-                            'source' => "FRED ({$seriesId})",
-                            'status' => 'live',
-                            'is_optional' => false,
-                            'notes' => null,
-                        ]
-                    );
-                    $prevVal = $val;
-                    $fred += (int) ($baris->wasRecentlyCreated || $baris->wasChanged('value'));
-                }
-
-                unset($fredGagal[$seriesId]);
-                $latest = $sorted->last();
-                $this->line("  [OK] {$meta['label']} ({$seriesId}): {$latest['value']} {$meta['unit']} ({$latest['date']})");
-            } catch (\Throwable $e) {
-                Log::warning("MacroSync FRED {$seriesId} error: " . $e->getMessage());
-                $this->warn("  [ERR] FRED {$seriesId}: " . $e->getMessage());
-            }
-        }
-
-        CatatanTarik::simpan($resmi + ['FRED' => $fredGagal ? 'gagal: '.implode(', ', $fredGagal) : $fred]);
+        CatatanTarik::simpan($resmi + ['FRED' => $fred]);
         $this->info('Sinkronisasi makro harian selesai.');
         return self::SUCCESS;
     }

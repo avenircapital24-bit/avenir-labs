@@ -675,6 +675,12 @@ class Domestik
             $L['s'][$k] = array_map(fn ($b, $v) => [self::hari(self::akhirBulan($b.'-01')), $v], array_keys($m), $m);
             $L['last'][$k] = array_key_last($m);
         }
+        self::korelasiPasangan($L);
+    }
+
+    /** Hitung ulang korelasi tiap pasangan di Quant Lab dari deret bulanannya. */
+    public static function korelasiPasangan(array &$L): void
+    {
         foreach ($L['ch'] as &$c) {
             $b = [];
             foreach ($L['s'][$c['b']] as [$h, $v]) {

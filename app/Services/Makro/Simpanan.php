@@ -31,12 +31,36 @@ class Simpanan
         'ust_30y' => ['UST 30Y Yield', 'global', '%'],
         't10y2y' => ['US 10Y-2Y Spread', 'global', '%'],
         'effr' => ['Fed Funds Rate (EFFR)', 'global', '%'],
+        'ust_10y_riil' => ['UST 10Y Riil', 'global', '%'],
+        'wti' => ['WTI Crude Oil', 'global', 'US$/bbl'],
+        'dxy_broad' => ['Broad Dollar Index', 'global', 'pts'],
+        'vix' => ['CBOE VIX Index', 'global', 'pts'],
+    ];
+
+    /** Rilis Amerika Serikat yang ditarik otomatis dan tidak ada di daftar isian tangan. */
+    private const RILIS = [
+        'us_klaim' => ['Klaim Pengangguran Mingguan AS', 'global', 'ribu', 'weekly'],
+        'fed_aset' => ['Neraca The Fed', 'global', 'US$ triliun', 'weekly'],
+        'us_core_cpi_yoy' => ['CPI Inti AS (YoY)', 'global', '%', 'monthly'],
+        'us_cpi_mom' => ['CPI AS (MoM)', 'global', '%', 'monthly'],
+        'us_cpi_3m' => ['CPI AS 3 Bulan Disetahunkan', 'global', '%', 'monthly'],
+        'us_nfp_12b' => ['Payrolls AS, Rata-rata 12 Bulan', 'global', 'ribu', 'monthly'],
+        'us_jolts' => ['Lowongan Kerja AS (JOLTS)', 'global', 'juta', 'monthly'],
+        'us_selisih_kerja' => ['Selisih Lowongan dan Penganggur AS', 'global', 'pp', 'monthly'],
+        'us_retail_yoy' => ['Penjualan Ritel AS (YoY)', 'global', '%', 'monthly'],
+        'us_core_pce_yoy' => ['PCE Inti AS (YoY)', 'global', '%', 'monthly'],
+        'us_rpce_yoy' => ['Konsumsi Riil AS (YoY)', 'global', '%', 'monthly'],
+        'us_gdp_qoq' => ['PDB Riil AS (QoQ Disetahunkan)', 'global', '%', 'quarterly'],
+        'us_m2' => ['M2 AS', 'global', 'US$ triliun', 'monthly'],
+        'us_kredit_ndfi' => ['Kredit Bank AS ke Lembaga Nonbank', 'global', 'US$ miliar', 'monthly'],
+        'us_sloos' => ['Bank AS yang Memperketat Kredit', 'global', '%', 'quarterly'],
+        'dxr_broad' => ['Dolar Riil Broad', 'global', 'pts', 'monthly'],
     ];
 
     /** Seri harian yang belum punya sumber otomatis, jadi diisi tim lewat Admin. Angka di luar batas ini dianggap salah ketik. */
     public const TANGAN = [
         'sbn_1y' => [1, 25], 'sbn_2y' => [1, 25], 'sbn_3y' => [1, 25], 'sbn_5y' => [1, 25], 'sbn_10y' => [1, 25], 'sbn_15y' => [1, 25], 'sbn_20y' => [1, 25], 'sbn_30y' => [1, 25],
-        'cds_5y' => [10, 1500],
+        'cds_5y' => [10, 1500], 'vix' => [5, 150],
     ];
 
     /** Tanggal paling lama yang diterima dari isian tangan, supaya salah ketik tahun tidak masuk ke grafik. */
@@ -82,6 +106,68 @@ class Simpanan
         return $n;
     }
 
+    /** Sisipkan angka makro global yang sudah dibaca di penerbitnya sampai 25 Desember 2026. Tanggal yang sudah ada dilewati. */
+    public static function sisipkanInternasional(): int
+    {
+        $n = 0;
+        foreach (json_decode(file_get_contents(resource_path('data-makro/internasional.json')), true, 512, JSON_THROW_ON_ERROR)['seri'] as $r) {
+            $isi = [];
+            foreach ($r['data'] as $d => $v) {
+                $isi[strlen($d) === 10 ? $d : gmdate('Y-m-t', strtotime($d.'-01 UTC'))] = $v;
+            }
+            $n += self::banyak($r['seri'], $isi, $r['sumber'], $r['url'], false);
+        }
+
+        return $n;
+    }
+
+    /**
+     * Simpan banyak tanggal sekaligus. Tanggal baru ditulis dalam satu kali jalan, tanggal lama hanya disentuh bila nilainya direvisi.
+     *
+     * @param  array<string, float>  $isi  tanggal => nilai
+     */
+    public static function banyak(string $kunci, array $isi, string $sumber, ?string $catatan = null, bool $perbarui = true): int
+    {
+        if (! $isi) {
+            return 0;
+        }
+        ksort($isi);
+        [$nama, $wilayah, $satuan, $frekuensi] = self::keterangan($kunci);
+        $ada = MacroSeries::where('series_key', $kunci)->whereNotNull('value')->whereNotNull('as_of_date')->orderBy('as_of_date')->get(['as_of_date', 'value', 'period_label']);
+        $lama = $ada->mapWithKeys(fn ($x) => [$x->as_of_date->format('Y-m-d') => (float) $x->value])->all();
+        $label = $frekuensi === 'daily' || $frekuensi === 'weekly' ? [] : $ada->pluck('period_label')->flip()->all();
+        $semua = $isi + $lama;
+        ksort($semua);
+        $lalu = $sebelum = null;
+        foreach ($semua as $d => $v) {
+            $sebelum[$d] = $lalu;
+            $lalu = $lama[$d] ?? $v;
+        }
+        $n = 0;
+        $baru = [];
+        foreach ($isi as $d => $v) {
+            $periode = match ($frekuensi) {
+                'monthly' => self::namaBulan($d),
+                'quarterly' => 'Q'.intdiv((int) substr($d, 5, 2) + 2, 3).' '.substr($d, 0, 4),
+                default => $d,
+            };
+            if (isset($lama[$d]) || isset($label[$periode])) {
+                $n += $perbarui && abs(($lama[$d] ?? INF) - $v) >= 0.00005 ? (int) self::simpan($kunci, $d, $v, $sumber, $periode, null, $catatan) : 0;
+
+                continue;
+            }
+            $baru[] = [
+                'series_key' => $kunci, 'label' => $nama, 'region' => $wilayah, 'frequency' => $frekuensi, 'unit' => $satuan, 'period_label' => $periode, 'as_of_date' => $d, 'value' => $v,
+                'previous_value' => $sebelum[$d], 'source' => $sumber, 'status' => 'live', 'is_optional' => false, 'notes' => $catatan ? mb_substr($catatan, 0, 255) : null, 'created_at' => now(), 'updated_at' => now(),
+            ];
+        }
+        foreach (array_chunk($baru, 200) as $b) {
+            MacroSeries::insert($b);
+        }
+
+        return $n + count($baru);
+    }
+
     /**
      * @param  bool  $perbarui  baris otomatis dengan tanggal yang sama boleh diperbarui (revisi dari sumbernya)
      * @return bool ada baris yang ditulis
@@ -111,6 +197,9 @@ class Simpanan
     {
         if (isset(self::HARIAN[$kunci])) {
             return [...self::HARIAN[$kunci], 'daily'];
+        }
+        if (isset(self::RILIS[$kunci])) {
+            return self::RILIS[$kunci];
         }
         $k = collect(MacroController::manualCatalog())->firstWhere('series_key', $kunci) ?? throw new \InvalidArgumentException("Seri {$kunci} tidak dikenal.");
 
