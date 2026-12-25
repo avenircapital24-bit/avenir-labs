@@ -35,6 +35,10 @@ Thumbs.db
 # Database Backups
 database_backup/
 *.sql
+db_avenir_live
+*.sqlite
+*.sqlite3
+*.db
 
 
 prd-testing/
