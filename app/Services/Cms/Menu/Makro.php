@@ -106,6 +106,9 @@ class Makro extends Modul
 
         if ($batas) {
             // Harga pasar cuma ada di hari kerja yang sudah lewat, dan angka sebelumnya selalu dari tanggal sebelumnya.
+            if ($v['tanggal'] < Simpanan::TANGAN_SEJAK) {
+                throw new Tolak('Tanggalnya terlalu lama, cek lagi tahunnya.');
+            }
             if ($v['tanggal'] > now('Asia/Jakarta')->toDateString() || date('N', strtotime($v['tanggal'])) > 5) {
                 throw new Tolak('Tanggalnya harus hari kerja dan nggak boleh lewat dari hari ini.');
             }

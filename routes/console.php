@@ -122,7 +122,7 @@ Schedule::command('idx:fetch-financial-reports')
     ->withoutOverlapping()
     ->runInBackground();
 
-// 9. Sinkronisasi Data Makro Harian: 18:00 sesudah JISDOR dan pasar SBN tutup, 20:00 sesudah INDONIA terbit (19:30),
+// 9. Sinkronisasi Data Makro Harian: 18:00 sesudah JISDOR terbit, 20:00 sesudah INDONIA terbit (19:30),
 // 07:30 tiap hari untuk data Amerika Serikat yang terbit malam sebelumnya. Baris yang sudah ada tidak digandakan.
 foreach ([['18:00', true], ['20:00', true], ['07:30', false]] as [$jam, $hariKerja]) {
     $tarikMakro = Schedule::command('macro:sync-daily')

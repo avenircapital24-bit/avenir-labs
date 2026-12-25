@@ -35,9 +35,12 @@ class Simpanan
 
     /** Seri harian yang belum punya sumber otomatis, jadi diisi tim lewat Admin. Angka di luar batas ini dianggap salah ketik. */
     public const TANGAN = [
-        'sbn_1y' => [1, 25], 'sbn_2y' => [1, 25], 'sbn_3y' => [1, 25], 'sbn_15y' => [1, 25], 'sbn_20y' => [1, 25], 'sbn_30y' => [1, 25],
+        'sbn_1y' => [1, 25], 'sbn_2y' => [1, 25], 'sbn_3y' => [1, 25], 'sbn_5y' => [1, 25], 'sbn_10y' => [1, 25], 'sbn_15y' => [1, 25], 'sbn_20y' => [1, 25], 'sbn_30y' => [1, 25],
         'cds_5y' => [10, 1500],
     ];
+
+    /** Tanggal paling lama yang diterima dari isian tangan, supaya salah ketik tahun tidak masuk ke grafik. */
+    public const TANGAN_SEJAK = '2020-01-01';
 
     private const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 

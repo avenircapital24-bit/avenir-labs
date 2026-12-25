@@ -562,13 +562,16 @@ const handlePointerPos = (clientX, clientY) => {
 };
 
 const onMouseMove = (e) => handlePointerPos(e.clientX, e.clientY);
+let tutupTip = 0;
 const onTouchMove = (e) => {
+  clearTimeout(tutupTip);
   if (e.touches && e.touches[0]) {
     handlePointerPos(e.touches[0].clientX, e.touches[0].clientY);
   }
 };
 const onTouchEnd = () => {
-  setTimeout(() => {
+  clearTimeout(tutupTip);
+  tutupTip = setTimeout(() => {
     tipOpacity.value = '0';
     hover.value = -1;
     draw();

@@ -10,7 +10,9 @@ use App\Services\Makro\SumberResmi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MakroTerhubungTest extends TestCase
@@ -193,10 +195,13 @@ class MakroTerhubungTest extends TestCase
 
     public function test_hasil_penarikan_tiap_sumber_dicatat(): void
     {
+        Storage::fake('local');
         $this->travelTo(Carbon::parse('2026-12-24 18:00', 'Asia/Jakarta'));
         CatatanTarik::simpan(['JISDOR' => 1, 'BPS' => 'dilewati, kunci belum diisi']);
         $this->travelTo(Carbon::parse('2026-12-25 18:00', 'Asia/Jakarta'));
         CatatanTarik::simpan(['JISDOR' => 'gagal: HTTP 500']);
+        // Pemasangan versi baru mengosongkan cache, catatannya harus tetap ada
+        Cache::flush();
 
         $h = array_column(CatatanTarik::semua(), null, 'nama');
         $this->assertSame('gagal', $h['JISDOR']['hasil']);
