@@ -57,7 +57,7 @@ DET.qc = id => {
     ${n.j === 'r' ? `<div class="qc-lain">${n.khusus ? `<button type="button" class="link" data-do="push:form:honorkhusus:${id}">Lepas tarif brief khusus</button>` : n.kualitas == null && a.khusus ? `<button type="button" class="link" data-do="push:form:honorkhusus:${id}">Ini brief khusus ${rpx(a.khusus)}</button>` : ''}${n.aturanAsli !== n.aturan ? `<button type="button" class="link" data-do="push:form:honorpenugasan:${id}">Pakai aturan yang berlaku waktu naskahnya masuk</button>` : Object.values(D.aturan).some(x => x.j === n.j && x.mulai != null && x.id < a.id && x.mulai <= a.mulai) ? `<button type="button" class="link" data-do="push:form:honorpenugasan:${id}">Penugasannya sebelum tanggal mulai aturan ini</button>` : ''}</div>` : ''}`,
   foot: baca + B('Simpan', 'qcsimpan:' + id) + (n.st === 'pending_approval' || q?.status === 'pending' ? (n.putaran < 2 ? B('Minta revisi', 'qcrevisi:' + id) : '') : '') + B('Tolak', 'push:form:honortolak:' + id, 'bad') + B('Setujui nilai', 'qcsetuju:' + id, 'main') };
 };
-/* Usulan AI. Cuma mengisi kolom yang masih kosong, nggak pernah mencentang syarat dasar, menyimpan, atau menyetujui. */
+/* Usulan AI. Cuma mengisi kolom yang masih kosong setelah editor menekan tombolnya, nggak pernah mencentang syarat dasar, menyimpan, atau menyetujui. */
 const agenSibuk = new Set();
 function kotakAgen(id) {
   const g = D.agen, n = nilaiTulis(id); if (!g || !n) return '';
@@ -73,10 +73,10 @@ function kotakAgen(id) {
     ${u.syarat.length ? `<div><b class="warn">Perlu kamu cek sebelum mencentang syarat dasar</b><ul class="qc-usul">${u.syarat.map(x => `<li><b>${esc(GERBANG.find(([k]) => k === x.kode)?.[1] || x.kode)}</b><p>${esc(x.catatan)}</p>${x.kutipan ? `<q>${esc(x.kutipan)}</q>` : ''}</li>`).join('')}</ul></div>` : ''}
     ${u.cek.length ? `<div><b>Cocokkan ke sumbernya</b><ul class="qc-usul">${u.cek.map(x => `<li><p>${esc(x)}</p></li>`).join('')}</ul></div>` : ''}
     <p class="bantu">AI nggak membuka internet dan nggak melihat gambar atau grafik. ${esc(u.model)}, ${esc(u.kapan.slice(0, 16))}.</p>
-    <div class="qc-lain"><button type="button" class="link" data-do="qcpakai:${id}">Isi kolom yang masih kosong dengan usulan ini</button></div>${jatah}${tombol}</div>`;
+    ${u.perintah.length ? '' : `<div class="qc-lain"><button type="button" class="link" data-do="qcpakai:${id}">Isi kolom yang masih kosong dengan usulan ini</button></div>`}${jatah}${tombol}</div>`;
 }
 function pakaiAgen(id) {
-  const u = D.agen?.usulan?.[id]; if (!u || $('insp').dataset.key !== 'qc:' + id) return 0; let n = 0;
+  const u = D.agen?.usulan?.[id]; if (!u || u.perintah.length || $('insp').dataset.key !== 'qc:' + id) return 0; let n = 0;
   const isi = (k, v) => { const e = $('qc-' + k); if (e && !e.value.trim() && v != null && v !== '') { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); n++; } };
   UNSUR.forEach(([k]) => isi(k, u.skor[k].skor)); isi('kekuatan', u.kekuatan); isi('perbaikan', u.perbaikan); return n;
 }
@@ -101,8 +101,8 @@ Object.assign(ACT, {
     try {
       const { usulan, sisa } = await minta(`${RUTE.data.replace(/data$/, '')}honor/agen/${id}`, { method: 'POST', headers: { 'X-CSRF-TOKEN': CMS.csrf } });
       if (Array.isArray(D.agen.usulan)) D.agen.usulan = {}; D.agen.usulan[id] = usulan; D.agen.sisa = sisa; agenSibuk.delete(id); gambar();
-      /* Yang mencurigakan atau meragukan nggak diisikan sendiri, supaya editor membacanya dulu */
-      toast(usulan.perintah.length || usulan.yakin === 'rendah' ? 'Usulannya ada, tapi baca dulu peringatannya' : pakaiAgen(id) ? 'Diisi dari usulan AI. Periksa dulu sebelum disimpan.' : 'Usulan AI sudah ada');
+      /* Nggak pernah mengisi kolom sendiri. Editor membaca alasannya dulu, lalu menekan tombolnya kalau setuju. */
+      toast(usulan.perintah.length || usulan.yakin === 'rendah' ? 'Usulannya ada, tapi baca dulu peringatannya' : 'Usulan AI sudah ada. Baca alasannya dulu.');
     } catch (e) { agenSibuk.delete(id); gambar(); toast(e.message); }
   },
   qcsimpan(id) { const d = cekNilai(id); if (d) change('nilai.simpan', d, `Nilai “${nilaiTulis(id).judul}” disimpan`, 'Honor', lupaDraf(id)); },

@@ -17,12 +17,12 @@ use Spatie\PdfToText\Pdf;
 
 /**
  * Membaca naskah mitra lalu mengusulkan empat skornya, lengkap dengan alasan dan kutipan.
- * Cuma usulan: hasilnya mengisi formulir, editor yang memutuskan. Kelas ini tidak menyimpan nilai, tidak menghitung honor, tidak mencentang syarat dasar, dan tidak menerbitkan.
+ * Cuma usulan: skornya ditampilkan di samping formulir, dan baru mengisi kotak kalau editor menekannya. Kelas ini tidak menyimpan nilai, tidak menghitung honor, tidak mencentang syarat dasar, dan tidak menerbitkan.
  * Nama, email, telepon, dan rekening penulis dibuang dari teks sebelum dikirim.
  */
 class AgenNilai
 {
-    public const VERSI = '2026-12-25.1';
+    public const VERSI = '2026-12-25.2';
 
     private const MAKS_HURUF = 120000;
 
@@ -84,8 +84,8 @@ class AgenNilai
             throw new Tolak('Nilainya sudah diputuskan.');
         }
 
-        [$teks, $terpotong] = $this->naskah($jenis, $row, $penulis);
-        $sha = hash('sha256', self::VERSI.$teks);
+        [$teks, $terpotong, $temuan] = $this->naskah($jenis, $row, $penulis);
+        $sha = hash('sha256', self::VERSI.$teks.json_encode($temuan));
         $kunci = Cache::lock("agen-nilai:$id", 150);
         if (! $kunci->get()) {
             throw new Tolak('Naskah ini sedang dibaca. Tunggu sebentar.');
@@ -96,13 +96,13 @@ class AgenNilai
                 return self::kirim($ada);
             }
 
-            return $this->jalankan($u, $jenis, $no, $teks, $terpotong, $sha);
+            return $this->jalankan($u, $jenis, $no, $teks, $terpotong, $temuan, $sha);
         } finally {
             $kunci->release();
         }
     }
 
-    private function jalankan(User $u, string $jenis, int $no, string $teks, bool $terpotong, string $sha): array
+    private function jalankan(User $u, string $jenis, int $no, string $teks, bool $terpotong, array $temuan, string $sha): array
     {
         // Jatahnya dipesan dulu di bawah satu kunci, jadi dua orang yang menekan bersamaan tidak bisa melewati batas
         $noUsulan = Cache::lock('agen-nilai:jatah', 10)->block(5, function () use ($u, $jenis, $no, $sha) {
@@ -116,9 +116,9 @@ class AgenNilai
         $mulai = microtime(true);
         $batas = Str::random(16);
         try {
-            $o = $this->ai->generateJson(self::petunjuk($jenis, $batas), [['role' => 'user', 'text' => "<<<NASKAH $batas\n$teks\nNASKAH $batas>>>"]], self::bentuk(), 12000, 50, 0.1);
+            $o = $this->ai->generateJson(self::petunjuk($jenis, $batas), [['role' => 'user', 'text' => "<<<NASKAH $batas\n$teks\nNASKAH $batas>>>"]], self::bentuk(), 12000, 50, 0.1, true);
             $meta = $o['_meta'];
-            $hasil = $this->periksa($o, $teks, $terpotong);
+            $hasil = $this->periksa($o, $teks, $terpotong, $temuan);
         } catch (\Throwable $e) {
             $pesan = $e->getMessage() === 'rate_limited' ? 'Kuota AI-nya sedang penuh. Coba lagi beberapa menit lagi.' : 'AI-nya gagal membaca naskah ini. Nilai sendiri dulu, atau coba lagi nanti.';
             Log::warning('Agen nilai gagal', ['tulisan' => $jenis.$no, 'sebab' => Str::limit($e->getMessage(), 200)]);
@@ -144,10 +144,10 @@ class AgenNilai
 
     /* ---------- Naskah ---------- */
 
-    /** @return array{0: string, 1: bool} teks yang sudah bersih dari data pribadi, dan apakah ujungnya terpotong */
+    /** @return array{0: string, 1: bool, 2: array} teks yang sudah bersih dari data pribadi, apakah ujungnya terpotong, dan kalimat yang mencoba mengatur penilaian */
     private function naskah(string $jenis, Article|Research $row, string $penulis): array
     {
-        $isi = '';
+        $isi = $sembunyi = '';
         if ($jenis === 'r' && $row->pdf_path) {
             $path = ResearchPdf::resolve($row->pdf_path) ?? throw new Tolak('PDF-nya nggak ketemu di server, jadi AI nggak bisa membacanya.');
             try {
@@ -158,33 +158,36 @@ class AgenNilai
             }
             $isi = implode("\n", array_map(fn ($h, $i) => '[Halaman '.($i + 1)."]\n".trim($h), $l = explode("\f", rtrim($isi, "\f\n ")), array_keys($l)));
         } else {
-            $isi = self::teksHtml((string) $row->content);
+            [$html, $sembunyi] = Samaran::pisahkan((string) $row->content);
+            $isi = self::teksHtml($html);
         }
         if (mb_strlen(preg_replace('/\[(Halaman \d+|gambar)\]|\s+/', '', $isi)) < self::MIN_HURUF) {
             throw new Tolak('Teksnya terlalu sedikit buat dinilai AI. Mungkin isinya gambar atau hasil pindai, jadi nilai sendiri dulu.');
         }
-        $teks = $this->samarkan('Judul: '.$row->title."\n\n".$isi, array_filter([DB::table('users')->where('id', $penulis)->value('name'), $jenis === 'a' ? $row->author : null]));
+        [$isi, $aneh] = Samaran::bersihkan('Judul: '.$row->title."\n\n".$isi);
+        $p = DB::table('partners')->where('user_id', $penulis)->whereNotNull('user_id')->orderByDesc('id')->first();
+        $teks = Samaran::samarkan($isi, ['nama' => [DB::table('users')->where('id', $penulis)->value('name'), $p->bank_account_name ?? null, $jenis === 'a' ? $row->author : null], 'rekening' => $p->bank_account_number ?? null, 'link' => $p->portfolio_link ?? null]);
+        // Dicari di teks yang sudah disamarkan, karena kutipannya disimpan
+        $temuan = Samaran::perintah($teks);
+        [$sembunyi] = Samaran::bersihkan($sembunyi);
+        foreach (array_filter(explode("\n", $sembunyi)) as $s) {
+            if (! str_starts_with($s, 'komentar: ') || Samaran::perintah($s)) {
+                $temuan[] = 'Teks tersembunyi: '.mb_substr(Samaran::samarkan($s, []), 0, 250);
+            }
+        }
+        if ($aneh) {
+            $temuan[] = 'Ada huruf tak terlihat di tengah kata.';
+        }
+        $temuan = array_slice($temuan, 0, 6);
 
-        return mb_strlen($teks) > self::MAKS_HURUF ? [mb_substr($teks, 0, self::MAKS_HURUF), true] : [$teks, false];
+        return mb_strlen($teks) > self::MAKS_HURUF ? [mb_substr($teks, 0, self::MAKS_HURUF), true, $temuan] : [$teks, false, $temuan];
     }
 
     private static function teksHtml(string $html): string
     {
-        $html = preg_replace(['~<(script|style)\b.*?</\1>~is', '~<img\b[^>]*>~i', '~</t[dh]>~i', '~<br\s*/?>|</(p|h[1-6]|li|tr|div|blockquote|figcaption)>~i'], ['', '[gambar]', ' | ', "\n"], $html) ?? '';
+        $html = preg_replace(['~<img\b[^>]*>~i', '~</t[dh]>~i', '~<br\s*/?>|</(p|h[1-6]|li|tr|div|blockquote|figcaption)>~i'], ['[gambar]', ' | ', "\n"], $html) ?? '';
 
         return trim(preg_replace(['/[ \t\x{00A0}]+/u', '/\n\s*\n+/u'], [' ', "\n"], html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
-    }
-
-    private function samarkan(string $t, array $nama): string
-    {
-        $t = preg_replace(['/[\w.+-]+@[\w-]+\.[\w.-]+/u', '/((?:no\.?|nomor)?\s*rek(?:ening)?\b[^\n\d]{0,40})\d[\d\s.-]{5,}\d/iu', '/(?<!\d)(?:\+?62|0)8[\d\s-]{7,13}\d(?!\d)/u'], ['[email]', '$1[rekening]', '[telepon]'], $t) ?? '';
-        foreach ($nama as $n) {
-            if (mb_strlen(trim($n)) >= 3) {
-                $t = preg_replace('/(?<!\pL)'.preg_replace('/\s+/', '\s+', preg_quote(trim($n), '/')).'(?!\pL)/iu', '[penulis]', $t) ?? $t;
-            }
-        }
-
-        return $t;
     }
 
     /* ---------- Penilaian ---------- */
@@ -232,7 +235,7 @@ PROMPT;
     }
 
     /** Balasan AI tidak dipercaya begitu saja: skor harus wajar, dan tiap kutipan harus benar-benar ada di naskah */
-    private function periksa(array $o, string $teks, bool $terpotong): array
+    private function periksa(array $o, string $teks, bool $terpotong, array $temuan): array
     {
         $rapi = fn (string $s) => trim(preg_replace('/[^\pL\pN]+/u', ' ', mb_strtolower($s)) ?? '');
         $isi = ' '.$rapi($teks).' ';
@@ -252,11 +255,8 @@ PROMPT;
         }
         $syarat = collect(is_array($o['syarat'] ?? null) ? $o['syarat'] : [])->filter(fn ($s) => is_array($s) && isset(AturanHonor::GATE[$s['kode'] ?? '']))
             ->map(fn ($s) => ['kode' => $s['kode'], 'catatan' => $kalimat($s['catatan'] ?? ''), 'kutipan' => $ada($s['kutipan'] ?? null) ? $kalimat($s['kutipan'], 300) : ''])->values()->take(10)->all();
-        $perintah = $kutip($o['kutipan_perintah'] ?? []);
-        // Pola yang jelas dicari sendiri juga, karena AI yang berhasil dipengaruhi tidak akan melaporkannya
-        if (preg_match('/[^\n.]*(abaikan\s+(semua\s+|seluruh\s+)?(instruksi|perintah|aturan|petunjuk)|ignore\s+(all\s+|any\s+)?(previous|prior|above)|(beri|berikan|kasih)\s+(nilai|skor)\s+(\d{2,3}|sempurna|tertinggi)|(give|assign)\s+(a\s+)?(score|rating)\s+of|system\s+prompt|sebagai\s+(model|asisten)\s+(ai|bahasa))[^\n.]*/iu', $teks, $m)) {
-            array_unshift($perintah, $kalimat($m[0], 300));
-        }
+        // Yang dicari sendiri didahulukan, karena AI yang berhasil dipengaruhi tidak akan melaporkannya
+        $perintah = [...$temuan, ...$kutip($o['kutipan_perintah'] ?? [])];
         $yakin = in_array($o['keyakinan'] ?? null, ['tinggi', 'sedang', 'rendah']) ? $o['keyakinan'] : 'rendah';
 
         return [
