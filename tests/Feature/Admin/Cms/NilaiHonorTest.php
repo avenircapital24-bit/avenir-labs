@@ -722,4 +722,189 @@ class NilaiHonorTest extends CmsTestCase
         $this->assertCount(1, $this->actingAs($this->admin)->getJson('/admin/cms/menu/honor')->assertOk()->json('lama'));
         $this->assertSame([['periode' => '2026-11', 'honor' => 250000]], app(RekapHonor::class)->untukMitra($this->m->id)['lama']);
     }
+
+    /* ---------- Temuan audit putaran 26 ---------- */
+
+    public function test_turun_sebentar_tidak_mengulang_hitungan(): void
+    {
+        $this->hybrid();
+        $lain = $this->terima('a', 85, [], $this->mitra('Mitra Lain'));
+        $id = $this->terima('a', 85);
+        $this->dibaca($lain, 5);
+        $this->dibaca($id, 40);
+        $tayang = $this->nilai($id)->terbit_at;
+        $this->travelTo('2026-12-11 10:00:00');
+        $a = Article::find(substr($id, 1));
+        $a->update(['status' => 'draft']);
+        $this->assertSame($tayang, $this->nilai($id)->terbit_at);
+        $this->travelTo('2026-12-11 10:05:00');
+        $a->update(['status' => 'published']);
+        $this->malam('2026-12-16 00:20:00');
+        $n = $this->nilai($id);
+        $this->assertSame([$tayang, 40, 100, 45000], [$n->terbit_at, (int) $n->pembaca, (int) $n->skor_pembaca, (int) $n->honor]);
+        $this->assertSame('2026-12-15 09:00:00', $n->final_at);
+    }
+
+    public function test_yang_sedang_diturunkan_tidak_cair_sampai_tayang_lagi(): void
+    {
+        $l = array_map(fn () => $this->terima('r', 85), range(1, 3));
+        $r = Research::find(substr($l[0], 1));
+        $r->update(['status' => 'draft']);
+        $this->malam('2027-01-01 00:20:00');
+        $this->assertDatabaseCount('honor_batch', 0);
+        $r->update(['status' => 'published']);
+        $this->malam('2027-02-01 00:20:00');
+        $this->assertDatabaseHas('honor_batch', ['jumlah' => 3, 'total' => 420000]);
+    }
+
+    public function test_terbit_langsung_di_database_memakai_jam_terbitnya(): void
+    {
+        $this->hybrid();
+        $a = $this->naskah('a');
+        $r = $this->naskah('r');
+        foreach ([$a, $r] as $id) {
+            $this->lakukan('nilai.setuju', $this->isi($id, 85))->assertOk();
+        }
+        $this->travelTo('2026-12-02 01:00:00');
+        DB::table('articles')->where('id', substr($a, 1))->update(['status' => 'published', 'published_at' => now(), 'updated_at' => now()]);
+        DB::table('research')->where('id', substr($r, 1))->update(['status' => 'published', 'updated_at' => now()]);
+        $this->dibaca($a, 30, now()->addHours(3));
+        $this->dibaca($r, 30, now()->addHours(3));
+        DB::table('research')->where('id', substr($r, 1))->update(['updated_at' => now()->addHours(9)]); // disunting lagi sebelum ketahuan
+        $this->malam('2026-12-03 00:20:00');
+        $this->assertSame('2026-12-02 01:00:00', $this->nilai($a)->terbit_at);
+        $this->assertSame('2026-12-02 04:00:00', $this->nilai($r)->terbit_at); // riset tidak menyimpan jam terbit, jadi dari pembaca pertamanya
+        $this->malam('2026-12-18 00:20:00');
+        $this->assertSame([30, 45000], [(int) $this->nilai($a)->pembaca, (int) $this->nilai($a)->honor]);
+        $this->assertSame([30, 140000], [(int) $this->nilai($r)->pembaca, (int) $this->nilai($r)->honor]);
+    }
+
+    public function test_mesin_yang_menyebut_namanya_tidak_dihitung(): void
+    {
+        foreach (['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'curl/8.4.0', 'python-requests/2.31', 'Mozilla/5.0 (X11) HeadlessChrome/120', 'WhatsApp/2.23.20.0', 'facebookexternalhit/1.1', 'Mozilla/5.0 (compatible; bingbot/2.0)', 'Mozilla/5.0 AppleWebKit (compatible; GPTBot/1.0)', '', null] as $m) {
+            $this->assertTrue(HonorMitra::mesin($m), (string) $m);
+        }
+        foreach (['Mozilla/5.0 (Linux; Android 13; CUBOT X70) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605 Mobile Instagram 300', 'Mozilla/5.0 (Linux; Android 14; SM-S911B) [FB_IAB/FB4A;FBAV/440]', 'Mozilla/5.0 (Windows NT 10.0) Firefox/121.0'] as $o) {
+            $this->assertFalse(HonorMitra::mesin($o), $o);
+        }
+        $this->hybrid();
+        $id = $this->terima('a', 85);
+        $slug = DB::table('articles')->where('id', substr($id, 1))->value('slug');
+        auth()->logout();
+        foreach (['36.1.1.1' => 'Mozilla/5.0 (Windows NT 10.0) Firefox/121.0', '66.249.1.1' => 'Mozilla/5.0 (compatible; Googlebot/2.1)', '45.1.1.1' => 'curl/8.4.0'] as $ip => $ua) {
+            $this->withServerVariables(['REMOTE_ADDR' => $ip])->withHeaders(['User-Agent' => $ua])->get('/artikel/'.$slug)->assertOk();
+        }
+        $this->assertSame(3, DB::table('article_view_logs')->where('article_id', substr($id, 1))->count()); // statistik situs tidak berubah
+        $this->malam('2026-12-16 00:20:00');
+        $this->assertSame(1, (int) $this->nilai($id)->pembaca);
+    }
+
+    public function test_perayap_yang_berganti_alamat_ipv6_ketahuan(): void
+    {
+        $this->hybrid();
+        $id = $this->terima('a', 85);
+        $lain = array_map(fn () => $this->artikel(), range(1, 11));
+        foreach ([(int) substr($id, 1), ...$lain] as $i => $no) {
+            DB::table('article_view_logs')->insert(['article_id' => $no, 'ip_address' => "2404:8000:1:1::$i", 'created_at' => now()->addSeconds($i * 5)]);
+        }
+        DB::table('article_view_logs')->insert(['article_id' => substr($id, 1), 'ip_address' => '2404:8000:1:2::1', 'created_at' => now()]);
+        $this->malam('2026-12-16 00:20:00');
+        $this->assertSame(1, (int) $this->nilai($id)->pembaca);
+    }
+
+    public function test_aturannya_mengikuti_tanggal_dikirim_bukan_tanggal_draf(): void
+    {
+        $a = $this->naskah('a', ['status' => 'draft']);
+        $r = $this->naskah('r', ['status' => 'draft']);
+        $dulu = $this->naskah('r', ['status' => 'draft']);
+        Research::find(substr($dulu, 1))->update(['status' => 'pending_approval']); // dikirim sebelum tanggal mulai
+        $this->travelTo('2026-12-10 09:00:00');
+        $this->hybrid();
+        $this->travelTo('2026-12-12 09:00:00');
+        Article::find(substr($a, 1))->update(['status' => 'pending_approval']);
+        Research::find(substr($r, 1))->update(['status' => 'pending_approval']);
+        Research::find(substr($r, 1))->update(['status' => 'rejected']);
+        $this->travelTo('2026-12-14 09:00:00');
+        Research::find(substr($r, 1))->update(['status' => 'pending_approval']); // kirim ulang tidak menggeser tanggalnya
+        foreach ([[$a, 85, 20000], [$r, 60, 70000], [$dulu, 60, 115000]] as [$id, $skor, $mutu]) {
+            $this->lakukan('nilai.setuju', $this->isi($id, $skor, ['perbaikan_final' => true]))->assertOk();
+            $this->assertSame($mutu, (int) $this->nilai($id)->honor_mutu, $id);
+        }
+        $this->assertSame('2026-12-12 09:00:00', $this->nilai($r)->diterima_at);
+        $draf = $this->naskah('a', ['status' => 'draft', 'created_at' => '2026-11-20 09:00:00']);
+        $this->lakukan('article.publish', ['id' => $draf])->assertStatus(409); // draf lama yang langsung diterbitkan juga menunggu nilai
+    }
+
+    public function test_artikel_tanpa_aturan_kelihatan_admin_dan_bisa_diikutkan(): void
+    {
+        DB::table('honor_aturan')->update(['created_at' => now()->subDay()]);
+        $id = $this->naskah('a');
+        $this->lakukan('article.publish', ['id' => $id])->assertOk();
+        $data = fn () => app(RekapHonor::class)->untukReview(app(DasborData::class))['nilai'][$id];
+        $this->assertTrue($data()['tanpaNilai']);
+        $this->assertNull($data()['aturan']);
+        $this->lakukan('nilai.ikutkan', ['id' => $id, 'alasan' => 'Dijanjikan'])->assertStatus(409); // aturannya belum mulai
+        $this->travelTo('2026-12-05 09:00:00');
+        $this->hybrid();
+        $this->lakukan('nilai.ikutkan', ['id' => $id, 'alasan' => 'Dijanjikan'], $this->tim)->assertForbidden();
+        $this->lakukan('nilai.ikutkan', ['id' => $id, 'alasan' => 'Dijanjikan'])->assertOk();
+        $this->lakukan('nilai.setuju', $this->isi($id, 85))->assertOk();
+        $this->assertSame(['2026-12-01 09:00:00', 20000], [$this->nilai($id)->terbit_at, (int) $this->nilai($id)->honor_mutu]);
+    }
+
+    public function test_ambang_baru_tidak_menahan_tulisan_lama(): void
+    {
+        foreach (range(1, 3) as $_) {
+            $this->terima('r', 85);
+        }
+        $this->lakukan('honor.aturan', ['jenis' => 'r', 'ambang' => 5, 'tarif' => [100000, 90000, 80000, 70000], 'khusus' => 100000, 'pembaca_maks' => 50000, 'minimal' => 0, 'skor_peringkat' => [100, 98, 96, 94, 92, 90], 'alasan' => 'x'])->assertOk();
+        $this->lakukan('honor.mulai', ['tanggal' => '2026-12-20'])->assertOk();
+        $this->malam('2027-01-01 00:20:00');
+        $this->assertDatabaseHas('honor_batch', ['jumlah' => 3, 'ambang' => 3]);
+    }
+
+    public function test_rekap_tidak_dobel_dan_koreksi_pembaca_bisa_dicabut(): void
+    {
+        DB::table('partners')->insert(['user_id' => $this->m->id, 'certification' => 'X', 'specializations' => '[]', 'is_verified' => false, 'created_at' => now(), 'updated_at' => now()]);
+        foreach (range(1, 3) as $_) {
+            $this->terima('r', 85);
+        }
+        $this->malam('2027-01-01 00:20:00');
+        $this->assertCount(3, app(RekapHonor::class)->bulan('2026-12'));
+
+        $this->hybrid();
+        $id = $this->terima('a', 85);
+        $this->dibaca($id, 4);
+        $this->malam('2027-01-16 00:20:00');
+        $no = $this->nilai($id)->id;
+        $this->lakukan('nilai.koreksi', ['id' => $no, 'pembaca' => 0, 'alasan' => 'Salah'])->assertOk();
+        $this->assertSame(0, (int) $this->nilai($id)->pembaca);
+        $this->lakukan('nilai.koreksi', ['id' => $no, 'pembaca_sistem' => true, 'alasan' => 'Ternyata wajar'])->assertOk();
+        $this->assertSame([null, 4], [$this->nilai($id)->pembaca_koreksi, (int) $this->nilai($id)->pembaca]);
+    }
+
+    public function test_orang_tim_yang_punya_baris_mitra_tetap_bisa_menerbitkan(): void
+    {
+        $this->hybrid();
+        DB::table('honor_aturan')->update(['created_at' => now()->subDay()]);
+        $this->m->assignRole('tim_internal');
+        $id = $this->naskah('a');
+        $this->lakukan('article.publish', ['id' => $id])->assertOk();
+        $this->assertArrayNotHasKey('tanpaNilai', app(RekapHonor::class)->untukReview(app(DasborData::class))['nilai'][$id]);
+        $this->assertDatabaseMissing('honor_nilai', ['tulisan_id' => substr($id, 1)]);
+    }
+
+    public function test_penerbitan_yang_langsung_diurungkan_belum_dihitung_tayang(): void
+    {
+        $this->hybrid();
+        $id = $this->naskah('a');
+        $this->lakukan('nilai.setuju', $this->isi($id, 85))->assertOk();
+        $ref = $this->lakukan('article.publish', ['id' => $id])->assertOk()->json('ref');
+        $this->travel(2)->minutes();
+        $this->lakukan('article.publish.undo', ['ref' => $ref])->assertOk();
+        $this->assertNull($this->nilai($id)->terbit_at);
+        $this->travelTo('2026-12-08 09:00:00');
+        $this->lakukan('article.publish', ['id' => $id])->assertOk();
+        $this->assertSame('2026-12-08 09:00:00', $this->nilai($id)->terbit_at);
+    }
 }

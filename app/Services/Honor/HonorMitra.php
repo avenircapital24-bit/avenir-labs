@@ -32,6 +32,12 @@ class HonorMitra
         return $userId && DB::table('partners')->where('user_id', $userId)->exists();
     }
 
+    /** Akun tim yang juga punya baris mitra. Tulisannya boleh terbit seperti biasa, dan honornya baru ada kalau orang lain menilainya. */
+    public static function tim(?string $userId): bool
+    {
+        return $userId && DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')->where('model_id', $userId)->whereIn('roles.name', ['admin', 'tim_internal'])->exists();
+    }
+
     /** 'r12' = riset nomor 12, 'a7' = artikel nomor 7 */
     public static function pecah(string $id): array
     {
@@ -48,8 +54,25 @@ class HonorMitra
             ->first(['t.id', 't.title', 't.slug', 't.status', 't.created_at', 't.updated_at', 't.first_published_at', 't.'.$k['penulis'].' as penulis', 'u.name as nama', ...($jenis === 'r' ? ['t.pdf_path', 't.date'] : ['t.content', 't.published_at'])]);
     }
 
+    public static function catatKirim(string $jenis, int $id, $kapan): void
+    {
+        DB::table('honor_kirim')->insertOrIgnore(['jenis' => $jenis, 'tulisan_id' => $id, 'dikirim_at' => $kapan]);
+    }
+
+    /** Tanggal naskahnya pertama kali dikirim ($tercatat kosong berarti sudah dicari dan memang tidak ada). Yang tidak tercatat memakai tanggal tayang pertamanya, dan draf yang belum dikirim dianggap masuk sekarang. */
+    public static function tanggalKirim(string $jenis, object $t, ?string $tercatat = null): string
+    {
+        $tercatat ??= DB::table('honor_kirim')->where('jenis', $jenis)->where('tulisan_id', $t->id)->value('dikirim_at');
+
+        return (string) ($tercatat ?: $t->first_published_at ?: match (true) {
+            $t->status === 'published' => ($jenis === 'a' ? $t->published_at ?? null : null) ?: $t->created_at,
+            ! in_array($t->status, [null, 'draft'], true) => $t->created_at,
+            default => now(),
+        });
+    }
+
     /** Baris nilai dibuat waktu tulisannya pertama kali disentuh editor. Aturan yang dipakai dikunci dari tanggal tulisannya diterima. */
-    public function baris(string $jenis, int $id): object
+    public function baris(string $jenis, int $id, ?object $aturan = null): object
     {
         $n = DB::table('honor_nilai')->where('jenis', $jenis)->where('tulisan_id', $id)->lockForUpdate()->first();
         if ($n) {
@@ -59,10 +82,11 @@ class HonorMitra
         if (! self::mitra($t->penulis)) {
             throw new Tolak('Ini bukan tulisan mitra, jadi nggak ada honornya.');
         }
-        $aturan = AturanHonor::pada($jenis, $t->created_at ?? now()) ?? throw new Tolak('Artikel ini masuk sebelum aturan honor artikel berlaku, jadi belum bisa dinilai.');
+        $masuk = self::tanggalKirim($jenis, $t);
+        $aturan ??= AturanHonor::pada($jenis, $masuk) ?? throw new Tolak('Artikel ini dikirim sebelum aturan honor artikel berlaku, jadi belum bisa dinilai.');
         DB::table('honor_nilai')->insertOrIgnore([
             'jenis' => $jenis, 'tulisan_id' => $id, 'user_id' => $t->penulis, 'nama_mitra' => Str::limit($t->nama ?: 'Mitra', 250, ''), 'judul' => Str::limit($t->title, 250, ''),
-            'diterima_at' => $t->created_at ?? now(), 'aturan_id' => $aturan->id, 'created_at' => now(), 'updated_at' => now(),
+            'diterima_at' => $masuk, 'aturan_id' => $aturan->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
         return DB::table('honor_nilai')->where('jenis', $jenis)->where('tulisan_id', $id)->lockForUpdate()->first();
@@ -74,8 +98,8 @@ class HonorMitra
         if (! self::aktif() || $row->status === 'published' || $row->first_published_at || ! self::mitra($row->{self::KOLOM[$jenis]['penulis']})) {
             return true;
         }
-        if (! AturanHonor::pada($jenis, $row->created_at ?? now())) {
-            return true;
+        if (self::tim($row->{self::KOLOM[$jenis]['penulis']}) || ! AturanHonor::pada($jenis, self::tanggalKirim($jenis, $row))) {
+            return true; // yang tidak punya aturan tetap muncul ke admin sebagai "Terbit tanpa honor"
         }
 
         return DB::table('honor_nilai')->where('jenis', $jenis)->where('tulisan_id', $row->id)->where('status', 'disetujui')->exists();
@@ -236,6 +260,21 @@ class HonorMitra
         return $this->ubah($n, ['aturan_id' => $a->id], $lama ? 'penugasan.lama' : 'penugasan.baru', $alasan, $u);
     }
 
+    /** Artikel yang dikirim sebelum aturannya berlaku tidak punya honor, kecuali admin memutuskan ikut */
+    public function ikutkan(User $u, string $id, string $alasan): object
+    {
+        [$jenis, $no] = self::pecah($id);
+        if (DB::table('honor_nilai')->where('jenis', $jenis)->where('tulisan_id', $no)->exists()) {
+            throw new Tolak('Tulisan ini sudah punya aturan honor.');
+        }
+        $a = AturanHonor::pada($jenis, now()) ?? throw new Tolak('Aturan honor artikel belum berlaku. Isi tanggal mulainya dulu.');
+        $n = $this->baris($jenis, $no, $a);
+        $this->bukanPenulis($u, $n);
+        $this->catat('nilai', $n->id, 'ikutkan', $alasan, null, ['aturan_id' => $a->id], $u);
+
+        return $n;
+    }
+
     /** Setelah disetujui, nilai cuma bisa berubah lewat koreksi administrasi yang tercatat */
     public function koreksi(User $u, int $idNilai, array $v): object
     {
@@ -264,7 +303,9 @@ class HonorMitra
             }
         }
         $data['honor_mutu'] = AturanHonor::mutu($this->aturan($n), $data['kualitas'], (bool) $n->khusus);
-        if (isset($v['pembaca'])) {
+        if (! empty($v['pembaca_sistem'])) {
+            $data['pembaca_koreksi'] = null; // kembali ke hitungan sistem
+        } elseif (isset($v['pembaca'])) {
             $data['pembaca_koreksi'] = (int) $v['pembaca'];
         }
         $n = $this->ubah($n, $data + ['final_at' => null], 'koreksi', $v['alasan'], $u);
@@ -289,6 +330,9 @@ class HonorMitra
 
     private function tanggalTayang(string $jenis, object $t): string
     {
+        if ($t->first_published_at) {
+            return (string) $t->first_published_at;
+        }
         if ($jenis === 'a') {
             return (string) ($t->published_at ?: $t->created_at);
         }
@@ -303,19 +347,47 @@ class HonorMitra
      * Mencocokkan tanggal tayang dengan status tulisannya, lalu mengunci honor yang masa hitung pembacanya sudah lewat.
      * Dipanggil begitu tulisannya terbit, tiap malam, dan waktu halaman honor dibuka, jadi tidak bergantung pada satu jadwal saja.
      */
-    public function selaraskan(?string $jenis = null, ?int $id = null): void
+    public function selaraskan(?string $jenis = null, ?int $id = null, bool $barusan = false): void
     {
         $rows = DB::table('honor_nilai')->where('status', 'disetujui')->whereNull('final_at')->when($jenis, fn ($q) => $q->where('jenis', $jenis)->where('tulisan_id', $id))->get();
         foreach ($rows as $n) {
             $t = $this->tulisan($n->jenis, $n->tulisan_id);
             $tayang = $t && $t->status === 'published';
             if ($tayang && ! $n->terbit_at) {
-                $this->ubah($n, ['terbit_at' => now(), 'url' => self::KOLOM[$n->jenis]['url'].$t->slug, 'judul' => Str::limit($t->title, 250, '')], 'tayang');
-            } elseif (! $tayang && $n->terbit_at) {
-                $this->ubah($n, ['terbit_at' => null, 'url' => null], 'turun');
+                $this->ubah($n, ['terbit_at' => $this->tayangPertama($n, $t, $barusan), 'url' => self::KOLOM[$n->jenis]['url'].$t->slug, 'judul' => Str::limit($t->title, 250, '')], 'tayang');
+            } elseif (! $tayang && $n->url) {
+                $this->ubah($n, ['url' => null], 'turun'); // tanggal tayang dan pembacanya tetap, cuma pencairannya yang menunggu tayang lagi
+            } elseif ($tayang && ! $n->url) {
+                $this->ubah($n, ['url' => self::KOLOM[$n->jenis]['url'].$t->slug], 'tayang.lagi');
             }
             $this->finalkan($n->id);
         }
+    }
+
+    /** Penerbitan yang diurungkan dalam satu jam dianggap salah tekan, jadi belum pernah tayang. Lewat dari itu tanggal tayangnya tetap. */
+    public function batalTayang(string $jenis, int $id): void
+    {
+        $n = DB::table('honor_nilai')->where('jenis', $jenis)->where('tulisan_id', $id)->where('status', 'disetujui')->whereNull('final_at')->first();
+        if ($n && $n->terbit_at && Carbon::parse($n->terbit_at)->gt(now()->subHour())) {
+            $this->ubah($n, ['terbit_at' => null, 'url' => null], 'tayang.batal');
+        }
+    }
+
+    /**
+     * Jam tayang pertama tulisan yang disetujui sebelum tayang. Yang baru saja diterbitkan lewat aplikasi: sekarang.
+     * Yang diterbitkan langsung di database baru ketahuan belakangan, jadi dicari dari tanggal terbitnya, lalu perubahan terakhirnya, dan tidak pernah lebih lambat dari pembaca pertamanya.
+     */
+    private function tayangPertama(object $n, object $t, bool $barusan): string
+    {
+        if ($t->first_published_at || $barusan) {
+            return (string) ($t->first_published_at ?? now());
+        }
+        $k = self::KOLOM[$n->jenis];
+        $awal = (string) $n->disetujui_at;
+        $kapan = collect([$t->published_at ?? null, $t->updated_at])->first(fn ($x) => $x && $x >= $awal) ?? now()->toDateTimeString();
+        $pembaca = DB::table($k['log'])->where($k['log_id'], $t->id)->where('created_at', '>=', $awal)->min('created_at');
+
+        return (string) min(array_filter([$kapan, $pembaca, now()->toDateTimeString()]));
     }
 
     public function aturan(object $n): object
@@ -345,7 +417,7 @@ class HonorMitra
     {
         $acuan = Carbon::parse($n->terbit_at)->addDays((int) $a->hari);
         $k = self::KOLOM[$n->jenis];
-        $kolomTayang = $n->jenis === 'a' ? 'coalesce(t.published_at, t.created_at)' : 't.created_at';
+        $kolomTayang = $n->jenis === 'a' ? 'coalesce(t.first_published_at, t.published_at, t.created_at)' : 'coalesce(t.first_published_at, t.created_at)';
         $peserta = DB::table($k['tabel'].' as t')->join('partners as p', 'p.user_id', '=', 't.'.$k['penulis'])
             ->leftJoin('honor_nilai as h', fn ($j) => $j->on('h.tulisan_id', '=', 't.id')->where('h.jenis', $n->jenis))->where('t.status', 'published')
             ->where(fn ($q) => $q->whereNull('h.id')->orWhere('h.khusus', false)) // brief tarif khusus tidak ikut peringkat
@@ -389,12 +461,12 @@ class HonorMitra
             ->merge(DB::table('partners')->whereNotNull('user_id')->pluck('user_id'))->flip();
         $boleh = fn ($u) => $u && $u !== $penulis && ! isset($this->orangDalam[$u]);
 
-        $log = DB::table($k['log'])->where($k['log_id'], $id)->where('created_at', '>=', $tayang)->where('created_at', '<', $akhir)->get(['user_id', 'ip_address', 'created_at', 'lewat_link']);
-        $ramai = $log->contains(fn ($x) => ! $x->user_id) ? $this->ramai($tayang, $akhir, (int) $a->mesin_tulisan, (int) $a->mesin_menit) : []; // alamat => true kalau secepat mesin
-        $orang = $log->filter(fn ($x) => $x->user_id ? $boleh($x->user_id) : $x->ip_address && ! ($ramai[$x->ip_address] ?? false))
+        $log = DB::table($k['log'])->where($k['log_id'], $id)->where('created_at', '>=', $tayang)->where('created_at', '<', $akhir)->where('mesin', false)->get(['user_id', 'ip_address', 'created_at', 'lewat_link']);
+        $ramai = $log->contains(fn ($x) => ! $x->user_id) ? $this->ramai($tayang, $akhir, (int) $a->mesin_tulisan, (int) $a->mesin_menit) : []; // jaringan => true kalau secepat mesin
+        $orang = $log->filter(fn ($x) => $x->user_id ? $boleh($x->user_id) : $x->ip_address && ! ($ramai[self::jaringan($x->ip_address)] ?? false))
             ->groupBy(fn ($x) => $x->user_id ? 'akun:'.$x->user_id : 'tamu:'.self::jaringan($x->ip_address));
 
-        $rajin = $orang->filter(fn ($l) => ! $l->first()->user_id && $l->contains(fn ($x) => isset($ramai[$x->ip_address])))->count();
+        $rajin = $orang->filter(fn ($l) => ! $l->first()->user_id && $l->contains(fn ($x) => isset($ramai[self::jaringan($x->ip_address)])))->count();
 
         return ['pembaca' => $orang->count(), 'link' => $orang->filter(fn ($l) => $l->contains('lewat_link', 1))->count(), 'tanda' => [...$this->janggal($orang), ...($rajin ? ["$rajin dari {$orang->count()} pembaca tamu yang membuka $a->mesin_tulisan tulisan atau lebih selama masa hitung"] : [])]];
     }
@@ -421,9 +493,11 @@ class HonorMitra
     {
         return $this->ramai["$dari|$sampai|$banyak|$menit"] ??= (function () use ($dari, $sampai, $banyak, $menit) {
             $log = fn (string $j) => DB::table(self::KOLOM[$j]['log'])->whereNull('user_id')->whereNotNull('ip_address')->where('created_at', '>=', $dari)->where('created_at', '<', $sampai);
-            $kunci = fn (string $j) => $log($j)->select('ip_address', self::KOLOM[$j]['log_id'].' as tid')->selectRaw("'$j' as j");
-            $ip = DB::query()->fromSub($kunci('a')->union($kunci('r')), 'x')->groupBy('ip_address')->havingRaw('count(*) >= ?', [$banyak])->pluck('ip_address');
-            $buka = fn (string $j) => $log($j)->whereIn('ip_address', $ip)->select('ip_address', 'created_at', self::KOLOM[$j]['log_id'].' as tid')->get()->map(fn ($x) => [$x->ip_address, strtotime($x->created_at), $j.$x->tid]);
+            $kunci = fn (string $j, bool $v6) => $log($j)->where('ip_address', $v6 ? 'like' : 'not like', '%:%')->select('ip_address', self::KOLOM[$j]['log_id'].' as tid')->selectRaw("'$j' as j");
+            // IPv4 dihitung database. IPv6 dikelompokkan per jaringan dulu, karena satu HP atau perayap bisa berganti alamat tiap kali membuka.
+            $ip = DB::query()->fromSub($kunci('a', false)->union($kunci('r', false)), 'x')->groupBy('ip_address')->havingRaw('count(*) >= ?', [$banyak])->pluck('ip_address')
+                ->concat($kunci('a', true)->union($kunci('r', true))->get()->groupBy(fn ($x) => self::jaringan($x->ip_address))->filter(fn ($l) => $l->unique(fn ($x) => $x->j.$x->tid)->count() >= $banyak)->flatten(1)->pluck('ip_address')->unique());
+            $buka = fn (string $j) => $ip->chunk(500)->flatMap(fn ($l) => $log($j)->whereIn('ip_address', $l)->select('ip_address', 'created_at', self::KOLOM[$j]['log_id'].' as tid')->get())->map(fn ($x) => [self::jaringan($x->ip_address), strtotime($x->created_at), $j.$x->tid]);
 
             return $ip->isEmpty() ? [] : $buka('a')->concat($buka('r'))->groupBy(0)->map(fn ($l) => self::secepatMesin($l->sortBy(1)->values()->all(), $banyak, $menit * 60))->all();
         })();
@@ -478,6 +552,12 @@ class HonorMitra
         return $k;
     }
 
+    /** Nama browser yang terang-terangan mesin: perayap, alat unduh, dan pembuat pratinjau link. Yang menyamar tidak ketahuan dari sini. */
+    public static function mesin(?string $browser): bool
+    {
+        return trim((string) $browser) === '' || (bool) preg_match('/(?<!cu)bot\\b|bot[\/_-]|crawl|spider|slurp|scrap|headless|phantomjs|lighthouse|inspectiontool|googleother|mediapartners|feedfetcher|facebookexternalhit|meta-external|^whatsapp\/|curl\/|wget|python|java\/|go-http|okhttp|axios|node-fetch|undici|libwww|httpclient|guzzle|postman|uptime|pingdom|monitor/i', $browser);
+    }
+
     /** Cuma dihitung kalau kodenya memang milik penulis tulisan itu */
     public static function lewatLink(string $jenis, int $id): bool
     {
@@ -511,9 +591,8 @@ class HonorMitra
                 $akhir = $b->copy()->endOfMonth();
                 foreach ($this->siapCair($akhir)->groupBy(fn ($x) => $x->jenis.'|'.$x->user_id) as $kunci => $l) {
                     [$jenis, $mitra] = explode('|', $kunci);
-                    $aturan = AturanHonor::pada($jenis, $akhir) ?? AturanHonor::menunggu($jenis);
-                    $ambang = (int) $aturan->ambang;
-                    if (AturanHonor::hitungan($aturan, $l) < $ambang || DB::table('honor_batch')->where(['jenis' => $jenis, 'user_id' => $mitra, 'periode' => $b->format('Y-m')])->exists()) {
+                    [$jumlah, $ambang] = AturanHonor::ambangSaldo($jenis, $l);
+                    if ($jumlah < $ambang || DB::table('honor_batch')->where(['jenis' => $jenis, 'user_id' => $mitra, 'periode' => $b->format('Y-m')])->exists()) {
                         continue;
                     }
                     $id = DB::table('honor_batch')->insertGetId([

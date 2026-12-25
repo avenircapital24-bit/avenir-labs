@@ -123,13 +123,24 @@ return new class extends Migration
             $table->index(['objek', 'objek_id']);
         });
 
+        // Kapan naskah mitra pertama kali dikirim. Aturan honornya mengikuti tanggal ini, bukan tanggal drafnya dibuat.
+        Schema::create('honor_kirim', function (Blueprint $table) {
+            $table->char('jenis', 1);
+            $table->unsignedBigInteger('tulisan_id');
+            $table->dateTime('dikirim_at');
+            $table->primary(['jenis', 'tulisan_id']);
+        });
+
         Schema::create('honor_kode', function (Blueprint $table) {
             $table->char('user_id', 36)->primary();
             $table->string('kode', 12)->unique();
             $table->timestamps();
         });
         foreach (['article_view_logs', 'research_view_logs'] as $t) {
-            Schema::table($t, fn (Blueprint $table) => $table->boolean('lewat_link')->default(false));
+            Schema::table($t, function (Blueprint $table) {
+                $table->boolean('lewat_link')->default(false);
+                $table->boolean('mesin')->default(false); // cuma diisi kalau nama browsernya jelas mesin, tentang orang tidak ada yang ditambah
+            });
         }
 
         $pita = fn (array $t) => json_encode(collect($t)->map(fn ($honor, $min) => ['min' => $min, 'honor' => $honor])->values());
@@ -145,9 +156,9 @@ return new class extends Migration
     public function down(): void
     {
         foreach (['article_view_logs', 'research_view_logs'] as $t) {
-            Schema::table($t, fn (Blueprint $table) => $table->dropColumn('lewat_link'));
+            Schema::table($t, fn (Blueprint $table) => $table->dropColumn(['lewat_link', 'mesin']));
         }
-        foreach (['honor_kode', 'honor_catatan', 'honor_nilai', 'honor_batch', 'honor_aturan'] as $t) {
+        foreach (['honor_kode', 'honor_kirim', 'honor_catatan', 'honor_nilai', 'honor_batch', 'honor_aturan'] as $t) {
             Schema::dropIfExists($t);
         }
     }

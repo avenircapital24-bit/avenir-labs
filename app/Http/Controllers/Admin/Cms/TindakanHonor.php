@@ -23,6 +23,7 @@ trait TindakanHonor
         'nilai.tolak' => ['nilaiTolak', true, false],
         'nilai.khusus' => ['nilaiKhusus', true, false],
         'nilai.penugasan' => ['nilaiPenugasan', true, false],
+        'nilai.ikutkan' => ['nilaiIkutkan', false, false],
         'nilai.koreksi' => ['nilaiKoreksi', false, false],
         'nilai.buka' => ['nilaiBuka', false, false],
         'honor.tutup' => ['honorTutup', false, false],
@@ -105,10 +106,17 @@ trait TindakanHonor
         $this->honor()->penugasanLama($r->user(), $v['id'], (bool) $v['lama'], $v['alasan']);
     }
 
+    private function nilaiIkutkan(Request $r): void
+    {
+        $v = $this->cek($r, ['id' => 'required|string|max:20', 'alasan' => 'required|string|max:400'], ['alasan' => 'Alasan']);
+        $this->sasaran[] = $v['id'];
+        $this->honor()->ikutkan($r->user(), $v['id'], $v['alasan']);
+    }
+
     private function nilaiKoreksi(Request $r): void
     {
         $s = 'nullable|integer|min:0|max:100';
-        $v = $this->cek($r, ['id' => 'required|integer', 'akurasi' => $s, 'analisis' => $s, 'originalitas' => $s, 'penyajian' => $s, 'terbit' => 'nullable|date_format:Y-m-d', 'pembaca' => 'nullable|integer|min:0|max:1000000', 'alasan' => 'required|string|max:1000'], ['alasan' => 'Alasan koreksi']);
+        $v = $this->cek($r, ['id' => 'required|integer', 'akurasi' => $s, 'analisis' => $s, 'originalitas' => $s, 'penyajian' => $s, 'terbit' => 'nullable|date_format:Y-m-d', 'pembaca' => 'nullable|integer|min:0|max:1000000', 'pembaca_sistem' => 'nullable|boolean', 'alasan' => 'required|string|max:1000'], ['alasan' => 'Alasan koreksi']);
         $this->sasaran[] = 'nilai #'.$v['id'];
         $this->honor()->koreksi($r->user(), (int) $v['id'], $v);
     }
