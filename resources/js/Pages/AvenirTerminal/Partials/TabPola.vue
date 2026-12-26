@@ -1,4 +1,5 @@
 <script setup>
+import Keterangan from './Keterangan.vue';
 function scrollCard(targetId, direction) {
   const table = document.getElementById(targetId);
   if (!table) return;
@@ -44,7 +45,7 @@ function scrollCard(targetId, direction) {
       </div>
       <div class="card">
         <div class="chd">
-          <div class="t">Ringkasan</div>
+          <div class="t">Ringkasan<Keterangan nama="ringkasan uji pola" isi="paInfo" /></div>
           <div class="h">pembacaan hasil uji pola</div>
         </div>
         <div id="paSummary"></div>

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import FlowInfo from './FlowInfo.vue';
+import Keterangan from '../Keterangan.vue';
 import FlowRentang from './FlowRentang.vue';
 import FlowTersaring from './FlowTersaring.vue';
 import { irisan, jumlahkan, ringkasan, saring } from '@/terminal/flow/hitung.mjs';
@@ -23,12 +23,12 @@ const asal = [...Object.keys(ASAL).map(a => [NAMA_ASAL[a], ASAL[a]]), ['belum te
 <template>
   <section class="card">
     <div class="chd">
-      <div class="t">Broker Distribution</div>
+      <div class="t">Broker Distribution<Keterangan nama="Broker Distribution">
+        <p>Delapan net beli terbesar di kiri, delapan net jual terbesar di kanan. Lebar pita sebanding nilai bersihnya, warnanya menurut asal broker.</p>
+        <p>Pasangan pembeli dan penjual adalah perkiraan, bursa tidak membuka siapa bertransaksi dengan siapa.</p>
+        <p>Saringan broker dan pasar mengikuti Broker Summary.</p>
+      </Keterangan></div>
       <FlowRentang v-model="atur.rentang.sebar" nama="Broker Distribution" :sesi="data.sesi" :akhir="akhir" />
-      <FlowInfo nama="Broker Distribution">
-        <p>Delapan net beli terbesar di kiri dan delapan net jual terbesar di kanan. Lebar pitanya sebanding dengan nilai bersihnya, warnanya menurut asal broker.</p>
-        <p>Pasangan pembeli dan penjual adalah perkiraan. Bursa tidak membuka siapa bertransaksi dengan siapa. Saringan broker dan pasar di Broker Summary ikut berlaku di sini.</p>
-      </FlowInfo>
     </div>
     <FlowTersaring :saringan="atur.summary" dari="Broker Summary" />
     <div ref="kotak">

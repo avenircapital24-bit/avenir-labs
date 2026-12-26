@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, toRef } from 'vue';
-import FlowInfo from './FlowInfo.vue';
+import Keterangan from '../Keterangan.vue';
 import FlowPilih from './FlowPilih.vue';
 import FlowRentang from './FlowRentang.vue';
 import FlowSaring from './FlowSaring.vue';
@@ -44,14 +44,16 @@ const info = computed(() => { const r = props.data.reg[pilih.value]; return pili
 <template>
   <section class="card">
     <div class="chd">
-      <div class="t">Broker Summary</div>
+      <div class="t">Broker Summary<Keterangan nama="Broker Summary">
+        <p><b>Net</b>: beli dikurangi jual tiap broker. Sisa lot positif pembeli, negatif penjual.</p>
+        <p><b>Gross</b>: beli dan jual apa adanya, jadi satu broker bisa muncul di dua sisi.</p>
+        <p><b>Avg</b>: di Gross rata-rata harga transaksi. Di Net nilai net dibagi lot net, jadi bisa di luar kisaran harga kalau broker itu banyak membeli sekaligus menjual.</p>
+        <p><b>Broker Action</b>: net beli dibanding net jual satu, tiga, dan lima broker teratas. Selisih di atas 3% akumulasi atau distribusi, di atas 12% big accumulation atau big distribution. Persennya menunjukkan seberapa condong.</p>
+        <p><b>Top 3 net beli</b>: porsi tiga pembeli terbesar dari total net beli.</p>
+        <p><b>Net broker asing</b>: dari broker milik asing. <b>Net asing resmi</b>: transaksi investor asing yang diumumkan bursa, jadi bisa berbeda.</p>
+        <p>Tekan kode broker untuk melihat namanya. Saringan di sini juga berlaku di Broker Distribution, rentangnya dipakai Net per Golongan, Analisis, dan HHI.</p>
+      </Keterangan></div>
       <FlowRentang v-model="atur.rentang.ringkas" nama="Broker Summary" :sesi="data.sesi" :akhir="akhir" />
-      <FlowInfo nama="Broker Summary">
-        <p>Net mengurangkan jual dari beli tiap broker. Yang sisa lotnya positif adalah pembeli, yang negatif adalah penjual. Gross menampilkan beli dan jual apa adanya, jadi satu broker bisa muncul di dua sisi. Tekan kode broker untuk melihat namanya.</p>
-        <p>Di mode Net, Avg adalah nilai net dibagi lot net, jadi angkanya bisa di luar kisaran harga kalau broker itu banyak membeli sekaligus menjual. Di mode Gross, Avg adalah rata-rata harga transaksinya.</p>
-        <p>Broker Action membandingkan net beli dan net jual satu, tiga, dan lima broker teratas. Selisih di atas 3% disebut akumulasi atau distribusi, di atas 12% big accumulation atau big distribution. Persennya menunjukkan seberapa condong. Top 3 net beli adalah porsi tiga pembeli terbesar dari total net beli.</p>
-        <p>Net broker asing dihitung dari broker milik asing. Net asing resmi adalah transaksi investor asing yang diumumkan bursa, jadi keduanya bisa berbeda. Saringan di kartu ini juga berlaku di Broker Distribution, dan rentangnya dipakai Net per Golongan, Analisis, dan HHI.</p>
-      </FlowInfo>
     </div>
     <div class="flw-alat">
       <FlowSaring :saringan="summary" nama="Broker Summary" />

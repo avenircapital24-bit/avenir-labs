@@ -5,6 +5,6 @@ defineProps({ saringan: { type: Object, required: true }, nama: { type: String, 
 </script>
 
 <template>
-  <PilihMenu v-model="saringan.investor" :pilihan="[['ALL', 'Semua broker'], ['F', 'Broker asing'], ['D', 'Broker domestik']]" :nama="`Investor ${nama}`" />
+  <PilihMenu v-model="saringan.investor" :pilihan="[['ALL', 'Semua broker'], ['F', 'Asing'], ['D', 'Domestik']]" :nama="`Investor ${nama}`" />
   <PilihMenu v-model="saringan.pasar" :pilihan="[['ALL', 'Semua pasar'], ['RG', 'Pasar reguler'], ['NG', 'Pasar nego']]" :nama="`Pasar ${nama}`" />
 </template>

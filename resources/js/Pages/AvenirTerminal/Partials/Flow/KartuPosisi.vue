@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, toRef } from 'vue';
-import FlowInfo from './FlowInfo.vue';
+import Keterangan from '../Keterangan.vue';
 import FlowPilih from './FlowPilih.vue';
 import FlowRentang from './FlowRentang.vue';
 import FlowTersaring from './FlowTersaring.vue';
@@ -29,15 +29,16 @@ const imbal = p => selisih(p) / p.rataBeli;
 <template>
   <section class="card">
     <div class="chd">
-      <div class="t">Posisi dan P/L Broker</div>
-      <FlowRentang v-model="atur.rentang.posisi" nama="Posisi dan P/L" :sesi="data.sesi" :akhir="akhir" />
-      <FlowInfo nama="Posisi dan P/L Broker">
-        <p>Dihitung dari transaksi beli dan jual sepanjang rentang, selaras dengan Broker Summary. Avg buy dan Avg sell adalah rata-rata harga beli dan harga jual sepanjang rentang itu.</p>
-        <p>Realized adalah (Avg sell − Avg buy) × lot terjual. Unrealized adalah sisa lot dinilai pada harga penutupan, dikurangi Avg buy. Total menjumlahkan keduanya.</p>
-        <p>Tanda bintang berarti broker itu menjual lebih banyak daripada yang dibeli selama rentang ini. Kelebihannya adalah barang lama yang modalnya tidak diketahui, jadi tidak ikut dihitung.</p>
-        <p>Tabel memuat {{ BANYAK }} broker dengan nilai transaksi terbesar, diurutkan menurut P/L. Angkanya gabungan semua nasabah broker itu dan belum dikurangi biaya transaksi. Saringan broker dan pasar di Broker Flow ikut berlaku di sini.</p>
+      <div class="t">Posisi dan P/L Broker<Keterangan nama="Posisi dan P/L Broker">
+        <p><b>Avg buy</b> dan <b>Avg sell</b>: rata-rata harga beli dan jual sepanjang rentang, selaras dengan Broker Summary.</p>
+        <p><b>Realized</b>: (Avg sell − Avg buy) × lot terjual.</p>
+        <p><b>Unrealized</b>: sisa lot dinilai pada harga penutupan, dikurangi Avg buy.</p>
+        <p><b>Total</b>: Realized ditambah Unrealized.</p>
+        <p><b>Tanda bintang</b>: broker menjual lebih banyak daripada yang dibeli di rentang ini. Kelebihannya barang lama yang modalnya tidak diketahui, jadi tidak ikut dihitung.</p>
+        <p>Berisi {{ BANYAK }} broker dengan nilai transaksi terbesar, diurutkan menurut P/L. Angkanya gabungan semua nasabah dan belum dikurangi biaya transaksi. Saringan broker dan pasar mengikuti Broker Flow.</p>
         <p>Sumber: basis data Avenir, data broker sampai {{ tanggal(data.sesi.at(-1).d) }}.</p>
-      </FlowInfo>
+      </Keterangan></div>
+      <FlowRentang v-model="atur.rentang.posisi" nama="Posisi dan P/L" :sesi="data.sesi" :akhir="akhir" />
     </div>
     <div class="flw-alat"><FlowPilih v-model="mode" label="Jenis P/L" :pilihan="[['total', 'Total'], ['realisasi', 'Realized'], ['belum', 'Unrealized']]" /></div>
     <FlowTersaring :saringan="atur.flow" dari="Broker Flow" />

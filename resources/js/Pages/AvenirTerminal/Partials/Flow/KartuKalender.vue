@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import PilihMenu from '../PilihMenu.vue';
-import FlowInfo from './FlowInfo.vue';
+import Keterangan from '../Keterangan.vue';
 import FlowTersaring from './FlowTersaring.vue';
 import { harian, jumlahkan, saring } from '@/terminal/flow/hitung.mjs';
 import { bulan, harga, ringkas, tanda, tanggal } from '@/terminal/flow/format.mjs';
@@ -41,11 +41,11 @@ const kalender = computed(() => {
 <template>
   <section id="flwKalender" class="card">
     <div class="chd">
-      <div class="t">Broker Daily Activity</div>
-      <FlowInfo nama="Broker Daily Activity">
-        <p>Net harian satu broker. Hijau berarti hari itu lebih banyak membeli, merah lebih banyak menjual. Tiap kotak berisi nilai net, lot net, dan harga rata-rata transaksinya.</p>
-        <p>Urutan brokernya dari yang nilai transaksinya paling besar. "Kosong" berarti hari bursa yang data brokernya belum ada. Saringan broker dan pasar di Broker Flow ikut berlaku di sini.</p>
-      </FlowInfo>
+      <div class="t">Broker Daily Activity<Keterangan nama="Broker Daily Activity">
+        <p>Net harian satu broker: hijau lebih banyak membeli, merah lebih banyak menjual. Tiap kotak berisi nilai net, lot net, dan harga rata-rata transaksinya.</p>
+        <p>Broker diurutkan dari nilai transaksi terbesar. "Kosong" berarti hari bursa yang data brokernya belum ada.</p>
+        <p>Saringan broker dan pasar mengikuti Broker Flow.</p>
+      </Keterangan></div>
     </div>
     <FlowTersaring :saringan="flow" dari="Broker Flow" />
     <div v-if="kini" class="flw-kal-alat">
