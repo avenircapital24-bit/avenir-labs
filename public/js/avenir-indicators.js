@@ -299,10 +299,18 @@
      Fase 4 & 5: UI Modal Indikator (8 Indikator), Popover Gear Parameter,
      Favorit localStorage, dan Persistensi State per Simbol via CHDRAW.
      ========================================================================== */
-  const TARGET_IDS = ['ma', 'ema', 'bb', 'rsi', 'vol', 'macd', 'stoch', 'donch'];
+  const TARGET_IDS = [
+    'ma', 'ema', 'wma', 'macross', 'vwap', 'bb', 'keltner', 'donch', 'ichi', 'supert',
+    'psar', 'adx', 'pivot', 'zigzag', 'pola', 'rsi', 'macd', 'stoch', 'stochrsi', 'wr',
+    'cci', 'mom', 'roc', 'vol', 'value', 'obv', 'ad', 'atr', 'sdev',
+  ];
   const TARGET_SET = new Set(TARGET_IDS);
-  const CATEGORIES = ['Favorit', 'Moving Average', 'Pita dan Kanal', 'Osilator', 'Volume', 'Semua'];
+  // satu garis satu warna; yang warnanya punya arti (naik, turun, awan) tidak bisa diubah
+  const PEWARNA = new Set(['ma', 'ema', 'wma', 'vwap', 'keltner', 'donch', 'psar', 'zigzag', 'rsi', 'stochrsi', 'wr', 'cci', 'mom', 'roc', 'obv', 'ad', 'atr', 'sdev']);
+  const CATEGORIES = ['Semua', 'Favorit', 'Moving Average', 'Pita dan Kanal', 'Tren', 'Osilator', 'Volume', 'Volatilitas'];
   const FAV_KEY = 'avInd.fav';
+  const WARNA = /^#[0-9a-f]{6}$/i;
+  const PALET = ['#e0a940', '#4d9fff', '#b794f6', '#22c98d', '#4dd0e1', '#f78fb3', '#ff9f43', '#ff5c72', '#9aa5b1'];
   const MAX_ITEMS = 20;
 
   const FALLBACK_DEFS = {
@@ -473,6 +481,8 @@
         id: x.type,
         params: clampParams(x.type, x.params, null),
         on: x.on !== false,
+        ...(WARNA.test(x.color) ? { color: x.color } : {}),
+        ...(x.w ? { w: x.w } : {}),
       }));
     return { v: 1, items };
   }
@@ -487,13 +497,14 @@
       existingTargets.forEach(x => chart.removeInd(x.id));
       safeList.forEach(item => {
         if (!item || !TARGET_SET.has(item.id)) return;
-        const added = chart.addInd(item.id, clampParams(item.id, item.params, null));
+        const added = chart.addInd(item.id, clampParams(item.id, item.params, null), { color: WARNA.test(item.color || '') ? item.color : null, w: item.w });
         if (added && item.on === false && typeof chart.toggleInd === 'function') {
           chart.toggleInd(added.id);
         }
       });
       const sym = currentSym();
       if (sym) lastSavedSig[sym] = JSON.stringify(serialize());
+      if (typeof chart.mulaiRiwayat === 'function') chart.mulaiRiwayat();   // urungkan tidak boleh mundur ke emiten sebelumnya
     } finally {
       applying = false;
     }
@@ -583,10 +594,8 @@
     if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
     const isModalOpen = !!(modalEl && modalEl.classList.contains('is-open'));
     const on = isModalOpen || hasAnyTargetActive();
-    ['avIndBtn', 'avIndBtnMobile'].forEach(id => {
-      const btn = document.getElementById(id);
-      if (btn) btn.classList.toggle('on', on);
-    });
+    const btn = document.getElementById('avIndBtn');
+    if (btn) btn.classList.toggle('on', on);
   }
 
   function syncUI() {
@@ -599,8 +608,7 @@
   function syncBodyLock() {
     if (typeof document === 'undefined' || !document.body) return;
     const modalOpen = !!(modalEl && modalEl.classList.contains('is-open'));
-    const fxOpen = !!(document.querySelector('#chFxPanel.open, #chIndMgr.open'));
-    document.body.classList.toggle('fx-lock', modalOpen || fxOpen);
+    document.body.classList.toggle('fx-lock', modalOpen);
   }
 
   function ensureModal() {
@@ -637,7 +645,7 @@
         '</div>' +
         '<div class="avind-foot">' +
           '<span id="avIndFootInfo" class="avind-foot-info"></span>' +
-          '<span class="avind-foot-hint">Klik baris untuk aktif/nonaktif · tekan Esc untuk menutup</span>' +
+          '<span class="avind-foot-hint">Klik baris untuk memasang atau melepas</span>' +
         '</div>' +
       '</div>';
 
@@ -750,7 +758,7 @@
     syncBodyLock();
     syncToolbarButtons();
     const searchInput = el.querySelector('#avIndSearch');
-    if (searchInput) {
+    if (searchInput && !(root.matchMedia && root.matchMedia('(pointer: coarse)').matches)) {
       setTimeout(() => {
         try { searchInput.focus(); } catch (_) {}
       }, 20);
@@ -799,14 +807,18 @@
     const liveInd = (chart && ind && ind.id) ? (chart.inds().find(x => x.id === ind.id) || ind) : ind;
     if (!liveInd) return;
     const d = getDef(liveInd.type);
-    if (!d || !Array.isArray(d.p) || !d.p.length) return;
+    if (!d || !Array.isArray(d.p)) return;
     const pop = ensureGearPop();
     if (!pop) return;
 
     gearIndId = liveInd.id;
     const fieldsHtml = d.p.map(spec => {
       const val = liveInd.params && liveInd.params[spec.k] != null ? liveInd.params[spec.k] : spec.def;
-      const hint = (spec.min != null && spec.max != null) ? `${spec.min}–${spec.max}` : '';
+      if (spec.pilihan) {
+        return '<label class="avind-pop-field">' + `<span class="avind-pop-lbl">${esc(spec.label)}</span>` +
+          `<select class="avind-pop-in" data-k="${esc(spec.k)}">` + spec.pilihan.map(([v, t]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(t)}</option>`).join('') + '</select></label>';
+      }
+      const hint = (spec.min != null && spec.max != null) ? `${spec.min} sampai ${spec.max}` : '';
       return (
         '<label class="avind-pop-field">' +
           `<span class="avind-pop-lbl">${esc(spec.label)}${hint ? ` <small>(${esc(hint)})</small>` : ''}</span>` +
@@ -819,12 +831,17 @@
       );
     }).join('');
 
+    const warnaHtml = PEWARNA.has(liveInd.type)
+      ? '<div class="avind-pop-warna" role="group" aria-label="Warna garis">' + PALET.map(c => `<button type="button" data-c="${c}" class="${c === liveInd.color ? 'on' : ''}" style="background:${c}" aria-label="Warna ${c}"></button>`).join('') + '</div>' +
+        '<div class="avind-pop-tebal" role="group" aria-label="Tebal garis">' + [1, 1.5, 2.5, 3.5].map(w => `<button type="button" data-w="${w}" class="${w === (liveInd.w || 1.5) ? 'on' : ''}" aria-label="Tebal ${w}"><i style="height:${w}px"></i></button>`).join('') + '</div>'
+      : '';
+
     pop.innerHTML =
       '<div class="avind-pop-hd">' +
         `<span class="avind-pop-title">${esc(d.name)}</span>` +
         '<button type="button" class="avind-pop-x" aria-label="Tutup">&times;</button>' +
       '</div>' +
-      `<form class="avind-pop-form">${fieldsHtml}` +
+      `<form class="avind-pop-form">${fieldsHtml}${warnaHtml}` +
         '<div class="avind-pop-warn" role="alert"></div>' +
         '<div class="avind-pop-actions">' +
           '<button type="button" class="avind-pop-btn avind-pop-reset">Reset</button>' +
@@ -853,6 +870,11 @@
     const resetBtn = pop.querySelector('.avind-pop-reset');
 
     if (closeBtn) closeBtn.addEventListener('click', closeGear);
+    pop.querySelectorAll('[data-c], [data-w]').forEach(b => b.addEventListener('click', () => {
+      const ch = getChart();
+      if (ch) ch.updateInd(liveInd.id, {}, b.dataset.c ? { color: b.dataset.c } : { w: +b.dataset.w });
+      b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    }));
 
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
@@ -912,7 +934,8 @@
     }
 
     const firstInput = pop.querySelector('.avind-pop-in');
-    if (firstInput) {
+    // di layar sentuh papan ketik tidak langsung dibuka
+    if (firstInput && !(root.matchMedia && root.matchMedia('(pointer: coarse)').matches)) {
       setTimeout(() => { try { firstInput.focus(); firstInput.select(); } catch (_) {} }, 15);
     }
   }
@@ -922,7 +945,7 @@
     eventsWired = true;
 
     document.addEventListener('click', e => {
-      const btn = e.target && e.target.closest ? e.target.closest('#avIndBtn, #avIndBtnMobile') : null;
+      const btn = e.target && e.target.closest ? e.target.closest('#avIndBtn') : null;
       if (btn) {
         e.preventDefault();
         e.stopPropagation();
@@ -932,7 +955,7 @@
 
     document.addEventListener('mousedown', e => {
       if (gearEl && gearEl.classList.contains('is-open')) {
-        if (!gearEl.contains(e.target) && !(e.target && e.target.id === 'avChart')) {
+        if (!gearEl.contains(e.target) && !(e.target && e.target.id === 'gtKanvas')) {
           closeGear();
         }
       }

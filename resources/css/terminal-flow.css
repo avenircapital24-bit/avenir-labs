@@ -242,6 +242,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw-grafik .kosong{fill:var(--text-dimmer);opacity:.14}
 .flw-nilai{position:absolute;top:10px;min-width:128px;padding:7px 9px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);font-size:11px;line-height:1.55;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.28);z-index:2}
 .flw-nilai.kiri{left:4px}
+.flw-nilai .flw-ohlc{margin:0 0 2px;font-weight:600;white-space:nowrap}.flw-ohlc u:first-child{margin-left:0 !important}.flw-ohlc u{margin:0 2px 0 7px;color:var(--text-dim);font-weight:400;text-decoration:none}
 .flw-nilai div{display:flex;align-items:center;gap:6px}
 .flw-nilai i{width:7px;height:7px;border-radius:2px;flex:none}
 .flw-nilai span{color:var(--text-dim)}

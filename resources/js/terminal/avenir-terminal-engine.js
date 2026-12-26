@@ -31,7 +31,7 @@ function installChartTouchOverlays(root = document) {
 
     // JANGAN pasang overlay pada kanvas kartu fundamental (AvMini) atau kanvas di dalam .rsk-cw
     const miniCharts = ['isChart', 'bsChart', 'cfChart', 'ftChart', 'ixChart'];
-    if (miniCharts.includes(canvas.id) || canvas.closest('.rsk-cw') || canvas.classList.contains('av-mini')) {
+    if (miniCharts.includes(canvas.id) || canvas.closest('.rsk-cw, .gt') || canvas.classList.contains('av-mini')) {
       const existing = parent.querySelectorAll('.chart-touch-overlay');
       existing.forEach(el => el.remove());
       return;
@@ -1639,12 +1639,9 @@ function go(v){
   if (typeof view !== 'undefined' && view === 'risk' && v !== 'risk') {
     if (typeof chDrawFlushPending === 'function') chDrawFlushPending();
     if (typeof AVC !== 'undefined' && AVC) {
-      if (AVC.setTool) AVC.setTool(null);
-      if (AVC.state) { AVC.state.sel = null; AVC.state.drawing = null; AVC.state.objDrag = null; }
+      AVC.setTool(null); AVC.lepasPilihan();
     }
-    const tl = document.getElementById('chTools'), db = document.getElementById('chDrawBtn');
-    if (tl) tl.classList.remove('open');
-    if (db) db.classList.remove('on');
+    chKabar('tutup');
   }
   view=v;
   if(typeof window !== 'undefined') {
@@ -2956,88 +2953,6 @@ function wireGrp() {
   }
 }
 
-/* ==================== JENIS CHART & ALAT GAMBAR ==================== */
-const CHART_TYPES=[
-  {k:'bars',      n:'Bars',            i:'⑂'},
-  {k:'candle',    n:'Candles',         i:'▮'},
-  {k:'hollow',    n:'Hollow candles',  i:'▯'},
-  {k:'volcandle', n:'Volume candles',  i:'▥'},
-  {k:'hlcbars',   n:'HLC bars',        i:'⊢'},
-  {k:'line',      n:'Line',            i:'∿'},
-  {k:'markers',   n:'Line with markers',i:'⁘'},
-  {k:'step',      n:'Step line',       i:'⊓'},
-  {k:'area',      n:'Area',            i:'◣'},
-  {k:'hlcarea',   n:'HLC area',        i:'◤'},
-  {k:'baseline',  n:'Baseline',        i:'⊟'},
-  {k:'columns',   n:'Columns',         i:'⊪'},
-  {k:'highlow',   n:'High-low',        i:'⌶'},
-  {k:'heikin',    n:'Heikin Ashi',     i:'◫'},
-];
-const DRAW_TOOLS=[
-  {k:null,      n:'Kursor / pilih',      i:'✛'},
-  {k:'trend',   n:'Garis tren',          i:'╱'},
-  {k:'ray',     n:'Sinar',               i:'➚'},
-  {k:'arrow',   n:'Panah',               i:'↗'},
-  {k:'hline',   n:'Garis horizontal',    i:'─'},
-  {k:'hray',    n:'Sinar horizontal',    i:'⊸'},
-  {k:'vline',   n:'Garis vertikal',      i:'│'},
-  {k:'channel', n:'Kanal paralel',       i:'∥', need3:1},
-  {k:'pitch',   n:'Pitchfork',           i:'⋔', need3:1},
-  {k:'rect',    n:'Kotak',               i:'▭'},
-  {k:'range',   n:'Kotak rentang',       i:'▤'},
-  {k:'ellipse', n:'Elips',               i:'○'},
-  {k:'tri',     n:'Segitiga',            i:'△', need3:1},
-  {k:'fib',     n:'Fibonacci retrace',   i:'≣'},
-  {k:'fibext',  n:'Fibonacci extension', i:'⋮', need3:1},
-  {k:'brush',   n:'Kuas bebas',          i:'✎'},
-  {k:'text',    n:'Teks',                i:'T'},
-  {k:'measure', n:'Ukur',                i:'⇔'},
-];
-const DRAW_COLORS=['#e0a940','#4d9fff','#22c98d','#ff5c72','#b794f6','#e8eaed'];
-
-function chTypeMenuHTML(){
-  return CHART_TYPES.map(t=>`<button class="ch-mi${(AVC&&AVC.state.type===t.k)?' on':''}" data-t="${t.k}">`+
-    `<i>${t.i}</i>${t.n}</button>`).join('');
-}
-function chToolsHTML(){
-  return DRAW_TOOLS.map(t=>`<button class="ch-tool${(AVC&&AVC.state.tool===t.k)?' on':''}" data-k="${t.k||''}" title="${t.n}">${t.i}</button>`).join('')
-    + `<div class="ch-pal">${DRAW_COLORS.map(c=>`<button class="ch-swatch${(AVC&&AVC.state.color===c)?' on':''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>`
-    + `<button class="ch-tool ch-tool-del" data-k="__del" title="Hapus terpilih">✕</button>`
-    + `<button class="ch-tool ch-tool-del" data-k="__clear" title="Hapus semua">🗑</button>`;
-}
-function chWireDraw(){
-  const tb=document.getElementById('chTypeBtn'), tm=document.getElementById('chTypeMenu');
-  if(tb&&!tb.dataset.wired){ tb.dataset.wired='1';
-    tb.addEventListener('click',e=>{ e.stopPropagation();
-      tm.innerHTML=chTypeMenuHTML(); tm.classList.toggle('open'); });
-    tm.addEventListener('click',e=>{ const b=e.target.closest('.ch-mi'); if(!b||!AVC)return;
-      AVC.setType(b.dataset.t);
-      const ico=document.getElementById('chTypeIco');
-      const def=CHART_TYPES.find(x=>x.k===b.dataset.t);
-      if(ico&&def) ico.textContent=def.i;
-      tm.classList.remove('open'); });
-    document.addEventListener('click',e=>{ if(!tm.contains(e.target)&&e.target!==tb) tm.classList.remove('open'); });
-  }
-  const db=document.getElementById('chDrawBtn'), tl=document.getElementById('chTools');
-  if(db&&tl&&!db.dataset.wired){ db.dataset.wired='1';
-    db.addEventListener('click',e=>{ e.stopPropagation();
-      const sym = String(CH.sym || '').toUpperCase();
-      if (sym && CHDRAW.failed[sym]) { delete CHDRAW.failed[sym]; chSyncDraws(); }
-      const on=!tl.classList.contains('open');
-      tl.innerHTML=chToolsHTML(); tl.classList.toggle('open',on); db.classList.toggle('on',on);
-      if(!on&&AVC) AVC.setTool(null); });
-    tl.addEventListener('click',e=>{
-      const sw=e.target.closest('.ch-swatch');
-      if(sw&&AVC){ AVC.setColor(sw.dataset.c);
-        [...tl.querySelectorAll('.ch-swatch')].forEach(x=>x.classList.remove('on')); sw.classList.add('on'); return; }
-      const b=e.target.closest('.ch-tool'); if(!b||!AVC)return;
-      if(b.dataset.k==='__clear'){ AVC.clearDraws(); return; }
-      if(b.dataset.k==='__del'){ AVC.deleteSelected(); return; }
-      AVC.setTool(b.dataset.k||null);
-      [...tl.querySelectorAll('.ch-tool')].forEach(x=>x.classList.remove('on')); b.classList.add('on'); });
-  }
-}
-
 /* ---------- PERSISTENSI GAMBAR CHART PER USER & SIMBOL ---------- */
 const CHDRAW = { cache: {}, ind: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, rev: {}, persist: false };
 const drIso = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''));
@@ -3184,7 +3099,7 @@ function chDrawFlushPending(sym) {
 function chSyncDraws() {
   if (!AVC) return;
   const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase();
-  const ok = CH.show === 'emiten' && sym && s && !s.is1D && drIsoDates(s.dates);
+  const ok = CH.show === 'emiten' && sym && s && drIsoDates(s.dates);
   if (!ok) { CHDRAW.persist = false; AVC.setDraws([]); return; }
   const master = CHDRAW.cache[sym];
   if (master === undefined) {
@@ -3198,7 +3113,14 @@ function chSyncDraws() {
   const vis = [], hid = [];
   master.forEach(g => {
     const pts = (g.pts || []).map(a => drFromAnchor(a, s.dates, CH.tf));
-    if (pts.length && pts.every(Boolean)) vis.push({ type: g.type, color: g.color, text: g.text, pts });
+    if (pts.length && pts.every(Boolean)) {
+      const v = { type: g.type, color: g.color, text: g.text, pts };
+      if (g.w) v.w = g.w;
+      if (g.lock) v.lock = true;
+      if (g.hide) v.hide = true;
+      v.asal = { pts: g.pts, tanda: JSON.stringify(pts) };
+      vis.push(v);
+    }
     else hid.push(g);
   });
   CHDRAW.hidden[sym] = hid;
@@ -3216,7 +3138,12 @@ function chOnDraws(reason) {
       const st = Math.ceil(pts.length / 300);
       pts = pts.filter((_, k) => k % st === 0 || k === pts.length - 1);
     }
-    const o = { type: g.type, color: g.color || '#e0a940', pts: pts.map(pt => drToAnchor(pt, s.dates, CH.tf)) };
+    // Yang titiknya tidak diubah memakai tanggal asalnya, supaya gambar harian tidak pindah hari saat gambar lain diubah di grafik mingguan.
+    const tetap = g.asal && g.asal.tanda === JSON.stringify(g.pts);
+    const o = { type: g.type, color: g.color || '#e0a940', pts: tetap ? g.asal.pts : pts.map(pt => drToAnchor(pt, s.dates, CH.tf)) };
+    if (g.w) o.w = g.w;
+    if (g.lock) o.lock = true;
+    if (g.hide) o.hide = true;
     if (g.text) o.text = String(g.text).slice(0, 200);
     return o;
   });
@@ -3246,216 +3173,83 @@ function chFillIdxSel(){
   s.value=CH.show;
 }
 
-function get1DIntradaySeries(base) {
-  if (!base || !base.close || !base.close.length) return base;
-  const idx = base.close.length - 1;
-  const c = base.close[idx];
-  const o = (base.open && base.open[idx] != null && base.open[idx] > 0) ? base.open[idx] : (idx > 0 ? base.close[idx - 1] : c);
-  let h = (base.high && base.high[idx] != null && base.high[idx] > 0) ? base.high[idx] : Math.max(o, c);
-  let l = (base.low && base.low[idx] != null && base.low[idx] > 0) ? base.low[idx] : Math.min(o, c);
-
-  if (h <= l || h === l) {
-    const pad = (c * 0.005) || 1;
-    h = Math.max(o, c) + pad;
-    l = Math.max(1, Math.min(o, c) - pad);
-  }
-  const v = (base.vol && base.vol[idx] != null) ? base.vol[idx] : 0;
-
-  // Prepend historical daily buffer bars so Moving Average (MA 20, MA 50, etc) indicators are fully continuous from 09:00
-  const bufLen = Math.min(100, idx);
-  const dates = [];
-  const openArr = [], highArr = [], lowArr = [], closeArr = [], volArr = [];
-
-  for (let b = idx - bufLen; b < idx; b++) {
-    dates.push(''); // Empty string date so no historical daily dates render on X-axis ticks
-    openArr.push(base.open ? base.open[b] : base.close[b]);
-    highArr.push(base.high ? base.high[b] : base.close[b]);
-    lowArr.push(base.low ? base.low[b] : base.close[b]);
-    closeArr.push(base.close[b]);
-    volArr.push(base.vol ? base.vol[b] : 0);
-  }
-
-  const timeSlots = [];
-  for (let m = 9 * 60; m <= 11 * 60 + 30; m += 5) {
-    const hh = String(Math.floor(m / 60)).padStart(2, '0');
-    const mm = String(m % 60).padStart(2, '0');
-    timeSlots.push(`${hh}:${mm}`);
-  }
-  for (let m = 14 * 60; m <= 16 * 60; m += 5) {
-    const hh = String(Math.floor(m / 60)).padStart(2, '0');
-    const mm = String(m % 60).padStart(2, '0');
-    timeSlots.push(`${hh}:${mm}`);
-  }
-
-  const N = timeSlots.length;
-  const hIdx = Math.floor(N * 0.25);
-  const lIdx = Math.floor(N * 0.70);
-
-  for (let i = 0; i < N; i++) {
-    dates.push(timeSlots[i]);
-    let px = o;
-    if (i <= hIdx) {
-      const t = i / Math.max(1, hIdx);
-      px = o + (h - o) * Math.sin(t * Math.PI / 2);
-    } else if (i <= lIdx) {
-      const t = (i - hIdx) / Math.max(1, lIdx - hIdx);
-      px = h + (l - h) * t;
-    } else {
-      const t = (i - lIdx) / Math.max(1, N - 1 - lIdx);
-      px = l + (c - l) * t;
-    }
-
-    const seed = Math.sin(i * 12.9898 + (c || 1) * 78.233) * 43758.5453;
-    const noiseFrac = (seed - Math.floor(seed)) - 0.5;
-    const rangeSpan = (h - l) || (c * 0.005);
-    let noisyPx = px + noiseFrac * (rangeSpan * 0.15);
-    noisyPx = Math.max(l, Math.min(h, noisyPx));
-
-    if (i === 0) noisyPx = o;
-    if (i === N - 1) noisyPx = c;
-
-    const op = i === 0 ? o : closeArr[closeArr.length - 1];
-    const cl = noisyPx;
-    const hi = Math.max(op, cl, noisyPx);
-    const lo = Math.min(op, cl, noisyPx);
-    const vl = Math.round(v / N);
-
-    openArr.push(op);
-    highArr.push(hi);
-    lowArr.push(lo);
-    closeArr.push(cl);
-    volArr.push(vl);
-  }
-
-  return {
-    is1D: true, bufLen: bufLen,
-    dates: dates, open: openArr, high: highArr, low: lowArr, close: closeArr, vol: volArr
-  };
+/* Kabar untuk panel grafik (Partials/Teknikal/PanelGrafik.vue): pesan kosong, emiten, rentang. */
+function chKabar(jenis, isi) {
+  window.dispatchEvent(new CustomEvent('terminal-grafik', { detail: Object.assign({ jenis, sym: CH.sym, tf: CH.tf, range: CH.range }, isi) }));
 }
 
+/* Deret yang digambar. Hari tanpa penutupan tetap kosong. Kalau pembukaan, tertinggi, atau terendahnya tidak ada di data,
+   hitungan memakai penutupan, dan harinya ditandai `kosong` supaya badan candle-nya tidak dikarang. */
+function chBase(D) {
+  const c = D.close || [], n = c.length, pas = a => (Array.isArray(a) && a.length === n ? a : null);
+  const o = pas(D.open), h = pas(D.high), l = pas(D.low), v = pas(D.vol), ada = x => x != null && x > 0;
+  const B = { dates: (D.dates || []).slice(0, n), open: [], high: [], low: [], close: [], vol: [], kosong: [] };
+  for (let i = 0; i < n; i++) {
+    const x = ada(c[i]) ? c[i] : null, buka = o && ada(o[i]);
+    const O = buka ? o[i] : x;
+    B.close.push(x); B.open.push(x == null ? null : O);
+    B.high.push(x == null ? null : Math.max(h && ada(h[i]) ? h[i] : x, O, x));
+    B.low.push(x == null ? null : Math.min(l && ada(l[i]) ? l[i] : x, O, x));
+    B.vol.push(v && v[i] > 0 ? v[i] : 0);
+    B.kosong.push(x != null && !buka);
+  }
+  return B;
+}
+
+/* Banyak bar untuk rentang yang dipilih. YTD dihitung dari tanggalnya, bukan angka tetap. */
+function chBar() {
+  const s = chSeries(CH.tf), n = s.close.length;
+  if (CH.range === 'YTD') { const th = String(s.dates[n - 1] || '').slice(0, 4); return Math.max(5, n - s.dates.findIndex(d => String(d).slice(0, 4) === th)); }
+  const cfg = CH_RANGE[CH.range] || CH_RANGE['1Y'], bagi = CH.tf === 'W' ? 5 : CH.tf === 'M' ? 21 : 1;
+  return cfg.bars ? Math.max(bagi === 1 ? 5 : 12, Math.round(cfg.bars / bagi)) : 0;
+}
 function chApply(){
   if(!AVC||!CH.base) return;
-  let s = chSeries(CH.tf);
-  if (CH.range === '1D' && CH.base && CH.base.close && CH.base.close.length > 0) {
-    s = get1DIntradaySeries(CH.base);
-  }
-  AVC.setData(s, CH.sym+'|'+CH.tf+'|'+CH.range);
-  if (CH.range === '1D' && s && s.is1D) {
-    if (typeof AVC.fit1D === 'function') {
-      AVC.fit1D(s.bufLen || 0, s.close.length);
-    } else {
-      AVC.fit(56);
-    }
-  } else {
-    const cfg = CH_RANGE[CH.range] || CH_RANGE['1T'];
-    const div = CH.tf==='W'?5 : CH.tf==='M'?21 : 1;
-    const bars = cfg.bars ? Math.max(20, Math.round(cfg.bars/div)) : 0;
-    AVC.fit(bars>0?bars:undefined);
-  }
-  document.querySelectorAll('#chInterval button').forEach(b=>b.classList.toggle('on',b.dataset.tf===CH.tf));
-  document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===CH.range));
-  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'candle');
-  document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===curType));
+  AVC.setData(chSeries(CH.tf), CH.sym+'|'+CH.tf);
+  AVC.fit(chBar());
+  chKabar('keadaan');
   chSyncDraws();
 }
 
 function loadChart(sym){
-  const wrap=document.getElementById('chWrap');
-  if(!wrap) return;
-  let cv=document.getElementById('avChart');
-  if(!cv){
-    wrap.innerHTML='<canvas id="avChart"></canvas>';
-    cv=document.getElementById('avChart');
-    AVC=null;
-  }
-  const symEl=document.getElementById('chSym');
-  if(symEl) symEl.textContent = CH.show==='emiten' ? sym
-    : CH.show==='group' ? `Grup ${GRP.members.length} saham (${GRP.weight==='mcap'?'kap. pasar':'setara'})`
-    : ((typeof IDXDATA!=='undefined'&&IDXDATA[CH.show])?IDXDATA[CH.show].n:sym);
-  let D=(typeof RISKDATA!=='undefined')?RISKDATA[sym]:null;
+  const cv = document.getElementById('gtKanvas'), siap = cv && window.avenirBagan;   // panelnya baru dimuat saat menu Technical dibuka
+  if (AVC && AVC.kanvas !== cv) { AVC.destroy(); AVC = null; }
+  const D=(typeof RISKDATA!=='undefined')?RISKDATA[sym]:null;
   if(!D){
+    CH.sym = sym; CHDRAW.persist = false;
     if (!window.__FETCHING_PRICE) window.__FETCHING_PRICE = {};
-    if (!window.__FETCHING_PRICE[sym]) {
-      window.__FETCHING_PRICE[sym] = true;
-      if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
-      wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:#4ade80;font-family:var(--mono);font-size:13px"><span class="inline-block animate-spin mr-2">⏳</span> Memuat deret harga harian '+sym+' dari server...</div>';
-
-      fetch('/api/terminal/realtime-chart/' + encodeURIComponent(sym) + '?range=1Y')
-        .then(r => r.json())
-        .then(res => {
-          if (res && res.status === 'success' && res.dates && res.dates.length > 0) {
-            if (typeof RISKDATA === 'undefined') window.RISKDATA = {};
-            const cArr = res.close || [];
-            const retArr = [];
-            for (let idx = 0; idx < cArr.length; idx++) {
-              if (idx === 0) retArr.push(0);
-              else {
-                const prev = cArr[idx-1] || cArr[idx];
-                retArr.push(prev ? ((cArr[idx] - prev) / prev) * 100 : 0);
-              }
-            }
-            res.ret = retArr;
-            res.summary = res.summary || {
-              last: cArr[cArr.length - 1] || 0,
-              start: res.dates[0] || '',
-              end: res.dates[res.dates.length - 1] || '',
-              n: res.dates.length
-            };
-            window.RISKDATA[sym] = res;
-            if (active !== sym) return;
-            heroFor(sym);
-            loadChart(sym);
-          } else {
-            if (active !== sym) return;
-            if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
-            wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
-          }
-        })
-        .catch(() => {
-          if (active !== sym) return;
-          if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
-          wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
-        });
-      return;
-    }
-    if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
-    wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
+    if (window.__FETCHING_PRICE[sym]) { chKabar('pesan', { teks: 'Data harga ' + sym + ' tidak tersedia.' }); return; }
+    window.__FETCHING_PRICE[sym] = true;
+    chKabar('pesan', { teks: 'Memuat harga harian ' + sym });
+    const gagal = () => { if (active === sym) chKabar('pesan', { teks: 'Data harga ' + sym + ' tidak tersedia.' }); };
+    fetch('/api/terminal/realtime-chart/' + encodeURIComponent(sym) + '?range=1Y')
+      .then(r => r.json())
+      .then(res => {
+        if (!(res && res.status === 'success' && res.dates && res.dates.length > 0)) { gagal(); return; }
+        if (typeof RISKDATA === 'undefined') window.RISKDATA = {};
+        const cArr = res.close || [];
+        res.ret = cArr.map((x, i) => (i && cArr[i - 1] ? (x - cArr[i - 1]) / cArr[i - 1] * 100 : 0));
+        res.summary = res.summary || { last: cArr[cArr.length - 1] || 0, start: res.dates[0] || '', end: res.dates[res.dates.length - 1] || '', n: res.dates.length };
+        window.RISKDATA[sym] = res;
+        if (active !== sym) return;
+        heroFor(sym);
+        loadChart(sym);
+      })
+      .catch(gagal);
     return;
   }
 
-  const emptyEl = wrap.querySelector('.empty');
-  if (emptyEl) emptyEl.remove();
-  cv.style.display = 'block';
-
-  if(!AVC){
-    AVC=AvChart(cv,{
-      onInfo:chRenderLegend,
-      onInds:inds=>{
-        chRenderLegend(null);
-        if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.onInds === 'function') {
-          window.AvInd.onInds(inds);
-        }
-      },
+  if (siap && !AVC) {
+    AVC = window.avenirBagan(cv, {
       onDraws: chOnDraws,
-      onGear:(ind,anchor)=>{
-        if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.openGear === 'function') {
-          window.AvInd.openGear(ind, anchor);
-        }
-      }
+      onInds: inds => { if (window.AvInd) window.AvInd.onInds(inds); },
     });
-    AVC.onManage(openIndMgr);
-    chWireTools(); wireIndMgr(); wireGrp(); chWireDraw(); wireTradingViewModalEvents();
-    if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.bind === 'function') {
-      window.AvInd.bind({ getAVC: () => AVC, CH, CHDRAW, chDrawSave, chDrawLoad, chDrawFlushPending });
-    } else {
-      ['vol'].forEach((t,k)=>AVC.addInd(t, {}));   // bawaan (hanya volume)
-    }
+    wireGrp();
+    if (window.AvInd) window.AvInd.bind({ getAVC: () => AVC, CH, CHDRAW, chDrawSave, chDrawLoad, chDrawFlushPending });
+    else AVC.addInd('vol', {});
   }
+  wireTradingViewModalEvents();
   CH.sym=sym; CH.agg={};
-  if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.onSymbol === 'function') {
-    window.AvInd.onSymbol(sym);
-  }
-  chFillIdxSel();
   if(CH.show==='group'){
     const G=buildGroup();
     if(!G){ CH.show='emiten'; }
@@ -3464,45 +3258,13 @@ function loadChart(sym){
   if(CH.show!=='emiten' && CH.show!=='group' && typeof IDXDATA!=='undefined' && IDXDATA[CH.show]){
     const X=IDXDATA[CH.show];
     CH.base={dates:X.dates,open:X.open,high:X.high,low:X.low,close:X.close,vol:X.vol};
-  } else if(CH.show==='emiten'){
-    const cRaw = D.close || [];
-    const datesRaw = D.dates || [];
-    const oRaw = (D.open && D.open.length === cRaw.length) ? D.open : cRaw;
-    const hRaw = (D.high && D.high.length === cRaw.length) ? D.high : cRaw;
-    const lRaw = (D.low && D.low.length === cRaw.length) ? D.low : cRaw;
-    const vRaw = (D.vol && D.vol.length === cRaw.length) ? D.vol : cRaw.map(() => 0);
-
-    const dates = [], c = [], cleanOpen = [], cleanHigh = [], cleanLow = [], cleanVol = [];
-
-    for (let i = 0; i < cRaw.length; i++) {
-      const dStr = datesRaw[i];
-      const pxC = cRaw[i];
-      const prevC = i > 0 ? cRaw[i - 1] : pxC;
-      const pxO = (oRaw[i] != null && oRaw[i] > 0) ? oRaw[i] : prevC;
-      const pxH = (hRaw[i] != null && hRaw[i] > 0) ? Math.max(hRaw[i], pxO, pxC) : Math.max(pxO, pxC);
-      const pxL = (lRaw[i] != null && lRaw[i] > 0) ? Math.min(lRaw[i], pxO, pxC) : Math.min(pxO, pxC);
-      const pxV = (vRaw[i] != null && vRaw[i] >= 0) ? vRaw[i] : 0;
-
-      dates.push(dStr);
-      c.push(pxC);
-      cleanOpen.push(pxO);
-      cleanHigh.push(pxH);
-      cleanLow.push(pxL);
-      cleanVol.push(pxV);
-    }
-
-    CH.base = {
-      dates: dates,
-      open: cleanOpen,
-      high: cleanHigh,
-      low: cleanLow,
-      close: c,
-      vol: cleanVol
-    };
+  } else if(CH.show==='emiten') CH.base=chBase(D);
+  if (AVC) {
+    AVC.setData(chSeries(CH.tf), CH.sym+'|'+CH.tf);   // indikator dipasang di atas data emiten yang baru, bukan yang lama
+    if (window.AvInd) window.AvInd.onSymbol(sym);
   }
-  CH.tf=(CH_RANGE[CH.range]||CH_RANGE['1T']).tf;
+  chFillIdxSel();
   chApply();
-  wireTradingViewModalEvents();
   const tvModal = document.getElementById('tvModalOverlay');
   if (tvModal && tvModal.classList.contains('is-active')) {
     initTradingViewWidget(sym);
@@ -3578,29 +3340,7 @@ function fetchAndApplyRealtime(sym) {
         if (typeof rdDeriv === 'function') rdDeriv(curObj);
 
         if (CH.sym === sym && CH.show === 'emiten' && typeof AVC !== 'undefined' && AVC) {
-          const cRaw = curObj.close || [];
-          const datesRaw = curObj.dates || [];
-          const oRaw = (curObj.open && curObj.open.length === cRaw.length) ? curObj.open : cRaw;
-          const hRaw = (curObj.high && curObj.high.length === cRaw.length) ? curObj.high : cRaw;
-          const lRaw = (curObj.low && curObj.low.length === cRaw.length) ? curObj.low : cRaw;
-          const vRaw = (curObj.vol && curObj.vol.length === cRaw.length) ? curObj.vol : cRaw.map(() => 0);
-
-          const dates = [], c = [], cleanOpen = [], cleanHigh = [], cleanLow = [], cleanVol = [];
-          for (let i = 0; i < cRaw.length; i++) {
-            const pxC = cRaw[i];
-            const prevC = i > 0 ? cRaw[i - 1] : pxC;
-            const pxO = (oRaw[i] != null && oRaw[i] > 0) ? oRaw[i] : prevC;
-            const pxH = (hRaw[i] != null && hRaw[i] > 0) ? Math.max(hRaw[i], pxO, pxC) : Math.max(pxO, pxC);
-            const pxL = (lRaw[i] != null && lRaw[i] > 0) ? Math.min(lRaw[i], pxO, pxC) : Math.min(pxO, pxC);
-            const pxV = (vRaw[i] != null && vRaw[i] >= 0) ? vRaw[i] : 0;
-            dates.push(datesRaw[i]);
-            c.push(pxC);
-            cleanOpen.push(pxO);
-            cleanHigh.push(pxH);
-            cleanLow.push(pxL);
-            cleanVol.push(pxV);
-          }
-          CH.base = { dates, open: cleanOpen, high: cleanHigh, low: cleanLow, close: c, vol: cleanVol };
+          CH.base = chBase(curObj);
           CH.agg = {};
           chApply();
         }
@@ -3772,175 +3512,18 @@ function wireTradingViewModalEvents() {
 }
 
 
-/* legend: hanya baris OHLC. Baris indikator digambar di dalam kanvas
-   supaya penambahan indikator tidak mendorong chart ke bawah. */
-let _lastInfo=null;
-function chRenderLegend(info){
-  if(info) _lastInfo=info; else info=_lastInfo;
-  const lg=document.getElementById('chLegend');
-  if(!lg||!info) return;
-  const f=v=>v==null?'—':Math.round(v).toLocaleString('id-ID');
-  const c=info.chg==null?'':`<span class="${info.chg>=0?'up':'dn'}">${(info.chg>0?'+':'')+info.chg.toLocaleString('id-ID', _D2)}%</span>`;
-  lg.innerHTML=`<span class="ch-tf">${CH_TFNAME[CH.tf]}</span><span>${trTgl(info.date)}</span>`+
-    `<span>O <b>${f(info.open)}</b></span><span>H <b>${f(info.high)}</b></span>`+
-    `<span>L <b>${f(info.low)}</b></span><span>C <b>${f(info.close)}</b></span>${c?'<span>'+c+'</span>':''}`;
-}
-
-/* ---------- modal kelola indikator: sembunyikan, ubah parameter, hapus ---------- */
-function indMgrHTML(){
-  const list=AVC?AVC.inds():[];
-  if(!list.length) return `<div class="fx-hd"><span>Kelola Indikator</span><button class="fx-x">&times;</button></div>`+
-    `<div class="mgr-empty">Belum ada indikator aktif. Tambahkan lewat tombol ƒx Indikator.</div>`;
-  const anyOn=list.some(x=>x.on);
-  const rows=list.map(x=>{
-    const d=IND_DEFS[x.type];
-    const inputs=d.p.map(p=>`<input class="mgr-in" data-id="${x.id}" data-k="${p.k}" value="${x.params[p.k]}" title="${p.label}">`).join('');
-    return `<div class="mgr-row${x.on?'':' off'}" data-id="${x.id}">`+
-      `<i class="dot" style="background:${x.color}"></i>`+
-      `<span class="mgr-n">${d.name}<em>${d.pane==='sub'?'panel terpisah':'panel harga'}</em></span>`+
-      `${inputs}`+
-      `<button class="mgr-b" data-act="eye" title="Sembunyikan">${x.on?'◉':'○'}</button>`+
-      `<button class="mgr-b" data-act="del" title="Hapus">✕</button></div>`;
-  }).join('');
-  return `<div class="fx-hd"><span>Kelola Indikator</span><button class="fx-x">&times;</button></div>`+
-    `<div class="mgr-bar"><button class="mgr-all" data-act="${anyOn?'hideall':'showall'}">${anyOn?'Sembunyikan semua':'Tampilkan semua'}</button>`+
-    `<span class="mgr-cnt">${list.filter(x=>x.on).length}/${list.length} tampil</span></div>`+
-    `<div class="mgr-list">${rows}</div>`+
-    `<div class="fx-foot"><span>Ubah angka lalu tekan Enter untuk menerapkan</span><button class="fx-clear">Hapus semua</button></div>`;
-}
-function openIndMgr(){
-  const m=document.getElementById('chIndMgr'); if(!m) return;
-  m.innerHTML=indMgrHTML(); m.classList.add('open'); document.body.classList.add('fx-lock');
-}
-function closeIndMgr(){
-  const m=document.getElementById('chIndMgr'); if(!m) return;
-  m.classList.remove('open'); document.body.classList.remove('fx-lock');
-}
-function wireIndMgr(){
-  const m=document.getElementById('chIndMgr'); if(!m||m.dataset.wired) return;
-  m.dataset.wired='1';
-  m.addEventListener('click',e=>{
-    if(e.target.closest('.fx-x')){ closeIndMgr(); return; }
-    if(e.target.closest('.fx-clear')){ AVC&&AVC.clearInds(); openIndMgr(); return; }
-    const all=e.target.closest('.mgr-all');
-    if(all){ AVC&&AVC.setAllVisible(all.dataset.act==='showall'); openIndMgr(); return; }
-    const b=e.target.closest('.mgr-b'); if(!b||!AVC) return;
-    const id=b.closest('.mgr-row').dataset.id;
-    if(b.dataset.act==='eye') AVC.toggleInd(id); else AVC.removeInd(id);
-    openIndMgr();
-  });
-  m.addEventListener('keydown',e=>{
-    if(e.key!=='Enter'||!e.target.classList.contains('mgr-in')) return;
-    const row=e.target.closest('.mgr-row'), P={};
-    row.querySelectorAll('.mgr-in').forEach(i=>P[i.dataset.k]=i.value);
-    AVC&&AVC.updateInd(row.dataset.id,P);
-    e.target.blur();
-  });
-  document.addEventListener('click',e=>{
-    if(m.classList.contains('open')&&!m.contains(e.target)&&!e.target.closest('#avChart')) closeIndMgr();
-  });
-}
-
-function chFxPanelHTML(){
-  const cats = ['Populer','Teknikal','Indeks','Fundamental','Bandarmologi','Semua'];
-  const rows = Object.entries(IND_DEFS).map(([k,d])=>{
-    const inputs=d.p.map(p=>`<input class="fx-in" data-k="${p.k}" value="${p.def}" title="${p.label}">`).join('');
-    return `<div class="fx-row" data-t="${k}" data-cat="${d.cat}" data-pop="${d.pop?1:0}" data-nm="${d.name.toLowerCase()} ${k}">`+
-           `<span class="fx-n">${d.name}</span>${inputs}<button class="fx-add" title="Tambahkan">+</button></div>`;
-  }).join('');
-  return `<div class="fx-hd"><span>Indikator</span><button class="fx-x" title="Tutup">&times;</button></div>`+
-    `<input class="fx-search" id="fxSearch" placeholder="Cari indikator…">`+
-    `<div class="fx-cats">${cats.map((c,i)=>`<button class="fx-cat${i===0?' on':''}" data-c="${c}">${c}</button>`).join('')}</div>`+
-    `<div class="fx-list">${rows}</div>`+
-    `<div class="fx-foot"><span id="fxCount"></span><button class="fx-clear">Hapus semua</button></div>`;
-}
-
-function fxFilter(){
-  const q=(document.getElementById('fxSearch')?.value||'').toLowerCase().trim();
-  const catEl=document.querySelector('.fx-cat.on');
-  const cat=catEl?catEl.dataset.c:'Populer';
-  let n=0;
-  document.querySelectorAll('.fx-row').forEach(r=>{
-    const okCat = cat==='Semua' || (cat==='Populer' ? r.dataset.pop==='1' : r.dataset.cat===cat);
-    const okQ = !q || r.dataset.nm.includes(q);
-    const show = (q ? okQ : okCat && okQ);
-    r.style.display = show ? '' : 'none';
-    if(show) n++;
-  });
-  const c=document.getElementById('fxCount'); if(c) c.textContent=n+' indikator';
-}
-
-function chWireTools(){
-  const iv=document.getElementById('chInterval');
-  if(iv&&!iv.dataset.wired){ iv.dataset.wired='1';
-    iv.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; CH.tf=b.dataset.tf; chApply();}); }
-
-  document.querySelectorAll('[data-r]').forEach(b => {
-    if(!b.dataset.wired) {
-      b.dataset.wired = '1';
-      b.addEventListener('click', e => {
-        const btn = e.target.closest('button');
-        if (!btn || !btn.dataset.r) return;
-        CH.range = btn.dataset.r;
-        if (CH.range === '1D' && AVC) AVC.setType('area');
-        chApply();
-      });
-    }
-  });
-
-  document.querySelectorAll('[data-t]').forEach(b => {
-    if(!b.dataset.wired) {
-      b.dataset.wired = '1';
-      b.addEventListener('click', e => {
-        const btn = e.target.closest('button');
-        if (!btn || !btn.dataset.t) return;
-        const tType = btn.dataset.t;
-        if (AVC) AVC.setType(tType);
-        document.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x.dataset.t === tType));
-      });
-    }
-  });
-  const lg=document.getElementById('chLog');
-  if(lg&&!lg.dataset.wired){ lg.dataset.wired='1';
-    lg.addEventListener('click',()=>{ if(!AVC)return; const on=!AVC.isLog(); AVC.setLog(on); lg.classList.toggle('on',on);}); }
-  const ib=document.getElementById('chIndBtn');
-  if(ib&&!ib.dataset.wired){ ib.dataset.wired='1'; ib.addEventListener('click',e=>{e.stopPropagation();openIndMgr();}); }
-  const rs=document.getElementById('chReset');
-  if(rs&&!rs.dataset.wired){ rs.dataset.wired='1'; rs.addEventListener('click',()=>chApply()); }
-
-  const fx=document.getElementById('chFx'), fp=document.getElementById('chFxPanel');
-  if(fx&&fp&&!fx.dataset.wired){ fx.dataset.wired='1';
-    fp.innerHTML=chFxPanelHTML();
-    fx.addEventListener('click',e=>{ e.stopPropagation();
-      const on=!fp.classList.contains('open');
-      fp.classList.toggle('open',on); fx.classList.toggle('on',on);
-      document.body.classList.toggle('fx-lock',on);
-      if(on){ const s=document.getElementById('fxSearch'); if(s){s.value='';s.focus();} fxFilter(); } });
-    document.addEventListener('click',e=>{ if(fp.classList.contains('open')&&!fp.contains(e.target)&&e.target!==fx&&!fx.contains(e.target)){
-      fp.classList.remove('open'); fx.classList.remove('on'); document.body.classList.remove('fx-lock'); } });
-    fp.addEventListener('click',e=>{
-      const add=e.target.closest('.fx-add');
-      if(add){ const row=add.closest('.fx-row'); const P={};
-        row.querySelectorAll('.fx-in').forEach(inp=>P[inp.dataset.k]=parseFloat(inp.value));
-        AVC&&AVC.addInd(row.dataset.t,P);
-        add.textContent='✓'; setTimeout(()=>add.textContent='+',700); return; }
-      const cat=e.target.closest('.fx-cat');
-      if(cat){ document.querySelectorAll('.fx-cat').forEach(x=>x.classList.remove('on'));
-        cat.classList.add('on'); const s=document.getElementById('fxSearch'); if(s) s.value=''; fxFilter(); return; }
-      if(e.target.closest('.fx-x')){ fp.classList.remove('open'); fx.classList.remove('on'); document.body.classList.remove('fx-lock'); return; }
-      if(e.target.closest('.fx-clear')){ AVC&&AVC.clearInds(); }
-    });
-    fp.addEventListener('input',e=>{ if(e.target.id==='fxSearch') fxFilter(); });
-    fxFilter();
-  }
-  const ig=document.getElementById('chInds');
-  if(ig&&!ig.dataset.wired){ ig.dataset.wired='1';
-    ig.addEventListener('click',e=>{
-      const btn=e.target.closest('.ic'); if(!btn||!AVC)return;
-      const id=btn.closest('.ch-ind').dataset.id;
-      if(btn.dataset.act==='eye') AVC.toggleInd(id); else AVC.removeInd(id);
-    }); }
-}
+/* Dipakai panel grafik di menu Technical. */
+window.avenirGrafik = {
+  bagan: () => AVC,
+  keadaan: () => ({ sym: CH.sym, tf: CH.tf, range: CH.range }),
+  muat: rentang => { if (rentang && !CH.dipilih) CH.range = rentang; if (active) loadChart(active); },
+  lepas: () => { chDrawFlushPending(); if (AVC) { AVC.destroy(); AVC = null; } },
+  rentang: r => { if (!CH_RANGE[r]) return; CH.range = r; CH.dipilih = true; if (AVC && CH.base) AVC.fit(chBar()); chKabar('keadaan'); },
+  interval: tf => { if (!CH_TFNAME[tf] || tf === CH.tf) return; chDrawFlushPending(); CH.tf = tf; chApply(); },
+  awal: () => { if (AVC && CH.base) AVC.fit(chBar()); },
+  /* gambar yang gagal dimuat dicoba lagi saat alat lukis dibuka */
+  cobaLagi: () => { const sym = String(CH.sym || '').toUpperCase(); if (sym && CHDRAW.failed[sym]) { delete CHDRAW.failed[sym]; chSyncDraws(); } },
+};
 
 function syncRiskData(){
   if(typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA){
@@ -7709,30 +7292,30 @@ const IND_DEFS = {
   /* ---- overlay pada panel harga ---- */
   ma:    {name:'Moving Average',        cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1}], color:'#e0a940', abbr:'MA', group:'Moving Average', desc:'Rata-rata pergerakan harga penutupan sederhana (SMA)'},
   ema:   {name:'Moving Average Exp.',   cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1}], color:'#4dd0e1', abbr:'EMA', group:'Moving Average', desc:'Rata-rata pergerakan eksponensial yang lebih responsif pada harga terbaru'},
-  wma:   {name:'Moving Average Weighted',cat:'Teknikal',pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#f78fb3'},
+  wma: {name:'Moving Average Weighted', cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1}], color:'#f78fb3', abbr:'WMA', group:'Moving Average', desc:'Rata-rata bergerak dengan bobot lebih besar pada harga terbaru'},
   hamma: {name:'Moving Average Hamming',cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#b794f6'},
   dema:  {name:'Moving Average Double', cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#22c98d'},
   tema:  {name:'Moving Average Triple', cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#ff9f43'},
   kama:  {name:'Moving Average Adaptive',cat:'Teknikal',pane:'price', p:[{k:'n',label:'Periode',def:10}], color:'#4d9fff'},
   mamult:{name:'Moving Average Multiple',cat:'Teknikal',pane:'price', p:[], color:'#7a808c'},
   guppy: {name:'Guppy Multi MA',        cat:'Teknikal', pane:'price', p:[], color:'#4dd0e1'},
-  macross:{name:'MA Cross',             cat:'Teknikal', pop:1, pane:'price', p:[{k:'f',label:'Cepat',def:20},{k:'s',label:'Lambat',def:50}], color:'#e0a940'},
+  macross: {name:'MA Cross', cat:'Teknikal', pop:1, pane:'price', p:[{k:'f',label:'Cepat',def:20,min:2,max:200,step:1},{k:'s',label:'Lambat',def:50,min:3,max:500,step:1}], color:'#e0a940', abbr:'MA X', group:'Moving Average', desc:'Dua rata-rata bergerak dan penanda saat keduanya berpotongan'},
   emacross:{name:'MA with EMA Cross',   cat:'Teknikal', pane:'price', p:[{k:'f',label:'MA',def:20},{k:'s',label:'EMA',def:50}], color:'#4d9fff'},
   bb:    {name:'Bollinger Bands',       cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1},{k:'k',label:'σ',def:2,min:0.5,max:5,step:0.1}], color:'#b794f6', abbr:'BB', group:'Pita dan Kanal', desc:'Pita volatilitas berbasis rata-rata bergerak dan standar deviasi'},
-  keltner:{name:'Keltner Channel',      cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20},{k:'k',label:'×ATR',def:2}], color:'#4dd0e1'},
+  keltner: {name:'Keltner Channel', cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1},{k:'k',label:'Kali ATR',def:2,min:0.5,max:10,step:0.1}], color:'#4dd0e1', abbr:'KC', group:'Pita dan Kanal', desc:'Pita di sekitar EMA selebar kelipatan ATR'},
   seband:{name:'Standard Error Bands',  cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20},{k:'k',label:'×SE',def:2}], color:'#f78fb3'},
   donch: {name:'Donchian Channel',      cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1}], color:'#7a808c', abbr:'DONCH', group:'Pita dan Kanal', desc:'Kanal harga tertinggi, terendah, dan garis tengah periode n'},
-  vwap:  {name:'VWAP',                  cat:'Teknikal', pop:1, pane:'price', p:[], color:'#f78fb3'},
-  psar:  {name:'Parabolic SAR',         cat:'Teknikal', pane:'price', p:[{k:'st',label:'Step',def:0.02},{k:'mx',label:'Maks',def:0.2}], color:'#ff9f43'},
-  supert:{name:'Supertrend',            cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'ATR',def:10},{k:'k',label:'×',def:3}], color:'#22c98d'},
-  ichi:  {name:'Ichimoku Cloud',        cat:'Teknikal', pane:'price', p:[], color:'#b794f6'},
+  vwap: {name:'VWAP', cat:'Teknikal', pop:1, pane:'price', p:[{k:'a',label:'Dihitung ulang tiap',def:4,min:1,max:4,step:1,pilihan:[[1,'Pekan'],[2,'Bulan'],[3,'Kuartal'],[4,'Tahun']]}], color:'#f78fb3', abbr:'VWAP', group:'Moving Average', desc:'Harga rata-rata tertimbang volume dari data harian, dihitung ulang tiap awal periode'},
+  psar: {name:'Parabolic SAR', cat:'Teknikal', pane:'price', p:[{k:'st',label:'Langkah',def:0.02,min:0.001,max:0.2,step:0.001},{k:'mx',label:'Maksimum',def:0.2,min:0.01,max:1,step:0.01}], color:'#ff9f43', abbr:'SAR', group:'Tren', desc:'Titik penanda arah dan batas balik arah tren'},
+  supert: {name:'Supertrend', cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode ATR',def:10,min:2,max:100,step:1},{k:'k',label:'Kali ATR',def:3,min:0.5,max:20,step:0.1}], color:'#22c98d', abbr:'ST', group:'Tren', desc:'Garis tren berbasis ATR, hijau saat naik dan merah saat turun'},
+  ichi: {name:'Ichimoku Cloud', cat:'Teknikal', pane:'price', p:[{k:'t',label:'Tenkan',def:9,min:2,max:100,step:1},{k:'k',label:'Kijun',def:26,min:2,max:200,step:1},{k:'b',label:'Senkou B',def:52,min:2,max:400,step:1},{k:'g',label:'Geser',def:26,min:1,max:100,step:1}], color:'#b794f6', abbr:'ICHI', group:'Tren', desc:'Lima garis dan awan untuk melihat arah tren, support, dan resistance'},
   alligator:{name:'Williams Alligator', cat:'Teknikal', pane:'price', p:[], color:'#22c98d'},
-  pivot: {name:'Pivot Points Standard', cat:'Teknikal', pane:'price', p:[], color:'#7a808c'},
+  pivot: {name:'Pivot Points Standard', cat:'Teknikal', pane:'price', p:[], color:'#7a808c', abbr:'PIVOT', group:'Tren', desc:'Titik pivot, dua support, dan dua resistance dari bar sebelumnya'},
   medpx: {name:'Median Price',          cat:'Teknikal', pane:'price', p:[], color:'#9aa5b1'},
   typpx: {name:'Typical Price',         cat:'Teknikal', pane:'price', p:[], color:'#9aa5b1'},
   avgpx: {name:'Average Price',         cat:'Teknikal', pane:'price', p:[], color:'#9aa5b1'},
-  zigzag:{name:'ZigZag',                cat:'Teknikal', pane:'price', p:[{k:'pct',label:'% (0=auto)',def:0}], color:'#9aa5b1'},
-  pola:  {name:'Pola Chart',            cat:'Teknikal', pop:1, pane:'price', p:[{k:'pct',label:'% (0=auto)',def:0}], color:'#e0a940'},
+  zigzag: {name:'ZigZag', cat:'Teknikal', pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#9aa5b1', abbr:'ZZ', group:'Tren', desc:'Garis penghubung puncak dan lembah, mengabaikan ayunan kecil'},
+  pola: {name:'Pola Chart', cat:'Teknikal', pop:1, pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#e0a940', abbr:'POLA', group:'Tren', desc:'Penanda double bottom, head and shoulders, dan pola lain saat terkonfirmasi'},
   rsline:{name:'RS Line vs Pasar',      cat:'Teknikal', pane:'price', p:[], color:'#ff9f43'},
   idxsec:{name:'Indeks Sektor',         cat:'Indeks', pop:1, pane:'price', p:[], color:'#4dd0e1'},
   idxihsg:{name:'IHSG',                 cat:'Indeks', pane:'price', p:[], color:'#f78fb3'},
@@ -7742,24 +7325,24 @@ const IND_DEFS = {
 
   /* ---- panel terpisah ---- */
   vol:   {name:'Volume',                cat:'Teknikal', pop:1, pane:'sub', p:[], color:'#4d9fff', h:0.16, abbr:'VOL', group:'Volume', desc:'Volume transaksi per bar dengan warna mengikuti arah candle'},
-  value: {name:'Value (Rp)',            cat:'Teknikal', pane:'sub', p:[], color:'#4dd0e1', h:0.16},
+  value: {name:'Nilai transaksi', cat:'Teknikal', pane:'sub', p:[], color:'#4dd0e1', h:0.16, abbr:'VAL', group:'Volume', desc:'Perkiraan nilai transaksi per bar: harga penutupan kali volume'},
   rsi:   {name:'RSI',                   cat:'Teknikal', pop:1, pane:'sub', p:[{k:'n',label:'Periode',def:14,min:2,max:100,step:1}], color:'#4d9fff', h:0.18, abbr:'RSI', group:'Osilator', desc:'Osilator momentum Wilder (0–100) untuk area jenuh beli dan jenuh jual'},
-  stochrsi:{name:'Stochastic RSI',      cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#b794f6', h:0.18},
+  stochrsi: {name:'Stochastic RSI', cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14,min:2,max:100,step:1}], color:'#b794f6', h:0.18, abbr:'SRSI', group:'Osilator', desc:'Posisi RSI terhadap rentangnya sendiri, lebih peka daripada RSI'},
   macd:  {name:'MACD',                  cat:'Teknikal', pop:1, pane:'sub', p:[{k:'f',label:'Cepat',def:12,min:2,max:100,step:1},{k:'s',label:'Lambat',def:26,min:3,max:200,step:1},{k:'g',label:'Signal',def:9,min:2,max:100,step:1}], color:'#4d9fff', h:0.20, abbr:'MACD', group:'Osilator', desc:'Selisih dua EMA beserta garis sinyal dan histogram momentum'},
   stoch: {name:'Stochastic',            cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14,min:2,max:100,step:1},{k:'d',label:'Smooth',def:3,min:1,max:20,step:1}], color:'#4dd0e1', h:0.18, abbr:'STOCH', group:'Osilator', desc:'Posisi harga penutupan relatif terhadap rentang tertinggi–terendah'},
-  wr:    {name:'Williams %R',           cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#f78fb3', h:0.18},
-  cci:   {name:'Commodity Channel Index',cat:'Teknikal',pane:'sub', p:[{k:'n',label:'Periode',def:20}], color:'#ff9f43', h:0.18},
-  adx:   {name:'Trend Strength Index',  cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#e0a940', h:0.18},
-  mom:   {name:'Momentum Oscillator',   cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:10}], color:'#22c98d', h:0.18},
-  roc:   {name:'Rate of Change',        cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:12}], color:'#4dd0e1', h:0.18},
-  atr:   {name:'ATR %',                 cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#e0a940', h:0.16},
-  sdev:  {name:'Standard Deviation',    cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:20}], color:'#b794f6', h:0.16},
+  wr: {name:'Williams %R', cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14,min:2,max:100,step:1}], color:'#f78fb3', h:0.18, abbr:'%R', group:'Osilator', desc:'Posisi penutupan terhadap harga tertinggi periode n, skala 0 sampai -100'},
+  cci: {name:'Commodity Channel Index', cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:20,min:2,max:200,step:1}], color:'#ff9f43', h:0.18, abbr:'CCI', group:'Osilator', desc:'Jarak harga dari rata-ratanya dibanding simpangan rata-rata'},
+  adx: {name:'ADX dan DI', cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14,min:2,max:100,step:1}], color:'#e0a940', h:0.18, abbr:'ADX', group:'Tren', desc:'Kekuatan tren (kuning) dengan arah naik (hijau) dan turun (merah)'},
+  mom: {name:'Momentum', cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:10,min:1,max:200,step:1}], color:'#22c98d', h:0.18, abbr:'MOM', group:'Osilator', desc:'Selisih harga sekarang dengan harga n bar lalu'},
+  roc: {name:'Rate of Change', cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:12,min:1,max:200,step:1}], color:'#4dd0e1', h:0.18, abbr:'ROC', group:'Osilator', desc:'Perubahan harga dalam persen dari n bar lalu'},
+  atr: {name:'ATR', cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14,min:2,max:100,step:1},{k:'m',label:'Satuan',def:0,min:0,max:1,step:1,pilihan:[[0,'Rupiah'],[1,'Persen dari harga']]}], color:'#e0a940', h:0.16, abbr:'ATR', group:'Volatilitas', desc:'Rata-rata rentang gerak harga per bar menurut Wilder'},
+  sdev: {name:'Standard Deviation', cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:20,min:2,max:200,step:1}], color:'#b794f6', h:0.16, abbr:'SD', group:'Volatilitas', desc:'Sebaran harga penutupan di sekitar rata-ratanya'},
   volcc: {name:'Volatility Close-to-Close',cat:'Teknikal',pane:'sub',p:[{k:'n',label:'Periode',def:20}], color:'#ff5c72', h:0.16},
   volohlc:{name:'Volatility O-H-L-C',   cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:20}], color:'#ff9f43', h:0.16},
   chaikinv:{name:'Chaikin Volatility',  cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:10}], color:'#f78fb3', h:0.16},
   linslope:{name:'Linear Regression Slope',cat:'Teknikal',pane:'sub',p:[{k:'n',label:'Periode',def:20}], color:'#4d9fff', h:0.16},
-  obv:   {name:'On-Balance Volume',     cat:'Teknikal', pane:'sub', p:[], color:'#22c98d', h:0.16},
-  ad:    {name:'Accumulation/Distribution',cat:'Teknikal',pane:'sub',p:[], color:'#4dd0e1', h:0.16},
+  obv: {name:'On-Balance Volume', cat:'Teknikal', pane:'sub', p:[], color:'#22c98d', h:0.16, abbr:'OBV', group:'Volume', desc:'Volume kumulatif, ditambah saat harga naik dan dikurangi saat turun'},
+  ad: {name:'Accumulation/Distribution', cat:'Teknikal', pane:'sub', p:[], color:'#4dd0e1', h:0.16, abbr:'A/D', group:'Volume', desc:'Volume kumulatif ditimbang posisi penutupan dalam rentang bar'},
 
   /* ---- fundamental ---- */
   fpe:   {name:'PE Ratio (TTM)',        cat:'Fundamental', pop:1, pane:'sub', p:[], color:'#4d9fff', h:0.18},
@@ -7794,19 +7377,20 @@ function indClampParams(type, rawParams, baseParams){
     if (spec.max != null && v > spec.max) v = spec.max;
     P[spec.k] = v;
   });
-  if (type === 'macd' && P.s <= P.f) {
-    P.s = Math.min(200, P.f + 1);
+  if ((type === 'macd' || type === 'macross') && P.s <= P.f) {
+    P.s = Math.min(type === 'macd' ? 200 : 500, P.f + 1);
   }
   return P;
 }
 if (typeof window !== 'undefined') {
   window.IND_DEFS = IND_DEFS;
   window.indClampParams = indClampParams;
+  window.MA_COLORS = MA_COLORS;
 }
 
 function indLabel(ind){
   const d = IND_DEFS[ind.type];
-  const ps = d.p.map(x=>ind.params[x.k]).join(' ');
+  const ps = d.p.map(x => { const t = x.pilihan && x.pilihan.find(q => q[0] === ind.params[x.k]); return t ? t[1] : ind.params[x.k]; }).join(' ');
   return d.name + (ps ? ' ' + ps : '');
 }
 
@@ -7829,14 +7413,16 @@ function indCompute(ind, D){
     case 'ema':  return {lines:[{data:T.ema(c,P.n), color:ind.color}]};
     case 'bb': {
       const b = T.bollinger(c,P.n,P.k);
-      return {lines:[{data:b.up,color:ind.color,dash:[4,3]},{data:b.mid,color:ind.color},{data:b.lo,color:ind.color,dash:[4,3]}]};
+      return {lines:[{data:b.up,color:ind.color},{data:b.mid,color:'#ff9f43'},{data:b.lo,color:ind.color}], fill:[{a:b.up,b:b.lo,naik:'rgba(183,148,246,.07)'}]};
     }
     case 'vwap': {
-      let pv=0,vv=0; const out=[];
-      for(let i=0;i<c.length;i++){
-        const tp=(h[i]!=null&&l[i]!=null)?(h[i]+l[i]+c[i])/3:c[i];
-        pv+=tp*(v[i]||0); vv+=(v[i]||0);
-        out.push(vv?pv/vv:null);
+      // Data harian: harga khas tiap bar ditimbang volumenya, dan jumlahannya dimulai lagi tiap awal periode.
+      const kunci = t => P.a === 1 ? getISOWeekKey(t) : P.a === 2 ? t.slice(0, 7) : P.a === 3 ? t.slice(0, 4) + Math.floor((+t.slice(5, 7) - 1) / 3) : t.slice(0, 4);
+      let pv = 0, vv = 0, k = null; const out = [];
+      for (let i = 0; i < c.length; i++) {
+        const q = kunci(String(D.dates[i])); if (q !== k) { k = q; pv = 0; vv = 0; }
+        if (c[i] != null && v[i] > 0) { pv += (h[i] + l[i] + c[i]) / 3 * v[i]; vv += v[i]; }
+        out.push(vv ? pv / vv : null);
       }
       return {lines:[{data:out,color:ind.color}]};
     }
@@ -7896,12 +7482,13 @@ function indCompute(ind, D){
     case 'supert': { const s=TAX.supertrend(h,l,c,P.n,P.k);
       return {lines:[{data:s.st.map((x,i)=>s.dir[i]===1?x:null),color:'#22c98d'},
                      {data:s.st.map((x,i)=>s.dir[i]===-1?x:null),color:'#ff5c72'}]}; }
-    case 'ichi': { const t=TAX.donchMid(h,l,9), k=TAX.donchMid(h,l,26), b=TAX.donchMid(h,l,52);
-      const sa=t.map((x,i)=>(x==null||k[i]==null)?null:(x+k[i])/2);
-      return {lines:[{data:t,color:'#4d9fff'},{data:k,color:'#ff5c72'},
-                     {data:TAX.shift(sa,26),color:'rgba(183,148,246,.8)',dash:[3,3]},
-                     {data:TAX.shift(b,26),color:'rgba(183,148,246,.5)',dash:[3,3]},
-                     {data:TAX.shift(c,-26),color:'rgba(122,128,140,.7)'}]}; }
+    case 'ichi': {
+      // Digeser g periode termasuk bar yang sedang berjalan, jadi awannya sampai g - 1 bar di depan data terakhir.
+      const t=TAX.donchMid(h,l,P.t), k=TAX.donchMid(h,l,P.k), b=TAX.donchMid(h,l,P.b), g=P.g-1, maju=a=>new Array(g).fill(null).concat(a);
+      const sa=maju(t.map((x,i)=>(x==null||k[i]==null)?null:(x+k[i])/2)), sb=maju(b);
+      return {lines:[{data:t,color:'#4d9fff'},{data:k,color:'#ff5c72'},{data:sa,color:'rgba(34,201,141,.8)',w:1},{data:sb,color:'rgba(255,92,114,.8)',w:1},
+                     {data:TAX.shift(c,-g),color:'rgba(150,160,175,.8)',w:1}],
+              fill:[{a:sa,b:sb,naik:'rgba(34,201,141,.12)',turun:'rgba(255,92,114,.12)'}]}; }
     case 'alligator': { const m=c.map((x,i)=>(h[i]+l[i])/2);
       return {lines:[{data:TAX.shift(TAX.smma(m,13),8),color:'#4d9fff'},
                      {data:TAX.shift(TAX.smma(m,8),5),color:'#ff5c72'},
@@ -7983,10 +7570,9 @@ function indCompute(ind, D){
     case 'chaikinv': { const hl=c.map((x,i)=>h[i]-l[i]); const e=TA.ema(hl,P.n);
       return {lines:[{data:e.map((x,i)=>(i>=P.n&&e[i-P.n])?(x/e[i-P.n]-1)*100:null),color:ind.color}], zero:true, fmt:x=>x.toLocaleString('id-ID', _D0)+'%'}; }
     case 'linslope': return {lines:[{data:TAX.linreg(c,P.n),color:ind.color}], zero:true, fmt:x=>x.toLocaleString('id-ID', _D2)+'%'};
-    case 'ad': { const o2=[0];
-      for(let i=1;i<c.length;i++){ const H=h[i],L=l[i]; const mfm=(H!==L)?((c[i]-L)-(H-c[i]))/(H-L):0;
-        o2.push(o2[i-1]+mfm*(v[i]||0)); }
-      return {lines:[{data:o2.map(x=>x/1e6),color:ind.color}], fmt:x=>satuan(x*1e6)}; }
+    case 'ad': { const o2=[]; let s=0;
+      for(let i=0;i<c.length;i++){ const H=h[i],L=l[i]; if(c[i]==null){o2.push(null);continue;} if(H!==L) s+=((c[i]-L)-(H-c[i]))/(H-L)*(v[i]||0); o2.push(s); }
+      return {lines:[{data:o2,color:ind.color}], fmt:x=>satuan(x)}; }
 
     case 'fpe':  return {lines:[{data:fundRatio(D.dates,'pe'),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D1)+'×'};
     case 'fpbv': return {lines:[{data:fundRatio(D.dates,'pb'),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D2)+'×'};
@@ -8010,1039 +7596,21 @@ function indCompute(ind, D){
     }
     case 'atr': {
       const a=TA.atr(h,l,c,P.n);
-      return {lines:[{data:a.map((x,i)=>x==null||!c[i]?null:x/c[i]*100),color:ind.color}], fmt:v=>v.toLocaleString('id-ID', _D2)+'%'};
+      if (P.m === 1) return {lines:[{data:a.map((x,i)=>x==null||!c[i]?null:x/c[i]*100),color:ind.color}], fmt:v=>v.toLocaleString('id-ID', _D2)+'%'};
+      return {lines:[{data:a,color:ind.color}], fmt:v=>v.toLocaleString('id-ID', Math.abs(v)<100?_D1:_D0)};
     }
     case 'stoch': {
       const s=T.stochastic(h,l,c,P.n,P.d);
       return {lines:[{data:s.k,color:ind.color},{data:s.d,color:'#e0a940'}], range:[0,100], levels:[20,80], fmt:v=>v.toLocaleString('id-ID', _D1)};
     }
     case 'obv': {
-      const o=[0];
-      for(let i=1;i<c.length;i++){const vv=v[i]||0; o.push(o[i-1]+(c[i]>c[i-1]?vv:c[i]<c[i-1]?-vv:0));}
-      return {lines:[{data:o.map(x=>x/1e6),color:ind.color}], fmt:v=>satuan(v*1e6)};
+      const o=[]; let s=0, p=null;
+      for(let i=0;i<c.length;i++){ if(c[i]==null){o.push(null);continue;} if(p!=null) s+=c[i]>p?(v[i]||0):c[i]<p?-(v[i]||0):0; p=c[i]; o.push(s); }
+      return {lines:[{data:o,color:ind.color}], fmt:v=>satuan(v)};
     }
   }
   return {};
 }
-
-function AvChart(canvas, opts) {
-  const cv = canvas, ctx = cv.getContext('2d');
-  const S = {
-    data: null, i0: 0, i1: 0,
-    yMin: null, yMax: null, yManual: false,
-    type: 'candle', logY: false,
-    inds: [], seq: 1, cacheKey: null, cache: {},
-    cross: null, drag: null, dpr: 1,
-    legendOpen: true, hits: [],
-    tool: null, draws: [], drawing: null, sel: null, dobj: null, color: '#e0a940', objDrag: null,
-    dead: false,
-    onInfo: (opts && opts.onInfo) || null,
-    onInds: (opts && opts.onInds) || null,
-    onDraws: (opts && opts.onDraws) || null,
-    onGear: (opts && opts.onGear) || null,
-  };
-  const emitDraws = r => { if (!S.dead && S.onDraws) { try { S.onDraws(r); } catch (e) { console.warn('draws:', e); } } };
-  const CLR = {
-    get bg() { return getTerminalChartTheme().bg; },
-    get grid() { return getTerminalChartTheme().grid; },
-    get axis() { return getTerminalChartTheme().axis; },
-    get text() { return getTerminalChartTheme().muted; },
-    get textHi() { return getTerminalChartTheme().text; },
-    get up() { return getTerminalChartTheme().up; },
-    get dn() { return getTerminalChartTheme().dn; },
-    get upFill() { return getTerminalChartTheme().up; },
-    get dnFill() { return getTerminalChartTheme().dn; },
-    get volUp() { return getTerminalChartTheme().volUp; },
-    get volDn() { return getTerminalChartTheme().volDn; },
-    get cross() { return getTerminalChartTheme().cross; },
-    get tag() { return getTerminalChartTheme().tag; },
-    get lvl() { return getTerminalChartTheme().level; },
-  };
-  const PAD = { r: 66, b: 26, t: 10, l: 8 };
-  const MONTHS = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-
-  const W = () => cv.clientWidth, H = () => cv.clientHeight;
-  const plotW = () => W() - PAD.l - PAD.r;
-  const subs = () => S.inds.filter(x => x.on && IND_DEFS[x.type].pane === 'sub');
-  const innerH = () => H() - PAD.t - PAD.b;
-  function panes(){
-    const sb = subs();
-    const gap = 6;
-    let subTotal = 0;
-    const hs = sb.map(x => Math.max(46, Math.round(innerH() * (IND_DEFS[x.type].h || 0.16))));
-    hs.forEach(v => subTotal += v + gap);
-    let priceH = innerH() - subTotal;
-    if (priceH < innerH() * 0.35) {                 // panel harga tidak boleh tergencet
-      const scale = (innerH() * 0.65) / Math.max(1, subTotal);
-      for (let i = 0; i < hs.length; i++) hs[i] = Math.max(34, Math.round(hs[i] * scale));
-      subTotal = hs.reduce((a, b) => a + b + gap, 0);
-      priceH = innerH() - subTotal;
-    }
-    const out = [{ ind: null, top: PAD.t, h: priceH }];
-    let y = PAD.t + priceH + gap;
-    sb.forEach((x, k) => { out.push({ ind: x, top: y, h: hs[k] }); y += hs[k] + gap; });
-    return out;
-  }
-  const pricePane = () => panes()[0];
-  const barW = () => plotW() / Math.max(1, (S.i1 - S.i0));
-  const xAt = i => PAD.l + (i - S.i0) * barW() + barW() / 2;
-  const iAt = x => S.i0 + (x - PAD.l) / barW();
-  function yAtIn(p, pane, lo, hi) {
-    if (pane === pricePane() && S.logY) {
-      const a = Math.log(Math.max(1e-9, lo)), b = Math.log(Math.max(1e-9, hi));
-      return pane.top + (b - Math.log(Math.max(1e-9, p))) / (b - a) * pane.h;
-    }
-    return pane.top + (hi - p) / (hi - lo) * pane.h;
-  }
-  const yAt = p => yAtIn(p, pricePane(), S.yMin, S.yMax);
-  const pAt = y => {
-    const pn = pricePane();
-    if (S.logY) {
-      const a = Math.log(Math.max(1e-9, S.yMin)), b = Math.log(Math.max(1e-9, S.yMax));
-      return Math.exp(b - (y - pn.top) / pn.h * (b - a));
-    }
-    return S.yMax - (y - pn.top) / pn.h * (S.yMax - S.yMin);
-  };
-
-  /* ---------- cache indikator ---------- */
-  function series(ind) {
-    const key = ind.id + '|' + S.cacheKey;
-    if (!S.cache[key]) S.cache[key] = indCompute(ind, S.data);
-    return S.cache[key];
-  }
-  function invalidate() { S.cache = {}; }
-
-  /* ---------- skala ---------- */
-  function autoY() {
-    const D = S.data; if (!D) return;
-    const a = Math.max(0, Math.floor(S.i0)), b = Math.min(D.close.length - 1, Math.ceil(S.i1));
-    let lo = Infinity, hi = -Infinity;
-    for (let i = a; i <= b; i++) {
-      const h = D.high[i] != null ? D.high[i] : D.close[i];
-      const l = D.low[i] != null ? D.low[i] : D.close[i];
-      if (h != null) hi = Math.max(hi, h);
-      if (l != null) lo = Math.min(lo, l);
-    }
-    S.inds.filter(x => x.on && IND_DEFS[x.type].pane === 'price').forEach(x => {
-      const s = series(x);
-      (s.lines || []).forEach(ln => { if (!Array.isArray(ln.data)) return; for (let i = a; i <= b; i++) { const v = ln.data[i]; if (v != null) { hi = Math.max(hi, v); lo = Math.min(lo, v); } } });
-      if (s.dots) for (let i = a; i <= b; i++) { const v = s.dots.data[i]; if (v != null) { hi = Math.max(hi, v); lo = Math.min(lo, v); } }
-    });
-    if (!isFinite(lo) || !isFinite(hi)) return;
-    const pad = (hi - lo) * 0.08 || hi * 0.02;
-    S.yMin = Math.max(0, lo - pad); S.yMax = hi + pad;
-  }
-  function clampX() {
-    const n = S.data ? S.data.close.length : 0;
-    const is1D = S.data && S.data.is1D;
-    const minI0 = is1D ? (S.data.bufLen || 0) : - (S.i1 - S.i0) * 0.05;
-    let span = S.i1 - S.i0;
-    const maxSpan = is1D ? (n - (S.data.bufLen || 0)) : Math.max(10, Math.round(n * 1.08));
-    span = Math.max(5, Math.min(maxSpan, span));
-    if (S.i0 < minI0) S.i0 = minI0;
-    if (S.i0 > n - 2) S.i0 = n - 2;
-    S.i1 = S.i0 + span;
-    const maxI1 = is1D ? (n + span * 0.05) : (n + Math.max(3, span * 0.08));
-    if (S.i1 > maxI1) { S.i1 = maxI1; S.i0 = S.i1 - span; }
-  }
-
-  const fmtP = v => v == null ? '—' : (typeof v !== 'number' || !isFinite(v)) ? String(v) : (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('id-ID') : v.toFixed(v < 10 ? 2 : 0));
-  const fmtD = s => {
-    if (!s) return '';
-    const str = String(s);
-    if (str.includes(':')) {
-      const parts = str.split(' ');
-      const t = parts.find(x => x.includes(':'));
-      return t ? t.slice(0, 5) : str;
-    }
-    const p = str.split('-').map(x => x.trim());
-    if (p.length >= 3) {
-      const mIdx = parseInt(p[1], 10) - 1;
-      const mName = (mIdx >= 0 && mIdx < 12) ? MONTHS[mIdx] : p[1];
-      const yr = p[0].length === 4 ? p[0].slice(2) : p[0];
-      return p[2] + ' ' + mName + ' ' + yr;
-    }
-    return str;
-  };
-  function niceTicks(lo, hi, n) {
-    const span = hi - lo; if (!(span > 0)) return [];
-    const raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
-    const norm = raw / mag;
-    const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
-    const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v);
-    return out;
-  }
-
-  /* ---------- render ---------- */
-  function draw() {
-    const D = S.data; if (!D) return;
-    // === RESPONSIVE VARIABEL (AvChart draw) ===
-    const isMobileView = typeof window !== 'undefined' && window.innerWidth <= 768;
-    const fontBase = isMobileView ? 10 : 11;
-    const fontBoldSize = isMobileView ? 10 : 11;
-    const FONT = `${fontBase}px Inter, system-ui, sans-serif`;
-    const FONT_BOLD = `700 ${fontBoldSize}px "system-ui",system-ui`;
-    const FONT_SEMI = `600 ${fontBoldSize}px "system-ui",system-ui`;
-    const LH = isMobileView ? 12 : 14;
-    const tickGapY = isMobileView ? 42 : 52;
-    const tickGapX = isMobileView ? 60 : 84;
-    const dpr = window.devicePixelRatio || 1;
-    if (S.dpr !== dpr || cv.width !== Math.round(W() * dpr) || cv.height !== Math.round(H() * dpr)) {
-      S.dpr = dpr; cv.width = Math.round(W() * dpr); cv.height = Math.round(H() * dpr);
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = CLR.bg; ctx.fillRect(0, 0, W(), H());
-    if (!S.yManual) autoY();
-
-    const PN = panes(), pp = PN[0];
-    const bw = barW(), body = Math.max(1, Math.min(bw * 0.68, 14));
-    const a = Math.max(0, Math.floor(S.i0) - 1), b = Math.min(D.close.length - 1, Math.ceil(S.i1) + 1);
-    const bottom = PN[PN.length - 1].top + PN[PN.length - 1].h;
-    ctx.font = FONT; ctx.textBaseline = 'middle';
-
-    /* grid harga */
-    niceTicks(S.yMin, S.yMax, Math.max(3, Math.floor(pp.h / tickGapY))).forEach(v => {
-      const y = yAt(v); if (y < pp.top - 1 || y > pp.top + pp.h + 1) return;
-      ctx.strokeStyle = CLR.grid; ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W() - PAD.r, y); ctx.stroke();
-      ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(fmtP(v), W() - PAD.r + 7, y);
-    });
-
-    /* grid waktu — dijangkar dari bar TERBARU, bukan dari indeks 0.
-       Kalau dijangkar dari kiri, sisa di ujung kanan tidak kebagian label
-       sehingga tanggal terakhir seolah jauh lebih lama dari data sebenarnya. */
-    const stepI = Math.max(1, Math.round((S.i1 - S.i0) / Math.max(2, Math.floor(plotW() / tickGapX))));
-    ctx.textAlign = 'center';
-    const lastVis = Math.min(D.dates.length - 1, Math.floor(S.i1 - 0.5));
-    for (let i = lastVis; i >= Math.floor(S.i0) - stepI; i -= stepI) {
-      if (i < 0 || i >= D.dates.length) continue;
-      const x = xAt(i); if (x < PAD.l || x > W() - PAD.r) continue;
-      ctx.fillStyle = CLR.text; ctx.fillText(fmtD(D.dates[i]), x, H() - PAD.b / 2);
-    }
-
-    /* Semua gambar panel harga dipotong pada batas panelnya. Tanpa ini,
-       garis indikator yang nilainya di luar rentang skala meluber ke panel
-       osilator di bawahnya. */
-    ctx.save();
-    ctx.beginPath(); ctx.rect(PAD.l, pp.top - 2, plotW(), pp.h + 4); ctx.clip();
-
-    /* candle / garis */
-    if (S.type === 'candle') {
-      for (let i = a; i <= b; i++) {
-        const c = D.close[i];
-        if (c == null || c <= 0) continue;
-        const x = xAt(i); if (x < PAD.l - bw || x > W() - PAD.r + bw) continue;
-
-        const o = (D.open && D.open[i] != null && D.open[i] > 0) ? D.open[i] : c;
-        const h = (D.high && D.high[i] != null && D.high[i] > 0) ? Math.max(D.high[i], o, c) : Math.max(o, c);
-        const l = (D.low && D.low[i] != null && D.low[i] > 0) ? Math.min(D.low[i], o, c) : Math.min(o, c);
-
-        const up = (o != null && c !== o) ? (c > o) : (i > 0 ? c >= D.close[i - 1] : true);
-        ctx.strokeStyle = up ? CLR.up : CLR.dn; ctx.fillStyle = up ? CLR.upFill : CLR.dnFill;
-
-        const bxInt = Math.round(x - body / 2);
-        const bwInt = Math.max(2, Math.round(body));
-        const cxInt = bxInt + Math.floor(bwInt / 2) + 0.5;
-        const wickY1 = Math.round(yAt(h));
-        const wickY2 = Math.round(yAt(l));
-        ctx.beginPath();
-        ctx.moveTo(cxInt, wickY1);
-        ctx.lineTo(cxInt, wickY1 === wickY2 ? wickY1 + 1 : wickY2);
-        ctx.stroke();
-
-        const y1 = Math.round(yAt(Math.max(o, c)));
-        const y2 = Math.round(yAt(Math.min(o, c)));
-        const bodyH = Math.max(2, Math.abs(y2 - y1));
-
-        ctx.fillRect(bxInt, y1, bwInt, bodyH);
-      }
-    } else {
-      const isUp = (b > a && D.close && D.close[b] != null && D.close[a] != null) ? (D.close[b] >= D.close[a]) : true;
-      const strokeColor = isUp ? '#10b981' : '#f43f5e';
-      const gradTop = isUp ? 'rgba(16, 185, 129, 0.25)' : 'rgba(244, 63, 94, 0.25)';
-      const gradBottom = isUp ? 'rgba(16, 185, 129, 0.01)' : 'rgba(244, 63, 94, 0.01)';
-      
-      const grad = ctx.createLinearGradient(0, pp.top, 0, pp.top + pp.h);
-      grad.addColorStop(0, gradTop);
-      grad.addColorStop(1, gradBottom);
-
-      let st = false;
-      let firstX = PAD.l, lastX = PAD.l;
-      ctx.beginPath();
-      for (let i = a; i <= b; i++) {
-        const c = D.close[i]; if (c == null) continue;
-        const x = xAt(i), y = yAt(c);
-        if (!st) { ctx.moveTo(x, y); firstX = x; st = true; }
-        else { ctx.lineTo(x, y); }
-        lastX = x;
-      }
-
-      if (st && S.type === 'area') {
-        ctx.lineTo(lastX, pp.top + pp.h);
-        ctx.lineTo(firstX, pp.top + pp.h);
-        ctx.closePath();
-        ctx.fillStyle = grad;
-        ctx.fill();
-      }
-
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      st = false;
-      let maxP = -Infinity, minP = Infinity;
-      let maxIdx = -1, minIdx = -1;
-      for (let i = a; i <= b; i++) {
-        const c = D.close[i]; if (c == null) continue;
-        const x = xAt(i), y = yAt(c);
-        if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
-        if (c > maxP) { maxP = c; maxIdx = i; }
-        if (c < minP) { minP = c; minIdx = i; }
-      }
-      ctx.stroke();
-      ctx.lineWidth = 1;
-
-      /* High & Low price callout labels (Stockbit 1:1) */
-      if (maxIdx >= 0 && minIdx >= 0 && maxP !== -Infinity && minP !== Infinity) {
-        ctx.font = FONT_BOLD;
-        ctx.fillStyle = strokeColor;
-        const hX = xAt(maxIdx), hY = yAt(maxP);
-        ctx.textAlign = hX > W() - PAD.r - 40 ? 'right' : 'left';
-        ctx.fillText(fmtP(maxP), hX, Math.max(PAD.t + 12, hY - 6));
-        const lX = xAt(minIdx), lY = yAt(minP);
-        ctx.textAlign = lX > W() - PAD.r - 40 ? 'right' : 'left';
-        ctx.fillText(fmtP(minP), lX, Math.min(pp.top + pp.h - 6, lY + 12));
-      }
-    }
-
-    /* overlay */
-    S.inds.filter(x => x.on && IND_DEFS[x.type].pane === 'price').forEach(x => {
-      (series(x).lines || []).forEach(ln => {
-        if (!Array.isArray(ln.data)) return;
-        ctx.strokeStyle = ln.color; ctx.lineWidth = 1.3;
-        if (ln.dash) ctx.setLineDash(ln.dash);
-        ctx.beginPath(); let st = false;
-        for (let i = a; i <= b; i++) {
-          const v = ln.data[i]; if (v == null) { st = false; continue; }
-          const px = xAt(i), py = yAt(v);
-          if (!st) { ctx.moveTo(px, py); st = true; } else ctx.lineTo(px, py);
-        }
-        ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
-      });
-    });
-
-    /* titik (mis. Parabolic SAR) */
-    S.inds.filter(x => x.on && IND_DEFS[x.type].pane === 'price').forEach(x => {
-      const s = series(x); if (!s.dots) return;
-      ctx.fillStyle = s.dots.color;
-      for (let i = a; i <= b; i++) {
-        const v = s.dots.data[i]; if (v == null) continue;
-        ctx.beginPath(); ctx.arc(xAt(i), yAt(v), 1.6, 0, 7); ctx.fill();
-      }
-    });
-
-    /* penanda pola */
-    S.inds.filter(x => x.on && IND_DEFS[x.type].pane === 'price').forEach(x => {
-      const s = series(x); if (!s.marks) return;
-      s.marks.forEach(mk => {
-        if (mk.i < a || mk.i > b) return;
-        const px = xAt(mk.i), py = yAt(mk.price);
-        const up = mk.dir === 1;
-        ctx.fillStyle = up ? CLR.up : CLR.dn;
-        const d = 5, oy = up ? 10 : -10;
-        ctx.beginPath();
-        ctx.moveTo(px, py + oy); ctx.lineTo(px - d, py + oy + (up ? d : -d)); ctx.lineTo(px + d, py + oy + (up ? d : -d));
-        ctx.closePath(); ctx.fill();
-        // garis level tembus
-        if (mk.level != null && mk.from != null) {
-          ctx.strokeStyle = up ? 'rgba(34,201,141,.5)' : 'rgba(255,92,114,.5)';
-          ctx.setLineDash([2, 3]);
-          ctx.beginPath(); ctx.moveTo(xAt(Math.max(a, mk.from)), yAt(mk.level)); ctx.lineTo(px, yAt(mk.level)); ctx.stroke();
-          ctx.setLineDash([]);
-        }
-      });
-    });
-
-    /* ---------- objek gambar pengguna ----------
-       Koordinat disimpan sebagai (indeks bar, harga) sehingga gambar ikut
-       bergeser dan menskala saat chart di-pan atau di-zoom. Objek bisa
-       dipilih, digeser, dan titik pegangannya ditarik untuk mengubah bentuk. */
-    const dAll = S.drawing ? S.draws.concat([S.drawing]) : S.draws;
-    dAll.forEach((g, gi) => {
-      const P = g.pts.map(q => ({ x: xAt(q.i), y: yAt(q.p) }));
-      const col = g.color || '#e0a940';
-      const isSel = (gi === S.sel && g !== S.drawing);
-      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = isSel ? 2.2 : 1.6;
-      const seg = (A, B) => { ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); };
-      const extend = (A, B, k) => ({ x: A.x + (B.x - A.x) * k, y: A.y + (B.y - A.y) * k });
-      const T2 = g.type;
-
-      if (T2 === 'trend' || T2 === 'measure' || T2 === 'arrow') {
-        if (P.length < 2) return;
-        seg(P[0], P[1]);
-        if (T2 === 'arrow') {
-          const ang = Math.atan2(P[1].y - P[0].y, P[1].x - P[0].x), s = 9;
-          ctx.beginPath(); ctx.moveTo(P[1].x, P[1].y);
-          ctx.lineTo(P[1].x - s * Math.cos(ang - .4), P[1].y - s * Math.sin(ang - .4));
-          ctx.lineTo(P[1].x - s * Math.cos(ang + .4), P[1].y - s * Math.sin(ang + .4));
-          ctx.closePath(); ctx.fill();
-        }
-        if (T2 === 'measure') {
-          const p0 = g.pts[0].p;
-          const hasPct = typeof p0 === 'number' && isFinite(p0) && p0 !== 0;
-          const dp = hasPct ? (g.pts[1].p / p0 - 1) * 100 : 0;
-          const db = Math.round(g.pts[1].i - g.pts[0].i);
-          const lbl = hasPct ? `${dp > 0 ? '+' : ''}${dp.toFixed(2).replace('.',',')}% · ${db} bar` : `— · ${db} bar`;
-          ctx.font = '10px "IBM Plex Mono",monospace';
-          const w = ctx.measureText(lbl).width + 10;
-          ctx.fillStyle = CLR.tag; ctx.fillRect(P[1].x + 6, P[1].y - 8, w, 16);
-          ctx.fillStyle = dp >= 0 ? CLR.up : CLR.dn; ctx.textAlign = 'left'; ctx.fillText(lbl, P[1].x + 11, P[1].y);
-        }
-      } else if (T2 === 'ray') {
-        if (P.length < 2) return; seg(P[0], extend(P[0], P[1], 500));
-      } else if (T2 === 'hline') {
-        ctx.beginPath(); ctx.moveTo(PAD.l, P[0].y); ctx.lineTo(W() - PAD.r, P[0].y); ctx.stroke();
-      } else if (T2 === 'hray') {
-        ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(W() - PAD.r, P[0].y); ctx.stroke();
-      } else if (T2 === 'vline') {
-        ctx.beginPath(); ctx.moveTo(P[0].x, pp.top); ctx.lineTo(P[0].x, pp.top + pp.h); ctx.stroke();
-      } else if (T2 === 'rect' || T2 === 'range') {
-        if (P.length < 2) return;
-        ctx.globalAlpha = .12; ctx.fillRect(P[0].x, P[0].y, P[1].x - P[0].x, P[1].y - P[0].y); ctx.globalAlpha = 1;
-        ctx.strokeRect(P[0].x, P[0].y, P[1].x - P[0].x, P[1].y - P[0].y);
-        if (T2 === 'range') {
-          const p0 = g.pts[0].p;
-          const hasPct = typeof p0 === 'number' && isFinite(p0) && p0 !== 0;
-          const dp = hasPct ? (g.pts[1].p / p0 - 1) * 100 : 0;
-          const db = Math.abs(Math.round(g.pts[1].i - g.pts[0].i));
-          const lbl = hasPct ? `${dp > 0 ? '+' : ''}${dp.toFixed(2).replace('.',',')}% · ${db} bar` : `— · ${db} bar`;
-          ctx.font = '10px "IBM Plex Mono",monospace'; ctx.textAlign = 'center';
-          ctx.fillStyle = dp >= 0 ? CLR.up : CLR.dn;
-          ctx.fillText(lbl, (P[0].x + P[1].x) / 2, Math.min(P[0].y, P[1].y) - 6);
-        }
-      } else if (T2 === 'ellipse') {
-        if (P.length < 2) return;
-        const cx = (P[0].x + P[1].x) / 2, cy = (P[0].y + P[1].y) / 2;
-        ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(P[1].x - P[0].x) / 2, Math.abs(P[1].y - P[0].y) / 2, 0, 0, 7);
-        ctx.globalAlpha = .12; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
-      } else if (T2 === 'tri') {
-        if (P.length < 3) { if (P.length > 1) seg(P[0], P[1]); return; }
-        ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(P[1].x, P[1].y); ctx.lineTo(P[2].x, P[2].y); ctx.closePath();
-        ctx.globalAlpha = .12; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
-      } else if (T2 === 'channel') {
-        if (P.length < 3) { if (P.length > 1) seg(P[0], P[1]); return; }
-        const dy = P[2].y - ((P[0].y + P[1].y) / 2);
-        seg(P[0], P[1]);
-        seg({ x: P[0].x, y: P[0].y + dy }, { x: P[1].x, y: P[1].y + dy });
-        ctx.globalAlpha = .08; ctx.beginPath();
-        ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(P[1].x, P[1].y);
-        ctx.lineTo(P[1].x, P[1].y + dy); ctx.lineTo(P[0].x, P[0].y + dy);
-        ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
-      } else if (T2 === 'pitch') {
-        if (P.length < 3) { if (P.length > 1) seg(P[0], P[1]); return; }
-        const mid = { x: (P[1].x + P[2].x) / 2, y: (P[1].y + P[2].y) / 2 };
-        seg(P[0], extend(P[0], mid, 60));
-        const d = { x: mid.x - P[0].x, y: mid.y - P[0].y };
-        [P[1], P[2]].forEach(Q => seg(Q, { x: Q.x + d.x * 60, y: Q.y + d.y * 60 }));
-      } else if (T2 === 'fib' || T2 === 'fibext') {
-        if (P.length < 2) return;
-        const lv = T2 === 'fib' ? [0, .236, .382, .5, .618, .786, 1]
-                                : [0, .618, 1, 1.272, 1.618, 2, 2.618];
-        const p0 = g.pts[0].p, p1 = g.pts[1].p;
-        const anchor = (T2 === 'fibext' && g.pts[2]) ? g.pts[2].p : p0;
-        ctx.font = '9px "IBM Plex Mono",monospace'; ctx.textAlign = 'left';
-        const xa = Math.min(P[0].x, P[1].x), xb = Math.max(P[0].x, P[1].x);
-        lv.forEach(f => {
-          const pv = (T2 === 'fib') ? p0 + (p1 - p0) * f : anchor + (p1 - p0) * f;
-          const y = yAt(pv);
-          ctx.globalAlpha = .55; ctx.beginPath(); ctx.moveTo(xa, y); ctx.lineTo(T2 === 'fibext' ? W() - PAD.r : xb, y); ctx.stroke(); ctx.globalAlpha = 1;
-          ctx.fillText((f * 100).toFixed(1).replace('.',',')+'%', (T2 === 'fibext' ? W() - PAD.r : xb) + 4, y);
-        });
-      } else if (T2 === 'brush') {
-        ctx.beginPath(); P.forEach((q, k) => k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.stroke();
-      } else if (T2 === 'text') {
-        ctx.font = '12px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'left';
-        ctx.fillText(g.text || '', P[0].x + 4, P[0].y);
-      }
-      ctx.lineWidth = 1;
-
-      /* handle bila objek terpilih — bisa diseret untuk menyetel ulang */
-      if (isSel) {
-        const hp = (T2 === 'brush') ? [P[0], P[P.length - 1]] : P;
-        hp.forEach(q => {
-          ctx.fillStyle = '#0a0b0d'; ctx.strokeStyle = col; ctx.lineWidth = 1.6;
-          ctx.beginPath(); ctx.rect(q.x - 4, q.y - 4, 8, 8); ctx.fill(); ctx.stroke();
-        });
-        ctx.lineWidth = 1;
-      }
-    });
-
-    ctx.restore();
-
-    /* garis harga terakhir */
-    const lastI = D.close.length - 1, lastP = D.close[lastI];
-    if (lastP != null) {
-      const y = yAt(lastP);
-      if (y > pp.top && y < pp.top + pp.h) {
-        const up = lastI > 0 ? lastP >= D.close[lastI - 1] : true;
-        ctx.strokeStyle = up ? CLR.up : CLR.dn; ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W() - PAD.r, y); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = up ? CLR.up : CLR.dn; ctx.fillRect(W() - PAD.r + 1, y - 8, PAD.r - 2, 16);
-        ctx.fillStyle = '#0a0b0d'; ctx.textAlign = 'left'; ctx.font = FONT_SEMI;
-        ctx.fillText(fmtP(lastP), W() - PAD.r + 6, y); ctx.font = FONT;
-      }
-    }
-
-    /* sub-pane */
-    PN.slice(1).forEach(pn => {
-      const s = series(pn.ind);
-      let lo = Infinity, hi = -Infinity;
-      const scan = arr => { if (!Array.isArray(arr)) return; for (let i = a; i <= b; i++) { const v = arr[i]; if (v != null && isFinite(v)) { hi = Math.max(hi, v); lo = Math.min(lo, v); } } };
-      if (s.range) { lo = s.range[0]; hi = s.range[1]; }
-      else {
-        (s.lines || []).forEach(ln => scan(ln.data));
-        if (s.hist) scan(s.hist.data);
-        if (s.bars) { lo = 0; scan(s.bars.data); }
-        if (s.zero) { const m = Math.max(Math.abs(lo), Math.abs(hi)); lo = -m; hi = m; }
-        if (!isFinite(lo) || !isFinite(hi) || lo === hi) { lo = 0; hi = 1; }
-        const pad = (hi - lo) * 0.1;
-        lo = s.bars ? 0 : lo - pad;      // batang volume selalu berbasis nol
-        hi += pad;
-      }
-      // batas panel
-      ctx.strokeStyle = CLR.axis; ctx.beginPath();
-      ctx.moveTo(PAD.l, pn.top - 3.5); ctx.lineTo(W() - PAD.r, pn.top - 3.5); ctx.stroke();
-      // level acuan
-      (s.levels || []).forEach(L => {
-        const y = yAtIn(L, pn, lo, hi);
-        ctx.strokeStyle = CLR.lvl; ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W() - PAD.r, y); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(String(L), W() - PAD.r + 7, y);
-      });
-      if (!s.levels) {
-        [hi, lo].forEach(v => { ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText((s.fmt ? s.fmt(v) : fmtP(v)), W() - PAD.r + 7, yAtIn(v, pn, lo, hi) + (v === hi ? 6 : -6)); });
-      }
-      if (s.zero && !(s.levels && s.levels.includes(0))) {
-        const y0 = yAtIn(0, pn, lo, hi);
-        if (y0 >= pn.top && y0 <= pn.top + pn.h) {
-          ctx.strokeStyle = CLR.lvl; ctx.setLineDash([3, 3]);
-          ctx.beginPath(); ctx.moveTo(PAD.l, y0); ctx.lineTo(W() - PAD.r, y0); ctx.stroke(); ctx.setLineDash([]);
-          ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText('0', W() - PAD.r + 7, y0);
-        }
-      }
-      ctx.save();
-      ctx.beginPath(); ctx.rect(PAD.l, pn.top - 2, plotW(), pn.h + 4); ctx.clip();
-      // batang
-      if (s.bars) for (let i = a; i <= b; i++) {
-        const v = s.bars.data[i]; if (v == null) continue;
-        const x = xAt(i); if (x < PAD.l - bw || x > W() - PAD.r + bw) continue;
-        const cBar = D.close[i];
-        const oBar = (D.open && D.open[i] != null && D.open[i] > 0) ? D.open[i] : null;
-        const up = (oBar != null && cBar != null && cBar !== oBar)
-          ? (cBar > oBar)
-          : (i > 0 && cBar != null && D.close[i - 1] != null ? cBar >= D.close[i - 1] : true);
-        const y0 = yAtIn(0, pn, lo, hi), y1 = yAtIn(v, pn, lo, hi);
-        ctx.fillStyle = s.bars.byDir ? (up ? CLR.volUp : CLR.volDn) : 'rgba(77,159,255,.4)';
-        ctx.fillRect(x - body / 2, Math.min(y0, y1), body, Math.abs(y1 - y0));
-      }
-      if (s.hist) for (let i = a; i <= b; i++) {
-        const v = s.hist.data[i]; if (v == null) continue;
-        const x = xAt(i); if (x < PAD.l - bw || x > W() - PAD.r + bw) continue;
-        const y0 = yAtIn(0, pn, lo, hi), y1 = yAtIn(v, pn, lo, hi);
-        ctx.fillStyle = v >= 0 ? CLR.volUp : CLR.volDn;
-        ctx.fillRect(x - body / 2, Math.min(y0, y1), body, Math.max(1, Math.abs(y1 - y0)));
-      }
-      (s.lines || []).forEach(ln => {
-        if (!Array.isArray(ln.data)) return;
-        ctx.strokeStyle = ln.color; ctx.lineWidth = 1.3;
-        if (ln.dash) ctx.setLineDash(ln.dash);
-        ctx.beginPath(); let st = false;
-        for (let i = a; i <= b; i++) {
-          const v = ln.data[i]; if (v == null) { st = false; continue; }
-          const px = xAt(i), py = yAtIn(v, pn, lo, hi);
-          if (!st) { ctx.moveTo(px, py); st = true; } else ctx.lineTo(px, py);
-        }
-        ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
-      });
-      ctx.restore();
-      pn._lo = lo; pn._hi = hi;
-    });
-
-    /* sumbu */
-    ctx.strokeStyle = CLR.axis; ctx.beginPath();
-    ctx.moveTo(W() - PAD.r + .5, 0); ctx.lineTo(W() - PAD.r + .5, H() - PAD.b);
-    ctx.moveTo(0, H() - PAD.b + .5); ctx.lineTo(W(), H() - PAD.b + .5); ctx.stroke();
-
-    /* crosshair */
-    let info = null;
-    const idx = S.cross ? Math.round(iAt(S.cross.x)) : D.close.length - 1;
-    if (idx >= 0 && idx < D.close.length) {
-      if (S.cross) {
-        const cx = xAt(idx), y = S.cross.y;
-        ctx.strokeStyle = CLR.cross; ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(cx, pp.top); ctx.lineTo(cx, bottom); ctx.stroke();
-        if (y > pp.top && y < pp.top + pp.h) { ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W() - PAD.r, y); ctx.stroke(); }
-        ctx.setLineDash([]);
-        if (y > pp.top && y < pp.top + pp.h) {
-          ctx.fillStyle = CLR.tag; ctx.fillRect(W() - PAD.r + 1, y - 8, PAD.r - 2, 16);
-          ctx.fillStyle = CLR.textHi; ctx.textAlign = 'left'; ctx.fillText(fmtP(pAt(y)), W() - PAD.r + 6, y);
-        }
-        const lbl = fmtD(D.dates[idx]);
-        const w = ctx.measureText(lbl).width + 12;
-        ctx.fillStyle = CLR.tag; ctx.fillRect(cx - w / 2, H() - PAD.b + 3, w, 17);
-        ctx.fillStyle = CLR.textHi; ctx.textAlign = 'center'; ctx.fillText(lbl, cx, H() - PAD.b + 11);
-      }
-      info = {
-        i: idx, date: D.dates[idx], open: D.open[idx], high: D.high[idx], low: D.low[idx],
-        close: D.close[idx], vol: D.vol[idx],
-        chg: idx > 0 && D.close[idx - 1] ? (D.close[idx] / D.close[idx - 1] - 1) * 100 : null,
-        inds: S.inds.map(x => {
-          const s = series(x);
-          const vals = [];
-          (s.lines || []).forEach(ln => { if (Array.isArray(ln.data)) vals.push(ln.data[idx]); });
-          if (s.hist) vals.push(s.hist.data[idx]);
-          if (s.bars) vals.push(s.bars.data[idx]);
-          if (s.marks) { const mk=s.marks.find(m=>m.i===idx); vals.push(mk?mk.label:(s.marks.length+' pola')); }
-          return { id: x.id, label: indLabel(x), on: x.on, color: x.color, pane: IND_DEFS[x.type].pane,
-                   vals: vals.map(v => v == null ? '—' : (s.fmt ? s.fmt(v) : fmtP(v))) };
-        })
-      };
-    }
-    /* ---------- legend indikator DI DALAM kanvas ----------
-       Digambar melayang di atas panel harga dan sub-pane, adaptif tema
-       terang/gelap, mendukung desktop & mobile, serta ikon gear parameter. */
-    S.hits = [];
-    const pri = S.inds.filter(x => IND_DEFS[x.type].pane === 'price');
-    const hidSubs = S.inds.filter(x => !x.on && IND_DEFS[x.type].pane === 'sub');
-    const topInds = pri.concat(hidSubs);
-    const vmap = {};
-    if (info && info.inds) info.inds.forEach(x => vmap[x.id] = x);
-    const isLightTheme = typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme === 'light';
-    const legBg = isLightTheme ? 'rgba(255,255,255,0.86)' : 'rgba(14,26,20,0.82)';
-    const indDispLabel = ind => {
-      const d = IND_DEFS[ind.type];
-      if (isMobileView && d && d.abbr) {
-        const ps = d.p.map(x => ind.params[x.k]).join(' ');
-        return d.abbr + (ps ? ' ' + ps : '');
-      }
-      const v = vmap[ind.id];
-      return v ? v.label : indLabel(ind);
-    };
-    const indHasParams = ind => {
-      const d = IND_DEFS[ind.type];
-      return !!(d && Array.isArray(d.p) && d.p.length > 0);
-    };
-    const legOff = 50;   // geser kanan agar tidak menempel pada toolbar alat gambar
-    const x0 = PAD.l + 6 + legOff;
-    let ly = PAD.t + 9;
-    const iconSize = isMobileView ? 18 : 15;
-    const icon = (t, x, y, act, id, col) => {
-      ctx.fillStyle = col || CLR.text; ctx.textAlign = 'left';
-      ctx.fillText(t, x, y);
-      S.hits.push({ x: x - 3, y: y - (isMobileView ? 9 : 7), w: iconSize, h: isMobileView ? 18 : 14, act, id });
-      return x + iconSize;
-    };
-    if (topInds.length) {
-      ctx.font = FONT;
-      if (!S.legendOpen) {
-        const lbl = topInds.length + ' indikator';
-        const w = ctx.measureText(lbl).width;
-        const showMgr = !isMobileView && !!S.onManage;
-        const boxW = Math.min(w + (showMgr ? 46 : 26), plotW() - 4 - legOff);
-        ctx.fillStyle = legBg; ctx.fillRect(x0 - 5, ly - 8, boxW, 16);
-        ctx.strokeStyle = CLR.axis; ctx.lineWidth = 1; ctx.strokeRect(x0 - 5, ly - 8, boxW, 16);
-        icon('\u203A', x0, ly, 'collapse', null, CLR.textHi);
-        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(lbl, x0 + 13, ly);
-        if (showMgr) icon('\u2699', x0 + w + 20, ly, 'manage', null);
-      } else {
-        const maxBoxW = Math.max(80, plotW() - 4 - legOff);
-        const rows = topInds.map(ind => {
-          const v = vmap[ind.id];
-          const nm = indDispLabel(ind);
-          const hasP = indHasParams(ind);
-          const iconsW = (hasP ? 3 : 2) * iconSize;
-          let vals = v ? v.vals.filter(z => z != null).slice(0, isMobileView ? 3 : 4).join(' ') : '';
-          const wn = ctx.measureText(nm).width;
-          let wv = vals ? ctx.measureText(vals).width : 0;
-          if (vals && (26 + wn + wv + iconsW > maxBoxW - 10)) { vals = ''; wv = 0; }
-          const rowW = 26 + wn + (vals ? wv + 6 : 0) + iconsW;
-          return { ind, nm, hasP, vals, wn, wv, rowW };
-        });
-        const hdrLbl = topInds.length + ' indikator';
-        let mw = 13 + ctx.measureText(hdrLbl).width + (S.onManage ? 24 : 8);
-        rows.forEach(r => { mw = Math.max(mw, r.rowW); });
-        const boxW = Math.min(mw + 10, maxBoxW);
-        const boxH = LH * (rows.length + 1) + 4;
-        ctx.fillStyle = legBg; ctx.fillRect(x0 - 6, ly - 9, boxW, boxH);
-        ctx.strokeStyle = CLR.axis; ctx.lineWidth = 1; ctx.strokeRect(x0 - 6, ly - 9, boxW, boxH);
-        icon('\u2039', x0, ly, 'collapse', null, CLR.textHi);
-        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(hdrLbl, x0 + 13, ly);
-        if (S.onManage) icon('\u2699', x0 + 13 + ctx.measureText(hdrLbl).width + 7, ly, 'manage', null);
-        ly += LH;
-        rows.forEach(r => {
-          const ind = r.ind;
-          ctx.globalAlpha = ind.on ? 1 : .48;
-          ctx.fillStyle = ind.color; ctx.fillRect(x0, ly - 1, 9, 2);
-          ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(r.nm, x0 + 14, ly);
-          let ix = x0 + 20 + r.wn;
-          if (r.vals) {
-            ctx.fillStyle = CLR.textHi; ctx.fillText(r.vals, ix, ly);
-            ix += r.wv + 6;
-          }
-          ix = icon(ind.on ? '\u25C9' : '\u25CB', ix, ly, 'eye', ind.id);
-          if (r.hasP) ix = icon('\u2699', ix, ly, 'gear', ind.id);
-          icon('\u2715', ix, ly, 'del', ind.id);
-          ctx.globalAlpha = 1;
-          ly += LH;
-        });
-      }
-    }
-
-    /* label indikator di panel masing-masing (desktop & mobile) */
-    PN.slice(1).forEach(pn => {
-      const ind = pn.ind, v = vmap[ind.id];
-      const nm = indDispLabel(ind);
-      const hasP = indHasParams(ind);
-      const iconsW = (hasP ? 3 : 2) * iconSize;
-      ctx.font = FONT;
-      let vals = v ? v.vals.filter(z => z != null).slice(0, isMobileView ? 3 : 4).join(' ') : '';
-      const wn = ctx.measureText(nm).width;
-      let wv = vals ? ctx.measureText(vals).width : 0;
-      const maxChipW = Math.max(80, plotW() - 4 - legOff);
-      if (vals && (32 + wn + wv + iconsW > maxChipW - 8)) { vals = ''; wv = 0; }
-      const y = pn.top + 9;
-      const wLbl = Math.min(26 + wn + (vals ? wv + 6 : 0) + iconsW + 4, maxChipW);
-      ctx.globalAlpha = ind.on ? 1 : .48;
-      ctx.fillStyle = legBg; ctx.fillRect(PAD.l + legOff, y - 9, wLbl, 17);
-      ctx.strokeStyle = CLR.axis; ctx.lineWidth = 1; ctx.strokeRect(PAD.l + legOff, y - 9, wLbl, 17);
-      ctx.fillStyle = ind.color; ctx.fillRect(PAD.l + legOff + 6, y - 1, 9, 2);
-      ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(nm, PAD.l + legOff + 20, y);
-      let ix = PAD.l + legOff + 26 + wn;
-      if (vals) {
-        ctx.fillStyle = CLR.textHi; ctx.fillText(vals, ix, y);
-        ix += wv + 6;
-      }
-      ix = icon(ind.on ? '\u25C9' : '\u25CB', ix, y, 'eye', ind.id);
-      if (hasP) ix = icon('\u2699', ix, y, 'gear', ind.id);
-      icon('\u2715', ix, y, 'del', ind.id);
-      ctx.globalAlpha = 1;
-    });
-
-    if (S.onInfo) S.onInfo(info);
-  }
-
-  /* ---------- deteksi klik pada objek gambar ---------- */
-  function segDist(px, py, x1, y1, x2, y2) {
-    const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
-    let t = L ? ((px - x1) * dx + (py - y1) * dy) / L : 0;
-    t = Math.max(0, Math.min(1, t));
-    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-  }
-  function drawHit(mx, my) {
-    const pp2 = pricePane(), TOL = 7;
-    for (let gi = S.draws.length - 1; gi >= 0; gi--) {   // yang di atas menang
-      const g = S.draws[gi];
-      const P = g.pts.map(q => ({ x: xAt(q.i), y: yAt(q.p) }));
-      // pegangan lebih dulu
-      for (let k = 0; k < P.length; k++)
-        if (Math.abs(mx - P[k].x) <= 6 && Math.abs(my - P[k].y) <= 6) return { gi, handle: k };
-      const T = g.type;
-      let ok = false;
-      if (T === 'hline') ok = Math.abs(my - P[0].y) <= TOL;
-      else if (T === 'vline') ok = Math.abs(mx - P[0].x) <= TOL;
-      else if (T === 'hray') ok = Math.abs(my - P[0].y) <= TOL && mx >= P[0].x - TOL;
-      else if (T === 'text') ok = Math.abs(my - P[0].y) <= 10 && mx >= P[0].x - 4 && mx <= P[0].x + 120;
-      else if (T === 'brush') { for (let k = 1; k < P.length && !ok; k++) ok = segDist(mx, my, P[k - 1].x, P[k - 1].y, P[k].x, P[k].y) <= TOL; }
-      else if (T === 'rect' || T === 'range' || T === 'ellipse' || T === 'long' || T === 'short') {
-        const x1 = Math.min(P[0].x, P[1].x), x2 = Math.max(P[0].x, P[1].x);
-        const ys = P.map(q => q.y), y1 = Math.min(...ys), y2 = Math.max(...ys);
-        ok = mx >= x1 - TOL && mx <= x2 + TOL && my >= y1 - TOL && my <= y2 + TOL;
-      } else if (T === 'tri' && P.length >= 3) {
-        ok = segDist(mx, my, P[0].x, P[0].y, P[1].x, P[1].y) <= TOL
-          || segDist(mx, my, P[1].x, P[1].y, P[2].x, P[2].y) <= TOL
-          || segDist(mx, my, P[2].x, P[2].y, P[0].x, P[0].y) <= TOL;
-      } else if (T === 'channel' && P.length >= 3) {
-        const dy = P[2].y - ((P[0].y + P[1].y) / 2);
-        ok = segDist(mx, my, P[0].x, P[0].y, P[1].x, P[1].y) <= TOL
-          || segDist(mx, my, P[0].x, P[0].y + dy, P[1].x, P[1].y + dy) <= TOL;
-      } else if (T === 'pitch' && P.length >= 3) {
-        const mid = { x: (P[1].x + P[2].x) / 2, y: (P[1].y + P[2].y) / 2 };
-        const d = { x: mid.x - P[0].x, y: mid.y - P[0].y };
-        ok = segDist(mx, my, P[0].x, P[0].y, P[0].x + d.x * 60, P[0].y + d.y * 60) <= TOL
-          || segDist(mx, my, P[1].x, P[1].y, P[1].x + d.x * 60, P[1].y + d.y * 60) <= TOL
-          || segDist(mx, my, P[2].x, P[2].y, P[2].x + d.x * 60, P[2].y + d.y * 60) <= TOL;
-      } else if (T === 'fib' || T === 'fibext') {
-        const p0 = g.pts[0].p, p1 = g.pts[1].p;
-        const lv = T === 'fib' ? [0, .236, .382, .5, .618, .786, 1] : [0, .618, 1, 1.618, 2.618];
-        const anchor = (T === 'fibext' && g.pts[2]) ? g.pts[2].p : p0;
-        ok = lv.some(f => Math.abs(my - yAt(T === 'fib' ? p0 + (p1 - p0) * f : anchor + (p1 - p0) * f)) <= TOL);
-      } else if (P.length >= 2) {
-        for (let k = 1; k < P.length && !ok; k++) ok = segDist(mx, my, P[k - 1].x, P[k - 1].y, P[k].x, P[k].y) <= TOL;
-        if (!ok && (T === 'ray' || T === 'eline')) {
-          const dx = P[1].x - P[0].x, dy = P[1].y - P[0].y;
-          ok = segDist(mx, my, P[0].x - dx * 300, P[0].y - dy * 300, P[0].x + dx * 300, P[0].y + dy * 300) <= TOL;
-        }
-      }
-      if (ok) return { gi, handle: -1 };
-    }
-    return null;
-  }
-  function defPts(tool, pt) {
-    const d = DRAW_TOOLS.find(t => t.k === tool) || {};
-    return d.need3 ? [pt, { ...pt }, { ...pt }] : [pt, { ...pt }];
-  }
-
-  function hitAt(x, y) { return S.hits.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h); }
-
-  /* ---------- interaksi ---------- */
-  const zoneOf = (x, y) => x > W() - PAD.r ? 'price' : (y > H() - PAD.b ? 'time' : 'plot');
-  const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-
-  cv.addEventListener('mousedown', e => {
-    if (S.dead) return;
-    const p = pos(e);
-    if (hitAt(p.x, p.y)) return;          // klik ikon legend, bukan geser
-    if (zoneOf(p.x, p.y) === 'plot') {
-      const pt = { i: iAt(p.x), p: pAt(p.y) };
-      if (S.tool) {
-        if (S.tool === 'text') {
-          const t = prompt('Teks:');
-          if (t && t.trim()) { S.draws.push({ type: 'text', pts: [pt], text: t.trim().slice(0, 200), color: S.color }); S.sel = S.draws.length - 1; draw(); emitDraws('add'); }
-          return;
-        }
-        if (S.tool === 'hline' || S.tool === 'vline') {
-          S.draws.push({ type: S.tool, pts: [pt], color: S.color }); S.sel = S.draws.length - 1; draw(); emitDraws('add'); return;
-        }
-        S.drawing = { type: S.tool, pts: S.tool === 'brush' ? [pt] : defPts(S.tool, pt), color: S.color };
-        return;
-      }
-      const hit = drawHit(p.x, p.y);      // tanpa alat aktif: pilih & sunting
-      if (hit) {
-        S.sel = hit.gi;
-        S.objDrag = { gi: hit.gi, handle: hit.handle, start: pt, moved: false,
-                      orig: S.draws[hit.gi].pts.map(q => ({ ...q })) };
-        cv.style.cursor = 'move'; draw(); return;
-      }
-      if (S.sel != null) { S.sel = null; draw(); }
-    }
-    S.drag = { zone: zoneOf(p.x, p.y), x: p.x, y: p.y, i0: S.i0, i1: S.i1, yMin: S.yMin, yMax: S.yMax };
-    cv.style.cursor = S.drag.zone === 'price' ? 'ns-resize' : S.drag.zone === 'time' ? 'ew-resize' : 'grabbing';
-  });
-  cv.addEventListener('click', e => {
-    const p = pos(e), hit = hitAt(p.x, p.y);
-    if (!hit) return;
-    e.stopPropagation();
-    if (hit.act === 'collapse') { S.legendOpen = !S.legendOpen; draw(); }
-    else if (hit.act === 'manage') { if (S.onManage) S.onManage(); }
-    else if (hit.act === 'eye') { const i = S.inds.find(z => z.id === hit.id); if (i) { i.on = !i.on; draw(); if (S.onInds) S.onInds(S.inds); } }
-    else if (hit.act === 'gear') {
-      const i = S.inds.find(z => z.id === hit.id);
-      if (i) {
-        const r = cv.getBoundingClientRect();
-        const anchor = { left: r.left + hit.x, top: r.top + hit.y, width: hit.w, height: hit.h, canvasRect: r };
-        if (S.onGear) S.onGear(i, anchor);
-        else if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.openGear === 'function') {
-          window.AvInd.openGear(i, anchor);
-        }
-      }
-    }
-    else if (hit.act === 'del') { S.inds = S.inds.filter(z => z.id !== hit.id); invalidate(); draw(); if (S.onInds) S.onInds(S.inds); }
-  });
-  function onWinMouseUp() {
-    if (S.dead) return;
-    if (S.drawing) {
-      const G = S.drawing; S.drawing = null;
-      const moved = G.type === 'brush' ? G.pts.length > 2
-        : G.pts.some(q => Math.abs(q.i - G.pts[0].i) > 0.01 || Math.abs(q.p - G.pts[0].p) > 1e-9);
-      if (moved || G.type === 'hray') { S.draws.push(G); S.sel = S.draws.length - 1; emitDraws('add'); }
-      draw();
-    }
-    if (S.objDrag) { const m = S.objDrag.moved; S.objDrag = null; cv.style.cursor = 'crosshair'; if (m) emitDraws('edit'); }
-    if (S.drag) { S.drag = null; cv.style.cursor = 'crosshair'; }
-  }
-  window.addEventListener('mouseup', onWinMouseUp);
-  cv.addEventListener('mouseleave', () => { S.cross = null; draw(); });
-  cv.addEventListener('mousemove', e => {
-    if (S.dead) return;
-    const p = pos(e);
-    if (S.drawing) {
-      const pt = { i: iAt(p.x), p: pAt(p.y) }, G = S.drawing;
-      if (G.type === 'brush') { if (G.pts.length < 2000) G.pts.push(pt); }
-      else if (G.pts.length === 3) {
-        G.pts[1] = pt;
-        G.pts[2] = (G.type === 'channel' || G.type === 'tri')
-          ? { i: G.pts[0].i + (pt.i - G.pts[0].i) / 2, p: Math.min(G.pts[0].p, pt.p) - Math.abs(G.pts[0].p - pt.p) * 0.4 }
-          : { i: pt.i, p: pt.p + (G.pts[0].p - pt.p) * 0.5 };
-      } else G.pts[1] = pt;
-      draw(); return;
-    }
-    if (S.objDrag) {
-      const pt = { i: iAt(p.x), p: pAt(p.y) };
-      const G = S.draws[S.objDrag.gi]; if (!G) return;
-      const di = pt.i - S.objDrag.start.i, dp = pt.p - S.objDrag.start.p;
-      if (S.objDrag.handle >= 0) G.pts[S.objDrag.handle] = pt;
-      else G.pts = S.objDrag.orig.map(q => ({ i: q.i + di, p: q.p + dp }));
-      S.objDrag.moved = true;
-      draw(); return;
-    }
-    if (S.drag) {
-      const dx = p.x - S.drag.x, dy = p.y - S.drag.y;
-      if (S.drag.zone === 'plot') {
-        const span = S.drag.i1 - S.drag.i0;
-        const di = -dx / (plotW() / span);
-        S.i0 = S.drag.i0 + di; S.i1 = S.drag.i1 + di; clampX();
-        if (S.yManual && S.drag.yMin != null) {
-          const dp = (dy / pricePane().h) * (S.drag.yMax - S.drag.yMin);
-          if (S.drag.yMin + dp >= 0) { S.yMin = S.drag.yMin + dp; S.yMax = S.drag.yMax + dp; }
-        }
-      } else if (S.drag.zone === 'price') {
-        S.yManual = true;
-        const f = Math.exp(dy / 160);
-        const mid = (S.drag.yMin + S.drag.yMax) / 2, half = (S.drag.yMax - S.drag.yMin) / 2 * f;
-        S.yMin = Math.max(0, mid - half); S.yMax = mid + half;
-      } else {
-        const f = Math.exp(-dx / 220);
-        const span = (S.drag.i1 - S.drag.i0) * f;
-        S.i1 = S.drag.i1; S.i0 = S.i1 - span; clampX();
-      }
-      draw(); return;
-    }
-    if (hitAt(p.x, p.y)) { cv.style.cursor = 'pointer'; S.cross = null; draw(); return; }
-    if (!S.tool && !S.drag) {
-      const hv = drawHit(p.x, p.y);
-      if (hv) { cv.style.cursor = hv.handle >= 0 ? 'nwse-resize' : 'move'; S.cross = null; draw(); return; }
-    }
-    if (barusSentuh()) { S.cross = null; draw(); return; }   // gerakan tiruan sesudah jari dilepas
-    S.cross = zoneOf(p.x, p.y) === 'plot' ? p : null;
-    cv.style.cursor = zoneOf(p.x, p.y) === 'price' ? 'ns-resize' : zoneOf(p.x, p.y) === 'time' ? 'ew-resize' : 'crosshair';
-    draw();
-  });
-  cv.addEventListener('wheel', e => {
-    e.preventDefault();
-    const p = pos(e); const f = e.deltaY > 0 ? 1.12 : 1 / 1.12; const ia = iAt(p.x);
-    S.i0 = ia - (ia - S.i0) * f; S.i1 = ia + (S.i1 - ia) * f; clampX(); draw();
-  }, { passive: false });
-  cv.addEventListener('dblclick', () => { S.yManual = false; autoY(); draw(); });
-  function onWinKeyDown(e) {
-    if (S.dead || !cv.isConnected || cv.offsetParent === null || S.sel == null || !S.draws[S.sel]) return;
-    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
-    const tg = e.target || {};
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') || tg.isContentEditable) return;
-    e.preventDefault(); S.draws.splice(S.sel, 1); S.sel = null; draw(); emitDraws('delete');
-  }
-  window.addEventListener('keydown', onWinKeyDown);
-
-  /* nilai di layar sentuh: tahan untuk melihat, geser sambil ditahan untuk pindah hari, lepas untuk menutup */
-  let touch = null, jedaTahan = 0;
-  const lihat = (cx, cy) => { const p = pos({ clientX: cx, clientY: cy }); S.cross = zoneOf(p.x, p.y) === 'plot' ? p : null; draw(); };
-  const tutupNilai = () => { clearTimeout(jedaTahan); touch = null; if (S.cross) { S.cross = null; draw(); } };
-  cv.addEventListener('grafik-tahan', e => lihat(e.detail.x, e.detail.y));
-  cv.addEventListener('grafik-lepas', tutupNilai);
-  cv.addEventListener('touchstart', e => {
-    const r = cv.getBoundingClientRect();
-    clearTimeout(jedaTahan);
-    if (e.touches.length === 1) {
-      const tx = e.touches[0].clientX - r.left, ty = e.touches[0].clientY - r.top;
-      if (hitAt(tx, ty)) { touch = null; return; }
-      touch = { mode: 'pan', x: tx, y: ty, i0: S.i0, i1: S.i1 };
-      if (!S.tool && !S.drawing) { const t = e.touches[0]; jedaTahan = setTimeout(() => { if (touch && touch.mode === 'pan' && !S.dead) { touch.mode = 'lihat'; lihat(t.clientX, t.clientY); } }, 220); }
-    }
-    else if (e.touches.length === 2) {
-      const d = Math.abs(e.touches[0].clientX - e.touches[1].clientX);
-      touch = { mode: 'pinch', d: Math.max(10, d), mid: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, i0: S.i0, i1: S.i1 };
-    }
-  }, { passive: true });
-  cv.addEventListener('touchmove', e => {
-    if (!touch) return; e.preventDefault();
-    const r = cv.getBoundingClientRect();
-    if (touch.mode === 'lihat') { lihat(e.touches[0].clientX, e.touches[0].clientY); return; }
-    if (touch.mode === 'pan' && Math.hypot(e.touches[0].clientX - r.left - touch.x, e.touches[0].clientY - r.top - touch.y) > 6) clearTimeout(jedaTahan);
-    if (touch.mode === 'pan' && e.touches.length === 1) {
-      const x = e.touches[0].clientX - r.left, span = touch.i1 - touch.i0;
-      const di = -(x - touch.x) / (plotW() / span);
-      S.i0 = touch.i0 + di; S.i1 = touch.i1 + di; clampX(); draw();
-    } else if (touch.mode === 'pinch' && e.touches.length === 2) {
-      const d = Math.max(10, Math.abs(e.touches[0].clientX - e.touches[1].clientX));
-      const f = touch.d / d;
-      const ia = touch.i0 + (touch.mid - PAD.l) / (plotW() / (touch.i1 - touch.i0));
-      S.i0 = ia - (ia - touch.i0) * f; S.i1 = ia + (touch.i1 - ia) * f; clampX(); draw();
-    }
-  }, { passive: false });
-  cv.addEventListener('touchend', tutupNilai);
-  cv.addEventListener('touchcancel', tutupNilai);
-
-  /* ---------- API ---------- */
-  function fit(bars) {
-    const n = S.data ? S.data.close.length : 0;
-    const span = bars ? Math.min(n, bars) : n;
-    const padR = n > 0 ? Math.max(2, Math.min(4, Math.round(span * 0.03))) : 0;
-    S.i1 = n + padR; S.i0 = n - span; S.yManual = false; clampX(); draw();
-  }
-  function fit1D(bufLen, totalN) {
-    S.i0 = bufLen || 0;
-    S.i1 = totalN || (S.data ? S.data.close.length : 0);
-    S.yManual = false; clampX(); draw();
-  }
-  function setData(D, key) {
-    S.data = D; S.cacheKey = key || String(D.close.length);
-    invalidate();
-    const n = D.close.length;
-    const span = Math.min(n, 180);
-    const padR = n > 0 ? Math.max(2, Math.min(4, Math.round(span * 0.03))) : 0;
-    S.i1 = n + padR; S.i0 = Math.max(0, n - span);
-    S.yManual = false; clampX(); draw();
-  }
-  function addInd(type, params) {
-    const d = IND_DEFS[type]; if (!d) return null;
-    const P = indClampParams(type, params, null);
-    const nMA = S.inds.filter(x => x.type === 'ma' || x.type === 'ema').length;
-    const color = (type === 'ma' || type === 'ema') ? MA_COLORS[nMA % MA_COLORS.length] : d.color;
-    const ind = { id: 'i' + (S.seq++), type, params: P, on: true, color };
-    S.inds.push(ind); invalidate(); draw();
-    if (S.onInds) S.onInds(S.inds);
-    return ind;
-  }
-  function removeInd(id) { S.inds = S.inds.filter(x => x.id !== id); invalidate(); draw(); if (S.onInds) S.onInds(S.inds); }
-  function toggleInd(id) { const x = S.inds.find(y => y.id === id); if (x) { x.on = !x.on; draw(); if (S.onInds) S.onInds(S.inds); } }
-  function clearInds() { S.inds = []; invalidate(); draw(); if (S.onInds) S.onInds(S.inds); }
-
-  const ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => draw()) : null;
-  if (ro) ro.observe(cv);
-  window.addEventListener('resize', draw);
-
-  function updateInd(id, params) {
-    const x = S.inds.find(z => z.id === id); if (!x) return;
-    x.params = indClampParams(x.type, params, x.params);
-    invalidate(); draw(); if (S.onInds) S.onInds(S.inds);
-  }
-  function setAllVisible(v) { S.inds.forEach(x => x.on = v); draw(); if (S.onInds) S.onInds(S.inds); }
-  return {
-    setData, fit, fit1D, draw, addInd, removeInd, toggleInd, clearInds, updateInd, setAllVisible,
-    setLegendOpen: v => { S.legendOpen = v; draw(); },
-    setTool: t => { S.tool = t; if (t) S.sel = null; draw(); },
-    setColor: c => { S.color = c; if (S.sel != null && S.draws[S.sel]) { S.draws[S.sel].color = c; draw(); emitDraws('color'); } },
-    deleteSelected: () => { if (S.sel != null && S.draws[S.sel]) { S.draws.splice(S.sel, 1); S.sel = null; draw(); emitDraws('delete'); } },
-    clearDraws: () => { S.draws = []; S.drawing = null; S.sel = null; draw(); emitDraws('clear'); },
-    setDraws: list => { S.draws = Array.isArray(list) ? list : []; S.drawing = null; S.sel = null; S.objDrag = null; draw(); },
-    draws: () => S.draws,
-    xyOf: pt => ({ x: xAt(pt.i), y: yAt(pt.p) }),
-    selected: () => S.sel,
-    onManage: f => { S.onManage = f; },
-    onGear: f => { S.onGear = f; },
-    inds: () => S.inds,
-    setType: t => { S.type = t; draw(); },
-    getType: () => S.type,
-    setLog: v => { S.logY = v; S.yManual = false; draw(); },
-    isLog: () => S.logY,
-    destroy: () => {
-      S.dead = true;
-      window.removeEventListener('mouseup', onWinMouseUp);
-      window.removeEventListener('keydown', onWinKeyDown);
-      window.removeEventListener('resize', draw);
-      if (ro) ro.disconnect();
-    },
-    state: S,
-  };
-}
-
 
 /* boot dijalankan terakhir agar seluruh const (IND_DEFS, dsb) sudah terinisialisasi */
 
@@ -14223,7 +12791,8 @@ const TAX = {
       if (atr[i] == null) { up.push(null); dn.push(null); dir.push(1); st.push(null); continue; }
       const mid = (h[i] + l[i]) / 2;
       let u = mid + mult * atr[i], d = mid - mult * atr[i];
-      if (i > 0 && up[i - 1] != null) { u = (c[i - 1] > up[i - 1]) ? Math.max(u, up[i - 1]) : u; d = (c[i - 1] < dn[i - 1]) ? Math.min(d, dn[i - 1]) : d; }
+      // batas atas hanya boleh turun dan batas bawah hanya boleh naik, sampai harga menembusnya
+      if (i > 0 && up[i - 1] != null) { u = c[i - 1] > up[i - 1] ? u : Math.min(u, up[i - 1]); d = c[i - 1] < dn[i - 1] ? d : Math.max(d, dn[i - 1]); }
       up.push(u); dn.push(d);
       const pd = i > 0 ? dir[i - 1] : 1;
       const nd = c[i] > u ? 1 : c[i] < d ? -1 : pd;
@@ -14232,18 +12801,20 @@ const TAX = {
     return { st, dir };
   },
   psar(h, l, step, max) {
-    const n = h.length, o = new Array(n).fill(null);
-    let bull = true, af = step, ep = h[0], sar = l[0];
-    for (let i = 1; i < n; i++) {
-      sar = sar + af * (ep - sar);
-      if (bull) {
-        if (l[i] < sar) { bull = false; sar = ep; ep = l[i]; af = step; }
-        else if (h[i] > ep) { ep = h[i]; af = Math.min(max, af + step); }
+    const o = new Array(h.length).fill(null), ada = []; for (let i = 0; i < h.length; i++) if (h[i] != null && l[i] != null) ada.push(i);
+    if (ada.length < 2) return o;
+    const [a, b] = ada, turunAwal = l[a] - l[b] > 0 && l[a] - l[b] > h[b] - h[a];
+    let naik = !turunAwal, af = step, ep = naik ? h[b] : l[b], sar = naik ? l[a] : h[a];
+    for (let q = 1; q < ada.length; q++) {
+      const i = ada[q], H = h[i], L = l[i], H1 = q > 1 ? h[ada[q - 1]] : h[b], L1 = q > 1 ? l[ada[q - 1]] : l[b];
+      if (naik ? L <= sar : H >= sar) {
+        naik = !naik; sar = naik ? Math.min(ep, L1, L) : Math.max(ep, H1, H); o[i] = sar;
+        af = step; ep = naik ? H : L;
       } else {
-        if (h[i] > sar) { bull = true; sar = ep; ep = h[i]; af = step; }
-        else if (l[i] < ep) { ep = l[i]; af = Math.min(max, af + step); }
+        o[i] = sar;
+        if (naik ? H > ep : L < ep) { ep = naik ? H : L; af = Math.min(max, af + step); }
       }
-      o[i] = sar;
+      sar += af * (ep - sar); sar = naik ? Math.min(sar, L1, L) : Math.max(sar, H1, H);
     }
     return o;
   },
