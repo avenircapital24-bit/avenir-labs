@@ -158,7 +158,7 @@ class Ai extends Modul
             'kunci' => app(OpenRouterService::class)->isConfigured(), 'tanggal' => $this->data->hari($tanggal), 'emiten' => $emiten, 'pilihan' => Setelan::CAKUPAN,
             'daftarModel' => collect(config('proyeksi.model'))->map(fn ($m, $k) => ['id' => $k] + $m)->values()->all(), 'hargaDibaca' => $this->data->hari(config('proyeksi.harga_dibaca')),
             'terpakai' => round(AgenProyeksi::terpakai(), 4), 'n' => (int) $r->n, 'jadi' => (int) $r->jadi, 'tolak' => (int) $r->tolak, 'gagal' => (int) $r->gagal, 'rata' => $rata === null ? null : (float) $rata,
-            'perkiraan' => AgenProyeksi::PERKIRAAN, 'rekam' => app(RekamJejak::class)->ringkas(), 'minDinilai' => config('proyeksi.min_dinilai'), 'aturanLewat' => now()->toDateString() > config('proyeksi.aturan_sampai'),
+            'perkiraan' => AgenProyeksi::PERKIRAAN, 'maksKeluar' => config('proyeksi.maks_token_keluar'), 'rekam' => app(RekamJejak::class)->ringkas(), 'minDinilai' => config('proyeksi.min_dinilai'), 'aturanLewat' => now()->toDateString() > config('proyeksi.aturan_sampai'),
             'akhir' => DB::table('proyeksi_harga')->orderByDesc('id')->limit(12)->get(['kode', 'tanggal', 'status', 'gagal', 'biaya_usd', 'model'])->map(fn ($x) => ['kode' => $x->kode, 'day' => $this->data->hari($x->tanggal), 'status' => $x->status, 'sebab' => (string) $x->gagal, 'biaya' => (float) $x->biaya_usd, 'model' => $x->model])->all(),
         ];
     }

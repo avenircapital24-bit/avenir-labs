@@ -39,6 +39,9 @@ return [
 
     // Auto rejection papan Utama, Pengembangan, dan Ekonomi Baru. ARB 7% berlaku sampai 30 Juni 2027 (SK Direksi BEI Kep-00186/BEI/12-2026).
     // Sesudah tanggal itu admin diingatkan untuk mencocokkannya lagi.
+    // Papan Pemantauan Khusus dan Akselerasi tidak diproyeksikan.
     'arb_persen' => (float) env('PROYEKSI_ARB_PERSEN', 7),
+    // Emiten yang papannya tidak tercatat bisa saja ada di papan khusus, jadi batas naiknya dipakai yang lebih ketat
+    'ara_papan_tak_diketahui' => 10,
     'aturan_sampai' => env('PROYEKSI_ATURAN_SAMPAI', '2027-06-30'),
 ];

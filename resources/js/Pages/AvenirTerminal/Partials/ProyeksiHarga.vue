@@ -100,8 +100,9 @@ onBeforeUnmount(() => { window.removeEventListener('emiten-switched', ganti); wi
         <div class="t">Proyeksi Harga AI<Keterangan nama="Proyeksi Harga AI">
           <p>Dibuat sekali sesudah penutupan tiap sesi, lalu tidak diubah lagi.</p>
           <p><b>Kisaran harga</b> dihitung dari gerak harian 60 sesi terakhir. Kalau geraknya tetap seperti itu, sekitar 8 dari 10 kali harga berakhir di dalam kisaran.</p>
-          <p><b>Arah dan alasannya</b> ditimbang model AI dari angka teknikal dan tulisan Avenir. AI tidak menulis harganya.</p>
+          <p><b>Arah dan alasannya</b> ditimbang model AI dari angka teknikal dan tulisan Avenir. Harga dan kalimatnya dari sistem, bukan tulisan AI.</p>
           <p><b>Batal</b>: kalau ditutup melewati level itu, pandangan ini tidak berlaku lagi.</p>
+          <p v-if="p?.papan">Papan {{ p.papan }} menurut catatan emiten di situs. Perpindahan ke Papan Pemantauan Khusus belum tercatat otomatis.</p>
           <p v-if="p">Model: {{ p.model }}.</p>
         </Keterangan></div>
         <div v-if="p" class="h">Data sampai {{ tgl(p.tanggal) }}</div>
@@ -109,6 +110,10 @@ onBeforeUnmount(() => { window.removeEventListener('emiten-switched', ganti); wi
 
       <p v-if="!p" class="prj-kosong">Belum ada proyeksi untuk {{ kode }}.</p>
       <template v-else>
+        <p v-if="p.henti?.tercatat" class="prj-awas">Tidak ada transaksi sejak {{ tgl(p.henti.sejak) }}, {{ p.henti.sesi }} sesi. Kemungkinan sahamnya disuspensi, jadi proyeksi ini jangan dipakai.</p>
+        <p v-else-if="p.henti" class="prj-awas">Harga terbaru emiten ini belum masuk. Data terakhirnya {{ tgl(p.henti.sejak) }}.</p>
+        <p v-if="p.aksi === 'disetarakan'" class="prj-awas redup">Ada stock split atau aksi korporasi sesudah proyeksi ini. Semua levelnya sudah disetarakan dengan harga sekarang.</p>
+        <p v-else-if="p.aksi" class="prj-awas">Harganya berubah karena aksi korporasi yang belum bisa disetarakan. Angka di bawah masih memakai harga lama.</p>
         <p v-if="p.tembus" class="prj-awas">Pandangan ini sudah batal sejak {{ tgl(p.tembus) }}.</p>
         <p v-else-if="p.sesi_lewat" class="prj-awas redup">Sudah lewat {{ p.sesi_lewat }} sesi sejak proyeksi ini dibuat.</p>
 
@@ -139,7 +144,7 @@ onBeforeUnmount(() => { window.removeEventListener('emiten-switched', ganti); wi
         </div>
 
         <div class="prj-alasan">
-          <div><h4>Teknikal</h4><ul><li v-for="(a, i) in p.teknikal" :key="i">{{ a.teks }}<span class="prj-acuan"><em v-for="x in a.acuan" :key="x.l">{{ x.l }} <b>{{ nilai(x) }}</b></em></span></li></ul></div>
+          <div><h4>Teknikal</h4><ul><li v-for="(a, i) in p.teknikal" :key="i">{{ a.teks }}<span v-if="a.acuan.length" class="prj-acuan"><em v-for="x in a.acuan" :key="x.l">{{ x.l }} <b>{{ nilai(x) }}</b></em></span></li></ul></div>
           <div><h4>Tesis Avenir</h4>
             <ul v-if="p.tesis.length"><li v-for="(a, i) in p.tesis" :key="i">{{ a.teks }}<component :is="contoh ? 'span' : 'a'" class="prj-sumber" v-bind="contoh ? {} : { href: a.url, target: '_blank', rel: 'noopener' }">{{ a.judul }}, {{ tgl(a.tanggal) }}</component></li></ul>
             <p v-else>{{ p.tesis_status === 'belum_ada' ? 'Belum ada tesis Avenir untuk emiten ini. Proyeksinya cuma dari teknikal.' : 'Tulisan Avenir tentang emiten ini belum memberi alasan yang jelas ke satu arah.' }}</p>
@@ -160,6 +165,7 @@ onBeforeUnmount(() => { window.removeEventListener('emiten-switched', ganti); wi
           </table>
           <p v-else>Belum ada proyeksi yang jatuh tempo.</p>
         </div>
+        <p v-if="!p.papan" class="prj-kaki">Papan pencatatannya belum diketahui, jadi batas naik hariannya dipakai yang lebih ketat, 10%.</p>
         <p class="prj-kaki">Proyeksi AI untuk informasi, bukan rekomendasi beli atau jual. Harga bisa bergerak di luar kisaran.</p>
       </template>
     </div>

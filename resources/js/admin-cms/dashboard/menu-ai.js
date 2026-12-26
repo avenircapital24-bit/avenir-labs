@@ -51,12 +51,16 @@ L.aiaudit = {
 const PR = () => K('ai').proyeksi, usd = v => `US$${nf(v, v && v < .1 ? 4 : 2)}`, modelPr = id => PR().daftarModel.find(m => m.id === id) || { nama: id, masuk: 0, keluar: 0 };
 const STATUS_PR = { selesai: ['Jadi', 'diam'], ditolak: ['Jawabannya ditolak', 'warn'], gagal: ['Layanan gagal', 'down'], jalan: ['Sedang diproses', ''] };
 /* Satu proyeksi: rata-rata 30 hari terakhir kalau sudah ada, selain itu perkiraan dari panjang bahannya */
-const biayaPr = (m, premium, rata) => rata ?? ((premium ? PR().perkiraan.premium : PR().perkiraan.ringkas) * m.masuk + PR().perkiraan.keluar * m.keluar) / 1e6;
+const biayaPr = (m, premium, rata) => rata ?? ((premium ? PR().perkiraan.penuh : PR().perkiraan.ringkas) * m.masuk + PR().perkiraan.keluar * m.keluar) / 1e6;
 const sebulanPr = d => Math.min(d.emiten[d.cakupan], d.batas_hari) * 21 * biayaPr(modelPr(d.model), d.teks_premium, d.rata);
+/* Kalau tiap jawaban sepanjang batasnya. Bahannya juga dianggap paling panjang, karena tulisan gratis dikirim lengkap. */
+const maksPr = d => { const m = modelPr(d.model); return (d.perkiraan.penuh * m.masuk + d.maksKeluar * m.keluar) / 1e6; };
+const semuaPr = d => { const n = d.emiten.semua * 21; return `Sekitar ${usd(n * biayaPr(modelPr(d.model), d.teks_premium, d.rata))} sebulan untuk ${nf(d.emiten.semua)} emiten, paling tinggi ${usd(n * maksPr(d))} kalau jawabannya selalu panjang<small> Ini perkiraan. Agent berhenti sendiri di ${usd(d.batas_bulan)} sebulan atau ${nf(d.batas_hari)} proyeksi sehari, mana yang lebih dulu</small>`; };
+const KIRIM_PR = 'Riset dan artikel gratis dikirim lengkap, karena isinya memang terbuka.';
 function proyeksiAi() {
   const d = PR(), m = modelPr(d.model), manual = d.cakupan === 'manual';
   const lewat = !d.kunci ? 'Kunci OpenRouter belum diisi. Isi dulu di Web Settings, bagian Model AI.' : d.aturanLewat ? 'Batas auto rejection di setelan sudah lewat masa berlakunya. Minta developer mencocokkannya dengan aturan BEI terbaru.' : '';
-  const setelan = facts([['Cakupan', esc(d.pilihan[d.cakupan])], ['Model', `${esc(m.nama)}<small> ${usd(m.masuk)} masuk, ${usd(m.keluar)} keluar per 1 juta token</small>`], ['Batas biaya sebulan', usd(d.batas_bulan)], ['Batas sehari', `${nf(d.batas_hari)} proyeksi`], ['Isi tulisan premium', d.teks_premium ? tag('Dikirim ke penyedia AI', 'warn') : 'Cuma judul dan ringkasan publiknya'], ['Data harga terakhir', d.tanggal == null ? 'Belum ada' : thn(d.tanggal)]]);
+  const setelan = facts([['Cakupan', esc(d.pilihan[d.cakupan])], ['Model', `${esc(m.nama)}<small> ${usd(m.masuk)} masuk, ${usd(m.keluar)} keluar per 1 juta token</small>`], ['Batas biaya sebulan', usd(d.batas_bulan)], ['Batas sehari', `${nf(d.batas_hari)} proyeksi`], ['Kalau semua emiten', semuaPr(d)], ['Tulisan gratis', 'Isi lengkapnya dikirim ke penyedia AI'], ['Tulisan premium', d.teks_premium ? tag('Isi lengkapnya dikirim ke penyedia AI', 'warn') : 'Cuma judul dan ringkasan publiknya yang dikirim'], ['Data harga terakhir', d.tanggal == null ? 'Belum ada' : thn(d.tanggal)]]);
   const tombol = (d.aktif ? B('Matikan', 'kel:pr.mati:x') : B('Nyalakan', 'open:yakin:pr.nyala:x', 'main')) + B('Ubah setelan', 'open:form:proyeksi') + (d.aktif ? B('Jalankan satu emiten', 'open:form:proyeksisatu') : '');
   return figs([['Status', d.aktif ? 'Menyala' : 'Mati', d.aktif ? esc(d.pilihan[d.cakupan]) : 'member nggak melihat apa pun'], ['Biaya bulan ini', usd(d.terpakai), `dari batas ${usd(d.batas_bulan)}`], ['Perkiraan sebulan', manual ? '-' : usd(sebulanPr(d)), manual ? 'cuma dijalankan admin' : `${nf(d.emiten[d.cakupan])} emiten, 21 sesi`], ['Proyeksi bulan ini', nf(d.jadi), `${nf(d.tolak)} ditolak, ${nf(d.gagal)} gagal`]])
     + grid(sec('Setelan', lewat ? `<span class="warn">${lewat}</span>` : '', `${setelan}<div class="alat" style="margin:12px 0 0">${tombol}</div>`, '', 'w6')
@@ -66,8 +70,8 @@ function proyeksiAi() {
 YAKIN['pr.nyala'] = () => {
   const d = PR();
   return d && {
-    judul: 'Nyalakan agent proyeksi?', isi: `Tiap proyeksi dibayar lewat akun OpenRouter Avenir. Yang dikirim ke penyedia modelnya: angka teknikal dan ${d.teks_premium ? '<b>isi riset dan artikel premium</b>' : 'judul serta ringkasan publik tulisan Avenir'}. Data member nggak ikut. Hasilnya langsung terlihat member yang punya akses Terminal.`,
-    fakta: [['Cakupan', esc(d.pilihan[d.cakupan])], ['Model', esc(modelPr(d.model).nama)], ['Perkiraan sebulan', d.cakupan === 'manual' ? 'Sesuai yang dijalankan admin' : usd(sebulanPr(d))], ['Berhenti sendiri di', `${usd(d.batas_bulan)} sebulan`]],
+    judul: 'Nyalakan agent proyeksi?', isi: `Tiap proyeksi dibayar lewat akun OpenRouter Avenir. Yang dikirim ke penyedia modelnya: angka teknikal, isi lengkap riset dan artikel gratis, dan ${d.teks_premium ? '<b>isi lengkap yang premium</b>' : 'judul serta ringkasan publik yang premium'}. Data member nggak ikut. Hasilnya langsung terlihat member yang punya akses Terminal.`,
+    fakta: [['Cakupan', esc(d.pilihan[d.cakupan])], ['Model', esc(modelPr(d.model).nama)], ['Perkiraan sebulan', d.cakupan === 'manual' ? 'Sesuai yang dijalankan admin' : `${usd(sebulanPr(d))}, paling tinggi ${usd(Math.min(d.emiten[d.cakupan], d.batas_hari) * 21 * maksPr(d))}`], ['Berhenti sendiri di', `${usd(d.batas_bulan)} sebulan`]],
     tombol: 'Nyalakan', lakukan: () => change('proyeksi.nyala', { aktif: true }, 'Agent proyeksi harga dinyalakan', 'Sistem', () => { PR().aktif = true; }),
   };
 };
@@ -78,7 +82,7 @@ F.proyeksi = {
     { k: 'cakupan', l: 'Cakupan', t: 'select', w: 1, d: d.cakupan, o: Object.entries(d.pilihan).map(([k, l]) => [k, k === 'manual' ? l : `${l} (${nf(d.emiten[k])})`]) },
     { k: 'model', l: 'Model', t: 'select', w: 1, d: d.model, o: d.daftarModel.map(m => [m.id, `${m.nama}, sekitar ${usd(biayaPr(m, d.teks_premium) * 1000)} per 1.000 proyeksi`]), h: `Harga dibaca di OpenRouter ${thn(d.hargaDibaca)}` },
     { k: 'batas_bulan', l: 'Batas biaya sebulan, US$', t: 'angka', s: 1, w: 1, min: .1, maks: 500, d: d.batas_bulan }, { k: 'batas_hari', l: 'Batas proyeksi sehari', t: 'angka', s: 1, w: 1, min: 1, maks: 1000, bulat: 1, d: d.batas_hari },
-    { k: 'teks_premium', l: 'Kirim isi tulisan premium', t: 'switch', d: d.teks_premium, h: 'Isi riset dan artikel berbayar keluar dari situs ke penyedia AI. Nyalakan cuma kalau CEO sudah setuju.' }]; },
+    { k: 'teks_premium', l: 'Kirim isi tulisan premium', t: 'switch', d: d.teks_premium, h: `${KIRIM_PR} Kalau ini dinyalakan, isi yang berbayar juga keluar dari situs ke penyedia AI. Nyalakan cuma kalau CEO sudah setuju.` }]; },
   simpan: v => ({ nama: 'proyeksi.atur', data: v, pesan: 'Setelan proyeksi harga disimpan', jenis: 'Sistem', fn: () => Object.assign(PR(), v.model !== PR().model || v.teks_premium !== PR().teks_premium ? { rata: null } : {}, v) }),
 };
 F.proyeksisatu = {

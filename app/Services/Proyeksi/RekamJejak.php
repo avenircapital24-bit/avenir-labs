@@ -35,19 +35,21 @@ class RekamJejak
     private function hitung(string $kode, string $dari, string $sampai, array $hasil, array $h): array
     {
         $kosong = ['harga' => null, 'arah_benar' => null, 'dalam_kisaran' => null, 'meleset_persen' => null, 'patokan_persen' => null];
-        $rows = DB::table('stock_prices')->where('kode', $kode)->whereBetween('date', [$dari, $sampai])->where('close', '>', 0)->orderBy('date')->get(['date', 'close', 'volume']);
+        $rows = DB::table('stock_prices')->where('kode', $kode)->whereBetween('date', [$dari, $sampai])->where('close', '>', 0)->orderBy('date')->get(['date', 'close', 'volume', 'last_price', 'listed_shares', 'source']);
         $akhir = $rows->last();
         if (! $akhir || substr((string) $akhir->date, 0, 10) !== $sampai || ! $akhir->volume) {
             return ['dilewati' => 'Tidak ada transaksi di hari penilaian'] + $kosong;
         }
-        $lalu = (float) $hasil['harga'];
-        foreach ($rows as $r) {
-            if (AturanBursa::janggal($lalu, (float) $r->close)) {
-                return ['dilewati' => 'Harga berubah karena aksi korporasi'] + $kosong;
-            }
-            $lalu = (float) $r->close;
+        // Harga sesudah split disetarakan dulu dengan skala waktu proyeksinya dibuat
+        $b = $rows->map(fn ($r) => AksiKorporasi::baris($r))->all();
+        if ($b[0]['t'] !== $dari) {
+            array_unshift($b, ['t' => $dari, 'c' => (float) $hasil['harga']]);
         }
-        $nyata = (float) $akhir->close;
+        $f = AksiKorporasi::pembagi($b)[0];
+        if ($f === null) {
+            return ['dilewati' => 'Harga berubah karena aksi korporasi yang tidak bisa disetarakan'] + $kosong;
+        }
+        $nyata = round((float) $akhir->close * self::skala((float) $hasil['harga'], $b[0]['c'] / $f), 2);
         $gerak = $nyata / $hasil['harga'] - 1;
         $datar = Teknikal::datar($hasil['sigma'], $h['sesi']);
 
@@ -57,6 +59,12 @@ class RekamJejak
             'dalam_kisaran' => $nyata >= $h['bawah'] && $nyata <= $h['atas'],
             'meleset_persen' => round(abs($h['tengah'] / $nyata - 1) * 100, 3), 'patokan_persen' => round(abs($hasil['harga'] / $nyata - 1) * 100, 3),
         ];
+    }
+
+    /** Berapa kali harga waktu proyeksi dibuat dibanding harga yang sama di skala sekarang. 1 kalau tidak ada split. */
+    public static function skala(float $dulu, float $kini): float
+    {
+        return AturanBursa::janggal($dulu, $kini) || AturanBursa::janggal($kini, $dulu) ? $dulu / $kini : 1.0;
     }
 
     /** @return list<array> satu baris per horizon */

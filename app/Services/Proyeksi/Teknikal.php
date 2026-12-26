@@ -22,31 +22,47 @@ class Teknikal
     public function untuk(string $kode, string $tanggal): array
     {
         $rows = DB::table('stock_prices')->where('kode', $kode)->where('date', '<=', $tanggal)->where('close', '>', 0)->where('volume', '>', 0)
-            ->orderByDesc('date')->limit(self::RIWAYAT)->get(['date', 'open', 'high', 'low', 'close', 'volume', 'value', 'foreign_net'])->reverse()->values();
+            ->orderByDesc('date')->limit(self::RIWAYAT)->get(['date', 'open', 'high', 'low', 'close', 'volume', 'value', 'foreign_net', 'last_price', 'listed_shares', 'source'])->reverse()->values();
         if ($rows->isEmpty() || substr((string) $rows->last()->date, 0, 10) !== $tanggal) {
             return ['ok' => false, 'sebab' => 'Tidak ada transaksi di sesi terakhir'];
         }
-        $papan = strtolower((string) DB::table('tickers')->where('symbol', $kode)->value('papan_pencatatan'));
-        if (str_contains($papan, 'pemantauan') || str_contains($papan, 'akselerasi')) {
-            return ['ok' => false, 'sebab' => 'Papan ini punya batas harga sendiri'];
+        $papan = self::papan($kode);
+        if ($papan !== null && preg_match('/pemantauan|akselerasi/i', $papan)) {
+            return ['ok' => false, 'sebab' => "Tercatat di Papan $papan, yang punya batas harga sendiri. Kalau sudah pindah, perbarui papannya di Profil Emiten"];
         }
 
         return $this->hitung($rows->map(function ($r) {
             $c = (float) $r->close;
 
-            return ['t' => substr((string) $r->date, 0, 10), 'c' => $c, 'h' => max($c, (float) $r->high ?: $c), 'l' => min($c, (float) $r->low ?: $c), 'v' => (float) $r->volume, 'n' => (float) ($r->value ?: $c * $r->volume), 'f' => $r->foreign_net === null ? null : (float) $r->foreign_net];
-        })->all());
+            // foreign_net dicatat dalam lembar saham, jadi dikali harga penutupannya
+            return AksiKorporasi::baris($r) + ['h' => max($c, (float) $r->high ?: $c), 'l' => min($c, (float) $r->low ?: $c), 'v' => (float) $r->volume, 'n' => (float) ($r->value ?: $c * $r->volume), 'f' => $r->foreign_net === null ? null : $r->foreign_net * $c];
+        })->all(), $papan);
     }
 
-    public function hitung(array $b): array
+    /**
+     * Papan pencatatan yang tersimpan: isian Profil Emiten, atau daftar emiten bawaan situs. null kalau tidak ada.
+     * Keduanya tidak bertanggal dan tidak ikut berubah sendiri waktu BEI memindahkan emitennya.
+     */
+    public static function papan(string $kode): ?string
     {
-        for ($i = count($b) - 1; $i > 0; $i--) {
-            if (AturanBursa::janggal($b[$i - 1]['c'], $b[$i]['c'])) {
-                $b = array_slice($b, $i);
+        $t = DB::table('tickers')->where('symbol', $kode)->first(['papan_pencatatan', 'company_profile']);
+        $p = trim((string) ($t->papan_pencatatan ?? '')) ?: (json_decode((string) ($t->company_profile ?? ''), true)['papan_pencatatan'] ?? null);
+
+        return is_string($p) && preg_match('/utama|pengembangan|ekonomi baru|pemantauan|akselerasi/i', $p) ? trim(preg_replace('/^papan\s+/i', '', trim($p))) : null;
+    }
+
+    public function hitung(array $b, ?string $papan = null): array
+    {
+        // Harga sebelum split disetarakan. Yang tidak bisa dijelaskan dibuang, jadi hitungannya mulai sesudahnya.
+        $setara = [];
+        foreach (AksiKorporasi::pembagi($b) as $i => $f) {
+            if ($f === null) {
                 $putus = true;
-                break;
+            } else {
+                $setara[] = ['c' => $b[$i]['c'] / $f, 'h' => $b[$i]['h'] / $f, 'l' => $b[$i]['l'] / $f, 'v' => $b[$i]['v'] * $f] + $b[$i];
             }
         }
+        $b = $setara;
         $n = count($b);
         if ($n < config('proyeksi.min_sesi')) {
             return ['ok' => false, 'sebab' => isset($putus) ? 'Harga lamanya belum disesuaikan dengan aksi korporasi' : 'Riwayat harganya belum cukup'];
@@ -88,15 +104,15 @@ class Teknikal
         ];
         $ukuran = array_map(fn ($u) => ['l' => $u[0], 'v' => $u[2] === 'harga' ? AturanBursa::bulat($u[1]) : round($u[1], $u[2] === 'uang' ? 0 : 2), 'j' => $u[2]], array_filter($ukuran, fn ($u) => $u[1] !== null));
 
-        return ['ok' => true, 'tanggal' => end($b)['t'], 'harga' => (int) round($harga), 'sigma' => round($sigma, 6), 'atr' => round($atr, 2), 'nilai' => round($nilai), 'sesi' => $n, 'putus' => isset($putus), 'ukuran' => $ukuran, 'level' => $this->level($b, $harga, $atr, $ma(20), $ma(50))];
+        return ['ok' => true, 'tanggal' => end($b)['t'], 'harga' => (int) round($harga), 'sigma' => round($sigma, 6), 'atr' => round($atr, 2), 'nilai' => round($nilai), 'sesi' => $n, 'papan' => $papan, 'ukuran' => $ukuran, 'level' => $this->level($b, $harga, $atr, $ma(20), $ma(50))];
     }
 
     /** Kisaran dan tiga skenario satu horizon. Condong -2 sampai 2 dari model, selebihnya hitungan. */
-    public static function kisaran(int $harga, float $sigma, int $sesi, int $condong): array
+    public static function kisaran(int $harga, float $sigma, int $sesi, int $condong, bool $ketat = false): array
     {
         $s = $sigma * sqrt($sesi);
         $tengah = $condong * self::GESER * $s;
-        [$min, $max] = AturanBursa::batas($harga, $sesi);
+        [$min, $max] = AturanBursa::batas($harga, $sesi, $ketat);
         $p = fn (float $x) => max($min, min($max, AturanBursa::bulat($harga * exp($tengah + $x * $s))));
 
         return ['sesi' => $sesi, 'condong' => $condong, 'bawah' => $p(-self::Z), 'dasar_bawah' => $p(-self::Z_DASAR), 'tengah' => $p(0), 'dasar_atas' => $p(self::Z_DASAR), 'atas' => $p(self::Z)];
