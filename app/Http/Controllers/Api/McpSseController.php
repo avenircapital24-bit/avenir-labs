@@ -43,6 +43,44 @@ class McpSseController extends Controller
     ];
 
     /**
+     * Verifikasi otentikasi MCP (fail-closed jika MCP_SECRET_KEY kosong atau token tidak valid)
+     */
+    protected function authenticateMcp(Request $request, array $headers = []): ?\Illuminate\Http\JsonResponse
+    {
+        $expectedToken = config('services.mcp.secret') ?: env('MCP_SECRET_KEY');
+
+        if (empty($expectedToken)) {
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => null,
+                'error' => [
+                    'code' => -32001,
+                    'message' => 'Unauthorized: MCP_SECRET_KEY belum dikonfigurasi di server.',
+                ],
+            ], 401, $headers);
+        }
+
+        $providedToken = $request->bearerToken()
+            ?: $request->header('X-MCP-KEY')
+            ?: $request->header('X-API-KEY')
+            ?: $request->query('token')
+            ?: $request->header('mcp-token');
+
+        if (!$providedToken || !hash_equals((string) $expectedToken, (string) $providedToken)) {
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => null,
+                'error' => [
+                    'code' => -32001,
+                    'message' => 'Unauthorized: Token atau API Key MCP tidak valid.',
+                ],
+            ], 401, $headers);
+        }
+
+        return null;
+    }
+
+    /**
      * Endpoint SSE Handshake untuk Claude Web Connector / Remote MCP
      * URL: GET /api/mcp/sse
      */
@@ -54,6 +92,10 @@ class McpSseController extends Controller
                 'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
                 'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
             ]);
+        }
+
+        if ($authError = $this->authenticateMcp($request)) {
+            return $authError;
         }
 
         $sessionId = uniqid('avenir_mcp_', true);
@@ -101,7 +143,7 @@ class McpSseController extends Controller
      * Endpoint HTTP POST Messages JSON-RPC 2.0 untuk Claude Web Connector
      * URL: POST /api/mcp/messages or POST /api/mcp/sse or POST /api/mcp
      */
-    public function handleMessage(Request $request)
+    public function handleMessage(Request $request, bool $trustedInternal = false)
     {
         $headers = [
             'Access-Control-Allow-Origin' => '*',
@@ -113,6 +155,10 @@ class McpSseController extends Controller
 
         if ($request->isMethod('OPTIONS')) {
             return response('', 200, $headers);
+        }
+
+        if (!$trustedInternal && ($authError = $this->authenticateMcp($request, $headers))) {
+            return $authError;
         }
 
         $payload = $request->json()->all();

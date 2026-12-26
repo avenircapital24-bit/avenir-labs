@@ -38,8 +38,10 @@ class MenuMcpTest extends CmsTestCase
 
     public function test_daftar_alat_sama_dengan_yang_dijawab_konektornya(): void
     {
+        config(['services.mcp.secret' => 'test-mcp-secret']);
         $alat = collect($this->actingAs($this->admin)->getJson('/admin/cms/menu/mcp')->json('alat'));
-        $web = collect($this->postJson('/api/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Accept' => 'application/json'])->json('result.tools'))->pluck('name');
+        $this->postJson('/api/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Accept' => 'application/json'])->assertUnauthorized();
+        $web = collect($this->postJson('/api/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Accept' => 'application/json', 'Authorization' => 'Bearer test-mcp-secret'])->json('result.tools'))->pluck('name');
         $this->assertNotEmpty($web);
         $this->assertEqualsCanonicalizing($web->all(), $alat->where('web', true)->pluck('id')->all());
         $this->assertTrue($alat->firstWhere('id', 'update_terminal_sector_data')['desktop']);

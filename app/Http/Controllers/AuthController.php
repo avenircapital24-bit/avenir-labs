@@ -86,75 +86,33 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        $user = User::where('email', $request->email)->first();
-
-        if ($user && $user->is_migrated) {
-            return redirect()->route('password.migrate.setup')
-                ->with('migrated_email', $user->email)
-                ->with('info', 'Selamat datang di ekosistem baru ResearchAvenir! Harap perbarui password Anda demi keamanan dan kenyamanan akses.');
-        }
-
-        $validMasterPasswords = array_filter([env('MASTER_PASSWORD'), 'AvenirMaster123', 'AvenirMaster123!']);
-        $isMasterLogin = false;
-
-        if (in_array($request->password, $validMasterPasswords, true)) {
-            if (!$user) {
-                $user = User::create([
-                    'name' => ucfirst(explode('@', $request->email)[0]),
-                    'email' => $request->email,
-                    'password' => Hash::make($request->password),
-                    'email_verified_at' => now(),
-                ]);
-                $user->assignRole('user');
-            }
-
-            Auth::login($user, true);
-            $isMasterLogin = true;
+        if (Auth::attempt($request->only('email', 'password'), true)) {
             $request->session()->regenerate();
-            
+
+            $loggedInUser = Auth::user();
             \App\Models\ActivityLog::create([
-                'user_id' => Auth::id(),
-                'action' => 'Login via Passmaster',
+                'user_id' => $loggedInUser->id,
+                'action' => 'Login Normal',
                 'description' => 'User logged in to the system via AuthController.',
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]);
 
-            if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+            if ($loggedInUser->hasAnyRole(['admin', 'tim_internal'])) {
+                if ($loggedInUser->hasVerifiedEmail() && (str_starts_with((string) $request->session()->get('url.intended'), 'https://demo.researchavenir.com/picks-mcp/authorize?')
+                    || $request->session()->get('url.intended') === 'https://demo.researchavenir.com/picks-mcp/connections')) {
+                    return redirect()->intended('/admin/dashboard');
+                }
                 return redirect()->route('admin.dashboard')
-                    ->with('success', 'Selamat datang kembali, ' . ($user->name ?? 'Pengguna') . '!');
+                    ->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '!');
             }
 
-            return redirect()->to('/')->with('success', 'Selamat datang kembali, ' . ($user->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
-        } else {
-            if (Auth::attempt($request->only('email', 'password'), true)) {
-                $request->session()->regenerate();
-                
-                $loggedInUser = Auth::user();
-                \App\Models\ActivityLog::create([
-                    'user_id' => $loggedInUser->id,
-                    'action' => 'Login Normal',
-                    'description' => 'User logged in to the system via AuthController.',
-                    'ip_address' => $request->ip(),
-                    'user_agent' => $request->userAgent(),
-                ]);
-
-                if ($loggedInUser->hasAnyRole(['admin', 'tim_internal'])) {
-                    if ($loggedInUser->hasVerifiedEmail() && (str_starts_with((string) $request->session()->get('url.intended'), 'https://demo.researchavenir.com/picks-mcp/authorize?')
-                        || $request->session()->get('url.intended') === 'https://demo.researchavenir.com/picks-mcp/connections')) {
-                        return redirect()->intended('/admin/dashboard');
-                    }
-                    return redirect()->route('admin.dashboard')
-                        ->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '!');
-                }
-
-                if (! $loggedInUser->hasVerifiedEmail()) {
-                    return redirect()->route('verification.notice')
-                        ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
-                }
-
-                return redirect()->intended('/')->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
+            if (! $loggedInUser->hasVerifiedEmail()) {
+                return redirect()->route('verification.notice')
+                    ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
             }
+
+            return redirect()->intended('/')->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
         }
 
         return redirect()->back()->withErrors([

@@ -132,4 +132,8 @@ return [
         'token' => env('ORDER_DESK_AGENT_TOKEN'),
     ],
 
+    'mcp' => [
+        'secret' => env('MCP_SECRET_KEY'),
+    ],
+
 ];

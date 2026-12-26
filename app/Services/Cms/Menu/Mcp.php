@@ -69,7 +69,7 @@ class Mcp extends Modul
         $isi = json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']);
         $web = [];
         try {
-            $jawab = app(McpSseController::class)->handleMessage(Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], $isi));
+            $jawab = app(McpSseController::class)->handleMessage(Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], $isi), true);
             foreach (json_decode((string) $jawab->getContent(), true)['result']['tools'] ?? [] as $x) {
                 $web[$x['name']] = (string) ($x['description'] ?? '');
             }

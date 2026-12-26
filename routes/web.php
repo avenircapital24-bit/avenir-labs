@@ -249,24 +249,6 @@ Route::get('/api/ringkasan-saham/rrg', [\App\Http\Controllers\Api\StockHistorica
 // Master Stock API — emiten list dengan sektor, sub-industry, logo (publik, no auth)
 Route::get('/api/master-stocks', [\App\Http\Controllers\Admin\MasterStockController::class, 'apiList'])->name('master-stock.api-list');
 
-// Image Proxy Endpoint for CORS-restricted external images in Editor
-Route::get('/api/proxy-image', function (\Illuminate\Http\Request $request) {
-    $url = $request->query('url');
-    if (!$url || !filter_var($url, FILTER_VALIDATE_URL)) {
-        return response('Invalid URL', 400);
-    }
-    try {
-        $response = \Illuminate\Support\Facades\Http::timeout(12)->get($url);
-        if ($response->successful()) {
-            $contentType = $response->header('Content-Type') ?: 'image/jpeg';
-            return response($response->body(), 200)
-                ->header('Content-Type', $contentType)
-                ->header('Access-Control-Allow-Origin', '*');
-        }
-    } catch (\Exception $e) {}
-    return response('Failed to fetch image', 500);
-})->name('api.proxy-image');
-
 // Deprecated Market Hub Routes
 Route::get('/emiten', [\App\Http\Controllers\EmitenHubController::class, 'index'])->name('emiten.index');
 Route::get('/emiten/{symbol}', function (\Illuminate\Http\Request $request, $symbol) {
@@ -294,9 +276,6 @@ Route::post('/register', [AuthController::class, 'register']);
 
 Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'redirect'])->name('google.login');
 Route::get('/auth/google/callback', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'callback'])->name('google.callback');
-
-Route::get('/migrate-setup', [MigratedPasswordController::class, 'showSetupForm'])->name('password.migrate.setup');
-Route::post('/migrate-setup', [MigratedPasswordController::class, 'storeNewPassword'])->name('password.migrate.store');
 
 Route::get('/dashboard', function () {
     $user = auth()->user();
