@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\InvezgoApiService;
@@ -30,9 +29,16 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                             {--start=    : Start date range (YYYY-MM-DD).}
                             {--end=      : End date range (YYYY-MM-DD). Default: hari ini / kemarin.}
                             {--market=RG : Jenis pasar (RG, NG, TN). Default: RG (Hemat Token).}
-                            {--fresh     : Hapus data lama untuk range yang dipilih sebelum re-fetch.}';
+                            {--fresh     : Hapus data lama untuk range yang dipilih sebelum re-fetch.}
+                            {--bangun-ulang : Bangun ulang data Flow Terminal kalau ada baris yang masuk, walau sebagian emiten galat.}';
 
     protected $description = 'Sync data Broker Summary dari Invezgo API ke tabel broker_summaries.';
+
+    /**
+     * Jawaban kosong berturut-turut di satu tanggal sebelum datanya dianggap belum terbit.
+     * Emiten yang ditanya semuanya punya volume, jadi normalnya selalu ada isinya.
+     */
+    public const BATAS_KOSONG = 20;
 
     /**
      * Filter keluar kode waran dan indeks yang tidak memiliki broker summary di Invezgo.
@@ -144,6 +150,8 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
         $errors          = 0;
         $inserted        = 0;
         $totalRequests   = 0;
+        $kosongBeruntun  = [];
+        $belumTerbit     = [];
 
         // Build list of tasks per (code, dStr)
         $tasks = [];
@@ -187,6 +195,11 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $code = $task['code'];
             $dStr = $task['date'];
             $bar->setMessage("{$code} ({$dStr})");
+
+            if (isset($belumTerbit[$dStr])) {
+                $bar->advance();
+                continue;
+            }
 
             if (!$fresh) {
                 // Pre-check data lokal: Jika data broker summary tanggal & market tersebut sudah ada, skip request API
@@ -236,6 +249,11 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                         if (in_array($status, [401, 429], true) || $beforeRequests === $invezgoApi->getRequestCount()) break;
                     } else {
                         $skipped++;
+                        // Invezgo belum menerbitkan tanggal ini: berhenti bertanya supaya token tidak habis untuk jawaban kosong
+                        $kosongBeruntun[$dStr] = ($kosongBeruntun[$dStr] ?? 0) + 1;
+                        if ($kosongBeruntun[$dStr] >= self::BATAS_KOSONG) {
+                            $belumTerbit[$dStr] = true;
+                        }
                     }
                     continue;
                 }
@@ -262,6 +280,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
 
                 $inserted += count($rows);
                 $success++;
+                $kosongBeruntun[$dStr] = 0;
 
             } catch (\Throwable $e) {
                 $errors++;
@@ -289,6 +308,10 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                 ['Total Baris Di-upsert',        number_format($inserted)],
             ]
         );
+
+        if ($belumTerbit) {
+            $this->warn('Data belum terbit di Invezgo untuk ' . implode(', ', array_keys($belumTerbit)) . ': ' . self::BATAS_KOSONG . ' emiten berturut-turut kosong, sisanya tidak ditanyakan.');
+        }
 
         // ── Invalidate Cache Flow Terminal agar langsung muncul di web ──────────
         if ($inserted > 0) {
@@ -348,6 +371,11 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                 $ch = $notifyRes['channels'];
                 $this->warn("📢 Notifikasi Alert Terkirim: Telegram=" . ($ch['telegram'] ? 'OK' : 'FAIL') . ", Email=" . ($ch['email'] ? 'OK' : 'FAIL') . ", Sistem=" . ($ch['system'] ? 'OK' : 'FAIL'));
             }
+        }
+
+        // Satu emiten yang galat tidak boleh menahan data emiten lain yang sudah masuk
+        if ($inserted > 0 && $this->option('bangun-ulang')) {
+            $this->call('terminal:build-data', ['--tab' => 'flow']);
         }
 
         return $errors > 0 || $hit401 || $hit429 ? self::FAILURE : self::SUCCESS;

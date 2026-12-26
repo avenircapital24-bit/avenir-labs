@@ -45,7 +45,8 @@ class CheckInvezgoQuotaCommand extends Command
                 $this->line("• Email Admin (avenircapital24)     : " . ($ch['email'] ? '✅ Terkirim' : '❌ Gagal'));
                 $this->line("• Sistem Log & Database            : " . ($ch['system'] ? '✅ Tercatat' : '❌ Gagal'));
             } else {
-                $this->info("ℹ️ Notifikasi tidak dikirim karena kuota masih aman (Gunakan flag --force jika ingin test kirim).");
+                $alasan = $quota['status'] === 'safe' ? 'kuota masih aman' : 'status yang sama sudah dikabarkan hari ini';
+                $this->info("ℹ️ Notifikasi tidak dikirim karena {$alasan} (Gunakan flag --force jika ingin test kirim).");
             }
         }
 

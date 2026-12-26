@@ -83,6 +83,16 @@ class InvezgoQuotaNotificationService
         ];
     }
 
+    private function sudahDikabarkan(array $quota): bool
+    {
+        return DB::table('api_sync_logs')
+            ->where('provider', 'invezgo')
+            ->where('endpoint', '/quota-alert')
+            ->where('created_at', '>=', now()->startOfDay())
+            ->where('error_message', 'like', "%Status: {$quota['status_label']}.%")
+            ->exists();
+    }
+
     private function recommendedAction(array $quota): string
     {
         return match ($quota['status']) {
@@ -106,6 +116,15 @@ class InvezgoQuotaNotificationService
                 'notified' => false,
                 'quota'    => $quota,
                 'reason'   => 'Quota is safe',
+            ];
+        }
+
+        // Sinkron dicoba tiap 15 menit, jadi status yang sama cukup dikabarkan sekali sehari
+        if (!$force && $this->sudahDikabarkan($quota)) {
+            return [
+                'notified' => false,
+                'quota'    => $quota,
+                'reason'   => 'Already notified today',
             ];
         }
 
