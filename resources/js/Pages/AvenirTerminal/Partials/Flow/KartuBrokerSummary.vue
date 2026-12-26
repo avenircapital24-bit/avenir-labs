@@ -21,6 +21,7 @@ const baris = computed(() => {
   return { n, isi: Array.from({ length: b }, (_, i) => [hasil.value.beli[i], hasil.value.jual[i]]) };
 });
 const tindak = computed(() => aksi(net.value.beli, net.value.jual));
+const persenAksi = computed(() => Math.round(Math.abs(tindak.value.condong) * 100));
 const arah = v => (v > 0 ? 'naik' : v < 0 ? 'turun' : '');
 const angka = computed(() => {
   const { beli, jual } = net.value, jml = a => a.reduce((s, x) => s + x.nilai, 0), s = potongan.value, resmi = asingResmi(props.data.harga, s[0].d, s.at(-1).d);
@@ -61,7 +62,7 @@ const info = computed(() => { const r = props.data.reg[pilih.value]; return pili
         <div v-for="a in angka" :key="a.nama"><dt>{{ a.nama }}</dt><dd :class="a.kelas" :style="a.warna ? { color: a.warna } : null">{{ a.nilai }}</dd><small>{{ a.sub }}</small></div>
       </dl>
       <div class="flw-aksi">
-        <h4>Broker Action <span>condong {{ Math.round(Math.abs(tindak.condong) * 100) }}% ke sisi {{ tindak.condong >= 0 ? 'akumulasi' : 'distribusi' }}</span></h4>
+        <h4>Broker Action <span>{{ persenAksi ? `condong ${persenAksi}% ke sisi ${tindak.condong > 0 ? 'akumulasi' : 'distribusi'}` : 'seimbang' }}</span></h4>
         <div class="pita" role="img" :aria-label="`Broker Action: ${tindak.nama}`"><i :style="{ left: tindak.letak + '%' }"></i></div>
         <div class="skala"><span>Big dist</span><b :class="tindak.arah > 0 ? 'naik' : tindak.arah < 0 ? 'turun' : ''">{{ tindak.nama }}</b><span>Big acc</span></div>
         <p class="flw-catat">Tiga pembeli teratas {{ ringkas(tindak.beli3) }}, tiga penjual teratas {{ ringkas(tindak.jual3) }}.</p>

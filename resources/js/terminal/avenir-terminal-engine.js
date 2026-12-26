@@ -1,3 +1,16 @@
+/* Di layar sentuh, nilai grafik muncul hanya selama ditahan dan hilang begitu jari dilepas.
+   Sesudah jari diangkat peramban masih mengirim gerakan tetikus tiruan, yang membuat nilainya muncul lagi:
+   gerakan itu ditahan di sini. Grafik harga mengurusnya sendiri karena alat gambarnya memakai gerakan itu. */
+if (!window.__terminalSentuh) {
+  const catat = () => { window.__terminalSentuh = Date.now(); };
+  window.__terminalSentuh = 1;
+  ['touchend', 'touchcancel'].forEach(n => window.addEventListener(n, catat, { capture: true, passive: true }));
+  window.addEventListener('mousemove', e => {
+    if (barusSentuh() && e.target && e.target.closest && e.target.closest('.terminal-page-wrapper') && e.target.id !== 'avChart') e.stopImmediatePropagation();
+  }, true);
+}
+function barusSentuh() { return Date.now() - window.__terminalSentuh < 900; }
+
 function installChartTouchOverlays(root = document) {
   if (!window.matchMedia('(hover: none), (pointer: coarse), (any-pointer: coarse)').matches) return;
   const overlays = new WeakMap();
@@ -41,23 +54,29 @@ function installChartTouchOverlays(root = document) {
       overlay.style.height = `${rect.height / scaleY}px`;
     };
 
-    let start = null;
+    let start = null, jeda = 0, ditahan = false;
+    // ditahan tanpa membuka kunci: nilainya diteruskan ke grafik di bawahnya, usapan tetap menggulir halaman
+    const kabari = (x, y) => canvas.dispatchEvent(new CustomEvent('grafik-tahan', { detail: { x, y } }));
+    const akhiri = () => { clearTimeout(jeda); if (ditahan) canvas.dispatchEvent(new CustomEvent('grafik-lepas')); start = null; ditahan = false; };
     overlay.addEventListener('touchstart', event => {
-      if (event.touches.length !== 1) { start = null; return; }
+      if (event.touches.length !== 1) { akhiri(); return; }
       const touch = event.touches[0];
       start = { x: touch.clientX, y: touch.clientY, time: performance.now(), moved: false };
+      clearTimeout(jeda);
+      jeda = setTimeout(() => { if (start && !start.moved) { ditahan = true; kabari(start.x, start.y); } }, 220);
     }, { passive: true });
     overlay.addEventListener('touchmove', event => {
       if (!start || !event.touches.length) return;
       const touch = event.touches[0];
+      if (ditahan) { if (event.cancelable) event.preventDefault(); kabari(touch.clientX, touch.clientY); return; }
       const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
-      if (dx * dx + dy * dy >= 100) start.moved = true;
-    }, { passive: true });
+      if (dx * dx + dy * dy >= 100) { start.moved = true; clearTimeout(jeda); }
+    }, { passive: false });
     overlay.addEventListener('touchend', () => {
-      if (start && !start.moved && performance.now() - start.time < 300) removeOverlay(canvas);
-      start = null;
+      if (start && !start.moved && !ditahan && performance.now() - start.time < 300) removeOverlay(canvas);
+      akhiri();
     }, { passive: true });
-    overlay.addEventListener('touchcancel', () => { start = null; }, { passive: true });
+    overlay.addEventListener('touchcancel', akhiri, { passive: true });
 
     const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncPosition) : null;
     if (resizeObserver) {
@@ -131,7 +150,7 @@ const pluginTerminalRapi = {
   id: 'terminalRapi',
   beforeInit(chart) {
     const o = chart.config.options || (chart.config.options = {});
-    if (!chart.canvas || !chart.canvas.closest || !chart.canvas.closest('.terminal-page-wrapper') || chart.canvas.id === 'smePx') return;
+    if (!chart.canvas || !chart.canvas.closest || !chart.canvas.closest('.terminal-page-wrapper') || chart.canvas.id === 'smePx' || chart.canvas.closest('.flw-sme')) return;
     const th = getTerminalChartTheme(), hp = window.innerWidth <= 768, uk = hp ? 10 : 11;
     const jenis = chart.config.type;
     Object.keys(o.scales || {}).forEach(k => {
@@ -193,6 +212,18 @@ const pluginTerminalRapi = {
       }
     });
   },
+  /* layar sentuh: nilai hilang begitu jari dilepas. Ketukan tetap diteruskan (harga target di Quant memakainya). */
+  afterInit(chart) {
+    const k = chart.canvas; if (!k || !k.closest || !k.closest('.terminal-page-wrapper')) return;
+    const lepas = () => {
+      if (!chart.ctx) return;
+      k.dispatchEvent(new MouseEvent('mouseout')); chart.update('none');   // ditutup lewat jalur Chart.js sendiri, tanpa animasi
+    };
+    const ketuk = () => { if (barusSentuh()) setTimeout(lepas); };
+    k.addEventListener('touchend', lepas); k.addEventListener('touchcancel', lepas); k.addEventListener('click', ketuk);
+    chart.$lepas = () => { k.removeEventListener('touchend', lepas); k.removeEventListener('touchcancel', lepas); k.removeEventListener('click', ketuk); };
+  },
+  afterDestroy(chart) { if (chart.$lepas) { chart.$lepas(); chart.$lepas = null; } },
   /* garis penunjuk di posisi kursor */
   afterDraw(chart) {
     if (!chart.canvas || !chart.canvas.closest || !chart.canvas.closest('.terminal-page-wrapper')) return;
@@ -2453,6 +2484,8 @@ function drawRisk(tk){
           tipEl.style.top = (ev.clientY - 10) + 'px';
         });
         cell.addEventListener('mouseleave', () => { tipEl.style.display = 'none'; });
+        cell.addEventListener('touchstart', ev => cell.dispatchEvent(new MouseEvent('mousemove', { clientX: Math.min(ev.touches[0].clientX, window.innerWidth - 150), clientY: ev.touches[0].clientY - 40 })), { passive: true });
+        ['touchend', 'touchcancel'].forEach(n => cell.addEventListener(n, () => { tipEl.style.display = 'none'; }));
       });
     }
   }
@@ -8872,6 +8905,7 @@ function AvChart(canvas, opts) {
       const hv = drawHit(p.x, p.y);
       if (hv) { cv.style.cursor = hv.handle >= 0 ? 'nwse-resize' : 'move'; S.cross = null; draw(); return; }
     }
+    if (barusSentuh()) { S.cross = null; draw(); return; }   // gerakan tiruan sesudah jari dilepas
     S.cross = zoneOf(p.x, p.y) === 'plot' ? p : null;
     cv.style.cursor = zoneOf(p.x, p.y) === 'price' ? 'ns-resize' : zoneOf(p.x, p.y) === 'time' ? 'ew-resize' : 'crosshair';
     draw();
@@ -8891,13 +8925,20 @@ function AvChart(canvas, opts) {
   }
   window.addEventListener('keydown', onWinKeyDown);
 
-  let touch = null;
+  /* nilai di layar sentuh: tahan untuk melihat, geser sambil ditahan untuk pindah hari, lepas untuk menutup */
+  let touch = null, jedaTahan = 0;
+  const lihat = (cx, cy) => { const p = pos({ clientX: cx, clientY: cy }); S.cross = zoneOf(p.x, p.y) === 'plot' ? p : null; draw(); };
+  const tutupNilai = () => { clearTimeout(jedaTahan); touch = null; if (S.cross) { S.cross = null; draw(); } };
+  cv.addEventListener('grafik-tahan', e => lihat(e.detail.x, e.detail.y));
+  cv.addEventListener('grafik-lepas', tutupNilai);
   cv.addEventListener('touchstart', e => {
     const r = cv.getBoundingClientRect();
+    clearTimeout(jedaTahan);
     if (e.touches.length === 1) {
       const tx = e.touches[0].clientX - r.left, ty = e.touches[0].clientY - r.top;
       if (hitAt(tx, ty)) { touch = null; return; }
-      touch = { mode: 'pan', x: tx, i0: S.i0, i1: S.i1 };
+      touch = { mode: 'pan', x: tx, y: ty, i0: S.i0, i1: S.i1 };
+      if (!S.tool && !S.drawing) { const t = e.touches[0]; jedaTahan = setTimeout(() => { if (touch && touch.mode === 'pan' && !S.dead) { touch.mode = 'lihat'; lihat(t.clientX, t.clientY); } }, 220); }
     }
     else if (e.touches.length === 2) {
       const d = Math.abs(e.touches[0].clientX - e.touches[1].clientX);
@@ -8907,6 +8948,8 @@ function AvChart(canvas, opts) {
   cv.addEventListener('touchmove', e => {
     if (!touch) return; e.preventDefault();
     const r = cv.getBoundingClientRect();
+    if (touch.mode === 'lihat') { lihat(e.touches[0].clientX, e.touches[0].clientY); return; }
+    if (touch.mode === 'pan' && Math.hypot(e.touches[0].clientX - r.left - touch.x, e.touches[0].clientY - r.top - touch.y) > 6) clearTimeout(jedaTahan);
     if (touch.mode === 'pan' && e.touches.length === 1) {
       const x = e.touches[0].clientX - r.left, span = touch.i1 - touch.i0;
       const di = -(x - touch.x) / (plotW() / span);
@@ -8918,7 +8961,8 @@ function AvChart(canvas, opts) {
       S.i0 = ia - (ia - touch.i0) * f; S.i1 = ia + (touch.i1 - ia) * f; clampX(); draw();
     }
   }, { passive: false });
-  cv.addEventListener('touchend', () => { touch = null; });
+  cv.addEventListener('touchend', tutupNilai);
+  cv.addEventListener('touchcancel', tutupNilai);
 
   /* ---------- API ---------- */
   function fit(bars) {
@@ -12457,20 +12501,10 @@ function AvMini(canvas, opt) {
     }
   }, { passive: false });
 
-  cv.addEventListener('touchend', () => {
-    if (touchDrag && touchDrag.mode === 'pan') {
-      const moved = Math.hypot((touchDrag.lastX || touchDrag.startX) - touchDrag.startX, (touchDrag.lastY || touchDrag.startY) - touchDrag.startY);
-      // Jika sentuhan hanya berupa tap tanpa geser (gerakan < 8px), fokuskan bar kuartal yang ditekan
-      if (moved < 8) {
-        S.cross = touchDrag.startX;
-        const idx = Math.round(iAt(touchDrag.startX));
-        if (S.onInfo) S.onInfo(idx);
-        draw();
-      }
-    }
-    touchDrag = null;
-  });
-  cv.addEventListener('touchcancel', () => { touchDrag = null; });
+  // jari dilepas: nilai kembali ke kuartal terakhir
+  const lepasJari = () => { touchDrag = null; if (S.cross != null) { S.cross = null; draw(); } };
+  cv.addEventListener('touchend', lepasJari);
+  cv.addEventListener('touchcancel', lepasJari);
 
   cv.addEventListener('wheel', e => {
     if (S.labels.length <= 2 || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;

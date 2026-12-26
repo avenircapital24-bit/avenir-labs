@@ -83,7 +83,7 @@ export function teksSmartMoney(s) {
   const pb = t.beli, pj = t.jual;
   const tampung = { nama: 'Penampung 20 sesi', nilai: `Pola besar ${persen(pb, 0)}`, warna: pb >= 0.5 ? HIJAU : null, baris: [
     `Net beli dari broker dengan nilai per transaksi ≥2× kebiasaannya ${persen(pb, 0)}, net jual pola serupa ${persen(pj, 0)}`,
-    `Penyumbang dari total net beli: ${t.penyumbang.map(x => `${x.kode} ${Math.round(x.porsi * 100)}%`).join(', ') || '-'}`,
+    t.penyumbang.length > 0 && `Penyumbang dari total net beli: ${t.penyumbang.map(x => `${x.kode} ${Math.round(x.porsi * 100)}%`).join(', ')}`,
     t.serentak != null && `Serentak ≥3 broker: ${t.serentak} dari 20 hari (biasanya ±${t.biasa.toLocaleString('id-ID', { maximumFractionDigits: 1 })})`,
     pb != null && { tebal: true, teks: pb - pj >= 0.15 ? 'Barang lebih banyak diserap transaksi bernilai besar' : pj - pb >= 0.15 ? 'Penjual bernilai transaksi besar melepas ke transaksi biasa (indikasi distribusi)' : 'Transaksi bernilai besar di kedua sisi relatif seimbang' } ] };
 

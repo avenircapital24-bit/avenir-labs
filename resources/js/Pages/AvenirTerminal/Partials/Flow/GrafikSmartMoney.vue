@@ -99,7 +99,7 @@ function gambar(tetap = false) {
       garisData(modal, MODAL, 'yVR', T.inv, { order: 7, stepped: true, borderDash: [3, 2] }),
     ] },
     options: { responsive: true, maintainAspectRatio: false, animation: false, events: [], layout: { padding: { top: 4 } },
-      plugins: { legend: { display: false }, tooltip: { enabled: false }, zoom: { limits: { x: { min: 0, max: n - 1, minRange: 10 } }, pan: { enabled: true, mode: 'x', threshold: 6, onPanStart: () => !tahan, onPan: skala }, zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x', onZoom: skala } } },
+      plugins: { legend: { display: false }, tooltip: { enabled: false }, zoom: { limits: { x: { min: 0, max: n - 1, minRange: 10 } }, pan: { enabled: true, mode: 'x', threshold: 6, onPanStart: () => !tahan, onPan: skala }, zoom: { wheel: { enabled: true, modifierKey: 'ctrl' }, pinch: { enabled: true }, mode: 'x', onZoom: skala } } },
       scales: {
         x: { ...dasar, offset: true, min: awal[0], max: awal[1], ticks: { ...dasar.ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => (R[v] ? tanggal(R[v].d, false) + (R[v].d.slice(0, 4) === R[n - 1].d.slice(0, 4) ? '' : ` ${R[v].d.slice(2, 4)}`) : '') } },
         y: { ...dasar, position: 'left', stack: 'k', stackWeight: 6, weight: 3, afterFit: kiri, afterBuildTicks: rapi, ticks: { ...dasar.ticks, maxTicksLimit: sempit ? 7 : 9, callback: v => angka(v) } },
@@ -107,7 +107,7 @@ function gambar(tetap = false) {
         yV: { ...dasar, display: T.inv, position: 'left', stack: 'k', stackWeight: 1.6, weight: 1, min: 0, max: Math.max(10, ...R.map(r => r.inv)) * 1.55, afterFit: kiri, afterBuildTicks: s => { s.ticks = s.ticks.filter(t => t.value <= s.max * 0.7); }, ticks: { ...dasar.ticks, maxTicksLimit: 4, callback: seribu } },
         y1: { ...dasar, grid: { display: false, tickLength: 4 }, position: 'right', stack: 'r', stackWeight: 6, weight: 1, min: y1[0], max: y1[1], afterFit: kanan, afterBuildTicks: rapi, ticks: { ...dasar.ticks, display: T.lpm, color: LPM, maxTicksLimit: 6, callback: v => poin(v, 0) } },
         yIR: { ...dasar, grid: { display: false, tickLength: 4 }, display: T.int, position: 'right', stack: 'r', stackWeight: 2.1, weight: 2, ticks: { display: false }, afterFit: kanan },
-        yVR: { ...dasar, grid: { display: false, tickLength: 4 }, display: T.inv, position: 'right', stack: 'r', stackWeight: 1.6, weight: 3, min: adaModal.length ? Math.min(...adaModal) * 0.85 : 0, max: adaModal.length ? Math.max(...adaModal) * 1.35 : 1, afterFit: kanan, afterBuildTicks: s => { s.ticks = s.ticks.filter(t => t.value <= s.max * 0.82 && t.value > s.min + (s.max - s.min) * 0.12); }, ticks: { ...dasar.ticks, display: adaModal.length > 0, color: MODAL, maxTicksLimit: 4, callback: seribu } },
+        yVR: { ...dasar, grid: { display: false, tickLength: 4 }, display: T.inv, position: 'right', stack: 'r', stackWeight: 1.6, weight: 3, min: adaModal.length ? Math.min(...adaModal) * 0.85 : 0, max: adaModal.length ? Math.max(...adaModal) * 1.35 : 1, afterFit: kanan, afterBuildTicks: s => { const ada = s.ticks.filter(t => t.value <= s.max * 0.82 && t.value > s.min + (s.max - s.min) * 0.12); s.ticks = ada.length ? ada : [{ value: Number(((s.min + s.max) / 2).toPrecision(2)) }]; }, ticks: { ...dasar.ticks, display: adaModal.length > 0, color: MODAL, maxTicksLimit: 4, callback: seribu } },
       } },
     plugins: [lukis],
   });
