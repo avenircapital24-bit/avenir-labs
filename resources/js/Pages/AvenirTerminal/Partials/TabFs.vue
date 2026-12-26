@@ -114,10 +114,20 @@ function lihatSebab(b, i) {
     asal: {
       lalu: `Akun ini belum ada di laporan ${lalu}, baru muncul di laporan ${kini}. Selisihnya akan terbaca sebagai angka satu kuartal, padahal bisa jadi angka sejak awal tahun.`,
       kini: `Akun ini ada di laporan ${lalu}, tapi tidak ada lagi di laporan ${kini}. Mungkin digabung ke akun lain atau berganti nama.`,
+      susut: `Angka akun ini sejak awal tahun turun antara laporan ${lalu} dan ${kini}, padahal akun seperti ini seharusnya hanya bertambah. Biasanya karena isinya diubah, misalnya klaim dimasukkan ke premi, jadi selisihnya bukan angka ${p.label}.`,
       pindah: `Sebagian isi akun ini berpindah ke atau dari akun lain di kelompok yang sama antara laporan ${lalu} dan ${kini}.`,
     }[b.tahan[i]],
     file: [p.file, p.file_lalu].filter(Boolean), sel: 'Angka sejak awal tahun ada di pilihan Kumulatif.', kurs: '',
   };
+}
+/** Pos "lainnya" yang mungkin menampung akun yang belum, atau tidak lagi, dipisah di salah satu laporan. */
+function peringatan(b, i) {
+  const p = kolom.value[i], [kini, lalu] = p.dari ?? [], beban = /^beban/i.test(b.nama);
+  const per = s => (b.waspada?.[i] ?? []).filter(a => a.sebab === s).map(a => a.akun).join(', ');
+  const c = [];
+  if (per('lalu')) c.push(`${per('lalu')} baru dipisah di laporan ${kini}. Kalau sampai laporan ${lalu} masih tergabung di sini, ${beban ? 'beban' : 'angka'} ${p.label} ini terbaca terlalu rendah.`);
+  if (per('kini')) c.push(`${per('kini')} tidak lagi dipisah di laporan ${kini}. Kalau sekarang tergabung di sini, ${beban ? 'beban' : 'angka'} ${p.label} ini terbaca terlalu tinggi.`);
+  return c.join(' ');
 }
 function lihatAsal(b, i) {
   if (kosong(b, i)) return;
@@ -130,6 +140,7 @@ function lihatAsal(b, i) {
     file: [p.file, p.file_lalu].filter(Boolean),
     sel: !nomor && p.tambalan && b.peran !== 'HEADING' ? `Selnya kosong di file ini, diisi dari kolom pembanding ${p.tambalan}` : nomor ? `Lembar ${p.lembar}, sel ${p.kolom}${nomor}` : `Lembar ${p.lembar}`,
     kurs: p.kurs ? `Kurs ${angka(p.kurs, 0)}${p.kurs_bawaan ? ' (perkiraan, kurs kuartal itu belum ada)' : ''}` : '',
+    awas: peringatan(b, i),
   };
 }
 const catatan = computed(() => {
@@ -140,7 +151,8 @@ const catatan = computed(() => {
   const lepas = kolom.value.filter(p => p.tidak_pas && p.kolom === 'B').map(p => p.label);
   if (lepas.length) c.push(`Rincian ${lepas.slice(0, 4).join(', ')} di filenya tidak lengkap atau tidak pas dengan jumlahnya.`);
   const tahan = kolom.value.filter((_, i) => laporan.value.baris.some(b => b.tahan?.[i])).map(p => p.label);
-  if (tahan.length) c.push(`n/a: akunnya hanya ada di salah satu laporan yang diselisihkan (${tahan.join(', ')}), jadi angka kuartalnya tidak ditampilkan.${jenis.value === 'income' ? ' Akun lain di kuartal itu bisa ikut bergeser kalau isinya dipindah, tapi jumlah labanya tetap.' : ''} Angka sejak awal tahun ada di Kumulatif.`);
+  if (tahan.length) c.push(`n/a (${tahan.join(', ')}): akunnya hanya ada di salah satu laporan yang diselisihkan, atau isinya berubah, jadi angka kuartalnya tidak ditampilkan. Angka sejak awal tahun ada di Kumulatif.`);
+  if (laporan.value.baris.some(b => b.waspada)) c.push('! mungkin ikut bergeser karena akun lain dipindah, ketuk angkanya untuk rinciannya.');
   if (k.length) c.push(`${k.slice(0, 3).map(p => p.label).join(', ')} belum bisa dihitung, laporan ${k.slice(0, 3).map(p => p.butuh).join(', ')} belum ada.`);
   for (const t of x) c.push(`Neraca ${kolom.value[t.i]?.label} di filenya selisih ${uang(Math.abs(t.selisih))}.`);
   if (mode.value === 'percent') c.push(`Persen dari ${dasarPersen.value}.`);
@@ -290,7 +302,7 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
                   </td>
                   <td v-for="(p, i) in kolom" :key="p.kunci" :class="{ neg: merah(b, i), 'fs-kosong': kosong(b, i) }">
                     <button v-if="b.tahan?.[i]" v-show="b.dihitung !== 'jumlah' || !terbuka(b)" type="button" class="fs-angka fs-tahan" :aria-label="`${b.nama} ${p.label} tidak ditampilkan, lihat alasannya`" @click.stop="lihatSebab(b, i)">n/a</button>
-                    <button v-else-if="isi(b, i)" type="button" class="fs-angka" @click.stop="lihatAsal(b, i)">{{ isi(b, i) }}</button>
+                    <button v-else-if="isi(b, i)" type="button" class="fs-angka" @click.stop="lihatAsal(b, i)"><span v-if="b.waspada?.[i]" class="fs-awas" title="Mungkin ikut bergeser">!</span>{{ isi(b, i) }}</button>
                     <template v-else-if="b.peran !== 'HEADING'">-</template>
                   </td>
                 </tr>
@@ -309,6 +321,7 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
             <button type="button" class="fs-tutup" aria-label="Tutup" @click="rinci = null">×</button>
             <div class="fs-asal-nama">{{ rinci.nama }} &middot; {{ rinci.periode }}</div>
             <div class="fs-asal-nilai">{{ rinci.nilai }}</div>
+            <div v-if="rinci.awas" class="fs-asal-awas">{{ rinci.awas }}</div>
             <div v-if="rinci.asal">{{ rinci.asal }}</div>
             <div v-if="rinci.kurs">{{ rinci.kurs }}</div>
             <div class="fs-asal-file">{{ rinci.sel }}<br><template v-for="f in rinci.file" :key="f">{{ f }}<br></template></div>
@@ -599,6 +612,24 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
 .fs-kosong,
 .fs-tahan {
   color: var(--text-dim);
+}
+.fs-awas {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  border: 1px solid var(--amber, #d99a2b);
+  border-radius: 50%;
+  color: var(--amber, #d99a2b);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+  text-align: center;
+}
+.fs-asal-awas {
+  margin: 0 0 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--amber, #d99a2b);
 }
 .fs-tahan {
   text-decoration: underline dotted;
