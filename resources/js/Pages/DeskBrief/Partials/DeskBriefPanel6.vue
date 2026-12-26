@@ -72,7 +72,7 @@ const money = v => {
   if (a >= 1000) {
     return sign + 'Rp ' + (a / 1000).toFixed(2).replace('.', ',') + ' T';
   }
-  return sign + 'Rp ' + a.toFixed(0).replace('.', ',') + ' M';
+  return sign + 'Rp ' + a.toFixed(0).replace('.', ',') + ' B';
 };
 
 const currentData = computed(() => {

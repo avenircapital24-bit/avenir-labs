@@ -2,7 +2,7 @@
 // Kriteria yang tidak dikenali selalu ditolak, tidak pernah diabaikan diam-diam.
 import { num, uang } from '../format.js';
 
-const short=n=>n==null?'–':Math.abs(n)>=1e9?num(n/1e9,2)+' miliar':Math.abs(n)>=1e6?num(n/1e6,2)+' juta':Math.abs(n)>=1e3?num(n/1e3,1)+' ribu':num(n,0);
+const short=n=>n==null?'–':Math.abs(n)>=1e9?num(n/1e9,2)+' B':Math.abs(n)>=1e6?num(n/1e6,2)+' M':Math.abs(n)>=1e3?num(n/1e3,1)+' K':num(n,0);
 export const SECTORS={'Energy':'Energi','Basic Materials':'Bahan baku','Industrials':'Industri','Consumer Cyclicals':'Konsumer siklikal','Consumer Non-Cyclicals':'Konsumer primer','Healthcare':'Kesehatan','Financials':'Keuangan','Properties & Real Estate':'Properti','Technology':'Teknologi','Infrastructures':'Infrastruktur','Transportation & Logistic':'Transportasi & logistik'};
 const fnum=(label,unit='number',note='')=>({label,unit,note});
 export const F={
@@ -71,9 +71,9 @@ function ruleLabel(r){const f=F[r.key];return f.label+' '+ops[r.op]+' '+(f.unit=
 function matches(row,r){if(r.key==='similar')return mirip(r.value).has(row.symbol)===(r.op!=='!=');const v=row[r.key];if(v==null||typeof v==='number'&&!Number.isFinite(v))return false;switch(r.op){case '>':return v>r.value;case '>=':return v>=r.value;case '<':return v<r.value;case '<=':return v<=r.value;case '!=':return v!==r.value;default:return v===r.value;}}
 const NUM='(-?\\d+(?:[.,]\\d+)?)';
 const OP='(>=|<=|>|<|=|minimal|minimum|min\\b|maksimal|maksimum|maks\\b|max\\b|setidaknya|paling sedikit|lebih dari|di\\s*atas|di\\s*bawah|kurang dari|under|over|above|below|paling banyak)';
-const UNIT='(?:\\s*(triliun|trilyun|miliar|milyar|juta|ribu|billion|million|jt|rb|tn|tr|t|m|k|x|×|kali|lot|lembar|%))?';
+const UNIT='(?:\\s*(triliun|trilyun|miliar|milyar|juta|ribu|billion|million|jt|rb|tn|tr|bn|t|b|m|k|x|×|kali|lot|lembar|%))?';
 function number(s){return Number(String(s).replace(',','.'));}
-function unitScale(u){return /^(t|tn|tr|triliun|trilyun)$/.test(u||'')?1e12:/^(m|miliar|milyar|billion)$/.test(u||'')?1e9:/^(jt|juta|million)$/.test(u||'')?1e6:/^(rb|ribu|k)$/.test(u||'')?1e3:1;}
+function unitScale(u){return /^(t|tn|tr|triliun|trilyun)$/.test(u||'')?1e12:/^(b|bn|miliar|milyar|billion)$/.test(u||'')?1e9:/^(m|jt|juta|million)$/.test(u||'')?1e6:/^(rb|ribu|k)$/.test(u||'')?1e3:1;}
 function operator(s){if(['>','<','>=','<=','='].includes(s))return s;if(/minimal|minimum|^min$|setidaknya|paling sedikit/.test(s))return '>=';if(/maksimal|maksimum|^maks$|^max$|paling banyak/.test(s))return '<=';return /kurang|bawah|under|below/.test(s)?'<':'>';}
 function parse(query){
  const rules=[],notes=[],errors=[];let s=query.toLowerCase().normalize('NFKC').replace(/[–—]/g,'-').replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/\bdiatas\b/g,'di atas').replace(/\bdibawah\b/g,'di bawah');
@@ -100,14 +100,14 @@ function parse(query){
  ];
  for(const [key,alias] of specs){const re=new RegExp('\\b'+alias+'\\s*(?:nya\\s*)?'+OP+'\\s*(?:rp\\.?\\s*)?'+NUM+UNIT+'(?![a-z0-9])','g');take(re,(all,op,raw,u)=>{
   let value=number(raw),k=key;u=(u||'').toLowerCase();
-  if(['traded_value','market_cap','price'].includes(key)){if(u&&unitScale(u)===1&&u!=='')errors.push('Gunakan juta, miliar, atau triliun untuk '+F[key].label.toLowerCase()+'.');value*=unitScale(u);}
+  if(['traded_value','market_cap','price'].includes(key)){if(u&&unitScale(u)===1&&u!=='')errors.push('Gunakan juta, miliar, atau triliun untuk '+F[key].label.toLowerCase()+'.');if(u==='m')notes.push('M dibaca juta. Untuk miliar, tulis B atau miliar.');value*=unitScale(u);}
   if(key==='volume_ratio'){
    if(u==='lot'||u==='lembar'||unitScale(u)>1){k='volume';value*=u==='lot'?100:unitScale(u);}
    else if(value>100&&u!=='x'&&u!=='×'&&u!=='kali')errors.push('Untuk volume absolut, tulis satuan lembar atau lot; untuk rasio tulis misalnya volume > 1,5x.');
   }
   if(key==='frequency'&&['x','×','kali'].includes(u))k='frequency_ratio';
   if(key==='lots_per_trade'&&u==='lembar')value/=100;
-  if(['foreign_net5_shares','foreign_net20_shares','obv_delta20','ad_delta20'].includes(k)){if(!['','lembar','lot','ribu','rb','k','juta','jt','miliar'].includes(u))errors.push('Neto asing dan aliran volume memakai lembar, bukan nilai rupiah.');value*=u==='lot'?100:unitScale(u);}
+  if(['foreign_net5_shares','foreign_net20_shares','obv_delta20','ad_delta20'].includes(k)){if(!['','lembar','lot','ribu','rb','k','juta','jt','m','miliar','b'].includes(u))errors.push('Neto asing dan aliran volume memakai lembar, bukan nilai rupiah.');value*=u==='lot'?100:unitScale(u);}
   add(k,operator(op),value);
  });}
  take(/(?:harga\s+)?(?:di\s+)?(atas|bawah)\s+(?:sma|ma)\s*(20|60)\b/g,(all,dir,n)=>add('ma'+n+'_gap',dir==='atas'?'>':'<',0));
