@@ -67,6 +67,9 @@ class TulisHargaEod
                 }
             }
         });
+        if ($hasil['ditulis'] > 0) {
+            KisaranHarga::lupakan();   // daftar hari tanpa kisaran dihitung ulang
+        }
 
         return $hasil;
     }

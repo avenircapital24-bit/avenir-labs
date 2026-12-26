@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\RebuildTerminalDataJob;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -157,5 +159,27 @@ class JadwalHargaEodTest extends TestCase
         $this->assertEquals([1000, 5000], array_map('floatval', [($s = $this->baris('SPLT', '2026-12-23'))->close, $s->volume]));
         $this->assertEquals(1, $this->baris('LAMA', '2026-12-10')->volume);
         $this->assertSame(['2026-12-23', '2026-12-28'], DB::table('market_snapshots')->orderBy('date')->pluck('date')->map(fn ($d) => substr($d, 0, 10))->all());
+    }
+
+    public function test_impor_desember_sekali_jalan_hanya_di_demo(): void
+    {
+        Queue::fake();
+        $this->simpan('RATA', '2026-12-02', ['open' => 100, 'high' => 105, 'low' => 100, 'close' => 105, 'volume' => 10]);
+        $this->berkas('2026-12-02', ['RATA' => [100, 101, 110, 99, 105, 1000]]);
+        $this->berkas('2026-11-30', ['RATA' => [100, 101, 110, 99, 105, 1000]]);
+        $migrasi = require database_path('migrations/2026_12_26_180000_impor_berkas_desember_demo.php');
+
+        config(['app.url' => 'https://researchavenir.com']);
+        $migrasi->up();
+        $this->assertEquals(105, $this->baris('RATA', '2026-12-02')->high);
+
+        config(['app.url' => 'https://demo.researchavenir.com', 'queue.default' => 'database']);
+        ob_start();
+        $migrasi->up();
+        $catatan = ob_get_clean();
+        $this->assertStringContainsString('2026-12-02 (1 emiten ditulis', $catatan);
+        $this->assertEquals(110, $this->baris('RATA', '2026-12-02')->high);
+        $this->assertNull($this->baris('RATA', '2026-11-30'));
+        Queue::assertPushed(RebuildTerminalDataJob::class, 1);
     }
 }
