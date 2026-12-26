@@ -2715,29 +2715,44 @@ function renderProfileSummary(code, i){
   const ada = v => v != null && isFinite(v), aman = t => String(t ?? '').replace(/[&<>"]/g, c => '&#'+c.charCodeAt(0)+';');
   const angka = (v, akhir = '', d = 2) => ada(v) ? _nf(v, d)+akhir : '—';
   const Q = window.__TERMINAL_DB?.QREAL?.[code] ?? (typeof QREAL !== 'undefined' ? QREAL[code] : null);
-  const persenAset = v => ada(v) && i.as > 0 ? _nf(v / i.as * 100, 1)+'% aset' : '';
   // TTM hanya kalau empat kuartalnya lengkap, atau server sudah menghitungnya
   const empat = a => { const q = (a || []).slice(-4); return q.length === 4 && q.every(ada) ? q.reduce((x, y) => x + y, 0) : null; };
   // Laba dan marjin mengikuti menu Fundamental: laba bersih total, termasuk bagian non-pengendali
-  const jual = Q?.rev_ttm?.at(-1) ?? empat(Q?.rev_q), laba = Q?.ni_ttm?.at(-1) ?? empat(Q?.ni_q), marjin = Q?.npm_ttm?.at(-1) ?? (ada(laba) && jual > 0 ? laba / jual * 100 : null);
+  const ujung = a => (Array.isArray(a) && ada(a.at(-1)) ? a.at(-1) : null), positif = v => typeof v === 'number' && v > 0;
+  const jual = ujung(Q?.rev_ttm) ?? empat(Q?.rev_q), laba = ujung(Q?.ni_ttm) ?? empat(Q?.ni_q), marjin = ujung(Q?.npm_ttm) ?? (ada(laba) && jual > 0 ? laba / jual * 100 : null);
+  // EPS, P/E, dan ROE memakai laba induk. Kalau laba induknya tidak terpisah, disebut laba total.
+  const induk = ujung(Q?.po_ttm) ?? empat(Q?.po_q), terpisah = ada(induk) && ada(laba) && Math.abs(induk - laba) > 0.005 * Math.abs(laba);
+  // Harga yang dipakai sama dengan yang tampil di judul, dan neracanya dari laporan yang sama dengan labanya
+  const D = typeof RISKDATA !== 'undefined' ? RISKDATA[code] : null, harga = [D?.close?.at(-1), D?.summary?.last, i?.px].find(positif) ?? null;
+  const saham = !i ? null : positif(i.sh) ? i.sh : i.mc > 0 && i.px > 0 ? i.mc / i.px : null, sahamLap = positif(ujung(Q?.sh)) ? ujung(Q.sh) : saham;
+  const as = ujung(Q?.as) ?? i?.as, lb = ujung(Q?.lb) ?? i?.lb, eq = ujung(Q?.eq) ?? i?.eq, geser = harga && i?.px > 0 ? harga / i.px : 1;
+  const persenAset = v => ada(v) && as > 0 ? _nf(v / as * 100, 1)+'% aset' : '';
+  const mc = harga && saham ? harga * saham : i?.mc, eps = ada(induk) && sahamLap ? induk * 1e9 / sahamLap : i?.eps;
+  const wajar = v => (ada(v) && Math.abs(v) <= 500 ? v : null);
+  const per = wajar(harga && ada(eps) && eps !== 0 ? harga / eps : ada(i?.per) ? i.per * geser : null);
+  const pbv = eq <= 0 ? null : harga && eq > 0 && sahamLap ? harga * sahamLap / (eq * 1e9) : ada(i?.pbv) ? i.pbv * geser : null;
+  const roe = ada(induk) && eq > 0 ? induk / eq * 100 : i?.roe, der = ada(lb) && eq > 0 ? lb / eq : i?.der;
+  const dasar = 'TTM, laba '+(terpisah || !ada(induk) || !ada(laba) ? 'induk' : 'total');
   const ditahan = satuanMeragukan(code);
   const kotak = !i ? [] : [
-    ['Kapitalisasi pasar', i.mc > 0 ? 'Rp'+fmtMc(i.mc) : '—'],
-    ['P/E', angka(i.per, '×'), 'TTM'], ['P/BV', angka(i.pbv, '×')], ['ROE', angka(i.roe, '%'), 'TTM'], ['D/E', angka(i.der, '×')],
-    ['EPS', ada(i.eps) ? 'Rp'+_nf(i.eps) : '—', 'TTM'], ['Total aset', ada(i.as) ? _fmtM(i.as) : '—'],
-    ['Liabilitas', ada(i.lb) ? _fmtM(i.lb) : '—', persenAset(i.lb)], ['Ekuitas', ada(i.eq) ? _fmtM(i.eq) : '—', persenAset(i.eq)],
+    ['Kapitalisasi pasar', mc > 0 ? 'Rp'+fmtMc(mc) : '—'],
+    ['P/E', angka(per, '×'), dasar], ['P/BV', angka(pbv, '×')], ['ROE', angka(roe, '%'), dasar], ['D/E', angka(der, '×')],
+    ['EPS', ada(eps) ? 'Rp'+_nf(eps) : '—', dasar], ['Total aset', ada(as) ? _fmtM(as) : '—'],
+    ['Liabilitas', ada(lb) ? _fmtM(lb) : '—', persenAset(lb)], ['Ekuitas', ada(eq) ? _fmtM(eq) : '—', persenAset(eq)],
     ['Pendapatan', _fmtM(jual), 'TTM'], ['Laba bersih', _fmtM(laba), 'TTM, laba total'], ['Margin bersih', angka(marjin, '%'), 'TTM, laba total'],
   ];
-  const per = Q?.periods?.at(-1), label = Q?.labels?.at(-1);
-  document.getElementById('pfSummaryDate').textContent = ditahan ? PESAN_SATUAN : label ? 'Laporan '+trQ(label)+(/^\d{4}-\d{2}-\d{2}$/.test(per || '') ? ', per '+trTgl(per) : '') : 'Laporan keuangan belum tersedia';
+  const tglLap = Q?.periods?.at(-1), label = Q?.labels?.at(-1);
+  document.getElementById('pfSummaryDate').textContent = ditahan ? PESAN_SATUAN : label ? 'Laporan '+trQ(label)+(/^\d{4}-\d{2}-\d{2}$/.test(tglLap || '') ? ', per '+trTgl(tglLap) : '') : /^\d{2}\/\d{2}\/\d{4}$/.test(i?.fd || '') ? 'Laporan per '+trTgl(i.fd.slice(6)+'-'+i.fd.slice(0, 2)+'-'+i.fd.slice(3, 5)) : 'Laporan keuangan belum tersedia';
   ringkas.innerHTML = kotak.map(([l, v, k], n) => ditahan && n ? [l, '—', ''] : [l, v, k]).map(([l, v, k]) => `<div><dt>${l}</dt><dd>${v}</dd>${k ? `<small>${k}</small>` : ''}</div>`).join('');
 
   const daftar = !i?.si ? [] : [...new Map([...byCode.values()].filter(x => x.si === i.si).map(x => [x.c, x])).values()].sort((a, b) => (b.mc || 0) - (a.mc || 0) || a.c.localeCompare(b.c));
+  // Baris emiten yang dibuka memakai angka ringkasan di atas; peer lain memakai harga dari pembaruan datanya masing-masing
+  const selPeer = x => { const [m, p, b] = x.c === code ? [mc, per, pbv] : [x.mc, x.per, x.pbv], t = satuanMeragukan(x.c); return `<span>${m > 0 ? fmtMc(m) : '—'}</span><span>${t ? '—' : angka(p, '', 1)}</span><span>${t ? '—' : angka(b, '', 1)}</span>`; };
   const lain = daftar.length - 1, semua = peers.dataset.semua === code, tampil = semua ? daftar : daftar.filter((x, n) => n < 8 || x.c === code);
-  document.getElementById('pfPeersInfo').textContent = lain > 0 ? i.si+' · '+daftar.length+' emiten, urut kapitalisasi pasar' : '';
+  document.getElementById('pfPeersInfo').textContent = lain > 0 ? i.si+' · '+daftar.length+' emiten, urut kapitalisasi pasar. Harga peer dari pembaruan data terakhir.' : '';
   peers.innerHTML = lain < 1 ? '<p class="profile-empty">Tidak ada emiten lain di sub-industri ini.</p>'
     : '<div class="pf-peer kepala" aria-hidden="true"><span>Emiten</span><span>Kap. pasar</span><span>P/E</span><span>P/BV</span></div>'
-      + tampil.map(x => `<button type="button" class="pf-peer${x.c === code ? ' ini' : ''}" data-kode="${aman(x.c)}"${x.c === code ? ' aria-current="true"' : ''}><span><b>${aman(x.c)}</b> ${aman(x.n)}</span><span>${x.mc > 0 ? fmtMc(x.mc) : '—'}</span><span>${satuanMeragukan(x.c) ? '—' : angka(x.per, '', 1)}</span><span>${satuanMeragukan(x.c) ? '—' : angka(x.pbv, '', 1)}</span></button>`).join('')
+      + tampil.map(x => `<button type="button" class="pf-peer${x.c === code ? ' ini' : ''}" data-kode="${aman(x.c)}"${x.c === code ? ' aria-current="true"' : ''}><span><b>${aman(x.c)}</b> ${aman(x.n)}</span>${selPeer(x)}</button>`).join('')
       + (daftar.length > tampil.length ? `<button type="button" class="pf-peer-semua">Lihat semua ${daftar.length} emiten</button>` : '');
   peers.onclick = e => {
     const b = e.target.closest('button'); if(!b) return;
@@ -13054,14 +13069,22 @@ function _skFmt(v, signed) {
 let _skViewMode = (typeof localStorage !== "undefined" && localStorage.getItem("avn_sankey_mode") === "compact") ? "compact" : "detailed";
 
 /* Sebagian laporan tersimpan dengan satuan yang salah, meleset 1.000 kali atau lebih. Angkanya ditahan daripada tampil salah:
-   nilai pasar jauh di luar kisaran wajar terhadap ekuitas, atau aset meloncat puluhan kali antarkuartal. */
+   nilai pasar jauh di luar kisaran wajar terhadap ekuitas dan aset, atau aset dan pendapatan meloncat ratusan kali antarkuartal. */
 const PESAN_SATUAN = 'Satuan laporan emiten ini belum pasti, jadi angkanya belum ditampilkan.';
 function satuanMeragukan(code) {
-  const i = byCode.get(code), mc = i?.mc > 0 ? (i.mc >= 1e9 ? i.mc : i.mc * 1e9) : 0, pbv = mc && i.eq > 0 ? mc / (i.eq * 1e9) : null;
-  if (pbv != null && (pbv < 0.02 || pbv > 200)) return true;
+  // Laporan bersatuan salah meleset sekitar seribu kali di semua pos sekaligus. P/BV tinggi saja, atau aset yang melonjak karena akuisisi, masih wajar.
+  const i = byCode.get(code), mc = i?.mc > 0 ? (i.mc >= 1e9 ? i.mc / 1e9 : i.mc) : 0, aset = i?.as > 0 ? i.as : 0;
+  if (aset && (aset < 5 || aset > 1e7)) return true;
+  if (mc && i.eq > 0) {
+    const pbv = mc / i.eq;
+    if (pbv < 0.01 || pbv > 1000 || (pbv > 500 && (!aset || mc / aset > 100))) return true;
+  }
   const Q = window.__TERMINAL_DB?.QREAL?.[code] ?? (typeof QREAL !== 'undefined' ? QREAL[code] : null);
-  const aset = (Q?.as || []).slice(-5).filter(v => v > 0);
-  return aset.length > 1 && Math.max(...aset) / Math.min(...aset) > 50;
+  const lompat = deret => {
+    const ada = (deret || []).slice(-5).filter(v => v > 0);
+    return ada.some((v, n) => n && Math.max(v / ada[n - 1], ada[n - 1] / v) > 300);
+  };
+  return lompat(Q?.as) && (lompat(Q?.rev_q) || lompat(Q?.eq));
 }
 
 function _skBuildModel(code, modeOverride) {
@@ -13425,8 +13448,8 @@ function _skBuildModel(code, modeOverride) {
         const qFirst = f.labels[qIdxs[0]] || "";
         const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
         const perLabel = qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : qIdxs.length > 1 ? `${trQ(qFirst)}–${trQ(qLast)}` : `${trQ(qLast)} · kuartalan`;
-        // Segmen yang datanya hanya ada di sebagian kuartal dipakai sebagai porsi, jadi disebutkan.
-        const porsi = c0 && !fullReconciled ? ` \u00b7 porsi segmen dari ${validQCount} kuartal` : '';
+        // Segmen yang datanya hanya ada di sebagian kuartal dipakai sebagai porsi perkiraan, jadi disebutkan.
+        const porsi = c0 && !fullReconciled ? ` \u00b7 porsi segmen perkiraan dari ${validQCount} kuartal` : '';
         return { N, L, per: perLabel + porsi + " \u00b7 Rp" };
       }
     }
