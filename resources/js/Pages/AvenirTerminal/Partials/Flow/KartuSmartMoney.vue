@@ -21,9 +21,9 @@ const tukarRinci = n => { rinci.value = rinci.value === n ? null : n; };
 const banyak = computed(() => (rentang.sme === 'semua' ? 0 : Math.max(2, irisan(props.data.sesi, props.akhir, rentang.sme).length)));
 const tertinggal = computed(() => hasil.value.siap && hasil.value.kini.i < hasil.value.P.d.length - 1);
 const LEGENDA = [
-  [['#22c98d', '#ff5c72'], 'Candle naik dan turun'], [['#2fb5a5'], 'LPM, sumbu kanan panel atas'], [['#e8873a'], 'Average cost big money'], [['#f2c14e'], 'MA20'], [['#b794f6'], 'MA60, garis putus', true],
+  [['#22c98d', '#ff5c72'], 'Candle naik dan turun'], [['#2fb5a5'], 'LPM, sumbu kiri panel atas'], [['#e8873a'], 'Average cost big money'], [['#f2c14e'], 'MA20'], [['#b794f6'], 'MA60, garis putus', true],
   [['#4d9fff'], 'Broker institusi asing'], [['#c792ea'], 'Broker ritel, garis putus', true], [['arsir'], 'Area arsir berarti harga sideways'],
-  [['#22c98d', '#ff5c72', '#969ca8'], 'Intensitas: net beli, net jual, seimbang. Pekat kalau 1,5× biasa atau lebih, skala log'], [['rgba(47,181,165,.45)'], 'Inventory big money, perkiraan lot'], [['#e8873a'], 'Average cost di panel inventory, sumbu kanan', true],
+  [['#22c98d', '#ff5c72', '#969ca8'], 'Intensitas: net beli, net jual, seimbang. Pekat kalau 1,5× biasa atau lebih, skala log'], [['rgba(47,181,165,.45)'], 'Inventory big money, perkiraan lot'], [['#e8873a'], 'Average cost di panel inventory, sumbu kiri', true],
 ];
 /** Ringkasan data di bawah keterangan: banyak broker di kelompok dan hari yang tekanannya dibatasi. */
 const dasar = computed(() => { const R = hasil.value.R ?? []; return { awal: R[0]?.d, anggota: R.reduce((a, r) => a + r.g.nb, 0) / (R.length || 1), dibatasi: R.filter(r => r.dipotong).length }; });
