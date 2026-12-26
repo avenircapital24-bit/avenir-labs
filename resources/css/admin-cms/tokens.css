@@ -1,0 +1,64 @@
+/* Inter, lisensi SIL Open Font License 1.1 (resources/fonts/inter-OFL.txt) */
+@font-face{font-family:'Inter';font-weight:100 900;font-display:swap;src:url('../../fonts/inter-latin-wght-normal.woff2') format('woff2')}
+/* ------------------------------------------------------------------ *
+ * TOKEN BERSAMA, dipakai dashboard dan form. Sumbernya halaman depan researchavenir.com,
+ * diukur dari tampilan live 23 Des 2026, desktop dan HP, mode terang dan gelap.
+ *
+ * MODE   <html data-theme="gelap"> atau <html data-theme="terang">. Yang beda cuma warna, susunannya sama persis.
+ *        Tombolnya ikon matahari (saat gelap) dan bulan (saat terang) di kanan atas, seperti halaman depan.
+ *        Disimpan di localStorage "avenir-theme" (light atau dark), sama dengan halaman depan.
+ * HURUF  Inter (font/inter-latin-wght-normal.woff2, lisensi OFL). Judul --bold dan --track-t, isi 400. Angka biasa, tabel pakai tabular-nums.
+ *        Ukuran sengaja lebih kecil dari halaman depan, sesuai permintaan user. Paling kecil 12px.
+ *
+ * CARA PAKAI
+ *  Header   tinggi --head, latar --head-bg, garis bawah 1px --line. Kiri logo (logo/logo-gelap.png atau logo-terang.png, tinggi 18px),
+ *           lalu menu --fs --semi warna --nav, menu aktif --ink dengan garis bawah 2px --acc. Kanan tombol kotak --ctl, garis --line, sudut --r.
+ *  Strip    baris kedua di bawah header untuk tab: latar --strip, garis bawah --line. Setara "Market Brief" di halaman depan.
+ *  Tombol   utama: --main, tulisan --main-ink, --semi, tinggi --ctl, sudut --r. Kedua: latar --panel, garis --edge, tulisan --ink.
+ *           Terpilih (chip, segmen): latar --acc-bg, garis --acc-line, tulisan --acc. Tanpa bayangan. Satu tombol utama per layar.
+ *  Tautan   --acc, --semi, tanpa garis bawah sampai disentuh.
+ *  Kartu    latar --panel, garis 1px --line, sudut --r2, jarak dalam --pad, antar kartu --gap. Tanpa bayangan.
+ *           Baris di dalam kartu dipisah --line2, bukan --line, biar nggak ramai. Kepala tabel latar --raise.
+ *  Kartu tonjol  latar --field, tulisan --field-ink. Seperti kartu Platinum. Paling banyak satu per layar.
+ *  Isian    latar --in-bg, garis 1px --edge-in (kontras 3:1), tinggi --ctl, sudut --r. Fokus: garis dan cincin 2px --focus.
+ *  Status   --up, --down, --warn selalu ditemani tulisan, latarnya --up-bg, --down-bg, --warn-bg.
+ *  Lebar    isi paling lebar --max, tepi --page.
+ * ------------------------------------------------------------------ */
+:root{
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --num:tabular-nums; --bold:700; --semi:600; --track:-.02em; --track-t:-.035em;
+  --fs:14px; --lh:21px; --fs-s:12px; --lh-s:17px; --fs-h:16px; --lh-h:22px; --fs-t:23px; --lh-t:29px; --fs-k:20px; --lh-k:26px; --fs-x:32px; --lh-x:38px;
+  --r:6px; --r2:8px; --ctl:40px; --row:54px; --gap:14px; --pad:16px; --page:16px; --head:58px; --dock:58px; --max:1240px;
+}
+@media (min-width:1000px){
+  :root{--fs:13px;--lh:20px;--fs-h:16px;--fs-t:26px;--lh-t:33px;--fs-k:22px;--lh-k:28px;--fs-x:38px;--lh-x:44px;--ctl:36px;--row:46px;--gap:16px;--pad:20px;--page:28px;--head:62px;--dock:0px}
+}
+:root,[data-theme=gelap]{
+  color-scheme:dark;
+  /* bidang */
+  --bg:#15221a; --head-bg:#15221a; --strip:#1d2e23; --panel:#1d2e23; --raise:#253b2d; --hover:#22362a; --pop:#1d2e23; --line:#465e4c; --line2:#314536; --edge:#5b7662; --edge-in:#7a937f; --in-bg:#15221a;
+  /* tulisan */
+  --ink:#eff6ec; --soft:#bdd0c0; --mute:#a3b8a7; --nav:#cee4cb;
+  /* tombol utama, tautan, pilihan */
+  --main:#b9dbb6; --main-ink:#183824; --main-hover:#cee4cb; --acc:#b9dbb6; --acc-bg:#28382c; --acc-line:#69816a; --focus:#b9dbb6;
+  /* status, selalu ditemani tulisan */
+  --up:#8fd3a0; --down:#ff9d92; --warn:#e9b96a; --up-bg:#234a33; --down-bg:#4d2b28; --warn-bg:#3f3520; --warn-ink:#2a1c02;
+  /* kartu tonjol */
+  --field:#204330; --field-ink:#f4f9f1; --field-soft:#c9dccb; --field-line:#3d6a50; --field-main:#dff0c4; --field-bar:#7fb98f; --field-prev:#8fb39d; --field-track:#35604a;
+  /* grafik: s1 s2 s3 kategori, p1 p2 jenjang paket, prev pembanding, grid garis bantu, h0-h4 sepi ke ramai, t0-t2 kurang, rata-rata, lebih */
+  --s1:#5fa968; --s2:#6b8fd8; --s3:#c98a2b; --p1:#8fcf9a; --p2:#4f8f63; --prev:#7f9784; --grid:#2c4033;
+  --h0:#22362a; --h1:#2b4a37; --h2:#386448; --h3:#437a57; --h4:#b9dbb6; --h-ink:#f4f9f1; --h-top:#183824;
+  --t0:#7a3d37; --t1:#2c4033; --t2:#2f6b47; --t-ink:#f4f9f1;
+  --shadow:0 0 0 1px #465e4c,0 16px 40px rgb(0 0 0/.45);
+}
+[data-theme=terang]{
+  color-scheme:light;
+  --bg:#f4f6f0; --head-bg:#ffffff; --strip:#ffffff; --panel:#ffffff; --raise:#e6eee3; --hover:#f4f7f2; --pop:#ffffff; --line:#ccd8ca; --line2:#e4ebe1; --edge:#b3c4b3; --edge-in:#75887a; --in-bg:#ffffff;
+  --ink:#18251b; --soft:#435548; --mute:#526457; --nav:#204330;
+  --main:#265a3e; --main-ink:#ffffff; --main-hover:#204330; --acc:#265a3e; --acc-bg:#e5ebe8; --acc-line:#8eaa9b; --focus:#265a3e;
+  --up:#1f7244; --down:#b3261e; --warn:#875200; --up-bg:#d8ebdc; --down-bg:#f9e1dd; --warn-bg:#f8ecd2; --warn-ink:#ffffff;
+  --field:#204330; --field-ink:#f4f9f1; --field-soft:#c9dccb; --field-line:#3d6a50; --field-main:#dff0c4; --field-bar:#7fb98f; --field-prev:#8fb39d; --field-track:#35604a;
+  --s1:#2c7d52; --s2:#3f6fc6; --s3:#c07a0a; --p1:#8cc3a0; --p2:#265a3e; --prev:#8a9b8e; --grid:#e9efe6;
+  --h0:#f0f4ee; --h1:#d9e9da; --h2:#b3d4b9; --h3:#7eb58f; --h4:#265a3e; --h-ink:#18251b; --h-top:#ffffff;
+  --t0:#efb9b1; --t1:#e9efe6; --t2:#a5d1b1; --t-ink:#18251b;
+  --shadow:0 0 0 1px #ccd8ca,0 14px 36px rgb(24 37 27/.14);
+}

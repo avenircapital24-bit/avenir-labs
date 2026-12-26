@@ -155,6 +155,13 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['verified', 'premium:desk_brief'])->group(function () {
         Route::get('/desk-brief', [\App\Http\Controllers\DeskBriefController::class, 'index'])->name('desk-brief.index');
         Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
+        Route::get('/dashboard-makro/domestik', [\App\Http\Controllers\DashboardMakroController::class, 'domestik'])->name('dashboard-makro.domestik');
+        Route::get('/dashboard-makro/global', [\App\Http\Controllers\DashboardMakroController::class, 'global'])->name('dashboard-makro.global');
+        Route::get('/dashboard-makro/data/{wilayah}', [\App\Http\Controllers\DashboardMakroController::class, 'data'])->whereIn('wilayah', ['domestik', 'global'])->name('dashboard-makro.data');
+        Route::get('/dashboard-makro/raw/domestik', [\App\Http\Controllers\DashboardMakroController::class, 'rawDomestik'])->name('dashboard-makro.raw.domestik');
+        Route::get('/dashboard-makro/raw/global', [\App\Http\Controllers\DashboardMakroController::class, 'rawGlobal'])->name('dashboard-makro.raw.global');
+        Route::get('/dashboard-makro/pasar-saham-data', [\App\Http\Controllers\DeskBriefController::class, 'data'])->name('dashboard-makro.pasar-saham-data');
+        Route::get('/dashboard-makro/live-data', [\App\Http\Controllers\DashboardMakroController::class, 'liveData'])->name('dashboard-makro.live-data');
     });
     Route::middleware(['verified', 'premium:ownership'])->group(function () {
         Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');
@@ -289,18 +296,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
 // Authenticated Mitra Routes
 Route::middleware(['auth'])->prefix('mitra')->name('mitra.')->group(function () {
     // Route mitra lainnya yang butuh role 'mitra'
-    Route::middleware(['role:mitra'])->group(function () {
-        Route::get('/dashboard', [\App\Http\Controllers\MitraController::class, 'dashboard'])->name('dashboard');
-        Route::middleware(['verified_mitra'])->group(function () {
-            Route::post('articles/upload-editor-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadEditorImage'])->name('articles.upload-image');
-            Route::post('articles/upload-base64-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
-            Route::delete('articles/bulk-delete', [\App\Http\Controllers\Mitra\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');
-            Route::resource('articles', \App\Http\Controllers\Mitra\ArticleController::class);
+    Route::middleware(['role:mitra', \App\Http\Middleware\BukaMitraBaru::class, \App\Http\Middleware\BukaTulisMitra::class])->group(function () {
+        require __DIR__ . '/mitra-dasbor.php';
+        require __DIR__ . '/mitra-tulis.php';
+        Route::post('articles/upload-editor-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadEditorImage'])->name('articles.upload-image');
+        Route::post('articles/upload-base64-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
+        Route::delete('articles/bulk-delete', [\App\Http\Controllers\Mitra\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');
+        Route::patch('articles/{article}/toggle-editor-pick', [\App\Http\Controllers\Mitra\ArticleController::class, 'toggleEditorPick'])->name('articles.toggle-editor-pick');
+        Route::resource('articles', \App\Http\Controllers\Mitra\ArticleController::class);
 
-            Route::delete('researches/bulk-delete', [\App\Http\Controllers\Mitra\ResearchController::class, 'bulkDestroy'])->name('researches.bulk-destroy');
-            Route::resource('researches', \App\Http\Controllers\Mitra\ResearchController::class);
-            Route::get('/profile', [\App\Http\Controllers\MitraController::class, 'profile'])->name('profile');
-        });
+        Route::delete('researches/bulk-delete', [\App\Http\Controllers\Mitra\ResearchController::class, 'bulkDestroy'])->name('researches.bulk-destroy');
+        Route::resource('researches', \App\Http\Controllers\Mitra\ResearchController::class);
+        Route::get('/honor', [\App\Http\Controllers\Mitra\HonorController::class, 'index'])->name('honor');
+        Route::get('/profile', [\App\Http\Controllers\MitraController::class, 'profile'])->name('profile');
     });
 });
 
@@ -309,9 +317,11 @@ Route::middleware(['auth'])->prefix('mitra')->name('mitra.')->group(function () 
 Route::prefix('admin')->name('admin.')->group(function () {
 
     // Shared Routes for Admin & Tim Internal
-    Route::middleware(['auth', 'role:admin|tim_internal'])->group(function () {
+    Route::middleware(['auth', 'role:admin|tim_internal', \App\Http\Middleware\BukaEditorBaru::class])->group(function () {
         Route::get('/', fn () => redirect()->route('admin.dashboard'))->name('index');
-        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard', [\App\Http\Controllers\Admin\Cms\HalamanController::class, 'dashboard'])->name('dashboard');
+        Route::get('/dashboard-lama', [DashboardController::class, 'index'])->name('dashboard.lama');
+        require __DIR__ . '/admin-cms.php';
         Route::get('/dashboard/google-analytics', [DashboardController::class, 'googleAnalytics'])->name('dashboard.google-analytics');
         Route::get('/dashboard/ads-export', [\App\Http\Controllers\AdTrackingController::class, 'exportCsv'])->name('dashboard.ads-export');
         Route::post('/dashboard/ads-campaign', [\App\Http\Controllers\AdTrackingController::class, 'updateCampaign'])->name('dashboard.ads-campaign');
@@ -460,7 +470,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
 
     // Admin Only Routes
-    Route::middleware(['auth', 'role:admin'])->group(function () {
+    Route::middleware(['auth', 'role:admin', \App\Http\Middleware\BukaEditorBaru::class])->group(function () {
         // Kurs Valuta USD/IDR (Frankfurter API & Manual Edit)
         Route::get('/exchange-rates', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'index'])->name('exchange-rates.index');
         Route::post('/exchange-rates', [\App\Http\Controllers\Admin\ExchangeRateController::class, 'store'])->name('exchange-rates.store');

@@ -78,19 +78,24 @@ class MitraIncomeService
     }
 
     /**
-     * Get all verified partners and their rank based on total views
+     * Get all verified partners and their rank based on total views.
+     * Mitra yang aksesnya dicabut tetap dihitung sampai tanggal dicabut, jadi honor bulan itu dan peringkat bulan sebelumnya tidak hilang.
+     * Tayangan selama aksesnya dicabut tidak dihitung, juga kalau sesudah itu mitranya diaktifkan lagi.
      */
     public function getMonthlyRanking(int $month, int $year): array
     {
+        $awalBulan = Carbon::create($year, $month, 1)->startOfDay();
         $partnersData = DB::table('partners')
             ->join('users', 'partners.user_id', '=', 'users.id')
             ->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
-            ->where('partners.is_verified', true)
+            ->where(fn ($q) => $q->where('partners.is_verified', true)->orWhere('partners.revoked_at', '>=', $awalBulan))
             ->select(
                 'users.id as user_id',
                 'users.name',
                 'partners.certification',
                 'partners.specializations',
+                'partners.is_verified',
+                'partners.revoked_at',
                 'user_profiles.first_name',
                 'user_profiles.last_name'
             )
@@ -104,6 +109,8 @@ class MitraIncomeService
 
         $researchViews = DB::table('research_view_logs')
             ->join('research', 'research_view_logs.research_id', '=', 'research.id')
+            ->whereNotExists(fn ($q) => $q->from('partners')->whereColumn('partners.user_id', 'research.author_id')->where('partners.is_verified', false)->whereColumn('partners.revoked_at', '<', 'research_view_logs.created_at'))
+            ->whereNotExists(fn ($q) => $q->from('partner_access_gaps as g')->whereColumn('g.user_id', 'research.author_id')->whereColumn('g.revoked_at', '<', 'research_view_logs.created_at')->whereColumn('g.restored_at', '>', 'research_view_logs.created_at'))
             ->whereIn('research.author_id', $partnerIds)
             ->whereMonth('research_view_logs.created_at', $month)
             ->whereYear('research_view_logs.created_at', $year)
@@ -113,6 +120,8 @@ class MitraIncomeService
 
         $articleViews = DB::table('article_view_logs')
             ->join('articles', 'article_view_logs.article_id', '=', 'articles.id')
+            ->whereNotExists(fn ($q) => $q->from('partners')->whereColumn('partners.user_id', 'articles.user_id')->where('partners.is_verified', false)->whereColumn('partners.revoked_at', '<', 'article_view_logs.created_at'))
+            ->whereNotExists(fn ($q) => $q->from('partner_access_gaps as g')->whereColumn('g.user_id', 'articles.user_id')->whereColumn('g.revoked_at', '<', 'article_view_logs.created_at')->whereColumn('g.restored_at', '>', 'article_view_logs.created_at'))
             ->whereIn('articles.user_id', $partnerIds)
             ->whereMonth('article_view_logs.created_at', $month)
             ->whereYear('article_view_logs.created_at', $year)
@@ -120,7 +129,11 @@ class MitraIncomeService
             ->groupBy('articles.user_id')
             ->get()->keyBy('user_id');
 
-        $ranking = $partnersData->map(function ($p) use ($researchViews, $articleViews) {
+        // Yang sudah aktif lagi, tapi aksesnya masih dicabut waktu bulan itu berakhir
+        $akhirBulan = $awalBulan->copy()->endOfMonth();
+        $jeda = DB::table('partner_access_gaps')->whereIn('user_id', $partnerIds)->where('revoked_at', '<=', $akhirBulan)->where('restored_at', '>', $akhirBulan)->pluck('revoked_at', 'user_id');
+
+        $ranking = $partnersData->map(function ($p) use ($researchViews, $articleViews, $jeda) {
             $rViews = $researchViews->has($p->user_id) ? $researchViews->get($p->user_id)->total_views : 0;
             $aViews = $articleViews->has($p->user_id) ? $articleViews->get($p->user_id)->total_views : 0;
             $totalViews = $rViews + $aViews;
@@ -131,6 +144,7 @@ class MitraIncomeService
                 'certification' => $p->certification ?? 'Mitra Analis',
                 'specializations' => json_decode($p->specializations ?? '[]'),
                 'total_views' => $totalViews,
+                'revoked_at' => $jeda[$p->user_id] ?? ($p->is_verified ? null : $p->revoked_at),
             ];
         })->sortByDesc('total_views')->values()->toArray();
 

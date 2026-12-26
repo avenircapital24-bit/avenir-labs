@@ -10,7 +10,6 @@ class Partner extends Model
     protected $fillable = [
         'user_id',
         'certification',
-        'certification_pdf',
         'specializations',
         'portfolio_link',
         'portfolio_pdf',
@@ -33,15 +32,5 @@ class Partner extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
-    }
-
-    public function evaluations()
-    {
-        return $this->hasMany(MitraEvaluation::class);
-    }
-
-    public function evaluationBatches()
-    {
-        return $this->hasMany(MitraEvaluationBatch::class);
     }
 }

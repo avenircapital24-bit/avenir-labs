@@ -1118,6 +1118,22 @@ class DeskBriefController extends Controller
 
     public function index(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
     {
+        return Inertia::render('V2/DeskBrief', $this->buildDeskBriefProps($request, $deltaEngine))->withViewData([
+            'meta' => [
+                'title' => 'Desk Brief | Avenir Research',
+                'description' => 'Rangkuman intelijen pasar, rotasi sektor, smart money flow, dan katalis harian (real-time).',
+                'image' => asset('favicon.png')
+            ]
+        ]);
+    }
+
+    public function data(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
+    {
+        return response()->json($this->buildDeskBriefProps($request, $deltaEngine));
+    }
+
+    public function buildDeskBriefProps(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine): array
+    {
         $previewId = $request->query('preview_id');
 
         $latestBriefQuery = DeskBrief::with(['marketStance', 'drivers', 'radarStocks']);
@@ -1320,8 +1336,7 @@ class DeskBriefController extends Controller
 
         // Auto-sync IHSG MarketSnapshot for $date if missing
         $ihsgToday = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')->whereDate('date', $date)->first();
-        $hasSectorToday = \App\Models\SectorBiasDaily::whereDate('date', $date)->exists();
-        if (!$ihsgToday && $hasSectorToday) {
+        if (!$ihsgToday) {
             $prevIhsg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
                 ->whereDate('date', '<', $date)
                 ->orderBy('date', 'desc')
@@ -1438,7 +1453,6 @@ class DeskBriefController extends Controller
         $macroSnapshots = MarketSnapshot::whereIn('symbol_or_metric', [
             'GROWTH_INDONESIA', 'INFLATION_INDONESIA', 'LIQUIDITY_M2', 'FX_FLOW'
         ])
-        ->where('date', '<=', now()->endOfMonth()->toDateString())
         ->orderBy('date', 'desc')
         ->get()
         ->unique('symbol_or_metric')
@@ -1601,7 +1615,6 @@ class DeskBriefController extends Controller
         $macroHistoryRecords = MarketSnapshot::whereIn('symbol_or_metric', [
             'GROWTH_INDONESIA', 'INFLATION_INDONESIA', 'LIQUIDITY_M2', 'FX_FLOW'
         ])
-        ->where('date', '<=', now()->endOfMonth()->toDateString())
         ->orderBy('date', 'asc')
         ->get(['date', 'symbol_or_metric', 'value'])
         ->groupBy('symbol_or_metric');
@@ -1664,7 +1677,7 @@ class DeskBriefController extends Controller
 
             $macroFg = $this->getMacroAndFearGreed($date);
 
-            return Inertia::render('V2/DeskBrief', [
+            return [
             'date' => $date,
             'isPreview' => $previewId && $latestBrief && $latestBrief->status !== 'published',
             'deskBrief' => $latestBrief,
@@ -1677,7 +1690,7 @@ class DeskBriefController extends Controller
             'sectorStocks' => $sectorStocks,
             'macroCycle' => $macroFg['macroCycle'],
             'fearGreed' => $macroFg['fearGreed'],
-            'historicalScores' => \Illuminate\Support\Facades\Cache::remember("historical_scores_{$date}_v2", 3600, function () use ($date) {
+            'historicalScores' => \Illuminate\Support\Facades\Cache::remember("historical_scores_{$date}", 3600, function () use ($date) {
                 return \App\Models\MarketStanceDaily::where('date', '>=', '2020-01-01')
                     ->where('date', '<=', $date)
                     ->orderBy('date', 'asc')
@@ -1690,7 +1703,7 @@ class DeskBriefController extends Controller
                         $item->score = (float)$item->score;
                         $item->flow_momentum_v2_score = $item->flow_momentum_v2_score !== null ? (float)$item->flow_momentum_v2_score : round(min(100, max(0, $item->score * 0.85 + 10)), 1);
                         $item->flow_exhaustion_score = $item->flow_exhaustion_score !== null ? (float)$item->flow_exhaustion_score : round(min(100, max(0, 100 - $item->score)), 1);
-                        $item->reversal_probability = $item->reversal_probability !== null ? (float)$item->reversal_probability : round(min(100, max(0, 100 - $item->score * 0.9)), 1);
+                        $item->reversal_probability = $item->reversal_probability !== null ? (float)$item->reversal_probability : round(min(100, max(0, $item->score * 0.9 + 5)), 1);
                         $item->market_stress_composite = $item->market_stress_composite !== null ? (float)$item->market_stress_composite : round(min(100, max(0, 100 - $item->score * 0.8)), 1);
                         $item->macro_stress = $item->macro_stress !== null ? (float)$item->macro_stress : round(min(100, max(0, 100 - $item->score * 0.7)), 1);
                         $item->flow_internal_stress = $item->flow_internal_stress !== null ? (float)$item->flow_internal_stress : round(min(100, max(0, 100 - $item->score * 0.85)), 1);
@@ -1723,13 +1736,7 @@ class DeskBriefController extends Controller
             'yesterdayStance' => $yesterdayStance,
             'periodConclusion' => $periodConclusion,
             'processingStatus' => $processingStatus,
-        ])->withViewData([
-            'meta' => [
-                'title' => 'Desk Brief | Avenir Research',
-                'description' => 'Rangkuman intelijen pasar, rotasi sektor, smart money flow, dan katalis harian (real-time).',
-                'image' => asset('favicon.png')
-            ]
-        ]);
+        ];
     }
 
     public function whatChanged(\App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
@@ -1768,7 +1775,6 @@ class DeskBriefController extends Controller
         $allSymbols   = array_merge($indexSymbols, $macroSymbols);
 
         $dbSnaps = MarketSnapshot::whereIn('symbol_or_metric', $allSymbols)
-            ->where('source', '!=', 'calculated_auto')
             ->orderBy('date', 'desc')
             ->orderBy('id', 'desc')
             ->get()
@@ -2316,8 +2322,8 @@ class DeskBriefController extends Controller
             $compositeRiskIndex = (int) round($todayStance->market_stress_composite);
         }
 
-        $dbAlerts = RiskAlert::whereDate('date', $date)
-            ->orderBy('id', 'desc')
+        $dbAlerts = RiskAlert::whereDate('date', '<=', $date)
+            ->orderBy('date', 'desc')
             ->take(7)
             ->get();
 
@@ -2385,8 +2391,8 @@ class DeskBriefController extends Controller
             $breadthTrend = $breadthScore < $prevBreadthScore ? '▲' : ($breadthScore > $prevBreadthScore ? '▼' : '');
 
             // 7. Reversal & Volatility Probability
-            $reversalProb = (float)($todayStance?->reversal_probability ?? min(100, max(0, 100 - $stanceScore * 0.9)));
-            $prevReversalProb = (float)($yesterdayStance?->reversal_probability ?? ($yesterdayStance ? min(100, max(0, 100 - (float)$yesterdayStance->score * 0.9)) : 50));
+            $reversalProb = (float)($todayStance?->reversal_probability ?? ($stanceScore * 0.9 + 5));
+            $prevReversalProb = (float)($yesterdayStance?->reversal_probability ?? 50);
             $reversalSeverity = $reversalProb >= 65 ? 'High' : ($reversalProb >= 45 ? 'Medium' : 'Low');
             $reversalTrend = $reversalProb > $prevReversalProb ? '▲' : ($reversalProb < $prevReversalProb ? '▼' : '');
 
