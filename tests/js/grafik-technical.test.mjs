@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { ALAT } from '../../resources/js/terminal/grafik/gambar.mjs';
-import { angkaBulat, tandaWaktu, ukuranCandle } from '../../resources/js/terminal/grafik/candle.mjs';
+import { lukisCandle, angkaBulat, tandaWaktu, ukuranCandle } from '../../resources/js/terminal/grafik/candle.mjs';
 
 const baca = p => fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const mesin = baca('resources/js/terminal/avenir-terminal-engine.js'), dialog = baca('public/js/avenir-indicators.js'), pengendali = baca('app/Http/Controllers/Api/ChartDrawingController.php');
@@ -44,6 +44,15 @@ test('hari tanpa harga tetap kosong dan pembukaan yang tidak ada tidak dikarang'
   assert.deepEqual([...b.close], [105, null, 104]); assert.deepEqual([...b.low], [95, null, 101]);
   assert.deepEqual([...b.kosong], [false, false, true]);
   const t = chBase({ dates: ['2026-08-03'], open: [100], high: [0], low: [null], close: [104], vol: [1] }); assert.deepEqual([t.tanpaH[0], t.tanpaL[0]], [true, true]);
+});
+
+test('hari yang ditandai server tanpa kisaran digambar garis datar, yang cuma tanpa pembukaan tetap bersumbu', () => {
+  const b = chBase({ dates: ['2026-09-03', '2026-10-05', '2026-12-23'], open: [108, 109, 110], high: [108, 112, 115], low: [108, 104, 109], close: [108, 109, 111], vol: [1, 1, 1], tanpaBuka: ['2026-09-03', '2026-10-05'], tanpaKisaran: ['2026-09-03'] });
+  assert.deepEqual([[...b.kosong], [...b.tanpaH], [...b.tanpaL]], [[true, true, false], [true, false, false], [true, false, false]]);
+  assert.deepEqual([[...b.high], [...b.low]], [[108, 112, 115], [108, 104, 109]]);
+  const kotakLukis = c => { const r = []; lukisCandle({ fillRect: (...q) => r.push(q) }, 1, { x: 10, badan: 7, sumbu: 1, warna: '#fff', ...c }); return r; };
+  assert.deepEqual(kotakLukis({ o: null, h: 50, l: 50, c: 50 }), [[7, 49, 7, 2]]);
+  assert.deepEqual(kotakLukis({ o: null, h: 40, l: 60, c: 50 })[0], [10, 40, 1, 20]);
 });
 
 test('Parabolic SAR, RSI, ATR, EMA, dan CCI sama dengan hitungan TA-Lib', () => {

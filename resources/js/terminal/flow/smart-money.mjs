@@ -191,6 +191,7 @@ export function bacaan20(R, P, tampung) {
 export function smartMoney(data, tanggal, terbaru = true) {
   const h = data.harga, sampai = terbaru ? h.d.length : h.d.filter(d => d <= tanggal).length;
   const P = Object.fromEntries(['d', 'o', 'h', 'l', 'c', 'vol', 'val'].map(k => [k, h[k].slice(0, sampai)]));
+  P.tanpa = h.tanpa;
   const grup = data.grup.filter(g => g.d <= tanggal), { R, putus, celah, n } = deretLpm(grup, P);
   if (n < 20) return { siap: false, n };
   const K = konteksHarga(P);

@@ -14,9 +14,13 @@ def mb_label(x):
 def calculate(raw):
     code=find_col(raw,['kode_saham','kode','code','symbol']); prev=find_col(raw,['sebelumnya','previous','prev','prev_close']); close=find_col(raw,['penutupan','close','closing_price','last']); shares=find_col(raw,['listed_shares','listed_share','saham_tercatat']); val=find_col(raw,['nilai','value','trading_value']); volume=find_col(raw,['volume','vol','trading_volume']); freq=find_col(raw,['frekuensi','freq','frequency'])
     f_buy=find_col(raw,['foreign_buy','beli_asing','asing_beli','foreign_buy_val']); f_sell=find_col(raw,['foreign_sell','jual_asing','asing_jual','foreign_sell_val']); f_net=find_col(raw,['foreign_net','net_foreign','net_asing','asing_net'])
+    open_c=find_col(raw,['open_price','open','pembukaan','harga_pembukaan']); high_c=find_col(raw,['tertinggi','high','harga_tertinggi']); low_c=find_col(raw,['terendah','low','harga_terendah'])
     miss=[n for n,c in {'code':code,'previous':prev,'close':close,'listed_shares':shares,'value':val}.items() if c is None]
     if miss: raise ValueError(f'Kolom wajib tidak ditemukan: {miss}')
     df=pd.DataFrame(); df['symbol']=raw[code].astype(str).str.strip().str.upper(); df['previous']=raw[prev].apply(parse_number); df['close']=raw[close].apply(parse_number); df['listed_shares']=raw[shares].apply(parse_number); df['trading_value_raw']=raw[val].apply(parse_number); df['trading_value_negative_flag']=df.trading_value_raw<0; df['trading_value']=df.trading_value_raw.abs()
+    if open_c: df['open']=raw[open_c].apply(parse_number)
+    if high_c: df['high']=raw[high_c].apply(parse_number)
+    if low_c: df['low']=raw[low_c].apply(parse_number)
     if volume: df['volume']=raw[volume].apply(parse_number)
     if freq: df['frequency']=raw[freq].apply(parse_number)
     if f_buy and f_sell:

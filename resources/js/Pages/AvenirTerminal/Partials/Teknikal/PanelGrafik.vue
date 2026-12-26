@@ -106,7 +106,8 @@ onBeforeUnmount(() => {
       <Keterangan nama="Grafik">
         <p>Geser untuk mundur, cubit atau putar roda tetikus untuk memperbesar. Di layar sentuh, tahan sebentar untuk melihat harga satu hari.</p>
         <p>Tarik sumbu harga atau sumbu tanggal untuk mengubah skalanya, dan garis antarpanel untuk mengubah tingginya. Ketuk dua kali untuk kembali.</p>
-        <p>Datanya harga harian. Mingguan dan bulanan disusun dari harga harian, jadi tidak ada interval di bawah satu hari. Candle tanpa badan berarti harga pembukaannya tidak ada di data.</p>
+        <p>Datanya harga harian. Mingguan dan bulanan disusun dari harga harian, jadi tidak ada interval di bawah satu hari. Candle tanpa badan berarti harga pembukaannya tidak ada di data. Garis datar berarti harga buka, tertinggi, dan terendah hari itu tidak ada di data, jadi yang tampil hanya penutupannya.</p>
+        <p>Harga di sini belum disesuaikan dengan stock split, jadi harga bisa tampak melompat di tanggal split.</p>
         <p>Tanda Pola dan garis ZigZag dihitung ulang tiap ada harga baru, jadi bisa muncul terlambat, bergeser, atau hilang. Jangan dibaca sebagai sinyal yang sudah pasti.</p>
         <p>Gambar dan indikator tersimpan di akunmu untuk tiap emiten. Jenis grafik dan skala tersimpan di perangkat ini.</p>
       </Keterangan>

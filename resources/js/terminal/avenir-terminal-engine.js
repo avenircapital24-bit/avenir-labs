@@ -3202,15 +3202,16 @@ function chKabar(jenis, isi) {
 function chBase(D) {
   const c = D.close || [], n = c.length, pas = a => (Array.isArray(a) && a.length === n ? a : null);
   const o = pas(D.open), h = pas(D.high), l = pas(D.low), v = pas(D.vol), ada = x => x != null && x > 0;
+  const tb = new Set(D.tanpaBuka || []), tk = new Set(D.tanpaKisaran || []);   // tanggal yang harganya tidak ada di data
   const B = { dates: (D.dates || []).slice(0, n), open: [], high: [], low: [], close: [], vol: [], kosong: [], tanpaH: [], tanpaL: [] };
   for (let i = 0; i < n; i++) {
-    const x = ada(c[i]) ? c[i] : null, buka = o && ada(o[i]);
+    const x = ada(c[i]) ? c[i] : null, buka = o && ada(o[i]) && !tb.has(D.dates[i]), hilang = tk.has(D.dates[i]);
     const O = buka ? o[i] : x;
     B.close.push(x); B.open.push(x == null ? null : O);
     B.high.push(x == null ? null : Math.max(h && ada(h[i]) ? h[i] : x, O, x));
     B.low.push(x == null ? null : Math.min(l && ada(l[i]) ? l[i] : x, O, x));
     B.vol.push(v && v[i] > 0 ? v[i] : 0);
-    B.kosong.push(x != null && !buka); B.tanpaH.push(x != null && !(h && ada(h[i]))); B.tanpaL.push(x != null && !(l && ada(l[i])));
+    B.kosong.push(x != null && !buka); B.tanpaH.push(x != null && (hilang || !(h && ada(h[i])))); B.tanpaL.push(x != null && (hilang || !(l && ada(l[i]))));
   }
   return B;
 }
@@ -3324,10 +3325,10 @@ function fetchAndApplyRealtime(sym) {
 
       const cur = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[sym] : null;
       let changed = !cur || !Array.isArray(cur.dates) || cur.dates.length !== data.dates.length ||
-        cur.dates[cur.dates.length - 1] !== data.dates[data.dates.length - 1];
+        cur.dates[cur.dates.length - 1] !== data.dates[data.dates.length - 1] ||
+        String(data.tanpaBuka || '') !== String(cur.tanpaBuka || '') || String(data.tanpaKisaran || '') !== String(cur.tanpaKisaran || '');
       if (!changed) {
-        const startCheck = Math.max(0, n - 30);
-        for (let i = startCheck; i < n; i++) {
+        for (let i = 0; i < n; i++) {   // seluruh riwayat, karena harga lama bisa diperbaiki
           if ((data.high && data.high[i] !== (cur.high && cur.high[i])) ||
               (data.low && data.low[i] !== (cur.low && cur.low[i])) ||
               (data.open && data.open[i] !== (cur.open && cur.open[i])) ||
@@ -3346,6 +3347,7 @@ function fetchAndApplyRealtime(sym) {
         curObj.low = data.low || data.close;
         curObj.close = data.close;
         curObj.vol = data.vol || data.close.map(() => 0);
+        curObj.tanpaBuka = data.tanpaBuka || []; curObj.tanpaKisaran = data.tanpaKisaran || [];
         delete curObj.ret;
         delete curObj.summary;
 

@@ -40,7 +40,7 @@ const baca = i => {
   <section class="card">
     <div class="chd">
       <div class="t">Broker Flow<Keterangan nama="Broker Flow">
-        <p>Garis: jumlah net beli tiap broker sejak awal rentang (sumbu kiri). Naik lebih banyak membeli, turun lebih banyak menjual. Candle: harganya (sumbu kanan).</p>
+        <p>Garis: jumlah net beli tiap broker sejak awal rentang (sumbu kiri). Naik lebih banyak membeli, turun lebih banyak menjual. Candle: harganya (sumbu kanan). Garis datar berarti harga buka, tertinggi, dan terendah hari itu tidak ada di data, jadi yang tampil hanya penutupannya.</p>
         <p>Awalnya tampil tiga net beli dan tiga net jual terbesar sepanjang riwayat. Tekan satu broker untuk menghapusnya, atau Tambah broker untuk memilih yang lain.</p>
         <p>Saringan di sini juga berlaku di Broker Daily Activity, Posisi dan P/L Broker, dan Analisis lanjutan.</p>
       </Keterangan></div>
