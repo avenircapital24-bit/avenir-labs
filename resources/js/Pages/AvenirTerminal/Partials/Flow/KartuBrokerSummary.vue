@@ -27,14 +27,14 @@ const angka = computed(() => {
   const { beli, jual } = net.value, jml = a => a.reduce((s, x) => s + x.nilai, 0), s = potongan.value, resmi = asingResmi(props.data.harga, s[0].d, s.at(-1).d);
   const asing = netAsing(saring(props.data, s, pasar.value, investor.value), props.data.reg).reduce((a, b) => a + b, 0);
   return [
-    { nama: 'Net pembeli terbesar', nilai: beli[0]?.kode ?? '-', warna: beli[0] && warnaBroker(props.data.reg, beli[0].kode), sub: ringkas(beli[0]?.nilai) },
-    { nama: 'Net penjual terbesar', nilai: jual[0]?.kode ?? '-', warna: jual[0] && warnaBroker(props.data.reg, jual[0].kode), sub: ringkas(jual[0]?.nilai) },
-    { nama: 'Total net beli', nilai: ringkas(jml(beli)), kelas: 'naik', sub: `${beli.length} broker` },
-    { nama: 'Total net jual', nilai: ringkas(jml(jual)), kelas: 'turun', sub: `${jual.length} broker` },
-    { nama: 'Konsentrasi top 3', nilai: persen(net.value.tigaBeli, 0), sub: 'dari total net beli' },
-    { nama: 'Net broker asing', nilai: tanda(asing), kelas: arah(asing), sub: s.length > 1 ? 'rentang ini' : 'sesi ini' },
-    { nama: 'Net asing resmi', nilai: resmi == null ? '-' : tanda(resmi), kelas: arah(resmi), sub: 'data bursa' },
-    { nama: 'Broker aktif', nilai: String(m.value.size), sub: `${s.length} sesi` },
+    { nama: 'Net beli terbesar', nilai: beli[0]?.kode ?? '-', warna: beli[0] && warnaBroker(props.data.reg, beli[0].kode), sub: ringkas(beli[0]?.nilai) },
+    { nama: 'Net jual terbesar', nilai: jual[0]?.kode ?? '-', warna: jual[0] && warnaBroker(props.data.reg, jual[0].kode), sub: ringkas(jual[0]?.nilai) },
+    { nama: 'Net beli', nilai: ringkas(jml(beli)), kelas: 'naik', sub: `${beli.length} broker` },
+    { nama: 'Net jual', nilai: ringkas(jml(jual)), kelas: 'turun', sub: `${jual.length} broker` },
+    { nama: 'Top 3 net beli', nilai: persen(net.value.tigaBeli, 0), sub: '' },
+    { nama: 'Net broker asing', nilai: tanda(asing), kelas: arah(asing), sub: '' },
+    { nama: 'Net asing resmi', nilai: resmi == null ? '-' : tanda(resmi), kelas: arah(resmi), sub: '' },
+    { nama: 'Broker aktif', nilai: String(m.value.size), sub: '' },
   ];
 });
 const info = computed(() => { const r = props.data.reg[pilih.value]; return pilih.value ? { nama: namaBroker(props.data.reg, pilih.value), asal: r ? `${NAMA_ASAL[r.asal] ?? '-'}, ${NAMA_GOLONGAN[r.golongan] ?? '-'}` : '' } : null; });
@@ -48,7 +48,7 @@ const info = computed(() => { const r = props.data.reg[pilih.value]; return pili
       <FlowInfo nama="Broker Summary">
         <p>Net berarti nilai beli dikurangi nilai jual tiap broker. Gross menampilkan beli dan jual apa adanya, jadi satu broker bisa muncul di dua sisi. Tekan kode broker untuk melihat namanya.</p>
         <p>Avg adalah rata-rata harga beli broker itu di sisi beli, dan rata-rata harga jualnya di sisi jual. Lot minus berarti lot bersihnya berlawanan dengan nilai bersihnya.</p>
-        <p>Broker Action membandingkan net beli dan net jual satu, tiga, dan lima broker teratas. Selisih di atas 3% disebut akumulasi atau distribusi, di atas 12% big accumulation atau big distribution.</p>
+        <p>Broker Action membandingkan net beli dan net jual satu, tiga, dan lima broker teratas. Selisih di atas 3% disebut akumulasi atau distribusi, di atas 12% big accumulation atau big distribution. Persennya menunjukkan seberapa condong. Top 3 net beli adalah porsi tiga pembeli terbesar dari total net beli.</p>
         <p>Net broker asing dihitung dari broker milik asing. Net asing resmi adalah transaksi investor asing yang diumumkan bursa, jadi keduanya bisa berbeda.</p>
       </FlowInfo>
     </div>
@@ -56,16 +56,15 @@ const info = computed(() => { const r = props.data.reg[pilih.value]; return pili
       <FlowSaring v-model:investor="investor" v-model:pasar="pasar" nama="Broker Summary" />
       <FlowPilih v-model="bersih" label="Cara hitung" :pilihan="[[true, 'Net'], [false, 'Gross']]" />
     </div>
-    <p class="flw-sub">{{ rentang(potongan[0].d, potongan.at(-1).d) }}, {{ potongan.length }} sesi, total transaksi Rp{{ ringkas(hasil.total) }}</p>
+    <p class="flw-sub"><template v-if="potongan.length > 1">{{ rentang(potongan[0].d, potongan.at(-1).d) }}, {{ potongan.length }} sesi. </template>Total transaksi Rp{{ ringkas(hasil.total) }}</p>
     <template v-if="baris.n">
-      <dl class="flw-angka empat">
-        <div v-for="a in angka" :key="a.nama"><dt>{{ a.nama }}</dt><dd :class="a.kelas" :style="a.warna ? { color: a.warna } : null">{{ a.nilai }}</dd><small>{{ a.sub }}</small></div>
+      <dl class="flw-ringkas">
+        <div v-for="a in angka" :key="a.nama"><dt>{{ a.nama }}</dt><dd :class="a.kelas" :style="a.warna ? { color: a.warna } : null">{{ a.nilai }}</dd><small v-if="a.sub">{{ a.sub }}</small></div>
       </dl>
       <div class="flw-aksi">
-        <h4>Broker Action <span>{{ persenAksi ? `condong ${persenAksi}% ke sisi ${tindak.condong > 0 ? 'akumulasi' : 'distribusi'}` : 'seimbang' }}</span></h4>
+        <h4>Broker Action <b :class="tindak.arah > 0 ? 'naik' : tindak.arah < 0 ? 'turun' : ''">{{ tindak.nama }}{{ persenAksi ? ` ${persenAksi}%` : '' }}</b></h4>
         <div class="pita" role="img" :aria-label="`Broker Action: ${tindak.nama}`"><i :style="{ left: tindak.letak + '%' }"></i></div>
-        <div class="skala"><span>Big dist</span><b :class="tindak.arah > 0 ? 'naik' : tindak.arah < 0 ? 'turun' : ''">{{ tindak.nama }}</b><span>Big acc</span></div>
-        <p class="flw-catat">Tiga pembeli teratas {{ ringkas(tindak.beli3) }}, tiga penjual teratas {{ ringkas(tindak.jual3) }}.</p>
+        <div class="skala"><span>Big dist</span><span>Top 3 beli {{ ringkas(tindak.beli3) }}, jual {{ ringkas(tindak.jual3) }}</span><span>Big acc</span></div>
       </div>
       <table class="flw-tabel dua">
         <thead><tr><th class="k naik">Beli</th><th>Nilai</th><th>Lot</th><th>Avg</th><th class="k turun sekat">Jual</th><th>Nilai</th><th>Lot</th><th>Avg</th></tr></thead>

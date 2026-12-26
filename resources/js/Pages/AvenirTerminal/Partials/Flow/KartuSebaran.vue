@@ -28,7 +28,7 @@ const asal = [...Object.keys(ASAL).map(a => [NAMA_ASAL[a], ASAL[a]]), ['belum te
         <p>Pasangan pembeli dan penjual adalah perkiraan. Bursa tidak membuka siapa bertransaksi dengan siapa.</p>
       </FlowInfo>
     </div>
-    <p class="flw-sub">{{ rentang(potongan[0].d, potongan.at(-1).d) }}</p>
+    <p v-if="potongan.length > 1" class="flw-sub">{{ rentang(potongan[0].d, potongan.at(-1).d) }}</p>
     <div ref="kotak">
       <template v-if="sankey">
         <div class="flw-sebar-kepala"><span class="naik">Net beli</span><span class="turun">Net jual</span></div>

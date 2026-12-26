@@ -45,23 +45,32 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw-status strong{display:block;font-size:16px;line-height:1.3;font-weight:700}
 .flw-status small{display:block;font-size:11px;color:var(--text-dim);line-height:1.5;margin-top:1px}
 .flw-status p{color:var(--text-dim);font-size:12px;line-height:1.5;margin-top:4px}
+.flw .flw-buka{display:inline;height:auto;padding:0;border:0;background:none;color:var(--green);font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.flw-rinci p{font-size:11.5px;line-height:1.5;color:var(--text-dim);margin-top:4px;overflow-wrap:anywhere}
+.flw .flw-rinci .tegas{color:var(--text)}
 .flw-baca{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-bottom:12px}
-.flw-baca>div{background:var(--panel);padding:8px 9px;min-width:0}
-.flw-baca>div:last-child:nth-child(odd){grid-column:1/-1}
-.flw .flw-baca h4{display:block;margin:0 0 1px;font-size:10.5px;font-weight:400;color:var(--text-dim)}
-.flw-baca strong{display:block;font-size:13px;line-height:1.35;font-weight:700}
-.flw-baca p{font-size:10.5px;line-height:1.45;color:var(--text-dim);margin-top:2px;overflow-wrap:anywhere}
+.av-app .flw .flw-baca>button{position:relative;display:block;min-width:0;padding:8px 22px 8px 10px;border:0;border-radius:0 !important;background:var(--panel);color:var(--text);text-align:left;cursor:pointer}
+.flw-baca>button:last-of-type:nth-of-type(odd){grid-column:1/-1}
+.av-app .flw .flw-baca>button.buka{background:var(--panel-alt)}
+.flw-baca>button::after{content:'';position:absolute;right:10px;top:13px;width:5px;height:5px;border:solid var(--text-dimmer);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.flw-baca>button.buka::after{top:16px;transform:rotate(225deg)}
+.flw-baca>button>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flw-baca span{font-size:10.5px;color:var(--text-dim)}
+.flw-baca strong{font-size:13.5px;line-height:1.4;font-weight:700}
+.flw-baca small{font-size:10.5px;line-height:1.4;color:var(--text-dim)}
+.flw-baca>.flw-rinci{grid-column:1/-1;background:var(--panel-alt);padding:9px 10px 10px;min-width:0}
+.flw .flw-baca .flw-rinci h4{margin:0;font-size:11.5px;font-weight:600}
 .flw-kode{display:flex;flex-wrap:wrap;gap:3px}
 .flw-kode span{border:1px solid currentColor;border-radius:3px;padding:0 4px;font-size:10px;line-height:15px;font-weight:600}
-.flw .flw-sme{position:relative;height:470px !important;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:4px;margin:0}
+.flw .flw-sme{position:relative;height:450px !important;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:4px;margin:0}
 .flw-sme canvas{display:block}
-.flw-angka{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:4px;overflow:hidden}
-.flw .flw-angka{margin-bottom:12px}
-.flw-angka.lima>div:last-child{grid-column:1/-1}
-.flw-angka>div{background:var(--panel);padding:8px 10px;min-width:0}
-.flw-angka dt{font-size:10.5px;color:var(--text-dim)}
-.flw-angka dd{font-size:15px;font-weight:600;line-height:1.35;white-space:nowrap}
-.flw-angka small{display:block;font-size:10.5px;color:var(--text-dim);line-height:1.4}
+/* Angka ringkas: nama di kiri, nilainya di kanan, dua kolom */
+.flw-ringkas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+.flw .flw-ringkas{margin-bottom:10px}
+.flw-ringkas>div{display:flex;align-items:baseline;gap:5px;min-width:0;padding:5px 0;border-bottom:1px solid var(--border-soft);white-space:nowrap}
+.flw-ringkas dt{flex:1;min-width:0;font-size:11px;color:var(--text-dim)}
+.flw-ringkas dd{font-size:12px;font-weight:600}
+.flw-ringkas small{font-size:10.5px;color:var(--text-dim)}
 .flw h4{font-size:11.5px;font-weight:600;margin:14px 0 6px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px}
 .flw h4 span{font-weight:400;color:var(--text-dim);font-size:10.5px}
 .flw .baris{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:7px;height:21px;font-size:11px}
@@ -111,7 +120,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw-aksi .pita{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--flw-turun),var(--panel-alt) 50%,var(--flw-naik))}
 .flw-aksi .pita i{position:absolute;top:-4px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--panel)}
 .flw-aksi .skala{display:flex;justify-content:space-between;align-items:baseline;margin-top:7px;font-size:10.5px;color:var(--text-dim)}
-.flw-aksi .skala b{font-size:12px}
+.flw .flw-aksi h4 b{font-size:12px;font-weight:700}
 
 /* Peta intensitas */
 .flw-peta{position:relative;margin-bottom:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -131,6 +140,8 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 /* Broker Flow dan kalender */
 .flw-chip{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .flw-chip button{height:28px;padding:0 9px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;font-weight:600;cursor:pointer}
+.flw-zoom{display:none;margin-left:auto;align-self:center;font-size:10.5px;color:var(--text-dim)}
+@media(hover:hover) and (pointer:fine) and (min-width:760px){.flw-zoom{display:block}}
 .flw-chip button.mati{opacity:.45;background:transparent}
 .flw select{height:30px;padding:0 8px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;max-width:100%}
 .flw-daftar{margin-top:8px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);padding:8px}
@@ -146,7 +157,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw-kal-alat select:last-child{grid-column:1/-1}
 .flw-kal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .flw-kal .hari{text-align:center;font-size:10.5px;color:var(--text-dim)}
-.flw-kal .isi{border:1px solid var(--border-soft);border-radius:4px;min-height:58px;padding:4px 5px;min-width:0;overflow:hidden}
+.flw-kal .isi{border:1px solid var(--border-soft);border-radius:4px;min-height:36px;padding:4px 5px;min-width:0;overflow:hidden}
 .flw-kal .isi.beli{background:color-mix(in srgb,var(--flw-naik) 11%,transparent);border-color:color-mix(in srgb,var(--flw-naik) 45%,transparent)}
 .flw-kal .isi.jual{background:color-mix(in srgb,var(--flw-turun) 11%,transparent);border-color:color-mix(in srgb,var(--flw-turun) 45%,transparent)}
 .flw-kal small{display:block;font-size:10px;color:var(--text-dim);line-height:1.2}
@@ -198,18 +209,17 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
   .flw-lebar{grid-column:1/-1}
   .terminal-page-wrapper .shell .flw>.card:not(.flw-lebar){grid-column:auto !important}
   .flw>.card:not(.flw-lebar){height:100% !important;align-self:stretch}
-  .flw .flw-sme{height:600px !important}
+  .flw .flw-sme{height:540px !important}
   .flw-baca{grid-template-columns:repeat(5,minmax(0,1fr))}
-  .flw-baca>div:last-child:nth-child(odd){grid-column:auto}
-  .flw-angka.empat{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .flw-angka.lima{grid-template-columns:repeat(5,minmax(0,1fr))}
-  .flw-angka.lima>div:last-child{grid-column:auto}
+  .flw-baca>button:last-of-type:nth-of-type(odd){grid-column:auto}
   .flw-kal-alat{grid-template-columns:34px minmax(0,1fr) 34px 160px}
   .flw-kal-alat select:last-child{grid-column:auto}
   .flw-lanjut{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
   .flw-lanjut>.chd{grid-column:1/-1}
 }
 @media(max-width:380px){
+  .flw-baca strong{font-size:12.5px}
+  .av-app .flw .flw-info{width:32px;padding:0;font-size:0}.av-app .flw .flw-info::after{content:'?';font-size:13px;font-weight:600}.av-app .flw .flw-info[aria-expanded=true]::after{content:'×'}
   .terminal-page-wrapper .av-app .flw-tabel td{font-size:10.5px !important}
   .terminal-page-wrapper .av-app .flw-tabel th{font-size:9.5px !important}
   .terminal-page-wrapper .av-app .flw-tabel.laba :is(th,td){padding-left:0 !important;padding-right:1px !important}

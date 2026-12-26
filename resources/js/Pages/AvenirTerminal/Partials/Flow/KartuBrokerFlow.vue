@@ -10,7 +10,7 @@ import { harga, rentang, ringkas, tanda, tanggal } from '@/terminal/flow/format.
 import { DERET, HIJAU, KUNING, MERAH, namaBroker, warnaBroker } from './warna';
 
 const props = defineProps({ data: { type: Object, required: true }, akhir: { type: Number, required: true } });
-const lama = ref('semua'), satuan = ref('nilai'), investor = ref('ALL'), pasar = ref('ALL'), lilin = ref(true), dipilih = ref(null), daftar = ref(false), cari = ref('');
+const lama = ref(60), satuan = ref('nilai'), investor = ref('ALL'), pasar = ref('ALL'), lilin = ref(true), dipilih = ref(null), daftar = ref(false), cari = ref('');
 
 const sesi = computed(() => saring(props.data, irisan(props.data.sesi, props.akhir, lama.value), pasar.value, investor.value));
 /** Awalnya tiga net beli dan tiga net jual terbesar; begitu diubah, pilihan sendiri yang dipakai. */
@@ -48,7 +48,7 @@ const baca = i => {
       <FlowSaring v-model:investor="investor" v-model:pasar="pasar" nama="Broker Flow" />
       <FlowPilih v-model="satuan" label="Satuan" :pilihan="[['nilai', 'Nilai'], ['lot', 'Volume']]" />
     </div>
-    <p class="flw-sub">{{ rentang(sesi[0].d, sesi.at(-1).d) }}, {{ sesi.length }} sesi, {{ satuan === 'nilai' ? 'nilai net kumulatif' : 'lot net kumulatif' }}</p>
+    <p class="flw-sub">{{ rentang(sesi[0].d, sesi.at(-1).d) }}, {{ satuan === 'nilai' ? 'net kumulatif' : 'lot net kumulatif' }}</p>
     <FlowGrafik v-if="sesi.length > 1" :tanggal="grafik.tgl" :panel="grafik.panel" :kosong="grafik.kosong" :baca="baca" label="Net beli kumulatif per broker dan harga" />
     <p v-else class="flw-kosong">Pilih rentang lebih dari satu sesi untuk melihat garisnya.</p>
     <div class="flw-chip">

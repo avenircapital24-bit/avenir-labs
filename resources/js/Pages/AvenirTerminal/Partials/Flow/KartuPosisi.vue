@@ -35,7 +35,7 @@ const imbal = p => selisih(p) / (mode.value === 'belum' ? p.rata : p.rataBeli);
       </FlowInfo>
     </div>
     <div class="flw-alat"><FlowPilih v-model="mode" label="Jenis P/L" :pilihan="[['total', 'Total'], ['realisasi', 'Realized'], ['belum', 'Unrealized']]" /></div>
-    <p class="flw-sub">{{ rentang(potongan[0].d, potongan.at(-1).d) }}, {{ potongan.length }} sesi<template v-if="nilai && mode !== 'realisasi'">, dinilai pada penutupan {{ tanggal(nilai.d, false) }} di {{ harga(nilai.c) }}</template></p>
+    <p v-if="potongan.length > 1 || mode !== 'realisasi'" class="flw-sub"><template v-if="potongan.length > 1">{{ rentang(potongan[0].d, potongan.at(-1).d) }}, {{ potongan.length }} sesi. </template><template v-if="nilai && mode !== 'realisasi'">Dinilai di {{ harga(nilai.c) }}, penutupan {{ tanggal(nilai.d, false) }}</template></p>
     <div v-if="baris.length" class="flw-geserkan">
       <table v-if="mode === 'total'" class="flw-tabel laba penuh">
         <thead><tr><th class="k">Broker</th><th>Sisa lot</th><th>Avg buy</th><th>Lot terjual</th><th>Avg sell</th><th>Realized</th><th>Un&shy;realized</th><th>Total</th></tr></thead>
@@ -56,6 +56,6 @@ const imbal = p => selisih(p) / (mode.value === 'belum' ? p.rata : p.rataBeli);
     </div>
     <p v-else class="flw-kosong">{{ mode === 'belum' ? 'Tidak ada broker yang masih memegang sisa lot pada rentang ini.' : 'Tidak ada lot yang dibeli lalu dijual pada rentang ini.' }}</p>
     <button v-if="semuaBaris.length > BANYAK" type="button" class="flw-lagi" @click="semua = !semua">{{ semua ? `Tampilkan ${BANYAK} teraktif` : `Tampilkan semua (${semuaBaris.length} broker)` }}</button>
-    <p v-if="lamaAda" class="flw-catat">* ikut menjual barang lama yang modalnya tidak diketahui.</p>
+    <p v-if="lamaAda" class="flw-catat">* ikut menjual barang lama, modalnya tidak diketahui.</p>
   </section>
 </template>

@@ -93,14 +93,13 @@ const peringatan = computed(() => {
   const d = data.value; if (!d?.sesi.length) return '';
   const s = d.sesi.at(-1).d, h = d.harga.d.at(-1), a = d.harga.akhir, r = [];
   const tinggal = h ? bolong(d.harga, d.sesi, s, h).length : 0;
-  if (tinggal > 0) r.push(`Data broker berhenti di ${tanggal(s)}, ${tinggal} hari bursa di belakang harga terakhir.`);
+  if (tinggal > 0) r.push(`Data broker baru sampai ${tanggal(s)}, harga sudah ${tanggal(h, false)}.`);
   if (h && a && a > h && (new Date(a) - new Date(h)) / 864e5 > 10) r.push(`${d.kode} tidak ada transaksi sejak ${tanggal(h)}.`);
   const b = bolong(d.harga, d.sesi, d.sesi[Math.max(0, d.sesi.length - 60)].d, s);
   if (b.length) {
     const urut = new Map(d.harga.d.map((x, i) => [x, i])), ruas = [];
     for (const x of b) { const u = ruas.at(-1); if (u && urut.get(x) === urut.get(u[1]) + 1) u[1] = x; else ruas.push([x, x]); }
-    const kapan = ruas.length <= 3 ? `(${ruas.map(([p, q]) => rentang(p, q)).join(', ')})` : `di antara ${tanggal(b[0])} dan ${tanggal(b.at(-1))}`;
-    r.push(`Data broker kosong ${b.length} hari bursa ${kapan} dan tidak ikut dihitung.`);
+    r.push(ruas.length <= 2 ? `Data broker ${ruas.map(([p, q]) => rentang(p, q)).join(' dan ')} kosong.` : `Data broker kosong ${b.length} hari bursa sejak ${tanggal(b[0])}.`);
   }
   return r.join(' ');
 });
@@ -119,7 +118,6 @@ function bukaBroker(k) { broker.value = null; nextTick(() => { broker.value = k;
             <button type="button" aria-label="Sesi berikutnya" :disabled="akhir >= terakhir" @click="geser(1)">&rsaquo;</button>
           </div>
           <button v-if="pilihan" type="button" class="flw-tombol" @click="pilihan = null">Ke sesi terbaru</button>
-          <p>Sesi terbaru {{ tanggal(data.sesi[terakhir].d) }}</p>
           <p v-if="peringatan" class="awas">{{ peringatan }}</p>
         </header>
         <template v-if="keadaan === 'ada'">

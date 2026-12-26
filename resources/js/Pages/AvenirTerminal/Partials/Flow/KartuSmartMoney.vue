@@ -14,8 +14,12 @@ const lama = ref('semua'), lapisan = ref(bacaLapisan());
 
 const hasil = computed(() => smartMoney(props.data, props.data.sesi[props.akhir].d, props.terbaru));
 const teks = computed(() => (hasil.value.siap ? teksSmartMoney(hasil.value) : null));
+/** Rincian satu bacaan, dibuka dengan ketukan; satu yang terbuka pada satu waktu. */
+const rinci = ref(null), dibuka = computed(() => teks.value?.kotak.find(k => k.nama === rinci.value) ?? null);
+const tukarRinci = n => { rinci.value = rinci.value === n ? null : n; };
 const banyak = computed(() => (lama.value === 'semua' ? 0 : Math.max(10, irisan(props.data.sesi, props.akhir, lama.value).length)));
 const tertinggal = computed(() => hasil.value.siap && hasil.value.kini.i < hasil.value.P.d.length - 1);
+const faseAda = computed(() => Object.keys(FASE).filter(f => (banyak.value ? hasil.value.R.slice(-banyak.value) : hasil.value.R).some(r => r.fase === f)).map(f => FASE[f]));
 function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }; simpanLapisan(lapisan.value); }
 </script>
 
@@ -36,22 +40,27 @@ function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }
     </div>
     <template v-if="teks">
       <div class="flw-status" :style="{ borderColor: teks.warna }">
-        <strong :style="{ color: teks.warna }"><span aria-hidden="true">{{ teks.panah }}</span> {{ teks.judul }}</strong>
-        <small>Fase Wyckoff: {{ teks.fase }}, per {{ tanggal(teks.per) }}<template v-if="tertinggal">, harga sudah sampai {{ tanggal(hasil.P.d.at(-1)) }}</template></small>
-        <p :class="{ tegas: teks.tegas }">{{ teks.kalimat }}</p>
+        <strong :style="{ color: teks.warna }"><span aria-hidden="true">{{ teks.panah }}</span> {{ teks.status }}</strong>
+        <p>{{ teks.inti }} <button type="button" class="flw-buka" :aria-expanded="rinci === 'baca'" @click="tukarRinci('baca')">{{ rinci === 'baca' ? 'Tutup' : 'Selengkapnya' }}</button></p>
+        <small v-if="tertinggal">Per {{ tanggal(teks.per) }}, harga sudah sampai {{ tanggal(hasil.P.d.at(-1)) }}</small>
+        <div v-if="rinci === 'baca'" class="flw-rinci"><p class="tegas">{{ teks.judul }}</p><p>Fase Wyckoff: {{ teks.fase }}, per {{ tanggal(teks.per) }}.</p><p>{{ teks.kalimat }}</p></div>
       </div>
       <div class="flw-baca">
-        <div v-for="k in teks.kotak" :key="k.nama">
-          <h4>{{ k.nama }}</h4><strong :style="k.warna ? { color: k.warna } : null">{{ k.nilai }}</strong>
-          <p v-if="k.broker?.length" class="flw-kode"><span v-for="(b, i) in k.broker" :key="i" :class="b.beli ? 'naik' : 'turun'">{{ b.kode }}</span></p>
-          <p v-for="(b, i) in k.baris" :key="i" :style="b.warna ? { color: b.warna } : null" :class="{ tegas: b.tebal }">{{ b.teks }}</p>
+        <button v-for="k in teks.kotak" :key="k.nama" type="button" :class="{ buka: rinci === k.nama }" :aria-expanded="rinci === k.nama" @click="tukarRinci(k.nama)">
+          <span>{{ k.nama }}</span><strong :style="k.warna ? { color: k.warna } : null">{{ k.nilai }}</strong><small>{{ k.inti }}</small>
+        </button>
+        <div v-if="dibuka" class="flw-rinci" aria-live="polite">
+          <h4>{{ dibuka.nama }}<span>{{ dibuka.nilai }}</span></h4>
+          <p v-if="dibuka.broker?.length" class="flw-kode"><span v-for="(b, i) in dibuka.broker" :key="i" :class="b.beli ? 'naik' : 'turun'">{{ b.kode }}</span></p>
+          <p v-for="(b, i) in dibuka.baris" :key="i" :style="b.warna ? { color: b.warna } : null" :class="{ tegas: b.tebal }">{{ b.teks }}</p>
         </div>
       </div>
       <GrafikSmartMoney :hasil="hasil" :lapisan="lapisan" :banyak="banyak" :kode="data.kode" />
       <div class="flw-chip" role="group" aria-label="Lapisan grafik">
         <button v-for="[k, t, w] in LAPISAN" :key="k" type="button" :class="{ mati: !lapisan[k] }" :aria-pressed="lapisan[k]" @click="tukar(k)"><i :style="{ background: w }"></i>{{ t }}</button>
+        <small class="flw-zoom">Ctrl + roda untuk zoom, seret untuk geser</small>
       </div>
-      <div v-if="lapisan.fase" class="flw-legenda"><span v-for="[w, t] in Object.values(FASE)" :key="t"><i :style="{ background: w }"></i>{{ t }}</span></div>
+      <div v-if="lapisan.fase" class="flw-legenda"><span v-for="[w, t] in faseAda" :key="t"><i :style="{ background: w }"></i>{{ t }}</span></div>
     </template>
     <p v-else class="flw-kosong">Riwayat big money {{ data.kode }} baru {{ hasil.n }} sesi. LPM butuh paling sedikit 20 sesi.</p>
   </section>
