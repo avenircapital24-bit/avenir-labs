@@ -168,6 +168,7 @@ const calculateToken = async () => {
 
 const submitApiSync = async () => {
     if (estimatingTokens.value) return;
+    apiSyncForm.ticker = (apiSyncForm.ticker || '').trim();
     // Tarikan semua emiten: hitung dulu, lalu minta persetujuan dengan angka tokennya
     if (!apiSyncForm.ticker) {
         await calculateToken();
