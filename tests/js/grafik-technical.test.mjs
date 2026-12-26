@@ -43,6 +43,7 @@ test('hari tanpa harga tetap kosong dan pembukaan yang tidak ada tidak dikarang'
   const b = chBase({ dates: ['2026-08-03', '2026-08-04', '2026-08-05'], open: [100, 0, null], high: [110, 0, 108], low: [95, 0, 101], close: [105, 0, 104], vol: [10, 0, 5] });
   assert.deepEqual([...b.close], [105, null, 104]); assert.deepEqual([...b.low], [95, null, 101]);
   assert.deepEqual([...b.kosong], [false, false, true]);
+  const t = chBase({ dates: ['2026-08-03'], open: [100], high: [0], low: [null], close: [104], vol: [1] }); assert.deepEqual([t.tanpaH[0], t.tanpaL[0]], [true, true]);
 });
 
 test('Parabolic SAR, RSI, ATR, EMA, dan CCI sama dengan hitungan TA-Lib', () => {

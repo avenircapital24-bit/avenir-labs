@@ -2813,7 +2813,7 @@ function getISOWeekKey(dateStr) {
 function chAggregate(D, tf){
   if(tf==='D') return D;
   const keyOf = tf==='W' ? d => getISOWeekKey(d) : d => d ? d.slice(0,7) : '';
-  const dates=[],open=[],high=[],low=[],close=[],vol=[];
+  const dates=[],open=[],high=[],low=[],close=[],vol=[],kosong=[],tanpaH=[],tanpaL=[];   // penanda data yang tidak ada ikut dibawa
   let key=null;
   for(let i=0;i<D.close.length;i++){
     if(D.close[i]==null || D.close[i]<=0) continue;
@@ -2824,14 +2824,16 @@ function chAggregate(D, tf){
       high.push(D.high[i]!=null && D.high[i]>0 ? D.high[i] : D.close[i]);
       low.push(D.low[i]!=null && D.low[i]>0 ? D.low[i] : D.close[i]);
       close.push(D.close[i]); vol.push(D.vol[i]||0);
+      kosong.push(!!D.kosong?.[i]); tanpaH.push(!!D.tanpaH?.[i]); tanpaL.push(!!D.tanpaL?.[i]);
     } else {
       const j=close.length-1; dates[j]=D.dates[i];
       if(D.high[i]!=null && D.high[i]>0) high[j]=Math.max(high[j],D.high[i]);
       if(D.low[i]!=null && D.low[i]>0)  low[j]=Math.min(low[j],D.low[i]);
       close[j]=D.close[i]; vol[j]+=D.vol[i]||0;
+      if(D.tanpaH?.[i]) tanpaH[j]=true; if(D.tanpaL?.[i]) tanpaL[j]=true;
     }
   }
-  return {dates,open,high,low,close,vol};
+  return {dates,open,high,low,close,vol,kosong,tanpaH,tanpaL};
 }
 function chSeries(tf){
   if(tf==='D') return CH.base;
@@ -3183,7 +3185,7 @@ function chKabar(jenis, isi) {
 function chBase(D) {
   const c = D.close || [], n = c.length, pas = a => (Array.isArray(a) && a.length === n ? a : null);
   const o = pas(D.open), h = pas(D.high), l = pas(D.low), v = pas(D.vol), ada = x => x != null && x > 0;
-  const B = { dates: (D.dates || []).slice(0, n), open: [], high: [], low: [], close: [], vol: [], kosong: [] };
+  const B = { dates: (D.dates || []).slice(0, n), open: [], high: [], low: [], close: [], vol: [], kosong: [], tanpaH: [], tanpaL: [] };
   for (let i = 0; i < n; i++) {
     const x = ada(c[i]) ? c[i] : null, buka = o && ada(o[i]);
     const O = buka ? o[i] : x;
@@ -3191,7 +3193,7 @@ function chBase(D) {
     B.high.push(x == null ? null : Math.max(h && ada(h[i]) ? h[i] : x, O, x));
     B.low.push(x == null ? null : Math.min(l && ada(l[i]) ? l[i] : x, O, x));
     B.vol.push(v && v[i] > 0 ? v[i] : 0);
-    B.kosong.push(x != null && !buka);
+    B.kosong.push(x != null && !buka); B.tanpaH.push(x != null && !(h && ada(h[i]))); B.tanpaL.push(x != null && !(l && ada(l[i])));
   }
   return B;
 }

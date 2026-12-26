@@ -282,7 +282,7 @@ export function buatBagan(kanvas, opsi = {}) {
     if (!opsi.onInfo) return; const D = S.data; while (!aktif && i > 0 && !(D.close[i] > 0)) i--;
     let lalu = i - 1; while (lalu >= 0 && !(D.close[lalu] > 0)) lalu--;
     const ada = D.close[i] > 0, tanpa = D.kosong?.[i];
-    panggil('onInfo', { i, aktif, date: D.dates[i], open: ada && !tanpa ? D.open[i] : null, high: ada ? D.high[i] : null, low: ada ? D.low[i] : null, close: ada ? D.close[i] : null, vol: D.vol[i], naik: ada && arahHari(i),
+    panggil('onInfo', { i, aktif, date: D.dates[i], open: ada && !tanpa ? D.open[i] : null, high: ada && !D.tanpaH?.[i] ? D.high[i] : null, low: ada && !D.tanpaL?.[i] ? D.low[i] : null, close: ada ? D.close[i] : null, vol: D.vol[i], naik: ada && arahHari(i),
       beda: ada && lalu >= 0 ? D.close[i] - D.close[lalu] : null, chg: ada && lalu >= 0 ? (D.close[i] / D.close[lalu] - 1) * 100 : null,
       inds: S.inds.map(x => { const s = deret(x), f = s.fmt || teksHarga, v = []; (s.lines || []).forEach(g => { if (Array.isArray(g.data) && g.data[i] != null) v.push([f(g.data[i]), g.color]); }); const d = s.hist || s.bars; if (d && d.data[i] != null) v.push([f(d.data[i]), null]); if (s.dots && s.dots.data[i] != null) v.push([f(s.dots.data[i]), s.dots.color]); return { id: x.id, nilai: v }; }) });
   }
