@@ -76,7 +76,23 @@ class McpSseController extends Controller
         }
 
         if (!$expectedToken) {
-            return null; // Bebas akses jika belum dikonfigurasi di .env (khusus endpoint umum)
+            $providedForOAuth = $request->bearerToken()
+                ?: $request->header('X-MCP-KEY')
+                ?: $request->header('X-API-KEY')
+                ?: $request->query('token')
+                ?: $request->header('mcp-token');
+            $isValidOAuth = $scope === 'articles' && McpOAuthController::verifyArticlesOAuthToken($providedForOAuth);
+            if (!$isValidOAuth) {
+                return response()->json([
+                    'jsonrpc' => '2.0',
+                    'id' => null,
+                    'error' => [
+                        'code' => -32001,
+                        'message' => 'Unauthorized: MCP_SECRET_KEY belum dikonfigurasi di server.',
+                    ]
+                ], 401, $headers);
+            }
+            return null;
         }
 
         $providedToken = $request->bearerToken() 
