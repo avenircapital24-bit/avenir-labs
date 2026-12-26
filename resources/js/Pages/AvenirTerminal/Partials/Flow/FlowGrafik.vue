@@ -95,6 +95,7 @@ const susunan = computed(() => {
         const jalur = naik => s.data.map((c, i) => {
           if (c == null || !(c > 0)) return ''; const o = s.o[i] > 0 ? s.o[i] : null; if (c >= (o ?? s.data[i - 1] ?? c) !== naik) return '';
           const kiri = bulat(x(i) - b / 2), tengah = kiri + (b - g) / 2, atas = bulat(y(s.h[i])), bawah = Math.max(atas + g, bulat(y(s.l[i]))), sumbu = `M${tengah},${atas}h${g}V${bawah}h${-g}z`;
+          if (o == null && s.h[i] === s.l[i]) return `M${kiri},${bulat(y(c)) - g}h${b}v${2 * g}h${-b}z`;   // harga hariannya tidak lengkap: garis datar di penutupan
           if (o == null) return `${sumbu}M${tengah},${bulat(y(c))}h${b / 2}v${g}h${-b / 2}z`;
           const a = bulat(y(Math.max(c, o))), t = Math.max(g, bulat(y(Math.min(c, o))) - a);
           return `${sumbu}M${kiri},${a}h${b}v${t}h${-b}z`;

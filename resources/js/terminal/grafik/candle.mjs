@@ -22,12 +22,14 @@ export function dalamPiksel(ctx, lukis) {
 /**
  * Satu candle. `x` dan nilai y dalam piksel CSS; panggil dari dalam `dalamPiksel`.
  * jenis: 'penuh', 'kosong' (badan naik cuma garis tepi), atau 'bar' (OHLC). `o` null berarti pembukaannya
- * tidak ada di data, jadi yang digambar hanya rentang hari itu dan penutupannya.
+ * tidak ada di data, jadi yang digambar hanya rentang hari itu dan penutupannya. Kalau rentangnya juga tidak ada
+ * (h sama dengan l), yang digambar hanya garis datar di penutupan.
  */
 export function lukisCandle(ctx, dpr, { x, o, h, l, c, badan, sumbu, warna, jenis = 'penuh', berongga = false }) {
   const kiri = Math.round(x * dpr - badan / 2), tengah = kiri + (badan - sumbu) / 2;
   const yh = Math.round(h * dpr), yl = Math.round(l * dpr), yc = Math.round(c * dpr);
   ctx.fillStyle = warna;
+  if (o == null && yh === yl) { ctx.fillRect(kiri, yc - sumbu, badan, 2 * sumbu); return; }
   if (jenis === 'bar' || o == null) {
     const sayap = Math.max(sumbu, Math.floor(badan / 2)), geser = Math.floor(sumbu / 2);
     ctx.fillRect(tengah, yh, sumbu, Math.max(sumbu, yl - yh));

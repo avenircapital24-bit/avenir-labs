@@ -30,7 +30,7 @@ export function sesuaikan(h) {
     f[i - 1] = f[i] * (lompat ? bulatkan(r) : 1);
   }
   const kali = a => a.map((v, i) => v * f[i]);
-  return { d: h.d, o: kali(h.o), h: kali(h.h), l: kali(h.l), c: kali(h.c), vol: h.vol.map((v, i) => v / f[i] / 100), val: h.val, f, ganti, akhir: h.akhir,
+  return { d: h.d, tanpa: new Set(h.tanpa ?? []), o: kali(h.o), h: kali(h.h), l: kali(h.l), c: kali(h.c), vol: h.vol.map((v, i) => v / f[i] / 100), val: h.val, f, ganti, akhir: h.akhir,
     // arus asing resmi bursa: lembar dikali harga rata-rata hari itu; hari tanpa angka dibiarkan kosong
     asing: h.fb.map((b, i) => (b == null || h.fs[i] == null || !(h.vol[i] > 0) ? null : { net: (b - h.fs[i]) * h.val[i] / h.vol[i], porsi: (b + h.fs[i]) / 2 / h.vol[i] })) };
 }

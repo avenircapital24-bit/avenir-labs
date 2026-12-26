@@ -43,6 +43,7 @@ function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }
         <p><b>Struktur Dow</b>: HH dan HL naik, LH dan LL turun. Bagian yang diarsir berarti sideways.</p>
         <p><b>Penampung</b>: porsi net beli dari broker yang nilai per transaksinya 2× kebiasaannya sendiri. Indikasi dari pola transaksi, bukan kode broker.</p>
         <p><b>Asing dan ritel</b>: net beli broker institusi asing dan broker ritel. Mirae dan CGS tercatat institusi asing walau banyak nasabahnya ritel.</p>
+        <p><b>Candle</b>: tanpa badan berarti harga bukanya tidak ada di data. Garis datar berarti harga buka, tertinggi, dan terendah hari itu tidak ada di data, jadi yang tampil hanya penutupannya.</p>
         <p>Belum terbukti memprediksi harga. Satu broker mewakili banyak nasabah, dan ini bukan rekomendasi.</p>
         <p v-if="hasil.siap">Avenir Smart Money v4.3, basis data Avenir. {{ hasil.n }} sesi sejak {{ tanggal(dasar.awal) }}<template v-if="hasil.putus">, karena riwayat sebelumnya terputus</template>. Rata-rata {{ dasar.anggota.toLocaleString('id-ID', { maximumFractionDigits: 1 }) }} broker di kelompok per hari, tekanan dibatasi di {{ dasar.dibatasi }} hari.</p>
       </Keterangan></div>
