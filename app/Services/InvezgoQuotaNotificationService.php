@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Console\Commands\SyncBrokerSummaryFromInvezgoCommand;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -13,24 +14,24 @@ class InvezgoQuotaNotificationService
     /**
      * Hitung status kuota Invezgo API bulan berjalan dan evaluasi kecukupan untuk hari bursa berikutnya.
      */
-    public function getQuotaStatus(bool $hit429 = false): array
+    public function getQuotaStatus(bool $hit429 = false, bool $hit401 = false): array
     {
         $monthlyLimit = (int) config('services.invezgo.monthly_limit', env('INVEZGO_MONTHLY_LIMIT', 30000));
 
         // Hitung total credits terpakai bulan ini dari api_sync_logs (provider invezgo)
-        $usedThisMonth = (int) DB::table('api_sync_logs')
+        $logs = DB::table('api_sync_logs')
             ->where('provider', 'invezgo')
-            ->where('status', '!=', 'quota_alert')
+            ->whereNotIn('status', ['quota_alert', 'quota_exhausted'])
             ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
-            ->sum('credits_used');
+            ->whereYear('created_at', now()->year);
+        $usedThisMonth = (int) (clone $logs)->sum('credits_used');
 
         // Fallback jika log belum tercatat: hitung data unik emiten di broker_summaries bulan berjalan
-        if ($usedThisMonth === 0) {
-            $usedThisMonth = (int) DB::table('broker_summaries')
+        if (!(clone $logs)->where('endpoint', 'like', '/analysis/summary/stock/%')->where('endpoint', '!=', '/analysis/summary/stock/batch')->exists()) {
+            $usedThisMonth = (int) DB::query()->fromSub(DB::table('broker_summaries')
                 ->where('date', '>=', now()->startOfMonth()->toDateString())
-                ->distinct('kode')
-                ->count('kode');
+                ->where('date', '<=', now()->endOfMonth()->toDateString())
+                ->where('market', 'RG')->select('kode', 'date')->distinct(), 'sessions')->count();
         }
 
         $remaining = max(0, $monthlyLimit - $usedThisMonth);
@@ -38,12 +39,20 @@ class InvezgoQuotaNotificationService
         // Kebutuhan rata-rata 1 hari kerja bursa (~850 - 900 emiten aktif transaksi reguler)
         $dailyRequirement = 900;
         $daysRemaining = $remaining > 0 ? (int) floor($remaining / $dailyRequirement) : 0;
-        $isSufficientForTomorrow = ($remaining >= $dailyRequirement) && !$hit429;
+        $isSufficientForTomorrow = $remaining >= $dailyRequirement;
 
         // Tentukan status kuota
-        if ($hit429 || $remaining <= 0) {
+        if ($hit401) {
+            $status = 'expired';
+            $statusLabel = 'UNAUTHORIZED (HTTP 401)';
+            $statusColor = '#ef4444'; // Red
+        } elseif ($hit429) {
+            $status = 'rate_limited';
+            $statusLabel = 'RATE LIMIT / KUOTA (HTTP 429)';
+            $statusColor = '#ef4444';
+        } elseif ($remaining <= 0) {
             $status = 'exhausted';
-            $statusLabel = 'HABIS (0 Token / HTTP 429)';
+            $statusLabel = 'ESTIMASI KUOTA HABIS';
             $statusColor = '#ef4444'; // Red
         } elseif (!$isSufficientForTomorrow) {
             $status = 'critical';
@@ -66,19 +75,76 @@ class InvezgoQuotaNotificationService
             'daily_requirement'          => $dailyRequirement,
             'days_remaining'             => $daysRemaining,
             'is_sufficient_for_tomorrow' => $isSufficientForTomorrow,
+            'api_status'                 => $hit401 ? 'UNAUTHORIZED (HTTP 401)' : ($hit429 ? 'RATE LIMIT / KUOTA (HTTP 429)' : 'Tidak ada penolakan 401/429 yang dilaporkan'),
             'status'                     => $status,
             'status_label'               => $statusLabel,
             'status_color'               => $statusColor,
             'hit_429'                    => $hit429,
+            'hit_401'                    => $hit401,
         ];
+    }
+
+    private function sudahDikabarkan(array $quota): bool
+    {
+        return DB::table('api_sync_logs')
+            ->where('provider', 'invezgo')
+            ->where('endpoint', '/quota-alert')
+            ->where('created_at', '>=', now()->startOfDay())
+            ->where('error_message', 'like', "%Status: {$quota['status_label']}.%")
+            ->exists();
+    }
+
+    /** Kabar malam hari kalau broker summary satu tanggal masih kurang sesudah percobaan terakhir. */
+    public function kabariBelumLengkap(array $tanggal, string $market = 'RG'): bool
+    {
+        $token = 0;
+        $rincian = array_map(function ($t) use ($market, &$token) {
+            $aktif = DB::table('stock_prices')->where('date', $t)->where('volume', '>', 0)->distinct()->pluck('kode')
+                ->filter(fn ($k) => SyncBrokerSummaryFromInvezgoCommand::isSyncableStockCode((string) $k));
+            $masuk = DB::table('broker_summaries')->where('date', $t)->where('market', $market)->distinct()->pluck('kode');
+            $kurang = $aktif->diff($masuk)->count();
+            $token += $kurang;
+
+            return "{$t}: " . ($aktif->count() - $kurang) . " dari {$aktif->count()} emiten";
+        }, $tanggal);
+        Log::alert('BROKSUM_BELUM_LENGKAP: ' . implode('; ', $rincian));
+
+        $botToken = config('services.telegram.bot_token');
+        $chatId = config('services.telegram.chat_id');
+        if (empty($botToken) || empty($chatId)) {
+            return false;
+        }
+
+        try {
+            return Http::asForm()->timeout(10)->post("https://api.telegram.org/bot{$botToken}/sendMessage", [
+                'chat_id' => $chatId,
+                'parse_mode' => 'HTML',
+                'text' => "⚠️ <b>BROKER SUMMARY BELUM LENGKAP</b>\n\n" . implode("\n", $rincian)
+                    . "\n\nPercobaan otomatis malam ini sudah selesai. Ambil ulang tanggal itu dari Admin, EOD Uploads, Broker Summary. Yang sudah masuk dilewati, yang masih kosong ditanyakan lagi, paling banyak sekitar " . number_format($token, 0, ',', '.') . ' token.',
+            ])->successful();
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim kabar broker summary belum lengkap: ' . $e->getMessage());
+
+            return false;
+        }
+    }
+
+    private function recommendedAction(array $quota): string
+    {
+        return match ($quota['status']) {
+            'expired' => 'Periksa validitas API token dan status langganan Invezgo. HTTP 401 bukan bukti kuota habis.',
+            'rate_limited' => 'Periksa batas request dan saldo resmi Invezgo sebelum mencoba ulang. HTTP 429 belum membuktikan kuota bulanan habis.',
+            'exhausted', 'critical', 'warning' => 'Cek saldo resmi Invezgo. Top-up hanya jika saldo resmi tidak mencukupi.',
+            default => 'Pantau estimasi pemakaian dan cocokkan dengan saldo resmi Invezgo.',
+        };
     }
 
     /**
      * Kirim notifikasi lengkap (Telegram Bot, Email Admin, & Sistem Log) jika kuota kritis/habis.
      */
-    public function checkAndNotify(bool $hit429 = false, bool $force = false, ?string $context = null): array
+    public function checkAndNotify(bool $hit429 = false, bool $force = false, ?string $context = null, bool $hit401 = false): array
     {
-        $quota = $this->getQuotaStatus($hit429);
+        $quota = $this->getQuotaStatus($hit429, $hit401);
 
         // Hanya kirim notifikasi jika status tidak aman (warning, critical, exhausted) atau dipaksa ($force)
         if ($quota['status'] === 'safe' && !$force) {
@@ -86,6 +152,15 @@ class InvezgoQuotaNotificationService
                 'notified' => false,
                 'quota'    => $quota,
                 'reason'   => 'Quota is safe',
+            ];
+        }
+
+        // Sinkron dicoba tiap 15 menit, jadi status yang sama cukup dikabarkan sekali sehari
+        if (!$force && $this->sudahDikabarkan($quota)) {
+            return [
+                'notified' => false,
+                'quota'    => $quota,
+                'reason'   => 'Already notified today',
             ];
         }
 
@@ -129,10 +204,11 @@ class InvezgoQuotaNotificationService
 
         $message = "{$icon} <b>PERINGATAN KUOTA TOKEN INVEZGO API — AVENIR MONITORING</b>\n\n";
         $message .= "🕒 <b>Waktu:</b> {$timeStr}\n";
-        $message .= "📊 <b>Status Kuota:</b> <b>{$quota['status_label']}</b>\n\n";
+        $message .= "📊 <b>Status API:</b> {$quota['api_status']}\n";
+        $message .= "<b>Estimasi kuota harian:</b> " . ($quota['is_sufficient_for_tomorrow'] ? 'CUKUP' : 'TIDAK CUKUP') . "\n\n";
         $message .= "━━━━━━━━━━━━━━━━━━━━━━━━\n";
-        $message .= "• <b>Sisa Kuota:</b> " . number_format($quota['remaining'], 0, ',', '.') . " Token\n";
-        $message .= "• <b>Terpakai Bulan Ini:</b> " . number_format($quota['used_this_month'], 0, ',', '.') . " Token\n";
+        $message .= "• <b>Sisa Kuota Estimasi:</b> " . number_format($quota['remaining'], 0, ',', '.') . " Token\n";
+        $message .= "• <b>Estimasi Terpakai Bulan Ini:</b> " . number_format($quota['used_this_month'], 0, ',', '.') . " Token\n";
         $message .= "• <b>Batas Bulanan:</b> " . number_format($quota['monthly_limit'], 0, ',', '.') . " Token\n";
         $message .= "• <b>Kebutuhan Harian:</b> ~" . number_format($quota['daily_requirement'], 0, ',', '.') . " Token / hari kerja bursa\n";
         $message .= "• <b>Estimasi Daya Tahan:</b> ± {$quota['days_remaining']} Hari Kerja Bursa\n";
@@ -148,7 +224,7 @@ class InvezgoQuotaNotificationService
         }
 
         $message .= "👉 <b>Tindakan Diperlukan:</b>\n";
-        $message .= "Segera lakukan pembelian/top-up token Invezgo API agar sinkronisasi broker summary pasar reguler tidak terputus.\n\n";
+        $message .= $this->recommendedAction($quota) . "\n\n";
         $message .= "• <a href=\"https://researchavenir.com/admin/eod-uploads\">Buka Halaman Admin EOD & Broker Sync</a>";
 
         try {
@@ -195,9 +271,7 @@ class InvezgoQuotaNotificationService
             return false;
         }
 
-        $subject = ($quota['status'] === 'exhausted')
-            ? "[URGENT] Kuota Token Invezgo API HABIS — Sync Broker Summary Terhenti"
-            : "[PERINGATAN] Sisa Kuota Invezgo API Kritis — Tidak Cukup untuk Hari Bursa Besok";
+        $subject = "[MONITORING] Invezgo API — {$quota['status_label']}";
 
         $timeStr = now()->timezone('Asia/Jakarta')->format('d F Y, H:i:s') . ' WIB';
 
@@ -215,19 +289,17 @@ class InvezgoQuotaNotificationService
                     Status: <span style=\"color: {$quota['status_color']}; text-transform: uppercase;\">{$quota['status_label']}</span>
                 </p>
                 <p style=\"margin: 6px 0 0; font-size: 13px; color: #cbd5e1; line-height: 1.5;\">
-                    " . (!$quota['is_sufficient_for_tomorrow']
-                        ? "Sisa kuota saat ini <b>tidak mencukupi</b> untuk kebutuhan sinkronisasi harian (~900 token/hari) pada hari kerja bursa berikutnya (Senin–Jumat)."
-                        : "Sisa kuota berada di bawah ambang batas aman 3 hari kerja bursa.") . "
+                    Status API: {$quota['api_status']}. Estimasi kuota harian: " . ($quota['is_sufficient_for_tomorrow'] ? 'CUKUP' : 'TIDAK CUKUP') . ".
                 </p>
             </div>
 
             <table style=\"width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 13px;\">
                 <tr style=\"border-bottom: 1px solid #1e293b;\">
-                    <td style=\"padding: 10px 0; color: #94a3b8;\">Sisa Kuota Tersedia</td>
+                    <td style=\"padding: 10px 0; color: #94a3b8;\">Estimasi Sisa Kuota</td>
                     <td style=\"padding: 10px 0; font-weight: 700; color: {$quota['status_color']}; text-align: right;\">" . number_format($quota['remaining'], 0, ',', '.') . " Token</td>
                 </tr>
                 <tr style=\"border-bottom: 1px solid #1e293b;\">
-                    <td style=\"padding: 10px 0; color: #94a3b8;\">Token Terpakai Bulan Ini</td>
+                    <td style=\"padding: 10px 0; color: #94a3b8;\">Estimasi Token Terpakai Bulan Ini</td>
                     <td style=\"padding: 10px 0; font-weight: 600; color: #f8fafc; text-align: right;\">" . number_format($quota['used_this_month'], 0, ',', '.') . " Token</td>
                 </tr>
                 <tr style=\"border-bottom: 1px solid #1e293b;\">
@@ -247,7 +319,7 @@ class InvezgoQuotaNotificationService
             " . ($context ? "<p style=\"font-size: 12px; color: #94a3b8; background: #0f172a; padding: 10px; border-radius: 6px;\"><b>Konteks:</b> {$context}</p>" : "") . "
 
             <div style=\"background-color: #0d1522; padding: 18px; border-radius: 8px; text-align: center; margin-top: 24px;\">
-                <p style=\"margin: 0 0 12px; font-size: 13px; color: #cbd5e1;\">Silakan lakukan top-up paket Invezgo API agar data broker summary tetap update.</p>
+                <p style=\"margin: 0 0 12px; font-size: 13px; color: #cbd5e1;\">" . $this->recommendedAction($quota) . "</p>
                 <a href=\"https://researchavenir.com/admin/eod-uploads\" style=\"display: inline-block; background-color: #10b981; color: #022c22; font-weight: 700; font-size: 13px; padding: 10px 22px; border-radius: 6px; text-decoration: none;\">Buka Admin Panel Avenir</a>
             </div>
         </div>

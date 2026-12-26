@@ -151,7 +151,7 @@ class MenuEodTest extends CmsTestCase
     {
         $this->broker('BBRI', '2026-12-21');
         $url = '/admin/cms/menu/eod?perkiraan=1&kode=BBRI&dari=2026-12-21&sampai=2026-12-23&pasar=RG';
-        $this->actingAs($this->admin)->getJson($url)->assertOk()->assertJson(['target' => 3, 'kosong' => 2, 'token' => 2, 'sisa' => 30000]);
+        $this->actingAs($this->admin)->getJson($url)->assertOk()->assertJson(['target' => 3, 'kosong' => 2, 'token' => 2, 'sisa' => 29999]);
         $this->getJson($url.'&ulang=1')->assertOk()->assertJson(['token' => 3]);
         $this->getJson('/admin/cms/menu/eod?perkiraan=1&dari=2026-12-23&sampai=2026-12-21&pasar=RG')->assertStatus(422)->assertJson(['pesan' => 'Tanggal mulai harus sebelum tanggal akhir.']);
 
@@ -169,8 +169,8 @@ class MenuEodTest extends CmsTestCase
 
         Http::swap(new Factory);
         Http::fake(['*' => Http::response(['message' => 'x'], 401)]);
-        $this->lakukan('broker.sync', ['ulang' => true] + $isi)->assertOk()->assertJson(['gagal' => 1]);
-        $this->assertDatabaseCount('broker_summaries', 0);
+        $this->lakukan('broker.sync', ['ulang' => true] + $isi)->assertOk()->assertJson(['gagal' => 1, 'pesan' => 'Invezgo menolak atau nggak menjawab. Cek kunci atau kuotanya. Nggak ada baris yang masuk, data lama di rentang itu tetap ada']);
+        $this->assertDatabaseCount('broker_summaries', 3);
         config(['filesystems.default' => 'local', 'services.invezgo.api_key' => '']);
         $this->lakukan('broker.sync', $isi)->assertStatus(409);
     }

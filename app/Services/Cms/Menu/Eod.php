@@ -296,14 +296,18 @@ class Eod extends Modul
             $gagal = $e->getMessage();
         }
         $masuk = DB::table('broker_summaries')->whereIn('kode', explode(',', $v['kode']))->whereBetween('date', [$v['dari'], $v['sampai']])->where('market', $v['pasar'])->where('updated_at', '>=', $mulai)->selectRaw('count(*) as n, count(distinct date) as hari')->first();
-        $token = (int) DB::table('api_sync_logs')->where('id', '>', $log)->where('provider', 'invezgo')->sum('credits_used');
+        $catatan = fn () => DB::table('api_sync_logs')->where('id', '>', $log)->where('provider', 'invezgo');
+        $token = (int) $catatan()->sum('credits_used');
+        /* Dilihat dari jawaban Invezgo, bukan cuma waktu ubah barisnya, karena tarikan sebelumnya bisa jatuh di detik yang sama */
+        $diterima = $catatan()->where('endpoint', 'not like', '%/batch')->where('status', 'success')->exists();
         $this->lupakan();
-        if ($masuk->n) {
+        if ($diterima && $masuk->n) {
             $this->balasan['pesan'] = "{$masuk->n} baris broker {$v['kode']} masuk buat {$masuk->hari} hari bursa, memakai $token token".($gagal ? '. Penutupnya gagal di server, jadi tampilan di Terminal bisa telat berubah' : '');
 
             return;
         }
-        $this->balasan = ['gagal' => 1, 'pesan' => ($token ? "Invezgo nggak punya data {$v['kode']} di rentang itu, $token token terpakai" : 'Invezgo menolak atau nggak menjawab. Cek kunci atau kuotanya').'. Nggak ada baris yang masuk'.($v['ulang'] ? ', dan data lama di rentang itu sudah terhapus' : '')];
+        $ditolak = $catatan()->whereIn('status', ['unauthorized', 'rate_limited', 'error'])->exists();
+        $this->balasan = ['gagal' => 1, 'pesan' => ($token && ! $ditolak ? "Invezgo nggak punya data {$v['kode']} di rentang itu, $token token terpakai" : 'Invezgo menolak atau nggak menjawab. Cek kunci atau kuotanya').'. Nggak ada baris yang masuk'.($v['ulang'] ? ', data lama di rentang itu tetap ada' : '')];
     }
 
     public function brokerUnggah(Request $r): void
