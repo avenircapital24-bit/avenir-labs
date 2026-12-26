@@ -5,7 +5,8 @@
 .flw p,.flw dl,.flw dd,.flw h4,.flw h5{margin:0}
 .av-app .flw button,.av-app .flw select{border-radius:4px !important;font-family:var(--font-sans)}
 .av-app .flw :is(button,select,input,[tabindex]):focus-visible{outline:2px solid var(--green);outline-offset:1px}
-.flw .chd{margin-bottom:10px}
+.flw .chd{margin-bottom:10px;border-radius:0 !important}
+.terminal-page-wrapper .flw>.card{border-radius:4px !important}
 
 /* Bilah tanggal */
 .flw-atas{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:0 2px}
@@ -22,7 +23,7 @@
 .flw-tombol{height:30px;padding:0 12px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 
 /* Pilihan berjajar */
-.flw-alat{display:flex;flex-wrap:wrap;gap:6px 10px;margin-bottom:8px}
+.flw-alat{display:flex;flex-wrap:wrap;gap:6px 8px;margin-bottom:8px}
 .flw-pilih{display:inline-flex;max-width:100%;border:1px solid var(--border);border-radius:4px;overflow:hidden}
 .av-app .flw .flw-pilih button{border-radius:0 !important;border:0;border-left:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:11px;font-weight:500;height:30px;padding:0 10px;cursor:pointer;white-space:nowrap}
 .av-app .flw .flw-pilih button:first-child{border-left:0}
@@ -35,24 +36,31 @@
 .flw-lagi{width:100%;height:32px;margin-top:6px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:11px;cursor:pointer}
 
 /* Smart Money */
-.flw-sm{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-.flw-sm-kanan .flw-pilih{margin-bottom:6px}
-.flw-status{border-left:3px solid var(--text-dim);padding:1px 0 1px 11px;margin-bottom:12px}
-.flw-status strong{display:block;font-size:20px;line-height:1.25;font-weight:700}
-.flw-status p{color:var(--text-dim);font-size:12px;line-height:1.5;margin-top:3px}
-.flw-status.naik{border-color:var(--flw-naik);color:inherit}.flw-status.naik strong{color:var(--flw-naik)}
-.flw-status.turun{border-color:var(--flw-turun);color:inherit}.flw-status.turun strong{color:var(--flw-turun)}
-.flw-status.jaga{border-color:var(--flw-jaga)}.flw-status.jaga strong{color:var(--flw-jaga)}
+.flw .jaga{color:var(--flw-jaga)}
+.flw .tegas{font-weight:600;color:var(--text)}
+.flw-status{border-left:3px solid var(--text-dim);padding:1px 0 1px 10px;margin-bottom:12px}
+.flw-status strong{display:block;font-size:16px;line-height:1.3;font-weight:700}
+.flw-status small{display:block;font-size:11px;color:var(--text-dim);line-height:1.5;margin-top:1px}
+.flw-status p{color:var(--text-dim);font-size:12px;line-height:1.5;margin-top:4px}
+.flw-baca{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-bottom:12px}
+.flw-baca>div{background:var(--panel);padding:8px 9px;min-width:0}
+.flw-baca>div:last-child:nth-child(odd){grid-column:1/-1}
+.flw .flw-baca h4{display:block;margin:0 0 1px;font-size:10.5px;font-weight:400;color:var(--text-dim)}
+.flw-baca strong{display:block;font-size:13px;line-height:1.35;font-weight:700}
+.flw-baca p{font-size:10.5px;line-height:1.45;color:var(--text-dim);margin-top:2px;overflow-wrap:anywhere}
+.flw-kode{display:flex;flex-wrap:wrap;gap:3px}
+.flw-kode span{border:1px solid currentColor;border-radius:3px;padding:0 4px;font-size:10px;line-height:15px;font-weight:600}
+.flw .flw-sme{position:relative;height:470px !important;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:4px;margin:0}
+.flw-sme canvas{display:block}
 .flw-angka{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:4px;overflow:hidden}
-.flw-angka.tiga{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px}
+.flw .flw-angka{margin-bottom:12px}
+.flw-angka.lima>div:last-child{grid-column:1/-1}
 .flw-angka>div{background:var(--panel);padding:8px 10px;min-width:0}
 .flw-angka dt{font-size:10.5px;color:var(--text-dim)}
 .flw-angka dd{font-size:15px;font-weight:600;line-height:1.35;white-space:nowrap}
 .flw-angka small{display:block;font-size:10.5px;color:var(--text-dim);line-height:1.4}
 .flw h4{font-size:11.5px;font-weight:600;margin:14px 0 6px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px}
 .flw h4 span{font-weight:400;color:var(--text-dim);font-size:10.5px}
-.flw h5{font-size:10.5px;font-weight:400;color:var(--text-dim);margin-bottom:3px}
-.flw-dua{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .flw .baris{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:7px;height:21px;font-size:11px}
 .flw .baris>b{font-weight:600}.flw .baris>em{font-style:normal;text-align:right;min-width:34px}
 .flw .baris>span{position:relative;height:7px;background:var(--panel-alt);border-radius:2px;overflow:hidden}
@@ -75,11 +83,13 @@
 .av-app .flw-tabel.dua .sekat{padding-left:9px !important;width:11.5% !important}
 .flw-tabel td button{border:0;background:none;padding:0 4px 0 0;height:25px;font-weight:700;font-size:11px;cursor:pointer}
 .flw-tabel td button[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
-.flw-tabel.laba th:first-child{width:12%}
+.flw-tabel.laba th:first-child{width:10.5%}
+.flw-tabel.laba.penuh :is(th:nth-child(2),th:nth-child(4)){width:10%}
+.flw-tabel.laba.penuh :is(th:nth-child(3),th:nth-child(5)){width:11.5%}
+.av-app .flw-tabel.laba.penuh th{font-size:9.5px !important;letter-spacing:-.01em}
 .av-app .flw-tabel.laba th{white-space:normal;line-height:1.2;height:34px;vertical-align:bottom;padding-bottom:5px !important}
-.flw-tabel th button{border:0;background:none;padding:0;color:inherit;font:inherit;text-align:right;cursor:pointer}
-.flw-tabel th button.on{color:var(--text);font-weight:600}
 .flw-tabel .tebal{font-weight:600}
+.flw-tabel.enam th:first-child{width:14%}
 .flw-tabel sup{color:var(--text-dim)}
 .flw-broker{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);line-height:1.4}
 .flw-legenda{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:10.5px;color:var(--text-dim)}
@@ -91,20 +101,67 @@
 .flw .fl-sklab.l{left:0}.flw .fl-sklab.r{right:0;text-align:right}
 .flw .fl-sklab b{display:block;font-size:10.5px}.flw .fl-sklab span{color:var(--text-dim)}
 
-/* Aktivitas */
+/* Broker Action */
+.flw-aksi{margin-bottom:12px}
+.flw .flw-aksi h4{margin-top:0}
+.flw-aksi .pita{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--flw-turun),var(--panel-alt) 50%,var(--flw-naik))}
+.flw-aksi .pita i{position:absolute;top:-4px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--panel)}
+.flw-aksi .skala{display:flex;justify-content:space-between;align-items:baseline;margin-top:7px;font-size:10.5px;color:var(--text-dim)}
+.flw-aksi .skala b{font-size:12px}
+
+/* Peta intensitas */
+.flw-peta{position:relative;margin-bottom:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.flw-peta svg{display:block}
+.flw-peta .kisi{stroke:var(--border-soft);stroke-width:1}
+.flw-peta .tengah{stroke:var(--text-dimmer);stroke-width:1;stroke-dasharray:3 3}
+.flw-peta text{fill:var(--text-dim);font-size:9.5px;font-family:var(--font-sans)}
+.flw-peta .kode{font-size:10px;font-weight:700;paint-order:stroke;stroke:var(--panel);stroke-width:2.5px}
+.flw-geserkan{overflow-x:auto}
+
+/* Rentang dan saringan */
+.flw-rentang{display:inline-flex;flex-wrap:wrap;gap:6px}
+.flw-rentang input,.flw-daftar input{height:30px;padding:0 8px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);color:var(--text);font-size:11px}
+.av-app .flw .flw-alat>select{flex:1 1 100px;min-width:0;max-width:180px;padding:0 6px 0 8px !important}
+.flw-alat .flw-sub{margin:0 !important;align-self:center}
+
+/* Broker Flow dan kalender */
 .flw-chip{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .flw-chip button{height:28px;padding:0 9px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;font-weight:600;cursor:pointer}
 .flw-chip button.mati{opacity:.45;background:transparent}
 .flw select{height:30px;padding:0 8px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;max-width:100%}
-.flw-chip select{height:28px;width:96px}
-.flw-kal-alat{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-bottom:8px}
-.flw-kal-alat select{flex:1 1 150px;min-width:0;height:34px}
+.flw-daftar{margin-top:8px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);padding:8px}
+.flw-daftar input{width:100%;background:var(--panel);margin-bottom:6px}
+.flw-daftar>div{max-height:230px;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.flw-daftar button{display:flex;align-items:center;gap:8px;min-width:0;height:34px;padding:0 6px;border:0;background:none;color:var(--text);font-size:11.5px;text-align:left;cursor:pointer}
+.flw-daftar button b{width:22px;flex:none}.flw-daftar button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-dim)}
+.flw-daftar button em{font-style:normal;color:var(--green)}
+.flw-kal-alat{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;gap:6px;margin-bottom:8px}
+.flw-kal-alat button{height:34px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:17px;line-height:1;cursor:pointer}
+.flw-kal-alat button:disabled{opacity:.35;cursor:default}
+.flw-kal-alat select{width:100%;min-width:0;height:34px;text-overflow:ellipsis}
+.flw-kal-alat select:last-child{grid-column:1/-1}
 .flw-kal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .flw-kal .hari{text-align:center;font-size:10.5px;color:var(--text-dim)}
-.flw-kal .isi{border:1px solid var(--border-soft);border-radius:4px;height:46px;padding:4px 5px;display:flex;flex-direction:column;justify-content:space-between;min-width:0;overflow:hidden}
-.flw-kal small{font-size:10px;color:var(--text-dim);line-height:1}
-.flw-kal b{font-size:11px;font-weight:600;white-space:nowrap}
-.flw-kal em{font-style:normal;font-size:9.5px;color:var(--text-dim);white-space:nowrap}
+.flw-kal .isi{border:1px solid var(--border-soft);border-radius:4px;min-height:58px;padding:4px 5px;min-width:0;overflow:hidden}
+.flw-kal .isi.beli{background:color-mix(in srgb,var(--flw-naik) 11%,transparent);border-color:color-mix(in srgb,var(--flw-naik) 45%,transparent)}
+.flw-kal .isi.jual{background:color-mix(in srgb,var(--flw-turun) 11%,transparent);border-color:color-mix(in srgb,var(--flw-turun) 45%,transparent)}
+.flw-kal small{display:block;font-size:10px;color:var(--text-dim);line-height:1.2}
+.flw-kal b{display:block;font-size:11.5px;font-weight:600;line-height:1.35;white-space:nowrap}
+.flw-kal em{display:block;font-style:normal;font-size:9.5px;line-height:1.3;color:var(--text-dim);white-space:nowrap}
+
+/* Analisis lanjutan */
+.flw-lanjut .bagian{border-top:1px solid var(--border-soft);min-width:0}
+.flw-lanjut .bagian:first-of-type{border-top:0}
+.av-app .flw .flw-lanjut .kepala{display:flex;align-items:baseline;gap:8px;width:100%;min-height:40px;padding:10px 0;border:0;background:none;color:var(--text);text-align:left;cursor:pointer}
+.flw-lanjut .kepala b{font-size:13px;font-weight:600}
+.flw-lanjut .kepala span{flex:1;min-width:0;font-size:11px;color:var(--text-dim)}
+.flw-lanjut .kepala i{font-style:normal;font-size:16px;line-height:1;color:var(--text-dim)}
+.flw-lanjut .isi{padding-bottom:14px}
+.flw-metrik>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--border-soft)}
+.flw-metrik>div:last-child{border-bottom:0}
+.flw-metrik dt{font-size:11.5px}.flw-metrik dt small{display:block;font-size:10.5px;color:var(--text-dim)}
+.flw-metrik dd{font-weight:600;white-space:nowrap}
+.flw-analisis{display:grid;gap:7px;line-height:1.55;font-size:12px}
 
 /* Grafik */
 .flw-grafik{position:relative;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:4px}
@@ -114,6 +171,7 @@
 .flw-grafik .tunjuk{stroke:var(--text-dim);stroke-width:1;stroke-dasharray:3 3}
 .flw-grafik .titik{stroke:var(--panel);stroke-width:1.5}
 .flw-grafik .angka{fill:var(--text-dim);font-size:9.5px;font-family:var(--font-sans)}
+.flw-grafik .angka.harga{fill:var(--flw-jaga)}
 .flw-grafik .nama{fill:var(--text-dim);font-size:10px;font-family:var(--font-sans)}
 .flw-grafik .kosong{fill:var(--text-dimmer);opacity:.14}
 .flw-nilai{position:absolute;top:10px;min-width:128px;padding:7px 9px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);font-size:11px;line-height:1.55;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.28);z-index:2}
@@ -135,17 +193,22 @@
   .flw{grid-template-columns:repeat(2,minmax(0,1fr))}
   .flw-lebar{grid-column:1/-1}
   .flw>.card:not(.flw-lebar){height:100% !important;align-self:stretch}
-}
-@media(min-width:1100px){
-  .flw-sm{grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:24px}
+  .flw .flw-sme{height:600px !important}
+  .flw-baca{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .flw-baca>div:last-child:nth-child(odd){grid-column:auto}
+  .flw-angka.empat{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .flw-angka.lima{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .flw-angka.lima>div:last-child{grid-column:auto}
+  .flw-kal-alat{grid-template-columns:34px minmax(0,1fr) 34px 160px}
+  .flw-kal-alat select:last-child{grid-column:auto}
+  .flw-lanjut{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+  .flw-lanjut>.chd{grid-column:1/-1}
 }
 @media(max-width:380px){
   .av-app .flw-tabel td{font-size:10.5px !important}
   .av-app .flw-tabel th{font-size:9.5px !important}
   .av-app .flw-tabel.laba :is(th,td){padding-left:0 !important;padding-right:1px !important}
   .av-app .flw-tabel.laba th:first-child{width:11%}
-  .flw-angka.tiga dd{font-size:13.5px}
-  .flw-angka.tiga>div{padding:8px}
   .av-app .flw .flw-pilih button{padding:0 8px}
 }
 @media(pointer:coarse){

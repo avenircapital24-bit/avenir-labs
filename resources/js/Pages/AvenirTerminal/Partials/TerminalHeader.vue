@@ -206,16 +206,14 @@ function handleCloseTvModal() {
 
     <!-- Category Pills (Stockbit 1:1) -->
     <div class="flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar py-0.5" id="mHeroMeta"></div>
-
-    <!-- Mobile Ticker Selector -->
-    <div class="mt-2 flex flex-col gap-1.5">
-      <div class="hero-em-wrapper w-full" v-once>
-        <select id="emSelMobile" style="width:100%"></select>
-      </div>
-    </div>
   </div>
 
-
+  <!-- Mobile Ticker Selector: di luar blok header supaya tetap menempel di bawah header situs saat halaman digulir -->
+  <div class="mobile-ticker-search md:hidden">
+    <div class="hero-em-wrapper w-full" v-once>
+      <select id="emSelMobile" style="width:100%"></select>
+    </div>
+  </div>
 
   <!-- Stockbit 1:1 Notasi Khusus Popover Modal -->
   <div id="notasiModalOverlay" class="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 transition-all duration-200" style="display:none">

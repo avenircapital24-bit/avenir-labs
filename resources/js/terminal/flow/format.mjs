@@ -1,6 +1,6 @@
-/** Satu cara menulis angka untuk seluruh menu Flow: rb, jt, M (miliar), T (triliun). */
+/** Satu cara menulis angka untuk seluruh menu Flow, sama dengan menu Terminal lain: K (ribu), M (juta), B (miliar), T (triliun). */
 const angka = (v, d) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-const TINGKAT = [[1e12, 'T'], [1e9, 'M'], [1e6, 'jt'], [1e3, 'rb']];
+const TINGKAT = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
 
 export function ringkas(v) {
   if (v == null || !Number.isFinite(v)) return '-';
@@ -8,7 +8,7 @@ export function ringkas(v) {
   for (const [b, s] of TINGKAT) {
     const n = a / b;
     if (n < 0.9995) continue;
-    return `${minus}${angka(n, n >= (s === 'rb' ? 9.95 : 99.95) ? 0 : 1)} ${s}`;
+    return `${minus}${angka(n, n >= 99.95 ? 0 : n >= 9.995 || s === 'K' ? 1 : 2)}${s}`;
   }
   return minus + angka(a, 0);
 }
@@ -31,3 +31,5 @@ export function rentang(a, b) {
   return a.slice(0, 4) === b.slice(0, 4) ? `${tanggal(a, false)} sampai ${tanggal(b)}` : `${tanggal(a)} sampai ${tanggal(b)}`;
 }
 export const bulan = (y, m) => `${BULAN_PANJANG[m - 1]} ${y}`;
+export const rasio = (v, d = 1) => (v == null || !Number.isFinite(v) ? '-' : angka(v, d) + '×');
+export const rupiah = v => (v == null || !Number.isFinite(v) ? '-' : `${v < 0 ? '−' : ''}Rp${ringkas(Math.abs(v))}`);

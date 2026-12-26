@@ -368,7 +368,7 @@ function initTerminalApp(loadScriptFn) {
     display: contents;
   }
   .terminal-page-wrapper {
-    padding: 10px 10px 40px !important;
+    padding: 10px 0 40px !important;
   }
 }
 </style>

@@ -2515,6 +2515,22 @@ html[data-theme='light'] .terminal-page-wrapper .fs-table th {
 }
 
 /* ==========================================
+   2b. SISI KIRI KANAN DI HP
+   Kartu 11px dari tepi layar seperti versi Live, isi kartu 12px dari tepi kartu. Pilihan emiten ikut turun
+   tepat di bawah header situs (58px, 65px mulai lebar 640px), deretan menu menempel di bawahnya.
+   ========================================== */
+@media (max-width: 767px) {
+  .terminal-page-wrapper .av-app.shell { padding: 8px 10px 32px !important; --terminal-header-h: 58px; }
+  .terminal-page-wrapper .page { padding-left: 0 !important; padding-right: 0 !important; }
+  .terminal-page-wrapper .page .card { padding: 13px 12px !important; }
+  .mobile-ticker-search { position: sticky; top: var(--terminal-header-h); z-index: 61; margin: 0 -10px; padding: 6px 10px; background: var(--bg); }
+  .terminal-page-wrapper .tabnav-wrapper { top: calc(var(--terminal-header-h) + 47px) !important; margin: 0 -10px 4px !important; }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .terminal-page-wrapper .av-app.shell { --terminal-header-h: 65px; }
+}
+
+/* ==========================================
    CUSTOM SCROLLBAR (Hanya di dalam Shell Desktop)
    ========================================== */
 @media (min-width: 860px) {
