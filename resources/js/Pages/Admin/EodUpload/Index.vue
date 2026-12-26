@@ -166,7 +166,31 @@ const calculateToken = async () => {
     }
 };
 
-const submitApiSync = () => {
+const submitApiSync = async () => {
+    if (estimatingTokens.value) return;
+    // Tarikan semua emiten: hitung dulu, lalu minta persetujuan dengan angka tokennya
+    if (!apiSyncForm.ticker) {
+        await calculateToken();
+        const est = tokenEstimation.value;
+        if (!est) return;
+        const n = Number(est.total_token_cost);
+        if (n === 0) {
+            Swal.fire('Sudah lengkap', 'Tidak ada emiten yang kurang di tanggal itu, jadi tidak ada yang ditarik.', 'info');
+            return;
+        }
+        const angka = (v) => Number(v).toLocaleString('id-ID');
+        const { isConfirmed } = await Swal.fire({
+            title: `Pakai paling banyak ${angka(n)} token?`,
+            text: apiSyncForm.fresh
+                ? `Semua emiten di tanggal itu ditarik ulang. Perkiraan sisa kuota ${angka(est.token_remaining)} token.`
+                : `Yang ditarik hanya emiten yang belum ada datanya, termasuk yang tadi masih kosong. Perkiraan sisa kuota ${angka(est.token_remaining)} token.`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Tarik sekarang',
+            cancelButtonText: 'Batal',
+        });
+        if (!isConfirmed) return;
+    }
     apiSyncLoading.value = true;
     apiSyncForm.post(route('admin.eod-uploads.sync-broker-api'), {
         preserveScroll: true,

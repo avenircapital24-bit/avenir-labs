@@ -10,8 +10,10 @@ class InvezgoApiService
 {
     protected string $apiKey;
     protected string $baseUrl;
-    protected int $lastResponseStatus = 200;
+    protected int $lastResponseStatus = 0;
+    protected int $requestCount = 0;
     protected int $consecutive429Count = 0;
+    protected int $consecutive401Count = 0;
 
     public function __construct()
     {
@@ -24,14 +26,29 @@ class InvezgoApiService
         return $this->lastResponseStatus;
     }
 
+    public function getRequestCount(): int
+    {
+        return $this->requestCount;
+    }
+
     public function getConsecutive429Count(): int
     {
         return $this->consecutive429Count;
     }
 
+    public function getConsecutive401Count(): int
+    {
+        return $this->consecutive401Count;
+    }
+
     public function resetConsecutive429Count(): void
     {
         $this->consecutive429Count = 0;
+    }
+
+    public function resetConsecutive401Count(): void
+    {
+        $this->consecutive401Count = 0;
     }
 
     /**
@@ -54,6 +71,7 @@ class InvezgoApiService
         string $market = 'RG'
     ): array {
         $cleanSymbol = strtoupper(trim(str_replace(['.JK', '.jk'], '', $symbol)));
+        $this->lastResponseStatus = 0;
         if (empty($cleanSymbol) || empty($this->apiKey)) {
             return [];
         }
@@ -69,42 +87,53 @@ class InvezgoApiService
         $url = "{$this->baseUrl}/analysis/summary/stock/{$cleanSymbol}";
 
         try {
-            $response = Http::withToken($this->apiKey)
-                ->timeout(20)
-                ->retry(2, 500)
-                ->get($url, [
-                    'from'     => $fromDate,
-                    'to'       => $toDate,
-                    'investor' => $investor,
-                    'market'   => $marketStr,
-                ]);
-
-            // Log API request to api_sync_logs for quota tracking
-            try {
-                \Illuminate\Support\Facades\DB::table('api_sync_logs')->insert([
-                    'provider'     => 'invezgo',
-                    'endpoint'     => "/analysis/summary/stock/{$cleanSymbol}",
-                    'status'       => $response->successful() ? 'success' : ($response->status() === 204 ? 'no_data' : 'error'),
-                    'credits_used' => 1,
-                    'started_at'   => now(),
-                    'completed_at' => now(),
-                    'created_at'   => now(),
-                    'updated_at'   => now(),
-                ]);
-            } catch (\Throwable $logEx) {}
+            for ($attempt = 1; $attempt <= 2; $attempt++) {
+                $this->requestCount++;
+                try {
+                    $response = Http::withToken($this->apiKey)->timeout(20)->get($url, [
+                        'from' => $fromDate, 'to' => $toDate, 'investor' => $investor, 'market' => $marketStr,
+                    ]);
+                    $status = $response->status();
+                } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                    $status = 0;
+                    $response = null;
+                }
+                $this->lastResponseStatus = $status;
+                try {
+                    \Illuminate\Support\Facades\DB::table('api_sync_logs')->insert([
+                        'provider' => 'invezgo',
+                        'endpoint' => "/analysis/summary/stock/{$cleanSymbol}",
+                        'status' => match (true) {
+                            $status === 401 => 'unauthorized', $status === 429 => 'rate_limited',
+                            $status === 204 => 'no_data', $response?->successful() => 'success', default => 'error',
+                        },
+                        // ponytail: conservative attempt estimate until provider billing data is available.
+                        'credits_used' => 1,
+                        'started_at' => now(), 'completed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                } catch (\Throwable $logEx) {
+                    Log::warning('Invezgo request estimate could not be recorded.');
+                }
+                if ($attempt === 2 || ($status !== 0 && $status < 500)) break;
+                usleep(500_000);
+            }
+            if (!$response) return [];
 
             $this->lastResponseStatus = $response->status();
 
             if ($response->status() === 204) {
                 // Hari libur / weekend / no trading data
                 $this->consecutive429Count = 0;
+                $this->consecutive401Count = 0;
                 return [];
             }
 
             if ($response->successful()) {
                 $this->consecutive429Count = 0;
+                $this->consecutive401Count = 0;
                 $data = $response->json();
                 if (!is_array($data)) {
+                    $this->lastResponseStatus = 502;
                     return [];
                 }
 
@@ -138,7 +167,10 @@ class InvezgoApiService
                 return $rows;
             }
 
-            if ($response->status() === 429) {
+            if ($response->status() === 401) {
+                $this->consecutive401Count++;
+                Log::warning("InvezgoApiService: Unauthorized / Session expired (401) for {$cleanSymbol}. Consecutive 401: {$this->consecutive401Count}");
+            } elseif ($response->status() === 429) {
                 $this->consecutive429Count++;
                 Log::warning("InvezgoApiService: Quota / Rate limit exceeded (429) for {$cleanSymbol}. Consecutive 429: {$this->consecutive429Count}");
             } else {
