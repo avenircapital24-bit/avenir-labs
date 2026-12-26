@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import FlowInfo from './FlowInfo.vue';
+import Keterangan from '../Keterangan.vue';
 import FlowRentang from './FlowRentang.vue';
 import { intensitas, irisan } from '@/terminal/flow/hitung.mjs';
 import { persen, persenTanda, rasio, ringkas } from '@/terminal/flow/format.mjs';
@@ -46,14 +46,18 @@ function cari(e) {
 <template>
   <section class="card">
     <div class="chd">
-      <div class="t">Intensitas Broker</div>
+      <div class="t">Intensitas Broker<Keterangan nama="Intensitas Broker">
+        <p>Aktivitas tiap broker pada rentang terpilih, dibanding 20 sesi sebelumnya.</p>
+        <p><b>Partisipasi</b>: porsinya dari seluruh nilai beli dan jual.</p>
+        <p><b>Beli</b>: porsi beli dari transaksinya sendiri. Di atas 50% dominan beli.</p>
+        <p><b>Tiket</b>: nilai rata-rata per transaksi dibanding pasar. Di atas 1× lebih besar dari rata-rata.</p>
+        <p><b>Lonjakan</b>: nilai harian dibanding kebiasaannya sendiri. "Baru" berarti tidak aktif 20 sesi sebelumnya.</p>
+        <p><b>Aktif</b>: porsi hari broker itu bertransaksi.</p>
+        <p><b>Top 5</b>: porsi lima broker terbesar. Tiket pasar dan intensitas pasar dibanding kebiasaan 20 sesi sebelumnya.</p>
+        <p><b>HHI</b>: konsentrasi. Di bawah 1.500 rendah, sampai 2.500 sedang, di atasnya tinggi.</p>
+        <p><b>Peta</b>: makin ke kanan makin besar porsinya, makin ke atas makin dominan beli, makin besar gelembung makin besar tiketnya. Tahan gelembungnya untuk melihat angkanya.</p>
+      </Keterangan></div>
       <FlowRentang v-model="atur.intensitas" nama="Intensitas Broker" :sesi="data.sesi" :akhir="akhir" />
-      <FlowInfo nama="Intensitas Broker">
-        <p>Profil aktivitas tiap broker pada rentang terpilih dibanding 20 sesi sebelumnya. Partisipasi adalah porsinya dari seluruh nilai beli dan jual. Beli adalah porsi beli dari transaksinya sendiri, di atas 50% berarti dominan beli.</p>
-        <p>Tiket adalah nilai rata-rata per transaksi dibanding pasar, di atas 1× berarti transaksinya lebih besar dari rata-rata. Lonjakan adalah nilai hariannya dibanding kebiasaannya sendiri, "baru" berarti tidak aktif pada 20 sesi sebelumnya. Aktif adalah porsi hari broker itu bertransaksi.</p>
-        <p>Top 5 adalah porsi lima broker terbesar. Tiket pasar dan intensitas pasar dibandingkan dengan kebiasaan 20 sesi sebelumnya. HHI di bawah 1.500 berarti konsentrasi rendah, 1.500 sampai 2.500 sedang, di atasnya tinggi.</p>
-        <p>Di peta, makin ke kanan makin besar porsinya, makin ke atas makin dominan beli, dan makin besar gelembungnya makin besar tiketnya. Tahan gelembungnya untuk melihat angkanya.</p>
-      </FlowInfo>
     </div>
     <p v-if="potongan.length > 1" class="flw-sub">{{ potongan.length }} sesi</p>
     <dl class="flw-ringkas"><div v-for="a in angka" :key="a.nama"><dt>{{ a.nama }}</dt><dd :class="{ jaga: a.jaga }">{{ a.nilai }}</dd><small v-if="a.sub">{{ a.sub }}</small></div></dl>

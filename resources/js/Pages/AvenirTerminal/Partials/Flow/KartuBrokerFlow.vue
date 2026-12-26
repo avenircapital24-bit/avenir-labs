@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, toRef } from 'vue';
 import FlowGrafik from './FlowGrafik.vue';
-import FlowInfo from './FlowInfo.vue';
+import Keterangan from '../Keterangan.vue';
 import FlowPilih from './FlowPilih.vue';
 import FlowRentang from './FlowRentang.vue';
 import FlowSaring from './FlowSaring.vue';
@@ -39,12 +39,12 @@ const baca = i => {
 <template>
   <section class="card">
     <div class="chd">
-      <div class="t">Broker Flow</div>
+      <div class="t">Broker Flow<Keterangan nama="Broker Flow">
+        <p>Garis: jumlah net beli tiap broker sejak awal rentang (sumbu kiri). Naik lebih banyak membeli, turun lebih banyak menjual. Candle: harganya (sumbu kanan).</p>
+        <p>Awalnya tampil tiga net beli dan tiga net jual terbesar sepanjang riwayat. Tekan satu broker untuk menghapusnya, atau Tambah broker untuk memilih yang lain.</p>
+        <p>Saringan di sini juga berlaku di Broker Daily Activity, Posisi dan P/L Broker, dan Analisis lanjutan.</p>
+      </Keterangan></div>
       <FlowRentang v-model="atur.rentang.flow" nama="Broker Flow" :sesi="data.sesi" :akhir="akhir" />
-      <FlowInfo nama="Broker Flow">
-        <p>Garis menjumlahkan net beli tiap broker sejak awal rentang (sumbu kiri), candle menunjukkan harganya (sumbu kanan). Garis naik berarti broker itu lebih banyak membeli, garis turun lebih banyak menjual.</p>
-        <p>Awalnya tampil tiga net beli dan tiga net jual terbesar sepanjang riwayat. Tekan satu broker untuk menghapusnya, atau Tambah broker untuk memilih yang lain. Saringan di kartu ini juga berlaku di Broker Daily Activity, Posisi dan P/L Broker, dan Analisis lanjutan.</p>
-      </FlowInfo>
     </div>
     <div class="flw-alat">
       <FlowSaring :saringan="atur.flow" nama="Broker Flow" />

@@ -1,4 +1,5 @@
 <script setup>
+import Keterangan from './Keterangan.vue';
 import { ref, onMounted, onUnmounted } from 'vue';
 import Swal from 'sweetalert2';
 
@@ -251,8 +252,7 @@ function showFullSummaryModal() {
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Income Statement
-                <button class="info-btn" @click="openCardInfo('Income Statement', 'Laporan Laba Rugi kuartalan dalam IDR langsung dari rilis publikasi resmi IDX.')" data-tooltip="Laporan Laba Rugi kuartalan dalam IDR langsung dari rilis publikasi resmi IDX." aria-label="Laporan Laba Rugi kuartalan dalam IDR langsung dari rilis publikasi resmi IDX.">ⓘ</button>
+                Income Statement<Keterangan nama="Income Statement"><p>Laporan Laba Rugi kuartalan dalam IDR langsung dari rilis publikasi resmi IDX.</p></Keterangan>
               </div>
               <div class="h">kuartalan &middot; IDR &middot; sumber IDX</div>
             </div>
@@ -276,8 +276,7 @@ function showFullSummaryModal() {
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Balance Sheet
-                <button class="info-btn" @click="openCardInfo('Balance Sheet', 'Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.')" data-tooltip="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal." aria-label="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.">ⓘ</button>
+                Balance Sheet<Keterangan nama="Balance Sheet"><p>Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.</p></Keterangan>
               </div>
               <div class="h">kuartalan &middot; IDR &middot; sumber IDX</div>
             </div>
@@ -300,8 +299,7 @@ function showFullSummaryModal() {
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Cash Flow
-                <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" data-tooltip="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF)." aria-label="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).">ⓘ</button>
+                Cash Flow<Keterangan nama="Cash Flow"><p>Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).</p></Keterangan>
               </div>
               <div class="h">kuartalan &middot; IDR &middot; sumber IDX</div>
             </div>
@@ -329,8 +327,7 @@ function showFullSummaryModal() {
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Financial Indicators
-                <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" data-tooltip="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM." aria-label="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.">ⓘ</button>
+                Financial Indicators<Keterangan nama="Financial Indicators"><p>Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.</p></Keterangan>
               </div>
               <div class="h">basis TTM &middot; sumber IDX</div>
             </div>
@@ -354,8 +351,7 @@ function showFullSummaryModal() {
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Pasar, Sektor &amp; Sub-Sektor
-                <button class="info-btn" @click="openCardInfo('Pasar, Sektor & Sub-Sektor', 'Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.')" data-tooltip="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan." aria-label="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.">ⓘ</button>
+                Pasar, Sektor &amp; Sub-Sektor<Keterangan nama="Pasar, Sektor & Sub-Sektor"><p>Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.</p></Keterangan>
               </div>
               <div class="h">rasio agregat IDX &middot; kuartalan</div>
             </div>
@@ -382,8 +378,7 @@ function showFullSummaryModal() {
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Valuasi
-                <button class="info-btn" @click="openCardInfo('Valuasi', 'Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.')" data-tooltip="Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri." aria-label="Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.">ⓘ</button>
+                Valuasi<Keterangan nama="Valuasi"><p>Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.</p></Keterangan>
               </div>
               <div class="h">posisi terhadap riwayatnya sendiri &amp; industri</div>
             </div>
@@ -405,8 +400,7 @@ function showFullSummaryModal() {
             <div class="chd">
               <div class="chd-left">
                 <div class="t">
-                  Laba vs Harga
-                  <button class="info-btn" @click="openCardInfo('Laba vs Harga', 'Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan.')" data-tooltip="Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan." aria-label="Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan.">ⓘ</button>
+                  Laba vs Harga<Keterangan nama="Laba vs Harga"><p>Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan.</p></Keterangan>
                 </div>
                 <div class="h">apakah kenaikan harga ditopang laba</div>
               </div>
@@ -422,8 +416,7 @@ function showFullSummaryModal() {
             <div class="chd">
               <div class="chd-left">
                 <div class="t">
-                  Distribusi Sektor
-                  <button class="info-btn" @click="openCardInfo('Distribusi Sektor', 'Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.')" data-tooltip="Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama." aria-label="Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.">ⓘ</button>
+                  Distribusi Sektor<Keterangan nama="Distribusi Sektor"><p>Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.</p></Keterangan>
                 </div>
                 <div class="h">posisi kompetitif</div>
               </div>
@@ -441,8 +434,7 @@ function showFullSummaryModal() {
           <div class="chd flex items-baseline gap-3">
             <div class="chd-left">
               <div class="t">
-                Arus Laba Rugi
-                <button class="info-btn" @click="openCardInfo('Arus Laba Rugi', 'Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak.')" data-tooltip="Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak." aria-label="Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak.">ⓘ</button>
+                Arus Laba Rugi<Keterangan nama="Arus Laba Rugi"><p>Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak.</p></Keterangan>
               </div>
             </div>
             <div class="sk-per ml-auto text-[11.5px] text-[#8BA092]" id="snkPer"></div>

@@ -6918,29 +6918,12 @@ function qmcGambar() {
 }
 if (!window.__qmcSiap) {
   window.__qmcSiap = true;
-  document.addEventListener('click', e => {
-    const t = e.target.closest('#qmcInfoBtn'), p = document.getElementById('qmcInfo');
-    if (t && p) { const buka = p.hidden; p.hidden = !buka; t.setAttribute('aria-expanded', String(buka)); t.classList.toggle('on', buka); return; }
-    if (p && !p.hidden && !e.target.closest('#qmcInfo')) { p.hidden = true; const b = document.getElementById('qmcInfoBtn'); if (b) { b.setAttribute('aria-expanded', 'false'); b.classList.remove('on'); } }
-  });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { const p = document.getElementById('qmcInfo'); if (p && !p.hidden) { p.hidden = true; const b = document.getElementById('qmcInfoBtn'); if (b) b.setAttribute('aria-expanded', 'false'); } }
     if (e.key === 'Enter' && e.target && e.target.id === 'qmcTarget') { const v = _qmcAngka(e.target.value); QMC.target = isFinite(v) && v > 0 ? v : null; qmcTulisTarget(); if (QMC.chart) QMC.chart.draw(); }
   });
   document.addEventListener('change', e => {
     if (e.target && e.target.id === 'qmcTarget') { const v = _qmcAngka(e.target.value); QMC.target = isFinite(v) && v > 0 ? v : null; qmcTulisTarget(); if (QMC.chart) QMC.chart.draw(); }
   });
-}
-
-if (!window.__popUmum) {
-  window.__popUmum = true;
-  const tutupSemua = kecuali => document.querySelectorAll('button[data-pop]').forEach(b => { if (b === kecuali) return; const p = document.getElementById(b.dataset.pop); if (p && !p.hidden) { p.hidden = true; b.setAttribute('aria-expanded', 'false'); b.classList.remove('on'); } });
-  document.addEventListener('click', e => {
-    const b = e.target.closest('button[data-pop]');
-    if (b) { const p = document.getElementById(b.dataset.pop); if (!p) return; const buka = p.hidden; tutupSemua(b); p.hidden = !buka; b.setAttribute('aria-expanded', String(buka)); b.classList.toggle('on', buka); return; }
-    if (!e.target.closest('.adh-pop')) tutupSemua(null);
-  });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') tutupSemua(null); });
 }
 
 function drawQuant(code, R) {
@@ -7676,7 +7659,7 @@ function drawAlgo() {
   if ($('algSummary')) {
     const excluded = Object.keys(RISKDATA).filter(c => !RISKDATA[c].is_dummy && !all[c]);
     let s = '';
-    s += `<p><b>Protokol.</b> ${codes.length} emiten berdata harga asli diuji atas ${Object.keys((codes[0] && all[codes[0]].rows.reduce((o, r) => (o[r.fam] = 1, o), {})) || {}).length} keluarga strategi. ` +
+    if ($('algInfo')) $('algInfo').innerHTML = `<p><b>Protokol</b>: ${codes.length} emiten berdata harga asli diuji atas ${Object.keys((codes[0] && all[codes[0]].rows.reduce((o, r) => (o[r.fam] = 1, o), {})) || {}).length} keluarga strategi. ` +
       `Parameter dipilih hanya dari 60% data pertama, kinerja yang dinilai berasal dari 40% sisanya. ` +
       `Sinyal hari t−1 dieksekusi pada penutupan hari t, dan setiap perubahan posisi dibebani biaya 0,15% beli + 0,25% jual.</p>`;
     s += `<p><b>Hasil.</b> ${pass} dari ${tot} kombinasi lolos gerbang (transaksi ≥ 6, Sharpe OOS &gt; 0,3, CAGR mengalahkan buy &amp; hold, drawdown tidak lebih dalam). ` +
@@ -9394,7 +9377,7 @@ function drawPola() {
     const worst = S.rows.map(r => ({ r, x: r.h[H[0]] })).filter(o => o.x && !o.x.thin).sort((a, b) => a.x.t - b.x.t)[0];
     const totN = S.rows.reduce((a, r) => a + r.n, 0);
     let s = '';
-    s += `<p><b>Cara ujinya.</b> Pola dicari dari deret pivot zigzag dengan ambang mengikuti volatilitas emiten, lalu dicatat titik <b>konfirmasi</b> — bar saat harga menembus neckline atau resistensi. ` +
+    if ($('paInfo')) $('paInfo').innerHTML = `<p><b>Cara ujinya</b>: pola dicari dari deret pivot zigzag dengan ambang mengikuti volatilitas emiten, lalu dicatat titik <b>konfirmasi</b> — bar saat harga menembus neckline atau resistensi. ` +
       `Return dihitung setelah titik itu, jadi tidak ada informasi masa depan yang dipakai. Pola bearish dinilai dari sisi posisi jual, sehingga angka positif berarti pola bekerja.</p>`;
     s += `<p><b>Hasil.</b> ${totN.toLocaleString('id-ID')} pola ditemukan pada ${S.universe} emiten berdata asli. ` +
       (sig.length

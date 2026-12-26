@@ -420,11 +420,6 @@ function handleOpenTvModal() {
 .adh{--adh-naik:#1e9e6a;--adh-turun:#c0424f;--adh-datar:#6f7b77;--adh-normal:#e3b341;--adh-var:#e8834a}
 .adh .chd{position:relative;margin-bottom:12px;display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;gap:10px}
 .adh-alat{display:inline-flex;align-items:center;gap:10px;margin-left:auto;flex-shrink:0}
-.adh .adh-info{padding:2px 4px}
-
-/* Tombol Info / Keterangan */
-.vl-info{background:transparent;border:none !important;color:var(--text-dimmer,#7a808c);font-family:var(--font-sans,system-ui);font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 6px;line-height:1;transition:color .15s ease;user-select:none}
-.vl-info:hover,.vl-info.on{color:var(--text,#e7efe9)}
 
 /* Tombol Switch Periode .hr */
 .hr {
@@ -461,12 +456,6 @@ function handleOpenTvModal() {
 
 .hr button.on{background:rgba(53,208,111,0.16) !important;border-color:var(--green,#35d06f) !important;color:var(--green,#35d06f) !important;font-weight:700 !important}
 
-.adh-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:120;width:min(340px,calc(100vw - 48px));
-  background:var(--panel,#0d1412);border:1px solid var(--border,#23322d);border-radius:8px;padding:10px 12px;
-  font-family:var(--sans);font-size:12px;line-height:1.6;color:var(--text-dim,#8fa09a);box-shadow:0 8px 24px rgba(0,0,0,.5)}
-.adh-pop p{margin:0 0 6px}.adh-pop p:last-child{margin:0}
-.adh-pop b{color:var(--text,#e7efe9);font-weight:600}
-.adh-pop .kecil{font-family:var(--font-sans,system-ui);font-size:10px;color:var(--text-dimmer,#7a808c)}
 .adh-catatan{font-family:var(--font-sans,system-ui);font-size:10.5px;color:var(--text-dim,#8fa09a);margin:0 0 10px}
 .adh-catatan:empty{display:none}
 .adh-kotak{
@@ -487,7 +476,6 @@ function handleOpenTvModal() {
 @media(max-width:768px){
   .adh .chd{flex-wrap:wrap;gap:8px}
   .adh-alat{margin-left:0;width:100%;justify-content:space-between}
-  .adh-pop{left:0;right:0;width:auto}
   .hr button{padding:2px 6px !important;font-size:9.5px !important}
 }
 @media(max-width:700px){

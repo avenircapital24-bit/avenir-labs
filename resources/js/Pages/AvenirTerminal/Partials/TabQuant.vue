@@ -1,4 +1,5 @@
 <script setup>
+import Keterangan from './Keterangan.vue';
 // Quant Tab partial component
 </script>
 
@@ -12,12 +13,10 @@
 <h2 class="tg-sec">Proyeksi</h2>
 
 <div class="card qmc tg-8" id="qmcCard">
-        <div class="chd"><div class="t">Proyeksi Monte Carlo</div>
+        <div class="chd"><div class="t">Proyeksi Monte Carlo<Keterangan nama="proyeksi Monte Carlo" isi="qmcInfo" /></div>
           <span class="adh-alat">
-            <button type="button" class="vl-info adh-info" id="qmcInfoBtn" aria-expanded="false" aria-controls="qmcInfo">&#9432; keterangan</button>
             <span class="hr" id="qmcModel" role="group" aria-label="Model"><button type="button" data-m="garch" class="on">GARCH-t</button><button type="button" data-m="boot">Bootstrap</button></span>
           </span>
-          <div class="adh-pop" id="qmcInfo" role="dialog" aria-label="Keterangan proyeksi Monte Carlo" hidden></div>
         </div>
         <div class="chd">
           <dl class="adh-kotak mc3" id="qmcKotak"></dl>
@@ -31,15 +30,15 @@
 
 <h2 class="tg-sec">Volatilitas dan risiko ekor</h2>
 
-<div class="card qpop tg-6" id="qvfCard"><div class="chd"><div class="t">Prakiraan Volatilitas</div><span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="qvfInfo" aria-expanded="false" aria-controls="qvfInfo">&#9432; keterangan</button></span><div class="adh-pop" id="qvfInfo" role="dialog" aria-label="Keterangan prakiraan volatilitas" hidden></div></div><div class="rsk-cw h260"><canvas id="qlVolChart"></canvas></div></div>
+<div class="card qpop tg-6" id="qvfCard"><div class="chd"><div class="t">Prakiraan Volatilitas<Keterangan nama="prakiraan volatilitas" isi="qvfInfo" /></div></div><div class="rsk-cw h260"><canvas id="qlVolChart"></canvas></div></div>
 
 <div class="card qpop tg-6" id="qvcCard">
-        <div class="chd"><div class="t">Kerucut Volatilitas</div><span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="qvcInfo" aria-expanded="false" aria-controls="qvcInfo">&#9432; keterangan</button></span><div class="adh-pop" id="qvcInfo" role="dialog" aria-label="Keterangan kerucut volatilitas" hidden></div></div>
+        <div class="chd"><div class="t">Kerucut Volatilitas<Keterangan nama="kerucut volatilitas" isi="qvcInfo" /></div></div>
         <div class="rsk-cw h300"><canvas id="qlConeChart"></canvas></div>
       </div>
 
 <div class="card qpop tg-6" id="qekCard">
-        <div class="chd"><div class="t">Risiko Ekor</div><span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="qekInfo" aria-expanded="false" aria-controls="qekInfo">&#9432; keterangan</button></span><div class="adh-pop" id="qekInfo" role="dialog" aria-label="Keterangan risiko ekor" hidden></div></div>
+        <div class="chd"><div class="t">Risiko Ekor<Keterangan nama="risiko ekor" isi="qekInfo" /></div></div>
         <div class="chd">
             <dl class="adh-kotak qk4" id="qekKotak"></dl>
         </div>        
@@ -47,7 +46,7 @@
       </div>
 
 <div class="card qpop tg-6" id="qrwCard">
-        <div class="chd"><div class="t">Autokorelasi &amp; Uji Random Walk</div><span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="qrwInfo" aria-expanded="false" aria-controls="qrwInfo">&#9432; keterangan</button></span><div class="adh-pop" id="qrwInfo" role="dialog" aria-label="Keterangan autokorelasi dan uji random walk" hidden></div></div>
+        <div class="chd"><div class="t">Autokorelasi &amp; Uji Random Walk<Keterangan nama="autokorelasi dan uji random walk" isi="qrwInfo" /></div></div>
         <div class="chd">
           <dl class="adh-kotak qk4" id="qrwKotak"></dl>
         </div>
@@ -57,7 +56,7 @@
 <h2 class="tg-sec">Musiman dan rezim</h2>
 
 <div class="card qpop tg-8" id="qmsCard">
-        <div class="chd"><div class="t">Pola Musiman</div><span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="qmsInfo" aria-expanded="false" aria-controls="qmsInfo">&#9432; keterangan</button></span><div class="adh-pop" id="qmsInfo" role="dialog" aria-label="Keterangan pola musiman" hidden></div></div>
+        <div class="chd"><div class="t">Pola Musiman<Keterangan nama="pola musiman" isi="qmsInfo" /></div></div>
         <div class="qms-dua"><div><div class="qms-sub">Return per bulan kalender</div><div class="rsk-cw h240"><canvas id="qlBulanChart"></canvas></div></div>
         <div><div class="qms-sub">Return harian per hari bursa</div><div class="rsk-cw h240"><canvas id="qlHariChart"></canvas></div></div></div>
       </div>

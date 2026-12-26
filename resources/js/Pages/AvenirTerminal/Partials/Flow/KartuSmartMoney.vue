@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import FlowInfo from './FlowInfo.vue';
+import Keterangan from '../Keterangan.vue';
 import FlowRentang from './FlowRentang.vue';
 import GrafikSmartMoney from './GrafikSmartMoney.vue';
 import { irisan } from '@/terminal/flow/hitung.mjs';
@@ -20,7 +20,7 @@ const rinci = ref(null), dibuka = computed(() => teks.value?.kotak.find(k => k.n
 const tukarRinci = n => { rinci.value = rinci.value === n ? null : n; };
 const banyak = computed(() => (rentang.sme === 'semua' ? 0 : Math.max(2, irisan(props.data.sesi, props.akhir, rentang.sme).length)));
 const tertinggal = computed(() => hasil.value.siap && hasil.value.kini.i < hasil.value.P.d.length - 1);
-const legenda = ref(false), LEGENDA = [
+const LEGENDA = [
   [['#22c98d', '#ff5c72'], 'Candle naik dan turun'], [['#2fb5a5'], 'LPM, sumbu kanan panel atas'], [['#e8873a'], 'Average cost big money'], [['#f2c14e'], 'MA20'], [['#b794f6'], 'MA60, garis putus', true],
   [['#4d9fff'], 'Broker institusi asing'], [['#c792ea'], 'Broker ritel, garis putus', true], [['arsir'], 'Area arsir berarti harga sideways'],
   [['#22c98d', '#ff5c72', '#969ca8'], 'Intensitas: net beli, net jual, seimbang. Pekat kalau 1,5× biasa atau lebih, skala log'], [['rgba(47,181,165,.45)'], 'Inventory big money, perkiraan lot'], [['#e8873a'], 'Average cost di panel inventory, sumbu kanan', true],
@@ -33,19 +33,20 @@ function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }
 <template>
   <section class="card flw-lebar">
     <div class="chd">
-      <div class="t">Avenir Smart Money</div>
-      <FlowRentang v-if="hasil.siap" v-model="rentang.sme" nama="Smart Money" :sesi="data.sesi" :akhir="akhir" />
-      <FlowInfo nama="Smart Money">
-        <p><b>Big money</b> adalah broker yang rata-rata nilai per transaksinya besar: paling sedikit 1,5× pasar dan 1% nilai transaksi selama 90 hari terakhir, atau pada hari itu 3× pasar dan 5% nilai, atau lot per transaksinya 2× pasar dan 10% volume. Yang masuk lewat transaksi satu hari dihitung anggota selama 28 hari. Kelompoknya dibentuk ulang tiap hari.</p>
-        <p><b>LPM</b> menjumlahkan net beli semua broker, ditimbang menurut besar transaksinya selama 28 hari, dibagi rata-rata nilai transaksi 20 sesi (ADV). Naik berarti pemain besar terindikasi akumulasi, turun terindikasi distribusi, datar berarti tidak ada tekanan berarti. Paling bermakna saat LPM naik ketika harga turun atau sideways. Tekanan satu hari yang jauh di luar kebiasaan 60 sesi dibatasi supaya tidak menguasai garisnya.</p>
-        <p><b>Intensitas</b> membandingkan nilai transaksi big money hari itu dengan kebiasaan 60 sesi. Batang ke atas berarti net beli, ke bawah net jual, kalau net-nya paling sedikit 10% dari transaksi kelompok atau 10% ADV. Selain itu seimbang, warnanya abu-abu. Warnanya pekat kalau 1,5× biasa atau lebih. Skalanya log.</p>
-        <p><b>Inventory</b> adalah perkiraan lot yang dipegang kelompok sejak awal data, garis putus oranye average cost-nya. <b>DTE</b> adalah perkiraan hari untuk melepas semuanya kalau menjual 20% dari volume harian, dengan rentang 30% sampai 10%.</p>
-        <p><b>Fase Wyckoff</b> memadukan harga, MA20 dan MA60, struktur Dow, dan arah big money. Distribusi dicari setelah reli, akumulasi setelah penurunan atau sideways, markup dan markdown saat harga dan MA20 berada di atas atau di bawah MA60 (sesudah golden cross atau death cross) dan strukturnya searah. Fase baru berlaku setelah lima sesi berturut-turut sama. HH dan HL menandai struktur naik, LH dan LL struktur turun. Bagian yang diarsir berarti harga sideways.</p>
-        <p><b>Penampung</b> menghitung porsi net beli yang datang dari broker dengan nilai per transaksi 2× kebiasaannya sendiri. Ini indikasi dari pola transaksi, bukan kode broker.</p>
-        <p><b>Asing dan ritel</b> adalah net beli broker institusi asing dan broker ritel. Mirae dan CGS terdaftar sebagai institusi asing walau banyak nasabahnya ritel.</p>
-        <p>Bacaan ini belum terbukti memprediksi harga. Satu broker mewakili banyak nasabah, dan ini bukan rekomendasi. </p>
+      <div class="t">Avenir Smart Money<Keterangan nama="Smart Money">
+        <p><b>Big money</b>: broker dengan nilai per transaksi besar. Syaratnya salah satu: 1,5× pasar dan 1% nilai transaksi selama 90 hari, 3× pasar dan 5% nilai hari itu, atau lot per transaksi 2× pasar dan 10% volume. Yang lolos karena satu hari saja dihitung 28 hari. Kelompoknya dibentuk ulang tiap hari.</p>
+        <p><b>LPM</b>: net beli semua broker, ditimbang menurut besar transaksinya selama 28 hari, dibagi rata-rata nilai 20 sesi (ADV). Naik terindikasi akumulasi, turun distribusi, datar tidak ada tekanan berarti. Paling bermakna saat naik ketika harga turun atau sideways. Tekanan harian yang jauh di luar kebiasaan 60 sesi dibatasi.</p>
+        <p><b>Intensitas</b>: nilai transaksi big money dibanding kebiasaan 60 sesi, skala log. Ke atas net beli, ke bawah net jual, abu-abu seimbang (net di bawah 10% transaksi kelompok dan di bawah 10% ADV). Pekat mulai 1,5× biasa.</p>
+        <p><b>Inventory</b>: perkiraan lot yang dipegang kelompok sejak awal data. Garis putus oranye average cost-nya.</p>
+        <p><b>DTE</b>: perkiraan hari untuk melepas semuanya dengan menjual 20% volume harian, rentangnya 30% sampai 10%.</p>
+        <p><b>Fase Wyckoff</b>: gabungan harga, MA20 dan MA60, struktur Dow, dan arah big money. Distribusi dicari setelah reli, akumulasi setelah turun atau sideways. Markup dan markdown: harga dan MA20 di atas atau di bawah MA60 (golden cross atau death cross) dengan struktur searah. Fase baru berlaku setelah lima sesi berturut-turut sama.</p>
+        <p><b>Struktur Dow</b>: HH dan HL naik, LH dan LL turun. Bagian yang diarsir berarti sideways.</p>
+        <p><b>Penampung</b>: porsi net beli dari broker yang nilai per transaksinya 2× kebiasaannya sendiri. Indikasi dari pola transaksi, bukan kode broker.</p>
+        <p><b>Asing dan ritel</b>: net beli broker institusi asing dan broker ritel. Mirae dan CGS tercatat institusi asing walau banyak nasabahnya ritel.</p>
+        <p>Belum terbukti memprediksi harga. Satu broker mewakili banyak nasabah, dan ini bukan rekomendasi.</p>
         <p v-if="hasil.siap">Avenir Smart Money v4.3, basis data Avenir. {{ hasil.n }} sesi sejak {{ tanggal(dasar.awal) }}<template v-if="hasil.putus">, karena riwayat sebelumnya terputus</template>. Rata-rata {{ dasar.anggota.toLocaleString('id-ID', { maximumFractionDigits: 1 }) }} broker di kelompok per hari, tekanan dibatasi di {{ dasar.dibatasi }} hari.</p>
-      </FlowInfo>
+      </Keterangan></div>
+      <FlowRentang v-if="hasil.siap" v-model="rentang.sme" nama="Smart Money" :sesi="data.sesi" :akhir="akhir" />
     </div>
     <template v-if="teks">
       <div class="flw-status" :style="{ borderColor: teks.warna }">
@@ -67,15 +68,14 @@ function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }
       <GrafikSmartMoney :hasil="hasil" :lapisan="lapisan" :banyak="banyak" :kode="data.kode" />
       <div class="flw-chip" role="group" aria-label="Lapisan grafik">
         <button v-for="[k, t, w] in LAPISAN" :key="k" type="button" :class="{ mati: !lapisan[k] }" :aria-pressed="lapisan[k]" @click="tukar(k)"><i :style="{ background: w }"></i>{{ t }}</button>
-        <button type="button" class="legenda" :aria-expanded="legenda" @click="legenda = !legenda">{{ legenda ? 'Tutup legenda' : 'Legenda' }}</button>
-        <small class="flw-zoom">Ctrl + roda untuk zoom, seret untuk geser</small>
-      </div>
-      <div v-if="legenda" class="flw-legenda rinci">
+        <Keterangan nama="Smart Money" tombol="Legenda"><div class="flw-legenda rinci">
         <div><span v-for="[w, t, putus] in LEGENDA" :key="t"><em><i v-for="x in w" :key="x" :class="{ arsir: x === 'arsir', putus }" :style="x === 'arsir' ? null : { background: x, color: x }"></i></em>{{ t }}</span></div>
         <h4>Fase Wyckoff, pita paling atas</h4>
         <div><span v-for="[w, t] in Object.values(FASE)" :key="t"><em><i :style="{ background: w }"></i></em>{{ t }}</span></div>
         <h4>Membaca LPM</h4>
         <p>Naik: pemain besar terindikasi akumulasi. Turun: terindikasi distribusi. Datar: tidak ada tekanan berarti. Paling bermakna kalau LPM naik saat harga sideways atau turun.</p>
+        </div></Keterangan>
+        <small class="flw-zoom">Ctrl + roda untuk zoom, seret untuk geser</small>
       </div>
     </template>
     <p v-else class="flw-kosong">Riwayat big money {{ data.kode }} baru {{ hasil.n }} sesi. LPM butuh paling sedikit 20 sesi.</p>

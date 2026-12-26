@@ -30,8 +30,6 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .av-app .flw .flw-pilih button{border-radius:0 !important;border:0;border-left:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:11px;font-weight:500;height:30px;padding:0 10px;cursor:pointer;white-space:nowrap}
 .av-app .flw .flw-pilih button:first-child{border-left:0}
 .av-app .flw .flw-pilih button.on{background:var(--green-soft);color:var(--green);font-weight:600}
-.flw-info{height:30px;padding:0 9px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:10.5px;cursor:pointer}
-.flw-ket{order:4;width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);font-size:12px;line-height:1.55;color:var(--text-dim);display:grid;gap:7px;max-width:none}
 .flw-sub{color:var(--text-dim);font-size:11px;line-height:1.5;margin-bottom:8px !important}
 .flw-catat{color:var(--text-dim);font-size:11px;line-height:1.5;margin-top:8px !important}
 .flw-kosong{padding:26px 8px;text-align:center;color:var(--text-dim)}
@@ -110,13 +108,13 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw-legenda{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:10.5px;color:var(--text-dim)}
 .flw-legenda i,.flw-chip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
 .av-app .flw .flw-legenda button{border:0;background:none;padding:6px 0;margin:-6px 0;font:inherit;color:inherit;cursor:pointer}.av-app .flw .flw-legenda button[aria-pressed=false]{text-decoration:line-through;opacity:.5}
-.flw-legenda.rinci{display:block;padding:10px 12px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);line-height:1.5}
+.flw-legenda.rinci{display:block;margin:0;line-height:1.5}
 .flw-legenda.rinci>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 14px}
 .flw-legenda.rinci span{display:flex;align-items:baseline;gap:6px}
 .flw-legenda.rinci em{flex:none;display:flex;gap:2px}.flw-legenda.rinci em i{margin:0}
 .flw-legenda.rinci i.putus{height:0;align-self:center;border-top:2px dashed currentColor;width:12px;border-radius:0;background:none !important}
 .flw-legenda.rinci i.arsir{background:color-mix(in srgb,var(--text) 14%,transparent);outline:1px solid var(--border)}
-.flw .flw-legenda.rinci h4{margin:10px 0 4px;color:var(--text)}
+.flw-legenda.rinci h4{margin:10px 0 4px;font-size:12px;font-weight:600;color:var(--text)}
 .flw-sebar-kepala{display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:4px}
 .flw .fl-skwrap{position:relative;width:100%;margin:0}
 .flw .fl-sankey{width:100%;display:block}
@@ -143,7 +141,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 
 /* Rentang dan saringan */
 .flw-rentang{display:inline-flex;gap:6px}
-@media(max-width:759px){.flw .chd .flw-info{margin-left:auto}.flw .chd .flw-rentang{order:3;width:100%}}
+@media(max-width:759px){.flw .chd .flw-rentang{width:100%}}
 
 /* Pemilih tanggal */
 .flw-tgl{box-sizing:border-box;width:100%;max-width:440px;max-height:100dvh;margin:auto auto 0;padding:0;border:1px solid var(--border);border-bottom:0;border-radius:10px 10px 0 0;background:var(--panel);color:var(--text);font-size:12px;overflow:hidden auto;overscroll-behavior:contain}
@@ -271,7 +269,6 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 }
 @media(max-width:380px){
   .flw-baca strong{font-size:12.5px}
-  .av-app .flw .flw-info{width:32px;padding:0;font-size:0}.av-app .flw .flw-info::after{content:'?';font-size:13px;font-weight:600}.av-app .flw .flw-info[aria-expanded=true]::after{content:'×'}
   .terminal-page-wrapper .av-app .flw-tabel td{font-size:10.5px !important}
   .terminal-page-wrapper .av-app .flw-tabel th{font-size:9.5px !important}
   .terminal-page-wrapper .av-app .flw-tabel.laba :is(th,td){padding-left:0 !important;padding-right:1px !important}
@@ -290,7 +287,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
   .terminal-page-wrapper .av-app .flw-tabel.laba.penuh :is(th:nth-child(2),th:nth-child(5)){padding-left:5px !important}
 }
 @media(pointer:coarse){
-  .av-app .flw :is(.flw-info,.flw-tombol,.flw-lagi,.flw-chip button,.flw-pilih button){height:36px}
+  .av-app .flw :is(.flw-tombol,.flw-lagi,.flw-chip button,.flw-pilih button){height:36px}
   .av-app .flw .flw-geser button{height:38px}
   .av-app .flw :is(.pilih,.flw-rentang .flw-kalender){height:36px}
   .flw .flw-buka{padding:10px 6px;margin:-10px -6px}
