@@ -1,0 +1,7 @@
+[
+    {"seri": "core_cpi_yoy", "periode": "Okt 2026", "per": "2026-10-31", "nilai": 2.56, "lalu": null, "sumber": "BPS", "rilis": "2026-11-02", "url": "https://www.cnbcindonesia.com/news/20261102112044-4-781465/", "catatan": "Dibaca di CNBC Indonesia."},
+    {"seri": "core_cpi_yoy", "periode": "Nov 2026", "per": "2026-11-30", "nilai": 2.41, "lalu": 2.56, "sumber": "BPS", "rilis": "2026-12-01", "url": "https://www.antaranews.com/berita/5890055/", "catatan": "Dibaca di ANTARA."},
+    {"seri": "unemployment_rate", "periode": "Feb 2026", "per": "2026-02-28", "nilai": 4.68, "lalu": null, "sumber": "BPS", "rilis": "2026-05-05", "url": "https://www.bps.go.id/id/pressrelease/2026/05/05/2574/", "catatan": ""},
+    {"seri": "unemployment_rate", "periode": "Mei 2026", "per": "2026-05-31", "nilai": 4.65, "lalu": 4.68, "sumber": "BPS", "rilis": "2026-08-05", "url": "https://www.bps.go.id/id/pressrelease/2026/08/05/2606/", "catatan": ""},
+    {"seri": "unemployment_rate", "periode": "Agu 2026", "per": "2026-08-31", "nilai": 4.75, "lalu": 4.65, "sumber": "BPS", "rilis": "2026-11-05", "url": "https://www.bps.go.id/id/pressrelease/2026/11/05/169961/", "catatan": ""}
+]
