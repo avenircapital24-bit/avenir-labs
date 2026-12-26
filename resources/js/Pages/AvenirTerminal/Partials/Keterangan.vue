@@ -20,7 +20,9 @@ let penjaga = null, tekan = null, bingkai = 0;
 /** Ruang yang benar-benar terlihat: di bawah pilihan emiten yang menempel dan di atas menu bawah HP. */
 function ruang() {
   const kena = s => { const e = document.querySelector(s), r = e?.getBoundingClientRect(); return r?.height && ['sticky', 'fixed'].includes(getComputedStyle(e).position) ? r : null; };
-  const cari = kena('.th-hp-cari'), nav = kena('.mobile-bottom-nav'), T = window.innerHeight;
+  // Tanda seru di kepala emiten letaknya di atas pilihan emiten, jadi pilihan itu bukan batas atasnya.
+  const pilihan = document.querySelector('.th-hp-cari'), diBawah = pilihan && ikon.value.compareDocumentPosition(pilihan) & Node.DOCUMENT_POSITION_FOLLOWING;
+  const cari = diBawah ? null : kena('.th-hp-cari'), nav = kena('.mobile-bottom-nav'), T = window.innerHeight;
   return { atas: cari && cari.top < T / 2 ? Math.max(0, cari.bottom) : 0, bawah: nav && nav.top > T / 2 ? Math.min(T, nav.top) : T };
 }
 function atur() {
@@ -43,21 +45,27 @@ function atur() {
 }
 /** Tepi bawahnya memudar selama masih ada tulisan di bawahnya. */
 const cekLanjut = () => { const i = kotak.value?.firstElementChild; lanjut.value = !!i && i.scrollHeight - i.scrollTop - i.clientHeight > 4; };
-const ikuti = e => { if (kotak.value?.contains(e.target)) return; cancelAnimationFrame(bingkai); bingkai = requestAnimationFrame(atur); };
+/** Selama terbuka, posisi tanda serunya diperiksa tiap bingkai: guliran, HP yang diputar, dan halaman yang bergeser karena grafik baru dimuat semuanya diikuti. */
+function awasi(dulu) {
+  if (!buka.value) return;
+  const r = ikon.value?.getBoundingClientRect(), kini = r && [r.left, r.top, window.innerWidth, window.innerHeight].join();
+  if (kini !== dulu) atur();
+  bingkai = requestAnimationFrame(() => awasi(kini));
+}
 const didalam = e => kotak.value?.contains(e.target) || ikon.value?.contains(e.target);
 // Ketukan di luar menutup, guliran tidak. Tidak memakai click karena iPhone tidak mengirimnya untuk bagian yang bukan tombol.
 const turun = e => { tekan = didalam(e) ? null : [e.clientX, e.clientY]; };
 const naikJari = e => { if (tekan && Math.hypot(e.clientX - tekan[0], e.clientY - tekan[1]) < 10) tutup(false); tekan = null; };
 const batal = () => { tekan = null; };
-const papan = e => { if (e.key === 'Escape') { e.stopPropagation(); tutup(); } else if (e.key === 'Tab') tutup(); else ikuti(e); };
-const DENGAR = [['scroll', ikuti], ['resize', ikuti], ['pointerdown', turun], ['pointerup', naikJari], ['pointercancel', batal], ['keydown', papan]];
+const papan = e => { if (e.key === 'Escape') { e.stopPropagation(); tutup(); } else if (e.key === 'Tab') tutup(); };
+const DENGAR = [['pointerdown', turun], ['pointerup', naikJari], ['pointercancel', batal], ['keydown', papan]];
 
 async function tampilkan() {
   tutupLain?.(false); tutupLain = tutup;
   wadah.value = document.fullscreenElement ?? 'body'; letak.value = { visibility: 'hidden' }; buka.value = true;
   if ('CloseWatcher' in window) { penjaga = new window.CloseWatcher(); penjaga.onclose = () => { penjaga = null; tutup(); }; }
   DENGAR.forEach(([n, f]) => window.addEventListener(n, f, true));
-  await nextTick(); atur(); if (!buka.value) return;
+  await nextTick(); awasi(); if (!buka.value) return;
   await nextTick(); if (kotak.value) { kotak.value.firstElementChild.scrollTop = 0; cekLanjut(); kotak.value.focus({ preventScroll: true }); }
 }
 function tutup(kembali = true) {

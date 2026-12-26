@@ -2716,13 +2716,15 @@ function renderProfileSummary(code, i){
   const angka = (v, akhir = '', d = 2) => ada(v) ? _nf(v, d)+akhir : '—';
   const Q = window.__TERMINAL_DB?.QREAL?.[code] ?? (typeof QREAL !== 'undefined' ? QREAL[code] : null);
   const persenAset = v => ada(v) && i.as > 0 ? _nf(v / i.as * 100, 1)+'% aset' : '';
-  const ttm = ada(Q?.rev_ttm?.at(-1)), labaTtm = ada(Q?.ni_ttm?.at(-1));
+  // TTM hanya kalau empat kuartalnya lengkap, atau server sudah menghitungnya
+  const empat = a => { const q = (a || []).slice(-4); return q.length === 4 && q.every(ada) ? q.reduce((x, y) => x + y, 0) : null; };
+  const jual = Q?.rev_ttm?.at(-1) ?? empat(Q?.rev_q), laba = empat(Q?.po_q) ?? (ada(Q?.ni_ttm?.at(-1)) ? i?.pf : null);
   const kotak = !i ? [] : [
-    ['Harga', i.px > 0 ? 'Rp'+_nf(i.px, 0) : '—'], ['Kapitalisasi pasar', i.mc > 0 ? 'Rp'+fmtMc(i.mc) : '—'],
+    ['Kapitalisasi pasar', i.mc > 0 ? 'Rp'+fmtMc(i.mc) : '—'],
     ['P/E', angka(i.per, '×'), 'TTM'], ['P/BV', angka(i.pbv, '×')], ['ROE', angka(i.roe, '%'), 'TTM'], ['D/E', angka(i.der, '×')],
     ['EPS', ada(i.eps) ? 'Rp'+_nf(i.eps) : '—', 'TTM'], ['Total aset', ada(i.as) ? _fmtM(i.as) : '—'],
     ['Liabilitas', ada(i.lb) ? _fmtM(i.lb) : '—', persenAset(i.lb)], ['Ekuitas', ada(i.eq) ? _fmtM(i.eq) : '—', persenAset(i.eq)],
-    ['Pendapatan', ttm ? _fmtM(Q.rev_ttm.at(-1)) : '—', 'TTM'], ['Laba bersih', labaTtm && ada(i.pf) ? _fmtM(i.pf) : '—', 'TTM, pemilik induk'],
+    ['Pendapatan', _fmtM(jual), 'TTM'], ['Laba bersih', _fmtM(laba), 'TTM, induk'], ['Margin bersih', ada(laba) && jual > 0 ? _nf(laba / jual * 100, 1)+'%' : '—', 'TTM'],
   ];
   const per = Q?.periods?.at(-1), label = Q?.labels?.at(-1);
   document.getElementById('pfSummaryDate').textContent = label ? 'Laporan '+trQ(label)+(/^\d{4}-\d{2}-\d{2}$/.test(per || '') ? ', per '+trTgl(per) : '') : 'Laporan keuangan belum tersedia';
@@ -4032,7 +4034,7 @@ function heroFor(code){
   if (isNegativeEquity) catatan.push('<b>Ekuitas negatif</b> di laporan keuangan terakhir.');
   if (isPennyStock) catatan.push('<b>Harga di bawah Rp50.</b>');
   if (isVolZeroRecent) catatan.push('<b>Tidak ada transaksi</b> dalam lima sesi terakhir di data.');
-  ['mHeroCatatan'].forEach(id => {
+  ['heroCatatan', 'mHeroCatatan'].forEach(id => {
     const wadah = document.getElementById(id), isi = document.getElementById(id + 'Isi'); if (!wadah || !isi) return;
     wadah.hidden = !catatan.length;
     isi.innerHTML = catatan.map(t => `<p>${t}</p>`).join('') + '<p class="kecil">Dibaca dari data Avenir, bukan daftar notasi khusus resmi BEI.</p>';

@@ -171,8 +171,8 @@
   #v-profile #pfBody.profile-content { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   #v-profile .profile-content > * { grid-column: 1 / -1; }
   #v-profile #pfSummary { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  #v-profile .profile-content > .profile-company { grid-column: 1; grid-row: 3; }
-  #v-profile .profile-content > .profile-management { grid-column: 2; grid-row: 3; }
+  #v-profile .profile-content > .profile-company { grid-column: 1; grid-row: 2; }
+  #v-profile .profile-content > .profile-management { grid-column: 2; grid-row: 2; }
   #v-profile .profile-content > section { background: var(--panel); border: 1px solid var(--border-soft); border-radius: 4px; }
   #v-profile .profile-group .profile-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
 }

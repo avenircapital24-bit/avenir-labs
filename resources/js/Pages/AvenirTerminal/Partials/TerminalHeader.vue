@@ -266,7 +266,7 @@ function handleCloseTvModal() {
           </div>
         </div>
         <div class="th-nama">
-          <h1><span id="heroTk">—</span></h1>
+          <h1><span id="heroTk">—</span><span id="heroCatatan" class="hero-catatan" hidden><Keterangan nama="catatan data emiten" isi="heroCatatanIsi" /></span></h1>
           <div class="name" id="heroName">—</div>
           <div class="hero-meta" id="heroMeta"></div>
         </div>
