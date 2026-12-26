@@ -15,6 +15,12 @@ class InvezgoQuota401AlertTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.telegram.bot_token' => 'uji', 'services.telegram.chat_id' => '-1']);
+    }
+
     public function test_401_from_invezgo_is_tracked_and_triggers_expired_status_notification(): void
     {
         config()->set('services.invezgo.api_key', 'test-key');

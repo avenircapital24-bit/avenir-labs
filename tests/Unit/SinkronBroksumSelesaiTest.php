@@ -5,9 +5,12 @@ namespace Tests\Unit;
 use App\Console\Commands\SyncBrokerSummaryFromInvezgoCommand;
 use App\Services\AvenirTerminalFlowService;
 use Illuminate\Console\Command;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -61,6 +64,33 @@ class SinkronBroksumSelesaiTest extends TestCase
         return $kode;
     }
 
+    private function masuk(): int
+    {
+        return DB::table('broker_summaries')->distinct()->count('kode');
+    }
+
+    private function ringkasan(): string
+    {
+        return DB::table('api_sync_logs')->where('endpoint', 'like', '%/batch')->orderByDesc('id')->value('status');
+    }
+
+    /** Pembangunan data Terminal berat dan menulis berkas, jadi di sini cuma dihitung. */
+    private function bangunTiruan(): void
+    {
+        self::$bangun = 0;
+        $this->app[Kernel::class]->registerCommand(new class extends Command
+        {
+            protected $signature = 'terminal:build-data {--tab=}';
+
+            public function handle(): int
+            {
+                SinkronBroksumSelesaiTest::$bangun++;
+
+                return 0;
+            }
+        });
+    }
+
     public function test_sinkron_yang_berhasil_selesai_dan_tab_flow_memakai_data_baru(): void
     {
         DB::table('stock_prices')->insert(['kode' => 'ACES', 'date' => '2026-12-07', 'volume' => 1000]);
@@ -81,29 +111,71 @@ class SinkronBroksumSelesaiTest extends TestCase
         $batas = SyncBrokerSummaryFromInvezgoCommand::BATAS_KOSONG;
         $this->saham($batas + 5);
         $this->jawab(fn () => Http::response(null, 204));
-        $this->artisan('broker:sync-from-invezgo', ['--date' => '2026-12-18'])->assertSuccessful();
+        $this->artisan('broker:sync-from-invezgo', ['--date' => '2026-12-18'])->assertFailed();
         $this->assertSame($batas, $this->permintaan);
+        $this->assertSame('no_data', $this->ringkasan());
         $this->assertTrue(SyncBrokerSummaryFromInvezgoCommand::needsSyncForDate('2026-12-18'));
 
         $this->jawab(fn () => $this->isi());
         $this->artisan('broker:sync-from-invezgo', ['--date' => '2026-12-18'])->assertSuccessful();
         $this->assertSame($batas + 5, DB::table('broker_summaries')->distinct()->count('kode'));
+        $this->assertSame('success', $this->ringkasan());
+    }
+
+    /** Tarikan yang terputus dilanjutkan sampai habis walau emiten kosongnya jadi berurutan. */
+    public function test_tarikan_terputus_dilanjutkan_dan_tidak_macet(): void
+    {
+        $kode = $this->saham(100);
+        $kosong = array_filter($kode, fn ($i) => $i % 4 === 0, ARRAY_FILTER_USE_KEY);
+        $jawab = fn ($url) => in_array(basename(parse_url($url, PHP_URL_PATH)), $kosong, true) ? Http::response(null, 204) : $this->isi();
+        $this->jawab(fn ($url) => $this->permintaan === 90 ? Http::response([], 429) : $jawab($url));
+        $this->artisan('broker:sync-from-invezgo', ['--date' => '2026-12-18'])->assertFailed();
+        $this->assertSame('rate_limited', $this->ringkasan());
+        $this->assertLessThan(75, $this->masuk());
+
+        $this->jawab($jawab);
+        $this->artisan('broker:sync-from-invezgo', ['--date' => '2026-12-18'])->assertFailed();
+        $this->assertSame(75, $this->masuk());
+        $this->assertSame('incomplete', $this->ringkasan());
+
+        // Yang tetap kosong ditanya paling banyak tiga kali, sesudah itu dilewati, dan tetap tidak dicatat berhasil
+        $this->artisan('broker:sync-from-invezgo', ['--date' => '2026-12-18'])->assertFailed();
+        $sebelum = $this->permintaan;
+        $this->artisan('broker:sync-from-invezgo', ['--date' => '2026-12-18'])->assertFailed();
+        $this->assertLessThan(5, $this->permintaan - $sebelum);
+        $this->artisan('broker:sync-from-invezgo', ['--ticker' => $kode[0], '--date' => '2026-12-18'])->assertSuccessful();
+    }
+
+    /** Perintahnya diambil dari jadwal dan dijalankan persis seperti yang ditulis Laravel. */
+    public function test_perintah_dari_jadwal_diterima_dan_mengabari_malam_hari(): void
+    {
+        $jadwal = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'broker:sync-from-invezgo'));
+        $this->assertNotNull($jadwal);
+        $perintah = substr($jadwal->command, strpos($jadwal->command, 'broker:sync-from-invezgo'));
+        $this->assertStringContainsString('--bangun-ulang', $perintah);
+        $tanggal = now()->timezone('Asia/Jakarta')->toDateString();
+        $this->assertStringContainsString($tanggal, $perintah);
+
+        $this->bangunTiruan();
+        DB::table('stock_prices')->insert(['kode' => 'ACES', 'date' => $tanggal, 'volume' => 100]);
+        $this->jawab(fn () => Http::response(null, 204));
+        $this->travelTo(Carbon::parse("$tanggal 18:30", 'Asia/Jakarta'));
+        $this->assertSame(1, Artisan::call($perintah));
+        $this->assertSame([1, 0], [$this->permintaan, $this->telegram]);
+        $this->travelTo(Carbon::parse("$tanggal 21:30", 'Asia/Jakarta'));
+        $this->assertSame(1, Artisan::call($perintah));
+        $this->assertSame([2, 1], [$this->permintaan, $this->telegram]);
+
+        $this->jawab(fn () => $this->isi());
+        $this->assertSame(0, Artisan::call($perintah));
+        $this->assertSame(1, $this->masuk());
+        $this->assertSame(1, self::$bangun);
+        $this->assertSame(1, $this->telegram);
     }
 
     public function test_satu_emiten_galat_tidak_menahan_bangun_ulang(): void
     {
-        self::$bangun = 0;
-        $this->app[Kernel::class]->registerCommand(new class extends Command
-        {
-            protected $signature = 'terminal:build-data {--tab=}';
-
-            public function handle(): int
-            {
-                SinkronBroksumSelesaiTest::$bangun++;
-
-                return 0;
-            }
-        });
+        $this->bangunTiruan();
         $kode = $this->saham(10);
         $this->jawab(fn ($url) => str_contains($url, $kode[3]) ? Http::response([], 500) : $this->isi());
         $this->artisan('broker:sync-from-invezgo', ['--date' => '2026-12-18', '--bangun-ulang' => true])->assertFailed();

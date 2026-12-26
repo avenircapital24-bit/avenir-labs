@@ -56,7 +56,8 @@ $needsBrokerSync = fn () => \App\Console\Commands\SyncBrokerSummaryFromInvezgoCo
 Schedule::command('broker:sync-from-invezgo', [
     '--date' => now()->timezone('Asia/Jakarta')->toDateString(),
     '--market' => 'RG',
-    '--bangun-ulang' => true, // data Flow Terminal dibangun ulang kalau ada baris yang masuk
+    '--bangun-ulang', // data Flow Terminal dibangun ulang kalau ada baris yang masuk
+    '--kabari-mulai' => '21:30', // percobaan terakhir malam itu
 ])
     ->weekdays()
     ->environments(['production'])

@@ -93,6 +93,37 @@ class InvezgoQuotaNotificationService
             ->exists();
     }
 
+    /** Kabar malam hari kalau broker summary satu tanggal masih kurang sesudah percobaan terakhir. */
+    public function kabariBelumLengkap(array $tanggal, string $market = 'RG'): bool
+    {
+        $rincian = array_map(function ($t) use ($market) {
+            $masuk = DB::table('broker_summaries')->where('date', $t)->where('market', $market)->distinct()->count('kode');
+            $aktif = DB::table('stock_prices')->where('date', $t)->where('volume', '>', 0)->distinct()->count('kode');
+
+            return "{$t}: {$masuk} dari {$aktif} emiten";
+        }, $tanggal);
+        Log::alert('BROKSUM_BELUM_LENGKAP: ' . implode('; ', $rincian));
+
+        $botToken = config('services.telegram.bot_token');
+        $chatId = config('services.telegram.chat_id');
+        if (empty($botToken) || empty($chatId)) {
+            return false;
+        }
+
+        try {
+            return Http::asForm()->timeout(10)->post("https://api.telegram.org/bot{$botToken}/sendMessage", [
+                'chat_id' => $chatId,
+                'parse_mode' => 'HTML',
+                'text' => "⚠️ <b>BROKER SUMMARY BELUM LENGKAP</b>\n\n" . implode("\n", $rincian)
+                    . "\n\nPercobaan otomatis malam ini sudah selesai. Ambil ulang tanggal itu dari Admin, EOD Uploads, Broker Summary. Emiten yang sudah masuk dilewati.",
+            ])->successful();
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim kabar broker summary belum lengkap: ' . $e->getMessage());
+
+            return false;
+        }
+    }
+
     private function recommendedAction(array $quota): string
     {
         return match ($quota['status']) {
