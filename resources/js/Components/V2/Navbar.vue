@@ -79,7 +79,7 @@ const primaryLinks = [
   { label: 'Berita', href: '/news', key: 'news' },
   { label: 'Artikel', href: '/artikel', key: 'articles' },
   { label: 'Riset', href: '/katalog', key: 'research' },
-  { label: 'Desk Brief', href: '/desk-brief', key: 'desk-brief', rel: 'nofollow' },
+  { label: 'Dashboard Makro', href: '/dashboard-makro/domestik', key: 'desk-brief', rel: 'nofollow' },
   { label: 'Watchlist', href: '/desk-brief/watchlist', key: 'watchlist', rel: 'nofollow' },
   { label: 'Ownership', href: '/desk-brief/ownership-intelligence', key: 'ownership', rel: 'nofollow' },
   { label: 'Terminal', href: '/avenir-terminal', key: 'terminal', rel: 'nofollow' },
