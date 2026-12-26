@@ -56,10 +56,11 @@ const sebulanPr = d => Math.min(d.emiten[d.cakupan], d.batas_hari) * 21 * biayaP
 /* Kalau tiap jawaban sepanjang batasnya. Bahannya juga dianggap paling panjang, karena tulisan gratis dikirim lengkap. */
 const maksPr = d => { const m = modelPr(d.model); return (d.perkiraan.penuh * m.masuk + d.maksKeluar * m.keluar) / 1e6; };
 const semuaPr = d => { const n = d.emiten.semua * 21; return `Sekitar ${usd(n * biayaPr(modelPr(d.model), d.teks_premium, d.rata))} sebulan untuk ${nf(d.emiten.semua)} emiten, paling tinggi ${usd(n * maksPr(d))} kalau jawabannya selalu panjang<small> Ini perkiraan. Agent berhenti sendiri di ${usd(d.batas_bulan)} sebulan atau ${nf(d.batas_hari)} proyeksi sehari, mana yang lebih dulu</small>`; };
+const RENTANG_PR = d => d.rentangKurang ? `Harga tertinggi dan terendah belum ada di ${nf(d.rentangKosong)} dari ${nf(d.rentangSesi)} sesi terakhir, jadi emitennya ditolak agent. Unggah ulang Ringkasan Saham dulu sebelum menyalakannya.` : '';
 const KIRIM_PR = 'Riset dan artikel gratis dikirim lengkap, karena isinya memang terbuka.';
 function proyeksiAi() {
   const d = PR(), m = modelPr(d.model), manual = d.cakupan === 'manual';
-  const lewat = !d.kunci ? 'Kunci OpenRouter belum diisi. Isi dulu di Web Settings, bagian Model AI.' : d.aturanLewat ? 'Batas auto rejection di setelan sudah lewat masa berlakunya. Minta developer mencocokkannya dengan aturan BEI terbaru.' : '';
+  const lewat = !d.kunci ? 'Kunci OpenRouter belum diisi. Isi dulu di Web Settings, bagian Model AI.' : d.aturanLewat ? 'Batas auto rejection di setelan sudah lewat masa berlakunya. Minta developer mencocokkannya dengan aturan BEI terbaru.' : RENTANG_PR(d);
   const setelan = facts([['Cakupan', esc(d.pilihan[d.cakupan])], ['Model', `${esc(m.nama)}<small> ${usd(m.masuk)} masuk, ${usd(m.keluar)} keluar per 1 juta token</small>`], ['Batas biaya sebulan', usd(d.batas_bulan)], ['Batas sehari', `${nf(d.batas_hari)} proyeksi`], ['Kalau semua emiten', semuaPr(d)], ['Tulisan gratis', 'Isi lengkapnya dikirim ke penyedia AI'], ['Tulisan premium', d.teks_premium ? tag('Isi lengkapnya dikirim ke penyedia AI', 'warn') : 'Cuma judul dan ringkasan publiknya yang dikirim'], ['Data harga terakhir', d.tanggal == null ? 'Belum ada' : thn(d.tanggal)]]);
   const tombol = (d.aktif ? B('Matikan', 'kel:pr.mati:x') : B('Nyalakan', 'open:yakin:pr.nyala:x', 'main')) + B('Ubah setelan', 'open:form:proyeksi') + (d.aktif ? B('Jalankan satu emiten', 'open:form:proyeksisatu') : '');
   return figs([['Status', d.aktif ? 'Menyala' : 'Mati', d.aktif ? esc(d.pilihan[d.cakupan]) : 'member nggak melihat apa pun'], ['Biaya bulan ini', usd(d.terpakai), `dari batas ${usd(d.batas_bulan)}`], ['Perkiraan sebulan', manual ? '-' : usd(sebulanPr(d)), manual ? 'cuma dijalankan admin' : `${nf(d.emiten[d.cakupan])} emiten, 21 sesi`], ['Proyeksi bulan ini', nf(d.jadi), `${nf(d.tolak)} ditolak, ${nf(d.gagal)} gagal`]])
@@ -70,7 +71,7 @@ function proyeksiAi() {
 YAKIN['pr.nyala'] = () => {
   const d = PR();
   return d && {
-    judul: 'Nyalakan agent proyeksi?', isi: `Tiap proyeksi dibayar lewat akun OpenRouter Avenir. Yang dikirim ke penyedia modelnya: angka teknikal, isi lengkap riset dan artikel gratis, dan ${d.teks_premium ? '<b>isi lengkap yang premium</b>' : 'judul serta ringkasan publik yang premium'}. Data member nggak ikut. Hasilnya langsung terlihat member yang punya akses Terminal.`,
+    judul: 'Nyalakan agent proyeksi?', isi: `Tiap proyeksi dibayar lewat akun OpenRouter Avenir. Yang dikirim ke penyedia modelnya: angka teknikal, isi lengkap riset dan artikel gratis, dan ${d.teks_premium ? '<b>isi lengkap yang premium</b>' : 'judul serta ringkasan publik yang premium'}. Data member nggak ikut. Hasilnya langsung terlihat member yang punya akses Terminal.${d.rentangKurang ? ` <b class="warn">${RENTANG_PR(d)}</b>` : ''}`,
     fakta: [['Cakupan', esc(d.pilihan[d.cakupan])], ['Model', esc(modelPr(d.model).nama)], ['Perkiraan sebulan', d.cakupan === 'manual' ? 'Sesuai yang dijalankan admin' : `${usd(sebulanPr(d))}, paling tinggi ${usd(Math.min(d.emiten[d.cakupan], d.batas_hari) * 21 * maksPr(d))}`], ['Berhenti sendiri di', `${usd(d.batas_bulan)} sebulan`]],
     tombol: 'Nyalakan', lakukan: () => change('proyeksi.nyala', { aktif: true }, 'Agent proyeksi harga dinyalakan', 'Sistem', () => { PR().aktif = true; }),
   };

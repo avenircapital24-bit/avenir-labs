@@ -41,6 +41,19 @@ class Sesi
             ->where('a.date', $t)->where('a.volume', '>', 0)->whereColumn('a.volume', 'b.volume')->whereColumn('a.close', 'b.close')->count() > $aktif * 0.8;
     }
 
+    /**
+     * Hari yang harga tertinggi dan terendahnya hilang waktu diunggah: sebagian besar emiten ramai cuma punya candle tanpa sumbu.
+     * Emiten yang memang sepi atau mentok seharian tidak membuat harinya dianggap rusak.
+     *
+     * @return list<string>
+     */
+    public static function tanpaRentang(string $sejak, string $sampai): array
+    {
+        return DB::table('stock_prices')->whereBetween('date', [$sejak, $sampai])->where('volume', '>', 0)->where('close', '>', 0)->whereRaw('COALESCE(value, close * volume) >= ?', [config('proyeksi.min_nilai_harian')])->groupBy('date')
+            ->selectRaw('date, COUNT(*) as n, SUM(CASE WHEN (COALESCE(high, 0) <= COALESCE(open, 0) OR COALESCE(high, 0) <= close) AND (COALESCE(low, 0) <= 0 OR low >= open OR low >= close) THEN 1 ELSE 0 END) as polos')
+            ->get()->filter(fn ($r) => $r->polos > $r->n * 0.6)->map(fn ($r) => substr((string) $r->date, 0, 10))->values()->all();
+    }
+
     public function terakhir(): ?string
     {
         return ($d = $this->daftar()) ? end($d) : null;

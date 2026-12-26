@@ -397,6 +397,19 @@ class ProyeksiHargaTest extends CmsTestCase
         $this->assertSame([null, 1.0], $f($b('2026-12-21', 5000), $b('2026-12-22', 3000)));
         $this->assertSame([null, 1.0], $f($b('2026-12-21', 5000), $b('2026-12-22', 3000, ['sebelum' => 3000.0])), 'harga sebelumnya cuma salinan penutupan');
 
+        // Saham bonus atau split kecil: turun sekitar 20%, yang melewati batas auto rejection
+        $this->assertSame([null, 1.0], $f($b('2026-12-21', 1000), $b('2026-12-22', 800)));
+        $this->assertSame([1.25, 1.0], $f($b('2026-12-21', 1000), $b('2026-12-22', 790, ['sebelum' => 800.0])));
+        $this->assertSame([1.25, 1.0], $f($b('2026-12-21', 1000, ['saham' => 4e9]), $b('2026-12-22', 800, ['saham' => 5e9])));
+        $this->assertSame([1.0, 1.0], $f($b('2026-12-21', 1000), $b('2026-12-22', 850)), 'turun mentok 15% masih biasa');
+        $this->assertSame([null, 1.0], $f($b('2027-01-11', 1000), $b('2027-01-12', 850)), 'sejak 2027 batasnya lebih sempit');
+        $this->assertSame([1.0, 1.0], $f($b('2026-12-01', 1000), $b('2026-12-21', 800)), 'ada jeda panjang, bukan gerak satu sesi');
+        // Beda kecil cuma disetarakan kalau dua sesinya pasti berurutan
+        $this->assertSame([1.1, 1.0], $f($b('2026-12-21', 1100), $b('2026-12-22', 1010, ['sebelum' => 1000.0])));
+        $this->assertSame([1.0, 1.0], $f($b('2026-12-18', 1100), $b('2026-12-22', 1010, ['sebelum' => 1000.0])));
+        $this->assertSame([null, 1.0], $f($b('2026-12-21', 1000, ['saham' => 10e9]), $b('2026-12-22', 870, ['saham' => 11.5e9])));
+        $this->assertSame([1.0, 1.0], $f($b('2026-12-21', 1000, ['saham' => 10e9]), $b('2026-12-22', 1010, ['saham' => 11.5e9])), 'saham baru tanpa harga turun');
+
         // Emiten yang baru split tetap bisa diproyeksikan, dan ukurannya sama dengan tanpa split
         $t = app(Teknikal::class);
         $asli = $t->untuk('UJIA', '2026-12-22');
@@ -438,7 +451,87 @@ class ProyeksiHargaTest extends CmsTestCase
         // Lompatan yang tidak bisa dijelaskan: tidak dibandingkan
         DB::table('stock_prices')->where('kode', 'UJIA')->where('date', '<=', '2026-12-22')->update(['close' => DB::raw('close * 5')]);
         DB::table('stock_prices')->where('kode', 'UJIA')->whereDate('date', '2026-12-23')->update(['close' => round($h['harga'] / 1.7)]);
-        $this->baca()->assertJsonPath('proyeksi.aksi', 'tidak_setara')->assertJsonPath('proyeksi.tembus', null)->assertJsonPath('proyeksi.nyata', [])->assertJsonPath('proyeksi.harga', $h['harga']);
+        $this->baca()->assertJsonPath('proyeksi.aksi', 'perlu_dicek')->assertJsonPath('proyeksi.tembus', null)->assertJsonPath('proyeksi.nyata', [])->assertJsonPath('proyeksi.harga', $h['harga']);
+    }
+
+    public function test_saham_bonus_tidak_membuat_proyeksi_dinyatakan_batal(): void
+    {
+        $this->nyala();
+        $this->ai($this->balasan());
+        $this->artisan('proyeksi:harian')->assertSuccessful();
+        $p = $this->baris();
+        $h = json_decode($p->hasil, true);
+        Carbon::setTestNow(Carbon::parse('2026-12-23 20:00', 'Asia/Jakarta'));
+        $this->sesiBaru('UJIA', '2026-12-23', round($h['harga'] * 0.8)); // bonus 4:1, tanpa catatan pendukung
+        $this->sesiBaru('UJIB', '2026-12-23', 1700);
+        $this->baca()->assertJsonPath('proyeksi.aksi', 'perlu_dicek')->assertJsonPath('proyeksi.tembus', null)->assertJsonPath('proyeksi.nyata', [])->assertJsonPath('proyeksi.sesi_lewat', 1);
+        $this->assertStringContainsString('perlu dicek', app(Teknikal::class)->untuk('UJIA', '2026-12-23')['sebab']);
+
+        // File bursa membawa harga sebelumnya yang sudah disesuaikan
+        DB::table('stock_prices')->where('kode', 'UJIA')->whereDate('date', '2026-12-23')->update(['last_price' => $h['harga'] * 0.8 - 1, 'source' => 'excel_eod']);
+        $r = $this->baca()->assertJsonPath('proyeksi.aksi', 'disetarakan')->assertJsonPath('proyeksi.tembus', null)->json('proyeksi');
+        $this->assertEqualsWithDelta($h['harga'] * 0.8, $r['harga'], 5);
+        $this->artisan('proyeksi:harian', ['--nilai-saja' => true])->assertSuccessful();
+        $n = DB::table('proyeksi_harga_nilai')->where('proyeksi_id', $p->id)->first();
+        $this->assertNull($n->dilewati);
+        $this->assertEqualsWithDelta($h['harga'], (float) $n->harga, 5);
+    }
+
+    public function test_hari_tanpa_harga_tertinggi_dan_terendah_ditolak(): void
+    {
+        $this->nyala(['cakupan' => 'manual']);
+        $this->ai($this->balasan());
+        $cek = fn (string $k = 'UJIA') => app(Teknikal::class)->untuk($k, '2026-12-22');
+        $panel = fn () => $this->actingAs($this->admin)->getJson('/admin/cms/menu/ai')->assertOk();
+        $panel()->assertJsonPath('proyeksi.rentangKurang', false)->assertJsonPath('proyeksi.rentangKosong', 0);
+        // Seperti hasil unggahan yang kolomnya hilang: buka dari penutupan sebelumnya, tertinggi dan terendah dari keduanya
+        $polos = function (int $n, int $lewati = 0) {
+            foreach (['UJIA', 'UJIB'] as $k) {
+                foreach (DB::table('stock_prices')->where('kode', $k)->orderByDesc('date')->skip($lewati)->limit($n)->get() as $r) {
+                    $buka = $r->close - 5;
+                    DB::table('stock_prices')->where('id', $r->id)->update(['open' => $buka, 'high' => $r->close, 'low' => $buka]);
+                }
+            }
+        };
+        $asli = $cek();
+        $polos(8);
+        $this->assertTrue($cek()['ok'], 'delapan dari dua puluh masih boleh');
+        $this->assertEqualsWithDelta($asli['atr'], $cek()['atr'], $asli['atr'] * 0.05, 'hari yang rusak tidak menyempitkan ATR');
+        $polos(9);
+        $this->assertStringContainsString('belum ada di 9 dari 20 sesi', $cek()['sebab']);
+        cache()->flush();
+        $panel()->assertJsonPath('proyeksi.rentangKurang', true)->assertJsonPath('proyeksi.rentangKosong', 9)->assertJsonPath('proyeksi.rentangSesi', 20);
+        $r = $this->lakukan('proyeksi.jalan', ['kode' => 'UJIA'])->assertStatus(409);
+        $this->assertStringContainsString('tertinggi dan terendah belum ada', $r->getContent());
+        $this->nyala();
+        $this->artisan('proyeksi:harian')->assertSuccessful();
+        Http::assertNothingSent();
+        $this->assertSame(0, DB::table('proyeksi_harga')->count());
+
+        // 20 sesi terakhir sudah diperbaiki, tapi sesi sebelumnya yang dipakai mencari level belum
+        DB::table('stock_prices')->update(['high' => DB::raw('close * 1.01'), 'low' => DB::raw('close * 0.99'), 'open' => DB::raw('close')]);
+        $polos(50, 20);
+        $this->assertStringContainsString('50 dari 120 sesi', $cek()['sebab']);
+        DB::table('stock_prices')->update(['open' => null, 'high' => null, 'low' => null]);
+        $this->assertStringContainsString('20 dari 20 sesi', $cek()['sebab']);
+    }
+
+    public function test_saham_yang_memang_jarang_bergerak_tidak_disebut_datanya_rusak(): void
+    {
+        $cek = fn () => app(Teknikal::class)->untuk('UJIA', '2026-12-22');
+        // Dua emiten ramai lain normal, jadi harinya tidak rusak. UJIA sendiri tertinggi dan terendahnya sama.
+        $this->harga('UJIC', '2026-12-22', 150, 3000);
+        $datar = fn (int $n) => DB::table('stock_prices')->whereIn('id', DB::table('stock_prices')->where('kode', 'UJIA')->orderByDesc('date')->limit($n)->pluck('id'))->update(['open' => DB::raw('close'), 'high' => DB::raw('close'), 'low' => DB::raw('close')]);
+        $datar(12);
+        $this->assertTrue($cek()['ok'], 'sebagian sesi datar masih dihitung dengan rentang aslinya');
+        $datar(15);
+        $this->assertStringContainsString('hampir tidak bergerak dalam sehari di 15 dari 20 sesi', $cek()['sebab']);
+        $this->assertStringNotContainsString('Data harga', $cek()['sebab']);
+        // Yang transaksinya sepi mendapat alasan sepi, bukan alasan data
+        DB::table('stock_prices')->where('kode', 'UJIA')->update(['value' => 1000]);
+        $this->assertStringContainsString('sepi', $cek()['sebab']);
+        // Emiten sepi yang datar tidak membuat harinya dianggap rusak
+        $this->assertTrue(app(Teknikal::class)->untuk('UJIB', '2026-12-22')['ok']);
     }
 
     public function test_saham_yang_berhenti_diperdagangkan_diberi_tanda(): void

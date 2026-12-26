@@ -39,8 +39,8 @@ class ProyeksiHargaController extends Controller
         $pembagi = AksiKorporasi::pembagi($rows);
         $aksi = null;
         if ($asal >= 0 && $pembagi[$asal] === null) {
-            // Lompatan yang tidak bisa dijelaskan: harga sesudahnya tidak dibandingkan dengan proyeksi ini
-            $aksi = 'tidak_setara';
+            // Harga sesudah lompatan yang belum jelas tidak dibandingkan dengan proyeksi ini, jadi tidak dinyatakan batal
+            $aksi = 'perlu_dicek';
             $rows = array_slice($rows, 0, $asal + 1);
             $pembagi = AksiKorporasi::pembagi($rows);
         }
@@ -50,7 +50,7 @@ class ProyeksiHargaController extends Controller
                 $harga[] = [$r['t'], round($r['c'] / $pembagi[$i], 2)];
             }
         }
-        $skala = $asal >= 0 ? RekamJejak::skala((float) $h['harga'], $rows[$asal]['c'] / $pembagi[$asal]) : 1.0;
+        $skala = $asal >= 0 ? RekamJejak::skala((float) $h['harga'], $rows[$asal]['c'], $pembagi[$asal]) : 1.0;
         $setara = fn (float|int $v) => $skala === 1.0 ? $v : AturanBursa::bulat($v / $skala);
         if ($skala !== 1.0) {
             $aksi ??= 'disetarakan';

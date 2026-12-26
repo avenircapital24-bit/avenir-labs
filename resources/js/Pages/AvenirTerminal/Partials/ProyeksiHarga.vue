@@ -113,7 +113,7 @@ onBeforeUnmount(() => { window.removeEventListener('emiten-switched', ganti); wi
         <p v-if="p.henti?.tercatat" class="prj-awas">Tidak ada transaksi sejak {{ tgl(p.henti.sejak) }}, {{ p.henti.sesi }} sesi. Kemungkinan sahamnya disuspensi, jadi proyeksi ini jangan dipakai.</p>
         <p v-else-if="p.henti" class="prj-awas">Harga terbaru emiten ini belum masuk. Data terakhirnya {{ tgl(p.henti.sejak) }}.</p>
         <p v-if="p.aksi === 'disetarakan'" class="prj-awas redup">Ada stock split atau aksi korporasi sesudah proyeksi ini. Semua levelnya sudah disetarakan dengan harga sekarang.</p>
-        <p v-else-if="p.aksi" class="prj-awas">Harganya berubah karena aksi korporasi yang belum bisa disetarakan. Angka di bawah masih memakai harga lama.</p>
+        <p v-else-if="p.aksi" class="prj-awas"><b>Perlu dicek.</b> Sesudah proyeksi ini harganya melompat di luar batas biasa, mungkin karena saham bonus, rights issue, atau data yang belum lengkap. Harga sesudahnya belum dibandingkan.</p>
         <p v-if="p.tembus" class="prj-awas">Pandangan ini sudah batal sejak {{ tgl(p.tembus) }}.</p>
         <p v-else-if="p.sesi_lewat" class="prj-awas redup">Sudah lewat {{ p.sesi_lewat }} sesi sejak proyeksi ini dibuat.</p>
 

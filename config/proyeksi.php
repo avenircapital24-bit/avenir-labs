@@ -31,6 +31,10 @@ return [
 
     // Emiten yang terlalu sepi tidak diproyeksikan
     'min_sesi' => 60,
+    // Unggahan yang tidak membawa kolom tertinggi dan terendah disimpan sebagai candle tanpa sumbu, yang membuat ATR dan levelnya terlalu sempit.
+    // rusak: hari yang hampir semua emitennya begitu, berarti unggahannya. emiten: cuma saham itu yang begitu, berarti memang jarang bergerak dalam sehari.
+    // Lewat dari porsi ini, emitennya tidak diproyeksikan.
+    'maks_tanpa_rentang' => ['rusak' => 0.4, 'emiten' => 0.7],
     'min_nilai_harian' => 1_000_000_000,
     'min_emiten_aktif' => (int) env('PROYEKSI_MIN_EMITEN_AKTIF', 50),
 
