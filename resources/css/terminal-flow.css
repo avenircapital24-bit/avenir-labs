@@ -49,13 +49,14 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw-rinci p{font-size:11.5px;line-height:1.5;color:var(--text-dim);margin-top:4px;overflow-wrap:anywhere}
 .flw .flw-rinci .tegas{color:var(--text)}
 .flw-baca{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-bottom:12px}
-.av-app .flw .flw-baca>button{position:relative;display:block;min-width:0;padding:8px 22px 8px 10px;border:0;border-radius:0 !important;background:var(--panel);color:var(--text);text-align:left;cursor:pointer}
+.av-app .flw .flw-baca>button{position:relative;display:block;min-width:0;padding:8px 10px;border:0;border-radius:0 !important;background:var(--panel);color:var(--text);text-align:left;cursor:pointer}
 .flw-baca>button:last-of-type:nth-of-type(odd){grid-column:1/-1}
 .av-app .flw .flw-baca>button.buka{background:var(--panel-alt)}
 .flw-baca>button::after{content:'';position:absolute;right:10px;top:13px;width:5px;height:5px;border:solid var(--text-dimmer);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
 .flw-baca>button.buka::after{top:16px;transform:rotate(225deg)}
 .flw-baca>button>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .flw-baca span{font-size:10.5px;color:var(--text-dim)}
+.flw-baca>button>span{padding-right:12px}
 .flw-baca strong{font-size:13.5px;line-height:1.4;font-weight:700}
 .flw-baca small{font-size:10.5px;line-height:1.4;color:var(--text-dim)}
 .flw-baca>.flw-rinci{grid-column:1/-1;background:var(--panel-alt);padding:9px 10px 10px;min-width:0}
@@ -78,7 +79,8 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw .baris>span{position:relative;height:7px;background:var(--panel-alt);border-radius:2px;overflow:hidden}
 .flw .baris i{position:absolute;top:0;bottom:0;left:0;border-radius:2px}
 .flw .baris i.naik{background:var(--flw-naik)}.flw .baris i.turun{background:var(--flw-turun)}
-.flw-golongan .baris{grid-template-columns:62px minmax(0,1fr) 68px}
+.flw-golongan .baris>b{white-space:nowrap}
+.flw-golongan .baris{grid-template-columns:88px minmax(0,1fr) 68px}
 .flw-golongan .baris i{left:auto}
 .flw-golongan .baris>span::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--text-dimmer)}
 
@@ -87,7 +89,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .terminal-page-wrapper .av-app .flw-tabel th{font-size:10px !important}
 .flw-tabel{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
 .terminal-page-wrapper .av-app .flw-tabel :is(th,td){height:26px;text-align:right;white-space:nowrap !important;border-bottom:1px solid var(--border-soft);overflow:hidden}
-.terminal-page-wrapper .av-app .flw-tabel th{text-transform:none;letter-spacing:0;background:transparent;color:var(--text-dim);font-weight:500}
+.terminal-page-wrapper .av-app .flw-tabel th{position:static !important;text-transform:none;letter-spacing:0;background:transparent;color:var(--text-dim);font-weight:500}
 .terminal-page-wrapper .av-app .flw-tabel th.naik{color:var(--flw-naik)}.terminal-page-wrapper .av-app .flw-tabel th.turun{color:var(--flw-turun)}
 .flw-tabel tr:last-child td{border-bottom:0}
 .flw-tabel .k{text-align:left;overflow:visible}
@@ -142,7 +144,8 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw-chip button{height:28px;padding:0 9px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;font-weight:600;cursor:pointer}
 .flw-zoom{display:none;margin-left:auto;align-self:center;font-size:10.5px;color:var(--text-dim)}
 @media(hover:hover) and (pointer:fine) and (min-width:760px){.flw-zoom{display:block}}
-.flw-chip button.mati{opacity:.45;background:transparent}
+.flw-chip button.mati{color:var(--text-dim);background:transparent}
+.flw-chip button.mati i{opacity:.35}
 .flw select{height:30px;padding:0 8px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;max-width:100%}
 .flw-daftar{margin-top:8px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);padding:8px}
 .flw-daftar input{width:100%;background:var(--panel);margin-bottom:6px}
@@ -241,6 +244,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
   .av-app .flw :is(.flw-info,.flw-tombol,.flw-lagi,.flw-chip button,.flw-pilih button){height:36px}
   .av-app .flw :is(.flw-geser button,.flw-geser label){height:38px}
   .av-app .flw select{height:36px}
+  .flw .flw-buka{padding:10px 6px;margin:-10px -6px}
   .av-app .flw .flw-tabel.dua td{height:34px}
   .av-app .flw .flw-tabel td button{height:34px}
 }

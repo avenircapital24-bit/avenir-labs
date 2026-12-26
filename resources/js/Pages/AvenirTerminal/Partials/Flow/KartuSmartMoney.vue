@@ -50,7 +50,7 @@ function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }
           <span>{{ k.nama }}</span><strong :style="k.warna ? { color: k.warna } : null">{{ k.nilai }}</strong><small>{{ k.inti }}</small>
         </button>
         <div v-if="dibuka" class="flw-rinci" aria-live="polite">
-          <h4>{{ dibuka.nama }}<span>{{ dibuka.nilai }}</span></h4>
+          <h4>{{ dibuka.nama }}<span>{{ dibuka.lengkap || dibuka.nilai }}</span></h4>
           <p v-if="dibuka.broker?.length" class="flw-kode"><span v-for="(b, i) in dibuka.broker" :key="i" :class="b.beli ? 'naik' : 'turun'">{{ b.kode }}</span></p>
           <p v-for="(b, i) in dibuka.baris" :key="i" :style="b.warna ? { color: b.warna } : null" :class="{ tegas: b.tebal }">{{ b.teks }}</p>
         </div>
