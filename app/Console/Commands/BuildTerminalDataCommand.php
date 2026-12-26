@@ -120,6 +120,7 @@ class BuildTerminalDataCommand extends Command
         if (function_exists('flush')) flush();
 
         $riskDataMap = [];
+        $hariBuatan = \App\Services\Harga\KisaranHarga::hariBuatan();
         $latestPriceMap = [];
         $allDates = [];
 
@@ -187,20 +188,22 @@ class BuildTerminalDataCommand extends Command
                     'low' => [],
                     'close' => [],
                     'vol' => [],
+                    'tanpaBuka' => [],
+                    'tanpaKisaran' => [],
                     'is_dummy' => false,
                 ];
             }
-            $oVal = (isset($p->open) && (float)$p->open > 0) ? (float)$p->open : $cVal;
-            $hVal = (isset($p->high) && (float)$p->high > 0) ? (float)$p->high : max($oVal, $cVal);
-            $lVal = (isset($p->low) && (float)$p->low > 0) ? (float)$p->low : min($oVal, $cVal);
+            $harga = \App\Services\Harga\KisaranHarga::baris($p, $hariBuatan);
             $vVal = (isset($p->volume) && (float)$p->volume >= 0) ? (float)$p->volume : 0;
 
             $riskDataMap[$code]['dates'][] = $dStr;
-            $riskDataMap[$code]['open'][] = $oVal;
-            $riskDataMap[$code]['high'][] = $hVal;
-            $riskDataMap[$code]['low'][] = $lVal;
+            $riskDataMap[$code]['open'][] = $harga['open'];
+            $riskDataMap[$code]['high'][] = $harga['high'];
+            $riskDataMap[$code]['low'][] = $harga['low'];
             $riskDataMap[$code]['close'][] = $cVal;
             $riskDataMap[$code]['vol'][] = $vVal;
+            if ($harga['tanpa_buka']) $riskDataMap[$code]['tanpaBuka'][] = $dStr;
+            if ($harga['tanpa_kisaran']) $riskDataMap[$code]['tanpaKisaran'][] = $dStr;
             $latestPriceMap[$code] = $cVal;
 
             $recentPricesMap[$code][] = [

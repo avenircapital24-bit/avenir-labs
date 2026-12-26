@@ -1,4 +1,7 @@
 <script setup>
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
+import ProyeksiHarga from './ProyeksiHarga.vue';
+
 function scrollCard(targetId, direction) {
   const table = document.getElementById(targetId);
   if (!table) return;
@@ -9,127 +12,35 @@ function scrollCard(targetId, direction) {
   }
 }
 
-function handleOpenTvModal() {
-  if (typeof window !== 'undefined' && typeof window.openTradingViewModal === 'function') {
-    window.openTradingViewModal(window.active || null);
-  }
-}
+/* Panel grafik beserta mesinnya baru diunduh saat menu Technical dibuka pertama kali. */
+const PanelGrafik = defineAsyncComponent(() => import('./Teknikal/PanelGrafik.vue')), dibuka = ref(false);
+const lihat = e => { if (e.detail?.view === 'risk') dibuka.value = true; };
+onMounted(() => { window.addEventListener('terminal-tab-switching', lihat); window.addEventListener('terminal-tab-switched', lihat); });
+onBeforeUnmount(() => { window.removeEventListener('terminal-tab-switching', lihat); window.removeEventListener('terminal-tab-switched', lihat); });
 </script>
 
 <template>
   <div class="view" id="v-risk">
-    <!-- Interactive Stock Price Chart Card (DESKTOP & MOBILE RESPONSIVE) -->
-    <div class="card tvcard">
-      <div class="ch-legend order-1"><div class="ch-row0" id="chLegend"></div></div>
-      
-      <!-- Main chart: AvChart (drawings saved per user/symbol). TradingView is still available in fullscreen. -->
-      <div id="chStage" class="ch-stage relative order-2">
-        <button type="button" id="chDrawBtn" class="ch-draw-btn" title="Alat gambar (tersimpan otomatis)">✎</button>
-        <div class="ch-tools" id="chTools"></div>
-        <div id="chWrap" class="relative group">
-          <canvas id="avChart"></canvas>
-        </div>
-      </div>
-
-      <!-- Desktop Bottom Toolbar (hidden on mobile - placed below chart) -->
-      <div class="ch-bar hidden md:flex items-center justify-between gap-2 mt-2 pt-2 border-0 order-3">
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-          <span class="ch-grp shrink-0" id="chRange"><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y" class="on">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
-          <span class="ch-sep shrink-0"></span>
-          <span class="ch-grp shrink-0" id="chInterval"><button data-tf="D" class="on">D</button><button data-tf="W">W</button><button data-tf="M">M</button></span>
-          <span class="ch-sep shrink-0"></span>
-          <!-- Candle vs Line Mode Toggle -->
-          <span class="ch-grp shrink-0" id="chType">
-            <button data-t="candle" title="Candlestick Chart" class="on">
-              <svg class="w-3.5 h-3.5 inline-block" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M9 4h2v2h2v10h-2v4H9v-4H7V6h2V4zm-1 4v6h4V8H8zm8-6h2v4h2v6h-2v8h-2v-8h-2V6h2V2zm-1 6v2h4V8h-4z"/>
-              </svg>
-            </button>
-            <button data-t="area" title="Line Chart">
-              <svg class="w-3.5 h-3.5 inline-block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/>
-              </svg>
-            </button>
-          </span>
-          <span class="ch-sep shrink-0"></span>
-          <button type="button" id="avIndBtn" class="avind-btn shrink-0" title="Indikator Teknikal" aria-haspopup="dialog">
-            <svg class="w-3.5 h-3.5 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l5-5 4 4 9-9M17 7h4v4"/>
-            </svg>
-            <span>Indikator</span>
-          </button>
-        </div>
-
-        <div class="flex items-center gap-2 ml-auto shrink-0">
-          <!-- Stockbit-Style TradingView Fullscreen Action Icon Button -->
-          <button type="button" id="btnFullTv" title="TradingView Interactive Fullscreen Chart" class="tv-fullscreen-btn flex items-center justify-center p-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-none transition-all cursor-pointer shadow-sm">
-            <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
-            </svg>
-          </button>
-        </div>
-
-        <div class="ch-fxpanel" id="chFxPanel"></div>
-        <div class="ch-fxpanel ind-mgr" id="chIndMgr"></div>
-        <div class="ch-fxpanel grp-mgr" id="chGrpPanel"></div>
-      </div>
-
-      <!-- Mobile Bottom Range & Tools Bar (<= 768px) -->
-      <div class="m-ch-bar order-3" id="mChBar">
-        <div class="m-ch-range no-scrollbar" id="chRangeMobile">
-          <div class="m-ch-range-track">
-            <button type="button" data-r="1W">1W</button>
-            <button type="button" data-r="1M">1M</button>
-            <button type="button" data-r="3M">3M</button>
-            <button type="button" data-r="YTD">YTD</button>
-            <button type="button" data-r="1Y" class="on">1Y</button>
-            <button type="button" data-r="3Y">3Y</button>
-            <button type="button" data-r="5Y">5Y</button>
-            <button type="button" data-r="ALL">ALL</button>
-          </div>
-        </div>
-
-        <div class="m-ch-actions">
-          <span class="m-ch-type" id="chTypeMobile" role="group" aria-label="Tipe Grafik">
-            <button type="button" data-t="candle" title="Candlestick Mode" aria-label="Candlestick Mode" class="on">
-              <svg viewBox="0 0 24 24" fill="currentColor">
-                <path d="M9 4h2v2h2v10h-2v4H9v-4H7V6h2V4zm-1 4v6h4V8H8zm8-6h2v4h2v6h-2v8h-2v-8h-2V6h2V2zm-1 6v2h4V8h-4z"/>
-              </svg>
-            </button>
-            <button type="button" data-t="area" title="Line Mode" aria-label="Line Mode">
-              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/>
-              </svg>
-            </button>
-          </span>
-
-          <button type="button" id="avIndBtnMobile" class="m-ch-ind" title="Indikator" aria-label="Indikator" aria-haspopup="dialog">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l5-5 4 4 9-9M17 7h4v4"/>
-            </svg>
-          </button>
-
-          <button type="button" @click="handleOpenTvModal" class="m-ch-full" title="TradingView Fullscreen" aria-label="TradingView Fullscreen">
-            <svg viewBox="0 0 24 24" fill="currentColor">
-              <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-    </div>
+    <PanelGrafik v-if="dibuka" />
+    <div v-else class="card gt-tunggu"></div>
+    <!-- Kotak pemilih grup saham milik mesin Terminal -->
+    <div class="ch-fxpanel grp-mgr" id="chGrpPanel"></div>
+    <ProyeksiHarga />
     <div id="riskBody" class="contents">
       <!--Sumber & Badges -->
-      <div class="srcline">Sumber: harga penutupan harian &middot; metrik diannualisasi &radic;252 &middot; Rf 5,75%</div>
       <div class="rsk-badges" id="badgeStrip"></div>
 
-      <!-- Drawdown dari Puncak; Underwater -->
-      <div class="card">
+<div class="srcline">Sumber: harga penutupan harian &middot; metrik diannualisasi &radic;252 &middot; Rf 5,75%</div>
+
+<h2 class="tg-sec">Risiko</h2>
+
+<div class="card tg-6">
         <div class="chd">
           <div class="t">Drawdown dari Puncak &middot; Underwater</div>
           <span class="cr" data-chart="ddChart">
-            <button data-b="252">1T</button>
-            <button data-b="756">3T</button>
-            <button data-b="1260">5T</button>
+            <button data-b="252">1Y</button>
+            <button data-b="756">3Y</button>
+            <button data-b="1260">5Y</button>
             <button data-b="0" class="on">ALL</button>
           </span>
           <div class="h">max DD merah tua</div>
@@ -137,19 +48,18 @@ function handleOpenTvModal() {
         <div class="rsk-cw h260"><canvas id="ddChart"></canvas></div>
       </div>
 
-      <!-- Distribusi Return Harian -->
-      <div class="card adh" id="histCard">
-        <div class="chd flex flex-col">
-          <div class="t self-start">Distribusi Return Harian</div>
-          <span class="cr" id="histRange" role="group" aria-label="Periode" style="align-self: flex-end !important;">
-            <button type="button" data-b="63">3B</button>
-            <button type="button" data-b="126">6B</button>
-            <button type="button" data-b="252">1T</button>
-            <button type="button" data-b="756">3T</button>
-            <button type="button" data-b="1260">5T</button>
+<div class="card adh tg-6" id="histCard">
+        <div class="chd">
+          <div class="t">Distribusi Return Harian</div>
+          <span class="cr" id="histRange" role="group" aria-label="Periode">
+            <button type="button" data-b="63">3M</button>
+            <button type="button" data-b="126">6M</button>
+            <button type="button" data-b="252">1Y</button>
+            <button type="button" data-b="756">3Y</button>
+            <button type="button" data-b="1260">5Y</button>
             <button type="button" data-b="0" class="on">ALL</button>
           </span>
-          <div class="h self-start" id="histNote"></div>
+          <div class="h" id="histNote"></div>
         </div>
         <div class="rsk-cw h260 adh-grafik"><canvas id="histChart"></canvas></div>
         <ul class="adh-legenda"><li><i style="background:var(--adh-naik)"></i>Hari naik</li><li><i style="background:var(--adh-turun)"></i>Hari turun</li><li><i style="background:var(--adh-datar)"></i>Harga tidak berubah</li><li><i class="garis" style="background:var(--adh-normal)"></i>Distribusi normal</li><li><i class="garis" style="background:var(--adh-var)"></i>VaR 95%</li></ul>
@@ -158,14 +68,13 @@ function handleOpenTvModal() {
         </div>
       </div>
 
-      <!-- Rolling Volatility -->
-      <div class="card">
+<div class="card tg-4">
         <div class="chd">
           <div class="t">Rolling Volatility &middot; 20h Annualized</div>
           <span class="cr" data-chart="volRollChart">
-            <button data-b="252">1T</button>
-            <button data-b="756">3T</button>
-            <button data-b="1260">5T</button>
+            <button data-b="252">1Y</button>
+            <button data-b="756">3Y</button>
+            <button data-b="1260">5Y</button>
             <button data-b="0" class="on">ALL</button>
           </span>
           <div class="h">&sigma; harian &times; &radic;252</div>
@@ -173,38 +82,21 @@ function handleOpenTvModal() {
         <div class="rsk-cw h260"><canvas id="volRollChart"></canvas></div>
       </div>
 
-      <!-- Rolling Sharpe -->
-      <div class="card">
+<div class="card tg-4">
         <div class="chd">
           <div class="t">Rolling Sharpe &middot; 60h</div>
           <span class="cr" data-chart="sharpeRollChart">
-            <button data-b="252">1T</button>
-            <button data-b="756">3T</button>
-            <button data-b="1260">5T</button>
+            <button data-b="252">1Y</button>
+            <button data-b="756">3Y</button>
+            <button data-b="1260">5Y</button>
             <button data-b="0" class="on">ALL</button>
           </span>
           <div class="rsk-rf"><span>Rf</span><input type="range" id="rfSlider" min="0" max="12" step="0.25" value="5.75"><b id="rfVal">5.75%</b></div>
         </div>
         <div class="rsk-cw h260"><canvas id="sharpeRollChart"></canvas></div>
       </div>
-      
-      <!-- Perbandingan Return Kumulatif -->
-      <div class="card">
-        <div class="chd">
-          <div class="t">Perbandingan Return Kumulatif</div>
-          <span class="cr" data-chart="hCmpChart">
-            <button data-b="252">1T</button>
-            <button data-b="756">3T</button>
-            <button data-b="1260">5T</button>
-            <button data-b="0" class="on">ALL</button>
-          </span>
-          <div class="h" id="hCmpSub">rebase 0% dari awal &middot; peer sub-industri &middot; emiten aktif tebal</div>
-        </div>
-        <div class="rsk-cw h300"><canvas id="hCmpChart"></canvas></div>
-      </div>
 
-      <!-- Autocorrelation ACF -->
-      <div class="card">
+<div class="card tg-4 tg-ganjil">
         <div class="chd">
           <div class="t">Autokorelasi Return &middot; ACF</div>
           <div class="h">lag 1&ndash;10 &middot; momentum vs reversal</div>
@@ -212,8 +104,140 @@ function handleOpenTvModal() {
         <div class="rsk-cw h300"><canvas id="hAcfChart"></canvas></div>
       </div>
 
-      <!-- Return 5 Hari per Level RSI -->
-      <div class="card">
+<h2 class="tg-sec">Return</h2>
+
+<div class="card tg-7">
+        <div class="chd">
+          <div class="t">Perbandingan Return Kumulatif</div>
+          <span class="cr" data-chart="hCmpChart">
+            <button data-b="252">1Y</button>
+            <button data-b="756">3Y</button>
+            <button data-b="1260">5Y</button>
+            <button data-b="0" class="on">ALL</button>
+          </span>
+          <div class="h" id="hCmpSub">rebase 0% dari awal &middot; peer sub-industri &middot; emiten aktif tebal</div>
+        </div>
+        <div class="rsk-cw h300"><canvas id="hCmpChart"></canvas></div>
+      </div>
+
+<div class="card tg-5" >
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Trailing Returns</div>
+            <div class="h">per periode &middot; anualisasi &radic;252 &middot; periode di luar rentang data ditandai &mdash;</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('trailTable', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('trailTable', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper"><table class="rsk-stat" id="trailTable"></table></div>
+      </div>
+
+<div class="card tg-7">
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Peta Musiman &middot; Return Bulanan</div>
+            <div class="h">hijau positif &middot; merah negatif</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('heatmapTable', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('heatmapTable', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper rsk-hm-scroll"><table class="rsk-hm" id="heatmapTable"></table></div>
+      </div>
+
+<div class="card tg-5">
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Drawdown Episodes</div>
+            <div class="h">5 koreksi terdalam</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('drawdownTable', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('drawdownTable', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper"><table class="rsk-stat" id="drawdownTable"></table></div>
+      </div>
+
+<h2 class="tg-sec">Statistik</h2>
+
+<div class="card tg-4">
+        <div class="chd">
+          <div class="chd-left"><div class="t">Risk / Return Summary</div></div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('statTable1', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('statTable1', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper"><table class="rsk-stat" id="statTable1"></table></div>
+      </div>
+
+<div class="card tg-4">
+        <div class="chd">
+          <div class="chd-left"><div class="t">Distribusi &amp; Tail Risk</div></div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('statTable2', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('statTable2', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper"><table class="rsk-stat" id="statTable2"></table></div>
+      </div>
+
+<div class="card tg-4 tg-ganjil">
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Struktur Pergerakan</div>
+            <div class="h">persistensi &amp; efisiensi tren</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('qtStruct', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('qtStruct', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper"><table class="rsk-stat" id="qtStruct"></table></div>
+      </div>
+
+<h2 class="tg-sec">Teknikal</h2>
+
+<div class="card tg-4">
+        <div class="chd"><div class="t">Ringkasan Teknikal</div><div class="h">skor berbasis aturan</div></div>
+        <div id="taVerdict"></div>
+      </div>
+
+<div class="card tg-4">
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Support &amp; Resistance</div>
+            <div class="h">swing pivot &amp; pivot klasik</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('taLevels', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('taLevels', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper"><table class="rsk-stat" id="taLevels"></table></div>
+      </div>
+
+<div class="card tg-4 tg-ganjil">
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Diagnostik Struktur Pasar</div>
+            <div class="h">trending vs mean-reverting</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('taDiag', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('taDiag', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper"><table class="rsk-stat" id="taDiag"></table></div>
+      </div>
+
+<h2 class="tg-sec">Uji sinyal<span>return 5 hari ke depan dan daya prediksi</span></h2>
+
+<div class="card tg-3">
         <div class="chd">
           <div class="t">Return 5 Hari per Level RSI</div>
           <div class="h">rata-rata forward return</div>
@@ -221,17 +245,31 @@ function handleOpenTvModal() {
         <div class="rsk-cw h260"><canvas id="qtRsiBucket"></canvas></div>
       </div>
 
-      <!-- Return 5 Hari per %B Bollinger -->
-      <div class="card">
+<div class="card tg-3">
         <div class="chd">
           <div class="t">Return 5 Hari per %B Bollinger</div>
           <div class="h">posisi dalam band</div>
         </div>
         <div class="rsk-cw h260"><canvas id="qtPbBucket"></canvas></div>
       </div>
-    
-      <!-- Uji Sinyal Teknikal -->
-      <div class="card" id="fullRow">
+
+<div class="card tg-3">
+        <div class="chd">
+          <div class="t">Return 5 Hari per Kekuatan Tren</div>
+          <div class="h">bucket ADX</div>
+        </div>
+        <div class="rsk-cw h260"><canvas id="qtAdxBucket"></canvas></div>
+        </div>
+
+<div class="card tg-3">
+        <div class="chd">
+          <div class="t">Return 5 Hari per Rezim Volatilitas</div>
+          <div class="h">bucket volatilitas rolling</div>
+        </div>
+        <div class="rsk-cw h260"><canvas id="qtVolBucket"></canvas></div>
+      </div>
+
+<div class="card tg-8">
         <div class="chd">
           <div class="chd-left">
             <div class="t">Uji Sinyal Teknikal</div>
@@ -244,27 +282,8 @@ function handleOpenTvModal() {
         </div>
         <div class="table-scroll-wrapper qt-scroll"><table class="rsk-stat qt-table" id="qtEvent"></table></div>
       </div>
-    
-      <!-- Return 5 Hari per Kekuatan Tren -->
-      <div class="card">
-        <div class="chd">
-          <div class="t">Return 5 Hari per Kekuatan Tren</div>
-          <div class="h">bucket ADX</div>
-        </div>
-        <div class="rsk-cw h260"><canvas id="qtAdxBucket"></canvas></div>
-        </div>
 
-      <!-- Return 5 Hari per Rezim Volatilitas -->
-      <div class="card">
-        <div class="chd">
-          <div class="t">Return 5 Hari per Rezim Volatilitas</div>
-          <div class="h">bucket volatilitas rolling</div>
-        </div>
-        <div class="rsk-cw h260"><canvas id="qtVolBucket"></canvas></div>
-      </div>
-      
-      <!-- Variance Ratio Multi-Horizon -->
-      <div class="card">
+<div class="card tg-4 tg-lebar">
         <div class="chd">
           <div class="chd-left">
             <div class="t">Variance Ratio Multi-Horizon</div>
@@ -278,8 +297,7 @@ function handleOpenTvModal() {
         <div class="table-scroll-wrapper"><table class="rsk-stat" id="qtVR"></table></div>
       </div>
 
-      <!-- Peta Parameter MA Crossover -->
-      <div class="card" id="fullRow">
+<div class="card tg-8">
         <div class="chd">
           <div class="chd-left">
             <div class="t">Peta Parameter MA Crossover</div>
@@ -294,136 +312,14 @@ function handleOpenTvModal() {
         <div class="srcline" id="qtGridNote"></div>
       </div>
 
-      <!-- Struktur Pergerakan -->
-      <div class="card">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">Struktur Pergerakan</div>
-            <div class="h">persistensi &amp; efisiensi tren</div>
-          </div>
-          <div class="chd-scroll-arrows">
-            <button @click="scrollCard('qtStruct', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-            <button @click="scrollCard('qtStruct', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
-          </div>
-        </div>
-        <div class="table-scroll-wrapper"><table class="rsk-stat" id="qtStruct"></table></div>
-      </div>
-
-      <!-- Support & Resistance -->
-      <div class="card">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">Support &amp; Resistance</div>
-            <div class="h">swing pivot &amp; pivot klasik</div>
-          </div>
-          <div class="chd-scroll-arrows">
-            <button @click="scrollCard('taLevels', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-            <button @click="scrollCard('taLevels', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
-          </div>
-        </div>
-        <div class="table-scroll-wrapper"><table class="rsk-stat" id="taLevels"></table></div>
-      </div>
-
-      <!-- Diagnostik Struktur Pasar -->
-      <div class="card">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">Diagnostik Struktur Pasar</div>
-            <div class="h">trending vs mean-reverting</div>
-          </div>
-          <div class="chd-scroll-arrows">
-            <button @click="scrollCard('taDiag', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-            <button @click="scrollCard('taDiag', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
-          </div>
-        </div>
-        <div class="table-scroll-wrapper"><table class="rsk-stat" id="taDiag"></table></div>
-      </div>
-
-      <!-- Ringkasan Teknikal -->
-      <div class="card">
-        <div class="chd"><div class="t">Ringkasan Teknikal</div><div class="h">skor berbasis aturan</div></div>
-        <div id="taVerdict"></div>
-      </div>
-
-      <!-- Peta Musiman &middot; Return Bulanan -->
-      <div class="card" id="fullRow">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">Peta Musiman &middot; Return Bulanan</div>
-            <div class="h">hijau positif &middot; merah negatif</div>
-          </div>
-          <div class="chd-scroll-arrows">
-            <button @click="scrollCard('heatmapTable', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-            <button @click="scrollCard('heatmapTable', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
-          </div>
-        </div>
-        <div class="table-scroll-wrapper rsk-hm-scroll"><table class="rsk-hm" id="heatmapTable"></table></div>
-      </div>
-
-      <!-- Ringkasan Kuantitatif -->
-      <div class="card">
+<div class="card tg-4 tg-lebar">
         <div class="chd">
           <div class="t">Ringkasan Kuantitatif</div>
           <div class="h">apa yang lolos uji, apa yang tidak</div>
         </div>
         <div id="qtSummary"></div>
       </div>
-
-      <!-- Trailing Returns & Drawdown Episodes -->
-      <div class="card" >
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">Trailing Returns</div>
-            <div class="h">per periode &middot; anualisasi &radic;252 &middot; periode di luar rentang data ditandai &mdash;</div>
-          </div>
-          <div class="chd-scroll-arrows">
-            <button @click="scrollCard('trailTable', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-            <button @click="scrollCard('trailTable', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
-          </div>
-        </div>
-        <div class="table-scroll-wrapper"><table class="rsk-stat" id="trailTable"></table></div>
-      </div>
-
-      <!-- Ringkasan Risiko & Return -->
-      <div class="card">
-        <div class="chd">
-          <div class="chd-left"><div class="t">Risk / Return Summary</div></div>
-          <div class="chd-scroll-arrows">
-            <button @click="scrollCard('statTable1', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-            <button @click="scrollCard('statTable1', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
-          </div>
-        </div>
-        <div class="table-scroll-wrapper"><table class="rsk-stat" id="statTable1"></table></div>
-      </div>
-
-      <!-- Distribusi & Tail Risk -->
-      <div class="card">
-        <div class="chd">
-          <div class="chd-left"><div class="t">Distribusi &amp; Tail Risk</div></div>
-          <div class="chd-scroll-arrows">
-            <button @click="scrollCard('statTable2', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-            <button @click="scrollCard('statTable2', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
-          </div>
-        </div>
-        <div class="table-scroll-wrapper"><table class="rsk-stat" id="statTable2"></table></div>
-      </div>
-
-      <!-- Drawdown Episodes -->
-      <div class="card" id="fullRow">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">Drawdown Episodes</div>
-            <div class="h">5 koreksi terdalam</div>
-          </div>
-          <div class="chd-scroll-arrows">
-            <button @click="scrollCard('drawdownTable', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-            <button @click="scrollCard('drawdownTable', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
-          </div>
-        </div>
-        <div class="table-scroll-wrapper"><table class="rsk-stat" id="drawdownTable"></table></div>
-      </div>
-
-      <div class="rsk-tooltip" id="hmTooltip"></div>
+<div class="rsk-tooltip" id="hmTooltip"></div>
     </div>
   </div>
 </template>
@@ -433,11 +329,6 @@ function handleOpenTvModal() {
 .adh{--adh-naik:#1e9e6a;--adh-turun:#c0424f;--adh-datar:#6f7b77;--adh-normal:#e3b341;--adh-var:#e8834a}
 .adh .chd{position:relative;margin-bottom:12px;display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;gap:10px}
 .adh-alat{display:inline-flex;align-items:center;gap:10px;margin-left:auto;flex-shrink:0}
-.adh .adh-info{padding:2px 4px}
-
-/* Tombol Info / Keterangan */
-.vl-info{background:transparent;border:none !important;color:var(--text-dimmer,#7a808c);font-family:var(--font-sans,system-ui);font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 6px;line-height:1;transition:color .15s ease;user-select:none}
-.vl-info:hover,.vl-info.on{color:var(--text,#e7efe9)}
 
 /* Tombol Switch Periode .hr */
 .hr {
@@ -474,12 +365,6 @@ function handleOpenTvModal() {
 
 .hr button.on{background:rgba(53,208,111,0.16) !important;border-color:var(--green,#35d06f) !important;color:var(--green,#35d06f) !important;font-weight:700 !important}
 
-.adh-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:120;width:min(340px,calc(100vw - 48px));
-  background:var(--panel,#0d1412);border:1px solid var(--border,#23322d);border-radius:8px;padding:10px 12px;
-  font-family:var(--sans);font-size:12px;line-height:1.6;color:var(--text-dim,#8fa09a);box-shadow:0 8px 24px rgba(0,0,0,.5)}
-.adh-pop p{margin:0 0 6px}.adh-pop p:last-child{margin:0}
-.adh-pop b{color:var(--text,#e7efe9);font-weight:600}
-.adh-pop .kecil{font-family:var(--font-sans,system-ui);font-size:10px;color:var(--text-dimmer,#7a808c)}
 .adh-catatan{font-family:var(--font-sans,system-ui);font-size:10.5px;color:var(--text-dim,#8fa09a);margin:0 0 10px}
 .adh-catatan:empty{display:none}
 .adh-kotak{
@@ -500,7 +385,6 @@ function handleOpenTvModal() {
 @media(max-width:768px){
   .adh .chd{flex-wrap:wrap;gap:8px}
   .adh-alat{margin-left:0;width:100%;justify-content:space-between}
-  .adh-pop{left:0;right:0;width:auto}
   .hr button{padding:2px 6px !important;font-size:9.5px !important}
 }
 @media(max-width:700px){

@@ -1,4 +1,5 @@
 <script setup>
+import Keterangan from './Keterangan.vue';
 import { ref, onMounted, onUnmounted } from 'vue';
 import Swal from 'sweetalert2';
 
@@ -245,16 +246,15 @@ function showFullSummaryModal() {
 
       <div id="fbody" :class="{ 'hidden': isTabLoading }" class="view-body panel-flow is-packed"></div>
 
-      <!-- ROW 1: Income Statement & Balance Sheet -->
-        <!-- Income Statement -->
-        <div class="card ft-card">
+<h2 class="tg-sec">Kinerja keuangan<span>per kuartal, dalam rupiah</span></h2>
+
+<div class="card ft-card tg-4">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Income Statement
-                <button class="info-btn" @click="openCardInfo('Income Statement', 'Laporan Laba Rugi kuartalan berbasis Miliar IDR langsung dari rilis publikasi resmi IDX.')" data-tooltip="Laporan Laba Rugi kuartalan berbasis Miliar IDR langsung dari rilis publikasi resmi IDX." aria-label="Laporan Laba Rugi kuartalan berbasis Miliar IDR langsung dari rilis publikasi resmi IDX.">ⓘ</button>
+                Income Statement<Keterangan nama="Income Statement"><p>Laporan Laba Rugi kuartalan dalam IDR langsung dari rilis publikasi resmi IDX.</p></Keterangan>
               </div>
-              <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
+              <div class="h">kuartalan &middot; IDR &middot; sumber IDX</div>
             </div>
             <div class="chd-scroll-arrows">
               <button type="button" @click="shiftFinChart('isChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
@@ -264,7 +264,7 @@ function showFullSummaryModal() {
           <div class="ft-controls">
             <div class="ft-control-tabs">
               <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Revenue</button><button data-m="gp_q">Gross Profit</button><button data-m="ni_q">Net Profit</button><button data-m="ebitda_q">EBITDA</button></span>
-              <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
+              <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Kuartal</button></span>
             </div>
             <div class="ft-head" id="isHead"></div>
           </div>
@@ -272,15 +272,13 @@ function showFullSummaryModal() {
           <div class="srcline" id="isNote"></div>
         </div>
 
-        <!-- Balance Sheet -->
-        <div class="card ft-card">
+<div class="card ft-card tg-4">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Balance Sheet
-                <button class="info-btn" @click="openCardInfo('Balance Sheet', 'Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.')" data-tooltip="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal." aria-label="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.">ⓘ</button>
+                Balance Sheet<Keterangan nama="Balance Sheet"><p>Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.</p></Keterangan>
               </div>
-              <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
+              <div class="h">kuartalan &middot; IDR &middot; sumber IDX</div>
             </div>
             <div class="chd-scroll-arrows">
               <button type="button" @click="shiftFinChart('bsChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
@@ -297,23 +295,24 @@ function showFullSummaryModal() {
           <div class="srcline" id="bsNote"></div>
         </div>
 
-        <!-- Cash Flow -->
-        <div class="card ft-card">
+<div class="card ft-card tg-4 tg-ganjil">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Cash Flow
-                <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" data-tooltip="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF)." aria-label="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).">ⓘ</button>
+                Cash Flow<Keterangan nama="Cash Flow"><p>Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).</p></Keterangan>
               </div>
-              <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
+              <div class="h">kuartalan &middot; IDR &middot; sumber IDX</div>
+            </div>
+            <div class="chd-scroll-arrows">
+              <button type="button" @click="shiftFinChart('cfChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+              <button type="button" @click="shiftFinChart('cfChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
             </div>
           </div>
           <div class="ft-controls">
-            <div class="ft-control-tabs" style="  display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <div class="ft-control-tabs">
             <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Semua Arus</button><button
                 data-m="cfo">Operasi</button><button data-m="fcf">FCF</button></span>
-            <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per
-                kuartal</button></span>
+            <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Kuartal</button></span>
           </div>
             <div class="ft-head" id="cfHead"></div>
           </div>
@@ -321,13 +320,38 @@ function showFullSummaryModal() {
           <div class="srcline" id="cfNote"></div>
         </div>
 
-        <!-- Pasar, Sektor & Sub-Sektor -->
-        <div class="card ft-card">
+<h2 class="tg-sec">Rasio<span>emiten ini dan pembandingnya</span></h2>
+
+<div class="card tg-6">
+        <div>
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Pasar, Sektor &amp; Sub-Sektor
-                <button class="info-btn" @click="openCardInfo('Pasar, Sektor & Sub-Sektor', 'Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.')" data-tooltip="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan." aria-label="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.">ⓘ</button>
+                Financial Indicators<Keterangan nama="Financial Indicators"><p>Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.</p></Keterangan>
+              </div>
+              <div class="h">basis TTM &middot; sumber IDX</div>
+            </div>
+            <div class="chd-scroll-arrows">
+              <button type="button" @click="shiftFinChart('ftChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
+              <button type="button" @click="shiftFinChart('ftChart', 'right')" class="card-arrow-btn" title="Geser Kuartal Berikutnya" aria-label="Geser Kanan">›</button>
+            </div>
+          </div>
+          <div class="ft-controls">
+            <div class="ft-control-tabs">
+              <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
+            </div>
+            <div class="ft-head" id="ftHead"></div>
+          </div>
+        </div>
+        <div class="rsk-cw h280"><canvas id="ftChart"></canvas></div>
+        <div class="srcline" id="ftNote"></div>
+      </div>
+
+<div class="card ft-card tg-6">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">
+                Pasar, Sektor &amp; Sub-Sektor<Keterangan nama="Pasar, Sektor & Sub-Sektor"><p>Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.</p></Keterangan>
               </div>
               <div class="h">rasio agregat IDX &middot; kuartalan</div>
             </div>
@@ -346,43 +370,15 @@ function showFullSummaryModal() {
           <div class="srcline" id="ixNote"></div>
         </div>
 
-      <!-- Valuasi & Nilai Intrinsik -->
-      <!-- <div class="chd" id="fullRow">
-        <div class="t" style="padding:0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">
-          Valuasi
+<div id="vlBody" class="contents">
 
-        </div>
-      </div> -->
-      <!-- <div id="vlWarn" class="lg:col-span-3"></div> -->
-      <div id="vlBody" class="contents">
-        
-        <!-- Nilai Intrinsik -->
-        <!-- <div class="card lg:col-span-1">
+<h2 class="tg-sec">Valuasi</h2>
+
+<div class="card tg-4">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Nilai Intrinsik
-                <button class="info-btn" @click="openCardInfo('Nilai Intrinsik', 'Perkiraan nilai wajar emiten menggunakan metode Discounted Cash Flow (DCF), Relative Valuation, dan Dividend Discount Model (DDM).')" data-tooltip="Perkiraan nilai wajar emiten menggunakan metode Discounted Cash Flow (DCF), Relative Valuation, dan Dividend Discount Model (DDM)." aria-label="Perkiraan nilai wajar emiten menggunakan metode Discounted Cash Flow (DCF), Relative Valuation, dan Dividend Discount Model (DDM).">ⓘ</button>
-              </div>
-              <div class="h">perkiraan nilai wajar &middot; ubah asumsinya sendiri</div>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-            <span class="ch-grp ft-tabs" id="ivTabs"><button data-m="dcf" class="on">Diskonto</button><button data-m="rel">Pembanding Industri</button><button data-m="ddm">Diskonto Dividen</button></span>
-          </div>        
-          <div style="overflow-x: auto; overflow-y: hidden;">
-            <div id="ivBody"></div>
-          </div>
-          <div class="srcline" id="ivNote"></div>
-        </div> -->
-
-        <!-- Valuasi -->
-        <div class="card g-col-2">
-          <div class="chd">
-            <div class="chd-left">
-              <div class="t">
-                Valuasi
-                <button class="info-btn" @click="openCardInfo('Valuasi', 'Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.')" data-tooltip="Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri." aria-label="Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.">ⓘ</button>
+                Valuasi<Keterangan nama="Valuasi"><p>Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.</p></Keterangan>
               </div>
               <div class="h">posisi terhadap riwayatnya sendiri &amp; industri</div>
             </div>
@@ -393,20 +389,18 @@ function showFullSummaryModal() {
           </div>
           <div class="vl-kpis" id="vlHead"></div>
           <div class="rsk-cw scroll-wrapper">
-            <div id="vlChartContainer" style="height: 300px; min-width: 100%;">
+            <div id="vlChartContainer" class="vl-wadah">
               <canvas id="vlChart"></canvas>
             </div>
           </div>
           <div class="srcline" id="vlNote"></div>
         </div>
 
-          <!-- Laba vs Harga -->
-          <div class="card g-col-2">
+<div class="card tg-4">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">
-                  Laba vs Harga
-                  <button class="info-btn" @click="openCardInfo('Laba vs Harga', 'Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan.')" data-tooltip="Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan." aria-label="Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan.">ⓘ</button>
+                  Laba vs Harga<Keterangan nama="Laba vs Harga"><p>Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan.</p></Keterangan>
                 </div>
                 <div class="h">apakah kenaikan harga ditopang laba</div>
               </div>
@@ -414,39 +408,15 @@ function showFullSummaryModal() {
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3 max-w-full">
               <span class="ch-grp ft-tabs" id="vlGrowthPeriodTabs"><button data-p="1y">1Y</button><button data-p="3y">3Y</button><button data-p="5y">5Y</button><button data-p="all" class="on">Semua</button></span>
             </div>
-            <div class="vl-kpis" id="vlGrowth" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));"></div>
+            <div class="vl-kpis" id="vlGrowth"></div>
             <div class="rsk-cw h280"><canvas id="vlGrowthChart"></canvas></div>
           </div>
 
-
-
-        <!-- Sankey Diagram Laba Rugi -->
-        <div class="card panel-wide min-w-0" id="sankeyCard" style="max-height:none;height:auto;overflow:visible">
-          <div class="chd flex items-baseline gap-3">
-            <div class="chd-left">
-              <div class="t">
-                Arus Laba Rugi
-                <button class="info-btn" @click="openCardInfo('Arus Laba Rugi', 'Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak.')" data-tooltip="Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak." aria-label="Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak.">ⓘ</button>
-              </div>
-            </div>
-            <div class="sk-per ml-auto text-[11.5px] text-[#8BA092]" id="snkPer"></div>
-          </div>
-          <div id="snkHead" class="vl-kpis"></div>
-          <div id="sankeyChartContainer" class="w-full min-w-0 overflow-hidden mt-1.5 select-none">
-            <div id="sankeyChart" class="w-full min-w-0 transition-all duration-200"></div>
-          </div>
-          <div class="srcline" id="snkNote"></div>
-        </div>
-      </div>
-
-        <!-- Distribusi & Laba vs Harga -->
-          <!-- Distribusi Sektor -->
-          <div class="card vl-industry-card">
+<div class="card vl-industry-card tg-4 tg-ganjil">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">
-                  Distribusi Sektor
-                  <button class="info-btn" @click="openCardInfo('Distribusi Sektor', 'Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.')" data-tooltip="Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama." aria-label="Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.">ⓘ</button>
+                  Distribusi Sektor<Keterangan nama="Distribusi Sektor"><p>Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.</p></Keterangan>
                 </div>
                 <div class="h">posisi kompetitif</div>
               </div>
@@ -460,39 +430,30 @@ function showFullSummaryModal() {
             <div class="srcline" id="vlScatterNote"></div>
           </div>
 
-      <!-- Financial Indicators -->
-      <div class="card">
-        <div class="h-[160px]">
-          <div class="chd">
+<div class="card min-w-0 tg-12" id="sankeyCard">
+          <div class="chd flex items-baseline flex-wrap gap-3">
             <div class="chd-left">
               <div class="t">
-                Financial Indicators
-                <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" data-tooltip="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM." aria-label="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.">ⓘ</button>
+                Arus Laba Rugi<Keterangan nama="Arus Laba Rugi"><p>Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak.</p></Keterangan>
               </div>
-              <div class="h">basis TTM &middot; sumber IDX</div>
             </div>
+            <div class="sk-per ml-auto text-[11.5px] text-[#8BA092]" id="snkPer"></div>
+            <span class="ch-grp ft-tabs" id="snkBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
           </div>
-          <div class="ft-controls">
-            <div class="ft-control-tabs">
-              <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
-            </div>
-            <div class="ft-head" id="ftHead"></div>
+          <div id="snkHead" class="vl-kpis"></div>
+          <div id="sankeyChartContainer" class="w-full min-w-0 overflow-hidden mt-1.5 select-none">
+            <div id="sankeyChart" class="w-full min-w-0 transition-all duration-200"></div>
           </div>
+          <div class="srcline" id="snkNote"></div>
         </div>
-        <div class="rsk-cw h-[280px]"><canvas id="ftChart"></canvas></div>
-        <div class="srcline" id="ftNote"></div>
-      </div>
 
-      <!-- Analisis Fundamental -->
-      <!-- <div class="chd" id="fullRow"><div class="t" style="padding:0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div> -->
-      
-      <div id="faWarn" class="contents"></div>
-      <div id="faBody" class="contents">
-        
-        <!-- Grid Analisis Fundamental -->
+</div>
+<div id="faWarn" class="contents"></div>
+<div id="faBody" class="contents">
 
-          <!-- Pertumbuhan -->
-          <div class="card">
+<h2 class="tg-sec">Analisis fundamental</h2>
+
+<div class="card tg-6">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">Pertumbuhan</div>
@@ -508,8 +469,7 @@ function showFullSummaryModal() {
             </div>
           </div>
 
-          <!-- Dekomposisi DuPont -->
-            <div class="card">
+<div class="card tg-6">
               <div class="chd">
                 <div class="chd-left">
                   <div class="t">Dekomposisi DuPont</div>
@@ -526,8 +486,7 @@ function showFullSummaryModal() {
               <div class="srcline" id="faDupontNote"></div>
             </div>
 
-            <!-- Posisi vs Peer Sub-Industri -->
-            <div class="card">
+<div class="card tg-6">
               <div class="chd">
                 <div class="chd-left">
                   <div class="t">Posisi vs Peer Sub-Industri</div>
@@ -544,9 +503,7 @@ function showFullSummaryModal() {
               <div class="srcline" id="faPeerNote"></div>
             </div>
 
-
-          <!-- Kualitas Laba & Kesehatan Neraca -->
-          <div class="card">
+<div class="card tg-6">
             <div class="chd">
               <div class="chd-left">
                 <div class="t">Kualitas Laba &amp; Kesehatan Neraca</div>
@@ -562,21 +519,7 @@ function showFullSummaryModal() {
             </div>
           </div>
 
-          <!-- Ringkasan Fundamental -->
-          <!-- <div class="card" id="fullRow">
-            <div class="chd">
-              <div class="chd-left">
-                <div class="t">Ringkasan Fundamental</div>
-                <div class="h">pembacaan angka kuartalan</div>
-              </div>
-              <button @click="showFullSummaryModal" class="theme-accent-button px-3 py-1 text-xs font-semibold rounded border transition">
-                📄 Pop-up Rincian Analisis
-              </button>
-            </div>
-            <div id="faSummary" class="fa-summary-text text-xs leading-relaxed max-h-36 overflow-y-auto"></div>
-          </div> -->
-
-      </div>
+</div>
     </div>
   </div>
 </template>

@@ -11,6 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (Schema::hasTable('chart_drawings')) {
+            return; // basis data yang disalin dari Live sudah punya tabelnya
+        }
+
         Schema::create('chart_drawings', function (Blueprint $table) {
             $table->id();
             $table->foreignUuid('user_id')->constrained()->cascadeOnDelete();

@@ -1,4 +1,5 @@
 <script setup>
+import Keterangan from './Keterangan.vue';
 function scrollCard(targetId, direction) {
   const table = document.getElementById(targetId);
   if (!table) return;
@@ -15,7 +16,7 @@ function scrollCard(targetId, direction) {
     <div id="paWarn"></div>
     <div class="contents" id="paBody">
       <div class="srcline" style="border-top:none;padding-top:0;margin-top:0;margin-bottom:14px">Pola dideteksi dari pivot zigzag &middot; dinilai sejak bar konfirmasi &middot; * = |t| &ge; 2</div>
-      <div class="card" id="fullRow">
+      <div class="card">
         <div class="chd">
           <div class="chd-left">
             <div class="t">Uji Daya Prediksi Pola</div>
@@ -28,7 +29,7 @@ function scrollCard(targetId, direction) {
         </div>
         <div class="table-scroll-wrapper qt-scroll"><table class="rsk-stat qt-table" id="paStats"></table></div>
       </div>
-      <div class="card" id="fullRow">
+      <div class="card">
         <div class="chd">
           <div class="chd-left">
             <div class="t">Pola pada Emiten Aktif</div>
@@ -42,9 +43,9 @@ function scrollCard(targetId, direction) {
         <div class="table-scroll-wrapper qt-scroll"><table class="rsk-stat qt-table" id="paList"></table></div>
         <div class="srcline" id="paListNote"></div>
       </div>
-      <div class="card" id="fullRow">
+      <div class="card">
         <div class="chd">
-          <div class="t">Ringkasan</div>
+          <div class="t">Ringkasan<Keterangan nama="ringkasan uji pola" isi="paInfo" /></div>
           <div class="h">pembacaan hasil uji pola</div>
         </div>
         <div id="paSummary"></div>

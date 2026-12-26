@@ -141,3 +141,21 @@ Schedule::command('honor:harian')
     ->dailyAt('00:20')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping();
+
+// Proyeksi harga AI di Terminal: menilai proyeksi lama, lalu membuat yang baru kalau agent-nya dinyalakan admin.
+// Diulang sampai malam dan sekali pagi harinya, karena data penutupan kadang masuk terlambat. Emiten yang sudah diproses dilewati.
+foreach (['19:45', '20:45', '21:45', '22:45', '07:30'] as $jam) {
+    Schedule::command('proyeksi:harian')
+        ->dailyAt($jam)
+        ->timezone('Asia/Jakarta')
+        ->withoutOverlapping(60)
+        ->runInBackground();
+}
+
+// 10. Laporan keuangan menu Finansial Terminal: file xlsx yang belum masuk dikerjakan sedikit-sedikit, dan daftar filenya dilihat lagi sehari sekali.
+// Pertama kali dipasang, arsipnya habis dalam beberapa jam tanpa membebani deploy. Matikan dengan LAPKEU_ISI_OTOMATIS=false.
+Schedule::command('fs:isi --detik=200')
+    ->everyFiveMinutes()
+    ->when(fn () => config('services.laporan_keuangan.isi_otomatis'))
+    ->withoutOverlapping(120)
+    ->runInBackground();
