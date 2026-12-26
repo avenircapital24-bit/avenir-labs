@@ -181,6 +181,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
   .flw-tgl .isi>.gulungan{grid-column:2;grid-row:2/span 5;align-self:center}
   .flw-tgl .catat{margin-top:-4px !important}
 }
+@media(max-height:500px) and (min-width:520px) and (max-width:639px){.flw-tgl .isi{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px 14px}.av-app .flw .flw-tgl .bidang button.geser{width:28px}}
 @media(pointer:coarse){html:has(.flw-tgl[open]){overflow:hidden}}
 .flw-daftar input{height:30px;padding:0 8px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);color:var(--text);font-size:11px}
 .av-app .flw .flw-alat>.pilih{flex:1 1 100px;min-width:0;max-width:180px;padding:0 6px 0 8px !important}

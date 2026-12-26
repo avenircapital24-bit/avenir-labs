@@ -395,7 +395,7 @@ html[data-theme="light"] .terminal-page-wrapper .fs-table .sub-row td { backgrou
 .terminal-page-wrapper :is(.fs-btn-outline, .fs-select) { height: 30px !important; padding: 0 10px !important; font-size: 12px !important; border-radius: 4px !important; }
 /* Profile: judul kartu seukuran judul kartu modul lain */
 .terminal-page-wrapper #v-profile #pfIdent { display: none; }
-@media (min-width: 1024px) { .terminal-page-wrapper #v-profile #pfBody.profile-content > :is(.profile-company, .profile-management) { grid-row: 1; } }
+@media (min-width: 1024px) { .terminal-page-wrapper #v-profile #pfBody.profile-content > :is(.profile-company, .profile-management) { grid-row: 2; } }
 .terminal-page-wrapper #v-profile section { background: var(--tr-muka) !important; border: 1px solid var(--tr-tepi) !important; border-radius: var(--tr-r) !important; padding: 14px 12px !important; }
 /* daftar panjang (anak usaha, direksi, komisaris) jadi beberapa kolom, lalu digeser di dalam kartu */
 .terminal-page-wrapper #v-profile .profile-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); column-gap: 24px; max-height: 440px; overflow-y: auto; overscroll-behavior: contain; }

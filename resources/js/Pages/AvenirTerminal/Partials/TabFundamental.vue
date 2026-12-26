@@ -431,13 +431,14 @@ function showFullSummaryModal() {
           </div>
 
 <div class="card min-w-0 tg-12" id="sankeyCard">
-          <div class="chd flex items-baseline gap-3">
+          <div class="chd flex items-baseline flex-wrap gap-3">
             <div class="chd-left">
               <div class="t">
                 Arus Laba Rugi<Keterangan nama="Arus Laba Rugi"><p>Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak.</p></Keterangan>
               </div>
             </div>
             <div class="sk-per ml-auto text-[11.5px] text-[#8BA092]" id="snkPer"></div>
+            <span class="ch-grp ft-tabs" id="snkBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
           </div>
           <div id="snkHead" class="vl-kpis"></div>
           <div id="sankeyChartContainer" class="w-full min-w-0 overflow-hidden mt-1.5 select-none">

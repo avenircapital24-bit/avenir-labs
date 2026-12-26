@@ -3,6 +3,11 @@
     <div class="profile-content" id="pfBody">
       <div id="pfIdent" class="profile-identity"></div>
 
+      <section class="profile-summary" aria-labelledby="pf-summary-title">
+        <div class="profile-section-header"><h2 id="pf-summary-title">Ringkasan</h2><p id="pfSummaryDate"></p></div>
+        <dl id="pfSummary"></dl>
+      </section>
+
       <section class="profile-company" aria-labelledby="pf-company-title">
         <h2 id="pf-company-title">Profil Perusahaan</h2>
         <div id="pfCoDesc"></div>
@@ -50,6 +55,11 @@
         <h2 id="pf-ubo-title">Pemilik Manfaat Akhir (UBO) &amp; Struktur Pengendali</h2>
         <p id="pfUboMeta"></p>
         <div id="pfUboContent"></div>
+      </section>
+
+      <section aria-labelledby="pf-peers-title">
+        <div class="profile-section-header"><h2 id="pf-peers-title">Peer Sub-Industri</h2><p id="pfPeersInfo"></p></div>
+        <div id="pfPeers"></div>
       </section>
 
       <section aria-labelledby="pf-ownership-title">
@@ -110,6 +120,20 @@
 #v-profile .profile-section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 #v-profile #pfOwnEmpty:empty { display: none; }
 #v-profile .profile-ownership-table { overflow-x: auto; }
+#v-profile #pfSummary { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 1px; margin: 0; border: 1px solid var(--border-soft); border-radius: 4px; background: var(--border-soft); overflow: hidden; }
+#v-profile #pfSummary > div { padding: 8px 10px; background: var(--panel); }
+#v-profile #pfSummary dt, #v-profile #pfSummary small { display: block; color: var(--text-dim); font-size: 10.5px; font-weight: 400; }
+#v-profile #pfSummary dd { margin: 1px 0; color: var(--text); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#v-profile :is(#pfSummaryDate, #pfPeersInfo) { margin: 0; color: var(--text-dim); font-size: 12px; }
+#v-profile .pf-peer { display: grid; grid-template-columns: minmax(0, 1fr) 84px 52px 52px; gap: 8px; align-items: center; width: 100%; min-height: 36px; padding: 0 6px; border: 0; border-top: 1px solid var(--border-soft); background: none; color: var(--text); font: 400 12.5px/1.3 var(--font-sans); text-align: right; font-variant-numeric: tabular-nums; cursor: pointer; }
+#v-profile .pf-peer > :first-child { overflow: hidden; color: var(--text-dim); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+#v-profile .pf-peer b { margin-right: 6px; color: var(--text); font-weight: 600; }
+#v-profile .pf-peer.kepala { min-height: 26px; border: 0; color: var(--text-dim); font-size: 11px; cursor: default; }
+#v-profile .pf-peer.ini { background: var(--panel-alt); cursor: default; }
+#v-profile .pf-peer.ini b { color: var(--green); }
+@media (hover: hover) { #v-profile button.pf-peer:hover { background: var(--panel-alt); } }
+#v-profile :is(.pf-peer, .pf-peer-semua):focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+#v-profile .pf-peer-semua { width: 100%; min-height: 36px; border: 0; border-top: 1px solid var(--border-soft); background: none; color: var(--green); font: 600 12px var(--font-sans); cursor: pointer; }
 #v-profile [hidden] { display: none !important; }
 #v-profile .profile-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 10px 20px; margin: 12px 0; }
 #v-profile .profile-facts dt { color: var(--text-dim); font-size: 11px; }
@@ -146,6 +170,7 @@
 @media (min-width: 1024px) {
   #v-profile #pfBody.profile-content { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   #v-profile .profile-content > * { grid-column: 1 / -1; }
+  #v-profile #pfSummary { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #v-profile .profile-content > .profile-company { grid-column: 1; grid-row: 2; }
   #v-profile .profile-content > .profile-management { grid-column: 2; grid-row: 2; }
   #v-profile .profile-content > section { background: var(--panel); border: 1px solid var(--border-soft); border-radius: 4px; }
