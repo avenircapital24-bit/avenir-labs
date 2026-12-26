@@ -2958,7 +2958,7 @@ function wireGrp() {
 }
 
 /* ---------- PERSISTENSI GAMBAR CHART PER USER & SIMBOL ---------- */
-const CHDRAW = { cache: {}, ind: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, rev: {}, persist: false };
+const CHDRAW = { cache: {}, ind: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, rev: {}, awal: {}, persist: false };
 const drIso = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''));
 const drTfScale = tf => tf === 'W' ? 5 : (tf === 'M' ? 21 : 1);
 function drIsoDates(ds) { return Array.isArray(ds) && ds.length > 1 && drIso(ds[0]) && drIso(ds[ds.length - 1]); }
@@ -3019,6 +3019,7 @@ function chDrawLoad(sym) {
     .then(res => {
       if (!res || !res.success) throw new Error('Invalid response');
       CHDRAW.cache[sym] = Array.isArray(res.drawings) ? res.drawings : [];
+      chGabungAwal(sym);
       if (!CHDRAW.ind) CHDRAW.ind = {};
       if (CHDRAW.ind[sym] === undefined) {
         CHDRAW.ind[sym] = (res.indicators && typeof res.indicators === 'object' && Array.isArray(res.indicators.items))
@@ -3042,6 +3043,14 @@ function chDrawLoad(sym) {
       delete CHDRAW.loading[sym];
     });
   return CHDRAW.loading[sym];
+}
+/* Gambar yang dibuat sebelum gambar tersimpan selesai dimuat disatukan dengan yang tersimpan, bukan ditimpa. */
+function chGabungAwal(sym) {
+  if (AVC && !CHDRAW.persist && String(CH.sym || '').toUpperCase() === sym) chOnDraws('awal');
+  const awal = CHDRAW.awal[sym]; delete CHDRAW.awal[sym];
+  if (!awal || !awal.length) return;
+  CHDRAW.cache[sym] = CHDRAW.cache[sym].concat(awal).slice(-100);
+  chDrawSave(sym);
 }
 function chDrawFlush(sym, keepalive) {
   clearTimeout(CHDRAW.timers[sym]);
@@ -3100,23 +3109,11 @@ function chDrawFlushPending(sym) {
   const s = String(sym || (typeof CH !== 'undefined' && CH.sym) || '').toUpperCase();
   if (s && CHDRAW.timers[s]) return chDrawFlush(s, false);
 }
-function chSyncDraws() {
-  if (!AVC) return;
-  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase();
-  const ok = CH.show === 'emiten' && sym && s && drIsoDates(s.dates);
-  if (!ok) { CHDRAW.persist = false; AVC.setDraws([]); return; }
-  const master = CHDRAW.cache[sym];
-  if (master === undefined) {
-    CHDRAW.persist = false;
-    AVC.setDraws([]);
-    if (!CHDRAW.failed[sym] || (Date.now() - CHDRAW.failed[sym] > 5000)) {
-      chDrawLoad(sym).then(() => { if (AVC && String(CH.sym || '').toUpperCase() === sym && CHDRAW.cache[sym] !== undefined) chSyncDraws(); });
-    }
-    return;
-  }
+/* Gambar tersimpan (tanggal dan harga) menjadi gambar di layar; yang di luar data ikut dibawa sebagai `hid`. */
+function chTampilkan(daftar, dates) {
   const vis = [], hid = [];
-  master.forEach(g => {
-    const pts = (g.pts || []).map(a => drFromAnchor(a, s.dates, CH.tf));
+  daftar.forEach(g => {
+    const pts = (g.pts || []).map(a => drFromAnchor(a, dates, CH.tf));
     if (pts.length && pts.every(Boolean)) {
       const v = { type: g.type, color: g.color, text: g.text, pts };
       if (g.w) v.w = g.w;
@@ -3127,14 +3124,31 @@ function chSyncDraws() {
     }
     else hid.push(g);
   });
+  return { vis, hid };
+}
+function chSyncDraws() {
+  if (!AVC) return;
+  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase();
+  const ok = CH.show === 'emiten' && sym && s && drIsoDates(s.dates);
+  if (!ok) { CHDRAW.persist = false; AVC.setDraws([]); return; }
+  const master = CHDRAW.cache[sym];
+  if (master === undefined) {
+    CHDRAW.persist = false;
+    AVC.setDraws(chTampilkan(CHDRAW.awal[sym] || [], s.dates).vis);
+    if (!CHDRAW.failed[sym] || (Date.now() - CHDRAW.failed[sym] > 5000)) {
+      chDrawLoad(sym).then(() => { if (AVC && String(CH.sym || '').toUpperCase() === sym && CHDRAW.cache[sym] !== undefined) chSyncDraws(); });
+    }
+    return;
+  }
+  const { vis, hid } = chTampilkan(master, s.dates);
   CHDRAW.hidden[sym] = hid;
   CHDRAW.persist = true;
   AVC.setDraws(vis);
 }
 function chOnDraws(reason) {
-  if (!CHDRAW.persist || !AVC) return;
-  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase();
-  if (!s || !sym) return;
+  if (!AVC) return;
+  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase(), menunggu = !CHDRAW.persist;
+  if (!s || !sym || (menunggu && (CH.show !== 'emiten' || !drIsoDates(s.dates) || AVC.state.cacheKey !== CH.sym + '|' + CH.tf))) return;   // jangan sampai gambar emiten sebelumnya ikut
   if (reason === 'clear') CHDRAW.hidden[sym] = [];
   const vis = AVC.draws().filter(g => g.pts && g.pts.length && (g.type !== 'text' || g.text)).map(g => {
     let pts = g.pts;
@@ -3151,6 +3165,7 @@ function chOnDraws(reason) {
     if (g.text) o.text = String(g.text).slice(0, 200);
     return o;
   });
+  if (menunggu) { CHDRAW.awal[sym] = vis; return; }   // yang tersimpan belum datang: ditahan dulu, disatukan di chGabungAwal
   CHDRAW.cache[sym] = (CHDRAW.hidden[sym] || []).concat(vis).slice(-100);
   chDrawSave(sym);
 }
@@ -7318,8 +7333,8 @@ const IND_DEFS = {
   medpx: {name:'Median Price',          cat:'Teknikal', pane:'price', p:[], color:'#9aa5b1'},
   typpx: {name:'Typical Price',         cat:'Teknikal', pane:'price', p:[], color:'#9aa5b1'},
   avgpx: {name:'Average Price',         cat:'Teknikal', pane:'price', p:[], color:'#9aa5b1'},
-  zigzag: {name:'ZigZag', cat:'Teknikal', pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#9aa5b1', abbr:'ZZ', group:'Tren', desc:'Garis penghubung puncak dan lembah, mengabaikan ayunan kecil'},
-  pola: {name:'Pola Chart', cat:'Teknikal', pop:1, pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#e0a940', abbr:'POLA', group:'Tren', desc:'Penanda double bottom, head and shoulders, dan pola lain saat terkonfirmasi'},
+  zigzag: {name:'ZigZag', cat:'Teknikal', pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#9aa5b1', abbr:'ZZ', group:'Tren', desc:'Garis penghubung puncak dan lembah. Titiknya masih bisa berubah saat ada harga baru'},
+  pola: {name:'Pola Chart', cat:'Teknikal', pop:1, pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#e0a940', abbr:'POLA', group:'Tren', desc:'Penanda double bottom, head and shoulders, dan pola lain. Muncul terlambat dan masih bisa berubah saat ada harga baru'},
   rsline:{name:'RS Line vs Pasar',      cat:'Teknikal', pane:'price', p:[], color:'#ff9f43'},
   idxsec:{name:'Indeks Sektor',         cat:'Indeks', pop:1, pane:'price', p:[], color:'#4dd0e1'},
   idxihsg:{name:'IHSG',                 cat:'Indeks', pane:'price', p:[], color:'#f78fb3'},
