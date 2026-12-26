@@ -151,6 +151,11 @@ class Ai extends Modul
         $tanggal = app(Sesi::class)->terakhir();
         $kunci = 'cms.proyeksi.cakupan.'.now()->toDateString().'.'.$tanggal;
         $emiten = $tanggal ? cache()->remember($kunci, now()->addMinutes(max(1, (int) config('cms.cache_menit'))), fn () => collect(Setelan::CAKUPAN)->map(fn ($n, $k) => count(Setelan::emiten($k, $tanggal)))->all()) : array_fill_keys(array_keys(Setelan::CAKUPAN), 0);
+        $rentang = $tanggal ? cache()->remember($kunci.'.rentang', now()->addMinutes(max(1, (int) config('cms.cache_menit'))), function () {
+            $d = array_slice(app(Sesi::class)->daftar(), -20);
+
+            return [count(array_intersect($d, Sesi::tanpaRentang($d[0], end($d)))), count($d)];
+        }) : [0, 0];
         $r = DB::table('proyeksi_harga')->where('created_at', '>=', now()->startOfMonth())->selectRaw("COUNT(*) as n, SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END) as jadi, SUM(CASE WHEN status = 'ditolak' THEN 1 ELSE 0 END) as tolak, SUM(CASE WHEN status = 'gagal' THEN 1 ELSE 0 END) as gagal")->first();
         $rata = DB::table('proyeksi_harga')->where('model', $s['model'])->whereIn('status', ['selesai', 'ditolak'])->where('created_at', '>=', now()->subDays(30))->avg('biaya_usd');
 
@@ -158,6 +163,7 @@ class Ai extends Modul
             'kunci' => app(OpenRouterService::class)->isConfigured(), 'tanggal' => $this->data->hari($tanggal), 'emiten' => $emiten, 'pilihan' => Setelan::CAKUPAN,
             'daftarModel' => collect(config('proyeksi.model'))->map(fn ($m, $k) => ['id' => $k] + $m)->values()->all(), 'hargaDibaca' => $this->data->hari(config('proyeksi.harga_dibaca')),
             'terpakai' => round(AgenProyeksi::terpakai(), 4), 'n' => (int) $r->n, 'jadi' => (int) $r->jadi, 'tolak' => (int) $r->tolak, 'gagal' => (int) $r->gagal, 'rata' => $rata === null ? null : (float) $rata,
+            'rentangKosong' => $rentang[0], 'rentangSesi' => $rentang[1], 'rentangKurang' => $rentang[0] > config('proyeksi.maks_tanpa_rentang.rusak') * $rentang[1],
             'perkiraan' => AgenProyeksi::PERKIRAAN, 'maksKeluar' => config('proyeksi.maks_token_keluar'), 'rekam' => app(RekamJejak::class)->ringkas(), 'minDinilai' => config('proyeksi.min_dinilai'), 'aturanLewat' => now()->toDateString() > config('proyeksi.aturan_sampai'),
             'akhir' => DB::table('proyeksi_harga')->orderByDesc('id')->limit(12)->get(['kode', 'tanggal', 'status', 'gagal', 'biaya_usd', 'model'])->map(fn ($x) => ['kode' => $x->kode, 'day' => $this->data->hari($x->tanggal), 'status' => $x->status, 'sebab' => (string) $x->gagal, 'biaya' => (float) $x->biaya_usd, 'model' => $x->model])->all(),
         ];

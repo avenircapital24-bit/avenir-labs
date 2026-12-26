@@ -18,6 +18,9 @@ class Teknikal
     /** Satu tingkat condong menggeser titik tengah sebesar ini kali volatilitas horizonnya */
     private const GESER = 0.25;
 
+    /** Hari yang rentangnya hilang, per tanggal. Dibaca sekali untuk semua emiten. */
+    private array $rusak = [];
+
     /** @return array{ok: false, sebab: string}|array{ok: true, ...} */
     public function untuk(string $kode, string $tanggal): array
     {
@@ -31,11 +34,15 @@ class Teknikal
             return ['ok' => false, 'sebab' => "Tercatat di Papan $papan, yang punya batas harga sendiri. Kalau sudah pindah, perbarui papannya di Profil Emiten"];
         }
 
-        return $this->hitung($rows->map(function ($r) {
+        $rusak = array_flip($this->rusak[$tanggal] ??= Sesi::tanpaRentang(date('Y-m-d', strtotime($tanggal.' -400 days')), $tanggal));
+
+        return $this->hitung($rows->map(function ($r) use ($rusak) {
             $c = (float) $r->close;
 
             // foreign_net dicatat dalam lembar saham, jadi dikali harga penutupannya
-            return AksiKorporasi::baris($r) + ['h' => max($c, (float) $r->high ?: $c), 'l' => min($c, (float) $r->low ?: $c), 'v' => (float) $r->volume, 'n' => (float) ($r->value ?: $c * $r->volume), 'f' => $r->foreign_net === null ? null : $r->foreign_net * $c];
+            return AksiKorporasi::baris($r) + ['h' => max($c, (float) $r->high ?: $c), 'l' => min($c, (float) $r->low ?: $c), 'v' => (float) $r->volume, 'n' => (float) ($r->value ?: $c * $r->volume), 'f' => $r->foreign_net === null ? null : $r->foreign_net * $c,
+                'rusak' => isset($rusak[substr((string) $r->date, 0, 10)]),
+                'polos' => (float) $r->high <= max((float) $r->open, $c) && ((float) $r->low <= 0 || (float) $r->low >= min((float) $r->open ?: $c, $c))];
         })->all(), $papan);
     }
 
@@ -73,6 +80,20 @@ class Teknikal
         $nilai = $rata(array_column(array_slice($b, -20), 'n'));
         if ($nilai < config('proyeksi.min_nilai_harian')) {
             return ['ok' => false, 'sebab' => 'Transaksinya terlalu sepi'];
+        }
+        // 20 sesi menentukan ATR, 120 sesi menentukan level
+        $maks = config('proyeksi.maks_tanpa_rentang');
+        foreach ([20, 120] as $k) {
+            $akhir = array_slice($b, -$k);
+            $polos = array_filter($akhir, fn ($x) => $x['polos'] ?? false);
+            $rusak = count(array_filter($polos, fn ($x) => $x['rusak']));
+            if ($rusak > $maks['rusak'] * count($akhir)) {
+                return ['ok' => false, 'sebab' => "Data harga tertinggi dan terendah belum ada di $rusak dari ".count($akhir).' sesi terakhir, jadi kisarannya akan terlalu sempit'];
+            }
+            // Bukan salah unggahannya: sahamnya sendiri yang hampir selalu ditutup di harga tertinggi atau terendahnya
+            if (count($polos) > $maks['emiten'] * count($akhir)) {
+                return ['ok' => false, 'sebab' => 'Harganya hampir tidak bergerak dalam sehari di '.count($polos).' dari '.count($akhir).' sesi terakhir, jadi kisarannya tidak bisa dihitung dengan wajar'];
+            }
         }
 
         $ret = [];
@@ -129,6 +150,10 @@ class Teknikal
         $a = null;
         $tr = [];
         for ($i = 1; $i < count($b); $i++) {
+            // Hari yang rentangnya hilang tidak ikut, supaya tidak menyempitkan rata-ratanya
+            if ($b[$i]['rusak'] ?? false) {
+                continue;
+            }
             $x = max($b[$i]['h'] - $b[$i]['l'], abs($b[$i]['h'] - $b[$i - 1]['c']), abs($b[$i]['l'] - $b[$i - 1]['c']));
             if ($a === null) {
                 $tr[] = $x;

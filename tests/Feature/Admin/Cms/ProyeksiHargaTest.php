@@ -477,6 +477,63 @@ class ProyeksiHargaTest extends CmsTestCase
         $this->assertEqualsWithDelta($h['harga'], (float) $n->harga, 5);
     }
 
+    public function test_hari_tanpa_harga_tertinggi_dan_terendah_ditolak(): void
+    {
+        $this->nyala(['cakupan' => 'manual']);
+        $this->ai($this->balasan());
+        $cek = fn (string $k = 'UJIA') => app(Teknikal::class)->untuk($k, '2026-12-22');
+        $panel = fn () => $this->actingAs($this->admin)->getJson('/admin/cms/menu/ai')->assertOk();
+        $panel()->assertJsonPath('proyeksi.rentangKurang', false)->assertJsonPath('proyeksi.rentangKosong', 0);
+        // Seperti hasil unggahan yang kolomnya hilang: buka dari penutupan sebelumnya, tertinggi dan terendah dari keduanya
+        $polos = function (int $n, int $lewati = 0) {
+            foreach (['UJIA', 'UJIB'] as $k) {
+                foreach (DB::table('stock_prices')->where('kode', $k)->orderByDesc('date')->skip($lewati)->limit($n)->get() as $r) {
+                    $buka = $r->close - 5;
+                    DB::table('stock_prices')->where('id', $r->id)->update(['open' => $buka, 'high' => $r->close, 'low' => $buka]);
+                }
+            }
+        };
+        $asli = $cek();
+        $polos(8);
+        $this->assertTrue($cek()['ok'], 'delapan dari dua puluh masih boleh');
+        $this->assertEqualsWithDelta($asli['atr'], $cek()['atr'], $asli['atr'] * 0.05, 'hari yang rusak tidak menyempitkan ATR');
+        $polos(9);
+        $this->assertStringContainsString('belum ada di 9 dari 20 sesi', $cek()['sebab']);
+        cache()->flush();
+        $panel()->assertJsonPath('proyeksi.rentangKurang', true)->assertJsonPath('proyeksi.rentangKosong', 9)->assertJsonPath('proyeksi.rentangSesi', 20);
+        $r = $this->lakukan('proyeksi.jalan', ['kode' => 'UJIA'])->assertStatus(409);
+        $this->assertStringContainsString('tertinggi dan terendah belum ada', $r->getContent());
+        $this->nyala();
+        $this->artisan('proyeksi:harian')->assertSuccessful();
+        Http::assertNothingSent();
+        $this->assertSame(0, DB::table('proyeksi_harga')->count());
+
+        // 20 sesi terakhir sudah diperbaiki, tapi sesi sebelumnya yang dipakai mencari level belum
+        DB::table('stock_prices')->update(['high' => DB::raw('close * 1.01'), 'low' => DB::raw('close * 0.99'), 'open' => DB::raw('close')]);
+        $polos(50, 20);
+        $this->assertStringContainsString('50 dari 120 sesi', $cek()['sebab']);
+        DB::table('stock_prices')->update(['open' => null, 'high' => null, 'low' => null]);
+        $this->assertStringContainsString('20 dari 20 sesi', $cek()['sebab']);
+    }
+
+    public function test_saham_yang_memang_jarang_bergerak_tidak_disebut_datanya_rusak(): void
+    {
+        $cek = fn () => app(Teknikal::class)->untuk('UJIA', '2026-12-22');
+        // Dua emiten ramai lain normal, jadi harinya tidak rusak. UJIA sendiri tertinggi dan terendahnya sama.
+        $this->harga('UJIC', '2026-12-22', 150, 3000);
+        $datar = fn (int $n) => DB::table('stock_prices')->whereIn('id', DB::table('stock_prices')->where('kode', 'UJIA')->orderByDesc('date')->limit($n)->pluck('id'))->update(['open' => DB::raw('close'), 'high' => DB::raw('close'), 'low' => DB::raw('close')]);
+        $datar(12);
+        $this->assertTrue($cek()['ok'], 'sebagian sesi datar masih dihitung dengan rentang aslinya');
+        $datar(15);
+        $this->assertStringContainsString('hampir tidak bergerak dalam sehari di 15 dari 20 sesi', $cek()['sebab']);
+        $this->assertStringNotContainsString('Data harga', $cek()['sebab']);
+        // Yang transaksinya sepi mendapat alasan sepi, bukan alasan data
+        DB::table('stock_prices')->where('kode', 'UJIA')->update(['value' => 1000]);
+        $this->assertStringContainsString('sepi', $cek()['sebab']);
+        // Emiten sepi yang datar tidak membuat harinya dianggap rusak
+        $this->assertTrue(app(Teknikal::class)->untuk('UJIB', '2026-12-22')['ok']);
+    }
+
     public function test_saham_yang_berhenti_diperdagangkan_diberi_tanda(): void
     {
         $this->nyala();
