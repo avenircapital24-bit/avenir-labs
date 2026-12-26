@@ -55,6 +55,21 @@ function judul(s) {
   return ['—', f === 'netral' ? REDUP : FASE[f][0], nama];
 }
 
+/** Versi pendek untuk layar: satu status dan satu kalimat. Bacaan lengkapnya tetap di `judul` dan `kalimat`. */
+function pendek(s) {
+  const { jenis: j, net, ubahHarga: u } = s.baca, f = s.kini.fase, jual = JUAL.includes(f), beli = BELI.includes(f), nama = FASE[f][1], pct = v => Math.round(Math.abs(v) * 100) + '% ADV';
+  const status = j === 'pindah' ? 'Barang berpindah ke pembeli besar' : j === 'pembeli' && !beli ? 'Pembeli besar masuk' : j === 'akumulasi' && jual ? 'Akumulasi big money'
+    : j === 'antar' ? 'Perpindahan antar pemain besar' : j === 'distribusi' ? 'Distribusi' : j === 'berkurang' && jual ? 'Big money berkurang' : `Fase ${nama.toLowerCase()}`;
+  if (u == null) return { status, inti: skenario(s.kini) };
+  const h = Math.abs(u) < 0.0005 ? 'harga tetap' : `harga ${u > 0 ? 'naik' : 'turun'} ${persen(Math.abs(u))}`, arus = Math.abs(net) < 0.05 ? 'Big money hampir seimbang' : `Big money net ${net > 0 ? 'beli' : 'jual'} ${pct(net)}`;
+  const inti = {
+    pindah: `Big money lama net jual ${pct(net)}, pembeli besar menampung.`, pembeli: `${persen(s.tampung.beli, 0)} net beli dari transaksi besar, ${h}.`,
+    antar: `Pembeli dan penjual sama-sama bertransaksi besar, ${h}.`, berkurang: beli ? `Tetapi big money net jual ${pct(net)} dalam 20 sesi.` : `${arus}, belum dikonfirmasi harga.`,
+    'naik-tanpa': `${beli ? 'Tetapi harga' : 'Harga'}${h.slice(5)} tanpa jejak pembeli besar.`, 'turun-tanpa': `${h[0].toUpperCase() + h.slice(1)} tanpa jejak penjual besar.`,
+  }[j] ?? `${arus}, ${h} dalam 20 sesi.`;
+  return { status, inti };
+}
+
 export function teksSmartMoney(s) {
   const { R, P, kini: k, tampung: t, n } = s, harga = P.c[k.i], [panah, warna, kepala] = judul(s), g = gabungan(s), arah = arahSeri(R.map(r => r.lpm));
   const jml = (a, x) => a.reduce((q, r) => q + (r.g[x] ?? 0), 0), w20 = R.slice(-20), sisi = { as: jml(w20, 'as') / k.adv, ri: jml(w20, 'ri') / k.adv, bm: k.net20 / k.adv };
@@ -62,26 +77,26 @@ export function teksSmartMoney(s) {
     ? ` Sisi lawan 20 sesi: institusi asing net ${sisi.as < 0 ? 'jual' : 'beli'} ${Math.round(Math.abs(sisi.as) * 100)}% ADV (${rupiah(jml(w20, 'as'))})${Math.abs(sisi.ri) >= 0.1 ? `, ritel ${sisi.ri > 0 ? 'menampung' : 'melepas'} ${Math.round(Math.abs(sisi.ri) * 100)}% ADV` : ''}, big money ${adv(sisi.bm)}.` : '';
 
   const DOW = { naik: 'HH dan HL (naik)', turun: 'LH dan LL (turun)', 'patah-naik': 'struktur naik rusak', 'patah-turun': 'struktur turun patah', campur: 'campuran' };
-  const struktur = { nama: 'Struktur harga', nilai: { naik: '↑ Tren naik', turun: '↓ Tren turun', transisi: '— Transisi' }[k.trenMA], warna: { naik: HIJAU, turun: MERAH }[k.trenMA], baris: [
+  const struktur = { nama: 'Struktur harga', inti: k.m20 ? `${harga >= k.m20 ? 'Di atas' : 'Di bawah'} MA20 ${nol(k.m20)}` : `Harga ${nol(harga)}`, nilai: { naik: '↑ Tren naik', turun: '↓ Tren turun', transisi: '— Transisi' }[k.trenMA], warna: { naik: HIJAU, turun: MERAH }[k.trenMA], baris: [
     `Harga ${nol(harga)}${k.m20 ? ` ${harga >= k.m20 ? '>' : '<'} MA20 ${nol(k.m20)}` : ''}${k.m60 ? `, MA20 ${k.m20 >= k.m60 ? '>' : '<'} MA60 ${nol(k.m60)}` : ''}`,
     k.silang && `${k.silang.t} cross ${tanggal(k.silang.d)}`,
     `Dow: ${DOW[k.dow.st]}${k.dow.L ? `, swing low ${nol(k.dow.L.p)}` : ''}${k.dow.H ? `, swing high ${nol(k.dow.H.p)}` : ''}` ] };
 
   const m30 = Math.min(30, n), tipis = s.baca.tipis;
-  const tren = { nama: 'Tren LPM', nilai: `${{ naik: '↑ Naik', turun: '↓ Turun', datar: '— Datar' }[arah]} ${m30} sesi${tipis ? ' (tipis)' : ''}`, warna: tipis ? null : { naik: HIJAU, turun: MERAH }[arah], baris: [
+  const tren = { nama: `Tren LPM ${m30} sesi`, inti: arah === 'naik' && k.trenMA === 'turun' ? 'Beda arah dari harga' : `Harga ${k.kondisi === 'sideways' ? 'sideways' : k.kondisi ? persenTanda(k.ubah30) : '-'}`, nilai: `${{ naik: '↑ Naik', turun: '↓ Turun', datar: '— Datar' }[arah]}${tipis ? ' (tipis)' : ''}`, warna: tipis ? null : { naik: HIJAU, turun: MERAH }[arah], baris: [
     `Harga ${m30} sesi ${k.kondisi === 'sideways' ? 'sideways' : k.kondisi ? persenTanda(k.ubah30) : '-'}, net beli ${s.beli20} dari 20 sesi`,
     arah === 'naik' && k.trenMA === 'turun' && { teks: 'Berlawanan dengan arah harga', warna: KUNING } ] };
 
   const kd = k.g.kd, cari = x => kd.filter(q => q.endsWith(x)).slice(0, 3).map(huruf).join(', '), beli = cari('+'), jual = cari('-'), besar = kd[0];
   const takSelaras = besar && k.g.nb > 1 && k.pindah < 50 && ((k.hari === 'jual' && k.g.np > k.g.nb / 2) || (k.hari === 'beli' && k.g.np < k.g.nb / 2));
-  const kini = { nama: 'Intensitas hari ini', nilai: k.hari === 'diam' ? 'Tidak ada transaksi big money' : `${{ beli: 'Net beli', jual: 'Net jual', seimbang: 'Seimbang' }[k.hari]} ${persenTanda(k.bp, 0)} ADV`, warna: { beli: HIJAU, jual: MERAH }[k.hari], broker: kd.slice(0, 6).map(x => ({ kode: huruf(x), beli: x.endsWith('+') })), baris: [
+  const kini = { nama: 'Intensitas hari ini', inti: `Aktivitas ${rasio(k.intensitas)} biasa`, nilai: k.hari === 'diam' ? 'Tidak ada transaksi big money' : `${{ beli: 'Net beli', jual: 'Net jual', seimbang: 'Seimbang' }[k.hari]} ${Math.abs(k.bp) < 0.005 ? '0%' : persenTanda(k.bp, 0)} ADV`, warna: { beli: HIJAU, jual: MERAH }[k.hari], broker: kd.slice(0, 6).map(x => ({ kode: huruf(x), beli: x.endsWith('+') })), baris: [
     `Aktivitas ${rasio(k.intensitas)} biasa, ${k.g.np} dari ${k.g.nb} broker net beli`,
     `5 sesi: net ${persenTanda(k.net5, 0)} ADV`,
     beli && jual && (k.pindah >= 50 ? `±${nol(k.pindah)} lot pindah tangan antar big money (${jual} ke ${beli})` : `Penjual: ${jual}. Penampung: ${beli}`),
     takSelaras && `Nilai terbesar dari ${huruf(besar)} (${besar.endsWith('+') ? 'beli' : 'jual'})` ] };
 
   const pb = t.beli, pj = t.jual;
-  const tampung = { nama: 'Penampung 20 sesi', nilai: `Pola besar ${persen(pb, 0)}`, warna: pb >= 0.5 ? HIJAU : null, baris: [
+  const tampung = { nama: 'Penampung 20 sesi', inti: pj == null ? '' : `Sisi jual ${persen(pj, 0)}`, nilai: `Pola besar ${persen(pb, 0)}`, warna: pb >= 0.5 ? HIJAU : null, baris: [
     `Net beli dari broker dengan nilai per transaksi ≥2× kebiasaannya ${persen(pb, 0)}, net jual pola serupa ${persen(pj, 0)}`,
     t.penyumbang.length > 0 && `Penyumbang dari total net beli: ${t.penyumbang.map(x => `${x.kode} ${Math.round(x.porsi * 100)}%`).join(', ')}`,
     t.serentak != null && `Serentak ≥3 broker: ${t.serentak} dari 20 hari (biasanya ±${t.biasa.toLocaleString('id-ID', { maximumFractionDigits: 1 })})`,
@@ -90,12 +105,12 @@ export function teksSmartMoney(s) {
   const d = k.dte, ada = k.inv > 0, lalu = R[Math.max(0, n - 6)];
   const isi = { naik: 'inventory bertambah', turun: 'inventory berkurang', datar: 'inventory stabil' }[k.trenInv];
   const lama = k.trenDte === 'turun' && k.trenInv !== 'turun' ? ', waktu keluar memendek karena volume naik' : k.trenDte === 'naik' && k.trenInv !== 'naik' ? ', waktu keluar memanjang karena volume turun' : '';
-  const beban = { nama: 'Beban inventory (DTE)', nilai: ada ? `±${hari(d.dasar)} hari` : '-', warna: ada && d.dasar >= 20 ? KUNING : null, baris: [
+  const beban = { nama: 'Beban inventory (DTE)', inti: ada ? (k.cost > 0 ? `Average cost ${nol(k.cost)}` : `Inventory ±${nol(k.inv)} lot`) : 'Tidak ada inventory', nilai: ada ? `±${hari(d.dasar)} hari` : '-', warna: ada && d.dasar >= 20 ? KUNING : null, baris: [
     ada && `Rentang ${hari(d.cepat)} sampai ${hari(d.lambat)} hari, 5 sesi lalu ±${hari(k.dteLalu ?? 0)}`,
     !ada ? 'Tidak ada inventory estimasi' : arah === 'turun' && d.dasar >= 20 && k.trenInv !== 'naik' ? 'Distribusi saat inventory masih berat, risiko dipantau' : arah === 'turun' && k.trenInv === 'turun' ? 'Pelepasan inventory terserap pasar' : isi[0].toUpperCase() + isi.slice(1) + lama,
     ada && `Inventory ±${nol(k.inv)} lot (${k.inv >= lalu.inv ? '+' : '−'}${nol(Math.abs(k.inv - lalu.inv))} lot dalam 5 sesi)`,
     ada && k.cost > 0 && `Average cost ${nol(k.cost)} (harga ${persenTanda(harga / k.cost - 1)})` ] };
 
-  return { panah, warna, judul: kepala, fase: FASE[k.fase][1], per: k.d, kalimat: g ? `Bacaan 20 sesi: ${g}.` : skenario(k) + lawan, tegas: !!g,
+  return { ...pendek(s), panah, warna, judul: kepala, fase: FASE[k.fase][1], per: k.d, kalimat: g ? `Bacaan 20 sesi: ${g}.` : skenario(k) + lawan, tegas: !!g,
     kotak: [struktur, tren, kini, tampung, beban].map(x => ({ ...x, baris: x.baris.filter(Boolean).map(b => (typeof b === 'string' ? { teks: b } : b)) })) };
 }

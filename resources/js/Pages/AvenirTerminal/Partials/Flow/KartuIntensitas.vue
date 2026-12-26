@@ -17,10 +17,10 @@ const r = computed(() => { const a = props.akhir + 1 - potongan.value.length; re
 const lonjak = v => (v == null ? '-' : v === Infinity ? 'baru' : rasio(v, 2));
 const angka = computed(() => [
   { nama: 'Broker aktif', nilai: String(r.value.baris.length) },
-  { nama: 'Porsi 5 teratas', nilai: persen(r.value.lima) },
-  { nama: 'Konsentrasi (HHI)', nilai: Math.round(r.value.hhi).toLocaleString('id-ID'), sub: r.value.kelas, jaga: r.value.hhi >= 2500 },
-  { nama: 'Tiket pasar', nilai: ringkas(r.value.tiket), sub: r.value.ubahTiket == null ? '' : `${persenTanda(r.value.ubahTiket, 0)} dari biasa` },
-  { nama: 'Intensitas pasar', nilai: rasio(r.value.pasar, 2), sub: 'dari biasa', jaga: r.value.pasar >= 1.5 },
+  { nama: 'Top 5', nilai: persen(r.value.lima) },
+  { nama: 'HHI', nilai: Math.round(r.value.hhi).toLocaleString('id-ID'), sub: r.value.kelas, jaga: r.value.hhi >= 2500 },
+  { nama: 'Tiket pasar', nilai: ringkas(r.value.tiket), sub: r.value.ubahTiket == null ? '' : persenTanda(r.value.ubahTiket, 0) },
+  { nama: 'Intensitas', nilai: rasio(r.value.pasar, 2), sub: 'biasa', jaga: r.value.pasar >= 1.5 },
 ]);
 
 /** Peta gelembung: 25 broker terbesar, sumbu datar log. Label dilewati kalau menimpa label yang lebih besar. */
@@ -50,12 +50,12 @@ function cari(e) {
       <FlowInfo nama="Intensitas Broker">
         <p>Profil aktivitas tiap broker pada rentang terpilih dibanding 20 sesi sebelumnya. Partisipasi adalah porsinya dari seluruh nilai beli dan jual. Beli adalah porsi beli dari transaksinya sendiri, di atas 50% berarti dominan beli.</p>
         <p>Tiket adalah nilai rata-rata per transaksi dibanding pasar, di atas 1× berarti transaksinya lebih besar dari rata-rata. Lonjakan adalah nilai hariannya dibanding kebiasaannya sendiri, "baru" berarti tidak aktif pada 20 sesi sebelumnya. Aktif adalah porsi hari broker itu bertransaksi.</p>
-        <p>HHI di bawah 1.500 berarti konsentrasi rendah, 1.500 sampai 2.500 sedang, di atasnya tinggi.</p>
+        <p>Top 5 adalah porsi lima broker terbesar. Tiket pasar dan intensitas pasar dibandingkan dengan kebiasaan 20 sesi sebelumnya. HHI di bawah 1.500 berarti konsentrasi rendah, 1.500 sampai 2.500 sedang, di atasnya tinggi.</p>
         <p>Di peta, makin ke kanan makin besar porsinya, makin ke atas makin dominan beli, dan makin besar gelembungnya makin besar tiketnya. Tahan gelembungnya untuk melihat angkanya.</p>
       </FlowInfo>
     </div>
-    <p class="flw-sub">{{ rentang(potongan[0].d, potongan.at(-1).d) }}, {{ potongan.length }} sesi</p>
-    <dl class="flw-angka lima"><div v-for="a in angka" :key="a.nama"><dt>{{ a.nama }}</dt><dd :class="{ jaga: a.jaga }">{{ a.nilai }}</dd><small v-if="a.sub">{{ a.sub }}</small></div></dl>
+    <p v-if="potongan.length > 1" class="flw-sub">{{ rentang(potongan[0].d, potongan.at(-1).d) }}, {{ potongan.length }} sesi</p>
+    <dl class="flw-ringkas"><div v-for="a in angka" :key="a.nama"><dt>{{ a.nama }}</dt><dd :class="{ jaga: a.jaga }">{{ a.nilai }}</dd><small v-if="a.sub">{{ a.sub }}</small></div></dl>
     <div ref="kotak" class="flw-peta">
       <svg v-if="peta" :width="lebar" :height="TINGGI" role="img" aria-label="Peta intensitas broker: porsi partisipasi dan porsi beli" @pointerdown="cari" @pointermove="cari" @pointerup="$event.pointerType === 'touch' && (tunjuk = null)" @pointercancel="tunjuk = null" @pointerleave="tunjuk = null" @contextmenu.prevent>
         <g v-for="v in [0, 0.25, 0.5, 0.75, 1]" :key="v"><line :x1="KIRI" :x2="lebar" :y1="peta.y(v)" :y2="peta.y(v)" :class="v === 0.5 ? 'tengah' : 'kisi'" /><text :x="KIRI - 5" :y="peta.y(v) + 3" text-anchor="end">{{ v * 100 }}%</text></g>

@@ -57,7 +57,7 @@ const kalender = computed(() => {
           <template v-if="p"><small>{{ p.h }}</small><template v-if="p.v"><b :class="p.v.nilai >= 0 ? 'naik' : 'turun'">{{ tanda(p.v.nilai) }}</b><em>{{ ringkas(Math.abs(p.v.lot)) }} lot</em><em>@{{ harga(p.v.rata) }}</em></template><em v-else>{{ p.ket }}</em></template>
         </div>
       </div>
-      <p class="flw-catat">{{ kalender.judul }}: net {{ tanda(kalender.nilai) }}, {{ tanda(kalender.lot) }} lot, dari {{ kalender.n }} hari aktif.</p>
+      <p class="flw-catat">Net sebulan {{ tanda(kalender.nilai) }}, {{ tanda(kalender.lot) }} lot, {{ kalender.n }} hari aktif</p>
     </template>
     <p v-else class="flw-kosong">Belum ada transaksi broker sampai tanggal ini.</p>
   </section>

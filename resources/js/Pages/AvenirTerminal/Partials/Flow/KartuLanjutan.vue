@@ -1,5 +1,5 @@
 <script setup>
-/** Enam analisis tambahan. Semuanya terbuka di awal; yang ditutup tidak ikut dihitung. */
+/** Enam analisis tambahan. Dua pertama terbuka di awal, sisanya dibuka dengan satu ketukan dan baru dihitung saat itu. */
 import { computed, reactive } from 'vue';
 import FlowGrafik from './FlowGrafik.vue';
 import FlowRentang from './FlowRentang.vue';
@@ -9,10 +9,10 @@ import { HIJAU, MERAH, TOSKA, UNGU, namaBroker, warnaBroker } from './warna';
 
 const props = defineProps({ data: { type: Object, required: true }, akhir: { type: Number, required: true } });
 const BAGIAN = [
-  ['asal', 'Asing vs Domestik', 'net kumulatif menurut asal broker'], ['golongan', 'Net per Golongan Broker', 'institusi, ritel, campuran'], ['netharga', 'Net Flow vs Harga', 'net harian broker asing dan harga'],
-  ['rotasi', 'Rotasi Broker', 'broker yang berbalik arah'], ['mikro', 'Mikrostruktur Aliran', 'konsentrasi, momentum, lead-lag'], ['analisis', 'Analisis', 'ringkasan pengumpul dan pelepas utama'],
+  ['asal', 'Asing vs Domestik', 'net kumulatif'], ['golongan', 'Net per Golongan Broker', 'institusi, ritel, campuran'], ['netharga', 'Net Flow vs Harga', 'net harian broker asing'],
+  ['rotasi', 'Rotasi Broker', 'yang berbalik arah'], ['mikro', 'Mikrostruktur Aliran', 'konsentrasi dan momentum'], ['analisis', 'Analisis', 'pengumpul dan pelepas utama'],
 ];
-const buka = reactive(Object.fromEntries(BAGIAN.map(([b]) => [b, true]))), lama = reactive({ asal: 'semua', golongan: 1, netharga: 'semua', rotasi: 'semua', mikro: 'semua', analisis: 1 });
+const buka = reactive(Object.fromEntries(BAGIAN.map(([b], i) => [b, i < 2]))), lama = reactive({ asal: 'semua', golongan: 1, netharga: 60, rotasi: 'semua', mikro: 'semua', analisis: 1 });
 const sesi = b => irisan(props.data.sesi, props.akhir, lama[b]);
 const arah = v => (v > 0 ? 'naik' : v < 0 ? 'turun' : '');
 const periode = b => { const s = sesi(b); return `${rentang(s[0].d, s.at(-1).d)}, ${s.length} sesi`; };
@@ -64,7 +64,7 @@ const ringkasnya = computed(() => { if (!buka.analisis) return null; const r = r
         </template>
         <div v-else-if="b === 'golongan'" class="flw-golongan">
           <div v-for="[n, v] in perGolongan.isi" :key="n" class="baris"><b>{{ n[0].toUpperCase() + n.slice(1) }}</b><span><i :class="arah(v)" :style="{ width: Math.abs(v) / perGolongan.besar * 50 + '%', [v < 0 ? 'right' : 'left']: '50%' }"></i></span><em :class="arah(v)">{{ tanda(v) }}</em></div>
-          <p class="flw-catat">Golongan dilihat dari nasabah utama broker, bukan data per investor. Jumlahnya selalu nol karena tiap pembelian punya penjual.</p>
+          <p class="flw-catat">Golongan dilihat dari nasabah utama broker, bukan data per investor.</p>
         </div>
         <template v-else-if="b === 'netharga'">
           <FlowGrafik :tanggal="netHarga.tgl" :panel="netHarga.panel" :baca="bacaNet" label="Net harian broker asing dan harga penutupan" />
