@@ -33,14 +33,14 @@ $isTradingDay = function () {
         ->exists();
 };
 
-// 2. Import file EOD Ringkasan Saham dari storage jika ada (Senin-Jumat jam 16:45 WIB)
+// 2. Import file EOD Ringkasan Saham 7 hari terakhir dari storage jika ada (Senin-Jumat jam 16:45 WIB)
 Schedule::command('eod:import-stored-files')
     ->weekdays()
     ->at('16:45')
     ->timezone('Asia/Jakarta');
 
 // 3. Rebuild Foreign Flow & Top Movers 1x sehari (Senin-Jumat jam 17:30 WIB)
-Schedule::command('deskbrief:rebuild-foreign-flow')
+Schedule::command('deskbrief:rebuild-foreign-flow --hari='.\App\Services\Harga\TulisHargaEod::HARI)
     ->weekdays()
     ->at('17:30')
     ->timezone('Asia/Jakarta')
