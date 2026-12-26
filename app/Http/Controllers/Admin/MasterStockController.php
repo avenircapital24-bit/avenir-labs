@@ -304,10 +304,13 @@ class MasterStockController extends Controller
      */
     public function apiList(Request $request)
     {
-        $query = DB::table('master_stocks')->select(
-            'code', 'name', 'sector', 'sub_industry_code', 'sub_industry',
-            'is_sharia', 'logo_url', 'fiscal_year_end', 'fs_date'
-        );
+        $query = DB::table('master_stocks')
+            ->where('code', 'not like', '^%')
+            ->where('code', '!=', 'IHSG')
+            ->select(
+                'code', 'name', 'sector', 'sub_industry_code', 'sub_industry',
+                'is_sharia', 'logo_url', 'fiscal_year_end', 'fs_date'
+            );
 
         if ($sector = $request->query('sector')) {
             $query->where('sector', $sector);

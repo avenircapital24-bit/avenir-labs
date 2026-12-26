@@ -68,17 +68,18 @@ class BuildTerminalDataCommand extends Command
             $now = now();
             foreach ($missingCodes as $mCode) {
                 $codeClean = strtoupper(trim(str_replace('.JK', '', $mCode)));
-                if (!empty($codeClean)) {
-                    $companyName = $tickerNameMap[$codeClean] ?? $codeClean;
-                    $insertBatch[] = [
-                        'code' => $codeClean,
-                        'name' => $companyName,
-                        'sector' => 'General',
-                        'sub_industry' => 'General',
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
+                if (empty($codeClean) || str_starts_with($codeClean, '^') || $codeClean === 'IHSG') {
+                    continue;
                 }
+                $companyName = $tickerNameMap[$codeClean] ?? $codeClean;
+                $insertBatch[] = [
+                    'code' => $codeClean,
+                    'name' => $companyName,
+                    'sector' => 'General',
+                    'sub_industry' => 'General',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
             if (!empty($insertBatch)) {
                 DB::table('master_stocks')->insertOrIgnore($insertBatch);
@@ -97,7 +98,9 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
-        $masterStocksQuery = MasterStock::whereNotNull('code');
+        $masterStocksQuery = MasterStock::whereNotNull('code')
+            ->where('code', 'not like', '^%')
+            ->where('code', '!=', 'IHSG');
         if (!empty($targetTicker)) {
             $masterStocksQuery->where('code', $targetTicker);
         }
