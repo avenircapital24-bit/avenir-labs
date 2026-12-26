@@ -232,22 +232,12 @@ class DeskBriefController extends Controller
             ->get();
 
         $byDate = [];
+        $hariBuatan = \App\Services\Harga\KisaranHarga::hariBuatan();
         foreach ($dbPrices as $p) {
-            $cVal = (float) ($p->close ?? 0);
-            if ($cVal <= 0) {
+            if ((float) ($p->close ?? 0) <= 0) {
                 continue;
             }
-            $d = substr((string) $p->date, 0, 10);
-            $oVal = (float) ($p->open ?? 0) > 0 ? (float) $p->open : $cVal;
-            $hVal = (float) ($p->high ?? 0) > 0 ? max((float) $p->high, $oVal, $cVal) : max($oVal, $cVal);
-            $lVal = (float) ($p->low ?? 0) > 0 ? min((float) $p->low, $oVal, $cVal) : min($oVal, $cVal);
-            $byDate[$d] = [
-                'open' => $oVal,
-                'high' => $hVal,
-                'low' => $lVal,
-                'close' => $cVal,
-                'vol' => (float) ($p->volume ?? 0),
-            ];
+            $byDate[substr((string) $p->date, 0, 10)] = \App\Services\Harga\KisaranHarga::baris($p, $hariBuatan) + ['vol' => (float) ($p->volume ?? 0)];
         }
         ksort($byDate);
 
@@ -318,6 +308,9 @@ class DeskBriefController extends Controller
             return response()->json([
                 'status'  => 'success',
                 'source'  => 'database',
+                // tanggal yang harga bukanya, atau tertinggi dan terendahnya, tidak ada di data
+                'tanpaBuka' => array_keys(array_filter($byDate, fn ($r) => $r['tanpa_buka'] ?? false)),
+                'tanpaKisaran' => array_keys(array_filter($byDate, fn ($r) => $r['tanpa_kisaran'] ?? false)),
                 'symbol'  => $symbol,
                 'dates'   => $dates,
                 'open'    => $open,
@@ -922,7 +915,7 @@ class DeskBriefController extends Controller
     {
         $symbol = strtoupper(trim($symbol));
 
-        $cacheKey = "emiten_profile_ownership_v2_{$symbol}";
+        $cacheKey = "emiten_profile_ownership_v3_{$symbol}";
         $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol) {
             $stock = DB::table('master_stocks')->where('code', $symbol)->first();
 
@@ -1079,7 +1072,6 @@ class DeskBriefController extends Controller
                         return [
                             'code' => $p->code,
                             'name' => $p->name,
-                            'score' => rand(60, 95),
                             'eps' => $p->eps ? (float)$p->eps : null,
                             'roe' => $p->roe ? (float)$p->roe : null,
                         ];
@@ -1092,6 +1084,7 @@ class DeskBriefController extends Controller
                 'symbol' => $symbol,
                 'stock' => $stock,
                 'profile' => $profile,
+                'profileDetail' => app(\App\Services\EmitenProfileService::class)->detail($symbol),
                 'manualInput' => $manualData,
                 'peers' => $peersArr,
                 'ownership' => [

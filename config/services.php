@@ -110,4 +110,14 @@ return [
         'key' => env('BPS_API_KEY'),
     ],
 
+    // Menu Finansial Terminal: `fs:isi` mengisi tabelnya dari file xlsx yang sudah ada, tiap lima menit sampai antreannya habis.
+    'laporan_keuangan' => [
+        'isi_otomatis' => filter_var(env('LAPKEU_ISI_OTOMATIS', true), FILTER_VALIDATE_BOOLEAN),
+        // Pengisian berhenti sendiri kalau sisa disk server di bawah angka ini, atau tabel fs_* sudah sebesar jatahnya.
+        'sisa_disk_gb' => (float) env('LAPKEU_SISA_DISK_GB', 5),
+        'jatah_gb' => (float) env('LAPKEU_JATAH_GB', 3),
+        // Arsip xlsx IDX milik tim di Google Drive (docs/18). Dikosongkan: arsip ini tidak dibaca.
+        'folder_drive' => env('LAPKEU_FOLDER_DRIVE', '1TkEk-L7fojL1fObJ6SyT9JptbfLLJqvF'),
+    ],
+
 ];

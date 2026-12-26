@@ -14,7 +14,7 @@ class OpenRouterService
 
     public function __construct()
     {
-        $this->apiKey = Setting::getValue('openrouter_api_key') ?: config('services.openrouter.api_key', '');
+        $this->apiKey = (string) (Setting::getValue('openrouter_api_key') ?: config('services.openrouter.api_key', ''));
         $this->defaultModel = Setting::getValue('openrouter_default_model') ?: config('services.openrouter.default_model', 'anthropic/claude-3.5-sonnet-20241022');
         $this->fallbackModel = Setting::getValue('openrouter_fallback_model') ?: config('services.openrouter.fallback_model', 'openai/gpt-4o');
     }
@@ -78,6 +78,44 @@ class OpenRouterService
             'model_used' => $model,
             'structured_json' => json_decode($content, true) ?: [],
             'raw_response' => $result
+        ];
+    }
+
+    public function isConfigured(): bool
+    {
+        return trim($this->apiKey) !== '';
+    }
+
+    /**
+     * Satu panggilan ke satu model, tanpa model cadangan, dan jawabannya dikembalikan apa adanya.
+     * $tambahan ikut ke badan permintaan, misalnya max_tokens, reasoning, atau provider.
+     *
+     * @return array{isi: string, model: string, masuk: int, keluar: int, biaya: ?float, selesai: ?string}
+     */
+    public function tanya(string $model, string $systemPrompt, string $userPrompt, array $tambahan = [], int $timeout = 90): array
+    {
+        $response = Http::connectTimeout(10)->timeout($timeout)->withHeaders([
+            'Authorization' => 'Bearer ' . $this->apiKey,
+            'HTTP-Referer' => config('app.url'),
+            'X-Title' => 'Avenir Research',
+        ])->post('https://openrouter.ai/api/v1/chat/completions', $tambahan + [
+            'model' => $model,
+            'response_format' => ['type' => 'json_object'],
+            'messages' => [
+                ['role' => 'system', 'content' => $systemPrompt],
+                ['role' => 'user', 'content' => $userPrompt],
+            ],
+        ])->throw();
+
+        $r = $response->json() ?? [];
+
+        return [
+            'isi' => (string) ($r['choices'][0]['message']['content'] ?? ''),
+            'model' => (string) ($r['model'] ?? $model),
+            'masuk' => (int) ($r['usage']['prompt_tokens'] ?? 0),
+            'keluar' => (int) ($r['usage']['completion_tokens'] ?? 0),
+            'biaya' => isset($r['usage']['cost']) ? (float) $r['usage']['cost'] : null,
+            'selesai' => $r['choices'][0]['finish_reason'] ?? null,
         ];
     }
 }

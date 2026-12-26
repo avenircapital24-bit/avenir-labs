@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Article;
 use App\Models\Research;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Carbon;
 
 class AvenirTerminalContentController extends Controller
 {
@@ -39,18 +40,19 @@ class AvenirTerminalContentController extends Controller
                 'is_premium',
                 'image',
                 'author_id',
-                'published_at',
+                'first_published_at',
                 'created_at',
                 'updated_at',
             ])
+            ->tayang()
             ->whereRaw('UPPER(ticker) = ?', [$cleanSymbol])
-            ->orderByDesc('published_at')
+            ->orderByDesc('first_published_at')
             ->orderByDesc('updated_at')
             ->orderByDesc('created_at')
             ->limit(24)
             ->get()
             ->map(function (Research $r) {
-                $dt = $r->published_at ?? $r->updated_at ?? $r->created_at;
+                $dt = Carbon::make($r->first_published_at ?? $r->updated_at ?? $r->created_at);
                 return [
                     'id' => $r->id,
                     'type' => 'research',
@@ -94,7 +96,7 @@ class AvenirTerminalContentController extends Controller
             ->limit(24)
             ->get()
             ->map(function (Article $a) {
-                $dt = $a->published_at ?? $a->updated_at ?? $a->created_at;
+                $dt = Carbon::make($a->published_at ?? $a->updated_at ?? $a->created_at);
                 return [
                     'id' => $a->id,
                     'type' => 'article',

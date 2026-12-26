@@ -18,19 +18,48 @@ class ChartDrawingController extends Controller
     ];
 
     /**
-     * Whitelist 8 indikator fase 1 beserta batas parameter valid.
+     * Indikator di dialog Indikator menu Technical beserta batas parameternya. Harus sama dengan IND_DEFS di mesin Terminal
+     * dan TARGET_IDS di avenir-indicators.js; tests/js/grafik-technical.test.mjs membandingkan ketiganya.
      *
      * @var array<string, array<string, array{min:int|float,max:int|float,int:bool}>>
      */
     private const IND_SPECS = [
         'ma' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
         'ema' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
+        'wma' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
+        'macross' => [
+            'f' => ['min' => 2, 'max' => 200, 'int' => true],
+            's' => ['min' => 3, 'max' => 500, 'int' => true],
+        ],
+        'vwap' => ['a' => ['min' => 1, 'max' => 4, 'int' => true]],
         'bb' => [
             'n' => ['min' => 2, 'max' => 500, 'int' => true],
             'k' => ['min' => 0.5, 'max' => 5, 'int' => false],
         ],
+        'keltner' => [
+            'n' => ['min' => 2, 'max' => 500, 'int' => true],
+            'k' => ['min' => 0.5, 'max' => 10, 'int' => false],
+        ],
+        'donch' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
+        'ichi' => [
+            't' => ['min' => 2, 'max' => 100, 'int' => true],
+            'k' => ['min' => 2, 'max' => 200, 'int' => true],
+            'b' => ['min' => 2, 'max' => 400, 'int' => true],
+            'g' => ['min' => 1, 'max' => 100, 'int' => true],
+        ],
+        'supert' => [
+            'n' => ['min' => 2, 'max' => 100, 'int' => true],
+            'k' => ['min' => 0.5, 'max' => 20, 'int' => false],
+        ],
+        'psar' => [
+            'st' => ['min' => 0.001, 'max' => 0.2, 'int' => false],
+            'mx' => ['min' => 0.01, 'max' => 1, 'int' => false],
+        ],
+        'adx' => ['n' => ['min' => 2, 'max' => 100, 'int' => true]],
+        'pivot' => [],
+        'zigzag' => ['pct' => ['min' => 0, 'max' => 50, 'int' => false]],
+        'pola' => ['pct' => ['min' => 0, 'max' => 50, 'int' => false]],
         'rsi' => ['n' => ['min' => 2, 'max' => 100, 'int' => true]],
-        'vol' => [],
         'macd' => [
             'f' => ['min' => 2, 'max' => 100, 'int' => true],
             's' => ['min' => 3, 'max' => 200, 'int' => true],
@@ -40,7 +69,20 @@ class ChartDrawingController extends Controller
             'n' => ['min' => 2, 'max' => 100, 'int' => true],
             'd' => ['min' => 1, 'max' => 20, 'int' => true],
         ],
-        'donch' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
+        'stochrsi' => ['n' => ['min' => 2, 'max' => 100, 'int' => true]],
+        'wr' => ['n' => ['min' => 2, 'max' => 100, 'int' => true]],
+        'cci' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
+        'mom' => ['n' => ['min' => 1, 'max' => 200, 'int' => true]],
+        'roc' => ['n' => ['min' => 1, 'max' => 200, 'int' => true]],
+        'vol' => [],
+        'value' => [],
+        'obv' => [],
+        'ad' => [],
+        'atr' => [
+            'n' => ['min' => 2, 'max' => 100, 'int' => true],
+            'm' => ['min' => 0, 'max' => 1, 'int' => true],
+        ],
+        'sdev' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
     ];
 
     private function normalizeSymbol(string $symbol): string
@@ -77,6 +119,9 @@ class ChartDrawingController extends Controller
             'drawings.*.type' => ['required', 'string', Rule::in(self::TYPES)],
             'drawings.*.color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'drawings.*.text' => ['nullable', 'string', 'max:200'],
+            'drawings.*.w' => ['nullable', 'integer', 'between:1,6'],
+            'drawings.*.lock' => ['nullable', 'boolean'],
+            'drawings.*.hide' => ['nullable', 'boolean'],
             'drawings.*.pts' => ['required', 'array', 'min:1', 'max:400'],
             'drawings.*.pts.*.t' => ['required', 'string', 'date_format:Y-m-d'],
             'drawings.*.pts.*.o' => ['required', 'numeric', 'between:-100000,100000'],
@@ -91,6 +136,8 @@ class ChartDrawingController extends Controller
             $rules['indicators.items.*.id'] = ['required', 'string', Rule::in(array_keys(self::IND_SPECS))];
             $rules['indicators.items.*.on'] = ['required', 'boolean'];
             $rules['indicators.items.*.params'] = ['present', 'array'];
+            $rules['indicators.items.*.color'] = ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'];
+            $rules['indicators.items.*.w'] = ['nullable', 'numeric', 'between:1,6'];
         }
 
         $data = $request->validate($rules);
@@ -108,6 +155,14 @@ class ChartDrawingController extends Controller
 
             if (!empty($item['color'])) {
                 $entry['color'] = $item['color'];
+            }
+            if (!empty($item['w'])) {
+                $entry['w'] = (int) $item['w'];
+            }
+            foreach (['lock', 'hide'] as $tanda) {
+                if (!empty($item[$tanda])) {
+                    $entry[$tanda] = true;
+                }
             }
             if ($item['type'] === 'text') {
                 $trimmedText = isset($item['text']) ? trim((string) $item['text']) : '';
@@ -171,7 +226,7 @@ class ChartDrawingController extends Controller
      * Validasi ketat dan sanitasi parameter untuk setiap item indikator.
      *
      * @param  array<int, array<string, mixed>>  $items
-     * @return list<array{id:string,params:array<string,int|float>,on:bool}>
+     * @return list<array{id:string,params:array<string,int|float>,on:bool,color?:string,w?:float}>
      */
     private function sanitizeIndicators(array $items): array
     {
@@ -237,17 +292,24 @@ class ChartDrawingController extends Controller
                 $cleanParams[$paramKey] = $num;
             }
 
-            if ($id === 'macd' && $cleanParams['s'] <= $cleanParams['f']) {
+            if (in_array($id, ['macd', 'macross'], true) && $cleanParams['s'] <= $cleanParams['f']) {
                 throw ValidationException::withMessages([
-                    "indicators.items.{$idx}.params.s" => 'Parameter Lambat (s) pada MACD harus lebih besar dari Cepat (f).',
+                    "indicators.items.{$idx}.params.s" => 'Parameter Lambat (s) harus lebih besar dari Cepat (f).',
                 ]);
             }
 
-            $clean[] = [
+            $entry = [
                 'id' => $id,
                 'params' => $cleanParams,
                 'on' => (bool) $item['on'],
             ];
+            if (!empty($item['color'])) {
+                $entry['color'] = $item['color'];
+            }
+            if (!empty($item['w'])) {
+                $entry['w'] = (float) $item['w'];
+            }
+            $clean[] = $entry;
         }
 
         return $clean;

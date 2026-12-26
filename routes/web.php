@@ -224,11 +224,18 @@ Route::middleware(['auth', 'verified', 'premium:terminal'])->group(function () {
         ->name('terminal.chart-drawings.show');
     Route::put('/api/terminal/chart-drawings/{symbol}', [\App\Http\Controllers\Api\ChartDrawingController::class, 'update'])
         ->name('terminal.chart-drawings.update');
+    Route::get('/api/terminal/proyeksi/{symbol}', [\App\Http\Controllers\Api\ProyeksiHargaController::class, 'show'])
+        ->name('terminal.proyeksi');
 });
 
 Route::get('/api/terminal/flow-sme/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalFlowController::class, 'show'])
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('terminal.flow-sme');
+
+Route::get('/api/terminal/laporan-keuangan/{symbol}', [\App\Http\Controllers\Api\LaporanKeuanganController::class, 'show'])
+    ->middleware(['auth', 'verified', 'premium:terminal'])
+    ->where('symbol', '[A-Za-z0-9]{2,8}')
+    ->name('terminal.laporan-keuangan');
 
 Route::get('/api/terminal/content/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalContentController::class, 'show'])
     ->middleware(['auth', 'verified', 'premium:terminal'])

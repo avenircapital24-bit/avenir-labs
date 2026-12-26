@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Research;
 use App\Models\User;
 use App\Services\ResearchPdf;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
@@ -13,14 +12,38 @@ use Tests\TestCase;
 
 class PrivateResearchAndTerminalTest extends TestCase
 {
-    use RefreshDatabase;
-
     private string $originalStorage;
     private string $temporary;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->artisan('migrate', ['--path' => array_map(
+            static fn (string $name) => 'database/migrations/'.$name.'.php',
+            [
+                '0001_01_01_000000_create_users_table',
+                '2026_05_26_071241_create_research_table',
+                '2026_05_30_134010_create_partners_table',
+                '2026_05_30_134010_create_tickers_table',
+                '2026_05_30_134010_create_user_profiles_table',
+                '2026_05_30_140724_create_research_likes_table',
+                '2026_05_30_151259_create_payment_submissions_table',
+                '2026_05_30_151259_create_unlocked_research_table',
+                '2026_06_03_012334_create_permission_tables',
+                '2026_06_03_012335_create_settings_table',
+                '2026_06_04_135007_add_slug_to_research_table',
+                '2026_06_09_000000_add_author_id_to_research_table',
+                '2026_06_16_134944_create_research_comments_table',
+                '2026_06_22_201649_add_subscription_ends_at_to_user_profiles_table',
+                '2026_06_23_112645_create_app_comments_table',
+                '2026_06_23_112645_create_app_likes_table',
+                '2026_06_23_112645_create_app_shares_table',
+                '2026_07_28_195000_add_format_type_to_research_table',
+                '2026_07_28_211000_add_author_role_to_research_and_position_to_user_profiles',
+                '2026_09_14_000000_add_subscription_package_id_to_user_profiles_table',
+                '2026_08_27_110000_add_status_and_rejection_reason_to_research_table',
+            ],
+        )])->assertSuccessful();
         Http::fake();
         $this->originalStorage = $this->app->storagePath();
         $this->temporary = sys_get_temp_dir().'/avenir-protected-'.bin2hex(random_bytes(8));
