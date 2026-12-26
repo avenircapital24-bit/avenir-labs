@@ -516,6 +516,41 @@ class ProyeksiHargaTest extends CmsTestCase
         $this->assertStringContainsString('20 dari 20 sesi', $cek()['sebab']);
     }
 
+    public function test_hari_yang_rusak_tidak_jadi_support_atau_resistance(): void
+    {
+        // Bergelombang di sekitar 1.000 dan ditutup di tengah gelombang, jadi titik baliknya ada di dua sisi
+        $b = [];
+        for ($i = 0; $i < 140; $i++) {
+            $c = 1000 + 60 * sin(($i - 139) / 5);
+            $b[$i] = ['t' => "h$i", 'c' => $c, 'h' => $c + 8, 'l' => $c - 8, 'rusak' => false];
+        }
+        $cari = fn (array $b) => (fn () => $this->level($b, 1000.0, 30.0, null, null))->call(new Teknikal);
+        $utuh = $cari($b);
+        $this->assertSame(['Lembah', 'Puncak'], [$utuh['S1']['l'], $utuh['R1']['l']]);
+
+        // Tiap puncak dan lembah kehilangan rentangnya, dan harga bukanya meleset jauh
+        foreach ($b as $i => $x) {
+            if ($i > 0 && $i < 139 && (($x['c'] > $b[$i - 1]['c']) === ($x['c'] > $b[$i + 1]['c']))) {
+                $b[$i] = ['h' => $x['c'] + ($x['c'] > 1000 ? 25 : 0), 'l' => $x['c'] - ($x['c'] < 1000 ? 25 : 0), 'rusak' => true] + $x;
+            }
+        }
+        foreach ($cari($b) as $k => $x) {
+            // Lebarnya wajar lagi: paling jauh sejauh tetangganya yang rentangnya ada, bukan harga buka hari yang rusak
+            $this->assertLessThanOrEqual(AturanBursa::bulat(1068), $x['l'] === 'Puncak' ? $x['v'] : 0, $k);
+            $this->assertGreaterThanOrEqual(AturanBursa::bulat(932), $x['l'] === 'Lembah' ? $x['v'] : 9999, $k);
+        }
+
+        // Sesudah hari rusak yang ditutup jauh lebih tinggi, hari di sebelahnya bukan puncak
+        $c = $b;
+        foreach ($c as $i => $x) {
+            $c[$i] = ['c' => 1000.0, 'h' => 1002.0 + ($i === 100 ? 40 : 0), 'l' => 998.0, 'rusak' => $i === 101] + $x;
+        }
+        $this->assertContains(AturanBursa::bulat(1042), array_column($cari($c), 'v'));
+        $c[101] = ['c' => 1080.0, 'h' => 1080.0, 'l' => 1000.0] + $c[101];
+        $this->assertNotContains(AturanBursa::bulat(1042), array_column($cari($c), 'v'));
+        $this->assertNotContains(AturanBursa::bulat(1080), array_column($cari($c), 'v'));
+    }
+
     public function test_saham_yang_memang_jarang_bergerak_tidak_disebut_datanya_rusak(): void
     {
         $cek = fn () => app(Teknikal::class)->untuk('UJIA', '2026-12-22');
