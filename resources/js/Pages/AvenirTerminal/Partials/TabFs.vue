@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, watch, computed, nextTick } from 'vue';
 import IncomeStatementChart from '@/Components/IncomeStatementChart.vue';
+import PilihMenu from './PilihMenu.vue';
 
 const subTab = ref('income'); // 'income' | 'balance' | 'cashflow'
 const periodType = ref('Annual'); // 'Annual' | 'Quarterly'
@@ -523,10 +524,7 @@ onMounted(() => {
               <span>{{ allExpanded ? 'Tutup Semua' : 'Buka Semua' }}</span>
             </button>
 
-            <select v-model="periodType" class="fs-select">
-              <option value="Annual">Tahunan</option>
-              <option value="Quarterly">Kuartalan</option>
-            </select>
+            <PilihMenu v-model="periodType" class="fs-select" :pilihan="[['Annual', 'Tahunan'], ['Quarterly', 'Kuartalan']]" nama="Periode laporan" />
 
             <!-- Currency Toggle: USD | IDR (Stockbit Style) -->
             <div class="fs-toggle-grp" title="Pilih Mata Uang (USD / IDR)">

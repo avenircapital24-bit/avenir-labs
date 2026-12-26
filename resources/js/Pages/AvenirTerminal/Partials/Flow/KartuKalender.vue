@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import PilihMenu from '../PilihMenu.vue';
 import FlowInfo from './FlowInfo.vue';
 import { harian, jumlahkan } from '@/terminal/flow/hitung.mjs';
 import { bulan, harga, ringkas, tanda, tanggal } from '@/terminal/flow/format.mjs';
@@ -46,9 +47,9 @@ const kalender = computed(() => {
     </div>
     <div class="flw-kal-alat">
       <button type="button" aria-label="Broker sebelumnya" :disabled="urutan <= 0" @click="pilih(kode[urutan - 1])">&lsaquo;</button>
-      <select :value="kini" aria-label="Pilih broker" @change="pilih($event.target.value)"><option v-for="k in kode" :key="k" :value="k">{{ k }} {{ namaBroker(data.reg, k) }}</option></select>
+      <PilihMenu :model-value="kini" :pilihan="kode.map(k => [k, `${k} ${namaBroker(data.reg, k)}`])" nama="Pilih broker" @update:model-value="pilih" />
       <button type="button" aria-label="Broker berikutnya" :disabled="urutan >= kode.length - 1" @click="pilih(kode[urutan + 1])">&rsaquo;</button>
-      <select :value="aktif" aria-label="Pilih bulan" @change="pilihan = $event.target.value"><option v-for="b in [...bulanAda].reverse()" :key="b" :value="b">{{ bulan(...b.split('-').map(Number)) }}</option></select>
+      <PilihMenu :model-value="aktif" :pilihan="[...bulanAda].reverse().map(b => [b, bulan(...b.split('-').map(Number))])" nama="Pilih bulan" @update:model-value="pilihan = $event" />
     </div>
     <template v-if="kalender">
       <div class="flw-kal">

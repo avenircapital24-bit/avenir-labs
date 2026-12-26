@@ -5,8 +5,8 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw>.card{margin:0 !important;height:auto !important;align-self:start}
 .flw .naik{color:var(--flw-naik)}.flw .turun{color:var(--flw-turun)}
 .flw p,.flw dl,.flw dd,.flw h4,.flw h5{margin:0}
-.av-app .flw button,.av-app .flw select{border-radius:4px !important;font-family:var(--font-sans)}
-.av-app .flw :is(button,select,input,[tabindex]):focus-visible{outline:2px solid var(--green);outline-offset:1px}
+.av-app .flw button{border-radius:4px !important;font-family:var(--font-sans)}
+.av-app .flw :is(button,input,[tabindex]):focus-visible{outline:2px solid var(--green);outline-offset:1px}
 .flw .chd{margin-bottom:10px;border-radius:0 !important}
 .terminal-page-wrapper .flw .card>.chd{align-items:center;gap:6px 8px}
 .terminal-page-wrapper .flw>.card{border-radius:4px !important}
@@ -136,7 +136,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 /* Rentang dan saringan */
 .flw-rentang{display:inline-flex;flex-wrap:wrap;gap:6px}
 .flw-rentang input,.flw-daftar input{height:30px;padding:0 8px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);color:var(--text);font-size:11px}
-.av-app .flw .flw-alat>select{flex:1 1 100px;min-width:0;max-width:180px;padding:0 6px 0 8px !important}
+.av-app .flw .flw-alat>.pilih{flex:1 1 100px;min-width:0;max-width:180px;padding:0 6px 0 8px !important}
 .flw-alat .flw-sub{margin:0 !important;align-self:center}
 
 /* Broker Flow dan kalender */
@@ -146,7 +146,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 @media(hover:hover) and (pointer:fine) and (min-width:760px){.flw-zoom{display:block}}
 .flw-chip button.mati{color:var(--text-dim);background:transparent}
 .flw-chip button.mati i{opacity:.35}
-.flw select{height:30px;padding:0 8px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;max-width:100%}
+.flw .pilih{height:30px;padding:0 8px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;max-width:100%}
 .flw-daftar{margin-top:8px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);padding:8px}
 .flw-daftar input{width:100%;background:var(--panel);margin-bottom:6px}
 .flw-daftar>div{max-height:230px;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
@@ -156,8 +156,8 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw-kal-alat{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;gap:6px;margin-bottom:8px}
 .flw-kal-alat button{height:34px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:17px;line-height:1;cursor:pointer}
 .flw-kal-alat button:disabled{opacity:.35;cursor:default}
-.flw-kal-alat select{width:100%;min-width:0;height:34px;text-overflow:ellipsis}
-.flw-kal-alat select:last-child{grid-column:1/-1}
+.flw .flw-kal-alat .pilih{width:100%;height:34px;font-size:11px}
+.flw-kal-alat .pilih:last-child{grid-column:1/-1}
 .flw-kal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .flw-kal .hari{text-align:center;font-size:10.5px;color:var(--text-dim)}
 .flw-kal .isi{border:1px solid var(--border-soft);border-radius:4px;min-height:36px;padding:4px 5px;min-width:0;overflow:hidden}
@@ -216,7 +216,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
   .flw-baca{grid-template-columns:repeat(5,minmax(0,1fr))}
   .flw-baca>button:last-of-type:nth-of-type(odd){grid-column:auto}
   .flw-kal-alat{grid-template-columns:34px minmax(0,1fr) 34px 160px}
-  .flw-kal-alat select:last-child{grid-column:auto}
+  .flw-kal-alat .pilih:last-child{grid-column:auto}
   .flw-lanjut{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
   .flw-lanjut>.chd{grid-column:1/-1}
 }
@@ -243,7 +243,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 @media(pointer:coarse){
   .av-app .flw :is(.flw-info,.flw-tombol,.flw-lagi,.flw-chip button,.flw-pilih button){height:36px}
   .av-app .flw :is(.flw-geser button,.flw-geser label){height:38px}
-  .av-app .flw select{height:36px}
+  .av-app .flw .pilih{height:36px}
   .flw .flw-buka{padding:10px 6px;margin:-10px -6px}
   .av-app .flw .flw-tabel.dua td{height:34px}
   .av-app .flw .flw-tabel td button{height:34px}
