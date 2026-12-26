@@ -144,3 +144,11 @@ foreach (['19:45', '20:45', '21:45', '22:45', '07:30'] as $jam) {
         ->withoutOverlapping(60)
         ->runInBackground();
 }
+
+// 10. Laporan keuangan menu Finansial Terminal: file xlsx yang belum masuk dikerjakan sedikit-sedikit, dan daftar filenya dilihat lagi sehari sekali.
+// Pertama kali dipasang, arsipnya habis dalam beberapa jam tanpa membebani deploy. Matikan dengan LAPKEU_ISI_OTOMATIS=false.
+Schedule::command('fs:isi --detik=200')
+    ->everyFiveMinutes()
+    ->when(fn () => config('services.laporan_keuangan.isi_otomatis'))
+    ->withoutOverlapping(120)
+    ->runInBackground();
