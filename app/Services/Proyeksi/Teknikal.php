@@ -204,7 +204,12 @@ class Teknikal
     {
         $n = count($b);
         $calon = array_filter([['Rata-rata 20 sesi', $ma20], ['Rata-rata 50 sesi', $ma50]], fn ($x) => $x[1] !== null);
+        // Hari yang rentangnya hilang tidak jadi puncak atau lembah. Harga penutupannya tetap pembanding bagi hari di sekitarnya.
+        $b = array_map(fn ($x) => ($x['rusak'] ?? false) ? ['h' => $x['c'], 'l' => $x['c']] + $x : $x, $b);
         for ($i = max(3, $n - 120); $i < $n - 3; $i++) {
+            if ($b[$i]['rusak'] ?? false) {
+                continue;
+            }
             $jendela = array_slice($b, $i - 3, 7);
             if ($b[$i]['h'] >= max(array_column($jendela, 'h'))) {
                 $calon[] = ['Puncak', $b[$i]['h']];
