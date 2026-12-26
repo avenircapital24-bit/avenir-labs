@@ -75,13 +75,18 @@ class McpSseController extends Controller
             ], 401, $headers);
         }
 
+        $candidateTokens = array_values(array_filter(array_unique([
+            $request->bearerToken(),
+            $request->header('X-MCP-KEY'),
+            $request->header('X-API-KEY'),
+            $request->query('token'),
+            $request->header('mcp-token'),
+        ]), fn ($t) => is_string($t) && $t !== ''));
+
         if (!$expectedToken) {
-            $providedForOAuth = $request->bearerToken()
-                ?: $request->header('X-MCP-KEY')
-                ?: $request->header('X-API-KEY')
-                ?: $request->query('token')
-                ?: $request->header('mcp-token');
-            $isValidOAuth = $scope === 'articles' && McpOAuthController::verifyArticlesOAuthToken($providedForOAuth);
+            $isValidOAuth = $scope === 'articles' && collect($candidateTokens)->contains(
+                fn ($t) => McpOAuthController::verifyArticlesOAuthToken($t)
+            );
             if (!$isValidOAuth) {
                 return response()->json([
                     'jsonrpc' => '2.0',
@@ -95,16 +100,20 @@ class McpSseController extends Controller
             return null;
         }
 
-        $providedToken = $request->bearerToken() 
-            ?: $request->header('X-MCP-KEY') 
-            ?: $request->header('X-API-KEY') 
-            ?: $request->query('token')
-            ?: $request->header('mcp-token');
+        $isAuthorized = collect($candidateTokens)->contains(function ($token) use ($scope, $expectedToken) {
+            if (hash_equals((string) $expectedToken, (string) $token)) {
+                return true;
+            }
+            if ($scope === 'news' && McpOAuthController::verifyNewsOAuthToken($token)) {
+                return true;
+            }
+            if ($scope === 'articles' && McpOAuthController::verifyArticlesOAuthToken($token)) {
+                return true;
+            }
+            return false;
+        });
 
-        $isValidScopedOAuth = ($scope === 'news' && McpOAuthController::verifyNewsOAuthToken($providedToken))
-            || ($scope === 'articles' && McpOAuthController::verifyArticlesOAuthToken($providedToken));
-
-        if (!$providedToken || (!$isValidScopedOAuth && !hash_equals((string)$expectedToken, (string)$providedToken))) {
+        if (!$isAuthorized) {
             if ($scope === 'news') {
                 $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/news/sse') . '"';
             } elseif ($scope === 'articles') {
