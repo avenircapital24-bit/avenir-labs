@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import * as avenirSatuan from '../../resources/js/terminal/satuan.mjs';
 
 // Halaman Terminal dipasang ulang lewat navigasi Inertia tanpa memuat ulang mesin.
 // Grafik kartu Fundamental harus pindah ke kanvas yang baru.
@@ -18,7 +19,7 @@ function siapkan() {
   const pendengar = { resize: new Set(), mouseup: new Set() };
   const pengamat = new Set();
   const window = {
-    innerWidth: 396, devicePixelRatio: 1,
+    innerWidth: 396, devicePixelRatio: 1, avenirSatuan,
     addEventListener: (t, f) => pendengar[t]?.add(f),
     removeEventListener: (t, f) => pendengar[t]?.delete(f),
   };
@@ -55,6 +56,7 @@ function siapkan() {
     getOrBuildFinData: () => F, active: 'AADI',
   });
   vm.runInContext([
+    potong('const satuan = ', '\n\n'),
     potong('const TR_BLN = ', '/* opsi angka tampilan'),
     potong('function AvMini(canvas, opt) {', '/* ---------- kartu Income Statement'),
     potong('const FCH = {', 'window.shiftTerminalChart'),

@@ -64,6 +64,7 @@ class FlowTerminalTest extends TestCase
         $this->broker('2026-12-22', 'AK', [1000, 200, 10, 2, 2, 1]);
         $this->broker('2026-12-22', 'YP', [200, 1000, 2, 10, 1, 2]);
         $this->broker('2026-12-22', 'AK', [9e9, 0, 9e4, 0, 1, 0], 'NG');
+        $this->broker('2026-12-22', 'YP', [500, 0, 5, 0, 1, 0], 'TN');
         $this->broker('2026-12-22', 'AK', [1000, 200, 10, 2, 2, 1], 'RG', 'UJIX.JK');
         $r = app(AvenirTerminalFlowService::class)->getFlowData('ujix.jk');
 
@@ -71,8 +72,34 @@ class FlowTerminalTest extends TestCase
         $this->assertSame(['AK', 'YP'], $r['broker']['kode']);
         $this->assertSame([['2026-12-22', [0, 1000, 200, 10, 2, 2, 1, 1, 200, 1000, 2, 10, 1, 2]]], $r['broker']['hari']);
         $this->assertSame([['2026-12-22', [0, 9000000000, 0, 90000, 0, 1, 0]]], $r['nego']);
+        $this->assertSame([['2026-12-22', [1, 500, 0, 5, 0, 1, 0]]], $r['lain']);
         $this->assertSame(['2026-12-22'], array_column($r['grup'], 'd'));
         $this->assertSame(['UBS Sekuritas Indonesia', 'foreign', 'institutional'], ((array) $r['registri'])['AK']);
+    }
+
+    /** Satu broker di dua pasar pada hari yang sama: satu label, arahnya dari jumlah keduanya. */
+    public function test_label_big_money_menjumlahkan_pasar(): void
+    {
+        $g = AvenirTerminalFlowService::kelompok(['2026-12-22' => [
+            'AK' => [9e9, 0.0, 9e4, 0.0, 1, 0], 'AK NG' => [0.0, 30e9, 0.0, 3e5, 0, 1], 'XL' => [30e9, 9e9, 3e5, 9e4, 30000, 9000],
+        ]]);
+        $this->assertSame(['AK*-'], $g[0]['kd']);
+        $this->assertSame(-21000000000, $g[0]['n']);
+    }
+
+    public function test_riwayat_broker_sejak_2023_dan_hari_tanpa_volume_tetap_ikut(): void
+    {
+        $this->broker('2022-12-30', 'AK', [1000, 200, 10, 2, 2, 1]);
+        $this->broker('2023-01-02', 'AK', [1000, 200, 10, 2, 2, 1]);
+        $this->broker('2023-01-03', 'AK', [3000, 200, 30, 2, 2, 1]);
+        $this->harga('2023-01-02', 1, 1000);
+        $this->harga('2023-01-03', 1, 0);
+        $r = app(AvenirTerminalFlowService::class)->getFlowData('UJIX');
+
+        $this->assertSame(['2023-01-02', '2023-01-03'], array_column($r['broker']['hari'], 0));
+        $this->assertSame(['2023-01-02', '2023-01-03'], $r['harga']['d']);
+        $this->assertSame([1000.0, 3000.0], $r['harga']['vol']);
+        $this->assertSame([1000.0, 3000.0], $r['harga']['val']);
     }
 
     public function test_harga_membuang_hari_libur_salinan_dan_suspensi(): void

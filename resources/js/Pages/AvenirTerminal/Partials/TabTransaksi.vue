@@ -27,7 +27,7 @@ function scrollCard(targetId, direction) {
 <h2 class="tg-sec">Likuiditas dan tekanan</h2>
 
 <div class="card tg-4">
-          <div class="chd"><div class="t">Nilai Transaksi Harian (Turnover)</div><span class="cr" data-chart="trxTurnoverChart"><button data-b="252">1Y</button><button data-b="756">3Y</button><button data-b="1260">5Y</button><button data-b="0" class="on">ALL</button></span><div class="h">miliar IDR &middot; garis = rata-rata bergerak volume 20h</div></div>
+          <div class="chd"><div class="t">Nilai Transaksi Harian (Turnover)</div><span class="cr" data-chart="trxTurnoverChart"><button data-b="252">1Y</button><button data-b="756">3Y</button><button data-b="1260">5Y</button><button data-b="0" class="on">ALL</button></span><div class="h">IDR &middot; garis = rata-rata bergerak volume 20h</div></div>
           <div class="rsk-cw h300"><canvas id="trxTurnoverChart"></canvas></div>
         </div>
 
@@ -56,7 +56,7 @@ function scrollCard(targetId, direction) {
               <button data-b="1260">5Y</button>
               <button data-b="0" class="on">ALL</button>
             </span>
-            <div class="h">juta lembar kumulatif</div>
+            <div class="h">M lembar kumulatif</div>
           </div>
           <div class="rsk-cw h260">
             <canvas id="trxObvChart"></canvas>

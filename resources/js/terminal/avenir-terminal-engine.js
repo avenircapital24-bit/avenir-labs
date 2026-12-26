@@ -201,7 +201,7 @@ const pluginTerminalRapi = {
         let akhir = ''; try { akhir = /%$/.test(String(f.call(sk, 1, 0, [{ value: 1 }]))) ? '%' : ''; } catch (e) {}
         const h = c.parsed && c.parsed.y != null ? c.parsed.y : c.raw;
         // sumbu yang memakai satuan (T, B, M) dipakai juga di kotak info
-        let sat = ''; if (!akhir && h != null) { try { const x = String(f.call(sk, h, 0, [{ value: h }])); if (/\d\s?(T|B|M|jt|rb)$/.test(x)) sat = x; } catch (e) {} }
+        let sat = ''; if (!akhir && h != null) { try { const x = String(f.call(sk, h, 0, [{ value: h }])); if (/\d\s?(T|B|M|K)$/.test(x)) sat = x; } catch (e) {} }
         return (c.dataset.label ? c.dataset.label + ': ' : '') + (sat || trNum(h) + akhir);
       };
     }
@@ -591,15 +591,11 @@ const $ = id => {
 };
 const $$ = s => (typeof document !== 'undefined' ? [...document.querySelectorAll(s)] : []);
 const fmt=(v,d=2)=> v==null||!isFinite(v)?'-':Number(v).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:d});
-function fmtMc(v){
+// K, M, B, T: rumusnya di satuan.mjs, dipasang Index.vue sebelum mesin ini dimuat
+const satuan = (v, o) => window.avenirSatuan.satuan(v, o), satuanMiliar = (v, o) => window.avenirSatuan.satuanMiliar(v, o);
+function fmtMc(v){ // kapitalisasi pasar; angka di bawah 1e9 datang dalam miliar rupiah
   if(v==null||!isFinite(v)) return '-';
-  const a = Math.abs(v);
-  if(a >= 1e12) return (v / 1e12).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
-  if(a >= 1e9)  return (v / 1e9).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' M';
-  if(a >= 1e6)  return (v / 1e6).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' jt';
-  if(a >= 1000) return (v / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
-  if(a >= 1)    return (v).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' M';
-  return v.toLocaleString('id-ID');
+  return Math.abs(v) >= 1e9 ? satuan(v, { tetap: true }) : satuanMiliar(v, { tetap: true });
 }
 function fmtVol(v){ if(v==null||!isFinite(v))return '—'; const a=Math.abs(v);
   if(a>=1e12) return trNum(v/1e12,2) + ' T';
@@ -664,7 +660,7 @@ function renderMkt(){
     {k:'Median ROE',v:med(f.map(i=>i.roe)),u:'%',d:'TTM'},
     {k:'Median Div Yld',v:med(f.map(i=>i.dyp)),u:'%',d:'TTM'},
     {k:'Median Skor',v:med(f.map(i=>i.cs)),u:'',d:'composite'},
-    {k:'Total Mcap',v:f.reduce((a,i)=>a+(i.mc||0),0)/1e12,u:'T',d:'Rp triliun',dp:2},
+    {k:'Total Mcap',v:f.reduce((a,i)=>a+(i.mc||0),0)/1e12,u:'T',d:'rupiah',dp:2},
   ];
   $('#mkt').innerHTML=cells.map(c=>`<div class="sc"><div class="k">${c.k}</div><div class="v num">${c.v==null?'-':fmt(c.v,c.dp??2)}<span style="font-size:12px;color:var(--muted)">${c.v==null?'':c.u}</span></div><div class="s">${c.d}</div></div>`).join('');
 }
@@ -1161,7 +1157,7 @@ function renderDetail(){
       <div class="note" style="font-size:11px">Bobot default: ${FKEYS.map(f=>`${f.n} ${(W0[f.k]*100).toFixed(0)}%`).join(' · ')}. Skor gabungan dinormalisasi ke seluruh universe.</div>
     </div>
     <div class="card">
-      <div class="chd"><div class="t">Fundamental &amp; Data Pasar</div><div class="h">FS ${i.fd||'-'} · neraca dalam miliar IDR</div></div>
+      <div class="chd"><div class="t">Fundamental &amp; Data Pasar</div><div class="h">FS ${i.fd||'-'} · neraca dalam B IDR</div></div>
       <div class="rows">
         <div class="rw"><span class="k">Total Aset</span><span class="v">${fmt(i.as,0)}</span></div>
         <div class="rw"><span class="k">Total Liabilitas</span><span class="v">${fmt(i.lb,0)}</span></div>
@@ -1460,12 +1456,7 @@ function yoyQ(vals) {
   return calcYoYSeries(vals);
 }
 const finLast=a=>{if(!a)return null;for(let k=a.length-1;k>=0;k--){if(a[k]!=null&&isFinite(a[k]))return a[k];}return null;};
-function fmtB(v){ // format miliar -> ringkas (rb/jt/B/T dsb tetap miliar IDR)
-  if(v==null||!isFinite(v))return '-';
-  const a=Math.abs(v);
-  if(a>=1000)return (v/1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
-  return (v).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' B';
-}
+function fmtB(v){ return satuanMiliar(v, { tetap: Math.abs(v) >= 1000 }); }
 
 /* Chart batang+garis KUARTALAN. bars:[{name,vals,col,op}], line optional. */
 function moomooChart(svgId, labels, bars, line, o){
@@ -1597,7 +1588,7 @@ function drawFinSec(sec){
   const yoyLast=m.line?finLast(m.line.vals):null;
   const latTxt=m.money? fmtB(m.latest) : (m.latest==null?'-':fmt(m.latest,m.dp)+ (m.unit||''));
   latEl.innerHTML=`<span class="fv num ${m.latest>0?'up':(m.latest<0?'dn':'')}">${latTxt}</span>`
-    +(m.money?`<span class="fu">miliar IDR · kuartal terakhir</span>`:'')
+    +(m.money?`<span class="fu">IDR · kuartal terakhir</span>`:'')
     +(yoyLast!=null?`<span class="fy num ${yoyLast>0?'up':'dn'}">${yoyLast>0?'+':''}${fmt(yoyLast,1)}% YoY</span>`:'');
 
   moomooChart(svgId, Q.labels, m.bars, m.line||null, {
@@ -1624,7 +1615,7 @@ function drawBalanceSheet(){
   }
   if(sel==='snap'){
     const bsMax=Math.max(i.as||0,i.lb||0,Math.abs(i.eq||0))||1;
-    latEl.innerHTML=`<span class="fu">Komposisi neraca periode ${i.fd||'terakhir'} · miliar IDR</span>`;
+    latEl.innerHTML=`<span class="fu">Komposisi neraca periode ${i.fd||'terakhir'} · IDR</span>`;
     host.innerHTML=`<div class="bsbars">
       <div class="bsrow"><span class="bsn">Total Aset</span><span class="bstrk"><i style="width:${(100*(i.as||0)/bsMax).toFixed(1)}%;background:var(--blu)"></i></span><span class="bsv num">${fmt(i.as,0)}</span></div>
       <div class="bsrow"><span class="bsn">Total Liabilitas</span><span class="bstrk"><i style="width:${(100*(i.lb||0)/bsMax).toFixed(1)}%;background:var(--cyn)"></i></span><span class="bsv num">${fmt(i.lb,0)}</span></div>
@@ -1634,7 +1625,7 @@ function drawBalanceSheet(){
   }
   // comp: batang Aset vs Liabilitas per kuartal + garis rasio (liab/aset %)
   const ratio=Q.as.map((a,k)=>a? (Q.lb[k]/a)*100 : null);
-  latEl.innerHTML=`<span class="fv num" style="color:var(--blu)">Aset ${fmtB(finLast(Q.as))}</span><span class="fv num" style="color:var(--cyn)">Liabilitas ${fmtB(finLast(Q.lb))}</span><span class="fu">miliar IDR</span>`;
+  latEl.innerHTML=`<span class="fv num" style="color:var(--blu)">Aset ${fmtB(finLast(Q.as))}</span><span class="fv num" style="color:var(--cyn)">Liabilitas ${fmtB(finLast(Q.lb))}</span><span class="fu">IDR</span>`;
   host.innerHTML=`<div class="chw"><svg class="cv" id="fc-bs" style="height:250px"></svg><div class="tip" id="tip-bs"></div></div>
     <div class="lgd"><span class="lg"><span class="dot" style="background:#4DD0E1"></span>Aset</span><span class="lg"><span class="dot" style="background:#2DD4BF"></span>Liabilitas</span><span class="lg"><span class="dot" style="background:#F0A94B"></span>Liab/Aset (%)</span></div>`;
   moomooChart('fc-bs',Q.labels,
@@ -2588,7 +2579,7 @@ function drawTrx(tk){
     ['Turnover median',_fmtM(S.med_turnover/1e3),'','per hari'],
     ['Turnover rata-rata',_fmtM(S.avg_turnover/1e3),'','per hari'],
     ['Turnover tertinggi',_fmtM(S.max_turnover/1e3),C.amb,'1 hari'],
-    ['Volume rata-rata',(S.avg_vol/1e6).toLocaleString('id-ID', _D0)+' jt','','lembar/hari'],
+    ['Volume rata-rata',satuan(S.avg_vol),'','lembar/hari'],
     ['Volume naik : turun',nf(S.updn_ratio),S.updn_ratio>=1?C.grn:C.red,'akumulasi vs distribusi'],
     ['Rentang harian',nf(S.avg_rng)+'%',C.amb,'rata-rata H−L'],
     ['Gap naik / turun',S.gap_up+' / '+S.gap_dn,'','hari'],
@@ -2669,23 +2660,23 @@ function drawTrx(tk){
     row('Turnover median','Rp'+_fmtM(S.med_turnover/1e3))+
     row('Turnover rata-rata','Rp'+_fmtM(S.avg_turnover/1e3))+
     row('Turnover tertinggi','Rp'+_fmtM(S.max_turnover/1e3),C.amb)+
-    row('Volume rata-rata',(S.avg_vol/1e6).toLocaleString('id-ID', _D1)+' jt lembar')+
+    row('Volume rata-rata',satuan(S.avg_vol)+' lembar')+
     row('VWAP periode','Rp'+nf(S.vwap,0))+
     row('Harga terakhir vs VWAP',pf(S.last_vs_vwap),S.last_vs_vwap>=0?C.grn:C.red)+
     row('Sesi diperdagangkan',S.days+' hari');
   $('trxStat2').innerHTML=
-    row('Volume hari naik',nf(S.upvol,1)+' jt lembar',C.grn)+
-    row('Volume hari turun',nf(S.dnvol,1)+' jt lembar',C.red)+
+    row('Volume hari naik',satuan(S.upvol==null?null:S.upvol*1e6)+' lembar',C.grn)+
+    row('Volume hari turun',satuan(S.dnvol==null?null:S.dnvol*1e6)+' lembar',C.red)+
     row('Rasio naik : turun',nf(S.updn_ratio),S.updn_ratio>=1?C.grn:C.red)+
     row('Rentang harian rata-rata',nf(S.avg_rng)+'%')+
     row('Rentang harian maks',nf(S.max_rng)+'%',C.amb)+
     row('Gap naik / turun',S.gap_up+' / '+S.gap_dn+' hari')+
     row('Gap terbesar naik',pf(S.max_gap_up),C.grn)+
     row('Gap terbesar turun',pf(S.max_gap_dn),C.red)+
-    row('OBV akhir',nf(S.obv_end,0)+' jt',S.obv_end>=0?C.grn:C.red)+
-    row('A/D Line akhir',nf(S.adl_end,0)+' jt',S.adl_end>=0?C.grn:C.red);
+    row('OBV akhir',satuan(S.obv_end==null?null:S.obv_end*1e6),S.obv_end>=0?C.grn:C.red)+
+    row('A/D Line akhir',satuan(S.adl_end==null?null:S.adl_end*1e6),S.adl_end>=0?C.grn:C.red);
 
-  let th='<tr><th>Tanggal</th><th>Volume (jt)</th><th>Turnover (B)</th><th>Close</th><th>Return</th><th>Rentang</th></tr>';
+  let th='<tr><th>Tanggal</th><th>Volume (M)</th><th>Turnover (B)</th><th>Close</th><th>Return</th><th>Rentang</th></tr>';
   T.topvol.forEach(t=>{
     th+=`<tr><td class="l">${trTgl(t.date)}</td><td class="v">${(t.vol/1e6).toLocaleString('id-ID', _D0)}</td>`+
         `<td class="v">${(t.turnover/1e9).toLocaleString('id-ID', _D0)}</td><td class="v">${nf(t.close,0)}</td>`+
@@ -2702,7 +2693,7 @@ function drawBrokerHarian(tk, gagal) {
   const el = $('trxBrokerDaily'); if (!el) return;
   const F = FLOWDATA[tk], judul = $('trxBrokerDailyHd');
   // Harga bisa lebih baru daripada broker summary, jadi yang dicari hari terakhir yang data brokernya sudah masuk.
-  const lastDay = ((F && F.daily) || []).filter(d => (d.brokers || []).some(b => (b.market || 'RG') === 'RG')).pop();
+  const lastDay = ((F && F.daily) || []).filter(d => (d.brokers || []).length).pop();
   if (lastDay) {
     judul.textContent = 'Aktivitas Harian (' + trTgl(lastDay.date || '') + ') · Net Beli dan Net Jual Broker';
     el.innerHTML = flowSummaryDay(lastDay, F.registry || {});
@@ -4430,12 +4421,17 @@ const FLB = {
   col: (reg, c) => ({ foreign: '#ff5c72', bumn: '#22c98d', domestic: '#b794f6' })[((reg && reg[c] && reg[c].origin) || '').toLowerCase()] || '#7a808c',
 };
 
-/* Net beli dan net jual satu hari untuk tab Transaksi, pasar reguler saja. AVG adalah harga rata-rata transaksi
-   di sisinya, sama dengan menu Flow. */
+/* Tabel net beli dan net jual broker satu hari di tab Transaksi. Caranya sama dengan Broker Summary di menu Flow
+   (tabelBroker di flow/hitung.mjs): sisi menurut lot net, Avg = nilai net / lot net. */
 function flowSummaryDay(day, reg) {
-  const net = ((day && day.brokers) || []).filter(x => (x.market || 'RG') === 'RG').map(x => ({ x, v: (x.bval || 0) - (x.sval || 0), l: (x.blot || 0) - (x.slot || 0) }));
-  const beli = net.filter(r => r.v > 0).sort((a, b) => b.v - a.v).slice(0, 12).map(r => ({ code: r.x.code, val: r.v, lot: r.l, avg: r.x.blot > 0 ? r.x.bval / (r.x.blot * 100) : null }));
-  const jual = net.filter(r => r.v < 0).sort((a, b) => a.v - b.v).slice(0, 12).map(r => ({ code: r.x.code, val: -r.v, lot: -r.l, avg: r.x.slot > 0 ? r.x.sval / (r.x.slot * 100) : null }));
+  const beli = [], jual = [];
+  ((day && day.brokers) || []).forEach(x => {
+    const v = (x.bval || 0) - (x.sval || 0), l = (x.blot || 0) - (x.slot || 0), arah = Math.sign(l) || Math.sign(v);
+    if (!arah) return;
+    const kotor = arah > 0 ? (x.blot > 0 ? x.bval / (x.blot * 100) : null) : (x.slot > 0 ? x.sval / (x.slot * 100) : null);
+    (arah > 0 ? beli : jual).push({ code: x.code, val: Math.abs(v), lot: Math.abs(l), avg: l && Math.sign(v) === arah ? v / (l * 100) : kotor });
+  });
+  [beli, jual].forEach(r => { r.sort((a, b) => b.val - a.val); r.splice(12); });
   const kepala = (judul, warna, sep) => `<th${sep ? ' class="sep"' : ''} style="text-align:center;width:20px">#</th><th style="text-align:left;color:${warna}">${judul}</th><th style="text-align:right">NILAI</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th>`;
   const isi = (r, i, sisi, sep) => r
     ? `<td class="v${sep ? ' sep' : ''}" style="color:var(--faint);text-align:center;font-size:11px">${i + 1}</td><td class="l" style="color:${FLB.col(reg, r.code)};font-weight:700">${r.code}</td><td class="v ${sisi}">${FLB.B(r.val)}</td><td class="v">${FLB.B(r.lot)}</td><td class="v">${FLB.n(r.avg)}</td>`
@@ -7955,7 +7951,7 @@ function indCompute(ind, D){
                      {data:sub,color:'#e0a940'},{data:mkt,color:'#7a808c',dash:[4,3]}],
               fmt:x=>x.toLocaleString('id-ID', _D1)+'×'};
     }
-    case 'value': return {bars:{data:c.map((x,i)=>x*(v[i]||0)/1e9), byDir:true}, fmt:x=>x>=1000?(x/1000).toLocaleString('id-ID', _D1)+'T':x.toLocaleString('id-ID', _D0)+'M'};
+    case 'value': return {bars:{data:c.map((x,i)=>x*(v[i]||0)/1e9), byDir:true}, fmt:x=>satuanMiliar(x,{sela:''})};
     case 'stochrsi': { const r=TA.rsi(c,P.n), o=[];
       for(let i=0;i<r.length;i++){ if(i<P.n*2-1||r[i]==null){o.push(null);continue;}
         let H=-Infinity,L=Infinity; for(let k=i-P.n+1;k<=i;k++){ if(r[k]==null)continue; H=Math.max(H,r[k]);L=Math.min(L,r[k]); }
@@ -7982,7 +7978,7 @@ function indCompute(ind, D){
     case 'ad': { const o2=[0];
       for(let i=1;i<c.length;i++){ const H=h[i],L=l[i]; const mfm=(H!==L)?((c[i]-L)-(H-c[i]))/(H-L):0;
         o2.push(o2[i-1]+mfm*(v[i]||0)); }
-      return {lines:[{data:o2.map(x=>x/1e6),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D0)+' M'}; }
+      return {lines:[{data:o2.map(x=>x/1e6),color:ind.color}], fmt:x=>satuan(x*1e6)}; }
 
     case 'fpe':  return {lines:[{data:fundRatio(D.dates,'pe'),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D1)+'×'};
     case 'fpbv': return {lines:[{data:fundRatio(D.dates,'pb'),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D2)+'×'};
@@ -7991,12 +7987,12 @@ function indCompute(ind, D){
     case 'fder': return {lines:[{data:fundStep(D.dates,'der'),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D2)+'×'};
 
     case 'fflow': { const m={}; arusAsing(active).forEach(x=>m[x.date]=x.net);
-      return {bars:{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null)}, fmt:x=>x.toLocaleString('id-ID', _D0)+'M', zero:true}; }
+      return {bars:{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null)}, fmt:x=>satuanMiliar(x,{sela:''}), zero:true}; }
     case 'fcum': { const m={}; let s=0; arusAsing(active).forEach(x=>{s+=x.net; m[x.date]=s;});
-      return {lines:[{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D0)+'M', zero:true}; }
+      return {lines:[{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null),color:ind.color}], fmt:x=>satuanMiliar(x,{sela:''}), zero:true}; }
     case 'bval': { const F=(typeof FLOWDATA!=='undefined')?FLOWDATA[active]:null;
       const m={}; if(F) F.daily.forEach(d=>{ let n=0; d.brokers.forEach(b=>n+=b.bval-b.sval); m[d.date]=n; });
-      return {bars:{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null)}, fmt:x=>x.toLocaleString('id-ID', _D0)+'M', zero:true}; }
+      return {bars:{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null)}, fmt:x=>satuanMiliar(x,{sela:''}), zero:true}; }
 
     case 'vol':  return {bars:{data:v, byDir:true}, fmt:v=>fmtVol(v)};
     case 'rsi':  return {lines:[{data:T.rsi(c,P.n),color:ind.color}], range:[0,100], levels:[30,70], fmt:v=>v.toLocaleString('id-ID', _D1)};
@@ -8015,7 +8011,7 @@ function indCompute(ind, D){
     case 'obv': {
       const o=[0];
       for(let i=1;i<c.length;i++){const vv=v[i]||0; o.push(o[i-1]+(c[i]>c[i-1]?vv:c[i]<c[i-1]?-vv:0));}
-      return {lines:[{data:o.map(x=>x/1e6),color:ind.color}], fmt:v=>v.toLocaleString('id-ID', _D0)+' M'};
+      return {lines:[{data:o.map(x=>x/1e6),color:ind.color}], fmt:v=>satuan(v*1e6)};
     }
   }
   return {};
@@ -9553,16 +9549,16 @@ function drawFundAnalysis(code) {
       let hit = 0, tot = 0;
       for (let i = 4; i < arr.length; i++) { const g = fnYoY(arr, i); if (g != null) { tot++; if (g > 0) hit++; } }
       return `<tr><td class="lt">${nama}</td>` +
-        `<td class="v">${unit === ' M' ? _fmtM(l.v) : nf(l.v, 1) + (unit || '')}</td>` +
+        `<td class="v">${unit === 'uang' ? _fmtM(l.v) : nf(l.v, 1) + (unit || '')}</td>` +
         `<td class="v" style="color:${yoy == null ? C.mut : yoy >= 0 ? C.grn : C.red}">${pc(yoy)}${yoyLbl}</td>` +
         `<td class="v" style="color:${qoq == null ? C.mut : qoq >= 0 ? C.grn : C.red}">${pc(qoq)}</td>` +
         `<td class="v" style="color:${C.mut}">${tot ? hit + '/' + tot + ' kuartal' : '—'}</td></tr>`;
     };
     $('faGrowth').innerHTML =
       `<tr><th class="lt">Pos</th><th>Kuartal terakhir</th><th>YoY</th><th>QoQ</th><th>Tumbuh YoY</th></tr>` +
-      row('Pendapatan', rev_q, ' M') + row('Laba sebelum pajak', ebt_q, ' M') +
-      row('Laba bersih', ni_q, ' M') + row('Laba pemilik induk', po_q, ' M') +
-      row('Ekuitas', F.eq, ' M') + row('Aset', F.as, ' M');
+      row('Pendapatan', rev_q, 'uang') + row('Laba sebelum pajak', ebt_q, 'uang') +
+      row('Laba bersih', ni_q, 'uang') + row('Laba pemilik induk', po_q, 'uang') +
+      row('Ekuitas', F.eq, 'uang') + row('Aset', F.as, 'uang');
   }
   if ($('faGrowthNote')) $('faGrowthNote').textContent =
     `Periode terakhir ${trTgl(F.asof)} · ${trQ(L[iRev]) || '—'} · YoY membandingkan kuartal yang sama tahun lalu (bebas efek musiman); label kecil menandai kuartal lain bila pembandingnya hilang`;
@@ -9705,7 +9701,7 @@ function drawFundAnalysis(code) {
     }
     if (gaps.length) s += `<p style="color:var(--text-dimmer)">Kuartal tanpa data pendapatan: ${gaps.join(', ')}. ` +
       `Laporan interim IDX bersifat kumulatif, sehingga satu periode yang hilang membuat kuartal sesudahnya ikut tidak dapat diselisihkan.</p>`;
-    s += `<div class="srcline">Sumber: IDX Financial Data and Ratio, satuan miliar rupiah. Angka laba rugi diubah dari kumulatif year-to-date menjadi per-kuartal dengan penyelisihan. ` +
+    s += `<div class="srcline">Sumber: IDX Financial Data and Ratio, dalam rupiah (M juta, B miliar, T triliun). Angka laba rugi diubah dari kumulatif year-to-date menjadi per-kuartal dengan penyelisihan. ` +
       `Definisi "pendapatan" untuk sektor keuangan mengikuti IDX dan dapat berbeda dari penyedia data lain, sehingga tidak dibandingkan lintas sumber. ` +
       `Tipe laporan terakhir: ${F.type === 'A' ? 'audited' : F.type === 'U' ? 'unaudited' : F.type || '—'} · tahun buku berakhir ${F.fyend || '—'}.</div>`;
     $('faSummary').innerHTML = s;
@@ -11747,9 +11743,7 @@ function drawValuation(code) {
             callbacks: {
               label: ctx => {
                 const kapT = ctx.raw.y;
-                const kapFmt = kapT < 1 
-                  ? `${nf(kapT * 1000, 0)} M` 
-                  : `${nf(kapT, 2)} T`;
+                const kapFmt = satuan(kapT * 1e12, { tetap: kapT >= 1 });
                 return `${ctx.raw.c}: ${nf(ctx.raw.x)}× · kap ${kapFmt}`;
               }
             }
@@ -11776,7 +11770,7 @@ function drawValuation(code) {
             type: 'logarithmic',
             title: {
               display: true,
-              text: 'Kapitalisasi pasar, triliun rupiah',
+              text: 'Kapitalisasi pasar, Rp T',
               color: theme.muted || '#8FA191',
               font: { size: fontTitle, family: '"system-ui",system-ui' }
             },
@@ -12611,22 +12605,11 @@ function _finClearAll() {
     }
   });
 }
-/* Nilai datang dalam MILIAR rupiah. 1.000 miliar = 1 triliun.
-   Versi sebelumnya membagi 1e6 lalu menulis "jt", sehingga 2.135.371 miliar
-   (2.135 triliun) tampil sebagai "2,0jt" — salah tiga tingkat satuan. */
+/* Nilai datang dalam MILIAR rupiah: 450 menjadi "450 B", 2.135 menjadi "2,14 T", 0,45 menjadi "450 M". */
 const _fmtM = v => {
   if (v == null || !isFinite(v)) return '—';
-  let num = Number(v);
-  if (Math.abs(num) < 0.005) return '0';
-  if (Math.abs(num) >= 1e8) {
-    num = num / 1e9; // Sanitasi jika data mentah Rupiah Penuh lolos
-  }
-  const abs = Math.abs(num);
-  if (abs >= 1000) {
-    const t = num / 1000;
-    return t.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
-  }
-  return num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' B';
+  const num = Math.abs(v) >= 1e8 ? v / 1e9 : Number(v); // Sanitasi jika data mentah Rupiah Penuh lolos
+  return Math.abs(num) < 0.005 ? '0' : satuanMiliar(num, { tetap: Math.abs(num) >= 1000 });
 };
 const _nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -13041,9 +13024,9 @@ function drawIndustry(code) {
 
 /* ---------- Sankey Diagram Laba Rugi Flow ---------- */
 const SANKEY_DET = {
-  "ISAT": {"rev": [["Selular", 12702591], ["Multimedia & data", 2305232], ["Telekomunikasi tetap", 212838]], "stages": [{"l": "EBITDA", "cost": [["Beban jaringan", 4791459], ["Beban karyawan", 1227920], ["Pemeliharaan", 960448], ["Penjualan & promosi", 415379], ["Interkoneksi", 369638], ["Beban lainnya", 210439]]}, {"l": "Laba usaha", "cost": [["Penyusutan & amortisasi", 4115511]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 1164736], ["Rugi lainnya", 110099]], "inc": [["Pendapatan keuangan", 56602], ["Laba entitas asosiasi", 11264]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 397258]]}], "parent": 1491337, "nci": 34303, "ni": 1525640, "ebt": 1922898, "period": "Q1 2026 \u00b7 Jan\u2013Mar \u00b7 Rp miliar", "src": "FinancialStatement-2026-I-ISAT.xlsx"},
-  "ANTM": {"rev": [["Emas", 23891865.0], ["Bijih nikel", 3824126.0], ["Feronikel", 643249.0], ["Lainnya", 964098.0]], "stages": [{"l": "Laba bruto", "cost": [["Beban pokok penjualan", 23706590.0]]}, {"l": "Laba usaha", "cost": [["Beban penjualan", 447036.0], ["Beban umum & administrasi", 666753.0]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 107769.0]], "inc": [["Pendapatan keuangan", 92358.0], ["Selisih kurs", 79730.0], ["Entitas asosiasi", 205352.0], ["Pendapatan lainnya", 9933.0]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 1118452.0]], "inc": []}], "parent": 3406782.0, "nci": 257329.0, "ni": 3664111.0, "ebt": 4782563.0, "period": "Q1 2026 \u00b7 Jan\u2013Mar \u00b7 Rp miliar", "src": "FinancialStatement-2026-I-ANTM.xlsx"},
-  "AMRT": {"rev": [["Pendapatan", 67955648.0]], "stages": [{"l": "Laba bruto", "cost": [["Beban pokok penjualan", 52803709.0]]}, {"l": "Laba usaha", "cost": [["Beban penjualan", 11916345.0], ["Beban umum & administrasi", 1190115.0]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 94043.0], ["Rugi entitas asosiasi", 18230.0], ["Beban lainnya", 60253.0]], "inc": [["Pendapatan keuangan", 104704.0], ["Pendapatan lainnya", 694376.0]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 540082.0]], "inc": []}], "parent": 2025119.0, "nci": 106832.0, "ni": 2131951.0, "ebt": 2672033.0, "period": "H1 2026 \u00b7 Jan\u2013Jun \u00b7 Rp miliar", "src": "FinancialStatement-2026-II-AMRT.xlsx"}
+  "ISAT": {"rev": [["Selular", 12702591], ["Multimedia & data", 2305232], ["Telekomunikasi tetap", 212838]], "stages": [{"l": "EBITDA", "cost": [["Beban jaringan", 4791459], ["Beban karyawan", 1227920], ["Pemeliharaan", 960448], ["Penjualan & promosi", 415379], ["Interkoneksi", 369638], ["Beban lainnya", 210439]]}, {"l": "Laba usaha", "cost": [["Penyusutan & amortisasi", 4115511]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 1164736], ["Rugi lainnya", 110099]], "inc": [["Pendapatan keuangan", 56602], ["Laba entitas asosiasi", 11264]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 397258]]}], "parent": 1491337, "nci": 34303, "ni": 1525640, "ebt": 1922898, "period": "Q1 2026 \u00b7 Jan\u2013Mar \u00b7 Rp", "src": "FinancialStatement-2026-I-ISAT.xlsx"},
+  "ANTM": {"rev": [["Emas", 23891865.0], ["Bijih nikel", 3824126.0], ["Feronikel", 643249.0], ["Lainnya", 964098.0]], "stages": [{"l": "Laba bruto", "cost": [["Beban pokok penjualan", 23706590.0]]}, {"l": "Laba usaha", "cost": [["Beban penjualan", 447036.0], ["Beban umum & administrasi", 666753.0]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 107769.0]], "inc": [["Pendapatan keuangan", 92358.0], ["Selisih kurs", 79730.0], ["Entitas asosiasi", 205352.0], ["Pendapatan lainnya", 9933.0]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 1118452.0]], "inc": []}], "parent": 3406782.0, "nci": 257329.0, "ni": 3664111.0, "ebt": 4782563.0, "period": "Q1 2026 \u00b7 Jan\u2013Mar \u00b7 Rp", "src": "FinancialStatement-2026-I-ANTM.xlsx"},
+  "AMRT": {"rev": [["Pendapatan", 67955648.0]], "stages": [{"l": "Laba bruto", "cost": [["Beban pokok penjualan", 52803709.0]]}, {"l": "Laba usaha", "cost": [["Beban penjualan", 11916345.0], ["Beban umum & administrasi", 1190115.0]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 94043.0], ["Rugi entitas asosiasi", 18230.0], ["Beban lainnya", 60253.0]], "inc": [["Pendapatan keuangan", 104704.0], ["Pendapatan lainnya", 694376.0]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 540082.0]], "inc": []}], "parent": 2025119.0, "nci": 106832.0, "ni": 2131951.0, "ebt": 2672033.0, "period": "H1 2026 \u00b7 Jan\u2013Jun \u00b7 Rp", "src": "FinancialStatement-2026-II-AMRT.xlsx"}
 };
 
 let _skJsonFetched = false;
@@ -13150,7 +13133,7 @@ function _skBuildModel(code, modeOverride) {
               const qFirst = f.labels[qIdxs[0]] || "";
               const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
               const perLabel = qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : `${trQ(qLast)} · kuartalan`;
-              return { N, L, per: perLabel + " \u00b7 Rp miliar" };
+              return { N, L, per: perLabel + " \u00b7 Rp" };
             }
           }
         }
@@ -13486,7 +13469,7 @@ function _skBuildModel(code, modeOverride) {
         const qFirst = f.labels[qIdxs[0]] || "";
         const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
         const perLabel = qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : `${trQ(qLast)} · kuartalan`;
-        return { N, L, per: perLabel + " \u00b7 Rp miliar" };
+        return { N, L, per: perLabel + " \u00b7 Rp" };
       }
     }
   }
@@ -14928,7 +14911,7 @@ function drawIntrinsic(code, forceFullRender = false) {
   const px = meta ? meta.px : null;
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', mut: '#7a808c' };
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const T = v => v == null || !isFinite(v) ? '—' : (Math.abs(v) >= 1000 ? nf(v / 1000, 2) + ' T' : nf(v, 1) + ' M');
+  const T = v => v == null || !isFinite(v) ? '—' : satuanMiliar(v, { tetap: Math.abs(v) >= 1000 });
   const ivObj = window.IV;
 
   document.querySelectorAll('#ivTabs button').forEach(b => b.classList.toggle('on', b.dataset.m === ivObj.m));
@@ -14980,7 +14963,7 @@ function drawIntrinsic(code, forceFullRender = false) {
       `<tr><td class="lt">Nilai perusahaan</td><td class="v">${T(R.firm)}</td></tr>` +
       `<tr><td class="lt">Dikurangi utang bersih</td><td class="v">${T(P.net)}</td></tr>` +
       `<tr><td class="lt">Nilai ekuitas</td><td class="v">${T(R.eq)}</td></tr>` +
-      `<tr><td class="lt">Dibagi saham beredar</td><td class="v">${nf(R.sh, 2)} miliar lembar</td></tr>` +
+      `<tr><td class="lt">Dibagi saham beredar</td><td class="v">${nf(R.sh, 2)} B lembar</td></tr>` +
       `<tr><td class="lt" style="font-weight:600;color:var(--text)">Nilai per saham</td><td class="v" style="font-weight:700">${nf(R.val)}</td></tr>` +
       `</table>`
     );
@@ -15022,8 +15005,8 @@ function drawIntrinsic(code, forceFullRender = false) {
         slider('yrs', 'Jumlah tahun proyeksi', 5, 20, 1, P.yrs, 'dcf') +
         slider('disc', 'Tingkat diskonto (%)', 5, 25, 0.5, P.disc, 'dcf') +
         slider('term', 'Pertumbuhan akhir (%)', 0, 6, 0.5, P.term, 'dcf') +
-        slider('net', 'Utang bersih (miliar)', minNet, maxNet, 500, P.net, 'dcf') +
-        slider('base', 'Arus kas bebas dasar (miliar)', minBase, maxBase, 100, fcfVal, 'dcf') +
+        slider('net', 'Utang bersih (Rp B)', minNet, maxNet, 500, P.net, 'dcf') +
+        slider('base', 'Arus kas bebas dasar (Rp B)', minBase, maxBase, 100, fcfVal, 'dcf') +
         `<button class="iv-reset" data-g="dcf">Kembalikan asumsi bawaan</button></div>`;
 
       body.dataset.mode = 'dcf';
