@@ -117,3 +117,27 @@ Schedule::command('idx:fetch-financial-reports')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()
     ->runInBackground();
+
+// 9. Sinkronisasi Data Makro Harian: 18:00 sesudah JISDOR terbit dan pasar SBN tutup, 20:00 sesudah INDONIA terbit (19:30),
+// 07:30 tiap hari untuk data Amerika Serikat yang terbit malam sebelumnya. Baris yang sudah ada tidak digandakan.
+foreach ([['18:00', true], ['20:00', true], ['07:30', false]] as [$jam, $hariKerja]) {
+    $tarikMakro = Schedule::command('macro:sync-daily')
+        ->dailyAt($jam)
+        ->timezone('Asia/Jakarta')
+        ->withoutOverlapping()
+        ->runInBackground();
+    if ($hariKerja) {
+        $tarikMakro->weekdays();
+    }
+}
+
+// Terbitkan artikel, riset, dan berita yang dijadwalkan dari dashboard admin
+Schedule::command('cms:terbitkan-terjadwal')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+// Kunci honor tulisan mitra yang sudah tayang, bagi dana pembaca, dan tutup batch honor bulan yang sudah selesai (cuma mencatat, tidak mentransfer)
+Schedule::command('honor:harian')
+    ->dailyAt('00:20')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping();
