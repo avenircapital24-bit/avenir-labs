@@ -229,6 +229,8 @@ Route::middleware(['auth', 'verified', 'premium:terminal'])->group(function () {
         ->name('terminal.chart-drawings.show');
     Route::put('/api/terminal/chart-drawings/{symbol}', [\App\Http\Controllers\Api\ChartDrawingController::class, 'update'])
         ->name('terminal.chart-drawings.update');
+    Route::get('/api/terminal/proyeksi/{symbol}', [\App\Http\Controllers\Api\ProyeksiHargaController::class, 'show'])
+        ->name('terminal.proyeksi');
 });
 
 Route::get('/api/terminal/flow-sme/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalFlowController::class, 'show'])
