@@ -2718,24 +2718,26 @@ function renderProfileSummary(code, i){
   const persenAset = v => ada(v) && i.as > 0 ? _nf(v / i.as * 100, 1)+'% aset' : '';
   // TTM hanya kalau empat kuartalnya lengkap, atau server sudah menghitungnya
   const empat = a => { const q = (a || []).slice(-4); return q.length === 4 && q.every(ada) ? q.reduce((x, y) => x + y, 0) : null; };
-  const jual = Q?.rev_ttm?.at(-1) ?? empat(Q?.rev_q), laba = empat(Q?.po_q) ?? (ada(Q?.ni_ttm?.at(-1)) ? i?.pf : null);
+  // Laba dan marjin mengikuti menu Fundamental: laba bersih total, termasuk bagian non-pengendali
+  const jual = Q?.rev_ttm?.at(-1) ?? empat(Q?.rev_q), laba = Q?.ni_ttm?.at(-1) ?? empat(Q?.ni_q), marjin = Q?.npm_ttm?.at(-1) ?? (ada(laba) && jual > 0 ? laba / jual * 100 : null);
+  const ditahan = satuanMeragukan(code);
   const kotak = !i ? [] : [
     ['Kapitalisasi pasar', i.mc > 0 ? 'Rp'+fmtMc(i.mc) : '—'],
     ['P/E', angka(i.per, '×'), 'TTM'], ['P/BV', angka(i.pbv, '×')], ['ROE', angka(i.roe, '%'), 'TTM'], ['D/E', angka(i.der, '×')],
     ['EPS', ada(i.eps) ? 'Rp'+_nf(i.eps) : '—', 'TTM'], ['Total aset', ada(i.as) ? _fmtM(i.as) : '—'],
     ['Liabilitas', ada(i.lb) ? _fmtM(i.lb) : '—', persenAset(i.lb)], ['Ekuitas', ada(i.eq) ? _fmtM(i.eq) : '—', persenAset(i.eq)],
-    ['Pendapatan', _fmtM(jual), 'TTM'], ['Laba bersih', _fmtM(laba), 'TTM, induk'], ['Margin bersih', ada(laba) && jual > 0 ? _nf(laba / jual * 100, 1)+'%' : '—', 'TTM'],
+    ['Pendapatan', _fmtM(jual), 'TTM'], ['Laba bersih', _fmtM(laba), 'TTM, laba total'], ['Margin bersih', angka(marjin, '%'), 'TTM, laba total'],
   ];
   const per = Q?.periods?.at(-1), label = Q?.labels?.at(-1);
-  document.getElementById('pfSummaryDate').textContent = label ? 'Laporan '+trQ(label)+(/^\d{4}-\d{2}-\d{2}$/.test(per || '') ? ', per '+trTgl(per) : '') : 'Laporan keuangan belum tersedia';
-  ringkas.innerHTML = kotak.map(([l, v, k]) => `<div><dt>${l}</dt><dd>${v}</dd>${k ? `<small>${k}</small>` : ''}</div>`).join('');
+  document.getElementById('pfSummaryDate').textContent = ditahan ? PESAN_SATUAN : label ? 'Laporan '+trQ(label)+(/^\d{4}-\d{2}-\d{2}$/.test(per || '') ? ', per '+trTgl(per) : '') : 'Laporan keuangan belum tersedia';
+  ringkas.innerHTML = kotak.map(([l, v, k], n) => ditahan && n ? [l, '—', ''] : [l, v, k]).map(([l, v, k]) => `<div><dt>${l}</dt><dd>${v}</dd>${k ? `<small>${k}</small>` : ''}</div>`).join('');
 
   const daftar = !i?.si ? [] : [...new Map([...byCode.values()].filter(x => x.si === i.si).map(x => [x.c, x])).values()].sort((a, b) => (b.mc || 0) - (a.mc || 0) || a.c.localeCompare(b.c));
   const lain = daftar.length - 1, semua = peers.dataset.semua === code, tampil = semua ? daftar : daftar.filter((x, n) => n < 8 || x.c === code);
   document.getElementById('pfPeersInfo').textContent = lain > 0 ? i.si+' · '+daftar.length+' emiten, urut kapitalisasi pasar' : '';
   peers.innerHTML = lain < 1 ? '<p class="profile-empty">Tidak ada emiten lain di sub-industri ini.</p>'
     : '<div class="pf-peer kepala" aria-hidden="true"><span>Emiten</span><span>Kap. pasar</span><span>P/E</span><span>P/BV</span></div>'
-      + tampil.map(x => `<button type="button" class="pf-peer${x.c === code ? ' ini' : ''}" data-kode="${aman(x.c)}"${x.c === code ? ' aria-current="true"' : ''}><span><b>${aman(x.c)}</b> ${aman(x.n)}</span><span>${x.mc > 0 ? fmtMc(x.mc) : '—'}</span><span>${angka(x.per, '', 1)}</span><span>${angka(x.pbv, '', 1)}</span></button>`).join('')
+      + tampil.map(x => `<button type="button" class="pf-peer${x.c === code ? ' ini' : ''}" data-kode="${aman(x.c)}"${x.c === code ? ' aria-current="true"' : ''}><span><b>${aman(x.c)}</b> ${aman(x.n)}</span><span>${x.mc > 0 ? fmtMc(x.mc) : '—'}</span><span>${satuanMeragukan(x.c) ? '—' : angka(x.per, '', 1)}</span><span>${satuanMeragukan(x.c) ? '—' : angka(x.pbv, '', 1)}</span></button>`).join('')
       + (daftar.length > tampil.length ? `<button type="button" class="pf-peer-semua">Lihat semua ${daftar.length} emiten</button>` : '');
   peers.onclick = e => {
     const b = e.target.closest('button'); if(!b) return;
@@ -4024,10 +4026,10 @@ function heroFor(code){
 
   const volArrCheck = D ? (D.vol || D.volume || []) : [];
   const isVolZeroRecent = volArrCheck.length >= 5 && volArrCheck.slice(-5).every(v => v === 0);
-  const isPriceFixed50 = D && D.close && D.close.length >= 5 && D.close.slice(-5).every(c => c <= 50);
   const isNegativeEquity = (i && i.eq < 0) || (D && D.summary && D.summary.eq < 0);
-  const isPennyStock = (D && D.summary && D.summary.last < 50) || (i && i.px < 50);
-  const isSuspended = (i && (i.is_suspended || i.status === 'suspended' || i.sh === 'SUSPENDED')) || (D && D.summary && D.summary.is_suspended) || (code === 'ABBA') || (isVolZeroRecent && isPriceFixed50);
+  const hargaKini = [D?.close?.at(-1), D?.summary?.last, i?.px].find(v => v > 0);
+  const isPennyStock = hargaKini != null && hargaKini < 50;
+  const isSuspended = !!(i?.is_suspended || i?.status === 'suspended' || i?.sh === 'SUSPENDED' || D?.summary?.is_suspended);
 
   // Catatan di samping judul: hanya hal yang terbaca dari data, bukan daftar notasi khusus resmi BEI.
   const catatan = [];
@@ -13051,9 +13053,21 @@ function _skFmt(v, signed) {
 
 let _skViewMode = (typeof localStorage !== "undefined" && localStorage.getItem("avn_sankey_mode") === "compact") ? "compact" : "detailed";
 
+/* Sebagian laporan tersimpan dengan satuan yang salah, meleset 1.000 kali atau lebih. Angkanya ditahan daripada tampil salah:
+   nilai pasar jauh di luar kisaran wajar terhadap ekuitas, atau aset meloncat puluhan kali antarkuartal. */
+const PESAN_SATUAN = 'Satuan laporan emiten ini belum pasti, jadi angkanya belum ditampilkan.';
+function satuanMeragukan(code) {
+  const i = byCode.get(code), mc = i?.mc > 0 ? (i.mc >= 1e9 ? i.mc : i.mc * 1e9) : 0, pbv = mc && i.eq > 0 ? mc / (i.eq * 1e9) : null;
+  if (pbv != null && (pbv < 0.02 || pbv > 200)) return true;
+  const Q = window.__TERMINAL_DB?.QREAL?.[code] ?? (typeof QREAL !== 'undefined' ? QREAL[code] : null);
+  const aset = (Q?.as || []).slice(-5).filter(v => v > 0);
+  return aset.length > 1 && Math.max(...aset) / Math.min(...aset) > 50;
+}
+
 function _skBuildModel(code, modeOverride) {
   const viewMode = modeOverride || _skViewMode || "detailed";
   const isDetailed = viewMode === "detailed";
+  if (satuanMeragukan(code)) return { ditahan: true };
   const f = getOrBuildFinData(code);
   if (f && !f.empty && !f.no_data && Array.isArray(f.labels) && f.labels.length) {
     // Kumpulkan hingga 4 kuartal terakhir yang punya rev_q > 0 untuk hitung TTM, atau kuartal terakhir saja kalau dipilih per kuartal
@@ -13091,45 +13105,7 @@ function _skBuildModel(code, modeOverride) {
       const finalTax = Math.abs(sumField(f.final_tax_expense) || 0);
 
       if (rev > 0) {
-        // Jika emiten ada di SANKEY_DET (misal ISAT/ANTM/AMRT) dan data kuartalan tidak punya gp_q/rev_segments,
-        // skalakan struktur rinci SANKEY_DET ke total Pendapatan TTM agar tetap tampil penuh + TTM.
-        const detMap0 = (typeof window !== "undefined" && window.SANKEY_DET) ? window.SANKEY_DET : SANKEY_DET;
-        const d0 = detMap0[code];
-        const hasRichQ = (gp != null && gp < rev) || (ebitda != null && op != null && ebitda > op);
-        if (d0 && !hasRichQ && ebt > 0 && ni > 0) {
-          const sm0 = (a) => (a || []).reduce((t, x) => t + x[1], 0);
-          const detRev = sm0(d0.rev);
-          if (detRev > 0) {
-            const sc = rev / detRev;
-            const N = [], L = [];
-            let ok = true;
-            const n = (id, l, c, v, k, o) => N.push({ id, l, c, v, k, o });
-            let c0 = 0;
-            if (d0.rev.length > 1) {
-              d0.rev.forEach((x, idx) => { n("r" + idx, x[0], 0, x[1] * sc, "p", idx); L.push(["r" + idx, "rev", x[1] * sc]); });
-              c0 = 1;
-            }
-            n("rev", "Pendapatan", c0, rev, "p", 0);
-            let prev = "rev", pv = rev;
-            d0.stages.forEach((s, si) => {
-              const col = c0 + si + 1, id = "m" + si, co = s.cost || [], ic = s.inc || [];
-              const cs = sm0(co) * sc, v = pv - cs + sm0(ic) * sc;
-              if (v <= 0 || pv - cs < 0) { ok = false; return; }
-              co.forEach((x, idx) => { if (x[1] <= 0) return; n(id + "c" + idx, x[0], col, x[1] * sc, "c", idx); L.push([prev, id + "c" + idx, x[1] * sc]); });
-              ic.forEach((x, idx) => { if (x[1] <= 0) return; n(id + "i" + idx, x[0], col - 1, x[1] * sc, "p", 5 + idx); L.push([id + "i" + idx, id, x[1] * sc]); });
-              n(id, s.l, col, v, "p", 9);
-              if (pv - cs > 0) L.push([prev, id, pv - cs]);
-              prev = id; pv = v;
-            });
-            if (ok) {
-              const qFirst = f.labels[qIdxs[0]] || "";
-              const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
-              const perLabel = qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : `${trQ(qLast)} · kuartalan`;
-              return { N, L, per: perLabel + " \u00b7 Rp" };
-            }
-          }
-        }
-
+        // Semua angka di sini dari data kuartalan. Rincian SANKEY_DET dari laporan lama tidak dipakai dan tidak diskalakan.
         const N = [], L = [];
         const addN = (id, l, c, v, k, o, signed) => N.push({ id, l, c, v: Math.max(Math.abs(v), 0.1), k, o, signed: signed != null ? signed : v });
 
@@ -13309,18 +13285,6 @@ function _skBuildModel(code, modeOverride) {
             c0 = 1;
           }
         }
-        if (c0 === 0 && d0 && Array.isArray(d0.rev) && d0.rev.length > 1) {
-          const detRev = d0.rev.reduce((t, x) => t + x[1], 0);
-          if (detRev > 0) {
-            const sc = rev / detRev;
-            d0.rev.forEach((x, idx) => {
-              addN("r" + idx, x[0], 0, x[1] * sc, "p", idx);
-              L.push(["r" + idx, "rev", x[1] * sc]);
-            });
-            c0 = 1;
-          }
-        }
-
         addN("rev", "Pendapatan", c0, rev, "p", 0);
 
         const stages = [];
@@ -13460,8 +13424,10 @@ function _skBuildModel(code, modeOverride) {
 
         const qFirst = f.labels[qIdxs[0]] || "";
         const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
-        const perLabel = qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : `${trQ(qLast)} · kuartalan`;
-        return { N, L, per: perLabel + " \u00b7 Rp" };
+        const perLabel = qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : qIdxs.length > 1 ? `${trQ(qFirst)}–${trQ(qLast)}` : `${trQ(qLast)} · kuartalan`;
+        // Segmen yang datanya hanya ada di sebagian kuartal dipakai sebagai porsi, jadi disebutkan.
+        const porsi = c0 && !fullReconciled ? ` \u00b7 porsi segmen dari ${validQCount} kuartal` : '';
+        return { N, L, per: perLabel + porsi + " \u00b7 Rp" };
       }
     }
   }
@@ -14014,8 +13980,8 @@ function drawSankey(code) {
   if (!container) return;
 
   const m = _skBuildModel(code);
-  if (!m) {
-    container.innerHTML = `<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Data Arus Laba Rugi belum tersedia untuk emiten ini.</div>`;
+  if (!m || m.ditahan) {
+    container.innerHTML = `<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">${m ? PESAN_SATUAN : 'Data Arus Laba Rugi belum tersedia untuk emiten ini.'}</div>`;
     if (perEl) perEl.textContent = "";
     if (hd) hd.innerHTML = "";
     if (nt) nt.innerHTML = "";
