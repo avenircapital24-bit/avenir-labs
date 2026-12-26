@@ -1,4 +1,6 @@
 <script setup>
+import ProyeksiHarga from './ProyeksiHarga.vue';
+
 function scrollCard(targetId, direction) {
   const table = document.getElementById(targetId);
   if (!table) return;
@@ -117,6 +119,7 @@ function handleOpenTvModal() {
         </div>
       </div>
     </div>
+    <ProyeksiHarga />
     <div id="riskBody" class="contents">
       <!--Sumber & Badges -->
       <div class="rsk-badges" id="badgeStrip"></div>

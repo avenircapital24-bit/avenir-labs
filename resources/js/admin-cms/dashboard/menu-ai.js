@@ -20,6 +20,7 @@ KEL.ai = {
     pakai: { l: 'Pertanyaan', isi: () => grid(polos(daftar('ai'))) },
     model: { l: 'Per model', n: d.model.length, isi: () => grid(polos(daftar('aimodel'))) },
     ...(d.audit ? { audit: { l: 'Log audit', n: d.audit.semua, isi: () => grid(sec('Log audit model', 'Keluaran mentah dari fitur yang memakai AI, buat menelusuri jawaban yang keliru. Cuma admin yang bisa melihat bagian ini.', daftar('aiaudit'))) } } : {}),
+    ...(d.proyeksi ? { proyeksi: { l: 'Proyeksi harga', isi: proyeksiAi } } : {}),
   }),
 };
 L.ai = {
@@ -43,4 +44,44 @@ L.aiaudit = {
   grup: { kol: 'Waktu', f: perHari(x => x.day) },
   detail: x => ({ title: `Log audit #${esc(x.id)}`, lebar: true, body: `${facts([['Fitur', esc(x.fitur || '-')], ['Model', esc(x.model || '-')], ['Waktu', tglJam(x.day, x.jam)], ['Hash masukan', `<span style="overflow-wrap:anywhere">${esc(x.sidik || '-')}</span>`]])}${rinci('audit' + x.id, () => API.menu('ai', { bagian: 'audit', id: x.id }), d => (d.sumber ? kotakTeks('Sumber', d.sumber, 1) : '') + kotakTeks('Keluaran mentah', d.isi || '-', 1))}`, foot: B('Tutup', 'close') }),
   kosong: ['Belum ada log audit', 'Log muncul setelah ada fitur yang memakai AI Generator.'],
+};
+
+/* ---------- Agent proyeksi harga (khusus admin) ----------
+   Muncul di Terminal, menu Technical & Risk. Angka biayanya dari catatan sendiri, bukan dari tagihan OpenRouter. */
+const PR = () => K('ai').proyeksi, usd = v => `US$${nf(v, v && v < .1 ? 4 : 2)}`, modelPr = id => PR().daftarModel.find(m => m.id === id) || { nama: id, masuk: 0, keluar: 0 };
+const STATUS_PR = { selesai: ['Jadi', 'diam'], ditolak: ['Jawabannya ditolak', 'warn'], gagal: ['Layanan gagal', 'down'], jalan: ['Sedang diproses', ''] };
+/* Satu proyeksi: rata-rata 30 hari terakhir kalau sudah ada, selain itu perkiraan dari panjang bahannya */
+const biayaPr = (m, premium, rata) => rata ?? ((premium ? PR().perkiraan.premium : PR().perkiraan.ringkas) * m.masuk + PR().perkiraan.keluar * m.keluar) / 1e6;
+const sebulanPr = d => Math.min(d.emiten[d.cakupan], d.batas_hari) * 21 * biayaPr(modelPr(d.model), d.teks_premium, d.rata);
+function proyeksiAi() {
+  const d = PR(), m = modelPr(d.model), manual = d.cakupan === 'manual';
+  const lewat = !d.kunci ? 'Kunci OpenRouter belum diisi. Isi dulu di Web Settings, bagian Model AI.' : d.aturanLewat ? 'Batas auto rejection di setelan sudah lewat masa berlakunya. Minta developer mencocokkannya dengan aturan BEI terbaru.' : '';
+  const setelan = facts([['Cakupan', esc(d.pilihan[d.cakupan])], ['Model', `${esc(m.nama)}<small> ${usd(m.masuk)} masuk, ${usd(m.keluar)} keluar per 1 juta token</small>`], ['Batas biaya sebulan', usd(d.batas_bulan)], ['Batas sehari', `${nf(d.batas_hari)} proyeksi`], ['Isi tulisan premium', d.teks_premium ? tag('Dikirim ke penyedia AI', 'warn') : 'Cuma judul dan ringkasan publiknya'], ['Data harga terakhir', d.tanggal == null ? 'Belum ada' : thn(d.tanggal)]]);
+  const tombol = (d.aktif ? B('Matikan', 'kel:pr.mati:x') : B('Nyalakan', 'open:yakin:pr.nyala:x', 'main')) + B('Ubah setelan', 'open:form:proyeksi') + (d.aktif ? B('Jalankan satu emiten', 'open:form:proyeksisatu') : '');
+  return figs([['Status', d.aktif ? 'Menyala' : 'Mati', d.aktif ? esc(d.pilihan[d.cakupan]) : 'member nggak melihat apa pun'], ['Biaya bulan ini', usd(d.terpakai), `dari batas ${usd(d.batas_bulan)}`], ['Perkiraan sebulan', manual ? '-' : usd(sebulanPr(d)), manual ? 'cuma dijalankan admin' : `${nf(d.emiten[d.cakupan])} emiten, 21 sesi`], ['Proyeksi bulan ini', nf(d.jadi), `${nf(d.tolak)} ditolak, ${nf(d.gagal)} gagal`]])
+    + grid(sec('Setelan', lewat ? `<span class="warn">${lewat}</span>` : '', `${setelan}<div class="alat" style="margin:12px 0 0">${tombol}</div>`, '', 'w6')
+      + sec('Rekam jejak', `Dibandingkan dengan menebak harganya tetap. Baru bisa dibaca sesudah ${nf(d.minDinilai)} proyeksi dinilai.`, facts(d.rekam.map(r => [`${r.sesi}&nbsp;sesi`, r.n ? `Arah benar ${pc(r.arah / r.n, 0)}, masuk kisaran ${pc(r.kisaran / r.n, 0)}<small> ${nf(r.n)} dinilai. Meleset ${nf(r.meleset, 2)}%, tebakan harga tetap ${nf(r.patokan, 2)}%</small>` : 'Belum ada yang dinilai'])), '', 'w6'))
+    + grid(sec('Terakhir diproses', '', d.akhir.length ? facts(d.akhir.map(x => [`${esc(x.kode)}, ${thn(x.day)}`, `${tag(...(STATUS_PR[x.status] || [esc(x.status), '']))} ${usd(x.biaya)}${x.sebab ? `<small> ${esc(x.sebab)}</small>` : ''}`])) : empty('Belum ada proyeksi', 'Nyalakan agent-nya, lalu jalankan satu emiten buat mencoba.')));
+}
+YAKIN['pr.nyala'] = () => {
+  const d = PR();
+  return d && {
+    judul: 'Nyalakan agent proyeksi?', isi: `Tiap proyeksi dibayar lewat akun OpenRouter Avenir. Yang dikirim ke penyedia modelnya: angka teknikal dan ${d.teks_premium ? '<b>isi riset dan artikel premium</b>' : 'judul serta ringkasan publik tulisan Avenir'}. Data member nggak ikut. Hasilnya langsung terlihat member yang punya akses Terminal.`,
+    fakta: [['Cakupan', esc(d.pilihan[d.cakupan])], ['Model', esc(modelPr(d.model).nama)], ['Perkiraan sebulan', d.cakupan === 'manual' ? 'Sesuai yang dijalankan admin' : usd(sebulanPr(d))], ['Berhenti sendiri di', `${usd(d.batas_bulan)} sebulan`]],
+    tombol: 'Nyalakan', lakukan: () => change('proyeksi.nyala', { aktif: true }, 'Agent proyeksi harga dinyalakan', 'Sistem', () => { PR().aktif = true; }),
+  };
+};
+AKSI['pr.mati'] = () => change('proyeksi.nyala', { aktif: false }, 'Agent proyeksi harga dimatikan', 'Sistem', () => { PR().aktif = false; });
+F.proyeksi = {
+  judul: () => 'Setelan proyeksi harga', ambil: () => null,
+  isi: () => { const d = PR(); return [
+    { k: 'cakupan', l: 'Cakupan', t: 'select', w: 1, d: d.cakupan, o: Object.entries(d.pilihan).map(([k, l]) => [k, k === 'manual' ? l : `${l} (${nf(d.emiten[k])})`]) },
+    { k: 'model', l: 'Model', t: 'select', w: 1, d: d.model, o: d.daftarModel.map(m => [m.id, `${m.nama}, sekitar ${usd(biayaPr(m, d.teks_premium) * 1000)} per 1.000 proyeksi`]), h: `Harga dibaca di OpenRouter ${thn(d.hargaDibaca)}` },
+    { k: 'batas_bulan', l: 'Batas biaya sebulan, US$', t: 'angka', s: 1, w: 1, min: .1, maks: 500, d: d.batas_bulan }, { k: 'batas_hari', l: 'Batas proyeksi sehari', t: 'angka', s: 1, w: 1, min: 1, maks: 1000, bulat: 1, d: d.batas_hari },
+    { k: 'teks_premium', l: 'Kirim isi tulisan premium', t: 'switch', d: d.teks_premium, h: 'Isi riset dan artikel berbayar keluar dari situs ke penyedia AI. Nyalakan cuma kalau CEO sudah setuju.' }]; },
+  simpan: v => ({ nama: 'proyeksi.atur', data: v, pesan: 'Setelan proyeksi harga disimpan', jenis: 'Sistem', fn: () => Object.assign(PR(), v.model !== PR().model || v.teks_premium !== PR().teks_premium ? { rata: null } : {}, v) }),
+};
+F.proyeksisatu = {
+  judul: () => 'Jalankan satu emiten', ambil: () => null, tombol: 'Jalankan', pesan: 'Satu emiten cuma bisa diproses sekali untuk tiap sesi. Biasanya selesai dalam satu menit.', isi: [{ k: 'kode', l: 'Kode emiten', w: 1, besar: 1, max: 10, p: 'Misalnya BBCA' }],
+  simpan: v => ({ nama: 'proyeksi.jalan', data: v, pesan: `Proyeksi ${v.kode} diproses`, jenis: 'Sistem', fn: r => { const d = PR(); d.akhir.unshift({ kode: r.kode, day: d.tanggal, status: r.status, sebab: r.sebab, biaya: r.biaya, model: d.model }); d.terpakai += r.biaya; d.n++; d[{ selesai: 'jadi', ditolak: 'tolak' }[r.status] || 'gagal']++; } }),
 };
