@@ -128,6 +128,13 @@ return [
         ],
     ],
 
+    // Menu Finansial Terminal: `fs:isi` mengisi tabelnya dari file xlsx yang sudah ada, tiap lima menit sampai antreannya habis.
+    'laporan_keuangan' => [
+        'isi_otomatis' => filter_var(env('LAPKEU_ISI_OTOMATIS', true), FILTER_VALIDATE_BOOLEAN),
+        // Arsip xlsx IDX milik tim di Google Drive (docs/18). Dikosongkan: arsip ini tidak dibaca.
+        'folder_drive' => env('LAPKEU_FOLDER_DRIVE', '1TkEk-L7fojL1fObJ6SyT9JptbfLLJqvF'),
+    ],
+
     'order_desk_agent' => [
         'token' => env('ORDER_DESK_AGENT_TOKEN'),
     ],

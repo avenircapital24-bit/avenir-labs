@@ -1,0 +1,243 @@
+<?php
+
+namespace App\Services\LaporanKeuangan;
+
+use App\Services\DynamicFinancialStatementService;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * Memasukkan semua file "FinancialStatement-*.xlsx" yang sudah kita punya ke tabel fs_*, sedikit demi sedikit dan aman diulang.
+ * Sumbernya: dokumen yang dulu dibaca pembaca versi lama, unggahan admin di server ini, arsip unggahan di R2, dan arsip Google Drive tim.
+ * Tidak mengambil apa pun dari situs IDX.
+ */
+class PengisiLaporan
+{
+    public const MAKS_COBA = 3;
+    private const NAMA = '/FinancialStatement-(\d{4})-(Tahunan|III|II|I)-([A-Z0-9]+)\.xlsx$/i';
+
+    public function __construct(private DynamicFinancialStatementService $layanan) {}
+
+    public function tersedia(): bool
+    {
+        return Schema::hasTable('fs_fill_items') && Schema::hasTable('fs_source_documents');
+    }
+
+    public function sisa(): int
+    {
+        return DB::table('fs_fill_items')->where('status', 'menunggu')->count();
+    }
+
+    /** Kumpulkan daftar file dari semua sumber. Satu sumber yang gagal tidak menghentikan yang lain. */
+    public function daftar(?callable $kabar = null): array
+    {
+        $hasil = [];
+        foreach (['dokumen' => 'dariDokumen', 'unggahan' => 'dariUnggahan', 'r2' => 'dariR2', 'drive' => 'dariDrive'] as $sumber => $cara) {
+            try {
+                $hasil[$sumber] = $this->{$cara}();
+            } catch (\Throwable $e) {
+                $hasil[$sumber] = 0;
+                $kabar && $kabar("Sumber {$sumber} tidak terbaca: " . $e->getMessage());
+                report($e);
+            }
+        }
+        // Yang gagal dicoba lagi di putaran berikutnya, paling banyak tiga kali.
+        DB::table('fs_fill_items')->where('status', 'gagal')->where('percobaan', '<', self::MAKS_COBA)->update(['status' => 'menunggu', 'updated_at' => now()]);
+
+        return $hasil;
+    }
+
+    /** Kerjakan antrean sampai waktunya habis. */
+    public function kerjakan(int $detik, ?string $kode = null, ?callable $kabar = null): array
+    {
+        $selesai = microtime(true) + $detik;
+        $hitung = ['ok' => 0, 'exists' => 0, 'gagal' => 0];
+        while (microtime(true) < $selesai) {
+            $item = DB::table('fs_fill_items')->where('status', 'menunggu')->when($kode, fn ($q) => $q->where('kode', $kode))
+                ->orderByRaw("case when sumber = 'drive' then 1 else 0 end")->orderByDesc('urutan')->orderBy('id')->first();
+            if (!$item) {
+                break;
+            }
+            try {
+                $r = $this->satu($item);
+            } catch (\Throwable $e) {
+                $r = ['status' => 'error', 'message' => $e->getMessage()];
+            }
+            $berhasil = in_array($r['status'], ['ok', 'exists'], true);
+            $hitung[$berhasil ? $r['status'] : 'gagal']++;
+            DB::table('fs_fill_items')->where('id', $item->id)->update([
+                'status' => $berhasil ? 'selesai' : 'gagal',
+                'percobaan' => $item->percobaan + 1,
+                'pesan' => mb_substr((string) ($r['message'] ?? ''), 0, 500) ?: null,
+                'updated_at' => now(),
+            ]);
+            $kabar && $kabar(($berhasil ? "[{$r['status']}] " : '[gagal] ') . $item->nama_file . ($berhasil ? '' : ' ' . ($r['message'] ?? '')));
+        }
+
+        return $hitung + ['sisa' => $this->sisa()];
+    }
+
+    private function satu(object $item): array
+    {
+        $masuk = fn (string $jalur, ?string $alamat = null, ?string $nama = null) => $this->layanan->ingestXlsx($jalur, $nama ?? $item->nama_file, null, true, $alamat, janganTimpa: true);
+
+        if ($item->sumber === 'unggahan') {
+            return is_file($item->kunci) ? $masuk($item->kunci) : ['status' => 'error', 'message' => 'File sudah tidak ada di server.'];
+        }
+        if ($item->sumber === 'dokumen') {
+            $uri = (string) DB::table('fs_source_documents')->where('id', $item->kunci)->value('storage_uri');
+            if (!str_starts_with($uri, 'https://')) {
+                return Storage::disk('local')->exists($uri) ? $masuk(Storage::disk('local')->path($uri)) : ['status' => 'error', 'message' => 'Salinan file tidak ada di server.'];
+            }
+
+            return $this->unduh($uri, fn ($jalur) => $masuk($jalur, $uri));
+        }
+        if ($item->sumber === 'drive') {
+            return $this->unduh($item->kunci, fn ($jalur) => $masuk($jalur, $item->kunci));
+        }
+
+        return $this->bongkar($item->kunci, $masuk);
+    }
+
+    private function unduh(string $alamat, callable $lalu): array
+    {
+        if (!str_starts_with($alamat, 'https://drive.google.com/')) {
+            return ['status' => 'error', 'message' => 'Alamat file bukan Google Drive.'];
+        }
+        usleep(150_000);
+        $tmp = tempnam(sys_get_temp_dir(), 'fs_isi_');
+        try {
+            $jawab = Http::withHeaders(['User-Agent' => 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36'])->timeout(60)->retry(2, 1500, throw: false)->get($alamat);
+            if (!$jawab->successful() || !str_starts_with($jawab->body(), 'PK')) {
+                return ['status' => 'error', 'message' => 'Google Drive menjawab ' . $jawab->status() . ' tanpa file xlsx.'];
+            }
+            file_put_contents($tmp, $jawab->body());
+
+            return $lalu($tmp);
+        } finally {
+            @unlink($tmp);
+        }
+    }
+
+    /** Satu arsip zip dari `backup:financial-uploads-to-r2`: isinya dimasukkan satu per satu, lalu salinan sementaranya dihapus. */
+    private function bongkar(string $jalurR2, callable $masuk): array
+    {
+        // Isinya tidak disalin ke server, cukup dicatat dari arsip mana asalnya.
+        $disk = Storage::disk('s3');
+        $ukuran = $disk->size($jalurR2);
+        if (disk_free_space(sys_get_temp_dir()) < 2 * $ukuran + 2 * 1024 ** 3) {
+            return ['status' => 'error', 'message' => 'Ruang disk tidak cukup untuk membuka arsip.'];
+        }
+        $tmp = tempnam(sys_get_temp_dir(), 'fs_zip_');
+        $satu = tempnam(sys_get_temp_dir(), 'fs_isi_');
+        $zip = new \ZipArchive();
+        try {
+            $dari = $disk->readStream($jalurR2);
+            $ke = fopen($tmp, 'w');
+            stream_copy_to_stream($dari, $ke);
+            fclose($ke);
+            if ($zip->open($tmp) !== true) {
+                return ['status' => 'error', 'message' => 'Arsip zip tidak terbaca.'];
+            }
+            // Di dalam arsip nama filenya nama acak dari server. Yang bukan laporan keuangan (rasio, ringkasan) dilewati pembacanya.
+            $asli = $this->namaAsli();
+            $n = ['ok' => 0, 'exists' => 0, 'error' => 0];
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $nama = basename((string) $zip->getNameIndex($i));
+                if (str_ends_with(strtolower($nama), '.xlsx')) {
+                    file_put_contents($satu, $zip->getFromIndex($i));
+                    $n[$masuk($satu, "r2:{$jalurR2}#{$nama}", $asli[$nama] ?? $nama)['status']]++;
+                }
+            }
+            $zip->close();
+
+            return ['status' => 'ok', 'message' => "{$n['ok']} baru, {$n['exists']} sudah ada, {$n['error']} bukan laporan keuangan atau gagal"];
+        } finally {
+            @unlink($tmp);
+            @unlink($satu);
+        }
+    }
+
+    /** @param iterable<array{0:string,1:string}> $file pasangan kunci dan nama file */
+    private function catat(string $sumber, iterable $file): int
+    {
+        $n = 0;
+        foreach (collect($file)->chunk(200) as $potong) {
+            $baris = [];
+            foreach ($potong as [$kunci, $nama]) {
+                $cocok = preg_match(self::NAMA, $nama, $m);
+                if (!$cocok && $sumber !== 'r2' && $sumber !== 'dokumen' || strlen($kunci) > 191) {
+                    continue;
+                }
+                $baris[] = ['sumber' => $sumber, 'kunci' => $kunci, 'nama_file' => $cocok ? $m[0] : mb_substr($nama, 0, 255), 'kode' => $cocok ? strtoupper($m[3]) : null,
+                    'urutan' => $cocok ? $m[1] * 4 + ['I' => 1, 'II' => 2, 'III' => 3, 'TAHUNAN' => 4][strtoupper($m[2])] : 0,
+                    'status' => 'menunggu', 'created_at' => now(), 'updated_at' => now()];
+            }
+            $n += DB::table('fs_fill_items')->insertOrIgnore($baris);
+        }
+
+        return $n;
+    }
+
+    private function dariDokumen(): int
+    {
+        return $this->catat('dokumen', DB::table('fs_source_documents as d')->join('fs_filings as f', 'f.source_document_id', '=', 'd.id')
+            ->whereExists(fn ($q) => $q->from('fs_filing_sheets as s')->whereColumn('s.filing_id', 'f.id')->where('s.parse_status', '!=', DynamicFinancialStatementService::PARSER))
+            ->get(['d.id', 'd.original_filename'])->map(fn ($d) => [(string) $d->id, $d->original_filename]));
+    }
+
+    private function dariUnggahan(): int
+    {
+        $folder = [Storage::disk('local')->path('financial-ratios-uploads'), storage_path('app/private/financial-ratios-uploads')];
+        $file = collect($folder)->unique()->filter(fn ($d) => is_dir($d))->flatMap(fn ($d) => glob($d . '/*.xlsx') ?: []);
+        $asli = $this->namaAsli();
+
+        return $this->catat('unggahan', $file->map(fn ($f) => [$f, $asli[basename($f)] ?? basename($f)]));
+    }
+
+    /** Unggahan admin disimpan dengan nama acak; nama aslinya ada di riwayat unggahan server ini. */
+    private function namaAsli(): \Illuminate\Support\Collection
+    {
+        return Schema::hasTable('financial_ratio_uploads')
+            ? DB::table('financial_ratio_uploads')->whereNotNull('file_path')->pluck('filename', 'file_path')->mapWithKeys(fn ($nama, $jalur) => [basename($jalur) => $nama])
+            : collect();
+    }
+
+    private function dariR2(): int
+    {
+        if (!config('filesystems.disks.s3.key') || !config('filesystems.disks.s3.bucket')) {
+            return 0;
+        }
+
+        return $this->catat('r2', collect(Storage::disk('s3')->files('backups/financial-uploads'))->filter(fn ($f) => str_ends_with($f, '.zip'))->map(fn ($f) => [$f, basename($f)]));
+    }
+
+    private function dariDrive(): int
+    {
+        $folder = (string) config('services.laporan_keuangan.folder_drive');
+        if ($folder === '') {
+            return 0;
+        }
+        $keluar = popen('timeout 600 python3 -u ' . escapeshellarg(base_path('scripts/sync_gdrive_fs_xlsx.py')) . ' ' . escapeshellarg($folder) . ' --stream-list 2>/dev/null', 'r');
+        $sudah = DB::table('fs_source_documents')->where('storage_uri', 'like', 'https://drive.google.com/%')->pluck('storage_uri')->flip();
+        $file = [];
+        while ($keluar && ($baris = fgets($keluar)) !== false) {
+            $d = json_decode($baris, true);
+            if (($d['type'] ?? '') === 'file' && !isset($sudah[$d['url']])) {
+                $file[] = [$d['url'], $d['name']];
+            }
+        }
+        $keluar && pclose($keluar);
+
+        return $this->catat('drive', $file);
+    }
+
+    /** Kapan daftar file terakhir dikumpulkan. */
+    public function perluDaftarBaru(): bool
+    {
+        return Cache::add('laporan_keuangan_daftar_file', now()->toIso8601String(), now()->addHours(20));
+    }
+}

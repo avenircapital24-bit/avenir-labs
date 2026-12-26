@@ -2,25 +2,47 @@
 
 namespace App\Services;
 
+use App\Services\LaporanKeuangan\SusunanBaris;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class DynamicFinancialStatementService
 {
+    /** Tanda lembar yang disimpan pembaca file versi 2: pembanding ikut, baris kembar terpisah, baris kosong tidak disimpan. */
+    public const PARSER = 'PARSED_V2';
+
+    /**
+     * Simpan satu xlsx laporan keuangan IDX. Aman diulang: file yang sama tidak dibaca dua kali,
+     * dan file yang dulu dibaca pembaca versi lama diisi ulang di tempatnya.
+     *
+     * @param  bool  $janganTimpa  biarkan laporan periode itu yang sudah tayang, file ini hanya disimpan
+     */
     public function ingestXlsx(
         string $filePath,
         ?string $originalFilename = null,
         ?int $userId = null,
         bool $autoPublish = false,
-        ?string $externalStorageUri = null
+        ?string $externalStorageUri = null,
+        bool $janganTimpa = false
     ): array {
         if (!file_exists($filePath)) {
             return ['status' => 'error', 'message' => "File tidak ditemukan: {$filePath}"];
         }
 
-        $scriptPath = base_path('scripts/parse_dynamic_fs_xlsx.py');
-        $cmd = 'python3 ' . escapeshellarg($scriptPath) . ' ' . escapeshellarg($filePath);
-        $rawOut = shell_exec($cmd);
+        $sha256 = hash_file('sha256', $filePath);
+        $dokumenLama = DB::table('fs_source_documents')->where('sha256', $sha256)->first();
+        $filingLama = $dokumenLama ? DB::table('fs_filings')->where('source_document_id', $dokumenLama->id)->first() : null;
+        if ($filingLama && !$this->perluDibacaUlang($filingLama->id)) {
+            return [
+                'status' => 'exists',
+                'message' => 'Dokumen identik (SHA-256) sudah pernah di-ingest.',
+                'document_id' => $dokumenLama->id,
+                'filing_id' => $filingLama->id,
+                'kode' => $filingLama->kode,
+            ];
+        }
+
+        $rawOut = shell_exec('python3 ' . escapeshellarg(base_path('scripts/parse_dynamic_fs_xlsx.py')) . ' ' . escapeshellarg($filePath));
         if (!$rawOut) {
             return ['status' => 'error', 'message' => 'Parser XLSX mengembalikan output kosong.'];
         }
@@ -29,46 +51,49 @@ class DynamicFinancialStatementService
         if (!$parsed || ($parsed['status'] ?? '') !== 'ok') {
             return ['status' => 'error', 'message' => $parsed['message'] ?? 'Gagal mem-parsing XLSX.'];
         }
-
-        $sha256 = $parsed['sha256'];
-        $existingDoc = DB::table('fs_source_documents')->where('sha256', $sha256)->first();
-        if ($existingDoc) {
-            $existingFiling = DB::table('fs_filings')->where('source_document_id', $existingDoc->id)->first();
-            return [
-                'status' => 'exists',
-                'message' => 'Dokumen identik (SHA-256) sudah pernah di-ingest.',
-                'document_id' => $existingDoc->id,
-                'filing_id' => $existingFiling?->id,
-            ];
+        if (!array_filter(array_column($parsed['statements'], 'chosen'))) {
+            return ['status' => 'error', 'message' => 'Tidak ada lembar neraca, laba rugi, atau arus kas yang berisi angka.'];
         }
 
+        $origName = $originalFilename ?: basename($filePath);
         $meta = $parsed['metadata'];
         $kode = strtoupper(trim((string)($meta['kode'] ?? '')));
         $fiscalYear = (int)($meta['fiscal_year'] ?? 0);
         $quarter = strtoupper(trim((string)($meta['quarter'] ?? 'Q1')));
         $periodEnd = $meta['period_end'] ?? null;
 
+        // Nama file IDX memuat tahun buku dan periodenya; ini yang dipakai untuk emiten yang tahun bukunya tidak berakhir Desember.
+        if (preg_match('/FinancialStatement-(\d{4})-(Tahunan|III|II|I)-([A-Z0-9]+)/i', $origName, $m) && strtoupper($m[3]) === $kode) {
+            $fiscalYear = (int)$m[1];
+            $quarter = ['I' => 'Q1', 'II' => 'Q2', 'III' => 'Q3', 'TAHUNAN' => 'FY'][strtoupper($m[2])];
+        } elseif ($kode && preg_match('/^[A-Za-z0-9_]{12,}(\.xlsx)?$/', $origName)) {
+            // Nama acak dari server atau arsip: pakai nama yang sama dengan di situs IDX.
+            $origName = "FinancialStatement-{$fiscalYear}-" . (['Q1' => 'I', 'Q2' => 'II', 'Q3' => 'III'][$quarter] ?? 'Tahunan') . "-{$kode}.xlsx";
+        }
+
         if (!$kode || !$fiscalYear || !$periodEnd) {
             return ['status' => 'error', 'message' => 'Metadata kode entitas, tahun fiskal, atau tanggal akhir periode tidak lengkap.'];
         }
 
         $periodKey = "{$fiscalYear}-{$quarter}";
-        $origName = $originalFilename ?: basename($filePath);
         if ($externalStorageUri !== null && $externalStorageUri !== '') {
             // Google Drive / External Storage mode: simpan link eksternal tanpa menduplikasi file fisik ke server
             $storageUri = $externalStorageUri;
         } else {
             $storageUri = "fs-immutable/{$kode}/{$periodKey}/{$sha256}.xlsx";
-            Storage::disk('local')->put($storageUri, file_get_contents($filePath));
+            if (!Storage::disk('local')->exists($storageUri)) {
+                Storage::disk('local')->put($storageUri, file_get_contents($filePath));
+            }
         }
 
         return DB::transaction(function () use (
-            $kode, $sha256, $origName, $storageUri, $parsed, $meta,
-            $fiscalYear, $quarter, $periodKey, $periodEnd, $userId, $autoPublish
+            $kode, $sha256, $origName, $storageUri, $parsed, $meta, $dokumenLama, $filingLama,
+            $fiscalYear, $quarter, $periodKey, $periodEnd, $userId, $autoPublish, $janganTimpa
         ) {
             $now = now();
+            $periodeIni = fn () => DB::table('fs_filings')->where('kode', $kode)->where('fiscal_year', $fiscalYear)->where('quarter', $quarter);
 
-            $docId = DB::table('fs_source_documents')->insertGetId([
+            $docId = $dokumenLama?->id ?? DB::table('fs_source_documents')->insertGetId([
                 'kode' => $kode,
                 'sha256' => $sha256,
                 'original_filename' => $origName,
@@ -81,26 +106,15 @@ class DynamicFinancialStatementService
                 'updated_at' => $now,
             ]);
 
-            $maxVer = (int)DB::table('fs_filings')
-                ->where('kode', $kode)
-                ->where('fiscal_year', $fiscalYear)
-                ->where('quarter', $quarter)
-                ->max('version_no');
-
-            $versionNo = $maxVer + 1;
-            $status = $autoPublish ? 'PUBLISHED' : 'PENDING_REVIEW';
-
-            if ($autoPublish) {
-                DB::table('fs_filings')
-                    ->where('kode', $kode)
-                    ->where('fiscal_year', $fiscalYear)
-                    ->where('quarter', $quarter)
-                    ->update(['is_current_published' => false, 'updated_at' => $now]);
+            $sudahAdaLain = $periodeIni()->where('is_current_published', true)
+                ->when($filingLama, fn ($q) => $q->where('id', '!=', $filingLama->id))->exists();
+            $tayang = $filingLama && $filingLama->is_current_published
+                || $autoPublish && !($janganTimpa && $sudahAdaLain);
+            if ($tayang) {
+                $periodeIni()->update(['is_current_published' => false, 'updated_at' => $now]);
             }
 
-            $filingId = DB::table('fs_filings')->insertGetId([
-                'source_document_id' => $docId,
-                'kode' => $kode,
+            $isi = [
                 'fiscal_year' => $fiscalYear,
                 'quarter' => $quarter,
                 'period_start' => $meta['period_start'] ?? null,
@@ -109,102 +123,34 @@ class DynamicFinancialStatementService
                 'raw_scale' => (int)($meta['raw_scale'] ?? 1),
                 'audit_status' => $meta['audit_status'] ?? 'UNKNOWN',
                 'consolidation' => $meta['consolidation'] ?? 'CONSOLIDATED',
-                'version_no' => $versionNo,
-                'status' => $status,
-                'is_current_published' => $autoPublish,
+                'status' => $status = $tayang ? 'PUBLISHED' : ($filingLama->status ?? 'PENDING_REVIEW'),
+                'is_current_published' => $tayang,
                 'metadata_json' => json_encode($meta['raw_fields'] ?? []),
-                'created_at' => $now,
                 'updated_at' => $now,
-            ]);
+            ];
+            if ($filingLama) {
+                $filingId = $filingLama->id;
+                DB::table('fs_filings')->where('id', $filingId)->update($isi);
+                $this->hapusLembar($filingId);
+            } else {
+                $filingId = DB::table('fs_filings')->insertGetId($isi + [
+                    'source_document_id' => $docId,
+                    'kode' => $kode,
+                    'version_no' => 1 + (int)$periodeIni()->max('version_no'),
+                    'created_at' => $now,
+                ]);
+            }
 
             foreach ($parsed['statements'] as $stmtType => $stmtInfo) {
-                $chosen = $stmtInfo['chosen'] ?? null;
-                if (!$chosen) {
-                    continue;
-                }
-
-                $sheetId = DB::table('fs_filing_sheets')->insertGetId([
-                    'filing_id' => $filingId,
-                    'statement_type' => $stmtType,
-                    'sheet_name' => $chosen['sheet_name'],
-                    'worksheet_path' => $chosen['worksheet_path'],
-                    'chosen' => true,
-                    'numeric_fact_count' => (int)$chosen['numeric_fact_count'],
-                    'parse_status' => 'PARSED',
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
-                $rowToLineId = [];
-                foreach ($chosen['lines'] as $line) {
-                    $stableKey = $line['stable_key'] ?: ('row_' . $line['source_row']);
-                    $identity = DB::table('fs_account_identities')
-                        ->where('kode', $kode)
-                        ->where('statement_type', $stmtType)
-                        ->where('stable_key', $stableKey)
-                        ->first();
-
-                    if (!$identity) {
-                        $identityId = DB::table('fs_account_identities')->insertGetId([
-                            'kode' => $kode,
-                            'statement_type' => $stmtType,
-                            'stable_key' => $stableKey,
-                            'display_label_id' => mb_substr($line['original_label_id'], 0, 255),
-                            'display_label_en' => $line['original_label_en'] ? mb_substr($line['original_label_en'], 0, 255) : null,
-                            'status' => 'APPROVED',
-                            'version' => 1,
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ]);
-                    } else {
-                        $identityId = $identity->id;
-                    }
-
-                    $parentSrcRow = $line['parent_source_row'] ?? null;
-                    $parentLineId = ($parentSrcRow !== null && isset($rowToLineId[$parentSrcRow])) ? $rowToLineId[$parentSrcRow] : null;
-
-                    $lineId = DB::table('fs_source_lines')->insertGetId([
-                        'filing_sheet_id' => $sheetId,
-                        'source_row' => (int)$line['source_row'],
-                        'source_order' => (int)$line['source_order'],
-                        'original_label_id' => mb_substr($line['original_label_id'], 0, 512),
-                        'original_label_en' => $line['original_label_en'] ? mb_substr($line['original_label_en'], 0, 512) : null,
-                        'line_role' => $line['line_role'] ?? 'DETAIL',
-                        'raw_indent' => (int)($line['raw_indent'] ?? 0),
-                        'parent_line_id' => $parentLineId,
-                        'account_identity_id' => $identityId,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ]);
-                    $rowToLineId[(int)$line['source_row']] = $lineId;
-
-                    foreach ($line['facts'] ?? [] as $fact) {
-                        DB::table('fs_fact_values')->insert([
-                            'source_line_id' => $lineId,
-                            'period_key' => $periodKey,
-                            'period_start' => $meta['period_start'] ?? null,
-                            'period_end' => $periodEnd,
-                            'period_kind' => $fact['period_kind'],
-                            'period_basis' => $fact['period_basis'],
-                            'is_comparative' => (bool)($fact['is_comparative'] ?? false),
-                            'source_cell' => $fact['source_cell'],
-                            'raw_cell_type' => $fact['raw_cell_type'] ?? 'numeric',
-                            'raw_numeric' => $fact['raw_numeric'],
-                            'normalized_numeric' => $fact['normalized_numeric'],
-                            'unit_family' => $fact['unit_family'] ?? 'MONETARY',
-                            'source_scale' => $fact['source_scale'] ?? 1,
-                            'fact_status' => $fact['fact_status'] ?? 'VALID',
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ]);
-                    }
+                if ($chosen = $stmtInfo['chosen'] ?? null) {
+                    $this->simpanLembar($filingId, $kode, $stmtType, $chosen, $fiscalYear, $quarter, $meta['period_start'] ?? null, $periodEnd, $now);
                 }
             }
 
             DB::table('fs_review_events')->insert([
                 'object_type' => 'fs_filings',
                 'object_id' => $filingId,
-                'action' => $autoPublish ? 'INGEST_AND_PUBLISH' : 'INGEST_PENDING_REVIEW',
+                'action' => $filingLama ? 'REINGEST' : ($tayang ? 'INGEST_AND_PUBLISH' : 'INGEST_PENDING_REVIEW'),
                 'reviewer_id' => $userId,
                 'after_json' => json_encode(['kode' => $kode, 'period' => $periodKey, 'status' => $status]),
                 'created_at' => $now,
@@ -220,6 +166,112 @@ class DynamicFinancialStatementService
                 'filing_status' => $status,
             ];
         });
+    }
+
+    private function perluDibacaUlang(int $filingId): bool
+    {
+        $status = DB::table('fs_filing_sheets')->where('filing_id', $filingId)->pluck('parse_status');
+
+        return $status->isEmpty() || $status->contains(fn ($s) => $s !== self::PARSER);
+    }
+
+    private function hapusLembar(int $filingId): void
+    {
+        $lembar = DB::table('fs_filing_sheets')->where('filing_id', $filingId)->pluck('id');
+        DB::table('fs_fact_values')->whereIn('source_line_id', fn ($q) => $q->select('id')->from('fs_source_lines')->whereIn('filing_sheet_id', $lembar))->delete();
+        DB::table('fs_source_lines')->whereIn('filing_sheet_id', $lembar)->delete();
+        DB::table('fs_filing_sheets')->whereIn('id', $lembar)->delete();
+    }
+
+    /** Simpan semua akun satu lembar: periode berjalan (kolom B) dan pembandingnya (kolom C). */
+    private function simpanLembar(int $filingId, string $kode, string $jenis, array $lembar, int $tahun, string $kuartal, ?string $awal, string $akhir, $now): void
+    {
+        $waktu = ['created_at' => $now, 'updated_at' => $now];
+        $sheetId = DB::table('fs_filing_sheets')->insertGetId([
+            'filing_id' => $filingId,
+            'statement_type' => $jenis,
+            'sheet_name' => $lembar['sheet_name'],
+            'worksheet_path' => $lembar['worksheet_path'],
+            'chosen' => true,
+            'numeric_fact_count' => (int)$lembar['numeric_fact_count'],
+            'parse_status' => self::PARSER,
+        ] + $waktu);
+
+        $baris = collect($lembar['lines'])->keyBy('source_row');
+        $susunan = SusunanBaris::susun($baris->map(fn ($l) => [
+            'baris' => (int)$l['source_row'],
+            'label' => $l['original_label_id'],
+            'indent' => (int)$l['raw_indent'],
+            'ada' => (bool)array_filter($l['facts'], fn ($f) => $f['raw_numeric'] !== null),
+        ])->values()->all());
+
+        $identitas = fn () => DB::table('fs_account_identities')->where('kode', $kode)->where('statement_type', $jenis)->pluck('id', 'stable_key');
+        $ada = $identitas();
+        $baru = array_filter($susunan, fn ($s) => !isset($ada[$s['kunci']]));
+        foreach (array_chunk(array_keys($baru), 100) as $nomor) {
+            DB::table('fs_account_identities')->insertOrIgnore(array_map(fn ($n) => [
+                'kode' => $kode,
+                'statement_type' => $jenis,
+                'stable_key' => $susunan[$n]['kunci'],
+                'display_label_id' => mb_substr($baris[$n]['original_label_id'], 0, 255),
+                'display_label_en' => ($en = $baris[$n]['original_label_en']) ? mb_substr($en, 0, 255) : null,
+                'status' => 'APPROVED',
+                'version' => 1,
+            ] + $waktu, $nomor));
+        }
+        $ada = $baru ? $identitas() : $ada;
+
+        foreach (array_chunk(array_keys($susunan), 100) as $nomor) {
+            DB::table('fs_source_lines')->insert(array_map(fn ($n) => [
+                'filing_sheet_id' => $sheetId,
+                'source_row' => $n,
+                'source_order' => (int)$baris[$n]['source_order'],
+                'original_label_id' => mb_substr($baris[$n]['original_label_id'], 0, 512),
+                'original_label_en' => ($en = $baris[$n]['original_label_en']) ? mb_substr($en, 0, 512) : null,
+                'line_role' => $susunan[$n]['peran'],
+                'raw_indent' => (int)$baris[$n]['raw_indent'],
+                'account_identity_id' => $ada[$susunan[$n]['kunci']] ?? null,
+            ] + $waktu, $nomor));
+        }
+        $id = DB::table('fs_source_lines')->where('filing_sheet_id', $sheetId)->pluck('id', 'source_row');
+        foreach (collect($susunan)->filter(fn ($s) => $s['induk'] !== null)->map(fn ($s, $n) => $s + ['baris' => $n])->groupBy('induk') as $induk => $anak) {
+            DB::table('fs_source_lines')->whereIn('id', $anak->map(fn ($s) => $id[$s['baris']])->all())->update(['parent_line_id' => $id[$induk]]);
+        }
+
+        // Pembanding neraca adalah akhir tahun sebelumnya, pembanding laba rugi dan arus kas adalah periode yang sama setahun sebelumnya.
+        $setahunLalu = fn (?string $t) => $t ? \Illuminate\Support\Carbon::parse($t)->subYearNoOverflow()->toDateString() : null;
+        $akhirBanding = $jenis === 'balance' && $kuartal !== 'FY'
+            ? ($awal ? \Illuminate\Support\Carbon::parse($awal)->subDay()->toDateString() : ($tahun - 1) . '-12-31')
+            : $setahunLalu($akhir);
+        $periode = [
+            0 => ["{$tahun}-{$kuartal}", $awal, $akhir],
+            1 => [($tahun - 1) . '-' . ($jenis === 'balance' ? 'FY' : $kuartal), $setahunLalu($awal), $akhirBanding],
+        ];
+        $fakta = [];
+        foreach ($susunan as $n => $s) {
+            foreach ($baris[$n]['facts'] as $f) {
+                [$kunci, $mulai, $selesai] = $periode[(int)$f['is_comparative']];
+                $fakta[] = [
+                    'source_line_id' => $id[$n],
+                    'period_key' => $kunci,
+                    'period_start' => $mulai,
+                    'period_end' => $selesai,
+                    'period_kind' => $f['period_kind'],
+                    'period_basis' => $f['period_basis'],
+                    'is_comparative' => (bool)$f['is_comparative'],
+                    'source_cell' => $f['source_cell'],
+                    'raw_cell_type' => $f['raw_cell_type'] ?? 'numeric',
+                    'raw_numeric' => $f['raw_numeric'],
+                    'normalized_numeric' => $f['normalized_numeric'],
+                    'unit_family' => $f['unit_family'] ?? 'MONETARY',
+                    'source_scale' => $f['source_scale'] ?? 1,
+                    'fact_status' => $f['fact_status'] ?? 'VALID',
+                ] + $waktu;
+            }
+        }
+        foreach (array_chunk($fakta, 50) as $potong) {
+            DB::table('fs_fact_values')->insert($potong);
+        }
     }
 
     public function getStatementPayload(

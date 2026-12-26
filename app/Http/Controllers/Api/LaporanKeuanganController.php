@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Services\LaporanKeuangan\PembacaLaporan;
+use App\Services\LaporanKeuangan\PengisiLaporan;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/** Isi menu Finansial Terminal: tiga laporan sekaligus, akun per akun dari xlsx IDX. */
+class LaporanKeuanganController extends Controller
+{
+    public function show(Request $request, string $symbol, PembacaLaporan $pembaca, PengisiLaporan $pengisi): JsonResponse
+    {
+        $kode = strtoupper($symbol);
+        $data = $pembaca->ambil($kode, (string) $request->query('periode', 'tahunan'), strtoupper((string) $request->query('mata_uang')));
+        if (!$data['ada_xlsx']) {
+            // Filenya sudah ada di arsip tapi belum giliran dibaca, supaya layar tidak bilang "tidak ada".
+            $data['sedang_dimasukkan'] = $pengisi->tersedia() && DB::table('fs_fill_items')->where('kode', $kode)->where('status', 'menunggu')->exists();
+        }
+
+        return response()->json($data)->header('Cache-Control', 'private, max-age=300');
+    }
+}

@@ -235,6 +235,11 @@ Route::get('/api/terminal/flow-sme/{symbol}', [\App\Http\Controllers\Api\AvenirT
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('terminal.flow-sme');
 
+Route::get('/api/terminal/laporan-keuangan/{symbol}', [\App\Http\Controllers\Api\LaporanKeuanganController::class, 'show'])
+    ->middleware(['auth', 'verified', 'premium:terminal'])
+    ->where('symbol', '[A-Za-z0-9]{2,8}')
+    ->name('terminal.laporan-keuangan');
+
 Route::get('/api/terminal/content/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalContentController::class, 'show'])
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('terminal.content');

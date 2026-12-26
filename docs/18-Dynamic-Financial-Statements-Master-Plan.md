@@ -122,3 +122,12 @@ git add -A && git commit -m "..." && git push origin master
 ```
 Lalu pull & build di Demo VPS (`/home/avenir/public_html`) dan lakukan UAT di `https://demo.researchavenir.com/avenir-terminal` sebelum mengajukan *merge* ke `live`.
 
+---
+
+## Pembaruan 26 Desember 2026: menu Finansial memakai data ini
+
+- Layar `TabFs.vue` membaca `/api/terminal/laporan-keuangan/{kode}` (`App\Services\LaporanKeuangan\PembacaLaporan`). Laba rugi, neraca, dan arus kas datang sekaligus, akun per akun.
+- Pengisian tidak lagi dijalankan dengan tangan. `php artisan fs:isi` jalan tiap lima menit lewat scheduler, mengerjakan unggahan admin, arsip R2 `backups/financial-uploads`, dan folder Google Drive di atas, yang terbaru lebih dulu, sampai antrean `fs_fill_items` habis. Daftar filenya dilihat lagi sehari sekali. Matikan dengan `LAPKEU_ISI_OTOMATIS=false`, paksa sekarang dengan `php artisan fs:isi --daftar`.
+- Laporan yang sudah tayang untuk satu periode tidak ditimpa pengisian otomatis. Unggahan admin tetap menggantikan seperti sebelumnya.
+- Lembar yang dibaca pembaca versi lama (`parse_status = PARSED`) tetap terbaca dan diisi ulang di tempatnya menjadi `PARSED_V2`: kolom pembanding ikut disimpan, akun yang namanya kembar dipisah, baris kosong tidak disimpan.
+- Aturan angka: laba rugi dan arus kas di xlsx kumulatif, jadi satu kuartal adalah selisih dua laporan dan tidak ditampilkan kalau salah satunya tidak ada. Pembulatan yang salah tulis di file (banyak di tahun buku 2023) dan laba per saham yang ikut dibagi pembulatan diluruskan. Tidak ada angka perkiraan.

@@ -1,0 +1,544 @@
+<?php
+
+namespace App\Services\LaporanKeuangan;
+
+use App\Services\CurrencyExchangeService;
+use App\Services\DynamicFinancialStatementService;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Laba rugi, neraca, dan arus kas satu emiten untuk menu Finansial Terminal, akun per akun seperti di xlsx IDX.
+ *
+ * Laba rugi dan arus kas di xlsx selalu kumulatif sejak awal tahun (3, 6, 9, 12 bulan).
+ * Angka satu kuartal didapat dari selisih dua laporan; kalau salah satunya tidak ada, kuartal itu tidak ditampilkan, tidak dikira-kira.
+ */
+class PembacaLaporan
+{
+    public const JENIS = ['income', 'balance', 'cashflow'];
+    public const PERIODE = ['tahunan', 'kuartalan', 'kumulatif'];
+    private const URUT = ['Q1' => 1, 'Q2' => 2, 'Q3' => 3, 'FY' => 4];
+    private const BULAN = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    private const MAKS = ['tahunan' => 10, 'kuartalan' => 20, 'kumulatif' => 20];
+
+    public function ambil(string $kode, string $periode = 'tahunan', ?string $mataUang = null): array
+    {
+        $kode = strtoupper(trim($kode));
+        $periode = in_array($periode, self::PERIODE, true) ? $periode : 'tahunan';
+        $mataUang = in_array($mataUang, ['IDR', 'USD'], true) ? $mataUang : null;
+        $cap = DB::table('fs_filings')->where('kode', $kode)->selectRaw('count(*) as n, max(updated_at) as t')->first();
+
+        return Cache::remember("laporan_keuangan_2_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
+    }
+
+    private function susun(string $kode, string $periode, ?string $mataUang): array
+    {
+        $filing = DB::table('fs_filings as f')->join('fs_source_documents as d', 'd.id', '=', 'f.source_document_id')
+            ->where('f.kode', $kode)->where('f.is_current_published', true)
+            ->get(['f.id', 'f.fiscal_year', 'f.quarter', 'f.period_start', 'f.period_end', 'f.currency', 'f.raw_scale', 'f.audit_status', 'f.consolidation', 'd.original_filename'])
+            ->filter(fn ($f) => isset(self::URUT[$f->quarter]))
+            ->sortByDesc(fn ($f) => $f->fiscal_year * 4 + self::URUT[$f->quarter])->values();
+        if ($filing->isEmpty()) {
+            return ['kode' => $kode, 'ada_xlsx' => false, 'periode' => $periode];
+        }
+
+        $data = $this->muat($filing);
+        $this->luruskanLabaPerSaham($data);
+        $asli = $filing->first()->currency;
+        $tujuan = $mataUang ?? $asli;
+        $laporan = [];
+        foreach (self::JENIS as $jenis) {
+            $laporan[$jenis] = $this->laporan($jenis, $data[$jenis] ?? [], $periode, $tujuan);
+        }
+
+        return [
+            'kode' => $kode,
+            'ada_xlsx' => true,
+            'periode' => $periode,
+            'mata_uang' => $tujuan,
+            'mata_uang_asli' => $asli,
+            'terakhir' => self::label($filing->first()->fiscal_year, self::URUT[$filing->first()->quarter]),
+            'jumlah_file' => $filing->count(),
+            'laporan' => $laporan,
+        ];
+    }
+
+    /** @return array<string, list<array>> tiap jenis laporan: daftar lembar, terbaru dulu, berisi baris dengan angka berjalan (b) dan pembanding (c) */
+    private function muat($filing): array
+    {
+        $lembar = DB::table('fs_filing_sheets')->whereIn('filing_id', $filing->pluck('id'))->where('chosen', true)
+            ->get(['id', 'filing_id', 'statement_type', 'sheet_name', 'parse_status'])->groupBy('filing_id');
+        $idLembar = $lembar->flatten(1)->pluck('id');
+        $fakta = DB::table('fs_fact_values as v')->join('fs_source_lines as l', 'l.id', '=', 'v.source_line_id')
+            ->whereIn('l.filing_sheet_id', $idLembar)->whereNotNull('v.raw_numeric')
+            ->get(['v.source_line_id', 'v.is_comparative', 'v.raw_numeric'])->groupBy('source_line_id');
+        $baris = DB::table('fs_source_lines as l')->leftJoin('fs_account_identities as i', 'i.id', '=', 'l.account_identity_id')
+            ->whereIn('l.filing_sheet_id', $idLembar)->orderBy('l.filing_sheet_id')->orderBy('l.source_order')
+            ->get(['l.id', 'l.filing_sheet_id', 'l.source_row', 'l.original_label_id', 'l.original_label_en', 'l.line_role', 'l.raw_indent', 'l.parent_line_id', 'i.stable_key'])
+            ->groupBy('filing_sheet_id');
+
+        $hasil = [];
+        foreach ($filing as $f) {
+            $skala = (int) $f->raw_scale ?: 1;
+            foreach ($lembar[$f->id] ?? [] as $s) {
+                $isi = [];
+                foreach ($baris[$s->id] ?? [] as $l) {
+                    $b = $c = null;
+                    foreach ($fakta[$l->id] ?? [] as $v) {
+                        $v->is_comparative ? $c = (float) $v->raw_numeric : $b = (float) $v->raw_numeric;
+                    }
+                    $isi[$l->source_row] = ['id' => $l->id, 'kunci' => $l->stable_key, 'label' => $l->original_label_id, 'en' => $l->original_label_en, 'peran' => $l->line_role,
+                        'indent' => (int) $l->raw_indent, 'induk' => $l->parent_line_id, 'b' => $b, 'c' => $c, 'baris' => (int) $l->source_row];
+                }
+                $hasil[$s->statement_type][] = ['tahun' => (int) $f->fiscal_year, 'q' => self::URUT[$f->quarter], 'mata_uang' => $f->currency, 'skala' => $skala, 'akhir' => $f->period_end,
+                    'awal' => $f->period_start, 'audit' => $f->audit_status, 'file' => $f->original_filename, 'lembar' => $s->sheet_name, 'filing' => $f->id,
+                    'baris' => $this->rapikan($isi, $s->parse_status === DynamicFinancialStatementService::PARSER)];
+            }
+        }
+        // Data yang disimpan pembaca lama belum memeriksa pembulatannya; angka neraca yang menentukan untuk satu file.
+        $betul = [];
+        foreach ($hasil['balance'] ?? [] as $s) {
+            $betul[$s['filing']] = SusunanBaris::skalaSebenarnya(array_column($s['baris'], 'b'), $s['skala']);
+        }
+        foreach ($hasil as &$daftar) {
+            foreach ($daftar as &$s) {
+                $s['skala_eps'] = $s['skala'];
+                $s['skala'] = $betul[$s['filing']] ?? $s['skala'];
+                foreach ($s['baris'] as &$r) {
+                    if (!$r['eps']) {
+                        $r['b'] = $r['b'] === null ? null : $r['b'] * $s['skala'];
+                        $r['c'] = $r['c'] === null ? null : $r['c'] * $s['skala'];
+                    }
+                }
+                unset($r);
+            }
+            unset($s);
+        }
+        unset($daftar);
+
+        return $hasil;
+    }
+
+    /** Samakan bentuk baris dari pembaca lama dan baru: berurut, induk memakai kunci, tanpa baris kosong. */
+    private function rapikan(array $isi, bool $baru): array
+    {
+        if ($baru) {
+            $kunci = array_column($isi, 'kunci', 'id');
+            $isi = array_map(fn ($r) => ['induk' => $r['induk'] ? ($kunci[$r['induk']] ?? null) : null] + $r, $isi);
+        } else {
+            $susunan = SusunanBaris::susun(array_values(array_map(fn ($r) => ['baris' => $r['baris'], 'label' => $r['label'], 'indent' => $r['indent'], 'ada' => $r['b'] !== null || $r['c'] !== null], $isi)));
+            $isi = array_intersect_key($isi, $susunan);
+            foreach ($isi as $n => &$r) {
+                $s = $susunan[$n];
+                $r = ['kunci' => $s['kunci'], 'peran' => $s['peran'], 'induk' => $s['induk'] === null ? null : $susunan[$s['induk']]['kunci']] + $r;
+            }
+            unset($r);
+        }
+
+        $hasil = [];
+        foreach ($isi as $r) {
+            $hasil[$r['kunci']] = ['eps' => SusunanBaris::perSaham($r['label'])] + $r;
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Laba per saham di sebagian file ikut dibagi pembulatan (BBRI 2Q26 tertulis 0,000205 untuk Rp205).
+     * Yang benar ditentukan dari jumlah saham yang tersirat, laba dibagi laba per saham, dibandingkan antarlaporan emiten itu.
+     */
+    private function luruskanLabaPerSaham(array &$data): void
+    {
+        $calon = [];
+        foreach ($data['income'] ?? [] as $i => $s) {
+            $eps = null;
+            foreach ($s['baris'] as $r) {
+                $eps ??= $r['eps'] && $r['b'] ? $r['b'] : null;
+            }
+            $laba = ($s['baris']['laba_rugi_yang_dapat_diatribusikan_ke_entitas_induk'] ?? $s['baris']['jumlah_laba_rugi'] ?? [])['b'] ?? null;
+            if ($eps && $laba) {
+                $calon[$i] = [abs($laba / $eps), abs($laba / $eps / $s['skala_eps'])];
+            }
+        }
+        if (!$calon) {
+            return;
+        }
+        $tengah = function (int $n) use ($calon) {
+            $v = array_column($calon, $n);
+            sort($v);
+
+            return $v[intdiv(count($v), 2)];
+        };
+        $acuan = $tengah(0) <= 5e12 ? $tengah(0) : $tengah(1);
+        foreach ($data['income'] as $i => &$s) {
+            $c = $calon[$i] ?? null;
+            if (!$c || $s['skala_eps'] <= 1 || abs(log($c[0] / $acuan)) <= abs(log($c[1] / $acuan))) {
+                continue;
+            }
+            foreach ($s['baris'] as &$r) {
+                if ($r['eps']) {
+                    $r['b'] = $r['b'] === null ? null : $r['b'] * $s['skala_eps'];
+                    $r['c'] = $r['c'] === null ? null : $r['c'] * $s['skala_eps'];
+                }
+            }
+            unset($r);
+        }
+    }
+
+    private function laporan(string $jenis, array $lembar, string $periode, string $tujuan): array
+    {
+        if (!$lembar) {
+            return ['periode' => [], 'baris' => [], 'grafik' => [], 'kosong' => []];
+        }
+        [$baris, $tabel] = $this->gabung($jenis, $lembar);
+        [$kolom, $kosong] = $this->kolom($jenis, $tabel, $periode);
+        $kolom = array_slice($kolom, 0, self::MAKS[$periode]);
+
+        $sejakAkhir = false;
+        foreach ($baris as $k => &$r) {
+            $r['saat'] = $jenis === 'cashflow' ? (str_contains($k, 'awal_periode') ? 'awal' : (($sejakAkhir = $sejakAkhir || str_contains($k, 'akhir_periode')) ? 'akhir' : null)) : null;
+            $r['nilai'] = array_map(fn ($p) => $this->nilai($k, $r, $p, $tabel, $jenis, $tujuan), $kolom);
+            $r['sel'] = array_map(fn ($p) => $tabel[$p['idx']]['baris'][$k]['baris'] ?? null, $kolom);
+        }
+        unset($r);
+        $baris = $this->tampak($baris, $jenis);
+
+        return [
+            'periode' => array_map(fn ($p) => $this->keterangan($p, $tabel, $jenis, $tujuan), $kolom),
+            'baris' => array_values(array_map(fn ($r, $k) => ['k' => $k, 'nama' => $r['label'], 'en' => $r['en'], 'peran' => $r['peran'], 'induk' => $r['induk'], 'lvl' => $r['lvl'], 'nilai' => $r['nilai'], 'sel' => $r['sel']]
+                + ($r['kurang'] ? ['kurang' => true] : []) + (isset($r['dihitung']) ? ['dihitung' => $r['dihitung']] : []), $baris, array_keys($baris))),
+            'grafik' => $this->grafik($jenis, $baris, count($kolom)),
+            'kosong' => $kosong,
+            'tidak_seimbang' => $jenis === 'balance' ? $this->tidakSeimbang($baris, $kolom) : [],
+        ];
+    }
+
+    /**
+     * Satukan daftar akun semua periode, urut seperti laporan terbaru; akun yang hanya ada di laporan lama masuk setelah tetangganya.
+     * $tabel berisi angka tiap periode. Periode tanpa file sendiri diisi dari kolom pembanding laporan setahun sesudahnya dan ditandai.
+     */
+    private function gabung(string $jenis, array $lembar): array
+    {
+        $urut = $info = $tabel = [];
+        foreach ($lembar as $s) {
+            $sebelum = null;
+            foreach ($s['baris'] as $k => $r) {
+                if ($k === 'jumlah_pendapatan_komprehensif_lainnya_setelah_pajak') {
+                    $r['induk'] = null; // di sebagian lembar ada di dalam judulnya, di lembar lain berdiri sendiri; disamakan supaya satu baris
+                }
+                if (!isset($info[$k])) {
+                    $info[$k] = ['label' => $r['label'], 'en' => $r['en'], 'peran' => $r['peran'], 'induk' => $r['induk'], 'eps' => $r['eps'], 'kurang' => SusunanBaris::mengurangi($jenis, $r['label']) && $r['peran'] === 'DETAIL'];
+                    array_splice($urut, $sebelum === null ? 0 : array_search($sebelum, $urut, true) + 1, 0, [$k]);
+                }
+                $sebelum = $k;
+            }
+            $tabel[$s['tahun'] * 4 + $s['q']] = array_diff_key($s, ['baris' => 1]) + ['pembanding' => false,
+                'baris' => array_map(fn ($r) => ['v' => $r['b'], 'baris' => $r['baris']], array_filter($s['baris'], fn ($r) => $r['b'] !== null))];
+        }
+        $info = array_replace(array_flip($urut), $info);
+        $kelompok = $this->kelompok($jenis, $info);
+        foreach ($lembar as $s) {
+            $idx = ($s['tahun'] - 1) * 4 + ($jenis === 'balance' ? 4 : $s['q']);
+            $isi = array_map(fn ($r) => ['v' => $r['c'], 'baris' => $r['baris']], array_filter($s['baris'], fn ($r) => $r['c'] !== null));
+            if (!isset($tabel[$idx])) {
+                if ($isi) {
+                    $tabel[$idx] = ['tahun' => $s['tahun'] - 1, 'q' => $idx % 4 ?: 4, 'pembanding' => true, 'audit' => null, 'akhir' => $this->setahunLalu($s, $jenis), 'baris' => $isi] + array_diff_key($s, ['baris' => 1]);
+                }
+            } elseif (!$tabel[$idx]['pembanding'] && ($isian = $this->tambalan($kelompok, $tabel[$idx], $isi, $s['skala']))) {
+                $tabel[$idx]['baris'] += array_map(fn ($r) => ['v' => $r['v'], 'baris' => null], $isian);
+                $tabel[$idx]['tambalan'] = $s['file'];
+            }
+        }
+        krsort($tabel);
+        foreach ($tabel as &$t) {
+            $t['tidak_pas'] = array_values(array_map(fn ($k) => $info[$k]['label'], array_filter(array_keys($kelompok), fn ($k) => array_intersect_key($kelompok[$k], $t['baris']) && !$this->pas($k, $kelompok[$k], $t['baris'], $t['skala']))));
+        }
+        unset($t);
+
+        return [$info, $tabel];
+    }
+
+    /**
+     * Sebagian file resmi, terutama tahun buku 2023, membiarkan sel akun besar kosong padahal jumlahnya terisi (penjualan dan aset tetap ASII 2023).
+     * Sel kosong itu diisi dari kolom pembanding laporan sesudahnya, hanya kalau jumlahnya sama di kedua file dan rinciannya menjadi pas.
+     */
+    private function tambalan(array $kelompok, array $sendiri, array $berikut, int $skala): array
+    {
+        $isian = [];
+        foreach ($kelompok as $k => $rincian) {
+            $jumlah = $sendiri['baris'][$k]['v'] ?? null;
+            if ($jumlah === null || ($berikut[$k]['v'] ?? null) !== $jumlah || $this->pas($k, $rincian, $sendiri['baris'] + $isian, $skala)) {
+                continue;
+            }
+            $calon = array_filter(array_intersect_key($berikut, $rincian), fn ($r, $n) => $r['v'] && !isset($sendiri['baris'][$n]), ARRAY_FILTER_USE_BOTH);
+            if ($calon && $this->pas($k, $rincian, $sendiri['baris'] + $isian + $calon, $skala)) {
+                $isian += $calon;
+            }
+        }
+
+        return $isian;
+    }
+
+    /** @return array<string, array<string, int>> tiap baris jumlah: rincian yang seharusnya membentuknya, dengan tandanya */
+    private function kelompok(string $jenis, array $info): array
+    {
+        $rincian = array_filter($info, fn ($r) => $r['peran'] === 'DETAIL' && !SusunanBaris::jumlahSebagian($r['label']));
+        $tanda = array_map(fn ($r) => $r['kurang'] ? -1 : 1, $rincian);
+        $hasil = [];
+        foreach ($info as $k => $r) {
+            if ($r['peran'] !== 'TOTAL') {
+                continue;
+            }
+            if ($r['induk'] !== null) {
+                $di = function (?string $i) use ($info, $r) {
+                    while ($i !== null && $i !== $r['induk']) {
+                        $i = $info[$i]['induk'] ?? null;
+                    }
+
+                    return $i !== null;
+                };
+                $hasil[$k] = array_filter($tanda, fn ($n) => $di($info[$n]['induk']), ARRAY_FILTER_USE_KEY);
+            } elseif ($jenis === 'income' && $k === 'jumlah_laba_rugi_sebelum_pajak_penghasilan') {
+                $hasil[$k] = array_intersect_key($tanda, array_slice($info, 0, array_search($k, array_keys($info), true), true));
+            }
+        }
+
+        return $hasil;
+    }
+
+    private function pas(string $jumlah, array $rincian, array $baris, int $skala): bool
+    {
+        $v = $baris[$jumlah]['v'] ?? null;
+        $n = 0.0;
+        foreach ($rincian as $k => $tanda) {
+            $n += $tanda * ($baris[$k]['v'] ?? 0);
+        }
+
+        return $v === null || abs($n - $v) <= max(6 * $skala, abs($v) * 1e-5);
+    }
+
+    private function setahunLalu(array $s, string $jenis): string
+    {
+        return $jenis === 'balance' && $s['q'] !== 4 && $s['awal']
+            ? \Illuminate\Support\Carbon::parse($s['awal'])->subDay()->toDateString()
+            : \Illuminate\Support\Carbon::parse($s['akhir'])->subYearNoOverflow()->toDateString();
+    }
+
+    /** Kolom yang bisa ditampilkan, terbaru dulu, dan kuartal yang tidak bisa dihitung beserta laporan yang dibutuhkan. */
+    private function kolom(string $jenis, array $tabel, string $periode): array
+    {
+        $kolom = $kosong = [];
+        foreach ($tabel as $idx => $t) {
+            if ($periode === 'tahunan' && $t['q'] !== 4) {
+                continue;
+            }
+            $kurang = $periode === 'kuartalan' && $jenis !== 'balance' && $t['q'] > 1 ? $idx - 1 : null;
+            if ($kurang !== null && (!isset($tabel[$kurang]) || $tabel[$kurang]['mata_uang'] !== $t['mata_uang'])) {
+                $kosong[] = ['label' => self::label($t['tahun'], $t['q']), 'butuh' => self::label($t['tahun'], $t['q'] - 1)];
+                continue;
+            }
+            $kolom[] = ['idx' => $idx, 'kurangi' => $kurang, 'jenis' => $periode];
+        }
+
+        return [$kolom, $kosong];
+    }
+
+    private function nilai(string $k, array $r, array $p, array $tabel, string $jenis, string $tujuan): ?float
+    {
+        $t = $tabel[$p['idx']];
+        $v = $t['baris'][$k]['v'] ?? null;
+        if ($p['kurangi'] !== null) {
+            $lalu = $tabel[$p['kurangi']]['baris'];
+            if ($r['saat'] === 'awal') {
+                // Kas awal kuartal adalah kas akhir kuartal sebelumnya, bukan selisihnya.
+                $akhir = array_values(array_filter(array_keys($lalu), fn ($x) => str_contains($x, 'akhir_periode')))[0] ?? null;
+                $v = $akhir ? $lalu[$akhir]['v'] : null;
+            } elseif ($r['saat'] !== 'akhir') {
+                $w = $lalu[$k]['v'] ?? null;
+                $v = $v === null && $w === null ? null : ($v ?? 0) - ($w ?? 0);
+            }
+        }
+        if ($v === null) {
+            return null;
+        }
+        if ($t['mata_uang'] !== $tujuan) {
+            $kurs = $this->kurs($t, $p, $jenis === 'balance' ? 'akhir' : $r['saat']);
+            $v = $tujuan === 'IDR' ? $v * $kurs : $v / $kurs;
+        }
+
+        return $r['eps'] ? round($v, 6) : round($v, abs($v) < 1e5 ? 2 : 0);
+    }
+
+    /** Neraca dan saldo kas memakai kurs penutupan, laba rugi dan arus kas memakai kurs rata-rata selama periodenya. */
+    private function kurs(array $t, array $p, ?string $saat): float
+    {
+        if ($saat === 'awal') {
+            [$th, $q] = $p['kurangi'] !== null ? [$t['tahun'], $t['q'] - 1] : [$t['tahun'] - 1, 4];
+
+            return $this->kursKuartal($th, $q)['closing'];
+        }
+        if ($saat === 'akhir') {
+            return $this->kursKuartal($t['tahun'], $t['q'])['closing'];
+        }
+        $kuartal = $p['kurangi'] !== null ? [$t['q']] : range(1, $t['q']);
+
+        return array_sum(array_map(fn ($q) => $this->kursKuartal($t['tahun'], $q)['avg'], $kuartal)) / count($kuartal);
+    }
+
+    private array $simpanKurs = [];
+
+    private function kursKuartal(int $tahun, int $q): array
+    {
+        return $this->simpanKurs["$tahun-$q"] ??= CurrencyExchangeService::getQuarterRates($tahun, "Q{$q}");
+    }
+
+    private function keterangan(array $p, array $tabel, string $jenis, string $tujuan): array
+    {
+        $t = $tabel[$p['idx']];
+        $bulan = self::BULAN[(int) substr((string) $t['akhir'], 5, 2)] ?? '';
+        $k = [
+            'kunci' => "{$t['tahun']}-{$t['q']}",
+            'label' => match (true) {
+                $p['jenis'] === 'kuartalan' => self::label($t['tahun'], $t['q']),
+                $jenis === 'balance' => $bulan . ' ' . substr((string) $t['akhir'], 0, 4),
+                default => ($t['q'] * 3) . 'M ' . $t['tahun'],
+            },
+            'akhir' => substr((string) $t['akhir'], 0, 10),
+            'file' => $t['file'],
+            'lembar' => $t['lembar'],
+            'kolom' => $t['pembanding'] ? 'C' : 'B',
+            'audit' => $t['audit'],
+        ];
+        if ($p['kurangi'] !== null) {
+            $l = $tabel[$p['kurangi']];
+            $k['dari'] = [($t['q'] * 3) . 'M ' . $t['tahun'], ($l['q'] * 3) . 'M ' . $l['tahun']];
+            $k['file_lalu'] = $l['file'];
+        }
+        if (isset($t['tambalan'])) {
+            $k['tambalan'] = $t['tambalan'];
+        }
+        if ($t['tidak_pas']) {
+            $k['tidak_pas'] = $t['tidak_pas'];
+        }
+        if ($t['mata_uang'] !== $tujuan) {
+            $k['kurs'] = round($this->kurs($t, $p, $jenis === 'balance' ? 'akhir' : null), 2);
+            $k['kurs_bawaan'] = $this->kursKuartal($t['tahun'], $t['q'])['source'] === 'default_fallback';
+        }
+
+        return $k;
+    }
+
+    /** Buang akun yang nol atau kosong di semua periode, lalu isi angka judul supaya tetap terbaca saat rinciannya ditutup. */
+    private function tampak(array $baris, string $jenis): array
+    {
+        $pakai = [];
+        foreach ($baris as $k => $r) {
+            if (array_filter($r['nilai'], fn ($v) => $v !== null && $v != 0)) {
+                for ($n = $k; $n !== null && isset($baris[$n]) && !isset($pakai[$n]); $n = $baris[$n]['induk']) {
+                    $pakai[$n] = true;
+                }
+            }
+        }
+        $baris = array_intersect_key($baris, $pakai);
+
+        // Judul dengan satu isi yang namanya sama ("Persediaan lancar"), dan judul tengah laba per saham, tidak menambah keterangan.
+        $isi = array_count_values(array_map(fn ($r) => $r['induk'] ?? '', $baris));
+        foreach ($baris as $k => $r) {
+            $n = $r['induk'];
+            if ($n !== null && isset($baris[$n]) && $isi[$n] === 1 && ($baris[$n]['label'] === $r['label'] || $r['eps'] && $baris[$n]['induk'] !== null)) {
+                $baris[$k]['induk'] = $baris[$n]['induk'];
+                unset($baris[$n]);
+            }
+        }
+        $anak = [];
+        foreach ($baris as $k => &$r) {
+            $r['induk'] = isset($baris[$r['induk']]) ? $r['induk'] : null;
+            $anak[$r['induk'] ?? ''][] = $k;
+            $r['lvl'] = $r['induk'] === null ? 0 : $baris[$r['induk']]['lvl'] + 1;
+        }
+        unset($r);
+        foreach (array_reverse(array_keys($baris)) as $k) {
+            if (!isset($anak[$k])) {
+                continue;
+            }
+            $total = array_values(array_filter($anak[$k], fn ($a) => $baris[$a]['peran'] === 'TOTAL'));
+            if ($total) {
+                $baris[$k]['nilai'] = $baris[end($total)]['nilai'];
+                $baris[$k]['dihitung'] = 'jumlah';
+            } elseif (!array_filter($anak[$k], fn ($a) => $baris[$a]['eps'])) {
+                foreach ($baris[$k]['nilai'] as $i => $_) {
+                    $isi = array_filter(array_map(fn ($a) => ($v = $baris[$a]['nilai'][$i]) === null ? null : ($baris[$a]['kurang'] ? -$v : $v), $anak[$k]), fn ($v) => $v !== null);
+                    $baris[$k]['nilai'][$i] = $isi ? array_sum($isi) : null;
+                }
+                $baris[$k]['dihitung'] = 'rincian';
+            }
+        }
+
+        return $baris;
+    }
+
+    /** Seri grafik dan pembagi untuk tampilan persen. */
+    private function grafik(string $jenis, array $baris, int $n): array
+    {
+        $ambil = function (string ...$kunci) use ($baris) {
+            foreach ($kunci as $k) {
+                if (isset($baris[$k])) {
+                    return $baris[$k]['nilai'];
+                }
+            }
+
+            return null;
+        };
+        if ($jenis === 'balance') {
+            return ['aset' => $ambil('jumlah_aset'), 'liabilitas' => $ambil('jumlah_liabilitas'), 'ekuitas' => $ambil('jumlah_ekuitas'), 'dasar' => 'jumlah aset'];
+        }
+        if ($jenis === 'cashflow') {
+            $cari = fn (string $kata) => $ambil(...array_filter(array_keys($baris), fn ($k) => str_starts_with($k, 'jumlah_arus_kas') && str_contains($k, "aktivitas_{$kata}")));
+
+            return ['operasi' => $cari('operasi'), 'investasi' => $cari('investasi'), 'pendanaan' => $cari('pendanaan')];
+        }
+
+        // Pendapatan: penjualan untuk emiten umum; untuk bank, asuransi, dan pembiayaan dijumlahkan dari pos pendapatan sebelum beban pertama.
+        $pendapatan = $ambil('penjualan_dan_pendapatan_usaha', 'jumlah_pendapatan');
+        $dasar = 'pendapatan usaha';
+        if (!$pendapatan) {
+            $pos = [];
+            foreach ($baris as $k => $r) {
+                if ($r['peran'] === 'DETAIL') {
+                    if ($r['kurang'] || !preg_match('/^(pendapatan|penerimaan)/iu', $r['label'])) {
+                        break;
+                    }
+                    $pos[] = $k;
+                }
+            }
+            $dasar = $pos && count($pos) < 3 ? mb_strtolower(implode(' dan ', array_map(fn ($k) => $baris[$k]['label'], $pos))) : 'jumlah pos pendapatan';
+            for ($i = 0; $i < $n; $i++) {
+                $isi = array_filter(array_map(fn ($k) => $baris[$k]['nilai'][$i], $pos), fn ($v) => $v !== null);
+                $pendapatan[$i] = $isi ? array_sum($isi) : null;
+            }
+        }
+
+        return ['pendapatan' => $pendapatan, 'laba' => $ambil('jumlah_laba_rugi'), 'laba_induk' => $ambil('laba_rugi_yang_dapat_diatribusikan_ke_entitas_induk'), 'dasar' => $dasar];
+    }
+
+    /** Periode yang asetnya tidak sama dengan liabilitas, dana syirkah temporer atau tabarru, dan ekuitas. */
+    private function tidakSeimbang(array $baris, array $kolom): array
+    {
+        $kanan = array_values(array_filter(array_keys($baris), fn ($k) => preg_match('/^jumlah_(liabilitas|ekuitas|dana_syirkah_temporer|dana_tabarru)$/', $k)));
+        $hasil = [];
+        foreach ($kolom as $i => $_) {
+            $aset = $baris['jumlah_aset']['nilai'][$i] ?? null;
+            $lain = array_sum(array_map(fn ($k) => $baris[$k]['nilai'][$i] ?? 0, $kanan));
+            if ($aset && abs($aset - $lain) > abs($aset) * 1e-4) {
+                $hasil[] = ['i' => $i, 'selisih' => $aset - $lain];
+            }
+        }
+
+        return $hasil;
+    }
+
+    public static function label(int $tahun, int $q): string
+    {
+        return $q . 'Q' . sprintf('%02d', $tahun % 100);
+    }
+}
