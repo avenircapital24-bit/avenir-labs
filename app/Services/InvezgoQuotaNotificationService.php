@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Console\Commands\SyncBrokerSummaryFromInvezgoCommand;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -96,11 +97,15 @@ class InvezgoQuotaNotificationService
     /** Kabar malam hari kalau broker summary satu tanggal masih kurang sesudah percobaan terakhir. */
     public function kabariBelumLengkap(array $tanggal, string $market = 'RG'): bool
     {
-        $rincian = array_map(function ($t) use ($market) {
-            $masuk = DB::table('broker_summaries')->where('date', $t)->where('market', $market)->distinct()->count('kode');
-            $aktif = DB::table('stock_prices')->where('date', $t)->where('volume', '>', 0)->distinct()->count('kode');
+        $token = 0;
+        $rincian = array_map(function ($t) use ($market, &$token) {
+            $aktif = DB::table('stock_prices')->where('date', $t)->where('volume', '>', 0)->distinct()->pluck('kode')
+                ->filter(fn ($k) => SyncBrokerSummaryFromInvezgoCommand::isSyncableStockCode((string) $k));
+            $masuk = DB::table('broker_summaries')->where('date', $t)->where('market', $market)->distinct()->pluck('kode');
+            $kurang = $aktif->diff($masuk)->count();
+            $token += $kurang;
 
-            return "{$t}: {$masuk} dari {$aktif} emiten";
+            return "{$t}: " . ($aktif->count() - $kurang) . " dari {$aktif->count()} emiten";
         }, $tanggal);
         Log::alert('BROKSUM_BELUM_LENGKAP: ' . implode('; ', $rincian));
 
@@ -115,7 +120,7 @@ class InvezgoQuotaNotificationService
                 'chat_id' => $chatId,
                 'parse_mode' => 'HTML',
                 'text' => "⚠️ <b>BROKER SUMMARY BELUM LENGKAP</b>\n\n" . implode("\n", $rincian)
-                    . "\n\nPercobaan otomatis malam ini sudah selesai. Ambil ulang tanggal itu dari Admin, EOD Uploads, Broker Summary. Emiten yang sudah masuk dilewati.",
+                    . "\n\nPercobaan otomatis malam ini sudah selesai. Ambil ulang tanggal itu dari Admin, EOD Uploads, Broker Summary. Yang sudah masuk dilewati, yang masih kosong ditanyakan lagi, paling banyak sekitar " . number_format($token, 0, ',', '.') . ' token.',
             ])->successful();
         } catch (\Throwable $e) {
             Log::error('Gagal mengirim kabar broker summary belum lengkap: ' . $e->getMessage());

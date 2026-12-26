@@ -57,12 +57,13 @@ Schedule::command('broker:sync-from-invezgo', [
     '--date' => now()->timezone('Asia/Jakarta')->toDateString(),
     '--market' => 'RG',
     '--bangun-ulang', // data Flow Terminal dibangun ulang kalau ada baris yang masuk
+    '--lewati-kosong', // yang sudah tiga kali kosong tidak ditanya lagi, kecuali di percobaan terakhir
     '--kabari-mulai' => '21:30', // percobaan terakhir malam itu
 ])
     ->weekdays()
     ->environments(['production'])
     ->everyFifteenMinutes()
-    ->between('18:30', '21:30')
+    ->between('18:30', '21:40') // lewat sedikit dari 21:30, karena cron baru jalan beberapa detik sesudahnya
     ->timezone('Asia/Jakarta')
     ->when($needsBrokerSync)
     ->withoutOverlapping(30)

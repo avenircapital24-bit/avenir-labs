@@ -32,6 +32,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                             {--market=RG : Jenis pasar (RG, NG, TN). Default: RG (Hemat Token).}
                             {--fresh     : Hapus data lama untuk range yang dipilih sebelum re-fetch.}
                             {--bangun-ulang : Bangun ulang data Flow Terminal kalau ada baris yang masuk, walau sebagian emiten galat.}
+                            {--lewati-kosong : Dipakai jadwal: lewati emiten yang hari ini sudah berkali-kali kosong. Tarikan manual selalu menanyakan lagi.}
                             {--kabari-mulai= : Mulai jam ini (HH:MM WIB), kirim kabar kalau datanya masih belum lengkap.}';
 
     protected $description = 'Sync data Broker Summary dari Invezgo API ke tabel broker_summaries.';
@@ -43,7 +44,8 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
     public const BATAS_KOSONG = 20;
 
     /**
-     * Kalau tanggalnya sudah terbit, emiten yang tetap kosong ditanya paling banyak sekian kali sehari.
+     * Kalau tanggalnya sudah terbit, jadwal menanyakan emiten yang tetap kosong paling banyak sekian kali
+     * sehari, ditambah sekali di percobaan terakhir. Tarikan manual tidak dibatasi.
      */
     public const BATAS_TANYA_KOSONG = 3;
 
@@ -98,6 +100,9 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $market = 'RG';
         }
         $fresh       = $this->option('fresh');
+        $mulaiKabar  = $this->option('kabari-mulai');
+        $terakhir    = $mulaiKabar && now()->timezone('Asia/Jakarta')->format('H:i') >= $mulaiKabar;
+        $lewati      = $this->option('lewati-kosong') && !$terakhir;
 
         // ── Tentukan date range ─────────────────────────────────────────────────
         if ($date) {
@@ -231,8 +236,8 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                     continue;
                 }
 
-                // Emiten yang sudah berkali-kali kosong hari ini dilewati, kecuali diminta khusus
-                if (empty($userTickers) && ($pernahKosong[$dStr][$code] ?? 0) >= self::BATAS_TANYA_KOSONG) {
+                // Jadwal melewati emiten yang sudah berkali-kali kosong hari ini, kecuali di percobaan terakhir
+                if ($lewati && ($pernahKosong[$dStr][$code] ?? 0) >= self::BATAS_TANYA_KOSONG) {
                     $lewatKosong++;
                     $bar->advance();
                     continue;
@@ -416,8 +421,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
 
         if ($kurang) {
             $this->warn('Belum lengkap: ' . implode(', ', $kurang));
-            $mulai = $this->option('kabari-mulai');
-            if ($mulai && now()->timezone('Asia/Jakarta')->format('H:i') >= $mulai) {
+            if ($terakhir) {
                 $quotaNotifier->kabariBelumLengkap($kurang, $market);
             }
         }

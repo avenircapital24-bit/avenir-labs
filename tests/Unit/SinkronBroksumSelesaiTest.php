@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Console\Commands\SyncBrokerSummaryFromInvezgoCommand;
 use App\Services\AvenirTerminalFlowService;
+use Cron\CronExpression;
 use Illuminate\Console\Command;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schedule as ScheduleFacade;
 use Tests\TestCase;
 
 /** Sinkron broker summary: selesai sampai akhir, hemat token waktu data belum terbit, dan tidak berulang memberi kabar. */
@@ -27,6 +29,8 @@ class SinkronBroksumSelesaiTest extends TestCase
 
     private int $telegram = 0;
 
+    private string $pesan = '';
+
     /** Jawaban Invezgo tiruan. Isinya fungsi dari alamat yang diminta. */
     private function jawab(callable $jawab): void
     {
@@ -35,8 +39,9 @@ class SinkronBroksumSelesaiTest extends TestCase
         Http::preventStrayRequests();
         Mail::fake();
         Http::fake([
-            'https://api.telegram.org/*' => function () {
+            'https://api.telegram.org/*' => function ($r) {
                 $this->telegram++;
+                $this->pesan = $r['text'];
 
                 return Http::response(['ok' => true]);
             },
@@ -138,12 +143,57 @@ class SinkronBroksumSelesaiTest extends TestCase
         $this->assertSame(75, $this->masuk());
         $this->assertSame('incomplete', $this->ringkasan());
 
-        // Yang tetap kosong ditanya paling banyak tiga kali, sesudah itu dilewati, dan tetap tidak dicatat berhasil
-        $this->artisan('broker:sync-from-invezgo', ['--date' => '2026-12-18'])->assertFailed();
-        $sebelum = $this->permintaan;
-        $this->artisan('broker:sync-from-invezgo', ['--date' => '2026-12-18'])->assertFailed();
-        $this->assertLessThan(5, $this->permintaan - $sebelum);
         $this->artisan('broker:sync-from-invezgo', ['--ticker' => $kode[0], '--date' => '2026-12-18'])->assertSuccessful();
+    }
+
+    /** Jadwal menanyakan emiten kosong tiga kali saja, tarikan manual dan percobaan terakhir menanyakannya lagi. */
+    public function test_data_terbit_bertahap_tetap_bisa_dilengkapi(): void
+    {
+        $kode = $this->saham(100);
+        $telat = array_slice($kode, 60);
+        $this->jawab(fn ($url) => in_array(basename(parse_url($url, PHP_URL_PATH)), $telat, true) ? Http::response(null, 204) : $this->isi());
+        $jadwal = ['--date' => '2026-12-18', '--lewati-kosong' => true, '--kabari-mulai' => '21:30'];
+        $minta = function (array $opsi) {
+            $sebelum = $this->permintaan;
+            Artisan::call('broker:sync-from-invezgo', $opsi);
+
+            return $this->permintaan - $sebelum;
+        };
+        $this->travelTo(Carbon::parse('2026-12-18 18:30', 'Asia/Jakarta'));
+        $this->assertSame([100, 40, 40, 0, 0], array_map(fn () => $minta($jadwal), range(1, 5)));
+
+        // Admin menarik ulang semua emiten: yang masih kosong ditanyakan lagi
+        $this->assertSame(40, $minta(['--date' => '2026-12-18']));
+
+        $this->travelTo(Carbon::parse('2026-12-18 21:30:04', 'Asia/Jakarta'));
+        $this->assertSame(40, $minta($jadwal));
+        $this->assertSame(1, $this->telegram);
+        $this->assertStringContainsString('60 dari 100 emiten', $this->pesan);
+        $this->assertStringContainsString('sekitar 40 token', $this->pesan);
+
+        $this->jawab(fn () => $this->isi());
+        $this->assertSame(40, $minta(['--date' => '2026-12-18']));
+        $this->assertSame([100, 'success'], [$this->masuk(), $this->ringkasan()]);
+    }
+
+    /** Cron selalu jalan beberapa detik sesudah menitnya, jadi batas jamnya tidak boleh pas 21:30. */
+    public function test_percobaan_setengah_sepuluh_malam_benar_jalan(): void
+    {
+        DB::table('stock_prices')->insert(['kode' => 'ACES', 'date' => '2026-12-28', 'volume' => 100]);
+        $jalan = function (string $jam) {
+            $this->travelTo(Carbon::parse("2026-12-28 $jam", 'Asia/Jakarta'));
+            $this->app->forgetInstance(Schedule::class);
+            ScheduleFacade::clearResolvedInstance(Schedule::class);
+            require base_path('routes/console.php');
+            $e = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'broker:sync-from-invezgo'));
+
+            return (new CronExpression($e->expression))->isDue(now()->timezone($e->timezone)->toDateTimeString()) && $e->filtersPass($this->app);
+        };
+        $hasil = [];
+        foreach (['18:15:03', '18:30:03', '21:15:03', '21:30:03', '21:45:03'] as $jam) {
+            $hasil[$jam] = $jalan($jam);
+        }
+        $this->assertSame(['18:15:03' => false, '18:30:03' => true, '21:15:03' => true, '21:30:03' => true, '21:45:03' => false], $hasil);
     }
 
     /** Perintahnya diambil dari jadwal dan dijalankan persis seperti yang ditulis Laravel. */
