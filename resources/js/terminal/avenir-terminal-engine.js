@@ -2708,6 +2708,40 @@ function drawBrokerHarian(tk, gagal) {
 /* ================= PROFILE ================= */
 function renderProfile(){ if(active) drawProfile(active); }
 
+/* Ringkasan angka dan peer sub-industri. Sumbernya sama dengan menu Fundamental (iss dan QREAL). */
+function renderProfileSummary(code, i){
+  const ringkas = document.getElementById('pfSummary'), peers = document.getElementById('pfPeers');
+  if(!ringkas || !peers) return;
+  const ada = v => v != null && isFinite(v), aman = t => String(t ?? '').replace(/[&<>"]/g, c => '&#'+c.charCodeAt(0)+';');
+  const angka = (v, akhir = '', d = 2) => ada(v) ? _nf(v, d)+akhir : '—';
+  const Q = window.__TERMINAL_DB?.QREAL?.[code] ?? (typeof QREAL !== 'undefined' ? QREAL[code] : null);
+  const persenAset = v => ada(v) && i.as > 0 ? _nf(v / i.as * 100, 1)+'% aset' : '';
+  const ttm = ada(Q?.rev_ttm?.at(-1)), labaTtm = ada(Q?.ni_ttm?.at(-1));
+  const kotak = !i ? [] : [
+    ['Harga', i.px > 0 ? 'Rp'+_nf(i.px, 0) : '—'], ['Kapitalisasi pasar', i.mc > 0 ? 'Rp'+fmtMc(i.mc) : '—'],
+    ['P/E', angka(i.per, '×'), 'TTM'], ['P/BV', angka(i.pbv, '×')], ['ROE', angka(i.roe, '%'), 'TTM'], ['D/E', angka(i.der, '×')],
+    ['EPS', ada(i.eps) ? 'Rp'+_nf(i.eps) : '—', 'TTM'], ['Total aset', ada(i.as) ? _fmtM(i.as) : '—'],
+    ['Liabilitas', ada(i.lb) ? _fmtM(i.lb) : '—', persenAset(i.lb)], ['Ekuitas', ada(i.eq) ? _fmtM(i.eq) : '—', persenAset(i.eq)],
+    ['Pendapatan', ttm ? _fmtM(Q.rev_ttm.at(-1)) : '—', 'TTM'], ['Laba bersih', labaTtm && ada(i.pf) ? _fmtM(i.pf) : '—', 'TTM, pemilik induk'],
+  ];
+  const per = Q?.periods?.at(-1), label = Q?.labels?.at(-1);
+  document.getElementById('pfSummaryDate').textContent = label ? 'Laporan '+trQ(label)+(/^\d{4}-\d{2}-\d{2}$/.test(per || '') ? ', per '+trTgl(per) : '') : 'Laporan keuangan belum tersedia';
+  ringkas.innerHTML = kotak.map(([l, v, k]) => `<div><dt>${l}</dt><dd>${v}</dd>${k ? `<small>${k}</small>` : ''}</div>`).join('');
+
+  const daftar = !i?.si ? [] : [...new Map([...byCode.values()].filter(x => x.si === i.si).map(x => [x.c, x])).values()].sort((a, b) => (b.mc || 0) - (a.mc || 0) || a.c.localeCompare(b.c));
+  const lain = daftar.length - 1, semua = peers.dataset.semua === code, tampil = semua ? daftar : daftar.filter((x, n) => n < 8 || x.c === code);
+  document.getElementById('pfPeersInfo').textContent = lain > 0 ? i.si+' · '+daftar.length+' emiten, urut kapitalisasi pasar' : '';
+  peers.innerHTML = lain < 1 ? '<p class="profile-empty">Tidak ada emiten lain di sub-industri ini.</p>'
+    : '<div class="pf-peer kepala" aria-hidden="true"><span>Emiten</span><span>Kap. pasar</span><span>P/E</span><span>P/BV</span></div>'
+      + tampil.map(x => `<button type="button" class="pf-peer${x.c === code ? ' ini' : ''}" data-kode="${aman(x.c)}"${x.c === code ? ' aria-current="true"' : ''}><span><b>${aman(x.c)}</b> ${aman(x.n)}</span><span>${x.mc > 0 ? fmtMc(x.mc) : '—'}</span><span>${angka(x.per, '', 1)}</span><span>${angka(x.pbv, '', 1)}</span></button>`).join('')
+      + (daftar.length > tampil.length ? `<button type="button" class="pf-peer-semua">Lihat semua ${daftar.length} emiten</button>` : '');
+  peers.onclick = e => {
+    const b = e.target.closest('button'); if(!b) return;
+    if(b.dataset.kode){ if(b.dataset.kode !== code) setEmiten(b.dataset.kode); return; }
+    peers.dataset.semua = code; renderProfileSummary(code, i);
+  };
+}
+
 function drawProfile(code){
   const identity = document.getElementById('pfIdent');
   if(!identity) return;
@@ -2715,6 +2749,7 @@ function drawProfile(code){
   const issuer = byCode.get(code);
   identity.textContent = [code, issuer?.n, issuer?.s, issuer?.si].filter(Boolean).join(' · ');
   renderCompanyProfile(code);
+  renderProfileSummary(code, issuer);
   drawOwnership(code);
 }
 
@@ -3992,53 +4027,21 @@ function heroFor(code){
   const isPennyStock = (D && D.summary && D.summary.last < 50) || (i && i.px < 50);
   const isSuspended = (i && (i.is_suspended || i.status === 'suspended' || i.sh === 'SUSPENDED')) || (D && D.summary && D.summary.is_suspended) || (code === 'ABBA') || (isVolZeroRecent && isPriceFixed50);
 
-  // Build Notasi Khusus List (1:1 Stockbit)
-  const notations = [];
-  if (isSuspended) {
-    notations.push({ code: 'I', title: 'Penghentian Sementara Perdagangan (Suspen)', desc: 'Penghentian sementara perdagangan saham oleh Bursa Efek Indonesia.' });
-  }
-  if (isNegativeEquity || code === 'ABBA') {
-    notations.push({ code: 'E', title: 'Laporan Keuangan Ekuitas Negatif', desc: 'Laporan keuangan terakhir menunjukkan nilai ekuitas bernilai negatif.' });
-  }
-  if (isPennyStock || isVolZeroRecent || code === 'ABBA' || code === 'BAUT') {
-    notations.push({ code: 'X', title: 'Efek Bersifat Ekuitas Dalam Pemantauan Khusus', desc: 'Perusahaan tercatat memenuhi kriteria Papan Pemantauan Khusus (FCA).' });
-  }
-  const hasNotasiKhusus = notations.length > 0;
+  // Catatan di samping judul: hanya hal yang terbaca dari data, bukan daftar notasi khusus resmi BEI.
+  const catatan = [];
+  if (isNegativeEquity) catatan.push('<b>Ekuitas negatif</b> di laporan keuangan terakhir.');
+  if (isPennyStock) catatan.push('<b>Harga di bawah Rp50.</b>');
+  if (isVolZeroRecent) catatan.push('<b>Tidak ada transaksi</b> dalam lima sesi terakhir di data.');
+  ['mHeroCatatan'].forEach(id => {
+    const wadah = document.getElementById(id), isi = document.getElementById(id + 'Isi'); if (!wadah || !isi) return;
+    wadah.hidden = !catatan.length;
+    isi.innerHTML = catatan.map(t => `<p>${t}</p>`).join('') + '<p class="kecil">Dibaca dari data Avenir, bukan daftar notasi khusus resmi BEI.</p>';
+  });
 
-  // Window global function to open Notasi Khusus Modal
-  window.openNotasiModal = function() {
-    const modal = document.getElementById('notasiModalOverlay');
-    if (!modal) return;
-    const tkEl = document.getElementById('notasiModalTicker');
-    const nmEl = document.getElementById('notasiModalName');
-    const listEl = document.getElementById('notasiModalList');
-    if (tkEl) tkEl.textContent = code;
-    if (nmEl) nmEl.textContent = nameStr;
-
-    if (listEl) {
-      listEl.innerHTML = notations.map(item => `
-        <div class="flex items-start gap-3 p-3 bg-gray-900/80 border border-amber-500/30 rounded-xl">
-          <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center justify-center font-mono font-bold text-xs shrink-0 mt-0.5">
-            ${item.code}
-          </div>
-          <div>
-            <div class="text-xs font-bold text-white mb-0.5">${item.title}</div>
-            <div class="text-[11px] text-gray-400 leading-relaxed">${item.desc}</div>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    modal.style.display = 'flex';
-  };
-
-  // Build Warning Icon [!] & Suspended badge
+  // Suspended badge
   let tkBadgeHtml = '';
   if (isSuspended) {
     tkBadgeHtml += `<span class="px-2 py-0.5 text-xs font-bold text-red-400 bg-red-500/10 border border-red-500/30 rounded font-mono shrink-0">Suspended</span>`;
-  }
-  if (hasNotasiKhusus) {
-    tkBadgeHtml += `<button onclick="window.openNotasiModal()" class="w-5 h-5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-extrabold font-mono text-[11px] inline-flex items-center justify-center cursor-pointer transition-all shrink-0" title="Klik untuk melihat Notasi Khusus Stockbit">!</button>`;
   }
 
   if($$$('heroTkBadge')) $$$('heroTkBadge').innerHTML = tkBadgeHtml;
@@ -5182,6 +5185,7 @@ function drawOwnership(code){
   fetchRealProfileOwnershipFor(code).then(data => {
     if(OWN_STATE.code!==code || active!==code || !document.getElementById('pfIdent')) return;
     renderCompanyProfile(code, data?.profile, data?.profileDetail);
+    updateByCode(); renderProfileSummary(code, byCode.get(code));
     renderUboCard(data?.manualInput, data?.stock);
 
     const O=OWNDATA[code];
@@ -13050,9 +13054,10 @@ function _skBuildModel(code, modeOverride) {
   const isDetailed = viewMode === "detailed";
   const f = getOrBuildFinData(code);
   if (f && !f.empty && !f.no_data && Array.isArray(f.labels) && f.labels.length) {
-    // Kumpulkan hingga 4 kuartal terakhir yang punya rev_q > 0 untuk hitung TTM
+    // Kumpulkan hingga 4 kuartal terakhir yang punya rev_q > 0 untuk hitung TTM, atau kuartal terakhir saja kalau dipilih per kuartal
+    const banyakQ = FCH.snkB === 'q' ? 1 : 4;
     const qIdxs = [];
-    for (let j = f.labels.length - 1; j >= 0 && qIdxs.length < 4; j--) {
+    for (let j = f.labels.length - 1; j >= 0 && qIdxs.length < banyakQ; j--) {
       if (f.rev_q && f.rev_q[j] > 0) qIdxs.unshift(j);
     }
     if (qIdxs.length) {

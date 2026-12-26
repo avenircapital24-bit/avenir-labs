@@ -85,6 +85,7 @@ onBeforeUnmount(() => tutup(false));
 @media(pointer:coarse){.ket-ikon::before{inset:-14px}}
 .ket-ikon>span{box-sizing:border-box;width:16px;height:16px;border:1.3px solid var(--text-dim);border-radius:50%;color:var(--text-dim);font:700 10.5px/13.4px var(--font-sans);letter-spacing:0;text-align:center;text-transform:none}
 .ket-ikon:hover>span,.ket-ikon[aria-expanded=true]>span{border-color:var(--green);color:var(--green)}
+.hero-catatan[hidden]{display:none}.hero-catatan .ket-ikon>span{border-color:var(--amber);color:var(--amber)}
 .ket-ikon:focus-visible{outline:0}.ket-ikon:focus-visible>span{outline:2px solid var(--green);outline-offset:2px}
 .ket-gelembung{position:fixed;z-index:100001;box-sizing:border-box;display:flex;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--text-dim);box-shadow:0 10px 28px rgba(0,0,0,.32);font-family:var(--font-sans);font-size:11.5px;line-height:1.5;outline:0;text-align:left}
 .ket-gelembung::before{content:'';position:absolute;left:calc(var(--x) - 5px);width:9px;height:9px;border:solid var(--border);border-width:1px 0 0 1px;background:var(--panel);transform:rotate(45deg)}

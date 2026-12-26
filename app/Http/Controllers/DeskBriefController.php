@@ -922,7 +922,7 @@ class DeskBriefController extends Controller
     {
         $symbol = strtoupper(trim($symbol));
 
-        $cacheKey = "emiten_profile_ownership_v2_{$symbol}";
+        $cacheKey = "emiten_profile_ownership_v3_{$symbol}";
         $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol) {
             $stock = DB::table('master_stocks')->where('code', $symbol)->first();
 
@@ -1079,7 +1079,6 @@ class DeskBriefController extends Controller
                         return [
                             'code' => $p->code,
                             'name' => $p->name,
-                            'score' => rand(60, 95),
                             'eps' => $p->eps ? (float)$p->eps : null,
                             'roe' => $p->roe ? (float)$p->roe : null,
                         ];
@@ -1092,6 +1091,7 @@ class DeskBriefController extends Controller
                 'symbol' => $symbol,
                 'stock' => $stock,
                 'profile' => $profile,
+                'profileDetail' => app(\App\Services\EmitenProfileService::class)->detail($symbol),
                 'manualInput' => $manualData,
                 'peers' => $peersArr,
                 'ownership' => [
