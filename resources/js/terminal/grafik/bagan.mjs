@@ -1,6 +1,7 @@
 /**
- * Mesin grafik harga menu Technical: candle dan jenis lain, panel indikator, dan alat lukis.
- * Tanpa pustaka luar. Definisi dan hitungan indikatornya (IND_DEFS, indCompute) tetap milik mesin Terminal,
+ * Mesin grafik harga menu Technical dan Smart Money: candle dan jenis lain, panel indikator, dan alat lukis.
+ * Tanpa pustaka luar. Definisi dan hitungan indikatornya (IND_DEFS, indCompute) tetap milik mesin Terminal, kecuali
+ * pemakainya membawa sendiri lewat `opsi.def` dan `opsi.hitung`; hiasan tambahan digambar lewat `opsi.hias`,
  * dan gambar disimpan sebagai { type, color, text, w, lock, hide, pts: [{ i: indeks bar, p: harga }] },
  * bentuk yang sama dengan versi sebelumnya, jadi gambar lama pemakai tetap terbaca.
  *
@@ -15,7 +16,7 @@ export const JENIS = [
   ['line', 'Garis'], ['step', 'Garis langkah'], ['area', 'Area'], ['baseline', 'Baseline'], ['columns', 'Kolom'],
 ];
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const HURUF = 'Inter, system-ui, sans-serif', BAWAH = 24, ATAS = 8, SEKAT = 1, PEGANG = 5, TAHAN = 220;
+const HURUF = 'Inter, system-ui, sans-serif', BAWAH = 24, ATAS = 8, SEKAT = 1, PEGANG = 5, PEGANG_JARI = 13, TAHAN = 220, LIPAT = 22, PANEL_MIN = 34, HARGA_MIN = 70;
 const id = (v, d = 0) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 export const teksHarga = v => (v == null || !Number.isFinite(v) ? '–' : id(v, Math.abs(v) < 10 && v % 1 ? 2 : Math.abs(v) < 100 && v % 1 ? 1 : 0));
@@ -35,35 +36,39 @@ function heikin(D) {
 export function buatBagan(kanvas, opsi = {}) {
   const ctx = kanvas.getContext('2d'), atas = document.createElement('canvas'), ctxA = atas.getContext('2d'), wadah = kanvas.parentElement;
   atas.className = 'gt-silang'; atas.setAttribute('aria-hidden', 'true'); wadah.appendChild(atas);
-  const DEF = window.IND_DEFS, S = {
+  const DEF = opsi.def ?? window.IND_DEFS, hitung = opsi.hitung ?? ((ind, D) => window.indCompute(ind, D)), S = {
     data: null, i0: 0, i1: 0, yMin: 0, yMax: 1, yManual: false, type: 'candle', logY: false, persen: false,
     inds: [], seq: 1, cacheKey: null, cache: {}, cross: null, tool: null, draws: [], drawing: null, sel: null, objDrag: null, color: '#e0a940', w: 2,
-    magnet: false, tetap: false, kunci: false, sembunyi: false, tinggi: {}, panel: [], kanan: 60, dead: false,
+    magnet: false, tetap: false, kunci: false, sembunyi: false, tinggi: {}, lipat: {}, faktor: {}, panel: [], kanan: 60, kiri: 0, dead: false,
   };
   let bingkai = 0, dpr = 1, ha = null, diam = false, riwayat = [], pos = -1, luncur = 0;
   const panggil = (nama, ...a) => { if (!S.dead && opsi[nama]) { try { opsi[nama](...a); } catch (e) { console.warn(`grafik ${nama}:`, e); } } };
   const tema = () => window.getTerminalChartTheme();
   const W = () => kanvas.clientWidth, H = () => kanvas.clientHeight, sempit = () => W() < 560;
-  const lebarPlot = () => Math.max(10, W() - S.kanan), n = () => (S.data ? S.data.close.length : 0);
+  // S.kiri lebar sumbu kiri; nol kalau tidak ada garis yang memakainya
+  const ujung = () => Math.max(S.kiri + 10, W() - S.kanan), lebarPlot = () => ujung() - S.kiri, n = () => (S.data ? S.data.close.length : 0);
   const jarak = () => lebarPlot() / Math.max(1, S.i1 - S.i0);
-  const xAt = i => (i - S.i0 + 0.5) * jarak(), iAt = x => S.i0 + x / jarak() - 0.5;
+  const xAt = i => S.kiri + (i - S.i0 + 0.5) * jarak(), iAt = x => S.i0 + (x - S.kiri) / jarak() - 0.5;
 
   /* ---------- panel dan skala ---------- */
   const menumpuk = x => x.type === 'vol';                       // volume menumpang di dasar panel harga
   const bawah = () => S.inds.filter(x => x.on && DEF[x.type].pane === 'sub' && !menumpuk(x));
+  /** Tinggi dan lipatan diingat per jenis indikator, bukan per id, supaya tetap berlaku sesudah halaman dimuat ulang. */
+  const kunciPanel = x => { const k = S.inds.filter(z => z.type === x.type).indexOf(x); return k > 0 ? `${x.type}#${k}` : x.type; };
   function susunPanel() {
-    const sub = bawah(), ruang = Math.max(60, H() - ATAS - BAWAH), bagian = sub.map(x => S.tinggi[x.id] ?? (sempit() ? 0.2 : 0.19));
-    const jumlah = bagian.reduce((a, b) => a + b, 0), skala = jumlah > 0.68 ? 0.68 / jumlah : 1;
-    const tinggi = bagian.map(b => Math.round(b * skala * ruang)), harga = ruang - tinggi.reduce((a, b) => a + b + SEKAT, 0);
+    const sub = bawah(), ruang = Math.max(60, H() - ATAS - BAWAH), kunci = sub.map(kunciPanel), lipat = kunci.map(k => !!S.lipat[k]);
+    const tinggi = kunci.map((k, j) => (lipat[j] ? LIPAT : Math.max(PANEL_MIN, (S.tinggi[k] ?? opsi.tinggiAwal?.[k] ?? (sempit() ? 0.2 : 0.19)) * ruang)));
+    const muat = Math.max(0, ruang - HARGA_MIN - sub.length * SEKAT), tetap = lipat.filter(Boolean).length * LIPAT, isi = tinggi.reduce((a, b) => a + b, 0) - tetap, skala = isi > muat - tetap ? Math.max(0, muat - tetap) / isi : 1;
+    const T = tinggi.map((t, j) => Math.round(lipat[j] ? t : t * skala)), harga = ruang - T.reduce((a, b) => a + b + SEKAT, 0);
     let y = ATAS + harga; const P = [{ ind: null, top: ATAS, h: harga }];
-    sub.forEach((ind, k) => { P.push({ ind, top: y + SEKAT, h: tinggi[k] }); y += SEKAT + tinggi[k]; });
+    sub.forEach((ind, k) => { P.push({ ind, kunci: kunci[k], lipat: lipat[k], top: y + SEKAT, h: T[k] }); y += SEKAT + T[k]; });
     S.panel = P;
   }
   const ln = v => Math.log(Math.max(1e-9, v));
   const yDi = (v, p) => (p.log ? p.top + (ln(p.hi) - ln(v)) / (ln(p.hi) - ln(p.lo)) * p.h : p.top + (p.hi - v) / (p.hi - p.lo) * p.h);
   const nilaiDi = (y, p) => (p.log ? Math.exp(ln(p.hi) - (y - p.top) / p.h * (ln(p.hi) - ln(p.lo))) : p.hi - (y - p.top) / p.h * (p.hi - p.lo));
   const yAt = v => yDi(v, S.panel[0]), pAt = y => nilaiDi(y, S.panel[0]);
-  function deret(ind) { const k = ind.id; return S.cache[k] ??= window.indCompute(ind, S.data) || {}; }
+  function deret(ind) { const k = ind.id; return S.cache[k] ??= hitung(ind, S.data) || {}; }
   const dilihat = () => [Math.max(0, Math.floor(S.i0)), Math.min(n() - 1, Math.ceil(S.i1))];
   const satuSeri = () => ['line', 'step', 'area', 'baseline', 'columns'].includes(S.type);
   const ohlc = () => { const D = S.data; if (S.type !== 'heikin') return { o: D.open, h: D.high, l: D.low, c: D.close }; return (ha ??= heikin(D)); };
@@ -76,7 +81,7 @@ export function buatBagan(kanvas, opsi = {}) {
     const tengah = (lo + hi) / 2, ruang = Math.max(hi - lo, tengah * 0.01);
     // garis yang jauh dari harga (misalnya MA panjang) tidak boleh menggencet candle
     const dekat = v => { if (v != null && v > lo0 - 1.2 * ruang && v < hi0 + 1.2 * ruang) lihat(v); }, lo0 = lo, hi0 = hi;
-    S.inds.forEach(x => { if (!x.on || DEF[x.type].pane !== 'price') return; const s = deret(x); [...(s.lines || []), ...(s.dots ? [s.dots] : [])].forEach(g => { if (Array.isArray(g.data)) for (let i = a; i <= b; i++) dekat(g.data[i]); }); });
+    S.inds.forEach(x => { if (!x.on || DEF[x.type].pane !== 'price') return; const s = deret(x); [...(s.lines || []), ...(s.dots ? [s.dots] : [])].forEach(g => { if (Array.isArray(g.data) && !g.skala) for (let i = a; i <= b; i++) dekat(g.data[i]); }); });
     const vol = S.inds.some(x => x.on && menumpuk(x)), t = Math.max(hi - lo, tengah * 0.01);
     S.yMin = Math.max(S.logY ? lo * 0.5 : 0, lo - t * (vol ? 0.24 : 0.07)); S.yMax = hi + t * (sempit() ? 0.12 : 0.1);
     if (S.logY) { const r = ln(hi) - ln(Math.max(lo, 1e-9)) || 0.02; S.yMin = lo * Math.exp(-r * (vol ? 0.24 : 0.07)); S.yMax = hi * Math.exp(r * 0.1); }
@@ -88,12 +93,26 @@ export function buatBagan(kanvas, opsi = {}) {
     const lihat = d => { if (Array.isArray(d)) for (let i = a; i <= b; i++) { const v = d[i]; if (v != null && Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } } };
     if (s.range) [lo, hi] = s.range;
     else {
-      (s.lines || []).forEach(g => lihat(g.data)); if (s.hist) lihat(s.hist.data); if (s.bars) { lihat(s.bars.data); lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+      (s.lines || []).forEach(g => { if (!g.skala) lihat(g.data); }); if (s.hist) lihat(s.hist.data); if (s.bars) { lihat(s.bars.data); lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
       if (s.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
       if (!Number.isFinite(lo) || lo === hi) { const m = Number.isFinite(lo) ? lo : 0; lo = m - 1; hi = m + 1; }
-      const t = hi - lo; hi += t * 0.12; lo -= s.bars && lo === 0 ? 0 : t * 0.08;
+      if (s.simetri) { hi = Math.max(s.simetri, Math.abs(lo), Math.abs(hi)); lo = -hi; }
+      const t = hi - lo; hi += t * (s.ruang ?? 0.12); lo -= (s.bars || s.zero) && lo === 0 ? 0 : t * 0.08;
     }
+    const f = S.faktor[p.kunci] ?? 1; if (f !== 1) { const m = lo === 0 ? 0 : (lo + hi) / 2; hi = m + (hi - m) * f; lo = m + (lo - m) * f; }
     p.lo = lo; p.hi = hi; p.s = s;
+  }
+  /** Skala tambahan di satu panel, untuk garis yang satuannya lain (`skala` pada garisnya). `kiri` ditulis di sumbu kiri, yang lain hanya bentuknya. */
+  function skalaLain(p) {
+    const [a, b] = dilihat(), garis = (p.ind ? [p.ind] : S.inds.filter(x => x.on && DEF[x.type].pane === 'price')).flatMap(x => (deret(x).lines || []).filter(g => g.skala)); p.lain = {};
+    garis.forEach(g => {
+      const q = p.lain[g.skala] ??= { top: p.top, h: p.h, lo: Infinity, hi: -Infinity, fmt: g.fmt || teksHarga, nama: g.nama, warna: g.color, data: g.data };
+      for (let i = a; i <= b; i++) { const v = g.data[i]; if (v != null && Number.isFinite(v)) { if (v < q.lo) q.lo = v; if (v > q.hi) q.hi = v; } }
+    });
+    Object.entries(p.lain).forEach(([nama, q]) => {
+      if (q.lo === Infinity) { q.lo = 0; q.hi = 1; q.hampa = true; } const t = Math.max(q.hi - q.lo, Math.abs(q.hi) * 0.02, 1e-6), vol = !p.ind; let lo = q.lo - t * (vol ? 0.2 : 0.35), hi = q.hi + t * (vol ? 0.1 : 0.55);
+      const f = S.faktor[`${p.kunci ?? 'harga'}:${nama}`] ?? 1, m = (lo + hi) / 2; q.lo = m - (m - lo) * f; q.hi = m + (hi - m) * f;
+    });
   }
 
   /* ---------- lukis ---------- */
@@ -107,10 +126,11 @@ export function buatBagan(kanvas, opsi = {}) {
   function dasarPersen() { const [a, b] = dilihat(); for (let i = a; i <= b; i++) if (S.data.close[i] > 0) return S.data.close[i]; return null; }
   const garisTajam = (c, x1, y1, x2, y2) => { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
   const tajam = v => (Math.round(v * dpr) + (Math.max(1, Math.floor(dpr)) % 2) / 2) / dpr;
-  function label(c, y, teks, latar, warna, x = W() - S.kanan) {
+  function label(c, y, teks, latar, warna, kiri = false) {
     const t = sempit() ? 17 : 19, yy = Math.max(t / 2, Math.min(H() - BAWAH - t / 2, y));
-    c.fillStyle = latar; c.beginPath(); c.roundRect(x + 1, yy - t / 2, S.kanan - 2, t, [0, 3, 3, 0]); c.fill();
-    c.fillStyle = warna; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(teks, x + 7, yy + 0.5);
+    const x = kiri ? 1 : W() - S.kanan + 1, l = (kiri ? S.kiri : S.kanan) - 2;
+    c.fillStyle = latar; c.beginPath(); c.roundRect(x, yy - t / 2, l, t, kiri ? [3, 0, 0, 3] : [0, 3, 3, 0]); c.fill();
+    c.fillStyle = warna; c.textAlign = kiri ? 'right' : 'left'; c.textBaseline = 'middle'; c.fillText(teks, kiri ? S.kiri - 6 : x + 6, yy + 0.5);
   }
   function garisData(d, p, warna, tebal = 1.5, putus = null, langkah = false) {
     const a = Math.max(0, Math.floor(S.i0) - 1), b = Math.min(d.length - 1, Math.ceil(S.i1) + 1);
@@ -121,6 +141,22 @@ export function buatBagan(kanvas, opsi = {}) {
       const x = xAt(i), y = yDi(v, p); if (!mulai) ctx.moveTo(x, y); else { if (langkah) ctx.lineTo(x, y0); ctx.lineTo(x, y); } mulai = true; y0 = y;
     }
     ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+  }
+  /** Satu garis dengan semua sifatnya: skala lain, langkah, isian ke dasar panel, dan sambungan tipis melewati hari yang datanya kosong. */
+  function lukisGaris(g, p, tebal) {
+    if (!Array.isArray(g.data)) return; const q = g.skala ? p.lain[g.skala] : p, a = Math.max(0, Math.floor(S.i0) - 1), b = Math.min(g.data.length - 1, Math.ceil(S.i1) + 1);
+    if (g.isi) {
+      const dasar = yDi(Math.max(0, q.lo), q); ctx.fillStyle = g.isi; let x0 = null, y0 = 0; ctx.beginPath();
+      const tutup = x => { if (x0 != null) { ctx.lineTo(x, y0); ctx.lineTo(x, dasar); ctx.closePath(); } x0 = null; };
+      for (let i = a; i <= b; i++) { const v = g.data[i], x = xAt(i); if (v == null) { if (x0 != null) tutup(xAt(i - 1)); continue; } const y = yDi(v, q); if (x0 == null) { x0 = x; ctx.moveTo(x, dasar); ctx.lineTo(x, y); } else { if (g.langkah) ctx.lineTo(x, y0); ctx.lineTo(x, y); } y0 = y; }
+      tutup(xAt(b)); ctx.fill();
+    }
+    garisData(g.data, q, g.color, tebal, g.dash, g.langkah);
+    if (g.lompat) {   // hari tanpa data: putus-putus tipis, supaya tidak terbaca sebagai data
+      ctx.strokeStyle = g.color; ctx.lineWidth = 0.8; ctx.setLineDash([2, 4]); let k = -1; for (let i = a - 1; i >= 0; i--) if (g.data[i] != null) { k = i; break; }
+      for (let i = a, z = Math.min(g.data.length - 1, b + 60); i <= z; i++) { if (g.data[i] == null) continue; if (k >= 0 && i - k > 1) { let semua = true; for (let j = k + 1; j < i; j++) if (!g.lompat[j]) { semua = false; break; } if (semua) garisTajam(ctx, xAt(k), yDi(g.data[k], q), xAt(i), yDi(g.data[i], q)); } k = i; if (i > b) break; }
+      ctx.setLineDash([]); ctx.lineWidth = 1;
+    }
   }
   /** Bidang di antara dua garis (Bollinger, awan Ichimoku); warnanya mengikuti garis mana yang di atas. */
   function bidang({ a: A, b: B, naik, turun = naik }, p) {
@@ -134,7 +170,7 @@ export function buatBagan(kanvas, opsi = {}) {
     }
     [naik, turun].forEach((w, k) => { ctx.fillStyle = w; ctx.fill(jalur[k]); });
   }
-  function potong(p, lukis) { ctx.save(); ctx.beginPath(); ctx.rect(0, p.top, lebarPlot(), p.h); ctx.clip(); lukis(); ctx.restore(); }
+  function potong(p, lukis) { ctx.save(); ctx.beginPath(); ctx.rect(S.kiri, p.top, lebarPlot(), p.h); ctx.clip(); lukis(); ctx.restore(); }
   const arahHari = i => { const D = S.data, o = D.kosong?.[i] ? null : D.open[i], c = D.close[i]; return o != null && o !== c ? c > o : i > 0 && D.close[i - 1] > 0 ? c >= D.close[i - 1] : true; };
 
   function lukisHarga(T, p) {
@@ -156,11 +192,11 @@ export function buatBagan(kanvas, opsi = {}) {
     if (S.type === 'baseline') {
       const yb = p.top + p.h / 2;
       [[p.top, yb, T.up], [yb, p.top + p.h, T.dn]].forEach(([y1, y2, w]) => {
-        ctx.save(); ctx.beginPath(); ctx.rect(0, y1, lebarPlot(), y2 - y1); ctx.clip();
+        ctx.save(); ctx.beginPath(); ctx.rect(S.kiri, y1, lebarPlot(), y2 - y1); ctx.clip();
         ctx.globalAlpha = 0.16; ctx.fillStyle = w; ctx.beginPath(); let x0 = null, xk = 0; for (let i = a; i <= b; i++) if (isi[i] != null) { const x = xAt(i); if (x0 == null) { x0 = x; ctx.moveTo(x, yb); } ctx.lineTo(x, yAt(isi[i])); xk = x; } ctx.lineTo(xk, yb); ctx.fill(); ctx.globalAlpha = 1;
         garisData(isi, p, w, 2); ctx.restore();
       });
-      ctx.strokeStyle = T.cross; ctx.setLineDash([2, 3]); garisTajam(ctx, 0, tajam(yb), lebarPlot(), tajam(yb)); ctx.setLineDash([]);
+      ctx.strokeStyle = T.cross; ctx.setLineDash([2, 3]); garisTajam(ctx, S.kiri, tajam(yb), ujung(), tajam(yb)); ctx.setLineDash([]);
       return;
     }
     if (S.type === 'area') {
@@ -173,7 +209,7 @@ export function buatBagan(kanvas, opsi = {}) {
     // harga tertinggi dan terendah di layar
     let hi = -1, lo = -1; for (let i = m; i <= z; i++) if (isi[i] != null) { if (hi < 0 || isi[i] > isi[hi]) hi = i; if (lo < 0 || isi[i] < isi[lo]) lo = i; }
     ctx.font = huruf(600); ctx.fillStyle = warna; ctx.textBaseline = 'middle';
-    [[hi, -9], [lo, 10]].forEach(([i, g]) => { if (i < 0) return; const x = xAt(i); ctx.textAlign = x > lebarPlot() - 44 ? 'right' : x < 44 ? 'left' : 'center'; ctx.fillText(teksHarga(isi[i]), x, Math.max(p.top + 9, Math.min(p.top + p.h - 9, yAt(isi[i]) + g))); });
+    [[hi, -9], [lo, 10]].forEach(([i, g]) => { if (i < 0) return; const x = xAt(i); ctx.textAlign = x > ujung() - 44 ? 'right' : x < S.kiri + 44 ? 'left' : 'center'; ctx.fillText(teksHarga(isi[i]), x, Math.max(p.top + 9, Math.min(p.top + p.h - 9, yAt(isi[i]) + g))); });
   }
   function lukisVolume(T, p) {
     const ind = S.inds.find(x => x.on && menumpuk(x)); if (!ind) return;
@@ -196,24 +232,27 @@ export function buatBagan(kanvas, opsi = {}) {
     dpr = window.devicePixelRatio || 1; const T = tema(); siapkan(kanvas, ctx);
     susunPanel(); const P = S.panel, p = P[0]; p.log = S.logY;
     if (S.yManual) { p.lo = S.yMin; p.hi = S.yMax; } else skalaHarga();
-    P.slice(1).forEach(skalaPanel);
+    P.slice(1).forEach(skalaPanel); P.forEach(skalaLain);
 
     // lebar sumbu mengikuti tulisan terpanjangnya
     ctx.font = huruf(600); let lebar = ctx.measureText(teksSumbu(p.hi)).width; lebar = Math.max(lebar, ctx.measureText(teksSumbu(p.lo)).width, ctx.measureText(teksHarga(S.data.close.at(-1))).width);
-    P.slice(1).forEach(q => { const f = q.s.fmt || teksHarga; [q.hi, q.lo].forEach(v => { lebar = Math.max(lebar, ctx.measureText(f(v)).width); }); });
+    P.slice(1).forEach(q => { if (q.lipat) return; const f = q.s.fmt || teksHarga; [...(q.s.tanda?.(q) ?? [q.hi, q.lo]), ...(q.s.zero ? [q.hi * 0.7] : [])].forEach(v => { lebar = Math.max(lebar, ctx.measureText(f(v)).width); }); });
     const kanan = Math.min(92, Math.ceil(lebar) + 15);
-    if (Math.abs(kanan - S.kanan) > 3) { S.kanan = kanan; if (!S.yManual) skalaHarga(); }
+    const diKiri = P.filter(q => q.lain.kiri && !q.lipat).map(q => q.lain.kiri), kiri = diKiri.length ? Math.min(74, Math.ceil(Math.max(...diKiri.flatMap(q => [q.lo, q.hi, akhirDari(q.data)?.[1] ?? 0].map(v => ctx.measureText(q.fmt(v)).width).concat(ctx.measureText(q.nama || '').width)))) + 12) : 0;
+    if (Math.abs(kanan - S.kanan) > 3 || Math.abs(kiri - S.kiri) > 3 || !kiri !== !S.kiri) { S.kanan = kanan; S.kiri = kiri; if (!S.yManual) skalaHarga(); }
 
-    const L = lebarPlot(), dasar = H() - BAWAH, [a, b] = dilihat();
+    const K = S.kiri, L = ujung(), dasar = H() - BAWAH, [a, b] = dilihat();
     ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W(), H());
     ctx.font = huruf(); ctx.textBaseline = 'middle'; ctx.lineWidth = 1 / dpr * Math.max(1, Math.floor(dpr));
 
     /* garis bantu dan sumbu */
-    const waktu = tandaWaktu(S.data.dates, a, b, xAt, sempit() ? 52 : 74).filter(t => t.x > 12 && t.x < L - 8);
+    const waktu = tandaWaktu(S.data.dates, a, b, xAt, sempit() ? 52 : 74).filter(t => t.x > K + 12 && t.x < L - 8);
+    const hias = { ctx, xAt, yAt, jarak: jarak(), kiri: K, kanan: L, dasar, panel: P, yDi, T, data: S.data, a, b, huruf, terang: temaTerang() };
+    if (opsi.hias?.belakang) { ctx.save(); ctx.beginPath(); ctx.rect(K, 0, L - K, dasar); ctx.clip(); opsi.hias.belakang(hias); ctx.restore(); }
     ctx.strokeStyle = T.grid; waktu.forEach(t => garisTajam(ctx, tajam(t.x), 0, tajam(t.x), dasar));
     let yLalu = Infinity; const harga = [];
-    angkaBulat(p.lo, p.hi, Math.max(2, p.h / (sempit() ? 44 : 50)) * (S.logY ? 2 : 1)).forEach(v => { const y = yAt(v); if (y < p.top + 6 || y > p.top + p.h - 6 || yLalu - y < 26) return; yLalu = y; harga.push([v, y]); garisTajam(ctx, 0, tajam(y), L, tajam(y)); });
-    P.slice(1).forEach(q => { ctx.setLineDash([3, 3]); ctx.strokeStyle = T.level; [...(q.s.levels || []), ...(q.s.zero ? [0] : [])].forEach(v => { const y = yDi(v, q); if (y > q.top && y < q.top + q.h) garisTajam(ctx, 0, tajam(y), L, tajam(y)); }); ctx.setLineDash([]); });
+    angkaBulat(p.lo, p.hi, Math.max(2, p.h / (sempit() ? 44 : 50)) * (S.logY ? 2 : 1)).forEach(v => { const y = yAt(v); if (y < p.top + 6 || y > p.top + p.h - 6 || yLalu - y < 26) return; yLalu = y; harga.push([v, y]); garisTajam(ctx, K, tajam(y), L, tajam(y)); });
+    P.slice(1).forEach(q => { if (q.lipat) return; ctx.setLineDash([3, 3]); ctx.strokeStyle = T.level; [...(q.s.levels || []), ...(q.s.zero ? [0] : [])].forEach(v => { const y = yDi(v, q); if (y > q.top && y < q.top + q.h) garisTajam(ctx, K, tajam(y), L, tajam(y)); }); ctx.setLineDash([]); });
 
     /* panel harga */
     potong(p, () => {
@@ -221,10 +260,11 @@ export function buatBagan(kanvas, opsi = {}) {
       pakai.forEach(([, s]) => (s.fill || []).forEach(f => bidang(f, p)));
       lukisVolume(T, p); lukisHarga(T, p);
       pakai.forEach(([x, s]) => {
-        (s.lines || []).forEach(g => { if (Array.isArray(g.data)) garisData(g.data, p, g.color, x.w || g.w || 1.5, g.dash); });
+        (s.lines || []).forEach(g => lukisGaris(g, p, x.w || g.w || 1.5));
         if (s.dots) { ctx.fillStyle = s.dots.color; const r = Math.max(1.1, Math.min(2.2, jarak() * 0.16)); for (let i = a; i <= b; i++) { const v = s.dots.data[i]; if (v != null) { ctx.beginPath(); ctx.arc(xAt(i), yAt(v), r, 0, 7); ctx.fill(); } } }
         lukisPola(s, T, a, b);
       });
+      if (opsi.hias?.depan) { ctx.save(); opsi.hias.depan(hias); ctx.restore(); }
       if (!S.sembunyi) S.draws.forEach((g, k) => { if (!g.hide) lukisGambar(alatLukis(T), g, { pilih: k === S.sel }); });
       if (S.drawing) lukisGambar(alatLukis(T), S.drawing, { pilih: true });
     });
@@ -232,37 +272,49 @@ export function buatBagan(kanvas, opsi = {}) {
     /* panel indikator */
     P.slice(1).forEach(q => {
       const s = q.s, y0 = q.top - SEKAT;
-      ctx.strokeStyle = T.axis; ctx.setLineDash([]); garisTajam(ctx, 0, tajam(y0), W(), tajam(y0));
+      ctx.strokeStyle = T.axis; ctx.setLineDash([]); garisTajam(ctx, 0, tajam(y0), W(), tajam(y0)); if (q.lipat) return;
       potong(q, () => {
         const { badan } = ukuranCandle(jarak(), dpr);
-        if (s.levels && s.levels.length > 1 && s.range) { ctx.globalAlpha = 0.07; ctx.fillStyle = q.ind.color; ctx.fillRect(0, yDi(Math.max(...s.levels), q), L, yDi(Math.min(...s.levels), q) - yDi(Math.max(...s.levels), q)); ctx.globalAlpha = 1; }
+        if (s.levels && s.levels.length > 1 && s.range) { ctx.globalAlpha = 0.07; ctx.fillStyle = q.ind.color; ctx.fillRect(K, yDi(Math.max(...s.levels), q), L - K, yDi(Math.min(...s.levels), q) - yDi(Math.max(...s.levels), q)); ctx.globalAlpha = 1; }
         const d = s.bars || s.hist;
-        if (d) dalamPiksel(ctx, () => { for (let i = a; i <= b; i++) { const v = d.data[i]; if (v != null) lukisBatang(ctx, dpr, xAt(i), yDi(v, q), yDi(0, q), badan, s.hist || !s.bars.byDir ? (v >= 0 ? T.volUp : T.volDn) : arahHari(i) ? T.volUp : T.volDn); } });
-        (s.lines || []).forEach(g => { if (Array.isArray(g.data)) garisData(g.data, q, g.color, q.ind.w || g.w || 1.5, g.dash); });
+        if (d) dalamPiksel(ctx, () => { for (let i = a; i <= b; i++) { const v = d.data[i]; if (v != null) lukisBatang(ctx, dpr, xAt(i), yDi(v, q), yDi(0, q), badan, d.warna ? d.warna[i] : s.hist || !s.bars.byDir ? (v >= 0 ? T.volUp : T.volDn) : arahHari(i) ? T.volUp : T.volDn); } });
+        (s.lines || []).forEach(g => lukisGaris(g, q, q.ind.w || g.w || 1.5));
       });
     });
+    if (opsi.hias?.atas) { ctx.save(); ctx.beginPath(); ctx.rect(K, 0, L - K, dasar); ctx.clip(); opsi.hias.atas(hias); ctx.restore(); }
 
     /* sumbu harga dan waktu */
-    ctx.fillStyle = T.bg; ctx.fillRect(L, 0, S.kanan, H()); ctx.fillRect(0, dasar, W(), BAWAH);
-    ctx.strokeStyle = T.axis; garisTajam(ctx, tajam(L), 0, tajam(L), dasar); garisTajam(ctx, 0, tajam(dasar), W(), tajam(dasar)); P.slice(1).forEach(q => garisTajam(ctx, L, tajam(q.top - SEKAT), W(), tajam(q.top - SEKAT)));
+    ctx.fillStyle = T.bg; ctx.fillRect(L, 0, S.kanan, H()); ctx.fillRect(0, dasar, W(), BAWAH); if (K) ctx.fillRect(0, 0, K, H());
+    ctx.strokeStyle = T.axis; garisTajam(ctx, tajam(L), 0, tajam(L), dasar); garisTajam(ctx, 0, tajam(dasar), W(), tajam(dasar)); P.slice(1).forEach(q => { garisTajam(ctx, L, tajam(q.top - SEKAT), W(), tajam(q.top - SEKAT)); if (K) garisTajam(ctx, 0, tajam(q.top - SEKAT), K, tajam(q.top - SEKAT)); }); if (K) garisTajam(ctx, tajam(K), 0, tajam(K), dasar);
+    // pegangan di garis antarpanel, supaya terlihat bisa ditarik
+    ctx.fillStyle = T.muted; ctx.globalAlpha = 0.55; P.slice(1).forEach(q => { ctx.beginPath(); ctx.roundRect((K + L) / 2 - 14, q.top - SEKAT - 1, 28, 3, 1.5); ctx.fill(); }); ctx.globalAlpha = 1;
     let k = n() - 1; while (k >= 0 && !(S.data.close[k] > 0)) k--;
     const yAkhir = k >= 0 ? yAt(S.data.close[k]) : -99;   // angka yang tertutup tanda harga terakhir tidak ditulis
     ctx.font = huruf(); ctx.fillStyle = T.muted; ctx.textAlign = 'left'; harga.forEach(([v, y]) => { if (Math.abs(y - yAkhir) > 15) ctx.fillText(teksSumbu(v), L + 7, y); });
-    P.slice(1).forEach(q => { const f = q.s.fmt || teksHarga, daftar = q.s.levels ?? angkaBulat(q.lo, q.hi, Math.max(2, q.h / 34)); let y1 = Infinity; const tag = (q.s.lines || []).map(g => (Array.isArray(g.data) && g.data[n() - 1] != null ? yDi(g.data[n() - 1], q) : -99)); [...daftar].sort((x, y) => x - y).forEach(v => { const y = yDi(v, q); if (y < q.top + 7 || y > q.top + q.h - 6 || y1 - y < 15 || tag.some(z => Math.abs(z - y) < 15)) return; y1 = y; ctx.fillStyle = T.muted; ctx.fillText(f(v), L + 7, y); }); });
+    P.slice(1).forEach(q => { if (q.lipat) return; const f = q.s.fmt || teksHarga, daftar = q.s.tanda?.(q) ?? q.s.levels ?? angkaBulat(q.lo, q.hi, Math.max(2, q.h / 34)); let y1 = Infinity; const tag = (q.s.lines || []).filter(g => !g.skala).map(g => (Array.isArray(g.data) && g.data[n() - 1] != null ? yDi(g.data[n() - 1], q) : -99)); [...daftar].sort((x, y) => x - y).forEach(v => { const y = yDi(v, q); if (y < q.top + 7 || y > q.top + q.h - 6 || y1 - y < 15 || tag.some(z => Math.abs(z - y) < 15)) return; y1 = y; ctx.fillStyle = T.muted; ctx.fillText(f(v), L + 7, y); }); });
     ctx.textAlign = 'center'; waktu.forEach(t => { ctx.font = huruf(t.tebal ? 700 : 400); ctx.fillStyle = t.tebal ? T.text : T.muted; ctx.fillText(t.teks, t.x, dasar + BAWAH / 2); });
 
     /* nilai terakhir di sumbu */
     ctx.font = huruf(600);
-    P.slice(1).forEach(q => { const f = q.s.fmt || teksHarga, pakai = []; [...(q.s.lines || [])].forEach(g => { const v = Array.isArray(g.data) ? g.data[n() - 1] : null; if (v == null) return; const y = yDi(v, q); if (y < q.top || y > q.top + q.h || pakai.some(z => Math.abs(z - y) < 18)) return; pakai.push(y); label(ctx, y, f(v), g.color, '#0b120e'); }); });
+    P.slice(1).forEach(q => { if (q.lipat) return; const f = q.s.fmt || teksHarga, pakai = []; (q.s.lines || []).filter(g => !g.skala).forEach(g => { const v = Array.isArray(g.data) ? g.data[n() - 1] : null; if (v == null) return; const y = yDi(v, q); if (y < q.top || y > q.top + q.h || pakai.some(z => Math.abs(z - y) < 18)) return; pakai.push(y); label(ctx, y, f(v), g.color, '#0b120e'); }); });
+    P.forEach(q => {
+      const s = q.lain.kiri; if (!s || q.lipat || s.hampa) return; const v = akhirDari(s.data), ya = v ? yDi(v[1], s) : -99, dalam = ya > q.top + 2 && ya < q.top + q.h - 2, ruang = q.ind ? 0 : 14; let y1 = Infinity;
+      ctx.font = huruf(); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      angkaBulat(s.lo, s.hi, Math.max(2, q.h / 60)).forEach(x => { const y = yDi(x, s); if (y < q.top + ruang + 9 || y > q.top + q.h - 7 || y1 - y < 20 || (dalam && Math.abs(y - ya) < 17)) return; y1 = y; ctx.fillStyle = s.warna; ctx.fillText(s.fmt(x), K - 6, y); });
+      if (s.nama && (!dalam || ya > q.top + 24)) { ctx.font = huruf(600, sempit() ? 9.5 : 10); ctx.fillStyle = T.muted; ctx.fillText(s.nama, K - 6, q.top + 9); }
+      if (dalam) { ctx.font = huruf(600); label(ctx, ya, s.fmt(v[1]), s.warna, '#07110c', true); }
+    });
+    ctx.font = huruf(600);
     if (!S.sembunyi) S.draws.concat(S.drawing || []).forEach(g => { if (g.hide || !['hline', 'hray'].includes(g.type)) return; const y = yAt(g.pts[0].p); if (y > p.top && y < p.top + p.h) label(ctx, y, teksSumbu(g.pts[0].p), g.color || '#e0a940', '#0b120e'); });
     if (k >= 0) {
       const v = S.data.close[k], y = yAt(v), naik = arahHari(k), warna = naik ? T.up : T.dn;
-      if (y > p.top && y < p.top + p.h) { ctx.strokeStyle = warna; ctx.setLineDash([1.5, 2.5]); garisTajam(ctx, 0, tajam(y), L, tajam(y)); ctx.setLineDash([]); label(ctx, y, teksSumbu(v), warna, temaTerang() ? '#fff' : '#07110c'); }
+      if (y > p.top && y < p.top + p.h) { ctx.strokeStyle = warna; ctx.setLineDash([1.5, 2.5]); garisTajam(ctx, K, tajam(y), L, tajam(y)); ctx.setLineDash([]); label(ctx, y, teksSumbu(v), warna, temaTerang() ? '#fff' : '#07110c'); }
     }
     lukisSilang(); kabariTata();
   }
   const temaTerang = () => document.documentElement.dataset.theme === 'light';
-  const alatLukis = T => ({ ctx, xAt, yAt, kanan: lebarPlot(), panel: S.panel[0], T, data: S.data, huruf, teksHarga });
+  const akhirDari = d => { for (let i = d.length - 1; i >= 0; i--) if (d[i] != null && Number.isFinite(d[i])) return [i, d[i]]; return null; };
+  const alatLukis = T => ({ ctx, xAt, yAt, kanan: ujung(), panel: S.panel[0], T, data: S.data, huruf, teksHarga });
   const minta = () => { if (!bingkai && !S.dead) bingkai = requestAnimationFrame(draw); };
 
   /* ---------- garis silang dan nilai ---------- */
@@ -270,11 +322,11 @@ export function buatBagan(kanvas, opsi = {}) {
     siapkan(atas, ctxA); ctxA.clearRect(0, 0, W(), H()); if (!S.data) return;
     const s = S.cross, T = tema(); let i = n() - 1;
     if (s) {
-      i = Math.max(0, Math.min(n() - 1, Math.round(iAt(s.x)))); const bebas = Math.round(iAt(s.x)), x = xAt(bebas), L = lebarPlot(), dasar = H() - BAWAH, q = S.panel.find(z => s.y >= z.top && s.y <= z.top + z.h);
-      ctxA.strokeStyle = T.cross; ctxA.lineWidth = 1; ctxA.setLineDash([4, 4]); if (x <= L) garisTajam(ctxA, tajam(x), 0, tajam(x), dasar); if (q) garisTajam(ctxA, 0, tajam(s.y), L, tajam(s.y)); ctxA.setLineDash([]);
+      i = Math.max(0, Math.min(n() - 1, Math.round(iAt(s.x)))); const bebas = Math.round(iAt(s.x)), x = xAt(bebas), K = S.kiri, L = ujung(), dasar = H() - BAWAH, q = S.panel.find(z => !z.lipat && s.y >= z.top && s.y <= z.top + z.h);
+      ctxA.strokeStyle = T.cross; ctxA.lineWidth = 1; ctxA.setLineDash([4, 4]); if (x <= L && x >= K) garisTajam(ctxA, tajam(x), 0, tajam(x), dasar); if (q) garisTajam(ctxA, K, tajam(s.y), L, tajam(s.y)); ctxA.setLineDash([]);
       ctxA.font = huruf(600); const gelap = temaTerang() ? '#101914' : '#3a5548';
-      if (q) label(ctxA, s.y, q.ind ? (q.s.fmt || teksHarga)(nilaiDi(s.y, q)) : teksSumbu(pAt(s.y)), gelap, '#fff');
-      const t = teksTanggal(S.data.dates[bebas]); if (t) { const w = ctxA.measureText(t).width + 16, kiri = Math.max(0, Math.min(L - w, x - w / 2)); ctxA.fillStyle = gelap; ctxA.beginPath(); ctxA.roundRect(kiri, dasar + 1, w, BAWAH - 4, [0, 0, 3, 3]); ctxA.fill(); ctxA.fillStyle = '#fff'; ctxA.textAlign = 'center'; ctxA.textBaseline = 'middle'; ctxA.fillText(t, kiri + w / 2, dasar + BAWAH / 2); }
+      if (q) label(ctxA, s.y, q.ind ? (q.s.fmt || teksHarga)(nilaiDi(s.y, q)) : teksSumbu(pAt(s.y)), gelap, '#fff'); if (q?.lain?.kiri && !q.lain.kiri.hampa) label(ctxA, s.y, q.lain.kiri.fmt(nilaiDi(s.y, q.lain.kiri)), gelap, '#fff', true);
+      const t = teksTanggal(S.data.dates[bebas]); if (t) { const w = ctxA.measureText(t).width + 16, kiri = Math.max(K, Math.min(L - w, x - w / 2)); ctxA.fillStyle = gelap; ctxA.beginPath(); ctxA.roundRect(kiri, dasar + 1, w, BAWAH - 4, [0, 0, 3, 3]); ctxA.fill(); ctxA.fillStyle = '#fff'; ctxA.textAlign = 'center'; ctxA.textBaseline = 'middle'; ctxA.fillText(t, kiri + w / 2, dasar + BAWAH / 2); }
     }
     kabariNilai(i, !!s);
   }
@@ -282,14 +334,14 @@ export function buatBagan(kanvas, opsi = {}) {
     if (!opsi.onInfo) return; const D = S.data; while (!aktif && i > 0 && !(D.close[i] > 0)) i--;
     let lalu = i - 1; while (lalu >= 0 && !(D.close[lalu] > 0)) lalu--;
     const ada = D.close[i] > 0, tanpa = D.kosong?.[i];
-    panggil('onInfo', { i, aktif, date: D.dates[i], open: ada && !tanpa ? D.open[i] : null, high: ada && !D.tanpaH?.[i] ? D.high[i] : null, low: ada && !D.tanpaL?.[i] ? D.low[i] : null, close: ada ? D.close[i] : null, vol: D.vol[i], naik: ada && arahHari(i),
+    panggil('onInfo', { i, aktif, date: D.dates[i], open: ada && !tanpa ? D.open[i] : null, high: ada && !D.tanpaH?.[i] ? D.high[i] : null, low: ada && !D.tanpaL?.[i] ? D.low[i] : null, close: ada ? D.close[i] : null, vol: D.vol[i], naik: ada && arahHari(i), x: xAt(i), y: S.cross?.y ?? null,
       beda: ada && lalu >= 0 ? D.close[i] - D.close[lalu] : null, chg: ada && lalu >= 0 ? (D.close[i] / D.close[lalu] - 1) * 100 : null,
       inds: S.inds.map(x => { const s = deret(x), f = s.fmt || teksHarga, v = []; (s.lines || []).forEach(g => { if (Array.isArray(g.data) && g.data[i] != null) v.push([f(g.data[i]), g.color]); }); const d = s.hist || s.bars; if (d && d.data[i] != null) v.push([f(d.data[i]), null]); if (s.dots && s.dots.data[i] != null) v.push([f(s.dots.data[i]), s.dots.color]); return { id: x.id, nilai: v }; }) });
   }
   let tataLalu = '';
   function kabariTata() {
-    const t = S.panel.map(p => ({ id: p.ind?.id ?? null, top: Math.round(p.top), h: Math.round(p.h) })), k = JSON.stringify([t, S.kanan]);
-    if (k !== tataLalu) { tataLalu = k; panggil('onTata', t, S.kanan); }
+    const t = S.panel.map(p => ({ id: p.ind?.id ?? null, lipat: !!p.lipat, top: Math.round(p.top), h: Math.round(p.h) })), k = JSON.stringify([t, S.kanan, S.kiri]);
+    if (k !== tataLalu) { tataLalu = k; panggil('onTata', t, S.kanan, S.kiri); }
     kabariPilih();
   }
   let pilihLalu = '';
@@ -320,10 +372,11 @@ export function buatBagan(kanvas, opsi = {}) {
   function meluncur(v) { cancelAnimationFrame(luncur); if (Math.abs(v) < 0.05) return; let t0 = performance.now(); const jalan = t => { const dt = Math.min(40, t - t0); t0 = t; const d = -v * dt / jarak(); S.i0 += d; S.i1 += d; const s = S.i0; batasi(); draw(); v *= 0.994 ** dt; if (Math.abs(v) > 0.03 && s === S.i0) luncur = requestAnimationFrame(jalan); }; luncur = requestAnimationFrame(jalan); }
 
   /* ---------- penunjuk: tetikus, pena, dan jari lewat satu jalur ---------- */
-  const jari = new Map(); let mode = null, mula = null, tahan = 0, sentuhLalu = 0, laju = [];
+  const jari = new Map(); let ketuk = null, duaLalu = 0, mode = null, mula = null, tahan = 0, sentuhLalu = 0, laju = [];
   const letak = e => { const r = kanvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const sekat = (y, tol) => S.panel.findIndex((q, k) => k && Math.abs(y - q.top) <= tol);
-  const daerah = ({ x, y }, tol = PEGANG) => (sekat(y, tol) > 0 ? 'pisah' : x > lebarPlot() ? 'harga' : y > H() - BAWAH ? 'waktu' : 'isi');
+  const daerah = ({ x, y }, tol = PEGANG) => (sekat(y, tol) > 0 ? 'pisah' : y > H() - BAWAH ? 'waktu' : x > ujung() ? 'harga' : x < S.kiri ? 'kiri' : 'isi');
+  const panelDi = y => S.panel.find(q => y >= q.top && y <= q.top + q.h) ?? S.panel[0];
   const kenaDi = (q, sentuh) => (S.sembunyi ? null : kenaGambar(alatLukis(tema()), S.draws, q.x, q.y, sentuh ? 13 : 7, S.sel));
   function titik(q) {
     let i = iAt(q.x), v = pAt(q.y); const k = Math.round(i);
@@ -352,9 +405,10 @@ export function buatBagan(kanvas, opsi = {}) {
       const [a, b] = [...jari.values()]; mode = 'cubit'; mula = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, i0: S.i0, i1: S.i1 }; return draw();
     }
     if (jari.size > 2) return;
-    const z = daerah(q, sentuh ? 9 : PEGANG); laju = [[performance.now(), q.x]];
+    const z = daerah(q, sentuh ? PEGANG_JARI : PEGANG); laju = [[performance.now(), q.x]];
     mula = { ...q, i0: S.i0, i1: S.i1, lo: S.panel[0].lo, hi: S.panel[0].hi, log: S.logY, geser: false, sentuh };
-    if (z === 'pisah') { const k = sekat(q.y, sentuh ? 9 : PEGANG); mode = 'pisah'; mula.k = k; mula.tinggi = S.panel.map(p => p.h); return; }
+    if (z === 'pisah') { const k = sekat(q.y, sentuh ? PEGANG_JARI : PEGANG); mode = 'pisah'; mula.k = k; mula.tinggi = S.panel.map(p => p.h); S.cross = null; return; }
+    if (z === 'kiri' || (z === 'harga' && panelDi(q.y).ind)) { const p = panelDi(q.y), nama = `${p.kunci ?? 'harga'}${z === 'kiri' ? ':kiri' : ''}`; mode = 'faktor'; mula.nama = nama; mula.f = S.faktor[nama] ?? 1; return; }
     if (z !== 'isi') { mode = z; return; }
     if (S.tool && q.y <= S.panel[0].top + S.panel[0].h) {
       S.cross = sentuh ? null : S.cross;
@@ -380,13 +434,13 @@ export function buatBagan(kanvas, opsi = {}) {
       if (sentuh || performance.now() - sentuhLalu < 900) return;
       if (S.drawing) { S.drawing.pts[S.drawing.aktif] = titik(q); minta(); }
       const z = daerah(q); S.cross = z === 'isi' ? q : null;
-      const kena = z === 'isi' && !S.tool ? kenaDi(q) : null; kursor(z === 'pisah' ? 'row-resize' : z === 'harga' ? 'ns-resize' : z === 'waktu' ? 'ew-resize' : kena ? (kena.pegang >= 0 ? 'nwse-resize' : 'pointer') : 'crosshair');
+      const kena = z === 'isi' && !S.tool ? kenaDi(q) : null; kursor(z === 'pisah' ? 'row-resize' : z === 'harga' || z === 'kiri' ? 'ns-resize' : z === 'waktu' ? 'ew-resize' : kena ? (kena.pegang >= 0 ? 'nwse-resize' : 'pointer') : 'crosshair');
       return lukisSilang();
     }
     jari.set(e.pointerId, q);
-    if (mode === 'cubit') { if (jari.size < 2) return; const [a, b] = [...jari.values()], f = mula.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), t0 = mula.i1 - mula.i0, r = mula.x / lebarPlot(), pusat = mula.i0 + r * t0, t = t0 * f, x = (a.x + b.x) / 2 / lebarPlot(); S.i0 = pusat - x * t; S.i1 = S.i0 + t; batasi(); return minta(); }
+    if (mode === 'cubit') { if (jari.size < 2) return; const [a, b] = [...jari.values()], f = mula.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), t0 = mula.i1 - mula.i0, r = (mula.x - S.kiri) / lebarPlot(), pusat = mula.i0 + r * t0, t = t0 * f, x = ((a.x + b.x) / 2 - S.kiri) / lebarPlot(); S.i0 = pusat - x * t; S.i1 = S.i0 + t; batasi(); return minta(); }
     if (!mula) return; const dx = q.x - mula.x, dy = q.y - mula.y; if (Math.hypot(dx, dy) > 5) { if (!mula.geser && mode === 'geser') { mula.x0 = 0; } mula.geser = true; clearTimeout(tahan); }
-    if (mode === 'lihat') { S.cross = { x: Math.max(0, Math.min(lebarPlot() - 1, q.x)), y: q.y }; return lukisSilang(); }
+    if (mode === 'lihat') { S.cross = { x: Math.max(S.kiri, Math.min(ujung() - 1, q.x)), y: q.y }; return lukisSilang(); }
     if (mode === 'gambar' && S.drawing) { const g = S.drawing; if (g.type === 'brush') { if (g.pts.length < 1500) g.pts.push(titik(q)); } else g.pts[g.aktif] = titik(q); if (!sentuh) S.cross = q; return minta(); }
     if (mode === 'objek' && S.objDrag) {
       if (!mula.geser) return; const o = S.objDrag, g = S.draws[o.k], t = titik(q); o.geser = true;
@@ -399,13 +453,23 @@ export function buatBagan(kanvas, opsi = {}) {
       laju.push([performance.now(), q.x]); if (laju.length > 6) laju.shift(); S.cross = null; return minta();
     }
     if (mode === 'harga' && mula.geser) { S.yManual = true; const f = Math.exp(dy / 170); if (S.logY) { const m = (ln(mula.lo) + ln(mula.hi)) / 2, r = (ln(mula.hi) - ln(mula.lo)) / 2 * f; S.yMin = Math.exp(m - r); S.yMax = Math.exp(m + r); } else { const m = (mula.lo + mula.hi) / 2, r = (mula.hi - mula.lo) / 2 * f; S.yMin = m - r; S.yMax = m + r; } panggil('onSkala', false); return minta(); }
+    if (mode === 'faktor' && mula.geser) { S.faktor[mula.nama] = Math.max(0.05, Math.min(20, mula.f * Math.exp(dy / 170))); return minta(); }
     if (mode === 'waktu') { const t = (mula.i1 - mula.i0) * Math.exp(-dx / 200); S.i1 = mula.i1; S.i0 = S.i1 - t; batasi(); return minta(); }
-    if (mode === 'pisah') { const ruang = H() - ATAS - BAWAH, k = mula.k, bawahnya = S.panel[k].ind, atasnya = S.panel[k - 1].ind, d = Math.max(-(mula.tinggi[k - 1] - 40), Math.min(mula.tinggi[k] - 34, dy)); bawah().forEach((x, j) => { S.tinggi[x.id] ??= mula.tinggi[j + 1] / ruang; }); S.tinggi[bawahnya.id] = (mula.tinggi[k] - d) / ruang; if (atasnya) S.tinggi[atasnya.id] = (mula.tinggi[k - 1] + d) / ruang; return minta(); }
+    if (mode === 'pisah') {
+      // garisnya memindahkan ruang antara panel di atas dan di bawahnya; panel yang ditarik sampai habis dilipat, dan ditarik lagi terbuka
+      const ruang = H() - ATAS - BAWAH, k = mula.k, bawahnya = S.panel[k], atasnya = S.panel[k - 1], jumlah = mula.tinggi[k - 1] + mula.tinggi[k];
+      const batasAtas = atasnya.ind ? LIPAT : HARGA_MIN, h = Math.max(LIPAT, Math.min(jumlah - batasAtas, mula.tinggi[k] - dy));
+      S.panel.slice(1).forEach((p, j) => { if (!S.lipat[p.kunci]) S.tinggi[p.kunci] = mula.tinggi[j + 1] / ruang; });
+      const pasang = (p, t) => { if (t < PANEL_MIN) S.lipat[p.kunci] = true; else { delete S.lipat[p.kunci]; S.tinggi[p.kunci] = t / ruang; } };
+      pasang(bawahnya, h); if (atasnya.ind) pasang(atasnya, jumlah - h); return minta();
+    }
   }
   function naik(e) {
     if (!jari.has(e.pointerId)) return; const q = letak(e), sentuh = e.pointerType !== 'mouse', batal = e.type === 'pointercancel'; jari.delete(e.pointerId); clearTimeout(tahan); if (sentuh) sentuhLalu = performance.now();
     if (mode === 'cubit') { if (jari.size === 1) { mode = 'geser'; const [s] = jari.values(); mula = { ...s, i0: S.i0, i1: S.i1, lo: S.panel[0].lo, hi: S.panel[0].hi, geser: true }; } else mode = null; return; }
-    if (jari.size) return; const m = mode; mode = null;
+    if (jari.size) return; const m = mode; mode = null; if (m === 'pisah' && mula.geser) kabariTinggi();
+    // dua ketukan jari dikenali sendiri, karena tidak semua peramban HP mengirim dblclick
+    if (sentuh && !batal && !mula.geser && !['teks', 'gambar', 'objek', 'lihat'].includes(m)) { const t = performance.now(); if (ketuk && t - ketuk[0] < 320 && Math.hypot(q.x - ketuk[1].x, q.y - ketuk[1].y) < 26) { ketuk = null; duaLalu = t; mula = null; return atasi(q); } ketuk = [t, q]; }
     if (m === 'teks') { if (!batal && !mula.geser) tulis(q); }
     else if (m === 'gambar' && S.drawing) {
       if (batal) { S.drawing = null; draw(); } else {
@@ -423,8 +487,18 @@ export function buatBagan(kanvas, opsi = {}) {
   const pergi = () => { if (!jari.size && S.cross) { S.cross = null; lukisSilang(); } };
   // Jari yang sedang menahan nilai, melukis, atau mencubit tidak ikut menggulir halaman; usapan tegak biasa tetap menggulir.
   const jagaGulir = e => { if (e.cancelable && (e.touches.length > 1 || (mode && mode !== 'geser') || (mode === 'geser' && mula?.geser && opsi.penuh?.()))) e.preventDefault(); };
-  function roda(e) { if (!S.data) return; e.preventDefault(); cancelAnimationFrame(luncur); const q = letak(e), k = e.deltaMode === 1 ? 30 : 1; if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) { const d = (e.deltaX || e.deltaY) * k / jarak(); S.i0 += d; S.i1 += d; batasi(); return minta(); } perbesar(Math.exp(Math.max(-120, Math.min(120, e.deltaY * k)) * 0.0016), Math.min(q.x, lebarPlot())); }
-  function duaKali(e) { const q = letak(e); if (S.tool || S.drawing) return; if (daerah(q) === 'waktu') return panggil('onAwal'); if (S.yManual) { S.yManual = false; panggil('onSkala', true); draw(); } }
+  function roda(e) { if (!S.data) return; e.preventDefault(); cancelAnimationFrame(luncur); const q = letak(e), k = e.deltaMode === 1 ? 30 : 1; if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) { const d = (e.deltaX || e.deltaY) * k / jarak(); S.i0 += d; S.i1 += d; batasi(); return minta(); } perbesar(Math.exp(Math.max(-120, Math.min(120, e.deltaY * k)) * 0.0016), Math.max(S.kiri, Math.min(q.x, ujung()))); }
+  const kabariTinggi = () => panggil('onTinggi', { tinggi: { ...S.tinggi }, lipat: { ...S.lipat } });
+  const duaKali = e => { if (performance.now() - duaLalu > 700) atasi(letak(e)); };
+  /** Ketuk dua kali mengembalikan yang diubah: tinggi panel di garisnya, skala di sumbunya, atau skala dan rentang di kanvasnya. */
+  function atasi(q) {
+    if (S.tool || S.drawing) return; const z = daerah(q, PEGANG);
+    if (z === 'pisah') { S.tinggi = {}; S.lipat = {}; draw(); return kabariTinggi(); }
+    if (z === 'waktu') return panggil('onAwal');
+    if (z === 'kiri' || (z === 'harga' && panelDi(q.y).ind)) { delete S.faktor[`${panelDi(q.y).kunci ?? 'harga'}${z === 'kiri' ? ':kiri' : ''}`]; return draw(); }
+    const ubah = S.yManual || Object.keys(S.faktor).length > 0; S.faktor = {}; if (S.yManual) { S.yManual = false; panggil('onSkala', true); }
+    if (!ubah && opsi.ketukAwal) panggil('onAwal'); else draw();
+  }
   function papan(e) {
     if (S.dead || !kanvas.isConnected || kanvas.offsetParent === null && !opsi.penuh?.()) return; const t = e.target || {}; if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable) return;
     const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
@@ -466,7 +540,13 @@ export function buatBagan(kanvas, opsi = {}) {
     setDraws(d) { const baru = Array.isArray(d) ? d : [], sama = JSON.stringify(baru) === JSON.stringify(S.draws); S.draws = baru; if (!sama) S.objDrag = null; if (!sama) { S.sel = null; mulaiRiwayat(); } else if (pos < 0) mulaiRiwayat(); draw(); },
     draws: () => S.draws, selected: () => S.sel, lepasPilihan() { S.sel = null; S.drawing = null; S.objDrag = null; draw(); },
     undo: () => langkah(-1), redo: () => langkah(1), mulaiRiwayat, aturSentuh: () => aturAlat(S.tool),
-    perbesar: f => perbesar(f, lebarPlot() * 0.7),
+    perbesar: f => perbesar(f, S.kiri + lebarPlot() * 0.7),
+    /** Lipat atau buka satu panel di bawah grafik. */
+    lipat(k) { const p = S.panel.find(z => z.ind?.id === k); if (!p) return; if (S.lipat[p.kunci]) { delete S.lipat[p.kunci]; if ((S.tinggi[p.kunci] ?? 1) * (H() - ATAS - BAWAH) < 60) delete S.tinggi[p.kunci]; } else S.lipat[p.kunci] = true; draw(); kabariTinggi(); },
+    /** Garis silang di satu bar, untuk tombol panah; null menghilangkannya. */
+    silang(i) { S.cross = i == null || !S.data ? null : { x: xAt(i), y: yAt(S.data.close[i]) }; lukisSilang(); },
+    /** Lapisan milik pemakainya sendiri (bukan daftar indikator Technical). */
+    aturInds(daftar) { S.inds = daftar; S.cache = {}; },
     xyOf: t => ({ x: xAt(t.i), y: yAt(t.p) }),
     destroy() { S.dead = true; cancelAnimationFrame(bingkai); cancelAnimationFrame(luncur); clearTimeout(tahan); ukur.disconnect(); gantiTema.disconnect(); window.removeEventListener('keydown', papan); DENGAR.forEach(([k, f]) => kanvas.removeEventListener(k, f)); kanvas.removeEventListener('wheel', roda); kanvas.removeEventListener('touchmove', jagaGulir); atas.remove(); },
   };
