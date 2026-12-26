@@ -24,7 +24,7 @@ class FlowTerminalTest extends TestCase
         Schema::create('stock_prices', function ($t) {
             $t->string('kode');
             $t->string('date');
-            foreach (['close', 'volume', 'value', 'foreign_buy', 'foreign_sell', 'foreign_net'] as $k) {
+            foreach (['open', 'high', 'low', 'close', 'volume', 'value', 'foreign_buy', 'foreign_sell', 'foreign_net'] as $k) {
                 $t->double($k)->nullable();
             }
         });
@@ -37,16 +37,29 @@ class FlowTerminalTest extends TestCase
 
     private function harga(string $tanggal, float $tutup, float $volume, ?float $beli = null, ?float $jual = null): void
     {
-        DB::table('stock_prices')->insert(['kode' => 'UJIX', 'date' => $tanggal, 'close' => $tutup, 'volume' => $volume, 'value' => $tutup * $volume, 'foreign_buy' => $beli, 'foreign_sell' => $jual]);
+        DB::table('stock_prices')->insert(['kode' => 'UJIX', 'date' => $tanggal, 'open' => $tutup, 'high' => $tutup, 'low' => $tutup, 'close' => $tutup, 'volume' => $volume, 'value' => $tutup * $volume, 'foreign_buy' => $beli, 'foreign_sell' => $jual]);
     }
 
-    public function test_tekanan_menimbang_nilai_per_transaksi(): void
+    /** Big money: broker institusi dengan tiket jauh di atas pasar; ritel tidak pernah jadi anggota. */
+    public function test_kelompok_big_money_memilih_tiket_besar(): void
     {
-        $this->assertSame(0.0, AvenirTerminalFlowService::tekanan(['AK' => [0.0, 0.0, 0.0, 0.0, 0, 0]]));
-        $this->assertEqualsWithDelta(0.998002, AvenirTerminalFlowService::tekanan(['AK' => [1000.0, 0.0, 10.0, 0.0, 1, 0], 'YP' => [0.0, 1000.0, 0.0, 10.0, 0, 1000]]), 1e-6);
+        $hari = [];
+        foreach (range(1, 28) as $i) {
+            $hari[sprintf('2026-11-%02d', $i)] = ['AK' => [9e9, 1e9, 90000.0, 10000.0, 90, 10], 'XL' => [1e9, 9e9, 10000.0, 90000.0, 1000, 9000]];
+        }
+        $g = AvenirTerminalFlowService::kelompok($hari);
+        $kini = end($g);
+
+        $this->assertCount(28, $g);
+        $this->assertSame(['AK+'], $kini['kd']);
+        $this->assertSame([1, 1, 8000000000, 80000], [$kini['nb'], $kini['np'], $kini['n'], $kini['na']]);
+        $this->assertSame(8000000000, $kini['as']);
+        $this->assertGreaterThan(0, $kini['w']);
+        // sesi baru tidak mengubah sesi lama
+        $this->assertSame(array_slice($g, 0, 20), AvenirTerminalFlowService::kelompok(array_slice($hari, 0, 20, true)));
     }
 
-    public function test_hanya_pasar_reguler_dan_satu_baris_per_broker(): void
+    public function test_pasar_nego_terpisah_dan_satu_baris_per_broker(): void
     {
         $this->broker('2026-12-22', 'AK', [1000, 200, 10, 2, 2, 1]);
         $this->broker('2026-12-22', 'YP', [200, 1000, 2, 10, 1, 2]);
@@ -57,7 +70,8 @@ class FlowTerminalTest extends TestCase
         $this->assertSame('success', $r['status']);
         $this->assertSame(['AK', 'YP'], $r['broker']['kode']);
         $this->assertSame([['2026-12-22', [0, 1000, 200, 10, 2, 2, 1, 1, 200, 1000, 2, 10, 1, 2]]], $r['broker']['hari']);
-        $this->assertSame([['2026-12-22', 0.0]], $r['tekanan']);
+        $this->assertSame([['2026-12-22', [0, 9000000000, 0, 90000, 0, 1, 0]]], $r['nego']);
+        $this->assertSame(['2026-12-22'], array_column($r['grup'], 'd'));
         $this->assertSame(['UBS Sekuritas Indonesia', 'foreign', 'institutional'], ((array) $r['registri'])['AK']);
     }
 
@@ -74,6 +88,7 @@ class FlowTerminalTest extends TestCase
         $this->assertSame('empty', $r['status']);
         $this->assertSame(['2026-07-23', '2026-07-24', '2026-07-27'], $r['harga']['d']);
         $this->assertSame([50.0, 60.0, null], $r['harga']['fb']);
+        $this->assertSame([100.0, 110.0, 120.0], $r['harga']['h']);
         $this->assertSame('2026-07-29', $r['harga']['akhir']);
     }
 

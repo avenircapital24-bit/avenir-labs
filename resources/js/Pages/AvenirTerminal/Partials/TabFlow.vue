@@ -58,17 +58,21 @@ const ulang = () => { const k = kode.value; kode.value = ''; tampil(k); };
 /** Tab Transaksi membaca hari broker terakhir dari FLOWDATA dan indikator grafik membaca arus asingnya. */
 function bagikan(d) {
   if (!window.FLOWDATA) return;
-  const s = d.rg.at(-1), foreign = d.harga.asing.map((x, i) => x && { date: d.harga.d[i], net: x.net }).filter(Boolean);
+  // Arus asing di indikator grafik = net semua broker institusi asing, semua pasar, bukan data asing resmi bursa.
+  const s = d.rg.at(-1), asing = k => d.reg[k]?.asal === 'foreign' && d.reg[k]?.golongan === 'institutional';
+  const foreign = d.sesi.map(x => ({ date: x.d, net: Math.round([...x.isi].reduce((n, [k, a]) => (asing(k) ? n + a[0] - a[1] : n), 0)) }));
   if (!s) { window.FLOWDATA[d.kode] = { daily: [], registry: {}, foreign }; return; }
   window.FLOWDATA[d.kode] = { daily: [{ date: s.d, brokers: [...s.isi].map(([code, a]) => ({ code, market: 'RG', bval: a[0], sval: a[1], blot: a[2], slot: a[3], bfreq: a[4], sfreq: a[5] })) }],
     registry: Object.fromEntries(Object.entries(d.reg).map(([k, r]) => [k, { name: r.nama, origin: r.asal, cohort: r.golongan }])), foreign };
 }
 
 const dengar = e => tampil(e.detail?.kode);
-/** Indikator arus asing di grafik butuh data ini walau menu Flow belum dibuka. */
+/** Indikator arus asing dan tabel broker di tab Transaksi butuh data ini walau menu Flow belum dibuka. */
 const siapkan = async e => {
   const k = e.detail?.kode; if (!k) return;
-  try { await ambil(k); window.dispatchEvent(new CustomEvent('terminal-flow-siap', { detail: { kode: k } })); } catch { /* indikatornya tetap kosong, menu Flow punya pesan dan tombol coba lagi sendiri */ }
+  let gagal = false;
+  try { await ambil(k); } catch { gagal = true; }
+  window.dispatchEvent(new CustomEvent('terminal-flow-siap', { detail: { kode: k, gagal } }));
 };
 onMounted(() => { window.addEventListener('terminal-flow-tampil', dengar); window.addEventListener('terminal-flow-siapkan', siapkan); });
 onBeforeUnmount(() => { window.removeEventListener('terminal-flow-tampil', dengar); window.removeEventListener('terminal-flow-siapkan', siapkan); batal?.abort(); });

@@ -1,11 +1,14 @@
 /* Menu Flow Terminal. Warna dasar diambil dari avenir-terminal.css supaya ikut mode terang dan gelap. */
 .flw{--flw-naik:#22c98d;--flw-turun:#ff5c72;--flw-jaga:#e0a940;grid-column:1/-1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;font-size:12px;color:var(--text);font-variant-numeric:tabular-nums}
+html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:#8f600a}
+.terminal-page-wrapper .flw>.card{margin:0 !important}
 .flw>.card{margin:0 !important;height:auto !important;align-self:start}
 .flw .naik{color:var(--flw-naik)}.flw .turun{color:var(--flw-turun)}
 .flw p,.flw dl,.flw dd,.flw h4,.flw h5{margin:0}
 .av-app .flw button,.av-app .flw select{border-radius:4px !important;font-family:var(--font-sans)}
 .av-app .flw :is(button,select,input,[tabindex]):focus-visible{outline:2px solid var(--green);outline-offset:1px}
 .flw .chd{margin-bottom:10px;border-radius:0 !important}
+.terminal-page-wrapper .flw .card>.chd{align-items:center;gap:6px 8px}
 .terminal-page-wrapper .flw>.card{border-radius:4px !important}
 
 /* Bilah tanggal */
@@ -28,7 +31,7 @@
 .av-app .flw .flw-pilih button{border-radius:0 !important;border:0;border-left:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:11px;font-weight:500;height:30px;padding:0 10px;cursor:pointer;white-space:nowrap}
 .av-app .flw .flw-pilih button:first-child{border-left:0}
 .av-app .flw .flw-pilih button.on{background:var(--green-soft);color:var(--green);font-weight:600}
-.flw-info{height:26px;padding:0 9px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:10.5px;cursor:pointer}
+.flw-info{height:30px;padding:0 9px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:10.5px;cursor:pointer}
 .flw-ket{order:4;width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);font-size:12px;line-height:1.55;color:var(--text-dim);display:grid;gap:7px;max-width:none}
 .flw-sub{color:var(--text-dim);font-size:11px;line-height:1.5;margin-bottom:8px !important}
 .flw-catat{color:var(--text-dim);font-size:11px;line-height:1.5;margin-top:8px !important}
@@ -71,23 +74,24 @@
 .flw-golongan .baris>span::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--text-dimmer)}
 
 /* Tabel. Aturan umum tabel Terminal di HP memakai !important, jadi di sini juga. */
-.av-app .flw-tabel :is(th,td){padding:0 2px !important;font-size:11px !important}
-.av-app .flw-tabel th{font-size:10px !important}
+.terminal-page-wrapper .av-app .flw-tabel :is(th,td){padding:0 2px !important;font-size:11px !important}
+.terminal-page-wrapper .av-app .flw-tabel th{font-size:10px !important}
 .flw-tabel{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
-.flw-tabel th,.flw-tabel td{height:26px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border-soft);overflow:hidden}
-.av-app .flw-tabel th{text-transform:none;letter-spacing:0;background:transparent;color:var(--text-dim);font-weight:500}
-.av-app .flw-tabel th.naik{color:var(--flw-naik)}.av-app .flw-tabel th.turun{color:var(--flw-turun)}
+.terminal-page-wrapper .av-app .flw-tabel :is(th,td){height:26px;text-align:right;white-space:nowrap !important;border-bottom:1px solid var(--border-soft);overflow:hidden}
+.terminal-page-wrapper .av-app .flw-tabel th{text-transform:none;letter-spacing:0;background:transparent;color:var(--text-dim);font-weight:500}
+.terminal-page-wrapper .av-app .flw-tabel th.naik{color:var(--flw-naik)}.terminal-page-wrapper .av-app .flw-tabel th.turun{color:var(--flw-turun)}
 .flw-tabel tr:last-child td{border-bottom:0}
 .flw-tabel .k{text-align:left;overflow:visible}
 .flw-tabel.dua th:nth-child(4n+1){width:9%}
-.av-app .flw-tabel.dua .sekat{padding-left:9px !important;width:11.5% !important}
+.terminal-page-wrapper .av-app .flw-tabel.dua .sekat{padding-left:9px !important;width:11.5% !important}
 .flw-tabel td button{border:0;background:none;padding:0 4px 0 0;height:25px;font-weight:700;font-size:11px;cursor:pointer}
 .flw-tabel td button[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
 .flw-tabel.laba th:first-child{width:10.5%}
-.flw-tabel.laba.penuh :is(th:nth-child(2),th:nth-child(4)){width:10%}
+.flw-tabel.laba.penuh :is(th:nth-child(2),th:nth-child(4)){width:11.5%}
 .flw-tabel.laba.penuh :is(th:nth-child(3),th:nth-child(5)){width:11.5%}
-.av-app .flw-tabel.laba.penuh th{font-size:9.5px !important;letter-spacing:-.01em}
-.av-app .flw-tabel.laba th{white-space:normal;line-height:1.2;height:34px;vertical-align:bottom;padding-bottom:5px !important}
+.flw-tabel.laba.penuh :is(th:nth-child(6),th:nth-child(7)){width:14.5%}
+.terminal-page-wrapper .av-app .flw-tabel.laba.penuh th{font-size:9.5px !important;letter-spacing:-.01em}
+.terminal-page-wrapper .av-app .flw-tabel.laba th{white-space:normal !important;line-height:1.2;height:34px;vertical-align:bottom;padding-bottom:5px !important}
 .flw-tabel .tebal{font-weight:600}
 .flw-tabel.enam th:first-child{width:14%}
 .flw-tabel sup{color:var(--text-dim)}
@@ -192,6 +196,7 @@
 @media(min-width:1000px){
   .flw{grid-template-columns:repeat(2,minmax(0,1fr))}
   .flw-lebar{grid-column:1/-1}
+  .terminal-page-wrapper .shell .flw>.card:not(.flw-lebar){grid-column:auto !important}
   .flw>.card:not(.flw-lebar){height:100% !important;align-self:stretch}
   .flw .flw-sme{height:600px !important}
   .flw-baca{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -205,15 +210,27 @@
   .flw-lanjut>.chd{grid-column:1/-1}
 }
 @media(max-width:380px){
-  .av-app .flw-tabel td{font-size:10.5px !important}
-  .av-app .flw-tabel th{font-size:9.5px !important}
-  .av-app .flw-tabel.laba :is(th,td){padding-left:0 !important;padding-right:1px !important}
-  .av-app .flw-tabel.laba th:first-child{width:11%}
+  .terminal-page-wrapper .av-app .flw-tabel td{font-size:10.5px !important}
+  .terminal-page-wrapper .av-app .flw-tabel th{font-size:9.5px !important}
+  .terminal-page-wrapper .av-app .flw-tabel.laba :is(th,td){padding-left:0 !important;padding-right:1px !important}
+  .terminal-page-wrapper .av-app .flw-tabel.laba th:first-child{width:11%}
   .av-app .flw .flw-pilih button{padding:0 8px}
+}
+@media(max-width:480px){
+  .terminal-page-wrapper .av-app .flw-tabel.laba.penuh :is(th,td){padding:0 1px 0 0 !important}
+  .terminal-page-wrapper .av-app .flw-tabel.laba.penuh th{padding-bottom:5px !important;letter-spacing:-.03em !important}
+  .terminal-page-wrapper .av-app .flw-tabel.laba.penuh th:first-child{width:9.5%}
+  .terminal-page-wrapper .av-app .flw-tabel.laba.penuh td{font-size:10.5px !important;letter-spacing:-.02em}
+}
+@media(max-width:380px){
+  .terminal-page-wrapper .av-app .flw-tabel.laba.penuh td{font-size:9.8px !important;letter-spacing:-.035em}
+  .terminal-page-wrapper .av-app .flw-tabel.laba.penuh th{font-size:9.2px !important;letter-spacing:0 !important}
+  .terminal-page-wrapper .av-app .flw-tabel.laba.penuh :is(th:nth-child(2),th:nth-child(5)){padding-left:5px !important}
 }
 @media(pointer:coarse){
   .av-app .flw :is(.flw-info,.flw-tombol,.flw-lagi,.flw-chip button,.flw-pilih button){height:36px}
-  .av-app .flw :is(.flw-geser button,.flw-geser label,select){height:38px}
+  .av-app .flw :is(.flw-geser button,.flw-geser label){height:38px}
+  .av-app .flw select{height:36px}
   .av-app .flw .flw-tabel.dua td{height:34px}
   .av-app .flw .flw-tabel td button{height:34px}
 }

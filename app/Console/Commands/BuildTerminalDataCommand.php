@@ -223,6 +223,121 @@ class BuildTerminalDataCommand extends Command
 
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
 
+        // 2b. Bangun dataset IHSG harian dari feed OHLCV resmi ^JKSE (fallback ke IHSG.json non-flat / market_snapshots)
+        $ihsgRiskData = null;
+        $ihsgLatestPx = null;
+        if (empty($targetTicker) || $targetTicker === 'IHSG') {
+            $ihsgByDate = [];
+            try {
+                $marketService = app(\App\Services\MarketDataService::class);
+                $jkseHist = $marketService->getHistoricalData('^JKSE', '5Y', true);
+                if (!empty($jkseHist['points'])) {
+                    foreach ($jkseHist['points'] as $pt) {
+                        if (empty($pt['time'])) continue;
+                        $cVal = round((float) ($pt['close'] ?? 0), 2);
+                        if ($cVal <= 0) continue;
+                        $dStr = \Carbon\Carbon::createFromTimestamp((int) $pt['time'], 'Asia/Jakarta')->toDateString();
+                        $oVal = round((float) (($pt['open'] ?? 0) > 0 ? $pt['open'] : $cVal), 2);
+                        $hRaw = (float) (($pt['high'] ?? 0) > 0 ? $pt['high'] : max($oVal, $cVal));
+                        $lRaw = (float) (($pt['low'] ?? 0) > 0 ? $pt['low'] : min($oVal, $cVal));
+                        $hVal = round(max($hRaw, $oVal, $cVal), 2);
+                        $lVal = round(min($lRaw, $oVal, $cVal), 2);
+                        $vVal = max(0.0, (float) ($pt['volume'] ?? 0));
+                        $ihsgByDate[$dStr] = [
+                            'open' => $oVal,
+                            'high' => $hVal,
+                            'low' => $lVal,
+                            'close' => $cVal,
+                            'vol' => $vVal,
+                        ];
+                    }
+                }
+            } catch (\Throwable $e) {
+                $this->warn('Gagal mengambil OHLCV ^JKSE dari MarketDataService: ' . $e->getMessage());
+            }
+
+            if (!empty($ihsgByDate)) {
+                ksort($ihsgByDate);
+                $ihsgRiskData = ['dates' => [], 'open' => [], 'high' => [], 'low' => [], 'close' => [], 'vol' => []];
+                foreach ($ihsgByDate as $dStr => $row) {
+                    $ihsgRiskData['dates'][] = $dStr;
+                    $ihsgRiskData['open'][] = $row['open'];
+                    $ihsgRiskData['high'][] = $row['high'];
+                    $ihsgRiskData['low'][] = $row['low'];
+                    $ihsgRiskData['close'][] = $row['close'];
+                    $ihsgRiskData['vol'][] = $row['vol'];
+                    $ihsgLatestPx = $row['close'];
+                }
+                $this->info('Dataset IHSG berhasil dibangun dari ^JKSE (' . count($ihsgRiskData['dates']) . ' bar).');
+            } else {
+                // Fallback 1: Pertahankan IHSG.json yang sudah ada jika mayoritas bar tidak flat (O=H=L=C)
+                $existingIhsgPath = $tickerDataDir . '/IHSG.json';
+                if (file_exists($existingIhsgPath)) {
+                    $existingDecoded = json_decode((string) @file_get_contents($existingIhsgPath), true);
+                    $existingRisk = $existingDecoded['RISKDATA'] ?? null;
+                    if (!empty($existingRisk['dates']) && !empty($existingRisk['close'])) {
+                        $totalBars = count($existingRisk['dates']);
+                        $flatBars = 0;
+                        for ($i = 0; $i < $totalBars; $i++) {
+                            $o = $existingRisk['open'][$i] ?? null;
+                            $h = $existingRisk['high'][$i] ?? null;
+                            $l = $existingRisk['low'][$i] ?? null;
+                            $c = $existingRisk['close'][$i] ?? null;
+                            if ($o == $h && $h == $l && $l == $c) {
+                                $flatBars++;
+                            }
+                        }
+                        if ($totalBars > 0 && ($flatBars / $totalBars) < 0.8) {
+                            $ihsgRiskData = $existingRisk;
+                            $ihsgLatestPx = (float) end($existingRisk['close']);
+                            $this->warn('Fetch ^JKSE gagal; menggunakan ulang IHSG.json non-flat yang sudah ada.');
+                        }
+                    }
+                }
+
+                // Fallback 2: Fallback terakhir ke market_snapshots agar build tidak gagal saat offline
+                if (empty($ihsgRiskData['dates'])) {
+                    $ihsgRows = DB::table('market_snapshots')
+                        ->where('symbol_or_metric', 'IHSG')
+                        ->where('date', '>=', '2021-01-01')
+                        ->where('value', '>', 0)
+                        ->orderBy('date', 'asc')
+                        ->get(['date', 'value']);
+
+                    if ($ihsgRows->isNotEmpty()) {
+                        $volByDate = DB::table('stock_prices')
+                            ->select('date', DB::raw('SUM(COALESCE(volume, 0)) as total_vol'))
+                            ->where('date', '>=', '2021-01-01')
+                            ->groupBy('date')
+                            ->pluck('total_vol', 'date')
+                            ->toArray();
+
+                        $ihsgRiskData = ['dates' => [], 'open' => [], 'high' => [], 'low' => [], 'close' => [], 'vol' => []];
+                        $seenIhsgDates = [];
+                        foreach ($ihsgRows as $ir) {
+                            $dStr = substr((string) $ir->date, 0, 10);
+                            if (isset($seenIhsgDates[$dStr])) continue;
+                            $seenIhsgDates[$dStr] = true;
+                            $cVal = round((float) $ir->value, 2);
+                            if ($cVal <= 0) continue;
+                            $ihsgRiskData['dates'][] = $dStr;
+                            $ihsgRiskData['open'][] = $cVal;
+                            $ihsgRiskData['high'][] = $cVal;
+                            $ihsgRiskData['low'][] = $cVal;
+                            $ihsgRiskData['close'][] = $cVal;
+                            $ihsgRiskData['vol'][] = (float) ($volByDate[$dStr] ?? 0);
+                            $ihsgLatestPx = $cVal;
+                        }
+                        $this->warn('Fetch ^JKSE dan fallback IHSG.json tidak tersedia; menggunakan fallback market_snapshots.');
+                    }
+                }
+            }
+
+            if (!empty($ihsgRiskData['dates']) && in_array($targetTab, ['all', 'risk', 'technical', 'core', 'idx'])) {
+                $this->mergeAndSaveTickerData('IHSG', ['RISKDATA' => $ihsgRiskData], $tickerDataDir);
+            }
+        }
+
         // 3. Ambil data fundamental jika tab adalah 'all', 'fundamental', atau 'core'
         $allQuarterlyByCode = collect();
         $allAnnualByCode = collect();
@@ -387,8 +502,32 @@ class BuildTerminalDataCommand extends Command
 
         // 4. GENERATE CORE DATASET (ISS, INDDATA, IDXDATA)
         if (in_array($targetTab, ['all', 'core', 'idx'])) {
+            if (!empty($ihsgRiskData['dates']) && $ihsgLatestPx) {
+                $issList[] = [
+                    'c' => 'IHSG',
+                    'n' => 'Indeks Harga Saham Gabungan (IHSG)',
+                    's' => 'Indeks',
+                    'si' => 'Composite Index',
+                    'sic' => null,
+                    'px' => $ihsgLatestPx,
+                    'sh' => 0,
+                    'eps' => null,
+                    'bv' => null,
+                    'roe' => null,
+                    'der' => null,
+                    'per' => null,
+                    'pbv' => null,
+                    'as' => 0,
+                    'lb' => 0,
+                    'eq' => 0,
+                    'sl' => 0,
+                    'pf' => 0,
+                    'mc' => 0,
+                    'is_index' => true,
+                ];
+            }
             $this->info("Membangun dataset core (ISS, INDDATA, IDXDATA)...");
-            $this->buildCoreDataset($issList, $indStockMetrics, $datePriceMap, $dates, $targetTicker, $dataPath, $extStorageDir, $pythonEpsMap, $pythonSektorMap);
+            $this->buildCoreDataset($issList, $indStockMetrics, $datePriceMap, $dates, $targetTicker, $dataPath, $extStorageDir, $pythonEpsMap, $pythonSektorMap, $ihsgRiskData);
         }
 
         // Bersihkan file cache legacy
@@ -719,7 +858,15 @@ class BuildTerminalDataCommand extends Command
         $lb = [];
         $selling_expenses = [];
         $general_admin_expenses = [];
+        $other_operating_income = [];
+        $other_operating_expenses = [];
         $interest_expense = [];
+        $share_profit_associate = [];
+        $share_profit_jv = [];
+        $finance_income = [];
+        $other_non_operating_income = [];
+        $other_non_operating_expense = [];
+        $final_tax_expense = [];
         $depreciation = [];
         $rev_segments = [];
         $shortTermLiab = [];
@@ -758,7 +905,6 @@ class BuildTerminalDataCommand extends Command
         if (!$shares && isset($stock->listed_shares) && (float)$stock->listed_shares > 0) {
             $shares = (float)$stock->listed_shares;
         }
-        $latestPx = $latestPriceMap[$code] ?? (float)($stock->price ?? 0);
         $marketCapInBillion = ($latestPx > 0 && $stockShares > 0) ? (($latestPx * $stockShares) / 1e9) : null;
         $stockBv = isset($stock->book_value) && (float)$stock->book_value > 0 ? (float)$stock->book_value : 0;
         $targetEquity = ($stockBv > 0 && $shares > 0) ? ($stockBv * $shares) : 0;
@@ -1136,7 +1282,15 @@ class BuildTerminalDataCommand extends Command
 
             $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
             $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
+            $otherOpIncVal = abs((float)($getStandaloneVal($f, 'other_operating_income') ?? 0));
+            $otherOpExpVal = abs((float)($getStandaloneVal($f, 'other_operating_expenses') ?? 0));
             $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
+            $assocVal = (float)($getStandaloneVal($f, 'share_profit_associate') ?? 0);
+            $jvVal = (float)($getStandaloneVal($f, 'share_profit_jv') ?? 0);
+            $finIncVal = (float)($getStandaloneVal($f, 'finance_income') ?? 0);
+            $nonOpIncVal = abs((float)($getStandaloneVal($f, 'other_non_operating_income') ?? 0));
+            $nonOpExpVal = abs((float)($getStandaloneVal($f, 'other_non_operating_expense') ?? 0));
+            $finalTaxVal = abs((float)($getStandaloneVal($f, 'final_tax_expense') ?? 0));
 
             $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
             $poVal = $poValRaw !== null ? $poValRaw : $niVal;
@@ -1189,9 +1343,20 @@ class BuildTerminalDataCommand extends Command
             $lb[] = $lbVal;
             $selling_expenses[] = $sellEx > 0 ? $sellEx : null;
             $general_admin_expenses[] = $gaEx > 0 ? $gaEx : null;
+            $other_operating_income[] = $otherOpIncVal > 0 ? round($otherOpIncVal, 2) : null;
+            $other_operating_expenses[] = $otherOpExpVal > 0 ? round($otherOpExpVal, 2) : null;
             $interest_expense[] = $interestExpense > 0 ? $interestExpense : null;
+            $share_profit_associate[] = abs($assocVal) > 0 ? round($assocVal, 2) : null;
+            $share_profit_jv[] = abs($jvVal) > 0 ? round($jvVal, 2) : null;
+            $finance_income[] = $finIncVal > 0 ? round($finIncVal, 2) : null;
+            $other_non_operating_income[] = $nonOpIncVal > 0 ? round($nonOpIncVal, 2) : null;
+            $other_non_operating_expense[] = $nonOpExpVal > 0 ? round($nonOpExpVal, 2) : null;
+            $final_tax_expense[] = $finalTaxVal > 0 ? round($finalTaxVal, 2) : null;
             $depreciation[] = $depreciationVal;
-            $rev_segments[] = [];
+            $rawSegs = !empty($f->rev_segments)
+                ? (is_string($f->rev_segments) ? json_decode($f->rev_segments, true) : (array)$f->rev_segments)
+                : [];
+            $rev_segments[] = is_array($rawSegs) ? $this->normalizeRevSegmentsForBuild($rawSegs) : [];
             $shortTermLiab[] = (isset($f->short_term_liabilities) && $f->short_term_liabilities !== null) ? (float)$f->short_term_liabilities : null;
             $longTermLiab[] = (isset($f->long_term_liabilities) && $f->long_term_liabilities !== null) ? (float)$f->long_term_liabilities : null;
             $debt[] = $debtVal;
@@ -1249,37 +1414,15 @@ class BuildTerminalDataCommand extends Command
             $year = $fItem->year;
             $qNum = $getQuarterNum($fItem);
 
-            // Strict 4-discrete quarters summation for EBITDA (never annualize YTD for EBITDA)
-            if ($fld === 'ebitda') {
-                $sum = 0.0; $y = (int)$year; $q = $qNum;
-                for ($i = 0; $i < 4; $i++) {
-                    $v = $standaloneMap[$y][$q]['ebitda'] ?? null;
-                    if ($v === null) return null;
-                    $sum += (float)$v;
-                    $q--;
-                    if ($q < 1) { $q = 4; $y--; }
-                }
-                return round($sum, 2);
-            }
-
-            $ytdCurr = isset($qByYear[$year][$qNum]->$fld) && $qByYear[$year][$qNum]->$fld !== null ? (float)$qByYear[$year][$qNum]->$fld : null;
-            $ytdPrev = isset($qByYear[$year - 1][$qNum]->$fld) && $qByYear[$year - 1][$qNum]->$fld !== null ? (float)$qByYear[$year - 1][$qNum]->$fld : null;
-            $fyPrev = isset($annByYear[$year - 1]->$fld) && $annByYear[$year - 1]->$fld !== null 
-                ? (float)$annByYear[$year - 1]->$fld 
-                : (isset($qByYear[$year - 1][4]->$fld) && $qByYear[$year - 1][4]->$fld !== null ? (float)$qByYear[$year - 1][4]->$fld : null);
-
-            if ($ytdCurr !== null && $ytdPrev !== null && $fyPrev !== null) {
-                return round($fyPrev + $ytdCurr - $ytdPrev, 2);
-            }
-
-            $sumDiscrete = 0;
+            // Prioritaskan penjumlahan 4 kuartal diskrit terakhir agar TTM selalu konsisten dengan grafik Per Kuartal
+            $sumDiscrete = 0.0;
             $has4Discrete = true;
-            $checkYear = $year;
+            $checkYear = (int)$year;
             $checkQ = $qNum;
 
             for ($step = 0; $step < 4; $step++) {
                 if (isset($standaloneMap[$checkYear][$checkQ][$fld]) && $standaloneMap[$checkYear][$checkQ][$fld] !== null) {
-                    $sumDiscrete += $standaloneMap[$checkYear][$checkQ][$fld];
+                    $sumDiscrete += (float)$standaloneMap[$checkYear][$checkQ][$fld];
                 } else {
                     $has4Discrete = false;
                     break;
@@ -1292,6 +1435,18 @@ class BuildTerminalDataCommand extends Command
             }
 
             if ($has4Discrete) return round($sumDiscrete, 2);
+            if ($fld === 'ebitda') return null;
+
+            $ytdCurr = isset($qByYear[$year][$qNum]->$fld) && $qByYear[$year][$qNum]->$fld !== null ? (float)$qByYear[$year][$qNum]->$fld : null;
+            $ytdPrev = isset($qByYear[$year - 1][$qNum]->$fld) && $qByYear[$year - 1][$qNum]->$fld !== null ? (float)$qByYear[$year - 1][$qNum]->$fld : null;
+            $fyPrev = isset($annByYear[$year - 1]->$fld) && $annByYear[$year - 1]->$fld !== null 
+                ? (float)$annByYear[$year - 1]->$fld 
+                : (isset($qByYear[$year - 1][4]->$fld) && $qByYear[$year - 1][4]->$fld !== null ? (float)$qByYear[$year - 1][4]->$fld : null);
+
+            if ($ytdCurr !== null && $ytdPrev !== null && $fyPrev !== null) {
+                return round($fyPrev + $ytdCurr - $ytdPrev, 2);
+            }
+
             if ($k < 3 && $ytdCurr !== null && $qNum > 0) return round(($ytdCurr / $qNum) * 4, 2);
 
             return null;
@@ -1503,13 +1658,24 @@ class BuildTerminalDataCommand extends Command
             'rev' => array_values($rev),
             'rev_q' => array_values($rev),
             'gp' => array_values($gp),
+            'gp_q' => array_values($gp),
             'op' => array_values($op),
+            'op_q' => array_values($op),
             'ebitda' => array_values($ebitda),
+            'ebitda_q' => array_values($ebitda),
             'ebt' => array_values($ebt),
             'ebt_q' => array_values($ebt),
             'selling_expenses' => array_values($selling_expenses),
             'general_admin_expenses' => array_values($general_admin_expenses),
+            'other_operating_income' => array_values($other_operating_income),
+            'other_operating_expenses' => array_values($other_operating_expenses),
             'interest_expense' => array_values($interest_expense),
+            'share_profit_associate' => array_values($share_profit_associate),
+            'share_profit_jv' => array_values($share_profit_jv),
+            'finance_income' => array_values($finance_income),
+            'other_non_operating_income' => array_values($other_non_operating_income),
+            'other_non_operating_expense' => array_values($other_non_operating_expense),
+            'final_tax_expense' => array_values($final_tax_expense),
             'depreciation' => array_values($depreciation),
             'rev_segments' => array_values($rev_segments),
             'pbt' => array_values($ebt),
@@ -1669,7 +1835,8 @@ class BuildTerminalDataCommand extends Command
         string $dataPath,
         string $extStorageDir,
         array $pythonEpsMap = [],
-        array $pythonSektorMap = []
+        array $pythonSektorMap = [],
+        ?array $ihsgRiskData = null
     ): void {
         $rankList = $issList;
         usort($rankList, fn($a, $b) => ($b['mc'] ?? 0) <=> ($a['mc'] ?? 0));
@@ -1950,6 +2117,17 @@ class BuildTerminalDataCommand extends Command
         }
 
         $idxDataObj = [];
+        if (!empty($ihsgRiskData['dates'])) {
+            $idxDataObj['IHSG'] = [
+                'n' => 'IHSG · Composite',
+                'dates' => $ihsgRiskData['dates'],
+                'open' => $ihsgRiskData['open'],
+                'high' => $ihsgRiskData['high'],
+                'low' => $ihsgRiskData['low'],
+                'close' => $ihsgRiskData['close'],
+                'vol' => $ihsgRiskData['vol'],
+            ];
+        }
         foreach ($groupStocks as $gKey => $stocks) {
             $closeSeries = [];
             $currentIndex = 1000.0;
@@ -2114,11 +2292,14 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
-        // Fallback / Kelengkapan Otomatis: Jika PE_DAILY dari Python belum lengkap, hitung Free Float P/E langsung di PHP
-        $calcFfDailyPe = function (array $stocks) use ($dates, $datePriceMap) {
+        // Fallback / Kelengkapan Otomatis: Gunakan data Python jika ada, dan chain-link pergerakan harian dari stock_prices untuk tanggal terbaru setelah CSV
+        $calcFfDailyPe = function (array $stocks, array $existingByDate = []) use ($dates, $datePriceMap) {
             $series = [];
             $last = null;
+            $lastPhpPe = null;
+            $hasCsv = !empty($existingByDate);
             foreach ($dates as $d) {
+                $k = substr((string)$d, 0, 10);
                 $totKap = 0.0;
                 $totLaba = 0.0;
                 foreach ($stocks as $st) {
@@ -2131,32 +2312,44 @@ class BuildTerminalDataCommand extends Command
                         $totLaba += ($eps * $sh);
                     }
                 }
-                if ($totLaba > 0) {
-                    $pe = round($totKap / $totLaba, 2);
-                    if ($pe > 0 && $pe <= 300) {
-                        $last = $pe;
+                $phpPe = ($totLaba > 0) ? ($totKap / $totLaba) : null;
+                if ($phpPe !== null && ($phpPe <= 0 || $phpPe > 300)) {
+                    $phpPe = null;
+                }
+
+                if (isset($existingByDate[$k])) {
+                    $last = round((float)$existingByDate[$k], 2);
+                    if ($phpPe !== null) {
+                        $lastPhpPe = $phpPe;
                     }
+                    $series[] = $last;
+                    continue;
+                }
+
+                if ($phpPe !== null) {
+                    if ($hasCsv && $last !== null && $lastPhpPe !== null && $lastPhpPe > 0) {
+                        $last = round($last * ($phpPe / $lastPhpPe), 2);
+                    } elseif (!$hasCsv) {
+                        $last = round($phpPe, 2);
+                    }
+                    $lastPhpPe = $phpPe;
                 }
                 $series[] = $last;
             }
             return $series;
         };
 
-        if (empty($peDaily['pasar']['PASAR'])) {
-            $allStocksForMarket = [];
-            foreach ($issList as $iss) {
-                $sh = $iss['sh'] ?? (($iss['mc'] && $iss['px']) ? ($iss['mc'] / $iss['px']) : 1.0);
-                $allStocksForMarket[] = ['code' => $iss['c'], 'shares' => $sh, 'eps' => $iss['eps'] ?? null];
-            }
-            $peDaily['pasar']['PASAR'] = $calcFfDailyPe($allStocksForMarket);
+        $allStocksForMarket = [];
+        foreach ($issList as $iss) {
+            $sh = $iss['sh'] ?? (($iss['mc'] && $iss['px']) ? ($iss['mc'] / $iss['px']) : 1.0);
+            $allStocksForMarket[] = ['code' => $iss['c'], 'shares' => $sh, 'eps' => $iss['eps'] ?? null];
         }
+        $peDaily['pasar']['PASAR'] = $calcFfDailyPe($allStocksForMarket, $pythonSektorMap['pasar']['PASAR'] ?? []);
 
         foreach ($groupStocks as $gKey => $stocks) {
             $isSector = isset($sectorMap[$gKey]) || in_array($gKey, array_values($sectorMap)) || in_array($gKey, array_keys($sectorMap));
             $jenisKey = $isSector ? 'sektor' : 'subindustri';
-            if (empty($peDaily[$jenisKey][$gKey])) {
-                $peDaily[$jenisKey][$gKey] = $calcFfDailyPe($stocks);
-            }
+            $peDaily[$jenisKey][$gKey] = $calcFfDailyPe($stocks, $pythonSektorMap[$jenisKey][$gKey] ?? []);
         }
 
         $corePayload = [
@@ -2225,5 +2418,98 @@ class BuildTerminalDataCommand extends Command
                 @file_put_contents($dataPath, $coreJsContent, LOCK_EX);
             }
         }
+    }
+
+    /**
+     * Universal Category Normalization untuk rev_segments sebelum agregasi TTM:
+     * case-insensitive, trim, hapus tanda kurung kosong/tanda baca berlebih,
+     * normalisasi jamak/sinonim umum, dan gabungkan duplikat per kuartal.
+     */
+    private function normalizeRevSegmentsForBuild(array $rawSegs): array
+    {
+        $parentRe = '/^(tipe pendapatan|type of revenue|jumlah pendapatan|total revenue|total|jumlah|subtotal|penjualan dan pendapatan usaha|sales and revenue)$/i';
+        $subRe = '/^(pendapatan dari produk|pendapatan dari jasa|pendapatan produk|pendapatan jasa|revenue from products|revenue from services|total produk|total jasa|jumlah produk|jumlah jasa)$/i';
+        $semantic = [
+            'ethanol' => 'etanol',
+            'carbon dioxide' => 'karbon dioksida',
+            'fertilizer' => 'pupuk',
+            'fertilizers' => 'pupuk',
+            'others' => 'lainnya',
+            'other' => 'lainnya',
+            'lain lain' => 'lainnya',
+            'lain-lain' => 'lainnya',
+            'coal' => 'batubara',
+            'coal sales' => 'penjualan batubara',
+            'logistics' => 'logistik',
+            'gold' => 'emas',
+            'nickel ore' => 'bijih nikel',
+            'ferronickel' => 'feronikel',
+        ];
+        $displayMap = [
+            'etanol' => 'Etanol',
+            'karbon dioksida' => 'Karbon dioksida',
+            'pupuk' => 'Pupuk',
+            'lainnya' => 'Lainnya',
+            'batubara' => 'Batubara',
+            'penjualan batubara' => 'Penjualan batubara',
+            'logistik' => 'Logistik',
+            'emas' => 'Emas',
+            'bijih nikel' => 'Bijih nikel',
+            'feronikel' => 'Feronikel',
+        ];
+
+        $hasLeaf = false;
+        foreach ($rawSegs as $s) {
+            $nm = trim((string)($s['name'] ?? $s['label'] ?? ''));
+            $val = (float)($s['value'] ?? $s['val'] ?? 0);
+            if ($nm !== '' && $val > 0 && !preg_match($parentRe, $nm) && !preg_match($subRe, $nm)) {
+                $hasLeaf = true;
+                break;
+            }
+        }
+
+        $grouped = [];
+        foreach ($rawSegs as $s) {
+            $rawName = trim((string)($s['name'] ?? $s['label'] ?? ''));
+            $val = (float)($s['value'] ?? $s['val'] ?? 0);
+            if ($rawName === '' || $val <= 0) {
+                continue;
+            }
+            if (preg_match($parentRe, $rawName)) {
+                continue;
+            }
+            if ($hasLeaf && preg_match($subRe, $rawName)) {
+                continue;
+            }
+
+            // Bersihkan tanda kurung kosong "()" / "[]", spasi ganda, & tanda baca tepi
+            $cleanLabel = preg_replace('/\(\s*\)|\[\s*\]/u', ' ', $rawName);
+            $cleanLabel = preg_replace('/\s+/u', ' ', trim((string)$cleanLabel, " \t\n\r\0\x0B.,;:-"));
+            if ($cleanLabel === '') {
+                continue;
+            }
+
+            $key = mb_strtolower($cleanLabel, 'UTF-8');
+            $key = preg_replace('/\bservices\b/u', 'service', $key);
+            $key = preg_replace('/\bproducts\b/u', 'product', $key);
+            $key = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $key);
+            $key = preg_replace('/\s+/u', ' ', trim((string)$key));
+            if (isset($semantic[$key])) {
+                $key = $semantic[$key];
+            }
+
+            $pretty = $displayMap[$key] ?? $cleanLabel;
+            if (!isset($grouped[$key])) {
+                $grouped[$key] = ['name' => $pretty, 'value' => 0.0];
+            } else {
+                // Pilih label dengan kapitalisasi yang lebih baik jika ada
+                if (preg_match('/[A-Z]/', $pretty) && !preg_match('/^[a-z\s]+$/', $pretty)) {
+                    $grouped[$key]['name'] = $pretty;
+                }
+            }
+            $grouped[$key]['value'] += $val;
+        }
+
+        return array_values($grouped);
     }
 }

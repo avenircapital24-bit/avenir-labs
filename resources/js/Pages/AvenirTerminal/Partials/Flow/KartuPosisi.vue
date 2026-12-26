@@ -38,7 +38,7 @@ const imbal = p => selisih(p) / (mode.value === 'belum' ? p.rata : p.rataBeli);
     <p class="flw-sub">{{ rentang(potongan[0].d, potongan.at(-1).d) }}, {{ potongan.length }} sesi<template v-if="nilai && mode !== 'realisasi'">, dinilai pada penutupan {{ tanggal(nilai.d, false) }} di {{ harga(nilai.c) }}</template></p>
     <div v-if="baris.length" class="flw-geserkan">
       <table v-if="mode === 'total'" class="flw-tabel laba penuh">
-        <thead><tr><th class="k">Broker</th><th>Sisa lot</th><th>Avg buy</th><th>Lot terjual</th><th>Avg sell</th><th>Realized</th><th>Unrealized</th><th>Total</th></tr></thead>
+        <thead><tr><th class="k">Broker</th><th>Sisa lot</th><th>Avg buy</th><th>Lot terjual</th><th>Avg sell</th><th>Realized</th><th>Un&shy;realized</th><th>Total</th></tr></thead>
         <tbody><tr v-for="p in baris" :key="p.kode" :title="namaBroker(data.reg, p.kode)">
           <td class="k"><b :style="{ color: warnaBroker(data.reg, p.kode) }">{{ p.kode }}</b><sup v-if="p.lama > 0">*</sup></td>
           <td>{{ p.lot ? ringkas(p.lot) : '-' }}</td><td>{{ harga(p.rata) }}</td><td>{{ p.terjual ? ringkas(p.terjual) : '-' }}</td><td>{{ harga(p.rataJual) }}</td>

@@ -40,7 +40,7 @@ function gambar(tetap = false) {
   const modal = R.map(r => r.cost), adaModal = modal.filter(v => v != null);
 
   // Lebar sumbu mengikuti tulisan terpanjangnya, supaya ruangnya dipakai grafik.
-  const muat = daftar => { const c = kanvas.value.getContext('2d'); c.font = huruf; return Math.ceil(Math.max(...daftar.map(t => c.measureText(t).width))) + 9; };
+  const muat = daftar => { const c = kanvas.value.getContext('2d'); c.font = huruf; return Math.ceil(Math.max(...daftar.map(t => c.measureText(t).width))) + 13; };
   const KIRI = muat([angka(Math.max(...R.map(r => P.h[r.i]))), '−16×', seribu(Math.max(...R.map(r => r.inv)))]);
   const KANAN = muat([...(T.lpm ? y1.map(v => poin(v, 0)) : []), ...(T.inv && adaModal.length ? adaModal.map(seribu) : []), '0']);
 
@@ -170,7 +170,7 @@ watch(() => ({ ...props.lapisan }), () => gambar(true));
 
 <template>
   <p v-if="gagal" class="flw-kosong">Grafik belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.</p>
-  <div v-else class="rsk-cw flw-sme" tabindex="0" role="img" :aria-label="`Harga ${kode}, LPM, intensitas, dan inventory big money`"
+  <div v-else class="rsk-cw sme-satu flw-sme" tabindex="0" role="img" :aria-label="`Harga ${kode}, LPM, intensitas, dan inventory big money`"
     @pointerdown="turun" @pointermove="gerak" @pointerup="lepas" @pointercancel="lepas" @pointerleave="lepas" @contextmenu="mula && $event.preventDefault()" @keydown="tuts" @blur="lepas">
     <canvas ref="kanvas"></canvas>
     <div v-if="isi" class="flw-nilai" :style="kiri ? { left: '56px' } : { right: '56px' }">
