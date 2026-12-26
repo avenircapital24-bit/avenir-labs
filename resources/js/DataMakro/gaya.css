@@ -16,7 +16,7 @@
 .dm-lanjut button { min-width: 150px; min-height: 52px; padding: 8px 14px; border: 1px solid var(--wl-garis); border-radius: 4px; background: var(--wl-dasar); font-size: 14px; font-weight: 600; text-align: left; } .dm-lanjut button:last-child:not(:first-child) { text-align: right; } .dm-lanjut button:hover { border-color: var(--wl-utama); } .dm-lanjut small { display: block; }
 
 /* Desk Brief di tab Pasar Indonesia: lebar dan latarnya sama dengan tab lain, navbar situs tidak bergeser. */
-.dm-pasar .deskbrief-page {
+html .dm .dm-pasar .deskbrief-page {
   --bg: var(--brand-paper);
   --bg2: var(--brand-surface);
   --card: var(--brand-surface);
@@ -24,6 +24,12 @@
   --inset: var(--brand-paper);
   --line: var(--brand-border);
   --line2: var(--brand-border);
+  --line3: var(--brand-border);
+  --surface-control: var(--brand-paper);
+  --surface-selected: var(--brand-soft);
+  --track: var(--brand-border);
+  --ribbon-start: var(--brand-surface);
+  --ribbon-end: var(--brand-paper);
   background: transparent !important;
 }
 .dm-pasar .deskbrief-page > .phead { justify-content: flex-end; padding: 0 0 10px; border: 0; background: none; } .dm-pasar .phead > div:first-child, .dm-pasar .lastupd br, .dm-pasar .lastupd span { display: none; } .dm-pasar .lastupd { font-size: 12px; }
