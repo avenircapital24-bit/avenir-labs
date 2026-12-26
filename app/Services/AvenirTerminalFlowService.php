@@ -125,7 +125,7 @@ class AvenirTerminalFlowService
     public function getFlowData(string $symbol): array
     {
         $code = self::kode($symbol);
-        $kunci = sprintf('avenir_flow_v7_%s_%s', $code, md5(json_encode($this->ujungData($code))));
+        $kunci = sprintf('avenir_flow_v8_%s_%s', $code, md5(json_encode($this->ujungData($code))));
 
         return Cache::remember($kunci, 86400, fn () => $this->susun($code));
     }
@@ -192,6 +192,9 @@ class AvenirTerminalFlowService
             $semua[$tanggal][$pasar === 'RG' ? $broker : "{$broker} {$pasar}"] = $angka;
         }
 
+        // hari yang isinya hanya pasar nego atau tunai tetap satu sesi, seperti di Live
+        $hari += array_fill_keys(array_keys($semua), []);
+        ksort($hari);
         $harga = $this->harga($code, array_map(fn ($isi) => [array_sum(array_column($isi, 2)) * 100, array_sum(array_column($isi, 0))], $hari));
         if ($hari === []) {
             return ['status' => 'empty', 'symbol' => $code, 'broker' => null, 'nego' => [], 'lain' => [], 'grup' => [], 'registri' => (object) [], 'harga' => $harga];
@@ -236,7 +239,7 @@ class AvenirTerminalFlowService
             'broker' => ['kode' => $kode, 'hari' => $kemas($dikirim)],
             'nego' => $kemas($nego),
             'lain' => $kemas($lain),
-            'grup' => self::kelompok(array_intersect_key($semua, $hari)),
+            'grup' => self::kelompok($semua),
             'registri' => (object) $registri,
             'harga' => $harga,
         ];

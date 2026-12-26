@@ -4897,7 +4897,9 @@ function renderProfileDetail(detail){
 
   const E = detail.entities || {};
   const active = (E.anak_usaha||[]).filter(e => e.status!=='dilepas');
-  const unit = detail.assets_unit ? ' ('+detail.assets_unit+')' : '';
+  // Satuan laporan ('juta Rp', 'ribu US$') dibuka jadi angka penuh, lalu disingkat K, M, B, T seperti menu lain.
+  const asetSatuan = String(detail.assets_unit || ''), kali = /miliar/i.test(asetSatuan) ? 1e9 : /juta/i.test(asetSatuan) ? 1e6 : /ribu/i.test(asetSatuan) ? 1e3 : 1;
+  const unit = asetSatuan ? ' ('+asetSatuan.replace(/^(miliar|juta|ribu)\s+/i, '')+')' : '';
   const table = (rows, groups) => {
     const node = make('table', null, 'profile-entities');
     const head = make('tr');
@@ -4918,7 +4920,7 @@ function renderProfileDetail(detail){
       const tr = make('tr');
       const name = make('td', e.name, 'nm'); if(e.note) name.append(make('small', e.note));
       tr.append(name, make('td', e.activity||'Tidak disebut','bd'), make('td', e.domicile||'Tidak disebut','kd'), make('td', e.since||'-','th'),
-        make('td', persen(e.pct),'num pc'), make('td', e.assets==null ? '-' : e.assets.toLocaleString('id-ID'),'num as'));
+        make('td', persen(e.pct),'num pc'), make('td', e.assets==null ? '-' : satuan(e.assets * kali),'num as'));
       tbody.append(tr);
     });
     node.append(thead, tbody);

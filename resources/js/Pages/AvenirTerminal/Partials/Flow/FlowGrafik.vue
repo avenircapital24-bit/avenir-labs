@@ -106,10 +106,11 @@ const susunan = computed(() => {
   });
 });
 
+/** Tahun ditulis begitu rentangnya melewati pergantian tahun. */
 const tandaTanggal = computed(() => {
-  const muat = Math.max(2, Math.floor(dalam.value / 74)), st = Math.max(1, Math.ceil(n.value / muat)), r = [];
+  const muat = Math.max(2, Math.floor(dalam.value / 74)), st = Math.max(1, Math.ceil(n.value / muat)), r = [], T = props.tanggal, tahun = n.value && T[0].slice(0, 4) !== T[n.value - 1].slice(0, 4);
   for (let i = n.value - 1; i >= 0; i -= st) r.push(i);
-  return r.reverse().filter(i => x(i) > KIRI.value + 18 || n.value < 3).map(i => ({ i, x: x(i), ujung: x(i) > ujung.value - 18, teks: tanggal(props.tanggal[i], false) }));
+  return r.reverse().filter(i => x(i) > KIRI.value + 18 || n.value < 3).map(i => ({ i, x: x(i), ujung: x(i) > ujung.value - 18, teks: tanggal(T[i], false) + (tahun ? ` ${T[i].slice(2, 4)}` : '') }));
 });
 
 /** Rentang tanpa data broker diarsir supaya tidak terbaca sebagai nol. */

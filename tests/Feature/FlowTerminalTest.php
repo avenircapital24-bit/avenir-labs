@@ -77,6 +77,24 @@ class FlowTerminalTest extends TestCase
         $this->assertSame(['UBS Sekuritas Indonesia', 'foreign', 'institutional'], ((array) $r['registri'])['AK']);
     }
 
+    /** Hari yang isinya hanya pasar nego atau tunai tetap satu sesi, seperti di Live. */
+    public function test_hari_khusus_nego_tetap_satu_sesi(): void
+    {
+        $this->broker('2026-12-21', 'AK', [1000, 200, 10, 2, 2, 1]);
+        $this->broker('2026-12-22', 'YP', [9e9, 0, 9e4, 0, 1, 0], 'NG');
+        $this->broker('2026-12-23', 'AK', [1000, 200, 10, 2, 2, 1]);
+        $this->harga('2026-12-21', 100, 500);
+        $this->harga('2026-12-22', 100, 0);
+        $this->harga('2026-12-23', 100, 700);
+        $r = app(AvenirTerminalFlowService::class)->getFlowData('UJIX');
+
+        $this->assertSame(['2026-12-21', '2026-12-22', '2026-12-23'], array_column($r['broker']['hari'], 0));
+        $this->assertSame(['2026-12-22', []], $r['broker']['hari'][1]);
+        $this->assertSame([['2026-12-22', [1, 9000000000, 0, 90000, 0, 1, 0]]], $r['nego']);
+        $this->assertSame(['2026-12-21', '2026-12-22', '2026-12-23'], array_column($r['grup'], 'd'));
+        $this->assertSame(['2026-12-21', '2026-12-22', '2026-12-23'], $r['harga']['d']);
+    }
+
     /** Satu broker di dua pasar pada hari yang sama: satu label, arahnya dari jumlah keduanya. */
     public function test_label_big_money_menjumlahkan_pasar(): void
     {

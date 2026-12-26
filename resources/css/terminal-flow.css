@@ -146,7 +146,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 @media(max-width:759px){.flw .chd .flw-info{margin-left:auto}.flw .chd .flw-rentang{order:3;width:100%}}
 
 /* Pemilih tanggal */
-.flw-tgl{box-sizing:border-box;width:100%;max-width:440px;max-height:none;margin:auto auto 0;padding:0;border:1px solid var(--border);border-bottom:0;border-radius:10px 10px 0 0;background:var(--panel);color:var(--text);font-size:12px;overflow:hidden}
+.flw-tgl{box-sizing:border-box;width:100%;max-width:440px;max-height:100dvh;margin:auto auto 0;padding:0;border:1px solid var(--border);border-bottom:0;border-radius:10px 10px 0 0;background:var(--panel);color:var(--text);font-size:12px;overflow:hidden auto;overscroll-behavior:contain}
 .flw-tgl::backdrop{background:rgba(0,0,0,.55)}
 .flw-tgl .isi{display:grid;gap:12px;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
 .flw-tgl header{display:flex;align-items:center;justify-content:space-between}
@@ -175,6 +175,14 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw-tgl .catat{margin-top:-8px !important;color:var(--text-dim);font-size:11px}
 .flw-tgl .ok{height:44px;border:0;background:var(--green);color:var(--bg);font-size:14px;font-weight:700;cursor:pointer}
 @media(min-width:760px){.flw-tgl{width:360px;margin:auto;border-bottom:1px solid var(--border);border-radius:6px}}
+/* HP yang dimiringkan: gulungan pindah ke kanan supaya tombol Selesai tetap terlihat */
+@media(max-height:500px) and (min-width:520px){
+  .flw-tgl{width:min(640px,100%);max-width:none;margin:auto auto 0}
+  .flw-tgl .isi{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 18px;padding-top:10px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  .flw-tgl .isi>*{grid-column:1}.flw-tgl .isi>header{grid-column:1/-1}
+  .flw-tgl .isi>.gulungan{grid-column:2;grid-row:2/span 5;align-self:center}
+  .flw-tgl .catat{margin-top:-4px !important}
+}
 @media(pointer:coarse){html:has(.flw-tgl[open]){overflow:hidden}}
 .flw-daftar input{height:30px;padding:0 8px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);color:var(--text);font-size:11px}
 .av-app .flw .flw-alat>.pilih{flex:1 1 100px;min-width:0;max-width:180px;padding:0 6px 0 8px !important}
