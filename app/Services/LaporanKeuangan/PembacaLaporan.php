@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Laba rugi dan arus kas di xlsx selalu kumulatif sejak awal tahun (3, 6, 9, 12 bulan).
  * Angka satu kuartal didapat dari selisih dua laporan; kalau salah satunya tidak ada, kuartal itu tidak ditampilkan, tidak dikira-kira.
+ * Begitu juga akun yang hanya ada di salah satu dari dua laporan itu: sel kosong bisa berarti nol, bisa juga tergabung di akun lain.
  */
 class PembacaLaporan
 {
@@ -28,7 +29,7 @@ class PembacaLaporan
         $mataUang = in_array($mataUang, ['IDR', 'USD'], true) ? $mataUang : null;
         $cap = DB::table('fs_filings')->where('kode', $kode)->selectRaw('count(*) as n, max(updated_at) as t')->first();
 
-        return Cache::remember("laporan_keuangan_2_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
+        return Cache::remember("laporan_keuangan_3_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
     }
 
     private function susun(string $kode, string $periode, ?string $mataUang): array
@@ -197,16 +198,18 @@ class PembacaLaporan
         $sejakAkhir = false;
         foreach ($baris as $k => &$r) {
             $r['saat'] = $jenis === 'cashflow' ? (str_contains($k, 'awal_periode') ? 'awal' : (($sejakAkhir = $sejakAkhir || str_contains($k, 'akhir_periode')) ? 'akhir' : null)) : null;
-            $r['nilai'] = array_map(fn ($p) => $this->nilai($k, $r, $p, $tabel, $jenis, $tujuan), $kolom);
+            $r['nilai'] = $r['mentah'] = array_map(fn ($p) => $this->nilai($k, $r, $p, $tabel, $jenis, $tujuan), $kolom);
+            $r['tahan'] = [];
             $r['sel'] = array_map(fn ($p) => $tabel[$p['idx']]['baris'][$k]['baris'] ?? null, $kolom);
         }
         unset($r);
+        $this->tahanYangTidakSebanding($baris, $kolom, $tabel, $jenis === 'income');
         $baris = $this->tampak($baris, $jenis);
 
         return [
             'periode' => array_map(fn ($p) => $this->keterangan($p, $tabel, $jenis, $tujuan), $kolom),
             'baris' => array_values(array_map(fn ($r, $k) => ['k' => $k, 'nama' => $r['label'], 'en' => $r['en'], 'peran' => $r['peran'], 'induk' => $r['induk'], 'lvl' => $r['lvl'], 'nilai' => $r['nilai'], 'sel' => $r['sel']]
-                + ($r['kurang'] ? ['kurang' => true] : []) + (isset($r['dihitung']) ? ['dihitung' => $r['dihitung']] : []), $baris, array_keys($baris))),
+                + ($r['kurang'] ? ['kurang' => true] : []) + (isset($r['dihitung']) ? ['dihitung' => $r['dihitung']] : []) + ($r['tahan'] ? ['tahan' => $r['tahan']] : []), $baris, array_keys($baris))),
             'grafik' => $this->grafik($jenis, $baris, count($kolom)),
             'kosong' => $kosong,
             'tidak_seimbang' => $jenis === 'balance' ? $this->tidakSeimbang($baris, $kolom) : [],
@@ -369,6 +372,52 @@ class PembacaLaporan
         return $r['eps'] ? round($v, 6) : round($v, abs($v) < 1e5 ? 2 : 0);
     }
 
+    /**
+     * Angka kuartal hanya sah kalau akunnya ada di kedua laporan yang diselisihkan. BBCA baru memisahkan premi asuransi di laporan tahunan 2025,
+     * jadi selisihnya adalah angka setahun penuh, bukan 4Q25. Sel seperti itu dikosongkan dan alasannya dikirim ke layar:
+     * 'lalu' = tidak ada di laporan sebelumnya, 'kini' = tidak ada lagi di laporan ini, 'pindah' = akun sekelompok yang isinya ikut berpindah.
+     */
+    private function tahanYangTidakSebanding(array &$baris, array $kolom, array $tabel, bool $labaRugi): void
+    {
+        foreach ($kolom as $i => $p) {
+            if ($p['kurangi'] === null) {
+                continue;
+            }
+            $kini = $tabel[$p['idx']]['baris'];
+            $lalu = $tabel[$p['kurangi']]['baris'];
+            $pindah = [];
+            foreach ($baris as $k => &$r) {
+                $v = $kini[$k]['v'] ?? null;
+                $w = $lalu[$k]['v'] ?? null;
+                if ($r['saat'] === null && ($v === null) !== ($w === null) && ($v ?? $w) != 0) {
+                    $r['tahan'][$i] = $w === null ? 'lalu' : 'kini';
+                    $r['nilai'][$i] = null;
+                    if ($labaRugi && $r['induk'] !== null && $r['peran'] === 'DETAIL') {
+                        $pindah[$r['induk']][] = [$w === null, abs($v ?? $w)];
+                    }
+                }
+            }
+            unset($r);
+            // Akun sekelompok yang menampung pindahan itu: angka sejak awal tahunnya menyusut, atau melonjak sebesar akun yang hilang (premi asuransi BBRI 2025).
+            // Hanya untuk laba rugi: di arus kas, penerimaan dan pembayaran memang wajar muncul di satu kuartal saja.
+            foreach ($baris as $k => &$r) {
+                $v = $kini[$k]['v'] ?? null;
+                $w = $lalu[$k]['v'] ?? null;
+                if ($r['peran'] !== 'DETAIL' || !$v || !$w || !isset($pindah[$r['induk'] ?? ''])) {
+                    continue;
+                }
+                $selisih = $v - $w;
+                foreach ($pindah[$r['induk']] as [$muncul, $besar]) {
+                    if ($muncul ? $selisih * $w < 0 && abs($selisih) <= $besar : $selisih * $v > 0 && abs($selisih) >= $besar && $besar >= abs($selisih) / 4) {
+                        $r['tahan'][$i] = 'pindah';
+                        $r['nilai'][$i] = null;
+                    }
+                }
+            }
+            unset($r);
+        }
+    }
+
     /** Neraca dan saldo kas memakai kurs penutupan, laba rugi dan arus kas memakai kurs rata-rata selama periodenya. */
     private function kurs(array $t, array $p, ?string $saat): float
     {
@@ -433,7 +482,7 @@ class PembacaLaporan
     {
         $pakai = [];
         foreach ($baris as $k => $r) {
-            if (array_filter($r['nilai'], fn ($v) => $v !== null && $v != 0)) {
+            if ($r['tahan'] || array_filter($r['nilai'], fn ($v) => $v !== null && $v != 0)) {
                 for ($n = $k; $n !== null && isset($baris[$n]) && !isset($pakai[$n]); $n = $baris[$n]['induk']) {
                     $pakai[$n] = true;
                 }
@@ -463,12 +512,19 @@ class PembacaLaporan
             }
             $total = array_values(array_filter($anak[$k], fn ($a) => $baris[$a]['peran'] === 'TOTAL'));
             if ($total) {
-                $baris[$k]['nilai'] = $baris[end($total)]['nilai'];
+                $baris[$k] = ['nilai' => $baris[end($total)]['nilai'], 'tahan' => $baris[end($total)]['tahan'], 'mentah' => $baris[end($total)]['mentah']] + $baris[$k];
                 $baris[$k]['dihitung'] = 'jumlah';
             } elseif (!array_filter($anak[$k], fn ($a) => $baris[$a]['eps'])) {
                 foreach ($baris[$k]['nilai'] as $i => $_) {
-                    $isi = array_filter(array_map(fn ($a) => ($v = $baris[$a]['nilai'][$i]) === null ? null : ($baris[$a]['kurang'] ? -$v : $v), $anak[$k]), fn ($v) => $v !== null);
-                    $baris[$k]['nilai'][$i] = $isi ? array_sum($isi) : null;
+                    // Pindahan di dalam kelompok saling menutup, jadi jumlahnya tetap benar selama kelompok itu ada di kedua laporan.
+                    $isi = array_filter(array_map(fn ($a) => ($v = $baris[$a]['mentah'][$i]) === null ? null : ($baris[$a]['kurang'] ? -$v : $v), $anak[$k]), fn ($v) => $v !== null);
+                    $baris[$k]['nilai'][$i] = $baris[$k]['mentah'][$i] = $isi ? array_sum($isi) : null;
+                    $sebab = array_map(fn ($a) => $baris[$a]['mentah'][$i] == 0 ? null : ($baris[$a]['tahan'][$i] ?? 'ada'), $anak[$k]);
+                    $sebab = array_values(array_unique(array_filter($sebab)));
+                    if (count($sebab) === 1 && in_array($sebab[0], ['lalu', 'kini'], true)) {
+                        $baris[$k]['tahan'][$i] = $sebab[0];
+                        $baris[$k]['nilai'][$i] = null;
+                    }
                 }
                 $baris[$k]['dihitung'] = 'rincian';
             }
@@ -514,7 +570,7 @@ class PembacaLaporan
             $dasar = $pos && count($pos) < 3 ? mb_strtolower(implode(' dan ', array_map(fn ($k) => $baris[$k]['label'], $pos))) : 'jumlah pos pendapatan';
             for ($i = 0; $i < $n; $i++) {
                 $isi = array_filter(array_map(fn ($k) => $baris[$k]['nilai'][$i], $pos), fn ($v) => $v !== null);
-                $pendapatan[$i] = $isi ? array_sum($isi) : null;
+                $pendapatan[$i] = $isi && !array_filter($pos, fn ($k) => isset($baris[$k]['tahan'][$i])) ? array_sum($isi) : null;
             }
         }
 

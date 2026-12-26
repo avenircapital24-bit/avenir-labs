@@ -221,6 +221,7 @@ class DynamicFinancialStatementService
         }
         $ada = $baru ? $identitas() : $ada;
 
+        // Waktu simpan cukup dicatat di fs_filings, tidak diulang di tiap baris dan angka.
         foreach (array_chunk(array_keys($susunan), 100) as $nomor) {
             DB::table('fs_source_lines')->insert(array_map(fn ($n) => [
                 'filing_sheet_id' => $sheetId,
@@ -231,7 +232,7 @@ class DynamicFinancialStatementService
                 'line_role' => $susunan[$n]['peran'],
                 'raw_indent' => (int)$baris[$n]['raw_indent'],
                 'account_identity_id' => $ada[$susunan[$n]['kunci']] ?? null,
-            ] + $waktu, $nomor));
+            ], $nomor));
         }
         $id = DB::table('fs_source_lines')->where('filing_sheet_id', $sheetId)->pluck('id', 'source_row');
         foreach (collect($susunan)->filter(fn ($s) => $s['induk'] !== null)->map(fn ($s, $n) => $s + ['baris' => $n])->groupBy('induk') as $induk => $anak) {
@@ -266,7 +267,7 @@ class DynamicFinancialStatementService
                     'unit_family' => $f['unit_family'] ?? 'MONETARY',
                     'source_scale' => $f['source_scale'] ?? 1,
                     'fact_status' => $f['fact_status'] ?? 'VALID',
-                ] + $waktu;
+                ];
             }
         }
         foreach (array_chunk($fakta, 50) as $potong) {

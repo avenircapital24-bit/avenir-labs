@@ -6,6 +6,7 @@ use App\Services\DynamicFinancialStatementService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
@@ -17,6 +18,9 @@ use Illuminate\Support\Facades\Storage;
 class PengisiLaporan
 {
     public const MAKS_COBA = 3;
+    /** Ruang database per file, diukur di MariaDB 10.11 dengan 110 file: 160 KB. */
+    private const BYTE_PER_FILE = 165 * 1024;
+    private const TANDA_PENUH = 'laporan_keuangan_isi_berhenti';
     private const NAMA = '/FinancialStatement-(\d{4})-(Tahunan|III|II|I)-([A-Z0-9]+)\.xlsx$/i';
 
     public function __construct(private DynamicFinancialStatementService $layanan) {}
@@ -50,12 +54,67 @@ class PengisiLaporan
         return $hasil;
     }
 
+    /**
+     * Demo dan Live satu server, jadi pengisian ini tidak boleh menghabiskan disknya. Diperiksa sebelum tiap file.
+     * Berhenti kalau sisa disk di bawah batas, atau tabel fs_* sudah melewati jatahnya. Antrean dikerjakan dari laporan terbaru,
+     * jadi yang tertinggal adalah periode paling lama. Lanjut sendiri begitu ruangnya ada lagi.
+     */
+    public function alasanBerhenti(int $tambahan = 0): ?string
+    {
+        $batas = (float) config('services.laporan_keuangan.sisa_disk_gb') * 1024 ** 3;
+        $sisa = $this->sisaDisk();
+        if ($sisa !== null && $sisa - $tambahan < $batas) {
+            return sprintf('sisa disk %.1f GB, batasnya %.1f GB', $sisa / 1024 ** 3, $batas / 1024 ** 3);
+        }
+        $jatah = (float) config('services.laporan_keuangan.jatah_gb') * 1024 ** 3;
+        $pakai = $this->ukuranTabel();
+
+        return $pakai > $jatah ? sprintf('tabel laporan keuangan sudah %.1f GB, jatahnya %.1f GB', $pakai / 1024 ** 3, $jatah / 1024 ** 3) : null;
+    }
+
+    /** Sisa disk paling kecil di antara folder aplikasi, folder sementara, dan folder data MySQL kalau terbaca dari sini. */
+    private function sisaDisk(): ?float
+    {
+        $folder = [storage_path(), sys_get_temp_dir()];
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) && in_array(config('database.connections.' . DB::getDefaultConnection() . '.host'), ['127.0.0.1', 'localhost', '::1'], true)) {
+            $folder[] = (string) (DB::selectOne('select @@datadir as d')->d ?? '');
+        }
+        $sisa = array_filter(array_map(fn ($f) => $f === '' ? false : @disk_free_space($f), $folder), fn ($n) => $n !== false);
+
+        return $sisa ? (float) min($sisa) : null;
+    }
+
+    /** Statistik ukuran di MySQL 8 bisa terlambat sehari, jadi dibandingkan juga dengan perkiraan dari jumlah file. */
+    private function ukuranTabel(): float
+    {
+        $kira = (float) DB::table('fs_filings')->count() * self::BYTE_PER_FILE;
+        if (!in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return $kira;
+        }
+
+        return max($kira, (float) DB::selectOne("select coalesce(sum(data_length + index_length), 0) as n from information_schema.tables where table_schema = database() and table_name like 'fs\\_%'")->n);
+    }
+
+    public function sedangBerhenti(): bool
+    {
+        return Cache::has(self::TANDA_PENUH);
+    }
+
     /** Kerjakan antrean sampai waktunya habis. */
     public function kerjakan(int $detik, ?string $kode = null, ?callable $kabar = null): array
     {
         $selesai = microtime(true) + $detik;
         $hitung = ['ok' => 0, 'exists' => 0, 'gagal' => 0];
         while (microtime(true) < $selesai) {
+            if ($sebab = $this->alasanBerhenti()) {
+                if (Cache::add(self::TANDA_PENUH, $sebab, now()->addDay())) {
+                    Log::warning("Pengisian laporan keuangan berhenti: {$sebab}.");
+                }
+                $kabar && $kabar("Berhenti: {$sebab}.");
+
+                return $hitung + ['sisa' => $this->sisa(), 'berhenti' => $sebab];
+            }
+            Cache::forget(self::TANDA_PENUH);
             $item = DB::table('fs_fill_items')->where('status', 'menunggu')->when($kode, fn ($q) => $q->where('kode', $kode))
                 ->orderByRaw("case when sumber = 'drive' then 1 else 0 end")->orderByDesc('urutan')->orderBy('id')->first();
             if (!$item) {
@@ -85,7 +144,8 @@ class PengisiLaporan
         $masuk = fn (string $jalur, ?string $alamat = null, ?string $nama = null) => $this->layanan->ingestXlsx($jalur, $nama ?? $item->nama_file, null, true, $alamat, janganTimpa: true);
 
         if ($item->sumber === 'unggahan') {
-            return is_file($item->kunci) ? $masuk($item->kunci) : ['status' => 'error', 'message' => 'File sudah tidak ada di server.'];
+            // Filenya sudah ada di server ini, jadi tidak disalin lagi ke fs-immutable.
+            return is_file($item->kunci) ? $masuk($item->kunci, $this->jalurLokal($item->kunci)) : ['status' => 'error', 'message' => 'File sudah tidak ada di server.'];
         }
         if ($item->sumber === 'dokumen') {
             $uri = (string) DB::table('fs_source_documents')->where('id', $item->kunci)->value('storage_uri');
@@ -100,6 +160,13 @@ class PengisiLaporan
         }
 
         return $this->bongkar($item->kunci, $masuk);
+    }
+
+    private function jalurLokal(string $jalur): ?string
+    {
+        $akar = rtrim(Storage::disk('local')->path(''), '/') . '/';
+
+        return str_starts_with($jalur, $akar) ? substr($jalur, strlen($akar)) : null;
     }
 
     private function unduh(string $alamat, callable $lalu): array
@@ -128,7 +195,7 @@ class PengisiLaporan
         // Isinya tidak disalin ke server, cukup dicatat dari arsip mana asalnya.
         $disk = Storage::disk('s3');
         $ukuran = $disk->size($jalurR2);
-        if (disk_free_space(sys_get_temp_dir()) < 2 * $ukuran + 2 * 1024 ** 3) {
+        if ($this->alasanBerhenti(2 * $ukuran)) {
             return ['status' => 'error', 'message' => 'Ruang disk tidak cukup untuk membuka arsip.'];
         }
         $tmp = tempnam(sys_get_temp_dir(), 'fs_zip_');

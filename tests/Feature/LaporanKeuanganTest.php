@@ -19,7 +19,7 @@ class LaporanKeuanganTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_11_17_090000_create_dynamic_financial_statement_tables', '2026_12_26_120000_create_fs_fill_items_table'] as $m) {
+        foreach (['2026_11_17_090000_create_dynamic_financial_statement_tables', '2026_12_26_120000_create_fs_fill_items_table', '2026_12_26_130000_drop_unused_fs_indexes'] as $m) {
             (require database_path("migrations/{$m}.php"))->up();
         }
         Storage::fake('local');
@@ -142,6 +142,52 @@ class LaporanKeuanganTest extends TestCase
         [$periode, , $l] = $this->baris('kuartalan', 'income');
         $this->assertSame([], $periode);
         $this->assertSame([['label' => '2Q26', 'butuh' => '1Q26'], ['label' => '2Q25', 'butuh' => '1Q25']], $l['kosong']);
+    }
+
+    public function test_akun_yang_hanya_ada_di_satu_laporan_tidak_punya_angka_kuartal(): void
+    {
+        $this->masukkan(2026, 'I', $this->isiFile(1));
+        $this->masukkan(2026, 'II', $this->isiFile(3, 75));
+        $baris = fn (string $q, string $kunci) => DB::table('fs_fact_values as v')->join('fs_source_lines as l', 'l.id', '=', 'v.source_line_id')
+            ->join('fs_account_identities as i', 'i.id', '=', 'l.account_identity_id')->join('fs_filing_sheets as s', 's.id', '=', 'l.filing_sheet_id')->join('fs_filings as f', 'f.id', '=', 's.filing_id')
+            ->where('f.quarter', $q)->where('i.stable_key', $kunci)->where('v.is_comparative', false)->pluck('v.id');
+        // Beban umum baru dipisahkan di 6M, penjualan tidak lagi berdiri sendiri di 6M.
+        DB::table('fs_fact_values')->whereIn('id', $baris('Q1', 'beban_umum_dan_administrasi'))->delete();
+        DB::table('fs_fact_values')->whereIn('id', $baris('Q2', 'penjualan_dan_pendapatan_usaha'))->delete();
+
+        [, $laba] = $this->baris('kuartalan', 'income');
+        $this->assertNull($laba['beban_umum_dan_administrasi']['nilai'][0], 'angka enam bulan tidak boleh tampil sebagai 2Q26');
+        $this->assertSame('lalu', $laba['beban_umum_dan_administrasi']['tahan'][0]);
+        $this->assertNull($laba['penjualan_dan_pendapatan_usaha']['nilai'][0], 'akun yang hilang tidak boleh menjadi angka minus');
+        $this->assertSame('kini', $laba['penjualan_dan_pendapatan_usaha']['tahan'][0]);
+        $this->assertNotNull($laba['jumlah_laba_rugi']['nilai'][0]);
+        $this->assertArrayNotHasKey('tahan', $laba['jumlah_laba_rugi']);
+
+        [, $kumulatif] = $this->baris('kumulatif', 'income');
+        $this->assertNotNull($kumulatif['beban_umum_dan_administrasi']['nilai'][0], 'angka sejak awal tahun tetap ada');
+    }
+
+    public function test_pengisian_berhenti_sendiri_kalau_ruang_server_tidak_cukup(): void
+    {
+        config(['services.laporan_keuangan.folder_drive' => '', 'filesystems.disks.s3.key' => null]);
+        Storage::disk('local')->makeDirectory('financial-ratios-uploads');
+        copy($this->xlsx('satu.xlsx', $this->info(2026, 'I'), $this->isiFile(1)), Storage::disk('local')->path('financial-ratios-uploads/FinancialStatement-2026-I-UJIX.xlsx'));
+        $pengisi = app(PengisiLaporan::class);
+        $pengisi->daftar();
+
+        config(['services.laporan_keuangan.sisa_disk_gb' => 1e9]);
+        $hasil = $pengisi->kerjakan(20);
+        $this->assertStringContainsString('sisa disk', $hasil['berhenti']);
+        $this->assertSame([0, 1], [DB::table('fs_filings')->count(), $hasil['sisa']]);
+        $this->withoutMiddleware()->getJson('/api/terminal/laporan-keuangan/UJIX')->assertJson(['ada_xlsx' => false, 'isi_berhenti' => true]);
+
+        config(['services.laporan_keuangan.sisa_disk_gb' => 0]);
+        $this->assertSame(1, $pengisi->kerjakan(20)['ok'], 'lanjut sendiri begitu ruangnya ada');
+        $this->assertFalse($pengisi->sedangBerhenti());
+        $this->assertSame('financial-ratios-uploads/FinancialStatement-2026-I-UJIX.xlsx', DB::table('fs_source_documents')->value('storage_uri'), 'unggahan admin tidak disalin dua kali');
+
+        config(['services.laporan_keuangan.jatah_gb' => 0]);
+        $this->assertStringContainsString('jatahnya', $pengisi->alasanBerhenti());
     }
 
     public function test_pembulatan_yang_salah_tulis_dan_laba_per_saham_yang_ikut_dibagi_diluruskan(): void

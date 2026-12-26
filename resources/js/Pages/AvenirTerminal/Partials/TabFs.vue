@@ -106,6 +106,19 @@ const kosong = (b, i) => b.nilai[i] === null || b.nilai[i] === undefined;
 const kelas = b => ({ 'row-bold': b.peran === 'HEADING' && b.lvl < 2, 'row-highlight': b.peran === 'TOTAL', 'row-parent': punyaAnak.value.has(b.k), 'fs-pecahan': punyaAnak.value.has(b.k) && b.lvl >= 2 && b.dihitung !== 'jumlah', 'sub-row': b.peran === 'DETAIL' && b.lvl > 0 });
 
 // ---- asal angka, dibuka dengan mengetuk angkanya ----
+/** Angka kuartal yang tidak bisa dipisahkan karena akunnya hanya ada di salah satu dari dua laporan yang diselisihkan. */
+function lihatSebab(b, i) {
+  const p = kolom.value[i], [kini, lalu] = p.dari;
+  rinci.value = {
+    nama: b.nama, periode: p.label, nilai: 'Tidak ditampilkan',
+    asal: {
+      lalu: `Akun ini belum ada di laporan ${lalu}, baru muncul di laporan ${kini}. Selisihnya akan terbaca sebagai angka satu kuartal, padahal bisa jadi angka sejak awal tahun.`,
+      kini: `Akun ini ada di laporan ${lalu}, tapi tidak ada lagi di laporan ${kini}. Mungkin digabung ke akun lain atau berganti nama.`,
+      pindah: `Sebagian isi akun ini berpindah ke atau dari akun lain di kelompok yang sama antara laporan ${lalu} dan ${kini}.`,
+    }[b.tahan[i]],
+    file: [p.file, p.file_lalu].filter(Boolean), sel: 'Angka sejak awal tahun ada di pilihan Kumulatif.', kurs: '',
+  };
+}
 function lihatAsal(b, i) {
   if (kosong(b, i)) return;
   const p = kolom.value[i], nomor = b.sel?.[i], v = b.nilai[i], asli = perSaham(b) ? angka(v, 5) : angka(v, 0);
@@ -126,6 +139,8 @@ const catatan = computed(() => {
   if (isian.length) c.push(`Sel yang kosong di file ${isian.join(', ')} diisi dari laporan setahun sesudahnya.`);
   const lepas = kolom.value.filter(p => p.tidak_pas && p.kolom === 'B').map(p => p.label);
   if (lepas.length) c.push(`Rincian ${lepas.slice(0, 4).join(', ')} di filenya tidak lengkap atau tidak pas dengan jumlahnya.`);
+  const tahan = kolom.value.filter((_, i) => laporan.value.baris.some(b => b.tahan?.[i])).map(p => p.label);
+  if (tahan.length) c.push(`n/a: akunnya hanya ada di salah satu laporan yang diselisihkan (${tahan.join(', ')}), jadi angka kuartalnya tidak ditampilkan.${jenis.value === 'income' ? ' Akun lain di kuartal itu bisa ikut bergeser kalau isinya dipindah, tapi jumlah labanya tetap.' : ''} Angka sejak awal tahun ada di Kumulatif.`);
   if (k.length) c.push(`${k.slice(0, 3).map(p => p.label).join(', ')} belum bisa dihitung, laporan ${k.slice(0, 3).map(p => p.butuh).join(', ')} belum ada.`);
   for (const t of x) c.push(`Neraca ${kolom.value[t.i]?.label} di filenya selisih ${uang(Math.abs(t.selisih))}.`);
   if (mode.value === 'percent') c.push(`Persen dari ${dasarPersen.value}.`);
@@ -250,7 +265,8 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
         </div>
 
         <div v-else-if="!kolom.length" class="nodata">
-          <template v-if="data?.sedang_dimasukkan">Laporan keuangan {{ kode }} sedang dimasukkan<span>Filenya sudah ada di arsip. Coba buka lagi nanti.</span></template>
+          <template v-if="data?.isi_berhenti">Laporan keuangan {{ kode }} belum masuk<span>Filenya sudah ada di arsip, tapi pengisiannya berhenti karena ruang penyimpanan server hampir penuh.</span></template>
+          <template v-else-if="data?.sedang_dimasukkan">Laporan keuangan {{ kode }} sedang dimasukkan<span>Filenya sudah ada di arsip. Coba buka lagi nanti.</span></template>
           <template v-else-if="data?.ada_xlsx">Belum ada angka {{ periode }} untuk {{ kode }}<span>Pilih periode lain. {{ catatan.join(' ') }}</span></template>
           <template v-else>Laporan keuangan {{ kode }} belum ada<span>File xlsx resminya dari IDX belum masuk, jadi tidak ada angka yang ditampilkan.</span></template>
         </div>
@@ -273,7 +289,8 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
                     </span>
                   </td>
                   <td v-for="(p, i) in kolom" :key="p.kunci" :class="{ neg: merah(b, i), 'fs-kosong': kosong(b, i) }">
-                    <button v-if="isi(b, i)" type="button" class="fs-angka" @click.stop="lihatAsal(b, i)">{{ isi(b, i) }}</button>
+                    <button v-if="b.tahan?.[i]" v-show="b.dihitung !== 'jumlah' || !terbuka(b)" type="button" class="fs-angka fs-tahan" :aria-label="`${b.nama} ${p.label} tidak ditampilkan, lihat alasannya`" @click.stop="lihatSebab(b, i)">n/a</button>
+                    <button v-else-if="isi(b, i)" type="button" class="fs-angka" @click.stop="lihatAsal(b, i)">{{ isi(b, i) }}</button>
                     <template v-else-if="b.peran !== 'HEADING'">-</template>
                   </td>
                 </tr>
@@ -579,8 +596,13 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
 .fs-table td.neg .fs-angka {
   color: var(--red, #ff5252);
 }
-.fs-kosong {
+.fs-kosong,
+.fs-tahan {
   color: var(--text-dim);
+}
+.fs-tahan {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 .fs-ganti {
   opacity: 0.5;
@@ -596,6 +618,11 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
   line-height: 1.5;
   color: var(--text-dim);
 }
+/* Kolom nama akun tetap di tempatnya saat tabel digeser; latarnya harus pekat supaya angka di bawahnya tidak tembus. */
+#v-fs .fs-table tbody td:first-child {
+  --warna: transparent;
+  background: linear-gradient(var(--warna), var(--warna)), var(--tr-muka, var(--panel)) !important;
+}
 @media (min-width: 768px) {
   .fs-table-wrapper {
     max-height: min(78vh, 900px);
@@ -609,6 +636,30 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
   }
   .fs-table thead th.col-item {
     z-index: 3;
+  }
+  #v-fs .fs-table tbody td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-shadow: inset -1px 0 var(--border);
+  }
+  #v-fs .fs-table tbody .row-highlight td:first-child {
+    --warna: rgba(0, 200, 120, 0.04);
+  }
+  html[data-theme="dark"] #v-fs .fs-table tbody .sub-row td:first-child {
+    --warna: rgba(0, 0, 0, 0.2);
+  }
+  #v-fs .fs-table tbody tr:hover td:first-child {
+    --warna: rgba(125, 140, 135, 0.08);
+  }
+  #v-fs .fs-table tbody td:first-child:last-child {
+    position: static;
+    box-shadow: none;
+  }
+}
+@media (min-width: 768px) and (max-width: 1100px) {
+  .fs-nama {
+    max-width: 300px;
   }
 }
 @media (max-width: 767px) {
