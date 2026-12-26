@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\InvezgoApiService;
@@ -29,9 +30,24 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                             {--start=    : Start date range (YYYY-MM-DD).}
                             {--end=      : End date range (YYYY-MM-DD). Default: hari ini / kemarin.}
                             {--market=RG : Jenis pasar (RG, NG, TN). Default: RG (Hemat Token).}
-                            {--fresh     : Hapus data lama untuk range yang dipilih sebelum re-fetch.}';
+                            {--fresh     : Hapus data lama untuk range yang dipilih sebelum re-fetch.}
+                            {--bangun-ulang : Bangun ulang data Flow Terminal kalau ada baris yang masuk, walau sebagian emiten galat.}
+                            {--lewati-kosong : Dipakai jadwal: lewati emiten yang hari ini sudah berkali-kali kosong. Tarikan manual selalu menanyakan lagi.}
+                            {--kabari-mulai= : Mulai jam ini (HH:MM WIB), kirim kabar kalau datanya masih belum lengkap.}';
 
     protected $description = 'Sync data Broker Summary dari Invezgo API ke tabel broker_summaries.';
+
+    /**
+     * Jawaban kosong berturut-turut sebelum satu tanggal dianggap belum terbit.
+     * Hanya dipakai selama tanggal itu belum punya satu baris pun.
+     */
+    public const BATAS_KOSONG = 20;
+
+    /**
+     * Kalau tanggalnya sudah terbit, jadwal menanyakan emiten yang tetap kosong paling banyak sekian kali
+     * sehari, ditambah sekali di percobaan terakhir. Tarikan manual tidak dibatasi.
+     */
+    public const BATAS_TANYA_KOSONG = 3;
 
     /**
      * Filter keluar kode waran dan indeks yang tidak memiliki broker summary di Invezgo.
@@ -84,6 +100,9 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $market = 'RG';
         }
         $fresh       = $this->option('fresh');
+        $mulaiKabar  = $this->option('kabari-mulai');
+        $terakhir    = $mulaiKabar && now()->timezone('Asia/Jakarta')->format('H:i') >= $mulaiKabar;
+        $lewati      = $this->option('lewati-kosong') && !$terakhir;
 
         // ── Tentukan date range ─────────────────────────────────────────────────
         if ($date) {
@@ -143,10 +162,17 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
         $errors          = 0;
         $inserted        = 0;
         $totalRequests   = 0;
+        $sudahTerbit     = [];
+        $pernahKosong    = [];
+        $lewatKosong     = 0;
+        $kosongBeruntun  = [];
+        $belumTerbit     = [];
 
         // Build list of tasks per (code, dStr)
         $tasks = [];
         foreach ($dates as $dStr) {
+            $sudahTerbit[$dStr]  = DB::table('broker_summaries')->where('date', $dStr)->where('market', $market)->exists();
+            $pernahKosong[$dStr] = Cache::get("broksum_kosong_{$dStr}_{$market}", []);
             $tradedQuery = DB::table('stock_prices')
                 ->where('date', $dStr)
                 ->where('volume', '>', 0);
@@ -187,6 +213,11 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $dStr = $task['date'];
             $bar->setMessage("{$code} ({$dStr})");
 
+            if (isset($belumTerbit[$dStr])) {
+                $bar->advance();
+                continue;
+            }
+
             if (!$fresh) {
                 // Pre-check data lokal: Jika data broker summary tanggal & market tersebut sudah ada, skip request API
                 $alreadyExistsQ = DB::table('broker_summaries')
@@ -201,6 +232,13 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
 
                 if ($alreadyExists) {
                     $skippedExisting++;
+                    $bar->advance();
+                    continue;
+                }
+
+                // Jadwal melewati emiten yang sudah berkali-kali kosong hari ini, kecuali di percobaan terakhir
+                if ($lewati && ($pernahKosong[$dStr][$code] ?? 0) >= self::BATAS_TANYA_KOSONG) {
+                    $lewatKosong++;
                     $bar->advance();
                     continue;
                 }
@@ -235,6 +273,15 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                         if (in_array($status, [401, 429], true) || $beforeRequests === $invezgoApi->getRequestCount()) break;
                     } else {
                         $skipped++;
+                        if ($sudahTerbit[$dStr]) {
+                            $pernahKosong[$dStr][$code] = ($pernahKosong[$dStr][$code] ?? 0) + 1;
+                        } else {
+                            // Invezgo belum menerbitkan tanggal ini: berhenti bertanya supaya token tidak habis untuk jawaban kosong
+                            $kosongBeruntun[$dStr] = ($kosongBeruntun[$dStr] ?? 0) + 1;
+                            if ($kosongBeruntun[$dStr] >= self::BATAS_KOSONG) {
+                                $belumTerbit[$dStr] = true;
+                            }
+                        }
                     }
                     continue;
                 }
@@ -261,6 +308,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
 
                 $inserted += count($rows);
                 $success++;
+                $sudahTerbit[$dStr] = true;
 
             } catch (\Throwable $e) {
                 $errors++;
@@ -284,10 +332,32 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                 ['Sukses (Ada Data)',            $success],
                 ['Sudah Ada Lokal (Skipped)',    $skippedExisting],
                 ['Emiten Suspensi/Kosong (Skip)',$skipped],
+                ['Kosong Berulang (Dilewati)',   $lewatKosong],
                 ['Error',                        $errors],
                 ['Total Baris Di-upsert',        number_format($inserted)],
             ]
         );
+
+        if ($belumTerbit) {
+            $this->warn('Data belum terbit di Invezgo untuk ' . implode(', ', array_keys($belumTerbit)) . ': ' . self::BATAS_KOSONG . ' emiten berturut-turut kosong, sisanya tidak ditanyakan.');
+        }
+
+        foreach ($pernahKosong as $dStr => $daftar) {
+            if ($daftar) {
+                Cache::put("broksum_kosong_{$dStr}_{$market}", $daftar, now()->addDay());
+            }
+        }
+
+        // Tarikan semua emiten baru disebut berhasil kalau tiap tanggalnya lengkap
+        $kurang = [];
+        if (empty($userTickers)) {
+            foreach ($dates as $dStr) {
+                if (isset($belumTerbit[$dStr]) || !$sudahTerbit[$dStr] || self::needsSyncForDate($dStr, $market)) {
+                    $kurang[] = $dStr;
+                }
+            }
+        }
+        $adaIsi = count(array_filter($sudahTerbit)) > 0;
 
         // ── Invalidate Cache Flow Terminal agar langsung muncul di web ──────────
         if ($inserted > 0) {
@@ -306,7 +376,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                     'endpoint'     => '/analysis/summary/stock/batch',
                     'status'       => ($invezgoApi->getConsecutive401Count() > 0)
                         ? 'unauthorized'
-                        : (($invezgoApi->getConsecutive429Count() > 0) ? 'rate_limited' : ($errors > 0 ? 'error' : 'success')),
+                        : (($invezgoApi->getConsecutive429Count() > 0) ? 'rate_limited' : ($errors > 0 ? 'error' : ($kurang ? ($adaIsi ? 'incomplete' : 'no_data') : 'success'))),
                     'credits_used' => 0, // Credits per request sudah tercatat di InvezgoApiService
                     'started_at'   => Carbon::parse($startDate)->startOfDay(),
                     'completed_at' => now(),
@@ -349,6 +419,18 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             }
         }
 
-        return $errors > 0 || $hit401 || $hit429 ? self::FAILURE : self::SUCCESS;
+        if ($kurang) {
+            $this->warn('Belum lengkap: ' . implode(', ', $kurang));
+            if ($terakhir) {
+                $quotaNotifier->kabariBelumLengkap($kurang, $market);
+            }
+        }
+
+        // Satu emiten yang galat tidak boleh menahan data emiten lain yang sudah masuk
+        if ($inserted > 0 && $this->option('bangun-ulang')) {
+            $this->call('terminal:build-data', ['--tab' => 'flow']);
+        }
+
+        return $errors > 0 || $hit401 || $hit429 || $kurang ? self::FAILURE : self::SUCCESS;
     }
 }

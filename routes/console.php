@@ -62,19 +62,18 @@ $needsBrokerSync = fn () => \App\Console\Commands\SyncBrokerSummaryFromInvezgoCo
 // 4. Sync Broker Summary dari Invezgo API otomatis setiap hari kerja (18:30 - 21:30 WIB dengan retry window)
 Schedule::command('broker:sync-from-invezgo', [
     '--date' => now()->timezone('Asia/Jakarta')->toDateString(),
-    '--market' => 'RG'
+    '--market' => 'RG',
+    '--bangun-ulang', // data Flow Terminal dibangun ulang kalau ada baris yang masuk
+    '--lewati-kosong', // yang sudah tiga kali kosong tidak ditanya lagi, kecuali di percobaan terakhir
+    '--kabari-mulai' => '21:30', // percobaan terakhir malam itu
 ])
     ->weekdays()
     ->environments(['production'])
     ->everyFifteenMinutes()
-    ->between('18:30', '21:30')
+    ->between('18:30', '21:40') // lewat sedikit dari 21:30, karena cron baru jalan beberapa detik sesudahnya
     ->timezone('Asia/Jakarta')
     ->when($needsBrokerSync)
     ->withoutOverlapping(30)
-    ->onSuccess(function () {
-        // Setelah broker summary berhasil di-sync, otomatis rebuild tab flow terminal
-        \Illuminate\Support\Facades\Artisan::call('terminal:build-data', ['--tab' => 'flow']);
-    })
     ->runInBackground();
 
 // 5. Rebuild Avenir Terminal dataset (Senin-Jumat jam 19:00 WIB, hanya jika hari bursa aktif)

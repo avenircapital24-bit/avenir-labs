@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Console\Commands\SyncBrokerSummaryFromInvezgoCommand;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -83,6 +84,51 @@ class InvezgoQuotaNotificationService
         ];
     }
 
+    private function sudahDikabarkan(array $quota): bool
+    {
+        return DB::table('api_sync_logs')
+            ->where('provider', 'invezgo')
+            ->where('endpoint', '/quota-alert')
+            ->where('created_at', '>=', now()->startOfDay())
+            ->where('error_message', 'like', "%Status: {$quota['status_label']}.%")
+            ->exists();
+    }
+
+    /** Kabar malam hari kalau broker summary satu tanggal masih kurang sesudah percobaan terakhir. */
+    public function kabariBelumLengkap(array $tanggal, string $market = 'RG'): bool
+    {
+        $token = 0;
+        $rincian = array_map(function ($t) use ($market, &$token) {
+            $aktif = DB::table('stock_prices')->where('date', $t)->where('volume', '>', 0)->distinct()->pluck('kode')
+                ->filter(fn ($k) => SyncBrokerSummaryFromInvezgoCommand::isSyncableStockCode((string) $k));
+            $masuk = DB::table('broker_summaries')->where('date', $t)->where('market', $market)->distinct()->pluck('kode');
+            $kurang = $aktif->diff($masuk)->count();
+            $token += $kurang;
+
+            return "{$t}: " . ($aktif->count() - $kurang) . " dari {$aktif->count()} emiten";
+        }, $tanggal);
+        Log::alert('BROKSUM_BELUM_LENGKAP: ' . implode('; ', $rincian));
+
+        $botToken = config('services.telegram.bot_token');
+        $chatId = config('services.telegram.chat_id');
+        if (empty($botToken) || empty($chatId)) {
+            return false;
+        }
+
+        try {
+            return Http::asForm()->timeout(10)->post("https://api.telegram.org/bot{$botToken}/sendMessage", [
+                'chat_id' => $chatId,
+                'parse_mode' => 'HTML',
+                'text' => "⚠️ <b>BROKER SUMMARY BELUM LENGKAP</b>\n\n" . implode("\n", $rincian)
+                    . "\n\nPercobaan otomatis malam ini sudah selesai. Ambil ulang tanggal itu dari Admin, EOD Uploads, Broker Summary. Yang sudah masuk dilewati, yang masih kosong ditanyakan lagi, paling banyak sekitar " . number_format($token, 0, ',', '.') . ' token.',
+            ])->successful();
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim kabar broker summary belum lengkap: ' . $e->getMessage());
+
+            return false;
+        }
+    }
+
     private function recommendedAction(array $quota): string
     {
         return match ($quota['status']) {
@@ -106,6 +152,15 @@ class InvezgoQuotaNotificationService
                 'notified' => false,
                 'quota'    => $quota,
                 'reason'   => 'Quota is safe',
+            ];
+        }
+
+        // Sinkron dicoba tiap 15 menit, jadi status yang sama cukup dikabarkan sekali sehari
+        if (!$force && $this->sudahDikabarkan($quota)) {
+            return [
+                'notified' => false,
+                'quota'    => $quota,
+                'reason'   => 'Already notified today',
             ];
         }
 
