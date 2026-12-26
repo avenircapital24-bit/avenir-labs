@@ -141,7 +141,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw-chip{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .flw-chip button{height:28px;padding:0 9px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;font-weight:600;cursor:pointer}
 .flw-zoom{display:none;margin-left:auto;align-self:center;font-size:10.5px;color:var(--text-dim)}
-@media(hover:hover) and (pointer:fine){.flw-zoom{display:block}}
+@media(hover:hover) and (pointer:fine) and (min-width:760px){.flw-zoom{display:block}}
 .flw-chip button.mati{opacity:.45;background:transparent}
 .flw select{height:30px;padding:0 8px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;max-width:100%}
 .flw-daftar{margin-top:8px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);padding:8px}
