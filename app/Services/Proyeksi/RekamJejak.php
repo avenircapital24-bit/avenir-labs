@@ -47,9 +47,9 @@ class RekamJejak
         }
         $f = AksiKorporasi::pembagi($b)[0];
         if ($f === null) {
-            return ['dilewati' => 'Harga berubah karena aksi korporasi yang tidak bisa disetarakan'] + $kosong;
+            return ['dilewati' => 'Ada lompatan harga yang perlu dicek, mungkin aksi korporasi'] + $kosong;
         }
-        $nyata = round((float) $akhir->close * self::skala((float) $hasil['harga'], $b[0]['c'] / $f), 2);
+        $nyata = round((float) $akhir->close * self::skala((float) $hasil['harga'], $b[0]['c'], $f), 2);
         $gerak = $nyata / $hasil['harga'] - 1;
         $datar = Teknikal::datar($hasil['sigma'], $h['sesi']);
 
@@ -61,10 +61,13 @@ class RekamJejak
         ];
     }
 
-    /** Berapa kali harga waktu proyeksi dibuat dibanding harga yang sama di skala sekarang. 1 kalau tidak ada split. */
-    public static function skala(float $dulu, float $kini): float
+    /**
+     * Berapa kali harga waktu proyeksi dibuat dibanding harga yang sama di skala sekarang. 1 kalau tidak ada aksi korporasi.
+     * $kini harga hari itu yang tersimpan sekarang, $pembagi hasil AksiKorporasi. Selisih besar tanpa pembagi berarti riwayatnya sudah disesuaikan sumbernya.
+     */
+    public static function skala(float $dulu, float $kini, float $pembagi): float
     {
-        return AturanBursa::janggal($dulu, $kini) || AturanBursa::janggal($kini, $dulu) ? $dulu / $kini : 1.0;
+        return abs($pembagi - 1) > 0.01 || abs($dulu / $kini - 1) > 0.05 ? $dulu * $pembagi / $kini : 1.0;
     }
 
     /** @return list<array> satu baris per horizon */

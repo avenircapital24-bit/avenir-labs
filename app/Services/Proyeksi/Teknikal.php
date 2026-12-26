@@ -65,7 +65,7 @@ class Teknikal
         $b = $setara;
         $n = count($b);
         if ($n < config('proyeksi.min_sesi')) {
-            return ['ok' => false, 'sebab' => isset($putus) ? 'Harga lamanya belum disesuaikan dengan aksi korporasi' : 'Riwayat harganya belum cukup'];
+            return ['ok' => false, 'sebab' => isset($putus) ? 'Ada lompatan harga yang perlu dicek, mungkin aksi korporasi' : 'Riwayat harganya belum cukup'];
         }
         $c = array_column($b, 'c');
         $harga = end($c);

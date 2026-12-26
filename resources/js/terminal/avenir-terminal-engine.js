@@ -3629,14 +3629,11 @@ function heroFor(code){
   const volArrCheck = D ? (D.vol || D.volume || []) : [];
   const isVolZeroRecent = volArrCheck.length >= 5 && volArrCheck.slice(-5).every(v => v === 0);
   const isNegativeEquity = (i && i.eq < 0) || (D && D.summary && D.summary.eq < 0);
-  const hargaKini = [D?.close?.at(-1), D?.summary?.last, i?.px].find(v => v > 0);
-  const isPennyStock = hargaKini != null && hargaKini < 50;
   const isSuspended = !!(i?.is_suspended || i?.status === 'suspended' || i?.sh === 'SUSPENDED' || D?.summary?.is_suspended);
 
   // Catatan di samping judul: hanya hal yang terbaca dari data, bukan daftar notasi khusus resmi BEI.
   const catatan = [];
   if (isNegativeEquity) catatan.push('<b>Ekuitas negatif</b> di laporan keuangan terakhir.');
-  if (isPennyStock) catatan.push('<b>Harga di bawah Rp50.</b>');
   if (isVolZeroRecent) catatan.push('<b>Tidak ada transaksi</b> dalam lima sesi terakhir di data.');
   ['heroCatatan', 'mHeroCatatan'].forEach(id => {
     const wadah = document.getElementById(id), isi = document.getElementById(id + 'Isi'); if (!wadah || !isi) return;
