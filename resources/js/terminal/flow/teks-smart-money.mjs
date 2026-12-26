@@ -89,7 +89,7 @@ export function teksSmartMoney(s) {
 
   const kd = k.g.kd, cari = x => kd.filter(q => q.endsWith(x)).slice(0, 3).map(huruf).join(', '), beli = cari('+'), jual = cari('-'), besar = kd[0];
   const takSelaras = besar && k.g.nb > 1 && k.pindah < 50 && ((k.hari === 'jual' && k.g.np > k.g.nb / 2) || (k.hari === 'beli' && k.g.np < k.g.nb / 2));
-  const kini = { nama: 'Intensitas hari ini', inti: `Aktivitas ${rasio(k.intensitas)} biasa`, nilai: k.hari === 'diam' ? 'Tidak ada transaksi big money' : `${{ beli: 'Net beli', jual: 'Net jual', seimbang: 'Seimbang' }[k.hari]} ${Math.abs(k.bp) < 0.005 ? '0%' : persenTanda(k.bp, 0)} ADV`, warna: { beli: HIJAU, jual: MERAH }[k.hari], broker: kd.slice(0, 6).map(x => ({ kode: huruf(x), beli: x.endsWith('+') })), baris: [
+  const kini = { nama: 'Intensitas hari ini', inti: `Aktivitas ${rasio(k.intensitas)} biasa`, lengkap: k.hari === 'diam' && 'Tidak ada transaksi big money', nilai: k.hari === 'diam' ? 'Tidak ada' : `${{ beli: 'Net beli', jual: 'Net jual', seimbang: 'Seimbang' }[k.hari]} ${Math.abs(k.bp) < 0.005 ? '0%' : persenTanda(k.bp, 0)} ADV`, warna: { beli: HIJAU, jual: MERAH }[k.hari], broker: kd.slice(0, 6).map(x => ({ kode: huruf(x), beli: x.endsWith('+') })), baris: [
     `Aktivitas ${rasio(k.intensitas)} biasa, ${k.g.np} dari ${k.g.nb} broker net beli`,
     `5 sesi: net ${persenTanda(k.net5, 0)} ADV`,
     beli && jual && (k.pindah >= 50 ? `±${nol(k.pindah)} lot pindah tangan antar big money (${jual} ke ${beli})` : `Penjual: ${jual}. Penampung: ${beli}`),
