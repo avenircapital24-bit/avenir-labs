@@ -125,6 +125,9 @@ class PengisiLaporan
             } catch (\Throwable $e) {
                 $r = ['status' => 'error', 'message' => $e->getMessage()];
             }
+            if ($r['status'] === 'berhenti') {
+                continue; // ruangnya habis di tengah arsip: antreannya tetap menunggu, putaran berikutnya melewati file yang sudah masuk
+            }
             $berhasil = in_array($r['status'], ['ok', 'exists'], true);
             $hitung[$berhasil ? $r['status'] : 'gagal']++;
             DB::table('fs_fill_items')->where('id', $item->id)->update([
@@ -215,6 +218,9 @@ class PengisiLaporan
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $nama = basename((string) $zip->getNameIndex($i));
                 if (str_ends_with(strtolower($nama), '.xlsx')) {
+                    if ($sebab = $this->alasanBerhenti()) {
+                        return ['status' => 'berhenti', 'message' => $sebab];
+                    }
                     file_put_contents($satu, $zip->getFromIndex($i));
                     $n[$masuk($satu, "r2:{$jalurR2}#{$nama}", $asli[$nama] ?? $nama)['status']]++;
                 }

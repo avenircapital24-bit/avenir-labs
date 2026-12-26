@@ -22,6 +22,16 @@ class SusunanBaris
         return strlen($s) > 100 ? substr($s, 0, 90) . '_' . substr(md5($s), 0, 8) : $s;
     }
 
+    /**
+     * Akun yang angka sejak awal tahunnya hanya bisa bertambah: penerimaan dan pembayaran bruto, pendapatan, beban.
+     * Yang memang bisa berbalik (selisih kurs, nilai wajar, penyisihan, pajak, laba rugi, dan nama yang memakai tanda kurung) tidak termasuk.
+     */
+    public static function hanyaBertambah(string $label): bool
+    {
+        return preg_match('/^(pendapatan|penghasilan|penjualan|penerimaan|pencairan|pembayaran|premi|klaim|beban|biaya)\b/iu', trim($label))
+            && !preg_match('/\(|komprehensif|kurs|nilai wajar|penyisihan|penurunan nilai|cadangan|pemulihan|pembalikan|pajak|laba|rugi|transaksi perdagangan|bukan operasional|non-operasional|neto|bersih/iu', $label);
+    }
+
     public static function perSaham(string $label): bool
     {
         return stripos($label, 'per saham') !== false;

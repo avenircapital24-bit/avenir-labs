@@ -29,7 +29,7 @@ class PembacaLaporan
         $mataUang = in_array($mataUang, ['IDR', 'USD'], true) ? $mataUang : null;
         $cap = DB::table('fs_filings')->where('kode', $kode)->selectRaw('count(*) as n, max(updated_at) as t')->first();
 
-        return Cache::remember("laporan_keuangan_3_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
+        return Cache::remember("laporan_keuangan_4_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
     }
 
     private function susun(string $kode, string $periode, ?string $mataUang): array
@@ -209,7 +209,7 @@ class PembacaLaporan
         return [
             'periode' => array_map(fn ($p) => $this->keterangan($p, $tabel, $jenis, $tujuan), $kolom),
             'baris' => array_values(array_map(fn ($r, $k) => ['k' => $k, 'nama' => $r['label'], 'en' => $r['en'], 'peran' => $r['peran'], 'induk' => $r['induk'], 'lvl' => $r['lvl'], 'nilai' => $r['nilai'], 'sel' => $r['sel']]
-                + ($r['kurang'] ? ['kurang' => true] : []) + (isset($r['dihitung']) ? ['dihitung' => $r['dihitung']] : []) + ($r['tahan'] ? ['tahan' => $r['tahan']] : []), $baris, array_keys($baris))),
+                + ($r['kurang'] ? ['kurang' => true] : []) + (isset($r['dihitung']) ? ['dihitung' => $r['dihitung']] : []) + ($r['tahan'] ? ['tahan' => $r['tahan']] : []) + (($r['waspada'] ?? []) ? ['waspada' => $r['waspada']] : []), $baris, array_keys($baris))),
             'grafik' => $this->grafik($jenis, $baris, count($kolom)),
             'kosong' => $kosong,
             'tidak_seimbang' => $jenis === 'balance' ? $this->tidakSeimbang($baris, $kolom) : [],
@@ -375,7 +375,8 @@ class PembacaLaporan
     /**
      * Angka kuartal hanya sah kalau akunnya ada di kedua laporan yang diselisihkan. BBCA baru memisahkan premi asuransi di laporan tahunan 2025,
      * jadi selisihnya adalah angka setahun penuh, bukan 4Q25. Sel seperti itu dikosongkan dan alasannya dikirim ke layar:
-     * 'lalu' = tidak ada di laporan sebelumnya, 'kini' = tidak ada lagi di laporan ini, 'pindah' = akun sekelompok yang isinya ikut berpindah.
+     * 'lalu' = tidak ada di laporan sebelumnya, 'kini' = tidak ada lagi di laporan ini, 'pindah' = akun sekelompok yang isinya ikut berpindah,
+     * 'susut' = angka sejak awal tahunnya turun, padahal akun seperti itu hanya bisa bertambah (premi asuransi BMRI 2025: 2,29T di 3M, 61B di 6M karena klaim dimasukkan ke sana).
      */
     private function tahanYangTidakSebanding(array &$baris, array $kolom, array $tabel, bool $labaRugi): void
     {
@@ -385,7 +386,9 @@ class PembacaLaporan
             }
             $kini = $tabel[$p['idx']]['baris'];
             $lalu = $tabel[$p['kurangi']]['baris'];
-            $pindah = [];
+            $pindah = $asing = [];
+            $susut = 0;
+            $terserap = [];
             foreach ($baris as $k => &$r) {
                 $v = $kini[$k]['v'] ?? null;
                 $w = $lalu[$k]['v'] ?? null;
@@ -395,7 +398,15 @@ class PembacaLaporan
                     if ($labaRugi && $r['induk'] !== null && $r['peran'] === 'DETAIL') {
                         $pindah[$r['induk']][] = [$w === null, abs($v ?? $w)];
                     }
+                    if ($labaRugi && $r['peran'] === 'DETAIL' && ($jenis = $this->jenisPos($r['label']))) {
+                        $asing[$jenis][] = ['akun' => $r['label'], 'nilai' => abs($v ?? $w), 'sebab' => $r['tahan'][$i], 'induk' => $r['induk']];
+                    }
+                } elseif ($r['saat'] === null && $r['peran'] === 'DETAIL' && !$r['eps'] && self::menyusut($v, $w) && SusunanBaris::hanyaBertambah($r['label'])) {
+                    $r['tahan'][$i] = 'susut';
+                    $r['nilai'][$i] = null;
+                    $susut = max($susut, abs($v - $w));
                 }
+                $r['kum'][$i] = [$v, $w];
             }
             unset($r);
             // Akun sekelompok yang menampung pindahan itu: angka sejak awal tahunnya menyusut, atau melonjak sebesar akun yang hilang (premi asuransi BBRI 2025).
@@ -410,12 +421,35 @@ class PembacaLaporan
                 foreach ($pindah[$r['induk']] as [$muncul, $besar]) {
                     if ($muncul ? $selisih * $w < 0 && abs($selisih) <= $besar : $selisih * $v > 0 && abs($selisih) >= $besar && $besar >= abs($selisih) / 4) {
                         $r['tahan'][$i] = 'pindah';
+                        $terserap[$r['induk']] = true;
                         $r['nilai'][$i] = null;
                     }
                 }
             }
             unset($r);
+            // Pos "lainnya" yang mungkin menampung akun itu saat belum, atau sudah tidak, disebut sendiri. Tidak bisa dibuktikan dari filenya, jadi angkanya tetap tampil dengan peringatan.
+            foreach ($baris as &$r) {
+                $jenis = $r['peran'] === 'DETAIL' && $r['nilai'][$i] && preg_match('/^\S+( operasional| usaha)? lainnya/iu', $r['label']) ? $this->jenisPos($r['label']) : null;
+                foreach ($jenis ? $asing[$jenis] ?? [] : [] as $a) {
+                    // Pindahannya sudah terlihat di kelompoknya sendiri, atau di akun yang menyusut.
+                    $sudahKetemu = isset($terserap[$a['induk'] ?? '']) || $a['sebab'] === 'kini' && $susut >= $a['nilai'] / 2;
+                    if (!$sudahKetemu && $a['induk'] !== $r['induk'] && $a['nilai'] >= abs($r['mentah'][$i]) * 0.02) {
+                        $r['waspada'][$i][] = ['akun' => $a['akun'], 'sebab' => $a['sebab']];
+                    }
+                }
+            }
+            unset($r);
         }
+    }
+
+    private static function menyusut(?float $v, ?float $w): bool
+    {
+        return $v !== null && $w && ($v * $w < 0 || abs($v) < abs($w));
+    }
+
+    private function jenisPos(string $label): ?string
+    {
+        return preg_match('/^(pendapatan|beban)\b/iu', $label, $m) && !preg_match('/komprehensif|pajak|bukan operasional/iu', $label) ? mb_strtolower($m[1]) : null;
     }
 
     /** Neraca dan saldo kas memakai kurs penutupan, laba rugi dan arus kas memakai kurs rata-rata selama periodenya. */
@@ -524,6 +558,25 @@ class PembacaLaporan
                     if (count($sebab) === 1 && in_array($sebab[0], ['lalu', 'kini'], true)) {
                         $baris[$k]['tahan'][$i] = $sebab[0];
                         $baris[$k]['nilai'][$i] = null;
+                    }
+                    // Kelompok yang isinya hanya akun yang menyusut ikut menyusut, jadi jumlahnya juga bukan angka satu kuartal.
+                    $kum = [null, null];
+                    foreach ($anak[$k] as $a) {
+                        foreach ([0, 1] as $n) {
+                            $x = $baris[$a]['kum'][$i][$n] ?? null;
+                            $kum[$n] = $x === null ? $kum[$n] : ($kum[$n] ?? 0) + ($baris[$a]['kurang'] ? -$x : $x);
+                        }
+                        foreach (str_contains(mb_strtolower($baris[$k]['label']), 'lainnya') ? $baris[$a]['waspada'][$i] ?? [] : [] as $x) {
+                            if (!in_array($x, $baris[$k]['waspada'][$i] ?? [], true)) {
+                                $baris[$k]['waspada'][$i][] = $x;
+                            }
+                        }
+                    }
+                    $baris[$k]['kum'][$i] = $kum;
+                    if (in_array('susut', $sebab, true) && !in_array('ada', $sebab, true) && self::menyusut(...$kum)) {
+                        $baris[$k]['tahan'][$i] = 'susut';
+                        $baris[$k]['nilai'][$i] = null;
+                        unset($baris[$k]['waspada'][$i]);
                     }
                 }
                 $baris[$k]['dihitung'] = 'rincian';

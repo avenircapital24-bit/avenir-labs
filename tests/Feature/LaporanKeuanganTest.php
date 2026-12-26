@@ -167,6 +167,48 @@ class LaporanKeuanganTest extends TestCase
         $this->assertNotNull($kumulatif['beban_umum_dan_administrasi']['nilai'][0], 'angka sejak awal tahun tetap ada');
     }
 
+    public function test_akun_yang_hanya_bisa_bertambah_tidak_tampil_minus_saat_isinya_berubah(): void
+    {
+        $this->masukkan(2026, 'I', $this->isiFile(1));
+        $isi = $this->isiFile(3, 75);
+        $isi['1312000'][0][2] = 40; // penjualan 6M lebih kecil dari 3M (100)
+        $this->masukkan(2026, 'II', $isi);
+        [, $laba] = $this->baris('kuartalan', 'income');
+        $this->assertNull($laba['penjualan_dan_pendapatan_usaha']['nilai'][0]);
+        $this->assertSame('susut', $laba['penjualan_dan_pendapatan_usaha']['tahan'][0]);
+        [, $kumulatif] = $this->baris('kumulatif', 'income');
+        $this->assertSame(40e6, $kumulatif['penjualan_dan_pendapatan_usaha']['nilai'][0]);
+
+        foreach (['Pendapatan dari premi asuransi' => true, 'Beban bunga' => true, 'Pembayaran dividen dari aktivitas pendanaan' => true, 'Pendapatan (beban) pajak' => false,
+            'Pendapatan komprehensif lainnya, setelah pajak' => false, 'Pendapatan transaksi perdagangan' => false, 'Kas dan setara kas arus kas, akhir periode' => false] as $nama => $ya) {
+            $this->assertSame($ya, SusunanBaris::hanyaBertambah($nama), $nama);
+        }
+    }
+
+    public function test_arsip_berhenti_di_tengah_dan_dilanjutkan_tanpa_mengulang(): void
+    {
+        Storage::fake('s3');
+        config(['services.laporan_keuangan.folder_drive' => '', 'filesystems.disks.s3.key' => 'uji', 'filesystems.disks.s3.bucket' => 'uji', 'services.laporan_keuangan.sisa_disk_gb' => 0]);
+        $zip = new \ZipArchive();
+        $zip->open("{$this->folder}/arsip.zip", \ZipArchive::CREATE);
+        foreach (['I' => 1, 'II' => 3] as $q => $x) {
+            $zip->addFile($this->xlsx("{$q}.xlsx", $this->info(2026, $q), $this->isiFile($x)), "FinancialStatement-2026-{$q}-UJIX.xlsx");
+        }
+        $zip->close();
+        Storage::disk('s3')->put('backups/financial-uploads/arsip.zip', file_get_contents("{$this->folder}/arsip.zip"));
+        $pengisi = app(PengisiLaporan::class);
+        $pengisi->daftar();
+
+        config(['services.laporan_keuangan.jatah_gb' => 100 / 1024 ** 2]); // cukup untuk satu file saja
+        $hasil = $pengisi->kerjakan(20);
+        $this->assertStringContainsString('jatahnya', $hasil['berhenti']);
+        $this->assertSame([1, 1, 0], [DB::table('fs_filings')->count(), $hasil['sisa'], (int) DB::table('fs_fill_items')->value('percobaan')]);
+
+        config(['services.laporan_keuangan.jatah_gb' => 3]);
+        $this->assertSame(1, $pengisi->kerjakan(20)['ok']);
+        $this->assertSame([2, 'selesai'], [DB::table('fs_filings')->count(), DB::table('fs_fill_items')->value('status')]);
+    }
+
     public function test_pengisian_berhenti_sendiri_kalau_ruang_server_tidak_cukup(): void
     {
         config(['services.laporan_keuangan.folder_drive' => '', 'filesystems.disks.s3.key' => null]);
