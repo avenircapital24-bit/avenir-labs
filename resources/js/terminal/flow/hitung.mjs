@@ -53,8 +53,8 @@ export function buka(j) {
   const grup = (j.grup ?? []).map(g => { const f = harga.ganti.length ? faktor(g.d) : 1; return f === 1 ? g : { ...g, na: g.na / f, pl: g.pl / f }; });
   const reg = {};
   for (const [k, [nama, asal, golongan]] of Object.entries(j.registri ?? {})) reg[k] = { nama, asal, golongan };
-  const rg = urai(j.broker?.hari), nego = new Map(urai(j.nego).map(s => [s.d, s.isi]));
-  const sesi = rg.map(s => (nego.has(s.d) ? { d: s.d, isi: gabung(s.isi, nego.get(s.d)) } : s));
+  const rg = urai(j.broker?.hari), [nego, lain] = [j.nego, j.lain].map(x => new Map(urai(x).map(s => [s.d, s.isi])));
+  const sesi = rg.map(s => (nego.has(s.d) || lain.has(s.d) ? { d: s.d, isi: gabung(s.isi, nego.get(s.d), lain.get(s.d)) } : s));
   return { kode: j.symbol, sesi, rg, nego, grup, reg, harga };
 }
 
@@ -65,7 +65,7 @@ function gabung(...daftar) {
 }
 
 /**
- * Pilihan pasar: 'ALL' semua, 'RG' reguler, 'NG' nego dan tunai. Pilihan investor: 'ALL', 'F' broker asing,
+ * Pilihan pasar: 'ALL' semua, 'RG' reguler, 'NG' nego. Pilihan investor: 'ALL', 'F' broker asing,
  * 'D' broker lainnya. sesi adalah potongan data.sesi.
  */
 export function saring(data, sesi, pasar = 'ALL', investor = 'ALL') {
@@ -103,30 +103,39 @@ export function jumlahkan(sesi) {
   return m;
 }
 
-/**
- * Daftar pembeli dan penjual. Mode bersih: nilai dan lot adalah beli dikurangi jual. Harga rata-rata
- * selalu harga transaksi di sisinya (nilai beli / lot beli), bukan nilai bersih / lot bersih, karena hasil
- * bagi selisih itu bisa jatuh di luar rentang harga yang pernah terjadi.
- */
-export function ringkasan(m, bersih) {
+const urut = (x, y) => y.nilai - x.nilai || (x.kode < y.kode ? -1 : 1);
+
+/** Pembeli dan penjual bersih menurut nilai beli dikurangi nilai jual. Dipakai kotak angka, Broker Action, sebaran, dan analisis. */
+export function ringkasan(m) {
   const beli = [], jual = [];
   let total = 0;
   for (const [kode, a] of m) {
-    total += a[BV];
+    const nilai = a[BV] - a[SV]; total += a[BV];
+    if (nilai > 0) beli.push({ kode, nilai }); else if (nilai < 0) jual.push({ kode, nilai: -nilai });
+  }
+  beli.sort(urut); jual.sort(urut);
+  const tiga = r => { const s = r.reduce((n, x) => n + x.nilai, 0); return s > 0 ? r.slice(0, 3).reduce((n, x) => n + x.nilai, 0) / s : null; };
+  return { beli, jual, total, tigaBeli: tiga(beli), tigaJual: tiga(jual) };
+}
+
+/**
+ * Baris tabel Broker Summary, sama dengan cara Stockbit. Mode bersih: lot net positif berarti pembeli, negatif
+ * berarti penjual, dan Avg = nilai net / lot net. Kalau tanda nilai dan lotnya berlawanan, dipakai rata-rata harga
+ * transaksi di sisinya. Mode kotor menampilkan beli dan jual apa adanya.
+ */
+export function tabelBroker(m, bersih) {
+  const beli = [], jual = [];
+  for (const [kode, a] of m) {
     const rb = a[BL] > 0 ? a[BV] / (a[BL] * 100) : null, rj = a[SL] > 0 ? a[SV] / (a[SL] * 100) : null;
-    if (bersih) {
-      const v = a[BV] - a[SV], l = a[BL] - a[SL];
-      if (v > 0) beli.push({ kode, nilai: v, lot: l, rata: rb });
-      else if (v < 0) jual.push({ kode, nilai: -v, lot: -l, rata: rj });
-    } else {
+    if (!bersih) {
       if (a[BV] > 0) beli.push({ kode, nilai: a[BV], lot: a[BL], rata: rb });
       if (a[SV] > 0) jual.push({ kode, nilai: a[SV], lot: a[SL], rata: rj });
+      continue;
     }
+    const v = a[BV] - a[SV], l = a[BL] - a[SL], arah = Math.sign(l) || Math.sign(v);
+    if (arah) (arah > 0 ? beli : jual).push({ kode, nilai: Math.abs(v), lot: Math.abs(l), rata: l && Math.sign(v) === arah ? v / (l * 100) : arah > 0 ? rb : rj });
   }
-  const urut = (x, y) => y.nilai - x.nilai || (x.kode < y.kode ? -1 : 1);
-  beli.sort(urut); jual.sort(urut);
-  const tiga = (r) => { const s = r.reduce((n, x) => n + x.nilai, 0); return s > 0 ? r.slice(0, 3).reduce((n, x) => n + x.nilai, 0) / s : null; };
-  return { beli, jual, total, tigaBeli: tiga(beli), tigaJual: tiga(jual) };
+  return { beli: beli.sort(urut), jual: jual.sort(urut) };
 }
 
 /** Net beli kumulatif per broker sejak sesi pertama rentang. bidang: 'nilai' atau 'lot'. */
@@ -138,7 +147,7 @@ export function kumulatif(sesi, kode, bidang) {
 
 /** Broker dengan net beli dan net jual terbesar selama rentang, untuk pilihan awal grafik. */
 export function brokerUtama(m, banyak = 3) {
-  const r = ringkasan(m, true);
+  const r = ringkasan(m);
   return [...r.beli.slice(0, banyak), ...r.jual.slice(0, banyak)].map(x => x.kode);
 }
 
@@ -149,32 +158,16 @@ export function harian(sesi, kode) {
 }
 
 /**
- * Posisi dan P/L broker menurut PRD Flow: persediaan berjalan per sesi, beli masuk dulu, jual keluar pada
- * rata-rata modal saat itu. Penjualan yang melebihi pembelian selama rentang adalah barang lama; harga
- * modalnya tidak diketahui, jadi tidak diberi P/L.
+ * Posisi dan P/L broker selama rentang. Avg buy dan avg sell adalah rata-rata harga beli dan harga jual sepanjang rentang.
+ * Realized = (avg sell - avg buy) x lot yang dibeli dan dijual lagi. Unrealized = sisa lot dinilai pada `harga`.
+ * Lot yang dijual melebihi yang dibeli adalah barang lama (`lama`), tidak ikut dihitung.
  */
 export function posisi(sesi, harga) {
-  const m = new Map();
-  for (const s of sesi) for (const [kode, a] of s.isi) {
-    let p = m.get(kode);
-    if (!p) m.set(kode, p = { kode, lot: 0, modal: 0, realisasi: 0, terjual: 0, modalJual: 0, hasilJual: 0, lama: 0, transaksi: 0 });
-    p.transaksi += a[BV] + a[SV];
-    p.lot += a[BL]; p.modal += a[BV];
-    if (a[SL] > 0) {
-      const keluar = Math.min(a[SL], p.lot);
-      if (keluar > 0) {
-        const modal = p.modal * keluar / p.lot;
-        p.realisasi += a[SV] * keluar / a[SL] - modal; p.terjual += keluar; p.modalJual += modal; p.hasilJual += a[SV] * keluar / a[SL];
-        p.modal -= modal; p.lot -= keluar;
-        if (p.lot === 0) p.modal = 0;
-      }
-      p.lama += a[SL] - keluar;
-    }
-  }
-  return [...m.values()].map(p => {
-    const belum = p.lot > 0 && harga ? p.lot * 100 * harga - p.modal : 0;
-    return { ...p, rata: p.lot > 0 ? p.modal / (p.lot * 100) : null, rataBeli: p.terjual > 0 ? p.modalJual / (p.terjual * 100) : null, rataJual: p.terjual > 0 ? p.hasilJual / (p.terjual * 100) : null,
-      belum, total: p.realisasi + belum };
+  return [...jumlahkan(sesi)].filter(([, a]) => a[BL] || a[SL]).map(([kode, a]) => {
+    const rataBeli = a[BL] > 0 ? a[BV] / (a[BL] * 100) : null, rataJual = a[SL] > 0 ? a[SV] / (a[SL] * 100) : null;
+    const lot = Math.max(0, a[BL] - a[SL]), terjual = Math.min(a[BL], a[SL]);
+    const realisasi = terjual > 0 ? (rataJual - rataBeli) * terjual * 100 : 0, belum = lot > 0 && rataBeli && harga ? (harga - rataBeli) * lot * 100 : 0;
+    return { kode, lot, terjual, lama: Math.max(0, a[SL] - a[BL]), rataBeli, rataJual, realisasi, belum, total: realisasi + belum, transaksi: a[BV] + a[SV] };
   });
 }
 
@@ -184,11 +177,14 @@ export function asingResmi(harga, dari, sampai) {
   return a.length ? a.reduce((s, x) => s + x.net, 0) : null;
 }
 
+/** Kode yang tercatat tanpa golongan. Kode lain yang tidak ada di registri dihitung campuran. */
+const TANPA_GOLONGAN = new Set(['JB', '--']);
+
 /** Net per golongan broker selama rentang. Nilainya selalu berjumlah nol: ada yang beli, ada yang jual. */
 export function golongan(m, reg) {
   const g = { institusi: 0, ritel: 0, campuran: 0, 'tanpa golongan': 0 };
   for (const [k, a] of m) {
-    const c = reg[k]?.golongan;
+    const c = reg[k]?.golongan ?? (TANPA_GOLONGAN.has(k) ? 'unknown' : 'mixed');
     g[c === 'institutional' ? 'institusi' : c === 'retail' ? 'ritel' : c === 'unknown' ? 'tanpa golongan' : 'campuran'] += a[BV] - a[SV];
   }
   return g;
@@ -227,8 +223,8 @@ export function intensitas(kini, lalu) {
     tiket: A.tiket, ubahTiket: A.tiket && P.tiket ? A.tiket / P.tiket - 1 : null, pasar: cukup && P.g > 0 ? (A.g / W) / (P.g / L) : null };
 }
 
-/** Net harian broker asal asing, dipakai Net Flow vs Harga dan Mikrostruktur. */
-export const netAsing = (sesi, reg) => sesi.map(s => { let n = 0; for (const [k, a] of s.isi) if (reg[k]?.asal === 'foreign') n += a[BV] - a[SV]; return n; });
+/** Net harian broker asing, atau broker lainnya kalau asing = false. */
+export const netAsing = (sesi, reg, asing = true) => sesi.map(s => { let n = 0; for (const [k, a] of s.isi) if ((reg[k]?.asal === 'foreign') === asing) n += a[BV] - a[SV]; return n; });
 
 /** Broker yang berbalik dari net beli ke net jual atau sebaliknya antara paruh awal dan paruh akhir rentang. */
 export function rotasi(sesi, banyak = 5) {
@@ -239,20 +235,20 @@ export function rotasi(sesi, banyak = 5) {
 
 export function korelasi(a, b) {
   const p = a.map((x, i) => [x, b[i]]).filter(([x, y]) => x != null && y != null), n = p.length;
-  if (n < 5) return null;
+  if (n < 4) return null;
   const mx = p.reduce((s, q) => s + q[0], 0) / n, my = p.reduce((s, q) => s + q[1], 0) / n;
   let xy = 0, xx = 0, yy = 0;
   for (const [x, y] of p) { xy += (x - mx) * (y - my); xx += (x - mx) ** 2; yy += (y - my) ** 2; }
   return xx > 0 && yy > 0 ? xy / Math.sqrt(xx * yy) : null;
 }
 
-/** Konsentrasi, momentum, dan hubungan aliran broker asing dengan return harga. */
+/** Konsentrasi, momentum, dan hubungan aliran broker asing dengan return harga dari satu sesi broker ke sesi berikutnya. */
 export function mikro(sesi, m, reg, harga) {
-  const net = netAsing(sesi, reg), jml = k => net.slice(-k).reduce((s, v) => s + v, 0), tutup = new Map(harga.d.map((d, i) => [d, i]));
-  const ret = geser => sesi.map(s => { const i = tutup.get(s.d); return i == null || harga.c[i + geser] == null || harga.c[i + geser - 1] == null ? null : harga.c[i + geser] / harga.c[i + geser - 1] - 1; });
+  const net = netAsing(sesi, reg), jml = k => net.slice(-k).reduce((s, v) => s + v, 0), tutup = new Map(harga.d.map((d, i) => [d, harga.c[i]]));
+  const c = sesi.map(s => tutup.get(s.d)), ret = c.map((v, i) => (i && v && c[i - 1] ? v / c[i - 1] - 1 : null));
   const nilai = [...m.values()].map(a => Math.abs(a[BV] - a[SV])), total = nilai.reduce((s, v) => s + v, 0) || 1, tiga = jml(3), sepuluh = jml(10);
   return { hhi: nilai.reduce((s, v) => s + (v / total) ** 2, 0) * 10000, beli: net.filter(v => v > 0).length, jual: net.filter(v => v < 0).length, tiga, sepuluh, searah: tiga >= 0 === sepuluh >= 0,
-    kini: korelasi(net, ret(0)), besok: korelasi(net, ret(1)) };
+    kini: korelasi(net, ret), besok: korelasi(net.slice(0, -1), ret.slice(1)) };
 }
 
 export function hargaPada(harga, tanggal) {

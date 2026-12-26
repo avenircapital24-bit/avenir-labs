@@ -3,7 +3,7 @@
  * Menu Flow. Mesin Terminal mengirim peristiwa 'terminal-flow-tampil' setiap kali menu ini dibuka atau
  * emitennya diganti; sisanya (ambil data, hitung, gambar) ada di sini dan di komponen folder Flow.
  */
-import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef } from 'vue';
 import KartuSmartMoney from './Flow/KartuSmartMoney.vue';
 import KartuBrokerSummary from './Flow/KartuBrokerSummary.vue';
 import KartuSebaran from './Flow/KartuSebaran.vue';
@@ -12,6 +12,8 @@ import KartuBrokerFlow from './Flow/KartuBrokerFlow.vue';
 import KartuKalender from './Flow/KartuKalender.vue';
 import KartuPosisi from './Flow/KartuPosisi.vue';
 import KartuLanjutan from './Flow/KartuLanjutan.vue';
+import DialogTanggal from './Flow/DialogTanggal.vue';
+import { KUNCI_SETELAN, setelanAwal } from './Flow/setelan';
 import { bolong, buka, posisiSesi } from '@/terminal/flow/hitung.mjs';
 import { rentang, tanggal } from '@/terminal/flow/format.mjs';
 import '../../../../css/terminal-flow.css';
@@ -59,10 +61,10 @@ const ulang = () => { const k = kode.value; kode.value = ''; tampil(k); };
 function bagikan(d) {
   if (!window.FLOWDATA) return;
   // Arus asing di indikator grafik = net semua broker institusi asing, semua pasar, bukan data asing resmi bursa.
-  const s = d.rg.at(-1), asing = k => d.reg[k]?.asal === 'foreign' && d.reg[k]?.golongan === 'institutional';
+  const s = d.sesi.at(-1), asing = k => d.reg[k]?.asal === 'foreign' && d.reg[k]?.golongan === 'institutional';
   const foreign = d.sesi.map(x => ({ date: x.d, net: Math.round([...x.isi].reduce((n, [k, a]) => (asing(k) ? n + a[0] - a[1] : n), 0)) }));
   if (!s) { window.FLOWDATA[d.kode] = { daily: [], registry: {}, foreign }; return; }
-  window.FLOWDATA[d.kode] = { daily: [{ date: s.d, brokers: [...s.isi].map(([code, a]) => ({ code, market: 'RG', bval: a[0], sval: a[1], blot: a[2], slot: a[3], bfreq: a[4], sfreq: a[5] })) }],
+  window.FLOWDATA[d.kode] = { daily: [{ date: s.d, brokers: [...s.isi].map(([code, a]) => ({ code, bval: a[0], sval: a[1], blot: a[2], slot: a[3], bfreq: a[4], sfreq: a[5] })) }],
     registry: Object.fromEntries(Object.entries(d.reg).map(([k, r]) => [k, { name: r.nama, origin: r.asal, cohort: r.golongan }])), foreign };
 }
 
@@ -81,12 +83,14 @@ const akhir = computed(() => (data.value ? posisiSesi(data.value.sesi, pilihan.v
 const terakhir = computed(() => (data.value?.sesi.length ? data.value.sesi.length - 1 : -1));
 const kini = computed(() => data.value?.sesi[akhir.value]?.d ?? null);
 function geser(n) { const i = Math.max(0, Math.min(terakhir.value, akhir.value + n)); pilihan.value = i === terakhir.value ? null : data.value.sesi[i].d; }
-function pilihTanggal(e) {
-  const v = e.target.value; if (!v) { e.target.value = kini.value; return; }
-  const i = Math.max(0, posisiSesi(data.value.sesi, v));
+function pilihTanggal(d) {
+  const i = Math.max(0, posisiSesi(data.value.sesi, d));
   pilihan.value = i === terakhir.value ? null : data.value.sesi[i].d;
-  e.target.value = data.value.sesi[i].d;
 }
+/** Tanggal akhir juga bisa diganti dari tombol kalender di tiap kartu, dan berlaku untuk semuanya. */
+provide('flow-ganti-akhir', pilihTanggal);
+provide(KUNCI_SETELAN, setelanAwal());
+const atur = ref(false);
 
 /** Yang perlu diketahui sebelum membaca angkanya: data tertinggal, suspensi, atau hari yang bolong. */
 const peringatan = computed(() => {
@@ -114,9 +118,10 @@ function bukaBroker(k) { broker.value = null; nextTick(() => { broker.value = k;
         <header v-if="keadaan === 'ada'" class="flw-atas flw-lebar">
           <div class="flw-geser">
             <button type="button" aria-label="Sesi sebelumnya" :disabled="akhir <= 0" @click="geser(-1)">&lsaquo;</button>
-            <label><span>{{ tanggal(kini) }}</span><input type="date" aria-label="Pilih tanggal sesi" :value="kini" :min="data.sesi[0].d" :max="data.sesi[terakhir].d" @change="pilihTanggal"></label>
+            <button type="button" class="flw-kalender" aria-haspopup="dialog" :aria-label="`Pilih tanggal, sekarang ${tanggal(kini)}`" @click="atur = true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8 3.5V7M16 3.5V7" /></svg><span>{{ tanggal(kini) }}</span></button>
             <button type="button" aria-label="Sesi berikutnya" :disabled="akhir >= terakhir" @click="geser(1)">&rsaquo;</button>
           </div>
+          <DialogTanggal v-if="atur" :key="kode" judul="Pilih tanggal" tunggal :hari="data.sesi.map(s => s.d)" :sampai="kini" @pilih="pilihTanggal($event.sampai)" @tutup="atur = false" />
           <button v-if="pilihan" type="button" class="flw-tombol" @click="pilihan = null">Ke sesi terbaru</button>
           <p v-if="peringatan" class="awas">{{ peringatan }}</p>
         </header>

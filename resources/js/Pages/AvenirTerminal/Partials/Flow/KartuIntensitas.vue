@@ -3,16 +3,17 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import FlowInfo from './FlowInfo.vue';
 import FlowRentang from './FlowRentang.vue';
 import { intensitas, irisan } from '@/terminal/flow/hitung.mjs';
-import { persen, persenTanda, rasio, rentang, ringkas } from '@/terminal/flow/format.mjs';
+import { persen, persenTanda, rasio, ringkas } from '@/terminal/flow/format.mjs';
+import { pakaiSetelan } from './setelan';
 import { namaBroker, warnaBroker } from './warna';
 
 const props = defineProps({ data: { type: Object, required: true }, akhir: { type: Number, required: true } });
-const lama = ref(1), kotak = ref(null), lebar = ref(320), tunjuk = ref(null);
+const { rentang: atur } = pakaiSetelan(), kotak = ref(null), lebar = ref(320), tunjuk = ref(null);
 let pengamat = null;
 onMounted(() => { pengamat = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w > 0) lebar.value = w; }); pengamat.observe(kotak.value); });
 onBeforeUnmount(() => pengamat?.disconnect());
 
-const potongan = computed(() => irisan(props.data.sesi, props.akhir, lama.value));
+const potongan = computed(() => irisan(props.data.sesi, props.akhir, atur.intensitas));
 const r = computed(() => { const a = props.akhir + 1 - potongan.value.length; return intensitas(potongan.value, props.data.sesi.slice(Math.max(0, a - 20), a)); });
 const lonjak = v => (v == null ? '-' : v === Infinity ? 'baru' : rasio(v, 2));
 const angka = computed(() => [
@@ -46,7 +47,7 @@ function cari(e) {
   <section class="card">
     <div class="chd">
       <div class="t">Intensitas Broker</div>
-      <FlowRentang v-model="lama" nama="Intensitas Broker" :sesi="data.sesi" :akhir="akhir" />
+      <FlowRentang v-model="atur.intensitas" nama="Intensitas Broker" :sesi="data.sesi" :akhir="akhir" />
       <FlowInfo nama="Intensitas Broker">
         <p>Profil aktivitas tiap broker pada rentang terpilih dibanding 20 sesi sebelumnya. Partisipasi adalah porsinya dari seluruh nilai beli dan jual. Beli adalah porsi beli dari transaksinya sendiri, di atas 50% berarti dominan beli.</p>
         <p>Tiket adalah nilai rata-rata per transaksi dibanding pasar, di atas 1× berarti transaksinya lebih besar dari rata-rata. Lonjakan adalah nilai hariannya dibanding kebiasaannya sendiri, "baru" berarti tidak aktif pada 20 sesi sebelumnya. Aktif adalah porsi hari broker itu bertransaksi.</p>
@@ -54,14 +55,15 @@ function cari(e) {
         <p>Di peta, makin ke kanan makin besar porsinya, makin ke atas makin dominan beli, dan makin besar gelembungnya makin besar tiketnya. Tahan gelembungnya untuk melihat angkanya.</p>
       </FlowInfo>
     </div>
-    <p v-if="potongan.length > 1" class="flw-sub">{{ rentang(potongan[0].d, potongan.at(-1).d) }}, {{ potongan.length }} sesi</p>
+    <p v-if="potongan.length > 1" class="flw-sub">{{ potongan.length }} sesi</p>
     <dl class="flw-ringkas"><div v-for="a in angka" :key="a.nama"><dt>{{ a.nama }}</dt><dd :class="{ jaga: a.jaga }">{{ a.nilai }}</dd><small v-if="a.sub">{{ a.sub }}</small></div></dl>
+    <h4>Peta intensitas <span>gelembung besar berarti tiketnya besar</span></h4>
     <div ref="kotak" class="flw-peta">
       <svg v-if="peta" :width="lebar" :height="TINGGI" role="img" aria-label="Peta intensitas broker: porsi partisipasi dan porsi beli" @pointerdown="cari" @pointermove="cari" @pointerup="$event.pointerType === 'touch' && (tunjuk = null)" @pointercancel="tunjuk = null" @pointerleave="tunjuk = null" @contextmenu.prevent>
         <g v-for="v in [0, 0.25, 0.5, 0.75, 1]" :key="v"><line :x1="KIRI" :x2="lebar" :y1="peta.y(v)" :y2="peta.y(v)" :class="v === 0.5 ? 'tengah' : 'kisi'" /><text :x="KIRI - 5" :y="peta.y(v) + 3" text-anchor="end">{{ v * 100 }}%</text></g>
         <g v-for="g in peta.garis" :key="g.v"><line :x1="g.x" :x2="g.x" :y1="peta.y(1)" :y2="peta.y(0)" class="kisi" /><text :x="g.x" :y="TINGGI - 20" text-anchor="middle">{{ persen(g.v, g.v < 0.01 ? 1 : 0) }}</text></g>
         <text :x="lebar - 3" :y="peta.y(1) + 11" text-anchor="end">dominan beli</text><text :x="lebar - 3" :y="peta.y(0) - 5" text-anchor="end">dominan jual</text>
-        <text :x="KIRI + (lebar - KIRI) / 2" :y="TINGGI - 5" text-anchor="middle">porsi partisipasi (skala log)</text>
+        <text :x="KIRI + (lebar - KIRI) / 2" :y="TINGGI - 5" text-anchor="middle">porsi partisipasi (skala log)</text><text :x="KIRI + 4" :y="peta.y(1) + 11">porsi beli</text>
         <circle v-for="b in peta.titik" :key="b.kode" :cx="b.x" :cy="b.y" :r="b.r" :fill="warnaBroker(data.reg, b.kode)" :stroke="warnaBroker(data.reg, b.kode)" :fill-opacity="tunjuk === b.kode ? 0.85 : 0.4" />
         <text v-for="l in peta.label" :key="'l' + l.kode" :x="l.x" :y="l.y" text-anchor="middle" class="kode" :style="{ fill: warnaBroker(data.reg, l.kode) }">{{ l.kode }}</text>
       </svg>

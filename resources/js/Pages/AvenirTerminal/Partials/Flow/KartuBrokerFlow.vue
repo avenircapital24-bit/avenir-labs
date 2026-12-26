@@ -1,23 +1,25 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, toRef } from 'vue';
 import FlowGrafik from './FlowGrafik.vue';
 import FlowInfo from './FlowInfo.vue';
 import FlowPilih from './FlowPilih.vue';
 import FlowRentang from './FlowRentang.vue';
 import FlowSaring from './FlowSaring.vue';
 import { brokerUtama, irisan, jumlahkan, kumulatif, saring } from '@/terminal/flow/hitung.mjs';
-import { harga, rentang, ringkas, tanda, tanggal } from '@/terminal/flow/format.mjs';
+import { harga, ringkas, tanda, tanggal } from '@/terminal/flow/format.mjs';
+import { pakaiSetelan } from './setelan';
 import { DERET, HIJAU, KUNING, MERAH, namaBroker, warnaBroker } from './warna';
 
 const props = defineProps({ data: { type: Object, required: true }, akhir: { type: Number, required: true } });
-const lama = ref(60), satuan = ref('nilai'), investor = ref('ALL'), pasar = ref('ALL'), lilin = ref(true), dipilih = ref(null), daftar = ref(false), cari = ref('');
+const atur = pakaiSetelan(), satuan = toRef(atur, 'satuan'), lilin = toRef(atur, 'lilin'), dipilih = ref(null), daftar = ref(false), cari = ref('');
 
-const sesi = computed(() => saring(props.data, irisan(props.data.sesi, props.akhir, lama.value), pasar.value, investor.value));
-/** Awalnya tiga net beli dan tiga net jual terbesar; begitu diubah, pilihan sendiri yang dipakai. */
-const utama = computed(() => brokerUtama(jumlahkan(sesi.value), 3));
-const deret = computed(() => dipilih.value ?? utama.value);
+const tersaring = s => saring(props.data, s, atur.flow.pasar, atur.flow.investor), sesi = computed(() => tersaring(irisan(props.data.sesi, props.akhir, atur.rentang.flow)));
+/** Awalnya tiga net beli dan tiga net jual terbesar sepanjang riwayat, tidak ikut berganti saat rentangnya diubah. */
+const utama = brokerUtama(jumlahkan(tersaring(props.data.sesi)), 3);
+const ada = computed(() => jumlahkan(tersaring(props.data.sesi.slice(0, props.akhir + 1))));
+const deret = computed(() => (dipilih.value ?? utama).filter(k => ada.value.has(k)));
 const warna = i => DERET[i % DERET.length];
-const semua = computed(() => { const t = jumlahkan(props.data.sesi.slice(0, props.akhir + 1)), q = cari.value.trim().toLowerCase(); return [...t.keys()].sort().map(k => ({ kode: k, nama: namaBroker(props.data.reg, k) })).filter(b => !q || b.kode.toLowerCase().includes(q) || b.nama.toLowerCase().includes(q)); });
+const semua = computed(() => { const q = cari.value.trim().toLowerCase(); return [...ada.value.keys()].sort().map(k => ({ kode: k, nama: namaBroker(props.data.reg, k) })).filter(b => !q || b.kode.toLowerCase().includes(q) || b.nama.toLowerCase().includes(q)); });
 function tukar(k) { dipilih.value = deret.value.includes(k) ? deret.value.filter(x => x !== k) : [...deret.value, k]; }
 
 const grafik = computed(() => {
@@ -38,17 +40,17 @@ const baca = i => {
   <section class="card">
     <div class="chd">
       <div class="t">Broker Flow</div>
-      <FlowRentang v-model="lama" nama="Broker Flow" :sesi="data.sesi" :akhir="akhir" />
+      <FlowRentang v-model="atur.rentang.flow" nama="Broker Flow" :sesi="data.sesi" :akhir="akhir" />
       <FlowInfo nama="Broker Flow">
         <p>Garis menjumlahkan net beli tiap broker sejak awal rentang (sumbu kiri), candle menunjukkan harganya (sumbu kanan). Garis naik berarti broker itu lebih banyak membeli, garis turun lebih banyak menjual.</p>
-        <p>Awalnya tampil tiga net beli dan tiga net jual terbesar. Tekan satu broker untuk menghapusnya, atau Tambah broker untuk memilih yang lain. Saringan di kartu ini hanya berlaku untuk kartu ini.</p>
+        <p>Awalnya tampil tiga net beli dan tiga net jual terbesar sepanjang riwayat. Tekan satu broker untuk menghapusnya, atau Tambah broker untuk memilih yang lain. Saringan di kartu ini juga berlaku di Broker Daily Activity, Posisi dan P/L Broker, dan Analisis lanjutan.</p>
       </FlowInfo>
     </div>
     <div class="flw-alat">
-      <FlowSaring v-model:investor="investor" v-model:pasar="pasar" nama="Broker Flow" />
+      <FlowSaring :saringan="atur.flow" nama="Broker Flow" />
       <FlowPilih v-model="satuan" label="Satuan" :pilihan="[['nilai', 'Nilai'], ['lot', 'Volume']]" />
     </div>
-    <p class="flw-sub">{{ rentang(sesi[0].d, sesi.at(-1).d) }}, {{ satuan === 'nilai' ? 'net kumulatif' : 'lot net kumulatif' }}</p>
+    <p class="flw-sub">{{ satuan === 'nilai' ? 'Net kumulatif' : 'Lot net kumulatif' }}, {{ sesi.length }} sesi</p>
     <FlowGrafik v-if="sesi.length > 1" :tanggal="grafik.tgl" :panel="grafik.panel" :kosong="grafik.kosong" :baca="baca" label="Net beli kumulatif per broker dan harga" />
     <p v-else class="flw-kosong">Pilih rentang lebih dari satu sesi untuk melihat garisnya.</p>
     <div class="flw-chip">

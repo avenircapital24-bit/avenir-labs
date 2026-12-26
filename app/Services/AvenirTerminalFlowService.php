@@ -101,11 +101,11 @@ class AvenirTerminalFlowService
         "ZR" => ["name" => "Bumiputera Sekuritas", "origin" => "domestic", "cohort" => "mixed"],
     ];
 
-    /** Sesi broker yang dikirim ke layar. Kelompok big money tetap dihitung dari seluruh riwayat. */
-    public const SESI_BROKER = 520;
+    /** Broker summary yang dikirim ke layar dimulai dari tanggal ini. Kelompok big money tetap dihitung dari seluruh riwayat. */
+    public const AWAL_BROKER = '2023-01-01';
 
-    /** Baris harga yang dikirim ke layar: riwayat broker sekitar dua tahun ditambah pemanasan MA60. */
-    public const SESI_HARGA = 620;
+    /** Baris harga yang dikirim ke layar, cukup untuk seluruh riwayat sejak 2020. */
+    public const SESI_HARGA = 2000;
 
     /* Parameter Smart Money. Dasarnya PRD v4.3 bab 4 dan 12; syarat blok, jendela bobot LPM, dan pola besar
        memakai pembaruan v4.4 (commit 4b8fffb0, 5 Oktober 2026). Jendela dalam hari kalender. */
@@ -125,7 +125,7 @@ class AvenirTerminalFlowService
     public function getFlowData(string $symbol): array
     {
         $code = self::kode($symbol);
-        $kunci = sprintf('avenir_flow_v6_%s_%s', $code, md5(json_encode($this->ujungData($code))));
+        $kunci = sprintf('avenir_flow_v7_%s_%s', $code, md5(json_encode($this->ujungData($code))));
 
         return Cache::remember($kunci, 86400, fn () => $this->susun($code));
     }
@@ -160,17 +160,15 @@ class AvenirTerminalFlowService
 
     protected function susun(string $code): array
     {
-        $harga = $this->harga($code);
-
-        /* Pasar nego dan tunai dikirim terpisah karena punya tombol pilihannya sendiri. Kelompok big money
-           membaca semua pasar yang tersimpan, sama seperti sebelumnya. */
+        /* Pasar nego dikirim terpisah karena punya pilihannya sendiri; pasar tunai hanya ikut di "Semua pasar".
+           Kelompok big money membaca semua pasar yang tersimpan. */
         $baris = DB::table('broker_summaries')
             ->whereIn('kode', $this->varian($code))
             ->orderBy('date')->orderBy('broker_code')
             ->select(['date', 'market', 'broker_code', 'buy_value', 'sell_value', 'buy_lot', 'sell_lot', 'buy_freq', 'sell_freq'])
             ->cursor();
 
-        $hari = $nego = $semua = $ada = [];
+        $hari = $nego = $lain = $semua = $ada = [];
         foreach ($baris as $r) {
             $broker = strtoupper(trim((string) $r->broker_code));
             if ($broker === '') {
@@ -186,20 +184,24 @@ class AvenirTerminalFlowService
             $ada[$tanggal][$pasar][$broker] = true;
             if ($pasar === 'RG') {
                 $hari[$tanggal][$broker] = $angka;
+            } elseif ($pasar === 'NG') {
+                $nego[$tanggal][$broker] = $angka;
             } else {
-                $nego[$tanggal]["{$broker} {$pasar}"] = $angka;
+                $lain[$tanggal]["{$broker} {$pasar}"] = $angka;
             }
             $semua[$tanggal][$pasar === 'RG' ? $broker : "{$broker} {$pasar}"] = $angka;
         }
 
+        $harga = $this->harga($code, array_map(fn ($isi) => [array_sum(array_column($isi, 2)) * 100, array_sum(array_column($isi, 0))], $hari));
         if ($hari === []) {
-            return ['status' => 'empty', 'symbol' => $code, 'broker' => null, 'nego' => [], 'grup' => [], 'registri' => (object) [], 'harga' => $harga];
+            return ['status' => 'empty', 'symbol' => $code, 'broker' => null, 'nego' => [], 'lain' => [], 'grup' => [], 'registri' => (object) [], 'harga' => $harga];
         }
 
-        $dikirim = array_slice($hari, -self::SESI_BROKER, null, true);
+        $dikirim = array_filter($hari, fn ($d) => $d >= self::AWAL_BROKER, ARRAY_FILTER_USE_KEY) ?: array_slice($hari, -1, null, true);
         $nego = array_intersect_key($nego, $dikirim);
+        $lain = array_intersect_key($lain, $dikirim);
         $kode = array_keys(array_merge(...array_values($dikirim)));
-        foreach ($nego as $isi) {
+        foreach ([...array_values($nego), ...array_values($lain)] as $isi) {
             foreach (array_keys($isi) as $k) {
                 $kode[] = strtok($k, ' ');
             }
@@ -207,12 +209,13 @@ class AvenirTerminalFlowService
         $kode = array_values(array_unique(array_map('strval', $kode)));
         sort($kode, SORT_STRING);
         $nomor = array_flip($kode);
+        // lot pecahan (transaksi di bawah 100 lembar) dikirim apa adanya
         $kemas = function (array $per) use ($nomor) {
             $sesi = [];
             foreach ($per as $tanggal => $isi) {
                 $datar = [];
                 foreach ($isi as $k => $a) {
-                    array_push($datar, $nomor[strtok((string) $k, ' ')], (int) round($a[0]), (int) round($a[1]), (int) round($a[2]), (int) round($a[3]), $a[4], $a[5]);
+                    array_push($datar, $nomor[strtok((string) $k, ' ')], self::bulat($a[0]), self::bulat($a[1]), self::bulat($a[2]), self::bulat($a[3]), $a[4], $a[5]);
                 }
                 $sesi[] = [$tanggal, $datar];
             }
@@ -232,6 +235,7 @@ class AvenirTerminalFlowService
             'symbol' => $code,
             'broker' => ['kode' => $kode, 'hari' => $kemas($dikirim)],
             'nego' => $kemas($nego),
+            'lain' => $kemas($lain),
             'grup' => self::kelompok(array_intersect_key($semua, $hari)),
             'registri' => (object) $registri,
             'harga' => $harga,
@@ -326,7 +330,7 @@ class AvenirTerminalFlowService
             }
 
             $r = ['d' => $tanggal, 'n' => 0.0, 'na' => 0.0, 'nb' => 0, 'np' => 0, 'gk' => 0.0, 'w' => 0.0, 'as' => 0.0, 'ri' => 0.0, 'pb' => 0.0, 'pj' => 0.0, 'pt' => 0.0, 'nm' => 0];
-            $kode = $pola = [];
+            $kode = $pola = $lapis = [];
             $blokBeli = $blokJual = 0.0;
             foreach ($isi as $baris => $a) {
                 $k = self::broker($baris);
@@ -365,15 +369,17 @@ class AvenirTerminalFlowService
                 [$x, $y] = $blok($a);
                 $blokBeli += $x;
                 $blokJual += $y;
-                $kode[$k.($lapisA ? '' : '*').($net >= 0 ? '+' : '-')] = abs($net);
+                // satu broker di dua pasar tetap satu label, dengan arah jumlahnya
+                $kode[$k] = ($kode[$k] ?? 0) + $net;
+                $lapis[$k] = $lapisA ? '' : '*';
             }
-            arsort($kode);
+            uasort($kode, fn ($x, $y) => abs($y) <=> abs($x));
             arsort($pola);
             $r['pl'] = (int) round(min($blokBeli, $blokJual));
-            $r['kd'] = array_map('strval', array_keys(array_slice($kode, 0, 12, true)));
+            $r['kd'] = array_map(fn ($k, $v) => $k.$lapis[$k].($v >= 0 ? '+' : '-'), array_keys($kode), $kode);
             $r['pk'] = array_map(fn ($k, $v) => [(string) $k, (int) round($v)], array_keys(array_slice($pola, 0, 3, true)), array_slice($pola, 0, 3));
             foreach (['n', 'na', 'gk', 'w', 'as', 'ri', 'pb', 'pj', 'pt'] as $x) {
-                $r[$x] = (int) round($r[$x]);
+                $r[$x] = self::bulat($r[$x]);
             }
             $hasil[] = $r;
 
@@ -393,9 +399,12 @@ class AvenirTerminalFlowService
     /**
      * Hari tanpa volume dengan harga yang sama (libur atau suspensi) tidak ikut, tanggal terakhirnya tetap dicatat.
      * Baris hari Sabtu, Minggu, atau libur yang isinya salinan hari bursa sebelumnya juga dibuang supaya tidak
-     * dihitung dua kali.
+     * dihitung dua kali. Hari yang ada broker summary-nya selalu ikut; kalau volume atau nilainya belum tercatat,
+     * dipakai jumlah dari broker.
+     *
+     * @param  array<string, array{0: float, 1: float}>  $broker  tanggal => [lembar, nilai] pasar reguler
      */
-    protected function harga(string $code): array
+    protected function harga(string $code, array $broker = []): array
     {
         $baris = DB::table('stock_prices')
             ->whereIn('kode', $this->varian($code))
@@ -406,10 +415,11 @@ class AvenirTerminalFlowService
             ->filter(fn ($r) => (int) date('N', strtotime(substr((string) $r->date, 0, 10))) <= 5)
             ->reverse()->values();
         $baris = $baris
-            ->filter(function ($r, $i) use ($baris) {
+            ->filter(function ($r, $i) use ($baris, $broker) {
                 $s = $i ? $baris[$i - 1] : null;
 
-                return $s === null ? $r->volume > 0 : $r->close != $s->close || ($r->volume > 0 && [$r->volume, $r->value] != [$s->volume, $s->value]);
+                return isset($broker[substr((string) $r->date, 0, 10)])
+                    || ($s === null ? $r->volume > 0 : $r->close != $s->close || ($r->volume > 0 && [$r->volume, $r->value] != [$s->volume, $s->value]));
             })
             ->take(-self::SESI_HARGA)->values();
 
@@ -422,13 +432,22 @@ class AvenirTerminalFlowService
                 $h[$x][] = (float) ($wajar ? $r->$kolom : $r->close);
             }
             $h['c'][] = (float) $r->close;
-            $h['vol'][] = (float) $r->volume;
-            $h['val'][] = (float) ($r->value > 0 ? $r->value : $r->volume * $r->close);
+            $volume = $r->volume > 0 ? $r->volume : $broker[substr((string) $r->date, 0, 10)][0] ?? 0;
+            $h['vol'][] = (float) $volume;
+            $h['val'][] = (float) ($r->value > 0 ? $r->value : ($r->volume > 0 ? $r->volume * $r->close : $broker[substr((string) $r->date, 0, 10)][1] ?? 0));
             $h['fb'][] = $r->foreign_buy === null ? null : (float) $r->foreign_buy;
             $h['fs'][] = $r->foreign_sell === null ? null : (float) $r->foreign_sell;
         }
         $h['akhir'] = substr((string) DB::table('stock_prices')->whereIn('kode', $this->varian($code))->max('date'), 0, 10) ?: null;
 
         return $h;
+    }
+
+    /** Dua angka di belakang koma sudah cukup; angka utuh dikirim tanpa koma supaya datanya ringkas. */
+    private static function bulat(float $v): int|float
+    {
+        $r = round($v, 2);
+
+        return $r == (int) $r ? (int) $r : $r;
     }
 }

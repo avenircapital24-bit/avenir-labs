@@ -1,6 +1,7 @@
+import { TINGKAT } from '../satuan.mjs';
+
 /** Satu cara menulis angka untuk seluruh menu Flow, sama dengan menu Terminal lain: K (ribu), M (juta), B (miliar), T (triliun). */
 const angka = (v, d) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-const TINGKAT = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
 
 export function ringkas(v) {
   if (v == null || !Number.isFinite(v)) return '-';
@@ -29,6 +30,11 @@ export function tanggal(d, tahun = true) {
 export function rentang(a, b) {
   if (a === b) return tanggal(a);
   return a.slice(0, 4) === b.slice(0, 4) ? `${tanggal(a, false)} sampai ${tanggal(b)}` : `${tanggal(a)} sampai ${tanggal(b)}`;
+}
+/** Untuk tombol: '23 Des 26', atau '2 Des - 23 Des 26'. */
+export function rentangPendek(a, b) {
+  const t = (d, tahun) => tanggal(d, false) + (tahun ? ` ${d.slice(2, 4)}` : '');
+  return a === b ? t(a, true) : `${t(a, a.slice(0, 4) !== b.slice(0, 4))} - ${t(b, true)}`;
 }
 export const bulan = (y, m) => `${BULAN_PANJANG[m - 1]} ${y}`;
 export const rasio = (v, d = 1) => (v == null || !Number.isFinite(v) ? '-' : angka(v, d) + '×');

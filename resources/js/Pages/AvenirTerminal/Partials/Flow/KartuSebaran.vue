@@ -2,19 +2,21 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import FlowInfo from './FlowInfo.vue';
 import FlowRentang from './FlowRentang.vue';
-import { irisan, jumlahkan, ringkasan } from '@/terminal/flow/hitung.mjs';
-import { rentang, ringkas } from '@/terminal/flow/format.mjs';
+import FlowTersaring from './FlowTersaring.vue';
+import { irisan, jumlahkan, ringkasan, saring } from '@/terminal/flow/hitung.mjs';
+import { ringkas } from '@/terminal/flow/format.mjs';
 import { ASAL, NAMA_ASAL, warnaBroker } from './warna';
+import { pakaiSetelan } from './setelan';
 import { sebaran } from './sebaran';
 
 const props = defineProps({ data: { type: Object, required: true }, akhir: { type: Number, required: true } });
-const lama = ref(1), kotak = ref(null), lebar = ref(320);
+const atur = pakaiSetelan(), kotak = ref(null), lebar = ref(320);
 let pengamat = null;
 onMounted(() => { pengamat = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w > 0) lebar.value = w; }); pengamat.observe(kotak.value); });
 onBeforeUnmount(() => pengamat?.disconnect());
 
-const potongan = computed(() => irisan(props.data.sesi, props.akhir, lama.value));
-const sankey = computed(() => { const r = ringkasan(jumlahkan(potongan.value), true); return sebaran(r.beli, r.jual, lebar.value); });
+const potongan = computed(() => irisan(props.data.sesi, props.akhir, atur.rentang.sebar));
+const sankey = computed(() => { const r = ringkasan(jumlahkan(saring(props.data, potongan.value, atur.summary.pasar, atur.summary.investor))); return sebaran(r.beli, r.jual, lebar.value); });
 const asal = [...Object.keys(ASAL).map(a => [NAMA_ASAL[a], ASAL[a]]), ['belum terdaftar', '#7a808c']];
 </script>
 
@@ -22,13 +24,13 @@ const asal = [...Object.keys(ASAL).map(a => [NAMA_ASAL[a], ASAL[a]]), ['belum te
   <section class="card">
     <div class="chd">
       <div class="t">Broker Distribution</div>
-      <FlowRentang v-model="lama" nama="Broker Distribution" :sesi="data.sesi" :akhir="akhir" />
+      <FlowRentang v-model="atur.rentang.sebar" nama="Broker Distribution" :sesi="data.sesi" :akhir="akhir" />
       <FlowInfo nama="Broker Distribution">
         <p>Delapan net beli terbesar di kiri dan delapan net jual terbesar di kanan. Lebar pitanya sebanding dengan nilai bersihnya, warnanya menurut asal broker.</p>
-        <p>Pasangan pembeli dan penjual adalah perkiraan. Bursa tidak membuka siapa bertransaksi dengan siapa.</p>
+        <p>Pasangan pembeli dan penjual adalah perkiraan. Bursa tidak membuka siapa bertransaksi dengan siapa. Saringan broker dan pasar di Broker Summary ikut berlaku di sini.</p>
       </FlowInfo>
     </div>
-    <p v-if="potongan.length > 1" class="flw-sub">{{ rentang(potongan[0].d, potongan.at(-1).d) }}</p>
+    <FlowTersaring :saringan="atur.summary" dari="Broker Summary" />
     <div ref="kotak">
       <template v-if="sankey">
         <div class="flw-sebar-kepala"><span class="naik">Net beli</span><span class="turun">Net jual</span></div>

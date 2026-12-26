@@ -1,6 +1,8 @@
 <script setup>
 import { ref, onMounted, watch, computed, nextTick } from 'vue';
 import IncomeStatementChart from '@/Components/IncomeStatementChart.vue';
+import PilihMenu from './PilihMenu.vue';
+import { satuan } from '@/terminal/satuan.mjs';
 
 const subTab = ref('income'); // 'income' | 'balance' | 'cashflow'
 const periodType = ref('Annual'); // 'Annual' | 'Quarterly'
@@ -286,23 +288,13 @@ function fmtVal(val, isPercentMode = false, baseRev = null) {
     return (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%';
   }
 
-  const abs = Math.abs(num);
-  const isUsd = (selectedCurrency.value === 'USD' || rawData.value?.currency === 'USD');
-  // Jika dalam IDR dan nilai >= 1000 Miliar, format sebagai Triliun (T). Untuk USD tetap gunakan Juta USD (M) sesuai standar Stockbit
-  if (!isUsd && abs >= 1000) {
-    const inT = num / 1000;
-    const absT = Math.abs(inT).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return inT < 0 ? `(${absT} T)` : `${absT} T`;
-  }
-
-  // Format currency dalam Miliar (B) untuk IDR atau Juta USD (M) untuk USD
-  const absFormatted = abs.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  const suffix = isUsd ? 'M' : 'B';
-  if (num < 0) {
-    return `(${absFormatted} ${suffix})`;
-  }
-  return `${absFormatted} ${suffix}`;
+  const teks = uang(Math.abs(num));
+  return num < 0 ? `(${teks})` : teks;
 }
+
+/** Data IDR datang dalam miliar, data USD dalam juta. Tulisannya sama: K, M, B, T. */
+const pakaiUsd = () => selectedCurrency.value === 'USD' || rawData.value?.currency === 'USD';
+const uang = v => { const rp = v * (pakaiUsd() ? 1e6 : 1e9); return satuan(rp, { tetap: Math.abs(rp) >= 1e12 }); };
 
 // Chart rendering using Chart.js
 function renderChartIfNeeded() {
@@ -437,13 +429,14 @@ function renderChartIfNeeded() {
             borderWidth: 1,
             titleColor: '#e8eaed',
             bodyColor: '#e8eaed',
+            callbacks: { label: c => `${c.dataset.label}: ${c.dataset.yAxisID === 'y1' ? `${Number(c.parsed.y).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%` : uang(c.parsed.y)}` },
           }
         },
         scales: {
           x: { ticks: { color: '#9aa0a6' }, grid: { color: garisBantu } },
           y: {
             type: 'linear', display: true, position: 'left',
-            ticks: { color: '#9aa0a6', callback: v => v + ' B' },
+            ticks: { color: '#9aa0a6', callback: v => uang(v) },
             grid: { color: garisBantu }
           },
           y1: subTab.value === 'income' ? {
@@ -523,10 +516,7 @@ onMounted(() => {
               <span>{{ allExpanded ? 'Tutup Semua' : 'Buka Semua' }}</span>
             </button>
 
-            <select v-model="periodType" class="fs-select">
-              <option value="Annual">Tahunan</option>
-              <option value="Quarterly">Kuartalan</option>
-            </select>
+            <PilihMenu v-model="periodType" class="fs-select" :pilihan="[['Annual', 'Tahunan'], ['Quarterly', 'Kuartalan']]" nama="Periode laporan" />
 
             <!-- Currency Toggle: USD | IDR (Stockbit Style) -->
             <div class="fs-toggle-grp" title="Pilih Mata Uang (USD / IDR)">
@@ -535,7 +525,7 @@ onMounted(() => {
             </div>
 
             <div class="fs-toggle-grp">
-              <button class="fs-btn" :class="{ active: mode === 'currency' }" @click="mode = 'currency'" :title="rawData?.currency === 'USD' ? 'Nominal Juta USD' : 'Nominal IDR Miliar'">$</button>
+              <button class="fs-btn" :class="{ active: mode === 'currency' }" @click="mode = 'currency'" :title="rawData?.currency === 'USD' ? 'Nominal USD' : 'Nominal IDR'">$</button>
               <button class="fs-btn" :class="{ active: mode === 'percent' }" @click="mode = 'percent'" title="Persentase YoY / Margin">%</button>
             </div>
 
@@ -552,7 +542,7 @@ onMounted(() => {
         <div class="chd" style="margin-bottom:14px">
           <div class="chd-left">
             <div class="t">Laporan Keuangan {{ currentTicker }}</div>
-            <div class="h">{{ { income: 'Laba rugi', balance: 'Neraca', cashflow: 'Arus kas' }[subTab] }} &middot; {{ periodType === 'Annual' ? 'tahunan' : 'kuartalan' }} &middot; {{ mode === 'currency' ? (rawData?.unit || (rawData?.currency === 'USD' ? 'Juta USD' : 'Miliar IDR')) : 'Persentase' }}</div>
+            <div class="h">{{ { income: 'Laba rugi', balance: 'Neraca', cashflow: 'Arus kas' }[subTab] }} &middot; {{ periodType === 'Annual' ? 'tahunan' : 'kuartalan' }} &middot; {{ mode === 'currency' ? (rawData?.currency === 'USD' ? 'USD' : 'IDR') : 'Persentase' }}</div>
           </div>
           <div class="chd-scroll-arrows" v-if="viewMode === 'table'">
             <button @click="scrollFsTable('left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
@@ -576,7 +566,7 @@ onMounted(() => {
             <table class="fs-table">
               <thead>
                 <tr>
-                  <th class="col-item">Komponen ({{ rawData?.unit || (rawData?.currency === 'USD' ? 'Juta USD' : 'Miliar IDR') }})</th>
+                  <th class="col-item">Komponen ({{ rawData?.currency === 'USD' ? 'USD' : 'IDR' }})</th>
                   <th v-for="c in columns" :key="c.id || c.year + c.period" class="col-val">
                     {{ periodType === 'Annual' ? `12M ${c.year}` : `${c.period || 'Q'} ${c.year}`.replace(/^Q([1-4]) (?:20)?(\d{2})$/, '$1Q$2') }}
                   </th>
