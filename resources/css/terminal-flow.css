@@ -60,8 +60,6 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw .flw-baca .flw-rinci h4{margin:0;font-size:11.5px;font-weight:600}
 .flw-kode{display:flex;flex-wrap:wrap;gap:3px}
 .flw-kode span{border:1px solid currentColor;border-radius:3px;padding:0 4px;font-size:10px;line-height:15px;font-weight:600}
-.flw .flw-sme{position:relative;height:450px !important;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:4px;margin:0}
-.flw-sme canvas{display:block}
 /* Angka ringkas: nama di kiri, nilainya di kanan, dua kolom */
 .flw-ringkas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
 .flw .flw-ringkas{margin-bottom:10px}
@@ -190,8 +188,6 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 /* Broker Flow dan kalender */
 .flw-chip{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .flw-chip button{height:28px;padding:0 9px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;font-weight:600;cursor:pointer}
-.flw-zoom{display:none;margin-left:auto;align-self:center;font-size:10.5px;color:var(--text-dim)}
-@media(hover:hover) and (pointer:fine) and (min-width:760px){.flw-zoom{display:block}}
 .flw-chip button.mati{color:var(--text-dim);background:transparent}
 .flw-chip button.mati i{opacity:.35}
 .flw .pilih{height:30px;padding:0 8px;border:1px solid var(--border);background:var(--panel-alt);color:var(--text);font-size:11px;max-width:100%}
@@ -261,7 +257,6 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
   .flw-lebar{grid-column:1/-1}
   .terminal-page-wrapper .shell .flw>.card:not(.flw-lebar){grid-column:auto !important}
   .flw>.card:not(.flw-lebar){height:100% !important;align-self:stretch}
-  .flw .flw-sme{height:540px !important}
   .flw-baca{grid-template-columns:repeat(5,minmax(0,1fr))}
   .flw-baca>button:last-of-type:nth-of-type(odd){grid-column:auto}
   .flw-kal-alat{grid-template-columns:34px minmax(0,1fr) 34px 160px}

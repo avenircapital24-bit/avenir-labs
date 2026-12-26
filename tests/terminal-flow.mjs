@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import * as H from '../resources/js/terminal/flow/hitung.mjs';
 import * as S from '../resources/js/terminal/flow/smart-money.mjs';
 import { teksSmartMoney } from '../resources/js/terminal/flow/teks-smart-money.mjs';
-import { LAPISAN } from '../resources/js/terminal/flow/lapisan.mjs';
+import { KELOMPOK_LAPISAN, bacaLapisan } from '../resources/js/terminal/flow/lapisan.mjs';
+import { keBar, keTanggal } from '../resources/js/terminal/flow/gambar-sme.mjs';
 import { bacaTanggal, jepit, sesiPada } from '../resources/js/terminal/flow/tanggal.mjs';
 import { satuan, satuanMiliar } from '../resources/js/terminal/satuan.mjs';
 import { harga, persen, poin, rentang, rentangPendek, ringkas, tanda, tanggal } from '../resources/js/terminal/flow/format.mjs';
@@ -47,8 +48,23 @@ const kiriman = lebih => ({ symbol: 'UJIX', broker: null, nego: [], grup: [], re
   const penuh = data(1, D.map((_, i) => 100 + i)), p = S.smartMoney(penuh, D[80], false), k = naik.R.find(r => r.g.d === D[80]); dekat(p.kini.lpm, k.lpm); dekat(p.kini.inv, k.inv, 1);
 }
 
-/* Delapan lapisan grafik lama tetap ada. */
-assert.deepEqual(LAPISAN.map(x => x[0]).sort(), ['avg', 'dow', 'fase', 'int', 'inv', 'kohort', 'lpm', 'ma']);
+/* Delapan lapisan grafik lama tetap ada (MA20 dan MA60 sekarang bisa dipilih sendiri-sendiri), dan pilihan lama tetap terbaca. */
+{
+  assert.deepEqual(KELOMPOK_LAPISAN.flatMap(k => k[1].map(x => x[0])).sort(), ['avg', 'dow', 'fase', 'int', 'inv', 'kohort', 'lpm', 'ma20', 'ma60']);
+  let isi = null; globalThis.localStorage = { getItem: () => isi, setItem: (_, v) => { isi = v; } };
+  assert.deepEqual([bacaLapisan().lpm, bacaLapisan().ma20], [true, false]);
+  isi = JSON.stringify({ lpm: false, ma: true }); const x = bacaLapisan(); assert.deepEqual([x.lpm, x.ma20, x.ma60, x.int], [false, true, true, true]); delete globalThis.localStorage;
+}
+
+/* Gambar di Smart Money tetap di tanggalnya walau rentang yang dibuka berubah. */
+{
+  const g = [{ type: 'trend', color: '#fff', pts: [{ i: 10.25, p: 100 }, { i: 90, p: 120 }] }], simpan = keTanggal(g, D);
+  assert.deepEqual(simpan[0].pts, [{ t: D[10], s: 0.25, p: 100 }, { t: D[90], s: 0, p: 120 }]);
+  assert.deepEqual(keBar(simpan, D)[0].pts.map(q => q.i), [10.25, 90]);
+  const sempit = D.slice(50, 80), b = keBar(simpan, sempit); assert.ok(b[0].pts[0].i < -30 && b[0].pts[1].i > 35);
+  assert.deepEqual(keTanggal(b, sempit), simpan);   // disimpan dari rentang sempit, tanggalnya tidak berubah
+  b[0].pts[1] = { i: 5, p: 99 }; assert.deepEqual(keTanggal(b, sempit)[0].pts, [simpan[0].pts[0], { t: D[55], s: 0, p: 99 }]);
+}
 
 /* Intensitas Broker, Broker Action, rotasi, dan mikrostruktur. */
 {

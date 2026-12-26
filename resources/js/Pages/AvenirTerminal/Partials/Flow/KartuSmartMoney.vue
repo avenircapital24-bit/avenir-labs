@@ -6,7 +6,7 @@ import GrafikSmartMoney from './GrafikSmartMoney.vue';
 import { irisan } from '@/terminal/flow/hitung.mjs';
 import { FASE, smartMoney } from '@/terminal/flow/smart-money.mjs';
 import { teksSmartMoney } from '@/terminal/flow/teks-smart-money.mjs';
-import { bacaLapisan, LAPISAN, simpanLapisan } from '@/terminal/flow/lapisan.mjs';
+import { bacaLapisan, simpanLapisan } from '@/terminal/flow/lapisan.mjs';
 import { tanggal } from '@/terminal/flow/format.mjs';
 import { pakaiSetelan } from './setelan';
 
@@ -66,18 +66,23 @@ function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }
           <p v-for="(b, i) in dibuka.baris" :key="i" :style="b.warna ? { color: b.warna } : null" :class="{ tegas: b.tebal }">{{ b.teks }}</p>
         </div>
       </div>
-      <GrafikSmartMoney :hasil="hasil" :lapisan="lapisan" :banyak="banyak" :kode="data.kode" />
-      <div class="flw-chip" role="group" aria-label="Lapisan grafik">
-        <button v-for="[k, t, w] in LAPISAN" :key="k" type="button" :class="{ mati: !lapisan[k] }" :aria-pressed="lapisan[k]" @click="tukar(k)"><i :style="{ background: w }"></i>{{ t }}</button>
-        <Keterangan nama="Smart Money" tombol="Legenda"><div class="flw-legenda rinci">
+      <GrafikSmartMoney :hasil="hasil" :lapisan="lapisan" :banyak="banyak" :kode="data.kode" @tukar="tukar"><template #legenda>
+        <Keterangan nama="Grafik Smart Money"><div class="flw-legenda rinci">
+        <h4>Membaca sumbunya</h4>
+        <p><b>Kiri, LPM</b>: net beli kumulatif sejak awal rentang, dalam persen dari rata-rata nilai transaksi harian (ADV). +200 berarti setara dua hari transaksi biasa. Angkanya mulai dari nol di awal rentang.</p>
+        <p><b>Kiri, Avg</b>: average cost big money dalam rupiah per saham. 9,7K berarti Rp9.700.</p>
+        <p><b>Kanan</b>: harga, lalu intensitas (kali lipat dari biasanya), lalu inventory dalam lot.</p>
+        <h4>Memakai grafiknya</h4>
+        <p>Geser untuk melihat ke belakang dan cubit untuk memperbesar. Tarik sumbu harga atau tanggal untuk merenggangkan. Tarik garis antarpanel untuk mengubah tingginya, atau tekan panah di judul panel untuk melipatnya. Tahan sebentar untuk membaca angka satu hari. Ketuk dua kali untuk kembali.</p>
+        <p>Pilihan lapisan, tinggi panel, dan gambar tersimpan di perangkat ini.</p>
+        <h4>Warna</h4>
         <div><span v-for="[w, t, putus] in LEGENDA" :key="t"><em><i v-for="x in w" :key="x" :class="{ arsir: x === 'arsir', putus }" :style="x === 'arsir' ? null : { background: x, color: x }"></i></em>{{ t }}</span></div>
         <h4>Fase Wyckoff, pita paling atas</h4>
         <div><span v-for="[w, t] in Object.values(FASE)" :key="t"><em><i :style="{ background: w }"></i></em>{{ t }}</span></div>
         <h4>Membaca LPM</h4>
         <p>Naik: pemain besar terindikasi akumulasi. Turun: terindikasi distribusi. Datar: tidak ada tekanan berarti. Paling bermakna kalau LPM naik saat harga sideways atau turun.</p>
         </div></Keterangan>
-        <small class="flw-zoom">Ctrl + roda untuk zoom, seret untuk geser</small>
-      </div>
+      </template></GrafikSmartMoney>
     </template>
     <p v-else class="flw-kosong">Riwayat big money {{ data.kode }} baru {{ hasil.n }} sesi. LPM butuh paling sedikit 20 sesi.</p>
   </section>
