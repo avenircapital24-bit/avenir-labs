@@ -1,0 +1,65 @@
+<script setup>
+import { computed, ref } from 'vue';
+import FlowGrafik from './FlowGrafik.vue';
+import FlowInfo from './FlowInfo.vue';
+import FlowPilih from './FlowPilih.vue';
+import FlowRentang from './FlowRentang.vue';
+import FlowSaring from './FlowSaring.vue';
+import { brokerUtama, irisan, jumlahkan, kumulatif, saring } from '@/terminal/flow/hitung.mjs';
+import { harga, rentang, ringkas, tanda, tanggal } from '@/terminal/flow/format.mjs';
+import { DERET, HIJAU, KUNING, MERAH, namaBroker, warnaBroker } from './warna';
+
+const props = defineProps({ data: { type: Object, required: true }, akhir: { type: Number, required: true } });
+const lama = ref('semua'), satuan = ref('nilai'), investor = ref('ALL'), pasar = ref('ALL'), lilin = ref(true), dipilih = ref(null), daftar = ref(false), cari = ref('');
+
+const sesi = computed(() => saring(props.data, irisan(props.data.sesi, props.akhir, lama.value), pasar.value, investor.value));
+/** Awalnya tiga net beli dan tiga net jual terbesar; begitu diubah, pilihan sendiri yang dipakai. */
+const utama = computed(() => brokerUtama(jumlahkan(sesi.value), 3));
+const deret = computed(() => dipilih.value ?? utama.value);
+const warna = i => DERET[i % DERET.length];
+const semua = computed(() => { const t = jumlahkan(props.data.sesi.slice(0, props.akhir + 1)), q = cari.value.trim().toLowerCase(); return [...t.keys()].sort().map(k => ({ kode: k, nama: namaBroker(props.data.reg, k) })).filter(b => !q || b.kode.toLowerCase().includes(q) || b.nama.toLowerCase().includes(q)); });
+function tukar(k) { dipilih.value = deret.value.includes(k) ? deret.value.filter(x => x !== k) : [...deret.value, k]; }
+
+const grafik = computed(() => {
+  // Sumbunya hari bursa, jadi hari yang datanya kosong terlihat sebagai celah.
+  const s = sesi.value, posisi = new Map(s.map((x, i) => [x.d, i])), dari = s[0].d, sampai = s.at(-1).d, h = props.data.harga, iH = new Map(h.d.map((d, i) => [d, i]));
+  const tgl = [...new Set([...h.d.filter(d => d >= dari && d <= sampai), ...posisi.keys()])].sort(), ambil = a => tgl.map(d => a[iH.get(d)] ?? null);
+  const seri = deret.value.map((k, i) => { const v = kumulatif(s, k, satuan.value); return { kode: k, jenis: 'garis', warna: warna(i), tebal: 1.7, data: tgl.map(d => (posisi.has(d) ? v[posisi.get(d)] : null)) }; });
+  const ohlc = lilin.value ? [{ jenis: 'lilin', kanan: true, o: ambil(h.o), h: ambil(h.h), l: ambil(h.l), data: ambil(h.c), warna: HIJAU, warnaMinus: MERAH }] : [];
+  return { tgl, seri, harga: ohlc[0], kosong: tgl.filter(d => !posisi.has(d)), panel: [{ tinggi: 270, nol: true, tulis: v => ringkas(v), tulisKanan: harga, seri: [...ohlc, ...seri] }] };
+});
+const baca = i => {
+  const g = grafik.value, b = [...g.seri].sort((x, y) => (y.data[i] ?? 0) - (x.data[i] ?? 0));
+  return { judul: tanggal(g.tgl[i]), baris: [...(g.harga ? [{ nama: 'Harga', nilai: harga(g.harga.data[i]), warna: KUNING }] : []), ...(b.length && b.every(s => s.data[i] == null) ? [{ nama: 'Data broker', nilai: 'kosong' }] : b.map(s => ({ nama: s.kode, nilai: tanda(s.data[i]), warna: s.warna })))] };
+};
+</script>
+
+<template>
+  <section class="card">
+    <div class="chd">
+      <div class="t">Broker Flow</div>
+      <FlowRentang v-model="lama" nama="Broker Flow" :sesi="data.sesi" :akhir="akhir" />
+      <FlowInfo nama="Broker Flow">
+        <p>Garis menjumlahkan net beli tiap broker sejak awal rentang (sumbu kiri), candle menunjukkan harganya (sumbu kanan). Garis naik berarti broker itu lebih banyak membeli, garis turun lebih banyak menjual.</p>
+        <p>Awalnya tampil tiga net beli dan tiga net jual terbesar. Tekan satu broker untuk menghapusnya, atau Tambah broker untuk memilih yang lain. Saringan di kartu ini hanya berlaku untuk kartu ini.</p>
+      </FlowInfo>
+    </div>
+    <div class="flw-alat">
+      <FlowSaring v-model:investor="investor" v-model:pasar="pasar" nama="Broker Flow" />
+      <FlowPilih v-model="satuan" label="Satuan" :pilihan="[['nilai', 'Nilai'], ['lot', 'Volume']]" />
+    </div>
+    <p class="flw-sub">{{ rentang(sesi[0].d, sesi.at(-1).d) }}, {{ sesi.length }} sesi, {{ satuan === 'nilai' ? 'nilai net kumulatif' : 'lot net kumulatif' }}</p>
+    <FlowGrafik v-if="sesi.length > 1" :tanggal="grafik.tgl" :panel="grafik.panel" :kosong="grafik.kosong" :baca="baca" label="Net beli kumulatif per broker dan harga" />
+    <p v-else class="flw-kosong">Pilih rentang lebih dari satu sesi untuk melihat garisnya.</p>
+    <div class="flw-chip">
+      <button type="button" :class="{ mati: !lilin }" :aria-pressed="lilin" @click="lilin = !lilin"><i :style="{ background: KUNING }"></i>Harga</button>
+      <button v-for="(k, i) in deret" :key="k" type="button" :title="namaBroker(data.reg, k)" :aria-label="`Hapus ${k} dari grafik`" @click="tukar(k)"><i :style="{ background: warna(i) }"></i>{{ k }} <span aria-hidden="true">×</span></button>
+      <button type="button" :aria-expanded="daftar" @click="daftar = !daftar">{{ daftar ? 'Selesai' : 'Tambah broker' }}</button>
+      <button v-if="dipilih" type="button" @click="dipilih = null">Pilihan awal</button>
+    </div>
+    <div v-if="daftar" class="flw-daftar">
+      <input v-model="cari" type="search" placeholder="Cari kode atau nama broker" aria-label="Cari broker">
+      <div><button v-for="b in semua" :key="b.kode" type="button" :aria-pressed="deret.includes(b.kode)" @click="tukar(b.kode)"><b :style="{ color: warnaBroker(data.reg, b.kode) }">{{ b.kode }}</b><span>{{ b.nama }}</span><em v-if="deret.includes(b.kode)">✓</em></button><p v-if="!semua.length" class="flw-kosong">Tidak ada broker yang cocok.</p></div>
+    </div>
+  </section>
+</template>

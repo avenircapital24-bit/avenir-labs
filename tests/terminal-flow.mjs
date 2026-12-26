@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as H from '../resources/js/terminal/flow/hitung.mjs';
+import * as S from '../resources/js/terminal/flow/smart-money.mjs';
+import { teksSmartMoney } from '../resources/js/terminal/flow/teks-smart-money.mjs';
+import { LAPISAN } from '../resources/js/terminal/flow/lapisan.mjs';
 import { harga, persen, poin, rentang, ringkas, tanda, tanggal } from '../resources/js/terminal/flow/format.mjs';
 import { sebaran } from '../resources/js/Pages/AvenirTerminal/Partials/Flow/sebaran.js';
 
@@ -10,28 +13,47 @@ const hari = n => { const r = []; for (let t = Date.UTC(2026, 0, 1); r.length < 
 const sesi = (d, isi) => ({ d, isi: new Map(Object.entries(isi)) });
 const D = hari(120);
 
-/* Kiriman server dibuka kembali persis. */
+const hargaRata = (d, c, lebih = {}) => ({ d, o: c, h: c, l: c, c, vol: c.map(() => 100_000), val: c.map(x => x * 100_000), fb: c.map(() => null), fs: c.map(() => null), akhir: d.at(-1) ?? null, ...lebih });
+const kiriman = lebih => ({ symbol: 'UJIX', broker: null, nego: [], grup: [], registri: {}, harga: hargaRata([], []), ...lebih });
+
+/* Kiriman server dibuka kembali persis; pasar nego digabung ke sesi tapi tetap bisa dipisah. */
 {
-  const r = H.buka({ symbol: 'UJIX', broker: { kode: ['AK', 'YP'], hari: [[D[0], [0, 100, 40, 10, 4, 2, 1, 1, 40, 100, 4, 10, 3, 5]]] }, tekanan: [[D[0], 0.5]], registri: { AK: ['UBS', 'foreign', 'institutional'] }, harga: { d: [D[0]], c: [100], vol: [1], val: [1], fb: [null], fs: [null], akhir: D[0] } });
-  assert.deepEqual(r.sesi[0].isi.get('YP'), [40, 100, 4, 10, 3, 5]); assert.equal(r.reg.AK.nama, 'UBS'); dekat(r.indeks[0].nilai, 103);
-  const kosong = H.buka({ symbol: 'UJIX', broker: null, tekanan: [], registri: {}, harga: { d: [], c: [], vol: [], val: [], fb: [], fs: [], akhir: null } }); assert.equal(kosong.sesi.length, 0);
+  const r = H.buka(kiriman({ broker: { kode: ['AK', 'YP'], hari: [[D[0], [0, 100, 40, 10, 4, 2, 1, 1, 40, 100, 4, 10, 3, 5]]] }, nego: [[D[0], [0, 1000, 0, 5, 0, 1, 0]]],
+    registri: { AK: ['UBS', 'foreign', 'institutional'], YP: ['Mirae', 'foreign', 'institutional'] }, harga: hargaRata([D[0]], [100]) }));
+  assert.deepEqual(r.sesi[0].isi.get('YP'), [40, 100, 4, 10, 3, 5]); assert.deepEqual(r.sesi[0].isi.get('AK'), [1100, 40, 15, 4, 3, 1]); assert.equal(r.reg.AK.nama, 'UBS');
+  assert.equal(H.saring(r, r.sesi, 'RG')[0].isi.get('AK')[0], 100); assert.equal(H.saring(r, r.sesi, 'NG')[0].isi.get('AK')[0], 1000); assert.equal(H.saring(r, r.sesi, 'ALL', 'D')[0].isi.size, 0);
+  assert.equal(H.buka(kiriman()).sesi.length, 0);
 }
 
-/* Indeks: pembanding hanya dari masa lalu, dan laju yang tetap terbaca netral. */
+/* Stock split: harga lama turun ke basis baru, lot lama naik, nilai rupiah tetap. */
 {
-  const t = D.map((d, i) => [d, 0.05]); const r = H.indeks(t);
-  assert.equal(r[19].status, null); assert.equal(r[20].status, 'netral'); dekat(r[119].selisih, 0); dekat(r[119].dorong, 0);
-  const naik = t.map(([d, x], i) => [d, i >= 115 ? 0.6 : x]); assert.equal(H.indeks(naik)[119].status, 'akumulasi');
-  const turun = t.map(([d, x], i) => [d, i >= 115 ? -0.6 : x]); assert.equal(H.indeks(turun)[119].status, 'distribusi');
-  const a = H.indeks(naik.slice(0, 118)), b = H.indeks(naik); assert.deepEqual(b.slice(0, 118), a, 'sesi baru tidak boleh mengubah nilai lama');
-  assert.equal(H.status(4, -1), 'akumulasi-lemah'); assert.equal(H.status(-4, 1), 'distribusi-reda'); assert.equal(H.status(1, 0.2), 'netral');
+  const r = H.buka(kiriman({ broker: { kode: ['AK'], hari: [[D[0], [0, 500, 0, 10, 0, 1, 0]], [D[2], [0, 500, 0, 50, 0, 1, 0]]] }, harga: hargaRata(D.slice(0, 3), [1000, 1010, 202]) }));
+  assert.deepEqual(r.harga.c.map(Math.round), [200, 202, 202]); assert.deepEqual(r.harga.ganti, [D[2]]); dekat(r.sesi[0].isi.get('AK')[2], 50); assert.equal(r.sesi[0].isi.get('AK')[0], 500);
 }
 
-/* Bobot: satu order besar mengalahkan seribu order kecil dengan nilai yang sama. */
+/* Smart Money: beli terus dengan tiket besar terbaca naik, jual terus terbaca turun, dan riwayat pendek ditolak. */
 {
-  const s = sesi(D[0], { AK: [1000, 0, 10, 0, 1, 0], YP: [0, 1000, 0, 10, 0, 1000] }), p = H.porsiTekanan(s.isi);
-  dekat(p.get('AK') + p.get('YP'), (1e6 - 1e3) / (1e6 + 1e3)); assert.ok(p.get('AK') > 0.99);
-  const q = H.penyumbang([s, s]); assert.equal(q[0].kode, 'AK'); dekat(q[0].poin, 12 * p.get('AK'));
+  const grup = arah => D.map((d, i) => ({ d, n: arah * (1 + i / 60) * 2e9, na: arah * 2e5, nb: 1, np: arah > 0 ? 1 : 0, gk: 4e9, w: arah * (1 + i / 60) * 2e9, as: 0, ri: 0, pb: arah > 0 ? 2e9 : 0, pj: arah < 0 ? 2e9 : 0, pt: 2.5e9, nm: 0, pl: 0, kd: ['AK' + (arah > 0 ? '+' : '-')], pk: arah > 0 ? [['AK', 2e9]] : [] }));
+  const data = (arah, c) => H.buka(kiriman({ broker: { kode: ['AK'], hari: D.map(d => [d, [0, 1, 1, 1, 1, 1, 1]]) }, grup: grup(arah), harga: hargaRata(D, c, { vol: D.map(() => 1e8), val: c.map(x => x * 1e8) }) }));
+  const naik = S.smartMoney(data(1, D.map((_, i) => 100 + i)), D.at(-1)), turun = S.smartMoney(data(-1, D.map((_, i) => 300 - i)), D.at(-1));
+  assert.ok(naik.siap && naik.kini.lpm > 0 && naik.kini.inv > 0); assert.equal(naik.baca.jenis, 'pembeli'); assert.equal(naik.tampung.penyumbang[0].kode, 'AK');
+  assert.ok(turun.siap && turun.kini.lpm < 0 && turun.kini.inv === 0); assert.equal(turun.baca.jenis, 'distribusi');
+  for (const x of [naik, turun]) { const t = teksSmartMoney(x); const tulisan = []; JSON.stringify(t, (_, v) => { if (typeof v === 'string') tulisan.push(v); if (typeof v === 'number') assert.ok(Number.isFinite(v)); return v; }); assert.ok(tulisan.length > 10 && !/null|undefined|NaN|Infinity/.test(tulisan.join(' '))); }
+  assert.equal(S.smartMoney(data(1, D.map(() => 100)), D[10], false).siap, false);
+  // hari sesudahnya tidak boleh mengubah bacaan lama
+  const penuh = data(1, D.map((_, i) => 100 + i)), p = S.smartMoney(penuh, D[80], false), k = naik.R.find(r => r.g.d === D[80]); dekat(p.kini.lpm, k.lpm); dekat(p.kini.inv, k.inv, 1);
+}
+
+/* Delapan lapisan grafik lama tetap ada. */
+assert.deepEqual(LAPISAN.map(x => x[0]).sort(), ['avg', 'dow', 'fase', 'int', 'inv', 'kohort', 'lpm', 'ma']);
+
+/* Intensitas Broker, Broker Action, rotasi, dan mikrostruktur. */
+{
+  const s = D.slice(0, 25).map((d, i) => sesi(d, { AK: [i < 12 ? 300 : 100, 100, 1, 1, 1, 1], YP: [100, i < 12 ? 300 : 100, 1, 1, 10, 10], ...(i >= 13 && { CC: [0, 50, 0, 1, 0, 1], AK: [100, 400, 1, 1, 1, 1], YP: [450, 100, 1, 1, 10, 10] }) }));
+  const t = H.intensitas(s.slice(-1), s.slice(0, -1)); dekat(t.baris.reduce((a, x) => a + x.porsi, 0), 1); assert.equal(t.baris[0].kode, 'YP'); assert.ok(t.hhi > 2500 && t.kelas === 'tinggi');
+  assert.deepEqual(H.rotasi(s).map(x => x.kode).sort(), ['AK', 'YP']);
+  const m = H.mikro(s, H.jumlahkan(s), { AK: { asal: 'foreign' } }, H.sesuaikan(hargaRata(D.slice(0, 26), D.slice(0, 26).map((_, i) => 100 + i)))); assert.equal(m.tiga, -900); assert.equal(m.beli + m.jual, 24);
+  assert.equal(H.aksi([{ nilai: 90 }], [{ nilai: 10 }]).nama, 'Big accumulation'); assert.equal(H.aksi([{ nilai: 10 }], [{ nilai: 90 }]).arah, -1); assert.equal(H.aksi([], []).nama, 'Netral');
 }
 
 /* Ringkasan: harga selalu harga transaksi di sisinya, bukan selisih dibagi selisih. */
@@ -49,31 +71,23 @@ const D = hari(120);
   const q = H.posisi(s, 125)[0]; assert.equal(q.lot, 0); assert.equal(q.lama, 5); assert.equal(q.belum, 0); dekat(q.realisasi, 120_000 - modal * 10 + 65_000 - modal * 5); assert.equal(q.rata, null);
 }
 
-/* Asing: lembar dikali harga rata-rata, hari tanpa data tetap kosong. */
+/* Asing resmi bursa: lembar dikali harga rata-rata, hari tanpa data tidak ditebak. */
 {
-  const h = { d: D.slice(0, 3), c: [100, 110, 120], vol: [1000, 1000, 1000], val: [100_000, 110_000, 120_000], fb: [600, null, 100], fs: [100, null, 300] }, r = H.asing(h, D[0], D[2]);
-  assert.deepEqual(r.map(x => x.net), [50_000, null, -24_000]); assert.deepEqual(r.map(x => x.kum), [50_000, null, 26_000]); dekat(r[0].porsi, 0.35);
+  const h = H.sesuaikan(hargaRata(D.slice(0, 3), [100, 110, 120], { vol: [1000, 1000, 1000], val: [100_000, 110_000, 120_000], fb: [600, null, 100], fs: [100, null, 300] }));
+  assert.deepEqual(h.asing.map(x => x && x.net), [50_000, null, -24_000]); assert.equal(H.asingResmi(h, D[0], D[2]), 26_000); assert.equal(H.asingResmi(h, D[1], D[1]), null);
 }
 
-/* Tanggal, celah data, dan aksi korporasi. */
+/* Tanggal dan celah data. */
 {
   const s = [0, 1, 4].map(i => sesi(D[i], { AK: [1, 1, 1, 1, 1, 1] })), h = { d: D.slice(0, 6), c: [1000, 1010, 205, 206, 207, 208] };
   assert.equal(H.posisiSesi(s, null), 2); assert.equal(H.posisiSesi(s, D[3]), 1); assert.equal(H.posisiSesi(s, '2020-01-01'), -1);
-  assert.deepEqual(H.bolong(h, s, D[0], D[4]), [D[2], D[3]]); assert.equal(H.lompatan(h, D[0], D[5]), D[2]); assert.equal(H.lompatan(h, D[2], D[5]), null);
-  assert.equal(H.ubahHarga(h, D[0], D[5]), null); dekat(H.ubahHarga(h, D[2], D[5]), 208 / 205 - 1); assert.equal(H.potong(s, h).sesi.length, 1);
-}
-
-/* Split sesudah sesi broker terakhir: posisi dinilai di basis harga yang sama dengan modalnya. */
-{
-  const h = { d: D.slice(0, 5), c: [1500, 1510, 1490, 300, 299] };
-  assert.deepEqual(H.hargaNilai(h, D[1]), { d: D[1], c: 1510, lompat: D[3] }); assert.deepEqual(H.hargaNilai(h, D[3]), { d: D[4], c: 299, lompat: null });
-  assert.equal(H.hargaNilai({ d: [], c: [] }, D[1]), null);
+  assert.deepEqual(H.bolong(h, s, D[0], D[4]), [D[2], D[3]]); assert.deepEqual(H.hargaPada(h, D[3]), { d: D[3], c: 206 }); assert.equal(H.hargaPada({ d: [], c: [] }, D[1]), null);
 }
 
 /* Golongan berjumlah nol; broker yang belum terdaftar masuk campuran. */
 {
   const g = H.golongan(H.jumlahkan([sesi(D[0], { AK: [10, 4, 1, 1, 1, 1], YP: [2, 5, 1, 1, 1, 1], '??': [1, 4, 1, 1, 1, 1] })]), { AK: { golongan: 'institutional' }, YP: { golongan: 'retail' } });
-  assert.deepEqual(g, { institusi: 6, ritel: -3, campuran: -3 });
+  assert.deepEqual(g, { institusi: 6, ritel: -3, campuran: -3, 'tanpa golongan': 0 });
 }
 
 /* Sebaran tidak keluar dari kotaknya walau dua sisi tidak sama besar. */
@@ -82,12 +96,13 @@ const D = hari(120);
   for (const b of [...r.kiri, ...r.kanan]) assert.ok(b.y + b.t <= r.tinggi + 1e-6, `${b.kode} meluber`); assert.equal(sebaran([], [{ kode: 'C', nilai: 1 }], 320), null);
 }
 
-/* Satuan: M selalu miliar, T selalu triliun. */
-assert.deepEqual([950, 1500, 2.5e6, 116.4e9, -1.26e12, 999.96e6, null].map(ringkas), ['950', '1,5 rb', '2,5 jt', '116 M', '−1,3 T', '1,0 M', '-']);
-assert.equal(tanda(2e9), '+2,0 M'); assert.equal(harga(5950), '5.950'); assert.equal(harga(30.8), '30,8'); assert.equal(harga(84.04), '84'); assert.equal(persen(-0.141), '−14,1%'); assert.equal(poin(0.04), '+0,0');
+/* Satuan sama dengan menu Terminal lain: K ribu, M juta, B miliar, T triliun. */
+assert.deepEqual([950, 1500, 2.5e6, 116.4e9, -1.26e12, 999.96e6, null].map(ringkas), ['950', '1,5K', '2,50M', '116B', '−1,26T', '1,00B', '-']);
+assert.equal(tanda(2e9), '+2,00B'); assert.equal(harga(5950), '5.950'); assert.equal(harga(30.8), '30,8'); assert.equal(harga(84.04), '84'); assert.equal(persen(-0.141), '−14,1%'); assert.equal(poin(0.04), '+0,0');
 assert.equal(tanggal('2026-12-23'), '23 Des 2026'); assert.equal(rentang('2026-11-30', '2026-12-23'), '30 Nov sampai 23 Des 2026');
 
 /* Mesin Terminal: menu Flow hanya mengirim peristiwa, dan semua tab digambar ulang saat emiten diganti. */
 const mesin = readFileSync(new URL('../resources/js/terminal/avenir-terminal-engine.js', import.meta.url), 'utf8');
 assert.ok(/terminal-flow-tampil/.test(mesin)); assert.ok(!/FLOWDATA\s*=\s*\(function/.test(mesin), 'data broker contoh tidak boleh kembali'); assert.ok(!/else if\(view==='fs'\)\s*if\([^\n]*\n\s*else if\(view==='risk'/.test(mesin), 'else tab lain menempel ke if tab Finansial');
+assert.ok(/case 'fflow'/.test(mesin) && /case 'fcum'/.test(mesin) && /case 'bval'/.test(mesin), 'tiga indikator bandarmologi di grafik harga harus tetap ada');
 console.log('terminal-flow: lolos');

@@ -9,11 +9,6 @@ const viewMode = ref('table'); // 'table' | 'chart'
 const selectedCurrency = ref(null); // 'USD' | 'IDR'
 const loading = ref(false);
 const rawData = ref(null);
-const dynamicData = ref(null);
-const dynamicUnit = ref('billion');
-const userChangedDynamicUnit = ref(false);
-const dynamicBasis = ref('standalone');
-const selectedSourceCell = ref(null);
 const currentTicker = ref('—');
 
 // Chart instance reference
@@ -40,50 +35,11 @@ function toggleSection(key) {
   expandedSections.value[key] = !expandedSections.value[key];
 }
 
-const collapsedDynamicGroups = ref({});
-
-function toggleDynamicGroup(rowKey) {
-  collapsedDynamicGroups.value[rowKey] = !collapsedDynamicGroups.value[rowKey];
-}
-
-const visibleDynamicRows = computed(() => {
-  const rows = dynamicData.value?.rows || [];
-  if (!rows.length) return [];
-  const byKey = {};
-  for (const r of rows) {
-    byKey[r.row_key] = r;
-  }
-  return rows.filter((r) => {
-    let pKey = r.parent_key;
-    let guard = 0;
-    while (pKey && byKey[pKey] && guard < 12) {
-      if (collapsedDynamicGroups.value[pKey]) return false;
-      pKey = byKey[pKey].parent_key;
-      guard++;
-    }
-    return true;
-  });
-});
-
 const allExpanded = computed(() => {
-  if (dynamicData.value?.has_dynamic_data) {
-    return Object.values(collapsedDynamicGroups.value).every(v => !v);
-  }
   return Object.values(expandedSections.value).every(Boolean);
 });
 
 function toggleAllSections() {
-  if (dynamicData.value?.has_dynamic_data) {
-    const shouldCollapse = allExpanded.value;
-    const next = {};
-    for (const r of (dynamicData.value?.rows || [])) {
-      if (r.has_children) {
-        next[r.row_key] = shouldCollapse;
-      }
-    }
-    collapsedDynamicGroups.value = next;
-    return;
-  }
   const target = !allExpanded.value;
   for (const key in expandedSections.value) {
     expandedSections.value[key] = target;
@@ -103,77 +59,11 @@ const isBanking = computed(() => {
   return s.includes('bank') || s.includes('financial') || s.includes('keuangan') || sub.includes('bank') || bankTickers.includes(currentTicker.value);
 });
 
-// Fetch dynamic XLSX-faithful financial statement (PRD v2.0)
-async function loadDynamicFinancialData(ticker, allowAutoSwitch = true) {
-  if (!ticker || ticker === '—') return;
-  const upperTk = ticker.toUpperCase();
-  try {
-    const res = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=${periodType.value}&unit=${dynamicUnit.value}&basis=${dynamicBasis.value}`);
-    if (res.ok) {
-      const json = await res.json();
-      if (json && json.has_dynamic_data) {
-        const idealUnit = json.currency === 'USD' ? 'million' : 'billion';
-        if (allowAutoSwitch && !userChangedDynamicUnit.value && dynamicUnit.value !== idealUnit) {
-          dynamicUnit.value = idealUnit;
-          const uRes = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=${periodType.value}&unit=${idealUnit}&basis=${dynamicBasis.value}`);
-          if (uRes.ok) {
-            dynamicData.value = await uRes.json();
-            return;
-          }
-        }
-        dynamicData.value = json;
-        return;
-      }
-      // Jika Annual belum ada di fs_* tapi Quarterly ada (contoh AALI/AADI), otomatis alihkan ke Quarterly
-      if (allowAutoSwitch && periodType.value === 'Annual') {
-        const qRes = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=Quarterly&unit=${dynamicUnit.value}&basis=${dynamicBasis.value}`);
-        if (qRes.ok) {
-          const qJson = await qRes.json();
-          if (qJson && qJson.has_dynamic_data) {
-            periodType.value = 'Quarterly';
-            const idealUnit = qJson.currency === 'USD' ? 'million' : 'billion';
-            if (!userChangedDynamicUnit.value && dynamicUnit.value !== idealUnit) {
-              dynamicUnit.value = idealUnit;
-              const uqRes = await fetch(`/api/emiten/${upperTk}/dynamic-financials?statement=${subTab.value}&mode=Quarterly&unit=${idealUnit}&basis=${dynamicBasis.value}`);
-              if (uqRes.ok) {
-                dynamicData.value = await uqRes.json();
-                return;
-              }
-            }
-            dynamicData.value = qJson;
-            return;
-          }
-        }
-      }
-    }
-  } catch (err) {
-    console.warn('Dynamic Financials API fetch error:', err);
-  }
-  dynamicData.value = null;
-}
-
-function formatDynamicCell(cell) {
-  if (!cell || cell.fact_status === 'NULL_EMPTY' || cell.value === null || cell.value === undefined) return '—';
-  if (cell.fact_status === 'ERROR') return 'ERR';
-  if (cell.fact_status === 'EXPLICIT_ZERO' || cell.value === 0) return '0';
-  const num = Number(cell.value);
-  const absFormatted = Math.abs(num).toLocaleString('id-ID', {
-    minimumFractionDigits: cell.unit_family === 'EPS' ? 2 : 2,
-    maximumFractionDigits: cell.unit_family === 'EPS' ? 4 : 2,
-  });
-  return num < 0 ? `(${absFormatted})` : absFormatted;
-}
-
 // Fetch financial statement data
 async function loadFinancialData(ticker, currencyOverride = null) {
   if (!ticker) return;
-  const upperTk = ticker.toUpperCase();
-  if (upperTk !== currentTicker.value) {
-    userChangedDynamicUnit.value = false;
-  }
-  currentTicker.value = upperTk;
+  currentTicker.value = ticker.toUpperCase();
   loading.value = true;
-  loadDynamicFinancialData(currentTicker.value);
 
   if (currencyOverride) {
     selectedCurrency.value = currencyOverride;
@@ -289,8 +179,15 @@ function formatQrealFallback(qData) {
     const cogsCalc = (gp !== undefined && gp !== null && rev !== undefined && rev !== null) ? (gp - rev) : null;
     const opexCalc = (op !== undefined && op !== null && gp !== undefined && gp !== null) ? (op - gp) : null;
 
+    const rawLbl = String(lbl ?? '').trim();
+    const match4 = rawLbl.match(/(\d{4})/);
+    const match2 = !match4 ? rawLbl.match(/\b(\d{2})\b/) : null;
+    const parsedYear = match4
+      ? parseInt(match4[1], 10)
+      : (match2 ? 2000 + parseInt(match2[1], 10) : (2025 - idx));
+
     return {
-      year: parseInt(String(lbl).replace('12M ', '')) || (2025 - idx),
+      year: parsedYear,
       period: 'FY',
       period_type: 'Annual',
       revenue: rev,
@@ -422,7 +319,7 @@ function renderChartIfNeeded() {
 
     if (!window.Chart || !columns.value || columns.value.length === 0) return;
 
-    const labels = columns.value.map(c => periodType.value === 'Annual' ? `12M ${c.year}` : `${c.period || 'Q'} ${c.year}`).reverse();
+    const labels = columns.value.map(c => periodType.value === 'Annual' ? `12M ${c.year}` : `${c.period || 'Q'} ${c.year}`.replace(/^Q([1-4]) (?:20)?(\d{2})$/, '$1Q$2')).reverse();
     const colsReversed = [...columns.value].reverse();
 
     let datasets = [];
@@ -524,6 +421,7 @@ function renderChartIfNeeded() {
     }
 
     const ctx = canvas.getContext('2d');
+    const garisBantu = window.getTerminalChartTheme?.().grid ?? 'rgba(122,128,140,0.2)';
     chartInstance = new window.Chart(ctx, {
       type: 'bar',
       data: { labels, datasets },
@@ -542,11 +440,11 @@ function renderChartIfNeeded() {
           }
         },
         scales: {
-          x: { ticks: { color: '#9aa0a6' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+          x: { ticks: { color: '#9aa0a6' }, grid: { color: garisBantu } },
           y: {
             type: 'linear', display: true, position: 'left',
             ticks: { color: '#9aa0a6', callback: v => v + ' B' },
-            grid: { color: 'rgba(255,255,255,0.05)' }
+            grid: { color: garisBantu }
           },
           y1: subTab.value === 'income' ? {
             type: 'linear', display: true, position: 'right',
@@ -567,16 +465,7 @@ function scrollFsTable(direction) {
 }
 
 watch([subTab, periodType, viewMode], () => {
-  if (currentTicker.value && currentTicker.value !== '—') {
-    loadDynamicFinancialData(currentTicker.value, false);
-  }
   renderChartIfNeeded();
-});
-
-watch([dynamicUnit, dynamicBasis], () => {
-  if (currentTicker.value && currentTicker.value !== '—') {
-    loadDynamicFinancialData(currentTicker.value, false);
-  }
 });
 
 onMounted(() => {
@@ -612,7 +501,7 @@ onMounted(() => {
   <div class="contents">
     <div class="view" id="v-fs" style="display:none">
       <!-- Header Controls Bar -->
-      <div class="card fs-control-card" id="fullRow">
+      <div class="card fs-control-card">
         <div class="fs-controls">
           <!-- Sub-tab Pills -->
           <div class="fs-pills">
@@ -635,20 +524,8 @@ onMounted(() => {
             </button>
 
             <select v-model="periodType" class="fs-select">
-              <option value="Annual">Annual</option>
-              <option value="Quarterly">Quarterly</option>
-            </select>
-
-            <select v-if="dynamicData?.has_dynamic_data && periodType === 'Quarterly' && subTab !== 'balance'" v-model="dynamicBasis" class="fs-select" title="Basis Kuartalan">
-              <option value="standalone">Standalone (Q)</option>
-              <option value="ytd">Reported YTD</option>
-            </select>
-
-            <select v-if="dynamicData?.has_dynamic_data" v-model="dynamicUnit" @change="userChangedDynamicUnit = true" class="fs-select" title="Satuan Tampilan">
-              <option value="raw">Satuan Penuh</option>
-              <option value="million">Juta</option>
-              <option value="billion">Miliar</option>
-              <option value="trillion">Triliun</option>
+              <option value="Annual">Tahunan</option>
+              <option value="Quarterly">Kuartalan</option>
             </select>
 
             <!-- Currency Toggle: USD | IDR (Stockbit Style) -->
@@ -663,19 +540,19 @@ onMounted(() => {
             </div>
 
             <div class="fs-toggle-grp">
-              <button class="fs-btn" :class="{ active: viewMode === 'table' }" @click="viewMode = 'table'" title="Tampilan Tabel">📋</button>
-              <button class="fs-btn" :class="{ active: viewMode === 'chart' }" @click="viewMode = 'chart'" title="Tampilan Grafik">📊</button>
+              <button class="fs-btn" :class="{ active: viewMode === 'table' }" @click="viewMode = 'table'" title="Tampilan tabel">Tabel</button>
+              <button class="fs-btn" :class="{ active: viewMode === 'chart' }" @click="viewMode = 'chart'" title="Tampilan grafik">Grafik</button>
             </div>
           </div>
         </div>
       </div>
 
       <!-- Data Content Card -->
-      <div class="card fs-content-card" id="fullRow">
+      <div class="card fs-content-card">
         <div class="chd" style="margin-bottom:14px">
           <div class="chd-left">
             <div class="t">Laporan Keuangan {{ currentTicker }}</div>
-            <div class="h">{{ subTab.toUpperCase() }} &middot; {{ periodType }} &middot; {{ mode === 'currency' ? (rawData?.unit || (rawData?.currency === 'USD' ? 'Juta USD' : 'Miliar IDR')) : 'Persentase' }}</div>
+            <div class="h">{{ { income: 'Laba rugi', balance: 'Neraca', cashflow: 'Arus kas' }[subTab] }} &middot; {{ periodType === 'Annual' ? 'tahunan' : 'kuartalan' }} &middot; {{ mode === 'currency' ? (rawData?.unit || (rawData?.currency === 'USD' ? 'Juta USD' : 'Miliar IDR')) : 'Persentase' }}</div>
           </div>
           <div class="chd-scroll-arrows" v-if="viewMode === 'table'">
             <button @click="scrollFsTable('left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
@@ -686,77 +563,6 @@ onMounted(() => {
         <div v-if="loading" class="fs-loading">
           <div class="fs-spinner"></div>
           <span>Memuat Laporan Keuangan {{ currentTicker }}...</span>
-        </div>
-
-        <!-- Dynamic Source-Faithful Table (PRD v2.0) -->
-        <div v-else-if="viewMode === 'table' && dynamicData?.has_dynamic_data" class="fs-table-wrapper">
-          <table class="fs-table">
-            <thead>
-              <tr>
-                <th class="col-item">
-                  Akun ({{ dynamicData.currency }} · {{ dynamicUnit === 'raw' ? 'Penuh' : dynamicUnit === 'million' ? 'Juta' : dynamicUnit === 'trillion' ? 'Triliun' : 'Miliar' }})
-                </th>
-                <th v-for="p in dynamicData.periods" :key="p.period_key" class="col-val">
-                  <div>{{ p.period_key }}</div>
-                  <div style="font-size:10px;opacity:0.7;font-weight:500;">
-                    {{ p.period_end }} · {{ p.audit_status }}
-                  </div>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="row in visibleDynamicRows"
-                :key="row.row_key"
-                :class="{
-                  'fs-row-total': row.line_role === 'TOTAL',
-                  'fs-row-heading': row.line_role === 'HEADING'
-                }"
-              >
-                <td
-                  class="col-item"
-                  :style="{
-                    paddingLeft: `${12 + (row.depth || 0) * 18}px`,
-                    fontWeight: (row.line_role === 'TOTAL' || row.line_role === 'HEADING') ? '700' : '400',
-                    color: row.line_role === 'HEADING' ? '#a7f3d0' : undefined,
-                    cursor: row.has_children ? 'pointer' : 'default'
-                  }"
-                  @click="row.has_children && toggleDynamicGroup(row.row_key)"
-                >
-                  <span
-                    v-if="row.has_children"
-                    style="display:inline-block;width:14px;margin-right:4px;color:#34d399;font-size:11px;"
-                  >{{ collapsedDynamicGroups[row.row_key] ? '▸' : '▾' }}</span>
-                  <span v-else-if="(row.depth || 0) > 0" style="display:inline-block;width:14px;margin-right:4px;opacity:0.35;">·</span>
-                  <span>{{ row.label_id }}</span>
-                  <span v-if="row.is_historical_only" style="font-size:10px;opacity:0.6;margin-left:4px;">(historis)</span>
-                </td>
-                <td
-                  v-for="p in dynamicData.periods"
-                  :key="p.period_key"
-                  class="col-val"
-                  :class="{
-                    'neg': (row.cells[p.period_key]?.value ?? 0) < 0,
-                    'clickable-cell': !!row.cells[p.period_key]?.source_cell
-                  }"
-                  :style="row.line_role === 'TOTAL' ? 'font-weight:700;' : ''"
-                  @click="row.cells[p.period_key]?.source_cell && (selectedSourceCell = { label: row.label_id, period: p.period_key, ...row.cells[p.period_key] })"
-                  :title="row.cells[p.period_key]?.source_cell ? `Sumber: ${row.cells[p.period_key].source_cell} (klik untuk detail)` : ''"
-                >
-                  {{ formatDynamicCell(row.cells[p.period_key]) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          <!-- Source Provenance Drawer/Modal -->
-          <div v-if="selectedSourceCell" style="margin-top:12px;padding:12px 14px;border-radius:10px;border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.08);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;">
-            <div>
-              <strong>Sumber Fakta — {{ selectedSourceCell.label }} ({{ selectedSourceCell.period }})</strong><br/>
-              <span>File: <code>{{ selectedSourceCell.filename }}</code> · Sel: <code>{{ selectedSourceCell.source_cell }}</code> · Basis: <code>{{ selectedSourceCell.period_basis }}</code> · Raw: <code>{{ selectedSourceCell.raw_numeric }}</code> (Skala ×{{ selectedSourceCell.source_scale }})<template v-if="selectedSourceCell.derived_from"> · Derivasi: <code>{{ selectedSourceCell.derived_from }}</code></template></span>
-            </div>
-            <button @click="selectedSourceCell = null" class="fs-btn-outline" style="padding:4px 10px;">Tutup</button>
-          </div>
         </div>
 
         <div v-else-if="!columns || columns.length === 0" class="nodata">
@@ -772,7 +578,7 @@ onMounted(() => {
                 <tr>
                   <th class="col-item">Komponen ({{ rawData?.unit || (rawData?.currency === 'USD' ? 'Juta USD' : 'Miliar IDR') }})</th>
                   <th v-for="c in columns" :key="c.id || c.year + c.period" class="col-val">
-                    {{ periodType === 'Annual' ? `12M ${c.year}` : `${c.period || 'Q'} ${c.year}` }}
+                    {{ periodType === 'Annual' ? `12M ${c.year}` : `${c.period || 'Q'} ${c.year}`.replace(/^Q([1-4]) (?:20)?(\d{2})$/, '$1Q$2') }}
                   </th>
                 </tr>
               </thead>
@@ -1243,17 +1049,13 @@ onMounted(() => {
 }
 .fs-pills {
   display: inline-flex;
-  gap: 3px;
   background: #09100e;
-  border: 1px solid #23322d;
-  border-radius: 9999px;
-  padding: 3px;
+  border-radius: 8px;
 }
 .fs-pill {
   background: transparent;
-  border: none;
+  border: 1px solid #23322d;
   color: var(--text-dim, #8fa09a);
-  border-radius: 9999px;
   padding: 5px 14px;
   font-size: 11.5px;
   font-weight: 500;
@@ -1265,10 +1067,12 @@ onMounted(() => {
   background: rgba(53, 208, 111, 0.12);
 }
 .fs-pill.active {
-  background: var(--green, #35d06f);
-  color: #001b0b;
-  font-weight: 700;
-  box-shadow: 0 2px 10px rgba(53, 208, 111, 0.35);
+  background: #1d2a21 !important;
+  color: #7ddc97 !important;
+  border-color: #2c4a35!important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.2) !important;
+  border-radius: 2px !important;
 }
 .fs-options {
   display: flex;
@@ -1314,8 +1118,6 @@ onMounted(() => {
   gap: 2px;
   background: #09100e;
   border: 1px solid #23322d;
-  border-radius: 9999px;
-  padding: 3px;
 }
 .fs-btn {
   background: transparent;
@@ -1324,7 +1126,6 @@ onMounted(() => {
   padding: 4px 11px;
   font-size: 11.5px;
   font-weight: 600;
-  border-radius: 9999px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -1333,18 +1134,13 @@ onMounted(() => {
   background: rgba(53, 208, 111, 0.12);
 }
 .fs-btn.active {
-  background: var(--green, #35d06f);
-  color: #001b0b;
+  background: #1d2a21 !important;
+  color: #7ddc97 !important;
+  border-color: #2c4a35!important;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgba(53, 208, 111, 0.3);
 }
 .fs-content-card {
   padding: 16px;
-}
-@media (min-width: 860px) {
-  .card.fs-content-card {
-    max-height: clamp(500px, calc(100dvh - 230px), 960px) !important;
-  }
 }
 .fs-loading {
   display: flex;
@@ -1392,12 +1188,7 @@ onMounted(() => {
 }
 .fs-table .col-item {
   text-align: left;
-  min-width: 220px;
-  max-width: 310px;
-  width: 300px;
-  white-space: normal;
-  word-break: break-word;
-  line-height: 1.35;
+  min-width: 280px;
   position: sticky;
   left: 0;
   background: #0c1311;
@@ -1409,14 +1200,12 @@ onMounted(() => {
     left: auto !important;
     top: auto !important;
     min-width: 160px !important;
-    max-width: 210px !important;
     background: transparent !important;
   }
 }
 .fs-table .col-val {
   text-align: right;
-  min-width: 96px;
-  white-space: nowrap;
+  min-width: 110px;
 }
 .fs-table tbody tr:hover {
   background: rgba(255, 255, 255, 0.03);

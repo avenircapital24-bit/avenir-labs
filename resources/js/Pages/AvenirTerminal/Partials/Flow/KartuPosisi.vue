@@ -2,50 +2,60 @@
 import { computed, ref } from 'vue';
 import FlowInfo from './FlowInfo.vue';
 import FlowPilih from './FlowPilih.vue';
-import { hargaNilai, hargaPada, posisi, potong } from '@/terminal/flow/hitung.mjs';
-import { harga, rentang, ringkas, tanda, tanggal } from '@/terminal/flow/format.mjs';
+import FlowRentang from './FlowRentang.vue';
+import { hargaPada, irisan, posisi } from '@/terminal/flow/hitung.mjs';
+import { harga, persenTanda, rentang, ringkas, tanda, tanggal } from '@/terminal/flow/format.mjs';
 import { namaBroker, warnaBroker } from './warna';
 
 const props = defineProps({ data: { type: Object, required: true }, akhir: { type: Number, required: true }, terbaru: { type: Boolean, default: true } });
-const lama = ref(60), urut = ref('transaksi'), naik = ref(false), semua = ref(false);
+const lama = ref(1), mode = ref('total'), semua = ref(false), BANYAK = 15;
 
-const potongan = computed(() => potong(props.data.sesi.slice(Math.max(0, props.akhir - lama.value + 1), props.akhir + 1), props.data.harga));
+const potongan = computed(() => irisan(props.data.sesi, props.akhir, lama.value));
 // Tanpa tanggal pilihan, posisi dinilai pada harga penutupan terakhir walau data brokernya lebih lama.
-const nilai = computed(() => { const d = props.data.sesi[props.akhir].d; return props.terbaru ? hargaNilai(props.data.harga, d) : hargaPada(props.data.harga, d); });
-const baris = computed(() => {
-  const r = posisi(potongan.value.sesi, nilai.value?.c), k = urut.value, a = naik.value ? 1 : -1;
-  return r.sort((x, y) => a * ((x[k] ?? -Infinity) - (y[k] ?? -Infinity)) || (x.kode < y.kode ? -1 : 1));
-});
-const tampil = computed(() => (semua.value ? baris.value : baris.value.slice(0, 10)));
-const lamaAda = computed(() => baris.value.some(p => p.lama > 0));
-const KOLOM = [['lot', 'Sisa lot'], ['rata', 'Modal'], ['belum', 'Unrealized'], ['realisasi', 'Realized'], ['total', 'Total']];
-function atur(k) { if (urut.value === k) { if (naik.value) { urut.value = 'transaksi'; naik.value = false; } else naik.value = true; } else { urut.value = k; naik.value = false; } }
+const nilai = computed(() => hargaPada(props.data.harga, props.terbaru ? null : props.data.sesi[props.akhir].d));
+const kunci = computed(() => ({ total: 'total', realisasi: 'realisasi', belum: 'belum' })[mode.value]);
+const semuaBaris = computed(() => posisi(potongan.value, nilai.value?.c).filter(p => (mode.value === 'realisasi' ? p.terjual > 0 : mode.value === 'belum' ? p.lot > 0 : true)).sort((a, b) => b.transaksi - a.transaksi));
+/** Yang tampil dipilih dari nilai transaksinya, lalu diurutkan menurut P/L. */
+const baris = computed(() => (semua.value ? [...semuaBaris.value] : semuaBaris.value.slice(0, BANYAK)).sort((a, b) => b[kunci.value] - a[kunci.value] || (a.kode < b.kode ? -1 : 1)));
+const lamaAda = computed(() => mode.value !== 'belum' && baris.value.some(p => p.lama > 0));
 const arah = v => (v > 0 ? 'naik' : v < 0 ? 'turun' : '');
+const selisih = p => (mode.value === 'belum' ? nilai.value.c - p.rata : p.rataJual - p.rataBeli);
+const imbal = p => selisih(p) / (mode.value === 'belum' ? p.rata : p.rataBeli);
 </script>
 
 <template>
   <section class="card">
     <div class="chd">
       <div class="t">Posisi dan P/L Broker</div>
+      <FlowRentang v-model="lama" nama="Posisi dan P/L" :sesi="data.sesi" :akhir="akhir" />
       <FlowInfo nama="Posisi dan P/L Broker">
-        <p>Dihitung dari transaksi selama periode saja. Tiap sesi, beli masuk dulu ke persediaan, lalu jual keluar pada rata-rata modal saat itu. Realized adalah hasil jualnya dikurangi modal itu. Unrealized adalah sisa lot dinilai pada harga penutupan.</p>
-        <p>Tanda bintang berarti broker itu juga menjual barang yang dibeli sebelum periode ini. Modal barang lama tidak diketahui, jadi tidak ikut dihitung.</p>
-        <p>Angkanya gabungan semua nasabah broker itu, bukan satu pemilik, dan belum dikurangi biaya transaksi.</p>
+        <p>Dihitung dari transaksi selama rentang saja. Tiap sesi, beli masuk dulu ke persediaan, lalu jual keluar pada rata-rata modal saat itu. Realized adalah hasil jual dikurangi modal itu. Unrealized adalah sisa lot dinilai pada harga penutupan. Total menjumlahkan keduanya.</p>
+        <p>Tanda bintang berarti broker itu juga menjual barang yang dibeli sebelum rentang ini. Modal barang lama tidak diketahui, jadi tidak ikut dihitung.</p>
+        <p>Tabel memuat {{ BANYAK }} broker dengan nilai transaksi terbesar, diurutkan menurut P/L. Angkanya gabungan semua nasabah broker itu dan belum dikurangi biaya transaksi.</p>
       </FlowInfo>
     </div>
-    <div class="flw-alat"><FlowPilih v-model="lama" label="Periode P/L" :pilihan="[[5, '5H'], [10, '10H'], [20, '1B'], [60, '3B'], [120, '6B']]" /></div>
-    <p class="flw-sub">{{ rentang(potongan.sesi[0].d, potongan.sesi.at(-1).d) }}, {{ potongan.sesi.length }} sesi<template v-if="nilai">, dinilai di Rp{{ harga(nilai.c) }} (tutup {{ tanggal(nilai.d, false) }})<template v-if="nilai.lompat"> karena basis harga berubah {{ tanggal(nilai.lompat) }} dan data brokernya belum menyusul</template></template><template v-if="potongan.lompat">, dipotong karena basis harganya berubah</template></p>
-    <table class="flw-tabel laba">
-      <thead><tr><th class="k">Broker</th><th v-for="[k, t] in KOLOM" :key="k" :aria-sort="urut === k ? (naik ? 'ascending' : 'descending') : 'none'"><button type="button" :class="{ on: urut === k }" @click="atur(k)">{{ t }}<span v-if="urut === k">{{ naik ? '▴' : '▾' }}</span></button></th></tr></thead>
-      <tbody>
-        <tr v-for="p in tampil" :key="p.kode" :title="namaBroker(data.reg, p.kode)">
+    <div class="flw-alat"><FlowPilih v-model="mode" label="Jenis P/L" :pilihan="[['total', 'Total'], ['realisasi', 'Realized'], ['belum', 'Unrealized']]" /></div>
+    <p class="flw-sub">{{ rentang(potongan[0].d, potongan.at(-1).d) }}, {{ potongan.length }} sesi<template v-if="nilai && mode !== 'realisasi'">, dinilai pada penutupan {{ tanggal(nilai.d, false) }} di {{ harga(nilai.c) }}</template></p>
+    <div v-if="baris.length" class="flw-geserkan">
+      <table v-if="mode === 'total'" class="flw-tabel laba penuh">
+        <thead><tr><th class="k">Broker</th><th>Sisa lot</th><th>Avg buy</th><th>Lot terjual</th><th>Avg sell</th><th>Realized</th><th>Un&shy;realized</th><th>Total</th></tr></thead>
+        <tbody><tr v-for="p in baris" :key="p.kode" :title="namaBroker(data.reg, p.kode)">
           <td class="k"><b :style="{ color: warnaBroker(data.reg, p.kode) }">{{ p.kode }}</b><sup v-if="p.lama > 0">*</sup></td>
-          <td>{{ p.lot ? ringkas(p.lot) : '0' }}</td><td>{{ harga(p.rata) }}</td>
-          <td :class="arah(p.belum)">{{ p.lot ? tanda(p.belum) : '-' }}</td><td :class="arah(p.realisasi)">{{ p.realisasi ? tanda(p.realisasi) : '-' }}</td><td class="tebal" :class="arah(p.total)">{{ p.total ? tanda(p.total) : '-' }}</td>
-        </tr>
-      </tbody>
-    </table>
-    <button v-if="baris.length > 10" type="button" class="flw-lagi" @click="semua = !semua">{{ semua ? 'Tampilkan 10 teratas' : `Tampilkan semua (${baris.length} broker)` }}</button>
-    <p class="flw-catat">{{ urut === 'transaksi' ? 'Urut dari nilai transaksi terbesar. Tekan judul kolom untuk mengurutkan.' : '' }}<template v-if="lamaAda"> * ikut menjual barang lama yang modalnya tidak diketahui.</template></p>
+          <td>{{ p.lot ? ringkas(p.lot) : '-' }}</td><td>{{ harga(p.rata) }}</td><td>{{ p.terjual ? ringkas(p.terjual) : '-' }}</td><td>{{ harga(p.rataJual) }}</td>
+          <td :class="arah(p.realisasi)">{{ p.terjual ? tanda(p.realisasi) : '-' }}</td><td :class="arah(p.belum)">{{ p.lot ? tanda(p.belum) : '-' }}</td><td class="tebal" :class="arah(p.total)">{{ p.lot || p.terjual ? tanda(p.total) : '-' }}</td>
+        </tr></tbody>
+      </table>
+      <table v-else class="flw-tabel laba">
+        <thead><tr><th class="k">Broker</th><th>Lot</th><th>Avg buy</th><th>{{ mode === 'belum' ? 'Harga akhir' : 'Avg sell' }}</th><th>Selisih</th><th>{{ mode === 'belum' ? 'Unrealized' : 'Realized' }}</th><th>Return</th></tr></thead>
+        <tbody><tr v-for="p in baris" :key="p.kode" :title="namaBroker(data.reg, p.kode)">
+          <td class="k"><b :style="{ color: warnaBroker(data.reg, p.kode) }">{{ p.kode }}</b><sup v-if="mode === 'realisasi' && p.lama > 0">*</sup></td>
+          <td>{{ ringkas(mode === 'belum' ? p.lot : p.terjual) }}</td><td>{{ harga(mode === 'belum' ? p.rata : p.rataBeli) }}</td><td>{{ harga(mode === 'belum' ? nilai.c : p.rataJual) }}</td>
+          <td :class="arah(selisih(p))">{{ selisih(p) > 0 ? '+' : '' }}{{ ringkas(Math.round(selisih(p))) }}</td><td class="tebal" :class="arah(p[kunci])">{{ tanda(p[kunci]) }}</td><td :class="arah(imbal(p))">{{ persenTanda(imbal(p)) }}</td>
+        </tr></tbody>
+      </table>
+    </div>
+    <p v-else class="flw-kosong">{{ mode === 'belum' ? 'Tidak ada broker yang masih memegang sisa lot pada rentang ini.' : 'Tidak ada lot yang dibeli lalu dijual pada rentang ini.' }}</p>
+    <button v-if="semuaBaris.length > BANYAK" type="button" class="flw-lagi" @click="semua = !semua">{{ semua ? `Tampilkan ${BANYAK} teraktif` : `Tampilkan semua (${semuaBaris.length} broker)` }}</button>
+    <p v-if="lamaAda" class="flw-catat">* ikut menjual barang lama yang modalnya tidak diketahui.</p>
   </section>
 </template>

@@ -6,10 +6,13 @@
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import KartuSmartMoney from './Flow/KartuSmartMoney.vue';
 import KartuBrokerSummary from './Flow/KartuBrokerSummary.vue';
-import KartuAktivitas from './Flow/KartuAktivitas.vue';
+import KartuSebaran from './Flow/KartuSebaran.vue';
+import KartuIntensitas from './Flow/KartuIntensitas.vue';
+import KartuBrokerFlow from './Flow/KartuBrokerFlow.vue';
+import KartuKalender from './Flow/KartuKalender.vue';
 import KartuPosisi from './Flow/KartuPosisi.vue';
-import KartuAsing from './Flow/KartuAsing.vue';
-import { asing, bolong, buka, posisiSesi } from '@/terminal/flow/hitung.mjs';
+import KartuLanjutan from './Flow/KartuLanjutan.vue';
+import { bolong, buka, posisiSesi } from '@/terminal/flow/hitung.mjs';
 import { rentang, tanggal } from '@/terminal/flow/format.mjs';
 import '../../../../css/terminal-flow.css';
 
@@ -55,17 +58,21 @@ const ulang = () => { const k = kode.value; kode.value = ''; tampil(k); };
 /** Tab Transaksi membaca hari broker terakhir dari FLOWDATA dan indikator grafik membaca arus asingnya. */
 function bagikan(d) {
   if (!window.FLOWDATA) return;
-  const s = d.sesi.at(-1), foreign = asing(d.harga, '', '9999').filter(x => x.net != null).map(x => ({ date: x.d, net: x.net }));
+  // Arus asing di indikator grafik = net semua broker institusi asing, semua pasar, bukan data asing resmi bursa.
+  const s = d.rg.at(-1), asing = k => d.reg[k]?.asal === 'foreign' && d.reg[k]?.golongan === 'institutional';
+  const foreign = d.sesi.map(x => ({ date: x.d, net: Math.round([...x.isi].reduce((n, [k, a]) => (asing(k) ? n + a[0] - a[1] : n), 0)) }));
   if (!s) { window.FLOWDATA[d.kode] = { daily: [], registry: {}, foreign }; return; }
   window.FLOWDATA[d.kode] = { daily: [{ date: s.d, brokers: [...s.isi].map(([code, a]) => ({ code, market: 'RG', bval: a[0], sval: a[1], blot: a[2], slot: a[3], bfreq: a[4], sfreq: a[5] })) }],
     registry: Object.fromEntries(Object.entries(d.reg).map(([k, r]) => [k, { name: r.nama, origin: r.asal, cohort: r.golongan }])), foreign };
 }
 
 const dengar = e => tampil(e.detail?.kode);
-/** Indikator arus asing di grafik butuh data ini walau menu Flow belum dibuka. */
+/** Indikator arus asing dan tabel broker di tab Transaksi butuh data ini walau menu Flow belum dibuka. */
 const siapkan = async e => {
   const k = e.detail?.kode; if (!k) return;
-  try { await ambil(k); window.dispatchEvent(new CustomEvent('terminal-flow-siap', { detail: { kode: k } })); } catch { /* indikatornya tetap kosong, menu Flow punya pesan dan tombol coba lagi sendiri */ }
+  let gagal = false;
+  try { await ambil(k); } catch { gagal = true; }
+  window.dispatchEvent(new CustomEvent('terminal-flow-siap', { detail: { kode: k, gagal } }));
 };
 onMounted(() => { window.addEventListener('terminal-flow-tampil', dengar); window.addEventListener('terminal-flow-siapkan', siapkan); });
 onBeforeUnmount(() => { window.removeEventListener('terminal-flow-tampil', dengar); window.removeEventListener('terminal-flow-siapkan', siapkan); batal?.abort(); });
@@ -98,7 +105,7 @@ const peringatan = computed(() => {
   return r.join(' ');
 });
 
-function bukaBroker(k) { broker.value = null; nextTick(() => { broker.value = k; nextTick(() => document.getElementById('flwAktivitas')?.scrollIntoView({ behavior: 'smooth', block: 'center' })); }); }
+function bukaBroker(k) { broker.value = null; nextTick(() => { broker.value = k; nextTick(() => document.getElementById('flwKalender')?.scrollIntoView({ behavior: 'smooth', block: 'center' })); }); }
 </script>
 
 <template>
@@ -112,17 +119,20 @@ function bukaBroker(k) { broker.value = null; nextTick(() => { broker.value = k;
             <button type="button" aria-label="Sesi berikutnya" :disabled="akhir >= terakhir" @click="geser(1)">&rsaquo;</button>
           </div>
           <button v-if="pilihan" type="button" class="flw-tombol" @click="pilihan = null">Ke sesi terbaru</button>
-          <p>Broker summary pasar reguler, sesi terbaru {{ tanggal(data.sesi[terakhir].d) }}</p>
+          <p>Sesi terbaru {{ tanggal(data.sesi[terakhir].d) }}</p>
           <p v-if="peringatan" class="awas">{{ peringatan }}</p>
         </header>
         <template v-if="keadaan === 'ada'">
-          <KartuSmartMoney :key="'s' + kode" :data="data" :akhir="akhir" />
+          <KartuSmartMoney :key="'s' + kode" :data="data" :akhir="akhir" :terbaru="!pilihan" />
+          <KartuIntensitas :key="'i' + kode" :data="data" :akhir="akhir" />
           <KartuBrokerSummary :key="'b' + kode" :data="data" :akhir="akhir" @broker="bukaBroker" />
-          <KartuAktivitas :key="'a' + kode" v-model:broker="broker" :data="data" :akhir="akhir" />
+          <KartuSebaran :key="'d' + kode" :data="data" :akhir="akhir" />
+          <KartuKalender :key="'k' + kode" v-model:broker="broker" :data="data" :akhir="akhir" />
+          <KartuBrokerFlow :key="'f' + kode" :data="data" :akhir="akhir" />
           <KartuPosisi :key="'p' + kode" :data="data" :akhir="akhir" :terbaru="!pilihan" />
+          <KartuLanjutan :key="'l' + kode" :data="data" :akhir="akhir" />
         </template>
         <div v-else class="card flw-pesan flw-lebar"><b>Data broker {{ kode }} belum ada</b><p>Smart Money, Broker Summary, dan posisi broker baru bisa tampil setelah broker summary emiten ini masuk ke basis data.</p></div>
-        <KartuAsing :key="'f' + kode" :class="{ 'flw-lebar': keadaan === 'kosong' }" :data="data" :akhir="akhir" :terbaru="!pilihan" />
       </template>
       <div v-else class="card flw-pesan flw-lebar" role="status">
         <template v-if="keadaan === 'gagal'"><b>Data {{ kode }} gagal diambil</b><p>Server atau koneksinya sedang bermasalah.</p><button type="button" class="flw-tombol" @click="ulang">Coba lagi</button></template>

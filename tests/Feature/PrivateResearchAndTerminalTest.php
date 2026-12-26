@@ -122,7 +122,7 @@ class PrivateResearchAndTerminalTest extends TestCase
         $reader = User::factory()->create();
         $reader->assignRole('user');
         foreach ($paths as $path) {
-            $this->actingAs($reader)->getJson($path)->assertRedirect(route('langganan'));
+            $this->actingAs($reader)->getJson($path)->assertForbidden();
         }
         $admin = User::factory()->create();
         $admin->assignRole('admin');

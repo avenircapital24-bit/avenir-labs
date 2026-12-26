@@ -33,7 +33,7 @@ function siapkan() {
     const ctx = new Proxy({}, {
       get: (_, k) => k === 'measureText' ? () => ({ width: 20 })
         : k === 'clearRect' ? () => { cv.batang = 0; }
-        : k === 'fillRect' ? () => { cv.batang++; } : () => {},
+        : k === 'fillRect' || k === 'fill' ? () => { cv.batang++; } : () => {},
       set: () => true,
     });
     cv.getContext = () => ctx;
@@ -55,6 +55,7 @@ function siapkan() {
     getOrBuildFinData: () => F, active: 'AADI',
   });
   vm.runInContext([
+    potong('const TR_BLN = ', '/* opsi angka tampilan'),
     potong('function AvMini(canvas, opt) {', '/* ---------- kartu Income Statement'),
     potong('const FCH = {', 'window.shiftTerminalChart'),
     potong('function _finDestroyCharts() {', 'function _finClearAll()'),

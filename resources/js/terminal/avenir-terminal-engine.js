@@ -1,3 +1,17 @@
+/* Di layar sentuh, nilai grafik muncul hanya selama ditahan dan hilang begitu jari dilepas.
+   Sesudah jari diangkat peramban masih mengirim gerakan tetikus tiruan, yang membuat nilainya muncul lagi:
+   gerakan itu ditahan di sini. Grafik harga mengurusnya sendiri karena alat gambarnya memakai gerakan itu. */
+if (!window.__terminalSentuh) {
+  const catat = () => { window.__terminalSentuh = Date.now(); };
+  window.__terminalSentuh = 1;
+  window.addEventListener('touchstart', () => { window.__terminalSentuh = 1; }, { capture: true, passive: true });   // sentuhan baru, jangan ditahan
+  ['touchend', 'touchcancel'].forEach(n => window.addEventListener(n, catat, { capture: true, passive: true }));
+  window.addEventListener('mousemove', e => {
+    if (barusSentuh() && e.target && e.target.closest && e.target.closest('.terminal-page-wrapper') && e.target.id !== 'avChart') e.stopImmediatePropagation();
+  }, true);
+}
+function barusSentuh() { return Date.now() - window.__terminalSentuh < 900; }
+
 function installChartTouchOverlays(root = document) {
   if (!window.matchMedia('(hover: none), (pointer: coarse), (any-pointer: coarse)').matches) return;
   const overlays = new WeakMap();
@@ -41,23 +55,29 @@ function installChartTouchOverlays(root = document) {
       overlay.style.height = `${rect.height / scaleY}px`;
     };
 
-    let start = null;
+    let start = null, jeda = 0, ditahan = false;
+    // ditahan tanpa membuka kunci: nilainya diteruskan ke grafik di bawahnya, usapan tetap menggulir halaman
+    const kabari = (x, y) => canvas.dispatchEvent(new CustomEvent('grafik-tahan', { detail: { x, y } }));
+    const akhiri = () => { clearTimeout(jeda); if (ditahan) canvas.dispatchEvent(new CustomEvent('grafik-lepas')); start = null; ditahan = false; };
     overlay.addEventListener('touchstart', event => {
-      if (event.touches.length !== 1) { start = null; return; }
+      if (event.touches.length !== 1) { akhiri(); return; }
       const touch = event.touches[0];
       start = { x: touch.clientX, y: touch.clientY, time: performance.now(), moved: false };
+      clearTimeout(jeda);
+      jeda = setTimeout(() => { if (start && !start.moved) { ditahan = true; kabari(start.x, start.y); } }, 220);
     }, { passive: true });
     overlay.addEventListener('touchmove', event => {
       if (!start || !event.touches.length) return;
       const touch = event.touches[0];
+      if (ditahan) { if (event.cancelable) event.preventDefault(); kabari(touch.clientX, touch.clientY); return; }
       const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
-      if (dx * dx + dy * dy >= 100) start.moved = true;
-    }, { passive: true });
+      if (dx * dx + dy * dy >= 100) { start.moved = true; clearTimeout(jeda); }
+    }, { passive: false });
     overlay.addEventListener('touchend', () => {
-      if (start && !start.moved && performance.now() - start.time < 300) removeOverlay(canvas);
-      start = null;
+      if (start && !start.moved && !ditahan && performance.now() - start.time < 300) removeOverlay(canvas);
+      akhiri();
     }, { passive: true });
-    overlay.addEventListener('touchcancel', () => { start = null; }, { passive: true });
+    overlay.addEventListener('touchcancel', akhiri, { passive: true });
 
     const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncPosition) : null;
     if (resizeObserver) {
@@ -90,15 +110,144 @@ function installChartTouchOverlays(root = document) {
 
 installChartTouchOverlays();
 
+/* Tata letak kartu diatur kisi 12 kolom di avenir-terminal-rapi.css.
+   Yang tersisa di sini hanya menandai kartu yang tabelnya muat penuh, supaya
+   panah geser muncul hanya kalau memang ada isi yang terpotong. */
+(function pasangPenandaGeser() {
+  let frame = 0;
+  const dipantau = new WeakSet();
+  const pantau = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => jadwal()) : null;
+  function tandai() {
+    frame = 0;
+    document.querySelectorAll('.terminal-page-wrapper .view.on .card').forEach(card => {
+      if (!card.querySelector('.chd-scroll-arrows')) return;
+      const w = card.querySelector('.table-scroll-wrapper, .qt-scroll, .fs-table-wrapper');
+      if (!w) return;
+      card.classList.toggle('tanpa-geser', w.scrollWidth <= w.clientWidth + 2);
+      // tabel yang isinya berubah belakangan (ganti periode, data baru datang) dicek lagi
+      if (pantau) [w, w.querySelector('table')].forEach(el => { if (el && !dipantau.has(el)) { dipantau.add(el); pantau.observe(el); } });
+    });
+  }
+  const jadwal = () => { if (!frame) frame = window.requestAnimationFrame(tandai); };
+  ['resize', 'terminal-tab-switched', 'emiten-switched', 'terminal-booted', 'terminal-masonry-recalculate']
+    .forEach(n => window.addEventListener(n, () => { jadwal(); setTimeout(jadwal, 400); }, { passive: true }));
+  window.addEventListener('emiten-financials-loaded', () => setTimeout(jadwal, 450));
+})();
+
+/* ---------- pemformat bersama untuk semua grafik ---------- */
+const TR_BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const trTgl = t => /^\d{4}-\d{2}-\d{2}/.test(t || '') ? (+t.slice(8, 10)) + ' ' + TR_BLN[+t.slice(5, 7) - 1] + ' ' + t.slice(0, 4) : (t || '');
+const trBln = t => /^\d{4}-\d{2}/.test(t || '') ? TR_BLN[+t.slice(5, 7) - 1] + ' ' + t.slice(2, 4) : (t || '');
+/* Label kuartal hanya untuk tampilan: "24 Q2" ditulis 2Q24. Kunci datanya tidak diubah. */
+const trQ = l => String(l == null ? '' : l).replace(/^(?:20)?(\d{2})\s*Q([1-4])$/, '$2Q$1').replace(/^Q([1-4])\s*(?:20)?(\d{2})$/, '$1Q$2');
+/* opsi angka tampilan: koma desimal dan titik ribuan, 0 sampai 4 desimal */
+const [_D0, _D1, _D2, _D3, _D4] = [0, 1, 2, 3, 4].map(d => ({ minimumFractionDigits: d, maximumFractionDigits: d }));
+const trNum = (v, d) => v == null || !isFinite(v) ? '\u2014' : Number(v).toLocaleString('id-ID', d == null ? { maximumFractionDigits: 2 } : { minimumFractionDigits: d, maximumFractionDigits: d });
+
+/* Satu gaya untuk semua grafik Chart.js di Terminal: garis bantu mendatar saja,
+   huruf sumbu terbaca, tanggal ringkas, dan nilai muncul saat kursor atau jari
+   lewat. Dipasang sebagai plugin supaya tiap grafik tidak mengatur sendiri. */
+const pluginTerminalRapi = {
+  id: 'terminalRapi',
+  beforeInit(chart) {
+    const o = chart.config.options || (chart.config.options = {});
+    if (!chart.canvas || !chart.canvas.closest || !chart.canvas.closest('.terminal-page-wrapper') || chart.canvas.id === 'smePx' || chart.canvas.closest('.flw-sme')) return;
+    const th = getTerminalChartTheme(), hp = window.innerWidth <= 768, uk = hp ? 10 : 11;
+    const jenis = chart.config.type;
+    Object.keys(o.scales || {}).forEach(k => {
+      const sc = o.scales[k], x = sc.axis === 'x' || k[0] === 'x';
+      sc.border = { ...(sc.border || {}), color: th.axis, display: x };
+      sc.grid = { ...(sc.grid || {}), color: th.grid, drawTicks: false };
+      if (x && jenis !== 'scatter' && jenis !== 'bubble') sc.grid.display = false;
+      const tk = sc.ticks = { ...(sc.ticks || {}) };
+      tk.font = { ...(tk.font || {}), size: uk, family: 'Inter, system-ui, sans-serif' };
+      tk.padding = x ? 6 : 8;
+      if (sc.title && sc.title.display) sc.title = { ...sc.title, font: { ...(sc.title.font || {}), size: uk } };
+      if (!x && !tk.maxTicksLimit && !tk.stepSize) tk.maxTicksLimit = hp ? 5 : 6;
+      if (x && sc.type !== 'linear' && sc.type !== 'logarithmic') {
+        const lb = (chart.config.data.labels || [])[0];
+        if (typeof lb === 'string' && /^\d{4}-\d{2}-\d{2}/.test(lb)) {
+          tk.maxRotation = 0; tk.autoSkipPadding = 18;
+          tk.callback = function (v) { return trBln(this.getLabelForValue(v)); };
+        } else if (typeof lb === 'string' && /Q[1-4]/.test(lb)) {
+          tk.callback = function (v) { return trQ(this.getLabelForValue(v)); };
+        }
+      }
+      const bawaan = Chart.Ticks && Chart.Ticks.formatters && Chart.Ticks.formatters.numeric;
+      if ((!x || sc.type === 'linear') && sc.type !== 'logarithmic' && (!tk.callback || tk.callback === bawaan)) tk.callback = v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 4 });
+    });
+    o.responsive = true; o.maintainAspectRatio = false;
+    const pl = o.plugins = { ...(o.plugins || {}) };   // disalin: beberapa grafik memakai objek opsi yang sama
+    if (pl.legend === undefined && (chart.config.data.datasets || []).length > 1) pl.legend = { display: true, position: 'bottom' };
+    const garis = jenis === 'line' || (chart.config.data.datasets || []).some(d => d.type === 'line');
+    // mode indeks hanya aman kalau semua deret sejajar satu lawan satu dengan label;
+    // grafik titik atau deret berbeda panjang tetap memakai pilihan bawaan Chart.js
+    const ds = chart.config.data.datasets || [];
+    const sejajar = jenis !== 'scatter' && jenis !== 'bubble' && !ds.some(d => d.type === 'scatter' || d.type === 'bubble') &&
+      ds.every(d => (d.data || []).length === ((ds[0] || {}).data || []).length);
+    if (!o.interaction && jenis === 'scatter') o.interaction = { mode: 'nearest', intersect: true };   // satu titik, bukan semua titik yang berdempetan
+    if (!o.interaction && sejajar && (garis || jenis === 'bar')) o.interaction = { mode: 'index', intersect: false };
+    if (pl.legend && pl.legend.display !== false) {
+      pl.legend = { ...pl.legend, position: pl.legend.position || 'bottom', labels: { ...(pl.legend.labels || {}), color: th.muted, usePointStyle: true, pointStyle: 'circle', boxWidth: 7, boxHeight: 7, padding: hp ? 10 : 14, font: { size: uk + .5, family: 'Inter, system-ui, sans-serif' } } };
+    }
+    if (pl.tooltip === undefined || (pl.tooltip && pl.tooltip.enabled !== false)) {
+      const t = pl.tooltip = { ...(pl.tooltip || {}) }, cb = t.callbacks = { ...(t.callbacks || {}) };
+      Object.assign(t, { backgroundColor: th.tag, borderColor: th.axis, borderWidth: 1, titleColor: th.text, bodyColor: th.text, footerColor: th.muted,
+        cornerRadius: 6, padding: 10, caretSize: 0, caretPadding: 10, boxWidth: 8, boxHeight: 8, boxPadding: 5, usePointStyle: true,
+        titleFont: { size: 12, weight: '600' }, bodyFont: { size: 12 } });
+      if (!cb.title) cb.title = it => it.length ? trQ(trTgl(it[0].label)) : '';
+      if (!cb.label) cb.label = c => {
+        const sk = chart.scales[c.dataset.yAxisID || 'y'], f = sk && sk.options.ticks.callback;
+        let akhir = ''; try { akhir = /%$/.test(String(f.call(sk, 1, 0, [{ value: 1 }]))) ? '%' : ''; } catch (e) {}
+        const h = c.parsed && c.parsed.y != null ? c.parsed.y : c.raw;
+        // sumbu yang memakai satuan (T, B, M) dipakai juga di kotak info
+        let sat = ''; if (!akhir && h != null) { try { const x = String(f.call(sk, h, 0, [{ value: h }])); if (/\d\s?(T|B|M|jt|rb)$/.test(x)) sat = x; } catch (e) {} }
+        return (c.dataset.label ? c.dataset.label + ': ' : '') + (sat || trNum(h) + akhir);
+      };
+    }
+    (chart.config.data.datasets || []).forEach(d => {
+      if ((d.type || jenis) === 'bar') { if (d.borderRadius == null) d.borderRadius = 2; if (d.maxBarThickness == null && d.barPercentage == null) d.maxBarThickness = 30; }
+      else if ((d.type || jenis) === 'line') {
+        if (d.pointRadius === 0 && d.pointHoverRadius == null) d.pointHoverRadius = 3.5;
+        if (!d.fill && d.backgroundColor == null && typeof d.borderColor === 'string') d.backgroundColor = d.borderColor;
+      }
+    });
+  },
+  /* layar sentuh: nilai hilang begitu jari dilepas. Ketukan tetap diteruskan (harga target di Quant memakainya). */
+  afterInit(chart) {
+    const k = chart.canvas; if (!k || !k.closest || !k.closest('.terminal-page-wrapper')) return;
+    const lepas = () => {
+      if (!chart.ctx) return;
+      k.dispatchEvent(new MouseEvent('mouseout')); chart.update('none');   // ditutup lewat jalur Chart.js sendiri, tanpa animasi
+    };
+    const ketuk = () => { if (barusSentuh()) requestAnimationFrame(() => requestAnimationFrame(lepas)); };
+    k.addEventListener('touchend', lepas); k.addEventListener('touchcancel', lepas); k.addEventListener('click', ketuk);
+    chart.$lepas = () => { k.removeEventListener('touchend', lepas); k.removeEventListener('touchcancel', lepas); k.removeEventListener('click', ketuk); };
+  },
+  afterDestroy(chart) { if (chart.$lepas) { chart.$lepas(); chart.$lepas = null; } },
+  /* garis penunjuk di posisi kursor */
+  afterDraw(chart) {
+    if (!chart.canvas || !chart.canvas.closest || !chart.canvas.closest('.terminal-page-wrapper')) return;
+    if (!chart.config.options || !chart.config.options.interaction || chart.config.options.interaction.mode !== 'index') return;
+    if (chart.canvas.id === 'smePx' || !(chart.config.data.datasets || []).some(d => (d.type || chart.config.type) === 'line')) return;
+    const a = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
+    if (!a.length) return;
+    const { ctx, chartArea: r } = chart, x = Math.round(a[0].element.x) + .5;
+    ctx.save(); ctx.strokeStyle = getTerminalChartTheme().cross; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(x, r.top); ctx.lineTo(x, r.bottom); ctx.stroke(); ctx.restore();
+  }
+};
+if (typeof Chart !== 'undefined' && !(Chart.registry && Chart.registry.plugins.items && Chart.registry.plugins.items.terminalRapi)) Chart.register(pluginTerminalRapi);
+
 function applyChartDefaults() {
   if (typeof Chart === 'undefined') return;
-  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-  Chart.defaults.font.size = window.innerWidth <= 768 ? 9 : 10.5;
+  Chart.defaults.font.family = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
+  Chart.defaults.font.size = window.innerWidth <= 768 ? 10 : 11;
 }
 
 function refreshChartFontsOnResize() {
   if (typeof Chart === 'undefined') return;
-  const target = window.innerWidth <= 768 ? 9 : 10.5;
+  const target = window.innerWidth <= 768 ? 10 : 11;
   if (Chart.defaults.font.size === target) return;   // only when it actually changes
   applyChartDefaults();
   Object.values(Chart.instances || {}).forEach(c => {
@@ -112,15 +261,26 @@ window.addEventListener('resize', refreshChartFontsOnResize);
 function getTerminalChartTheme() {
   const isLight = document.documentElement.dataset.theme === 'light';
   return {
-    bg: isLight ? '#f4f6f8' : '#101820', // warna latar grafik
-    grid: isLight ? 'rgba(16, 20, 17, 0.2)' : 'rgba(255,255,255,0.07)',
-    axis: isLight ? '#aab4ac' : '#344139',
-    muted: isLight ? '#536157' : '#9ca3af',
-    text: isLight ? '#101411' : '#e8eaed',
-    cross: isLight ? 'rgba(16, 20, 17, 0.4)' : 'rgba(232,234,237,.45)',
-    tag: isLight ? '#ffffff' : '#1c1f26',
-    level: isLight ? 'rgba(16, 20, 17, 0.12)' : 'rgba(255,255,255,.07)',
+    bg: isLight ? '#F5F8F6' : '#08110D',
+    grid: isLight ? 'rgba(16, 25, 20, 0.14)' : 'rgba(236, 243, 238, 0.07)',
+    axis: isLight ? '#CFDAD3' : '#263F32',
+    muted: isLight ? '#52635A' : '#97AEA1',
+    text: isLight ? '#101914' : '#ECF3EE',
+    cross: isLight ? 'rgba(16, 25, 20, 0.4)' : 'rgba(236, 243, 238, 0.45)',
+    tag: isLight ? '#FFFFFF' : '#1C3327',
+    level: isLight ? 'rgba(16, 25, 20, 0.12)' : 'rgba(236, 243, 238, 0.08)',
+    up: isLight ? '#15803D' : '#34D399',
+    dn: isLight ? '#B91C1C' : '#F87171',
+    volUp: isLight ? 'rgba(21, 128, 61, 0.55)' : 'rgba(52, 211, 153, 0.65)',
+    volDn: isLight ? 'rgba(185, 28, 28, 0.55)' : 'rgba(248, 113, 113, 0.65)',
   };
+}
+
+/* Tinta netral untuk benang, pita, dan garis bantu: putih di tema gelap, hitam di tema terang.
+   Dipakai sebagai fungsi di dataset supaya ikut berganti saat tema ditukar. */
+const temaTerang = () => document.documentElement.dataset.theme === 'light';
+function tintaGrafik(gelap, terang = gelap) {
+  return temaTerang() ? `rgba(16,25,20,${terang})` : `rgba(255,255,255,${gelap})`;
 }
 
 function updateTerminalChartTheme() {
@@ -442,10 +602,11 @@ function fmtMc(v){
   return v.toLocaleString('id-ID');
 }
 function fmtVol(v){ if(v==null||!isFinite(v))return '—'; const a=Math.abs(v);
-  if(a>=1e9)  return (v/1e9).toFixed(2) + ' B';
-  if(a>=1e6)  return (v/1e6).toFixed(2) + ' M';
-  if(a>=1e3)  return (v/1e3).toFixed(1) + ' K';
-  return v.toLocaleString('id-ID'); }
+  if(a>=1e12) return trNum(v/1e12,2) + ' T';
+  if(a>=1e9)  return trNum(v/1e9,2) + ' B';
+  if(a>=1e6)  return trNum(v/1e6,2) + ' M';
+  if(a>=1e3)  return trNum(v/1e3,1) + ' K';
+  return Math.round(v).toLocaleString('id-ID'); }
 const med=a=>{const v=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null;};
 const avgf=a=>{const v=a.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((x,y)=>x+y,0)/v.length:null;};
 
@@ -1484,6 +1645,16 @@ function drawBalanceSheet(){
 
 /* ---------- nav ---------- */
 function go(v){
+  if (typeof view !== 'undefined' && view === 'risk' && v !== 'risk') {
+    if (typeof chDrawFlushPending === 'function') chDrawFlushPending();
+    if (typeof AVC !== 'undefined' && AVC) {
+      if (AVC.setTool) AVC.setTool(null);
+      if (AVC.state) { AVC.state.sel = null; AVC.state.drawing = null; AVC.state.objDrag = null; }
+    }
+    const tl = document.getElementById('chTools'), db = document.getElementById('chDrawBtn');
+    if (tl) tl.classList.remove('open');
+    if (db) db.classList.remove('on');
+  }
   view=v;
   if(typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('terminal-tab-switching', { detail: { view: v } }));
@@ -1934,7 +2105,7 @@ function drawRisk(tk){
   }
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const fmtIDR=v=>'Rp'+Math.round(v||0).toLocaleString('id-ID');
-  const fmtPct=(v,d=2)=>(v>0?'+':'')+Number(v||0).toFixed(d)+'%';
+  const fmtPct=(v,d=2)=>(v>0?'+':'')+trNum(v||0,d)+'%';
   const grid={grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}};
   const noLeg={legend:{display:false}};
   _rc();
@@ -1947,14 +2118,14 @@ function drawRisk(tk){
 
   // badges
   const bd=[
-    ['CAGR', (S && S.cagr != null ? S.cagr : 0).toFixed(1)+'%', (S && S.cagr >= 0)?C.grn:C.red],
-    ['VOL ANN', (S && S.ann_vol != null ? S.ann_vol : 0).toFixed(1)+'%', C.amb],
-    ['SHARPE', (S && S.sharpe != null ? S.sharpe : 0).toFixed(2), (S && S.sharpe >= 0)?C.grn:C.red],
-    ['SORTINO', (S && S.sortino != null ? S.sortino : 0).toFixed(2), (S && S.sortino >= 0)?C.grn:C.red],
-    ['MAX DD', (S && S.maxdd != null ? S.maxdd : 0).toFixed(1)+'%', C.red],
-    ['VaR 95%', (S && S.var95 != null ? S.var95 : 0).toFixed(1)+'%', C.red],
-    ['CALMAR', (S && S.calmar != null ? S.calmar : 0).toFixed(2), (S && S.calmar >= 0)?C.grn:C.red],
-    ['WIN', (S && S.winrate != null ? S.winrate : 0).toFixed(0)+'%', C.amb],
+    ['CAGR', (S && S.cagr != null ? S.cagr : 0).toLocaleString('id-ID', _D1)+'%', (S && S.cagr >= 0)?C.grn:C.red],
+    ['Volatilitas', (S && S.ann_vol != null ? S.ann_vol : 0).toLocaleString('id-ID', _D1)+'%', C.amb],
+    ['Sharpe', (S && S.sharpe != null ? S.sharpe : 0).toLocaleString('id-ID', _D2), (S && S.sharpe >= 0)?C.grn:C.red],
+    ['Sortino', (S && S.sortino != null ? S.sortino : 0).toLocaleString('id-ID', _D2), (S && S.sortino >= 0)?C.grn:C.red],
+    ['Max drawdown', (S && S.maxdd != null ? S.maxdd : 0).toLocaleString('id-ID', _D1)+'%', C.red],
+    ['VaR 95%', (S && S.var95 != null ? S.var95 : 0).toLocaleString('id-ID', _D1)+'%', C.red],
+    ['Calmar', (S && S.calmar != null ? S.calmar : 0).toLocaleString('id-ID', _D2), (S && S.calmar >= 0)?C.grn:C.red],
+    ['Win rate', (S && S.winrate != null ? S.winrate : 0).toLocaleString('id-ID', _D0)+'%', C.amb],
   ];
   if($('badgeStrip')) $('badgeStrip').innerHTML=bd.map(([l,v,c])=>`<div class="rsk-bdg"><div class="k">${l}</div><div class="v" style="color:${c}">${v}</div></div>`).join('');
 
@@ -1977,7 +2148,7 @@ function drawRisk(tk){
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
         scales:{
           x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksX,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
-          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback:v=>v+'%'}}
+          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback: v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '%'}}
         }}});
 
   // histogram - mengikuti PRD Distribusi Return Harian
@@ -2148,7 +2319,7 @@ function drawRisk(tk){
     options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
       scales:{
         x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksX,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
-        y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback:v=>v+'%'}}
+        y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback: v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '%'}}
       }}});
 
   // rolling Sharpe 60d dgn rf slider
@@ -2179,9 +2350,9 @@ function drawRisk(tk){
   }
   drawSharpe(S.rf || 5.75);
   const rf=$('rfSlider');
-  if(rf){ rf.value=S.rf||5.75; if($('rfVal'))$('rfVal').textContent=(S.rf||5.75).toFixed(2)+'%';
+  if(rf){ rf.value=S.rf||5.75; if($('rfVal'))$('rfVal').textContent=(S.rf||5.75).toLocaleString('id-ID', _D2)+'%';
     if(!rf.dataset.wired){ rf.dataset.wired='1';
-      rf.addEventListener('input',e=>{const v=+e.target.value;if($('rfVal'))$('rfVal').textContent=v.toFixed(2)+'%';drawSharpe(v);}); } }
+      rf.addEventListener('input',e=>{const v=+e.target.value;if($('rfVal'))$('rfVal').textContent=v.toLocaleString('id-ID', _D2)+'%';drawSharpe(v);}); } }
 
   // ACF dihitung dari return harian nyata (lag 1..10)
   const rr=D.ret.filter(x=>x!=null).map(x=>x/100);
@@ -2220,7 +2391,7 @@ function drawRisk(tk){
 
   const subNotice = document.getElementById('hCmpSub');
   if (subNotice) {
-    subNotice.textContent = `rebase 0% dari awal · Sub-Industri: ${activeSubSec || activeSec || 'Sektoral'} (${peerKeys.length} Emiten) · active ${tk} tebal`;
+    subNotice.textContent = `rebase 0% dari awal · Sub-Industri: ${activeSubSec || activeSec || 'Sektoral'} (${peerKeys.length} emiten) · ${tk} digaris tebal`;
   }
 
   const palette = ['#3aa0ff', '#f6c247', '#35d06f', '#ff5c67', '#9b6cff', '#2dd4bf', '#f5535d', '#a78bfa'];
@@ -2275,7 +2446,7 @@ function drawRisk(tk){
       },
       scales: {
         x: { ...grid, ticks: { color: C.mut, maxTicksLimit: maxTicksX, maxRotation: 0, font: { size: fontBase, family: "'system-ui',system-ui" } } },
-        y: { ...grid, ticks: { color: C.mut, font: { size: fontBase, family: "'system-ui',system-ui" }, callback: v => v + '%' } }
+        y: { ...grid, ticks: { color: C.mut, font: { size: fontBase, family: "'system-ui',system-ui" }, callback: v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '%' } }
       }
     }
   });
@@ -2292,12 +2463,12 @@ function drawRisk(tk){
   const years=[...new Set(Object.keys(mo).map(k=>k.slice(0,4)))].sort();
   const mn=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   const cf=v=>{if(v==null)return 'transparent';const a=Math.min(Math.abs(v)/15,1)*.75+.12;return v>=0?`rgba(34,201,141,${a})`:`rgba(255,92,114,${a})`;};
-  const cfTxt=v=>{if(v==null)return 'inherit';const a=Math.min(Math.abs(v)/15,1)*.75+.12;return a>0.5?'#0a0b0d':'#e8eaed';};
+  const cfTxt=v=>{if(v==null)return 'inherit';const a=Math.min(Math.abs(v)/15,1)*.75+.12;return document.documentElement.dataset.theme==='light'||a>(v>=0?0.5:0.68)?'#0a0b0d':'#f4f7f5';};
   let hm='<tr><th></th>'+mn.map(m=>`<th>${m}</th>`).join('')+'</tr>';
   years.forEach(y=>{hm+=`<tr><td class="lbl">${y}</td>`;
     for(let m=1;m<=12;m++){const k=`${y}-${String(m).padStart(2,'0')}`;const v=mo[k];
       if(v==null){hm+='<td><div class="hm-cell empty">·</div></td>';}
-      else{const txt=(v>0?'+':'')+v.toFixed(1);
+      else{const txt=(v>0?'+':'')+v.toLocaleString('id-ID', _D1);
         hm+=`<td><div class="hm-cell" style="background:${cf(v)};color:${cfTxt(v)}" data-k="${k}" data-v="${v}">${txt}</div></td>`;}}
     hm+='</tr>';});
   const elHm = $('heatmapTable');
@@ -2314,6 +2485,8 @@ function drawRisk(tk){
           tipEl.style.top = (ev.clientY - 10) + 'px';
         });
         cell.addEventListener('mouseleave', () => { tipEl.style.display = 'none'; });
+        cell.addEventListener('touchstart', ev => cell.dispatchEvent(new MouseEvent('mousemove', { clientX: Math.min(ev.touches[0].clientX, window.innerWidth - 150), clientY: ev.touches[0].clientY - 40 })), { passive: true });
+        ['touchend', 'touchcancel'].forEach(n => cell.addEventListener(n, () => { tipEl.style.display = 'none'; }));
       });
     }
   }
@@ -2329,9 +2502,9 @@ function drawRisk(tk){
       tt+=`<tr><td class="l">${lbl}</td>`+
           `<td class="v" style="color:${t.total>=0?C.grn:C.red}">${fmtPct(t.total)}</td>`+
           `<td class="v" style="color:${(t.cagr??0)>=0?C.grn:C.red}">${t.cagr==null?'—':fmtPct(t.cagr)}</td>`+
-          `<td class="v">${t.vol==null?'—':t.vol.toFixed(1)+'%'}</td>`+
-          `<td class="v">${t.sharpe==null?'—':t.sharpe.toFixed(2)}</td>`+
-          `<td class="v" style="color:${C.red}">${t.maxdd.toFixed(1)}%</td></tr>`;
+          `<td class="v">${t.vol==null?'—':t.vol.toLocaleString('id-ID', _D1)+'%'}</td>`+
+          `<td class="v">${t.sharpe==null?'—':t.sharpe.toLocaleString('id-ID', _D2)}</td>`+
+          `<td class="v" style="color:${C.red}">${t.maxdd.toLocaleString('id-ID', _D1)}%</td></tr>`;
     });
     const tEl=$('trailTable'); if(tEl) tEl.innerHTML=tt;
   }
@@ -2342,24 +2515,24 @@ function drawRisk(tk){
     $('statTable1').innerHTML=
       row('Total Return',fmtPct(S.total_ret||0),(S.total_ret||0)>=0?C.grn:C.red)+
       row('CAGR',fmtPct(S.cagr||0),(S.cagr||0)>=0?C.grn:C.red)+
-      row('Volatilitas (ann)',(S.ann_vol||0).toFixed(2)+'%')+
-      row('Sharpe',(S.sharpe||0).toFixed(2))+row('Sortino',(S.sortino||0).toFixed(2))+
-      row('Calmar',(S.calmar||0).toFixed(2))+row('Omega (0%)',(S.omega||0).toFixed(2))+
-      row('Win rate',(S.winrate||0).toFixed(1)+'%')+row('Ulcer Index',(S.ulcer||0).toFixed(2));
+      row('Volatilitas (ann)',(S.ann_vol||0).toLocaleString('id-ID', _D2)+'%')+
+      row('Sharpe',(S.sharpe||0).toLocaleString('id-ID', _D2))+row('Sortino',(S.sortino||0).toLocaleString('id-ID', _D2))+
+      row('Calmar',(S.calmar||0).toLocaleString('id-ID', _D2))+row('Omega (0%)',(S.omega||0).toLocaleString('id-ID', _D2))+
+      row('Win rate',(S.winrate||0).toLocaleString('id-ID', _D1)+'%')+row('Ulcer Index',(S.ulcer||0).toLocaleString('id-ID', _D2));
   }
   if ($('statTable2')) {
     $('statTable2').innerHTML=
-      row('VaR 95% (harian)',(S.var95||0).toFixed(2)+'%',C.red)+row('VaR 99% (harian)',(S.var99||0).toFixed(2)+'%',C.red)+
-      row('CVaR 95% (ES)',(S.cvar95||0).toFixed(2)+'%',C.red)+row('CVaR 99% (ES)',(S.cvar99||0).toFixed(2)+'%',C.red)+
-      row('Max Drawdown',(S.maxdd||0).toFixed(2)+'%',C.red)+row('Skewness',(S.skew||0).toFixed(2))+
-      row('Excess Kurtosis',(S.kurt||0).toFixed(2))+row('Hari terbaik',fmtPct(S.best||0),C.grn)+row('Hari terburuk',fmtPct(S.worst||0),C.red);
+      row('VaR 95% (harian)',(S.var95||0).toLocaleString('id-ID', _D2)+'%',C.red)+row('VaR 99% (harian)',(S.var99||0).toLocaleString('id-ID', _D2)+'%',C.red)+
+      row('CVaR 95% (ES)',(S.cvar95||0).toLocaleString('id-ID', _D2)+'%',C.red)+row('CVaR 99% (ES)',(S.cvar99||0).toLocaleString('id-ID', _D2)+'%',C.red)+
+      row('Max Drawdown',(S.maxdd||0).toLocaleString('id-ID', _D2)+'%',C.red)+row('Skewness',(S.skew||0).toLocaleString('id-ID', _D2))+
+      row('Excess Kurtosis',(S.kurt||0).toLocaleString('id-ID', _D2))+row('Hari terbaik',fmtPct(S.best||0),C.grn)+row('Hari terburuk',fmtPct(S.worst||0),C.red);
   }
 
   // drawdown episodes
   if ($('drawdownTable')) {
-    let dh='<tr><th>Puncak</th><th>Palung</th><th>Pulih</th><th>Kedalaman</th><th>Durasi</th></tr>';
-    (D.episodes||[]).forEach(e=>{dh+=`<tr><td class="l">${e.peak}</td><td class="l">${e.trough}</td>`+
-      `<td class="l">${e.recover||'—'}</td><td class="v" style="color:${C.red}">${(e.depth||0).toFixed(1)}%</td>`+
+    let dh='<tr><th class="lt">Puncak</th><th class="lt">Palung</th><th class="lt">Pulih</th><th>Kedalaman</th><th>Durasi</th></tr>';
+    (D.episodes||[]).forEach(e=>{dh+=`<tr><td class="l">${trTgl(e.peak)}</td><td class="l">${trTgl(e.trough)}</td>`+
+      `<td class="l">${e.recover?trTgl(e.recover):'—'}</td><td class="v" style="color:${C.red}">${(e.depth||0).toLocaleString('id-ID', _D1)}%</td>`+
       `<td class="v">${e.dur}h</td></tr>`;});
     $('drawdownTable').innerHTML=dh;
   }
@@ -2401,7 +2574,7 @@ function drawTrx(tk){
   const grid={grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}};
   const noLeg={legend:{display:false}};
   const nf=(v,d=2)=>v==null?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
-  const pf=(v,d=2)=>v==null?'—':(v>0?'+':'')+Number(v).toFixed(d)+'%';
+  const pf=(v,d=2)=>v==null?'—':(v>0?'+':'')+trNum(v,d)+'%';
   _trxClear();
 
   const _setT=(id,v)=>{const e=$(id); if(e)e.textContent=v;};
@@ -2412,14 +2585,14 @@ function drawTrx(tk){
     vv.style.background=S.last_vs_vwap>=0?'rgba(34,201,141,.14)':'rgba(255,92,114,.14)'; }
 
   const bdg=[
-    ['TURNOVER MEDIAN',nf(S.med_turnover,1)+' M','','per hari'],
-    ['TURNOVER RATA2',nf(S.avg_turnover,1)+' M','','per hari'],
-    ['TURNOVER MAKS',nf(S.max_turnover,0)+' M',C.amb,'1 hari'],
-    ['VOL RATA2',(S.avg_vol/1e6).toFixed(0)+' jt','','lembar/hari'],
-    ['VOL NAIK : TURUN',nf(S.updn_ratio),S.updn_ratio>=1?C.grn:C.red,'akumulasi vs distribusi'],
-    ['RENTANG HARIAN',nf(S.avg_rng)+'%',C.amb,'rata-rata H−L'],
-    ['GAP NAIK/TURUN',S.gap_up+' / '+S.gap_dn,'','hari'],
-    ['HARI DIPERDAGANGKAN',S.days,'','sesi'],
+    ['Turnover median',_fmtM(S.med_turnover/1e3),'','per hari'],
+    ['Turnover rata-rata',_fmtM(S.avg_turnover/1e3),'','per hari'],
+    ['Turnover tertinggi',_fmtM(S.max_turnover/1e3),C.amb,'1 hari'],
+    ['Volume rata-rata',(S.avg_vol/1e6).toLocaleString('id-ID', _D0)+' jt','','lembar/hari'],
+    ['Volume naik : turun',nf(S.updn_ratio),S.updn_ratio>=1?C.grn:C.red,'akumulasi vs distribusi'],
+    ['Rentang harian',nf(S.avg_rng)+'%',C.amb,'rata-rata H−L'],
+    ['Gap naik / turun',S.gap_up+' / '+S.gap_dn,'','hari'],
+    ['Hari diperdagangkan',S.days,'','sesi'],
   ];
   $('trxBadges').innerHTML=bdg.map(([l,v,c,s])=>
     `<div class="rsk-bdg"><div class="k">${l}</div><div class="v"${c?` style="color:${c}"`:''}>${v}</div><div class="s">${s}</div></div>`).join('');
@@ -2444,7 +2617,7 @@ function drawTrx(tk){
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
         scales:{
           x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksXBar,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
-          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback:v=>v+' M'}}
+          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback:v=>_fmtM(v).replace(/,00(?= )/,'')}}
         }}});
 
     makeTrxChart('trxVolRatioChart',{type:'line',
@@ -2478,7 +2651,7 @@ function drawTrx(tk){
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
         scales:{
           x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksXBar,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
-          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback:v=>v+'%'}}
+          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback: v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '%'}}
         }}});
 
     makeTrxChart('trxGapChart',{type:'bar',
@@ -2486,23 +2659,23 @@ function drawTrx(tk){
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
         scales:{
           x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksX,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
-          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback:v=>v+'%'}}
+          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback: v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '%'}}
         }}});
   }
   crSnap(TRX.charts); crRestore();
 
   const row=(l,v,c='')=>`<tr><td class="l">${l}</td><td class="v"${c?` style="color:${c}"`:''}>${v}</td></tr>`;
   $('trxStat1').innerHTML=
-    row('Turnover median','Rp '+nf(S.med_turnover,1)+' M')+
-    row('Turnover rata-rata','Rp '+nf(S.avg_turnover,1)+' M')+
-    row('Turnover tertinggi','Rp '+nf(S.max_turnover,1)+' M',C.amb)+
-    row('Volume rata-rata',(S.avg_vol/1e6).toFixed(1)+' jt lembar')+
-    row('VWAP periode','Rp '+nf(S.vwap,0))+
+    row('Turnover median','Rp'+_fmtM(S.med_turnover/1e3))+
+    row('Turnover rata-rata','Rp'+_fmtM(S.avg_turnover/1e3))+
+    row('Turnover tertinggi','Rp'+_fmtM(S.max_turnover/1e3),C.amb)+
+    row('Volume rata-rata',(S.avg_vol/1e6).toLocaleString('id-ID', _D1)+' jt lembar')+
+    row('VWAP periode','Rp'+nf(S.vwap,0))+
     row('Harga terakhir vs VWAP',pf(S.last_vs_vwap),S.last_vs_vwap>=0?C.grn:C.red)+
     row('Sesi diperdagangkan',S.days+' hari');
   $('trxStat2').innerHTML=
-    row('Volume hari naik','Rp '+nf(S.upvol,1)+' M lembar',C.grn)+
-    row('Volume hari turun','Rp '+nf(S.dnvol,1)+' M lembar',C.red)+
+    row('Volume hari naik',nf(S.upvol,1)+' jt lembar',C.grn)+
+    row('Volume hari turun',nf(S.dnvol,1)+' jt lembar',C.red)+
     row('Rasio naik : turun',nf(S.updn_ratio),S.updn_ratio>=1?C.grn:C.red)+
     row('Rentang harian rata-rata',nf(S.avg_rng)+'%')+
     row('Rentang harian maks',nf(S.max_rng)+'%',C.amb)+
@@ -2512,279 +2685,46 @@ function drawTrx(tk){
     row('OBV akhir',nf(S.obv_end,0)+' jt',S.obv_end>=0?C.grn:C.red)+
     row('A/D Line akhir',nf(S.adl_end,0)+' jt',S.adl_end>=0?C.grn:C.red);
 
-  let th='<tr><th>Tanggal</th><th>Volume (jt)</th><th>Turnover (M)</th><th>Close</th><th>Return</th><th>Rentang</th></tr>';
+  let th='<tr><th>Tanggal</th><th>Volume (jt)</th><th>Turnover (B)</th><th>Close</th><th>Return</th><th>Rentang</th></tr>';
   T.topvol.forEach(t=>{
-    th+=`<tr><td class="l">${t.date}</td><td class="v">${(t.vol/1e6).toFixed(0)}</td>`+
-        `<td class="v">${(t.turnover/1e9).toFixed(0)}</td><td class="v">${nf(t.close,0)}</td>`+
+    th+=`<tr><td class="l">${trTgl(t.date)}</td><td class="v">${(t.vol/1e6).toLocaleString('id-ID', _D0)}</td>`+
+        `<td class="v">${(t.turnover/1e9).toLocaleString('id-ID', _D0)}</td><td class="v">${nf(t.close,0)}</td>`+
         `<td class="v" style="color:${t.ret>=0?C.grn:C.red}">${pf(t.ret)}</td>`+
         `<td class="v">${nf(t.rng)}%</td></tr>`;
   });
   $('trxTopVol').innerHTML=th;
 
-  const elB = $('trxBrokerDaily');
-  if (elB) {
-    const F = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
-    // Harga bisa lebih baru daripada broker summary, jadi yang dicari hari terakhir yang data brokernya sudah masuk.
-    const lastDay = ((F && F.daily) || []).filter(d => (d.brokers || []).some(b => (b.market || 'RG') === 'RG')).pop();
-    if (lastDay) {
-      _setT('trxBrokerDailyHd', 'Aktivitas Harian (' + (lastDay.date || '') + ') · Net Beli dan Net Jual Broker');
-      elB.innerHTML = flowSummaryDay(lastDay, F.registry || {});
-    } else {
-      _setT('trxBrokerDailyHd', 'Data broker harian belum tersedia untuk ' + tk);
-      elB.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:16px;color:var(--faint)">Data aktivitas broker belum tersedia untuk emiten ini</td></tr>';
-    }
+  drawBrokerHarian(tk);
+}
+
+/* Data broker diambil menu Flow. Kalau belum ada, diminta dulu lalu tabel ini digambar ulang begitu datanya datang. */
+function drawBrokerHarian(tk, gagal) {
+  const el = $('trxBrokerDaily'); if (!el) return;
+  const F = FLOWDATA[tk], judul = $('trxBrokerDailyHd');
+  // Harga bisa lebih baru daripada broker summary, jadi yang dicari hari terakhir yang data brokernya sudah masuk.
+  const lastDay = ((F && F.daily) || []).filter(d => (d.brokers || []).some(b => (b.market || 'RG') === 'RG')).pop();
+  if (lastDay) {
+    judul.textContent = 'Aktivitas Harian (' + trTgl(lastDay.date || '') + ') · Net Beli dan Net Jual Broker';
+    el.innerHTML = flowSummaryDay(lastDay, F.registry || {});
+    return;
   }
+  if (!F && !gagal) mintaFlow(tk);
+  const pesan = F ? 'Data broker harian belum tersedia untuk ' + tk : gagal ? 'Data broker ' + tk + ' gagal diambil, coba buka lagi emitennya' : 'Mengambil data broker ' + tk;
+  judul.textContent = 'Net Beli dan Net Jual Broker';
+  el.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:16px;color:var(--faint)">' + pesan + '</td></tr>';
 }
 
 /* ================= PROFILE ================= */
-const PF={active:null,chart:null};
 function renderProfile(){ if(active) drawProfile(active); }
 
 function drawProfile(code){
-  PF.active=code;
+  const identity = document.getElementById('pfIdent');
+  if(!identity) return;
   updateByCode();
-  let i=byCode.get(code);
-  if(!i){
-    i={c:code, n:code+' Tbk', s:'Energy', si:'General', px:2000, mc:50000, cs:65, rk:12, per:8.5, pbv:1.2, roe:18, dy:3.5, der:0.45, sh:'S', fd:'03/31/2026', eps:120, bv:1500, as:30000, lb:10000, eq:20000, sl:25000, pf:4000, rgw:12, egw:15};
-  }
-  const _body=document.getElementById('pfBody'), _top=document.getElementById('pfAlertTop');
-  if(_body) _body.style.display='';
-  if(_top) _top.innerHTML='';
-  
-  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
-  const _setHtml=(id,val)=>{const el=$(id); if(el) el.innerHTML=val;};
-  const _setText=(id,txt)=>{const el=$(id); if(el) el.textContent=txt;};
-
-  const theme = getTerminalChartTheme();
-  const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',blu:'#4d9fff',mut:theme.muted,
-           grid:theme.grid,axis:theme.axis};
-
-  const nf=(v,d=2)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:d});
-  const pf2=(v,d=2)=>v==null||!isFinite(v)?'—':(v>0?'+':'')+Number(v).toFixed(d)+'%';
-
-  _setText('pfTicker',i.c); _setText('pfName',i.n); _setText('pfPrice','Rp '+nf(i.px,0)); _setText('pfMcap',fmtMc(i.mc));
-
-  // tags
-  const tags=[i.s,i.si];
-  if(i.sh==='S') tags.push('SYARIAH');
-  if(i.fd) tags.push('FS '+i.fd);
-  if(i.rugi) tags.push('RUGI');
-  (i.fl||[]).forEach(f=>tags.push(f.toUpperCase().replace('_',' ')));
-  _setHtml('pfTags', tags.map(t=>`<span class="tg">${t}</span>`).join(''));
-  _setHtml('pfAlert', i.datanote ? `<div class="note w"><b>Catatan data:</b> ${i.datanote}</div>` : '');
-
-  // strip metrik
-  const issLen = (typeof ISS !== 'undefined' && Array.isArray(ISS)) ? ISS.length : 100;
-  const st=[
-    ['SKOR KOMPOSIT',i.cs==null?'—':i.cs.toFixed(1),i.cs>=55?C.grn:(i.cs<45?C.red:C.amb),'peringkat #'+(i.rk||1)+' / '+issLen],
-    ['P/E',i.per==null?'—':nf(i.per),'','TTM'],
-    ['P/BV',i.pbv==null?'—':nf(i.pbv),'','MRQ'],
-    ['ROE',i.roe==null?'—':nf(i.roe)+'%',i.roe>=15?C.grn:'','TTM'],
-    ['DIV YIELD',i.dy==null?'—':nf(i.dy)+'%',i.dy>=5?C.grn:'','TTM'],
-    ['D/E',i.der==null?'—':nf(i.der,3),i.der>2?C.red:'','MRQ'],
-  ];
-  _setHtml('pfStrip', st.map(([l,v,c,s])=>
-    `<div class="sc"><div class="k">${l}</div><div class="v"${c?` style="color:${c}"`:''}>${v}</div><div class="s">${s}</div></div>`).join(''));
-
-  // identitas
-  const r=(l,v,c='')=>`<div class="row"><span class="l">${l}</span><span class="v${c?' '+c:''}">${v}</span></div>`;
-  _setHtml('pfIdent',
-    r('Kode',i.c)+r('Nama',i.n)+r('Sektor',i.s)+r('Sub-industri',i.si)+
-    r('Syariah',i.sh==='S'?'Ya':'Tidak')+r('Tanggal laporan',i.fd||'-')+
-    r('Harga','Rp '+nf(i.px,0))+r('Kapitalisasi pasar',fmtMc(i.mc))+
-    r('EPS','Rp '+nf(i.eps))+r('Book value','Rp '+nf(i.bv)));
-
-  const tot=(i.as!=null&&i.as>0)?i.as:null;
-  const pctA=v=>tot?((v/tot)*100).toFixed(1)+'%':'—';
-  _setHtml('pfBalance',
-    r('Total aset',nf(i.as)+' M')+
-    r('Total liabilitas',nf(i.lb)+' M ('+pctA(i.lb)+')')+
-    r('Total ekuitas',nf(i.eq)+' M ('+pctA(i.eq)+')','green')+
-    r('Penjualan (TTM)',nf(i.sl)+' M')+
-    r('Laba bersih (TTM)',nf(i.pf)+' M',i.pf>=0?'green':'red')+
-    r('Pertumbuhan penjualan',pf2(i.rgw),i.rgw>=0?'green':'red')+
-    r('Pertumbuhan laba',pf2(i.egw),i.egw>=0?'green':'red'));
-
-  // rasio
-  const rw=(l,v,c='')=>`<tr><td class="l">${l}</td><td class="v"${c?` style="color:${c}"`:''}>${v}</td></tr>`;
-  _setHtml('pfRatio',
-    rw('P/E (TTM)',i.per==null?'— (laba negatif)':nf(i.per))+
-    rw('P/BV (MRQ)',nf(i.pbv))+
-    rw('ROE',nf(i.roe)+'%',i.roe>=15?C.grn:'')+
-    rw('ROA',nf(i.roa)+'%')+
-    rw('Net profit margin',nf(i.npm)+'%',i.npm<0?C.red:'')+
-    rw('Debt / Equity',nf(i.der,3),i.der>2?C.red:'')+
-    rw('Dividend yield',i.dy==null?'—':nf(i.dy)+'%',i.dy>=5?C.grn:'')+
-    rw('EPS','Rp '+nf(i.eps),i.eps<0?C.red:'')+
-    rw('Book value / saham','Rp '+nf(i.bv)));
-
-  // faktor
-  const FKEY=[['value','Value'],['quality','Quality'],['growth','Growth'],['safety','Safety'],
-              ['rerate','Re-rating'],['yield','Yield'],['size','Size']];
-  let fh='';
-  FKEY.forEach(([k,lbl])=>{
-    const s=i.fs?i.fs[k]:null, z=i.fz?i.fz[k]:null;
-    const pct=s==null?50:Math.max(0,Math.min(100,s));
-    const col=pct>=60?C.grn:(pct<40?C.red:C.amb);
-    fh+=`<div class="pbar"><span class="n">${lbl}</span>`+
-        `<span class="trk"><i style="width:${pct}%;background:${col}"></i></span>`+
-        `<span class="vv">${s==null?'—':s.toFixed(0)}</span>`+
-        `<span class="zz">${z==null?'':(z>0?'+':'')+z.toFixed(2)}z</span></div>`;
-  });
-  const w=(typeof DB !== 'undefined' && DB && DB.weights) ? DB.weights : {value:0.2,quality:0.2,growth:0.2,safety:0.15,rerate:0.1,yield:0.1,size:0.05};
-  fh+=`<div class="note" style="margin-top:12px">Bobot komposit: `+
-      FKEY.map(([k,l])=>`${l} ${((w[k]||0.15)*100).toFixed(0)}%`).join(' · ')+`</div>`;
-  _setHtml('pfFactors', fh);
-
-  // chart kuartalan
-  if(PF.chart){try{PF.chart.destroy()}catch(e){}PF.chart=null;}
-  const cv=$('pfQChart');
-  const q=(typeof QREAL!=='undefined')?QREAL[i.c]:null;
-  if(cv && q && typeof Chart!=='undefined'){
-    try {
-      // === RESPONSIVE VARIABEL (Tab Profile — pfQChart) ===
-      const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-      const fontBase = isMobile ? 9 : 10.5;
-      const fontTtl = isMobile ? 9 : 10;
-      const legendPad = isMobile ? 8 : 14;
-      const legendBox = isMobile ? 8 : 10;
-      const maxTicksX = isMobile ? 4 : 8;
-      const ptRadius = isMobile ? 1.5 : 2;
-      const lineWidth = isMobile ? 1.6 : 2;
-
-      PF.chart = new Chart(cv, {
-        type: 'bar',
-        data: {
-          labels: q.labels,
-          datasets: [
-            {
-              type: 'bar',
-              label: 'Revenue (M)',
-              data: q.rev,
-              backgroundColor: 'rgba(77,159,255,.45)',
-              borderColor: 'rgba(77,159,255,.8)',
-              borderWidth: 1,
-              order: 2
-            },
-            {
-              type: 'line',
-              label: 'Laba bersih (M)',
-              data: q.ni,
-              borderColor: C.grn,
-              backgroundColor: C.grn,
-              borderWidth: lineWidth,
-              pointRadius: ptRadius,
-              pointHoverRadius: isMobile ? 3 : 4,
-              tension: .15,
-              order: 1,
-              yAxisID: 'y1'
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: false,
-          interaction: { mode: 'index', intersect: false },
-          plugins: {
-            legend: {
-              display: true,
-              position: 'bottom',
-              labels: {
-                color: C.mut,
-                boxWidth: legendBox,
-                boxHeight: legendBox,
-                padding: legendPad,
-                usePointStyle: true,
-                pointStyle: 'circle',
-                font: {
-                  size: fontBase,
-                  family: '"system-ui",system-ui',
-                  weight: '500'
-                }
-              }
-            },
-            tooltip: {
-              titleFont: { size: isMobile ? 9 : 10.5, family: '"system-ui",system-ui', weight: '600' },
-              bodyFont: { size: isMobile ? 9.5 : 11, family: '"system-ui",system-ui' },
-              padding: isMobile ? 6 : 9,
-              boxPadding: isMobile ? 3 : 4
-            }
-          },
-          scales: {
-            x: {
-              grid: { color: C.grid },
-              ticks: {
-                color: C.mut,
-                maxTicksLimit: maxTicksX,
-                maxRotation: 0,
-                font: { size: fontBase, family: '"system-ui",system-ui' }
-              },
-              border: { color: C.axis }
-            },
-            y: {
-              grid: { color: C.grid },
-              title: {
-                display: true,
-                text: 'Revenue (M)',
-                color: 'rgba(77,159,255,.8)',
-                font: { size: fontTtl, family: '"system-ui",system-ui' }
-              },
-              ticks: {
-                color: C.mut,
-                maxTicksLimit: isMobile ? 5 : 7,
-                font: { size: fontBase, family: '"system-ui",system-ui' },
-                callback: v => _nf(v, Math.abs(v) < 10 ? 2 : 0)
-              },
-              border: { color: C.axis },
-              position: 'left'
-            },
-            y1: {
-              grid: { drawOnChartArea: false },
-              title: {
-                display: true,
-                text: 'Laba bersih (M)',
-                color: C.grn,
-                font: { size: fontTtl, family: '"system-ui",system-ui' }
-              },
-              ticks: {
-                color: C.grn,
-                maxTicksLimit: isMobile ? 5 : 7,
-                font: { size: fontBase, family: '"system-ui",system-ui' },
-                callback: v => _nf(v, Math.abs(v) < 10 ? 2 : 0)
-              },
-              border: { color: C.axis },
-              position: 'right'
-            }
-          }
-        }
-      });
-    } catch(e) { console.warn('pfQChart error:', e); }
-  } else if(cv && !q && cv.parentElement){
-    cv.parentElement.innerHTML='<div class="empty">Data kuartalan riil belum tersedia untuk emiten ini.</div>';
-  }
-
-  try{ drawOwnership(code); }catch(e){ console.warn('own:',e); }
-
-  // peers
-  const issArr = (typeof ISS !== 'undefined' && Array.isArray(ISS)) ? ISS : [];
-  const peers=issArr.filter(x=>x.si===i.si).sort((a,b)=>(b.cs||0)-(a.cs||0));
-  _setHtml('pfPeers', peers.map(p=>
-    `<div class="pl${p.c===i.c?' me':''}" onclick="setEmiten('${p.c}')">`+
-    `<b>${p.c}</b><span class="pn">${p.n}</span>`+
-    `<span class="pv" style="color:${(p.cs||0)>=55?C.grn:((p.cs||0)<45?C.red:C.amb)}">${p.cs==null?'—':p.cs.toFixed(1)}</span></div>`).join('')
-    || '<div class="empty">Tidak ada peer di sub-industri ini.</div>');
-
-  // posisi universe
-  const secPeers=issArr.filter(x=>x.s===i.s);
-  _setHtml('pfRank',
-    rw('Peringkat komposit','#'+(i.rk||1)+' dari '+issLen)+
-    rw('Desil',i.dec==null?'—':'D'+i.dec)+
-    rw('Peringkat di sektor','#'+(i.srk||1)+' dari '+secPeers.length)+
-    rw('Skor komposit',i.cs==null?'—':i.cs.toFixed(1),i.cs>=55?C.grn:(i.cs<45?C.red:''))+
-    rw('Z-score komposit',i.cz==null?'—':(i.cz>0?'+':'')+i.cz.toFixed(3))+
-    rw('Sub-industri',i.si)+
-    rw('Jumlah peer sub-industri',peers.length));
+  const issuer = byCode.get(code);
+  identity.textContent = [code, issuer?.n, issuer?.s, issuer?.si].filter(Boolean).join(' · ');
+  renderCompanyProfile(code);
+  drawOwnership(code);
 }
 
 
@@ -3036,6 +2976,8 @@ function chWireDraw(){
   const db=document.getElementById('chDrawBtn'), tl=document.getElementById('chTools');
   if(db&&tl&&!db.dataset.wired){ db.dataset.wired='1';
     db.addEventListener('click',e=>{ e.stopPropagation();
+      const sym = String(CH.sym || '').toUpperCase();
+      if (sym && CHDRAW.failed[sym]) { delete CHDRAW.failed[sym]; chSyncDraws(); }
       const on=!tl.classList.contains('open');
       tl.innerHTML=chToolsHTML(); tl.classList.toggle('open',on); db.classList.toggle('on',on);
       if(!on&&AVC) AVC.setTool(null); });
@@ -3049,6 +2991,196 @@ function chWireDraw(){
       AVC.setTool(b.dataset.k||null);
       [...tl.querySelectorAll('.ch-tool')].forEach(x=>x.classList.remove('on')); b.classList.add('on'); });
   }
+}
+
+/* ---------- PERSISTENSI GAMBAR CHART PER USER & SIMBOL ---------- */
+const CHDRAW = { cache: {}, ind: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, rev: {}, persist: false };
+const drIso = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''));
+const drTfScale = tf => tf === 'W' ? 5 : (tf === 'M' ? 21 : 1);
+function drIsoDates(ds) { return Array.isArray(ds) && ds.length > 1 && drIso(ds[0]) && drIso(ds[ds.length - 1]); }
+function drToAnchor(pt, ds, tf) {
+  const n = ds.length, k = Math.max(0, Math.min(n - 1, Math.round(pt.i)));
+  const sc = drTfScale(tf);
+  const rawO = +((pt.i - k) * sc).toFixed(3);
+  const o = Math.max(-100000, Math.min(100000, rawO));
+  return { t: String(ds[k]).slice(0, 10), o, p: +(+pt.p).toPrecision(8) };
+}
+function drFromAnchor(a, ds, tf) {
+  if (!a || typeof a.t !== 'string' || !isFinite(a.o) || !isFinite(a.p)) return null;
+  const t = a.t.slice(0, 10);
+  let lo = 0, hi = ds.length - 1, k = -1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (String(ds[m]).slice(0, 10) <= t) { k = m; lo = m + 1; } else hi = m - 1;
+  }
+  if ((tf === 'W' || tf === 'M') && k + 1 < ds.length) {
+    const nextD = String(ds[k + 1]).slice(0, 10);
+    if ((tf === 'W' && typeof getISOWeekKey === 'function' && getISOWeekKey(t) === getISOWeekKey(nextD)) ||
+        (tf === 'M' && t.slice(0, 7) === nextD.slice(0, 7))) {
+      k = k + 1;
+    }
+  }
+  if (k < 0) return null;
+  const sc = drTfScale(tf);
+  return { i: k + (+a.o) / sc, p: +a.p };
+}
+function chDrawSetStatus(state, msg) {
+  const btn = document.getElementById('chDrawBtn');
+  if (!btn) return;
+  if (state === 'err') {
+    btn.classList.add('err');
+    btn.title = msg || 'Gagal menyinkronkan gambar';
+  } else {
+    btn.classList.remove('err');
+    btn.title = msg || 'Alat gambar (tersimpan otomatis)';
+  }
+}
+function drHeaders() {
+  const h = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+  const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  if (m) h['X-XSRF-TOKEN'] = decodeURIComponent(m[1]);
+  else { const meta = document.querySelector('meta[name="csrf-token"]'); if (meta) h['X-CSRF-TOKEN'] = meta.content; }
+  return h;
+}
+function chDrawLoad(sym) {
+  if (CHDRAW.loading[sym]) return CHDRAW.loading[sym];
+  CHDRAW.loading[sym] = fetch('/api/terminal/chart-drawings/' + encodeURIComponent(sym), {
+    credentials: 'same-origin',
+    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+  })
+    .then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(res => {
+      if (!res || !res.success) throw new Error('Invalid response');
+      CHDRAW.cache[sym] = Array.isArray(res.drawings) ? res.drawings : [];
+      if (!CHDRAW.ind) CHDRAW.ind = {};
+      if (CHDRAW.ind[sym] === undefined) {
+        CHDRAW.ind[sym] = (res.indicators && typeof res.indicators === 'object' && Array.isArray(res.indicators.items))
+          ? res.indicators
+          : null;
+      }
+      delete CHDRAW.failed[sym];
+      chDrawSetStatus('ok');
+      if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.onServerLoaded === 'function') {
+        window.AvInd.onServerLoaded(sym);
+      }
+    })
+    .catch(err => {
+      console.warn('[chDrawLoad] Gagal memuat gambar ' + sym + ':', err);
+      delete CHDRAW.cache[sym];
+      if (CHDRAW.ind) delete CHDRAW.ind[sym];
+      CHDRAW.failed[sym] = Date.now();
+      chDrawSetStatus('err', 'Gagal memuat gambar tersimpan — klik alat gambar untuk coba lagi');
+    })
+    .finally(() => {
+      delete CHDRAW.loading[sym];
+    });
+  return CHDRAW.loading[sym];
+}
+function chDrawFlush(sym, keepalive) {
+  clearTimeout(CHDRAW.timers[sym]);
+  CHDRAW.timers[sym] = null;
+  if (CHDRAW.failed[sym]) {
+    chDrawSetStatus('err', 'Gambar belum tersimpan karena gagal memuat data server — klik alat gambar untuk coba lagi');
+    return;
+  }
+  const rev = (CHDRAW.rev[sym] = (CHDRAW.rev[sym] || 0) + 1);
+  const payload = { drawings: CHDRAW.cache[sym] || [] };
+  if (CHDRAW.ind && CHDRAW.ind[sym] && typeof CHDRAW.ind[sym] === 'object') {
+    payload.indicators = CHDRAW.ind[sym];
+  }
+  const body = JSON.stringify(payload);
+  return fetch('/api/terminal/chart-drawings/' + encodeURIComponent(sym), {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: drHeaders(),
+    body,
+    keepalive: !!keepalive && body.length < 60000,
+  })
+    .then(async r => {
+      let res = null;
+      try { res = await r.json(); } catch (_) {}
+      if (!r.ok || !res || res.success !== true) {
+        const err = new Error('HTTP ' + r.status);
+        err.status = r.status;
+        throw err;
+      }
+      if (CHDRAW.rev[sym] !== rev) return;
+      delete CHDRAW.retries[sym];
+      chDrawSetStatus('ok');
+    })
+    .catch(err => {
+      if (CHDRAW.rev[sym] !== rev) return;
+      console.warn('[chDrawFlush] Gagal menyimpan gambar ' + sym + ':', err);
+      const status = err && err.status;
+      const nonRetryable = status === 401 || status === 403 || status === 413 || status === 419 || status === 422;
+      if (nonRetryable) {
+        delete CHDRAW.retries[sym];
+        chDrawSetStatus('err', status === 401 || status === 419 ? 'Sesi berakhir — silakan muat ulang halaman' : 'Gagal menyimpan gambar (HTTP ' + status + ')');
+        return;
+      }
+      chDrawSetStatus('err', 'Gagal menyimpan gambar — mencoba ulang...');
+      if (!keepalive && (CHDRAW.retries[sym] || 0) < 2) {
+        CHDRAW.retries[sym] = (CHDRAW.retries[sym] || 0) + 1;
+        CHDRAW.timers[sym] = setTimeout(() => chDrawFlush(sym, false), 4000);
+      }
+    });
+}
+function chDrawSave(sym) {
+  clearTimeout(CHDRAW.timers[sym]);
+  CHDRAW.timers[sym] = setTimeout(() => chDrawFlush(sym), 800);
+}
+function chDrawFlushPending(sym) {
+  const s = String(sym || (typeof CH !== 'undefined' && CH.sym) || '').toUpperCase();
+  if (s && CHDRAW.timers[s]) return chDrawFlush(s, false);
+}
+function chSyncDraws() {
+  if (!AVC) return;
+  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase();
+  const ok = CH.show === 'emiten' && sym && s && !s.is1D && drIsoDates(s.dates);
+  if (!ok) { CHDRAW.persist = false; AVC.setDraws([]); return; }
+  const master = CHDRAW.cache[sym];
+  if (master === undefined) {
+    CHDRAW.persist = false;
+    AVC.setDraws([]);
+    if (!CHDRAW.failed[sym] || (Date.now() - CHDRAW.failed[sym] > 5000)) {
+      chDrawLoad(sym).then(() => { if (AVC && String(CH.sym || '').toUpperCase() === sym && CHDRAW.cache[sym] !== undefined) chSyncDraws(); });
+    }
+    return;
+  }
+  const vis = [], hid = [];
+  master.forEach(g => {
+    const pts = (g.pts || []).map(a => drFromAnchor(a, s.dates, CH.tf));
+    if (pts.length && pts.every(Boolean)) vis.push({ type: g.type, color: g.color, text: g.text, pts });
+    else hid.push(g);
+  });
+  CHDRAW.hidden[sym] = hid;
+  CHDRAW.persist = true;
+  AVC.setDraws(vis);
+}
+function chOnDraws(reason) {
+  if (!CHDRAW.persist || !AVC) return;
+  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase();
+  if (!s || !sym) return;
+  if (reason === 'clear') CHDRAW.hidden[sym] = [];
+  const vis = AVC.draws().filter(g => g.pts && g.pts.length && (g.type !== 'text' || g.text)).map(g => {
+    let pts = g.pts;
+    if (pts.length > 300) {
+      const st = Math.ceil(pts.length / 300);
+      pts = pts.filter((_, k) => k % st === 0 || k === pts.length - 1);
+    }
+    const o = { type: g.type, color: g.color || '#e0a940', pts: pts.map(pt => drToAnchor(pt, s.dates, CH.tf)) };
+    if (g.text) o.text = String(g.text).slice(0, 200);
+    return o;
+  });
+  CHDRAW.cache[sym] = (CHDRAW.hidden[sym] || []).concat(vis).slice(-100);
+  chDrawSave(sym);
+}
+if (!window.__CHDRAW_PAGEHIDE) {
+  window.__CHDRAW_PAGEHIDE = 1;
+  window.addEventListener('pagehide', () => Object.keys(CHDRAW.timers).forEach(k => { if (CHDRAW.timers[k]) chDrawFlush(k, true); }));
 }
 
 function chFillIdxSel(){
@@ -3177,8 +3309,9 @@ function chApply(){
   }
   document.querySelectorAll('#chInterval button').forEach(b=>b.classList.toggle('on',b.dataset.tf===CH.tf));
   document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===CH.range));
-  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'area');
+  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'candle');
   document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===curType));
+  chSyncDraws();
 }
 
 function loadChart(sym){
@@ -3224,14 +3357,17 @@ function loadChart(sym){
               n: res.dates.length
             };
             window.RISKDATA[sym] = res;
+            if (active !== sym) return;
             heroFor(sym);
             loadChart(sym);
           } else {
+            if (active !== sym) return;
             if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
             wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
           }
         })
         .catch(() => {
+          if (active !== sym) return;
           if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
           wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
         });
@@ -3247,12 +3383,33 @@ function loadChart(sym){
   cv.style.display = 'block';
 
   if(!AVC){
-    AVC=AvChart(cv,{ onInfo:chRenderLegend, onInds:()=>chRenderLegend(null) });
+    AVC=AvChart(cv,{
+      onInfo:chRenderLegend,
+      onInds:inds=>{
+        chRenderLegend(null);
+        if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.onInds === 'function') {
+          window.AvInd.onInds(inds);
+        }
+      },
+      onDraws: chOnDraws,
+      onGear:(ind,anchor)=>{
+        if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.openGear === 'function') {
+          window.AvInd.openGear(ind, anchor);
+        }
+      }
+    });
     AVC.onManage(openIndMgr);
     chWireTools(); wireIndMgr(); wireGrp(); chWireDraw(); wireTradingViewModalEvents();
-    ['vol'].forEach((t,k)=>AVC.addInd(t, {}));   // bawaan (hanya volume)
+    if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.bind === 'function') {
+      window.AvInd.bind({ getAVC: () => AVC, CH, CHDRAW, chDrawSave, chDrawLoad, chDrawFlushPending });
+    } else {
+      ['vol'].forEach((t,k)=>AVC.addInd(t, {}));   // bawaan (hanya volume)
+    }
   }
   CH.sym=sym; CH.agg={};
+  if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.onSymbol === 'function') {
+    window.AvInd.onSymbol(sym);
+  }
   chFillIdxSel();
   if(CH.show==='group'){
     const G=buildGroup();
@@ -3313,34 +3470,93 @@ function fetchAndApplyRealtime(sym) {
   if (!sym || sym === 'group') return;
   if (_rtTimer) clearTimeout(_rtTimer);
 
-  fetch('/api/terminal/realtime-chart/' + encodeURIComponent(sym) + '?interval=5m&range=1d')
+  window.__RT_SYNC_TS = window.__RT_SYNC_TS || {};
+  if (Date.now() - (window.__RT_SYNC_TS[sym] || 0) < 60000) return;
+
+  fetch('/api/terminal/realtime-chart/' + encodeURIComponent(sym) + '?range=1Y')
     .then(r => r.json())
     .then(data => {
-      if (data && data.success && Array.isArray(data.candles) && data.candles.length > 0) {
-        if (data.regularMarketPrice) {
-          const pxEl = document.getElementById('chPx');
-          const chgEl = document.getElementById('chChg');
-          const lastCandle = data.candles[data.candles.length - 1];
-          const prevClose = data.previousClose || (data.candles.length > 1 ? data.candles[0].o : lastCandle.c);
-          const diff = lastCandle.c - prevClose;
-          const pct = prevClose ? (diff / prevClose) * 100 : 0;
-          if (pxEl) pxEl.textContent = Number(lastCandle.c).toLocaleString('id-ID') + ' IDR';
-          if (chgEl) {
-            chgEl.textContent = (diff >= 0 ? '+' : '') + Math.round(diff) + ' (' + (diff >= 0 ? '+' : '') + pct.toFixed(2) + '%)';
-            chgEl.style.color = diff >= 0 ? '#22c98d' : '#ff5c72';
+      if (!data || data.status !== 'success' || !Array.isArray(data.dates) || data.dates.length < 2 || !Array.isArray(data.close)) {
+        return;
+      }
+      window.__RT_SYNC_TS[sym] = Date.now();
+
+      const n = data.close.length;
+      const lastClose = data.close[n - 1];
+      const prevClose = n > 1 ? data.close[n - 2] : (data.open && data.open[n - 1] ? data.open[n - 1] : lastClose);
+      if (lastClose != null && isFinite(lastClose)) {
+        const pxEl = document.getElementById('chPx');
+        const chgEl = document.getElementById('chChg');
+        const diff = lastClose - (prevClose || lastClose);
+        const pct = prevClose ? (diff / prevClose) * 100 : 0;
+        if (pxEl) pxEl.textContent = Number(lastClose).toLocaleString('id-ID') + ' IDR';
+        if (chgEl) {
+          chgEl.textContent = (diff >= 0 ? '+' : '') + Math.round(diff) + ' (' + (diff >= 0 ? '+' : '') + pct.toLocaleString('id-ID', _D2) + '%)';
+          chgEl.style.color = diff >= 0 ? '#22c98d' : '#ff5c72';
+        }
+      }
+
+      const cur = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[sym] : null;
+      let changed = !cur || !Array.isArray(cur.dates) || cur.dates.length !== data.dates.length ||
+        cur.dates[cur.dates.length - 1] !== data.dates[data.dates.length - 1];
+      if (!changed) {
+        const startCheck = Math.max(0, n - 30);
+        for (let i = startCheck; i < n; i++) {
+          if ((data.high && data.high[i] !== (cur.high && cur.high[i])) ||
+              (data.low && data.low[i] !== (cur.low && cur.low[i])) ||
+              (data.open && data.open[i] !== (cur.open && cur.open[i])) ||
+              (data.close && data.close[i] !== (cur.close && cur.close[i]))) {
+            changed = true;
+            break;
           }
         }
-        if (CH.sym === sym && CH.range === '1D' && typeof AVC !== 'undefined' && AVC) {
-          const times = data.candles.map(c => c.time);
-          const opens = data.candles.map(c => c.o);
-          const highs = data.candles.map(c => c.h);
-          const lows = data.candles.map(c => c.l);
-          const closes = data.candles.map(c => c.c);
-          const vols = data.candles.map(c => c.v);
+      }
 
-          CH.base = {
-            dates: times, open: opens, high: highs, low: lows, close: closes, vol: vols
-          };
+      if (changed) {
+        const curObj = (cur && typeof cur === 'object') ? Object.assign({}, cur) : { ticker: sym, is_dummy: false };
+        curObj.dates = data.dates;
+        curObj.open = data.open || data.close;
+        curObj.high = data.high || data.close;
+        curObj.low = data.low || data.close;
+        curObj.close = data.close;
+        curObj.vol = data.vol || data.close.map(() => 0);
+        delete curObj.ret;
+        delete curObj.summary;
+
+        if (typeof window !== 'undefined') {
+          if (typeof RISKDATA === 'undefined' || !RISKDATA) window.RISKDATA = {};
+          RISKDATA[sym] = curObj;
+          if (window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA) {
+            window.__TERMINAL_DB.RISKDATA[sym] = curObj;
+          }
+        }
+        if (typeof rdDeriv === 'function') rdDeriv(curObj);
+
+        if (CH.sym === sym && CH.show === 'emiten' && typeof AVC !== 'undefined' && AVC) {
+          const cRaw = curObj.close || [];
+          const datesRaw = curObj.dates || [];
+          const oRaw = (curObj.open && curObj.open.length === cRaw.length) ? curObj.open : cRaw;
+          const hRaw = (curObj.high && curObj.high.length === cRaw.length) ? curObj.high : cRaw;
+          const lRaw = (curObj.low && curObj.low.length === cRaw.length) ? curObj.low : cRaw;
+          const vRaw = (curObj.vol && curObj.vol.length === cRaw.length) ? curObj.vol : cRaw.map(() => 0);
+
+          const dates = [], c = [], cleanOpen = [], cleanHigh = [], cleanLow = [], cleanVol = [];
+          for (let i = 0; i < cRaw.length; i++) {
+            const pxC = cRaw[i];
+            const prevC = i > 0 ? cRaw[i - 1] : pxC;
+            const pxO = (oRaw[i] != null && oRaw[i] > 0) ? oRaw[i] : prevC;
+            const pxH = (hRaw[i] != null && hRaw[i] > 0) ? Math.max(hRaw[i], pxO, pxC) : Math.max(pxO, pxC);
+            const pxL = (lRaw[i] != null && lRaw[i] > 0) ? Math.min(lRaw[i], pxO, pxC) : Math.min(pxO, pxC);
+            const pxV = (vRaw[i] != null && vRaw[i] >= 0) ? vRaw[i] : 0;
+            dates.push(datesRaw[i]);
+            c.push(pxC);
+            cleanOpen.push(pxO);
+            cleanHigh.push(pxH);
+            cleanLow.push(pxL);
+            cleanVol.push(pxV);
+          }
+          CH.base = { dates, open: cleanOpen, high: cleanHigh, low: cleanLow, close: c, vol: cleanVol };
+          CH.agg = {};
           chApply();
         }
       }
@@ -3351,11 +3567,19 @@ function fetchAndApplyRealtime(sym) {
 /* ---------- TRADINGVIEW FULLSCREEN WIDGET INTEGRATION ---------- */
 let tvWidgetInstance = null;
 
+function resolveTradingViewSymbol(sym) {
+  const clean = String(sym || 'ADRO').trim().toUpperCase().replace(/\.JK$/, '');
+  if (clean === 'IHSG' || clean === 'JKSE' || clean === '^JKSE' || clean === 'COMPOSITE' || clean === 'IDX:COMPOSITE') {
+    return 'IDX:COMPOSITE';
+  }
+  return clean.includes(':') ? clean : ('IDX:' + clean);
+}
+
 function createFallbackTvIframe(container, sym) {
   if (!container) return;
   const config = {
     autosize: true,
-    symbol: "IDX:" + sym,
+    symbol: resolveTradingViewSymbol(sym),
     interval: "D",
     timezone: "Asia/Jakarta",
     theme: "dark",
@@ -3409,7 +3633,7 @@ function initTradingViewWidget(symbol) {
   script.async = true;
   script.innerHTML = JSON.stringify({
     "autosize": true,
-    "symbol": "IDX:" + sym,
+    "symbol": resolveTradingViewSymbol(sym),
     "interval": "D",
     "timezone": "Asia/Jakarta",
     "theme": "dark",
@@ -3511,8 +3735,8 @@ function chRenderLegend(info){
   const lg=document.getElementById('chLegend');
   if(!lg||!info) return;
   const f=v=>v==null?'—':Math.round(v).toLocaleString('id-ID');
-  const c=info.chg==null?'':`<span class="${info.chg>=0?'up':'dn'}">${(info.chg>0?'+':'')+info.chg.toFixed(2)}%</span>`;
-  lg.innerHTML=`<span class="ch-tf">${CH_TFNAME[CH.tf]}</span><span>${info.date}</span>`+
+  const c=info.chg==null?'':`<span class="${info.chg>=0?'up':'dn'}">${(info.chg>0?'+':'')+info.chg.toLocaleString('id-ID', _D2)}%</span>`;
+  lg.innerHTML=`<span class="ch-tf">${CH_TFNAME[CH.tf]}</span><span>${trTgl(info.date)}</span>`+
     `<span>O <b>${f(info.open)}</b></span><span>H <b>${f(info.high)}</b></span>`+
     `<span>L <b>${f(info.low)}</b></span><span>C <b>${f(info.close)}</b></span>${c?'<span>'+c+'</span>':''}`;
 }
@@ -3740,7 +3964,7 @@ function heroFor(code){
   const dailyEod = (typeof RISKDATA !== 'undefined' && code && RISKDATA[code]) ? RISKDATA[code] : D;
   const px = dailyEod && dailyEod.close && dailyEod.close.length > 0 ? dailyEod.close[dailyEod.close.length - 1] : (i ? i.px : null);
   if($$$('heroPx')) $$$('heroPx').textContent = 'Rp' + nf(px);
-  if($$$('mHeroPx')) $$$('mHeroPx').textContent = nf(px);
+  if($$$('mHeroPx')) $$$('mHeroPx').textContent = 'Rp' + nf(px);
 
   const chgEl = $$$('heroChg');
   const mChgEl = $$$('mHeroChg');
@@ -3751,20 +3975,23 @@ function heroFor(code){
     const diff = last - prev;
     const pct = (diff / prev) * 100;
     const sign = diff > 0 ? '+' : '';
-    const textStr = `${sign}${nf(diff)} (${sign}${pct.toFixed(2)}%) Hari Ini`;
-    const arrowSign = diff >= 0 ? '↗ ' : '↙ ';
+    const textStr = `${sign}${nf(diff)} (${sign}${nf(pct, 2)}%)`;
+    // tanggal harga ditulis apa adanya, supaya data lama tidak terbaca sebagai harga hari ini
+    const per = dailyEod.dates && dailyEod.dates.length ? 'Penutupan ' + trTgl(dailyEod.dates[dailyEod.dates.length - 1]) : '';
+    ['heroPer', 'mHeroPer'].forEach(id => { if ($$$(id)) $$$(id).textContent = per; });
     
     if(chgEl){
       chgEl.textContent = textStr;
-      chgEl.className = 'price-chg ' + (diff >= 0 ? 'pos' : 'neg');
+      chgEl.className = 'price-chg ' + (diff > 0 ? 'pos' : diff < 0 ? 'neg' : '');
     }
     if(mChgEl){
-      mChgEl.textContent = arrowSign + textStr;
-      mChgEl.className = 'flex items-center gap-1 mt-1 text-xs font-bold ' + (diff >= 0 ? 'text-emerald-400' : 'text-red-400');
+      mChgEl.textContent = textStr;
+      mChgEl.className = 'price-chg ' + (diff > 0 ? 'pos' : diff < 0 ? 'neg' : '');
     }
   } else {
     if(chgEl){ chgEl.textContent = '—'; chgEl.className = 'price-chg'; }
-    if(mChgEl){ mChgEl.textContent = '—'; mChgEl.className = 'text-xs text-gray-400'; }
+    if(mChgEl){ mChgEl.textContent = '—'; mChgEl.className = 'price-chg'; }
+    ['heroPer', 'mHeroPer'].forEach(id => { if ($$$(id)) $$$(id).textContent = ''; });
   }
 
   const volArrCheck = D ? (D.vol || D.volume || []) : [];
@@ -3833,58 +4060,34 @@ function heroFor(code){
     if(i.s) tagsHtml += `<span class="hero-pill">${i.s}</span>`;
     if(i.si) tagsHtml += `<span class="hero-pill">${i.si}</span>`;
   }
-  let mTagsHtml = '';
-  if(i){
-    if(i.s) mTagsHtml += `<span class="px-3 py-1 text-xs rounded-full border border-emerald-500/40 text-emerald-400 bg-emerald-500/10 shrink-0 font-medium">${i.s}</span>`;
-    if(i.si) mTagsHtml += `<span class="px-3 py-1 text-xs rounded-full border border-emerald-500/40 text-emerald-400 bg-emerald-500/10 shrink-0 font-medium">${i.si}</span>`;
-  }
+  if (isSuspended) tagsHtml += `<span class="hero-pill suspen">Suspensi</span>`;
+  if(meta) meta.innerHTML = tagsHtml;
+  if(mMeta) mMeta.innerHTML = tagsHtml;
 
-  if (isSuspended) {
-    tagsHtml += `<span class="hero-pill border-red-500/40 text-red-400 bg-red-500/10 font-bold">SUSPENDED</span>`;
-    mTagsHtml += `<span class="px-2.5 py-1 text-xs rounded-full border border-red-500/40 text-red-400 bg-red-500/10 shrink-0 font-bold">SUSPENDED</span>`;
+  let statsHtml = '';
+  if(D && D.close && D.close.length){
+    const w52 = D.close.slice(-252), lo = Math.min(...w52), hi = Math.max(...w52), kini = D.close[D.close.length - 1];
+    const volArr = D.vol || D.volume || [];
+    const lastVol = volArr.length ? volArr[volArr.length - 1] : 0;
+    const avgVol = volArr.length >= 20 ? volArr.slice(-20).reduce((a,b)=>a+b,0)/20 : lastVol;
+    const pos = hi > lo ? Math.min(100, Math.max(0, (kini - lo) / (hi - lo) * 100)) : 50;
+    statsHtml =
+      `<div><dt>Volume</dt><dd>${fmtVol(lastVol)}</dd></div>` +
+      `<div><dt>Rata-rata 20 hari</dt><dd>${fmtVol(avgVol)}</dd></div>` +
+      `<div class="th-rtg"><dt>Rentang 52 minggu</dt><dd><span>posisi ${Math.round(pos)}%</span></dd>` +
+      `<div class="garis" aria-hidden="true"><i style="width:${pos}%"></i><b style="left:${pos}%"></b></div>` +
+      `<dd><span>Rp${nf(lo)}</span></dd><dd><span>Rp${nf(hi)}</span></dd></div>`;
   }
-
-  if (hasNotasiKhusus) {
-    tagsHtml += `<button onclick="window.openNotasiModal()" class="hero-pill border-amber-500/40 text-amber-300 bg-amber-500/10 font-bold cursor-pointer hover:bg-amber-500/20 transition-all">NOTASI-KHUSUS</button>`;
-    tagsHtml += `<button onclick="window.openNotasiModal()" class="hero-pill border-cyan-500/40 text-cyan-300 bg-cyan-500/10 font-bold cursor-pointer hover:bg-cyan-500/20 transition-all">Pemantauan-Khusus</button>`;
-
-    mTagsHtml += `<button onclick="window.openNotasiModal()" class="px-2.5 py-1 text-xs rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10 shrink-0 font-bold cursor-pointer">NOTASI-KHUSUS</button>`;
-    mTagsHtml += `<button onclick="window.openNotasiModal()" class="px-2.5 py-1 text-xs rounded-full border border-cyan-500/40 text-cyan-300 bg-cyan-500/10 shrink-0 font-bold cursor-pointer">Pemantauan-Khusus</button>`;
-  }
-
-  if(meta){
-    let statsHtml = '';
-    if(D){
-      const S=D.summary, cl=D.close;
-      const w52=cl.slice(-252), lo=Math.min(...w52), hi=Math.max(...w52);
-      const volArr = D.vol || D.volume || [];
-      const lastVol = volArr.length ? volArr[volArr.length - 1] : 0;
-      const avgVol = volArr.length >= 20 ? volArr.slice(-20).reduce((a,b)=>a+b,0)/20 : lastVol;
-      statsHtml =
-        `<div class="hero-stat-row">` +
-        `<span>Volume: <b>${fmtVol(lastVol)}</b></span>` +
-        `<span class="sp">·</span><span>Rata-rata: <b>${fmtVol(avgVol)}</b></span>` +
-        `<span class="sp">·</span><span>52W: <b>Rp${nf(lo)} - Rp${nf(hi)}</b></span>` +
-        `</div>`;
-    }
-    const notationCodesStr = notations.map(n => n.code).join('·');
-    const notationNotice = hasNotasiKhusus 
-      ? `<div onclick="window.openNotasiModal()" class="mt-2 p-2 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/30 rounded-lg text-xs text-amber-300 flex items-center justify-between gap-1.5 font-medium cursor-pointer transition-all">` +
-        `<div class="flex items-center gap-1.5"><span>⚠️ Perusahaan memiliki Notasi Khusus</span> <span class="px-1.5 py-0.2 bg-amber-500/20 text-amber-200 border border-amber-500/40 rounded text-[10px] font-mono font-bold">${notationCodesStr}</span></div>` +
-        `<span class="text-[11px] text-amber-400 underline font-bold">Lihat Detail ›</span>` +
-        `</div>`
-      : '';
-    meta.innerHTML = `<div class="hero-pills-row">${tagsHtml}</div>${statsHtml}${notationNotice}`;
-  }
-  if(mMeta){
-    mMeta.innerHTML = mTagsHtml;
-  }
+  ['heroStats', 'mHeroStats'].forEach(id => { if ($$$(id)) $$$(id).innerHTML = statsHtml; });
 }
 
 window.__LOADED_TICKERS = window.__LOADED_TICKERS || {};
 
 function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
+  if (typeof chDrawFlushPending === 'function' && typeof CH !== 'undefined' && CH.sym && String(CH.sym).toUpperCase() !== String(code).toUpperCase()) {
+    chDrawFlushPending(CH.sym);
+  }
   active=code;
   if (typeof _finClearAll === 'function') _finClearAll();
   if(typeof window !== 'undefined') {
@@ -3907,7 +4110,35 @@ function setEmiten(code){
     }
   });
 
+  RSK.active=null; TRX.active=null;
+
+  const renderActiveView = () => {
+    if(view==='financial') {
+      renderFinancial();
+    } else if(view==='fs') {
+      if(typeof window.renderFs==='function')window.renderFs();
+    } else if(view==='risk') {
+      renderRisk();
+    } else if(view==='trx') {
+      renderTrx();
+    } else if(view==='pola') {
+      renderPola();
+    } else if(view==='algo') {
+      renderAlgo();
+    } else if(view==='quant') {
+      renderQuant();
+    } else if(view==='flow') {
+      renderFlow();
+    } else if(view==='profile') {
+      renderProfile();
+    }
+  };
+
+  heroFor(code);
+  renderActiveView();
+
   const runAfterLoad = () => {
+    if (active !== code) return;
     RSK.active=null; TRX.active=null;
     heroFor(code);
     loadChart(code);
@@ -3922,15 +4153,8 @@ function setEmiten(code){
     }
 
     setTimeout(() => {
-      if(view==='financial')renderFinancial();
-      else if(view==='fs'){ if(typeof window.renderFs==='function')window.renderFs(); }
-      else if(view==='risk')renderRisk();
-      else if(view==='trx')renderTrx();
-      else if(view==='pola')renderPola();
-      else if(view==='algo')renderAlgo();
-      else if(view==='quant')renderQuant();
-      else if(view==='flow')renderFlow();
-      else if(view==='profile')renderProfile();
+      if(active !== code) return;
+      renderActiveView();
 
       if(typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('emiten-switched', { detail: { code: code } }));
@@ -4167,30 +4391,39 @@ function renderFlow() {
   if (active) window.dispatchEvent(new CustomEvent('terminal-flow-tampil', { detail: { kode: active } }));
 }
 
-/* Arus asing untuk indikator grafik. Kalau data Flow emiten ini belum ada, diminta sekali ke TabFlow.vue lalu
-   indikatornya digambar ulang begitu datanya datang. */
-const _asingDiminta = new Set();
+/* Indikator arus asing dan tabel broker harian di tab Transaksi memakai data yang sama dengan menu Flow. Kalau
+   datanya belum ada, diminta sekali ke TabFlow.vue lalu yang memakainya digambar ulang begitu datanya datang. */
+const _flowDiminta = new Set();
+function mintaFlow(code) {
+  if (!code || _flowDiminta.has(code)) return;
+  _flowDiminta.add(code);
+  setTimeout(() => window.dispatchEvent(new CustomEvent('terminal-flow-siapkan', { detail: { kode: code } })), 0);
+}
 function arusAsing(code) {
   const F = FLOWDATA[code];
   if (F && F.foreign) return F.foreign;
-  if (code && !_asingDiminta.has(code)) { _asingDiminta.add(code); setTimeout(() => window.dispatchEvent(new CustomEvent('terminal-flow-siapkan', { detail: { kode: code } })), 0); }
+  mintaFlow(code);
   return [];
 }
 window.addEventListener('terminal-flow-siap', e => {
-  if (!AVC || e.detail.kode !== active) return;
+  const { kode, gagal } = e.detail;
+  if (gagal) _flowDiminta.delete(kode);
+  if (kode !== active) return;
+  drawBrokerHarian(kode, gagal);
+  if (!AVC || gagal) return;
   const ind = AVC.state.inds.find(x => x.type === 'fflow' || x.type === 'fcum');
   if (ind) AVC.updateInd(ind.id, {});
 });
 
 const FLB = {
-  // Satuan Indonesia: rb, jt, M (miliar), T (triliun).
+  // K (ribu), M (juta), B (miliar), T (triliun), sama dengan menu Terminal lain.
   B: v => {
     if (v == null || !isFinite(v)) return '-';
-    const a = Math.abs(v), t = (n, s) => Number(n).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' ' + s;
+    const a = Math.abs(v), t = (n, s) => Number(n).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + s;
     if (a >= 1e12) return t(v / 1e12, 'T');
-    if (a >= 1e9)  return t(v / 1e9, 'M');
-    if (a >= 1e6)  return t(v / 1e6, 'jt');
-    if (a >= 1e3)  return t(v / 1e3, 'rb');
+    if (a >= 1e9)  return t(v / 1e9, 'B');
+    if (a >= 1e6)  return t(v / 1e6, 'M');
+    if (a >= 1e3)  return t(v / 1e3, 'K');
     return Math.round(v).toLocaleString('id-ID');
   },
   n: v => v == null || !isFinite(v) ? '-' : Math.round(v).toLocaleString('id-ID'),
@@ -4481,10 +4714,10 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
   if ($('taLevels')) {
     const line = (lbl, v, col) => v == null ? '' :
       `<tr><td class="l">${lbl}</td><td class="v" style="color:${col}">${nf(v, 0)}</td>` +
-      `<td class="v" style="color:${C.mut}">${((v / last - 1) * 100).toFixed(1)}%</td></tr>`;
+      `<td class="v" style="color:${C.mut}">${((v / last - 1) * 100).toLocaleString('id-ID', _D1)}%</td></tr>`;
     let t = '<tr><th>Level</th><th>Harga</th><th>Jarak</th></tr>';
     (pv ? pv.resistance.slice().reverse() : []).forEach((r, i) => t += line('Resistance ' + (pv.resistance.length - i), r.v, C.red));
-    t += line('Harga terakhir', last, C.ink || '#e8eaed');
+    t += line('Harga terakhir', last, 'var(--text)');
     (pv ? pv.support : []).forEach((s, i) => t += line('Support ' + (i + 1), s.v, C.grn));
     if (cp) {
       t += '<tr><th colspan="3">Pivot klasik (bar terakhir)</th></tr>';
@@ -4507,11 +4740,11 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
     const vcAvg = VC.slice(0, 3).reduce((a, b) => a + b, 0) / 3;
     $('taDiag').innerHTML =
       '<tr><th>Diagnostik</th><th>Nilai</th><th>Interpretasi</th></tr>' +
-      row('Hurst exponent', H == null ? '—' : H.toFixed(3), H == null ? C.mut : (H > 0.55 ? C.grn : H < 0.45 ? C.red : C.amb), hNote) +
-      row('Variance ratio (q=5)', VR == null ? '—' : VR.toFixed(3), VR == null ? C.mut : (VR > 1.1 ? C.grn : VR < 0.9 ? C.red : C.amb), vNote) +
-      row('Vol clustering (ACF |r| 1–3)', vcAvg.toFixed(3), vcAvg > 0.15 ? C.amb : C.mut,
+      row('Hurst exponent', H == null ? '—' : H.toLocaleString('id-ID', _D3), H == null ? C.mut : (H > 0.55 ? C.grn : H < 0.45 ? C.red : C.amb), hNote) +
+      row('Variance ratio (q=5)', VR == null ? '—' : VR.toLocaleString('id-ID', _D3), VR == null ? C.mut : (VR > 1.1 ? C.grn : VR < 0.9 ? C.red : C.amb), vNote) +
+      row('Vol clustering (ACF |r| 1–3)', vcAvg.toLocaleString('id-ID', _D3), vcAvg > 0.15 ? C.amb : C.mut,
         vcAvg > 0.15 ? 'volatilitas mengelompok' : 'klaster lemah') +
-      row('Posisi vs MA200', D.ma200 && lastOf(D.ma200) ? ((last / lastOf(D.ma200) - 1) * 100).toFixed(1) + '%' : '—',
+      row('Posisi vs MA200', D.ma200 && lastOf(D.ma200) ? ((last / lastOf(D.ma200) - 1) * 100).toLocaleString('id-ID', _D1) + '%' : '—',
         D.ma200 && lastOf(D.ma200) && last >= lastOf(D.ma200) ? C.grn : C.red,
         D.ma200 && lastOf(D.ma200) ? (last >= lastOf(D.ma200) ? 'di atas rerata panjang' : 'di bawah rerata panjang') : 'butuh 200 sesi');
   }
@@ -4539,10 +4772,10 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
       `<div class="ta-verdict"><b style="color:${col}">${label}</b> ` +
       `<span class="ta-score">skor ${score > 0 ? '+' : ''}${score} dari 5 sinyal</span></div>` +
       `<p>${reasons.join(' · ')}.</p>` +
-      `<p>Kekuatan tren ADX ${adxV == null ? '—' : adxV.toFixed(1)} — ` +
+      `<p>Kekuatan tren ADX ${adxV == null ? '—' : adxV.toLocaleString('id-ID', _D1)} — ` +
       `${strong ? 'cukup kuat, sinyal arah lebih dapat diandalkan' : 'lemah, pasar cenderung menyamping sehingga sinyal arah rawan whipsaw'}. ` +
-      `Volatilitas harian ATR ${atrV == null ? '—' : atrV.toFixed(2) + '%'}` +
-      (VR != null ? `, dan variance ratio ${VR.toFixed(2)} menunjukkan perilaku ${VR > 1.1 ? 'menerus (momentum)' : VR < 0.9 ? 'balik arah (mean reversion)' : 'mendekati acak'}.` : '.') + `</p>` +
+      `Volatilitas harian ATR ${atrV == null ? '—' : atrV.toLocaleString('id-ID', _D2) + '%'}` +
+      (VR != null ? `, dan variance ratio ${VR.toLocaleString('id-ID', _D2)} menunjukkan perilaku ${VR > 1.1 ? 'menerus (momentum)' : VR < 0.9 ? 'balik arah (mean reversion)' : 'mendekati acak'}.` : '.') + `</p>` +
       `<div class="srcline">Skor menjumlahkan 5 sinyal biner (MA20/50, harga vs MA200, MACD, RSI, DI). Deskriptif, belum di-backtest.</div>`;
   }
 }
@@ -4550,75 +4783,265 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
 
 /* ===== KEPEMILIKAN (KSEI ≥5%) & PROFIL PERUSAHAAN ===== */
 const OWNDATA={"BBCA":{"asof":"2026-07-31","total":58.18,"public":41.82,"holders":[{"n":"PT DWIMURIA INVESTAMA ANDALAN","p":54.94,"s":67729950000,"c":"Corporate","f":0},{"n":"ANTHONI SALIM","p":1.15,"s":1416306835,"c":"Individual","f":0},{"n":"PT TRICIPTA MANDHALA GUMILANG","p":1.07,"s":1313250000,"c":"Corporate","f":0},{"n":"PT CATURGUWIRATNA SUMAPALA","p":1.02,"s":1261750000,"c":"Corporate","f":0}]},"TLKM":{"asof":"2026-07-31","total":63.27,"public":36.73,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":51.57,"s":51086330024,"c":"Corporate","f":0},{"n":"THE BANK OF NEW YORK MELLON","p":6.29,"s":6232053980,"c":"Bank","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.4,"s":2379601300,"c":"Insurance","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.85,"s":1833894697,"c":"Pension Funds","f":1},{"n":"THE PRUDENTIAL ASSURANCE COMPANY LIMITED","p":1.16,"s":1147092100,"c":"Insurance","f":1}]},"ASII":{"asof":"2026-07-31","total":61.58,"public":38.42,"holders":[{"n":"JARDINE CYCLE  AND CARRIAGE LIMITED","p":50.11,"s":20288255040,"c":"Corporate","f":1},{"n":"TOYOTA MOTOR CORPORATION","p":4.74,"s":1920000000,"c":"Corporate","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.74,"s":1109315600,"c":"Insurance","f":0},{"n":"PT ASTRA INTERNATIONAL TBK","p":1.39,"s":563492100,"c":"Corporate","f":0},{"n":"CITIBANK NEW YORK S/A ORBIS SICAV","p":1.38,"s":559939551,"c":"Mutual Funds","f":1},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.22,"s":492858902,"c":"Pension Funds","f":1}]},"ADRO":{"asof":"2026-07-31","total":72.31,"public":27.69,"holders":[{"n":"ADARO STRATEGIC INVESTMENTS","p":48.77,"s":14045425500,"c":"Corporate","f":0},{"n":"GARIBALDI THOHIR","p":6.86,"s":1976632710,"c":"Individual","f":0},{"n":"IR. T. PERMADI RACHMAT","p":4.11,"s":1184879901,"c":"Individual","f":0},{"n":"SARATOGA INVESTAMA SEDAYA TBK","p":4.08,"s":1174890670,"c":"Private Bank","f":0},{"n":"EDWIN SOERYADJAYA","p":3.65,"s":1051738544,"c":"Individual","f":0},{"n":"SANDIAGA SALAHUDDIN UNO","p":2.12,"s":611849202,"c":"Individual","f":0},{"n":"KOREA SOUTH-EAST POWER CO.LTD","p":1.67,"s":480000000,"c":"Corporate","f":1},{"n":"LAZARD EMERGING MARKETS EQUITY PORTFOLIO","p":1.05,"s":302334100,"c":"Mutual Funds","f":1}]},"ANTM":{"asof":"2026-07-31","total":68.7,"public":31.3,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT MINERAL INDUSTRI INDONESIA","p":65.0,"s":15619999999,"c":"Corporate","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":2.3,"s":552203600,"c":"Pension Funds","f":1},{"n":"FIDELITY INVESTMENT TRUST: FIDELITY SERIES EMERGING MARKETS OPPORTUNITIES FUND","p":1.4,"s":336763500,"c":"Mutual Funds","f":1}]},"ICBP":{"asof":"2026-07-31","total":84.68,"public":15.32,"holders":[{"n":"INDOFOOD SUKSES MAKMUR TBK","p":80.53,"s":9391678000,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.86,"s":217420450,"c":"Insurance","f":0},{"n":"FIDELITY FUNDS","p":1.29,"s":150360400,"c":"Mutual Funds","f":1},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.0,"s":117196500,"c":"Pension Funds","f":1}]},"KLBF":{"asof":"2026-07-31","total":69.48,"public":30.52,"holders":[{"n":"PT LADANG IRA PANEN","p":10.47,"s":4903185740,"c":"Corporate","f":0},{"n":"PT GIRA SOLE PRIMA","p":10.31,"s":4824509485,"c":"Corporate","f":0},{"n":"PT SANTA SEHA SANADI","p":10.08,"s":4718121940,"c":"Trustee Bank","f":0},{"n":"PT LUCASTA MURNING CEMERLANG","p":9.48,"s":4439895440,"c":"Private Equity","f":0},{"n":"PT DIPTANALA BAHANA","p":9.3,"s":4352057040,"c":"Corporate","f":0},{"n":"PT BINA ARTA CHARISMA","p":8.21,"s":3844639040,"c":"Corporate","f":0},{"n":"PT GRIYA INSANI CAKRA SADAYA","p":3.43,"s":1605399500,"c":"Firm","f":0},{"n":"PT Kalbe Farma Tbk","p":3.34,"s":1564531430,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.01,"s":939056200,"c":"Insurance","f":0},{"n":"HSBC-FUND SERVICES, THE OVERLOOK PARTNERS FUND L.P.","p":1.48,"s":690547400,"c":"Mutual Funds","f":1},{"n":"GOVERNMENT OF NORWAY","p":1.37,"s":639712057,"c":"Sovereign Wealth Fund","f":1}]},"GOTO":{"asof":"2026-07-31","total":48.51,"public":51.49,"holders":[{"n":"SVF GT SUBCO (SINGAPORE) PTE. LTD.","p":7.65,"s":91102207128,"c":"Investment Advisors","f":1},{"n":"TAOBAO CHINA HOLDING LIMITED","p":7.43,"s":88531124993,"c":"Corporate","f":1},{"n":"PT GOTO GOJEK TOKOPEDIA TBK","p":3.34,"s":39780078403,"c":"Corporate","f":0},{"n":"UBS AG HONGKONG","p":2.68,"s":31954740264,"c":"Private Bank","f":1},{"n":"GOOGLE ASIA PACIFIC PTE. LTD","p":2.48,"s":29582021466,"c":"Corporate","f":1},{"n":"TENCENT MOBILITY LIMITED","p":2.48,"s":29599381207,"c":"Corporate","f":1},{"n":"PEAK XV PARTNERS GOTO INVESTMENT HOLDINGS","p":2.42,"s":28869001349,"c":"Venture Capital","f":1},{"n":"PT SAHAM ANAK BANGSA","p":2.26,"s":26888988841,"c":"Corporate","f":0},{"n":"PT TELEKOMUNIKASI SELULAR (TELKOMSEL)","p":1.99,"s":23722133875,"c":"Corporate","f":0},{"n":"CAPRET (SG) PTE LTD","p":1.98,"s":23589991904,"c":"Trustee Bank","f":1},{"n":"GOTO PEOPLEVERSE FUND","p":1.7,"s":20280803947,"c":"Investment Advisors","f":1},{"n":"PT ASTRA INTERNATIONAL TBK","p":1.56,"s":18526287868,"c":"Corporate","f":0},{"n":"PEAK XV PARTNERS INVESTMENTS IV","p":1.53,"s":18218289347,"c":"Venture Capital","f":1},{"n":"WP INVESTMENTS VI B.V.","p":1.46,"s":17382075034,"c":"Corporate","f":1},{"n":"CITIBANK HONG KONG S/A BHINNEKA HOLDINGS (22) LIMITED","p":1.43,"s":17045733334,"c":"Corporate","f":1},{"n":"PLATINUM ORCHID B 2018 RSC LIMITED","p":1.28,"s":15214216163,"c":"Corporate","f":1},{"n":"PT PROVIDENT CAPITAL INDONESIA","p":1.25,"s":14844128666,"c":"Private Equity","f":0},{"n":"MORGAN STANLEY AND CO INTERNATIONAL PLC","p":1.25,"s":14843236228,"c":"Corporate","f":1},{"n":"WILLIAM TANUWIJAYA","p":1.24,"s":14719458973,"c":"Individual","f":0},{"n":"CGS INTERNATIONAL SECURITIES SINGAPORE PTE LTD","p":1.1,"s":13148799839,"c":"Private Bank","f":1}]},"AADI":{"asof":"2026-07-31","total":79.7,"public":20.3,"holders":[{"n":"ADARO STRATEGIC INVESTMENTS","p":41.1,"s":3200142830,"c":"Corporate","f":0},{"n":"ALAMTRI RESOURCES INDONESIA TBK PT","p":15.37,"s":1197023942,"c":"Corporate","f":0},{"n":"GARIBALDI THOHIR","p":5.83,"s":454011607,"c":"Individual","f":0},{"n":"SARATOGA INVESTAMA SEDAYA TBK","p":4.38,"s":340897429,"c":"Private Bank","f":0},{"n":"EDWIN SOERYADJAYA","p":3.52,"s":273955636,"c":"Individual","f":0},{"n":"IR. T. PERMADI RACHMAT","p":3.48,"s":271164118,"c":"Individual","f":0},{"n":"SANDIAGA SALAHUDDIN UNO","p":2.04,"s":159027175,"c":"Individual","f":0},{"n":"PERSADA CAPITAL INVESTAMA","p":1.54,"s":119887170,"c":"Corporate","f":0},{"n":"FTAG INVESTMENT BANK LTD","p":1.29,"s":100722000,"c":"Financial Institutional","f":1},{"n":"PT TRINUGRAHA THOHIR","p":1.15,"s":89926520,"c":"Corporate","f":0}]},"ADMR":{"asof":"2026-07-31","total":87.82,"public":12.18,"holders":[{"n":"ALAMTRI RESOURCES INDONESIA TBK PT","p":85.45,"s":34933166100,"c":"Corporate","f":0},{"n":"VERANUS CAPITAL PTE. LTD.","p":1.3,"s":532762560,"c":"Investment Advisors","f":1},{"n":"SILVERCITY ENTERPRISE LIMITED","p":1.07,"s":436463680,"c":"Corporate","f":1}]},"AKRA":{"asof":"2026-07-31","total":75.97,"public":24.03,"holders":[{"n":"PT ARTHAKENCANA RAYATAMA","p":64.61,"s":12968823600,"c":"Firm","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":3.23,"s":647500000,"c":"Pension Funds","f":1},{"n":"GOVERNMENT OF NORWAY","p":2.88,"s":577744500,"c":"Sovereign Wealth Fund","f":1},{"n":"THE NT TST CO S/A CIM INVESTMENT FUND ICAV","p":2.04,"s":408680200,"c":"Mutual Funds","f":1},{"n":"HARYANTO ADIKOESOEMO","p":1.12,"s":224604600,"c":"Individual","f":0},{"n":"ABERDEEN ASIA FOCUS PLC","p":1.08,"s":216572100,"c":"Mutual Funds","f":1},{"n":"PT PRUDENTIAL LIFE ASSURANCE","p":1.01,"s":202477200,"c":"Insurance","f":0}]},"AMMN":{"asof":"2026-07-31","total":88.76,"public":11.24,"holders":[{"n":"PT SUMBER GEMILANG PERSADA","p":32.17,"s":23332191394,"c":"Corporate","f":0},{"n":"PT MEDCO ENERGI INTERNASIONAL TBK","p":20.92,"s":15167510552,"c":"Corporate","f":0},{"n":"PT AP INVESTMENT","p":15.45,"s":11204682720,"c":"Corporate","f":0},{"n":"SAJIR 9 LLC","p":5.1,"s":3701583968,"c":"Corporate","f":1},{"n":"PT PESONA SUKSES CEMERLANG","p":4.7,"s":3408377112,"c":"Corporate","f":0},{"n":"KEMILAU INVESTAMA MAKMUR, PT","p":3.94,"s":2856070404,"c":"Corporate","f":0},{"n":"PT KEMILAU SINAR LESTARI","p":2.63,"s":1907770954,"c":"Corporate","f":0},{"n":"21 INTERNATIONAL VENTURE SPC","p":2.49,"s":1806649600,"c":"Private Equity","f":1},{"n":"PT MAYBANK SEKURITAS INDONESIA - REGISTRAR","p":1.36,"s":982853200,"c":"Securities Company","f":0}]},"AMRT":{"asof":"2026-07-31","total":74.79,"public":25.21,"holders":[{"n":"SIGMANTARA ALFINDO","p":38.9,"s":16151783259,"c":"Corporate","f":0},{"n":"AMANDA CIPTA PERSADA, PT","p":14.04,"s":5828544500,"c":"Corporate","f":0},{"n":"JONATHAN CHANG","p":4.98,"s":2066981700,"c":"Individual","f":0},{"n":"MITSUBISHI CORPORATION","p":4.9,"s":2034681026,"c":"Firm","f":1},{"n":"YSW&CO., LTD.","p":4.14,"s":1720909474,"c":"Corporate","f":1},{"n":"HSBC-FUND SERVICES, THE OVERLOOK PARTNERS FUND L.P.","p":3.34,"s":1385470800,"c":"Mutual Funds","f":1},{"n":"FIDELITY INVESTMENT TRUST: FIDELITY SERIES EMERGING MARKETS OPPORTUNITIES FUND","p":2.03,"s":844524800,"c":"Mutual Funds","f":1},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.42,"s":590000000,"c":"Pension Funds","f":1},{"n":"SUMBER ALFARIA TRIJAYA, TBK","p":1.04,"s":432669000,"c":"Corporate","f":0}]},"BBNI":{"asof":"2026-07-31","total":67.76,"public":32.24,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":59.4,"s":22154603872,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":3.51,"s":1308007936,"c":"Insurance","f":0},{"n":"WINARNO TJAJADI","p":2.09,"s":780000000,"c":"Individual","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.47,"s":550051806,"c":"Pension Funds","f":1},{"n":"TASPEN","p":1.29,"s":482732900,"c":"State Owned Enterprises","f":0}]},"BBRI":{"asof":"2026-07-31","total":58.63,"public":41.37,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":52.66,"s":79804867107,"c":"Corporate","f":0},{"n":"INDONESIA INVESTMENT AUTHORITY","p":3.63,"s":5498021834,"c":"Sovereign Wealth Fund","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.25,"s":1889207958,"c":"Pension Funds","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.09,"s":1650917514,"c":"Insurance","f":0}]},"BBTN":{"asof":"2026-07-31","total":69.36,"public":30.64,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":59.4,"s":8336459982,"c":"Corporate","f":0},{"n":"TASPEN","p":4.95,"s":695002517,"c":"State Owned Enterprises","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.77,"s":389275808,"c":"Insurance","f":0},{"n":"REKSA DANA SUCORINVEST EQUITY FUND","p":1.13,"s":158477400,"c":"Mutual Funds","f":0},{"n":"HANDELSBANKEN TILLVAXTMARKNAD TEMA","p":1.11,"s":156224839,"c":"Mutual Funds","f":1}]},"BMRI":{"asof":"2026-07-31","total":62.09,"public":37.91,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":51.48,"s":48048000001,"c":"Corporate","f":0},{"n":"INDONESIA INVESTMENT AUTHORITY","p":8.0,"s":7466666666,"c":"Sovereign Wealth Fund","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.35,"s":1256040824,"c":"Insurance","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.26,"s":1174060100,"c":"Pension Funds","f":1}]},"BRPT":{"asof":"2026-07-31","total":77.67,"public":22.33,"holders":[{"n":"PRAJOGO PANGESTU","p":71.37,"s":66910030165,"c":"Individual","f":0},{"n":"Bangkok Bank Public Company Limited","p":4.99,"s":4680136246,"c":"Bank","f":1},{"n":"BOS LTD S/A ANBO HOLDINGS LIMITED","p":1.31,"s":1230844819,"c":"Corporate","f":1}]},"BUMI":{"asof":"2026-07-31","total":60.18,"public":39.82,"holders":[{"n":"Mach Energy (Hongkong) Limited","p":45.78,"s":170000000000,"c":"Private Equity","f":1},{"n":"UBS SWITZERLAND AG","p":4.15,"s":15412551805,"c":"Trustee Bank","f":1},{"n":"Treasure Global Investments Limited","p":3.18,"s":11805000000,"c":"Private Equity","f":1},{"n":"CRIS DEVELOPMENTS LIMITED","p":2.72,"s":10115976900,"c":"Corporate","f":1},{"n":"GLAS TRUST (S) LTD.","p":2.08,"s":7716639554,"c":"Trustee Bank","f":1},{"n":"PT BAKRIE CAPITAL INDONESIA","p":1.18,"s":4390143957,"c":"Corporate","f":0},{"n":"CGS INTERNATIONAL SECURITIES HONG KONG LIMITED","p":1.09,"s":4057166260,"c":"Investment Manager","f":1}]},"CPIN":{"asof":"2026-07-31","total":86.17,"public":13.83,"holders":[{"n":"CHAROEN POKPHAND INDONESIA GROUP PT","p":55.53,"s":9106385410,"c":"Corporate","f":0},{"n":"UBS AG SINGAPORE BRANCH","p":5.98,"s":980766200,"c":"Private Bank","f":1},{"n":"PT LEAP GLOBAL CAPITAL","p":4.69,"s":768442400,"c":"Corporate","f":0},{"n":"DBS BANK LTD.","p":4.39,"s":719421300,"c":"Private Bank","f":1},{"n":"UNITED OVERSEAS BANK NOMINEES (PRIVATE) LIMITED","p":4.29,"s":704137300,"c":"Private Bank","f":1},{"n":"RBC SINGAPORE - CLIENTS A/C","p":4.16,"s":681950000,"c":"Private Bank","f":1},{"n":"BONHAM NOMINEES PTE LTD","p":3.13,"s":512963540,"c":"Trustee Bank","f":1},{"n":"UOB KAY HIAN PTE LTD","p":2.39,"s":392577420,"c":"Securities Company","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN PENSIUN","p":1.61,"s":263754700,"c":"Insurance","f":0}]},"CUAN":{"asof":"2026-07-31","total":82.1,"public":17.9,"holders":[{"n":"PRAJOGO PANGESTU","p":80.37,"s":90353198700,"c":"Individual","f":0},{"n":"GRANGE PROSPERITY PTE, LTD","p":1.73,"s":1942243900,"c":"Corporate","f":1}]},"DEWA":{"asof":"2026-07-31","total":51.66,"public":48.34,"holders":[{"n":"GOLDWAVE CAPITAL LIMITED","p":9.38,"s":3815217000,"c":"Private Equity","f":1},{"n":"CGS INTERNATIONAL SECURITIES HONG KONG LIMITED","p":6.38,"s":2595655200,"c":"Investment Manager","f":1},{"n":"PT ANDHESTI TUNGKAS PRATAMA","p":6.21,"s":2525000066,"c":"Firm","f":0},{"n":"Zurich Assets International Ltd","p":6.18,"s":2513178390,"c":"Corporate","f":1},{"n":"PT. BCA SEKURITAS","p":4.65,"s":1892667372,"c":"Securities Company","f":0},{"n":"PETROMINE ENERGY TRADING,PT","p":4.46,"s":1814059000,"c":"Corporate","f":0},{"n":"CGS INTERNATIONAL SEKURITAS INDONESIA","p":4.19,"s":1706390559,"c":"Securities Company","f":0},{"n":"PT DARMA HENWA TBK","p":4.03,"s":1638793874,"c":"Corporate","f":0},{"n":"PT PRODIGY ENERGY RESOURCES","p":1.9,"s":773000000,"c":"Corporate","f":0},{"n":"ADAM GIFARI SE","p":1.78,"s":724246900,"c":"Individual","f":0},{"n":"PT MAYBANK SEKURITAS INDONESIA - REGISTRAR","p":1.39,"s":566692800,"c":"Securities Company","f":0},{"n":"PT. KB VALBURY SEKURITAS","p":1.11,"s":453218700,"c":"Securities Company","f":0}]},"EMTK":{"asof":"2026-07-31","total":84.31,"public":15.69,"holders":[{"n":"RD EDDY K SARIAATMADJA","p":21.88,"s":13439147454,"c":"Individual","f":0},{"n":"PT ADIKARSA SARANA","p":14.09,"s":8654560360,"c":"Corporate","f":0},{"n":"IR. SUSANTO SUWARTO","p":11.59,"s":7117889090,"c":"Individual","f":0},{"n":"ANTHONI SALIM","p":8.97,"s":5510302220,"c":"Individual","f":0},{"n":"PIET YAURY","p":8.12,"s":4989564500,"c":"Individual","f":0},{"n":"PT. Prima Visualindo","p":6.04,"s":3710709980,"c":"Corporate","f":0},{"n":"RD FOFO SARIAATMADJA","p":4.72,"s":2901559040,"c":"Individual","f":0},{"n":"GP NETWORK ASIA PTE LTD","p":4.59,"s":2821978671,"c":"Corporate","f":1},{"n":"INAWATI NINGSIH JUWONO","p":1.69,"s":1036500030,"c":"Individual","f":0},{"n":"STANDARD CHARTERED BANK (SINGAPORE) LIMITED","p":1.61,"s":988925000,"c":"Bank","f":1},{"n":"DEUTSCHE BK AG (PRIVATE BANKING) SPORE WM CLIENT","p":1.01,"s":621917516,"c":"Bank","f":1}]},"ESSA":{"asof":"2026-07-31","total":67.31,"public":32.69,"holders":[{"n":"CHANDER VINOD LAROYA","p":18.88,"s":3251948955,"c":"Individual","f":0},{"n":"GARIBALDI THOHIR","p":15.91,"s":2740821912,"c":"Individual","f":0},{"n":"AKRAYA INTERNATIONAL PT","p":7.84,"s":1350266700,"c":"Corporate","f":0},{"n":"BANK OF SINGAPORE LIMITED","p":4.71,"s":811319100,"c":"Private Bank","f":1},{"n":"JONATHAN CHANG","p":3.86,"s":665198028,"c":"Individual","f":0},{"n":"PT TRIMEGAH SEKURITAS INDONESIA TBK","p":3.78,"s":651000040,"c":"Securities Company","f":0},{"n":"BANK JULIUS BAER & CO. LTD","p":3.51,"s":604577333,"c":"Private Bank","f":1},{"n":"SUGITO WALUJO","p":2.69,"s":463454216,"c":"Individual","f":0},{"n":"GOLDSTAR TRI INVESTMENT LIMITED","p":2.35,"s":404602200,"c":"Investment Advisors","f":1},{"n":"AMARANTH RED PTE LTD","p":2.15,"s":370878800,"c":"Corporate","f":1},{"n":"GOVERNMENT OF NORWAY","p":1.63,"s":280118000,"c":"Sovereign Wealth Fund","f":1}]},"EXCL":{"asof":"2026-07-31","total":84.42,"public":15.58,"holders":[{"n":"AXIATA INVESTMENTS (INDONESIA) SDN.BHD","p":34.69,"s":6313716868,"c":"Capital Market Supporting Institutions And Professions","f":1},{"n":"PT BALI MEDIA TELEKOMUNIKASI","p":24.57,"s":4471264558,"c":"Corporate","f":0},{"n":"UOB KAY HIAN PTE LTD","p":5.44,"s":989168878,"c":"Securities Company","f":1},{"n":"PT GLOBAL NUSA DATA","p":4.66,"s":848722195,"c":"Corporate","f":0},{"n":"WINSLEY INTERNATIONAL ENGINEERING LIMITED","p":3.27,"s":594285700,"c":"Investment Advisors","f":1},{"n":"PT WAHANA INTI NUSANTARA","p":2.85,"s":518109471,"c":"Corporate","f":0},{"n":"CITIBANK HONG KONG S/A CITIBANK HK SA PBG CLIENTS HK","p":2.65,"s":483164900,"c":"Private Bank","f":1},{"n":"PT GERBANGMAS TUNGGAL SEJAHTERA","p":2.61,"s":475620644,"c":"Corporate","f":0},{"n":"CGS INTERNATIONAL SECURITIES SINGAPORE PTE LTD","p":2.5,"s":455838214,"c":"Private Bank","f":1},{"n":"FITZGERALD & WILKINSON INVESTMENTS LTD","p":1.18,"s":214676787,"c":"Investment Advisors","f":1}]},"HRTA":{"asof":"2026-07-31","total":81.43,"public":18.57,"holders":[{"n":"PT. TERANG ANUGRAH ABADI","p":71.05,"s":3272048000,"c":"Corporate","f":0},{"n":"REKSA DANA TREASURE SAHAM MANTAP","p":3.42,"s":157350000,"c":"Mutual Funds","f":0},{"n":"HONKY HARJO","p":3.12,"s":143456800,"c":"Individual","f":0},{"n":"PT PRUDENTIAL LIFE ASSURANCE","p":2.33,"s":107153600,"c":"Insurance","f":0},{"n":"EVLI EMERGING FRONTIER FUND","p":1.51,"s":69353700,"c":"Mutual Funds","f":1}]},"INCO":{"asof":"2026-07-31","total":86.82,"public":13.18,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT MINERAL INDUSTRI INDONESIA","p":34.0,"s":3583533690,"c":"State Owned Enterprises","f":0},{"n":"VALE CANADA LIMITED","p":33.88,"s":3570993764,"c":"Corporate","f":1},{"n":"SUMITOMO METAL MINING CO.,LTD.","p":11.48,"s":1210370563,"c":"Corporate","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.25,"s":237247633,"c":"Insurance","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":2.21,"s":233310600,"c":"Pension Funds","f":1},{"n":"MORGAN STANLEY AND CO INTERNATIONAL PLC","p":1.59,"s":167900000,"c":"Corporate","f":1},{"n":"GOVERNMENT OF NORWAY","p":1.41,"s":148839684,"c":"Sovereign Wealth Fund","f":1}]},"INDF":{"asof":"2026-07-31","total":65.14,"public":34.86,"holders":[{"n":"FIRST PACIFIC INVESTMENT MANAGEMENT LTD","p":50.07,"s":4396103450,"c":"Corporate","f":1},{"n":"Equity Bloom Limited","p":4.96,"s":435190706,"c":"Corporate","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":3.74,"s":328290631,"c":"Insurance","f":0},{"n":"DEUTSCHE BK AG (PRIVATE BANKING) SPORE WM CLIENT","p":1.54,"s":135560600,"c":"Bank","f":1},{"n":"RANMORE GLOBAL EQUITY FUND PLC","p":1.35,"s":118582800,"c":"Mutual Funds","f":1},{"n":"FIDELITY FUNDS","p":1.29,"s":113481300,"c":"Mutual Funds","f":1},{"n":"UTAH STATE RETIREMENT SYSTEMS","p":1.13,"s":99598600,"c":"Pension Funds","f":1},{"n":"BRANDES INTERNATIONAL SMALL CAP EQUITY FUND","p":1.06,"s":92810200,"c":"Mutual Funds","f":1}]},"INKP":{"asof":"2026-07-31","total":77.56,"public":22.44,"holders":[{"n":"PT APP PURINUSA EKAPERSADA","p":58.31,"s":3190144498,"c":"Corporate","f":0},{"n":"PT PORTGATE ASET INDONESIA","p":4.89,"s":267432846,"c":"Corporate","f":0},{"n":"BROADBAND GLOBAL PARTNERS INC.","p":4.41,"s":241214139,"c":"Investment Advisors","f":1},{"n":"PT LANGGENG MURNI LAKSANA","p":2.86,"s":156450026,"c":"Corporate","f":0},{"n":"BANK OF SINGAPORE LIMITED","p":2.41,"s":131698200,"c":"Private Bank","f":1},{"n":"CASCADEN INVESTMENT LIMITED","p":2.23,"s":122082449,"c":"Investment Advisors","f":1},{"n":"MAYFIELD INVESTMENT LTD","p":1.36,"s":74221901,"c":"Corporate","f":1},{"n":"BAMBANG SIHONO","p":1.09,"s":59812000,"c":"Individual","f":0}]},"ISAT":{"asof":"2026-07-31","total":89.35,"public":10.65,"holders":[{"n":"OOREDOO HUTCHISON ASIA PTE. LTD.","p":65.64,"s":21170843008,"c":"Partnership","f":1},{"n":"PT PERUSAHAAN PENGELOLA ASET","p":9.63,"s":3106499996,"c":"State Owned Enterprises","f":0},{"n":"PT TIGA TELEKOMUNIKASI INDONESIA","p":8.33,"s":2687020352,"c":"Corporate","f":0},{"n":"NS INDIGO 3 LIMITED","p":1.62,"s":523440000,"c":"Firm","f":1},{"n":"FIDELITY FUNDS","p":1.61,"s":519555100,"c":"Mutual Funds","f":1},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.34,"s":432036100,"c":"Pension Funds","f":1},{"n":"LETKO BROSSEAU EMERGING MARKETS EQUITY FUND","p":1.18,"s":380155900,"c":"Mutual Funds","f":1}]},"ITMG":{"asof":"2026-07-31","total":71.15,"public":28.85,"holders":[{"n":"BANPU MINERALS (SINGAPORE)PRIVATE LIMITED","p":65.14,"s":736071000,"c":"Corporate","f":1},{"n":"PT INDO TAMBANGRAYA MEGAH TBK","p":2.97,"s":33562400,"c":"Corporate","f":0},{"n":"DUNROSS AND CO SA SICAV SIF","p":1.99,"s":22533400,"c":"Mutual Funds","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.05,"s":11847100,"c":"Insurance","f":0}]},"JPFA":{"asof":"2026-07-31","total":76.66,"public":23.34,"holders":[{"n":"JAPFA PTE LTD","p":56.34,"s":6606181816,"c":"Firm","f":1},{"n":"TREE OF BLESSING PTE. LTD.","p":4.4,"s":515637480,"c":"Private Bank","f":1},{"n":"BANK JULIUS BAER & CO. LTD","p":3.38,"s":396323400,"c":"Private Bank","f":1},{"n":"UNION BANCAIRE PRIVEE, UBP SA SINGAPORE BRANCH","p":3.21,"s":376258035,"c":"Private Bank","f":1},{"n":"UBP SG - SUCCESS JOY TRADING LIMITED","p":3.03,"s":355668595,"c":"Corporate","f":1},{"n":"MIEKE SANTOSA","p":2.24,"s":263122585,"c":"Individual","f":0},{"n":"UBS AG SINGAPORE BRANCH","p":1.85,"s":216579900,"c":"Private Bank","f":1},{"n":"CALIFORNIA PUBLIC EMPLOYEES RETIREMENT SYSTEM","p":1.13,"s":133053032,"c":"Pension Funds","f":1},{"n":"UNITED OVERSEAS BANK NOMINEES (PRIVATE) LIMITED","p":1.08,"s":126717860,"c":"Private Bank","f":1}]},"MAPI":{"asof":"2026-07-31","total":95.12,"public":4.88,"holders":[{"n":"PACIFIC UNIVERSAL INVESTMENTS PTE LTD","p":51.0,"s":8466000000,"c":"Corporate","f":1},{"n":"SAMUDRA (INVESTMENT) PTE.LTD","p":30.0,"s":4980000000,"c":"Investment Advisors","f":1},{"n":"OCEAN CONTINUUM PTE. LTD.","p":6.24,"s":1035151902,"c":"Investment Advisors","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN PENSIUN","p":3.76,"s":623719600,"c":"Insurance","f":0},{"n":"LETKO BROSSEAU EMERGING MARKETS EQUITY FUND","p":2.65,"s":440521275,"c":"Mutual Funds","f":1},{"n":"BANK OF SINGAPORE LIMITED","p":1.47,"s":244239700,"c":"Private Bank","f":1}]},"MBMA":{"asof":"2026-07-31","total":85.94,"public":14.06,"holders":[{"n":"MERDEKA ENERGI NUSANTARA, PT","p":50.04,"s":54045287677,"c":"Corporate","f":0},{"n":"HUAYONG INTERNATIONAL (HONG KONG) LIMITED","p":7.55,"s":8149060000,"c":"Corporate","f":1},{"n":"PT. ALAM PERMAI","p":5.46,"s":5896520600,"c":"Corporate","f":0},{"n":"GOSSET HOLDINGS LIMITED","p":3.3,"s":3561500700,"c":"Corporate","f":1},{"n":"PT PRIMA LANGIT NUSANTARA","p":3.2,"s":3451376688,"c":"Corporate","f":0},{"n":"FORTUNE GEMS INVESTMENTS LIMITED","p":2.9,"s":3134582300,"c":"Investment Advisors","f":1},{"n":"PT PRIMA PUNCAK MULIA","p":2.72,"s":2937380000,"c":"Corporate","f":0},{"n":"PHILIP SUWARDI PURNAMA","p":2.33,"s":2519261200,"c":"Individual","f":0},{"n":"GARIBALDI THOHIR","p":2.26,"s":2440854681,"c":"Individual","f":0},{"n":"PT. SUWARNA ARTA MANDIRI","p":1.96,"s":2114430000,"c":"Corporate","f":0},{"n":"EDWIN SOERYADJAYA","p":1.7,"s":1836504100,"c":"Individual","f":0},{"n":"MERDEKA BATTERY MATERIALS, TBK, PT","p":1.46,"s":1575982400,"c":"Corporate","f":0},{"n":"SANDPIPER GLOBAL FUND","p":1.06,"s":1149060000,"c":"Investment Advisors","f":1}]},"MDKA":{"asof":"2026-07-31","total":66.8,"public":33.2,"holders":[{"n":"SARATOGA INVESTAMA SEDAYA TBK","p":19.37,"s":4739493062,"c":"Private Bank","f":0},{"n":"PT MITRA DAYA MUSTIKA","p":11.88,"s":2907302421,"c":"Corporate","f":0},{"n":"GARIBALDI THOHIR","p":7.46,"s":1826062554,"c":"Individual","f":0},{"n":"PT. SUWARNA ARTA MANDIRI","p":5.46,"s":1337254738,"c":"Corporate","f":0},{"n":"HONGKONG BRUNP & CATL CO., LIMITED","p":4.93,"s":1205542539,"c":"Corporate","f":1},{"n":"PEMDA KABUPATEN BANYUWANGI","p":3.98,"s":973250000,"c":"","f":0},{"n":"PT SRIVIJAYA KAPITAL","p":2.36,"s":578401434,"c":"Investment Advisors","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.15,"s":527100827,"c":"Insurance","f":0},{"n":"HSBC LTD-SINGAPORE BRANCH PRIVATE BANKING DIVISION ACCOUNT CLIENTS","p":2.0,"s":488245200,"c":"Private Bank","f":1},{"n":"PT TRINUGRAHA THOHIR","p":1.98,"s":484105113,"c":"Corporate","f":0},{"n":"PAEONIA 18 PARTNERS LTD","p":1.42,"s":348205166,"c":"Corporate","f":1},{"n":"PLUTUS 8 PARTNERS LTD","p":1.41,"s":345055482,"c":"Corporate","f":1},{"n":"SANTOSO KARTONO","p":1.37,"s":335776406,"c":"Individual","f":0},{"n":"SAKTI WAHYU TRENGGONO","p":1.03,"s":253034733,"c":"Individual","f":0}]},"MEDC":{"asof":"2026-07-31","total":79.49,"public":20.51,"holders":[{"n":"MEDCO DAYA ABADI LESTARI PT","p":51.5,"s":12944140124,"c":"Corporate","f":0},{"n":"DIAMOND BRIDGE PTE LTD","p":21.46,"s":5395205771,"c":"Private Equity","f":1},{"n":"KEMILAU INVESTAMA MAKMUR, PT","p":2.84,"s":713329549,"c":"Corporate","f":0},{"n":"PT MEDCO ENERGI INTERNASIONAL TBK","p":1.63,"s":409260228,"c":"Corporate","f":0},{"n":"PT PRUDENTIAL LIFE ASSURANCE","p":1.05,"s":264114566,"c":"Insurance","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN PENSIUN","p":1.01,"s":254913800,"c":"Insurance","f":0}]},"PGAS":{"asof":"2026-07-31","total":63.95,"public":36.05,"holders":[{"n":"PT PERTAMINA (PERSERO)","p":56.96,"s":13809038755,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.5,"s":606218800,"c":"Insurance","f":0},{"n":"PANIN SEKURITAS Tbk, PT","p":1.86,"s":451848088,"c":"Securities Company","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN PENSIUN","p":1.36,"s":329247700,"c":"Insurance","f":0},{"n":"PETROLIAM NASIONAL BERHAD (PETRONAS)","p":1.27,"s":307260500,"c":"Corporate","f":1}]},"PGEO":{"asof":"2026-07-31","total":93.85,"public":6.15,"holders":[{"n":"PERTAMINA POWER INDONESIA, PT","p":68.18,"s":28568460000,"c":"Corporate","f":0},{"n":"MASDAR INDONESIA SOLAR HOLDINGS RSC LIMITED","p":14.82,"s":6209421300,"c":"Corporate","f":1},{"n":"PT. PERTAMINA DANA VENTURA","p":5.91,"s":2477682000,"c":"Corporate","f":0},{"n":"PT TANAM INVESTASI INDONESIA","p":4.94,"s":2069807000,"c":"Corporate","f":0}]},"PTBA":{"asof":"2026-07-31","total":67.47,"public":32.53,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT MINERAL INDUSTRI INDONESIA","p":65.93,"s":7595650695,"c":"State Owned Enterprises","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.54,"s":177167100,"c":"Insurance","f":0}]},"SCMA":{"asof":"2026-07-31","total":88.6,"public":11.4,"holders":[{"n":"ELANG MAHKOTA TEKNOLOGI TBK, PT","p":74.45,"s":55067468040,"c":"Corporate","f":0},{"n":"PT. SURYA CITRA MEDIA TBK","p":14.15,"s":10465866225,"c":"Corporate","f":0}]},"SMGR":{"asof":"2026-07-31","total":62.69,"public":37.31,"holders":[{"n":"PERUSAHAAN PERSEROAN (PERSERO) PT DANANTARA ASSET MANAGEMENT","p":50.69,"s":3422452775,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":3.42,"s":230981000,"c":"Insurance","f":0},{"n":"INVESCO FUNDS","p":2.41,"s":162841210,"c":"Mutual Funds","f":1},{"n":"FIDELITY INVESTMENT TRUST: FIDELITY TOTAL INTERNATIONAL EQUITY FUND","p":1.31,"s":88193393,"c":"Mutual Funds","f":1},{"n":"BEST INVESTMENT CORPORATION","p":1.28,"s":86324256,"c":"Sovereign Wealth Fund","f":1},{"n":"CACEIS BANK, LUXEMBOURG BRANCH/ UCITS CLIENTS","p":1.22,"s":82690300,"c":"Bank","f":1},{"n":"TASPEN","p":1.19,"s":80125600,"c":"State Owned Enterprises","f":0},{"n":"THE HARTFORD INTERNATIONAL VALUE FUND","p":1.17,"s":79043446,"c":"Mutual Funds","f":1}]},"TOWR":{"asof":"2026-07-31","total":80.33,"public":19.67,"holders":[{"n":"PT SAPTA ADHIKARI INVESTAMA PT","p":45.29,"s":26764246165,"c":"Corporate","f":0},{"n":"PT DWIMURIA INVESTAMA ANDALAN","p":19.95,"s":11792689937,"c":"Private Equity","f":0},{"n":"PT. LINGKARMULIA INDAH","p":5.33,"s":3151757446,"c":"Corporate","f":0},{"n":"UBS AG SINGAPORE BRANCH","p":3.1,"s":1834004121,"c":"Private Bank","f":1},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.83,"s":1079520500,"c":"Insurance","f":0},{"n":"PT SARANA MENARA NUSANTARA TBK","p":1.69,"s":998296554,"c":"Corporate","f":0},{"n":"IR CHANDRA ADISUSANTO","p":1.63,"s":964227000,"c":"Individual","f":0},{"n":"SIX SIS LTD","p":1.51,"s":893364100,"c":"Capital Market Supporting Institutions And Professions","f":1}]},"UNTR":{"asof":"2026-07-31","total":70.62,"public":29.38,"holders":[{"n":"PT ASTRA INTERNATIONAL TBK","p":59.5,"s":2219317358,"c":"Corporate","f":0},{"n":"PT UNITED TRACTORS TBK","p":6.86,"s":255825000,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":2.88,"s":107479000,"c":"Insurance","f":0},{"n":"EMPLOYEES PROVIDENT FUND BOARD","p":1.38,"s":51522600,"c":"Pension Funds","f":1}]},"UNVR":{"asof":"2026-07-31","total":86.05,"public":13.95,"holders":[{"n":"UNILEVER INDONESIA HOLDING B.V.","p":84.99,"s":32424387500,"c":"Corporate","f":0},{"n":"DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA","p":1.06,"s":404210300,"c":"Insurance","f":0}]},"WIFI":{"asof":"2026-07-31","total":62.34,"public":37.66,"holders":[{"n":"INVESTASI SUKSES BERSAMA PT","p":54.42,"s":2889087404,"c":"Private Equity","f":0},{"n":"DJONI","p":5.27,"s":280000000,"c":"Individual","f":0},{"n":"GOVERNMENT OF NORWAY","p":1.54,"s":82000000,"c":"Sovereign Wealth Fund","f":1},{"n":"FRANSISKA DIANA PATRISIA VALENSIA","p":1.11,"s":59000026,"c":"Individual","f":0}]}};
-const COPROFILE={
-"BBCA":{"d":"Bank swasta terbesar di Indonesia berdasarkan kapitalisasi pasar. Fokus pada transaksi ritel dan pembayaran dengan basis dana murah (CASA) yang sangat kuat.","f":1957,"l":2000,"g":"Grup Djarum (Dwimuria Investama Andalan)"},
-"BBRI":{"d":"Bank BUMN dengan jaringan terluas di Indonesia, spesialisasi kredit mikro dan UMKM melalui jaringan unit dan agen BRILink.","f":1895,"l":2003,"g":"BUMN"},
-"BMRI":{"d":"Bank BUMN terbesar berdasarkan aset, melayani korporasi, komersial, dan ritel; induk dari Mandiri Sekuritas, AXA Mandiri, dan Bank Syariah Indonesia.","f":1998,"l":2003,"g":"BUMN"},
-"BBNI":{"d":"Bank BUMN dengan fokus korporasi dan bisnis internasional, memiliki jaringan cabang luar negeri terbanyak di antara bank Indonesia.","f":1946,"l":1996,"g":"BUMN"},
-"BBTN":{"d":"Bank BUMN yang berfokus pada pembiayaan perumahan, terutama KPR subsidi untuk segmen menengah-bawah.","f":1897,"l":2009,"g":"BUMN"},
-"TLKM":{"d":"Operator telekomunikasi terbesar di Indonesia. Lini usaha meliputi seluler (Telkomsel), fixed broadband (IndiHome), data center, dan infrastruktur digital.","f":1965,"l":1995,"g":"BUMN"},
-"ISAT":{"d":"Operator seluler hasil merger Indosat dengan Hutchison 3 Indonesia, beroperasi dengan merek IM3 dan Tri.","f":1967,"l":1994,"g":"Ooredoo Hutchison"},
-"EXCL":{"d":"Operator seluler hasil penggabungan XL Axiata dengan Smartfren, beroperasi sebagai XLSMART.","f":1989,"l":2005,"g":"Axiata & Sinar Mas"},
-"TOWR":{"d":"Penyedia menara telekomunikasi (tower provider) dengan portofolio menara dan jaringan fiber optik nasional.","f":2008,"l":2010,"g":"Grup Djarum"},
-"ASII":{"d":"Konglomerasi terdiversifikasi: otomotif (Toyota, Daihatsu, Honda motor), alat berat, agribisnis, jasa keuangan, infrastruktur, dan properti.","f":1957,"l":1990,"g":"Jardine Cycle & Carriage"},
-"UNTR":{"d":"Distributor alat berat Komatsu, kontraktor penambangan (Pamapersada), serta pemilik tambang batu bara dan emas.","f":1972,"l":1989,"g":"Astra International"},
-"UNVR":{"d":"Produsen barang konsumsi rumah tangga dan perawatan pribadi dengan merek seperti Rinso, Pepsodent, Lifebuoy, dan Royco.","f":1933,"l":1982,"g":"Unilever N.V."},
-"ICBP":{"d":"Produsen makanan olahan: mi instan (Indomie), dairy, makanan ringan, penyedap, nutrisi, dan minuman.","f":2009,"l":2010,"g":"Salim (Indofood)"},
-"INDF":{"d":"Grup makanan terintegrasi dari perkebunan, penggilingan gandum (Bogasari), hingga produk konsumen; induk dari ICBP.","f":1990,"l":1994,"g":"Salim"},
-"CPIN":{"d":"Produsen pakan ternak, day-old chick (DOC), dan makanan olahan ayam terbesar di Indonesia; merek Fiesta dan Golden Fiesta.","f":1972,"l":1991,"g":"Charoen Pokphand"},
-"JPFA":{"d":"Perusahaan agrifood terintegrasi: pakan ternak, pembibitan unggas, budidaya perairan, dan produk konsumen (So Good, So Nice).","f":1971,"l":1989,"g":"Japfa Ltd"},
-"AMRT":{"d":"Pengelola jaringan minimarket Alfamart dan Alfamidi, salah satu peritel dengan jumlah gerai terbanyak di Indonesia.","f":1989,"l":2009,"g":"Sigmantara Alfindo"},
-"MAPI":{"d":"Peritel gaya hidup pemegang lisensi merek internasional seperti Zara, Starbucks, Marks & Spencer, dan Sports Station.","f":1995,"l":2004,"g":"Satya Djaya Raya"},
-"KLBF":{"d":"Perusahaan farmasi terbesar di Indonesia: obat resep, produk kesehatan konsumen, nutrisi, dan distribusi.","f":1966,"l":1991,"g":"Keluarga Bing Aryanto (pendiri)"},
-"ANTM":{"d":"Perusahaan tambang BUMN dengan komoditas nikel, emas, bauksit, dan alumina; mengoperasikan pemurnian dan penjualan emas batangan bersertifikat.","f":1968,"l":1997,"g":"BUMN (MIND ID)"},
-"INCO":{"d":"Produsen nikel matte dari operasi terintegrasi di Sorowako, Sulawesi Selatan, dengan pembangkit listrik tenaga air sendiri.","f":1968,"l":1990,"g":"MIND ID & Vale"},
-"MDKA":{"d":"Perusahaan tambang emas, tembaga, dan nikel; mengoperasikan tambang Tujuh Bukit serta proyek pengolahan nikel di Sulawesi.","f":2012,"l":2015,"g":"Saratoga & Provident"},
-"MBMA":{"d":"Perusahaan material baterai berbasis nikel: penambangan bijih, smelter RKEF, HPAL, dan produk turunan untuk rantai pasok kendaraan listrik.","f":2012,"l":2023,"g":"Merdeka Copper Gold"},
-"AMMN":{"d":"Pengelola tambang tembaga dan emas Batu Hijau di Sumbawa serta pembangunan smelter tembaga di Nusa Tenggara Barat.","f":2016,"l":2023,"g":"AP Investment & Salim"},
-"ADRO":{"d":"Grup energi terintegrasi (Alamtri Resources) dengan portofolio batu bara metalurgi, mineral, dan energi terbarukan setelah spin-off aset termal.","f":2004,"l":2008,"g":"Adaro Strategic Investments"},
-"AADI":{"d":"Entitas hasil spin-off aset batu bara termal Adaro: penambangan, kontraktor, logistik, dan ketenagalistrikan.","f":2007,"l":2024,"g":"Alamtri Resources"},
-"ADMR":{"d":"Produsen batu bara metalurgi (coking coal) dari konsesi di Kalimantan Tengah, dengan rencana pengembangan smelter aluminium.","f":2007,"l":2022,"g":"Alamtri Resources"},
-"PTBA":{"d":"Perusahaan tambang batu bara BUMN dengan konsesi utama di Tanjung Enim, Sumatera Selatan, terintegrasi dengan angkutan kereta api.","f":1981,"l":2002,"g":"BUMN (MIND ID)"},
-"ITMG":{"d":"Produsen dan pengekspor batu bara termal dengan beberapa konsesi di Kalimantan dan Sumatera.","f":1987,"l":2007,"g":"Banpu (Thailand)"},
-"BUMI":{"d":"Perusahaan tambang batu bara dengan kepemilikan pada Kaltim Prima Coal dan Arutmin, serta pengembangan ke mineral non-batu bara.","f":1973,"l":1990,"g":"Bakrie & Salim"},
-"CUAN":{"d":"Perusahaan induk tambang batu bara termal dan metalurgi, emas, dan perak melalui anak usaha di Kalimantan dan Nusa Tenggara Barat, dengan jasa pertambangan dan infrastruktur pendukung.","f":2008,"l":2023,"g":"Prajogo Pangestu (afiliasi Barito)"},
-"MEDC":{"d":"Perusahaan energi dengan portofolio minyak dan gas hulu, ketenagalistrikan, serta tambang tembaga melalui Amman Mineral.","f":1980,"l":1994,"g":"Encore Energy (Panigoro)"},
-"PGAS":{"d":"Badan usaha gas bumi BUMN: transmisi dan distribusi gas melalui jaringan pipa, LNG, dan hilir migas.","f":1965,"l":2003,"g":"BUMN (Pertamina)"},
-"PGEO":{"d":"Pengembang dan operator pembangkit listrik panas bumi (geothermal) dengan wilayah kerja tersebar di Indonesia.","f":2006,"l":2023,"g":"BUMN (Pertamina)"},
-"AKRA":{"d":"Distributor bahan bakar dan bahan kimia dasar, serta pengembang kawasan industri terintegrasi JIIPE di Gresik.","f":1977,"l":1994,"g":"Arthakencana Rayatama"},
-"ESSA":{"d":"Produsen amoniak dan pengolahan gas (LPG) dengan fasilitas di Sumatera Selatan, sedang mengembangkan lini amoniak biru.","f":2000,"l":2012,"g":"Trinugraha Akraya"},
-"DEWA":{"d":"Kontraktor jasa pertambangan: pengupasan lapisan tanah penutup, penambangan batu bara, dan jasa terkait.","f":1991,"l":2007,"g":"Bakrie"},
-"BRPT":{"d":"Perusahaan induk dengan portofolio petrokimia (Chandra Asri), energi terbarukan (Barito Renewables), dan properti.","f":1979,"l":1993,"g":"Prajogo Pangestu"},
-"INKP":{"d":"Produsen pulp dan kertas terintegrasi berskala besar dengan pasar ekspor luas.","f":1976,"l":1990,"g":"Sinar Mas"},
-"SMGR":{"d":"Produsen semen BUMN terbesar di Indonesia dengan merek Semen Gresik, Semen Padang, Semen Tonasa, dan Dynamix.","f":1957,"l":1991,"g":"BUMN (MIND ID)"},
-"EMTK":{"d":"Perusahaan induk media dan teknologi: penyiaran (SCM), digital, e-commerce, layanan kesehatan, dan investasi teknologi.","f":1983,"l":2010,"g":"Sariaatmadja"},
-"SCMA":{"d":"Pengelola stasiun televisi SCTV dan Indosiar serta platform streaming Vidio, di bawah grup Emtek.","f":1999,"l":2002,"g":"Emtek"},
-"GOTO":{"d":"Ekosistem digital hasil penggabungan Gojek dan Tokopedia: layanan on-demand, e-commerce, dan teknologi finansial.","f":2021,"l":2022,"g":"Publik (tanpa pengendali tunggal)"},
-"WIFI":{"d":"Penyedia solusi digital terintegrasi dengan merek Surge: konektivitas serat optik, infrastruktur telekomunikasi, data center, periklanan digital, dan pengembangan aplikasi.","f":2012,"l":2020,"g":"Investasi Sukses Bersama"},
-"HRTA":{"d":"Produsen dan pedagang perhiasan emas dengan jaringan distribusi ritel dan grosir di Indonesia.","f":2004,"l":2017,"g":"Sandra Sunanto & keluarga pendiri"}
+// ponytail: profil bersumber dikurasi per emiten; pindahkan ke CMS jika pembaruan rutin diperlukan.
+const COMPANY_PROFILES = {
+  AADI: {
+    source: 'https://www.adaroindonesia.com/app/webroot/upload/files/Kinerja_perusahaan/FS%20Adaro%20Andalan%20Indonesia%20Tbk%20-%2030%20September%202026_full.pdf',
+    managementSource: 'https://www.adaroindonesia.com/app/webroot/upload/files/RUPS/2026/Ringkasan%20Risalah%20RUPST%20AADI_220526.pdf',
+    sourceDate: '2026-09-30',
+    paragraphs: [
+      'PT Adaro Andalan Indonesia Tbk (AADI) adalah perusahaan induk yang menjalankan bisnis pertambangan dan perdagangan batu bara termal melalui anak usahanya. Entitas tambangnya mencakup PT Adaro Indonesia, PT Mustika Indah Permai, PT Semesta Centramas, PT Laskar Semesta Alam, dan PT Paramitha Cipta Sarana. Grup juga mengoperasikan usaha logistik, termasuk pengelolaan terminal dan angkutan laut. Layanan itu mencakup penanganan dan pengangkutan barang, melengkapi kegiatan produksi dan perdagangan batu bara.',
+      'Pada sembilan bulan hingga 30 September 2026, pertambangan dan perdagangan batu bara merupakan sumber terbesar pendapatan dari pelanggan eksternal. Segmen lain yang dilaporkan adalah logistik, penyewaan aset ketenagalistrikan dan jasa penunjangnya, serta kegiatan lainnya. Jika dilihat berdasarkan tujuan penjualan, Indonesia adalah pasar terbesar. Malaysia dan India merupakan dua tujuan ekspor terbesar, diikuti oleh Tiongkok, Korea, dan Jepang. Pengelompokan pasar ini mengikuti tujuan penjualan yang dilaporkan perusahaan, bukan negara tempat entitas perdagangan berkedudukan.',
+    ],
+    subsidiaries: [
+      ['PT Adaro Indonesia', 'Pertambangan', 88.47, 'Langsung'],
+      ['PT Dianlia Setyamukti', 'Investasi', 99.99, 'Langsung'],
+      ['PT Viscaya Investments', 'Investasi', 99.99, 'Langsung'],
+      ['Arindo Holdings (Mauritius) Ltd', 'Investasi', 90, 'Langsung'],
+      ['PT Adaro Logistics', 'Jasa logistik', 99.99, 'Langsung'],
+      ['PT Mustika Indah Permai', 'Pertambangan', 75, 'Langsung'],
+      ['PT Adaro Persada Mandiri', 'Jasa', 90.59, 'Langsung'],
+      ['PT Adaro Mining Technologies', 'Jasa', 99.99, 'Langsung'],
+      ['PT Paramitha Cipta Sarana', 'Pertambangan', 75, 'Langsung'],
+      ['PT Adaro Tirta Mandiri', 'Aktivitas kantor pusat dan perdagangan', 99.02, 'Langsung'],
+      ['PT Semesta Centramas', 'Pertambangan', 75, 'Langsung'],
+      ['PT Laskar Semesta Alam', 'Pertambangan', 75.2, 'Langsung'],
+      ['PT Pari Coal', 'Pertambangan', 64.9, 'Langsung'],
+      ['PT Ratah Coal', 'Pertambangan', 99.9, 'Langsung'],
+      ['PT Indoprima Niaga Sejahtera', 'Investasi', 65, 'Langsung'],
+      ['PT Kaltara Power Indonesia', 'Penyewaan aset ketenagalistrikan', 83.99, 'Langsung'],
+      ['Adaro International (Singapore) Pte Ltd', 'Perdagangan batu bara', 90, 'Tidak langsung'],
+      ['PT Indonesia Bulk Terminal', 'Pengelolaan terminal', 99.99, 'Tidak langsung'],
+      ['PT Maritim Barito Perkasa', 'Angkutan laut', 99.99, 'Tidak langsung'],
+    ],
+    ventures: [
+      ['PT Bhakti Energi Persada', 'Pengangkutan batu bara', 17.55],
+      ['PT Dumai Tirta Persada', 'Pengolahan air', 49],
+      ['PT Terminal Curah Utama', 'Pemeliharaan fasilitas terminal', 49],
+    ],
+    directors: [
+      ['Julius Aslan', 'Direktur Utama'], ['Priyadi', 'Direktur'],
+      ['Lie Luckman', 'Direktur'], ['Susanti', 'Direktur'],
+    ],
+    commissioners: [
+      ['Budi Bowoleksono', 'Komisaris Utama (Independen)'], ['Primus Dorimulu', 'Komisaris'],
+    ],
+  },
 };
+
+/* Profil dari laporan resmi (tabel emiten_profiles). Data yang tidak ada di laporan ditulis apa adanya sebagai kosong. */
+const PROFILE_FACTS = [
+  ['nama','Nama perusahaan'],['bidang_usaha','Bidang usaha'],['tanggal_pendirian','Tanggal pendirian'],['tanggal_pencatatan','Tercatat di BEI'],
+  ['alamat','Alamat'],['telepon','Telepon'],['email','Email'],['situs','Situs'],['modal_disetor','Modal disetor'],
+  ['karyawan_tetap','Karyawan tetap'],['biro_administrasi_efek','Biro Administrasi Efek'],['akuntan_publik','Akuntan publik'],
+];
+const PROFILE_DETAIL_IDS = ['pfFacts','pfSecretaryBox','pfAuditBox','pfEntityBox','pfDivestedBox'];
+
+function renderProfileDetail(detail){
+  const get = id => document.getElementById(id);
+  const make = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if(text!=null) node.textContent = text;
+    if(cls) node.className = cls;
+    return node;
+  };
+  const tanggal = v => /^\d{4}-\d{2}-\d{2}$/.test(v||'') ? new Date(v+'T00:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}) : v;
+  const persen = v => v==null ? 'Tidak disebut' : v.toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:4})+'%';
+  const sources = Object.fromEntries((detail.sources||[]).map(s => [s.id, s]));
+  /* 94, 95, 96, 280 -> 94-96, 280; halaman seperti "Lamp. 5/5" dibiarkan */
+  const pageRanges = pages => {
+    const nums = pages.filter(p => /^\d+$/.test(p)).map(Number).sort((x,y) => x-y);
+    const out = [];
+    nums.forEach(n => { const r = out.at(-1); if(r && r[1]===n-1) r[1] = n; else out.push([n,n]); });
+    return [...out.map(([x,y]) => x===y ? ''+x : x+'-'+y), ...pages.filter(p => !/^\d+$/.test(p))].join(', ');
+  };
+  const sourceLine = rows => {
+    const pages = {};
+    rows.forEach(r => { (pages[r.source] ??= new Set()).add(r.page); });
+    const line = make('p','Sumber: ','profile-source');
+    Object.keys(pages).forEach((id, i) => {
+      const src = sources[id]; if(!src) return;
+      if(i) line.append(' · ');
+      const a = make('a', src.judul); a.href = src.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      const hlm = pageRanges([...pages[id]].filter(p => p!=='Situs'));
+      line.append(a, hlm ? (/^\d/.test(hlm) ? ' hlm. ' : ' ')+hlm : '');
+    });
+    return line;
+  };
+
+  get('pfCoDesc').replaceChildren(make('p', detail.summary || 'Ringkasan bisnis belum tersedia.'));
+  const facts = detail.facts || {};
+  const list = make('dl', null, 'profile-facts');
+  PROFILE_FACTS.forEach(([key, label]) => {
+    const value = facts[key]?.nilai;
+    const box = make('div');
+    box.append(make('dt', label), make('dd', value ? tanggal(value) : 'Belum terbaca', value ? '' : 'profile-missing'));
+    list.append(box);
+  });
+  get('pfFacts').replaceChildren(list, sourceLine(Object.values(facts).map(f => ({source:f.sumber, page:f.hlm}))));
+
+  const people = (id, rows, missing) => {
+    const target = get(id);
+    if(!rows?.length){ target.replaceChildren(make('p', missing, 'profile-empty')); return; }
+    const ul = make('ul', null, 'profile-list');
+    rows.forEach(r => {
+      const li = make('li');
+      li.append(make('strong', r.name), make('span', r.position + (r.independent ? ' (Independen)' : '')));
+      ul.append(li);
+    });
+    target.replaceChildren(ul);
+  };
+  const P = detail.people || {};
+  people('pfDirectors', P.direksi, 'Susunan Direksi belum terbaca dari laporan.');
+  people('pfCommissioners', P.komisaris, 'Susunan Dewan Komisaris belum terbaca dari laporan.');
+  people('pfAudit', P.komite_audit, 'Susunan Komite Audit belum terbaca dari laporan.');
+  people('pfSecretary', P.sekretaris, 'Sekretaris Perusahaan belum terbaca dari laporan.');
+  const everyone = Object.values(P).flat();
+  if(everyone.length) get('pfSecretary').append(sourceLine(everyone));
+
+  const E = detail.entities || {};
+  const active = (E.anak_usaha||[]).filter(e => e.status!=='dilepas');
+  const unit = detail.assets_unit ? ' ('+detail.assets_unit+')' : '';
+  const table = (rows, groups) => {
+    const node = make('table', null, 'profile-entities');
+    const head = make('tr');
+    ['Nama','Bidang usaha','Kedudukan','Mulai komersial','Kepemilikan','Total aset'+unit].forEach((h,i) => {
+      const th = make('th', h, i>3 ? 'num' : ''); th.scope = 'col'; head.append(th);
+    });
+    const thead = make('thead'); thead.append(head);
+    const tbody = make('tbody');
+    let last = null;
+    rows.forEach(e => {
+      if(groups && e.relation!==last){
+        last = e.relation;
+        const tr = make('tr', null, 'profile-group-row');
+        const total = rows.filter(x => x.relation===last).length;
+        const td = make('td', (last==='langsung' ? 'Kepemilikan langsung' : last==='tidak_langsung' ? 'Kepemilikan tidak langsung' : 'Jenis kepemilikan tidak disebut')+' ('+total+')');
+        td.colSpan = 6; tr.append(td); tbody.append(tr);
+      }
+      const tr = make('tr');
+      const name = make('td', e.name, 'nm'); if(e.note) name.append(make('small', e.note));
+      tr.append(name, make('td', e.activity||'Tidak disebut','bd'), make('td', e.domicile||'Tidak disebut','kd'), make('td', e.since||'-','th'),
+        make('td', persen(e.pct),'num pc'), make('td', e.assets==null ? '-' : e.assets.toLocaleString('id-ID'),'num as'));
+      tbody.append(tr);
+    });
+    node.append(thead, tbody);
+    return node;
+  };
+
+  const sub = get('pfSubsidiaries');
+  const search = get('pfEntitySearch');
+  const count = get('pfEntityCount');
+  const belum = k => (detail.missing||[]).includes(k);
+  const drawSubs = () => {
+    const q = search.value.trim().toLowerCase();
+    const rows = active.filter(e => !q || [e.name,e.activity,e.domicile].join(' ').toLowerCase().includes(q));
+    count.textContent = q ? rows.length+' dari '+active.length : active.length+' anak usaha';
+    if(!rows.length){ sub.replaceChildren(make('p', active.length ? 'Tidak ada yang cocok.' : belum('entitas') ? 'Daftar anak usaha belum terbaca dari laporan.' : 'Laporan tidak mencantumkan anak usaha.', 'profile-empty')); return; }
+    const wrap = make('div', null, 'profile-entity-scroll'); wrap.tabIndex = 0;
+    wrap.setAttribute('role','region'); wrap.setAttribute('aria-label','Tabel anak usaha');
+    wrap.append(table(rows, true));
+    sub.replaceChildren(wrap, sourceLine(active));
+  };
+  search.value = ''; search.oninput = drawSubs; drawSubs();
+
+  const other = (id, rows, missing) => {
+    rows = (rows||[]).filter(e => e.status!=='dilepas');
+    get(id).replaceChildren(...(rows.length ? [table(rows, false), sourceLine(rows)] : [make('p', missing, 'profile-empty')]));
+  };
+  other('pfAssociates', E.asosiasi, belum('asosiasi') || belum('entitas') ? 'Daftar asosiasi belum terbaca dari laporan.' : 'Laporan tidak mencantumkan perusahaan asosiasi.');
+  other('pfVenturesList', E.ventura_bersama, belum('asosiasi') || belum('entitas') ? 'Daftar ventura bersama belum terbaca dari laporan.' : 'Laporan tidak mencantumkan ventura bersama.');
+  get('pfJointVentures').hidden = false;
+  const gone = Object.values(E).flat().filter(e => e.status==='dilepas');
+  PROFILE_DETAIL_IDS.forEach(id => { get(id).hidden = false; });
+  get('pfDivestedBox').hidden = !gone.length;
+  get('pfDivested').replaceChildren(...gone.map(e => make('p', e.name+(e.note ? '. '+e.note.replace(/\.$/,'')+'.' : '.'))));
+  get('pfChecked').textContent = 'Dirangkum dari '+[...new Set((detail.sources||[]).map(x => x.judul))].join(', ')+'. Dicek '+tanggal(detail.checked_at)+'.';
+}
+
+function renderCompanyProfile(code, imported, detail){
+  if(detail){ renderProfileDetail(detail); return; }
+  PROFILE_DETAIL_IDS.forEach(id => { const node = document.getElementById(id); if(node) node.hidden = true; });
+  document.getElementById('pfChecked').textContent = '';
+  const profile = Object.hasOwn(COMPANY_PROFILES, code) ? COMPANY_PROFILES[code] : null;
+  const empty = 'Belum tersedia';
+  const element = (tag, text) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+  };
+  const description = document.getElementById('pfCoDesc');
+  description.replaceChildren(...(profile?.paragraphs ?? ['Profil bisnis terverifikasi belum tersedia untuk emiten ini.']).map(text => element('p', text)));
+  if(profile){
+    const source = element('a', 'Laporan keuangan konsolidasian interim AADI');
+    source.href = profile.source;
+    const date = element('time', profile.sourceDate);
+    date.dateTime = profile.sourceDate;
+    const note = element('p', 'Sumber resmi: ');
+    note.className = 'profile-source';
+    const meeting = element('a', 'Ringkasan Risalah RUPST 2026');
+    meeting.href = profile.managementSource;
+    note.append(source, ' · Data per ', date, ' · ', meeting, '. Daftar anak usaha mencakup pilihan entitas dari laporan.');
+    description.append(note);
+  }
+  if(!profile && imported?.segments?.length){
+    description.append(element('p', 'Segmen pendapatan: '+imported.segments.join(' · ')));
+    const note = element('p', 'Sumber: data laporan keuangan yang diimpor · Periode '+imported.segment_period);
+    note.className = 'profile-source';
+    description.append(note);
+  }
+
+  const showList = (id, rows, format, missing) => {
+    const target = document.getElementById(id);
+    if(!rows?.length){
+      const message = element('p', missing);
+      message.className = 'profile-empty';
+      target.replaceChildren(message);
+      return;
+    }
+    const list = element('ul', '');
+    list.className = 'profile-list';
+    list.append(...rows.map(([name, ...details]) => {
+      const item = element('li', '');
+      item.append(element('strong', name), element('span', format(details)));
+      return item;
+    }));
+    target.replaceChildren(list);
+  };
+  const entity = ([business, ownership, relation]) => `${business ?? empty} · Kepemilikan efektif: ${Number.isFinite(ownership) ? ownership.toLocaleString('id-ID')+'%' : empty}${relation ? ' · '+relation : ''}`;
+  const officer = ([role, effective]) => `${role ?? empty} · Efektif: ${effective ?? empty}`;
+  showList('pfSubsidiaries', profile?.subsidiaries, entity, 'Data anak usaha belum tersedia.');
+  showList('pfAssociates', profile?.associates, entity, 'Data perusahaan asosiasi belum tersedia.');
+  document.getElementById('pfJointVentures').hidden = !profile?.ventures?.length;
+  showList('pfVenturesList', profile?.ventures, entity, 'Data ventura bersama belum tersedia.');
+  showList('pfDirectors', profile?.directors ?? imported?.management?.directors, officer, 'Data Direksi belum tersedia.');
+  showList('pfCommissioners', profile?.commissioners ?? imported?.management?.commissioners, officer, 'Data Dewan Komisaris belum tersedia.');
+  if(!profile && imported?.management_period){
+    const note = element('p', 'Sumber: Laporan Bulanan Registrasi Pemegang Efek (LBRE), periode '+imported.management_period+'. Daftar bersifat parsial.');
+    note.className = 'profile-source';
+    document.getElementById('pfCommissioners').append(note);
+  }
+}
 
 const OWN_STATE={code:null,mode:'1'};
 
-function renderOwnTable(){
+function renderOwnTable(pending){
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const code=OWN_STATE.code, mode=OWN_STATE.mode;
   const O=code?OWNDATA[code]:null;
-  if(!O || !Array.isArray(O.holders) || O.holders.length === 0){
-    let t='<tr><th class="lt">Nama Pemegang Saham</th><th>Saham</th><th>%</th></tr>';
-    t+='<tr class="own-public"><td class="lt own-name">Public / Masyarakat<span class="own-cls">Masyarakat umum &middot; Scripless KSEI</span></td><td class="own-sh">—</td><td class="own-pc">100.00%</td></tr>';
-    if($('pfOwnTable')) $('pfOwnTable').innerHTML=t;
-    if($('pfOwnBar')) $('pfOwnBar').innerHTML='<i style="width:100%;background:#22c98d" title="Public: 100%"></i>';
-    if($('pfOwnLegend')) $('pfOwnLegend').innerHTML='<span><i style="background:#22c98d"></i>Public <b>100.00%</b></span>';
-    if($('pfOwnSrc')) $('pfOwnSrc').textContent = 'Sumber: pengumuman resmi KSEI · Kepemilikan Publik 100%';
+  const hasHolders = !pending && Array.isArray(O?.holders) && O.holders.length > 0;
+  $('pfOwnToggle').hidden = $('pfOwnRegion').hidden = !hasHolders;
+  $('pfOwnEmpty').textContent = hasHolders ? '' : (pending || 'Data pemegang saham belum tersedia.');
+  if(!hasHolders){
+    $('pfOwnTable').textContent = $('pfOwnLegend').textContent = $('pfOwnSrc').textContent = '';
     return;
   }
 
   const nf=(v,d=2)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
   const shr=v=>{ if(v==null)return '—';
-    if(v>=1e9) return (v/1e9).toFixed(2)+' B';
-    if(v>=1e6) return (v/1e6).toFixed(2)+' M';
-    if(v>=1e3) return (v/1e3).toFixed(1)+' K';
+    if(v>=1e9) return (v/1e9).toLocaleString('id-ID', _D2)+' B';
+    if(v>=1e6) return (v/1e6).toLocaleString('id-ID', _D2)+' M';
+    if(v>=1e3) return (v/1e3).toLocaleString('id-ID', _D1)+' K';
     return String(v); };
   const PAL=['#4d9fff','#e0a940','#b794f6','#22c98d','#4dd0e1','#f78fb3','#9aa5b1','#c98d22'];
 
@@ -4673,9 +5096,6 @@ function fetchRealProfileOwnershipFor(code){
         DB_PROFILE_CACHE[code] = data;
         if(data.ownership && Array.isArray(data.ownership.holders) && data.ownership.holders.length > 0) {
           OWNDATA[code] = data.ownership;
-        }
-        if(typeof view !== 'undefined' && view === 'profile' && typeof renderProfile === 'function') {
-          renderProfile();
         }
       }
       return data;
@@ -4755,60 +5175,19 @@ function renderUboCard(manual, stock){
 function drawOwnership(code){
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
 
-  /* profil perusahaan */
-  const P=COPROFILE[code];
-  if($('pfCoDesc')) $('pfCoDesc').innerHTML = (P && P.d)
-    ? `<p class="co-desc">${P.d}</p>` : `<p class="co-desc"><b>Profil Emiten ${code}</b> bergerak dalam industri pasar modal BEI. Detail rasio keuangan, laporan kuartalan, dan historis transaksi diperbarui secara otomatis melalui data feed resmi BEI.</p>`;
-  if($('pfCoMeta')) $('pfCoMeta').textContent = P
-    ? `berdiri ${P.f} · tercatat di BEI ${P.l} · ${P.g}` : '';
-
-  /* ganti emiten -> kembali ke tampilan rinci ≥1% */
   if(OWN_STATE.code!==code) OWN_STATE.mode='1';
   OWN_STATE.code=code;
+  renderUboCard(null);
+  $('pfOwnAsof').textContent = '';
+  renderOwnTable('Memuat data pemegang saham…');
 
-  /* Fetch database profile & ownership real data including admin manual inputs */
   fetchRealProfileOwnershipFor(code).then(data => {
-    if(data) {
-      if(data.stock) {
-        if(data.stock.name && $('pfName')) $('pfName').textContent = data.stock.name;
-        if($('pfCoMeta')) {
-          const sec = data.stock.sector || (P ? P.g : '');
-          const sub = data.stock.sub_industry || '';
-          $('pfCoMeta').textContent = `Sektor: ${sec} · Sub-Industri: ${sub || 'N/A'}`;
-        }
-        if($('pfCoDesc') && (!P || !P.d || P.d.includes('belum tersedia'))) {
-          const name = data.stock.name || code;
-          const sec = data.stock.sector || 'Pasar Capital';
-          const sub = data.stock.sub_industry || 'Umum';
-          const sharia = data.stock.is_sharia ? ' · Efek Syariah (DES)' : '';
-          $('pfCoDesc').innerHTML = `<p class="co-desc"><b>${name} (${code})</b> beroperasi pada sektor <b>${sec}</b> dengan sub-industri <b>${sub}</b>${sharia}. Laporan keuangan dan data transaksi emiten diperbarui secara berkala berdasarkan rilis resmi IDX.</p>`;
-        }
-      }
-
-      // Render UBO & Admin Uploaded Files Card
-      renderUboCard(data.manualInput, data.stock);
-
-      // Render Peer Sub-Industri list
-      if(data.peers && Array.isArray(data.peers) && data.peers.length > 0 && $('pfPeers')) {
-        let peerHtml = '';
-        data.peers.forEach(p => {
-          peerHtml += `<div class="pl" onclick="if(typeof switchEmiten==='function')switchEmiten('${p.code}')" title="Klik untuk berpindah emiten ${p.code}">` +
-            `<b>${p.code}</b>` +
-            `<span class="pn">${p.name}</span>` +
-            `<span class="pv num">${p.score}</span>` +
-            `</div>`;
-        });
-        $('pfPeers').innerHTML = peerHtml;
-      }
-
-      // Refresh Ownership Table if new real data received
-      if(data.ownership && Array.isArray(data.ownership.holders) && data.ownership.holders.length > 0) {
-        OWNDATA[code] = data.ownership;
-      }
-    }
+    if(OWN_STATE.code!==code || active!==code || !document.getElementById('pfIdent')) return;
+    renderCompanyProfile(code, data?.profile, data?.profileDetail);
+    renderUboCard(data?.manualInput, data?.stock);
 
     const O=OWNDATA[code];
-    if($('pfOwnAsof')) $('pfOwnAsof').textContent = O ? ('Terakhir diperbarui: '+O.asof) : 'Data Resmi KSEI';
+    $('pfOwnAsof').textContent = O?.asof ? 'Terakhir diperbarui: '+trTgl(O.asof) : '';
 
     const tg=$('pfOwnToggle');
     if(tg && !tg.dataset.wired){
@@ -4820,11 +5199,9 @@ function drawOwnership(code){
         renderOwnTable();
       });
     }
-    if(tg){
-      const n1=O?O.holders.length:0, n5=O?O.holders.filter(x=>x.p>=5).length:0;
-      const b1=tg.querySelector('button[data-mode="1"]'), b5=tg.querySelector('button[data-mode="100"]');
-      if(b1) b1.innerHTML='&gt; 1% <em>'+n1+'</em>';
-      if(b5) b5.innerHTML='100% <em>'+n5+'</em>';
+    if(tg && O?.holders?.length){
+      tg.querySelector('button[data-mode="1"]').textContent = '> 1% ('+O.holders.length+')';
+      tg.querySelector('button[data-mode="100"]').textContent = '100%';
       [...tg.children].forEach(x=>x.classList.toggle('on', x.dataset.mode===OWN_STATE.mode));
     }
     renderOwnTable();
@@ -4924,8 +5301,8 @@ function drawQuantTA(D, C, grid, noLeg, push) {
       if (!s) return '<td class="v">—</td><td class="v">—</td>';
       const sig = s.t != null && Math.abs(s.t) >= 2;
       const col = sig ? (s.excess >= 0 ? C.grn : C.red) : C.mut;
-      return `<td class="v" style="color:${col}">${(s.excess > 0 ? '+' : '') + s.excess.toFixed(2)}%</td>` +
-        `<td class="v" style="color:${sig ? col : C.mut}">${s.t == null ? '—' : s.t.toFixed(2)}${sig ? '*' : ''}</td>`;
+      return `<td class="v" style="color:${col}">${(s.excess > 0 ? '+' : '') + s.excess.toLocaleString('id-ID', _D2)}%</td>` +
+        `<td class="v" style="color:${sig ? col : C.mut}">${s.t == null ? '—' : s.t.toLocaleString('id-ID', _D2)}${sig ? '*' : ''}</td>`;
     };
     let t = '<tr><th class="lt">Sinyal</th><th>N</th><th>Win 5h</th>' +
       H.map(h => `<th>Δ${h}h</th><th>t</th>`).join('') + '</tr>';
@@ -4935,15 +5312,15 @@ function drawQuantTA(D, C, grid, noLeg, push) {
       return tb - ta;
     });
     results.forEach(r => {
-      const w5 = r.h[5] ? r.h[5].win.toFixed(0) + '%' : '—';
+      const w5 = r.h[5] ? r.h[5].win.toLocaleString('id-ID', _D0) + '%' : '—';
       t += `<tr><td class="lt qt-sig">${r.label}${r.count < 15 ? '<span class="qt-warn">N kecil</span>' : ''}</td>` +
         `<td class="v">${r.count}</td><td class="v">${w5}</td>` +
         H.map(h => cell(r.h[h], h)).join('') + '</tr>';
     });
     const b5 = base[5];
     t += `<tr class="qt-base"><td class="lt">Baseline (semua hari)</td><td class="v">${b5 ? b5.n : '—'}</td>` +
-      `<td class="v">${b5 ? b5.win.toFixed(0) + '%' : '—'}</td>` +
-      H.map(h => `<td class="v">${base[h] ? (base[h].mean > 0 ? '+' : '') + base[h].mean.toFixed(2) + '%' : '—'}</td><td class="v">—</td>`).join('') + '</tr>';
+      `<td class="v">${b5 ? b5.win.toLocaleString('id-ID', _D0) + '%' : '—'}</td>` +
+      H.map(h => `<td class="v">${base[h] ? (base[h].mean > 0 ? '+' : '') + base[h].mean.toLocaleString('id-ID', _D2) + '%' : '—'}</td><td class="v">—</td>`).join('') + '</tr>';
     $('qtEvent').innerHTML = t;
   }
 
@@ -5003,7 +5380,7 @@ function drawQuantTA(D, C, grid, noLeg, push) {
               color: C.mut,
               maxTicksLimit: isMobile ? 4 : 6,
               font: { size: fontBase, family: "'system-ui',system-ui" },
-              callback: v => v + '%'
+              callback: v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '%'
             }
           }
         }
@@ -5033,8 +5410,8 @@ function drawQuantTA(D, C, grid, noLeg, push) {
         : !sig ? 'tidak beda dari acak'
           : x.vr > 1 ? 'momentum (return menerus)' : 'mean reversion (return berbalik)';
       t += `<tr><td class="lt">${x.q} hari</td>` +
-        `<td class="v" style="color:${col}">${x.vr == null ? '—' : x.vr.toFixed(3)}</td>` +
-        `<td class="v" style="color:${col}">${x.z == null ? '—' : x.z.toFixed(2)}${sig ? '*' : ''}</td>` +
+        `<td class="v" style="color:${col}">${x.vr == null ? '—' : x.vr.toLocaleString('id-ID', _D3)}</td>` +
+        `<td class="v" style="color:${col}">${x.z == null ? '—' : x.z.toLocaleString('id-ID', _D2)}${sig ? '*' : ''}</td>` +
         `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
     });
     $('qtVR').innerHTML = t;
@@ -5065,10 +5442,10 @@ function drawQuantTA(D, C, grid, noLeg, push) {
       t += `<tr><td class="lt">MA${f}</td>`;
       slows.forEach(s => {
         const g = gridRes.find(x => x.f === f && x.s === s);
-        if (!g || g.sharpe == null) { t += '<td class="v" style="color:#454952">—</td>'; return; }
+        if (!g || g.sharpe == null) { t += '<td class="v" style="color:var(--text-dim)">—</td>'; return; }
         const a = Math.min(Math.abs(g.sharpe) / mx, 1) * .6 + .1;
         const bg = g.sharpe >= 0 ? `rgba(34,201,141,${a})` : `rgba(255,92,114,${a})`;
-        t += `<td class="v" style="background:${bg}">${g.sharpe.toFixed(2)}</td>`;
+        t += `<td class="v" style="background:${bg}">${g.sharpe.toLocaleString('id-ID', _D2)}</td>`;
       });
       t += '</tr>';
     });
@@ -5076,7 +5453,7 @@ function drawQuantTA(D, C, grid, noLeg, push) {
     const best = gridRes.filter(g => g.sharpe != null).sort((a, b) => b.sharpe - a.sharpe)[0];
     const bh = D.summary.sharpe;
     if ($('qtGridNote')) $('qtGridNote').innerHTML =
-      best ? `Terbaik MA${best.f}/${best.s} · Sharpe ${best.sharpe.toFixed(2)} vs buy &amp; hold ${bh == null ? '—' : bh.toFixed(2)}. ` +
+      best ? `Terbaik MA${best.f}/${best.s} · Sharpe ${best.sharpe.toLocaleString('id-ID', _D2)} vs buy &amp; hold ${bh == null ? '—' : bh.toLocaleString('id-ID', _D2)}. ` +
         `<span style="color:var(--text-dimmer)">16 kombinasi diuji pada data yang sama, jadi angka tertinggi sebagian adalah keberuntungan pencarian — bukan bukti strategi.</span>` : '';
   }
 
@@ -5110,17 +5487,17 @@ function drawQuantTA(D, C, grid, noLeg, push) {
     const upA = avg(runsUp), dnA = avg(runsDn);
     $('qtStruct').innerHTML =
       '<tr><th class="lt">Ukuran</th><th>Nilai</th><th>Catatan</th></tr>' +
-      row('Proporsi hari naik', (pUp * 100).toFixed(1) + '%', pUp >= .5 ? C.grn : C.red, `dari ${dirs.length} hari`) +
-      row('Rata-rata run naik', upA ? upA.toFixed(2) + ' hari' : '—',
+      row('Proporsi hari naik', (pUp * 100).toLocaleString('id-ID', _D1) + '%', pUp >= .5 ? C.grn : C.red, `dari ${dirs.length} hari`) +
+      row('Rata-rata run naik', upA ? upA.toLocaleString('id-ID', _D2) + ' hari' : '—',
         (upA && expUp && upA > expUp * 1.1) ? C.grn : C.mut,
-        expUp ? `harapan acak ${expUp.toFixed(2)} — ${upA > expUp * 1.1 ? 'lebih panjang, ada persistensi' : 'sejalan acak'}` : '') +
-      row('Rata-rata run turun', dnA ? dnA.toFixed(2) + ' hari' : '—',
+        expUp ? `harapan acak ${expUp.toLocaleString('id-ID', _D2)} — ${upA > expUp * 1.1 ? 'lebih panjang, ada persistensi' : 'sejalan acak'}` : '') +
+      row('Rata-rata run turun', dnA ? dnA.toLocaleString('id-ID', _D2) + ' hari' : '—',
         (dnA && expDn && dnA > expDn * 1.1) ? C.red : C.mut,
-        expDn ? `harapan acak ${expDn.toFixed(2)}` : '') +
-      row('Efficiency ratio (20h)', erAvg ? erAvg.toFixed(3) : '—',
+        expDn ? `harapan acak ${expDn.toLocaleString('id-ID', _D2)}` : '') +
+      row('Efficiency ratio (20h)', erAvg ? erAvg.toLocaleString('id-ID', _D3) : '—',
         erAvg > .4 ? C.grn : erAvg < .25 ? C.red : C.amb,
         erAvg > .4 ? 'gerak terarah' : erAvg < .25 ? 'banyak gerak bolak-balik' : 'campuran') +
-      row('Waktu di atas MA200', pctAbove == null ? '—' : pctAbove.toFixed(0) + '%',
+      row('Waktu di atas MA200', pctAbove == null ? '—' : pctAbove.toLocaleString('id-ID', _D0) + '%',
         pctAbove >= 50 ? C.grn : C.red, 'porsi sesi dalam tren naik jangka panjang');
   }
 
@@ -5137,7 +5514,7 @@ function drawQuantTA(D, C, grid, noLeg, push) {
     const thin = hits.filter(x => x.count < 15);
     const vrSig = vrRows.filter(x => x.z != null && Math.abs(x.z) >= 1.96);
     let s = '';
-    const fmt = x => `<b>${x.label}</b> pada horizon ${x.hz} hari (${x.excess > 0 ? '+' : ''}${x.excess.toFixed(2)}%, t=${x.t.toFixed(2)}, N=${x.count})`;
+    const fmt = x => `<b>${x.label}</b> pada horizon ${x.hz} hari (${x.excess > 0 ? '+' : ''}${x.excess.toLocaleString('id-ID', _D2)}%, t=${x.t.toLocaleString('id-ID', _D2)}, N=${x.count})`;
     if (solid.length) {
       s += `<p>Dari ${results.length} kondisi × ${H.length} horizon (${results.length * H.length} uji), <b>${solid.length}</b> lolos |t| ≥ 2 dengan sampel memadai: ` +
         solid.slice(0, 4).map(fmt).join('; ') + '.</p>';
@@ -6220,7 +6597,7 @@ function qxGambar(R, C, grid) {
     if (has && $('qlAcfChart')) {
       const ci = W.lb.ci, lab = W.acf20.map((_, i) => i + 1), lk = _qxRapi(Math.max(ci * 2.2, ...W.acf20.map(Math.abs), ...W.acf20k.map(Math.abs)) / 2), lim = Math.ceil(Math.max(ci * 2.2, ...W.acf20.map(Math.abs), ...W.acf20k.map(Math.abs)) / lk) * lk;
       const pita = { id: 'qrwPita', beforeDatasetsDraw(ch) { const a = ch.chartArea, y = ch.scales.y, ctx = ch.ctx; ctx.save();
-        ctx.fillStyle = 'rgba(255,255,255,.06)'; const y1 = y.getPixelForValue(ci), y0 = y.getPixelForValue(-ci); ctx.fillRect(a.left, y1, a.width, y0 - y1);
+        ctx.fillStyle = tintaGrafik(.06, .08); const y1 = y.getPixelForValue(ci), y0 = y.getPixelForValue(-ci); ctx.fillRect(a.left, y1, a.width, y0 - y1);
         ctx.strokeStyle = 'rgba(122,128,140,.6)'; ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(a.left, y.getPixelForValue(0)); ctx.lineTo(a.right, y.getPixelForValue(0)); ctx.stroke(); ctx.restore(); } };
       QL.charts.push(new Chart($('qlAcfChart'), {
         type: 'bar',
@@ -6266,8 +6643,8 @@ QL.charts.push(new Chart($('qlBulanChart'), {
   type: 'bar',
   data: { labels: BL, datasets: [
     { type: 'bar', data: MS.bulan.map(b => b.mean * 100), backgroundColor: MS.bulan.map(b => b.mean >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)'),
-      borderColor: MS.bulan.map(b => b.n >= 4 && Math.abs(b.t) > 2 ? '#e8ecf2' : 'transparent'), borderWidth: 1, barPercentage: .7, order: 2 },
-    { type: 'scatter', data: titik, backgroundColor: 'rgba(232,236,242,.7)', pointRadius: isMobile ? 1.6 : 2.2, pointHoverRadius: isMobile ? 3 : 4, order: 1 }
+      borderColor: c => { const b = MS.bulan[c.dataIndex]; return b && b.n >= 4 && Math.abs(b.t) > 2 ? tintaGrafik(.92, .85) : 'transparent'; }, borderWidth: 1, barPercentage: .7, order: 2 },
+    { type: 'scatter', data: titik, backgroundColor: () => tintaGrafik(.65, .6), pointRadius: isMobile ? 1.6 : 2.2, pointHoverRadius: isMobile ? 3 : 4, order: 1 }
   ] },
   options: { responsive: true, maintainAspectRatio: false, animation: false,
     plugins: {
@@ -6300,7 +6677,7 @@ QL.charts.push(new Chart($('qlBulanChart'), {
       const galat = { id: 'qmsGalat', afterDatasetsDraw(ch) {
         const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx;
         ctx.save();
-        ctx.strokeStyle = 'rgba(232,236,242,.7)';
+        ctx.strokeStyle = tintaGrafik(.65, .6);
         ctx.lineWidth = 1;
         m.forEach((v, i) => {
           const px = x.getPixelForValue(i), a = y.getPixelForValue(v + ci[i]), b = y.getPixelForValue(v - ci[i]);
@@ -6317,7 +6694,7 @@ QL.charts.push(new Chart($('qlBulanChart'), {
         type: 'bar',
         data: { labels: HL, datasets: [
           { data: m, backgroundColor: m.map(v => v >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)'),
-            borderColor: MS.hari.map(h => Math.abs(h.t) > 2 ? '#e8ecf2' : 'transparent'), borderWidth: 1, barPercentage: .6 }
+            borderColor: c => { const h = MS.hari[c.dataIndex]; return h && Math.abs(h.t) > 2 ? tintaGrafik(.92, .85) : 'transparent'; }, borderWidth: 1, barPercentage: .6 }
         ] },
         options: { responsive: true, maintainAspectRatio: false, animation: false,
           plugins: {
@@ -6348,8 +6725,8 @@ QL.charts.push(new Chart($('qlBulanChart'), {
 
 /* ================= KARTU PROYEKSI MONTE CARLO ================= */
 const QMC = { R: null, code: null, model: 'garch', target: null, chart: null };
-/* warna garis persentil: hijau = skenario baik, merah = skenario buruk, biru = median; benang putih tipis */
-const QMC_W = { p95: '#22c98d', p75: '#8fdcbc', p50: '#4d9fff', p25: '#ffa3b0', p5: '#ff5c72', benang: 'rgba(255,255,255,0.012)', sebaran: 'rgba(255,255,255,.2)' };
+/* warna garis persentil: hijau = skenario baik, merah = skenario buruk, biru = median; benang tipis mengikuti tema */
+const QMC_W = { p95: '#22c98d', p75: () => temaTerang() ? '#3fae86' : '#8fdcbc', p50: '#4d9fff', p25: () => temaTerang() ? '#e0697c' : '#ffa3b0', p5: '#ff5c72' };
 const _qmcBLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const _qmcTgl = t => (+t.slice(8, 10)) + ' ' + _qmcBLN[+t.slice(5, 7) - 1];
 const _qmcRp = v => (QMC.R && QMC.R.mataUang === 'USD') ? '$' + (+v).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(v).toLocaleString('id-ID');
@@ -6437,17 +6814,19 @@ function qmcGambar() {
     beforeDatasetsDraw(ch) {
       const a = ch.chartArea, x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx;
       /* 5.000 benang: digambar sekali ke kanvas cadangan */
-      const kunci = [a.left, a.top, a.width, a.height, y.min, y.max, ch.currentDevicePixelRatio, QMC.model].join('|');
+      const kunci = [a.left, a.top, a.width, a.height, y.min, y.max, ch.currentDevicePixelRatio, QMC.model, document.documentElement.dataset.theme].join('|');
       if (!ch._benang || ch._benang.kunci !== kunci) {
         const r = ch.currentDevicePixelRatio || 1, cv = document.createElement('canvas');
         cv.width = Math.ceil(ch.width * r); cv.height = Math.ceil(ch.height * r);
         const c2 = cv.getContext('2d'); c2.scale(r, r); c2.beginPath(); c2.rect(a.left, a.top, a.width, a.height); c2.clip();
-        c2.strokeStyle = QMC_W.benang; c2.lineWidth = .6; c2.lineJoin = 'round';
+        c2.strokeStyle = tintaGrafik(.012, .016); c2.lineWidth = .6; c2.lineJoin = 'round';
         const xs = Array.from({ length: H + 1 }, (_, t) => x.getPixelForValue(t));
         for (const p of M.paths) { c2.beginPath(); c2.moveTo(xs[0], y.getPixelForValue(p[0])); for (let t = 1; t <= H; t++) c2.lineTo(xs[t], y.getPixelForValue(p[t])); c2.stroke(); }
         ch._benang = { kunci, cv };
       }
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(ch._benang.cv, 0, 0); ctx.restore();
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (temaTerang()) ctx.globalAlpha = .42; // garis persentil tetap terbaca di atas benang
+      ctx.drawImage(ch._benang.cv, 0, 0); ctx.restore();
       /* candle 3 bulan */
       ctx.save(); ctx.beginPath(); ctx.rect(a.left, a.top, a.width, a.height); ctx.clip();
       const lebar = Math.max(1, (x.getPixelForValue(1) - x.getPixelForValue(0)) * .62);
@@ -6463,7 +6842,7 @@ function qmcGambar() {
       const x0 = x.getPixelForValue(0);
       ctx.save(); ctx.strokeStyle = 'rgba(122,128,140,.55)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(x0, a.top); ctx.lineTo(x0, a.bottom); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = C.mut; ctx.font = `${fpx}px 'system-ui', system-ui`; ctx.textBaseline = 'top';
+      ctx.fillStyle = getTerminalChartTheme().muted; ctx.font = `${fpx}px 'system-ui', system-ui`; ctx.textBaseline = 'top';
       ctx.textAlign = 'right'; ctx.fillText('historis', x0 - 5, a.top + 3); ctx.textAlign = 'left'; ctx.fillText('proyeksi', x0 + 5, a.top + 3);
       ctx.restore();
     },
@@ -6475,11 +6854,11 @@ function qmcGambar() {
       for (const v of sum.fin) { const b = Math.floor((v - y.min) / dy); if (b >= 0 && b < nb) cnt[b]++; }
       const mx = Math.max(...cnt) || 1;
       ctx.save();
-      ctx.fillStyle = QMC_W.sebaran;
+      ctx.fillStyle = tintaGrafik(.2, .24);
       for (let b = 0; b < nb; b++) { if (!cnt[b]) continue; const y1 = y.getPixelForValue(y.min + (b + 1) * dy), y0 = y.getPixelForValue(y.min + b * dy);
         ctx.fillRect(kiri, y1 + .5, Math.max(1, batang * cnt[b] / mx), Math.max(1, y0 - y1 - 1)); }
       ctx.strokeStyle = 'rgba(122,128,140,.35)'; ctx.beginPath(); ctx.moveTo(kiri - .5, a.top); ctx.lineTo(kiri - .5, a.bottom); ctx.stroke();
-      ctx.font = `${kecil ? 8.5 : 9.5}px 'system-ui', system-ui`; ctx.fillStyle = C.mut; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      ctx.font = `${kecil ? 8.5 : 9.5}px 'system-ui', system-ui`; ctx.fillStyle = getTerminalChartTheme().muted; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
       if (!kecil) ctx.fillText('sebaran H+' + H, kiri, a.top - 14 < 0 ? a.top : a.top - 14);
       /* penanda P95, P50, P5 */
       const tanda = [['P95', sum.p95], ['P50', sum.p50], ['P5', sum.p5]].map(([n, v]) => ({ n, v, py: y.getPixelForValue(v) }));
@@ -6588,7 +6967,7 @@ function drawQuant(code, R) {
   const bd = [
     ['VOL KONDISIONAL', String(G.cond_vol_now).replace('.', ',') + '%', G.cond_vol_now > G.uncond_vol ? C.red : C.grn, 'saat ini (GARCH)'],
     ['VOL JANGKA PANJANG', String(G.uncond_vol).replace('.', ',') + '%', C.mut, 'tanpa syarat'],
-    ['PERSISTENSI α+β', nf(G.persist, 3), G.persist > 0.95 ? C.red : C.amb, halfLife ? 'half-life ' + halfLife.toFixed(0) + ' hari' : ''],
+    ['PERSISTENSI α+β', nf(G.persist, 3), G.persist > 0.95 ? C.red : C.amb, halfLife ? 'half-life ' + halfLife.toLocaleString('id-ID', _D0) + ' hari' : ''],
     ['t-DISTRIBUSI df', nf(G.tdf, 1), C.amb, G.tdf < 10 ? 'ekor tebal' : 'mendekati normal'],
     ['LEVERAGE γ', nf(J.gamma, 3), J.gamma > 0.02 ? C.red : C.mut, J.leverage ? 'shock negatif lebih besar' : 'simetris'],
     ['PROB NAIK 63H', String(G.final.prob_up).replace('.', ',') + '%', G.final.prob_up >= 50 ? C.grn : C.red, 'dari ' + G.nsim.toLocaleString('id-ID') + ' lintasan'],
@@ -6710,7 +7089,7 @@ function drawQuant(code, R) {
           lab.forEach(l => { ctx.fillStyle = l.t === 'median' ? C.amb : C.mut; ctx.fillText(l.t, xk + 10, l.py); });
           // titik kini berwarna sesuai persentil
           K.forEach((c, i) => { const px = x.getPixelForValue(i), py = y.getPixelForValue(c.current);
-            ctx.fillStyle = warnaKini(c.rank); ctx.strokeStyle = '#0d0f12'; ctx.lineWidth = 1.5;
+            ctx.fillStyle = warnaKini(c.rank); ctx.strokeStyle = getTerminalChartTheme().bg; ctx.lineWidth = 1.5;
             ctx.beginPath(); ctx.arc(px, py, 3.6, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); });
           ctx.restore();
         }
@@ -6718,7 +7097,7 @@ function drawQuant(code, R) {
       QL.charts.push(new Chart($('qlConeChart'), {
         type: 'line',
         data: { datasets: [
-          ds('max'), ds('min', { fill: '-1', backgroundColor: 'rgba(255,255,255,.045)' }),
+          ds('max'), ds('min', { fill: '-1', backgroundColor: () => tintaGrafik(.045, .06) }),
           ds('p75'), ds('p25', { fill: '-1', backgroundColor: 'rgba(224,169,64,.16)' }),
           ds('median', { borderColor: C.amb, borderWidth: 1 }),
           ds('current', { borderColor: C.blu, borderWidth: 1.3 }),
@@ -6758,7 +7137,7 @@ function drawQuant(code, R) {
       row('GARCH α (reaksi shock)', nf(G.alpha, 3), C.amb, 'bobot kejutan kemarin') +
       row('GARCH β (memori)', nf(G.beta, 3), C.amb, 'bobot volatilitas kemarin') +
       row('Persistensi α+β', nf(G.persist, 3), G.persist > 0.95 ? C.red : C.grn,
-        G.persist > 0.95 ? 'sangat persisten, guncangan lama mereda' : halfLife ? 'setengah guncangan reda dalam ' + halfLife.toFixed(0) + ' hari' : '') +
+        G.persist > 0.95 ? 'sangat persisten, guncangan lama mereda' : halfLife ? 'setengah guncangan reda dalam ' + halfLife.toLocaleString('id-ID', _D0) + ' hari' : '') +
       row('GJR γ (asimetri)', nf(J.gamma, 3), J.gamma > 0.02 ? C.red : C.mut,
         J.gamma > 0.02 ? 'penurunan menaikkan volatilitas lebih besar' : 'efek leverage lemah') +
       row('Log-likelihood GARCH', nf(J.garchLoglik, 1), C.mut, 'model dasar') +
@@ -6804,7 +7183,7 @@ function drawQuant(code, R) {
     s += `<p><b>Volatilitas.</b> Estimasi GARCH(1,1) memberi volatilitas kondisional <b>${String(G.cond_vol_now).replace('.', ',')}%</b> ` +
       `terhadap tingkat jangka panjang <b>${String(G.uncond_vol).replace('.', ',')}%</b> — ` +
       `${G.cond_vol_now > G.uncond_vol ? 'pasar sedang lebih bergejolak dari biasanya' : 'pasar sedang lebih tenang dari biasanya'}. ` +
-      `Persistensi α+β = ${nf(G.persist, 3)}${halfLife ? `, sehingga setengah dampak sebuah guncangan mereda dalam sekitar <b>${halfLife.toFixed(0)} hari bursa</b>` : ''}.</p>`;
+      `Persistensi α+β = ${nf(G.persist, 3)}${halfLife ? `, sehingga setengah dampak sebuah guncangan mereda dalam sekitar <b>${halfLife.toLocaleString('id-ID', _D0)} hari bursa</b>` : ''}.</p>`;
     s += `<p><b>Bentuk sebaran.</b> Derajat kebebasan student-t ${G.tdf} ` +
       `${G.tdf < 10 ? 'menandakan ekor tebal — kejadian ekstrem lebih sering daripada asumsi normal' : 'mendekati normal'}. ` +
       `Uji rasio likelihood GJR vs GARCH menghasilkan ${nf(lr, 2)}, ${lr > 3.84 ? 'artinya efek leverage nyata pada emiten ini' : 'artinya tambahan asimetri belum terbukti pada data ini'}.</p>`;
@@ -7088,11 +7467,15 @@ function btNullBenchmark(famCount = 7, variantsPerFam = 7, seed = 12345) {
 }
 
 /* ==================== TAB ALGO — backtest & sinyal ==================== */
-const ALG = { charts: [], busy: false, done: false, nullB: null };
+const ALG = { charts: [], busy: false, done: false, nullB: null, coba: new Set() };
 function _algClear() { ALG.charts.forEach(c => { try { c.destroy() } catch (e) { } }); ALG.charts = []; }
 
 function renderAlgo() {
   const warn = document.getElementById('algWarn'), body = document.getElementById('algBody');
+  // hasil uji disimpan sekali; saham yang datanya baru dimuat sesudahnya ikut diuji
+  const D = (typeof RISKDATA !== 'undefined') ? RISKDATA[active] : null;
+  if (ALG.done && D && !D.is_dummy && BT.cache && !BT.cache[active] && !ALG.coba.has(active)) { BT.cache = null; ALG.done = false; }
+  ALG.coba.add(active);
   if (!ALG.done) {
     if (body) body.style.display = 'none';
     if (warn) warn.innerHTML = '<div class="ql-load"><span class="ql-spin"></span>Menjalankan backtest 5 tahun &amp; uji pembanding acak…</div>';
@@ -7127,7 +7510,7 @@ function drawAlgo() {
   };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const pc = (v, d = 1) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(d) + '%';
+  const pc = (v, d = 1) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + trNum(v, d) + '%';
   _algClear();
 
   const all = BT.cache || {};
@@ -7148,13 +7531,13 @@ function drawAlgo() {
       `<div class="alg-verdict"><b style="color:${vcol}">${verdict}</b>` +
       `<span class="alg-sub">${pass} dari ${tot} kombinasi strategi×emiten lolos gerbang out-of-sample</span></div>` +
       `<div class="alg-cmp">` +
-      `<div class="alg-cmp-i"><span class="k">Strategi nyata</span><span class="v" style="color:${C.blu}">${realRate.toFixed(1)}%</span><span class="s">${pass}/${tot} lolos</span></div>` +
+      `<div class="alg-cmp-i"><span class="k">Strategi nyata</span><span class="v" style="color:${C.blu}">${realRate.toLocaleString('id-ID', _D1)}%</span><span class="s">${pass}/${tot} lolos</span></div>` +
       `<div class="alg-cmp-x">vs</div>` +
-      `<div class="alg-cmp-i"><span class="k">Sinyal acak</span><span class="v" style="color:${C.mut}">${nullRate == null ? '—' : nullRate.toFixed(1) + '%'}</span><span class="s">${NB ? NB.pass + '/' + NB.tot + ' lolos' : ''}</span></div>` +
+      `<div class="alg-cmp-i"><span class="k">Sinyal acak</span><span class="v" style="color:${C.mut}">${nullRate == null ? '—' : nullRate.toLocaleString('id-ID', _D1) + '%'}</span><span class="s">${NB ? NB.pass + '/' + NB.tot + ' lolos' : ''}</span></div>` +
       `</div>` +
       `<p>${verdict === 'TIDAK LOLOS'
-        ? `Sinyal acak yang dijalankan melalui protokol seleksi yang <b>sama persis</b> justru lolos lebih sering (${nullRate == null ? '—' : nullRate.toFixed(1)}%) daripada strategi teknikal (${realRate.toFixed(1)}%). Artinya kelolosan yang muncul tidak dapat dibedakan dari kebetulan, dan tidak ada dasar untuk menerbitkan sinyal beli/jual dari aturan-aturan ini.`
-        : `Strategi nyata lolos lebih sering daripada sinyal acak, selisih ${edge == null ? '—' : edge.toFixed(1)} poin persen. Tetap perlakukan sebagai indikasi awal, bukan bukti.`}</p>`;
+        ? `Sinyal acak yang dijalankan melalui protokol seleksi yang <b>sama persis</b> ${nullRate != null && nullRate > realRate ? 'justru lolos lebih sering' : 'lolos sama seringnya'} (${nullRate == null ? '—' : nullRate.toLocaleString('id-ID', _D1)}%) ${nullRate != null && nullRate > realRate ? 'daripada' : 'dengan'} strategi teknikal (${realRate.toLocaleString('id-ID', _D1)}%). Artinya kelolosan yang muncul tidak dapat dibedakan dari kebetulan, dan tidak ada dasar untuk menerbitkan sinyal beli/jual dari aturan-aturan ini.`
+        : `Strategi nyata lolos lebih sering daripada sinyal acak, selisih ${edge == null ? '—' : edge.toLocaleString('id-ID', _D1)} poin persen. Tetap perlakukan sebagai indikasi awal, bukan bukti.`}</p>`;
   }
 
   /* ---------- scoreboard ---------- */
@@ -7228,7 +7611,7 @@ function drawAlgo() {
           `<td class="v" style="color:${(r.oos.sharpe || 0) > 0.3 ? C.grn : C.red}">${nf(r.oos.sharpe)}</td>` +
           `<td class="v" style="color:${C.red}">${pc(r.oos.maxdd)}</td>` +
           `<td class="v">${r.oos.trades}</td>` +
-          `<td class="v">${r.oos.winrate == null ? '—' : r.oos.winrate.toFixed(0) + '%'}</td>` +
+          `<td class="v">${r.oos.winrate == null ? '—' : r.oos.winrate.toLocaleString('id-ID', _D0) + '%'}</td>` +
           `<td class="v"><span class="vd ${r.pass ? 'v-Strong' : 'v-Weak'}">${r.pass ? 'Lolos' : 'Gagal'}</span></td></tr>`;
       });
       t += `<tr class="qt-base"><td class="lt">Buy &amp; Hold</td>` +
@@ -7301,7 +7684,7 @@ function drawAlgo() {
     s += `<p><b>Hasil.</b> ${pass} dari ${tot} kombinasi lolos gerbang (transaksi ≥ 6, Sharpe OOS &gt; 0,3, CAGR mengalahkan buy &amp; hold, drawdown tidak lebih dalam). ` +
       `Pada protokol identik, sinyal acak lolos ${NB ? NB.pass + ' dari ' + NB.tot : '—'} kali. ` +
       `${verdict === 'TIDAK LOLOS'
-        ? 'Karena tingkat kelolosan strategi berada <b>di bawah</b> pembanding acak, tidak ada aturan teknikal di sini yang terbukti punya keunggulan.'
+        ? `Karena tingkat kelolosan strategi ${nullRate != null && nullRate > realRate ? 'berada <b>di bawah</b>' : '<b>tidak lebih tinggi</b> dari'} pembanding acak, tidak ada aturan teknikal di sini yang terbukti punya keunggulan.`
         : 'Strategi unggul tipis atas pembanding acak; perlakukan sebagai kandidat penelitian, belum sebagai sistem.'}</p>`;
     if (excluded.length) s += `<p style="color:var(--text-dimmer)">Tidak diuji karena riwayat terlalu pendek: ${excluded.join(', ')}. Uji butuh sekitar 400 sesi — 200 untuk pemanasan MA200, sisanya dibagi in-sample dan out-of-sample.</p>`;
     s += `<div class="srcline">Long/flat saja tanpa short. Backtest tunggal, tanpa walk-forward bergulir maupun uji ketahanan terhadap slippage dan likuiditas. Hasil masa lalu bukan jaminan; angka di atas menunjukkan aturan mana yang <i>tidak</i> terbukti, bukan mana yang pasti bekerja.</div>`;
@@ -7320,8 +7703,8 @@ function drawAlgo() {
 /* ---------- registry indikator ---------- */
 const IND_DEFS = {
   /* ---- overlay pada panel harga ---- */
-  ma:    {name:'Moving Average',        cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#e0a940'},
-  ema:   {name:'Moving Average Exp.',   cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#4dd0e1'},
+  ma:    {name:'Moving Average',        cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1}], color:'#e0a940', abbr:'MA', group:'Moving Average', desc:'Rata-rata pergerakan harga penutupan sederhana (SMA)'},
+  ema:   {name:'Moving Average Exp.',   cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1}], color:'#4dd0e1', abbr:'EMA', group:'Moving Average', desc:'Rata-rata pergerakan eksponensial yang lebih responsif pada harga terbaru'},
   wma:   {name:'Moving Average Weighted',cat:'Teknikal',pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#f78fb3'},
   hamma: {name:'Moving Average Hamming',cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#b794f6'},
   dema:  {name:'Moving Average Double', cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#22c98d'},
@@ -7331,10 +7714,10 @@ const IND_DEFS = {
   guppy: {name:'Guppy Multi MA',        cat:'Teknikal', pane:'price', p:[], color:'#4dd0e1'},
   macross:{name:'MA Cross',             cat:'Teknikal', pop:1, pane:'price', p:[{k:'f',label:'Cepat',def:20},{k:'s',label:'Lambat',def:50}], color:'#e0a940'},
   emacross:{name:'MA with EMA Cross',   cat:'Teknikal', pane:'price', p:[{k:'f',label:'MA',def:20},{k:'s',label:'EMA',def:50}], color:'#4d9fff'},
-  bb:    {name:'Bollinger Bands',       cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20},{k:'k',label:'σ',def:2}], color:'#b794f6'},
+  bb:    {name:'Bollinger Bands',       cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1},{k:'k',label:'σ',def:2,min:0.5,max:5,step:0.1}], color:'#b794f6', abbr:'BB', group:'Pita dan Kanal', desc:'Pita volatilitas berbasis rata-rata bergerak dan standar deviasi'},
   keltner:{name:'Keltner Channel',      cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20},{k:'k',label:'×ATR',def:2}], color:'#4dd0e1'},
   seband:{name:'Standard Error Bands',  cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20},{k:'k',label:'×SE',def:2}], color:'#f78fb3'},
-  donch: {name:'Donchian Channel',      cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20}], color:'#7a808c'},
+  donch: {name:'Donchian Channel',      cat:'Teknikal', pane:'price', p:[{k:'n',label:'Periode',def:20,min:2,max:500,step:1}], color:'#7a808c', abbr:'DONCH', group:'Pita dan Kanal', desc:'Kanal harga tertinggi, terendah, dan garis tengah periode n'},
   vwap:  {name:'VWAP',                  cat:'Teknikal', pop:1, pane:'price', p:[], color:'#f78fb3'},
   psar:  {name:'Parabolic SAR',         cat:'Teknikal', pane:'price', p:[{k:'st',label:'Step',def:0.02},{k:'mx',label:'Maks',def:0.2}], color:'#ff9f43'},
   supert:{name:'Supertrend',            cat:'Teknikal', pop:1, pane:'price', p:[{k:'n',label:'ATR',def:10},{k:'k',label:'×',def:3}], color:'#22c98d'},
@@ -7354,12 +7737,12 @@ const IND_DEFS = {
   indpe:{name:'P/E Sub-Sektor',         cat:'Indeks', pane:'sub', p:[], color:'#e0a940', h:0.18},
 
   /* ---- panel terpisah ---- */
-  vol:   {name:'Volume',                cat:'Teknikal', pop:1, pane:'sub', p:[], color:'#4d9fff', h:0.16},
+  vol:   {name:'Volume',                cat:'Teknikal', pop:1, pane:'sub', p:[], color:'#4d9fff', h:0.16, abbr:'VOL', group:'Volume', desc:'Volume transaksi per bar dengan warna mengikuti arah candle'},
   value: {name:'Value (Rp)',            cat:'Teknikal', pane:'sub', p:[], color:'#4dd0e1', h:0.16},
-  rsi:   {name:'RSI',                   cat:'Teknikal', pop:1, pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#4d9fff', h:0.18},
+  rsi:   {name:'RSI',                   cat:'Teknikal', pop:1, pane:'sub', p:[{k:'n',label:'Periode',def:14,min:2,max:100,step:1}], color:'#4d9fff', h:0.18, abbr:'RSI', group:'Osilator', desc:'Osilator momentum Wilder (0–100) untuk area jenuh beli dan jenuh jual'},
   stochrsi:{name:'Stochastic RSI',      cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#b794f6', h:0.18},
-  macd:  {name:'MACD',                  cat:'Teknikal', pop:1, pane:'sub', p:[{k:'f',label:'Cepat',def:12},{k:'s',label:'Lambat',def:26},{k:'g',label:'Signal',def:9}], color:'#4d9fff', h:0.20},
-  stoch: {name:'Stochastic',            cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14},{k:'d',label:'Smooth',def:3}], color:'#4dd0e1', h:0.18},
+  macd:  {name:'MACD',                  cat:'Teknikal', pop:1, pane:'sub', p:[{k:'f',label:'Cepat',def:12,min:2,max:100,step:1},{k:'s',label:'Lambat',def:26,min:3,max:200,step:1},{k:'g',label:'Signal',def:9,min:2,max:100,step:1}], color:'#4d9fff', h:0.20, abbr:'MACD', group:'Osilator', desc:'Selisih dua EMA beserta garis sinyal dan histogram momentum'},
+  stoch: {name:'Stochastic',            cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14,min:2,max:100,step:1},{k:'d',label:'Smooth',def:3,min:1,max:20,step:1}], color:'#4dd0e1', h:0.18, abbr:'STOCH', group:'Osilator', desc:'Posisi harga penutupan relatif terhadap rentang tertinggi–terendah'},
   wr:    {name:'Williams %R',           cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#f78fb3', h:0.18},
   cci:   {name:'Commodity Channel Index',cat:'Teknikal',pane:'sub', p:[{k:'n',label:'Periode',def:20}], color:'#ff9f43', h:0.18},
   adx:   {name:'Trend Strength Index',  cat:'Teknikal', pane:'sub', p:[{k:'n',label:'Periode',def:14}], color:'#e0a940', h:0.18},
@@ -7384,8 +7767,38 @@ const IND_DEFS = {
   /* ---- bandarmologi ---- */
   fflow: {name:'Net Foreign Buy / Sell',cat:'Bandarmologi', pane:'sub', p:[], color:'#4dd0e1', h:0.18},
   fcum:  {name:'Foreign Flow Kumulatif',cat:'Bandarmologi', pane:'sub', p:[], color:'#22c98d', h:0.18},
+  bval:  {name:'Bandar Value (Rp)',     cat:'Bandarmologi', pane:'sub', p:[], color:'#e0a940', h:0.18},
 };
 const MA_COLORS = ['#e0a940','#4d9fff','#b794f6','#22c98d','#4dd0e1','#f78fb3'];
+
+function indClampParams(type, rawParams, baseParams){
+  const d = IND_DEFS[type];
+  if (!d) return {};
+  const P = {};
+  d.p.forEach(spec => {
+    const hasBase = baseParams && typeof baseParams[spec.k] === 'number' && isFinite(baseParams[spec.k]);
+    const fb = hasBase ? baseParams[spec.k] : spec.def;
+    let v = fb;
+    if (rawParams && rawParams[spec.k] != null && rawParams[spec.k] !== '') {
+      const parsed = Number(rawParams[spec.k]);
+      if (isFinite(parsed)) v = parsed;
+    }
+    if (spec.step != null && spec.step > 0) {
+      v = spec.step === 1 ? Math.round(v) : +(Math.round(v / spec.step) * spec.step).toFixed(4);
+    }
+    if (spec.min != null && v < spec.min) v = spec.min;
+    if (spec.max != null && v > spec.max) v = spec.max;
+    P[spec.k] = v;
+  });
+  if (type === 'macd' && P.s <= P.f) {
+    P.s = Math.min(200, P.f + 1);
+  }
+  return P;
+}
+if (typeof window !== 'undefined') {
+  window.IND_DEFS = IND_DEFS;
+  window.indClampParams = indClampParams;
+}
 
 function indLabel(ind){
   const d = IND_DEFS[ind.type];
@@ -7406,11 +7819,12 @@ function _crossMarks(a,b,c){
 
 function indCompute(ind, D){
   const c = D.close, h = D.high, l = D.low, v = D.vol, P = ind.params;
+  const T = (typeof window !== 'undefined' && window.AvIndTA) ? window.AvIndTA : TA;
   switch(ind.type){
-    case 'ma':   return {lines:[{data:TA.sma(c,P.n), color:ind.color}]};
-    case 'ema':  return {lines:[{data:TA.ema(c,P.n), color:ind.color}]};
+    case 'ma':   return {lines:[{data:T.sma(c,P.n), color:ind.color}]};
+    case 'ema':  return {lines:[{data:T.ema(c,P.n), color:ind.color}]};
     case 'bb': {
-      const b = TA.bollinger(c,P.n,P.k);
+      const b = T.bollinger(c,P.n,P.k);
       return {lines:[{data:b.up,color:ind.color,dash:[4,3]},{data:b.mid,color:ind.color},{data:b.lo,color:ind.color,dash:[4,3]}]};
     }
     case 'vwap': {
@@ -7423,14 +7837,21 @@ function indCompute(ind, D){
       return {lines:[{data:out,color:ind.color}]};
     }
     case 'donch': {
-      const up=[],lo=[];
-      for(let i=0;i<c.length;i++){
-        if(i<P.n-1){up.push(null);lo.push(null);continue;}
-        let H=-Infinity,L=Infinity;
-        for(let k=i-P.n+1;k<=i;k++){H=Math.max(H,h[k]!=null?h[k]:c[k]);L=Math.min(L,l[k]!=null?l[k]:c[k]);}
-        up.push(H);lo.push(L);
+      if (typeof T.donchian === 'function') {
+        const dc = T.donchian(h, l, P.n);
+        return {lines:[{data:dc.up,color:ind.color},{data:dc.mid,color:ind.color,dash:[4,3]},{data:dc.lo,color:ind.color}]};
       }
-      return {lines:[{data:up,color:ind.color},{data:lo,color:ind.color}]};
+      const up=[],mid=[],lo=[];
+      for(let i=0;i<c.length;i++){
+        if(i<P.n-1){up.push(null);mid.push(null);lo.push(null);continue;}
+        let H=-Infinity,L=Infinity,ok=true;
+        for(let k=i-P.n+1;k<=i;k++){
+          if(h[k]==null||l[k]==null||!isFinite(h[k])||!isFinite(l[k])){ok=false;break;}
+          H=Math.max(H,h[k]);L=Math.min(L,l[k]);
+        }
+        up.push(ok?H:null);lo.push(ok?L:null);mid.push(ok?(H+L)/2:null);
+      }
+      return {lines:[{data:up,color:ind.color},{data:mid,color:ind.color,dash:[4,3]},{data:lo,color:ind.color}]};
     }
     case 'zigzag': {
       const pv=zigzag(h,l,P.pct>0?P.pct/100:autoSwingPct({close:c})), out=new Array(c.length).fill(null);
@@ -7518,7 +7939,7 @@ function indCompute(ind, D){
       if(b0<0) return {lines:[]};
       const base=c[b0]/m[D.dates[b0]];
       return {lines:[{data:D.dates.map((d,i)=>(c[i]!=null&&m[d])?(c[i]/m[d])/base*100:null),color:ind.color}],
-              levels:[100], fmt:x=>x.toFixed(0)};
+              levels:[100], fmt:x=>x.toLocaleString('id-ID', _D0)};
     }
     case 'indpe': {
       const F=getOrBuildFinData(active); if(!F||!F.ss||!INDDATA||!INDDATA.ind||!INDDATA.periods||!INDDATA.market) return {lines:[]};
@@ -7532,9 +7953,9 @@ function indCompute(ind, D){
         sub.push(k>=0?av[k].v:null); mkt.push(k>=0?av[k].m:null); });
       return {lines:[{data:fundRatio(D.dates,'pe'),color:'#4d9fff'},
                      {data:sub,color:'#e0a940'},{data:mkt,color:'#7a808c',dash:[4,3]}],
-              fmt:x=>x.toFixed(1)+'×'};
+              fmt:x=>x.toLocaleString('id-ID', _D1)+'×'};
     }
-    case 'value': return {bars:{data:c.map((x,i)=>x*(v[i]||0)/1e9), byDir:true}, fmt:x=>x>=1000?(x/1000).toFixed(1)+'T':x.toFixed(0)+'M'};
+    case 'value': return {bars:{data:c.map((x,i)=>x*(v[i]||0)/1e9), byDir:true}, fmt:x=>x>=1000?(x/1000).toLocaleString('id-ID', _D1)+'T':x.toLocaleString('id-ID', _D0)+'M'};
     case 'stochrsi': { const r=TA.rsi(c,P.n), o=[];
       for(let i=0;i<r.length;i++){ if(i<P.n*2-1||r[i]==null){o.push(null);continue;}
         let H=-Infinity,L=Infinity; for(let k=i-P.n+1;k<=i;k++){ if(r[k]==null)continue; H=Math.max(H,r[k]);L=Math.min(L,r[k]); }
@@ -7545,54 +7966,56 @@ function indCompute(ind, D){
     case 'adx': { const a2=TA.adx(h,l,c,P.n);
       return {lines:[{data:a2.adx,color:'#e0a940'},{data:a2.pdi,color:'#22c98d'},{data:a2.mdi,color:'#ff5c72'}], range:[0,60], levels:[25]}; }
     case 'mom': return {lines:[{data:c.map((x,i)=>i>=P.n&&c[i-P.n]?x-c[i-P.n]:null),color:ind.color}], zero:true};
-    case 'roc': return {lines:[{data:TA.roc(c,P.n),color:ind.color}], zero:true, fmt:x=>x.toFixed(1)+'%'};
+    case 'roc': return {lines:[{data:TA.roc(c,P.n),color:ind.color}], zero:true, fmt:x=>x.toLocaleString('id-ID', _D1)+'%'};
     case 'sdev': return {lines:[{data:TAX.stdev(c,P.n),color:ind.color}]};
     case 'volcc': { const r=c.map((x,i)=>i&&c[i-1]?Math.log(x/c[i-1]):null);
-      return {lines:[{data:TAX.stdev(r,P.n).map(x=>x==null?null:x*Math.sqrt(252)*100),color:ind.color}], fmt:x=>x.toFixed(0)+'%'}; }
+      return {lines:[{data:TAX.stdev(r,P.n).map(x=>x==null?null:x*Math.sqrt(252)*100),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D0)+'%'}; }
     case 'volohlc': { const o2=[];
       for(let i=0;i<c.length;i++){ if(i<P.n){o2.push(null);continue;}
         let s=0; for(let k=i-P.n+1;k<=i;k++){ const hl=Math.log(h[k]/l[k]), co=Math.log(c[k]/D.open[k]);
           s+=0.5*hl*hl-(2*Math.log(2)-1)*co*co; }
         o2.push(Math.sqrt(Math.max(0,s/P.n))*Math.sqrt(252)*100); }
-      return {lines:[{data:o2,color:ind.color}], fmt:x=>x.toFixed(0)+'%'}; }
+      return {lines:[{data:o2,color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D0)+'%'}; }
     case 'chaikinv': { const hl=c.map((x,i)=>h[i]-l[i]); const e=TA.ema(hl,P.n);
-      return {lines:[{data:e.map((x,i)=>(i>=P.n&&e[i-P.n])?(x/e[i-P.n]-1)*100:null),color:ind.color}], zero:true, fmt:x=>x.toFixed(0)+'%'}; }
-    case 'linslope': return {lines:[{data:TAX.linreg(c,P.n),color:ind.color}], zero:true, fmt:x=>x.toFixed(2)+'%'};
+      return {lines:[{data:e.map((x,i)=>(i>=P.n&&e[i-P.n])?(x/e[i-P.n]-1)*100:null),color:ind.color}], zero:true, fmt:x=>x.toLocaleString('id-ID', _D0)+'%'}; }
+    case 'linslope': return {lines:[{data:TAX.linreg(c,P.n),color:ind.color}], zero:true, fmt:x=>x.toLocaleString('id-ID', _D2)+'%'};
     case 'ad': { const o2=[0];
       for(let i=1;i<c.length;i++){ const H=h[i],L=l[i]; const mfm=(H!==L)?((c[i]-L)-(H-c[i]))/(H-L):0;
         o2.push(o2[i-1]+mfm*(v[i]||0)); }
-      return {lines:[{data:o2.map(x=>x/1e6),color:ind.color}], fmt:x=>x.toFixed(0)+' M'}; }
+      return {lines:[{data:o2.map(x=>x/1e6),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D0)+' M'}; }
 
-    case 'fpe':  return {lines:[{data:fundRatio(D.dates,'pe'),color:ind.color}], fmt:x=>x.toFixed(1)+'×'};
-    case 'fpbv': return {lines:[{data:fundRatio(D.dates,'pb'),color:ind.color}], fmt:x=>x.toFixed(2)+'×'};
-    case 'froe': return {lines:[{data:fundStep(D.dates,'roe'),color:ind.color}], fmt:x=>x.toFixed(1)+'%'};
+    case 'fpe':  return {lines:[{data:fundRatio(D.dates,'pe'),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D1)+'×'};
+    case 'fpbv': return {lines:[{data:fundRatio(D.dates,'pb'),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D2)+'×'};
+    case 'froe': return {lines:[{data:fundStep(D.dates,'roe'),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D1)+'%'};
     case 'feps': return {lines:[{data:fundStep(D.dates,'eps'),color:ind.color}]};
-    case 'fder': return {lines:[{data:fundStep(D.dates,'der'),color:ind.color}], fmt:x=>x.toFixed(2)+'×'};
+    case 'fder': return {lines:[{data:fundStep(D.dates,'der'),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D2)+'×'};
 
-    // Net asing resmi bursa dalam rupiah.
     case 'fflow': { const m={}; arusAsing(active).forEach(x=>m[x.date]=x.net);
-      return {bars:{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null)}, fmt:x=>x.toFixed(0)+'M', zero:true}; }
+      return {bars:{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null)}, fmt:x=>x.toLocaleString('id-ID', _D0)+'M', zero:true}; }
     case 'fcum': { const m={}; let s=0; arusAsing(active).forEach(x=>{s+=x.net; m[x.date]=s;});
-      return {lines:[{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null),color:ind.color}], fmt:x=>x.toFixed(0)+'M', zero:true}; }
+      return {lines:[{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D0)+'M', zero:true}; }
+    case 'bval': { const F=(typeof FLOWDATA!=='undefined')?FLOWDATA[active]:null;
+      const m={}; if(F) F.daily.forEach(d=>{ let n=0; d.brokers.forEach(b=>n+=b.bval-b.sval); m[d.date]=n; });
+      return {bars:{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null)}, fmt:x=>x.toLocaleString('id-ID', _D0)+'M', zero:true}; }
 
-    case 'vol':  return {bars:{data:v, byDir:true}, fmt:v=>v>=1e12?(v/1e12).toFixed(1)+'T':v>=1e9?(v/1e9).toFixed(1)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':Math.round(v)};
-    case 'rsi':  return {lines:[{data:TA.rsi(c,P.n),color:ind.color}], range:[0,100], levels:[30,70]};
+    case 'vol':  return {bars:{data:v, byDir:true}, fmt:v=>fmtVol(v)};
+    case 'rsi':  return {lines:[{data:T.rsi(c,P.n),color:ind.color}], range:[0,100], levels:[30,70], fmt:v=>v.toLocaleString('id-ID', _D1)};
     case 'macd': {
-      const m=TA.macd(c,P.f,P.s,P.g);
-      return {hist:{data:m.hist}, lines:[{data:m.line,color:'#4d9fff'},{data:m.signal,color:'#e0a940'}], zero:true};
+      const m=T.macd(c,P.f,P.s,P.g);
+      return {hist:{data:m.hist}, lines:[{data:m.line,color:'#4d9fff'},{data:m.signal,color:'#e0a940'}], zero:true, fmt:v=>v.toLocaleString('id-ID', Math.abs(v)>=100?_D1:_D2)};
     }
     case 'atr': {
       const a=TA.atr(h,l,c,P.n);
-      return {lines:[{data:a.map((x,i)=>x==null||!c[i]?null:x/c[i]*100),color:ind.color}], fmt:v=>v.toFixed(2)+'%'};
+      return {lines:[{data:a.map((x,i)=>x==null||!c[i]?null:x/c[i]*100),color:ind.color}], fmt:v=>v.toLocaleString('id-ID', _D2)+'%'};
     }
     case 'stoch': {
-      const s=TA.stochastic(h,l,c,P.n,P.d);
-      return {lines:[{data:s.k,color:ind.color},{data:s.d,color:'#e0a940'}], range:[0,100], levels:[20,80]};
+      const s=T.stochastic(h,l,c,P.n,P.d);
+      return {lines:[{data:s.k,color:ind.color},{data:s.d,color:'#e0a940'}], range:[0,100], levels:[20,80], fmt:v=>v.toLocaleString('id-ID', _D1)};
     }
     case 'obv': {
       const o=[0];
       for(let i=1;i<c.length;i++){const vv=v[i]||0; o.push(o[i-1]+(c[i]>c[i-1]?vv:c[i]<c[i-1]?-vv:0));}
-      return {lines:[{data:o.map(x=>x/1e6),color:ind.color}], fmt:v=>v.toFixed(0)+' M'};
+      return {lines:[{data:o.map(x=>x/1e6),color:ind.color}], fmt:v=>v.toLocaleString('id-ID', _D0)+' M'};
     }
   }
   return {};
@@ -7603,22 +8026,30 @@ function AvChart(canvas, opts) {
   const S = {
     data: null, i0: 0, i1: 0,
     yMin: null, yMax: null, yManual: false,
-    type: 'area', logY: false,
+    type: 'candle', logY: false,
     inds: [], seq: 1, cacheKey: null, cache: {},
     cross: null, drag: null, dpr: 1,
     legendOpen: true, hits: [],
-    tool: null, draws: [], drawing: null, sel: -1, dobj: null, color: '#e0a940', objDrag: null,
+    tool: null, draws: [], drawing: null, sel: null, dobj: null, color: '#e0a940', objDrag: null,
+    dead: false,
     onInfo: (opts && opts.onInfo) || null,
     onInds: (opts && opts.onInds) || null,
+    onDraws: (opts && opts.onDraws) || null,
+    onGear: (opts && opts.onGear) || null,
   };
+  const emitDraws = r => { if (!S.dead && S.onDraws) { try { S.onDraws(r); } catch (e) { console.warn('draws:', e); } } };
   const CLR = {
     get bg() { return getTerminalChartTheme().bg; },
     get grid() { return getTerminalChartTheme().grid; },
     get axis() { return getTerminalChartTheme().axis; },
     get text() { return getTerminalChartTheme().muted; },
     get textHi() { return getTerminalChartTheme().text; },
-    up:'#22c98d', dn:'#ff5c72', upFill:'rgba(34,201,141,.85)', dnFill:'rgba(255,92,114,.85)',
-    volUp:'rgba(34,201,141,.72)', volDn:'rgba(255,92,114,.72)',
+    get up() { return getTerminalChartTheme().up; },
+    get dn() { return getTerminalChartTheme().dn; },
+    get upFill() { return getTerminalChartTheme().up; },
+    get dnFill() { return getTerminalChartTheme().dn; },
+    get volUp() { return getTerminalChartTheme().volUp; },
+    get volDn() { return getTerminalChartTheme().volDn; },
     get cross() { return getTerminalChartTheme().cross; },
     get tag() { return getTerminalChartTheme().tag; },
     get lvl() { return getTerminalChartTheme().level; },
@@ -7702,12 +8133,13 @@ function AvChart(canvas, opts) {
     const is1D = S.data && S.data.is1D;
     const minI0 = is1D ? (S.data.bufLen || 0) : - (S.i1 - S.i0) * 0.05;
     let span = S.i1 - S.i0;
-    const maxSpan = is1D ? (n - (S.data.bufLen || 0)) : Math.max(10, n);
+    const maxSpan = is1D ? (n - (S.data.bufLen || 0)) : Math.max(10, Math.round(n * 1.08));
     span = Math.max(5, Math.min(maxSpan, span));
     if (S.i0 < minI0) S.i0 = minI0;
     if (S.i0 > n - 2) S.i0 = n - 2;
     S.i1 = S.i0 + span;
-    if (S.i1 > n + span * 0.05) { S.i1 = n + span * 0.05; S.i0 = S.i1 - span; }
+    const maxI1 = is1D ? (n + span * 0.05) : (n + Math.max(3, span * 0.08));
+    if (S.i1 > maxI1) { S.i1 = maxI1; S.i0 = S.i1 - span; }
   }
 
   const fmtP = v => v == null ? '—' : (typeof v !== 'number' || !isFinite(v)) ? String(v) : (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('id-ID') : v.toFixed(v < 10 ? 2 : 0));
@@ -7742,9 +8174,9 @@ function AvChart(canvas, opts) {
     const D = S.data; if (!D) return;
     // === RESPONSIVE VARIABEL (AvChart draw) ===
     const isMobileView = typeof window !== 'undefined' && window.innerWidth <= 768;
-    const fontBase = isMobileView ? 9 : 10;
-    const fontBoldSize = isMobileView ? 9.5 : 10;
-    const FONT = `${fontBase}px "system-ui",system-ui`;
+    const fontBase = isMobileView ? 10 : 11;
+    const fontBoldSize = isMobileView ? 10 : 11;
+    const FONT = `${fontBase}px Inter, system-ui, sans-serif`;
     const FONT_BOLD = `700 ${fontBoldSize}px "system-ui",system-ui`;
     const FONT_SEMI = `600 ${fontBoldSize}px "system-ui",system-ui`;
     const LH = isMobileView ? 12 : 14;
@@ -7780,7 +8212,6 @@ function AvChart(canvas, opts) {
     for (let i = lastVis; i >= Math.floor(S.i0) - stepI; i -= stepI) {
       if (i < 0 || i >= D.dates.length) continue;
       const x = xAt(i); if (x < PAD.l || x > W() - PAD.r) continue;
-      ctx.strokeStyle = CLR.grid; ctx.beginPath(); ctx.moveTo(x, pp.top); ctx.lineTo(x, bottom); ctx.stroke();
       ctx.fillStyle = CLR.text; ctx.fillText(fmtD(D.dates[i]), x, H() - PAD.b / 2);
     }
 
@@ -7801,10 +8232,12 @@ function AvChart(canvas, opts) {
         const h = (D.high && D.high[i] != null && D.high[i] > 0) ? Math.max(D.high[i], o, c) : Math.max(o, c);
         const l = (D.low && D.low[i] != null && D.low[i] > 0) ? Math.min(D.low[i], o, c) : Math.min(o, c);
 
-        const up = (o != null ? c >= o : (i > 0 ? c >= D.close[i - 1] : true));
+        const up = (o != null && c !== o) ? (c > o) : (i > 0 ? c >= D.close[i - 1] : true);
         ctx.strokeStyle = up ? CLR.up : CLR.dn; ctx.fillStyle = up ? CLR.upFill : CLR.dnFill;
 
-        const cxInt = Math.round(x) + 0.5;
+        const bxInt = Math.round(x - body / 2);
+        const bwInt = Math.max(2, Math.round(body));
+        const cxInt = bxInt + Math.floor(bwInt / 2) + 0.5;
         const wickY1 = Math.round(yAt(h));
         const wickY2 = Math.round(yAt(l));
         ctx.beginPath();
@@ -7815,8 +8248,6 @@ function AvChart(canvas, opts) {
         const y1 = Math.round(yAt(Math.max(o, c)));
         const y2 = Math.round(yAt(Math.min(o, c)));
         const bodyH = Math.max(2, Math.abs(y2 - y1));
-        const bxInt = Math.round(x - body / 2);
-        const bwInt = Math.max(2, Math.round(body));
 
         ctx.fillRect(bxInt, y1, bwInt, bodyH);
       }
@@ -7926,6 +8357,120 @@ function AvChart(canvas, opts) {
       });
     });
 
+    /* ---------- objek gambar pengguna ----------
+       Koordinat disimpan sebagai (indeks bar, harga) sehingga gambar ikut
+       bergeser dan menskala saat chart di-pan atau di-zoom. Objek bisa
+       dipilih, digeser, dan titik pegangannya ditarik untuk mengubah bentuk. */
+    const dAll = S.drawing ? S.draws.concat([S.drawing]) : S.draws;
+    dAll.forEach((g, gi) => {
+      const P = g.pts.map(q => ({ x: xAt(q.i), y: yAt(q.p) }));
+      const col = g.color || '#e0a940';
+      const isSel = (gi === S.sel && g !== S.drawing);
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = isSel ? 2.2 : 1.6;
+      const seg = (A, B) => { ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); };
+      const extend = (A, B, k) => ({ x: A.x + (B.x - A.x) * k, y: A.y + (B.y - A.y) * k });
+      const T2 = g.type;
+
+      if (T2 === 'trend' || T2 === 'measure' || T2 === 'arrow') {
+        if (P.length < 2) return;
+        seg(P[0], P[1]);
+        if (T2 === 'arrow') {
+          const ang = Math.atan2(P[1].y - P[0].y, P[1].x - P[0].x), s = 9;
+          ctx.beginPath(); ctx.moveTo(P[1].x, P[1].y);
+          ctx.lineTo(P[1].x - s * Math.cos(ang - .4), P[1].y - s * Math.sin(ang - .4));
+          ctx.lineTo(P[1].x - s * Math.cos(ang + .4), P[1].y - s * Math.sin(ang + .4));
+          ctx.closePath(); ctx.fill();
+        }
+        if (T2 === 'measure') {
+          const p0 = g.pts[0].p;
+          const hasPct = typeof p0 === 'number' && isFinite(p0) && p0 !== 0;
+          const dp = hasPct ? (g.pts[1].p / p0 - 1) * 100 : 0;
+          const db = Math.round(g.pts[1].i - g.pts[0].i);
+          const lbl = hasPct ? `${dp > 0 ? '+' : ''}${dp.toFixed(2).replace('.',',')}% · ${db} bar` : `— · ${db} bar`;
+          ctx.font = '10px "IBM Plex Mono",monospace';
+          const w = ctx.measureText(lbl).width + 10;
+          ctx.fillStyle = CLR.tag; ctx.fillRect(P[1].x + 6, P[1].y - 8, w, 16);
+          ctx.fillStyle = dp >= 0 ? CLR.up : CLR.dn; ctx.textAlign = 'left'; ctx.fillText(lbl, P[1].x + 11, P[1].y);
+        }
+      } else if (T2 === 'ray') {
+        if (P.length < 2) return; seg(P[0], extend(P[0], P[1], 500));
+      } else if (T2 === 'hline') {
+        ctx.beginPath(); ctx.moveTo(PAD.l, P[0].y); ctx.lineTo(W() - PAD.r, P[0].y); ctx.stroke();
+      } else if (T2 === 'hray') {
+        ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(W() - PAD.r, P[0].y); ctx.stroke();
+      } else if (T2 === 'vline') {
+        ctx.beginPath(); ctx.moveTo(P[0].x, pp.top); ctx.lineTo(P[0].x, pp.top + pp.h); ctx.stroke();
+      } else if (T2 === 'rect' || T2 === 'range') {
+        if (P.length < 2) return;
+        ctx.globalAlpha = .12; ctx.fillRect(P[0].x, P[0].y, P[1].x - P[0].x, P[1].y - P[0].y); ctx.globalAlpha = 1;
+        ctx.strokeRect(P[0].x, P[0].y, P[1].x - P[0].x, P[1].y - P[0].y);
+        if (T2 === 'range') {
+          const p0 = g.pts[0].p;
+          const hasPct = typeof p0 === 'number' && isFinite(p0) && p0 !== 0;
+          const dp = hasPct ? (g.pts[1].p / p0 - 1) * 100 : 0;
+          const db = Math.abs(Math.round(g.pts[1].i - g.pts[0].i));
+          const lbl = hasPct ? `${dp > 0 ? '+' : ''}${dp.toFixed(2).replace('.',',')}% · ${db} bar` : `— · ${db} bar`;
+          ctx.font = '10px "IBM Plex Mono",monospace'; ctx.textAlign = 'center';
+          ctx.fillStyle = dp >= 0 ? CLR.up : CLR.dn;
+          ctx.fillText(lbl, (P[0].x + P[1].x) / 2, Math.min(P[0].y, P[1].y) - 6);
+        }
+      } else if (T2 === 'ellipse') {
+        if (P.length < 2) return;
+        const cx = (P[0].x + P[1].x) / 2, cy = (P[0].y + P[1].y) / 2;
+        ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(P[1].x - P[0].x) / 2, Math.abs(P[1].y - P[0].y) / 2, 0, 0, 7);
+        ctx.globalAlpha = .12; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      } else if (T2 === 'tri') {
+        if (P.length < 3) { if (P.length > 1) seg(P[0], P[1]); return; }
+        ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(P[1].x, P[1].y); ctx.lineTo(P[2].x, P[2].y); ctx.closePath();
+        ctx.globalAlpha = .12; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      } else if (T2 === 'channel') {
+        if (P.length < 3) { if (P.length > 1) seg(P[0], P[1]); return; }
+        const dy = P[2].y - ((P[0].y + P[1].y) / 2);
+        seg(P[0], P[1]);
+        seg({ x: P[0].x, y: P[0].y + dy }, { x: P[1].x, y: P[1].y + dy });
+        ctx.globalAlpha = .08; ctx.beginPath();
+        ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(P[1].x, P[1].y);
+        ctx.lineTo(P[1].x, P[1].y + dy); ctx.lineTo(P[0].x, P[0].y + dy);
+        ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+      } else if (T2 === 'pitch') {
+        if (P.length < 3) { if (P.length > 1) seg(P[0], P[1]); return; }
+        const mid = { x: (P[1].x + P[2].x) / 2, y: (P[1].y + P[2].y) / 2 };
+        seg(P[0], extend(P[0], mid, 60));
+        const d = { x: mid.x - P[0].x, y: mid.y - P[0].y };
+        [P[1], P[2]].forEach(Q => seg(Q, { x: Q.x + d.x * 60, y: Q.y + d.y * 60 }));
+      } else if (T2 === 'fib' || T2 === 'fibext') {
+        if (P.length < 2) return;
+        const lv = T2 === 'fib' ? [0, .236, .382, .5, .618, .786, 1]
+                                : [0, .618, 1, 1.272, 1.618, 2, 2.618];
+        const p0 = g.pts[0].p, p1 = g.pts[1].p;
+        const anchor = (T2 === 'fibext' && g.pts[2]) ? g.pts[2].p : p0;
+        ctx.font = '9px "IBM Plex Mono",monospace'; ctx.textAlign = 'left';
+        const xa = Math.min(P[0].x, P[1].x), xb = Math.max(P[0].x, P[1].x);
+        lv.forEach(f => {
+          const pv = (T2 === 'fib') ? p0 + (p1 - p0) * f : anchor + (p1 - p0) * f;
+          const y = yAt(pv);
+          ctx.globalAlpha = .55; ctx.beginPath(); ctx.moveTo(xa, y); ctx.lineTo(T2 === 'fibext' ? W() - PAD.r : xb, y); ctx.stroke(); ctx.globalAlpha = 1;
+          ctx.fillText((f * 100).toFixed(1).replace('.',',')+'%', (T2 === 'fibext' ? W() - PAD.r : xb) + 4, y);
+        });
+      } else if (T2 === 'brush') {
+        ctx.beginPath(); P.forEach((q, k) => k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.stroke();
+      } else if (T2 === 'text') {
+        ctx.font = '12px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText(g.text || '', P[0].x + 4, P[0].y);
+      }
+      ctx.lineWidth = 1;
+
+      /* handle bila objek terpilih — bisa diseret untuk menyetel ulang */
+      if (isSel) {
+        const hp = (T2 === 'brush') ? [P[0], P[P.length - 1]] : P;
+        hp.forEach(q => {
+          ctx.fillStyle = '#0a0b0d'; ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.rect(q.x - 4, q.y - 4, 8, 8); ctx.fill(); ctx.stroke();
+        });
+        ctx.lineWidth = 1;
+      }
+    });
+
     ctx.restore();
 
     /* garis harga terakhir */
@@ -7971,13 +8516,25 @@ function AvChart(canvas, opts) {
       if (!s.levels) {
         [hi, lo].forEach(v => { ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText((s.fmt ? s.fmt(v) : fmtP(v)), W() - PAD.r + 7, yAtIn(v, pn, lo, hi) + (v === hi ? 6 : -6)); });
       }
+      if (s.zero && !(s.levels && s.levels.includes(0))) {
+        const y0 = yAtIn(0, pn, lo, hi);
+        if (y0 >= pn.top && y0 <= pn.top + pn.h) {
+          ctx.strokeStyle = CLR.lvl; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(PAD.l, y0); ctx.lineTo(W() - PAD.r, y0); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText('0', W() - PAD.r + 7, y0);
+        }
+      }
       ctx.save();
       ctx.beginPath(); ctx.rect(PAD.l, pn.top - 2, plotW(), pn.h + 4); ctx.clip();
       // batang
       if (s.bars) for (let i = a; i <= b; i++) {
         const v = s.bars.data[i]; if (v == null) continue;
         const x = xAt(i); if (x < PAD.l - bw || x > W() - PAD.r + bw) continue;
-        const up = i > 0 ? D.close[i] >= D.close[i - 1] : true;
+        const cBar = D.close[i];
+        const oBar = (D.open && D.open[i] != null && D.open[i] > 0) ? D.open[i] : null;
+        const up = (oBar != null && cBar != null && cBar !== oBar)
+          ? (cBar > oBar)
+          : (i > 0 && cBar != null && D.close[i - 1] != null ? cBar >= D.close[i - 1] : true);
         const y0 = yAtIn(0, pn, lo, hi), y1 = yAtIn(v, pn, lo, hi);
         ctx.fillStyle = s.bars.byDir ? (up ? CLR.volUp : CLR.volDn) : 'rgba(77,159,255,.4)';
         ctx.fillRect(x - body / 2, Math.min(y0, y1), body, Math.abs(y1 - y0));
@@ -7991,13 +8548,15 @@ function AvChart(canvas, opts) {
       }
       (s.lines || []).forEach(ln => {
         if (!Array.isArray(ln.data)) return;
-        ctx.strokeStyle = ln.color; ctx.lineWidth = 1.3; ctx.beginPath(); let st = false;
+        ctx.strokeStyle = ln.color; ctx.lineWidth = 1.3;
+        if (ln.dash) ctx.setLineDash(ln.dash);
+        ctx.beginPath(); let st = false;
         for (let i = a; i <= b; i++) {
           const v = ln.data[i]; if (v == null) { st = false; continue; }
           const px = xAt(i), py = yAtIn(v, pn, lo, hi);
           if (!st) { ctx.moveTo(px, py); st = true; } else ctx.lineTo(px, py);
         }
-        ctx.stroke(); ctx.lineWidth = 1;
+        ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
       });
       ctx.restore();
       pn._lo = lo; pn._hi = hi;
@@ -8044,90 +8603,187 @@ function AvChart(canvas, opts) {
       };
     }
     /* ---------- legend indikator DI DALAM kanvas ----------
-       Sebelumnya legend berupa baris HTML di atas kanvas, sehingga makin
-       banyak indikator makin turun chartnya. Sekarang digambar melayang
-       di atas panel harga dan bisa dilipat.                              */
+       Digambar melayang di atas panel harga dan sub-pane, adaptif tema
+       terang/gelap, mendukung desktop & mobile, serta ikon gear parameter. */
     S.hits = [];
     const pri = S.inds.filter(x => IND_DEFS[x.type].pane === 'price');
+    const hidSubs = S.inds.filter(x => !x.on && IND_DEFS[x.type].pane === 'sub');
+    const topInds = pri.concat(hidSubs);
     const vmap = {};
     if (info && info.inds) info.inds.forEach(x => vmap[x.id] = x);
-    const x0 = PAD.l + 6;
+    const isLightTheme = typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme === 'light';
+    const legBg = isLightTheme ? 'rgba(255,255,255,0.86)' : 'rgba(14,26,20,0.82)';
+    const indDispLabel = ind => {
+      const d = IND_DEFS[ind.type];
+      if (isMobileView && d && d.abbr) {
+        const ps = d.p.map(x => ind.params[x.k]).join(' ');
+        return d.abbr + (ps ? ' ' + ps : '');
+      }
+      const v = vmap[ind.id];
+      return v ? v.label : indLabel(ind);
+    };
+    const indHasParams = ind => {
+      const d = IND_DEFS[ind.type];
+      return !!(d && Array.isArray(d.p) && d.p.length > 0);
+    };
+    const legOff = 50;   // geser kanan agar tidak menempel pada toolbar alat gambar
+    const x0 = PAD.l + 6 + legOff;
     let ly = PAD.t + 9;
-    const iconSize = isMobileView ? 20 : 15;
+    const iconSize = isMobileView ? 18 : 15;
     const icon = (t, x, y, act, id, col) => {
-      ctx.fillStyle = col || 'rgba(232,234,237,.45)'; ctx.textAlign = 'left';
+      ctx.fillStyle = col || CLR.text; ctx.textAlign = 'left';
       ctx.fillText(t, x, y);
       S.hits.push({ x: x - 3, y: y - (isMobileView ? 9 : 7), w: iconSize, h: isMobileView ? 18 : 14, act, id });
       return x + iconSize;
     };
-    if (false && !isMobileView && S.inds.length) {
+    if (topInds.length) {
+      ctx.font = FONT;
       if (!S.legendOpen) {
-        const lbl = S.inds.length + ' indikator';
+        const lbl = topInds.length + ' indikator';
         const w = ctx.measureText(lbl).width;
-        ctx.fillStyle = 'rgba(17,19,24,.82)'; ctx.fillRect(x0 - 5, ly - 8, w + 46, 16);
-        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(lbl, x0 + 13, ly);
+        const showMgr = !isMobileView && !!S.onManage;
+        const boxW = Math.min(w + (showMgr ? 46 : 26), plotW() - 4 - legOff);
+        ctx.fillStyle = legBg; ctx.fillRect(x0 - 5, ly - 8, boxW, 16);
+        ctx.strokeStyle = CLR.axis; ctx.lineWidth = 1; ctx.strokeRect(x0 - 5, ly - 8, boxW, 16);
         icon('\u203A', x0, ly, 'collapse', null, CLR.textHi);
-        icon('\u2699', x0 + w + 20, ly, 'manage', null);
+        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(lbl, x0 + 13, ly);
+        if (showMgr) icon('\u2699', x0 + w + 20, ly, 'manage', null);
       } else {
-        // latar semi-transparan supaya teks terbaca di atas candle
-        const rowW = ind2 => {
-          const v = vmap[ind2.id], nm = v ? v.label : indLabel(ind2);
-          const vals = v ? v.vals.filter(z => z != null).slice(0, 4).join(' ') : '';
-          return 26 + ctx.measureText(nm).width + ctx.measureText(vals).width + 30;
-        };
-        let mw = 13 + ctx.measureText(S.inds.length + ' indikator').width + 22;
-        pri.forEach(z => { mw = Math.max(mw, rowW(z)); });
-        ctx.fillStyle = 'rgba(17,19,24,.78)';
-        ctx.fillRect(x0 - 6, ly - 9, mw + 10, LH * (pri.length + 1) + 4);
-        icon('\u2039', x0, ly, 'collapse', null, CLR.textHi);
-        ctx.fillStyle = CLR.text; ctx.textAlign = 'left';
-        ctx.fillText(S.inds.length + ' indikator', x0 + 13, ly);
-        icon('\u2699', x0 + 13 + ctx.measureText(S.inds.length + ' indikator').width + 7, ly, 'manage', null);
-        ly += LH;
-        pri.forEach(ind => {
+        const maxBoxW = Math.max(80, plotW() - 4 - legOff);
+        const rows = topInds.map(ind => {
           const v = vmap[ind.id];
-          const nm = v ? v.label : indLabel(ind);
-          const vals = v ? v.vals.filter(z => z != null).slice(0, 4).join(' ') : '';
-          ctx.globalAlpha = ind.on ? 1 : .42;
-          ctx.fillStyle = ind.color; ctx.fillRect(x0, ly - 1, 9, 2);
-          ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(nm, x0 + 14, ly);
+          const nm = indDispLabel(ind);
+          const hasP = indHasParams(ind);
+          const iconsW = (hasP ? 3 : 2) * iconSize;
+          let vals = v ? v.vals.filter(z => z != null).slice(0, isMobileView ? 3 : 4).join(' ') : '';
           const wn = ctx.measureText(nm).width;
-          ctx.fillStyle = CLR.textHi; ctx.fillText(vals, x0 + 20 + wn, ly);
-          const wv = ctx.measureText(vals).width;
-          let ix = x0 + 26 + wn + wv;
+          let wv = vals ? ctx.measureText(vals).width : 0;
+          if (vals && (26 + wn + wv + iconsW > maxBoxW - 10)) { vals = ''; wv = 0; }
+          const rowW = 26 + wn + (vals ? wv + 6 : 0) + iconsW;
+          return { ind, nm, hasP, vals, wn, wv, rowW };
+        });
+        const hdrLbl = topInds.length + ' indikator';
+        let mw = 13 + ctx.measureText(hdrLbl).width + (S.onManage ? 24 : 8);
+        rows.forEach(r => { mw = Math.max(mw, r.rowW); });
+        const boxW = Math.min(mw + 10, maxBoxW);
+        const boxH = LH * (rows.length + 1) + 4;
+        ctx.fillStyle = legBg; ctx.fillRect(x0 - 6, ly - 9, boxW, boxH);
+        ctx.strokeStyle = CLR.axis; ctx.lineWidth = 1; ctx.strokeRect(x0 - 6, ly - 9, boxW, boxH);
+        icon('\u2039', x0, ly, 'collapse', null, CLR.textHi);
+        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(hdrLbl, x0 + 13, ly);
+        if (S.onManage) icon('\u2699', x0 + 13 + ctx.measureText(hdrLbl).width + 7, ly, 'manage', null);
+        ly += LH;
+        rows.forEach(r => {
+          const ind = r.ind;
+          ctx.globalAlpha = ind.on ? 1 : .48;
+          ctx.fillStyle = ind.color; ctx.fillRect(x0, ly - 1, 9, 2);
+          ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(r.nm, x0 + 14, ly);
+          let ix = x0 + 20 + r.wn;
+          if (r.vals) {
+            ctx.fillStyle = CLR.textHi; ctx.fillText(r.vals, ix, ly);
+            ix += r.wv + 6;
+          }
           ix = icon(ind.on ? '\u25C9' : '\u25CB', ix, ly, 'eye', ind.id);
-          ix = icon('\u2715', ix, ly, 'del', ind.id);
+          if (r.hasP) ix = icon('\u2699', ix, ly, 'gear', ind.id);
+          icon('\u2715', ix, ly, 'del', ind.id);
           ctx.globalAlpha = 1;
           ly += LH;
         });
       }
     }
 
-    /* label indikator di panel masing-masing */
-    if (!isMobileView) {
-      PN.slice(1).forEach(pn => {
-        const ind = pn.ind, v = vmap[ind.id];
-        const nm = v ? v.label : indLabel(ind);
-        const vals = v ? v.vals.filter(z => z != null).slice(0, 4).join(' ') : '';
-        const y = pn.top + 9;
-        ctx.globalAlpha = ind.on ? 1 : .42;
-        ctx.font = FONT;
-        const wLbl = 32 + ctx.measureText(nm).width + ctx.measureText(vals).width + 30;
-        ctx.fillStyle = 'rgba(17,19,24,.78)'; ctx.fillRect(PAD.l, y - 9, wLbl, 17);
-        ctx.fillStyle = ind.color; ctx.fillRect(PAD.l + 6, y - 1, 9, 2);
-        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.font = FONT;
-        ctx.fillText(nm, PAD.l + 20, y);
-        const wn = ctx.measureText(nm).width;
-        ctx.fillStyle = CLR.textHi; ctx.fillText(vals, PAD.l + 26 + wn, y);
-        const wv = ctx.measureText(vals).width;
-        let ix = PAD.l + 32 + wn + wv;
-        ix = icon(ind.on ? '\u25C9' : '\u25CB', ix, y, 'eye', ind.id);
-        icon('\u2715', ix, y, 'del', ind.id);
-        ctx.globalAlpha = 1;
-      });
-    }
+    /* label indikator di panel masing-masing (desktop & mobile) */
+    PN.slice(1).forEach(pn => {
+      const ind = pn.ind, v = vmap[ind.id];
+      const nm = indDispLabel(ind);
+      const hasP = indHasParams(ind);
+      const iconsW = (hasP ? 3 : 2) * iconSize;
+      ctx.font = FONT;
+      let vals = v ? v.vals.filter(z => z != null).slice(0, isMobileView ? 3 : 4).join(' ') : '';
+      const wn = ctx.measureText(nm).width;
+      let wv = vals ? ctx.measureText(vals).width : 0;
+      const maxChipW = Math.max(80, plotW() - 4 - legOff);
+      if (vals && (32 + wn + wv + iconsW > maxChipW - 8)) { vals = ''; wv = 0; }
+      const y = pn.top + 9;
+      const wLbl = Math.min(26 + wn + (vals ? wv + 6 : 0) + iconsW + 4, maxChipW);
+      ctx.globalAlpha = ind.on ? 1 : .48;
+      ctx.fillStyle = legBg; ctx.fillRect(PAD.l + legOff, y - 9, wLbl, 17);
+      ctx.strokeStyle = CLR.axis; ctx.lineWidth = 1; ctx.strokeRect(PAD.l + legOff, y - 9, wLbl, 17);
+      ctx.fillStyle = ind.color; ctx.fillRect(PAD.l + legOff + 6, y - 1, 9, 2);
+      ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(nm, PAD.l + legOff + 20, y);
+      let ix = PAD.l + legOff + 26 + wn;
+      if (vals) {
+        ctx.fillStyle = CLR.textHi; ctx.fillText(vals, ix, y);
+        ix += wv + 6;
+      }
+      ix = icon(ind.on ? '\u25C9' : '\u25CB', ix, y, 'eye', ind.id);
+      if (hasP) ix = icon('\u2699', ix, y, 'gear', ind.id);
+      icon('\u2715', ix, y, 'del', ind.id);
+      ctx.globalAlpha = 1;
+    });
 
     if (S.onInfo) S.onInfo(info);
+  }
+
+  /* ---------- deteksi klik pada objek gambar ---------- */
+  function segDist(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+    let t = L ? ((px - x1) * dx + (py - y1) * dy) / L : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+  function drawHit(mx, my) {
+    const pp2 = pricePane(), TOL = 7;
+    for (let gi = S.draws.length - 1; gi >= 0; gi--) {   // yang di atas menang
+      const g = S.draws[gi];
+      const P = g.pts.map(q => ({ x: xAt(q.i), y: yAt(q.p) }));
+      // pegangan lebih dulu
+      for (let k = 0; k < P.length; k++)
+        if (Math.abs(mx - P[k].x) <= 6 && Math.abs(my - P[k].y) <= 6) return { gi, handle: k };
+      const T = g.type;
+      let ok = false;
+      if (T === 'hline') ok = Math.abs(my - P[0].y) <= TOL;
+      else if (T === 'vline') ok = Math.abs(mx - P[0].x) <= TOL;
+      else if (T === 'hray') ok = Math.abs(my - P[0].y) <= TOL && mx >= P[0].x - TOL;
+      else if (T === 'text') ok = Math.abs(my - P[0].y) <= 10 && mx >= P[0].x - 4 && mx <= P[0].x + 120;
+      else if (T === 'brush') { for (let k = 1; k < P.length && !ok; k++) ok = segDist(mx, my, P[k - 1].x, P[k - 1].y, P[k].x, P[k].y) <= TOL; }
+      else if (T === 'rect' || T === 'range' || T === 'ellipse' || T === 'long' || T === 'short') {
+        const x1 = Math.min(P[0].x, P[1].x), x2 = Math.max(P[0].x, P[1].x);
+        const ys = P.map(q => q.y), y1 = Math.min(...ys), y2 = Math.max(...ys);
+        ok = mx >= x1 - TOL && mx <= x2 + TOL && my >= y1 - TOL && my <= y2 + TOL;
+      } else if (T === 'tri' && P.length >= 3) {
+        ok = segDist(mx, my, P[0].x, P[0].y, P[1].x, P[1].y) <= TOL
+          || segDist(mx, my, P[1].x, P[1].y, P[2].x, P[2].y) <= TOL
+          || segDist(mx, my, P[2].x, P[2].y, P[0].x, P[0].y) <= TOL;
+      } else if (T === 'channel' && P.length >= 3) {
+        const dy = P[2].y - ((P[0].y + P[1].y) / 2);
+        ok = segDist(mx, my, P[0].x, P[0].y, P[1].x, P[1].y) <= TOL
+          || segDist(mx, my, P[0].x, P[0].y + dy, P[1].x, P[1].y + dy) <= TOL;
+      } else if (T === 'pitch' && P.length >= 3) {
+        const mid = { x: (P[1].x + P[2].x) / 2, y: (P[1].y + P[2].y) / 2 };
+        const d = { x: mid.x - P[0].x, y: mid.y - P[0].y };
+        ok = segDist(mx, my, P[0].x, P[0].y, P[0].x + d.x * 60, P[0].y + d.y * 60) <= TOL
+          || segDist(mx, my, P[1].x, P[1].y, P[1].x + d.x * 60, P[1].y + d.y * 60) <= TOL
+          || segDist(mx, my, P[2].x, P[2].y, P[2].x + d.x * 60, P[2].y + d.y * 60) <= TOL;
+      } else if (T === 'fib' || T === 'fibext') {
+        const p0 = g.pts[0].p, p1 = g.pts[1].p;
+        const lv = T === 'fib' ? [0, .236, .382, .5, .618, .786, 1] : [0, .618, 1, 1.618, 2.618];
+        const anchor = (T === 'fibext' && g.pts[2]) ? g.pts[2].p : p0;
+        ok = lv.some(f => Math.abs(my - yAt(T === 'fib' ? p0 + (p1 - p0) * f : anchor + (p1 - p0) * f)) <= TOL);
+      } else if (P.length >= 2) {
+        for (let k = 1; k < P.length && !ok; k++) ok = segDist(mx, my, P[k - 1].x, P[k - 1].y, P[k].x, P[k].y) <= TOL;
+        if (!ok && (T === 'ray' || T === 'eline')) {
+          const dx = P[1].x - P[0].x, dy = P[1].y - P[0].y;
+          ok = segDist(mx, my, P[0].x - dx * 300, P[0].y - dy * 300, P[0].x + dx * 300, P[0].y + dy * 300) <= TOL;
+        }
+      }
+      if (ok) return { gi, handle: -1 };
+    }
+    return null;
+  }
+  function defPts(tool, pt) {
+    const d = DRAW_TOOLS.find(t => t.k === tool) || {};
+    return d.need3 ? [pt, { ...pt }, { ...pt }] : [pt, { ...pt }];
   }
 
   function hitAt(x, y) { return S.hits.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h); }
@@ -8137,8 +8793,32 @@ function AvChart(canvas, opts) {
   const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 
   cv.addEventListener('mousedown', e => {
+    if (S.dead) return;
     const p = pos(e);
     if (hitAt(p.x, p.y)) return;          // klik ikon legend, bukan geser
+    if (zoneOf(p.x, p.y) === 'plot') {
+      const pt = { i: iAt(p.x), p: pAt(p.y) };
+      if (S.tool) {
+        if (S.tool === 'text') {
+          const t = prompt('Teks:');
+          if (t && t.trim()) { S.draws.push({ type: 'text', pts: [pt], text: t.trim().slice(0, 200), color: S.color }); S.sel = S.draws.length - 1; draw(); emitDraws('add'); }
+          return;
+        }
+        if (S.tool === 'hline' || S.tool === 'vline') {
+          S.draws.push({ type: S.tool, pts: [pt], color: S.color }); S.sel = S.draws.length - 1; draw(); emitDraws('add'); return;
+        }
+        S.drawing = { type: S.tool, pts: S.tool === 'brush' ? [pt] : defPts(S.tool, pt), color: S.color };
+        return;
+      }
+      const hit = drawHit(p.x, p.y);      // tanpa alat aktif: pilih & sunting
+      if (hit) {
+        S.sel = hit.gi;
+        S.objDrag = { gi: hit.gi, handle: hit.handle, start: pt, moved: false,
+                      orig: S.draws[hit.gi].pts.map(q => ({ ...q })) };
+        cv.style.cursor = 'move'; draw(); return;
+      }
+      if (S.sel != null) { S.sel = null; draw(); }
+    }
     S.drag = { zone: zoneOf(p.x, p.y), x: p.x, y: p.y, i0: S.i0, i1: S.i1, yMin: S.yMin, yMax: S.yMax };
     cv.style.cursor = S.drag.zone === 'price' ? 'ns-resize' : S.drag.zone === 'time' ? 'ew-resize' : 'grabbing';
   });
@@ -8149,12 +8829,56 @@ function AvChart(canvas, opts) {
     if (hit.act === 'collapse') { S.legendOpen = !S.legendOpen; draw(); }
     else if (hit.act === 'manage') { if (S.onManage) S.onManage(); }
     else if (hit.act === 'eye') { const i = S.inds.find(z => z.id === hit.id); if (i) { i.on = !i.on; draw(); if (S.onInds) S.onInds(S.inds); } }
+    else if (hit.act === 'gear') {
+      const i = S.inds.find(z => z.id === hit.id);
+      if (i) {
+        const r = cv.getBoundingClientRect();
+        const anchor = { left: r.left + hit.x, top: r.top + hit.y, width: hit.w, height: hit.h, canvasRect: r };
+        if (S.onGear) S.onGear(i, anchor);
+        else if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.openGear === 'function') {
+          window.AvInd.openGear(i, anchor);
+        }
+      }
+    }
     else if (hit.act === 'del') { S.inds = S.inds.filter(z => z.id !== hit.id); invalidate(); draw(); if (S.onInds) S.onInds(S.inds); }
   });
-  window.addEventListener('mouseup', () => { if (S.drag) { S.drag = null; cv.style.cursor = 'crosshair'; } });
+  function onWinMouseUp() {
+    if (S.dead) return;
+    if (S.drawing) {
+      const G = S.drawing; S.drawing = null;
+      const moved = G.type === 'brush' ? G.pts.length > 2
+        : G.pts.some(q => Math.abs(q.i - G.pts[0].i) > 0.01 || Math.abs(q.p - G.pts[0].p) > 1e-9);
+      if (moved || G.type === 'hray') { S.draws.push(G); S.sel = S.draws.length - 1; emitDraws('add'); }
+      draw();
+    }
+    if (S.objDrag) { const m = S.objDrag.moved; S.objDrag = null; cv.style.cursor = 'crosshair'; if (m) emitDraws('edit'); }
+    if (S.drag) { S.drag = null; cv.style.cursor = 'crosshair'; }
+  }
+  window.addEventListener('mouseup', onWinMouseUp);
   cv.addEventListener('mouseleave', () => { S.cross = null; draw(); });
   cv.addEventListener('mousemove', e => {
+    if (S.dead) return;
     const p = pos(e);
+    if (S.drawing) {
+      const pt = { i: iAt(p.x), p: pAt(p.y) }, G = S.drawing;
+      if (G.type === 'brush') { if (G.pts.length < 2000) G.pts.push(pt); }
+      else if (G.pts.length === 3) {
+        G.pts[1] = pt;
+        G.pts[2] = (G.type === 'channel' || G.type === 'tri')
+          ? { i: G.pts[0].i + (pt.i - G.pts[0].i) / 2, p: Math.min(G.pts[0].p, pt.p) - Math.abs(G.pts[0].p - pt.p) * 0.4 }
+          : { i: pt.i, p: pt.p + (G.pts[0].p - pt.p) * 0.5 };
+      } else G.pts[1] = pt;
+      draw(); return;
+    }
+    if (S.objDrag) {
+      const pt = { i: iAt(p.x), p: pAt(p.y) };
+      const G = S.draws[S.objDrag.gi]; if (!G) return;
+      const di = pt.i - S.objDrag.start.i, dp = pt.p - S.objDrag.start.p;
+      if (S.objDrag.handle >= 0) G.pts[S.objDrag.handle] = pt;
+      else G.pts = S.objDrag.orig.map(q => ({ i: q.i + di, p: q.p + dp }));
+      S.objDrag.moved = true;
+      draw(); return;
+    }
     if (S.drag) {
       const dx = p.x - S.drag.x, dy = p.y - S.drag.y;
       if (S.drag.zone === 'plot') {
@@ -8178,6 +8902,11 @@ function AvChart(canvas, opts) {
       draw(); return;
     }
     if (hitAt(p.x, p.y)) { cv.style.cursor = 'pointer'; S.cross = null; draw(); return; }
+    if (!S.tool && !S.drag) {
+      const hv = drawHit(p.x, p.y);
+      if (hv) { cv.style.cursor = hv.handle >= 0 ? 'nwse-resize' : 'move'; S.cross = null; draw(); return; }
+    }
+    if (barusSentuh()) { S.cross = null; draw(); return; }   // gerakan tiruan sesudah jari dilepas
     S.cross = zoneOf(p.x, p.y) === 'plot' ? p : null;
     cv.style.cursor = zoneOf(p.x, p.y) === 'price' ? 'ns-resize' : zoneOf(p.x, p.y) === 'time' ? 'ew-resize' : 'crosshair';
     draw();
@@ -8188,11 +8917,30 @@ function AvChart(canvas, opts) {
     S.i0 = ia - (ia - S.i0) * f; S.i1 = ia + (S.i1 - ia) * f; clampX(); draw();
   }, { passive: false });
   cv.addEventListener('dblclick', () => { S.yManual = false; autoY(); draw(); });
+  function onWinKeyDown(e) {
+    if (S.dead || !cv.isConnected || cv.offsetParent === null || S.sel == null || !S.draws[S.sel]) return;
+    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    const tg = e.target || {};
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') || tg.isContentEditable) return;
+    e.preventDefault(); S.draws.splice(S.sel, 1); S.sel = null; draw(); emitDraws('delete');
+  }
+  window.addEventListener('keydown', onWinKeyDown);
 
-  let touch = null;
+  /* nilai di layar sentuh: tahan untuk melihat, geser sambil ditahan untuk pindah hari, lepas untuk menutup */
+  let touch = null, jedaTahan = 0;
+  const lihat = (cx, cy) => { const p = pos({ clientX: cx, clientY: cy }); S.cross = zoneOf(p.x, p.y) === 'plot' ? p : null; draw(); };
+  const tutupNilai = () => { clearTimeout(jedaTahan); touch = null; if (S.cross) { S.cross = null; draw(); } };
+  cv.addEventListener('grafik-tahan', e => lihat(e.detail.x, e.detail.y));
+  cv.addEventListener('grafik-lepas', tutupNilai);
   cv.addEventListener('touchstart', e => {
     const r = cv.getBoundingClientRect();
-    if (e.touches.length === 1) touch = { mode: 'pan', x: e.touches[0].clientX - r.left, i0: S.i0, i1: S.i1 };
+    clearTimeout(jedaTahan);
+    if (e.touches.length === 1) {
+      const tx = e.touches[0].clientX - r.left, ty = e.touches[0].clientY - r.top;
+      if (hitAt(tx, ty)) { touch = null; return; }
+      touch = { mode: 'pan', x: tx, y: ty, i0: S.i0, i1: S.i1 };
+      if (!S.tool && !S.drawing) { const t = e.touches[0]; jedaTahan = setTimeout(() => { if (touch && touch.mode === 'pan' && !S.dead) { touch.mode = 'lihat'; lihat(t.clientX, t.clientY); } }, 220); }
+    }
     else if (e.touches.length === 2) {
       const d = Math.abs(e.touches[0].clientX - e.touches[1].clientX);
       touch = { mode: 'pinch', d: Math.max(10, d), mid: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, i0: S.i0, i1: S.i1 };
@@ -8201,6 +8949,8 @@ function AvChart(canvas, opts) {
   cv.addEventListener('touchmove', e => {
     if (!touch) return; e.preventDefault();
     const r = cv.getBoundingClientRect();
+    if (touch.mode === 'lihat') { lihat(e.touches[0].clientX, e.touches[0].clientY); return; }
+    if (touch.mode === 'pan' && Math.hypot(e.touches[0].clientX - r.left - touch.x, e.touches[0].clientY - r.top - touch.y) > 6) clearTimeout(jedaTahan);
     if (touch.mode === 'pan' && e.touches.length === 1) {
       const x = e.touches[0].clientX - r.left, span = touch.i1 - touch.i0;
       const di = -(x - touch.x) / (plotW() / span);
@@ -8212,13 +8962,15 @@ function AvChart(canvas, opts) {
       S.i0 = ia - (ia - touch.i0) * f; S.i1 = ia + (touch.i1 - ia) * f; clampX(); draw();
     }
   }, { passive: false });
-  cv.addEventListener('touchend', () => { touch = null; });
+  cv.addEventListener('touchend', tutupNilai);
+  cv.addEventListener('touchcancel', tutupNilai);
 
   /* ---------- API ---------- */
   function fit(bars) {
     const n = S.data ? S.data.close.length : 0;
     const span = bars ? Math.min(n, bars) : n;
-    S.i1 = n; S.i0 = n - span; S.yManual = false; clampX(); draw();
+    const padR = n > 0 ? Math.max(2, Math.min(4, Math.round(span * 0.03))) : 0;
+    S.i1 = n + padR; S.i0 = n - span; S.yManual = false; clampX(); draw();
   }
   function fit1D(bufLen, totalN) {
     S.i0 = bufLen || 0;
@@ -8229,12 +8981,14 @@ function AvChart(canvas, opts) {
     S.data = D; S.cacheKey = key || String(D.close.length);
     invalidate();
     const n = D.close.length;
-    S.i1 = n; S.i0 = Math.max(0, n - Math.min(n, 180));
+    const span = Math.min(n, 180);
+    const padR = n > 0 ? Math.max(2, Math.min(4, Math.round(span * 0.03))) : 0;
+    S.i1 = n + padR; S.i0 = Math.max(0, n - span);
     S.yManual = false; clampX(); draw();
   }
   function addInd(type, params) {
     const d = IND_DEFS[type]; if (!d) return null;
-    const P = {}; d.p.forEach(x => P[x.k] = (params && params[x.k] != null) ? +params[x.k] : x.def);
+    const P = indClampParams(type, params, null);
     const nMA = S.inds.filter(x => x.type === 'ma' || x.type === 'ema').length;
     const color = (type === 'ma' || type === 'ema') ? MA_COLORS[nMA % MA_COLORS.length] : d.color;
     const ind = { id: 'i' + (S.seq++), type, params: P, on: true, color };
@@ -8252,7 +9006,7 @@ function AvChart(canvas, opts) {
 
   function updateInd(id, params) {
     const x = S.inds.find(z => z.id === id); if (!x) return;
-    Object.keys(params).forEach(k => { const v = parseFloat(params[k]); if (!isNaN(v)) x.params[k] = v; });
+    x.params = indClampParams(x.type, params, x.params);
     invalidate(); draw(); if (S.onInds) S.onInds(S.inds);
   }
   function setAllVisible(v) { S.inds.forEach(x => x.on = v); draw(); if (S.onInds) S.onInds(S.inds); }
@@ -8260,18 +9014,27 @@ function AvChart(canvas, opts) {
     setData, fit, fit1D, draw, addInd, removeInd, toggleInd, clearInds, updateInd, setAllVisible,
     setLegendOpen: v => { S.legendOpen = v; draw(); },
     setTool: t => { S.tool = t; if (t) S.sel = null; draw(); },
-    setColor: c => { S.color = c; if (S.sel != null && S.draws[S.sel]) { S.draws[S.sel].color = c; draw(); } },
-    deleteSelected: () => { if (S.sel != null) { S.draws.splice(S.sel, 1); S.sel = null; draw(); } },
-    clearDraws: () => { S.draws = []; S.drawing = null; S.sel = null; draw(); },
+    setColor: c => { S.color = c; if (S.sel != null && S.draws[S.sel]) { S.draws[S.sel].color = c; draw(); emitDraws('color'); } },
+    deleteSelected: () => { if (S.sel != null && S.draws[S.sel]) { S.draws.splice(S.sel, 1); S.sel = null; draw(); emitDraws('delete'); } },
+    clearDraws: () => { S.draws = []; S.drawing = null; S.sel = null; draw(); emitDraws('clear'); },
+    setDraws: list => { S.draws = Array.isArray(list) ? list : []; S.drawing = null; S.sel = null; S.objDrag = null; draw(); },
     draws: () => S.draws,
     xyOf: pt => ({ x: xAt(pt.i), y: yAt(pt.p) }),
     selected: () => S.sel,
     onManage: f => { S.onManage = f; },
+    onGear: f => { S.onGear = f; },
     inds: () => S.inds,
     setType: t => { S.type = t; draw(); },
     getType: () => S.type,
     setLog: v => { S.logY = v; S.yManual = false; draw(); },
     isLog: () => S.logY,
+    destroy: () => {
+      S.dead = true;
+      window.removeEventListener('mouseup', onWinMouseUp);
+      window.removeEventListener('keydown', onWinKeyDown);
+      window.removeEventListener('resize', draw);
+      if (ro) ro.disconnect();
+    },
     state: S,
   };
 }
@@ -8560,8 +9323,8 @@ function drawPola() {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', mut: '#7a808c' };
   const S = PAT.stats, H = S.horizons;
-  const pc = (v, d = 2) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(d) + '%';
-  const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toFixed(d);
+  const pc = (v, d = 2) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + trNum(v, d) + '%';
+  const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : trNum(v, d);
 
   /* ---------- tabel statistik lintas emiten ---------- */
   if ($('paStats')) {
@@ -8578,12 +9341,15 @@ function drawPola() {
         const col = sig ? (x.excess >= 0 ? C.grn : C.red) : C.mut;
         t += `<td class="v" style="color:${col}">${pc(x.excess)}</td>` +
           `<td class="v" style="color:${x.thin ? C.amb : col}">${x.thin ? '<span class="qt-warn">N kecil</span>' : nf(x.t) + (sig ? '*' : '')}</td>` +
-          `<td class="v" style="color:${x.win >= 50 ? C.grn : C.red}">${x.win.toFixed(0)}%</td>`;
+          `<td class="v" style="color:${x.win >= 50 ? C.grn : C.red}">${x.win.toLocaleString('id-ID', _D0)}%</td>`;
       });
       t += '</tr>';
     });
     t += `<tr class="qt-base"><td class="lt">Baseline (semua hari)</td><td class="v">—</td><td class="v">—</td>` +
-      H.map(h => `<td class="v">${pc(S.base[h].mean)}</td><td class="v">—</td><td class="v">${S.base[h].win.toFixed(0)}%</td>`).join('') + '</tr>';
+      H.map(h => {
+        const baseline = S.base[h];
+        return `<td class="v">${baseline ? pc(baseline.mean) : '—'}</td><td class="v">—</td><td class="v">${baseline ? baseline.win.toLocaleString('id-ID', _D0) + '%' : '—'}</td>`;
+      }).join('') + '</tr>';
     $('paStats').innerHTML = t;
   }
 
@@ -8637,7 +9403,7 @@ function drawPola() {
         ? `<b>${sig.length}</b> kombinasi pola×horizon mencapai |t| ≥ 2: ` + sig.slice(0, 3).map(x => `${x.name} ${x.hz} hari (${pc(x.excess)}, t=${nf(x.t)})`).join('; ') + '.'
         : `<b>Tidak ada</b> yang mencapai |t| ≥ 2 terhadap baseline. Kelebihan return yang muncul masih dalam rentang yang bisa dihasilkan kebetulan.`) + '</p>';
     if (best && worst) {
-      s += `<p><b>Yang paling menjanjikan</b> pada horizon ${H[0]} hari adalah <b>${best.r.name}</b> (${pc(best.x.excess)} di atas baseline, win rate ${best.x.win.toFixed(0)}%, t=${nf(best.x.t)}) — ` +
+      s += `<p><b>Yang paling menjanjikan</b> pada horizon ${H[0]} hari adalah <b>${best.r.name}</b> (${pc(best.x.excess)} di atas baseline, win rate ${best.x.win.toLocaleString('id-ID', _D0)}%, t=${nf(best.x.t)}) — ` +
         `arahnya benar tetapi belum cukup kuat untuk dipakai sendirian. ` +
         `Sebaliknya <b>${worst.r.name}</b> justru bergerak melawan arah yang dijanjikan (${pc(worst.x.excess)}, t=${nf(worst.x.t)}).</p>`;
     }
@@ -8761,7 +9527,7 @@ function drawFundAnalysis(code) {
 
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', mut: '#7a808c' };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const pc = (v, d = 1) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(d) + '%';
+  const pc = (v, d = 1) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + trNum(v, d) + '%';
   const L = F.labels;
   const rev_q = F.rev_q || F.rev || [];
   const ebt_q = F.ebt_q || F.ebt || [];
@@ -8779,7 +9545,7 @@ function drawFundAnalysis(code) {
       if (yoy == null) {                       // kuartal pembanding hilang -> mundur
         for (let k = l.i - 1; k >= 4; k--) {
           const g = fnYoY(arr, k);
-          if (g != null) { yoy = g; yoyLbl = ' <span class="own-cls">' + L[k] + '</span>'; break; }
+          if (g != null) { yoy = g; yoyLbl = ' <span class="own-cls">' + trQ(L[k]) + '</span>'; break; }
         }
       }
       const qoq = fnQoQ(arr, l.i);
@@ -8787,7 +9553,7 @@ function drawFundAnalysis(code) {
       let hit = 0, tot = 0;
       for (let i = 4; i < arr.length; i++) { const g = fnYoY(arr, i); if (g != null) { tot++; if (g > 0) hit++; } }
       return `<tr><td class="lt">${nama}</td>` +
-        `<td class="v">${nf(l.v, 1)}${unit || ''}</td>` +
+        `<td class="v">${unit === ' M' ? _fmtM(l.v) : nf(l.v, 1) + (unit || '')}</td>` +
         `<td class="v" style="color:${yoy == null ? C.mut : yoy >= 0 ? C.grn : C.red}">${pc(yoy)}${yoyLbl}</td>` +
         `<td class="v" style="color:${qoq == null ? C.mut : qoq >= 0 ? C.grn : C.red}">${pc(qoq)}</td>` +
         `<td class="v" style="color:${C.mut}">${tot ? hit + '/' + tot + ' kuartal' : '—'}</td></tr>`;
@@ -8799,7 +9565,7 @@ function drawFundAnalysis(code) {
       row('Ekuitas', F.eq, ' M') + row('Aset', F.as, ' M');
   }
   if ($('faGrowthNote')) $('faGrowthNote').textContent =
-    `Periode terakhir ${F.asof} · ${L[iRev] || '—'} · YoY membandingkan kuartal yang sama tahun lalu (bebas efek musiman); label kecil menandai kuartal lain bila pembandingnya hilang`;
+    `Periode terakhir ${trTgl(F.asof)} · ${trQ(L[iRev]) || '—'} · YoY membandingkan kuartal yang sama tahun lalu (bebas efek musiman); label kecil menandai kuartal lain bila pembandingnya hilang`;
 
   /* ---------- 2. dekomposisi DuPont ---------- */
   if ($('faDupont')) {
@@ -8863,10 +9629,10 @@ function drawFundAnalysis(code) {
         t += `<tr><td class="lt">${nama}</td>` +
           `<td class="v" style="color:${better ? C.grn : C.red}">${nf(me, 2)}${u}</td>` +
           `<td class="v" style="color:${C.amb}">${nf(sub, 2)}${u}</td>` +
-          `<td class="v" style="color:${C.mut}">${nf(sec, 2)}${u}</td>` +
-          `<td class="v" style="color:${C.mut}">${nf(pasar, 2)}</td>` +
+          `<td class="v" style="color:${C.mut}">${sec == null ? '—' : nf(sec, 2) + u}</td>` +
+          `<td class="v" style="color:${C.mut}">${pasar == null ? '—' : nf(pasar, 2) + u}</td>` +
           `<td class="v" style="color:${better ? C.grn : C.red}">${higher ? 'di atas' : 'di bawah'} sub-sektor` +
-          `${gap == null ? '' : ' ' + gap.toFixed(0) + '%'}</td></tr>`;
+          `${gap == null ? '' : ' ' + gap.toLocaleString('id-ID', _D0) + '%'}</td></tr>`;
       });
       $('faPeer').innerHTML = t;
       if ($('faPeerNote')) $('faPeerNote').innerHTML =
@@ -8909,7 +9675,7 @@ function drawFundAnalysis(code) {
         cv == null ? '' : cv > 60 ? 'laba sangat berfluktuasi antar kuartal' : cv > 30 ? 'fluktuasi sedang' : 'laba relatif stabil') +
       row('D/E terakhir', der == null ? '—' : nf(der, 2) + '×', der == null ? C.mut : der > 3 ? C.red : der > 1.5 ? C.amb : C.grn,
         der == null ? '' : der > 3 ? 'utang jauh melebihi ekuitas' : der > 1.5 ? 'utang di atas ekuitas' : 'struktur modal konservatif') +
-      row('Ekuitas', eq == null ? '—' : nf(eq, 0) + ' M', eq != null && eq < 0 ? C.red : C.mut,
+      row('Ekuitas', eq == null ? '—' : _fmtM(eq), eq != null && eq < 0 ? C.red : C.mut,
         eq != null && eq < 0 ? 'EKUITAS NEGATIF — kewajiban melampaui aset' : '');
   }
 
@@ -10254,7 +11020,9 @@ function drawValuation(code) {
   })();
 
   // Trimming 10% dan deviasi standar normal distribution (/ 0.70) sesuai standar institusi
-  const pos = valid.slice().sort((a, b) => a - b);
+  // Untuk P/E, saring outlier ekstrem (> 80x) akibat laba tipis agar Kisaran Wajar tidak terdistorsi
+  const peFiltered = (M === 'pe') ? valid.filter(v => v > 0 && v <= 80) : valid;
+  const pos = ((M === 'pe' && peFiltered.length >= 60) ? peFiltered : valid).slice().sort((a, b) => a - b);
   const n = pos.length;
   const cut = Math.round(0.10 * n);
   const trimmed = (n - 2 * cut > 2) ? pos.slice(cut, n - cut) : pos;
@@ -10324,6 +11092,10 @@ function drawValuation(code) {
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
 
   const secLabel = (secName === 'Energy' || secName === 'Energi') ? 'Energi' : secName;
+  const isLight = (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset.theme === 'light');
+  const isHeroLoss = (M === 'pe' && isLoss);
+  // Emiten: putih di dark theme, hitam di light theme. Rugi tetap merah.
+  const heroColor = isHeroLoss ? '#ff5c72' : (isLight ? '#101411' : '#fafafa');
 
   // Kembalikan blok 6 KPI dengan tampilan kartu rapi & responsif (mobile & desktop) tanpa sub-sektor
   if ($('vlHead')) {
@@ -10332,15 +11104,15 @@ function drawValuation(code) {
       ? (curVal != null ? `<span style="color:#ff5c72;font-weight:700;">${nf(curVal)}×</span>` : '<span style="color:#ff5c72;font-weight:700;">Rugi</span>')
       : (isDeficiency 
           ? '<span style="color:#ff5c72;font-weight:700;">Defisiensi Modal</span>' 
-          : (curVal != null ? `<span style="color:#00f59b;font-weight:700;">${nf(curVal)}×</span>` : '—'));
+          : (curVal != null ? `<span style="color:${heroColor};font-weight:700;">${nf(curVal)}×</span>` : '—'));
     
     const secValTxt = secLatestVal != null ? nf(secLatestVal) + '×' : '—';
     const mktValTxt = mktLatestVal != null ? nf(mktLatestVal) + '×' : '—';
 
     $('vlHead').innerHTML =
-      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:${isLoss ? '#ff5c72' : '#00f59b'};box-shadow:0 0 6px ${isLoss ? '#ff5c72' : '#00f59b'};"></span>${MN} TTM</span><span class="v" style="color:${isLoss ? '#ff5c72' : '#00f59b'};font-weight:700;">${curDisplay}</span></div>` +
+      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:${heroColor};box-shadow:0 0 5px ${heroColor}66;"></span>${MN} TTM</span><span class="v" style="color:${heroColor};font-weight:700;">${curDisplay}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};"><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:${statusCol}18;border:1px solid ${statusCol}44;font-size:12px;line-height:1.4;">${valStatus}</span></span></div>` +
-      `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toLocaleString('id-ID', _D0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:rgba(0,245,155,0.7);"></span>Kisaran Wajar</span><span class="v" style="color:#e2e8f0;">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
       `<div class="vl-kpi" title="Sektor ${secLabel}"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#fb923c;box-shadow:0 0 5px #fb923c;"></span>Sektor ${secLabel}</span><span class="v" style="color:#fb923c;">${secValTxt}</span></div>` +
       `<div class="vl-kpi" title="IHSG"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#fbbf24;box-shadow:0 0 5px #fbbf24;"></span>IHSG</span><span class="v" style="color:#fbbf24;">${mktValTxt}</span></div>`;
@@ -10366,10 +11138,6 @@ function drawValuation(code) {
     const cvs = document.getElementById('vlChart');
     const ctx = (cvs && typeof cvs.getContext === 'function') ? cvs.getContext('2d') : null;
     const chH = (cvs && cvs.parentElement ? cvs.parentElement.clientHeight : (cvs ? cvs.clientHeight : 280)) || 280;
-    const isLight = (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset.theme === 'light');
-    const isHeroLoss = (M === 'pe' && isLoss);
-    // Emiten: putih di dark theme, hitam di light theme. Rugi tetap merah.
-    const heroColor = isHeroLoss ? '#ff5c72' : (isLight ? '#101411' : '#fafafa');
     let heroGradient = 'transparent';
     if (ctx && isHeroLoss) {
       const g = ctx.createLinearGradient(0, 10, 0, chH);
@@ -10498,10 +11266,9 @@ function drawValuation(code) {
         pointHoverBackgroundColor: heroColor,
         pointHoverBorderColor: '#090d16',
         pointHoverBorderWidth: 1.4,
-        tension: 0.28, 
-        cubicInterpolationMode: 'monotone',
+        tension: 0, 
         yAxisID: 'y',
-        spanGaps: true,
+        spanGaps: false,
         order: 1,
         isHero: true
       },
@@ -10648,7 +11415,7 @@ function drawValuation(code) {
           font: { size: isMobile ? 9 : 10.5, family: '"system-ui",system-ui' },
           callback: function(v) {
             if (v == null || !isFinite(v)) return '';
-            if (emitenVals.length > 0 && Math.min(...emitenVals) < 0 && v > 0) return '';
+            if (isHeroLoss && emitenVals.length > 0 && Math.min(...emitenVals) < 0 && v > 0) return '';
             return nf(v, (M === 'pe' ? 1 : 2)) + '×';
           }
         }
@@ -10705,7 +11472,7 @@ function drawValuation(code) {
           ctx.moveTo(x, chartArea.top);
           ctx.lineTo(x, chartArea.bottom);
           ctx.lineWidth = 1;
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+          ctx.strokeStyle = tintaGrafik(.18, .3);
           ctx.setLineDash([4, 4]);
           ctx.stroke();
           ctx.restore();
@@ -10731,19 +11498,7 @@ function drawValuation(code) {
         interaction: { mode: 'index', intersect: false },
         plugins: { 
           legend: { 
-            display: true, 
-            position: 'bottom',
-            align: 'center',
-            labels: { 
-              color: C.mut, 
-              boxWidth: 8,
-              boxHeight: 8,
-              usePointStyle: true,
-              pointStyle: 'circle',
-              padding: isMobile ? 8 : 14,
-              font: { size: isMobile ? 9 : 10.5, family: '"system-ui",system-ui', weight: '500' }, 
-              filter: it => it.text && !it.text.startsWith('_')
-            } 
+            display: false
           },
           tooltip: {
             backgroundColor: 'rgba(15, 23, 42, 0.94)',
@@ -10789,7 +11544,7 @@ function drawValuation(code) {
     $('vlNote').style.display = 'block';
     $('vlNote').innerHTML =
       `Valuasi <b>${code}</b> (${MN} TTM: <b style="color:${statusCol}">${curDisplayTxt}</b>) berada pada status <b style="color:${statusCol}">${valStatus}</b> ` +
-      (pctlVal != null ? `(Persentil riwayat: <b>${pctlVal.toFixed(0)}%</b>). ` : '') +
+      (pctlVal != null ? `(Persentil riwayat: <b>${pctlVal.toLocaleString('id-ID', _D0)}%</b>). ` : '') +
       (band ? `Kisaran wajar: <b>${nf(band[0], 1)}–${nf(band[1], 1)}×</b> (Rata-rata: <b>${nf(meanVal)}×</b>). ` : '') +
       `Sektor ${secLabel}: <b>${nf(secLatestVal)}×</b> &middot; ` +
       `IHSG: <b>${nf(mktLatestVal)}×</b>.`;
@@ -10890,7 +11645,7 @@ function drawValuation(code) {
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
     const fontBase = isMobile ? 9 : 10.5;
     const fontTitle = isMobile ? 9.5 : 11;
-    const fontPoint = isMobile ? 8 : 9;
+    const fontPoint = isMobile ? 9.5 : 10.5;
 
     // Custom Plugin untuk Garis Median Oranye & Label Ticker
     const medianAndLabelPlugin = {
@@ -10915,7 +11670,7 @@ function drawValuation(code) {
             ctx.fillStyle = '#E09A63';
             ctx.font = `${fontBase}px "system-ui", system-ui`; 
             ctx.textAlign = 'left';
-            ctx.fillText(`median industri ${nf(md)}`, xPixel + 5, chart.chartArea.top + 14);
+            ctx.fillText(`median ${nf(md)}`, xPixel + 5, chart.chartArea.top - 6);
             ctx.restore();
           }
         }
@@ -10925,19 +11680,23 @@ function drawValuation(code) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
 
-        chart.data.datasets.forEach((dataset, i) => {
-          const meta = chart.getDatasetMeta(i);
+        // emiten aktif diberi label lebih dulu; label yang akan menimpa label lain dilewati
+        const kotak = [];
+        chart.data.datasets.map((d, i) => i).reverse().forEach(i => {
+          const dataset = chart.data.datasets[i], meta = chart.getDatasetMeta(i);
           if (!meta || !meta.data) return;
-
           meta.data.forEach((element, idx) => {
             const pt = dataset.data[idx];
             if (!pt || !pt.c) return;
             const isFocus = (pt.c === code);
             // Tampilkan label untuk emiten fokus atau emiten berkapitalisasi > 10T atau jika jumlah titik sedikit
             if (isFocus || pt.y >= 5 || pts.length <= 20) {
-              ctx.fillStyle = isFocus ? '#F0EAD9' : '#DCE7DA';
+              const bx = [element.x - 17, element.y - (isFocus ? 26 : 18), element.x + 17, element.y - 4];
+              if (kotak.some(k => bx[0] < k[2] && bx[2] > k[0] && bx[1] < k[3] && bx[3] > k[1])) return;
+              kotak.push(bx);
+              ctx.fillStyle = isFocus ? theme.text : theme.muted;
               ctx.font = isFocus ? `bold ${fontBase}px "system-ui", system-ui` : `${fontPoint}px "system-ui", system-ui`;
-              ctx.fillText(pt.c, element.x, element.y - 4);
+              ctx.fillText(pt.c, element.x, element.y - (isFocus ? 10 : 5));
             }
           });
         });
@@ -10961,8 +11720,8 @@ function drawValuation(code) {
           {
             label: code,
             data: focusPoint ? [{ x: focusPoint[key], y: focusPoint.mc / 1000, c: focusPoint.c }] : [],
-            backgroundColor: '#F0EAD9',
-            borderColor: '#131F19',
+            backgroundColor: theme.text,
+            borderColor: theme.bg,
             borderWidth: 1.6,
             pointRadius: isMobile ? 6.5 : 8.5,
             clip: false
@@ -11102,7 +11861,7 @@ function drawValuation(code) {
       const tsStart = parsePeriodTs(F.periods[0]);
       const tsEnd = parsePeriodTs(F.periods[F.periods.length - 1]);
       const yrsVal = (!isNaN(tsStart) && !isNaN(tsEnd) && tsEnd > tsStart) ? (tsEnd - tsStart) / (365.25 * 864e5) : 4.0;
-      const yrsStr = yrsVal.toFixed(1);
+      const yrsStr = yrsVal.toLocaleString('id-ID', _D1);
 
       $('vlGrowth').innerHTML =
         `<div class="vl-kpi"><span class="k">Laba per saham (${yrsStr} thn)</span><span class="v" style="color:${eMul >= 1 ? C.grn : C.red}">${eMul >= 1 ? '+' : ''}${nf(eMul)}×</span></div>` +
@@ -11255,7 +12014,7 @@ function drawValuation(code) {
                 position: 'left',
                 ...grid,
                 title: {
-                  display: true,
+                  display: false,
                   text: 'EPS TTM (IDR)',
                   color: C.blu,
                   font: { size: fontTitle, family: '"system-ui",system-ui' }
@@ -11264,7 +12023,7 @@ function drawValuation(code) {
                   color: C.blu,
                   maxTicksLimit: isMobile ? 5 : 7,
                   font: { size: fontBase, family: '"system-ui",system-ui' },
-                  callback: v => _nf(v, Math.abs(v) < 10 ? 2 : 0) + ' IDR'
+                  callback: v => _nf(v, Math.abs(v) < 10 ? 2 : 0)
                 }
               },
               y1: {
@@ -11273,7 +12032,7 @@ function drawValuation(code) {
                 position: 'right',
                 grid: { drawOnChartArea: false },
                 title: {
-                  display: true,
+                  display: false,
                   text: 'Harga (IDR)',
                   color: C.amb,
                   font: { size: fontTitle, family: '"system-ui",system-ui' }
@@ -11305,7 +12064,7 @@ function drawFinTTM(code) {
     if ($('ftNote')) $('ftNote').innerHTML = '<span style="color:var(--text-dimmer)">Data rasio keuangan belum di-upload di sistem untuk emiten ini.</span>';
     const cv = $('ftChart');
     if (cv) {
-      if (!FCH.ft) FCH.ft = AvMini(cv, { minBar: 54, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0), fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%', onInfo: i => { if (FCH._ft) FCH._ft(i); } });
+      if (!FCH.ft) FCH.ft = AvMini(cv, { minBar: 54, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0), fmt2: (v, d) => trNum(v, d == null ? 0 : d) + '%', onInfo: i => { if (FCH._ft) FCH._ft(i); } });
       FCH.ft.set([], []);
       const ctx = cv.getContext('2d');
       if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
@@ -11348,7 +12107,7 @@ function drawFinTTM(code) {
     if (!FCH.ft) FCH.ft = AvMini($('ftChart'), {
       minBar: 54,
       fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0),
-      fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
+      fmt2: (v, d) => trNum(v, d == null ? 0 : d) + '%',
       onInfo: i => { if (FCH._ft) FCH._ft(i); }
     });
     FCH.ft.set(F.labels, [
@@ -11401,22 +12160,22 @@ function drawFinTTM(code) {
       if (valK == null) {
         yoyHtml = '<span class="ft-yoy" style="color:var(--text-dimmer)">—</span>';
       } else if (yoyK != null) {
-        yoyHtml = `<span class="ft-yoy" style="color:${yoyK >= 0 ? C.grn : C.red}">${yoyK > 0 ? '+' : ''}${yoyK.toFixed(1)}% YoY</span>`;
+        yoyHtml = `<span class="ft-yoy" style="color:${yoyK >= 0 ? C.grn : C.red}">${_pct1(yoyK)} YoY</span>`;
       } else {
         yoyHtml = '<span class="ft-yoy" style="color:var(--text-dimmer)">YoY tidak tersedia</span>';
       }
     } else {
       yoyHtml = (yoyK == null)
         ? '<span class="ft-yoy" style="color:var(--text-dimmer)">YoY tidak tersedia</span>'
-        : `<span class="ft-yoy" style="color:${yoyK >= 0 ? C.grn : C.red}">${yoyK > 0 ? '+' : ''}${yoyK.toFixed(1)}% YoY</span>`;
+        : `<span class="ft-yoy" style="color:${yoyK >= 0 ? C.grn : C.red}">${_pct1(yoyK)} YoY</span>`;
     }
 
-    $('ftHead').innerHTML = `${valHtml}${yoyHtml}<span class="ft-lbl">${F.labels[k]}</span>`;
+    $('ftHead').innerHTML = `${valHtml}${yoyHtml}<span class="ft-lbl">${trQ(F.labels[k])}</span>`;
   };
   FCH._ft(null);
 
   if ($('ftNote')) {
-    const rangeText = (F.labels && F.labels.length) ? ` · ${F.labels[0]} – ${F.labels[F.labels.length - 1]}` : '';
+    const rangeText = (F.labels && F.labels.length) ? ` · ${trQ(F.labels[0])} – ${trQ(F.labels[F.labels.length - 1])}` : '';
     let metricNote = '';
     if (metricKey === 'npm_ttm') {
       metricNote = ' · <b>Net margin dihitung ulang</b> sebagai laba TTM ÷ pendapatan TTM untuk konsistensi antar-kuartal (IDX XBRL sering mencampur pembilang TTM dengan penyebut YTD)';
@@ -11481,23 +12240,26 @@ function AvMini(canvas, opt) {
     get cross() { return getTerminalChartTheme().cross; },
     get tag() { return getTerminalChartTheme().tag; },
   };
-  const PAD = { l: 10, r: 62, t: 14, b: 28 };
+  const PAD = { l: 10, r: 62, t: 10, b: 28 };
+  const FONT = hp => (hp ? 10.5 : 11) + 'px Inter, system-ui, sans-serif';
+  // angka sumbu tanpa desimal kosong: "20 T", bukan "20,00 T"
+  const sumbu = v => Math.abs(v) < 1e-9 ? '0' : String(S.fmt(v)).replace(/,00(?=\D|$)/, '').replace(/(,\d)0(?=\D|$)/, '$1');
   const W = () => cv.clientWidth, H = () => cv.clientHeight;
   const plotW = () => W() - PAD.l - PAD.r;
   const plotH = () => H() - PAD.t - PAD.b;
   function measurePads() {
     const isMobile = (window.innerWidth || document.documentElement.clientWidth || 800) <= 768;
-    ctx.font = (isMobile ? '9px' : '10px') + ' "system-ui",system-ui';
-    const by = bounds('y'), by1 = bounds('y1');
+    ctx.font = FONT(isMobile);
+    const by = bounds('y') || bounds('y1'), by1 = bounds('y1');
     let r = isMobile ? 12 : 18;
-    if (by) ticks(by[0], by[1], 4).forEach(v => { r = Math.max(r, ctx.measureText(S.fmt(v)).width + (isMobile ? 6 : 14)); });
-    PAD.r = Math.min(isMobile ? 52 : 96, Math.ceil(r));
+    if (by) ticks(by[0], by[1], 4).forEach(v => { r = Math.max(r, ctx.measureText(sumbu(v)).width + 12); });
+    PAD.r = Math.min(isMobile ? 64 : 96, Math.ceil(r));
     let l = isMobile ? 6 : 10;
     if (by1) {
       const tk = ticks(by1[0], by1[1], 4);
       const gapT = tk.length > 1 ? Math.abs(tk[1] - tk[0]) : 1;
       const dec = gapT < 0.1 ? 2 : gapT < 1 ? 1 : 0;
-      tk.forEach(v => { l = Math.max(l, ctx.measureText((S.fmt2 || S.fmt)(v, dec)).width + (isMobile ? 6 : 14)); });
+      tk.forEach(v => { l = Math.max(l, ctx.measureText((S.fmt2 || S.fmt)(v, dec)).width + 12); });
     }
     PAD.l = Math.min(isMobile ? 44 : 72, Math.ceil(l));
   }
@@ -11544,6 +12306,14 @@ function AvMini(canvas, opt) {
     return out;
   }
 
+  /* sudut atas batang sedikit membulat; batang negatif membulat di bawah */
+  function batang(x, y0, y1, w) {
+    const h = Math.max(1, Math.abs(y1 - y0)), t = Math.min(y0, y1), r = Math.min(2, w / 2, h / 2);
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, t, w, h, y1 <= y0 ? [r, r, 0, 0] : [0, 0, r, r]); else ctx.rect(x, t, w, h);
+    ctx.fill();
+  }
+
   function draw() {
     if (S.dead) return;
     const dpr = window.devicePixelRatio || 1;
@@ -11552,84 +12322,89 @@ function AvMini(canvas, opt) {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W(), H());
-    if (!S.labels.length) return;
+    const kartu = cv.closest && cv.closest('.card');
+    if (!S.labels.length) { if (kartu) kartu.classList.add('tanpa-geser'); return; }
     clamp(); measurePads(); clamp();
-    const by = bounds('y'), by1 = bounds('y1');
+    if (kartu) kartu.classList.toggle('tanpa-geser', S.i0 <= 0.01 && S.i1 >= S.labels.length - 0.01);
+    const by = bounds('y') || bounds('y1'), by1 = bounds('y1');
     if (!by) return;
     const yAt = v => PAD.t + (by[1] - v) / (by[1] - by[0]) * plotH();
     const y1At = v => by1 ? PAD.t + (by1[1] - v) / (by1[1] - by1[0]) * plotH() : 0;
     const a = Math.max(0, Math.floor(S.i0)), b = Math.min(S.labels.length - 1, Math.ceil(S.i1) - 1);
-
-    // === RESPONSIVE (AvMini) ===
     const isMobile = (window.innerWidth || document.documentElement.clientWidth || 800) <= 768;
-    const baseFontSize = isMobile ? 9 : 10;
-    ctx.font = baseFontSize + 'px system-ui';
+    ctx.font = FONT(isMobile);
     ctx.textBaseline = 'middle';
+    const stp = step(), kiri = PAD.l, kanan = W() - PAD.r;
+    let pilih = S.cross == null ? -1 : Math.round(iAt(S.cross));
+    if (pilih < a || pilih > b) pilih = -1;
 
-    ticks(by[0], by[1], Math.max(3, Math.floor(plotH() / 46))).forEach(v => {
-      const y = yAt(v); if (y < PAD.t - 1 || y > PAD.t + plotH() + 1) return;
-      ctx.strokeStyle = CLR.grid; ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W() - PAD.r, y); ctx.stroke();
-      ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(S.fmt(v), W() - PAD.r + 7, y);
+    // pita tipis di kuartal yang ditunjuk
+    if (pilih >= 0) { ctx.fillStyle = CLR.grid; ctx.fillRect(Math.max(kiri, xAt(pilih) - stp / 2), PAD.t, Math.min(stp, plotW()), plotH()); }
+
+    // garis bantu mendatar dan angka sumbu utama
+    ctx.lineWidth = 1;
+    ticks(by[0], by[1], Math.max(3, Math.floor(plotH() / 52))).forEach(v => {
+      const y = Math.round(yAt(v)) + .5; if (y < PAD.t - 1 || y > PAD.t + plotH() + 1) return;
+      const nol = Math.abs(v) < 1e-9;
+      ctx.strokeStyle = nol ? CLR.axis : CLR.grid; ctx.beginPath(); ctx.moveTo(kiri, y); ctx.lineTo(kanan, y); ctx.stroke();
+      ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(sumbu(v), kanan + 8, y);
     });
 
-    // const isMobile = (window.innerWidth || document.documentElement.clientWidth || 800) <= 768;
-    ctx.save(); ctx.beginPath(); ctx.rect(PAD.l, PAD.t - 2, plotW(), plotH() + 4); ctx.clip();
-    const stp = step();
-    S.series.filter(s => s.type === 'bar').forEach(s => {
-      const bw = Math.max(2, Math.min(stp * 0.72, stp - (isMobile ? 2 : 4)));
-      for (let i = a; i <= b; i++) {
-        const v = s.data[i]; if (v == null) continue;
-        ctx.fillStyle = (v < 0 && s.colorNegative) ? s.colorNegative : s.color;
-        const cx = xAt(i) - bw / 2, y0 = yAt(0), y1 = yAt(v);
-        ctx.fillRect(cx, Math.min(y0, y1), bw, Math.max(1, Math.abs(y1 - y0)));
-      }
-    });
+    ctx.save(); ctx.beginPath(); ctx.rect(kiri, PAD.t - 4, plotW(), plotH() + 8); ctx.clip();
+    // batang berdampingan per kuartal, jadi tidak ada seri yang tertutup seri lain
+    const B = S.series.filter(s => s.type === 'bar'), nb = B.length;
+    if (nb) {
+      const celah = nb > 1 ? 2 : 0;
+      const grup = Math.min(stp * (nb > 1 ? .78 : .62), nb * 30 + (nb - 1) * celah);
+      const bw = Math.max(2, (grup - celah * (nb - 1)) / nb);
+      B.forEach((s, k) => {
+        for (let i = a; i <= b; i++) {
+          const v = s.data[i]; if (v == null || !isFinite(v)) continue;
+          ctx.fillStyle = (v < 0 && s.colorNegative) ? s.colorNegative : s.color;
+          ctx.globalAlpha = pilih >= 0 && i !== pilih ? .5 : 1;
+          batang(xAt(i) - (nb * bw + (nb - 1) * celah) / 2 + k * (bw + celah), yAt(0), yAt(v), bw);
+        }
+      });
+      ctx.globalAlpha = 1;
+    }
     S.series.filter(s => s.type === 'line').forEach(s => {
       const f = (s.axis === 'y1') ? y1At : yAt;
-      ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.beginPath(); let st = false;
+      ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath(); let st = false;
       for (let i = a; i <= b; i++) {
-        const v = s.data[i]; if (v == null) { st = false; continue; }
+        const v = s.data[i]; if (v == null || !isFinite(v)) { st = false; continue; }
         const x = xAt(i), y = f(v);
         if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
       }
       ctx.stroke(); ctx.lineWidth = 1;
-      ctx.fillStyle = s.color;
-      for (let i = a; i <= b; i++) { const v = s.data[i]; if (v == null) continue; ctx.beginPath(); ctx.arc(xAt(i), f(v), 3, 0, 7); ctx.fill(); }
+      for (let i = a; i <= b; i++) {
+        const v = s.data[i]; if (v == null || !isFinite(v)) continue;
+        ctx.beginPath(); ctx.arc(xAt(i), f(v), i === pilih ? 4.5 : 2.5, 0, 7); ctx.fillStyle = s.color; ctx.fill();
+        if (i === pilih) { ctx.lineWidth = 2; ctx.strokeStyle = getTerminalChartTheme().bg; ctx.stroke(); ctx.lineWidth = 1; }
+      }
     });
     ctx.restore();
+
     if (by1) {
-      const tk = ticks(by1[0], by1[1], 4);
-      const gapT = tk.length > 1 ? Math.abs(tk[1] - tk[0]) : 1;
-      const dec = gapT < 0.1 ? 2 : gapT < 1 ? 1 : 0;
+      const tk = ticks(by1[0], by1[1], 4), gapT = tk.length > 1 ? Math.abs(tk[1] - tk[0]) : 1;
+      const dec = gapT < 0.1 ? 2 : gapT < 1 ? 1 : 0, sr = S.series.find(s => s.axis === 'y1');
       tk.forEach(v => {
         const y = y1At(v); if (y < PAD.t || y > PAD.t + plotH()) return;
-        ctx.fillStyle = CLR.text; ctx.textAlign = 'right';
-        ctx.fillText((S.fmt2 || S.fmt)(v, dec), PAD.l - 6, y);
+        ctx.fillStyle = sr ? sr.color : CLR.text; ctx.textAlign = 'right';
+        ctx.fillText((S.fmt2 || S.fmt)(v, dec), kiri - 8, y);
       });
     }
 
+    // label kuartal dihitung dari yang terbaru, jadi kuartal terakhir selalu tertulis
     ctx.textAlign = 'center';
-    const labelThreshold = isMobile ? 26 : 52;
-    const every = Math.max(1, Math.round((b - a + 1) / Math.max(2, Math.floor(plotW() / labelThreshold))));
-    for (let i = a; i <= b; i++) {
-      if ((i - a) % every) continue;
-      ctx.fillStyle = CLR.text; ctx.fillText(S.labels[i], xAt(i), H() - PAD.b / 2);
+    const every = Math.max(1, Math.ceil((b - a + 1) / Math.max(2, Math.floor(plotW() / (isMobile ? 38 : 46)))));
+    const yL = H() - PAD.b / 2;
+    for (let i = b; i >= a; i -= every) { if (i === pilih) continue; ctx.fillStyle = CLR.text; ctx.fillText(trQ(S.labels[i]), xAt(i), yL); }
+    if (pilih >= 0) {
+      const t = trQ(S.labels[pilih]), w = ctx.measureText(t).width + 14, x = Math.min(Math.max(xAt(pilih), kiri + w / 2), kanan - w / 2);
+      ctx.fillStyle = CLR.tag; ctx.fillRect(x - w / 2, yL - 9, w, 18);
+      ctx.fillStyle = CLR.textHi; ctx.fillText(t, x, yL);
     }
-    ctx.strokeStyle = CLR.axis; ctx.beginPath();
-    ctx.moveTo(PAD.l, H() - PAD.b + .5); ctx.lineTo(W() - PAD.r, H() - PAD.b + .5); ctx.stroke();
-
-    if (S.cross != null) {
-      const i = Math.round(iAt(S.cross));
-      if (i >= a && i <= b) {
-        const x = xAt(i);
-        ctx.strokeStyle = CLR.cross; ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(x, PAD.t); ctx.lineTo(x, PAD.t + plotH()); ctx.stroke(); ctx.setLineDash([]);
-        if (S.onInfo) S.onInfo(i);
-      }
-    } else if (S.onInfo) S.onInfo(b);
-
-    if (S.i0 > 0.01) { ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText('‹', PAD.l + 2, PAD.t + 6); }
-    if (S.i1 < S.labels.length - 0.01) { ctx.fillStyle = CLR.text; ctx.textAlign = 'right'; ctx.fillText('›', W() - PAD.r - 2, PAD.t + 6); }
+    if (S.onInfo) S.onInfo(pilih >= 0 ? pilih : b);
   }
 
   // Pastikan canvas mendukung gesture swipe horizontal tanpa bentrok dengan scroll vertikal halaman
@@ -11646,25 +12421,9 @@ function AvMini(canvas, opt) {
     const x = pos(e);
     if (S.drag) {
       const di = -(x - S.drag.x) / step();
-      S.i0 = S.drag.i0 + di; S.i1 = S.drag.i1 + di; clamp(); draw(); return;
+      S.digeser = true; S.i0 = S.drag.i0 + di; S.i1 = S.drag.i1 + di; clamp(); draw(); return;
     }
     S.cross = x; draw();
-  });
-
-  // Navigasi via klik chevron ‹ atau › pada desktop/mouse
-  cv.addEventListener('click', e => {
-    const x = pos(e);
-    const y = e.clientY - cv.getBoundingClientRect().top;
-    if (S.i0 > 0.01 && x <= PAD.l + 30 && y <= PAD.t + 30) {
-      S.i0 = Math.max(0, S.i0 - 2);
-      S.i1 = Math.max(0, S.i1 - 2);
-      clamp(); draw(); return;
-    }
-    if (S.i1 < S.labels.length - 0.01 && x >= W() - PAD.r - 30 && y <= PAD.t + 30) {
-      S.i0 = Math.min(S.labels.length, S.i0 + 2);
-      S.i1 = Math.min(S.labels.length, S.i1 + 2);
-      clamp(); draw(); return;
-    }
   });
 
   // Penanganan Touch Gesture Mobile yang Presisi & Anti-Macet
@@ -11675,20 +12434,6 @@ function AvMini(canvas, opt) {
       const t = e.touches[0];
       const x = t.clientX - r.left;
       const y = t.clientY - r.top;
-
-      // Cek tap pada tombol chevron kiri/kanan di kanvas
-      if (S.i0 > 0.01 && x <= PAD.l + 32 && y <= PAD.t + 32) {
-        S.i0 = Math.max(0, S.i0 - 2);
-        S.i1 = Math.max(0, S.i1 - 2);
-        clamp(); draw();
-        return;
-      }
-      if (S.i1 < S.labels.length - 0.01 && x >= W() - PAD.r - 32 && y <= PAD.t + 32) {
-        S.i0 = Math.min(S.labels.length, S.i0 + 2);
-        S.i1 = Math.min(S.labels.length, S.i1 + 2);
-        clamp(); draw();
-        return;
-      }
 
       touchDrag = {
         mode: 'pan',
@@ -11737,6 +12482,7 @@ function AvMini(canvas, opt) {
         if (e.cancelable) e.preventDefault();
         // Sensitivitas geser: 1.35x agar tarikan jari enteng & responsif di mobile
         const di = -(dx / step()) * 1.35;
+        S.digeser = true;
         S.i0 = touchDrag.i0 + di;
         S.i1 = touchDrag.i1 + di;
         S.cross = curX;
@@ -11748,6 +12494,7 @@ function AvMini(canvas, opt) {
       const d = Math.max(10, Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY));
       const f = touchDrag.dist / d;
       const mid = (touchDrag.i0 + touchDrag.i1) / 2;
+      S.digeser = true;
       S.i0 = mid - (mid - touchDrag.i0) * f;
       S.i1 = mid + (touchDrag.i1 - mid) * f;
       clamp();
@@ -11755,46 +12502,50 @@ function AvMini(canvas, opt) {
     }
   }, { passive: false });
 
-  cv.addEventListener('touchend', () => {
-    if (touchDrag && touchDrag.mode === 'pan') {
-      const moved = Math.hypot((touchDrag.lastX || touchDrag.startX) - touchDrag.startX, (touchDrag.lastY || touchDrag.startY) - touchDrag.startY);
-      // Jika sentuhan hanya berupa tap tanpa geser (gerakan < 8px), fokuskan bar kuartal yang ditekan
-      if (moved < 8) {
-        S.cross = touchDrag.startX;
-        const idx = Math.round(iAt(touchDrag.startX));
-        if (S.onInfo) S.onInfo(idx);
-        draw();
-      }
-    }
-    touchDrag = null;
-  });
-  cv.addEventListener('touchcancel', () => { touchDrag = null; });
+  // jari dilepas: nilai kembali ke kuartal terakhir
+  const lepasJari = () => { touchDrag = null; if (S.cross != null) { S.cross = null; draw(); } };
+  cv.addEventListener('touchend', lepasJari);
+  cv.addEventListener('touchcancel', lepasJari);
 
   cv.addEventListener('wheel', e => {
-    if (S.labels.length <= 2) return;
+    if (S.labels.length <= 2 || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
     e.preventDefault();
-    const ia = iAt(pos(e)), f = e.deltaY > 0 ? 1.2 : 1 / 1.2;
-    S.i0 = ia - (ia - S.i0) * f; S.i1 = ia + (S.i1 - ia) * f; clamp(); draw();
+    const ia = iAt(pos(e)), f = (e.deltaY || e.deltaX) > 0 ? 1.2 : 1 / 1.2;
+    S.digeser = true; S.i0 = ia - (ia - S.i0) * f; S.i1 = ia + (S.i1 - ia) * f; clamp(); draw();
   }, { passive: false });
-  cv.addEventListener('dblclick', () => { S.i1 = S.labels.length; S.i0 = 0; clamp(); draw(); });
+  cv.addEventListener('dblclick', () => { S.digeser = true; S.i1 = S.labels.length; S.i0 = 0; clamp(); draw(); });
 
+  /* Rentang awal bertumpu di kanan: kuartal terbaru yang paling relevan, sisanya
+     digeser. Jumlahnya bulat supaya batang paling kiri tidak terpotong. */
+  function awal() {
+    S.digeser = false;
+    const isMobile = (window.innerWidth || document.documentElement.clientWidth || 800) <= 768;
+    const n = S.labels.length, perTitik = S.series.filter(x => x.type === 'bar').length > 1 ? 42 : 34;
+    const maxSpan = Math.min(isMobile ? 7 : 12, Math.max(3, Math.floor(plotW() / perTitik)));
+    S.i1 = n; S.i0 = Math.max(0, n - maxSpan);
+    clamp(); draw();
+  }
+  /* Lebar berubah (HP diputar, jendela diubah): hitung ulang rentang awal, kecuali
+     pengguna sudah menggeser atau memperbesar sendiri. Kanvas tersembunyi dilewati. */
+  let lebar = W();
+  const ukurUlang = () => {
+    const w = W(); if (!w) return;
+    const berubah = Math.abs(w - lebar) > 1; lebar = w;
+    if (berubah && !S.digeser && S.labels.length) awal(); else draw();
+  };
   // HP dapat membuang isi kanvas saat memori penuh; gambar lagi setelah dipulihkan
   cv.addEventListener('contextrestored', draw);
-  window.addEventListener('resize', draw);
-  const ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => draw()) : null;
+  window.addEventListener('resize', ukurUlang);
+  const ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(ukurUlang) : null;
   if (ro) ro.observe(cv);
 
   return {
     set(labels, series) {
       S.labels = labels; S.series = series;
-      // bertumpu di kanan: kuartal terbaru yang paling relevan, sisanya digeser
-      const isMobile = (window.innerWidth || document.documentElement.clientWidth || 800) <= 768;
-      const maxSpan = Math.min(isMobile ? 6 : 10, Math.max(2, plotW() / S.minBar));
-      const span = Math.min(labels.length, maxSpan);
-      S.i1 = labels.length; S.i0 = Math.max(0, labels.length - span);
-      clamp(); draw();
+      awal();
     },
     shift(delta) {
+      S.digeser = true;
       S.i0 += delta;
       S.i1 += delta;
       clamp();
@@ -11804,13 +12555,16 @@ function AvMini(canvas, opt) {
     destroy() {
       S.dead = true;
       S.onInfo = null;
-      window.removeEventListener('resize', draw);
+      window.removeEventListener('resize', ukurUlang);
       window.removeEventListener('mouseup', lepasSeret);
       if (ro) ro.disconnect();
     },
   };
 }
 
+
+const _leg = (warna, nama, nilai, garis) => `<span class="ft-leg"><i${garis ? ' class="garis"' : ''} style="background:${warna}"></i>${nama} <b>${nilai}</b></span>`;
+const _pct1 = v => (v > 0 ? '+' : '') + trNum(v, 1) + '%';
 
 /* ---------- kartu Income Statement & Balance Sheet berbasis IDX ---------- */
 const FCH = { is: null, bs: null, ft: null, cf: null, isM: 'rev_q', bsM: 'comp', cfM: 'all', isB: 'q', cfB: 'q', ixM: 'pe', ix: null };
@@ -11863,6 +12617,7 @@ function _finClearAll() {
 const _fmtM = v => {
   if (v == null || !isFinite(v)) return '—';
   let num = Number(v);
+  if (Math.abs(num) < 0.005) return '0';
   if (Math.abs(num) >= 1e8) {
     num = num / 1e9; // Sanitasi jika data mentah Rupiah Penuh lolos
   }
@@ -11963,13 +12718,13 @@ function drawIncome(code) {
     FCH._is = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span>';
-    if (!FCH.is) FCH.is = AvMini(cv, { minBar: 34, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%', onInfo: i => { if (FCH._is) FCH._is(i); } });
+    if (!FCH.is) FCH.is = AvMini(cv, { minBar: 34, fmt: _fmtM, fmt2: (v, d) => trNum(v, d == null ? 0 : d) + '%', onInfo: i => { if (FCH._is) FCH._is(i); } });
     FCH.is.set([], []);
     const ctx = cv.getContext('2d');
     if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
     return;
   }
-  if (!FCH.is) FCH.is = AvMini(cv, { minBar: 34, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
+  if (!FCH.is) FCH.is = AvMini(cv, { minBar: 34, fmt: _fmtM, fmt2: (v, d) => trNum(v, d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._is) FCH._is(i); } });
   const M = {
     rev_q: ['Revenue', F.rev_q ?? F.rev ?? null],
@@ -11992,7 +12747,8 @@ function drawIncome(code) {
   }
 
   const isTTM = FCH.isB !== 'q';
-  const preTTM = isTTM ? { rev_q: F.rev_ttm, gp_q: F.gp_ttm, ni_q: F.ni_ttm, ebitda_q: F.ebitda_ttm }[FCH.isM] : null;
+  // Untuk Net Profit (ni_q), base memakai F.po_q (laba pemilik entitas induk), sehingga TTM & YoY harus dihitung dari base agar konsisten dengan Per Kuartal
+  const preTTM = isTTM ? { rev_q: F.rev_ttm, gp_q: F.gp_ttm, ni_q: null, ebitda_q: F.ebitda_ttm }[FCH.isM] : null;
   let a = base ? (isTTM ? ((preTTM && Array.isArray(preTTM) && preTTM.length === base.length && !preTTM.includes(null)) ? preTTM : ttmSum(base)) : base) : null;
   if (a && (FCH.isM === 'rev_q' || FCH.isM === 'gp_q')) {
     a = a.map(v => (v !== null && v < 0) ? 0 : v);
@@ -12002,7 +12758,7 @@ function drawIncome(code) {
     if (nt) nt.textContent = 'Pos ini tidak tersedia di berkas IDX untuk emiten ini.';
     FCH.is.set(F.labels, []); return;
   }
-  const preYoY = isTTM ? (FCH.isM === 'rev_q' ? F.rev_ttm_yoy : FCH.isM === 'ni_q' ? F.ni_ttm_yoy : null)
+  const preYoY = isTTM ? (FCH.isM === 'rev_q' ? F.rev_ttm_yoy : null)
                        : (FCH.isM === 'rev_q' ? F.rev_yoy : FCH.isM === 'ni_q' ? F.ni_yoy : null);
 
   const yoy = (preYoY && Array.isArray(preYoY) && preYoY.length === a.length && !preYoY.includes(null))
@@ -12022,14 +12778,14 @@ function drawIncome(code) {
     hd.innerHTML = `<span class="ft-val">${_fmtM(a[li])}</span>` +
       `<span class="ft-yoy" style="color:${(yoy[li] || 0) >= 0 ? '#22c98d' : '#ff5c72'}">` +
       (yoy[li] == null ? '<em style="font-style:normal;color:var(--text-dimmer)">YoY tidak tersedia</em>'
-        : (yoy[li] > 0 ? '+' : '') + yoy[li].toFixed(1) + '% YoY') +
-      `</span><span class="ft-lbl">${F.labels[li]}</span>`;
+        : _pct1(yoy[li]) + ' YoY') +
+      `</span><span class="ft-lbl">${trQ(F.labels[li])}</span>`;
   };
   FCH._is(null);
   if (nt) nt.innerHTML = (isTTM
       ? `Basis <b>TTM</b> &mdash; jumlah 4 kuartal terakhir di tiap titik, dihitung dari angka per kuartal hasil penyelisihan laporan kumulatif IDX`
       : `Angka <b>per kuartal</b>, diturunkan dari laporan kumulatif IDX`) +
-    ` &middot; ${F.labels[0]} – ${F.labels[F.labels.length - 1]} &middot; garis oranye = pertumbuhan tahunan (sumbu kanan)` +
+    ` &middot; ${trQ(F.labels[0])} – ${trQ(F.labels[F.labels.length - 1])} &middot; garis oranye = pertumbuhan tahunan (sumbu kanan)` +
     (isTTM ? ' &middot; tiga titik pertama kosong karena butuh 4 kuartal berurutan' : '') +
     ((F.restate && F.restate.length)
       ? `<br><span style="color:var(--amber)">\u26A0 ${F.restate.join(', ')} dikosongkan:</span> laporan tahunan disajikan ulang (spin-off/divestasi) sehingga pendapatan kumulatifnya lebih kecil dari periode sebelumnya. Menyelisihkannya akan menghasilkan angka negatif palsu.`
@@ -12044,13 +12800,13 @@ function drawBalance(code) {
     FCH._bs = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data neraca belum di-upload di sistem untuk emiten ini.</span>';
-    if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%', onInfo: i => { if (FCH._bs) FCH._bs(i); } });
+    if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => trNum(v, d == null ? 0 : d) + '%', onInfo: i => { if (FCH._bs) FCH._bs(i); } });
     FCH.bs.set([], []);
     const ctx = cv.getContext('2d');
     if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
     return;
   }
-  if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
+  if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => trNum(v, d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._bs) FCH._bs(i); } });
   
   // Fill Balance Sheet Asset gaps using accounting equation if liabilities & equity exist
@@ -12074,10 +12830,9 @@ function drawBalance(code) {
       if (!hd) return;
       let k = (idx != null && F.as[idx] != null) ? idx : li;
       hd.innerHTML = k < 0 ? '<span class="ft-val">—</span>'
-        : `<span class="ft-yoy" style="color:#4d9fff">Aset ${_fmtM(F.as[k])}</span>` +
-          `<span class="ft-yoy" style="color:#22c98d">Liabilitas ${_fmtM(F.lb[k])}</span>` +
-          (ratio[k] != null ? `<span class="ft-yoy" style="color:#e0a940">Liab/Aset ${ratio[k].toFixed(1)}%</span>` : '') +
-          `<span class="ft-lbl">${F.labels[k]}</span>`;
+        : _leg('#4d9fff', 'Aset', _fmtM(F.as[k])) + _leg('#22c98d', 'Liabilitas', _fmtM(F.lb[k])) +
+          (ratio[k] != null ? _leg('#e0a940', 'Liab/Aset', trNum(ratio[k], 1) + '%', 1) : '') +
+          `<span class="ft-lbl">${trQ(F.labels[k])}</span>`;
     };
     FCH._bs(null);
   } else if (FCH.bsM === 'eq') {
@@ -12089,7 +12844,7 @@ function drawBalance(code) {
       hd.innerHTML = k < 0 ? '<span class="ft-val">—</span>'
         : `<span class="ft-val" style="color:${isNegative ? '#ff5c72' : 'inherit'}">${_fmtM(F.eq[k])}</span>` +
           (isNegative ? '<span class="ft-yoy" style="color:#ff5c72">Defisiensi Modal</span>' : '') +
-          `<span class="ft-lbl">${F.labels[k]}</span>`;
+          `<span class="ft-lbl">${trQ(F.labels[k])}</span>`;
     };
     FCH._bs(null);
   } else {
@@ -12101,15 +12856,15 @@ function drawBalance(code) {
       const x = F.der[k];
       const isDeficiency = (x == null && F.eq && F.eq[k] !== null && F.eq[k] <= 0);
       hd.innerHTML = isDeficiency
-        ? `<span class="ft-val" style="color:#ff5c72">N/A</span><span class="ft-yoy" style="color:#ff5c72">Defisiensi Modal (Ekuitas Negatif)</span><span class="ft-lbl">${F.labels[k]}</span>`
+        ? `<span class="ft-val" style="color:#ff5c72">N/A</span><span class="ft-yoy" style="color:#ff5c72">Defisiensi Modal (Ekuitas Negatif)</span><span class="ft-lbl">${trQ(F.labels[k])}</span>`
         : (x == null ? '<span class="ft-val">—</span>'
           : `<span class="ft-val">${_nf(x)}×</span><span class="ft-yoy" style="color:${x > 3 ? '#ff5c72' : x > 1.5 ? '#e0a940' : '#22c98d'}">` +
             (x > 3 ? 'utang jauh melebihi ekuitas' : x > 1.5 ? 'utang di atas ekuitas' : 'struktur modal konservatif') +
-            `</span><span class="ft-lbl">${F.labels[k]}</span>`);
+            `</span><span class="ft-lbl">${trQ(F.labels[k])}</span>`);
     };
     FCH._bs(null);
   }
-  if (nt) nt.innerHTML = `Neraca bersifat titik waktu, tidak diselisihkan &middot; ${F.labels[0]} – ${F.labels[F.labels.length - 1]} &middot; sumber IDX Financial Data and Ratio`;
+  if (nt) nt.innerHTML = `Neraca bersifat titik waktu, tidak diselisihkan &middot; ${trQ(F.labels[0])} – ${trQ(F.labels[F.labels.length - 1])} &middot; sumber IDX Financial Data and Ratio`;
 }
 
 
@@ -12189,20 +12944,20 @@ function drawCashflow(code) {
     const v = main[k];
     const fcfVal = fcf[k];
     if (FCH.cfM === 'all') {
-      hd.innerHTML = `<span class="ft-yoy" style="color:${v >= 0 ? '#22c98d' : '#ff5c72'}">Arus kas operasi ${_fmtM(v)}</span>` +
-        (cfi[k] != null ? `<span class="ft-yoy" style="color:#e0a940">Investasi ${_fmtM(cfi[k])}</span>` : '') +
-        (cff[k] != null ? `<span class="ft-yoy" style="color:#b794f6">Pendanaan ${_fmtM(cff[k])}</span>` : '') +
-        (fcfVal != null ? `<span class="ft-yoy" style="color:#4d9fff">FCF ${_fmtM(fcfVal)}</span>` : '') +
-        `<span class="ft-lbl">${L[k]}</span>`;
+      hd.innerHTML = _leg('#22c98d', 'Operasi', _fmtM(v)) +
+        (cfi[k] != null ? _leg('#e0a940', 'Investasi', _fmtM(cfi[k])) : '') +
+        (cff[k] != null ? _leg('#b794f6', 'Pendanaan', _fmtM(cff[k])) : '') +
+        (fcfVal != null ? `<span class="ft-leg">FCF <b>${_fmtM(fcfVal)}</b></span>` : '') +
+        `<span class="ft-lbl">${trQ(L[k])}</span>`;
     } else {
       hd.innerHTML = `<span class="ft-val">${_fmtM(v)}</span>` +
         `<span class="ft-yoy" style="color:${v >= 0 ? '#22c98d' : '#ff5c72'}">${nama}${v < 0 ? ' negatif' : ''}</span>` +
-        `<span class="ft-lbl">${L[k]}</span>`;
+        `<span class="ft-lbl">${trQ(L[k])}</span>`;
     }
   };
   FCH._cf(null);
   if (nt) nt.innerHTML = (cfTTM ? 'Basis <b>TTM</b> (jumlah 4 kuartal) &middot; ' : 'Basis <b>per kuartal</b> &middot; ') +
-    `sumber <b>Laporan Keuangan IDX XBRL & Sectors</b> &middot; CFO (Operasi), CFI (Investasi), CFF (Pendanaan), FCF = CFO + CFI &middot; ${L[0]} \u2013 ${L[L.length - 1]}`;
+    `sumber <b>Laporan Keuangan IDX XBRL & Sectors</b> &middot; CFO (Operasi), CFI (Investasi), CFF (Pendanaan), FCF = CFO + CFI &middot; ${trQ(L[0])} \u2013 ${trQ(L[L.length - 1])}`;
 }
 
 
@@ -12269,11 +13024,11 @@ function drawIndustry(code) {
     if (k < 0) { hd.innerHTML = '<span class="ft-val">—</span>'; return; }
     const u = (m === 'eps' || m === 'bv') ? ' IDR' : '×';
     let html = '';
-    if (IN && inData[k] != null) html += `<span class="ft-yoy" style="color:#4dd0e1">${IN.n || 'Sub-sektor'} ${_nf(inData[k], 2)}</span>`;
-    if (SEC && secData[k] != null) html += `<span class="ft-yoy" style="color:#b794f6">${SEC.n || 'Sektor'} ${_nf(secData[k], 2)}</span>`;
-    if (mk && mk[k] != null) html += `<span class="ft-yoy" style="color:#7a808c">Pasar ${_nf(mk[k], 2)}</span>`;
-    if (own[k] != null) html += `<span class="ft-yoy" style="color:#e0a940">${code} ${_nf(own[k], 2)}</span>`;
-    html += `<span class="ft-lbl">${L[k]}</span>`;
+    if (own.some(x => x != null)) html += _leg('#e0a940', code, own[k] == null ? '—' : _nf(own[k], 2) + u, 1);
+    if (IN && inData[k] != null) html += _leg('#4dd0e1', IN.n || 'Sub-sektor', _nf(inData[k], 2) + u, 1);
+    if (SEC && secData[k] != null) html += _leg('#b794f6', SEC.n || 'Sektor', _nf(secData[k], 2) + u, 1);
+    if (mk && mk[k] != null) html += _leg('#7a808c', 'IHSG', _nf(mk[k], 2) + u, 1);
+    html += `<span class="ft-lbl">${trQ(L[k])}</span>`;
     hd.innerHTML = html || '<span class="ft-val">—</span>';
   };
   FCH._ix(null);
@@ -12285,502 +13040,1020 @@ function drawIndustry(code) {
 }
 
 /* ---------- Sankey Diagram Laba Rugi Flow ---------- */
+const SANKEY_DET = {
+  "ISAT": {"rev": [["Selular", 12702591], ["Multimedia & data", 2305232], ["Telekomunikasi tetap", 212838]], "stages": [{"l": "EBITDA", "cost": [["Beban jaringan", 4791459], ["Beban karyawan", 1227920], ["Pemeliharaan", 960448], ["Penjualan & promosi", 415379], ["Interkoneksi", 369638], ["Beban lainnya", 210439]]}, {"l": "Laba usaha", "cost": [["Penyusutan & amortisasi", 4115511]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 1164736], ["Rugi lainnya", 110099]], "inc": [["Pendapatan keuangan", 56602], ["Laba entitas asosiasi", 11264]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 397258]]}], "parent": 1491337, "nci": 34303, "ni": 1525640, "ebt": 1922898, "period": "Q1 2026 \u00b7 Jan\u2013Mar \u00b7 Rp miliar", "src": "FinancialStatement-2026-I-ISAT.xlsx"},
+  "ANTM": {"rev": [["Emas", 23891865.0], ["Bijih nikel", 3824126.0], ["Feronikel", 643249.0], ["Lainnya", 964098.0]], "stages": [{"l": "Laba bruto", "cost": [["Beban pokok penjualan", 23706590.0]]}, {"l": "Laba usaha", "cost": [["Beban penjualan", 447036.0], ["Beban umum & administrasi", 666753.0]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 107769.0]], "inc": [["Pendapatan keuangan", 92358.0], ["Selisih kurs", 79730.0], ["Entitas asosiasi", 205352.0], ["Pendapatan lainnya", 9933.0]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 1118452.0]], "inc": []}], "parent": 3406782.0, "nci": 257329.0, "ni": 3664111.0, "ebt": 4782563.0, "period": "Q1 2026 \u00b7 Jan\u2013Mar \u00b7 Rp miliar", "src": "FinancialStatement-2026-I-ANTM.xlsx"},
+  "AMRT": {"rev": [["Pendapatan", 67955648.0]], "stages": [{"l": "Laba bruto", "cost": [["Beban pokok penjualan", 52803709.0]]}, {"l": "Laba usaha", "cost": [["Beban penjualan", 11916345.0], ["Beban umum & administrasi", 1190115.0]]}, {"l": "Laba sebelum pajak", "cost": [["Beban bunga & keuangan", 94043.0], ["Rugi entitas asosiasi", 18230.0], ["Beban lainnya", 60253.0]], "inc": [["Pendapatan keuangan", 104704.0], ["Pendapatan lainnya", 694376.0]]}, {"l": "Laba bersih", "cost": [["Pajak penghasilan", 540082.0]], "inc": []}], "parent": 2025119.0, "nci": 106832.0, "ni": 2131951.0, "ebt": 2672033.0, "period": "H1 2026 \u00b7 Jan\u2013Jun \u00b7 Rp miliar", "src": "FinancialStatement-2026-II-AMRT.xlsx"}
+};
+
+let _skJsonFetched = false;
+function _skLoadExternalDet() {
+  if (_skJsonFetched || typeof window === "undefined" || typeof fetch !== "function") return;
+  _skJsonFetched = true;
+  fetch("/storage/sankey_data.json", { cache: "no-cache" })
+    .then(r => (r.ok ? r.json() : fetch("/js/sankey_data.json", { cache: "no-cache" }).then(r2 => (r2.ok ? r2.json() : null))))
+    .then(data => {
+      if (!data || typeof data !== "object") return;
+      window.SANKEY_DET = Object.assign({}, SANKEY_DET, window.SANKEY_DET || {}, data);
+      if (typeof active !== "undefined" && active && data[active] && typeof drawSankey === "function") {
+        drawSankey(active);
+      }
+    })
+    .catch(() => {});
+}
+
+function _skFmt(v, signed) {
+  const raw = (signed != null && !isNaN(signed)) ? signed : v;
+  const sign = raw < 0 ? "-" : "";
+  const abs = Math.abs(raw);
+  if (abs >= 1e6) {
+    return sign + "Rp" + (abs / 1e6).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " T";
+  }
+  if (abs >= 1000) {
+    return sign + "Rp" + (abs / 1000).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " B";
+  }
+  return sign + "Rp" + abs.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
+}
+
+let _skViewMode = (typeof localStorage !== "undefined" && localStorage.getItem("avn_sankey_mode") === "compact") ? "compact" : "detailed";
+
+function _skBuildModel(code, modeOverride) {
+  const viewMode = modeOverride || _skViewMode || "detailed";
+  const isDetailed = viewMode === "detailed";
+  const f = getOrBuildFinData(code);
+  if (f && !f.empty && !f.no_data && Array.isArray(f.labels) && f.labels.length) {
+    // Kumpulkan hingga 4 kuartal terakhir yang punya rev_q > 0 untuk hitung TTM
+    const qIdxs = [];
+    for (let j = f.labels.length - 1; j >= 0 && qIdxs.length < 4; j--) {
+      if (f.rev_q && f.rev_q[j] > 0) qIdxs.unshift(j);
+    }
+    if (qIdxs.length) {
+      const sumField = (arr) => {
+        if (!Array.isArray(arr)) return null;
+        let s = 0, has = false;
+        qIdxs.forEach(idx => {
+          if (arr[idx] != null && !isNaN(Number(arr[idx]))) { s += Number(arr[idx]); has = true; }
+        });
+        return has ? s * 1000 : null;
+      };
+      const rev = sumField(f.rev_q) || 0;
+      const gp = sumField(f.gp_q || f.gp);
+      const op = sumField(f.op_q || f.op);
+      const ebitda = sumField(f.ebitda_q || f.ebitda);
+      const ebt = sumField(f.ebt_q) || 0;
+      const ni = sumField(f.ni_q) || 0;
+      const po = sumField(f.po_q);
+      const sellExp = Math.abs(sumField(f.selling_expenses) || 0);
+      const gnaExp = Math.abs(sumField(f.general_admin_expenses) || 0);
+      const otherOpInc = Math.abs(sumField(f.other_operating_income) || 0);
+      const otherOpExp = Math.abs(sumField(f.other_operating_expenses) || 0);
+      const intExp = Math.abs(sumField(f.interest_expense) || 0);
+      const assocVal = sumField(f.share_profit_associate) || 0;
+      const jvVal = sumField(f.share_profit_jv) || 0;
+      const finIncVal = sumField(f.finance_income) || 0;
+      const nonOpInc = Math.abs(sumField(f.other_non_operating_income) || 0);
+      const nonOpExp = Math.abs(sumField(f.other_non_operating_expense) || 0);
+      const finalTax = Math.abs(sumField(f.final_tax_expense) || 0);
+
+      if (rev > 0) {
+        // Jika emiten ada di SANKEY_DET (misal ISAT/ANTM/AMRT) dan data kuartalan tidak punya gp_q/rev_segments,
+        // skalakan struktur rinci SANKEY_DET ke total Pendapatan TTM agar tetap tampil penuh + TTM.
+        const detMap0 = (typeof window !== "undefined" && window.SANKEY_DET) ? window.SANKEY_DET : SANKEY_DET;
+        const d0 = detMap0[code];
+        const hasRichQ = (gp != null && gp < rev) || (ebitda != null && op != null && ebitda > op);
+        if (d0 && !hasRichQ && ebt > 0 && ni > 0) {
+          const sm0 = (a) => (a || []).reduce((t, x) => t + x[1], 0);
+          const detRev = sm0(d0.rev);
+          if (detRev > 0) {
+            const sc = rev / detRev;
+            const N = [], L = [];
+            let ok = true;
+            const n = (id, l, c, v, k, o) => N.push({ id, l, c, v, k, o });
+            let c0 = 0;
+            if (d0.rev.length > 1) {
+              d0.rev.forEach((x, idx) => { n("r" + idx, x[0], 0, x[1] * sc, "p", idx); L.push(["r" + idx, "rev", x[1] * sc]); });
+              c0 = 1;
+            }
+            n("rev", "Pendapatan", c0, rev, "p", 0);
+            let prev = "rev", pv = rev;
+            d0.stages.forEach((s, si) => {
+              const col = c0 + si + 1, id = "m" + si, co = s.cost || [], ic = s.inc || [];
+              const cs = sm0(co) * sc, v = pv - cs + sm0(ic) * sc;
+              if (v <= 0 || pv - cs < 0) { ok = false; return; }
+              co.forEach((x, idx) => { if (x[1] <= 0) return; n(id + "c" + idx, x[0], col, x[1] * sc, "c", idx); L.push([prev, id + "c" + idx, x[1] * sc]); });
+              ic.forEach((x, idx) => { if (x[1] <= 0) return; n(id + "i" + idx, x[0], col - 1, x[1] * sc, "p", 5 + idx); L.push([id + "i" + idx, id, x[1] * sc]); });
+              n(id, s.l, col, v, "p", 9);
+              if (pv - cs > 0) L.push([prev, id, pv - cs]);
+              prev = id; pv = v;
+            });
+            if (ok) {
+              const qFirst = f.labels[qIdxs[0]] || "";
+              const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
+              const perLabel = qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : `${trQ(qLast)} · kuartalan`;
+              return { N, L, per: perLabel + " \u00b7 Rp miliar" };
+            }
+          }
+        }
+
+        const N = [], L = [];
+        const addN = (id, l, c, v, k, o, signed) => N.push({ id, l, c, v: Math.max(Math.abs(v), 0.1), k, o, signed: signed != null ? signed : v });
+
+        // 0. Rincian pendapatan (Revenue Segments) TTM (hanya dari 4Q TTM, tanpa fallback kuartal lama & tanpa proportional scaling paksa)
+        let c0 = 0;
+        const segMap = new Map();
+        const PARENT_SEG_RE = /^(tipe pendapatan|type of revenue|jumlah pendapatan|total revenue|total|jumlah|subtotal|penjualan dan pendapatan usaha|sales and revenue)$/i;
+        const SUB_SEG_RE = /^(pendapatan dari produk|pendapatan dari jasa|pendapatan produk|pendapatan jasa|revenue from products|revenue from services|total produk|total jasa|jumlah produk|jumlah jasa)$/i;
+        const CANON_SEG = {
+          'ethanol': 'Etanol',
+          'etanol': 'Etanol',
+          'carbon dioxide': 'Karbon dioksida',
+          'karbon dioksida': 'Karbon dioksida',
+          'fertilizer': 'Pupuk',
+          'fertilizers': 'Pupuk',
+          'pupuk': 'Pupuk',
+          'others': 'Lainnya',
+          'other': 'Lainnya',
+          'lain lain': 'Lainnya',
+          'lainnya': 'Lainnya',
+          'coal': 'Batubara',
+          'coal sales': 'Penjualan batubara',
+          'penjualan batubara': 'Penjualan batubara',
+          'logistics': 'Logistik',
+          'logistik': 'Logistik',
+          'gold': 'Emas',
+          'emas': 'Emas',
+          'nickel ore': 'Bijih nikel',
+          'bijih nikel': 'Bijih nikel',
+          'ferronickel': 'Feronikel',
+          'feronikel': 'Feronikel',
+        };
+        const cleanSegLabel = (s) => String(s || '').replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[.,;:\-]+|[.,;:\-]+$/g, '').trim();
+        const canonSegKey = (s) => {
+          let k = cleanSegLabel(s).toLowerCase()
+            .replace(/\bservices\b/g, 'service')
+            .replace(/\bproducts\b/g, 'product')
+            .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (CANON_SEG[k]) return CANON_SEG[k].toLowerCase();
+          return k;
+        };
+        const segLabels = new Map();
+        const canonSegName = (s) => {
+          const clean = cleanSegLabel(s);
+          const key = canonSegKey(clean);
+          const mapped = CANON_SEG[key];
+          const preferred = mapped || clean;
+          if (!segLabels.has(key)) {
+            segLabels.set(key, preferred);
+          } else {
+            const cur = segLabels.get(key);
+            if (!mapped && /[A-Z]/.test(preferred) && /^[a-z\s]+$/.test(cur)) {
+              segLabels.set(key, preferred);
+            }
+          }
+          return key;
+        };
+        let allQuartersHaveSegs = qIdxs.length > 0;
+        const _getCleanSegs = (idx) => {
+          if (!Array.isArray(f.rev_segments) || idx < 0 || idx >= f.rev_segments.length) return [];
+          const arr = Array.isArray(f.rev_segments[idx]) ? f.rev_segments[idx] : [];
+          const hasLeaf = arr.some(s => {
+            const nm = cleanSegLabel(s?.name || s?.label || '');
+            const val = Number(s?.value ?? s?.val ?? 0);
+            return nm && val > 0 && !PARENT_SEG_RE.test(nm) && !SUB_SEG_RE.test(nm);
+          });
+          const merged = new Map();
+          arr.forEach(s => {
+            const nm = cleanSegLabel(s?.name || s?.label || '');
+            const val = Number(s?.value ?? s?.val ?? 0);
+            if (!nm || val <= 0 || PARENT_SEG_RE.test(nm)) return;
+            if (hasLeaf && SUB_SEG_RE.test(nm)) return;
+            const key = canonSegName(nm);
+            merged.set(key, (merged.get(key) || 0) + val);
+          });
+          return Array.from(merged.entries()).map(([name, val]) => ({ name, val }));
+        };
+        const _parseYrQ = (lbl) => {
+          const mm = String(lbl || '').match(/(\d{2,4})\s*Q([1-4])/i);
+          return mm ? { y: mm[1], q: Number(mm[2]) } : null;
+        };
+        const _ytdRevFor = (idx) => {
+          const cur = _parseYrQ(f.labels[idx]);
+          if (!cur) return (Number(f.rev_q?.[idx]) || 0) * 1000;
+          let sum = 0;
+          for (let j = 0; j <= idx; j++) {
+            const p = _parseYrQ(f.labels[j]);
+            if (p && p.y === cur.y && p.q <= cur.q) sum += (Number(f.rev_q?.[j]) || 0);
+          }
+          return sum * 1000;
+        };
+        const _alignUnit = (segs, targetRevK) => {
+          const rawS = segs.reduce((a, s) => a + s.val, 0);
+          if (rawS <= 0 || targetRevK <= 0) return { segs, factor: 1, isYtd: false };
+          const factors = [1e-6, 1e-3, 1, 1e3, 1e6];
+          let bestF = 1, bestErr = Infinity;
+          factors.forEach(fc => {
+            const err = Math.abs(Math.log10((rawS * fc) / targetRevK));
+            if (err < bestErr) { bestErr = err; bestF = fc; }
+          });
+          return {
+            segs: segs.map(s => ({ name: s.name, val: s.val * bestF })),
+            factor: bestF,
+            sum: rawS * bestF,
+          };
+        };
+
+        let validQCount = 0;
+        let partialReconciled = false;
+        if (Array.isArray(f.rev_segments)) {
+          qIdxs.forEach(idx => {
+            const curClean = _getCleanSegs(idx);
+            if (curClean.length < 2) return;
+            const revK = (Number(f.rev_q?.[idx]) || 0) * 1000;
+            const ytdK = _ytdRevFor(idx);
+            const curInfo = _parseYrQ(f.labels[idx]);
+            // Cek apakah raw segs merupakan YTD kumulatif (misal Q2/Q3/Q4 > 1.25x rev_q standalone dan dekat dengan ytdK)
+            const asStandalone = _alignUnit(curClean, revK);
+            const asYtd = _alignUnit(curClean, ytdK);
+            const isYtd = curInfo && curInfo.q > 1 && ytdK > revK * 1.25 &&
+              Math.abs(asYtd.sum - ytdK) / Math.max(ytdK, 1) < Math.abs(asStandalone.sum - revK) / Math.max(revK, 1);
+
+            if (isYtd && idx > 0) {
+              const prevClean = _getCleanSegs(idx - 1);
+              const prevInfo = _parseYrQ(f.labels[idx - 1]);
+              if (prevClean.length >= 2 && prevInfo && prevInfo.y === curInfo.y) {
+                const prevYtdK = _ytdRevFor(idx - 1);
+                const prevAligned = _alignUnit(prevClean, prevYtdK);
+                const prevMap = new Map();
+                prevAligned.segs.forEach(s => prevMap.set(s.name, (prevMap.get(s.name) || 0) + s.val));
+                let qDiffSum = 0;
+                const diffs = [];
+                asYtd.segs.forEach(s => {
+                  const diff = s.val - (prevMap.get(s.name) || 0);
+                  if (diff > 0) { diffs.push({ name: s.name, val: diff }); qDiffSum += diff; }
+                });
+                if (revK > 0 && Math.abs(qDiffSum - revK) / revK <= 0.04) {
+                  diffs.forEach(d => segMap.set(d.name, (segMap.get(d.name) || 0) + d.val));
+                  validQCount++;
+                  partialReconciled = true;
+                  return;
+                }
+              }
+            }
+
+            const bench = isYtd ? ytdK : revK;
+            const chosen = isYtd ? asYtd : asStandalone;
+            if (bench > 0 && Math.abs(chosen.sum - bench) / bench <= 0.04) {
+              chosen.segs.forEach(s => segMap.set(s.name, (segMap.get(s.name) || 0) + s.val));
+              validQCount++;
+              partialReconciled = true;
+            }
+          });
+        }
+        const validSegs = Array.from(segMap.entries()).map(([key, val]) => ({ name: segLabels.get(key) || key, val }));
+        const rawSum = validSegs.reduce((a, s) => a + s.val, 0);
+        const fullReconciled = validQCount === qIdxs.length && validSegs.length >= 2 && rawSum > 0 && (Math.abs(rawSum - rev) / rev <= 0.035);
+        const useSegs = fullReconciled || (partialReconciled && validSegs.length >= 2 && rawSum > 0);
+        if (useSegs) {
+          const factor = fullReconciled ? 1 : (rev / rawSum);
+          const major = [];
+          let otherSeg = 0;
+          validSegs.forEach(s => {
+            const val = s.val * factor;
+            if (val / rev < 0.02) otherSeg += val;
+            else major.push({ name: s.name, val });
+          });
+          if (otherSeg > 0) major.push({ name: "Lainnya", val: otherSeg });
+          if (major.length >= 2) {
+            major.sort((a, b) => b.val - a.val);
+            major.forEach((s, idx) => {
+              addN("r" + idx, s.name, 0, s.val, "p", idx);
+              L.push(["r" + idx, "rev", s.val]);
+            });
+            c0 = 1;
+          }
+        }
+        if (c0 === 0 && d0 && Array.isArray(d0.rev) && d0.rev.length > 1) {
+          const detRev = d0.rev.reduce((t, x) => t + x[1], 0);
+          if (detRev > 0) {
+            const sc = rev / detRev;
+            d0.rev.forEach((x, idx) => {
+              addN("r" + idx, x[0], 0, x[1] * sc, "p", idx);
+              L.push(["r" + idx, "rev", x[1] * sc]);
+            });
+            c0 = 1;
+          }
+        }
+
+        addN("rev", "Pendapatan", c0, rev, "p", 0);
+
+        const stages = [];
+        let curV = rev;
+
+        if (gp != null && gp < rev) {
+          stages.push({ l: gp >= 0 ? "Laba bruto" : "Rugi bruto", signed: gp, cost: [["Beban pokok penjualan", rev - gp]], inc: [] });
+          curV = gp;
+          if (op != null) {
+            const opCost = [];
+            const opInc = [];
+            const totalOpex = gp - op;
+            if (isDetailed) {
+              let usedCost = 0;
+              let usedInc = 0;
+              if (sellExp > 0.01 && sellExp <= Math.max(Math.abs(totalOpex), Math.abs(gp), rev) * 1.5) {
+                opCost.push(["Beban penjualan", sellExp]);
+                usedCost += sellExp;
+              }
+              if (gnaExp > 0.01 && gnaExp <= Math.max(Math.abs(totalOpex), Math.abs(gp), rev) * 1.5) {
+                opCost.push(["Beban umum & administrasi", gnaExp]);
+                usedCost += gnaExp;
+              }
+              if (otherOpExp > 0.01 && otherOpExp <= Math.max(Math.abs(totalOpex), Math.abs(gp), rev) * 1.5) {
+                opCost.push(["Beban usaha lainnya", otherOpExp]);
+                usedCost += otherOpExp;
+              }
+              if (otherOpInc > 0.01 && otherOpInc <= Math.max(Math.abs(totalOpex), Math.abs(gp), rev) * 1.5) {
+                opInc.push(["Pendapatan usaha lainnya", otherOpInc]);
+                usedInc += otherOpInc;
+              }
+              // Selisih rekonsiliasi agar tidak ada double counting antara akun induk & turunan
+              const rem = totalOpex - (usedCost - usedInc);
+              if (rem > rev * 0.002) {
+                opCost.push([opCost.length ? "Beban operasional lainnya" : "Beban usaha", rem]);
+              } else if (rem < -rev * 0.002) {
+                opInc.push([opInc.length ? "Pendapatan operasional lainnya" : "Pendapatan usaha lainnya", Math.abs(rem)]);
+              }
+            } else {
+              if (totalOpex > rev * 0.002) opCost.push(["Beban usaha", totalOpex]);
+              else if (totalOpex < -rev * 0.002) opInc.push(["Pendapatan usaha lainnya", Math.abs(totalOpex)]);
+            }
+            if (opCost.length || opInc.length || op !== gp) {
+              stages.push({ l: op >= 0 ? "Laba usaha" : "Rugi usaha", signed: op, cost: opCost, inc: opInc });
+              curV = op;
+            }
+          }
+        } else if (ebitda != null && op != null && ebitda > op && ebitda < rev) {
+          stages.push({ l: ebitda >= 0 ? "EBITDA" : "Rugi EBITDA", signed: ebitda, cost: [["Beban operasional", rev - ebitda]], inc: [] });
+          stages.push({ l: op >= 0 ? "Laba usaha" : "Rugi usaha", signed: op, cost: [["Penyusutan & amortisasi", ebitda - op]], inc: [] });
+          curV = op;
+        } else if (op != null && op < rev) {
+          stages.push({ l: op >= 0 ? "Laba usaha" : "Rugi usaha", signed: op, cost: [["Beban usaha", rev - op]], inc: [] });
+          curV = op;
+        }
+
+        const ebtCost = [];
+        const ebtInc = [];
+        if (intExp > 0.01 && intExp < Math.abs(curV || rev) * 5) {
+          ebtCost.push(["Beban bunga & keuangan", intExp]);
+        }
+        let otherNet = (ebt - curV) + (ebtCost.length ? intExp : 0);
+        if (isDetailed) {
+          if (finIncVal > 0.01) {
+            ebtInc.push(["Pendapatan keuangan", finIncVal]);
+            otherNet -= finIncVal;
+          }
+          if (Math.abs(assocVal) > 0.01) {
+            if (assocVal > 0) ebtInc.push(["Laba entitas asosiasi", assocVal]);
+            else ebtCost.push(["Rugi entitas asosiasi", Math.abs(assocVal)]);
+            otherNet -= assocVal;
+          }
+          if (Math.abs(jvVal) > 0.01) {
+            if (jvVal > 0) ebtInc.push(["Laba ventura bersama", jvVal]);
+            else ebtCost.push(["Rugi ventura bersama", Math.abs(jvVal)]);
+            otherNet -= jvVal;
+          }
+          if (nonOpInc > 0.01) {
+            ebtInc.push(["Pendapatan non-operasional", nonOpInc]);
+            otherNet -= nonOpInc;
+          }
+          if (nonOpExp > 0.01) {
+            ebtCost.push(["Beban non-operasional", nonOpExp]);
+            otherNet += nonOpExp;
+          }
+          if (finalTax > 0.01) {
+            ebtCost.push(["Pajak final", finalTax]);
+            otherNet += finalTax;
+          }
+        }
+        if (otherNet < -rev * 0.001) ebtCost.push([ebtCost.length ? "Beban / rugi lainnya" : "Beban & lain-lain", Math.abs(otherNet)]);
+        else if (otherNet > rev * 0.001) ebtInc.push(["Pendapatan lain-lain", otherNet]);
+        if (ebtCost.length || ebtInc.length || curV !== ebt) {
+          stages.push({ l: ebt >= 0 ? "Laba sebelum pajak" : "Rugi sebelum pajak", signed: ebt, cost: ebtCost, inc: ebtInc });
+          curV = ebt;
+        }
+
+        const taxDiff = curV - ni;
+        stages.push({
+          l: ni >= 0 ? "Laba bersih" : "Rugi bersih",
+          signed: ni,
+          cost: taxDiff > 0 ? [["Pajak penghasilan", taxDiff]] : [],
+          inc: taxDiff < 0 ? [["Manfaat pajak", Math.abs(taxDiff)]] : [],
+        });
+
+        let prev = "rev", pv = rev;
+        stages.forEach((s, si) => {
+          const col = c0 + si + 1, id = "m" + si, co = s.cost || [], ic = s.inc || [];
+          const cs = co.reduce((t, x) => t + x[1], 0);
+          const incS = ic.reduce((t, x) => t + x[1], 0);
+          const rawNet = s.signed != null ? s.signed : (pv - cs + incS);
+          const isLoss = rawNet < 0;
+          const v = Math.max(1, Math.abs(rawNet));
+          co.forEach((x, idx) => { if (x[1] <= 0) return; addN(id + "c" + idx, x[0], col, x[1], "c", idx); L.push([prev, id + "c" + idx, x[1]]); });
+          ic.forEach((x, idx) => { if (x[1] <= 0) return; addN(id + "i" + idx, x[0], col - 1, x[1], "p", 5 + idx); L.push([id + "i" + idx, id, x[1]]); });
+          if (pv >= 0 && isLoss) {
+            const defId = id + "def";
+            addN(defId, "Defisit " + s.l.replace(/^(Rugi|Laba)\s+/i, "").toLowerCase(), col - 1, Math.abs(rawNet), "c", 8, rawNet);
+            L.push([defId, id, Math.abs(rawNet)]);
+          } else if (pv - cs > 0) {
+            L.push([prev, id, pv - cs]);
+          } else if (pv < 0 && isLoss) {
+            L.push([prev, id, Math.min(Math.abs(pv), Math.abs(rawNet))]);
+          }
+          addN(id, s.l, col, v, isLoss ? "c" : "p", 9, rawNet);
+          prev = id; pv = rawNet;
+        });
+
+        if (po != null && Math.abs(ni) > 0 && Math.abs(ni - po) > Math.max(0.5, Math.abs(ni) * 0.0005)) {
+          const lastCol = c0 + stages.length + 1;
+          const nci = ni - po;
+          addN("po", po >= 0 ? "Pemilik entitas induk" : "Rugi entitas induk", lastCol, Math.abs(po), po >= 0 ? "p" : "c", 0, po);
+          addN("nci", "Non-pengendali", lastCol, Math.abs(nci), nci >= 0 ? "p" : "c", 1, nci);
+          L.push([prev, "po", Math.abs(po)]);
+          L.push([prev, "nci", Math.abs(nci)]);
+        }
+
+        const qFirst = f.labels[qIdxs[0]] || "";
+        const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
+        const perLabel = qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : `${trQ(qLast)} · kuartalan`;
+        return { N, L, per: perLabel + " \u00b7 Rp miliar" };
+      }
+    }
+  }
+
+  const detMap = (typeof window !== "undefined" && window.SANKEY_DET) ? window.SANKEY_DET : SANKEY_DET;
+  const d = detMap[code];
+  if (d) {
+    const N = [], L = [];
+    let ok = true;
+    const n = (id, l, c, v, k, o) => N.push({ id, l, c, v, k, o });
+    const sm = (a) => (a || []).reduce((t, x) => t + x[1], 0);
+    const rev = sm(d.rev);
+    let c0 = 0;
+    if (d.rev.length > 1) {
+      d.rev.forEach((x, i) => { n("r" + i, x[0], 0, x[1], "p", i); L.push(["r" + i, "rev", x[1]]); });
+      c0 = 1;
+    }
+    n("rev", "Pendapatan", c0, rev, "p", 0);
+    let prev = "rev", pv = rev;
+    d.stages.forEach((s, si) => {
+      const col = c0 + si + 1, id = "m" + si, co = s.cost || [], ic = s.inc || [];
+      const cs = sm(co), v = pv - cs + sm(ic);
+      if (v <= 0 || pv - cs < 0) { ok = false; return; }
+      co.forEach((x, i) => { if (x[1] <= 0) return; n(id + "c" + i, x[0], col, x[1], "c", i); L.push([prev, id + "c" + i, x[1]]); });
+      ic.forEach((x, i) => { if (x[1] <= 0) return; n(id + "i" + i, x[0], col - 1, x[1], "p", 5 + i); L.push([id + "i" + i, id, x[1]]); });
+      n(id, s.l, col, v, "p", 9);
+      if (pv - cs > 0) L.push([prev, id, pv - cs]);
+      prev = id; pv = v;
+    });
+    if (ok) return { N, L, per: d.period };
+  }
+  return null;
+}
+
+function _skComputeLayout(m, o, savedPos) {
+  const N = m.N.map(x => Object.assign({}, x));
+  const L = m.L.map(l => l.slice());
+  const by = {}; N.forEach(x => { by[x.id] = x; });
+  const nc = Math.max(...N.map(x => x.c)) + 1;
+  const fs = o.fs, W = o.W, nw = 10 * o.nwk, gap = 22 * fs, lab = 40 * fs, pad = 22 * fs;
+  const ins = {}, outs = {};
+  L.forEach(l => { (outs[l[0]] = outs[l[0]] || []).push(l); (ins[l[1]] = ins[l[1]] || []).push(l); });
+  const _skShort = (s) => (s && s.length > 26 ? s.slice(0, 24).trimEnd() + '…' : (s || ''));
+  const tw = (x) => Math.max(_skShort(x.l).length * 7.2, _skFmt(x.v, x.signed).length * 6.6) * fs;
+
+  const main = [];
+  for (let c = 0; c < nc; c++) {
+    const cand = N.filter(x => x.c === c && (x.o === 9 || x.k === "p")).sort((a, b) => (b.o === 9 ? 1 : 0) - (a.o === 9 ? 1 : 0) || (ins[b.id] ? 1 : 0) - (ins[a.id] ? 1 : 0) || b.v - a.v);
+    main.push(cand[0] || null);
+  }
+  if (main[0] && (!outs[main[0].id] || N.filter(x => x.c === 0).length > 1)) main[0] = null;
+  const isM = {}; main.forEach(x => { if (x) isM[x.id] = 1; });
+
+  const maxV = Math.max(...N.map(x => x.v));
+  const k = o.k / maxV;
+  const slot = (x) => { const h = Math.max(x.v * k, 1.5); return h < lab ? lab : h; };
+  N.forEach(x => { x.h = Math.max(x.v * k, 1.5); x.x = null; });
+
+  let y0 = 0;
+  N.filter(x => x.c === 0 && !isM[x.id] && !ins[x.id]).sort((a, b) => a.o - b.o).forEach(x => {
+    x.y = y0 + (slot(x) - x.h) / 2; y0 += slot(x) + gap;
+  });
+  const first = main.findIndex(x => x);
+  const M0 = main[first];
+  if (M0) M0.y = 0;
+
+  for (let c = first + 1; c < nc; c++) {
+    const M = main[c], P = main[c - 1];
+    if (!M || !P) continue;
+    const po = outs[P.id] || [];
+    const costs = po.filter(l => !isM[l[1]] && by[l[1]].k === "c").map(l => by[l[1]]).sort((a, b) => a.o - b.o);
+    const cOut = costs.reduce((a, x) => a + x.v, 0);
+    M.y = P.y + Math.min(cOut, P.v) * k;
+    let cur = M.y - gap;
+    for (let i = costs.length - 1; i >= 0; i--) {
+      const x = costs[i], sl = slot(x);
+      cur -= sl; x.y = cur + (sl - x.h) / 2; cur -= gap;
+    }
+    const side = po.filter(l => !isM[l[1]] && by[l[1]].k !== "c").map(l => by[l[1]]);
+    let cy = M.y + M.h + gap;
+    side.forEach(x => { x.y = cy + (slot(x) - x.h) / 2; cy += slot(x) + gap; });
+    const inf = (ins[M.id] || []).filter(l => !isM[l[0]]).map(l => by[l[0]]).sort((a, b) => a.o - b.o);
+    let iy = Math.max(P.y + P.h, M.y + M.h) + gap * 1.6;
+    inf.forEach(x => { x.y = iy + (slot(x) - x.h) / 2; iy += slot(x) + gap; });
+  }
+
+  for (let c = 0; c < nc; c++) {
+    const colNodes = N.filter(x => x.c === c).sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
+    for (let i = 1; i < colNodes.length; i++) {
+      const prevN = colNodes[i - 1], curN = colNodes[i];
+      const prevBottom = (prevN.y ?? 0) + prevN.h + Math.max(0, (slot(prevN) - prevN.h) / 2);
+      const curHalfPad = Math.max(0, (slot(curN) - curN.h) / 2);
+      if ((curN.y ?? 0) - curHalfPad < prevBottom + gap) {
+        curN.y = prevBottom + gap + curHalfPad;
+      }
+    }
+  }
+
+  let minY = Infinity, maxY = -Infinity;
+  N.forEach(x => {
+    if (x.y == null) x.y = 0;
+    minY = Math.min(minY, x.y - (slot(x) - x.h) / 2);
+    maxY = Math.max(maxY, x.y + x.h + (slot(x) - x.h) / 2);
+  });
+  N.forEach(x => { x.y += pad - minY; });
+  const H = Math.round(maxY - minY + 2 * pad);
+  let ml = 12 + Math.max(...N.filter(x => x.c === 0 && !ins[x.id] && !isM[x.id]).map(tw).concat([0]));
+  const mr = 14 + Math.max(...N.filter(x => x.c === nc - 1).map(tw));
+  if (!N.some(x => x.c === 0 && !isM[x.id])) ml = 12;
+  const X = (c) => ml + c * (W - ml - mr - nw) / Math.max(nc - 1, 1);
+  N.forEach(x => {
+    x.x = X(x.c);
+    if (savedPos && savedPos[x.id]) {
+      x.x = Number(savedPos[x.id].x) || x.x;
+      x.y = Number(savedPos[x.id].y) || x.y;
+    }
+  });
+
+  const revNode = by["rev"] || N.find(x => /pendapatan|revenue/i.test(x.l)) || N[0];
+  const revBase = revNode ? Math.max(revNode.v, 1) : 1;
+  return { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, _skShort, revBase };
+}
+
+function _skBuildSvgMarkup(layout, isDark) {
+  const { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, _skShort } = layout;
+  Object.keys(outs).forEach(id => {
+    let q = 0;
+    outs[id].sort((a, b) => by[a[1]].y - by[b[1]].y).forEach(l => { l.sy = by[id].y + q; q += l[2] * k; });
+  });
+  Object.keys(ins).forEach(id => {
+    let q = 0;
+    ins[id].sort((a, b) => by[a[0]].y - by[b[0]].y).forEach(l => { l.ty = by[id].y + q; q += l[2] * k; });
+  });
+
+  const txtMain = isDark ? "#E8F2EB" : "#0F172A";
+  const txtSub = isDark ? "#A3BBAE" : "#475569";
+  const txtLoss = isDark ? "#F28B9C" : "#DC2626";
+  const pillBg = isDark ? "rgba(7,14,11,.84)" : "rgba(255,255,255,.92)";
+
+  let paths = "";
+  L.forEach(l => {
+    const a = by[l[0]], b = by[l[1]], w = Math.max(l[2] * k, 1.5), x0 = a.x + nw, x1 = b.x, dx = x1 - x0, cx0 = x0 + dx * 0.58, cx1 = x1 - dx * 0.58;
+    const isLossLink = b.k === "c" && (b.signed < 0 || /defisit|rugi/i.test(b.l));
+    const col = isLossLink ? "rgba(220,38,38,.42)" : (b.k === "c" ? "rgba(224,71,95,.35)" : "rgba(95,174,75,.34)");
+    paths += `<path class="sk-lnk" data-src="${a.id}" data-tgt="${b.id}" data-label="${a.l} → ${b.l}" data-val="${l[2]}" d="M${x0},${l.sy} C${cx0},${l.sy} ${cx1},${l.ty} ${x1},${l.ty} L${x1},${l.ty + w} C${cx1},${l.ty + w} ${cx0},${l.sy + w} ${x0},${l.sy + w} Z" fill="${col}"/>`;
+  });
+
+  let nodes = "";
+  N.forEach(x => {
+    const cy = x.y + x.h / 2, sink = !outs[x.id], src = !ins[x.id], F1 = 12.5 * fs, F2 = 12 * fs;
+    let lx, anc;
+    if (src && !isM[x.id]) { lx = x.x - 8; anc = "end"; }
+    else { lx = x.x + nw + 8; anc = "start"; }
+    const isStrongLoss = x.k === "c" && (x.signed < 0 || /defisit|rugi/i.test(x.l));
+    const fillNode = isStrongLoss ? "#DC2626" : (x.k === "c" ? "#E0475F" : "#5FAE4B");
+    let pill = "";
+    const hitW = tw(x) + 14 * fs;
+    const hitX = anc === "end" ? (lx - hitW + 6 * fs) : (lx - 6 * fs);
+    const hitBox = `<rect x="${hitX}" y="${cy - 20 * fs}" width="${hitW}" height="${42 * fs}" fill="transparent"/>`;
+    if (isM[x.id] && !sink) {
+      pill = `<rect x="${lx - 6 * fs}" y="${cy - 18 * fs}" width="${tw(x) + 12 * fs}" height="${38 * fs}" rx="${5 * fs}" fill="${pillBg}"/>`;
+    }
+    nodes += `<g class="sk-node-grp" data-id="${x.id}" data-label="${x.l}" data-val="${x.signed != null ? x.signed : x.v}" style="cursor:grab;touch-action:none">
+      <rect class="sk-node" x="${x.x}" y="${x.y}" width="${nw}" height="${x.h}" rx="3" ry="3" fill="${fillNode}"/>
+      ${hitBox}
+      ${pill}
+      <text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:${txtMain};font-family:Inter,Arial,sans-serif" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}">${_skShort(x.l)}</text>
+      <text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? txtLoss : txtSub};font-family:Inter,Arial,sans-serif" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${_skFmt(x.v, x.signed)}</text>
+    </g>`;
+  });
+
+  return { paths, nodes, W, H };
+}
+
+function _skRenderSvg(m, o) {
+  const isDark = !document.documentElement.classList.contains('light') && (document.documentElement.classList.contains('dark') || getComputedStyle(document.body).backgroundColor !== 'rgb(255, 255, 255)');
+  const layout = _skComputeLayout(m, o, null);
+  const { paths, nodes, W, H } = _skBuildSvgMarkup(layout, isDark);
+  return `<svg class="sk-svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%;height:auto;display:block" role="img" aria-label="Diagram arus laba rugi"><g class="sk-vp">${paths}${nodes}</g></svg>`;
+}
+
+function _skFull(m) {
+  const nc = Math.max(...m.N.map(x => x.c)) + 1;
+  return _skRenderSvg(m, { W: nc > 4 ? 1520 : 1220, k: 360, fs: 1, nwk: 1 });
+}
+
+function _skMountInteractiveCanvas(container, m, code, opts) {
+  opts = opts || {};
+  const lsKey = 'avn_sankey_layout_' + (code || 'DEFAULT');
+  const nc = Math.max(...m.N.map(x => x.c)) + 1;
+  const baseOpts = { W: nc > 4 ? 1520 : 1220, k: 360, fs: 1, nwk: 1 };
+  const isDark = document.documentElement.dataset.theme !== 'light' && !document.documentElement.classList.contains('light');
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+
+  let savedPos = null;
+  try { savedPos = JSON.parse(localStorage.getItem(lsKey) || 'null'); } catch (e) {}
+  let layout = _skComputeLayout(m, baseOpts, savedPos);
+  let locked = false;
+  let tx = 0, ty = 0, scale = 1;
+
+  const tbBg = isDark ? 'rgba(13,22,17,0.92)' : 'rgba(248,250,252,0.95)';
+  const tbBr = isDark ? '#1E3326' : '#CBD5E1';
+  const tbTx = isDark ? '#CFE3D6' : '#1E293B';
+  const tbMut = isDark ? '#8BA092' : '#64748B';
+  const btnCss = `background:transparent;border:1px solid ${tbBr};color:${tbTx};border-radius:8px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;`;
+  const modeOnCss = `background:rgba(16,185,129,0.16);border:1px solid #10b981;color:#10b981;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;`;
+
+  const mobileTopBar = `
+    <div class="sk-toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0 10px 0;border-bottom:1px solid ${tbBr}">
+      <div style="display:inline-flex;align-items:center;padding:3px;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0b1510' : '#f1f5f9'};gap:2px;">
+        <button type="button" data-act="mode-compact" style="border:none;border-radius:7px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;${_skViewMode === 'compact' ? (isDark ? 'background:#163024;color:#4cc98d;' : 'background:#ffffff;color:#0f172a;box-shadow:0 1px 2px rgba(0,0,0,.08);') : `background:transparent;color:${tbMut};`}">Ringkas</button>
+        <button type="button" data-act="mode-detailed" style="border:none;border-radius:7px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;${_skViewMode === 'detailed' ? (isDark ? 'background:#163024;color:#4cc98d;' : 'background:#ffffff;color:#0f172a;box-shadow:0 1px 2px rgba(0,0,0,.08);') : `background:transparent;color:${tbMut};`}">Detail</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        ${opts.isFullscreen ? '' : `<button type="button" data-act="full" aria-label="Layar penuh" style="width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>`}
+        <button type="button" data-act="menu" aria-label="Pengaturan grafik" style="width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+      </div>
+    </div>
+  `;
+
+  const mobileBottomBar = `
+    <div class="sk-bottom-bar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 2px 0;">
+      <div style="display:inline-flex;align-items:center;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};overflow:hidden;">
+        <button type="button" data-act="zoom-out" aria-label="Perkecil" style="width:38px;height:36px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${tbTx};font-size:15px;font-weight:600;cursor:pointer;">－</button>
+        <span class="sk-zoom-pct" style="font-size:12px;font-weight:600;color:${tbTx};min-width:48px;text-align:center;border-left:1px solid ${tbBr};border-right:1px solid ${tbBr};line-height:36px;">100%</span>
+        <button type="button" data-act="zoom-in" aria-label="Perbesar" style="width:38px;height:36px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${tbTx};font-size:15px;font-weight:600;cursor:pointer;">＋</button>
+      </div>
+      <button type="button" data-act="fit" style="height:36px;padding:0 18px;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};font-size:12px;font-weight:600;cursor:pointer;">Paskan</button>
+    </div>
+  `;
+
+  const desktopToolbar = `
+      <div class="sk-toolbar" style="display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:center;justify-content:space-between;gap:6px;padding:4px 0 8px 0;background:transparent;border-bottom:1px solid ${tbBr}">
+        <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+          <button type="button" data-act="zoom-out" style="${btnCss}">－</button>
+          <span class="sk-zoom-pct" style="font-size:11px;font-weight:600;color:${tbTx};min-width:38px;text-align:center">100%</span>
+          <button type="button" data-act="zoom-in" style="${btnCss}">＋</button>
+          <button type="button" data-act="fit" style="${btnCss}">Paskan</button>
+          <button type="button" data-act="auto" style="${btnCss}">Tata letak otomatis</button>
+          <button type="button" data-act="reset" style="${btnCss}">Reset</button>
+          <button type="button" data-act="save" style="${btnCss}">Simpan</button>
+          <button type="button" data-act="lock" style="${btnCss}">🔓 Buka kunci</button>
+          <span style="display:inline-flex;gap:2px;margin-left:4px;padding-left:6px;border-left:1px solid ${tbBr}">
+            <button type="button" data-act="mode-detailed" style="${_skViewMode === 'detailed' ? modeOnCss : btnCss}">Detail</button>
+            <button type="button" data-act="mode-compact" style="${_skViewMode === 'compact' ? modeOnCss : btnCss}">Ringkas</button>
+          </span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+          <button type="button" data-act="svg" style="${btnCss}">SVG</button>
+          <button type="button" data-act="png" style="${btnCss}">PNG</button>
+          ${opts.isFullscreen ? '' : `<button type="button" data-act="full" style="${btnCss}">⛶ Layar penuh</button>`}
+        </div>
+      </div>
+  `;
+
+  container.innerHTML = `
+    <div class="sk-canvas-wrap" style="position:relative;overflow:hidden;background:transparent">
+      ${isMobile ? mobileTopBar : desktopToolbar}
+      <div class="sk-stage" style="position:relative;width:100%;height:${opts.isFullscreen ? 'calc(100vh - 110px)' : (isMobile ? '300px' : '560px')};overflow:hidden;touch-action:none;cursor:grab">
+        <svg class="sk-svg" viewBox="0 0 ${layout.W} ${layout.H}" style="width:100%;height:100%;display:block" role="img" aria-label="Diagram arus laba rugi">
+          <style>
+            .sk-svg .sk-lnk{transition:opacity .16s ease,fill-opacity .16s ease;cursor:pointer}
+            .sk-svg.has-hover .sk-lnk,.sk-svg.has-hover .sk-node-grp{opacity:.18}
+            .sk-svg.has-hover .sk-lnk.is-hi,.sk-svg.has-hover .sk-node-grp.is-hi{opacity:1;fill-opacity:.78}
+          </style>
+          <g class="sk-vp"></g>
+        </svg>
+        <div class="sk-tip" style="position:absolute;pointer-events:none;display:none;z-index:20;padding:7px 10px;border-radius:7px;font-size:11.5px;line-height:1.4;background:${isDark ? 'rgba(9,17,13,.96)' : 'rgba(15,23,42,.95)'};color:#F8FAFC;border:1px solid ${tbBr};box-shadow:0 8px 20px rgba(0,0,0,.35)"></div>
+      </div>
+      ${isMobile ? mobileBottomBar : ''}
+    </div>
+  `;
+
+  const svg = container.querySelector('.sk-svg');
+  const vp = container.querySelector('.sk-vp');
+  const stage = container.querySelector('.sk-stage');
+  const tip = container.querySelector('.sk-tip');
+
+  const zoomPctEl = container.querySelector('.sk-zoom-pct');
+  const applyTransform = () => {
+    vp.setAttribute('transform', `translate(${tx},${ty}) scale(${scale})`);
+    if (zoomPctEl) zoomPctEl.textContent = Math.round(scale * 100) + '%';
+    // usapan tegak di atas diagram tetap menggulir halaman, kecuali diagram sedang diperbesar
+    if (!opts.isFullscreen) stage.style.touchAction = scale > 1.02 ? 'none' : 'pan-y';
+  };
+
+  const renderGraph = () => {
+    const markup = _skBuildSvgMarkup(layout, isDark);
+    vp.innerHTML = markup.paths + markup.nodes;
+    vp.querySelectorAll('.sk-node-grp').forEach(grp => {
+      grp.style.cursor = locked ? 'default' : 'grab';
+    });
+    applyTransform();
+  };
+  renderGraph();
+
+  const svgPoint = (clientX, clientY) => {
+    const rect = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const sx = (clientX - rect.left) * (vb.width / Math.max(rect.width, 1));
+    const sy = (clientY - rect.top) * (vb.height / Math.max(rect.height, 1));
+    return { x: (sx - tx) / scale, y: (sy - ty) / scale };
+  };
+
+  // Hover highlight & Tooltip
+  const clearHover = () => {
+    svg.classList.remove('has-hover');
+    vp.querySelectorAll('.is-hi').forEach(el => el.classList.remove('is-hi'));
+    tip.style.display = 'none';
+  };
+
+  stage.addEventListener('pointermove', (e) => {
+    if (dragNode || panning) { tip.style.display = 'none'; return; }
+    const lnk = e.target.closest('.sk-lnk');
+    const ng = e.target.closest('.sk-node-grp');
+    if (lnk) {
+      svg.classList.add('has-hover');
+      vp.querySelectorAll('.is-hi').forEach(el => el.classList.remove('is-hi'));
+      lnk.classList.add('is-hi');
+      const sId = lnk.getAttribute('data-src'), tId = lnk.getAttribute('data-tgt');
+      vp.querySelector(`.sk-node-grp[data-id="${sId}"]`)?.classList.add('is-hi');
+      vp.querySelector(`.sk-node-grp[data-id="${tId}"]`)?.classList.add('is-hi');
+      const val = Number(lnk.getAttribute('data-val') || 0);
+      const pct = ((Math.abs(val) / layout.revBase) * 100).toLocaleString('id-ID', _D2);
+      tip.innerHTML = `<b>${lnk.getAttribute('data-label')}</b><br>${_skFmt(val)} (${pct}% rev)`;
+      tip.style.display = 'block';
+    } else if (ng) {
+      svg.classList.add('has-hover');
+      vp.querySelectorAll('.is-hi').forEach(el => el.classList.remove('is-hi'));
+      ng.classList.add('is-hi');
+      const id = ng.getAttribute('data-id');
+      vp.querySelectorAll(`.sk-lnk[data-src="${id}"], .sk-lnk[data-tgt="${id}"]`).forEach(l => l.classList.add('is-hi'));
+      const val = Number(ng.getAttribute('data-val') || 0);
+      const pct = ((Math.abs(val) / layout.revBase) * 100).toLocaleString('id-ID', _D2);
+      tip.innerHTML = `<b>${ng.getAttribute('data-label')}</b><br>${_skFmt(Math.abs(val), val)} (${pct}% rev)`;
+      tip.style.display = 'block';
+    } else {
+      clearHover();
+      return;
+    }
+    const r = stage.getBoundingClientRect();
+    tip.style.left = Math.min(e.clientX - r.left + 12, r.width - 190) + 'px';
+    tip.style.top = Math.max(e.clientY - r.top - 42, 8) + 'px';
+  });
+  stage.addEventListener('pointerleave', clearHover);
+
+  // Draggable nodes & Pan/Pinch
+  let dragNode = null, dragOff = { x: 0, y: 0 }, panning = false, panStart = { x: 0, y: 0, tx: 0, ty: 0 };
+  const activePtrs = new Map();
+  let pinchDist0 = null, scale0 = 1;
+
+  stage.addEventListener('pointerdown', (e) => {
+    activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePtrs.size === 2) {
+      const pts = Array.from(activePtrs.values());
+      pinchDist0 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      scale0 = scale;
+      panning = false; dragNode = null;
+      return;
+    }
+    const ng = !locked ? e.target.closest('.sk-node-grp') : null;
+    if (ng) {
+      const id = ng.getAttribute('data-id');
+      dragNode = layout.by[id] || null;
+      if (dragNode) {
+        const pt = svgPoint(e.clientX, e.clientY);
+        dragOff = { x: pt.x - dragNode.x, y: pt.y - dragNode.y };
+        ng.style.cursor = 'grabbing';
+        stage.setPointerCapture(e.pointerId);
+      }
+    } else {
+      panning = true;
+      panStart = { x: e.clientX, y: e.clientY, tx, ty };
+      stage.style.cursor = 'grabbing';
+      stage.setPointerCapture(e.pointerId);
+    }
+  });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (activePtrs.has(e.pointerId)) activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePtrs.size === 2 && pinchDist0) {
+      const pts = Array.from(activePtrs.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      scale = Math.max(0.4, Math.min(3.0, scale0 * (dist / pinchDist0)));
+      applyTransform();
+      return;
+    }
+    if (dragNode) {
+      const pt = svgPoint(e.clientX, e.clientY);
+      dragNode.x = pt.x - dragOff.x;
+      dragNode.y = pt.y - dragOff.y;
+      renderGraph();
+    } else if (panning) {
+      const rect = svg.getBoundingClientRect();
+      const vb = svg.viewBox.baseVal;
+      tx = panStart.tx + (e.clientX - panStart.x) * (vb.width / Math.max(rect.width, 1));
+      ty = panStart.ty + (e.clientY - panStart.y) * (vb.height / Math.max(rect.height, 1));
+      applyTransform();
+    }
+  });
+
+  const endPtr = (e) => {
+    activePtrs.delete(e.pointerId);
+    if (activePtrs.size < 2) pinchDist0 = null;
+    dragNode = null; panning = false;
+    stage.style.cursor = 'grab';
+  };
+  stage.addEventListener('pointerup', endPtr);
+  stage.addEventListener('pointercancel', endPtr);
+
+  stage.addEventListener('wheel', (e) => {
+    // gulir biasa tetap menggulir halaman; perbesar lewat tombol atau Ctrl/Shift + gulir
+    if (!opts.isFullscreen && !e.ctrlKey && !e.metaKey && !e.shiftKey) return;
+    e.preventDefault();
+    const factor = (e.deltaY || e.deltaX) < 0 ? 1.1 : 0.9;
+    scale = Math.max(0.4, Math.min(3.0, scale * factor));
+    applyTransform();
+  }, { passive: false });
+
+  // Toolbar & Bottom Sheet Actions
+  const handleSankeyAction = (act, btn) => {
+    if (act === 'zoom-in') { scale = Math.min(3.0, scale * 1.2); applyTransform(); }
+    else if (act === 'zoom-out') { scale = Math.max(0.4, scale / 1.2); applyTransform(); }
+    else if (act === 'fit') { tx = 0; ty = 0; scale = 1; applyTransform(); }
+    else if (act === 'auto') { layout = _skComputeLayout(m, baseOpts, null); tx = 0; ty = 0; scale = 1; renderGraph(); }
+    else if (act === 'reset') { try { localStorage.removeItem(lsKey); } catch (er) {} layout = _skComputeLayout(m, baseOpts, null); tx = 0; ty = 0; scale = 1; renderGraph(); }
+    else if (act === 'save') {
+      const pos = {};
+      layout.N.forEach(n => { pos[n.id] = { x: Math.round(n.x * 10) / 10, y: Math.round(n.y * 10) / 10 }; });
+      try { localStorage.setItem(lsKey, JSON.stringify(pos)); } catch (er) {}
+      if (btn) {
+        const old = btn.innerHTML;
+        btn.textContent = '✓ Tersimpan';
+        setTimeout(() => { btn.innerHTML = old; }, 1200);
+      }
+    }
+    else if (act === 'lock') {
+      locked = !locked;
+      if (btn && !isMobile) btn.textContent = locked ? '🔒 Terkunci' : '🔓 Buka kunci';
+      renderGraph();
+    }
+    else if (act === 'mode-detailed' || act === 'mode-compact') {
+      _skViewMode = act === 'mode-compact' ? 'compact' : 'detailed';
+      try { localStorage.setItem('avn_sankey_mode', _skViewMode); } catch (er) {}
+      if (opts.isFullscreen) {
+        const nextM = _skBuildModel(code, _skViewMode);
+        if (nextM) _skMountInteractiveCanvas(container, nextM, code, opts);
+      } else {
+        drawSankey(code);
+      }
+    }
+    else if (act === 'full') { _skOpenFull(m, code); }
+    else if (act === 'menu') {
+      document.querySelectorAll('.sk-sheet-ov').forEach(el => el.remove());
+      const shBg = isDark ? '#122219' : '#ffffff';
+      const shBr = isDark ? '#1e3528' : '#e2e8f0';
+      const shTx = isDark ? '#e8f2eb' : '#0f172a';
+      const shMut = isDark ? '#8ba092' : '#64748b';
+      const shBtn = isDark ? '#16291f' : '#f8fafc';
+      const rowCss = `width:100%;display:flex;align-items:center;gap:12px;padding:13px 4px;background:transparent;border:none;border-bottom:1px solid ${shBr};color:${shTx};font-size:14px;font-weight:500;cursor:pointer;text-align:left;`;
+      const ov = document.createElement('div');
+      ov.className = 'sk-sheet-ov';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(4,10,7,0.62);display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px);';
+      ov.innerHTML = `
+        <div style="width:100%;max-width:480px;background:${shBg};border-top:1px solid ${shBr};border-radius:18px 18px 0 0;padding:10px 18px 22px;box-shadow:0 -12px 32px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;">
+          <div style="width:38px;height:4px;border-radius:99px;background:${shMut};opacity:.45;margin:0 auto 14px;"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <span style="font-size:16px;font-weight:700;color:${shTx};">Pengaturan grafik</span>
+            <button type="button" data-sheet-close style="background:transparent;border:none;color:${shMut};font-size:20px;line-height:1;padding:4px 6px;cursor:pointer;">&times;</button>
+          </div>
+          <div>
+            <button type="button" data-act="auto" style="${rowCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><span>Tata letak otomatis</span></button>
+            <button type="button" data-act="reset" style="${rowCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>Reset tampilan</span></button>
+            <button type="button" data-act="lock" style="${rowCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>${locked ? 'Buka kunci tata letak' : 'Kunci tata letak'}</span></button>
+            <button type="button" data-act="save" style="${rowCss}border-bottom:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>Simpan tata letak</span></button>
+          </div>
+          <div style="margin-top:12px;">
+            <div style="font-size:12px;color:${shMut};margin-bottom:8px;">Unduh grafik</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <button type="button" data-act="png" style="height:40px;border-radius:10px;border:1px solid ${shBr};background:${shBtn};color:${shTx};font-size:13px;font-weight:600;cursor:pointer;">Unduh PNG</button>
+              <button type="button" data-act="svg" style="height:40px;border-radius:10px;border:1px solid ${shBr};background:${shBtn};color:${shTx};font-size:13px;font-weight:600;cursor:pointer;">Unduh SVG</button>
+            </div>
+          </div>
+        </div>
+      `;
+      ov.addEventListener('click', (ev) => {
+        if (ev.target === ov || ev.target.closest('[data-sheet-close]')) {
+          ov.remove();
+          return;
+        }
+        const actBtn = ev.target.closest('button[data-act]');
+        if (!actBtn) return;
+        const sheetAct = actBtn.getAttribute('data-act');
+        handleSankeyAction(sheetAct, actBtn);
+        if (sheetAct === 'save') {
+          setTimeout(() => ov.remove(), 650);
+        } else {
+          ov.remove();
+        }
+      });
+      document.body.appendChild(ov);
+    }
+    else if (act === 'svg' || act === 'png') {
+      const ser = new XMLSerializer().serializeToString(svg);
+      const blob = new Blob([ser], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      if (act === 'svg') {
+        const a = document.createElement('a'); a.href = url; a.download = `${code || 'sankey'}_income_flow.svg`; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } else {
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.createElement('canvas'); cv.width = layout.W * 2; cv.height = layout.H * 2;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = isDark ? '#070E0B' : '#FFFFFF';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.drawImage(img, 0, 0, cv.width, cv.height);
+          const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `${code || 'sankey'}_income_flow.png`; a.click();
+          URL.revokeObjectURL(url);
+        };
+        img.src = url;
+      }
+    }
+  };
+
+  container.querySelector('.sk-canvas-wrap').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    handleSankeyAction(btn.getAttribute('data-act'), btn);
+  });
+}
+
+function _skOpenFull(m, code) {
+  if (!m) return;
+  const o = document.createElement("div");
+  o.className = "sk-ov";
+  o.style.cssText = "position:fixed;inset:0;z-index:9999;background:#070E0B;display:flex;flex-direction:column";
+  o.innerHTML = `<div style="display:flex;align-items:baseline;gap:10px;padding:14px 16px;border-bottom:1px solid #1C3025;color:#E8F2EB;font:13px Inter,Arial,sans-serif"><b>Arus Laba Rugi ${code ? '· ' + code : ''}</b><span style="color:#8BA092;font-size:11.5px;flex:1">${m.per}</span><button type="button" class="sk-close-full" style="background:transparent;border:1px solid #24382D;color:#A3BBAE;border-radius:999px;padding:6px 14px;font-size:12px;cursor:pointer">Tutup</button></div><div class="sk-full-body" style="flex:1;padding:10px;overflow:hidden"></div>`;
+  document.body.appendChild(o);
+  o.querySelector(".sk-close-full").onclick = () => o.remove();
+  _skMountInteractiveCanvas(o.querySelector(".sk-full-body"), m, code, { isFullscreen: true });
+}
+
 function drawSankey(code) {
-  const container = document.getElementById('sankeyChart');
-  const hd = document.getElementById('snkHead');
-  const nt = document.getElementById('snkNote');
+  _skLoadExternalDet();
+  const container = document.getElementById("sankeyChart");
+  const perEl = document.getElementById("snkPer");
+  const hd = document.getElementById("snkHead");
+  const nt = document.getElementById("snkNote");
   if (!container) return;
 
-  // === RESPONSIVE VARIABEL (Sankey Diagram) ===
-  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-  const fszTitle = isMobile ? 9.5 : 10.5;      // judul card node
-  const fszVal = isMobile ? 8.5 : 9.5;         // nilai di card node
-  const fszSideTitle = isMobile ? 9 : 10;      // judul side text (pendek)
-  const fszSideVal = isMobile ? 8.5 : 9.5;     // nilai side text (pendek)
-  const fszSideLong = isMobile ? 8.5 : 9.5;    // baris 1-2 side text (panjang)
-  const fszSideLongVal = isMobile ? 8 : 9;     // nilai side text (panjang)
-  const wrapThreshold = isMobile ? 28 : 35;    // threshold wrap judul panjang
-
-  const F = getOrBuildFinData(code);
-  if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) {
-    container.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Data Laba Rugi belum di-upload di sistem untuk Sankey Diagram.</div>';
-    if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
-    if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data Sankey belum di-upload.</span>';
+  const m = _skBuildModel(code);
+  if (!m) {
+    container.innerHTML = `<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Data Arus Laba Rugi belum tersedia untuk emiten ini.</div>`;
+    if (perEl) perEl.textContent = "";
+    if (hd) hd.innerHTML = "";
+    if (nt) nt.innerHTML = "";
     return;
   }
 
-  const isTTM = (FCH.snkB || 'ttm') !== 'q';
+  if (perEl) perEl.textContent = m.per;
+  if (hd) hd.innerHTML = "";
+  if (nt) nt.innerHTML = "";
 
-  const getLatestVal = (arr, ttmArr) => {
-    let series = (isTTM && ttmArr && ttmArr.length) ? ttmArr : (isTTM ? ttmSum(arr) : arr);
-    if (!series || !series.length) return 0;
-    for (let i = series.length - 1; i >= 0; i--) {
-      if (series[i] != null && isFinite(series[i])) return series[i];
-    }
-    return 0;
-  };
-
-  const rev = Math.max(0, getLatestVal(F.rev_q || F.rev, F.rev_ttm));
-  const gp  = getLatestVal(F.gp_q  || F.gp,  F.gp_ttm);
-  const op  = getLatestVal(F.op_q  || F.op,  null);
-  const ebt = getLatestVal(F.ebt_q || F.ebt, null);
-  const ni  = getLatestVal(F.po_q  || F.po || F.ni_q || F.ni,  F.ni_ttm);
-
-  const isGpNeg  = gp < 0;
-  const isOpNeg  = op < 0;
-  const isEbtNeg = ebt < 0;
-  const isNiNeg  = ni < 0;
-
-  const gpLabel  = isGpNeg  ? 'Rugi Bruto' : 'Laba Bruto';
-  const gpColor  = isGpNeg  ? '#ff5c72' : '#4dd0e1';
-  const opLabel  = isOpNeg  ? 'Rugi Usaha' : 'Laba Usaha';
-  const opColor  = isOpNeg  ? '#ff5c72' : '#22c98d';
-  const ebtLabel = isEbtNeg ? 'Rugi Sebelum Pajak' : 'Laba Sebelum Pajak';
-  const niLabel  = isNiNeg  ? 'Rugi Bersih' : 'Laba Bersih';
-  const niColor  = isNiNeg  ? '#ff5c72' : '#4d9fff';
-
-  const cogs   = Math.max(0, rev - gp);
-  const opex   = Math.max(0, gp - op);
-  
-  let finAdj = Math.abs(getLatestVal(F.interest_expense || [], null));
-  if (finAdj === 0 && op > ebt) {
-      finAdj = op - ebt;
-  }
-  
-  const tax    = Math.max(0, ebt - ni);
-
-  const sellExRaw = Math.abs(getLatestVal(F.selling_expenses || [], null));
-  const gaExRaw   = Math.abs(getLatestVal(F.general_admin_expenses || [], null));
-  
-  let opexRem = opex;
-  let sellEx = 0;
-  let gaEx = 0;
-  
-  if (sellExRaw > 0 || gaExRaw > 0) {
-      if ((sellExRaw + gaExRaw) > opex * 1.1) {
-          let oScale = opex / (sellExRaw + gaExRaw);
-          sellEx = sellExRaw * oScale;
-          gaEx = gaExRaw * oScale;
-      } else {
-          sellEx = sellExRaw;
-          gaEx = gaExRaw;
-      }
-      opexRem = Math.max(0, opex - sellEx - gaEx);
-  }
-
-  const basisLabel = isTTM ? 'TTM (4 Kuartal Terakhir)' : 'Kuartal Terakhir';
-  if (hd) {
-    hd.innerHTML =
-      `<span class="ft-yoy" style="color:#22c98d">Revenue ${_fmtM(rev)}</span>` +
-      `<span class="ft-yoy" style="color:${gpColor}">${gpLabel} ${_fmtM(gp)}</span>` +
-      `<span class="ft-yoy" style="color:${opColor}">${opLabel} ${_fmtM(op)}</span>` +
-      `<span class="ft-yoy" style="color:${niColor}">${niLabel} ${_fmtM(ni)}</span>` +
-      `<span class="ft-lbl">${basisLabel}</span>`;
-  }
-  if (nt) {
-    nt.innerHTML = `Basis <b>${basisLabel}</b> &middot; Merah = Beban / Rugi, Hijau/Biru = Laba / Aliran Positif &middot; sumber IDX Financial Data`;
-  }
-
-  // Revenue segments - filter, sort by value
-  let rawSegments = [];
-  if (F.rev_segments && Array.isArray(F.rev_segments)) {
-      for (let i = F.rev_segments.length - 1; i >= 0; i--) {
-          if (F.rev_segments[i] && Array.isArray(F.rev_segments[i]) && F.rev_segments[i].length > 0) {
-              rawSegments = F.rev_segments[i];
-              break;
-          }
-      }
-  }
-  
-  let revSegments = [];
-  if (rawSegments.length > 0 && rev > 0) {
-    const summaryIgnoreNames = [
-      'tipe pendapatan', 'catatan untuk tipe pendapatan', 'pendapatan dari jasa',
-      'pendapatan dari produk', 'pendapatan jasa', 'pendapatan produk', 'jumlah pendapatan',
-      'total revenue', 'total', 'jumlah', 'subtotal', 'eliminasi'
-    ];
-    let filteredSegments = rawSegments.filter(s => {
-      if (!s || !(s.value > 0)) return false;
-      let nm = String(s.name || '').trim().toLowerCase();
-      if (summaryIgnoreNames.includes(nm)) return false;
-      if (nm.startsWith('total ') || nm.startsWith('jumlah ')) return false;
-      return true;
-    });
-
-    let segSum = filteredSegments.reduce((sum, s) => sum + ((s && s.value) ? s.value : 0), 0);
-    if (segSum > 0) {
-      revSegments = filteredSegments
-        .map(s => ({ name: s.name, val: Math.round((s.value / segSum) * rev * 100) / 100 }))
-        .sort((a, b) => b.val - a.val);
-    }
-  }
-
-  const hasSeg = revSegments.length > 1;
-
-  // --- Dynamic Container Dimension & Scaling ---
-  const scContainer = document.getElementById('sankeyChartContainer');
-  const measuredW = (scContainer ? scContainer.clientWidth : 0) || (container ? container.clientWidth : 0) || 1200;
-  // Lebar diagram dinamis mengisi kontainer secara proporsional (min 960px)
-  const totalW = Math.max(960, Math.floor(measuredW));
-
-  const maxVal = Math.max(rev, Math.abs(gp), Math.abs(op), Math.abs(ebt), Math.abs(ni), 1);
-  const hRevBase = isMobile ? 160 : 210;
-  const hScale = hRevBase / maxVal;
-
-  const hRev  = Math.max(16, rev * hScale);
-  const hCogs = Math.max(8, cogs * hScale);
-  const hGp   = Math.max(10, Math.abs(gp) * hScale);
-  const hOp   = Math.max(10, Math.abs(op) * hScale);
-  const hEbt  = Math.max(10, Math.abs(ebt) * hScale);
-  const hNi   = Math.max(10, Math.abs(ni) * hScale);
-
-  const nodeW = 16;
-  const cardW = 114;
-  const cardH = 30;
-
-  // Column X Positions (Dynamic & Proportional)
-  let xSeg, xRev, xGp, xOp, xEbt, xNi;
-  const leftMargin = hasSeg ? 260 : 130;
-  const rightMargin = 145;
-  const availableW = totalW - leftMargin - rightMargin;
-  const gap = Math.max(180, Math.floor(availableW / 4));
-
-  if (hasSeg) {
-    xSeg = 20;
-  }
-  xRev = leftMargin;
-  xGp  = xRev + gap;
-  xOp  = xGp + gap;
-  xEbt = xOp + gap;
-  xNi  = xEbt + gap;
-
-  // Midpoints for expense endpoints (berhenti di tengah gap agar tidak menabrak pilar berikutnya)
-  const xOpexEnd = Math.floor((xGp + nodeW + xOp) / 2) - 15;
-  const xFinEnd  = Math.floor((xOp + nodeW + xEbt) / 2) - 15;
-  const xTaxEnd  = Math.floor((xEbt + nodeW + xNi) / 2) - 15;
-
-  // Y Positions (Dynamic vertical expansion like Stockbit/reference Sankey)
-  let yCogs = 28;
-  let yRev = yCogs + Math.max(24, Math.round(hCogs * 0.35));
-  let yGp = yCogs + hCogs + 36;
-  
-  const opexSum = sellEx + gaEx + (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
-  const hOpexTotal = Math.max(0, opexSum * hScale);
-  let yOp = yGp + Math.max(18, Math.round(hOpexTotal * 0.35));
-  
-  const hFinEx = Math.max(0, (finAdj > 0 ? finAdj : 0) * hScale);
-  let yEbt = yOp + Math.max(14, Math.round(hFinEx * 0.35));
-  
-  const hTax = Math.max(0, tax * hScale);
-  let yNi = yEbt + Math.max(14, Math.round(hTax * 0.35));
-
-  // Check for Other Operating Income
-  const calcOpExpected = gp - sellEx - gaEx - (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
-  const otherOpInc = op > calcOpExpected + 1 ? (op - calcOpExpected) : 0;
-  const hOtherOp = Math.max(4, otherOpInc * hScale);
-
-  // Check for Finance & Non-Operating Income
-  const calcEbtExpected = op - (finAdj > 0 ? finAdj : 0);
-  const finInc = ebt > calcEbtExpected + 1 ? (ebt - calcEbtExpected) : 0;
-  const hFinInc = Math.max(4, finInc * hScale);
-
-  // Side destinations for expenses peeling upwards into the upper gap
-  let yOpexDst = 24;
-  const yFinDst = 24;
-  const yTaxDst = 24;
-
-  // Account for multi-segment stack height if present
-  let segStackExtraBottom = 0;
-  if (hasSeg) {
-    const totalSegValTmp = revSegments.reduce((s, x) => s + x.val, 0) || rev;
-    const segHeightsTmp = revSegments.map(s => Math.max(14, (s.val / totalSegValTmp) * hRev));
-    const totalSegStackHTmp = segHeightsTmp.reduce((a, b) => a + b, 0) + (revSegments.length - 1) * 35;
-    if (totalSegStackHTmp > hRev) {
-      const shift = Math.ceil((totalSegStackHTmp - hRev) / 2);
-      if (yRev - shift < 24) {
-        const pushDown = 24 - (yRev - shift);
-        yCogs += pushDown;
-        yRev += pushDown;
-        yGp += pushDown;
-        yOp += pushDown;
-        yEbt += pushDown;
-        yNi += pushDown;
-      }
-      segStackExtraBottom = yRev + hRev / 2 + totalSegStackHTmp / 2 + 24;
-    }
-  }
-
-  const maxBottom = Math.max(
-    yRev + hRev + (hasSeg ? cardH + 24 : 20),
-    yGp + hGp + cardH + 24,
-    yOp + hOp + cardH + 24,
-    yEbt + hEbt + cardH + 24,
-    yNi + hNi + 24,
-    segStackExtraBottom,
-    (otherOpInc > 0 ? yOp + hOp + 72 : 0),
-    (finInc > 0 ? yEbt + hEbt + 72 : 0)
-  );
-
-  const contentHeight = Math.max(360, Math.ceil(maxBottom + 24));
-
-  // Helper function to draw curved Sankey paths (Bezier links)
-  const drawLink = (x0, y0, x1, y1, h0, h1, isRed, title, valOverride = null) => {
-    if (h0 < 2) h0 = 2;
-    if (h1 < 2) h1 = 2;
-    const dx = (x1 - x0) * 0.48;
-    const fillCol = isRed ? 'url(#snkRedGrad)' : 'url(#snkGrnGrad)';
-    const opacity = isRed ? '0.75' : '0.82';
-    const displayVal = valOverride != null ? valOverride : ((h0 + h1)/2 / hScale);
-    
-    return `<path d="M ${x0} ${y0} ` +
-           `C ${x0 + dx} ${y0}, ${x1 - dx} ${y1}, ${x1} ${y1} ` +
-           `L ${x1} ${y1 + h1} ` +
-           `C ${x1 - dx} ${y1 + h1}, ${x0 + dx} ${y0 + h0}, ${x0} ${y0 + h0} Z" ` +
-           `fill="${fillCol}" opacity="${opacity}" style="cursor:pointer;transition:opacity .2s" ` +
-           `onmouseover="this.style.opacity=0.98" onmouseout="this.style.opacity='${opacity}'">` +
-           `<title>${title}: ${_fmtM(displayVal)}</title></path>`;
-  };
-
-  const drawNodeBlock = (x, y, h, title, val, isRed, cardPos = 'center') => {
-    const darkCol = isRed ? '#be123c' : '#047857';
-    const lightCol = isRed ? '#f43f5e' : '#10b981';
-    const mh = Math.max(10, h);
-    const cy = y + mh / 2;
-
-    let cardX, cardY;
-    if (cardPos === 'left') {
-      cardX = x - cardW - 8;
-      cardY = cy - (cardH / 2);
-    } else if (cardPos === 'right') {
-      cardX = x + nodeW + 8;
-      cardY = cy - (cardH / 2);
-    } else if (cardPos === 'top') {
-      cardX = x + (nodeW - cardW) / 2;
-      cardY = y - cardH - 6;
-    } else if (cardPos === 'bottom') {
-      cardX = x + (nodeW - cardW) / 2;
-      cardY = y + mh + 6;
-    } else {
-      cardX = x + (nodeW - cardW) / 2;
-      cardY = cy - (cardH / 2);
-    }
-    const bgCol = 'rgba(11, 19, 15, 0.94)';
-    const borderCol = isRed ? 'rgba(244, 63, 94, 0.55)' : 'rgba(16, 185, 129, 0.55)';
-    const textCol = isRed ? '#fca5a5' : '#6ee7b7';
-    
-    let bar = `<rect x="${x}" y="${y}" width="${nodeW}" height="${mh}" rx="3" fill="${darkCol}" stroke="${lightCol}" stroke-width="1.2" opacity="1"/>`;
-    let badge = `<g transform="translate(${cardX}, ${cardY})">` +
-           `<rect width="${cardW}" height="${cardH}" rx="5" fill="${bgCol}" stroke="${borderCol}" stroke-width="1.2" style="backdrop-filter:blur(4px);filter:drop-shadow(0 2px 5px rgba(0,0,0,0.65))"/>` +
-           `<text x="${cardW/2}" y="12" fill="#9ca3af" font-size="${fszTitle}" font-weight="600" text-anchor="middle">${title}</text>` +
-           `<text x="${cardW/2}" y="24" fill="${textCol}" font-size="${fszVal}" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
-           `</g>`;
-
-    return bar + badge;
-  };
-
-  const drawExpenseBadge = (x, y, title, val) => {
-    const w = 132;
-    const h = 24;
-    const bx = x;
-    const by = y - h / 2;
-    return `<g transform="translate(${bx}, ${by})">` +
-           `<rect width="${w}" height="${h}" rx="4" fill="rgba(244, 63, 94, 0.16)" stroke="rgba(244, 63, 94, 0.55)" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
-           `<text x="8" y="16" fill="#fca5a5" font-size="9" font-weight="600">${title}: <tspan fill="#ffffff" font-weight="700">${_fmtM(val)}</tspan></text>` +
-           `</g>`;
-  };
-
-  const drawIncomeBadge = (x, y, title, val) => {
-    const w = 136;
-    const h = 24;
-    const bx = x - w - 8;
-    const by = y - h / 2;
-    return `<g transform="translate(${bx}, ${by})">` +
-           `<rect width="${w}" height="${h}" rx="4" fill="rgba(16, 185, 129, 0.16)" stroke="rgba(16, 185, 129, 0.55)" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
-           `<text x="8" y="16" fill="#34d399" font-size="9" font-weight="600">${title}: <tspan fill="#ffffff" font-weight="700">${_fmtM(val)}</tspan></text>` +
-           `</g>`;
-  };
-
-  // Helper function to draw side text labels for segments
-  const drawSideText = (x, y, title, val, align = 'left', isRed = false, addLeader = false) => {
-    const ta = align === 'left' ? 'end' : 'start';
-    let tx = align === 'left' ? x - 8 : x + 8;
-    const valCol = isRed ? '#f87171' : '#34d399';
-    let leader = '';
-
-    if (addLeader) {
-      if (align === 'left') {
-        tx = x - 38;
-        leader = `<line x1="${x - 30}" y1="${y}" x2="${x}" y2="${y}" stroke="${valCol}" stroke-width="1.5" opacity="0.6"/>`;
-      } else {
-        tx = x + 38;
-        leader = `<line x1="${x}" y1="${y}" x2="${x + 30}" y2="${y}" stroke="${valCol}" stroke-width="1.5" opacity="0.6"/>`;
-      }
-    }
-    
-    if (align === 'left' && title.length > wrapThreshold) {
-      let splitIdx = title.lastIndexOf(' ', wrapThreshold - 3);
-      if (splitIdx > 12) {
-        let t1 = title.substring(0, splitIdx);
-        let t2 = title.substring(splitIdx + 1);
-        return leader +
-               `<text x="${tx}" y="${y - 10}" fill="#f3f4f6" font-size="${fszSideLong}" font-weight="600" text-anchor="${ta}">${t1}</text>` +
-               `<text x="${tx}" y="${y + 2}" fill="#f3f4f6" font-size="${fszSideLong}" font-weight="600" text-anchor="${ta}">${t2}</text>` +
-               `<text x="${tx}" y="${y + 15}" fill="${valCol}" font-size="${fszSideLongVal}" font-weight="500" text-anchor="${ta}">${_fmtM(val)}</text>`;
-      }
-    }
-
-    return leader +
-           `<text x="${tx}" y="${y - 3}" fill="#f3f4f6" font-size="${fszSideTitle}" font-weight="600" text-anchor="${ta}">${title}</text>` +
-           `<text x="${tx}" y="${y + 10}" fill="${valCol}" font-size="${fszSideVal}" font-weight="500" text-anchor="${ta}">${_fmtM(val)}</text>`;
-  };
-
-  // --- SVG Creation ---
-  container.style.height = 'auto';
-  container.style.minHeight = contentHeight + 'px';
-  container.style.width = '100%';
-  container.style.minWidth = '0px';
-
-  let svg = `<svg width="100%" height="auto" data-base-w="${totalW}" ` +
-    `viewBox="0 0 ${totalW} ${contentHeight}" ` +
-    `preserveAspectRatio="xMidYMid meet" ` +
-    `style="width:100%; height:auto; font-family:'system-ui',system-ui; background:transparent; display:block; margin:auto;">` +
-    `<defs>
-      <linearGradient id="snkGrnGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#10b981" stop-opacity="0.85"/>
-        <stop offset="100%" stop-color="#059669" stop-opacity="0.85"/>
-      </linearGradient>
-      <linearGradient id="snkRedGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.85"/>
-        <stop offset="100%" stop-color="#e11d48" stop-opacity="0.85"/>
-      </linearGradient>
-    </defs>`;
-
-  // 1. Draw Revenue Segments
-  if (hasSeg) {
-    const totalSegVal = revSegments.reduce((s, x) => s + x.val, 0) || rev;
-    let segHeights = revSegments.map(s => Math.max(12, (s.val / totalSegVal) * hRev));
-    let totalSegStackH = segHeights.reduce((a, b) => a + b, 0) + (revSegments.length - 1) * 35;
-    
-    let ySeg = yRev + (hRev - totalSegStackH) / 2;
-    let yRevDst = yRev;
-
-    revSegments.forEach((seg, idx) => {
-      const hSegSrc = segHeights[idx];
-      const hSegDst = (seg.val / totalSegVal) * hRev;
-      
-      svg += drawSideText(xSeg + 120, ySeg + hSegSrc / 2, seg.name, seg.val, 'left', false, true);
-      svg += drawLink(xSeg + 120 + nodeW, ySeg, xRev, yRevDst, hSegSrc, hSegDst, false, seg.name);
-      svg += `<rect x="${xSeg + 120}" y="${ySeg}" width="${nodeW}" height="${hSegSrc}" rx="3" fill="#047857" stroke="#10b981" stroke-width="1.2"/>`;
-      
-      ySeg += hSegSrc + 35;
-      yRevDst += hSegDst;
-    });
-  }
-
-  // 2. Draw Revenue Node & Outgoing Links to COGS & Laba/Rugi Bruto
-  svg += drawLink(xRev + nodeW, yRev, xGp, yCogs, hCogs, hCogs, true, 'COGS / Beban Pokok', cogs);
-  svg += drawLink(xRev + nodeW, yRev + hCogs, xGp, yGp, hGp, hGp, isGpNeg, gpLabel, gp);
-  svg += drawNodeBlock(xRev, yRev, hRev, 'Revenue', rev, false, hasSeg ? 'bottom' : 'left');
-
-  // 3. Draw COGS & Laba/Rugi Bruto Nodes & Expenses / Other Operating Income
-  if (cogs > 0) {
-    svg += drawNodeBlock(xGp, yCogs, hCogs, 'COGS', cogs, true, 'center');
-  }
-
-  svg += drawNodeBlock(xGp, yGp, hGp, gpLabel, gp, isGpNeg, 'bottom');
-  
-  let yGpSrc = yGp;
-  
-  if (sellEx > 0) {
-    const hSell = Math.max(4, sellEx * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hSell, hSell, true, 'Beban Sales / SGA', sellEx);
-    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hSell)/2, 'Beban Sales / SGA', sellEx);
-    yGpSrc += hSell;
-    yOpexDst += 32;
-  }
-  if (gaEx > 0) {
-    const hGa = Math.max(4, gaEx * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hGa, hGa, true, 'Beban G&A', gaEx);
-    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hGa)/2, 'Beban G&A', gaEx);
-    yGpSrc += hGa;
-    yOpexDst += 32;
-  }
-  if (opexRem > 0 && sellEx === 0 && gaEx === 0) {
-    const hOpexR = Math.max(4, opexRem * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOpexEnd, yOpexDst, hOpexR, hOpexR, true, 'Beban Operasional', opexRem);
-    svg += drawExpenseBadge(xOpexEnd, yOpexDst + Math.max(4, hOpexR)/2, 'Beban Operasional', opexRem);
-    yGpSrc += hOpexR;
-  }
-
-  // Link to Operating Profit / Loss (Laba Usaha or Rugi Usaha)
-  if (otherOpInc > 0) {
-    const valGpToOp = Math.max(0, op - otherOpInc);
-    const hGpToOp = Math.max(4, valGpToOp * hScale);
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hGpToOp, hGpToOp, isOpNeg, opLabel, valGpToOp);
-    
-    // Aliran dari Pendapatan Operasi Lain masuk persis menyambung di bawah aliran sisa Laba Bruto
-    const yOtherOpDst = yOp + hGpToOp;
-    const yOtherOpSrc = yOp + hOp + 28;
-    const xOtherOpSrc = xOp - 40;
-    svg += drawIncomeBadge(xOtherOpSrc, yOtherOpSrc, 'Pendapatan Non-Op', otherOpInc);
-    svg += drawLink(xOtherOpSrc, yOtherOpSrc, xOp, yOtherOpDst, hOtherOp, hOtherOp, false, 'Pendapatan Operasi Lain', otherOpInc);
-  } else {
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hOp, hOp, isOpNeg, opLabel, op);
-  }
-
-  // 4. Draw Laba/Rugi Usaha Node & Financial Expenses / Finance Income
-  svg += drawNodeBlock(xOp, yOp, hOp, opLabel, op, isOpNeg, 'bottom');
-  let yOpSrc = yOp;
-  
-  if (finAdj > 0) {
-    const hFin = Math.max(4, finAdj * hScale);
-    svg += drawLink(xOp + nodeW, yOpSrc, xFinEnd, yFinDst, hFin, hFin, true, 'Beban Keuangan', finAdj);
-    svg += drawExpenseBadge(xFinEnd, yFinDst + hFin / 2, 'Beban Keuangan', finAdj);
-    yOpSrc += hFin;
-  }
-
-  // Link from Operating to EBT & Finance / Non-Operating Income
-  if (finInc > 0) {
-    const valOpRemaining = Math.max(0, op - finAdj);
-    const hOpToEbt = Math.max(4, valOpRemaining * hScale);
-    
-    // Aliran dari sisa Laba Usaha masuk di bagian atas node EBT
-    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hOpToEbt, hOpToEbt, isEbtNeg, ebtLabel, valOpRemaining);
-    
-    // Aliran dari Pendapatan Keuangan & Non-Op masuk PERSIS menyambung di bawah aliran Laba Usaha
-    const yFinIncDst = yEbt + hOpToEbt;
-    const yFinIncSrc = yEbt + hEbt + 28;
-    const xFinIncSrc = xEbt - 40;
-    svg += drawIncomeBadge(xFinIncSrc, yFinIncSrc, 'Pendapatan Fin', finInc);
-    svg += drawLink(xFinIncSrc, yFinIncSrc, xEbt, yFinIncDst, hFinInc, hFinInc, false, 'Pendapatan Keuangan & Non-Op', finInc);
-  } else {
-    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hEbt, hEbt, isEbtNeg, ebtLabel, ebt);
-  }
-
-  // 5. Draw Laba/Rugi Sebelum Pajak Node & Tax Output
-  svg += drawNodeBlock(xEbt, yEbt, hEbt, ebtLabel, ebt, isEbtNeg, 'bottom');
-  let yEbtSrc = yEbt;
-
-  if (tax > 0) {
-    const hTax = Math.max(4, tax * hScale);
-    svg += drawLink(xEbt + nodeW, yEbtSrc, xTaxEnd, yTaxDst, hTax, hTax, true, 'Pajak Penghasilan', tax);
-    svg += drawExpenseBadge(xTaxEnd, yTaxDst + hTax / 2, 'Pajak Penghasilan', tax);
-    yEbtSrc += hTax;
-  }
-
-  // Link from EBT to Net Income / Loss
-  svg += drawLink(xEbt + nodeW, yEbtSrc, xNi, yNi, hNi, hNi, isNiNeg, niLabel, ni);
-
-  // 6. Draw Laba/Rugi Bersih Node & Card at Right
-  svg += drawNodeBlock(xNi, yNi, hNi, niLabel, ni, isNiNeg, 'right');
-
-  svg += `</svg>`;
-  container.innerHTML = svg;
-
-  // Re-apply zoom state if active
-  if (typeof applySankeyZoom === 'function') {
-    applySankeyZoom(snkZoomLevel || 1.0);
-  }
+  container.onclick = null;
+  container.style.cursor = "";
+  _skMountInteractiveCanvas(container, m, code, { isFullscreen: false });
 }
 
 let snkZoomLevel = 1.0;
@@ -12894,7 +14167,7 @@ function wireFinCards() {
 /* ==================== INDIKATOR TAMBAHAN ====================
    Perhitungan murni dari OHLCV yang ada. Indikator fundamental memakai
    FINDATA (deret tangga: nilai berlaku sejak laporan terbit). Indikator
-   bandarmologi memakai arus asing resmi bursa di FLOWDATA.                 */
+   bandarmologi memakai net broker asing di FLOWDATA.                       */
 
 const TAX = {
   wma(a, n) {
@@ -13086,7 +14359,6 @@ function bootTerminal(){
         typeof RSK !== 'undefined' ? RSK : null,
         typeof TRX !== 'undefined' ? TRX : null,
         typeof VAL !== 'undefined' ? VAL : null,
-        typeof FLOW !== 'undefined' ? FLOW : null,
         typeof QL !== 'undefined' ? QL : null,
         typeof ALG !== 'undefined' ? ALG : null
       ];
@@ -13185,35 +14457,41 @@ function getFin(code) {
 
     const rev_ttm = [];
     const ni_ttm = [];
+    const po_ttm = [];
     const gp_ttm = [];
     const ebitda_ttm = [];
+    const poSrc = (q.po && q.po.length) ? q.po : (q.ni || []);
     const nRev = (q.rev || []).length;
     for (let i = 0; i < nRev; i++) {
       if (i < 3) {
-        let rSum = 0, nSum = 0, gpSum = 0, ebSum = 0;
+        let rSum = 0, nSum = 0, pSum = 0, gpSum = 0, ebSum = 0;
         let gpHasData = false, ebHasData = false;
         for (let j = 0; j <= i; j++) {
           rSum  += (q.rev[j] || 0);
           nSum  += (q.ni[j] || 0);
+          pSum  += (poSrc[j] || 0);
           if (q.gp && q.gp[j] != null)  { gpSum += q.gp[j]; gpHasData = true; }
           if (q.ebitda && q.ebitda[j] != null) { ebSum += q.ebitda[j]; ebHasData = true; }
         }
         const factor = 4 / (i + 1);
         rev_ttm.push(rSum * (4 / (i + 1)));
         ni_ttm.push(nSum * (4 / (i + 1)));
+        po_ttm.push(pSum * factor);
         gp_ttm.push(gpHasData ? gpSum * factor : null);
         ebitda_ttm.push(ebHasData ? ebSum * factor : null);
       } else {
-        let rSum = 0, nSum = 0, gpSum = 0, ebSum = 0;
+        let rSum = 0, nSum = 0, pSum = 0, gpSum = 0, ebSum = 0;
         let gpHasData = false, ebHasData = false;
         for (let j = i - 3; j <= i; j++) {
           rSum  += (q.rev[j] || 0);
           nSum  += (q.ni[j] || 0);
+          pSum  += (poSrc[j] || 0);
           if (q.gp && q.gp[j] != null)  { gpSum += q.gp[j]; gpHasData = true; }
           if (q.ebitda && q.ebitda[j] != null) { ebSum += q.ebitda[j]; ebHasData = true; }
         }
         rev_ttm.push(rSum);
         ni_ttm.push(nSum);
+        po_ttm.push(pSum);
         gp_ttm.push(gpHasData ? gpSum : null);
         ebitda_ttm.push(ebHasData ? ebSum : null);
       }
@@ -13249,6 +14527,18 @@ function getFin(code) {
       gp_q: q.gp || [],
       op_q: q.op || [],
       ebitda_q: q.ebitda || [],
+      rev_segments: q.rev_segments || [],
+      selling_expenses: q.selling_expenses || [],
+      general_admin_expenses: q.general_admin_expenses || [],
+      other_operating_income: q.other_operating_income || [],
+      other_operating_expenses: q.other_operating_expenses || [],
+      interest_expense: q.interest_expense || [],
+      share_profit_associate: q.share_profit_associate || [],
+      share_profit_jv: q.share_profit_jv || [],
+      finance_income: q.finance_income || [],
+      other_non_operating_income: q.other_non_operating_income || [],
+      other_non_operating_expense: q.other_non_operating_expense || [],
+      final_tax_expense: q.final_tax_expense || [],
       ebt_q: (q.ebt || q.pbt) ? (q.ebt || q.pbt) : (q.ni || []).map(v => v != null ? v * 1.25 : null),
       ni_q: q.ni || [],
       po_q: q.po || q.ni || [],
@@ -13285,6 +14575,7 @@ function getFin(code) {
       yield_q: q.yield || [],
       rev_ttm: rev_ttm,
       ni_ttm: ni_ttm,
+      po_ttm: po_ttm,
       gp_ttm: gp_ttm,
       ebitda_ttm: ebitda_ttm,
       sh: q.sh || sh,
@@ -13648,7 +14939,7 @@ function drawIntrinsic(code, forceFullRender = false) {
     const c = d > 15 ? C.grn : d < -15 ? C.red : C.amb;
     const s = d > 15 ? 'harga di bawah perkiraan' : d < -15 ? 'harga di atas perkiraan' : 'harga mendekati perkiraan';
     return `<div class="iv-head"><div class="iv-big" style="color:${c}">${nf(v)}</div>` +
-      `<div class="iv-vs">harga terakhir ${nf(px)}<span style="color:${c}"> · selisih ${d > 0 ? '+' : ''}${d.toFixed(0)}% · ${s}</span></div></div>`;
+      `<div class="iv-vs">harga terakhir ${nf(px)}<span style="color:${c}"> · selisih ${d > 0 ? '+' : ''}${d.toLocaleString('id-ID', _D0)}% · ${s}</span></div></div>`;
   };
   const slider = (k, lab, min, max, step, val, grp) =>
     `<div class="iv-in"><span class="k">${lab}</span>` +
@@ -13760,7 +15051,7 @@ function drawIntrinsic(code, forceFullRender = false) {
       t += `<tr><td class="lt">${x.n}</td><td class="v">${nf(x.mult, 2)}\u00d7</td>` +
         `<td>${nf(x.base, 0)}<span class="own-cls">${x.unit}</span></td>` +
         `<td class="v">${nf(x.val)}</td>` +
-        `<td class="v" style="color:${d == null ? C.mut : d >= 0 ? C.grn : C.red}">${d == null ? '\u2014' : (d > 0 ? '+' : '') + d.toFixed(0) + '%'}</td></tr>`;
+        `<td class="v" style="color:${d == null ? C.mut : d >= 0 ? C.grn : C.red}">${d == null ? '\u2014' : (d > 0 ? '+' : '') + d.toLocaleString('id-ID', _D0) + '%'}</td></tr>`;
     });
     body.innerHTML =
       `<div id="ivVerdictWrap">${verdict(R.avg)}</div>` +
@@ -13786,7 +15077,7 @@ function drawIntrinsic(code, forceFullRender = false) {
       `<table class="rsk-stat iv-tbl">` +
       `<tr><td class="lt">Dividen per saham terakhir</td><td class="v">${nf(P.dps)}</td></tr>` +
       `<tr><td class="lt">Dividen tahun depan</td><td class="v">${nf(R.d1)}</td></tr>` +
-      `<tr><td class="lt">Imbal hasil yang diminta dikurangi pertumbuhan</td><td class="v">${(P.req - P.g).toFixed(1)}%</td></tr>` +
+      `<tr><td class="lt">Imbal hasil yang diminta dikurangi pertumbuhan</td><td class="v">${(P.req - P.g).toLocaleString('id-ID', _D1)}%</td></tr>` +
       `<tr><td class="lt" style="font-weight:600;color:var(--text)">Nilai per saham</td><td class="v" style="font-weight:700">${nf(R.val)}</td></tr>` +
       `</table>`
     );

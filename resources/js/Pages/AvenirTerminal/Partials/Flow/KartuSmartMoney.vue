@@ -1,109 +1,58 @@
 <script setup>
 import { computed, ref } from 'vue';
-import FlowGrafik from './FlowGrafik.vue';
 import FlowInfo from './FlowInfo.vue';
-import FlowPilih from './FlowPilih.vue';
-import { ACUAN, BELAKANG, bolong, hargaPada, lompatan, penyumbang, ubahHarga } from '@/terminal/flow/hitung.mjs';
-import { harga, persenTanda, poin, rentang, tanggal } from '@/terminal/flow/format.mjs';
-import { BIRU, HIJAU, MERAH, KUNING, namaBroker } from './warna';
+import FlowRentang from './FlowRentang.vue';
+import GrafikSmartMoney from './GrafikSmartMoney.vue';
+import { irisan } from '@/terminal/flow/hitung.mjs';
+import { FASE, smartMoney } from '@/terminal/flow/smart-money.mjs';
+import { teksSmartMoney } from '@/terminal/flow/teks-smart-money.mjs';
+import { bacaLapisan, LAPISAN, simpanLapisan } from '@/terminal/flow/lapisan.mjs';
+import { tanggal } from '@/terminal/flow/format.mjs';
 
-const props = defineProps({ data: { type: Object, required: true }, akhir: { type: Number, required: true } });
-const rentangGrafik = ref(63);
+const props = defineProps({ data: { type: Object, required: true }, akhir: { type: Number, required: true }, terbaru: { type: Boolean, default: true } });
+const lama = ref('semua'), lapisan = ref(bacaLapisan());
 
-const sampai = computed(() => props.data.sesi[props.akhir].d);
-const deret = computed(() => props.data.indeks.filter(r => r.d <= sampai.value));
-const kini = computed(() => deret.value.at(-1));
-const awal = computed(() => deret.value.at(-1 - BELAKANG)?.d ?? null);
-const lewat = computed(() => (awal.value ? bolong(props.data.harga, props.data.sesi, awal.value, sampai.value).length : 0));
-const gerakHarga = computed(() => (awal.value ? ubahHarga(props.data.harga, awal.value, sampai.value) : null));
-const lompat = computed(() => (awal.value ? lompatan(props.data.harga, awal.value, sampai.value) : null));
-
-const ARTI = {
-  akumulasi: ['Akumulasi', 'naik', 'Transaksi beli yang besar lebih dominan dari biasanya, dan dorongannya masih bertambah.'],
-  'akumulasi-lemah': ['Akumulasi melemah', 'jaga', 'Transaksi beli yang besar masih dominan, tapi dorongannya berkurang dalam lima sesi terakhir.'],
-  distribusi: ['Distribusi', 'turun', 'Transaksi jual yang besar lebih dominan dari biasanya, dan tekanannya masih bertambah.'],
-  'distribusi-reda': ['Distribusi mereda', 'jaga', 'Transaksi jual yang besar masih dominan, tapi tekanannya berkurang dalam lima sesi terakhir.'],
-  netral: ['Netral', 'biasa', 'Transaksi besar di sisi beli dan jual tidak jauh dari kebiasaannya.'],
-};
-const arti = computed(() => ARTI[kini.value?.status] ?? ['Belum bisa dibaca', 'biasa', `Data broker baru ${deret.value.length} sesi. Arahnya baru bisa dibaca setelah lebih dari ${ACUAN} sesi.`]);
-
-const kalimatHarga = computed(() => {
-  if (gerakHarga.value == null) return '';
-  const g = gerakHarga.value, r = rentang(awal.value, sampai.value);
-  return Math.abs(g) < 0.0005 ? `Harga tidak berubah pada ${r}.` : `Harga ${g > 0 ? 'naik' : 'turun'} ${persenTanda(Math.abs(g)).replace('+', '')} pada ${r}.`;
-});
-
-const angka = computed(() => {
-  const k = kini.value; if (!k) return [];
-  const arah = v => (v == null ? '' : v > 0 ? 'naik' : v < 0 ? 'turun' : '');
-  const beli = (1 + k.tekanan) / 2;
-  return [
-    { nama: 'Indeks dari acuan', nilai: k.selisih == null ? '-' : poin(k.selisih) + ' poin', kelas: arah(k.selisih), sub: k.acuan == null ? `indeks ${poin(k.nilai).replace('+', '')}` : `${poin(k.nilai).replace('+', '')} lawan ${poin(k.acuan).replace('+', '')}` },
-    { nama: 'Dorongan 5 sesi', nilai: k.dorong == null ? '-' : poin(k.dorong) + ' poin', kelas: arah(k.dorong), sub: k.biasa == null ? '' : `di luar gerak biasa ${poin(k.biasa)}` },
-    { nama: 'Tekanan sesi ini', nilai: `${Math.round(beli * 100)}% beli`, kelas: arah(k.tekanan), sub: `${100 - Math.round(beli * 100)}% jual, ${tanggal(k.d, false)}` },
-    { nama: 'Harga 5 sesi', nilai: persenTanda(gerakHarga.value), kelas: arah(gerakHarga.value), sub: lompat.value ? `basis harga berubah ${tanggal(lompat.value, false)}` : `tutup ${harga(hargaPada(props.data.harga, sampai.value)?.c)}` },
-  ];
-});
-
-const pendorong = computed(() => {
-  const s = props.data.sesi.slice(Math.max(0, props.akhir - BELAKANG + 1), props.akhir + 1), r = penyumbang(s);
-  const naik = r.filter(x => x.poin > 0).slice(0, 4), turun = r.filter(x => x.poin < 0).slice(0, 4);
-  const besar = Math.max(1e-9, ...[...naik, ...turun].map(x => Math.abs(x.poin)));
-  return { n: s.length, sisi: [['Mendorong naik', naik, 'naik'], ['Menekan turun', turun, 'turun']], besar };
-});
-
-const grafik = computed(() => {
-  const h = props.data.harga, semua = h.d.map((d, i) => [d, h.c[i]]).filter(([d]) => d <= sampai.value).slice(-rentangGrafik.value);
-  const m = new Map(deret.value.map(r => [r.d, r])), tgl = semua.map(x => x[0]), titik = tgl.map(d => m.get(d) ?? null);
-  return { tgl, tutup: semua.map(x => x[1]), titik, kosong: tgl.filter((d, i) => !titik[i] && d > (props.data.sesi[0]?.d ?? '')),
-    panel: [
-      { nama: 'Harga penutupan', tinggi: 170, tulis: harga, seri: [{ jenis: 'garis', data: semua.map(x => x[1]), warna: BIRU, tebal: 1.8 }] },
-      ...(titik.some(r => r?.selisih != null) ? [{ nama: 'Indeks dari acuan (poin)', tinggi: 100, nol: true, tulis: (v, st) => poin(v, st < 1 ? 1 : 0), seri: [{ jenis: 'batang', data: titik.map(r => r?.selisih ?? null), warna: HIJAU, warnaMinus: MERAH }] }] : []),
-    ] };
-});
-const baca = i => {
-  const g = grafik.value, r = g.titik[i];
-  return { judul: tanggal(g.tgl[i]), baris: [
-    { nama: 'Harga', nilai: harga(g.tutup[i]), warna: BIRU },
-    ...(r ? [{ nama: 'Indeks dari acuan', nilai: r.selisih == null ? '-' : poin(r.selisih), warna: r.selisih == null ? null : r.selisih >= 0 ? HIJAU : MERAH }, { nama: 'Tekanan', nilai: `${Math.round((1 + r.tekanan) * 50)}% beli` }, ...(r.status ? [{ nama: 'Status', nilai: ARTI[r.status][0] }] : [])] : [{ nama: 'Data broker', nilai: 'kosong', warna: KUNING }]),
-  ] };
-};
+const hasil = computed(() => smartMoney(props.data, props.data.sesi[props.akhir].d, props.terbaru));
+const teks = computed(() => (hasil.value.siap ? teksSmartMoney(hasil.value) : null));
+const banyak = computed(() => (lama.value === 'semua' ? 0 : Math.max(10, irisan(props.data.sesi, props.akhir, lama.value).length)));
+const tertinggal = computed(() => hasil.value.siap && hasil.value.kini.i < hasil.value.P.d.length - 1);
+function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }; simpanLapisan(lapisan.value); }
 </script>
 
 <template>
   <section class="card flw-lebar">
     <div class="chd">
-      <div class="t">Smart Money</div>
+      <div class="t">Avenir Smart Money</div>
+      <FlowRentang v-if="hasil.siap" v-model="lama" nama="Smart Money" :sesi="data.sesi" :akhir="akhir" />
       <FlowInfo nama="Smart Money">
-        <p>Tiap broker ditimbang menurut besar rata-rata transaksinya. Broker yang belanja dalam order besar lebih berpengaruh daripada yang belanja banyak order kecil. Selisih beli dan jual tertimbang itu menggerakkan indeks tiap sesi.</p>
-        <p>Acuan adalah posisi indeks yang biasa, dihitung dari {{ ACUAN }} sesi sebelumnya dan laju geraknya dalam 60 sesi. Di atas acuan berarti beli besar lebih dominan dari biasanya, di bawah acuan berarti jual besar yang lebih dominan.</p>
-        <p>Kartu ini menggambarkan yang sudah terjadi. Pada pengujian 67 emiten, statusnya tidak terbukti meramal arah harga berikutnya. Datanya per broker, bukan per investor.</p>
+        <p><b>Big money</b> adalah broker yang rata-rata nilai per transaksinya besar: paling sedikit 1,5× pasar dan 1% nilai transaksi selama 90 hari terakhir, atau pada hari itu 3× pasar dan 5% nilai, atau lot per transaksinya 2× pasar dan 10% volume. Yang masuk lewat transaksi satu hari dihitung anggota selama 28 hari. Kelompoknya dibentuk ulang tiap hari.</p>
+        <p><b>LPM</b> menjumlahkan net beli semua broker, ditimbang menurut besar transaksinya selama 28 hari, dibagi rata-rata nilai transaksi 20 sesi (ADV). Naik berarti pemain besar terindikasi akumulasi, turun terindikasi distribusi, datar berarti tidak ada tekanan berarti. Paling bermakna saat LPM naik ketika harga turun atau sideways.</p>
+        <p><b>Intensitas</b> membandingkan nilai transaksi big money hari itu dengan kebiasaan 60 sesi. Batang ke atas berarti net beli, ke bawah net jual, abu-abu seimbang. Warnanya pekat kalau 1,5× biasa atau lebih. Skalanya log.</p>
+        <p><b>Inventory</b> adalah perkiraan lot yang dipegang kelompok sejak awal data, garis putus oranye average cost-nya. <b>DTE</b> adalah perkiraan hari untuk melepas semuanya kalau menjual 20% dari volume harian, dengan rentang 30% sampai 10%.</p>
+        <p><b>Fase Wyckoff</b> memadukan harga, MA20 dan MA60, struktur Dow, dan arah big money. Fase baru berlaku setelah lima sesi berturut-turut sama. HH dan HL menandai struktur naik, LH dan LL struktur turun. Bagian yang diarsir berarti harga sideways.</p>
+        <p><b>Penampung</b> menghitung porsi net beli yang datang dari broker dengan nilai per transaksi 2× kebiasaannya sendiri.</p>
+        <p>Bacaan ini belum terbukti memprediksi harga. Satu broker mewakili banyak nasabah, dan ini bukan rekomendasi. Dihitung dari {{ hasil.n }} sesi<template v-if="hasil.putus">, mulai {{ tanggal(hasil.putus.sampai) }} karena riwayat sebelumnya terputus</template>.</p>
       </FlowInfo>
     </div>
-    <div class="flw-sm">
-      <div class="flw-sm-kiri">
-        <div class="flw-status" :class="arti[1]"><strong>{{ arti[0] }}</strong><p>{{ arti[2] }} {{ kalimatHarga }}</p></div>
-        <dl class="flw-angka">
-          <div v-for="a in angka" :key="a.nama"><dt>{{ a.nama }}</dt><dd :class="a.kelas">{{ a.nilai }}</dd><small>{{ a.sub }}</small></div>
-        </dl>
-        <p v-if="lewat" class="flw-catat">Lima sesi terakhir melompati {{ lewat }} hari bursa yang data brokernya kosong.</p>
-        <div class="flw-dorong">
-          <h4>Broker paling berpengaruh, {{ pendorong.n }} sesi terakhir <span>poin indeks</span></h4>
-          <div class="flw-dua">
-            <div v-for="[judul, isi, kelas] in pendorong.sisi" :key="judul">
-              <h5>{{ judul }}</h5>
-              <div v-for="p in isi" :key="p.kode" class="baris" :title="namaBroker(data.reg, p.kode)">
-                <b>{{ p.kode }}</b><span><i :class="kelas" :style="{ width: Math.max(2, Math.abs(p.poin) / pendorong.besar * 100) + '%' }"></i></span><em>{{ poin(p.poin, 2) }}</em>
-              </div>
-              <p v-if="!isi.length" class="flw-catat">tidak ada</p>
-            </div>
-          </div>
+    <template v-if="teks">
+      <div class="flw-status" :style="{ borderColor: teks.warna }">
+        <strong :style="{ color: teks.warna }"><span aria-hidden="true">{{ teks.panah }}</span> {{ teks.judul }}</strong>
+        <small>Fase Wyckoff: {{ teks.fase }}, per {{ tanggal(teks.per) }}<template v-if="tertinggal">, harga sudah sampai {{ tanggal(hasil.P.d.at(-1)) }}</template></small>
+        <p :class="{ tegas: teks.tegas }">{{ teks.kalimat }}</p>
+      </div>
+      <div class="flw-baca">
+        <div v-for="k in teks.kotak" :key="k.nama">
+          <h4>{{ k.nama }}</h4><strong :style="k.warna ? { color: k.warna } : null">{{ k.nilai }}</strong>
+          <p v-if="k.broker?.length" class="flw-kode"><span v-for="(b, i) in k.broker" :key="i" :class="b.beli ? 'naik' : 'turun'">{{ b.kode }}</span></p>
+          <p v-for="(b, i) in k.baris" :key="i" :style="b.warna ? { color: b.warna } : null" :class="{ tegas: b.tebal }">{{ b.teks }}</p>
         </div>
       </div>
-      <div class="flw-sm-kanan">
-        <FlowPilih v-model="rentangGrafik" label="Rentang grafik Smart Money" :pilihan="[[21, '1B'], [63, '3B'], [126, '6B'], [250, '1T']]" />
-        <FlowGrafik :tanggal="grafik.tgl" :panel="grafik.panel" :kosong="grafik.kosong" :baca="baca" :label="`Harga ${data.kode} dan jarak Smart Money Index dari acuannya`" />
+      <GrafikSmartMoney :hasil="hasil" :lapisan="lapisan" :banyak="banyak" :kode="data.kode" />
+      <div class="flw-chip" role="group" aria-label="Lapisan grafik">
+        <button v-for="[k, t, w] in LAPISAN" :key="k" type="button" :class="{ mati: !lapisan[k] }" :aria-pressed="lapisan[k]" @click="tukar(k)"><i :style="{ background: w }"></i>{{ t }}</button>
       </div>
-    </div>
+      <div v-if="lapisan.fase" class="flw-legenda"><span v-for="[w, t] in Object.values(FASE)" :key="t"><i :style="{ background: w }"></i>{{ t }}</span></div>
+    </template>
+    <p v-else class="flw-kosong">Riwayat big money {{ data.kode }} baru {{ hasil.n }} sesi. LPM butuh paling sedikit 20 sesi.</p>
   </section>
 </template>

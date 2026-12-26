@@ -97,19 +97,204 @@ class DeskBriefController extends Controller
     public function realtimeChart(string $symbol, \Illuminate\Http\Request $request, \App\Services\MarketDataService $marketService)
     {
         $symbol = strtoupper(trim($symbol));
-        $range = $request->query('range', '1Y');
 
         if (empty($symbol)) {
             return response()->json(['status' => 'error', 'message' => 'Symbol required'], 400);
         }
 
-        // 1. Check stock_prices table first
+        // Dedicated path for IHSG composite index: fetch 5Y daily OHLCV from ^JKSE with cache (no stock_prices writes)
+        if (in_array($symbol, ['IHSG', 'JKSE', '^JKSE', 'COMPOSITE'], true)) {
+            $cacheKey = 'terminal_realtime_chart_IHSG_5y';
+            $byDate = Cache::get($cacheKey);
+            $source = 'yahoo_jkse';
+
+            if (!is_array($byDate) || empty($byDate)) {
+                $byDate = [];
+                try {
+                    $hist = $marketService->getHistoricalData('^JKSE', '5Y', true);
+                    if (empty($hist['points'])) {
+                        $hist = $marketService->getHistoricalData('^JKSE', '1Y', true);
+                    }
+                    if (!empty($hist['points'])) {
+                        foreach ($hist['points'] as $pt) {
+                            if (empty($pt['time'])) {
+                                continue;
+                            }
+                            $c = round((float) ($pt['close'] ?? 0), 2);
+                            if ($c <= 0) {
+                                continue;
+                            }
+                            $d = \Carbon\Carbon::createFromTimestamp((int) $pt['time'], 'Asia/Jakarta')->toDateString();
+                            $o = round((float) (($pt['open'] ?? 0) > 0 ? $pt['open'] : $c), 2);
+                            $hRaw = (float) (($pt['high'] ?? 0) > 0 ? $pt['high'] : max($o, $c));
+                            $lRaw = (float) (($pt['low'] ?? 0) > 0 ? $pt['low'] : min($o, $c));
+                            $byDate[$d] = [
+                                'open' => $o,
+                                'high' => round(max($hRaw, $o, $c), 2),
+                                'low' => round(min($lRaw, $o, $c), 2),
+                                'close' => $c,
+                                'vol' => max(0.0, (float) ($pt['volume'] ?? 0)),
+                            ];
+                        }
+                        if (!empty($byDate)) {
+                            ksort($byDate);
+                            Cache::put($cacheKey, $byDate, 900);
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning("realtimeChart ^JKSE exception for {$symbol}: " . $e->getMessage());
+                }
+            }
+
+            if (empty($byDate)) {
+                $fallbackPath = storage_path('app/terminal/terminal-data/IHSG.json');
+                if (is_file($fallbackPath)) {
+                    $decoded = json_decode((string) @file_get_contents($fallbackPath), true);
+                    $risk = $decoded['RISKDATA'] ?? null;
+                    if (!empty($risk['dates']) && !empty($risk['close'])) {
+                        $source = 'ihsg_json_fallback';
+                        $cnt = count($risk['dates']);
+                        for ($i = 0; $i < $cnt; $i++) {
+                            $c = round((float) ($risk['close'][$i] ?? 0), 2);
+                            if ($c <= 0) {
+                                continue;
+                            }
+                            $d = substr((string) $risk['dates'][$i], 0, 10);
+                            $o = round((float) (($risk['open'][$i] ?? 0) > 0 ? $risk['open'][$i] : $c), 2);
+                            $hRaw = (float) (($risk['high'][$i] ?? 0) > 0 ? $risk['high'][$i] : max($o, $c));
+                            $lRaw = (float) (($risk['low'][$i] ?? 0) > 0 ? $risk['low'][$i] : min($o, $c));
+                            $byDate[$d] = [
+                                'open' => $o,
+                                'high' => round(max($hRaw, $o, $c), 2),
+                                'low' => round(min($lRaw, $o, $c), 2),
+                                'close' => $c,
+                                'vol' => max(0.0, (float) ($risk['vol'][$i] ?? 0)),
+                            ];
+                        }
+                        ksort($byDate);
+                    }
+                }
+            }
+
+            if (!empty($byDate)) {
+                ksort($byDate);
+                $dates = [];
+                $open = [];
+                $high = [];
+                $low = [];
+                $close = [];
+                $vol = [];
+
+                foreach ($byDate as $d => $row) {
+                    $dates[] = $d;
+                    $open[] = $row['open'];
+                    $high[] = $row['high'];
+                    $low[] = $row['low'];
+                    $close[] = $row['close'];
+                    $vol[] = $row['vol'];
+                }
+
+                $n = count($close);
+                $lastClose = $close[$n - 1];
+                $prevClose = $n > 1 ? $close[$n - 2] : $open[$n - 1];
+
+                return response()->json([
+                    'status' => 'success',
+                    'source' => $source,
+                    'symbol' => 'IHSG',
+                    'dates' => $dates,
+                    'open' => $open,
+                    'high' => $high,
+                    'low' => $low,
+                    'close' => $close,
+                    'vol' => $vol,
+                    'regularMarketPrice' => $lastClose,
+                    'previousClose' => $prevClose,
+                    'summary' => [
+                        'last' => $lastClose,
+                        'start' => $dates[0],
+                        'end' => $dates[$n - 1],
+                        'n' => $n,
+                    ],
+                ]);
+            }
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data harga IHSG tidak ditemukan',
+            ], 404);
+        }
+
+        // 1. Load existing OHLC rows from stock_prices
         $dbPrices = DB::table('stock_prices')
             ->where('kode', $symbol)
             ->orderBy('date', 'asc')
             ->get();
 
-        if ($dbPrices->count() >= 5) {
+        $byDate = [];
+        foreach ($dbPrices as $p) {
+            $cVal = (float) ($p->close ?? 0);
+            if ($cVal <= 0) {
+                continue;
+            }
+            $d = substr((string) $p->date, 0, 10);
+            $oVal = (float) ($p->open ?? 0) > 0 ? (float) $p->open : $cVal;
+            $hVal = (float) ($p->high ?? 0) > 0 ? max((float) $p->high, $oVal, $cVal) : max($oVal, $cVal);
+            $lVal = (float) ($p->low ?? 0) > 0 ? min((float) $p->low, $oVal, $cVal) : min($oVal, $cVal);
+            $byDate[$d] = [
+                'open' => $oVal,
+                'high' => $hVal,
+                'low' => $lVal,
+                'close' => $cVal,
+                'vol' => (float) ($p->volume ?? 0),
+            ];
+        }
+        ksort($byDate);
+
+        // 2. Detect missing recent trading days or flat/wickless EOD bars & supplement the response via 1Y OHLC without writing prices
+        $recent = array_slice($byDate, -25, 25, true);
+        $flatCount = 0;
+        foreach ($recent as $r) {
+            if ($r['high'] <= max($r['open'], $r['close']) + 1e-6 && $r['low'] >= min($r['open'], $r['close']) - 1e-6) {
+                $flatCount++;
+            }
+        }
+        $lastDate = empty($byDate) ? '' : (string) array_key_last($byDate);
+        $staleCutoff = now('Asia/Jakarta')->subDays(2)->toDateString();
+        $needsHeal = count($byDate) < 5
+            || $lastDate < $staleCutoff
+            || (count($recent) >= 5 && $flatCount >= (int) ceil(count($recent) * 0.6));
+
+        $syncCacheKey = "terminal_ohlc_sync_{$symbol}";
+        if ($needsHeal && !Cache::get($syncCacheKey)) {
+            Cache::put($syncCacheKey, true, 120);
+            try {
+                $hist = $marketService->getHistoricalData($symbol, '1Y');
+                if (!empty($hist['points'])) {
+                    Cache::put($syncCacheKey, true, 900);
+                    foreach ($hist['points'] as $pt) {
+                        if (empty($pt['time']) || ($pt['close'] ?? 0) <= 0) {
+                            continue;
+                        }
+                        $d = \Carbon\Carbon::createFromTimestamp((int) $pt['time'], 'Asia/Jakarta')->toDateString();
+                        $c = (float) $pt['close'];
+                        $o = (float) ($pt['open'] ?? $c);
+                        $byDate[$d] ??= [
+                            'open' => $o,
+                            'high' => max((float) ($pt['high'] ?? $c), $o, $c),
+                            'low' => min((float) ($pt['low'] ?? $c), $o, $c),
+                            'close' => $c,
+                            'vol' => (float) ($pt['volume'] ?? 0),
+                        ];
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("realtimeChart fallback exception for {$symbol}: " . $e->getMessage());
+            }
+        }
+
+        if (!empty($byDate)) {
+            ksort($byDate);
             $dates = [];
             $open = [];
             $high = [];
@@ -117,14 +302,18 @@ class DeskBriefController extends Controller
             $close = [];
             $vol = [];
 
-            foreach ($dbPrices as $p) {
-                $dates[] = $p->date;
-                $open[] = (float)$p->open;
-                $high[] = (float)$p->high;
-                $low[] = (float)$p->low;
-                $close[] = (float)$p->close;
-                $vol[] = (float)($p->volume ?? 0);
+            foreach ($byDate as $d => $row) {
+                $dates[] = $d;
+                $open[] = $row['open'];
+                $high[] = $row['high'];
+                $low[] = $row['low'];
+                $close[] = $row['close'];
+                $vol[] = $row['vol'];
             }
+
+            $n = count($close);
+            $lastClose = $close[$n - 1];
+            $prevClose = $n > 1 ? $close[$n - 2] : $open[$n - 1];
 
             return response()->json([
                 'status'  => 'success',
@@ -136,58 +325,15 @@ class DeskBriefController extends Controller
                 'low'     => $low,
                 'close'   => $close,
                 'vol'     => $vol,
+                'regularMarketPrice' => $lastClose,
+                'previousClose' => $prevClose,
                 'summary' => [
-                    'start' => reset($dates),
-                    'end'   => end($dates),
-                    'n'     => count($dates),
+                    'last'  => $lastClose,
+                    'start' => $dates[0],
+                    'end'   => $dates[$n - 1],
+                    'n'     => $n,
                 ]
             ]);
-        }
-
-        // 2. Fallback: Fetch from MarketDataService (Yahoo Finance Public / RapidAPI)
-        try {
-            $hist = $marketService->getHistoricalData($symbol, $range);
-            if (!empty($hist['points'])) {
-                $dates = [];
-                $open = [];
-                $high = [];
-                $low = [];
-                $close = [];
-                $vol = [];
-
-                foreach ($hist['points'] as $pt) {
-                    if (empty($pt['time'])) continue;
-                    $dateStr = date('Y-m-d', $pt['time']);
-                    $dates[] = $dateStr;
-                    $c = (float)($pt['close'] ?? 0);
-                    $open[] = (float)($pt['open'] ?? $c);
-                    $high[] = (float)($pt['high'] ?? $c);
-                    $low[] = (float)($pt['low'] ?? $c);
-                    $close[] = $c;
-                    $vol[] = (float)($pt['volume'] ?? 0);
-                }
-
-                if (count($dates) > 0) {
-                    return response()->json([
-                        'status'  => 'success',
-                        'source'  => 'api_fallback',
-                        'symbol'  => $symbol,
-                        'dates'   => $dates,
-                        'open'    => $open,
-                        'high'    => $high,
-                        'low'     => $low,
-                        'close'   => $close,
-                        'vol'     => $vol,
-                        'summary' => [
-                            'start' => reset($dates),
-                            'end'   => end($dates),
-                            'n'     => count($dates),
-                        ]
-                    ]);
-                }
-            }
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning("realtimeChart fallback exception for {$symbol}: " . $e->getMessage());
         }
 
         return response()->json([
@@ -776,8 +922,54 @@ class DeskBriefController extends Controller
     {
         $symbol = strtoupper(trim($symbol));
 
-        $cachedData = Cache::remember("emiten_profile_ownership_{$symbol}", 3600, function () use ($symbol) {
+        $cacheKey = "emiten_profile_ownership_v2_{$symbol}";
+        $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol) {
             $stock = DB::table('master_stocks')->where('code', $symbol)->first();
+
+            $profile = ['segments' => [], 'management' => []];
+            if ($stock) {
+                $financial = DB::table('emiten_financials')->where('kode', $symbol)
+                    ->where('period_type', 'Quarterly')->whereNotNull('rev_segments')
+                    ->orderByDesc('year')->orderByDesc('period')->orderByDesc('id')
+                    ->cursor()->first(function ($row) {
+                        return !empty(json_decode($row->rev_segments, true));
+                    });
+                if ($financial) {
+                    $profile['segment_period'] = $financial->period;
+                    foreach (json_decode($financial->rev_segments, true) as $segment) {
+                        if (is_string($segment['name'] ?? null) && trim($segment['name']) !== '') {
+                            $profile['segments'][] = trim($segment['name']);
+                        }
+                    }
+                    $profile['segments'] = array_values(array_unique($profile['segments']));
+                }
+
+                $disk = Storage::disk('public');
+                $path = 'ownership_data/lbre_data.json';
+                $periods = $disk->exists($path) ? json_decode($disk->get($path), true) : [];
+                if (is_array($periods)) {
+                    krsort($periods);
+                    foreach ($periods as $period => $issuers) {
+                        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $period)) continue;
+                        $members = [];
+                        foreach (($issuers[$symbol]['mgmt'] ?? []) as $member) {
+                            $name = trim((string) ($member['nama'] ?? ''));
+                            $role = $member['jabatan'] ?? null;
+                            if ($name !== '' && in_array($role, ['Direksi', 'Komisaris'], true)) {
+                                $members[$role][$name] = [$name, $role];
+                            }
+                        }
+                        if ($members) {
+                            $profile['management_period'] = $period;
+                            $profile['management'] = [
+                                'directors' => array_values($members['Direksi'] ?? []),
+                                'commissioners' => array_values($members['Komisaris'] ?? []),
+                            ];
+                            break;
+                        }
+                    }
+                }
+            }
 
             $manual = DB::table('ownership_manual_inputs')->where('ticker', $symbol)->first();
             $manualData = null;
@@ -803,30 +995,19 @@ class DeskBriefController extends Controller
                 ->first();
 
             $holders = [];
-            $asof = 'Agustus 2026';
+            $asof = null;
             $total = 0;
             $publicPct = 0;
 
-            $jsonPath = null;
-            if ($latestSnapshot) {
-                $asof = date('d M Y', strtotime($latestSnapshot->period_date));
-                if ($latestSnapshot->file_path && Storage::disk('public')->exists($latestSnapshot->file_path)) {
-                    $jsonPath = Storage::disk('public')->path($latestSnapshot->file_path);
-                }
-            }
-
-            if (!$jsonPath) {
-                $files = Storage::disk('public')->files('ownership_data');
-                $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak')));
-                rsort($jsonFiles);
-                if (!empty($jsonFiles)) {
-                    $jsonPath = Storage::disk('public')->path($jsonFiles[0]);
-                }
-            }
-
-            if ($jsonPath && file_exists($jsonPath)) {
-                $jsonData = json_decode(file_get_contents($jsonPath), true);
+            $disk = Storage::disk('public');
+            // ponytail: batasi baca arsip per cache miss; indeks snapshot per emiten jika perlu riwayat lebih lama.
+            $snapshots = DB::table('ownership_snapshots')->whereNotNull('file_path')
+                ->orderByDesc('period_date')->orderByDesc('id')->limit(12)->get();
+            foreach ($snapshots as $snapshot) {
+                if (!$disk->exists($snapshot->file_path)) continue;
+                $jsonData = json_decode($disk->get($snapshot->file_path), true);
                 $edges = $jsonData['edges'] ?? [];
+                if (!is_array($edges)) continue;
 
                 $symbolEdges = array_filter($edges, function($e) use ($symbol) {
                     return (isset($e['ticker']) && strtoupper($e['ticker']) === $symbol)
@@ -834,6 +1015,9 @@ class DeskBriefController extends Controller
                         || (isset($e['to_key']) && strtoupper($e['to_key']) === 'E:' . $symbol)
                         || (isset($e['issuer']) && strtoupper($e['issuer']) === $symbol);
                 });
+
+                if (!$symbolEdges) continue;
+                $asof = $snapshot->period_date;
 
                 usort($symbolEdges, fn($a, $b) => ($b['pct'] ?? 0) <=> ($a['pct'] ?? 0));
 
@@ -849,6 +1033,7 @@ class DeskBriefController extends Controller
                     $total += $pct;
                 }
                 $publicPct = max(0, round(100 - $total, 2));
+                break;
             }
 
             if (count($holders) === 0 && $latestSnapshot) {
@@ -862,6 +1047,7 @@ class DeskBriefController extends Controller
                     ->get();
 
                 if ($edges->count() > 0) {
+                    $asof = $latestSnapshot->period_date;
                     foreach ($edges as $edge) {
                         $pct = (float)$edge->pct;
                         $holders[] = [
@@ -905,6 +1091,7 @@ class DeskBriefController extends Controller
             return [
                 'symbol' => $symbol,
                 'stock' => $stock,
+                'profile' => $profile,
                 'manualInput' => $manualData,
                 'peers' => $peersArr,
                 'ownership' => [
@@ -922,7 +1109,7 @@ class DeskBriefController extends Controller
                 !is_array($cachedData['peers'])
             )
         ) {
-            Cache::forget("emiten_profile_ownership_{$symbol}");
+            Cache::forget($cacheKey);
             return $this->emitenProfileOwnership($symbol);
         }
 

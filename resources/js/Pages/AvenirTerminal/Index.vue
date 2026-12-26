@@ -12,6 +12,7 @@ import TabPola from './Partials/TabPola.vue';
 import TabAlgo from './Partials/TabAlgo.vue';
 import TabQuant from './Partials/TabQuant.vue';
 import TabFlow from './Partials/TabFlow.vue';
+import TabRisetArtikel from './Partials/TabRisetArtikel.vue';
 import TabProfile from './Partials/TabProfile.vue';
 
 const props = defineProps({
@@ -44,6 +45,7 @@ const tabNameMap = {
   algo: 'Algo',
   quant: 'Quant',
   flow: 'Flow',
+  content: 'Riset & Artikel',
   profile: 'Profile'
 };
 
@@ -143,6 +145,12 @@ onMounted(() => {
     if (!cssLink.parentNode) {
         document.head.appendChild(cssLink);
     }
+    // Lapisan tata letak: harus sesudah avenir-terminal.css
+    const cssRapi = document.getElementById('avenir-terminal-rapi-css') || document.createElement('link');
+    cssRapi.rel = 'stylesheet';
+    cssRapi.href = '/css/avenir-terminal-rapi.css?v=' + Date.now();
+    cssRapi.id = 'avenir-terminal-rapi-css';
+    document.head.appendChild(cssRapi);
     if (!document.getElementById('select2-css')) {
         const s2Css = document.createElement('link');
         s2Css.rel = 'stylesheet';
@@ -211,11 +219,7 @@ onMounted(() => {
             .then(() => loadScriptWithFallback([
                 'https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.0.1/chartjs-plugin-zoom.min.js'
             ], 'chartjs-zoom-script'))
-            .catch(() => {}),
-            loadScriptWithFallback([
-                'https://s3.tradingview.com/tv.js',
-                'https://charting-library.tradingview.com/tv.js'
-            ], 'tradingview-tv-js').catch(() => {})
+            .catch(() => {})
         ]))
         .then(() => {
             initTerminalApp(loadScriptWithFallback);
@@ -241,10 +245,12 @@ onUnmounted(() => {
     if (tabSwitchedListener) window.removeEventListener('terminal-tab-switched', tabSwitchedListener);
     const cssLink = document.getElementById('avenir-terminal-css');
     if (cssLink) cssLink.remove();
-    ['flPeriodModalWrap', 'flBrokerModalWrap'].forEach(id => {
+    document.getElementById('avenir-terminal-rapi-css')?.remove();
+    ['flPeriodModalWrap', 'flBrokerModalWrap', 'avIndModal', 'avIndGearPop'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.remove();
     });
+    document.body.classList.remove('fx-lock');
 });
 
 function initTerminalApp(loadScriptFn) {
@@ -263,6 +269,7 @@ function initTerminalApp(loadScriptFn) {
         const vCache = Date.now();
         fetchScript(`/api/terminal/assets/data.js?v=${vCache}`, 'avenir-terminal-data-script')
             .then(() => fetchScript(`/api/terminal/assets/engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
+            .then(() => fetchScript(`/js/avenir-indicators.js?v=${vCache}`, 'avenir-indicators-script').catch(() => null))
             .then(() => {
                 setTimeout(() => {
                     if (typeof window['bootTerminal'] === 'function') {
@@ -285,6 +292,7 @@ function initTerminalApp(loadScriptFn) {
     <!-- Professional Full-Screen App Loader -->
     <AppLoader 
       :show="isTerminalLoading" 
+      logo-bulat
       title="Memuat Avenir Terminal..."
       :subtitle="loaderSubtitle"
       :progress="loadProgress"
@@ -308,18 +316,19 @@ function initTerminalApp(loadScriptFn) {
         <div class="terminal-header-wrapper">
             <!-- Modular Header Component -->
             <TerminalHeader />
+            <div v-show="false" :key="activeTabName"></div>
         </div>
         <!-- Modular Tab Components -->
         <div class="page relative min-h-[400px]">
           <!-- Inline Tab Loading Spinner Overlay -->
           <Transition name="fade">
-            <div v-if="isTabLoading" class="absolute inset-0 z-30 flex items-start justify-center pt-20 bg-[#070b0a]/80 backdrop-blur-md rounded-none">
-              <div class="flex items-center gap-3 px-6 py-3.5 bg-[#101816] border border-emerald-500/40 rounded-none shadow-2xl">
-                <svg class="animate-spin w-5 h-5 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <div v-if="isTabLoading" class="tr-muat" role="status">
+              <div>
+                <svg class="animate-spin w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
-                <span class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Memuat Data Real {{ activeTabName }}...</span>
+                <span>Memuat {{ activeTabName }}…</span>
               </div>
             </div>
           </Transition>
@@ -332,6 +341,7 @@ function initTerminalApp(loadScriptFn) {
           <TabAlgo />
           <TabQuant />
           <TabFlow />
+          <TabRisetArtikel />
           <TabProfile />
         </div>
       </div>
