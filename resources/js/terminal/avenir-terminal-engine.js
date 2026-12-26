@@ -2715,31 +2715,33 @@ function renderProfileSummary(code, i){
   const ada = v => v != null && isFinite(v), aman = t => String(t ?? '').replace(/[&<>"]/g, c => '&#'+c.charCodeAt(0)+';');
   const angka = (v, akhir = '', d = 2) => ada(v) ? _nf(v, d)+akhir : '—';
   const Q = window.__TERMINAL_DB?.QREAL?.[code] ?? (typeof QREAL !== 'undefined' ? QREAL[code] : null);
-  // TTM hanya kalau empat kuartalnya lengkap, atau server sudah menghitungnya
-  const empat = a => { const q = (a || []).slice(-4); return q.length === 4 && q.every(ada) ? q.reduce((x, y) => x + y, 0) : null; };
+  // TTM memakai empat kuartal berurutan yang terakhir lengkap (T). Kalau bukan sampai laporan terakhir, periodenya disebut.
+  const nQ = Q?.labels?.length || 0; let T = nQ - 1; while (T >= 3 && ttmPada(Q, Q.ni_q, T, Q.ni_ttm) == null) T--;
+  const ttm = (deret, jadi) => (T >= 3 ? ttmPada(Q, deret, T, jadi) : null);
   // Laba dan marjin mengikuti menu Fundamental: laba bersih total, termasuk bagian non-pengendali
   const ujung = a => (Array.isArray(a) && ada(a.at(-1)) ? a.at(-1) : null), positif = v => typeof v === 'number' && v > 0;
-  const jual = ujung(Q?.rev_ttm) ?? empat(Q?.rev_q), laba = ujung(Q?.ni_ttm) ?? empat(Q?.ni_q), marjin = ujung(Q?.npm_ttm) ?? (ada(laba) && jual > 0 ? laba / jual * 100 : null);
+  const jual = ttm(Q?.rev_q, Q?.rev_ttm), laba = ttm(Q?.ni_q, Q?.ni_ttm), marjin = ada(laba) && jual > 0 ? laba / jual * 100 : null;
   // EPS, P/E, dan ROE memakai laba induk. Kalau laba induknya tidak terpisah, disebut laba total.
-  const induk = ujung(Q?.po_ttm) ?? empat(Q?.po_q), terpisah = ada(induk) && ada(laba) && Math.abs(induk - laba) > 0.005 * Math.abs(laba);
+  const induk = ttm(Q?.po_q, Q?.po_ttm), terpisah = ada(induk) && ada(laba) && Math.abs(induk - laba) > 0.005 * Math.abs(laba);
   // Harga yang dipakai sama dengan yang tampil di judul, dan neracanya dari laporan yang sama dengan labanya
   const D = typeof RISKDATA !== 'undefined' ? RISKDATA[code] : null, harga = [D?.close?.at(-1), D?.summary?.last, i?.px].find(positif) ?? null;
   const saham = !i ? null : positif(i.sh) ? i.sh : i.mc > 0 && i.px > 0 ? i.mc / i.px : null, sahamLap = positif(ujung(Q?.sh)) ? ujung(Q.sh) : saham;
   const as = ujung(Q?.as) ?? i?.as, lb = ujung(Q?.lb) ?? i?.lb, eq = ujung(Q?.eq) ?? i?.eq, geser = harga && i?.px > 0 ? harga / i.px : 1;
   const persenAset = v => ada(v) && as > 0 ? _nf(v / as * 100, 1)+'% aset' : '';
-  const mc = harga && saham ? harga * saham : i?.mc, eps = ada(induk) && sahamLap ? induk * 1e9 / sahamLap : i?.eps;
+  const mc = harga && saham ? harga * saham : i?.mc, eqT = T >= 3 && ada(Q?.eq?.[T]) ? Q.eq[T] : eq, cadangan = !nQ || (T >= 3 && T === nQ - 1);
+  const eps = ada(induk) && sahamLap ? induk * 1e9 / sahamLap : cadangan ? i?.eps : null;
   const wajar = v => (ada(v) && Math.abs(v) <= 500 ? v : null);
-  const per = wajar(harga && ada(eps) && eps !== 0 ? harga / eps : ada(i?.per) ? i.per * geser : null);
+  const per = wajar(harga && ada(eps) && eps !== 0 ? harga / eps : cadangan && ada(i?.per) ? i.per * geser : null);
   const pbv = eq <= 0 ? null : harga && eq > 0 && sahamLap ? harga * sahamLap / (eq * 1e9) : ada(i?.pbv) ? i.pbv * geser : null;
-  const roe = ada(induk) && eq > 0 ? induk / eq * 100 : i?.roe, der = ada(lb) && eq > 0 ? lb / eq : i?.der;
-  const dasar = 'TTM, laba '+(terpisah || !ada(induk) || !ada(laba) ? 'induk' : 'total');
+  const roe = ada(induk) && eqT > 0 ? induk / eqT * 100 : cadangan ? i?.roe : null, der = ada(lb) && eq > 0 ? lb / eq : i?.der;
+  const masa = !nQ ? 'TTM' : T < 3 ? 'TTM belum lengkap' : T === nQ - 1 ? 'TTM' : 'TTM s.d. '+trQ(Q.labels[T]), dasar = T < 3 && nQ ? masa : masa+', laba '+(terpisah || !ada(induk) || !ada(laba) ? 'induk' : 'total');
   const ditahan = satuanMeragukan(code);
   const kotak = !i ? [] : [
     ['Kapitalisasi pasar', mc > 0 ? 'Rp'+fmtMc(mc) : '—'],
     ['P/E', angka(per, '×'), dasar], ['P/BV', angka(pbv, '×')], ['ROE', angka(roe, '%'), dasar], ['D/E', angka(der, '×')],
     ['EPS', ada(eps) ? 'Rp'+_nf(eps) : '—', dasar], ['Total aset', ada(as) ? _fmtM(as) : '—'],
     ['Liabilitas', ada(lb) ? _fmtM(lb) : '—', persenAset(lb)], ['Ekuitas', ada(eq) ? _fmtM(eq) : '—', persenAset(eq)],
-    ['Pendapatan', _fmtM(jual), 'TTM'], ['Laba bersih', _fmtM(laba), 'TTM, laba total'], ['Margin bersih', angka(marjin, '%'), 'TTM, laba total'],
+    ['Pendapatan', _fmtM(jual), masa], ['Laba bersih', _fmtM(laba), T < 3 && nQ ? masa : masa+', laba total'], ['Margin bersih', angka(marjin, '%'), T < 3 && nQ ? masa : masa+', laba total'],
   ];
   const tglLap = Q?.periods?.at(-1), label = Q?.labels?.at(-1);
   document.getElementById('pfSummaryDate').textContent = ditahan ? PESAN_SATUAN : label ? 'Laporan '+trQ(label)+(/^\d{4}-\d{2}-\d{2}$/.test(tglLap || '') ? ', per '+trTgl(tglLap) : '') : /^\d{2}\/\d{2}\/\d{4}$/.test(i?.fd || '') ? 'Laporan per '+trTgl(i.fd.slice(6)+'-'+i.fd.slice(0, 2)+'-'+i.fd.slice(3, 5)) : 'Laporan keuangan belum tersedia';
@@ -12622,14 +12624,26 @@ const _fmtM = v => {
 const _nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /* Jumlah bergulir 4 kuartal. Hitung TTM presisi, jika kuartal perantara parsial lakukan prorata/annualize. */
-function ttmSum(a) {
-  if (!a) return [];
-  return a.map((_, i) => {
-    if (i < 3) return null;
-    const windowVals = a.slice(i - 3, i + 1);
-    if (windowVals.some(x => x === null || x === undefined || !isFinite(x))) return null;
-    return Math.round(windowVals.reduce((x, y) => x + y, 0) * 100) / 100;
-  });
+/* TTM hanya dari empat kuartal yang berurutan. Kalau satu laporan belum ada, jumlahnya kosong, bukan memakai kuartal yang lebih lama. */
+function nomorKuartal(Q, k) {
+  const t = String(Q?.labels?.[k] ?? ''), q = t.match(/Q\s*([1-4])|(?<!\d)([1-4])\s*Q/i), th = q && t.replace(q[0], ' ').match(/(?:20)?(\d{2})(?!\d)/);
+  if (th) return Number(th[1]) * 4 + Number(q[1] || q[2]);
+  const p = String(Q?.periods?.[k] ?? '').match(/^20(\d{2})-(\d{2})/);
+  return p ? Number(p[1]) * 4 + Math.ceil(Number(p[2]) / 3) : null;
+}
+function empatBerurutan(Q, k) {
+  if (k < 3) return false;
+  const n = [k - 3, k - 2, k - 1, k].map(j => nomorKuartal(Q, j));
+  return n.every((v, j) => v != null && (!j || v === n[j - 1] + 1));
+}
+function ttmPada(Q, deret, k, jadi) {
+  // Nilai TTM dari server dipakai mulai kuartal keempat; tiga kuartal pertamanya masih taksiran setahun
+  if (k >= 3 && jadi?.[k] != null && isFinite(jadi[k])) return jadi[k];
+  const e = empatBerurutan(Q, k) ? (deret || []).slice(k - 3, k + 1) : [];
+  return e.length === 4 && e.every(v => v != null && isFinite(v)) ? Math.round(e.reduce((x, y) => x + Number(y), 0) * 100) / 100 : null;
+}
+function ttmSum(a, Q, jadi) {
+  return (a || []).map((_, k) => ttmPada(Q, a, k, jadi));
 }
 
 function getOrBuildFinData(code) {
@@ -12740,7 +12754,7 @@ function drawIncome(code) {
   const isTTM = FCH.isB !== 'q';
   // Untuk Net Profit (ni_q), base memakai F.po_q (laba pemilik entitas induk), sehingga TTM & YoY harus dihitung dari base agar konsisten dengan Per Kuartal
   const preTTM = isTTM ? { rev_q: F.rev_ttm, gp_q: F.gp_ttm, ni_q: null, ebitda_q: F.ebitda_ttm }[FCH.isM] : null;
-  let a = base ? (isTTM ? ((preTTM && Array.isArray(preTTM) && preTTM.length === base.length && !preTTM.includes(null)) ? preTTM : ttmSum(base)) : base) : null;
+  let a = base ? (isTTM ? ttmSum(base, F, preTTM && preTTM.length === base.length ? preTTM : null) : base) : null;
   if (a && (FCH.isM === 'rev_q' || FCH.isM === 'gp_q')) {
     a = a.map(v => (v !== null && v < 0) ? 0 : v);
   }
@@ -12884,9 +12898,9 @@ function drawCashflow(code) {
   const rawFcf = Q.fcf_q || Q.fcf;
   const rawCapex = Q.capex_q || Q.capex;
 
-  const cfo = cfTTM ? ((Q.cfo_ttm && Array.isArray(Q.cfo_ttm) && Q.cfo_ttm.length === L.length) ? Q.cfo_ttm : ttmSum(rawCfo)) : rawCfo;
-  const cfi = cfTTM ? ((Q.cfi_ttm && Array.isArray(Q.cfi_ttm) && Q.cfi_ttm.length === L.length) ? Q.cfi_ttm : ttmSum(rawCfi)) : rawCfi;
-  const cff = cfTTM ? ((Q.cff_ttm && Array.isArray(Q.cff_ttm) && Q.cff_ttm.length === L.length) ? Q.cff_ttm : ttmSum(rawCff)) : rawCff;
+  const cfo = cfTTM ? ttmSum(rawCfo, { labels: L, periods: Q.periods }, Q.cfo_ttm?.length === L.length ? Q.cfo_ttm : null) : rawCfo;
+  const cfi = cfTTM ? ttmSum(rawCfi, { labels: L, periods: Q.periods }, Q.cfi_ttm?.length === L.length ? Q.cfi_ttm : null) : rawCfi;
+  const cff = cfTTM ? ttmSum(rawCff, { labels: L, periods: Q.periods }, Q.cff_ttm?.length === L.length ? Q.cff_ttm : null) : rawCff;
 
   const computeFcf = (cfoArr, cfiArr, fcfArr, capexArr) => {
     if (!cfoArr) return [];
@@ -12911,8 +12925,8 @@ function drawCashflow(code) {
 
   const fcf = cfTTM
     ? ((Q.fcf_ttm && Array.isArray(Q.fcf_ttm) && Q.fcf_ttm.length === L.length && Q.fcf_ttm.some((x, i) => x !== null && (cfo[i] == null || Math.abs(x - cfo[i]) > 0.01)))
-        ? Q.fcf_ttm
-        : computeFcf(cfo, cfi, Q.fcf_ttm, Q.capex_ttm || ttmSum(rawCapex)))
+        ? Q.fcf_ttm.map((x, i) => i < 3 ? null : x)
+        : computeFcf(cfo, cfi, Q.fcf_ttm, Q.capex_ttm || ttmSum(rawCapex, { labels: L, periods: Q.periods })))
     : computeFcf(cfo, cfi, rawFcf, rawCapex);
 
   let series, main, nama;
@@ -13093,11 +13107,13 @@ function _skBuildModel(code, modeOverride) {
   if (satuanMeragukan(code)) return { ditahan: true };
   const f = getOrBuildFinData(code);
   if (f && !f.empty && !f.no_data && Array.isArray(f.labels) && f.labels.length) {
-    // Kumpulkan hingga 4 kuartal terakhir yang punya rev_q > 0 untuk hitung TTM, atau kuartal terakhir saja kalau dipilih per kuartal
-    const banyakQ = FCH.snkB === 'q' ? 1 : 4;
-    const qIdxs = [];
-    for (let j = f.labels.length - 1; j >= 0 && qIdxs.length < banyakQ; j--) {
-      if (f.rev_q && f.rev_q[j] > 0) qIdxs.unshift(j);
+    // TTM memakai empat kuartal berurutan yang terakhir lengkap. Kalau belum ada, dipakai kuartal berurutan terakhir dan rentangnya disebut.
+    const punya = j => f.rev_q && f.rev_q[j] > 0, akhirQ = f.labels.reduce((z, _, j) => punya(j) ? j : z, -1);
+    let qIdxs = akhirQ < 0 ? [] : [akhirQ];
+    if (akhirQ >= 0 && FCH.snkB !== 'q') {
+      let k = akhirQ; while (k >= 3 && !(empatBerurutan(f, k) && [0, 1, 2, 3].every(n => punya(k - n)))) k--;
+      if (k >= 3) qIdxs = [k - 3, k - 2, k - 1, k];
+      else while (qIdxs[0] > 0 && punya(qIdxs[0] - 1) && nomorKuartal(f, qIdxs[0] - 1) === nomorKuartal(f, qIdxs[0]) - 1) qIdxs.unshift(qIdxs[0] - 1);
     }
     if (qIdxs.length) {
       const sumField = (arr) => {
@@ -14419,47 +14435,10 @@ function getFin(code) {
   if (q) {
     const s = (typeof byCode !== 'undefined' && byCode.has(code)) ? byCode.get(code) : {};
 
-    const rev_ttm = [];
-    const ni_ttm = [];
-    const po_ttm = [];
-    const gp_ttm = [];
-    const ebitda_ttm = [];
     const poSrc = (q.po && q.po.length) ? q.po : (q.ni || []);
     const nRev = (q.rev || []).length;
-    for (let i = 0; i < nRev; i++) {
-      if (i < 3) {
-        let rSum = 0, nSum = 0, pSum = 0, gpSum = 0, ebSum = 0;
-        let gpHasData = false, ebHasData = false;
-        for (let j = 0; j <= i; j++) {
-          rSum  += (q.rev[j] || 0);
-          nSum  += (q.ni[j] || 0);
-          pSum  += (poSrc[j] || 0);
-          if (q.gp && q.gp[j] != null)  { gpSum += q.gp[j]; gpHasData = true; }
-          if (q.ebitda && q.ebitda[j] != null) { ebSum += q.ebitda[j]; ebHasData = true; }
-        }
-        const factor = 4 / (i + 1);
-        rev_ttm.push(rSum * (4 / (i + 1)));
-        ni_ttm.push(nSum * (4 / (i + 1)));
-        po_ttm.push(pSum * factor);
-        gp_ttm.push(gpHasData ? gpSum * factor : null);
-        ebitda_ttm.push(ebHasData ? ebSum * factor : null);
-      } else {
-        let rSum = 0, nSum = 0, pSum = 0, gpSum = 0, ebSum = 0;
-        let gpHasData = false, ebHasData = false;
-        for (let j = i - 3; j <= i; j++) {
-          rSum  += (q.rev[j] || 0);
-          nSum  += (q.ni[j] || 0);
-          pSum  += (poSrc[j] || 0);
-          if (q.gp && q.gp[j] != null)  { gpSum += q.gp[j]; gpHasData = true; }
-          if (q.ebitda && q.ebitda[j] != null) { ebSum += q.ebitda[j]; ebHasData = true; }
-        }
-        rev_ttm.push(rSum);
-        ni_ttm.push(nSum);
-        po_ttm.push(pSum);
-        gp_ttm.push(gpHasData ? gpSum : null);
-        ebitda_ttm.push(ebHasData ? ebSum : null);
-      }
-    }
+    const rev_ttm = ttmSum(q.rev, q, q.rev_ttm), ni_ttm = ttmSum(q.ni, q, q.ni_ttm), po_ttm = ttmSum(poSrc, q, q.po_ttm);
+    const gp_ttm = ttmSum(q.gp, q, q.gp_ttm), ebitda_ttm = ttmSum(q.ebitda, q, q.ebitda_ttm);
 
     const sh = [];
     const sharesEst = (s.total_equity && s.book_value && s.book_value > 0) ? (s.total_equity / s.book_value) : null;
@@ -14624,16 +14603,6 @@ window.IV = window.IV || {
   ddm: { dps: 0, g: 5, req: 12 },
 };
 
-function ivSum4(a, i) {
-  if (!a || !a.length) return null;
-  let s = 0, count = 0;
-  for (let k = Math.max(0, i - 3); k <= i; k++) {
-    if (a[k] != null && isFinite(a[k])) { s += a[k]; count++; }
-  }
-  if (count === 0) return null;
-  return count === 4 ? s : s * (4 / count);
-}
-
 function ivLast(a) {
   if (!a || !a.length) return -1;
   for (let i = a.length - 1; i >= 0; i--) {
@@ -14658,37 +14627,17 @@ function ivFCF(code) {
   const cfiArr = (Q && Q.cfi && Q.cfi.length) ? Q.cfi : (F ? F.cfi || [] : []);
   const fcfArr = (Q && Q.fcf && Q.fcf.length) ? Q.fcf : (F ? F.fcf || [] : []);
 
+  // Arus kas setahun dari empat kuartal berurutan yang terakhir lengkap, bukan kuartal kurang yang dikalikan
   let i = ivLast(cfoArr.length ? cfoArr : fcfArr);
   if (i < 0) return null;
 
   let cfo = null, cfi = null, fcf = null;
-
-  if (i >= 3 && cfoArr.length >= 4 && cfiArr.length >= 4) {
-    cfo = ivSum4(cfoArr, i);
-    cfi = ivSum4(cfiArr, i);
-    if (cfo != null && cfi != null) {
-      fcf = cfo + cfi;
-    }
+  for (; i >= 3 && fcf == null; i--) {
+    cfo = ttmPada(Q, cfoArr, i, Q.cfo_ttm);
+    cfi = ttmPada(Q, cfiArr, i, Q.cfi_ttm);
+    fcf = cfo != null && cfi != null ? cfo + cfi : (Q.fcf_ttm?.[i] ?? null);
   }
-
-  if (fcf == null && Q && Q.fcf_ttm && Q.fcf_ttm[i] != null) {
-    fcf = Q.fcf_ttm[i];
-    cfo = Q.cfo_ttm ? Q.cfo_ttm[i] : (cfoArr[i] || 0);
-    cfi = Q.cfi_ttm ? Q.cfi_ttm[i] : (cfiArr[i] || 0);
-  }
-
-  if (fcf == null && cfoArr.length) {
-    let sumCfo = 0, sumCfi = 0;
-    const endK = Math.min(i, cfoArr.length - 1);
-    const startK = Math.max(0, endK - 3);
-    for (let k = startK; k <= endK; k++) {
-      if (cfoArr[k] != null) sumCfo += cfoArr[k];
-      if (cfiArr[k] != null) sumCfi += cfiArr[k];
-    }
-    cfo = sumCfo;
-    cfi = sumCfi;
-    fcf = cfo + cfi;
-  }
+  i++;
 
   if (fcf == null || isNaN(fcf)) return null;
 
@@ -14786,7 +14735,9 @@ function ivRel(code) {
 
   // Sales Per Share (SPS) berbasis Rigid TTM Revenue (Wajib TTM Murni 4 Kuartal)
   let sps = null;
-  const revTTM = (i >= 0 && Q && Q.rev_ttm && Q.rev_ttm[i] != null) ? Q.rev_ttm[i] : (i >= 0 && Q && Q.rev && Q.rev[i] != null ? Q.rev[i] : (meta ? meta.sl : null));
+  // Pendapatan TTM terakhir yang lengkap; pendapatan satu kuartal tidak dipakai sebagai angka setahun
+  let revTTM = Q ? null : (meta ? meta.sl : null);
+  for (let k = i; Q && k >= 3 && revTTM == null; k--) revTTM = ttmPada(Q, Q.rev || Q.rev_q, k, Q.rev_ttm);
   let sh = (i >= 0 && Q && Q.sh && Q.sh[i] > 0) ? Q.sh[i] : (meta ? ((meta.eq && meta.bv && meta.bv > 0) ? (meta.eq * 1e9) / meta.bv : meta.sl) : null);
   if (revTTM != null && sh != null && sh > 0) {
     sps = (revTTM * 1e9) / sh;
@@ -14921,7 +14872,7 @@ function drawIntrinsic(code, forceFullRender = false) {
   if (ivObj.m === 'dcf') {
     const R = ivDCF(targetCode);
     if (!R) {
-      body.innerHTML = '<div class="nodata">Data arus kas belum tersedia untuk emiten ini<span>perhitungan arus kas diskonto memerlukan laporan arus kas kuartalan</span></div>';
+      body.innerHTML = '<div class="nodata">Data arus kas belum tersedia untuk emiten ini<span>perhitungan arus kas diskonto memerlukan arus kas empat kuartal yang berurutan</span></div>';
       if (note) note.textContent = '';
       body.dataset.mode = '';
       body.dataset.code = '';
