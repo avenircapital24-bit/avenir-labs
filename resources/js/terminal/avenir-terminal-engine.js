@@ -4,6 +4,7 @@
 if (!window.__terminalSentuh) {
   const catat = () => { window.__terminalSentuh = Date.now(); };
   window.__terminalSentuh = 1;
+  window.addEventListener('touchstart', () => { window.__terminalSentuh = 1; }, { capture: true, passive: true });   // sentuhan baru, jangan ditahan
   ['touchend', 'touchcancel'].forEach(n => window.addEventListener(n, catat, { capture: true, passive: true }));
   window.addEventListener('mousemove', e => {
     if (barusSentuh() && e.target && e.target.closest && e.target.closest('.terminal-page-wrapper') && e.target.id !== 'avChart') e.stopImmediatePropagation();
@@ -219,7 +220,7 @@ const pluginTerminalRapi = {
       if (!chart.ctx) return;
       k.dispatchEvent(new MouseEvent('mouseout')); chart.update('none');   // ditutup lewat jalur Chart.js sendiri, tanpa animasi
     };
-    const ketuk = () => { if (barusSentuh()) setTimeout(lepas); };
+    const ketuk = () => { if (barusSentuh()) requestAnimationFrame(() => requestAnimationFrame(lepas)); };
     k.addEventListener('touchend', lepas); k.addEventListener('touchcancel', lepas); k.addEventListener('click', ketuk);
     chart.$lepas = () => { k.removeEventListener('touchend', lepas); k.removeEventListener('touchcancel', lepas); k.removeEventListener('click', ketuk); };
   },
