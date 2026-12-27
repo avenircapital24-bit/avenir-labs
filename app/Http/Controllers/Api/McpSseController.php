@@ -19,6 +19,7 @@ use App\Models\Research;
 use App\Models\Ticker;
 use App\Models\User;
 use App\Services\ImageService;
+use App\Services\Mcp\MarketingMcpService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -60,6 +61,7 @@ class McpSseController extends Controller
         $expectedToken = match ($scope) {
             'news' => (config('services.mcp.news_secret') ?: env('MCP_NEWS_SECRET_KEY')),
             'articles' => (config('services.mcp.articles_secret') ?: env('MCP_ARTICLES_SECRET_KEY') ?: config('services.mcp.secret') ?: env('MCP_SECRET_KEY')),
+            'marketing' => (config('services.mcp.marketing_secret') ?: env('MCP_MARKETING_SECRET_KEY')),
             default => (config('services.mcp.secret') ?: env('MCP_SECRET_KEY')),
         };
 
@@ -71,6 +73,18 @@ class McpSseController extends Controller
                 'error' => [
                     'code' => -32001,
                     'message' => 'Unauthorized: MCP_NEWS_SECRET_KEY belum dikonfigurasi di server.',
+                ]
+            ], 401, $headers);
+        }
+
+        if ($scope === 'marketing' && empty($expectedToken)) {
+            $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/marketing/sse') . '"';
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => null,
+                'error' => [
+                    'code' => -32001,
+                    'message' => 'Unauthorized: MCP_MARKETING_SECRET_KEY belum dikonfigurasi di server.',
                 ]
             ], 401, $headers);
         }
@@ -113,6 +127,9 @@ class McpSseController extends Controller
             if ($scope === 'articles' && McpOAuthController::verifyArticlesOAuthToken($token)) {
                 return true;
             }
+            if ($scope === 'marketing' && McpOAuthController::verifyMarketingOAuthToken($token)) {
+                return true;
+            }
             return false;
         });
 
@@ -121,6 +138,8 @@ class McpSseController extends Controller
                 $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/news/sse') . '"';
             } elseif ($scope === 'articles') {
                 $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/articles/sse') . '"';
+            } elseif ($scope === 'marketing') {
+                $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/marketing/sse') . '"';
             } else {
                 $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp') . '"';
             }
@@ -156,6 +175,16 @@ class McpSseController extends Controller
     public function handleArticlesMessage(Request $request)
     {
         return $this->handleMessage($request, 'articles');
+    }
+
+    public function handleMarketingSse(Request $request)
+    {
+        return $this->handleSse($request, 'marketing');
+    }
+
+    public function handleMarketingMessage(Request $request)
+    {
+        return $this->handleMessage($request, 'marketing');
     }
 
     /**
@@ -196,6 +225,7 @@ class McpSseController extends Controller
             $baseMsgPath = match ($scope) {
                 'news' => '/api/mcp/news/messages',
                 'articles' => '/api/mcp/articles/messages',
+                'marketing' => '/api/mcp/marketing/messages',
                 default => '/api/mcp/messages',
             };
             $messageUrl = url($baseMsgPath . "?sessionId={$sessionId}" . ($queryToken ? '&token=' . urlencode((string)$queryToken) : ''));
@@ -319,7 +349,7 @@ class McpSseController extends Controller
 
             case 'resources/read':
                 $uri = $payload['params']['uri'] ?? '';
-                if (($scope === 'news' && $uri !== 'avenir://news/latest') || $scope === 'articles') {
+                if (($scope === 'news' && $uri !== 'avenir://news/latest') || in_array($scope, ['articles', 'marketing'], true)) {
                     $resourceResult = ['contents' => [['uri' => $uri, 'mimeType' => 'text/plain', 'text' => "Akses resource ditolak pada scope {$scope} MCP."]]];
                 } else {
                     $resourceResult = $this->readResource($uri);
@@ -398,6 +428,9 @@ class McpSseController extends Controller
         }
         if ($scope === 'articles') {
             return $this->getArticlesEditorialToolsSchema();
+        }
+        if ($scope === 'marketing') {
+            return MarketingMcpService::toolsSchema();
         }
 
         return array_merge([
@@ -931,6 +964,16 @@ class McpSseController extends Controller
                 'status' => 'error',
                 'message' => "Akses ditolak: Endpoint Articles Editorial MCP hanya mengizinkan daftar/detail draft internal, upload cover, set Pilihan Editor, dan approval artikel internal yang belum tayang."
             ];
+        }
+
+        if ($scope === 'marketing') {
+            if (!in_array($toolName, MarketingMcpService::TOOLS, true)) {
+                return [
+                    'status' => 'error',
+                    'message' => 'Akses ditolak: Endpoint Marketing MCP hanya mengizinkan operasi Email Marketing Brevo.',
+                ];
+            }
+            return app(MarketingMcpService::class)->execute($toolName, $args);
         }
 
         try {
@@ -1730,7 +1773,7 @@ class McpSseController extends Controller
      */
     private function getResourcesList(string $scope = 'full'): array
     {
-        if (in_array($scope, ['news', 'articles'], true)) {
+        if (in_array($scope, ['news', 'articles', 'marketing'], true)) {
             return [];
         }
         $resources = [

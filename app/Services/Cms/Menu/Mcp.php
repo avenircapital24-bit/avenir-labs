@@ -128,11 +128,13 @@ class Mcp extends Modul
         $utama = (string) (config('services.mcp.secret') ?: env('MCP_SECRET_KEY', ''));
         $news = (string) (config('services.mcp.news_secret') ?: env('MCP_NEWS_SECRET_KEY', ''));
         $artikel = (string) (config('services.mcp.articles_secret') ?: env('MCP_ARTICLES_SECRET_KEY', '') ?: $utama);
+        $marketing = (string) (config('services.mcp.marketing_secret') ?: env('MCP_MARKETING_SECRET_KEY', ''));
 
         return [
             ['id' => 'utama', 'nama' => 'Researchavenir MCP (Utama)', 'url' => url('/api/mcp'), 'key' => $utama, 'ket' => 'Header X-MCP-KEY / Authorization: Bearer, atau masukkan saat otorisasi OAuth.'],
             ['id' => 'news', 'nama' => 'News MCP', 'url' => url('/api/mcp/news/sse'), 'key' => $news, 'ket' => 'Khusus baca, buat, edit, dan terbitkan News.'],
             ['id' => 'articles', 'nama' => 'Articles MCP', 'url' => url('/api/mcp/articles/sse'), 'key' => $artikel, 'ket' => 'Khusus editorial artikel.'],
+            ['id' => 'marketing', 'nama' => 'Marketing (Brevo) MCP', 'url' => url('/api/mcp/marketing/sse'), 'key' => $marketing, 'ket' => 'Khusus Email Marketing Brevo (cek kuota, draft, preview, test, jadwal).'],
         ];
     }
 

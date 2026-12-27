@@ -64,6 +64,15 @@ Route::match(['POST', 'OPTIONS'], '/oauth/articles/register', [\App\Http\Control
 Route::match(['GET', 'POST', 'OPTIONS'], '/oauth/articles/authorize', [\App\Http\Controllers\Api\McpOAuthController::class, 'articlesAuthorize']);
 Route::match(['POST', 'OPTIONS'], '/oauth/articles/token', [\App\Http\Controllers\Api\McpOAuthController::class, 'articlesToken']);
 
+// OAuth 2.0 & RFC 9728 Discovery khusus Endpoint Marketing MCP (/api/mcp/marketing/sse)
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-protected-resource/api/mcp/marketing/sse', [\App\Http\Controllers\Api\McpOAuthController::class, 'marketingProtectedResource']);
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-protected-resource/api/mcp/marketing', [\App\Http\Controllers\Api\McpOAuthController::class, 'marketingProtectedResource']);
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-authorization-server/oauth/marketing', [\App\Http\Controllers\Api\McpOAuthController::class, 'marketingAuthorizationServer']);
+Route::match(['GET', 'OPTIONS'], '/oauth/marketing/.well-known/oauth-authorization-server', [\App\Http\Controllers\Api\McpOAuthController::class, 'marketingAuthorizationServer']);
+Route::match(['POST', 'OPTIONS'], '/oauth/marketing/register', [\App\Http\Controllers\Api\McpOAuthController::class, 'marketingRegister']);
+Route::match(['GET', 'POST', 'OPTIONS'], '/oauth/marketing/authorize', [\App\Http\Controllers\Api\McpOAuthController::class, 'marketingAuthorize']);
+Route::match(['POST', 'OPTIONS'], '/oauth/marketing/token', [\App\Http\Controllers\Api\McpOAuthController::class, 'marketingToken']);
+
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/katalog', [HomeController::class, 'katalog'])->name('katalog');
 Route::get('/katalog/{slug}', [HomeController::class, 'katalogDetail'])->name('katalog.detail');

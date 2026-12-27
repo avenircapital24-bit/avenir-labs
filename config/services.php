@@ -85,6 +85,7 @@ return [
         'secret' => env('MCP_SECRET_KEY'),
         'news_secret' => env('MCP_NEWS_SECRET_KEY'),
         'articles_secret' => env('MCP_ARTICLES_SECRET_KEY'),
+        'marketing_secret' => env('MCP_MARKETING_SECRET_KEY'),
     ],
 
     'gemini' => [

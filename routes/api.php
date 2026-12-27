@@ -26,3 +26,12 @@ Route::match(['GET', 'HEAD'], '/mcp/articles', [McpSseController::class, 'handle
 Route::match(['POST', 'OPTIONS', 'DELETE'], '/mcp/articles', [McpSseController::class, 'handleArticlesMessage'])->name('api.mcp.articles.root.post');
 Route::post('/mcp/articles/upload-cover', [McpSseController::class, 'uploadArticleCoverEndpoint'])->name('api.mcp.articles.upload-cover');
 
+// Isolated Email Marketing (Brevo) MCP Endpoints (Token Terpisah: MCP_MARKETING_SECRET_KEY)
+Route::middleware('throttle:60,1')->group(function () {
+    Route::match(['GET', 'HEAD'], '/mcp/marketing/sse', [McpSseController::class, 'handleMarketingSse'])->name('api.mcp.marketing.sse');
+    Route::match(['POST', 'OPTIONS'], '/mcp/marketing/sse', [McpSseController::class, 'handleMarketingMessage']);
+    Route::match(['POST', 'GET', 'OPTIONS', 'HEAD', 'DELETE'], '/mcp/marketing/messages', [McpSseController::class, 'handleMarketingMessage'])->name('api.mcp.marketing.messages');
+    Route::match(['GET', 'HEAD'], '/mcp/marketing', [McpSseController::class, 'handleMarketingSse'])->name('api.mcp.marketing.root.get');
+    Route::match(['POST', 'OPTIONS', 'DELETE'], '/mcp/marketing', [McpSseController::class, 'handleMarketingMessage'])->name('api.mcp.marketing.root.post');
+});
+
