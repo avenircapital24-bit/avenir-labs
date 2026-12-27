@@ -60,7 +60,7 @@ class Mcp extends Modul
             'web' => Route::has('api.mcp.sse'), 'desktop' => is_file(base_path('scripts/mcp/avenir_mcp_server.py')), 'alat' => $this->alat(), 'data' => $this->bahan(),
             'sektor' => collect(self::SEKTOR)->map(fn ($n, $k) => [$k, $n])->values()->all(),
             'emiten' => DB::table('master_stocks')->orderBy('code')->get(['code', 'name'])->map(fn ($x) => [$x->code, (string) $x->name])->all(),
-        ];
+        ] + ($request->user()?->hasRole('admin') ? ['konektor' => $this->konektor()] : []);
     }
 
     /** Daftar alat dibaca dari konektornya sendiri, jadi tidak pernah beda dengan yang benar-benar bisa dipakai */
@@ -120,6 +120,20 @@ class Mcp extends Modul
 
             return $this->lama(McpConnectorController::class, 'calculateSector', ['sector_code' => $v['indeks'], 'start_date' => $v['mulai'], 'end_date' => $v['selesai']]);
         });
+    }
+
+    /** Alamat endpoint dan API key MCP khusus role admin. */
+    private function konektor(): array
+    {
+        $utama = (string) (config('services.mcp.secret') ?: env('MCP_SECRET_KEY', ''));
+        $news = (string) (config('services.mcp.news_secret') ?: env('MCP_NEWS_SECRET_KEY', ''));
+        $artikel = (string) (config('services.mcp.articles_secret') ?: env('MCP_ARTICLES_SECRET_KEY', '') ?: $utama);
+
+        return [
+            ['id' => 'utama', 'nama' => 'Researchavenir MCP (Utama)', 'url' => url('/api/mcp'), 'key' => $utama, 'ket' => 'Header X-MCP-KEY / Authorization: Bearer, atau masukkan saat otorisasi OAuth.'],
+            ['id' => 'news', 'nama' => 'News MCP', 'url' => url('/api/mcp/news/sse'), 'key' => $news, 'ket' => 'Khusus baca, buat, edit, dan terbitkan News.'],
+            ['id' => 'articles', 'nama' => 'Articles MCP', 'url' => url('/api/mcp/articles/sse'), 'key' => $artikel, 'ket' => 'Khusus editorial artikel.'],
+        ];
     }
 
     /** Penolakan waktu membaca data dijawab dengan alasannya, sama dengan penolakan di tindakan */
