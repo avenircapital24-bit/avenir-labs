@@ -75,8 +75,9 @@ function saringan(id, { tab = true } = {}) {
   const c = L[id], s = lst(id), q = s.q.trim().toLowerCase(), t = isiDaftar(id);
   return c.data().filter(x => (!q || c.cari(x).toLowerCase().includes(q)) && (!tab || !c.tab || c.tab.cocok(x, t)) && (c.saring || []).every(f => !s.f[f.k] || f.cocok(x, s.f[f.k])));
 }
+const kolomDaftar = c => typeof c.kolom === 'function' ? c.kolom() : c.kolom;
 function baris(id) {
-  const c = L[id], s = lst(id), k = c.kolom.find(k => k.l === s.sort), rows = saringan(id);
+  const c = L[id], s = lst(id), k = kolomDaftar(c).find(k => k.l === s.sort), rows = saringan(id);
   if (!k?.s) return rows;
   return [...rows].sort((a, b) => { const x = k.s(a), y = k.s(b); if (x == null || y == null) return x == null ? y == null ? 0 : 1 : -1; return (typeof x === 'string' ? x.localeCompare(y, 'id') : x - y) * s.dir; });
 }
@@ -91,7 +92,7 @@ function daftar(id, atas = '') {
     <div id="lt-${id}">${tabelDaftar(id)}</div>`;
 }
 function tabelDaftar(id) {
-  const c = L[id], s = lst(id), rows = baris(id), show = c.matriks ? rows : rows.slice(0, s.n), ada = new Set(rows.map(x => x.id)); for (const x of s.sel) if (!ada.has(x)) s.sel.delete(x);
+  const c = L[id], s = lst(id), kol = kolomDaftar(c), rows = baris(id), show = c.matriks ? rows : rows.slice(0, s.n), ada = new Set(rows.map(x => x.id)); for (const x of s.sel) if (!ada.has(x)) s.sel.delete(x);
   const disaring = s.q || Object.values(s.f).some(Boolean) || (c.tab && s.tab != null && s.tab !== c.tab.opsi()[0][0]);
   if (!rows.length && c.jauh && wadahJauh(id)?.sibuk) return empty('Lagi dicari', 'Mencari di semua data yang tersimpan.');
   /* Yang dicari ada, tapi di status lain */
@@ -99,11 +100,11 @@ function tabelDaftar(id) {
   if (lain) return empty('Nggak ada di status ini', `${nf(lain)} ${c.satuan} yang cocok ada di status lain.`, B('Lihat di semua status', `ltab:${id}:semua`, 'main') + B('Hapus filter', 'lreset:' + id));
   if (!rows.length) return c.data().length && disaring ? empty('Nggak ada yang cocok', 'Cek ejaannya, atau longgarkan filternya.', B('Hapus filter', 'lreset:' + id)) : empty(c.kosong[0], c.kosong[1], c.kosong[2] || '');
   const semua = show.every(x => s.sel.has(x.id)), buka = x => c.buka ? c.buka(x) : `open:k:${id}:${x.id}`;
-  const head = c.kolom.map((k, i) => [`${i === 0 && c.massal ? `<input type="checkbox" class="cek" data-semua="${id}" aria-label="Pilih semua yang tampil" ${semua ? 'checked' : ''}>` : ''}${k.s ? `<button type="button" data-do="lsort:${id}:${esc(k.l)}">${k.l}${s.sort === k.l ? ic(s.dir > 0 ? 'upw' : 'down') : ''}</button>` : k.l}`, k.num, `${k.drop ? 'data-drop' : ''} ${s.sort === k.l ? `aria-sort="${s.dir > 0 ? 'ascending' : 'descending'}"` : ''}`]);
+  const head = kol.map((k, i) => [`${i === 0 && c.massal ? `<input type="checkbox" class="cek" data-semua="${id}" aria-label="Pilih semua yang tampil" ${semua ? 'checked' : ''}>` : ''}${k.s ? `<button type="button" data-do="lsort:${id}:${esc(k.l)}">${k.l}${s.sort === k.l ? ic(s.dir > 0 ? 'upw' : 'down') : ''}</button>` : k.l}`, k.num, `${k.drop ? 'data-drop' : ''} ${s.sort === k.l ? `aria-sort="${s.dir > 0 ? 'ascending' : 'descending'}"` : ''}`]);
   /* Jumlah di pembatas dihitung dari semua baris yang cocok, bukan cuma yang sudah tampil */
   const g = c.grup && (!s.sort || s.sort === c.grup.kol) && (s.sort && c.grup.urut ? { ...c.grup, f: c.grup.urut } : c.grup), isiGrup = {}; if (g) for (const x of rows) (isiGrup[g.f(x)[0]] ||= []).push(x);
   let grupLalu;
-  const isi = show.map(x => { const [gk, gl] = g ? g.f(x) : [], batas = g && gk !== grupLalu ? `<tr class="grup"><th colspan="${c.kolom.length}" scope="colgroup"><span>${esc(gl)}</span><small>${g.ket ? g.ket(isiGrup[gk]) : `${nf(isiGrup[gk].length)} ${c.satuan}`}</small></th></tr>` : ''; grupLalu = gk; return batas + `<tr data-open="${esc(buka(x))}">${c.kolom.map((k, i) => {
+  const isi = show.map(x => { const [gk, gl] = g ? g.f(x) : [], batas = g && gk !== grupLalu ? `<tr class="grup"><th colspan="${kol.length}" scope="colgroup"><span>${esc(gl)}</span><small>${g.ket ? g.ket(isiGrup[gk]) : `${nf(isiGrup[gk].length)} ${c.satuan}`}</small></th></tr>` : ''; grupLalu = gk; return batas + `<tr data-open="${esc(buka(x))}">${kol.map((k, i) => {
     /* pos = letaknya di HP: kanan (sejajar judul), status (baris paling bawah), sisanya di tengah. Isi yang kosong nggak ikut tampil di HP. */
     if (i) { const v = k.v(x), kelas = [k.num && 'r', k.drop && 'drop', k.w && 'lebar-', k.pos && 'p-' + k.pos, k.xhp && 'hide', (v === '-' || v === '' || k.nihil?.(x)) && 'nihil'].filter(Boolean).join(' '); return td(v, `${kelas ? `class="${kelas}"` : ''} data-l="${esc(k.hp ?? k.l)}"`); }
     const isi = `<button type="button" class="cell" data-do="${esc(buka(x))}">${esc(k.v(x))}</button>${k.sub ? `<small>${k.sub(x)}</small>` : ''}`;
@@ -116,7 +117,7 @@ function tabelDaftar(id) {
   return pilihan + tabelHtml + `<div class="more"><span>${nf(show.length)} dari ${nf(rows.length)} ${c.satuan}</span>${!c.matriks && show.length < rows.length ? `<button type="button" class="link" data-do="lmore:${id}">Tampilkan lagi</button>` : !c.matriks && c.jauh?.lagi && ![1, 2].includes(s.q.trim().length) && sisaJauh(id) ? `<button type="button" class="link" data-do="ljauh:${id}">Muat yang lebih lama</button>` : ''}</div>`;
 }
 const gambarTabel = id => { const e = $('lt-' + id); if (e) e.innerHTML = tabelDaftar(id); };
-const csvDaftar = id => [L[id].kolom.flatMap(k => k.sub ? [k.l, 'keterangan'] : [k.l]), ...baris(id).map(x => L[id].kolom.flatMap(k => { const v = k.c ? k.c(x) : k.num && k.s ? k.s(x) : teks(k.sub ? esc(k.v(x)) : k.v(x)); return k.sub ? [v, teks(k.sub(x))] : [v]; }))];
+const csvDaftar = id => { const kol = kolomDaftar(L[id]); return [kol.flatMap(k => k.sub ? [k.l, 'keterangan'] : [k.l]), ...baris(id).map(x => kol.flatMap(k => { const v = k.c ? k.c(x) : k.num && k.s ? k.s(x) : teks(k.sub ? esc(k.v(x)) : k.v(x)); return k.sub ? [v, teks(k.sub(x))] : [v]; }))]; };
 
 /* ---------- Form ----------
    F[nama] = { judul, isi: [kolom], cek, simpan }. Kolom: k kunci, l label, t jenis, w wajib, o pilihan, p contoh isian, h keterangan.

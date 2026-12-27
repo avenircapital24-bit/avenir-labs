@@ -20,7 +20,7 @@ KEL.rasio = {
   bagian: d => ({
     file: { l: 'Riwayat file', n: d.jumlah.semua, isi: () => ({ html: grid(polos(daftar('rasio', '<div id="rasio-cocok"></div>'))), after: cocokEmiten }) },
     lengkap: { l: 'Kelengkapan kuartal', n: d.emiten.length, isi: () => grid(polos(daftar('rasiolengkap') + `<p class="legend"><span><i style="--c:var(--up)"></i>Laporannya sudah ada</span><span><i style="--c:var(--line)"></i>Belum ada</span></p>`)) },
-    matriks: { l: 'Matriks centang', n: d.emiten.length, isi: () => { L.rasiomatriks.kolom = rasioMatriksKolom(); return grid(polos(daftar('rasiomatriks') + `<p class="bantu">Centang hijau menandakan laporan kuartal sudah tersimpan di database. Klik emiten untuk detail dan perbarui data.</p>`)); } },
+    matriks: { l: 'Matriks centang', n: d.emiten.length, isi: () => grid(polos(daftar('rasiomatriks') + `<p class="bantu">Centang hijau menandakan laporan kuartal sudah tersimpan di database. Klik emiten untuk detail dan perbarui data.</p>`)) },
   }),
 };
 /* Pesan berhasil cukup di panelnya, supaya di daftar yang gagal langsung kelihatan */
@@ -78,7 +78,7 @@ L.rasiomatriks = {
   menu: 'rasio', halaman: 'rasio', satuan: 'emiten', matriks: 1, hint: 'Cari kode atau nama', data: () => K('rasio').emiten, cari: x => `${x.kode} ${x.nama}`, buka: x => 'open:kuartal:' + x.kode,
   tab: { l: 'Kelengkapan', opsi: () => [['semua', 'Semua'], ['lengkap', 'Lengkap'], ['kurang', 'Belum lengkap'], ['kosong', 'Belum ada data']], ...cbg(kelKuartal) },
   saring: [saringSektor, { k: 'th', l: 'Semua tahun', o: () => [...new Set((K('rasio')?.periode || []).map(p => p.slice(-2)))].reverse().map(y => [y, `20${y}`]), cocok: () => true }],
-  kolom: [],
+  kolom: rasioMatriksKolom,
   kosong: ['Belum ada emiten', 'Import data induk di Emiten Hub dulu.'],
 };
 DET.kuartal = kode => {

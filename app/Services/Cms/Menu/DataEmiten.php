@@ -15,8 +15,8 @@ use Illuminate\Support\Str;
  */
 trait DataEmiten
 {
-    /** Kelengkapan laporan dihitung dari 1Q22 sampai 2Q26, sama dengan audit dan file rekap di FinancialRatioUploadController */
-    private const KUARTAL = 18;
+    /** Kelengkapan laporan dihitung dari 1Q22 sampai 4Q26 (20 kuartal) */
+    private const KUARTAL = 20;
 
     private function simpan(string $kunci, callable $isi)
     {
