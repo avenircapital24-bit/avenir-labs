@@ -104,6 +104,9 @@ class McpSseController extends Controller
             if (hash_equals((string) $expectedToken, (string) $token)) {
                 return true;
             }
+            if ($scope === 'full' && McpOAuthController::verifyFullOAuthToken($token)) {
+                return true;
+            }
             if ($scope === 'news' && McpOAuthController::verifyNewsOAuthToken($token)) {
                 return true;
             }
@@ -118,6 +121,8 @@ class McpSseController extends Controller
                 $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/news/sse') . '"';
             } elseif ($scope === 'articles') {
                 $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/articles/sse') . '"';
+            } else {
+                $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp') . '"';
             }
             return response()->json([
                 'jsonrpc' => '2.0',

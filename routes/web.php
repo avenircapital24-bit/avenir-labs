@@ -36,12 +36,14 @@ Route::any('/mail/{any?}', function () {
 })->where('any', '.*');
 
 // Claude & MCP OAuth Metadata & Handshake Endpoints
-Route::get('/.well-known/oauth-protected-resource', [\App\Http\Controllers\Api\McpOAuthController::class, 'protectedResource']);
-Route::get('/.well-known/oauth-authorization-server', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizationServer']);
-Route::get('/.well-known/openid-configuration', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizationServer']);
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-protected-resource', [\App\Http\Controllers\Api\McpOAuthController::class, 'protectedResource']);
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-protected-resource/api/mcp', [\App\Http\Controllers\Api\McpOAuthController::class, 'protectedResource']);
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-protected-resource/api/mcp/sse', [\App\Http\Controllers\Api\McpOAuthController::class, 'protectedResource']);
+Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-authorization-server', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizationServer']);
+Route::match(['GET', 'OPTIONS'], '/.well-known/openid-configuration', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizationServer']);
 
 Route::match(['POST', 'OPTIONS'], '/oauth/register', [\App\Http\Controllers\Api\McpOAuthController::class, 'register']);
-Route::match(['GET', 'OPTIONS'], '/oauth/authorize', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizeClaude']);
+Route::match(['GET', 'POST', 'OPTIONS'], '/oauth/authorize', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizeClaude']);
 Route::match(['POST', 'OPTIONS'], '/oauth/token', [\App\Http\Controllers\Api\McpOAuthController::class, 'token']);
 
 // OAuth 2.0 & RFC 9728 Discovery khusus Endpoint News MCP (/api/mcp/news/sse)
