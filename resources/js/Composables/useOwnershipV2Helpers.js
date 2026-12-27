@@ -563,7 +563,7 @@ export function getEodClose(ticker, tgl = null, eodSource = null) {
   const eod = eodSource || (typeof window !== 'undefined' ? window.AVENIR_EOD : null);
   if (!eod || !eod.days || !eod.c) return null;
   const t = String(ticker || '').toUpperCase().trim();
-  const series = eod.c[t];
+  const series = getAdjustedEodSeries(t, eod, null)?.pxs;
   if (!series || !series.length) return null;
 
   let idx = -1;
@@ -1692,10 +1692,10 @@ export function pfSeri(activeRows, steps = [], eodSource = null, rangeKey = 'YTD
   const tickers = Array.from(baseShares.keys());
   if (!tickers.length) return null;
 
-  // Forward-fill + backfill harga penutupan EOD per ticker di seluruh deret hari bursa
+  // Forward-fill + backfill harga penutupan EOD (split-adjusted) per ticker di seluruh deret hari bursa
   const ffPrices = new Map();
   tickers.forEach((t) => {
-    const raw = cMap[t];
+    const raw = getAdjustedEodSeries(t, eod, null)?.pxs;
     if (!Array.isArray(raw) || !raw.length) return;
     const arr = new Float64Array(days.length);
     let lastPx = 0;
