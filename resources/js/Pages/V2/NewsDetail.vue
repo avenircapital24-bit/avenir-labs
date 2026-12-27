@@ -494,7 +494,7 @@ watch(() => props.news.content, enhanceContent);
 @media (max-width:639px) {
   main { border-inline:0; }
   .news-detail-hero { padding:1rem 1rem .875rem; }
-  .news-detail-hero .news-detail-title { width:100%; max-width:100%; font-size:clamp(1.625rem, 6.8vw, 1.75rem); font-weight:650; line-height:1.22; letter-spacing:-.025em; overflow:visible; text-overflow:clip; white-space:normal; display:block; -webkit-line-clamp:unset; overflow-wrap:break-word; word-break:normal; }
+  .news-detail-hero .news-detail-title { width:100%; max-width:100%; font-size:clamp(1.375rem, 5.8vw, 1.5rem); font-weight:650; line-height:1.24; letter-spacing:-.025em; overflow:visible; text-overflow:clip; white-space:normal; display:block; -webkit-line-clamp:unset; overflow-wrap:break-word; word-break:normal; }
   .news-detail-hero .news-detail-meta { margin-top:9px; }
   .news-detail-cover { margin-inline: 16px; }
   .news-actions { justify-content:space-between; padding:.2rem 1rem; gap:.5rem; }
