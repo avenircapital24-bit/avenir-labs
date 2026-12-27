@@ -11,15 +11,16 @@ KEL.rasio = {
     if (b === 'lengkap') { const n = d.emiten.filter(x => kelKuartal(x) !== 'lengkap').length; return n ? `Laporan ${nf(n)} emiten belum lengkap` : 'Laporan semua emiten lengkap'; }
     return d.jumlah.gagal ? `${nf(d.jumlah.gagal)} file gagal diproses` : d.jumlah.jalan ? `${nf(d.jumlah.jalan)} file masih diproses` : d.jumlah.semua ? 'Semua file sudah diproses' : 'Belum ada file yang diunggah';
   },
-  alat: (d, b) => b === 'lengkap' ? csvBtn('l.rasiolengkap') + `<a class="btn" href="/admin/financial-ratios/export-missing" target="_blank" rel="noopener">${ic('save')}Unduh yang belum ada</a>` + B(ic('sync') + 'Sync yang belum', 'open:yakin:sectors.batch:x', 'main') : (d.jumlah.jalan ? B(ic('sync') + 'Cek lagi', 'refresh') : '') + csvBtn('l.rasio') + (d.jumlah.gagal ? B(ic('sync') + `Proses ulang ${nf(d.jumlah.gagal)} yang gagal`, 'open:yakin:rasio.ulangsemua:x') : '') + B(ic('import') + 'Unggah file', 'open:form:rasio', 'main'),
+  alat: (d, b) => b === 'lengkap' || b === 'matriks' ? csvBtn(b === 'matriks' ? 'l.rasiomatriks' : 'l.rasiolengkap') + `<a class="btn" href="/admin/financial-ratios/export-missing" target="_blank" rel="noopener">${ic('save')}Unduh yang belum ada</a>` + B(ic('sync') + 'Sync yang belum', 'open:yakin:sectors.batch:x', 'main') : (d.jumlah.jalan ? B(ic('sync') + 'Cek lagi', 'refresh') : '') + csvBtn('l.rasio') + (d.jumlah.gagal ? B(ic('sync') + `Proses ulang ${nf(d.jumlah.gagal)} yang gagal`, 'open:yakin:rasio.ulangsemua:x') : '') + B(ic('import') + 'Unggah file', 'open:form:rasio', 'main'),
   angka(d, b) {
     const n = k => nf(d.emiten.filter(x => kelKuartal(x) === k).length);
-    return b === 'lengkap' ? [['Lengkap', n('lengkap'), `${d.periode[0]} sampai ${d.periode.at(-1)}`, 'kelist:rasiolengkap:lengkap'], ['Belum lengkap', n('kurang'), `kurang dari ${d.jml} kuartal`, 'kelist:rasiolengkap:kurang'], ['Belum ada data', n('kosong'), `dari ${nf(d.emiten.length)} emiten`, 'kelist:rasiolengkap:kosong'], ['Laporan tersimpan', nf(d.laporan), `${nf(d.token)} token Sectors terpakai`]]
+    return b === 'lengkap' || b === 'matriks' ? [['Lengkap', n('lengkap'), `${d.periode[0]} sampai ${d.periode.at(-1)}`, 'kelist:rasiolengkap:lengkap'], ['Belum lengkap', n('kurang'), `kurang dari ${d.jml} kuartal`, 'kelist:rasiolengkap:kurang'], ['Belum ada data', n('kosong'), `dari ${nf(d.emiten.length)} emiten`, 'kelist:rasiolengkap:kosong'], ['Laporan tersimpan', nf(d.laporan), `${nf(d.token)} token Sectors terpakai`]]
       : [['File', nf(d.jumlah.semua), 'sejak awal'], ['Baris masuk', nf(d.jumlah.baris), 'dari file yang berhasil'], ['Emiten', nf(d.punya), 'sudah punya laporan'], ['Gagal', nf(d.jumlah.gagal), d.jumlah.jalan ? `${nf(d.jumlah.jalan)} lagi masih diproses` : 'perlu diulang', 'kelist:rasio:gagal']];
   },
   bagian: d => ({
     file: { l: 'Riwayat file', n: d.jumlah.semua, isi: () => ({ html: grid(polos(daftar('rasio', '<div id="rasio-cocok"></div>'))), after: cocokEmiten }) },
     lengkap: { l: 'Kelengkapan kuartal', n: d.emiten.length, isi: () => grid(polos(daftar('rasiolengkap') + `<p class="legend"><span><i style="--c:var(--up)"></i>Laporannya sudah ada</span><span><i style="--c:var(--line)"></i>Belum ada</span></p>`)) },
+    matriks: { l: 'Matriks centang', n: d.emiten.length, isi: () => { L.rasiomatriks.kolom = rasioMatriksKolom(); return grid(polos(daftar('rasiomatriks') + `<p class="bantu">Centang hijau menandakan laporan kuartal sudah tersimpan di database. Klik emiten untuk detail dan perbarui data.</p>`)); } },
   }),
 };
 /* Pesan berhasil cukup di panelnya, supaya di daftar yang gagal langsung kelihatan */
@@ -61,6 +62,23 @@ L.rasiolengkap = {
   menu: 'rasio', halaman: 'rasio', satuan: 'emiten', hint: 'Cari kode atau nama', data: () => K('rasio').emiten, cari: x => `${x.kode} ${x.nama}`, buka: x => 'open:kuartal:' + x.kode,
   tab: { l: 'Kelengkapan', opsi: () => [['semua', 'Semua'], ['lengkap', 'Lengkap'], ['kurang', 'Belum lengkap'], ['kosong', 'Belum ada data']], ...cbg(kelKuartal) }, saring: [saringSektor],
   kolom: [kolomEmiten, { l: 'Sektor', drop: 1, v: x => `${esc(x.sektor || '-')}<small>${esc(x.sub)}</small>`, s: x => x.sektor || null }, { l: 'Terisi', hp: '', num: 1, pos: 'kanan', v: x => `<b class="${KUARTAL_TAG[kelKuartal(x)]}">${isiKuartal(x)}/${K('rasio').jml}</b>`, s: isiKuartal }, { l: 'Dua tahun ini', hp: '', v: duaTahun, s: x => [...x.dua].filter(v => v === '1').length, c: x => K('rasio').dua.filter((_, i) => x.dua[i] === '1').join(' ') }, { l: 'Belum ada', drop: 1, w: 1, v: x => { const k = kuartalKurang(x); return k.length ? k.length === K('rasio').jml ? 'Semua kuartal' : esc(potongTeks(k.join(', '), 60)) : '-'; }, s: x => kuartalKurang(x).length, c: x => kuartalKurang(x).join(' ') }, { l: 'Laporan', hp: 'Laporan', num: 1, v: x => x.fy + x.q ? `${x.fy} FY, ${x.q} Q` : '-', s: x => x.fy + x.q }, { l: 'EPS dan BVPS', num: 1, drop: 1, v: x => x.eps == null && x.bvps == null ? '-' : `${x.eps == null ? '-' : nf(x.eps, 1)} / ${x.bvps == null ? '-' : nf(x.bvps)}`, s: x => x.eps }, { l: 'Diperbarui', v: x => hariAtau(x.sync), s: x => x.sync }],
+  kosong: ['Belum ada emiten', 'Import data induk di Emiten Hub dulu.'],
+};
+const rasioSel = (ada, label) => `<span class="${ada ? 'mk-ok' : 'mk-no'}" role="img" aria-label="${esc(label)}">${ada ? '✓' : '✕'}</span>`;
+function rasioMatriksKolom() {
+  const per = K('rasio')?.periode || [], th = lst('rasiomatriks').f.th || '';
+  const idx_ = per.map((p, i) => [p, i]).filter(([p]) => !th || p.endsWith(th));
+  return [
+    { l: 'Emiten', v: x => x.kode, sub: x => esc(x.nama), s: x => x.kode },
+    ...idx_.map(([p, i]) => ({ l: p, hp: p, v: x => rasioSel(x.ada[i] === '1', `${x.kode} ${p} ${x.ada[i] === '1' ? 'ada' : 'belum'}`), s: x => x.ada[i] === '1' ? 1 : 0, c: x => x.ada[i] === '1' ? 'Ada' : 'Belum' })),
+    { l: 'Terisi', num: 1, v: x => `<b class="${KUARTAL_TAG[kelKuartal(x)]}">${isiKuartal(x)}</b>/${K('rasio').jml}`, s: isiKuartal },
+  ];
+}
+L.rasiomatriks = {
+  menu: 'rasio', halaman: 'rasio', satuan: 'emiten', matriks: 1, hint: 'Cari kode atau nama', data: () => K('rasio').emiten, cari: x => `${x.kode} ${x.nama}`, buka: x => 'open:kuartal:' + x.kode,
+  tab: { l: 'Kelengkapan', opsi: () => [['semua', 'Semua'], ['lengkap', 'Lengkap'], ['kurang', 'Belum lengkap'], ['kosong', 'Belum ada data']], ...cbg(kelKuartal) },
+  saring: [saringSektor, { k: 'th', l: 'Semua tahun', o: () => [...new Set((K('rasio')?.periode || []).map(p => p.slice(-2)))].reverse().map(y => [y, `20${y}`]), cocok: () => true }],
+  kolom: [],
   kosong: ['Belum ada emiten', 'Import data induk di Emiten Hub dulu.'],
 };
 DET.kuartal = kode => {

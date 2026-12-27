@@ -6,16 +6,42 @@ const OWN_GRUP = ['Bakrie Group', 'Salim Group', 'Djarum Group', 'Barito Pacific
 const OWN_CONTOH = { contoh: 1, kode: 'BUMI', ubo: 'Nirwan D. Bakrie dan Anthony Salim (pemilik manfaat akhir resmi)', persen: 45.78, grup: 'Bakrie Group', sumber: 'Laporan Tahunan Bumi Resources 2025, Informasi Pemilik Manfaat Akhir', catatan: '<p>Struktur resmi dari bagan laporan tahunan: AS (Anthony Salim) → Mach Energy (Singapore) Pte Ltd → Mach Energy (HK) Ltd. NDB (Nirwan D. Bakrie) → PT Bakrie Capital Indonesia → Mach Energy (HK) Ltd.</p>' };
 const ownAkhir = j => K('ownership').rows.filter(x => x.jenis.includes(j)).reduce((a, x) => Math.max(a ?? -1e9, x.day ?? -1e9), null);
 const ownUnggah = [['harian', 'Harian KSEI, ≥5%', 'Excel Kepemilikan Efek ≥5%, sampai 10 file'], ['bulanan', 'Bulanan KSEI', 'Komposisi 1%, klasifikasi, dan tipe investor'], ['pdf', 'PDF dari IDX', 'LBRE dan keterbukaan transaksi, sampai 20 file']];
+const OWN_BLN = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
+const ownSel = (ada, label) => `<span class="${ada ? 'mk-ok' : 'mk-no'}" role="img" aria-label="${esc(label)}">${ada ? '✓' : '✕'}</span>`;
+const ownTahun = () => lst('ownmatriks').f.th || K('ownership')?.matriks?.years?.at(-1) || String(new Date().getFullYear());
+const ownBulanAda = (x, th) => { const m = K('ownership')?.matriks?.months?.[x.kode] || {}; return OWN_BLN.filter((_, i) => m[`${th}-${String(i + 1).padStart(2, '0')}`]).length; };
+function ownMatriksKolom() {
+  const th = ownTahun(), m = K('ownership')?.matriks?.months || {};
+  return [
+    { l: 'Emiten', v: x => x.kode, sub: x => esc(x.nama), s: x => x.kode },
+    ...OWN_BLN.map((bln, i) => { const ym = `${th}-${String(i + 1).padStart(2, '0')}`; return { l: bln, hp: bln, v: x => ownSel(!!m[x.kode]?.[ym], `${x.kode} ${bln} ${th} ${m[x.kode]?.[ym] ? 'tercatat' : 'belum'}`), s: x => m[x.kode]?.[ym] ? 1 : 0, c: x => m[x.kode]?.[ym] ? 'Ada' : 'Belum' }; }),
+    { l: 'Total', num: 1, v: x => `<b>${ownBulanAda(x, th)}</b>/12`, s: x => ownBulanAda(x, th) },
+  ];
+}
 KEL.ownership = {
   label: 'Ownership Intel', ket: 'Data kepemilikan saham dari KSEI dan IDX, plus catatan pengendali akhir yang diisi manual.',
   judul() { const h = ownAkhir('harian'); return h == null ? 'Belum ada data harian KSEI' : T - h > 4 ? `Data harian KSEI terakhir ${tgl(h)}, ${T - h} hari lalu` : `Data harian KSEI masuk sampai ${tgl(h)}`; },
-  alat: (d, b) => b === 'ubo' ? csvBtn('l.ubo') + B(ic('plus') + 'Tambah catatan', 'open:form:ubo', 'main') : '',
+  alat: (d, b) => b === 'ubo' ? csvBtn('l.ubo') + B(ic('plus') + 'Tambah catatan', 'open:form:ubo', 'main') : b === 'matriks' ? csvBtn('l.ownmatriks') : '',
   angka: d => [['Snapshot tersimpan', nf(d.jumlah), d.rows[0]?.day == null ? 'belum ada' : `terbaru ${tgl(d.rows[0].day)}`], ...[['Bulanan terakhir', 'bulanan', 'satu'], ['Registrasi terakhir', 'registrasi']].map(([l, ...j]) => { const t = Math.max(...j.map(x => ownAkhir(x) ?? -1e9)); return [l, t > -1e9 ? tgl(t) : '-', t > -1e9 ? lama(t) : 'belum ada']; }), ['Pengendali akhir', nf(d.ubo.length), 'catatan manual']],
   bagian: d => ({
     snap: { l: 'Snapshot', n: d.jumlah, isi: () => grid(sec('Unggah data', 'Setelah diunggah, Excel diolah di latar belakang.', `<ul class="queue">${ownUnggah.map(([k, l, p]) => `<li>${row({ do: 'open:form:own' + k, icon: k === 'pdf' ? 'doc' : 'import', title: l, sub: p })}</li>`).join('')}</ul>`, '', 'w4 pendek'), polos(daftar('snap'), 'w8')) },
+    matriks: { l: 'Matriks LBRE', n: d.matriks?.emiten?.length || 0, isi: () => { L.ownmatriks.kolom = ownMatriksKolom(); return grid(polos(daftar('ownmatriks') + `<p class="bantu">Kelengkapan laporan Registrasi / LBRE per bulan kirim IDX (berdasarkan tanggal kirim IDX di PDF). Klik emiten untuk melihat seluruh tahun.</p>`)); } },
     ubo: { l: 'Pengendali akhir', n: d.ubo.length, isi: () => grid(polos(`${daftar('ubo')}<p class="bantu">Data KSEI cuma mencatat pemegang saham langsung. Rantai di belakang perusahaan offshore atau holding yang nggak tercatat di bursa diisi di sini, sumbernya prospektus, laporan tahunan, atau RUPS.</p>`)) },
     cadang: { l: 'Cadangan', isi: () => grid(sec('Unduh cadangan', `${nf(d.ubo.length)} catatan pengendali akhir dalam satu file JSON. Gambar dan PDF-nya cuma ikut sebagai alamat.`, B(ic('save') + 'Unduh JSON', 'kel:ubo.ekspor:x'), '', 'w6'), sec('Pulihkan dari cadangan', 'Kode yang sudah ada ditimpa, sisanya ditambahkan.', B(ic('import') + 'Pilih file JSON', 'open:form:uboimpor'), '', 'w6')) },
   }),
+};
+L.ownmatriks = {
+  menu: 'ownership', satuan: 'emiten', matriks: 1, hint: 'Cari kode atau nama emiten',
+  data: () => K('ownership').matriks?.emiten || [], cari: x => `${x.kode} ${x.nama}`, buka: x => 'open:ownlbre:' + x.kode,
+  tab: { l: 'Status LBRE', opsi: () => [['semua', 'Semua'], ['ada', 'Sudah ada LBRE'], ['kosong', 'Belum ada']], cocok: (x, v) => { const n = ownBulanAda(x, ownTahun()); return v === 'semua' ? 1 : v === 'ada' ? n > 0 : n === 0; } },
+  saring: [{ k: 'th', l: 'Tahun terbaru', o: () => [...(K('ownership').matriks?.years || [])].reverse(), cocok: () => true }],
+  kolom: [],
+  kosong: ['Belum ada emiten', 'Import data induk di Emiten Hub dulu.'],
+};
+DET.ownlbre = kode => {
+  const mat = K('ownership')?.matriks, x = mat?.emiten.find(e => e.kode === kode), m = mat?.months?.[kode] || {};
+  if (!x) return;
+  return { title: `${esc(x.kode)}, ${esc(x.nama)}`, lebar: true, body: `<p class="say">Kelengkapan LBRE per bulan kirim IDX.</p>${mat.years.map(yr => `<div><h3>Tahun ${esc(yr)}</h3><ul class="kuartal">${OWN_BLN.map((bln, i) => { const ada = !!m[`${yr}-${String(i + 1).padStart(2, '0')}`]; return `<li><i class="${ada ? 'ada' : ''}"></i><span>${bln} ${esc(yr)}<small>${ada ? 'Tercatat' : 'Belum'}</small></span></li>`; }).join('')}</ul></div>`).join('')}`, foot: B('Tutup', 'close') };
 };
 L.snap = {
   menu: 'ownership', satuan: 'snapshot', hint: 'Cari nama file atau tanggal', data: () => K('ownership').rows, cari: x => `${x.file.join(' ')} ${ownTipe(x)} ${x.day == null ? '' : iso(x.day) + ' ' + tglx(x.day)}`,

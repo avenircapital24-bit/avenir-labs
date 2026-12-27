@@ -581,6 +581,12 @@ teks-kaya.kosong::before{content:attr(data-kosong);position:absolute;inset:9px 1
 .dua-th { display: inline-flex; align-items: center; gap: 3px; margin-right: 12px; }
 .dua-th small { margin: 0 3px 0 0; } .dua-th i + small { margin-left: 8px; }
 .dua-th i { width: 11px; height: 11px; border: 1px solid var(--edge); border-radius: 2px; } .dua-th .ada { border-color: var(--up); background: var(--up); }
+.matriks-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+.matriks-tbl th:first-child, .matriks-tbl td:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); min-width: 150px; max-width: 210px; }
+.matriks-tbl th:not(:first-child), .matriks-tbl td:not(:first-child) { text-align: center; min-width: 40px; padding: 8px 6px; white-space: nowrap; }
+.mk-ok, .mk-no { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+.mk-ok { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); }
+.mk-no { background: color-mix(in srgb, var(--down) 12%, transparent); color: color-mix(in srgb, var(--down) 75%, transparent); }
 
 /* Email Marketing: pratinjau surat dan penyusun blok */
 .figs:empty { display: none; }

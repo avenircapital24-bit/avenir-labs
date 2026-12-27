@@ -110,7 +110,10 @@ function tabelDaftar(id) {
     return td(c.massal ? `<div class="pil"><input type="checkbox" class="cek" data-pilih="${id}:${esc(x.id)}" aria-label="Pilih ${esc(k.v(x))}" ${s.sel.has(x.id) ? 'checked' : ''}><div>${isi}</div></div>` : isi);
   }).join('')}</tr>`; });
   const pilihan = c.massal && s.sel.size ? `<div class="massal" role="group" aria-label="Tindakan buat yang dipilih"><b>${s.sel.size} dipilih</b>${c.massal.map(m => { const n = rows.filter(x => s.sel.has(x.id) && (!m.boleh || m.boleh(x))).length; return `<button type="button" class="btn ${m.c || ''}" data-do="lmassal:${id}:${m.k}" ${n ? '' : 'disabled'}>${m.l}${n && n < s.sel.size ? ` (${n})` : ''}</button>`; }).join('')}<button type="button" class="link" data-do="lbatal:${id}">Batal pilih</button></div>` : '';
-  return pilihan + table(head, isi, 'stackable') + `<div class="more"><span>${nf(show.length)} dari ${nf(rows.length)} ${c.satuan}</span>${show.length < rows.length ? `<button type="button" class="link" data-do="lmore:${id}">Tampilkan lagi</button>` : c.jauh?.lagi && ![1, 2].includes(s.q.trim().length) && sisaJauh(id) ? `<button type="button" class="link" data-do="ljauh:${id}">Muat yang lebih lama</button>` : ''}</div>`;
+  const tabelHtml = c.matriks
+    ? `<div class="scroll" tabindex="0" role="region" aria-label="Tabel matriks, bisa digeser ke samping">${table(head, isi, 'matriks-tbl')}</div>`
+    : table(head, isi, 'stackable');
+  return pilihan + tabelHtml + `<div class="more"><span>${nf(show.length)} dari ${nf(rows.length)} ${c.satuan}</span>${show.length < rows.length ? `<button type="button" class="link" data-do="lmore:${id}">Tampilkan lagi</button>` : c.jauh?.lagi && ![1, 2].includes(s.q.trim().length) && sisaJauh(id) ? `<button type="button" class="link" data-do="ljauh:${id}">Muat yang lebih lama</button>` : ''}</div>`;
 }
 const gambarTabel = id => { const e = $('lt-' + id); if (e) e.innerHTML = tabelDaftar(id); };
 const csvDaftar = id => [L[id].kolom.flatMap(k => k.sub ? [k.l, 'keterangan'] : [k.l]), ...baris(id).map(x => L[id].kolom.flatMap(k => { const v = k.c ? k.c(x) : k.num && k.s ? k.s(x) : teks(k.sub ? esc(k.v(x)) : k.v(x)); return k.sub ? [v, teks(k.sub(x))] : [v]; }))];

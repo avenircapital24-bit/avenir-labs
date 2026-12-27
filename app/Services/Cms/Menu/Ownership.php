@@ -6,10 +6,12 @@ use App\Http\Controllers\Admin\Cms\Tolak;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\Modul;
+use App\Services\Ownership\LbreCompletenessMatrix;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Ownership Intel: unggahan data kepemilikan KSEI dan IDX, daftar snapshot, dan catatan pengendali akhir yang diisi manual.
@@ -69,6 +71,29 @@ class Ownership extends Modul
             'jumlah' => DB::table('ownership_snapshots')->count(),
             /* Satu baris per emiten, jadi aman dikirim semua. Cadangan JSON-nya dibuat dari sini. */
             'ubo' => DB::table(self::TABEL)->orderByDesc('updated_at')->get()->map(fn ($x) => $this->catatan($x))->all(),
+            'matriks' => $this->matriksLbre(),
+        ];
+    }
+
+    private function matriksLbre(): array
+    {
+        $lbrePath = Storage::disk('public')->path('ownership_data/lbre_data.json');
+        $decoded = is_file($lbrePath) ? json_decode((string) @file_get_contents($lbrePath), true) : null;
+        $matrix = LbreCompletenessMatrix::fromReports(is_array($decoded) ? $decoded : []);
+        $emiten = DB::table('master_stocks')
+            ->whereNotNull('code')
+            ->where('code', 'not like', '^%')
+            ->where('code', '!=', 'IHSG')
+            ->orderBy('code')
+            ->get(['code', 'name'])
+            ->map(fn ($r) => ['kode' => strtoupper(trim((string) $r->code)), 'nama' => (string) ($r->name ?: $r->code)])
+            ->values()
+            ->all();
+
+        return [
+            'years' => $matrix['years'] ?: [now()->format('Y')],
+            'months' => $matrix['months'] ?: [],
+            'emiten' => $emiten,
         ];
     }
 
