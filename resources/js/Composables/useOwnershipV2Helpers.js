@@ -2135,27 +2135,161 @@ export function isMemberOfKongloGroup(g, investor) {
   return false;
 }
 
+const KNOWN_OWNERSHIP_SPLITS = {
+  BBCA: [['2021-10-13', 5]],
+  BYAN: [['2022-12-02', 10]],
+  BMRI: [['2023-04-04', 2]],
+  PTRO: [['2025-01-03', 10]],
+  CUAN: [['2025-07-15', 10]],
+  RDTX: [['2026-11-24', 20]],
+  PRDA: [['2026-12-18', 5]],
+  PBSA: [['2026-10-14', 2]],
+  MLPT: [['2025-11-03', 25]],
+};
+const STD_SPLIT_RATIOS = [2, 3, 4, 5, 8, 10, 12, 15, 20, 25, 50, 100];
+const _adjustedEodCache = new WeakMap();
+
+function nearestStdSplit(rawRatio) {
+  let best = STD_SPLIT_RATIOS[0];
+  for (const s of STD_SPLIT_RATIOS) {
+    if (Math.abs(rawRatio - s) / s < Math.abs(rawRatio - best) / best) best = s;
+  }
+  return best;
+}
+
+function getAdjustedEodSeries(tkr, E, W) {
+  if (!E || !E.c || !Array.isArray(E.c[tkr])) return null;
+  let byTicker = _adjustedEodCache.get(E);
+  if (!byTicker) {
+    byTicker = new Map();
+    _adjustedEodCache.set(E, byTicker);
+  }
+  const cacheKey = W ? `${tkr}|W` : tkr;
+  if (byTicker.has(cacheKey)) return byTicker.get(cacheKey);
+
+  const days = [];
+  const pxs = [];
+  const eDays = Array.isArray(E.days) ? E.days : [];
+  if (W && Array.isArray(W.days) && W.c && Array.isArray(W.c[tkr])) {
+    const eStart = eDays[0] || '9999-99-99';
+    for (let j = 0; j < W.days.length; j++) {
+      if (W.days[j] < eStart) {
+        days.push(W.days[j]);
+        pxs.push(Number(W.c[tkr][j]) || 0);
+      }
+    }
+  }
+  const eArr = E.c[tkr];
+  for (let i = 0; i < eArr.length; i++) {
+    days.push(eDays[i] || '');
+    pxs.push(Number(eArr[i]) || 0);
+  }
+
+  // 1. Clean 1-3 day split/data glitches (e.g. MLPT 2026-07-20)
+  for (let i = 1; i < pxs.length - 1;) {
+    const prevPx = pxs[i - 1];
+    const curPx = pxs[i];
+    if (!(prevPx > 0 && curPx > 0)) { i++; continue; }
+    if (Math.max(curPx / prevPx, prevPx / curPx) >= 2.5) {
+      let fixed = false;
+      for (let j = i + 1; j < Math.min(pxs.length, i + 4); j++) {
+        const nextPx = pxs[j];
+        if (!(nextPx > 0)) continue;
+        if (Math.max(nextPx / prevPx, prevPx / nextPx) <= 1.65 && Math.max(curPx / nextPx, nextPx / curPx) >= 2.5) {
+          const ref = (prevPx + nextPx) / 2.0;
+          for (let k = i; k < j; k++) {
+            const pk = pxs[k];
+            if (!(pk > 0)) continue;
+            const bestS = nearestStdSplit(Math.max(pk / ref, ref / pk));
+            if (Math.abs(Math.max(pk / ref, ref / pk) - bestS) / bestS <= 0.35) {
+              pxs[k] = pk > ref ? pk / bestS : pk * bestS;
+            }
+          }
+          i = j;
+          fixed = true;
+          break;
+        }
+      }
+      if (fixed) continue;
+    }
+    i++;
+  }
+
+  // 2. Backward corporate-action split adjustment (known splits + auto-detect)
+  const knownIdxRatios = {};
+  const kList = KNOWN_OWNERSHIP_SPLITS[tkr] || [];
+  for (const [exD, ratio] of kList) {
+    for (let idx = 1; idx < days.length; idx++) {
+      if (String(days[idx]) >= exD && String(days[idx - 1]) < exD) {
+        knownIdxRatios[idx] = Number(ratio);
+        break;
+      }
+    }
+  }
+
+  const adj = pxs.slice();
+  if (adj.length >= 2) {
+    let cumSplit = 1.0;
+    let cd = 0;
+    for (let i = adj.length - 1; i > 0; i--) {
+      if (knownIdxRatios[i]) {
+        cumSplit *= knownIdxRatios[i];
+        cd = 8;
+        adj[i - 1] = adj[i - 1] > 0 ? adj[i - 1] / cumSplit : 0;
+        continue;
+      }
+      if (cd > 0) {
+        cd--;
+        adj[i - 1] = adj[i - 1] > 0 ? adj[i - 1] / cumSplit : 0;
+        continue;
+      }
+      const cPrev = pxs[i - 1];
+      const cCurr = pxs[i];
+      const dayGap = days[i] && days[i - 1]
+        ? (Date.parse(days[i]) - Date.parse(days[i - 1])) / 86400000
+        : 1;
+      if (dayGap <= 10 && cPrev > 0 && cCurr > 0 && Math.min(cPrev, cCurr) >= 25) {
+        const ratio = cPrev / cCurr;
+        if (ratio >= 1.75 || (ratio <= 0.57 && cumSplit > 1)) {
+          const wb = pxs.slice(Math.max(0, i - 5), i).filter((v) => v > 0).sort((a, b) => a - b);
+          const wa = pxs.slice(i, Math.min(pxs.length, i + 5)).filter((v) => v > 0).sort((a, b) => a - b);
+          if (wb.length >= 2 && wa.length >= 2) {
+            const medB = wb[Math.floor(wb.length / 2)];
+            const medA = wa[Math.floor(wa.length / 2)];
+            const medR = ratio >= 1.75 ? medB / medA : medA / medB;
+            const bestS = nearestStdSplit(medR);
+            if (Math.abs(medR - bestS) / bestS <= 0.25) {
+              cumSplit = ratio >= 1.75 ? cumSplit * bestS : Math.max(1, cumSplit / bestS);
+              cd = 8;
+            }
+          }
+        }
+      }
+      adj[i - 1] = adj[i - 1] > 0 ? adj[i - 1] / cumSplit : 0;
+    }
+  }
+
+  const series = { days, pxs: adj };
+  byTicker.set(cacheKey, series);
+  return series;
+}
+
 export function pxAtDate(ticker, targetDate, eodData) {
   const E = eodData || (typeof window !== 'undefined' ? window.AVENIR_EOD : null);
   const W = typeof window !== 'undefined' ? window.AVENIR_EODW : null;
   const tkr = String(ticker || '').toUpperCase();
-  if (!E || !E.c || !Array.isArray(E.c[tkr])) return 0;
-  const arr = E.c[tkr];
+  const series = getAdjustedEodSeries(tkr, E, W);
+  if (!series || !series.pxs.length) return 0;
+  const { days, pxs } = series;
   const lastNz = (c, i) => {
     while (i >= 0 && !c[i]) i--;
     return i < 0 ? 0 : Number(c[i]) || 0;
   };
-  if (!targetDate) return lastNz(arr, arr.length - 1);
-  if (Array.isArray(E.days) && E.days.length && targetDate >= E.days[0]) {
-    let i = E.days.length - 1;
-    while (i > 0 && E.days[i] > targetDate) i--;
-    const v = lastNz(arr, i);
-    if (v > 0) return v;
-  }
-  if (W && W.c && Array.isArray(W.c[tkr]) && Array.isArray(W.days)) {
-    let j = W.days.length - 1;
-    while (j > 0 && W.days[j] > targetDate) j--;
-    return lastNz(W.c[tkr], j);
+  if (!targetDate) return lastNz(pxs, pxs.length - 1);
+  if (days.length && targetDate >= days[0]) {
+    let i = days.length - 1;
+    while (i > 0 && days[i] > targetDate) i--;
+    return lastNz(pxs, i);
   }
   return 0;
 }
