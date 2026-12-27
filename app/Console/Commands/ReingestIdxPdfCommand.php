@@ -3,13 +3,14 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 
 class ReingestIdxPdfCommand extends Command
 {
-    protected $signature = 'ownership:reingest-idx';
+    protected $signature = 'ownership:reingest-idx
+        {--pdf=* : Limit to exact stored PDF filenames}
+        {--snapshot= : Target explicit Ownership snapshot ID}
+        {--dry-run : Report replacements and quarantines without writing}';
     protected $description = 'Re-parse all stored IDX PDFs and re-inject them into latest ownership_data and ownership_history JSON';
 
     public function handle(): int
@@ -22,13 +23,28 @@ class ReingestIdxPdfCommand extends Command
         }
 
         $pdfFiles = glob($pdfDir . '/*.pdf') ?: [];
+        $selected = $this->option('pdf');
+        if ($selected) {
+            $pdfFiles = array_values(array_filter($pdfFiles, fn ($file) => in_array(basename($file), $selected, true)));
+            if (count($pdfFiles) !== count(array_unique($selected))) {
+                $this->error('One or more requested PDFs were not found.');
+                return self::FAILURE;
+            }
+        }
         $this->info("Found " . count($pdfFiles) . " PDF files.");
         if (empty($pdfFiles)) {
             return self::SUCCESS;
         }
 
         $dir = storage_path('app/public/ownership_data');
-        $coreFiles = glob($dir . '/ownership_data_*.json');
+        $requestedSnapshot = $this->option('snapshot');
+        if ($requestedSnapshot !== null && !preg_match('/^[1-9][0-9]*$/D', $requestedSnapshot)) {
+            $this->error('Snapshot ID must be a positive integer.');
+            return self::FAILURE;
+        }
+        $coreFiles = $requestedSnapshot === null
+            ? glob($dir . '/ownership_data_*.json')
+            : glob($dir . '/ownership_data_' . $requestedSnapshot . '.json');
         if (empty($coreFiles)) {
             $this->error("No ownership_data_*.json found.");
             return self::FAILURE;
@@ -51,6 +67,10 @@ class ReingestIdxPdfCommand extends Command
         $snapshotId = isset($m[1]) ? (int)$m[1] : null;
         $historyFile = $snapshotId ? ($dir . '/ownership_history_' . $snapshotId . '.json') : null;
         $historyData = ($historyFile && file_exists($historyFile)) ? json_decode(file_get_contents($historyFile), true) : null;
+        if ($historyFile && file_exists($historyFile) && !is_array($historyData)) {
+            $this->error("Failed to decode {$historyFile}. No JSON was written.");
+            return self::FAILURE;
+        }
 
         if (!isset($coreData['audits'])) $coreData['audits'] = [];
         if (!isset($coreData['changes'])) $coreData['changes'] = [];
@@ -69,12 +89,40 @@ class ReingestIdxPdfCommand extends Command
             $cmd = "python3 " . escapeshellarg($scriptPath) . " " . implode(' ', $chunk);
             $out = shell_exec($cmd);
             $res = json_decode((string) $out, true);
-            if ($res && isset($res['items']) && is_array($res['items'])) {
-                foreach ($res['items'] as $item) {
-                    $allItems[] = $item;
-                }
+            if (($res['status'] ?? null) !== 'success' || count($res['items'] ?? []) !== count($chunk)) {
+                $this->error('IDX parser returned incomplete results. No JSON was written.');
+                return self::FAILURE;
+            }
+            array_push($allItems, ...$res['items']);
+        }
+
+        $replaceUrls = [];
+        foreach ($allItems as $item) {
+            $url = $item['pdf_url'] ?? null;
+            $status = $item['status'] ?? null;
+            if (!$url || !in_array($status, ['success', 'quarantined'], true)) continue;
+            $replaceUrls[$url] = true;
+            if ($status === 'quarantined') {
+                $context = ['pdf' => $url, 'ticker' => $item['ticker'] ?? null, 'reasons' => $item['reasons'] ?? []];
+                $this->warn($url . ': ' . implode(', ', $context['reasons']));
+                if (!$this->option('dry-run')) Log::warning('Ownership IDX disclosure quarantined', $context);
             }
         }
+        $keep = static fn (array $row) => !isset($replaceUrls[$row['pdfUrl'] ?? '']);
+        $coreData['changes'] = array_values(array_filter($coreData['changes'], $keep));
+        $removeHistoryCopies = static function (?array &$dataset) use ($keep): void {
+            if (!isset($dataset['insiderData']['snapshots'])) return;
+            foreach ($dataset['insiderData']['snapshots'] as &$snapshot) {
+                if (!isset($snapshot['issuers'])) continue;
+                foreach ($snapshot['issuers'] as &$rows) {
+                    $rows = array_values(array_filter($rows, $keep));
+                }
+                unset($rows);
+            }
+            unset($snapshot);
+        };
+        $removeHistoryCopies($coreData);
+        $removeHistoryCopies($historyData);
 
         $this->info("Successfully parsed " . count($allItems) . " items. Ingesting into JSON...");
         $ingestedCount = 0;
@@ -91,7 +139,7 @@ class ReingestIdxPdfCommand extends Command
             $deltaPct = $item['delta_pct'] ?? null;
             $action = strtoupper($item['action'] ?? 'BUY');
             $pdfUrl = $item['pdf_url'] ?? null;
-            $date = $item['date'] ?? date('d-M-Y');
+            $date = $item['transaction_date'];
             $position = $item['position'] ?? 'Pengendali / Direksi';
 
             $isController = !empty($item['is_controller']);
@@ -143,6 +191,8 @@ class ReingestIdxPdfCommand extends Command
                 'source' => 'Laporan IDX',
                 'pdfUrl' => $pdfUrl,
                 'date' => $date,
+                'transactionDate' => $date,
+                'reportDate' => $item['report_date'] ?? null,
                 'avgPrice' => $item['avg_price'] ?? null,
                 'totalValue' => $item['total_value'] ?? null,
                 'purpose' => !empty($item['purpose']) ? $item['purpose'] : null,
@@ -192,6 +242,8 @@ class ReingestIdxPdfCommand extends Command
                         'source' => 'Laporan IDX',
                         'lf' => 'L',
                         'type' => $position,
+                        'transactionDate' => $date,
+                        'reportDate' => $item['report_date'] ?? null,
                         'purpose' => !empty($item['purpose']) ? $item['purpose'] : null,
                         'avgPrice' => $item['avg_price'] ?? null,
                         'totalValue' => $item['total_value'] ?? null,
@@ -201,23 +253,30 @@ class ReingestIdxPdfCommand extends Command
             }
         }
 
-        $writeAtomic = function (string $targetPath, string $content) {
+        if ($this->option('dry-run')) {
+            $this->info("Dry run: " . count($replaceUrls) . " documents processed, {$ingestedCount} valid for snapshot #{$snapshotId}. No files written.");
+            return self::SUCCESS;
+        }
+
+        $writeAtomic = function (string $targetPath, string $content): void {
             $tmp = $targetPath . '.tmp_' . uniqid();
-            file_put_contents($tmp, $content);
+            if (file_put_contents($tmp, $content) !== strlen($content)) {
+                @unlink($tmp);
+                throw new \RuntimeException("Failed writing {$targetPath}");
+            }
             @chmod($tmp, 0664);
-            rename($tmp, $targetPath);
+            if (!rename($tmp, $targetPath)) {
+                @unlink($tmp);
+                throw new \RuntimeException("Failed replacing {$targetPath}");
+            }
         };
 
-        $writeAtomic($latestCoreFile, json_encode($coreData));
+        $writeAtomic($latestCoreFile, json_encode($coreData, JSON_THROW_ON_ERROR));
         if ($historyFile && $historyData) {
-            $writeAtomic($historyFile, json_encode($historyData));
+            $writeAtomic($historyFile, json_encode($historyData, JSON_THROW_ON_ERROR));
         }
 
         $this->info("Ingested {$ingestedCount} new IDX disclosures into Snapshot #{$snapshotId}.");
-
-        $this->info("Running ownership:enrich-values...");
-        \Artisan::call('ownership:enrich-values');
-        $this->info("Enrichment done!");
 
         return self::SUCCESS;
     }
