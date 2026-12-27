@@ -1157,7 +1157,7 @@ function renderDetail(){
       <div class="note" style="font-size:11px">Bobot default: ${FKEYS.map(f=>`${f.n} ${(W0[f.k]*100).toFixed(0)}%`).join(' · ')}. Skor gabungan dinormalisasi ke seluruh universe.</div>
     </div>
     <div class="card">
-      <div class="chd"><div class="t">Fundamental &amp; Data Pasar</div><div class="h">FS ${i.fd||'-'} · neraca dalam B IDR</div></div>
+      <div class="chd"><div class="t">Fundamental &amp; Data Pasar</div><div class="h">FS ${i.fd||'-'} · neraca dalam M IDR</div></div>
       <div class="rows">
         <div class="rw"><span class="k">Total Aset</span><span class="v">${fmt(i.as,0)}</span></div>
         <div class="rw"><span class="k">Total Liabilitas</span><span class="v">${fmt(i.lb,0)}</span></div>
@@ -2673,7 +2673,7 @@ function drawTrx(tk){
     row('OBV akhir',satuan(S.obv_end==null?null:S.obv_end*1e6),S.obv_end>=0?C.grn:C.red)+
     row('A/D Line akhir',satuan(S.adl_end==null?null:S.adl_end*1e6),S.adl_end>=0?C.grn:C.red);
 
-  let th='<tr><th>Tanggal</th><th>Volume (M)</th><th>Turnover (B)</th><th>Close</th><th>Return</th><th>Rentang</th></tr>';
+  let th='<tr><th>Tanggal</th><th>Volume (jt)</th><th>Turnover (M)</th><th>Close</th><th>Return</th><th>Rentang</th></tr>';
   T.topvol.forEach(t=>{
     th+=`<tr><td class="l">${trTgl(t.date)}</td><td class="v">${(t.vol/1e6).toLocaleString('id-ID', _D0)}</td>`+
         `<td class="v">${(t.turnover/1e9).toLocaleString('id-ID', _D0)}</td><td class="v">${nf(t.close,0)}</td>`+
@@ -4520,7 +4520,7 @@ function renderProfileDetail(detail){
 
   const E = detail.entities || {};
   const active = (E.anak_usaha||[]).filter(e => e.status!=='dilepas');
-  // Satuan laporan ('juta Rp', 'ribu US$') dibuka jadi angka penuh, lalu disingkat K, M, B, T seperti menu lain.
+  // Satuan laporan ('juta Rp', 'ribu US$') dibuka jadi angka penuh, lalu disingkat rb, jt, M, T seperti menu lain.
   const asetSatuan = String(detail.assets_unit || ''), kali = /miliar/i.test(asetSatuan) ? 1e9 : /juta/i.test(asetSatuan) ? 1e6 : /ribu/i.test(asetSatuan) ? 1e3 : 1;
   const unit = asetSatuan ? ' ('+asetSatuan.replace(/^(miliar|juta|ribu)\s+/i, '')+')' : '';
   const table = (rows, groups) => {
@@ -8295,7 +8295,7 @@ function drawFundAnalysis(code) {
     }
     if (gaps.length) s += `<p style="color:var(--text-dimmer)">Kuartal tanpa data pendapatan: ${gaps.join(', ')}. ` +
       `Laporan interim IDX bersifat kumulatif, sehingga satu periode yang hilang membuat kuartal sesudahnya ikut tidak dapat diselisihkan.</p>`;
-    s += `<div class="srcline">Sumber: IDX Financial Data and Ratio, dalam rupiah (M juta, B miliar, T triliun). Angka laba rugi diubah dari kumulatif year-to-date menjadi per-kuartal dengan penyelisihan. ` +
+    s += `<div class="srcline">Sumber: IDX Financial Data and Ratio, dalam rupiah (jt juta, M miliar, T triliun). Angka laba rugi diubah dari kumulatif year-to-date menjadi per-kuartal dengan penyelisihan. ` +
       `Definisi "pendapatan" untuk sektor keuangan mengikuti IDX dan dapat berbeda dari penyedia data lain, sehingga tidak dibandingkan lintas sumber. ` +
       `Tipe laporan terakhir: ${F.type === 'A' ? 'audited' : F.type === 'U' ? 'unaudited' : F.type || '—'} · tahun buku berakhir ${F.fyend || '—'}.</div>`;
     $('faSummary').innerHTML = s;
@@ -11199,7 +11199,7 @@ function _finClearAll() {
     }
   });
 }
-/* Nilai datang dalam MILIAR rupiah: 450 menjadi "450 B", 2.135 menjadi "2,14 T", 0,45 menjadi "450 M". */
+/* Nilai datang dalam MILIAR rupiah: 450 menjadi "450 M", 2.135 menjadi "2,14 T", 0,45 menjadi "450 jt". */
 const _fmtM = v => {
   if (v == null || !isFinite(v)) return '—';
   const num = Math.abs(v) >= 1e8 ? v / 1e9 : Number(v); // Sanitasi jika data mentah Rupiah Penuh lolos
@@ -13524,8 +13524,8 @@ function drawIntrinsic(code, forceFullRender = false) {
         slider('yrs', 'Jumlah tahun proyeksi', 5, 20, 1, P.yrs, 'dcf') +
         slider('disc', 'Tingkat diskonto (%)', 5, 25, 0.5, P.disc, 'dcf') +
         slider('term', 'Pertumbuhan akhir (%)', 0, 6, 0.5, P.term, 'dcf') +
-        slider('net', 'Utang bersih (Rp B)', minNet, maxNet, 500, P.net, 'dcf') +
-        slider('base', 'Arus kas bebas dasar (Rp B)', minBase, maxBase, 100, fcfVal, 'dcf') +
+        slider('net', 'Utang bersih (Rp M)', minNet, maxNet, 500, P.net, 'dcf') +
+        slider('base', 'Arus kas bebas dasar (Rp M)', minBase, maxBase, 100, fcfVal, 'dcf') +
         `<button class="iv-reset" data-g="dcf">Kembalikan asumsi bawaan</button></div>`;
 
       body.dataset.mode = 'dcf';

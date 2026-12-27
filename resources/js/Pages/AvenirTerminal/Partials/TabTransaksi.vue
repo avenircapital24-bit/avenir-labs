@@ -56,7 +56,7 @@ function scrollCard(targetId, direction) {
               <button data-b="1260">5Y</button>
               <button data-b="0" class="on">ALL</button>
             </span>
-            <div class="h">M lembar kumulatif</div>
+            <div class="h">jt lembar kumulatif</div>
           </div>
           <div class="rsk-cw h260">
             <canvas id="trxObvChart"></canvas>
