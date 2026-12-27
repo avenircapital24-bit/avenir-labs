@@ -256,8 +256,7 @@ Route::get('/api/ringkasan-saham/rrg', [\App\Http\Controllers\Api\StockHistorica
 // Master Stock API — emiten list dengan sektor, sub-industry, logo (publik, no auth)
 Route::get('/api/master-stocks', [\App\Http\Controllers\Admin\MasterStockController::class, 'apiList'])->name('master-stock.api-list');
 
-// Deprecated Market Hub Routes
-Route::get('/emiten', [\App\Http\Controllers\EmitenHubController::class, 'index'])->name('emiten.index');
+// Legacy ticker URLs still redirect to Avenir Terminal.
 Route::get('/emiten/{symbol}', function (\Illuminate\Http\Request $request, $symbol) {
     $sym = strtoupper(trim((string)$symbol));
     return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($sym), 301);
