@@ -717,11 +717,12 @@ watch(() => props.research.content, enhanceContent);
 }
 .katalog-detail-title {
   margin-top: 9px;
-  max-width: 40ch;
+  width: 100%;
+  max-width: 100%;
   font-family: var(--font-sans);
-  font-size: clamp(1.65rem, 2.9vw, 2.4rem);
+  font-size: clamp(1.85rem, 3vw, 2.5rem);
   font-weight: 650;
-  line-height: 1.18;
+  line-height: 1.2;
   letter-spacing: -0.038em;
 }
 .katalog-detail-meta {
@@ -1091,8 +1092,8 @@ watch(() => props.research.content, enhanceContent);
   .katalog-detail-hero .katalog-detail-title {
     width: 100%;
     max-width: 100%;
-    font-size: 1.625rem !important;
-    line-height: 1.16 !important;
+    font-size: clamp(1.375rem, 5.8vw, 1.5rem) !important;
+    line-height: 1.24 !important;
     letter-spacing: -0.025em !important;
     font-weight: 650 !important;
     margin-top: 9px;
@@ -1159,25 +1160,25 @@ watch(() => props.research.content, enhanceContent);
   }
   .article-rich-content :deep(p),
   .article-rich-content :deep(li) {
-    font-size: 0.9375rem !important;
-    line-height: 1.75 !important;
+    font-size: 12.75px !important;
+    line-height: 1.65 !important;
   }
   .article-rich-content :deep(h1) {
-    font-size: clamp(2rem, 3vw, 2.5rem) !important;
-    line-height: 1.2 !important;
+    font-size: clamp(1.375rem, 5.8vw, 1.5rem) !important;
+    line-height: 1.24 !important;
     font-weight: 800 !important;
   }
   .article-rich-content :deep(h2) {
-    font-size: 1.5rem !important;
+    font-size: 17.25px !important;
     line-height: 1.3 !important;
     margin-top: 1.35rem !important;
   }
   .article-rich-content :deep(h3) {
-    font-size: 1.1875rem !important;
+    font-size: 14.25px !important;
     line-height: 1.4 !important;
   }
   .article-rich-content :deep([style*="font-size"]:not(h1):not(h2):not(h3):not(h4)) {
-    font-size: 0.9375rem !important;
+    font-size: 12.75px !important;
     line-height: 1.65 !important;
   }
   .article-rich-content :deep(div),

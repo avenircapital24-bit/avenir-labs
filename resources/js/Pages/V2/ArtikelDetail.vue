@@ -656,8 +656,8 @@ watch(() => props.article.content, enhanceContent);
   .article-detail-hero .article-detail-title {
     width: 100%;
     max-width: 100%;
-    font-size: clamp(1.625rem, 6.8vw, 1.75rem) !important;
-    line-height: 1.22 !important;
+    font-size: clamp(1.375rem, 5.8vw, 1.5rem) !important;
+    line-height: 1.24 !important;
     letter-spacing: -0.025em !important;
     font-weight: 650 !important;
     margin-top: 0.5rem !important;
@@ -684,27 +684,27 @@ watch(() => props.article.content, enhanceContent);
   }
   .article-rich-content :deep(p),
   .article-rich-content :deep(li) {
-    font-size: 0.9375rem !important;
-    line-height: 1.75 !important;
+    font-size: 12.75px !important;
+    line-height: 1.65 !important;
   }
   .article-rich-content :deep([class^="av-"]) p,
   .article-rich-content :deep([class*="av-"]) p,
   .article-rich-content :deep([class^="av-"]) li,
   .article-rich-content :deep([class*="av-"]) li {
-    font-size: 0.9375rem !important;
-    line-height: 1.7 !important;
+    font-size: 12.75px !important;
+    line-height: 1.65 !important;
     margin-bottom: 14px !important;
     text-align: left !important;
   }
   .article-rich-content :deep([class*="-deck"]) {
     padding: 14px 14px !important;
-    font-size: 0.9375rem !important;
+    font-size: 13.5px !important;
     line-height: 1.65 !important;
     margin-bottom: 18px !important;
   }
   .article-rich-content :deep([class*="-quote"] p) {
-    font-size: 0.9375rem !important;
-    line-height: 1.75 !important;
+    font-size: 13.5px !important;
+    line-height: 1.65 !important;
     font-style: italic !important;
   }
   .article-rich-content :deep([class*="-facts"]) {
@@ -719,14 +719,16 @@ watch(() => props.article.content, enhanceContent);
     font-size: 16px !important;
   }
   .article-rich-content :deep(h1) {
-    font-size: clamp(2rem, 3vw, 2.5rem) !important;
-    line-height: 1.2 !important;
+    font-size: clamp(1.375rem, 5.8vw, 1.5rem) !important;
+    line-height: 1.24 !important;
     font-weight: 800 !important;
     margin-top: 1.5rem !important;
     margin-bottom: 0.75rem !important;
   }
-  .article-rich-content :deep(h2) {
-    font-size: 1.5rem !important;
+  .article-rich-content :deep(h2),
+  .article-rich-content :deep([class^="av-"]) h2,
+  .article-rich-content :deep([class*="av-"]) h2 {
+    font-size: 17.25px !important;
     line-height: 1.3 !important;
     font-weight: 700 !important;
     margin-top: 1.35rem !important;
@@ -734,7 +736,7 @@ watch(() => props.article.content, enhanceContent);
     padding-top: 0.75rem !important;
   }
   .article-rich-content :deep(h3) {
-    font-size: 1.1875rem !important;
+    font-size: 14.25px !important;
     line-height: 1.4 !important;
     font-weight: 700 !important;
     margin-top: 1.15rem !important;
@@ -743,15 +745,33 @@ watch(() => props.article.content, enhanceContent);
   .article-rich-content :deep(h4),
   .article-rich-content :deep(h5),
   .article-rich-content :deep(h6) {
-    font-size: 1rem !important;
+    font-size: 13px !important;
     line-height: 1.4 !important;
     font-weight: 600 !important;
     margin-top: 1rem !important;
     margin-bottom: 0.5rem !important;
   }
   .article-rich-content :deep([style*="font-size"]:not(h1):not(h2):not(h3):not(h4)) {
-    font-size: 0.9375rem !important;
-    line-height: 1.75 !important;
+    font-size: 12.75px !important;
+    line-height: 1.65 !important;
+  }
+  .article-rich-content :deep(table),
+  .article-rich-content :deep(td) {
+    font-size: 10.5px !important;
+  }
+  .article-rich-content :deep(th) {
+    font-size: 8.25px !important;
+  }
+  .article-rich-content :deep([class*="-cap"]),
+  .article-rich-content :deep([class*="-src"]),
+  .article-rich-content :deep([class*="-disc"]),
+  .article-rich-content :deep(figcaption),
+  .article-rich-content :deep(.article-caption-source),
+  .article-rich-content :deep(.art-sources),
+  .article-rich-content :deep(.art-source),
+  .article-rich-content :deep(.ss-src) {
+    font-size: 9px !important;
+    line-height: 1.5 !important;
   }
   .article-actions {
     justify-content: space-between;

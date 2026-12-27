@@ -502,9 +502,11 @@ watch(() => props.news.content, enhanceContent);
   .news-action svg,.news-stat svg { flex:none; }
   .news-detail-layout { margin-top:1.25rem; }
   .news-rich-content.public-rich-content :deep(p),
-  .news-rich-content.public-rich-content :deep(li) { font-size:.9375rem; line-height:1.75; font-weight:400; }
-  .news-rich-content.public-rich-content :deep(h2) { margin-top:2.25rem; font-size:1.5rem; line-height:1.3; }
-  .news-rich-content.public-rich-content :deep(h3) { margin-top:1.5rem; font-size:1.1875rem; line-height:1.4; }
+  .news-rich-content.public-rich-content :deep(li) { font-size:12.75px; line-height:1.65; font-weight:400; }
+  .news-rich-content.public-rich-content :deep(h2) { margin-top:1.75rem; font-size:17.25px; line-height:1.3; }
+  .news-rich-content.public-rich-content :deep(h3) { margin-top:1.25rem; font-size:14.25px; line-height:1.4; }
+  .news-rich-content.public-rich-content :deep(.article-caption-source),
+  .news-rich-content.public-rich-content :deep(figcaption) { font-size:9px; line-height:1.5; }
   .news-rich-content :deep(iframe) { min-height:220px; }
   .news-rich-content :deep(th), .news-rich-content :deep(td) { padding:.6rem .7rem; }
   .premium-gate { padding:1rem; gap:1.25rem; }
