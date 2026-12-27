@@ -599,9 +599,9 @@ function fmtMc(v){ // kapitalisasi pasar; angka di bawah 1e9 datang dalam miliar
 }
 function fmtVol(v){ if(v==null||!isFinite(v))return '—'; const a=Math.abs(v);
   if(a>=1e12) return trNum(v/1e12,2) + ' T';
-  if(a>=1e9)  return trNum(v/1e9,2) + ' B';
-  if(a>=1e6)  return trNum(v/1e6,2) + ' M';
-  if(a>=1e3)  return trNum(v/1e3,1) + ' K';
+  if(a>=1e9)  return trNum(v/1e9,2) + ' M';
+  if(a>=1e6)  return trNum(v/1e6,2) + ' jt';
+  if(a>=1e3)  return trNum(v/1e3,1) + ' rb';
   return Math.round(v).toLocaleString('id-ID'); }
 const med=a=>{const v=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null;};
 const avgf=a=>{const v=a.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((x,y)=>x+y,0)/v.length:null;};
@@ -4030,14 +4030,14 @@ window.addEventListener('terminal-flow-siap', e => {
 });
 
 const FLB = {
-  // K (ribu), M (juta), B (miliar), T (triliun), sama dengan menu Terminal lain.
+  // rb (ribu), jt (juta), M (miliar), T (triliun), sama dengan menu Terminal lain.
   B: v => {
     if (v == null || !isFinite(v)) return '-';
     const a = Math.abs(v), t = (n, s) => Number(n).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + s;
     if (a >= 1e12) return t(v / 1e12, 'T');
-    if (a >= 1e9)  return t(v / 1e9, 'B');
-    if (a >= 1e6)  return t(v / 1e6, 'M');
-    if (a >= 1e3)  return t(v / 1e3, 'K');
+    if (a >= 1e9)  return t(v / 1e9, 'M');
+    if (a >= 1e6)  return t(v / 1e6, 'jt');
+    if (a >= 1e3)  return t(v / 1e3, 'rb');
     return Math.round(v).toLocaleString('id-ID');
   },
   n: v => v == null || !isFinite(v) ? '-' : Math.round(v).toLocaleString('id-ID'),
@@ -4660,9 +4660,9 @@ function renderOwnTable(pending){
 
   const nf=(v,d=2)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
   const shr=v=>{ if(v==null)return '—';
-    if(v>=1e9) return (v/1e9).toLocaleString('id-ID', _D2)+' B';
-    if(v>=1e6) return (v/1e6).toLocaleString('id-ID', _D2)+' M';
-    if(v>=1e3) return (v/1e3).toLocaleString('id-ID', _D1)+' K';
+    if(v>=1e9) return (v/1e9).toLocaleString('id-ID', _D2)+' M';
+    if(v>=1e6) return (v/1e6).toLocaleString('id-ID', _D2)+' jt';
+    if(v>=1e3) return (v/1e3).toLocaleString('id-ID', _D1)+' rb';
     return String(v); };
   const PAL=['#4d9fff','#e0a940','#b794f6','#22c98d','#4dd0e1','#f78fb3','#9aa5b1','#c98d22'];
 
@@ -11659,9 +11659,9 @@ function _skFmt(v, signed) {
     return sign + "Rp" + (abs / 1e6).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " T";
   }
   if (abs >= 1000) {
-    return sign + "Rp" + (abs / 1000).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " B";
+    return sign + "Rp" + (abs / 1000).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
   }
-  return sign + "Rp" + abs.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
+  return sign + "Rp" + abs.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " jt";
 }
 
 let _skViewMode = (typeof localStorage !== "undefined" && localStorage.getItem("avn_sankey_mode") === "compact") ? "compact" : "detailed";
@@ -13482,7 +13482,7 @@ function drawIntrinsic(code, forceFullRender = false) {
       `<tr><td class="lt">Nilai perusahaan</td><td class="v">${T(R.firm)}</td></tr>` +
       `<tr><td class="lt">Dikurangi utang bersih</td><td class="v">${T(P.net)}</td></tr>` +
       `<tr><td class="lt">Nilai ekuitas</td><td class="v">${T(R.eq)}</td></tr>` +
-      `<tr><td class="lt">Dibagi saham beredar</td><td class="v">${nf(R.sh, 2)} B lembar</td></tr>` +
+      `<tr><td class="lt">Dibagi saham beredar</td><td class="v">${nf(R.sh, 2)} M lembar</td></tr>` +
       `<tr><td class="lt" style="font-weight:600;color:var(--text)">Nilai per saham</td><td class="v" style="font-weight:700">${nf(R.val)}</td></tr>` +
       `</table>`
     );

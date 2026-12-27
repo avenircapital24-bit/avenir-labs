@@ -1,6 +1,6 @@
 import { TINGKAT } from '../satuan.mjs';
 
-/** Satu cara menulis angka untuk seluruh menu Flow, sama dengan menu Terminal lain: K (ribu), M (juta), B (miliar), T (triliun). */
+/** Satu cara menulis angka untuk seluruh menu Flow, sama dengan menu Terminal lain: rb (ribu), jt (juta), M (miliar), T (triliun). */
 const angka = (v, d) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 export function ringkas(v) {
@@ -9,7 +9,7 @@ export function ringkas(v) {
   for (const [b, s] of TINGKAT) {
     const n = a / b;
     if (n < 0.9995) continue;
-    return `${minus}${angka(n, n >= 99.95 ? 0 : n >= 9.995 || s === 'K' ? 1 : 2)}${s}`;
+    return `${minus}${angka(n, n >= 99.95 ? 0 : n >= 9.995 || s === 'rb' ? 1 : 2)}${s}`;
   }
   return minus + angka(a, 0);
 }

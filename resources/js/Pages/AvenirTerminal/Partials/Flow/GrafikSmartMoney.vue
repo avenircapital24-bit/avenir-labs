@@ -16,7 +16,7 @@ const kanvas = ref(null), tunjuk = ref(null), turunkan = ref(false), gagal = ref
 let bagan = null, pantau = null, tunggu = 0, tinggi = null;
 
 const angka = (v, d = 0) => v.toLocaleString('id-ID', { maximumFractionDigits: d });
-const seribu = v => (Math.abs(v) >= 1e6 ? angka(v / 1e6, 1) + 'M' : Math.abs(v) >= 1000 ? angka(v / 1000, v >= 1e4 || v % 1000 === 0 ? 0 : 1) + 'K' : angka(v));
+const seribu = v => (Math.abs(v) >= 1e6 ? angka(v / 1e6, 1) + 'jt' : Math.abs(v) >= 1000 ? angka(v / 1000, v >= 1e4 || v % 1000 === 0 ? 0 : 1) + 'rb' : angka(v));
 const deret = computed(() => (props.banyak ? props.hasil.R.slice(-props.banyak) : props.hasil.R));
 /** Sumbunya hari bursa: hari yang ada harganya tetapi broker summary-nya kosong tetap punya tempat, dengan r = null. */
 const baris = computed(() => {
