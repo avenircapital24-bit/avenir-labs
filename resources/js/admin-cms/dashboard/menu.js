@@ -91,7 +91,7 @@ function daftar(id, atas = '') {
     <div id="lt-${id}">${tabelDaftar(id)}</div>`;
 }
 function tabelDaftar(id) {
-  const c = L[id], s = lst(id), rows = baris(id), show = rows.slice(0, s.n), ada = new Set(rows.map(x => x.id)); for (const x of s.sel) if (!ada.has(x)) s.sel.delete(x);
+  const c = L[id], s = lst(id), rows = baris(id), show = c.matriks ? rows : rows.slice(0, s.n), ada = new Set(rows.map(x => x.id)); for (const x of s.sel) if (!ada.has(x)) s.sel.delete(x);
   const disaring = s.q || Object.values(s.f).some(Boolean) || (c.tab && s.tab != null && s.tab !== c.tab.opsi()[0][0]);
   if (!rows.length && c.jauh && wadahJauh(id)?.sibuk) return empty('Lagi dicari', 'Mencari di semua data yang tersimpan.');
   /* Yang dicari ada, tapi di status lain */
@@ -111,9 +111,9 @@ function tabelDaftar(id) {
   }).join('')}</tr>`; });
   const pilihan = c.massal && s.sel.size ? `<div class="massal" role="group" aria-label="Tindakan buat yang dipilih"><b>${s.sel.size} dipilih</b>${c.massal.map(m => { const n = rows.filter(x => s.sel.has(x.id) && (!m.boleh || m.boleh(x))).length; return `<button type="button" class="btn ${m.c || ''}" data-do="lmassal:${id}:${m.k}" ${n ? '' : 'disabled'}>${m.l}${n && n < s.sel.size ? ` (${n})` : ''}</button>`; }).join('')}<button type="button" class="link" data-do="lbatal:${id}">Batal pilih</button></div>` : '';
   const tabelHtml = c.matriks
-    ? `<div class="scroll" tabindex="0" role="region" aria-label="Tabel matriks, bisa digeser ke samping">${table(head, isi, 'matriks-tbl')}</div>`
+    ? `<div class="scroll scroll-matriks" tabindex="0" role="region" aria-label="Tabel matriks, bisa digeser ke samping dan ke bawah">${table(head, isi, 'matriks-tbl')}</div>`
     : table(head, isi, 'stackable');
-  return pilihan + tabelHtml + `<div class="more"><span>${nf(show.length)} dari ${nf(rows.length)} ${c.satuan}</span>${show.length < rows.length ? `<button type="button" class="link" data-do="lmore:${id}">Tampilkan lagi</button>` : c.jauh?.lagi && ![1, 2].includes(s.q.trim().length) && sisaJauh(id) ? `<button type="button" class="link" data-do="ljauh:${id}">Muat yang lebih lama</button>` : ''}</div>`;
+  return pilihan + tabelHtml + `<div class="more"><span>${nf(show.length)} dari ${nf(rows.length)} ${c.satuan}</span>${!c.matriks && show.length < rows.length ? `<button type="button" class="link" data-do="lmore:${id}">Tampilkan lagi</button>` : !c.matriks && c.jauh?.lagi && ![1, 2].includes(s.q.trim().length) && sisaJauh(id) ? `<button type="button" class="link" data-do="ljauh:${id}">Muat yang lebih lama</button>` : ''}</div>`;
 }
 const gambarTabel = id => { const e = $('lt-' + id); if (e) e.innerHTML = tabelDaftar(id); };
 const csvDaftar = id => [L[id].kolom.flatMap(k => k.sub ? [k.l, 'keterangan'] : [k.l]), ...baris(id).map(x => L[id].kolom.flatMap(k => { const v = k.c ? k.c(x) : k.num && k.s ? k.s(x) : teks(k.sub ? esc(k.v(x)) : k.v(x)); return k.sub ? [v, teks(k.sub(x))] : [v]; }))];

@@ -9,13 +9,18 @@ const ownUnggah = [['harian', 'Harian KSEI, ≥5%', 'Excel Kepemilikan Efek ≥5
 const OWN_BLN = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
 const ownSel = (ada, label) => `<span class="${ada ? 'mk-ok' : 'mk-no'}" role="img" aria-label="${esc(label)}">${ada ? '✓' : '✕'}</span>`;
 const ownTahun = () => lst('ownmatriks').f.th || K('ownership')?.matriks?.years?.at(-1) || String(new Date().getFullYear());
-const ownBulanAda = (x, th) => { const m = K('ownership')?.matriks?.months?.[x.kode] || {}; return OWN_BLN.filter((_, i) => m[`${th}-${String(i + 1).padStart(2, '0')}`]).length; };
+const ownPetaBulan = () => {
+  const m = K('ownership')?.matriks?.months || {}, p = {};
+  for (const [ym, tickers] of Object.entries(m)) p[ym] = new Set(Array.isArray(tickers) ? tickers : []);
+  return p;
+};
+const ownBulanAda = (x, th, p = ownPetaBulan()) => OWN_BLN.filter((_, i) => p[`${th}-${String(i + 1).padStart(2, '0')}`]?.has(x.kode)).length;
 function ownMatriksKolom() {
-  const th = ownTahun(), m = K('ownership')?.matriks?.months || {};
+  const th = ownTahun(), p = ownPetaBulan();
   return [
     { l: 'Emiten', v: x => x.kode, sub: x => esc(x.nama), s: x => x.kode },
-    ...OWN_BLN.map((bln, i) => { const ym = `${th}-${String(i + 1).padStart(2, '0')}`; return { l: bln, hp: bln, v: x => ownSel(!!m[x.kode]?.[ym], `${x.kode} ${bln} ${th} ${m[x.kode]?.[ym] ? 'tercatat' : 'belum'}`), s: x => m[x.kode]?.[ym] ? 1 : 0, c: x => m[x.kode]?.[ym] ? 'Ada' : 'Belum' }; }),
-    { l: 'Total', num: 1, v: x => `<b>${ownBulanAda(x, th)}</b>/12`, s: x => ownBulanAda(x, th) },
+    ...OWN_BLN.map((bln, i) => { const ym = `${th}-${String(i + 1).padStart(2, '0')}`, s = p[ym]; return { l: bln, hp: bln, v: x => ownSel(!!s?.has(x.kode), `${x.kode} ${bln} ${th} ${s?.has(x.kode) ? 'tercatat' : 'belum'}`), s: x => s?.has(x.kode) ? 1 : 0, c: x => s?.has(x.kode) ? 'Ada' : 'Belum' }; }),
+    { l: 'Total', num: 1, v: x => `<b>${ownBulanAda(x, th, p)}</b>/12`, s: x => ownBulanAda(x, th, p) },
   ];
 }
 KEL.ownership = {
@@ -39,9 +44,9 @@ L.ownmatriks = {
   kosong: ['Belum ada emiten', 'Import data induk di Emiten Hub dulu.'],
 };
 DET.ownlbre = kode => {
-  const mat = K('ownership')?.matriks, x = mat?.emiten.find(e => e.kode === kode), m = mat?.months?.[kode] || {};
+  const mat = K('ownership')?.matriks, x = mat?.emiten.find(e => e.kode === kode), p = ownPetaBulan();
   if (!x) return;
-  return { title: `${esc(x.kode)}, ${esc(x.nama)}`, lebar: true, body: `<p class="say">Kelengkapan LBRE per bulan kirim IDX.</p>${mat.years.map(yr => `<div><h3>Tahun ${esc(yr)}</h3><ul class="kuartal">${OWN_BLN.map((bln, i) => { const ada = !!m[`${yr}-${String(i + 1).padStart(2, '0')}`]; return `<li><i class="${ada ? 'ada' : ''}"></i><span>${bln} ${esc(yr)}<small>${ada ? 'Tercatat' : 'Belum'}</small></span></li>`; }).join('')}</ul></div>`).join('')}`, foot: B('Tutup', 'close') };
+  return { title: `${esc(x.kode)}, ${esc(x.nama)}`, lebar: true, body: `<p class="say">Kelengkapan LBRE per bulan kirim IDX.</p>${mat.years.map(yr => `<div><h3>Tahun ${esc(yr)}</h3><ul class="kuartal">${OWN_BLN.map((bln, i) => { const ada = !!p[`${yr}-${String(i + 1).padStart(2, '0')}`]?.has(kode); return `<li><i class="${ada ? 'ada' : ''}"></i><span>${bln} ${esc(yr)}<small>${ada ? 'Tercatat' : 'Belum'}</small></span></li>`; }).join('')}</ul></div>`).join('')}`, foot: B('Tutup', 'close') };
 };
 L.snap = {
   menu: 'ownership', satuan: 'snapshot', hint: 'Cari nama file atau tanggal', data: () => K('ownership').rows, cari: x => `${x.file.join(' ')} ${ownTipe(x)} ${x.day == null ? '' : iso(x.day) + ' ' + tglx(x.day)}`,
