@@ -11486,24 +11486,23 @@ function drawCashflow(code) {
   const cfi = cfTTM ? ttmSum(rawCfi, { labels: L, periods: Q.periods }, Q.cfi_ttm?.length === L.length ? Q.cfi_ttm : null) : rawCfi;
   const cff = cfTTM ? ttmSum(rawCff, { labels: L, periods: Q.periods }, Q.cff_ttm?.length === L.length ? Q.cff_ttm : null) : rawCff;
 
+  const isBankEmiten = sectorCode(code) === 'G';
   const computeFcf = (cfoArr, cfiArr, fcfArr, capexArr) => {
-    if (!cfoArr) return [];
+    if (!cfoArr || isBankEmiten) return [];
     return cfoArr.map((v, i) => {
       if (v == null) return null;
-      const cfiVal = (cfiArr && cfiArr[i] != null) ? cfiArr[i] : null;
       const capexVal = (capexArr && capexArr[i] != null) ? Math.abs(capexArr[i]) : null;
       const rawF = (fcfArr && fcfArr[i] != null) ? fcfArr[i] : null;
+      const cfiVal = (cfiArr && cfiArr[i] != null) ? cfiArr[i] : null;
 
+      // T9: FCF = CFO - Capex (tidak memakai CFO + seluruh CFI)
       if (capexVal != null && capexVal > 0) {
         return Math.round((v - capexVal) * 100) / 100;
       }
-      if (rawF != null && (cfiVal == null || Math.abs(rawF - v) > 0.01)) {
+      if (rawF != null && (cfiVal == null || Math.abs(rawF - (v + cfiVal)) > 0.01) && Math.abs(rawF - v) > 0.01) {
         return rawF;
       }
-      if (cfiVal != null) {
-        return Math.round((v + cfiVal) * 100) / 100;
-      }
-      return v;
+      return null;
     });
   };
 
@@ -11912,9 +11911,16 @@ function _skBuildModel(code, modeOverride) {
 
         const stages = [];
         let curV = rev;
+        let intExpAlreadyDeducted = false;
 
         if (gp != null && gp < rev) {
-          stages.push({ l: gp >= 0 ? "Laba bruto" : "Rugi bruto", signed: gp, cost: [["Beban pokok penjualan", rev - gp]], inc: [] });
+          const isBankInterestStage = intExp > 0.01 && Math.abs((rev - gp) - intExp) <= Math.max(1, rev * 0.02);
+          if (isBankInterestStage) {
+            stages.push({ l: gp >= 0 ? "Pendapatan bunga bersih" : "Beban bunga bersih", signed: gp, cost: [["Beban bunga", rev - gp]], inc: [] });
+            intExpAlreadyDeducted = true;
+          } else {
+            stages.push({ l: gp >= 0 ? "Laba bruto" : "Rugi bruto", signed: gp, cost: [["Beban pokok penjualan", rev - gp]], inc: [] });
+          }
           curV = gp;
           if (op != null) {
             const opCost = [];
@@ -11966,7 +11972,7 @@ function _skBuildModel(code, modeOverride) {
 
         const ebtCost = [];
         const ebtInc = [];
-        if (intExp > 0.01 && intExp < Math.abs(curV || rev) * 5) {
+        if (!intExpAlreadyDeducted && intExp > 0.01 && intExp < Math.abs(curV || rev) * 5) {
           ebtCost.push(["Beban bunga & keuangan", intExp]);
         }
         let otherNet = (ebt - curV) + (ebtCost.length ? intExp : 0);
@@ -13210,19 +13216,27 @@ function ivFCF(code) {
   if (!Q || Q.empty || Q.no_data || !Q.labels || !Q.labels.length) return null;
   if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) return null;
 
+  if (typeof sectorCode === 'function' && sectorCode(code) === 'G') return null;
+
   const cfoArr = (Q && Q.cfo && Q.cfo.length) ? Q.cfo : (F ? F.cfo || [] : []);
   const cfiArr = (Q && Q.cfi && Q.cfi.length) ? Q.cfi : (F ? F.cfi || [] : []);
+  const capexArr = (Q && Q.capex && Q.capex.length) ? Q.capex : (F ? F.capex || [] : []);
   const fcfArr = (Q && Q.fcf && Q.fcf.length) ? Q.fcf : (F ? F.fcf || [] : []);
 
   // Arus kas setahun dari empat kuartal berurutan yang terakhir lengkap, bukan kuartal kurang yang dikalikan
   let i = ivLast(cfoArr.length ? cfoArr : fcfArr);
   if (i < 0) return null;
 
-  let cfo = null, cfi = null, fcf = null;
+  let cfo = null, cfi = null, capex = null, fcf = null;
   for (; i >= 3 && fcf == null; i--) {
     cfo = ttmPada(Q, cfoArr, i, Q.cfo_ttm);
     cfi = ttmPada(Q, cfiArr, i, Q.cfi_ttm);
-    fcf = cfo != null && cfi != null ? cfo + cfi : (Q.fcf_ttm?.[i] ?? null);
+    capex = ttmPada(Q, capexArr, i, Q.capex_ttm);
+    if (cfo != null && capex != null && Math.abs(capex) > 0) {
+      fcf = cfo - Math.abs(capex);
+    } else if (Q.fcf_ttm?.[i] != null && (cfo == null || cfi == null || Math.abs(Q.fcf_ttm[i] - (cfo + cfi)) > 0.01)) {
+      fcf = Q.fcf_ttm[i];
+    }
   }
   i++;
 
