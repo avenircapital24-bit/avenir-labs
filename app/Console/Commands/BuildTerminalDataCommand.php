@@ -1187,6 +1187,8 @@ class BuildTerminalDataCommand extends Command
             return null;
         };
 
+        $isBank = strtolower(trim((string)($stock->sub_industry ?? ''))) === 'banks';
+
         foreach ($allFinConverted as $f) {
             $yShort = substr((string)$f->year, -2);
             $qStr = $f->quarter ?: 'Q1';
@@ -1205,6 +1207,18 @@ class BuildTerminalDataCommand extends Command
             $gpVal = $getStandaloneVal($f, 'gross_profit');
             $niVal = $getStandaloneVal($f, 'net_profit');
             $ebtValRaw = $getStandaloneVal($f, 'profit_before_tax');
+
+            if ($isBank) {
+                $bankFinInc = (float)($getStandaloneVal($f, 'finance_income') ?? 0);
+                $bankIntExp = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
+                // Pola B bank: revenue hanya terisi sub-akun kecil sementara Pendapatan bunga masuk di finance_income
+                if ($bankFinInc > 0 && ($revVal === null || $revVal < $bankFinInc * 0.25)) {
+                    $revVal = round($bankFinInc, 2);
+                }
+                if ($gpVal === null && $revVal !== null && $revVal > 0 && $bankIntExp >= 0) {
+                    $gpVal = round($revVal - $bankIntExp, 2);
+                }
+            }
 
             // EBITDA Engine V2 Helper Closures
             $asExpense = fn($v) => $v === null ? null : abs((float)$v);
@@ -1252,8 +1266,8 @@ class BuildTerminalDataCommand extends Command
                 }
             }
 
-            // Priority 3: reconstruct from PBT only when bridge is complete
-            if ($operatingEbit === null) {
+            // Priority 3: reconstruct from PBT only when bridge is complete (skip for banks)
+            if ($operatingEbit === null && !$isBank) {
                 $pbtCalc = $asSigned($getStandaloneVal($f, 'profit_before_tax'));
                 $finCostCalc = $asExpense($getStandaloneVal($f, 'finance_cost') ?? $getStandaloneVal($f, 'interest_expense'));
                 $finIncCalc = $asIncome($getStandaloneVal($f, 'finance_income'));
@@ -1291,9 +1305,12 @@ class BuildTerminalDataCommand extends Command
             $otherOpIncVal = abs((float)($getStandaloneVal($f, 'other_operating_income') ?? 0));
             $otherOpExpVal = abs((float)($getStandaloneVal($f, 'other_operating_expenses') ?? 0));
             $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
+            if ($isBank && $interestExpense <= 0 && $gpVal !== null && $revVal !== null && $revVal > $gpVal) {
+                $interestExpense = round($revVal - $gpVal, 2);
+            }
             $assocVal = (float)($getStandaloneVal($f, 'share_profit_associate') ?? 0);
             $jvVal = (float)($getStandaloneVal($f, 'share_profit_jv') ?? 0);
-            $finIncVal = (float)($getStandaloneVal($f, 'finance_income') ?? 0);
+            $finIncVal = $isBank ? 0.0 : (float)($getStandaloneVal($f, 'finance_income') ?? 0);
             $nonOpIncVal = abs((float)($getStandaloneVal($f, 'other_non_operating_income') ?? 0));
             $nonOpExpVal = abs((float)($getStandaloneVal($f, 'other_non_operating_expense') ?? 0));
             $finalTaxVal = abs((float)($getStandaloneVal($f, 'final_tax_expense') ?? 0));

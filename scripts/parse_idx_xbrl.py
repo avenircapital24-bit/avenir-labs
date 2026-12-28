@@ -184,8 +184,16 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'Total operating income', 'Total revenue', 'Operating income', 'Penjualan', 'Sales and revenue'
     ])
     std_gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto', 'Hasil underwriting neto', 'Total gross profit', 'Gross profit'])
+    is_bank = any(str(sn).startswith(('431', '432')) for sn in wb.sheetnames) or (
+        total_bank_income > 0 and std_gross_profit is None
+    )
 
-    if std_revenue is not None and std_revenue > 0:
+    if is_bank and total_bank_income > 0:
+        revenue = total_bank_income
+        gross_profit = total_bank_income - total_bank_expense
+        if interest_expense is None and total_bank_expense > 0:
+            interest_expense = total_bank_expense
+    elif std_revenue is not None and std_revenue > 0:
         revenue = std_revenue
         gross_profit = std_gross_profit
     elif total_bank_income > 0:
@@ -225,10 +233,16 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     other_operating_income = get_val_exact(is_items, ['Pendapatan lainnya', 'Pendapatan operasi lainnya', 'Other operating income', 'Other income'])
     other_operating_expenses = get_val_exact(is_items, ['Beban lainnya', 'Beban operasi lainnya', 'Other operating expenses', 'Other expenses'])
 
-    finance_income = get_val_exact(is_items, ['Pendapatan keuangan', 'Finance income', 'Pendapatan bunga', 'Interest income', 'Pendapatan investasi'])
-    finance_cost = get_val_exact(is_items, ['Beban bunga dan keuangan', 'Interest and finance costs', 'Finance costs', 'Beban keuangan', 'Beban bunga', 'Beban pendanaan'])
-    if interest_expense is None:
-        interest_expense = finance_cost
+    if is_bank:
+        # Untuk perbankan, pendapatan/beban bunga sudah dipetakan ke revenue & interest_expense;
+        # jangan isi ke finance_income/finance_cost agar tidak terjadi double counting.
+        finance_income = None
+        finance_cost = None
+    else:
+        finance_income = get_val_exact(is_items, ['Pendapatan keuangan', 'Finance income', 'Pendapatan bunga', 'Interest income', 'Pendapatan investasi'])
+        finance_cost = get_val_exact(is_items, ['Beban bunga dan keuangan', 'Interest and finance costs', 'Finance costs', 'Beban keuangan', 'Beban bunga', 'Beban pendanaan'])
+        if interest_expense is None:
+            interest_expense = finance_cost
 
     share_profit_associate = get_val_exact(is_items, [
         'Bagian atas laba (rugi) entitas asosiasi yang dicatat dengan menggunakan metode ekuitas',
