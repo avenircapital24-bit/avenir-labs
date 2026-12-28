@@ -40,23 +40,49 @@ class DeltaEngine
         $todayBrief = DeskBrief::with('drivers')->whereDate('date', $today->toDateString())->first();
         $yesterdayBrief = DeskBrief::with('drivers')->whereDate('date', '<', $today->toDateString())->orderBy('date', 'desc')->first();
         
-        // 3. Foreign Flow
-        $flowDriver = $todayBrief ? $todayBrief->drivers->firstWhere('rank', 1) : null;
-        $yFlowDriver = $yesterdayBrief ? $yesterdayBrief->drivers->firstWhere('rank', 1) : null;
-        if ($flowDriver && is_array($flowDriver->affected_sectors_json)) {
-            $tState = $flowDriver->affected_sectors_json['state'] ?? 'Mixed';
-            $yState = ($yFlowDriver && is_array($yFlowDriver->affected_sectors_json)) 
-                      ? ($yFlowDriver->affected_sectors_json['state'] ?? 'Mixed') 
-                      : 'Mixed';
-            
-            $tStateStr = ucwords(strtolower(str_replace('_', ' ', $tState)));
-            $yStateStr = ucwords(strtolower(str_replace('_', ' ', $yState)));
-            
-            if ($tState !== $yState && $tState !== 'Mixed') {
-                $delta['foreign_flow_text'] = "{$yStateStr} → <span class='pos'>{$tStateStr} &#8634;</span>";
+        // 3. Foreign Flow — prioritaskan FOREIGN_NET_TODAY dari market_snapshots agar konsisten dengan Cross-Asset & Flow
+        $fTodaySnap = \App\Models\MarketSnapshot::whereDate('date', '<=', $today->toDateString())
+            ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+            ->orderBy('date', 'desc')
+            ->orderBy('id', 'desc')
+            ->first();
+        $fPrevSnap = $fTodaySnap
+            ? \App\Models\MarketSnapshot::where('date', '<', $fTodaySnap->date)
+                ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+                ->orderBy('date', 'desc')
+                ->orderBy('id', 'desc')
+                ->first()
+            : null;
+        if ($fTodaySnap !== null) {
+            $tVal = (float) $fTodaySnap->value;
+            $tLabel = $tVal > 0 ? 'Net Buy' : ($tVal < 0 ? 'Net Sell' : 'Netral');
+            $tClass = $tVal > 0 ? 'pos' : ($tVal < 0 ? 'neg' : 'amb');
+            $valText = ($tVal >= 0 ? '+' : '−') . 'Rp' . number_format(abs($tVal), 1, ',', '.') . ' M';
+            $pVal = $fPrevSnap !== null ? (float) $fPrevSnap->value : $tVal;
+            $pLabel = $pVal > 0 ? 'Net Buy' : ($pVal < 0 ? 'Net Sell' : 'Netral');
+            if ($fPrevSnap !== null && $tLabel !== $pLabel && $tLabel !== 'Netral') {
+                $delta['foreign_flow_text'] = "{$pLabel} → <span class='{$tClass}'>{$tLabel} ({$valText}) &#8634;</span>";
             } else {
-                $class = $tState === 'OUTFLOW' ? 'neg' : ($tState === 'NET_BUY' ? 'pos' : 'amb');
-                $delta['foreign_flow_text'] = "<span class='{$class}'>{$tStateStr}</span>";
+                $delta['foreign_flow_text'] = "<span class='{$tClass}'>{$tLabel} ({$valText})</span>";
+            }
+        } else {
+            $flowDriver = $todayBrief ? $todayBrief->drivers->firstWhere('rank', 1) : null;
+            $yFlowDriver = $yesterdayBrief ? $yesterdayBrief->drivers->firstWhere('rank', 1) : null;
+            if ($flowDriver && is_array($flowDriver->affected_sectors_json)) {
+                $tState = $flowDriver->affected_sectors_json['state'] ?? 'Mixed';
+                $yState = ($yFlowDriver && is_array($yFlowDriver->affected_sectors_json)) 
+                          ? ($yFlowDriver->affected_sectors_json['state'] ?? 'Mixed') 
+                          : 'Mixed';
+                
+                $tStateStr = ucwords(strtolower(str_replace('_', ' ', $tState)));
+                $yStateStr = ucwords(strtolower(str_replace('_', ' ', $yState)));
+                
+                if ($tState !== $yState && $tState !== 'Mixed') {
+                    $delta['foreign_flow_text'] = "{$yStateStr} → <span class='pos'>{$tStateStr} &#8634;</span>";
+                } else {
+                    $class = $tState === 'OUTFLOW' ? 'neg' : ($tState === 'NET_BUY' ? 'pos' : 'amb');
+                    $delta['foreign_flow_text'] = "<span class='{$class}'>{$tStateStr}</span>";
+                }
             }
         }
 

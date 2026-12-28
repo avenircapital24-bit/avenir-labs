@@ -1156,14 +1156,34 @@ class DeskBriefController extends Controller
 
         $delta = $deltaEngine->getWhatChanged($date);
 
-        $yesterdaySmart = SmartMoneyFlow::orderBy('date', 'desc')->skip(1)->first();
-        $todaySmart = SmartMoneyFlow::orderBy('date', 'desc')->first();
-        if ($todaySmart && $yesterdaySmart) {
-            $delta['foreign_flow_today'] = $todaySmart->cumulative_vs;
-            $delta['flow_flipped'] = ($todaySmart->cumulative_vs !== $yesterdaySmart->cumulative_vs);
+        $foreignSnapToday = MarketSnapshot::whereDate('date', '<=', $date)
+            ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+            ->orderBy('date', 'desc')
+            ->orderBy('id', 'desc')
+            ->first();
+        $foreignSnapPrev = $foreignSnapToday
+            ? MarketSnapshot::where('date', '<', $foreignSnapToday->date)
+                ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+                ->orderBy('date', 'desc')
+                ->orderBy('id', 'desc')
+                ->first()
+            : null;
+
+        if ($foreignSnapToday !== null) {
+            $tVal = (float) $foreignSnapToday->value;
+            $delta['foreign_flow_today'] = $tVal > 0 ? 'Net Buy' : ($tVal < 0 ? 'Net Sell' : 'Netral');
+            $pVal = $foreignSnapPrev !== null ? (float) $foreignSnapPrev->value : $tVal;
+            $delta['flow_flipped'] = ($tVal > 0 && $pVal < 0) || ($tVal < 0 && $pVal > 0);
         } else {
-            $delta['foreign_flow_today'] = 'Net Buy';
-            $delta['flow_flipped'] = false;
+            $yesterdaySmart = SmartMoneyFlow::orderBy('date', 'desc')->skip(1)->first();
+            $todaySmart = SmartMoneyFlow::orderBy('date', 'desc')->first();
+            if ($todaySmart && $yesterdaySmart) {
+                $delta['foreign_flow_today'] = $todaySmart->cumulative_vs;
+                $delta['flow_flipped'] = ($todaySmart->cumulative_vs !== $yesterdaySmart->cumulative_vs);
+            } else {
+                $delta['foreign_flow_today'] = 'Netral';
+                $delta['flow_flipped'] = false;
+            }
         }
 
         $advSnap = MarketSnapshot::where('date', $date)->where('symbol_or_metric', 'ADVANCERS')->value('value');
@@ -1173,25 +1193,16 @@ class DeskBriefController extends Controller
         $todayDec = $decSnap !== null ? (int)$decSnap : 220;
         $breadthStats = $this->buildMarketBreadthData($date, $todayAdv, $todayDec);
 
-        $ihsg200 = MarketSnapshot::where('symbol_or_metric', 'IHSG')
-            ->where('value', '>', 0)
-            ->whereDate('date', '<=', $date)
+        // T4: Persentase saham di atas 200DMA wajib berada pada rentang 0-100% dari MarketSnapshot ABOVE_200DMA
+        $above200Snap = MarketSnapshot::whereDate('date', '<=', $date)
+            ->where('symbol_or_metric', 'ABOVE_200DMA')
             ->orderBy('date', 'desc')
             ->orderBy('id', 'desc')
-            ->limit(200)
-            ->pluck('value')
-            ->map(fn($v) => (float) $v);
-
-        if ($ihsg200->isNotEmpty()) {
-            $sma200 = $ihsg200->avg();
-            $latestIhsg = $ihsg200->first();
-            $above200Value = $sma200 > 0 ? round((($latestIhsg - $sma200) / $sma200) * 100, 2) : 0.0;
+            ->value('value');
+        if ($above200Snap !== null && (float) $above200Snap >= 0 && (float) $above200Snap <= 100) {
+            $above200Value = (int) round((float) $above200Snap);
         } else {
-            $above200Snap = MarketSnapshot::whereDate('date', '<=', $date)
-                ->where('symbol_or_metric', 'ABOVE_200DMA')
-                ->orderBy('date', 'desc')
-                ->value('value');
-            $above200Value = $above200Snap !== null ? (int) $above200Snap : 58;
+            $above200Value = 58;
         }
 
         $internalsData = [
@@ -1741,14 +1752,33 @@ class DeskBriefController extends Controller
         $date = $todayStance ? $todayStance->date : today()->toDateString();
         $delta = $deltaEngine->getWhatChanged($date);
 
-        $yesterdaySmart = SmartMoneyFlow::orderBy('date', 'desc')->skip(1)->first();
-        $todaySmart = SmartMoneyFlow::orderBy('date', 'desc')->first();
-        if ($todaySmart && $yesterdaySmart) {
-            $delta['foreign_flow_today'] = $todaySmart->cumulative_vs;
-            $delta['flow_flipped'] = ($todaySmart->cumulative_vs !== $yesterdaySmart->cumulative_vs);
+        $foreignSnapToday = MarketSnapshot::whereDate('date', '<=', $date)
+            ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+            ->orderBy('date', 'desc')
+            ->orderBy('id', 'desc')
+            ->first();
+        $foreignSnapPrev = $foreignSnapToday
+            ? MarketSnapshot::where('date', '<', $foreignSnapToday->date)
+                ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+                ->orderBy('date', 'desc')
+                ->orderBy('id', 'desc')
+                ->first()
+            : null;
+        if ($foreignSnapToday !== null) {
+            $tVal = (float) $foreignSnapToday->value;
+            $delta['foreign_flow_today'] = $tVal > 0 ? 'Net Buy' : ($tVal < 0 ? 'Net Sell' : 'Netral');
+            $pVal = $foreignSnapPrev !== null ? (float) $foreignSnapPrev->value : $tVal;
+            $delta['flow_flipped'] = ($tVal > 0 && $pVal < 0) || ($tVal < 0 && $pVal > 0);
         } else {
-            $delta['foreign_flow_today'] = 'Net Buy';
-            $delta['flow_flipped'] = false;
+            $yesterdaySmart = SmartMoneyFlow::orderBy('date', 'desc')->skip(1)->first();
+            $todaySmart = SmartMoneyFlow::orderBy('date', 'desc')->first();
+            if ($todaySmart && $yesterdaySmart) {
+                $delta['foreign_flow_today'] = $todaySmart->cumulative_vs;
+                $delta['flow_flipped'] = ($todaySmart->cumulative_vs !== $yesterdaySmart->cumulative_vs);
+            } else {
+                $delta['foreign_flow_today'] = 'Netral';
+                $delta['flow_flipped'] = false;
+            }
         }
 
         return Inertia::render('V2/WhatChanged', [
@@ -2337,16 +2367,26 @@ class DeskBriefController extends Controller
                 ->orderBy('date', 'desc')
                 ->first();
 
-            // 1. USD/IDR Volatility (Kurs Rupiah)
-            $rateRow = \Illuminate\Support\Facades\DB::table('exchange_rates')
-                ->where('currency', 'USD')
-                ->where('target_currency', 'IDR')
-                ->where('period_date', '<=', $date . ' 23:59:59')
-                ->orderBy('period_date', 'desc')
-                ->first();
-            $idrRate = (float)($rateRow?->rate_closing ?? $rateRow?->rate ?? 16250);
-            if ($idrRate < 1000) {
-                $idrRate = 16250;
+            // 1. USD/IDR Volatility (Kurs Rupiah) — samakan sumber utama dengan Cross-Asset (MarketSnapshot USD/IDR)
+            $usdSnap = MarketSnapshot::where('symbol_or_metric', 'USD/IDR')
+                ->where('value', '>', 0)
+                ->whereDate('date', '<=', $date)
+                ->orderBy('date', 'desc')
+                ->orderBy('id', 'desc')
+                ->value('value');
+            if ($usdSnap !== null && (float) $usdSnap >= 1000) {
+                $idrRate = (float) $usdSnap;
+            } else {
+                $rateRow = \Illuminate\Support\Facades\DB::table('exchange_rates')
+                    ->where('currency', 'USD')
+                    ->where('target_currency', 'IDR')
+                    ->where('period_date', '<=', $date . ' 23:59:59')
+                    ->orderBy('period_date', 'desc')
+                    ->first();
+                $idrRate = (float)($rateRow?->rate_closing ?? $rateRow?->rate ?? 16250);
+                if ($idrRate < 1000) {
+                    $idrRate = 16250;
+                }
             }
             $rupiahScore = (float)($todayStance?->rupiah_score ?? 50);
             $prevRupiahScore = (float)($yesterdayStance?->rupiah_score ?? 50);
