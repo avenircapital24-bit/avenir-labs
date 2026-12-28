@@ -129,6 +129,32 @@ class HomeController extends Controller
                     'meta' => [
                         'title' => 'Avenir Research | Platform Riset Ekuitas Indonesia',
                         'description' => 'Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman.',
+                        'image' => '/images/og-avenirlabs.png',
+                        'type' => 'website',
+                        'json_ld' => [
+                            '@context' => 'https://schema.org',
+                            '@graph' => [
+                                [
+                                    '@type' => 'Organization',
+                                    'name' => 'Avenir Research',
+                                    'url' => 'https://researchavenir.com/',
+                                    'logo' => [
+                                        '@type' => 'ImageObject',
+                                        'url' => 'https://researchavenir.com/favicon.png',
+                                    ],
+                                ],
+                                [
+                                    '@type' => 'WebSite',
+                                    'name' => 'Avenir Research',
+                                    'url' => 'https://researchavenir.com/',
+                                    'potentialAction' => [
+                                        '@type' => 'SearchAction',
+                                        'target' => 'https://researchavenir.com/katalog?search={search_term_string}',
+                                        'query-input' => 'required name=search_term_string',
+                                    ],
+                                ],
+                            ],
+                        ],
                     ]
                 ]);
     }
@@ -207,6 +233,14 @@ class HomeController extends Controller
                     'meta' => [
                         'title' => 'Katalog Riset | Avenir Research',
                         'description' => 'Jelajahi berbagai laporan riset saham, rekomendasi, dan target price dari Avenir Research.',
+                        'type' => 'website',
+                        'json_ld' => [
+                            '@context' => 'https://schema.org',
+                            '@type' => 'CollectionPage',
+                            'name' => 'Katalog Riset',
+                            'url' => 'https://researchavenir.com/katalog',
+                            'description' => 'Jelajahi berbagai laporan riset saham, rekomendasi, dan target price dari Avenir Research.',
+                        ],
                     ]
                 ]);
     }
@@ -409,7 +443,7 @@ class HomeController extends Controller
             'relatedResearches' => $relatedResearches,
         ])->withViewData([
                     'meta' => [
-                        'title' => $research->resolved_seo_title . ' | Avenir Research',
+                        'title' => $research->resolved_full_seo_title,
                         'description' => $research->resolved_meta_description,
                         'keywords' => $research->resolved_seo_keywords,
                         'canonical' => $research->resolved_canonical_url,
@@ -483,6 +517,14 @@ class HomeController extends Controller
                     'meta' => [
                         'title' => 'Artikel & Insight | Avenir Research',
                         'description' => 'Baca artikel, insight, dan analisis terbaru mengenai pasar modal Indonesia.',
+                        'type' => 'website',
+                        'json_ld' => [
+                            '@context' => 'https://schema.org',
+                            '@type' => 'CollectionPage',
+                            'name' => 'Artikel & Insight',
+                            'url' => 'https://researchavenir.com/artikel',
+                            'description' => 'Baca artikel, insight, dan analisis terbaru mengenai pasar modal Indonesia.',
+                        ],
                     ]
                 ]);
     }
@@ -674,7 +716,7 @@ class HomeController extends Controller
             'relatedArticles' => $relatedArticles,
         ])->withViewData([
                     'meta' => [
-                        'title' => $article->resolved_seo_title . ' | Avenir Research',
+                        'title' => $article->resolved_full_seo_title,
                         'description' => $article->resolved_meta_description,
                         'keywords' => $article->resolved_seo_keywords,
                         'canonical' => $article->resolved_canonical_url,
@@ -849,6 +891,14 @@ class HomeController extends Controller
                     'meta' => [
                         'title' => 'Berita Pasar | Avenir Research',
                         'description' => 'Ikuti perkembangan dan berita terbaru dari pasar modal Indonesia.',
+                        'type' => 'website',
+                        'json_ld' => [
+                            '@context' => 'https://schema.org',
+                            '@type' => 'CollectionPage',
+                            'name' => 'Berita Pasar',
+                            'url' => 'https://researchavenir.com/news',
+                            'description' => 'Ikuti perkembangan dan berita terbaru dari pasar modal Indonesia.',
+                        ],
                     ]
                 ]);
     }
@@ -1020,7 +1070,7 @@ class HomeController extends Controller
             'relatedNews' => $relatedNews,
         ])->withViewData([
                     'meta' => [
-                        'title' => $news->resolved_seo_title . ' | Avenir Research',
+                        'title' => $news->resolved_full_seo_title,
                         'description' => $news->resolved_meta_description,
                         'keywords' => $news->resolved_seo_keywords,
                         'canonical' => $news->resolved_canonical_url,
@@ -1054,6 +1104,7 @@ class HomeController extends Controller
             'meta' => [
                 'title' => 'Tentang Kami | Avenir Research',
                 'description' => 'Pelajari lebih lanjut tentang visi, misi, dan tim profesional di balik Avenir Research.',
+                'type' => 'website',
             ]
         ]);
     }
@@ -1114,6 +1165,7 @@ class HomeController extends Controller
             'meta' => [
                 'title' => 'Mitra Analis Avenir Research - Bangun Reputasi Riset dan Monetisasi Insight Pasar Modal',
                 'description' => 'Bergabung sebagai Mitra Analis Avenir Research. Terbitkan riset pasar modal, bangun reputasi analis, dan berpartisipasi dalam sistem insentif berbasis kualitas riset serta kontribusi ke paid member.',
+                'type' => 'website',
             ]
         ]);
     }
@@ -1276,6 +1328,7 @@ class HomeController extends Controller
             'meta' => [
                 'title' => 'Berlangganan | Avenir Research',
                 'description' => 'Dapatkan akses penuh ke laporan riset premium, insight pasar, dan rekomendasi saham eksklusif.',
+                'type' => 'website',
             ]
         ]);
     }
