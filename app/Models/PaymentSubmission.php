@@ -23,5 +23,9 @@ class PaymentSubmission extends Model
         'admin_notes',
         'user_email',
         'user_nama',
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'email_blast_id',
     ];
 }

@@ -257,33 +257,52 @@ class BrevoEngagementService
     protected function computeRecipientConversions(EmailBlast $blast): array
     {
         if (!Schema::hasTable('payment_submissions')) {
-            return ['submitted_count' => 0, 'paid_verified_count' => 0, 'paid_verified_nominal' => 0];
+            return [
+                'utm_attributed_submitted' => 0,
+                'utm_attributed_paid' => 0,
+                'utm_attributed_nominal' => 0,
+                'submitted_count' => 0,
+                'paid_verified_count' => 0,
+                'paid_verified_nominal' => 0,
+            ];
         }
 
         $since = $blast->started_at ?? $blast->created_at;
         $userIds = $blast->recipients()->whereNotNull('user_id')->pluck('user_id')->unique()->values()->all();
+        $hasUtmCols = Schema::hasColumn('payment_submissions', 'email_blast_id');
 
-        if (empty($userIds) || !$since) {
-            return [
-                'submitted_count' => 0,
-                'paid_verified_count' => 0,
-                'paid_verified_nominal' => 0,
-                'attribution_method' => 'recipient_user_match_since_send',
-            ];
+        $utmRows = collect();
+        if ($hasUtmCols) {
+            $utmRows = DB::table('payment_submissions')
+                ->where(function ($q) use ($blast) {
+                    $q->where('email_blast_id', $blast->id)
+                        ->orWhere('utm_campaign', 'blast_' . $blast->id);
+                })
+                ->get(['id', 'status', 'nominal']);
         }
 
-        $rows = DB::table('payment_submissions')
-            ->whereIn('user_id', $userIds)
-            ->where('created_at', '>=', $since)
-            ->get(['status', 'nominal']);
+        $recipientRows = collect();
+        if (!empty($userIds) && $since) {
+            $recipientRows = DB::table('payment_submissions')
+                ->whereIn('user_id', $userIds)
+                ->where('created_at', '>=', $since)
+                ->get(['id', 'status', 'nominal']);
+        }
 
-        $verified = $rows->filter(fn ($r) => in_array(strtolower((string) $r->status), ['verified', 'approved'], true));
+        $combined = $utmRows->merge($recipientRows)->unique('id');
+        $isPaid = static fn ($r): bool => in_array(strtolower((string) $r->status), ['verified', 'approved'], true);
+
+        $utmPaid = $utmRows->filter($isPaid);
+        $allPaid = $combined->filter($isPaid);
 
         return [
-            'submitted_count' => $rows->count(),
-            'paid_verified_count' => $verified->count(),
-            'paid_verified_nominal' => (int) $verified->sum('nominal'),
-            'attribution_method' => 'recipient_user_match_since_send',
+            'utm_attributed_submitted' => $utmRows->count(),
+            'utm_attributed_paid' => $utmPaid->count(),
+            'utm_attributed_nominal' => (int) $utmPaid->sum('nominal'),
+            'submitted_count' => $combined->count(),
+            'paid_verified_count' => $allPaid->count(),
+            'paid_verified_nominal' => (int) $allPaid->sum('nominal'),
+            'attribution_method' => $hasUtmCols ? 'utm_and_recipient_user_match' : 'recipient_user_match_since_send',
         ];
     }
 

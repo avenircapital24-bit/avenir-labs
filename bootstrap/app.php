@@ -28,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\CheckMaintenanceMode::class,
             \App\Http\Middleware\TrackWebsiteTraffic::class,
             \App\Http\Middleware\SecurityHeaders::class,
+            \App\Http\Middleware\CaptureUtmAttribution::class,
 
         ]);
 

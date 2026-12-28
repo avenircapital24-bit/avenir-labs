@@ -146,7 +146,10 @@ class BrevoEmailService
         $senderName = $blastData['sender_name'] ?? $this->senderName;
         $templateId = $blastData['templateId'] ?? null;
         $rawSubject = $blastData['subject'] ?? 'Avenir Broadcast';
-        $rawHtml = self::wrapCleanEmailHtml($blastData['htmlContent'] ?? '', $rawSubject, $senderName ?? 'Avenir Research');
+        $rawBody = !empty($blastData['id'])
+            ? self::appendUtmToInternalLinks((string) ($blastData['htmlContent'] ?? ''), (int) $blastData['id'])
+            : (string) ($blastData['htmlContent'] ?? '');
+        $rawHtml = self::wrapCleanEmailHtml($rawBody, $rawSubject, $senderName ?? 'Avenir Research');
         $attachments = $blastData['attachments'] ?? [];
 
         // Prepare formatted attachments
@@ -468,5 +471,54 @@ class BrevoEmailService
   </table>
 </body>
 </html>';
+    }
+
+    /**
+     * Sisipkan parameter UTM (utm_source=brevo, utm_medium=email, utm_campaign=blast_{id})
+     * secara otomatis pada tautan internal Avenir di body email jika belum ada.
+     */
+    public static function appendUtmToInternalLinks(string $html, int $blastId): string
+    {
+        if ($html === '' || $blastId <= 0) {
+            return $html;
+        }
+
+        return (string) preg_replace_callback(
+            '/(<a\b[^>]*\bhref=["\'])([^"\']+)(["\'])/i',
+            static function (array $m) use ($blastId): string {
+                $prefix = $m[1];
+                $url = $m[2];
+                $suffix = $m[3];
+
+                if (
+                    str_starts_with($url, '#')
+                    || preg_match('/^(mailto:|tel:|javascript:)/i', $url)
+                    || str_contains(strtolower($url), 'unsubscribe')
+                    || str_contains($url, 'utm_campaign=')
+                ) {
+                    return $m[0];
+                }
+
+                $isInternal = str_starts_with($url, '/')
+                    || (bool) preg_match('#^https?://(?:[a-z0-9-]+\.)?researchavenir\.com(?:/|$|\?)#i', $url);
+
+                if (!$isInternal) {
+                    return $m[0];
+                }
+
+                $fragment = '';
+                $hashPos = strpos($url, '#');
+                if ($hashPos !== false) {
+                    $fragment = substr($url, $hashPos);
+                    $url = substr($url, 0, $hashPos);
+                }
+
+                $sep = str_contains($url, '?') ? '&' : '?';
+                $utm = 'utm_source=brevo&utm_medium=email&utm_campaign=blast_' . $blastId;
+
+                return $prefix . $url . $sep . $utm . $fragment . $suffix;
+            },
+            $html
+        );
     }
 }

@@ -74,6 +74,7 @@ class SendBrevoEmailRecipientJob implements ShouldQueue
                     [$recipientName, $recipientEmail],
                     $blast->body_content ?? ''
                 );
+                $htmlContent = BrevoEmailService::appendUtmToInternalLinks($htmlContent, (int) $blast->id);
 
                 $payload['subject'] = $subject;
                 $payload['htmlContent'] = $htmlContent;

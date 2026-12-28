@@ -204,6 +204,67 @@ class MarketingMcpTest extends TestCase
         $this->assertSame(499000, $data['engagement']['conversion']['paid_verified_nominal']);
     }
 
+    public function test_utm_auto_tagging_and_utm_attributed_conversion(): void
+    {
+        $html = '<p>Promo <a href="https://researchavenir.com/langganan#paket">Upgrade</a> | <a href="https://google.com">Ext</a> | <a href="{{unsubscribe}}">Unsub</a></p>';
+        $tagged = \App\Services\Brevo\BrevoEmailService::appendUtmToInternalLinks($html, 27);
+        $this->assertStringContainsString('https://researchavenir.com/langganan?utm_source=brevo&utm_medium=email&utm_campaign=blast_27#paket', $tagged);
+        $this->assertStringContainsString('href="https://google.com"', $tagged);
+        $this->assertStringContainsString('href="{{unsubscribe}}"', $tagged);
+
+        $buyer = User::factory()->create(['email' => 'utm@example.com']);
+        $blast = EmailBlast::create([
+            'title' => 'Blast UTM Test',
+            'mode' => 'custom_content',
+            'subject' => 'Promo',
+            'body_content' => '<p>Promo</p>',
+            'status' => 'completed',
+            'total_recipients' => 1,
+            'sent_count' => 1,
+            'failed_count' => 0,
+            'started_at' => now()->subHour(),
+            'completed_at' => now()->subHour(),
+        ]);
+
+        // Visit with UTM query params and verify middleware resolves attribution
+        $req = \Illuminate\Http\Request::create('/langganan', 'GET', [
+            'utm_source' => 'brevo',
+            'utm_medium' => 'email',
+            'utm_campaign' => 'blast_' . $blast->id,
+        ]);
+        $req->setLaravelSession(app('session.store'));
+        (new \App\Http\Middleware\CaptureUtmAttribution())->handle($req, fn ($r) => response('ok'));
+        $resolved = \App\Http\Middleware\CaptureUtmAttribution::resolve($req);
+        $this->assertSame('brevo', $resolved['utm_source']);
+        $this->assertSame($blast->id, $resolved['email_blast_id']);
+
+        \Illuminate\Support\Facades\DB::table('payment_submissions')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'user_id' => $buyer->id,
+            'paket' => 'Platinum',
+            'durasi_hari' => 30,
+            'nominal' => 799000,
+            'status' => 'verified',
+            'utm_source' => $resolved['utm_source'],
+            'utm_medium' => $resolved['utm_medium'],
+            'utm_campaign' => $resolved['utm_campaign'],
+            'email_blast_id' => $resolved['email_blast_id'],
+            'submitted_at' => now()->subMinutes(10),
+            'verified_at' => now()->subMinutes(5),
+            'created_at' => now()->subMinutes(10),
+            'updated_at' => now()->subMinutes(5),
+        ]);
+
+        $statusRes = $this->callMarketingTool('marketing_get_campaign_status', [
+            'campaign_id' => $blast->id,
+            'sync' => false,
+        ])->assertOk();
+        $data = json_decode($statusRes->json('result.content.0.text'), true);
+        $this->assertSame(1, $data['engagement']['conversion']['utm_attributed_paid']);
+        $this->assertSame(799000, $data['engagement']['conversion']['utm_attributed_nominal']);
+        $this->assertSame(1, $data['engagement']['conversion']['paid_verified_count']);
+    }
+
     private function callMarketingTool(string $name, array $arguments)
     {
         return $this->postJson('/api/mcp/marketing?token=marketing-secret-123', [
