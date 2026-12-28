@@ -1097,7 +1097,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
       <div class="oalbl">Other Assets <span style="color:var(--faint);font-weight:600;letter-spacing:0;text-transform:none">&middot; tanggal per baris</span></div>
       <div class="oa">
         <div v-for="s in otherSnapshots" :key="s.symbol">
-          <div class="k">{{ s.symbol }}</div>
+          <div class="k">{{ s.symbol }} <span v-if="s.date" style="color:var(--faint);font-weight:500;font-size:10px">{{ s.date.slice(5) }}</span></div>
           <!-- <div class="v">{{ s.value ?? s.price }}</div> -->
           <div class="c" :class="parseFloat(s.change) > 0 ? 'pos' : (parseFloat(s.change) < 0 ? 'neg' : 'amb')">{{ s.change }}</div>
         </div>
