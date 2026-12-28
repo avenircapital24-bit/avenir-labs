@@ -11486,7 +11486,13 @@ function drawCashflow(code) {
   const cfi = cfTTM ? ttmSum(rawCfi, { labels: L, periods: Q.periods }, Q.cfi_ttm?.length === L.length ? Q.cfi_ttm : null) : rawCfi;
   const cff = cfTTM ? ttmSum(rawCff, { labels: L, periods: Q.periods }, Q.cff_ttm?.length === L.length ? Q.cff_ttm : null) : rawCff;
 
-  const isBankEmiten = sectorCode(code) === 'G';
+  const isBankEmiten = (typeof getSecCode === 'function' && getSecCode(F?.sec || (typeof byCode !== 'undefined' && byCode.get(code)?.sec)) === 'G')
+    || (typeof BANK_DATA !== 'undefined' && BANK_DATA && !!BANK_DATA[code]);
+  document.querySelectorAll('#cfTabs button').forEach((b) => {
+    const k = (b.dataset.v || b.dataset.m || b.dataset.k || b.textContent || '').trim().toLowerCase();
+    if (k === 'fcf') b.style.display = isBankEmiten ? 'none' : '';
+  });
+  if (isBankEmiten && FCH.cfM === 'fcf') FCH.cfM = 'all';
   const computeFcf = (cfoArr, cfiArr, fcfArr, capexArr) => {
     if (!cfoArr || isBankEmiten) return [];
     return cfoArr.map((v, i) => {
@@ -13216,7 +13222,9 @@ function ivFCF(code) {
   if (!Q || Q.empty || Q.no_data || !Q.labels || !Q.labels.length) return null;
   if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) return null;
 
-  if (typeof sectorCode === 'function' && sectorCode(code) === 'G') return null;
+  const metaFcf = (typeof byCode !== 'undefined' && byCode.has(code)) ? byCode.get(code) : null;
+  if ((typeof getSecCode === 'function' && getSecCode((F && F.sec) || (Q && Q.sec) || (metaFcf && metaFcf.sec)) === 'G')
+    || (typeof BANK_DATA !== 'undefined' && BANK_DATA && !!BANK_DATA[code])) return null;
 
   const cfoArr = (Q && Q.cfo && Q.cfo.length) ? Q.cfo : (F ? F.cfo || [] : []);
   const cfiArr = (Q && Q.cfi && Q.cfi.length) ? Q.cfi : (F ? F.cfi || [] : []);
