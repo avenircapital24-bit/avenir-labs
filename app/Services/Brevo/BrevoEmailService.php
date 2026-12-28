@@ -217,6 +217,9 @@ class BrevoEmailService
             if (!empty($formattedAttachments)) {
                 $payload['attachment'] = $formattedAttachments;
             }
+            if (!empty($blastData['id'])) {
+                $payload['tags'] = ['blast_' . $blastData['id']];
+            }
 
             try {
                 $response = $this->sendTransactionalEmail($payload);

@@ -5,6 +5,7 @@ namespace App\Services\Mcp;
 use App\Models\EmailBlast;
 use App\Services\Brevo\AudienceResolverService;
 use App\Services\Brevo\BrevoEmailService;
+use App\Services\Brevo\BrevoEngagementService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -25,12 +26,18 @@ class MarketingMcpService
         'marketing_send_test',
         'marketing_schedule_campaign',
         'marketing_get_campaign_status',
+        'marketing_sync_campaign_stats',
     ];
+
+    protected BrevoEngagementService $engagementService;
 
     public function __construct(
         protected BrevoEmailService $brevoService,
         protected AudienceResolverService $audienceResolver,
-    ) {}
+        ?BrevoEngagementService $engagementService = null,
+    ) {
+        $this->engagementService = $engagementService ?? app(BrevoEngagementService::class);
+    }
 
     public static function toolsSchema(): array
     {
@@ -137,7 +144,19 @@ class MarketingMcpService
             ],
             [
                 'name' => 'marketing_get_campaign_status',
-                'description' => 'Cek status, statistik pengiriman (total, sent, failed, pending), dan ringkasan log error campaign.',
+                'description' => 'Cek status, statistik pengiriman, engagement Brevo terverifikasi (delivered, bounce, unique open, unique click, unsubscribe), dan konversi subscription campaign.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'campaign_id' => ['type' => 'integer'],
+                        'sync' => ['type' => 'boolean', 'description' => 'Sinkronkan event terbaru dari Brevo API bila data >5 menit (default: true).'],
+                    ],
+                    'required' => ['campaign_id'],
+                ],
+            ],
+            [
+                'name' => 'marketing_sync_campaign_stats',
+                'description' => 'Paksa sinkronisasi ulang event engagement Brevo (delivered, bounce, open, click, unsubscribe) untuk campaign tertentu.',
                 'inputSchema' => [
                     'type' => 'object',
                     'properties' => [
@@ -160,6 +179,7 @@ class MarketingMcpService
             'marketing_send_test' => $this->sendTest($args),
             'marketing_schedule_campaign' => $this->scheduleCampaign($args),
             'marketing_get_campaign_status' => $this->getCampaignStatus($args),
+            'marketing_sync_campaign_stats' => $this->syncCampaignStats($args),
             default => ['status' => 'error', 'message' => "Tool marketing tidak dikenal: {$toolName}"],
         };
     }
@@ -396,12 +416,17 @@ class MarketingMcpService
         ];
     }
 
-    protected function getCampaignStatus(array $args): array
+    protected function getCampaignStatus(array $args, bool $forceSync = false): array
     {
         $blast = EmailBlast::find((int) ($args['campaign_id'] ?? 0));
         if (!$blast) {
             return ['status' => 'error', 'message' => 'Campaign tidak ditemukan.'];
         }
+
+        $shouldSync = $forceSync || (($args['sync'] ?? true) && in_array($blast->status, ['completed', 'processing'], true));
+        $syncResult = $shouldSync
+            ? $this->engagementService->syncCampaign($blast, $forceSync)
+            : ['synced' => false, 'matched_events' => 0, 'updated_recipients' => 0, 'reason' => 'skipped'];
 
         $breakdown = $blast->recipients()
             ->selectRaw('status, COUNT(*) as total')
@@ -434,9 +459,16 @@ class MarketingMcpService
                 'started_at' => $blast->started_at?->toIso8601String(),
                 'completed_at' => $blast->completed_at?->toIso8601String(),
             ],
+            'engagement' => $this->engagementService->summarizeCampaign($blast),
+            'sync_result' => $syncResult,
             'recipient_breakdown' => $breakdown,
             'recent_errors' => $recentErrors,
         ];
+    }
+
+    protected function syncCampaignStats(array $args): array
+    {
+        return $this->getCampaignStatus($args, true);
     }
 
     protected function resolveOptInAudience(string $targetType, array $criteria): array

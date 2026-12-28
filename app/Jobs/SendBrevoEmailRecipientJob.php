@@ -46,6 +46,7 @@ class SendBrevoEmailRecipientJob implements ShouldQueue
                         'name' => $recipientName,
                     ],
                 ],
+                'tags' => ['blast_' . $blast->id],
             ];
 
             if ($blast->sender_email) {

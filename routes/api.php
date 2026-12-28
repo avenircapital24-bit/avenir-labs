@@ -35,3 +35,6 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::match(['POST', 'OPTIONS', 'DELETE'], '/mcp/marketing', [McpSseController::class, 'handleMarketingMessage'])->name('api.mcp.marketing.root.post');
 });
 
+// Brevo Engagement Webhook (delivery, open, click, bounce, unsubscribe)
+Route::post('/webhooks/brevo', [\App\Http\Controllers\Api\BrevoWebhookController::class, 'handle'])->name('api.webhooks.brevo');
+

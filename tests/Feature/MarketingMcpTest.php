@@ -121,6 +121,89 @@ class MarketingMcpTest extends TestCase
         $this->assertSame(2, $statusData['campaign']['total_recipients']);
     }
 
+    public function test_marketing_mcp_engagement_sync_webhook_and_conversion_stats(): void
+    {
+        $user = User::factory()->create(['email' => 'buyer@example.com']);
+        $blast = EmailBlast::create([
+            'title' => 'Campaign Test Engagement',
+            'mode' => 'custom_content',
+            'subject' => 'Halo',
+            'body_content' => '<p>Halo</p>',
+            'status' => 'completed',
+            'total_recipients' => 2,
+            'sent_count' => 2,
+            'failed_count' => 0,
+            'started_at' => now()->subHours(2),
+            'completed_at' => now()->subHours(2),
+        ]);
+
+        \App\Models\EmailBlastRecipient::create([
+            'email_blast_id' => $blast->id,
+            'user_id' => $user->id,
+            'email' => 'buyer@example.com',
+            'name' => 'Buyer',
+            'status' => 'sent',
+            'brevo_message_id' => '<msg-1@brevo.test>',
+            'sent_at' => now()->subHours(2),
+        ]);
+        \App\Models\EmailBlastRecipient::create([
+            'email_blast_id' => $blast->id,
+            'email' => 'bounce@example.com',
+            'name' => 'Bounce',
+            'status' => 'sent',
+            'brevo_message_id' => '<msg-2@brevo.test>',
+            'sent_at' => now()->subHours(2),
+        ]);
+
+        // 1. Webhook events
+        $this->postJson('/api/webhooks/brevo', [
+            'event' => 'delivered',
+            'message-id' => '<msg-1@brevo.test>',
+        ])->assertOk()->assertJson(['recorded' => true]);
+
+        $this->postJson('/api/webhooks/brevo', [
+            'event' => 'opened',
+            'message-id' => '<msg-1@brevo.test>',
+        ])->assertOk()->assertJson(['recorded' => true]);
+
+        // 2. Mock Brevo events API sync for clicks & softBounces
+        Http::fake([
+            'api.brevo.com/v3/smtp/statistics/events*' => Http::response([
+                'events' => [
+                    ['event' => 'clicks', 'messageId' => '<msg-1@brevo.test>', 'date' => now()->subHour()->toIso8601String()],
+                    ['event' => 'softBounces', 'messageId' => '<msg-2@brevo.test>', 'date' => now()->subHour()->toIso8601String()],
+                ],
+            ], 200),
+        ]);
+
+        // 3. Payment conversion by recipient
+        \Illuminate\Support\Facades\DB::table('payment_submissions')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'user_id' => $user->id,
+            'paket' => 'Platinum',
+            'durasi_hari' => 30,
+            'nominal' => 499000,
+            'status' => 'verified',
+            'submitted_at' => now()->subMinutes(30),
+            'verified_at' => now()->subMinutes(10),
+            'created_at' => now()->subMinutes(30),
+            'updated_at' => now()->subMinutes(10),
+        ]);
+
+        $res = $this->callMarketingTool('marketing_sync_campaign_stats', [
+            'campaign_id' => $blast->id,
+        ])->assertOk();
+
+        $data = json_decode($res->json('result.content.0.text'), true);
+        $this->assertSame('success', $data['status']);
+        $this->assertSame(1, $data['engagement']['delivered']);
+        $this->assertSame(1, $data['engagement']['soft_bounces']);
+        $this->assertSame(1, $data['engagement']['unique_opens_human']);
+        $this->assertSame(1, $data['engagement']['unique_clicks']);
+        $this->assertSame(1, $data['engagement']['conversion']['paid_verified_count']);
+        $this->assertSame(499000, $data['engagement']['conversion']['paid_verified_nominal']);
+    }
+
     private function callMarketingTool(string $name, array $arguments)
     {
         return $this->postJson('/api/mcp/marketing?token=marketing-secret-123', [
