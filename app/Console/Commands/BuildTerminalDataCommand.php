@@ -1314,20 +1314,14 @@ class BuildTerminalDataCommand extends Command
             $cffVal = $getStandaloneVal($f, 'financing_cash_flow');
             $capexVal = abs((float)($getStandaloneVal($f, 'capex') ?? 0));
 
-            // Standar Stockbit & Analisis Saham Profesional:
-            // Free Cash Flow (FCF) = CFO - Capex
-            // Jika Capex eksplisit tidak tersedia atau 0, belanja modal tercermin dalam CFI (bertanda negatif untuk pengeluaran kas).
-            // FCF = CFO + CFI (ekuivalen CFO - |CFI|)
-            if ($cfoVal !== null) {
-                if ($capexVal > 0) {
-                    $fcfVal = round($cfoVal - $capexVal, 2);
-                } elseif ($cfiVal !== null) {
-                    $fcfVal = round($cfoVal + $cfiVal, 2);
-                } else {
-                    $fcfVal = $cfoVal;
-                }
+            // T9: Free Cash Flow (FCF) = CFO - |Capex| (tanpa fallback ke CFO + seluruh CFI)
+            if ($cfoVal !== null && $capexVal > 0) {
+                $fcfVal = round($cfoVal - $capexVal, 2);
             } else {
-                $fcfVal = $getStandaloneVal($f, 'free_cash_flow');
+                $rawFcf = $getStandaloneVal($f, 'free_cash_flow');
+                $fcfVal = ($rawFcf !== null && $cfoVal !== null && abs($rawFcf - ($cfoVal + ($cfiVal ?? 0))) > 0.01)
+                    ? $rawFcf
+                    : null;
             }
 
             $rev[] = $revVal;
@@ -1464,9 +1458,11 @@ class BuildTerminalDataCommand extends Command
             $cfoT = $calcTTMField('operating_cash_flow', $k);
             $cfiT = $calcTTMField('investing_cash_flow', $k);
             $cffT = $calcTTMField('financing_cash_flow', $k);
-            $fcfT = $calcTTMField('free_cash_flow', $k);
-            if ($fcfT === null && $cfoT !== null) {
-                $fcfT = ($cfiT !== null) ? round($cfoT + $cfiT, 2) : $cfoT;
+            $capexT = $calcTTMField('capex', $k);
+            if ($cfoT !== null && $capexT !== null && abs($capexT) > 0) {
+                $fcfT = round($cfoT - abs($capexT), 2);
+            } else {
+                $fcfT = $calcTTMField('free_cash_flow', $k);
             }
 
             $revTTM[]    = ($rT !== null && $rT > 0) ? $rT : null;
