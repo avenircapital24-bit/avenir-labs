@@ -108,6 +108,11 @@ class IdxFinancialParserService
             return round($f, 2);
         };
 
+        $cfoClean = $cleanNominal($data['operating_cash_flow'] ?? null);
+        $capexRawClean = $cleanNominal($data['capex'] ?? null);
+        $capexClean = $capexRawClean !== null ? abs($capexRawClean) : null;
+        $fcfClean = ($cfoClean !== null && $capexClean !== null) ? round($cfoClean - $capexClean, 2) : null;
+
         $now = now();
         $recordData = [
             'kode' => $ticker,
@@ -146,9 +151,11 @@ class IdxFinancialParserService
             'total_assets' => $cleanNominal($data['total_assets']),
             'total_liabilities' => $cleanNominal($data['total_liabilities']),
             'total_equity' => $cleanNominal($data['total_equity']),
-            'operating_cash_flow' => $cleanNominal($data['operating_cash_flow']),
+            'operating_cash_flow' => $cfoClean,
             'investing_cash_flow' => $cleanNominal($data['investing_cash_flow']),
             'financing_cash_flow' => $cleanNominal($data['financing_cash_flow']),
+            'capex' => $capexClean,
+            'free_cash_flow' => $fcfClean,
             'rev_segments' => isset($data['rev_segments']) ? json_encode($data['rev_segments']) : null,
             'validation_status' => 'Validated',
             'data_source'       => 'excel',

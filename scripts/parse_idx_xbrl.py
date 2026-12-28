@@ -364,6 +364,16 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     cfo = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas operasi', 'Jumlah arus kas bersih dari (untuk) aktivitas operasi', 'Kas diperoleh dari (digunakan untuk) operasi'])
     cfi = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas investasi', 'Jumlah arus kas bersih dari (untuk) aktivitas investasi'])
     cff = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan', 'Jumlah arus kas bersih dari (untuk) aktivitas pendanaan'])
+    capex_raw = get_val_exact(cf_items, [
+        'Pembayaran untuk perolehan aset tetap',
+        'Perolehan aset tetap',
+        'Pembelian aset tetap',
+        'Payments for acquisition of property, plant and equipment',
+        'Acquisitions of property, plant and equipment',
+        'Purchase of property, plant and equipment',
+    ])
+    capex = abs(capex_raw) if capex_raw is not None else None
+    free_cash_flow = (cfo - capex) if (cfo is not None and capex is not None) else None
     
     rev_segments, rev_segments_meta = extract_revenue_by_type(wb, revenue, unit_multiplier, f"{year} {quarter}")
 
@@ -417,15 +427,18 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'operating_cash_flow': cfo,
         'investing_cash_flow': cfi,
         'financing_cash_flow': cff,
+        'capex': capex,
+        'free_cash_flow': free_cash_flow,
         'rev_segments': rev_segments,
         'rev_segments_meta': rev_segments_meta,
     }
 
-    # Guard overflow: bila angka Excel sudah dalam satuan penuh (misal 23.99T) tapi header pembulatan terbaca ribuan/jutaan
+    # Guard overflow: bila angka Excel sudah dalam satuan penuh (misal 23.99T IDR atau >5T USD) tapi header pembulatan terbaca ribuan/jutaan
     if unit_multiplier > 1.0:
         non_monetary = {'ticker', 'year', 'quarter', 'currency', 'unit_multiplier', 'eps', 'rev_segments', 'rev_segments_meta'}
         max_abs = max((abs(v) for k, v in result.items() if k not in non_monetary and isinstance(v, (int, float))), default=0.0)
-        if max_abs > 5e15:
+        overflow_limit = 5e12 if currency == 'USD' else 5e15
+        if max_abs > overflow_limit:
             for k, v in result.items():
                 if k not in non_monetary and isinstance(v, (int, float)):
                     result[k] = v / unit_multiplier
