@@ -11734,8 +11734,9 @@ function _skBuildModel(code, modeOverride) {
 
       if (rev > 0) {
         // Semua angka di sini dari data kuartalan. Rincian SANKEY_DET dari laporan lama tidak dipakai dan tidak diskalakan.
-        const issMeta = typeof byCode !== "undefined" ? byCode.get(code) : null;
-        const isBankSector = /^banks$/i.test(String(issMeta?.sub || "").trim()) || (typeof BANK_DATA !== "undefined" && !!BANK_DATA?.[code]);
+        const issMeta = (typeof byCode !== "undefined" ? byCode.get(code) : null)
+          || (typeof window !== "undefined" && Array.isArray(window.__TERMINAL_DB?.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null);
+        const isBankSector = /^banks$/i.test(String(issMeta?.sub || issMeta?.si || "").trim()) || (typeof BANK_DATA !== "undefined" && !!BANK_DATA?.[code]);
         if (isBankSector) {
           const N = [], L = [];
           const addN = (id, l, c, v, k, o, signed) => N.push({ id, l, c, v: Math.max(Math.abs(v), 0.1), k, o, signed: signed != null ? signed : v });
