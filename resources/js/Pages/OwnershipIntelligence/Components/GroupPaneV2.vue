@@ -149,7 +149,7 @@ function getCompositionSegments(portfolio) {
     color: PF_COLORS[i % PF_COLORS.length],
   }));
   if (lain > 0.5) {
-    bag.push({ label: 'Lainnya', nilai: lain, pct: (100 * lain) / tot, color: '#6E7B73' });
+    bag.push({ label: 'Lainnya', nilai: lain, pct: (100 * lain) / tot, color: 'var(--oi-lain)' });
   }
   return bag;
 }
@@ -314,8 +314,8 @@ function jumpToIssuer(ticker) {
                     <b>{{ r.t }}</b>
                     <span
                       class="shBadge"
-                      style="margin-left: 6px; background: rgba(255, 255, 255, 0.05);"
-                      :style="{ color: JENIS_COLORS[r.jenis] || '#7C7C76' }"
+                      style="margin-left: 6px; background: var(--oi-halus);"
+                      :style="{ color: JENIS_COLORS[r.jenis] || 'var(--oi-netral)' }"
                     >
                       {{ r.jenis === 'Relasi' ? 'Relasi · stake ?' : r.jenis }}
                     </span>
@@ -429,23 +429,23 @@ function jumpToIssuer(ticker) {
             <div
               v-for="(c, cIdx) in activeModalGroup.claims"
               :key="cIdx"
-              style="display: grid; grid-template-columns: 64px minmax(140px, 1.4fr) 74px 92px minmax(110px, 1fr) minmax(160px, 1.5fr); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 6px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.06); font-size: 11px; cursor: pointer;"
+              style="display: grid; grid-template-columns: 64px minmax(140px, 1.4fr) 74px 92px minmax(110px, 1fr) minmax(160px, 1.5fr); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 6px; background: var(--oi-halus); border: 1px solid var(--oi-grid); font-size: 11px; cursor: pointer;"
               @click="jumpToIssuer(c.ticker)"
             >
               <b :style="{ color: OI_COLORS.green }">{{ c.ticker }}</b>
-              <span style="color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              <span style="color: var(--oi-teks); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                 {{ c.legalHolder || c.holder || '—' }}
               </span>
-              <span class="num" style="text-align: right; font-weight: 700; color: #f8fafc;">
+              <span class="num" style="text-align: right; font-weight: 700; color: var(--oi-teks);">
                 {{ c.pct != null ? fmtPct(c.pct) : '—' }}
               </span>
-              <span class="num" style="color: #94a3b8; font-size: 10px;">
+              <span class="num" style="color: var(--oi-redup); font-size: 10px;">
                 {{ c.date || '—' }}
               </span>
-              <span style="color: #cbd5e1;">
+              <span style="color: var(--oi-teks2);">
                 {{ c.relationType || '—' }}
               </span>
-              <span style="color: #94a3b8; font-size: 10px; line-height: 1.3;">
+              <span style="color: var(--oi-redup); font-size: 10px; line-height: 1.3;">
                 {{ truncateText(c.auditStatus || c.chainNote || c.sourceSheet || '—', 72) }}
               </span>
             </div>
@@ -486,7 +486,7 @@ function jumpToIssuer(ticker) {
 
 <style>
 .gpBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
-.gpIn { flex: 1 1 220px; min-width: 0; background: #0C1511; border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
+.gpIn { flex: 1 1 220px; min-width: 0; background: var(--oi-alas); border: 1px solid var(--line, #1E2925); color: var(--text, #E8F2EB); border-radius: 9px; padding: 9px 12px; font-size: 13px; }
 .gpCard { background: var(--card, #0C1511); border: 1px solid var(--line, #1E2925); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
 .gpCard.open { border-color: rgba(70, 196, 110, .4); }
 .gpHead { display: flex; align-items: center; gap: 12px; cursor: pointer; }
@@ -499,12 +499,12 @@ function jumpToIssuer(ticker) {
 .gpBody { margin-top: 12px; border-top: 1px solid var(--line, #1E2925); padding-top: 12px; }
 .gpVia { margin-top: 2px; line-height: 1.35; white-space: normal; }
 .gpVia b { color: var(--green, #46C46E); font-weight: 600; }
-.lbBar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #131c18; gap: 1px; }
+.lbBar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--oi-trek); gap: 1px; }
 .lbBar i { display: block; height: 100%; }
 .lbLeg { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 8px; font-size: 11.5px; color: var(--muted, #9fb0a8); }
 .lbLeg span { display: inline-flex; align-items: center; gap: 6px; }
 .lbLeg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
-.pfBar { height: 6px; background: #1a2320; border-radius: 3px; overflow: hidden; min-width: 70px; }
-.pfBar i { display: block; height: 100%; background: #46C46E; }
-.pfTot td { border-top: 1px solid #2a3733; background: rgba(255, 255, 255, .02); }
+.pfBar { height: 6px; background: var(--oi-trek); border-radius: 3px; overflow: hidden; min-width: 70px; }
+.pfBar i { display: block; height: 100%; background: var(--oi-naik); }
+.pfTot td { border-top: 1px solid var(--oi-grid); background: var(--oi-halus); }
 </style>
