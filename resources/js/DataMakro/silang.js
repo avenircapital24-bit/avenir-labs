@@ -6,7 +6,7 @@ import { hariBulan, hariTgl, keHari, kunciBulan, num, tanda } from './format.js'
 
 const min = v => v < 0 ? '−' : '', a = Math.abs;
 const TEKS = {
-  bn: v => 'US$' + num(v, 0) + ' miliar', bps: v => num(v, 1) + ' bp', f1n: v => num(v, 1), usd: v => 'US$' + num(v, 0), usd2: v => 'US$' + num(v, 2), f2: v => num(v, 2), idr: v => num(v, 0), tri: v => 'US$' + num(v, 2) + ' T', pct: v => min(v) + num(a(v), 2) + '%', pp: v => tanda(v, 2),
+  bn: v => 'US$' + num(v, 0) + ' B', bps: v => num(v, 1) + ' bp', f1n: v => num(v, 1), usd: v => 'US$' + num(v, 0), usd2: v => 'US$' + num(v, 2), f2: v => num(v, 2), idr: v => num(v, 0), tri: v => 'US$' + num(v, 2) + ' T', pct: v => min(v) + num(a(v), 2) + '%', pp: v => tanda(v, 2),
 };
 const akhiran = { pct: '%' };
 const SUMBER = {

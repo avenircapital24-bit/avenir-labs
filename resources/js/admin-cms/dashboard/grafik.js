@@ -4,7 +4,7 @@ const f1 = n => +n.toFixed(1);
 function skala(lo, hi, n, bulat) { const raw = (hi - lo) / n || 1, m = 10 ** Math.floor(Math.log10(raw)); let st = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 10].find(k => k * m >= raw * .999) * m; if (bulat) st = Math.max(1, Math.ceil(st)); const a = Math.floor(lo / st + 1e-9) * st, t = []; for (let v = a; t.push(v), v < hi - st * 1e-6;) v += st; return t; }
 const txt = (x, y, s, a = 'start', f = C.mute, w = 400, z = 12) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${a}" fill="${f}" font-size="${z}" font-weight="${w}" font-family="${C.font.replace(/"/g, "'")}">${esc(s)}</text>`;
 /* d = desimal tambahan, dipakai kalau dua label sumbu jadi kembar */
-const axis = (n, d = 0) => Math.abs(n) >= 1e6 ? nf(n / 1e6, d ? d : n % 1e6 ? 1 : 0) + ' jt' : n >= 1e4 ? nf(n / 1e3, d) + ' rb' : nf(n, d);
+const axis = (n, d = 0) => Math.abs(n) >= 1e9 ? nf(n / 1e9, d ? d : n % 1e9 ? 1 : 0) + ' B' : Math.abs(n) >= 1e6 ? nf(n / 1e6, d ? d : n % 1e6 ? 1 : 0) + ' M' : n >= 1e4 ? nf(n / 1e3, d) + ' K' : nf(n, d);
 const pc0 = (v, d = 0) => pc(v, d);
 const svg = (w, h, s, t, role = 'img') => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="${role}" aria-label="${esc(t)}">${s}</svg>`;
 const jalur = (v, x, y) => v.map((d, i) => `${i ? 'L' : 'M'}${f1(x(i))} ${f1(y(d))}`).join('');

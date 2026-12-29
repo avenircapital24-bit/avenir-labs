@@ -72,7 +72,7 @@ const money = v => {
   if (a >= 1000) {
     return sign + 'Rp ' + (a / 1000).toFixed(2).replace('.', ',') + ' T';
   }
-  return sign + 'Rp ' + a.toFixed(0).replace('.', ',') + ' M';
+  return sign + 'Rp ' + a.toFixed(0).replace('.', ',') + ' B';
 };
 
 const currentData = computed(() => {
@@ -101,7 +101,7 @@ const metaText = computed(() => `Net asing · ${win.value} sesi`);
 
 const rangeText = computed(() => {
   const D = currentData.value;
-  return `<b>${fmtD(D.from)} – ${fmtD(D.to)}</b><br>${D.n} emiten likuid (≥Rp1 M/hari)`;
+  return `<b>${fmtD(D.from)} – ${fmtD(D.to)}</b><br>${D.n} emiten likuid (≥Rp1 B/hari)`;
 });
 
 const aggText = computed(() => {
