@@ -271,20 +271,17 @@ class NotificationController extends Controller
                 return collect([]);
             } elseif ($targetAudience === 'Mitra & Subscriber Aktif') {
                 try {
-                    if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
-                        $subEmails = DB::table('subscribers')->whereNotNull('email')->pluck('email');
-                        $emails = $emails->merge($subEmails);
-                    }
-                    $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
-                    $emails = $emails->merge($userEmails);
+                    // Pelanggan berbayar yang masih aktif dan mitra terverifikasi, artinya sama dengan di Email Blast
+                    $emails = $emails->merge($this->emailMenurutLangganan('active'));
                 } catch (\Exception $e) {
                     \Illuminate\Support\Facades\Log::error("Email Blast error fetching active subscribers: " . $e->getMessage());
                 }
             } elseif ($targetAudience === 'User Trial') {
                 try {
-                    $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
-                    $emails = $emails->merge($userEmails);
-                } catch (\Exception $e) {}
+                    $emails = $emails->merge($this->emailMenurutLangganan('trial'));
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::error("Email Blast error fetching trial users: " . $e->getMessage());
+                }
             } else {
                 // Default / 'Semua User': Fetch all registered users & subscribers
                 try {
@@ -386,5 +383,11 @@ class NotificationController extends Controller
             'total' => count($uniqueEmails),
             'error' => null
         ];
+    }
+
+    /** 'active' = langganan berbayar yang masih berlaku dan mitra terverifikasi, 'trial' = masa coba yang masih berlaku */
+    private function emailMenurutLangganan(string $status): array
+    {
+        return array_column(app(\App\Services\Brevo\AudienceResolverService::class)->resolve('subscription_status', ['statuses' => [$status]]), 'email');
     }
 }

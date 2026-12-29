@@ -21,6 +21,8 @@ class PengisiLaporan
     /** Ruang database per file, diukur di MariaDB 10.11 dengan 110 file: 160 KB. */
     private const BYTE_PER_FILE = 165 * 1024;
     private const TANDA_PENUH = 'laporan_keuangan_isi_berhenti';
+    /** Unggahan disimpan server menurut isinya, dan sebagian besar xlsx dari IDX dikenali sebagai zip, jadi nama simpanannya berakhiran .zip. */
+    private const AKHIRAN = '/\.(xlsx|zip)$/i';
     private const NAMA = '/FinancialStatement-(\d{4})-(Tahunan|III|II|I)-([A-Z0-9]+)\.xlsx$/i';
 
     public function __construct(private DynamicFinancialStatementService $layanan) {}
@@ -39,6 +41,9 @@ class PengisiLaporan
     public function daftar(?callable $kabar = null): array
     {
         $hasil = [];
+        // Arsip yang dibuka sebelum xlsx berakhiran .zip ikut dibaca (pesannya belum menyebut "dilewati") dibuka sekali lagi.
+        DB::table('fs_fill_items')->where('sumber', 'r2')->where('status', 'selesai')->where(fn ($q) => $q->whereNull('pesan')->orWhere('pesan', 'not like', '%dilewati%'))
+            ->update(['status' => 'menunggu', 'updated_at' => now()]);
         foreach (['dokumen' => 'dariDokumen', 'unggahan' => 'dariUnggahan', 'r2' => 'dariR2', 'drive' => 'dariDrive'] as $sumber => $cara) {
             try {
                 $hasil[$sumber] = $this->{$cara}();
@@ -215,20 +220,22 @@ class PengisiLaporan
             }
             // Di dalam arsip nama filenya nama acak dari server. Yang bukan laporan keuangan (rasio, ringkasan) dilewati pembacanya.
             $asli = $this->namaAsli();
-            $n = ['ok' => 0, 'exists' => 0, 'error' => 0];
+            $n = ['ok' => 0, 'exists' => 0, 'error' => 0, 'lewat' => 0];
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $nama = basename((string) $zip->getNameIndex($i));
-                if (str_ends_with(strtolower($nama), '.xlsx')) {
+                if (preg_match(self::AKHIRAN, $nama)) {
                     if ($sebab = $this->alasanBerhenti()) {
                         return ['status' => 'berhenti', 'message' => $sebab];
                     }
                     file_put_contents($satu, $zip->getFromIndex($i));
                     $n[$masuk($satu, "r2:{$jalurR2}#{$nama}", $asli[$nama] ?? $nama)['status']]++;
+                } else {
+                    $n['lewat']++;
                 }
             }
             $zip->close();
 
-            return ['status' => 'ok', 'message' => "{$n['ok']} baru, {$n['exists']} sudah ada, {$n['error']} bukan laporan keuangan atau gagal"];
+            return ['status' => 'ok', 'message' => "{$n['ok']} baru, {$n['exists']} sudah ada, {$n['error']} bukan laporan keuangan atau gagal, {$n['lewat']} dilewati"];
         } finally {
             @unlink($tmp);
             @unlink($satu);
@@ -266,7 +273,7 @@ class PengisiLaporan
     private function dariUnggahan(): int
     {
         $folder = [Storage::disk('local')->path('financial-ratios-uploads'), storage_path('app/private/financial-ratios-uploads')];
-        $file = collect($folder)->unique()->filter(fn ($d) => is_dir($d))->flatMap(fn ($d) => glob($d . '/*.xlsx') ?: []);
+        $file = collect($folder)->unique()->filter(fn ($d) => is_dir($d))->flatMap(fn ($d) => glob($d . '/*') ?: [])->filter(fn ($f) => preg_match(self::AKHIRAN, $f));
         $asli = $this->namaAsli();
 
         return $this->catat('unggahan', $file->map(fn ($f) => [$f, $asli[basename($f)] ?? basename($f)]));
