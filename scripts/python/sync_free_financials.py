@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
 
-def _wajib_env(nama):
-    """Baca variabel environment wajib; gagal dengan pesan jelas bila kosong."""
-    nilai = os.environ.get(nama)
-    if not nilai:
-        raise SystemExit(
-            f"Variabel environment {nama} belum diisi. "
-            f"Set dulu sebelum menjalankan skrip ini."
-        )
-    return nilai
-
-
 """
 sync_free_financials.py — 0-Token Fundamental Sync Engine (TradingView Scanner + yfinance)
 Mengisi & menyelaraskan tabel `emiten_financials` dan `master_stocks` secara gratis (0 token Invezgo).
@@ -61,11 +50,16 @@ def load_env(env_path: str) -> dict:
 
 def get_db_connection(base_dir: str):
     env = load_env(os.path.join(base_dir, ".env"))
+    password = env.get("DB_PASSWORD") or os.environ.get("AVENIR_DB_PASS")
+    if not password:
+        raise SystemExit(
+            "Sandi database tak ada. Isi DB_PASSWORD di .env Laravel atau AVENIR_DB_PASS di environment."
+        )
     return pymysql.connect(
         host=env.get("DB_HOST", os.environ.get("AVENIR_DB_HOST", "127.0.0.1")),
         port=int(env.get("DB_PORT", os.environ.get("AVENIR_DB_PORT", 3306))),
         user=env.get("DB_USERNAME", os.environ.get("AVENIR_DB_USER", "root")),
-        password=env.get("DB_PASSWORD", _wajib_env("AVENIR_DB_PASS")),
+        password=password,
         database=env.get("DB_DATABASE", os.environ.get("AVENIR_DB_NAME", "db_avenir")),
         charset="utf8mb4",
         autocommit=False,

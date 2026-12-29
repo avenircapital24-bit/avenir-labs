@@ -1,15 +1,4 @@
 
-def _wajib_env(nama):
-    """Baca variabel environment wajib; gagal dengan pesan jelas bila kosong."""
-    nilai = os.environ.get(nama)
-    if not nilai:
-        raise SystemExit(
-            f"Variabel environment {nama} belum diisi. "
-            f"Set dulu sebelum menjalankan skrip ini."
-        )
-    return nilai
-
-
 """
 generate_terminal_cache.py — Engine Sinkronisasi P/E Harian & Sektor Avenir Terminal
 Menghasilkan:
@@ -48,14 +37,46 @@ def group_by_month(paths):
         if k: out.setdefault(k, []).append(p)
     return {k: sorted(v)[-1] for k, v in out.items()}
 
+def load_env(env_path):
+    env = {}
+    if os.path.exists(env_path):
+        with open(env_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                env[k.strip()] = v.strip().strip('"').strip("'")
+    return env
+
+
+def _resolve_db_config(root=None):
+    """Ambil konfigurasi DB dari .env Laravel (DB_*), lalu environment (AVENIR_DB_*).
+    Gagal dengan pesan jelas bila user/nama database/sandi tak ada."""
+    if root is None:
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    env = load_env(os.path.join(root, ".env"))
+    def pick(k_env, k_proc, default=None):
+        return env.get(k_env) or os.environ.get(k_proc, default)
+    host = pick("DB_HOST", "AVENIR_DB_HOST", "127.0.0.1")
+    port = int(pick("DB_PORT", "AVENIR_DB_PORT", "3306"))
+    user = pick("DB_USERNAME", "AVENIR_DB_USER")
+    database = pick("DB_DATABASE", "AVENIR_DB_NAME")
+    password = env.get("DB_PASSWORD") or os.environ.get("AVENIR_DB_PASS")
+    kurang = [n for n, v in [("DB_USERNAME/AVENIR_DB_USER", user),
+                             ("DB_DATABASE/AVENIR_DB_NAME", database),
+                             ("DB_PASSWORD/AVENIR_DB_PASS", password)] if not v]
+    if kurang:
+        raise SystemExit(
+            "Konfigurasi database tak lengkap: " + ", ".join(kurang) +
+            ". Isi .env Laravel (DB_*) atau environment AVENIR_DB_*."
+        )
+    return host, port, user, password, database
+
+
 def get_db_connection():
-    return pymysql.connect(
-        host=os.environ.get("AVENIR_DB_HOST", "127.0.0.1"),
-        port=int(os.environ.get("AVENIR_DB_PORT", 3306)),
-        user=os.environ.get("AVENIR_DB_USER", "user_avenir"),
-        password=_wajib_env("AVENIR_DB_PASS"),
-        database=os.environ.get("AVENIR_DB_NAME", "db_avenir_live")
-    )
+    host, port, user, password, database = _resolve_db_config()
+    return pymysql.connect(host=host, port=port, user=user, password=password, database=database)
 
 def main():
     ap = argparse.ArgumentParser(description="Pembangun Cache Valuasi & Sektor Avenir Terminal")

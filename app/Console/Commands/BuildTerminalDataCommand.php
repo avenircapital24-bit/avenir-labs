@@ -379,15 +379,18 @@ class BuildTerminalDataCommand extends Command
 
         if ($shouldRunPyCache && file_exists($pyScript)) {
             $this->info("Menjalankan skrip Python generate_terminal_cache.py...");
-            // Teruskan sandi DB dari konfigurasi Laravel ke proses anak lewat environment,
-            // supaya skrip tak perlu variabel terpisah dan sandi tak muncul di command line.
-            if (getenv("AVENIR_DB_PASS") === false) {
-                $dbPass = (string) config("database.connections." . config("database.default") . ".password");
-                if ($dbPass !== "") {
-                    putenv("AVENIR_DB_PASS=" . $dbPass);
-                }
+            // Skrip membaca konfigurasi DB dari .env Laravel sendiri. Tangkap keluaran &
+            // kode keluar supaya kegagalan terlihat; data cache lama tetap dipakai bila gagal.
+            $pyOut = [];
+            $pyRet = null;
+            exec("python3 " . escapeshellarg($pyScript) . " 2>&1", $pyOut, $pyRet);
+            if ($pyRet !== 0) {
+                $this->warn("Skrip cache Terminal gagal (kode {$pyRet}). Memakai data cache lama bila ada.");
+                \Illuminate\Support\Facades\Log::warning('generate_terminal_cache gagal', [
+                    'exit' => $pyRet,
+                    'output' => implode("\n", array_slice($pyOut, -8)),
+                ]);
             }
-            @exec("python3 " . escapeshellarg($pyScript));
         }
 
         $pythonEpsMap = [];
