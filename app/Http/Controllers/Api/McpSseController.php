@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\File;
 use Carbon\Carbon;
+use App\Services\Mcp\MarketingMcpService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -41,6 +42,147 @@ class McpSseController extends Controller
         'Infrastructures' => 'Infrastruktur',
         'Transportation & Logistic' => 'Transportasi & Logistik',
     ];
+
+    public function handleMarketingSse(Request $request)
+    {
+        if ($request->isMethod('OPTIONS')) {
+            return response('', 200, [
+                'Access-Control-Allow-Origin' => '*',
+                'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
+                'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
+            ]);
+        }
+
+        if ($authError = $this->authenticateMarketingMcp($request)) {
+            return $authError;
+        }
+
+        $sessionId = uniqid('avenir_mkt_mcp_', true);
+        $queryToken = $request->query('token');
+
+        return response()->stream(function () use ($sessionId, $queryToken) {
+            while (ob_get_level() > 0) {
+                @ob_end_flush();
+            }
+            @ini_set('zlib.output_compression', '0');
+            @ini_set('implicit_flush', '1');
+            echo ':' . str_repeat(' ', 8192) . "\n\n";
+            $messageUrl = url("/api/mcp/marketing/messages?sessionId={$sessionId}" . ($queryToken ? '&token=' . urlencode((string) $queryToken) : ''));
+            echo "event: endpoint\n";
+            echo "data: {$messageUrl}\n\n";
+            @flush();
+            for ($i = 0; $i < 30; $i++) {
+                if (connection_aborted()) {
+                    break;
+                }
+                echo ": heartbeat\n\n";
+                @flush();
+                sleep(2);
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream; charset=utf-8',
+            'Cache-Control' => 'no-cache, no-transform, private',
+            'Connection' => 'keep-alive',
+            'X-Accel-Buffering' => 'no',
+            'Access-Control-Allow-Origin' => '*',
+        ]);
+    }
+
+    public function handleMarketingMessage(Request $request)
+    {
+        $headers = [
+            'Access-Control-Allow-Origin' => '*',
+            'Access-Control-Allow-Methods' => 'GET, POST, DELETE, OPTIONS, HEAD',
+            'Access-Control-Allow-Headers' => 'Content-Type, Accept, Authorization, X-MCP-KEY, mcp-session-id, MCP-Protocol-Version',
+            'Access-Control-Expose-Headers' => 'mcp-session-id',
+            'Access-Control-Max-Age' => '86400',
+        ];
+
+        if ($request->isMethod('OPTIONS')) {
+            return response('', 200, $headers);
+        }
+
+        if ($authError = $this->authenticateMarketingMcp($request, $headers)) {
+            return $authError;
+        }
+
+        $payload = $request->json()->all();
+        if (empty($payload)) {
+            return response()->json(['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32700, 'message' => 'Parse error: Empty JSON payload']], 400, $headers);
+        }
+
+        $id = $payload['id'] ?? null;
+        $method = (string) ($payload['method'] ?? '');
+        $params = is_array($payload['params'] ?? null) ? $payload['params'] : [];
+
+        if ($id === null && str_starts_with($method, 'notifications/')) {
+            return response('', 202, $headers);
+        }
+
+        $result = match ($method) {
+            'initialize' => [
+                'protocolVersion' => $params['protocolVersion'] ?? '2024-11-05',
+                'capabilities' => ['tools' => ['listChanged' => false]],
+                'serverInfo' => ['name' => 'avenir-marketing-mcp', 'version' => '1.0.0'],
+            ],
+            'ping' => new \stdClass(),
+            'tools/list' => ['tools' => MarketingMcpService::toolsSchema()],
+            'tools/call' => (function () use ($params) {
+                $toolName = (string) ($params['name'] ?? '');
+                $args = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
+                $out = in_array($toolName, MarketingMcpService::TOOLS, true)
+                    ? app(MarketingMcpService::class)->execute($toolName, $args)
+                    : ['status' => 'error', 'message' => 'Akses ditolak: Endpoint Marketing MCP hanya mengizinkan operasi Email Marketing Brevo.'];
+                return [
+                    'content' => [[
+                        'type' => 'text',
+                        'text' => json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ]],
+                ];
+            })(),
+            default => null,
+        };
+
+        if ($result === null) {
+            return response()->json(['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => -32601, 'message' => "Method not found: {$method}"]], 200, $headers);
+        }
+
+        return response()->json(['jsonrpc' => '2.0', 'id' => $id, 'result' => $result], 200, $headers);
+    }
+
+    protected function authenticateMarketingMcp(Request $request, array $headers = []): ?\Illuminate\Http\JsonResponse
+    {
+        $expectedToken = config('services.mcp.marketing_secret') ?: env('MCP_MARKETING_SECRET_KEY');
+        if (empty($expectedToken)) {
+            $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/marketing/sse') . '"';
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => null,
+                'error' => ['code' => -32001, 'message' => 'Unauthorized: MCP_MARKETING_SECRET_KEY belum dikonfigurasi di server.'],
+            ], 401, $headers);
+        }
+
+        $candidates = array_values(array_filter(array_unique([
+            $request->bearerToken(),
+            $request->header('X-MCP-KEY'),
+            $request->header('X-API-KEY'),
+            $request->query('token'),
+            $request->header('mcp-token'),
+        ])));
+
+        foreach ($candidates as $tok) {
+            if (hash_equals((string) $expectedToken, (string) $tok) || McpOAuthController::verifyMarketingOAuthToken((string) $tok)) {
+                return null;
+            }
+        }
+
+        $headers['WWW-Authenticate'] = 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource/api/mcp/marketing/sse') . '"';
+        return response()->json([
+            'jsonrpc' => '2.0',
+            'id' => null,
+            'error' => ['code' => -32001, 'message' => 'Unauthorized: Token atau API Key MCP tidak valid.'],
+        ], 401, $headers);
+    }
 
     /**
      * Verifikasi otentikasi MCP (fail-closed jika MCP_SECRET_KEY kosong atau token tidak valid)
