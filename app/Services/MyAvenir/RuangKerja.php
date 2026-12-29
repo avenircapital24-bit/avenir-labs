@@ -88,16 +88,18 @@ class RuangKerja
         });
     }
 
-    /** Menghapus seluruh isi ruang kerja akun ini. Tesis dan catatan yang tidak bisa diubah pun ikut, karena ini hak pemiliknya. */
+    /** Menghapus seluruh isi ruang kerja akun ini. Tesis dan catatan yang tidak bisa diubah pun ikut, karena ini hak pemiliknya. Agent yang sedang dijeda tetap dijeda. */
     public function hapusSemua(): void
     {
         DB::transaction(function () {
+            $status = $this->agen()->status;
             foreach (['agen_pesan', 'agen_kejadian', 'agen_tesis', 'agen_misi', 'agen'] as $t) {
                 if ($t === 'agen_tesis') {
                     DB::table('agen_tesis_versi')->whereIn('tesis_id', DB::table('agen_tesis')->where('user_id', $this->user->getKey())->select('id'))->delete();
                 }
                 DB::table($t)->where('user_id', $this->user->getKey())->delete();
             }
+            $this->agen()->update(['status' => $status]);
         });
     }
 

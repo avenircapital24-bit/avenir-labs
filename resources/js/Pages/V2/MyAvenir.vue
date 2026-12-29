@@ -81,8 +81,8 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
 </template>
 
 <style>
-.ma { --ma-kuning: #B4691F; --ma-kuning-teks: #94520F; --nav: 66px; --kepala: 58px; --tab: 0px; max-width: 1440px; margin: 0 auto; border-inline: 1px solid var(--brand-border); background: var(--brand-paper); color: var(--brand-ink); font-size: 13.5px; }
-html[data-theme=dark] .ma { --ma-kuning: #D08A3C; --ma-kuning-teks: #E3A760; }
+.ma { --ma-kuning: #B4691F; --ma-kuning-teks: #94520F; --ma-lencana: #94520F; --ma-lencana-teks: #FFFFFF; --nav: 66px; --kepala: 58px; --tab: 0px; max-width: 1440px; margin: 0 auto; border-inline: 1px solid var(--brand-border); background: var(--brand-paper); color: var(--brand-ink); font-size: 13.5px; }
+html[data-theme=dark] .ma { --ma-kuning: #D08A3C; --ma-kuning-teks: #E3A760; --ma-lencana: #D08A3C; --ma-lencana-teks: #0B120D; }
 .ma h2 { display: flex; align-items: center; font-size: 15px; font-weight: 720; letter-spacing: -.015em; }
 
 .ma button { min-height: 32px; padding: 4px 11px; border: 1px solid var(--brand-border); border-radius: 6px; background: var(--brand-surface); font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--brand-ink); cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
@@ -132,7 +132,7 @@ html[data-theme=dark] .ma { --ma-kuning: #D08A3C; --ma-kuning-teks: #E3A760; }
   .ma .tab { position: sticky; top: var(--nav); z-index: 20; height: var(--tab); display: flex; overflow-x: auto; border-bottom: 1px solid var(--brand-border); background: var(--brand-paper); scrollbar-width: none; }
   .ma .tab button { flex: 1 0 auto; min-height: 42px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font-size: 13px; color: var(--brand-muted); }
   .ma .tab button[aria-current] { border-bottom-color: var(--brand-accent); color: var(--brand-ink); font-weight: 700; }
-  .ma .jumlah { display: inline-block; min-width: 17px; margin-left: 5px; padding: 0 4px; border-radius: 9px; background: var(--ma-kuning); font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; color: #fff; }
+  .ma .jumlah { display: inline-block; min-width: 17px; margin-left: 5px; padding: 0 4px; border-radius: 9px; background: var(--ma-lencana); font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; color: var(--ma-lencana-teks); }
   .ma [data-bagian] { display: none; }
   .ma[data-tab=agent] [data-bagian=agent], .ma[data-tab=misi] [data-bagian=misi], .ma[data-tab=tesis] [data-bagian=tesis], .ma[data-tab=data] [data-bagian=data], .ma[data-tab=aktivitas] [data-bagian=aktivitas] { display: block; }
   .ma .panggung { height: clamp(110px, 21dvh, 210px); }

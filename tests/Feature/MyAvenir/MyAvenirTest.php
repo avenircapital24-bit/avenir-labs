@@ -182,6 +182,53 @@ class MyAvenirTest extends TestCase
         $this->assertSame(1, TesisVersi::count());
     }
 
+    public function test_hapus_memori_tidak_menyalakan_agent_yang_dijeda(): void
+    {
+        $this->kirim($this->a, '/status', ['status' => 'jeda'])->assertOk();
+        $this->assertSame('jeda', $this->kirim($this->a, '/', ['yakin' => true], 'delete')->assertOk()->json('agen.status'));
+    }
+
+    /** Tanpa nilai bawaan, migrasinya berhenti di tengah pada MariaDB dengan explicit_defaults_for_timestamp=OFF */
+    public function test_waktu_dibuat_punya_nilai_bawaan(): void
+    {
+        foreach (['agen_tesis_versi', 'agen_kejadian', 'agen_pesan'] as $t) {
+            $this->assertNotNull(collect(Schema::getColumns($t))->firstWhere('name', 'created_at')['default'], $t);
+        }
+    }
+
+    public function test_migrasi_bisa_dilanjutkan_sesudah_berhenti_di_tengah(): void
+    {
+        $m = require database_path('migrations/2026_12_29_170000_create_my_avenir_tables.php');
+        $bentuk = fn () => array_map(fn ($t) => [Schema::getColumns($t), collect(Schema::getIndexes($t))->sortBy('name')->values()->all(), collect(Schema::getForeignKeys($t))->sortBy('columns')->values()->all()],
+            ['agen', 'agen_misi', 'agen_tesis', 'agen_tesis_versi', 'agen_kejadian', 'agen_pesan']);
+        $utuh = $bentuk();
+
+        // Sisa percobaan yang gagal: tabel pertama sudah berisi tapi belum punya kunci, dua tabel terakhir belum ada
+        foreach (['agen_pesan', 'agen_kejadian', 'agen'] as $t) {
+            Schema::drop($t);
+        }
+        Schema::create('agen', function ($t) {
+            $t->id();
+            $t->uuid('user_id');
+            $t->string('status', 10)->default('aktif');
+            $t->timestamps();
+        });
+        DB::table('agen')->insert(['user_id' => $this->a->id, 'status' => 'jeda']);
+
+        $m->up();
+        $this->assertEquals($utuh, $bentuk());
+        $this->assertSame('jeda', DB::table('agen')->where('user_id', $this->a->id)->value('status'));
+
+        $m->up(); // dijalankan dua kali tidak mengubah apa pun
+        $this->assertEquals($utuh, $bentuk());
+        $this->assertSame(1, DB::table('agen')->count());
+
+        $m->down();
+        $this->assertFalse(Schema::hasTable('agen'));
+        $m->up();
+        $this->assertEquals($utuh, $bentuk());
+    }
+
     // Misi
 
     public function test_misi_menunggu_persetujuan_dan_urutan_statusnya_dijaga(): void
