@@ -30,6 +30,16 @@ def test_helper_gagal_jelas():
     else:
         raise AssertionError("tidak melempar SystemExit saat env kosong")
 
+
+def test_pemanggil_php_teruskan_dari_config():
+    # BuildTerminalDataCommand harus mengisi AVENIR_DB_PASS dari config Laravel
+    # (bukan di baris perintah) sebelum menjalankan skrip Python.
+    cmd = (pathlib.Path(__file__).resolve().parents[2]
+           / "app/Console/Commands/BuildTerminalDataCommand.php").read_text()
+    assert 'putenv("AVENIR_DB_PASS="' in cmd, "caller tidak meneruskan sandi lewat environment"
+    assert 'config("database.connections.' in cmd, "caller tidak membaca dari config Laravel"
+    assert 'AVENIR_DB_PASS=" . $dbPass' not in cmd.replace('putenv("AVENIR_DB_PASS=" . $dbPass)', ''), "sandi tak boleh di command line"
+
 if __name__ == "__main__":
-    test_tanpa_sandi_bawaan(); test_helper_gagal_jelas()
+    test_tanpa_sandi_bawaan(); test_helper_gagal_jelas(); test_pemanggil_php_teruskan_dari_config()
     print("OK: kedua tes regresi lolos")

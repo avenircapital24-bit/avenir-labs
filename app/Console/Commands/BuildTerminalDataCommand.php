@@ -379,6 +379,14 @@ class BuildTerminalDataCommand extends Command
 
         if ($shouldRunPyCache && file_exists($pyScript)) {
             $this->info("Menjalankan skrip Python generate_terminal_cache.py...");
+            // Teruskan sandi DB dari konfigurasi Laravel ke proses anak lewat environment,
+            // supaya skrip tak perlu variabel terpisah dan sandi tak muncul di command line.
+            if (getenv("AVENIR_DB_PASS") === false) {
+                $dbPass = (string) config("database.connections." . config("database.default") . ".password");
+                if ($dbPass !== "") {
+                    putenv("AVENIR_DB_PASS=" . $dbPass);
+                }
+            }
             @exec("python3 " . escapeshellarg($pyScript));
         }
 
