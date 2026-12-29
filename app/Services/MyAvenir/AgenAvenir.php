@@ -191,7 +191,7 @@ class AgenAvenir extends AgenContoh
             }
             $x = $d['sesi'][$p['seri']];
 
-            return ($p['jenis'] === 'flow_beli' ? $x > 0 : $x < 0) ? [DataAvenir::PELAKU[$p['seri']]." $kode ".self::bersih($x), $d, 'flow'] : null;
+            return $x !== null && ($p['jenis'] === 'flow_beli' ? $x > 0 : $x < 0) ? [DataAvenir::PELAKU[$p['seri']]." $kode ".self::bersih($x), $d, 'flow'] : null;
         }
         if (isset($p['seri'])) {
             $x = $this->makro->satu($p['seri']);
@@ -271,7 +271,7 @@ class AgenAvenir extends AgenContoh
         return [$s.($d['catatan'] ? ' '.$d['catatan'] : ''), $d];
     }
 
-    /** Net tiga pelaku di sesi terakhir, dari hitungan Flow Terminal. Bacaan Smart Money-nya dihitung di layar, jadi tidak diulang di sini. */
+    /** Net tiga pelaku di sesi terakhir dari semua pasar, sama dengan hitungan Flow Terminal. Bacaan Smart Money-nya dihitung di layar, jadi tidak diulang di sini. */
     private function arus(string $kode): array
     {
         $d = $this->asli->flow($kode);
@@ -280,8 +280,8 @@ class AgenAvenir extends AgenContoh
         }
         $s = $d['sesi'];
 
-        return ["Flow $kode ".DataAvenir::tanggal($d['tanggal']).': '.($s['broker'] ? "big money {$this->bersih($s['n'])} ({$s['broker']} broker)" : 'tidak ada transaksi big money')
-            .", broker institusi asing {$this->bersih($s['as'])}, broker ritel {$this->bersih($s['ri'])}. Bacaan Smart Money dan daftar brokernya ada di bagian Flow.", $d];
+        return ["Flow $kode ".DataAvenir::tanggal($d['tanggal']).", semua pasar termasuk nego: big money {$this->bersih($s['n'])}".($s['broker'] ? " ({$s['broker']} broker)" : '')
+            .", broker asing {$this->bersih($s['as'])}, broker ritel {$this->bersih($s['ri'])}. Bacaan Smart Money dan daftar brokernya ada di bagian Flow.", $d];
     }
 
     /** Judul dan tanggalnya saja. Isi tulisannya tidak diringkas di sini, supaya hak aksesnya tetap diperiksa di halamannya. */
@@ -298,8 +298,11 @@ class AgenAvenir extends AgenContoh
         return ['Avenir sudah menerbitkan '.implode(' dan ', array_map(fn ($j) => ($n[$j] >= DataRiset::MAKS ? 'sedikitnya ' : '').$n[$j].' '.mb_strtolower($j), array_keys($n)))." soal $kode. Yang terbaru \"{$x['judul']}\"".($x['tanggal'] ? " ({$x['tanggal']})" : '').', dari '.$x['penulis'].'. Daftarnya ada di bagian Riset.'.$ekor, $d];
     }
 
-    private static function bersih(float $x): string
+    private static function bersih(?float $x): string
     {
+        if ($x === null) {
+            return 'tidak ada transaksi';
+        }
         if ($x == 0) {
             return 'seimbang';
         }

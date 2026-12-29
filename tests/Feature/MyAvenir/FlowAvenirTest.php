@@ -110,8 +110,8 @@ class FlowAvenirTest extends CmsTestCase
     public static function soal(): array
     {
         return [
-            ['Bagaimana flow SIDO?', 'Flow SIDO 28 Des 2026: big money beli bersih Rp8 B (1 broker), broker institusi asing beli bersih Rp8 B, broker ritel jual bersih Rp8 B', 'flow'],
-            ['asing jual berapa di sido', 'broker institusi asing beli bersih Rp8 B', 'flow'],
+            ['Bagaimana flow SIDO?', 'Flow SIDO 28 Des 2026, semua pasar termasuk nego: big money beli bersih Rp8 B (1 broker), broker asing beli bersih Rp8 B, broker ritel jual bersih Rp8 B', 'flow'],
+            ['asing jual berapa di sido', 'broker asing beli bersih Rp8 B', 'flow'],
             ['bandarnya akumulasi?', 'big money beli bersih', 'flow'],
             ['Flow KLBF gimana', 'KLBF. Data brokernya belum ada', null],
             ['asing masuk, sebaiknya beli?', 'tidak memberi ajakan', null],
@@ -125,13 +125,47 @@ class FlowAvenirTest extends CmsTestCase
     public function test_misi_flow_dicek_sekali_per_tanggal_data(): void
     {
         $id = $this->mulai('Pantau SIDO, kabari kalau big money jual bersih atau ritel jual bersih');
-        $this->assertSame(['Big money jual bersih di sesi terakhir', 'Broker ritel jual bersih di sesi terakhir'], $this->kirim($this->admin, '/keadaan', cara: 'get')->json('misi.0.pemicu'));
+        $this->assertSame(['Big money jual bersih di sesi terakhir, semua pasar', 'Broker ritel jual bersih di sesi terakhir, semua pasar'], $this->kirim($this->admin, '/keadaan', cara: 'get')->json('misi.0.pemicu'));
         foreach ([1, 2] as $_) {
             $a = collect($this->kirim($this->admin, "/misi/$id/periksa")->assertOk()->json('kejadian'))->where('alert', true);
             $this->assertSame(['Broker ritel SIDO jual bersih Rp8 B'], $a->pluck('judul')->all());
         }
         $id = $this->mulai('Pantau KLBF, kabari kalau big money jual bersih');
         $this->assertStringContainsString('Belum bisa dicek: KLBF. Data brokernya belum ada', json_encode($this->kirim($this->admin, "/misi/$id/periksa")->json('kejadian')));
+    }
+
+    private function broker(string $kode, string $broker, ?string $pasar, float $beli, float $jual): void
+    {
+        DB::table('broker_summaries')->insert(['kode' => $kode, 'date' => '2026-12-28', 'market' => $pasar, 'broker_code' => $broker, 'buy_value' => $beli, 'sell_value' => $jual, 'buy_lot' => $beli / 5e4, 'sell_lot' => $jual / 5e4, 'buy_freq' => $beli ? 5 : 0, 'sell_freq' => $jual ? 5 : 0]);
+        $this->semula = $this->isiSitus();
+    }
+
+    /** Di pasar reguler asing beli dan ritel jual. Dengan nego dan tunai arahnya berbalik, dan itu yang tampil di panel. */
+    public function test_nego_ikut_dihitung_seperti_di_panel(): void
+    {
+        $this->broker('SIDO', 'BK', 'NG', 0, 50e9);
+        $this->broker('SIDO', 'XL', 'NG', 20e9, 0);
+        $this->broker('SIDO', 'XL', 'TN', 5e9, 0);
+        $x = $this->tanya('Bagaimana flow SIDO?')['isi'];
+        $this->assertStringContainsString('broker asing jual bersih Rp42 B, broker ritel beli bersih Rp17 B', $x);
+        $this->assertStringContainsString('semua pasar termasuk nego', $x);
+
+        $id = $this->mulai('Pantau SIDO, kabari kalau asing beli bersih, asing jual bersih, ritel beli bersih, atau ritel jual bersih');
+        $a = collect($this->kirim($this->admin, "/misi/$id/periksa")->assertOk()->json('kejadian'))->where('alert', true);
+        $this->assertEqualsCanonicalizing(['Broker asing SIDO jual bersih Rp42 B', 'Broker ritel SIDO beli bersih Rp17 B'], $a->pluck('judul')->all());
+    }
+
+    public function test_hari_yang_cuma_punya_nego_dan_kelompok_tanpa_transaksi(): void
+    {
+        $this->broker('KLBF', 'CC', 'NG', 0, 9e9);
+        $this->assertStringContainsString('broker asing tidak ada transaksi, broker ritel tidak ada transaksi', $this->tanya('Bagaimana flow KLBF?')['isi']);
+        $id = $this->mulai('Pantau KLBF, kabari kalau asing jual bersih atau ritel beli bersih');
+        $this->assertEmpty(collect($this->kirim($this->admin, "/misi/$id/periksa")->assertOk()->json('kejadian'))->where('alert', true)->all());
+
+        $this->broker('KLBF', 'AK', 'NG', 0, 16.8e9);
+        $this->assertStringContainsString('broker asing jual bersih Rp16,8 B, broker ritel tidak ada transaksi', $this->tanya('Bagaimana flow KLBF?')['isi']);
+        $this->broker('KLBF', 'XL', 'NG', 4e9, 4e9);
+        $this->assertStringContainsString('broker ritel seimbang', $this->tanya('Bagaimana flow KLBF?')['isi']);
     }
 
     public function test_rata_rata_sama_dengan_garis_di_grafik_terminal(): void
