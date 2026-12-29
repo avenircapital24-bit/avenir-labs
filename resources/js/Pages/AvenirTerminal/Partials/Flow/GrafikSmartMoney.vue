@@ -170,7 +170,7 @@ const HARI = { beli: ['net beli', HIJAU], jual: ['net jual', MERAH], seimbang: [
 const isi = computed(() => {
   const b = baris.value[tunjuk.value]; if (!b) return null;
   const { P } = props.hasil, T = props.lapisan, { i, r } = b, lalu = P.c[i - 1], beda = lalu > 0 ? P.c[i] / lalu - 1 : null, naik = P.c[i] >= (P.o[i] > 0 ? P.o[i] : lalu ?? P.c[i]);
-  const ohlc = { naik, isi: [['O', P.o[i]], ['H', P.h[i]], ['L', P.l[i]], ['C', P.c[i]]].map(([n, v]) => [n, v > 0 ? angka(v) : '-']), beda: beda == null ? '' : persenTanda(beda, 2), turun: beda < 0 }, volume = ['Volume', `${ringkas(P.vol[i])} lot`, null];
+  const ohlc = { naik, isi: [['O', P.o[i]], ['H', P.tanpa.has(P.d[i]) ? 0 : P.h[i]], ['L', P.tanpa.has(P.d[i]) ? 0 : P.l[i]], ['C', P.c[i]]].map(([n, v]) => [n, v > 0 ? angka(v) : '-']), beda: beda == null ? '' : persenTanda(beda, 2), turun: beda < 0 }, volume = ['Volume', `${ringkas(P.vol[i])} lot`, null];
   if (!r) return { d: b.d, ohlc, baris: [volume, ['Data broker', 'kosong', null]] };
   return { d: b.d, ohlc, baris: [
     volume,

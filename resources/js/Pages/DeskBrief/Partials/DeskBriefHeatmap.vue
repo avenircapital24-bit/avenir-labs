@@ -54,6 +54,7 @@
         <span class="breadth-down">▼ {{ breadthStats.down }} Emiten Turun</span>
         <span v-if="breadthStats.flat > 0" class="breadth-flat">{{ breadthStats.flat }} Tetap</span>
         <span class="breadth-up">▲ {{ breadthStats.up }} Emiten Naik</span>
+        <span style="color:var(--muted);font-size:10.5px;margin-left:6px">&middot; seluruh {{ breadthStats.up + breadthStats.down + breadthStats.flat }} emiten (1H)</span>
       </div>
       <span id="stmapScale" class="scale-bar"></span>
     </div>

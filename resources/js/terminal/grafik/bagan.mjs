@@ -345,7 +345,10 @@ export function buatBagan(kanvas, opsi = {}) {
     const q = letak(e), sentuh = e.pointerType !== 'mouse'; cancelAnimationFrame(luncur); jari.set(e.pointerId, q);
     try { kanvas.setPointerCapture(e.pointerId); } catch { /* penunjuk sudah lepas */ }
     if (jari.size === 2) {
-      clearTimeout(tahan); if (S.objDrag) S.objDrag = null; if (mode === 'gambar') { S.drawing = null; } S.cross = null;
+      clearTimeout(tahan); S.cross = null;
+      // jari kedua datang: gambar yang sedang digeser disimpan di tempat terakhirnya, dan titik yang sudah dipasang tidak hilang
+      const geser = S.objDrag?.geser; S.objDrag = null; if (geser) ubahGambar('edit');
+      if (mode === 'gambar' && !mula?.lanjut) S.drawing = null;
       const [a, b] = [...jari.values()]; mode = 'cubit'; mula = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, i0: S.i0, i1: S.i1 }; return draw();
     }
     if (jari.size > 2) return;
@@ -460,7 +463,7 @@ export function buatBagan(kanvas, opsi = {}) {
     ubahPilihan(o) { const g = S.draws[S.sel]; if (o.color) S.color = o.color; if (o.w) S.w = o.w; if (!g) return; Object.assign(g, o); if (!g.lock) delete g.lock; ubahGambar('edit'); },
     deleteSelected: hapusPilihan,
     clearDraws() { S.draws = []; S.drawing = null; S.sel = null; ubahGambar('clear'); },
-    setDraws(d) { const baru = Array.isArray(d) ? d : [], sama = JSON.stringify(baru) === JSON.stringify(S.draws); S.draws = baru; S.drawing = null; S.objDrag = null; if (!sama) { S.sel = null; mulaiRiwayat(); } else if (pos < 0) mulaiRiwayat(); draw(); },
+    setDraws(d) { const baru = Array.isArray(d) ? d : [], sama = JSON.stringify(baru) === JSON.stringify(S.draws); S.draws = baru; if (!sama) S.objDrag = null; if (!sama) { S.sel = null; mulaiRiwayat(); } else if (pos < 0) mulaiRiwayat(); draw(); },
     draws: () => S.draws, selected: () => S.sel, lepasPilihan() { S.sel = null; S.drawing = null; S.objDrag = null; draw(); },
     undo: () => langkah(-1), redo: () => langkah(1), mulaiRiwayat, aturSentuh: () => aturAlat(S.tool),
     perbesar: f => perbesar(f, lebarPlot() * 0.7),

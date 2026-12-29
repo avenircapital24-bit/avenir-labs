@@ -920,25 +920,6 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
         <span class="kchip">Quality + dividend</span>
       </div>
     </div>
-    <div class="macros">
-      <div 
-        class="macro" 
-        v-for="m in brief.macroCards" 
-        :key="m.title"
-        :data-metric="m.key"
-        @click="openMacroModal(m.key)"
-      >
-        <div class="l">
-          <div class="k"><span class="ic"></span>{{ $formatEditorialTitle(m.title) }} &middot; {{ m.status }}</div>
-          <div class="s">{{ m.desc }}</div>
-        </div>
-        <div class="r">
-          <span class="macro-warn" v-if="m.warn" :title="m.warnTitle || 'Ada gap data di histori'">!</span>
-          <div class="v">{{ m.value }}</div>
-          <span class="macro-chev">›</span>
-        </div>
-      </div>
-    </div>
   </div>
 
   <!-- Modal histori lengkap Key Drivers -->
@@ -1116,7 +1097,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
       <div class="oalbl">Other Assets <span style="color:var(--faint);font-weight:600;letter-spacing:0;text-transform:none">&middot; tanggal per baris</span></div>
       <div class="oa">
         <div v-for="s in otherSnapshots" :key="s.symbol">
-          <div class="k">{{ s.symbol }}</div>
+          <div class="k">{{ s.symbol }} <span v-if="s.date" style="color:var(--faint);font-weight:500;font-size:10px">{{ s.date.slice(5) }}</span></div>
           <!-- <div class="v">{{ s.value ?? s.price }}</div> -->
           <div class="c" :class="parseFloat(s.change) > 0 ? 'pos' : (parseFloat(s.change) < 0 ? 'neg' : 'amb')">{{ s.change }}</div>
         </div>
@@ -1336,7 +1317,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
   padding: 12px 14px;
   margin: 0 0 10px;
   display: grid;
-  grid-template-columns: minmax(0, 220px) minmax(0, 1fr) minmax(0, 340px) !important;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr) !important;
   gap: 18px;
   position: relative;
   overflow: hidden;

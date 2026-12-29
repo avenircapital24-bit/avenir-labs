@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use App\Models\MarketSnapshot;
 use App\Models\ForeignFlowDaily;
 use App\Models\StockPrice;
+use App\Services\Harga\TulisHargaEod;
 
 /**
  * Re-populate TOP_MOVERS, stock_prices.foreign_net, dan foreign_flow_daily
@@ -17,6 +18,7 @@ class RebuildForeignFlowCommand extends Command
 {
     protected $signature   = 'deskbrief:rebuild-foreign-flow
                                 {--date= : Tanggal spesifik (Y-m-d). Jika kosong, proses semua yang ada.}
+                                {--hari= : Hanya direktori sekian hari terakhir. Dipakai jadwal harian.}
                                 {--dry-run : Hanya tampilkan apa yang akan diproses tanpa menyimpan.}';
     protected $description = 'Rebuild foreign flow data (TOP_MOVERS, stock_prices, foreign_flow_daily) dari CSV yang ada di python_bridge';
 
@@ -25,6 +27,7 @@ class RebuildForeignFlowCommand extends Command
         $bridgeDir  = storage_path('app/python_bridge');
         $targetDate = $this->option('date');
         $dryRun     = $this->option('dry-run');
+        $sejak      = $this->option('hari') !== null ? TulisHargaEod::sejak((int) $this->option('hari')) : null;
 
         // Scan semua direktori mb_*
         $dirs = glob($bridgeDir . '/mb_*', GLOB_ONLYDIR);
@@ -51,6 +54,10 @@ class RebuildForeignFlowCommand extends Command
                 continue;
             }
 
+            if (!$targetDate && $sejak && $date < $sejak) {
+                continue;
+            }
+
             $csvPath = $dir . '/market_breadth_stock_detail.csv';
             if (!file_exists($csvPath)) {
                 $this->warn("  [SKIP] {$date}: CSV tidak ditemukan di {$dir}");
@@ -60,7 +67,7 @@ class RebuildForeignFlowCommand extends Command
 
             $this->info("Processing {$date}...");
             $result = $this->processCsv($date, $csvPath, $dryRun);
-            $this->line("  ✓ net_buy={$result['net_buy']}, net_sell={$result['net_sell']}, flow_emiten={$result['flow_upserts']}");
+            $this->line("  ✓ net_buy={$result['net_buy']}, net_sell={$result['net_sell']}, flow_emiten={$result['flow_upserts']}, harga dipertahankan={$result['dipertahankan']}");
             $processed++;
         }
 
@@ -82,7 +89,7 @@ class RebuildForeignFlowCommand extends Command
 
         if (($handle = fopen($csvPath, 'r')) === false) {
             $this->error("  Tidak bisa membuka file: {$csvPath}");
-            return ['net_buy' => 0, 'net_sell' => 0, 'flow_upserts' => 0];
+            return ['net_buy' => 0, 'net_sell' => 0, 'flow_upserts' => 0, 'dipertahankan' => 0];
         }
 
         $header = fgetcsv($handle);
@@ -94,6 +101,9 @@ class RebuildForeignFlowCommand extends Command
             $symbol = trim($data['symbol']);
             if (empty($symbol) || !isset($data['return_pct'])) continue;
 
+            // Kolom yang tidak ada atau kosong di CSV tetap null, bukan 0, supaya tidak menimpa angka yang sudah tersimpan
+            $angka = fn(string $k) => isset($data[$k]) && is_numeric($data[$k]) ? (float)$data[$k] : null;
+
             $pct   = (float)$data['return_pct'] * 100;
             $fBuy  = (float)($data['foreign_buy']  ?? 0);
             $fSell = (float)($data['foreign_sell'] ?? 0);
@@ -101,18 +111,26 @@ class RebuildForeignFlowCommand extends Command
                      ? (float)$data['foreign_net']
                      : ($fBuy - $fSell);
 
+            $rawOpen = isset($data['open']) && is_numeric($data['open']) ? (float)$data['open'] : (isset($data['open_price']) && is_numeric($data['open_price']) ? (float)$data['open_price'] : 0);
+            $rawHigh = isset($data['high']) && is_numeric($data['high']) ? (float)$data['high'] : 0;
+            $rawLow  = isset($data['low']) && is_numeric($data['low']) ? (float)$data['low'] : 0;
+            ['open' => $openVal, 'high' => $highVal, 'low' => $lowVal] = \App\Imports\StockSummaryImport::normalizeOhlc($rawOpen, $rawHigh, $rawLow);
+
             $priceUpserts[$symbol] = [
                 'kode'          => $symbol,
                 'date'          => $date,
+                'open'          => $openVal,
+                'high'          => $highVal,
+                'low'           => $lowVal,
                 'close'         => (float)($data['close']    ?? 0),
-                'last_price'    => (float)($data['previous'] ?? 0),
-                'volume'        => (int)($data['volume']     ?? 0),
-                'value'         => (float)($data['trading_value'] ?? 0),
-                'frequency'     => (int)($data['frequency']  ?? 0),
-                'listed_shares' => (isset($data['listed_shares']) && $data['listed_shares'] !== '') ? (int)$data['listed_shares'] : 0,
-                'foreign_buy'   => (int)$fBuy,
-                'foreign_sell'  => (int)$fSell,
-                'foreign_net'   => (int)$fNet,
+                'last_price'    => $angka('previous'),
+                'volume'        => $angka('volume'),
+                'value'         => $angka('trading_value'),
+                'frequency'     => $angka('frequency'),
+                'listed_shares' => $angka('listed_shares'),
+                'foreign_buy'   => $angka('foreign_buy'),
+                'foreign_sell'  => $angka('foreign_sell'),
+                'foreign_net'   => $angka('foreign_net') ?? ($angka('foreign_buy') !== null && $angka('foreign_sell') !== null ? $fNet : null),
                 'source'        => 'ringkasan_saham',
                 'price_type'    => 'close',
             ];
@@ -145,26 +163,10 @@ class RebuildForeignFlowCommand extends Command
         }
         fclose($handle);
 
+        $dipertahankan = 0;
         if (!$dryRun) {
-            // Update or insert stock_prices dengan foreign columns
-            if (!empty($priceUpserts)) {
-                foreach ($priceUpserts as $row) {
-                    \DB::table('stock_prices')->updateOrInsert(
-                        ['kode' => $row['kode'], 'date' => $row['date']],
-                        $row
-                    );
-                }
-            }
-
-            // Update or insert foreign_flow_daily
-            if (!empty($flowUpserts)) {
-                foreach ($flowUpserts as $row) {
-                    \DB::table('foreign_flow_daily')->updateOrInsert(
-                        ['date' => $row['date'], 'kode' => $row['kode']],
-                        $row
-                    );
-                }
-            }
+            // Harga yang sudah disesuaikan dan angka yang tidak ada di CSV tidak ditimpa
+            $dipertahankan = count(app(TulisHargaEod::class)->simpan($date, $priceUpserts, $flowUpserts)['dipertahankan']);
         }
 
         // Build TOP_MOVERS payload
@@ -218,6 +220,7 @@ class RebuildForeignFlowCommand extends Command
             'net_buy'      => count($netBuy),
             'net_sell'     => count($netSell),
             'flow_upserts' => count($flowUpserts),
+            'dipertahankan' => $dipertahankan,
         ];
     }
 

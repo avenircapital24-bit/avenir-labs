@@ -100,9 +100,7 @@ class ReprocessMissingEodCommand extends Command
                         $high  = (float)($mapped['tertinggi'] ?? $mapped['high'] ?? 0);
                         $low   = (float)($mapped['terendah'] ?? $mapped['low'] ?? 0);
 
-                        $finalOpen = $open > 0 ? $open : ($prev > 0 ? $prev : $close);
-                        $finalHigh = $high > 0 ? max($high, $close, $finalOpen) : max($close, $finalOpen);
-                        $finalLow  = $low  > 0 ? min($low, $close, $finalOpen)  : min($close, $finalOpen);
+                        ['open' => $finalOpen, 'high' => $finalHigh, 'low' => $finalLow] = \App\Imports\StockSummaryImport::normalizeOhlc($open, $high, $low);
 
                         $fBuy  = (float)($mapped['foreign_buy'] ?? 0);
                         $fSell = (float)($mapped['foreign_sell'] ?? 0);

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
+use App\Services\Harga\KisaranHarga;
 use Illuminate\Support\Facades\Cache;
 
 class AvenirTerminalFlowService
@@ -152,7 +153,7 @@ class AvenirTerminalFlowService
             ->selectRaw('COUNT(*) as n, MAX(date) as akhir')->first();
         // Jumlahnya ikut dibaca supaya koreksi harga lama juga langsung terlihat, bukan cuma baris baru.
         $harga = DB::table('stock_prices')->whereIn('kode', $this->varian($code))
-            ->selectRaw('COUNT(*) as n, MAX(date) as akhir, SUM(close) as c, SUM(volume) as v, SUM(value) as r, SUM(foreign_buy) as fb, SUM(foreign_sell) as fs')->first();
+            ->selectRaw('COUNT(*) as n, MAX(date) as akhir, SUM(open) as o, SUM(high) as h, SUM(low) as l, SUM(close) as c, SUM(volume) as v, SUM(value) as r, SUM(foreign_buy) as fb, SUM(foreign_sell) as fs')->first();
 
         return [(int) ($broker->n ?? 0), $broker->akhir ?? null, array_values((array) $harga),
             Cache::get("avenir_flow_versi_{$code}")];
@@ -426,13 +427,19 @@ class AvenirTerminalFlowService
             })
             ->take(-self::SESI_HARGA)->values();
 
-        $h = ['d' => [], 'o' => [], 'h' => [], 'l' => [], 'c' => [], 'vol' => [], 'val' => [], 'fb' => [], 'fs' => []];
+        $h = ['d' => [], 'o' => [], 'h' => [], 'l' => [], 'c' => [], 'vol' => [], 'val' => [], 'fb' => [], 'fs' => [], 'tanpa' => []];
+        $hariBuatan = KisaranHarga::hariBuatan();
         foreach ($baris as $r) {
             $h['d'][] = substr((string) $r->date, 0, 10);
-            // Harga pembukaan, tertinggi, atau terendah yang tidak masuk akal diganti penutupan.
-            $wajar = $r->high >= max($r->open, $r->close) && $r->low > 0 && $r->open > 0 && $r->low <= min($r->open, $r->close);
-            foreach (['o' => 'open', 'h' => 'high', 'l' => 'low'] as $x => $kolom) {
-                $h[$x][] = (float) ($wajar ? $r->$kolom : $r->close);
+            // Tertinggi atau terendah yang tidak masuk akal dianggap tidak ada: kisarannya jadi penutupan saja dan tanggalnya
+            // dicatat di `tanpa`. Pembukaan yang kosong dikirim 0, tertinggi dan terendahnya tetap dipakai.
+            $x = KisaranHarga::baris($r, $hariBuatan);
+            $kisaran = ! $x['tanpa_kisaran'] && $r->high >= $r->close && $r->low <= $r->close;
+            $h['o'][] = $kisaran && ! $x['tanpa_buka'] && $r->open <= $r->high && $r->open >= $r->low ? $x['open'] : 0.0;
+            $h['h'][] = $kisaran ? (float) $r->high : (float) $r->close;
+            $h['l'][] = $kisaran ? (float) $r->low : (float) $r->close;
+            if (! $kisaran) {
+                $h['tanpa'][] = substr((string) $r->date, 0, 10);
             }
             $h['c'][] = (float) $r->close;
             $volume = $r->volume > 0 ? $r->volume : $broker[substr((string) $r->date, 0, 10)][0] ?? 0;

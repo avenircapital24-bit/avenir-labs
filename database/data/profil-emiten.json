@@ -1689,6 +1689,119 @@
    ],
    "dicek": "2026-12-24"
   },
+  "ACES": {
+   "sumber": [
+    {
+     "id": "SITUS",
+     "judul": "Situs perusahaan",
+     "tahun": 2026,
+     "per": "2026-12-26",
+     "url": "https://ahi.id/en/about-us"
+    }
+   ],
+   "satuan_aset": null,
+   "ringkasan": "Aspirasi Hidup Indonesia menjalankan jaringan toko perlengkapan rumah dan gaya hidup bermerek AZKO. Grup ini juga punya toko mainan Toys Kingdom dan bagian di toko daring ruparupa.",
+   "fakta": {
+    "nama": {
+     "nilai": "PT Aspirasi Hidup Indonesia Tbk",
+     "sumber": "SITUS",
+     "hlm": "Situs, tentang kami"
+    },
+    "alamat": {
+     "nilai": "Jl. Puri Kencana No. 1, Kembangan Selatan, Kembangan, Jakarta Barat 11610",
+     "sumber": "SITUS",
+     "hlm": "Situs, tentang kami"
+    },
+    "telepon": {
+     "nilai": "+62 21 582 8282",
+     "sumber": "SITUS",
+     "hlm": "Situs, tentang kami"
+    },
+    "situs": {
+     "nilai": "ahi.id",
+     "sumber": "SITUS",
+     "hlm": "Situs, tentang kami"
+    },
+    "tanggal_pencatatan": {
+     "nilai": "2007-11-06",
+     "sumber": "SITUS",
+     "hlm": "Situs, tentang kami"
+    }
+   },
+   "orang": [],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Toys Games Indonesia",
+     "kegiatan": "Toko mainan (Toys Kingdom)",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "SITUS",
+     "hlm": "Situs, tentang kami",
+     "status": "aktif",
+     "catatan": "Persen tidak tercetak di situs"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Kawan Lama Inovasi",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "SITUS",
+     "hlm": "Situs, tentang kami",
+     "status": "aktif",
+     "catatan": "Persen tidak tercetak di situs"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Krisna Aspirasi Sejahtera",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "SITUS",
+     "hlm": "Situs, tentang kami",
+     "status": "aktif",
+     "catatan": "Persen tidak tercetak di situs"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Omni Digitama Internusa",
+     "kegiatan": "Platform belanja daring (ruparupa)",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "SITUS",
+     "hlm": "Situs, tentang kami",
+     "status": "aktif",
+     "catatan": "Persen tidak tercetak di situs"
+    }
+   ],
+   "kosong": [
+    "bidang_usaha",
+    "email",
+    "tanggal_pendirian",
+    "modal_disetor",
+    "biro_administrasi_efek",
+    "akuntan_publik",
+    "karyawan_tetap",
+    "direksi",
+    "komisaris",
+    "komite_audit",
+    "sekretaris"
+   ],
+   "dicek": "2026-12-26"
+  },
   "ADMR": {
    "sumber": [
     {
@@ -4999,6 +5112,13 @@
      "tahun": 2026,
      "per": "2026-09-30",
      "url": "https://assets.jago.com/web-assets/public/FINAL_LKFS_PT%20Bank%20Jago%20Tbk_30%20Sept%202026_combined.pdf"
+    },
+    {
+     "id": "LT2025",
+     "judul": "Laporan Tahunan Terintegrasi 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://assets.jago.com/web-assets/public/ARJAGO2025.pdf"
     }
    ],
    "satuan_aset": null,
@@ -5180,9 +5300,9 @@
     "situs",
     "biro_administrasi_efek",
     "akuntan_publik",
-    "entitas"
+    "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-26"
   },
   "ASII": {
    "sumber": [
@@ -7729,6 +7849,154 @@
    ],
    "dicek": "2026-12-24"
   },
+  "BFIN": {
+   "sumber": [
+    {
+     "id": "LT2025",
+     "judul": "Laporan Tahunan Terintegrasi 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://storage.googleapis.com/prod-ms-bfi-website-cms/IR_BFI_2025_EN_Low_Final_3_aec43d6280/IR_BFI_2025_EN_Low_Final_3_aec43d6280.pdf"
+    },
+    {
+     "id": "SITUS",
+     "judul": "Situs perusahaan",
+     "tahun": 2026,
+     "per": "2026-12-26",
+     "url": "https://www.bfi.co.id/id/corporate/tentang-kami/struktur-manajemen"
+    }
+   ],
+   "satuan_aset": null,
+   "ringkasan": "BFI Finance memberi pembiayaan investasi, modal kerja, dan multiguna, termasuk pembiayaan syariah. Anak usahanya menyelenggarakan layanan pinjam meminjam berbasis teknologi informasi.",
+   "fakta": {
+    "nama": {
+     "nilai": "PT BFI Finance Indonesia Tbk",
+     "sumber": "LT2025",
+     "hlm": "hlm 44"
+    },
+    "tanggal_pendirian": {
+     "nilai": "1982-04-07",
+     "sumber": "LT2025",
+     "hlm": "hlm 44"
+    },
+    "tanggal_pencatatan": {
+     "nilai": "1990-05-16",
+     "sumber": "LT2025",
+     "hlm": "hlm 44"
+    },
+    "alamat": {
+     "nilai": "BFI Tower, Sunburst CBD Lot 1.2, Jl. Kapt. Soebijanto Djojohadikusumo, BSD City, Tangerang Selatan 15322",
+     "sumber": "LT2025",
+     "hlm": "hlm 45"
+    },
+    "telepon": {
+     "nilai": "(62-21) 2965 0300",
+     "sumber": "LT2025",
+     "hlm": "hlm 45"
+    },
+    "email": {
+     "nilai": "corsec@bfi.co.id",
+     "sumber": "LT2025",
+     "hlm": "hlm 45"
+    },
+    "situs": {
+     "nilai": "www.bfi.co.id",
+     "sumber": "LT2025",
+     "hlm": "hlm 45"
+    },
+    "bidang_usaha": {
+     "nilai": "Pembiayaan investasi, modal kerja, dan multiguna, serta pembiayaan syariah",
+     "sumber": "LT2025",
+     "hlm": "hlm 53"
+    },
+    "karyawan_tetap": {
+     "nilai": "5.663",
+     "sumber": "LT2025",
+     "hlm": "hlm 60"
+    }
+   },
+   "orang": [
+    {
+     "badan": "sekretaris",
+     "nama": "Amy Setyawati",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "hlm 59"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Francis Lay Sioe Ho",
+     "jabatan": "Komisaris Utama",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs, struktur manajemen"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Kusmayanto Kadiman",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs, struktur manajemen"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Saurabh Narayan Agarwal",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs, struktur manajemen"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Djemi Suhenda",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs, struktur manajemen"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Abdul Haris Muhammad Rum",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs, struktur manajemen"
+    }
+   ],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Finansial Integrasi Teknologi",
+     "kegiatan": "Layanan pinjam meminjam berbasis teknologi informasi (Pinjam Modal)",
+     "kedudukan": null,
+     "mulai_komersial": "2018",
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LT2025",
+     "hlm": "hlm 7, 51",
+     "status": "aktif",
+     "catatan": "Persen tidak terbaca"
+    }
+   ],
+   "kosong": [
+    "modal_disetor",
+    "biro_administrasi_efek",
+    "akuntan_publik",
+    "direksi",
+    "komite_audit",
+    "asosiasi"
+   ],
+   "dicek": "2026-12-26"
+  },
   "BKSL": {
    "sumber": [
     {
@@ -8965,6 +9233,13 @@
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.bumiresourcesminerals.com/board-of-directors/"
+    },
+    {
+     "id": "BUMI-SITUS",
+     "judul": "Situs Bumi Resources (pemegang saham), Bumi Resources Minerals",
+     "tahun": 2026,
+     "per": "2026-12-26",
+     "url": "https://www.bumiresources.com/en/about-us/subsidiaries/detail/test"
     }
    ],
    "satuan_aset": null,
@@ -9095,7 +9370,78 @@
      "hlm": "Situs"
     }
    ],
-   "entitas": [],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Citra Palu Minerals",
+     "kegiatan": "Pertambangan emas",
+     "kedudukan": "Sulawesi Tengah dan Sulawesi Selatan",
+     "mulai_komersial": null,
+     "persen": 96.97,
+     "total_aset": null,
+     "sumber": "BUMI-SITUS",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Persen dari situs BUMI, tanpa tanggal."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Gorontalo Minerals",
+     "kegiatan": "Pertambangan tembaga dan emas",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 80,
+     "total_aset": null,
+     "sumber": "BUMI-SITUS",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Persen dari situs BUMI, tanpa tanggal."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Linge Mineral Resources",
+     "kegiatan": "Pertambangan emas",
+     "kedudukan": "Aceh",
+     "mulai_komersial": null,
+     "persen": 60,
+     "total_aset": null,
+     "sumber": "BUMI-SITUS",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Persen dari situs BUMI, tanpa tanggal."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Suma Heksa Sinergi",
+     "kegiatan": "Pertambangan emas",
+     "kedudukan": "Banten",
+     "mulai_komersial": null,
+     "persen": 80,
+     "total_aset": null,
+     "sumber": "BUMI-SITUS",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Persen dari situs BUMI, tanpa tanggal."
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Dairi Prima Mineral",
+     "kegiatan": "Pertambangan seng dan timbal",
+     "kedudukan": "Sumatera Utara",
+     "mulai_komersial": null,
+     "persen": 49,
+     "total_aset": null,
+     "sumber": "BUMI-SITUS",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Persen dari situs BUMI, tanpa tanggal. Situs tidak menyebut jenisnya; ditulis asosiasi karena sahamnya 49%."
+    }
+   ],
    "kosong": [
     "bidang_usaha",
     "alamat",
@@ -9108,10 +9454,9 @@
     "biro_administrasi_efek",
     "akuntan_publik",
     "karyawan_tetap",
-    "komite_audit",
-    "entitas"
+    "komite_audit"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-26"
   },
   "BRPT": {
    "sumber": [
@@ -10546,6 +10891,1579 @@
    ],
    "dicek": "2026-12-24"
   },
+  "BSDE": {
+   "sumber": [
+    {
+     "id": "LT2025",
+     "judul": "Laporan Tahunan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://cms.sinarmasland.com/uploads/BSDE_Annual_Report_2025_57cbcbb7cb.pdf"
+    },
+    {
+     "id": "RUPS2026",
+     "judul": "Ringkasan risalah RUPST dan RUPSLB 17 Juni 2026",
+     "tahun": 2026,
+     "per": "2026-06-19",
+     "url": "https://cms.sinarmasland.com/uploads/BSDE_Ringkasan_Risalah_RUPST_dan_RUPSLB_4e85ead172.pdf"
+    }
+   ],
+   "satuan_aset": "juta Rp",
+   "ringkasan": "Pengembang kota mandiri BSD City dalam Grup Sinar Mas Land. Grup ini membangun perumahan, perkantoran, dan pusat niaga, juga lewat anak usaha yang tercatat di bursa.",
+   "fakta": {
+    "nama": {
+     "nilai": "PT Bumi Serpong Damai Tbk",
+     "sumber": "LT2025",
+     "hlm": "32"
+    },
+    "tanggal_pendirian": {
+     "nilai": "1984-01-16",
+     "sumber": "LT2025",
+     "hlm": "32"
+    },
+    "tanggal_pencatatan": {
+     "nilai": "2008-06-06",
+     "sumber": "LT2025",
+     "hlm": "32"
+    },
+    "alamat": {
+     "nilai": "Sinar Mas Land Plaza, Grand Boulevard, BSD Green Office Park, BSD City, Tangerang 15345",
+     "sumber": "LT2025",
+     "hlm": "32"
+    },
+    "telepon": {
+     "nilai": "+62 21 50 368 368",
+     "sumber": "LT2025",
+     "hlm": "32"
+    },
+    "email": {
+     "nilai": "corporate.secretary@sinarmasland.com",
+     "sumber": "LT2025",
+     "hlm": "32"
+    },
+    "situs": {
+     "nilai": "www.sinarmasland.com",
+     "sumber": "LT2025",
+     "hlm": "32"
+    }
+   },
+   "orang": [
+    {
+     "badan": "sekretaris",
+     "nama": "Ricardo Arif Dharmawan",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "32"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Franciscus Xaverius Ridwan Darmali",
+     "jabatan": "Direktur Utama",
+     "independen": null,
+     "dasar": null,
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Lie Jani Harjanto",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Syukur Lawigena",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Hermawan Wijaya",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Liauw, Herry Hendarta",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Monik William",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Siswanto Adisaputro",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Teky Mailoa",
+     "jabatan": "Komisaris Utama",
+     "independen": false,
+     "dasar": "RUPSLB 17 Juni 2026",
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Hongky Jeffry Nantung",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": "RUPSLB 17 Juni 2026",
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Teddy Pawitra",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Susiyati Bambang Hirawan",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Irhoan Tanudiredja",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": "RUPSLB 17 Juni 2026",
+     "sumber": "RUPS2026",
+     "hlm": "Risalah RUPSLB"
+    }
+   ],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Bumi Indah Asri",
+     "kegiatan": "Perusahaan induk",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 865604,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2014"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Bumi Megah Graha Utama",
+     "kegiatan": "Apartemen",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 55,
+     "total_aset": 573958,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2016. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Bumi Megah Graha Asri",
+     "kegiatan": "Apartemen",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 55,
+     "total_aset": 262369,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2017. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Bumi Paramudita Mas",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 118811,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2011"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Bumi Wisesa Jaya",
+     "kegiatan": "Perusahaan induk",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 222138,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2013"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Serpong Mas Media",
+     "kegiatan": "Perusahaan induk",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 217756,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2020"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Serpong Mas Telematika",
+     "kegiatan": "Serat optik",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 75,
+     "total_aset": 133718,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2016"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Duta Cakra Pesona",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 60,
+     "total_aset": 4120517,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2014"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Duta Pertiwi Tbk",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 92.38,
+     "total_aset": 16145693,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2010"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Anekagriya Buminusa",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 210061,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1996"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Kanaka Grahaasri",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 14460,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1995"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Mekanusa Cipta",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 925435,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1994"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Prima Sehati",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 136299,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1995"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Putra Prabukarya",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 145307,
+     "sumber": "LT2025",
+     "hlm": "hlm 91",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1996"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Duta Karya Propertindo",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 106,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1997. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Duta Semesta Mas",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 1682843,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2005"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Itomas Kembangan Perdana",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 891118,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2014"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Kembangan Permai Development",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 80,
+     "total_aset": 416402,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2005. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Kurniasubur Permai",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 1476243,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1996. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Kurnia Sinergi Mas",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 51,
+     "total_aset": 2818253,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024. Praoperasi. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Misaya Properindo",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 89314,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1997"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Mitrakarya Multiguna",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 82,
+     "total_aset": 1481299,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2004. Praoperasi. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Mustika Karya Sejati",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 49387,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1995"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Pangeran Plaza Utama",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 4035,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1993"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Saranapapan Ekasejati",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 51559,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1993"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Perwita Margasakti",
+     "kegiatan": "Superblok",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 110783,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1993"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Phinisindo Zamrud Nusantara",
+     "kegiatan": "Pengembangan properti",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 77.48,
+     "total_aset": 107959,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2004"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Prestasi Mahkota Utama",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 121229,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1993. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Putra Alvita Pratama",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 53.52,
+     "total_aset": 2456323,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2004. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Panca Lambang Cipta",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.58,
+     "total_aset": 60,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2021. Belum beroperasi. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Putra Tirta Wisata",
+     "kegiatan": "Taman air",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.68,
+     "total_aset": 46329,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2013. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Royal Oriental",
+     "kegiatan": "Gedung perkantoran",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 74.11,
+     "total_aset": 756601,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1994. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Sinarwijaya Ekapratista",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 113262,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1990"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Sinarwisata Lestari",
+     "kegiatan": "Hotel",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 5533,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1990. Berhenti beroperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Sinarwisata Permai",
+     "kegiatan": "Hotel",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 149828,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 1993. Berhenti beroperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Wijaya Pratama Raya",
+     "kegiatan": "Mal",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 74,
+     "total_aset": 1165298,
+     "sumber": "LT2025",
+     "hlm": "hlm 92",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2013. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Garwita Sentra Utama",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 250809,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2013"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "Global Prime Capital Pte. Ltd.",
+     "kegiatan": "Pengelolaan treasuri dan jasa terkait",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 1133696,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2015"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "Global Prime Treasury Pte. Ltd.",
+     "kegiatan": "Pengelolaan treasuri dan jasa terkait",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 1084660,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2015"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Laksya Prima Lestari",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 18,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2015. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Pastika Candra Pertiwi",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 438696,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2013. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Phinisi Multi Properti",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 68,
+     "total_aset": 255789,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2014. Praoperasi. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Praba Selaras Pratama",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.99,
+     "total_aset": 524695,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2012"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Sinar Surya Sehat",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 9991,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Sebelumnya PT Inter Trans Teman Futura. Penyertaan sejak 2023. Belum beroperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Satwika Cipta Lestari",
+     "kegiatan": "Pengelolaan transportasi",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 14597,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2015"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Sentra Selaras Lestari",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 274557,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2013. Belum beroperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Bumi Sentra Selaras",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 274367,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2014. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Sentra Talenta Utama",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 8194,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2012. Belum beroperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Sinar Mas Teladan",
+     "kegiatan": "Gedung perkantoran dan bangunan multiguna",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 72.68,
+     "total_aset": 2513741,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2010"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Mustika Candraguna",
+     "kegiatan": "Pengembangan properti",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 7019,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2012. Belum beroperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Sinar Mas Wisesa",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 55,
+     "total_aset": 1666694,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2010"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Bumi Samarinda Damai",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 65,
+     "total_aset": 388686,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2012. Praoperasi. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Grahadipta Wisesa",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.99,
+     "total_aset": 41,
+     "sumber": "LT2025",
+     "hlm": "hlm 93",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2011. Praoperasi. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Sinar Usaha Marga",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 60.09,
+     "total_aset": 206135,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2012. Praoperasi. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Sinar Hankyu Hanshin Mas",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 51,
+     "total_aset": 2248683,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2025. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Sinar Mas Intermoda",
+     "kegiatan": "Pengembangan properti",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 73782,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Sebelumnya PT Sinar Mitbana Mas Intermoda. Penyertaan sejak 2021. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Sinar Pertiwi Megah",
+     "kegiatan": "Perusahaan induk",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 514427,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2013. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Sinar Medikamas Invesindo",
+     "kegiatan": "Layanan kesehatan",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 67,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2017. Belum beroperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Sinar Usaha Mahitala",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 96952,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2012. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Sumber Makmur Semesta",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 1071,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2015. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Surya Inter Wisesa",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 1164483,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2012"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Suryamas Dutamakmur Tbk",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 98.97,
+     "total_aset": 5962091,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Centranusa Majupermai",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 98.85,
+     "total_aset": 1906940,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Inti Sarana Papan",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 98.99,
+     "total_aset": 18211,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024. Belum beroperasi. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Multiraya Sinarindo",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.91,
+     "total_aset": 1850,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Tajur Surya Abadi",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 66.31,
+     "total_aset": 308587,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Saptakreasi Indah",
+     "kegiatan": "Hotel",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.98,
+     "total_aset": 9808,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Dwigunatama Rintisprima",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 50,
+     "total_aset": 1906916,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Dwikarya Langgengsukses",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.99,
+     "total_aset": 513344,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Kharisma Buana Mandiri",
+     "kegiatan": "Pengelolaan properti",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.99,
+     "total_aset": 6276,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Puri Surya Abadi",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.96,
+     "total_aset": 32956,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Trans Bumi Serbaraja",
+     "kegiatan": "Jalan tol",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 5231849,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2016"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Wahana Swasa Utama",
+     "kegiatan": "Perusahaan induk",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": 61178,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2015. Praoperasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Wahana Mitra Swasa",
+     "kegiatan": "Perusahaan induk",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 80,
+     "total_aset": 57988,
+     "sumber": "LT2025",
+     "hlm": "hlm 94",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2022. Praoperasi. Persen adalah kepemilikan langsung induk antaranya"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Adhiluhur Cahaya Semesta",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 30,
+     "total_aset": 465627,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024. Praoperasi"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT AMSL Indonesia",
+     "kegiatan": "Mal",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 33,
+     "total_aset": 1875419,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2012"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT AMSL Delta Mas",
+     "kegiatan": "Mal",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 33,
+     "total_aset": 2882288,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2013. Praoperasi"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Aplikasi Properti Indonesia",
+     "kegiatan": "Portal web dan platform digital",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 31.5,
+     "total_aset": 822,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2023"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Binamaju Mitra Sejati",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 25.5,
+     "total_aset": 355298,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2010"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Citraagung Tirta Jatim",
+     "kegiatan": "Pengembangan properti",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 40,
+     "total_aset": 141259,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2004"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Damai Indah Golf",
+     "kegiatan": "Lapangan golf",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 39.43,
+     "total_aset": null,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Angka aset di laporan adalah nilai wajar investasi, jadi tidak dimuat. Penyertaan sejak 1989"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "DIRE Simas Plaza Indonesia",
+     "kegiatan": "Dana investasi real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 38.83,
+     "total_aset": 9835133,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2019"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Karawang Bukit Golf",
+     "kegiatan": "Perumahan dan lapangan golf",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 27.234,
+     "total_aset": 210683,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2017"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Matra Olahcipta",
+     "kegiatan": "Pengembangan properti",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 50,
+     "total_aset": 136296,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2002"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Plaza Indonesia Mandiri",
+     "kegiatan": "Hotel",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 48.48,
+     "total_aset": 2066740,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2019"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Sahabat Duta Wisata",
+     "kegiatan": "Mal",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 40,
+     "total_aset": 1526822,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2019"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Sahabat Kota Wisata",
+     "kegiatan": "Mal",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 40,
+     "total_aset": 1966060,
+     "sumber": "LT2025",
+     "hlm": "hlm 95",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2018"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT BSD Diamond Development",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 40,
+     "total_aset": 310840,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2016"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Bumi Parama Wisesa",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 51,
+     "total_aset": 2282418,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2012"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Indonesia International Expo",
+     "kegiatan": "Gedung pameran",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 49,
+     "total_aset": 1528438,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2011"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Rimba Kreasi Swasa",
+     "kegiatan": "Taman rekreasi",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 35,
+     "total_aset": 62330,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2023. Praoperasi"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Ruby Karya Sejahtera",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 25,
+     "total_aset": 2781550,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2023. Belum beroperasi"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Saka Surya Wisesa",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 51,
+     "total_aset": 1863200,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2024. Praoperasi"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Sinar Artotel Indonesia",
+     "kegiatan": "Pengelolaan properti",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 40,
+     "total_aset": 1545,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2019"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Sinar Mitbana Mas",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 40,
+     "total_aset": 3666068,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2021"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "Badan Kerjasama Pasar Pagi/ITC Mangga Dua",
+     "kegiatan": "Pengelolaan properti",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 40,
+     "total_aset": 19340,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2005"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Duti Diamond Development",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 30,
+     "total_aset": 289755,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2019. Praoperasi"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Syandana Berkat Usaha",
+     "kegiatan": "Real estat",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 60,
+     "total_aset": 187448,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2019. Praoperasi"
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Sentra Berkat Maju",
+     "kegiatan": "Pengelolaan properti",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 40,
+     "total_aset": 299692,
+     "sumber": "LT2025",
+     "hlm": "hlm 96",
+     "status": "aktif",
+     "catatan": "Penyertaan sejak 2022"
+    }
+   ],
+   "kosong": [
+    "bidang_usaha",
+    "modal_disetor",
+    "biro_administrasi_efek",
+    "akuntan_publik",
+    "karyawan_tetap",
+    "komite_audit"
+   ],
+   "dicek": "2026-12-26"
+  },
   "BUMI": {
    "sumber": [
     {
@@ -10575,6 +12493,13 @@
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.bumiresources.com/governance"
+    },
+    {
+     "id": "SITUS-ANAK",
+     "judul": "Situs Bumi Resources, Subsidiaries",
+     "tahun": 2026,
+     "per": "2026-12-26",
+     "url": "https://www.bumiresources.com/en/about-us/subsidiaries/detail/test"
     }
    ],
    "satuan_aset": "ribu US$",
@@ -10821,15 +12746,211 @@
      "hlm": "Situs"
     }
    ],
-   "entitas": [],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Kaltim Prima Coal",
+     "kegiatan": "Pertambangan batu bara",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "SITUS-ANAK",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Situs menaruhnya di daftar Subsidiaries tanpa mencetak persen."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Arutmin Indonesia",
+     "kegiatan": "Pertambangan batu bara",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "SITUS-ANAK",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Situs menaruhnya di daftar Subsidiaries tanpa mencetak persen."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Pendopo Energi Batubara",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "SITUS-ANAK",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Situs menaruhnya di daftar Subsidiaries tanpa mencetak persen."
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Bumi Resources Minerals Tbk",
+     "kegiatan": "Pertambangan mineral",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 20.09,
+     "total_aset": null,
+     "sumber": "SITUS-ANAK",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Persen tanpa tanggal di situs. Situs menaruhnya di daftar Subsidiaries; ditulis asosiasi karena sahamnya 20,09%."
+    }
+   ],
    "kosong": [
     "tanggal_pendirian",
     "tanggal_pencatatan",
     "modal_disetor",
-    "karyawan_tetap",
-    "entitas"
+    "karyawan_tetap"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-26"
+  },
+  "CBDK": {
+   "sumber": [
+    {
+     "id": "INDUK3Q26",
+     "judul": "Laporan keuangan 3Q26 induk, PT Pantai Indah Kapuk Dua Tbk (PANI)",
+     "tahun": 2026,
+     "per": "2026-09-30",
+     "url": "https://storage.googleapis.com/panifiles/pdf/Digital_Report_PT_PANI_September_2026.pdf"
+    }
+   ],
+   "satuan_aset": "ribu Rp",
+   "ringkasan": "Bangun Kosambi Sukses mengembangkan kawasan bisnis PIK2 di Tangerang dan menjual kaveling komersialnya. Anak usahanya mengelola gedung konvensi dan pameran, hotel, serta lahan properti lain. Induknya Pantai Indah Kapuk Dua.",
+   "fakta": {
+    "nama": {
+     "nilai": "PT Bangun Kosambi Sukses Tbk",
+     "sumber": "INDUK3Q26",
+     "hlm": "Cat. 1c, Lamp. 5/3"
+    }
+   },
+   "orang": [],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Cahaya Kencana Indah",
+     "kegiatan": "Real estat",
+     "kedudukan": "Tangerang",
+     "mulai_komersial": "2024",
+     "persen": null,
+     "total_aset": 1239248639,
+     "sumber": "INDUK3Q26",
+     "hlm": "Cat. 1c, Lamp. 5/3",
+     "status": "aktif",
+     "catatan": "Porsi CBDK tidak tercetak; kepemilikan efektif induk (PANI) 49,74%"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Mega Andalan Sukses",
+     "kegiatan": "Real estat",
+     "kedudukan": "Tangerang",
+     "mulai_komersial": "2020",
+     "persen": 77.35,
+     "total_aset": 10460504155,
+     "sumber": "INDUK3Q26",
+     "hlm": "Cat. 1c, Lamp. 5/3, 5/6-5/8",
+     "status": "aktif",
+     "catatan": "Porsi CBDK menurut laporan induk (PANI); efektif PANI 67,50%"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Cahaya Gemilang Indah Cemerlang",
+     "kegiatan": "Real estat",
+     "kedudukan": "Tangerang",
+     "mulai_komersial": null,
+     "persen": 78.46,
+     "total_aset": 2870031834,
+     "sumber": "INDUK3Q26",
+     "hlm": "Cat. 1c, Lamp. 5/3, 5/6-5/8",
+     "status": "aktif",
+     "catatan": "Belum beroperasi komersial. Porsi CBDK menurut laporan induk (PANI); efektif PANI 68,47%"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Agung Surya Gemerlap",
+     "kegiatan": "Periklanan",
+     "kedudukan": "Tangerang",
+     "mulai_komersial": null,
+     "persen": 99.99,
+     "total_aset": 39139630,
+     "sumber": "INDUK3Q26",
+     "hlm": "Cat. 1c, Lamp. 5/3, 5/6-5/8",
+     "status": "aktif",
+     "catatan": "Belum beroperasi komersial. Porsi CBDK menurut laporan induk (PANI); efektif PANI 87,26%"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Industri Pameran Nusantara",
+     "kegiatan": "Konvensi dan pameran",
+     "kedudukan": "Tangerang",
+     "mulai_komersial": "2025",
+     "persen": 99.99,
+     "total_aset": 3081563853,
+     "sumber": "INDUK3Q26",
+     "hlm": "Cat. 1c, Lamp. 5/3, 5/6-5/8",
+     "status": "aktif",
+     "catatan": "Porsi CBDK menurut laporan induk (PANI); efektif PANI 87,26%"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Citra Kirana Bisnis Distrik",
+     "kegiatan": "Hotel",
+     "kedudukan": "Tangerang",
+     "mulai_komersial": null,
+     "persen": 99,
+     "total_aset": 61801758,
+     "sumber": "INDUK3Q26",
+     "hlm": "Cat. 1c, Lamp. 5/3, 5/6-5/8",
+     "status": "aktif",
+     "catatan": "Belum beroperasi komersial. Porsi CBDK menurut laporan induk (PANI); efektif PANI 86,39%"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Samudra Mega Utama",
+     "kegiatan": "Real estat",
+     "kedudukan": "Tangerang",
+     "mulai_komersial": "2026",
+     "persen": 99.9,
+     "total_aset": 602000,
+     "sumber": "INDUK3Q26",
+     "hlm": "Cat. 1c, Lamp. 5/3, 5/6-5/8",
+     "status": "aktif",
+     "catatan": "Porsi CBDK menurut laporan induk (PANI); efektif PANI 87,26%"
+    }
+   ],
+   "kosong": [
+    "bidang_usaha",
+    "alamat",
+    "telepon",
+    "email",
+    "situs",
+    "tanggal_pendirian",
+    "tanggal_pencatatan",
+    "modal_disetor",
+    "biro_administrasi_efek",
+    "akuntan_publik",
+    "karyawan_tetap",
+    "direksi",
+    "komisaris",
+    "komite_audit",
+    "sekretaris",
+    "asosiasi"
+   ],
+   "dicek": "2026-12-26"
   },
   "CMRY": {
    "sumber": [
@@ -14736,6 +16857,13 @@
   "DSNG": {
    "sumber": [
     {
+     "id": "LK3Q26",
+     "judul": "Laporan keuangan 3Q26",
+     "tahun": 2026,
+     "per": "2026-09-30",
+     "url": "https://dsn.co.id/wp-content/uploads/2026/10/FS-DSN-Tbk-and-Subs-30-September-2026_Final.pdf"
+    },
+    {
      "id": "LK2025",
      "judul": "Laporan keuangan 2025",
      "tahun": 2025,
@@ -14767,7 +16895,179 @@
      "hlm": "Cat. 1b, hlm 9"
     }
    },
-   "orang": [],
+   "orang": [
+    {
+     "badan": "komisaris",
+     "nama": "Adi Resanata Somadi Halim",
+     "jabatan": "Komisaris Utama",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Aron Yongky",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Djojo Boentoro",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Arini Saraswaty Subianto",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Arif Patrick Rachmat",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Toddy Mizaabianto Sugoto",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Stephen Zacharia Satyahadi",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Edy Sugito",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Danny Walla",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Andrianto Oetomo",
+     "jabatan": "Direktur Utama",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Efendi Sulisetyo",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Lucy Sycilia",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Jenti",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Albertus Hendrawan",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Arianto Oetomo",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Muhammad Hamdani",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 13"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Danny Walla",
+     "jabatan": "Ketua",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 14"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Ketut Sunarta",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 14"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Hartono Tjokrosantoso",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1h, hlm 14"
+    }
+   ],
    "entitas": [
     {
      "jenis": "anak_usaha",
@@ -14778,7 +17078,7 @@
      "mulai_komersial": "2002",
      "persen": 74.55,
      "total_aset": 4362260,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Ditambah 25,45% melalui PT Agro Pratama"
@@ -14792,7 +17092,7 @@
      "mulai_komersial": "2011",
      "persen": 74.25,
      "total_aset": 2781198,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Ditambah 25,69% melalui PT Swakarsa Sinarsentosa"
@@ -14806,7 +17106,7 @@
      "mulai_komersial": "2011",
      "persen": 99.86,
      "total_aset": 2238530,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": null
@@ -14820,7 +17120,7 @@
      "mulai_komersial": "2008",
      "persen": 54.13,
      "total_aset": 1818356,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Ditambah 45,87% melalui PT Swakarsa Sinarsentosa"
@@ -14834,7 +17134,7 @@
      "mulai_komersial": "2013",
      "persen": 99.97,
      "total_aset": 1544806,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": null
@@ -14848,7 +17148,7 @@
      "mulai_komersial": "2005",
      "persen": 74.45,
      "total_aset": 1500944,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Ditambah 25,55% melalui PT Swakarsa Sinarsentosa"
@@ -14862,7 +17162,7 @@
      "mulai_komersial": "2008",
      "persen": 54.13,
      "total_aset": 1336507,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Ditambah 45,87% melalui PT Swakarsa Sinarsentosa"
@@ -14876,7 +17176,7 @@
      "mulai_komersial": "2012",
      "persen": 99.99,
      "total_aset": 834841,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": null
@@ -14890,7 +17190,7 @@
      "mulai_komersial": "2022",
      "persen": 99.99,
      "total_aset": 745646,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": null
@@ -14904,10 +17204,10 @@
      "mulai_komersial": "2005",
      "persen": 74.7,
      "total_aset": 692791,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
-     "catatan": "Ditambah 25,32% melalui PT Swakarsa Sinarsentosa"
+     "catatan": "Ditambah 25,30% melalui PT Swakarsa Sinarsentosa"
     },
     {
      "jenis": "anak_usaha",
@@ -14918,7 +17218,7 @@
      "mulai_komersial": "2012",
      "persen": 99.99,
      "total_aset": 700244,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Melalui PT Agro Pratama; ditambah 0,01% langsung"
@@ -14932,7 +17232,7 @@
      "mulai_komersial": "2012",
      "persen": 99.96,
      "total_aset": 779468,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Ditambah 0,04% melalui PT Pilar Wanapersada"
@@ -14946,7 +17246,7 @@
      "mulai_komersial": "2017",
      "persen": 99.96,
      "total_aset": 458042,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": null
@@ -14960,7 +17260,7 @@
      "mulai_komersial": "2016",
      "persen": 99.99,
      "total_aset": 379179,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": null
@@ -14974,7 +17274,7 @@
      "mulai_komersial": null,
      "persen": 99.99,
      "total_aset": 213733,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Belum beroperasi komersial"
@@ -14988,7 +17288,7 @@
      "mulai_komersial": "2018",
      "persen": 99.99,
      "total_aset": 197880,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": null
@@ -15002,7 +17302,7 @@
      "mulai_komersial": "2018",
      "persen": 99.99,
      "total_aset": 151714,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": null
@@ -15016,7 +17316,7 @@
      "mulai_komersial": "2017",
      "persen": 99.83,
      "total_aset": 267,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": null
@@ -15030,7 +17330,7 @@
      "mulai_komersial": null,
      "persen": 97.33,
      "total_aset": 103,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Belum beroperasi komersial"
@@ -15044,7 +17344,7 @@
      "mulai_komersial": null,
      "persen": 99.98,
      "total_aset": 29,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Belum beroperasi komersial"
@@ -15058,7 +17358,7 @@
      "mulai_komersial": null,
      "persen": 99.9,
      "total_aset": 23,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Belum beroperasi komersial"
@@ -15066,13 +17366,13 @@
     {
      "jenis": "anak_usaha",
      "hubungan": "langsung",
-     "nama": "PT Sawit Utama Lestari",
+     "nama": "PT Sejahtera Utama Lestari",
      "kegiatan": "Kelapa sawit",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
      "persen": 99.83,
      "total_aset": 16,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Belum beroperasi komersial"
@@ -15086,7 +17386,7 @@
      "mulai_komersial": null,
      "persen": 90,
      "total_aset": 36,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Belum beroperasi komersial"
@@ -15100,7 +17400,7 @@
      "mulai_komersial": null,
      "persen": 95.83,
      "total_aset": 2,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Belum beroperasi komersial"
@@ -15114,7 +17414,7 @@
      "mulai_komersial": null,
      "persen": 90,
      "total_aset": 0,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Belum beroperasi komersial"
@@ -15128,7 +17428,7 @@
      "mulai_komersial": null,
      "persen": 90,
      "total_aset": 0,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Belum beroperasi komersial"
@@ -15142,7 +17442,7 @@
      "mulai_komersial": "1995",
      "persen": 65,
      "total_aset": 700734,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": null
@@ -15156,7 +17456,7 @@
      "mulai_komersial": "2015",
      "persen": 99.99,
      "total_aset": 161779,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Ditambah 0,01% melalui PT Cahaya Utama Nusantara"
@@ -15170,7 +17470,7 @@
      "mulai_komersial": null,
      "persen": 92.5,
      "total_aset": 3,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Belum beroperasi komersial"
@@ -15184,7 +17484,7 @@
      "mulai_komersial": "2020",
      "persen": 99.9,
      "total_aset": 77425,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Ditambah 0,10% melalui PT Cahaya Utama Nusantara"
@@ -15198,7 +17498,7 @@
      "mulai_komersial": "2020",
      "persen": 99.99,
      "total_aset": 182493,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": "Ditambah 0,01% melalui PT Cahaya Utama Nusantara"
@@ -15212,7 +17512,7 @@
      "mulai_komersial": "2024",
      "persen": 99.99,
      "total_aset": 9339,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 11-12",
      "status": "aktif",
      "catatan": null
@@ -15226,7 +17526,7 @@
      "mulai_komersial": null,
      "persen": 99.83,
      "total_aset": 1065,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Agro Pratama; ditambah 0,17% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
@@ -15240,7 +17540,7 @@
      "mulai_komersial": null,
      "persen": 99.83,
      "total_aset": 80778,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Sejahtera Nusantara; ditambah 0,16% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
@@ -15254,7 +17554,7 @@
      "mulai_komersial": "2019",
      "persen": 99.83,
      "total_aset": 87185,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Sejahtera Nusantara; ditambah 0,16% melalui PT Cahaya Utama Nusantara"
@@ -15268,7 +17568,7 @@
      "mulai_komersial": null,
      "persen": 99.9,
      "total_aset": 100,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Sejahtera Nusantara; ditambah 0,10% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
@@ -15282,7 +17582,7 @@
      "mulai_komersial": null,
      "persen": 99.99,
      "total_aset": 66260,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Sejahtera Nusantara; ditambah 0,01% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
@@ -15296,7 +17596,7 @@
      "mulai_komersial": "2022",
      "persen": 67,
      "total_aset": 65504,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Energi Investama"
@@ -15310,7 +17610,7 @@
      "mulai_komersial": null,
      "persen": 99.9,
      "total_aset": 91,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Energi Investama; ditambah 0,10% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
@@ -15324,7 +17624,7 @@
      "mulai_komersial": "2025",
      "persen": 51,
      "total_aset": 222353,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Energi Investama"
@@ -15338,7 +17638,7 @@
      "mulai_komersial": null,
      "persen": 99.9,
      "total_aset": 69,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Energi Investama; ditambah 0,10% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
@@ -15352,7 +17652,7 @@
      "mulai_komersial": null,
      "persen": 99.99,
      "total_aset": 22813,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Energi Investama; ditambah 0,01% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
@@ -15366,7 +17666,7 @@
      "mulai_komersial": null,
      "persen": 99.92,
      "total_aset": 125,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Energi Investama; ditambah 0,08% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
@@ -15380,7 +17680,7 @@
      "mulai_komersial": null,
      "persen": 99.92,
      "total_aset": 125,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Energi Investama; ditambah 0,08% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
@@ -15394,7 +17694,7 @@
      "mulai_komersial": "2020",
      "persen": 91,
      "total_aset": 61696,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Inti Investama"
@@ -15408,7 +17708,7 @@
      "mulai_komersial": null,
      "persen": 99.98,
      "total_aset": 17686,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Inti Investama; ditambah 0,02% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
@@ -15422,7 +17722,7 @@
      "mulai_komersial": null,
      "persen": 99.7,
      "total_aset": 434405,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Inti Investama; ditambah 0,30% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
@@ -15436,10 +17736,38 @@
      "mulai_komersial": null,
      "persen": 99.96,
      "total_aset": 7562,
-     "sumber": "LK2025",
+     "sumber": "LK3Q26",
      "hlm": "Cat. 1g, hlm 12-13",
      "status": "aktif",
      "catatan": "Melalui PT Dharma Langgeng Lestari; ditambah 0,04% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Gemilang Anugrah Inti Nawasena",
+     "kegiatan": null,
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99.9,
+     "total_aset": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1g, hlm 12-13",
+     "status": "aktif",
+     "catatan": "Melalui PT Dharma Inti Investama; ditambah 0,10% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial; baru pada 2026"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Sejahtera Anugrah Lestari",
+     "kegiatan": null,
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99.9,
+     "total_aset": null,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 1g, hlm 12-13",
+     "status": "aktif",
+     "catatan": "Melalui PT Dharma Langgeng Lestari; ditambah 0,10% melalui PT Cahaya Utama Nusantara; belum beroperasi komersial; baru pada 2026"
     }
    ],
    "kosong": [
@@ -15452,12 +17780,9 @@
     "akuntan_publik",
     "karyawan_tetap",
     "sekretaris",
-    "asosiasi",
-    "direksi",
-    "komisaris",
-    "komite_audit"
+    "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-26"
   },
   "EMTK": {
    "sumber": [
@@ -21504,7 +23829,7 @@
     "karyawan_tetap",
     "entitas"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-26"
   },
   "HRTA": {
    "sumber": [
@@ -21855,14 +24180,14 @@
      "url": "https://www.harumenergy.com/cfind/source/files/financial-report-real/hrum_consolidated_30sept26-blurred.pdf"
     },
     {
-     "id": "SITUS",
-     "judul": "Situs perusahaan",
-     "tahun": 2026,
-     "per": "2026-12-24",
-     "url": "https://www.harumenergy.com/companies-subsidiaries"
+     "id": "LT2025",
+     "judul": "Laporan Tahunan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://www.harumenergy.com/cfind/source/files/annual-report/hrum_ar-2025.pdf"
     }
    ],
-   "satuan_aset": null,
+   "satuan_aset": "USD",
    "ringkasan": "Harum Energy memiliki tambang batu bara di Kalimantan dan usaha pelayaran pendukungnya. Grup ini juga menambang serta mengolah nikel di Maluku Utara.",
    "fakta": {
     "nama": {
@@ -22000,28 +24325,28 @@
     {
      "jenis": "anak_usaha",
      "hubungan": "langsung",
-     "nama": "PT Harum Nickel Perkasa",
-     "kegiatan": "Investasi",
-     "kedudukan": "Jakarta Pusat",
-     "mulai_komersial": "2023",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "nama": "PT Mahakam Sumber Jaya",
+     "kegiatan": "Pertambangan batu bara",
+     "kedudukan": "DKI Jakarta",
+     "mulai_komersial": "2004",
+     "persen": 80,
+     "total_aset": 178964887,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
      "catatan": null
     },
     {
      "jenis": "anak_usaha",
      "hubungan": "langsung",
-     "nama": "PT Mahakam Sumber Jaya",
-     "kegiatan": "Pertambangan batu bara",
-     "kedudukan": "Kalimantan Timur",
-     "mulai_komersial": "2004",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "nama": "PT Layar Lintas Jaya",
+     "kegiatan": "Pelayaran",
+     "kedudukan": "DKI Jakarta",
+     "mulai_komersial": "2005",
+     "persen": 99.11,
+     "total_aset": 26836359,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
      "catatan": null
     },
@@ -22030,28 +24355,42 @@
      "hubungan": "langsung",
      "nama": "PT Santan Batubara",
      "kegiatan": "Pertambangan batu bara",
-     "kedudukan": "Kalimantan Timur",
+     "kedudukan": "DKI Jakarta",
      "mulai_komersial": "2008",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "persen": 99.99,
+     "total_aset": 21008780,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
      "catatan": null
     },
     {
      "jenis": "anak_usaha",
      "hubungan": "langsung",
-     "nama": "PT Bumi Karunia Pertiwi",
-     "kegiatan": "Pertambangan batu bara",
-     "kedudukan": "Kalimantan Tengah",
-     "mulai_komersial": "2011",
+     "nama": "Harum Energy Australia Ltd.",
+     "kegiatan": "Investasi",
+     "kedudukan": "Kepulauan Virgin Britania",
+     "mulai_komersial": "2009",
      "persen": null,
      "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
+     "status": "dilepas",
+     "catatan": "Sudah dihapus dari daftar registrasi"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Bumi Karunia Pertiwi",
+     "kegiatan": "Pertambangan batu bara",
+     "kedudukan": "DKI Jakarta",
+     "mulai_komersial": "2011",
+     "persen": 99.99,
+     "total_aset": 16340244,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
-     "catatan": "Situs menyebut kepemilikan mayoritas"
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -22061,23 +24400,9 @@
      "kedudukan": "Kalimantan Timur",
      "mulai_komersial": "2018",
      "persen": 50.5,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
-     "status": "aktif",
-     "catatan": null
-    },
-    {
-     "jenis": "anak_usaha",
-     "hubungan": "langsung",
-     "nama": "PT Layar Lintas Jaya",
-     "kegiatan": "Pelayaran",
-     "kedudukan": "Samarinda",
-     "mulai_komersial": "2005",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "total_aset": 12423102,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
      "catatan": null
     },
@@ -22088,10 +24413,24 @@
      "kegiatan": "Investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": "2020",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "persen": 100,
+     "total_aset": 10,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Harum Nickel Perkasa",
+     "kegiatan": "Investasi",
+     "kedudukan": "DKI Jakarta",
+     "mulai_komersial": "2023",
+     "persen": 51,
+     "total_aset": 3077751448,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
      "catatan": null
     },
@@ -22102,124 +24441,110 @@
      "kegiatan": "Investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": "2020",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "persen": 51,
+     "total_aset": 91383312,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
      "catatan": null
     },
     {
      "jenis": "anak_usaha",
      "hubungan": "tidak_langsung",
-     "nama": "PT Nickel Cobalt Asia",
+     "nama": "PT Nickel Asia Cobalt",
      "kegiatan": "Investasi",
-     "kedudukan": "Jakarta Pusat",
+     "kedudukan": "DKI Jakarta",
      "mulai_komersial": "2020",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "persen": 50.77,
+     "total_aset": 3074068008,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
-     "catatan": "Sebelumnya PT Tanito Harum Nickel"
-    },
-    {
-     "jenis": "anak_usaha",
-     "hubungan": "tidak_langsung",
-     "nama": "PT Harum Nickel Industry",
-     "kegiatan": "Investasi",
-     "kedudukan": "Jakarta Pusat",
-     "mulai_komersial": "2022",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
-     "status": "aktif",
-     "catatan": null
+     "catatan": "Sebelumnya PT Tanito Harum Nickel. Melalui PT Harum Nickel Perkasa"
     },
     {
      "jenis": "anak_usaha",
      "hubungan": "tidak_langsung",
      "nama": "PT Position",
      "kegiatan": "Pertambangan nikel",
-     "kedudukan": "Halmahera Timur",
+     "kedudukan": "DKI Jakarta",
      "mulai_komersial": "2024",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "persen": 50.88,
+     "total_aset": 51300113,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
-     "catatan": "51% dipegang PT Nickel Cobalt Asia dan 49% Nickel International Capital Pte. Ltd."
+     "catatan": "Efektif 24,99% melalui Nickel International Capital dan 25,89% melalui PT Nickel Asia Cobalt"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Harum Nickel Industry",
+     "kegiatan": "Investasi",
+     "kedudukan": "DKI Jakarta",
+     "mulai_komersial": "2022",
+     "persen": 50.77,
+     "total_aset": 792791782,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
+     "status": "aktif",
+     "catatan": "Melalui PT Nickel Asia Cobalt"
     },
     {
      "jenis": "anak_usaha",
      "hubungan": "tidak_langsung",
      "nama": "PT Infei Metal Industry",
-     "kegiatan": "Pengolahan nikel",
-     "kedudukan": "Halmahera Tengah",
+     "kegiatan": "Pemurnian nikel",
+     "kedudukan": "DKI Jakarta",
      "mulai_komersial": "2022",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "persen": 50.77,
+     "total_aset": 201930731,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
-     "catatan": "Melalui PT Nickel Cobalt Asia"
-    },
-    {
-     "jenis": "anak_usaha",
-     "hubungan": "tidak_langsung",
-     "nama": "PT Westrong Metal Industry",
-     "kegiatan": "Pengolahan nikel",
-     "kedudukan": "Halmahera Tengah",
-     "mulai_komersial": "2024",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
-     "status": "aktif",
-     "catatan": "Melalui PT Harum Nickel Industry"
+     "catatan": "Melalui PT Nickel Asia Cobalt"
     },
     {
      "jenis": "anak_usaha",
      "hubungan": "tidak_langsung",
      "nama": "PT Blue Sparking Energy",
-     "kegiatan": "Pengolahan nikel",
-     "kedudukan": "Halmahera Tengah",
-     "mulai_komersial": null,
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "kegiatan": "Pemurnian nikel",
+     "kedudukan": "DKI Jakarta",
+     "mulai_komersial": "2026",
+     "persen": 25.89,
+     "total_aset": 1706782972,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
-     "catatan": "Melalui PT Nickel Cobalt Asia; masih konstruksi menurut situs"
+     "catatan": "Melalui PT Nickel Asia Cobalt"
     },
     {
-     "jenis": "asosiasi",
-     "hubungan": null,
-     "nama": "PT Sunny Metal Industry",
-     "kegiatan": "Pengolahan nikel",
-     "kedudukan": "Halmahera Tengah",
-     "mulai_komersial": "2023",
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Westrong Metal Industry",
+     "kegiatan": "Pemurnian nikel",
+     "kedudukan": "DKI Jakarta",
+     "mulai_komersial": "2024",
+     "persen": 40.97,
+     "total_aset": 712235820,
+     "sumber": "LK3Q26",
+     "hlm": "Cat. 4, hlm 50",
      "status": "aktif",
-     "catatan": "Melalui PT Nickel Cobalt Asia"
+     "catatan": "Melalui PT Harum Nickel Industry"
     },
     {
      "jenis": "asosiasi",
      "hubungan": null,
      "nama": "PT Lotus Coalindo Marine",
-     "kegiatan": "Alih muat batu bara",
-     "kedudukan": "Jakarta Pusat",
+     "kegiatan": "Pengangkutan dan pelayaran",
+     "kedudukan": "Jakarta",
      "mulai_komersial": "2005",
      "persen": null,
      "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs",
+     "sumber": "LT2025",
+     "hlm": "hlm 72, 77",
      "status": "aktif",
-     "catatan": "Melalui PT Layar Lintas Jaya"
+     "catatan": "Melalui PT Layar Lintas Jaya. Tidak aktif beroperasi. Laporan mencetak dua angka kepemilikan, 35% dan 30%"
     }
    ],
    "kosong": [
@@ -22233,7 +24558,7 @@
     "karyawan_tetap",
     "sekretaris"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-26"
   },
   "ICBP": {
    "sumber": [
@@ -23640,6 +25965,20 @@
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.indofood.com/page/capital-market-supporting-institutionsprofessionals"
+    },
+    {
+     "id": "ICBP3Q26",
+     "judul": "Laporan keuangan 3Q26 Indofood CBP (anak usaha)",
+     "tahun": 2026,
+     "per": "2026-09-30",
+     "url": "https://www.indofoodcbp.com/uploads/statement/Icbp_billingual_30_Sep_26.pdf"
+    },
+    {
+     "id": "LSIP2025",
+     "judul": "Laporan Tahunan 2025 PP London Sumatra (anak usaha)",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://www.londonsumatra.com/DownloadFile/588"
     }
    ],
    "satuan_aset": "juta Rp",
@@ -23895,15 +26234,72 @@
      "hlm": "Situs"
     }
    ],
-   "entitas": [],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Indofood CBP Sukses Makmur Tbk",
+     "kegiatan": "Produk konsumen bermerek",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 80.53,
+     "total_aset": null,
+     "sumber": "ICBP3Q26",
+     "hlm": "Cat. 1, hlm 10",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Persen sejak Januari 2012 menurut catatan ICBP."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "Indofood Agri Resources Ltd.",
+     "kegiatan": "Agribisnis",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 74.35,
+     "total_aset": null,
+     "sumber": "LSIP2025",
+     "hlm": "10",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Kepemilikan efektif per 31 Desember 2025, termasuk 14,39% langsung."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Salim Ivomas Pratama Tbk",
+     "kegiatan": "Agribisnis",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LSIP2025",
+     "hlm": "10",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Persen Indofood tidak terbaca jelas di bagan."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Perusahaan Perkebunan London Sumatra Indonesia Tbk",
+     "kegiatan": "Perkebunan kelapa sawit dan karet",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LSIP2025",
+     "hlm": "10",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Dipegang lewat Salim Ivomas Pratama (59,51% per 31 Desember 2025); persen efektif Indofood tidak tercetak."
+    }
+   ],
    "kosong": [
     "alamat",
     "tanggal_pendirian",
     "tanggal_pencatatan",
     "karyawan_tetap",
-    "entitas"
+    "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-26"
   },
   "INDY": {
    "sumber": [
@@ -26209,6 +28605,342 @@
     "asosiasi"
    ],
    "dicek": "2026-12-24"
+  },
+  "ITMG": {
+   "sumber": [
+    {
+     "id": "INDUK2026",
+     "judul": "Struktur Grup Banpu (induk) per 31 Juli 2026",
+     "tahun": 2026,
+     "per": "2026-07-31",
+     "url": "https://www.banpu.com/wp-content/uploads/2026/10/Banpu-Group-Structure_31-Jul-26_EN.pdf"
+    },
+    {
+     "id": "INDUK-IM",
+     "judul": "Memorandum informasi penggabungan usaha Banpu (induk)",
+     "tahun": 2025,
+     "per": "2025-10-28",
+     "url": "https://www.banpu.com/wp-content/uploads/2026/01/Enc.-2_IM_Amalgamation-EN.pdf"
+    }
+   ],
+   "satuan_aset": "ribu US$",
+   "ringkasan": "Indo Tambangraya Megah adalah perusahaan pertambangan batu bara di Indonesia yang dikendalikan Banpu dari Thailand. Laporan resminya sendiri belum bisa dibaca, jadi pengurusnya belum dimuat dan anak usahanya diambil dari bagan grup Banpu.",
+   "fakta": {
+    "nama": {
+     "nilai": "PT Indo Tambangraya Megah Tbk",
+     "sumber": "INDUK2026",
+     "hlm": "1"
+    },
+    "bidang_usaha": {
+     "nilai": "Pertambangan batu bara",
+     "sumber": "INDUK-IM",
+     "hlm": "23"
+    },
+    "tanggal_pencatatan": {
+     "nilai": "2007-12-18",
+     "sumber": "INDUK-IM",
+     "hlm": "23"
+    }
+   },
+   "orang": [],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT ITM Indonesia",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Gasemas",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 96.66,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": "Ditambah 2,50% lewat PT ITM Indonesia"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Kitadin",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Indominco Mandiri",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Trubaindo Coal Mining",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Bharinto Ekatama",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Jorong Barutama Greston",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Tambang Raya Usaha Tama",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT ITM Batubara Utama",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Nusa Persada Resources",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Energi Batubara Perkasa",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Sentral Mutiara Energy",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 95.07,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": "Ditambah 4,93% lewat PT ITM Batubara Utama"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Tepian Indah Sukses",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT ITM Energi Utama",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 100,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT ITM Bhinneka Power",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 70,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": "Sisanya 30,00% dipegang Banpu NEXT"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Graha Panca Karsa",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 70,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT Sentral Mutiara Energy"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Cahaya Power Indonesia",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 79.5,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT ITM Bhinneka Power"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT IBP Hydro Power",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT ITM Bhinneka Power, ditambah 1,00% lewat PT ITM Energi Utama"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Centra Multi Suryanesia Aset",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 65,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT ITM Bhinneka Power"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Nusantara Timur Unggul",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 33.34,
+     "total_aset": null,
+     "sumber": "INDUK2026",
+     "hlm": "1",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT ITM Indonesia. Ditulis asosiasi karena porsinya di bawah 50%"
+    }
+   ],
+   "kosong": [
+    "alamat",
+    "telepon",
+    "email",
+    "situs",
+    "tanggal_pendirian",
+    "modal_disetor",
+    "biro_administrasi_efek",
+    "akuntan_publik",
+    "karyawan_tetap",
+    "direksi",
+    "komisaris",
+    "komite_audit",
+    "sekretaris"
+   ],
+   "dicek": "2026-12-26"
   },
   "JPFA": {
    "sumber": [
@@ -29571,6 +32303,13 @@
      "tahun": 2026,
      "per": "2026-06-30",
      "url": "https://www.londonsumatra.com/DownloadFile/603"
+    },
+    {
+     "id": "INDUK2025",
+     "judul": "Laporan Tahunan 2025 Indofood Agri Resources (induk)",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://investor.indofoodagri.com/misc/ar2025/119/"
     }
    ],
    "satuan_aset": null,
@@ -29746,7 +32485,106 @@
      "hlm": "Cat. 1e, hlm 10"
     }
    ],
-   "entitas": [],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Bayu Tirta Perkasa",
+     "kegiatan": "Perkebunan, perdagangan, dan jasa",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 19a, hlm 117",
+     "status": "aktif",
+     "catatan": "Sebelumnya PT Multi Agro Kencana Prima. Persen efektif di sisi induk IndoAgri 43,71%, persen LSIP belum terbaca"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "Lonsum Singapore Pte. Ltd.",
+     "kegiatan": "Perdagangan dan pemasaran",
+     "kedudukan": "Singapura",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 19a, hlm 117",
+     "status": "aktif",
+     "catatan": "Persen efektif di sisi induk IndoAgri 43,72%, persen LSIP belum terbaca"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Tani Musi Persada",
+     "kegiatan": "Perkebunan kelapa sawit",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 19a, hlm 117",
+     "status": "aktif",
+     "catatan": "Persen efektif di sisi induk IndoAgri 43,68%, persen LSIP belum terbaca"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Sumatra Agri Sejahtera",
+     "kegiatan": "Perkebunan kelapa sawit",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 19a, hlm 117",
+     "status": "aktif",
+     "catatan": "Persen efektif di sisi induk IndoAgri 43,71%, persen LSIP belum terbaca"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Tani Andalas Sejahtera",
+     "kegiatan": "Perkebunan kelapa sawit",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 19a, hlm 117",
+     "status": "aktif",
+     "catatan": "Persen efektif di sisi induk IndoAgri 43,71%, persen LSIP belum terbaca"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "Agri Investment Pte. Ltd.",
+     "kegiatan": "Investasi",
+     "kedudukan": "Singapura",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 19a, hlm 117",
+     "status": "aktif",
+     "catatan": "Persen efektif di sisi induk IndoAgri 43,72%, persen LSIP belum terbaca"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Wushan Hijau Lestari",
+     "kegiatan": "Pertanian, kehutanan, perikanan, dan perdagangan",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 19a, hlm 117",
+     "status": "aktif",
+     "catatan": "Persen efektif di sisi induk IndoAgri 28,41%, persen LSIP belum terbaca"
+    }
+   ],
    "kosong": [
     "bidang_usaha",
     "alamat",
@@ -29760,9 +32598,184 @@
     "akuntan_publik",
     "karyawan_tetap",
     "sekretaris",
+    "asosiasi"
+   ],
+   "dicek": "2026-12-26"
+  },
+  "MAPA": {
+   "sumber": [
+    {
+     "id": "SITUS",
+     "judul": "Situs MAP Aktif, Organization Structure",
+     "tahun": 2026,
+     "per": "2026-12-26",
+     "url": "https://www.mapactive.id/about-us/organization-structure/"
+    },
+    {
+     "id": "SITUS-KOMITE",
+     "judul": "Situs MAP Aktif, Audit Committee",
+     "tahun": 2026,
+     "per": "2026-12-26",
+     "url": "https://www.mapactive.id/investor/audit-committee/"
+    }
+   ],
+   "satuan_aset": "juta Rp",
+   "ringkasan": "MAP Aktif Adiperkasa (MAPA) adalah anak usaha Mitra Adiperkasa, grup ritel gaya hidup. Laporan keuangannya belum bisa dibaca, jadi daftar anak usahanya belum dimuat. Susunan pengurusnya dari halaman situs yang merujuk akta Juni 2024.",
+   "fakta": {
+    "nama": {
+     "nilai": "PT MAP Aktif Adiperkasa Tbk",
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "www.mapactive.id",
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    }
+   },
+   "orang": [
+    {
+     "badan": "direksi",
+     "nama": "Nicholas Jones",
+     "jabatan": "Direktur Utama",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Handaka Santosa",
+     "jabatan": "Wakil Direktur Utama",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Sameer Prasad",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Sjeniwati Gusman",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Miquel Rodrigo Staal",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Virendra Prakash Sharma",
+     "jabatan": "Komisaris Utama",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Susiana Latif",
+     "jabatan": "Wakil Komisaris Utama",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Juliani Gozali",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Sintia Kolonas",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Hendry Hasiholan Batubara",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Ardhiantie Sadina",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Hendry Hasiholan Batubara",
+     "jabatan": "Ketua",
+     "independen": null,
+     "dasar": "Keputusan Dewan Komisaris No. SK-DK/798/KA/MAPA/0824, 26 Agustus 2024",
+     "sumber": "SITUS-KOMITE",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Wahyu Septiana",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-KOMITE",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Suwandi",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-KOMITE",
+     "hlm": "Situs"
+    }
+   ],
+   "entitas": [],
+   "kosong": [
+    "bidang_usaha",
+    "alamat",
+    "telepon",
+    "email",
+    "tanggal_pendirian",
+    "tanggal_pencatatan",
+    "modal_disetor",
+    "biro_administrasi_efek",
+    "akuntan_publik",
+    "karyawan_tetap",
     "entitas"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-26"
   },
   "MAPI": {
    "sumber": [
@@ -29772,6 +32785,27 @@
      "tahun": 2026,
      "per": "2026-12-26",
      "url": "https://www.map.co.id/about-us/company-overview/"
+    },
+    {
+     "id": "SITUS-PENGURUS",
+     "judul": "Situs MAP, Organization Structure",
+     "tahun": 2026,
+     "per": "2026-12-26",
+     "url": "https://www.map.co.id/about-us/organization-structure/"
+    },
+    {
+     "id": "RILIS-9M26",
+     "judul": "Siaran pers kinerja 9M26",
+     "tahun": 2026,
+     "per": "2026-09-30",
+     "url": "https://www.map.co.id/news-en/9m-2026-financial-report-press-release/"
+    },
+    {
+     "id": "MAPB-SITUS",
+     "judul": "Situs MAP Boga Adiperkasa (anak usaha), Investors",
+     "tahun": 2026,
+     "per": "2026-12-26",
+     "url": "https://www.mbai.co.id/en/investors/"
     }
    ],
    "satuan_aset": "juta Rp",
@@ -29792,6 +32826,16 @@
      "sumber": "SITUS-PROFIL",
      "hlm": "Situs"
     },
+    "alamat": {
+     "nilai": "Sahid Sudirman Center Lt. 30, Jl. Jend. Sudirman Kav. 86, Jakarta 10220",
+     "sumber": "RILIS-9M26",
+     "hlm": "Situs"
+    },
+    "telepon": {
+     "nilai": "(021) 8064 8498",
+     "sumber": "RILIS-9M26",
+     "hlm": "Situs"
+    },
     "tanggal_pendirian": {
      "nilai": "1995",
      "sumber": "SITUS-PROFIL",
@@ -29803,21 +32847,162 @@
      "hlm": "Situs"
     }
    },
-   "orang": [],
-   "entitas": [],
+   "orang": [
+    {
+     "badan": "direksi",
+     "nama": "Herman Bernhard Leopold Mantiri",
+     "jabatan": "Direktur Utama",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Virendra Prakash Sharma",
+     "jabatan": "Wakil Direktur Utama",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Susiana Latif",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Arthur Lee Han Teik",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Handaka Santosa",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Sjeniwati Gusman",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Sri Indrastuti Hadiputranto",
+     "jabatan": "Komisaris Utama",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "GBPH H. Prabukusumo",
+     "jabatan": "Wakil Komisaris Utama",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Sintia Kolonas",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Sean Gustav Standish Hughes",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Zoee Ho Ziwei",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Johanes Ridwan",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Eva Andrianie",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": "Keputusan Direksi No. L-001/SK/CS-MAP/V/2018, 16 Mei 2018",
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs"
+    }
+   ],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT MAP Aktif Adiperkasa Tbk",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "SITUS-PENGURUS",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Situs menyebutnya anak usaha tanpa mencetak persen."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT MAP Boga Adiperkasa Tbk",
+     "kegiatan": "Makanan dan minuman",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 72,
+     "total_aset": null,
+     "sumber": "MAPB-SITUS",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Persen tahun 2025, dibulatkan di situs MAP Boga."
+    }
+   ],
    "kosong": [
-    "alamat",
-    "telepon",
     "email",
     "modal_disetor",
     "biro_administrasi_efek",
     "akuntan_publik",
     "karyawan_tetap",
-    "direksi",
-    "komisaris",
     "komite_audit",
-    "sekretaris",
-    "entitas",
     "asosiasi"
    ],
    "dicek": "2026-12-26"
@@ -34201,6 +37386,162 @@
    ],
    "dicek": "2026-12-24"
   },
+  "NICL": {
+   "sumber": [
+    {
+     "id": "LK3Q25",
+     "judul": "Laporan keuangan 3Q25 (per 30 September 2025, bukan yang terbaru)",
+     "tahun": 2025,
+     "per": "2025-09-30",
+     "url": "https://backend.pammineral.com/assets/img/laporankeuangan/ID_121125153907.pdf"
+    }
+   ],
+   "satuan_aset": "Rp",
+   "ringkasan": "PAM Mineral menambang dan menjual bijih nikel. Satu anak usahanya, Indrabakti Mustika, memegang izin tambang nikel di Konawe Utara. Laporan terbaru di situsnya per 30 September 2025, jadi datanya bisa sudah berubah.",
+   "fakta": {
+    "nama": {
+     "nilai": "PT PAM Mineral Tbk",
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1, hlm 8"
+    },
+    "tanggal_pendirian": {
+     "nilai": "2008-01-15",
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1, hlm 8"
+    },
+    "alamat": {
+     "nilai": "Jl. Batu Jajar No. 37, Kebon Kelapa, Gambir, Jakarta Pusat",
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1, hlm 8"
+    },
+    "tanggal_pencatatan": {
+     "nilai": "2021-07-09",
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1, hlm 10"
+    }
+   },
+   "orang": [
+    {
+     "badan": "komisaris",
+     "nama": "Tandijono Jiko",
+     "jabatan": "Komisaris Utama",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1a, hlm 9"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Sudung Situmorang",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1a, hlm 9"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Yamin Dharmawan",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1a, hlm 9"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Ruddy Tjanaka",
+     "jabatan": "Direktur Utama",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1a, hlm 9"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Herman Thio",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1a, hlm 9"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Roni Permadi Kusumah",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1a, hlm 9"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Suhartono",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1a, hlm 9"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Yamin Dharmawan",
+     "jabatan": "Ketua",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1a, hlm 9"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Penny Halim",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1a, hlm 9"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Steven Hartanto",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1a, hlm 9"
+    }
+   ],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Indrabakti Mustika",
+     "kegiatan": "Pertambangan nikel",
+     "kedudukan": "Indonesia",
+     "mulai_komersial": "2018",
+     "persen": 99.77,
+     "total_aset": null,
+     "sumber": "LK3Q25",
+     "hlm": "Cat. 1c, hlm 11",
+     "status": "aktif",
+     "catatan": "Per 30 September 2025"
+    }
+   ],
+   "kosong": [
+    "bidang_usaha",
+    "telepon",
+    "email",
+    "situs",
+    "modal_disetor",
+    "biro_administrasi_efek",
+    "akuntan_publik",
+    "karyawan_tetap",
+    "sekretaris",
+    "asosiasi"
+   ],
+   "dicek": "2026-12-26"
+  },
   "PNLF": {
    "sumber": [
     {
@@ -34435,6 +37776,137 @@
     "asosiasi"
    ],
    "dicek": "2026-12-24"
+  },
+  "PTBA": {
+   "sumber": [
+    {
+     "id": "SITUS-KONTAK",
+     "judul": "Situs PPID Bukit Asam, Kontak",
+     "tahun": 2026,
+     "per": "2026-12-24",
+     "url": "https://ppid.ptba.co.id/kontak"
+    },
+    {
+     "id": "INDUK2025",
+     "judul": "Laporan keuangan konsolidasian 2025 MIND ID (induk)",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://mind.id/storage/1275/laporan-konsolidasi-desember-2025.pdf"
+    }
+   ],
+   "satuan_aset": "juta Rp",
+   "ringkasan": "Bukit Asam adalah perusahaan batu bara di bawah holding pertambangan MIND ID. Laporan resminya sendiri belum bisa dibaca, jadi pengurusnya belum dimuat dan anak usahanya baru sebagian, dari laporan induknya.",
+   "fakta": {
+    "alamat": {
+     "nilai": "Kantor Perwakilan Jakarta: Menara Kadin Indonesia Lt. 8, Jl. H.R. Rasuna Said Blok X-5 Kav. 2-3, Jakarta 12950",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "telepon": {
+     "nilai": "(021) 5254014",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "ppid@bukitasam.co.id",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "nama": {
+     "nilai": "PT Bukit Asam Tbk",
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 1, hlm 12"
+    }
+   },
+   "orang": [],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Bukit Asam Prima",
+     "kegiatan": "Pengolahan, perdagangan, dan jasa",
+     "kedudukan": null,
+     "mulai_komersial": "2007",
+     "persen": null,
+     "total_aset": 783635,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 1, hlm 13",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Laporan MIND ID mencetak 99,99% dan tidak menyebut dihitung dari sisi siapa, jadi persennya dikosongkan."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Bukit Asam Medika",
+     "kegiatan": "Pertanian, industri, dan rumah sakit",
+     "kedudukan": null,
+     "mulai_komersial": "2014",
+     "persen": null,
+     "total_aset": 93266,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 1, hlm 14",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Laporan MIND ID mencetak 97,50% dan tidak menyebut dihitung dari sisi siapa, jadi persennya dikosongkan."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Bukit Asam Metana Ombilin",
+     "kegiatan": "Pertambangan (belum beroperasi komersial)",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": 34,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 1, hlm 12",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Laporan MIND ID mencetak 99,99% dan tidak menyebut dihitung dari sisi siapa, jadi persennya dikosongkan."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Bukit Asam Metana Enim",
+     "kegiatan": "Pertambangan (belum beroperasi komersial)",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": 73,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 1, hlm 12",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Laporan MIND ID mencetak 99,99% dan tidak menyebut dihitung dari sisi siapa, jadi persennya dikosongkan."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Bukit Asam Banko",
+     "kegiatan": "Pertambangan (belum beroperasi komersial)",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": 313,
+     "sumber": "INDUK2025",
+     "hlm": "Cat. 1, hlm 12",
+     "status": "aktif",
+     "catatan": "Daftar anak usaha belum lengkap. Laporan MIND ID mencetak 99,99% dan tidak menyebut dihitung dari sisi siapa, jadi persennya dikosongkan."
+    }
+   ],
+   "kosong": [
+    "bidang_usaha",
+    "situs",
+    "tanggal_pendirian",
+    "tanggal_pencatatan",
+    "modal_disetor",
+    "biro_administrasi_efek",
+    "akuntan_publik",
+    "karyawan_tetap",
+    "direksi",
+    "komisaris",
+    "komite_audit",
+    "sekretaris",
+    "asosiasi"
+   ],
+   "dicek": "2026-12-26"
   },
   "PTRO": {
    "sumber": [
@@ -35435,6 +38907,475 @@
    ],
    "dicek": "2026-12-24"
   },
+  "RAJA": {
+   "sumber": [
+    {
+     "id": "LK2Q25",
+     "judul": "Laporan keuangan 2Q25 (per 30 Juni 2025, bukan yang terbaru)",
+     "tahun": 2025,
+     "per": "2025-06-30",
+     "url": "https://cms.raja.co.id/uploads/FS_RAJA_30_Juni_2025_c98d2749a1.pdf"
+    },
+    {
+     "id": "LK1Q25",
+     "judul": "Laporan keuangan 1Q25 (per 31 Maret 2025)",
+     "tahun": 2025,
+     "per": "2025-03-31",
+     "url": "https://cms.raja.co.id/uploads/FR_Q1_2025_2f0207f710.pdf"
+    },
+    {
+     "id": "SR2025",
+     "judul": "Laporan Keberlanjutan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://cms.raja.co.id/uploads/RICH_Rukun_Raharja_SR_2025_Book_30_04_2026_Low_Res_compressed_2b7d28f477.pdf"
+    },
+    {
+     "id": "PAPARAN2026",
+     "judul": "Paparan Perusahaan Maret 2026",
+     "tahun": 2026,
+     "per": "2026-03-31",
+     "url": "https://cms.raja.co.id/uploads/20260505_Company_Presentation_March_2026_v3_90858be899.pdf"
+    }
+   ],
+   "satuan_aset": null,
+   "ringkasan": "Rukun Raharja bergerak di penyaluran dan pengangkutan gas, hulu migas lewat Raharja Energi Cepu, serta jasa energi. Grupnya juga masuk ke penyediaan air dan jasa konstruksi.",
+   "fakta": {
+    "nama": {
+     "nilai": "PT Rukun Raharja Tbk",
+     "sumber": "SR2025",
+     "hlm": "hlm 36-38"
+    },
+    "tanggal_pendirian": {
+     "nilai": "1993-12-24",
+     "sumber": "SR2025",
+     "hlm": "hlm 36-38"
+    },
+    "alamat": {
+     "nilai": "Jl. Patal Senayan No. 2B, Kebayoran Lama, Jakarta Selatan 12210 (sementara sejak 23 Juni 2025)",
+     "sumber": "SR2025",
+     "hlm": "hlm 36-38"
+    },
+    "telepon": {
+     "nilai": "(+62 21) 2929 1053",
+     "sumber": "SR2025",
+     "hlm": "hlm 36-38"
+    },
+    "email": {
+     "nilai": "corsec@raja.co.id",
+     "sumber": "SR2025",
+     "hlm": "hlm 36-38"
+    },
+    "tanggal_pencatatan": {
+     "nilai": "2003-01-22",
+     "sumber": "LK2Q25",
+     "hlm": "Cat. 1"
+    }
+   },
+   "orang": [
+    {
+     "badan": "sekretaris",
+     "nama": "Yuni Pattinasarani",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LK2Q25",
+     "hlm": "Cat. 1, hlm 11-12"
+    }
+   ],
+   "entitas": [
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Triguna Internusa Pratama",
+     "kegiatan": "Transmisi dan kompresi gas",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99.9,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Panji Raya Alamindo",
+     "kegiatan": "Jasa pertambangan migas",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 67,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Sisanya 33,0% dipegang Tokyo Gas"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT PDPDE Gas",
+     "kegiatan": null,
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LK2Q25",
+     "hlm": "Cat. 1, hlm 13-14",
+     "status": "aktif",
+     "catatan": "Dari laporan 2Q25, tidak ada di bagan grup Maret 2026"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Petrotech Penta Nusa",
+     "kegiatan": "Perdagangan, pertambangan, jasa",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99.9,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Raharja Daya Energi",
+     "kegiatan": "Pembangkit listrik",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LK2Q25",
+     "hlm": "Cat. 1, hlm 13-14",
+     "status": "aktif",
+     "catatan": "Dari laporan 2Q25, tidak ada di bagan grup Maret 2026"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Raharja Energi Cepu Tbk",
+     "kegiatan": "Hulu migas",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 69.6,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Rukun Prima Sarana",
+     "kegiatan": null,
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LK2Q25",
+     "hlm": "Cat. 1, hlm 13-14",
+     "status": "aktif",
+     "catatan": "Dari laporan 2Q25, tidak ada di bagan grup Maret 2026"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Heksa Energi Mitraniaga",
+     "kegiatan": null,
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 85,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Trimitra Cipta Mandiri",
+     "kegiatan": null,
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT Triguna Internusa Pratama"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Bravo Delta Persada",
+     "kegiatan": "Penyediaan air minum",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT Triguna Internusa Pratama"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Energasindo Heksa Karya",
+     "kegiatan": "Distribusi dan transmisi gas pipa",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99.99,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT Panji Raya Alamindo"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Prima Energi Raharja",
+     "kegiatan": null,
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99.93,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT Panji Raya Alamindo"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Majuko Utama Indonesia",
+     "kegiatan": "Pengangkutan gas lewat pipa",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99.99,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT Energasindo Heksa Karya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Artha Prima Energi",
+     "kegiatan": "Penjualan gas (CNG)",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99.99,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT Energasindo Heksa Karya"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Artifisial Teknologi Persada",
+     "kegiatan": "Jasa migas",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 93.8,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT Petrotech Penta Nusa"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Raharja Energi Tanjung Jabung",
+     "kegiatan": "Hulu migas",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT Raharja Energi Cepu Tbk"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Raharja Energi Indonesia",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 69.02,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Lewat PT Raharja Energi Cepu Tbk, porsi seperti tercetak di bagan"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Raharja Energi Negeri",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 69.02,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Lewat PT Raharja Energi Cepu Tbk, porsi seperti tercetak di bagan"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Raharja Energi Sentosa",
+     "kegiatan": null,
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": 99,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Raharja Energi Bohorok",
+     "kegiatan": null,
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LK2Q25",
+     "hlm": "Cat. 1, hlm 13-14",
+     "status": "aktif",
+     "catatan": "Dari laporan 2Q25, tidak ada di bagan grup Maret 2026"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Karya Mineral Jaya",
+     "kegiatan": "Distribusi gas",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LK2Q25",
+     "hlm": "Cat. 1, hlm 13-14",
+     "status": "aktif",
+     "catatan": "Dari laporan 2Q25, tidak ada di bagan grup Maret 2026"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Bumi Karya Artha",
+     "kegiatan": "Jasa fasilitas LPG",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LK2Q25",
+     "hlm": "Cat. 1, hlm 13-14",
+     "status": "aktif",
+     "catatan": "Dari laporan 2Q25, tidak ada di bagan grup Maret 2026"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": null,
+     "nama": "PT Adidaya Bismawisesa International",
+     "kegiatan": null,
+     "kedudukan": "Jakarta",
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LK2Q25",
+     "hlm": "Cat. 1, hlm 13-14",
+     "status": "aktif",
+     "catatan": "Dari laporan 2Q25, tidak ada di bagan grup Maret 2026"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Petrogas Jatim Utama Cendana",
+     "kegiatan": "Hulu migas",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 49,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Porsi pemegang langsungnya, PT Raharja Energi Cepu Tbk"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Banggai Ammonia Indonesia",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": null,
+     "total_aset": null,
+     "sumber": "LK1Q25",
+     "hlm": "Cat. 2, hlm 9-12",
+     "status": "aktif",
+     "catatan": "Dari laporan 2Q25, tidak ada di bagan grup Maret 2026"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Hafar Daya Samudera",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 49,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Sisanya 51,0% dipegang PT Petrosea EPC"
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Hafar Daya Konstruksi",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 49,
+     "total_aset": null,
+     "sumber": "PAPARAN2026",
+     "hlm": "6",
+     "status": "aktif",
+     "catatan": "Sisanya 51,0% dipegang PT Petrosea EPC"
+    }
+   ],
+   "kosong": [
+    "bidang_usaha",
+    "situs",
+    "modal_disetor",
+    "biro_administrasi_efek",
+    "akuntan_publik",
+    "karyawan_tetap",
+    "direksi",
+    "komisaris",
+    "komite_audit"
+   ],
+   "dicek": "2026-12-26"
+  },
   "RATU": {
    "sumber": [
     {
@@ -35452,7 +39393,7 @@
      "url": "https://rec.co.id/en/management"
     }
    ],
-   "satuan_aset": null,
+   "satuan_aset": "USD",
    "ringkasan": "Raharja Energi Cepu memegang hak partisipasi di blok minyak dan gas, yaitu Blok Cepu lewat perusahaan asosiasi dan Blok Jabung lewat anak usaha. Induknya Rukun Raharja.",
    "fakta": {
     "nama": {
@@ -35489,6 +39430,16 @@
      "nilai": "2025-01-08",
      "sumber": "LT2025",
      "hlm": "hlm 17"
+    },
+    "akuntan_publik": {
+     "nilai": "KAP Paul Hadiwinata, Hidajat, Arsono, Retno, Palilingan & Rekan",
+     "sumber": "LT2025",
+     "hlm": "hlm 66"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Ficomindo Buana Registrar",
+     "sumber": "LT2025",
+     "hlm": "hlm 66"
     }
    },
    "orang": [
@@ -35545,6 +39496,42 @@
      "dasar": null,
      "sumber": "SITUS",
      "hlm": "Situs"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Adrian Hartadi",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "hlm 54"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Orias Petrus Moedak",
+     "jabatan": "Komisaris Utama",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "hlm 57"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Merly",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "hlm 58"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Taufik Ahmad",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "hlm 59"
     }
    ],
    "entitas": [
@@ -35553,83 +39540,78 @@
      "hubungan": "langsung",
      "nama": "PT Raharja Energi Tanjung Jabung",
      "kegiatan": "Hulu migas, 8% hak partisipasi Blok Jabung",
-     "kedudukan": null,
+     "kedudukan": "Jakarta Pusat",
      "mulai_komersial": null,
-     "persen": null,
-     "total_aset": null,
+     "persen": 99,
+     "total_aset": 46260683,
      "sumber": "LT2025",
-     "hlm": "hlm 46",
+     "hlm": "hlm 55, 65",
      "status": "aktif",
      "catatan": "Didirikan 2022"
     },
     {
      "jenis": "anak_usaha",
-     "hubungan": null,
+     "hubungan": "langsung",
      "nama": "PT Raharja Energi Indonesia",
      "kegiatan": "Eksplorasi, produksi, dan pengelolaan gas alam",
-     "kedudukan": null,
+     "kedudukan": "Jakarta Pusat",
      "mulai_komersial": null,
-     "persen": null,
-     "total_aset": null,
+     "persen": 99,
+     "total_aset": 15084977,
      "sumber": "LT2025",
-     "hlm": "hlm 46",
+     "hlm": "hlm 55, 65",
      "status": "aktif",
      "catatan": "Didirikan 27 Oktober 2025"
     },
     {
      "jenis": "anak_usaha",
-     "hubungan": null,
+     "hubungan": "langsung",
      "nama": "PT Raharja Energi Negeri",
      "kegiatan": "Eksplorasi, produksi, dan pengelolaan gas alam",
-     "kedudukan": null,
+     "kedudukan": "Jakarta Pusat",
      "mulai_komersial": null,
-     "persen": null,
-     "total_aset": null,
+     "persen": 99,
+     "total_aset": 29803,
      "sumber": "LT2025",
-     "hlm": "hlm 46",
+     "hlm": "hlm 55, 65",
      "status": "aktif",
      "catatan": "Didirikan 27 Oktober 2025"
     },
     {
      "jenis": "anak_usaha",
-     "hubungan": null,
+     "hubungan": "tidak_langsung",
      "nama": "PT Raharja Energi Madura",
      "kegiatan": "Eksplorasi, produksi, dan pengelolaan gas alam",
-     "kedudukan": null,
+     "kedudukan": "Jakarta Selatan",
      "mulai_komersial": null,
-     "persen": null,
-     "total_aset": null,
+     "persen": 51,
+     "total_aset": 14895254,
      "sumber": "LT2025",
-     "hlm": "hlm 46",
+     "hlm": "hlm 55, 65",
      "status": "aktif",
-     "catatan": "Didirikan 5 Desember 2025"
+     "catatan": "Didirikan 5 Desember 2025. 51% dipegang PT Raharja Energi Indonesia, bukan persen efektif"
     },
     {
      "jenis": "asosiasi",
      "hubungan": null,
      "nama": "PT Petrogas Jatim Utama Cendana",
      "kegiatan": "Hulu migas, 2,2423% hak partisipasi Blok Cepu",
-     "kedudukan": null,
+     "kedudukan": "Surabaya",
      "mulai_komersial": null,
      "persen": 49,
-     "total_aset": null,
+     "total_aset": 20203486,
      "sumber": "LT2025",
-     "hlm": "hlm 45",
+     "hlm": "hlm 55, 65",
      "status": "aktif",
      "catatan": null
     }
    ],
    "kosong": [
-    "komisaris",
-    "entitas",
     "bidang_usaha",
     "modal_disetor",
-    "biro_administrasi_efek",
-    "akuntan_publik",
-    "karyawan_tetap",
-    "sekretaris"
+    "karyawan_tetap"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-26"
   },
   "RMKE": {
    "sumber": [

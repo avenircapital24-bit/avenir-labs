@@ -2,12 +2,20 @@
 
 namespace App\Services\Cms\Menu;
 
+use App\Http\Controllers\Admin\Cms\Tolak;
+use App\Models\Setting;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\Modul;
 use App\Services\DataduniaAiService;
+use App\Services\OpenRouterService;
+use App\Services\Proyeksi\AgenProyeksi;
+use App\Services\Proyeksi\RekamJejak;
+use App\Services\Proyeksi\Sesi;
+use App\Services\Proyeksi\Setelan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /**
  * Pertanyaan member ke Analis AI, pemakaian token per model, dan log audit model (khusus admin).
@@ -16,6 +24,13 @@ use Illuminate\Support\Str;
 class Ai extends Modul
 {
     public const MENU = 'ai';
+
+    /** Agent proyeksi harga: cuma admin yang bisa menyalakan, mengubah model, atau menjalankannya */
+    public const AKSI = [
+        'proyeksi.atur' => ['proyeksiAtur', false, true],
+        'proyeksi.nyala' => ['proyeksiNyala', false, true],
+        'proyeksi.jalan' => ['proyeksiJalan', false, false, true],
+    ];
 
     private const SEKALI = 100;
 
@@ -39,7 +54,7 @@ class Ai extends Modul
             'n' => $this->jumlah(), 'batasHari' => $this->batasHari(),
             'model' => DB::table('ai_usage_logs')->selectRaw('provider, model, count(*) as minta, sum(prompt_tokens) as tanya, sum(completion_tokens) as jawab, sum(total_tokens) as token')->groupBy('provider', 'model')->orderByDesc('token')->limit(200)->get()
                 ->map(fn ($x) => ['id' => $x->provider.'|'.$x->model, 'provider' => (string) $x->provider, 'model' => (string) $x->model, 'minta' => (int) $x->minta, 'tanya' => (int) $x->tanya, 'jawab' => (int) $x->jawab, 'token' => (int) $x->token])->all(),
-        ] + ($request->user()->hasRole('admin') ? ['audit' => $this->audit($request)] : []);
+        ] + ($request->user()->hasRole('admin') ? ['audit' => $this->audit($request), 'proyeksi' => $this->proyeksi()] : []);
     }
 
     private function jumlah(): array
@@ -126,5 +141,65 @@ class Ai extends Modul
         $l = $l->take(self::SEKALI);
 
         return ['batas' => $lagi ? (string) $l->last()->id : null, 'rows' => $l->map(fn ($x) => $bentuk($x) + ['day' => $this->data->hari($x->created_at), 'jam' => DasborData::pukul($x->created_at)])->all()];
+    }
+
+    /* ---------- Agent proyeksi harga ---------- */
+
+    private function proyeksi(): array
+    {
+        $s = Setelan::ambil();
+        $tanggal = app(Sesi::class)->terakhir();
+        $kunci = 'cms.proyeksi.cakupan.'.now()->toDateString().'.'.$tanggal;
+        $emiten = $tanggal ? cache()->remember($kunci, now()->addMinutes(max(1, (int) config('cms.cache_menit'))), fn () => collect(Setelan::CAKUPAN)->map(fn ($n, $k) => count(Setelan::emiten($k, $tanggal)))->all()) : array_fill_keys(array_keys(Setelan::CAKUPAN), 0);
+        $rentang = $tanggal ? cache()->remember($kunci.'.rentang', now()->addMinutes(max(1, (int) config('cms.cache_menit'))), function () {
+            $d = array_slice(app(Sesi::class)->daftar(), -20);
+
+            return [count(array_intersect($d, Sesi::tanpaRentang($d[0], end($d)))), count($d)];
+        }) : [0, 0];
+        $r = DB::table('proyeksi_harga')->where('created_at', '>=', now()->startOfMonth())->selectRaw("COUNT(*) as n, SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END) as jadi, SUM(CASE WHEN status = 'ditolak' THEN 1 ELSE 0 END) as tolak, SUM(CASE WHEN status = 'gagal' THEN 1 ELSE 0 END) as gagal")->first();
+        $rata = DB::table('proyeksi_harga')->where('model', $s['model'])->whereIn('status', ['selesai', 'ditolak'])->where('created_at', '>=', now()->subDays(30))->avg('biaya_usd');
+
+        return $s + [
+            'kunci' => app(OpenRouterService::class)->isConfigured(), 'tanggal' => $this->data->hari($tanggal), 'emiten' => $emiten, 'pilihan' => Setelan::CAKUPAN,
+            'daftarModel' => collect(config('proyeksi.model'))->map(fn ($m, $k) => ['id' => $k] + $m)->values()->all(), 'hargaDibaca' => $this->data->hari(config('proyeksi.harga_dibaca')),
+            'terpakai' => round(AgenProyeksi::terpakai(), 4), 'n' => (int) $r->n, 'jadi' => (int) $r->jadi, 'tolak' => (int) $r->tolak, 'gagal' => (int) $r->gagal, 'rata' => $rata === null ? null : (float) $rata,
+            'rentangKosong' => $rentang[0], 'rentangSesi' => $rentang[1], 'rentangKurang' => $rentang[0] > config('proyeksi.maks_tanpa_rentang.rusak') * $rentang[1],
+            'perkiraan' => AgenProyeksi::PERKIRAAN, 'maksKeluar' => config('proyeksi.maks_token_keluar'), 'rekam' => app(RekamJejak::class)->ringkas(), 'minDinilai' => config('proyeksi.min_dinilai'), 'aturanLewat' => now()->toDateString() > config('proyeksi.aturan_sampai'),
+            'akhir' => DB::table('proyeksi_harga')->orderByDesc('id')->limit(12)->get(['kode', 'tanggal', 'status', 'gagal', 'biaya_usd', 'model'])->map(fn ($x) => ['kode' => $x->kode, 'day' => $this->data->hari($x->tanggal), 'status' => $x->status, 'sebab' => (string) $x->gagal, 'biaya' => (float) $x->biaya_usd, 'model' => $x->model])->all(),
+        ];
+    }
+
+    private function simpanProyeksi(array $ubah): void
+    {
+        $isi = json_encode(array_intersect_key($ubah + Setelan::ambil(), config('proyeksi.bawaan')));
+        $this->rekam->baris('settings', ['key' => Setelan::KUNCI], fn () => Setting::setValue(Setelan::KUNCI, $isi, 'json'));
+    }
+
+    public function proyeksiAtur(Request $r): void
+    {
+        $v = $this->cek($r, ['cakupan' => 'required|in:'.implode(',', array_keys(Setelan::CAKUPAN)), 'model' => ['required', 'string', Rule::in(array_keys(config('proyeksi.model')))], 'batas_bulan' => 'required|numeric|min:0.1|max:500', 'batas_hari' => 'required|integer|min:1|max:1000', 'teks_premium' => 'required|boolean'],
+            ['cakupan' => 'Cakupan', 'model' => 'Model', 'batas_bulan' => 'Batas biaya sebulan', 'batas_hari' => 'Batas proyeksi sehari', 'teks_premium' => 'Teks premium']);
+        $this->simpanProyeksi(['cakupan' => $v['cakupan'], 'model' => $v['model'], 'batas_bulan' => (float) $v['batas_bulan'], 'batas_hari' => (int) $v['batas_hari'], 'teks_premium' => (bool) $v['teks_premium']]);
+        $this->sasaran[] = $v['cakupan'].', '.$v['model'].', US$'.$v['batas_bulan'].' sebulan'.($v['teks_premium'] ? ', teks premium dikirim' : '');
+    }
+
+    public function proyeksiNyala(Request $r): void
+    {
+        $v = $this->cek($r, ['aktif' => 'required|boolean']);
+        if ($v['aktif'] && ! app(OpenRouterService::class)->isConfigured()) {
+            throw new Tolak('Kunci OpenRouter belum diisi, jadi agent-nya belum bisa dinyalakan.');
+        }
+        $this->simpanProyeksi(['aktif' => (bool) $v['aktif']]);
+        $this->sasaran[] = $v['aktif'] ? 'dinyalakan' : 'dimatikan';
+    }
+
+    public function proyeksiJalan(Request $r): void
+    {
+        $r->merge(['kode' => is_string($r->input('kode')) ? strtoupper(trim($r->input('kode'))) : '']);
+        $v = $this->cek($r, ['kode' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{2,20}$/', 'exists:master_stocks,code']], ['kode' => 'Kode emiten']);
+        @set_time_limit(150);
+        $p = app(AgenProyeksi::class)->jalankan($v['kode'], $r->user()->id);
+        $this->sasaran[] = $p->kode.' '.$p->status;
+        $this->balasan = ['kode' => $p->kode, 'status' => $p->status, 'sebab' => (string) $p->gagal, 'biaya' => (float) $p->biaya_usd];
     }
 }

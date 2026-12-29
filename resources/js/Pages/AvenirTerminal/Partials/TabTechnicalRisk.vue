@@ -1,5 +1,6 @@
 <script setup>
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
+import ProyeksiHarga from './ProyeksiHarga.vue';
 
 function scrollCard(targetId, direction) {
   const table = document.getElementById(targetId);
@@ -24,6 +25,7 @@ onBeforeUnmount(() => { window.removeEventListener('terminal-tab-switching', lih
     <div v-else class="card gt-tunggu"></div>
     <!-- Kotak pemilih grup saham milik mesin Terminal -->
     <div class="ch-fxpanel grp-mgr" id="chGrpPanel"></div>
+    <ProyeksiHarga />
     <div id="riskBody" class="contents">
       <!--Sumber & Badges -->
       <div class="rsk-badges" id="badgeStrip"></div>

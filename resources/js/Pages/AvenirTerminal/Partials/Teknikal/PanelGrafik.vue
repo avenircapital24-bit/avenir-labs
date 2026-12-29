@@ -15,16 +15,18 @@ const WARNA = ['#e0a940', '#4d9fff', '#22c98d', '#ff5c72', '#b794f6', '#4dd0e1',
 
 function baca() { try { return JSON.parse(localStorage.getItem(KUNCI)) || {}; } catch { return {}; } }
 const simpanan = baca(), hp = ref(window.innerWidth <= 768);
-const atur = reactive({ jenis: JENIS.some(j => j[0] === simpanan.jenis) ? simpanan.jenis : 'candle', log: !!simpanan.log, persen: !!simpanan.persen, magnet: !!simpanan.magnet, tetap: !!simpanan.tetap, bilah: simpanan.bilah !== false });
+const atur = reactive({ jenis: JENIS.some(j => j[0] === simpanan.jenis) ? simpanan.jenis : 'candle', log: !!simpanan.log, persen: !!simpanan.persen, magnet: !!simpanan.magnet, tetap: !!simpanan.tetap, bilah: simpanan.bilah !== false, lipat: simpanan.lipat === true, lipatHp: simpanan.lipatHp !== false });
 const simpan = () => { try { localStorage.setItem(KUNCI, JSON.stringify(atur)); } catch { /* penyimpanan ditutup peramban */ } };
 
 const kartu = ref(null), kanvas = ref(null), isian = ref(null);
 const keadaan = reactive({ sym: '', tf: 'D', range: '1Y' }), pesan = ref('Memuat grafik'), info = shallowRef(null), inds = shallowRef([]), tata = shallowRef([]), kanan = ref(60);
-const alat = ref(null), buka = ref(null), pilih = shallowRef(null), mundur = ref(false), maju = ref(false), otomatis = ref(true), kunci = ref(false), sembunyi = ref(false), penuh = ref(false), lukis = ref(false), lipat = ref(false), sorot = ref(null), teks = ref(null), hapus = ref(false);
+const alat = ref(null), buka = ref(null), pilih = shallowRef(null), mundur = ref(false), maju = ref(false), otomatis = ref(true), kunci = ref(false), sembunyi = ref(false), penuh = ref(false), lukis = ref(false), sorot = ref(null), teks = ref(null), hapus = ref(false);
 const terakhir = reactive(Object.fromEntries(KELOMPOK.map(([k, d]) => [k, d[0]])));
 let bagan = null;
 const G = () => window.avenirGrafik;
 
+/** Di HP daftar indikator terlipat dari awal supaya candle tidak tertutup tulisan; pilihan pemakai diingat, terpisah dari desktop. */
+const lipat = computed({ get: () => (hp.value ? atur.lipatHp : atur.lipat), set: v => { atur[hp.value ? 'lipatHp' : 'lipat'] = v; simpan(); } });
 const bilahTampil = computed(() => (hp.value ? lukis.value : atur.bilah));
 const nilai = computed(() => new Map((info.value?.inds ?? []).map(x => [x.id, x.nilai])));
 const diHarga = computed(() => inds.value.filter(x => x.pane === 'price' || x.type === 'vol' || !x.on));
@@ -104,7 +106,9 @@ onBeforeUnmount(() => {
       <Keterangan nama="Grafik">
         <p>Geser untuk mundur, cubit atau putar roda tetikus untuk memperbesar. Di layar sentuh, tahan sebentar untuk melihat harga satu hari.</p>
         <p>Tarik sumbu harga atau sumbu tanggal untuk mengubah skalanya, dan garis antarpanel untuk mengubah tingginya. Ketuk dua kali untuk kembali.</p>
-        <p>Datanya harga harian. Mingguan dan bulanan disusun dari harga harian, jadi tidak ada interval di bawah satu hari. Candle tanpa badan berarti harga pembukaannya tidak ada di data.</p>
+        <p>Datanya harga harian. Mingguan dan bulanan disusun dari harga harian, jadi tidak ada interval di bawah satu hari. Candle tanpa badan berarti harga pembukaannya tidak ada di data. Garis datar berarti harga buka, tertinggi, dan terendah hari itu tidak ada di data, jadi yang tampil hanya penutupannya.</p>
+        <p>Harga di sini belum disesuaikan dengan stock split, jadi harga bisa tampak melompat di tanggal split.</p>
+        <p>Tanda Pola dan garis ZigZag dihitung ulang tiap ada harga baru, jadi bisa muncul terlambat, bergeser, atau hilang. Jangan dibaca sebagai sinyal yang sudah pasti.</p>
         <p>Gambar dan indikator tersimpan di akunmu untuk tiap emiten. Jenis grafik dan skala tersimpan di perangkat ini.</p>
       </Keterangan>
     </div>
@@ -134,13 +138,13 @@ onBeforeUnmount(() => {
         <div v-else class="gt-leg" :style="{ maxWidth: `calc(100% - ${kanan + 8}px)` }">
           <div v-if="info" class="gt-ohlc"><b>{{ keadaan.sym }}</b><i>{{ INTERVAL.find(x => x[0] === keadaan.tf)?.[1] }}</i><i class="tgl">{{ teksTanggal(info.date) }}</i>
             <span :class="info.naik ? 'naik' : 'turun'"><u>O</u>{{ teksHarga(info.open) }}<u>H</u>{{ teksHarga(info.high) }}<u>L</u>{{ teksHarga(info.low) }}<u>C</u>{{ teksHarga(info.close) }}</span><em v-if="beda" :class="info.beda < 0 ? 'turun' : 'naik'">{{ beda }}</em></div>
-          <template v-if="!lipat">
+          <template v-if="!lipat || diHarga.length < 2">
             <div v-for="x in diHarga" :key="x.id" class="gt-ind" :class="{ mati: !x.on, sorot: sorot === x.id }" @click="sorot = sorot === x.id ? null : x.id">
               <span class="gt-nm">{{ x.nama }}</span><span v-if="x.on" class="gt-nl"><b v-for="([v, w], k) in (nilai.get(x.id) || []).slice(0, hp ? 3 : 5)" :key="k" :style="w ? { color: w } : null">{{ v }}</b></span>
               <span class="gt-tb"><button type="button" :aria-label="x.on ? `Sembunyikan ${x.nama}` : `Tampilkan ${x.nama}`" @click.stop="bagan.toggleInd(x.id)"><Ikon :n="x.on ? 'mata' : 'tutupMata'" /></button><button v-if="x.atur" type="button" :aria-label="`Atur ${x.nama}`" @click.stop="aturInd(x, $event)"><Ikon n="atur" /></button><button type="button" :aria-label="`Hapus ${x.nama}`" @click.stop="bagan.removeInd(x.id)"><Ikon n="silang" /></button></span>
             </div>
           </template>
-          <button v-if="diHarga.length > 1" type="button" class="gt-lipat" :class="{ tutup: lipat }" :aria-expanded="!lipat" :aria-label="lipat ? `Tampilkan ${diHarga.length} indikator` : 'Ringkas daftar indikator'" @click="lipat = !lipat"><Ikon n="lipat" /><span v-if="lipat">{{ diHarga.length }}</span></button>
+          <button v-if="diHarga.length > 1" type="button" class="gt-lipat" :class="{ tutup: lipat }" :aria-expanded="!lipat" :aria-label="lipat ? `Tampilkan ${diHarga.length} indikator` : 'Ringkas daftar indikator'" @click="lipat = !lipat"><Ikon n="lipat" /><span v-if="lipat">{{ diHarga.length }} indikator</span></button>
         </div>
         <div v-for="t in pesan ? [] : diBawah" :key="t.id" class="gt-leg sub" :style="{ top: `${t.top + 2}px`, maxWidth: `calc(100% - ${kanan + 8}px)` }">
           <div class="gt-ind" :class="{ sorot: sorot === t.id }" @click="sorot = sorot === t.id ? null : t.id">
@@ -210,7 +214,7 @@ html[data-theme=light] .gt-ind .gt-nl b{filter:brightness(.72) saturate(1.3)}
 .gt-ind .gt-tb{display:none}.gt-ind.sorot .gt-tb{display:flex}.gt-ind.sorot{background:var(--panel)}
 @media(hover:hover){.gt-ind:hover .gt-tb{display:flex}.gt-ind:hover{background:var(--panel)}}
 .gt-ind .gt-tb button{display:flex;align-items:center;justify-content:center;width:22px;height:18px}.gt-ind .gt-tb svg{width:14px;height:14px}
-.gt-lipat{display:inline-flex;align-items:center;gap:3px;height:16px;margin:2px 0 0 -3px;padding:0 4px;border:1px solid var(--border) !important;background:var(--gt) !important;pointer-events:auto;font-size:10px !important}.gt-lipat svg{width:12px;height:12px}.gt-lipat.tutup svg{transform:rotate(180deg)}
+.gt-lipat{position:relative;display:inline-flex;align-items:center;gap:3px;height:16px;margin:2px 0 0 -3px;padding:0 4px;border:1px solid var(--border) !important;background:var(--gt) !important;pointer-events:auto;font-size:10px !important}.gt-lipat svg{width:12px;height:12px}.gt-lipat.tutup svg{transform:rotate(180deg)}
 .gt-lepas{position:absolute;left:50%;top:8px;z-index:4;display:flex;align-items:center;gap:1px;padding:3px;border:1px solid var(--border);border-radius:6px;background:var(--panel);box-shadow:0 6px 18px rgba(0,0,0,.28);transform:translateX(-50%)}
 .gt-lepas button{display:flex;align-items:center;justify-content:center;width:28px;height:28px}.gt-lepas .w{width:22px}.gt-lepas .w::before{content:'';width:13px;height:13px;border-radius:50%;background:var(--w)}.gt-lepas .w.on::before{outline:2px solid var(--w);outline-offset:2px}
 .gt-lepas .tebal{width:15px;border-radius:2px;background:currentColor}
@@ -231,7 +235,7 @@ html.gt-penuh,html.gt-penuh body{overflow:hidden !important;overscroll-behavior:
   .gt-alat>button,.gt-kel>button:first-child{width:32px;height:38px}.gt-alat hr{width:1px;height:20px;margin:0 2px;border:0;border-left:1px solid var(--border)}.gt-alat .gt-lagi{display:none}
   .gt-alat .gt-kel{position:static}.gt-alat{position:relative}.gt-menu,.gt-menu.bawah{left:6px;top:46px;bottom:auto;display:grid;grid-template-columns:1fr 1fr;width:calc(100% - 12px)}.gt-menu h4{grid-column:1/-1}.gt-alat .gt-menu button{height:40px}.gt-menu.bawah{grid-template-columns:1fr}
   .gt-wadah{width:100%}.gt-leg{left:6px;top:5px;font-size:11px;line-height:16px}.gt-ohlc{gap:0 6px}.gt-ohlc .tgl{margin-right:40%}.gt-ohlc u{margin-left:5px}.gt-ind .gt-tb button{width:34px;height:28px}.gt-ind.sorot{min-height:28px}.gt-ind .gt-tb svg{width:17px;height:17px}.gt-ind .gt-nl{gap:5px}
-  .gt-lepas{top:auto;bottom:32px;max-width:calc(100% - 12px)}.gt-lepas button{width:32px;height:36px}.gt-lepas .w{width:24px}
+  .gt-lipat{height:20px;padding:0 6px 0 3px;font-size:10.5px !important}.gt-lipat::after{content:'';position:absolute;inset:-9px -10px}.gt-lepas{top:auto;bottom:32px;max-width:calc(100% - 12px)}.gt-lepas button{width:32px;height:36px}.gt-lepas .w{width:24px}
   .gt-bawah{height:auto;gap:4px;padding:4px;flex-wrap:wrap}.gt-rentang{flex:1 0 100%;display:grid;grid-template-columns:repeat(9,minmax(0,1fr))}.gt-bawah button{height:34px;min-width:0;padding:0}.gt-skala{margin-left:auto}.gt-skala button{min-width:44px;height:32px}.gt-kiri{margin:0}.gt-kiri button{display:inline-flex;align-items:center;justify-content:center;gap:5px}.gt-kiri #btnFullTv{padding:0 8px;font-weight:500}
 }
 @media(max-height:480px) and (orientation:landscape){.gt.penuh .gt-badan{flex-direction:row}.gt.penuh .gt-alat{flex-direction:column;width:42px;height:auto;overflow-y:auto;border-right:1px solid var(--border);border-bottom:0}.gt.penuh .gt-bawah{flex-wrap:nowrap}.gt.penuh .gt-rentang{flex:1 1 auto}}

@@ -59,6 +59,7 @@ Route::get('/artikel', [HomeController::class, 'artikel'])->name('artikel');
 Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('artikel.detail');
 Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
+Route::match(['GET', 'POST'], '/email/unsubscribe', [\App\Http\Controllers\EmailUnsubscribeController::class, 'handle'])->name('email.unsubscribe');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
 Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
 // Legacy /market URL 301 Redirect to Avenir Terminal
@@ -229,6 +230,8 @@ Route::middleware(['auth', 'verified', 'premium:terminal'])->group(function () {
         ->name('terminal.chart-drawings.show');
     Route::put('/api/terminal/chart-drawings/{symbol}', [\App\Http\Controllers\Api\ChartDrawingController::class, 'update'])
         ->name('terminal.chart-drawings.update');
+    Route::get('/api/terminal/proyeksi/{symbol}', [\App\Http\Controllers\Api\ProyeksiHargaController::class, 'show'])
+        ->name('terminal.proyeksi');
 });
 
 Route::get('/api/terminal/flow-sme/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalFlowController::class, 'show'])
@@ -254,8 +257,7 @@ Route::get('/api/ringkasan-saham/rrg', [\App\Http\Controllers\Api\StockHistorica
 // Master Stock API — emiten list dengan sektor, sub-industry, logo (publik, no auth)
 Route::get('/api/master-stocks', [\App\Http\Controllers\Admin\MasterStockController::class, 'apiList'])->name('master-stock.api-list');
 
-// Deprecated Market Hub Routes
-Route::get('/emiten', [\App\Http\Controllers\EmitenHubController::class, 'index'])->name('emiten.index');
+// Legacy ticker URLs still redirect to Avenir Terminal.
 Route::get('/emiten/{symbol}', function (\Illuminate\Http\Request $request, $symbol) {
     $sym = strtoupper(trim((string)$symbol));
     return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($sym), 301);

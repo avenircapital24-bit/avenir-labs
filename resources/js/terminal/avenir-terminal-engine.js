@@ -2958,7 +2958,7 @@ function wireGrp() {
 }
 
 /* ---------- PERSISTENSI GAMBAR CHART PER USER & SIMBOL ---------- */
-const CHDRAW = { cache: {}, ind: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, rev: {}, persist: false };
+const CHDRAW = { cache: {}, ind: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, rev: {}, awal: {}, persist: false };
 const drIso = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''));
 const drTfScale = tf => tf === 'W' ? 5 : (tf === 'M' ? 21 : 1);
 function drIsoDates(ds) { return Array.isArray(ds) && ds.length > 1 && drIso(ds[0]) && drIso(ds[ds.length - 1]); }
@@ -3019,6 +3019,7 @@ function chDrawLoad(sym) {
     .then(res => {
       if (!res || !res.success) throw new Error('Invalid response');
       CHDRAW.cache[sym] = Array.isArray(res.drawings) ? res.drawings : [];
+      chGabungAwal(sym);
       if (!CHDRAW.ind) CHDRAW.ind = {};
       if (CHDRAW.ind[sym] === undefined) {
         CHDRAW.ind[sym] = (res.indicators && typeof res.indicators === 'object' && Array.isArray(res.indicators.items))
@@ -3042,6 +3043,14 @@ function chDrawLoad(sym) {
       delete CHDRAW.loading[sym];
     });
   return CHDRAW.loading[sym];
+}
+/* Gambar yang dibuat sebelum gambar tersimpan selesai dimuat disatukan dengan yang tersimpan, bukan ditimpa. */
+function chGabungAwal(sym) {
+  if (AVC && !CHDRAW.persist && String(CH.sym || '').toUpperCase() === sym) chOnDraws('awal');
+  const awal = CHDRAW.awal[sym]; delete CHDRAW.awal[sym];
+  if (!awal || !awal.length) return;
+  CHDRAW.cache[sym] = CHDRAW.cache[sym].concat(awal).slice(-100);
+  chDrawSave(sym);
 }
 function chDrawFlush(sym, keepalive) {
   clearTimeout(CHDRAW.timers[sym]);
@@ -3100,23 +3109,11 @@ function chDrawFlushPending(sym) {
   const s = String(sym || (typeof CH !== 'undefined' && CH.sym) || '').toUpperCase();
   if (s && CHDRAW.timers[s]) return chDrawFlush(s, false);
 }
-function chSyncDraws() {
-  if (!AVC) return;
-  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase();
-  const ok = CH.show === 'emiten' && sym && s && drIsoDates(s.dates);
-  if (!ok) { CHDRAW.persist = false; AVC.setDraws([]); return; }
-  const master = CHDRAW.cache[sym];
-  if (master === undefined) {
-    CHDRAW.persist = false;
-    AVC.setDraws([]);
-    if (!CHDRAW.failed[sym] || (Date.now() - CHDRAW.failed[sym] > 5000)) {
-      chDrawLoad(sym).then(() => { if (AVC && String(CH.sym || '').toUpperCase() === sym && CHDRAW.cache[sym] !== undefined) chSyncDraws(); });
-    }
-    return;
-  }
+/* Gambar tersimpan (tanggal dan harga) menjadi gambar di layar; yang di luar data ikut dibawa sebagai `hid`. */
+function chTampilkan(daftar, dates) {
   const vis = [], hid = [];
-  master.forEach(g => {
-    const pts = (g.pts || []).map(a => drFromAnchor(a, s.dates, CH.tf));
+  daftar.forEach(g => {
+    const pts = (g.pts || []).map(a => drFromAnchor(a, dates, CH.tf));
     if (pts.length && pts.every(Boolean)) {
       const v = { type: g.type, color: g.color, text: g.text, pts };
       if (g.w) v.w = g.w;
@@ -3127,14 +3124,31 @@ function chSyncDraws() {
     }
     else hid.push(g);
   });
+  return { vis, hid };
+}
+function chSyncDraws() {
+  if (!AVC) return;
+  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase();
+  const ok = CH.show === 'emiten' && sym && s && drIsoDates(s.dates);
+  if (!ok) { CHDRAW.persist = false; AVC.setDraws([]); return; }
+  const master = CHDRAW.cache[sym];
+  if (master === undefined) {
+    CHDRAW.persist = false;
+    AVC.setDraws(chTampilkan(CHDRAW.awal[sym] || [], s.dates).vis);
+    if (!CHDRAW.failed[sym] || (Date.now() - CHDRAW.failed[sym] > 5000)) {
+      chDrawLoad(sym).then(() => { if (AVC && String(CH.sym || '').toUpperCase() === sym && CHDRAW.cache[sym] !== undefined) chSyncDraws(); });
+    }
+    return;
+  }
+  const { vis, hid } = chTampilkan(master, s.dates);
   CHDRAW.hidden[sym] = hid;
   CHDRAW.persist = true;
   AVC.setDraws(vis);
 }
 function chOnDraws(reason) {
-  if (!CHDRAW.persist || !AVC) return;
-  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase();
-  if (!s || !sym) return;
+  if (!AVC) return;
+  const s = AVC.state.data, sym = String(CH.sym || '').toUpperCase(), menunggu = !CHDRAW.persist;
+  if (!s || !sym || (menunggu && (CH.show !== 'emiten' || !drIsoDates(s.dates) || AVC.state.cacheKey !== CH.sym + '|' + CH.tf))) return;   // jangan sampai gambar emiten sebelumnya ikut
   if (reason === 'clear') CHDRAW.hidden[sym] = [];
   const vis = AVC.draws().filter(g => g.pts && g.pts.length && (g.type !== 'text' || g.text)).map(g => {
     let pts = g.pts;
@@ -3151,6 +3165,7 @@ function chOnDraws(reason) {
     if (g.text) o.text = String(g.text).slice(0, 200);
     return o;
   });
+  if (menunggu) { CHDRAW.awal[sym] = vis; return; }   // yang tersimpan belum datang: ditahan dulu, disatukan di chGabungAwal
   CHDRAW.cache[sym] = (CHDRAW.hidden[sym] || []).concat(vis).slice(-100);
   chDrawSave(sym);
 }
@@ -3187,15 +3202,16 @@ function chKabar(jenis, isi) {
 function chBase(D) {
   const c = D.close || [], n = c.length, pas = a => (Array.isArray(a) && a.length === n ? a : null);
   const o = pas(D.open), h = pas(D.high), l = pas(D.low), v = pas(D.vol), ada = x => x != null && x > 0;
+  const tb = new Set(D.tanpaBuka || []), tk = new Set(D.tanpaKisaran || []);   // tanggal yang harganya tidak ada di data
   const B = { dates: (D.dates || []).slice(0, n), open: [], high: [], low: [], close: [], vol: [], kosong: [], tanpaH: [], tanpaL: [] };
   for (let i = 0; i < n; i++) {
-    const x = ada(c[i]) ? c[i] : null, buka = o && ada(o[i]);
+    const x = ada(c[i]) ? c[i] : null, buka = o && ada(o[i]) && !tb.has(D.dates[i]), hilang = tk.has(D.dates[i]);
     const O = buka ? o[i] : x;
     B.close.push(x); B.open.push(x == null ? null : O);
     B.high.push(x == null ? null : Math.max(h && ada(h[i]) ? h[i] : x, O, x));
     B.low.push(x == null ? null : Math.min(l && ada(l[i]) ? l[i] : x, O, x));
     B.vol.push(v && v[i] > 0 ? v[i] : 0);
-    B.kosong.push(x != null && !buka); B.tanpaH.push(x != null && !(h && ada(h[i]))); B.tanpaL.push(x != null && !(l && ada(l[i])));
+    B.kosong.push(x != null && !buka); B.tanpaH.push(x != null && (hilang || !(h && ada(h[i])))); B.tanpaL.push(x != null && (hilang || !(l && ada(l[i]))));
   }
   return B;
 }
@@ -3309,10 +3325,10 @@ function fetchAndApplyRealtime(sym) {
 
       const cur = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[sym] : null;
       let changed = !cur || !Array.isArray(cur.dates) || cur.dates.length !== data.dates.length ||
-        cur.dates[cur.dates.length - 1] !== data.dates[data.dates.length - 1];
+        cur.dates[cur.dates.length - 1] !== data.dates[data.dates.length - 1] ||
+        String(data.tanpaBuka || '') !== String(cur.tanpaBuka || '') || String(data.tanpaKisaran || '') !== String(cur.tanpaKisaran || '');
       if (!changed) {
-        const startCheck = Math.max(0, n - 30);
-        for (let i = startCheck; i < n; i++) {
+        for (let i = 0; i < n; i++) {   // seluruh riwayat, karena harga lama bisa diperbaiki
           if ((data.high && data.high[i] !== (cur.high && cur.high[i])) ||
               (data.low && data.low[i] !== (cur.low && cur.low[i])) ||
               (data.open && data.open[i] !== (cur.open && cur.open[i])) ||
@@ -3331,6 +3347,7 @@ function fetchAndApplyRealtime(sym) {
         curObj.low = data.low || data.close;
         curObj.close = data.close;
         curObj.vol = data.vol || data.close.map(() => 0);
+        curObj.tanpaBuka = data.tanpaBuka || []; curObj.tanpaKisaran = data.tanpaKisaran || [];
         delete curObj.ret;
         delete curObj.summary;
 
@@ -3629,14 +3646,11 @@ function heroFor(code){
   const volArrCheck = D ? (D.vol || D.volume || []) : [];
   const isVolZeroRecent = volArrCheck.length >= 5 && volArrCheck.slice(-5).every(v => v === 0);
   const isNegativeEquity = (i && i.eq < 0) || (D && D.summary && D.summary.eq < 0);
-  const hargaKini = [D?.close?.at(-1), D?.summary?.last, i?.px].find(v => v > 0);
-  const isPennyStock = hargaKini != null && hargaKini < 50;
   const isSuspended = !!(i?.is_suspended || i?.status === 'suspended' || i?.sh === 'SUSPENDED' || D?.summary?.is_suspended);
 
   // Catatan di samping judul: hanya hal yang terbaca dari data, bukan daftar notasi khusus resmi BEI.
   const catatan = [];
   if (isNegativeEquity) catatan.push('<b>Ekuitas negatif</b> di laporan keuangan terakhir.');
-  if (isPennyStock) catatan.push('<b>Harga di bawah Rp50.</b>');
   if (isVolZeroRecent) catatan.push('<b>Tidak ada transaksi</b> dalam lima sesi terakhir di data.');
   ['heroCatatan', 'mHeroCatatan'].forEach(id => {
     const wadah = document.getElementById(id), isi = document.getElementById(id + 'Isi'); if (!wadah || !isi) return;
@@ -7318,8 +7332,8 @@ const IND_DEFS = {
   medpx: {name:'Median Price',          cat:'Teknikal', pane:'price', p:[], color:'#9aa5b1'},
   typpx: {name:'Typical Price',         cat:'Teknikal', pane:'price', p:[], color:'#9aa5b1'},
   avgpx: {name:'Average Price',         cat:'Teknikal', pane:'price', p:[], color:'#9aa5b1'},
-  zigzag: {name:'ZigZag', cat:'Teknikal', pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#9aa5b1', abbr:'ZZ', group:'Tren', desc:'Garis penghubung puncak dan lembah, mengabaikan ayunan kecil'},
-  pola: {name:'Pola Chart', cat:'Teknikal', pop:1, pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#e0a940', abbr:'POLA', group:'Tren', desc:'Penanda double bottom, head and shoulders, dan pola lain saat terkonfirmasi'},
+  zigzag: {name:'ZigZag', cat:'Teknikal', pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#9aa5b1', abbr:'ZZ', group:'Tren', desc:'Garis penghubung puncak dan lembah. Titiknya masih bisa berubah saat ada harga baru'},
+  pola: {name:'Pola Chart', cat:'Teknikal', pop:1, pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#e0a940', abbr:'POLA', group:'Tren', desc:'Penanda double bottom, head and shoulders, dan pola lain. Muncul terlambat dan masih bisa berubah saat ada harga baru'},
   rsline:{name:'RS Line vs Pasar',      cat:'Teknikal', pane:'price', p:[], color:'#ff9f43'},
   idxsec:{name:'Indeks Sektor',         cat:'Indeks', pop:1, pane:'price', p:[], color:'#4dd0e1'},
   idxihsg:{name:'IHSG',                 cat:'Indeks', pane:'price', p:[], color:'#f78fb3'},
@@ -11472,24 +11486,29 @@ function drawCashflow(code) {
   const cfi = cfTTM ? ttmSum(rawCfi, { labels: L, periods: Q.periods }, Q.cfi_ttm?.length === L.length ? Q.cfi_ttm : null) : rawCfi;
   const cff = cfTTM ? ttmSum(rawCff, { labels: L, periods: Q.periods }, Q.cff_ttm?.length === L.length ? Q.cff_ttm : null) : rawCff;
 
+  const isBankEmiten = (typeof getSecCode === 'function' && getSecCode(F?.sec || (typeof byCode !== 'undefined' && byCode.get(code)?.sec)) === 'G')
+    || (typeof BANK_DATA !== 'undefined' && BANK_DATA && !!BANK_DATA[code]);
+  document.querySelectorAll('#cfTabs button').forEach((b) => {
+    const k = (b.dataset.v || b.dataset.m || b.dataset.k || b.textContent || '').trim().toLowerCase();
+    if (k === 'fcf') b.style.display = isBankEmiten ? 'none' : '';
+  });
+  if (isBankEmiten && FCH.cfM === 'fcf') FCH.cfM = 'all';
   const computeFcf = (cfoArr, cfiArr, fcfArr, capexArr) => {
-    if (!cfoArr) return [];
+    if (!cfoArr || isBankEmiten) return [];
     return cfoArr.map((v, i) => {
       if (v == null) return null;
-      const cfiVal = (cfiArr && cfiArr[i] != null) ? cfiArr[i] : null;
       const capexVal = (capexArr && capexArr[i] != null) ? Math.abs(capexArr[i]) : null;
       const rawF = (fcfArr && fcfArr[i] != null) ? fcfArr[i] : null;
+      const cfiVal = (cfiArr && cfiArr[i] != null) ? cfiArr[i] : null;
 
+      // T9: FCF = CFO - Capex (tidak memakai CFO + seluruh CFI)
       if (capexVal != null && capexVal > 0) {
         return Math.round((v - capexVal) * 100) / 100;
       }
-      if (rawF != null && (cfiVal == null || Math.abs(rawF - v) > 0.01)) {
+      if (rawF != null && (cfiVal == null || Math.abs(rawF - (v + cfiVal)) > 0.01) && Math.abs(rawF - v) > 0.01) {
         return rawF;
       }
-      if (cfiVal != null) {
-        return Math.round((v + cfiVal) * 100) / 100;
-      }
-      return v;
+      return null;
     });
   };
 
@@ -11898,9 +11917,16 @@ function _skBuildModel(code, modeOverride) {
 
         const stages = [];
         let curV = rev;
+        let intExpAlreadyDeducted = false;
 
         if (gp != null && gp < rev) {
-          stages.push({ l: gp >= 0 ? "Laba bruto" : "Rugi bruto", signed: gp, cost: [["Beban pokok penjualan", rev - gp]], inc: [] });
+          const isBankInterestStage = intExp > 0.01 && Math.abs((rev - gp) - intExp) <= Math.max(1, rev * 0.02);
+          if (isBankInterestStage) {
+            stages.push({ l: gp >= 0 ? "Pendapatan bunga bersih" : "Beban bunga bersih", signed: gp, cost: [["Beban bunga", rev - gp]], inc: [] });
+            intExpAlreadyDeducted = true;
+          } else {
+            stages.push({ l: gp >= 0 ? "Laba bruto" : "Rugi bruto", signed: gp, cost: [["Beban pokok penjualan", rev - gp]], inc: [] });
+          }
           curV = gp;
           if (op != null) {
             const opCost = [];
@@ -11952,7 +11978,7 @@ function _skBuildModel(code, modeOverride) {
 
         const ebtCost = [];
         const ebtInc = [];
-        if (intExp > 0.01 && intExp < Math.abs(curV || rev) * 5) {
+        if (!intExpAlreadyDeducted && intExp > 0.01 && intExp < Math.abs(curV || rev) * 5) {
           ebtCost.push(["Beban bunga & keuangan", intExp]);
         }
         let otherNet = (ebt - curV) + (ebtCost.length ? intExp : 0);
@@ -13196,19 +13222,29 @@ function ivFCF(code) {
   if (!Q || Q.empty || Q.no_data || !Q.labels || !Q.labels.length) return null;
   if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) return null;
 
+  const metaFcf = (typeof byCode !== 'undefined' && byCode.has(code)) ? byCode.get(code) : null;
+  if ((typeof getSecCode === 'function' && getSecCode((F && F.sec) || (Q && Q.sec) || (metaFcf && metaFcf.sec)) === 'G')
+    || (typeof BANK_DATA !== 'undefined' && BANK_DATA && !!BANK_DATA[code])) return null;
+
   const cfoArr = (Q && Q.cfo && Q.cfo.length) ? Q.cfo : (F ? F.cfo || [] : []);
   const cfiArr = (Q && Q.cfi && Q.cfi.length) ? Q.cfi : (F ? F.cfi || [] : []);
+  const capexArr = (Q && Q.capex && Q.capex.length) ? Q.capex : (F ? F.capex || [] : []);
   const fcfArr = (Q && Q.fcf && Q.fcf.length) ? Q.fcf : (F ? F.fcf || [] : []);
 
   // Arus kas setahun dari empat kuartal berurutan yang terakhir lengkap, bukan kuartal kurang yang dikalikan
   let i = ivLast(cfoArr.length ? cfoArr : fcfArr);
   if (i < 0) return null;
 
-  let cfo = null, cfi = null, fcf = null;
+  let cfo = null, cfi = null, capex = null, fcf = null;
   for (; i >= 3 && fcf == null; i--) {
     cfo = ttmPada(Q, cfoArr, i, Q.cfo_ttm);
     cfi = ttmPada(Q, cfiArr, i, Q.cfi_ttm);
-    fcf = cfo != null && cfi != null ? cfo + cfi : (Q.fcf_ttm?.[i] ?? null);
+    capex = ttmPada(Q, capexArr, i, Q.capex_ttm);
+    if (cfo != null && capex != null && Math.abs(capex) > 0) {
+      fcf = cfo - Math.abs(capex);
+    } else if (Q.fcf_ttm?.[i] != null && (cfo == null || cfi == null || Math.abs(Q.fcf_ttm[i] - (cfo + cfi)) > 0.01)) {
+      fcf = Q.fcf_ttm[i];
+    }
   }
   i++;
 
