@@ -48,7 +48,8 @@ class MyAvenirTest extends TestCase
         }
         $this->a = User::factory()->create()->assignRole('tim_internal');
         $this->b = User::factory()->create()->assignRole('admin');
-        config(['my_avenir.aktif' => true]);
+        // Alur kerjanya diuji dengan emiten contoh. Data Avenir untuk admin diuji di DataAvenirTest.
+        config(['my_avenir.aktif' => true, 'my_avenir.data_asli' => false]);
 
         // Tahap ini tidak boleh memanggil siapa pun: AI, data, email, atau antrean
         Http::preventStrayRequests();
@@ -102,7 +103,7 @@ class MyAvenirTest extends TestCase
     public function test_tamu_dan_pelanggan_ditolak_di_semua_alamat(): void
     {
         $ulid = (string) Str::ulid();
-        $alamat = [['get', '/keadaan'], ['get', '/data/DEMO/teknikal'], ['post', '/pesan'], ['post', '/status'], ['post', "/misi/$ulid"], ['post', "/misi/$ulid/periksa"], ['post', "/tesis/$ulid"], ['post', '/kejadian/1/tesis'], ['post', '/dibaca'], ['delete', '/']];
+        $alamat = [['get', '/keadaan'], ['get', '/data/SIDO'], ['get', '/cari'], ['post', '/pesan'], ['post', '/status'], ['post', "/misi/$ulid"], ['post', "/misi/$ulid/periksa"], ['post', "/tesis/$ulid"], ['post', '/kejadian/1/tesis'], ['post', '/dibaca'], ['delete', '/']];
         $terdaftar = collect(app('router')->getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'api/my-avenir'));
         $this->assertCount($terdaftar->count(), $alamat, 'Ada alamat baru yang belum diuji aksesnya');
         foreach ($alamat as [$cara, $ke]) {
@@ -377,11 +378,15 @@ class MyAvenirTest extends TestCase
 
     public function test_data_selalu_berlabel_contoh_dan_angkanya_cocok(): void
     {
+        $x = $this->kirim($this->a, '/data/demo', cara: 'get')->assertOk()->assertJson(['kode' => 'DEMO', 'contoh' => true])->json();
         foreach (['fundamental', 'teknikal'] as $p) {
-            $this->kirim($this->a, "/data/demo/$p", cara: 'get')->assertOk()->assertJson(['kode' => 'DEMO', 'contoh' => true, 'sumber' => DataContoh::SUMBER]);
+            $this->assertSame([true, DataContoh::SUMBER], [$x[$p]['contoh'], $x[$p]['sumber']]);
         }
-        $this->kirim($this->a, '/data/SIDO/teknikal', cara: 'get')->assertNotFound();
-        $this->kirim($this->a, '/data/DEMO/kepemilikan', cara: 'get')->assertNotFound();
+        // Tim internal, dan admin selama sakelarnya mati
+        foreach ([$this->a, $this->b] as $u) {
+            $this->kirim($u, '/data/SIDO', cara: 'get')->assertNotFound();
+            $this->kirim($u, '/cari?q=SIDO', cara: 'get')->assertNotFound();
+        }
 
         $d = app(DataContoh::class);
         foreach ($d->fundamental()['kuartal'] as $q) {

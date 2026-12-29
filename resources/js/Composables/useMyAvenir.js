@@ -2,8 +2,10 @@ import { computed, ref } from 'vue';
 import axios from 'axios';
 
 /** Isi ruang kerja My Avenir dan semua permintaannya. Server selalu membalas keadaan lengkap, jadi layar tidak menebak sendiri. */
-export function useMyAvenir(awal) {
+export function useMyAvenir(awal, dataAwal) {
   const keadaan = ref(awal);
+  const data = ref(dataAwal); // emiten yang sedang dibuka
+  const memuat = ref(false), galatData = ref('');
   const sibuk = ref(''); // nama pekerjaan yang sedang ditunggu, kosong kalau tidak ada
   const galat = ref('');
   const terkirim = ref(''); // pesan yang sedang menunggu jawaban
@@ -19,19 +21,32 @@ export function useMyAvenir(awal) {
     } catch (e) {
       const r = e.response;
       if (r?.data?.keadaan) keadaan.value = r.data.keadaan;
-      galat.value = !r ? 'Sambungannya terputus. Coba lagi.'
-        : r.status === 401 || r.status === 419 ? 'Sesi masukmu habis. Muat ulang halaman ini, lalu masuk lagi.'
-          : r.status === 429 ? 'Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi.'
-            : r.status === 409 || r.status === 422 ? r.data.message : 'Ada yang gagal di server. Coba lagi.';
+      galat.value = alasan(r);
       return false;
     } finally {
       sibuk.value = '';
     }
   }
 
+  /** Membuka satu emiten. Yang sedang tampil tidak diganti sebelum datanya datang. */
+  async function buka(kode) {
+    if (memuat.value || kode === data.value.kode) return true;
+    memuat.value = true;
+    galatData.value = '';
+    try {
+      data.value = (await axios.get(`/api/my-avenir/data/${kode}`, { timeout: 30000 })).data;
+      return true;
+    } catch (e) {
+      galatData.value = e.response?.status === 404 ? `Data ${kode} tidak bisa dibuka.` : alasan(e.response);
+      return false;
+    } finally {
+      memuat.value = false;
+    }
+  }
+
   async function kirim(isi) {
     terkirim.value = isi;
-    const ok = await minta('pesan', '/pesan', { isi });
+    const ok = await minta('pesan', '/pesan', { isi, kode: data.value.kode });
     terkirim.value = '';
     return ok;
   }
@@ -49,8 +64,13 @@ export function useMyAvenir(awal) {
     return { kunci: 'siap', tulisan: 'Siap, belum ada misi' };
   });
 
-  return { keadaan, sibuk, galat, terkirim, minta, kirim, berjalan, usulan, alertBaru, status };
+  return { keadaan, data, memuat, galatData, buka, sibuk, galat, terkirim, minta, kirim, berjalan, usulan, alertBaru, status };
 }
+
+const alasan = (r) => (!r ? 'Sambungannya terputus. Coba lagi.'
+  : r.status === 401 || r.status === 419 ? 'Sesi masukmu habis. Muat ulang halaman ini, lalu masuk lagi.'
+    : r.status === 429 ? 'Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi.'
+      : r.status === 409 || r.status === 422 ? r.data.message : 'Ada yang gagal di server. Coba lagi.');
 
 const JAM = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
 const TANGGAL = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short' });

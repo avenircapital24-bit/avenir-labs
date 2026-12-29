@@ -6,7 +6,7 @@ import { angka, waktu } from '@/Composables/useMyAvenir';
 
 const props = defineProps({
   pesan: { type: Array, required: true }, misi: { type: Array, required: true }, tesis: { type: Array, required: true }, saran: { type: Array, required: true },
-  sibuk: { type: String, default: '' }, terkirim: { type: String, default: '' }, galat: { type: String, default: '' }, kirim: { type: Function, required: true },
+  asli: Boolean, sibuk: { type: String, default: '' }, terkirim: { type: String, default: '' }, galat: { type: String, default: '' }, kirim: { type: Function, required: true },
 });
 const emit = defineEmits(['ubah', 'revisi', 'data']);
 const isi = ref(''), daftar = ref(null), kotak = ref(null);
@@ -33,7 +33,7 @@ defineExpose({ fokus: (x) => { if (x) isi.value = x; tinggiKotak(); kotak.value?
   <section aria-label="Percakapan dengan agent" class="percakapan">
     <div ref="daftar" class="daftar" role="log" aria-live="polite" tabindex="0" aria-label="Isi percakapan">
       <div v-if="!pesan.length && !terkirim" class="awal">
-        <p>Titipkan satu pekerjaan, atau tanya soal datanya. Aku masih versi contoh, jadi jawabanku dari aturan tetap dan datanya karangan.</p>
+        <p>Titipkan satu pekerjaan, atau tanya soal datanya. {{ asli ? 'Jawabanku masih dari aturan tetap, belum AI. Angkanya dari data Avenir, dengan tanggal dan sumbernya.' : 'Aku masih versi contoh, jadi jawabanku dari aturan tetap dan datanya karangan.' }}</p>
       </div>
       <article v-for="p in pesan" :key="p.id" :class="p.peran">
         <p class="isi">{{ p.isi }}</p>
@@ -53,13 +53,20 @@ defineExpose({ fokus: (x) => { if (x) isi.value = x; tinggiKotak(); kotak.value?
               <tbody><tr v-for="[n, a, b, j] in p.lampiran.baris" :key="n"><th scope="row">{{ n }}</th><td>{{ uang(a, j) }}</td><td>{{ uang(b, j) }}</td></tr></tbody></table>
             <p class="ket">Anggapannya: {{ p.lampiran.asumsi.map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join('; ') }}.</p>
           </div>
+          <div v-else-if="p.lampiran.jenis === 'kartu'" class="kartu">
+            <h3>{{ p.lampiran.judul }}</h3>
+            <template v-for="([n, v, s, panel], i) in p.lampiran.baris" :key="n">
+              <p class="satu-data"><span>{{ n }}</span><b :class="{ hampa: v === null }">{{ v ?? 'kosong' }}</b></p>
+              <button v-if="s && s !== p.lampiran.baris[i + 1]?.[2]" type="button" class="tautan asal" @click="emit('data', panel, p.lampiran.kode)">{{ s }}</button>
+            </template>
+          </div>
           <div v-else-if="p.lampiran.jenis === 'pemicu'" class="aksi">
-            <button type="button" @click="emit('data', p.lampiran.panel)">Lihat datanya</button>
+            <button type="button" @click="emit('data', p.lampiran.panel, p.lampiran.kode)">Lihat datanya</button>
             <span v-if="sudahMasuk(p)" class="ket">Sudah masuk ke tesis.</span>
             <button v-else type="button" class="utama" :disabled="!!sibuk" @click="emit('revisi', p.lampiran.kejadian_id)">Tambahkan ke risiko tesis</button>
           </div>
           <div v-else-if="p.lampiran.jenis === 'saran'" class="saran"><button v-for="s in p.lampiran.isi" :key="s" type="button" :disabled="!!sibuk" @click="kirimkan(s)">{{ s }}</button></div>
-          <p v-if="p.lampiran.sumber" class="sumber"><button v-if="p.lampiran.jenis === 'sumber'" type="button" class="tautan" @click="emit('data', p.lampiran.panel)">{{ p.lampiran.sumber }}</button><template v-else>{{ p.lampiran.sumber }}</template>, {{ p.lampiran.per }}</p>
+          <p v-if="p.lampiran.sumber" class="sumber"><button v-if="p.lampiran.jenis === 'sumber'" type="button" class="tautan" @click="emit('data', p.lampiran.panel, p.lampiran.kode)">{{ p.lampiran.sumber }}</button><template v-else>{{ p.lampiran.sumber }}</template>, {{ p.lampiran.per }}</p>
         </template>
         <time :datetime="p.waktu">{{ waktu(p.waktu) }}</time>
       </article>
@@ -98,6 +105,11 @@ th, td { padding: 6px 0 6px 8px; border-top: 1px solid var(--brand-border); text
 thead th { border-top: 0; font-size: 12px; color: var(--brand-muted); }
 tr > :first-child { padding-left: 0; text-align: left; font-weight: 400; color: var(--brand-muted); }
 td:last-child { font-weight: 700; }
+.satu-data { display: flex; justify-content: space-between; gap: 14px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--brand-border); font-size: 13px; line-height: 1.4; }
+.satu-data span { flex: none; color: var(--brand-muted); }
+.satu-data b { min-width: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.satu-data .hampa { font-weight: 400; color: var(--brand-muted); }
+.ma .kartu .asal { display: block; margin-top: 3px; padding: 0; font-size: 11.5px; font-weight: 400; line-height: 1.4; text-align: left; color: var(--brand-muted); }
 .ket { margin-top: 8px; font-size: 12.5px; line-height: 1.45; color: var(--brand-muted); }
 .aksi .ket { margin: 0; align-self: center; }
 .saran { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
