@@ -756,6 +756,101 @@ class BuildTerminalDataCommand extends Command
     }
 
     /**
+     * Isi kuartal yang kosong dengan angka per kuartal dari xlsx IDX (miliar rupiah), termasuk kolom pembanding setahun sebelumnya.
+     * Angka yang sudah ada tidak ditimpa. Pos yang angkanya tidak cocok dengan tabel lama dilewati, supaya dua ukuran tidak tercampur.
+     */
+    protected function isiKuartalDariXlsx(string $code, array &$map): void
+    {
+        try {
+            $l = app(\App\Services\LaporanKeuangan\PembacaLaporan::class)->ambil($code, 'kuartalan', 'IDR')['laporan']['income'] ?? null;
+        } catch (\Throwable $e) {
+            return;
+        }
+        if (empty($l['periode'])) {
+            return;
+        }
+        $baris = array_column($l['baris'], 'nilai', 'k');
+        $sumber = [
+            'revenue' => $l['grafik']['pendapatan'] ?? [],
+            'net_profit' => $l['grafik']['laba'] ?? [],
+            'net_profit_parent' => $l['grafik']['laba_induk'] ?? [],
+            'profit_before_tax' => $baris['jumlah_laba_rugi_sebelum_pajak_penghasilan'] ?? [],
+        ];
+        foreach ($sumber as $fld => $nilai) {
+            $isi = $rasio = [];
+            foreach ($l['periode'] as $i => $p) {
+                [$y, $q] = array_map('intval', explode('-', $p['kunci']));
+                if (($nilai[$i] ?? null) === null) {
+                    continue;
+                }
+                $v = round($nilai[$i] / 1e9, 2);
+                $lama = $map[$y][$q][$fld] ?? null;
+                if ($lama === null) {
+                    $isi[] = [$y, $q, $v];
+                } elseif ($v != 0.0) {
+                    $rasio[] = $lama / $v;
+                }
+            }
+            sort($rasio);
+            $tengah = $rasio ? $rasio[intdiv(count($rasio), 2)] : ($this->adaPos($map, $fld) ? null : 1.0);
+            if ($tengah === null || $tengah < 0.8 || $tengah > 1.25) {
+                continue;
+            }
+            foreach ($isi as [$y, $q, $v]) {
+                $map[$y][$q][$fld] = $v;
+            }
+        }
+    }
+
+    /**
+     * Pemeriksa: apakah penyusutan satu kuartal benar-benar ada di laporannya (dan di laporan sebelumnya, karena angkanya kumulatif).
+     * Dibuat sebelum penyusutan yang kosong dibagi rata.
+     */
+    private function penyusutanAsli(array $qByYear, array $annByYear): \Closure
+    {
+        $ada = $lepas = [];
+        foreach ($qByYear as $y => $kuartal) {
+            foreach (\App\Services\FinancialScalingService::POS_PENYUSUTAN as $pos) {
+                foreach ([1, 2, 3, 4] as $q) {
+                    if (($kuartal[$q]->$pos ?? null) !== null || ($q === 4 && ($annByYear[$y]->$pos ?? null) !== null)) {
+                        $ada[$y][$pos][$q] = true;
+                    }
+                    $lepas[$y][$q] = ($kuartal[$q]->data_source ?? '') === 'yfinance_tv';
+                }
+            }
+        }
+
+        return function (int $y, int $q) use ($ada, $lepas): bool {
+            $pos = $ada[$y] ?? [];
+            if (isset($pos['da_total'])) {
+                $pos = ['da_total' => $pos['da_total']];
+            } elseif (count($pos) > 1) {
+                unset($pos['depreciation']);
+            }
+            foreach ($pos as $kuartal) {
+                if (!isset($kuartal[$q]) || ($q > 1 && !$lepas[$y][$q] && !isset($kuartal[$q - 1]))) {
+                    return false;
+                }
+            }
+
+            return $pos !== [];
+        };
+    }
+
+    private function adaPos(array $map, string $fld): bool
+    {
+        foreach ($map as $kuartal) {
+            foreach ($kuartal as $pos) {
+                if (isset($pos[$fld])) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Build Fundamental Statements & Valuation Metrics (QREAL) dataset.
      */
     protected function buildFundamentalDataForStock(
@@ -780,7 +875,8 @@ class BuildTerminalDataCommand extends Command
         $synthAnn = collect();
         foreach ($q4Items as $q4) {
             $y = (int)$q4->year;
-            if (!in_array($y, $existingAnnYears)) {
+            // Baris yfinance berisi satu kuartal saja, bukan angka setahun
+            if (!in_array($y, $existingAnnYears) && ($q4->data_source ?? '') !== 'yfinance_tv') {
                 $cloned = clone $q4;
                 $cloned->period_type = 'Annual';
                 $cloned->quarter = 'FY';
@@ -850,6 +946,7 @@ class BuildTerminalDataCommand extends Command
         $op = [];
         $ebitda = [];
         $ebt = [];
+        $ebitdaTaksiran = [];
         $ni = [];
         $po = [];
         $as = [];
@@ -974,6 +1071,8 @@ class BuildTerminalDataCommand extends Command
             'financing_cash_flow', 'capex', 'free_cash_flow'
         ];
 
+        $daAsli = $this->penyusutanAsli($qByYear, $annByYear);
+
         $standaloneMap = [];
         if ($isOriginallyUsd) {
             $qByYearRaw = [];
@@ -1072,14 +1171,17 @@ class BuildTerminalDataCommand extends Command
                         }
                     }
 
-                    if ($v1Raw === null && $v2Raw !== null) $v1Raw = round($v2Raw / 2, 2);
-                    elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = round($v3Raw / 3, 2);
-                    elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = round(($v4Raw ?: $annVal) / 4, 2);
+                    // Hanya penyusutan yang boleh dibagi rata; pos lain yang laporannya tidak ada dibiarkan kosong
+                    if (in_array($fld, \App\Services\FinancialScalingService::POS_PENYUSUTAN, true)) {
+                        if ($v1Raw === null && $v2Raw !== null) $v1Raw = round($v2Raw / 2, 2);
+                        elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = round($v3Raw / 3, 2);
+                        elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = round(($v4Raw ?: $annVal) / 4, 2);
 
-                    if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = round($v1Raw + ($v3Raw - $v1Raw) / 2, 2);
-                    elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = round((($v4Raw ?: $annVal) / 4) * 2, 2);
+                        if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = round($v1Raw + ($v3Raw - $v1Raw) / 2, 2);
+                        elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = round((($v4Raw ?: $annVal) / 4) * 2, 2);
 
-                    if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = round($v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2, 2);
+                        if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = round($v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2, 2);
+                    }
 
                     $s1 = $v1Raw;
                     if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0;
@@ -1092,10 +1194,8 @@ class BuildTerminalDataCommand extends Command
                     } elseif ($v2Raw !== null && $v1Raw !== null) {
                         $s2 = $v2Raw - $v1Raw;
                     }
-                    if (!$isQ2Standalone && $fld === 'revenue' && $s2 !== null && $s2 <= 0 && $s1 !== null && $s1 > 0) {
-                        $s2 = $s1;
-                    } elseif ($fld === 'revenue' && $s2 !== null && $s2 < 0) {
-                        $s2 = 0;
+                    if ($fld === 'revenue' && $s2 !== null && $s2 < 0) {
+                        $s2 = null;
                     }
                     if ($s2 !== null) $standaloneMap[$year][2][$fld] = round($s2, 2);
 
@@ -1104,14 +1204,11 @@ class BuildTerminalDataCommand extends Command
                     if ($isQ3Standalone) {
                         $s3 = $v3Raw;
                     } elseif ($v3Raw !== null && ($isQ2Standalone || $v2Raw !== null)) {
-                        $cum6M = $isQ2Standalone ? (($s1 ?? 0) + ($s2 ?? 0)) : $v2Raw;
-                        $s3 = $v3Raw - $cum6M;
+                        $cum6M = $isQ2Standalone ? ($s1 !== null && $s2 !== null ? $s1 + $s2 : null) : $v2Raw;
+                        $s3 = $cum6M !== null ? $v3Raw - $cum6M : null;
                     }
-                    if (!$isQ3Standalone && $fld === 'revenue' && $s3 !== null && $s3 <= 0) {
-                        $prevVals = array_filter([$s1, $s2], fn($v) => $v !== null && $v > 0);
-                        $s3 = count($prevVals) > 0 ? round(array_sum($prevVals) / count($prevVals), 2) : 0;
-                    } elseif ($fld === 'revenue' && $s3 !== null && $s3 < 0) {
-                        $s3 = 0;
+                    if ($fld === 'revenue' && $s3 !== null && $s3 < 0) {
+                        $s3 = null;
                     }
                     if ($s3 !== null) $standaloneMap[$year][3][$fld] = round($s3, 2);
 
@@ -1146,15 +1243,9 @@ class BuildTerminalDataCommand extends Command
                                     }
                                 }
                             }
-                            if ($s4 === null || $s4 <= 0) {
-                                $prevVals = array_filter([$s1, $s2, $s3], fn($v) => $v !== null && $v > 0);
-                                $s4 = count($prevVals) > 0 ? round(array_sum($prevVals) / count($prevVals), 2) : 0;
+                            if ($s4 < 0) {
+                                $s4 = null;
                             }
-                        }
-                    } elseif ($s4 !== null && $s4 < 0 && in_array($fld, ['gross_profit'], true)) {
-                        $prevVals = array_filter([$standaloneMap[$year][1][$fld] ?? null, $standaloneMap[$year][2][$fld] ?? null, $standaloneMap[$year][3][$fld] ?? null], fn($v) => $v !== null && $v > 0);
-                        if (count($prevVals) > 0) {
-                            $s4 = round(array_sum($prevVals) / count($prevVals), 2);
                         }
                     }
 
@@ -1162,6 +1253,8 @@ class BuildTerminalDataCommand extends Command
                 }
             }
         }
+
+        $this->isiKuartalDariXlsx($code, $standaloneMap);
 
         $getStandaloneVal = function ($fItem, $field) use (&$standaloneMap, $flowFieldsToUnaccumulate, $getQuarterNum) {
             $qNum = $getQuarterNum($fItem);
@@ -1267,7 +1360,7 @@ class BuildTerminalDataCommand extends Command
             }
 
             $opVal = $operatingEbit !== null ? round($operatingEbit, 2) : null;
-            $ebtVal = $ebtValRaw !== null ? round($ebtValRaw, 2) : ($opVal !== null ? $opVal : $niVal);
+            $ebtVal = $ebtValRaw !== null ? round($ebtValRaw, 2) : null;
 
             // 3. EBITDA Calculation (Normalized)
             $ebitdaCalculated = ($operatingEbit !== null && $daTotal !== null)
@@ -1278,6 +1371,8 @@ class BuildTerminalDataCommand extends Command
             // Calculated standardized EBITDA first; reported only as fallback.
             $ebitdaNormalized = $ebitdaCalculated !== null ? $ebitdaCalculated : $ebitdaReported;
             $ebitdaVal = $ebitdaNormalized;
+            // 1 = penyusutannya dibagi rata dari laporan lain, 2 = penyusutannya tidak ada di laporan
+            $ebitdaTaksiran[] = $ebitdaCalculated === null ? null : ($daTotal === null ? 2 : ($daAsli((int) $f->year, $getQuarterNum($f)) ? null : 1));
             if ($ebitdaVal !== null) {
                 $qNum = $getQuarterNum($f);
                 $standaloneMap[$f->year][$qNum]['ebitda'] = $ebitdaVal;
@@ -1396,9 +1491,7 @@ class BuildTerminalDataCommand extends Command
                     }
                 }
             }
-            if (!$quarterPrice) {
-                $quarterPrice = (isset($f->price) && $f->price) ? (float)$f->price : ($latestPx ?: null);
-            }
+            // Tanpa harga pada kuartal itu, P/E dan P/BV-nya kosong, bukan memakai harga terakhir
             $pxArr[] = $quarterPrice;
         }
 
@@ -1434,6 +1527,11 @@ class BuildTerminalDataCommand extends Command
             if ($has4Discrete) return round($sumDiscrete, 2);
             if ($fld === 'ebitda') return null;
 
+            // Baris yfinance berisi satu kuartal, jadi tidak bisa dipakai sebagai angka sejak awal tahun
+            foreach ([$qByYear[$year][$qNum] ?? null, $qByYear[$year - 1][$qNum] ?? null] as $baris) {
+                if (($baris->data_source ?? '') === 'yfinance_tv' && $qNum > 1) return null;
+            }
+
             $ytdCurr = isset($qByYear[$year][$qNum]->$fld) && $qByYear[$year][$qNum]->$fld !== null ? (float)$qByYear[$year][$qNum]->$fld : null;
             $ytdPrev = isset($qByYear[$year - 1][$qNum]->$fld) && $qByYear[$year - 1][$qNum]->$fld !== null ? (float)$qByYear[$year - 1][$qNum]->$fld : null;
             $fyPrev = isset($annByYear[$year - 1]->$fld) && $annByYear[$year - 1]->$fld !== null 
@@ -1444,10 +1542,18 @@ class BuildTerminalDataCommand extends Command
                 return round($fyPrev + $ytdCurr - $ytdPrev, 2);
             }
 
-            if ($k < 3 && $ytdCurr !== null && $qNum > 0) return round(($ytdCurr / $qNum) * 4, 2);
-
-            return null;
+            // Laporan setahun penuh sudah berisi 12 bulan. Selain itu kosong, tidak disetahunkan dari satu kuartal.
+            return $qNum === 4 ? $ytdCurr : null;
         };
+
+        // YoY dari laporan, supaya kuartal di awal grafik tetap punya pembanding kalau angkanya ada
+        $yoyKuartal = fn ($fld) => array_map(function ($f) use ($fld, $standaloneMap, $getQuarterNum) {
+            $q = $getQuarterNum($f);
+            $kini = $standaloneMap[$f->year][$q][$fld] ?? null;
+            $lalu = $standaloneMap[$f->year - 1][$q][$fld] ?? null;
+
+            return $kini !== null && $lalu !== null && abs($lalu) >= 0.01 ? round(($kini - $lalu) / abs($lalu) * 100, 1) : null;
+        }, array_values($allFinConverted));
 
         for ($k = 0; $k < count($rev); $k++) {
             $rT = $calcTTMField('revenue', $k);
@@ -1502,8 +1608,7 @@ class BuildTerminalDataCommand extends Command
                     $rawEps = round($rawEps * $qRateAvg, 4);
                 }
                 $isAnnual = isset($fCurr->period_type) && strtolower((string)$fCurr->period_type) === 'annual';
-                $annualFactor = $isAnnual ? 1.0 : ($qNum === 2 ? 2.0 : ($qNum === 3 ? (4.0 / 3.0) : ($qNum === 4 ? 1.0 : 4.0)));
-                $epsTTMVal = $rawEps !== null ? round($rawEps * $annualFactor, 2) : null;
+                $epsTTMVal = ($isAnnual && $rawEps !== null) ? round($rawEps, 2) : null;
             }
 
             // 2. Discrete EPS per kuartal (jika USD, selisihkan dalam USD mentah dulu lalu kalikan rate_avg kuartal tersebut)
@@ -1519,10 +1624,8 @@ class BuildTerminalDataCommand extends Command
                 if ($rawEpsUsdPrev !== null && !str_contains(strtolower((string)($rawFinPrev->currency ?? '')), 'usd')) {
                     $rawEpsUsdPrev = $rawEpsUsdPrev / 16000.0;
                 }
-                $discUsdEps = ($qNum === 1 || $rawEpsUsdPrev === null)
-                    ? ($qNum > 1 ? ($rawEpsUsdCurr / $qNum) : $rawEpsUsdCurr)
-                    : ($rawEpsUsdCurr - $rawEpsUsdPrev);
-                $epsQVal = round($discUsdEps * $qRateAvg, 2);
+                $discUsdEps = $qNum === 1 ? $rawEpsUsdCurr : ($rawEpsUsdPrev !== null ? $rawEpsUsdCurr - $rawEpsUsdPrev : null);
+                $epsQVal = $discUsdEps !== null ? round($discUsdEps * $qRateAvg, 2) : null;
             } else {
                 $rawEpsDiscrete = (isset($fCurr->eps) && $fCurr->eps !== null && is_numeric($fCurr->eps)) ? (float)$fCurr->eps : null;
                 if ($rawEpsDiscrete !== null && empty($fCurr->is_usd_converted) && isset($fCurr->currency) && str_contains(strtolower((string)$fCurr->currency), 'usd')) {
@@ -1545,7 +1648,7 @@ class BuildTerminalDataCommand extends Command
                     }
 
                     if ($qNum === 1 || $prevQuarterRawEps === null) {
-                        $epsQVal = $qNum > 1 ? round($rawEpsDiscrete / $qNum, 2) : $rawEpsDiscrete;
+                        $epsQVal = $qNum > 1 ? null : $rawEpsDiscrete;
                     } else {
                         $epsQVal = round($rawEpsDiscrete - $prevQuarterRawEps, 2);
                     }
@@ -1574,7 +1677,7 @@ class BuildTerminalDataCommand extends Command
             } elseif ($epsTTMVal !== null && $epsTTMVal != 0) {
                 $calcEpsForPe = $epsTTMVal;
             } else {
-                $calcEpsForPe = ($epsQVal !== null && $epsQVal != 0) ? ($epsQVal * 4) : null;
+                $calcEpsForPe = null;
             }
             if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $calcEpsForPe !== null && $calcEpsForPe != 0) {
                 $calcPer = round($pxArr[$k] / $calcEpsForPe, 2);
@@ -1652,6 +1755,9 @@ class BuildTerminalDataCommand extends Command
                 'bvps' => $annBvps,
                 'npm' => $annNpm,
             ],
+            'ttm_asli' => true,
+            'rev_yoy' => $yoyKuartal('revenue'),
+            'po_yoy' => $yoyKuartal('net_profit_parent'),
             'labels' => array_values($labels),
             'periods' => array_values($periods),
             'rev' => array_values($rev),
@@ -1662,6 +1768,7 @@ class BuildTerminalDataCommand extends Command
             'op_q' => array_values($op),
             'ebitda' => array_values($ebitda),
             'ebitda_q' => array_values($ebitda),
+            'ebitda_taksiran' => array_values($ebitdaTaksiran),
             'ebt' => array_values($ebt),
             'ebt_q' => array_values($ebt),
             'selling_expenses' => array_values($selling_expenses),
@@ -1684,6 +1791,7 @@ class BuildTerminalDataCommand extends Command
             'po_q' => array_values($po),
             'rev_ttm'    => array_values($revTTM),
             'ni_ttm'     => array_values($niTTM),
+            'po_ttm'     => array_values($poTTM),
             'gp_ttm'     => array_values($gpTTM),
             'ebitda_ttm' => array_values($ebitdaTTM),
             'npm_ttm'    => array_values($npmTTM),
@@ -1751,13 +1859,12 @@ class BuildTerminalDataCommand extends Command
         $latestAs = end($as) ?: null;
         $latestLb = end($lb) ?: null;
         $latestEq = end($eq) ?: null;
-        $latestRev = end($revTTM) ?: (end($rev) ?: null);
+        $latestRev = end($revTTM) ?: null;
         $latestPo = end($poTTM);
         $latestNiTtm = end($niTTM);
-        $latestNiQ = end($ni);
         $latestNi = ($latestPo !== false && $latestPo !== null)
             ? $latestPo
-            : (($latestNiTtm !== false && $latestNiTtm !== null) ? $latestNiTtm : (($latestNiQ !== false) ? $latestNiQ : null));
+            : ($latestNiTtm !== false ? $latestNiTtm : null);
 
         // P/E TTM Emiten: hitung riil apa adanya (positif maupun negatif untuk emiten rugi sesuai Pasal 18 .cursorrules)
         $latestPer = ($latestPx > 0 && $latestEps !== null && $latestEps != 0) 

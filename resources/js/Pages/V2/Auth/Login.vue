@@ -149,7 +149,9 @@ const submit = () => {
 .login-briefing { background: var(--ink); color: var(--paper); border-bottom: 1px solid rgba(255,255,255,0.08); }
 .login-briefing-inner { min-height: 42px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; font-size: 11.5px; }
 .login-briefing strong, .login-eyebrow { color: var(--emerald); font-size: 10px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
-.login-briefing a { color: var(--emerald); font-weight: 800; text-decoration: none; }
+/* Strip ini kebalikan warna halaman, jadi aksennya dicampur warna kertas supaya terbaca di dua tema. */
+.login-briefing strong, .login-briefing a { color: color-mix(in srgb, var(--emerald) 35%, var(--paper)); }
+.login-briefing a { font-weight: 800; text-decoration: none; }
 .login-briefing a:hover, .login-field-heading a:hover, .login-register a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .login-main { flex: 1; display: flex; align-items: center; padding: clamp(40px, 5vw, 68px) 0 clamp(54px, 7vw, 84px); }
@@ -178,7 +180,7 @@ const submit = () => {
 .login-field-heading a { color: var(--emerald); font-size: 11.5px; font-weight: 800; text-decoration: none; }
 .login-page :deep(label) { margin: 0; color: #4b5563; font-size: 10.5px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
 .login-page :deep(input[type='email']), .login-page :deep(input[type='password']) { min-height: 44px; margin: 0; padding: 10px 14px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: none; font-size: 13.5px; }
-.login-page :deep(input::placeholder) { color: #88948b; opacity: .8; }
+.login-page :deep(input::placeholder) { color: var(--muted); opacity: 1; }
 .login-page :deep(.text-red-600) { color: #dc2626; font-size: 11.5px; font-weight: 600; }
 
 .remember-field { display: flex; align-items: center; gap: 10px; color: #4b5563; font-size: 12.5px; cursor: pointer; user-select: none; }

@@ -52,7 +52,7 @@ function siapkan() {
   const konteks = vm.createContext({
     window, ResizeObserver, console, Math, Number, Object, Array, isFinite, isNaN,
     document: { documentElement: { clientWidth: 396 }, getElementById: id => elemen[id] || null },
-    getTerminalChartTheme: () => ({}), calcYoYSeries: a => a.map(() => null), ttmSum: a => a,
+    getTerminalChartTheme: () => ({}), warnaGrafik: w => w, calcYoYSeries: a => a.map(() => null), ttmSum: a => a,
     getOrBuildFinData: () => F, active: 'AADI',
   });
   vm.runInContext([

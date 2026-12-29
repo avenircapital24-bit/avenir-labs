@@ -345,6 +345,31 @@ class DeskBriefController extends Controller
         return response()->json($service->getStatementPayload($symbol, $statement, $mode, $unit, $basis));
     }
 
+    /**
+     * Angka per kuartal dari angka sejak awal tahun. Kuartal yang laporan sebelumnya tidak ada hasilnya null.
+     *
+     * @param array<int, float|null> $v angka tiap laporan, kuncinya nomor kuartal
+     * @param array<int, bool> $lepas kuartal yang sumbernya memang sudah per kuartal
+     * @return array<int, float|null>
+     */
+    private static function kuartalBerdiri(array $v, array $lepas, string $pos): array
+    {
+        $hasil = [];
+        $kumulatif = 0.0;
+        foreach ([1, 2, 3, 4] as $q) {
+            $x = $v[$q] ?? null;
+            $sendiri = ($lepas[$q] ?? false) || $q === 1;
+            $hasil[$q] = $x === null ? null : ($sendiri ? $x : ($kumulatif !== null ? $x - $kumulatif : null));
+            // Pendapatan sejak awal tahun yang menyusut berarti disajikan ulang, jadi selisihnya bukan pendapatan kuartal itu
+            if ($pos === 'revenue' && $hasil[$q] < 0) {
+                $hasil[$q] = null;
+            }
+            $kumulatif = $x === null ? null : (($lepas[$q] ?? false) ? ($kumulatif !== null ? $kumulatif + $x : null) : $x);
+        }
+
+        return $hasil;
+    }
+
     public function emitenFinancials(string $symbol)
     {
         $symbol = strtoupper(trim($symbol));
@@ -363,7 +388,7 @@ class DeskBriefController extends Controller
         $primaryReportingCurrency = ($hasUsdRecord || $symbol === 'AADI') ? 'USD' : 'IDR';
         $targetCurrency = in_array($requestedCurrency, ['USD', 'IDR']) ? $requestedCurrency : $primaryReportingCurrency;
 
-        $cacheKey = "emiten_financials_{$symbol}_{$targetCurrency}";
+        $cacheKey = "emiten_financials_v2_{$symbol}_{$targetCurrency}";
 
         $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol, $primaryReportingCurrency, $targetCurrency) {
             $annualRaw = DB::table('emiten_financials')
@@ -431,25 +456,9 @@ class DeskBriefController extends Controller
                     }
                 }
 
-                // Ensure EBITDA is populated if missing/null by falling back to Op Profit + Depreciation
-                $ebitdaValStored = isset($copy->ebitda) ? (float)$copy->ebitda : null;
-                $opVal = isset($copy->operating_profit) ? (float)$copy->operating_profit : null;
-                $ebtValRaw = isset($copy->profit_before_tax) ? (float)$copy->profit_before_tax : null;
-                $niVal = isset($copy->net_profit) ? (float)$copy->net_profit : null;
-                $ebtVal = $ebtValRaw !== null ? $ebtValRaw : ($opVal !== null ? $opVal : $niVal);
-                $interestExpense = isset($copy->interest_expense) ? abs((float)$copy->interest_expense) : 0;
-                $depreciationVal = isset($copy->depreciation) ? abs((float)$copy->depreciation) : 0;
-
-                $baseForEbitda = ($opVal !== null && $opVal != 0)
-                    ? $opVal
-                    : (($ebtVal !== null && $ebtVal != 0) ? ($ebtVal + $interestExpense) : ($niVal ?? 0));
-                
-                if ($ebitdaValStored !== null && $ebitdaValStored != 0) {
-                    $copy->ebitda = $ebitdaValStored;
-                } else if ($opVal !== null || $ebtVal !== null) {
-                    $copy->ebitda = round($baseForEbitda + $depreciationVal, 2);
-                } else {
-                    $copy->ebitda = $niVal ?? 0;
+                // EBITDA yang tidak ditulis di laporan hanya dihitung kalau laba usaha dan penyusutannya ada
+                if (!(float)($copy->ebitda ?? 0)) {
+                    $copy->ebitda = isset($copy->operating_profit, $copy->depreciation) ? round((float)$copy->operating_profit + abs((float)$copy->depreciation), 2) : null;
                 }
 
                 // Pre-map finance_income/finance_cost to interest_income/interest_expense before scaling
@@ -591,7 +600,8 @@ class DeskBriefController extends Controller
             $synthesizedAnnual = collect();
             foreach ($q4Records as $q4) {
                 $y = (int)$q4->year;
-                if (!in_array($y, $existingAnnualYears)) {
+                // Baris yfinance berisi satu kuartal saja, bukan angka setahun
+                if (!in_array($y, $existingAnnualYears) && ($q4->data_source ?? '') !== 'yfinance_tv') {
                     $cloned = clone $q4;
                     $cloned->period_type = 'Annual';
                     $cloned->quarter = 'FY';
@@ -618,6 +628,8 @@ class DeskBriefController extends Controller
                 $qNum = $getQuarterNum($qRec);
                 $qMapByYear[$qRec->year][$qNum] = $qRec;
             }
+
+            $lepas = fn ($year) => array_map(fn ($r) => ($r->data_source ?? '') === 'yfinance_tv', $qMapByYear[$year] ?? []);
 
             $annMapByYear = [];
             foreach ($annual as $aRec) {
@@ -653,7 +665,13 @@ class DeskBriefController extends Controller
                     }
 
                     foreach ($flowFields as $fld) {
-                        $rawVal = ($fld === 'operating_profit' && $qRec->operating_profit === null) ? $derivedOp : ($qRec->$fld ?? null);
+                        $rawVal = match ($fld) {
+                            'operating_profit' => $derivedOp,
+                            'ebitda' => (float)($qRec->ebitda ?? 0) ?: (isset($derivedOp, $qRec->depreciation) ? $derivedOp + abs((float)$qRec->depreciation) : null),
+                            'interest_income' => $qRec->interest_income ?? $qRec->finance_income ?? null,
+                            'interest_expense' => $qRec->interest_expense ?? $qRec->finance_cost ?? null,
+                            default => $qRec->$fld ?? null,
+                        };
                         if ($rawVal !== null) {
                             $val = (float)$rawVal;
                             $valUsd = $isRecUsd ? ($val / 1e6) : ($val / 16000.0 / 1e6);
@@ -666,40 +684,9 @@ class DeskBriefController extends Controller
                 $discreteUsdMap = [];
                 foreach ($usdRawByYear as $year => $qDict) {
                     foreach ($flowFields as $fld) {
-                        $v1 = $qDict[1][$fld] ?? null;
-                        $v2 = $qDict[2][$fld] ?? null;
-                        $v3 = $qDict[3][$fld] ?? null;
-                        $v4 = $qDict[4][$fld] ?? null;
-
-                        $s1 = $v1;
-                        $discreteUsdMap[$year][1][$fld] = $s1;
-
-                        $s2 = null;
-                        if ($v2 !== null) {
-                            $s2 = ($s1 !== null) ? ($v2 - $s1) : $v2;
-                            $discreteUsdMap[$year][2][$fld] = $s2;
-                        }
-
-                        $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
-                        $hasCum12 = ($s1 !== null || $s2 !== null);
-
-                        $s3 = null;
-                        if ($v3 !== null) {
-                            if ($hasCum12 && $v3 > $cum12 && $cum12 > 0) {
-                                $s3 = $v3 - $cum12;
-                            } else {
-                                $s3 = $v3;
-                            }
-                            $discreteUsdMap[$year][3][$fld] = $s3;
-                        }
-
-                        $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
-                        $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
-
-                        $s4 = null;
-                        if ($v4 !== null) {
-                            $s4 = $hasCum123 ? ($v4 - $cum123) : $v4;
-                            $discreteUsdMap[$year][4][$fld] = $s4;
+                        $discreteUsdMap[$year] ??= [];
+                        foreach (self::kuartalBerdiri(array_map(fn ($d) => $d[$fld] ?? null, $qDict), $lepas($year), $fld) as $q => $v) {
+                            $discreteUsdMap[$year][$q][$fld] = $v;
                         }
                     }
                 }
@@ -726,65 +713,12 @@ class DeskBriefController extends Controller
                     $annRec = $annMapByYear[$year] ?? null;
 
                     foreach ($flowFields as $fld) {
-                        $v1Raw = isset($qDict[1]->$fld) && $qDict[1]->$fld !== null ? (float)$qDict[1]->$fld : null;
-                        $v2Raw = isset($qDict[2]->$fld) && $qDict[2]->$fld !== null ? (float)$qDict[2]->$fld : null;
-                        $v3Raw = isset($qDict[3]->$fld) && $qDict[3]->$fld !== null ? (float)$qDict[3]->$fld : null;
-                        $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
-                        $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
-
-                        $s1 = $v1Raw;
-                        if ($s1 !== null) {
-                            $standaloneApiMap[$year][1][$fld] = round($s1, 2);
+                        $v = array_map(fn ($r) => isset($r->$fld) ? (float)$r->$fld : null, $qDict);
+                        if (isset($annRec->$fld)) {
+                            $v[4] ??= (float)$annRec->$fld;
                         }
-
-                        $isQ2Standalone = isset($qDict[2]) && ($qDict[2]->data_source ?? '') === 'yfinance_tv';
-                        $s2 = null;
-                        if ($v2Raw !== null) {
-                            $s2 = $isQ2Standalone ? $v2Raw : (($s1 !== null) ? ($v2Raw - $s1) : $v2Raw);
-                            $standaloneApiMap[$year][2][$fld] = round($s2, 2);
-                        }
-
-                        $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
-                        $hasCum12 = ($s1 !== null || $s2 !== null);
-
-                        $isQ3Standalone = isset($qDict[3]) && ($qDict[3]->data_source ?? '') === 'yfinance_tv';
-                        $s3 = null;
-                        if ($v3Raw !== null) {
-                            if ($isQ3Standalone) {
-                                $s3 = $v3Raw;
-                            } elseif ($hasCum12) {
-                                if ($v3Raw > $cum12 && $cum12 > 0) {
-                                    $s3 = $v3Raw - $cum12;
-                                } else {
-                                    $s3 = $v3Raw;
-                                }
-                            } else {
-                                $s3 = $v3Raw;
-                            }
-                            $standaloneApiMap[$year][3][$fld] = round($s3, 2);
-                        }
-
-                        $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
-                        $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
-
-                        $isQ4Standalone = isset($qDict[4]) && ($qDict[4]->data_source ?? '') === 'yfinance_tv';
-                        $fullYearTotal = $v4Raw ?? $annVal;
-                        $s4 = null;
-                        if ($isQ4Standalone && $v4Raw !== null) {
-                            $s4 = $v4Raw;
-                            $standaloneApiMap[$year][4][$fld] = round($s4, 2);
-                        } elseif ($fullYearTotal !== null) {
-                            if ($hasCum123) {
-                                $s4 = $fullYearTotal - $cum123;
-                            } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {
-                                $s4 = $fullYearTotal - $v3Raw;
-                            } else {
-                                $s4 = $fullYearTotal;
-                            }
-                            $standaloneApiMap[$year][4][$fld] = round($s4, 2);
-                        } elseif ($v4Raw !== null) {
-                            $s4 = $v4Raw;
-                            $standaloneApiMap[$year][4][$fld] = round($s4, 2);
+                        foreach (self::kuartalBerdiri($v, $lepas($year), $fld) as $q => $nilai) {
+                            $standaloneApiMap[$year][$q][$fld] = $nilai !== null ? round($nilai, 2) : null;
                         }
                     }
                 }
@@ -796,9 +730,8 @@ class DeskBriefController extends Controller
                 $qNum = $getQuarterNum($copy);
 
                 foreach ($flowFields as $field) {
-                    if (isset($standaloneApiMap[$year][$qNum][$field])) {
-                        $copy->$field = $standaloneApiMap[$year][$qNum][$field];
-                    }
+                    // Laporan yang tidak bisa diselisihkan dikosongkan, bukan menampilkan angka sejak awal tahun sebagai satu kuartal
+                    $copy->$field = $standaloneApiMap[$year][$qNum][$field] ?? null;
                 }
 
                 return $copy;
@@ -833,12 +766,9 @@ class DeskBriefController extends Controller
                                 }
                             }
 
-                            if (count($nullItems) > 0) {
-                                $rem = $annVal - $knownSum;
-                                $perItem = round($rem / count($nullItems), 2);
-                                foreach ($nullItems as $item) {
-                                    $item->$f = $perItem;
-                                }
+                            // Satu kuartal yang kosong bisa dihitung dari angka setahun kalau tiga lainnya ada. Lebih dari satu tidak dibagi rata.
+                            if (count($nullItems) === 1 && $qSorted->map($getQuarterNum)->unique()->count() === 4) {
+                                $nullItems[0]->$f = round($annVal - $knownSum, 2);
                             }
                         }
                     }
@@ -854,7 +784,8 @@ class DeskBriefController extends Controller
                         if (isset($annRec->$f) && $annRec->$f !== null && (float)$annRec->$f != 0) {
                             $annVal = (float)$annRec->$f;
                             foreach ($qSorted as $item) {
-                                if (!isset($item->$f) || $item->$f === null) {
+                                // Neraca tahunan adalah posisi akhir tahun, jadi hanya berlaku untuk kuartal keempat
+                                if (!isset($item->$f) && $getQuarterNum($item) === 4) {
                                     $item->$f = $annVal;
                                 }
                             }
