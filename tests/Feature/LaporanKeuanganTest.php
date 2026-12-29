@@ -192,6 +192,24 @@ class LaporanKeuanganTest extends TestCase
         }
     }
 
+    public function test_pos_lainnya_yang_menyusut_tetap_tampil_dengan_tanda_termasuk_di_arus_kas(): void
+    {
+        foreach (['I' => [1, 40], 'II' => [3, 15]] as $q => [$x, $lain]) {
+            $isi = $this->isiFile($x);
+            array_splice($isi['1510000'], 2, 0, [[3, 'Pendapatan dari transaksi operasional lainnya', $lain]]);
+            $this->masukkan(2026, $q, $isi);
+        }
+        [, $kas] = $this->baris('kuartalan', 'cashflow');
+        $r = $kas['pendapatan_dari_transaksi_operasional_lainnya'];
+        $this->assertSame(-25e6, $r['nilai'][0], 'angkanya memang turun di filenya, jadi tidak dikosongkan');
+        $this->assertSame('susut', $r['waspada'][0][0]['sebab']);
+        $this->assertArrayNotHasKey('tahan', $r);
+        $this->assertArrayNotHasKey('waspada', $kas['penerimaan_dari_pelanggan']);
+        foreach (['Pembayaran beban operasional lainnya' => true, 'Penerimaan (pengeluaran) kas lainnya dari aktivitas operasi' => false, 'Pendapatan komprehensif lainnya' => false, 'Beban bunga' => false] as $nama => $ya) {
+            $this->assertSame($ya, SusunanBaris::lainnyaBruto($nama), $nama);
+        }
+    }
+
     public function test_arsip_berhenti_di_tengah_dan_dilanjutkan_tanpa_mengulang(): void
     {
         Storage::fake('s3');
