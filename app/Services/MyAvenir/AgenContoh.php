@@ -161,7 +161,7 @@ class AgenContoh
                     continue;
                 }
                 [$judul, $data, $panel] = $h;
-                $k = $r->catat('pemicu', $judul, ['pemicu' => $p, 'sumber' => $data['sumber'], 'per' => $data['per']], $misi, true, implode('|', [$misi->id, $p['jenis'].(isset($p['seri']) ? ":{$p['seri']}" : ''), $p['nilai'], $data['per'], $data['kunci'] ?? '']));
+                $k = $r->catat('pemicu', $judul, ['pemicu' => $p, 'sumber' => $data['sumber'], 'per' => $data['per']], $misi, true, implode('|', [$misi->id, $p['jenis'].(isset($p['seri']) ? ":{$p['seri']}" : ''), $p['nilai'], $data['per'], ...array_filter([$data['kunci'] ?? null])]));
                 if ($k) {
                     $baru++;
                     $r->pesan('agen', $judul.'. Ini menyentuh hal yang kamu minta pantau.', ['jenis' => 'pemicu', 'kejadian_id' => $k->id, 'kode' => $misi->kode, 'panel' => $panel, 'sumber' => $data['sumber'], 'per' => $data['per']], $misi);
