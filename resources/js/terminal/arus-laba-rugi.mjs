@@ -103,11 +103,19 @@ export function namaPendek(nama, nilai) {
   }
   if (/^pendapatan \(beban\) pajak$/i.test(nama) && nilai > 0) return 'Manfaat pajak';
   if (/^(pendapatan|beban) bukan operasional$/i.test(nama)) return `${nilai < 0 ? 'Beban' : 'Pendapatan'} nonoperasional`;
-  // Akun beban yang justru menambah laba (atau sebaliknya) disebut neto, supaya arahnya tidak dikira salah
-  const neto = (/^beban/i.test(nama) && nilai > 0) || (/^pendapatan(?! \(beban)/i.test(nama) && nilai < 0) ? ' (neto)' : '';
-  for (const [r, ganti] of PENDEK) if (r.test(nama)) return nama.replace(r, ganti) + neto;
-  return nama + neto;
+  if (/^laba \(rugi\) dari operasi yang dihentikan$/i.test(nama)) return `${nilai < 0 ? 'Rugi' : 'Laba'} operasi dihentikan`;
+  const cocok = PENDEK.find(([r]) => r.test(nama)), pendek = cocok ? nama.replace(cocok[0], cocok[1]) : nama;
+  if (/^CKPN/.test(pendek)) return nilai > 0 ? `Pemulihan ${pendek}` : pendek;
+  // Saldo neto yang berlawanan dengan nama akunnya: pendapatan yang mengurangi laba disebut beban, dan sebaliknya, supaya tidak terbaca terbalik.
+  const masuk = /^(pendapatan(?! \(beban)|penerimaan|penjualan|keuntungan lainnya)/i.test(nama), beban = /^(beban|kerugian lainnya)/i.test(nama);
+  if (!(masuk && nilai < 0) && !(beban && nilai > 0)) return pendek;
+  const inti = pendek.replace(/^(pendapatan|penerimaan|beban|keuntungan|kerugian|hasil) /i, '').replace(/^[A-Z](?=[a-z])/, h => h.toLowerCase());
+  if (/investasi$/i.test(inti)) return `${nilai < 0 ? 'Rugi' : 'Hasil'} ${inti} (neto)`;
+  if (/lainnya$|^(bunga|keuangan)/i.test(inti)) return `${nilai < 0 ? 'Beban' : 'Pendapatan'} ${inti} (neto)`;
+  return `Pengurang ${masuk ? '' : 'beban '}${inti} (neto)`;
 }
+/** Akun dua arah yang namanya tidak menyebut arahnya. Kalau mengurangi laba, angkanya diberi tanda minus. */
+const DUA_ARAH = /^((kenaikan|penurunan) \((penurunan|kenaikan)\)|klaim (reasuransi|retrosesi))/i;
 
 const urutan = p => { const [y, q] = p.kunci.split('-').map(Number); return { y, q }; };
 const label = (y, q) => `${q}Q${String(y % 100).padStart(2, '0')}`;
@@ -214,7 +222,7 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
   for (const p of pokok) sisa.splice(sisa.indexOf(p), 1);
 
   const N = [], L = [], cek = [], ukuran = pokok.reduce((a, b) => a + b.v, 0), kecil = Math.max(ukuran * 2e-5, 12 * kelipatan(pakai.flatMap(([i]) => atas.map(b => b.nilai[i]).filter(Boolean))));
-  const node = (id, l, c, v, k, o, x = {}) => N.push({ id, l, c, v: Math.abs(v), k, o, signed: k === 'c' && !x.hasil ? Math.abs(v) : v, ...x });
+  const node = (id, l, c, v, k, o, x = {}) => N.push({ id, l, c, v: Math.abs(v), k, o, signed: k === 'c' && !x.hasil && !x.minus ? Math.abs(v) : v, ...x });
   const penuh = b => ({ penuh: b.nama, sel: b.sel, ket: b.ket });
 
   // Kiri: rincian sumbernya. Satu sumber saja langsung jadi node utama.
@@ -239,11 +247,11 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
     if (akhir !== null && akhir !== undefined) cek.push({ nama: nama[0], laporan: akhir, hitungan: akhir - selisih, selisih, pas: Math.abs(selisih) <= kecil });
     // Kalau susunan akun berganti di tengah periode, akun yang hilang dan yang menggantikannya hanya benar kalau dijumlahkan.
     const campur = isi.some(b => b.hilang) ? isi.filter(b => b.hilang || b.muncul) : [], nilaiCampur = campur.reduce((a, b) => a + b.v, 0);
-    let pos = isi.filter(b => !campur.includes(b) && b.v).map(b => ({ ...b, l: namaPendek(b.nama, b.v) + (b.kosong ? ' *' : ''), ...penuh(b) }));
+    let pos = isi.filter(b => !campur.includes(b) && b.v).map(b => ({ ...b, l: namaPendek(b.nama, b.v) + (b.kosong ? ' *' : ''), minus: DUA_ARAH.test(b.nama), ...penuh(b) }));
     if (campur.length && Math.abs(nilaiCampur) > kecil) {
-      pos.push({ k: `campur-${campur[0].k}`, v: nilaiCampur, l: campur.length > 1 ? 'Pos berganti susunan' : namaPendek(campur[0].nama, nilaiCampur) + ' *', penuh: campur.map(b => b.nama).join('; '), campur: true, sel: null, ket: 'Angkanya dipindah antarakun di tengah periode, jadi hanya jumlahnya yang bisa dipakai' });
+      pos.push({ k: `campur-${campur[0].k}`, v: nilaiCampur, l: campur.length > 1 ? 'Pos berganti susunan' : namaPendek(campur[0].nama, nilaiCampur) + ' *', penuh: campur.map(b => b.nama).join('; '), campur: true, minus: true, sel: null, ket: 'Angkanya dipindah antarakun di tengah periode, jadi hanya jumlahnya yang bisa dipakai' });
     }
-    if (Math.abs(selisih) > kecil) pos.push({ k: `selisih-${N.length}`, v: selisih, l: 'Selisih di laporan', penuh: 'Selisih di laporan', selisih: true, ket: 'Rincian akunnya tidak pas dengan jumlah yang tertulis di laporan' });
+    if (Math.abs(selisih) > kecil) pos.push({ k: `selisih-${N.length}`, v: selisih, l: 'Selisih di laporan', penuh: 'Selisih di laporan', selisih: true, minus: true, ket: 'Rincian akunnya tidak pas dengan jumlah yang tertulis di laporan' });
     if (!rinci) {
       const gabung = (isi, l) => (isi.length < 2 ? isi : [{ k: `gabung-${isi[0].k}`, v: isi.reduce((a, b) => a + b.v, 0), l, penuh: isi.map(b => b.penuh ?? b.nama).join('; ') }]);
       pos = [...gabung(pos.filter(b => b.v < 0), nama[2]), ...gabung(pos.filter(b => b.v > 0), nama[3])];
@@ -252,7 +260,7 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
     pos.unshift(...titipan); titipan = [];
     if (!pos.length && akhir == null) return;
     const rugi = seharusnya < 0, id = `t${++nomor}`, c = kol + 1, beban = pos.filter(b => b.v < 0), masuk = pos.filter(b => b.v > 0), dariRugi = v0 < 0;
-    const x = b => ({ penuh: b.penuh, sel: b.sel, ket: b.ket, campur: b.campur, selisih: b.selisih });
+    const x = b => ({ penuh: b.penuh, sel: b.sel, ket: b.ket, campur: b.campur, selisih: b.selisih, minus: b.minus });
     const totalBeban = beban.reduce((a, b) => a - b.v, 0), totalMasuk = masuk.reduce((a, b) => a + b.v, 0);
     beban.forEach((b, o) => {
       if (dariRugi) { node(b.k, b.l, c - 1, b.v, 'c', 5 + o, x(b)); L.push([b.k, id, -b.v, -b.v, rugi ? -b.v * -seharusnya / (-v0 + totalBeban) : 0]); }
@@ -289,5 +297,5 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
       node(k, l, kol + 1, v, v >= 0 ? 'p' : 'c', o, { hasil: true, penuh: per.get(k)?.nama ?? l, sel: per.get(k)?.sel?.[pakai[0][0]] ?? null }); L.push([utama, k, Math.abs(v), Math.abs(v) * Math.min(1, Math.abs(v0) / total), Math.abs(v)]);
     });
   }
-  return { N, L, per: kolom.per, cara: kolom.cara, akhir: kolom.akhir, kuartal: kolom.kuartal, lembar, uang: data.mata_uang, dasar: S.dasar, ukuran, jenis, cek, catatan, rincian: operasi ? 'segmen' : porsi?.length > 1 ? 'jenis' : null, sumberSegmen: operasi?.sumber, file: pakai.map(([i]) => lap.periode[i].file) };
+  return { N, L, per: kolom.per, cara: kolom.cara, akhir: kolom.akhir, kuartal: kolom.kuartal, lembar, uang: data.mata_uang, dasar: N.some(n => n.l === 'Pendapatan syariah') ? 'pendapatan syariah' : S.dasar, ukuran, jenis, cek, catatan, rincian: operasi ? 'segmen' : porsi?.length > 1 ? 'jenis' : null, sumberSegmen: operasi?.sumber, file: pakai.map(([i]) => lap.periode[i].file) };
 }

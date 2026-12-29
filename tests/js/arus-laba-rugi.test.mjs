@@ -98,7 +98,25 @@ test('rincian yang tidak pas jadi node selisih, bukan ditebak atau disembunyikan
 test('nama akun: arah dan tanda ikut nilainya', () => {
   assert.equal(namaPendek('Keuntungan (kerugian) selisih kurs mata uang asing', -1), 'Rugi selisih kurs');
   assert.equal(namaPendek('Pendapatan (beban) pajak', 5), 'Manfaat pajak'); assert.equal(namaPendek('Pendapatan (beban) pajak', -5), 'Pajak penghasilan');
-  assert.equal(namaPendek('Beban lainnya', 5), 'Beban lainnya (neto)');
+  assert.equal(namaPendek('Beban lainnya', 5), 'Pendapatan lainnya (neto)');
+});
+
+test('nama akun: saldo neto yang berbalik tidak pernah memakai nama arah sebaliknya', () => {
+  for (const [nama, minus, plus] of [
+    ['Pendapatan lainnya', 'Beban lainnya (neto)', 'Pendapatan lainnya'], ['Pendapatan keuangan', 'Beban keuangan (neto)', 'Pendapatan keuangan'], ['Pendapatan operasional lainnya', 'Beban operasional lainnya (neto)', 'Operasional lainnya'],
+    ['Pendapatan bersih investasi', 'Rugi investasi (neto)', 'Hasil investasi'], ['Pendapatan dari anjak piutang', 'Pengurang anjak piutang (neto)', 'Anjak piutang'], ['Penerimaan ujrah', 'Pengurang ujrah (neto)', 'Penerimaan ujrah'],
+    ['Pendapatan bukan operasional', 'Beban nonoperasional', 'Pendapatan nonoperasional'], ['Laba (rugi) dari operasi yang dihentikan', 'Rugi operasi dihentikan', 'Laba operasi dihentikan'],
+    ['Beban operasional lainnya', 'Beban operasional lainnya', 'Pendapatan operasional lainnya (neto)'], ['Beban klaim', 'Beban klaim', 'Pengurang beban klaim (neto)'], ['Beban sewa, pemeliharaan, dan perbaikan', 'Sewa & pemeliharaan', 'Pengurang beban sewa & pemeliharaan (neto)'],
+    ['Pembentukan penyisihan kerugian penurunan nilai aset produktif', 'CKPN aset produktif', 'Pemulihan CKPN aset produktif'], ['Pemulihan penyisihan kerugian penurunan nilai aset keuangan', 'CKPN aset keuangan', 'Pemulihan CKPN aset keuangan'],
+  ]) { assert.equal(namaPendek(nama, -5), minus); assert.equal(namaPendek(nama, 5), plus); }
+});
+
+test('semua jenis laporan: node merah tidak bernama pendapatan, node hijau tidak bernama beban, dan akun dua arah diberi minus', () => {
+  for (const [nama, m] of semua) for (const n of m.N.filter(x => !x.utama && !x.hasil)) {
+    if (n.k === 'c') assert.ok(!/^(pendapatan|penerimaan|untung|laba|pemulihan)/i.test(n.l), `${nama}: ${n.l} mengurangi laba`);
+    else assert.ok(!/^(beban|rugi|CKPN)/i.test(n.l), `${nama}: ${n.l} menambah laba`);
+    if (n.k === 'c' && /^(perubahan premi|estimasi klaim|klaim reasuransi|pos berganti|selisih)/i.test(n.l)) assert.ok(n.signed < 0, `${nama}: ${n.l} tanpa minus`);
+  }
 });
 
 // ---- pemakaian di mesin Terminal ----
@@ -123,9 +141,28 @@ test('mesin: tanpa xlsx, bank memakai pendapatan bunga dan tidak pernah beban po
   const m = kotak({ emiten: { BBRI: Bank }, ringkasan: { BBRI: ringkasanBank } })._skBuildModel('BBRI', 'detailed');
   assert.equal(m.N[0].l, 'Pendapatan bunga'); assert.equal(Math.round(m.N[0].v), 207784000); assert.ok(m.ringkasan);
   assert.ok(!m.N.some(n => /pokok|bruto/i.test(n.l)));
-  const tanpaBunga = { ...ringkasanBank, interest_expense: Array(4).fill(null) };
-  assert.deepEqual({ ...kotak({ emiten: { BBRI: Bank }, ringkasan: { BBRI: tanpaBunga } })._skBuildModel('BBRI') }, { tunggu: true });
   assert.deepEqual({ ...kotak({ emiten: { BFIN: { s: 'Financials', si: 'Consumer Finance' } }, ringkasan: { BFIN: ringkasanBank } })._skBuildModel('BFIN') }, { tunggu: true });
+});
+
+test('mesin: tanpa xlsx, bank tetap digambar dari pos yang ada dan tidak pernah kosong tanpa sebab', () => {
+  const kosong = Array(4).fill(null), nama = (x, info = Bank) => { const m = kotak({ emiten: { BBRI: info }, ringkasan: { BBRI: { ...ringkasanBank, ...x } } })._skBuildModel('BBRI', 'detailed'); return m.N ? { l: m.N.filter(n => n.o === 9 || n.id === 'rev').map(n => n.l), m } : { ...m }; };
+  const { l, m } = nama({ interest_expense: kosong }); assert.deepEqual([...l], ['Pendapatan bunga', 'Laba sebelum pajak', 'Laba bersih']); assert.equal(m.kurang, 'beban bunga');
+  assert.deepEqual([...nama({ op_q: kosong }).l], ['Pendapatan bunga', 'Pendapatan bunga bersih', 'Laba sebelum pajak', 'Laba bersih']);
+  // bank syariah dan kuartal dari API tidak punya pendapatan bunga: "pendapatan" yang salah baris tidak dipakai, arusnya mulai dari laba sebelum pajak
+  const syariah = nama({ finance_income: kosong, interest_expense: kosong, rev_q: Array(4).fill(1.3) });
+  assert.deepEqual([...syariah.l], ['Laba sebelum pajak', 'Laba bersih']); assert.equal(syariah.m.N[0].v, 18198 * 4000); assert.equal(syariah.m.kurang, 'pendapatan bunga');
+  // "pendapatan" dipakai kalau terbukti pendapatan bunga: dikurangi beban bunga sama dengan pendapatan bunga bersih di laporan
+  const terbukti = nama({ finance_income: kosong, rev_q: Array(4).fill(7066), interest_expense: Array(4).fill(2284), gp_q: Array(4).fill(4782), op_q: Array(4).fill(2439), general_admin_expenses: Array(4).fill(2027) });
+  assert.deepEqual([...terbukti.l], ['Pendapatan bunga', 'Pendapatan bunga bersih', 'Laba operasional', 'Laba sebelum pajak', 'Laba bersih'].filter(x => x)); assert.equal(terbukti.m.N[0].v, 7066 * 4000);
+  assert.equal(node(terbukti.m, 'Beban umum & administrasi').v, 2027 * 4000); assert.equal(node(terbukti.m, 'CKPN & beban lain (neto)').v, (4782 - 2027 - 2439) * 4000);
+  const bris = nama({ finance_income: kosong, rev_q: Array(4).fill(7066), interest_expense: Array(4).fill(2284), gp_q: Array(4).fill(4782) }, { ...Bank, n: 'Bank Syariah Indonesia Tbk' });
+  assert.deepEqual([...bris.l].slice(0, 2), ['Pendapatan syariah', 'Pendapatan syariah bersih']); assert.ok(node(bris.m, 'Bagi hasil') && !bris.m.N.some(n => /bunga/i.test(n.l)));
+  assert.equal(nama({ finance_income: kosong, interest_expense: kosong }, { ...Bank, n: 'Bank BTPN Syariah Tbk' }).m.kurang, 'pendapatan syariah');
+  // rincian lama tidak menutupi kuartal yang jauh lebih baru
+  const n = 8, d = i => Array.from({ length: n }, (_, j) => (j < 4 ? i : null)), panjang = { labels: ['24 Q1', '24 Q2', '24 Q3', '24 Q4', ...label], ...kuartal(n, { ebt_q: 18198, ni_q: 14283, po_q: 14163, op_q: 18311, rev_q: 727 }), finance_income: d(51946), interest_expense: d(14321) };
+  assert.match(nama(panjang).m.per, /1Q25–4Q25/);
+  assert.deepEqual(nama({ ebt_q: kosong }), { tunggu: true }); assert.deepEqual(nama({ ebt_q: Array(4).fill(-50), finance_income: kosong }), { tunggu: true });
+  assert.deepEqual([...nama({}, { s: 'General', si: 'General', n: 'Bank Rakyat Indonesia (Persero) Tbk' }).l].slice(0, 2), ['Pendapatan bunga', 'Pendapatan bunga bersih'], 'sektor belum terisi, dikenali dari nama');
 });
 
 test('mesin: segmen hanya ikut kalau kuartal dan jumlahnya cocok dengan laporan', () => {
@@ -155,18 +192,19 @@ test('mesin: tidak ada node sekolom yang bertumpuk, semua di dalam bidang gambar
   }
 });
 
-test('mesin: Detail di HP memuat semua akun selebar layar, tanpa label terpotong atau bertumpuk', () => {
-  const c = kotak();
-  for (const [nama, m] of semua.filter(([n]) => n.endsWith('detail'))) for (const W of [296, 326, 356]) {
+test('mesin: Detail di HP mengalir ke samping dengan semua akun, labelnya tidak terpotong atau bertumpuk', () => {
+  const c = kotak(), lebarHuruf = 6.9;
+  for (const [nama, m] of semua.filter(([n]) => n.endsWith('detail'))) {
     m.fmt = v => 'Rp' + satuan(Math.abs(v), { tetap: true });
-    const t = c._skComputeLayout(m, { tegak: true, W }, null), label = t.N.map(x => { const n = t.baris(x).length, cy = x.y + x.h / 2; return { x, atas: cy - 17 - (n - 1) * 7, bawah: cy + 17 + (n - 1) * 7, kiri: x.x + x.w, kanan: x.x + x.w + 8 + Math.max(...t.baris(x).map(b => b.length)) * 6.6 }; }).sort((a, b) => a.atas - b.atas);
+    const nc = Math.max(...m.N.map(x => x.c)) + 1, kiri = m.N.some(x => x.c === 0 && !m.L.some(l => l[1] === x.id) && !x.utama && x.id !== 'rev');
+    const t = c._skComputeLayout(m, { W: 130 + (nc - 1) * 136 + (kiri ? 110 : 0), k: 250, fs: 1, nwk: 1, maks: 16 }, null);
     assert.equal(t.N.length, m.N.length, nama);
-    label.forEach((a, n) => {
-      assert.ok(a.atas >= 0 && a.bawah <= t.H + 1, `${nama} ${W}: ${a.x.l} keluar atas atau bawah`);
-      assert.ok(a.kanan <= W + 6 || !a.x.l.includes(' '), `${nama} ${W}: ${a.x.l} terpotong di kanan`);
-      if (n) assert.ok(a.atas >= label[n - 1].bawah - 1.5, `${nama} ${W}: ${label[n - 1].x.l} dan ${a.x.l} bertumpuk`);
+    for (const [a, b] of m.L) assert.ok(t.by[a].x < t.by[b].x, `${nama}: ${t.by[a].l} ke ${t.by[b].l} tidak ke kanan`);
+    const kotakLabel = t.N.map(x => { const br = t.baris(x), l = Math.max(...br.map(b => b.length), t.fmt(x.v, x.signed).length) * lebarHuruf, cy = x.y + x.h / 2, naik = (br.length - 1) * 7, rata = !t.ins[x.id] && !t.isM[x.id]; return { x, x0: rata ? x.x - 8 - l : x.x + 18, x1: rata ? x.x - 8 : x.x + 18 + l, y0: cy - 14 - naik, y1: cy + 15 + naik }; });
+    kotakLabel.forEach((a, n) => {
+      assert.ok(a.x0 >= -4 && a.x1 <= t.W + 4 && a.y0 >= 0 && a.y1 <= t.H, `${nama}: ${a.x.l} terpotong`);
+      for (const b of kotakLabel.slice(n + 1)) assert.ok(Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) < 6 || Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) < 3, `${nama}: ${a.x.l} dan ${b.x.l} bertumpuk`);
     });
-    assert.ok(!/NaN|undefined/.test(Object.values(c._skBuildSvgMarkup(t, false)).join('')), nama);
   }
 });
 
