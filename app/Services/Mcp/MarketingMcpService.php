@@ -399,6 +399,25 @@ class MarketingMcpService
             return ['status' => 'error', 'message' => 'Tidak ada penerima opt-in yang valid untuk target campaign ini.'];
         }
 
+        $dailyLimit = (int) config('services.brevo.daily_send_limit', 250);
+        $maxPerCampaign = (int) config('services.brevo.max_recipients_per_campaign', 250);
+        if ($maxPerCampaign > 0 && $audience['eligible_count'] > $maxPerCampaign) {
+            return [
+                'status' => 'error',
+                'message' => "Jumlah penerima ({$audience['eligible_count']}) melebihi batas per campaign ({$maxPerCampaign}).",
+            ];
+        }
+        $todayUsed = (int) DB::table('email_blast_recipients')
+            ->whereDate('created_at', today())
+            ->whereIn('status', ['sent', 'pending'])
+            ->count();
+        if ($dailyLimit > 0 && ($todayUsed + $audience['eligible_count']) > $dailyLimit) {
+            return [
+                'status' => 'error',
+                'message' => "Batas kirim harian terlampaui ({$todayUsed} terpakai + {$audience['eligible_count']} > {$dailyLimit}).",
+            ];
+        }
+
         $blast->update([
             'status' => 'scheduled',
             'scheduled_at' => $scheduledAt,
@@ -474,41 +493,14 @@ class MarketingMcpService
     protected function resolveOptInAudience(string $targetType, array $criteria): array
     {
         $raw = $this->audienceResolver->resolve($targetType, $criteria);
-        $suppressed = 0;
-        $dedupRemoved = 0;
-        $seen = [];
-
-        $suppressedEmails = $this->suppressedEmailsSet();
-
-        foreach ($raw as $item) {
-            $email = strtolower(trim((string) ($item['email'] ?? '')));
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || isset($suppressedEmails[$email])) {
-                $suppressed++;
-                continue;
-            }
-            if (isset($seen[$email])) {
-                $dedupRemoved++;
-                continue;
-            }
-            $seen[$email] = $item;
-        }
+        $filtered = $this->audienceResolver->filterAndDeduplicate($raw);
 
         return [
-            'eligible_count' => count($seen),
-            'dedup_removed_count' => $dedupRemoved,
-            'suppressed_count' => $suppressed,
+            'eligible_count' => $filtered['eligible_count'],
+            'dedup_removed_count' => $filtered['dedup_removed_count'],
+            'suppressed_count' => $filtered['suppressed_count'],
+            'no_consent_count' => $filtered['no_consent_count'],
         ];
-    }
-
-    protected function suppressedEmailsSet(): array
-    {
-        $emails = [];
-        if (Schema::hasTable('users') && Schema::hasColumn('users', 'email_unsubscribed')) {
-            foreach (DB::table('users')->where('email_unsubscribed', 1)->pluck('email') as $e) {
-                $emails[strtolower(trim((string) $e))] = true;
-            }
-        }
-        return $emails;
     }
 
     protected function safeQuotaStatus(): array

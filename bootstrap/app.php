@@ -43,6 +43,8 @@ return Application::configure(basePath: dirname(__DIR__))
             '/oauth/*',
             '.well-known/*',
             '/.well-known/*',
+            'email/unsubscribe',
+            '/email/unsubscribe',
         ]);
 
         $middleware->alias([

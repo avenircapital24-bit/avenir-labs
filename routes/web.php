@@ -84,6 +84,7 @@ Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.de
 Route::post('/api/ads/track', [\App\Http\Controllers\AdTrackingController::class, 'track'])
     ->withoutMiddleware(\App\Http\Middleware\HandleInertiaRequests::class)
     ->name('api.ads.track');
+Route::match(['GET', 'POST'], '/email/unsubscribe', [\App\Http\Controllers\EmailUnsubscribeController::class, 'handle'])->name('email.unsubscribe');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
 Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
 // Legacy /market URL 301 Redirect to Avenir Terminal

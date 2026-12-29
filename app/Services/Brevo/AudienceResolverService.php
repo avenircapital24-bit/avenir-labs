@@ -204,4 +204,82 @@ class AudienceResolverService
 
         return $recipients->unique('email')->values()->all();
     }
+
+    /**
+     * Saring penerima berdasarkan STOP/unsubscribe, consent (marketing_opt_in), dan deduplikasi email.
+     *
+     * @return array{
+     *   recipients: array<int, array<string, mixed>>,
+     *   eligible_count: int,
+     *   suppressed_count: int,
+     *   no_consent_count: int,
+     *   dedup_removed_count: int
+     * }
+     */
+    public function filterAndDeduplicate(array $rawRecipients): array
+    {
+        $suppressedEmails = $this->suppressedEmailsSet();
+        $noConsentEmails = $this->noConsentEmailsSet();
+
+        $seen = [];
+        $suppressed = 0;
+        $noConsent = 0;
+        $dedupRemoved = 0;
+
+        foreach ($rawRecipients as $item) {
+            $email = strtolower(trim((string) ($item['email'] ?? '')));
+            if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || isset($suppressedEmails[$email])) {
+                $suppressed++;
+                continue;
+            }
+            if (isset($noConsentEmails[$email])) {
+                $noConsent++;
+                continue;
+            }
+            if (isset($seen[$email])) {
+                $dedupRemoved++;
+                continue;
+            }
+            $seen[$email] = [
+                'user_id' => $item['user_id'] ?? null,
+                'email' => $email,
+                'name' => $item['name'] ?? null,
+            ];
+        }
+
+        return [
+            'recipients' => array_values($seen),
+            'eligible_count' => count($seen),
+            'suppressed_count' => $suppressed,
+            'no_consent_count' => $noConsent,
+            'dedup_removed_count' => $dedupRemoved,
+        ];
+    }
+
+    public function suppressedEmailsSet(): array
+    {
+        $emails = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('users') && \Illuminate\Support\Facades\Schema::hasColumn('users', 'email_unsubscribed')) {
+            foreach (DB::table('users')->where('email_unsubscribed', 1)->pluck('email') as $e) {
+                $emails[strtolower(trim((string) $e))] = true;
+            }
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('email_suppressions')) {
+            foreach (DB::table('email_suppressions')->pluck('email') as $e) {
+                $emails[strtolower(trim((string) $e))] = true;
+            }
+        }
+        return $emails;
+    }
+
+    public function noConsentEmailsSet(): array
+    {
+        $emails = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('users') && \Illuminate\Support\Facades\Schema::hasColumn('users', 'marketing_opt_in')) {
+            foreach (DB::table('users')->where('marketing_opt_in', 0)->pluck('email') as $e) {
+                $emails[strtolower(trim((string) $e))] = true;
+            }
+        }
+        return $emails;
+    }
 }

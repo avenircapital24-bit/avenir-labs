@@ -265,6 +265,95 @@ class MarketingMcpTest extends TestCase
         $this->assertSame(1, $data['engagement']['conversion']['paid_verified_count']);
     }
 
+    public function test_stop_unsubscribe_consent_dedup_and_rate_limit_controls(): void
+    {
+        $validUser = User::factory()->create([
+            'email' => 'valid-optin@example.com',
+            'email_unsubscribed' => false,
+            'marketing_opt_in' => true,
+        ]);
+        $noConsentUser = User::factory()->create([
+            'email' => 'no-consent@example.com',
+            'email_unsubscribed' => false,
+            'marketing_opt_in' => false,
+        ]);
+        $stopUser = User::factory()->create([
+            'email' => 'stop-user@example.com',
+            'email_unsubscribed' => false,
+            'marketing_opt_in' => true,
+        ]);
+
+        // 1. Uji tautan STOP bertanda tangan (signed URL) + tolak URL palsu
+        $this->get('/email/unsubscribe?email=stop-user@example.com')->assertStatus(403);
+
+        $signedUrl = \Illuminate\Support\Facades\URL::signedRoute('email.unsubscribe', ['email' => 'stop-user@example.com']);
+        $this->get($signedUrl)->assertOk()->assertSee('Berhenti Berlangganan Berhasil (STOP)');
+
+        $stopUser->refresh();
+        $this->assertTrue((bool) $stopUser->email_unsubscribed);
+        $this->assertFalse((bool) $stopUser->marketing_opt_in);
+        $this->assertDatabaseHas('email_suppressions', ['email' => 'stop-user@example.com', 'reason' => 'stop']);
+
+        // 2. Uji preview & ProcessEmailBlastJob: hanya validUser yang lolos (noConsent, stopUser, & duplikat tersaring)
+        $blast = EmailBlast::create([
+            'title' => 'Control Check',
+            'mode' => 'custom_content',
+            'subject' => 'Halo {{name}}',
+            'body_content' => '<p>Konten <a href="{{unsubscribe}}">STOP</a></p>',
+            'target_type' => 'manual_list',
+            'target_criteria' => [
+                'raw_emails' => [
+                    'valid-optin@example.com',
+                    'VALID-OPTIN@example.com',
+                    'no-consent@example.com',
+                    'stop-user@example.com',
+                ],
+            ],
+            'status' => 'draft',
+        ]);
+
+        $prevRes = $this->callMarketingTool('marketing_preview_campaign', ['campaign_id' => $blast->id])->assertOk();
+        $prevData = json_decode($prevRes->json('result.content.0.text'), true);
+        $this->assertSame(1, $prevData['eligible_count']);
+        $this->assertGreaterThanOrEqual(1, $prevData['suppressed_count']);
+
+        // 3. Uji batas kirim (max_recipients_per_campaign & daily_send_limit)
+        Http::fake([
+            'api.brevo.com/v3/account' => Http::response(['plan' => [['type' => 'payAsYouGo', 'credits' => 500]]], 200),
+            'api.brevo.com/v3/smtp/email' => Http::response(['messageId' => '<msg-ctrl-1@brevo>'], 201),
+        ]);
+        config(['services.brevo.max_recipients_per_campaign' => 1, 'services.brevo.daily_send_limit' => 1]);
+        $blastOver = EmailBlast::create([
+            'title' => 'Over Limit',
+            'mode' => 'custom_content',
+            'subject' => 'Subj',
+            'body_content' => '<p>Body</p>',
+            'target_type' => 'manual_list',
+            'target_criteria' => ['raw_emails' => ['a@example.com', 'b@example.com']],
+            'status' => 'draft',
+        ]);
+
+        $schedOver = $this->callMarketingTool('marketing_schedule_campaign', [
+            'campaign_id' => $blastOver->id,
+            'scheduled_at' => now()->addHour()->toIso8601String(),
+        ])->assertOk();
+        $schedData = json_decode($schedOver->json('result.content.0.text'), true);
+        $this->assertSame('error', $schedData['status']);
+        $this->assertStringContainsString('batas', strtolower($schedData['message']));
+
+        // 4. Uji eksekusi ProcessEmailBlastJob hanya mengirim ke valid-optin@example.com & menyisipkan signed STOP link
+        (new \App\Jobs\ProcessEmailBlastJob($blast))->handle(
+            app(\App\Services\Brevo\AudienceResolverService::class),
+            app(\App\Services\Brevo\BrevoEmailService::class)
+        );
+        $this->assertSame(1, \App\Models\EmailBlastRecipient::where('email_blast_id', $blast->id)->count());
+        $this->assertDatabaseHas('email_blast_recipients', [
+            'email_blast_id' => $blast->id,
+            'email' => 'valid-optin@example.com',
+            'status' => 'sent',
+        ]);
+    }
+
     private function callMarketingTool(string $name, array $arguments)
     {
         return $this->postJson('/api/mcp/marketing?token=marketing-secret-123', [

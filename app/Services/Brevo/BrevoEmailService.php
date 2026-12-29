@@ -20,6 +20,20 @@ class BrevoEmailService
         $this->senderName = $senderName ?? Config::get('services.brevo.sender_name') ?? 'Tim Avenir Research';
     }
 
+    public function buildUnsubscribeUrl(string $email): string
+    {
+        try {
+            if (\Illuminate\Support\Facades\Route::has('email.unsubscribe')) {
+                return \Illuminate\Support\Facades\URL::signedRoute('email.unsubscribe', [
+                    'email' => strtolower(trim($email)),
+                ]);
+            }
+        } catch (\Throwable) {
+            // Fallback jika route belum terdaftar di context test minimal
+        }
+        return '';
+    }
+
     /**
      * Send transactional email using Brevo v3 API
      *
@@ -50,6 +64,25 @@ class BrevoEmailService
                 'email' => $this->senderEmail,
                 'name' => $this->senderName,
             ];
+        }
+
+        // Otomatis sisipkan tautan STOP / Unsubscribe & header List-Unsubscribe (RFC 8058) untuk email marketing
+        $primaryEmail = strtolower(trim((string) ($payload['to'][0]['email'] ?? '')));
+        if ($primaryEmail !== '' && filter_var($primaryEmail, FILTER_VALIDATE_EMAIL) && !empty($payload['htmlContent'])) {
+            $unsubUrl = $this->buildUnsubscribeUrl($primaryEmail);
+            if ($unsubUrl !== '') {
+                $html = str_replace('{{unsubscribe}}', $unsubUrl, (string) $payload['htmlContent']);
+                if (!str_contains($html, '/email/unsubscribe') && !empty($payload['tags'])) {
+                    $html .= '<div style="margin-top:24px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;text-align:center;">'
+                        . 'Tidak ingin menerima email lagi? <a href="' . e($unsubUrl) . '" style="color:#0f766e;">Berhenti berlangganan (STOP)</a>.'
+                        . '</div>';
+                }
+                $payload['htmlContent'] = $html;
+                $payload['headers'] = array_merge($payload['headers'] ?? [], [
+                    'List-Unsubscribe' => "<{$unsubUrl}>",
+                    'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+                ]);
+            }
         }
 
         try {

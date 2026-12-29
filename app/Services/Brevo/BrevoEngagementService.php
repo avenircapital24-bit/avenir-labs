@@ -182,7 +182,46 @@ class BrevoEngagementService
         $rec->last_synced_at = now();
         $rec->save();
 
+        if (in_array($eventName, ['unsubscribed', 'unsubscribe', 'hard_bounce', 'spam', 'blocked'], true)) {
+            $this->suppressEmail(
+                strtolower(trim((string) $rec->email)),
+                $eventName === 'unsubscribe' ? 'unsubscribed' : $eventName,
+                'webhook',
+                $ts
+            );
+        }
+
         return true;
+    }
+
+    protected function suppressEmail(string $email, string $reason, string $source, $ts): void
+    {
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+        $now = $ts ?? now();
+        if (\Illuminate\Support\Facades\Schema::hasTable('email_suppressions')) {
+            \Illuminate\Support\Facades\DB::table('email_suppressions')->updateOrInsert(
+                ['email' => $email],
+                [
+                    'reason' => $reason,
+                    'source' => $source,
+                    'suppressed_at' => $now,
+                    'updated_at' => now(),
+                    'created_at' => now(),
+                ]
+            );
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('users') && \Illuminate\Support\Facades\Schema::hasColumn('users', 'email_unsubscribed')) {
+            $updates = ['email_unsubscribed' => true, 'updated_at' => now()];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'unsubscribed_at')) {
+                $updates['unsubscribed_at'] = $now;
+            }
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'marketing_opt_in')) {
+                $updates['marketing_opt_in'] = false;
+            }
+            \Illuminate\Support\Facades\DB::table('users')->whereRaw('LOWER(email) = ?', [$email])->update($updates);
+        }
     }
 
     /**
