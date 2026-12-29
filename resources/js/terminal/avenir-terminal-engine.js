@@ -239,6 +239,77 @@ const pluginTerminalRapi = {
 };
 if (typeof Chart !== 'undefined' && !(Chart.registry && Chart.registry.plugins.items && Chart.registry.plugins.items.terminalRapi)) Chart.register(pluginTerminalRapi);
 
+/* ---------- label grafik sebaran ----------
+   Setiap label dicarikan tempat di sekitar titiknya. Titik (termasuk yang tidak berlabel), label lain,
+   garis median, dan tulisan median semuanya dihindari. Yang tidak kebagian tempat tidak ditulis,
+   namanya tetap muncul di kotak info. Label `wajib` selalu ditulis: kalau sekitarnya penuh,
+   ditaruh di ruang kosong terdekat dengan garis penghubung ke titiknya. Label `penting` boleh begitu juga,
+   asal garisnya pendek dan tidak melewati titik lain.
+   titik: [{ x, y, r, w, h, label, wajib, penting }] urut dari yang paling penting; w dan h ukuran tulisannya. */
+function susunLabelSebaran(titik, { batas, garisX = null, kotakLain = [] }) {
+  const SELA = 2, JAUH = 3;   // jarak ke titik sendiri, dan ke titik emiten lain
+  const kotak = kotakLain.slice(), garis = [], hasil = [];
+  const timpa = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  const jarakTitik = (k, t) => Math.hypot(Math.max(k[0] - t.x, 0, t.x - k[2]), Math.max(k[1] - t.y, 0, t.y - k[3])) - t.r;
+  const jarakRuas = (t, [x1, y1, x2, y2]) => {
+    const p = (x2 - x1) ** 2 + (y2 - y1) ** 2, u = p ? Math.min(1, Math.max(0, ((t.x - x1) * (x2 - x1) + (t.y - y1) * (y2 - y1)) / p)) : 0;
+    return Math.hypot(t.x - x1 - u * (x2 - x1), t.y - y1 - u * (y2 - y1)) - t.r;
+  };
+  const ruasKenaKotak = (g, k) => {   // cukup rapat untuk ruas sependek ini
+    const n = Math.ceil(Math.hypot(g[2] - g[0], g[3] - g[1]));
+    for (let i = 0; i <= n; i++) { const x = g[0] + (g[2] - g[0]) * i / (n || 1), y = g[1] + (g[3] - g[1]) * i / (n || 1); if (x > k[0] && x < k[2] && y > k[1] && y < k[3]) return true; }
+    return false;
+  };
+  const ruasSilang = ([a, b, c, d], [e, f, g, h]) => {
+    const s = (p, q, r, t, u, v) => (r - p) * (v - q) - (t - q) * (u - p);
+    return s(a, b, c, d, e, f) * s(a, b, c, d, g, h) < 0 && s(e, f, g, h, a, b) * s(e, f, g, h, c, d) < 0;
+  };
+  const muat = (k, i) => k[0] >= batas[0] && k[1] >= batas[1] && k[2] <= batas[2] && k[3] <= batas[3] &&
+    !(garisX != null && k[0] < garisX + 2 && k[2] > garisX - 2) &&
+    !kotak.some(b => timpa([k[0] - 2, k[1] - 2, k[2] + 2, k[3] + 2], b)) &&
+    !garis.some(g => ruasKenaKotak(g, [k[0] - 1, k[1] - 1, k[2] + 1, k[3] + 1])) &&
+    titik.every((t, j) => jarakTitik(k, t) >= (j === i ? SELA - .01 : JAUH));
+  titik.forEach((t, i) => {
+    if (!t.label) return;
+    const { x, y, w, h } = t, r = t.r + SELA, atas = y - r - h, bawah = y + r;
+    const calon = [[x - w / 2, atas], [x + r, y - h / 2], [x - r - w, y - h / 2], [x - w / 2, bawah]];
+    [.25, .5].forEach(g => [atas, bawah].forEach(v => calon.push([x - w / 2 + w * g, v], [x - w / 2 - w * g, v])));
+    [-1, 1].forEach(g => calon.push([x + r, y - h / 2 + g * h / 2], [x - r - w, y - h / 2 + g * h / 2]));
+    let k = calon.map(([a, b]) => [a, b, a + w, b + h]).find(b => muat(b, i)), g = null;
+    if (!k && (t.wajib || t.penting)) {
+      // sependek mungkin; melewati titik lain atau garis median dihitung seperti menambah panjang
+      let biaya = t.wajib ? Infinity : 40;
+      for (let d = r + 4; d < Math.max(batas[2] - batas[0], batas[3] - batas[1]) && d < biaya; d += 4) for (let s = 0; s < 24; s++) {
+        const q = -Math.PI / 2 + s * Math.PI / 12, cx = x + Math.cos(q) * (d + w / 2), cy = y + Math.sin(q) * (d + h / 2);
+        const b = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+        if (!muat(b, i)) continue;
+        const ux = Math.min(b[2] + 1, Math.max(b[0] - 1, x)), uy = Math.min(b[3] + 1, Math.max(b[1] - 1, y)), p = Math.hypot(ux - x, uy - y) || 1;
+        const ruas = [x + (ux - x) * t.r / p, y + (uy - y) * t.r / p, ux, uy];
+        if (kotak.some(o => ruasKenaKotak(ruas, o))) continue;
+        if (garis.some(o => ruasSilang(o, ruas))) continue;
+        const n = d + 30 * titik.filter((o, j) => j !== i && jarakRuas(o, ruas) < 1).length + (garisX != null && (x - garisX) * (ux - garisX) < 0 ? 8 : 0);
+        if (n < biaya) { biaya = n; k = b; g = ruas; }
+      }
+      if (!k && t.wajib) k = [x - w / 2, atas, x + w / 2, atas + h];
+    }
+    if (!k) return;
+    kotak.push(k); if (g) garis.push(g);
+    hasil.push({ i, kotak: k, garis: g });
+  });
+  return hasil;
+}
+
+/* Kotak info grafik sebaran: titik terdekat dari kursor atau jari, berikut titik yang berimpit dengannya. */
+function titikSebaranTerdekat(chart, e) {
+  const p = e && 'native' in e ? e : Chart.helpers.getRelativePosition(e, chart);
+  const jari = /^touch/.test((e.native || e).type || '') || window.matchMedia('(pointer: coarse)').matches;
+  const semua = chart.getSortedVisibleDatasetMetas().flatMap(m => m.data.map((element, index) => ({ element, datasetIndex: m.index, index, d: Math.hypot(element.x - p.x, element.y - p.y) }))).sort((a, b) => a.d - b.d);
+  const [dekat] = semua;
+  if (!dekat || dekat.d > (dekat.element.options.radius || 0) + (jari ? 20 : 5)) return [];
+  return semua.filter(t => Math.hypot(t.element.x - dekat.element.x, t.element.y - dekat.element.y) <= 4).slice(0, 5).map(({ element, datasetIndex, index }) => ({ element, datasetIndex, index }));
+}
+if (typeof Chart !== 'undefined' && Chart.Interaction) Chart.Interaction.modes.sebaranTerdekat = titikSebaranTerdekat;
+
 function applyChartDefaults() {
   if (typeof Chart === 'undefined') return;
   Chart.defaults.font.family = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -10286,58 +10357,74 @@ function drawValuation(code) {
     const fontTitle = isMobile ? 9.5 : 11;
     const fontPoint = isMobile ? 9.5 : 10.5;
 
-    // Custom Plugin untuk Garis Median Oranye & Label Ticker
+    // Garis median oranye dan label emiten. Digambar sebelum kotak info supaya tidak menutupinya.
+    let tataLabel = { kunci: '' };
     const medianAndLabelPlugin = {
       id: 'medianAndLabels',
-      afterDraw: (chart) => {
+      afterDatasetsDraw: (chart) => {
         const ctx = chart.ctx;
         if (!ctx || !chart.scales.x || !chart.scales.y) return;
+        const area = chart.chartArea, warna = getTerminalChartTheme();
+        const fontFokus = `bold ${fontBase}px "system-ui", system-ui`, fontLain = `${fontPoint}px "system-ui", system-ui`, fontMedian = `${fontBase}px "system-ui", system-ui`;
+        let xMedian = md != null && isFinite(md) ? chart.scales.x.getPixelForValue(md) : NaN;
+        if (!(xMedian >= area.left && xMedian <= area.right)) xMedian = null;
 
-        // 1. Gambar Garis Vertikal Putus-Putus Median Industri
-        if (md != null && isFinite(md)) {
-          const xPixel = chart.scales.x.getPixelForValue(md);
-          if (!isNaN(xPixel) && xPixel >= chart.chartArea.left && xPixel <= chart.chartArea.right) {
-            ctx.save();
-            ctx.beginPath();
-            ctx.setLineDash([5, 4]);
-            ctx.strokeStyle = '#E09A63';
-            ctx.lineWidth = 1.3;
-            ctx.moveTo(xPixel, chart.chartArea.top);
-            ctx.lineTo(xPixel, chart.chartArea.bottom);
-            ctx.stroke();
-
-            ctx.fillStyle = '#E09A63';
-            ctx.font = `${fontBase}px "system-ui", system-ui`; 
-            ctx.textAlign = 'left';
-            ctx.fillText(`median ${nf(md)}`, xPixel + 5, chart.chartArea.top - 6);
-            ctx.restore();
+        // letaknya cukup dihitung sekali per ukuran, tidak setiap kursor bergerak
+        const kunci = [chart.width, chart.height, area.left, area.top, area.right, area.bottom, ...chart.data.datasets.map((d, i) => chart.isDatasetVisible(i))].join();
+        if (tataLabel.kunci !== kunci) {
+          ctx.save();
+          const titik = chart.data.datasets.flatMap((d, i) => !chart.isDatasetVisible(i) ? [] : chart.getDatasetMeta(i).data.map((el, idx) => {
+            const pt = d.data[idx], wajib = pt.c === code;
+            ctx.font = wajib ? fontFokus : fontLain;
+            return {
+              c: pt.c, kap: pt.y, x: el.x, y: el.y, r: d.pointRadius + d.borderWidth / 2, wajib,
+              w: ctx.measureText(pt.c).width, h: (wajib ? fontBase : fontPoint) * .8,
+              // Tampilkan label untuk emiten fokus atau emiten berkapitalisasi > 5T atau jika jumlah titik sedikit
+              label: wajib || pt.y >= 5 || pts.length <= 20
+            };
+          })).sort((a, b) => b.wajib - a.wajib || b.kap - a.kap);
+          titik.slice(0, 6).forEach(t => { t.penting = t.label; });   // emiten terpilih dan lima yang terbesar
+          let median = null;
+          if (xMedian != null) {
+            ctx.font = fontMedian;
+            const teks = `median ${nf(md)}`, w = ctx.measureText(teks).width, h = fontBase * .8;
+            // di kanan garis; pindah ke kiri, naik sedikit, atau bergeser kalau ada titik di situ
+            const calon = [[xMedian + 5, 6], [xMedian - 5 - w, 6], [xMedian + 5, 9], [xMedian - 5 - w, 9], ...[10, 15, 20, 30].map(g => [xMedian + g, 6])].map(([a, naik]) => [a, area.top - naik - h, a + w, area.top - naik + 2]).filter(k => k[0] >= 0 && k[2] <= chart.width);
+            const kena = k => titik.some(t => Math.hypot(Math.max(k[0] - t.x, 0, t.x - k[2]), Math.max(k[1] - t.y, 0, t.y - k[3])) < t.r + 1);
+            const k = calon.find(b => !kena(b)) || calon[0];
+            if (k) median = { teks, kotak: k };
           }
+          ctx.restore();
+          tataLabel = { kunci, titik, median, label: susunLabelSebaran(titik, { batas: [area.left + 2, 1, chart.width - 1, area.bottom - 1], garisX: xMedian, kotakLain: median ? [median.kotak] : [] }) };
         }
 
-        // 2. Gambar Label Nama Emiten
         ctx.save();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-
-        // emiten aktif diberi label lebih dulu; label yang akan menimpa label lain dilewati
-        const kotak = [];
-        chart.data.datasets.map((d, i) => i).reverse().forEach(i => {
-          const dataset = chart.data.datasets[i], meta = chart.getDatasetMeta(i);
-          if (!meta || !meta.data) return;
-          meta.data.forEach((element, idx) => {
-            const pt = dataset.data[idx];
-            if (!pt || !pt.c) return;
-            const isFocus = (pt.c === code);
-            // Tampilkan label untuk emiten fokus atau emiten berkapitalisasi > 10T atau jika jumlah titik sedikit
-            if (isFocus || pt.y >= 5 || pts.length <= 20) {
-              const bx = [element.x - 17, element.y - (isFocus ? 26 : 18), element.x + 17, element.y - 4];
-              if (kotak.some(k => bx[0] < k[2] && bx[2] > k[0] && bx[1] < k[3] && bx[3] > k[1])) return;
-              kotak.push(bx);
-              ctx.fillStyle = isFocus ? theme.text : theme.muted;
-              ctx.font = isFocus ? `bold ${fontBase}px "system-ui", system-ui` : `${fontPoint}px "system-ui", system-ui`;
-              ctx.fillText(pt.c, element.x, element.y - (isFocus ? 10 : 5));
-            }
-          });
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        if (xMedian != null) {
+          ctx.beginPath();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = '#E09A63';
+          ctx.lineWidth = 1.3;
+          ctx.moveTo(xMedian, area.top);
+          ctx.lineTo(xMedian, area.bottom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (tataLabel.median) {
+          ctx.fillStyle = '#E09A63';
+          ctx.font = fontMedian;
+          ctx.fillText(tataLabel.median.teks, tataLabel.median.kotak[0], tataLabel.median.kotak[3] - 2);
+        }
+        tataLabel.label.forEach(({ i, kotak, garis }) => {
+          const t = tataLabel.titik[i];
+          if (garis) {
+            ctx.beginPath(); ctx.strokeStyle = warna.muted; ctx.lineWidth = 1;
+            ctx.moveTo(garis[0], garis[1]); ctx.lineTo(garis[2], garis[3]); ctx.stroke();
+          }
+          ctx.fillStyle = t.wajib ? warna.text : warna.muted;
+          ctx.font = t.wajib ? fontFokus : fontLain;
+          ctx.fillText(t.c, kotak[0], kotak[3]);
         });
         ctx.restore();
       }
@@ -10354,6 +10441,7 @@ function drawValuation(code) {
             borderColor: '#A9DCC2',
             borderWidth: 1.2,
             pointRadius: isMobile ? 3.5 : 4.5,
+            pointHoverRadius: isMobile ? 4.5 : 5.5,
             clip: false
           },
           {
@@ -10363,6 +10451,7 @@ function drawValuation(code) {
             borderColor: theme.bg,
             borderWidth: 1.6,
             pointRadius: isMobile ? 6.5 : 8.5,
+            pointHoverRadius: isMobile ? 6.5 : 8.5,
             clip: false
           },
         ]
@@ -10372,6 +10461,7 @@ function drawValuation(code) {
         maintainAspectRatio: false,
         animation: false,
         clip: false,
+        interaction: { mode: 'sebaranTerdekat', intersect: false },
         layout: { padding: { top: 18, right: 20, bottom: 10, left: 10 } },
         plugins: {
           legend: {
