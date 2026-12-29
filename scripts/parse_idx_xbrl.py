@@ -9,6 +9,69 @@ import openpyxl
 
 import zipfile
 
+# Digit pertama kode lembar IDX menentukan jenis laporannya. Kode lain (1, 2, 3) memakai laporan laba rugi umum.
+JENIS_KEUANGAN = {'4': 'bank', '5': 'sekuritas', '6': 'asuransi', '8': 'pembiayaan'}
+
+# Rincian pendapatan bunga dan syariah di lembar 4631100. Nama "Lain-lain" muncul dua kali, jadi dibedakan dari bagiannya.
+RINCIAN_BUNGA_BANK = {
+    'kredit yang diberikan': 'Bunga kredit', 'obligasi pemerintah': 'Bunga obligasi pemerintah',
+    'pendapatan pembiayaan konsumen': 'Pembiayaan konsumen', 'efek-efek': 'Bunga efek-efek',
+    'penempatan pada bank indonesia dan bank lain': 'Penempatan di BI dan bank lain',
+    'pendapatan keuntungan murabahah dan pendapatan bersih istishna': 'Murabahah dan istishna',
+    'pendapatan bagi hasil musyarakah': 'Bagi hasil musyarakah', 'pendapatan bagi hasil mudharabah': 'Bagi hasil mudharabah',
+    'pendapatan ujrah dari pinjaman qardh': 'Ujrah pinjaman qardh', 'pendapatan bersih ijarah': 'Ijarah',
+}
+
+
+def pendapatan_emiten_keuangan(wb):
+    """
+    Pendapatan bank, sekuritas, asuransi, dan pembiayaan dari lembar laba rugi, dalam satuan file. None untuk emiten umum.
+
+    Laporan mereka tidak punya baris "Penjualan dan pendapatan usaha". Mencari "Jumlah pendapatan" lewat potongan nama akan kena
+    "Jumlah pendapatan komprehensif lainnya", jadi di sini posnya dijumlahkan: semua pos pendapatan yang berisi, sebelum pos lain yang pertama.
+    Definisinya sama dengan menu Finansial (PembacaLaporan::grafik). Untuk bank hasilnya pendapatan bunga ditambah pendapatan syariah.
+    """
+    for nama in wb.sheetnames:
+        if nama[:1] not in JENIS_KEUANGAN or nama[1:3] not in ('31', '32') or nama.upper().endswith('PY'):
+            continue
+        jumlah, pos, selesai = 0.0, 0, False
+        ada_laba = False
+        for row in wb[nama].iter_rows(values_only=True):
+            label = str(row[0] or '').strip().lower() if row else ''
+            angka = [v for v in (row or ())[1:3] if isinstance(v, (int, float))]
+            if not label or not any(angka):
+                continue
+            if label.startswith('jumlah laba (rugi)'):
+                ada_laba = True
+                break
+            if not selesai and re.match(r'(pendapatan|penerimaan)', label):
+                pos += 1
+                jumlah += float(row[1]) if isinstance(row[1], (int, float)) else 0.0
+            else:
+                selesai = True
+        if ada_laba:
+            return {'jenis': JENIS_KEUANGAN[nama[0]], 'pendapatan': jumlah if pos else None}
+    return None
+
+
+def rincian_bunga_bank(wb, pendapatan):
+    """Rincian pendapatan bunga dan syariah bank dari catatan 4631100. Kosong kalau tidak diisi atau jumlahnya tidak sama dengan pendapatannya."""
+    if '4631100' not in wb.sheetnames or not pendapatan:
+        return []
+    isi, syariah = [], False
+    for row in wb['4631100'].iter_rows(values_only=True):
+        label = str(row[0] or '').strip() if row else ''
+        kunci = re.sub(r'\s+', ' ', label.lower())
+        if kunci.startswith('subjumlah pendapatan bunga'):
+            syariah = True
+        nilai = row[1] if row and len(row) > 1 else None
+        if not isinstance(nilai, (int, float)) or nilai <= 0 or kunci.startswith(('subjumlah', 'jumlah')):
+            continue
+        nama = ('Syariah lainnya' if syariah else 'Bunga lainnya') if kunci == 'lain-lain' else RINCIAN_BUNGA_BANK.get(kunci, label)
+        isi.append({'name': nama, 'value': float(nilai)})
+    return isi if len(isi) > 1 and abs(sum(x['value'] for x in isi) - pendapatan) <= max(len(isi), pendapatan * 1e-6) else []
+
+
 def parse_idx_xbrl_file(filepath, original_filename=None):
     if not os.path.exists(filepath):
         return {"error": f"File not found: {filepath}"}
@@ -111,7 +174,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     is_items = extract_sheet_items(is_prefixes)
     cf_items = extract_sheet_items(cf_prefixes)
     
-    def get_val_raw(items_dict, exact_list, is_curr=True):
+    def get_val_raw(items_dict, exact_list, is_curr=True, kecuali=()):
         for k in exact_list:
             if k in items_dict:
                 v = items_dict[k]['curr'] if is_curr else items_dict[k]['prior']
@@ -120,14 +183,14 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         # Fallback substring search
         for k in exact_list:
             for item_k, item_v in items_dict.items():
-                if k.lower() in item_k.lower():
+                if k.lower() in item_k.lower() and not any(x in item_k.lower() for x in kecuali):
                     v = item_v['curr'] if is_curr else item_v['prior']
                     if isinstance(v, (int, float)):
                         return float(v)
         return None
 
-    def get_val_exact(items_dict, exact_list, is_curr=True):
-        raw = get_val_raw(items_dict, exact_list, is_curr)
+    def get_val_exact(items_dict, exact_list, is_curr=True, kecuali=()):
+        raw = get_val_raw(items_dict, exact_list, is_curr, kecuali)
         return (raw * unit_multiplier) if raw is not None else None
 
     # Banking / Financial specific extraction (Interest Income, Sharia Income, and Net Interest & Sharia Income)
@@ -163,10 +226,18 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'Jumlah pendapatan operasional', 'Jumlah pendapatan',
         'Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional',
         'Total operating income', 'Total revenue', 'Operating income', 'Penjualan', 'Sales and revenue'
-    ])
+    ], kecuali=('komprehensif',))
     std_gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto', 'Total gross profit', 'Gross profit'])
 
-    if std_revenue is not None and std_revenue > 0:
+    keuangan = pendapatan_emiten_keuangan(wb)
+    jenis_laporan = keuangan['jenis'] if keuangan else 'umum'
+    pendapatan_keuangan = keuangan['pendapatan'] * unit_multiplier if keuangan and keuangan['pendapatan'] is not None else None
+
+    if keuangan and jenis_laporan != 'bank':
+        # Asuransi, pembiayaan, dan sekuritas tidak punya laba bruto
+        revenue = pendapatan_keuangan
+        gross_profit = std_gross_profit
+    elif jenis_laporan != 'bank' and std_revenue is not None and std_revenue > 0:
         revenue = std_revenue
         gross_profit = std_gross_profit
     elif total_bank_income > 0:
@@ -190,7 +261,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     net_profit_parent = get_val_exact(is_items, ['Laba (rugi) yang dapat diatribusikan ke entitas induk', 'Laba (rugi) yang dapat diatribusikan kepada pemilik entitas induk', 'Jumlah laba yang diatribusikan kepada entitas induk']) or net_profit
     
     # Financial / Banking sector adjustment fallback
-    if op_profit is not None and op_profit > 0 and (revenue is None or revenue <= 0):
+    if keuangan is None and op_profit is not None and op_profit > 0 and (revenue is None or revenue <= 0):
         revenue = op_profit
 
     # EPS: Read raw per-share amount without unit_multiplier (supports positive & negative values)
@@ -405,6 +476,9 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
                 rev_segments.append({'name': name_str, 'value': float(amt_val) * unit_multiplier})
         if rev_segments:
             break
+
+    if jenis_laporan == 'bank':
+        rev_segments = [{**x, 'value': x['value'] * unit_multiplier} for x in rincian_bunga_bank(wb, (revenue or 0) / unit_multiplier)]
 
     try:
         wb.close()

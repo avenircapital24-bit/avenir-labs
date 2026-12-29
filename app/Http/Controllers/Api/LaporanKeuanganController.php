@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\LaporanKeuangan\PembacaLaporan;
 use App\Services\LaporanKeuangan\PengisiLaporan;
+use App\Services\LaporanKeuangan\SegmenOperasi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ class LaporanKeuanganController extends Controller
             if ($data['sedang_dimasukkan'] && $request->user()?->hasAnyRole(['admin', 'tim_internal']) && ($sebab = $pengisi->sebabBerhenti())) {
                 $data['catatan_admin'] = "Pengisian berhenti: {$sebab}.";
             }
+        } elseif ($data['periode'] === 'kumulatif' && ($segmen = SegmenOperasi::untuk($kode))) {
+            $data['segmen_operasi'] = $segmen;
         }
 
         return response()->json($data)->header('Cache-Control', 'private, max-age=300');
