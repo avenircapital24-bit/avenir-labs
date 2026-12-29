@@ -82,6 +82,7 @@ class HandleInertiaRequests extends Middleware
                 'isPaidSubscriber' => $isPaidSubscriber,
                 'activePackageId' => $activePackageId,
                 'tierName' => $tierName,
+                'myAvenir' => BukaMyAvenir::terbuka($user),
             ],
             'admin_unread_idx_reports_count' => ($user && $user->hasAnyRole(['admin', 'tim_internal'])) ? (function () {
                 try {
