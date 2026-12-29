@@ -1065,6 +1065,25 @@ class McpSseController extends Controller
             return ['status' => 'error', 'message' => "Klausa '{$matchedKeyword}' dilarang. Seluruh operasi MCP bersifat Read-Only."];
         }
 
+        // 4b. Batasi tabel yang boleh dibaca. Alat ini hanya untuk audit integritas
+        //     data pasar/emiten; tabel kredensial, data pribadi, dan skema sistem
+        //     ditolak. Pembatasan utama tetap hak akses DB read-only di sisi server.
+        $tabelTerlarang = [
+            'users', 'user_profiles',
+            'partners', 'partner_profiles', 'partner_applications', 'partner_access_gaps',
+            'partner_payouts', 'partner_payout_periods', 'partner_content_metrics',
+            'payment_submissions',
+            'sessions', 'settings', 'password_reset_tokens', 'personal_access_tokens',
+            'picks_oauth_tokens', 'picks_oauth_grants',
+            'trial_email_history', 'avenir_team_emails',
+            'email_blasts', 'email_blast_recipients', 'email_suppressions',
+        ];
+        $tabelPola = '/\b(' . implode('|', array_map(fn ($t) => preg_quote($t, '/'), $tabelTerlarang)) . ')\b/i';
+        $skemaPola = '/\b(information_schema|performance_schema)\b|\b(?:mysql|sys)\s*\./i';
+        if (preg_match($tabelPola, $queryNoTrailingSemi) || preg_match($skemaPola, $queryNoTrailingSemi)) {
+            return ['status' => 'error', 'message' => 'Akses ditolak. Tabel yang dirujuk tidak diizinkan untuk alat SQL ini.'];
+        }
+
         // 5. Ensure safe LIMIT (default 50 if missing)
         if (!preg_match('/\bLIMIT\s+\d+/i', $queryNoTrailingSemi)) {
             $queryNoTrailingSemi .= ' LIMIT 50';
