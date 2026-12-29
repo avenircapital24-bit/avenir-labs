@@ -1,3 +1,7 @@
+<script setup>
+import Keterangan from './Keterangan.vue';
+</script>
+
 <template>
   <div class="view" id="v-profile">
     <div class="profile-content" id="pfBody">
@@ -9,13 +13,13 @@
       </section>
 
       <section class="profile-company" aria-labelledby="pf-company-title">
-        <h2 id="pf-company-title">Profil Perusahaan</h2>
+        <div class="profile-judul"><h2 id="pf-company-title">Profil Perusahaan</h2><span id="pfKosongFakta" hidden><Keterangan nama="bagian kosong di profil perusahaan" isi="pfKosongFaktaIsi" /></span></div>
         <div id="pfCoDesc"></div>
         <div id="pfFacts" hidden></div>
       </section>
 
       <section class="profile-management" aria-labelledby="pf-management-title">
-        <h2 id="pf-management-title">Manajemen</h2>
+        <div class="profile-judul"><h2 id="pf-management-title">Manajemen</h2><span id="pfKosongOrang" hidden><Keterangan nama="bagian kosong di manajemen" isi="pfKosongOrangIsi" /></span></div>
         <h3>Direksi</h3>
         <div id="pfDirectors"></div>
         <h3>Dewan Komisaris</h3>
@@ -31,7 +35,7 @@
       </section>
 
       <section class="profile-group" aria-labelledby="pf-subsidiaries-title">
-        <h2 id="pf-subsidiaries-title">Anak Usaha dan Perusahaan Asosiasi</h2>
+        <div class="profile-judul"><h2 id="pf-subsidiaries-title">Anak Usaha dan Perusahaan Asosiasi</h2><span id="pfKosongEntitas" hidden><Keterangan nama="bagian kosong di anak usaha" isi="pfKosongEntitasIsi" /></span></div>
         <p id="pfChecked"></p>
         <h3>Anak Usaha</h3>
         <div id="pfEntityBox" class="profile-entity-tools" hidden>
@@ -106,6 +110,9 @@
   border-bottom: 1px solid var(--border-soft);
 }
 #v-profile h2 { margin: 0 0 8px; color: var(--text); font-size: 15px; font-weight: 600; }
+#v-profile .profile-judul { display: flex; align-items: center; margin-bottom: 8px; }
+#v-profile .profile-judul h2 { margin: 0; }
+#v-profile .profile-judul > span { display: inline-flex; }
 #v-profile h3 { margin: 12px 0 4px; color: var(--text-dim); font-size: 12px; font-weight: 600; }
 #v-profile p { max-width: 78ch; margin: 0 0 8px; font-size: 13px; line-height: 1.6; }
 #v-profile .profile-source,

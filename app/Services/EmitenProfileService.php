@@ -19,6 +19,8 @@ class EmitenProfileService
         'nama', 'bidang_usaha', 'alamat', 'telepon', 'email', 'situs', 'tanggal_pendirian', 'tanggal_pencatatan',
         'modal_disetor', 'biro_administrasi_efek', 'akuntan_publik', 'karyawan_tetap',
     ];
+    /** Sebab sebuah bagian kosong: datanya belum diambil, laporan yang dibaca tidak menyebutnya, atau laporannya tidak terbaca. */
+    public const REASONS = ['belum_diisi', 'tidak_diungkap', 'tidak_terbaca'];
 
     /** Panjang kolom di tabel; dicek di sini supaya impor gagal dengan pesan jelas, bukan galat basis data. */
     private const LIMITS = [
@@ -70,6 +72,14 @@ class EmitenProfileService
                 $out[] = "fakta {$key}: nilainya kosong, pindahkan ke daftar kosong";
             } else {
                 $cited($f, "fakta {$key}");
+            }
+        }
+
+        foreach ($p['sebab'] ?? [] as $key => $reason) {
+            if (!in_array($key, $p['kosong'] ?? [], true)) {
+                $out[] = "sebab {$key}: bagian ini tidak ditandai kosong";
+            } elseif (!in_array($reason, self::REASONS, true)) {
+                $out[] = "sebab {$key}: tidak dikenal";
             }
         }
 
@@ -135,7 +145,8 @@ class EmitenProfileService
                 'summary' => $p['ringkasan'] ?? null,
                 'facts' => json_encode((object) ($p['fakta'] ?? []), JSON_UNESCAPED_UNICODE),
                 'sources' => json_encode(array_values($p['sumber']), JSON_UNESCAPED_UNICODE),
-                'missing' => json_encode(array_values($p['kosong'] ?? []), JSON_UNESCAPED_UNICODE),
+                // Sebabnya menumpang di ujung daftar, jadi kolomnya tidak bertambah dan versi lama tetap bisa membaca daftarnya.
+                'missing' => json_encode([...array_values($p['kosong'] ?? []), ...(empty($p['sebab']) ? [] : [['sebab' => $p['sebab']]])], JSON_UNESCAPED_UNICODE),
                 'assets_unit' => $p['satuan_aset'] ?? null,
                 'as_of' => $this->asOf($p['sumber']),
                 'checked_at' => $p['dicek'],
@@ -186,11 +197,14 @@ class EmitenProfileService
             return $this->fromFile($code);
         }
 
+        $missing = json_decode($row->missing, true) ?: [];
+
         return $this->shape([
             'summary' => $row->summary,
             'facts' => json_decode($row->facts, true) ?: [],
             'sources' => json_decode($row->sources, true) ?: [],
-            'missing' => json_decode($row->missing, true) ?: [],
+            'missing' => array_values(array_filter($missing, 'is_string')),
+            'missing_reasons' => array_values(array_filter($missing, 'is_array'))[0]['sebab'] ?? [],
             'assets_unit' => $row->assets_unit,
             'as_of' => substr((string) $row->as_of, 0, 10),
             'checked_at' => substr((string) $row->checked_at, 0, 10),
@@ -230,6 +244,7 @@ class EmitenProfileService
             'facts' => $p['fakta'] ?? [],
             'sources' => array_values($p['sumber']),
             'missing' => array_values($p['kosong'] ?? []),
+            'missing_reasons' => $p['sebab'] ?? [],
             'assets_unit' => $p['satuan_aset'] ?? null,
             'as_of' => $this->asOf($p['sumber']),
             'checked_at' => $p['dicek'],

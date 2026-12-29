@@ -132,4 +132,25 @@ class ImportEmitenProfilesTest extends TestCase
         $p['entitas'][0]['catatan'] = str_repeat('a', 256);
         $this->assertStringContainsString('catatan lebih dari 255 huruf', implode(' ', app(EmitenProfileService::class)->problems('AADI', $p)));
     }
+
+    public function test_every_gap_says_why_and_the_reason_survives_the_import(): void
+    {
+        foreach ($this->issuers() as $code => $p) {
+            $this->assertEqualsCanonicalizing($p['kosong'], array_keys($p['sebab'] ?? []), $code);
+        }
+
+        $p = $this->issuers()['AADI'];
+        $p['kosong'] = ['email', 'asosiasi'];
+        $p['sebab'] = ['email' => 'belum_diisi', 'asosiasi' => 'tidak_diungkap'];
+        $service = app(EmitenProfileService::class);
+        $service->save('AADI', $p);
+        $detail = $service->detail('AADI');
+        $this->assertSame($p['kosong'], $detail['missing']);
+        $this->assertSame($p['sebab'], $detail['missing_reasons']);
+
+        $p['sebab'] = ['email' => 'entah', 'telepon' => 'belum_diisi'];
+        $problems = implode(' ', $service->problems('AADI', $p));
+        $this->assertStringContainsString('sebab email: tidak dikenal', $problems);
+        $this->assertStringContainsString('sebab telepon: bagian ini tidak ditandai kosong', $problems);
+    }
 }
