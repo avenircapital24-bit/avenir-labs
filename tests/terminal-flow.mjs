@@ -56,6 +56,16 @@ const kiriman = lebih => ({ symbol: 'UJIX', broker: null, nego: [], grup: [], re
   isi = JSON.stringify({ lpm: false, ma: true }); const x = bacaLapisan(); assert.deepEqual([x.lpm, x.ma20, x.ma60, x.int], [false, true, true, true]); delete globalThis.localStorage;
 }
 
+/* Hari yang data brokernya kosong: tidak diarsir, garisnya putus tanpa sambungan, dan arsiran sideways tidak terbelah. */
+{
+  const y = { datar: true }, t = { datar: false };
+  assert.deepEqual(S.arsirSideways([y, null, y, null, t, null, null, y, null]), [true, true, true, false, false, false, false, true, false]);
+  const baca = p => readFileSync(new URL('../resources/' + p, import.meta.url), 'utf8'), grafik = baca('js/Pages/AvenirTerminal/Partials/Flow/GrafikSmartMoney.vue'), svg = baca('js/Pages/AvenirTerminal/Partials/Flow/FlowGrafik.vue');
+  assert.ok(!/lompat/.test(grafik + baca('js/terminal/grafik/bagan.mjs')), 'hari kosong tidak boleh disambung garis');
+  assert.ok(/blok\(x => !x\.r, 'transparent'/.test(grafik) && !/<rect/.test(svg), 'hari kosong tidak boleh diarsir');
+  assert.ok(/'Data broker', 'kosong'/.test(grafik) && /ket: 'Garis dibiarkan putus/.test(grafik), 'alasan garis putus harus muncul saat ditahan');
+}
+
 /* Grafiknya dibuka di sesi terakhir yang terbaca. */
 assert.deepEqual([barAwal(true, 300), barAwal(false, 300), barAwal(true, 20)], [45, 90, 20]);
 

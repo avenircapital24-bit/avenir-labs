@@ -85,6 +85,12 @@ export function deretLpm(grup, P) {
   return { R, putus, celah, n };
 }
 
+/** Bar mana yang diarsir sideways. Hari tanpa data broker (null) ikut hanya kalau sesi sebelum dan sesudahnya sideways, supaya arsirannya tidak terbelah. */
+export function arsirSideways(R) {
+  const searah = a => { let v = false; return a.map(r => (r ? (v = !!r.datar) : v)); }, kiri = searah(R), kanan = searah([...R].reverse()).reverse();
+  return R.map((r, k) => kiri[k] && kanan[k]);
+}
+
 /** MA20/60 dan swing teori Dow (PRD bab 8). Swing baru dipakai setelah terkonfirmasi, jadi tidak melihat ke depan. */
 export function konteksHarga(P) {
   const n = P.c.length;
