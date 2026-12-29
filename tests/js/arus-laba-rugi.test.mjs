@@ -10,7 +10,7 @@ import { satuan } from '../../resources/js/terminal/satuan.mjs';
 const contoh = JSON.parse(fs.readFileSync(new URL('./arus-laba-rugi.json', import.meta.url), 'utf8'));
 const salin = x => JSON.parse(JSON.stringify(x));
 const node = (m, l) => m.N.find(n => n.l === l);
-const semua = Object.keys(contoh).flatMap(k => ['ttm', 'q'].flatMap(basis => [true, false].map(rinci => [`${k} ${basis} ${rinci ? 'detail' : 'ringkas'}`, susunArus(contoh[k], { basis, rinci })])));
+const semua = Object.keys(contoh).flatMap(k => ['ttm', 'q'].flatMap(basis => [['detail', { rinci: true }], ['ringkas', { rinci: false }], ['ringkas HP', { rinci: false, padat: true }]].map(([n, o]) => [`${k} ${basis} ${n}`, susunArus(contoh[k], { basis, ...o })])));
 
 test('jumlah tiap tahap sama dengan jumlah yang tertulis di laporan', () => {
   for (const [nama, m] of semua) {
@@ -62,6 +62,15 @@ test('rugi: ada node defisit dan hasilnya negatif', () => {
   const m = susunArus(contoh.BUKA, { basis: 'q' });
   assert.ok(node(m, 'Rugi bersih').signed < 0 && node(m, 'Defisit usaha').signed < 0);
   for (const [, , v, a, b] of m.L) for (const x of [v, a ?? 0, b ?? 0]) assert.ok(x >= 0 && Number.isFinite(x));
+});
+
+test('ringkas di HP: paling banyak empat kolom, hasil akhirnya sama dengan versi detail', () => {
+  for (const k of Object.keys(contoh)) for (const basis of ['ttm', 'q']) {
+    const a = susunArus(contoh[k], { basis }), b = susunArus(contoh[k], { basis, rinci: false, padat: true });
+    assert.ok(Math.max(...b.N.map(n => n.c)) <= 3, k);
+    const akhir = m => m.N.filter(n => n.utama).at(-1);
+    assert.equal(akhir(a).signed, akhir(b).signed, k); assert.match(akhir(b).l, /bersih$/); assert.equal(a.ukuran, b.ukuran);
+  }
 });
 
 test('periode: TTM butuh tiga laporan, yang tidak lengkap disebut apa adanya', () => {
@@ -134,7 +143,7 @@ test('mesin: tidak ada node sekolom yang bertumpuk, semua di dalam bidang gambar
   const c = kotak();
   for (const [nama, m] of semua) for (const k of [240, 360]) {
     m.fmt = v => 'Rp' + satuan(Math.abs(v), { tetap: true });
-    const t = c._skComputeLayout(m, { W: 1640, k, fs: 1, nwk: 1 }, null);
+    const hp = nama.endsWith('HP'), t = c._skComputeLayout(m, hp ? { W: 472, k: 230, fs: 1, nwk: 1, bungkus: 13 } : { W: 1640, k, fs: 1, nwk: 1 }, null);
     for (let kol = 0; kol < t.nc; kol++) {
       const isi = t.N.filter(x => x.c === kol).sort((a, b) => a.y - b.y);
       isi.forEach((x, n) => {

@@ -24,6 +24,7 @@ const MASUK = /^(pendapatan|penerimaan|keuntungan|premi penjaminan|pemulihan|bag
  * Tahap tiap jenis laporan. `pokok` memilih akun sumber di kiri, lalu tiap tahap mengambil akun yang cocok dan belum terpakai.
  * `sampai` = tahap itu menampung semua sisa akun sampai baris jumlah tersebut, dan hasilnya harus sama dengan jumlah di laporan.
  * [nama kalau untung, nama kalau rugi, gabungan beban di Ringkas, gabungan pendapatan di Ringkas]
+ * `lewat` = di versi padat (Ringkas di HP) tahap ini tidak jadi node hasil, posnya langsung masuk tahap berikutnya.
  */
 const SUSUNAN = {
   umum: {
@@ -31,25 +32,25 @@ const SUSUNAN = {
     tahap: [
       { nama: ['Laba bruto', 'Rugi bruto', 'Beban pokok', 'Pendapatan lain'], sampai: 'bruto' },
       { nama: ['Laba usaha', 'Rugi usaha', 'Beban usaha', 'Pendapatan usaha lain'], ambil: b => !BUKAN_USAHA.test(b), hitungan: true },
-      { nama: ['Laba sebelum pajak', 'Rugi sebelum pajak', 'Beban bunga & lainnya', 'Pendapatan lain-lain'], sampai: 'pajak' },
+      { nama: ['Laba sebelum pajak', 'Rugi sebelum pajak', 'Beban bunga & lainnya', 'Pendapatan lain-lain'], sampai: 'pajak', lewat: true },
     ],
   },
   bank: {
     pokok: b => /^(pendapatan bunga|pendapatan pengelolaan dana oleh bank)/i.test(b), nama: 'Pendapatan bunga & syariah', dasar: 'pendapatan bunga',
     tahap: [
       { nama: ['Pendapatan bunga bersih', 'Beban bunga bersih', 'Beban bunga', 'Pendapatan bunga lain'], ambil: b => BUNGA.test(b), hitungan: true, syariah: 'Bagi hasil bersih' },
-      { nama: ['Pendapatan operasional', 'Rugi pendapatan operasional', 'Klaim & rugi perdagangan', 'Pendapatan nonbunga'], ambil: b => !CADANGAN.test(b) && (MASUK.test(b) || ASURANSI.test(b)), hitungan: true },
-      { nama: ['Laba sebelum pencadangan', 'Rugi sebelum pencadangan', 'Beban operasional', 'Pendapatan lain'], ambil: b => !CADANGAN.test(b), hitungan: true },
+      { nama: ['Pendapatan operasional', 'Rugi pendapatan operasional', 'Klaim & rugi perdagangan', 'Pendapatan nonbunga'], ambil: b => !CADANGAN.test(b) && (MASUK.test(b) || ASURANSI.test(b)), hitungan: true, lewat: true },
+      { nama: ['Laba sebelum pencadangan', 'Rugi sebelum pencadangan', 'Beban operasional', 'Pendapatan lain'], ambil: b => !CADANGAN.test(b), hitungan: true, lewat: true },
       { nama: ['Laba operasional', 'Rugi operasional', 'Pencadangan (CKPN)', 'Pemulihan pencadangan'], sampai: 'operasional' },
-      { nama: ['Laba sebelum pajak', 'Rugi sebelum pajak', 'Beban nonoperasional', 'Pendapatan nonoperasional'], sampai: 'pajak' },
+      { nama: ['Laba sebelum pajak', 'Rugi sebelum pajak', 'Beban nonoperasional', 'Pendapatan nonoperasional'], sampai: 'pajak', lewat: true },
     ],
   },
   asuransi: {
     pokok: b => /^pendapatan dari premi asuransi/i.test(b), nama: 'Premi asuransi', dasar: 'premi asuransi',
     tahap: [
       { nama: ['Premi bersih', 'Premi bersih negatif', 'Premi reasuransi', 'Penyesuaian premi'], ambil: b => /premi/i.test(b), hitungan: true },
-      { nama: ['Total pendapatan', 'Rugi pendapatan', 'Rugi investasi & lainnya', 'Investasi & lainnya'], ambil: b => /^(pendapatan|penerimaan|laba|penghasilan|keuntungan)/i.test(b), hitungan: true },
-      { nama: ['Hasil setelah klaim', 'Rugi setelah klaim', 'Klaim & komisi', 'Klaim reasuransi'], ambil: b => !/^beban (umum|bunga)/i.test(b), hitungan: true },
+      { nama: ['Total pendapatan', 'Rugi pendapatan', 'Rugi investasi & lainnya', 'Investasi & lainnya'], ambil: b => /^(pendapatan|penerimaan|laba|penghasilan|keuntungan)/i.test(b), hitungan: true, lewat: true },
+      { nama: ['Hasil setelah klaim', 'Rugi setelah klaim', 'Klaim & komisi', 'Klaim reasuransi'], ambil: b => !/^beban (umum|bunga)/i.test(b), hitungan: true, lewat: true },
       { nama: ['Laba sebelum pajak', 'Rugi sebelum pajak', 'Beban umum & bunga', 'Pendapatan lain'], sampai: 'pajak' },
     ],
   },
@@ -57,7 +58,7 @@ const SUSUNAN = {
     pokok: (b, v) => v > 0 && MASUK.test(b), nama: 'Total pendapatan', dasar: 'total pendapatan',
     tahap: [
       { nama: ['Pendapatan setelah bunga', 'Rugi setelah bunga', 'Beban bunga', 'Pendapatan lain'], ambil: b => BUNGA.test(b), hitungan: true },
-      { nama: ['Laba sebelum pencadangan', 'Rugi sebelum pencadangan', 'Beban operasional', 'Pendapatan lain'], ambil: b => !CADANGAN.test(b), hitungan: true },
+      { nama: ['Laba sebelum pencadangan', 'Rugi sebelum pencadangan', 'Beban operasional', 'Pendapatan lain'], ambil: b => !CADANGAN.test(b), hitungan: true, lewat: true },
       { nama: ['Laba sebelum pajak', 'Rugi sebelum pajak', 'Pencadangan (CKPN)', 'Pemulihan pencadangan'], sampai: 'pajak' },
     ],
   },
@@ -156,10 +157,10 @@ function tandai(baris, i, jumlah) {
 
 /**
  * @param data jawaban /api/terminal/laporan-keuangan?periode=kumulatif
- * @param opsi basis 'ttm' | 'q'; rinci false = pos sejenis di tiap tahap digabung; segmen = [{nama, porsi}] atau fungsi ({akhir, kuartal, pendapatan, uang}) => daftar itu; hanya rincian yang jumlahnya sudah cocok dengan pendapatan
+ * @param opsi basis 'ttm' | 'q'; rinci false = pos sejenis di tiap tahap digabung; padat true = Ringkas dengan tahap sesedikit mungkin, untuk layar HP; segmen = [{nama, porsi}] atau fungsi ({akhir, kuartal, pendapatan, uang}) => daftar itu; hanya rincian yang jumlahnya sudah cocok dengan pendapatan
  * @returns null kalau tidak ada laporannya, atau { N, L, per, uang, dasar, jenis, cara, lembar, cek, catatan }
  */
-export function susunArus(data, { basis = 'ttm', rinci = true, segmen = null } = {}) {
+export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, segmen = null } = {}) {
   const lap = data?.laporan?.income, kolom = lap?.periode?.length ? pilihKolom(lap.periode, basis) : null;
   if (!data?.ada_xlsx || !kolom) return null;
   const { pakai } = kolom, semua = lap.baris, punyaAnak = new Set(semua.map(b => b.induk).filter(Boolean)), per = new Map(semua.map((b, n) => [b.k, { ...b, n }]));
@@ -198,16 +199,16 @@ export function susunArus(data, { basis = 'ttm', rinci = true, segmen = null } =
   // Kiri: rincian sumbernya. Satu sumber saja langsung jadi node utama.
   let kol = 0, utama = 'pokok';
   const porsi = jenis !== 'umum' || !rinci ? null : typeof segmen === 'function' ? segmen({ akhir: kolom.akhir, kuartal: kolom.kuartal, pendapatan: ukuran, uang: data.mata_uang }) : segmen;
-  const bagian = porsi?.length > 1 ? porsi.map((s, n) => ({ k: `segmen${n}`, nama: s.nama, l: s.nama, v: s.porsi * ukuran, segmen: true })) : pokok.length > 1 ? pokok : [];
+  const bagian = porsi?.length > 1 ? porsi.map((s, n) => ({ k: `segmen${n}`, nama: s.nama, l: s.nama, v: s.porsi * ukuran, segmen: true })) : pokok.length > 1 && !padat ? pokok : [];
   if (bagian.length) {
     bagian.forEach((b, n) => { node(b.k, b.l ?? namaPendek(b.nama, b.v), 0, b.v, 'p', n, b.segmen ? { penuh: `Segmen: ${b.nama}` } : penuh(b)); L.push([b.k, utama, b.v]); });
     kol = 1;
   }
-  node(utama, bagian.length || jenis === 'umum' ? S.nama : namaPendek(pokok[0].nama, pokok[0].v), kol, ukuran, 'p', 0, { utama: true, ...(bagian.length > 1 && !porsi ? { penuh: `${S.nama} (jumlah ${bagian.length} akun)` } : penuh(pokok[0])) });
+  node(utama, bagian.length || pokok.length > 1 || jenis === 'umum' ? S.nama : namaPendek(pokok[0].nama, pokok[0].v), kol, ukuran, 'p', 0, { utama: true, ...(pokok.length > 1 && !porsi ? { penuh: `${S.nama} (jumlah ${pokok.length} akun)` } : penuh(pokok[0])) });
 
-  let v0 = ukuran;
-  const tahap = (nama, isi, akhir, { hitungan = false, penuh: p = null } = {}) => {
-    const seharusnya = akhir ?? v0 + isi.reduce((a, b) => a + b.v, 0), selisih = seharusnya - v0 - isi.reduce((a, b) => a + b.v, 0);
+  let v0 = ukuran, titipan = [];
+  const tahap = (nama, isi, akhir, { hitungan = false, lewat = false, penuh: p = null } = {}) => {
+    const dasar = v0 + titipan.reduce((a, b) => a + b.v, 0), seharusnya = akhir ?? dasar + isi.reduce((a, b) => a + b.v, 0), selisih = seharusnya - dasar - isi.reduce((a, b) => a + b.v, 0);
     if (akhir !== null && akhir !== undefined) cek.push({ nama: nama[0], laporan: akhir, hitungan: akhir - selisih, selisih, pas: Math.abs(selisih) <= kecil });
     // Kalau susunan akun berganti di tengah periode, akun yang hilang dan yang menggantikannya hanya benar kalau dijumlahkan.
     const campur = isi.some(b => b.hilang) ? isi.filter(b => b.hilang || b.muncul) : [], nilaiCampur = campur.reduce((a, b) => a + b.v, 0);
@@ -220,6 +221,8 @@ export function susunArus(data, { basis = 'ttm', rinci = true, segmen = null } =
       const gabung = (isi, l) => (isi.length < 2 ? isi : [{ k: `gabung-${isi[0].k}`, v: isi.reduce((a, b) => a + b.v, 0), l, penuh: isi.map(b => b.penuh ?? b.nama).join('; ') }]);
       pos = [...gabung(pos.filter(b => b.v < 0), nama[2]), ...gabung(pos.filter(b => b.v > 0), nama[3])];
     }
+    if (padat && lewat) { titipan.push(...pos); return; }
+    pos.unshift(...titipan); titipan = [];
     if (!pos.length && akhir == null) return;
     const rugi = seharusnya < 0, id = `t${++nomor}`, c = kol + 1, beban = pos.filter(b => b.v < 0), masuk = pos.filter(b => b.v > 0), dariRugi = v0 < 0;
     const x = b => ({ penuh: b.penuh, sel: b.sel, ket: b.ket, campur: b.campur, selisih: b.selisih });
@@ -252,7 +255,7 @@ export function susunArus(data, { basis = 'ttm', rinci = true, segmen = null } =
 
   const induk = jumlah(INDUK), lain = jumlah(NONPENGENDALI) ?? (induk === null ? null : jumlah('bersih') - induk);
   if (induk !== null) cek.push({ nama: 'Induk + nonpengendali', laporan: v0, hitungan: induk + lain, selisih: v0 - induk - lain, pas: Math.abs(v0 - induk - lain) <= kecil });
-  if (induk !== null && Math.abs(lain) > Math.abs(v0) * 1e-6) {
+  if (!padat && induk !== null && Math.abs(lain) > Math.abs(v0) * 1e-6) {
     const total = Math.abs(induk) + Math.abs(lain);
     [[INDUK, 'Pemilik entitas induk', induk, 0], [NONPENGENDALI, 'Non-pengendali', lain, 1]].forEach(([k, l, v, o]) => {
       if (!v) return;

@@ -11669,7 +11669,9 @@ function _skFmt(v, signed) {
   return sign + "Rp" + abs.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " jt";
 }
 
-let _skViewMode = (typeof localStorage !== "undefined" && localStorage.getItem("avn_sankey_mode") === "compact") ? "compact" : "detailed";
+/* Di HP awalnya Ringkas, supaya seluruh alurnya muat selebar layar. Detail tetap satu ketukan, dan pilihan terakhir diingat. */
+const _skHp = () => typeof window !== 'undefined' && window.innerWidth < 768;
+let _skViewMode = (() => { let x = null; try { x = localStorage.getItem('avn_sankey_mode'); } catch (e) {} return x === 'compact' || x === 'detailed' ? x : _skHp() ? 'compact' : 'detailed'; })();
 
 /* Sebagian laporan tersimpan dengan satuan yang salah, meleset 1.000 kali atau lebih. Angkanya ditahan daripada tampil salah:
    nilai pasar jauh di luar kisaran wajar terhadap ekuitas dan aset, atau aset dan pendapatan meloncat ratusan kali antarkuartal. */
@@ -11882,11 +11884,12 @@ function _skBuildDariLaporan(code, data, isDetailed) {
     if (kecil > 0) besar.push({ name: 'Segmen lainnya', val: kecil });
     return besar.length > 1 ? besar.map(x => ({ nama: x.name, porsi: x.val / S.rawSum })) : null;
   };
-  const m = window.avenirArus.susunArus(data, { basis: FCH.snkB === 'q' ? 'q' : 'ttm', rinci: isDetailed, segmen });
+  const m = window.avenirArus.susunArus(data, { basis: FCH.snkB === 'q' ? 'q' : 'ttm', rinci: isDetailed, padat: !isDetailed && _skHp(), segmen });
   if (!m || m.kosong) return null;
   const mu = _skMataUang(m.uang), { satuan } = window.avenirSatuan;
   m.fmt = (v, signed) => { const x = signed != null && !isNaN(signed) ? signed : v; return (x < 0 ? '-' : '') + mu + satuan(Math.abs(x), { tetap: true }); };
   m.per += ' \u00b7 ' + mu.trim();
+  m.padat = !isDetailed && _skHp();
   m.sumber = `Sumber: xlsx IDX, lembar ${m.lembar}, ${m.cara}`;
   return m;
 }
@@ -11907,7 +11910,7 @@ function _skBuildModel(code, modeOverride) {
     const m = _skBuildDariLaporan(code, lap.data, isDetailed);
     if (m) return m;
   }
-  const keuangan = _skJenisKeuangan(code), bank = keuangan === 'bank';
+  const padat = !isDetailed && _skHp(), keuangan = _skJenisKeuangan(code), bank = keuangan === 'bank';
   if (keuangan === 'lain') return { tunggu: true };
   if (satuanMeragukan(code)) return { ditahan: true };
   const f = getOrBuildFinData(code);
@@ -12096,7 +12099,7 @@ function _skBuildModel(code, modeOverride) {
         // 0. Rincian pendapatan (Revenue Segments) TTM (hanya dari 4Q TTM, tanpa fallback kuartal lama & tanpa proportional scaling paksa)
         let c0 = 0;
         const { validSegs, rawSum, fullReconciled, partialReconciled, validQCount } = _skSegmen(f, qIdxs, rev);
-        const useSegs = !bank && (fullReconciled || (partialReconciled && validSegs.length >= 2 && rawSum > 0));
+        const useSegs = !bank && !padat && (fullReconciled || (partialReconciled && validSegs.length >= 2 && rawSum > 0));
         if (useSegs) {
           const factor = fullReconciled ? 1 : (rev / rawSum);
           const major = [];
@@ -12228,11 +12231,13 @@ function _skBuildModel(code, modeOverride) {
         }
 
         const taxDiff = curV - ni;
+        // Di HP tahap laba sebelum pajak digabung ke laba bersih, supaya diagramnya cukup empat kolom
+        const titip = padat && stages.length > 1 && /sebelum pajak$/.test(stages[stages.length - 1].l) ? stages.pop() : { cost: [], inc: [] };
         stages.push({
           l: ni >= 0 ? "Laba bersih" : "Rugi bersih",
           signed: ni,
-          cost: taxDiff > 0 ? [["Pajak penghasilan", taxDiff]] : [],
-          inc: taxDiff < 0 ? [["Manfaat pajak", Math.abs(taxDiff)]] : [],
+          cost: titip.cost.concat(taxDiff > 0 ? [[ebtAda ? "Pajak penghasilan" : "Beban lain dan pajak", taxDiff]] : []),
+          inc: titip.inc.concat(taxDiff < 0 ? [[ebtAda ? "Manfaat pajak" : "Pendapatan lain", Math.abs(taxDiff)]] : []),
         });
 
         let prev = "rev", pv = rev;
@@ -12258,7 +12263,7 @@ function _skBuildModel(code, modeOverride) {
           prev = id; pv = rawNet;
         });
 
-        if (po != null && Math.abs(ni) > 0 && Math.abs(ni - po) > Math.max(0.5, Math.abs(ni) * 0.0005)) {
+        if (!padat && po != null && Math.abs(ni) > 0 && Math.abs(ni - po) > Math.max(0.5, Math.abs(ni) * 0.0005)) {
           const lastCol = c0 + stages.length + 1;
           const nci = ni - po;
           addN("po", po >= 0 ? "Pemilik entitas induk" : "Rugi entitas induk", lastCol, Math.abs(po), po >= 0 ? "p" : "c", 0, po);
@@ -12272,7 +12277,7 @@ function _skBuildModel(code, modeOverride) {
         const perLabel = qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : qIdxs.length > 1 ? `${trQ(qFirst)}–${trQ(qLast)}` : `${trQ(qLast)} · kuartalan`;
         // Segmen yang datanya hanya ada di sebagian kuartal dipakai sebagai porsi perkiraan, jadi disebutkan.
         const porsi = c0 && !fullReconciled ? ` \u00b7 porsi segmen perkiraan dari ${validQCount} kuartal` : '';
-        return { N, L, per: perLabel + porsi + " \u00b7 Rp", dasar: bank ? 'pendapatan bunga' : null, ringkasan: true };
+        return { N, L, per: perLabel + porsi + " \u00b7 Rp", dasar: bank ? 'pendapatan bunga' : null, ringkasan: true, padat };
       }
     }
   }
@@ -12315,11 +12320,18 @@ function _skComputeLayout(m, o, savedPos) {
   const nc = Math.max(...N.map(x => x.c)) + 1;
   // Kolom yang ramai (bank bisa 8 pos sekolom) dirapatkan supaya tetap muat dan terbaca
   const ramai = Math.max(...Array.from({ length: nc }, (_, c) => N.filter(x => x.c === c).length)), fmt = m.fmt || _skFmt;
-  const fs = o.fs, W = o.W, nw = 10 * o.nwk, gap = (ramai > 7 ? 6 : ramai > 5 ? 12 : 22) * fs, lab = (ramai > 7 ? 35 : 40) * fs, pad = 22 * fs;
+  const fs = o.fs, W = o.W, nw = 10 * o.nwk, gap = (ramai > 7 ? 6 : ramai > 5 ? 12 : 22) * fs, lab = (o.bungkus ? 50 : ramai > 7 ? 35 : 40) * fs, pad = 22 * fs;
   const ins = {}, outs = {};
   L.forEach(l => { (outs[l[0]] = outs[l[0]] || []).push(l); (ins[l[1]] = ins[l[1]] || []).push(l); });
   const _skShort = (s) => (s && s.length > 28 ? s.slice(0, 26).trimEnd() + '…' : (s || ''));
-  const tw = (x) => Math.max(_skShort(x.l).length * 7.2, fmt(x.v, x.signed).length * 6.6) * fs;
+  // Di Ringkas HP nama panjang dipecah dua baris supaya hurufnya bisa lebih besar
+  const baris = (x) => {
+    const t = _skShort(x.l), kata = t.split(' ');
+    if (!o.bungkus || t.length <= o.bungkus || kata.length < 2) return [t];
+    let n = 1; for (let i = 1, best = Infinity; i < kata.length; i++) { const p = Math.max(kata.slice(0, i).join(' ').length, kata.slice(i).join(' ').length); if (p < best) { best = p; n = i; } }
+    return [kata.slice(0, n).join(' '), kata.slice(n).join(' ')];
+  };
+  const tw = (x) => Math.max(Math.max(...baris(x).map(t => t.length)) * 7.2, fmt(x.v, x.signed).length * 6.6) * fs;
 
   const main = [];
   for (let c = 0; c < nc; c++) {
@@ -12399,11 +12411,11 @@ function _skComputeLayout(m, o, savedPos) {
 
   const revNode = by["rev"] || N.find(x => /pendapatan|revenue/i.test(x.l)) || N[0];
   const revBase = m.ukuran || (revNode ? Math.max(revNode.v, 1) : 1);
-  return { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, _skShort, revBase, fmt, dasar: m.dasar || 'pendapatan', lembar: m.lembar };
+  return { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, baris, revBase, fmt, dasar: m.dasar || 'pendapatan', lembar: m.lembar };
 }
 
 function _skBuildSvgMarkup(layout, isDark) {
-  const { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, _skShort, fmt } = layout;
+  const { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, baris, fmt } = layout;
   // Aliran yang habis di tengah jalan (pendapatan yang hanya mengecilkan rugi) lebarnya beda di dua ujung: l[3] di asal, l[4] di tujuan
   const tebal = (l, i) => Math.max((l[i] ?? l[2]) * k, l[i] === 0 ? 0 : 1.5);
   Object.keys(outs).forEach(id => {
@@ -12437,18 +12449,19 @@ function _skBuildSvgMarkup(layout, isDark) {
     const isStrongLoss = x.k === "c" && (x.signed < 0 || /defisit|rugi/i.test(x.l));
     const fillNode = isStrongLoss ? "#DC2626" : (x.k === "c" ? "#E0475F" : "#5FAE4B");
     let pill = "";
+    const nama = baris(x), naik = (nama.length - 1) * 14 * fs, turun = naik / 2;
     const hitW = tw(x) + 14 * fs;
     const hitX = anc === "end" ? (lx - hitW + 6 * fs) : (lx - 6 * fs);
-    const hitBox = `<rect x="${hitX}" y="${cy - 20 * fs}" width="${hitW}" height="${42 * fs}" fill="transparent"/>`;
+    const hitBox = `<rect x="${hitX}" y="${cy - 20 * fs - turun}" width="${hitW}" height="${42 * fs + naik}" fill="transparent"/>`;
     if (isM[x.id] && !sink) {
-      pill = `<rect x="${lx - 6 * fs}" y="${cy - 18 * fs}" width="${tw(x) + 12 * fs}" height="${38 * fs}" rx="${5 * fs}" fill="${pillBg}"/>`;
+      pill = `<rect x="${lx - 6 * fs}" y="${cy - 18 * fs - turun}" width="${tw(x) + 12 * fs}" height="${38 * fs + naik}" rx="${5 * fs}" fill="${pillBg}"/>`;
     }
     nodes += `<g class="sk-node-grp" data-id="${x.id}" data-val="${x.signed != null ? x.signed : x.v}" style="cursor:grab">
       <rect class="sk-node" x="${x.x}" y="${x.y}" width="${nw}" height="${x.h}" rx="3" ry="3" fill="${fillNode}"/>
       ${hitBox}
       ${pill}
-      <text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:${txtMain};font-family:Inter,Arial,sans-serif" x="${lx}" y="${cy - 3 * fs}" text-anchor="${anc}">${_skEsc(_skShort(x.l))}</text>
-      <text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? txtLoss : txtSub};font-family:Inter,Arial,sans-serif" x="${lx}" y="${cy + 13 * fs}" text-anchor="${anc}">${fmt(x.v, x.signed)}</text>
+      <text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:${txtMain};font-family:Inter,Arial,sans-serif" x="${lx}" y="${cy - 3 * fs - turun}" text-anchor="${anc}">${nama.map((t, n) => n ? `<tspan x="${lx}" dy="${14 * fs}">${_skEsc(t)}</tspan>` : _skEsc(t)).join(' ')}</text>
+      <text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? txtLoss : txtSub};font-family:Inter,Arial,sans-serif" x="${lx}" y="${cy + 13 * fs + turun}" text-anchor="${anc}">${fmt(x.v, x.signed)}</text>
     </g>`;
   });
 
@@ -12474,11 +12487,14 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   const isDark = document.documentElement.dataset.theme !== 'light' && !document.documentElement.classList.contains('light');
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
-  const baseOpts = { W: nc > 7 ? 1640 : nc > 4 ? 1520 : 1220, k: isMobile ? 240 : 360, fs: 1, nwk: 1 };
+  // Ringkas di HP digambar selebar layar. Detail di HP seukuran tulisan yang terbaca lalu digeser ke samping.
+  const muat = isMobile && !!m.padat;
+  const sumberKiri = m.N.some(x => x.c === 0 && !m.L.some(l => l[1] === x.id) && !x.utama && x.id !== 'rev');
+  const baseOpts = muat ? { W: 124 + (nc - 1) * 116 + (sumberKiri ? 92 : 0), k: 230, fs: 1, nwk: 1, bungkus: 13 } : { W: nc > 7 ? 1640 : nc > 4 ? 1520 : 1220, k: isMobile ? 240 : 360, fs: 1, nwk: 1 };
   let savedPos = null;
   try { savedPos = JSON.parse(localStorage.getItem(lsKey) || 'null'); } catch (e) {}
   let layout = _skComputeLayout(m, baseOpts, savedPos);
-  // Di HP diagram dibuka seukuran tulisan yang terbaca lalu digeser ke samping, jadi posisinya dikunci dulu supaya usapan tidak memindah node.
+  // Di HP posisinya dikunci dulu supaya usapan tidak memindah node.
   let locked = isMobile;
   let tx = 0, ty = 0, scale = 1, awal = 1;
 
@@ -12540,7 +12556,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   container.innerHTML = `
     <div class="sk-canvas-wrap" style="position:relative;overflow:hidden;background:transparent">
       ${isMobile ? mobileTopBar : desktopToolbar}
-      <div class="sk-stage" style="position:relative;width:100%;height:${opts.isFullscreen ? (isMobile ? 'calc(100dvh - 190px)' : 'calc(100vh - 110px)') : (isMobile ? `${Math.round(Math.max(300, Math.min(600, layout.H * 0.8)))}px` : `${Math.round(Math.max(560, Math.min(860, layout.H * (container.clientWidth || 1200) / layout.W)))}px`)};overflow:hidden;touch-action:none;cursor:grab">
+      <div class="sk-stage" style="position:relative;width:100%;height:${opts.isFullscreen ? (isMobile ? 'calc(100dvh - 190px)' : 'calc(100vh - 110px)') : (isMobile ? `${Math.round(Math.max(muat ? 240 : 300, Math.min(600, layout.H * (muat ? Math.min(1, (container.clientWidth || 340) / layout.W) : 0.8))))}px` : `${Math.round(Math.max(560, Math.min(860, layout.H * (container.clientWidth || 1200) / layout.W)))}px`)};overflow:hidden;touch-action:none;cursor:grab">
         <svg class="sk-svg" viewBox="0 0 ${layout.W} ${layout.H}" style="width:100%;height:100%;display:block" role="img" aria-label="Diagram arus laba rugi">
           <style>
             .sk-svg .sk-lnk{transition:opacity .16s ease,fill-opacity .16s ease;cursor:pointer}
@@ -12569,7 +12585,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   };
   const posisiAwal = () => {
     tx = 0; ty = 0; scale = 1;
-    if (isMobile) { const { h } = ukurHp(); scale = Math.min(1.15, h / layout.H); ty = Math.max(0, (h - layout.H * scale) / 2); }
+    if (isMobile) { const { w, h } = ukurHp(); scale = Math.min(1.15, h / layout.H, muat ? w / layout.W : Infinity); ty = Math.max(0, (h - layout.H * scale) / 2); }
     awal = scale;
   };
   const paskan = () => {
