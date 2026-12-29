@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { susunArus, pilihKolom, namaPendek, segmenOperasi } from '../../resources/js/terminal/arus-laba-rugi.mjs';
+import { susunArus, pilihKolom, namaPendek, segmenOperasi, segmenRingkasan } from '../../resources/js/terminal/arus-laba-rugi.mjs';
 import { satuan } from '../../resources/js/terminal/satuan.mjs';
 
 const contoh = JSON.parse(fs.readFileSync(new URL('./arus-laba-rugi.json', import.meta.url), 'utf8'));
@@ -124,7 +124,7 @@ const mesin = fs.readFileSync(new URL('../../resources/js/terminal/avenir-termin
 const potong = (a, b) => { const i = mesin.indexOf(a), j = mesin.indexOf(b, i); assert.ok(i >= 0 && j > i, `penanda tidak ada: ${a}`); return mesin.slice(i, j); };
 const kuartal = (n, x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Array(n).fill(v)]));
 function kotak({ emiten = {}, ringkasan = {} } = {}) {
-  const c = vm.createContext({ window: { avenirArus: { susunArus }, avenirSatuan: { satuan } }, QREAL: {}, FCH: { snkB: 'ttm' }, active: 'X', drawSankey() {}, byCode: new Map(Object.entries(emiten)), getOrBuildFinData: k => ringkasan[k] ?? { empty: true }, ebitdaTaksiran: () => false });
+  const c = vm.createContext({ window: { avenirArus: { susunArus, segmenRingkasan }, avenirSatuan: { satuan } }, QREAL: {}, FCH: { snkB: 'ttm' }, active: 'X', drawSankey() {}, byCode: new Map(Object.entries(emiten)), getOrBuildFinData: k => ringkasan[k] ?? { empty: true }, ebitdaTaksiran: () => false });
   vm.runInContext(potong('const trQ =', '/* opsi angka') + potong('function nomorKuartal(', 'function ttmPada(') + potong('const SANKEY_DET = {', 'function _skRenderSvg(') + ';this._skLaporan=_skLaporan;this._skBuildModel=_skBuildModel;this._skComputeLayout=_skComputeLayout;this._skBuildSvgMarkup=_skBuildSvgMarkup;', c);
   return c;
 }
@@ -134,7 +134,7 @@ const ringkasanBank = { labels: label, ...kuartal(4, { rev_q: 727, gp_q: 700, fi
 test('mesin: xlsx dipakai kalau ada, dengan mata uang laporannya', () => {
   const c = kotak({ emiten: { BREN: { s: 'Utilities', si: 'x' } } }); c._skLaporan.set('BREN', { data: contoh.BREN });
   const m = c._skBuildModel('BREN', 'detailed');
-  assert.match(m.per, /US\$$/); assert.match(m.fmt(1.5e6), /^US\$1,50 jt$/); assert.match(m.sumber, /^Sumber: xlsx IDX, lembar 1/);
+  assert.match(m.per, /US\$$/); assert.deepEqual([1.5e6, 2.5e9, 999.996e6, 3e12, 1200, 5].map(v => m.fmt(v)), ['US$1,50 M', 'US$2,50 B', 'US$1,00 B', 'US$3,00 T', 'US$1,20 K', 'US$5']); assert.equal(m.fmt(1e9, -1e9), '-US$1,00 B'); assert.match(m.sumber, /^Sumber: xlsx IDX, lembar 1/);
 });
 
 test('mesin: tanpa xlsx, bank memakai pendapatan bunga dan tidak pernah beban pokok', () => {
@@ -226,6 +226,28 @@ test('segmen operasi: eliminasi dipisah, TTM hanya kalau ketiga catatannya ada',
   assert.equal(segmenOperasi(d.slice(0, 2), ttm, 318e9, 'IDR'), null);
   assert.equal(segmenOperasi(d, ttm, 330e9, 'IDR'), null, 'jumlahnya tidak sama dengan pendapatan di xlsx');
   assert.equal(segmenOperasi(d, ttm, 318e9, 'USD'), null);
+});
+
+test('segmen AADI: TTM 4Q25 sampai 3Q26 dari tiga laporan, dan segmen yang belum berpendapatan tidak digambar', () => {
+  const ttm = segmenOperasi(catatan.AADI, [['2026-3', 1], ['2025-4', 1], ['2025-3', -1]], 5260327e3, 'USD');
+  assert.deepEqual(ttm.segmen.map(x => x.v / 1e3), [4956916, 571769, 87798, 74898]); assert.equal(ttm.eliminasi / 1e3, -431054);
+  assert.deepEqual(segmenOperasi(catatan.AADI, [['2025-4', 1]], 4910263e3, 'USD').segmen.map(x => x.nama), ['Pertambangan dan perdagangan batu bara', 'Logistik', 'Lain-lain']);
+  assert.equal(segmenOperasi(catatan.AADI, [['2025-4', 1]], 4910263e3, 'IDR'), null, 'laporan dolar tidak dicocokkan dengan rupiah');
+});
+
+test('segmen ikut di diagram dari ringkasan selama xlsx belum masuk, kalau kuartal dan pendapatannya cocok', () => {
+  const rp = 5260327e3 * 16500, nomor = 26 * 4 + 3, x = segmenRingkasan(catatan.AADI, nomor, 4, rp);
+  assert.equal(Math.round(x.kurs), 16500); assert.ok(Math.abs(x.segmen.reduce((a, b) => a + b.v, 0) + x.eliminasi - rp) < 1);
+  assert.equal(segmenRingkasan(catatan.AADI, nomor, 4, rp / 2), null, 'kurs tidak masuk akal'); assert.equal(segmenRingkasan(catatan.AADI, nomor - 1, 4, rp), null, 'catatan 2Q26 tidak ada');
+  assert.equal(segmenRingkasan(catatan.AADI, nomor, 1, rp), null); assert.equal(segmenRingkasan(undefined, nomor, 4, rp), null);
+  const idr = [seg('2025-4', 200, 100, 0)]; assert.equal(segmenRingkasan(idr, 25 * 4 + 4, 4, 300e9).kurs, null); assert.equal(segmenRingkasan(idr, 25 * 4 + 4, 4, 310e9), null, 'rupiah beda lebih dari 1%');
+
+  const q = rp / 4 / 1e9, f = { labels: ['25 Q4', '26 Q1', '26 Q2', '26 Q3'], ...kuartal(4, { rev_q: q, gp_q: q * .29, op_q: q * .25, ebt_q: q * .245, ni_q: q * .18, po_q: q * .17 }) };
+  const c = kotak({ emiten: { AADI: { s: 'Energy', si: 'Coal' } }, ringkasan: { AADI: f } }); c._skLaporan.set('AADI', { data: null, segmen: catatan.AADI });
+  const m = c._skBuildModel('AADI', 'detailed'), nilai = l => m.N.find(n => n.l === l)?.v;
+  assert.ok(m.ringkasan); assert.match(m.sumberSegmen, /Catatan 37.*Rp16\.500 per dolar/); assert.ok(Math.abs(nilai('Jumlah segmen') - nilai('Eliminasi antarsegmen') - nilai('Pendapatan')) < 1);
+  for (const n of m.N.filter(n => n.c > 0 && m.L.some(l => l[1] === n.id) && m.L.some(l => l[0] === n.id))) assert.ok(Math.abs(m.L.filter(l => l[1] === n.id).reduce((a, l) => a + l[2], 0) - n.v) < 2, n.l);
+  c._skLaporan.set('AADI', { data: null }); assert.ok(!c._skBuildModel('AADI', 'detailed').N.some(n => /segmen/i.test(n.l)));
 });
 
 test('segmen operasi di diagram: segmen, jumlah segmen, eliminasi, lalu pendapatan konsolidasi', () => {

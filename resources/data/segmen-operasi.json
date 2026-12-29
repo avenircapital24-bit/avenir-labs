@@ -1,4 +1,54 @@
 {
+  "AADI": [
+    {
+      "periode": "2026-3",
+      "mata_uang": "USD",
+      "satuan": 1000,
+      "segmen": [
+        { "nama": "Pertambangan dan perdagangan batu bara", "nilai": 3723399 },
+        { "nama": "Logistik", "nilai": 418864 },
+        { "nama": "Penyewaan aset ketenagalistrikan", "nilai": 87798 },
+        { "nama": "Lain-lain", "nilai": 47701 }
+      ],
+      "eliminasi": -318570,
+      "konsolidasi": 3959192,
+      "sumber": "Catatan 37 laporan keuangan konsolidasian AADI per 30 September 2026",
+      "tautan": "https://www.adaroindonesia.com/app/webroot/upload/files/Kinerja_perusahaan/FS%20Adaro%20Andalan%20Indonesia%20Tbk%20-%2030%20September%202026_full.pdf",
+      "halaman": 110
+    },
+    {
+      "periode": "2025-4",
+      "mata_uang": "USD",
+      "satuan": 1000,
+      "segmen": [
+        { "nama": "Pertambangan dan perdagangan batu bara", "nilai": 4681799 },
+        { "nama": "Logistik", "nilai": 577056 },
+        { "nama": "Penyewaan aset ketenagalistrikan", "nilai": 0 },
+        { "nama": "Lain-lain", "nilai": 87159 }
+      ],
+      "eliminasi": -435751,
+      "konsolidasi": 4910263,
+      "sumber": "Catatan 37 laporan keuangan konsolidasian AADI per 31 Desember 2025",
+      "tautan": "https://adaroindonesia.com/app/webroot/upload/files/Laporan%20Tahunan/AADI%20Annual%20Report%202025.pdf",
+      "halaman": 385
+    },
+    {
+      "periode": "2025-3",
+      "mata_uang": "USD",
+      "satuan": 1000,
+      "segmen": [
+        { "nama": "Pertambangan dan perdagangan batu bara", "nilai": 3448282 },
+        { "nama": "Logistik", "nilai": 424151 },
+        { "nama": "Penyewaan aset ketenagalistrikan", "nilai": 0 },
+        { "nama": "Lain-lain", "nilai": 59962 }
+      ],
+      "eliminasi": -323267,
+      "konsolidasi": 3609128,
+      "sumber": "Catatan 37 laporan keuangan konsolidasian AADI per 30 September 2026, angka pembanding 30 September 2025",
+      "tautan": "https://www.adaroindonesia.com/app/webroot/upload/files/Kinerja_perusahaan/FS%20Adaro%20Andalan%20Indonesia%20Tbk%20-%2030%20September%202026_full.pdf",
+      "halaman": 111
+    }
+  ],
   "ASII": [
     {
       "periode": "2026-3",
@@ -12,7 +62,9 @@
       ],
       "eliminasi": -4070,
       "konsolidasi": 243869,
-      "sumber": "Catatan 32 laporan keuangan konsolidasian ASII per 30 September 2026"
+      "sumber": "Catatan 32 laporan keuangan konsolidasian ASII per 30 September 2026",
+      "tautan": "https://r2.astra.co.id/financial-reports/Astra%20Account%20September%202026.pdf",
+      "halaman": 97
     }
   ]
 }

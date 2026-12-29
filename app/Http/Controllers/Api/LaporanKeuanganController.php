@@ -27,6 +27,11 @@ class LaporanKeuanganController extends Controller
             $data['segmen_operasi'] = $segmen;
         }
 
+        // Tanpa xlsx, segmennya tetap dikirim supaya bisa ikut diagram dari ringkasan kuartalan.
+        if (!$data['ada_xlsx'] && $request->query('periode') === 'kumulatif' && ($segmen = SegmenOperasi::untuk($kode))) {
+            $data['segmen_operasi'] = $segmen;
+        }
+
         return response()->json($data)->header('Cache-Control', 'private, max-age=300');
     }
 }

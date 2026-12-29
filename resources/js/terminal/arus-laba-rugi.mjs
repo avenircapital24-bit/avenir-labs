@@ -157,10 +157,29 @@ export function segmenOperasi(daftar, pakai, pendapatan, uang) {
   if (!isi.length || isi.some(([x]) => !x || x.mata_uang !== uang)) return null;
   const nama = isi[0][0].segmen.map(x => x.nama), jumlah = f => isi.reduce((a, [x, t]) => a + t * f(x) * x.satuan, 0);
   if (isi.some(([x]) => x.segmen.length !== nama.length || nama.some(n => !x.segmen.some(y => y.nama === n)))) return null;
-  const segmen = nama.map(n => ({ nama: n, v: jumlah(x => x.segmen.find(y => y.nama === n).nilai) })), eliminasi = jumlah(x => x.eliminasi ?? 0);
+  // Segmen yang belum berpendapatan di periode itu (ditulis strip di laporannya) tidak diberi node
+  const segmen = nama.map(n => ({ nama: n, v: jumlah(x => x.segmen.find(y => y.nama === n).nilai) })).filter(x => x.v), eliminasi = jumlah(x => x.eliminasi ?? 0);
   const batas = isi.reduce((a, [x]) => a + x.satuan * (nama.length + 1), 0);
-  if (nama.length < 2 || segmen.some(x => x.v <= 0) || eliminasi > 0 || Math.abs(segmen.reduce((a, x) => a + x.v, 0) + eliminasi - pendapatan) > batas) return null;
+  if (segmen.length < 2 || segmen.some(x => x.v < 0) || eliminasi > 0 || Math.abs(segmen.reduce((a, x) => a + x.v, 0) + eliminasi - pendapatan) > batas) return null;
   return { segmen, eliminasi, sumber: [...new Set(isi.map(([x]) => x.sumber))].join('; ') };
+}
+
+/**
+ * Segmen operasi untuk diagram dari ringkasan kuartalan, selama xlsx emitennya belum masuk. Ringkasan selalu dalam rupiah, jadi laporan rupiah
+ * harus sama dengan pendapatannya (selisih paling banyak 1%), dan laporan dolar dirupiahkan dengan kurs yang sama seperti pendapatan di ringkasan itu.
+ * Kurs yang tidak masuk akal berarti periodenya tidak sama: tidak ditampilkan.
+ * @param nomor kuartal terakhir, tahun dua angka * 4 + kuartal
+ * @param banyak 4 untuk TTM, 1 untuk satu kuartal
+ */
+export function segmenRingkasan(daftar, nomor, banyak, rupiah) {
+  if (!daftar?.length || !(rupiah > 0) || !nomor || ![1, 4].includes(banyak)) return null;
+  const q = (nomor - 1) % 4 + 1, y = 2000 + (nomor - q) / 4, k = (t, n) => `${t}-${n}`;
+  const pakai = banyak === 4 ? (q === 4 ? [[k(y, 4), 1]] : [[k(y, q), 1], [k(y - 1, 4), 1], [k(y - 1, q), -1]]) : q === 1 ? [[k(y, 1), 1]] : [[k(y, q), 1], [k(y, q - 1), -1]];
+  const isi = pakai.map(([p, t]) => [daftar.find(x => x.periode === p), t]);
+  if (isi.some(([x]) => !x)) return null;
+  const uang = isi[0][0].mata_uang, jumlah = isi.reduce((a, [x, t]) => a + t * x.konsolidasi * x.satuan, 0), s = segmenOperasi(daftar, pakai, jumlah, uang), kurs = rupiah / jumlah;
+  if (!s || (uang === 'IDR' ? Math.abs(kurs - 1) > 0.01 : uang !== 'USD' || kurs < 14000 || kurs > 19000)) return null;
+  return { segmen: s.segmen.map(x => ({ nama: x.nama, v: x.v * kurs })), eliminasi: s.eliminasi * kurs, sumber: s.sumber, kurs: uang === 'USD' ? kurs : null };
 }
 
 /** Kelipatan angka di laporan: file "Jutaan" semua angkanya habis dibagi sejuta. Dipakai untuk batas pembulatan. */

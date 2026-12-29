@@ -11656,17 +11656,15 @@ function _skLoadExternalDet() {
     .catch(() => {});
 }
 
+/* Huruf satuan Sankey sama dengan menu Finansial: K ribu, M juta, B miliar, T triliun. Selalu dua angka di belakang koma supaya mudah dibandingkan. */
+function _skSatuan(v) {
+  const a = Math.abs(v), bulat = x => Math.round(x * 100) / 100, [b, huruf] = [[1e12, ' T'], [1e9, ' B'], [1e6, ' M'], [1e3, ' K']].find(([t]) => bulat(a / t) >= 1) ?? [1, ''];
+  return bulat(a / b).toLocaleString('id-ID', { minimumFractionDigits: huruf ? 2 : 0, maximumFractionDigits: 2 }) + huruf;
+}
+// Ringkasan kuartalan datang dalam juta rupiah
 function _skFmt(v, signed) {
   const raw = (signed != null && !isNaN(signed)) ? signed : v;
-  const sign = raw < 0 ? "-" : "";
-  const abs = Math.abs(raw);
-  if (abs >= 1e6) {
-    return sign + "Rp" + (abs / 1e6).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " T";
-  }
-  if (abs >= 1000) {
-    return sign + "Rp" + (abs / 1000).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " M";
-  }
-  return sign + "Rp" + abs.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " jt";
+  return (raw < 0 ? '-' : '') + 'Rp' + _skSatuan(raw * 1e6);
 }
 
 /* Awalnya Detail dengan semua akun, di HP juga. Ringkas hanya pilihan, dan pilihan terakhir diingat. */
@@ -11863,7 +11861,7 @@ function _skAmbilLaporan(code) {
   fetch(`/api/terminal/laporan-keuangan/${encodeURIComponent(code)}?periode=kumulatif`, { headers: { Accept: 'application/json' }, signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     // Neraca dan arus kas tidak dipakai di sini, jadi tidak ikut disimpan
-    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, segmen_operasi: d.segmen_operasi, laporan: { income: d.laporan?.income } } : null, masuk: !!d.sedang_dimasukkan }))
+    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, segmen_operasi: d.segmen_operasi, laporan: { income: d.laporan?.income } } : null, segmen: d.segmen_operasi, masuk: !!d.sedang_dimasukkan }))
     .catch(() => selesai({ gagal: Date.now() }));
   return isi;
 }
@@ -11886,8 +11884,8 @@ function _skBuildDariLaporan(code, data, isDetailed) {
   };
   const m = window.avenirArus.susunArus(data, { basis: ['q', 'ytd'].includes(FCH.snkB) ? FCH.snkB : 'ttm', rinci: isDetailed, padat: !isDetailed && _skHp(), segmen });
   if (!m || m.kosong) return null;
-  const mu = _skMataUang(m.uang), { satuan } = window.avenirSatuan;
-  m.fmt = (v, signed) => { const x = signed != null && !isNaN(signed) ? signed : v; return (x < 0 ? '-' : '') + mu + satuan(Math.abs(x), { tetap: true }); };
+  const mu = _skMataUang(m.uang);
+  m.fmt = (v, signed) => { const x = signed != null && !isNaN(signed) ? signed : v; return (x < 0 ? '-' : '') + mu + _skSatuan(x); };
   m.per += ' \u00b7 ' + mu.trim();
   m.padat = !isDetailed && _skHp();
   const segmenYtd = !m.rincian && !m.padat && FCH.snkB !== 'ytd' && window.avenirArus.susunArus(data, { basis: 'ytd' });
@@ -11975,7 +11973,19 @@ function _skBuildModel(code, modeOverride) {
         // 0. Rincian pendapatan (Revenue Segments) TTM (hanya dari 4Q TTM, tanpa fallback kuartal lama & tanpa proportional scaling paksa)
         let c0 = 0;
         const { validSegs, rawSum, fullReconciled, partialReconciled, validQCount } = _skSegmen(f, qIdxs, rev);
-        const useSegs = !bank && !padat && (fullReconciled || (partialReconciled && validSegs.length >= 2 && rawSum > 0));
+        // Segmen operasi dari catatan laporan keuangan didahulukan. Kuartal dan pendapatannya harus sama dengan ringkasan ini.
+        const operasi = !bank && !padat && window.avenirArus?.segmenRingkasan?.(lap?.segmen, nomorKuartal(f, qIdxs[qIdxs.length - 1]), qIdxs.length, rev * 1e6);
+        if (operasi) {
+          const jumlah = operasi.eliminasi < 0 ? "jumlah_segmen" : "rev", el = -operasi.eliminasi / 1e6;
+          [...operasi.segmen].sort((a, b) => b.v - a.v).forEach((x, idx) => { addN("r" + idx, x.nama, 0, x.v / 1e6, "p", idx); L.push(["r" + idx, jumlah, x.v / 1e6]); });
+          c0 = 1;
+          if (el > 0) {
+            addN(jumlah, "Jumlah segmen", 1, rev + el, "p", 0); addN("eliminasi", "Eliminasi antarsegmen", 2, el, "c", 0);
+            L.push([jumlah, "eliminasi", el], [jumlah, "rev", rev]);
+            c0 = 2;
+          }
+        }
+        const useSegs = !operasi && !bank && !padat && (fullReconciled || (partialReconciled && validSegs.length >= 2 && rawSum > 0));
         if (useSegs) {
           const factor = fullReconciled ? 1 : (rev / rawSum);
           const major = [];
@@ -12157,8 +12167,8 @@ function _skBuildModel(code, modeOverride) {
         const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
         const perLabel = qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : qIdxs.length > 1 ? `${trQ(qFirst)}–${trQ(qLast)}` : `${trQ(qLast)} · kuartalan`;
         // Segmen yang datanya hanya ada di sebagian kuartal dipakai sebagai porsi perkiraan, jadi disebutkan.
-        const porsi = c0 && !fullReconciled ? ` \u00b7 porsi segmen perkiraan dari ${validQCount} kuartal` : '';
-        return { N, L, per: perLabel + porsi + " \u00b7 Rp", dasar: dariLaba ? 'laba sebelum pajak' : bank ? namaBunga.toLowerCase() : null, ringkasan: true, padat,
+        const porsi = c0 && !operasi && !fullReconciled ? ` \u00b7 porsi segmen perkiraan dari ${validQCount} kuartal` : '';
+        return { N, L, per: perLabel + porsi + " \u00b7 Rp", dasar: dariLaba ? 'laba sebelum pajak' : bank ? namaBunga.toLowerCase() : null, ringkasan: true, padat, sumberSegmen: operasi ? `Segmen operasi dari ${operasi.sumber}` + (operasi.kurs ? `, dirupiahkan dengan kurs yang sama seperti pendapatan di ringkasan, sekitar Rp${Math.round(operasi.kurs).toLocaleString('id-ID')} per dolar.` : '.') : null,
           kurang: dariLaba ? namaBunga.toLowerCase() : rinci === 2 ? namaBebanBunga.toLowerCase() : rinci === 1 ? 'laba operasional' : null };
       }
     }
@@ -12891,7 +12901,7 @@ function drawSankey(code) {
   if (perEl) perEl.textContent = m.per + (m.ringkasan ? ' \u00b7 ringkasan' : '');
   if (hd) hd.innerHTML = "";
   if (nt) nt.innerHTML = "";
-  sumber(m.sumber || '', m.ringkasan ? 'Diagram ini dari ringkasan kuartalan, jadi belum semua akun punya node. ' + (lap.gagal ? 'Laporan lengkapnya belum berhasil dimuat, coba buka lagi sebentar lagi.' : 'Rinciannya tampil setelah xlsx IDX emiten ini masuk.') : '');
+  sumber(m.sumber || m.sumberSegmen || '', m.ringkasan ? 'Diagram ini dari ringkasan kuartalan, jadi belum semua akun punya node. ' + (lap.gagal ? 'Laporan lengkapnya belum berhasil dimuat, coba buka lagi sebentar lagi.' : 'Rinciannya tampil setelah xlsx IDX emiten ini masuk.') : '');
 
   container.onclick = null;
   container.style.cursor = "";
