@@ -148,7 +148,7 @@ export const BAGIAN = [
     { t: 'Garis bantu tegak', k: 'tegak', jenis: 'saklar', warna: ['tegak'] },
     { t: 'Garis bantu datar', k: 'datar', jenis: 'saklar', warna: ['datar'] },
     { t: 'Garis antarpanel', jenis: 'warna', warna: ['pemisah'] },
-    { t: 'Watermark', k: 'airmark', jenis: 'pilih', warna: ['airmark'] },
+    { t: 'Watermark', k: 'airmark', jenis: 'pilih', warnaLagi: p => (p.tampil.airmark === 'mati' ? [] : ['airmark']) },
     { judul: 'Crosshair' },
     { t: 'Tampilkan', k: 'silang', jenis: 'saklar', warna: ['silang'] },
     { t: 'Gaya garis', k: 'silangGaya', jenis: 'pilih', kalau: p => p.tampil.silang },
@@ -168,6 +168,20 @@ export const BAGIAN = [
 export function barisTampil(isi, p) {
   const ada = isi.filter(b => !b.kalau || b.kalau(p));
   return ada.filter((b, i) => !b.judul || (ada[i + 1] && !ada[i + 1].judul));
+}
+
+/**
+ * Letak label harga yang berdempetan: urutannya menurut harga tetap, jaraknya paling sedikit `sela`, dan semuanya di antara `atas` dan `bawah`.
+ * `ys` urut dari yang terpenting. Yang pertama diam di tempatnya selama ruangnya cukup; kalau tidak muat semua, yang paling akhir jadi null.
+ */
+export function letakLabel(ys, sela, atas, bawah) {
+  const muat = Math.max(1, Math.floor((bawah - atas) / sela) + 1), urut = ys.map((y, i) => ({ i, y })).slice(0, muat).sort((a, b) => a.y - b.y || a.i - b.i), pusat = urut.findIndex(d => d.i === 0), hasil = ys.map(() => null);
+  for (let k = pusat - 1; k >= 0; k--) urut[k].y = Math.min(urut[k].y, urut[k + 1].y - sela);
+  for (let k = pusat + 1; k < urut.length; k++) urut[k].y = Math.max(urut[k].y, urut[k - 1].y + sela);
+  // yang terdorong keluar ditarik masuk lagi, dan yang di sebelahnya ikut bergeser
+  urut.forEach((d, k) => { d.y = Math.max(d.y, k ? urut[k - 1].y + sela : atas); });
+  for (let k = urut.length - 1; k >= 0; k--) urut[k].y = Math.min(urut[k].y, k < urut.length - 1 ? urut[k + 1].y - sela : bawah);
+  urut.forEach(d => { hasil[d.i] = d.y; }); return hasil;
 }
 
 /* ---------- simpanan ---------- */

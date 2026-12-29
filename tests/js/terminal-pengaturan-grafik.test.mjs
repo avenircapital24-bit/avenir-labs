@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BAGIAN, BAWAAN, DAFTAR, TEMPLAT_MAKS, WARNA, bacaTampilan, bacaTemplat, barisTampil, bawaan, gabungWarna, hapusTemplat, rapikan, simpanTampilan, simpanTemplat, teksTanggal, teksVolume, temaDengan, tintaDi, uraiWarna } from '../../resources/js/terminal/grafik/pengaturan.mjs';
+import { BAGIAN, BAWAAN, DAFTAR, TEMPLAT_MAKS, WARNA, bacaTampilan, bacaTemplat, barisTampil, bawaan, gabungWarna, hapusTemplat, letakLabel, rapikan, simpanTampilan, simpanTemplat, teksTanggal, teksVolume, temaDengan, tintaDi, uraiWarna } from '../../resources/js/terminal/grafik/pengaturan.mjs';
 import { lukisCandle } from '../../resources/js/terminal/grafik/candle.mjs';
 
 const gudang = () => { const m = new Map(); globalThis.localStorage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; return m; };
@@ -10,6 +10,7 @@ test('setiap baris dialog punya pilihan yang dikenal, dan setiap pilihan punya b
   const isi = BAGIAN.flatMap(b => b.isi), k = new Set(isi.map(b => b.k).filter(Boolean));
   assert.deepEqual(Object.keys(BAWAAN).filter(x => !k.has(x)), []);
   isi.forEach(b => { if (b.k) assert.ok(b.k in BAWAAN, b.k); if (b.jenis === 'pilih') assert.ok(DAFTAR[b.k].some(([v]) => v === BAWAAN[b.k]), b.k); });
+  BAGIAN.forEach(b => { const d = b.isi.map(x => (x.judul ? `judul ${x.judul}` : x.t)); assert.equal(new Set(d).size, d.length, b.nama); });
   const warna = new Set(isi.flatMap(b => [...(b.warna ?? []), ...(b.warnaLagi?.({ tampil: { latar: 'gradasi' } }) ?? [])])); assert.deepEqual(WARNA.filter(w => !warna.has(w)), []);
 });
 
@@ -47,6 +48,22 @@ test('baris yang tidak berpengaruh disembunyikan bersama judulnya', () => {
   const nama = p => barisTampil(BAGIAN[0].isi, { tampil: BAWAAN, ...p }).map(b => b.t ?? `# ${b.judul}`);
   assert.deepEqual(nama({ jenis: 'candle', vol: false }), ['# Candle', 'Warna menurut penutupan sebelumnya', 'Badan', 'Garis tepi', 'Sumbu', '# Harga', 'Desimal harga']);
   assert.deepEqual(nama({ jenis: 'line', vol: true }), ['Naik dan turun', 'Garis harga', 'Tebal garis', 'Batang volume', '# Harga', 'Desimal harga']);
+});
+
+test('warna watermark hanya ditawarkan kalau watermarknya tampil', () => {
+  const b = BAGIAN.find(x => x.k === 'kanvas').isi.find(x => x.k === 'airmark'), w = airmark => b.warnaLagi({ tampil: { ...BAWAAN, airmark } });
+  assert.equal(b.warna, undefined); assert.deepEqual([w('mati'), w('kode'), w('lengkap')], [[], ['airmark'], ['airmark']]);
+});
+
+test('label harga yang berdempetan tetap urut, terpisah, dan tidak keluar panel', () => {
+  assert.deepEqual(letakLabel([9], 20, 8, 78), [9]); assert.deepEqual(letakLabel([50, 10, 200], 20, 8, 300), [50, 10, 200]);
+  assert.deepEqual(letakLabel([50, 45, 55], 20, 8, 300), [50, 30, 70]);
+  assert.deepEqual(letakLabel([15, 12, 10, 60], 20, 8, 78), [48, 28, 8, 68]); assert.deepEqual(letakLabel([76, 77], 20, 8, 78), [58, 78]);
+  assert.deepEqual(letakLabel([20, 20, 20], 20, 8, 30), [10, 30, null]);
+  for (let a = 8; a <= 78; a += 7) for (let b = 8; b <= 78; b += 5) for (let c = 8; c <= 78; c += 9) for (let d = 8; d <= 78; d += 11) {
+    const y = [a, b, c, d], h = letakLabel(y, 23, 8, 78), u = [0, 1, 2, 3].sort((i, j) => h[i] - h[j]);
+    assert.ok(h.every(v => v >= 8 - 1e-9 && v <= 78 + 1e-9), `${y} ${h}`); for (let k = 1; k < 4; k++) assert.ok(h[u[k]] - h[u[k - 1]] >= 23 - 1e-9 && y[u[k]] >= y[u[k - 1]], `${y} ${h}`);
+  }
 });
 
 test('candle: badan, tepi, dan sumbu bisa berbeda warna atau dimatikan', () => {

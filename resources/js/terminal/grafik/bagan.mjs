@@ -10,7 +10,7 @@
  */
 import { angkaBulat, dalamPiksel, lukisBatang, lukisCandle, tandaWaktu, ukuranCandle } from './candle.mjs';
 import { ALAT, kenaGambar, lukisGambar, TITIK } from './gambar.mjs';
-import { bawaan, rapikan, teksTanggal, temaDengan, tintaDi } from './pengaturan.mjs';
+import { bawaan, letakLabel, rapikan, teksTanggal, temaDengan, tintaDi } from './pengaturan.mjs';
 
 export const JENIS = [
   ['candle', 'Candle'], ['hollow', 'Candle berongga'], ['bars', 'Bar'], ['heikin', 'Heikin Ashi'],
@@ -358,12 +358,8 @@ export function buatBagan(kanvas, opsi = {}) {
       for (let i = a; i <= b; i++) { if (!(X.c[i] > 0)) continue; const h = satuSeri() ? D.close[i] : X.h[i], l = satuSeri() ? D.close[i] : X.l[i]; if (hi == null || h > hi) hi = h; if (lo == null || l < lo) lo = l; }
       tambah(t.ujung, hi, { ...redup, warna: T.up, tinta: tintaDi(T.up) }); tambah(t.ujung, lo, { ...redup, warna: T.dn, tinta: tintaDi(T.dn) });
     }
-    const sela = Math.max(sempit() ? 18 : 20, (t.ukuran ?? 0) + 7), dipakai = [];
-    daftar.forEach(d => {
-      if (!d.label) return; let y = d.y;   // label yang berdempetan digeser menjauh, bukan ditumpuk
-      for (let c = 0; c < 6; c++) { const z = dipakai.find(q => Math.abs(q - y) < sela); if (z == null) break; y = z + (d.y < dipakai[0] ? -sela : sela); }
-      if (y >= p.top && y <= p.top + p.h) { d.yl = y; dipakai.push(y); }
-    });
+    const sela = Math.max(sempit() ? 18 : 20, (t.ukuran ?? 0) + 7), berlabel = daftar.filter(d => d.label);
+    letakLabel(berlabel.map(d => d.y), sela, p.top, p.top + p.h).forEach((y, i) => { berlabel[i].yl = y; });
     return daftar;
   }
   function lukisAcuan(daftar) {

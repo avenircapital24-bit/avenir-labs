@@ -76,7 +76,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', ukur); document.doc
           <div v-if="kini" class="pg-kanan">
             <div v-if="hp" class="pg-contoh gt-wadah" :style="gaya" aria-hidden="true"><canvas ref="contoh"></canvas><div v-if="status" class="gt-leg" :style="{ left: `${status.kiri + 6}px` }"><BarisStatus v-bind="status.isi" :tampil="tampil" /><div v-for="x in bagian === 'baris' ? status.ind : []" :key="x.nama" class="gt-ind"><span class="gt-nm">{{ [tampil.judul && x.nama, tampil.isian && x.isian].filter(Boolean).join(' ') }}</span><span v-if="tampil.nilai" class="gt-nl"><b v-for="([v, w], k) in x.nilai" :key="k" :style="w ? { color: w } : null">{{ v }}</b></span></div></div></div>
             <div ref="isi" class="pg-isi">
-              <template v-for="b in baris" :key="b.judul ?? b.t">
+              <template v-for="b in baris" :key="b.judul ? `judul ${b.judul}` : b.t">
                 <h3 v-if="b.judul">{{ b.judul }}</h3>
                 <div v-else class="pg-baris" :class="{ diam: b.jenis === 'saklar' && b.warna && !nilai(b) }">
                   <component :is="b.jenis === 'saklar' ? 'button' : 'div'" class="pg-nama" v-bind="b.jenis === 'saklar' ? { type: 'button', tabindex: -1, 'aria-hidden': true } : {}" @click="b.jenis === 'saklar' && pasang(b, !nilai(b))">{{ b.t }}</component>
