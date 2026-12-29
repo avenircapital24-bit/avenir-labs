@@ -475,6 +475,8 @@ class LaporanKeuanganTest extends TestCase
         $this->assertSame(100e3, $asli['penjualan_dan_pendapatan_usaha']['nilai'][0]);
         $this->assertEqualsWithDelta(100e3 * $kurs, $rupiah['penjualan_dan_pendapatan_usaha']['nilai'][0], 1);
         $this->assertTrue($l['periode'][0]['kurs_bawaan'], 'tabel kurs belum terisi, jadi kursnya disebut kurs bawaan');
+        $this->assertSame([], app(PembacaLaporan::class)->ambil('UJIX', 'kumulatif')['kurs'], 'kurs perkiraan tidak dipakai diagram');
+        $this->assertArrayNotHasKey('kurs', app(PembacaLaporan::class)->ambil('UJIX', 'kumulatif', 'IDR'));
     }
 
     public function test_emiten_tanpa_xlsx_dijawab_apa_adanya_dan_alamatnya_hanya_untuk_pelanggan(): void

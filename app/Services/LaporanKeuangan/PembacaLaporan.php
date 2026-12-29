@@ -30,7 +30,7 @@ class PembacaLaporan
         $mataUang = in_array($mataUang, ['IDR', 'USD'], true) ? $mataUang : null;
         $cap = DB::table('fs_filings')->where('kode', $kode)->selectRaw('count(*) as n, max(updated_at) as t')->first();
 
-        return Cache::remember("laporan_keuangan_6_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
+        return Cache::remember("laporan_keuangan_7_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
     }
 
     private function susun(string $kode, string $periode, ?string $mataUang): array
@@ -62,7 +62,29 @@ class PembacaLaporan
             'terakhir' => self::label($filing->first()->fiscal_year, self::URUT[$filing->first()->quarter]),
             'jumlah_file' => $filing->count(),
             'laporan' => $laporan,
-        ];
+        ] + ($asli === 'USD' && $tujuan === 'USD' && $periode === 'kumulatif' ? ['kurs' => $this->kursRata($laporan['income']['periode'])] : []);
+    }
+
+    /**
+     * Kurs rata-rata tiap kuartal di laba rugi, supaya diagram Arus Laba Rugi bisa menyusun akunnya dalam dolar lalu menampilkan rupiah.
+     * Kuartal yang kursnya belum ada tidak dikirim, jadi diagramnya tetap dolar daripada memakai kurs perkiraan.
+     *
+     * @return array<string, float> kunci tahun-kuartal
+     */
+    private function kursRata(array $periode): array
+    {
+        $kurs = [];
+        foreach ($periode as $p) {
+            [$tahun, $akhir] = array_map('intval', explode('-', $p['kunci']));
+            foreach (range(1, $akhir) as $q) {
+                $k = $this->kursKuartal($tahun, $q);
+                if ($k['source'] !== 'default_fallback') {
+                    $kurs["{$tahun}-{$q}"] = $k['avg'];
+                }
+            }
+        }
+
+        return $kurs;
     }
 
     /** @return array<string, list<array>> tiap jenis laporan: daftar lembar, terbaru dulu, berisi baris dengan angka berjalan (b) dan pembanding (c) */

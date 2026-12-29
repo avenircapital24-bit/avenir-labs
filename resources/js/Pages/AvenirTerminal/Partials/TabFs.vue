@@ -15,7 +15,7 @@ const jenis = ref('income');
 const periode = ref('tahunan');
 const mode = ref('currency'); // 'currency' | 'percent'
 const tampilan = ref('table'); // 'table' | 'chart'
-const mataUang = ref(null); // null = mata uang laporan emiten itu
+const mataUang = ref('IDR'); // laporan dolar juga dibuka dalam rupiah, seperti menu lain; aslinya ada di tombol USD
 const data = ref(null);
 const memuat = ref(false);
 const gagal = ref(false);
@@ -30,14 +30,15 @@ let giliran = 0, bagan = null, pengamat = null;
 const laporan = computed(() => data.value?.laporan?.[jenis.value] ?? { periode: [], baris: [], grafik: {}, kosong: [], tidak_seimbang: [] });
 const kolom = computed(() => laporan.value.periode);
 const uangTampil = computed(() => data.value?.mata_uang ?? 'IDR');
+const konversi = computed(() => !!data.value?.mata_uang_asli && data.value.mata_uang !== data.value.mata_uang_asli);
 
 async function muat(tk = kode.value) {
   if (!tk || tk === '—') return;
-  if (tk !== kode.value) { mataUang.value = null; cari.value = ''; data.value = null; }
+  if (tk !== kode.value) { mataUang.value = 'IDR'; cari.value = ''; data.value = null; }
   kode.value = tk;
   rinci.value = null;
   gagal.value = false;
-  const alamat = `/api/terminal/laporan-keuangan/${encodeURIComponent(tk)}?periode=${periode.value}${mataUang.value ? `&mata_uang=${mataUang.value}` : ''}`;
+  const alamat = `/api/terminal/laporan-keuangan/${encodeURIComponent(tk)}?periode=${periode.value}&mata_uang=${mataUang.value}`;
   const nomor = ++giliran;
   if (simpanan.has(alamat)) { memuat.value = false; return pasang(simpanan.get(alamat)); }
   memuat.value = true;
@@ -187,7 +188,7 @@ const catatan = computed(() => {
   if (k.length) c.push(`${k.slice(0, 3).map(p => p.label).join(', ')} belum bisa dihitung, laporan ${k.slice(0, 3).map(p => p.butuh).join(', ')} belum ada.`);
   for (const t of x) c.push(`Neraca ${kolom.value[t.i]?.label} di filenya selisih ${uang(Math.abs(t.selisih))}.`);
   if (mode.value === 'percent') c.push(`Persen dari ${dasarPersen.value}.`);
-  if (data.value && data.value.mata_uang !== data.value.mata_uang_asli) c.push(`Dikonversi dari ${data.value.mata_uang_asli}: neraca memakai kurs akhir periode, lainnya kurs rata-rata.`);
+  if (konversi.value) c.push(`Dikonversi dari ${data.value.mata_uang_asli}: neraca memakai kurs akhir periode, laba rugi dan arus kas memakai rata-rata kurs kuartal-kuartalnya.`);
   return c;
 });
 
@@ -271,7 +272,7 @@ onBeforeUnmount(() => { layarHp.removeEventListener('change', gantiLayar); penga
             </div>
 
             <div class="fs-toggle-grp">
-              <button class="fs-btn" :class="{ active: mode === 'currency' }" :aria-pressed="mode === 'currency'" :title="`Nominal ${uangTampil}`" @click="mode = 'currency'">$</button>
+              <button class="fs-btn" :class="{ active: mode === 'currency' }" :aria-pressed="mode === 'currency'" :title="`Nominal ${uangTampil}`" @click="mode = 'currency'">{{ uangTampil === 'USD' ? '$' : 'Rp' }}</button>
               <button class="fs-btn" :class="{ active: mode === 'percent' }" :aria-pressed="mode === 'percent'" :title="`Persen dari ${dasarPersen}`" @click="mode = 'percent'">%</button>
             </div>
 
@@ -288,7 +289,7 @@ onBeforeUnmount(() => { layarHp.removeEventListener('change', gantiLayar); penga
           <div class="chd-left">
             <div class="t">Laporan Keuangan {{ kode }}</div>
             <div class="h">{{ { income: 'Laba rugi', balance: 'Neraca', cashflow: 'Arus kas' }[jenis] }} &middot; {{ periode }} &middot; {{ mode === 'currency' ? uangTampil : 'Persentase' }}<template v-if="data?.terakhir"> &middot; laporan terakhir {{ data.terakhir }}</template></div>
-            <div v-if="mode === 'currency' && kolom.length" class="h fs-huruf">K ribu, M juta, B miliar, T triliun</div>
+            <div v-if="mode === 'currency' && kolom.length" class="h fs-huruf">K ribu, M juta, B miliar, T triliun<template v-if="konversi"> &middot; dikonversi dari {{ data.mata_uang_asli }}</template></div>
           </div>
           <div v-if="tampilan === 'table' && kolom.length" class="fs-kanan">
             <input v-model="cari" type="search" class="fs-cari" placeholder="Cari akun" aria-label="Cari akun" autocomplete="off">

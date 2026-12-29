@@ -1423,7 +1423,7 @@ function fetchRealFinancialsFor(code, callback) {
         delete window.FINDATA.fin[code];
       }
       if (typeof _finDestroyCharts === 'function') _finDestroyCharts();
-      if (typeof drawIncome === 'function') drawIncome(code);
+      if (typeof drawIncome === 'function') { keteranganUang(getOrBuildFinData(code)); drawIncome(code); }
       if (typeof drawBalance === 'function') drawBalance(code);
       if (typeof drawCashflow === 'function') drawCashflow(code);
       if (typeof drawIndustry === 'function') drawIndustry(code);
@@ -1608,7 +1608,7 @@ function renderFinancial(){
     if(fb) fb.innerHTML='<div class="nodata">Data fundamental '+active+' tidak tersedia<span>Emiten di luar universe ter-cover</span></div>';
     return;
   }
-  try{ wireValTabs(); wireFinCards(); wireIntrinsic(); drawIncome(active); drawBalance(active); drawCashflow(active);
+  try{ wireValTabs(); wireFinCards(); wireIntrinsic(); keteranganUang(getOrBuildFinData(active)); drawIncome(active); drawBalance(active); drawCashflow(active);
         drawIndustry(active); drawSankey(active); drawFinTTM(active); drawIntrinsic(active); drawValuation(active); drawFundAnalysis(active); }catch(e){ console.warn('FA:',e); }
   let i=byCode.get(active);
   if(!i){
@@ -1641,7 +1641,7 @@ function renderFinancial(){
 
   finConf={Q, i, INDS, INCS, CFS};
 
-  try{ wireValTabs(); wireFinCards(); wireIntrinsic(); drawIncome(active); drawBalance(active); drawCashflow(active);
+  try{ wireValTabs(); wireFinCards(); wireIntrinsic(); keteranganUang(getOrBuildFinData(active)); drawIncome(active); drawBalance(active); drawCashflow(active);
         drawIndustry(active); drawFinTTM(active); drawIntrinsic(active); drawValuation(active); drawFundAnalysis(active); }catch(e){ console.warn('FA:',e.stack||e); }
 }
 
@@ -11455,6 +11455,11 @@ function getOrBuildFinData(code) {
   return emptyFd;
 }
 
+/** Keterangan mata uang di kartu Income Statement, Balance Sheet, dan Cash Flow. Angkanya selalu rupiah. */
+function keteranganUang(F) {
+  document.querySelectorAll?.('.fa-uang').forEach(e => { e.textContent = F?.usd ? 'IDR, dikonversi dari USD' : 'IDR'; });
+}
+
 function drawIncome(code) {
   const F = getOrBuildFinData(code), cv = document.getElementById('isChart');
   const hd = document.getElementById('isHead'), nt = document.getElementById('isNote');
@@ -11882,7 +11887,7 @@ function _skAmbilLaporan(code) {
   fetch(`/api/terminal/laporan-keuangan/${encodeURIComponent(code)}?periode=kumulatif`, { headers: { Accept: 'application/json' }, signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     // Neraca dan arus kas tidak dipakai di sini, jadi tidak ikut disimpan
-    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, segmen_operasi: d.segmen_operasi, laporan: { income: d.laporan?.income } } : null, segmen: d.segmen_operasi, masuk: !!d.sedang_dimasukkan }))
+    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, kurs: d.kurs, segmen_operasi: d.segmen_operasi, laporan: { income: d.laporan?.income } } : null, segmen: d.segmen_operasi, masuk: !!d.sedang_dimasukkan }))
     .catch(() => selesai({ gagal: Date.now() }));
   return isi;
 }
@@ -11906,14 +11911,14 @@ function _skBuildDariLaporan(code, data, isDetailed) {
   };
   const m = window.avenirArus.susunArus(data, { basis: ['q', 'ytd'].includes(FCH.snkB) ? FCH.snkB : 'ttm', rinci: isDetailed, padat: !isDetailed && _skHp(), segmen });
   if (!m || m.kosong) return null;
-  const mu = _skMataUang(m.uang);
-  m.fmt = (v, signed) => { const x = signed != null && !isNaN(signed) ? signed : v; return (x < 0 ? '-' : '') + mu + _skSatuan(x); };
+  const kurs = m.kurs || 1, mu = m.kurs ? 'Rp' : _skMataUang(m.uang); // Laporan dolar ditampilkan dalam rupiah, seperti menu lain di Terminal
+  m.fmt = (v, signed) => { const x = signed != null && !isNaN(signed) ? signed : v; return (x < 0 ? '-' : '') + mu + _skSatuan(x * kurs); };
   m.per += ' \u00b7 ' + mu.trim();
   m.padat = !isDetailed && _skHp();
   m.bolong = _skLaporanBolong(data.laporan.income.periode, m);
   const segmenYtd = !m.rincian && !m.padat && FCH.snkB !== 'ytd' && window.avenirArus.susunArus(data, { basis: 'ytd', segmen });
   m.bukaYtd = !!(segmenYtd && segmenYtd.rincian);
-  m.sumber = `Sumber: xlsx IDX, lembar ${m.lembar}, ${m.cara}. ` + (m.rincian === 'segmen' ? `Segmen operasi dari ${m.sumberSegmen}.`
+  m.sumber = `Sumber: xlsx IDX, lembar ${m.lembar}, ${m.cara}. ` + (m.kurs ? `Laporannya dalam dolar, dikonversi dengan kurs rata-rata Rp${Math.round(m.kurs).toLocaleString('id-ID')}. ` : '') + (m.rincian === 'segmen' ? `Segmen operasi dari ${m.sumberSegmen}.`
     : m.rincian === 'jenis' ? 'Kolom paling kiri adalah jenis pendapatan dari catatan xlsx, bukan segmen operasi.'
     : segmenYtd?.rincian === 'segmen' ? 'Segmen operasi emiten ini ada untuk angka sejak awal tahun, buka YTD.'
     : segmenYtd?.rincian === 'jenis' ? 'Jenis pendapatan emiten ini baru cocok untuk angka sejak awal tahun, buka YTD.' : 'Segmen operasi tidak dimuat di xlsx IDX, jadi baru tampil kalau catatan laporan keuangannya sudah dimasukkan.');

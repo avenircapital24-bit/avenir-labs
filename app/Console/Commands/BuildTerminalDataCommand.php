@@ -1598,6 +1598,10 @@ class BuildTerminalDataCommand extends Command
             }
 
             $epsArr[$k] = $epsTTMVal;
+            // Laba per saham laporan dolar tersimpan dua desimal (US$0,0078 jadi 0,01), jadi dihitung dari labanya.
+            if ($isOriginallyUsd && $shCount > 0 && $discreteNetProfit !== null) {
+                $epsQVal = round(($discreteNetProfit * 1e9) / $shCount, 2);
+            }
             $epsQArr[$k] = $epsQVal;
 
             if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
@@ -1671,7 +1675,8 @@ class BuildTerminalDataCommand extends Command
             $annCfi[] = $af->investing_cash_flow;
             $annCff[] = $af->financing_cash_flow;
             $annCapex[] = $af->capex;
-            $annEps[] = (isset($af->eps) && $af->eps !== null) ? round((float)$af->eps * $annAvgRate, 2) : null;
+            $annEps[] = $isOriginallyUsd && $shares > 0 && end($annPo) !== null ? round(end($annPo) * 1e9 / $shares, 2)
+                : ((isset($af->eps) && $af->eps !== null) ? round((float)$af->eps * $annAvgRate, 2) : null);
             $annBvps[] = (isset($af->bvps) && $af->bvps !== null) ? round((float)$af->bvps * $annClosingRate, 2) : null;
 
             $rB = end($annRev) ?: null;

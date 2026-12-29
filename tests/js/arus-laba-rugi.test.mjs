@@ -58,6 +58,19 @@ test('asuransi, pembiayaan, dan emiten umum punya alur sendiri', () => {
   assert.equal(susunArus(contoh.BREN).uang, 'USD');
 });
 
+test('laporan dolar ditampilkan dalam rupiah dengan kurs yang sama seperti menu Finansial', () => {
+  const kurs = { '2024-1': 15000, '2024-2': 15000, '2024-3': 15000, '2024-4': 15000, '2025-1': 16000, '2025-2': 16400, '2025-3': 16500, '2025-4': 16700, '2026-1': 17000, '2026-2': 17600 };
+  const d = { ...contoh.BREN, kurs }, nilai = k => { const i = contoh.BREN.laporan.income.periode.findIndex(p => p.kunci === k); return susunArus({ ...contoh.BREN, laporan: { income: { periode: [contoh.BREN.laporan.income.periode[i]], baris: contoh.BREN.laporan.income.baris.map(b => ({ ...b, nilai: [b.nilai[i]], sel: [b.sel?.[i]] })) } } }, { basis: 'ytd' }).ukuran; };
+  assert.equal(susunArus(d, { basis: 'ytd' }).kurs, 17300);
+  assert.equal(susunArus(d, { basis: 'q' }).kurs, 17600);
+  const ttm = susunArus(d, { basis: 'ttm' });
+  assert.ok(Math.abs(ttm.ukuran * ttm.kurs - (nilai('2025-4') * 16400 + nilai('2026-2') * 17300 - nilai('2025-2') * 16200)) < 1);
+  // Angka di N tetap dolar, jadi pencocokan segmen dan jumlah akunnya tidak berubah
+  assert.deepEqual(ttm.N, susunArus(contoh.BREN, { basis: 'ttm' }).N);
+  assert.equal(susunArus({ ...d, kurs: { ...kurs, '2026-1': undefined } }, { basis: 'ytd' }).kurs, null);
+  assert.equal(susunArus({ ...contoh.ASII, kurs }).kurs, null);
+});
+
 test('rugi: ada node defisit dan hasilnya negatif', () => {
   const m = susunArus(contoh.BUKA, { basis: 'q' });
   assert.ok(node(m, 'Rugi bersih').signed < 0 && node(m, 'Defisit usaha').signed < 0);

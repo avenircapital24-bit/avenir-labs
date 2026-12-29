@@ -147,6 +147,24 @@ export function pilihKolom(periode, basis) {
 }
 
 /**
+ * Kurs untuk menampilkan diagram laporan dolar dalam rupiah, sama dengan menu Finansial: satu kuartal memakai kurs rata-rata kuartal itu, angka sejak
+ * awal tahun memakai rata-rata kurs kuartal-kuartalnya. TTM menjumlahkan tiga laporan dengan kursnya masing-masing, ditimbang dengan pendapatannya.
+ * Seluruh diagram memakai satu kurs, jadi jumlah akunnya tetap pas.
+ * @param pakai [[letak periode, 1 | -1]]
+ * @param pendapatan pendapatan tiap laporan di pakai, urutannya sama
+ * @param kurs { '2026-1': kurs rata-rata }
+ * @returns null kalau kurs salah satu kuartalnya belum ada
+ */
+export function kursArus(periode, pakai, pendapatan, kuartal, kurs) {
+  const rata = ({ y, q }, dari = 1) => { let n = 0; for (let i = dari; i <= q; i++) { const k = Number(kurs?.[`${y}-${i}`]); if (!(k > 0)) return null; n += k; } return n / (q - dari + 1); };
+  const p = pakai.map(([i]) => urutan(periode[i]));
+  if (kuartal === 1) return rata(p[0], p[0].q);
+  const k = p.map(x => rata(x)), jumlah = f => pakai.reduce((a, [, t], i) => a + t * f(i), 0), total = jumlah(i => pendapatan[i]);
+  if (k.some(x => x === null)) return null;
+  return pakai.length > 1 && total > 0 ? jumlah(i => pendapatan[i] * k[i]) / total : k[0];
+}
+
+/**
  * Pendapatan per segmen operasi dari catatan laporan keuangan resmi (xlsx IDX tidak memuat tabelnya, lihat resources/data/segmen-operasi.json).
  * Catatan itu kumulatif sejak awal tahun, jadi TTM dan satu kuartal dihitung dengan cara yang sama seperti akunnya. Satu laporan saja tidak ada catatannya,
  * nama segmennya berubah, atau jumlahnya tidak sama dengan pendapatan di xlsx: tidak ditampilkan.
@@ -285,7 +303,7 @@ function tandai(baris, i, jumlah) {
 /**
  * @param data jawaban /api/terminal/laporan-keuangan?periode=kumulatif
  * @param opsi basis 'ttm' | 'q' | 'ytd'; rinci false = pos sejenis di tiap tahap digabung; padat true = Ringkas dengan tahap sesedikit mungkin, untuk layar HP; segmen = jenis pendapatan dari catatan xlsx, [{nama, porsi}] atau fungsi ({akhir, kuartal, acuan, uang}) => daftar itu, acuan = pendapatan tiap laporan; hanya rincian yang jumlahnya sudah cocok dengan pendapatan, dan hanya kalau segmen operasinya tidak ada
- * @returns null kalau tidak ada laporannya, atau { N, L, per, uang, dasar, jenis, cara, lembar, cek, catatan }
+ * @returns null kalau tidak ada laporannya, atau { N, L, per, uang, kurs (untuk merupiahkan laporan dolar, angka di N dan L tetap dolar), dasar, jenis, cara, lembar, cek, catatan }
  */
 export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, segmen = null } = {}) {
   const lap = data?.laporan?.income, kolom = lap?.periode?.length ? pilihKolom(lap.periode, basis) : null;
@@ -397,5 +415,5 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
       node(k, l, kol + 1, v, v >= 0 ? 'p' : 'c', o, { hasil: true, penuh: per.get(k)?.nama ?? l, sel: per.get(k)?.sel?.[pakai[0][0]] ?? null }); L.push([utama, k, Math.abs(v), Math.abs(v) * Math.min(1, Math.abs(v0) / total), Math.abs(v)]);
     });
   }
-  return { N, L, per: kolom.per, cara: kolom.cara, akhir: kolom.akhir, kuartal: kolom.kuartal, lembar, uang: data.mata_uang, dasar: N.some(n => n.l === 'Pendapatan syariah') ? 'pendapatan syariah' : S.dasar, ukuran, jenis, cek, catatan, rincian: operasi ? 'segmen' : porsi?.length > 1 ? 'jenis' : null, sumberSegmen: operasi?.sumber, file: pakai.map(([i]) => lap.periode[i].file) };
+  return { N, L, per: kolom.per, cara: kolom.cara, akhir: kolom.akhir, kuartal: kolom.kuartal, lembar, uang: data.mata_uang, kurs: data.mata_uang === 'USD' ? kursArus(lap.periode, pakai, [...acuan.values()], kolom.kuartal, data.kurs) : null, dasar: N.some(n => n.l === 'Pendapatan syariah') ? 'pendapatan syariah' : S.dasar, ukuran, jenis, cek, catatan, rincian: operasi ? 'segmen' : porsi?.length > 1 ? 'jenis' : null, sumberSegmen: operasi?.sumber, file: pakai.map(([i]) => lap.periode[i].file) };
 }

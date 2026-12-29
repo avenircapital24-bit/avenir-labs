@@ -254,7 +254,7 @@ function showFullSummaryModal() {
               <div class="t">
                 Income Statement<Keterangan nama="Income Statement"><p>Laporan Laba Rugi kuartalan dalam IDR langsung dari rilis publikasi resmi IDX.</p></Keterangan>
               </div>
-              <div class="h">kuartalan &middot; IDR &middot; sumber IDX</div>
+              <div class="h">kuartalan &middot; <span class="fa-uang">IDR</span> &middot; sumber IDX</div>
             </div>
             <div class="chd-scroll-arrows">
               <button type="button" @click="shiftFinChart('isChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
@@ -278,7 +278,7 @@ function showFullSummaryModal() {
               <div class="t">
                 Balance Sheet<Keterangan nama="Balance Sheet"><p>Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.</p></Keterangan>
               </div>
-              <div class="h">kuartalan &middot; IDR &middot; sumber IDX</div>
+              <div class="h">kuartalan &middot; <span class="fa-uang">IDR</span> &middot; sumber IDX</div>
             </div>
             <div class="chd-scroll-arrows">
               <button type="button" @click="shiftFinChart('bsChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
@@ -301,7 +301,7 @@ function showFullSummaryModal() {
               <div class="t">
                 Cash Flow<Keterangan nama="Cash Flow"><p>Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF). FCF adalah arus kas operasi dikurangi capex, yaitu pembelian aset tetap dan aset produktif lain seperti tambang, kebun, ternak, migas, jalan tol, dan aset takberwujud.</p></Keterangan>
               </div>
-              <div class="h">kuartalan &middot; IDR &middot; sumber IDX</div>
+              <div class="h">kuartalan &middot; <span class="fa-uang">IDR</span> &middot; sumber IDX</div>
             </div>
             <div class="chd-scroll-arrows">
               <button type="button" @click="shiftFinChart('cfChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>

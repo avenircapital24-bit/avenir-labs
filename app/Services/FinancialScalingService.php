@@ -382,7 +382,8 @@ class FinancialScalingService
 
         $qRates = CurrencyExchangeService::getQuarterRates((int)$year, $quarter, $period);
         $resolvedUsdClosingRate = $qRates['closing'];
-        $resolvedUsdAvgRate = $qRates['avg'];
+        // Laba rugi dan arus kas di sini kumulatif sejak awal tahun. Angka per kuartal dihitung buildDiscreteUsdStandaloneMap dengan kurs kuartalnya.
+        $resolvedUsdAvgRate = $isUsd && $year ? CurrencyExchangeService::rataSejakAwalTahun((int) $year, self::urutanLaporan($fClone) % 10) : $qRates['avg'];
 
         if ($getUsdRate !== null) {
             $userRate = $getUsdRate($year, $quarter, $period);
