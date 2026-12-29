@@ -1149,7 +1149,7 @@ const openAuth = (tab = 'login') => {
   max-width: 58ch;
   font-size: 16px;
   line-height: 1.6;
-  color: #d1dad3;
+  color: var(--muted);
 }
 .subscription-actions {
   min-width: 220px;
@@ -1166,7 +1166,7 @@ const openAuth = (tab = 'login') => {
   padding: 0 25px;
   border: 1px solid var(--header-text);
   background: var(--emerald);
-  color: #ffffff !important;
+  color: var(--brand-primary-ink) !important;
   font: inherit;
   font-size: 12px;
   font-weight: 900;
@@ -1182,30 +1182,18 @@ const openAuth = (tab = 'login') => {
 .subscription-actions > a:active {
   transform: translateY(1px);
 }
-.btn-sub-outline {
-  background: transparent !important;
-  border: 1px solid #ffffff !important;
-  color: #ffffff !important;
+.subscription-actions > .btn-sub-outline {
+  background: transparent;
+  color: var(--header-text) !important;
 }
-.btn-sub-outline:hover {
-  background: #ffffff !important;
-  color: #111713 !important;
-}
-:global(html[data-theme='dark']) .btn-sub-outline,
-:global(.dark) .btn-sub-outline {
-  background: transparent !important;
-  border: 1px solid #ffffff !important;
-  color: #ffffff !important;
-}
-:global(html[data-theme='dark']) .btn-sub-outline:hover,
-:global(.dark) .btn-sub-outline:hover {
-  background: #ffffff !important;
-  color: #090b0a !important;
+.subscription-actions > .btn-sub-outline:hover {
+  background: var(--header-text);
+  color: var(--header) !important;
 }
 .subscription-actions small {
   font-size: 11px;
   text-align: center;
-  color: #9aa59e;
+  color: var(--muted);
 }
 .subscription-actions small a {
   color: var(--header-text);

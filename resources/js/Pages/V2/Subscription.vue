@@ -702,12 +702,13 @@ const handleCloseModal = () => {
   gap: 20px;
   font-size: 12px;
 }
+/* Strip ini kebalikan warna halaman, jadi aksennya dicampur warna kertas supaya terbaca di dua tema. */
 .briefing-inner > strong {
-  color: var(--emerald);
+  color: color-mix(in srgb, var(--emerald) 35%, var(--paper));
   letter-spacing: .1em;
 }
 .briefing-inner a {
-  color: var(--emerald);
+  color: color-mix(in srgb, var(--emerald) 35%, var(--paper));
   font-weight: 800;
   text-decoration: none;
 }
