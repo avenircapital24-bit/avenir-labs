@@ -146,8 +146,8 @@ function initModule() {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (n, d = 1) => (n == null || !Number.isFinite(+n) ? '—' : Number(n).toLocaleString('id-ID', { maximumFractionDigits: d, minimumFractionDigits: d }));
   const pct = (n, d = 1) => (n == null ? '—' : (n > 0 ? '+' : '') + num(n, d) + '%');
-  const money = (n) => (n == null ? '—' : Math.abs(n) >= 1e12 ? `Rp${num(n / 1e12, 2)} T` : Math.abs(n) >= 1e9 ? `Rp${num(n / 1e9, 2)} M` : Math.abs(n) >= 1e6 ? `Rp${num(n / 1e6, 1)} jt` : `Rp${num(n, 0)}`);
-  const short = (n) => (n == null ? '—' : Math.abs(n) >= 1e9 ? `${num(n / 1e9, 2)} miliar` : Math.abs(n) >= 1e6 ? `${num(n / 1e6, 2)} juta` : Math.abs(n) >= 1e3 ? `${num(n / 1e3, 1)} ribu` : num(n, 0));
+  const money = (n) => (n == null ? '—' : Math.abs(n) >= 1e12 ? `Rp${num(n / 1e12, 2)} T` : Math.abs(n) >= 1e9 ? `Rp${num(n / 1e9, 2)} B` : Math.abs(n) >= 1e6 ? `Rp${num(n / 1e6, 1)} M` : `Rp${num(n, 0)}`);
+  const short = (n) => (n == null ? '—' : Math.abs(n) >= 1e9 ? `${num(n / 1e9, 2)} B` : Math.abs(n) >= 1e6 ? `${num(n / 1e6, 2)} M` : Math.abs(n) >= 1e3 ? `${num(n / 1e3, 1)} K` : num(n, 0));
   const date = (s) => (s ? new Date(`${s}T12:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
   const SECTORS = {
     Energy: 'Energi', 'Basic Materials': 'Bahan baku', Industrials: 'Industri',
@@ -264,9 +264,9 @@ function initModule() {
 
   const NUM = '(-?\\d+(?:[.,]\\d+)?)';
   const OP = '(>=|<=|>|<|=|minimal|minimum|min\\b|maksimal|maksimum|maks\\b|max\\b|setidaknya|paling sedikit|lebih dari|di\\s*atas|di\\s*bawah|kurang dari|under|over|above|below|paling banyak)';
-  const UNIT = '(?:\\s*(triliun|trilyun|miliar|milyar|juta|ribu|billion|million|jt|rb|tn|tr|t|m|k|x|×|kali|lot|lembar|%))?';
+  const UNIT = '(?:\\s*(triliun|trilyun|miliar|milyar|juta|ribu|billion|million|jt|rb|tn|tr|bn|t|b|m|k|x|×|kali|lot|lembar|%))?';
   const number = (s) => Number(String(s).replace(',', '.'));
-  const unitScale = (u) => (/^(t|tn|tr|triliun|trilyun)$/.test(u || '') ? 1e12 : /^(m|miliar|milyar|billion)$/.test(u || '') ? 1e9 : /^(jt|juta|million)$/.test(u || '') ? 1e6 : /^(rb|ribu|k)$/.test(u || '') ? 1e3 : 1);
+  const unitScale = (u) => (/^(t|tn|tr|triliun|trilyun)$/.test(u || '') ? 1e12 : /^(b|bn|miliar|milyar|billion)$/.test(u || '') ? 1e9 : /^(m|jt|juta|million)$/.test(u || '') ? 1e6 : /^(rb|ribu|k)$/.test(u || '') ? 1e3 : 1);
   const operator = (s) => {
     if (['>', '<', '>=', '<=', '='].includes(s)) return s;
     if (/minimal|minimum|^min$|setidaknya|paling sedikit/.test(s)) return '>=';
@@ -326,7 +326,7 @@ function initModule() {
         if (key === 'frequency' && ['x', '×', 'kali'].includes(u)) k = 'frequency_ratio';
         if (key === 'lots_per_trade' && u === 'lembar') value /= 100;
         if (['foreign_net5_shares', 'foreign_net20_shares', 'obv_delta20', 'ad_delta20'].includes(k)) {
-          if (!['', 'lembar', 'lot', 'ribu', 'rb', 'k', 'juta', 'jt', 'miliar'].includes(u)) errors.push('Neto asing dan aliran volume memakai lembar, bukan nilai rupiah.');
+          if (!['', 'lembar', 'lot', 'ribu', 'rb', 'k', 'juta', 'jt', 'm', 'miliar', 'b'].includes(u)) errors.push('Neto asing dan aliran volume memakai lembar, bukan nilai rupiah.');
           value *= u === 'lot' ? 100 : unitScale(u);
         }
         add(k, operator(op), value);
@@ -507,7 +507,7 @@ function initModule() {
     const up = rows.filter((r) => r.change_pct > 0).length;
     const dn = rows.filter((r) => r.change_pct < 0).length;
     const fl = rows.length - up - dn;
-    box.innerHTML = `<div class="ai-ins-head"><h2>Profil hasil</h2><span>median ${num(rows.length, 0)} saham lolos dibanding median seluruh saham likuid (≥Rp100 jt)</span></div><div class="ai-ins-grid"><div class="ai-ins-cards">${cards}</div><div class="ai-ins-side"><div class="ai-ins-lab">Sebaran sektor</div>${top.map(([k, n]) => `<div class="ai-bar"><span>${esc(k)}</span><i><b style="width:${(100 * n) / mx}%"></b></i><em>${n}</em></div>`).join('')}<div class="ai-ins-lab" style="margin-top:12px">Arah hari ini</div><div class="ai-breadth"><b class="up" style="flex:${up}"></b><b class="fl" style="flex:${fl}"></b><b class="dn" style="flex:${dn}"></b></div><div class="ai-breadth-l"><span class="up">${up} naik</span><span>${fl} tetap</span><span class="dn">${dn} turun</span></div></div></div>`;
+    box.innerHTML = `<div class="ai-ins-head"><h2>Profil hasil</h2><span>median ${num(rows.length, 0)} saham lolos dibanding median seluruh saham likuid (≥Rp100 M)</span></div><div class="ai-ins-grid"><div class="ai-ins-cards">${cards}</div><div class="ai-ins-side"><div class="ai-ins-lab">Sebaran sektor</div>${top.map(([k, n]) => `<div class="ai-bar"><span>${esc(k)}</span><i><b style="width:${(100 * n) / mx}%"></b></i><em>${n}</em></div>`).join('')}<div class="ai-ins-lab" style="margin-top:12px">Arah hari ini</div><div class="ai-breadth"><b class="up" style="flex:${up}"></b><b class="fl" style="flex:${fl}"></b><b class="dn" style="flex:${dn}"></b></div><div class="ai-breadth-l"><span class="up">${up} naik</span><span>${fl} tetap</span><span class="dn">${dn} turun</span></div></div></div>`;
   }
 
   function renderResults() {

@@ -376,7 +376,7 @@
     </template>
 
     <p class="sv-note">
-      Simulasi Rp100 jt sejak {{ dd(X.start) }}, net fee, termasuk dividen net. Data {{ dd(X.asof) }}.
+      Simulasi Rp100 M sejak {{ dd(X.start) }}, net fee, termasuk dividen net. Data {{ dd(X.asof) }}.
     </p>
 
     <!-- Rules Modal -->
@@ -595,7 +595,7 @@ function onHover(ev) {
 }
 
 const nf = (v, d = 0) => Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-const cp = (v) => (v < 0 ? '-' : '') + 'Rp' + (Math.abs(v) >= 1e9 ? nf(Math.abs(v) / 1e9, 2) + ' M' : Math.abs(v) >= 1e6 ? nf(Math.abs(v) / 1e6, 2) + ' jt' : nf(Math.abs(v) / 1e3, 0) + ' rb');
+const cp = (v) => (v < 0 ? '-' : '') + 'Rp' + (Math.abs(v) >= 1e9 ? nf(Math.abs(v) / 1e9, 2) + ' B' : Math.abs(v) >= 1e6 ? nf(Math.abs(v) / 1e6, 2) + ' M' : nf(Math.abs(v) / 1e3, 0) + ' K');
 const pc = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), 2) + '%';
 const dd = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const longDate = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '—');

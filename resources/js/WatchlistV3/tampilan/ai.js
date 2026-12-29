@@ -95,7 +95,7 @@ export function buatAi(ctx) {
     const g = d.querySelector('[data-grafik]');
     ctx.saham(kode).then(e => {
       if (!g.isConnected) return;
-      const s = deret(e), lukis = n => { const dari = n ? Math.max(0, e.days.length - n) : 0; d.querySelector('[data-rentang]').innerHTML = saklar('n', [[20, '1 bulan'], [63, '3 bulan'], [0, 'Semua']], n, 'Rentang grafik'); gambar(g, { titik: e.days.map((date, i) => ({ date, c: s.c[i], m20: s.ma20[i], m60: s.ma60[i], v: e.v[i] })).slice(dari).filter(p => p.c), garis: [{ kunci: 'c', nama: 'Harga', warna: 'var(--wl-utama)' }, { kunci: 'm20', nama: 'MA20', warna: 'var(--wl-biru)' }, { kunci: 'm60', nama: 'MA60', warna: 'var(--wl-sedang)', putus: true }], isi: true, tinggi: 240, label: 'Harga penutupan ' + kode, rincian: p => p.v ? `Volume ${num(p.v / 1e6, 1)} jt lembar` : '' }); };
+      const s = deret(e), lukis = n => { const dari = n ? Math.max(0, e.days.length - n) : 0; d.querySelector('[data-rentang]').innerHTML = saklar('n', [[20, '1 bulan'], [63, '3 bulan'], [0, 'Semua']], n, 'Rentang grafik'); gambar(g, { titik: e.days.map((date, i) => ({ date, c: s.c[i], m20: s.ma20[i], m60: s.ma60[i], v: e.v[i] })).slice(dari).filter(p => p.c), garis: [{ kunci: 'c', nama: 'Harga', warna: 'var(--wl-utama)' }, { kunci: 'm20', nama: 'MA20', warna: 'var(--wl-biru)' }, { kunci: 'm60', nama: 'MA60', warna: 'var(--wl-sedang)', putus: true }], isi: true, tinggi: 240, label: 'Harga penutupan ' + kode, rincian: p => p.v ? `Volume ${num(p.v / 1e6, 1)} M lembar` : '' }); };
       lukis(63); d.querySelector('[data-rentang]').onclick = ev => { const b = ev.target.closest('[data-n]'); if (b) lukis(+b.dataset.n); };
     }).catch(() => { if (g.isConnected) g.innerHTML = kosong('Grafik belum bisa dimuat.', 'Tutup lalu buka lagi rincian ini.'); });
   }
@@ -168,7 +168,7 @@ export function buatAi(ctx) {
     else if (d.hapus) { st.rules.splice(+d.hapus, 1); ulang(); }
     else if (d.sort) { if (st.urut === d.sort) st.arah = -st.arah; else { st.urut = d.sort; st.arah = NAIK.includes(d.sort) ? 1 : -1; } if (URUT[d.sort]) $('[data-urut]').value = d.sort; st.hal = 0; hasil(); }
     else if (d.hal) { st.hal += +d.hal; hasil(); }
-    else if (d.buka) { const x = simpanan[+d.buka]; $('#wlTanya').value = x.query; jalan(x.rules); }
+    else if (d.buka) { const x = simpanan[+d.buka]; $('#wlTanya').value = x.rules.map(K.ruleQuery).join(', ') || x.query; jalan(x.rules); }
     else if (d.buang) { simpanan.splice(+d.buang, 1); tulis(); tersimpan(); }
     else if (d.pakai) { $('#wlTanya').value = d.pakai; jalan(); $('[data-filter]').scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     else ({ jalan: () => jalan(), tambah: () => ubahFilter(null), simpan, csv: keCsv, model: detailModel, tanya })[d.a]?.();
