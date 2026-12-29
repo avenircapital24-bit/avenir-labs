@@ -11939,7 +11939,7 @@ function _skBuildModel(code, modeOverride) {
       const gp = bank ? null : sumField(f.gp_q || f.gp);
       const op = sumField(f.op_q || f.op);
       const ebitda = sumField(f.ebitda_q || f.ebitda);
-      const ebt = sumField(f.ebt_q) || 0;
+      const ebtAda = qIdxs.every(j => f.ebt_q?.[j] != null), ebt = ebtAda ? sumField(f.ebt_q) : null;
       const ni = sumField(f.ni_q) || 0;
       const po = sumField(f.po_q);
       const sellExp = Math.abs(sumField(f.selling_expenses) || 0);

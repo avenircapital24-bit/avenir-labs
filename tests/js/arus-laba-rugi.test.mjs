@@ -116,7 +116,7 @@ const ringkasanBank = { labels: label, ...kuartal(4, { rev_q: 727, gp_q: 700, fi
 test('mesin: xlsx dipakai kalau ada, dengan mata uang laporannya', () => {
   const c = kotak({ emiten: { BREN: { s: 'Utilities', si: 'x' } } }); c._skLaporan.set('BREN', { data: contoh.BREN });
   const m = c._skBuildModel('BREN', 'detailed');
-  assert.match(m.per, /US\$$/); assert.match(m.fmt(1.5e6), /^US\$1,50 M$/); assert.match(m.sumber, /^Sumber: xlsx IDX, lembar 1/);
+  assert.match(m.per, /US\$$/); assert.match(m.fmt(1.5e6), /^US\$1,50 jt$/); assert.match(m.sumber, /^Sumber: xlsx IDX, lembar 1/);
 });
 
 test('mesin: tanpa xlsx, bank memakai pendapatan bunga dan tidak pernah beban pokok', () => {
