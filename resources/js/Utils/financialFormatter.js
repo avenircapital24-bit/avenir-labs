@@ -4,10 +4,10 @@
  */
 
 /**
- * Format raw financial values into readable Indonesian financial notation (T, M, Jt).
+ * Format raw financial values into readable Indonesian financial notation (K, M, B, T).
  * @param {number|string} val - Financial value (assumed in Miliar IDR by default, or raw IDR)
  * @param {string} unit - 'miliar' | 'billion' | 'raw'
- * @returns {string} Formatted string like "2,07T", "2,43T", "950 M"
+ * @returns {string} Formatted string like "2,07T", "2,43T", "950 B"
  */
 export function formatFinancialValue(val, unit = 'miliar') {
   if (val === null || val === undefined || isNaN(val) || val === '') return '—';
@@ -22,21 +22,21 @@ export function formatFinancialValue(val, unit = 'miliar') {
       return `${sign}${trillions.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}T`;
     } else if (absNum >= 1) {
       const decimals = absNum % 1 === 0 ? 0 : 2;
-      return `${sign}${absNum.toLocaleString('id-ID', { minimumFractionDigits: decimals, maximumFractionDigits: 2 })} M`;
+      return `${sign}${absNum.toLocaleString('id-ID', { minimumFractionDigits: decimals, maximumFractionDigits: 2 })} B`;
     } else if (absNum > 0) {
       const millions = absNum * 1000;
-      return `${sign}${millions.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 1 })} Jt`;
+      return `${sign}${millions.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 1 })} M`;
     }
-    return '0 M';
+    return '0 B';
   }
 
   // Generic raw IDR formatting
   if (absNum >= 1e12) {
     return `${sign}${(absNum / 1e12).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}T`;
   } else if (absNum >= 1e9) {
-    return `${sign}${(absNum / 1e9).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} M`;
+    return `${sign}${(absNum / 1e9).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} B`;
   } else if (absNum >= 1e6) {
-    return `${sign}${(absNum / 1e6).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Jt`;
+    return `${sign}${(absNum / 1e6).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M`;
   }
 
   return `${sign}${absNum.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;

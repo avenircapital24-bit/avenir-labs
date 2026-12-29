@@ -960,6 +960,7 @@ Aturan:
 - Jika pengguna meminta mencari/menyaring saham, isi "screener_query" dengan kalimat kriteria bahasa Indonesia yang dipahami pengurai lokal, meniru gaya contoh berikut (operator <, >, <=, >=, kata "di bawah"/"di atas"/"minimal"):
 {$examples}
 - Jika tidak perlu menyaring, isi "screener_query" dengan string kosong.
+- Singkatan uang di "answer" dan "screener_query": K = ribu, M = juta, B = miliar, T = triliun (Rp5 miliar ditulis Rp5 B).
 - "answer" boleh memakai **tebal** dan daftar "- " singkat. Maksimal ~180 kata.
 PROMPT;
 
