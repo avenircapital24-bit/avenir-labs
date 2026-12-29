@@ -114,6 +114,16 @@ return [
         'key' => env('FRED_API_KEY'),
     ],
 
+    'market_sync' => [
+        'auto_enabled' => (bool) env('MARKET_SYNC_AUTO_ENABLED', false),
+        'source_connection' => env('MARKET_SYNC_SOURCE_CONNECTION', 'mysql'),
+        'source_db' => env('MARKET_SYNC_SOURCE_DB', 'db_avenir_live'),
+        'source_storage' => env('MARKET_SYNC_SOURCE_STORAGE', '/home/avenir/live_html/storage/app'),
+        'target_storage' => env('MARKET_SYNC_TARGET_STORAGE'),
+        'backup_dir' => env('MARKET_SYNC_BACKUP_DIR', '/home/avenir/backups/market_sync'),
+        'min_tickers' => (int) env('MARKET_SYNC_MIN_TICKERS', 800),
+    ],
+
     'tradingview' => [
         // Tarikan SBN 5Y dan 10Y untuk Dashboard Makro. Tidak diisi: nyala di demo.researchavenir.com, mati di tempat lain.
         // Syarat TradingView melarang pemakaian ini tanpa perjanjian, jadi situs asli menunggu izin atau sumber pengganti.
