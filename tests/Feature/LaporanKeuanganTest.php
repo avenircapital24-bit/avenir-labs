@@ -65,6 +65,10 @@ class LaporanKeuanganTest extends TestCase
         $zip->addFromString('xl/workbook.xml', "<workbook {$ns}><sheets>{$daftar}</sheets></workbook>");
         $zip->addFromString('xl/_rels/workbook.xml.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' . $kait . '</Relationships>');
         $zip->addFromString('xl/styles.xml', "<styleSheet {$ns}><cellXfs>" . implode('', array_map(fn ($i) => "<xf><alignment indent=\"{$i}\"/></xf>", range(0, 6))) . '</cellXfs></styleSheet>');
+        // Zip menyimpan jam pembuatan. Dikunci supaya isi yang sama selalu menghasilkan berkas (dan SHA-256) yang sama.
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $zip->setMtimeIndex($i, 1767225600);
+        }
         $zip->close();
 
         return $jalur;
