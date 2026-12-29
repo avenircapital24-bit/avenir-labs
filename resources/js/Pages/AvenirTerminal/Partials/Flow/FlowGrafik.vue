@@ -119,12 +119,12 @@ const tandaTanggal = computed(() => {
   return r.reverse().filter(i => x(i) > KIRI.value + 18 || n.value < 3).map(i => ({ i, x: x(i), ujung: x(i) > ujung.value - 18, teks: tanggal(T[i], false) + (tahun ? ` ${T[i].slice(2, 4)}` : '') }));
 });
 
-/** Rentang tanpa data broker diarsir supaya tidak terbaca sebagai nol. */
-const arsir = computed(() => {
+/** Rentang tanpa data broker: garisnya putus, dan kalau cukup lebar diberi tulisan. */
+const celah = computed(() => {
   const s = new Set(props.kosong), r = []; let a = null;
   props.tanggal.forEach((d, i) => { if (s.has(d)) { a ??= i; } else if (a !== null) { r.push([a, i - 1]); a = null; } });
   if (a !== null) r.push([a, n.value - 1]);
-  return r.map(([p, q]) => ({ x: KIRI.value + p * jarak.value, w: (q - p + 1) * jarak.value, luas: (q - p + 1) * jarak.value > 74 }));
+  return r.filter(([p, q]) => (q - p + 1) * jarak.value > 74).map(([p, q]) => KIRI.value + (p + q + 1) / 2 * jarak.value);
 });
 
 const isi = computed(() => (tunjuk.value == null || tunjuk.value >= n.value ? null : props.baca(tunjuk.value)));
@@ -169,10 +169,7 @@ function tuts(e) {
     @pointerdown="turun" @pointermove="gerak" @pointerup="naik" @pointercancel="akhir" @pointerleave="akhir"
     @contextmenu="menu" @keydown="tuts" @blur="lepas">
     <svg :width="lebar" :height="tinggi" aria-hidden="true">
-      <template v-for="(a, i) in arsir" :key="'k' + i">
-        <rect :x="a.x" :y="ATAS" :width="a.w" :height="tinggi - ATAS - BAWAH" class="kosong" />
-        <text v-if="a.luas" :x="a.x + a.w / 2" :y="tinggi - BAWAH - 6" text-anchor="middle" class="angka">data kosong</text>
-      </template>
+      <text v-for="t in celah" :key="'k' + t" :x="t" :y="tinggi - BAWAH - 6" text-anchor="middle" class="angka">data kosong</text>
       <g v-for="(p, i) in susunan" :key="i">
         <g v-for="g in p.garis" :key="g.v">
           <line :x1="KIRI" :x2="ujung" :y1="g.y" :y2="g.y" class="kisi" />
@@ -202,6 +199,7 @@ function tuts(e) {
     <div v-if="isi" class="flw-nilai" :class="{ kiri }" :style="kiri ? { left: KIRI + 4 + 'px' } : { right: KANAN + 4 + 'px' }">
       <b>{{ isi.judul }}</b>
       <div v-for="(b, i) in isi.baris" :key="i"><i v-if="b.warna" :style="{ background: b.warna }"></i><span>{{ b.nama }}</span><em>{{ b.nilai }}</em></div>
+      <p v-if="isi.ket">{{ isi.ket }}</p>
     </div>
   </div>
 </template>

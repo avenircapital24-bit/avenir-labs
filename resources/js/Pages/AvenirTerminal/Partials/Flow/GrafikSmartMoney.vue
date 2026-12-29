@@ -6,7 +6,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import { buatBagan, teksHarga, teksTanggal } from '@/terminal/grafik/bagan.mjs';
-import { FASE } from '@/terminal/flow/smart-money.mjs';
+import { FASE, arsirSideways } from '@/terminal/flow/smart-money.mjs';
 import { KELOMPOK_LAPISAN, barAwal } from '@/terminal/flow/lapisan.mjs';
 import { bacaGambar, simpanGambar } from '@/terminal/flow/gambar-sme.mjs';
 import { persenTanda, poin, rasio, ringkas, tanggal } from '@/terminal/flow/format.mjs';
@@ -51,23 +51,24 @@ const dataHarga = computed(() => {
   return { dates: B.map(b => b.d), open: B.map(b => (P.o[b.i] > 0 ? P.o[b.i] : P.c[b.i])), high: ambil('h'), low: ambil('l'), close: ambil('c', v => (v > 0 ? v : null)), vol: ambil('vol', v => v || 0), kosong: ambil('o', v => !(v > 0)), tanpaH: tanpa, tanpaL: tanpa };
 });
 const seri = computed(() => {
-  const { K } = props.hasil, B = baris.value, isi = f => B.map(b => (b.r ? f(b.r) : null)), lompat = B.map(b => !b.r), modal = isi(r => r.cost ?? null);
+  const { K } = props.hasil, B = baris.value, isi = f => B.map(b => (b.r ? f(b.r) : null)), titik = true, modal = isi(r => r.cost ?? null);
   let a = 0, b = 0; const asing = isi(r => (a += r.g.as / r.adv)), ritel = isi(r => (b += r.g.ri / r.adv));
   const garis = (data, color, lain) => ({ lines: [{ data, color, w: 1.4, ...lain }] });
   return {
     vol: { bars: { data: dataHarga.value.vol } },
     ma20: garis(B.map(x => K.ma20[x.i]), MA20), ma60: garis(B.map(x => K.ma60[x.i]), MA60, { dash: [4, 3] }),
-    avg: garis(modal, MODAL, { lompat }),
+    avg: garis(modal, MODAL, { titik }),
     // yang dibaca bentuknya, keduanya mulai dari titik yang sama di tepi kiri grafik; angkanya ada di kotak nilai saat grafik ditahan
-    kohort: { lines: [{ data: asing, color: BIRU, w: 1.3, skala: 'bentuk', dariTepi: true, lompat }, { data: ritel, color: RITEL, w: 1.3, dash: [2, 2], skala: 'bentuk', dariTepi: true, lompat }] },
-    lpm: garis(lpm.value, LPM, { w: 1.8, skala: 'kiri', nama: 'LPM', fmt: v => poin(v, 0), lompat }),
+    kohort: { lines: [{ data: asing, color: BIRU, w: 1.3, skala: 'bentuk', dariTepi: true, titik }, { data: ritel, color: RITEL, w: 1.3, dash: [2, 2], skala: 'bentuk', dariTepi: true, titik }] },
+    lpm: garis(lpm.value, LPM, { w: 1.8, skala: 'kiri', nama: 'LPM', fmt: v => poin(v, 0), titik }),
     int: {
       bars: { data: isi(r => (r.intensitas == null ? 0 : (r.hari === 'jual' ? -1 : 1) * Math.log2(1 + r.intensitas))), warna: isi(r => ({ beli: 'rgba(34,201,141,', jual: 'rgba(255,92,114,' }[r.hari] ?? 'rgba(150,156,168,') + (r.intensitas >= 1.5 ? '.9)' : '.4)')) },
       levels: [-1, 1], zero: true, simetri: 1.3, ruang: 0.2, tanda: skalaIntensitas, fmt: v => (Math.abs(v) < 0.05 ? '0' : `${v > 0 ? '+' : '−'}${angka(2 ** Math.abs(v) - 1, Math.abs(v) < 1.5 && Math.abs(v) % 1 > 0.01 ? 1 : 0)}×`),
     },
-    inv: { zero: true, ruang: 0.42, fmt: seribu, lines: [{ data: isi(r => r.inv), color: LPM, w: 1.4, langkah: true, isi: 'rgba(47,181,165,.16)', lompat }, { data: modal, color: MODAL, w: 1.3, dash: [3, 2], langkah: true, skala: 'kiri', nama: 'Avg', fmt: seribu, lompat }] },
+    inv: { zero: true, ruang: 0.42, fmt: seribu, lines: [{ data: isi(r => r.inv), color: LPM, w: 1.4, langkah: true, isi: 'rgba(47,181,165,.16)', titik }, { data: modal, color: MODAL, w: 1.3, dash: [3, 2], langkah: true, skala: 'kiri', nama: 'Avg', fmt: seribu, titik }] },
   };
 });
+const datar = computed(() => arsirSideways(baris.value.map(b => b.r)));
 /** Skala log: 1×, 2×, 4×, dan seterusnya, sebanyak yang muat tanpa berdempetan. */
 function skalaIntensitas(q) {
   const px = q.h / (q.hi - q.lo), pakai = []; let atas = Infinity;
@@ -76,11 +77,11 @@ function skalaIntensitas(q) {
 }
 
 const hias = {
-  /** Area sideways dan hari yang data brokernya kosong. */
+  /** Area sideways. Hari yang data brokernya kosong tidak diarsir: garisnya dibiarkan putus, alasannya muncul saat ditahan. */
   belakang({ ctx, xAt, jarak, panel, terang, a, b, T, huruf }) {
-    const B = baris.value, blok = (ya, warna, lalu) => { let s = null; ctx.fillStyle = warna; for (let k = Math.max(0, a - 1); k <= b + 1; k++) { const y = B[k] && ya(B[k]); if (y && s == null) s = k; if (s != null && !y) { const x = xAt(s) - jarak / 2, w = xAt(k) - jarak / 2 - x; panel.forEach(p => ctx.fillRect(x, p.top, w, p.h)); lalu?.(x, w); s = null; } } };
-    blok(x => x.r?.datar, terang ? 'rgba(16,20,17,.04)' : 'rgba(255,255,255,.035)');
-    const kosong = []; blok(x => !x.r, terang ? 'rgba(16,20,17,.09)' : 'rgba(255,255,255,.085)', (x, w) => kosong.push([x, w]));
+    const B = baris.value, blok = (ya, warna, lalu) => { let s = null; ctx.fillStyle = warna; for (let k = Math.max(0, a - 1); k <= b + 1; k++) { const y = B[k] && ya(B[k], k); if (y && s == null) s = k; if (s != null && !y) { const x = xAt(s) - jarak / 2, w = xAt(k) - jarak / 2 - x; panel.forEach(p => ctx.fillRect(x, p.top, w, p.h)); lalu?.(x, w); s = null; } } };
+    blok((x, k) => datar.value[k], terang ? 'rgba(16,20,17,.04)' : 'rgba(255,255,255,.035)');
+    const kosong = []; blok(x => !x.r, 'transparent', (x, w) => kosong.push([x, w]));
     const p = panel.find(q => q.ind && !q.lipat); if (!p) return; ctx.font = huruf(); ctx.fillStyle = T.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     kosong.forEach(([x, w]) => { if (w > 46) ctx.fillText('kosong', x + w / 2, p.top + p.h / 2); });
   },
@@ -113,8 +114,8 @@ const HARI = { beli: ['net beli', HIJAU], jual: ['net jual', MERAH], seimbang: [
 const isi = computed(() => {
   const b = info.value?.aktif ? baris.value[info.value.i] : null; if (!b) return null;
   const { P } = props.hasil, T = props.lapisan, { i, r } = b, volume = ['Volume', `${ringkas(P.vol[i])} lot`, null];
-  if (!r) return { d: b.d, baris: [volume, ['Data broker', 'kosong', null]] };
-  return { d: b.d, baris: [
+  if (!r) return { d: b.d, baris: [volume, ['Data broker', 'kosong', null]], ket: 'Garis dibiarkan putus, tidak ditebak.' };
+  return { d: b.d, ket: (T.inv || T.avg) && !r.cost ? 'Average cost kosong karena inventory 0.' : '', baris: [
     volume,
     T.lpm && ['LPM', `${poin(lpm.value[info.value.i], 0)}% ADV`, LPM],
     T.ma20 && r.m20 && ['MA20', angka(r.m20), MA20], T.ma60 && r.m60 && ['MA60', angka(r.m60), MA60],
@@ -189,6 +190,7 @@ watch(() => props.lapisan, () => { if (bagan) { pasangLapisan(); bagan.draw(); }
         <div v-if="isi" class="flw-nilai" :style="letak">
           <b>{{ tanggal(isi.d) }}</b>
           <div v-for="[n, v, w] in isi.baris" :key="n"><i :style="{ background: w || 'transparent' }"></i><span>{{ n }}</span><em>{{ v }}</em></div>
+          <p v-if="isi.ket">{{ isi.ket }}</p>
         </div>
         <GambarTerpilih :l="l" />
         <div v-if="melukis && hp" class="gt-urung"><button type="button" :disabled="!l.mundur" aria-label="Urungkan" @click="bagan.undo()"><Ikon n="undo" /></button><button type="button" :disabled="!l.maju" aria-label="Ulangi" @click="bagan.redo()"><Ikon n="redo" /></button></div>

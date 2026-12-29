@@ -147,7 +147,7 @@ export function buatBagan(kanvas, opsi = {}) {
     }
     ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
   }
-  /** Satu garis dengan semua sifatnya: skala lain, langkah, isian ke dasar panel, dan sambungan tipis melewati hari yang datanya kosong. */
+  /** Satu garis dengan semua sifatnya: skala lain, langkah, isian ke dasar panel, dan titik untuk hari yang berdiri sendiri. Hari tanpa data memutus garisnya. */
   function lukisGaris(g, p, tebal) {
     if (!Array.isArray(g.data)) return; const nol = p.tepi?.get(g.data) ?? 0, q0 = g.skala ? p.lain[g.skala] : p, q = nol ? { ...q0, lo: q0.lo + nol, hi: q0.hi + nol } : q0, a = Math.max(0, Math.floor(S.i0) - 1), b = Math.min(g.data.length - 1, Math.ceil(S.i1) + 1);
     if (g.isi) {
@@ -157,10 +157,9 @@ export function buatBagan(kanvas, opsi = {}) {
       tutup(xAt(b)); ctx.fill();
     }
     garisData(g.data, q, g.color, tebal, g.dash, g.langkah);
-    if (g.lompat) {   // hari tanpa data: putus-putus tipis, supaya tidak terbaca sebagai data
-      ctx.strokeStyle = g.color; ctx.lineWidth = 0.8; ctx.setLineDash([2, 4]); let k = -1; for (let i = a - 1; i >= 0; i--) if (g.data[i] != null) { k = i; break; }
-      for (let i = a, z = Math.min(g.data.length - 1, b + 60); i <= z; i++) { if (g.data[i] == null) continue; if (k >= 0 && i - k > 1) { let semua = true; for (let j = k + 1; j < i; j++) if (!g.lompat[j]) { semua = false; break; } if (semua) garisTajam(ctx, xAt(k), yDi(g.data[k], q), xAt(i), yDi(g.data[i], q)); } k = i; if (i > b) break; }
-      ctx.setLineDash([]); ctx.lineWidth = 1;
+    if (g.titik) {   // satu hari yang diapit hari kosong tidak punya garis, jadi digambar sebagai titik
+      ctx.fillStyle = g.color; const ada = i => Number.isFinite(g.data[i]);
+      for (let i = a; i <= b; i++) if (ada(i) && !ada(i - 1) && !ada(i + 1)) { ctx.beginPath(); ctx.arc(xAt(i), yDi(g.data[i], q), 1.6, 0, Math.PI * 2); ctx.fill(); }
     }
   }
   /** Bidang di antara dua garis (Bollinger, awan Ichimoku); warnanya mengikuti garis mana yang di atas. */
