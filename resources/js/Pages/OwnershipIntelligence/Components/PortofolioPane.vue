@@ -38,12 +38,12 @@ watch(() => props.entityKey, () => {
 });
 
 const ARAH_MAP = {
-  NEW: ['Baru', '#46C46E'],
-  INCREASE: ['Naik', '#46C46E'],
-  DECREASE: ['Turun', '#E2705C'],
-  EXIT: ['Keluar', '#E2705C'],
-  FLAT: ['Tetap', '#7C7C76'],
-  UNCHANGED: ['Tetap', '#7C7C76'],
+  NEW: ['Baru', 'var(--oi-naik)'],
+  INCREASE: ['Naik', 'var(--oi-naik)'],
+  DECREASE: ['Turun', 'var(--oi-turun)'],
+  EXIT: ['Keluar', 'var(--oi-turun)'],
+  FLAT: ['Tetap', 'var(--oi-netral)'],
+  UNCHANGED: ['Tetap', 'var(--oi-netral)'],
 };
 
 const entityInfo = computed(() => {
@@ -146,7 +146,7 @@ const compositionSegments = computed(() => {
       label: 'Lainnya',
       nilai: lain,
       pct: (100 * lain) / total,
-      color: '#6E7B73',
+      color: 'var(--oi-lain)',
     });
   }
   return bag;
@@ -177,7 +177,7 @@ const groupSegments = computed(() => {
     color: PF_COLORS[i % PF_COLORS.length],
   }));
   if (lain > 0.5) {
-    bag.push({ label: 'Lainnya', nilai: lain, pct: (100 * lain) / gp.total, color: '#6E7B73' });
+    bag.push({ label: 'Lainnya', nilai: lain, pct: (100 * lain) / gp.total, color: 'var(--oi-lain)' });
   }
   return bag;
 });
@@ -321,8 +321,8 @@ function goToTicker(ticker) {
                 <b>{{ r.t }}</b>
                 <span
                   class="shBadge"
-                  style="margin-left: 6px; background: rgba(255, 255, 255, 0.05);"
-                  :style="{ color: JENIS_COLORS[r.jenis] || '#7C7C76' }"
+                  style="margin-left: 6px; background: var(--oi-halus);"
+                  :style="{ color: JENIS_COLORS[r.jenis] || 'var(--oi-netral)' }"
                 >
                   {{ r.jenis === 'Relasi' ? 'Relasi · stake ?' : r.jenis }}
                 </span>
@@ -452,7 +452,7 @@ function goToTicker(ticker) {
                   <td>
                     <b>{{ r.t }}</b>
                     <span v-if="r.ctl === 'CONTROLLER'" class="shBadge" style="margin-left: 6px;">Pengendali</span>
-                    <span v-else-if="r.ctl" class="shBadge" style="margin-left: 6px; background: rgba(201, 162, 39, 0.14); color: #C9A227;">Afiliasi</span>
+                    <span v-else-if="r.ctl" class="shBadge" style="margin-left: 6px; background: rgba(201, 162, 39, 0.14); color: var(--oi-emas);">Afiliasi</span>
                     <div class="shSub">{{ truncateText(r.emiten, 34) }} · {{ String(r.src || '').replace(/ · \d{4}-\d{2}-\d{2}/, '') }}</div>
                   </td>
                   <td class="num" style="text-align: right;">{{ fmtPct(r.pct, 2) }}</td>
@@ -491,7 +491,7 @@ function goToTicker(ticker) {
           <div class="lbBT">Keluar dari posisi ≥1%</div>
           <div v-for="(c, idx) in portfolioData.keluar" :key="idx" class="lbTem">
             <b>{{ c.ticker }}</b>
-            <span style="color: #E2705C;">●</span>
+            <span style="color: var(--oi-turun);">●</span>
             <span>
               menjual hingga di bawah 1% · sebelumnya {{ fmtNum(c.prevShares) }} saham ({{ fmtPct(c.prevPct, 2) }}) ≈
               {{ c.estNilai != null ? fmtRupiahShort(c.estNilai) : '—' }}
@@ -540,8 +540,8 @@ function goToTicker(ticker) {
 </template>
 
 <style>
-.lbSeg { display: inline-flex; background: #121a17; border: 1px solid var(--line, #1E2925); border-radius: 7px; overflow: hidden; }
+.lbSeg { display: inline-flex; background: var(--oi-kolom); border: 1px solid var(--line, #1E2925); border-radius: 7px; overflow: hidden; }
 .lbSeg button { background: none; border: 0; color: var(--muted, #8fa39b); font: 600 11.5px var(--sans, inherit); padding: 6px 12px; cursor: pointer; }
-.lbSeg button.on { background: #1b2723; color: var(--green, #46C46E); }
+.lbSeg button.on { background: var(--oi-kolom-aktif); color: var(--green, #46C46E); }
 .lbSeg button:disabled { opacity: 0.45; cursor: not-allowed; }
 </style>

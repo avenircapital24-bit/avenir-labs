@@ -19,21 +19,21 @@
               <div class="p4dd-menu">
                 <div class="p4dd-item" :class="{ on: selectedChart === 'regime' }" @click.stop="selectChart('regime')">
                   <div style="display:flex;align-items:center;gap:10px">
-                    <span class="p4dd-dot" style="background:#4EA8C9"></span>
+                    <span class="p4dd-dot" style="background:var(--blue)"></span>
                     <span>Regime Score</span>
                   </div>
                   <span class="p4dd-check">✓</span>
                 </div>
                 <div class="p4dd-item" :class="{ on: selectedChart === 'momentum' }" @click.stop="selectChart('momentum')">
                   <div style="display:flex;align-items:center;gap:10px">
-                    <span class="p4dd-dot" style="background:#FFFFFF"></span>
+                    <span class="p4dd-dot" style="background:var(--ink)"></span>
                     <span>Foreign Momentum</span>
                   </div>
                   <span class="p4dd-check">✓</span>
                 </div>
                 <div class="p4dd-item" :class="{ on: selectedChart === 'stress' }" @click.stop="selectChart('stress')">
                   <div style="display:flex;align-items:center;gap:10px">
-                    <span class="p4dd-dot" style="background:#FFFFFF"></span>
+                    <span class="p4dd-dot" style="background:var(--ink)"></span>
                     <span>Market Stress Engine</span>
                   </div>
                   <span class="p4dd-check">✓</span>
@@ -158,10 +158,10 @@
 
             <!-- Score & Phase Label Moved Below Pivot to Prevent Needle Overlap -->
             <div class="text-center mt-1">
-              <div class="font-extrabold font-mono tracking-tight leading-none" style="font-size:22px" :style="{ color: fgColor }">
+              <div class="font-extrabold font-mono tracking-tight leading-none" style="font-size:22px" :style="{ color: fgTextColor }">
                 {{ currentFgScore }}
               </div>
-              <div class="font-bold tracking-widest uppercase mt-1" style="font-size:10.5px" :style="{ color: fgColor }">
+              <div class="font-bold tracking-widest uppercase mt-1" style="font-size:10.5px" :style="{ color: fgTextColor }">
                 {{ fgPhaseLabel }}
               </div>
             </div>
@@ -317,9 +317,11 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { useTemaTerang } from '@/Composables/useTemaTerang';
 import VueApexCharts from 'vue3-apexcharts';
 import { CHARTS } from './MockDataPanel567.js';
 
+const { terang, warna } = useTemaTerang();
 const props = defineProps({
   macroCycle: { type: Object, default: null },
   fearGreed: { type: Object, default: null },
@@ -352,10 +354,10 @@ const selectedChartLabel = computed(() => {
 });
 
 const chartColor = computed(() => {
-  if (selectedChart.value === 'regime') return '#4EA8C9';
-  if (selectedChart.value === 'momentum') return '#FFFFFF';
-  if (selectedChart.value === 'stress') return '#FFFFFF';
-  return '#FFFFFF';
+  if (selectedChart.value === 'regime') return warna('#4EA8C9');
+  if (selectedChart.value === 'momentum') return warna('#FFFFFF');
+  if (selectedChart.value === 'stress') return warna('#FFFFFF');
+  return warna('#FFFFFF');
 });
 
 const sourceDesc = computed(() => {
@@ -510,19 +512,19 @@ const chartOptions = computed(() => ({
     animations: { enabled: false },
   },
   colors: selectedChart.value === 'regime'
-    ? ['#4EA8C9']
+    ? [warna('#4EA8C9')]
     : (selectedChart.value === 'momentum'
-      ? ['#FFFFFF', '#35D68F', '#F2596E']
-      : ['#FFFFFF', '#35D68F', '#F2596E']),
+      ? ['#FFFFFF', '#35D68F', '#F2596E'].map(warna)
+      : ['#FFFFFF', '#35D68F', '#F2596E'].map(warna)),
   annotations: {
     yaxes: [
       {
         y: 50,
-        borderColor: '#4b5563',
+        borderColor: terang.value ? '#93A397' : '#4b5563',
         strokeDashArray: 4,
         label: {
           text: 'Neutral (50)',
-          style: { color: '#9ca3af', background: '#1f2937' }
+          style: terang.value ? { color: '#536157', background: '#F0F4F0' } : { color: '#9ca3af', background: '#1f2937' }
         }
       }
     ]
@@ -536,7 +538,7 @@ const chartOptions = computed(() => ({
   xaxis: {
     type: 'datetime',
     labels: {
-      style: { colors: '#9ca3af' },
+      style: { colors: terang.value ? '#536157' : '#9ca3af' },
       datetimeUTC: false,
       datetimeFormatter: {
         year: 'yyyy',
@@ -556,11 +558,11 @@ const chartOptions = computed(() => ({
       align: 'left',
       offsetX: -10,
       formatter: (val) => Math.round(val),
-      style: { colors: '#9ca3af' }
+      style: { colors: terang.value ? '#536157' : '#9ca3af' }
     }
   },
   grid: {
-    borderColor: '#2E2E2E',
+    borderColor: terang.value ? '#D3DDD4' : '#2E2E2E',
     strokeDashArray: 4,
     xaxis: { lines: { show: false } },
     yaxis: { lines: { show: true } },
@@ -568,7 +570,7 @@ const chartOptions = computed(() => ({
   },
   legend: { show: false },
   tooltip: {
-    theme: 'dark',
+    theme: terang.value ? 'light' : 'dark',
     x: { format: 'dd MMM yyyy' },
     y: { formatter: (val) => typeof val === 'number' ? val.toFixed(1) : val }
   }
@@ -624,17 +626,17 @@ const endValues = computed(() => {
 
   if (selectedChart.value === 'momentum') {
     return [
-      { label: 'Flow Momentum', value: (last.flow_momentum_v2_score ?? 50).toFixed(1), color: '#FFFFFF' },
-      { label: 'Flow Exhaustion', value: (last.flow_exhaustion_score ?? 20).toFixed(1), color: '#35D68F' },
-      { label: 'Reversal Prob', value: (last.reversal_probability ?? 50).toFixed(1) + '%', color: '#F2596E' },
+      { label: 'Flow Momentum', value: (last.flow_momentum_v2_score ?? 50).toFixed(1), color: warna('#FFFFFF') },
+      { label: 'Flow Exhaustion', value: (last.flow_exhaustion_score ?? 20).toFixed(1), color: warna('#35D68F') },
+      { label: 'Reversal Prob', value: (last.reversal_probability ?? 50).toFixed(1) + '%', color: warna('#F2596E') },
     ];
   }
 
   if (selectedChart.value === 'stress') {
     return [
-      { label: 'Composite Stress', value: (last.market_stress_composite ?? 50).toFixed(1), color: '#FFFFFF' },
-      { label: 'Macro Stress', value: (last.macro_stress ?? 50).toFixed(1), color: '#35D68F' },
-      { label: 'Flow & Internal', value: (last.flow_internal_stress ?? 50).toFixed(1), color: '#F2596E' },
+      { label: 'Composite Stress', value: (last.market_stress_composite ?? 50).toFixed(1), color: warna('#FFFFFF') },
+      { label: 'Macro Stress', value: (last.macro_stress ?? 50).toFixed(1), color: warna('#35D68F') },
+      { label: 'Flow & Internal', value: (last.flow_internal_stress ?? 50).toFixed(1), color: warna('#F2596E') },
     ];
   }
 
@@ -681,6 +683,9 @@ const fgColor = computed(() => {
   return '#047857';
 });
 
+/* Jarum memakai warna busur. Angka dan labelnya digelapkan di tema terang. */
+const fgTextColor = computed(() => warna(fgColor.value));
+
 const macroZScore = computed(() => {
   return props.macroCycle?.score ?? -1.26;
 });
@@ -701,11 +706,11 @@ const macroPhaseName = computed(() => {
 
 const macroPhaseColor = computed(() => {
   const z = macroZScore.value;
-  if (z < -1.5) return '#3B82F6';
-  if (z < -0.5) return '#60A5FA';
-  if (z < 0.5) return '#F59E0B';
-  if (z < 1.5) return '#10B981';
-  return '#059669';
+  if (z < -1.5) return warna('#3B82F6');
+  if (z < -0.5) return warna('#60A5FA');
+  if (z < 0.5) return warna('#F59E0B');
+  if (z < 1.5) return warna('#10B981');
+  return warna('#059669');
 });
 
 const macroPhaseSince = computed(() => {
@@ -811,7 +816,7 @@ const macroChartOptions = computed(() => {
       toolbar: { show: false },
       background: 'transparent'
     },
-    theme: { mode: 'dark' },
+    theme: { mode: terang.value ? 'light' : 'dark' },
     stroke: { width: [0, 2.5], curve: 'smooth' },
     plotOptions: {
       bar: {
@@ -819,7 +824,7 @@ const macroChartOptions = computed(() => {
           ranges: [
             { from: -3, to: -1.0, color: '#2563EB' },
             { from: -1.0, to: 0, color: '#38BDF8' },
-            { from: 0, to: 0.5, color: '#FACC15' },
+            { from: 0, to: 0.5, color: terang.value ? '#CA8A04' : '#FACC15' },
             { from: 0.5, to: 1.2, color: '#F97316' },
             { from: 1.2, to: 3, color: '#EF4444' }
           ]
@@ -827,7 +832,7 @@ const macroChartOptions = computed(() => {
         columnWidth: '80%'
       }
     },
-    colors: ['#3B82F6', '#9CA3AF'],
+    colors: ['#3B82F6', terang.value ? '#536157' : '#9CA3AF'],
     xaxis: {
       type: 'category',
       labels: { show: false },
@@ -836,9 +841,9 @@ const macroChartOptions = computed(() => {
     },
     yaxis: [
       {
-        title: { text: 'Skor-Z', style: { color: '#9CA3AF', fontSize: '10px' } },
+        title: { text: 'Skor-Z', style: { color: terang.value ? '#536157' : '#9CA3AF', fontSize: '10px' } },
         labels: {
-          style: { colors: '#9CA3AF', fontSize: '10px' },
+          style: { colors: terang.value ? '#536157' : '#9CA3AF', fontSize: '10px' },
           formatter: (val) => typeof val === 'number' ? (val >= 0 ? '+' : '') + val.toFixed(1) : val
         },
         min: -3,
@@ -849,10 +854,10 @@ const macroChartOptions = computed(() => {
         show: false
       }
     ],
-    grid: { borderColor: '#1F2937', strokeDashArray: 3 },
+    grid: { borderColor: terang.value ? '#D3DDD4' : '#1F2937', strokeDashArray: 3 },
     legend: { show: false },
     tooltip: {
-      theme: 'dark',
+      theme: terang.value ? 'light' : 'dark',
       y: {
         formatter: function(val, { seriesIndex }) {
           if (seriesIndex === 1) return Math.round(val).toLocaleString('id-ID') + ' pts';

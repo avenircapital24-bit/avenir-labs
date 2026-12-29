@@ -166,7 +166,7 @@
                   <td class="text-center idx-cell">{{ idx + 1 }}</td>
                   <td>
                     <div class="flex items-center gap-2.5">
-                      <div class="w-7 h-7 rounded bg-[#1e2722] border border-[#2a3a31] flex items-center justify-center overflow-hidden shrink-0">
+                      <div class="w-7 h-7 rounded bg-[var(--card2)] border border-[var(--line2)] flex items-center justify-center overflow-hidden shrink-0">
                         <img 
                           v-if="!failedLogos[stk.code]"
                           :src="getStockLogo(stk.code)" 
@@ -174,7 +174,7 @@
                           class="w-full h-full object-contain p-0.5"
                           @error="failedLogos[stk.code] = true"
                         />
-                        <span v-else class="text-[10px] font-bold text-[#35D68F]">
+                        <span v-else class="text-[10px] font-bold text-[var(--green)]">
                           {{ (stk.code || stk.name).slice(0, 2) }}
                         </span>
                       </div>
@@ -195,7 +195,7 @@
                     Rp {{ formatNum(stk.mcap || stk.marketCap || 0) }} T
                   </td>
                   <td class="text-right font-mono font-bold text-[12px] whitespace-nowrap">
-                    <span :class="stk.wret >= 0 ? 'text-[#35D68F]' : 'text-[#F2596E]'">
+                    <span :class="stk.wret >= 0 ? 'text-[var(--green)]' : 'text-[var(--red)]'">
                       {{ stk.wret >= 0 ? '+' : '' }}{{ (stk.wret || 0).toFixed(2) }}%
                     </span>
                   </td>
@@ -629,7 +629,7 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
 <style scoped>
 .chd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .chd .t { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); font-weight: 700; }
-.chd .t b { color: #888888; font-weight: 700; margin-right: 5px; }
+.chd .t b { color: var(--muted); font-weight: 700; margin-right: 5px; }
 .stmap-wrap { position: relative; }
 .sub-desc { color: var(--faint); font-weight: 400; text-transform: none; letter-spacing: 0; }
 
@@ -784,8 +784,8 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
 .scale { display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 700; color: var(--muted); margin: 0 0 12px; font-family: var(--mono); }
 .scale-labels { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; }
 .scale-bar { display: flex; height: 10px; width: 100%; border-radius: 4px; overflow: hidden; }
-.breadth-down { color: #F2596E; white-space: nowrap; }
-.breadth-up { color: #35D68F; white-space: nowrap; }
+.breadth-down { color: var(--red); white-space: nowrap; }
+.breadth-up { color: var(--green); white-space: nowrap; }
 .breadth-flat { font-size: 10.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
 
 @media (max-width: 768px) {

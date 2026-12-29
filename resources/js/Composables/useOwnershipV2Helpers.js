@@ -2,15 +2,16 @@
  * Shared formatting and normalization helpers for Ownership Intelligence V2.
  */
 
+/* Nilainya diambil dari public/css/ownership-v2.css, jadi ikut tema terang dan gelap. */
 export const OI_COLORS = {
-  green: '#35D68F',
-  red: '#F2596E',
-  amber: '#E9B44C',
-  blue: '#4EA8C9',
-  muted: '#5A7268',
-  text: '#E6EFE9',
-  line: '#1D2E26',
-  wheel: ['#35D68F', '#4EA8C9', '#9b6cff', '#E9B44C', '#2dd4bf', '#F2596E', '#8fa39b'],
+  green: 'var(--green)',
+  red: 'var(--red)',
+  amber: 'var(--amber)',
+  blue: 'var(--blue)',
+  muted: 'var(--faint)',
+  text: 'var(--ink)',
+  line: 'var(--line)',
+  wheel: ['var(--green)', 'var(--blue)', 'var(--violet)', 'var(--amber)', 'var(--teal)', 'var(--red)', 'var(--muted)'],
 };
 
 export const INST_CLASSES = [
@@ -964,14 +965,14 @@ export function syncManagementFromLbre(lbreData, historyData = null) {
 export const PF_COLORS = ['#5B8DEF', '#3DC9E0', '#8BD94A', '#F2C94C', '#F2994A', '#B589F5', '#2BD4B0', '#E8742C'];
 
 export const JENIS_COLORS = {
-  Signifikan: '#C9A227',
-  Relasi: '#7C7C76',
-  'Klaim sumber': '#B589F5',
-  Terkendali: '#46C46E',
-  'Diduga afiliasi': '#E0973E',
-  Minor: '#5B8DEF',
-  Minoritas: '#5B8DEF',
-  Manual: '#6BB6FF',
+  Signifikan: 'var(--oi-emas)',
+  Relasi: 'var(--oi-netral)',
+  'Klaim sumber': 'var(--oi-ungu)',
+  Terkendali: 'var(--oi-naik)',
+  'Diduga afiliasi': 'var(--oi-afiliasi)',
+  Minor: 'var(--oi-biru)',
+  Minoritas: 'var(--oi-biru)',
+  Manual: 'var(--oi-manual)',
 };
 
 function parsePfPct(x) {

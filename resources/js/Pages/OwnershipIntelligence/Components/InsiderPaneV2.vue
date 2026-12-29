@@ -426,7 +426,7 @@ const activeCardHistorySvg = computed(() => {
           <span class="k">Source</span>
           <span class="v">{{ r.sumber === 'idx' ? 'Laporan IDX' : `KSEI ${r.sumber}` }}</span>
         </div>
-        <div v-if="r.pdfUrl" class="insRow2" style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,0.08);">
+        <div v-if="r.pdfUrl" class="insRow2" style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--oi-grid);">
           <span class="k">Dokumen</span>
           <a :href="r.pdfUrl" target="_blank" rel="noopener noreferrer" class="pdfBadge" @click.stop>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 3px;">
@@ -509,21 +509,21 @@ const activeCardHistorySvg = computed(() => {
                 :x2="activeCardHistorySvg.W - activeCardHistorySvg.right"
                 :y1="g.y"
                 :y2="g.y"
-                stroke="rgba(255,255,255,0.07)"
+                stroke="var(--oi-grid)"
                 stroke-dasharray="2 3"
               />
               <text
                 :x="activeCardHistorySvg.left - 6"
                 :y="g.y + 3"
                 text-anchor="end"
-                fill="#7d8f86"
+                fill="var(--oi-sumbu)"
                 font-size="9.5"
                 class="num"
               >{{ g.label }}</text>
             </g>
             <path :d="activeCardHistorySvg.linePath" fill="none" :stroke="activeCardHistorySvg.color" stroke-width="2.2" />
             <g v-for="(c, ci) in activeCardHistorySvg.coords" :key="ci">
-              <circle :cx="c.x" :cy="c.y" r="3.5" :fill="activeCardHistorySvg.color" stroke="#070E0B" stroke-width="1.5">
+              <circle :cx="c.x" :cy="c.y" r="3.5" :fill="activeCardHistorySvg.color" stroke="var(--oi-sekat)" stroke-width="1.5">
                 <title>{{ c.label }}: {{ fmtPct(c.val) }}</title>
               </circle>
               <text
@@ -531,7 +531,7 @@ const activeCardHistorySvg = computed(() => {
                 :x="c.x"
                 :y="activeCardHistorySvg.H - 8"
                 :text-anchor="ci === 0 ? 'start' : ci === activeCardHistorySvg.coords.length - 1 ? 'end' : 'middle'"
-                fill="#7d8f86"
+                fill="var(--oi-sumbu)"
                 font-size="9"
                 class="num"
               >{{ c.label }}</text>
@@ -542,7 +542,7 @@ const activeCardHistorySvg = computed(() => {
           Taksiran nilai memakai harga penutupan (T-2 untuk KSEI) dan mengasumsikan seluruh perubahan terjadi di harga itu.
         </div>
         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px;">
-          <a v-if="activeCard.pdfUrl" :href="activeCard.pdfUrl" target="_blank" rel="noopener noreferrer" class="btn" style="background: rgba(53, 214, 143, 0.15); color: #35D68F; border: 1px solid rgba(53, 214, 143, 0.4);">
+          <a v-if="activeCard.pdfUrl" :href="activeCard.pdfUrl" target="_blank" rel="noopener noreferrer" class="btn" style="background: rgba(53, 214, 143, 0.15); color: var(--green); border: 1px solid rgba(53, 214, 143, 0.4);">
             Unduh / Buka PDF ↗
           </a>
           <button type="button" class="btn green" @click="jumpToIssuer(activeCard.ticker)">
@@ -560,7 +560,7 @@ const activeCardHistorySvg = computed(() => {
   align-items: center;
   font-size: 11px;
   font-weight: 600;
-  color: #35D68F;
+  color: var(--green);
   background: rgba(53, 214, 143, 0.12);
   border: 1px solid rgba(53, 214, 143, 0.3);
   padding: 2px 7px;
@@ -570,8 +570,8 @@ const activeCardHistorySvg = computed(() => {
 }
 .pdfBadge:hover {
   background: rgba(53, 214, 143, 0.22);
-  border-color: #35D68F;
-  color: #fff;
+  border-color: var(--green);
+  color: var(--oi-teks);
 }
 </style>
 
