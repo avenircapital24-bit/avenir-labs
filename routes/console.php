@@ -8,8 +8,10 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// 1. Cronjob Berita RSS (AKTIF - Hanya Berita yang Menggunakan API Eksternal)
-Schedule::command('news:fetch-rss')->everyFifteenMinutes();
+// 1. Cronjob Berita RSS (NONAKTIF default — aktifkan hanya jika NEWS_RSS_ENABLED=true)
+if (config('services.news.rss_enabled', false)) {
+    Schedule::command('news:fetch-rss')->everyFifteenMinutes();
+}
 
 // -----------------------------------------------------------------------------
 // CATATAN PENTING & ATURAN PLATFORM:

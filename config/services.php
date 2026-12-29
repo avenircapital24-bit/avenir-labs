@@ -107,6 +107,10 @@ return [
         'key' => env('FRED_API_KEY'),
     ],
 
+    'news' => [
+        'rss_enabled' => (bool) env('NEWS_RSS_ENABLED', false),
+    ],
+
     'bps' => [
         'key' => env('BPS_API_KEY'),
     ],
