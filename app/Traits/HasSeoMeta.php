@@ -136,6 +136,38 @@ trait HasSeoMeta
         return array_replace($tersimpan, array_intersect_key($dasar, array_flip(['image', 'datePublished', 'dateModified', 'mainEntityOfPage', 'author', 'publisher', 'isAccessibleForFree', 'hasPart'])));
     }
 
+    public function generateBreadcrumbSchema(): array
+    {
+        $table = method_exists($this, 'getTable') ? $this->getTable() : '';
+        $sectionName = $table === 'news' ? 'Berita Pasar' : ($table === 'articles' ? 'Artikel & Insight' : 'Katalog Riset');
+        $sectionUrl = $table === 'news' ? 'https://researchavenir.com/news' : ($table === 'articles' ? 'https://researchavenir.com/artikel' : 'https://researchavenir.com/katalog');
+
+        return [
+            '@context' => 'https://schema.org',
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => [
+                [
+                    '@type' => 'ListItem',
+                    'position' => 1,
+                    'name' => 'Beranda',
+                    'item' => 'https://researchavenir.com/',
+                ],
+                [
+                    '@type' => 'ListItem',
+                    'position' => 2,
+                    'name' => $sectionName,
+                    'item' => $sectionUrl,
+                ],
+                [
+                    '@type' => 'ListItem',
+                    'position' => 3,
+                    'name' => $this->resolved_seo_title,
+                    'item' => $this->resolved_canonical_url,
+                ],
+            ],
+        ];
+    }
+
     /**
      * Generate Google Search Console compliant JSON-LD Structured Data.
      */
@@ -161,59 +193,28 @@ trait HasSeoMeta
         $datePublished = isset($this->published_at) && $this->published_at ? \Carbon\Carbon::parse($this->published_at)->toIso8601String() : ($this->created_at ? $this->created_at->toIso8601String() : now()->toIso8601String());
         $dateModified = isset($this->updated_at) && $this->updated_at ? $this->updated_at->toIso8601String() : $datePublished;
 
-        $table = method_exists($this, 'getTable') ? $this->getTable() : '';
-        $sectionName = $table === 'news' ? 'Berita Pasar' : ($table === 'articles' ? 'Artikel & Insight' : 'Katalog Riset');
-        $sectionUrl = $table === 'news' ? 'https://researchavenir.com/news' : ($table === 'articles' ? 'https://researchavenir.com/artikel' : 'https://researchavenir.com/katalog');
-
         return [
             '@context' => 'https://schema.org',
-            '@graph' => [
-                [
-                    '@type' => $this->resolved_schema_type,
-                    'headline' => $this->resolved_seo_title,
-                    'description' => $this->resolved_meta_description,
-                    'image' => [$this->resolved_og_image],
-                    'datePublished' => $datePublished,
-                    'dateModified' => $dateModified,
-                    'mainEntityOfPage' => [
-                        '@type' => 'WebPage',
-                        '@id' => $this->resolved_canonical_url,
-                    ],
-                    'author' => [
-                        '@type' => 'Person',
-                        'name' => $authorName,
-                    ],
-                    'publisher' => [
-                        '@type' => 'Organization',
-                        'name' => 'Avenir Research',
-                        'logo' => [
-                            '@type' => 'ImageObject',
-                            'url' => url('/favicon.png'),
-                        ],
-                    ],
-                ],
-                [
-                    '@type' => 'BreadcrumbList',
-                    'itemListElement' => [
-                        [
-                            '@type' => 'ListItem',
-                            'position' => 1,
-                            'name' => 'Beranda',
-                            'item' => 'https://researchavenir.com/',
-                        ],
-                        [
-                            '@type' => 'ListItem',
-                            'position' => 2,
-                            'name' => $sectionName,
-                            'item' => $sectionUrl,
-                        ],
-                        [
-                            '@type' => 'ListItem',
-                            'position' => 3,
-                            'name' => $this->resolved_seo_title,
-                            'item' => $this->resolved_canonical_url,
-                        ],
-                    ],
+            '@type' => $this->resolved_schema_type,
+            'headline' => $this->resolved_seo_title,
+            'description' => $this->resolved_meta_description,
+            'image' => [$this->resolved_og_image],
+            'datePublished' => $datePublished,
+            'dateModified' => $dateModified,
+            'mainEntityOfPage' => [
+                '@type' => 'WebPage',
+                '@id' => $this->resolved_canonical_url,
+            ],
+            'author' => [
+                '@type' => 'Person',
+                'name' => $authorName,
+            ],
+            'publisher' => [
+                '@type' => 'Organization',
+                'name' => 'Avenir Research',
+                'logo' => [
+                    '@type' => 'ImageObject',
+                    'url' => url('/favicon.png'),
                 ],
             ],
         ];

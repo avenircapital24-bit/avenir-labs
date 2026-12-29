@@ -451,7 +451,7 @@ class HomeController extends Controller
                         'og_description' => $research->resolved_og_description,
                         'image' => $research->resolved_og_image,
                         'type' => 'article',
-                        'json_ld' => $research->generateJsonLdSchema(),
+                        'json_ld' => ['@context' => 'https://schema.org', '@graph' => [$research->generateJsonLdSchema(), $research->generateBreadcrumbSchema()]],
                     ]
                 ]);
     }
@@ -724,7 +724,7 @@ class HomeController extends Controller
                         'og_description' => $article->resolved_og_description,
                         'image' => $article->resolved_og_image,
                         'type' => 'article',
-                        'json_ld' => $article->generateJsonLdSchema(),
+                        'json_ld' => ['@context' => 'https://schema.org', '@graph' => [$article->generateJsonLdSchema(), $article->generateBreadcrumbSchema()]],
                     ]
                 ]);
     }
@@ -1079,7 +1079,7 @@ class HomeController extends Controller
                         'og_description' => $news->resolved_og_description,
                         'image' => $news->resolved_og_image,
                         'type' => 'article',
-                        'json_ld' => $news->generateJsonLdSchema(),
+                        'json_ld' => ['@context' => 'https://schema.org', '@graph' => [$news->generateJsonLdSchema(), $news->generateBreadcrumbSchema()]],
                     ]
                 ]);
     }
