@@ -1942,6 +1942,7 @@ class McpSseController extends Controller
             }
             $exists = $diskPath && File::exists($diskPath);
             $sizeKb = $exists ? round(File::size($diskPath) / 1024, 2) : null;
+            $hasIdxPattern = (bool) preg_match('/FinancialStatement-(\d{4})-(I|II|III|IV|1|2|3|4|TAHUNAN|FY)-([A-Z0-9]+)\.xlsx/i', (string) $r->filename);
 
             $docs[] = [
                 'id' => (int)$r->id,
@@ -1950,6 +1951,7 @@ class McpSseController extends Controller
                 'status' => $r->status,
                 'total_records' => $r->total_records,
                 'file_exists' => $exists,
+                'resolvable_on_demand' => $exists || $hasIdxPattern,
                 'file_size_kb' => $sizeKb,
                 'uploaded_at' => (string)$r->created_at,
                 'log_message' => $r->log_message,
@@ -1996,26 +1998,14 @@ class McpSseController extends Controller
             ];
         }
 
-        $fullPath = null;
-        if ($upload->file_path) {
-            $candidatePaths = [
-                Storage::disk('local')->path($upload->file_path),
-                storage_path('app/' . $upload->file_path),
-                storage_path('app/private/' . $upload->file_path),
-                base_path($upload->file_path),
-            ];
-            foreach ($candidatePaths as $cp) {
-                if (File::exists($cp)) {
-                    $fullPath = $cp;
-                    break;
-                }
-            }
-        }
+        $resolved = $this->resolveRawFinancialDocumentPath($upload);
+        $fullPath = $resolved['path'] ?? null;
+        $resolvedSource = $resolved['source'] ?? 'none';
 
         if (!$fullPath || !File::exists($fullPath)) {
             return [
                 'status' => 'error',
-                'message' => "File mentah '{$upload->filename}' (ID {$upload->id}) tercatat di database namun file fisiknya tidak ditemukan di storage server."
+                'message' => "File mentah '{$upload->filename}' (ID {$upload->id}) tidak ditemukan di storage lokal, R2, maupun fallback IDX."
             ];
         }
 
@@ -2122,6 +2112,7 @@ class McpSseController extends Controller
                 'status' => 'success',
                 'document_id' => (int)$upload->id,
                 'filename' => $upload->filename,
+                'source' => $resolvedSource,
                 'file_type' => $ext,
                 'available_sheets' => $sheetNames,
                 'active_sheet' => $targetSheetName,
@@ -2130,7 +2121,7 @@ class McpSseController extends Controller
                 'header_row' => $headerRow,
                 'rows_returned' => count($cleanRows),
                 'rows' => array_slice($cleanRows, 0, $maxRows),
-                'audit_note' => "Data mentah sel dibaca langsung dari file Excel asli sheet '{$targetSheetName}'. Anda dapat memeriksa nama akun akuntansi, nomor baris, dan nilai numerik asli."
+                'audit_note' => "Data mentah sel dibaca langsung dari file Excel asli ({$resolvedSource}) sheet '{$targetSheetName}'. Anda dapat memeriksa nama akun akuntansi, nomor baris, dan nilai numerik asli."
             ];
         } catch (\Throwable $e) {
             return [
@@ -2138,6 +2129,131 @@ class McpSseController extends Controller
                 'message' => "Gagal membaca isi file spreadsheet: " . $e->getMessage()
             ];
         }
+    }
+
+    /**
+     * Resolve raw XBRL/Excel file path on-demand: local storage -> /tmp cache -> R2 (s3) -> IDX official URL (plus ZIP extraction).
+     */
+    private function resolveRawFinancialDocumentPath(object $upload): array
+    {
+        $cacheDir = sys_get_temp_dir() . '/mcp_raw_cache';
+        if (!is_dir($cacheDir)) {
+            @mkdir($cacheDir, 0775, true);
+        }
+        foreach (glob($cacheDir . '/*') ?: [] as $old) {
+            if (is_file($old) && filemtime($old) < (time() - 3600)) {
+                @unlink($old);
+            }
+        }
+
+        $extractIfZip = function (string $filePath) use ($cacheDir, $upload): ?string {
+            $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+            if ($ext !== 'zip') {
+                return $filePath;
+            }
+            if (!class_exists(\ZipArchive::class)) {
+                return null;
+            }
+            $zip = new \ZipArchive();
+            if ($zip->open($filePath) !== true) {
+                return null;
+            }
+            $extracted = null;
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $name = $zip->getNameIndex($i);
+                if (preg_match('/\.(xlsx|xls|xlsm|xml|json)$/i', (string) $name)) {
+                    $dest = $cacheDir . '/u' . $upload->id . '_' . basename((string) $name);
+                    $stream = $zip->getStream($name);
+                    if ($stream) {
+                        file_put_contents($dest, stream_get_contents($stream));
+                        fclose($stream);
+                        $extracted = $dest;
+                        break;
+                    }
+                }
+            }
+            $zip->close();
+            return $extracted;
+        };
+
+        // 1. Local storage
+        if (!empty($upload->file_path)) {
+            $candidates = [
+                Storage::disk('local')->path($upload->file_path),
+                storage_path('app/' . $upload->file_path),
+                storage_path('app/private/' . $upload->file_path),
+                base_path($upload->file_path),
+            ];
+            foreach ($candidates as $cp) {
+                if (File::exists($cp)) {
+                    $ready = $extractIfZip($cp);
+                    if ($ready && File::exists($ready)) {
+                        return ['path' => $ready, 'source' => 'local'];
+                    }
+                }
+            }
+        }
+
+        // 2. Short-lived /tmp cache (valid 1 hour)
+        $safeBase = preg_replace('/[^A-Za-z0-9._-]/', '_', (string) $upload->filename);
+        $cachedPath = $cacheDir . '/u' . $upload->id . '_' . $safeBase;
+        if (is_file($cachedPath) && filesize($cachedPath) > 1024 && filemtime($cachedPath) >= (time() - 3600)) {
+            return ['path' => $cachedPath, 'source' => 'tmp_cache'];
+        }
+
+        // 3. Cloudflare R2 (s3) direct object
+        if (!empty($upload->file_path)) {
+            try {
+                $s3 = Storage::disk('s3');
+                $r2Keys = array_unique([
+                    ltrim((string) $upload->file_path, '/'),
+                    'financial-ratios-uploads/' . basename((string) $upload->file_path),
+                ]);
+                foreach ($r2Keys as $r2Key) {
+                    if ($s3->exists($r2Key)) {
+                        $tmpR2 = $cacheDir . '/r2_' . $upload->id . '_' . basename($r2Key);
+                        file_put_contents($tmpR2, $s3->get($r2Key));
+                        $ready = $extractIfZip($tmpR2);
+                        if ($ready && is_file($ready) && filesize($ready) > 1024) {
+                            if ($ready !== $tmpR2) {
+                                @unlink($tmpR2);
+                            }
+                            if ($ready !== $cachedPath) {
+                                @copy($ready, $cachedPath);
+                            }
+                            return ['path' => $cachedPath, 'source' => 'cloudflare_r2'];
+                        }
+                        @unlink($tmpR2);
+                    }
+                }
+            } catch (\Throwable) {
+                // Continue to IDX fallback
+            }
+        }
+
+        // 4. IDX official XBRL fallback (FinancialStatement-YYYY-Q-TICKER.xlsx)
+        if (preg_match('/FinancialStatement-(\d{4})-(I|II|III|IV|1|2|3|4|TAHUNAN|FY)-([A-Z0-9]+)\.xlsx/i', (string) $upload->filename, $m)) {
+            $year = $m[1];
+            $qRaw = strtoupper($m[2]);
+            $ticker = strtoupper($m[3]);
+            $twMap = ['I' => 'TW1', '1' => 'TW1', 'II' => 'TW2', '2' => 'TW2', 'III' => 'TW3', '3' => 'TW3', 'IV' => 'Audit', '4' => 'Audit', 'TAHUNAN' => 'Audit', 'FY' => 'Audit'];
+            $tw = $twMap[$qRaw] ?? 'TW3';
+            $idxUrl = "https://idx.id/Portals/0/StaticData/ListedCompanies/Corporate_Actions/New_Info_JSX/Jenis_Informasi/01_Laporan_Keuangan/02_Soft_Copy_Laporan_Keuangan/Laporan%20Keuangan%20Tahun%20{$year}/{$tw}/{$ticker}/" . rawurlencode((string) $upload->filename);
+
+            try {
+                $resp = \Illuminate\Support\Facades\Http::withHeaders([
+                    'User-Agent' => 'Mozilla/5.0',
+                ])->timeout(20)->get($idxUrl);
+                if ($resp->successful() && strlen($resp->body()) > 2048 && str_starts_with($resp->body(), 'PK')) {
+                    file_put_contents($cachedPath, $resp->body());
+                    return ['path' => $cachedPath, 'source' => 'idx_official'];
+                }
+            } catch (\Throwable) {
+                // Ignore
+            }
+        }
+
+        return ['path' => null, 'source' => 'none'];
     }
     /**
      * Tool: Membaca file Excel asli (.xlsx / zip) laporan keuangan IDX secara langsung
