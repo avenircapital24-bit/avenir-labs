@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 const kode = readFileSync(new URL('../resources/js/terminal/avenir-terminal-engine.js', import.meta.url), 'utf8');
 const awal = kode.indexOf('function nomorKuartal('), akhir = kode.indexOf('function getOrBuildFinData(', awal);
 const y0 = kode.indexOf('function setahunLalu('), y1 = kode.indexOf('const finLast=', y0), f0 = kode.indexOf('function fnYoY('), f1 = kode.indexOf('function drawFundAnalysis(', f0);
-const { nomorKuartal, ttmPada, ttmSum, tanpaTaksiran, calcYoYSeries, fnYoY, fnQoQ } = new Function(kode.slice(awal, akhir) + kode.slice(y0, y1) + kode.slice(f0, f1)
-  + ';return { nomorKuartal, ttmPada, ttmSum, tanpaTaksiran, calcYoYSeries, fnYoY, fnQoQ };')();
+const { nomorKuartal, ttmPada, ttmSum, tanpaTaksiran, ebitdaTaksiran, calcYoYSeries, fnYoY, fnQoQ } = new Function(kode.slice(awal, akhir) + kode.slice(y0, y1) + kode.slice(f0, f1)
+  + ';return { nomorKuartal, ttmPada, ttmSum, tanpaTaksiran, ebitdaTaksiran, calcYoYSeries, fnYoY, fnQoQ };')();
 
 const lengkap = { labels: ['25 Q1', '25 Q2', '25 Q3', '25 Q4', '26 Q1'] }, bolong = { labels: ['25 Q1', '25 Q2', '25 Q3', '25 Q4', '26 Q2'] };
 assert.equal(nomorKuartal(lengkap, 0), 101); assert.equal(nomorKuartal({ labels: ['1Q26'] }, 0), 105); assert.equal(nomorKuartal({ labels: ['Q4 2025'] }, 0), 104);
@@ -30,4 +30,9 @@ assert.equal(fnYoY([10, 20, 3, 4, 30], 4, bolong), 50); assert.equal(fnQoQ([10, 
 const lama = tanpaTaksiran({ ...bolong, ni: [1, 2, 3, 4, 5], eps: [4, 6, 8, 10, 20], per: [1, 2, 3, 4, 5], pbv: [1, 1, 1, 1, 1] });
 assert.deepEqual([lama.eps, lama.per, lama.pbv], [[null, null, null, 10, null], [null, null, null, 4, null], [1, 1, 1, 1, 1]]);
 assert.deepEqual(tanpaTaksiran({ ...lengkap, ttm_asli: true, ni: [1, 2, 3, 4, 5], eps: [4, 6, 8, 10, 20] }).eps, [4, 6, 8, 10, 20]);
+
+// EBITDA: pembagian rata saling meniadakan hanya kalau empat kuartalnya satu tahun buku
+const e = { ...lengkap, ebitda_taksiran: [1, 1, 1, 1, null] };
+assert.deepEqual([0, 3, 4].map(k => ebitdaTaksiran(e, k)), [1, 1, null]); assert.deepEqual([3, 4].map(k => ebitdaTaksiran(e, k, true)), [null, 1]);
+assert.equal(ebitdaTaksiran({ ...lengkap, ebitda_taksiran: [2, null, null, null, null] }, 3, true), 2); assert.equal(ebitdaTaksiran(lengkap, 3), null);
 console.log('terminal-ttm: lolos');

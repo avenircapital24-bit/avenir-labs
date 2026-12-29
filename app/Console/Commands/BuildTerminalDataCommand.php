@@ -802,6 +802,41 @@ class BuildTerminalDataCommand extends Command
         }
     }
 
+    /**
+     * Pemeriksa: apakah penyusutan satu kuartal benar-benar ada di laporannya (dan di laporan sebelumnya, karena angkanya kumulatif).
+     * Dibuat sebelum penyusutan yang kosong dibagi rata.
+     */
+    private function penyusutanAsli(array $qByYear, array $annByYear): \Closure
+    {
+        $ada = $lepas = [];
+        foreach ($qByYear as $y => $kuartal) {
+            foreach (\App\Services\FinancialScalingService::POS_PENYUSUTAN as $pos) {
+                foreach ([1, 2, 3, 4] as $q) {
+                    if (($kuartal[$q]->$pos ?? null) !== null || ($q === 4 && ($annByYear[$y]->$pos ?? null) !== null)) {
+                        $ada[$y][$pos][$q] = true;
+                    }
+                    $lepas[$y][$q] = ($kuartal[$q]->data_source ?? '') === 'yfinance_tv';
+                }
+            }
+        }
+
+        return function (int $y, int $q) use ($ada, $lepas): bool {
+            $pos = $ada[$y] ?? [];
+            if (isset($pos['da_total'])) {
+                $pos = ['da_total' => $pos['da_total']];
+            } elseif (count($pos) > 1) {
+                unset($pos['depreciation']);
+            }
+            foreach ($pos as $kuartal) {
+                if (!isset($kuartal[$q]) || ($q > 1 && !$lepas[$y][$q] && !isset($kuartal[$q - 1]))) {
+                    return false;
+                }
+            }
+
+            return $pos !== [];
+        };
+    }
+
     private function adaPos(array $map, string $fld): bool
     {
         foreach ($map as $kuartal) {
@@ -911,6 +946,7 @@ class BuildTerminalDataCommand extends Command
         $op = [];
         $ebitda = [];
         $ebt = [];
+        $ebitdaTaksiran = [];
         $ni = [];
         $po = [];
         $as = [];
@@ -1034,6 +1070,8 @@ class BuildTerminalDataCommand extends Command
             'operating_cash_flow', 'investing_cash_flow', 
             'financing_cash_flow', 'capex', 'free_cash_flow'
         ];
+
+        $daAsli = $this->penyusutanAsli($qByYear, $annByYear);
 
         $standaloneMap = [];
         if ($isOriginallyUsd) {
@@ -1333,6 +1371,8 @@ class BuildTerminalDataCommand extends Command
             // Calculated standardized EBITDA first; reported only as fallback.
             $ebitdaNormalized = $ebitdaCalculated !== null ? $ebitdaCalculated : $ebitdaReported;
             $ebitdaVal = $ebitdaNormalized;
+            // 1 = penyusutannya dibagi rata dari laporan lain, 2 = penyusutannya tidak ada di laporan
+            $ebitdaTaksiran[] = $ebitdaCalculated === null ? null : ($daTotal === null ? 2 : ($daAsli((int) $f->year, $getQuarterNum($f)) ? null : 1));
             if ($ebitdaVal !== null) {
                 $qNum = $getQuarterNum($f);
                 $standaloneMap[$f->year][$qNum]['ebitda'] = $ebitdaVal;
@@ -1451,9 +1491,7 @@ class BuildTerminalDataCommand extends Command
                     }
                 }
             }
-            if (!$quarterPrice) {
-                $quarterPrice = (isset($f->price) && $f->price) ? (float)$f->price : ($latestPx ?: null);
-            }
+            // Tanpa harga pada kuartal itu, P/E dan P/BV-nya kosong, bukan memakai harga terakhir
             $pxArr[] = $quarterPrice;
         }
 
@@ -1730,6 +1768,7 @@ class BuildTerminalDataCommand extends Command
             'op_q' => array_values($op),
             'ebitda' => array_values($ebitda),
             'ebitda_q' => array_values($ebitda),
+            'ebitda_taksiran' => array_values($ebitdaTaksiran),
             'ebt' => array_values($ebt),
             'ebt_q' => array_values($ebt),
             'selling_expenses' => array_values($selling_expenses),

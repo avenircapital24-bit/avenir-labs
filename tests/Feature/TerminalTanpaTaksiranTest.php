@@ -9,7 +9,7 @@ use Tests\TestCase;
 /** Data Fundamental Terminal: kuartal tanpa laporan kosong, tidak diisi rata-rata atau angka satu kuartal yang disetahunkan. */
 class TerminalTanpaTaksiranTest extends TestCase
 {
-    private function susun(array $baris, array $xlsx = []): array
+    private function susun(array $baris, array $xlsx = [], ?array $harga = null): array
     {
         $this->mock(PembacaLaporan::class)->shouldReceive('ambil')->andReturn($xlsx);
         $kosong = array_fill_keys(['revenue', 'gross_profit', 'operating_profit', 'net_profit', 'net_profit_parent', 'profit_before_tax', 'da_total', 'depreciation', 'total_assets', 'total_liabilities',
@@ -23,7 +23,7 @@ class TerminalTanpaTaksiranTest extends TestCase
         $cmd = $this->app->make(BuildTerminalDataCommand::class);
         $iss = $ind = [];
         $m = new \ReflectionMethod($cmd, 'buildFundamentalDataForStock');
-        $args = ['UJIA', $stock, $item, collect(), 1000.0, 1e9, &$iss, &$ind, null];
+        $args = ['UJIA', $stock, $item, collect(), 1000.0, 1e9, &$iss, &$ind, $harga];
 
         return [$m->invokeArgs($cmd, $args), $iss[0]];
     }
@@ -77,5 +77,31 @@ class TerminalTanpaTaksiranTest extends TestCase
         $this->assertEquals([25.0, 87.5, 150.0], $d['po_yoy']);
         [$d] = $this->susun($lama, $xlsx(1000));
         $this->assertSame([null, null, null], $d['po_ttm'], 'ukuran yang beda tidak dicampur');
+    }
+
+    public function test_ebitda_yang_penyusutannya_dibagi_rata_ditandai(): void
+    {
+        $b = fn ($q, $da) => $this->laba(2025, $q, 10 * $q) + ['operating_profit' => 20.0 * $q, 'da_total' => $da];
+        [$d] = $this->susun([$b(1, null), $b(2, null), $b(3, null), $b(4, 40.0)]);
+        $this->assertEquals([30.0, 30.0, 30.0, 30.0], $d['ebitda']);
+        $this->assertSame([1, 1, 1, 1], $d['ebitda_taksiran']);
+        [$d] = $this->susun([$b(1, 5.0), $b(2, 11.0), $b(3, null), $b(4, 40.0)]);
+        $this->assertSame([null, null, 1, 1], $d['ebitda_taksiran']);
+        [$d] = $this->susun([$b(1, 5.0), $b(2, 11.0), $b(3, 20.0), $b(4, 40.0)]);
+        $this->assertSame([null, null, null, null], $d['ebitda_taksiran']);
+        [$d] = $this->susun([$b(1, null), $b(2, null)]);
+        $this->assertEquals([20.0, 20.0], $d['ebitda']);
+        $this->assertSame([2, 2], $d['ebitda_taksiran'], 'tanpa penyusutan sama sekali');
+    }
+
+    public function test_kuartal_tanpa_harga_tidak_memakai_harga_terakhir(): void
+    {
+        $baris = [$this->laba(2025, 1, 10), $this->laba(2025, 2, 25), $this->laba(2025, 3, 45), $this->laba(2025, 4, 70), $this->laba(2026, 1, 12)];
+        [$d, $iss] = $this->susun($baris, [], ['dates' => ['2026-03-30'], 'close' => [720.0]]);
+        $this->assertSame([null, null, null, null], array_slice($d['px'], 0, 4));
+        $this->assertSame([null, null, null, null], array_slice($d['pbv'], 0, 4));
+        $this->assertEquals([null, null, null, null, 10.0], $d['per']);
+        $this->assertEquals(0.72, $d['pbv'][4]);
+        $this->assertNotNull($iss['per'], 'P/E hari ini tetap memakai harga terakhir');
     }
 }

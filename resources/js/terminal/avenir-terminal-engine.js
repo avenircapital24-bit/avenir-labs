@@ -1300,7 +1300,9 @@ function fetchRealFinancialsFor(code, callback) {
         const rev = qList.map(q => q.revenue != null ? Number(q.revenue) : null);
         const op = qList.map(q => q.operating_profit != null ? Number(q.operating_profit) : null);
         const ni = qList.map(q => q.net_profit != null ? Number(q.net_profit) : null);
-        const eps = qList.map(q => q.eps != null ? Number(q.eps) : null);
+        // EPS di laporan kuartalan dihitung sejak awal tahun, jadi yang cocok dengan label 12 bulan hanya EPS laporan tahunan
+        const tahunan = Object.values(data.annual || {}), epsTahunan = q => tahunan.find(a => a && a.year == q.year && a.data_source !== 'yfinance_tv')?.eps;
+        const eps = qList.map(q => /4/.test(q.quarter) && epsTahunan(q) != null ? Number(epsTahunan(q)) : null);
         const npm = qList.map(q => (q.revenue && q.net_profit) ? Math.round((Number(q.net_profit) / Number(q.revenue))*100 * 10)/10 : null);
         const as = qList.map(q => q.total_assets != null ? Number(q.total_assets) : null);
         const lb = qList.map(q => q.total_liabilities != null ? Number(q.total_liabilities) : null);
@@ -1316,7 +1318,7 @@ function fetchRealFinancialsFor(code, callback) {
         const ebt = qList.map(q => q.profit_before_tax != null ? Number(q.profit_before_tax) : null);
 
         const realObj = {
-          labels, rev, op, ni, eps, npm, as, lb, eq, cfo, cfi, cff, px, per, pbv, der, ebitda, ebt,
+          ttm_asli: true, labels, rev, op, ni, eps, npm, as, lb, eq, cfo, cfi, cff, px, per, pbv, der, ebitda, ebt,
           rev_q: rev, ebt_q: ebt, ni_q: ni, po_q: ni, ebitda_q: ebitda,
           roe: [], roa: [],
           qreal: true, real: true, note: 'Laporan Keuangan Real dari Database IDX/Sectors'
@@ -10374,7 +10376,6 @@ function drawValuation(code) {
             let dTs = Date.parse(D.dates[k]);
             if (!isNaN(dTs) && dTs >= t) { px = D.close[k]; break; }
           }
-          if (px == null && D.close && D.close.length) px = D.close[D.close.length - 1];
         }
         if (px != null) {
           periodPoints.push({
@@ -11183,6 +11184,12 @@ function tanpaTaksiran(Q) {
   Q._disaring = true;
   return Q;
 }
+/* EBITDA yang penyusutannya bukan dari laporan kuartal itu: 1 dibagi rata, 2 tidak ada. Setahun kalender penuh tidak terpengaruh pembagian rata. */
+function ebitdaTaksiran(Q, k, ttm) {
+  const t = Q?.ebitda_taksiran; if (!t) return null;
+  const isi = (ttm ? t.slice(Math.max(0, k - 3), k + 1) : [t[k]]).filter(Boolean);
+  return isi.includes(2) ? 2 : isi.length && !(ttm && nomorKuartal(Q, k) % 4 === 0) ? 1 : null;
+}
 function ttmSum(a, Q, jadi) {
   return (a || []).map((_, k) => ttmPada(Q, a, k, jadi));
 }
@@ -11261,6 +11268,7 @@ function drawIncome(code) {
   const F = getOrBuildFinData(code), cv = document.getElementById('isChart');
   const hd = document.getElementById('isHead'), nt = document.getElementById('isNote');
   if (!F || !cv) return;
+  const tanda = document.getElementById('isTaksiran'); if (tanda) tanda.hidden = true;
   if (F.empty || F.no_data || !F.labels || !F.labels.length) {
     FCH._is = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
@@ -11311,6 +11319,13 @@ function drawIncome(code) {
     { type: 'bar', data: a, color: 'rgba(62,201,143,.8)', name: M[0] },
     { type: 'line', data: yoy, color: '#e0a940', axis: 'y1', name: 'YoY' },
   ]);
+  const taksiran = a.map((v, k) => FCH.isM === 'ebitda_q' && v != null ? ebitdaTaksiran(F, k, isTTM) : null);
+  if (tanda) {
+    const daftar = n => F.labels.filter((_, k) => taksiran[k] === n).map(trQ).join(', '), rata = daftar(1), kosong = daftar(2);
+    tanda.hidden = !(rata || kosong);
+    document.getElementById('isTaksiranIsi').innerHTML = (rata ? `<p><b>${rata}</b>: perkiraan. Penyusutannya tidak ada di laporan kuartalnya, jadi angka laporan lain dibagi rata.</p>` : '')
+      + (kosong ? `<p><b>${kosong}</b>: penyusutannya tidak ada di laporan, jadi EBITDA sama dengan laba usaha.</p>` : '');
+  }
   // header mengikuti titik yang sedang ditunjuk, bukan selalu kuartal terakhir
   FCH._is = (idx) => {
     if (!hd) return;
@@ -11321,7 +11336,7 @@ function drawIncome(code) {
       `<span class="ft-yoy" style="color:${(yoy[li] || 0) >= 0 ? '#22c98d' : '#ff5c72'}">` +
       (yoy[li] == null ? '<em style="font-style:normal;color:var(--text-dimmer)">YoY tidak tersedia</em>'
         : _pct1(yoy[li]) + ' YoY') +
-      `</span><span class="ft-lbl">${trQ(F.labels[li])}</span>`;
+      `</span><span class="ft-lbl">${trQ(F.labels[li])}${taksiran[li] ? ' · perkiraan' : ''}</span>`;
   };
   FCH._is(null);
   if (nt) nt.innerHTML = (isTTM
@@ -11921,7 +11936,7 @@ function _skBuildModel(code, modeOverride) {
             }
           }
         } else if (ebitda != null && op != null && ebitda > op && ebitda < rev) {
-          stages.push({ l: ebitda >= 0 ? "EBITDA" : "Rugi EBITDA", signed: ebitda, cost: [["Beban operasional", rev - ebitda]], inc: [] });
+          stages.push({ l: (ebitda >= 0 ? "EBITDA" : "Rugi EBITDA") + ((qIdxs.length === 4 ? ebitdaTaksiran(f, qIdxs[3], true) : qIdxs.some(j => ebitdaTaksiran(f, j))) ? " (perkiraan)" : ""), signed: ebitda, cost: [["Beban operasional", rev - ebitda]], inc: [] });
           stages.push({ l: op >= 0 ? "Laba usaha" : "Rugi usaha", signed: op, cost: [["Penyusutan & amortisasi", ebitda - op]], inc: [] });
           curV = op;
         } else if (op != null && op < rev) {
@@ -13028,6 +13043,7 @@ function getFin(code) {
       gp_q: q.gp || [],
       op_q: q.op || [],
       ebitda_q: q.ebitda || [],
+      ebitda_taksiran: q.ebitda_taksiran,
       rev_segments: q.rev_segments || [],
       selling_expenses: q.selling_expenses || [],
       general_admin_expenses: q.general_admin_expenses || [],
