@@ -257,6 +257,11 @@ class FinancialScalingService
             $isi = array_intersect_key($periksa, array_flip($kelompok));
             $jumlah = array_count_values(array_filter(array_column($isi, 'petunjuk')));
             $selisih = ($jumlah['penuh'] ?? 0) <=> ($jumlah['dibagi'] ?? 0);
+            // Satu kuartal yang labanya luar biasa bisa terlihat rupiah penuh, padahal kuartal lainnya jelas ribuan (SMRA, AKRA). Yang terbanyak yang dipakai.
+            if (!isset($jumlah['dibagi']) && ($jumlah['mahal'] ?? 0) > ($jumlah['penuh'] ?? 0) && isset($jumlah['penuh']) && max(array_column($isi, 'acuan')) < self::BATAS_RIBUAN) {
+                foreach ($kelompok as $k) $hasil[$k] = [false, false];
+                continue;
+            }
             // Dalam ribuan, aset sebesar BATAS_RIBUAN berarti ratusan triliun.
             if ($selisih !== 0 || max(array_column($isi, 'acuan')) >= self::BATAS_RIBUAN) {
                 foreach ($kelompok as $k) $hasil[$k] = [$selisih >= 0, false];
@@ -546,7 +551,7 @@ class FinancialScalingService
         }
 
         // Legacy record berlabel IDR yang sebelumnya tersimpan hasil konversi basis 16.000
-        $idrScale = self::determineScaleFactor($unit, $curr, $anchorVal, $expectedCapOrEquity);
+        $idrScale = $record->skala_laporan ?? self::determineScaleFactor($unit, $curr, $anchorVal, $expectedCapOrEquity);
         $valInBillionIdr = ($idrScale > 0) ? ($val / $idrScale) : $val;
         return ($valInBillionIdr * 1e9) / 16000.0;
     }

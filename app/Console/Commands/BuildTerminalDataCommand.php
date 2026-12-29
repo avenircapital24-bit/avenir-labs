@@ -991,10 +991,12 @@ class BuildTerminalDataCommand extends Command
             foreach ($allFinancials as $fRaw) {
                 $qNum = $getQuarterNum($fRaw);
                 $qByYearRaw[$fRaw->year][$qNum] = $populateOperatingProfit(clone $fRaw);
+                $qByYearRaw[$fRaw->year][$qNum]->skala_laporan = $skalaLaporan[spl_object_id($fRaw)]['skala'] ?? null; // sama dengan neracanya
             }
             $annByYearRaw = [];
             foreach ($annualItemsForCode as $aRaw) {
                 $annByYearRaw[$aRaw->year] = $populateOperatingProfit(clone $aRaw);
+                $annByYearRaw[$aRaw->year]->skala_laporan = $skalaLaporan[spl_object_id($aRaw)]['skala'] ?? null; // sama dengan neracanya
             }
             $standaloneMap = \App\Services\FinancialScalingService::buildDiscreteUsdStandaloneMap(
                 $qByYearRaw,

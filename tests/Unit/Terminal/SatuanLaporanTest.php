@@ -131,6 +131,7 @@ class SatuanLaporanTest extends TestCase
             // Tetap ribuan
             'WIKA' => ['25Q2 59L, 25Q4 50.1R, 26Q2 48.9L, 26Q3 49T', 'KKKK'],
             'KAEF' => ['25Q3 14.9L, 25Q4 14.2L, 26Q3 14.6L', 'KKK'],
+            'SMRA' => ['25Q4 42L, 26Q1 42.5L, 26Q2 42.7R, 26Q3 42.9S', 'KKKK'],
             // Asetnya melompat, tapi bukan seribu kali: tidak ditebak
             'FORU' => ['25Q4 38.6L, 26Q1 33.5R, 26Q2 26.7R, 26Q3 3109S', '???P'],
             'PACK' => ['24Q4 66.9L, 25Q2 70.5R, 25Q4 3000S', '??P'],
@@ -152,5 +153,42 @@ class SatuanLaporanTest extends TestCase
     {
         $r = $this->laporan([2526632748293, 2013523077432, 135442576190, 23.61, 0, 0, 'Q3']);
         $this->assertEquals(['skala' => 1e9, 'ragu' => false], FinancialScalingService::skalaLaporan([$r], null, null, null)[0]);
+    }
+
+    /** 9M26 CUAN dan RATU dalam dolar, kuartal sebelumnya tersimpan dalam rupiah penuh. Asetnya dari database Live. */
+    public function test_pelapor_dolar_yang_kuartal_lamanya_rupiah(): void
+    {
+        $kasus = [
+            'CUAN' => [36199.0, [[2023, 'Q1', 2158e9], [2023, 'Q4', 3547e9], [2024, 'Q1', 18062e9], [2026, 'Q2', 42370e9]], null],
+            'RATU' => [10317.0, [[2024, 'Q4', 834624745800], [2025, 'Q2', 1025e9], [2026, 'Q2', 3708768304000]], 237379246],
+        ];
+        foreach ($kasus as $kode => [$kap, $rupiah, $dolar]) {
+            $laporan = array_map(fn ($x) => $this->laporan([$x[2], null, null, null, 0, 0, $x[1]], ['year' => $x[0], 'revenue' => $x[2] / 10]), $rupiah);
+            if ($dolar) {
+                $laporan[] = $this->laporan([$dolar, null, null, null, 0, 0, 'Q3'], ['currency' => 'USD', 'revenue' => $dolar / 10]);
+            }
+            $skala = FinancialScalingService::skalaLaporan($laporan, $kap, $kap, 1e10);
+            foreach ($laporan as $i => $r) {
+                $usd = $r->currency === 'USD';
+                $this->assertEquals(['skala' => $usd ? 1.0 : 1e9, 'ragu' => false], $skala[$i], "$kode $i");
+                if ($usd) {
+                    continue;
+                }
+                // Pendapatan per kuartal dan neraca harus bersatuan sama. Pendapatannya sepersepuluh aset, dan Q1 berisi satu kuartal.
+                $r->skala_laporan = $skala[$i]['skala'];
+                $q = (int) $r->quarter[1];
+                $peta = FinancialScalingService::buildDiscreteUsdStandaloneMap([$r->year => [$q => $r]], [], ['revenue'], $kap, fn () => ['avg' => 16000.0]);
+                $setahun = array_sum(array_column($peta[$r->year], 'revenue'));
+                $this->assertEqualsWithDelta($r->total_assets / 1e10, $setahun, 0.05, "$kode $i arus");
+            }
+        }
+    }
+
+    public function test_arus_pelapor_dolar_memakai_satuan_yang_sama_dengan_neracanya(): void
+    {
+        $lama = (object) ['currency' => 'IDR', 'unit' => 'full', 'total_assets' => 2158e9, 'revenue' => 400e9, 'skala_laporan' => 1e9];
+        $peta = FinancialScalingService::buildDiscreteUsdStandaloneMap([2023 => [1 => $lama]], [], ['revenue'], 36199.0, fn () => ['avg' => 16000.0]);
+
+        $this->assertEqualsWithDelta(400.0, $peta[2023][1]['revenue'], 0.01);
     }
 }
