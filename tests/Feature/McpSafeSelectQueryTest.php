@@ -34,6 +34,8 @@ class McpSafeSelectQueryTest extends TestCase
             'SELECT * FROM partner_payouts',
             'SELECT * FROM information_schema.tables',
             'SELECT * FROM mysql.user',
+            'SELECT * FROM studio_answer_keys',
+            'SELECT key_text FROM studio_question_bank',
         ];
         foreach ($terlarang as $q) {
             $r = $this->jalankan($q);

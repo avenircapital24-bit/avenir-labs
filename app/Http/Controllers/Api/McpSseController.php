@@ -1078,9 +1078,13 @@ class McpSseController extends Controller
             'trial_email_history', 'avenir_team_emails',
             'email_blasts', 'email_blast_recipients', 'email_suppressions',
         ];
+        // Awalan tabel yang juga ditolak (tabel Training Studio berawalan studio_,
+        // termasuk tabel kunci jawaban) — ditutup lebih dulu agar tak bergantung urutan gabung.
+        $awalanTerlarang = ['studio_'];
         $tabelPola = '/\b(' . implode('|', array_map(fn ($t) => preg_quote($t, '/'), $tabelTerlarang)) . ')\b/i';
+        $awalanPola = '/\b(?:' . implode('|', array_map(fn ($p) => preg_quote($p, '/'), $awalanTerlarang)) . ')\w*/i';
         $skemaPola = '/\b(information_schema|performance_schema)\b|\b(?:mysql|sys)\s*\./i';
-        if (preg_match($tabelPola, $queryNoTrailingSemi) || preg_match($skemaPola, $queryNoTrailingSemi)) {
+        if (preg_match($tabelPola, $queryNoTrailingSemi) || preg_match($awalanPola, $queryNoTrailingSemi) || preg_match($skemaPola, $queryNoTrailingSemi)) {
             return ['status' => 'error', 'message' => 'Akses ditolak. Tabel yang dirujuk tidak diizinkan untuk alat SQL ini.'];
         }
 
