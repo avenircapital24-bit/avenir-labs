@@ -16,6 +16,25 @@ import Keterangan from './Keterangan.vue';
         <div class="profile-judul"><h2 id="pf-company-title">Profil Perusahaan</h2><span id="pfKosongFakta" hidden><Keterangan nama="bagian kosong di profil perusahaan" isi="pfKosongFaktaIsi" /></span></div>
         <div id="pfCoDesc"></div>
         <div id="pfFacts" hidden></div>
+
+        <div class="profile-owners" role="group" aria-labelledby="pf-ownership-title">
+          <div class="profile-section-header">
+            <div>
+              <h2 id="pf-ownership-title">Struktur Pemegang Saham</h2>
+              <p id="pfOwnAsof"></p>
+            </div>
+            <div class="own-toggle" id="pfOwnToggle" hidden>
+              <button type="button" data-mode="1" class="on">&gt; 1%</button>
+              <button type="button" data-mode="100">100%</button>
+            </div>
+          </div>
+          <p id="pfOwnEmpty" role="status"></p>
+          <div class="own-legend" id="pfOwnLegend"></div>
+          <div class="profile-ownership-table" tabindex="0" role="region" aria-label="Tabel pemegang saham" id="pfOwnRegion" hidden>
+            <table class="own-table" id="pfOwnTable"></table>
+          </div>
+          <div class="srcline" id="pfOwnSrc"></div>
+        </div>
       </section>
 
       <section class="profile-management" aria-labelledby="pf-management-title">
@@ -65,25 +84,6 @@ import Keterangan from './Keterangan.vue';
         <div class="profile-section-header"><h2 id="pf-peers-title">Peer Sub-Industri</h2><p id="pfPeersInfo"></p></div>
         <div id="pfPeers"></div>
       </section>
-
-      <section aria-labelledby="pf-ownership-title">
-        <div class="profile-section-header">
-          <div>
-            <h2 id="pf-ownership-title">Struktur Pemegang Saham</h2>
-            <p id="pfOwnAsof"></p>
-          </div>
-          <div class="own-toggle" id="pfOwnToggle" hidden>
-            <button type="button" data-mode="1" class="on">&gt; 1%</button>
-            <button type="button" data-mode="100">100%</button>
-          </div>
-        </div>
-        <p id="pfOwnEmpty" role="status"></p>
-        <div class="own-legend" id="pfOwnLegend"></div>
-        <div class="profile-ownership-table" tabindex="0" role="region" aria-label="Tabel pemegang saham" id="pfOwnRegion" hidden>
-          <table class="own-table" id="pfOwnTable"></table>
-        </div>
-        <div class="srcline" id="pfOwnSrc"></div>
-      </section>
     </div>
   </div>
 </template>
@@ -126,6 +126,7 @@ import Keterangan from './Keterangan.vue';
 #v-profile .profile-list span { display: block; color: var(--text-dim); font-size: 12px; }
 #v-profile .profile-section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 #v-profile #pfOwnEmpty:empty { display: none; }
+#v-profile .profile-owners { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-soft); }
 #v-profile .profile-ownership-table { overflow-x: auto; }
 #v-profile #pfSummary { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 1px; margin: 0; border: 1px solid var(--border-soft); border-radius: 4px; background: var(--border-soft); overflow: hidden; }
 #v-profile #pfSummary > div { padding: 8px 10px; background: var(--panel); }
@@ -180,6 +181,8 @@ import Keterangan from './Keterangan.vue';
   #v-profile #pfSummary { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #v-profile .profile-content > .profile-company { grid-column: 1; grid-row: 2; }
   #v-profile .profile-content > .profile-management { grid-column: 2; grid-row: 2; }
+  /* Tinggi kartu mengikuti isinya, supaya yang lebih pendek tidak menyisakan ruang kosong di dalamnya. */
+  #v-profile .profile-content > :is(.profile-company, .profile-management) { align-self: start; }
   #v-profile .profile-content > section { background: var(--panel); border: 1px solid var(--border-soft); border-radius: 4px; }
   #v-profile .profile-group .profile-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
 }
