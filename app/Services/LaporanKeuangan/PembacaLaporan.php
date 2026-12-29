@@ -20,6 +20,7 @@ class PembacaLaporan
     public const PERIODE = ['tahunan', 'kuartalan', 'kumulatif'];
     private const URUT = ['Q1' => 1, 'Q2' => 2, 'Q3' => 3, 'FY' => 4];
     private const BULAN = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    private const POS_LAINNYA = '/^(pendapatan|beban)( operasional| usaha)? lainnya/iu';
     private const MAKS = ['tahunan' => 10, 'kuartalan' => 20, 'kumulatif' => 20];
 
     public function ambil(string $kode, string $periode = 'tahunan', ?string $mataUang = null): array
@@ -29,7 +30,7 @@ class PembacaLaporan
         $mataUang = in_array($mataUang, ['IDR', 'USD'], true) ? $mataUang : null;
         $cap = DB::table('fs_filings')->where('kode', $kode)->selectRaw('count(*) as n, max(updated_at) as t')->first();
 
-        return Cache::remember("laporan_keuangan_4_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
+        return Cache::remember("laporan_keuangan_5_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
     }
 
     private function susun(string $kode, string $periode, ?string $mataUang): array
@@ -389,6 +390,7 @@ class PembacaLaporan
             $pindah = $asing = [];
             $susut = 0;
             $terserap = [];
+            $terbesar = $kini ? max(array_map(fn ($x) => abs($x['v']), $kini)) : 0;
             foreach ($baris as $k => &$r) {
                 $v = $kini[$k]['v'] ?? null;
                 $w = $lalu[$k]['v'] ?? null;
@@ -401,7 +403,18 @@ class PembacaLaporan
                     if ($labaRugi && $r['peran'] === 'DETAIL' && ($jenis = $this->jenisPos($r['label']))) {
                         $asing[$jenis][] = ['akun' => $r['label'], 'nilai' => abs($v ?? $w), 'sebab' => $r['tahan'][$i], 'induk' => $r['induk']];
                     }
-                } elseif ($r['saat'] === null && $r['peran'] === 'DETAIL' && !$r['eps'] && self::menyusut($v, $w) && SusunanBaris::hanyaBertambah($r['label'])) {
+                } elseif ($r['saat'] === null && $r['peran'] === 'DETAIL' && !$r['eps'] && self::menyusut($v, $w) && (($tentu = SusunanBaris::hanyaBertambah($r['label'])) || $labaRugi && preg_match(self::POS_LAINNYA, $r['label']))) {
+                    // Koreksi kecil itu wajar (beban provisi BBCA 4Q24 turun Rp1 juta), angkanya tetap tampil.
+                    if (abs($v - $w) <= max(5 * $tabel[$p['idx']]['skala'], abs($w) * 0.02, $terbesar * 1e-4)) {
+                        $r['kum'][$i] = [$v, $w];
+                        continue;
+                    }
+                    if (!$tentu) {
+                        // Pos "lainnya" memang bisa turun, jadi angkanya tampil dengan tanda.
+                        $r['waspada'][$i][] = ['akun' => $r['label'], 'sebab' => 'susut'];
+                        $r['kum'][$i] = [$v, $w];
+                        continue;
+                    }
                     $r['tahan'][$i] = 'susut';
                     $r['nilai'][$i] = null;
                     $susut = max($susut, abs($v - $w));
@@ -429,7 +442,7 @@ class PembacaLaporan
             unset($r);
             // Pos "lainnya" yang mungkin menampung akun itu saat belum, atau sudah tidak, disebut sendiri. Tidak bisa dibuktikan dari filenya, jadi angkanya tetap tampil dengan peringatan.
             foreach ($baris as &$r) {
-                $jenis = $r['peran'] === 'DETAIL' && $r['nilai'][$i] && preg_match('/^\S+( operasional| usaha)? lainnya/iu', $r['label']) ? $this->jenisPos($r['label']) : null;
+                $jenis = $r['peran'] === 'DETAIL' && $r['nilai'][$i] && preg_match(self::POS_LAINNYA, $r['label']) ? $this->jenisPos($r['label']) : null;
                 foreach ($jenis ? $asing[$jenis] ?? [] : [] as $a) {
                     // Pindahannya sudah terlihat di kelompoknya sendiri, atau di akun yang menyusut.
                     $sudahKetemu = isset($terserap[$a['induk'] ?? '']) || $a['sebab'] === 'kini' && $susut >= $a['nilai'] / 2;

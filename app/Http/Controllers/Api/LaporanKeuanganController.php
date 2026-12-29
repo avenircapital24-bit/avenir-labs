@@ -19,7 +19,9 @@ class LaporanKeuanganController extends Controller
         if (!$data['ada_xlsx']) {
             // Filenya sudah ada di arsip tapi belum giliran dibaca, supaya layar tidak bilang "tidak ada".
             $data['sedang_dimasukkan'] = $pengisi->tersedia() && DB::table('fs_fill_items')->where('kode', $kode)->where('status', 'menunggu')->exists();
-            $data['isi_berhenti'] = $data['sedang_dimasukkan'] && $pengisi->sedangBerhenti();
+            if ($data['sedang_dimasukkan'] && $request->user()?->hasAnyRole(['admin', 'tim_internal']) && ($sebab = $pengisi->sebabBerhenti())) {
+                $data['catatan_admin'] = "Pengisian berhenti: {$sebab}.";
+            }
         }
 
         return response()->json($data)->header('Cache-Control', 'private, max-age=300');

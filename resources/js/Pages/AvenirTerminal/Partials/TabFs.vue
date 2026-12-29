@@ -127,6 +127,7 @@ function peringatan(b, i) {
   const c = [];
   if (per('lalu')) c.push(`${per('lalu')} baru dipisah di laporan ${kini}. Kalau sampai laporan ${lalu} masih tergabung di sini, ${beban ? 'beban' : 'angka'} ${p.label} ini terbaca terlalu rendah.`);
   if (per('kini')) c.push(`${per('kini')} tidak lagi dipisah di laporan ${kini}. Kalau sekarang tergabung di sini, ${beban ? 'beban' : 'angka'} ${p.label} ini terbaca terlalu tinggi.`);
+  if (per('susut')) c.push(`Angka sejak awal tahunnya turun antara laporan ${lalu} dan ${kini}. Bisa karena koreksi, bisa juga karena isinya dipindah ke akun lain.`);
   return c.join(' ');
 }
 function lihatAsal(b, i) {
@@ -277,8 +278,7 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
         </div>
 
         <div v-else-if="!kolom.length" class="nodata">
-          <template v-if="data?.isi_berhenti">Laporan keuangan {{ kode }} belum masuk<span>Filenya sudah ada di arsip, tapi pengisiannya berhenti karena ruang penyimpanan server hampir penuh.</span></template>
-          <template v-else-if="data?.sedang_dimasukkan">Laporan keuangan {{ kode }} sedang dimasukkan<span>Filenya sudah ada di arsip. Coba buka lagi nanti.</span></template>
+          <template v-if="data?.sedang_dimasukkan">Laporan keuangan {{ kode }} sedang dimasukkan<span>Filenya sudah ada di arsip. Coba buka lagi nanti.</span><span v-if="data.catatan_admin">Hanya terlihat admin. {{ data.catatan_admin }}</span></template>
           <template v-else-if="data?.ada_xlsx">Belum ada angka {{ periode }} untuk {{ kode }}<span>Pilih periode lain. {{ catatan.join(' ') }}</span></template>
           <template v-else>Laporan keuangan {{ kode }} belum ada<span>File xlsx resminya dari IDX belum masuk, jadi tidak ada angka yang ditampilkan.</span></template>
         </div>
