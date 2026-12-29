@@ -168,7 +168,7 @@ export function buatAi(ctx) {
     else if (d.hapus) { st.rules.splice(+d.hapus, 1); ulang(); }
     else if (d.sort) { if (st.urut === d.sort) st.arah = -st.arah; else { st.urut = d.sort; st.arah = NAIK.includes(d.sort) ? 1 : -1; } if (URUT[d.sort]) $('[data-urut]').value = d.sort; st.hal = 0; hasil(); }
     else if (d.hal) { st.hal += +d.hal; hasil(); }
-    else if (d.buka) { const x = simpanan[+d.buka]; $('#wlTanya').value = x.query; jalan(x.rules); }
+    else if (d.buka) { const x = simpanan[+d.buka]; $('#wlTanya').value = x.rules.map(K.ruleQuery).join(', ') || x.query; jalan(x.rules); }
     else if (d.buang) { simpanan.splice(+d.buang, 1); tulis(); tersimpan(); }
     else if (d.pakai) { $('#wlTanya').value = d.pakai; jalan(); $('[data-filter]').scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     else ({ jalan: () => jalan(), tambah: () => ubahFilter(null), simpan, csv: keCsv, model: detailModel, tanya })[d.a]?.();

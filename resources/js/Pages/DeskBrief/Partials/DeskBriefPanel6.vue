@@ -101,7 +101,7 @@ const metaText = computed(() => `Net asing · ${win.value} sesi`);
 
 const rangeText = computed(() => {
   const D = currentData.value;
-  return `<b>${fmtD(D.from)} – ${fmtD(D.to)}</b><br>${D.n} emiten likuid (≥Rp1 M/hari)`;
+  return `<b>${fmtD(D.from)} – ${fmtD(D.to)}</b><br>${D.n} emiten likuid (≥Rp1 B/hari)`;
 });
 
 const aggText = computed(() => {
