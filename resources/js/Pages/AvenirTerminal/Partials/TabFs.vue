@@ -58,8 +58,8 @@ function pasang(isi) {
 
 // ---- buka dan tutup rincian ----
 const punyaAnak = computed(() => new Set(laporan.value.baris.map(b => b.induk).filter(Boolean)));
-// Awalnya kelompok besar terbuka; pecahan satu pos (piutang pihak ketiga dan berelasi) dan pos komprehensif lain tertutup, jumlahnya tetap terlihat.
-const tertutup = b => lipat.value[`${jenis.value}:${b.k}`] ?? ((b.lvl >= 2 && b.dihitung !== 'jumlah') || /^pendapatan komprehensif lainnya/i.test(b.nama));
+// Semua akun terlihat sejak awal, sama seperti di laporannya. Yang ditutup pengguna tetap tertutup saat pindah periode.
+const tertutup = b => lipat.value[`${jenis.value}:${b.k}`] ?? false;
 const judul = computed(() => laporan.value.baris.filter(b => punyaAnak.value.has(b.k)));
 const semuaTerbuka = computed(() => judul.value.length > 0 && judul.value.every(b => !tertutup(b)));
 function lipatSatu(b) { if (punyaAnak.value.has(b.k)) lipat.value[`${jenis.value}:${b.k}`] = !tertutup(b); }
@@ -93,7 +93,7 @@ const uang = v => satuan(v, { tetap: Math.abs(v) >= 1e12 });
 const angka = (v, d) => v.toLocaleString('id-ID', { maximumFractionDigits: d });
 function isi(b, i) {
   let v = b.nilai[i];
-  if (v === null || v === undefined || (b.dihitung === 'jumlah' && terbuka(b))) return '';
+  if (v === null || v === undefined || (b.dihitung && terbuka(b))) return ''; // judul tidak punya angka di laporannya, jadi jumlahnya hanya muncul saat rinciannya ditutup
   if (b.kurang) v = -v;
   let teks;
   if (perSaham(b)) teks = angka(Math.abs(v), uangTampil.value === 'USD' ? 5 : 2);
@@ -127,6 +127,7 @@ function peringatan(b, i) {
   const c = [];
   if (per('lalu')) c.push(`${per('lalu')} baru dipisah di laporan ${kini}. Kalau sampai laporan ${lalu} masih tergabung di sini, ${beban ? 'beban' : 'angka'} ${p.label} ini terbaca terlalu rendah.`);
   if (per('kini')) c.push(`${per('kini')} tidak lagi dipisah di laporan ${kini}. Kalau sekarang tergabung di sini, ${beban ? 'beban' : 'angka'} ${p.label} ini terbaca terlalu tinggi.`);
+  if (per('susut')) c.push(`Angka sejak awal tahunnya turun antara laporan ${lalu} dan ${kini}. Bisa karena koreksi, bisa juga karena isinya dipindah ke akun lain.`);
   return c.join(' ');
 }
 function lihatAsal(b, i) {
@@ -277,8 +278,7 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
         </div>
 
         <div v-else-if="!kolom.length" class="nodata">
-          <template v-if="data?.isi_berhenti">Laporan keuangan {{ kode }} belum masuk<span>Filenya sudah ada di arsip, tapi pengisiannya berhenti karena ruang penyimpanan server hampir penuh.</span></template>
-          <template v-else-if="data?.sedang_dimasukkan">Laporan keuangan {{ kode }} sedang dimasukkan<span>Filenya sudah ada di arsip. Coba buka lagi nanti.</span></template>
+          <template v-if="data?.sedang_dimasukkan">Laporan keuangan {{ kode }} sedang dimasukkan<span>Filenya sudah ada di arsip. Coba buka lagi nanti.</span><span v-if="data.catatan_admin">Hanya terlihat admin. {{ data.catatan_admin }}</span></template>
           <template v-else-if="data?.ada_xlsx">Belum ada angka {{ periode }} untuk {{ kode }}<span>Pilih periode lain. {{ catatan.join(' ') }}</span></template>
           <template v-else>Laporan keuangan {{ kode }} belum ada<span>File xlsx resminya dari IDX belum masuk, jadi tidak ada angka yang ditampilkan.</span></template>
         </div>
@@ -301,7 +301,7 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
                     </span>
                   </td>
                   <td v-for="(p, i) in kolom" :key="p.kunci" :class="{ neg: merah(b, i), 'fs-kosong': kosong(b, i) }">
-                    <button v-if="b.tahan?.[i]" v-show="b.dihitung !== 'jumlah' || !terbuka(b)" type="button" class="fs-angka fs-tahan" :aria-label="`${b.nama} ${p.label} tidak ditampilkan, lihat alasannya`" @click.stop="lihatSebab(b, i)">n/a</button>
+                    <button v-if="b.tahan?.[i]" v-show="!b.dihitung || !terbuka(b)" type="button" class="fs-angka fs-tahan" :aria-label="`${b.nama} ${p.label} tidak ditampilkan, lihat alasannya`" @click.stop="lihatSebab(b, i)">n/a</button>
                     <button v-else-if="isi(b, i)" type="button" class="fs-angka" @click.stop="lihatAsal(b, i)"><span v-if="b.waspada?.[i]" class="fs-awas" title="Mungkin ikut bergeser">!</span>{{ isi(b, i) }}</button>
                     <template v-else-if="b.peran !== 'HEADING'">-</template>
                   </td>

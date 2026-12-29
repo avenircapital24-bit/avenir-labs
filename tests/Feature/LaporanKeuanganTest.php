@@ -184,9 +184,33 @@ class LaporanKeuanganTest extends TestCase
         [, $kumulatif] = $this->baris('kumulatif', 'income');
         $this->assertSame(40e6, $kumulatif['penjualan_dan_pendapatan_usaha']['nilai'][0]);
 
-        foreach (['Pendapatan dari premi asuransi' => true, 'Beban bunga' => true, 'Pembayaran dividen dari aktivitas pendanaan' => true, 'Pendapatan (beban) pajak' => false,
+        // Turun sedikit karena koreksi: angkanya tetap tampil.
+        $isi['1312000'][0][2] = 99;
+        DB::table('fs_filings')->where('quarter', 'Q2')->update(['is_current_published' => false]);
+        $this->masukkan(2026, 'II', $isi);
+        $this->assertSame(-1e6, $this->baris('kuartalan', 'income')[1]['penjualan_dan_pendapatan_usaha']['nilai'][0]);
+
+        foreach (['Pendapatan dari premi asuransi' => true, 'Beban bunga' => true, 'Pendapatan lainnya' => false, 'Pembayaran dividen dari aktivitas pendanaan' => true, 'Pendapatan (beban) pajak' => false,
             'Pendapatan komprehensif lainnya, setelah pajak' => false, 'Pendapatan transaksi perdagangan' => false, 'Kas dan setara kas arus kas, akhir periode' => false] as $nama => $ya) {
             $this->assertSame($ya, SusunanBaris::hanyaBertambah($nama), $nama);
+        }
+    }
+
+    public function test_pos_lainnya_yang_menyusut_tetap_tampil_dengan_tanda_termasuk_di_arus_kas(): void
+    {
+        foreach (['I' => [1, 40], 'II' => [3, 15]] as $q => [$x, $lain]) {
+            $isi = $this->isiFile($x);
+            array_splice($isi['1510000'], 2, 0, [[3, 'Pendapatan dari transaksi operasional lainnya', $lain]]);
+            $this->masukkan(2026, $q, $isi);
+        }
+        [, $kas] = $this->baris('kuartalan', 'cashflow');
+        $r = $kas['pendapatan_dari_transaksi_operasional_lainnya'];
+        $this->assertSame(-25e6, $r['nilai'][0], 'angkanya memang turun di filenya, jadi tidak dikosongkan');
+        $this->assertSame('susut', $r['waspada'][0][0]['sebab']);
+        $this->assertArrayNotHasKey('tahan', $r);
+        $this->assertArrayNotHasKey('waspada', $kas['penerimaan_dari_pelanggan']);
+        foreach (['Pembayaran beban operasional lainnya' => true, 'Penerimaan (pengeluaran) kas lainnya dari aktivitas operasi' => false, 'Pendapatan komprehensif lainnya' => false, 'Beban bunga' => false] as $nama => $ya) {
+            $this->assertSame($ya, SusunanBaris::lainnyaBruto($nama), $nama);
         }
     }
 
