@@ -15,6 +15,8 @@ const x = computed(() => baris.value.find((b) => b.id === pilih.value));
 
 const teks = (v) => { const [a, d, z] = x.value.bentuk; return `${v < 0 ? '-' : ''}${a}${num(Math.abs(v), d)}${z}`; };
 const label = computed(() => x.value.titik.map(([h]) => ({ bulan: hariBulan, kuartal: hariKuartal, campur: h < 20788 ? hariBulan : hariTgl }[x.value.jarak] ?? hariTgl)(h))); // 20788: 1 Des 2026, sejak itu fed funds harian
+// Sama dengan halaman makro: angka harian yang lewat 7 hari ditulis umurnya
+const HARI_INI = Math.floor((Date.now() + 7 * 36e5) / 864e5), umur = (b) => { const n = b.jarak === 'hari' && b.titik.length ? HARI_INI - b.titik.at(-1)[0] : 0; return n > 7 ? `, ${n} hari lalu` : ''; };
 const sumbuY = (v) => v.toLocaleString('id-ID', { maximumFractionDigits: 2 });
 </script>
 
@@ -40,7 +42,7 @@ const sumbuY = (v) => v.toLocaleString('id-ID', { maximumFractionDigits: 2 });
       <ul>
         <li v-for="b in baris" :key="b.id">
           <button type="button" :aria-pressed="b.id === pilih" @click="pilih = b.id">
-            <span class="nama">{{ b.nama }}<small v-if="!b.kosong">{{ b.sumber }}, {{ b.per }}</small></span>
+            <span class="nama">{{ b.nama }}<small v-if="!b.kosong">{{ b.sumber }}, {{ b.per }}{{ umur(b) }}</small></span>
             <b v-if="!b.kosong">{{ b.teks }}</b><span v-else class="hampa">{{ b.gagal ? 'gagal dibaca' : 'kosong' }}</span>
           </button>
         </li>

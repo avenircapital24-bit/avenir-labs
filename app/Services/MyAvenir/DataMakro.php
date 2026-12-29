@@ -105,7 +105,7 @@ class DataMakro
             $t = preg_replace_callback($pola, function ($m) use (&$p, $id, $x, $arah) {
                 preg_match_all("/($arah)\D*?(-?\d[\d.,]*)/u", $m['batas'], $semua, PREG_SET_ORDER);
                 foreach ($semua as [, $a, $n]) {
-                    $p[] = ['jenis' => preg_match('/atas|lebih/', $a) ? 'makro_atas' : 'makro_bawah', 'nilai' => self::angka(rtrim($n, '.,'), $x[4][1] === 0), 'seri' => $id];
+                    $p[] = ['jenis' => preg_match('/atas|lebih/', $a) ? 'makro_atas' : 'makro_bawah', 'nilai' => self::angka(rtrim($n, '.,'), $x[4]), 'seri' => $id];
                 }
 
                 return ' ';
@@ -115,12 +115,15 @@ class DataMakro
         return $p;
     }
 
-    /** 18.500 dan 1.234,5 ribuan titik. 18,500 cuma ribuan untuk angka yang memang tanpa desimal, seperti kurs dan IHSG. */
-    private static function angka(string $n, bool $bulat): float
+    /** 18.500 dan 1.234,5 ribuan titik, kecuali untuk persen: 6.125 di BI Rate berarti 6,125. 18,500 cuma ribuan untuk angka tanpa desimal, seperti kurs dan IHSG. */
+    private static function angka(string $n, array $bentuk): float
     {
+        [, $desimal, $akhiran] = $bentuk;
+
         return (float) match (true) {
+            str_starts_with($akhiran, '%') && preg_match('/^-?\d{1,3}\.\d{3}$/', $n) === 1 => $n,
             preg_match('/^-?\d{1,3}(\.\d{3})+/', $n) === 1 => str_replace(['.', ','], ['', '.'], $n),
-            preg_match($bulat ? '/^-?\d{1,3}(,\d{3})+$/' : '/^-?\d{1,3}(,\d{3}){2,}$/', $n) === 1 => str_replace(',', '', $n),
+            preg_match($desimal === 0 ? '/^-?\d{1,3}(,\d{3})+$/' : '/^-?\d{1,3}(,\d{3}){2,}$/', $n) === 1 => str_replace(',', '', $n),
             default => str_replace(',', '.', $n),
         };
     }
