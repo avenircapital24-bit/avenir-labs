@@ -4488,7 +4488,9 @@ function renderProfileDetail(detail){
       li.append(make('strong', r.name), make('span', r.position + (r.independent ? ' (Independen)' : '')));
       ul.append(li);
     });
-    target.replaceChildren(ul);
+    // Pengurus bisa berganti kapan saja, jadi tiap daftar menyebut tanggal sumbernya.
+    const per = [...new Set(rows.map(r => sources[r.source]?.per).filter(Boolean))].sort().map(tanggal);
+    target.replaceChildren(ul, ...(per.length ? [make('p', 'Susunan per '+per.join(' dan ')+'.', 'profile-source')] : []));
   };
   const P = detail.people || {};
   people('pfDirectors', P.direksi, 'Susunan Direksi belum terbaca dari laporan.');
