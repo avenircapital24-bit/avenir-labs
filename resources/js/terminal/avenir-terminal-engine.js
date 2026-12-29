@@ -2778,9 +2778,15 @@ function drawBrokerHarian(tk, gagal) {
 function renderProfile(){ if(active) drawProfile(active); }
 
 /* Ringkasan angka dan peer sub-industri. Sumbernya sama dengan menu Fundamental (iss dan QREAL). */
+/* Seluruh menu Profil memakai K, M, B, T seperti menu Finansial dan teks ringkasannya. */
+function profilSatuan(){ return { tingkat: window.avenirSatuan?.TINGKAT_KMBT }; }
+
 function renderProfileSummary(code, i){
   const ringkas = document.getElementById('pfSummary'), peers = document.getElementById('pfPeers');
   if(!ringkas || !peers) return;
+  // Aturan angkanya sama dengan _fmtM dan fmtMc, hanya hurufnya yang K, M, B, T
+  const kmbt = profilSatuan(), kap = v => (Math.abs(v) >= 1e9 ? satuan : satuanMiliar)(v, { tetap: true, ...kmbt });
+  const uang = v => { if(v == null || !isFinite(v)) return '—'; const x = Math.abs(v) >= 1e8 ? v / 1e9 : Number(v); return Math.abs(x) < 0.005 ? '0' : satuanMiliar(x, { tetap: Math.abs(x) >= 1000, ...kmbt }); };
   const ada = v => v != null && isFinite(v), aman = t => String(t ?? '').replace(/[&<>"]/g, c => '&#'+c.charCodeAt(0)+';');
   const angka = (v, akhir = '', d = 2) => ada(v) ? _nf(v, d)+akhir : '—';
   const Q = window.__TERMINAL_DB?.QREAL?.[code] ?? (typeof QREAL !== 'undefined' ? QREAL[code] : null);
@@ -2806,11 +2812,11 @@ function renderProfileSummary(code, i){
   const masa = !nQ ? 'TTM' : T < 3 ? 'TTM belum lengkap' : T === nQ - 1 ? 'TTM' : 'TTM s.d. '+trQ(Q.labels[T]), dasar = T < 3 && nQ ? masa : masa+', laba '+(terpisah || !ada(induk) || !ada(laba) ? 'induk' : 'total');
   const ditahan = satuanMeragukan(code);
   const kotak = !i ? [] : [
-    ['Kapitalisasi pasar', mc > 0 ? 'Rp'+fmtMc(mc) : '—'],
+    ['Kapitalisasi pasar', mc > 0 ? 'Rp'+kap(mc) : '—'],
     ['P/E', angka(per, '×'), dasar], ['P/BV', angka(pbv, '×')], ['ROE', angka(roe, '%'), dasar], ['D/E', angka(der, '×')],
-    ['EPS', ada(eps) ? 'Rp'+_nf(eps) : '—', dasar], ['Total aset', ada(as) ? _fmtM(as) : '—'],
-    ['Liabilitas', ada(lb) ? _fmtM(lb) : '—', persenAset(lb)], ['Ekuitas', ada(eq) ? _fmtM(eq) : '—', persenAset(eq)],
-    ['Pendapatan', _fmtM(jual), masa], ['Laba bersih', _fmtM(laba), T < 3 && nQ ? masa : masa+', laba total'], ['Margin bersih', angka(marjin, '%'), T < 3 && nQ ? masa : masa+', laba total'],
+    ['EPS', ada(eps) ? 'Rp'+_nf(eps) : '—', dasar], ['Total aset', ada(as) ? uang(as) : '—'],
+    ['Liabilitas', ada(lb) ? uang(lb) : '—', persenAset(lb)], ['Ekuitas', ada(eq) ? uang(eq) : '—', persenAset(eq)],
+    ['Pendapatan', uang(jual), masa], ['Laba bersih', uang(laba), T < 3 && nQ ? masa : masa+', laba total'], ['Margin bersih', angka(marjin, '%'), T < 3 && nQ ? masa : masa+', laba total'],
   ];
   const tglLap = Q?.periods?.at(-1), label = Q?.labels?.at(-1);
   document.getElementById('pfSummaryDate').textContent = ditahan ? PESAN_SATUAN : label ? 'Laporan '+trQ(label)+(/^\d{4}-\d{2}-\d{2}$/.test(tglLap || '') ? ', per '+trTgl(tglLap) : '') : /^\d{2}\/\d{2}\/\d{4}$/.test(i?.fd || '') ? 'Laporan per '+trTgl(i.fd.slice(6)+'-'+i.fd.slice(0, 2)+'-'+i.fd.slice(3, 5)) : 'Laporan keuangan belum tersedia';
@@ -2818,7 +2824,7 @@ function renderProfileSummary(code, i){
 
   const daftar = !i?.si ? [] : [...new Map([...byCode.values()].filter(x => x.si === i.si).map(x => [x.c, x])).values()].sort((a, b) => (b.mc || 0) - (a.mc || 0) || a.c.localeCompare(b.c));
   // Baris emiten yang dibuka memakai angka ringkasan di atas; peer lain memakai harga dari pembaruan datanya masing-masing
-  const selPeer = x => { const [m, p, b] = x.c === code ? [mc, per, pbv] : [x.mc, x.per, x.pbv], t = satuanMeragukan(x.c); return `<span>${m > 0 ? fmtMc(m) : '—'}</span><span>${t ? '—' : angka(p, '', 1)}</span><span>${t ? '—' : angka(b, '', 1)}</span>`; };
+  const selPeer = x => { const [m, p, b] = x.c === code ? [mc, per, pbv] : [x.mc, x.per, x.pbv], t = satuanMeragukan(x.c); return `<span>${m > 0 ? kap(m) : '—'}</span><span>${t ? '—' : angka(p, '', 1)}</span><span>${t ? '—' : angka(b, '', 1)}</span>`; };
   const lain = daftar.length - 1, semua = peers.dataset.semua === code, tampil = semua ? daftar : daftar.filter((x, n) => n < 8 || x.c === code);
   document.getElementById('pfPeersInfo').textContent = lain > 0 ? i.si+' · '+daftar.length+' emiten, urut kapitalisasi pasar. Harga peer dari pembaruan data terakhir.' : '';
   peers.innerHTML = lain < 1 ? '<p class="profile-empty">Tidak ada emiten lain di sub-industri ini.</p>'
@@ -4619,7 +4625,7 @@ function renderProfileDetail(detail){
 
   const E = detail.entities || {};
   const active = (E.anak_usaha||[]).filter(e => e.status!=='dilepas');
-  // Satuan laporan ('juta Rp', 'ribu US$') dibuka jadi angka penuh, lalu disingkat rb, jt, M, T seperti menu lain.
+  // Satuan laporan ('juta Rp', 'ribu US$') dibuka jadi angka penuh, lalu disingkat K, M, B, T.
   const asetSatuan = String(detail.assets_unit || ''), kali = /miliar/i.test(asetSatuan) ? 1e9 : /juta/i.test(asetSatuan) ? 1e6 : /ribu/i.test(asetSatuan) ? 1e3 : 1;
   const unit = asetSatuan ? ' ('+asetSatuan.replace(/^(miliar|juta|ribu)\s+/i, '')+')' : '';
   const table = (rows, groups) => {
@@ -4642,7 +4648,7 @@ function renderProfileDetail(detail){
       const tr = make('tr');
       const name = make('td', e.name, 'nm'); if(e.note) name.append(make('small', e.note));
       tr.append(name, make('td', e.activity||'Tidak disebut','bd'), make('td', e.domicile||'Tidak disebut','kd'), make('td', e.since||'-','th'),
-        make('td', persen(e.pct),'num pc'), make('td', e.assets==null ? '-' : satuan(e.assets * kali),'num as'));
+        make('td', persen(e.pct),'num pc'), make('td', e.assets==null ? '-' : satuan(e.assets * kali, profilSatuan()),'num as'));
       tbody.append(tr);
     });
     node.append(thead, tbody);
@@ -4780,9 +4786,9 @@ function renderOwnTable(pending){
 
   const nf=(v,d=2)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
   const shr=v=>{ if(v==null)return '—';
-    if(v>=1e9) return (v/1e9).toLocaleString('id-ID', _D2)+' M';
-    if(v>=1e6) return (v/1e6).toLocaleString('id-ID', _D2)+' jt';
-    if(v>=1e3) return (v/1e3).toLocaleString('id-ID', _D1)+' rb';
+    if(v>=1e9) return (v/1e9).toLocaleString('id-ID', _D2)+' B';
+    if(v>=1e6) return (v/1e6).toLocaleString('id-ID', _D2)+' M';
+    if(v>=1e3) return (v/1e3).toLocaleString('id-ID', _D1)+' K';
     return String(v); };
   const PAL=['#4d9fff','#e0a940','#b794f6','#22c98d','#4dd0e1','#f78fb3','#9aa5b1','#c98d22'];
 
