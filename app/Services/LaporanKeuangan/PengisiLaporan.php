@@ -95,9 +95,10 @@ class PengisiLaporan
         return max($kira, (float) DB::selectOne("select coalesce(sum(data_length + index_length), 0) as n from information_schema.tables where table_schema = database() and table_name like 'fs\\_%'")->n);
     }
 
-    public function sedangBerhenti(): bool
+    /** Alasan pengisian terakhir berhenti, untuk admin. Pelanggan cukup tahu laporannya masih dimasukkan. */
+    public function sebabBerhenti(): ?string
     {
-        return Cache::has(self::TANDA_PENUH);
+        return Cache::get(self::TANDA_PENUH);
     }
 
     /** Kerjakan antrean sampai waktunya habis. */
