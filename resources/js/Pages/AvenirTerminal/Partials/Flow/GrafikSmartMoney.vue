@@ -5,15 +5,20 @@
  * panel intensitas, dan panel inventory dengan average cost.
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
-import { buatBagan, teksHarga, teksTanggal } from '@/terminal/grafik/bagan.mjs';
+import { buatBagan } from '@/terminal/grafik/bagan.mjs';
+import { rapikan, teksTanggal } from '@/terminal/grafik/pengaturan.mjs';
 import { FASE, arsirSideways } from '@/terminal/flow/smart-money.mjs';
 import { KELOMPOK_LAPISAN, barAwal } from '@/terminal/flow/lapisan.mjs';
 import { bacaGambar, simpanGambar } from '@/terminal/flow/gambar-sme.mjs';
 import { persenTanda, poin, rasio, ringkas, tanggal } from '@/terminal/flow/format.mjs';
 import AlatLukis from '../Teknikal/AlatLukis.vue';
+import BarisStatus from '../Teknikal/BarisStatus.vue';
 import GambarTerpilih from '../Teknikal/GambarTerpilih.vue';
 import Ikon from '../Teknikal/Ikon.vue';
+import NavigasiGrafik from '../Teknikal/NavigasiGrafik.vue';
+import PengaturanGrafik from '../Teknikal/PengaturanGrafik.vue';
 import { pakaiLukis, pakaiPenuh } from '../Teknikal/pakaiLukis';
+import { pakaiTampilan } from '../Teknikal/pakaiTampilan';
 import '../Teknikal/grafik.css';
 import { BIRU, HIJAU, MERAH } from './warna';
 
@@ -26,12 +31,16 @@ const DEF = { vol: { pane: 'sub' }, ma20: { pane: 'price' }, ma60: { pane: 'pric
 
 const simpanan = (() => { try { return JSON.parse(localStorage.getItem(KUNCI)) || {}; } catch { return {}; } })();
 const atur = reactive({ magnet: !!simpanan.magnet, tetap: !!simpanan.tetap, panel: simpanan.panel ?? {} });
-const simpan = () => { try { localStorage.setItem(KUNCI, JSON.stringify(atur)); } catch { /* penyimpanan ditutup peramban */ } };
+const skala = reactive({ log: simpanan.log === true, persen: simpanan.persen === true, rasio: simpanan.rasio === true, otomatis: true });
+const simpan = () => { try { localStorage.setItem(KUNCI, JSON.stringify({ ...atur, log: skala.log, persen: skala.persen, rasio: skala.rasio })); } catch { /* penyimpanan ditutup peramban */ } };
 
 const kartu = ref(null), kanvas = ref(null), info = shallowRef(null), tata = shallowRef([]), sisi = ref([60, 0]), gagal = ref(false), hp = ref(window.innerWidth <= 768), melukis = ref(false), menu = ref(null);
 let bagan = null, tunggu = 0, kodeGambar = '';
 const { l, kabar } = pakaiLukis({ bagan: () => bagan, atur, simpan, lebar: () => kanvas.value.clientWidth - sisi.value[0] });
-const { penuh, layarPenuh } = pakaiPenuh({ sesudah: () => bagan?.aturSentuh(), bolehKeluar: () => { const ada = menu.value || l.buka || l.hapus; menu.value = null; l.tutupMenu(); return !ada; } });
+function ubahSkala(k, v) { if (k !== 'otomatis') skala[k] = v; ({ log: b => b.setLog(v), persen: b => b.setPersen(v), rasio: b => b.setRasio(v), otomatis: b => b.setAuto(v) })[k](bagan); }
+const { atur: setelan, tampil, gaya } = pakaiTampilan({ bagan: () => bagan, skala, ubahSkala, sesudahSimpan: simpan }), dialog = setelan.buka;
+Object.assign(kabar, { judul: () => [props.kode, 'Harian'], onSkala: a => { skala.otomatis = a; }, onRasio: v => { if (skala.rasio !== v) { skala.rasio = v; if (!dialog.value) simpan(); } } });
+const { penuh, layarPenuh } = pakaiPenuh({ sesudah: () => bagan?.aturSentuh(), bolehKeluar: () => { if (dialog.value) return false; const ada = menu.value || l.buka || l.hapus; menu.value = null; l.tutupMenu(); return !ada; } });
 
 const angka = (v, d = 0) => v.toLocaleString('id-ID', { maximumFractionDigits: d });
 const seribu = v => (Math.abs(v) >= 1e6 ? angka(v / 1e6, 1) + 'M' : Math.abs(v) >= 1000 ? angka(v / 1000, v >= 1e4 || v % 1000 === 0 ? 0 : 1) + 'K' : angka(v));
@@ -134,7 +143,9 @@ const isi = computed(() => {
 });
 /** Kotaknya di sisi yang berseberangan dengan jari, dan di HP turun kalau yang ditahan bagian atas grafik. */
 const letak = computed(() => { const { x, y } = info.value ?? {}, w = kanvas.value?.clientWidth ?? 0, [kn, kr] = sisi.value, panel = tata.value[0]; return [x > (w - kn + kr) / 2 ? { left: `${kr + 6}px`, right: 'auto' } : { right: `${kn + 6}px`, left: 'auto' }, hp.value && y != null && panel && y < panel.top + panel.h * 0.8 ? { top: 'auto', bottom: '30px' } : { top: hp.value ? '44px' : '30px' }]; });
-const beda = computed(() => { const i = info.value; return i?.chg == null ? '' : `${i.chg > 0 ? '+' : i.chg < 0 ? '−' : ''}${Math.abs(i.chg).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`; });
+const status = computed(() => (info.value ? { kiri: sisi.value[1], isi: { info: info.value, kode: props.kode }, ind: diBawah.value.slice(0, 1).map(t => ({ nama: JUDUL[t.id], nilai: t.id === 'int' ? [['↑ net beli', HIJAU], ['↓ net jual', MERAH]] : [['lot', LPM], ['avg cost', MODAL]] })) } : null)), CIRI = { jenis: 'candle', vol: true, sme: true };
+/** Tanggal di kotak nilai mengikuti format yang dipilih. */
+const hariIni = d => (tampil.format === 'panjang' && !tampil.hari ? tanggal(d) : teksTanggal(d, tampil.format, tampil.hari));
 const diBawah = computed(() => tata.value.filter(t => JUDUL[t.id]));
 const nyala = d => d.filter(([k]) => props.lapisan[k]).length;
 
@@ -154,7 +165,7 @@ onMounted(() => {
       onInfo: i => { info.value = i; }, onTata: (t, kn, kr) => { tata.value = t; sisi.value = [kn, kr]; }, onTinggi: t => { atur.panel = t; simpan(); }, onAwal: awal,
       onDraws: () => { if (kodeGambar) simpanGambar(kodeGambar, bagan.draws(), dataHarga.value.dates); },
     });
-    Object.assign(bagan.state, { magnet: atur.magnet, tetap: atur.tetap, tinggi: { ...atur.panel.tinggi }, lipat: { ...atur.panel.lipat } });
+    Object.assign(bagan.state, { logY: skala.log, persen: skala.persen, rasio: skala.rasio, tampil: rapikan(tampil), magnet: atur.magnet, tetap: atur.tetap, tinggi: { ...atur.panel.tinggi }, lipat: { ...atur.panel.lipat } });
     pasang();
   }; coba();
   window.addEventListener('resize', ukur); document.addEventListener('pointerdown', diLuar, true);
@@ -178,28 +189,32 @@ watch(() => props.lapisan, () => { if (bagan) { pasangLapisan(); bagan.draw(); }
       <span class="gt-regang"></span>
       <template v-if="melukis && !hp"><button type="button" class="gt-t" :disabled="!l.mundur" title="Urungkan" aria-label="Urungkan" @click="bagan.undo()"><Ikon n="undo" /></button><button type="button" class="gt-t" :disabled="!l.maju" title="Ulangi" aria-label="Ulangi" @click="bagan.redo()"><Ikon n="redo" /></button></template>
       <button type="button" class="gt-t gt-pensil" title="Alat gambar" aria-label="Alat gambar" :aria-pressed="melukis" @click="tukarLukis"><Ikon n="brush" /></button>
+      <button type="button" class="gt-t gt-lebar" title="Pengaturan grafik" aria-label="Pengaturan grafik" aria-haspopup="dialog" @click="setelan.mulai()"><Ikon n="setelan" /></button>
       <button type="button" class="gt-t" :title="penuh ? 'Keluar layar penuh' : 'Layar penuh'" :aria-label="penuh ? 'Keluar layar penuh' : 'Layar penuh'" @click="layarPenuh()"><Ikon :n="penuh ? 'kecil' : 'penuh'" /></button>
       <slot name="legenda" />
     </div>
     <div class="gt-badan">
       <AlatLukis v-if="melukis" :l="l" :hp="hp" />
-      <div class="gt-wadah">
+      <div class="gt-wadah" :style="gaya">
         <canvas ref="kanvas" role="img" :aria-label="`Harga ${kode}, LPM, intensitas, dan inventory big money`"></canvas>
         <div class="gt-leg" :style="{ left: `${sisi[1] + 7}px`, maxWidth: `calc(100% - ${sisi[0] + sisi[1] + 12}px)` }">
-          <div v-if="info" class="gt-ohlc"><b>{{ kode }}</b><i>{{ teksTanggal(info.date) }}</i><span :class="info.naik ? 'naik' : 'turun'"><u>O</u>{{ teksHarga(info.open) }}<u>H</u>{{ teksHarga(info.high) }}<u>L</u>{{ teksHarga(info.low) }}<u>C</u>{{ teksHarga(info.close) }}</span><em v-if="beda" :class="info.chg < 0 ? 'turun' : 'naik'">{{ beda }}</em></div>
+          <BarisStatus v-if="info" v-bind="status.isi" :tampil="tampil" />
         </div>
         <div v-for="t in diBawah" :key="t.id" class="gt-leg sub" :class="{ lipat: t.lipat }" :style="{ top: `${t.top + 2}px`, left: `${sisi[1] + 7}px` }">
-          <div class="gt-ind"><button type="button" class="gt-buka" :aria-expanded="!t.lipat" :aria-label="t.lipat ? `Buka panel ${JUDUL[t.id]}` : `Lipat panel ${JUDUL[t.id]}`" @click="bagan.lipat(t.id)"><Ikon n="lipat" /></button><span class="gt-nm">{{ JUDUL[t.id] }}</span>
-            <span v-if="t.id === 'int' && !t.lipat" class="gt-nl"><b class="naik">↑ <s class="lb">net </s>beli</b><b class="turun">↓ <s class="lb">net </s>jual</b></span><span v-else-if="!t.lipat" class="gt-nl"><b :style="{ color: LPM }">lot</b><b :style="{ color: MODAL }">avg cost</b></span></div>
+          <div class="gt-ind"><button type="button" class="gt-buka" :aria-expanded="!t.lipat" :aria-label="t.lipat ? `Buka panel ${JUDUL[t.id]}` : `Lipat panel ${JUDUL[t.id]}`" @click="bagan.lipat(t.id)"><Ikon n="lipat" /></button><span v-if="tampil.judul" class="gt-nm">{{ JUDUL[t.id] }}</span>
+            <span v-if="tampil.nilai && t.id === 'int' && !t.lipat" class="gt-nl"><b class="naik">↑ <s class="lb">net </s>beli</b><b class="turun">↓ <s class="lb">net </s>jual</b></span><span v-else-if="tampil.nilai && !t.lipat" class="gt-nl"><b :style="{ color: LPM }">lot</b><b :style="{ color: MODAL }">avg cost</b></span></div>
         </div>
         <div v-if="isi" class="flw-nilai" :style="letak">
-          <b>{{ tanggal(isi.d) }}</b>
+          <b>{{ hariIni(isi.d) }}</b>
           <div v-for="[n, v, w] in isi.baris" :key="n"><i :style="{ background: w || 'transparent' }"></i><span>{{ n }}</span><em>{{ v }}</em></div>
           <p v-if="isi.ket">{{ isi.ket }}</p>
         </div>
         <GambarTerpilih :l="l" />
+        <NavigasiGrafik v-if="tampil.navigasi" :bagan="() => bagan" @awal="awal" />
+        <button v-if="info" type="button" class="gt-setel" :class="{ kiri: tampil.letak === 'kiri' }" title="Pengaturan grafik" aria-label="Pengaturan grafik" aria-haspopup="dialog" @click="setelan.mulai()"><Ikon n="setelan" /></button>
         <div v-if="melukis && hp" class="gt-urung"><button type="button" :disabled="!l.mundur" aria-label="Urungkan" @click="bagan.undo()"><Ikon n="undo" /></button><button type="button" :disabled="!l.maju" aria-label="Ulangi" @click="bagan.redo()"><Ikon n="redo" /></button></div>
       </div>
     </div>
+    <PengaturanGrafik v-if="dialog" :atur="setelan" :bagan="() => bagan" :ciri="CIRI" :status="status" :gaya="gaya" />
   </div>
 </template>

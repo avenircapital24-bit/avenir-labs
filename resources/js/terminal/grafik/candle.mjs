@@ -24,8 +24,9 @@ export function dalamPiksel(ctx, lukis) {
  * jenis: 'penuh', 'kosong' (badan naik cuma garis tepi), atau 'bar' (OHLC). `o` null berarti pembukaannya
  * tidak ada di data, jadi yang digambar hanya rentang hari itu dan penutupannya. Kalau rentangnya juga tidak ada
  * (h sama dengan l), yang digambar hanya garis datar di penutupan.
+ * `gaya` diisi kalau badan, garis tepi, dan sumbunya tidak sewarna atau ada yang dimatikan: { isi: boolean, tepi, sumbu }, warna atau false.
  */
-export function lukisCandle(ctx, dpr, { x, o, h, l, c, badan, sumbu, warna, jenis = 'penuh', berongga = false }) {
+export function lukisCandle(ctx, dpr, { x, o, h, l, c, badan, sumbu, warna, jenis = 'penuh', berongga = false, gaya = null }) {
   const kiri = Math.round(x * dpr - badan / 2), tengah = kiri + (badan - sumbu) / 2;
   const yh = Math.round(h * dpr), yl = Math.round(l * dpr), yc = Math.round(c * dpr);
   ctx.fillStyle = warna;
@@ -40,6 +41,7 @@ export function lukisCandle(ctx, dpr, { x, o, h, l, c, badan, sumbu, warna, jeni
     return;
   }
   const yo = Math.round(o * dpr), atas = Math.min(yo, yc), tinggi = Math.max(sumbu, Math.abs(yo - yc));
+  if (gaya) return candleBergaya(ctx, { kiri, tengah, yh, yl, atas, tinggi, badan, sumbu, warna, berongga, gaya });
   if (badan <= sumbu) { ctx.fillRect(kiri, Math.min(yh, atas), badan, Math.max(tinggi, yl - yh)); return; }
   if (yh < atas) ctx.fillRect(tengah, yh, sumbu, atas - yh);
   if (yl > atas + tinggi) ctx.fillRect(tengah, atas + tinggi, sumbu, yl - atas - tinggi);
@@ -47,6 +49,17 @@ export function lukisCandle(ctx, dpr, { x, o, h, l, c, badan, sumbu, warna, jeni
     ctx.fillRect(kiri, atas, badan, sumbu); ctx.fillRect(kiri, atas + tinggi - sumbu, badan, sumbu);
     ctx.fillRect(kiri, atas, sumbu, tinggi); ctx.fillRect(kiri + badan - sumbu, atas, sumbu, tinggi);
   } else ctx.fillRect(kiri, atas, badan, tinggi);
+}
+
+function candleBergaya(ctx, { kiri, tengah, yh, yl, atas, tinggi, badan, sumbu, warna, berongga, gaya }) {
+  const kotak = (w, x, y, l, t) => { if (w && l > 0 && t > 0) { ctx.fillStyle = w; ctx.fillRect(x, y, l, t); } }, isi = gaya.isi && warna, tepi = gaya.tepi || (berongga && isi), bawah = atas + tinggi;
+  if (badan <= sumbu) { kotak(gaya.sumbu, kiri, yh, badan, Math.max(sumbu, yl - yh)); kotak(isi || tepi, kiri, atas, badan, tinggi); return; }
+  if (!isi && !tepi) { kotak(gaya.sumbu, tengah, yh, sumbu, Math.max(sumbu, yl - yh)); return; }
+  kotak(gaya.sumbu, tengah, yh, sumbu, atas - yh); kotak(gaya.sumbu, tengah, bawah, sumbu, yl - bawah);
+  // candle yang terlalu kecil untuk bertepi digambar satu warna
+  if (badan < 3 * sumbu || tinggi <= 2 * sumbu) { kotak(isi || tepi, kiri, atas, badan, tinggi); if (isi && tepi && tinggi <= 2 * sumbu) kotak(tepi, kiri, atas, badan, tinggi); return; }
+  if (isi && !berongga) kotak(isi, kiri, atas, badan, tinggi);
+  if (tepi) { kotak(tepi, kiri, atas, badan, sumbu); kotak(tepi, kiri, bawah - sumbu, badan, sumbu); kotak(tepi, kiri, atas, sumbu, tinggi); kotak(tepi, kiri + badan - sumbu, atas, sumbu, tinggi); }
 }
 
 /** Kotak batang (volume, histogram) yang selebar dan setengah candle di atasnya. */
