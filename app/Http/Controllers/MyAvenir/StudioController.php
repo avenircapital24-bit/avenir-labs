@@ -7,12 +7,14 @@ use App\Models\MyAvenir\Studio\Kasus;
 use App\Services\MyAvenir\Ditolak;
 use App\Services\MyAvenir\Studio\Studio;
 use Closure;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 
 /** Izin dan pencatatan ada di Studio. Di sini cuma bentuk permintaannya yang diperiksa. */
 class StudioController extends Controller
@@ -54,7 +56,7 @@ class StudioController extends Controller
     public function tulisKunci(Request $request, string $id): JsonResponse
     {
         $x = $request->validate(['dasar' => ['required', 'integer', 'min:0'], 'isi' => ['required', 'array:menolak,hitungan,sumber,per,poin'], 'isi.menolak' => ['required', 'boolean'],
-            'isi.hitungan' => ['exclude_if:isi.menolak,true', 'required', 'array', 'min:1', 'max:10'], 'isi.hitungan.*' => ['array:nama,nilai,toleransi'], 'isi.hitungan.*.nama' => ['required', 'string', 'max:80'], 'isi.hitungan.*.nilai' => ['required', 'numeric'], 'isi.hitungan.*.toleransi' => ['required', 'numeric', 'min:0'],
+            'isi.hitungan' => ['exclude_if:isi.menolak,true', 'required', 'array', 'min:1', 'max:10'], 'isi.hitungan.*' => ['array:nama,nilai,toleransi'], 'isi.hitungan.*.nama' => ['required', 'string', 'max:80'], 'isi.hitungan.*.nilai' => ['required', $this->angka(-1e15)], 'isi.hitungan.*.toleransi' => ['required', $this->angka(0)],
             'isi.sumber' => ['exclude_if:isi.menolak,true', 'required', 'string', 'max:120'], 'isi.per' => ['exclude_if:isi.menolak,true', 'required', 'string', 'max:80'],
             'isi.poin' => ['present', 'array', 'max:8'], 'isi.poin.*' => ['required', 'string', 'max:300']]);
         $x['isi'] += ['hitungan' => [], 'sumber' => '', 'per' => ''];
@@ -89,7 +91,7 @@ class StudioController extends Controller
     public function nilai(Request $request, string $id): JsonResponse
     {
         $x = $request->validate(['dasar' => ['required', 'integer', 'min:0'], 'skor' => ['required', 'array:'.implode(',', Studio::DINILAI_ORANG)], 'label' => ['present', 'array'], 'label.*' => [Rule::in(Studio::LABEL)], 'koreksi' => ['nullable', 'string', 'max:1000']]
-            + array_fill_keys(array_map(fn ($b) => "skor.$b", Studio::DINILAI_ORANG), ['required', 'numeric', 'min:0']));
+            + array_fill_keys(array_map(fn ($b) => "skor.$b", Studio::DINILAI_ORANG), ['required', $this->angka(0)]));
 
         return $this->kerjakan($request, fn (Studio $s) => $s->nilai($id, $x)->id);
     }
@@ -126,6 +128,12 @@ class StudioController extends Controller
         return ['soal' => ['required', 'string', 'max:1000'], 'alat' => ['required', 'array', 'min:1'], 'alat.*' => ['distinct', 'in:fundamental,teknikal']];
     }
 
+    /** Aturan `numeric` meloloskan 1e400, padahal nilainya tak hingga dan tidak bisa disimpan */
+    private function angka(float $kecil, float $besar = 1e15): Closure
+    {
+        return fn ($nama, $x, $gagal) => is_numeric($x) && (float) $x >= $kecil && (float) $x <= $besar || $gagal('Isi dengan angka biasa'.($kecil < 0 ? '.' : ', nol atau lebih.'));
+    }
+
     private function bentukPutusan(): array
     {
         return ['setuju' => ['required', 'boolean'], 'catatan' => ['nullable', 'required_if:setuju,false', 'string', 'max:500']];
@@ -145,6 +153,11 @@ class StudioController extends Controller
         } catch (UniqueConstraintViolationException) {
             // Dua orang menyimpan versi yang sama pada saat bersamaan. Yang kedua diminta membaca dulu.
             return response()->json(['message' => 'Baru saja diubah orang lain. Muat ulang dulu, lalu coba lagi.'], 409);
+        } catch (QueryException $e) {
+            // Pesan aslinya memuat isi yang gagal disimpan, termasuk kunci jawaban. Yang masuk log cuma kodenya.
+            report(new RuntimeException('Training Studio gagal menyimpan, kode '.$e->getCode()));
+
+            return response()->json(['message' => 'Gagal menyimpan. Coba lagi.'], 500);
         }
 
         // Studio dibuat ulang, karena peran orang ini bisa baru saja berubah

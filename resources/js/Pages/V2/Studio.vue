@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import Keterangan from '@/Pages/AvenirTerminal/Partials/Keterangan.vue';
@@ -18,9 +18,10 @@ const bagian = ref(props.keadaan.peran || !props.keadaan.admin ? 'kasus' : 'tim'
 const BAGIAN = computed(() => [['kasus', 'Kasus', true], ['rubrik', 'Rubrik', !!keadaan.value.peran], ['tim', 'Peran', keadaan.value.admin], ['catatan', 'Log akses', keadaan.value.admin || keadaan.value.peran === 'reviewer']].filter((b) => b[2]));
 const form = ref(''); // baru, soal, kunci
 const rinci = ref(null);
-watch(() => kasus.value?.id, () => { form.value = ''; });
 
-async function pilih(id) { if (await buka(id)) { await nextTick(); rinci.value?.focus({ preventScroll: true }); if (window.matchMedia('(max-width: 899.98px)').matches) window.scrollTo({ top: 0 }); } }
+function baru() { tutup(); form.value = 'baru'; }
+function semua() { tutup(); form.value = ''; }
+async function pilih(id) { if (await buka(id)) { form.value = ''; await nextTick(); rinci.value?.focus({ preventScroll: true }); if (window.matchMedia('(max-width: 899.98px)').matches) window.scrollTo({ top: 0 }); } }
 async function simpan(nama, ke, isi) { if (await kirim(nama, ke, isi)) form.value = ''; }
 async function ubahKunci() { if (kasus.value.ada_kunci && !kunci.value) await bukaKunci(); if (!galat.value) form.value = 'kunci'; }
 const di = (ke) => `/kasus/${kasus.value.id}${ke}`;
@@ -35,7 +36,7 @@ const ubahRubrik = ref(false);
 function mulaiRubrik() { keadaan.value.rubrik.bagian.forEach((b) => { bobot[b.kunci] = b.bobot; }); ubahRubrik.value = true; }
 const jumlah = computed(() => Object.values(bobot).reduce((a, b) => a + (+b || 0), 0));
 async function simpanRubrik() { if (await kirim('rubrik', '/rubrik', { dasar: keadaan.value.rubrik.versi, bobot })) ubahRubrik.value = false; }
-const AKSI = { 'kasus.buka': 'Membuka kasus', 'kunci.buka': 'Membuka kunci', 'kunci.tulis': 'Menulis kunci', 'kasus.buat': 'Membuat kasus', 'soal.ubah': 'Mengubah soal', 'kasus.ajukan': 'Mengajukan kasus', 'kasus.putus': 'Memutuskan kasus', 'uji.jalankan': 'Menjalankan uji', 'uji.ulang': 'Uji ulang semua', 'nilai.tulis': 'Menilai', 'nilai.putus': 'Memutuskan nilai', 'rubrik.ubah': 'Mengubah rubrik', 'peran.atur': 'Mengatur peran', 'contoh.isi': 'Memasukkan kasus contoh' };
+const AKSI = { 'daftar.lihat': 'Membuka daftar kasus', 'kasus.buka': 'Membuka kasus', 'kunci.buka': 'Membuka kunci', 'kunci.tulis': 'Menulis kunci', 'kasus.buat': 'Membuat kasus', 'soal.ubah': 'Mengubah soal', 'kasus.ajukan': 'Mengajukan kasus', 'kasus.putus': 'Memutuskan kasus', 'uji.jalankan': 'Menjalankan uji', 'uji.ulang': 'Uji ulang semua', 'nilai.tulis': 'Menilai', 'nilai.putus': 'Memutuskan nilai', 'rubrik.ubah': 'Mengubah rubrik', 'peran.atur': 'Mengatur peran', 'contoh.isi': 'Memasukkan kasus contoh' };
 </script>
 
 <template>
@@ -57,7 +58,7 @@ const AKSI = { 'kasus.buka': 'Membuka kasus', 'kunci.buka': 'Membuka kunci', 'ku
           <p v-if="!keadaan.peran" class="kosong isi">Kamu belum punya peran di Studio. Admin yang memberikannya di bagian Peran.</p>
           <template v-else>
             <div class="aksi alat">
-              <button v-if="keadaan.peran === 'analis'" type="button" class="utama" @click="tutup(); form = 'baru'">Kasus baru</button>
+              <button v-if="keadaan.peran === 'analis'" type="button" class="utama" @click="baru">Kasus baru</button>
               <button v-if="keadaan.peran === 'reviewer'" type="button" class="utama" :disabled="!!sibuk || !keadaan.kasus.some((k) => k.status === 'disetujui')" @click="kirim('ulang', '/uji-ulang')">{{ sibuk === 'ulang' ? 'Menguji' : 'Uji ulang semua' }}</button>
               <button type="button" :disabled="!!sibuk" @click="kirim('contoh', '/contoh')">{{ keadaan.peran === 'analis' ? 'Isi 10 kasus contoh' : 'Isi kunci ujian contoh' }}</button>
               <Keterangan nama="Cara kerjanya"><p>Analis menulis soal, orang lain menyetujui, agent mengerjakan, lalu nilainya disetujui reviewer.</p><p>Pembuat tidak bisa menyetujui buatannya sendiri. Kunci kasus ujian cuma dipegang reviewer, dan tidak pernah dikirim ke agent.</p></Keterangan>
@@ -76,7 +77,7 @@ const AKSI = { 'kasus.buka': 'Membuka kasus', 'kunci.buka': 'Membuka kunci', 'ku
 
         <section v-if="form === 'baru'" class="rinci" aria-label="Kasus baru"><h2>Kasus baru</h2><FormSoal :sibuk="sibuk" @simpan="(x) => simpan('buat', '/kasus', x)" @batal="form = ''" /></section>
         <section v-else-if="kasus" ref="rinci" class="rinci" tabindex="-1" :aria-label="`Kasus ${kasus.nomor}`">
-          <button type="button" class="tautan balik" @click="tutup">Semua kasus</button>
+          <button type="button" class="tautan balik" @click="semua">Semua kasus</button>
           <h2>{{ kasus.nomor }}, {{ kasus.jenis }}</h2>
           <p class="ket">{{ STATUS[kasus.status] }}. Soal versi {{ kasus.soal_versi }}.</p>
 
@@ -90,7 +91,7 @@ const AKSI = { 'kasus.buka': 'Membuka kasus', 'kunci.buka': 'Membuka kunci', 'ku
             <button v-if="kasus.boleh.tulisKunci" type="button" :disabled="!!sibuk" @click="ubahKunci">{{ kasus.ada_kunci ? 'Ubah kunci' : 'Tulis kunci' }}</button>
             <button v-if="kasus.boleh.kunci && kasus.ada_kunci && !kunci" type="button" :disabled="!!sibuk" @click="bukaKunci">Buka kunci</button>
           </div>
-          <Putusan v-if="!form && kasus.boleh.putus" apa="kasus" :sibuk="sibuk" @putus="(p) => kirim('putus', di('/putusan'), { versi: kasus.versi, ...p })" />
+          <Putusan v-if="!form && kasus.boleh.putus" apa="kasus" :ujian="kasus.jenis === 'ujian'" :sibuk="sibuk" @putus="(p) => kirim('putus', di('/putusan'), { versi: kasus.versi, ...p })" />
 
           <FormKunci v-if="form === 'kunci'" :awal="kunci?.[0]" :versi="kasus.kunci_versi ?? 0" :sibuk="sibuk" @simpan="(x) => simpan('kunci', di('/kunci'), x)" @batal="form = ''" />
           <div v-else-if="kunci?.length" class="kunci"><h3>Kunci versi {{ kunci[0].versi }}</h3>
@@ -194,7 +195,8 @@ const AKSI = { 'kasus.buka': 'Membuka kasus', 'kunci.buka': 'Membuka kunci', 'ku
 .st select { min-height: 34px; padding: 4px 30px 4px 10px; border: 1px solid var(--brand-border); border-radius: 6px; background-color: var(--brand-paper); font-size: 13px; color: var(--brand-ink); }
 .st select:focus-visible { outline: 2px solid var(--brand-focus); outline-offset: 1px; }
 .st .dua { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.st .hitungan { display: grid; grid-template-columns: minmax(0, 1fr) 96px 80px auto; gap: 6px; width: 100%; }
+.st .hitungan { display: grid; grid-template-columns: minmax(0, 1fr) 96px 80px auto; align-items: end; gap: 6px; width: 100%; }
+.st .hitungan button { min-height: 38px; }
 
 .st .lebar { max-width: 760px; padding: 16px 24px 28px; }
 .st .lebar h2 { margin-bottom: 10px; }
@@ -214,6 +216,7 @@ const AKSI = { 'kasus.buka': 'Membuka kasus', 'kunci.buka': 'Membuka kunci', 'ku
   .st .bagian { padding: 0 2px; }
   .st .galat, .st .lebar, .st .rinci { padding-inline: 12px; }
   .st .alat, .st .baris, .st .isi { padding-inline: 12px; }
-  .st .hitungan { grid-template-columns: minmax(0, 1fr) 72px; }
+  .st .hitungan { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .st .hitungan > :first-child { grid-column: 1 / 4; }
 }
 </style>

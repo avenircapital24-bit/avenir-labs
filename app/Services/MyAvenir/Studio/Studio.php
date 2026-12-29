@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\MyAvenir\DataContoh;
 use App\Services\MyAvenir\Ditolak;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -81,10 +82,39 @@ class Studio
         abort_unless($boleh, 403, $pesan);
     }
 
+    /**
+     * Izin diperiksa dua kali: sebelum mulai, lalu sekali lagi pada baris yang sudah dikunci.
+     * Tanpa yang kedua, orang bisa menulis kunci dan menyetujuinya lewat dua permintaan bersamaan.
+     *
+     * @template T of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  T  $baris
+     * @param  Closure(T): bool  $boleh
+     * @param  Closure(T): void  $kerja
+     */
+    private function dikunci(Model $baris, Closure $boleh, string $aksi, string $sasaran, string $pesan, Closure $kerja): void
+    {
+        $this->wajib($boleh($baris), $aksi, $sasaran, $pesan);
+        $sah = DB::transaction(function () use ($baris, $boleh, $kerja) {
+            $kini = $baris->newQuery()->lockForUpdate()->findOrFail($baris->getKey());
+            if ($sah = $boleh($kini)) {
+                $kerja($kini);
+            }
+
+            return $sah;
+        });
+        // Ditolak di luar transaksi, supaya catatan penolakannya tidak ikut dibatalkan
+        $sah || $this->wajib(false, $aksi, $sasaran, $pesan);
+    }
+
     // Baca
 
     public function keadaan(): array
     {
+        // Daftarnya memuat soal ujian. Dicatat sekali, karena sesudah ini orangnya tidak bisa menjadi analis lagi.
+        if ($this->reviewer() && ! Catatan::where(['user_id' => $this->user->getKey(), 'peran' => 'reviewer', 'aksi' => 'daftar.lihat'])->exists()) {
+            $this->wajib(true, 'daftar.lihat');
+        }
         $kasus = $this->peran ? Kasus::orderBy('nomor')->get()->filter($this->bolehLihat(...)) : collect();
         $hasil = Hasil::whereIn('kasus_id', $kasus->filter($this->bolehHasil(...))->pluck('id'))->orderByDesc('id')->get()->groupBy('kasus_id');
         $tim = $this->admin() ? User::whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'tim_internal']))->orderBy('name')->get(['id', 'name', 'email']) : collect();
@@ -238,9 +268,8 @@ class Studio
     public function putusKasus(string $id, string $versi, bool $setuju, ?string $catatan): void
     {
         $k = Kasus::findOrFail($id);
-        $this->wajib($this->bolehPutus($k), 'kasus.putus', $k->nomor, $this->reviewer() ? 'Kamu yang menulis soal atau kuncinya, jadi orang lain yang memutuskan.' : 'Cuma reviewer yang bisa memutuskan.');
-        DB::transaction(function () use ($id, $versi, $setuju, $catatan) {
-            $k = Kasus::lockForUpdate()->findOrFail($id);
+        $pesan = $this->reviewer() ? 'Kamu yang menulis soal atau kuncinya, jadi orang lain yang memutuskan.' : 'Cuma reviewer yang bisa memutuskan.';
+        $this->dikunci($k, $this->bolehPutus(...), 'kasus.putus', $k->nomor, $pesan, function (Kasus $k) use ($versi, $setuju, $catatan) {
             $k->status === 'diajukan' || throw new Ditolak('Kasus ini tidak sedang diajukan.');
             $k->versi() === $versi || throw new Ditolak('Kasusnya sudah berubah. Baca versi terbarunya dulu.');
             $k->kunci_versi > 0 || throw new Ditolak('Kuncinya belum ditulis.');
@@ -312,10 +341,9 @@ class Studio
     {
         $h = Hasil::findOrFail($id);
         $k = Kasus::findOrFail($h->kasus_id);
-        $n = $this->versi('nilai', $h->id, $versi) ?? abort(404);
-        $this->wajib($this->bolehPutusNilai($k, $n), 'nilai.putus', $k->nomor, $this->reviewer() ? 'Kamu yang membuat kasus atau nilainya, jadi orang lain yang memutuskan.' : 'Cuma reviewer yang bisa memutuskan.');
-        DB::transaction(function () use ($h, $versi, $setuju, $catatan) {
-            Hasil::lockForUpdate()->findOrFail($h->id);
+        $this->versi('nilai', $h->id, $versi) ?? abort(404);
+        $pesan = $this->reviewer() ? 'Kamu yang membuat kasus atau nilainya, jadi orang lain yang memutuskan.' : 'Cuma reviewer yang bisa memutuskan.';
+        $this->dikunci($h, fn (Hasil $h) => $this->bolehPutusNilai($k, $this->versi('nilai', $h->id, $versi)), 'nilai.putus', $k->nomor, $pesan, function (Hasil $h) use ($versi, $setuju, $catatan) {
             (int) Versi::where('jenis', 'nilai')->where('induk', $h->id)->max('versi') === $versi || throw new Ditolak('Nilainya sudah diperbarui. Baca versi terbarunya dulu.');
             $this->putusan('nilai', $h->id, (string) $versi, $setuju, $catatan);
         });
@@ -372,8 +400,8 @@ class Studio
         $this->wajib($this->admin(), 'peran.atur', $id, 'Cuma admin yang mengatur peran.');
         $u = User::findOrFail($id);
         $u->hasAnyRole(['admin', 'tim_internal']) || throw new Ditolak('Cuma tim internal yang bisa diberi peran.');
-        if ($peran === 'analis' && Catatan::where('user_id', $id)->where('peran', 'reviewer')->where('boleh', true)->whereIn('aksi', ['kunci.buka', 'kunci.tulis', 'kasus.buka'])->exists()) {
-            throw new Ditolak('Orang ini pernah membuka kasus sebagai reviewer, jadi tidak bisa menjadi analis.');
+        if ($peran === 'analis' && Catatan::where('user_id', $id)->where('peran', 'reviewer')->where('boleh', true)->whereIn('aksi', ['daftar.lihat', 'kunci.buka', 'kunci.tulis', 'kasus.buka'])->exists()) {
+            throw new Ditolak('Orang ini pernah melihat kasus sebagai reviewer, jadi tidak bisa menjadi analis.');
         }
         $peran ? DB::table('studio_peran')->updateOrInsert(['user_id' => $id], ['peran' => $peran, 'updated_at' => now()]) : DB::table('studio_peran')->where('user_id', $id)->delete();
     }

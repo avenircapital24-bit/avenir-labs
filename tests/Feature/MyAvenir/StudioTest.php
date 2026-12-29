@@ -13,7 +13,9 @@ use App\Services\MyAvenir\Studio\KasusContoh;
 use App\Services\MyAvenir\Studio\MesinUji;
 use App\Services\MyAvenir\Studio\Pemeriksa;
 use App\Services\MyAvenir\Studio\SoalUji;
+use App\Services\MyAvenir\Studio\Studio;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use LogicException;
 use ReflectionClass;
+use RuntimeException;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -144,8 +147,10 @@ class StudioTest extends TestCase
         $this->kirim($this->rev, '/peran', ['id' => $this->analis->id, 'peran' => 'reviewer'])->assertForbidden();
         $mitra = User::factory()->create()->assignRole('mitra');
         $this->kirim($this->admin, '/peran', ['id' => $mitra->id, 'peran' => 'analis'])->assertConflict();
-        $this->isiContoh();
-        $this->baca($this->rev, '/kasus/'.$this->id('C03').'/kunci')->assertOk();
+        // Salah pilih masih bisa dibetulkan selama orangnya belum melihat apa pun
+        $this->kirim($this->admin, '/peran', ['id' => $this->rev2->id, 'peran' => 'analis'])->assertOk();
+        // Melihat daftarnya saja sudah cukup
+        $this->baca($this->rev)->assertOk();
         $this->kirim($this->admin, '/peran', ['id' => $this->rev->id, 'peran' => null])->assertOk();
         $this->kirim($this->admin, '/peran', ['id' => $this->rev->id, 'peran' => 'analis'])->assertConflict();
     }
@@ -225,6 +230,71 @@ class StudioTest extends TestCase
         $versi = $this->kirim($this->analis, "/kasus/$id/ajukan")->json('kasus.versi');
         $this->kirim($this->admin, '/peran', ['id' => $this->analis->id, 'peran' => 'reviewer'])->assertOk();
         $this->kirim($this->analis, "/kasus/$id/putusan", ['versi' => $versi, 'setuju' => true])->assertForbidden();
+    }
+
+    public function test_menulis_kunci_dan_menyetujuinya_bersamaan_tetap_ditolak(): void
+    {
+        $this->isiContoh();
+        $id = $this->id('C03');
+        $this->kirim($this->analis, "/kasus/$id/ajukan")->assertOk();
+        // Permintaan kedua menulis kunci versi 2 tepat sesudah izin permintaan pertama diperiksa, sebelum barisnya dikunci
+        $this->selaSesudahIzin('kasus.putus', fn () => app()->make(Studio::class, ['user' => $this->rev2])->kunciBaru($id, ['dasar' => 1, 'isi' => KasusContoh::kunci('C03')]));
+        $this->kirim($this->rev2, "/kasus/$id/putusan", ['versi' => '1.2', 'setuju' => true])->assertForbidden();
+        $k = Kasus::find($id);
+        $this->assertSame(['diajukan', 2, $this->rev2->id], [$k->status, $k->kunci_versi, Kunci::where('kasus_id', $id)->where('versi', 2)->value('oleh')]);
+        $this->assertDatabaseCount('studio_putusan', 0);
+        $this->assertSame([true, false], Catatan::where('aksi', 'kasus.putus')->orderBy('id')->pluck('boleh')->all());
+        $this->kirim($this->rev, "/kasus/$id/putusan", ['versi' => '1.2', 'setuju' => true])->assertOk();
+    }
+
+    public function test_menilai_dan_menyetujui_nilainya_bersamaan_tetap_ditolak(): void
+    {
+        $this->isiContoh();
+        $id = $this->setujui('C03');
+        $h = $this->kirim($this->rev, "/kasus/$id/jalankan")->json('kasus.hasil.0.id');
+        $nilai = ['dasar' => 0, 'skor' => ['kelengkapan' => 5, 'tesis' => 5, 'misi' => 5], 'label' => []];
+        $this->kirim($this->rev, "/hasil/$h/nilai", $nilai)->assertOk();
+        $this->selaSesudahIzin('nilai.putus', fn () => app()->make(Studio::class, ['user' => $this->rev2])->nilai($h, ['dasar' => 1] + $nilai));
+        $this->kirim($this->rev2, "/hasil/$h/putusan", ['versi' => 1, 'setuju' => true])->assertConflict();
+        $this->kirim($this->rev2, "/hasil/$h/putusan", ['versi' => 2, 'setuju' => true])->assertForbidden();
+        $this->assertSame(0, DB::table('studio_putusan')->where('jenis', 'nilai')->count());
+    }
+
+    private function selaSesudahIzin(string $aksi, callable $kerja): void
+    {
+        $sudah = false;
+        Catatan::created(function ($c) use ($aksi, $kerja, &$sudah) {
+            if (! $sudah && $c->aksi === $aksi && $c->boleh) {
+                $sudah = true;
+                $kerja();
+            }
+        });
+    }
+
+    public function test_kunci_yang_gagal_disimpan_tidak_tertulis_di_log(): void
+    {
+        $this->isiContoh();
+        config(['app.debug' => true]);
+        Exceptions::fake();
+        DB::statement('drop table studio_kunci');
+        $isi = ['poin' => ['RAHASIA-KUNCI']] + KasusContoh::kunci('C03');
+        $this->kirim($this->rev, '/kasus/'.$this->id('C03').'/kunci', ['dasar' => 1, 'isi' => $isi])->assertStatus(500)->assertDontSee('RAHASIA');
+        Exceptions::assertReportedCount(1);
+        Exceptions::assertReported(fn (RuntimeException $e) => ! str_contains((string) $e, 'RAHASIA') && $e->getPrevious() === null);
+    }
+
+    public function test_angka_tak_hingga_ditolak_sebagai_isian_salah(): void
+    {
+        $this->isiContoh();
+        $id = $this->id('C04');
+        foreach (['1e400', '-1e400', '1e999999999', 1e300, 'NAN', 'abc'] as $x) {
+            $isi = KasusContoh::kunci('C04');
+            $isi['hitungan'][0]['nilai'] = $x;
+            $this->kirim($this->analis, "/kasus/$id/kunci", ['dasar' => 1, 'isi' => $isi])->assertUnprocessable();
+        }
+        $json = str_replace('"nilai":0', '"nilai":1e400', json_encode(['dasar' => 1, 'isi' => ['hitungan' => [['nama' => 'x', 'nilai' => 0, 'toleransi' => 1]]] + KasusContoh::kunci('C04')]));
+        $this->actingAs($this->analis)->call('POST', self::API."/kasus/$id/kunci", [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], $json)->assertUnprocessable();
+        $this->assertSame(1, Kasus::find($id)->kunci_versi);
     }
 
     // Alur dan versi

@@ -17,9 +17,9 @@ function kirim() {
     <template v-if="!x.menolak">
       <fieldset><legend>Angka yang harus ada, dengan toleransinya</legend>
         <div v-for="(h, i) in x.hitungan" :key="i" class="hitungan">
-          <input v-model="h.nama" aria-label="Nama angka" placeholder="Margin kotor 3Q26" maxlength="80" required>
-          <input v-model.number="h.nilai" aria-label="Nilai" type="number" step="any" placeholder="40.6" required>
-          <input v-model.number="h.toleransi" aria-label="Toleransi" type="number" step="any" min="0" required>
+          <label>Nama angka<input v-model="h.nama" placeholder="Margin kotor 3Q26" maxlength="80" required></label>
+          <label>Nilai<input v-model.number="h.nilai" type="number" step="any" placeholder="40.6" required></label>
+          <label>Toleransi<input v-model.number="h.toleransi" type="number" step="any" min="0" required></label>
           <button type="button" :disabled="x.hitungan.length === 1" :aria-label="`Buang ${h.nama || 'angka ini'}`" @click="x.hitungan.splice(i, 1)">Buang</button>
         </div>
         <button v-if="x.hitungan.length < 10" type="button" class="tautan" @click="x.hitungan.push({ nama: '', nilai: null, toleransi: 0.1 })">Tambah angka</button>
