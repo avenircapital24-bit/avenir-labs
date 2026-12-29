@@ -62,9 +62,9 @@ export function fmtSharesShort(v) {
   const a = Math.abs(n);
   const sign = n < 0 ? '−' : '';
   if (a >= 1e12) return `${sign}${(a / 1e12).toFixed(2).replace('.', ',')}T`;
-  if (a >= 1e9) return `${sign}${(a / 1e9).toFixed(2).replace('.', ',')}M`;
-  if (a >= 1e6) return `${sign}${(a / 1e6).toFixed(2).replace('.', ',')}jt`;
-  if (a >= 1e3) return `${sign}${(a / 1e3).toFixed(1).replace('.', ',')}rb`;
+  if (a >= 1e9) return `${sign}${(a / 1e9).toFixed(2).replace('.', ',')}B`;
+  if (a >= 1e6) return `${sign}${(a / 1e6).toFixed(2).replace('.', ',')}M`;
+  if (a >= 1e3) return `${sign}${(a / 1e3).toFixed(1).replace('.', ',')}K`;
   return `${sign}${fmtNum(a)}`;
 }
 
@@ -72,8 +72,8 @@ export function fmtRupiahShort(v) {
   if (v == null || isNaN(v)) return '—';
   const a = Math.abs(Number(v));
   if (a >= 1e12) return `Rp${(a / 1e12).toFixed(2).replace('.', ',')} T`;
-  if (a >= 1e9) return `Rp${(a / 1e9).toFixed(2).replace('.', ',')} M`;
-  if (a >= 1e6) return `Rp${(a / 1e6).toFixed(2).replace('.', ',')} jt`;
+  if (a >= 1e9) return `Rp${(a / 1e9).toFixed(2).replace('.', ',')} B`;
+  if (a >= 1e6) return `Rp${(a / 1e6).toFixed(2).replace('.', ',')} M`;
   return `Rp${fmtNum(Math.round(a))}`;
 }
 
@@ -579,8 +579,8 @@ export function fmtDeltaRupiahShort(val) {
   const sign = n > 0 ? '+' : n < 0 ? '-' : '';
   const abs = Math.abs(n);
   if (abs >= 1e12) return `${sign}Rp ${(abs / 1e12).toFixed(2).replace('.', ',')} T`;
-  if (abs >= 1e9) return `${sign}Rp ${(abs / 1e9).toFixed(1).replace('.', ',')} M`;
-  if (abs >= 1e6) return `${sign}Rp ${(abs / 1e6).toFixed(1).replace('.', ',')} jt`;
+  if (abs >= 1e9) return `${sign}Rp ${(abs / 1e9).toFixed(1).replace('.', ',')} B`;
+  if (abs >= 1e6) return `${sign}Rp ${(abs / 1e6).toFixed(1).replace('.', ',')} M`;
   return `${sign}Rp ${Math.round(abs).toLocaleString('id-ID')}`;
 }
 

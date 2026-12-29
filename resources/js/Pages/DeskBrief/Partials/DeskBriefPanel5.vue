@@ -27,13 +27,13 @@
             <b>{{ qStr(o.rot.q) }} · {{ o.val.n }} emiten · P/BV {{ o.val.pbv.toFixed(2) }} · ROE {{ o.val.roe.toFixed(1) }}%</b>
           </td>
           <td class="sig" :title="o.rot.q + ' — RS-Ratio ' + o.rot.x.toFixed(2) + ', RS-Mom ' + o.rot.y.toFixed(2) + (o.rot.sig === 0 ? '\n' + (o.rot.q === 'IMPROVING' ? 'Lemah tapi momentum membaik' : 'Kuat tapi momentum melemah') : '')" v-html="rotIco(o.rot)"></td>
-          <td class="sig" :title="'Net asing 10 sesi: ' + (o.flow.net >= 0 ? '+' : '') + o.flow.net.toFixed(0) + ' M (' + (o.flow.inten >= 0 ? '+' : '') + o.flow.inten.toFixed(2) + '% dari nilai transaksi)'" v-html="ico(o.flow.sig)"></td>
+          <td class="sig" :title="'Net asing 10 sesi: ' + (o.flow.net >= 0 ? '+' : '') + o.flow.net.toFixed(0) + ' B (' + (o.flow.inten >= 0 ? '+' : '') + o.flow.inten.toFixed(2) + '% dari nilai transaksi)'" v-html="ico(o.flow.sig)"></td>
           <td class="sig" :title="'P/E ' + o.val.pe.toFixed(2) + 'x (harian, EOD ' + fmtD(dates[dates.length - 1]) + ') · P/BV ' + o.val.pbv.toFixed(2) + 'x · ROE ' + o.val.roe.toFixed(1) + '% — skor ' + (o.val.score * 100).toFixed(0) + '/100\n22 sesi: ' + (o.val.d22 >= 0 ? '+' : '') + o.val.d22.toFixed(1) + '%\nMedian bulanan P/E: ' + getM6(o.val.m6)">
             <span v-html="ico(o.val.sig)"></span>
             <span v-html="spark(o.val.daily, o.val.d22)"></span>
             <span class="vtr">P/E <b style="color:var(--ink2)">{{ o.val.pe.toFixed(2) }}</b> <span :style="{ color: o.val.d1 > 0.3 ? 'var(--red)' : o.val.d1 < -0.3 ? 'var(--green)' : 'var(--muted)' }">{{ o.val.d1 >= 0 ? '+' : '' }}{{ o.val.d1.toFixed(2) }}%</span></span>
           </td>
-          <td class="sig" :title="'Nilai transaksi 10 sesi rata-rata ' + o.liq.avg.toFixed(0) + ' M/hari, ' + (o.liq.chg >= 0 ? '+' : '') + o.liq.chg.toFixed(1) + '% vs rata-rata 22 sesi'" v-html="ico(o.liq.sig)"></td>
+          <td class="sig" :title="'Nilai transaksi 10 sesi rata-rata ' + o.liq.avg.toFixed(0) + ' B/hari, ' + (o.liq.chg >= 0 ? '+' : '') + o.liq.chg.toFixed(1) + '% vs rata-rata 22 sesi'" v-html="ico(o.liq.sig)"></td>
           <td class="sig" :title="'Return 10 sesi ' + (o.mom.abs_ >= 0 ? '+' : '') + o.mom.abs_.toFixed(2) + '%, relatif benchmark ' + (o.mom.rel >= 0 ? '+' : '') + o.mom.rel.toFixed(2) + '%'" v-html="ico(o.mom.sig)"></td>
           <td>
             <span :class="['confscore', CLS[o.label]]">{{ MARK[o.label] }} {{ o.label.toUpperCase() }}</span>
