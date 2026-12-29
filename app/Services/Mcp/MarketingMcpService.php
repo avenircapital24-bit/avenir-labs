@@ -203,6 +203,7 @@ class MarketingMcpService
             'eligible_count' => $audience['eligible_count'],
             'dedup_removed_count' => $audience['dedup_removed_count'],
             'suppressed_count' => $audience['suppressed_count'],
+            'no_consent_count' => $audience['no_consent_count'],
             'quota_sufficient' => $sufficient,
         ];
     }
@@ -330,6 +331,7 @@ class MarketingMcpService
             'eligible_count' => $audience['eligible_count'],
             'dedup_removed_count' => $audience['dedup_removed_count'],
             'suppressed_count' => $audience['suppressed_count'],
+            'no_consent_count' => $audience['no_consent_count'],
         ];
     }
 
@@ -393,10 +395,23 @@ class MarketingMcpService
             return ['status' => 'error', 'message' => 'scheduled_at harus waktu di masa depan.'];
         }
 
-        $this->brevoService->assertEmailQuotaAvailable();
+        $quota = $this->brevoService->getEmailQuotaStatus();
+        if (empty($quota['available'])) {
+            return ['status' => 'error', 'message' => 'Kuota email Brevo tidak tersedia.'];
+        }
+
         $audience = $this->resolveOptInAudience($blast->target_type, $blast->target_criteria ?? []);
         if ($audience['eligible_count'] <= 0) {
             return ['status' => 'error', 'message' => 'Tidak ada penerima opt-in yang valid untuk target campaign ini.'];
+        }
+
+        $reserve = (int) config('services.brevo.transactional_reserve', 50);
+        $credits = $quota['credits'] ?? null;
+        if ($credits !== null && $reserve > 0 && ((int) $credits - $audience['eligible_count']) < $reserve) {
+            return [
+                'status' => 'error',
+                'message' => "Kuota Brevo tersisa ({$credits}) tidak mencukupi setelah reservasi email transaksional ({$reserve}).",
+            ];
         }
 
         $dailyLimit = (int) config('services.brevo.daily_send_limit', 250);
