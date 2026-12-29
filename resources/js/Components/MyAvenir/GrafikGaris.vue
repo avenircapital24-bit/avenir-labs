@@ -9,6 +9,9 @@ const props = defineProps({
   format: { type: Function, default: (x) => String(x) },
   tinggi: { type: Number, default: 150 },
   titik: { type: Boolean, default: false },
+  waktu: { type: Array, default: null }, // hari tiap titik, untuk deret yang jarak tanggalnya tidak sama
+  tangga: { type: Boolean, default: false }, // nilainya tetap sampai titik berikutnya, misalnya suku bunga acuan
+  sumbuY: { type: Function, default: null },
 });
 
 const kotak = ref(null), lebar = ref(320), pilih = ref(null);
@@ -23,15 +26,26 @@ const batas = computed(() => {
   const bawah = Math.floor(a / langkah) * langkah, atas = Math.ceil(b / langkah) * langkah;
   return { bawah, atas, garis: Array.from({ length: Math.round((atas - bawah) / langkah) + 1 }, (_, i) => bawah + i * langkah) };
 });
-const x = (i) => KIRI + TEPI + (i * (lebar.value - KIRI - KANAN - 2 * TEPI)) / Math.max(1, props.label.length - 1);
+// Letak tiap titik dari 0 sampai 1: menurut tanggalnya kalau ada, kalau tidak dibagi rata
+const letak = computed(() => { const w = props.waktu, n = props.label.length, a = w?.[0], b = w?.at(-1); return props.label.map((_, i) => (w ? (w[i] - a) / (b - a || 1) : i / Math.max(1, n - 1))); });
+const x = (i) => KIRI + TEPI + letak.value[i] * (lebar.value - KIRI - KANAN - 2 * TEPI);
 const y = (v) => ATAS + ((batas.value.atas - v) / (batas.value.atas - batas.value.bawah || 1)) * (props.tinggi - ATAS - BAWAH);
-const jalur = (n) => n.reduce((o, v, i) => (v == null ? o : `${o}${o ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`), '');
+const jalur = (n) => n.reduce((o, v, i) => (v == null ? o : `${o}${o ? (props.tangga ? `H${x(i).toFixed(1)}L` : 'L') : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`), '');
 const kini = computed(() => pilih.value ?? props.label.length - 1);
-const sumbu = computed(() => { const n = props.label.length, k = n <= 8 && lebar.value > 330 ? 1 : n <= 8 ? 2 : Math.ceil(n / 4); return props.label.map((l, i) => ({ l, i })).filter(({ i }) => (n - 1 - i) % k === 0); });
+const sumbu = computed(() => {
+  if (props.waktu) {
+    // Dari yang terakhir ke belakang, tulisan yang terlalu dekat dilewati
+    const o = [];
+    for (let i = props.label.length - 1; i >= 0; i--) if (!o.length || x(o.at(-1).i) - x(i) >= 84) o.push({ l: props.label[i], i });
+    return o;
+  }
+  const n = props.label.length, k = n <= 8 && lebar.value > 330 ? 1 : n <= 8 ? 2 : Math.ceil(n / 4);
+  return props.label.map((l, i) => ({ l, i })).filter(({ i }) => (n - 1 - i) % k === 0);
+});
 
 function geser(e) {
-  const r = kotak.value.getBoundingClientRect(), n = props.label.length;
-  pilih.value = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left - KIRI - TEPI) / (r.width - KIRI - KANAN - 2 * TEPI)) * (n - 1))));
+  const r = kotak.value.getBoundingClientRect(), p = (e.clientX - r.left - KIRI - TEPI) / (r.width - KIRI - KANAN - 2 * TEPI);
+  pilih.value = letak.value.reduce((a, v, i) => (Math.abs(v - p) < Math.abs(letak.value[a] - p) ? i : a), 0);
 }
 function papan(e) {
   const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -51,7 +65,7 @@ function papan(e) {
       <svg :width="lebar" :height="tinggi" aria-hidden="true">
         <g v-for="g in batas.garis" :key="g">
           <line :x1="KIRI" :x2="lebar - KANAN" :y1="y(g)" :y2="y(g)" class="kisi" />
-          <text :x="lebar - KANAN + 7" :y="y(g) + 3.5">{{ format(g) }}</text>
+          <text :x="lebar - KANAN + 7" :y="y(g) + 3.5">{{ (sumbuY ?? format)(g) }}</text>
         </g>
         <text v-for="s in sumbu" :key="s.i" :x="x(s.i)" :y="tinggi - 4" text-anchor="middle">{{ s.l }}</text>
         <line v-if="pilih !== null" :x1="x(kini)" :x2="x(kini)" :y1="ATAS" :y2="tinggi - BAWAH" class="bidik" />

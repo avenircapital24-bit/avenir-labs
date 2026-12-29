@@ -8,6 +8,7 @@ use App\Services\MyAvenir\AgenAvenir;
 use App\Services\MyAvenir\AgenContoh;
 use App\Services\MyAvenir\DataAvenir;
 use App\Services\MyAvenir\DataContoh;
+use App\Services\MyAvenir\DataMakro;
 use App\Services\MyAvenir\Ditolak;
 use App\Services\MyAvenir\RuangKerja;
 use Closure;
@@ -56,6 +57,14 @@ class MyAvenirController extends Controller
         $x = $request->validate(['q' => ['required', 'string', 'max:40']]);
 
         return response()->json($this->asli->cari($x['q']))->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Angka Dashboard Makro, baca saja. Diminta terpisah supaya halamannya tidak menunggu. */
+    public function makro(Request $request, DataMakro $makro): JsonResponse
+    {
+        abort_unless(DataAvenir::boleh($request->user()), 404);
+
+        return response()->json($makro->isi())->header('Cache-Control', 'no-store, private');
     }
 
     public function pesan(Request $request): JsonResponse

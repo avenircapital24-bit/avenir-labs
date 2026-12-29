@@ -16,6 +16,8 @@ class AgenContoh
     /** Kata empat huruf besar yang bukan kode emiten */
     protected const BUKAN_KODE = ['DEMO', 'MACD', 'EBIT', 'IHSG', 'HTML'];
 
+    protected const BATAS_LAIN = '';
+
     public function __construct(private DataContoh $data) {}
 
     public static function kalimatPemicu(array $p): string
@@ -24,6 +26,7 @@ class AgenContoh
             'margin_turun' => 'Margin kotor turun dibanding kuartal yang sama tahun lalu',
             'harga_bawah' => 'Harga penutupan di bawah '.DataContoh::angka($p['nilai'], 0),
             'harga_atas' => 'Harga penutupan di atas '.DataContoh::angka($p['nilai'], 0),
+            'makro_bawah', 'makro_atas' => DataMakro::kalimatBatas($p),
         };
     }
 
@@ -62,7 +65,7 @@ class AgenContoh
 
     protected function usulkanMisi(RuangKerja $r, string $isi, string $t, string $kode = DataContoh::KODE): void
     {
-        $p = [];
+        $p = $this->batasLain($t);
         if (str_contains($t, 'margin')) {
             $p[] = ['jenis' => 'margin_turun', 'nilai' => null];
         }
@@ -75,7 +78,7 @@ class AgenContoh
             }
         }
         if (! $p) {
-            $r->pesan('agen', "Apa yang perlu kupantau dari $kode? Sebutkan margin kotor, atau batas harganya, misalnya \"kabari kalau harga di bawah 1.200\".");
+            $r->pesan('agen', "Apa yang perlu kupantau dari $kode? Sebutkan margin kotor, atau batas harganya, misalnya \"kabari kalau harga di bawah 1.200\".".static::BATAS_LAIN);
 
             return;
         }
@@ -94,6 +97,12 @@ class AgenContoh
             return;
         }
         $r->pesan('agen', 'Ini rencanaku. Belum kujalankan sebelum kamu setujui.', ['jenis' => 'misi', 'misi_id' => $misi->id, 'kode' => $misi->kode, 'pemicu' => array_map(self::kalimatPemicu(...), $p)], $misi);
+    }
+
+    /** Batas selain margin dan harga. Yang sudah terbaca dibuang dari kalimatnya. */
+    protected function batasLain(string &$t): array
+    {
+        return [];
     }
 
     private function simulasi(RuangKerja $r, string $t): void
@@ -132,7 +141,7 @@ class AgenContoh
                     continue;
                 }
                 [$judul, $data, $panel] = $h;
-                $k = $r->catat('pemicu', $judul, ['pemicu' => $p, 'sumber' => $data['sumber'], 'per' => $data['per']], $misi, true, implode('|', [$misi->id, $p['jenis'], $p['nilai'], $data['per']]));
+                $k = $r->catat('pemicu', $judul, ['pemicu' => $p, 'sumber' => $data['sumber'], 'per' => $data['per']], $misi, true, implode('|', [$misi->id, $p['jenis'].(isset($p['seri']) ? ":{$p['seri']}" : ''), $p['nilai'], $data['per']]));
                 if ($k) {
                     $baru++;
                     $r->pesan('agen', $judul.'. Ini menyentuh hal yang kamu minta pantau.', ['jenis' => 'pemicu', 'kejadian_id' => $k->id, 'kode' => $misi->kode, 'panel' => $panel, 'sumber' => $data['sumber'], 'per' => $data['per']], $misi);
@@ -167,8 +176,8 @@ class AgenContoh
     /** @return array{string, array, string}|string|null judul, data, dan panelnya kalau kena; kalimat kalau belum bisa dicek; null kalau tidak kena */
     protected function cocok(array $p, string $kode): array|string|null
     {
-        if ($kode !== DataContoh::KODE) {
-            throw new Ditolak("Data $kode cuma bisa dibaca akun admin.");
+        if ($kode !== DataContoh::KODE || isset($p['seri'])) {
+            throw new Ditolak(($kode === DataContoh::KODE ? 'Angka makro' : "Data $kode").' cuma bisa dibaca akun admin.');
         }
         if ($p['jenis'] === 'margin_turun') {
             [$d, $kini, $lalu] = $this->margin();

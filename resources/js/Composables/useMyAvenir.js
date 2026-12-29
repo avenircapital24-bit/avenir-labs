@@ -44,6 +44,20 @@ export function useMyAvenir(awal, dataAwal) {
     }
   }
 
+  const makro = ref(null), galatMakro = ref(''), memuatMakro = ref(false);
+  async function ambilMakro() {
+    if (memuatMakro.value) return;
+    memuatMakro.value = true;
+    galatMakro.value = '';
+    try {
+      makro.value = (await axios.get('/api/my-avenir/makro', { timeout: 30000 })).data;
+    } catch (e) {
+      galatMakro.value = alasan(e.response);
+    } finally {
+      memuatMakro.value = false;
+    }
+  }
+
   async function kirim(isi) {
     terkirim.value = isi;
     const ok = await minta('pesan', '/pesan', { isi, kode: data.value.kode });
@@ -64,7 +78,7 @@ export function useMyAvenir(awal, dataAwal) {
     return { kunci: 'siap', tulisan: 'Siap, belum ada misi' };
   });
 
-  return { keadaan, data, memuat, galatData, buka, sibuk, galat, terkirim, minta, kirim, berjalan, usulan, alertBaru, status };
+  return { keadaan, data, memuat, galatData, buka, makro, galatMakro, memuatMakro, ambilMakro, sibuk, galat, terkirim, minta, kirim, berjalan, usulan, alertBaru, status };
 }
 
 const alasan = (r) => (!r ? 'Sambungannya terputus. Coba lagi.'

@@ -1,10 +1,11 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import IntiAgen from '@/Components/MyAvenir/IntiAgen.vue';
 import PanelAktivitas from '@/Components/MyAvenir/PanelAktivitas.vue';
 import PanelData from '@/Components/MyAvenir/PanelData.vue';
+import PanelMakro from '@/Components/MyAvenir/PanelMakro.vue';
 import PanelPantauan from '@/Components/MyAvenir/PanelPantauan.vue';
 import PanelMisi from '@/Components/MyAvenir/PanelMisi.vue';
 import PanelTesis from '@/Components/MyAvenir/PanelTesis.vue';
@@ -20,10 +21,11 @@ const props = defineProps({
 });
 
 const ma = useMyAvenir(props.keadaan, props.data);
-const { keadaan, data, memuat, galatData, sibuk, galat, terkirim, status, berjalan, usulan, alertBaru } = ma;
+const { keadaan, data, memuat, galatData, makro, galatMakro, memuatMakro, sibuk, galat, terkirim, status, berjalan, usulan, alertBaru } = ma;
 const jeda = computed(() => keadaan.value.agen.status === 'jeda');
 const panel = ref('fundamental');
-const obrolan = ref(null);
+const obrolan = ref(null), makroPilih = ref('bi'), panelMakro = ref(null);
+onMounted(() => { if (props.asli) ma.ambilMakro(); });
 
 // Di HP dan tablet satu bagian tampil sekali. Di desktop semuanya terlihat dan pilihan ini tidak dipakai.
 const tab = ref('agent');
@@ -41,7 +43,16 @@ async function periksa(id) {
 const misiAlert = computed(() => berjalan.value.filter((m) => alertBaru.value.some((k) => k.misi_id === m.id)).length);
 const revisi = async (id) => { if (await ma.minta('revisi', `/kejadian/${id}/tesis`)) tab.value = 'tesis'; };
 const simpanTesis = (id, isi) => ma.minta('tesis', `/tesis/${id}`, isi);
-const bukaData = (x, kode) => { panel.value = x; tab.value = 'data'; if (kode) ma.buka(kode); };
+function bukaData(x, kode) {
+  tab.value = 'data';
+  if (x.startsWith('makro:')) {
+    makroPilih.value = x.slice(6);
+    nextTick(() => panelMakro.value?.$el.scrollIntoView({ block: 'start' }));
+    return;
+  }
+  panel.value = x;
+  if (kode) ma.buka(kode);
+}
 const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fokus(data.value.saran.find((x) => x.startsWith('Pantau')))); };
 </script>
 
@@ -52,7 +63,7 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
       <header class="kepala">
         <h1>My Avenir</h1>
         <p class="demo">{{ asli ? 'Demo admin' : 'Demo, data contoh' }}</p>
-        <Keterangan v-if="asli" nama="Data yang tersambung"><p>Sudah tersambung ke data Avenir: harga penutupan, laporan keuangan, teknikal, kepemilikan, dan watchlist-mu.</p><p>Belum tersambung: Dashboard Makro, Flow dan Smart Money, serta riset. Jawaban agent masih aturan tetap, belum AI, dan pengecekan misi belum terjadwal.</p></Keterangan>
+        <Keterangan v-if="asli" nama="Data yang tersambung"><p>Sudah tersambung ke data Avenir: harga penutupan, laporan keuangan, teknikal, kepemilikan, watchlist-mu, dan angka Dashboard Makro.</p><p>Belum tersambung: Flow dan Smart Money, serta riset. Jawaban agent masih aturan tetap, belum AI, dan pengecekan misi belum terjadwal.</p></Keterangan>
         <button type="button" :disabled="!!sibuk" @click="ma.minta('status', '/status', { status: jeda ? 'aktif' : 'jeda' })">{{ jeda ? 'Lanjutkan agent' : 'Jeda agent' }}</button>
       </header>
 
@@ -78,6 +89,7 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
         <div class="kanan">
           <PanelTesis class="panel" data-bagian="tesis" :tesis="keadaan.tesis" :kode="data.kode" :sibuk="sibuk" :simpan="simpanTesis" />
           <PanelData v-model="panel" class="panel" data-bagian="data" :data="data" :asli="asli" :memuat="memuat" :galat="galatData" @buka="ma.buka" />
+          <PanelMakro v-if="asli" ref="panelMakro" v-model="makroPilih" class="panel" data-bagian="data" :isi="makro" :memuat="memuatMakro" :galat="galatMakro" @ulang="ma.ambilMakro" />
         </div>
       </div>
       <p v-if="galat && tab !== 'agent'" class="galat-hp" role="alert">{{ galat }}</p>

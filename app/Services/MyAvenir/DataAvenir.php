@@ -139,7 +139,7 @@ class DataAvenir
     {
         $h = $this->harga($kode)['harga'] ?? null;
 
-        return ["Ringkas $kode", "Pantau $kode, kabari kalau margin kotor turun".($h ? ' atau harga di bawah '.DataContoh::angka($h, 0) : ''), "Bagaimana teknikal $kode?", "Siapa pemegang saham $kode?"];
+        return ["Ringkas $kode", "Pantau $kode, kabari kalau margin kotor turun".($h ? ' atau harga di bawah '.DataContoh::angka($h, 0) : ''), "Bagaimana teknikal $kode?", "Siapa pemegang saham $kode?", 'Bagaimana makro sekarang?'];
     }
 
     public static function tanggal(string $t): string

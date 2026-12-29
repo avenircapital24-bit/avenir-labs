@@ -10,7 +10,9 @@ use App\Models\MyAvenir\Tesis;
  */
 class AgenAvenir extends AgenContoh
 {
-    public function __construct(DataContoh $contoh, private DataAvenir $asli)
+    protected const BATAS_LAIN = ' Bisa juga batas angka makro, misalnya "USD/IDR di atas 18.500".';
+
+    public function __construct(DataContoh $contoh, private DataAvenir $asli, private DataMakro $makro)
     {
         parent::__construct($contoh);
     }
@@ -23,6 +25,10 @@ class AgenAvenir extends AgenContoh
             $r->pesan('pengguna', $isi);
             $r->pesan('agen', "Aku tidak menemukan emiten $asing di daftar Avenir. Coba cek lagi kodenya.");
 
+            return;
+        }
+        $kecil = mb_strtolower($isi);
+        if (! preg_match('/\bDEMO\b/', $isi) && ! preg_match('/\b(pantau|kabari|awasi|ingatkan|beri tahu|simulasi|bagaimana kalau|gimana kalau|kalau bahan|(beli|jual|rekomendasi|rekomendasikan|cuan|akumulasi)\b)/u', $kecil) && $this->soalMakro($r, $isi, $kecil, $kode)) {
             return;
         }
         $kode ??= $layar;
@@ -42,10 +48,10 @@ class AgenAvenir extends AgenContoh
             $r->pesan('agen', 'Aku tidak memberi ajakan beli atau jual. Yang bisa kubantu: menunjukkan data dan sumbernya, dan memantau hal yang bisa membatalkan tesismu.');
         } elseif ($ada('pantau|kabari|awasi|ingatkan|beri tahu')) {
             $this->usulkanMisi($r, $isi, $t, $kode);
-        } elseif ($ada('simulasi|bagaimana kalau|gimana kalau|kalau bahan|kurs|valas|eksposur')) {
+        } elseif ($ada('simulasi|bagaimana kalau|gimana kalau|kalau bahan|valas|eksposur')) {
             $r->pesan('agen', "Rincian bahan baku dan eksposur mata uang $kode belum ada di data yang tersambung, jadi dampaknya belum bisa kuhitung.");
-        } elseif ($ada('makro|inflasi|suku bunga|bi rate|flow|smart money|broker|bandar|riset|artikel|berita')) {
-            $r->pesan('agen', 'Dashboard Makro, Flow, dan riset belum disambungkan ke sini. Yang sudah: harga, laporan keuangan, teknikal, dan kepemilikan.');
+        } elseif ($ada('flow|arus asing|smart money|broker|bandar|riset|artikel|berita')) {
+            $r->pesan('agen', 'Flow dan riset belum disambungkan ke sini. Yang sudah: harga, laporan keuangan, teknikal, kepemilikan, dan angka makro.');
         } elseif ($ada('pemegang|kepemilikan|ownership|pemilik|pengendali|free float')) {
             $this->kirim($r, $satu, $this->pemegang($kode), 'kepemilikan');
         } elseif ($ada('teknikal|harga|rsi|macd|support|resistance|grafik')) {
@@ -58,7 +64,7 @@ class AgenAvenir extends AgenContoh
         } elseif ($ada('ringkas|rangkum|cek|lihat|bagaimana|gimana|kartu|kondisi|info|data') || preg_match('/^\W*('.strtolower($kode).')?\W*$/u', $t)) {
             $r->pesan('agen', $satu."Ini $kode menurut data terakhir yang ada.", $this->kartu($kode));
         } else {
-            $r->pesan('agen', 'Aku masih menjawab dari aturan tetap, jadi baru mengerti beberapa hal: meringkas satu emiten, membaca laporan keuangan, teknikal, atau pemegang sahamnya, dan memantau margin atau harganya.', ['jenis' => 'saran', 'isi' => $this->asli->saran($kode)]);
+            $r->pesan('agen', 'Aku masih menjawab dari aturan tetap, jadi baru mengerti beberapa hal: meringkas satu emiten, membaca laporan keuangan, teknikal, atau pemegang sahamnya, membaca angka makro, dan memantau margin, harga, atau angka makro.', ['jenis' => 'saran', 'isi' => $this->asli->saran($kode)]);
         }
     }
 
@@ -82,8 +88,58 @@ class AgenAvenir extends AgenContoh
         ]];
     }
 
+    /** Pertanyaan soal angka makro. $kode terisi kalau pesannya menyebut emiten. */
+    private function soalMakro(RuangKerja $r, string $isi, string $t, ?string $kode): bool
+    {
+        $id = DataMakro::disebut($t);
+        if ($kode) {
+            // Arus asing per emiten itu bagian Flow, dan rupiah bisa cuma satuan harganya
+            $id = array_diff($id, ['flow', ...(preg_match('/kurs|idr/', $t) ? [] : ['idr'])]);
+        }
+        $umum = preg_match('/\b(makro|ekonomi (indonesia|global|dunia|sekarang))\b/u', $t) === 1;
+        $lain = preg_match('/\b(inflasi|suku bunga|pengangguran|pdb|cpi|pce|payroll|sbn|ust|treasury|dxy|dolar index|vix|kredit perbankan|penjualan eceran)\b/u', $t) === 1;
+        if (! $id && ! $umum && ! $lain) {
+            return false;
+        }
+        $r->pesan('pengguna', $isi);
+        if (! $id && ! $umum) {
+            $r->pesan('agen', 'Angka itu belum kubaca dari sini. Coba lihat di Dashboard Makro. Yang bisa kubaca: '.implode(', ', array_map(fn ($x) => $this->makro->satu($x)['nama'], DataMakro::RINGKAS)).', dan beberapa lainnya.');
+
+            return true;
+        }
+        $ekor = $kode ? " Pengaruhnya ke $kode tidak kuhitung." : '';
+        if (count($id) !== 1) {
+            $r->pesan('agen', 'Ini angka makro terakhir yang ada.'.$ekor, ['jenis' => 'kartu', 'kode' => null, 'judul' => 'Makro', 'baris' => array_map(function ($i) {
+                $x = $this->makro->satu($i);
+
+                return [$x['nama'], $x['teks'], $x['kosong'] ? null : "{$x['sumber']}, {$x['per']}", "makro:$i"];
+            }, array_values($id ?: DataMakro::RINGKAS))]);
+
+            return true;
+        }
+        $x = $this->makro->satu($i = array_values($id)[0]);
+        $r->pesan('agen', $x['kosong'] ? "{$x['nama']}. {$x['kosong']}" : "{$x['nama']} {$x['teks']} {$x['per']}".($x['lalu'] ? ", sebelumnya {$x['lalu']['teks']} ({$x['lalu']['per']})" : '').'.'.$ekor,
+            $x['kosong'] ? null : ['jenis' => 'sumber', 'kode' => null, 'panel' => "makro:$i", 'sumber' => $x['sumber'], 'per' => $x['per']]);
+
+        return true;
+    }
+
+    protected function batasLain(string &$t): array
+    {
+        return DataMakro::batas($t);
+    }
+
     protected function cocok(array $p, string $kode): array|string|null
     {
+        if (isset($p['seri'])) {
+            $x = $this->makro->satu($p['seri']);
+            if ($x['kosong']) {
+                return "{$x['nama']}. {$x['kosong']}";
+            }
+            $kena = $p['jenis'] === 'makro_bawah' ? $x['nilai'] < $p['nilai'] : $x['nilai'] > $p['nilai'];
+
+            return $kena ? ["{$x['nama']} {$x['teks']}. Batasmu: ".DataMakro::kalimatBatas($p), $x, "makro:{$p['seri']}"] : null;
+        }
         if ($kode === DataContoh::KODE) {
             return parent::cocok($p, $kode);
         }
