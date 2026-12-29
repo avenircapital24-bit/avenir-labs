@@ -274,8 +274,8 @@ const formatNum = (val) => {
 const formatValue = (val) => {
     if (!val) return '—';
     if (val >= 1_000_000_000_000) return (val / 1_000_000_000_000).toFixed(1) + ' T';
-    if (val >= 1_000_000_000) return (val / 1_000_000_000).toFixed(1) + ' M';
-    return (val / 1_000_000).toFixed(0) + ' Jt';
+    if (val >= 1_000_000_000) return (val / 1_000_000_000).toFixed(1) + ' B';
+    return (val / 1_000_000).toFixed(0) + ' M';
 };
 </script>
 

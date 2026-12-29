@@ -1310,7 +1310,9 @@ function fetchRealFinancialsFor(code, callback) {
         const rev = qList.map(q => q.revenue != null ? Number(q.revenue) : null);
         const op = qList.map(q => q.operating_profit != null ? Number(q.operating_profit) : null);
         const ni = qList.map(q => q.net_profit != null ? Number(q.net_profit) : null);
-        const eps = qList.map(q => q.eps != null ? Number(q.eps) : null);
+        // EPS di laporan kuartalan dihitung sejak awal tahun, jadi yang cocok dengan label 12 bulan hanya EPS laporan tahunan
+        const tahunan = Object.values(data.annual || {}), epsTahunan = q => tahunan.find(a => a && a.year == q.year && a.data_source !== 'yfinance_tv')?.eps;
+        const eps = qList.map(q => /4/.test(q.quarter) && epsTahunan(q) != null ? Number(epsTahunan(q)) : null);
         const npm = qList.map(q => (q.revenue && q.net_profit) ? Math.round((Number(q.net_profit) / Number(q.revenue))*100 * 10)/10 : null);
         const as = qList.map(q => q.total_assets != null ? Number(q.total_assets) : null);
         const lb = qList.map(q => q.total_liabilities != null ? Number(q.total_liabilities) : null);
@@ -1326,8 +1328,8 @@ function fetchRealFinancialsFor(code, callback) {
         const ebt = qList.map(q => q.profit_before_tax != null ? Number(q.profit_before_tax) : null);
 
         const realObj = {
-          labels, rev, op, ni, eps, npm, as, lb, eq, cfo, cfi, cff, px, per, pbv, der, ebitda, ebt,
-          rev_q: rev, ebt_q: ebt.some(x => x !== null) ? ebt : op, ni_q: ni, po_q: ni, ebitda_q: ebitda,
+          ttm_asli: true, labels, rev, op, ni, eps, npm, as, lb, eq, cfo, cfi, cff, px, per, pbv, der, ebitda, ebt,
+          rev_q: rev, ebt_q: ebt, ni_q: ni, po_q: ni, ebitda_q: ebitda,
           roe: [], roa: [],
           qreal: true, real: true, note: 'Laporan Keuangan Real dari Database IDX/Sectors'
         };
@@ -1395,7 +1397,7 @@ function buildQuarters(i, N){
     : ((typeof window !== 'undefined' && window.QREAL) ? window.QREAL : (typeof QREAL !== 'undefined' ? QREAL : {}));
 
   if (qrealMap && qrealMap[i.c]) {
-    const q = qrealMap[i.c];
+    const q = tanpaTaksiran(qrealMap[i.c]);
     if (q.labels && q.labels.length > 0) {
       const rev = (q.rev || q.rev_q || []).slice();
       const op = (q.op || q.ebt_q || []).slice();
@@ -1407,7 +1409,7 @@ function buildQuarters(i, N){
         as: (q.as || []).slice(), lb: (q.lb || []).slice(), eq: (q.eq || []).slice(),
         px: (q.px || []).slice(), per: (q.per || []).slice(), pbv: (q.pbv || []).slice(), der: (q.der || []).slice(),
         cfo: (q.cfo || []).slice(), cfi: (q.cfi || []).slice(), cff: (q.cff || []).slice(),
-        rev_q: rev, ebt_q: op, ni_q: ni, po_q: ni,
+        rev_q: rev, ebt_q: (q.ebt || q.ebt_q || []).slice(), ni_q: ni, po_q: ni,
         rev_yoy: q.rev_yoy ? q.rev_yoy.slice() : null,
         ni_yoy: q.ni_yoy ? q.ni_yoy.slice() : null,
         rev_ttm_yoy: q.rev_ttm_yoy ? q.rev_ttm_yoy.slice() : null,
@@ -1426,44 +1428,22 @@ function buildQuarters(i, N){
   };
 }
 
-/* YoY (%) kuartalan: kuartal k vs k-4 dengan fallback seamless untuk 4 kuartal awal & nilai minus */
-function calcYoYSeries(a) {
-  if (!Array.isArray(a) || a.length === 0) return [];
-  let firstIdx = -1;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] != null && isFinite(a[i])) { firstIdx = i; break; }
-  }
-  if (firstIdx < 0) return Array(a.length).fill(null);
-
-  const res = a.map((v, i) => {
-    if (v == null || !isFinite(v)) return null;
-    let b = null;
-    if (i >= 4 && a[i - 4] != null && isFinite(a[i - 4])) {
-      b = a[i - 4];
-    } else {
-      return null;
-    }
-    if (b === 0 || Math.abs(b) < 0.01) return null;
-    const g = ((v - b) / Math.abs(b)) * 100;
-    if (!isFinite(g)) return null;
-    return Math.round(Math.min(2000, Math.max(-2000, g)) * 10) / 10;
-  });
-
-  for (let i = 0; i < res.length; i++) {
-    if (res[i] === null) {
-      let prevVal = null; for (let p = i - 1; p >= 0; p--) if (res[p] !== null) { prevVal = res[p]; break; }
-      let nextVal = null; for (let n = i + 1; n < res.length; n++) if (res[n] !== null) { nextVal = res[n]; break; }
-      if (prevVal !== null && nextVal !== null) res[i] = Math.round(((prevVal + nextVal) / 2) * 10) / 10;
-      else if (prevVal !== null) res[i] = prevVal;
-      else if (nextVal !== null) res[i] = nextVal;
-      else res[i] = 0.0;
-    }
-  }
-  return res;
+/* YoY (%): kuartal yang sama setahun sebelumnya, dicari dari labelnya. Tanpa pembanding hasilnya kosong, tidak diisi angka tetangga.
+   jadi = YoY dari server, dipakai kalau pembandingnya ada di laporan tapi di luar rentang grafik. */
+function setahunLalu(Q, i) {
+  const n = nomorKuartal(Q, i);
+  for (let j = Math.max(0, i - 4); n != null && j < i; j++) if (nomorKuartal(Q, j) === n - 4) return j;
+  return -1;
 }
-
-function yoyQ(vals) {
-  return calcYoYSeries(vals);
+function calcYoYSeries(a, Q, jadi) {
+  if (!Array.isArray(a)) return [];
+  const batas = g => Math.round(Math.min(2000, Math.max(-2000, g)) * 10) / 10;
+  return a.map((v, i) => {
+    if (v == null || !isFinite(v)) return null;
+    const j = setahunLalu(Q, i), b = j < 0 ? null : a[j];
+    if (b == null || !isFinite(b)) return jadi?.[i] != null && isFinite(jadi[i]) ? batas(jadi[i]) : null;
+    return Math.abs(b) < 0.01 ? null : batas(((v - b) / Math.abs(b)) * 100);
+  });
 }
 const finLast=a=>{if(!a)return null;for(let k=a.length-1;k>=0;k--){if(a[k]!=null&&isFinite(a[k]))return a[k];}return null;};
 function fmtB(v){ return satuanMiliar(v, { tetap: Math.abs(v) >= 1000 }); }
@@ -1555,7 +1535,7 @@ function renderFinancial(){
   const Q=buildQuarters(i,8);   // 8 kuartal terakhir
 
   const INDS=[
-    {k:'eps', n:'EPS',        bars:[{name:'EPS',vals:Q.eps,col:'#4DD0E1'}], line:{name:'YoY',vals:yoyQ(Q.eps),col:'#F0A94B'}, dp:2, unit:' IDR', latest:finLast(Q.eps)},
+    {k:'eps', n:'EPS',        bars:[{name:'EPS',vals:Q.eps,col:'#4DD0E1'}], line:{name:'YoY',vals:calcYoYSeries(Q.eps,Q),col:'#F0A94B'}, dp:2, unit:' IDR', latest:finLast(Q.eps)},
     {k:'roe', n:'ROE',        bars:[{name:'ROE',vals:Q.roe,col:'#00C878'}], dp:1, unit:'%', latest:finLast(Q.roe)},
     {k:'roa', n:'ROA',        bars:[{name:'ROA',vals:Q.roa,col:'#4DD0E1'}], dp:1, unit:'%', latest:finLast(Q.roa)},
     {k:'npm', n:'Net Margin', bars:[{name:'NPM',vals:Q.npm,col:'#00C878'}], dp:1, unit:'%', latest:finLast(Q.npm)},
@@ -1563,13 +1543,13 @@ function renderFinancial(){
     {k:'pbv', n:'P/BV',       bars:[{name:'P/BV',vals:Q.pbv,col:'#2DD4BF'}], dp:2, unit:'×', latest:finLast(Q.pbv), pxnote:true},
   ];
   const INCS=[
-    {k:'rev', n:'Revenue',    bars:[{name:'Revenue',vals:Q.rev,col:'#4DD0E1'}], line:{name:'YoY',vals:yoyQ(Q.rev),col:'#F0A94B'}, money:true, latest:finLast(Q.rev)},
-    {k:'op',  n:'Operating Profit', bars:[{name:'Op Profit',vals:Q.op,col:'#A78BFA'}], line:{name:'YoY',vals:yoyQ(Q.op),col:'#F0A94B'}, money:true, latest:finLast(Q.op)},
-    {k:'ni',  n:'Net Income', bars:[{name:'Net Income',vals:Q.ni,col:'#00C878'}], line:{name:'YoY',vals:yoyQ(Q.ni),col:'#F0A94B'}, money:true, latest:finLast(Q.ni)},
+    {k:'rev', n:'Revenue',    bars:[{name:'Revenue',vals:Q.rev,col:'#4DD0E1'}], line:{name:'YoY',vals:calcYoYSeries(Q.rev,Q),col:'#F0A94B'}, money:true, latest:finLast(Q.rev)},
+    {k:'op',  n:'Operating Profit', bars:[{name:'Op Profit',vals:Q.op,col:'#A78BFA'}], line:{name:'YoY',vals:calcYoYSeries(Q.op,Q),col:'#F0A94B'}, money:true, latest:finLast(Q.op)},
+    {k:'ni',  n:'Net Income', bars:[{name:'Net Income',vals:Q.ni,col:'#00C878'}], line:{name:'YoY',vals:calcYoYSeries(Q.ni,Q),col:'#F0A94B'}, money:true, latest:finLast(Q.ni)},
     {k:'npm', n:'Net Margin', bars:[{name:'NPM',vals:Q.npm,col:'#2DD4BF'}], dp:1, unit:'%', latest:finLast(Q.npm)},
   ];
   const CFS=[
-    {k:'cfo', n:'CFO', bars:[{name:'CFO',vals:Q.cfo,col:'#4DD0E1'}], line:{name:'YoY',vals:yoyQ(Q.cfo),col:'#F0A94B'}, money:true, latest:finLast(Q.cfo)},
+    {k:'cfo', n:'CFO', bars:[{name:'CFO',vals:Q.cfo,col:'#4DD0E1'}], line:{name:'YoY',vals:calcYoYSeries(Q.cfo,Q),col:'#F0A94B'}, money:true, latest:finLast(Q.cfo)},
     {k:'cfi', n:'CFI', bars:[{name:'CFI',vals:Q.cfi,col:'#F0A94B'}], money:true, latest:finLast(Q.cfi)},
     {k:'cff', n:'CFF', bars:[{name:'CFF',vals:Q.cff,col:'#A78BFA'}], money:true, latest:finLast(Q.cff)},
   ];
@@ -8104,13 +8084,14 @@ const FINDATA = {'fin':{}};
    dinormalkan per file berdasarkan median lintas ~900 emiten.               */
 
 function fnLast(a) { if (!Array.isArray(a)) return null; for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return { v: a[i], i }; return null; }
-function fnYoY(arr, i) {                       // banding kuartal yang sama tahun lalu
-  if (!Array.isArray(arr) || i < 4 || arr[i] == null || arr[i - 4] == null || arr[i - 4] === 0) return null;
-  return (arr[i] / Math.abs(arr[i - 4]) - 1) * 100;
+function fnYoY(arr, i, Q) {                    // banding kuartal yang sama tahun lalu
+  const j = Array.isArray(arr) ? setahunLalu(Q, i) : -1;
+  if (j < 0 || arr[i] == null || !arr[j]) return null;
+  return ((arr[i] - arr[j]) / Math.abs(arr[j])) * 100;
 }
-function fnQoQ(arr, i) {
-  if (!Array.isArray(arr) || i < 1 || arr[i] == null || arr[i - 1] == null || arr[i - 1] === 0) return null;
-  return (arr[i] / Math.abs(arr[i - 1]) - 1) * 100;
+function fnQoQ(arr, i, Q) {
+  if (!Array.isArray(arr) || i < 1 || arr[i] == null || !arr[i - 1] || nomorKuartal(Q, i) - nomorKuartal(Q, i - 1) !== 1) return null;
+  return ((arr[i] - arr[i - 1]) / Math.abs(arr[i - 1])) * 100;
 }
 
 function drawFundAnalysis(code) {
@@ -8141,17 +8122,17 @@ function drawFundAnalysis(code) {
   if ($('faGrowth')) {
     const row = (nama, arr, unit) => {
       const l = fnLast(arr); if (!l) return `<tr><td class="lt">${nama}</td><td class="v" colspan="4">tidak tersedia</td></tr>`;
-      let yoy = fnYoY(arr, l.i), yoyLbl = '';
+      let yoy = fnYoY(arr, l.i, F), yoyLbl = '';
       if (yoy == null) {                       // kuartal pembanding hilang -> mundur
         for (let k = l.i - 1; k >= 4; k--) {
-          const g = fnYoY(arr, k);
+          const g = fnYoY(arr, k, F);
           if (g != null) { yoy = g; yoyLbl = ' <span class="own-cls">' + trQ(L[k]) + '</span>'; break; }
         }
       }
-      const qoq = fnQoQ(arr, l.i);
+      const qoq = fnQoQ(arr, l.i, F);
       // konsistensi: berapa kuartal terakhir yang tumbuh YoY
       let hit = 0, tot = 0;
-      for (let i = 4; i < arr.length; i++) { const g = fnYoY(arr, i); if (g != null) { tot++; if (g > 0) hit++; } }
+      for (let i = 4; i < arr.length; i++) { const g = fnYoY(arr, i, F); if (g != null) { tot++; if (g > 0) hit++; } }
       return `<tr><td class="lt">${nama}</td>` +
         `<td class="v">${unit === 'uang' ? _fmtM(l.v) : nf(l.v, 1) + (unit || '')}</td>` +
         `<td class="v" style="color:${yoy == null ? C.mut : yoy >= 0 ? C.grn : C.red}">${pc(yoy)}${yoyLbl}</td>` +
@@ -8171,7 +8152,7 @@ function drawFundAnalysis(code) {
   if ($('faDupont')) {
     const i = fnLast(F.eq) ? fnLast(F.eq).i : -1;
     const rev4 = [], ni4 = [];
-    for (let k = Math.max(0, i - 3); k <= i; k++) { if (rev_q[k] != null) rev4.push(rev_q[k]); if (ni_q[k] != null) ni4.push(ni_q[k]); }
+    for (let k = empatBerurutan(F, i) ? i - 3 : i + 1; k <= i; k++) { if (rev_q[k] != null) rev4.push(rev_q[k]); if (ni_q[k] != null) ni4.push(ni_q[k]); }
     const ttmRev = rev4.length === 4 ? rev4.reduce((a, b) => a + b, 0) : null;
     const ttmNi = ni4.length === 4 ? ni4.reduce((a, b) => a + b, 0) : null;
     const as = F.as[i], eq = F.eq[i];
@@ -8251,7 +8232,7 @@ function drawFundAnalysis(code) {
     const po = po_q[i] != null ? po_q[i] : null;
     const share = (ni && po != null && ni !== 0) ? po / ni * 100 : null;
     // pertumbuhan ekuitas vs aset (12 bulan)
-    const eqG = fnYoY(F.eq, i), asG = fnYoY(F.as, i);
+    const eqG = fnYoY(F.eq, i, F), asG = fnYoY(F.as, i, F);
     // kuartal rugi
     const lossQ = ni_q.filter(x => x != null && x < 0).length;
     const nQ = ni_q.filter(x => x != null).length;
@@ -8282,8 +8263,8 @@ function drawFundAnalysis(code) {
   /* ---------- 5. ringkasan ---------- */
   if ($('faSummary')) {
     const l = fnLast(ni_q);
-    const yoyNi = l ? fnYoY(ni_q, l.i) : null;
-    const yoyRev = lastRev ? fnYoY(rev_q, lastRev.i) : null;
+    const yoyNi = l ? fnYoY(ni_q, l.i, F) : null;
+    const yoyRev = lastRev ? fnYoY(rev_q, lastRev.i, F) : null;
     const gaps = rev_q.map((v, i) => v == null ? F.labels[i] : null).filter(Boolean);
     let s = '';
     const qLabel = F.asof ? F.asof : 'Periode Terbaru';
@@ -9098,6 +9079,14 @@ function peEmiten(code, metricKey, dates, pxs, F) {
   return calcEmitenValuation(code, metricKey, dates, pxs, F);
 }
 
+/* Laba, penjualan, atau ekuitas periode mana yang dipakai valuasi hari terakhir, dan kuartal yang sudah lewat tapi angkanya belum ada */
+function ketPeriodeValuasi(M, periode, hari) {
+  const [y, b] = String(periode ?? '').split('-').map(Number); if (!y || !b) return '';
+  const [Y, B] = String(hari).split('-').map(Number), n = y * 4 + Math.ceil(b / 3), kini = Y * 4 + Math.floor((B - 1) / 3), q = k => `${(k - 1) % 4 + 1}Q${String(Math.floor((k - 1) / 4)).slice(-2)}`;
+  const [nama, angka] = { pe: ['P/E', 'laba 12 bulan s.d.'], ps: ['P/S', 'penjualan 12 bulan s.d.'], pb: ['P/BV', 'ekuitas'] }[M];
+  return `${nama} terakhir memakai ${angka} <b>${q(n)}</b>.` + (kini > n ? ` Angka ${q(kini)} belum lengkap di data.` : '');
+}
+
 // [ANTI AI-SLOP & ZERO NORMALIZATION] Fungsi ini HANYA menghitung valuasi emiten (P/E, P/BV, P/S) secara independen apa adanya.
 function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const arr = [];
@@ -9284,26 +9273,18 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     }
   }
 
-  // Bangun titik Rolling 4-Kuartal TTM per tanggal periode
-  const ttmPoints = [];
-  for (let i = 0; i < periods.length; i++) {
-    const startIdx = Math.max(0, i - 3);
-    const windowVals = niArr.slice(startIdx, i + 1).filter(v => v != null && isFinite(v));
-    let labaM = null;
-    if (windowVals.length === 4) {
-      labaM = windowVals.reduce((a, b) => a + b, 0);
-    } else if (windowVals.length > 0) {
-      labaM = (windowVals.reduce((a, b) => a + b, 0) / windowVals.length) * 4;
-    }
-    if (labaM != null && labaM !== 0) {
-      ttmPoints.push({ date: String(periods[i]), labaM });
-    }
-  }
-
-  // Baseline Laba Tahunan 2022 jika tanggal bursa sebelum 2022-12-31
-  const annual2022 = (F.annual && F.annual.po && F.annual.po[0] != null) 
-    ? F.annual.po[0] 
-    : (F.annual && F.annual.ni && F.annual.ni[0] != null ? F.annual.ni[0] : 12600.0);
+  // Titik setahun: jumlah empat kuartal berurutan, atau angka laporan tahunan. Tanggal tanpa keduanya dibiarkan kosong.
+  const titikSetahun = (deret, jadi, tahunan) => {
+    const t = new Map();
+    (F.annual?.labels || []).forEach((l, k) => { const th = String(l).match(/(\d{2})$/), v = tahunan?.[k]; if (th && v != null && isFinite(v)) t.set(`20${th[1]}-12-31`, Number(v)); });
+    periods.forEach((p, k) => { const v = ttmPada(F, deret, k) ?? ttmPada(F, deret, k, jadi); if (v != null) t.set(String(p), v); });
+    return [...t].filter(x => x[1] !== 0).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  };
+  // Sepanjang 2022 dipakai angka laporan tahunan 2022, seperti sebelumnya
+  const titikDi = (titik, tgl) => titik.findLast(x => tgl >= x[0]) || titik.find(x => x[0] === '2022-12-31'), setahunDi = (titik, tgl) => titikDi(titik, tgl)?.[1] ?? null;
+  const titikLaba = titikSetahun(niArr, F.po_ttm, F.annual?.po?.some(v => v != null) ? F.annual.po : F.annual?.ni);
+  const qRevArr = (F.rev && F.rev.length) ? F.rev : (F.rev_q || []);
+  const titikJual = titikSetahun(qRevArr, F.rev_ttm, F.annual?.rev);
 
   for (let i = 0; i < dates.length; i++) {
     const dtStr = String(dates[i] || '');
@@ -9317,17 +9298,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     // Khusus P/S: Terapkan rumus Market Cap Harian / Revenue TTM 4-Kuartal (IDR)
     if (metricKey === 'ps') {
       const sh = (histSharesByDay[i] > 0) ? histSharesByDay[i] : (sharesByYear[dtYear] || latestShares);
-      const qRevArr = (F.rev && F.rev.length) ? F.rev : (F.rev_q || []);
-      let revTtmB = null;
-      if (qRevArr.length > 0 && periods.length > 0) {
-        let pIdx = 0;
-        for (let k = periods.length - 1; k >= 0; k--) {
-          if (dtStr >= String(periods[k] || '')) { pIdx = k; break; }
-        }
-        const win = qRevArr.slice(Math.max(0, pIdx - 3), pIdx + 1).filter(v => v != null && isFinite(v));
-        if (win.length === 4) revTtmB = win.reduce((a, b) => a + Number(b), 0);
-        else if (win.length > 0) revTtmB = (win.reduce((a, b) => a + Number(b), 0) / win.length) * 4;
-      }
+      const revTtmB = setahunDi(titikJual, dtStr);
       if (revTtmB != null && revTtmB > 0 && sh && sh > 0) {
         const marketCap = p * sh;
         const revFullIdr = revTtmB * 1e9;
@@ -9335,6 +9306,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
         arr.push((psVal > 0 && psVal <= 350) ? psVal : null);
         continue;
       }
+      if (titikJual.length) { arr.push(null); continue; }
     }
 
     // Khusus P/BV: Terapkan rumus Market Cap Harian / Ekuitas Kuartal Terakhir (IDR) sesuai Excel PBV
@@ -9366,20 +9338,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     // Khusus P/E: Terapkan rumus Market Cap / Laba Tahunan Rolling TTM sesuai Spreadsheet
     if (metricKey === 'pe' || metricKey === 'per') {
       const sh = (histSharesByDay[i] > 0) ? histSharesByDay[i] : (sharesByYear[dtYear] || latestShares);
-      let targetLabaB = null;
-
-      if (dtStr < '2022-12-31') {
-        targetLabaB = annual2022;
-      } else if (ttmPoints.length > 0) {
-        // Cari TTM terakhir yang periode tanggalnya <= tanggal hari bursa dtStr
-        for (let k = ttmPoints.length - 1; k >= 0; k--) {
-          if (dtStr >= ttmPoints[k].date) {
-            targetLabaB = ttmPoints[k].labaM;
-            break;
-          }
-        }
-        if (targetLabaB == null) targetLabaB = ttmPoints[0].labaM;
-      }
+      const targetLabaB = setahunDi(titikLaba, dtStr);
 
       if (targetLabaB != null && targetLabaB !== 0 && sh && sh > 0) {
         const marketCap = p * sh;
@@ -9388,6 +9347,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
         arr.push((peVal >= -350 && peVal <= 350 && peVal !== 0) ? peVal : null);
         continue;
       }
+      if (titikLaba.length) { arr.push(null); continue; }
     }
 
     let activeVal = null;
@@ -9447,6 +9407,10 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
       }
     }
   }
+
+  // Periode laporan yang dipakai di hari terakhir, dibaca kartu Valuasi
+  const hariAkhir = String(dates.at(-1)), akhirNeraca = periods.findLast((d, k) => eqSeries[k] > 0 && hariAkhir >= String(d));
+  arr.periode = (/^pe/.test(metricKey) ? titikDi(titikLaba, hariAkhir) : metricKey === 'ps' ? titikDi(titikJual, hariAkhir) : [akhirNeraca])?.[0] ?? null;
 
   // Anchor titik terakhir ke data live terakurat jika ada (positif maupun negatif untuk P/E)
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
@@ -10137,6 +10101,7 @@ function drawValuation(code) {
     }));
   }
 
+  if ($('vlPeriode')) $('vlPeriode').innerHTML = curVal == null ? '' : ketPeriodeValuasi(M, emitenHist.periode, dates.at(-1));
   if ($('vlNote')) {
     const curDisplayTxt = (M === 'pe' && isLoss)
       ? (curVal != null ? nf(curVal) + '×' : 'Rugi')
@@ -10434,7 +10399,6 @@ function drawValuation(code) {
             let dTs = Date.parse(D.dates[k]);
             if (!isNaN(dTs) && dTs >= t) { px = D.close[k]; break; }
           }
-          if (px == null && D.close && D.close.length) px = D.close[D.close.length - 1];
         }
         if (px != null) {
           periodPoints.push({
@@ -10699,7 +10663,7 @@ function drawFinTTM(code) {
     return (eqVal !== null && eqVal <= 0) || (bvpsVal !== null && bvpsVal <= 0);
   };
 
-  const yoyArr = calcYoYSeries(a);
+  const yoyArr = calcYoYSeries(a, F);
 
   if ($('ftChart')) {
     if (!FCH.ft) FCH.ft = AvMini($('ftChart'), {
@@ -10749,9 +10713,8 @@ function drawFinTTM(code) {
       valHtml = `<span class="ft-val" style="color:${colorVal}">${nf(valK, m.d)}${m.u}</span>`;
     }
 
-    const yoyK = (k >= 4 && a[k] != null && a[k - 4] != null && Math.abs(a[k - 4]) >= 0.01)
-      ? ((a[k] - a[k - 4]) / Math.abs(a[k - 4])) * 100
-      : null;
+    const lalu = a[setahunLalu(F, k)];
+    const yoyK = (a[k] != null && lalu != null && Math.abs(lalu) >= 0.01) ? ((a[k] - lalu) / Math.abs(lalu)) * 100 : null;
 
     let yoyHtml = '';
     if (metricKey === 'pe' || metricKey === 'pbv') {
@@ -11231,10 +11194,24 @@ function empatBerurutan(Q, k) {
   return n.every((v, j) => v != null && (!j || v === n[j - 1] + 1));
 }
 function ttmPada(Q, deret, k, jadi) {
-  // Nilai TTM dari server dipakai mulai kuartal keempat; tiga kuartal pertamanya masih taksiran setahun
-  if (k >= 3 && jadi?.[k] != null && isFinite(jadi[k])) return jadi[k];
+  // Tiga kuartal pertama dari data lama masih taksiran setahun; data baru (ttm_asli) hanya berisi hitungan dari laporan
+  if ((k >= 3 || Q?.ttm_asli) && jadi?.[k] != null && isFinite(jadi[k])) return jadi[k];
   const e = empatBerurutan(Q, k) ? (deret || []).slice(k - 3, k + 1) : [];
   return e.length === 4 && e.every(v => v != null && isFinite(v)) ? Math.round(e.reduce((x, y) => x + Number(y), 0) * 100) / 100 : null;
+}
+/* Data yang disusun sebelum ttm_asli ada masih memuat EPS, ROE, ROA, dan P/E dari satu kuartal yang disetahunkan. Dikosongkan. */
+function tanpaTaksiran(Q) {
+  if (!Q?.labels?.length || Q.ttm_asli || Q._disaring) return Q;
+  const ada = Q.labels.map((_, k) => ttmPada(Q, Q.ni || Q.ni_q, k, Q.ni_ttm) != null || ttmPada(Q, Q.po || Q.po_q, k, Q.po_ttm) != null);
+  for (const f of ['eps', 'eps_ttm', 'roe', 'roa', 'per', 'pe', 'npm_ttm']) if (Array.isArray(Q[f])) Q[f] = Q[f].map((v, k) => ada[k] ? v : null);
+  Q._disaring = true;
+  return Q;
+}
+/* EBITDA yang penyusutannya bukan dari laporan kuartal itu: 1 dibagi rata, 2 tidak ada. Setahun kalender penuh tidak terpengaruh pembagian rata. */
+function ebitdaTaksiran(Q, k, ttm) {
+  const t = Q?.ebitda_taksiran; if (!t) return null;
+  const isi = (ttm ? t.slice(Math.max(0, k - 3), k + 1) : [t[k]]).filter(Boolean);
+  return isi.includes(2) ? 2 : isi.length && !(ttm && nomorKuartal(Q, k) % 4 === 0) ? 1 : null;
 }
 function ttmSum(a, Q, jadi) {
   return (a || []).map((_, k) => ttmPada(Q, a, k, jadi));
@@ -11252,6 +11229,7 @@ function getOrBuildFinData(code) {
     let i = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
     const secName = i ? (i.s || 'Consumer Non-Cyclicals') : 'Consumer Non-Cyclicals';
     const subName = i ? (i.si || 'General') : 'General';
+    tanpaTaksiran(qRealObj);
     qRealObj.sec = secName;
     qRealObj.ss = (i && i.ss) ? i.ss : getSubIndCode(secName, subName);
     return qRealObj;
@@ -11313,6 +11291,7 @@ function drawIncome(code) {
   const F = getOrBuildFinData(code), cv = document.getElementById('isChart');
   const hd = document.getElementById('isHead'), nt = document.getElementById('isNote');
   if (!F || !cv) return;
+  const tanda = document.getElementById('isTaksiran'); if (tanda) tanda.hidden = true;
   if (F.empty || F.no_data || !F.labels || !F.labels.length) {
     FCH._is = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
@@ -11357,17 +11336,19 @@ function drawIncome(code) {
     if (nt) nt.textContent = 'Pos ini tidak tersedia di berkas IDX untuk emiten ini.';
     FCH.is.set(F.labels, []); return;
   }
-  const preYoY = isTTM ? (FCH.isM === 'rev_q' ? F.rev_ttm_yoy : null)
-                       : (FCH.isM === 'rev_q' ? F.rev_yoy : FCH.isM === 'ni_q' ? F.ni_yoy : null);
-
-  const yoy = (preYoY && Array.isArray(preYoY) && preYoY.length === a.length && !preYoY.includes(null))
-    ? preYoY
-    : calcYoYSeries(a);
+  const yoy = calcYoYSeries(a, F, isTTM ? null : { rev_q: F.rev_yoy, ni_q: F.po_yoy }[FCH.isM]);
 
   FCH.is.set(F.labels, [
     { type: 'bar', data: a, color: 'rgba(62,201,143,.8)', name: M[0] },
     { type: 'line', data: yoy, color: '#e0a940', axis: 'y1', name: 'YoY' },
   ]);
+  const taksiran = a.map((v, k) => FCH.isM === 'ebitda_q' && v != null ? ebitdaTaksiran(F, k, isTTM) : null);
+  if (tanda) {
+    const daftar = n => F.labels.filter((_, k) => taksiran[k] === n).map(trQ).join(', '), rata = daftar(1), kosong = daftar(2);
+    tanda.hidden = !(rata || kosong);
+    document.getElementById('isTaksiranIsi').innerHTML = (rata ? `<p><b>${rata}</b>: perkiraan. Penyusutannya tidak ada di laporan kuartalnya, jadi angka laporan lain dibagi rata.</p>` : '')
+      + (kosong ? `<p><b>${kosong}</b>: penyusutannya tidak ada di laporan, jadi EBITDA sama dengan laba usaha.</p>` : '');
+  }
   // header mengikuti titik yang sedang ditunjuk, bukan selalu kuartal terakhir
   FCH._is = (idx) => {
     if (!hd) return;
@@ -11378,14 +11359,14 @@ function drawIncome(code) {
       `<span class="ft-yoy" style="color:${(yoy[li] || 0) >= 0 ? '#22c98d' : '#ff5c72'}">` +
       (yoy[li] == null ? '<em style="font-style:normal;color:var(--text-dimmer)">YoY tidak tersedia</em>'
         : _pct1(yoy[li]) + ' YoY') +
-      `</span><span class="ft-lbl">${trQ(F.labels[li])}</span>`;
+      `</span><span class="ft-lbl">${trQ(F.labels[li])}${taksiran[li] ? ' · perkiraan' : ''}</span>`;
   };
   FCH._is(null);
   if (nt) nt.innerHTML = (isTTM
       ? `Basis <b>TTM</b> &mdash; jumlah 4 kuartal terakhir di tiap titik, dihitung dari angka per kuartal hasil penyelisihan laporan kumulatif IDX`
       : `Angka <b>per kuartal</b>, diturunkan dari laporan kumulatif IDX`) +
     ` &middot; ${trQ(F.labels[0])} – ${trQ(F.labels[F.labels.length - 1])} &middot; garis oranye = pertumbuhan tahunan (sumbu kanan)` +
-    (isTTM ? ' &middot; tiga titik pertama kosong karena butuh 4 kuartal berurutan' : '') +
+    (isTTM && a.slice(0, 3).every(v => v == null) ? ' &middot; tiga titik pertama kosong karena butuh 4 kuartal berurutan' : '') +
     ((F.restate && F.restate.length)
       ? `<br><span style="color:var(--amber)">\u26A0 ${F.restate.join(', ')} dikosongkan:</span> laporan tahunan disajikan ulang (spin-off/divestasi) sehingga pendapatan kumulatifnya lebih kecil dari periode sebelumnya. Menyelisihkannya akan menghasilkan angka negatif palsu.`
       : '');
@@ -11727,7 +11708,7 @@ function _skBuildModel(code, modeOverride) {
       const gp = sumField(f.gp_q || f.gp);
       const op = sumField(f.op_q || f.op);
       const ebitda = sumField(f.ebitda_q || f.ebitda);
-      const ebt = sumField(f.ebt_q) || 0;
+      const ebtAda = qIdxs.every(j => f.ebt_q?.[j] != null), ebt = ebtAda ? sumField(f.ebt_q) : null;
       const ni = sumField(f.ni_q) || 0;
       const po = sumField(f.po_q);
       const sellExp = Math.abs(sumField(f.selling_expenses) || 0);
@@ -11978,7 +11959,7 @@ function _skBuildModel(code, modeOverride) {
             }
           }
         } else if (ebitda != null && op != null && ebitda > op && ebitda < rev) {
-          stages.push({ l: ebitda >= 0 ? "EBITDA" : "Rugi EBITDA", signed: ebitda, cost: [["Beban operasional", rev - ebitda]], inc: [] });
+          stages.push({ l: (ebitda >= 0 ? "EBITDA" : "Rugi EBITDA") + ((qIdxs.length === 4 ? ebitdaTaksiran(f, qIdxs[3], true) : qIdxs.some(j => ebitdaTaksiran(f, j))) ? " (perkiraan)" : ""), signed: ebitda, cost: [["Beban operasional", rev - ebitda]], inc: [] });
           stages.push({ l: op >= 0 ? "Laba usaha" : "Rugi usaha", signed: op, cost: [["Penyusutan & amortisasi", ebitda - op]], inc: [] });
           curV = op;
         } else if (op != null && op < rev) {
@@ -11988,11 +11969,12 @@ function _skBuildModel(code, modeOverride) {
 
         const ebtCost = [];
         const ebtInc = [];
-        if (!intExpAlreadyDeducted && intExp > 0.01 && intExp < Math.abs(curV || rev) * 5) {
+        // Tanpa angka laba sebelum pajak di laporan, tahapnya dilewati
+        if (ebtAda && !intExpAlreadyDeducted && intExp > 0.01 && intExp < Math.abs(curV || rev) * 5) {
           ebtCost.push(["Beban bunga & keuangan", intExp]);
         }
-        let otherNet = (ebt - curV) + (ebtCost.length ? intExp : 0);
-        if (isDetailed) {
+        let otherNet = ebtAda ? (ebt - curV) + (ebtCost.length ? intExp : 0) : 0;
+        if (ebtAda && isDetailed) {
           if (finIncVal > 0.01) {
             ebtInc.push(["Pendapatan keuangan", finIncVal]);
             otherNet -= finIncVal;
@@ -12022,7 +12004,7 @@ function _skBuildModel(code, modeOverride) {
         }
         if (otherNet < -rev * 0.001) ebtCost.push([ebtCost.length ? "Beban / rugi lainnya" : "Beban & lain-lain", Math.abs(otherNet)]);
         else if (otherNet > rev * 0.001) ebtInc.push(["Pendapatan lain-lain", otherNet]);
-        if (ebtCost.length || ebtInc.length || curV !== ebt) {
+        if (ebtAda && (ebtCost.length || ebtInc.length || curV !== ebt)) {
           stages.push({ l: ebt >= 0 ? "Laba sebelum pajak" : "Rugi sebelum pajak", signed: ebt, cost: ebtCost, inc: ebtInc });
           curV = ebt;
         }
@@ -12031,8 +12013,8 @@ function _skBuildModel(code, modeOverride) {
         stages.push({
           l: ni >= 0 ? "Laba bersih" : "Rugi bersih",
           signed: ni,
-          cost: taxDiff > 0 ? [["Pajak penghasilan", taxDiff]] : [],
-          inc: taxDiff < 0 ? [["Manfaat pajak", Math.abs(taxDiff)]] : [],
+          cost: taxDiff > 0 ? [[ebtAda ? "Pajak penghasilan" : "Beban lain dan pajak", taxDiff]] : [],
+          inc: taxDiff < 0 ? [[ebtAda ? "Manfaat pajak" : "Pendapatan lain", Math.abs(taxDiff)]] : [],
         });
 
         let prev = "rev", pv = rev;
@@ -13042,6 +13024,7 @@ function getFin(code) {
   }
 
   if (q) {
+    tanpaTaksiran(q);
     const s = (typeof byCode !== 'undefined' && byCode.has(code)) ? byCode.get(code) : {};
 
     const poSrc = (q.po && q.po.length) ? q.po : (q.ni || []);
@@ -13074,11 +13057,16 @@ function getFin(code) {
       sub: s.si || s.sub_industry || '',
       ss: (s.ss || s.sub_industry_code || '').substring(0, 2),
       labels: q.labels || [],
+      ttm_asli: q.ttm_asli,
+      annual: q.annual,
+      rev_yoy: q.rev_yoy,
+      po_yoy: q.po_yoy,
       periods: periodsFormatted,
       rev_q: q.rev || [],
       gp_q: q.gp || [],
       op_q: q.op || [],
       ebitda_q: q.ebitda || [],
+      ebitda_taksiran: q.ebitda_taksiran,
       rev_segments: q.rev_segments || [],
       selling_expenses: q.selling_expenses || [],
       general_admin_expenses: q.general_admin_expenses || [],
@@ -13091,7 +13079,7 @@ function getFin(code) {
       other_non_operating_income: q.other_non_operating_income || [],
       other_non_operating_expense: q.other_non_operating_expense || [],
       final_tax_expense: q.final_tax_expense || [],
-      ebt_q: (q.ebt || q.pbt) ? (q.ebt || q.pbt) : (q.ni || []).map(v => v != null ? v * 1.25 : null),
+      ebt_q: q.ebt || q.pbt || [],
       ni_q: q.ni || [],
       po_q: q.po || q.ni || [],
       cfo_q: q.cfo || [],

@@ -266,7 +266,7 @@ function showFullSummaryModal() {
               <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Revenue</button><button data-m="gp_q">Gross Profit</button><button data-m="ni_q">Net Profit</button><button data-m="ebitda_q">EBITDA</button></span>
               <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Kuartal</button></span>
             </div>
-            <div class="ft-head" id="isHead"></div>
+            <div class="ft-kepala"><div class="ft-head" id="isHead"></div><span id="isTaksiran" class="hero-catatan" hidden><Keterangan nama="EBITDA perkiraan" isi="isTaksiranIsi" /></span></div>
           </div>
           <div class="rsk-cw ft-chart-wrap"><canvas id="isChart"></canvas></div>
           <div class="srcline" id="isNote"></div>
@@ -378,7 +378,7 @@ function showFullSummaryModal() {
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Valuasi<Keterangan nama="Valuasi"><p>Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.</p></Keterangan>
+                Valuasi<Keterangan nama="Valuasi"><p>Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.</p><p id="vlPeriode"></p></Keterangan>
               </div>
               <div class="h">posisi terhadap riwayatnya sendiri &amp; industri</div>
             </div>

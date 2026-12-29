@@ -533,8 +533,8 @@ const handlePointerPos = (clientX, clientY) => {
              <div class="tr"><span>RS-Mom</span><b>${L.y.toFixed(2)}</b></div>
              <div class="tr"><span>Kuadran</span><b style="color:${QC[q][1]}">${q}</b></div>`;
     if (s.chg != null) html += `<div class="tr"><span>Chg 11 sesi</span><b style="color:${s.chg >= 0 ? '#35D68F' : '#F2596E'}">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}%</b></div>`;
-    if (s.val != null) html += `<div class="tr"><span>Nilai/hari</span><b>${s.val.toFixed(1)} M</b></div>`;
-    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${s.flow >= 0 ? '#35D68F' : '#F2596E'}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} M</b></div>`;
+    if (s.val != null) html += `<div class="tr"><span>Nilai/hari</span><b>${s.val.toFixed(1)} B</b></div>`;
+    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${s.flow >= 0 ? '#35D68F' : '#F2596E'}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} B</b></div>`;
     tipHtml.value = html;
     tipOpacity.value = '1';
 

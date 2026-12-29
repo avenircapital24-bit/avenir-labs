@@ -70,7 +70,7 @@ onUnmounted(() => {
 .ticker-item strong,.ticker-item>span { font-family:system-ui; font-size:12px; }
 .ticker-item>span { font-weight:700; }
 .ticker-item small { grid-column:2; font-family:system-ui; font-size:10px; text-align:right; }
-.ticker-item .up { color:var(--emerald); }
+.ticker-item .up { color:#7ee2ac; }
 .ticker-item .down { color:#f18b87; }
 @keyframes market-marquee { to { transform:translateX(-50%); } }
 @media (max-width:680px) { .market-shell { width:min(100% - 24px,1440px); } .market-meta { font-size:9px; } .market-meta small { display:none; } .ticker-item { min-width:150px; padding-inline:12px; } }

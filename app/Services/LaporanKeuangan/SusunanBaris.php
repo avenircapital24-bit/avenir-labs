@@ -28,8 +28,19 @@ class SusunanBaris
      */
     public static function hanyaBertambah(string $label): bool
     {
+        return self::bruto($label) && !str_contains(mb_strtolower($label), 'lainnya');
+    }
+
+    /** Pos bruto "lainnya", di laba rugi maupun arus kas: isinya bisa dipindah ke akun lain, jadi angka sejak awal tahunnya bisa turun. */
+    public static function lainnyaBruto(string $label): bool
+    {
+        return self::bruto($label) && str_contains(mb_strtolower($label), 'lainnya');
+    }
+
+    private static function bruto(string $label): bool
+    {
         return preg_match('/^(pendapatan|penghasilan|penjualan|penerimaan|pencairan|pembayaran|premi|klaim|beban|biaya)\b/iu', trim($label))
-            && !preg_match('/\(|komprehensif|kurs|nilai wajar|penyisihan|penurunan nilai|cadangan|pemulihan|pembalikan|pajak|laba|rugi|transaksi perdagangan|bukan operasional|non-operasional|lainnya|neto|bersih/iu', $label);
+            && !preg_match('/\(|komprehensif|kurs|nilai wajar|penyisihan|penurunan nilai|cadangan|pemulihan|pembalikan|pajak|laba|rugi|transaksi perdagangan|bukan operasional|non-operasional|neto|bersih/iu', $label);
     }
 
     public static function perSaham(string $label): bool
