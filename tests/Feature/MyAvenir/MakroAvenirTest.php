@@ -166,6 +166,9 @@ class MakroAvenirTest extends CmsTestCase
             ['treasury 2 tahun', 'UST 2 tahun', 'makro:u2'],
             ['inflasi inti berapa', 'belum kubaca dari sini', null],
             ['SBN 5 tahun', 'belum kubaca dari sini', null],
+            ['pengaruh kurs ke sido?', 'Pengaruhnya ke SIDO tidak kuhitung', 'makro:idr'],
+            ['cek pmi', 'PMI manufaktur', 'makro:pmi'],
+            ['harga klbb dalam rupiah', 'tidak menemukan emiten KLBB', null],
             ['apa hubungan inflasi dan SIDO?', 'Pengaruhnya ke SIDO tidak kuhitung', 'makro:infl'],
             ['berapa harga SIDO dalam rupiah', 'Harga hariannya belum ada', null],
             ['arus asing SIDO', 'Flow dan riset belum disambungkan', null],
@@ -198,6 +201,7 @@ class MakroAvenirTest extends CmsTestCase
             ['kabari kalau SBN 10 tahun di atas 8', ['SBN 10 tahun di atas 8%']],
             ['kabari kalau harga minyak di atas 100', ['Minyak WTI di atas US$100']],
             ['Pantau SIDO, kabari kalau harga di bawah 500 rupiah atau di atas 600', ['Harga penutupan di bawah 500', 'Harga penutupan di atas 600']],
+            ['pantau sido, kabari kalau minyak wti di atas 100', ['Minyak WTI di atas US$100']],
             ['kabari kalau inflasi naik', []],
         ];
     }

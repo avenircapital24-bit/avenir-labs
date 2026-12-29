@@ -34,7 +34,7 @@ class DataAvenirTest extends CmsTestCase
         config(['my_avenir.aktif' => true]);
         Queue::fake();
         Storage::fake('public');
-        foreach (['SIDO' => 'Industri Jamu Uji', 'KLBF' => 'Farmasi Uji', 'BBCA' => 'Bank Uji', 'ADRO' => 'Tambang Uji', 'KSNG' => 'Emiten Kosong', 'LABA' => 'Emiten Laba'] as $k => $n) {
+        foreach (['SIDO' => 'Industri Jamu Uji', 'KLBF' => 'Farmasi Uji', 'BBCA' => 'Bank Uji', 'ADRO' => 'Tambang Uji', 'KSNG' => 'Emiten Kosong', 'LABA' => 'Emiten Laba', 'DATA' => 'Emiten Data', 'NAIK' => 'Emiten Naik', 'EMAS' => 'Emiten Emas'] as $k => $n) {
             DB::table('master_stocks')->insert(['code' => $k, 'name' => $n, 'sector' => $k === 'BBCA' ? 'Financials' : 'Healthcare']);
         }
         $this->harga('SIDO', 120, 500);
@@ -348,6 +348,60 @@ class DataAvenirTest extends CmsTestCase
             'tidak dimengerti' => ['terima kasih ya', 'aturan tetap', 'saran', 'SIDO'],
             'tesis belum ada' => ['tesis SIDO', 'belum punya tesis SIDO', null],
         ];
+    }
+
+    #[DataProvider('kodeDiPesan')]
+    public function test_kode_emiten_terbaca_tanpa_melihat_huruf_besar(string $isi, string $kode): void
+    {
+        $this->laporan('KLBF', [[2026, 3, 1000, 500, 100]]);
+        $this->catatUlang();
+        // SIDO sedang terbuka di layar
+        $p = $this->tanya($isi, 'SIDO');
+        $this->assertStringContainsString($kode, $p['isi'].json_encode($p['lampiran']));
+        $this->assertStringNotContainsString($kode === 'SIDO' ? 'KLBF' : 'SIDO', $p['isi'].json_encode($p['lampiran']));
+        if (isset($p['lampiran']['kode'])) {
+            $this->assertSame($kode, $p['lampiran']['kode']);
+        }
+    }
+
+    public static function kodeDiPesan(): array
+    {
+        return array_map(null, [
+            'harga klbf berapa', 'cek harga klbf', 'gimana klbf?', 'laba klbf', 'laporan Klbf', 'kepemilikan klbf', 'klbf naik kenapa, harga berapa', 'HARGA KLBF BERAPA', 'Pantau klbf, kabari kalau harga di bawah 1.000', 'kabari kalau harga klbf di bawah 1.000',
+            'harga naik kenapa', 'laba terakhirnya berapa', 'cek data', 'ringkas data', 'ada data apa saja', 'kabari kalau harga di bawah 450', 'HARGA NAIK TERUS YA', 'teknikal untuk jangka panjang',
+        ], [...array_fill(0, 10, 'KLBF'), ...array_fill(0, 8, 'SIDO')]);
+    }
+
+    #[DataProvider('emitenTidakJelas')]
+    public function test_emiten_yang_tidak_jelas_ditanyakan_bukan_diganti_yang_terbuka(string $isi, string $harus, array $saran = []): void
+    {
+        $p = $this->tanya($isi, 'SIDO');
+        $this->assertStringContainsString($harus, $p['isi']);
+        $this->assertStringNotContainsString('500', $p['isi']);
+        $this->assertSame($saran, $p['lampiran']['isi'] ?? []);
+        $this->assertSame(0, Misi::count());
+    }
+
+    public static function emitenTidakJelas(): array
+    {
+        return [
+            ['harga klbb berapa', 'tidak menemukan emiten KLBB'],
+            ['zzzz gimana?', 'tidak menemukan emiten ZZZZ'],
+            ['kabari kalau harga zzzz di bawah 1.000', 'tidak menemukan emiten ZZZZ'],
+            ['harga telkom berapa', 'tidak yakin emiten mana maksud "telkom"'],
+            ['kabari kalau farmasi di bawah 1.000', 'Yang mirip: KLBF (Farmasi Uji)', ['kabari kalau KLBF di bawah 1.000']],
+            ['pantau emas', 'Maksudmu emiten EMAS?'],
+            ['harga emas berapa', 'Maksudmu emiten EMAS?'],
+        ];
+    }
+
+    public function test_dua_emiten_atau_kode_yang_salah_disebutkan(): void
+    {
+        $this->assertStringStartsWith('Aku tidak menemukan ZZZZ di daftar Avenir, jadi ini KLBF saja. ', $this->tanya('Harga klbf dan ZZZZ', 'SIDO')['isi']);
+        $p = $this->tanya('Pantau klbf dan sido, kabari kalau harga di bawah 100');
+        $this->assertStringStartsWith('Aku baru bisa satu emiten sekali jawab, jadi ini KLBF dulu. Ini rencanaku.', $p['isi']);
+        $this->assertSame('KLBF', $p['lampiran']['kode']);
+        $this->assertStringStartsWith('KSNG. ', $this->tanya('kepemilikan ksng', 'SIDO')['isi']);
     }
 
     public function test_pencarian(): void
