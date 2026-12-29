@@ -179,7 +179,13 @@ class LaporanKeuanganTest extends TestCase
         [, $kumulatif] = $this->baris('kumulatif', 'income');
         $this->assertSame(40e6, $kumulatif['penjualan_dan_pendapatan_usaha']['nilai'][0]);
 
-        foreach (['Pendapatan dari premi asuransi' => true, 'Beban bunga' => true, 'Pembayaran dividen dari aktivitas pendanaan' => true, 'Pendapatan (beban) pajak' => false,
+        // Turun sedikit karena koreksi: angkanya tetap tampil.
+        $isi['1312000'][0][2] = 99;
+        DB::table('fs_filings')->where('quarter', 'Q2')->update(['is_current_published' => false]);
+        $this->masukkan(2026, 'II', $isi);
+        $this->assertSame(-1e6, $this->baris('kuartalan', 'income')[1]['penjualan_dan_pendapatan_usaha']['nilai'][0]);
+
+        foreach (['Pendapatan dari premi asuransi' => true, 'Beban bunga' => true, 'Pendapatan lainnya' => false, 'Pembayaran dividen dari aktivitas pendanaan' => true, 'Pendapatan (beban) pajak' => false,
             'Pendapatan komprehensif lainnya, setelah pajak' => false, 'Pendapatan transaksi perdagangan' => false, 'Kas dan setara kas arus kas, akhir periode' => false] as $nama => $ya) {
             $this->assertSame($ya, SusunanBaris::hanyaBertambah($nama), $nama);
         }
@@ -221,11 +227,11 @@ class LaporanKeuanganTest extends TestCase
         $hasil = $pengisi->kerjakan(20);
         $this->assertStringContainsString('sisa disk', $hasil['berhenti']);
         $this->assertSame([0, 1], [DB::table('fs_filings')->count(), $hasil['sisa']]);
-        $this->withoutMiddleware()->getJson('/api/terminal/laporan-keuangan/UJIX')->assertJson(['ada_xlsx' => false, 'isi_berhenti' => true]);
+        $this->withoutMiddleware()->getJson('/api/terminal/laporan-keuangan/UJIX')->assertJson(['ada_xlsx' => false, 'sedang_dimasukkan' => true])->assertJsonMissingPath('catatan_admin');
 
         config(['services.laporan_keuangan.sisa_disk_gb' => 0]);
         $this->assertSame(1, $pengisi->kerjakan(20)['ok'], 'lanjut sendiri begitu ruangnya ada');
-        $this->assertFalse($pengisi->sedangBerhenti());
+        $this->assertNull($pengisi->sebabBerhenti());
         $this->assertSame('financial-ratios-uploads/FinancialStatement-2026-I-UJIX.xlsx', DB::table('fs_source_documents')->value('storage_uri'), 'unggahan admin tidak disalin dua kali');
 
         config(['services.laporan_keuangan.jatah_gb' => 0]);
