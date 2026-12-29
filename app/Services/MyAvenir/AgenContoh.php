@@ -28,7 +28,7 @@ class AgenContoh
             'harga_atas' => 'Harga penutupan di atas '.DataContoh::angka($p['nilai'], 0),
             'makro_bawah', 'makro_atas' => DataMakro::kalimatBatas($p),
             'riset_baru' => 'Ada riset atau artikel Avenir yang baru',
-            'flow_beli', 'flow_jual' => DataAvenir::PELAKU[$p['seri']].' '.substr($p['jenis'], 5).' bersih di sesi terakhir',
+            'flow_beli', 'flow_jual' => DataAvenir::PELAKU[$p['seri']].' '.substr($p['jenis'], 5).' bersih di sesi terakhir, semua pasar',
         };
     }
 

@@ -28,8 +28,8 @@ class DataAvenir
 
     private const SUMBER_LAPORAN = ['excel' => 'Unggahan laporan IDX', 'api' => 'Sectors', 'yfinance_tv' => 'Yahoo Finance dan TradingView'];
 
-    /** Tiga pelaku yang net-nya sudah dihitung server per sesi */
-    public const PELAKU = ['n' => 'Big money', 'as' => 'Broker institusi asing', 'ri' => 'Broker ritel'];
+    /** Tiga pelaku yang net-nya bisa ditanya dan dipantau. Semuanya dari semua pasar, termasuk nego. */
+    public const PELAKU = ['n' => 'Big money', 'as' => 'Broker asing', 'ri' => 'Broker ritel'];
 
     private ?string $sesiAkhir = null;
 
@@ -158,10 +158,35 @@ class DataAvenir
             }
             $t = last($d['broker']['hari'])[0];
             $g = collect($d['grup'])->firstWhere('d', $t);
+            $net = self::netSesi($d, $t);
 
             return ['tanggal' => $t, 'sumber' => 'Broker summary Avenir', 'per' => 'per '.self::tanggal($t), 'isi' => $d,
-                'sesi' => ['n' => (float) $g['n'], 'as' => (float) $g['as'], 'ri' => (float) $g['ri'], 'broker' => (int) $g['nb']]];
+                'sesi' => ['n' => $g['nb'] ? (float) $g['n'] : null, 'broker' => (int) $g['nb']] + $net];
         });
+    }
+
+    /**
+     * Net broker asing dan ritel satu sesi dari semua pasar, sama dengan "Net broker asing" dan "Net per Golongan" di menu Flow
+     * (netAsing dan golongan di hitung.mjs). as dan ri milik grup tidak dipakai, karena isinya pasar reguler saja.
+     *
+     * @return array{as: ?float, ri: ?float} null kalau kelompok itu tidak bertransaksi
+     */
+    private static function netSesi(array $d, string $t): array
+    {
+        $net = ['as' => null, 'ri' => null];
+        $reg = (array) $d['registri'];
+        foreach ([$d['broker']['hari'], $d['nego'], $d['lain']] as $pasar) {
+            foreach (array_chunk(collect($pasar)->firstWhere(0, $t)[1] ?? [], 7) as [$i, $beli, $jual]) {
+                [, $asal, $golongan] = $reg[$d['broker']['kode'][$i]] ?? [null, null, null];
+                foreach (['as' => $asal === 'foreign', 'ri' => $golongan === 'retail'] as $k => $masuk) {
+                    if ($masuk && $beli + $jual > 0) {
+                        $net[$k] = ($net[$k] ?? 0.0) + $beli - $jual;
+                    }
+                }
+            }
+        }
+
+        return $net;
     }
 
     /** Watchlist akun ini, dari menu Watchlist yang sudah ada. Diubahnya tetap di sana. */
