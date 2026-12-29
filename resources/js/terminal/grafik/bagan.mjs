@@ -102,15 +102,20 @@ export function buatBagan(kanvas, opsi = {}) {
     const f = S.faktor[p.kunci] ?? 1; if (f !== 1) { const m = lo === 0 ? 0 : (lo + hi) / 2; hi = m + (hi - m) * f; lo = m + (lo - m) * f; }
     p.lo = lo; p.hi = hi; p.s = s;
   }
-  /** Skala tambahan di satu panel, untuk garis yang satuannya lain (`skala` pada garisnya). `kiri` ditulis di sumbu kiri, yang lain hanya bentuknya. */
+  /**
+   * Skala tambahan di satu panel, untuk garis yang satuannya lain (`skala` pada garisnya). `kiri` ditulis di sumbu kiri, yang lain hanya bentuknya.
+   * Garis bertanda `dariTepi` dihitung dari bar pertama yang terlihat, jadi jumlah berjalan yang panjang tetap terbaca bentuknya di rentang mana pun.
+   */
   function skalaLain(p) {
-    const [a, b] = dilihat(), garis = (p.ind ? [p.ind] : S.inds.filter(x => x.on && DEF[x.type].pane === 'price')).flatMap(x => (deret(x).lines || []).filter(g => g.skala)); p.lain = {};
+    const [a, b] = dilihat(), garis = (p.ind ? [p.ind] : S.inds.filter(x => x.on && DEF[x.type].pane === 'price')).flatMap(x => (deret(x).lines || []).filter(g => g.skala)); p.lain = {}; p.tepi = new Map();
     garis.forEach(g => {
       const q = p.lain[g.skala] ??= { top: p.top, h: p.h, lo: Infinity, hi: -Infinity, fmt: g.fmt || teksHarga, nama: g.nama, warna: g.color, data: g.data };
-      for (let i = a; i <= b; i++) { const v = g.data[i]; if (v != null && Number.isFinite(v)) { if (v < q.lo) q.lo = v; if (v > q.hi) q.hi = v; } }
+      let nol = g.dariTepi ? null : 0;
+      for (let i = a; i <= b; i++) { const v = g.data[i]; if (v != null && Number.isFinite(v)) { nol ??= v; if (v - nol < q.lo) q.lo = v - nol; if (v - nol > q.hi) q.hi = v - nol; } }
+      if (nol) p.tepi.set(g.data, nol);
     });
     Object.entries(p.lain).forEach(([nama, q]) => {
-      if (q.lo === Infinity) { q.lo = 0; q.hi = 1; q.hampa = true; } const t = Math.max(q.hi - q.lo, Math.abs(q.hi) * 0.02, 1e-6), vol = !p.ind; let lo = q.lo - t * (vol ? 0.2 : 0.35), hi = q.hi + t * (vol ? 0.1 : 0.55);
+      if (q.lo === Infinity) { q.lo = 0; q.hi = 1; q.hampa = true; } const t = Math.max(q.hi - q.lo, nama === 'kiri' ? Math.abs(q.hi) * 0.02 : 0, 1e-6), vol = !p.ind; let lo = q.lo - t * (vol ? 0.2 : 0.35), hi = q.hi + t * (vol ? 0.1 : 0.55);
       const f = S.faktor[`${p.kunci ?? 'harga'}:${nama}`] ?? 1, m = (lo + hi) / 2; q.lo = m - (m - lo) * f; q.hi = m + (hi - m) * f;
     });
   }
@@ -144,7 +149,7 @@ export function buatBagan(kanvas, opsi = {}) {
   }
   /** Satu garis dengan semua sifatnya: skala lain, langkah, isian ke dasar panel, dan sambungan tipis melewati hari yang datanya kosong. */
   function lukisGaris(g, p, tebal) {
-    if (!Array.isArray(g.data)) return; const q = g.skala ? p.lain[g.skala] : p, a = Math.max(0, Math.floor(S.i0) - 1), b = Math.min(g.data.length - 1, Math.ceil(S.i1) + 1);
+    if (!Array.isArray(g.data)) return; const nol = p.tepi?.get(g.data) ?? 0, q0 = g.skala ? p.lain[g.skala] : p, q = nol ? { ...q0, lo: q0.lo + nol, hi: q0.hi + nol } : q0, a = Math.max(0, Math.floor(S.i0) - 1), b = Math.min(g.data.length - 1, Math.ceil(S.i1) + 1);
     if (g.isi) {
       const dasar = yDi(Math.max(0, q.lo), q); ctx.fillStyle = g.isi; let x0 = null, y0 = 0; ctx.beginPath();
       const tutup = x => { if (x0 != null) { ctx.lineTo(x, y0); ctx.lineTo(x, dasar); ctx.closePath(); } x0 = null; };
@@ -351,13 +356,14 @@ export function buatBagan(kanvas, opsi = {}) {
   }
 
   /* ---------- riwayat urungkan dan ulangi ---------- */
-  const rekam = () => JSON.stringify({ d: S.draws, n: S.inds });
+  // Kalau lapisannya milik pemakai mesin ini (`lapisanLuar`), yang diurungkan hanya gambar
+  const rekam = () => JSON.stringify(opsi.lapisanLuar ? { d: S.draws } : { d: S.draws, n: S.inds });
   const lapor = () => panggil('onRiwayat', pos > 0, pos < riwayat.length - 1);
   function catat() { if (diam) return; const r = rekam(); if (r === riwayat[pos]) return; riwayat = riwayat.slice(Math.max(0, pos - 58), pos + 1).concat(r); pos = riwayat.length - 1; lapor(); }
   function mulaiRiwayat() { riwayat = [rekam()]; pos = 0; lapor(); }
   function langkah(d) {
     if (!riwayat[pos + d]) return; const lama = JSON.parse(riwayat[pos]), r = JSON.parse(riwayat[pos += d]);
-    diam = true; S.drawing = null; S.sel = null; S.draws = r.d; S.inds = r.n; S.cache = {}; draw();
+    diam = true; S.drawing = null; S.sel = null; S.draws = r.d; if (r.n) { S.inds = r.n; S.cache = {}; } draw();
     if (JSON.stringify(lama.d) !== JSON.stringify(r.d)) panggil('onDraws', d < 0 ? 'undo' : 'redo'); if (JSON.stringify(lama.n) !== JSON.stringify(r.n)) panggil('onInds', S.inds); diam = false; lapor();
   }
   const ubahGambar = sebab => { catat(); draw(); panggil('onDraws', sebab); };
