@@ -21,9 +21,16 @@ class PengisiLaporan
     /** Ruang database per file, diukur di MariaDB 10.11 dengan 110 file: 160 KB. */
     private const BYTE_PER_FILE = 165 * 1024;
     private const TANDA_PENUH = 'laporan_keuangan_isi_berhenti';
-    /** Unggahan disimpan server menurut isinya, dan sebagian besar xlsx dari IDX dikenali sebagai zip, jadi nama simpanannya berakhiran .zip. */
-    private const AKHIRAN = '/\.(xlsx|zip)$/i';
+    /** Unggahan disimpan server menurut isinya, dan sebagian besar xlsx dari IDX dikenali sebagai zip, jadi nama simpanannya berakhiran .zip, dan beberapa .bin. */
+    private const AKHIRAN = '/\.(xlsx|zip|bin)$/i';
     private const NAMA = '/FinancialStatement-(\d{4})-(Tahunan|III|II|I)-([A-Z0-9]+)\.xlsx$/i';
+
+    /** Nama asli unggahan admin kadang ada tambahannya, misalnya "(1)". */
+    private const NAMA_LONGGAR = '/FinancialStatement-(\d{4})-(Tahunan|III|II|I)-([A-Z0-9]+)/i';
+
+    private array $terbuka = [];
+    private float $dilihat = 0;
+    private ?string $sibuk = null;
 
     public function __construct(private DynamicFinancialStatementService $layanan) {}
 
@@ -37,14 +44,19 @@ class PengisiLaporan
         return DB::table('fs_fill_items')->where('status', 'menunggu')->count();
     }
 
-    /** Kumpulkan daftar file dari semua sumber. Satu sumber yang gagal tidak menghentikan yang lain. */
-    public function daftar(?callable $kabar = null): array
+    /** Kumpulkan daftar file dari semua sumber, atau dari satu sumber saja. Satu sumber yang gagal tidak menghentikan yang lain. */
+    public function daftar(?callable $kabar = null, ?string $hanya = null): array
     {
         $hasil = [];
-        // Arsip yang dibuka sebelum xlsx berakhiran .zip ikut dibaca (pesannya belum menyebut "dilewati") dibuka sekali lagi.
-        DB::table('fs_fill_items')->where('sumber', 'r2')->where('status', 'selesai')->where(fn ($q) => $q->whereNull('pesan')->orWhere('pesan', 'not like', '%dilewati%'))
-            ->update(['status' => 'menunggu', 'updated_at' => now()]);
+        // Arsip yang dibuka cara lama (pesannya belum menyebut "masuk antrean"), termasuk yang gagal karena kurang ruang disk, didaftar sekali lagi isinya.
+        DB::table('fs_fill_items')->where('sumber', 'r2')
+            ->where(fn ($q) => $q->where(fn ($q) => $q->where('status', 'selesai')->where(fn ($q) => $q->whereNull('pesan')->orWhere('pesan', 'not like', '%masuk antrean%')))
+                ->orWhere(fn ($q) => $q->where('status', 'gagal')->where('pesan', 'like', 'Ruang disk tidak cukup%')))
+            ->update(['status' => 'menunggu', 'percobaan' => 0, 'updated_at' => now()]);
         foreach (['dokumen' => 'dariDokumen', 'unggahan' => 'dariUnggahan', 'r2' => 'dariR2', 'drive' => 'dariDrive'] as $sumber => $cara) {
+            if ($hanya && $hanya !== $sumber) {
+                continue;
+            }
             try {
                 $hasil[$sumber] = $this->{$cara}();
             } catch (\Throwable $e) {
@@ -54,7 +66,7 @@ class PengisiLaporan
             }
         }
         // Yang gagal dicoba lagi di putaran berikutnya, paling banyak tiga kali.
-        DB::table('fs_fill_items')->where('status', 'gagal')->where('percobaan', '<', self::MAKS_COBA)->update(['status' => 'menunggu', 'updated_at' => now()]);
+        DB::table('fs_fill_items')->where('status', 'gagal')->where('percobaan', '<', self::MAKS_COBA)->when($hanya, fn ($q) => $q->whereIn('sumber', $hanya === 'r2' ? ['r2', 'arsip'] : [$hanya]))->update(['status' => 'menunggu', 'updated_at' => now()]);
 
         return $hasil;
     }
@@ -71,10 +83,37 @@ class PengisiLaporan
         if ($sisa !== null && $sisa - $tambahan < $batas) {
             return sprintf('sisa disk %.1f GB, batasnya %.1f GB', $sisa / 1024 ** 3, $batas / 1024 ** 3);
         }
+        if ($sibuk = $this->serverSibuk()) {
+            return $sibuk;
+        }
         $jatah = (float) config('services.laporan_keuangan.jatah_gb') * 1024 ** 3;
         $pakai = $this->ukuranTabel();
 
         return $pakai > $jatah ? sprintf('tabel laporan keuangan sudah %.1f GB, jatahnya %.1f GB', $pakai / 1024 ** 3, $jatah / 1024 ** 3) : null;
+    }
+
+    /** Build situs menghabiskan memori server kecil sampai MySQL pernah dimatikan, jadi pengisian mengalah dan dilanjutkan putaran berikutnya. */
+    private function serverSibuk(): ?string
+    {
+        if (microtime(true) - $this->dilihat < 3) {
+            return $this->sibuk;
+        }
+        $proc = (string) config('services.laporan_keuangan.folder_proc', '/proc');
+        $this->dilihat = microtime(true);
+        $this->sibuk = null;
+        $batas = (float) config('services.laporan_keuangan.sisa_ram_mb', 500);
+        if (preg_match('/^MemAvailable:\s+(\d+) kB/m', (string) @file_get_contents("{$proc}/meminfo"), $m) && $m[1] / 1024 < $batas) {
+            return $this->sibuk = sprintf('sisa memori %d MB, batasnya %d MB', $m[1] / 1024, $batas);
+        }
+        foreach (glob("{$proc}/[0-9]*/cmdline") ?: [] as $f) {
+            // Cukup nama programnya dan perintah pertamanya, supaya skrip yang cuma menyebut kata itu tidak ikut terhitung.
+            $perintah = implode(' ', array_slice(explode("\0", (string) @file_get_contents($f, length: 600)), 0, 4));
+            if (strlen($perintah) < 400 && preg_match('/\b(vite(\.js)? build|npm (ci|install|run build)|composer(\.phar)? (install|update))\b/', $perintah)) {
+                return $this->sibuk = 'situs sedang dibangun';
+            }
+        }
+
+        return null;
     }
 
     /** Sisa disk paling kecil di antara folder aplikasi, folder sementara, dan folder data MySQL kalau terbaca dari sini. */
@@ -121,8 +160,8 @@ class PengisiLaporan
                 return $hitung + ['sisa' => $this->sisa(), 'berhenti' => $sebab];
             }
             Cache::forget(self::TANDA_PENUH);
-            $item = DB::table('fs_fill_items')->where('status', 'menunggu')->when($kode, fn ($q) => $q->where('kode', $kode))
-                ->orderByRaw("case when sumber = 'drive' then 1 else 0 end")->orderByDesc('urutan')->orderBy('id')->first();
+            $item = DB::table('fs_fill_items')->where('status', 'menunggu')->when($kode, fn ($q) => $q->where(fn ($q) => $q->where('kode', $kode)->orWhere('sumber', 'r2')))
+                ->orderByRaw("case sumber when 'r2' then 0 when 'drive' then 2 else 1 end")->orderByDesc('urutan')->orderBy('id')->first();
             if (!$item) {
                 break;
             }
@@ -130,9 +169,6 @@ class PengisiLaporan
                 $r = $this->satu($item);
             } catch (\Throwable $e) {
                 $r = ['status' => 'error', 'message' => $e->getMessage()];
-            }
-            if ($r['status'] === 'berhenti') {
-                continue; // ruangnya habis di tengah arsip: antreannya tetap menunggu, putaran berikutnya melewati file yang sudah masuk
             }
             $berhasil = in_array($r['status'], ['ok', 'exists'], true);
             $hitung[$berhasil ? $r['status'] : 'gagal']++;
@@ -168,7 +204,11 @@ class PengisiLaporan
             return $this->unduh($item->kunci, fn ($jalur) => $masuk($jalur, $item->kunci));
         }
 
-        return $this->bongkar($item->kunci, $masuk);
+        if ($item->sumber === 'arsip') {
+            return $this->dariArsip($item, $masuk);
+        }
+
+        return $this->daftarArsip($item->kunci);
     }
 
     private function jalurLokal(string $jalur): ?string
@@ -198,48 +238,70 @@ class PengisiLaporan
         }
     }
 
-    /** Satu arsip zip dari `backup:financial-uploads-to-r2`: isinya dimasukkan satu per satu, lalu salinan sementaranya dihapus. */
-    private function bongkar(string $jalurR2, callable $masuk): array
+    /**
+     * Satu arsip zip dari `backup:financial-uploads-to-r2`: tiap laporan di dalamnya jadi satu baris antrean, jadi bisa diprioritaskan per emiten
+     * dan yang terbaru dikerjakan dulu. Arsipnya tidak diunduh.
+     */
+    private function daftarArsip(string $jalurR2): array
     {
-        // Isinya tidak disalin ke server, cukup dicatat dari arsip mana asalnya.
-        $disk = Storage::disk('s3');
-        $ukuran = $disk->size($jalurR2);
-        if ($this->alasanBerhenti(2 * $ukuran)) {
-            return ['status' => 'error', 'message' => 'Ruang disk tidak cukup untuk membuka arsip.'];
+        // Di dalam arsip nama filenya nama acak dari server. Unggahan paling akhir didahulukan, supaya laporan yang direvisi yang dipakai.
+        $asli = $this->namaAsli();
+        $urut = $asli->keys()->flip();
+        $sudah = DB::table('fs_source_documents')->where('storage_uri', 'like', 'r2:%')->pluck('storage_uri')->flip();
+        $file = [];
+        $lewat = 0;
+        foreach (array_keys($this->arsip($jalurR2)[1]) as $nama) {
+            $dasar = basename((string) $nama);
+            $tampil = $asli[$dasar] ?? $dasar;
+            // Nama acak yang tidak ada di riwayat unggahan server ini tetap dicoba; isinya diperiksa pembacanya. Rasio dan ringkasan dilewati.
+            $laporan = preg_match(self::NAMA_LONGGAR, $tampil) || !isset($asli[$dasar]) && preg_match('/^[A-Za-z0-9_]{12,}\./', $dasar);
+            if (!preg_match(self::AKHIRAN, $dasar) || !$laporan || isset($sudah["r2:{$jalurR2}#{$dasar}"])) {
+                $lewat++;
+                continue;
+            }
+            $file[] = ["{$jalurR2}#{$nama}", $tampil, $urut[$dasar] ?? -1];
         }
-        $tmp = tempnam(sys_get_temp_dir(), 'fs_zip_');
-        $satu = tempnam(sys_get_temp_dir(), 'fs_isi_');
-        $zip = new \ZipArchive();
-        try {
-            $dari = $disk->readStream($jalurR2);
-            $ke = fopen($tmp, 'w');
-            stream_copy_to_stream($dari, $ke);
-            fclose($ke);
-            if ($zip->open($tmp) !== true) {
-                return ['status' => 'error', 'message' => 'Arsip zip tidak terbaca.'];
-            }
-            // Di dalam arsip nama filenya nama acak dari server. Yang bukan laporan keuangan (rasio, ringkasan) dilewati pembacanya.
-            $asli = $this->namaAsli();
-            $n = ['ok' => 0, 'exists' => 0, 'error' => 0, 'lewat' => 0];
-            for ($i = 0; $i < $zip->numFiles; $i++) {
-                $nama = basename((string) $zip->getNameIndex($i));
-                if (preg_match(self::AKHIRAN, $nama)) {
-                    if ($sebab = $this->alasanBerhenti()) {
-                        return ['status' => 'berhenti', 'message' => $sebab];
-                    }
-                    file_put_contents($satu, $zip->getFromIndex($i));
-                    $n[$masuk($satu, "r2:{$jalurR2}#{$nama}", $asli[$nama] ?? $nama)['status']]++;
-                } else {
-                    $n['lewat']++;
-                }
-            }
-            $zip->close();
+        usort($file, fn ($a, $b) => $b[2] <=> $a[2]);
 
-            return ['status' => 'ok', 'message' => "{$n['ok']} baru, {$n['exists']} sudah ada, {$n['error']} bukan laporan keuangan atau gagal, {$n['lewat']} dilewati"];
+        return ['status' => 'ok', 'message' => "{$this->catat('arsip', $file)} masuk antrean, {$lewat} dilewati"];
+    }
+
+    private function dariArsip(object $item, callable $masuk): array
+    {
+        [$jalurR2, $nama] = explode('#', $item->kunci, 2);
+        if (preg_match(self::NAMA_LONGGAR, $item->nama_file, $m) && $this->sudahTayang(strtoupper($m[3]), (int) $m[1], strtoupper($m[2]))) {
+            return ['status' => 'exists', 'message' => 'Periode ini sudah tayang.'];
+        }
+        [$arsip, $isi] = $this->arsip($jalurR2);
+        if (!isset($isi[$nama])) {
+            return ['status' => 'error', 'message' => 'File tidak ada lagi di arsipnya.'];
+        }
+        $tmp = tempnam(sys_get_temp_dir(), 'fs_isi_');
+        try {
+            file_put_contents($tmp, $arsip->ambil($isi[$nama]));
+
+            return $masuk($tmp, 'r2:' . $jalurR2 . '#' . basename($nama));
         } finally {
             @unlink($tmp);
-            @unlink($satu);
         }
+    }
+
+    private function sudahTayang(string $kode, int $tahun, string $periode): bool
+    {
+        return DB::table('fs_filings as f')->where('f.kode', $kode)->where('f.fiscal_year', $tahun)->where('f.is_current_published', true)
+            ->where('f.quarter', ['I' => 'Q1', 'II' => 'Q2', 'III' => 'Q3', 'TAHUNAN' => 'FY'][$periode])
+            ->whereExists(fn ($q) => $q->from('fs_filing_sheets as s')->whereColumn('s.filing_id', 'f.id')->where('s.parse_status', DynamicFinancialStatementService::PARSER))->exists();
+    }
+
+    /** @return array{0: ArsipJauh, 1: array<string, array>} daftar isinya cukup dibaca sekali per putaran */
+    private function arsip(string $jalurR2): array
+    {
+        if (!isset($this->terbuka[$jalurR2])) {
+            $arsip = new ArsipJauh(Storage::disk('s3'), $jalurR2);
+            $this->terbuka[$jalurR2] = [$arsip, $arsip->isi()];
+        }
+
+        return $this->terbuka[$jalurR2];
     }
 
     /** @param iterable<array{0:string,1:string}> $file pasangan kunci dan nama file */
@@ -249,11 +311,11 @@ class PengisiLaporan
         foreach (collect($file)->chunk(200) as $potong) {
             $baris = [];
             foreach ($potong as [$kunci, $nama]) {
-                $cocok = preg_match(self::NAMA, $nama, $m);
-                if (!$cocok && $sumber !== 'r2' && $sumber !== 'dokumen' || strlen($kunci) > 191) {
+                $cocok = preg_match($sumber === 'arsip' ? self::NAMA_LONGGAR : self::NAMA, $nama, $m);
+                if (!$cocok && !in_array($sumber, ['r2', 'dokumen', 'arsip'], true) || strlen($kunci) > 191) {
                     continue;
                 }
-                $baris[] = ['sumber' => $sumber, 'kunci' => $kunci, 'nama_file' => $cocok ? $m[0] : mb_substr($nama, 0, 255), 'kode' => $cocok ? strtoupper($m[3]) : null,
+                $baris[] = ['sumber' => $sumber, 'kunci' => $kunci, 'nama_file' => $cocok && $sumber !== 'arsip' ? $m[0] : mb_substr($nama, 0, 255), 'kode' => $cocok ? strtoupper($m[3]) : null,
                     'urutan' => $cocok ? $m[1] * 4 + ['I' => 1, 'II' => 2, 'III' => 3, 'TAHUNAN' => 4][strtoupper($m[2])] : 0,
                     'status' => 'menunggu', 'created_at' => now(), 'updated_at' => now()];
             }
@@ -289,7 +351,7 @@ class PengisiLaporan
     private function namaAsli(): \Illuminate\Support\Collection
     {
         return Schema::hasTable('financial_ratio_uploads')
-            ? DB::table('financial_ratio_uploads')->whereNotNull('file_path')->pluck('filename', 'file_path')->mapWithKeys(fn ($nama, $jalur) => [basename($jalur) => $nama])
+            ? DB::table('financial_ratio_uploads')->whereNotNull('file_path')->orderBy('id')->pluck('filename', 'file_path')->mapWithKeys(fn ($nama, $jalur) => [basename($jalur) => $nama])
             : collect();
     }
 

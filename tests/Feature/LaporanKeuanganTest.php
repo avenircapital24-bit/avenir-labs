@@ -26,6 +26,7 @@ class LaporanKeuanganTest extends TestCase
         Storage::fake('local');
         $this->folder = sys_get_temp_dir() . '/lapkeu-' . bin2hex(random_bytes(6));
         File::ensureDirectoryExists($this->folder);
+        config(['services.laporan_keuangan.folder_proc' => "{$this->folder}/proc"]); // tes tidak bergantung pada proses di mesin ini
     }
 
     protected function tearDown(): void
@@ -231,11 +232,80 @@ class LaporanKeuanganTest extends TestCase
         config(['services.laporan_keuangan.jatah_gb' => 100 / 1024 ** 2]); // cukup untuk satu file saja
         $hasil = $pengisi->kerjakan(20);
         $this->assertStringContainsString('jatahnya', $hasil['berhenti']);
-        $this->assertSame([1, 1, 0], [DB::table('fs_filings')->count(), $hasil['sisa'], (int) DB::table('fs_fill_items')->value('percobaan')]);
+        $this->assertSame([1, 1, '2 masuk antrean, 0 dilewati'], [DB::table('fs_filings')->count(), $hasil['sisa'], DB::table('fs_fill_items')->where('sumber', 'r2')->value('pesan')]);
+        $this->assertSame('Q2', DB::table('fs_filings')->value('quarter'), 'yang terbaru dikerjakan dulu');
 
         config(['services.laporan_keuangan.jatah_gb' => 3]);
         $this->assertSame(1, $pengisi->kerjakan(20)['ok']);
-        $this->assertSame([2, 'selesai'], [DB::table('fs_filings')->count(), DB::table('fs_fill_items')->value('status')]);
+        $this->assertSame([2, ['selesai']], [DB::table('fs_filings')->count(), DB::table('fs_fill_items')->distinct()->pluck('status')->all()]);
+    }
+
+    public function test_arsip_yang_lebih_besar_dari_sisa_disk_dibaca_per_file_dan_bisa_diprioritaskan(): void
+    {
+        Storage::fake('s3');
+        config(['services.laporan_keuangan.folder_drive' => '', 'filesystems.disks.s3.key' => 'uji', 'filesystems.disks.s3.bucket' => 'uji', 'services.laporan_keuangan.sisa_disk_gb' => 0]);
+        Schema::create('financial_ratio_uploads', function ($t) {
+            $t->id();
+            $t->string('filename');
+            $t->string('file_path');
+        });
+        $zip = new \ZipArchive();
+        $zip->open("{$this->folder}/arsip.zip", \ZipArchive::CREATE);
+        // Unggahan kedua untuk 1Q26 adalah revisinya. Satu file disimpan tanpa dikompres.
+        foreach ([['FinancialStatement-2026-I-UJIX.xlsx', 'I', 1], ['FinancialStatement-2026-I-UJIX (1).xlsx', 'I', 7], ['FinancialStatement-2025-Tahunan-UJIX.xlsx', 'Tahunan', 2], ['Rasio 2026.xlsx', 'II', 5]] as $i => [$nama, $q, $x]) {
+            $acak = str_repeat((string) $i, 40) . ($i === 2 ? '.bin' : '.zip');
+            DB::table('financial_ratio_uploads')->insert(['filename' => $nama, 'file_path' => "financial-ratios-uploads/{$acak}"]);
+            $zip->addFile($this->xlsx("{$i}.xlsx", $this->info($q === 'Tahunan' ? 2025 : 2026, $q), $this->isiFile($x)), $acak);
+            $i === 2 && $zip->setCompressionName($acak, \ZipArchive::CM_STORE);
+        }
+        $zip->setArchiveComment('cadangan');
+        $zip->close();
+        $kunci = 'backups/financial-uploads/arsip.zip';
+        Storage::disk('s3')->put($kunci, file_get_contents("{$this->folder}/arsip.zip"));
+        // Versi lama sudah menyerah: tiga kali gagal karena arsipnya diunduh utuh.
+        DB::table('fs_fill_items')->insert(['sumber' => 'r2', 'kunci' => $kunci, 'nama_file' => 'arsip.zip', 'status' => 'gagal', 'percobaan' => 3, 'pesan' => 'Ruang disk tidak cukup untuk membuka arsip.']);
+        $pengisi = app(PengisiLaporan::class);
+        $this->assertSame(['r2' => 0], $pengisi->daftar(null, 'r2'), 'sumber lain tidak ikut dibaca');
+
+        $this->assertSame(['ok' => 1, 'exists' => 0, 'gagal' => 0, 'sisa' => 3], $pengisi->kerjakan(20, 'LAIN'), 'emiten yang dicari tetap ketemu walau arsipnya belum pernah didaftar');
+        $this->assertSame('3 masuk antrean, 1 dilewati', DB::table('fs_fill_items')->where('sumber', 'r2')->value('pesan'));
+        $this->assertSame(['ok' => 2, 'exists' => 1, 'gagal' => 0, 'sisa' => 0], $pengisi->kerjakan(20, 'UJIX'));
+        [$periode, $laba] = $this->baris('kumulatif', 'income');
+        $this->assertSame([['3M 2026', '12M 2025'], [700e6, 200e6]], [array_slice($periode, 0, 2), array_slice($laba['penjualan_dan_pendapatan_usaha']['nilai'], 0, 2)], 'revisi yang dipakai');
+        $this->assertStringStartsWith("r2:{$kunci}#", DB::table('fs_source_documents')->value('storage_uri'));
+        $pengisi->daftar();
+        $this->assertSame(0, $pengisi->sisa(), 'arsipnya tidak didaftar berulang kali');
+    }
+
+    public function test_pengisian_mengalah_saat_situs_dibangun_atau_memori_tipis(): void
+    {
+        $proc = "{$this->folder}/proc";
+        File::ensureDirectoryExists("{$proc}/41");
+        config(['services.laporan_keuangan.folder_proc' => $proc, 'services.laporan_keuangan.sisa_disk_gb' => 0, 'services.laporan_keuangan.sisa_ram_mb' => 500]);
+        $tulis = function (int $mb, string $perintah) use ($proc) {
+            file_put_contents("{$proc}/meminfo", "MemTotal: 4000000 kB\nMemAvailable:    " . $mb * 1024 . " kB\n");
+            file_put_contents("{$proc}/41/cmdline", str_replace(' ', "\0", $perintah) . "\0");
+
+            return app()->make(PengisiLaporan::class)->alasanBerhenti();
+        };
+        $this->assertNull($tulis(900, 'php artisan queue:work'));
+        $this->assertSame('situs sedang dibangun', $tulis(900, 'node /home/x/node_modules/.bin/vite build'));
+        $this->assertSame('situs sedang dibangun', $tulis(900, 'npm ci'));
+        $this->assertNull($tulis(900, 'bash -c echo ' . str_repeat('x', 400) . ' npm ci'));
+        $this->assertSame('sisa memori 300 MB, batasnya 500 MB', $tulis(300, 'php artisan queue:work'));
+    }
+
+    public function test_pengisian_otomatis_mati_sampai_dinyalakan(): void
+    {
+        $this->assertFalse(config('services.laporan_keuangan.isi_otomatis'));
+    }
+
+    public function test_arsip_rusak_tidak_menghentikan_antrean(): void
+    {
+        Storage::fake('s3');
+        Storage::disk('s3')->put('rusak.zip', 'bukan zip');
+        $this->expectExceptionMessage('Arsip zip tidak terbaca.');
+        (new \App\Services\LaporanKeuangan\ArsipJauh(Storage::disk('s3'), 'rusak.zip'))->isi();
     }
 
     public function test_pengisian_berhenti_sendiri_kalau_ruang_server_tidak_cukup(): void
@@ -340,6 +410,7 @@ class LaporanKeuanganTest extends TestCase
         $this->assertSame([300e6, 100e6, 200e6], array_slice($laba['penjualan_dan_pendapatan_usaha']['nilai'], 0, 3), 'angka 2Q26 yang sudah tayang tidak diganti isi arsip');
         $this->assertSame('FinancialStatement-2025-Tahunan-UJIX.xlsx', $l['periode'][2]['file']);
         $this->assertSame(4, DB::table('fs_filings')->count());
+        $this->assertSame('2 masuk antrean, 1 dilewati', DB::table('fs_fill_items')->where('sumber', 'r2')->value('pesan'));
         $this->assertSame(['selesai'], DB::table('fs_fill_items')->distinct()->pluck('status')->all());
     }
 
@@ -348,6 +419,7 @@ class LaporanKeuanganTest extends TestCase
         config(['services.laporan_keuangan.folder_drive' => '', 'services.laporan_keuangan.sisa_disk_gb' => 0, 'filesystems.disks.s3.key' => 'x', 'filesystems.disks.s3.bucket' => 'x']);
         Storage::fake('s3');
         Schema::create('financial_ratio_uploads', function ($t) {
+            $t->id();
             $t->string('filename');
             $t->string('file_path');
         });
@@ -370,7 +442,7 @@ class LaporanKeuanganTest extends TestCase
         $pengisi->daftar();
         $pengisi->kerjakan(30);
         $this->assertSame(['6M 2026', '3M 2026'], array_slice($this->baris('kumulatif', 'income')[0], 0, 2));
-        $this->assertSame('1 baru, 0 sudah ada, 0 bukan laporan keuangan atau gagal, 1 dilewati', DB::table('fs_fill_items')->where('sumber', 'r2')->value('pesan'));
+        $this->assertSame('1 masuk antrean, 1 dilewati', DB::table('fs_fill_items')->where('sumber', 'r2')->value('pesan'));
         $pengisi->daftar();
         $this->assertSame(0, $pengisi->sisa(), 'arsipnya tidak dibuka berulang kali');
     }
