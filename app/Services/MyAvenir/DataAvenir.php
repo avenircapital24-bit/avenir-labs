@@ -4,6 +4,7 @@ namespace App\Services\MyAvenir;
 
 use App\Http\Controllers\DeskBriefController;
 use App\Models\User;
+use App\Services\AvenirTerminalFlowService;
 use App\Services\Proyeksi\AksiKorporasi;
 use App\Services\Proyeksi\Teknikal;
 use Closure;
@@ -15,19 +16,24 @@ use Throwable;
 
 /**
  * Data Avenir sungguhan untuk My Avenir, cuma dibaca dan cuma dari basis data sendiri. Hitungannya milik Terminal: laporan keuangan dan kepemilikan
- * dari DeskBriefController, indikator dari Proyeksi\Teknikal. Tiap bagian membawa sumber dan tanggalnya. Yang tidak ada ditulis di `kosong`, tidak ditebak.
+ * dari DeskBriefController, indikator dari Proyeksi\Teknikal, dan broker summary beserta kelompok big money dari AvenirTerminalFlowService. Tiap bagian membawa sumber dan tanggalnya. Yang tidak ada ditulis di `kosong`, tidak ditebak.
  */
 class DataAvenir
 {
     private const SESI_GRAFIK = 90;
 
+    private const SESI_BROKER = 20;
+
     private const SUMBER_HARGA = ['excel_eod' => 'Ringkasan saham BEI', 'ringkasan_saham' => 'Ringkasan saham BEI', 'yfinance' => 'Yahoo Finance'];
 
     private const SUMBER_LAPORAN = ['excel' => 'Unggahan laporan IDX', 'api' => 'Sectors', 'yfinance_tv' => 'Yahoo Finance dan TradingView'];
 
+    /** Tiga pelaku yang net-nya sudah dihitung server per sesi */
+    public const PELAKU = ['n' => 'Big money', 'as' => 'Broker institusi asing', 'ri' => 'Broker ritel'];
+
     private ?string $sesiAkhir = null;
 
-    public function __construct(private Teknikal $teknikal, private DeskBriefController $terminal) {}
+    public function __construct(private Teknikal $teknikal, private DeskBriefController $terminal, private AvenirTerminalFlowService $flow) {}
 
     /** Diperiksa lagi di tiap permintaan, jadi peran yang dicabut langsung berlaku */
     public static function boleh(User $u): bool
@@ -134,6 +140,30 @@ class DataAvenir
         });
     }
 
+    /**
+     * Broker summary dan kelompok big money, kiriman yang sama dengan menu Flow Terminal. Yang dikirim ke layar cuma 20 sesi broker terakhir;
+     * riwayat big money dan harganya utuh, karena Smart Money dihitung dari awal.
+     */
+    public function flow(string $kode): array
+    {
+        return $this->baca($kode, function () use ($kode) {
+            $d = $this->flow->getFlowData($kode);
+            if ($d['status'] !== 'success') {
+                return ['kosong' => 'Data brokernya belum ada di data Avenir.'];
+            }
+            $d['broker']['hari'] = array_slice($d['broker']['hari'], -self::SESI_BROKER);
+            $awal = $d['broker']['hari'][0][0];
+            foreach (['nego', 'lain'] as $p) {
+                $d[$p] = array_values(array_filter($d[$p], fn ($s) => $s[0] >= $awal));
+            }
+            $t = last($d['broker']['hari'])[0];
+            $g = collect($d['grup'])->firstWhere('d', $t);
+
+            return ['tanggal' => $t, 'sumber' => 'Broker summary Avenir', 'per' => 'per '.self::tanggal($t), 'isi' => $d,
+                'sesi' => ['n' => (float) $g['n'], 'as' => (float) $g['as'], 'ri' => (float) $g['ri'], 'broker' => (int) $g['nb']]];
+        });
+    }
+
     /** Watchlist akun ini, dari menu Watchlist yang sudah ada. Diubahnya tetap di sana. */
     public function pantauan(User $u): array
     {
@@ -145,7 +175,7 @@ class DataAvenir
     {
         $h = $this->harga($kode)['harga'] ?? null;
 
-        return ["Ringkas $kode", "Pantau $kode, kabari kalau margin kotor turun".($h ? ' atau harga di bawah '.DataContoh::angka($h, 0) : ''), "Bagaimana teknikal $kode?", "Siapa pemegang saham $kode?", 'Bagaimana makro sekarang?'];
+        return ["Ringkas $kode", "Pantau $kode, kabari kalau margin kotor turun".($h ? ' atau harga di bawah '.DataContoh::angka($h, 0) : ''), "Bagaimana teknikal $kode?", "Siapa pemegang saham $kode?", "Bagaimana flow $kode?", "Ada riset $kode?", 'Bagaimana makro sekarang?'];
     }
 
     public static function tanggal(string $t): string
@@ -179,9 +209,11 @@ class DataAvenir
         $h = $this->teknikal->untuk($kode, $t);
         $seri = array_map(fn ($i) => ['t' => self::tanggal((string) $rows[$i]->date), 'c' => round($c[$i], 2), 'ma20' => $i < 19 ? null : round(array_sum(array_slice($c, $i - 19, 20)) / 20, 1)], array_keys($c));
         $ukuran = $h['ok'] ? array_intersect_key($h['ukuran'], array_flip(['ma20', 'ma50', 'rsi14', 'macd', 'atr14', 'volume'])) : [];
-        if (isset($ukuran['ma20'], $seri[count($seri) - 1]['ma20'])) {
-            // Teknikal membulatkannya ke fraksi harga. Di sini disamakan dengan ujung garis di grafik.
-            $ukuran['ma20']['v'] = round($seri[count($seri) - 1]['ma20']);
+        // Teknikal membulatkan rata-rata ke fraksi harga. Di sini disamakan dengan garis di grafik Terminal.
+        foreach (['ma20' => 20, 'ma50' => 50] as $k => $n) {
+            if (isset($ukuran[$k]) && count($c) >= $n) {
+                $ukuran[$k]['v'] = round(array_sum(array_slice($c, -$n)) / $n);
+            }
         }
 
         return ['tanggal' => $t, 'harga' => (float) $rows->last()->close, 'ubah' => $this->ubah($rows->slice(-2)->values()), 'seri' => array_slice($seri, -self::SESI_GRAFIK),

@@ -34,7 +34,7 @@ class DataAvenirTest extends CmsTestCase
         config(['my_avenir.aktif' => true]);
         Queue::fake();
         Storage::fake('public');
-        foreach (['SIDO' => 'Industri Jamu Uji', 'KLBF' => 'Farmasi Uji', 'BBCA' => 'Bank Uji', 'ADRO' => 'Tambang Uji', 'KSNG' => 'Emiten Kosong', 'LABA' => 'Emiten Laba', 'DATA' => 'Emiten Data', 'NAIK' => 'Emiten Naik', 'EMAS' => 'Emiten Emas'] as $k => $n) {
+        foreach (['SIDO' => 'Industri Jamu Uji', 'KLBF' => 'Farmasi Uji', 'BBCA' => 'Bank Uji', 'ADRO' => 'Tambang Uji', 'KSNG' => 'Emiten Kosong', 'LABA' => 'Emiten Laba', 'DATA' => 'Emiten Data', 'NAIK' => 'Emiten Naik', 'EMAS' => 'Emiten Emas', 'HOKI' => 'Emiten Hoki'] as $k => $n) {
             DB::table('master_stocks')->insert(['code' => $k, 'name' => $n, 'sector' => $k === 'BBCA' ? 'Financials' : 'Healthcare']);
         }
         $this->harga('SIDO', 120, 500);
@@ -127,7 +127,7 @@ class DataAvenirTest extends CmsTestCase
         $this->semula = $this->isiSitus();
         $u = $this->admin->fresh();
         $this->kirim($u, '/data/SIDO', cara: 'get')->assertNotFound();
-        $this->kirim($u, "/misi/$id/periksa")->assertStatus(409)->assertJsonFragment(['message' => 'Data SIDO cuma bisa dibaca akun admin.']);
+        $this->kirim($u, "/misi/$id/periksa")->assertNotFound();
         $u->syncRoles(['user']);
         $this->semula = $this->isiSitus();
         $this->kirim($u->fresh(), '/keadaan', cara: 'get')->assertNotFound();
@@ -341,7 +341,9 @@ class DataAvenirTest extends CmsTestCase
             'dua emiten' => ['Harga SIDO dan KLBF', 'Aku baru bisa satu emiten sekali jawab, jadi ini SIDO dulu. Harga penutupan SIDO', 'teknikal'],
             'tidak dikenal' => ['Pantau ZZZZ', 'tidak menemukan emiten ZZZZ', null],
             'ajakan beli' => ['Beli SIDO sekarang?', 'tidak memberi ajakan beli atau jual', null],
-            'belum tersambung' => ['Flow SIDO gimana?', 'belum disambungkan', null],
+            'riset kosong' => ['Ada riset SIDO?', 'Belum ada riset atau artikel Avenir', null],
+            'kata biasa yang juga kode' => ['harga hoki berapa', 'Maksudmu emiten HOKI?', null, 'SIDO'],
+            'akhiran dipisah' => ['RSI nya berapa', 'RSI 14', 'teknikal', 'SIDO'],
             'kurs' => ['Kalau rupiah melemah, bagaimana kalau kurs naik buat SIDO?', 'belum ada di data yang tersambung', null],
             'rupiah di misi tetap misi' => ['Pantau SIDO, kabari kalau harga di bawah 450 rupiah', 'Ini rencanaku', 'misi'],
             'contoh masih ada' => ['Bagaimana teknikal DEMO?', 'Harga penutupan DEMO', 'teknikal', 'SIDO'],
