@@ -1006,7 +1006,7 @@ function wireNet(svg){
           }
         });
         if(hasVal){
-          const fmtRp=totVal>=1e12?`Rp ${(totVal/1e12).toFixed(2).replace('.',',')} T`:totVal>=1e9?`Rp ${(totVal/1e9).toFixed(1).replace('.',',')} M`:`Rp ${Math.round(totVal/1e6).toLocaleString('id-ID')} jt`;
+          const fmtRp=totVal>=1e12?`Rp ${(totVal/1e12).toFixed(2).replace('.',',')} T`:totVal>=1e9?`Rp ${(totVal/1e9).toFixed(1).replace('.',',')} B`:`Rp ${Math.round(totVal/1e6).toLocaleString('id-ID')} M`;
           estHtml=`<br/><span class="rt">Nilai (est.): <b style="color:#46C46E">${fmtRp}</b>${e.kind==='investor'?' · Klik untuk portofolio lengkap ↗':''}</span>`;
         }
       }

@@ -426,7 +426,7 @@ function cleanupDialogs() {
   const short = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
   const tone = (v) => (v == null ? 'ap-muted' : v >= 0 ? 'up' : 'dn');
   const rp = (v) => (v == null ? '—' : `${v < 0 ? '-' : ''}Rp${num(Math.abs(v), 0)}`);
-  const compact = (v) => (v == null ? '—' : `${v < 0 ? '-' : ''}Rp${Math.abs(v) >= 1e6 ? `${num(Math.abs(v) / 1e6)} jt` : `${num(Math.abs(v) / 1000)} rb`}`);
+  const compact = (v) => (v == null ? '—' : `${v < 0 ? '-' : ''}Rp${Math.abs(v) >= 1e6 ? `${num(Math.abs(v) / 1e6)} M` : `${num(Math.abs(v) / 1000)} K`}`);
 
   const reason = {
     RANK_EXIT: 'Sell · peringkat turun', ENTRY: 'Buy', ADD: 'Add',
@@ -607,9 +607,9 @@ function cleanupDialogs() {
       label = 'Penurunan dari puncak NAV sebelumnya';
     }
     const tail = view.at(-1);
-    el('atChartLegend').innerHTML = series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)} <b>${percent ? pct(tail[s.key]) : `${num(tail[s.key])} jt`}</b></span>`).join('');
+    el('atChartLegend').innerHTML = series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)} <b>${percent ? pct(tail[s.key]) : `${num(tail[s.key])} M`}</b></span>`).join('');
     C.mount(el('apChart'), {
-      points: view, series, percent, suffix: state.chartMode === 'pnl' ? ' jt' : '',
+      points: view, series, percent, suffix: state.chartMode === 'pnl' ? ' M' : '',
       area: state.chartMode !== 'pnl', fillZero: state.chartMode === 'drawdown', height: 320,
       label: `Portofolio trading — ${label}`,
       detail: (p) => `${p.buyCount} buy · ${p.sellCount} sell · Cash ${num((100 * p.cash) / p.nav, 1)}%`,
