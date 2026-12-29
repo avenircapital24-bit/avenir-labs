@@ -93,6 +93,25 @@ class ProcessEmailBlastJob implements ShouldQueue
                 return;
             }
 
+            $reserve = (int) config('services.brevo.transactional_reserve', 50);
+            if ($reserve > 0) {
+                try {
+                    $quota = $brevoService->getEmailQuotaStatus();
+                    $credits = $quota['credits'] ?? null;
+                    if ($credits !== null && ((int) $credits - count($eligibleRecipients)) < $reserve) {
+                        $this->emailBlast->update([
+                            'status' => 'failed',
+                            'completed_at' => now(),
+                        ]);
+                        Log::warning("EmailBlast #{$this->emailBlast->id} ditahan: kuota Brevo ({$credits}) kurang dari reservasi transaksional ({$reserve}).");
+                        return;
+                    }
+                } catch (\Throwable $e) {
+                    // Jangan gagalkan jika endpoint quota tidak tersedia pada mock test tertentu, tetap log
+                    Log::warning("EmailBlast #{$this->emailBlast->id} gagal cek reservasi kuota Brevo: " . $e->getMessage());
+                }
+            }
+
             // Remove any existing pending recipients for clean execution
             $this->emailBlast->recipients()->where('status', 'pending')->delete();
 

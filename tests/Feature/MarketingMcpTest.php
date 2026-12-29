@@ -354,6 +354,113 @@ class MarketingMcpTest extends TestCase
         ]);
     }
 
+    public function test_e2e_dummy_consent_off_dedup_webhook_suppression_daily_limit_250_and_transactional_reserve(): void
+    {
+        // A. Siapkan data dummy: 1 opt-in valid, 1 consent off, 3 STOP insiden (via email_suppressions + histori unsubscribed_at), 1 webhook suppression
+        User::factory()->create(['email' => 'dummy-optin@example.com', 'marketing_opt_in' => true, 'email_unsubscribed' => false]);
+        User::factory()->create(['email' => 'dummy-consent-off@example.com', 'marketing_opt_in' => false, 'email_unsubscribed' => false]);
+        User::factory()->create(['email' => 'dummy-webhook-stop@example.com', 'marketing_opt_in' => true, 'email_unsubscribed' => false]);
+
+        foreach (['stop1@example.com', 'stop2@example.com'] as $s) {
+            \Illuminate\Support\Facades\DB::table('email_suppressions')->insert([
+                'email' => $s, 'reason' => 'stop', 'source' => 'incident', 'suppressed_at' => now(),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        // STOP ke-3 berasal dari histori email_blast_recipients.unsubscribed_at
+        $oldBlast = EmailBlast::create([
+            'title' => 'Old Incident Blast', 'mode' => 'custom_content', 'subject' => 'Old',
+            'body_content' => '<p>Old</p>', 'target_type' => 'manual_list', 'target_criteria' => [], 'status' => 'completed',
+        ]);
+        \App\Models\EmailBlastRecipient::create([
+            'email_blast_id' => $oldBlast->id, 'email' => 'dummy-webhook-stop@example.com',
+            'status' => 'sent', 'brevo_message_id' => '<msg-webhook-stop@brevo>', 'sent_at' => now()->subDay(),
+        ]);
+        \App\Models\EmailBlastRecipient::create([
+            'email_blast_id' => $oldBlast->id, 'email' => 'stop3-hist@example.com',
+            'status' => 'sent', 'brevo_message_id' => '<msg-hist-stop3@brevo>', 'unsubscribed_at' => now()->subDay(),
+        ]);
+
+        // B. Uji Suppression Webhook (event=unsubscribed -> masuk email_suppressions + users.email_unsubscribed=1)
+        $this->postJson('/api/webhooks/brevo', [
+            'event' => 'unsubscribed',
+            'message-id' => '<msg-webhook-stop@brevo>',
+            'date' => now()->toIso8601String(),
+        ])->assertOk()->assertJson(['status' => 'ok', 'recorded' => true]);
+
+        $this->assertDatabaseHas('email_suppressions', ['email' => 'dummy-webhook-stop@example.com', 'reason' => 'unsubscribed', 'source' => 'webhook']);
+        $this->assertDatabaseHas('users', ['email' => 'dummy-webhook-stop@example.com', 'email_unsubscribed' => 1, 'marketing_opt_in' => 0]);
+
+        // C. Uji Preview (consent off + duplikat case-insensitive + 3 STOP insiden + webhook suppression)
+        $blast = EmailBlast::create([
+            'title' => 'E2E Dummy Preview', 'mode' => 'custom_content', 'subject' => 'Halo {{name}}',
+            'body_content' => '<p>Materi riset</p>', 'target_type' => 'manual_list',
+            'target_criteria' => [
+                'raw_emails' => [
+                    'dummy-optin@example.com',
+                    'DUMMY-OPTIN@EXAMPLE.COM',
+                    'dummy-consent-off@example.com',
+                    'stop1@example.com',
+                    'stop2@example.com',
+                    'stop3-hist@example.com',
+                    'dummy-webhook-stop@example.com',
+                ],
+            ],
+            'status' => 'draft',
+        ]);
+
+        $prev = json_decode($this->callMarketingTool('marketing_preview_campaign', ['campaign_id' => $blast->id])->assertOk()->json('result.content.0.text'), true);
+        $this->assertSame(1, $prev['eligible_count']);
+        $this->assertSame(4, $prev['suppressed_count']);
+        $this->assertSame(1, $prev['no_consent_count']);
+
+        // Verifikasi langsung counter deduplikasi case-insensitive pada filterAndDeduplicate
+        $dedupCheck = app(\App\Services\Brevo\AudienceResolverService::class)->filterAndDeduplicate([
+            ['email' => 'dummy-optin@example.com'],
+            ['email' => 'DUMMY-OPTIN@EXAMPLE.COM'],
+        ]);
+        $this->assertSame(1, $dedupCheck['eligible_count']);
+        $this->assertSame(1, $dedupCheck['dedup_removed_count']);
+
+        // D. Uji Limit 250/hari & Reservasi Email Transaksional dengan Http::fakeSequence
+        config(['services.brevo.daily_send_limit' => 250, 'services.brevo.max_recipients_per_campaign' => 250, 'services.brevo.transactional_reserve' => 50]);
+        Http::fake([
+            'api.brevo.com/v3/account' => Http::sequence()
+                ->push(['plan' => [['type' => 'payAsYouGo', 'credits' => 500]]], 200)
+                ->push(['plan' => [['type' => 'payAsYouGo', 'credits' => 45]]], 200),
+        ]);
+
+        // D1. Isi 250 recipient hari ini, maka +1 marketing harus ditolak karena limit 250/hari
+        $rows250 = [];
+        for ($i = 1; $i <= 250; $i++) {
+            $rows250[] = [
+                'email_blast_id' => $oldBlast->id,
+                'email' => "sent{$i}@example.com",
+                'status' => 'sent',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        }
+        \Illuminate\Support\Facades\DB::table('email_blast_recipients')->insert($rows250);
+
+        $resLimit = json_decode($this->callMarketingTool('marketing_schedule_campaign', [
+            'campaign_id' => $blast->id,
+            'scheduled_at' => now()->addHour()->toIso8601String(),
+        ])->assertOk()->json('result.content.0.text'), true);
+        $this->assertSame('error', $resLimit['status']);
+        $this->assertStringContainsString('batas kirim harian', strtolower($resLimit['message']));
+
+        // D2. Hapus sent today, lalu uji Reservasi Email Transaksional (credits=45 < reserve=50 -> ditolak!)
+        \Illuminate\Support\Facades\DB::table('email_blast_recipients')->where('email_blast_id', $oldBlast->id)->delete();
+        $resReserve = json_decode($this->callMarketingTool('marketing_schedule_campaign', [
+            'campaign_id' => $blast->id,
+            'scheduled_at' => now()->addHour()->toIso8601String(),
+        ])->assertOk()->json('result.content.0.text'), true);
+        $this->assertSame('error', $resReserve['status']);
+        $this->assertStringContainsString('reservasi email transaksional', strtolower($resReserve['message']));
+    }
+
     private function callMarketingTool(string $name, array $arguments)
     {
         return $this->postJson('/api/mcp/marketing?token=marketing-secret-123', [

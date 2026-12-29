@@ -269,6 +269,19 @@ class AudienceResolverService
                 $emails[strtolower(trim((string) $e))] = true;
             }
         }
+        if (\Illuminate\Support\Facades\Schema::hasTable('email_blast_recipients') && \Illuminate\Support\Facades\Schema::hasColumn('email_blast_recipients', 'unsubscribed_at')) {
+            $hist = DB::table('email_blast_recipients')
+                ->where(function ($q) {
+                    $q->whereNotNull('unsubscribed_at');
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('email_blast_recipients', 'hard_bounced_at')) {
+                        $q->orWhereNotNull('hard_bounced_at');
+                    }
+                })
+                ->pluck('email');
+            foreach ($hist as $e) {
+                $emails[strtolower(trim((string) $e))] = true;
+            }
+        }
         return $emails;
     }
 

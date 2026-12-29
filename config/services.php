@@ -69,6 +69,7 @@ return [
         'sender_name' => env('BREVO_SENDER_NAME'),
         'daily_send_limit' => (int) env('BREVO_DAILY_SEND_LIMIT', 250),
         'max_recipients_per_campaign' => (int) env('BREVO_MAX_RECIPIENTS_PER_CAMPAIGN', 250),
+        'transactional_reserve' => (int) env('BREVO_TRANSACTIONAL_RESERVE', 50),
         'send_delay_ms' => (int) env('BREVO_SEND_DELAY_MS', 200),
     ],
 
