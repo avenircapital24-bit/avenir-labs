@@ -265,8 +265,8 @@ onBeforeUnmount(() => {
 
 .context-strip { border-bottom: 1px solid color-mix(in srgb, var(--brand-header-text) 12%, transparent); background: var(--brand-header); color: var(--brand-header-text); }
 .context-strip-inner { display: grid; min-height: 42px; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1rem; font-size: 11.5px; }
-.context-strip strong { color: #7ee2ac; font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; }
-.context-strip a { color: #7ee2ac; font-weight: 800; text-decoration: none; }
+.context-strip strong { color: var(--brand-emerald); font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; }
+.context-strip a { color: var(--brand-emerald); font-weight: 800; text-decoration: none; }
 .context-strip a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .register-intro { padding-block: clamp(2.5rem, 6vw, 5.25rem) clamp(2rem, 4vw, 3.5rem); }
