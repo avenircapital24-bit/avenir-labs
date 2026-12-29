@@ -649,4 +649,11 @@ function getAvatarBg(symbol) {
     font-size: 10.5px;
   }
 }
+
+/* Tema terang: label memakai alas muda dengan teks tua. */
+html[data-theme='light'] .mover-badge.warn { background: #FEF3C7; color: #854D0E; border-color: #FCD34D; }
+html[data-theme='light'] .mover-badge.purp { background: #F3E8FF; color: #6B21A8; border-color: #D8B4FE; }
+html[data-theme='light'] .mover-badge.ok { background: #DCFCE7; color: #166534; border-color: #86EFAC; }
+html[data-theme='light'] .mover-badge.danger { background: #FEE2E2; color: #991B1B; border-color: #FCA5A5; }
+html[data-theme='light'] .avatar-box { background: var(--inset); }
 </style>

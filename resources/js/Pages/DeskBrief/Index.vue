@@ -464,7 +464,7 @@ const adLineData = computed(() => {
   const path = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
   const area = `${path} L${coords[coords.length - 1].x.toFixed(1)},${H - PAD} L${coords[0].x.toFixed(1)},${H - PAD} Z`;
   const lastVal = rawVals[rawVals.length - 1];
-  const color = lastVal >= 0 ? '#35d68f' : '#f2596e';
+  const color = lastVal >= 0 ? 'var(--green)' : 'var(--red)';
 
   const nShow = 5;
   const step = Math.max(1, Math.floor((rawDates.length - 1) / (nShow - 1)));
@@ -927,7 +927,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
     <div class="macro-modal" @click.stop>
       <span class="macro-modal-close" @click="closeMacroModal">✕</span>
       <h3>{{ $formatEditorialTitle(currentMacroMeta.title) }}</h3>
-      <span v-if="hasRealMacroHistory" class="macro-dummy-tag" style="background:rgba(70,196,110,0.15);color:#46C46E;border-color:rgba(70,196,110,0.3);">DATA RESMI</span>
+      <span v-if="hasRealMacroHistory" class="macro-dummy-tag" style="background:rgba(70,196,110,0.15);color:var(--green);border-color:rgba(70,196,110,0.3);">DATA RESMI</span>
       <span v-else class="macro-dummy-tag">DATA DUMMY</span>
       <div class="sub">{{ currentMacroMeta.source }}</div>
       <div class="macro-range-toggle">
@@ -1121,7 +1121,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
         <div class="adline-lab">AD Line Kumulatif (net advance-decline, akumulasi 22 sesi) <span style="color:var(--green)">● live</span></div>
         <div class="adline-chart">
           <svg :viewBox="`0 0 ${adLineData.W} ${adLineData.H}`" preserveAspectRatio="none">
-            <line x1="0" :y1="adLineData.zeroY" :x2="adLineData.W" :y2="adLineData.zeroY" stroke="#2c4035" stroke-width="1" stroke-dasharray="3,3" />
+            <line x1="0" :y1="adLineData.zeroY" :x2="adLineData.W" :y2="adLineData.zeroY" stroke="var(--line3)" stroke-width="1" stroke-dasharray="3,3" />
             <path :d="adLineData.area" :fill="adLineData.color" opacity="0.12" stroke="none" />
             <path :d="adLineData.path" fill="none" :stroke="adLineData.color" stroke-width="1.6" />
             <circle :cx="adLineData.lastX" :cy="adLineData.lastY" r="3" :fill="adLineData.color" />
@@ -1248,6 +1248,13 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
   --surface-control:#F1F4F1; --surface-selected:#E5ECE6; --track:#D9E1DA;
   --ribbon-start:#EAF3EC; --ribbon-end:#F5F7F5;
 }
+/* Tema terang: warna teks bawaan Tailwind yang dibuat untuk latar gelap, di halaman ini dan panel di dalamnya. */
+:global(html[data-theme='light'] .deskbrief-page :is(.text-green-400, .text-emerald-400)) { color: var(--green); }
+:global(html[data-theme='light'] .deskbrief-page :is(.text-red-400, .text-rose-400)) { color: var(--red); }
+:global(html[data-theme='light'] .deskbrief-page :is(.text-yellow-400, .text-amber-400)) { color: var(--amber); }
+:global(html[data-theme='light'] .deskbrief-page .text-orange-400) { color: #9A4A00; }
+:global(html[data-theme='light'] .deskbrief-page :is(.text-gray-400, .text-gray-500)) { color: var(--muted); }
+:global(html[data-theme='light'] .deskbrief-page .fill-gray-400) { fill: var(--muted); }
 *{margin:0;padding:0;box-sizing:border-box}
 .deskbrief-page{--sans:'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;--mono:'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;background:var(--bg);font-family:var(--sans);font-size:13px;color:var(--ink);-webkit-font-smoothing:antialiased;width:100%;min-height:100vh;overflow-x:hidden;}
 .num{font-variant-numeric:tabular-nums}
@@ -2066,12 +2073,12 @@ b, strong { font-weight: 700 !important; }
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: #f59e0b;
+  color: var(--amber);
   text-transform: uppercase;
 }
 .sys-calc-desc {
   font-size: 12px;
-  color: #d1d5db;
+  color: var(--ink2);
   margin-top: 2px;
   line-height: 1.4;
 }
