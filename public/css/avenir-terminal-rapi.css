@@ -377,6 +377,11 @@ html[data-theme="light"] .terminal-page-wrapper :is([style*="color:#8ba092" i]:n
 html[data-theme="light"] .terminal-page-wrapper .adh { --adh-normal: #8f600a; --adh-var: #b4500f; }
 html[data-theme="light"] .terminal-page-wrapper .fl-chip { color: var(--text) !important; }
 html[data-theme="light"] .terminal-page-wrapper .sme-panah { color: #fff !important; }
+html[data-theme="light"] .terminal-page-wrapper .qt-warn { color: #92400e; }
+html[data-theme="light"] .terminal-page-wrapper :is(.v-Strong, .v-Attractive) { color: #166534; }
+html[data-theme="light"] .terminal-page-wrapper #trxVsVwap[style*="rgb(255, 92, 114)"], html[data-theme="light"] .terminal-page-wrapper #trxVsVwap[style*="#ff5c72"] { color: #b3263c !important; }
+/* angka netral dari mesin: abu yang sama dengan teks redup lain, di dua tema */
+.terminal-page-wrapper :is(td, span, div)[style*="color:#7a808c" i]:not([style*="background-color:#7a808c" i]) { color: var(--text-dim) !important; }
 /* tidak ada tulisan di bawah 11px */
 .terminal-page-wrapper :is(.fl-lama, .fl-plfoot, .fl-plfoot *, .fl-sklab, .fl-sklab *, .fl-mt, .adh-info, .hr button, .info-icon-btn, [id^="pfOwn"] th, .ch-tf, .qt-warn, .vd, .own-cls, .alg-cmp .k, .alg-cmp .s, .fl-scale span, .sme-brk span, .fl-cal-hd span, .fl-cal-c .d, .chevron, .own-public th, .rsk-stat th) { font-size: 11px !important; letter-spacing: 0 !important; }
 .terminal-page-wrapper .fl-cal-hd span { text-transform: none !important; }
