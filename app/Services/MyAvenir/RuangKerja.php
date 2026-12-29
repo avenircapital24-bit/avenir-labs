@@ -112,8 +112,8 @@ class RuangKerja
         return [
             'agen' => ['status' => $agen->status],
             'misi' => Misi::milik($this->user)->orderByDesc('id')->limit(20)->get()->map(fn ($m) => ['id' => $m->id, 'kode' => $m->kode, 'tujuan' => $m->tujuan, 'status' => $m->status, 'pemicu' => array_map(AgenContoh::kalimatPemicu(...), $m->pemicu), 'dibuat' => $waktu($m->created_at)])->all(),
-            'tesis' => Tesis::milik($this->user)->with('riwayat')->orderBy('kode')->get()->map(fn ($t) => ['id' => $t->id, 'kode' => $t->kode, 'versi' => $t->versi, 'riwayat' => $t->riwayat->map(fn ($v) => ['versi' => $v->versi, 'isi' => $v->isi, 'alasan' => $v->alasan, 'waktu' => $waktu($v->created_at)])->all()])->all(),
-            'kejadian' => Kejadian::milik($this->user)->orderByDesc('id')->limit(config('my_avenir.kejadian_tampil'))->get()->map(fn ($k) => ['id' => $k->id, 'jenis' => $k->jenis, 'judul' => $k->judul, 'alert' => $k->alert, 'dibaca' => $k->dibaca_at !== null, 'waktu' => $waktu($k->created_at)])->all(),
+            'tesis' => Tesis::milik($this->user)->with('riwayat')->orderBy('kode')->get()->map(fn ($t) => ['id' => $t->id, 'kode' => $t->kode, 'versi' => $t->versi, 'riwayat' => $t->riwayat->map(fn ($v) => ['versi' => $v->versi, 'isi' => $v->isi, 'alasan' => $v->alasan, 'kejadian_id' => $v->kejadian_id, 'waktu' => $waktu($v->created_at)])->all()])->all(),
+            'kejadian' => Kejadian::milik($this->user)->orderByDesc('id')->limit(config('my_avenir.kejadian_tampil'))->get()->map(fn ($k) => ['id' => $k->id, 'misi_id' => $k->misi_id, 'jenis' => $k->jenis, 'judul' => $k->judul, 'alert' => $k->alert, 'dibaca' => $k->dibaca_at !== null, 'waktu' => $waktu($k->created_at)])->all(),
             'pesan' => Pesan::milik($this->user)->orderByDesc('id')->limit(config('my_avenir.pesan_tampil'))->get()->reverse()->values()->map(fn ($p) => ['id' => $p->id, 'peran' => $p->peran, 'isi' => $p->isi, 'lampiran' => $p->lampiran, 'waktu' => $waktu($p->created_at)])->all(),
         ];
     }

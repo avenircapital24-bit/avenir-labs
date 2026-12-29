@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -100,7 +101,7 @@ class MyAvenirTest extends TestCase
 
     public function test_tamu_dan_pelanggan_ditolak_di_semua_alamat(): void
     {
-        $ulid = (string) \Illuminate\Support\Str::ulid();
+        $ulid = (string) Str::ulid();
         $alamat = [['get', '/keadaan'], ['get', '/data/DEMO/teknikal'], ['post', '/pesan'], ['post', '/status'], ['post', "/misi/$ulid"], ['post', "/misi/$ulid/periksa"], ['post', "/tesis/$ulid"], ['post', '/kejadian/1/tesis'], ['post', '/dibaca'], ['delete', '/']];
         $terdaftar = collect(app('router')->getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'api/my-avenir'));
         $this->assertCount($terdaftar->count(), $alamat, 'Ada alamat baru yang belum diuji aksesnya');
@@ -262,6 +263,7 @@ class MyAvenirTest extends TestCase
         $t = $this->kirim($this->a, "/kejadian/$alert/tesis")->assertOk()->json('tesis.0');
         $this->assertSame(2, $t['versi']);
         $this->assertCount(1, $t['riwayat'][0]['isi']['risiko']);
+        $this->assertSame($alert, $t['riwayat'][0]['kejadian_id']);
         $this->kirim($this->a, "/kejadian/$alert/tesis")->assertConflict();
         $lain = collect($k)->firstWhere('jenis', 'misi')['id'];
         $this->kirim($this->a, "/kejadian/$lain/tesis")->assertConflict();
