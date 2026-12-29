@@ -2,8 +2,7 @@
    Pesan di lonceng situs. Aturan lamanya tetap: membuat notifikasi selalu langsung mengirim email ke penerimanya, tanggal cuma tulisan di notifikasinya. */
 {
 const SPESIFIK = 'Pilih Email Spesifik (Multi-Select)';
-/* Dua kelompok di tengah belum pernah dipisahkan server, jadi ditulis apa adanya supaya nggak ada yang salah kirim */
-const TUJUAN_NOTIF = { 'Semua User': ['Semua akun', 'termasuk pelanggan buletin'], 'Mitra & Subscriber Aktif': ['Mitra dan subscriber aktif', 'sekarang masih terkirim ke semua akun'], 'User Trial': ['User trial', 'sekarang masih terkirim ke semua akun'], [SPESIFIK]: ['Alamat tertentu', 'cuma alamat yang kamu isi'] };
+const TUJUAN_NOTIF = { 'Semua User': ['Semua akun', 'termasuk pelanggan buletin'], 'Mitra & Subscriber Aktif': ['Mitra dan subscriber aktif', 'mitra terverifikasi dan langganan berbayar yang masih aktif'], 'User Trial': ['User trial', 'cuma yang masa trialnya masih jalan'], [SPESIFIK]: ['Alamat tertentu', 'cuma alamat yang kamu isi'] };
 const tertentu = x => x.emails.length > 0 || !(x.kelompok in TUJUAN_NOTIF) || x.kelompok === SPESIFIK;
 const sasaran = x => tertentu(x) ? x.emails.length === 1 ? x.emails[0] : x.emails.length ? `${nf(x.emails.length)} alamat` : 'Daftar alamatnya rusak' : TUJUAN_NOTIF[x.kelompok][0];
 const pukulRapi = s => s.replace(':', '.');
@@ -67,9 +66,8 @@ DET.notifkirim = id => {
   const h = ambilSekali('ntanya:' + id, () => hitungNotif(id)), kembali = B('Batal', S.stack.length > 1 ? 'pop' : 'close'), judul = baru ? 'Buat dan kirim?' : 'Kirim emailnya lagi?';
   if (h.muat) return { title: judul, body: '<p class="say" role="status">Menghitung penerimanya.</p>', foot: kembali };
   if (h.galat || h.pesan || !h.n) return { title: judul, body: `<p class="say"><b class="warn">Belum bisa.</b> ${esc(h.galat || h.pesan || 'Nggak ada penerimanya.')}</p>`, foot: kembali };
-  const campur = ['Mitra & Subscriber Aktif', 'User Trial'].includes(x.kelompok) && !x.emails.length;
   return {
-    title: judul, body: `<div><p class="big">${orangKirim(h.n)}</p><p>${esc(sasaran(x))}</p></div>${campur || AWAS_DEMO ? `<ul class="checks">${[AWAS_DEMO, campur ? `Server belum memisahkan kelompok ini. Emailnya terkirim ke semua akun, bukan cuma ${esc(TUJUAN_NOTIF[x.kelompok][0].toLowerCase())}` : ''].filter(Boolean).map(t => `<li class="no">${ic('need')}<span>${t}</span></li>`).join('')}</ul>` : ''}
+    title: judul, body: `<div><p class="big">${orangKirim(h.n)}</p><p>${esc(sasaran(x))}</p></div>${AWAS_DEMO ? `<ul class="checks"><li class="no">${ic('need')}<span>${AWAS_DEMO}</span></li></ul>` : ''}
       <p class="say"><b>${esc(x.judul)}</b> ${baru ? `langsung tampil di lonceng situs buat semua pengunjung, dan emailnya langsung dikirim${x.day > T ? ` hari ini juga, walaupun tanggalnya ${tgl(x.day)}` : ''}.` : 'dikirim lagi lewat email, termasuk ke orang yang dulu sudah menerima.'} Email yang sudah dikirim <b>nggak bisa ditarik</b>.</p>
       ${facts([['Tipe', esc(x.kat)], ['Link', esc(x.url || 'halaman depan situs')], ...(baru ? [['Tanggal di lonceng', `${thn(x.day)}, ${esc(x.jam)}`]] : []), ['Selesai terkirim', lamaKirim(h.n)]])}`,
     foot: kembali + B(`Kirim ke ${orangKirim(h.n)}`, 'notif.kirim:' + id, 'main'),
