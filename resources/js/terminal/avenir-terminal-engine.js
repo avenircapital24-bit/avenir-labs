@@ -11602,6 +11602,15 @@ function drawBalance(code) {
 }
 
 
+/** Kenapa FCF-nya belum ada, supaya kartunya tidak kosong tanpa keterangan. */
+function alasanFcfKosong(code, capex, ttm) {
+  if ((capex || []).some(v => v != null)) {
+    return `Capex ${code} belum lengkap ${ttm ? 'empat kuartal berurutan, jadi FCF setahun' : 'di kuartal yang ada arus kas operasinya, jadi FCF'} belum bisa dihitung.`;
+  }
+  return `Angka belanja aset (capex) ${code} belum ada di data kami, jadi FCF belum bisa dihitung. Arus kas operasinya ada di pilihan Operasi.`;
+}
+
+
 function drawCashflow(code) {
   const F = getOrBuildFinData(code);
   const Q = F || ((typeof QREAL !== 'undefined' && QREAL && QREAL[code]) ? QREAL[code] : null);
@@ -11612,6 +11621,7 @@ function drawCashflow(code) {
     FCH._cf = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Arus kas belum di-upload di sistem untuk emiten ini.</span>';
+    if (cv.closest('.ft-chart-wrap')) cv.closest('.ft-chart-wrap').style.display = '';
     if (!FCH.cf) FCH.cf = AvMini(cv, { minBar: 54, fmt: _fmtM, onInfo: i => { if (FCH._cf) FCH._cf(i); } });
     FCH.cf.set([], []);
     const ctx = cv.getContext('2d');
@@ -11647,6 +11657,8 @@ function drawCashflow(code) {
       const cfiVal = (cfiArr && cfiArr[i] != null) ? cfiArr[i] : null;
 
       // T9: FCF = CFO - Capex (tidak memakai CFO + seluruh CFI)
+      // Angka dari server dipakai kalau cocok dengan capex-nya, termasuk capex 0 dan kuartal yang capex-nya dikoreksi turun
+      if (rawF != null && capexVal != null && Math.abs(rawF - (v - capexArr[i])) <= 0.05) return rawF;
       if (capexVal != null && capexVal > 0) {
         return Math.round((v - capexVal) * 100) / 100;
       }
@@ -11674,10 +11686,15 @@ function drawCashflow(code) {
       { type: 'bar', data: cff, color: 'rgba(183,148,246,.8)' },
     ]; main = cfo; nama = 'Arus kas operasi';
   }
+  // Grafiknya ditampilkan lagi sebelum digambar, karena kanvas yang tersembunyi lebarnya 0
+  const fcfKosong = FCH.cfM === 'fcf' && !fcf.some(v => v != null);
+  const wadah = cv.closest('.ft-chart-wrap');
+  if (wadah) wadah.style.display = fcfKosong ? 'none' : '';
   FCH.cf.set(L, series);
   let li = -1; for (let i = main.length - 1; i >= 0; i--) if (main[i] != null) { li = i; break; }
   FCH._cf = (idx) => {
     if (!hd) return;
+    if (fcfKosong) { hd.innerHTML = `<p class="ft-kosong">${alasanFcfKosong(code, rawCapex, cfTTM)}</p>`; return; }
     const k = (idx != null && main[idx] != null) ? idx : li;
     if (k < 0) { hd.innerHTML = '<span class="ft-val">\u2014</span>'; return; }
     const v = main[k];
@@ -11696,7 +11713,7 @@ function drawCashflow(code) {
   };
   FCH._cf(null);
   if (nt) nt.innerHTML = (cfTTM ? 'Basis <b>TTM</b> (jumlah 4 kuartal) &middot; ' : 'Basis <b>per kuartal</b> &middot; ') +
-    `sumber <b>Laporan Keuangan IDX XBRL & Sectors</b> &middot; CFO (Operasi), CFI (Investasi), CFF (Pendanaan), FCF = CFO + CFI &middot; ${trQ(L[0])} \u2013 ${trQ(L[L.length - 1])}`;
+    `sumber <b>Laporan Keuangan IDX XBRL & Sectors</b> &middot; CFO (Operasi), CFI (Investasi), CFF (Pendanaan), FCF = CFO dikurangi capex (pembelian aset tetap dan aset produktif lainnya) &middot; ${trQ(L[0])} \u2013 ${trQ(L[L.length - 1])}`;
 }
 
 
@@ -13505,7 +13522,7 @@ function ivFCF(code) {
     cfo = ttmPada(Q, cfoArr, i, Q.cfo_ttm);
     cfi = ttmPada(Q, cfiArr, i, Q.cfi_ttm);
     capex = ttmPada(Q, capexArr, i, Q.capex_ttm);
-    if (cfo != null && capex != null && Math.abs(capex) > 0) {
+    if (cfo != null && capex != null) {
       fcf = cfo - Math.abs(capex);
     } else if (Q.fcf_ttm?.[i] != null && (cfo == null || cfi == null || Math.abs(Q.fcf_ttm[i] - (cfo + cfi)) > 0.01)) {
       fcf = Q.fcf_ttm[i];

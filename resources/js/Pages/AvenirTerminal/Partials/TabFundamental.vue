@@ -299,7 +299,7 @@ function showFullSummaryModal() {
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Cash Flow<Keterangan nama="Cash Flow"><p>Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).</p></Keterangan>
+                Cash Flow<Keterangan nama="Cash Flow"><p>Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF). FCF adalah arus kas operasi dikurangi capex, yaitu pembelian aset tetap dan aset produktif lain seperti tambang, kebun, ternak, migas, jalan tol, dan aset takberwujud.</p></Keterangan>
               </div>
               <div class="h">kuartalan &middot; IDR &middot; sumber IDX</div>
             </div>

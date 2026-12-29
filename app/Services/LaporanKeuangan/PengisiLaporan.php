@@ -31,6 +31,8 @@ class PengisiLaporan
     private array $terbuka = [];
     private float $dilihat = 0;
     private ?string $sibuk = null;
+    /** @var array<string, true> */
+    private array $kodeMasuk = [];
 
     public function __construct(private DynamicFinancialStatementService $layanan) {}
 
@@ -145,6 +147,12 @@ class PengisiLaporan
         return Cache::get(self::TANDA_PENUH);
     }
 
+    /** @return list<string> emiten yang laporannya baru masuk di putaran ini */
+    public function kodeBaru(): array
+    {
+        return array_map('strval', array_keys($this->kodeMasuk));
+    }
+
     /** Kerjakan antrean sampai waktunya habis. */
     public function kerjakan(int $detik, ?string $kode = null, ?callable $kabar = null): array
     {
@@ -171,6 +179,9 @@ class PengisiLaporan
                 $r = ['status' => 'error', 'message' => $e->getMessage()];
             }
             $berhasil = in_array($r['status'], ['ok', 'exists'], true);
+            if ($r['status'] === 'ok' && isset($r['kode'])) {
+                $this->kodeMasuk[$r['kode']] = true;
+            }
             $hitung[$berhasil ? $r['status'] : 'gagal']++;
             DB::table('fs_fill_items')->where('id', $item->id)->update([
                 'status' => $berhasil ? 'selesai' : 'gagal',

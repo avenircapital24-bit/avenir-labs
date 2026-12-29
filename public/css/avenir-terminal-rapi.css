@@ -258,6 +258,13 @@ html[data-theme="light"] .terminal-page-wrapper :is(#isBasis, #cfBasis, #chRange
 .terminal-page-wrapper .ft-controls { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 .terminal-page-wrapper .ft-control-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 /* angka di atas grafik sekaligus jadi legenda */
+.terminal-page-wrapper .ft-head .ft-kosong {
+  margin: 4px 0 6px;
+  max-width: 60ch;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-dim, #8BA092);
+}
 .terminal-page-wrapper .ft-head {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-height: 26px; margin: 0; padding: 0;
   border: 0; background: none; font-variant-numeric: tabular-nums;

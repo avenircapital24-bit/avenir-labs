@@ -1077,14 +1077,17 @@ class BuildTerminalDataCommand extends Command
                         }
                     }
 
-                    if ($v1Raw === null && $v2Raw !== null) $v1Raw = round($v2Raw / 2, 2);
-                    elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = round($v3Raw / 3, 2);
-                    elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = round(($v4Raw ?: $annVal) / 4, 2);
+                    // Capex dan FCF tidak ditaksir: kuartal yang laporannya belum terbaca dibiarkan kosong.
+                    if (!in_array($fld, \App\Services\FinancialScalingService::TANPA_TAKSIRAN, true)) {
+                        if ($v1Raw === null && $v2Raw !== null) $v1Raw = round($v2Raw / 2, 2);
+                        elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = round($v3Raw / 3, 2);
+                        elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = round(($v4Raw ?: $annVal) / 4, 2);
 
-                    if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = round($v1Raw + ($v3Raw - $v1Raw) / 2, 2);
-                    elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = round((($v4Raw ?: $annVal) / 4) * 2, 2);
+                        if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = round($v1Raw + ($v3Raw - $v1Raw) / 2, 2);
+                        elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = round((($v4Raw ?: $annVal) / 4) * 2, 2);
 
-                    if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = round($v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2, 2);
+                        if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = round($v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2, 2);
+                    }
 
                     $s1 = $v1Raw;
                     if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0;
@@ -1334,10 +1337,15 @@ class BuildTerminalDataCommand extends Command
             $cfoVal = $getStandaloneVal($f, 'operating_cash_flow');
             $cfiVal = $getStandaloneVal($f, 'investing_cash_flow');
             $cffVal = $getStandaloneVal($f, 'financing_cash_flow');
-            $capexVal = abs((float)($getStandaloneVal($f, 'capex') ?? 0));
+            // Ada sumber yang menyimpan capex sebagai angka minus, jadi arahnya diambil dari angka kumulatifnya. Selisih antar kuartal sendiri boleh minus,
+            // misalnya saat laporan berikutnya mengoreksi capex yang sudah dilaporkan.
+            $capexVal = $getStandaloneVal($f, 'capex');
+            if ($capexVal !== null && (float)($f->capex ?? 0) < 0) {
+                $capexVal = -$capexVal;
+            }
 
-            // T9: Free Cash Flow (FCF) = CFO - |Capex| (tanpa fallback ke CFO + seluruh CFI)
-            if ($cfoVal !== null && $capexVal > 0) {
+            // T9: Free Cash Flow (FCF) = CFO - |Capex| (tanpa fallback ke CFO + seluruh CFI). Capex 0 yang memang dilaporkan tetap dihitung.
+            if ($cfoVal !== null && $capexVal !== null) {
                 $fcfVal = round($cfoVal - $capexVal, 2);
             } else {
                 $rawFcf = $getStandaloneVal($f, 'free_cash_flow');
@@ -1385,7 +1393,7 @@ class BuildTerminalDataCommand extends Command
             $cfo[] = $cfoVal;
             $cfi[] = $cfiVal;
             $cff[] = $cffVal;
-            $capex[] = $capexVal > 0 ? $capexVal : null;
+            $capex[] = $capexVal;
             $fcf[] = $fcfVal;
 
             $rawShares = $shares;
@@ -1468,6 +1476,9 @@ class BuildTerminalDataCommand extends Command
                 return round($fyPrev + $ytdCurr - $ytdPrev, 2);
             }
 
+            // Angka kumulatif Q4 sudah setahun penuh. Selain itu capex dan FCF tidak disetahunkan dari satu kuartal.
+            if (in_array($fld, \App\Services\FinancialScalingService::TANPA_TAKSIRAN, true)) return $qNum === 4 ? $ytdCurr : null;
+
             if ($k < 3 && $ytdCurr !== null && $qNum > 0) return round(($ytdCurr / $qNum) * 4, 2);
 
             return null;
@@ -1483,7 +1494,7 @@ class BuildTerminalDataCommand extends Command
             $cfiT = $calcTTMField('investing_cash_flow', $k);
             $cffT = $calcTTMField('financing_cash_flow', $k);
             $capexT = $calcTTMField('capex', $k);
-            if ($cfoT !== null && $capexT !== null && abs($capexT) > 0) {
+            if ($cfoT !== null && $capexT !== null) {
                 $fcfT = round($cfoT - abs($capexT), 2);
             } else {
                 $fcfT = $calcTTMField('free_cash_flow', $k);

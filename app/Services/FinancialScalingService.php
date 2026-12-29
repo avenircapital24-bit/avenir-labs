@@ -4,6 +4,9 @@ namespace App\Services;
 
 class FinancialScalingService
 {
+    /** Pos yang tidak ditaksir dari kuartal lain: kalau laporannya belum terbaca, kuartal itu dibiarkan kosong. */
+    public const TANPA_TAKSIRAN = ['capex', 'free_cash_flow'];
+
     /**
      * Tentukan faktor pembagi (scale factor) untuk menormalisasi nilai keuangan
      * dari format input ke format standar sistem Avenir: MILIAR IDR.
@@ -496,14 +499,16 @@ class FinancialScalingService
                 $v4Raw = $usdByQ[4][$fld] ?? null;
                 $annVal = $annUsd[$fld] ?? null;
 
-                if ($v1Raw === null && $v2Raw !== null) $v1Raw = $v2Raw / 2;
-                elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = $v3Raw / 3;
-                elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = ($v4Raw ?: $annVal) / 4;
+                if (!in_array($fld, self::TANPA_TAKSIRAN, true)) {
+                    if ($v1Raw === null && $v2Raw !== null) $v1Raw = $v2Raw / 2;
+                    elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = $v3Raw / 3;
+                    elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = ($v4Raw ?: $annVal) / 4;
 
-                if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = $v1Raw + ($v3Raw - $v1Raw) / 2;
-                elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = (($v4Raw ?: $annVal) / 4) * 2;
+                    if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = $v1Raw + ($v3Raw - $v1Raw) / 2;
+                    elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = (($v4Raw ?: $annVal) / 4) * 2;
 
-                if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = $v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2;
+                    if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = $v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2;
+                }
 
                 $s1 = $v1Raw;
                 if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0.0;

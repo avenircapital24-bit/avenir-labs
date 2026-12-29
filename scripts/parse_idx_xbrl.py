@@ -13,6 +13,22 @@ import zipfile
 JENIS_KEUANGAN = {'4': 'bank', '5': 'sekuritas', '6': 'asuransi', '8': 'pembiayaan'}
 
 
+# Akun arus kas investasi yang dihitung sebagai capex. Harus sama dengan PengisiCapex::AKUN.
+# Tidak termasuk: akuisisi perusahaan, penempatan dana, properti investasi, tanah untuk dikembangkan, dan kebun plasma.
+AKUN_CAPEX = (
+    'pembayaran untuk perolehan aset tetap',
+    'pembayaran uang muka pembelian aset tetap',
+    'pembayaran untuk perolehan aset takberwujud',
+    'pembayaran untuk perolehan persediaan hewan ternak produksi',
+    'pembayaran untuk perolehan hutan tanaman industri',
+    'pembayaran untuk perolehan tanaman perkebunan',
+    'pembayaran untuk perolehan aset minyak dan gas bumi',
+    'pembayaran untuk perolehan aset eksplorasi dan evaluasi',
+    'pembayaran untuk perolehan properti pertambangan',
+    'pembayaran untuk perolehan hak penguasaan jalan tol',
+)
+
+
 def pendapatan_emiten_keuangan(wb):
     """
     Pendapatan bank, sekuritas, asuransi, dan pembiayaan dari lembar laba rugi, dalam satuan file. None untuk emiten umum.
@@ -413,8 +429,15 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'Payments for acquisition of property, plant and equipment',
         'Acquisitions of property, plant and equipment',
         'Purchase of property, plant and equipment',
-    ])
-    capex = abs(capex_raw) if capex_raw is not None else None
+    ], kecuali=('uang muka',))
+    # Capex adalah semua pembelian aset produktif jangka panjang. Baris aset tetap saja tidak cukup: sebagian emiten memindahkannya dari dan ke uang muka
+    # tiap kuartal, dan peternakan, perkebunan, tambang, migas, serta jalan tol mencatat belanja utamanya di akun sendiri.
+    kas = {str(k).strip().lower(): v['curr'] for k, v in cf_items.items()}
+    capex_bagian = [abs(float(kas[a])) for a in AKUN_CAPEX if isinstance(kas.get(a), (int, float))]
+    if capex_bagian:
+        capex = sum(capex_bagian) * unit_multiplier
+    else:
+        capex = abs(capex_raw) if capex_raw is not None else None
     free_cash_flow = (cfo - capex) if (cfo is not None and capex is not None) else None
     
     rev_segments, rev_segments_meta = extract_revenue_by_type(wb, revenue, unit_multiplier, f"{year} {quarter}")
