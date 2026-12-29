@@ -597,11 +597,12 @@ function fmtMc(v){ // kapitalisasi pasar; angka di bawah 1e9 datang dalam miliar
   if(v==null||!isFinite(v)) return '-';
   return Math.abs(v) >= 1e9 ? satuan(v, { tetap: true }) : satuanMiliar(v, { tetap: true });
 }
+/* lembar saham: K ribu, M juta, B miliar, T triliun; dipakai grafik Technical dan volume di kepala emiten */
 function fmtVol(v){ if(v==null||!isFinite(v))return '—'; const a=Math.abs(v);
   if(a>=1e12) return trNum(v/1e12,2) + ' T';
-  if(a>=1e9)  return trNum(v/1e9,2) + ' M';
-  if(a>=1e6)  return trNum(v/1e6,2) + ' jt';
-  if(a>=1e3)  return trNum(v/1e3,1) + ' rb';
+  if(a>=1e9)  return trNum(v/1e9,2) + ' B';
+  if(a>=1e6)  return trNum(v/1e6,2) + ' M';
+  if(a>=1e3)  return trNum(v/1e3,1) + ' K';
   return Math.round(v).toLocaleString('id-ID'); }
 const med=a=>{const v=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null;};
 const avgf=a=>{const v=a.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((x,y)=>x+y,0)/v.length:null;};
