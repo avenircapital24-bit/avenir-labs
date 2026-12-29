@@ -8,6 +8,7 @@ use App\Services\MyAvenir\AgenContoh;
 use App\Services\MyAvenir\DataAvenir;
 use App\Services\MyAvenir\DataContoh;
 use App\Services\MyAvenir\DataMakro;
+use App\Services\MyAvenir\DataRiset;
 use App\Services\MyAvenir\Ditolak;
 use App\Services\MyAvenir\RuangKerja;
 use Closure;
@@ -57,6 +58,15 @@ class MyAvenirController extends Controller
         abort_unless(DataAvenir::boleh($request->user()) && $this->asli->nama($kode) !== null, 404, 'Data emiten ini belum disambungkan.');
 
         return response()->json($this->asli->flow($kode))->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Tulisan Avenir yang sudah terbit untuk satu emiten, sesuai hak akses akunnya */
+    public function riset(Request $request, DataRiset $riset, string $kode): JsonResponse
+    {
+        $kode = strtoupper($kode);
+        abort_unless(DataAvenir::boleh($request->user()) && $this->asli->nama($kode) !== null, 404, 'Data emiten ini belum disambungkan.');
+
+        return response()->json($riset->untuk($request->user(), $kode))->header('Cache-Control', 'no-store, private');
     }
 
     public function cari(Request $request): JsonResponse

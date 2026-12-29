@@ -6,14 +6,14 @@ import Keterangan from '@/Pages/AvenirTerminal/Partials/Keterangan.vue';
 import { angka } from '@/Composables/useMyAvenir';
 
 // Hitungan Flow ikut Terminal dan kirimannya besar, jadi keduanya baru diambil waktu bagiannya dibuka
-const PanelFlow = defineAsyncComponent(() => import('./PanelFlow.vue'));
+const PanelFlow = defineAsyncComponent(() => import('./PanelFlow.vue')), PanelRiset = defineAsyncComponent(() => import('./PanelRiset.vue'));
 
 const props = defineProps({ data: { type: Object, required: true }, asli: Boolean, memuat: Boolean, galat: { type: String, default: '' } });
 const emit = defineEmits(['buka']);
 const panel = defineModel({ type: String, default: 'fundamental' });
 const f = computed(() => props.data.fundamental), t = computed(() => props.data.teknikal), o = computed(() => props.data.kepemilikan), h = computed(() => props.data.harga);
-const PANEL = computed(() => [['fundamental', 'Fundamental'], ['teknikal', 'Teknikal'], ...(o.value ? [['kepemilikan', 'Kepemilikan'], ['flow', 'Flow']] : [])]);
-const buka = computed(() => (['kepemilikan', 'flow'].includes(panel.value) && !o.value ? 'fundamental' : panel.value));
+const PANEL = computed(() => [['fundamental', 'Fundamental'], ['teknikal', 'Teknikal'], ...(o.value ? [['kepemilikan', 'Pemilik'], ['flow', 'Flow'], ['riset', 'Riset']] : [])]);
+const buka = computed(() => (['kepemilikan', 'flow', 'riset'].includes(panel.value) && !o.value ? 'fundamental' : panel.value));
 const isi = computed(() => props.data[buka.value] ?? {});
 const empat = computed(() => f.value.kuartal.slice(-4));
 const SEMUA = [['pendapatan', 'Pendapatan', 0], ['bahan_baku', 'Bahan baku', 0], ['laba_kotor', 'Laba kotor', 0], ['laba_usaha', 'Laba usaha', 0], ['laba_bersih', 'Laba bersih', 0], ['margin_kotor', 'Margin kotor %', 1], ['margin_bersih', 'Margin bersih %', 1]];
@@ -51,6 +51,7 @@ const level = computed(() => !t.value.level ? [] : ['R2', 'R1', 'S1', 'S2'].map(
     </div>
 
     <PanelFlow v-if="buka === 'flow'" :kode="data.kode" />
+    <PanelRiset v-else-if="buka === 'riset'" :kode="data.kode" />
     <p v-else-if="isi.kosong" class="kosong">{{ isi.kosong }}</p>
     <template v-else-if="buka === 'fundamental'">
       <GrafikGaris v-if="adaMargin" :nama="`${margin[1]} per kuartal`" :label="f.kuartal.map((q) => q.periode)" :seri="[{ nama: margin[1], warna: 'var(--brand-accent)', nilai: f.kuartal.map((q) => q[margin[0]]) }]" :format="persen" :tinggi="136" titik />
@@ -85,8 +86,8 @@ const level = computed(() => !t.value.level ? [] : ['R2', 'R1', 'S1', 'S2'].map(
 </template>
 
 <style scoped>
-.pilih { display: flex; margin-bottom: 10px; }
-.pilih button { border-radius: 0; margin-left: -1px; padding-inline: 9px; }
+.pilih { display: flex; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; }
+.pilih button { border-radius: 0; margin-left: -1px; padding-inline: 8px; flex: none; }
 .pilih button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
 .pilih button:last-child { border-radius: 0 6px 6px 0; }
 .pilih button[aria-pressed=true] { position: relative; border-color: var(--brand-accent); background: var(--brand-soft); color: var(--brand-accent); font-weight: 700; }

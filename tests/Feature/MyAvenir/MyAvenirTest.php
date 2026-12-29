@@ -103,7 +103,7 @@ class MyAvenirTest extends TestCase
     public function test_tamu_dan_pelanggan_ditolak_di_semua_alamat(): void
     {
         $ulid = (string) Str::ulid();
-        $alamat = [['get', '/keadaan'], ['get', '/data/SIDO'], ['get', '/cari'], ['get', '/makro'], ['get', '/flow/SIDO'], ['post', '/pesan'], ['post', '/status'], ['post', "/misi/$ulid"], ['post', "/misi/$ulid/periksa"], ['post', "/tesis/$ulid"], ['post', '/kejadian/1/tesis'], ['post', '/dibaca'], ['delete', '/']];
+        $alamat = [['get', '/keadaan'], ['get', '/data/SIDO'], ['get', '/cari'], ['get', '/makro'], ['get', '/flow/SIDO'], ['get', '/riset/SIDO'], ['post', '/pesan'], ['post', '/status'], ['post', "/misi/$ulid"], ['post', "/misi/$ulid/periksa"], ['post', "/tesis/$ulid"], ['post', '/kejadian/1/tesis'], ['post', '/dibaca'], ['delete', '/']];
         $terdaftar = collect(app('router')->getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'api/my-avenir'));
         $this->assertCount($terdaftar->count(), $alamat, 'Ada alamat baru yang belum diuji aksesnya');
         foreach ($alamat as [$cara, $ke]) {

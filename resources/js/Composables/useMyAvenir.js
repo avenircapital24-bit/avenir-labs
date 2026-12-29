@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import axios from 'axios';
 
 /** Isi ruang kerja My Avenir dan semua permintaannya. Server selalu membalas keadaan lengkap, jadi layar tidak menebak sendiri. */
@@ -107,4 +107,24 @@ export function beda(lama, baru) {
     a.filter((x) => !b.includes(x)).forEach((x) => o.push({ nama, tanda: '-', isi: x }));
   }
   return o;
+}
+
+/** Satu bagian data emiten yang baru diambil waktu dibuka, misalnya flow atau riset. Balasan untuk emiten yang sudah ditinggalkan diabaikan. */
+export function useBagian(nama, kode) {
+  const simpanan = new Map(); // yang sudah dibuka tidak diambil lagi selama bagiannya terbuka
+  const kiriman = shallowRef(null), galat = ref('');
+  async function ambil(k) {
+    galat.value = '';
+    kiriman.value = simpanan.get(k) ?? null;
+    if (kiriman.value) return;
+    try {
+      const { data } = await axios.get(`/api/my-avenir/${nama}/${k}`, { timeout: 30000 });
+      if (!data.gagal) simpanan.set(k, data);
+      if (k === kode()) kiriman.value = data;
+    } catch {
+      if (k === kode()) galat.value = `Data ${nama} ${k} gagal diambil.`;
+    }
+  }
+  watch(kode, ambil, { immediate: true });
+  return { kiriman, galat, ulang: () => ambil(kode()) };
 }

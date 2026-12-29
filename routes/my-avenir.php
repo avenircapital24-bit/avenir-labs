@@ -12,6 +12,7 @@ Route::middleware(['auth', 'verified', BukaMyAvenir::class])->group(function () 
         Route::get('/keadaan', [MyAvenirController::class, 'keadaan'])->name('keadaan');
         Route::get('/data/{kode}', [MyAvenirController::class, 'data'])->where('kode', '[A-Za-z]{4}')->name('data');
         Route::get('/flow/{kode}', [MyAvenirController::class, 'flow'])->where('kode', '[A-Za-z]{4}')->name('flow');
+        Route::get('/riset/{kode}', [MyAvenirController::class, 'riset'])->where('kode', '[A-Za-z]{4}')->name('riset');
         Route::get('/cari', [MyAvenirController::class, 'cari'])->name('cari');
         Route::get('/makro', [MyAvenirController::class, 'makro'])->name('makro');
         Route::post('/pesan', [MyAvenirController::class, 'pesan'])->name('pesan');

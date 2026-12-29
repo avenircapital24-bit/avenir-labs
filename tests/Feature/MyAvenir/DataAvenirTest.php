@@ -341,7 +341,7 @@ class DataAvenirTest extends CmsTestCase
             'dua emiten' => ['Harga SIDO dan KLBF', 'Aku baru bisa satu emiten sekali jawab, jadi ini SIDO dulu. Harga penutupan SIDO', 'teknikal'],
             'tidak dikenal' => ['Pantau ZZZZ', 'tidak menemukan emiten ZZZZ', null],
             'ajakan beli' => ['Beli SIDO sekarang?', 'tidak memberi ajakan beli atau jual', null],
-            'belum tersambung' => ['Ada riset SIDO?', 'Riset belum disambungkan', null],
+            'riset kosong' => ['Ada riset SIDO?', 'Belum ada riset atau artikel Avenir', null],
             'kata biasa yang juga kode' => ['harga hoki berapa', 'Maksudmu emiten HOKI?', null, 'SIDO'],
             'akhiran dipisah' => ['RSI nya berapa', 'RSI 14', 'teknikal', 'SIDO'],
             'kurs' => ['Kalau rupiah melemah, bagaimana kalau kurs naik buat SIDO?', 'belum ada di data yang tersambung', null],

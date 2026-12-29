@@ -63,7 +63,7 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
       <header class="kepala">
         <h1>My Avenir</h1>
         <p class="demo">{{ asli ? 'Demo admin' : 'Demo, data contoh' }}</p>
-        <Keterangan v-if="asli" nama="Data yang tersambung"><p>Sudah tersambung ke data Avenir: harga penutupan, laporan keuangan, teknikal, kepemilikan, watchlist-mu, flow dan Smart Money, dan angka Dashboard Makro.</p><p>Belum tersambung: riset. Jawaban agent masih aturan tetap, belum AI, dan pengecekan misi belum terjadwal.</p></Keterangan>
+        <Keterangan v-if="asli" nama="Data yang tersambung"><p>Sudah tersambung ke data Avenir: harga penutupan, laporan keuangan, teknikal, kepemilikan, watchlist-mu, flow dan Smart Money, angka Dashboard Makro, serta daftar riset dan artikel Avenir.</p><p>Belum tersambung: berita dan metrik risiko Terminal. Jawaban agent masih aturan tetap, belum AI, dan pengecekan misi belum terjadwal.</p></Keterangan>
         <button type="button" :disabled="!!sibuk" @click="ma.minta('status', '/status', { status: jeda ? 'aktif' : 'jeda' })">{{ jeda ? 'Lanjutkan agent' : 'Jeda agent' }}</button>
       </header>
 

@@ -1,10 +1,10 @@
 <script setup>
 /** Flow satu emiten. Kiriman dan hitungannya sama dengan menu Flow Terminal (`terminal/flow`), di sini cuma ditampilkan ringkas. */
-import { computed, ref, shallowRef, watch } from 'vue';
-import axios from 'axios';
+import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import GrafikGaris from './GrafikGaris.vue';
 import Keterangan from '@/Pages/AvenirTerminal/Partials/Keterangan.vue';
+import { useBagian } from '@/Composables/useMyAvenir';
 import { aksi, asingResmi, buka, irisan, jumlahkan, netAsing, ringkasan, tabelBroker } from '@/terminal/flow/hitung.mjs';
 import { harga, rentang, ringkas, rupiah, tanggal } from '@/terminal/flow/format.mjs';
 import { smartMoney } from '@/terminal/flow/smart-money.mjs';
@@ -12,22 +12,7 @@ import { teksSmartMoney } from '@/terminal/flow/teks-smart-money.mjs';
 
 const props = defineProps({ kode: { type: String, required: true } });
 const SESI = 120, RENTANG = [[1, 'Harian'], [5, '5 hari'], [20, '1 bulan']], BARIS = 5;
-const simpanan = new Map(); // emiten yang sudah dibuka tidak diambil lagi selama halamannya terbuka
-const kiriman = shallowRef(null), galat = ref(''), sesi = ref(1);
-
-async function ambil(k) {
-  galat.value = '';
-  kiriman.value = simpanan.get(k) ?? null;
-  if (kiriman.value) return;
-  try {
-    const { data } = await axios.get(`/api/my-avenir/flow/${k}`, { timeout: 30000 });
-    if (!data.gagal) simpanan.set(k, data);
-    if (k === props.kode) kiriman.value = data;
-  } catch {
-    if (k === props.kode) galat.value = `Data flow ${k} gagal diambil.`;
-  }
-}
-watch(() => props.kode, ambil, { immediate: true });
+const { kiriman, galat, ulang } = useBagian('flow', () => props.kode), sesi = ref(1);
 
 const data = computed(() => (kiriman.value?.isi ? buka(kiriman.value.isi) : null));
 const hasil = computed(() => (data.value ? smartMoney(data.value, data.value.sesi.at(-1).d) : null));
@@ -49,9 +34,9 @@ const arah = (v) => (v > 0 ? 'naik' : v < 0 ? 'turun' : 'tetap');
 
 <template>
   <div class="flow">
-    <p v-if="galat" class="kosong" role="alert">{{ galat }} <button type="button" class="tautan" @click="ambil(kode)">Coba lagi</button></p>
+    <p v-if="galat" class="kosong" role="alert">{{ galat }} <button type="button" class="tautan" @click="ulang">Coba lagi</button></p>
     <p v-else-if="!kiriman" class="kosong" role="status">Mengambil data broker {{ kode }}.</p>
-    <p v-else-if="kiriman.kosong" class="kosong">{{ kiriman.kosong }} <button v-if="kiriman.gagal" type="button" class="tautan" @click="ambil(kode)">Coba lagi</button></p>
+    <p v-else-if="kiriman.kosong" class="kosong">{{ kiriman.kosong }} <button v-if="kiriman.gagal" type="button" class="tautan" @click="ulang">Coba lagi</button></p>
     <template v-else>
       <p v-if="tertinggal" class="kosong tertinggal">{{ tertinggal }}</p>
       <h3>Smart Money<Keterangan nama="Smart Money"><p><b>Big money</b>: broker dengan nilai per transaksi besar. Kelompoknya dibentuk ulang tiap hari.</p><p><b>LPM</b>: net beli semua broker, ditimbang menurut besar transaksinya, dibagi rata-rata nilai 20 sesi (ADV). Naik terindikasi akumulasi, turun distribusi.</p><p>Hitungannya sama dengan menu Flow di Terminal. Belum terbukti memprediksi harga, satu broker mewakili banyak nasabah, dan ini bukan rekomendasi.</p></Keterangan></h3>
