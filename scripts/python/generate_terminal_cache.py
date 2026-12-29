@@ -309,6 +309,13 @@ def main():
         try:
             with os.fdopen(fd, "w", newline="") as f:
                 tulis_fn(f)
+            # mkstemp membuat berkas 0600; samakan izin dengan berkas lama (atau 0644)
+            # supaya pengguna situs tetap bisa membacanya walau skrip dijalankan akun lain.
+            try:
+                izin = os.stat(path).st_mode & 0o777
+            except OSError:
+                izin = 0o644
+            os.chmod(tmp, izin)
             os.replace(tmp, path)
         except Exception:
             try:

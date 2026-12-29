@@ -198,7 +198,10 @@ class ImportStoredEodFilesCommand extends Command
         }
 
         $this->info("Menyinkronkan data terbaru ke Avenir Terminal...");
-        \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+        $terminalExit = \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+        if ($terminalExit === 2) {
+            $this->warn("Data P/E sektor Terminal memakai hasil lama (skrip cache gagal). Hubungi admin bila berulang.");
+        }
 
         return self::SUCCESS;
     }

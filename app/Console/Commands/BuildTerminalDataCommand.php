@@ -377,6 +377,8 @@ class BuildTerminalDataCommand extends Command
             && in_array($targetTab, ['all', 'fundamental'])
             && ($this->option('force') || !file_exists($cacheEpsPath) || !file_exists($csvPath));
 
+        // 2 = build selesai tapi cache P/E sektor memakai hasil lama (skrip gagal).
+        $pyCacheGagal = false;
         if ($shouldRunPyCache && file_exists($pyScript)) {
             $this->info("Menjalankan skrip Python generate_terminal_cache.py...");
             // Skrip membaca konfigurasi DB dari .env Laravel sendiri. Tangkap keluaran &
@@ -385,6 +387,7 @@ class BuildTerminalDataCommand extends Command
             $pyRet = null;
             exec("python3 " . escapeshellarg($pyScript) . " 2>&1", $pyOut, $pyRet);
             if ($pyRet !== 0) {
+                $pyCacheGagal = true;
                 $this->warn("Penyusunan cache Terminal gagal; data cache lama dipertahankan. Hubungi admin bila berulang.");
                 \Illuminate\Support\Facades\Log::warning('generate_terminal_cache gagal', ['exit' => $pyRet]);
             }
@@ -549,7 +552,8 @@ class BuildTerminalDataCommand extends Command
 
         $this->info("Berhasil menyelesaikan build dataset Avenir Terminal (Modul: [{$targetTab}])!");
 
-        return 0;
+        // Build inti selesai; kode 2 menandai cache P/E sektor memakai hasil lama.
+        return $pyCacheGagal ? 2 : 0;
     }
 
     protected static ?bool $hasBsTable = null;
