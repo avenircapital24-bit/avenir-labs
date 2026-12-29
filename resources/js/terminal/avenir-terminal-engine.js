@@ -9069,6 +9069,14 @@ function peEmiten(code, metricKey, dates, pxs, F) {
   return calcEmitenValuation(code, metricKey, dates, pxs, F);
 }
 
+/* Laba, penjualan, atau ekuitas periode mana yang dipakai valuasi hari terakhir, dan kuartal yang sudah lewat tapi angkanya belum ada */
+function ketPeriodeValuasi(M, periode, hari) {
+  const [y, b] = String(periode ?? '').split('-').map(Number); if (!y || !b) return '';
+  const [Y, B] = String(hari).split('-').map(Number), n = y * 4 + Math.ceil(b / 3), kini = Y * 4 + Math.floor((B - 1) / 3), q = k => `${(k - 1) % 4 + 1}Q${String(Math.floor((k - 1) / 4)).slice(-2)}`;
+  const [nama, angka] = { pe: ['P/E', 'laba 12 bulan s.d.'], ps: ['P/S', 'penjualan 12 bulan s.d.'], pb: ['P/BV', 'ekuitas'] }[M];
+  return `${nama} terakhir memakai ${angka} <b>${q(n)}</b>.` + (kini > n ? ` Angka ${q(kini)} belum lengkap di data.` : '');
+}
+
 // [ANTI AI-SLOP & ZERO NORMALIZATION] Fungsi ini HANYA menghitung valuasi emiten (P/E, P/BV, P/S) secara independen apa adanya.
 function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const arr = [];
@@ -9263,7 +9271,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     return [...t].filter(x => x[1] !== 0).sort((a, b) => a[0] < b[0] ? -1 : 1);
   };
   // Sepanjang 2022 dipakai angka laporan tahunan 2022, seperti sebelumnya
-  const setahunDi = (titik, tgl) => (titik.findLast(x => tgl >= x[0]) || titik.find(x => x[0] === '2022-12-31'))?.[1] ?? null;
+  const titikDi = (titik, tgl) => titik.findLast(x => tgl >= x[0]) || titik.find(x => x[0] === '2022-12-31'), setahunDi = (titik, tgl) => titikDi(titik, tgl)?.[1] ?? null;
   const titikLaba = titikSetahun(niArr, F.po_ttm, F.annual?.po?.some(v => v != null) ? F.annual.po : F.annual?.ni);
   const qRevArr = (F.rev && F.rev.length) ? F.rev : (F.rev_q || []);
   const titikJual = titikSetahun(qRevArr, F.rev_ttm, F.annual?.rev);
@@ -9389,6 +9397,10 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
       }
     }
   }
+
+  // Periode laporan yang dipakai di hari terakhir, dibaca kartu Valuasi
+  const hariAkhir = String(dates.at(-1)), akhirNeraca = periods.findLast((d, k) => eqSeries[k] > 0 && hariAkhir >= String(d));
+  arr.periode = (/^pe/.test(metricKey) ? titikDi(titikLaba, hariAkhir) : metricKey === 'ps' ? titikDi(titikJual, hariAkhir) : [akhirNeraca])?.[0] ?? null;
 
   // Anchor titik terakhir ke data live terakurat jika ada (positif maupun negatif untuk P/E)
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
@@ -10079,6 +10091,7 @@ function drawValuation(code) {
     }));
   }
 
+  if ($('vlPeriode')) $('vlPeriode').innerHTML = curVal == null ? '' : ketPeriodeValuasi(M, emitenHist.periode, dates.at(-1));
   if ($('vlNote')) {
     const curDisplayTxt = (M === 'pe' && isLoss)
       ? (curVal != null ? nf(curVal) + '×' : 'Rugi')

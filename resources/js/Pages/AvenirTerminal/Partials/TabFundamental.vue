@@ -378,7 +378,7 @@ function showFullSummaryModal() {
           <div class="chd">
             <div class="chd-left">
               <div class="t">
-                Valuasi<Keterangan nama="Valuasi"><p>Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.</p></Keterangan>
+                Valuasi<Keterangan nama="Valuasi"><p>Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.</p><p id="vlPeriode"></p></Keterangan>
               </div>
               <div class="h">posisi terhadap riwayatnya sendiri &amp; industri</div>
             </div>
