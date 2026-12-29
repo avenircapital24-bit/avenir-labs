@@ -21,6 +21,8 @@ class PengisiLaporan
     /** Ruang database per file, diukur di MariaDB 10.11 dengan 110 file: 160 KB. */
     private const BYTE_PER_FILE = 165 * 1024;
     private const TANDA_PENUH = 'laporan_keuangan_isi_berhenti';
+    /** Unggahan disimpan server menurut isinya, dan sebagian besar xlsx dari IDX dikenali sebagai zip, jadi nama simpanannya berakhiran .zip. */
+    private const AKHIRAN = '/\.(xlsx|zip)$/i';
     private const NAMA = '/FinancialStatement-(\d{4})-(Tahunan|III|II|I)-([A-Z0-9]+)\.xlsx$/i';
 
     public function __construct(private DynamicFinancialStatementService $layanan) {}
@@ -39,6 +41,9 @@ class PengisiLaporan
     public function daftar(?callable $kabar = null): array
     {
         $hasil = [];
+        // Arsip yang dibuka sebelum xlsx berakhiran .zip ikut dibaca (pesannya belum menyebut "dilewati") dibuka sekali lagi.
+        DB::table('fs_fill_items')->where('sumber', 'r2')->where('status', 'selesai')->where(fn ($q) => $q->whereNull('pesan')->orWhere('pesan', 'not like', '%dilewati%'))
+            ->update(['status' => 'menunggu', 'updated_at' => now()]);
         foreach (['dokumen' => 'dariDokumen', 'unggahan' => 'dariUnggahan', 'r2' => 'dariR2', 'drive' => 'dariDrive'] as $sumber => $cara) {
             try {
                 $hasil[$sumber] = $this->{$cara}();
@@ -95,9 +100,10 @@ class PengisiLaporan
         return max($kira, (float) DB::selectOne("select coalesce(sum(data_length + index_length), 0) as n from information_schema.tables where table_schema = database() and table_name like 'fs\\_%'")->n);
     }
 
-    public function sedangBerhenti(): bool
+    /** Alasan pengisian terakhir berhenti, untuk admin. Pelanggan cukup tahu laporannya masih dimasukkan. */
+    public function sebabBerhenti(): ?string
     {
-        return Cache::has(self::TANDA_PENUH);
+        return Cache::get(self::TANDA_PENUH);
     }
 
     /** Kerjakan antrean sampai waktunya habis. */
@@ -214,20 +220,22 @@ class PengisiLaporan
             }
             // Di dalam arsip nama filenya nama acak dari server. Yang bukan laporan keuangan (rasio, ringkasan) dilewati pembacanya.
             $asli = $this->namaAsli();
-            $n = ['ok' => 0, 'exists' => 0, 'error' => 0];
+            $n = ['ok' => 0, 'exists' => 0, 'error' => 0, 'lewat' => 0];
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $nama = basename((string) $zip->getNameIndex($i));
-                if (str_ends_with(strtolower($nama), '.xlsx')) {
+                if (preg_match(self::AKHIRAN, $nama)) {
                     if ($sebab = $this->alasanBerhenti()) {
                         return ['status' => 'berhenti', 'message' => $sebab];
                     }
                     file_put_contents($satu, $zip->getFromIndex($i));
                     $n[$masuk($satu, "r2:{$jalurR2}#{$nama}", $asli[$nama] ?? $nama)['status']]++;
+                } else {
+                    $n['lewat']++;
                 }
             }
             $zip->close();
 
-            return ['status' => 'ok', 'message' => "{$n['ok']} baru, {$n['exists']} sudah ada, {$n['error']} bukan laporan keuangan atau gagal"];
+            return ['status' => 'ok', 'message' => "{$n['ok']} baru, {$n['exists']} sudah ada, {$n['error']} bukan laporan keuangan atau gagal, {$n['lewat']} dilewati"];
         } finally {
             @unlink($tmp);
             @unlink($satu);
@@ -264,11 +272,17 @@ class PengisiLaporan
 
     private function dariUnggahan(): int
     {
+        return $this->catat('unggahan', $this->fileUnggahan());
+    }
+
+    /** @return \Illuminate\Support\Collection<int, array{0:string,1:string}> jalur file di server ini dan nama aslinya */
+    private function fileUnggahan(): \Illuminate\Support\Collection
+    {
         $folder = [Storage::disk('local')->path('financial-ratios-uploads'), storage_path('app/private/financial-ratios-uploads')];
-        $file = collect($folder)->unique()->filter(fn ($d) => is_dir($d))->flatMap(fn ($d) => glob($d . '/*.xlsx') ?: []);
         $asli = $this->namaAsli();
 
-        return $this->catat('unggahan', $file->map(fn ($f) => [$f, $asli[basename($f)] ?? basename($f)]));
+        return collect($folder)->unique()->filter(fn ($d) => is_dir($d))->flatMap(fn ($d) => glob($d . '/*') ?: [])->filter(fn ($f) => preg_match(self::AKHIRAN, $f))
+            ->map(fn ($f) => [$f, $asli[basename($f)] ?? basename($f)])->values();
     }
 
     /** Unggahan admin disimpan dengan nama acak; nama aslinya ada di riwayat unggahan server ini. */
@@ -306,6 +320,28 @@ class PengisiLaporan
         $keluar && pclose($keluar);
 
         return $this->catat('drive', $file);
+    }
+
+    /** Keadaan pengisian di server ini. Cuma jumlah, tanpa angka laporan, dan tidak mengubah apa pun. */
+    public function ringkas(?string $kode = null): array
+    {
+        $tayang = fn () => DB::table('fs_filings')->where('is_current_published', true)->when($kode, fn ($q) => $q->where('kode', $kode));
+        $antrean = [];
+        foreach (DB::table('fs_fill_items')->when($kode, fn ($q) => $q->where('kode', $kode))->selectRaw('sumber, status, count(*) as n')->groupBy('sumber', 'status')->orderBy('sumber')->orderBy('status')->get() as $b) {
+            $antrean[$b->sumber][$b->status] = (int) $b->n;
+        }
+        $file = $this->fileUnggahan();
+
+        return [
+            'emiten_tayang' => $tayang()->distinct()->count('kode'),
+            'laporan_tayang' => $tayang()->count(),
+            'mata_uang' => $tayang()->selectRaw('currency, count(distinct kode) as n')->groupBy('currency')->orderBy('currency')->pluck('n', 'currency')->map(fn ($n) => (int) $n)->all(),
+            'antrean' => $antrean,
+            // Yang namanya tidak dikenali tidak ikut dimasukkan, jadi selisihnya perlu terlihat.
+            'file_unggahan' => ['semua' => $file->count(), 'laporan_keuangan' => $file->filter(fn ($f) => preg_match(self::NAMA, $f[1], $m) && (!$kode || strtoupper($m[3]) === $kode))->count()],
+            'terakhir_dikerjakan' => DB::table('fs_fill_items')->where('percobaan', '>', 0)->max('updated_at'),
+            'berhenti' => $this->alasanBerhenti(),
+        ];
     }
 
     /** Kapan daftar file terakhir dikumpulkan. */
