@@ -76,6 +76,8 @@ function skalaIntensitas(q) {
   return [0, ...pakai.flatMap(v => [v, -v])];
 }
 
+/** Tepi bawah baris harga di pojok kiri atas, dihitung dari tepi atas kanvas: dua baris di HP, satu baris di layar lebar. */
+const dasarBaris = () => (hp.value ? 38 : 26), LABEL = 16;
 const hias = {
   /** Area sideways. Hari yang data brokernya kosong tidak diarsir: garisnya dibiarkan putus, alasannya muncul saat ditahan. */
   belakang({ ctx, xAt, jarak, panel, terang, a, b, T, huruf }) {
@@ -92,12 +94,15 @@ const hias = {
     K.swing.forEach(v => {
       if (v.pasti > kini.i || v.label.length !== 2 || !letak.has(v.i)) return; const x = xAt(letak.get(v.i)); if (x < kiri - 8 || x > kanan + 8) return;
       const atas = v.t === 'H', dekat = [-2, -1, 0, 1, 2].map(q => v.i + q).filter(q => q >= 0 && q < P.h.length), ujung = atas ? Math.max(...dekat.map(q => P.h[q])) : Math.min(...dekat.map(q => P.l[q]));
-      const tx = Math.max(kiri + 11, Math.min(kanan - 11, x)), ty = atas ? Math.max(p.top + 15, yAt(ujung) - 4) : Math.min(p.top + p.h - 14, yAt(ujung) + 4);
+      const tx = Math.max(kiri + 11, Math.min(kanan - 11, x)), ty = atas ? Math.max(dasarBaris() + LABEL - 2, yAt(ujung) - 4) : Math.min(p.top + p.h - 14, yAt(ujung) + 4);
       ctx.textBaseline = atas ? 'bottom' : 'top'; ctx.strokeText(v.label, tx, ty); ctx.fillStyle = v.label[0] === 'H' ? HIJAU : MERAH; ctx.fillText(v.label, tx, ty);
     });
   },
-  /** Pita fase Wyckoff di tepi paling atas. */
-  atas({ ctx, xAt, jarak, a, b }) { if (!props.lapisan.fase) return; const B = baris.value; for (let k = Math.max(0, a - 1); k <= Math.min(B.length - 1, b + 1); k++) { const r = B[k].r; if (!r) continue; ctx.fillStyle = FASE[r.fase][0]; ctx.fillRect(xAt(k) - jarak / 2, 0, jarak + 0.6, 6); } },
+  /** Pita fase Wyckoff di tepi paling atas, dan titik redup di atas sumbu tanggal untuk hari yang data brokernya kosong. */
+  atas({ ctx, xAt, jarak, panel, a, b, T }) {
+    const B = baris.value, q = panel.at(-1), y = q.top + q.h - 3; ctx.fillStyle = T.muted; ctx.globalAlpha = 0.75; for (let k = a; k <= b; k++) if (B[k] && !B[k].r) { ctx.beginPath(); ctx.arc(xAt(k), y, 1.5, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
+    if (!props.lapisan.fase) return; for (let k = Math.max(0, a - 1); k <= Math.min(B.length - 1, b + 1); k++) { const r = B[k].r; if (!r) continue; ctx.fillStyle = FASE[r.fase][0]; ctx.fillRect(xAt(k) - jarak / 2, 0, jarak + 0.6, 6); }
+  },
 };
 
 const pasangLapisan = () => bagan.aturInds(Object.keys(DEF).map(k => ({ id: k, type: k, on: k === 'vol' || !!props.lapisan[k], color: LPM })));
@@ -145,7 +150,7 @@ onMounted(() => {
   let kali = 0; const coba = () => {
     if (!window.getTerminalChartTheme) { if (++kali > 40) gagal.value = true; else tunggu = setTimeout(coba, 250); return; }
     bagan = buatBagan(kanvas.value, {
-      ...kabar, def: DEF, hitung: x => seri.value[x.type], hias, ketukAwal: true, lapisanLuar: true, tinggiAwal: { int: 0.21, inv: 0.2 }, penuh: () => penuh.value,
+      ...kabar, def: DEF, hitung: x => seri.value[x.type], hias, ketukAwal: true, ruangAtas: () => dasarBaris() + (props.lapisan.dow ? LABEL + 4 : 4), lapisanLuar: true, tinggiAwal: { int: 0.21, inv: 0.2 }, penuh: () => penuh.value,
       onInfo: i => { info.value = i; }, onTata: (t, kn, kr) => { tata.value = t; sisi.value = [kn, kr]; }, onTinggi: t => { atur.panel = t; simpan(); }, onAwal: awal,
       onDraws: () => { if (kodeGambar) simpanGambar(kodeGambar, bagan.draws(), dataHarga.value.dates); },
     });

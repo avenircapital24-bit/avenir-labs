@@ -64,6 +64,13 @@ const kiriman = lebih => ({ symbol: 'UJIX', broker: null, nego: [], grup: [], re
   assert.ok(!/lompat/.test(grafik + baca('js/terminal/grafik/bagan.mjs')), 'hari kosong tidak boleh disambung garis');
   assert.ok(/blok\(x => !x\.r, 'transparent'/.test(grafik) && !/<rect/.test(svg), 'hari kosong tidak boleh diarsir');
   assert.ok(/'Data broker', 'kosong'/.test(grafik) && /ket: 'Garis dibiarkan putus/.test(grafik), 'alasan garis putus harus muncul saat ditahan');
+  assert.ok(/B\[k\] && !B\[k\]\.r\) \{ ctx\.beginPath\(\); ctx\.arc/.test(grafik) && /<circle v-for="d in kosong"/.test(svg), 'hari kosong ditandai titik kecil, supaya terlihat juga di rentang panjang');
+}
+
+/* Label struktur Dow tidak masuk ke baris harga: skala harga menyisakan ruang di atas, dan labelnya dijepit di bawah baris itu. */
+{
+  const baca = p => readFileSync(new URL('../resources/js/' + p, import.meta.url), 'utf8'), grafik = baca('Pages/AvenirTerminal/Partials/Flow/GrafikSmartMoney.vue');
+  assert.ok(/ruangAtas: \(\) => dasarBaris\(\) \+ \(props\.lapisan\.dow \? LABEL/.test(grafik) && /Math\.max\(dasarBaris\(\) \+ LABEL/.test(grafik) && /opsi\.ruangAtas/.test(baca('terminal/grafik/bagan.mjs')));
 }
 
 /* Grafiknya dibuka di sesi terakhir yang terbaca. */
@@ -141,10 +148,10 @@ assert.deepEqual([barAwal(true, 300), barAwal(false, 300), barAwal(true, 20)], [
   assert.equal(jepit('2026-12-25', h[0], h[2]), h[2]);
 }
 
-/* Satuan uang di seluruh Terminal: K ribu, M juta, B miliar, T triliun, dicek di tiap batasnya. */
-assert.deepEqual([0, 999, 1000, 999_499, 999_999, 1e6, 999.994e6, 999.996e6, 1e9, 999.999e9, 1e12, 1.5e15].map(v => satuan(v)), ['0', '999', '1 K', '999,5 K', '1 M', '1 M', '999,99 M', '1 B', '1 B', '1 T', '1 T', '1.500 T']);
-assert.deepEqual([-999, -1000, -25.4e6, -1e9, -2.345e12].map(v => satuan(v)), ['-999', '-1 K', '-25,4 M', '-1 B', '-2,35 T']);
-assert.deepEqual([satuan(null), satuan(NaN), satuan(-0.2), satuan(2e9, { tetap: true, sela: '' }), satuanMiliar(1234.5), satuanMiliar(0.5), satuanMiliar(null)], ['-', '-', '0', '2,00B', '1,23 T', '500 M', '-']);
+/* Satuan: menu Flow memakai K, M, B, T (ringkas, tanda); menu Terminal lain di Live tetap rb, jt, M, T (satuan). Dicek di tiap batasnya. */
+assert.deepEqual([0, 999, 1000, 999_499, 999_999, 1e6, 999.994e6, 999.996e6, 1e9, 999.999e9, 1e12, 1.5e15].map(v => satuan(v)), ['0', '999', '1 rb', '999,5 rb', '1 jt', '1 jt', '999,99 jt', '1 M', '1 M', '1 T', '1 T', '1.500 T']);
+assert.deepEqual([-999, -1000, -25.4e6, -1e9, -2.345e12].map(v => satuan(v)), ['-999', '-1 rb', '-25,4 jt', '-1 M', '-2,35 T']);
+assert.deepEqual([satuan(null), satuan(NaN), satuan(-0.2), satuan(2e9, { tetap: true, sela: '' }), satuanMiliar(1234.5), satuanMiliar(0.5), satuanMiliar(null)], ['-', '-', '0', '2,00M', '1,23 T', '500 jt', '-']);
 assert.deepEqual([999, 999.6, 1000, 999_500, 1e6, 999.5e6, 1e9, 1e12, -1000, -1e6, -1e9, -1e12].map(ringkas), ['999', '1,0K', '1,0K', '1,00M', '1,00M', '1,00B', '1,00B', '1,00T', '−1,0K', '−1,00M', '−1,00B', '−1,00T']);
 assert.deepEqual([950, 1500, 2.5e6, 116.4e9, -1.26e12, 999.96e6, null].map(ringkas), ['950', '1,5K', '2,50M', '116B', '−1,26T', '1,00B', '-']);
 assert.equal(tanda(2e9), '+2,00B'); assert.equal(harga(5950), '5.950'); assert.equal(harga(30.8), '30,8'); assert.equal(harga(84.04), '84'); assert.equal(persen(-0.141), '−14,1%'); assert.equal(poin(0.04), '+0,0');

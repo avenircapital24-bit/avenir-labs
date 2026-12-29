@@ -74,7 +74,7 @@ function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }
         <p><b>Kanan</b>: harga, lalu intensitas (kali lipat dari biasanya), lalu inventory dalam lot.</p>
         <h4>Memakai grafiknya</h4>
         <p>Geser untuk melihat ke belakang dan cubit untuk memperbesar. Tarik sumbu harga atau tanggal untuk merenggangkan. Tarik garis antarpanel untuk mengubah tingginya, atau tekan panah di judul panel untuk melipatnya. Tahan sebentar untuk membaca angka satu hari. Ketuk dua kali untuk kembali.</p>
-        <p>Garis yang putus berarti data brokernya kosong hari itu. Average cost juga putus selama inventory 0.</p>
+        <p>Garis yang putus, dengan titik kecil di atas tanggalnya, berarti data brokernya kosong hari itu. Average cost juga putus selama inventory 0.</p>
         <p>Pilihan lapisan, tinggi panel, dan gambar tersimpan di perangkat ini.</p>
         <h4>Warna</h4>
         <div><span v-for="[w, t, putus] in LEGENDA" :key="t"><em><i v-for="x in w" :key="x" :class="{ arsir: x === 'arsir', putus }" :style="x === 'arsir' ? null : { background: x, color: x }"></i></em>{{ t }}</span></div>

@@ -86,6 +86,9 @@ export function buatBagan(kanvas, opsi = {}) {
     S.yMin = Math.max(S.logY ? lo * 0.5 : 0, lo - t * (vol ? 0.24 : 0.07)); S.yMax = hi + t * (sempit() ? 0.12 : 0.1);
     if (S.logY) { const r = ln(hi) - ln(Math.max(lo, 1e-9)) || 0.02; S.yMin = lo * Math.exp(-r * (vol ? 0.24 : 0.07)); S.yMax = hi * Math.exp(r * 0.1); }
     if (S.type === 'columns' && !S.logY) S.yMin = Math.max(0, S.yMin);
+    // `ruangAtas` px dari tepi atas kanvas dibiarkan kosong untuk tulisan di sana, supaya tidak tertimpa candle dan labelnya
+    const r = Math.min(0.4, Math.max(0, ((opsi.ruangAtas?.() ?? 0) - p.top) / p.h));
+    if (r) S.yMax = Math.max(S.yMax, S.logY ? Math.exp(ln(hi) + (ln(hi) - ln(S.yMin)) * r / (1 - r)) : hi + (hi - S.yMin) * r / (1 - r));
     p.lo = S.yMin; p.hi = S.yMax;
   }
   function skalaPanel(p) {

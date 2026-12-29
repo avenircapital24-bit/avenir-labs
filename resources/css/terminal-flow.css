@@ -234,6 +234,7 @@ html[data-theme="light"] .flw{--flw-naik:#0b7f56;--flw-turun:#cf2f47;--flw-jaga:
 .flw-grafik .titik{stroke:var(--panel);stroke-width:1.5}
 .flw-grafik .angka{fill:var(--text-dim);font-size:9.5px;font-family:var(--font-sans)}
 .flw-grafik .angka.harga{fill:var(--flw-jaga)}
+.flw-grafik .hampa{fill:var(--text-dim);opacity:.75}
 .flw-grafik .nama{fill:var(--text-dim);font-size:10px;font-family:var(--font-sans)}
 .flw-nilai{position:absolute;top:10px;min-width:128px;padding:7px 9px;border:1px solid var(--border);border-radius:4px;background:var(--panel-alt);font-size:11px;line-height:1.55;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.28);z-index:2}
 .flw-nilai.kiri{left:4px}

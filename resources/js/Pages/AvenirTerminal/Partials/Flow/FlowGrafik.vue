@@ -119,7 +119,7 @@ const tandaTanggal = computed(() => {
   return r.reverse().filter(i => x(i) > KIRI.value + 18 || n.value < 3).map(i => ({ i, x: x(i), ujung: x(i) > ujung.value - 18, teks: tanggal(T[i], false) + (tahun ? ` ${T[i].slice(2, 4)}` : '') }));
 });
 
-/** Rentang tanpa data broker: garisnya putus, dan kalau cukup lebar diberi tulisan. */
+/** Rentang tanpa data broker: garisnya putus, ada titik redup di atas sumbu tanggal, dan kalau cukup lebar diberi tulisan. */
 const celah = computed(() => {
   const s = new Set(props.kosong), r = []; let a = null;
   props.tanggal.forEach((d, i) => { if (s.has(d)) { a ??= i; } else if (a !== null) { r.push([a, i - 1]); a = null; } });
@@ -169,6 +169,7 @@ function tuts(e) {
     @pointerdown="turun" @pointermove="gerak" @pointerup="naik" @pointercancel="akhir" @pointerleave="akhir"
     @contextmenu="menu" @keydown="tuts" @blur="lepas">
     <svg :width="lebar" :height="tinggi" aria-hidden="true">
+      <circle v-for="d in kosong" :key="'t' + d" :cx="x(props.tanggal.indexOf(d))" :cy="tinggi - BAWAH - 1" r="1.3" class="hampa" />
       <text v-for="t in celah" :key="'k' + t" :x="t" :y="tinggi - BAWAH - 6" text-anchor="middle" class="angka">data kosong</text>
       <g v-for="(p, i) in susunan" :key="i">
         <g v-for="g in p.garis" :key="g.v">
