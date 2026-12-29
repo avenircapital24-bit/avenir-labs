@@ -12,3 +12,5 @@ export function bacaLapisan() {
   try { const x = JSON.parse(localStorage.getItem(KUNCI)) ?? {}; return Object.fromEntries(Object.keys(AWAL).map(k => { const v = x[k] ?? (k.startsWith('ma') ? x.ma : undefined); return [k, typeof v === 'boolean' ? v : AWAL[k]]; })); } catch { return { ...AWAL }; }
 }
 export function simpanLapisan(x) { try { localStorage.setItem(KUNCI, JSON.stringify(x)); } catch { /* mode privat: pilihannya berlaku sampai halaman ditutup */ } }
+/** Banyak bar saat grafiknya dibuka atau diketuk dua kali. Sesi sebelumnya tinggal digeser. */
+export const barAwal = (sempit, banyak) => Math.min(sempit ? 45 : 90, banyak);

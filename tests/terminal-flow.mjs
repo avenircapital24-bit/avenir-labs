@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as H from '../resources/js/terminal/flow/hitung.mjs';
 import * as S from '../resources/js/terminal/flow/smart-money.mjs';
 import { teksSmartMoney } from '../resources/js/terminal/flow/teks-smart-money.mjs';
-import { KELOMPOK_LAPISAN, bacaLapisan } from '../resources/js/terminal/flow/lapisan.mjs';
+import { KELOMPOK_LAPISAN, bacaLapisan, barAwal } from '../resources/js/terminal/flow/lapisan.mjs';
 import { keBar, keTanggal } from '../resources/js/terminal/flow/gambar-sme.mjs';
 import { bacaTanggal, jepit, sesiPada } from '../resources/js/terminal/flow/tanggal.mjs';
 import { satuan, satuanMiliar } from '../resources/js/terminal/satuan.mjs';
@@ -55,6 +55,9 @@ const kiriman = lebih => ({ symbol: 'UJIX', broker: null, nego: [], grup: [], re
   assert.deepEqual([bacaLapisan().lpm, bacaLapisan().ma20], [true, false]);
   isi = JSON.stringify({ lpm: false, ma: true }); const x = bacaLapisan(); assert.deepEqual([x.lpm, x.ma20, x.ma60, x.int], [false, true, true, true]); delete globalThis.localStorage;
 }
+
+/* Grafiknya dibuka di sesi terakhir yang terbaca. */
+assert.deepEqual([barAwal(true, 300), barAwal(false, 300), barAwal(true, 20)], [45, 90, 20]);
 
 /* Gambar di Smart Money tetap di tanggalnya walau rentang yang dibuka berubah. */
 {

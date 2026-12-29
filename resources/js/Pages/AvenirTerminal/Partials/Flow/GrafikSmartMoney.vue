@@ -7,7 +7,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import { buatBagan, teksHarga, teksTanggal } from '@/terminal/grafik/bagan.mjs';
 import { FASE } from '@/terminal/flow/smart-money.mjs';
-import { KELOMPOK_LAPISAN } from '@/terminal/flow/lapisan.mjs';
+import { KELOMPOK_LAPISAN, barAwal } from '@/terminal/flow/lapisan.mjs';
 import { bacaGambar, simpanGambar } from '@/terminal/flow/gambar-sme.mjs';
 import { persenTanda, poin, rasio, ringkas, tanggal } from '@/terminal/flow/format.mjs';
 import AlatLukis from '../Teknikal/AlatLukis.vue';
@@ -58,8 +58,8 @@ const seri = computed(() => {
     vol: { bars: { data: dataHarga.value.vol } },
     ma20: garis(B.map(x => K.ma20[x.i]), MA20), ma60: garis(B.map(x => K.ma60[x.i]), MA60, { dash: [4, 3] }),
     avg: garis(modal, MODAL, { lompat }),
-    // yang dibaca bentuknya; angkanya ada di kotak nilai saat grafik ditahan
-    kohort: { lines: [{ data: asing, color: BIRU, w: 1.3, skala: 'bentuk', lompat }, { data: ritel, color: RITEL, w: 1.3, dash: [2, 2], skala: 'bentuk', lompat }] },
+    // yang dibaca bentuknya, keduanya mulai dari titik yang sama di tepi kiri grafik; angkanya ada di kotak nilai saat grafik ditahan
+    kohort: { lines: [{ data: asing, color: BIRU, w: 1.3, skala: 'bentuk', dariTepi: true, lompat }, { data: ritel, color: RITEL, w: 1.3, dash: [2, 2], skala: 'bentuk', dariTepi: true, lompat }] },
     lpm: garis(lpm.value, LPM, { w: 1.8, skala: 'kiri', nama: 'LPM', fmt: v => poin(v, 0), lompat }),
     int: {
       bars: { data: isi(r => (r.intensitas == null ? 0 : (r.hari === 'jual' ? -1 : 1) * Math.log2(1 + r.intensitas))), warna: isi(r => ({ beli: 'rgba(34,201,141,', jual: 'rgba(255,92,114,' }[r.hari] ?? 'rgba(150,156,168,') + (r.intensitas >= 1.5 ? '.9)' : '.4)')) },
@@ -100,7 +100,7 @@ const hias = {
 };
 
 const pasangLapisan = () => bagan.aturInds(Object.keys(DEF).map(k => ({ id: k, type: k, on: k === 'vol' || !!props.lapisan[k], color: LPM })));
-const awal = () => bagan.fit(baris.value.length - mulai.value);
+const awal = () => bagan.fit(barAwal(hp.value, baris.value.length - mulai.value));
 function pasang(rentangBaru = true) {
   if (!bagan) return; info.value = null; const D = dataHarga.value;
   bagan.setData(D, `${props.kode}|${D.dates.length}`); pasangLapisan(); bagan.setDraws(bacaGambar(props.kode, D.dates)); kodeGambar = props.kode;
@@ -144,7 +144,7 @@ onMounted(() => {
   let kali = 0; const coba = () => {
     if (!window.getTerminalChartTheme) { if (++kali > 40) gagal.value = true; else tunggu = setTimeout(coba, 250); return; }
     bagan = buatBagan(kanvas.value, {
-      ...kabar, def: DEF, hitung: x => seri.value[x.type], hias, ketukAwal: true, tinggiAwal: { int: 0.21, inv: 0.2 }, penuh: () => penuh.value,
+      ...kabar, def: DEF, hitung: x => seri.value[x.type], hias, ketukAwal: true, lapisanLuar: true, tinggiAwal: { int: 0.21, inv: 0.2 }, penuh: () => penuh.value,
       onInfo: i => { info.value = i; }, onTata: (t, kn, kr) => { tata.value = t; sisi.value = [kn, kr]; }, onTinggi: t => { atur.panel = t; simpan(); }, onAwal: awal,
       onDraws: () => { if (kodeGambar) simpanGambar(kodeGambar, bagan.draws(), dataHarga.value.dates); },
     });
