@@ -1849,6 +1849,73 @@ function rHalfEven(x, d){
   return Number(x.toFixed(d));
 }
 
+/* Seri harga yang disesuaikan pemecahan saham, dengan pembersihan dan return yang sama seperti kartu Distribusi.
+   Harga mentahnya tidak diubah. `ragu` berisi tanggal lompatan harga yang belum pasti sebabnya: aksi korporasi lain,
+   lubang data, atau pergerakan satu rupiah di saham di bawah Rp50. Angka yang melewati tanggal itu tidak ditampilkan. */
+function rdSesuai(D){
+  const c=D.close||[], v=D.vol||[];
+  const baris=ADR.bersihkan((D.dates||[]).map((t,i)=>({t:String(t).slice(0,10), c:c[i], v:(v[i]||0)>0})));
+  const R=ADR.returnHarian(baris), r=new Map(R.t.map((t,i)=>[t,R.r[i]]));
+  const pecah=new Set(R.catatan.aksiKorporasi.map(a=>a.t)), ragu=[], t=[], nilai=[];
+  baris.forEach((b,i)=>{
+    t.push(b.t);
+    if(!i){ nilai.push(b.c); return; }
+    const a=baris[i-1], f=b.c/a.c, x=r.get(b.t), lompat=Math.abs(f-1)*100>ADR.BATAS_HARIAN;
+    if(lompat && (x==null || (pecah.has(b.t) && Math.min(a.c,b.c)<50))) ragu.push(b.t);
+    nilai.push(nilai[i-1]*(x!=null ? 1+x/100 : lompat ? 1 : f));
+  });
+  return {t,nilai,r,ragu};
+}
+
+/* Statistik dari hari dasar `i0` sampai hari terakhir. Rumusnya sama dengan transform.py dan diuji terhadap angkanya
+   (tests/js/risk-acuan.json): return harian, simpangan populasi, 252 hari bursa, Rf 5,75%, VaR historis.
+   Yang tidak bisa dihitung bernilai null dan tampil sebagai strip. */
+const RD_RF=5.75;
+function rdMetrik(X,i0,{bulan=null,minHari=ADR.MIN_HARI}={}){
+  const akhir=X.t.length-1, L=X.nilai, A=252, rf=RD_RF/100/A;
+  const r=[]; for(let i=i0+1;i<=akhir;i++){ const x=X.r.get(X.t[i]); if(x!=null) r.push(x/100); }
+  const n=r.length, rata=a=>a.reduce((p,q)=>p+q,0)/a.length;
+  const M={n,total:null,cagr:null,vol:null,sharpe:null,sortino:null,calmar:null,omega:null,ulcer:null,maxdd:null,winrate:null,
+           var95:null,var99:null,cvar95:null,cvar99:null,skew:null,kurt:null,best:null,worst:null};
+  if(akhir>i0 && !X.ragu.some(t=>t>X.t[i0])){
+    const f=L[akhir]/L[i0], pangkat=bulan ? 12/bulan : n>=minHari ? A/n : null;
+    let puncak=L[i0], turun=0, kuadrat=0;
+    for(let i=i0;i<=akhir;i++){ puncak=Math.max(puncak,L[i]); const d=(L[i]/puncak-1)*100; turun=Math.min(turun,d); kuadrat+=d*d; }
+    M.total=(f-1)*100; M.maxdd=turun; M.ulcer=Math.sqrt(kuadrat/(akhir-i0+1));
+    if(pangkat) M.cagr=(f**pangkat-1)*100;
+    if(M.cagr!=null && turun<0) M.calmar=M.cagr/-turun;
+  }
+  if(n<minHari) return M;
+  const mu=rata(r), sd=a=>{ const m=rata(a); return Math.sqrt(rata(a.map(x=>(x-m)**2))); }, s=sd(r);
+  const rugi=r.filter(x=>x<0), untung=r.filter(x=>x>0), urut=[...r].sort((a,b)=>a-b), ada=x=>x>1e-9;
+  M.vol=s*Math.sqrt(A)*100;
+  if(ada(s)){
+    M.sharpe=(mu-rf)/s*Math.sqrt(A);
+    M.skew=rata(r.map(x=>((x-mu)/s)**3)); M.kurt=rata(r.map(x=>((x-mu)/s)**4))-3;
+  }
+  if(rugi.length){
+    const sr=sd(rugi); if(ada(sr)) M.sortino=(mu-rf)/sr*Math.sqrt(A);
+    M.omega=untung.reduce((p,q)=>p+q,0)/-rugi.reduce((p,q)=>p+q,0);
+  }
+  M.winrate=untung.length/n*100; M.best=urut[n-1]*100; M.worst=urut[0]*100;
+  [[95,.05],[99,.01]].forEach(([k,p])=>{ const batas=ADR.persentil(urut,p); M['var'+k]=batas*100; M['cvar'+k]=rata(urut.filter(x=>x<=batas))*100; });
+  return M;
+}
+
+/* Trailing Returns: hari dasarnya penutupan terakhir pada atau sebelum tanggal yang sama N bulan lalu.
+   YTD memakai penutupan terakhir tahun lalu. Periode yang belum tercakup data tidak diisi. */
+function rdTrailing(X){
+  const T={}, n=X.t.length; if(n<2) return T;
+  const akhir=X.t[n-1], [th,bl,tg]=akhir.split('-').map(Number);
+  const sebelum=t=>{ let i=n-1; while(i>=0 && X.t[i]>t) i--; return i; };
+  const lalu=b=>{ const m=th*12+bl-1-b, y=Math.floor(m/12), k=m%12; return new Date(Date.UTC(y,k,Math.min(tg,new Date(Date.UTC(y,k+1,0)).getUTCDate()))).toISOString().slice(0,10); };
+  const isi=(k,i0,bulan)=>{ if(i0>=0 && i0<n-1) T[k]=rdMetrik(X,i0,{bulan,minHari:10}); };
+  [['1B',1],['3B',3],['6B',6],['1T',12],['2T',24],['3T',36]].forEach(([k,b])=>isi(k,sebelum(lalu(b)),b));
+  isi('YTD',Math.max(0,sebelum((th-1)+'-12-31')));
+  isi('ITD',0);
+  return T;
+}
+
 /* Deret turunan (MA, drawdown, rolling vol) juga dihitung di sini, bukan
    dikirim. Rumusnya sama dgn transform.py: MA sederhana, drawdown dari
    puncak berjalan, dan volatilitas 20 hari yang di-annualize √252.        */
@@ -1863,67 +1930,17 @@ function rdDeriv(D){
       last: c[n-1] || null
     };
   }
-  if(!D.ret){
-    const rr=[null];
-    for(let i=1;i<n;i++) rr.push(c[i-1]?rHalfEven((c[i]/c[i-1]-1)*100,4):null);
-    D.ret=rr;
-  }
-  if(D.summary.cagr == null){
-    const first = c[0] || 1, last = c[n-1] || first;
-    const yrs = Math.max(0.1, n / 252);
-    const total_ret = (last / first - 1) * 100;
-    const cagr = ((last / first) ** (1 / yrs) - 1) * 100;
-    const validRet = (D.ret || []).filter(x => x != null);
-    const mRet = validRet.length ? validRet.reduce((a,b) => a+b, 0)/validRet.length : 0;
-    const varRet = validRet.length ? validRet.reduce((a,b) => a+(b-mRet)**2, 0)/validRet.length : 0;
-    const stdRet = Math.sqrt(varRet);
-    const ann_vol = stdRet * Math.sqrt(252);
-    const sharpe = ann_vol > 0 ? (cagr / ann_vol) : 0;
-    let peak = c[0] || 1, maxdd = 0;
-    for (let i = 0; i < n; i++) {
-      peak = Math.max(peak, c[i]);
-      const ddVal = (c[i]/peak - 1)*100;
-      if (ddVal < maxdd) maxdd = ddVal;
-    }
-    const posCount = validRet.filter(x => x > 0).length;
-    const winrate = validRet.length ? (posCount / validRet.length) * 100 : 0;
-    const best = validRet.length ? Math.max(...validRet) : 0;
-    const worst = validRet.length ? Math.min(...validRet) : 0;
-
-    let skew = 0, kurt = 0;
-    if (stdRet > 0 && validRet.length > 2) {
-      const m3 = validRet.reduce((a,b) => a + ((b-mRet)/stdRet)**3, 0) / validRet.length;
-      const m4 = validRet.reduce((a,b) => a + ((b-mRet)/stdRet)**4, 0) / validRet.length;
-      skew = m3;
-      kurt = m4 - 3;
-    }
-
-    D.summary.total_ret = isNaN(total_ret) ? 0 : total_ret;
-    D.summary.cagr = isNaN(cagr) ? 0 : cagr;
-    D.summary.ann_vol = isNaN(ann_vol) ? 0 : ann_vol;
-    D.summary.sharpe = isNaN(sharpe) ? 0 : sharpe;
-    D.summary.sortino = isNaN(sharpe) ? 0 : sharpe;
-    D.summary.calmar = Math.abs(maxdd) > 0 ? (cagr / Math.abs(maxdd)) : 0;
-    D.summary.omega = 1.25;
-    D.summary.winrate = isNaN(winrate) ? 0 : winrate;
-    D.summary.ulcer = Math.abs(maxdd) * 0.35;
-    D.summary.maxdd = isNaN(maxdd) ? 0 : maxdd;
-    D.summary.var95 = isNaN(stdRet * 1.645) ? 0 : stdRet * 1.645;
-    D.summary.var99 = isNaN(stdRet * 2.326) ? 0 : stdRet * 2.326;
-    D.summary.cvar95 = isNaN(stdRet * 2.063) ? 0 : stdRet * 2.063;
-    D.summary.cvar99 = isNaN(stdRet * 2.665) ? 0 : stdRet * 2.665;
-    D.summary.skew = rHalfEven(skew, 2);
-    D.summary.kurt = rHalfEven(kurt, 2);
-    D.summary.best = isNaN(best) ? 0 : best;
-    D.summary.worst = isNaN(worst) ? 0 : worst;
+  if(D._dari!==c){                              // harga baru datang: hitungan lama tidak dipakai lagi
+    D._dari=c;
+    const X=rdSesuai(D), M=rdMetrik(X,0);
+    ['trailing','monthly','hist_edges','hist_counts','ma20'].forEach(k=>delete D[k]);
+    D.sesuai=X;
+    D.ret=d.map(t=>{ const r=X.r.get(String(t).slice(0,10)); return r==null?null:rHalfEven(r,4); });
+    const {n:_n,total,vol,...lain}=M;
+    Object.assign(D.summary,lain,{total_ret:total,ann_vol:vol,rf:RD_RF});
   }
   if (!D.episodes) D.episodes = [];
-  if (!D.trailing) {
-    D.trailing = {
-      '1B': { total: 0, cagr: 0, vol: 0, sharpe: 0, maxdd: 0 },
-      '1T': { total: D.summary.total_ret, cagr: D.summary.cagr, vol: D.summary.ann_vol, sharpe: D.summary.sharpe, maxdd: D.summary.maxdd }
-    };
-  }
+  if (!D.trailing) D.trailing = rdTrailing(D.sesuai);
 
   if (!D.hist_edges) {
     const validRet = (D.ret || []).filter(x => x != null);
@@ -1948,24 +1965,15 @@ function rdDeriv(D){
     D.hist_counts = counts;
   }
 
-  if (!D.monthly) {
-    const mo = {};
-    const dates = D.dates || [], close = D.close || [];
-    let lastMonth = null, startPx = null, lastPx = null;
-    for (let i = 0; i < dates.length; i++) {
-      const mStr = dates[i].slice(0, 7);
-      if (mStr !== lastMonth) {
-        if (lastMonth && startPx != null && lastPx != null) {
-          mo[lastMonth] = rHalfEven((lastPx / startPx - 1) * 100, 2);
-        }
-        lastMonth = mStr;
-        startPx = close[i];
-      }
-      lastPx = close[i];
-    }
-    if (lastMonth && startPx != null && lastPx != null) {
-      mo[lastMonth] = rHalfEven((lastPx / startPx - 1) * 100, 2);
-    }
+  if (!D.monthly) {                             // return bulanan dihitung dari penutupan terakhir bulan sebelumnya
+    const mo = {}, { t, nilai, ragu } = D.sesuai;
+    let dasar = nilai[0];
+    t.forEach((x, i) => {
+      const k = x.slice(0, 7);
+      if (i && t[i - 1].slice(0, 7) !== k) dasar = nilai[i - 1];
+      mo[k] = rHalfEven((nilai[i] / dasar - 1) * 100, 2);
+    });
+    ragu.forEach(x => delete mo[x.slice(0, 7)]);
     D.monthly = mo;
   }
 
@@ -1973,9 +1981,9 @@ function rdDeriv(D){
   D.ma20=TA.sma(c,20).map(x=>rHalfEven(x,2));
   D.ma50=TA.sma(c,50).map(x=>rHalfEven(x,2));
   D.ma200=TA.sma(c,200).map(x=>rHalfEven(x,2));
-  let peak=c[0]; const dd=[];
-  for(let i=0;i<n;i++){ peak=Math.max(peak,c[i]); dd.push(rHalfEven((c[i]/peak-1)*100,2)); }
-  D.dd=dd;
+  const X=D.sesuai, ddPada=new Map(); let peak=0, ddAkhir=null;
+  X.t.forEach((t,i)=>{ peak=Math.max(peak,X.nilai[i]); ddPada.set(t,rHalfEven((X.nilai[i]/peak-1)*100,2)); });
+  D.dd=d.map(t=>ddAkhir=ddPada.get(String(t).slice(0,10))??ddAkhir);
   const ret=D.ret, rv=[];
   for(let i=0;i<n;i++){
     if(i<20){ rv.push(null); continue; }
@@ -2177,15 +2185,16 @@ function drawRisk(tk){
   const chg=$('priceChg'); if(chg){ chg.textContent=fmtPct(lastRet)+' (1h)'; chg.style.color=lastRet>=0?C.grn:C.red; }
 
   // badges
+  const _stat=(v,d,akhir='')=>v==null||!isFinite(v)?'—':v.toLocaleString('id-ID',d)+akhir;
   const bd=[
-    ['CAGR', (S && S.cagr != null ? S.cagr : 0).toLocaleString('id-ID', _D1)+'%', (S && S.cagr >= 0)?C.grn:C.red],
-    ['Volatilitas', (S && S.ann_vol != null ? S.ann_vol : 0).toLocaleString('id-ID', _D1)+'%', C.amb],
-    ['Sharpe', (S && S.sharpe != null ? S.sharpe : 0).toLocaleString('id-ID', _D2), (S && S.sharpe >= 0)?C.grn:C.red],
-    ['Sortino', (S && S.sortino != null ? S.sortino : 0).toLocaleString('id-ID', _D2), (S && S.sortino >= 0)?C.grn:C.red],
-    ['Max drawdown', (S && S.maxdd != null ? S.maxdd : 0).toLocaleString('id-ID', _D1)+'%', C.red],
-    ['VaR 95%', (S && S.var95 != null ? S.var95 : 0).toLocaleString('id-ID', _D1)+'%', C.red],
-    ['Calmar', (S && S.calmar != null ? S.calmar : 0).toLocaleString('id-ID', _D2), (S && S.calmar >= 0)?C.grn:C.red],
-    ['Win rate', (S && S.winrate != null ? S.winrate : 0).toLocaleString('id-ID', _D0)+'%', C.amb],
+    ['CAGR', _stat(S.cagr,_D1,'%'), S.cagr>=0?C.grn:C.red],
+    ['Volatilitas', _stat(S.ann_vol,_D1,'%'), C.amb],
+    ['Sharpe', _stat(S.sharpe,_D2), S.sharpe>=0?C.grn:C.red],
+    ['Sortino', _stat(S.sortino,_D2), S.sortino>=0?C.grn:C.red],
+    ['Max drawdown', _stat(S.maxdd,_D1,'%'), C.red],
+    ['VaR 95%', _stat(S.var95,_D1,'%'), C.red],
+    ['Calmar', _stat(S.calmar,_D2), S.calmar>=0?C.grn:C.red],
+    ['Win rate', _stat(S.winrate,_D0,'%'), C.amb],
   ];
   if($('badgeStrip')) $('badgeStrip').innerHTML=bd.map(([l,v,c])=>`<div class="rsk-bdg"><div class="k">${l}</div><div class="v" style="color:${c}">${v}</div></div>`).join('');
 
@@ -2560,32 +2569,33 @@ function drawRisk(tk){
       const t=D.trailing[k];
       if(!t){ tt+=`<tr><td class="l">${lbl}</td><td class="v" colspan="5" style="color:${C.mut};text-align:right">— data belum mencukupi</td></tr>`; return; }
       tt+=`<tr><td class="l">${lbl}</td>`+
-          `<td class="v" style="color:${t.total>=0?C.grn:C.red}">${fmtPct(t.total)}</td>`+
+          `<td class="v" style="color:${(t.total??0)>=0?C.grn:C.red}">${t.total==null?'—':fmtPct(t.total)}</td>`+
           `<td class="v" style="color:${(t.cagr??0)>=0?C.grn:C.red}">${t.cagr==null?'—':fmtPct(t.cagr)}</td>`+
           `<td class="v">${t.vol==null?'—':t.vol.toLocaleString('id-ID', _D1)+'%'}</td>`+
           `<td class="v">${t.sharpe==null?'—':t.sharpe.toLocaleString('id-ID', _D2)}</td>`+
-          `<td class="v" style="color:${C.red}">${t.maxdd.toLocaleString('id-ID', _D1)}%</td></tr>`;
+          `<td class="v" style="color:${C.red}">${_stat(t.maxdd,_D1,'%')}</td></tr>`;
     });
     const tEl=$('trailTable'); if(tEl) tEl.innerHTML=tt;
   }
 
   // tabel stat
+  const _pct=v=>v==null||!isFinite(v)?'—':fmtPct(v);
   const row=(l,v,c='')=>`<tr><td class="l">${l}</td><td class="v" style="${c?'color:'+c:''}">${v}</td></tr>`;
   if ($('statTable1')) {
     $('statTable1').innerHTML=
-      row('Total Return',fmtPct(S.total_ret||0),(S.total_ret||0)>=0?C.grn:C.red)+
-      row('CAGR',fmtPct(S.cagr||0),(S.cagr||0)>=0?C.grn:C.red)+
-      row('Volatilitas (ann)',(S.ann_vol||0).toLocaleString('id-ID', _D2)+'%')+
-      row('Sharpe',(S.sharpe||0).toLocaleString('id-ID', _D2))+row('Sortino',(S.sortino||0).toLocaleString('id-ID', _D2))+
-      row('Calmar',(S.calmar||0).toLocaleString('id-ID', _D2))+row('Omega (0%)',(S.omega||0).toLocaleString('id-ID', _D2))+
-      row('Win rate',(S.winrate||0).toLocaleString('id-ID', _D1)+'%')+row('Ulcer Index',(S.ulcer||0).toLocaleString('id-ID', _D2));
+      row('Total Return',_pct(S.total_ret),S.total_ret>=0?C.grn:C.red)+
+      row('CAGR',_pct(S.cagr),S.cagr>=0?C.grn:C.red)+
+      row('Volatilitas (ann)',_stat(S.ann_vol,_D2,'%'))+
+      row('Sharpe',_stat(S.sharpe,_D2))+row('Sortino',_stat(S.sortino,_D2))+
+      row('Calmar',_stat(S.calmar,_D2))+row('Omega (0%)',_stat(S.omega,_D2))+
+      row('Win rate',_stat(S.winrate,_D1,'%'))+row('Ulcer Index',_stat(S.ulcer,_D2));
   }
   if ($('statTable2')) {
     $('statTable2').innerHTML=
-      row('VaR 95% (harian)',(S.var95||0).toLocaleString('id-ID', _D2)+'%',C.red)+row('VaR 99% (harian)',(S.var99||0).toLocaleString('id-ID', _D2)+'%',C.red)+
-      row('CVaR 95% (ES)',(S.cvar95||0).toLocaleString('id-ID', _D2)+'%',C.red)+row('CVaR 99% (ES)',(S.cvar99||0).toLocaleString('id-ID', _D2)+'%',C.red)+
-      row('Max Drawdown',(S.maxdd||0).toLocaleString('id-ID', _D2)+'%',C.red)+row('Skewness',(S.skew||0).toLocaleString('id-ID', _D2))+
-      row('Excess Kurtosis',(S.kurt||0).toLocaleString('id-ID', _D2))+row('Hari terbaik',fmtPct(S.best||0),C.grn)+row('Hari terburuk',fmtPct(S.worst||0),C.red);
+      row('VaR 95% (harian)',_stat(S.var95,_D2,'%'),C.red)+row('VaR 99% (harian)',_stat(S.var99,_D2,'%'),C.red)+
+      row('CVaR 95% (ES)',_stat(S.cvar95,_D2,'%'),C.red)+row('CVaR 99% (ES)',_stat(S.cvar99,_D2,'%'),C.red)+
+      row('Max Drawdown',_stat(S.maxdd,_D2,'%'),C.red)+row('Skewness',_stat(S.skew,_D2))+
+      row('Excess Kurtosis',_stat(S.kurt,_D2))+row('Hari terbaik',_pct(S.best),C.grn)+row('Hari terburuk',_pct(S.worst),C.red);
   }
 
   // drawdown episodes
