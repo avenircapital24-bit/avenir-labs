@@ -98,7 +98,8 @@ class MarketSyncToDemoCommand extends Command
         }
 
         // 2. Backup Pra-Timpa untuk Rollback
-        $ts = date('Ymd_His') . '_' . substr(str_replace('.', '', (string) microtime(true)), -4);
+        $now = microtime(true);
+        $ts = sprintf('%s_%06d', date('Ymd_His', (int) $now), (int) (($now - floor($now)) * 1000000));
         $backupDir = "{$backupBase}/{$ts}";
         File::ensureDirectoryExists($backupDir);
 
@@ -127,8 +128,23 @@ class MarketSyncToDemoCommand extends Command
 
         try {
             // 3. Upsert OHLCV (stock_prices) & Foreign Flow (foreign_flow_daily) secara transaksional (anti-duplikasi)
-            $targetColsSp = array_flip(Schema::getColumnListing('stock_prices'));
-            unset($targetColsSp['id']);
+            $writableCols = function (string $table): array {
+                $cols = array_flip(Schema::getColumnListing($table));
+                unset($cols['id']);
+                if (DB::getDriverName() === 'mysql') {
+                    $gen = DB::table('information_schema.COLUMNS')
+                        ->whereRaw('TABLE_SCHEMA = DATABASE()')
+                        ->where('TABLE_NAME', $table)
+                        ->where('EXTRA', 'like', '%GENERATED%')
+                        ->pluck('COLUMN_NAME');
+                    foreach ($gen as $g) {
+                        unset($cols[$g]);
+                    }
+                }
+                return $cols;
+            };
+
+            $targetColsSp = $writableCols('stock_prices');
 
             $srcPrices = DB::connection($srcConnName)->table($srcTable('stock_prices'))
                 ->where('date', '>=', $sinceDate)
@@ -142,15 +158,14 @@ class MarketSyncToDemoCommand extends Command
                 $spRows[] = $arr;
             }
 
-            DB::transaction(function () use ($spRows, $targetColsSp, $srcConnName, $srcTable, $sinceDate) {
+            DB::transaction(function () use ($spRows, $targetColsSp, $srcConnName, $srcTable, $sinceDate, $writableCols) {
                 $updateCols = array_values(array_diff(array_keys($targetColsSp), ['kode', 'date', 'created_at']));
                 foreach (array_chunk($spRows, 500) as $chunk) {
                     DB::table('stock_prices')->upsert($chunk, ['kode', 'date'], $updateCols);
                 }
 
                 if (Schema::hasTable('foreign_flow_daily')) {
-                    $targetColsFf = array_flip(Schema::getColumnListing('foreign_flow_daily'));
-                    unset($targetColsFf['id']);
+                    $targetColsFf = $writableCols('foreign_flow_daily');
                     $srcFf = DB::connection($srcConnName)->table($srcTable('foreign_flow_daily'))
                         ->where('date', '>=', $sinceDate)
                         ->get();

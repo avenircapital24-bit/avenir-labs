@@ -28,12 +28,28 @@ class MarketSyncRollbackCommand extends Command
         $sinceDate = $manifest['since_date'] ?? null;
 
         DB::transaction(function () use ($backupDir, $sinceDate) {
+            $genCols = function (string $table): array {
+                if (DB::getDriverName() !== 'mysql') {
+                    return [];
+                }
+                return DB::table('information_schema.COLUMNS')
+                    ->whereRaw('TABLE_SCHEMA = DATABASE()')
+                    ->where('TABLE_NAME', $table)
+                    ->where('EXTRA', 'like', '%GENERATED%')
+                    ->pluck('COLUMN_NAME')
+                    ->all();
+            };
+
             if ($sinceDate && is_file("{$backupDir}/stock_prices.json")) {
                 $rows = json_decode((string) file_get_contents("{$backupDir}/stock_prices.json"), true) ?: [];
+                $skip = $genCols('stock_prices');
                 DB::table('stock_prices')->where('date', '>=', $sinceDate)->delete();
                 foreach (array_chunk($rows, 500) as $chunk) {
-                    $clean = array_map(function ($r) {
+                    $clean = array_map(function ($r) use ($skip) {
                         unset($r['id']);
+                        foreach ($skip as $s) {
+                            unset($r[$s]);
+                        }
                         return $r;
                     }, $chunk);
                     DB::table('stock_prices')->insert($clean);
@@ -42,10 +58,14 @@ class MarketSyncRollbackCommand extends Command
 
             if ($sinceDate && Schema::hasTable('foreign_flow_daily') && is_file("{$backupDir}/foreign_flow_daily.json")) {
                 $rows = json_decode((string) file_get_contents("{$backupDir}/foreign_flow_daily.json"), true) ?: [];
+                $skip = $genCols('foreign_flow_daily');
                 DB::table('foreign_flow_daily')->where('date', '>=', $sinceDate)->delete();
                 foreach (array_chunk($rows, 500) as $chunk) {
-                    $clean = array_map(function ($r) {
+                    $clean = array_map(function ($r) use ($skip) {
                         unset($r['id']);
+                        foreach ($skip as $s) {
+                            unset($r[$s]);
+                        }
                         return $r;
                     }, $chunk);
                     DB::table('foreign_flow_daily')->insert($clean);
