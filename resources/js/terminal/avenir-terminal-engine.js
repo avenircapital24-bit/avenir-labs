@@ -12232,25 +12232,20 @@ function _skComputeLayout(m, o, savedPos) {
   const L = m.L.map(l => l.slice());
   const by = {}; N.forEach(x => { by[x.id] = x; });
   const nc = Math.max(...N.map(x => x.c)) + 1;
-  // Kolom yang ramai (bank bisa 8 pos sekolom) dirapatkan supaya tetap muat dan terbaca
-  const ramai = Math.max(...Array.from({ length: nc }, (_, c) => N.filter(x => x.c === c).length)), fmt = m.fmt || _skFmt;
-  const fs = o.fs, nw = 10 * o.nwk, gap = (o.gap ?? (ramai > 7 ? 6 : ramai > 5 ? 12 : 22)) * fs, lab = (ramai > 7 ? 35 : 40) * fs, pad = (o.pad ?? 22) * fs;
+  const fmt = m.fmt || _skFmt, { fs, nw, sela } = o, gap = o.gap * fs, pad = o.pad * fs;
   const ins = {}, outs = {};
   L.forEach(l => { (outs[l[0]] = outs[l[0]] || []).push(l); (ins[l[1]] = ins[l[1]] || []).push(l); });
-  // Nama panjang dipecah dua baris, tidak dipotong
-  const baris = (x) => {
-    if (o.atas) { let n = o.maks, b = _skBaris(x.l, n); while (b.length > 3 && n < 40) b = _skBaris(x.l, n += 2); return b; }
-    return _skBaris(x.l, o.maks || 28);
-  };
+  // Nama panjang dipecah sampai tiga baris, tidak dipotong
+  const baris = (x) => { let n = o.maks, b = _skBaris(x.l, n); while (b.length > 3 && n < 40) b = _skBaris(x.l, n += 2); return b; };
   const tw = (x) => Math.max(Math.max(...baris(x).map(t => t.length)) * 7.2, fmt(x.v, x.signed).length * 6.6) * fs;
 
   const { main, isM } = _skNodeUtama(N, ins, outs, nc);
 
   const maxV = Math.max(...N.map(x => x.v));
   const k = o.k / maxV;
-  // Susunan HP (o.atas): label node yang masih mengalir ditulis di atas batangnya, label ujung di kanan batangnya
-  const tLabel = (x) => (baris(x).length * 13.5 + 14) * fs, diAtas = (x) => !!o.atas && !!outs[x.id];
-  const slot = (x) => { const h = Math.max(x.v * k, 1.5); if (o.atas) return diAtas(x) ? h + tLabel(x) + 3 : Math.max(h, tLabel(x)); const l = lab + (baris(x).length - 1) * 14 * fs; return h < l ? l : h; };
+  // Label node yang masih mengalir ditulis di atas batangnya, label ujung di kanan batangnya
+  const tLabel = (x) => (baris(x).length * 13.5 + 14) * fs, diAtas = (x) => !!outs[x.id];
+  const slot = (x) => { const h = Math.max(x.v * k, 1.5); return diAtas(x) ? h + tLabel(x) + sela : Math.max(h, tLabel(x)); };
   // Ruang label di atas dan di bawah batang
   const naik = (x) => diAtas(x) ? slot(x) - x.h : (slot(x) - x.h) / 2, turun = (x) => diAtas(x) ? 0 : (slot(x) - x.h) / 2;
   N.forEach(x => { x.h = Math.max(x.v * k, 1.5); x.x = null; });
@@ -12261,7 +12256,7 @@ function _skComputeLayout(m, o, savedPos) {
   });
   const first = main.findIndex(x => x);
   const M0 = main[first];
-  if (M0) M0.y = o.atas ? Math.max(0, (y0 - gap - M0.h) / 2) : 0;
+  if (M0) M0.y = Math.max(0, (y0 - gap - M0.h) / 2);
 
   for (let c = first + 1; c < nc; c++) {
     const M = main[c], P = main[c - 1];
@@ -12270,7 +12265,7 @@ function _skComputeLayout(m, o, savedPos) {
     const costs = po.filter(l => !isM[l[1]] && by[l[1]].k === "c").map(l => by[l[1]]).sort((a, b) => a.o - b.o);
     const cOut = costs.reduce((a, x) => a + x.v, 0);
     M.y = P.y + Math.min(cOut, P.v) * k;
-    let cur = M.y - gap - (o.atas ? naik(M) : 0);
+    let cur = M.y - gap - naik(M);
     for (let i = costs.length - 1; i >= 0; i--) {
       const x = costs[i], sl = slot(x);
       cur -= sl; x.y = cur + naik(x); cur -= gap;
@@ -12279,9 +12274,7 @@ function _skComputeLayout(m, o, savedPos) {
     let cy = M.y + M.h + gap;
     side.forEach(x => { x.y = cy + naik(x); cy += slot(x) + gap; });
     const inf = (ins[M.id] || []).filter(l => !isM[l[0]]).map(l => by[l[0]]).sort((a, b) => a.o - b.o);
-    // Label sumber melebar ke kiri, jadi dijaga tidak menimpa label node utama dua kolom sebelumnya
-    const PP = main[c - 2];
-    let iy = Math.max(P.y + P.h, o.atas ? 0 : M.y + M.h, PP && PP.y != null && !o.atas ? PP.y + PP.h / 2 + 24 * fs : 0) + gap * 1.6;
+    let iy = P.y + P.h + gap * 1.6;
     inf.forEach(x => { x.y = iy + naik(x); iy += slot(x) + gap; });
   }
 
@@ -12305,16 +12298,13 @@ function _skComputeLayout(m, o, savedPos) {
   });
   N.forEach(x => { x.y += pad - minY; });
   const H = Math.round(maxY - minY + 2 * pad);
-  let ml = 12 + Math.max(...N.filter(x => x.c === 0 && !ins[x.id] && !isM[x.id]).map(tw).concat([0]));
-  const mr = 14 + Math.max(...N.filter(x => x.c === nc - 1).map(tw));
-  if (!N.some(x => x.c === 0 && !isM[x.id])) ml = 12;
-  // Susunan HP: tiap kolom selebar labelnya sendiri, ditambah ruang belok supaya aliran tidak pernah melewati tulisan
-  const kolX = [10];
-  if (o.atas) for (let c = 0; c < nc; c++) kolX.push(kolX[c] + nw + Math.max(24, ...N.filter(x => x.c === c).map(x => diAtas(x) ? tw(x) - nw + 4 : tw(x) + 8)) + (c < nc - 1 ? o.atas : 4));
-  const W = o.atas ? Math.round(kolX[nc]) : o.W;
-  const X = (c) => o.atas ? kolX[c] : ml + c * (W - ml - mr - nw) / Math.max(nc - 1, 1);
+  // Tiap kolom selebar labelnya sendiri, ditambah ruang belok supaya aliran tidak pernah melewati tulisan. Layar yang lebih lebar dibagi rata ke semua kolom.
+  const lebar = Array.from({ length: nc }, (_, c) => nw + Math.max(24, ...N.filter(x => x.c === c).map(x => diAtas(x) ? tw(x) - nw + 6 : tw(x) + sela + 6)) + (c < nc - 1 ? o.atas : 4));
+  const lega = Math.max(0, (o.lebar || 0) - 10 - lebar.reduce((a, b) => a + b, 0)) / Math.max(nc - 1, 1), kolX = [10];
+  lebar.forEach((l, c) => kolX.push(kolX[c] + l + (c < nc - 1 ? lega : 0)));
+  const W = Math.round(kolX[nc]);
   N.forEach(x => {
-    x.x = X(x.c);
+    x.x = kolX[x.c];
     if (savedPos && savedPos[x.id]) {
       x.x = Number(savedPos[x.id].x) || x.x;
       x.y = Number(savedPos[x.id].y) || x.y;
@@ -12323,7 +12313,7 @@ function _skComputeLayout(m, o, savedPos) {
 
   const revNode = by["rev"] || N.find(x => /pendapatan|revenue/i.test(x.l)) || N[0];
   const revBase = m.ukuran || (revNode ? Math.max(revNode.v, 1) : 1);
-  return { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, baris, atas: o.atas || 0, revBase, fmt, dasar: m.dasar || 'pendapatan', lembar: m.lembar };
+  return { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, baris, atas: o.atas + lega * .5, sela, revBase, fmt, dasar: m.dasar || 'pendapatan', lembar: m.lembar };
 }
 
 function _skWarnaAliran(a, b) {
@@ -12332,8 +12322,9 @@ function _skWarnaAliran(a, b) {
   return b.utama && a.k === 'p' ? 'rgba(95,174,75,.34)' : 'rgba(224,71,95,.35)';
 }
 
-function _skBuildSvgMarkup(layout, isDark) {
-  const { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, baris, atas, fmt } = layout;
+/* Bentuk tiap garis aliran dari posisi node saat ini. */
+function _skGaris(layout) {
+  const { L, by, ins, outs, k, nw, atas } = layout;
   // Aliran yang habis di tengah jalan (pendapatan yang hanya mengecilkan rugi) lebarnya beda di dua ujung: l[3] di asal, l[4] di tujuan
   const tebal = (l, i) => Math.max((l[i] ?? l[2]) * k, l[i] === 0 ? 0 : 1.5);
   Object.keys(outs).forEach(id => {
@@ -12344,63 +12335,41 @@ function _skBuildSvgMarkup(layout, isDark) {
     let q = 0;
     ins[id].sort((a, b) => by[a[0]].y - by[b[0]].y).forEach(l => { l.ty = by[id].y + q; q += (l[4] ?? l[2]) * k; });
   });
+  return L.map(l => {
+    const a = by[l[0]], b = by[l[1]], w = tebal(l, 3), w1 = tebal(l, 4), x0 = a.x + nw, x1 = b.x, xb = Math.max(x0, x1 - atas), cx = (xb + x1) / 2;
+    return { a, b, w, v: l[2], d: `M${x0},${l.sy} L${xb},${l.sy} C${cx},${l.sy} ${cx},${l.ty} ${x1},${l.ty} L${x1},${l.ty + w1} C${cx},${l.ty + w1} ${cx},${l.sy + w} ${xb},${l.sy + w} L${x0},${l.sy + w} Z` };
+  });
+}
 
+function _skBuildSvgMarkup(layout, isDark) {
+  const { N, outs, W, H, nw, fs, tw, baris, sela, fmt } = layout;
   const txtMain = isDark ? "#E8F2EB" : "#0F172A";
   const txtSub = isDark ? "#A3BBAE" : "#475569";
   const txtLoss = isDark ? "#F28B9C" : "#DC2626";
-  const pillBg = isDark ? "rgba(7,14,11,.84)" : "rgba(255,255,255,.92)";
 
-  let paths = "";
-  L.forEach(l => {
-    const a = by[l[0]], b = by[l[1]], w = tebal(l, 3), w1 = tebal(l, 4), x0 = a.x + nw, x1 = b.x, xb = atas ? Math.max(x0, x1 - atas) : x0, dx = x1 - xb, cx0 = xb + dx * (atas ? .5 : .58), cx1 = x1 - dx * (atas ? .5 : .58);
+  const paths = _skGaris(layout).map(({ a, b, w, v, d }) => {
     const col = _skWarnaAliran(a, b);
-    paths += `<path class="sk-lnk" data-src="${a.id}" data-tgt="${b.id}" data-label="${_skEsc(a.l)} → ${_skEsc(b.l)}" data-val="${l[2]}" d="M${x0},${l.sy} ${atas ? `L${xb},${l.sy} ` : ''}C${cx0},${l.sy} ${cx1},${l.ty} ${x1},${l.ty} L${x1},${l.ty + w1} C${cx1},${l.ty + w1} ${cx0},${l.sy + w} ${xb},${l.sy + w} ${atas ? `L${x0},${l.sy + w} ` : ''}Z" fill="${col}"${atas && w < 3 ? ` stroke="${col}" stroke-width=".5"` : ''}/>`;
-  });
+    return `<path class="sk-lnk" data-src="${a.id}" data-tgt="${b.id}" data-label="${_skEsc(a.l)} → ${_skEsc(b.l)}" data-val="${v}" d="${d}" fill="${col}"${w < 3 ? ` stroke="${col}" stroke-width=".5"` : ''}/>`;
+  }).join('');
 
   let nodes = "";
   N.forEach(x => {
-    const cy = x.y + x.h / 2, sink = !outs[x.id], src = !ins[x.id], F1 = 12.5 * fs, F2 = 12 * fs;
-    let lx, anc;
-    if (src && !isM[x.id]) { lx = x.x - 8; anc = "end"; }
-    else { lx = x.x + nw + 8; anc = "start"; }
+    const ujung = !outs[x.id], F1 = 12.5 * fs, F2 = 12 * fs, br = 13.5 * fs, nama = baris(x), naik = (nama.length - 1) * br;
     const isStrongLoss = x.k === "c" && (x.signed < 0 || /defisit|rugi/i.test(x.l));
     const fillNode = isStrongLoss ? "#DC2626" : (x.k === "c" ? "#E0475F" : "#5FAE4B");
-    let pill = "";
-    const nama = baris(x), br = (atas ? 13.5 : 14) * fs, naik = (nama.length - 1) * br, turun = naik / 2;
     // Garis dasar baris pertama nama dan garis dasar angkanya
-    let yNama = cy - 3 * fs - turun, yNilai = cy + 13 * fs + turun;
-    if (atas) {
-      if (!sink) { lx = x.x; anc = "start"; yNilai = x.y - 5 * fs; } else { lx = x.x + nw + 6 * fs; yNilai = cy + 11 * fs + turun; }
-      yNama = yNilai - naik - 14 * fs;
-    }
-    const hitW = tw(x) + 14 * fs;
-    const hitX = anc === "end" ? (lx - hitW + 6 * fs) : (lx - 6 * fs);
-    const hitBox = `<rect x="${hitX}" y="${atas ? yNama - 11 * fs : cy - 20 * fs - turun}" width="${hitW}" height="${(atas ? 28 : 42) * fs + naik}" fill="transparent"/>`;
-    if (isM[x.id] && !sink && !atas) {
-      pill = `<rect x="${lx - 6 * fs}" y="${cy - 18 * fs - turun}" width="${tw(x) + 12 * fs}" height="${38 * fs + naik}" rx="${5 * fs}" fill="${pillBg}"/>`;
-    }
+    const lx = ujung ? x.x + nw + sela : x.x, yNilai = ujung ? x.y + x.h / 2 + 11 * fs + naik / 2 : x.y - sela, yNama = yNilai - naik - 14 * fs;
+    // Daerah sentuh: tulisan dan batangnya, batang tipis dilebarkan supaya mudah dipegang
+    const hitBox = `<rect x="${lx - 6 * fs}" y="${yNama - 11 * fs}" width="${tw(x) + 12 * fs}" height="${28 * fs + naik}" fill="transparent"/><rect x="${x.x - 9}" y="${x.y - 9}" width="${nw + 18}" height="${x.h + 18}" fill="transparent"/>`;
     nodes += `<g class="sk-node-grp" data-id="${x.id}" data-val="${x.signed != null ? x.signed : x.v}" style="cursor:grab">
       <rect class="sk-node" x="${x.x}" y="${x.y}" width="${nw}" height="${x.h}" rx="3" ry="3" fill="${fillNode}"/>
       ${hitBox}
-      ${pill}
-      <text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:${txtMain};font-family:Inter,Arial,sans-serif" x="${lx}" y="${yNama}" text-anchor="${anc}">${nama.map((t, n) => n ? `<tspan x="${lx}" dy="${br}">${_skEsc(t)}</tspan>` : _skEsc(t)).join(' ')}</text>
-      <text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? txtLoss : txtSub};font-family:Inter,Arial,sans-serif" x="${lx}" y="${yNilai}" text-anchor="${anc}">${fmt(x.v, x.signed)}</text>
+      <text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:${txtMain};font-family:Inter,Arial,sans-serif" x="${lx}" y="${yNama}">${nama.map((t, n) => n ? `<tspan x="${lx}" dy="${br}">${_skEsc(t)}</tspan>` : _skEsc(t)).join(' ')}</text>
+      <text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? txtLoss : txtSub};font-family:Inter,Arial,sans-serif" x="${lx}" y="${yNilai}">${fmt(x.v, x.signed)}</text>
     </g>`;
   });
 
   return { paths, nodes, W, H };
-}
-
-function _skRenderSvg(m, o) {
-  const isDark = !document.documentElement.classList.contains('light') && (document.documentElement.classList.contains('dark') || getComputedStyle(document.body).backgroundColor !== 'rgb(255, 255, 255)');
-  const layout = _skComputeLayout(m, o, null);
-  const { paths, nodes, W, H } = _skBuildSvgMarkup(layout, isDark);
-  return `<svg class="sk-svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%;height:auto;display:block" role="img" aria-label="Diagram arus laba rugi"><g class="sk-vp">${paths}${nodes}</g></svg>`;
-}
-
-function _skFull(m) {
-  const nc = Math.max(...m.N.map(x => x.c)) + 1;
-  return _skRenderSvg(m, { W: nc > 4 ? 1520 : 1220, k: 360, fs: 1, nwk: 1 });
 }
 
 /* Tinggi layar HP yang benar-benar terlihat: di bawah pilihan emiten yang menempel dan di atas menu bawah. */
@@ -12410,20 +12379,28 @@ function _skRuangHp() {
   return tinggi - (cari ? (parseFloat(cari.c.top) || 0) + cari.e.offsetHeight : 0) - (nav ? nav.e.offsetHeight + (parseFloat(nav.c.bottom) || 0) : 0);
 }
 
-/* Diagram HP. Aliran lurus sepanjang tulisan lalu baru berbelok (_SK_BELOK), jadi garis tidak melewati label.
-   Huruf nama 9,25px. Yang paling longgar didahulukan, lalu dirapatkan sampai tingginya muat satu layar. */
-const _SK_BELOK = 46, _SK_FS_HP = 0.74;
-function _skLayoutHp(m, tinggi, ringkas) {
-  const batas = Math.max(tinggi, 240);
+/* Aliran lurus sepanjang tulisan lalu baru berbelok (atas), jadi garis tidak melewati label. Yang paling longgar didahulukan, lalu dirapatkan sampai muat tinggi layar.
+   HP: huruf nama 9,25px, digulir ke samping. Ringkas di HP harus muat selebar layar. Desktop: muat selebar kartu, hurufnya paling besar 12,5px. */
+const _SK_SUSUNAN = {
+  hp: { fs: 0.74, nw: 8, atas: 72, sela: 8, pad: 8, maks: [16, 20, 26], rapat: [[190, 16], [160, 13], [130, 10], [105, 8], [80, 6], [60, 5]] },
+  ringkas: { fs: 0.74, nw: 8, atas: 22, sela: 6, pad: 8, maks: [11], rapat: [[190, 16], [160, 13], [130, 10], [105, 8]] },
+  desktop: { fs: 1, nw: 10, atas: 60, sela: 9, pad: 12, maks: [16, 20], rapat: [[360, 24], [310, 20], [260, 16], [215, 12], [175, 8]] },
+};
+function _skSusun(m, jenis, tinggi, lebar) {
+  const { maks: semuaMaks, rapat, ...dasar } = _SK_SUSUNAN[jenis];
   let pilih = null;
-  // Ringkas harus muat selebar layar, jadi kolomnya lebih sempit
-  for (const maks of ringkas ? [11] : [16, 20, 26]) for (const [k, gap] of [[190, 16], [160, 13], [130, 10], [105, 8], [80, 6], [60, 5]]) {
-    const o = { k, gap, maks, atas: ringkas ? 22 : _SK_BELOK, pad: 8, fs: _SK_FS_HP, nwk: 0.8 }, l = _skComputeLayout(m, o, null);
-    if (l.H <= batas) return { o, l };
+  for (const maks of semuaMaks) for (const [k, gap] of rapat) {
+    const o = { ...dasar, k, gap, maks, lebar }, l = _skComputeLayout(m, o, null);
+    // Di desktop diagram yang lebih lebar dari kartunya diperkecil, jadi tingginya ikut mengecil
+    if (l.H * (lebar ? Math.min(1, lebar / l.W) : 1) <= tinggi) return { o, l };
     if (!pilih || l.H < pilih.l.H) pilih = { o, l };
   }
   return pilih;
 }
+
+// Susunan yang digeser pengguna, diingat per emiten, periode, dan tampilan selama halaman terbuka. Simpan menaruhnya di perangkat.
+const _skGeseran = new Map();
+let _skPetunjuk = false;
 
 // Perbesaran kanvas di HP, dipakai lagi waktu ganti emiten atau periode selama halaman terbuka. null = ukuran awal.
 const _skSkalaHp = {};
@@ -12436,15 +12413,17 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   // Di HP arahnya sama dengan desktop, dari kiri ke kanan. Kanvasnya lebih lebar dari layar supaya hurufnya terbaca, jadi digeser ke samping.
   // Ringkas menggabung tahap dan langsung muat selebar layar.
   const padat = isMobile && !!m.padat, nc = Math.max(...m.N.map(x => x.c)) + 1;
-  const lsKey = 'avn_sankey_layout_' + (code || 'DEFAULT') + (isMobile ? '_hp_lega' : '');
+  const lsKey = ['avn_sankey_susunan', code || 'DEFAULT', isMobile ? 'hp' : 'desktop', FCH.snkB, _skViewMode].join('_');
+  const kunciGeser = lsKey;
   // Tinggi HP sementara; Detail di kartu disetel ulang di bawah begitu tinggi kartunya diketahui
-  let baseOpts = isMobile ? _skLayoutHp(m, opts.isFullscreen ? window.innerHeight - 190 : 400, padat).o
-    : { W: nc > 8 ? 1840 : nc > 7 ? 1640 : nc > 4 ? 1520 : 1220, k: 360, fs: 1, nwk: 1, maks: nc > 7 ? 20 : 28 };
+  const susun = tinggi => isMobile ? _skSusun(m, padat ? 'ringkas' : 'hp', tinggi) : _skSusun(m, 'desktop', tinggi, opts.isFullscreen ? window.innerWidth - 20 : container.clientWidth || 1200);
+  let baseOpts = susun(opts.isFullscreen ? window.innerHeight - (isMobile ? 190 : 110) : isMobile ? 400 : 640).o;
   let savedPos = null;
   try { savedPos = JSON.parse(localStorage.getItem(lsKey) || 'null'); } catch (e) {}
+  if (_skGeseran.has(kunciGeser)) savedPos = { ...savedPos, ..._skGeseran.get(kunciGeser) };
   let layout = _skComputeLayout(m, baseOpts, savedPos);
-  // Di HP posisinya dikunci dulu supaya usapan tidak memindah node.
-  let locked = isMobile;
+  // Mouse langsung menggeser node. Di layar sentuh nodenya ditahan dulu, jadi usapan biasa tetap menggulir.
+  let locked = false;
   let tx = 0, ty = 0, scale = 1, awal = 1, kanvas = 1;
 
   const tbBg = isDark ? 'rgba(13,22,17,0.92)' : 'rgba(248,250,252,0.95)';
@@ -12474,7 +12453,9 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
         <span class="sk-zoom-pct" style="font-size:12px;font-weight:600;color:${tbTx};min-width:42px;text-align:center;border-left:1px solid ${tbBr};border-right:1px solid ${tbBr};line-height:32px;">100%</span>
         <button type="button" data-act="zoom-in" aria-label="Perbesar" style="width:36px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${tbTx};font-size:15px;font-weight:600;cursor:pointer;">＋</button>
       </div>
-      <button type="button" data-act="fit" style="height:34px;padding:0 10px;margin-right:auto;border:1px solid ${tbBr};border-radius:9px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;">Lihat utuh</button>
+      <button type="button" data-act="fit" style="height:34px;padding:0 10px;border:1px solid ${tbBr};border-radius:9px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;">Lihat utuh</button>
+      <button type="button" data-act="balik" data-tampil="inline-flex" aria-label="Kembalikan susunan node" title="Kembalikan susunan" style="${ikonCss}display:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <span style="margin-right:auto"></span>
       ${opts.isFullscreen ? '' : `<button type="button" data-act="full" aria-label="Layar penuh" style="${ikonCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>`}
       <button type="button" data-act="menu" aria-label="Pengaturan grafik" style="${ikonCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     </div>
@@ -12488,9 +12469,9 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
           <button type="button" data-act="zoom-in" style="${btnCss}">＋</button>
           <button type="button" data-act="fit" style="${btnCss}">Paskan</button>
           <button type="button" data-act="auto" style="${btnCss}">Tata letak otomatis</button>
-          <button type="button" data-act="reset" style="${btnCss}">Reset</button>
+          <button type="button" data-act="reset" style="${btnCss}">Kembalikan susunan</button>
           <button type="button" data-act="save" style="${btnCss}">Simpan</button>
-          <button type="button" data-act="lock" style="${btnCss}">🔓 Buka kunci</button>
+          <button type="button" data-act="lock" style="${btnCss}">Kunci node</button>
           <span style="display:inline-flex;gap:2px;margin-left:4px;padding-left:6px;border-left:1px solid ${tbBr}">
             <button type="button" data-act="mode-detailed" style="${_skViewMode === 'detailed' ? modeOnCss : btnCss}">Detail</button>
             <button type="button" data-act="mode-compact" style="${_skViewMode === 'compact' ? modeOnCss : btnCss}">Ringkas</button>
@@ -12511,11 +12492,13 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
       <div class="sk-bingkai" style="position:relative">
       <div class="sk-stage" style="${isMobile
         ? `position:relative;width:100%;${opts.isFullscreen ? 'height:calc(100dvh - 190px);overflow:auto' : 'overflow-x:auto;overflow-y:hidden'};overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y`
-        : `position:relative;width:100%;height:${opts.isFullscreen ? 'calc(100vh - 110px)' : `${Math.round(Math.max(560, Math.min(860, layout.H * (container.clientWidth || 1200) / layout.W)))}px`};overflow:hidden;touch-action:none;cursor:grab`}">
+        : `position:relative;width:100%;height:${opts.isFullscreen ? 'calc(100vh - 110px)' : `${Math.round(Math.max(420, Math.min(860, layout.H * Math.min(1, (container.clientWidth || 1200) / layout.W))))}px`};overflow:hidden;touch-action:none;cursor:grab`}">
         <svg class="sk-svg" viewBox="0 0 ${layout.W} ${layout.H}" style="width:100%;height:100%;display:block" role="img" aria-label="Diagram arus laba rugi">
           <style>
+            .sk-svg text{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
             .sk-svg .sk-lnk{transition:opacity .16s ease,fill-opacity .16s ease;cursor:pointer}
             .sk-svg.has-hover .sk-lnk,.sk-svg.has-hover .sk-node-grp{opacity:.18}
+            .sk-svg.digeser .sk-lnk:not(.is-hi),.sk-svg.digeser .sk-node-grp:not(.is-hi){opacity:.5}
             .sk-svg.has-hover .sk-lnk.is-hi,.sk-svg.has-hover .sk-node-grp.is-hi{opacity:1;fill-opacity:.78}
           </style>
           <g class="sk-vp"></g>
@@ -12540,7 +12523,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   let skalaHp = 0;
   if (isMobile && !padat && !opts.isFullscreen) {
     svg.style.height = '0px';
-    const kartu = container.closest('.card') || container, tinggi = _skRuangHp() - (kartu.offsetHeight ? kartu.offsetHeight - stage.offsetHeight : 134) - 6, r = _skLayoutHp(m, tinggi);
+    const kartu = container.closest('.card') || container, tinggi = _skRuangHp() - (kartu.offsetHeight ? kartu.offsetHeight - stage.offsetHeight : 134) - 6, r = susun(tinggi);
     baseOpts = r.o; layout = savedPos ? _skComputeLayout(m, baseOpts, savedPos) : r.l;
     skalaHp = 1;
     svg.setAttribute('viewBox', `0 0 ${layout.W} ${layout.H}`);
@@ -12601,12 +12584,37 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
     vp.innerHTML = markup.paths + markup.nodes;
     vp.querySelectorAll('.sk-node-grp').forEach(grp => {
       grp.style.cursor = locked ? 'default' : 'grab';
-      grp.style.touchAction = locked ? '' : 'none';
+      if (!isMobile) grp.style.touchAction = locked ? '' : 'none';
     });
     applyTransform();
+    const balik = container.querySelector('[data-act="balik"]'); if (balik) balik.style.display = savedPos || _skGeseran.has(kunciGeser) ? balik.dataset.tampil : 'none';
+  };
+  // Selama digeser hanya node itu dan bentuk garisnya yang diperbarui
+  const perbaruiGeser = () => {
+    const grp = vp.querySelector(`.sk-node-grp[data-id="${CSS.escape(dragNode.id)}"]`), d = _skGaris(layout);
+    grp?.setAttribute('transform', `translate(${dragNode.x - dragDari.x},${dragNode.y - dragDari.y})`);
+    vp.querySelectorAll('.sk-lnk').forEach((el, n) => el.setAttribute('d', d[n].d));
   };
   posisiAwal();
   renderGraph();
+
+  // Petunjuk singkat di layar sentuh, paling banyak tiga kali dan berhenti begitu pengguna sudah pernah menggeser node
+  const tahuGeser = n => { try { const v = Number(localStorage.getItem('avn_sankey_petunjuk') || 0); if (n) localStorage.setItem('avn_sankey_petunjuk', v + n); return v >= 3; } catch (e) { return true; } };
+  if (isMobile && window.matchMedia?.('(pointer: coarse)').matches && !_skPetunjuk && !tahuGeser(0)) {
+    const p = document.createElement('div');
+    p.className = 'sk-petunjuk'; p.textContent = 'Tahan node lalu geser untuk memindahkannya';
+    p.style.cssText = `position:absolute;z-index:15;pointer-events:none;white-space:nowrap;padding:4px 10px;border-radius:99px;font-size:11px;background:${isDark ? 'rgba(9,17,13,.94)' : 'rgba(15,23,42,.92)'};color:#F8FAFC;border:1px solid ${tbBr};transition:opacity .4s`;
+    const wadah = stage.parentElement; wadah.appendChild(p);
+    // Ditaruh hanya di bagian kosong yang tidak menutupi tulisan, batang, atau garis. Kalau tidak ada, tidak ditampilkan; petunjuknya tetap ada waktu node diketuk.
+    const r = wadah.getBoundingClientRect(), lebarP = p.offsetWidth, tinggiP = p.offsetHeight, isi = [...vp.querySelectorAll('.sk-lnk, .sk-node, .sk-l, .sk-v')].map(e => e.getBoundingClientRect());
+    const kosong = [4, r.height - tinggiP - 4].flatMap(y => [4, (r.width - lebarP) / 2, r.width - lebarP - 4].map(x => [x, y])).find(([x, y]) => x >= 0 && y >= 0 && !isi.some(k => k.left < r.left + x + lebarP + 4 && k.right > r.left + x - 4 && k.top < r.top + y + tinggiP + 4 && k.bottom > r.top + y - 4));
+    if (!kosong) p.remove();
+    else {
+      _skPetunjuk = true; tahuGeser(1); p.style.left = kosong[0] + 'px'; p.style.top = kosong[1] + 'px';
+      const pergi = () => { p.style.opacity = '0'; setTimeout(() => p.remove(), 400); };
+      setTimeout(pergi, 4500); stage.addEventListener('scroll', pergi, { once: true, passive: true });
+    }
+  }
 
   const svgPoint = (clientX, clientY) => {
     const rect = svg.getBoundingClientRect();
@@ -12618,18 +12626,27 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
 
   // Hover highlight & Tooltip
   const clearHover = () => {
-    svg.classList.remove('has-hover');
+    svg.classList.remove('has-hover', 'digeser');
     vp.querySelectorAll('.is-hi').forEach(el => el.classList.remove('is-hi'));
     tip.style.display = 'none';
   };
 
   const persen = v => ((Math.abs(v) / layout.revBase) * 100).toLocaleString('id-ID', _D2) + '% dari ' + _skEsc(layout.dasar);
   const kecil = t => (t ? `<div style="margin-top:3px;font-size:10.5px;opacity:.75">${t}</div>` : '');
+  // Sorot node beserta seluruh alurnya, dari sumber paling kiri sampai ujung kanan
+  const sorot = ng => {
+    svg.classList.add('has-hover');
+    vp.querySelectorAll('.is-hi').forEach(el => el.classList.remove('is-hi'));
+    const kena = new Set(), telusur = (id, dari, ke) => { for (const l of layout.L) if (l[dari] === id && !kena.has(l)) { kena.add(l); telusur(l[ke], dari, ke); } };
+    const id = ng.getAttribute('data-id'), ids = new Set([id]); telusur(id, 0, 1); telusur(id, 1, 0);
+    kena.forEach(l => { ids.add(l[0]); ids.add(l[1]); });
+    vp.querySelectorAll('.sk-lnk').forEach((el, n) => { if (kena.has(layout.L[n])) el.classList.add('is-hi'); });
+    vp.querySelectorAll('.sk-node-grp').forEach(el => { if (ids.has(el.getAttribute('data-id'))) el.classList.add('is-hi'); });
+  };
   const tampilTip = (e) => {
     const lnk = e.target.closest?.('.sk-lnk'), ng = e.target.closest?.('.sk-node-grp');
     if (!lnk && !ng) { clearHover(); return; }
-    svg.classList.add('has-hover');
-    vp.querySelectorAll('.is-hi').forEach(el => el.classList.remove('is-hi'));
+    if (ng) sorot(ng); else { svg.classList.add('has-hover'); vp.querySelectorAll('.is-hi').forEach(el => el.classList.remove('is-hi')); }
     if (lnk) {
       lnk.classList.add('is-hi');
       const sId = lnk.getAttribute('data-src'), tId = lnk.getAttribute('data-tgt');
@@ -12638,11 +12655,10 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
       const val = Number(lnk.getAttribute('data-val') || 0);
       tip.innerHTML = `<b>${_skEsc(lnk.getAttribute('data-label'))}</b><br>${layout.fmt(val)} (${persen(val)})`;
     } else {
-      ng.classList.add('is-hi');
       const id = ng.getAttribute('data-id'), x = layout.by[id] || {}, val = Number(ng.getAttribute('data-val') || 0);
-      vp.querySelectorAll(`.sk-lnk[data-src="${id}"], .sk-lnk[data-tgt="${id}"]`).forEach(l => l.classList.add('is-hi'));
       tip.innerHTML = `<b>${_skEsc(x.penuh || x.l)}</b><br>${layout.fmt(Math.abs(val), val)} (${persen(val)})`
-        + kecil(_skEsc(x.ket)) + kecil(x.sel != null && layout.lembar ? `Baris ${_skEsc(x.sel)}, lembar ${_skEsc(layout.lembar)}` : '');
+        + kecil(_skEsc(x.ket)) + kecil(x.sel != null && layout.lembar ? `Baris ${_skEsc(x.sel)}, lembar ${_skEsc(layout.lembar)}` : '')
+        + (locked ? '' : kecil(isMobile && e.pointerType !== 'mouse' ? 'Tahan node lalu geser untuk memindahkannya' : 'Geser node untuk memindahkannya'));
     }
     tip.style.display = 'block';
     const r = tip.parentElement.getBoundingClientRect();
@@ -12657,13 +12673,15 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   stage.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') clearHover(); });
 
   // Draggable nodes & Pan/Pinch
-  let dragNode = null, dragOff = { x: 0, y: 0 }, panning = false, panStart = { x: 0, y: 0, tx: 0, ty: 0 };
+  let dragNode = null, dragDari = null, dragTitik = null, tahan = 0, dragOff = { x: 0, y: 0 }, panning = false, panStart = { x: 0, y: 0, tx: 0, ty: 0 };
   const activePtrs = new Map();
   let pinchDist0 = null, scale0 = 1, tekan = null;
 
   if (isMobile) {
     // Cubit dengan dua jari membesarkan kanvas di titik tengah kedua jari
     let jarak = 0;
+    stage.addEventListener('contextmenu', e => { if (e.target.closest?.('.sk-node-grp')) e.preventDefault(); });
+    stage.addEventListener('touchmove', e => { if (dragNode && e.cancelable) e.preventDefault(); }, { passive: false });
     const duaJari = e => { const [a, b] = e.touches, r = stage.getBoundingClientRect(); return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - r.left, y: (a.clientY + b.clientY) / 2 - r.top }; };
     stage.addEventListener('touchstart', e => { if (e.touches.length === 2) { e.preventDefault(); jarak = duaJari(e).d; } }, { passive: false });
     stage.addEventListener('touchmove', e => { if (e.touches.length !== 2 || !jarak) return; if (e.cancelable) e.preventDefault(); const j = duaJari(e); perbesar(j.d / jarak, j.x, j.y); jarak = j.d; }, { passive: false });
@@ -12671,12 +12689,36 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
     stage.addEventListener('scroll', () => { clearHover(); jejakGeser(); }, { passive: true });
   }
 
+  // Node yang dipegang disorot bersama alirannya, dan kanvas ikut bergulir kalau ditarik ke tepi
+  const mulaiGeser = (ng, e) => {
+    dragNode = layout.by[ng.getAttribute('data-id')] || null;
+    if (!dragNode) return;
+    clearHover(); sorot(ng); svg.classList.add('digeser'); ng.style.cursor = 'grabbing';
+    const pt = svgPoint(e.clientX, e.clientY);
+    dragDari = { x: dragNode.x, y: dragNode.y }; dragOff = { x: pt.x - dragNode.x, y: pt.y - dragNode.y }; dragTitik = e;
+    try { stage.setPointerCapture(e.pointerId); } catch (er) {}
+    if (isMobile) { container.querySelector('.sk-petunjuk')?.remove(); tahuGeser(3); requestAnimationFrame(gulirTepi); }
+  };
+  const pindahkan = () => {
+    const pt = svgPoint(dragTitik.clientX, dragTitik.clientY), x = dragNode, ujung = !layout.outs[x.id], atas = ujung ? 2 : (layout.baris(x).length * 13.5 + 14) * layout.fs + layout.sela;
+    const jepit = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v)), lebar = layout.tw(x) + 8;
+    x.x = jepit(pt.x - dragOff.x, 2, layout.W - layout.nw - (ujung ? lebar : 4));
+    x.y = jepit(pt.y - dragOff.y, atas, layout.H - x.h - 2);
+    perbaruiGeser();
+  };
+  const gulirTepi = () => {
+    if (!dragNode) return;
+    const r = stage.getBoundingClientRect(), dx = dragTitik.clientX > r.right - 34 ? 5 : dragTitik.clientX < r.left + 34 ? -5 : 0;
+    if (dx && dragTitik.jalan) { const awalX = stage.scrollLeft; stage.scrollLeft += dx; if (stage.scrollLeft !== awalX) pindahkan(); }
+    requestAnimationFrame(gulirTepi);
+  };
+
   stage.addEventListener('pointerdown', (e) => {
     activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     tekan = activePtrs.size === 1 ? { x: e.clientX, y: e.clientY, target: e.target } : null;
     if (isMobile && !e.target.closest('.sk-node-grp') && e.pointerType !== 'mouse') return;
     if (activePtrs.size === 2) {
-      if (isMobile) { panning = false; dragNode = null; return; }
+      if (isMobile) { clearTimeout(tahan); panning = false; return; }
       const pts = Array.from(activePtrs.values());
       pinchDist0 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       scale0 = scale;
@@ -12685,16 +12727,9 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
     }
     const ng = !locked ? e.target.closest('.sk-node-grp') : null;
     if (ng) {
-      const id = ng.getAttribute('data-id');
-      dragNode = layout.by[id] || null;
-      if (dragNode) {
-        const pt = svgPoint(e.clientX, e.clientY);
-        dragOff = { x: pt.x - dragNode.x, y: pt.y - dragNode.y };
-        ng.style.cursor = 'grabbing';
-        // Node digambar ulang selama digeser, jadi gulir bawaan ditahan langsung di elemen yang disentuh
-        if (isMobile) e.target.addEventListener('touchmove', ev => { if (ev.cancelable) ev.preventDefault(); }, { passive: false });
-        stage.setPointerCapture(e.pointerId);
-      }
+      const titik = { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId };
+      if (e.pointerType === 'touch') { clearTimeout(tahan); tahan = setTimeout(() => { navigator.vibrate?.(12); mulaiGeser(ng, titik); }, 220); }
+      else mulaiGeser(ng, titik);
     } else if (!isMobile || e.pointerType === 'mouse') {
       panning = true;
       panStart = isMobile ? { x: e.clientX, y: e.clientY, sl: stage.scrollLeft, st: stage.scrollTop } : { x: e.clientX, y: e.clientY, tx, ty };
@@ -12711,11 +12746,11 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
       perbesar(scale0 * (dist / pinchDist0) / scale);
       return;
     }
+    if (tekan && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) >= 8) clearTimeout(tahan);
     if (dragNode) {
-      const pt = svgPoint(e.clientX, e.clientY);
-      dragNode.x = pt.x - dragOff.x;
-      dragNode.y = pt.y - dragOff.y;
-      renderGraph();
+      if (e.pointerId !== dragTitik.pointerId) return;
+      dragTitik = { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, jalan: true };
+      pindahkan();
     } else if (panning) {
       if (tekan && e.pointerType === 'touch' && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) >= 8) clearHover();
       if (isMobile) { stage.scrollLeft = panStart.sl - (e.clientX - panStart.x); stage.scrollTop = panStart.st - (e.clientY - panStart.y); return; }
@@ -12730,11 +12765,18 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   const endPtr = (e) => {
     activePtrs.delete(e.pointerId);
     if (activePtrs.size < 2) pinchDist0 = null;
-    dragNode = null; panning = false;
+    clearTimeout(tahan);
+    if (dragNode) {
+      const pindah = dragNode.x !== dragDari.x || dragNode.y !== dragDari.y;
+      if (pindah) _skGeseran.set(kunciGeser, { ..._skGeseran.get(kunciGeser), [dragNode.id]: { x: dragNode.x, y: dragNode.y } });
+      dragNode = null; clearHover();
+      if (pindah) renderGraph();
+    }
+    panning = false;
     stage.style.cursor = 'grab';
   };
   stage.addEventListener('pointerup', (e) => {
-    const ketuk = e.pointerType === 'touch' && tekan && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) < 8 ? tekan.target : null;
+    const ketuk = e.pointerType === 'touch' && !dragNode && tekan && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) < 8 ? tekan.target : null;
     endPtr(e);
     if (ketuk) tampilTip({ target: ketuk, clientX: e.clientX, clientY: e.clientY });
   });
@@ -12755,8 +12797,8 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
     if (act === 'zoom-in') perbesar(1.2);
     else if (act === 'zoom-out') perbesar(1 / 1.2);
     else if (act === 'fit') { paskan(); applyTransform(); }
-    else if (act === 'auto') { if (isMobile) delete _skSkalaHp[kunciSkala]; layout = _skComputeLayout(m, baseOpts, null); posisiAwal(); renderGraph(); }
-    else if (act === 'reset') { try { localStorage.removeItem(lsKey); } catch (er) {} if (isMobile) delete _skSkalaHp[kunciSkala]; layout = _skComputeLayout(m, baseOpts, null); posisiAwal(); renderGraph(); }
+    else if (act === 'auto' || act === 'balik') { _skGeseran.delete(kunciGeser); if (act === 'balik') { savedPos = null; try { localStorage.removeItem(lsKey); } catch (er) {} layout = _skComputeLayout(m, baseOpts, null); renderGraph(); return; } if (isMobile) delete _skSkalaHp[kunciSkala]; layout = _skComputeLayout(m, baseOpts, null); posisiAwal(); renderGraph(); }
+    else if (act === 'reset') { _skGeseran.delete(kunciGeser); savedPos = null; try { localStorage.removeItem(lsKey); } catch (er) {} if (isMobile) delete _skSkalaHp[kunciSkala]; layout = _skComputeLayout(m, baseOpts, null); posisiAwal(); renderGraph(); }
     else if (act === 'save') {
       const pos = {};
       layout.N.forEach(n => { pos[n.id] = { x: Math.round(n.x * 10) / 10, y: Math.round(n.y * 10) / 10 }; });
@@ -12769,7 +12811,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
     }
     else if (act === 'lock') {
       locked = !locked;
-      if (btn && !isMobile) btn.textContent = locked ? '🔒 Terkunci' : '🔓 Buka kunci';
+      if (btn && !isMobile) btn.textContent = locked ? 'Buka kunci node' : 'Kunci node';
       renderGraph();
     }
     else if (act === 'mode-detailed' || act === 'mode-compact') {
@@ -12803,8 +12845,8 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
           </div>
           <div>
             <button type="button" data-act="auto" style="${rowCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><span>Tata letak otomatis</span></button>
-            <button type="button" data-act="reset" style="${rowCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>Reset tampilan</span></button>
-            <button type="button" data-act="lock" style="${rowCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>${locked ? 'Buka kunci tata letak' : 'Kunci tata letak'}</span></button>
+            <button type="button" data-act="reset" style="${rowCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>Kembalikan susunan dan ukuran awal</span></button>
+            <button type="button" data-act="lock" style="${rowCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>${locked ? 'Buka kunci node' : 'Kunci node supaya tidak bergeser'}</span></button>
             <button type="button" data-act="save" style="${rowCss}border-bottom:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc98d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>Simpan tata letak</span></button>
           </div>
           <div style="margin-top:12px;">

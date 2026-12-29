@@ -125,7 +125,7 @@ const potong = (a, b) => { const i = mesin.indexOf(a), j = mesin.indexOf(b, i); 
 const kuartal = (n, x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Array(n).fill(v)]));
 function kotak({ emiten = {}, ringkasan = {} } = {}) {
   const c = vm.createContext({ window: { avenirArus: { susunArus, segmenRingkasan, jenisRingkasan }, avenirSatuan: { satuan } }, QREAL: {}, FCH: { snkB: 'ttm' }, active: 'X', drawSankey() {}, document: { getElementById: () => null }, byCode: new Map(Object.entries(emiten)), getOrBuildFinData: k => ringkasan[k] ?? { empty: true }, ebitdaTaksiran: () => false });
-  vm.runInContext(potong('const trQ =', '/* opsi angka') + potong('function nomorKuartal(', 'function ttmPada(') + potong('const SANKEY_DET = {', 'function _skRenderSvg(') + potong('const _SK_BELOK =', '// Perbesaran kanvas di HP') + ';this._skLayoutHp=_skLayoutHp;this._skLaporan=_skLaporan;this._skBuildModel=_skBuildModel;this._skBasisAwal=_skBasisAwal;this._skComputeLayout=_skComputeLayout;this._skBuildSvgMarkup=_skBuildSvgMarkup;', c);
+  vm.runInContext(potong('const trQ =', '/* opsi angka') + potong('function nomorKuartal(', 'function ttmPada(') + potong('const SANKEY_DET = {', '/* Tinggi layar HP yang benar') + potong('const _SK_SUSUNAN =', '// Susunan yang digeser pengguna') + ';this._skSusun=_skSusun;this._skLaporan=_skLaporan;this._skBuildModel=_skBuildModel;this._skBasisAwal=_skBasisAwal;this._skComputeLayout=_skComputeLayout;this._skBuildSvgMarkup=_skBuildSvgMarkup;', c);
   return c;
 }
 const Bank = { s: 'Financials', si: 'Banks' }, label = ['25 Q1', '25 Q2', '25 Q3', '25 Q4'];
@@ -178,28 +178,28 @@ test('mesin: segmen hanya ikut kalau kuartal dan jumlahnya cocok dengan laporan'
 
 test('mesin: tidak ada node sekolom yang bertumpuk, semua di dalam bidang gambar', () => {
   const c = kotak();
-  for (const [nama, m] of semua) for (const k of [240, 360]) {
+  for (const [nama, m] of semua) for (const k of [400, 640]) {
     m.fmt = v => 'Rp' + satuan(Math.abs(v), { tetap: true });
-const hp = nama.endsWith('HP'), t = hp ? c._skLayoutHp(m, 400, true).l : c._skComputeLayout(m, { W: 1640, k, fs: 1, nwk: 1 }, null);
+const hp = nama.endsWith('HP'), t = c._skSusun(m, hp ? 'ringkas' : 'desktop', k, hp ? 0 : 1300).l;
     for (let kol = 0; kol < t.nc; kol++) {
       const isi = t.N.filter(x => x.c === kol).sort((a, b) => a.y - b.y);
       isi.forEach((x, n) => {
         assert.ok(x.y >= 0 && x.y + x.h <= t.H, `${nama}: ${x.l} keluar bidang`);
-        if (n) assert.ok(x.y + x.h / 2 - (isi[n - 1].y + isi[n - 1].h / 2) >= (hp ? 20 : 34), `${nama}: ${isi[n - 1].l} dan ${x.l} bertumpuk`);
+        if (n) assert.ok(x.y + x.h / 2 - (isi[n - 1].y + isi[n - 1].h / 2) >= (hp ? 20 : 27), `${nama}: ${isi[n - 1].l} dan ${x.l} bertumpuk`);
       });
     }
     assert.ok(!/NaN|undefined/.test(Object.values(c._skBuildSvgMarkup(t, true)).join('')), nama);
   }
 });
 
-test('mesin: diagram HP mengalir ke samping dengan semua akun, garis dan label lain tidak melewati tulisan', () => {
+test('mesin: diagram HP dan desktop mengalir ke samping dengan semua akun, garis dan label lain tidak melewati tulisan', () => {
   const c = kotak(), beri = (t, l) => { const [a, b] = [t.by[l[0]], t.by[l[1]]]; return { a, b, x0: a.x + t.nw, xb: Math.max(a.x + t.nw, b.x - t.atas) }; };
-  for (const [nama, m] of semua) for (const tinggi of [300, 420, 560]) {
+  for (const [nama, m] of semua) for (const [jenis, tinggi, lebar] of [[nama.endsWith('HP') ? 'ringkas' : 'hp', 300], ['hp', 420], ['hp', 560], ['desktop', 640, 1300], ['desktop', 640, 960]]) {
     m.fmt = v => 'Rp' + satuan(Math.abs(v), { tetap: true });
-    const { l: t, o } = c._skLayoutHp(m, tinggi, nama.endsWith('HP')), svg = c._skBuildSvgMarkup(t, true), judul = `${nama} ${tinggi}`;
-    assert.equal(t.N.length, m.N.length, judul); assert.ok(12.5 * o.fs <= 9.5, judul); assert.ok(!/NaN|undefined/.test(svg.paths + svg.nodes), judul);
+    const { l: t, o } = c._skSusun(m, jenis, tinggi, lebar), svg = c._skBuildSvgMarkup(t, true), judul = `${nama} ${jenis} ${tinggi}`;
+    assert.equal(t.N.length, m.N.length, judul); assert.ok(12.5 * o.fs <= (jenis === 'desktop' ? 12.5 : 9.5), judul); if (lebar) assert.ok(t.W >= lebar - 2, `${judul}: tidak mengisi kartu`); assert.ok(!/NaN|undefined/.test(svg.paths + svg.nodes), judul);
     for (const [a, b] of m.L) assert.ok(t.by[a].x < t.by[b].x, `${judul}: ${t.by[a].l} ke ${t.by[b].l} tidak ke kanan`);
-    const label = t.N.map(x => { const n = t.baris(x).length, tinggiLabel = (n * 13.5 + 12) * t.fs, ujung = !t.outs[x.id], x0 = ujung ? x.x + t.nw + 6 * t.fs : x.x, y1 = ujung ? x.y + x.h / 2 + tinggiLabel / 2 : x.y - 2; return { x, x0, x1: x0 + t.tw(x), y0: y1 - tinggiLabel, y1 }; });
+    const label = t.N.map(x => { const n = t.baris(x).length, tinggiLabel = (n * 13.5 + 12) * t.fs, ujung = !t.outs[x.id], x0 = ujung ? x.x + t.nw + t.sela : x.x, y1 = ujung ? x.y + x.h / 2 + tinggiLabel / 2 : x.y - t.sela + 2; return { x, x0, x1: x0 + t.tw(x), y0: y1 - tinggiLabel, y1 }; });
     const garis = t.L.map(l => ({ ...beri(t, l), y0: l.sy, y1: l.sy + Math.max((l[3] ?? l[2]) * t.k, 1.5) }));
     label.forEach((a, n) => {
       assert.ok(a.x0 >= 0 && a.x1 <= t.W + 1 && a.y0 >= -1 && a.y1 <= t.H + 1, `${judul}: ${a.x.l} terpotong`);
