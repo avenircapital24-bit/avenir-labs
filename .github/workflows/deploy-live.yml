@@ -32,7 +32,7 @@ jobs:
             cd /home/avenir/live_html
 
             # Pastikan remote origin menggunakan SSH
-            git remote set-url origin git@github.com:hasanarofid/avenir-new.git || true
+            git remote set-url origin git@github.com:avenircapital24-bit/avenir-labs.git || true
 
             # 2. Hapus index.lock jika ada & tarik kode terbaru dari branch live
             rm -f .git/index.lock

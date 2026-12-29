@@ -77,7 +77,7 @@ jobs:
             ls -1t /home/avenir/backups/demo/db_avenir_*.sql.gz | tail -n +3 | xargs -r rm -f
 
             # 2. Tarik kode terbaru dari branch master
-            git remote set-url origin git@github.com:hasanarofid/avenir-new.git || true
+            git remote set-url origin git@github.com:avenircapital24-bit/avenir-labs.git || true
             rm -f .git/index.lock
             git fetch origin master --prune
             git checkout -f master
