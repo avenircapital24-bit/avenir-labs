@@ -43,6 +43,12 @@ class DataAvenir
         return $x ? ($x->name ?: $kode) : null;
     }
 
+    /** @return list<string> kode yang memang ada di daftar emiten Avenir */
+    public function yangAda(array $kode): array
+    {
+        return $kode ? DB::table('master_stocks')->whereIn('code', $kode)->pluck('code')->all() : [];
+    }
+
     /** @return list<array{kode: string, nama: string}> */
     public function cari(string $isi): array
     {

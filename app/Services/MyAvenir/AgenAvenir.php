@@ -10,7 +10,7 @@ use App\Models\MyAvenir\Tesis;
  */
 class AgenAvenir extends AgenContoh
 {
-    public function __construct(DataContoh $contoh, private DataAvenir $asli)
+    public function __construct(DataContoh $contoh, private DataAvenir $asli, private KodeEmiten $pembaca)
     {
         parent::__construct($contoh);
     }
@@ -18,10 +18,9 @@ class AgenAvenir extends AgenContoh
     /** @param  ?string  $layar  emiten yang sedang dibuka, dipakai kalau pesannya tidak menyebut kode */
     public function jawab(RuangKerja $r, string $isi, ?string $layar = null): void
     {
-        [$kode, $asing, $lain] = $this->kode($isi);
-        if ($asing) {
-            $r->pesan('pengguna', $isi);
-            $r->pesan('agen', "Aku tidak menemukan emiten $asing di daftar Avenir. Coba cek lagi kodenya.");
+        ['kode' => $kode, 'lain' => $lain, 'asing' => $asing, 'biasa' => $biasa, 'sisa' => $t] = $this->pembaca->baca($isi);
+        if (! $kode && ($asing || $biasa)) {
+            $this->tanyaEmiten($r, $isi, $asing, $biasa);
 
             return;
         }
@@ -33,15 +32,14 @@ class AgenAvenir extends AgenContoh
         }
 
         $r->pesan('pengguna', $isi);
-        // Kodenya dibuang dulu, supaya emiten LABA atau DATA tidak terbaca sebagai pertanyaan
-        $t = trim(mb_strtolower(preg_replace("/\b$kode\b/", '', $isi)));
+        // $t tidak lagi memuat kodenya, supaya emiten LABA atau DATA tidak terbaca sebagai pertanyaan
         $ada = fn (string $pola) => preg_match("/\b($pola)/u", $t) === 1;
-        $satu = $lain ? "Aku baru bisa satu emiten sekali jawab, jadi ini $kode dulu. " : '';
+        $satu = $lain ? "Aku baru bisa satu emiten sekali jawab, jadi ini $kode dulu. " : ($asing ? "Aku tidak menemukan $asing di daftar Avenir, jadi ini $kode saja. " : '');
 
         if ($ada('(beli|jual|rekomendasi|rekomendasikan|cuan|akumulasi)\b') && ! $ada('harga jual|penjualan')) {
             $r->pesan('agen', 'Aku tidak memberi ajakan beli atau jual. Yang bisa kubantu: menunjukkan data dan sumbernya, dan memantau hal yang bisa membatalkan tesismu.');
         } elseif ($ada('pantau|kabari|awasi|ingatkan|beri tahu')) {
-            $this->usulkanMisi($r, $isi, $t, $kode);
+            $this->usulkanMisi($r, $isi, $t, $kode, $satu);
         } elseif ($ada('simulasi|bagaimana kalau|gimana kalau|kalau bahan|kurs|valas|eksposur')) {
             $r->pesan('agen', "Rincian bahan baku dan eksposur mata uang $kode belum ada di data yang tersambung, jadi dampaknya belum bisa kuhitung.");
         } elseif ($ada('makro|inflasi|suku bunga|bi rate|flow|smart money|broker|bandar|riset|artikel|berita')) {
@@ -55,11 +53,26 @@ class AgenAvenir extends AgenContoh
         } elseif ($ada('tesis')) {
             $x = Tesis::milik($r->user)->with('riwayat')->where('kode', $kode)->first();
             $r->pesan('agen', $x ? "Tesis $kode ada di versi {$x->versi}: ".$x->riwayat->first()->isi['ringkas'] : "Kamu belum punya tesis $kode. Mulai dari satu misi, nanti tesisnya ikut dibuat dan bisa kamu tulis ulang.");
-        } elseif ($ada('ringkas|rangkum|cek|lihat|bagaimana|gimana|kartu|kondisi|info|data') || preg_match('/^\W*('.strtolower($kode).')?\W*$/u', $t)) {
+        } elseif ($ada('ringkas|rangkum|cek|lihat|bagaimana|gimana|kartu|kondisi|info|data') || preg_match('/^\W*$/u', $t)) {
             $r->pesan('agen', $satu."Ini $kode menurut data terakhir yang ada.", $this->kartu($kode));
         } else {
             $r->pesan('agen', 'Aku masih menjawab dari aturan tetap, jadi baru mengerti beberapa hal: meringkas satu emiten, membaca laporan keuangan, teknikal, atau pemegang sahamnya, dan memantau margin atau harganya.', ['jenis' => 'saran', 'isi' => $this->asli->saran($kode)]);
         }
+    }
+
+    /** Emitennya tidak jelas atau tidak ada di daftar. Dikatakan apa adanya, tidak diganti dengan emiten yang sedang terbuka. */
+    private function tanyaEmiten(RuangKerja $r, string $isi, ?string $asing, ?string $biasa): void
+    {
+        $r->pesan('pengguna', $isi);
+        if ($biasa) {
+            $r->pesan('agen', "Maksudmu emiten $biasa? Tulis kodenya dengan huruf besar, supaya tidak kubaca sebagai kata biasa.");
+
+            return;
+        }
+        $mirip = array_slice($this->asli->cari($asing), 0, 4);
+        $r->pesan('agen', (mb_strlen($asing) === 4 ? 'Aku tidak menemukan emiten '.mb_strtoupper($asing).' di daftar Avenir. Coba cek lagi kodenya.' : "Aku tidak yakin emiten mana maksud \"$asing\". Tulis kode empat hurufnya, misalnya SIDO.")
+            .($mirip ? ' Yang mirip: '.implode(', ', array_map(fn ($x) => "{$x['kode']} ({$x['nama']})", $mirip)).'.' : ''),
+            $mirip ? ['jenis' => 'saran', 'isi' => array_map(fn ($x) => preg_replace('/\b'.preg_quote($asing, '/').'\b/iu', $x['kode'], $isi), $mirip)] : null);
     }
 
     /** Harga, laporan, teknikal, dan kepemilikan dalam satu kartu. Tiap baris membawa tanggal dan sumbernya, yang kosong ditulis kosong. */
@@ -165,7 +178,7 @@ class AgenAvenir extends AgenContoh
 
     private function kirim(RuangKerja $r, string $awal, array $x, string $panel): void
     {
-        $r->pesan('agen', $awal.$x[0], $x[1]['kosong'] ? null : $this->sumber($x[1], $panel));
+        $r->pesan('agen', $awal.($x[1]['kosong'] ? "{$x[1]['kode']}. " : '').$x[0], $x[1]['kosong'] ? null : $this->sumber($x[1], $panel));
     }
 
     /** Rp B dan US$ M jadi singkatan yang pas: Rp1,03 T, US$250 M */
@@ -177,24 +190,5 @@ class AgenAvenir extends AgenContoh
         [$mata, $kecil, $besar] = $satuan === 'US$ M' ? ['US$', 'M', 'B'] : ['Rp', 'B', 'T'];
 
         return ($x < 0 ? '-' : '').$mata.(abs($x) >= 1000 ? DataContoh::angka(abs($x) / 1000, 2)." $besar" : DataContoh::angka(abs($x))." $kecil");
-    }
-
-    /**
-     * Kode emiten di pesan. Huruf besar di mana saja, atau huruf kecil sesudah kata seperti "saham" atau kalau pesannya cuma itu.
-     *
-     * @return array{?string, ?string, bool} kode yang ada di daftar, kode yang tidak dikenal, dan apakah ada lebih dari satu
-     */
-    private function kode(string $isi): array
-    {
-        $teriak = $isi === mb_strtoupper($isi) && str_word_count($isi) > 2;
-        preg_match_all('/\b[A-Z]{4}\b/', $isi, $m);
-        $x = array_values(array_unique(array_diff($m[0], self::BUKAN_KODE)));
-        if (preg_match('/(?|\b(?:pantau|saham|emiten|cek|awasi|ringkas|teknikal|pemegang|keuangan)\s+([a-z]{4})\b|^\W*([a-z]{4})\W*$)/i', $isi, $m) && $m[1] === mb_strtolower($m[1])) {
-            // "cek laba" bertanya soal laba, bukan emiten LABA. Emiten itu ditulis dengan huruf besar.
-            $m[1] === 'laba' || $x || ! $this->asli->nama(strtoupper($m[1])) || $x = [strtoupper($m[1])];
-        }
-        $dikenal = array_values(array_filter($x, fn ($k) => $this->asli->nama($k) !== null));
-
-        return [$dikenal[0] ?? null, $dikenal || $teriak ? null : ($x[0] ?? null), count($dikenal) > 1];
     }
 }

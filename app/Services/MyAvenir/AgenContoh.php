@@ -60,7 +60,7 @@ class AgenContoh
 
     public const SARAN = ['Pantau DEMO, kabari kalau margin kotor turun atau harga di bawah 1.200', 'Simulasi bahan baku naik 10%', 'Bagaimana laporan keuangan DEMO?', 'Bagaimana teknikal DEMO?'];
 
-    protected function usulkanMisi(RuangKerja $r, string $isi, string $t, string $kode = DataContoh::KODE): void
+    protected function usulkanMisi(RuangKerja $r, string $isi, string $t, string $kode = DataContoh::KODE, string $awal = ''): void
     {
         $p = [];
         if (str_contains($t, 'margin')) {
@@ -75,7 +75,7 @@ class AgenContoh
             }
         }
         if (! $p) {
-            $r->pesan('agen', "Apa yang perlu kupantau dari $kode? Sebutkan margin kotor, atau batas harganya, misalnya \"kabari kalau harga di bawah 1.200\".");
+            $r->pesan('agen', $awal."Apa yang perlu kupantau dari $kode? Sebutkan margin kotor, atau batas harganya, misalnya \"kabari kalau harga di bawah 1.200\".");
 
             return;
         }
@@ -93,7 +93,7 @@ class AgenContoh
 
             return;
         }
-        $r->pesan('agen', 'Ini rencanaku. Belum kujalankan sebelum kamu setujui.', ['jenis' => 'misi', 'misi_id' => $misi->id, 'kode' => $misi->kode, 'pemicu' => array_map(self::kalimatPemicu(...), $p)], $misi);
+        $r->pesan('agen', $awal.'Ini rencanaku. Belum kujalankan sebelum kamu setujui.', ['jenis' => 'misi', 'misi_id' => $misi->id, 'kode' => $misi->kode, 'pemicu' => array_map(self::kalimatPemicu(...), $p)], $misi);
     }
 
     private function simulasi(RuangKerja $r, string $t): void
