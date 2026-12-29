@@ -1,3 +1,15 @@
+
+def _wajib_env(nama):
+    """Baca variabel environment wajib; gagal dengan pesan jelas bila kosong."""
+    nilai = os.environ.get(nama)
+    if not nilai:
+        raise SystemExit(
+            f"Variabel environment {nama} belum diisi. "
+            f"Set dulu sebelum menjalankan skrip ini."
+        )
+    return nilai
+
+
 """
 generate_terminal_cache.py — Engine Sinkronisasi P/E Harian & Sektor Avenir Terminal
 Menghasilkan:
@@ -41,7 +53,7 @@ def get_db_connection():
         host=os.environ.get("AVENIR_DB_HOST", "127.0.0.1"),
         port=int(os.environ.get("AVENIR_DB_PORT", 3306)),
         user=os.environ.get("AVENIR_DB_USER", "user_avenir"),
-        password=os.environ.get("AVENIR_DB_PASS", "DemiAllah@1"),
+        password=_wajib_env("AVENIR_DB_PASS"),
         database=os.environ.get("AVENIR_DB_NAME", "db_avenir_live")
     )
 
