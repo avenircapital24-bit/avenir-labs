@@ -85,6 +85,16 @@ return [
         'api_key' => env('BREVO_API_KEY'),
         'sender_email' => env('BREVO_SENDER_EMAIL'),
         'sender_name' => env('BREVO_SENDER_NAME'),
+        'daily_send_limit' => (int) env('BREVO_DAILY_SEND_LIMIT', 250),
+        'max_recipients_per_campaign' => (int) env('BREVO_MAX_RECIPIENTS_PER_CAMPAIGN', 250),
+        'send_delay_ms' => (int) env('BREVO_SEND_DELAY_MS', 200),
+    ],
+
+    'mcp' => [
+        'secret' => env('MCP_SECRET_KEY'),
+        'news_secret' => env('MCP_NEWS_SECRET_KEY'),
+        'articles_secret' => env('MCP_ARTICLES_SECRET_KEY'),
+        'marketing_secret' => env('MCP_MARKETING_SECRET_KEY'),
     ],
 
     'invezgo' => [

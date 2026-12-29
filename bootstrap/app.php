@@ -28,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\CheckMaintenanceMode::class,
             \App\Http\Middleware\TrackWebsiteTraffic::class,
             \App\Http\Middleware\SecurityHeaders::class,
+            \App\Http\Middleware\CaptureUtmAttribution::class,
 
         ]);
 
@@ -42,6 +43,8 @@ return Application::configure(basePath: dirname(__DIR__))
             '/oauth/*',
             '.well-known/*',
             '/.well-known/*',
+            'email/unsubscribe',
+            '/email/unsubscribe',
         ]);
 
         $middleware->alias([

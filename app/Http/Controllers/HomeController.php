@@ -1429,10 +1429,11 @@ class HomeController extends Controller
             ->first();
 
         $userNama = $profile ? trim(($profile->first_name ?? '') . ' ' . ($profile->last_name ?? '')) : $user->name;
+        $utmAttr = \App\Http\Middleware\CaptureUtmAttribution::resolve($request);
 
         // Insert using query builder
         $submittedAt = now();
-        \Illuminate\Support\Facades\DB::table('payment_submissions')->insert([
+        $insertData = [
             'id' => \Illuminate\Support\Str::uuid()->toString(),
             'user_id' => $user->id,
             'paket' => $package->id,
@@ -1446,7 +1447,14 @@ class HomeController extends Controller
             'user_nama' => $userNama ?: $user->name,
             'created_at' => $submittedAt,
             'updated_at' => $submittedAt,
-        ]);
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('payment_submissions', 'utm_campaign')) {
+            $insertData['utm_source'] = $utmAttr['utm_source'];
+            $insertData['utm_medium'] = $utmAttr['utm_medium'];
+            $insertData['utm_campaign'] = $utmAttr['utm_campaign'];
+            $insertData['email_blast_id'] = $utmAttr['email_blast_id'];
+        }
+        \Illuminate\Support\Facades\DB::table('payment_submissions')->insert($insertData);
 
         // Send notification email to admin for verification
         $adminEmail = env('ADMIN_NOTIFICATION_EMAIL');

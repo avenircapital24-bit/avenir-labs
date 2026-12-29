@@ -59,6 +59,7 @@ Route::get('/artikel', [HomeController::class, 'artikel'])->name('artikel');
 Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('artikel.detail');
 Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
+Route::match(['GET', 'POST'], '/email/unsubscribe', [\App\Http\Controllers\EmailUnsubscribeController::class, 'handle'])->name('email.unsubscribe');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
 Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
 // Legacy /market URL 301 Redirect to Avenir Terminal
