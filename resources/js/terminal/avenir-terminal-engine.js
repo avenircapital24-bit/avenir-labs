@@ -4454,6 +4454,31 @@ const PROFILE_FACTS = [
   ['alamat','Alamat'],['telepon','Telepon'],['email','Email'],['situs','Situs'],['modal_disetor','Modal disetor'],
   ['karyawan_tetap','Karyawan tetap'],['biro_administrasi_efek','Biro Administrasi Efek'],['akuntan_publik','Akuntan publik'],
 ];
+const PROFILE_SEBAB = {
+  belum_diisi: ['Belum diisi', 'datanya belum kami ambil dari laporan'],
+  tidak_diungkap: ['Tidak diungkapkan', 'laporan yang kami baca tidak menyebutnya'],
+  tidak_terbaca: ['Laporan tidak terbaca', 'laporan resminya belum bisa kami buka atau baca dengan pasti'],
+};
+/* Tanda seru tiap bagian: isinya daftar yang kosong per sebab. Tersembunyi kalau tidak ada yang kosong. */
+const PROFILE_KOSONG = {
+  pfKosongFakta: PROFILE_FACTS,
+  pfKosongOrang: [['direksi','Direksi'],['komisaris','Dewan Komisaris'],['komite_audit','Komite Audit'],['sekretaris','Sekretaris Perusahaan']],
+  pfKosongEntitas: [['entitas','Anak usaha'],['entitas_tidak_langsung','Anak usaha tidak langsung'],['asosiasi','Asosiasi dan ventura bersama']],
+};
+function profileKosong(detail, lbre = []){
+  Object.entries(PROFILE_KOSONG).forEach(([id, daftar]) => {
+    const tanda = document.getElementById(id), isi = document.getElementById(id+'Isi'); if(!tanda) return;
+    const baris = Object.entries(PROFILE_SEBAB).map(([kunci, [judul, arti]]) => {
+      const nama = daftar.filter(([k]) => detail?.missing?.includes(k) && detail.missing_reasons?.[k]===kunci).map(([k, n]) => n+(lbre.includes(k) ? ' (sementara memakai data LBRE)' : ''));
+      if(!nama.length) return null;
+      const p = document.createElement('p'), b = document.createElement('b');
+      b.textContent = judul+': ';
+      p.append(b, nama.join(', ')+'. Artinya '+arti+'.');
+      return p;
+    }).filter(Boolean);
+    tanda.hidden = !baris.length; isi?.replaceChildren(...baris);
+  });
+}
 const PROFILE_DETAIL_IDS = ['pfFacts','pfSecretaryBox','pfAuditBox','pfEntityBox','pfDivestedBox'];
 
 function renderProfileDetail(detail){
@@ -4489,15 +4514,17 @@ function renderProfileDetail(detail){
   };
 
   get('pfCoDesc').replaceChildren(make('p', detail.summary || 'Ringkasan bisnis belum tersedia.'));
+  profileKosong(detail);
+  const sebab = k => PROFILE_SEBAB[detail.missing_reasons?.[k]]?.[0];
   const facts = detail.facts || {};
   const list = make('dl', null, 'profile-facts');
   PROFILE_FACTS.forEach(([key, label]) => {
     const value = facts[key]?.nilai;
     const box = make('div');
-    box.append(make('dt', label), make('dd', value ? tanggal(value) : 'Belum terbaca', value ? '' : 'profile-missing'));
+    box.append(make('dt', label), make('dd', value ? tanggal(value) : sebab(key) || 'Belum terbaca', value ? '' : 'profile-missing'));
     list.append(box);
   });
-  get('pfFacts').replaceChildren(list, sourceLine(Object.values(facts).map(f => ({source:f.sumber, page:f.hlm}))));
+  get('pfFacts').replaceChildren(list, ...(Object.keys(facts).length ? [sourceLine(Object.values(facts).map(f => ({source:f.sumber, page:f.hlm})))] : []));
 
   const people = (id, rows, missing) => {
     const target = get(id);
@@ -4511,10 +4538,10 @@ function renderProfileDetail(detail){
     target.replaceChildren(ul);
   };
   const P = detail.people || {};
-  people('pfDirectors', P.direksi, 'Susunan Direksi belum terbaca dari laporan.');
-  people('pfCommissioners', P.komisaris, 'Susunan Dewan Komisaris belum terbaca dari laporan.');
-  people('pfAudit', P.komite_audit, 'Susunan Komite Audit belum terbaca dari laporan.');
-  people('pfSecretary', P.sekretaris, 'Sekretaris Perusahaan belum terbaca dari laporan.');
+  people('pfDirectors', P.direksi, sebab('direksi') || 'Susunan Direksi belum terbaca dari laporan.');
+  people('pfCommissioners', P.komisaris, sebab('komisaris') || 'Susunan Dewan Komisaris belum terbaca dari laporan.');
+  people('pfAudit', P.komite_audit, sebab('komite_audit') || 'Susunan Komite Audit belum terbaca dari laporan.');
+  people('pfSecretary', P.sekretaris, sebab('sekretaris') || 'Sekretaris Perusahaan belum terbaca dari laporan.');
   const everyone = Object.values(P).flat();
   if(everyone.length) get('pfSecretary').append(sourceLine(everyone));
 
@@ -4558,7 +4585,7 @@ function renderProfileDetail(detail){
     const q = search.value.trim().toLowerCase();
     const rows = active.filter(e => !q || [e.name,e.activity,e.domicile].join(' ').toLowerCase().includes(q));
     count.textContent = q ? rows.length+' dari '+active.length : active.length+' anak usaha';
-    if(!rows.length){ sub.replaceChildren(make('p', active.length ? 'Tidak ada yang cocok.' : belum('entitas') ? 'Daftar anak usaha belum terbaca dari laporan.' : 'Laporan tidak mencantumkan anak usaha.', 'profile-empty')); return; }
+    if(!rows.length){ sub.replaceChildren(make('p', active.length ? 'Tidak ada yang cocok.' : belum('entitas') ? sebab('entitas') || 'Daftar anak usaha belum terbaca dari laporan.' : 'Laporan tidak mencantumkan anak usaha.', 'profile-empty')); return; }
     const wrap = make('div', null, 'profile-entity-scroll'); wrap.tabIndex = 0;
     wrap.setAttribute('role','region'); wrap.setAttribute('aria-label','Tabel anak usaha');
     wrap.append(table(rows, true));
@@ -4570,8 +4597,9 @@ function renderProfileDetail(detail){
     rows = (rows||[]).filter(e => e.status!=='dilepas');
     get(id).replaceChildren(...(rows.length ? [table(rows, false), sourceLine(rows)] : [make('p', missing, 'profile-empty')]));
   };
-  other('pfAssociates', E.asosiasi, belum('asosiasi') || belum('entitas') ? 'Daftar asosiasi belum terbaca dari laporan.' : 'Laporan tidak mencantumkan perusahaan asosiasi.');
-  other('pfVenturesList', E.ventura_bersama, belum('asosiasi') || belum('entitas') ? 'Daftar ventura bersama belum terbaca dari laporan.' : 'Laporan tidak mencantumkan ventura bersama.');
+  const sebabLain = sebab('asosiasi') || sebab('entitas');
+  other('pfAssociates', E.asosiasi, belum('asosiasi') || belum('entitas') ? sebabLain || 'Daftar asosiasi belum terbaca dari laporan.' : 'Laporan tidak mencantumkan perusahaan asosiasi.');
+  other('pfVenturesList', E.ventura_bersama, belum('asosiasi') || belum('entitas') ? sebabLain || 'Daftar ventura bersama belum terbaca dari laporan.' : 'Laporan tidak mencantumkan ventura bersama.');
   get('pfJointVentures').hidden = false;
   const gone = Object.values(E).flat().filter(e => e.status==='dilepas');
   PROFILE_DETAIL_IDS.forEach(id => { get(id).hidden = false; });
@@ -4580,8 +4608,28 @@ function renderProfileDetail(detail){
   get('pfChecked').textContent = 'Dirangkum dari '+[...new Set((detail.sources||[]).map(x => x.judul))].join(', ')+'. Dicek '+tanggal(detail.checked_at)+'.';
 }
 
+/* Segmen dan pengurus dari data impor tetap tampil: segmen selalu, pengurus hanya kalau laporannya belum mengisi. */
+function profileImpor(imported, people){
+  const lbre = [];
+  const make = (tag, text, cls) => { const node = document.createElement(tag); node.textContent = text; if(cls) node.className = cls; return node; };
+  if(imported?.segments?.length) document.getElementById('pfCoDesc').append(
+    make('p', 'Segmen pendapatan: '+imported.segments.join(' · ')),
+    make('p', 'Sumber: data laporan keuangan yang diimpor · Periode '+imported.segment_period, 'profile-source'));
+  [['pfDirectors','direksi','directors'],['pfCommissioners','komisaris','commissioners']].forEach(([id, badan, kunci]) => {
+    const rows = imported?.management?.[kunci];
+    if(people[badan]?.length || !rows?.length) return;
+    lbre.push(badan);
+    const list = make('ul', '', 'profile-list');
+    list.append(...rows.map(([name, role]) => { const li = make('li', ''); li.append(make('strong', name), make('span', role)); return li; }));
+    document.getElementById(id).replaceChildren(list,
+      make('p', 'Sumber: Laporan Bulanan Registrasi Pemegang Efek (LBRE), periode '+imported.management_period+'. Daftar bersifat parsial.', 'profile-source'));
+  });
+  return lbre;
+}
+
 function renderCompanyProfile(code, imported, detail){
-  if(detail){ renderProfileDetail(detail); return; }
+  if(detail){ renderProfileDetail(detail); profileKosong(detail, profileImpor(imported, detail.people || {})); return; }
+  profileKosong(null);
   PROFILE_DETAIL_IDS.forEach(id => { const node = document.getElementById(id); if(node) node.hidden = true; });
   document.getElementById('pfChecked').textContent = '';
   const profile = Object.hasOwn(COMPANY_PROFILES, code) ? COMPANY_PROFILES[code] : null;
