@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { AlertCircle, BadgeCheck, BarChart3, Bookmark, BookOpen, ChevronDown, FileText, Globe, LayoutDashboard, LogOut, Menu, Moon, Newspaper, Sun, Terminal, UserRound, Users, X } from 'lucide-vue-next';
+import { AlertCircle, BadgeCheck, BarChart3, Bookmark, BookOpen, ChevronDown, FileText, Globe, LayoutDashboard, LogOut, Menu, Moon, Newspaper, Orbit, Sun, Terminal, UserRound, Users, X } from 'lucide-vue-next';
 import ToastContainer from '@/Components/V2/ToastContainer.vue';
 import { useToast } from '@/Composables/useToast';
 
@@ -96,6 +96,11 @@ const primaryLinks = [
   { label: 'Ownership', href: '/desk-brief/ownership-intelligence', key: 'ownership', rel: 'nofollow', icon: Users },
   { label: 'Terminal', href: '/avenir-terminal', key: 'terminal', rel: 'nofollow', icon: Terminal },
 ];
+
+// My Avenir masih kerangka, jadi tautannya cuma muncul untuk yang boleh membukanya. Di layar 1024 sampai 1279 tempatnya di menu akun.
+const navLinks = computed(() => (auth.value.myAvenir
+  ? [...primaryLinks, { label: 'My Avenir', href: '/my-avenir', key: 'my-avenir', rel: 'nofollow', icon: Orbit, lebar: true }]
+  : primaryLinks));
 
 const companyLinks = [
   { label: 'Tentang Kami', href: '/tentang', key: 'about' },
@@ -236,7 +241,7 @@ onBeforeUnmount(() => {
       </Link>
 
       <nav class="hidden min-w-0 pl-4 gap-3 items-center justify-start lg:flex xl:gap-5" aria-label="Navigasi utama">
-        <template v-for="item in primaryLinks" :key="item.key">
+        <template v-for="item in navLinks" :key="item.key">
           <div v-if="item.children" ref="makroMenu" class="relative">
             <button
               type="button"
@@ -270,7 +275,7 @@ onBeforeUnmount(() => {
             :href="item.href"
             :rel="item.rel"
             class="relative whitespace-nowrap py-2 text-[12px] font-bold leading-none text-brand-nav transition-colors hover:text-brand-ink xl:text-[13px]"
-            :class="props.active === item.key ? 'text-brand-ink after:absolute after:inset-x-0 after:-bottom-[22px] after:h-[3px] after:bg-brand-emerald' : ''"
+            :class="[item.lebar ? 'hidden xl:inline' : '', props.active === item.key ? 'text-brand-ink after:absolute after:inset-x-0 after:-bottom-[22px] after:h-[3px] after:bg-brand-emerald' : '']"
             :aria-current="props.active === item.key ? 'page' : undefined"
           >
             {{ item.label }}
@@ -360,6 +365,9 @@ onBeforeUnmount(() => {
             <Link href="/profile" role="menuitem" class="flex min-h-11 items-center gap-3 px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald" @click="closeAccount">
               <UserRound :size="16" aria-hidden="true" /> Profil Saya
             </Link>
+            <Link v-if="auth.myAvenir" href="/my-avenir" role="menuitem" class="flex min-h-11 items-center gap-3 px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald" @click="closeAccount">
+              <Orbit :size="16" aria-hidden="true" /> My Avenir
+            </Link>
             <Link href="/bookmarks" role="menuitem" class="flex min-h-11 items-center gap-3 px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald" @click="closeAccount">
               <Bookmark :size="16" aria-hidden="true" /> Koleksi Tersimpan
             </Link>
@@ -402,7 +410,7 @@ onBeforeUnmount(() => {
       <div class="border-b border-brand-border py-3 text-[11px] font-black uppercase tracking-[0.12em] text-brand-emerald">
         Berita dan Intelijen
       </div>
-      <template v-for="item in primaryLinks" :key="`mobile-${item.key}`">
+      <template v-for="item in navLinks" :key="`mobile-${item.key}`">
         <div v-if="item.children" class="border-b border-brand-border">
           <button
             type="button"

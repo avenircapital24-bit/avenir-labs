@@ -1,0 +1,196 @@
+<?php
+
+namespace App\Services\MyAvenir;
+
+use App\Models\MyAvenir\Kejadian;
+use App\Models\MyAvenir\Misi;
+use App\Models\MyAvenir\Tesis;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Agent tahap kerangka: jawabannya aturan tetap di file ini, bukan AI, dan tidak ada panggilan keluar.
+ * Semua angka di jawabannya diambil dari DataContoh dan membawa sumber serta tanggalnya.
+ */
+class AgenContoh
+{
+    /** Kata empat huruf besar yang bukan kode emiten */
+    private const BUKAN_KODE = ['DEMO', 'MACD', 'EBIT', 'IHSG', 'HTML'];
+
+    public function __construct(private DataContoh $data) {}
+
+    public static function kalimatPemicu(array $p): string
+    {
+        return match ($p['jenis']) {
+            'margin_turun' => 'Margin kotor turun dibanding kuartal yang sama tahun lalu',
+            'harga_bawah' => 'Harga penutupan di bawah '.DataContoh::angka($p['nilai'], 0),
+            'harga_atas' => 'Harga penutupan di atas '.DataContoh::angka($p['nilai'], 0),
+        };
+    }
+
+    public function jawab(RuangKerja $r, string $isi): void
+    {
+        $r->pesan('pengguna', $isi);
+        $t = mb_strtolower($isi);
+        $ada = fn (string $pola) => preg_match("/\b($pola)/u", $t) === 1;
+
+        if ($kode = $this->kodeLain($isi)) {
+            $r->pesan('agen', "Data $kode belum disambungkan, jadi aku belum bisa mengerjakannya. Sekarang yang ada baru emiten contoh DEMO, dengan angka karangan.");
+        } elseif ($ada('(beli|jual|rekomendasi|rekomendasikan|cuan|akumulasi)\b') && ! $ada('harga jual|penjualan')) {
+            $r->pesan('agen', 'Aku tidak memberi ajakan beli atau jual. Yang bisa kubantu: menunjukkan data dan sumbernya, menguji asumsimu, dan memantau hal yang bisa membatalkan tesismu.');
+        } elseif ($ada('rupiah|kurs|valas|dolar|usd')) {
+            $r->pesan('agen', 'Eksposur mata uang DEMO tidak ada di datanya, jadi aku tidak menghitung dampaknya. Aku bisa menghitung perubahan harga bahan baku, karena angkanya ada.');
+        } elseif ($ada('simulasi|bagaimana kalau|gimana kalau|kalau bahan')) {
+            $this->simulasi($r, $t);
+        } elseif ($ada('pantau|kabari|awasi|ingatkan|beri tahu')) {
+            $this->usulkanMisi($r, $isi, $t);
+        } elseif ($ada('teknikal|harga|rsi|macd|support|resistance|grafik')) {
+            $d = $this->data->teknikal();
+            $r->pesan('agen', 'Harga penutupan DEMO '.DataContoh::angka($d['harga'], 0).', di bawah rata-rata 20 sesi ('.DataContoh::angka($d['ukuran']['ma20']['v'], 0).'). RSI 14 di '.DataContoh::angka($d['ukuran']['rsi14']['v']).', support terdekat '.DataContoh::angka($d['level']['S1']['v'], 0).'.', $this->sumber($d, 'teknikal'));
+        } elseif ($ada('margin|laba|keuangan|fundamental|pendapatan|laporan')) {
+            [$d, $kini, $lalu] = $this->margin();
+            $r->pesan('agen', "Margin kotor DEMO {$kini['periode']} ".DataContoh::angka($kini['margin_kotor']).'%, turun dari '.DataContoh::angka($lalu['margin_kotor'])."% di {$lalu['periode']}. Pendapatannya naik, tapi bahan baku naik lebih cepat, dari Rp{$lalu['bahan_baku']} B ke Rp{$kini['bahan_baku']} B.", $this->sumber($d, 'fundamental'));
+        } elseif ($ada('tesis')) {
+            $x = Tesis::milik($r->user)->with('riwayat')->first();
+            $r->pesan('agen', $x ? "Tesis {$x->kode} ada di versi {$x->versi}: ".$x->riwayat->first()->isi['ringkas'] : 'Kamu belum punya tesis. Mulai dari satu misi, nanti tesisnya ikut dibuat dan bisa kamu tulis ulang.');
+        } else {
+            $r->pesan('agen', 'Aku masih versi contoh dan baru mengerti beberapa hal: memantau DEMO, membaca laporan keuangan atau teknikalnya, dan menghitung simulasi bahan baku.', ['jenis' => 'saran', 'isi' => self::SARAN]);
+        }
+    }
+
+    public const SARAN = ['Pantau DEMO, kabari kalau margin kotor turun atau harga di bawah 1.200', 'Simulasi bahan baku naik 10%', 'Bagaimana laporan keuangan DEMO?', 'Bagaimana teknikal DEMO?'];
+
+    private function usulkanMisi(RuangKerja $r, string $isi, string $t): void
+    {
+        $p = [];
+        if (str_contains($t, 'margin')) {
+            $p[] = ['jenis' => 'margin_turun', 'nilai' => null];
+        }
+        foreach (['harga_bawah' => 'di\s?bawah|kurang dari', 'harga_atas' => 'di\s?atas|lebih dari'] as $jenis => $kata) {
+            if (preg_match("/(?:$kata)\s*(?:rp\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d+)/u", $t, $m)) {
+                $nilai = (int) str_replace('.', '', $m[1]);
+                if ($nilai > 0 && $nilai <= 1_000_000) {
+                    $p[] = ['jenis' => $jenis, 'nilai' => $nilai];
+                }
+            }
+        }
+        if (! $p) {
+            $r->pesan('agen', 'Apa yang perlu kupantau dari DEMO? Sebutkan margin kotor, atau batas harganya, misalnya "kabari kalau harga di bawah 1.200".');
+
+            return;
+        }
+        $misi = DB::transaction(function () use ($r, $isi, $p) {
+            // Baris agent dikunci supaya batas jumlah misi tidak terlewati oleh dua permintaan bersamaan
+            DB::table('agen')->where('id', $r->agen()->id)->lockForUpdate()->first();
+            if (Misi::milik($r->user)->where('status', '!=', 'dihentikan')->count() >= config('my_avenir.maks_misi')) {
+                return null;
+            }
+
+            return Misi::buatUntuk($r->user, ['kode' => DataContoh::KODE, 'tujuan' => mb_substr($isi, 0, 300), 'pemicu' => $p]);
+        });
+        if (! $misi) {
+            $r->pesan('agen', 'Misimu sudah '.config('my_avenir.maks_misi').', batas untuk satu akun. Hentikan salah satu dulu.');
+
+            return;
+        }
+        $r->pesan('agen', 'Ini rencanaku. Belum kujalankan sebelum kamu setujui.', ['jenis' => 'misi', 'misi_id' => $misi->id, 'kode' => $misi->kode, 'pemicu' => array_map(self::kalimatPemicu(...), $p)], $misi);
+    }
+
+    private function simulasi(RuangKerja $r, string $t): void
+    {
+        $persen = preg_match('/(\d+(?:[.,]\d+)?)\s*(?:%|persen)/u', $t, $m) ? (float) str_replace(',', '.', $m[1]) : 10.0;
+        if ($persen > 50) {
+            $r->pesan('agen', 'Aku menghitung perubahan bahan baku sampai 50%. Di atas itu anggapan yang lain tetap sudah tidak masuk akal.');
+
+            return;
+        }
+        $s = $this->data->simulasiBahanBaku(preg_match('/turun/u', $t) ? -$persen : $persen);
+        $r->catat('simulasi', 'Simulasi DEMO: '.$s['judul']);
+        $r->pesan('agen', 'Ini hitungan dari angka yang ada, bukan ramalan, dan tidak menyebut harga saham.', ['jenis' => 'simulasi'] + $s);
+    }
+
+    /**
+     * Mencocokkan pemicu satu misi dengan data yang ada. Aman diulang: kejadian yang sama cuma sekali jadi alert.
+     *
+     * @return int jumlah alert baru
+     */
+    public function periksa(RuangKerja $r, Misi $misi): int
+    {
+        if ($r->agen()->status !== 'aktif' || $misi->status !== 'berjalan') {
+            throw new Ditolak('Agent atau misinya sedang tidak berjalan.');
+        }
+
+        return DB::transaction(function () use ($r, $misi) {
+            $baru = 0;
+            foreach ($misi->pemicu as $p) {
+                if (! $h = $this->cocok($p)) {
+                    continue;
+                }
+                [$judul, $data, $panel] = $h;
+                $k = $r->catat('pemicu', $judul, ['pemicu' => $p, 'sumber' => $data['sumber'], 'per' => $data['per']], $misi, true, implode('|', [$misi->id, $p['jenis'], $p['nilai'], $data['per']]));
+                if ($k) {
+                    $baru++;
+                    $r->pesan('agen', $judul.'. Ini menyentuh hal yang kamu minta pantau.', ['jenis' => 'pemicu', 'kejadian_id' => $k->id, 'panel' => $panel, 'sumber' => $data['sumber'], 'per' => $data['per']], $misi);
+                }
+            }
+            if (! $baru) {
+                $r->catat('cek', 'Dicek, tidak ada yang baru: '.$misi->tujuan, [], $misi);
+            }
+
+            return $baru;
+        });
+    }
+
+    /** Menambahkan satu kejadian ke tesis sebagai risiko baru */
+    public function revisi(RuangKerja $r, Kejadian $k): Tesis
+    {
+        $misi = $k->jenis === 'pemicu' && $k->misi_id ? $r->misi($k->misi_id) : throw new Ditolak('Kejadian ini tidak mengubah tesis.');
+        $t = Tesis::milik($r->user)->with('riwayat')->where('kode', $misi->kode)->firstOrFail();
+        if ($t->riwayat->contains('kejadian_id', $k->id)) {
+            throw new Ditolak('Kejadian ini sudah masuk ke tesismu.');
+        }
+        $isi = $t->riwayat->first()->isi;
+        $isi['risiko'][] = $k->judul.' ('.$k->rincian['per'].')';
+
+        return $r->versiBaru($t, $t->versi, $isi, $k->judul, $k);
+    }
+
+    /** @return ?array{string, array, string} */
+    private function cocok(array $p): ?array
+    {
+        if ($p['jenis'] === 'margin_turun') {
+            [$d, $kini, $lalu] = $this->margin();
+
+            return $kini['margin_kotor'] < $lalu['margin_kotor'] ? ["Margin kotor DEMO {$kini['periode']} ".DataContoh::angka($kini['margin_kotor']).'%, turun dari '.DataContoh::angka($lalu['margin_kotor'])."% di {$lalu['periode']}", $d, 'fundamental'] : null;
+        }
+        $d = $this->data->teknikal();
+        $kena = $p['jenis'] === 'harga_bawah' ? $d['harga'] < $p['nilai'] : $d['harga'] > $p['nilai'];
+
+        return $kena ? ['Harga penutupan DEMO '.DataContoh::angka($d['harga'], 0).', '.($p['jenis'] === 'harga_bawah' ? 'di bawah' : 'di atas').' batasmu '.DataContoh::angka($p['nilai'], 0), $d, 'teknikal'] : null;
+    }
+
+    /** @return array{array, array, array} data, kuartal terakhir, kuartal yang sama tahun lalu */
+    private function margin(): array
+    {
+        $d = $this->data->fundamental();
+        $q = $d['kuartal'];
+
+        return [$d, $q[count($q) - 1], $q[count($q) - 5]];
+    }
+
+    private function sumber(array $d, string $panel): array
+    {
+        return ['jenis' => 'sumber', 'panel' => $panel, 'sumber' => $d['sumber'], 'per' => $d['per']];
+    }
+
+    private function kodeLain(string $isi): ?string
+    {
+        if (preg_match_all('/\b[A-Z]{4}\b/u', $isi, $m) && $x = array_values(array_diff($m[0], self::BUKAN_KODE))) {
+            return $x[0];
+        }
+        if (preg_match('/\b(?:pantau|saham|emiten|cek|awasi|teknikal|keuangan)\s+([a-z]{4})\b/iu', $isi, $m) && ($k = strtoupper($m[1])) !== DataContoh::KODE) {
+            return DB::table('master_stocks')->where('code', $k)->exists() ? $k : null;
+        }
+
+        return null;
+    }
+}
