@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\MyAvenir;
 
 use App\Http\Controllers\Controller;
-use App\Models\MyAvenir\Kejadian;
 use App\Services\MyAvenir\AgenAvenir;
 use App\Services\MyAvenir\AgenContoh;
 use App\Services\MyAvenir\DataAvenir;
@@ -49,6 +48,15 @@ class MyAvenirController extends Controller
         abort_unless($contoh || (DataAvenir::boleh($request->user()) && $this->asli->nama($kode) !== null), 404, 'Data emiten ini belum disambungkan.');
 
         return response()->json($contoh ? $this->isiContoh() : $this->asli->emiten($kode))->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Broker summary dan big money satu emiten. Diminta waktu bagian Flow dibuka, karena kirimannya besar. */
+    public function flow(Request $request, string $kode): JsonResponse
+    {
+        $kode = strtoupper($kode);
+        abort_unless(DataAvenir::boleh($request->user()) && $this->asli->nama($kode) !== null, 404, 'Data emiten ini belum disambungkan.');
+
+        return response()->json($this->asli->flow($kode))->header('Cache-Control', 'no-store, private');
     }
 
     public function cari(Request $request): JsonResponse
@@ -117,7 +125,7 @@ class MyAvenirController extends Controller
 
     public function dibaca(Request $request): JsonResponse
     {
-        return $this->kerjakan($request, fn (RuangKerja $r) => Kejadian::milik($r->user)->where('alert', true)->whereNull('dibaca_at')->update(['dibaca_at' => now()]));
+        return $this->kerjakan($request, fn (RuangKerja $r) => $r->kejadianTerlihat()->where('alert', true)->whereNull('dibaca_at')->update(['dibaca_at' => now()]));
     }
 
     public function hapus(Request $request): JsonResponse

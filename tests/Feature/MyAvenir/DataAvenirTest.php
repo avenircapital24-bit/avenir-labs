@@ -127,7 +127,7 @@ class DataAvenirTest extends CmsTestCase
         $this->semula = $this->isiSitus();
         $u = $this->admin->fresh();
         $this->kirim($u, '/data/SIDO', cara: 'get')->assertNotFound();
-        $this->kirim($u, "/misi/$id/periksa")->assertStatus(409)->assertJsonFragment(['message' => 'Data SIDO cuma bisa dibaca akun admin.']);
+        $this->kirim($u, "/misi/$id/periksa")->assertNotFound();
         $u->syncRoles(['user']);
         $this->semula = $this->isiSitus();
         $this->kirim($u->fresh(), '/keadaan', cara: 'get')->assertNotFound();
@@ -341,7 +341,7 @@ class DataAvenirTest extends CmsTestCase
             'dua emiten' => ['Harga SIDO dan KLBF', 'Aku baru bisa satu emiten sekali jawab, jadi ini SIDO dulu. Harga penutupan SIDO', 'teknikal'],
             'tidak dikenal' => ['Pantau ZZZZ', 'tidak menemukan emiten ZZZZ', null],
             'ajakan beli' => ['Beli SIDO sekarang?', 'tidak memberi ajakan beli atau jual', null],
-            'belum tersambung' => ['Flow SIDO gimana?', 'belum disambungkan', null],
+            'belum tersambung' => ['Ada riset SIDO?', 'Riset belum disambungkan', null],
             'kurs' => ['Kalau rupiah melemah, bagaimana kalau kurs naik buat SIDO?', 'belum ada di data yang tersambung', null],
             'rupiah di misi tetap misi' => ['Pantau SIDO, kabari kalau harga di bawah 450 rupiah', 'Ini rencanaku', 'misi'],
             'contoh masih ada' => ['Bagaimana teknikal DEMO?', 'Harga penutupan DEMO', 'teknikal', 'SIDO'],

@@ -8,12 +8,53 @@ use App\Models\MyAvenir\Misi;
 use App\Models\MyAvenir\Pesan;
 use App\Models\MyAvenir\Tesis;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
-/** Semua yang dimiliki satu akun di My Avenir. Pemiliknya ditentukan sekali di sini, dari sesi masuk, dan tidak pernah dari isi permintaan. */
+/**
+ * Semua yang dimiliki satu akun di My Avenir. Pemiliknya ditentukan sekali di sini, dari sesi masuk, dan tidak pernah dari isi permintaan.
+ * Yang ditulis selama akunnya boleh membaca data Avenir ditandai `asli`. Begitu haknya dicabut, isi itu disembunyikan, tidak dihapus, dan terlihat lagi kalau haknya kembali.
+ */
 class RuangKerja
 {
-    public function __construct(public readonly User $user) {}
+    private readonly bool $asli;
+
+    public function __construct(public readonly User $user)
+    {
+        $this->asli = DataAvenir::boleh($user);
+    }
+
+    public function misiTerlihat(): Builder
+    {
+        return $this->asli ? Misi::milik($this->user) : $this->misiContoh();
+    }
+
+    public function tesisTerlihat(): Builder
+    {
+        return Tesis::milik($this->user)->unless($this->asli, fn ($q) => $q->where('kode', DataContoh::KODE)
+            ->whereDoesntHave('riwayat', fn ($v) => $v->whereIn('kejadian_id', Kejadian::milik($this->user)->whereNotNull('misi_id')->whereNotIn('misi_id', $this->misiContoh()->select('id'))->select('id'))));
+    }
+
+    public function kejadianTerlihat(): Builder
+    {
+        return Kejadian::milik($this->user)->unless($this->asli, fn ($q) => $q->whereNull('rincian->asli')->where($this->bukanMisiAsli(...)));
+    }
+
+    private function pesanTerlihat(): Builder
+    {
+        return Pesan::milik($this->user)->unless($this->asli, fn ($q) => $q->whereNull('lampiran->asli')->where($this->bukanMisiAsli(...)));
+    }
+
+    /** Misi emiten contoh yang batasnya tidak memakai angka makro sungguhan */
+    private function misiContoh(): Builder
+    {
+        return Misi::milik($this->user)->where('kode', DataContoh::KODE)->where('pemicu', 'not like', '%"seri"%');
+    }
+
+    private function bukanMisiAsli(Builder $q): void
+    {
+        $q->whereNull('misi_id')->orWhereIn('misi_id', $this->misiContoh()->select('id'));
+    }
 
     public function agen(): Agen
     {
@@ -25,28 +66,28 @@ class RuangKerja
 
     public function misi(string $id): Misi
     {
-        return Misi::milik($this->user)->findOrFail($id);
+        return $this->misiTerlihat()->findOrFail($id);
     }
 
     public function tesis(string $id): Tesis
     {
-        return Tesis::milik($this->user)->findOrFail($id);
+        return $this->tesisTerlihat()->findOrFail($id);
     }
 
     public function kejadian(int $id): Kejadian
     {
-        return Kejadian::milik($this->user)->findOrFail($id);
+        return $this->kejadianTerlihat()->findOrFail($id);
     }
 
     public function pesan(string $peran, string $isi, ?array $lampiran = null, ?Misi $misi = null): Pesan
     {
-        return Pesan::buatUntuk($this->user, ['peran' => $peran, 'isi' => $isi, 'lampiran' => $lampiran, 'misi_id' => $misi?->id]);
+        return Pesan::buatUntuk($this->user, ['peran' => $peran, 'isi' => $isi, 'lampiran' => $this->asli ? ($lampiran ?? []) + ['asli' => true] : $lampiran, 'misi_id' => $misi?->id]);
     }
 
     /** Mencatat satu kejadian. Dengan kunci yang sudah pernah dipakai hasilnya null: kejadian yang sama tidak dicatat dua kali. */
     public function catat(string $jenis, string $judul, array $rincian = [], ?Misi $misi = null, bool $alert = false, ?string $kunci = null): ?Kejadian
     {
-        $baris = ['user_id' => $this->user->getKey(), 'misi_id' => $misi?->id, 'jenis' => $jenis, 'judul' => mb_substr($judul, 0, 200), 'rincian' => json_encode($rincian, JSON_UNESCAPED_UNICODE), 'alert' => $alert, 'kunci' => $kunci === null ? null : hash('sha256', $kunci), 'created_at' => now()];
+        $baris = ['user_id' => $this->user->getKey(), 'misi_id' => $misi?->id, 'jenis' => $jenis, 'judul' => mb_substr($judul, 0, 200), 'rincian' => json_encode($rincian + ($this->asli ? ['asli' => true] : []), JSON_UNESCAPED_UNICODE), 'alert' => $alert, 'kunci' => $kunci === null ? null : hash('sha256', $kunci), 'created_at' => now()];
         if ($kunci === null) {
             return Kejadian::milik($this->user)->findOrFail(DB::table('agen_kejadian')->insertGetId($baris));
         }
@@ -113,10 +154,11 @@ class RuangKerja
 
         return [
             'agen' => ['status' => $agen->status],
-            'misi' => Misi::milik($this->user)->orderByDesc('id')->limit(20)->get()->map(fn ($m) => ['id' => $m->id, 'kode' => $m->kode, 'tujuan' => $m->tujuan, 'status' => $m->status, 'pemicu' => array_map(AgenContoh::kalimatPemicu(...), $m->pemicu), 'dibuat' => $waktu($m->created_at)])->all(),
-            'tesis' => Tesis::milik($this->user)->with('riwayat')->orderBy('kode')->get()->map(fn ($t) => ['id' => $t->id, 'kode' => $t->kode, 'versi' => $t->versi, 'riwayat' => $t->riwayat->map(fn ($v) => ['versi' => $v->versi, 'isi' => $v->isi, 'alasan' => $v->alasan, 'kejadian_id' => $v->kejadian_id, 'waktu' => $waktu($v->created_at)])->all()])->all(),
-            'kejadian' => Kejadian::milik($this->user)->orderByDesc('id')->limit(config('my_avenir.kejadian_tampil'))->get()->map(fn ($k) => ['id' => $k->id, 'misi_id' => $k->misi_id, 'jenis' => $k->jenis, 'judul' => $k->judul, 'alert' => $k->alert, 'dibaca' => $k->dibaca_at !== null, 'waktu' => $waktu($k->created_at)])->all(),
-            'pesan' => Pesan::milik($this->user)->orderByDesc('id')->limit(config('my_avenir.pesan_tampil'))->get()->reverse()->values()->map(fn ($p) => ['id' => $p->id, 'peran' => $p->peran, 'isi' => $p->isi, 'lampiran' => $p->lampiran, 'waktu' => $waktu($p->created_at)])->all(),
+            'tersembunyi' => ! $this->asli && (Misi::milik($this->user)->count() > $this->misiTerlihat()->count() || Pesan::milik($this->user)->count() > $this->pesanTerlihat()->count()),
+            'misi' => $this->misiTerlihat()->orderByDesc('id')->limit(20)->get()->map(fn ($m) => ['id' => $m->id, 'kode' => $m->kode, 'tujuan' => $m->tujuan, 'status' => $m->status, 'pemicu' => array_map(AgenContoh::kalimatPemicu(...), $m->pemicu), 'dibuat' => $waktu($m->created_at)])->all(),
+            'tesis' => $this->tesisTerlihat()->with('riwayat')->orderBy('kode')->get()->map(fn ($t) => ['id' => $t->id, 'kode' => $t->kode, 'versi' => $t->versi, 'riwayat' => $t->riwayat->map(fn ($v) => ['versi' => $v->versi, 'isi' => $v->isi, 'alasan' => $v->alasan, 'kejadian_id' => $v->kejadian_id, 'waktu' => $waktu($v->created_at)])->all()])->all(),
+            'kejadian' => $this->kejadianTerlihat()->orderByDesc('id')->limit(config('my_avenir.kejadian_tampil'))->get()->map(fn ($k) => ['id' => $k->id, 'misi_id' => $k->misi_id, 'jenis' => $k->jenis, 'judul' => $k->judul, 'alert' => $k->alert, 'dibaca' => $k->dibaca_at !== null, 'waktu' => $waktu($k->created_at)])->all(),
+            'pesan' => $this->pesanTerlihat()->orderByDesc('id')->limit(config('my_avenir.pesan_tampil'))->get()->reverse()->values()->map(fn ($p) => ['id' => $p->id, 'peran' => $p->peran, 'isi' => $p->isi, 'lampiran' => array_diff_key($p->lampiran ?? [], ['asli' => 1]) ?: null, 'waktu' => $waktu($p->created_at)])->all(),
         ];
     }
 }

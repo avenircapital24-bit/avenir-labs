@@ -27,6 +27,7 @@ class AgenContoh
             'harga_bawah' => 'Harga penutupan di bawah '.DataContoh::angka($p['nilai'], 0),
             'harga_atas' => 'Harga penutupan di atas '.DataContoh::angka($p['nilai'], 0),
             'makro_bawah', 'makro_atas' => DataMakro::kalimatBatas($p),
+            'flow_beli', 'flow_jual' => DataAvenir::PELAKU[$p['seri']].' '.substr($p['jenis'], 5).' bersih di sesi terakhir',
         };
     }
 
@@ -54,7 +55,7 @@ class AgenContoh
             [$d, $kini, $lalu] = $this->margin();
             $r->pesan('agen', "Margin kotor DEMO {$kini['periode']} ".DataContoh::angka($kini['margin_kotor']).'%, turun dari '.DataContoh::angka($lalu['margin_kotor'])."% di {$lalu['periode']}. Pendapatannya naik, tapi bahan baku naik lebih cepat, dari Rp{$lalu['bahan_baku']} B ke Rp{$kini['bahan_baku']} B.", $this->sumber($d, 'fundamental'));
         } elseif ($ada('tesis')) {
-            $x = Tesis::milik($r->user)->with('riwayat')->first();
+            $x = $r->tesisTerlihat()->with('riwayat')->where('kode', DataContoh::KODE)->first();
             $r->pesan('agen', $x ? "Tesis {$x->kode} ada di versi {$x->versi}: ".$x->riwayat->first()->isi['ringkas'] : 'Kamu belum punya tesis. Mulai dari satu misi, nanti tesisnya ikut dibuat dan bisa kamu tulis ulang.');
         } else {
             $r->pesan('agen', 'Aku masih versi contoh dan baru mengerti beberapa hal: memantau DEMO, membaca laporan keuangan atau teknikalnya, dan menghitung simulasi bahan baku.', ['jenis' => 'saran', 'isi' => self::SARAN]);
@@ -65,7 +66,7 @@ class AgenContoh
 
     protected function usulkanMisi(RuangKerja $r, string $isi, string $t, string $kode = DataContoh::KODE, string $awal = ''): void
     {
-        $p = $this->batasLain($t);
+        $p = $this->batasLain($t, $kode);
         if (str_contains($t, 'margin')) {
             $p[] = ['jenis' => 'margin_turun', 'nilai' => null];
         }
@@ -85,7 +86,7 @@ class AgenContoh
         $misi = DB::transaction(function () use ($r, $isi, $p, $kode) {
             // Baris agent dikunci supaya batas jumlah misi tidak terlewati oleh dua permintaan bersamaan
             DB::table('agen')->where('id', $r->agen()->id)->lockForUpdate()->first();
-            if (Misi::milik($r->user)->where('status', '!=', 'dihentikan')->count() >= config('my_avenir.maks_misi')) {
+            if ($r->misiTerlihat()->where('status', '!=', 'dihentikan')->count() >= config('my_avenir.maks_misi')) {
                 return null;
             }
 
@@ -100,7 +101,7 @@ class AgenContoh
     }
 
     /** Batas selain margin dan harga. Yang sudah terbaca dibuang dari kalimatnya. */
-    protected function batasLain(string &$t): array
+    protected function batasLain(string &$t, string $kode): array
     {
         return [];
     }
@@ -177,7 +178,7 @@ class AgenContoh
     protected function cocok(array $p, string $kode): array|string|null
     {
         if ($kode !== DataContoh::KODE || isset($p['seri'])) {
-            throw new Ditolak(($kode === DataContoh::KODE ? 'Angka makro' : "Data $kode").' cuma bisa dibaca akun admin.');
+            throw new Ditolak(($kode === DataContoh::KODE ? 'Batas ini' : "Data $kode").' cuma bisa dibaca akun admin.');
         }
         if ($p['jenis'] === 'margin_turun') {
             [$d, $kini, $lalu] = $this->margin();

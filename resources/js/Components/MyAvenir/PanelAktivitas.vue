@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import Keterangan from '@/Pages/AvenirTerminal/Partials/Keterangan.vue';
 import { waktu } from '@/Composables/useMyAvenir';
 
-const props = defineProps({ kejadian: { type: Array, required: true }, sibuk: { type: String, default: '' } });
+const props = defineProps({ kejadian: { type: Array, required: true }, sibuk: { type: String, default: '' }, tersembunyi: Boolean });
 const emit = defineEmits(['dibaca', 'hapus']);
 const semua = ref(false), yakin = ref(false);
 const tampil = computed(() => (semua.value ? props.kejadian : props.kejadian.slice(0, 6)));
@@ -16,14 +16,15 @@ const baru = computed(() => props.kejadian.some((k) => k.alert && !k.dibaca));
       <h2 id="judul-aktivitas">Aktivitas<Keterangan nama="Aktivitas"><p>Catatan semua yang dikerjakan agent untuk akunmu. Catatannya cuma bertambah, tidak bisa diubah.</p></Keterangan></h2>
       <button v-if="baru" type="button" :disabled="!!sibuk" @click="emit('dibaca')">Tandai dibaca</button>
     </header>
-    <p v-if="!kejadian.length" class="kosong">Belum ada yang dikerjakan.</p>
+    <p v-if="tersembunyi" class="kosong">Sebagian isi lamamu disembunyikan, karena akun ini tidak lagi bisa membaca data Avenir. Isinya tidak dihapus.</p>
+    <p v-else-if="!kejadian.length" class="kosong">Belum ada yang dikerjakan.</p>
     <ol>
       <li v-for="k in tampil" :key="k.id" :data-alert="k.alert && !k.dibaca"><time :datetime="k.waktu">{{ waktu(k.waktu) }}</time><span><b v-if="k.alert">Alert. </b>{{ k.judul }}</span></li>
     </ol>
     <button v-if="kejadian.length > 6" type="button" class="tautan" :aria-expanded="semua" @click="semua = !semua">{{ semua ? 'Ringkas' : `Lihat ${kejadian.length} catatan` }}</button>
     <div v-if="kejadian.length" class="hapus">
       <button v-if="!yakin" type="button" class="tautan" @click="yakin = true">Hapus semua memori agent</button>
-      <template v-else><p>Misi, tesis, percakapan, dan catatanmu dihapus dan tidak bisa dikembalikan.</p><div class="aksi"><button type="button" class="bahaya" :disabled="!!sibuk" @click="emit('hapus'); yakin = false">Hapus semuanya</button><button type="button" @click="yakin = false">Batal</button></div></template>
+      <template v-else><p>Misi, tesis, percakapan, dan catatanmu{{ tersembunyi ? ', termasuk yang disembunyikan,' : '' }} dihapus dan tidak bisa dikembalikan.</p><div class="aksi"><button type="button" class="bahaya" :disabled="!!sibuk" @click="emit('hapus'); yakin = false">Hapus semuanya</button><button type="button" @click="yakin = false">Batal</button></div></template>
     </div>
   </section>
 </template>

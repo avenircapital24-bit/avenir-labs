@@ -63,7 +63,7 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
       <header class="kepala">
         <h1>My Avenir</h1>
         <p class="demo">{{ asli ? 'Demo admin' : 'Demo, data contoh' }}</p>
-        <Keterangan v-if="asli" nama="Data yang tersambung"><p>Sudah tersambung ke data Avenir: harga penutupan, laporan keuangan, teknikal, kepemilikan, watchlist-mu, dan angka Dashboard Makro.</p><p>Belum tersambung: Flow dan Smart Money, serta riset. Jawaban agent masih aturan tetap, belum AI, dan pengecekan misi belum terjadwal.</p></Keterangan>
+        <Keterangan v-if="asli" nama="Data yang tersambung"><p>Sudah tersambung ke data Avenir: harga penutupan, laporan keuangan, teknikal, kepemilikan, watchlist-mu, flow dan Smart Money, dan angka Dashboard Makro.</p><p>Belum tersambung: riset. Jawaban agent masih aturan tetap, belum AI, dan pengecekan misi belum terjadwal.</p></Keterangan>
         <button type="button" :disabled="!!sibuk" @click="ma.minta('status', '/status', { status: jeda ? 'aktif' : 'jeda' })">{{ jeda ? 'Lanjutkan agent' : 'Jeda agent' }}</button>
       </header>
 
@@ -75,7 +75,7 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
         <div class="kiri">
           <PanelPantauan v-if="asli" class="panel" data-bagian="data" :pantauan="pantauan" :kode="data.kode" :sibuk="memuat ? 'data' : ''" @buka="ma.buka" />
           <PanelMisi class="panel" data-bagian="misi" :misi="keadaan.misi" :sibuk="sibuk" :jeda="jeda" :kabar="kabar" @ubah="ubahMisi" @periksa="periksa" @mulai="mulaiMisi" />
-          <PanelAktivitas class="panel" data-bagian="aktivitas" :kejadian="keadaan.kejadian" :sibuk="sibuk" @dibaca="ma.minta('dibaca', '/dibaca')" @hapus="ma.minta('hapus', '', { yakin: true }, 'delete')" />
+          <PanelAktivitas class="panel" data-bagian="aktivitas" :kejadian="keadaan.kejadian" :sibuk="sibuk" :tersembunyi="keadaan.tersembunyi" @dibaca="ma.minta('dibaca', '/dibaca')" @hapus="ma.minta('hapus', '', { yakin: true }, 'delete')" />
         </div>
 
         <div class="tengah" data-bagian="agent"><div class="lekat">

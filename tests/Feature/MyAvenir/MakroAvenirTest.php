@@ -171,7 +171,7 @@ class MakroAvenirTest extends CmsTestCase
             ['harga klbb dalam rupiah', 'tidak menemukan emiten KLBB', null],
             ['apa hubungan inflasi dan SIDO?', 'Pengaruhnya ke SIDO tidak kuhitung', 'makro:infl'],
             ['berapa harga SIDO dalam rupiah', 'Harga hariannya belum ada', null],
-            ['arus asing SIDO', 'Flow dan riset belum disambungkan', null],
+            ['arus asing SIDO', 'SIDO. Data brokernya belum ada', null],
             ['sebaiknya beli SBN?', 'tidak memberi ajakan', null],
         ];
     }
@@ -231,6 +231,7 @@ class MakroAvenirTest extends CmsTestCase
         $id = $this->tanya('Pantau DEMO, kabari kalau BI Rate di atas 5')['lampiran']['misi_id'];
         $this->kirim($this->admin, "/misi/$id", ['status' => 'berjalan'])->assertOk();
         $this->admin->syncRoles(['tim_internal']);
-        $this->kirim($this->admin->fresh(), "/misi/$id/periksa")->assertConflict()->assertJsonPath('message', 'Angka makro cuma bisa dibaca akun admin.');
+        $this->kirim($this->admin->fresh(), "/misi/$id/periksa")->assertNotFound();
+        $this->assertSame([], $this->kirim($this->admin->fresh(), '/keadaan', cara: 'get')->assertOk()->json('misi'));
     }
 }

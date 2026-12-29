@@ -10,7 +10,7 @@ use App\Models\MyAvenir\Tesis;
  */
 class AgenAvenir extends AgenContoh
 {
-    protected const BATAS_LAIN = ' Bisa juga batas angka makro, misalnya "USD/IDR di atas 18.500".';
+    protected const BATAS_LAIN = ' Bisa juga batas angka makro, misalnya "USD/IDR di atas 18.500", atau "big money jual bersih".';
 
     public function __construct(DataContoh $contoh, private DataAvenir $asli, private KodeEmiten $pembaca, private DataMakro $makro)
     {
@@ -42,16 +42,20 @@ class AgenAvenir extends AgenContoh
         $ada = fn (string $pola) => preg_match("/\b($pola)/u", $t) === 1;
         $satu = $lain ? "Aku baru bisa satu emiten sekali jawab, jadi ini $kode dulu. " : ($asing ? "Aku tidak menemukan $asing di daftar Avenir, jadi ini $kode saja. " : '');
 
-        if ($ada('(beli|jual|rekomendasi|rekomendasikan|cuan|akumulasi)\b') && ! $ada('harga jual|penjualan')) {
+        // "asing jual berapa" bertanya soal data, "sebaiknya jual?" minta ajakan
+        $soalFlow = $ada('flow|smart money|big money|bandar|broker|asing|ritel|net (buy|sell|beli|jual)') && ! $ada('sebaiknya|harus|layak|boleh|rekomendasi|cuan');
+        if ($ada('(beli|jual|rekomendasi|rekomendasikan|cuan|akumulasi)\b') && ! $ada('harga jual|penjualan') && ! $soalFlow) {
             $r->pesan('agen', 'Aku tidak memberi ajakan beli atau jual. Yang bisa kubantu: menunjukkan data dan sumbernya, dan memantau hal yang bisa membatalkan tesismu.');
         } elseif ($ada('pantau|kabari|awasi|ingatkan|beri tahu')) {
             $this->usulkanMisi($r, $isi, $t, $kode, $satu);
         } elseif ($ada('simulasi|bagaimana kalau|gimana kalau|kalau bahan|valas|eksposur')) {
             $r->pesan('agen', "Rincian bahan baku dan eksposur mata uang $kode belum ada di data yang tersambung, jadi dampaknya belum bisa kuhitung.");
-        } elseif ($ada('flow|arus asing|smart money|broker|bandar|riset|artikel|berita')) {
-            $r->pesan('agen', 'Flow dan riset belum disambungkan ke sini. Yang sudah: harga, laporan keuangan, teknikal, kepemilikan, dan angka makro.');
         } elseif ($ada('pemegang|kepemilikan|ownership|pemilik|pengendali|free float')) {
             $this->kirim($r, $satu, $this->pemegang($kode), 'kepemilikan');
+        } elseif ($soalFlow || $ada('akumulasi|distribusi')) {
+            $this->kirim($r, $satu, $this->arus($kode), 'flow');
+        } elseif ($ada('riset|artikel|berita')) {
+            $r->pesan('agen', 'Riset belum disambungkan ke sini. Yang sudah: harga, laporan keuangan, teknikal, kepemilikan, flow, dan angka makro.');
         } elseif ($ada('teknikal|harga|rsi|macd|support|resistance|grafik')) {
             $this->kirim($r, $satu, $this->harga($kode), 'teknikal');
         } elseif ($ada('margin|laba|keuangan|fundamental|pendapatan|laporan')) {
@@ -62,7 +66,7 @@ class AgenAvenir extends AgenContoh
         } elseif ($ada('ringkas|rangkum|cek|lihat|bagaimana|gimana|kartu|kondisi|info|data') || preg_match('/^\W*$/u', $t)) {
             $r->pesan('agen', $satu."Ini $kode menurut data terakhir yang ada.", $this->kartu($kode));
         } else {
-            $r->pesan('agen', 'Aku masih menjawab dari aturan tetap, jadi baru mengerti beberapa hal: meringkas satu emiten, membaca laporan keuangan, teknikal, atau pemegang sahamnya, membaca angka makro, dan memantau margin, harga, atau angka makro.', ['jenis' => 'saran', 'isi' => $this->asli->saran($kode)]);
+            $r->pesan('agen', 'Aku masih menjawab dari aturan tetap, jadi baru mengerti beberapa hal: meringkas satu emiten, membaca laporan keuangan, teknikal, pemegang saham, atau flow-nya, membaca angka makro, dan memantau margin, harga, flow, atau angka makro.', ['jenis' => 'saran', 'isi' => $this->asli->saran($kode)]);
         }
     }
 
@@ -137,13 +141,32 @@ class AgenAvenir extends AgenContoh
         return true;
     }
 
-    protected function batasLain(string &$t): array
+    protected function batasLain(string &$t, string $kode): array
     {
-        return DataMakro::batas($t);
+        $p = DataMakro::batas($t);
+        if ($kode === DataContoh::KODE) {
+            return $p; // emiten contoh tidak punya flow
+        }
+        $t = preg_replace_callback('/\b(?:(?<n>big money|smart money|bandar)|(?<ri>(?:broker )?ritel)|(?<as>(?:broker )?(?:institusi )?asing))(?:\s+(?:mulai|sudah|jadi|berbalik|net|lagi))*\s+(?:(?<beli>beli|buy|akumulasi|masuk)|jual|sell|distribusi|keluar)\b(?:\s+bersih)?/u', function ($m) use (&$p) {
+            $p[] = ['jenis' => ($m['beli'] ?? '') !== '' ? 'flow_beli' : 'flow_jual', 'nilai' => null, 'seri' => $m['n'] !== '' ? 'n' : ($m['ri'] !== '' ? 'ri' : 'as')];
+
+            return ' ';
+        }, $t);
+
+        return $p;
     }
 
     protected function cocok(array $p, string $kode): array|string|null
     {
+        if (str_starts_with($p['jenis'], 'flow_')) {
+            $d = $this->asli->flow($kode);
+            if ($d['kosong']) {
+                return "$kode. {$d['kosong']}";
+            }
+            $x = $d['sesi'][$p['seri']];
+
+            return ($p['jenis'] === 'flow_beli' ? $x > 0 : $x < 0) ? [DataAvenir::PELAKU[$p['seri']]." $kode ".self::bersih($x), $d, 'flow'] : null;
+        }
         if (isset($p['seri'])) {
             $x = $this->makro->satu($p['seri']);
             if ($x['kosong']) {
@@ -220,6 +243,29 @@ class AgenAvenir extends AgenContoh
         $s .= '. '.($d['tanpa_indikator'] ? "Indikatornya tidak dihitung: {$d['tanpa_indikator']}." : 'RSI 14 di '.DataContoh::angka($u['rsi14']['v']).', support terdekat menurut hitungan '.$a($d['level']['S1']['v']).'.');
 
         return [$s.($d['catatan'] ? ' '.$d['catatan'] : ''), $d];
+    }
+
+    /** Net tiga pelaku di sesi terakhir, dari hitungan Flow Terminal. Bacaan Smart Money-nya dihitung di layar, jadi tidak diulang di sini. */
+    private function arus(string $kode): array
+    {
+        $d = $this->asli->flow($kode);
+        if ($d['kosong']) {
+            return [$d['kosong'], $d];
+        }
+        $s = $d['sesi'];
+
+        return ["Flow $kode ".DataAvenir::tanggal($d['tanggal']).': '.($s['broker'] ? "big money {$this->bersih($s['n'])} ({$s['broker']} broker)" : 'tidak ada transaksi big money')
+            .", broker institusi asing {$this->bersih($s['as'])}, broker ritel {$this->bersih($s['ri'])}. Bacaan Smart Money dan daftar brokernya ada di bagian Flow.", $d];
+    }
+
+    private static function bersih(float $x): string
+    {
+        if ($x == 0) {
+            return 'seimbang';
+        }
+        [$b, $h] = collect([[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']])->first(fn ($t) => abs($x) >= $t[0]) ?? [1, ''];
+
+        return ($x > 0 ? 'beli' : 'jual').' bersih Rp'.trim(DataContoh::angka(abs($x) / $b, 2)." $h");
     }
 
     private function pemegang(string $kode): array
