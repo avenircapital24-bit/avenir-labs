@@ -51,8 +51,10 @@
 
 <script setup>
 import { ref, computed, onMounted, watch, onUnmounted } from 'vue';
+import { useTemaTerang } from '@/Composables/useTemaTerang';
 import { RRG, RRGS, ROTEV } from './MockDataPanel567.js';
 
+const { terang, warna } = useTemaTerang();
 const props = defineProps({
   rrgSector: { type: Object, default: null },
   rrgStocks: { type: Object, default: null }
@@ -243,7 +245,7 @@ const draw = () => {
   ['#E9B44C', x100, y100, PAD.l + PW - x100, PAD.t + PH - y100],
   ['#F2596E', PAD.l, y100, x100 - PAD.l, PAD.t + PH - y100],
   ['#4EA8C9', PAD.l, PAD.t, x100 - PAD.l, y100 - PAD.t]]
-    .forEach(([c, x, y, w, h]) => { if (w > 0 && h > 0) { ctx.fillStyle = c + '0D'; ctx.fillRect(x, y, w, h); } });
+    .forEach(([c, x, y, w, h]) => { if (w > 0 && h > 0) { ctx.fillStyle = warna(c) + '0D'; ctx.fillRect(x, y, w, h); } });
   
   ctx.font = isMobile ? '700 11px system-ui' : '700 9px system-ui'; 
   ctx.textBaseline = 'top';
@@ -251,8 +253,8 @@ const draw = () => {
   ['WEAKENING', '#E9B44C', PAD.l + PW - 8, PAD.t + PH - (isMobile ? 20 : 16), 'right'],
   ['LAGGING', '#F2596E', PAD.l + 8, PAD.t + PH - (isMobile ? 20 : 16), 'left'],
   ['IMPROVING', '#4EA8C9', PAD.l + 8, PAD.t + 6, 'left']]
-    .forEach(([t, c, x, y, al]) => { ctx.fillStyle = c + 'aa'; ctx.textAlign = al; ctx.fillText(t, x, y); });
-  ctx.strokeStyle = '#1D2E26'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+    .forEach(([t, c, x, y, al]) => { ctx.fillStyle = terang.value ? warna(c) : c + 'aa'; ctx.textAlign = al; ctx.fillText(t, x, y); });
+  ctx.strokeStyle = terang.value ? '#D3DDD4' : '#1D2E26'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
   const spX = B.x1 - B.x0, stepX = spX > 10 ? 4 : spX > 5 ? 2 : spX > 2 ? 1 : spX > 0.8 ? 0.2 : 0.1;
   const spY = B.y1 - B.y0, stepY = spY > 10 ? 4 : spY > 5 ? 2 : spY > 2 ? 1 : spY > 0.8 ? 0.2 : 0.1;
   for (let v = Math.ceil(B.x0 / stepX) * stepX; v < B.x1; v += stepX) {
@@ -264,15 +266,15 @@ const draw = () => {
     const Y = Math.round(sy(v)) + .5; ctx.beginPath(); ctx.moveTo(PAD.l, Y); ctx.lineTo(PAD.l + PW, Y); ctx.stroke();
   }
   ctx.setLineDash([]);
-  ctx.strokeStyle = '#3A3A3A'; ctx.lineWidth = 1.2;
+  ctx.strokeStyle = terang.value ? '#93A397' : '#3A3A3A'; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(Math.round(x100) + .5, PAD.t); ctx.lineTo(Math.round(x100) + .5, PAD.t + PH); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(PAD.l, Math.round(y100) + .5); ctx.lineTo(PAD.l + PW, Math.round(y100) + .5); ctx.stroke();
-  ctx.font = isMobile ? '10px system-ui' : '9px system-ui'; ctx.fillStyle = '#565651';
+  ctx.font = isMobile ? '10px system-ui' : '9px system-ui'; ctx.fillStyle = terang.value ? '#536157' : '#565651';
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   for (let v = Math.ceil(B.x0 / stepX) * stepX; v < B.x1; v += stepX) ctx.fillText(v.toFixed(stepX < 1 ? 1 : 0), sx(v), PAD.t + PH + 7);
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   for (let v = Math.ceil(B.y0 / stepY) * stepY; v < B.y1; v += stepY) ctx.fillText(v.toFixed(stepY < 1 ? 1 : 0), PAD.l - 8, sy(v));
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#7C7C76'; ctx.font = isMobile ? '700 10px system-ui' : '700 9px system-ui';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = terang.value ? '#536157' : '#7C7C76'; ctx.font = isMobile ? '700 10px system-ui' : '700 9px system-ui';
   ctx.fillText('RS-RATIO  →  kekuatan relatif', PAD.l + PW / 2, PAD.t + PH + 18);
   ctx.save(); ctx.translate(13, PAD.t + PH / 2); ctx.rotate(-Math.PI / 2);
   ctx.textBaseline = 'top'; ctx.fillText('RS-MOMENTUM  →  arah', 0, 0); ctx.restore();
@@ -283,7 +285,7 @@ const draw = () => {
     if (off.value.has(i)) return;
     const pts = s.pts.slice(-tail.value); if (!pts.length) return;
     const L = pts[pts.length - 1], X = sx(L.x), Y = sy(L.y);
-    const renderColor = s.color;
+    const renderColor = warna(s.color);
 
     const hl = hover.value === i, dim = hover.value >= 0 && !hl;
     ctx.lineWidth = hl ? (isMobile ? 3.2 : 2.4) : (isMobile ? 2.2 : 1.5); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -303,7 +305,7 @@ const draw = () => {
     ctx.beginPath();
     ctx.arc(X, Y, hl ? (isMobile ? 8 : 6) : (isMobile ? 6 : 4.5), 0, 6.284);
     ctx.fill();
-    ctx.strokeStyle = '#0A0B0D';
+    ctx.strokeStyle = terang.value ? '#FFFFFF' : '#0A0B0D';
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
@@ -356,7 +358,7 @@ const draw = () => {
 
       ctx.textAlign = item.isRight ? 'left' : 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = item.hl ? '#FFFFFF' : '#E5E7EB';
+      ctx.fillStyle = warna(item.hl ? '#FFFFFF' : '#E5E7EB');
       ctx.fillText(item.s.lbl, lx, ly);
       ctx.globalAlpha = 1;
     });
@@ -441,7 +443,7 @@ const narrativeHtml = computed(() => {
     return '';
   }
   let html = `<div class="hd"><b>⟳ Rotasi Kuadran${mode.value === 'stock' ? ' — ' + activeRrgs.value.short[cur.value] : ''}</b></div>`;
-  const mkEv = (s, ev) => `<div class="ev"><span style="color:${s.color};font-weight:700">${s.lbl}</span><span class="arr">${ev.frm} → </span><b style="color:${QARR[ev.to]}">${ev.to}</b>${ev.status === 'confirmed' ? `<span class="rotbadge confirmed">bertahan ${ev.dwell} sesi</span>` : '<span class="rotbadge fresh">baru, awasi</span>'}</div>`;
+  const mkEv = (s, ev) => `<div class="ev"><span style="color:${warna(s.color)};font-weight:700">${s.lbl}</span><span class="arr">${ev.frm} → </span><b style="color:${warna(QARR[ev.to])}">${ev.to}</b>${ev.status === 'confirmed' ? `<span class="rotbadge confirmed">bertahan ${ev.dwell} sesi</span>` : '<span class="rotbadge fresh">baru, awasi</span>'}</div>`;
   if (confirmed.length) html += confirmed.slice(0, 4).map(({ s, ev }) => mkEv(s, ev)).join('');
   if (fresh.length) html += fresh.slice(0, 3).map(({ s, ev }) => mkEv(s, ev)).join('');
   return html;
@@ -527,14 +529,14 @@ const handlePointerPos = (clientX, clientY) => {
   if (bd < touchThreshold && best >= 0) {
     if (hover.value !== best) { hover.value = best; draw(); }
     const s = S[best], L = s.pts[s.pts.length - 1], q = quad(L.x, L.y);
-    let html = `<div class="tn" style="color:${s.color}">${s.lbl}</div>`;
+    let html = `<div class="tn" style="color:${warna(s.color)}">${s.lbl}</div>`;
     if (mode.value === 'stock') html += `<div style="font-size:9px;color:var(--faint);margin:-2px 0 4px;max-width:150px">${s.full}</div>`;
     html += `<div class="tr"><span>RS-Ratio</span><b>${L.x.toFixed(2)}</b></div>
              <div class="tr"><span>RS-Mom</span><b>${L.y.toFixed(2)}</b></div>
-             <div class="tr"><span>Kuadran</span><b style="color:${QC[q][1]}">${q}</b></div>`;
-    if (s.chg != null) html += `<div class="tr"><span>Chg 11 sesi</span><b style="color:${s.chg >= 0 ? '#35D68F' : '#F2596E'}">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}%</b></div>`;
+             <div class="tr"><span>Kuadran</span><b style="color:${warna(QC[q][1])}">${q}</b></div>`;
+    if (s.chg != null) html += `<div class="tr"><span>Chg 11 sesi</span><b style="color:${warna(s.chg >= 0 ? '#35D68F' : '#F2596E')}">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}%</b></div>`;
     if (s.val != null) html += `<div class="tr"><span>Nilai/hari</span><b>${s.val.toFixed(1)} B</b></div>`;
-    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${s.flow >= 0 ? '#35D68F' : '#F2596E'}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} B</b></div>`;
+    if (s.flow != null) html += `<div class="tr"><span>Net asing</span><b style="color:${warna(s.flow >= 0 ? '#35D68F' : '#F2596E')}">${s.flow >= 0 ? '+' : ''}${s.flow.toFixed(1)} B</b></div>`;
     tipHtml.value = html;
     tipOpacity.value = '1';
 
@@ -585,6 +587,10 @@ watch(tail, () => {
 });
 
 watch(hover, () => {
+  draw();
+});
+
+watch(terang, () => {
   draw();
 });
 

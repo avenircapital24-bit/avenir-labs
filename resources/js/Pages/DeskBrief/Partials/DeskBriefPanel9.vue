@@ -11,9 +11,9 @@
       <div 
         v-for="(r, idx) in riskItems" 
         :key="idx" 
-        class="rkr flex items-center justify-between py-1 border-b border-white/5 last:border-none"
+        class="rkr flex items-center justify-between py-1 border-b border-[var(--line)] last:border-none"
       >
-        <span class="n text-xs text-slate-300 font-medium">{{ r.name }}</span>
+        <span class="n text-xs text-[var(--ink2)] font-medium">{{ r.name }}</span>
         <span 
           class="lvl px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1"
           :class="getSeverityClass(r.severity)"
@@ -26,7 +26,7 @@
 
     <div class="rkidx mt-3 pt-2 border-t border-white/10 flex items-center justify-between">
       <div class="flex-1 mr-3">
-        <div class="lab text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+        <div class="lab text-[10px] font-bold text-[var(--muted)] uppercase tracking-wider mb-1">
           Risk Index (Composite)
         </div>
         <div class="rkbar bg-[var(--brand-border)] rounded-full h-2 overflow-hidden w-full max-w-[180px]">
@@ -37,12 +37,12 @@
           ></i>
         </div>
       </div>
-      <div class="v text-lg font-black text-white font-mono">
-        {{ riskIndex }}<span class="text-xs text-slate-400 font-normal">/100</span>
+      <div class="v text-lg font-black text-[var(--ink)] font-mono">
+        {{ riskIndex }}<span class="text-xs text-[var(--muted)] font-normal">/100</span>
       </div>
     </div>
 
-    <div class="csrc mt-2 text-[11px] text-slate-400 italic bg-white/5 p-2 rounded-[4px] border border-white/5">
+    <div class="csrc mt-2 text-[11px] text-[var(--muted)] italic bg-[var(--inset)] p-2 rounded-[4px] border border-[var(--line)]">
       {{ transitionWatch }}
     </div>
   </div>
