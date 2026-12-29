@@ -21,11 +21,11 @@ class DataMakro
     private const DAFTAR = [
         'indonesia' => [
             'bi' => ['BI Rate', 'bi', 'bi_rate', 'tangga', ['', 2, '%'], 'Bank Indonesia', 'bi rate|suku bunga(?! (the )?(fed|as\b|amerika))'],
-            'infl' => ['Inflasi YoY', 'infl', 'cpi_yoy', 'bulan', ['', 2, '%'], 'BPS', 'inflasi(?! (inti|as\b|amerika|us\b))'],
+            'infl' => ['Inflasi YoY', 'infl', 'cpi_yoy', 'bulan', ['', 2, '%'], 'BPS', 'inflasi(?! (inti|pangan|bergejolak|as\b|amerika|us\b))'],
             'gdp' => ['PDB YoY', 'gdp', 'gdp_yoy', 'kuartal', ['', 2, '%'], 'BPS', '(pdb|pertumbuhan ekonomi)(?! (as\b|amerika|us\b))'],
-            'idr' => ['USD/IDR', 'idr', 'usdidr', 'hari', ['', 0, ''], 'Bank Indonesia (JISDOR)', '(?<!dalam )(?<!\d )(rupiah|kurs|usd ?\/? ?idr|dolar(?! index))'],
+            'idr' => ['USD/IDR', 'idr', 'usdidr', 'hari', ['', 0, ''], 'Bank Indonesia (JISDOR)', '(?<!dalam )(?<!\d )(rupiah|kurs(?! (euro?\b|yen|jpy|yuan|cny|sgd|dolar (singapura|australia)))( dolar| usd)?|usd ?\/? ?idr|(?<!indeks )dolar(?! (index|singapura|australia)))'],
             'ihsg' => ['IHSG', 'ihsg', null, 'hari', ['', 0, ''], 'BEI', 'ihsg'],
-            'sbn' => ['SBN 10 tahun', 'sbn', 'sbn_10y', 'hari', ['', 2, '%'], 'DJPPR Kementerian Keuangan', '(sbn|obligasi negara|obligasi pemerintah)(?! ?(tenor )?(1|2|3|5|15|20|30)\b)'],
+            'sbn' => ['SBN 10 tahun', 'sbn', 'sbn_10y', 'hari', ['', 2, '%'], 'DJPPR Kementerian Keuangan', '(sbn|obligasi negara|obligasi pemerintah)(?! ?(tenor )?(?!10(?!\d))\d)'],
             'cds' => ['CDS 5 tahun', 'cds', 'cds_5y', 'hari', ['', 1, ' bp'], 'Riwayat riset Avenir', 'cds'],
             'flow' => ['Arus asing kumulatif', 'flow', null, 'hari', ['Rp', 1, ' T'], 'BEI, pasar reguler', 'arus asing'],
             'cadev' => ['Cadangan devisa', 'cadev', 'cadangan_devisa', 'bulan', ['US$', 1, ' B'], 'Bank Indonesia', 'cadangan devisa|cadev'],
@@ -37,13 +37,13 @@ class DataMakro
         ],
         'global' => [
             'effr' => ['Fed funds', 'EFFR', 'effr', 'campur', ['', 2, '%'], 'Federal Reserve', 'fed funds|the fed|suku bunga (the )?(fed|as\b|amerika)'],
-            'u10' => ['UST 10 tahun', '10Y', 'ust_10y', 'hari', ['', 2, '%'], 'US Treasury', '(ust|treasury)(?! ?(2|3|5|30|3m)\b)'],
-            'u2' => ['UST 2 tahun', '2Y', 'ust_2y', 'hari', ['', 2, '%'], 'US Treasury', '(ust|treasury) ?2\b'],
+            'u10' => ['UST 10 tahun', '10Y', 'ust_10y', 'hari', ['', 2, '%'], 'US Treasury', '(ust|treasury)(?! ?(tenor )?(?!10(?!\d))\d)'],
+            'u2' => ['UST 2 tahun', '2Y', 'ust_2y', 'hari', ['', 2, '%'], 'US Treasury', '(ust|treasury) ?(tenor )?2(?!\d)'],
             'cpi' => ['CPI AS YoY', 'CPI', 'us_cpi_yoy', 'bulan', ['', 2, '%'], 'BLS', 'cpi(?! inti)|inflasi (as\b|amerika|us\b)'],
-            'ccpi' => ['CPI inti AS YoY', 'CCPI', 'us_core_cpi_yoy', 'bulan', ['', 2, '%'], 'BLS', 'cpi inti'],
+            'ccpi' => ['CPI inti AS YoY', 'CCPI', 'us_core_cpi_yoy', 'bulan', ['', 2, '%'], 'BLS', 'cpi inti|inflasi inti (as\b|amerika|us\b)'],
             'un' => ['Pengangguran AS', 'UN', 'us_unrate', 'bulan', ['', 1, '%'], 'BLS', 'pengangguran (as\b|amerika|us\b)'],
             'usgdp' => ['PDB riil AS YoY', 'GDP', 'us_gdp_yoy', 'kuartal', ['', 2, '%'], 'BEA', '(pdb|pertumbuhan ekonomi) (as\b|amerika|us\b)'],
-            'wti' => ['Minyak WTI', 'WTI', 'wti', 'hari', ['US$', 2, ''], 'EIA', 'wti|harga minyak'],
+            'wti' => ['Minyak WTI', 'WTI', 'wti', 'hari', ['US$', 2, ''], 'EIA', '(minyak )?wti|harga minyak(?! brent)'],
         ],
     ];
 
@@ -51,6 +51,9 @@ class DataMakro
     public const RINGKAS = ['bi', 'infl', 'gdp', 'idr', 'sbn', 'effr', 'u10'];
 
     private const LAMA = ['tangga' => 1095, 'campur' => 1095, 'hari' => 365, 'bulan' => 1125, 'kuartal' => 1500]; // panjang grafik, dalam hari
+
+    /** Angka makro yang tidak ada di daftar atau ditulis dengan cara lain. Batasnya ditanyakan balik, supaya tidak menjadi batas harga saham. */
+    private const LAIN = 'sbn|ust|treasury|obligasi|minyak|brent|kurs|euro?|yen|yuan|dolar|dollar|usd|(?<!dalam )(?<!\d )rupiah|inflasi|suku bunga|bi rate|fed|pengangguran|pdb|pertumbuhan ekonomi|cpi|pce|payroll|dxy|vix|cds|ihsg|pmi|ikk|m2|emas|perak|batu ?bara|cpo|nikel|kredit perbankan|penjualan eceran|devisa|neraca (per)?dagang|transaksi berjalan|arus asing|uang beredar|keyakinan konsumen';
 
     /** @var array<string, array>|null hasil baca, dipakai lagi selama satu permintaan */
     private ?array $isi = null;
@@ -80,6 +83,12 @@ class DataMakro
         return array_keys(array_filter(self::rata(), fn ($x) => preg_match("/\b({$x[6]})/u", $t) === 1));
     }
 
+    /** Ada angka makro yang disebut, dikenali maupun tidak. Kalimatnya huruf kecil semua. */
+    public static function menyebut(string $t): bool
+    {
+        return preg_match('/\b('.self::LAIN.')(nya)?\b/u', $t) === 1 || self::disebut($t) !== [];
+    }
+
     /**
      * Batas angka makro di kalimat, misalnya "rupiah di atas 18.500" atau "BI Rate di bawah 5,5". Yang sudah terbaca dibuang dari kalimatnya, supaya tidak dibaca lagi sebagai batas harga.
      *
@@ -88,16 +97,32 @@ class DataMakro
     public static function batas(string &$t): array
     {
         $p = [];
+        $arah = '(?:di\s?atas|lebih dari|di\s?bawah|kurang dari)';
+        $nilai = '(?:rp\.?|us\$)?\s*-?(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d{1,3}(?:,\d{3}){2,}|\d+(?:[.,]\d+)?)(?![.,]?\d)\s*(?:%|persen|bp)?';
         foreach (self::rata() as $id => $x) {
-            $t = preg_replace_callback("/\b(?:{$x[6]})\w*(?:\s+10\s*(?:tahun|y))?(?:\s+(?:yoy|nya|sudah|naik|turun|sampai|ke|jadi|menjadi))*\s+(?<arah>di\s?atas|lebih dari|di\s?bawah|kurang dari)\s*(?:rp\.?|us\\$)?\s*(?<n>-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:[.,]\d+)?)\s*(?:%|persen|bp)?/u", function ($m) use (&$p, $id) {
-                $n = preg_match('/^-?\d{1,3}(\.\d{3})+/', $m['n']) ? str_replace(['.', ','], ['', '.'], $m['n']) : str_replace(',', '.', $m['n']);
-                $p[] = ['jenis' => preg_match('/atas|lebih/', $m['arah']) ? 'makro_atas' : 'makro_bawah', 'nilai' => (float) $n, 'seri' => $id];
+            // Batas kedua boleh menyusul tanpa menyebut namanya lagi: "rupiah di atas 18.500 atau di bawah 17.000"
+            $pola = "/\b(?:{$x[6]})\w*(?:\s*(?:10\s*)?(?:tahun|thn|y)\b)?(?:\s+(?:yoy|nya|indonesia|ri|acuan|sekarang|sudah|mulai|naik|turun|sampai|ke|jadi|menjadi))*\s+(?<batas>$arah\s*$nilai(?:\s*(?:,|atau|dan)*\s*$arah\s*$nilai)*)/u";
+            $t = preg_replace_callback($pola, function ($m) use (&$p, $id, $x, $arah) {
+                preg_match_all("/($arah)\D*?(-?\d[\d.,]*)/u", $m['batas'], $semua, PREG_SET_ORDER);
+                foreach ($semua as [, $a, $n]) {
+                    $p[] = ['jenis' => preg_match('/atas|lebih/', $a) ? 'makro_atas' : 'makro_bawah', 'nilai' => self::angka(rtrim($n, '.,'), $x[4][1] === 0), 'seri' => $id];
+                }
 
                 return ' ';
             }, $t);
         }
 
         return $p;
+    }
+
+    /** 18.500 dan 1.234,5 ribuan titik. 18,500 cuma ribuan untuk angka yang memang tanpa desimal, seperti kurs dan IHSG. */
+    private static function angka(string $n, bool $bulat): float
+    {
+        return (float) match (true) {
+            preg_match('/^-?\d{1,3}(\.\d{3})+/', $n) === 1 => str_replace(['.', ','], ['', '.'], $n),
+            preg_match($bulat ? '/^-?\d{1,3}(,\d{3})+$/' : '/^-?\d{1,3}(,\d{3}){2,}$/', $n) === 1 => str_replace(',', '', $n),
+            default => str_replace(',', '.', $n),
+        };
     }
 
     public static function kalimatBatas(array $p): string

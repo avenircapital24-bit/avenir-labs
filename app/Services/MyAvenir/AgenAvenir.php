@@ -110,7 +110,7 @@ class AgenAvenir extends AgenContoh
             $id = array_diff($id, ['flow', ...(preg_match('/kurs|idr/', $t) ? [] : ['idr'])]);
         }
         $umum = preg_match('/\b(makro|ekonomi (indonesia|global|dunia|sekarang))\b/u', $t) === 1;
-        $lain = preg_match('/\b(inflasi|suku bunga|pengangguran|pdb|cpi|pce|payroll|sbn|ust|treasury|dxy|dolar index|vix|kredit perbankan|penjualan eceran)\b/u', $t) === 1;
+        $lain = preg_match('/\b(inflasi|suku bunga|pengangguran|pdb|cpi|pce|payroll|sbn|ust|treasury|dxy|dolar index|indeks dolar|kurs (euro?|yen|jpy|yuan|cny|sgd|dolar (singapura|australia))|brent|vix|kredit perbankan|penjualan eceran)\b/u', $t) === 1;
         if (! $id && ! $umum && ! $lain) {
             return false;
         }
@@ -140,6 +140,15 @@ class AgenAvenir extends AgenContoh
     protected function batasLain(string &$t): array
     {
         return DataMakro::batas($t);
+    }
+
+    protected function belumTerbaca(string $t): ?string
+    {
+        if (DataMakro::menyebut($t)) {
+            return 'Batas angka makronya belum bisa kubaca, jadi misinya belum kubuat. Tulis nama angkanya, arahnya, dan nilainya, misalnya "BI Rate di atas 6" atau "USD/IDR di atas 18.500". Nama yang bisa dipakai ada di panel Makro.';
+        }
+
+        return parent::belumTerbaca($t);
     }
 
     protected function cocok(array $p, string $kode): array|string|null
