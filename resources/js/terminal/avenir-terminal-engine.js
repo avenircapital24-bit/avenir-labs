@@ -12224,11 +12224,12 @@ function _skComputeLayout(m, o, savedPos) {
   const nc = Math.max(...N.map(x => x.c)) + 1;
   // Kolom yang ramai (bank bisa 8 pos sekolom) dirapatkan supaya tetap muat dan terbaca
   const ramai = Math.max(...Array.from({ length: nc }, (_, c) => N.filter(x => x.c === c).length)), fmt = m.fmt || _skFmt;
-  const fs = o.fs, W = o.W, nw = 10 * o.nwk, gap = (ramai > 7 ? 6 : ramai > 5 ? 12 : 22) * fs, lab = (o.bungkus ? 50 : ramai > 7 ? 35 : 40) * fs, pad = 22 * fs;
+  const fs = o.fs, nw = 10 * o.nwk, gap = (o.gap ?? (ramai > 7 ? 6 : ramai > 5 ? 12 : 22)) * fs, lab = (o.lab ?? (o.bungkus ? 50 : ramai > 7 ? 35 : 40)) * fs, pad = (o.pad ?? 22) * fs;
   const ins = {}, outs = {};
   L.forEach(l => { (outs[l[0]] = outs[l[0]] || []).push(l); (ins[l[1]] = ins[l[1]] || []).push(l); });
   // Nama panjang dipecah dua baris, tidak dipotong
-  const baris = (x) => _skBaris(x.l, o.bungkus || o.maks || 28);
+  // Label node utama di HP berada di antara dua batang, jadi dipecah sesuai jarak kolomnya
+  const baris = (x) => _skBaris(x.l, o.jarak && isM[x.id] && outs[x.id] ? Math.floor((o.jarak - 18) / 7.4) : o.bungkus || o.maks || 28);
   const tw = (x) => Math.max(Math.max(...baris(x).map(t => t.length)) * 7.2, fmt(x.v, x.signed).length * 6.6) * fs;
 
   const { main, isM } = _skNodeUtama(N, ins, outs, nc);
@@ -12264,7 +12265,7 @@ function _skComputeLayout(m, o, savedPos) {
     const inf = (ins[M.id] || []).filter(l => !isM[l[0]]).map(l => by[l[0]]).sort((a, b) => a.o - b.o);
     // Label sumber melebar ke kiri, jadi dijaga tidak menimpa label node utama dua kolom sebelumnya
     const PP = main[c - 2];
-    let iy = Math.max(P.y + P.h, M.y + M.h, PP && PP.y != null ? PP.y + PP.h / 2 + 24 * fs : 0) + gap * 1.6;
+    let iy = Math.max(P.y + P.h, o.rapat ? 0 : M.y + M.h, PP && PP.y != null ? PP.y + PP.h / 2 + 24 * fs : 0) + gap * 1.6;
     inf.forEach(x => { x.y = iy + (slot(x) - x.h) / 2; iy += slot(x) + gap; });
   }
 
@@ -12291,6 +12292,7 @@ function _skComputeLayout(m, o, savedPos) {
   let ml = 12 + Math.max(...N.filter(x => x.c === 0 && !ins[x.id] && !isM[x.id]).map(tw).concat([0]));
   const mr = 14 + Math.max(...N.filter(x => x.c === nc - 1).map(tw));
   if (!N.some(x => x.c === 0 && !isM[x.id])) ml = 12;
+  const W = o.jarak ? Math.round(ml + mr + nw + (nc - 1) * o.jarak) : o.W;
   const X = (c) => ml + c * (W - ml - mr - nw) / Math.max(nc - 1, 1);
   N.forEach(x => {
     x.x = X(x.c);
@@ -12376,6 +12378,26 @@ function _skFull(m) {
   return _skRenderSvg(m, { W: nc > 4 ? 1520 : 1220, k: 360, fs: 1, nwk: 1 });
 }
 
+/* Tinggi layar HP yang benar-benar terlihat: di bawah pilihan emiten yang menempel dan di atas menu bawah. */
+function _skRuangHp() {
+  const kotak = s => { const e = document.querySelector(s), c = e && getComputedStyle(e); return c && ['sticky', 'fixed'].includes(c.position) && e.offsetHeight ? { e, c } : null; };
+  const cari = kotak('.th-hp-cari'), nav = kotak('.mobile-bottom-nav'), tinggi = Math.min(window.innerHeight, document.documentElement.clientHeight || Infinity);
+  return tinggi - (cari ? (parseFloat(cari.c.top) || 0) + cari.e.offsetHeight : 0) - (nav ? nav.e.offsetHeight + (parseFloat(nav.c.bottom) || 0) : 0);
+}
+
+/* Diagram Detail di HP dirapatkan sampai tingginya muat satu layar, dengan huruf paling kecil 10px. Yang paling longgar didahulukan. */
+const _SK_SKALA_HP = [0.8, 0.84];
+function _skLayoutHp(m, tinggi) {
+  const batas = Math.max(tinggi, 300) / _SK_SKALA_HP[0];
+  let pilih = null;
+  for (const [maks, jarak] of [[13, 110], [16, 124]]) for (const [k, gap, lab] of [[230, 14, 36], [190, 10, 34], [150, 7, 32], [115, 5, 30], [85, 3, 29]]) {
+    const o = { k, gap, lab, maks, jarak, pad: 12, fs: 1, nwk: 1, rapat: true }, l = _skComputeLayout(m, o, null);
+    if (l.H <= batas) return { o, l };
+    if (!pilih || l.H < pilih.l.H) pilih = { o, l };
+  }
+  return pilih;
+}
+
 // Perbesaran kanvas di HP, dipakai lagi waktu ganti emiten atau periode selama halaman terbuka. null = ukuran awal.
 const _skSkalaHp = {};
 
@@ -12387,9 +12409,9 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   // Di HP arahnya sama dengan desktop, dari kiri ke kanan. Kanvasnya lebih lebar dari layar supaya hurufnya terbaca, jadi digeser ke samping.
   // Ringkas menggabung tahap dan langsung muat selebar layar.
   const padat = isMobile && !!m.padat, nc = Math.max(...m.N.map(x => x.c)) + 1;
-  const lsKey = 'avn_sankey_layout_' + (code || 'DEFAULT') + (isMobile ? '_hp_samping' : '');
+  const lsKey = 'avn_sankey_layout_' + (code || 'DEFAULT') + (isMobile ? '_hp_rapat' : '');
   const sumberKiri = m.N.some(x => x.c === 0 && !m.L.some(l => l[1] === x.id) && !x.utama && x.id !== 'rev');
-  const baseOpts = padat ? { W: 124 + (nc - 1) * 116 + (sumberKiri ? 92 : 0), k: 230, fs: 1, nwk: 1, bungkus: 13 }
+  let baseOpts = padat ? { W: 124 + (nc - 1) * 116 + (sumberKiri ? 92 : 0), k: 230, fs: 1, nwk: 1, bungkus: 13 }
     : isMobile ? { W: 130 + (nc - 1) * 136 + (sumberKiri ? 110 : 0), k: 250, fs: 1, nwk: 1, maks: 16 }
     : { W: nc > 8 ? 1840 : nc > 7 ? 1640 : nc > 4 ? 1520 : 1220, k: 360, fs: 1, nwk: 1, maks: nc > 7 ? 20 : 28 };
   let savedPos = null;
@@ -12406,31 +12428,29 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   const btnCss = `background:transparent;border:1px solid ${tbBr};color:${tbTx};border-radius:8px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;`;
   const modeOnCss = `background:rgba(16,185,129,0.16);border:1px solid #10b981;color:#10b981;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;`;
 
-  const mobileTopBar = `
-    <div class="sk-toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0 10px 0;border-bottom:1px solid ${tbBr}">
-      <div style="display:inline-flex;align-items:center;padding:3px;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0b1510' : '#f1f5f9'};gap:2px;">
-        <button type="button" data-act="mode-compact" style="border:none;border-radius:7px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;${_skViewMode === 'compact' ? (isDark ? 'background:#163024;color:#4cc98d;' : 'background:#ffffff;color:#0f172a;box-shadow:0 1px 2px rgba(0,0,0,.08);') : `background:transparent;color:${tbMut};`}">Ringkas</button>
-        <button type="button" data-act="mode-detailed" style="border:none;border-radius:7px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;${_skViewMode === 'detailed' ? (isDark ? 'background:#163024;color:#4cc98d;' : 'background:#ffffff;color:#0f172a;box-shadow:0 1px 2px rgba(0,0,0,.08);') : `background:transparent;color:${tbMut};`}">Detail</button>
-      </div>
-      <div style="display:flex;align-items:center;gap:6px;">
-        ${opts.isFullscreen ? '' : `<button type="button" data-act="full" aria-label="Layar penuh" style="width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>`}
-        <button type="button" data-act="menu" aria-label="Pengaturan grafik" style="width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
-      </div>
-    </div>
-  `;
+  const ikonCss = `width:34px;height:34px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:1px solid ${tbBr};border-radius:9px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};cursor:pointer;`;
+  const modeCss = aktif => `border:none;border-radius:7px;height:28px;padding:0 9px;font-size:12px;font-weight:600;cursor:pointer;${aktif ? (isDark ? 'background:#163024;color:#4cc98d;' : 'background:#ffffff;color:#0f172a;box-shadow:0 1px 2px rgba(0,0,0,.08);') : `background:transparent;color:${tbMut};`}`;
+  const pilihMode = `<div class="sk-mode" style="display:inline-flex;align-items:center;padding:2px;border:1px solid ${tbBr};border-radius:9px;background:${isDark ? '#0b1510' : '#f1f5f9'};gap:2px;">
+        <button type="button" data-act="mode-compact" style="${modeCss(_skViewMode === 'compact')}">Ringkas</button>
+        <button type="button" data-act="mode-detailed" style="${modeCss(_skViewMode === 'detailed')}">Detail</button>
+      </div>`;
+  // Ringkas/Detail sebaris dengan TTM/Per kuartal/YTD supaya tingginya dipakai diagram
+  const tempatMode = isMobile && !opts.isFullscreen ? document.getElementById('snkMode') : null;
+  const mobileTopBar = tempatMode ? '' : `<div class="sk-toolbar" style="display:flex;align-items:center;padding:0 0 8px 0;">${pilihMode}</div>`;
 
   const mobileBottomBar = `
-    <div class="sk-geser" style="display:flex;align-items:center;gap:10px;height:22px;">
+    <div class="sk-geser" style="height:12px;display:flex;align-items:center;">
       <div style="flex:1;height:4px;border-radius:99px;background:${isDark ? '#1a2c22' : '#e2e8f0'};position:relative;overflow:hidden"><i style="position:absolute;top:0;bottom:0;left:0;width:30%;border-radius:99px;background:#10b981"></i></div>
-      <span style="font-size:11px;color:${tbMut};white-space:nowrap">Geser ke samping</span>
     </div>
-    <div class="sk-bottom-bar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0 2px 0;">
-      <div style="display:inline-flex;align-items:center;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};overflow:hidden;">
-        <button type="button" data-act="zoom-out" aria-label="Perkecil" style="width:38px;height:36px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${tbTx};font-size:15px;font-weight:600;cursor:pointer;">－</button>
-        <span class="sk-zoom-pct" style="font-size:12px;font-weight:600;color:${tbTx};min-width:48px;text-align:center;border-left:1px solid ${tbBr};border-right:1px solid ${tbBr};line-height:36px;">100%</span>
-        <button type="button" data-act="zoom-in" aria-label="Perbesar" style="width:38px;height:36px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${tbTx};font-size:15px;font-weight:600;cursor:pointer;">＋</button>
+    <div class="sk-bottom-bar" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+      <div style="display:inline-flex;align-items:center;border:1px solid ${tbBr};border-radius:9px;background:${isDark ? '#0e1b14' : '#ffffff'};overflow:hidden;">
+        <button type="button" data-act="zoom-out" aria-label="Perkecil" style="width:36px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${tbTx};font-size:15px;font-weight:600;cursor:pointer;">－</button>
+        <span class="sk-zoom-pct" style="font-size:12px;font-weight:600;color:${tbTx};min-width:42px;text-align:center;border-left:1px solid ${tbBr};border-right:1px solid ${tbBr};line-height:32px;">100%</span>
+        <button type="button" data-act="zoom-in" aria-label="Perbesar" style="width:36px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${tbTx};font-size:15px;font-weight:600;cursor:pointer;">＋</button>
       </div>
-      <button type="button" data-act="fit" style="height:36px;padding:0 18px;border:1px solid ${tbBr};border-radius:10px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};font-size:12px;font-weight:600;cursor:pointer;">Lihat utuh</button>
+      <button type="button" data-act="fit" style="height:34px;padding:0 10px;margin-right:auto;border:1px solid ${tbBr};border-radius:9px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;">Lihat utuh</button>
+      ${opts.isFullscreen ? '' : `<button type="button" data-act="full" aria-label="Layar penuh" style="${ikonCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>`}
+      <button type="button" data-act="menu" aria-label="Pengaturan grafik" style="${ikonCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     </div>
   `;
 
@@ -12460,10 +12480,11 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
 
   container.innerHTML = `
     <div class="sk-canvas-wrap" style="position:relative;overflow:hidden;background:transparent">
+      ${opts.kabar || ''}
       ${isMobile ? mobileTopBar : desktopToolbar}
       <div class="sk-bingkai" style="position:relative">
       <div class="sk-stage" style="${isMobile
-        ? `position:relative;width:100%;${opts.isFullscreen ? 'height:calc(100dvh - 216px);overflow:auto' : 'overflow-x:auto;overflow-y:hidden'};overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y`
+        ? `position:relative;width:100%;${opts.isFullscreen ? 'height:calc(100dvh - 190px);overflow:auto' : 'overflow-x:auto;overflow-y:hidden'};overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y`
         : `position:relative;width:100%;height:${opts.isFullscreen ? 'calc(100vh - 110px)' : `${Math.round(Math.max(560, Math.min(860, layout.H * (container.clientWidth || 1200) / layout.W)))}px`};overflow:hidden;touch-action:none;cursor:grab`}">
         <svg class="sk-svg" viewBox="0 0 ${layout.W} ${layout.H}" style="width:100%;height:100%;display:block" role="img" aria-label="Diagram arus laba rugi">
           <style>
@@ -12486,10 +12507,23 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   const tip = container.querySelector('.sk-tip');
   const geser = container.querySelector('.sk-geser');
 
+  if (!opts.isFullscreen) {
+    const t = document.getElementById('snkMode');
+    if (t) { t.innerHTML = tempatMode ? pilihMode : ''; t.onclick = e => { const b = e.target.closest('button[data-act]'); if (b) handleSankeyAction(b.dataset.act, b); }; }
+  }
+  let skalaHp = 0;
+  if (isMobile && !padat && !opts.isFullscreen) {
+    svg.style.height = '0px';
+    const kartu = container.closest('.card') || container, tinggi = _skRuangHp() - (kartu.offsetHeight ? kartu.offsetHeight - stage.offsetHeight : 134) - 6, r = _skLayoutHp(m, tinggi);
+    baseOpts = r.o; layout = savedPos ? _skComputeLayout(m, baseOpts, savedPos) : r.l;
+    skalaHp = Math.max(_SK_SKALA_HP[0], Math.min(_SK_SKALA_HP[1], tinggi / layout.H));
+    svg.setAttribute('viewBox', `0 0 ${layout.W} ${layout.H}`);
+  }
+
   const zoomPctEl = container.querySelector('.sk-zoom-pct');
   // HP: kanvas digulir ke samping dengan gulir bawaan peramban, jadi usapan ke atas dan ke bawah tetap menggulir halaman.
   const skalaUtuh = () => { const w = stage.clientWidth || 340, u = w / layout.W; return opts.isFullscreen ? Math.min(u, (stage.clientHeight || 420) / layout.H) : u; };
-  const skalaBaca = () => { const u = skalaUtuh(); return padat ? Math.min(1.15, u) : Math.max(0.92, Math.min(1.15, opts.isFullscreen ? (stage.clientHeight || 420) / layout.H : u)); };
+  const skalaBaca = () => { const u = skalaUtuh(); return skalaHp ? Math.max(skalaHp, Math.min(1, u)) : padat ? Math.min(1.15, u) : Math.max(0.92, Math.min(1.15, opts.isFullscreen ? (stage.clientHeight || 420) / layout.H : u)); };
   const kunciSkala = (padat ? 'ringkas' : 'detail') + (opts.isFullscreen ? '_penuh' : '');
   const sampaiUtuh = () => kanvas <= skalaUtuh() * 1.02;
   const jejakGeser = () => {
@@ -12849,6 +12883,7 @@ function drawSankey(code) {
     if (perEl) perEl.textContent = "";
     if (hd) hd.innerHTML = "";
     if (nt) nt.innerHTML = "";
+    const mode = document.getElementById('snkMode'); if (mode) mode.innerHTML = '';
     sumber('', '');
     return;
   }
@@ -12860,9 +12895,9 @@ function drawSankey(code) {
 
   container.onclick = null;
   container.style.cursor = "";
-  _skMountInteractiveCanvas(container, m, code, { isFullscreen: false });
   // Ringkasan tidak boleh terbaca sebagai rincian lengkap
-  if (m.ringkasan) container.insertAdjacentHTML('afterbegin', `<div class="sk-belum" style="margin:2px 0 8px;padding:7px 10px;border-radius:8px;border:1px solid rgba(217,150,40,.45);background:rgba(217,150,40,.1);font-size:11.5px;line-height:1.45">Belum rincian lengkap. ${lap.gagal ? `Laporan ${_skEsc(code)} gagal diambil dari server` : `Laporan xlsx IDX ${_skEsc(code)} belum masuk`}, jadi ini dari ringkasan kuartalan${m.kurang ? `, tanpa ${m.kurang}` : ''}.</div>`);
+  const kabar = m.ringkasan ? `<div class="sk-belum" style="margin:2px 0 8px;padding:7px 10px;border-radius:8px;border:1px solid rgba(217,150,40,.45);background:rgba(217,150,40,.1);font-size:11.5px;line-height:1.45">Belum rincian lengkap. ${lap.gagal ? `Laporan ${_skEsc(code)} gagal diambil dari server` : `Laporan xlsx IDX ${_skEsc(code)} belum masuk`}, jadi ini dari ringkasan kuartalan${m.kurang ? `, tanpa ${m.kurang}` : ''}.</div>` : '';
+  _skMountInteractiveCanvas(container, m, code, { isFullscreen: false, kabar });
 }
 
 let snkZoomLevel = 1.0;

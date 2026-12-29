@@ -464,6 +464,14 @@ html[data-theme="light"] .terminal-page-wrapper .fs-table .sub-row td { backgrou
   .terminal-page-wrapper #mChBar .m-ch-range-track { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; }
   .terminal-page-wrapper #chRangeMobile button { width: 100%; height: 34px !important; min-width: 0 !important; padding: 0 !important; font-size: 12.5px !important; }
   .terminal-page-wrapper #mChBar .m-ch-actions { margin-left: auto; padding-left: 0; border-left: 0; }
+  /* Sankey: judul dan periode sebaris, semua pilihan sebaris, supaya kartunya muat satu layar */
+  @media (max-width: 767px) {
+    .terminal-page-wrapper #sankeyCard { padding: 10px 12px !important; }
+    .terminal-page-wrapper #sankeyCard > .chd { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 8px; margin: 0; }
+    .terminal-page-wrapper #sankeyCard .sk-per { text-align: right; font-size: 11px; }
+    .terminal-page-wrapper #sankeyCard #snkBasis button { height: 28px !important; min-width: 0; padding: 0 8px !important; font-size: 12px !important; }
+    .terminal-page-wrapper #sankeyCard #snkMode { justify-self: end; line-height: 0; }
+  }
   /* grafik menyatu dengan kartu */
   .terminal-page-wrapper :is(.rsk-cw, .ft-chart-wrap, .vl-wadah) { background: none !important; }
   .terminal-page-wrapper .rsk-cw.qmc-grafik { height: 320px !important; }
@@ -508,3 +516,6 @@ html[data-theme="light"] .terminal-page-wrapper .fs-table .sub-row td { backgrou
 html[data-theme="light"] .terminal-page-wrapper { --qmc-p75: #3fae86; --qmc-p25: #e0697c; }
 /* tombol bulan aktif di Broker Daily Activity: tulisannya hilang di tema terang */
 html[data-theme="light"] .terminal-page-wrapper.terminal-page-wrapper .fl-mtabs button.fl-mt.on { background: color-mix(in srgb, var(--green) 14%, var(--panel)) !important; color: color-mix(in srgb, var(--green) 78%, #000) !important; }
+
+/* Tempat pilihan Ringkas/Detail Sankey, hanya terisi di HP */
+.terminal-page-wrapper #snkMode:empty { display: none; }

@@ -439,6 +439,7 @@ function showFullSummaryModal() {
             </div>
             <div class="sk-per ml-auto text-[11.5px] text-[#8BA092]" id="snkPer"></div>
             <span class="ch-grp ft-tabs" id="snkBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button><button data-b="ytd">YTD</button></span>
+            <span id="snkMode"></span>
           </div>
           <div id="snkHead" class="vl-kpis"></div>
           <div id="sankeyChartContainer" class="w-full min-w-0 overflow-hidden mt-1.5 select-none">
