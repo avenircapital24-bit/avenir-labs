@@ -1065,76 +1065,76 @@ class McpSseController extends Controller
             return ['status' => 'error', 'message' => "Klausa '{$matchedKeyword}' dilarang. Seluruh operasi MCP bersifat Read-Only."];
         }
 
-        // 4b. Hanya izinkan tabel data pasar/emiten (daftar BOLEH). Tabel yang benar-benar
-        //     dibaca diambil dari rencana EXPLAIN FORMAT=JSON, bukan dari teks query, sehingga
-        //     tahan kutip/komentar/alias, menutup view (ter-resolve ke tabel dasar) & skema
-        //     sistem, dan tabel baru otomatis tertutup. Lapis utama tetap hak akses DB
-        //     read-only di sisi server (ranah DBA).
+        // 4b. Daftar BOLEH: alat ini hanya untuk audit integritas data pasar/emiten.
+        //     Nama tabel & view yang TIDAK diizinkan diambil dari katalog database, lalu
+        //     query ditolak bila salah satunya muncul sebagai kata (komentar sudah dibuang).
+        //     Nama tabel MySQL tak bisa disamarkan, jadi pencocokan teks cukup — alias,
+        //     kurung, koma, query jawab-indeks, dan view ikut tertutup; tabel baru otomatis
+        //     tertutup. Lapis utama tetap akun DB read-only berhak hanya ke tabel ini (DBA).
         $tabelDiizinkan = [
             'master_stocks', 'stock_prices', 'emiten_financials', 'emiten_bank_metrics',
             'broker_summaries', 'brokers', 'foreign_flow_daily', 'industry_financial_ratios',
             'idx_financial_reports', 'exchange_rates',
         ];
         $awalanDiizinkan = ['fs_', 'macro_', 'market_', 'sector_', 'ownership_'];
-        $tabelDilarangKhusus = ['ownership_manual_inputs'];
-
-        // Peta alias -> nama tabel asli dari teks. EXPLAIN menyebut nama alias untuk tabel
-        // dasar yang di-alias-kan (mis. "master_stocks m" -> table_name "m"); peta ini hanya
-        // MENGEMBALIKAN alias ke nama asli agar query sah tak salah-tolak. Peta yang keliru
-        // hanya bisa menolak lebih (gagal-tertutup), tak pernah meloloskan tabel terlarang.
-        $aliasTabel = [];
-        if (preg_match_all('/\b(?:FROM|JOIN)\s+([`"\[\]\w.]+)(?:\s+(?:AS\s+)?([`"\w]+))?/i', $queryNoTrailingSemi, $mm, PREG_SET_ORDER)) {
-            foreach ($mm as $satu) {
-                $bagian = explode('.', str_replace(['`', '"', '[', ']'], '', $satu[1]));
-                $namaAsli = strtolower(end($bagian));
-                if (!empty($satu[2])) {
-                    $aliasTabel[strtolower(str_replace(['`', '"'], '', $satu[2]))] = $namaAsli;
+        // Dikecualikan walau berawalan di atas: data kerja internal, skor milik situs, atau PII.
+        $kecuali = [
+            'ownership_manual_inputs', 'fs_review_events', 'fs_source_documents', 'fs_fill_items',
+            'market_stance_daily', 'market_outcome', 'sector_bias_daily',
+        ];
+        $bolehTabel = function (string $n) use ($tabelDiizinkan, $awalanDiizinkan, $kecuali): bool {
+            $n = strtolower($n);
+            if (in_array($n, $kecuali, true)) {
+                return false;
+            }
+            if (in_array($n, $tabelDiizinkan, true)) {
+                return true;
+            }
+            foreach ($awalanDiizinkan as $aw) {
+                if (str_starts_with($n, $aw)) {
+                    return true;
                 }
             }
-        }
-
-        try {
-            $rencana = DB::select('EXPLAIN FORMAT=JSON ' . $queryNoTrailingSemi);
-        } catch (\Throwable $e) {
-            return ['status' => 'error', 'message' => 'Query SQL tidak dapat dianalisis atau tidak valid.'];
-        }
-        $rencanaJson = (!empty($rencana) && is_object($rencana[0]))
-            ? (array_values((array) $rencana[0])[0] ?? null)
-            : null;
-        $tabelDirujuk = [];
-        $pungut = function ($node) use (&$pungut, &$tabelDirujuk) {
-            if (is_array($node)) {
-                foreach ($node as $k => $v) {
-                    if ($k === 'table_name' && is_string($v)) {
-                        $tabelDirujuk[] = $v;
-                    } else {
-                        $pungut($v);
-                    }
-                }
-            }
+            return false;
         };
-        $pungut(json_decode((string) $rencanaJson, true));
-        foreach ($tabelDirujuk as $t) {
-            if ($t === '' || $t[0] === '<') {
-                continue; // tabel turunan/sementara (subquery, CTE, UNION) — bukan tabel nyata
-            }
-            $tl = strtolower($t);
-            $tl = $aliasTabel[$tl] ?? $tl; // kembalikan alias ke nama tabel asli bila ada
-            $boleh = in_array($tl, $tabelDiizinkan, true);
-            if (!$boleh) {
-                foreach ($awalanDiizinkan as $aw) {
-                    if (str_starts_with($tl, $aw)) {
-                        $boleh = true;
-                        break;
+
+        // Katalog tabel/view + skema dari database. Gagal ambil = tolak (gagal-tertutup).
+        try {
+            $driver = DB::connection()->getDriverName();
+            $dbName = (string) DB::connection()->getDatabaseName();
+            if ($driver === 'sqlite') {
+                $semuaTabel = array_map(fn ($r) => $r->n, DB::select("SELECT name AS n FROM sqlite_master WHERE type IN ('table','view')"));
+                $skemaLain = ['information_schema', 'mysql', 'sys', 'performance_schema'];
+            } else {
+                $semuaTabel = array_map(fn ($r) => $r->n, DB::select('SELECT table_name AS n FROM information_schema.tables WHERE table_schema = ?', [$dbName]));
+                $skemaLain = ['information_schema', 'mysql', 'sys', 'performance_schema'];
+                foreach (DB::select('SELECT schema_name AS n FROM information_schema.schemata') as $r) {
+                    if (strcasecmp((string) $r->n, $dbName) !== 0 && !in_array($r->n, $skemaLain, true)) {
+                        $skemaLain[] = $r->n;
                     }
                 }
             }
-            if ($boleh && in_array($tl, $tabelDilarangKhusus, true)) {
-                $boleh = false;
-            }
-            if (!$boleh) {
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('run_safe_select_query gagal membaca katalog DB', ['error' => $e->getMessage()]);
+            return ['status' => 'error', 'message' => 'Akses ditolak. Daftar tabel tidak dapat diverifikasi.'];
+        }
+
+        // Tolak rujukan skema lain / sistem (dengan atau tanpa kutip), mis. mysql.user.
+        foreach ($skemaLain as $s) {
+            if (preg_match('/[`"]?\b' . preg_quote($s, '/') . '\b[`"]?\s*\./i', $cleanQuery)) {
                 return ['status' => 'error', 'message' => 'Akses ditolak. Tabel yang dirujuk tidak diizinkan untuk alat SQL ini.'];
             }
+        }
+
+        // Tolak bila ada nama tabel/view yang tak diizinkan muncul sebagai kata di query.
+        $tabelDilarang = [];
+        foreach ($semuaTabel as $nm) {
+            if (!$bolehTabel((string) $nm)) {
+                $tabelDilarang[] = preg_quote(strtolower((string) $nm), '/');
+            }
+        }
+        if (!empty($tabelDilarang) && preg_match('/\b(?:' . implode('|', $tabelDilarang) . ')\b/i', $cleanQuery)) {
+            return ['status' => 'error', 'message' => 'Akses ditolak. Tabel yang dirujuk tidak diizinkan untuk alat SQL ini.'];
         }
 
         // 5. Ensure safe LIMIT (default 50 if missing)
