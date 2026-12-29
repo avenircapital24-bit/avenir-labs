@@ -162,8 +162,6 @@ const enhanceContent = async () => {
     }
   });
 
-  rapikanKontras();
-
   const scripts = Array.from(container.querySelectorAll('script'));
   for (const oldScript of scripts) {
     const srcAttr = oldScript.getAttribute('src');
@@ -193,6 +191,9 @@ const enhanceContent = async () => {
       document.body.appendChild(inlineScript);
     }
   }
+
+  // sesudah skrip isi riset jalan, karena skripnya bisa membuat atau mewarnai kotak
+  rapikanKontras();
 };
 
 const toggleLike = async () => {
