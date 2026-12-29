@@ -117,6 +117,8 @@ class FlowAvenirTest extends CmsTestCase
             ['asing masuk, sebaiknya beli?', 'tidak memberi ajakan', null],
             ['rekomendasi beli SIDO', 'tidak memberi ajakan', null],
             ['Pantau SIDO, kabari kalau big money mulai jual bersih atau asing beli', 'Ini rencanaku', 'misi'],
+            ['Pantau SIDO, kabari kalau asing jual bersih di atas 10 miliar', 'Batas flow-nya belum bisa kubaca', null],
+            ['Pantau SIDO, kabari kalau smart money berubah', 'Batas flow-nya belum bisa kubaca', null],
         ];
     }
 

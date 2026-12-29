@@ -173,6 +173,17 @@ class MakroAvenirTest extends CmsTestCase
             ['berapa harga SIDO dalam rupiah', 'Harga hariannya belum ada', null],
             ['arus asing SIDO', 'SIDO. Data brokernya belum ada', null],
             ['sebaiknya beli SBN?', 'tidak memberi ajakan', null],
+            ['inflasi indonesia', 'Inflasi YoY 3,11%', 'makro:infl'],
+            ['suku bunga acuan indonesia berapa', 'BI Rate 6,00%', 'makro:bi'],
+            ['pertumbuhan ekonomi indonesia', 'PDB YoY', 'makro:gdp'],
+            ['cds indonesia', 'CDS 5 tahun', 'makro:cds'],
+            ['makro indonesia', 'Ini angka makro terakhir', null],
+            ['pengangguran indonesia', 'belum kubaca dari sini', null],
+            ['inflasi inti as', 'CPI inti AS YoY', 'makro:ccpi'],
+            ['inflasi inti indonesia', 'belum kubaca dari sini', null],
+            ['sbn 2y berapa', 'belum kubaca dari sini', null],
+            ['kurs euro', 'belum kubaca dari sini', null],
+            ['harga minyak brent', 'belum kubaca dari sini', null],
         ];
     }
 
@@ -203,6 +214,47 @@ class MakroAvenirTest extends CmsTestCase
             ['Pantau SIDO, kabari kalau harga di bawah 500 rupiah atau di atas 600', ['Harga penutupan di bawah 500', 'Harga penutupan di atas 600']],
             ['pantau sido, kabari kalau minyak wti di atas 100', ['Minyak WTI di atas US$100']],
             ['kabari kalau inflasi naik', []],
+            ['kabari kalau inflasi indonesia di atas 4', ['Inflasi YoY di atas 4%']],
+            ['kabari kalau treasury 2 tahun di atas 4', ['UST 2 tahun di atas 4%']],
+            ['kabari kalau inflasi inti as di atas 3', ['CPI inti AS YoY di atas 3%']],
+            ['kabari kalau rupiah di atas 18500 atau di bawah 17000', ['USD/IDR di atas 18.500', 'USD/IDR di bawah 17.000']],
+            ['kabari kalau rupiah di atas 18.500 atau harga di bawah 500', ['USD/IDR di atas 18.500', 'Harga penutupan di bawah 500']],
+            ['kabari kalau rupiah di atas 18,500', ['USD/IDR di atas 18.500']],
+            ['kabari kalau kurs dolar diatas 18,500', ['USD/IDR di atas 18.500']],
+            ['kabari kalau IHSG di bawah 5,000', ['IHSG di bawah 5.000']],
+            ['kabari kalau BI Rate di atas 6,125', ['BI Rate di atas 6,13%']],
+            ['kabari kalau BI Rate di atas 6.125', ['BI Rate di atas 6,13%']],
+            ['kabari kalau harga di atas 1,200', ['Harga penutupan di atas 1.200']],
+            ['kabari kalau margin kotor turun atau harga di bawah 450', ['Margin kotor turun dibanding kuartal yang sama tahun lalu', 'Harga penutupan di bawah 450']],
+        ];
+    }
+
+    /** Batas yang tidak terbaca ditanyakan balik, tidak menjadi batas harga saham */
+    #[DataProvider('batasTidakTerbaca')]
+    public function test_batas_yang_tidak_terbaca_ditanyakan(string $isi, string $harus): void
+    {
+        $x = $this->tanya($isi);
+        $this->assertStringContainsString($harus, $x['isi']);
+        $this->assertNull($x['lampiran']['misi_id'] ?? null);
+        $this->assertSame(0, Misi::count());
+    }
+
+    public static function batasTidakTerbaca(): array
+    {
+        $makro = fn ($t) => [$t, 'Batas angka makronya belum bisa kubaca'];
+
+        return [
+            $makro('Pantau SIDO, kabari kalau SBN 5 tahun di atas 7'),
+            $makro('kabari kalau SBN 2Y di atas 7'),
+            $makro('kabari kalau harga minyak brent di atas 100'),
+            $makro('kabari kalau kurs euro di atas 20.000'),
+            $makro('kabari kalau harga di atas 600 atau minyak di atas 100'),
+            $makro('kabari kalau harga di bawah 500 atau inflasi naik'),
+            $makro('kabari kalau indeks dolar di atas 105'),
+            $makro('kabari kalau rupiah melemah'),
+            $makro('kabari kalau rupiah di atas 1.8.5'),
+            ['kabari kalau RSI di bawah 30', 'Batas angka untuk rsi belum bisa kupantau'],
+            ['kabari kalau margin kotor di bawah 50', 'Batas angka untuk margin belum bisa kupantau'],
         ];
     }
 

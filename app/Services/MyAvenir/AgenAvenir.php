@@ -114,7 +114,7 @@ class AgenAvenir extends AgenContoh
             $id = array_diff($id, ['flow', ...(preg_match('/kurs|idr/', $t) ? [] : ['idr'])]);
         }
         $umum = preg_match('/\b(makro|ekonomi (indonesia|global|dunia|sekarang))\b/u', $t) === 1;
-        $lain = preg_match('/\b(inflasi|suku bunga|pengangguran|pdb|cpi|pce|payroll|sbn|ust|treasury|dxy|dolar index|vix|kredit perbankan|penjualan eceran)\b/u', $t) === 1;
+        $lain = preg_match('/\b(inflasi|suku bunga|pengangguran|pdb|cpi|pce|payroll|sbn|ust|treasury|dxy|dolar index|indeks dolar|kurs (euro?|yen|jpy|yuan|cny|sgd|dolar (singapura|australia))|brent|vix|kredit perbankan|penjualan eceran)\b/u', $t) === 1;
         if (! $id && ! $umum && ! $lain) {
             return false;
         }
@@ -147,13 +147,25 @@ class AgenAvenir extends AgenContoh
         if ($kode === DataContoh::KODE) {
             return $p; // emiten contoh tidak punya flow
         }
-        $t = preg_replace_callback('/\b(?:(?<n>big money|smart money|bandar)|(?<ri>(?:broker )?ritel)|(?<as>(?:broker )?(?:institusi )?asing))(?:\s+(?:mulai|sudah|jadi|berbalik|net|lagi))*\s+(?:(?<beli>beli|buy|akumulasi|masuk)|jual|sell|distribusi|keluar)\b(?:\s+bersih)?/u', function ($m) use (&$p) {
+        $t = preg_replace_callback('/\b(?:(?<n>big money|smart money|bandar)|(?<ri>(?:broker )?ritel)|(?<as>(?:broker )?(?:institusi )?asing))(?:\s+(?:mulai|sudah|jadi|berbalik|net|lagi))*\s+(?:(?<beli>beli|buy|akumulasi|masuk)|jual|sell|distribusi|keluar)\b(?:\s+bersih)?+(?!\s*(?:di\s?atas|lebih dari|di\s?bawah|kurang dari|sampai|rp|\d))/u', function ($m) use (&$p) {
             $p[] = ['jenis' => ($m['beli'] ?? '') !== '' ? 'flow_beli' : 'flow_jual', 'nilai' => null, 'seri' => $m['n'] !== '' ? 'n' : ($m['ri'] !== '' ? 'ri' : 'as')];
 
             return ' ';
         }, $t);
 
         return $p;
+    }
+
+    protected function belumTerbaca(string $t): ?string
+    {
+        if (preg_match('/\b(flow|big money|smart money|bandar|(?<!penjualan )ritel|asing|broker|akumulasi|distribusi)(nya)?\b/u', $t) && ! preg_match('/\barus asing (di\s?atas|di\s?bawah)/u', $t)) {
+            return 'Batas flow-nya belum bisa kubaca, jadi misinya belum kubuat. Tulis pelaku dan arahnya saja, misalnya "big money jual bersih", "asing beli bersih", atau "ritel jual bersih". Batas nilainya belum bisa kupantau.';
+        }
+        if (DataMakro::menyebut($t)) {
+            return 'Batas angka makronya belum bisa kubaca, jadi misinya belum kubuat. Tulis nama angkanya, arahnya, dan nilainya, misalnya "BI Rate di atas 6" atau "USD/IDR di atas 18.500". Nama yang bisa dipakai ada di panel Makro.';
+        }
+
+        return parent::belumTerbaca($t);
     }
 
     protected function cocok(array $p, string $kode): array|string|null

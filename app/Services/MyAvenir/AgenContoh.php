@@ -67,12 +67,17 @@ class AgenContoh
     protected function usulkanMisi(RuangKerja $r, string $isi, string $t, string $kode = DataContoh::KODE, string $awal = ''): void
     {
         $p = $this->batasLain($t, $kode);
+        if ($belum = $this->belumTerbaca($t)) {
+            $r->pesan('agen', $awal.$belum);
+
+            return;
+        }
         if (str_contains($t, 'margin')) {
             $p[] = ['jenis' => 'margin_turun', 'nilai' => null];
         }
         foreach (['harga_bawah' => 'di\s?bawah|kurang dari', 'harga_atas' => 'di\s?atas|lebih dari'] as $jenis => $kata) {
-            if (preg_match("/(?:$kata)\s*(?:rp\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d+)/u", $t, $m)) {
-                $nilai = (int) str_replace('.', '', $m[1]);
+            if (preg_match("/(?:$kata)\s*(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+)/u", $t, $m)) {
+                $nilai = (int) str_replace(['.', ','], '', $m[1]);
                 if ($nilai > 0 && $nilai <= 1_000_000) {
                     $p[] = ['jenis' => $jenis, 'nilai' => $nilai];
                 }
@@ -98,6 +103,19 @@ class AgenContoh
             return;
         }
         $r->pesan('agen', $awal.'Ini rencanaku. Belum kujalankan sebelum kamu setujui.', ['jenis' => 'misi', 'misi_id' => $misi->id, 'kode' => $misi->kode, 'pemicu' => array_map(self::kalimatPemicu(...), $p)], $misi);
+    }
+
+    /** Batas untuk ukuran yang belum bisa dipantau, misalnya "RSI di bawah 30". Ditanyakan balik, supaya tidak dibaca sebagai batas harga. */
+    protected function belumTerbaca(string $t): ?string
+    {
+        preg_match_all('/(?:^|,|\batau\b|\bdan\b|\bkalau\b)(?<nama>(?:(?!,|\batau\b|\bdan\b|\bkalau\b).)*?)\b(?:di\s?atas|lebih dari|di\s?bawah|kurang dari)\s*(?:rp\.?\s*)?-?\d/u', $t, $m);
+        foreach ($m['nama'] as $x) {
+            if (! str_contains($x, 'harga') && preg_match('/\b(rsi|macd|atr|volume|nilai transaksi|laba|rugi|pendapatan|penjualan|margin|pbv|per|roe|roa|eps|dividen|utang)(nya)?\b/u', $x, $u)) {
+                return "Batas angka untuk {$u[1]} belum bisa kupantau, jadi misinya belum kubuat. Yang bisa: margin kotor yang turun, dan harga penutupan di atas atau di bawah angka tertentu.".static::BATAS_LAIN;
+            }
+        }
+
+        return null;
     }
 
     /** Batas selain margin dan harga. Yang sudah terbaca dibuang dari kalimatnya. */
