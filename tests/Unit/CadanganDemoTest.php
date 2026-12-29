@@ -144,7 +144,88 @@ class CadanganDemoTest extends TestCase
         $this->assertSame(0, $this->jalan(['sebelum-migrasi', $berkas, 'artisan'])->getExitCode());
         $this->assertFileExists($berkas);
         $this->assertSame("migrate:status --pending --no-ansi\n", file_get_contents("$this->kerja/perintah"));
-        $this->assertSame(1, $this->jalan(['sebelum-migrasi', "$this->kerja/demo/hilang.sql.gz", 'artisan'])->getExitCode());
+    }
+
+    public function test_migrasi_tidak_jalan_kalau_cadangannya_hilang(): void
+    {
+        $this->tiruan('artisan', 'echo "2026_12_29_baru .... Pending"');
+        $p = $this->jalan(['sebelum-migrasi', "$this->kerja/demo/db_uji_2026-12-01_100000.sql.gz", 'artisan']);
+        $this->assertSame(1, $p->getExitCode());
+        $this->assertStringContainsString('tidak ditemukan', $p->getErrorOutput());
+    }
+
+    /** Cadangan manual dan nama yang urutannya di atas cadangan otomatis, termasuk yang tanggalnya di masa depan */
+    private function berkasLain(string $folder): array
+    {
+        @mkdir("$this->kerja/$folder", 0777, true);
+        $nama = ['db_uji_manual.sql.gz', 'manual.sql.gz', 'zz_sebelum_195.sql.gz', 'db_uji_lain_2099-01-01_100000.sql.gz', 'db_uji_2099-01-01_100000.sql.gz.simpan', 'xdb_uji_2099-01-01_100000.sql.gz'];
+        foreach ($nama as $n) {
+            file_put_contents("$this->kerja/$folder/$n", 'manual');
+        }
+
+        return $nama;
+    }
+
+    public function test_berkas_bernama_lain_tidak_dihitung_dan_tidak_dihapus(): void
+    {
+        $this->tiruan('mysqldump', self::UTUH);
+        $this->tiruan('artisan', 'echo "2026_12_29_baru .... Pending"');
+        $lain = $this->berkasLain('demo');
+        $this->berkasLain('demo/sebelum-migrasi');
+        $this->lama('demo', 3);
+        $this->lama('demo/sebelum-migrasi', 6);
+
+        $p = $this->jalan(['buat', "$this->kerja/demo", 'db_uji']);
+        $baru = trim($p->getOutput());
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertFileExists($baru);
+        $this->assertEqualsCanonicalizing([...$lain, 'db_uji_2026-12-03_100000.sql.gz', basename($baru)], $this->berkas());
+
+        $p = $this->jalan(['sebelum-migrasi', $baru, 'artisan']);
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $ada = array_map(fn ($i) => "db_uji_2026-12-0{$i}_100000.sql.gz", [3, 4, 5, 6]);
+        $this->assertEqualsCanonicalizing([...$lain, ...$ada, basename($baru)], $this->berkas('demo/sebelum-migrasi'));
+    }
+
+    public function test_yang_baru_dibuat_tetap_ada_walau_ada_nama_bertanggal_lebih_baru(): void
+    {
+        $this->tiruan('mysqldump', self::UTUH);
+        $this->tiruan('artisan', 'echo "2026_12_29_baru .... Pending"');
+        mkdir("$this->kerja/demo/sebelum-migrasi");
+        for ($i = 1; $i <= 6; $i++) {
+            file_put_contents("$this->kerja/demo/db_uji_2099-01-0{$i}_100000.sql.gz", 'x');
+            file_put_contents("$this->kerja/demo/sebelum-migrasi/db_uji_2099-01-0{$i}_100000.sql.gz", 'x');
+        }
+        $baru = trim($this->jalan(['buat', "$this->kerja/demo", 'db_uji'])->getOutput());
+        $this->assertFileExists($baru);
+        $this->assertCount(2, $this->berkas());
+        $this->assertSame(0, $this->jalan(['sebelum-migrasi', $baru, 'artisan'])->getExitCode());
+        $this->assertContains(basename($baru), $this->berkas('demo/sebelum-migrasi'));
+        $this->assertCount(5, $this->berkas('demo/sebelum-migrasi'));
+    }
+
+    public function test_folder_yang_tidak_bisa_disiapkan_ketahuan_sebelum_kode_diganti(): void
+    {
+        $this->tiruan('mysqldump', self::UTUH);
+        file_put_contents("$this->kerja/demo/sebelum-migrasi", 'bukan folder');
+        $p = $this->jalan(['buat', "$this->kerja/demo", 'db_uji']);
+        $this->assertSame(1, $p->getExitCode());
+        $this->assertStringContainsString('tidak bisa disiapkan', $p->getErrorOutput());
+    }
+
+    public function test_gagal_memindah_tidak_menghentikan_migrasi_selama_cadangannya_utuh(): void
+    {
+        $this->lama('demo', 1);
+        $this->tiruan('artisan', 'echo "2026_12_29_baru .... Pending"');
+        $berkas = "$this->kerja/demo/db_uji_2026-12-01_100000.sql.gz";
+        $this->tiruan('mv', 'exit 1');
+        $p = $this->jalan(['sebelum-migrasi', $berkas, 'artisan']);
+        $this->assertSame(0, $p->getExitCode());
+        $this->assertStringContainsString('PERHATIAN', $p->getErrorOutput());
+        $this->assertFileExists($berkas);
+
+        $this->tiruan('mv', 'rm -f "$1"; exit 1');
+        $this->assertSame(1, $this->jalan(['sebelum-migrasi', $berkas, 'artisan'])->getExitCode());
     }
 
     public function test_alur_demo_memeriksa_cadangan_sebelum_kode_dan_migrasi(): void
