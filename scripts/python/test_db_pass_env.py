@@ -45,6 +45,12 @@ def test_static():
     assert "putenv(" not in CMD, "caller: putenv harusnya dihapus"
     assert "$pyRet !== 0" in CMD and "Log::warning" in CMD, "caller: kegagalan tak terlihat"
     assert "@exec(" not in CMD, "caller: @exec diam-diam"
+    # tulis atomik + tidak menelan kegagalan + tidak menimpa kosong
+    assert "_tulis_atomik" in GEN and "os.replace" in GEN and "tempfile" in GEN, "generate: bukan tulis atomik"
+    assert "Catatan koneksi DB" not in GEN, "generate: masih menelan error DB"
+    assert GEN.count("sys.exit(1)") >= 3, "generate: tak berhenti saat gagal/kosong"
+    # pesan ke admin tanpa rincian server (output skrip tak masuk log/pesan)
+    assert "array_slice($pyOut" not in CMD, "caller: jangan bocorkan keluaran skrip ke log"
 
 # ---- generate_terminal_cache: resolve reads .env, targets right DB, clear abort ----
 def test_generate_resolve():

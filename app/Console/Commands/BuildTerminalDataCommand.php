@@ -385,11 +385,8 @@ class BuildTerminalDataCommand extends Command
             $pyRet = null;
             exec("python3 " . escapeshellarg($pyScript) . " 2>&1", $pyOut, $pyRet);
             if ($pyRet !== 0) {
-                $this->warn("Skrip cache Terminal gagal (kode {$pyRet}). Memakai data cache lama bila ada.");
-                \Illuminate\Support\Facades\Log::warning('generate_terminal_cache gagal', [
-                    'exit' => $pyRet,
-                    'output' => implode("\n", array_slice($pyOut, -8)),
-                ]);
+                $this->warn("Penyusunan cache Terminal gagal; data cache lama dipertahankan. Hubungi admin bila berulang.");
+                \Illuminate\Support\Facades\Log::warning('generate_terminal_cache gagal', ['exit' => $pyRet]);
             }
         }
 

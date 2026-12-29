@@ -6,7 +6,7 @@ Menghasilkan:
 2. storage/app/pe_sektor_harian.csv (Deret P/E harian pasar, sektor, dan sub-industri)
 """
 
-import sys, os, glob, csv, re, json, datetime, collections
+import sys, os, glob, csv, re, json, datetime, collections, tempfile
 import argparse
 import numpy as np
 import pandas as pd
@@ -175,12 +175,13 @@ def main():
                 master_subcode_map[c] = str(r["sub_industry_code"]).strip()
 
     except Exception as ex:
-        print(f"Catatan koneksi DB: {ex}")
+        print(f"Gagal membaca data keuangan dari database: {ex}", file=sys.stderr)
+        sys.exit(1)
 
-    # Simpan cache_eps.json
-    with open(cache_eps_path, "w") as f:
-        json.dump(eps_dict, f, indent=2)
-    print(f"[1/2] Berhasil menyimpan {cache_eps_path} ({len(eps_dict)} emiten)")
+    # Jangan timpa cache lama dengan data kosong.
+    if not eps_dict:
+        print("Data EPS kosong dari database; cache lama tidak diubah.", file=sys.stderr)
+        sys.exit(1)
 
     # 3. Hitung P/E Sektor, Sub-Industri, dan Pasar Harian
     try:
@@ -293,16 +294,39 @@ def main():
                     cnt = n_series[(kelompok, jenis)].get(d, 10)
                     rows.append([d, kelompok, jenis, round(float(val), 2), cnt])
 
-        # Tulis pe_sektor_harian.csv
-        with open(pe_sektor_path, "w", newline="") as f:
-            w = csv.writer(f)
-            w.writerow(["tanggal", "kelompok", "jenis", "pe", "jumlah_emiten"])
-            w.writerows(rows)
-
-        print(f"[2/2] Berhasil menyimpan {pe_sektor_path} ({len(rows)} baris kalkulasi harian)")
-
     except Exception as ex:
-        print(f"Error saat menghitung agregat sektor harian: {ex}")
+        print(f"Gagal menghitung agregat P/E harian dari database: {ex}", file=sys.stderr)
+        sys.exit(1)
+
+    # Tulis atomik: ganti file lama HANYA bila kedua langkah berhasil dan isinya tidak kosong.
+    if not rows:
+        print("Agregat P/E harian kosong; file lama tidak diubah.", file=sys.stderr)
+        sys.exit(1)
+
+    def _tulis_atomik(path, tulis_fn):
+        folder = os.path.dirname(path) or "."
+        fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", newline="") as f:
+                tulis_fn(f)
+            os.replace(tmp, path)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+    _tulis_atomik(cache_eps_path, lambda f: json.dump(eps_dict, f, indent=2))
+
+    def _tulis_csv(f):
+        w = csv.writer(f)
+        w.writerow(["tanggal", "kelompok", "jenis", "pe", "jumlah_emiten"])
+        w.writerows(rows)
+
+    _tulis_atomik(pe_sektor_path, _tulis_csv)
+    print(f"[1/2] cache_eps.json tersimpan ({len(eps_dict)} emiten)")
+    print(f"[2/2] pe_sektor_harian.csv tersimpan ({len(rows)} baris kalkulasi harian)")
 
 if __name__ == "__main__":
     main()
