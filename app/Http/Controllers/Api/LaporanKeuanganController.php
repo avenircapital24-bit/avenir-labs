@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\LaporanKeuangan\PembacaLaporan;
 use App\Services\LaporanKeuangan\PengisiLaporan;
+use App\Services\LaporanKeuangan\SegmenOperasi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,8 @@ class LaporanKeuanganController extends Controller
             // Filenya sudah ada di arsip tapi belum giliran dibaca, supaya layar tidak bilang "tidak ada".
             $data['sedang_dimasukkan'] = $pengisi->tersedia() && DB::table('fs_fill_items')->where('kode', $kode)->where('status', 'menunggu')->exists();
             $data['isi_berhenti'] = $data['sedang_dimasukkan'] && $pengisi->sedangBerhenti();
+        } elseif ($data['periode'] === 'kumulatif' && ($segmen = SegmenOperasi::untuk($kode))) {
+            $data['segmen_operasi'] = $segmen;
         }
 
         return response()->json($data)->header('Cache-Control', 'private, max-age=300');

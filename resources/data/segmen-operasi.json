@@ -1,0 +1,18 @@
+{
+  "ASII": [
+    {
+      "periode": "2026-3",
+      "mata_uang": "IDR",
+      "satuan": 1000000000,
+      "segmen": [
+        { "nama": "Otomotif", "nilai": 101679 },
+        { "nama": "Jasa keuangan", "nilai": 26446 },
+        { "nama": "Solusi pertambangan dan alat berat", "nilai": 90335 },
+        { "nama": "Wider businesses", "nilai": 29479 }
+      ],
+      "eliminasi": -4070,
+      "konsolidasi": 243869,
+      "sumber": "Catatan 32 laporan keuangan konsolidasian ASII per 30 September 2026"
+    }
+  ]
+}
