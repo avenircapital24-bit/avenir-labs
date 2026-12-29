@@ -15,16 +15,39 @@ trait HasSeoMeta
     }
 
     /**
-     * Get resolved Meta Description with fallback to excerpt/subtitle/content.
+     * Format SEO Title with brand suffix only when total length stays SERP-friendly (<= 65 chars).
+     */
+    public function getResolvedFullSeoTitleAttribute(): string
+    {
+        $base = trim($this->resolved_seo_title);
+        $suffix = ' | Avenir Research';
+        if (str_contains(mb_strtolower($base), 'avenir')) {
+            return $base;
+        }
+        return mb_strlen($base . $suffix) <= 65 ? ($base . $suffix) : $base;
+    }
+
+    /**
+     * Get resolved Meta Description with fallback to excerpt/subtitle/content (word-boundary safe).
      */
     public function getResolvedMetaDescriptionAttribute(): string
     {
         if (!empty($this->meta_description)) {
-            return $this->meta_description;
+            return trim(preg_replace('/\s+/', ' ', strip_tags((string) preg_replace('#<(style|script)\b[^>]*>.*?</\1>#is', ' ', (string) $this->meta_description))));
         }
 
-        $rawText = $this->excerpt ?? $this->subtitle ?? $this->content ?? '';
-        return Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($rawText))), 160);
+        $rawText = (string) ($this->excerpt ?? $this->subtitle ?? $this->content ?? '');
+        $withoutAssets = (string) preg_replace('#<(style|script)\b[^>]*>.*?</\1>#is', ' ', $rawText);
+        $clean = trim(preg_replace('/\s+/', ' ', strip_tags($withoutAssets)));
+        if (mb_strlen($clean) <= 155) {
+            return $clean;
+        }
+        $cut = mb_substr($clean, 0, 155);
+        $lastSpace = mb_strrpos($cut, ' ');
+        if ($lastSpace !== false && $lastSpace >= 100) {
+            $cut = mb_substr($cut, 0, $lastSpace);
+        }
+        return rtrim($cut, " \t\n\r\0\x0B.,;:-") . '...';
     }
 
     /**
@@ -111,6 +134,38 @@ trait HasSeoMeta
         $dasar = (clone $this)->forceFill(['structured_data' => null])->generateJsonLdSchema();
 
         return array_replace($tersimpan, array_intersect_key($dasar, array_flip(['image', 'datePublished', 'dateModified', 'mainEntityOfPage', 'author', 'publisher', 'isAccessibleForFree', 'hasPart'])));
+    }
+
+    public function generateBreadcrumbSchema(): array
+    {
+        $table = method_exists($this, 'getTable') ? $this->getTable() : '';
+        $sectionName = $table === 'news' ? 'Berita Pasar' : ($table === 'articles' ? 'Artikel & Insight' : 'Katalog Riset');
+        $sectionUrl = $table === 'news' ? 'https://researchavenir.com/news' : ($table === 'articles' ? 'https://researchavenir.com/artikel' : 'https://researchavenir.com/katalog');
+
+        return [
+            '@context' => 'https://schema.org',
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => [
+                [
+                    '@type' => 'ListItem',
+                    'position' => 1,
+                    'name' => 'Beranda',
+                    'item' => 'https://researchavenir.com/',
+                ],
+                [
+                    '@type' => 'ListItem',
+                    'position' => 2,
+                    'name' => $sectionName,
+                    'item' => $sectionUrl,
+                ],
+                [
+                    '@type' => 'ListItem',
+                    'position' => 3,
+                    'name' => $this->resolved_seo_title,
+                    'item' => $this->resolved_canonical_url,
+                ],
+            ],
+        ];
     }
 
     /**

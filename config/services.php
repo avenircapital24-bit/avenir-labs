@@ -85,6 +85,17 @@ return [
         'api_key' => env('BREVO_API_KEY'),
         'sender_email' => env('BREVO_SENDER_EMAIL'),
         'sender_name' => env('BREVO_SENDER_NAME'),
+        'daily_send_limit' => (int) env('BREVO_DAILY_SEND_LIMIT', 250),
+        'max_recipients_per_campaign' => (int) env('BREVO_MAX_RECIPIENTS_PER_CAMPAIGN', 250),
+        'transactional_reserve' => (int) env('BREVO_TRANSACTIONAL_RESERVE', 50),
+        'send_delay_ms' => (int) env('BREVO_SEND_DELAY_MS', 200),
+    ],
+
+    'mcp' => [
+        'secret' => env('MCP_SECRET_KEY'),
+        'news_secret' => env('MCP_NEWS_SECRET_KEY'),
+        'articles_secret' => env('MCP_ARTICLES_SECRET_KEY'),
+        'marketing_secret' => env('MCP_MARKETING_SECRET_KEY'),
     ],
 
     'invezgo' => [
@@ -101,6 +112,16 @@ return [
 
     'fred' => [
         'key' => env('FRED_API_KEY'),
+    ],
+
+    'market_sync' => [
+        'auto_enabled' => (bool) env('MARKET_SYNC_AUTO_ENABLED', false),
+        'source_connection' => env('MARKET_SYNC_SOURCE_CONNECTION', 'mysql'),
+        'source_db' => env('MARKET_SYNC_SOURCE_DB', 'db_avenir_live'),
+        'source_storage' => env('MARKET_SYNC_SOURCE_STORAGE', '/home/avenir/live_html/storage/app'),
+        'target_storage' => env('MARKET_SYNC_TARGET_STORAGE'),
+        'backup_dir' => env('MARKET_SYNC_BACKUP_DIR', '/home/avenir/backups/market_sync'),
+        'min_tickers' => (int) env('MARKET_SYNC_MIN_TICKERS', 800),
     ],
 
     'tradingview' => [
@@ -126,6 +147,16 @@ return [
             // Selama false, tab Picks menandai angkanya sebagai angka uji dan bukan tab pertama yang terbuka.
             'aturan_final' => filter_var(env('WATCHLIST_PICKS_ATURAN_FINAL', false), FILTER_VALIDATE_BOOLEAN),
         ],
+    ],
+
+    // Menu Finansial Terminal: `fs:isi` mengisi tabelnya dari file xlsx yang sudah ada, tiap lima menit sampai antreannya habis.
+    'laporan_keuangan' => [
+        'isi_otomatis' => filter_var(env('LAPKEU_ISI_OTOMATIS', true), FILTER_VALIDATE_BOOLEAN),
+        // Pengisian berhenti sendiri kalau sisa disk server di bawah angka ini, atau tabel fs_* sudah sebesar jatahnya.
+        'sisa_disk_gb' => (float) env('LAPKEU_SISA_DISK_GB', 5),
+        'jatah_gb' => (float) env('LAPKEU_JATAH_GB', 3),
+        // Arsip xlsx IDX milik tim di Google Drive (docs/18). Dikosongkan: arsip ini tidak dibaca.
+        'folder_drive' => env('LAPKEU_FOLDER_DRIVE', '1TkEk-L7fojL1fObJ6SyT9JptbfLLJqvF'),
     ],
 
     'order_desk_agent' => [

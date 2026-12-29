@@ -4,6 +4,74 @@ import os
 import re
 import json
 import subprocess
+from datetime import date
+from decimal import Decimal
+
+
+MONTHS = ('jan januari january', 'feb februari february', 'mar maret march',
+          'apr april', 'mei may', 'jun juni june', 'jul juli july',
+          'agu aug agustus august', 'sep september', 'okt oct oktober october',
+          'nov november', 'des dec desember december')
+DATE_PATTERN = r'(\d{1,2})[-/\s]+([A-Za-z]+|\d{1,2})[-/\s]+(\d{4})'
+
+
+def iso_date(value):
+    match = re.fullmatch(DATE_PATTERN, value.strip())
+    if not match:
+        return None
+    day, month, year = match.groups()
+    month = int(month) if month.isdigit() else next(
+        (i for i, names in enumerate(MONTHS, 1) if month.lower() in names.split()), 0)
+    try:
+        return date(int(year), month, int(day)).isoformat()
+    except ValueError:
+        return None
+
+
+def id_decimal(value):
+    value = value.strip()
+    if not re.fullmatch(r'(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?', value):
+        return None
+    return Decimal(value.replace('.', '').replace(',', '.'))
+
+
+def transaction_rows(text):
+    lines = text.splitlines()
+    for i, header in enumerate(lines):
+        columns = re.search(r'\bJumlah\s+Klasifikasi\s+Harga\s+Tanggal\s+Tujuan\b', header)
+        if not columns:
+            continue
+        qty_col, class_col, price_col, date_col, purpose_col = (
+            header.index(word, columns.start()) for word in ('Jumlah', 'Klasifikasi', 'Harga', 'Tanggal', 'Tujuan'))
+        for block in re.split(r'\n\s*\n', '\n'.join(lines[i + 1:])):
+            block_lines = block.splitlines()
+            # Stop at the next section, rather than matching narrative or English duplicates.
+            if any(re.match(r'\s*(?:Keterangan|Dokumen ini|Go To|Nomor\s*:|Jenis\s+Repurchase)\b', line, re.I) for line in block_lines):
+                break
+            actions = [(j, re.match(r'\s*(Pembelian|Penjualan)\b', line)) for j, line in enumerate(block_lines)]
+            actions = [(j, m) for j, m in actions if m]
+            for index, (j, action) in enumerate(actions):
+                line = block_lines[j]
+                start = (actions[index - 1][0] + j) // 2 + 1 if index else 0
+                end = (j + actions[index + 1][0]) // 2 + 1 if index + 1 < len(actions) else len(block_lines)
+                tx_date = iso_date(''.join(l[date_col:purpose_col].strip() for l in block_lines[start:end]))
+                quantity = id_decimal(line[qty_col - 2:class_col])
+                price = id_decimal(line[price_col - 1:date_col])
+                yield ('Buy' if action.group(1) == 'Pembelian' else 'Sell', tx_date, quantity, price)
+        break
+
+
+def validate_disclosure(item, errors=()):
+    reasons = list(errors)
+    if item['reporter_name'].strip().lower() in ('', '-', '—', 'null', 'none', 'tidak ditampilkan', 'not displayed'):
+        reasons.append('missing_holder')
+    if not item.get('transaction_date'):
+        reasons.append('missing_transaction_date')
+    if not item.get('delta_shares') or item['delta_shares'] <= 0:
+        reasons.append('invalid_share_quantity')
+    if reasons:
+        item.update(status='quarantined', reasons=reasons)
+    return item
 
 def extract_text_from_pdf(pdf_path):
     try:
@@ -88,14 +156,12 @@ def parse_material_fact_pdf(text, pdf_path, web_url=None):
     elif re.search(r'\b(pembelian|penambahan|mengakuisisi)\b', desc, re.IGNORECASE):
         action = 'Buy'
 
-    # Tanggal transaksi -> fallback ke Tanggal Kejadian -> Tanggal dan Waktu
-    m_tx_date = re.search(r'tertanggal\s+(\d{1,2}\s+[A-Za-z]+\s+\d{4})', desc, re.IGNORECASE)
+    # Only explicit transaction/event dates are eligible for the feed.
+    m_tx_date = re.search(r'(?:tanggal transaksi|transaksi pada(?: tanggal)?)\s*:?\s+(\d{1,2}\s+[A-Za-z]+\s+\d{4})', desc, re.IGNORECASE)
     m_ev_date = re.search(r'Tanggal Kejadian\s+(\d{1,2}\s+[A-Za-z]+\s+\d{4})', id_section, re.IGNORECASE)
     m_rep_dt = re.search(r'Tanggal dan Waktu\s+(\d{2}-\d{2}-\d{4})', id_section)
-    date_str = (
-        m_tx_date.group(1) if m_tx_date
-        else (m_ev_date.group(1) if m_ev_date else (m_rep_dt.group(1) if m_rep_dt else ''))
-    )
+    tx_date = iso_date((m_tx_date or m_ev_date).group(1)) if (m_tx_date or m_ev_date) else None
+    report_date = iso_date(m_rep_dt.group(1)) if m_rep_dt else None
 
     # Saham & persentase sebelum transaksi
     m_bef = re.search(
@@ -139,7 +205,15 @@ def parse_material_fact_pdf(text, pdf_path, web_url=None):
     is_corp = bool(re.match(r'^(PT|CV|UD|Yayasan|Koperasi)\b', reporter_name, re.IGNORECASE))
     position = 'Pemegang Saham (Korporasi)' if is_corp else 'Pemegang Saham'
 
-    return {
+    errors = []
+    if shares_before is not None and shares_after is not None:
+        action = 'Sell' if shares_after < shares_before else 'Buy'
+        if delta_shares_parsed is not None and delta_shares != delta_shares_parsed:
+            errors.append('share_quantity_conflict')
+    elif not re.search(r'\b(penjualan|pengurangan|melepas|pelepasan|pembelian|penambahan|mengakuisisi)\b', desc, re.I):
+        errors.append('missing_direction')
+
+    return validate_disclosure({
         'status': 'success',
         'format': 'fakta_material',
         'file_name': os.path.basename(pdf_path),
@@ -150,7 +224,9 @@ def parse_material_fact_pdf(text, pdf_path, web_url=None):
         'position': position,
         'is_controller': False,
         'action': action,
-        'date': date_str,
+        'date': tx_date,
+        'transaction_date': tx_date,
+        'report_date': report_date,
         'letter_num': letter_num,
         'delta_shares': delta_shares or 0,
         'shares_before': shares_before,
@@ -159,10 +235,9 @@ def parse_material_fact_pdf(text, pdf_path, web_url=None):
         'pct_after': pct_after,
         'delta_pct': delta_pct,
         'avg_price': 0,
-        'total_value': 0,
-        'purpose': '',
+        'total_value': None,
         'tx_count': 1 if delta_shares else 0
-    }
+    }, errors)
 
 
 def parse_single_pdf(pdf_path, web_url=None):
@@ -178,19 +253,21 @@ def parse_single_pdf(pdf_path, web_url=None):
         parsed_mf = parse_material_fact_pdf(text, pdf_path, web_url)
         if parsed_mf:
             return parsed_mf
+    if not ticker:
+        return {'status': 'ignored', 'message': 'Unsupported disclosure format'}
     
     m_comp = re.search(r'(?:Nama Perusahaan Tbk|Issuer)\s*:\s*([^\n\r]+)', text, re.IGNORECASE)
     company_name = m_comp.group(1).strip() if m_comp else ''
 
     # 2. Reporter Name
-    m_name = re.search(r'(?:Nama|Name)\s*\([^)]*SID[^)]*\)[ \t]*:[ \t]*([^\n\r]*)', text, re.IGNORECASE)
+    m_name = re.search(r'(?:Nama|Name)[ \t]*\([^)]*SID[^)]*\)[ \t]*:[ \t]*([^\n\r]+)', text, re.IGNORECASE)
     reporter_name = m_name.group(1).strip() if m_name else ''
 
-    # 3. Position / Jabatan
-    m_pos = re.search(r'(?:Jabatan|Position)[ \t]*:[ \t]*([^\n\r]*)', text, re.IGNORECASE)
-    position = m_pos.group(1).strip() if m_pos else ''
-    if not position or position.lower().startswith('alamat'):
-        position = 'Pemegang Saham / Pelapor'
+    # 3. Position / Jabatan (hanya spasi horizontal agar tidak melompat ke baris berikutnya bila kosong)
+    m_pos = re.search(r'(?:Jabatan|Position)[ \t]*:[ \t]*([^\n\r]+)', text, re.IGNORECASE)
+    raw_pos = re.sub(r'\s+', ' ', m_pos.group(1)).strip() if m_pos else ''
+    if re.search(r'(Alamat Identitas|Tidak ditampilkan|Not displayed|Kewarganegaraan|Nationality|Status Kepemilikan|Domisili)', raw_pos, re.IGNORECASE) or raw_pos in ('-', ':', '—', ''):
+        raw_pos = ''
 
     # 4. Controlling status
     is_controller = bool(
@@ -198,15 +275,20 @@ def parse_single_pdf(pdf_path, web_url=None):
         re.search(r'Pengendali\s*:\s*Ya', text, re.IGNORECASE)
     )
 
+    is_corp_rep = bool(re.match(r'^(PT|CV|UD|Yayasan|Koperasi|Limited|Ltd|Corp|Inc)\b', reporter_name, re.IGNORECASE)) or bool(
+        re.search(r'\b(PT|TBK|LIMITED|LTD|PTE|CORP|INC|INTERNASIONAL|INVESTAMA|SEKURITAS)\b', reporter_name, re.IGNORECASE)
+    )
+    position = raw_pos or ('Pengendali' if is_controller else ('Pemegang Saham (Korporasi)' if is_corp_rep else 'Pemegang Saham ≥5%'))
+
     # 5. Shares & Percentages
     m_bef = re.search(r'(?:Jumlah Saham Sebelum Transaksi|Number of shares owned before the transaction)\*?\s*:\s*([\d\.,]+)', text, re.IGNORECASE)
-    shares_before = float(m_bef.group(1).replace('.', '').replace(',', '.')) if m_bef else None
+    shares_before = id_decimal(m_bef.group(1)) if m_bef else None
 
     m_pct_bef = re.search(r'(?:Hak Suara Sebelum Transaksi|Voting rights before the transaction)\s*:\s*([\d\.,]+)%', text, re.IGNORECASE)
     pct_before = float(m_pct_bef.group(1).replace(',', '.')) if m_pct_bef else None
 
     m_aft = re.search(r'(?:Jumlah Saham Setelah Transaksi|Number of shares owned after the transaction)\*?\s*:\s*([\d\.,]+)', text, re.IGNORECASE)
-    shares_after = float(m_aft.group(1).replace('.', '').replace(',', '.')) if m_aft else None
+    shares_after = id_decimal(m_aft.group(1)) if m_aft else None
 
     m_pct_aft = re.search(r'(?:Hak Suara Setelah Transaksi|Voting rights after the transaction)\s*:\s*([\d\.,]+)%', text, re.IGNORECASE)
     pct_after = float(m_pct_aft.group(1).replace(',', '.')) if m_pct_aft else None
@@ -229,98 +311,32 @@ def parse_single_pdf(pdf_path, web_url=None):
     letter_num = m_num.group(1).strip() if m_num else ''
     letter_num = re.sub(r'\s+', ' ', letter_num)
 
-    m_tx_date = re.search(r'(\d{1,2}-[A-Za-z]{3}-\d{4})', text)
-    m_rep_date = re.search(r'(\d{1,2}\s+[A-Za-z]+\s+\d{4})', text)
-    date_str = m_tx_date.group(1) if m_tx_date else (m_rep_date.group(1) if m_rep_date else '')
+    m_rep_date = re.search(r'(?im)^\s*Nomor[^\n]*?(' + DATE_PATTERN + r')\s*$', text)
+    report_date = iso_date(m_rep_date.group(1)) if m_rep_date else None
 
-    # 7. Extract transaction prices, values, and Tujuan Transaksi from table lines
-    raw_lines = text.split('\n')
-    purpose_col = None
-    for rl in raw_lines:
-        if ('Tujuan' in rl and ('Transaksi' in rl or 'Tanggal' in rl or 'Harga' in rl)) or ('Purpose' in rl and 'Transaction' in rl):
-            idx_t = rl.find('Tujuan')
-            if idx_t < 0:
-                idx_t = rl.find('Purpose')
-            if idx_t >= 0:
-                purpose_col = max(0, idx_t)
-                break
+    rows = list(transaction_rows(text))
+    errors = []
+    dates = {row[1] for row in rows}
+    actions = {row[0] for row in rows}
+    tx_date = next(iter(dates)) if len(dates) == 1 else None
+    if any(q is not None and q != q.to_integral_value() for q in (shares_before, shares_after)):
+        errors.append('invalid_share_position')
+    if not rows or any(q is None or q <= 0 or q != q.to_integral_value() for _, _, q, _ in rows):
+        errors.append('invalid_transaction_table')
+    if len(dates) > 1 or len(actions) > 1:
+        errors.append('mixed_transaction_dates_or_directions')
+    if len(actions) == 1:
+        action = next(iter(actions))
+    total_tx_shares = sum((q or Decimal(0) for _, _, q, _ in rows), Decimal(0))
+    if delta_shares is not None and abs(delta_shares) != total_tx_shares:
+        errors.append('share_quantity_conflict')
+    if delta_shares and (delta_shares < 0) != (action == 'Sell'):
+        errors.append('direction_conflict')
+    total_val = sum(q * p for _, _, q, p in rows) if rows and all(
+        q is not None and p is not None and p >= 0 for _, _, q, p in rows) else None
+    avg_price = float(total_val / total_tx_shares) if total_val is not None and total_tx_shares > 0 else None
 
-    tx_prefixes = ('Pembelian', 'Penjualan', 'Purchase', 'Sale', 'Pengalihan', 'Transfer')
-    lines = [l.strip() for l in raw_lines if l.strip().startswith(tx_prefixes)]
-    total_val = 0
-    total_tx_shares = 0
-    purposes = []
-    seen_purposes = set()
-
-    for idx_line, rl in enumerate(raw_lines):
-        st = rl.strip()
-        if st.startswith(tx_prefixes):
-            nums = re.findall(r'([\d\.]+,\d{2})', st)
-            if len(nums) >= 2:
-                try:
-                    q = float(nums[0].replace('.', '').replace(',', '.'))
-                    # Kolom Harga (Rp) berada setelah kata 'Biasa'/'Common' atau angka kedua jika <= 500.000
-                    p_cand = float(nums[-1].replace('.', '').replace(',', '.')) if len(nums) > 2 else float(nums[1].replace('.', '').replace(',', '.'))
-                    if p_cand > 500000:
-                        # Cari kandidat angka wajar harga saham (0 < x <= 500.000) dari nums[1:]
-                        valid_ps = []
-                        for n_str in nums[1:]:
-                            v = float(n_str.replace('.', '').replace(',', '.'))
-                            if 0 < v <= 500000:
-                                valid_ps.append(v)
-                        p = valid_ps[0] if valid_ps else 0
-                    else:
-                        p = p_cand
-                    if p > 0:
-                        total_val += (q * p)
-                        total_tx_shares += q
-                except Exception:
-                    pass
-
-            if purpose_col is not None:
-                p_parts = []
-                tx_prefixes_stop = ('Pembelian', 'Penjualan', 'Purchase', 'Sale', 'Pengalihan', 'Transfer', 'Jumlah ')
-                for offset in range(0, 4):
-                    if idx_line + offset >= len(raw_lines):
-                        break
-                    cand = raw_lines[idx_line + offset]
-                    cand_st = cand.strip()
-                    if offset > 0 and (
-                        not cand_st
-                        or cand_st.startswith(tx_prefixes_stop)
-                        or 'Tujuan' in cand_st
-                        or cand_st.startswith('\x0c')
-                    ):
-                        break
-                    seg = cand[purpose_col:].strip() if len(cand) > purpose_col else ''
-                    # Buang fragmen tanggal/bulan/tahun jika ikut masuk di margin kiri
-                    seg = re.sub(r'^(?:\d{1,2}-)?(?:Jan|Feb|Mar|Apr|Mei|May|Jun|Jul|Agu|Aug|Sep|Okt|Oct|Nov|Des|Dec)-?(?:\d{2,4})?\s*', '', seg, flags=re.IGNORECASE).strip()
-                    seg = re.sub(r'^[A-Za-z0-9]{1,5}-\s+', '', seg).strip()
-                    seg = re.sub(r'^\d{4}\s*', '', seg).strip()
-                    if seg and not re.fullmatch(r'[\d\-]+', seg):
-                        p_parts.append(seg)
-                if p_parts:
-                    joined = re.sub(r'\s+', ' ', ' '.join(p_parts)).strip()
-                    if joined and joined.lower() not in seen_purposes:
-                        seen_purposes.add(joined.lower())
-                        purposes.append(joined)
-
-    if not purposes:
-        m_purp = re.search(r'(?:Tujuan Transaksi|Purpose of Transaction)\s*:\s*([^\n\r]+)', text, re.IGNORECASE)
-        if m_purp:
-            purposes.append(m_purp.group(1).strip())
-
-    purpose_str = ', '.join(purposes)
-
-    final_delta_shares = abs(delta_shares) if delta_shares is not None else total_tx_shares
-    avg_price = (total_val / total_tx_shares) if total_tx_shares > 0 else 0
-    if final_delta_shares > 0 and avg_price > 0 and total_tx_shares > (final_delta_shares * 1.5):
-        # Hindari double-count tabel halaman Bahasa Indonesia + Bahasa Inggris
-        final_total_val = final_delta_shares * avg_price
-    else:
-        final_total_val = total_val if total_val > 0 else (final_delta_shares * avg_price if avg_price > 0 else 0)
-
-    return {
+    return validate_disclosure({
         'status': 'success',
         'file_name': os.path.basename(pdf_path),
         'pdf_url': web_url or f"/storage/idx_pdfs/{os.path.basename(pdf_path)}",
@@ -330,19 +346,20 @@ def parse_single_pdf(pdf_path, web_url=None):
         'position': position,
         'is_controller': is_controller,
         'action': action,
-        'date': date_str,
+        'date': tx_date,
+        'transaction_date': tx_date,
+        'report_date': report_date,
         'letter_num': letter_num,
-        'delta_shares': final_delta_shares,
-        'shares_before': shares_before,
+        'delta_shares': int(total_tx_shares),
+        'shares_before': int(shares_before) if shares_before is not None else None,
         'pct_before': pct_before,
-        'shares_after': shares_after,
+        'shares_after': int(shares_after) if shares_after is not None else None,
         'pct_after': pct_after,
         'delta_pct': delta_pct,
-        'avg_price': round(avg_price, 2),
-        'total_value': round(final_total_val, 2),
-        'purpose': purpose_str,
-        'tx_count': len(lines)
-    }
+        'avg_price': round(avg_price, 2) if avg_price is not None else None,
+        'total_value': float(round(total_val, 2)) if total_val is not None else None,
+        'tx_count': len(rows)
+    }, errors)
 
 def main():
     if len(sys.argv) < 2:

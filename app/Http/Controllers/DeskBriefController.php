@@ -232,22 +232,12 @@ class DeskBriefController extends Controller
             ->get();
 
         $byDate = [];
+        $hariBuatan = \App\Services\Harga\KisaranHarga::hariBuatan();
         foreach ($dbPrices as $p) {
-            $cVal = (float) ($p->close ?? 0);
-            if ($cVal <= 0) {
+            if ((float) ($p->close ?? 0) <= 0) {
                 continue;
             }
-            $d = substr((string) $p->date, 0, 10);
-            $oVal = (float) ($p->open ?? 0) > 0 ? (float) $p->open : $cVal;
-            $hVal = (float) ($p->high ?? 0) > 0 ? max((float) $p->high, $oVal, $cVal) : max($oVal, $cVal);
-            $lVal = (float) ($p->low ?? 0) > 0 ? min((float) $p->low, $oVal, $cVal) : min($oVal, $cVal);
-            $byDate[$d] = [
-                'open' => $oVal,
-                'high' => $hVal,
-                'low' => $lVal,
-                'close' => $cVal,
-                'vol' => (float) ($p->volume ?? 0),
-            ];
+            $byDate[substr((string) $p->date, 0, 10)] = \App\Services\Harga\KisaranHarga::baris($p, $hariBuatan) + ['vol' => (float) ($p->volume ?? 0)];
         }
         ksort($byDate);
 
@@ -318,6 +308,9 @@ class DeskBriefController extends Controller
             return response()->json([
                 'status'  => 'success',
                 'source'  => 'database',
+                // tanggal yang harga bukanya, atau tertinggi dan terendahnya, tidak ada di data
+                'tanpaBuka' => array_keys(array_filter($byDate, fn ($r) => $r['tanpa_buka'] ?? false)),
+                'tanpaKisaran' => array_keys(array_filter($byDate, fn ($r) => $r['tanpa_kisaran'] ?? false)),
                 'symbol'  => $symbol,
                 'dates'   => $dates,
                 'open'    => $open,
@@ -922,7 +915,7 @@ class DeskBriefController extends Controller
     {
         $symbol = strtoupper(trim($symbol));
 
-        $cacheKey = "emiten_profile_ownership_v2_{$symbol}";
+        $cacheKey = "emiten_profile_ownership_v3_{$symbol}";
         $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol) {
             $stock = DB::table('master_stocks')->where('code', $symbol)->first();
 
@@ -1079,7 +1072,6 @@ class DeskBriefController extends Controller
                         return [
                             'code' => $p->code,
                             'name' => $p->name,
-                            'score' => rand(60, 95),
                             'eps' => $p->eps ? (float)$p->eps : null,
                             'roe' => $p->roe ? (float)$p->roe : null,
                         ];
@@ -1092,6 +1084,7 @@ class DeskBriefController extends Controller
                 'symbol' => $symbol,
                 'stock' => $stock,
                 'profile' => $profile,
+                'profileDetail' => app(\App\Services\EmitenProfileService::class)->detail($symbol),
                 'manualInput' => $manualData,
                 'peers' => $peersArr,
                 'ownership' => [
@@ -1163,14 +1156,34 @@ class DeskBriefController extends Controller
 
         $delta = $deltaEngine->getWhatChanged($date);
 
-        $yesterdaySmart = SmartMoneyFlow::orderBy('date', 'desc')->skip(1)->first();
-        $todaySmart = SmartMoneyFlow::orderBy('date', 'desc')->first();
-        if ($todaySmart && $yesterdaySmart) {
-            $delta['foreign_flow_today'] = $todaySmart->cumulative_vs;
-            $delta['flow_flipped'] = ($todaySmart->cumulative_vs !== $yesterdaySmart->cumulative_vs);
+        $foreignSnapToday = MarketSnapshot::whereDate('date', '<=', $date)
+            ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+            ->orderBy('date', 'desc')
+            ->orderBy('id', 'desc')
+            ->first();
+        $foreignSnapPrev = $foreignSnapToday
+            ? MarketSnapshot::where('date', '<', $foreignSnapToday->date)
+                ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+                ->orderBy('date', 'desc')
+                ->orderBy('id', 'desc')
+                ->first()
+            : null;
+
+        if ($foreignSnapToday !== null) {
+            $tVal = (float) $foreignSnapToday->value;
+            $delta['foreign_flow_today'] = $tVal > 0 ? 'Net Buy' : ($tVal < 0 ? 'Net Sell' : 'Netral');
+            $pVal = $foreignSnapPrev !== null ? (float) $foreignSnapPrev->value : $tVal;
+            $delta['flow_flipped'] = ($tVal > 0 && $pVal < 0) || ($tVal < 0 && $pVal > 0);
         } else {
-            $delta['foreign_flow_today'] = 'Net Buy';
-            $delta['flow_flipped'] = false;
+            $yesterdaySmart = SmartMoneyFlow::orderBy('date', 'desc')->skip(1)->first();
+            $todaySmart = SmartMoneyFlow::orderBy('date', 'desc')->first();
+            if ($todaySmart && $yesterdaySmart) {
+                $delta['foreign_flow_today'] = $todaySmart->cumulative_vs;
+                $delta['flow_flipped'] = ($todaySmart->cumulative_vs !== $yesterdaySmart->cumulative_vs);
+            } else {
+                $delta['foreign_flow_today'] = 'Netral';
+                $delta['flow_flipped'] = false;
+            }
         }
 
         $advSnap = MarketSnapshot::where('date', $date)->where('symbol_or_metric', 'ADVANCERS')->value('value');
@@ -1180,25 +1193,16 @@ class DeskBriefController extends Controller
         $todayDec = $decSnap !== null ? (int)$decSnap : 220;
         $breadthStats = $this->buildMarketBreadthData($date, $todayAdv, $todayDec);
 
-        $ihsg200 = MarketSnapshot::where('symbol_or_metric', 'IHSG')
-            ->where('value', '>', 0)
-            ->whereDate('date', '<=', $date)
+        // T4: Persentase saham di atas 200DMA wajib berada pada rentang 0-100% dari MarketSnapshot ABOVE_200DMA
+        $above200Snap = MarketSnapshot::whereDate('date', '<=', $date)
+            ->where('symbol_or_metric', 'ABOVE_200DMA')
             ->orderBy('date', 'desc')
             ->orderBy('id', 'desc')
-            ->limit(200)
-            ->pluck('value')
-            ->map(fn($v) => (float) $v);
-
-        if ($ihsg200->isNotEmpty()) {
-            $sma200 = $ihsg200->avg();
-            $latestIhsg = $ihsg200->first();
-            $above200Value = $sma200 > 0 ? round((($latestIhsg - $sma200) / $sma200) * 100, 2) : 0.0;
+            ->value('value');
+        if ($above200Snap !== null && (float) $above200Snap >= 0 && (float) $above200Snap <= 100) {
+            $above200Value = (int) round((float) $above200Snap);
         } else {
-            $above200Snap = MarketSnapshot::whereDate('date', '<=', $date)
-                ->where('symbol_or_metric', 'ABOVE_200DMA')
-                ->orderBy('date', 'desc')
-                ->value('value');
-            $above200Value = $above200Snap !== null ? (int) $above200Snap : 58;
+            $above200Value = 58;
         }
 
         $internalsData = [
@@ -1463,42 +1467,82 @@ class DeskBriefController extends Controller
         $m2Snap     = $macroSnapshots->get('LIQUIDITY_M2');
         $fxSnap     = $macroSnapshots->get('FX_FLOW');
 
-        // Dynamic Growth
-        $growthVal    = $growthSnap?->value ? ('+' . number_format($growthSnap->value, 2) . '%') : '+5.61%';
-        $growthStatus = $growthSnap?->status ?: ($growthSnap?->value >= 5.0 ? 'SOLID' : 'MODERAT');
-        $growthDesc   = 'GDP Q1 2026 YoY (BPS)';
-        if ($growthSnap?->date) {
-            $gd = \Carbon\Carbon::parse($growthSnap->date);
-            $q  = ceil($gd->month / 3);
-            $growthDesc = "GDP Q{$q} {$gd->year} YoY (BPS)";
+        $macroSeriesLatest = \Illuminate\Support\Facades\DB::table('macro_series')
+            ->whereIn('series_key', ['gdp_yoy', 'cpi_yoy', 'm2_yoy', 'cadangan_devisa'])
+            ->orderBy('as_of_date', 'desc')
+            ->get()
+            ->unique('series_key')
+            ->keyBy('series_key');
+
+        $growthSeries = $macroSeriesLatest->get('gdp_yoy');
+        $infSeries    = $macroSeriesLatest->get('cpi_yoy');
+        $m2Series     = $macroSeriesLatest->get('m2_yoy');
+        $fxSeries     = $macroSeriesLatest->get('cadangan_devisa');
+
+        // Dynamic Growth (prioritas: MarketSnapshot -> macro_series BPS terbaru)
+        if ($growthSnap?->value !== null) {
+            $growthVal    = '+' . number_format((float) $growthSnap->value, 2) . '%';
+            $growthStatus = $growthSnap->status ?: ((float) $growthSnap->value >= 5.0 ? 'SOLID' : 'MODERAT');
+            $gd           = \Carbon\Carbon::parse($growthSnap->date);
+            $growthDesc   = 'GDP Q' . ceil($gd->month / 3) . " {$gd->year} YoY (BPS)";
+        } elseif ($growthSeries) {
+            $gv           = (float) $growthSeries->value;
+            $growthVal    = ($gv >= 0 ? '+' : '') . number_format($gv, 2) . '%';
+            $growthStatus = $gv >= 5.0 ? 'SOLID' : 'MODERAT';
+            $growthDesc   = 'GDP ' . ($growthSeries->period_label ?: $growthSeries->as_of_date) . ' YoY (' . ($growthSeries->source ?: 'BPS') . ')';
+        } else {
+            $growthVal    = '—';
+            $growthStatus = 'N/A';
+            $growthDesc   = 'GDP YoY (BPS · belum tersedia)';
         }
 
-        // Dynamic Inflation
-        $infVal    = $infSnap?->value ? (number_format($infSnap->value, 2) . '%') : '3.34%';
-        $infStatus = $infSnap?->status ?: 'NAIK';
-        $infDesc   = 'IHK Jun 2026 YoY (BI)';
-        if ($infSnap?->date) {
-            $id = \Carbon\Carbon::parse($infSnap->date);
-            $infDesc = "IHK " . $id->format('M Y') . " YoY (BI)";
+        // Dynamic Inflation (prioritas: MarketSnapshot -> macro_series BPS/BI terbaru)
+        if ($infSnap?->value !== null) {
+            $infVal    = number_format((float) $infSnap->value, 2) . '%';
+            $infStatus = $infSnap->status ?: 'TERJAGA';
+            $infDesc   = 'IHK ' . \Carbon\Carbon::parse($infSnap->date)->format('M Y') . ' YoY (BPS/BI)';
+        } elseif ($infSeries) {
+            $iv        = (float) $infSeries->value;
+            $infVal    = number_format($iv, 2) . '%';
+            $infStatus = $iv <= 3.5 ? 'TERJAGA' : 'NAIK';
+            $infDesc   = 'IHK ' . ($infSeries->period_label ?: $infSeries->as_of_date) . ' YoY (' . ($infSeries->source ?: 'BPS') . ')';
+        } else {
+            $infVal    = '—';
+            $infStatus = 'N/A';
+            $infDesc   = 'IHK YoY (BPS · belum tersedia)';
         }
 
-        // Dynamic M2
-        $m2Val    = $m2Snap?->value ? (number_format($m2Snap->value, 1, '.', ',') . ' T') : '10,432.8 T';
-        $m2Status = $m2Snap?->status ?: 'EKSPANSIF';
-        $m2Desc   = 'M2 Jun 2026 (BI)';
-        if ($m2Snap?->date) {
-            $md = \Carbon\Carbon::parse($m2Snap->date);
-            $m2Desc = "M2 " . $md->format('M Y') . " (BI)";
+        // Dynamic M2 (prioritas: MarketSnapshot -> macro_series BI terbaru)
+        if ($m2Snap?->value !== null) {
+            $m2Val    = number_format((float) $m2Snap->value, 1, '.', ',') . ' T';
+            $m2Status = $m2Snap->status ?: 'EKSPANSIF';
+            $m2Desc   = 'M2 ' . \Carbon\Carbon::parse($m2Snap->date)->format('M Y') . ' (BI)';
+        } elseif ($m2Series) {
+            $mv       = (float) $m2Series->value;
+            $m2Val    = ($mv >= 0 ? '+' : '') . number_format($mv, 2) . '% YoY';
+            $m2Status = $mv >= 6.0 ? 'EKSPANSIF' : 'MODERAT';
+            $m2Desc   = 'M2 ' . ($m2Series->period_label ?: $m2Series->as_of_date) . ' (' . ($m2Series->source ?: 'BI') . ')';
+        } else {
+            $m2Val    = '—';
+            $m2Status = 'N/A';
+            $m2Desc   = 'M2 YoY (BI · belum tersedia)';
         }
 
-        // Dynamic FX
-        $fxRaw    = $fxSnap?->value ? ($fxSnap->value >= 1000 ? $fxSnap->value / 1000 : $fxSnap->value) : 145.6;
-        $fxVal    = '$' . number_format($fxRaw, 1) . 'B';
-        $fxStatus = $fxSnap?->status ?: 'TERJAGA';
-        $fxDesc   = 'Cadangan Devisa Jun 2026 · Portfolio inflow +$0.70M (30d)';
-        if ($fxSnap?->date) {
-            $fd = \Carbon\Carbon::parse($fxSnap->date);
-            $fxDesc = "Cadangan Devisa " . $fd->format('M Y') . " · Portfolio inflow +$0.70M (30d)";
+        // Dynamic FX (prioritas: MarketSnapshot -> macro_series BI terbaru)
+        if ($fxSnap?->value !== null) {
+            $fxRaw    = (float) $fxSnap->value >= 1000 ? (float) $fxSnap->value / 1000 : (float) $fxSnap->value;
+            $fxVal    = '$' . number_format($fxRaw, 1) . 'B';
+            $fxStatus = $fxSnap->status ?: 'TERJAGA';
+            $fxDesc   = 'Cadangan Devisa ' . \Carbon\Carbon::parse($fxSnap->date)->format('M Y') . ' (BI)';
+        } elseif ($fxSeries) {
+            $fv       = (float) $fxSeries->value;
+            $fxVal    = '$' . number_format($fv >= 1000 ? $fv / 1000 : $fv, 1) . 'B';
+            $fxStatus = 'TERJAGA';
+            $fxDesc   = 'Cadangan Devisa ' . ($fxSeries->period_label ?: $fxSeries->as_of_date) . ' (' . ($fxSeries->source ?: 'BI') . ')';
+        } else {
+            $fxVal    = '—';
+            $fxStatus = 'N/A';
+            $fxDesc   = 'Cadangan Devisa (BI · belum tersedia)';
         }
 
         $macroCards = [
@@ -1748,14 +1792,33 @@ class DeskBriefController extends Controller
         $date = $todayStance ? $todayStance->date : today()->toDateString();
         $delta = $deltaEngine->getWhatChanged($date);
 
-        $yesterdaySmart = SmartMoneyFlow::orderBy('date', 'desc')->skip(1)->first();
-        $todaySmart = SmartMoneyFlow::orderBy('date', 'desc')->first();
-        if ($todaySmart && $yesterdaySmart) {
-            $delta['foreign_flow_today'] = $todaySmart->cumulative_vs;
-            $delta['flow_flipped'] = ($todaySmart->cumulative_vs !== $yesterdaySmart->cumulative_vs);
+        $foreignSnapToday = MarketSnapshot::whereDate('date', '<=', $date)
+            ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+            ->orderBy('date', 'desc')
+            ->orderBy('id', 'desc')
+            ->first();
+        $foreignSnapPrev = $foreignSnapToday
+            ? MarketSnapshot::where('date', '<', $foreignSnapToday->date)
+                ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+                ->orderBy('date', 'desc')
+                ->orderBy('id', 'desc')
+                ->first()
+            : null;
+        if ($foreignSnapToday !== null) {
+            $tVal = (float) $foreignSnapToday->value;
+            $delta['foreign_flow_today'] = $tVal > 0 ? 'Net Buy' : ($tVal < 0 ? 'Net Sell' : 'Netral');
+            $pVal = $foreignSnapPrev !== null ? (float) $foreignSnapPrev->value : $tVal;
+            $delta['flow_flipped'] = ($tVal > 0 && $pVal < 0) || ($tVal < 0 && $pVal > 0);
         } else {
-            $delta['foreign_flow_today'] = 'Net Buy';
-            $delta['flow_flipped'] = false;
+            $yesterdaySmart = SmartMoneyFlow::orderBy('date', 'desc')->skip(1)->first();
+            $todaySmart = SmartMoneyFlow::orderBy('date', 'desc')->first();
+            if ($todaySmart && $yesterdaySmart) {
+                $delta['foreign_flow_today'] = $todaySmart->cumulative_vs;
+                $delta['flow_flipped'] = ($todaySmart->cumulative_vs !== $yesterdaySmart->cumulative_vs);
+            } else {
+                $delta['foreign_flow_today'] = 'Netral';
+                $delta['flow_flipped'] = false;
+            }
         }
 
         return Inertia::render('V2/WhatChanged', [
@@ -2344,16 +2407,26 @@ class DeskBriefController extends Controller
                 ->orderBy('date', 'desc')
                 ->first();
 
-            // 1. USD/IDR Volatility (Kurs Rupiah)
-            $rateRow = \Illuminate\Support\Facades\DB::table('exchange_rates')
-                ->where('currency', 'USD')
-                ->where('target_currency', 'IDR')
-                ->where('period_date', '<=', $date . ' 23:59:59')
-                ->orderBy('period_date', 'desc')
-                ->first();
-            $idrRate = (float)($rateRow?->rate_closing ?? $rateRow?->rate ?? 16250);
-            if ($idrRate < 1000) {
-                $idrRate = 16250;
+            // 1. USD/IDR Volatility (Kurs Rupiah) — samakan sumber utama dengan Cross-Asset (MarketSnapshot USD/IDR)
+            $usdSnap = MarketSnapshot::where('symbol_or_metric', 'USD/IDR')
+                ->where('value', '>', 0)
+                ->whereDate('date', '<=', $date)
+                ->orderBy('date', 'desc')
+                ->orderBy('id', 'desc')
+                ->value('value');
+            if ($usdSnap !== null && (float) $usdSnap >= 1000) {
+                $idrRate = (float) $usdSnap;
+            } else {
+                $rateRow = \Illuminate\Support\Facades\DB::table('exchange_rates')
+                    ->where('currency', 'USD')
+                    ->where('target_currency', 'IDR')
+                    ->where('period_date', '<=', $date . ' 23:59:59')
+                    ->orderBy('period_date', 'desc')
+                    ->first();
+                $idrRate = (float)($rateRow?->rate_closing ?? $rateRow?->rate ?? 16250);
+                if ($idrRate < 1000) {
+                    $idrRate = 16250;
+                }
             }
             $rupiahScore = (float)($todayStance?->rupiah_score ?? 50);
             $prevRupiahScore = (float)($yesterdayStance?->rupiah_score ?? 50);

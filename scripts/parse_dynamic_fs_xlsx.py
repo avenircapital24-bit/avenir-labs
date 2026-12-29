@@ -194,7 +194,7 @@ def extract_metadata(rows: List[Tuple[int, Dict[str, Tuple[str, str]]]]) -> Dict
         elif "pembulatan yang digunakan" in low:
             meta["raw_scale"] = parse_scale(val)
         elif "satu entitas atau suatu kelompok" in low:
-            meta["consolidation"] = "PARENT_ONLY" if "induk" in val.lower() or "individual" in val.lower() else "CONSOLIDATED"
+            meta["consolidation"] = "PARENT_ONLY" if re.search(r"induk|individual|tunggal|single", val.lower()) else "CONSOLIDATED"
         elif "jenis laporan atas laporan keuangan" in low or "status audit" in low or "opini auditor" in low:
             if "tidak diaudit" in val.lower() or "unaudited" in val.lower():
                 meta["audit_status"] = "UNAUDITED"
@@ -207,6 +207,19 @@ def extract_metadata(rows: List[Tuple[int, Dict[str, Tuple[str, str]]]]) -> Dict
     if meta["audit_status"] == "UNKNOWN" and meta["quarter"] in ("Q1", "Q2", "Q3"):
         meta["audit_status"] = "UNAUDITED"
     return meta
+
+
+def parse_rounding_actual(values: List[float], raw_scale: int) -> int:
+    """
+    Sebagian file (banyak yang tahun buku 2023) mengaku "Jutaan" atau "Miliaran" padahal angkanya sudah ditulis penuh.
+    Tandanya pasti: hampir semua angka habis dibagi pembulatannya, hal yang mustahil pada file yang memang ditulis dalam jutaan.
+    """
+    if raw_scale <= 1:
+        return raw_scale
+    besar = [abs(v) for v in values if abs(v) >= raw_scale]
+    if len(besar) >= 8 and sum(1 for v in besar if v % raw_scale == 0) >= 0.9 * len(besar) and len(besar) >= 0.8 * len(values):
+        return 1
+    return raw_scale
 
 
 def parse_numeric_cell(val_str: str, raw_type: str) -> Tuple[Optional[float], str]:
@@ -229,8 +242,7 @@ def classify_line(label_id: str, label_en: str, has_b: bool, has_c: bool) -> Tup
     low_en = (label_en or "").lower()
     if "per saham" in low_id or "per share" in low_en:
         return "EPS", "EPS"
-    if "persentase" in low_id or "margin" in low_id or "%" in low_id:
-        return "OTHER", "PERCENT"
+    # "margin" dan "%" dalam nama akun neraca (mis. "Uang jaminan margin") tetap berisi uang, jadi hanya "per saham" yang dikecualikan.
     if low_id.startswith("jumlah ") or low_id.startswith("total ") or low_en.startswith("total "):
         return "TOTAL", "MONETARY"
     if not has_b and not has_c:
@@ -271,7 +283,7 @@ def extract_statement_lines(
         if not label_id:
             continue
         if row_no == 5 and "B" not in cells and "C" not in cells:
-            continue
+            continue  # judul lembar, bukan akun
         label_en = (cells.get("D", ("", ""))[0]).strip() or (cells.get("C", ("", ""))[0] if cells.get("C", ("", "string"))[1] == "string" else "").strip()
 
         b_tuple = cells.get("B")
@@ -312,6 +324,19 @@ def extract_statement_lines(
                 "period_kind": period_kind,
                 "period_basis": period_basis,
             })
+        if c_num is not None:
+            facts.append({
+                "is_comparative": True,
+                "source_cell": f"{sheet_name}!C{row_no}",
+                "raw_cell_type": c_tuple[1],
+                "raw_numeric": c_num,
+                "normalized_numeric": c_num * scale_applied,
+                "unit_family": unit_family,
+                "source_scale": scale_applied,
+                "fact_status": c_status,
+                "period_kind": period_kind,
+                "period_basis": period_basis,
+            })
 
         lines.append({
             "source_row": row_no,
@@ -344,6 +369,15 @@ def parse_xlsx(file_path: Path) -> Dict[str, Any]:
             return {"status": "error", "message": "Sheet [1000000] metadata not found"}
         meta_rows = read_sheet_rows(zf, meta_sheet["target"], shared_strings)
         meta = extract_metadata(meta_rows)
+        meta["declared_scale"] = meta["raw_scale"]
+        angka: List[float] = []
+        for s_name, s_info in by_name.items():
+            if STATEMENT_PATTERNS["balance"].match(s_name):
+                for _, cells in read_sheet_rows(zf, s_info["target"], shared_strings):
+                    v = parse_numeric_cell(*cells["B"])[0] if "B" in cells else None
+                    if v:
+                        angka.append(v)
+        meta["raw_scale"] = parse_rounding_actual(angka, int(meta["raw_scale"]))
 
         statements: Dict[str, Any] = {}
         for stmt_type, pattern in STATEMENT_PATTERNS.items():
@@ -375,6 +409,7 @@ def parse_xlsx(file_path: Path) -> Dict[str, Any]:
 
         return {
             "status": "ok",
+            "parser": 2,
             "sha256": sha256,
             "file_size": file_path.stat().st_size,
             "metadata": meta,
@@ -386,6 +421,9 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         print(json.dumps({"status": "error", "message": "Usage: parse_dynamic_fs_xlsx.py <path-to-xlsx>"}))
         sys.exit(1)
-    result = parse_xlsx(Path(sys.argv[1]))
+    try:
+        result = parse_xlsx(Path(sys.argv[1]))
+    except (zipfile.BadZipFile, KeyError, ET.ParseError) as e:
+        result = {"status": "error", "message": f"Bukan file xlsx laporan keuangan IDX ({type(e).__name__})"}
     print(json.dumps(result, ensure_ascii=False))
 

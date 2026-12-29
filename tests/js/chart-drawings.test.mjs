@@ -268,3 +268,36 @@ test('chDrawLoad and chDrawFlush handle indicators compatibly (omit when null/un
   await h.api.chDrawFlush('COCO', false);
   assert.deepEqual(sentBodies[2].body.indicators, emptyInd);
 });
+
+test('gambar yang dibuat sebelum gambar tersimpan dimuat disatukan, tidak hilang', async () => {
+  const kirim = []; let lepas; const datang = new Promise(r => { lepas = r; });
+  const tersimpan = { type: 'hline', color: '#4d9fff', pts: [{ t: '2026-10-07', o: 0, p: 9500 }] };
+  const h = createHarness(async (_, o) => { if (o?.method === 'PUT') { kirim.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ success: true }) }; } await datang; return { ok: true, json: async () => ({ success: true, drawings: [tersimpan], indicators: null }) }; });
+  h.AVC.state.data = { dates: dailyDates, close: dailyDates.map(() => 9500) }; h.AVC.state.cacheKey = 'BBCA|D';
+  h.api.chSyncDraws();
+  h.AVC.setDraws([{ type: 'trend', color: '#e0a940', pts: [{ i: 1, p: 9400 }, { i: 6, p: 9700 }] }]); h.api.chOnDraws('add');
+  h.api.chSyncDraws(); assert.equal(h.getDraws().length, 1, 'tetap tampak selama menunggu');
+  assert.equal(kirim.length, 0, 'tidak menyimpan sebelum yang lama datang');
+  lepas(); await h.api.CHDRAW.loading.BBCA; await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual([...h.getDraws().map(g => g.type)], ['hline', 'trend']);
+  h.flushAllTimers(); await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(kirim.at(-1).drawings.map(g => g.type), ['hline', 'trend']); assert.equal(kirim.at(-1).drawings[1].pts[0].t, '2026-10-06');
+});
+
+test('memuat gambar gagal: gambar baru ditahan dan disatukan saat percobaan berikutnya berhasil', async () => {
+  let kali = 0; const kirim = [];
+  const h = createHarness(async (_, o) => { if (o?.method === 'PUT') { kirim.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ success: true }) }; } if (!kali++) return { ok: false, status: 500 }; return { ok: true, json: async () => ({ success: true, drawings: [], indicators: null }) }; });
+  h.AVC.state.data = { dates: dailyDates, close: dailyDates.map(() => 9500) }; h.AVC.state.cacheKey = 'BBCA|D';
+  h.api.chSyncDraws(); await h.api.CHDRAW.loading.BBCA;
+  h.AVC.setDraws([{ type: 'vline', color: '#e0a940', pts: [{ i: 3, p: 9400 }] }]); h.api.chOnDraws('add'); assert.equal(kirim.length, 0);
+  delete h.api.CHDRAW.failed.BBCA; h.api.chSyncDraws(); await h.api.CHDRAW.loading.BBCA; await new Promise(r => setTimeout(r, 0)); h.flushAllTimers();
+  assert.deepEqual(kirim.at(-1).drawings.map(g => g.type), ['vline']);
+});
+
+test('gambar emiten sebelumnya tidak ikut disatukan ke emiten yang baru dipilih', async () => {
+  const kirim = [];
+  const h = createHarness(async (_, o) => { if (o?.method === 'PUT') kirim.push(o.body); return { ok: true, json: async () => ({ success: true, drawings: [], indicators: null }) }; });
+  h.AVC.state.data = { dates: dailyDates, close: dailyDates.map(() => 9500) }; h.AVC.state.cacheKey = 'BBCA|D';
+  h.AVC.setDraws([{ type: 'vline', color: '#e0a940', pts: [{ i: 3, p: 9400 }] }]); h.CH.sym = 'ANTM';
+  await h.api.chDrawLoad('ANTM'); h.flushAllTimers(); assert.equal(kirim.length, 0); assert.equal(h.api.CHDRAW.cache.ANTM.length, 0);
+});

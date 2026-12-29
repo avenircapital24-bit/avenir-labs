@@ -9,6 +9,7 @@
  * Seri 'lilin' membawa o, h, l dan data sebagai penutupan. Seri dengan kanan: true memakai sumbu sendiri di sebelah kanan;
  * kalau ada seri seperti itu, sumbu utamanya pindah ke kiri.
  */
+import { ukuranCandle } from '@/terminal/grafik/candle.mjs';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { tanggal } from '@/terminal/flow/format.mjs';
 
@@ -89,10 +90,15 @@ const susunan = computed(() => {
         return { ...s, plus: jalur(true), minus: jalur(false) };
       }
       if (s.jenis === 'lilin') {
+        // badan dan sumbu dibulatkan ke piksel layar, jadi sumbunya selalu tepat di tengah
+        const dpr = window.devicePixelRatio || 1, u = ukuranCandle(jarak.value, dpr), b = u.badan / dpr, g = u.sumbu / dpr, bulat = v => Math.round(v * dpr) / dpr;
         const jalur = naik => s.data.map((c, i) => {
-          if (c == null || c >= s.o[i] !== naik) return '';
-          const a = y(Math.max(c, s.o[i])), t = Math.max(1, Math.abs(y(c) - y(s.o[i]))), k = x(i);
-          return `M${(k - w / 2).toFixed(1)},${a.toFixed(1)}h${w.toFixed(1)}v${t.toFixed(1)}h${(-w).toFixed(1)}zM${(k - 0.4).toFixed(1)},${y(s.h[i]).toFixed(1)}h.8V${y(s.l[i]).toFixed(1)}h-.8z`;
+          if (c == null || !(c > 0)) return ''; const o = s.o[i] > 0 ? s.o[i] : null; if (c >= (o ?? s.data[i - 1] ?? c) !== naik) return '';
+          const kiri = bulat(x(i) - b / 2), tengah = kiri + (b - g) / 2, atas = bulat(y(s.h[i])), bawah = Math.max(atas + g, bulat(y(s.l[i]))), sumbu = `M${tengah},${atas}h${g}V${bawah}h${-g}z`;
+          if (o == null && s.h[i] === s.l[i]) return `M${kiri},${bulat(y(c)) - g}h${b}v${2 * g}h${-b}z`;   // harga hariannya tidak lengkap: garis datar di penutupan
+          if (o == null) return `${sumbu}M${tengah},${bulat(y(c))}h${b / 2}v${g}h${-b / 2}z`;
+          const a = bulat(y(Math.max(c, o))), t = Math.max(g, bulat(y(Math.min(c, o))) - a);
+          return `${sumbu}M${kiri},${a}h${b}v${t}h${-b}z`;
         }).join('');
         return { ...s, plus: jalur(true), minus: jalur(false) };
       }
@@ -176,7 +182,7 @@ function tuts(e) {
         <line v-if="p.nol && p.nolY != null" :x1="KIRI" :x2="ujung" :y1="p.nolY" :y2="p.nolY" class="nol" />
         <template v-for="(s, k) in p.seri" :key="k">
           <template v-if="s.jenis === 'batang' || s.jenis === 'lilin'">
-            <path :d="s.plus" :fill="s.warna" /><path :d="s.minus" :fill="s.warnaMinus || s.warna" />
+            <path :d="s.plus" :fill="s.warna" :shape-rendering="s.jenis === 'lilin' ? 'crispEdges' : null" /><path :d="s.minus" :fill="s.warnaMinus || s.warna" :shape-rendering="s.jenis === 'lilin' ? 'crispEdges' : null" />
           </template>
           <path v-else :d="s.d" fill="none" :stroke="s.warna" :stroke-width="s.tebal || 1.6" :stroke-dasharray="s.putus ? '4 3' : null" stroke-linejoin="round" stroke-linecap="round" />
           <circle v-for="[a, b] in s.lepas" :key="a" :cx="a" :cy="b" r="2.4" :fill="s.warna" />

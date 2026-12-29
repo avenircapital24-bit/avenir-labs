@@ -612,6 +612,13 @@ class OwnershipController extends Controller
 
         $ingestedCount = 0;
         foreach ($items as $item) {
+            if (($item['status'] ?? '') === 'quarantined') {
+                \Illuminate\Support\Facades\Log::warning('Ownership IDX disclosure quarantined', [
+                    'pdf' => $item['pdf_url'] ?? null,
+                    'ticker' => $item['ticker'] ?? null,
+                    'reasons' => $item['reasons'] ?? [],
+                ]);
+            }
             if (($item['status'] ?? '') !== 'success') continue;
             $ticker = strtoupper(trim($item['ticker'] ?? ''));
             if (!$ticker) continue;
@@ -624,11 +631,20 @@ class OwnershipController extends Controller
             $deltaPct = $item['delta_pct'] ?? null;
             $action = strtoupper($item['action'] ?? 'BUY');
             $pdfUrl = $item['pdf_url'] ?? null;
-            $date = $item['date'] ?? date('d-M-Y');
-            $position = $item['position'] ?? 'Pengendali / Direksi';
+            $date = $item['transaction_date'];
 
             $isController = !empty($item['is_controller']);
-            $isCorporate = (bool) preg_match('/^(PT|CV|UD|Yayasan|Koperasi|Limited|Ltd|Corp|Inc)\b/i', $reporter);
+            $isCorporate = (bool) preg_match('/\b(PT|CV|UD|Yayasan|Koperasi|Limited|Ltd|Pte|Corp|Inc|Internasional|Investama|Persero)\b/i', $reporter);
+            $rawPosition = trim((string) ($item['position'] ?? ''));
+            if (
+                $rawPosition === '' ||
+                $rawPosition === '-' ||
+                preg_match('/alamat identitas|tidak ditampilkan|not displayed|kewarganegaraan|nationality/i', $rawPosition)
+            ) {
+                $position = $isCorporate ? 'Pemegang Saham (Korporasi)' : ($isController ? 'Pengendali' : 'Pemegang Saham ≥5%');
+            } else {
+                $position = $rawPosition;
+            }
 
             // 1. Update or create audits entry (hanya timpa UBO/Controller jika pelapor berstatus Pengendali)
             if (!isset($coreData['audits'][$entityKey])) {
@@ -678,6 +694,8 @@ class OwnershipController extends Controller
                 'source' => 'Laporan IDX',
                 'pdfUrl' => $pdfUrl,
                 'date' => $date,
+                'transactionDate' => $date,
+                'reportDate' => $item['report_date'] ?? null,
                 'avgPrice' => $item['avg_price'] ?? null,
                 'totalValue' => $item['total_value'] ?? null,
                 'purpose' => !empty($item['purpose']) ? $item['purpose'] : null,
@@ -728,6 +746,8 @@ class OwnershipController extends Controller
                         'source' => 'Laporan IDX',
                         'lf' => 'L',
                         'type' => $position,
+                        'transactionDate' => $date,
+                        'reportDate' => $item['report_date'] ?? null,
                         'purpose' => !empty($item['purpose']) ? $item['purpose'] : null,
                         'avgPrice' => $item['avg_price'] ?? null,
                         'totalValue' => $item['total_value'] ?? null,

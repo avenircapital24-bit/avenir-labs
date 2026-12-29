@@ -120,6 +120,7 @@ class BuildTerminalDataCommand extends Command
         if (function_exists('flush')) flush();
 
         $riskDataMap = [];
+        $hariBuatan = \App\Services\Harga\KisaranHarga::hariBuatan();
         $latestPriceMap = [];
         $allDates = [];
 
@@ -187,20 +188,22 @@ class BuildTerminalDataCommand extends Command
                     'low' => [],
                     'close' => [],
                     'vol' => [],
+                    'tanpaBuka' => [],
+                    'tanpaKisaran' => [],
                     'is_dummy' => false,
                 ];
             }
-            $oVal = (isset($p->open) && (float)$p->open > 0) ? (float)$p->open : $cVal;
-            $hVal = (isset($p->high) && (float)$p->high > 0) ? (float)$p->high : max($oVal, $cVal);
-            $lVal = (isset($p->low) && (float)$p->low > 0) ? (float)$p->low : min($oVal, $cVal);
+            $harga = \App\Services\Harga\KisaranHarga::baris($p, $hariBuatan);
             $vVal = (isset($p->volume) && (float)$p->volume >= 0) ? (float)$p->volume : 0;
 
             $riskDataMap[$code]['dates'][] = $dStr;
-            $riskDataMap[$code]['open'][] = $oVal;
-            $riskDataMap[$code]['high'][] = $hVal;
-            $riskDataMap[$code]['low'][] = $lVal;
+            $riskDataMap[$code]['open'][] = $harga['open'];
+            $riskDataMap[$code]['high'][] = $harga['high'];
+            $riskDataMap[$code]['low'][] = $harga['low'];
             $riskDataMap[$code]['close'][] = $cVal;
             $riskDataMap[$code]['vol'][] = $vVal;
+            if ($harga['tanpa_buka']) $riskDataMap[$code]['tanpaBuka'][] = $dStr;
+            if ($harga['tanpa_kisaran']) $riskDataMap[$code]['tanpaKisaran'][] = $dStr;
             $latestPriceMap[$code] = $cVal;
 
             $recentPricesMap[$code][] = [
@@ -1311,20 +1314,14 @@ class BuildTerminalDataCommand extends Command
             $cffVal = $getStandaloneVal($f, 'financing_cash_flow');
             $capexVal = abs((float)($getStandaloneVal($f, 'capex') ?? 0));
 
-            // Standar Stockbit & Analisis Saham Profesional:
-            // Free Cash Flow (FCF) = CFO - Capex
-            // Jika Capex eksplisit tidak tersedia atau 0, belanja modal tercermin dalam CFI (bertanda negatif untuk pengeluaran kas).
-            // FCF = CFO + CFI (ekuivalen CFO - |CFI|)
-            if ($cfoVal !== null) {
-                if ($capexVal > 0) {
-                    $fcfVal = round($cfoVal - $capexVal, 2);
-                } elseif ($cfiVal !== null) {
-                    $fcfVal = round($cfoVal + $cfiVal, 2);
-                } else {
-                    $fcfVal = $cfoVal;
-                }
+            // T9: Free Cash Flow (FCF) = CFO - |Capex| (tanpa fallback ke CFO + seluruh CFI)
+            if ($cfoVal !== null && $capexVal > 0) {
+                $fcfVal = round($cfoVal - $capexVal, 2);
             } else {
-                $fcfVal = $getStandaloneVal($f, 'free_cash_flow');
+                $rawFcf = $getStandaloneVal($f, 'free_cash_flow');
+                $fcfVal = ($rawFcf !== null && $cfoVal !== null && abs($rawFcf - ($cfoVal + ($cfiVal ?? 0))) > 0.01)
+                    ? $rawFcf
+                    : null;
             }
 
             $rev[] = $revVal;
@@ -1461,9 +1458,11 @@ class BuildTerminalDataCommand extends Command
             $cfoT = $calcTTMField('operating_cash_flow', $k);
             $cfiT = $calcTTMField('investing_cash_flow', $k);
             $cffT = $calcTTMField('financing_cash_flow', $k);
-            $fcfT = $calcTTMField('free_cash_flow', $k);
-            if ($fcfT === null && $cfoT !== null) {
-                $fcfT = ($cfiT !== null) ? round($cfoT + $cfiT, 2) : $cfoT;
+            $capexT = $calcTTMField('capex', $k);
+            if ($cfoT !== null && $capexT !== null && abs($capexT) > 0) {
+                $fcfT = round($cfoT - abs($capexT), 2);
+            } else {
+                $fcfT = $calcTTMField('free_cash_flow', $k);
             }
 
             $revTTM[]    = ($rT !== null && $rT > 0) ? $rT : null;

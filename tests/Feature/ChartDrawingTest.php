@@ -363,6 +363,31 @@ class ChartDrawingTest extends TestCase
             ->assertJson(['drawings' => $line, 'indicators' => $indicators]);
     }
 
+    public function test_grafik_technical_menyimpan_tebal_kunci_dan_indikator_baru(): void
+    {
+        $gambar = [
+            ['type' => 'channel', 'color' => '#4d9fff', 'w' => 3, 'lock' => true, 'pts' => [
+                ['t' => '2026-10-01', 'o' => 0, 'p' => 9500], ['t' => '2026-11-02', 'o' => 0, 'p' => 9900], ['t' => '2026-10-15', 'o' => 0, 'p' => 9300],
+            ]],
+        ];
+        $indikator = ['v' => 1, 'items' => [
+            ['id' => 'ichi', 'params' => ['t' => 9, 'k' => 26, 'b' => 52, 'g' => 26], 'on' => true],
+            ['id' => 'psar', 'params' => ['st' => 0.02, 'mx' => 0.2], 'on' => true, 'color' => '#ff9f43', 'w' => 2],
+            ['id' => 'vwap', 'params' => ['a' => 4], 'on' => false],
+            ['id' => 'obv', 'params' => [], 'on' => true],
+        ]];
+
+        $this->actingAs($this->userA)->putJson('/api/terminal/chart-drawings/BBCA', ['drawings' => $gambar, 'indicators' => $indikator])->assertOk();
+        $this->actingAs($this->userA)->getJson('/api/terminal/chart-drawings/BBCA')->assertOk()->assertJson(['drawings' => $gambar, 'indicators' => $indikator]);
+
+        foreach ([['w' => 9], ['w' => 'tebal'], ['lock' => 'ya']] as $salah) {
+            $this->actingAs($this->userA)->putJson('/api/terminal/chart-drawings/BBCA', ['drawings' => [$salah + $gambar[0]]])->assertStatus(422);
+        }
+        $this->actingAs($this->userA)
+            ->putJson('/api/terminal/chart-drawings/BBCA', ['drawings' => [], 'indicators' => ['v' => 1, 'items' => [['id' => 'vwap', 'params' => ['a' => 5], 'on' => true]]]])
+            ->assertStatus(422);
+    }
+
     public function test_empty_indicators_items_persists_row_and_only_deletes_when_indicators_null(): void
     {
         $emptyInds = ['v' => 1, 'items' => []];
@@ -409,7 +434,7 @@ class ChartDrawingTest extends TestCase
     {
         $invalidPayloads = [
             // Unknown indicator id (non-target legacy indicator)
-            ['v' => 1, 'items' => [['id' => 'wma', 'params' => ['n' => 20], 'on' => true]]],
+            ['v' => 1, 'items' => [['id' => 'hamma', 'params' => ['n' => 20], 'on' => true]]],
             // Wrong version
             ['v' => 2, 'items' => []],
             // Out of bounds integer param

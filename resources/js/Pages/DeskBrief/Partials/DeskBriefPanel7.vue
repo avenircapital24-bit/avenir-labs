@@ -43,18 +43,6 @@
             <span class="v" id="p7TailV">{{ tail }} sesi</span>
           </div>
         </div>
-        <div class="rrgctl" style="flex:1;min-height:0;display:flex;flex-direction:column">
-          <div class="lab"><span id="p7LegLab">{{ legLabel }}</span><span style="float:right;font-weight:400;letter-spacing:0;text-transform:none;cursor:pointer;color:var(--blue)" @click="toggleAllOff">semua</span></div>
-          <div class="rrglegend" id="p7Legend">
-            <div v-for="(item, i) in legendItems" :key="item.s.key" :class="['rrgli', mode === 'stock' ? 'stk' : '', off.has(item.originalIndex) ? 'off' : '']" :title="item.title" @click="toggleItem(item.originalIndex)" @mouseenter="hover = item.originalIndex" @mouseleave="hover = -1">
-              <span class="dot" :style="{ background: item.s.color }"></span>
-              <span :class="mode === 'stock' ? 'cd' : 'nm'">{{ item.s.lbl }}</span>
-              <span v-if="mode === 'stock'" class="ch" :style="{ color: item.s.chg >= 0 ? '#35D68F' : '#F2596E' }">{{ item.s.chg >= 0 ? '+' : '' }}{{ item.s.chg.toFixed(1) }}%</span>
-              <span :class="['q', item.qc]">{{ item.qs }}</span>
-              <span v-if="item.ev" :class="['rotbadge', item.ev.status]">{{ item.ev.status === 'fresh' ? 'BARU' : '✓ ' + item.ev.dwell + 'x' }}</span>
-            </div>
-          </div>
-        </div>
         <div class="rrgnote" id="p7Note" v-html="noteHtml"></div>
       </div>
     </div>

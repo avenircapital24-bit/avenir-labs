@@ -20,7 +20,9 @@ let penjaga = null, tekan = null, bingkai = 0;
 /** Ruang yang benar-benar terlihat: di bawah pilihan emiten yang menempel dan di atas menu bawah HP. */
 function ruang() {
   const kena = s => { const e = document.querySelector(s), r = e?.getBoundingClientRect(); return r?.height && ['sticky', 'fixed'].includes(getComputedStyle(e).position) ? r : null; };
-  const cari = kena('.th-hp-cari'), nav = kena('.mobile-bottom-nav'), T = window.innerHeight;
+  // Tanda seru di kepala emiten letaknya di atas pilihan emiten, jadi pilihan itu bukan batas atasnya.
+  const pilihan = document.querySelector('.th-hp-cari'), diBawah = pilihan && ikon.value.compareDocumentPosition(pilihan) & Node.DOCUMENT_POSITION_FOLLOWING;
+  const cari = diBawah ? null : kena('.th-hp-cari'), nav = kena('.mobile-bottom-nav'), T = window.innerHeight;
   return { atas: cari && cari.top < T / 2 ? Math.max(0, cari.bottom) : 0, bawah: nav && nav.top > T / 2 ? Math.min(T, nav.top) : T };
 }
 function atur() {
@@ -43,21 +45,27 @@ function atur() {
 }
 /** Tepi bawahnya memudar selama masih ada tulisan di bawahnya. */
 const cekLanjut = () => { const i = kotak.value?.firstElementChild; lanjut.value = !!i && i.scrollHeight - i.scrollTop - i.clientHeight > 4; };
-const ikuti = e => { if (kotak.value?.contains(e.target)) return; cancelAnimationFrame(bingkai); bingkai = requestAnimationFrame(atur); };
+/** Selama terbuka, posisi tanda serunya diperiksa tiap bingkai: guliran, HP yang diputar, dan halaman yang bergeser karena grafik baru dimuat semuanya diikuti. */
+function awasi(dulu) {
+  if (!buka.value) return;
+  const r = ikon.value?.getBoundingClientRect(), kini = r && [r.left, r.top, window.innerWidth, window.innerHeight].join();
+  if (kini !== dulu) atur();
+  bingkai = requestAnimationFrame(() => awasi(kini));
+}
 const didalam = e => kotak.value?.contains(e.target) || ikon.value?.contains(e.target);
 // Ketukan di luar menutup, guliran tidak. Tidak memakai click karena iPhone tidak mengirimnya untuk bagian yang bukan tombol.
 const turun = e => { tekan = didalam(e) ? null : [e.clientX, e.clientY]; };
 const naikJari = e => { if (tekan && Math.hypot(e.clientX - tekan[0], e.clientY - tekan[1]) < 10) tutup(false); tekan = null; };
 const batal = () => { tekan = null; };
-const papan = e => { if (e.key === 'Escape') { e.stopPropagation(); tutup(); } else if (e.key === 'Tab') tutup(); else ikuti(e); };
-const DENGAR = [['scroll', ikuti], ['resize', ikuti], ['pointerdown', turun], ['pointerup', naikJari], ['pointercancel', batal], ['keydown', papan]];
+const papan = e => { if (e.key === 'Escape') { e.stopPropagation(); tutup(); } else if (e.key === 'Tab') tutup(); };
+const DENGAR = [['pointerdown', turun], ['pointerup', naikJari], ['pointercancel', batal], ['keydown', papan]];
 
 async function tampilkan() {
   tutupLain?.(false); tutupLain = tutup;
   wadah.value = document.fullscreenElement ?? 'body'; letak.value = { visibility: 'hidden' }; buka.value = true;
   if ('CloseWatcher' in window) { penjaga = new window.CloseWatcher(); penjaga.onclose = () => { penjaga = null; tutup(); }; }
   DENGAR.forEach(([n, f]) => window.addEventListener(n, f, true));
-  await nextTick(); atur(); if (!buka.value) return;
+  await nextTick(); awasi(); if (!buka.value) return;
   await nextTick(); if (kotak.value) { kotak.value.firstElementChild.scrollTop = 0; cekLanjut(); kotak.value.focus({ preventScroll: true }); }
 }
 function tutup(kembali = true) {
@@ -85,6 +93,7 @@ onBeforeUnmount(() => tutup(false));
 @media(pointer:coarse){.ket-ikon::before{inset:-14px}}
 .ket-ikon>span{box-sizing:border-box;width:16px;height:16px;border:1.3px solid var(--text-dim);border-radius:50%;color:var(--text-dim);font:700 10.5px/13.4px var(--font-sans);letter-spacing:0;text-align:center;text-transform:none}
 .ket-ikon:hover>span,.ket-ikon[aria-expanded=true]>span{border-color:var(--green);color:var(--green)}
+.hero-catatan[hidden]{display:none}.hero-catatan .ket-ikon>span{border-color:var(--amber);color:var(--amber)}
 .ket-ikon:focus-visible{outline:0}.ket-ikon:focus-visible>span{outline:2px solid var(--green);outline-offset:2px}
 .ket-gelembung{position:fixed;z-index:100001;box-sizing:border-box;display:flex;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--text-dim);box-shadow:0 10px 28px rgba(0,0,0,.32);font-family:var(--font-sans);font-size:11.5px;line-height:1.5;outline:0;text-align:left}
 .ket-gelembung::before{content:'';position:absolute;left:calc(var(--x) - 5px);width:9px;height:9px;border:solid var(--border);border-width:1px 0 0 1px;background:var(--panel);transform:rotate(45deg)}

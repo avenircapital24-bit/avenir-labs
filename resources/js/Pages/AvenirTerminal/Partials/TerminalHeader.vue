@@ -1,4 +1,5 @@
 <script setup>
+import Keterangan from './Keterangan.vue';
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 
@@ -265,7 +266,7 @@ function handleCloseTvModal() {
           </div>
         </div>
         <div class="th-nama">
-          <h1><span id="heroTk">—</span></h1>
+          <h1><span id="heroTk">—</span><span id="heroCatatan" class="hero-catatan" hidden><Keterangan nama="catatan data emiten" isi="heroCatatanIsi" /></span></h1>
           <div class="name" id="heroName">—</div>
           <div class="hero-meta" id="heroMeta"></div>
         </div>
@@ -301,6 +302,7 @@ function handleCloseTvModal() {
         <div class="th-hp-kode">
           <h1 id="mHeroTk">{{ currentTicker }}</h1>
           <span id="mHeroTkBadge"></span>
+          <span id="mHeroCatatan" class="hero-catatan" hidden><Keterangan nama="catatan data emiten" isi="mHeroCatatanIsi" /></span>
         </div>
         <p class="name" id="mHeroName">—</p>
       </div>

@@ -21,9 +21,9 @@ const tukarRinci = n => { rinci.value = rinci.value === n ? null : n; };
 const banyak = computed(() => (rentang.sme === 'semua' ? 0 : Math.max(2, irisan(props.data.sesi, props.akhir, rentang.sme).length)));
 const tertinggal = computed(() => hasil.value.siap && hasil.value.kini.i < hasil.value.P.d.length - 1);
 const LEGENDA = [
-  [['#22c98d', '#ff5c72'], 'Candle naik dan turun'], [['#2fb5a5'], 'LPM, sumbu kanan panel atas'], [['#e8873a'], 'Average cost big money'], [['#f2c14e'], 'MA20'], [['#b794f6'], 'MA60, garis putus', true],
+  [['#22c98d', '#ff5c72'], 'Candle naik dan turun'], [['#2fb5a5'], 'LPM, sumbu kiri panel atas'], [['#e8873a'], 'Average cost big money'], [['#f2c14e'], 'MA20'], [['#b794f6'], 'MA60, garis putus', true],
   [['#4d9fff'], 'Broker institusi asing'], [['#c792ea'], 'Broker ritel, garis putus', true], [['arsir'], 'Area arsir berarti harga sideways'],
-  [['#22c98d', '#ff5c72', '#969ca8'], 'Intensitas: net beli, net jual, seimbang. Pekat kalau 1,5× biasa atau lebih, skala log'], [['rgba(47,181,165,.45)'], 'Inventory big money, perkiraan lot'], [['#e8873a'], 'Average cost di panel inventory, sumbu kanan', true],
+  [['#22c98d', '#ff5c72', '#969ca8'], 'Intensitas: net beli, net jual, seimbang. Pekat kalau 1,5× biasa atau lebih, skala log'], [['rgba(47,181,165,.45)'], 'Inventory big money, perkiraan lot'], [['#e8873a'], 'Average cost di panel inventory, sumbu kiri', true],
 ];
 /** Ringkasan data di bawah keterangan: banyak broker di kelompok dan hari yang tekanannya dibatasi. */
 const dasar = computed(() => { const R = hasil.value.R ?? []; return { awal: R[0]?.d, anggota: R.reduce((a, r) => a + r.g.nb, 0) / (R.length || 1), dibatasi: R.filter(r => r.dipotong).length }; });
@@ -43,6 +43,7 @@ function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }
         <p><b>Struktur Dow</b>: HH dan HL naik, LH dan LL turun. Bagian yang diarsir berarti sideways.</p>
         <p><b>Penampung</b>: porsi net beli dari broker yang nilai per transaksinya 2× kebiasaannya sendiri. Indikasi dari pola transaksi, bukan kode broker.</p>
         <p><b>Asing dan ritel</b>: net beli broker institusi asing dan broker ritel. Mirae dan CGS tercatat institusi asing walau banyak nasabahnya ritel.</p>
+        <p><b>Candle</b>: tanpa badan berarti harga bukanya tidak ada di data. Garis datar berarti harga buka, tertinggi, dan terendah hari itu tidak ada di data, jadi yang tampil hanya penutupannya.</p>
         <p>Belum terbukti memprediksi harga. Satu broker mewakili banyak nasabah, dan ini bukan rekomendasi.</p>
         <p v-if="hasil.siap">Avenir Smart Money v4.3, basis data Avenir. {{ hasil.n }} sesi sejak {{ tanggal(dasar.awal) }}<template v-if="hasil.putus">, karena riwayat sebelumnya terputus</template>. Rata-rata {{ dasar.anggota.toLocaleString('id-ID', { maximumFractionDigits: 1 }) }} broker di kelompok per hari, tekanan dibatasi di {{ dasar.dibatasi }} hari.</p>
       </Keterangan></div>
