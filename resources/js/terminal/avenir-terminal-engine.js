@@ -1715,6 +1715,7 @@ function go(v){
     }
     chKabar('tutup');
   }
+  const pindah = typeof view === 'undefined' || view !== v;
   view=v;
   if(typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('terminal-tab-switching', { detail: { view: v } }));
@@ -1730,6 +1731,8 @@ function go(v){
   }
   $$('.nv').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
   $$('.fk').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
+  // Menu lain dibuka dari atas, bukan dari posisi gulir menu sebelumnya. Memilih menu yang sama tidak menggeser halaman.
+  if(pindah) window.scrollTo({top:0, behavior:'instant'});
 
   setTimeout(() => {
     if(v==='financial')renderFinancial();
@@ -1748,9 +1751,7 @@ function go(v){
   }, 40);
 }
 
-/* Pindah tab tidak lagi melompat ke paling atas. Yang dijaga hanya dua hal:
-   bar tab tetap terlihat, dan posisi gulir tidak menggantung di bawah akhir
-   dokumen ketika tab baru lebih pendek dari tab sebelumnya.               */
+/* Posisi gulir tidak boleh menggantung di bawah akhir dokumen ketika isi menu lebih pendek dari sebelumnya. */
 function keepTabsInView(){
   const nav=document.querySelector('.tabnav');
   if(!nav) return;
