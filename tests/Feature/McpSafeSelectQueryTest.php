@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Api\McpSseController;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
  * run_safe_select_query hanya untuk audit integritas data pasar/emiten.
- * Tabel kredensial, data pribadi, dan skema sistem harus ditolak; tabel data tetap boleh.
+ * Hanya tabel pasar/emiten yang boleh dibaca (daftar BOLEH), ditentukan dari rencana
+ * EXPLAIN FORMAT=JSON (tahan kutip/alias, menutup view & skema sistem). Tabel kredensial,
+ * data pribadi, dan tabel lain ditolak.
  */
 class McpSafeSelectQueryTest extends TestCase
 {
@@ -20,38 +23,43 @@ class McpSafeSelectQueryTest extends TestCase
         return $m->invoke($ctrl, ['query' => $query]);
     }
 
-    public function test_menolak_tabel_sensitif_dan_skema_sistem(): void
+    /** Penjagaan dasar yang tak bergantung jenis database. */
+    public function test_menolak_non_select_dan_multi_statement(): void
     {
-        $terlarang = [
-            'SELECT * FROM users',
-            'SELECT u.email FROM users u',
-            'select * from `sessions`',
-            'SELECT * FROM payment_submissions WHERE id = 1',
-            'SELECT * FROM picks_oauth_tokens',
-            'WITH x AS (SELECT * FROM password_reset_tokens) SELECT * FROM x',
-            'SELECT * FROM db_avenir_live.settings',
-            'SELECT * FROM avenir_team_emails',
-            'SELECT * FROM partner_payouts',
-            'SELECT * FROM information_schema.tables',
-            'SELECT * FROM mysql.user',
-            'SELECT * FROM studio_answer_keys',
-            'SELECT key_text FROM studio_question_bank',
-        ];
-        foreach ($terlarang as $q) {
-            $r = $this->jalankan($q);
-            $this->assertSame('error', $r['status'] ?? null, $q);
-            $this->assertStringContainsString('tidak diizinkan', $r['message'] ?? '', $q);
-        }
+        $this->assertSame('error', $this->jalankan('UPDATE master_stocks SET sector = 1')['status']);
+        $this->assertSame('error', $this->jalankan('DELETE FROM master_stocks')['status']);
+        $this->assertSame('error', $this->jalankan('SELECT 1; SELECT 2')['status']);
+        $this->assertSame('error', $this->jalankan('')['status']);
     }
 
-    public function test_mengizinkan_query_data(): void
+    /** Daftar BOLEH lewat EXPLAIN FORMAT=JSON — khusus MySQL. */
+    public function test_daftar_boleh_tabel_pasar(): void
     {
-        $r = $this->jalankan('SELECT 1 AS satu');
-        $this->assertSame('success', $r['status'] ?? null, json_encode($r));
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            $this->markTestSkipped('Daftar BOLEH memakai EXPLAIN FORMAT=JSON (khusus MySQL).');
+        }
 
-        // Tabel data emiten/pasar tidak terblokir daftar tolak (boleh gagal karena tabel
-        // kosong di DB tes, tapi tak pernah dengan pesan "tidak diizinkan").
-        foreach (['SELECT code FROM master_stocks', 'SELECT kode FROM emiten_financials', 'SELECT kode FROM stock_prices'] as $q) {
+        // Tabel sensitif / view / skema sistem: ditolak (tabel ada -> "tidak diizinkan";
+        // kalau tak ada di DB tes -> tetap error "tidak dapat dianalisis").
+        foreach ([
+            'SELECT * FROM users',
+            'SELECT * FROM users u',
+            'SELECT u.email FROM users AS u JOIN master_stocks m ON 1=1',
+            'WITH x AS (SELECT * FROM users) SELECT * FROM x',
+            'SELECT * FROM `mysql`.user',
+            'SELECT * FROM information_schema.tables',
+            'SELECT * FROM ownership_manual_inputs',
+        ] as $q) {
+            $this->assertSame('error', $this->jalankan($q)['status'] ?? null, $q);
+        }
+
+        // Tabel pasar/emiten (termasuk ber-alias & JOIN): tak pernah ditolak daftar BOLEH.
+        foreach ([
+            'SELECT 1 AS satu',
+            'SELECT code FROM master_stocks',
+            'SELECT code FROM master_stocks AS m',
+            'SELECT m.code FROM master_stocks m JOIN stock_prices s ON s.kode = m.code',
+        ] as $q) {
             $r = $this->jalankan($q);
             if (($r['status'] ?? null) === 'error') {
                 $this->assertStringNotContainsString('tidak diizinkan', $r['message'] ?? '', $q);

@@ -1065,27 +1065,76 @@ class McpSseController extends Controller
             return ['status' => 'error', 'message' => "Klausa '{$matchedKeyword}' dilarang. Seluruh operasi MCP bersifat Read-Only."];
         }
 
-        // 4b. Batasi tabel yang boleh dibaca. Alat ini hanya untuk audit integritas
-        //     data pasar/emiten; tabel kredensial, data pribadi, dan skema sistem
-        //     ditolak. Pembatasan utama tetap hak akses DB read-only di sisi server.
-        $tabelTerlarang = [
-            'users', 'user_profiles',
-            'partners', 'partner_profiles', 'partner_applications', 'partner_access_gaps',
-            'partner_payouts', 'partner_payout_periods', 'partner_content_metrics',
-            'payment_submissions',
-            'sessions', 'settings', 'password_reset_tokens', 'personal_access_tokens',
-            'picks_oauth_tokens', 'picks_oauth_grants',
-            'trial_email_history', 'avenir_team_emails',
-            'email_blasts', 'email_blast_recipients', 'email_suppressions',
+        // 4b. Hanya izinkan tabel data pasar/emiten (daftar BOLEH). Tabel yang benar-benar
+        //     dibaca diambil dari rencana EXPLAIN FORMAT=JSON, bukan dari teks query, sehingga
+        //     tahan kutip/komentar/alias, menutup view (ter-resolve ke tabel dasar) & skema
+        //     sistem, dan tabel baru otomatis tertutup. Lapis utama tetap hak akses DB
+        //     read-only di sisi server (ranah DBA).
+        $tabelDiizinkan = [
+            'master_stocks', 'stock_prices', 'emiten_financials', 'emiten_bank_metrics',
+            'broker_summaries', 'brokers', 'foreign_flow_daily', 'industry_financial_ratios',
+            'idx_financial_reports', 'exchange_rates',
         ];
-        // Awalan tabel yang juga ditolak (tabel Training Studio berawalan studio_,
-        // termasuk tabel kunci jawaban) — ditutup lebih dulu agar tak bergantung urutan gabung.
-        $awalanTerlarang = ['studio_'];
-        $tabelPola = '/\b(' . implode('|', array_map(fn ($t) => preg_quote($t, '/'), $tabelTerlarang)) . ')\b/i';
-        $awalanPola = '/\b(?:' . implode('|', array_map(fn ($p) => preg_quote($p, '/'), $awalanTerlarang)) . ')\w*/i';
-        $skemaPola = '/\b(information_schema|performance_schema)\b|\b(?:mysql|sys)\s*\./i';
-        if (preg_match($tabelPola, $queryNoTrailingSemi) || preg_match($awalanPola, $queryNoTrailingSemi) || preg_match($skemaPola, $queryNoTrailingSemi)) {
-            return ['status' => 'error', 'message' => 'Akses ditolak. Tabel yang dirujuk tidak diizinkan untuk alat SQL ini.'];
+        $awalanDiizinkan = ['fs_', 'macro_', 'market_', 'sector_', 'ownership_'];
+        $tabelDilarangKhusus = ['ownership_manual_inputs'];
+
+        // Peta alias -> nama tabel asli dari teks. EXPLAIN menyebut nama alias untuk tabel
+        // dasar yang di-alias-kan (mis. "master_stocks m" -> table_name "m"); peta ini hanya
+        // MENGEMBALIKAN alias ke nama asli agar query sah tak salah-tolak. Peta yang keliru
+        // hanya bisa menolak lebih (gagal-tertutup), tak pernah meloloskan tabel terlarang.
+        $aliasTabel = [];
+        if (preg_match_all('/\b(?:FROM|JOIN)\s+([`"\[\]\w.]+)(?:\s+(?:AS\s+)?([`"\w]+))?/i', $queryNoTrailingSemi, $mm, PREG_SET_ORDER)) {
+            foreach ($mm as $satu) {
+                $bagian = explode('.', str_replace(['`', '"', '[', ']'], '', $satu[1]));
+                $namaAsli = strtolower(end($bagian));
+                if (!empty($satu[2])) {
+                    $aliasTabel[strtolower(str_replace(['`', '"'], '', $satu[2]))] = $namaAsli;
+                }
+            }
+        }
+
+        try {
+            $rencana = DB::select('EXPLAIN FORMAT=JSON ' . $queryNoTrailingSemi);
+        } catch (\Throwable $e) {
+            return ['status' => 'error', 'message' => 'Query SQL tidak dapat dianalisis atau tidak valid.'];
+        }
+        $rencanaJson = (!empty($rencana) && is_object($rencana[0]))
+            ? (array_values((array) $rencana[0])[0] ?? null)
+            : null;
+        $tabelDirujuk = [];
+        $pungut = function ($node) use (&$pungut, &$tabelDirujuk) {
+            if (is_array($node)) {
+                foreach ($node as $k => $v) {
+                    if ($k === 'table_name' && is_string($v)) {
+                        $tabelDirujuk[] = $v;
+                    } else {
+                        $pungut($v);
+                    }
+                }
+            }
+        };
+        $pungut(json_decode((string) $rencanaJson, true));
+        foreach ($tabelDirujuk as $t) {
+            if ($t === '' || $t[0] === '<') {
+                continue; // tabel turunan/sementara (subquery, CTE, UNION) — bukan tabel nyata
+            }
+            $tl = strtolower($t);
+            $tl = $aliasTabel[$tl] ?? $tl; // kembalikan alias ke nama tabel asli bila ada
+            $boleh = in_array($tl, $tabelDiizinkan, true);
+            if (!$boleh) {
+                foreach ($awalanDiizinkan as $aw) {
+                    if (str_starts_with($tl, $aw)) {
+                        $boleh = true;
+                        break;
+                    }
+                }
+            }
+            if ($boleh && in_array($tl, $tabelDilarangKhusus, true)) {
+                $boleh = false;
+            }
+            if (!$boleh) {
+                return ['status' => 'error', 'message' => 'Akses ditolak. Tabel yang dirujuk tidak diizinkan untuk alat SQL ini.'];
+            }
         }
 
         // 5. Ensure safe LIMIT (default 50 if missing)
@@ -1107,9 +1156,11 @@ class McpSseController extends Controller
                 'data' => $rows
             ];
         } catch (\Throwable $e) {
+            // Jangan bocorkan pesan galat mentah (bisa memuat host/nama database); catat ke log saja.
+            \Illuminate\Support\Facades\Log::warning('run_safe_select_query gagal dieksekusi', ['error' => $e->getMessage()]);
             return [
                 'status' => 'error',
-                'message' => 'Gagal mengeksekusi query SQL: ' . $e->getMessage()
+                'message' => 'Query SQL gagal dieksekusi.'
             ];
         }
     }
