@@ -70,37 +70,46 @@ jobs:
             set -e
             cd /home/avenir/public_html
 
-            # 1. Simpan commit terakhir untuk rollback cepat & backup DB Demo
+            # 1. Simpan commit terakhir untuk rollback cepat
             mkdir -p /home/avenir/backups/demo
             git rev-parse HEAD > /home/avenir/backups/demo/last_good_sha.txt || true
-            mysqldump --single-transaction db_avenir | gzip > /home/avenir/backups/demo/db_avenir_$(date +%F_%H%M%S).sql.gz
-            ls -1t /home/avenir/backups/demo/db_avenir_*.sql.gz | tail -n +3 | xargs -r rm -f
 
-            # 2. Tarik kode terbaru dari branch master
+            # 2. Ambil kode terbaru dari branch master, belum dipasang
             git remote set-url origin git@github.com:avenircapital24-bit/avenir-labs.git || true
             rm -f .git/index.lock
             git fetch origin master --prune
+
+            # 3. Backup DB Demo dan periksa isinya. Kalau gagal, pemasangan berhenti di sini dan situs tetap memakai versi lama.
+            #    Skripnya diambil dari kode yang baru diambil, karena kode di folder situs masih versi lama.
+            SKRIP_CADANGAN=$(mktemp)
+            git show origin/master:scripts/deploy/cadangan-demo.sh > "$SKRIP_CADANGAN"
+            CADANGAN=$(bash "$SKRIP_CADANGAN" buat /home/avenir/backups/demo db_avenir)
+            rm -f "$SKRIP_CADANGAN"
+            test -s "$CADANGAN"
+
+            # 4. Pasang kode terbaru
             git checkout -f master
             git reset --hard origin/master
             git clean -fd
 
-            # 3. Install dependency & build frontend
+            # 5. Install dependency & build frontend
             export COMPOSER_ALLOW_SUPERUSER=1
             /usr/bin/php8.3 /usr/local/bin/composer install --no-interaction --prefer-dist --optimize-autoloader
             export NODE_OPTIONS="--max-old-space-size=2048"
             npm ci --no-audit
             npm run build
 
-            # 4. Migrasi & refresh cache
+            # 6. Simpan cadangan lebih lama kalau ada migrasi baru, lalu migrasi & refresh cache
+            bash scripts/deploy/cadangan-demo.sh sebelum-migrasi "$CADANGAN" /usr/bin/php8.3 artisan
             /usr/bin/php8.3 artisan migrate --force
             /usr/bin/php8.3 artisan optimize:clear
             /usr/bin/php8.3 artisan view:clear
             /usr/bin/php8.3 artisan queue:restart || true
             /usr/bin/php8.3 artisan storage:link || true
 
-            # 5. Rapikan hak akses
+            # 7. Rapikan hak akses
             chown -R avenir:avenir /home/avenir/public_html || true
             chmod -R 775 /home/avenir/public_html/storage /home/avenir/public_html/bootstrap/cache || true
 
-            # 6. Smoke check HTTP Demo (langsung ke loopback VPS agar tidak kena hairpin/SSL Cloudflare)
+            # 8. Smoke check HTTP Demo (langsung ke loopback VPS agar tidak kena hairpin/SSL Cloudflare)
             curl -fsS -k --resolve demo.researchavenir.com:443:127.0.0.1 -o /dev/null -w "Demo HTTP %{http_code}\n" https://demo.researchavenir.com/
