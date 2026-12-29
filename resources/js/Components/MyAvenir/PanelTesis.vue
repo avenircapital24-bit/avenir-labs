@@ -3,9 +3,10 @@ import { computed, reactive, ref, watch } from 'vue';
 import Keterangan from '@/Pages/AvenirTerminal/Partials/Keterangan.vue';
 import { beda, waktu } from '@/Composables/useMyAvenir';
 
-const props = defineProps({ tesis: { type: Array, required: true }, sibuk: { type: String, default: '' }, simpan: { type: Function, required: true } });
+const props = defineProps({ tesis: { type: Array, required: true }, kode: { type: String, default: '' }, sibuk: { type: String, default: '' }, simpan: { type: Function, required: true } });
 const BAGIAN = [['asumsi', 'Asumsi'], ['risiko', 'Risiko'], ['batal', 'Batal kalau']];
-const t = computed(() => props.tesis[0] ?? null);
+const dipilih = ref(null); // kosong berarti ikut emiten yang sedang dibuka
+const t = computed(() => props.tesis.find((x) => x.kode === (dipilih.value ?? props.kode)) ?? props.tesis[0] ?? null);
 const lihat = ref(null); // versi yang dibuka, kosong berarti yang berlaku
 const ubah = ref(false);
 const isian = reactive({ ringkas: '', asumsi: '', risiko: '', batal: '', alasan: '' });
@@ -13,7 +14,9 @@ let dasar = 0;
 
 const versi = computed(() => t.value?.riwayat.find((v) => v.versi === (lihat.value ?? t.value.versi)) ?? null);
 const perubahan = computed(() => { const lalu = t.value?.riwayat.find((v) => v.versi === versi.value?.versi - 1); return lalu ? beda(lalu.isi, versi.value.isi) : []; });
-watch(() => t.value?.versi, () => { lihat.value = null; });
+watch(() => [t.value?.id, t.value?.versi], () => { lihat.value = null; });
+watch(() => t.value?.id, () => { ubah.value = false; });
+watch(() => props.kode, () => { if (!ubah.value) dipilih.value = null; });
 
 function mulai() {
   const i = t.value.riwayat[0].isi;
@@ -32,6 +35,7 @@ async function kirim() {
       <h2 id="judul-tesis">{{ t ? `Tesis ${t.kode}` : 'Tesis' }}<Keterangan nama="Tesis"><p>Alasanmu tertarik ke satu emiten, asumsinya, risikonya, dan hal yang membatalkannya.</p><p>Tiap perubahan jadi versi baru. Versi lama tetap tersimpan dan tidak bisa ditimpa.</p></Keterangan></h2>
       <button v-if="t && !ubah" type="button" @click="mulai">Ubah</button>
     </header>
+    <div v-if="tesis.length > 1 && !ubah" class="versi" role="group" aria-label="Tesis emiten"><button v-for="x in tesis" :key="x.id" type="button" :aria-pressed="x.id === t.id" @click="dipilih = x.kode">{{ x.kode }}</button></div>
     <p v-if="!t" class="kosong">Tesis dibuat waktu misi pertamamu disetujui.</p>
     <form v-else-if="ubah" @submit.prevent="kirim">
       <label>Tesis<textarea v-model="isian.ringkas" rows="3" maxlength="1500" required /></label>

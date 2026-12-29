@@ -24,7 +24,7 @@ html[data-theme=dark] .ma { --ma-kuning: #D08A3C; --ma-kuning-teks: #E3A760; --m
 .ma h1, .ma h2 { white-space: nowrap; }
 .ma h1 { font-size: 22px; font-weight: 750; letter-spacing: -.035em; line-height: 1.2; }
 .ma .demo { white-space: nowrap; padding: 2px 8px; border: 1px solid currentColor; border-radius: 4px; font-size: 12px; font-weight: 650; color: var(--ma-kuning-teks); }
-.ma .kepala button { flex: none; margin-left: auto; }
+.ma .kepala > button:last-child { flex: none; margin-left: auto; }
 
 .ma .panel { padding: 16px 20px 18px; border-bottom: 1px solid var(--brand-border); }
 .ma .panel > h2, .ma .panel > header { margin-bottom: 9px; }

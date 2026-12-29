@@ -1,12 +1,15 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import IntiAgen from '@/Components/MyAvenir/IntiAgen.vue';
 import PanelAktivitas from '@/Components/MyAvenir/PanelAktivitas.vue';
 import PanelData from '@/Components/MyAvenir/PanelData.vue';
+import PanelMakro from '@/Components/MyAvenir/PanelMakro.vue';
+import PanelPantauan from '@/Components/MyAvenir/PanelPantauan.vue';
 import PanelMisi from '@/Components/MyAvenir/PanelMisi.vue';
 import PanelTesis from '@/Components/MyAvenir/PanelTesis.vue';
+import Keterangan from '@/Pages/AvenirTerminal/Partials/Keterangan.vue';
 import Percakapan from '@/Components/MyAvenir/Percakapan.vue';
 import { useMyAvenir } from '@/Composables/useMyAvenir';
 import '@/Components/MyAvenir/dasar.css';
@@ -14,14 +17,16 @@ import '@/Components/MyAvenir/dasar.css';
 const props = defineProps({
   keadaan: { type: Object, required: true },
   data: { type: Object, required: true },
-  saran: { type: Array, required: true },
+  asli: { type: Boolean, default: false }, // true: admin, membaca data Avenir
+  pantauan: { type: Array, default: () => [] },
 });
 
-const ma = useMyAvenir(props.keadaan);
-const { keadaan, sibuk, galat, terkirim, status, berjalan, usulan, alertBaru } = ma;
+const ma = useMyAvenir(props.keadaan, props.data);
+const { keadaan, data, memuat, galatData, makro, galatMakro, memuatMakro, sibuk, galat, terkirim, status, berjalan, usulan, alertBaru } = ma;
 const jeda = computed(() => keadaan.value.agen.status === 'jeda');
 const panel = ref('fundamental');
-const obrolan = ref(null);
+const obrolan = ref(null), makroPilih = ref('bi'), panelMakro = ref(null);
+onMounted(() => { if (props.asli) ma.ambilMakro(); });
 
 // Di HP dan tablet satu bagian tampil sekali. Di desktop semuanya terlihat dan pilihan ini tidak dipakai.
 const tab = ref('agent');
@@ -34,13 +39,22 @@ async function periksa(id) {
   const lalu = keadaan.value.kejadian[0]?.id;
   if (!(await ma.minta(`periksa-${id}`, `/misi/${id}/periksa`))) return;
   if (keadaan.value.kejadian.some((k) => k.id > lalu && k.alert)) tab.value = 'agent';
-  else kabar.value = { id, isi: 'Sudah dicek, tidak ada yang baru.' };
+  else kabar.value = { id, isi: keadaan.value.kejadian.filter((k) => k.id > lalu && k.jenis === 'cek' && k.judul.startsWith('Belum')).map((k) => k.judul).join(' ') || 'Sudah dicek, tidak ada yang baru.' };
 }
 const misiAlert = computed(() => berjalan.value.filter((m) => alertBaru.value.some((k) => k.misi_id === m.id)).length);
 const revisi = async (id) => { if (await ma.minta('revisi', `/kejadian/${id}/tesis`)) tab.value = 'tesis'; };
 const simpanTesis = (id, isi) => ma.minta('tesis', `/tesis/${id}`, isi);
-const bukaData = (x) => { panel.value = x; tab.value = 'data'; };
-const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fokus(props.saran[0])); };
+function bukaData(x, kode) {
+  tab.value = 'data';
+  if (x.startsWith('makro:')) {
+    makroPilih.value = x.slice(6);
+    nextTick(() => panelMakro.value?.$el.scrollIntoView({ block: 'start' }));
+    return;
+  }
+  panel.value = x;
+  if (kode) ma.buka(kode);
+}
+const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fokus(data.value.saran.find((x) => x.startsWith('Pantau')))); };
 </script>
 
 <template>
@@ -49,7 +63,8 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
     <div class="ma" :data-tab="tab">
       <header class="kepala">
         <h1>My Avenir</h1>
-        <p class="demo">Demo, data contoh</p>
+        <p class="demo">{{ asli ? 'Demo admin' : 'Demo, data contoh' }}</p>
+        <Keterangan v-if="asli" nama="Data yang tersambung"><p>Sudah tersambung ke data Avenir: harga penutupan, laporan keuangan, teknikal, kepemilikan, watchlist-mu, dan angka Dashboard Makro.</p><p>Belum tersambung: Flow dan Smart Money, serta riset. Jawaban agent masih aturan tetap, belum AI, dan pengecekan misi belum terjadwal.</p></Keterangan>
         <button type="button" :disabled="!!sibuk" @click="ma.minta('status', '/status', { status: jeda ? 'aktif' : 'jeda' })">{{ jeda ? 'Lanjutkan agent' : 'Jeda agent' }}</button>
       </header>
 
@@ -59,6 +74,7 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
 
       <div class="isi-ma">
         <div class="kiri">
+          <PanelPantauan v-if="asli" class="panel" data-bagian="data" :pantauan="pantauan" :kode="data.kode" :sibuk="memuat ? 'data' : ''" @buka="ma.buka" />
           <PanelMisi class="panel" data-bagian="misi" :misi="keadaan.misi" :sibuk="sibuk" :jeda="jeda" :kabar="kabar" @ubah="ubahMisi" @periksa="periksa" @mulai="mulaiMisi" />
           <PanelAktivitas class="panel" data-bagian="aktivitas" :kejadian="keadaan.kejadian" :sibuk="sibuk" @dibaca="ma.minta('dibaca', '/dibaca')" @hapus="ma.minta('hapus', '', { yakin: true }, 'delete')" />
         </div>
@@ -68,12 +84,13 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
             <IntiAgen :keadaan="status.kunci" :misi="berjalan.length" :alert="misiAlert" />
           </div>
           <p class="status-agent" role="status"><b>{{ status.tulisan }}</b><template v-if="alertBaru.length && !sibuk">, {{ alertBaru.length }} alert belum dibaca</template></p>
-          <Percakapan ref="obrolan" :pesan="keadaan.pesan" :misi="keadaan.misi" :tesis="keadaan.tesis" :saran="saran" :sibuk="sibuk" :terkirim="terkirim" :galat="galat" :kirim="ma.kirim" @ubah="ubahMisi" @revisi="revisi" @data="bukaData" />
+          <Percakapan ref="obrolan" :pesan="keadaan.pesan" :misi="keadaan.misi" :tesis="keadaan.tesis" :saran="data.saran" :asli="asli" :sibuk="sibuk" :terkirim="terkirim" :galat="galat" :kirim="ma.kirim" @ubah="ubahMisi" @revisi="revisi" @data="bukaData" />
         </div></div>
 
         <div class="kanan">
-          <PanelTesis class="panel" data-bagian="tesis" :tesis="keadaan.tesis" :sibuk="sibuk" :simpan="simpanTesis" />
-          <PanelData v-model="panel" class="panel" data-bagian="data" :data="data" />
+          <PanelTesis class="panel" data-bagian="tesis" :tesis="keadaan.tesis" :kode="data.kode" :sibuk="sibuk" :simpan="simpanTesis" />
+          <PanelData v-model="panel" class="panel" data-bagian="data" :data="data" :asli="asli" :memuat="memuat" :galat="galatData" @buka="ma.buka" />
+          <PanelMakro v-if="asli" ref="panelMakro" v-model="makroPilih" class="panel" data-bagian="data" :isi="makro" :memuat="memuatMakro" :galat="galatMakro" @ulang="ma.ambilMakro" />
         </div>
       </div>
       <p v-if="galat && tab !== 'agent'" class="galat-hp" role="alert">{{ galat }}</p>
